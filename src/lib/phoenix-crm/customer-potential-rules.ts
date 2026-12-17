@@ -457,7 +457,7 @@ export function potentialText(potential: ReadonlyArray<PotentialEntry> | Record<
   const entries = Array.isArray(potential)
     ? (potential as ReadonlyArray<PotentialEntry>).map((entry) => [entry.family, entry.rxPerMonth] as const)
     : Object.entries(potential as Record<string, number>).sort(([left], [right]) => left.localeCompare(right));
-  return entries.map(([family, rx]) => `${family} ${rx}`).join(" · ");
+  return entries.map(([family, rx]) => `${family} ${rx.toLocaleString("en-US")}`).join(" · ");
 }
 
 // ── The board's shapes ──────────────────────────────────────────────────────────────────────────

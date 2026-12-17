@@ -1,230 +1,153 @@
 "use client";
 
 /**
- * Phoenix CRM — the Customer potential board (owner, 13 Dec 2026): every PM customer's prescriptions a month per
- * product as his rep set them, and the pharmacies linked to him; then the same pharmacies with every customer
- * linked to each and their potentials added up. Read only, for the people the owner named
- * (`potentialBoardAudience`); the rep fills it on the customer's own page.
+ * Phoenix CRM — the Customer potential dashboard (the board of 13 Dec 2026, made a dashboard on 17 Dec 2026): one
+ * choice of line, district and rep over two views, the SUMMARY (`potential-summary.tsx`) and the DETAILED list
+ * (`potential-detailed.tsx`). Read only, for the people the owner named (`potentialBoardAudience`); the rep fills
+ * each customer's potential on the customer's own page.
  *
- * Cards on a phone, the table from `md` up, never a sideways scroll. The figures come from the server already
- * scoped to the reader; this screen only narrows them by line and by the name typed.
+ * Over both sits the day, the days or the period whose progress is shown (`potential-period.tsx`).
+ *
+ * The choice lives in the page's address. On the summary it narrows figures already here, so it answers at once; on
+ * the detailed list it asks the server for the page.
  */
 
-import { useMemo, useState } from "react";
+import { useTransition } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Download } from "lucide-react";
 
-import { countText, plural } from "@/components/phoenix-crm/format";
+import { PotentialDetailedList } from "@/components/phoenix-crm/potential-detailed";
+import { PotentialPanel, SmallLabel } from "@/components/phoenix-crm/potential-parts";
+import { PotentialPeriodPicker } from "@/components/phoenix-crm/potential-period";
+import { PotentialSummary } from "@/components/phoenix-crm/potential-summary";
+import { CrmChoice, CrmField, CrmSelect } from "@/components/phoenix-crm/ui";
 import {
-  CrmBlock,
-  CrmCard,
-  CrmCardsOnPhone,
-  CrmChoice,
-  CrmEmpty,
-  CrmPanel,
-  CrmPill,
-  CrmSearchField,
-  CrmStat,
-  CrmStatGrid,
-  CrmTable,
-  crmTdClassName,
-  crmThClassName,
-} from "@/components/phoenix-crm/ui";
-import { potentialText } from "@/lib/phoenix-crm/customer-potential-rules";
-import type { PotentialBoardCustomer, PotentialBoardPharmacyRow, PotentialBoardView } from "@/lib/phoenix-crm/customer-potential-rules";
+  choiceInReach,
+  chosenTerritories,
+  potentialQueryString,
+  readPotentialQuery,
+  sumPotential,
+  teamsOf,
+  workingTerritories,
+  type PotentialChoice,
+  type PotentialDashboard,
+  type PotentialQuery,
+} from "@/lib/phoenix-crm/potential-dashboard-rules";
+import { periodOf, type PotentialPeriodChoice } from "@/lib/phoenix-crm/potential-progress-rules";
 
-type Tab = "customers" | "pharmacies";
-const ALL_LINES = "all";
+const EVERY = "";
 
-function pharmacyLabel(pharmacy: PotentialBoardCustomer["pharmacies"][number]): string {
-  if (pharmacy.satoCode) return `${pharmacy.name} · ${pharmacy.satoCode}`;
-  if (pharmacy.waitingForSatoCode) return `${pharmacy.name} · not linked yet, waiting for its Sato code`;
-  return pharmacy.name;
-}
+export function CustomerPotentialBoardView({ dashboard, exportHref }: { dashboard: PotentialDashboard; exportHref: string }) {
+  const { detailed, places, query, territories, today } = dashboard;
+  const router = useRouter();
+  const pathname = usePathname();
+  const [loading, startLoading] = useTransition();
+  // Read from the address and never kept twice, so Back, a reload and a shared link all show the choice they name.
+  const asked = choiceInReach(places, readPotentialQuery(Object.fromEntries(useSearchParams())));
+  const choice: PotentialChoice = { line: asked.line, team: asked.team, rep: asked.rep };
+  const days: PotentialPeriodChoice = { period: asked.period, from: asked.from, to: asked.to, days: asked.days };
 
-function matches(text: string, typed: string): boolean {
-  return typed.length === 0 || text.toLowerCase().includes(typed);
-}
+  const open = (next: Partial<PotentialQuery>) => startLoading(() => router.push(`${pathname}${potentialQueryString({ ...query, ...choice, ...days, ...next })}`, { scroll: false }));
+  const choose = (next: Partial<PotentialChoice & PotentialPeriodChoice>) => {
+    if (detailed) return open({ ...next, page: 1 });
+    // The figures are already here, so only the address moves and nothing is read again.
+    window.history.replaceState(null, "", `${pathname}${potentialQueryString({ ...choice, ...days, ...next, view: "summary" })}`);
+  };
 
-function CustomerRows({ customers }: { customers: PotentialBoardCustomer[] }) {
-  if (customers.length === 0) return <CrmEmpty message="Once a rep fills a customer's potential or links a pharmacy, the customer shows here." title="Nothing filled yet" />;
-  return (
-    <>
-      <CrmCardsOnPhone>
-        {customers.map((customer) => (
-          <CrmCard
-            key={customer.customerId}
-            meta={`${customer.repName ?? "Seat vacant"} · ${customer.territoryName}`}
-            status={<CrmPill>{`${customer.totalRx} Rx a month`}</CrmPill>}
-            title={<span dir="auto">{customer.customerName}</span>}
-          >
-            <p className="break-words text-sm font-semibold text-slate-700">{customer.potential.length > 0 ? potentialText(customer.potential) : "No potential filled yet"}</p>
-            <p className="mt-1 break-words text-xs font-semibold text-slate-500">
-              {customer.pharmacies.length > 0 ? customer.pharmacies.map(pharmacyLabel).join(" · ") : "No pharmacy linked yet"}
-            </p>
-          </CrmCard>
-        ))}
-      </CrmCardsOnPhone>
-      <CrmTable columns={["18%", "22%", "26%", "8%", "26%"]}>
-        <thead>
-          <tr>
-            <th className={crmThClassName}>Rep</th>
-            <th className={crmThClassName}>Customer</th>
-            <th className={crmThClassName}>Prescriptions a month</th>
-            <th className={`${crmThClassName} text-right`}>Total</th>
-            <th className={crmThClassName}>Pharmacies</th>
-          </tr>
-        </thead>
-        <tbody>
-          {customers.map((customer) => (
-            <tr key={customer.customerId}>
-              <td className={crmTdClassName}>
-                <span className="block">{customer.repName ?? "Seat vacant"}</span>
-                <span className="block text-xs font-semibold text-slate-500">{customer.territoryName}</span>
-              </td>
-              <td className={crmTdClassName}>
-                <span dir="auto">{customer.customerName}</span>
-              </td>
-              <td className={crmTdClassName}>{customer.potential.length > 0 ? potentialText(customer.potential) : "Not filled yet"}</td>
-              <td className={`${crmTdClassName} text-right`}>{customer.totalRx}</td>
-              <td className={crmTdClassName}>{customer.pharmacies.length > 0 ? customer.pharmacies.map(pharmacyLabel).join(" · ") : "None linked yet"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </CrmTable>
-    </>
-  );
-}
+  const lines = [...new Set(places.map((place) => place.lineName))].sort((left, right) => left.localeCompare(right));
+  const teams = teamsOf(chosenTerritories(places, { line: choice.line, team: null, rep: null }));
+  const reps = chosenTerritories(places, { line: choice.line, team: choice.team, rep: null })
+    .map((place) => ({ seatId: place.seatId, label: `${place.repName ?? "Vacant territory"} · ${place.areaName}${choice.line === null && lines.length > 1 ? ` · ${place.lineName}` : ""}`, vacant: place.repName === null }))
+    .sort((left, right) => Number(left.vacant) - Number(right.vacant) || left.label.localeCompare(right.label));
 
-function PharmacyRows({ pharmacies }: { pharmacies: PotentialBoardPharmacyRow[] }) {
-  if (pharmacies.length === 0) return <CrmEmpty message="Once a rep links a pharmacy to a customer, it shows here with every customer linked to it." title="No pharmacy linked yet" />;
-  return (
-    <>
-      <CrmCardsOnPhone>
-        {pharmacies.map((pharmacy) => (
-          <CrmCard
-            key={pharmacy.pharmacyKey}
-            meta={pharmacy.satoCode ? `Sato code ${pharmacy.satoCode}` : undefined}
-            status={<CrmPill>{plural(pharmacy.customers.length, "customer", "customers")}</CrmPill>}
-            title={<span dir="auto">{pharmacy.pharmacyName}</span>}
-          >
-            <p className="break-words text-sm font-semibold text-slate-700">{Object.keys(pharmacy.potential).length > 0 ? `${potentialText(pharmacy.potential)} · ${pharmacy.totalRx} Rx a month` : "No potential filled yet"}</p>
-            <p className="mt-1 break-words text-xs font-semibold text-slate-500" dir="auto">
-              {pharmacy.customers.map((customer) => customer.customerName).join(" · ")}
-            </p>
-          </CrmCard>
-        ))}
-      </CrmCardsOnPhone>
-      <CrmTable columns={["24%", "28%", "30%", "8%", "10%"]}>
-        <thead>
-          <tr>
-            <th className={crmThClassName}>Pharmacy</th>
-            <th className={crmThClassName}>Customers linked</th>
-            <th className={crmThClassName}>Prescriptions a month</th>
-            <th className={`${crmThClassName} text-right`}>Total</th>
-            <th className={crmThClassName}>Sato code</th>
-          </tr>
-        </thead>
-        <tbody>
-          {pharmacies.map((pharmacy) => (
-            <tr key={pharmacy.pharmacyKey}>
-              <td className={crmTdClassName}>
-                <span dir="auto">{pharmacy.pharmacyName}</span>
-              </td>
-              <td className={crmTdClassName}>
-                {pharmacy.customers.map((customer) => (
-                  <span className="block" key={customer.customerId}>
-                    <span dir="auto">{customer.customerName}</span>
-                    {customer.repName ? <span className="text-xs font-semibold text-slate-500">{` · ${customer.repName}`}</span> : null}
-                  </span>
-                ))}
-              </td>
-              <td className={crmTdClassName}>{Object.keys(pharmacy.potential).length > 0 ? potentialText(pharmacy.potential) : "Not filled yet"}</td>
-              <td className={`${crmTdClassName} text-right`}>{pharmacy.totalRx}</td>
-              <td className={crmTdClassName}>{pharmacy.satoCode ?? "None"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </CrmTable>
-    </>
-  );
-}
-
-export function CustomerPotentialBoardView({ exportHref, view }: { exportHref: string; view: PotentialBoardView }) {
-  const [tab, setTab] = useState<Tab>("customers");
-  const [line, setLine] = useState<string>(ALL_LINES);
-  const [typed, setTyped] = useState("");
-  const query = typed.trim().toLowerCase();
-
-  const customers = useMemo(
-    () =>
-      view.customers.filter(
-        (customer) =>
-          (line === ALL_LINES || customer.lineName === line) &&
-          matches(`${customer.customerName} ${customer.repName ?? ""} ${customer.territoryName} ${customer.pharmacies.map((pharmacy) => pharmacy.name).join(" ")}`, query),
-      ),
-    [view.customers, line, query],
-  );
-  const pharmacies = useMemo(
-    () =>
-      view.pharmacies.filter(
-        (pharmacy) =>
-          (line === ALL_LINES || pharmacy.lineNames.includes(line)) &&
-          matches(`${pharmacy.pharmacyName} ${pharmacy.satoCode ?? ""} ${pharmacy.customers.map((customer) => `${customer.customerName} ${customer.repName ?? ""}`).join(" ")}`, query),
-      ),
-    [view.pharmacies, line, query],
-  );
-
-  const pick = (counts: Record<string, number>) => (line === ALL_LINES ? Object.values(counts).reduce((sum, count) => sum + count, 0) : counts[line] ?? 0);
-  const validated = pick(view.validatedByLine);
-  const empty = pick(view.emptyByLine);
+  const chosen = territories ? chosenTerritories(territories, choice) : null;
+  const daysAdded = detailed ? detailed.days : sumPotential(workingTerritories(chosen ?? [])).days;
 
   return (
-    <CrmPanel>
-      <CrmBlock
+    <div className="grid min-w-0 gap-4">
+      <PotentialPanel
         actions={
           <a
-            className="inline-flex min-h-10 items-center gap-2 rounded-none border border-slate-300 bg-white px-3 py-1.5 text-xs font-black text-slate-800 hover:bg-slate-50 md:min-h-9"
+            className="inline-flex min-h-11 items-center gap-2 rounded-none border border-white bg-white px-3.5 py-1.5 text-xs font-black text-slate-900 transition-colors hover:border-orange-200 hover:bg-orange-50 md:min-h-9"
             download
-            href={exportHref}
+            href={`${exportHref}${potentialQueryString(days)}`}
           >
             <Download aria-hidden className="h-4 w-4" />
-            Download Excel
+            <span>
+              <span className="max-sm:sr-only">Download </span>Excel
+            </span>
           </a>
         }
-        title={view.scopeText}
+        title={dashboard.scopeText}
       >
-        <CrmStatGrid>
-          <CrmStat label="Validated PM customers" value={countText(validated)} />
-          <CrmStat label="With a potential or a pharmacy" tone="good" value={countText(validated - empty)} />
-          <CrmStat label="Nothing filled yet" tone={empty > 0 ? "warn" : "neutral"} value={countText(empty)} />
-          <CrmStat label="Pharmacies linked" value={countText(pharmacies.length)} />
-        </CrmStatGrid>
-      </CrmBlock>
-      <CrmBlock className="border-t border-slate-100">
-        <div className="grid min-w-0 gap-3">
-          {view.lines.length > 1 ? (
+        <div className="grid min-w-0 gap-4 px-4 py-4 sm:px-5 lg:grid-cols-2">
+          <div className="grid min-w-0 content-start gap-1.5">
+            <SmallLabel>View</SmallLabel>
             <CrmChoice
-              columns={4}
-              label="Line"
-              onChange={setLine}
-              options={[{ value: ALL_LINES, label: "Every line" }, ...view.lines.map((name) => ({ value: name, label: name }))]}
-              value={line}
+              columns={2}
+              label="View"
+              onChange={(view) => open({ view, by: "customer", stage: null, find: "", page: 1 })}
+              options={[
+                { value: "summary", label: "Summary" },
+                { value: "detailed", label: "Detailed" },
+              ]}
+              value={query.view}
             />
+          </div>
+          {lines.length > 1 ? (
+            <div className="grid min-w-0 content-start gap-1.5">
+              <SmallLabel>Line</SmallLabel>
+              <CrmChoice
+                columns={4}
+                label="Line"
+                onChange={(line) => choose({ line: line === EVERY ? null : line, team: null, rep: null })}
+                options={[{ value: EVERY, label: "Every line" }, ...lines.map((name) => ({ value: name, label: name }))]}
+                value={choice.line ?? EVERY}
+              />
+            </div>
           ) : null}
-          <CrmChoice
-            columns={2}
-            label="Show"
-            onChange={(next) => setTab(next as Tab)}
-            options={[
-              { value: "customers", label: "By customer", note: plural(customers.length, "customer", "customers") },
-              { value: "pharmacies", label: "By pharmacy", note: plural(pharmacies.length, "pharmacy", "pharmacies") },
-            ]}
-            value={tab}
-          />
-          <CrmSearchField id="customer-potential-find" label="Find" onChange={setTyped} placeholder="A customer, a rep or a pharmacy" value={typed} />
+          {teams.length > 1 ? (
+            <CrmField htmlFor="customer-potential-team" label="District">
+              <CrmSelect id="customer-potential-team" onChange={(event) => choose({ team: event.target.value || null, rep: null })} value={choice.team ?? EVERY}>
+                <option value={EVERY}>Every district</option>
+                {teams.map((team) => (
+                  <option key={team.teamId} value={team.teamId}>
+                    {`${team.teamName}${choice.line === null && lines.length > 1 ? ` · ${team.lineName}` : ""} · ${team.teamManager ?? "Seat vacant"}`}
+                  </option>
+                ))}
+              </CrmSelect>
+            </CrmField>
+          ) : null}
+          <CrmField htmlFor="customer-potential-rep" label="Rep">
+            <CrmSelect id="customer-potential-rep" onChange={(event) => choose({ rep: event.target.value || null })} value={choice.rep ?? EVERY}>
+              <option value={EVERY}>Every rep</option>
+              {reps.map((rep) => (
+                <option key={rep.seatId} value={rep.seatId}>
+                  {rep.label}
+                </option>
+              ))}
+            </CrmSelect>
+          </CrmField>
         </div>
-      </CrmBlock>
-      <div className="border-t border-slate-100">{tab === "customers" ? <CustomerRows customers={customers} /> : <PharmacyRows pharmacies={pharmacies} />}</div>
-    </CrmPanel>
+        <div className="border-t border-slate-200 px-4 py-4 sm:px-5">
+          <PotentialPeriodPicker choice={days} days={daysAdded} onPick={choose} today={today} />
+        </div>
+      </PotentialPanel>
+      <div aria-busy={loading} className={`grid min-w-0 gap-4 transition-opacity ${loading ? "opacity-50" : ""}`}>
+        {detailed ? (
+          <PotentialDetailedList detailed={detailed} key={query.find} onQuery={open} query={query} />
+        ) : chosen ? (
+          <PotentialSummary
+            choice={choice}
+            onChoose={choose}
+            onDays={choose}
+            onOpenRep={(rep) => open({ view: "detailed", rep, by: "customer", stage: null, find: "", page: 1 })}
+            period={periodOf(days, today)}
+            territories={chosen}
+            today={today}
+          />
+        ) : null}
+      </div>
+    </div>
   );
 }
