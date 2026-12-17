@@ -13,24 +13,10 @@
 import { useMemo, useState } from "react";
 
 import { countText, percentText, plural } from "@/components/phoenix-crm/format";
-import { DailyProgress, PeriodSummary } from "@/components/phoenix-crm/potential-progress";
-import {
-  CrmBlock,
-  CrmButton,
-  CrmCard,
-  CrmCardsOnPhone,
-  CrmEmpty,
-  CrmFacts,
-  CrmField,
-  CrmFillBar,
-  CrmSelect,
-  CrmStat,
-  CrmStatGrid,
-  CrmTable,
-  crmTdClassName,
-  crmThClassName,
-} from "@/components/phoenix-crm/ui";
-import { PHARMACY_LINKS_MIN, potentialText } from "@/lib/phoenix-crm/customer-potential-rules";
+import { Asides, Bars, Figure, Headline, PotentialPanel, potentialTableClassName, ProductBars, ProductFigures, RepSquares, RowCard, RowName, Rung, type RepState } from "@/components/phoenix-crm/potential-parts";
+import { DailyProgress, OrderSelect, PeriodSummary } from "@/components/phoenix-crm/potential-progress";
+import { CrmCardsOnPhone, CrmEmpty, CrmPanel, CrmTable, crmTdClassName, crmThClassName } from "@/components/phoenix-crm/ui";
+import { PHARMACY_LINKS_MIN } from "@/lib/phoenix-crm/customer-potential-rules";
 import {
   filledShare,
   hasStarted,
@@ -47,24 +33,26 @@ import {
 } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import { daysBetween, oneDay, progressIn, shiftDay, type PotentialPeriod, type PotentialPeriodChoice } from "@/lib/phoenix-crm/potential-progress-rules";
 
-type SummaryRow = PotentialCounts & { key: string; name: string; note: string; reps: string | null; onOpen: () => void };
+type SummaryRow = PotentialCounts & { key: string; name: string; notes: string[]; onOpen: () => void };
 
-function products(counts: PotentialCounts): string {
-  return Object.keys(counts.potential).length > 0 ? potentialText(counts.potential) : "None yet";
+const NO_PRODUCT = "None yet";
+
+function stateOf(counts: PotentialCounts): RepState {
+  return counts.filled > 0 ? "filled" : hasStarted(counts) ? "pharmacies" : "none";
 }
 
-function Filled({ counts }: { counts: PotentialCounts }) {
-  const share = filledShare(counts);
+/** Out of the customers: the pale bar has pharmacies, the deep one is filled. */
+function Coverage({ counts }: { counts: PotentialCounts }) {
+  const full = counts.customers > 0 && counts.filled >= counts.customers;
   return (
-    <div className="min-w-0">
-      <p>
-        {countText(counts.filled)}
-        <span className="text-xs font-semibold text-slate-500">{` · ${percentText(share)}`}</span>
-      </p>
-      <div className="mt-1.5">
-        <CrmFillBar full={counts.customers > 0 && counts.filled >= counts.customers} label={`${countText(counts.filled)} of ${countText(counts.customers)} customers filled`} of={counts.customers} value={counts.filled} />
-      </div>
-    </div>
+    <Bars
+      bars={[
+        { fill: "pharmacies", value: counts.withPharmacies },
+        { fill: full ? "full" : "filled", value: counts.filled },
+      ]}
+      label={`Of ${plural(counts.customers, "customer", "customers")}, ${countText(counts.withPharmacies)} with pharmacies and ${countText(counts.filled)} filled`}
+      of={counts.customers}
+    />
   );
 }
 
@@ -73,33 +61,26 @@ function RowsTable({ first, open, rows }: { first: string; open: string; rows: S
     <>
       <CrmCardsOnPhone>
         {rows.map((row) => (
-          <CrmCard
-            accent={row.filled > 0 ? "border-l-emerald-500" : hasStarted(row) ? "border-l-orange-400" : "border-l-slate-300"}
-            actions={
-              <CrmButton onClick={row.onOpen} size="sm">
-                {open}
-              </CrmButton>
-            }
+          <RowCard
+            bar={<Coverage counts={row} />}
+            facts={[
+              { label: "Customers", value: row.customers },
+              { label: "With pharmacies", value: row.withPharmacies },
+              { label: "Filled", value: row.filled },
+              { label: "Rx a month", value: row.totalRx },
+            ]}
             key={row.key}
-            meta={[row.note, row.reps].filter(Boolean).join(" · ")}
-            title={row.name}
+            name={row.name}
+            notes={[...row.notes, ...(row.ready > 0 ? [`${countText(row.ready)} ready to fill`] : [])]}
+            onOpen={row.onOpen}
+            open={open}
+            state={stateOf(row)}
           >
-            <Filled counts={row} />
-            <div className="mt-3">
-              <CrmFacts
-                facts={[
-                  { label: "Customers", value: countText(row.customers) },
-                  { label: "With pharmacies", value: countText(row.withPharmacies) },
-                  { label: "Ready to fill", value: countText(row.ready) },
-                  { label: "Rx a month", value: countText(row.totalRx) },
-                ]}
-              />
-            </div>
-            {row.totalRx > 0 ? <p className="mt-2 break-words text-xs font-semibold text-slate-500">{products(row)}</p> : null}
-          </CrmCard>
+            {row.totalRx > 0 ? <ProductFigures none={NO_PRODUCT} potential={row.potential} /> : null}
+          </RowCard>
         ))}
       </CrmCardsOnPhone>
-      <CrmTable columns={["23%", "11%", "12%", "9%", "14%", "20%", "11%"]}>
+      <CrmTable className={potentialTableClassName} columns={["21%", "9%", "11%", "8%", "13%", "27%", "11%"]}>
         <thead>
           <tr>
             <th className={crmThClassName}>{first}</th>
@@ -113,22 +94,32 @@ function RowsTable({ first, open, rows }: { first: string; open: string; rows: S
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr className="hover:bg-slate-50" key={row.key}>
+            <tr className="transition-colors hover:bg-orange-50/40" key={row.key}>
               <td className={crmTdClassName}>
-                <button className="block w-full min-w-0 break-words text-left font-black text-slate-950 underline decoration-slate-300 underline-offset-4 hover:decoration-orange-500" onClick={row.onOpen} title={open} type="button">
-                  {row.name}
-                </button>
-                <span className="mt-0.5 block text-xs font-semibold text-slate-500">{row.note}</span>
-                {row.reps ? <span className="block text-xs font-semibold text-slate-500">{row.reps}</span> : null}
+                <RowName name={row.name} notes={row.notes} onOpen={row.onOpen} open={open} />
               </td>
-              <td className={`${crmTdClassName} text-right`}>{countText(row.customers)}</td>
-              <td className={`${crmTdClassName} text-right`}>{countText(row.withPharmacies)}</td>
-              <td className={`${crmTdClassName} text-right`}>{countText(row.ready)}</td>
+              <td className={`${crmTdClassName} text-right`}>
+                <Figure value={row.customers} />
+              </td>
+              <td className={`${crmTdClassName} text-right`}>
+                <Figure value={row.withPharmacies} />
+              </td>
+              <td className={`${crmTdClassName} text-right`}>
+                <Figure value={row.ready} />
+              </td>
               <td className={crmTdClassName}>
-                <Filled counts={row} />
+                <p className="mb-1.5 flex items-baseline justify-between gap-2">
+                  <Figure value={row.filled} />
+                  <span className="text-xs font-semibold text-slate-500 tabular-nums">{percentText(filledShare(row))}</span>
+                </p>
+                <Coverage counts={row} />
               </td>
-              <td className={crmTdClassName}>{products(row)}</td>
-              <td className={`${crmTdClassName} text-right font-black text-slate-950`}>{countText(row.totalRx)}</td>
+              <td className={crmTdClassName}>
+                <ProductFigures none={NO_PRODUCT} potential={row.potential} />
+              </td>
+              <td className={`${crmTdClassName} text-right`}>
+                <Figure value={row.totalRx} />
+              </td>
             </tr>
           ))}
         </tbody>
@@ -166,85 +157,106 @@ export function PotentialSummary({
 
   const group = (rows: ReadonlyArray<PotentialTerritory>) => {
     const counts = sumPotential(rows);
-    return { ...counts, reps: `${countText(counts.repsStarted)} of ${plural(counts.reps, "rep", "reps")} started` };
+    return { counts, reps: `${countText(counts.repsStarted)} of ${plural(counts.reps, "rep", "reps")} started` };
   };
   const byName = (row: SummaryRow) => row.name;
-  const lineRows: SummaryRow[] = lines.map((line) => ({
-    ...group(working.filter((row) => row.lineName === line)),
-    key: line,
-    name: line,
-    note: "",
-    onOpen: () => onChoose({ line, team: null, rep: null }),
-  }));
-  const teamRows: SummaryRow[] = teams.map((team) => ({
-    ...group(working.filter((row) => row.teamId === team.teamId)),
-    key: team.teamId,
-    name: team.teamManager ?? "District manager seat vacant",
-    note: lines.length > 1 ? `${team.teamName} · ${team.lineName}` : team.teamName,
-    onOpen: () => onChoose({ line: team.lineName, team: team.teamId, rep: null }),
-  }));
-  const repRows: SummaryRow[] = working.map((row) => ({
-    ...row,
-    key: row.seatId,
-    name: row.repName ?? "",
-    note: lines.length > 1 ? `${row.areaName} · ${row.lineName}` : row.areaName,
-    reps: null,
-    onOpen: () => onOpenRep(row.seatId),
-  }));
+  const lineRows = lines.map((line): SummaryRow => {
+    const { counts, reps } = group(working.filter((row) => row.lineName === line));
+    return { ...counts, key: line, name: line, notes: [reps], onOpen: () => onChoose({ line, team: null, rep: null }) };
+  });
+  const teamRows = teams.map((team): SummaryRow => {
+    const { counts, reps } = group(working.filter((row) => row.teamId === team.teamId));
+    return {
+      ...counts,
+      key: team.teamId,
+      name: team.teamManager ?? "District manager seat vacant",
+      notes: [lines.length > 1 ? `${team.teamName} · ${team.lineName}` : team.teamName, reps],
+      onOpen: () => onChoose({ line: team.lineName, team: team.teamId, rep: null }),
+    };
+  });
+  const repRows = working.map(
+    (row): SummaryRow => ({
+      ...row,
+      key: row.seatId,
+      name: row.repName ?? "",
+      notes: [lines.length > 1 ? `${row.areaName} · ${row.lineName}` : row.areaName],
+      onOpen: () => onOpenRep(row.seatId),
+    }),
+  );
 
   const apart =
     vacantCount > 0
       ? `${plural(vacantCount, "vacant territory", "vacant territories")} with ${plural(vacant.customers, "customer", "customers")}${vacant.totalRx > 0 ? ` and ${countText(vacant.totalRx)} Rx` : ""} ${vacantCount === 1 ? "is" : "are"} not counted here.`
       : null;
 
-  if (working.length === 0) return <CrmEmpty message={apart ?? undefined} title="No rep here" />;
+  if (working.length === 0) {
+    return (
+      <CrmPanel>
+        <CrmEmpty message={apart ?? undefined} title="No rep here" />
+      </CrmPanel>
+    );
+  }
   if (period) {
     return <PeriodSummary apart={apart} choice={choice} onChoose={onChoose} onDays={onDays} onOpenRep={onOpenRep} period={period} territories={working} today={today} />;
   }
   return (
     <>
-      <CrmBlock className="border-t border-slate-100">
-        <CrmStatGrid>
-          <CrmStat label="Customers" note={plural(total.reps, "rep", "reps")} value={countText(total.customers)} />
-          <CrmStat label="With pharmacies" note="at least one linked" value={countText(total.withPharmacies)} />
-          <CrmStat label="Potential filled" note={`${percentText(filledShare(total))} of customers`} tone={total.filled > 0 ? "good" : "neutral"} value={countText(total.filled)} />
-          <CrmStat label="Total Rx a month" note={products(total)} value={countText(total.totalRx)} />
-          <CrmStat label="Reps started" note={total.repsStarted < total.reps ? `${countText(total.reps - total.repsStarted)} not yet` : "every rep"} tone={total.repsStarted < total.reps ? "warn" : "good"} value={`${countText(total.repsStarted)} of ${countText(total.reps)}`} />
-          <CrmStat label="Ready to fill" note={`${PHARMACY_LINKS_MIN} or more pharmacies, no potential yet`} tone={total.ready > 0 ? "warn" : "neutral"} value={countText(total.ready)} />
-          <CrmStat label="Filled today" value={countText(progressIn(total.days, [today]).filled)} />
-          <CrmStat label="Filled in 7 days" value={countText(progressIn(total.days, daysBetween(shiftDay(today, -6), today)).filled)} />
-        </CrmStatGrid>
-        {apart ? <p className="mt-3 break-words text-xs font-semibold text-slate-500">{apart}</p> : null}
-      </CrmBlock>
+      <PotentialPanel note={`${plural(total.customers, "customer", "customers")} of ${plural(total.reps, "rep", "reps")}`} title="Where it stands">
+        <Headline
+          apart={apart}
+          asides={
+            <Asides
+              figures={[
+                { label: "Filled today", value: countText(progressIn(total.days, [today]).filled) },
+                { label: "Filled in 7 days", value: countText(progressIn(total.days, daysBetween(shiftDay(today, -6), today)).filled) },
+                { label: "Needs pharmacies", note: `fewer than ${PHARMACY_LINKS_MIN} linked`, value: countText(total.started) },
+                { label: "Nothing yet", note: "no pharmacy, no potential", value: countText(total.untouched) },
+              ]}
+            />
+          }
+          ladder={
+            <>
+              <Rung fill="customers" label="Customers" of={total.customers} value={total.customers} />
+              <Rung fill="pharmacies" label="With pharmacies" note="at least one linked" of={total.customers} share value={total.withPharmacies} />
+              <Rung fill="ready" label="Ready to fill" note={`${PHARMACY_LINKS_MIN} or more pharmacies, no potential yet`} of={total.customers} share value={total.ready} />
+              <Rung fill={total.customers > 0 && total.filled >= total.customers ? "full" : "filled"} label="Potential filled" of={total.customers} share value={total.filled} />
+            </>
+          }
+          potential={total.potential}
+          prescriptions={<ProductBars none="No prescriptions yet" potential={total.potential} title="Rx a month" total={total.totalRx} />}
+          reps={
+            working.length > 1 ? (
+              <RepSquares
+                heading={`${countText(total.repsStarted)} of ${plural(total.reps, "rep", "reps")} started`}
+                names={{ filled: "Filling", pharmacies: "Pharmacies only", none: "Not started" }}
+                reps={working.map((row) => ({ key: row.seatId, name: row.repName ?? "", state: stateOf(row) }))}
+              />
+            ) : null
+          }
+        />
+      </PotentialPanel>
       <DailyProgress onDay={(day) => onDays(oneDay(day, today))} period={null} territories={working} today={today} />
       {lines.length > 1 ? (
-        <div className="border-t border-slate-100">
-          <CrmBlock title="By line">{null}</CrmBlock>
+        <PotentialPanel title="By line">
           <RowsTable first="Line" open="Open this line" rows={lineRows} />
-        </div>
+        </PotentialPanel>
       ) : null}
       {teams.length > 1 ? (
-        <div className="border-t border-slate-100">
-          <CrmBlock title="By district">{null}</CrmBlock>
+        <PotentialPanel
+          actions={<OrderSelect id="customer-potential-district-order" onOrder={setOrder} options={POTENTIAL_ORDERS} value={order} />}
+          note={plural(teams.length, "district", "districts")}
+          title="By district"
+        >
           <RowsTable first="District manager" open="Open this district" rows={orderPotential(teamRows, order, byName)} />
-        </div>
+        </PotentialPanel>
       ) : null}
-      <div className="border-t border-slate-100">
-        <CrmBlock title={choice.rep ? "The rep" : "By rep"}>
-          {repRows.length > 1 ? (
-            <CrmField className="max-w-sm" htmlFor="customer-potential-order" label="Order">
-              <CrmSelect id="customer-potential-order" onChange={(event) => setOrder(event.target.value as PotentialOrder)} value={order}>
-                {POTENTIAL_ORDERS.map((entry) => (
-                  <option key={entry.value} value={entry.value}>
-                    {entry.label}
-                  </option>
-                ))}
-              </CrmSelect>
-            </CrmField>
-          ) : null}
-        </CrmBlock>
+      <PotentialPanel
+        actions={repRows.length > 1 ? <OrderSelect id="customer-potential-order" onOrder={setOrder} options={POTENTIAL_ORDERS} value={order} /> : null}
+        note={repRows.length > 1 ? plural(repRows.length, "rep", "reps") : undefined}
+        title={choice.rep ? "The rep" : "By rep"}
+      >
         <RowsTable first="Rep" open="Open the customers" rows={orderPotential(repRows, order, byName)} />
-      </div>
+      </PotentialPanel>
     </>
   );
 }

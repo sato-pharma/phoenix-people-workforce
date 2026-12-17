@@ -11,8 +11,8 @@
 import { useState, type FormEvent } from "react";
 
 import { countText, dayLabel, plural } from "@/components/phoenix-crm/format";
+import { Figure, PotentialPanel, potentialTableClassName, ProductFigures } from "@/components/phoenix-crm/potential-parts";
 import {
-  CrmBlock,
   CrmButton,
   CrmCard,
   CrmCardsOnPhone,
@@ -23,9 +23,8 @@ import {
   CrmTable,
   crmTdClassName,
   crmThClassName,
-  type PillTone,
 } from "@/components/phoenix-crm/ui";
-import { potentialText, type PotentialBoardPharmacy, type PotentialBoardPharmacyRow } from "@/lib/phoenix-crm/customer-potential-rules";
+import { type PotentialBoardPharmacy, type PotentialBoardPharmacyRow } from "@/lib/phoenix-crm/customer-potential-rules";
 import {
   POTENTIAL_PAGE_ROWS,
   POTENTIAL_STAGES,
@@ -36,12 +35,69 @@ import {
 } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import { periodText } from "@/lib/phoenix-crm/potential-progress-rules";
 
-const STAGE_TONE: Record<PotentialStage, PillTone> = { filled: "good", ready: "orange", started: "warn", untouched: "neutral" };
 const STAGE_LABEL = Object.fromEntries(POTENTIAL_STAGES.map((entry) => [entry.value, entry.label])) as Record<PotentialStage, string>;
+// The summary's own colours (`potential-parts.tsx`), so a stage looks the same on both views.
+const STAGE_MARK: Record<PotentialStage, string> = { filled: "bg-orange-500", ready: "bg-orange-300", started: "bg-orange-100", untouched: "bg-white" };
+const STAGE_EDGE: Record<PotentialStage, string> = { filled: "border-l-orange-500", ready: "border-l-orange-300", started: "border-l-orange-100", untouched: "border-l-slate-200" };
 const EVERY_STAGE = "all";
+const NOT_FILLED = "Not filled yet";
+
+function StageMark({ stage }: { stage: PotentialStage }) {
+  return <span aria-hidden className={`h-3 w-3 shrink-0 border ${stage === "untouched" ? "border-slate-300" : stage === "filled" ? "border-orange-600" : "border-orange-300"} ${STAGE_MARK[stage]}`} />;
+}
+
+/** The stage a customer stands at: its square, its name, and the day he was filled. */
+function Stage({ customer }: { customer: PotentialCustomerRow }) {
+  return (
+    <span className="flex min-w-0 items-start gap-2 text-[0.8125rem] font-bold leading-5 text-slate-800">
+      <span className="mt-1 flex">
+        <StageMark stage={customer.stage} />
+      </span>
+      <span className="min-w-0 break-words">
+        {STAGE_LABEL[customer.stage]}
+        {customer.filledOn ? <span className="ml-1.5 text-xs font-semibold text-slate-500 md:ml-0 md:block">{dayLabel(customer.filledOn)}</span> : null}
+      </span>
+    </span>
+  );
+}
+
+/** A stage on its button: its colour, its name and how many stand at it. */
+function StageLabel({ count, label, stage }: { count: number; label: string; stage?: PotentialStage }) {
+  return (
+    <span className="flex min-w-0 items-start justify-between gap-2">
+      <span className="flex min-w-0 items-start gap-2">
+        {stage ? (
+          <span className="mt-1 flex">
+            <StageMark stage={stage} />
+          </span>
+        ) : null}
+        <span className="min-w-0 break-words">{label}</span>
+      </span>
+      <span className="shrink-0 tabular-nums">{countText(count)}</span>
+    </span>
+  );
+}
+
+function familiesOf(potential: PotentialCustomerRow["potential"]): Record<string, number> {
+  return Object.fromEntries(potential.map((entry) => [entry.family, entry.rxPerMonth]));
+}
+
+/** A row's prescriptions on a phone: the total, then every product across the whole card. */
+function CardPotential({ potential, totalRx }: { potential: Readonly<Record<string, number>>; totalRx: number }) {
+  return (
+    <div className="min-w-0 text-sm">
+      {totalRx > 0 ? (
+        <p className="mb-1.5 flex items-baseline gap-1.5 font-semibold text-slate-500">
+          <span className="text-xl font-black leading-none tracking-tight text-slate-950 tabular-nums">{countText(totalRx)}</span> Rx a month
+        </p>
+      ) : null}
+      <ProductFigures none={NOT_FILLED} potential={potential} />
+    </div>
+  );
+}
 
 function Pharmacies({ pharmacies }: { pharmacies: PotentialBoardPharmacy[] }) {
-  if (pharmacies.length === 0) return <>None yet</>;
+  if (pharmacies.length === 0) return <span className="text-slate-500">None yet</span>;
   return (
     <>
       {pharmacies.map((pharmacy, index) => (
@@ -63,32 +119,33 @@ function LinkedCustomers({ customers }: { customers: PotentialBoardPharmacyRow["
   return (
     <>
       {[...byRep].map(([rep, linked], index) => (
-        <span className={index > 0 ? "mt-2 block" : "block"} key={rep}>
-          <span className="block text-xs font-black text-slate-700">{`${rep} · ${plural(linked.length, "customer", "customers")}`}</span>
-          {linked.map((customer, place) => (
-            <span key={customer.customerId}>
-              {place > 0 ? " · " : null}
-              <bdi className="inline-block">{customer.customerName}</bdi>
-            </span>
-          ))}
+        <span className={index > 0 ? "mt-3 block" : "block"} key={rep}>
+          <span className="block text-xs font-black text-slate-950">{`${rep} · ${plural(linked.length, "customer", "customers")}`}</span>
+          <span className="mt-1.5 flex flex-wrap gap-1">
+            {linked.map((customer) => (
+              <bdi className="border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[0.8125rem] leading-5 text-slate-700" key={customer.customerId}>
+                {customer.customerName}
+              </bdi>
+            ))}
+          </span>
         </span>
       ))}
     </>
   );
 }
 
-/** When it was done: "Filled Wed 16 Dec", and the days the pharmacies were added. */
-function When({ customer }: { customer: PotentialCustomerRow }) {
-  const lines = [
-    ...(customer.filledOn ? [`Filled ${dayLabel(customer.filledOn)}`] : []),
-    ...customer.pharmacyDays.map((entry) => `${plural(entry.count, "pharmacy", "pharmacies")} added ${dayLabel(entry.day)}`),
-  ];
+/** The small line under a fact that says the day it was done. */
+function On({ children }: { children: string }) {
+  return <span className="mt-1 block text-xs font-semibold text-slate-500">{children}</span>;
+}
+
+/** Said with the number of pharmacies only where they were added on different days. */
+function PharmaciesOn({ customer }: { customer: PotentialCustomerRow }) {
+  const several = customer.pharmacyDays.length > 1;
   return (
     <>
-      {lines.map((line) => (
-        <span className="mt-1 block text-xs font-semibold text-slate-500" key={line}>
-          {line}
-        </span>
+      {customer.pharmacyDays.map((entry) => (
+        <On key={entry.day}>{`${several ? `${countText(entry.count)} added` : "Added"} ${dayLabel(entry.day)}`}</On>
       ))}
     </>
   );
@@ -100,26 +157,25 @@ function CustomerRows({ customers }: { customers: PotentialCustomerRow[] }) {
       <CrmCardsOnPhone>
         {customers.map((customer) => (
           <CrmCard
+            accent={STAGE_EDGE[customer.stage]}
             key={customer.customerId}
             meta={`${customer.repName ?? "Vacant territory"} · ${customer.areaName} · ${customer.lineName}`}
-            status={<CrmPill tone={STAGE_TONE[customer.stage]}>{STAGE_LABEL[customer.stage]}</CrmPill>}
-            title={<span dir="auto">{customer.customerName}</span>}
+            status={<Stage customer={customer} />}
+            title={<bdi className="text-base font-bold">{customer.customerName}</bdi>}
           >
-            <p className="break-words text-sm font-semibold text-slate-700">
-              {customer.potential.length > 0 ? `${potentialText(customer.potential)} · ${countText(customer.totalRx)} Rx a month` : "No potential filled yet"}
-            </p>
-            <div className="mt-1 break-words text-xs font-semibold leading-5 text-slate-500">
+            <CardPotential potential={familiesOf(customer.potential)} totalRx={customer.totalRx} />
+            <div className="mt-3 break-words border-t border-slate-100 pt-2.5 text-sm font-semibold leading-5 text-slate-700">
               {customer.pharmacies.length > 0 ? <Pharmacies pharmacies={customer.pharmacies} /> : "No pharmacy linked yet"}
             </div>
-            <When customer={customer} />
+            <PharmaciesOn customer={customer} />
           </CrmCard>
         ))}
       </CrmCardsOnPhone>
-      <CrmTable columns={["16%", "19%", "17%", "18%", "8%", "22%"]}>
+      <CrmTable className={potentialTableClassName} columns={["20%", "18%", "16%", "15%", "9%", "22%"]}>
         <thead>
           <tr>
-            <th className={crmThClassName}>Rep</th>
             <th className={crmThClassName}>Customer</th>
+            <th className={crmThClassName}>Rep</th>
             <th className={crmThClassName}>Stage</th>
             <th className={crmThClassName}>Rx by product</th>
             <th className={`${crmThClassName} text-right`}>Rx a month</th>
@@ -128,22 +184,26 @@ function CustomerRows({ customers }: { customers: PotentialCustomerRow[] }) {
         </thead>
         <tbody>
           {customers.map((customer) => (
-            <tr key={customer.customerId}>
+            <tr className="transition-colors hover:bg-orange-50/40" key={customer.customerId}>
+              <td className={crmTdClassName}>
+                <bdi className="text-[0.9375rem] font-bold text-slate-950">{customer.customerName}</bdi>
+              </td>
               <td className={crmTdClassName}>
                 <span className="block">{customer.repName ?? "Vacant territory"}</span>
-                <span className="block text-xs font-semibold text-slate-500">{`${customer.areaName} · ${customer.lineName}`}</span>
+                <span className="mt-0.5 block text-xs font-semibold text-slate-500">{`${customer.areaName} · ${customer.lineName}`}</span>
               </td>
               <td className={crmTdClassName}>
-                <span dir="auto">{customer.customerName}</span>
+                <Stage customer={customer} />
               </td>
               <td className={crmTdClassName}>
-                <CrmPill tone={STAGE_TONE[customer.stage]}>{STAGE_LABEL[customer.stage]}</CrmPill>
-                <When customer={customer} />
+                <ProductFigures none={NOT_FILLED} potential={familiesOf(customer.potential)} />
               </td>
-              <td className={crmTdClassName}>{customer.potential.length > 0 ? potentialText(customer.potential) : "Not filled yet"}</td>
-              <td className={`${crmTdClassName} text-right`}>{countText(customer.totalRx)}</td>
+              <td className={`${crmTdClassName} text-right`}>
+                <Figure value={customer.totalRx} />
+              </td>
               <td className={crmTdClassName}>
                 <Pharmacies pharmacies={customer.pharmacies} />
+                <PharmaciesOn customer={customer} />
               </td>
             </tr>
           ))}
@@ -162,18 +222,16 @@ function PharmacyRows({ pharmacies }: { pharmacies: PotentialBoardPharmacyRow[] 
             key={pharmacy.pharmacyKey}
             meta={pharmacy.satoCode ? `Sato code ${pharmacy.satoCode}` : undefined}
             status={<CrmPill>{plural(pharmacy.customers.length, "customer", "customers")}</CrmPill>}
-            title={<span dir="auto">{pharmacy.pharmacyName}</span>}
+            title={<bdi className="text-base font-bold">{pharmacy.pharmacyName}</bdi>}
           >
-            <p className="break-words text-sm font-semibold text-slate-700">
-              {Object.keys(pharmacy.potential).length > 0 ? `${potentialText(pharmacy.potential)} · ${countText(pharmacy.totalRx)} Rx a month` : "No potential filled yet"}
-            </p>
+            <CardPotential potential={pharmacy.potential} totalRx={pharmacy.totalRx} />
             <div className="mt-2 break-words text-xs font-semibold leading-5 text-slate-500">
               <LinkedCustomers customers={pharmacy.customers} />
             </div>
           </CrmCard>
         ))}
       </CrmCardsOnPhone>
-      <CrmTable columns={["18%", "38%", "18%", "9%", "17%"]}>
+      <CrmTable className={potentialTableClassName} columns={["18%", "38%", "18%", "9%", "17%"]}>
         <thead>
           <tr>
             <th className={crmThClassName}>Pharmacy</th>
@@ -185,16 +243,20 @@ function PharmacyRows({ pharmacies }: { pharmacies: PotentialBoardPharmacyRow[] 
         </thead>
         <tbody>
           {pharmacies.map((pharmacy) => (
-            <tr key={pharmacy.pharmacyKey}>
+            <tr className="transition-colors hover:bg-orange-50/40" key={pharmacy.pharmacyKey}>
               <td className={crmTdClassName}>
-                <span dir="auto">{pharmacy.pharmacyName}</span>
+                <bdi className="text-[0.9375rem] font-bold text-slate-950">{pharmacy.pharmacyName}</bdi>
               </td>
               <td className={crmTdClassName}>
                 <LinkedCustomers customers={pharmacy.customers} />
               </td>
-              <td className={crmTdClassName}>{Object.keys(pharmacy.potential).length > 0 ? potentialText(pharmacy.potential) : "Not filled yet"}</td>
-              <td className={`${crmTdClassName} text-right`}>{countText(pharmacy.totalRx)}</td>
-              <td className={crmTdClassName}>{pharmacy.satoCode ?? "None"}</td>
+              <td className={crmTdClassName}>
+                <ProductFigures none={NOT_FILLED} potential={pharmacy.potential} />
+              </td>
+              <td className={`${crmTdClassName} text-right`}>
+                <Figure value={pharmacy.totalRx} />
+              </td>
+              <td className={crmTdClassName}>{pharmacy.satoCode ?? <span className="text-slate-500">None</span>}</td>
             </tr>
           ))}
         </tbody>
@@ -216,11 +278,12 @@ export function PotentialDetailedList({ detailed, onQuery, query }: { detailed: 
     onQuery({ find: typed.trim(), page: 1 });
   };
 
+  const heading = byPharmacy ? (when ? "Pharmacies linked" : "Every pharmacy") : when ? "Customers with progress" : "Every customer";
+
   return (
-    <>
-      <CrmBlock className="border-t border-slate-100">
+    <PotentialPanel note={when} title={heading}>
+      <div className="px-4 py-4 sm:px-5">
         <div className="grid min-w-0 gap-3">
-          {when ? <p className="break-words text-sm font-black text-slate-950">{`${byPharmacy ? "Pharmacies linked" : "Customers with progress"} · ${when}`}</p> : null}
           <CrmChoice
             columns={2}
             label="List"
@@ -237,8 +300,8 @@ export function PotentialDetailedList({ detailed, onQuery, query }: { detailed: 
               label="Stage"
               onChange={(stage) => onQuery({ stage: stage === EVERY_STAGE ? null : (stage as PotentialStage), page: 1 })}
               options={[
-                { value: EVERY_STAGE, label: when ? "Everyone with progress" : "Everyone", note: plural(every, "customer", "customers") },
-                ...POTENTIAL_STAGES.map((entry) => ({ value: entry.value as string, label: `${entry.label} · ${countText(detailed.stages[entry.value])}`, note: entry.note })),
+                { value: EVERY_STAGE, label: <StageLabel count={every} label="Everyone" />, note: when ? "with progress in these days" : "every stage together" },
+                ...POTENTIAL_STAGES.map((entry) => ({ value: entry.value as string, label: <StageLabel count={detailed.stages[entry.value]} label={entry.label} stage={entry.value} />, note: entry.note })),
               ]}
               value={query.stage ?? EVERY_STAGE}
             />
@@ -248,7 +311,9 @@ export function PotentialDetailedList({ detailed, onQuery, query }: { detailed: 
               <CrmSearchField id="customer-potential-find" label="Find" onChange={setTyped} placeholder="A customer, a rep or a pharmacy" value={typed} />
             </div>
             <div className="flex gap-2">
-              <CrmButton type="submit">Find</CrmButton>
+              <CrmButton className="min-w-28 flex-1 sm:flex-none" type="submit" variant="primary">
+                Find
+              </CrmButton>
               {query.find ? (
                 <CrmButton
                   onClick={() => {
@@ -263,8 +328,8 @@ export function PotentialDetailedList({ detailed, onQuery, query }: { detailed: 
             </div>
           </form>
         </div>
-      </CrmBlock>
-      <div className="border-t border-slate-100">
+      </div>
+      <div className="border-t border-slate-200">
         {detailed.total === 0 ? (
           <CrmEmpty message={query.find ? `Nothing matches "${query.find}" here.` : undefined} title={when ? `${byPharmacy ? "No pharmacy linked" : "No progress"} · ${when}` : byPharmacy ? "No pharmacy here" : "No customer here"} />
         ) : byPharmacy ? (
@@ -288,6 +353,6 @@ export function PotentialDetailedList({ detailed, onQuery, query }: { detailed: 
           ) : null}
         </div>
       ) : null}
-    </>
+    </PotentialPanel>
   );
 }

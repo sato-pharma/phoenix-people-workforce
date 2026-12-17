@@ -474,6 +474,11 @@ function theDashboardDetail() {
   assert.equal(ask({ rep: "somebody-else" }).total, 6, "🔴 a choice outside the reader's reach opens his own view, never more");
 
   const thursday = ask({ period: "days", days: "2026-12-17" });
+  assert.ok(Object.keys(every.days).length > 1);
+  assert.deepEqual(thursday.days, every.days, "the bars on the days to press are the choice's whole story, whatever day is picked");
+  assert.deepEqual(untouched.days, every.days, "a stage narrows the list, never the bars");
+  assert.deepEqual(ask({ by: "pharmacy" }).days, every.days);
+  assert.notDeepEqual(ask({ rep: "r3" }).days, every.days, "another rep, his own days");
   assert.deepEqual(thursday.customers.map((row) => [row.customerName, row.filledOn]), [["Ahmed", "2026-12-17"], ["Omar", "2026-12-17"]], "🔴 with a day picked only the customers with progress on it are listed");
   assert.deepEqual(thursday.stages, { filled: 2, ready: 0, started: 0, untouched: 0 });
   assert.deepEqual(ask({ period: "days", days: "2026-12-13" }).customers.map((row) => row.customerName), ["Ahmed", "Mona", "Sara"], "a pharmacy still waiting for its code is that day's work too");
@@ -531,6 +536,7 @@ function theScreensHoldTheirGates() {
     "src/components/phoenix-crm/customer-potential-board-view.tsx",
     "src/components/phoenix-crm/potential-summary.tsx",
     "src/components/phoenix-crm/potential-detailed.tsx",
+    "src/components/phoenix-crm/potential-parts.tsx",
     "src/components/phoenix-crm/potential-period.tsx",
     "src/components/phoenix-crm/potential-progress.tsx",
     "src/lib/phoenix-crm/potential-progress-rules.ts",

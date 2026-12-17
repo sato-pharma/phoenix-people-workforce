@@ -238,6 +238,8 @@ export type PotentialCustomerRow = {
 export type PotentialDetailed = {
   /** The days listed; null since the start. With days, only the customers (or pharmacies) with progress in them. */
   period: PotentialPeriod | null;
+  /** What the choice added on each day, whatever the period: the day picker draws it. */
+  days: PotentialDays;
   /** How many customers of the choice stand at each stage, before the stage and the name typed narrow the list. */
   stages: Record<PotentialStage, number>;
   customers: PotentialCustomerRow[];

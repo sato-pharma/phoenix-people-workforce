@@ -11,23 +11,8 @@
 import { useMemo, useState } from "react";
 
 import { countText, dayLabel, percentText, plural } from "@/components/phoenix-crm/format";
-import {
-  CrmBlock,
-  CrmButton,
-  CrmCard,
-  CrmCardsOnPhone,
-  CrmFacts,
-  CrmField,
-  CrmFillBar,
-  CrmSelect,
-  CrmShowMore,
-  CrmStat,
-  CrmStatGrid,
-  CrmTable,
-  crmTdClassName,
-  crmThClassName,
-} from "@/components/phoenix-crm/ui";
-import { potentialText } from "@/lib/phoenix-crm/customer-potential-rules";
+import { Asides, Bars, Figure, Headline, PotentialPanel, potentialTableClassName, ProductBars, ProductFigures, RepSquares, RowCard, RowName, Rung, type RepState } from "@/components/phoenix-crm/potential-parts";
+import { CrmCardsOnPhone, CrmSelect, CrmShowMore, CrmTable, crmTdClassName, crmThClassName } from "@/components/phoenix-crm/ui";
 import { filledShare, sumPotential, teamsOf, type PotentialChoice, type PotentialTerritory } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import {
   dayRows,
@@ -35,6 +20,7 @@ import {
   hasProgress,
   oneDay,
   orderProgress,
+  periodText,
   PROGRESS_ORDERS,
   progressIn,
   type PotentialPeriod,
@@ -49,48 +35,65 @@ function waitingText(waiting: number): string | null {
   return waiting > 0 ? `${countText(waiting)} more waiting for a Sato code` : null;
 }
 
-function products(progress: PotentialProgress): string {
-  return Object.keys(progress.potential).length > 0 ? potentialText(progress.potential) : "None";
+const NO_PRODUCT = "None";
+
+function stateOf(progress: PotentialProgress): RepState {
+  return progress.filled > 0 ? "filled" : hasProgress(progress) ? "pharmacies" : "none";
+}
+
+/** The order of the reps, in the dark band beside the title it orders. */
+export function OrderSelect<T extends string>({ id, onOrder, options, value }: { id: string; onOrder: (next: T) => void; options: ReadonlyArray<{ value: T; label: string }>; value: T }) {
+  return (
+    <div className="w-full min-w-0 sm:w-72">
+      <label className="sr-only" htmlFor={id}>
+        Order
+      </label>
+      <CrmSelect id={id} onChange={(event) => onOrder(event.target.value as T)} value={value}>
+        {options.map((entry) => (
+          <option key={entry.value} value={entry.value}>
+            {entry.label}
+          </option>
+        ))}
+      </CrmSelect>
+    </div>
+  );
 }
 
 /** One shape for a day, a line, a district and a rep, so the columns read the same down the page. */
 function ProgressTable({ first, open, rows }: { first: string; open: string; rows: ProgressRow[] }) {
   const most = Math.max(1, ...rows.map((row) => row.progress.filled));
   const bar = (row: ProgressRow) => (
-    <CrmFillBar full label={`${plural(row.progress.filled, "customer", "customers")} filled, the most here is ${countText(most)}`} of={most} value={row.progress.filled} />
+    <Bars bars={[{ fill: "filled", value: row.progress.filled }]} label={`${plural(row.progress.filled, "customer", "customers")} filled, the most here is ${countText(most)}`} of={most} />
   );
   return (
     <>
       <CrmCardsOnPhone>
         {rows.map((row) => (
-          <CrmCard
-            accent={row.progress.filled > 0 ? "border-l-emerald-500" : hasProgress(row.progress) ? "border-l-orange-400" : "border-l-slate-300"}
-            actions={
-              <CrmButton onClick={row.onOpen} size="sm">
-                {open}
-              </CrmButton>
-            }
+          <RowCard
+            bar={bar(row)}
+            facts={[
+              { label: "Filled", value: row.progress.filled },
+              { label: "Rx a month", value: row.progress.totalRx },
+              { label: "Pharmacies linked", value: row.progress.links },
+              { label: "Given pharmacies", value: row.progress.withPharmacies },
+            ]}
             key={row.key}
-            meta={row.notes.join(" · ")}
-            title={row.name}
+            name={row.name}
+            notes={row.notes}
+            onOpen={row.onOpen}
+            open={open}
+            state={stateOf(row.progress)}
           >
-            {bar(row)}
-            <div className="mt-3">
-              <CrmFacts
-                facts={[
-                  { label: "Filled", value: countText(row.progress.filled) },
-                  { label: "Rx a month", value: countText(row.progress.totalRx) },
-                  { label: "Pharmacies linked", value: countText(row.progress.links) },
-                  { label: "Given pharmacies", value: countText(row.progress.withPharmacies) },
-                ]}
-              />
-            </div>
-            {row.progress.totalRx > 0 ? <p className="mt-2 break-words text-xs font-semibold text-slate-500">{products(row.progress)}</p> : null}
-            {row.progress.waiting > 0 ? <p className="mt-2 break-words text-xs font-semibold text-slate-500">{waitingText(row.progress.waiting)}</p> : null}
-          </CrmCard>
+            {row.progress.totalRx > 0 || row.progress.waiting > 0 ? (
+              <>
+                {row.progress.totalRx > 0 ? <ProductFigures none={NO_PRODUCT} potential={row.progress.potential} /> : null}
+                {row.progress.waiting > 0 ? <p className="mt-1 break-words font-semibold text-slate-500">{waitingText(row.progress.waiting)}</p> : null}
+              </>
+            ) : null}
+          </RowCard>
         ))}
       </CrmCardsOnPhone>
-      <CrmTable columns={["25%", "14%", "14%", "14%", "21%", "12%"]}>
+      <CrmTable className={potentialTableClassName} columns={["23%", "13%", "12%", "14%", "27%", "11%"]}>
         <thead>
           <tr>
             <th className={crmThClassName}>{first}</th>
@@ -103,33 +106,29 @@ function ProgressTable({ first, open, rows }: { first: string; open: string; row
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr className="hover:bg-slate-50" key={row.key}>
+            <tr className="transition-colors hover:bg-orange-50/40" key={row.key}>
               <td className={crmTdClassName}>
-                <button
-                  className="block w-full min-w-0 break-words text-left font-black text-slate-950 underline decoration-slate-300 underline-offset-4 hover:decoration-orange-500"
-                  onClick={row.onOpen}
-                  title={open}
-                  type="button"
-                >
-                  {row.name}
-                </button>
-                {row.notes.map((note) => (
-                  <span className="mt-0.5 block text-xs font-semibold text-slate-500" key={note}>
-                    {note}
-                  </span>
-                ))}
+                <RowName name={row.name} notes={row.notes} onOpen={row.onOpen} open={open} />
               </td>
               <td className={crmTdClassName}>
-                <span className="mb-1.5 block">{countText(row.progress.filled)}</span>
+                <p className="mb-1.5">
+                  <Figure value={row.progress.filled} />
+                </p>
                 {bar(row)}
               </td>
-              <td className={`${crmTdClassName} text-right`}>{countText(row.progress.withPharmacies)}</td>
               <td className={`${crmTdClassName} text-right`}>
-                {countText(row.progress.links)}
+                <Figure value={row.progress.withPharmacies} />
+              </td>
+              <td className={`${crmTdClassName} text-right`}>
+                <Figure value={row.progress.links} />
                 {row.progress.waiting > 0 ? <span className="block text-xs font-semibold text-slate-500">{waitingText(row.progress.waiting)}</span> : null}
               </td>
-              <td className={crmTdClassName}>{products(row.progress)}</td>
-              <td className={`${crmTdClassName} text-right font-black text-slate-950`}>{countText(row.progress.totalRx)}</td>
+              <td className={crmTdClassName}>
+                <ProductFigures none={NO_PRODUCT} potential={row.progress.potential} />
+              </td>
+              <td className={`${crmTdClassName} text-right`}>
+                <Figure value={row.progress.totalRx} />
+              </td>
             </tr>
           ))}
         </tbody>
@@ -166,11 +165,10 @@ export function DailyProgress({
     };
   });
   return (
-    <div className="border-t border-slate-100">
-      <CrmBlock title="Day by day">{null}</CrmBlock>
+    <PotentialPanel title="Day by day">
       <ProgressTable first="Day" open="Open this day" rows={rows} />
       <CrmShowMore left={days.length - rows.length} onMore={() => setShown(shown + DAYS_A_PAGE)} page={DAYS_A_PAGE} />
-    </div>
+    </PotentialPanel>
   );
 }
 
@@ -233,57 +231,66 @@ export function PeriodSummary({
     }),
   );
   const byName = (row: ProgressRow) => row.name;
-  const working = moved(territories);
+  // Pharmacies and customers on the one scale, so the three bars can be read against each other.
+  const scale = Math.max(added.links, added.withPharmacies, added.filled);
 
   return (
     <>
-      <CrmBlock className="border-t border-slate-100">
-        <CrmStatGrid>
-          <CrmStat label="Customers filled" tone={added.filled > 0 ? "good" : "neutral"} value={countText(added.filled)} />
-          <CrmStat label="Rx a month added" note={added.totalRx > 0 ? products(added) : undefined} value={countText(added.totalRx)} />
-          <CrmStat label="Given pharmacies" note="customers with their first one linked" value={countText(added.withPharmacies)} />
-          <CrmStat label="Pharmacies linked" note={waitingText(added.waiting) ?? undefined} value={countText(added.links)} />
-          <CrmStat
-            label="Reps with progress"
-            note={working < territories.length ? `${countText(territories.length - working)} with none` : "every rep"}
-            tone={working < territories.length ? "warn" : "good"}
-            value={`${countText(working)} of ${countText(territories.length)}`}
-          />
-          <CrmStat label="Filled so far" note={`${percentText(filledShare(total))} of ${plural(total.customers, "customer", "customers")}`} value={countText(total.filled)} />
-          <CrmStat label="Rx a month so far" value={countText(total.totalRx)} />
-          <CrmStat label="Ready to fill now" tone={total.ready > 0 ? "warn" : "neutral"} value={countText(total.ready)} />
-        </CrmStatGrid>
-        {apart ? <p className="mt-3 break-words text-xs font-semibold text-slate-500">{apart}</p> : null}
-      </CrmBlock>
+      <PotentialPanel note="What was added" title={periodText(period)}>
+        <Headline
+          apart={apart}
+          asides={
+            <Asides
+              figures={[
+                { label: "Filled so far", note: `${percentText(filledShare(total))} of ${plural(total.customers, "customer", "customers")}`, value: countText(total.filled) },
+                { label: "With pharmacies so far", note: "at least one linked", value: countText(total.withPharmacies) },
+                { label: "Rx a month so far", value: countText(total.totalRx) },
+                { label: "Ready to fill now", value: countText(total.ready) },
+              ]}
+            />
+          }
+          ladder={
+            <>
+              <Rung fill="customers" label="Pharmacies linked" note={waitingText(added.waiting) ?? undefined} of={scale} value={added.links} />
+              <Rung fill="pharmacies" label="Given pharmacies" note="customers with their first one linked" of={scale} value={added.withPharmacies} />
+              <Rung fill="filled" label="Customers filled" of={scale} value={added.filled} />
+            </>
+          }
+          potential={added.potential}
+          prescriptions={<ProductBars none="No prescriptions added" potential={added.potential} title="Rx a month added" total={added.totalRx} />}
+          reps={
+            territories.length > 1 ? (
+              <RepSquares
+                heading={`${countText(moved(territories))} of ${plural(territories.length, "rep", "reps")} made progress`}
+                names={{ filled: "Filled", pharmacies: "Pharmacies only", none: "No progress" }}
+                reps={territories.map((row) => ({ key: row.seatId, name: row.repName ?? "", state: stateOf(progressIn(row.days, period)) }))}
+              />
+            ) : null
+          }
+        />
+      </PotentialPanel>
       {several ? <DailyProgress key={period.join()} onDay={(day) => onDays(oneDay(day, today))} period={period} territories={territories} today={today} /> : null}
       {lines.length > 1 ? (
-        <div className="border-t border-slate-100">
-          <CrmBlock title="By line">{null}</CrmBlock>
+        <PotentialPanel title="By line">
           <ProgressTable first="Line" open="Open this line" rows={lineRows} />
-        </div>
+        </PotentialPanel>
       ) : null}
       {teams.length > 1 ? (
-        <div className="border-t border-slate-100">
-          <CrmBlock title="By district">{null}</CrmBlock>
+        <PotentialPanel
+          actions={<OrderSelect id="customer-potential-progress-district-order" onOrder={setOrder} options={PROGRESS_ORDERS} value={order} />}
+          note={plural(teams.length, "district", "districts")}
+          title="By district"
+        >
           <ProgressTable first="District manager" open="Open this district" rows={orderProgress(teamRows, order, byName)} />
-        </div>
+        </PotentialPanel>
       ) : null}
-      <div className="border-t border-slate-100">
-        <CrmBlock title={choice.rep ? "The rep" : "By rep"}>
-          {repRows.length > 1 ? (
-            <CrmField className="max-w-sm" htmlFor="customer-potential-progress-order" label="Order">
-              <CrmSelect id="customer-potential-progress-order" onChange={(event) => setOrder(event.target.value as ProgressOrder)} value={order}>
-                {PROGRESS_ORDERS.map((entry) => (
-                  <option key={entry.value} value={entry.value}>
-                    {entry.label}
-                  </option>
-                ))}
-              </CrmSelect>
-            </CrmField>
-          ) : null}
-        </CrmBlock>
+      <PotentialPanel
+        actions={repRows.length > 1 ? <OrderSelect id="customer-potential-progress-order" onOrder={setOrder} options={PROGRESS_ORDERS} value={order} /> : null}
+        note={repRows.length > 1 ? plural(repRows.length, "rep", "reps") : undefined}
+        title={choice.rep ? "The rep" : "By rep"}
+      >
         <ProgressTable first="Rep" open="Open the customers" rows={orderProgress(repRows, order, byName)} />
-      </div>
+      </PotentialPanel>
     </>
   );
 }

@@ -22,7 +22,7 @@ import {
   type PotentialQuery,
   type PotentialStage,
 } from "@/lib/phoenix-crm/potential-dashboard-rules";
-import { hasProgress, periodOf, progressIn, type PotentialPeriod } from "@/lib/phoenix-crm/potential-progress-rules";
+import { addDays, hasProgress, periodOf, progressIn, type PotentialDays, type PotentialPeriod } from "@/lib/phoenix-crm/potential-progress-rules";
 import type { PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { boardSeats, buildPotentialBoard, POTENTIAL_BOARD_AUDIENCE, potentialBoardAudience, readPotentialRows } from "@/lib/phoenix-crm/server/customer-potential-board";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
@@ -57,13 +57,17 @@ export function buildDetailed(input: {
   const match = found(query.find);
   const placeOf = new Map(input.places.map((place) => [place.seatId, place]));
   const stages: Record<PotentialStage, number> = { filled: 0, ready: 0, started: 0, untouched: 0 };
-  for (const state of input.states.values()) if (inside(state)) stages[potentialStage(state)] += 1;
+  const days: PotentialDays = {};
+  for (const state of input.states.values()) {
+    addDays(days, state.days);
+    if (inside(state)) stages[potentialStage(state)] += 1;
+  }
 
   if (query.by === "pharmacy") {
     const linkedIn = period === null ? null : new Set(input.links.filter((link) => period.includes(cairoDay(link.linked_at) ?? "")).map((link) => String(link.pharmacy_key)));
     const rows = input.board.pharmacies.filter((row) => (linkedIn === null || linkedIn.has(row.pharmacyKey)) && match(row.pharmacyName, row.satoCode, ...row.customers.flatMap((customer) => [customer.customerName, customer.repName])));
     const { rows: pharmacies, ...rest } = pageOf(rows, query.page);
-    return { period, stages, customers: [], pharmacies, ...rest };
+    return { period, days, stages, customers: [], pharmacies, ...rest };
   }
 
   const written = new Map(input.board.customers.map((row) => [row.customerId, row]));
@@ -109,7 +113,7 @@ export function buildDetailed(input: {
       left.customerName.localeCompare(right.customerName),
   );
   const { rows: customers, ...rest } = pageOf(rows, query.page);
-  return { period, stages, customers, pharmacies: [], ...rest };
+  return { period, days, stages, customers, pharmacies: [], ...rest };
 }
 
 /** Read the dashboard. Real entries only — a test persona never reaches it. */
