@@ -39,19 +39,37 @@ const STAGE_TONE: Record<PotentialStage, PillTone> = { filled: "good", ready: "o
 const STAGE_LABEL = Object.fromEntries(POTENTIAL_STAGES.map((entry) => [entry.value, entry.label])) as Record<PotentialStage, string>;
 const EVERY_STAGE = "all";
 
-function pharmacyLabel(pharmacy: PotentialBoardPharmacy): string {
-  if (pharmacy.satoCode) return `${pharmacy.name} · ${pharmacy.satoCode}`;
-  if (pharmacy.waitingForSatoCode) return `${pharmacy.name} · not linked yet, waiting for its Sato code`;
-  return pharmacy.name;
-}
-
 function Pharmacies({ pharmacies }: { pharmacies: PotentialBoardPharmacy[] }) {
   if (pharmacies.length === 0) return <>None yet</>;
   return (
     <>
       {pharmacies.map((pharmacy, index) => (
-        <span className="block" dir="auto" key={index}>
-          {pharmacyLabel(pharmacy)}
+        <span className={index > 0 ? "mt-1 block" : "block"} key={index}>
+          <bdi>{pharmacy.name}</bdi>
+          {pharmacy.satoCode || pharmacy.waitingForSatoCode ? (
+            <span className="block text-xs font-semibold text-slate-500">{pharmacy.satoCode ?? "Not linked yet, waiting for its Sato code"}</span>
+          ) : null}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** A pharmacy's customers under the rep who linked them: one shop can hold forty, so the rep is said once. */
+function LinkedCustomers({ customers }: { customers: PotentialBoardPharmacyRow["customers"] }) {
+  const byRep = new Map<string, typeof customers>();
+  for (const customer of customers) byRep.set(customer.repName ?? "Vacant territory", [...(byRep.get(customer.repName ?? "Vacant territory") ?? []), customer]);
+  return (
+    <>
+      {[...byRep].map(([rep, linked], index) => (
+        <span className={index > 0 ? "mt-2 block" : "block"} key={rep}>
+          <span className="block text-xs font-black text-slate-700">{`${rep} · ${plural(linked.length, "customer", "customers")}`}</span>
+          {linked.map((customer, place) => (
+            <span key={customer.customerId}>
+              {place > 0 ? " · " : null}
+              <bdi className="inline-block">{customer.customerName}</bdi>
+            </span>
+          ))}
         </span>
       ))}
     </>
@@ -78,7 +96,7 @@ function CustomerRows({ customers }: { customers: PotentialCustomerRow[] }) {
           </CrmCard>
         ))}
       </CrmCardsOnPhone>
-      <CrmTable columns={["17%", "20%", "14%", "19%", "8%", "22%"]}>
+      <CrmTable columns={["16%", "19%", "17%", "18%", "8%", "22%"]}>
         <thead>
           <tr>
             <th className={crmThClassName}>Rep</th>
@@ -129,13 +147,13 @@ function PharmacyRows({ pharmacies }: { pharmacies: PotentialBoardPharmacyRow[] 
             <p className="break-words text-sm font-semibold text-slate-700">
               {Object.keys(pharmacy.potential).length > 0 ? `${potentialText(pharmacy.potential)} · ${countText(pharmacy.totalRx)} Rx a month` : "No potential filled yet"}
             </p>
-            <p className="mt-1 break-words text-xs font-semibold text-slate-500" dir="auto">
-              {pharmacy.customers.map((customer) => customer.customerName).join(" · ")}
-            </p>
+            <div className="mt-2 break-words text-xs font-semibold leading-5 text-slate-500">
+              <LinkedCustomers customers={pharmacy.customers} />
+            </div>
           </CrmCard>
         ))}
       </CrmCardsOnPhone>
-      <CrmTable columns={["24%", "30%", "20%", "10%", "16%"]}>
+      <CrmTable columns={["18%", "38%", "18%", "9%", "17%"]}>
         <thead>
           <tr>
             <th className={crmThClassName}>Pharmacy</th>
@@ -152,12 +170,7 @@ function PharmacyRows({ pharmacies }: { pharmacies: PotentialBoardPharmacyRow[] 
                 <span dir="auto">{pharmacy.pharmacyName}</span>
               </td>
               <td className={crmTdClassName}>
-                {pharmacy.customers.map((customer) => (
-                  <span className="block" key={customer.customerId}>
-                    <span dir="auto">{customer.customerName}</span>
-                    {customer.repName ? <span className="text-xs font-semibold text-slate-500">{` · ${customer.repName}`}</span> : null}
-                  </span>
-                ))}
+                <LinkedCustomers customers={pharmacy.customers} />
               </td>
               <td className={crmTdClassName}>{Object.keys(pharmacy.potential).length > 0 ? potentialText(pharmacy.potential) : "Not filled yet"}</td>
               <td className={`${crmTdClassName} text-right`}>{countText(pharmacy.totalRx)}</td>

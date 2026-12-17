@@ -410,6 +410,7 @@ function theDashboardDetail() {
   assert.equal(every.total, 6, "🔴 a customer with nothing yet IS on the detailed list; the vacant territory is not");
   assert.deepEqual(every.stages, { filled: 2, ready: 1, started: 1, untouched: 2 });
   assert.deepEqual(ask({ rep: "r3" }).customers.map((row) => [row.customerName, row.totalRx]), [["Nour", 40]], "a vacant territory opens when it is picked by name");
+  assert.deepEqual(every.customers.map((row) => row.stage), ["filled", "filled", "ready", "started", "untouched", "untouched"], "the customers with progress open the list");
   const untouched = ask({ stage: "untouched" });
   assert.deepEqual(untouched.customers.map((row) => row.customerName), ["Hany", "Laila"]);
   assert.equal(untouched.stages.filled, 2, "the stage picked never changes the counts beside it");

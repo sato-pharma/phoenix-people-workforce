@@ -86,13 +86,14 @@ export function buildDetailed(input: {
       },
     ];
   });
+  // The customers with progress open the list, whoever the rep is: the untouched ones are nine in ten at the start.
   const rank: Record<PotentialStage, number> = { filled: 0, ready: 1, started: 2, untouched: 3 };
   rows.sort(
     (left, right) =>
+      rank[left.stage] - rank[right.stage] ||
       left.lineName.localeCompare(right.lineName) ||
       (left.repName ?? "~").localeCompare(right.repName ?? "~") ||
       left.areaName.localeCompare(right.areaName) ||
-      rank[left.stage] - rank[right.stage] ||
       right.totalRx - left.totalRx ||
       left.customerName.localeCompare(right.customerName),
   );

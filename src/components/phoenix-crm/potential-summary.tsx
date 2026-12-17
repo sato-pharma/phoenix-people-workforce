@@ -225,7 +225,7 @@ export function PotentialSummary({
           <CrmStat label="With pharmacies" note="at least one linked" value={countText(total.withPharmacies)} />
           <CrmStat label="Potential filled" note={`${percentText(filledShare(total))} of customers`} tone={total.filled > 0 ? "good" : "neutral"} value={countText(total.filled)} />
           <CrmStat label="Total Rx a month" note={products(total)} value={countText(total.totalRx)} />
-          <CrmStat label="Reps started" note={`${countText(total.reps - total.repsStarted)} not yet`} tone={total.repsStarted < total.reps ? "warn" : "good"} value={`${countText(total.repsStarted)} of ${countText(total.reps)}`} />
+          <CrmStat label="Reps started" note={total.repsStarted < total.reps ? `${countText(total.reps - total.repsStarted)} not yet` : "every rep"} tone={total.repsStarted < total.reps ? "warn" : "good"} value={`${countText(total.repsStarted)} of ${countText(total.reps)}`} />
           <CrmStat label="Ready to fill" note={`${PHARMACY_LINKS_MIN} or more pharmacies, no potential yet`} tone={total.ready > 0 ? "warn" : "neutral"} value={countText(total.ready)} />
           <CrmStat label="Filled today" value={countText(filledSince(total.filledByDay, today, 1))} />
           <CrmStat label="Filled in 7 days" value={countText(filledSince(total.filledByDay, today, 7))} />
