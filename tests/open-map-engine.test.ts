@@ -20,6 +20,10 @@ import { stripComments } from "./support/comment-strip.ts";
  *   4. MapLibre's own rounded controls are squared (the square-edge golden rule).
  *   5. maplibre-gl is pinned to an exact 5.x: 6.x finds its worker beside its own file, which a bundled
  *      Next chunk does not have.
+ *   6. THE ONE EXCEPTION (owner, 17 Dec 2026: "make the territory management use google maps", chosen as
+ *      "Google on this screen only"): Territory Management and Talent Acquisition's hiring map draw on
+ *      Google through loadTerritoryMapEngine(), which falls back to loadOpenMap(). No other screen may
+ *      reach Google's loader, and the public territory link stays on the free map.
  */
 
 const MAP_SCREENS = [
@@ -31,8 +35,13 @@ const MAP_SCREENS = [
   "src/components/phoenix-crm/my-map/my-map-canvas.tsx",
   "src/components/phoenix-crm/my-map/my-map-card-map.tsx",
   "src/components/phoenix-crm/visit-report/visit-report-map.tsx",
-  "src/components/territory-management/territory-map-workspace.tsx",
   "src/components/territory-management/shared-territory-view.tsx",
+] as const;
+
+/** The two screens that draw on Google (owner, 17 Dec 2026), both through the territory engine. */
+const GOOGLE_TERRITORY_SCREENS = [
+  "src/components/territory-management/territory-map-workspace.tsx",
+  "src/components/hr/talent-acquisition/hiring-map.tsx",
 ] as const;
 
 function read(path: string): string {
@@ -80,6 +89,34 @@ export function runOpenMapEngineTests(): void {
     }
   }
   assert.deepEqual(loaders, [], "no screen or page loads the Google Maps JavaScript API in the browser");
+
+  // ── 2b. The one exception: Territory Management on Google, the free map behind it ─────────────────
+  for (const file of GOOGLE_TERRITORY_SCREENS) {
+    const code = stripComments(read(file));
+    assert.match(code, /import \{ loadTerritoryMapEngine \} from "@\/lib\/maps\/territory-map-engine";/, `${file} draws through the territory engine`);
+    assert.match(code, /loadTerritoryMapEngine\(browserKey, \{ preferGoogle \}\)/, `${file} hands the engine the server's key and its fallback switch`);
+    assert.match(code, /onGoogleMapsAuthFailure\(/, `${file} puts the free map back when Google refuses the key after drawing`);
+    assert.doesNotMatch(code, /\bloadGoogleMaps\b/, `${file} never calls Google's loader itself`);
+  }
+  const territoryEngine = stripComments(read("src/lib/maps/territory-map-engine.ts"));
+  assert.match(territoryEngine, /await loadGoogleMaps\(key\)/, "the territory engine tries Google first");
+  assert.match(territoryEngine, /return \{ api: await loadOpenMap\(\), engine: "open" \};/, "and falls back to the free map, never a blank box");
+  const googleLoaderUsers: string[] = [];
+  const territoryEngineUsers: string[] = [];
+  for (const root of ["src", "app"]) {
+    for (const file of sourceFiles(root)) {
+      const code = stripComments(read(file));
+      const path = file.replace(/\\/g, "/");
+      if (/\bloadGoogleMaps\b/.test(code) && path !== "src/lib/google-maps/google-map-loader.ts") googleLoaderUsers.push(path);
+      if (/from "@\/lib\/maps\/territory-map-engine"/.test(code)) territoryEngineUsers.push(path);
+    }
+  }
+  assert.deepEqual(googleLoaderUsers, ["src/lib/maps/territory-map-engine.ts"], "only the territory engine loads Google's map script");
+  assert.deepEqual(territoryEngineUsers.sort(), [...GOOGLE_TERRITORY_SCREENS].sort(), "only Territory Management and the hiring map draw on Google");
+  for (const page of ["app/(admin)/sales/territory-management/page.tsx", "app/employee-portals/territory-management/page.tsx"]) {
+    assert.match(stripComments(read(page)), /browserKey=\{getBrowserKey\(\) \|\| null\}/, `${page} hands the workspace the key from the server`);
+  }
+  assert.match(read("app/globals.css"), /\.gm-style div,\s*\.gm-style button \{\s*border-radius: 0 !important;\s*\}/, "Google's switch, zoom buttons and popup are square");
 
   // ── 3. OpenFreeMap's tiles, the credit kept, and both page policies allow the host ─────────────────
   const engine = stripComments(read("src/lib/maps/open-map.ts"));

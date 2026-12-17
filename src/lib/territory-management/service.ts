@@ -247,9 +247,10 @@ type TerritoryReferenceData = Awaited<ReturnType<typeof loadSalesReferenceData>>
  * enforced elsewhere and separately — `canEditPins` and `canPublishPreview` are Super Admin, and
  * the pin/preview routes assert `sales:import` / `sales:export`, neither of which she holds.
  */
-// EMPTY since the owner retired the HR Business Partner seat on 2026-10-08 — she was its only member. The branch stays for the next
-// non-sales seat given territory:read, so its map renders whole rather than blank.
-const TERRITORY_COMPANY_WIDE_NON_SALES_ROLES = new Set<PhoenixRole>([]);
+// The HR Business Partner was its only member until the owner retired that seat on 2026-10-08. The Talent
+// Acquisition seat (HR Resourcing) joined on 2026-12-17 (owner: "add it to the talent acquisition"): she
+// sources for vacancies on every line, so company-wide is the only bound that means anything for her.
+const TERRITORY_COMPANY_WIDE_NON_SALES_ROLES = new Set<PhoenixRole>(["HR Resourcing"]);
 
 async function resolveTerritoryScopeWithReferences(
   access: AccessContext,

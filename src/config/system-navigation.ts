@@ -2445,8 +2445,11 @@ const hrNavigationSectionSeeds = [
       // `roles` pins it to HR Advisory even though the permission would do it alone: HR Operations
       // holds no `territory` grant today, and if she ever gains one it should be because somebody
       // decided that, not because this row was written permission-only.
-      // NO Territory Management row since 2026-10-08: it existed for the HR Business Partner alone, and
-      // the owner retired that seat. The Super Admin reaches the map from the admin rail.
+      // No row from 2026-10-08 (the HR Business Partner, its only holder, was retired) until 2026-12-17,
+      // when the owner gave the map to the Talent Acquisition seat ("add it to the talent acquisition").
+      // She recruits for every line, so it sits beside the Vacancies Report it explains. The Super Admin
+      // reaches the map from the admin rail.
+      { href: "/hr/sales/territory-management", icon: Waypoints, label: "Territory Management", permissions: [{ resource: "territory" }], roles: ["HR Resourcing"] },
       // ONBOARDING PAPERWORK — HER COPY of the two rows the Recruitment section carries below.
       // Listed twice with mutually-exclusive gates, the same pattern Organogram already uses:
       // getSections dedupes by href and keeps the FIRST occurrence, so for HR Operations this copy

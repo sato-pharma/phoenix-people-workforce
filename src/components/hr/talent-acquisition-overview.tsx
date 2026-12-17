@@ -85,6 +85,7 @@ import { HrOnVacationToday } from "@/components/hr/hr-on-vacation-today";
 import { HrTodayPanel } from "@/components/hr/hr-today-panel";
 import { TalentAcquisitionCalendar } from "@/components/hr/talent-acquisition-calendar";
 import { TaCommandRail } from "@/components/hr/talent-acquisition/command-rail";
+import { TaHiringMap } from "@/components/hr/talent-acquisition/hiring-map";
 import { TaCvArrivals } from "@/components/hr/talent-acquisition/cv-arrivals";
 import { TaJoinersArriving } from "@/components/hr/talent-acquisition/joiners-arriving";
 import { TA_CAPS_CLASS, TaCaption } from "@/components/hr/talent-acquisition/panel";
@@ -441,9 +442,15 @@ export function useOverviewRefresh() {
 
 export function TalentAcquisitionOverview({
   data,
+  hiringMap,
   identity,
 }: {
   data: TalentAcquisitionOverviewData;
+  /**
+   * Where to hire — the empty seats on Territory Management's Google map (owner, 2026-12-17). Passed by
+   * the page with Google's browser key, read on the server; absent, the panel is not drawn.
+   */
+  hiringMap?: { browserKey: string | null };
   /**
    * The signed-in seat, for the identity strip at the top. Resolved by the page from
    * `resolveViewerIdentityFromPage` — the same source the topbar chip reads, so the strip and the
@@ -587,6 +594,10 @@ export function TalentAcquisitionOverview({
           </section>
         </div>
       </div>
+
+      {/* ── 4b. WHERE TO HIRE — the empty seats on the territory map (owner, 2026-12-17: "add it to the
+          talent acquisition"). It fetches its own data, so the page never waits for the map. ── */}
+      {hiringMap ? <TaHiringMap browserKey={hiringMap.browserKey} /> : null}
 
       {/* ── 5. THE LIVE CALENDAR — the real interview calendar, mounted, never imitated ── */}
       <TalentAcquisitionCalendar calendar={data.calendar} />

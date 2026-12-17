@@ -15,6 +15,7 @@
  */
 
 import { assertPermission, resolveNavigationMode, type AccessContext } from "@/lib/auth/permissions";
+import { assertPageOpenForRole } from "@/lib/auth/seat-page-fences";
 import { todayInCairo } from "@/lib/date-only";
 import { namesByHrId } from "@/lib/employees/names-by-hr-id";
 import { canOpenSubject, resolveFieldActivityAccess } from "@/lib/field-activity/access";
@@ -52,6 +53,9 @@ import {
  */
 export async function assertEgyptLiveAccess(access: AccessContext): Promise<void> {
   await assertPermission(access, "territory", "read");
+  // A seat holding territory:read for the territory map alone (the Talent Acquisition seat) is fenced off
+  // this page, and its data routes are closed with it, not only the address bar.
+  assertPageOpenForRole(access.role, "/sales/egypt-live");
   if (resolveNavigationMode(access) === "admin" || isPortalTerritoryManagementRole(access.role)) return;
   throw new Error("Forbidden: Egypt Live is for the managers of the field.");
 }
