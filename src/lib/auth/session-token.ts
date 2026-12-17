@@ -39,6 +39,12 @@ function sign(value: string) {
 }
 
 export function createSessionToken(input: {
+  /**
+   * The exact second the token ends, for a token that copies a session already running. Without it the
+   * end is this call's own clock plus maxAgeSeconds, a second later than the session being copied
+   * whenever the clock ticks between the caller's read and this one (17 Dec 2026).
+   */
+  expiresAt?: number;
   hrId: string | null;
   loginId: string;
   maxAgeSeconds: number;
@@ -48,7 +54,7 @@ export function createSessionToken(input: {
 }) {
   const issuedAt = Math.floor(Date.now() / 1000);
   const payload: SessionPayload = {
-    exp: issuedAt + input.maxAgeSeconds,
+    exp: input.expiresAt ?? issuedAt + input.maxAgeSeconds,
     hrId: input.hrId,
     iat: issuedAt,
     loginId: input.loginId,

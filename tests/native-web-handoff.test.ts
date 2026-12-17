@@ -100,6 +100,25 @@ export function runNativeWebHandoffTests() {
     "the browser can never outlive the app session it was opened from",
   );
 
+  // The clock ticking over between two reads used to end the browser's token one second AFTER the session it
+  // copies, and failed the check above on an unrelated pull request (17 Dec 2026). Every read here is a new second.
+  const realNow = Date.now;
+  const startedAt = realNow();
+  let reads = 0;
+  let tickedToken = "";
+  Date.now = () => startedAt + 1000 * reads++;
+  try {
+    tickedToken = nativeWebHandoffCookie(claims).token;
+  } finally {
+    Date.now = realNow;
+  }
+  assert.ok(reads >= 2, "the clock really did tick while the cookie was made");
+  assert.equal(
+    verifySessionToken(tickedToken)?.exp,
+    sessionPayload.exp,
+    "HEADLINE: the browser's token ends at the app session's own second, whenever the clock ticks",
+  );
+
   // ── 3. Nothing else redeems ────────────────────────────────────────────────────────────────────
   for (const nothing of [null, undefined, "", "   ", "not-a-ticket", "a".repeat(64)]) {
     assert.equal(redeemNativeWebHandoffTicket(nothing as string), null, "garbage redeems to nothing");
