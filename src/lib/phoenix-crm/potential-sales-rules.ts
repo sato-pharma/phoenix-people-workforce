@@ -631,9 +631,9 @@ export function groupByBrick(customers: ReadonlyArray<PotentialSalesCustomer>, p
   const groups = new Map<string, Building>();
   for (const customer of customers) {
     const key = `${customer.seatId}|${customer.brickId ?? customer.brickName ?? ""}`;
-    const building =
+    const building: Building =
       groups.get(key) ??
-      ({
+      {
         group: {
           key,
           brickName: customer.brickName ?? BRICK_NOT_KNOWN,
@@ -652,7 +652,7 @@ export function groupByBrick(customers: ReadonlyArray<PotentialSalesCustomer>, p
         seatId: customer.seatId,
         targets: new Map(),
         shops: new Map(),
-      } satisfies Building);
+      };
     groups.set(key, building);
     const closed = customer.months.some((month) => month.period === period && month.closed);
     if (!closed) {
@@ -689,7 +689,7 @@ export function groupByBrick(customers: ReadonlyArray<PotentialSalesCustomer>, p
     for (const pharmacy of customer.pharmacies) {
       const month = pharmacy.months[period];
       if (!month) continue;
-      const shop = building.shops.get(pharmacy.key) ?? { key: pharmacy.key, name: pharmacy.name, state: "none" as BrickPharmacyState, boxes: {}, doctors: 0, states: new Set<PharmacyMonthState>() };
+      const shop: BrickPharmacy & { states: Set<PharmacyMonthState> } = building.shops.get(pharmacy.key) ?? { key: pharmacy.key, name: pharmacy.name, state: "none", boxes: {}, doctors: 0, states: new Set<PharmacyMonthState>() };
       shop.doctors += 1;
       shop.states.add(month.state);
       for (const [family, boxes] of Object.entries(month.split ?? {})) if (boxes !== 0) shop.boxes[family] = (shop.boxes[family] ?? 0) + boxes;
