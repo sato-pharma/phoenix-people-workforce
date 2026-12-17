@@ -76,7 +76,6 @@ export const COMPANY_NOT_OFFERED = "Choose someone from the list. Reload the pag
 const TOO_MANY_ON_A_VISIT = `A visit takes at most ${MOST_ON_A_VISIT} people besides the rep.`;
 
 export const CHOOSE_VISIT_TYPE = "Choose the visit type: Single, Double or Chain.";
-export const CONFIRM_VISIT_TYPE = "Confirm the visit type you chose.";
 
 /**
  * 🔒 A REP'S VISIT TYPE IS NEVER PRE-PICKED, AND HE CONFIRMS THE ONE HE CHOSE (owner, 17 Dec 2026:
@@ -84,13 +83,13 @@ export const CONFIRM_VISIT_TYPE = "Confirm the visit type you chose.";
  * then confirm that he is sure it is the type he chose").
  *
  * What still stops his visit at this step, in the order he meets it: no type chosen, then the people the
- * type needs, then the confirmation. Null once all three are answered. The form's header mark, its bar
- * and its save all read this one answer.
+ * type needs. The form's header mark, its bar and its save all read this one answer. The confirmation is
+ * not here: the form asks it when he presses Next, before he leaves the step (owner, the same day: "make
+ * this when he press next before he leave the page").
  */
-export function repVisitTypeProblem(input: { choice: VisitCompanyChoice | null; company: CompanyResult | null; confirmed: boolean }): string | null {
+export function repVisitTypeProblem(input: { choice: VisitCompanyChoice | null; company: CompanyResult | null }): string | null {
   if (input.choice === null || input.company === null) return CHOOSE_VISIT_TYPE;
-  if (!input.company.ok) return input.company.error;
-  return input.confirmed ? null : CONFIRM_VISIT_TYPE;
+  return input.company.ok ? null : input.company.error;
 }
 
 /** What the picker says under the choice: how many to tick. */

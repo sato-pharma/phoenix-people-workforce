@@ -168,9 +168,8 @@ export type VisitFormPart = "details" | "log";
 
 const STEP_REASON = "phoenix-crm-visit-reason";
 const STEP_WHO = "phoenix-crm-visit-who";
-// The "are you sure" box inside that step. It is on screen only while it waits for his answer, and the
-// bar then takes him to it rather than to the top of the step.
-const STEP_WHO_CONFIRM = "phoenix-crm-visit-who-confirm";
+/** Two taps closer than this are one double tap, never a press of Next and then an answer. */
+const DOUBLE_TAP_MS = 500;
 const STEP_PRODUCTS = "phoenix-crm-visit-products";
 const STEP_COMMENT = "phoenix-crm-visit-comment";
 const STEP_DOUBLE = "phoenix-crm-visit-double";
@@ -455,8 +454,13 @@ export function VisitLogForm({
   const [kind, setKind] = useState<PhoenixCrmVisitKind | null>(
     form.enteredAs === "rep" ? null : form.ownVisitClosed && enteringManagerHasRep(form) ? "double" : "single",
   );
-  // He said yes to the type he chose. Any change of type or of people takes it back.
+  // 🔒 HE IS ASKED WHEN HE PRESSES NEXT, BEFORE HE LEAVES THE STEP (owner, 17 Dec 2026). His yes is kept until he
+  // changes the type or the people, so coming back through "Change something" does not ask him twice.
   const [typeConfirmed, setTypeConfirmed] = useState(false);
+  const [askingType, setAskingType] = useState(false);
+  // When the question appeared: it opens under the thumb that pressed Next, so the second half of a double tap
+  // must never answer it.
+  const askedAtRef = useRef(0);
   // A rep's Double (one) and Chain (two): the people ticked from the one list, in the order ticked.
   const [picked, setPicked] = useState<string[]>([]);
   // A manager entering a chain ticks ONE OR MORE managers above himself (owner, 2026-11-17: a Pedia
@@ -563,7 +567,7 @@ export function VisitLogForm({
   // for a manager entering, whose own boxes are checked below.
   const company = form.enteredAs === "rep" && kind !== null ? companyToStorage({ choice: choiceOf(kind), offers: who.offers, picked }) : null;
   const typeProblem =
-    form.enteredAs === "rep" ? repVisitTypeProblem({ choice: kind === null ? null : choiceOf(kind), company, confirmed: typeConfirmed }) : null;
+    form.enteredAs === "rep" ? repVisitTypeProblem({ choice: kind === null ? null : choiceOf(kind), company }) : null;
   // A manager's chain: himself, then every manager above him he ticked (visit-company.ts).
   const managerChain =
     form.enteredAs === "manager" && kind === "chain" && who.manager
@@ -631,15 +635,42 @@ export function VisitLogForm({
     // Every box lives on step 3: from the read-back on step 4, go back there first.
     if (part === "log") onPart("details");
     window.requestAnimationFrame(() =>
-      window.requestAnimationFrame(() => {
-        const confirm = step === STEP_WHO ? document.getElementById(STEP_WHO_CONFIRM) : null;
-        (confirm ?? document.getElementById(step))?.scrollIntoView({ behavior: "smooth", block: "center" });
-      }),
+      window.requestAnimationFrame(() => document.getElementById(step)?.scrollIntoView({ behavior: "smooth", block: "center" })),
     );
   }
 
-  /** Step 3's Next: on to the read-back once nothing required is missing, else to the first thing that is. */
-  function toLog() {
+  /** The question takes the bar's place, where his thumb already is — never a page or a pop-up. */
+  function askType(pressedAt: number) {
+    askedAtRef.current = pressedAt;
+    setProblem(null);
+    setAskingType(true);
+  }
+
+  /** His answer. Yes goes on to the read-back he pressed Next for; No clears the type and takes him back to it. */
+  function answerType(sure: boolean, pressedAt: number) {
+    if (saving || pressedAt - askedAtRef.current < DOUBLE_TAP_MS) return;
+    setAskingType(false);
+    if (sure) {
+      setTypeConfirmed(true);
+      if (part === "details") toReadBack();
+      return;
+    }
+    setTypeConfirmed(false);
+    setKind(null);
+    setPicked([]);
+    showStep(STEP_WHO);
+  }
+
+  function toReadBack() {
+    setProblem(null);
+    onPart("log");
+    window.requestAnimationFrame(() => document.querySelector("[data-crm-step-form]")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
+  /**
+   * Step 3's Next: to the first thing still missing, else the visit type is confirmed, else on to the read-back.
+   */
+  function toLog(pressedAt: number) {
     if (saving) return;
     // 🔴 THE MICROPHONE FIRST. Next swaps step 3 for the read-back, which unmounts `CrmSpeak` and
     // cancels the recorder — so going on while he is still speaking throws the recording away. He is
@@ -658,9 +689,11 @@ export function VisitLogForm({
     }
     // Already visited today is the one refusal no box answers; the bar says it, and he stays here.
     if (!check.ok) return;
-    setProblem(null);
-    onPart("log");
-    window.requestAnimationFrame(() => document.querySelector("[data-crm-step-form]")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    if (mustConfirmType) {
+      askType(pressedAt);
+      return;
+    }
+    toReadBack();
   }
 
   function toggleProduct(product: string) {
@@ -736,7 +769,7 @@ export function VisitLogForm({
     if (visitType === "out_of_plan" && unplannedReason.trim().length > UNPLANNED_REASON_MAX) {
       return { ok: false, problem: `Keep the reason under ${UNPLANNED_REASON_MAX} characters.` };
     }
-    // The type: chosen, with the people it needs, and confirmed. Never assumed to be a single.
+    // The type: chosen, with the people it needs. Never assumed to be a single. His yes is asked at Next.
     if (kind === null || typeProblem) return { ok: false, problem: typeProblem ?? CHOOSE_VISIT_TYPE };
     // A rep's slots come from the one list (visit-company.ts); a manager's from his own two boxes.
     let slots: {
@@ -850,6 +883,11 @@ export function VisitLogForm({
       showStep(openStep);
       return;
     }
+    // The browser's own Forward reaches the read-back without Next, with a type he changed since his yes.
+    if (mustConfirmType) {
+      askType(0);
+      return;
+    }
     visitIdRef.current = visitId;
     setSaving(true);
     setProblem(null);
@@ -961,6 +999,9 @@ export function VisitLogForm({
   // The same draft Log visit builds, read without saving. The bar can only ever name what the save would
   // refuse, in the save's own words, because it IS the save's check — never a second copy of the rules.
   const check = draft("", null);
+  const mustConfirmType = form.enteredAs === "rep" && !typeConfirmed;
+  // Only while nothing else is missing: a box he empties under the question brings the bar's own line back.
+  const typeQuestionOpen = askingType && mustConfirmType && check.ok && openStep === null && !recording;
 
   const kindLabel = who.options.find((option) => option.value === kind)?.label ?? "Not chosen yet";
   // The people, in the order they were ticked (a rep) or as the manager entering reads them.
@@ -1125,6 +1166,7 @@ export function VisitLogForm({
             onChange={(next) => {
               setProblem(null);
               if (next !== kind) setTypeConfirmed(false);
+              setAskingType(false);
               setKind(next);
               // Fewer places than he had ticked: keep the first ones, so changing his mind costs no re-tap.
               setPicked((current) => current.slice(0, COMPANY_MOST[choiceOf(next)]));
@@ -1148,49 +1190,12 @@ export function VisitLogForm({
               onChange={(next) => {
                 setProblem(null);
                 setTypeConfirmed(false);
+                setAskingType(false);
                 setPicked(next);
               }}
               people={who.offers}
               picked={picked}
             />
-          ) : null}
-          {/* 🔒 He confirms the type he chose (owner, 17 Dec 2026), once the people it needs are ticked. In the
-              step itself, never a page or a pop-up: one tap says yes, and the other choices stay in view above. */}
-          {form.enteredAs === "rep" && company?.ok ? (
-            typeConfirmed ? (
-              <CrmNote title={`${kindLabel} confirmed`} tone="good">
-                <span dir="auto">{companyLine}</span>. Chose the wrong one? Tap another type above.
-              </CrmNote>
-            ) : (
-              <div aria-label="Confirm the visit type" className="min-w-0 border border-l-[3px] border-orange-200 border-l-orange-500 bg-orange-50/50 px-3 py-3" id={STEP_WHO_CONFIRM} role="group">
-                <p className="break-words text-base font-black text-slate-950">Are you sure this was a {kindLabel}?</p>
-                <p className="mt-0.5 break-words text-sm font-semibold text-slate-600" dir="auto">
-                  {companyLine}
-                </p>
-                <div className="mt-3 grid min-w-0 grid-cols-2 gap-2 sm:flex">
-                  <CrmButton
-                    disabled={saving}
-                    onClick={() => {
-                      setProblem(null);
-                      setTypeConfirmed(true);
-                    }}
-                    variant="primary"
-                  >
-                    Yes, I am sure
-                  </CrmButton>
-                  <CrmButton
-                    disabled={saving}
-                    onClick={() => {
-                      setProblem(null);
-                      setKind(null);
-                      setPicked([]);
-                    }}
-                  >
-                    No, change it
-                  </CrmButton>
-                </div>
-              </div>
-            )
           ) : null}
           {form.enteredAs === "manager" && kind === "chain" ? (
             // 🔴 One OR MORE (owner, 2026-11-17) — the same tick boxes as the plan board's "Who you go with".
@@ -1580,6 +1585,23 @@ export function VisitLogForm({
               <CrmButton onClick={close}>{UNSAVED_VOICE_NOTE_LEAVE_LABEL}</CrmButton>
             </div>
           </div>
+        ) : typeQuestionOpen ? (
+          <div aria-label="Confirm the visit type" className="flex min-w-0 flex-wrap items-center gap-3" role="group">
+            <div className="min-w-0 flex-1 basis-56" role="alert">
+              <p className="break-words text-base font-black text-slate-950">Are you sure this was a {kindLabel}?</p>
+              <p className="break-words text-sm font-semibold text-slate-600" dir="auto">
+                {companyLine}
+              </p>
+            </div>
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+              <CrmButton className="min-h-12" disabled={saving} onClick={(event) => answerType(true, event.timeStamp)} variant="primary">
+                Yes, I am sure
+              </CrmButton>
+              <CrmButton className="min-h-12" disabled={saving} onClick={(event) => answerType(false, event.timeStamp)}>
+                No, change it
+              </CrmButton>
+            </div>
+          </div>
         ) : (
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
             <div aria-live="polite" className="min-w-0 flex-1 basis-56">
@@ -1624,7 +1646,7 @@ export function VisitLogForm({
                   {saving ? "Saving…" : "Log visit"}
                 </CrmButton>
               ) : (
-                <button className={cn(crmStepNextClassName, "min-h-12 justify-center text-base sm:min-w-40")} disabled={saving} onClick={toLog} type="button">
+                <button className={cn(crmStepNextClassName, "min-h-12 justify-center text-base sm:min-w-40")} disabled={saving} onClick={(event) => toLog(event.timeStamp)} type="button">
                   Next
                   <ChevronRight aria-hidden className="h-4 w-4" />
                 </button>

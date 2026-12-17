@@ -158,7 +158,7 @@ export function runPhoenixCrmStepFormTests(): void {
     const logAt = form.indexOf('{part === "log" ? (\n                <CrmButton busy={saving}');
     const logAtLoose = /\{part === "log" \? \(\s*<CrmButton busy=\{saving\}[^>]*onClick=\{\(\) => void save\(Date\.now\(\)\)\}/.test(form);
     assert.ok(logAt !== -1 || logAtLoose, "and its ONE Log visit is on step 4");
-    assert.match(form, /function toLog\(\) \{[\s\S]*?if \(openStep !== null\) \{\s*setTried\(true\);\s*showStep\(openStep\);/, "step 3's Next first sends him to anything still missing");
+    assert.match(form, /function toLog\(pressedAt: number\) \{[\s\S]*?if \(openStep !== null\) \{\s*setTried\(true\);\s*showStep\(openStep\);/, "step 3's Next first sends him to anything still missing");
     assert.equal((form.match(/void save\(Date\.now\(\)\)/g) ?? []).length, 1, "and the form still has exactly one way to save");
     assert.ok(form.includes('if (part === "log") onPart("details");'), "a missing answer found from step 4 takes him back to step 3, where the box is");
   }

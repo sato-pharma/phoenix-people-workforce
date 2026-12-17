@@ -295,7 +295,7 @@ export function runPhoenixCrmPlanDayEdgesTests(): void {
 
     const form = source("src/components/phoenix-crm/visit-log-form.tsx");
     assert.ok(form.includes("onBusy={setRecording}"), "the form listens");
-    const toLog = form.slice(form.indexOf("function toLog() {"), form.indexOf("function toggleProduct("));
+    const toLog = form.slice(form.indexOf("function toLog("), form.indexOf("function toggleProduct("));
     assert.ok(toLog.includes("if (recording) {"), "and Next stops while the microphone is open");
     assert.ok(toLog.includes("setProblem(RECORDING_IN_FLIGHT_NEXT);"), "saying what to press instead");
     assert.ok(toLog.includes("showStep(STEP_COMMENT);"), "and taking him to the control it means");
