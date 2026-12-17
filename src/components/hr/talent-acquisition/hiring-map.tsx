@@ -196,7 +196,9 @@ export function TaHiringMap({ browserKey }: { browserKey: string | null }) {
           <TaEmpty icon={MapPinned} line="Every seat on the organogram is filled." title="No open seats" />
         ) : (
           <>
-            <div className="relative h-[360px] w-full border-b border-slate-200/70 sm:h-[440px]">
+            {/* Tall on a wide screen (owner, 2026-12-17): Google fits the markers at a whole zoom step, and Alexandria to
+                Luxor needs about 600px of height to open one step closer, on the Delta, instead of the whole region. */}
+            <div className="relative h-[420px] w-full border-b border-slate-200/70 sm:h-[520px] lg:h-[min(640px,72vh)]">
               <div className="h-full w-full" ref={mapRef} />
               {mapFailed ? (
                 <p className="absolute inset-0 flex items-center justify-center bg-white px-4 text-center text-[12px] font-semibold text-slate-500">
