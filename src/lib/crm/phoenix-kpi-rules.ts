@@ -170,6 +170,9 @@ type PhoenixSlice = {
 
 export type PhoenixPanelContact = { contactCrmId: number; listType: CrmListType; grade: string | null };
 
+/** One closed list period of a rep's: the contact and the last day he was on the list (`effective_to`). */
+export type PhoenixClosedListing = { contactCrmId: number; listedUntil: string };
+
 export type PhoenixPlanEntry = {
   contactCrmId: number | null;
   planDate: string | null;
@@ -358,6 +361,10 @@ export type PhoenixRepInput = {
   /** The rep's list periods that CLOSED inside the month (a doctor archived mid-month). Each one counts
    * as on his list for this month, unless the contact is on `panel` already. */
   formerPanel?: readonly PhoenixPanelContact[];
+  /** Every list period of his that has CLOSED — the month's and the month before it (a dropped
+   * doctor's approved plan days can still fall in the next month). A doctor who left his list before
+   * the period ended, and whom he never visited, is in neither coverage nor frequency. */
+  closedListings?: readonly PhoenixClosedListing[];
   planEntries: readonly PhoenixPlanEntry[];
   visits: readonly PhoenixVisit[];
   standards?: RepKpiStandards;
@@ -448,6 +455,22 @@ function scorePhoenixRep(input: PhoenixRepInput): {
   for (const contact of input.formerPanel ?? []) {
     if (!openContacts.has(contact.contactCrmId)) addToPanel(contact);
   }
+  // A doctor DROPPED from his list — asked by the rep and approved by his managers, or taken off by SFE
+  // — whom he never visited is not a doctor he failed to cover (owner, 17 Dec 2026: "the drs the rep
+  // asked to drop and was approved by managers still appear for example uncovered in kpis"). His plan
+  // days stay booked (an approved week is never rewritten), so without this he read as a miss for the
+  // rest of the month. The 25 Nov rule above is untouched: a dropped doctor he DID visit still counts.
+  // "Dropped" is judged at the period's end, so a past month he was still listed in keeps him.
+  const lastListedDay = new Map<number, string>();
+  for (const listing of input.closedListings ?? []) {
+    if (openContacts.has(listing.contactCrmId)) continue;
+    const known = lastListedDay.get(listing.contactCrmId);
+    if (!known || listing.listedUntil > known) lastListedDay.set(listing.contactCrmId, listing.listedUntil);
+  }
+  const droppedBefore = (contact: number, periodEnd: string): boolean => {
+    const lastDay = lastListedDay.get(contact);
+    return lastDay != null && lastDay < periodEnd;
+  };
 
   // Ruling C1: the call rate's days and its calls both stop at `callRateTo`, never one without the other.
   const callRateTo = window.callRateTo && window.callRateTo < window.dateTo ? window.callRateTo : window.dateTo;
@@ -518,6 +541,13 @@ function scorePhoenixRep(input: PhoenixRepInput): {
       doctor.planDates.add(day);
       plannedInWindow.set(contact, doctor);
     }
+  }
+  // The dropped, never-visited doctors leave both populations (see `droppedBefore` above).
+  for (const contact of [...plannedInWindow.keys()]) {
+    if (droppedBefore(contact, window.windowEnd) && !windowVisitsByContact.has(contact)) plannedInWindow.delete(contact);
+  }
+  for (const contact of [...plannedInMonth.keys()]) {
+    if (droppedBefore(contact, month.end) && !monthVisitsByContact.has(contact)) plannedInMonth.delete(contact);
   }
   let visited = 0;
   let plannedOffList = 0;
