@@ -386,6 +386,26 @@ function theDeskDecisionJobsArePlaceChecksOwnPresses() {
   for (const name of ["approve-crm-validation", "approve-crm-building", "crm-building-no-timetable"]) assert.ok(source.includes(`plan.job === "${name}") outcome = await`), `${name} is dispatched`);
 }
 
+// A validated place moved to a map point (owner, 17 Dec 2026: Ahmed Farag's Dr Ismail El-Wakil, pinned in Basyoun
+// while his clinic is in El-Delgamoun): the place-move screen's own movePlace, on --apply alone.
+function theMovePlaceJobIsTheScreensOwnMove() {
+  const base = ["move-crm-place", "--customer", PHARMACY, "--lat", "30.8087711", "--lng", "30.8313789", "--reason", "the rep sent the clinic's real pin"];
+  assert.deepEqual(plan(base), { apply: false, job: "move-crm-place", customerId: PHARMACY, latitude: 30.8087711, longitude: 30.8313789, reason: "the rep sent the clinic's real pin" }, "one customer, one point, a dry run until --apply");
+  refused(base.slice(0, 7), "the reason is written");
+  refused([...base.slice(0, 8), "moved"], "a reason under 10 characters, which the database refuses");
+  refused(["move-crm-place", "--customer", "a8268db6", ...base.slice(3)], "a customer id is a whole uuid");
+  refused(["move-crm-place", "--customer", PHARMACY, "--lat", "north", ...base.slice(5)], "a coordinate is a number");
+  const source = stripComments(readFileSync(RUNNER, "utf8"));
+  const at = source.indexOf("async function runMoveCrmPlace(");
+  assert.ok(at > 0, "the move-crm-place job is found");
+  const job = source.slice(at, source.indexOf("async function ", at + 1));
+  assert.match(job, /await assertPermission\(owner, "phoenix_crm", "approve"\)/, "the move route's own gate");
+  assert.match(job, /if \(plan\.apply\) \{[^}]*\}[^}]*movePlace\(viewer, \{/, "the screen's own move, on --apply alone");
+  assert.match(job, /before\.places\.length !== 1/, "never a guess between two clinics");
+  assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+  assert.ok(source.includes('plan.job === "move-crm-place") outcome = await'), "it is dispatched");
+}
+
 // The owner's reply on a Phoenix Support ticket (owner, 14 Dec 2026: "Send both" for PS-1007 and PS-1008): the desk's
 // own gate and replyToSupportTicket, and a dry run that never reaches the sender, since the fence holds database
 // writes and not a Telegram send.
@@ -801,6 +821,7 @@ export async function runOwnerOpsRunnerTests() {
   theMissedVisitsJobIsTheOwnersPanel();
   theRestoreJobIsPlaceChecksApproveAfterAll();
   theDeskDecisionJobsArePlaceChecksOwnPresses();
+  theMovePlaceJobIsTheScreensOwnMove();
   theSupportReplyJobSendsOnlyOnApply();
   theFilmJobsUseTheConnectorsOwnTools();
   theSameCustomerJobIsTheCardsOwnAnswer();
