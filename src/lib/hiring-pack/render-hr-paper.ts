@@ -18,6 +18,13 @@ import {
   type HrPaperToken,
 } from "@/lib/hiring-pack/hr-paper-template";
 import { hrPaperById } from "@/lib/hiring-pack/hr-paper-text";
+import {
+  companySigningRowIndex,
+  PAPER_SIGNER_CSS,
+  signerCellHtml,
+  signerLines,
+  templateNamesItsSignatory,
+} from "@/lib/hiring-pack/paper-signer";
 import { resolveNationality } from "@/lib/hiring-pack/nationality";
 import {
   hrPaperWearsPremium,
@@ -400,17 +407,28 @@ function openQuestionsBlock(template: HrPaperTemplate): string {
  * EVERY CELL IS BLANK — owner, 2026-09-29, no printed seal on a hiring paper. A خاتم الشركة column
  * keeps its heading; it names where the real stamp goes, and the renderer no longer fills it.
  */
-function signatureTable(columns: readonly HrPaperSignatureColumn[]): string {
+function signatureTable(
+  columns: readonly HrPaperSignatureColumn[],
+  // Who signs for the company on this print (`paper-signer.ts`): typed into the company row's name
+  // box. Null leaves every box blank, as the paper always printed.
+  signer: { name: string; title: string } | null = null,
+): string {
   const first = columns[0];
   if (!first) return "";
+  const signerRow = signer ? companySigningRowIndex(columns.map((column) => column.headingAr)) : -1;
   const head = first.fieldsAr
     .map((label) => `<th class="doc-sig__head">${escapeHtml(label)}</th>`)
     .join("");
   const body = columns
     .map(
-      (column) =>
+      (column, row) =>
         `<tr><th class="doc-sig__party">${escapeHtml(column.headingAr)}</th>` +
-        column.fieldsAr.map(() => `<td class="doc-sig__cell"></td>`).join("") +
+        column.fieldsAr
+          .map(
+            (_, cell) =>
+              `<td class="doc-sig__cell">${row === signerRow && cell === 0 ? signerCellHtml(signer, escapeHtml) : ""}</td>`,
+          )
+          .join("") +
         "</tr>",
     )
     .join("");
@@ -449,6 +467,8 @@ function renderCopy(
   // dress it was signed in, so a reprint from the Archive screen still matches the paper on file.
   premium = false,
   verdicts: Readonly<Record<string, ReceiptVerdict>> = {},
+  // Who signs for the company on this print (`paper-signer.ts`); null leaves the box blank.
+  signer: { name: string; title: string } | null = null,
 ): string {
   const heading = (text: string | null) =>
     text ? `<h2 class="doc-head">${escapeHtml(text)}</h2>` : "";
@@ -548,7 +568,7 @@ function renderCopy(
         ${closing ? `<section class="doc-closing">${closing}</section>` : ""}
         ${declaration}
         ${heading(template.signaturesHeadingAr)}
-        ${signatureTable(template.signatureColumns)}
+        ${signatureTable(template.signatureColumns, signer)}
         ${signNote}
         ${receipt}
         ${serviceBlock(template)}
@@ -615,7 +635,15 @@ export function renderHrPaperHtml(
       )
     : {};
   const body = Array.from({ length: total }, () =>
-    renderCopy(template, values, data.company, premium, verdicts),
+    renderCopy(
+      template,
+      values,
+      data.company,
+      premium,
+      verdicts,
+      // A paper that names its own signatory (the NDA) never takes a typed one — `paper-signer.ts`.
+      templateNamesItsSignatory(template.signatoryNoteLinesAr) ? null : signerLines(data.signer, "ar"),
+    ),
   ).join("\n");
   const employeeName = data.employee.nameAr ?? data.employee.fullName;
 
@@ -958,7 +986,7 @@ export function renderHrPaperHtml(
     html, body { background: #fff; }
     .copy { width: auto; min-height: 0; margin: 0; box-shadow: none; }
   }
-${PRINT_BANNER_CSS}${premium ? HR_PAPER_PREMIUM_CSS : ""}
+${PRINT_BANNER_CSS}${PAPER_SIGNER_CSS}${premium ? HR_PAPER_PREMIUM_CSS : ""}
 </style>
 </head>
 <body>

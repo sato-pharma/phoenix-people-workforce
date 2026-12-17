@@ -89,6 +89,12 @@ import { AUTO_FILLED_LABELS } from "@/lib/hiring-pack/auto-fill";
 import { describePrintInstruction } from "@/lib/hiring-pack/custom-templates";
 import { documentTakesAddressChoice, type PrintAddressChoice } from "@/lib/hiring-pack/print-address";
 import {
+  documentTakesLetterOptions,
+  hrLetterQuery,
+  type HrLetterOptions,
+} from "@/lib/hiring-pack/letter-options";
+import { documentTakesSigner, type PaperSignerKey } from "@/lib/hiring-pack/paper-signer";
+import {
   INSURANCE_WAGE_CEILING,
   INSURANCE_WAGE_DIVISOR,
   insuranceWageFromBase,
@@ -1351,6 +1357,8 @@ export function HiringPackManager({
       copiesOverride?: number,
       address?: PrintAddressChoice | null,
       marks?: readonly DocumentMark[],
+      letter?: HrLetterOptions | null,
+      signer?: PaperSignerKey | null,
     ): boolean => {
       if (!pack) return false;
       // AN EXPLICIT COUNT WINS, and it has to, because this function ALWAYS sends `copies` in the
@@ -1371,7 +1379,11 @@ export function HiringPackManager({
       // parameter, including the automatic print after a signature, prints the paper unstamped
       // exactly as it always did.
       const marksPart = marks && marks.length > 0 ? `&marks=${marks.join(",")}` : "";
-      const url = `/api/hiring-pack/${encodeURIComponent(pack.employee.hrId)}/print?document=${document}&copies=${count}${addressPart}${marksPart}${version}`;
+      // THE HR LETTER'S ADDRESSEE AND SALARY CHOICE, and WHO SIGNS - each absent when not asked or
+      // not chosen, which prints the paper exactly as an older link does.
+      const letterPart = hrLetterQuery(letter);
+      const signerPart = signer ? `&signer=${signer}` : "";
+      const url = `/api/hiring-pack/${encodeURIComponent(pack.employee.hrId)}/print?document=${document}&copies=${count}${addressPart}${marksPart}${letterPart}${signerPart}${version}`;
       return window.open(url, "_blank", "noopener,noreferrer") !== null;
     },
     [copies, pack],
@@ -1391,6 +1403,9 @@ export function HiringPackManager({
   // Kept across prints in this session as the dialog's starting point — never as an answer: Print
   // stays disabled until the desk has picked an address at least once.
   const [lastAddress, setLastAddress] = useState<PrintAddressChoice | null>(null);
+  // The signer picked last in this session, as the dialog's starting point. Undefined until the first
+  // answer, which starts the dialog on the HR Manager; null is "leave blank", remembered as such.
+  const [lastSigner, setLastSigner] = useState<PaperSignerKey | null | undefined>(undefined);
 
   /**
    * WHAT WAS TICKED LAST TIME EACH PAPER WAS PRINTED, keyed by paper and version.
@@ -1591,12 +1606,23 @@ export function HiringPackManager({
       const { document, versionId } = printRequest;
       setPrintRequest(null);
       if (answer.address) setLastAddress(answer.address);
+      if (documentTakesSigner(document)) setLastSigner(answer.signer);
       // Remembered against the paper the dialog was opened for, so the next print of THIS paper
       // starts where this one ended. Recorded even when empty: unticking is an answer too, and a
       // deliberate "no stamp this time" must not be overwritten by the previous yes.
       setLastMarks((current) => ({ ...current, [printKeyOf(document, versionId)]: answer.marks }));
       setCopiesFor(document, String(answer.copies));
-      if (!openPrint(document, versionId, answer.copies, answer.address, answer.marks)) {
+      if (
+        !openPrint(
+          document,
+          versionId,
+          answer.copies,
+          answer.address,
+          answer.marks,
+          answer.letter,
+          answer.signer,
+        )
+      ) {
         setError("The print tab was blocked by your browser — allow pop-ups for this site and print again.");
       } else if (pack) {
         // Ticked on the rail at once. The register row the print route writes is what keeps the
@@ -2807,6 +2833,9 @@ export function HiringPackManager({
             availableMarks={availableMarks}
             initialMarks={lastMarks[printRequestKey] ?? []}
             askAddress={documentTakesAddressChoice(printRequest.document)}
+            askLetter={documentTakesLetterOptions(printRequest.document)}
+            askSigner={documentTakesSigner(printRequest.document)}
+            initialSigner={lastSigner}
             defaultCopies={
               printRequest.copiesOverride ??
               resolveCopyCount(copies[printRequest.document], printRequest.document)

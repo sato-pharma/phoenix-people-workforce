@@ -33,6 +33,7 @@
 
 ## Inbox — new notes land here
 - 🔴 [no header text under any page title](no-header-text-under-page-titles.md) - his word 17 Dec: "remove all header texts"; the two shared headers draw no `description` (PR 1247).
+- 🔴 [LinkedIn Easy Apply CVs never reach Phoenix](linkedin-easy-apply-cvs-never-reach-phoenix.md) - Personnel post 10 Dec: LinkedIn said 31 applicants, hr@ got no CVs; WhatsApp/email/careers form lost nothing (17 Dec).
 
 
 
