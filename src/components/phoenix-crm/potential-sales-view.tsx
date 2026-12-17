@@ -18,14 +18,13 @@ import { usePathname, useRouter } from "next/navigation";
 
 import { countText, percentText, plural } from "@/components/phoenix-crm/format";
 import { PotentialPanel, SmallLabel } from "@/components/phoenix-crm/potential-parts";
-import { CrmButton, CrmChoice, CrmEmpty, CrmField, CrmSearchField, CrmSelect, CrmTable, crmTdClassName, crmThClassName } from "@/components/phoenix-crm/ui";
+import { CrmButton, CrmCardsOnPhone, CrmChoice, CrmEmpty, CrmField, CrmSearchField, CrmSelect, CrmTable, crmTdClassName, crmThClassName } from "@/components/phoenix-crm/ui";
 import { chosenTerritories, teamsOf } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import {
   halfName,
   monthName,
   potentialSalesQueryString,
   shortMonthName,
-  TARGET_RULE_TEXT,
   type ContributionMonth,
   type PharmacyMonth,
   type PotentialSalesCustomer,
@@ -199,7 +198,8 @@ function MonthTable({ months, rows }: { months: ReadonlyArray<{ period: string; 
           )}
         </tbody>
       </CrmTable>
-      <div className="px-4 py-3 md:hidden">
+      <CrmCardsOnPhone>
+        <div className="px-4 py-3">
         {rows.some((row) => row.tone === "section") ? (
           <div className="grid gap-4">
             {sectionsOf(rows).map((section) => (
@@ -212,7 +212,8 @@ function MonthTable({ months, rows }: { months: ReadonlyArray<{ period: string; 
         ) : (
           <PhoneRows months={months} rows={rows} />
         )}
-      </div>
+        </div>
+      </CrmCardsOnPhone>
     </>
   );
 }
@@ -297,7 +298,6 @@ function SummaryBlock({ page }: { page: PotentialSalesPage }) {
   ];
   return (
     <PotentialPanel note={`${plural(summary.customers, "customer", "customers")} with a potential · ${halfName(page.query.half)}`} title="All of them together">
-      <p className="border-b border-slate-100 px-4 py-3 text-xs font-semibold leading-5 text-slate-600 sm:px-5">{TARGET_RULE_TEXT}</p>
       {summary.customers === 0 ? <CrmEmpty title="No customer with a potential here" /> : <MonthTable months={months} rows={rows} />}
     </PotentialPanel>
   );

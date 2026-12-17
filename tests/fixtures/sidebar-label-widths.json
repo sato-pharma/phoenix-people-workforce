@@ -475,7 +475,8 @@
     "Report": 32,
     "Satoslim": 41,
     "Satoslim chats": 41,
-    "Potential": 43
+    "Potential": 43,
+    "Vs sales": 23
   },
   "fallback": {
     "admin": {
@@ -954,7 +955,8 @@
       "Report": 33,
       "Satoslim": 42,
       "Satoslim chats": 42,
-      "Potential": 43
+      "Potential": 43,
+      "Vs sales": 26
     }
   }
 }
