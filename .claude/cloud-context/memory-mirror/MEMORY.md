@@ -32,6 +32,7 @@
 
 
 ## Inbox — new notes land here
+- 🔴 [no header text under any page title](no-header-text-under-page-titles.md) - his word 17 Dec: "remove all header texts"; the two shared headers draw no `description` (PR 1247).
 
 
 
