@@ -97,6 +97,10 @@
 //                 employee), then a PATCH of manager_hr_id alone, carrying x-phoenix-actor-* so
 //                 employee_change_log names B-10 — the one job here whose history row is NOT unattributed.
 //                 Leave and excuse requests still waiting on the OLD manager are listed, never moved.
+//   record-resignation resignEmployeeAndOpenVacancy   (POST /api/employees/<hrId>/resign, Employee Master's
+//                 Resign; owner, 17 Dec 2026: "I marked Ebtissam as resignation and she is showing in the
+//                 organogram" — the save had been refused by her own cancelled resignation's vacancy code).
+//                 It stays submitted: review, approve and complete are his own presses. No notice is sent.
 //   part-time     setEmployeeWorkHalf({ hrId, workHalf }, owner as actor)   (owner, 17 Dec 2026: "MOHAMED GAMAL
 //                 GIZA CNS REP IS PART TIMER LIKE AHMED FARAG PART TIME PM ONLY", then "save the part-time change
 //                 as an owner job"). No screen edits work_half. A PATCH of contract_type and work_half together,
@@ -2230,6 +2234,83 @@ async function runChangeManager(plan: Extract<OwnerOpsPlan, { job: "change-manag
   return { employees: [], focus: {}, proofDone: true };
 }
 
+/** The employee, the newest resignation and the seat spans, as the database holds them. */
+async function resignationFacts(hrId: string) {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const { hrIdLookupKeys } = await import("@/lib/hr-id");
+  const supabase = getSupabaseAdmin();
+  const keys = hrIdLookupKeys(hrId);
+  const employee = await supabase
+    .from("employees")
+    .select("hr_id, employment_status, last_working_date, organogram_visible, payroll_eligible")
+    .in("hr_id", keys)
+    .maybeSingle();
+  if (employee.error) throw employee.error;
+  if (!employee.data) throw new Error(`${hrId} is not an employee`);
+  const resignation = await supabase
+    .from("employee_resignations")
+    .select("id, status, last_working_date, vacancy_id")
+    .in("employee_hr_id", keys)
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (resignation.error) throw resignation.error;
+  return {
+    employee: employee.data as { hr_id: string; employment_status: string | null; last_working_date: string | null; organogram_visible: boolean | null; payroll_eligible: boolean | null },
+    resignation: ((resignation.data ?? []) as Array<{ id: string; status: string | null; last_working_date: string | null; vacancy_id: number | null }>)[0] ?? null,
+  };
+}
+
+async function runRecordResignation(plan: Extract<OwnerOpsPlan, { job: "record-resignation" }>, owner: AccessContext) {
+  // The three gates of POST /api/employees/<hrId>/resign, in its order.
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "employees", "update");
+  await assertPermission(owner, "resignations", "create");
+  await assertPermission(owner, "vacancies", "create");
+  const { hrIdForStorage } = await import("@/lib/hr-id");
+  const { namesByHrId } = await import("@/lib/employees/names-by-hr-id");
+  const before = await resignationFacts(plan.hrId);
+  const name = (await namesByHrId([before.employee.hr_id])).get(before.employee.hr_id) ?? before.employee.hr_id;
+  console.log(`Employee: ${name} (${before.employee.hr_id}) — ${before.employee.employment_status ?? "no status"}`);
+  console.log(`  newest resignation on file: ${before.resignation ? `${before.resignation.status} · last day ${before.resignation.last_working_date}` : "none"}`);
+  if (String(before.employee.employment_status ?? "").toLowerCase() !== "active") {
+    throw new Error(`${name} is ${before.employee.employment_status ?? "without a status"}, not active — nothing to record`);
+  }
+
+  const { resignEmployeeAndOpenVacancy } = await import("@/lib/resignations/service");
+  const actor = hrIdForStorage(owner.hrId) ?? OWNER_LOGIN_ID;
+  const resignation = {
+    employeeHrId: before.employee.hr_id,
+    effectiveDate: plan.lastWorkingDate,
+    employeeStatus: "resigned",
+    lastWorkingDate: plan.lastWorkingDate,
+    submittedDate: plan.lastWorkingDate,
+  };
+  const result = await resignEmployeeAndOpenVacancy(before.employee.hr_id, resignation, actor, owner, { suppressWorkflowNotification: true });
+  if (plan.apply) {
+    // The route seals every recorded resignation the same way; stampRecord never throws.
+    const { stampRecord } = await import("@/lib/documents/trusted-timestamp");
+    await stampRecord({ record: { employeeHrId: before.employee.hr_id, recordedBy: actor, resignation }, subjectId: before.employee.hr_id, subjectType: "resignation" });
+  }
+  console.log(`\nThe app ${plan.apply ? "recorded" : "would record"} it: last day ${plan.lastWorkingDate}, vacancy ${result.vacancyCode}, submitted — no notice sent`);
+
+  try {
+    const after = await resignationFacts(plan.hrId);
+    console.log(`\nPROOF — as the database holds it now${plan.apply ? "" : " (the dry run changed nothing)"}`);
+    console.log(`  employee: ${JSON.stringify(after.employee)}`);
+    console.log(`  resignation: ${JSON.stringify(after.resignation)}`);
+    const landed = after.employee.employment_status === "resigned" && after.employee.organogram_visible === false
+      && after.resignation?.status === "submitted" && after.resignation.last_working_date === plan.lastWorkingDate;
+    if (plan.apply && !landed) {
+      console.error("\nPROOF DOES NOT MATCH — read the rows above; do not re-run.");
+      process.exitCode = 3;
+    }
+  } catch (error) {
+    console.error(`\nPROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [], focus: {}, proofDone: true };
+}
+
 type WorkHalfEmployee = { hr_id: string; contract_type: string | null; work_half: string | null; employment_status: string | null };
 
 async function workHalfEmployee(hrId: string): Promise<WorkHalfEmployee> {
@@ -2731,6 +2812,7 @@ async function main() {
     else if (plan.job === "make-film") outcome = await runMakeFilm(plan, owner.access);
     else if (plan.job === "film-file") outcome = await runFilmFile(plan, owner.access);
     else if (plan.job === "change-manager") outcome = await runChangeManager(plan, owner.access);
+    else if (plan.job === "record-resignation") outcome = await runRecordResignation(plan, owner.access);
     else if (plan.job === "part-time") outcome = await runPartTime(plan, owner.access);
     else if (plan.job === "file-hiring-documents") outcome = await runFileHiringDocuments(plan, owner.access);
     else if (plan.job === "hiring-facts") outcome = await runHiringFacts(plan, owner.access);

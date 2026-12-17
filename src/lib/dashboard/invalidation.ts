@@ -126,6 +126,16 @@ export const REP_RANKS_CACHE_TAG = "rep-ranks";
  */
 export const WEEKLY_STOCK_CACHE_TAG = "weekly-stock-payload";
 
+/**
+ * The Resignation Risk board (src/lib/retention-risk/service.ts), remembered for two hours. A bare string
+ * here for the same reason as the tags above. Nothing busted it until 17 Dec 2026, so a person HR had just
+ * resigned stayed named on the board as someone who might resign for up to two hours.
+ */
+export const RETENTION_RISK_CACHE_TAG = "retention-risk";
+
+/** Modules whose changes decide who is still employed, and so who the Resignation Risk board may name. */
+const RETENTION_RISK_MODULES: ExecutiveDashboardModule[] = ["employees", "resignations"];
+
 /** Modules whose changes move a figure on the Finance Command Center. */
 const FINANCE_DASHBOARD_MODULES: ExecutiveDashboardModule[] = ["payroll", "expenses", "leave"];
 
@@ -188,6 +198,10 @@ export function invalidateExecutiveDashboardCache(
     // hire re-reads the tree straight away, and "max" served it the tree from before the save.
     if (uniqueModules.some((module) => ORG_TREE_MODULES.includes(module))) {
       revalidateTag("sos-reference", { expire: 0 });
+    }
+    // Someone who has just left is no longer a resignation risk: the board's next open reads again.
+    if (uniqueModules.some((module) => RETENTION_RISK_MODULES.includes(module))) {
+      revalidateTag(RETENTION_RISK_CACHE_TAG, { expire: 0 });
     }
   } catch (error) {
     console.warn("Executive dashboard route revalidation failed.", {

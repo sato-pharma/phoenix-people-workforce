@@ -1183,6 +1183,22 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 
 ## Employees
 
+### Record a resignation ("mark X as resigned")
+
+- **Run:** `owner-ops.ts record-resignation --hr-id <HR id> --date <last working day, YYYY-MM-DD>`, dry run first, then
+  with `--apply`. The last working day decides pay, so it is his: ask when he has not said it, never default it.
+- **What it calls:** `resignEmployeeAndOpenVacancy`, the function behind Employee Master's Resign, after that route's
+  three permission checks. Someone who is not active is refused.
+- **What changes:** resigned, off payroll and off the organogram; the seat is vacant from the next day and its vacancy
+  opens; the login closes once the day has passed; the mailbox task opens.
+- **What it leaves to him:** the resignation stays **Submitted**. Review, Approve and Complete are his presses on the
+  Resignations screen. The "Resignation Submitted" notice is not sent; tell him so.
+- **Proof:** the employee and resignation rows re-read. The organogram tile is `buildOrganogramSeatReport({})`
+  (`organogramRows`), the Resignation Risk board `getRetentionRiskView({ fresh: true })`. A script cannot clear the
+  server's remembered copies, so the live board can name the person for up to two hours more.
+- **First run:** 17 Dec 2026, Ebtissam Alaa (PD-0013), last day 8 December 2026. Her first one, for 24 November, had
+  been cancelled the same day, and its vacancy code then blocked entering that date again.
+
 ### Move an employee to report to another manager ("move X to report to Y")
 
 - **Run:** `owner-ops.ts change-manager --hr-id <employee's HR id> --manager <new manager's HR id>`, dry run

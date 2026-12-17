@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   COMPANY_VACATION_REPORT_CACHE_TAG,
   FINANCE_DASHBOARD_CACHE_TAG,
+  RETENTION_RISK_CACHE_TAG,
   SALES_DASHBOARD_CACHE_TAGS,
   VACATION_REPORT_ROWS_CACHE_TAG,
   invalidateExecutiveDashboardCache,
@@ -70,6 +71,14 @@ export function runDashboardInvalidationBehaviourTests(): void {
     assert.equal(tagCalls(calls, FINANCE_DASHBOARD_CACHE_TAG).length, 0, `${seatModule} moves no finance figure`);
   }
   assert.equal(tagCalls(busted(["probation"]), "sos-reference").length, 0, "a module that moves no seat leaves the tree alone");
+
+  // Someone who has just left is not a resignation risk (17 Dec 2026: the board kept a leaver for two hours).
+  for (const leaverModule of ["employees", "resignations"] as const) {
+    const board = tagCalls(busted([leaverModule]), RETENTION_RISK_CACHE_TAG);
+    assert.equal(board.length, 1, `${leaverModule}: the Resignation Risk board is busted`);
+    assert.ok(expiredAtOnce(board[0]), `HEADLINE: ${leaverModule} EXPIRES the Resignation Risk board at once, so a leaver is not still named on it`);
+  }
+  assert.equal(tagCalls(leave, RETENTION_RISK_CACHE_TAG).length, 0, "a leave write does not re-run the board's whole CRM scan");
 
   // ── 3. Sales, and sales together with a seat change ─────────────────────────────────────────────
   const sales = busted(["sales"]);
