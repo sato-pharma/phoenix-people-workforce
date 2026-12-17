@@ -9556,6 +9556,27 @@ $$;
 ALTER FUNCTION public.phoenix_crm_customers_drop_clears_future_plan_days() OWNER TO postgres;
 
 --
+-- Name: phoenix_crm_customers_move_clears_old_seat_plan_days(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_customers_move_clears_old_seat_plan_days() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+begin
+  delete from public.phoenix_crm_plan_items i
+  using public.phoenix_crm_plans p
+  where p.id = i.plan_id
+    and i.customer_id = new.id
+    and p.seat_id <> new.seat_id
+    and i.plan_date > (now() at time zone 'Africa/Cairo')::date;
+  return null;
+end;
+$$;
+
+ALTER FUNCTION public.phoenix_crm_customers_move_clears_old_seat_plan_days() OWNER TO postgres;
+
+--
 -- Name: phoenix_crm_customers_no_double_add(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -94480,6 +94501,12 @@ CREATE TRIGGER phoenix_crm_customers_drop_clears_future_plan_days AFTER UPDATE O
 CREATE TRIGGER phoenix_crm_customers_kind_apart BEFORE INSERT OR UPDATE OF speciality, customer_type, list_type ON public.phoenix_crm_customers FOR EACH ROW EXECUTE FUNCTION public.phoenix_crm_customer_kind_apart();
 
 --
+-- Name: phoenix_crm_customers phoenix_crm_customers_move_clears_old_seat_plan_days; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER phoenix_crm_customers_move_clears_old_seat_plan_days AFTER UPDATE OF seat_id ON public.phoenix_crm_customers FOR EACH ROW WHEN ((new.seat_id IS DISTINCT FROM old.seat_id)) EXECUTE FUNCTION public.phoenix_crm_customers_move_clears_old_seat_plan_days();
+
+--
 -- Name: phoenix_crm_customers phoenix_crm_customers_no_double_add; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
@@ -108043,6 +108070,13 @@ GRANT ALL ON FUNCTION public.phoenix_crm_customers_clear_import_mark() TO authen
 
 REVOKE ALL ON FUNCTION public.phoenix_crm_customers_drop_clears_future_plan_days() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_customers_drop_clears_future_plan_days() TO service_role;
+
+--
+-- Name: FUNCTION phoenix_crm_customers_move_clears_old_seat_plan_days(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_customers_move_clears_old_seat_plan_days() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_customers_move_clears_old_seat_plan_days() TO service_role;
 
 --
 -- Name: FUNCTION phoenix_crm_customers_no_double_add(); Type: ACL; Schema: public; Owner: postgres
