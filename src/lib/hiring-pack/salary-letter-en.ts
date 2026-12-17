@@ -45,6 +45,8 @@ import {
   value,
 } from "@/lib/hiring-pack/experience-certificate-en";
 import { flowFieldLayer, type DocumentFieldRow } from "@/lib/hiring-pack/field-layout";
+import { NO_HR_LETTER_OPTIONS } from "@/lib/hiring-pack/letter-options";
+import { signerLines } from "@/lib/hiring-pack/paper-signer";
 import {
   premiumDocumentStylesheet,
   premiumMasthead,
@@ -146,6 +148,12 @@ export type SalaryLetterEnValues = {
   baseSalary: number | null;
   baseSalaryFigure: string;
   baseSalaryWords: string;
+  /** Who the letter is addressed to, or null for "To whom it may concern" (`letter-options.ts`). */
+  addressee: string | null;
+  /** True prints an employment certificate: no salary sentence, no strip, no figure anywhere. */
+  withoutSalary: boolean;
+  /** The name and title typed into the Name and title box, or null for a blank box. */
+  signer: { name: string; title: string } | null;
 };
 
 /**
@@ -158,8 +166,12 @@ export type SalaryLetterEnValues = {
 export function buildSalaryLetterEnValues(data: HiringPackData): SalaryLetterEnValues {
   const today = todayInCairo();
   const service = resolveServicePeriod(data, today);
+  const letter = data.letter ?? NO_HR_LETTER_OPTIONS;
   const base = data.employee.baseSalary;
-  const baseSalary = typeof base === "number" && Number.isFinite(base) && base > 0 ? base : null;
+  // WITHOUT SALARY MEANS NO FIGURE ANYWHERE — not in the sentence, the strip, the banner or a field a
+  // hand placed on the page, so the figure is never resolved at all.
+  const baseSalary =
+    !letter.withoutSalary && typeof base === "number" && Number.isFinite(base) && base > 0 ? base : null;
 
   return {
     employeeName: data.employee.fullName,
@@ -177,6 +189,9 @@ export function buildSalaryLetterEnValues(data: HiringPackData): SalaryLetterEnV
     baseSalary,
     baseSalaryFigure: baseSalary === null ? "" : formatEgpAmount(baseSalary),
     baseSalaryWords: baseSalary === null ? "" : amountInWordsEn(baseSalary),
+    addressee: letter.addressee,
+    withoutSalary: letter.withoutSalary,
+    signer: signerLines(data.signer, "en"),
   };
 }
 
@@ -232,6 +247,18 @@ function renderCopy(values: SalaryLetterEnValues, company: CompanyDetails): stri
 
   const issuedMonth = certificateMonthYear(values.issuedOn, "en");
 
+  // THE PER-PRINT CHOICES (`letter-options.ts`). Without salary the paper is an employment
+  // certificate: its title says so, and the salary sentence and strip are left out whole.
+  const addressee = values.addressee ? escapeHtml(values.addressee) : null;
+  const salutation = addressee ? `To: ${addressee}` : "To whom it may concern,";
+  const presentedTo = addressee ?? "whom it may concern";
+  const title = values.withoutSalary ? "Employment<b>Certificate.</b>" : "Salary<b>Certificate.</b>";
+  const titleAr = values.withoutSalary ? "شهادة عمل" : "شهادة راتب";
+  const salary = values.withoutSalary
+    ? ""
+    : `<p>${salaryLead} ${value("BASE_SALARY_EN", values.baseSalaryFigure)}${words}. The amount stated is the base salary only; it does not include allowances, incentives or any other variable pay.</p>
+      ${certificatePayStripHtml("en", values.startsOn, values.endsOn, values.departed, values.baseSalary)}`;
+
   // THE ORDER OF THE CHILDREN IS LOAD-BEARING, and it is the certificate's: the hero and the details
   // block are `div`s, the words and the signing block are the only two `section`s, the signing row is
   // the signing section's only `div`, and the chrome is appended LAST — so a hand-placed mark
@@ -249,8 +276,8 @@ function renderCopy(values: SalaryLetterEnValues, company: CompanyDetails): stri
     <div class="xc-hero">
       <div>
         <p class="xc-kicker xc-micro"><i class="xc-dia"></i>HR Letter · Issued by Human Resources</p>
-        <h2>Salary<b>Certificate.</b></h2>
-        <p class="xc-tar" lang="ar" dir="rtl">شهادة راتب</p>
+        <h2>${title}</h2>
+        <p class="xc-tar" lang="ar" dir="rtl">${titleAr}</p>
         <div class="xc-tick"><i></i><i></i><i></i></div>
         <p class="xc-purpose">Issued in two copies — one handed to the employee at ${p.possessive} request, one retained in the service file.</p>
       </div>
@@ -271,17 +298,16 @@ function renderCopy(values: SalaryLetterEnValues, company: CompanyDetails): stri
     </div>
 
     <section class="cert__body xc-text">
-      <h2 class="cert__salutation xc-salute">To whom it may concern,</h2>
+      <h2 class="cert__salutation xc-salute">${salutation}</h2>
       <p>${employment}</p>
-      <p>${salaryLead} ${value("BASE_SALARY_EN", values.baseSalaryFigure)}${words}. The amount stated is the base salary only; it does not include allowances, incentives or any other variable pay.</p>
-      ${certificatePayStripHtml("en", values.startsOn, values.endsOn, values.departed, values.baseSalary)}
-      <p>This letter has been issued at ${p.possessive} own request, to be presented to whom it may concern, without any liability on the company towards third parties.</p>
+      ${salary}
+      <p>This letter has been issued at ${p.possessive} own request, to be presented to ${presentedTo}, without any liability on the company towards third parties.</p>
     </section>
 
     <section class="cert__sign xc-sign">
       <p class="pm-shead xc-micro">Signature and approval</p>
       <p class="cert__signfor">For the company — Human Resources</p>
-      ${certificateSignCellsHtml(["Name and title", "Signature", "Company stamp"])}
+      ${certificateSignCellsHtml(["Name and title", "Signature", "Company stamp"], values.signer)}
     </section>
     ${premiumPageChrome()}
   </article>`;
@@ -299,10 +325,12 @@ export function renderSalaryLetterEnHtml(
   const body = Array.from({ length: total }, () => renderCopy(values, data.company)).join("\n");
 
   const banner = [
-    `${values.employeeName || "This employee"} — HR Letter (salary), ${total} ${total === 1 ? "copy" : "copies"}.`,
-    values.baseSalary !== null
-      ? `It states the BASE monthly salary on record, ${values.baseSalaryFigure}. Not the basic, not the net and not the gross.`
-      : "No base salary is on record, so the salary prints as a blank rule. Correct the record, or write the base salary in, before it leaves the desk.",
+    `${values.employeeName || "This employee"} — HR Letter (${values.withoutSalary ? "employment, no salary" : "salary"}), ${total} ${total === 1 ? "copy" : "copies"}.`,
+    values.withoutSalary
+      ? "Printed WITHOUT the salary, as chosen at print: it states the employment only."
+      : values.baseSalary !== null
+        ? `It states the BASE monthly salary on record, ${values.baseSalaryFigure}. Not the basic, not the net and not the gross.`
+        : "No base salary is on record, so the salary prints as a blank rule. Correct the record, or write the base salary in, before it leaves the desk.",
     values.departed
       ? "This employee has LEFT: the letter states the period of service and the LAST base salary."
       : "It states that this employee is currently employed, read from the employee record.",
@@ -313,7 +341,7 @@ export function renderSalaryLetterEnHtml(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(`HR Letter — ${values.employeeName}`)}</title>
+<title>${escapeHtml(`${values.withoutSalary ? "Employment Letter" : "HR Letter"} — ${values.employeeName}`)}</title>
 <style>
   /* THE SQUARE-EDGE GOLDEN RULE, asserted rather than inherited — the English certificate's guard.
      NO BACKTICKS IN THIS STYLESHEET — it is inside a template literal, and one ends the string. */

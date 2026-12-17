@@ -34,6 +34,8 @@ import {
   documentTakesAddressChoice,
   type PrintAddressChoice,
 } from "@/lib/hiring-pack/print-address";
+import { documentTakesLetterOptions } from "@/lib/hiring-pack/letter-options";
+import { documentTakesSigner, type PaperSignerKey } from "@/lib/hiring-pack/paper-signer";
 import type { HiringPackCandidate } from "@/lib/hiring-pack/types";
 
 const SCOPES: ReadonlyArray<{ label: string; value: BulkPrintScope }> = [
@@ -88,6 +90,8 @@ export function BulkPrintPanel({
   const [asking, setAsking] = useState(false);
   const [startEachOnNewSheet, setStartEachOnNewSheet] = useState(false);
   const [lastAddress, setLastAddress] = useState<PrintAddressChoice | null>(null);
+  // The signer picked last, as the next dialog's starting point (`paper-signer.ts`).
+  const [lastSigner, setLastSigner] = useState<PaperSignerKey | null | undefined>(undefined);
   const [run, setRun] = useState<Run>({ status: "idle" });
   const urlRef = useRef<string | null>(null);
 
@@ -136,6 +140,7 @@ export function BulkPrintPanel({
     async (answer: PrintAnswer) => {
       setAsking(false);
       if (answer.address) setLastAddress(answer.address);
+      if (documentTakesSigner(entry.document)) setLastSigner(answer.signer);
       releaseUrl();
       const people = chosen;
       setRun({ done: 0, status: "running", total: people.length });
@@ -150,6 +155,8 @@ export function BulkPrintPanel({
               copies: answer.copies,
               document: entry.document,
               hrId: person.hrId,
+              letter: answer.letter,
+              signer: answer.signer,
               versionId: entry.versionId,
             }),
             { cache: "no-store" },
@@ -223,6 +230,9 @@ export function BulkPrintPanel({
       {asking ? (
         <PrintOptionsDialog
           askAddress={documentTakesAddressChoice(entry.document)}
+          askLetter={documentTakesLetterOptions(entry.document)}
+          askSigner={documentTakesSigner(entry.document)}
+          initialSigner={lastSigner}
           defaultCopies={defaultCopies ?? documentDefaultCopies(entry.document)}
           initialAddress={lastAddress}
           onCancel={() => setAsking(false)}

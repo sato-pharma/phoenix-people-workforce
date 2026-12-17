@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { useDialogA11y } from "@/components/ui/use-dialog-a11y";
 import {
   PRINT_COPIES_CHOICES,
@@ -17,6 +18,17 @@ import {
   DOCUMENT_MARK_LABELS,
   type DocumentMark,
 } from "@/lib/hiring-pack/document-marks";
+import {
+  cleanAddressee,
+  HR_LETTER_ADDRESSEE_MAX,
+  type HrLetterOptions,
+} from "@/lib/hiring-pack/letter-options";
+import {
+  DEFAULT_PAPER_SIGNER,
+  PAPER_SIGNER_KEYS,
+  PAPER_SIGNERS,
+  type PaperSignerKey,
+} from "@/lib/hiring-pack/paper-signer";
 
 /** What the desk answered: how many copies, which address, and what this run is stamped with. */
 export type PrintAnswer = {
@@ -24,7 +36,15 @@ export type PrintAnswer = {
   copies: number;
   /** The marks TICKED FOR THIS PRINT. Empty is the normal answer and the default - see below. */
   marks: DocumentMark[];
+  /** The HR letter's addressee and salary choice, or null on every other paper. */
+  letter: HrLetterOptions | null;
+  /** Who signs for the company — typed into its name box — or null to leave the box blank. */
+  signer: PaperSignerKey | null;
 };
+
+/** The signer radio's third answer: nobody is typed in, the box stays blank for a hand. */
+const NO_SIGNER = "blank" as const;
+type SignerAnswer = PaperSignerKey | typeof NO_SIGNER;
 
 /**
  * THE QUESTIONS ASKED BEFORE ANY HR FORM PRINTS — the owner, 2026-09-20: "before you print any copy
@@ -47,6 +67,9 @@ export function PrintOptionsDialog({
   availableMarks = [],
   initialMarks = [],
   askAddress,
+  askLetter = false,
+  askSigner = false,
+  initialSigner,
   defaultCopies,
   initialAddress,
   onCancel,
@@ -56,6 +79,22 @@ export function PrintOptionsDialog({
 }: {
   /** False on the two Authority forms, which never carry the choice. */
   askAddress: boolean;
+  /**
+   * The HR letter's two questions — who it is addressed to, and whether it states the salary
+   * (`letter-options.ts`). True for the two HR letters only.
+   */
+  askLetter?: boolean;
+  /**
+   * WHO SIGNS FOR THE COMPANY (owner, 2026-12-17: "make me able to choose between me or dr anwar …
+   * in all forms") — asked for every paper with a company or HR signing row
+   * (`documentTakesSigner`). The name and title are typed in; the signature itself stays a hand.
+   */
+  askSigner?: boolean;
+  /**
+   * The signer picked last in this session — the starting point, never an answer. Undefined the
+   * first time, which starts on the HR Manager. Null means "leave blank" was picked.
+   */
+  initialSigner?: PaperSignerKey | null;
   defaultCopies: number;
   initialAddress: PrintAddressChoice | null;
   onCancel: () => void;
@@ -109,7 +148,21 @@ export function PrintOptionsDialog({
    * button sends: a remembered tick for a position deleted since is never offered and never printed.
    */
   const [marks, setMarks] = useState<DocumentMark[]>(() => [...initialMarks]);
+  const [addressee, setAddressee] = useState("");
+  const [withoutSalary, setWithoutSalary] = useState(false);
+  const [signer, setSigner] = useState<SignerAnswer>(
+    initialSigner === undefined ? DEFAULT_PAPER_SIGNER : (initialSigner ?? NO_SIGNER),
+  );
   const dialogRef = useDialogA11y<HTMLDivElement>({ open: true, onClose: onCancel });
+
+  const letter: HrLetterOptions | null = askLetter
+    ? { addressee: cleanAddressee(addressee), withoutSalary }
+    : null;
+  const signerAnswer: PaperSignerKey | null = askSigner && signer !== NO_SIGNER ? signer : null;
+  const signerOptions: ReadonlyArray<{ key: SignerAnswer; label: string }> = [
+    ...PAPER_SIGNER_KEYS.map((key) => ({ key, label: PAPER_SIGNERS[key].labelEn })),
+    { key: NO_SIGNER, label: "Leave blank — the name is written by hand" },
+  ];
 
   /** What is actually ticked: the desk's choices, narrowed to the marks this paper still has. */
   const ticked = marks.filter((mark) => availableMarks.includes(mark));
@@ -210,6 +263,86 @@ export function PrintOptionsDialog({
             </>
           ) : null}
 
+          {askLetter ? (
+            <>
+              <p className="mt-4 text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">
+                Addressed to
+              </p>
+              <div className="mt-2">
+                <input
+                  aria-label="Addressed to"
+                  className={phxFieldClassName}
+                  maxLength={HR_LETTER_ADDRESSEE_MAX}
+                  onChange={(event) => setAddressee(event.target.value)}
+                  placeholder="To whom it may concern"
+                  type="text"
+                  value={addressee}
+                />
+              </div>
+              <p className="mt-1.5 text-xs text-slate-500">
+                A bank or an embassy, in the paper&apos;s own language. Left empty, the letter is
+                addressed to whom it may concern.
+              </p>
+
+              <p className="mt-4 text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">
+                Salary
+              </p>
+              <div className="mt-2 flex flex-col gap-2" role="radiogroup">
+                {[
+                  { on: false, label: "State the base salary" },
+                  { on: true, label: "Without salary — an employment certificate" },
+                ].map((option) => (
+                  <button
+                    aria-checked={withoutSalary === option.on}
+                    className={`border px-3 py-2.5 text-start text-sm font-semibold text-slate-950 ${
+                      withoutSalary === option.on
+                        ? "border-slate-900 bg-slate-50"
+                        : "border-slate-300 bg-white"
+                    }`}
+                    key={option.label}
+                    onClick={() => setWithoutSalary(option.on)}
+                    role="radio"
+                    type="button"
+                  >
+                    {withoutSalary === option.on ? "● " : "○ "}
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : null}
+
+          {askSigner ? (
+            <>
+              <p className="mt-4 text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">
+                Signed for the company by
+              </p>
+              <div className="mt-2 flex flex-col gap-2" role="radiogroup">
+                {signerOptions.map((option) => (
+                  <button
+                    aria-checked={signer === option.key}
+                    className={`border px-3 py-2.5 text-start text-sm font-semibold text-slate-950 ${
+                      signer === option.key
+                        ? "border-slate-900 bg-slate-50"
+                        : "border-slate-300 bg-white"
+                    }`}
+                    key={option.key}
+                    onClick={() => setSigner(option.key)}
+                    role="radio"
+                    type="button"
+                  >
+                    {signer === option.key ? "● " : "○ "}
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1.5 text-xs text-slate-500">
+                The name and title are typed into the company&apos;s name box. The signature and the
+                stamp stay blank for the real hand and the real stamp.
+              </p>
+            </>
+          ) : null}
+
           {/*
             STAMP AND SIGNATURE - asked here, for THIS print, and never decided by the layout.
 
@@ -272,7 +405,9 @@ export function PrintOptionsDialog({
           <button
             className="bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
             disabled={!ready}
-            onClick={() => onConfirm({ address, copies: count, marks: ticked })}
+            onClick={() =>
+              onConfirm({ address, copies: count, letter, marks: ticked, signer: signerAnswer })
+            }
             type="button"
           >
             Print {count >= 1 ? count : ""} {count === 1 ? "copy" : "copies"}

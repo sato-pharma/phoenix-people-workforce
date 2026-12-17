@@ -126,6 +126,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ hrId
       custodyDeviceId: url.searchParams.get("deviceId"),
       document: requested,
       hrId,
+      // THE HR LETTER'S CHOICES (`to=`, `salary=0`) and WHO SIGNS (`signer=`), asked in the print
+      // dialog. Absent - every older link - prints the paper exactly as before. Unvalidated here on
+      // purpose, like `marks`: the parsers drop a word that names nothing rather than refuse a paper.
+      letter: { salary: url.searchParams.get("salary"), to: url.searchParams.get("to") },
+      signer: url.searchParams.get("signer"),
       // WHICH MARKS THIS PRINT CARRIES, and absent means NONE - see `parseMarkSelection`.
       // The desk ticks them in the print dialog beside the copy count and the address; the
       // layout editor asks for them explicitly too, so it can show what is being dragged.

@@ -1,3 +1,9 @@
+import {
+  companySigningRowIndex,
+  PAPER_SIGNER_CSS,
+  signerCellHtml,
+  signerLines,
+} from "@/lib/hiring-pack/paper-signer";
 import type { CompanyDetails } from "@/lib/hiring-pack/company-details";
 import {
   houseLetterhead,
@@ -182,15 +188,27 @@ function renderBlock(
   return heading + proseBlock(block);
 }
 
-function signatureBlock(template: ClearanceTemplate): string {
+function signatureBlock(
+  template: ClearanceTemplate,
+  // Who signs for HR on this print (`paper-signer.ts`): typed into the HR column's name line, in
+  // place of its rule. Null leaves every line ruled, as the form always printed.
+  signer: { name: string; title: string } | null = null,
+): string {
+  const signerColumn = signer
+    ? companySigningRowIndex(template.signatureColumns.map((column) => column.headingAr))
+    : -1;
   // NO PRINTED SEAL — owner, 2026-09-29. The الاعتماد وخاتم الشركة column keeps its heading: it is
   // where a human presses the real stamp, and this paper's own clause refuses it until they do.
   const cells = template.signatureColumns
     .map(
-      (column) => `<div class="sig">
+      (column, index) => `<div class="sig">
         <p class="sig__head">${escapeHtml(column.headingAr)}</p>
         <div class="sig__body">
-          <p class="sig__line">الاسم: <span class="rule-line">........................</span></p>
+          <p class="sig__line">الاسم: ${
+            index === signerColumn && signer
+              ? signerCellHtml(signer, escapeHtml)
+              : '<span class="rule-line">........................</span>'
+          }</p>
           <p class="sig__line">التوقيع: <span class="rule-line">......................</span></p>
           <p class="sig__line">التاريخ: <span class="rule-line">......................</span></p>
         </div>
@@ -211,6 +229,7 @@ function renderCopy(
   // The HR premium identity dresses the CURRENT version only. An archived version keeps the dress it
   // was signed in, so a reprint from the Archive screen still matches the paper on file.
   premium = false,
+  signer: { name: string; title: string } | null = null,
 ): string {
   const registry = `${values.COMPANY_NAME ?? ""} — ${values.COMPANY_LEGAL_FORM ?? ""}`.trim();
   const registryLine = `السجل التجاري رقم ${values.COMMERCIAL_REGISTER ?? ""} (${
@@ -235,7 +254,7 @@ function renderCopy(
 
     ${template.blocks.map((block) => renderBlock(block, values)).join("\n    ")}
     ${template.closingAr ? `<p class="closing">${escapeHtml(template.closingAr)}</p>` : ""}
-    ${signatureBlock(template)}${premium ? premiumPageChrome() : ""}
+    ${signatureBlock(template, signer)}${premium ? premiumPageChrome() : ""}
   </article>`;
 }
 
@@ -271,7 +290,7 @@ function renderClearance(
   // (`PREMIUM_DRESS`); a version asked for from the Archive keeps the dress it was signed in.
   const premium = template.id === fallback.id && PREMIUM_DRESS.clearance;
   const body = Array.from({ length: total }, () =>
-    renderCopy(template, values, data.company, premium),
+    renderCopy(template, values, data.company, premium, signerLines(data.signer, "ar")),
   ).join("\n");
   const employeeName = data.employee.nameAr ?? data.employee.fullName;
   const keptBy = template.variant === "employeeKeeps" ? "the employee keeps it" : "the company files it";
@@ -374,7 +393,7 @@ function renderClearance(
     html, body { background: #fff; }
     .copy { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
   }
-${PRINT_BANNER_CSS}${premium ? CLEARANCE_PREMIUM_CSS : ""}
+${PRINT_BANNER_CSS}${PAPER_SIGNER_CSS}${premium ? CLEARANCE_PREMIUM_CSS : ""}
 </style>
 </head>
 <body>

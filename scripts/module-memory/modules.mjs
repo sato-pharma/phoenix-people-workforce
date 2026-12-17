@@ -1635,6 +1635,23 @@ export const MODULES = [
     keywords: ["phoenix record", "phoenix identity pdf", "pdf report look"],
     tables: [],
   },
+  // SPLIT 2026-12-17, FOR THE REASON `phoenix-crm-approvals` RECORDS: the paper-signer rule took
+  // `hiring-documents` to a 4,181-byte pointer against the 4,000 margin. The Spotlight sheet is the clean cut: its
+  // own files and rules, never read while printing an HR paper. `hiring-documents` KEEPS EVERY GLOB IT HAD, so a
+  // Spotlight file loads the PAIR and nothing that used to arrive stops arriving.
+  {
+    id: "spotlight-sheet",
+    title: "The Spotlight sheet — the rep's ranking sheet and its picker",
+    scope: "The Spotlight sheet: its design and the fills it keeps, its Arabic mark, the month quick picks and which months it offers, and the box that hides every sales value.",
+    globs: [
+      "src/lib/spotlight/**",
+      "src/components/spotlight/**",
+      "app/**/spotlight/**",
+      "tests/*spotlight*",
+    ],
+    keywords: ["spotlight sheet", "spotlight quick picks", "show the sales value"],
+    tables: [],
+  },
   // 🔴 SPLIT 2026-11-03, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: the Record Gaps rule took
   // `employees` to 4,094 bytes of pointer, over the 4,000-byte margin. Employee 360 is the clean cut: its
   // report rules are not read while working the master, a resignation or a hire. `employees` KEEPS EVERY

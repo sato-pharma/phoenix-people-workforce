@@ -1516,6 +1516,7 @@ import { runHiringPackTests } from "./hiring-pack.test.ts";
 import { runHiringPackFormsDriveTests } from "./hiring-pack-forms-drive.test.ts";
 import { runHiringPackSalaryLetterTests } from "./hiring-pack-salary-letter.test.ts";
 import { runHiringPackSalaryLetterArTests } from "./hiring-pack-salary-letter-ar.test.ts";
+import { runHiringPackPaperSignerTests } from "./hiring-pack-paper-signer.test.ts";
 import { runHiringPackPrintOptionsTests } from "./hiring-pack-print-options.test.ts";
 import { runHrFormsClearanceTests } from "./hr-forms-clearance.test.ts";
 import { runHrFormsContractArchiveTests } from "./hr-forms-contract-archive.test.ts";
@@ -6594,6 +6595,7 @@ await runTest("hiring document status notes (an omitted notes key must not blank
 await runTest("hiring pack (Form 1 coordinate map, back-page إقرار, تفقيط agreement)", runHiringPackTests);
 await runTest("hiring pack forms drive (every paper in one folder, a leaving paper lists leavers only, the number never lands on an official form, a typed-in paper cannot set a company value)", runHiringPackFormsDriveTests);
 await runTest("hiring pack HR letter (states the BASE salary on record, never the basic, net or gross; wears the certificate of experience's design with three blank signing boxes; a missing salary is a blank, never zero; a leaver gets the past tense)", runHiringPackSalaryLetterTests);
+await runTest("hiring pack signer and HR letter choices (the HR Manager or the CEO typed into the company row only, never on a paper that names its own signatory; the HR letter addressed to a named party, and without salary prints no figure; no answer prints the paper as before)", runHiringPackPaperSignerTests);
 await runTest("hiring pack HR letter, Arabic (states the BASE salary, wears the certificate of experience's design with two blank signing boxes and no seal, the copies sentence follows the count chosen at print time, fills exactly one page, تفقيط words fenced in فقط لا غير, a leaver gets the past tense)", runHiringPackSalaryLetterArTests);
 await runTest("hiring pack print prompt (every HR form asks how many copies and which company address before it prints; the choice reaches the paper; the Authority forms never take the address)", runHiringPackPrintOptionsTests);
 await runTest("hiring pack field layer (a dragged default keeps its kind, an added field prints on top, a literal cannot shadow a value)", runHiringPackFieldLayoutTests);

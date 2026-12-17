@@ -19,6 +19,8 @@
 // request, and a caller that forgot it would silently print a paper its owner restricted.
 
 import { singleCopyBanner } from "@/lib/hiring-pack/single-copy";
+import { parseHrLetterOptions } from "@/lib/hiring-pack/letter-options";
+import { parsePaperSigner } from "@/lib/hiring-pack/paper-signer";
 import { systemContractDefaults } from "@/config/system-settings";
 import type { AccessContext } from "@/lib/auth/permissions";
 import {
@@ -380,6 +382,17 @@ export async function renderHiringPaper(input: {
    */
   custodyDeviceId?: string | null;
   /**
+   * THE HR LETTER'S PER-PRINT CHOICES, as the query carried them (`to=`, `salary=0`) — read by the
+   * two HR letters only (`letter-options.ts`). Absent is the letter as it always printed.
+   */
+  letter?: { salary?: string | null; to?: string | null } | null;
+  /**
+   * WHO SIGNS FOR THE COMPANY ON THIS PRINT, as the query carried it (`signer=`) — typed into the
+   * company or HR row's name box (`paper-signer.ts`). Absent, or a word that names nobody, leaves
+   * the box blank, as every paper always printed.
+   */
+  signer?: string | null;
+  /**
    * A pack already built — a paper TYPED IN BY HAND (see manual-pack.ts). Absent is the normal
    * case, and then the pack is read from the employee's record as it always was. The paper is drawn
    * by the same renderers either way, which is what makes the two modes one document.
@@ -449,10 +462,14 @@ export async function renderHiringPaper(input: {
     }
   }
 
-  const data = withPrintAddress(
-    input.data ?? (await getHiringPack(hrId, input.custodyDeviceId ?? null)),
-    parsePrintAddress(input.address),
-  );
+  const data = {
+    ...withPrintAddress(
+      input.data ?? (await getHiringPack(hrId, input.custodyDeviceId ?? null)),
+      parsePrintAddress(input.address),
+    ),
+    letter: parseHrLetterOptions(input.letter ?? {}),
+    signer: parsePaperSigner(input.signer),
+  };
 
   // A COMPANY TEMPLATE IS RESOLVED FROM THE DATABASE, not from a table in this file. Everything
   // after this point is the same for both kinds; the branch is only about WHERE the document and
