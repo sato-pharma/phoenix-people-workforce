@@ -6,6 +6,7 @@ import { NO_CRM_CUTOVER } from "../src/lib/crm/cutover.ts";
 import { kpiFlagHint, kpiFlagLabel } from "../src/lib/crm/kpis-filters.ts";
 import { type StartedRepWindow } from "../src/lib/crm/phoenix-team-starts.ts";
 import {
+  computePhoenixCoverageDoctors,
   computePhoenixRepKpis,
   dailyFollowUp,
   employedWorkingDays,
@@ -446,6 +447,65 @@ function archivedMidMonthDoctorKeepsHisVisits() {
   assert.ok(loader.includes("formerPanel: formerPanelByRep.get(key) ?? [],"), "and passes each rep his own");
 }
 
+/**
+ * Owner, 17 Dec 2026: "the drs the rep asked to drop and was approved by managers still appear for
+ * example uncovered in kpis". On production that month 139 doctors were dropped after their plan days
+ * and never visited, and 12 more dropped in late November were still on approved plans for 1–3 Dec —
+ * every one a "not covered" row. A dropped doctor he never visited leaves coverage AND frequency; one
+ * he visited still counts (the 25 Nov rule); a month in which he was still listed keeps him.
+ */
+function droppedUnvisitedDoctorLeavesTheKpis() {
+  const window = { dateFrom: "2026-09-01", dateTo: "2026-09-30", windowEnd: "2026-09-30" };
+  const panel: PhoenixPanelContact[] = [{ contactCrmId: 1, listType: "PM", grade: "A" }];
+  // 2: dropped on the 16th, never visited. 3: dropped on the 16th after a visit. 4: dropped in late
+  // August, still on an approved plan for 1 Sep. 5: re-listed today after a closed period — open wins.
+  const formerPanel: PhoenixPanelContact[] = [
+    { contactCrmId: 2, listType: "PM", grade: "A" },
+    { contactCrmId: 3, listType: "PM", grade: "A" },
+  ];
+  panel.push({ contactCrmId: 5, listType: "PM", grade: "A" });
+  const closedListings = [
+    { contactCrmId: 2, listedUntil: "2026-09-15" },
+    { contactCrmId: 3, listedUntil: "2026-09-15" },
+    { contactCrmId: 4, listedUntil: "2026-08-28" },
+    { contactCrmId: 5, listedUntil: "2026-09-03" },
+  ];
+  const planEntries: PhoenixPlanEntry[] = [
+    { contactCrmId: 1, planDate: "2026-09-07", grade: "A", speciality: null },
+    { contactCrmId: 2, planDate: "2026-09-08", grade: "A", speciality: null },
+    { contactCrmId: 3, planDate: "2026-09-08", grade: "A", speciality: null },
+    { contactCrmId: 4, planDate: "2026-09-01", grade: "A", speciality: null },
+    { contactCrmId: 5, planDate: "2026-09-09", grade: "A", speciality: null },
+  ];
+  const visits: PhoenixVisit[] = [visit(1, "2026-09-07"), visit(3, "2026-09-08")];
+  const base = { window, month: MONTH, today: "2026-10-05", panel, formerPanel, planEntries, visits };
+
+  const fixed = computePhoenixRepKpis({ ...base, closedListings });
+  assert.equal(fixed.coverage.planned, 3, "doctors 1, 3 and 5 — the two dropped, never-visited doctors are gone");
+  assert.equal(fixed.coverage.visited, 2);
+  assert.equal(fixed.coverage.missed, 1, "only doctor 5, still on his list, is a miss");
+  assert.equal(fixed.coverage.plannedOffList, 0, "the stale plan day of a doctor dropped last month is not an off-list miss");
+  assert.equal(fixed.frequency.judged, 3, "frequency drops them too");
+  const doctors = computePhoenixCoverageDoctors({ ...base, closedListings }).map((doctor) => doctor.contactCrmId).sort();
+  assert.deepEqual(doctors, [1, 3, 5], "the Coverage list never prints a dropped doctor as not covered");
+
+  const before = computePhoenixRepKpis(base);
+  assert.equal(before.coverage.planned, 5, "without the closed listings both dropped doctors read as misses — the defect");
+  assert.equal(before.coverage.missed, 3);
+
+  // A past month he was still listed in keeps him: viewed over the first week, doctor 2 was on the list.
+  const firstWeek = { dateFrom: "2026-09-01", dateTo: "2026-09-10", windowEnd: "2026-09-10" };
+  const week = computePhoenixCoverageDoctors({ ...base, window: firstWeek, closedListings }).map((doctor) => doctor.contactCrmId);
+  assert.ok(week.includes(2), "dropped after the period ended = still a doctor he had to cover in it");
+  assert.ok(!week.includes(4), "dropped before the period = never his to cover in it");
+
+  // The loader must hand every closed period over, a month back included.
+  const loader = readFileSync(new URL("../src/lib/crm/phoenix-kpi-data.ts", import.meta.url), "utf8");
+  assert.ok(loader.includes("closedListings: closedListingsByRep.get(key) ?? [],"), "the KPI loader passes each rep his closed listings");
+  const reader = readFileSync(new URL("../src/lib/crm/rep-kpi-reports-data.ts", import.meta.url), "utf8");
+  assert.ok(reader.includes('.gte("effective_to", closedListingsFrom(month.start))'), "the read reaches a month back");
+}
+
 export function runPhoenixKpiRulesTests() {
   cutoverRules();
   workingDays();
@@ -457,4 +517,5 @@ export function runPhoenixKpiRulesTests() {
   perTeamRuleReps();
   phoenixVisitIsItsOwnCheckin();
   archivedMidMonthDoctorKeepsHisVisits();
+  droppedUnvisitedDoctorLeavesTheKpis();
 }
