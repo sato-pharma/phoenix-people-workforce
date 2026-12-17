@@ -78,7 +78,7 @@ async function superAdmin(): Promise<PhoenixCrmViewer> {
 async function pediaRep(): Promise<PhoenixCrmViewer> {
   const admin = await superAdmin();
   const own = admin.ownTerritories.filter((seat) => seat.seatId === SEATS.pedia);
-  return { ...admin, hrId: "R-PED", role: "Medical Representative", isSuperAdmin: false, canApprove: false, ownTerritories: own, scopeTerritories: own } as PhoenixCrmViewer;
+  return { ...admin, hrId: "R-PED", role: "Medical Rep", isSuperAdmin: false, canApprove: false, ownTerritories: own, scopeTerritories: own };
 }
 
 /** 1. A waiting customer takes the validation his twin already had — he alone, and no place is moved for him. */
