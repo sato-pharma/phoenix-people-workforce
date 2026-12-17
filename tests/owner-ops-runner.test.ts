@@ -5,7 +5,7 @@ import { MISSED_VISITS_MAX_PER_RUN, parseHiringFactsBody, parseMissedVisitsBody,
 import { installOwnerOpsDryRunFence, type FencedWrite } from "../scripts/lib/owner-ops-fence.ts";
 import { stripComments } from "./support/comment-strip.ts";
 import { withPostgrestStandIn, writesTo } from "./support/postgrest-stand-in.ts";
-import { assertManagerAssignable, bulkUpdateEmployees } from "../src/lib/employees/employee-directory.ts";
+import { assertManagerAssignable, bulkUpdateEmployees, setEmployeeWorkHalf } from "../src/lib/employees/employee-directory.ts";
 
 // scripts/owner-ops.ts — the owner's desk jobs (link a doctor's pharmacies, merge pharmacy copies,
 // pin a pharmacy) run from the app's own code against the database in .env.local (owner, 25 Nov 2026:
@@ -810,8 +810,59 @@ async function theChangeManagerJobIsTheAppsOwnManagerMove() {
   assert.match(source, /plan\.job === "change-manager"\) outcome = await runChangeManager\(plan, owner\.access\)/, "dispatched");
 }
 
+// "X is part time, PM only" (owner, 17 Dec 2026: "save the part-time change as an owner job") — the contract
+// type and the half it covers, written together and alone, named to employee_change_log as the owner.
+// Deductions already raised for the half left out are listed and never decided.
+async function thePartTimeJobWritesTheTwoContractColumns() {
+  const flags = ["part-time", "--hr-id", "cn-0017", "--half", "PM"];
+  assert.deepEqual(plan(flags), { apply: false, hrId: "CN-0017", job: "part-time", workHalf: "pm_only" }, "one employee and the half worked; a dry run until --apply");
+  assert.equal((plan([...flags, "--apply"]) as { apply: boolean }).apply, true);
+  const half = (value: string) => ["part-time", "--hr-id", "CN-0017", "--half", value];
+  assert.equal((plan(half("am")) as { workHalf: string }).workHalf, "am_only");
+  assert.equal((plan(half("full")) as { workHalf: string }).workHalf, "full_day", "the way back");
+  refused(["part-time", "--hr-id", "CN-0017"], "part time alone names no half, so the half is never guessed");
+  refused(["part-time", "--half", "pm"], "never aimed at nobody");
+  refused(half("afternoon"), "only pm, am or full");
+  refused(half("pm,am"), "one half");
+  refused(["part-time", "--hr-id", "Mohamed Gamal", "--half", "pm"], "an HR id, never a name");
+  refused(["part-time", "--hr-id", "CN-0017,AI-0020", "--half", "pm"], "one employee a run");
+  refused([...flags, "--manager", "AA"], "a flag of another job is refused");
+  refused(["change-manager", "--hr-id", "A-3", "--manager", "AA", "--half", "pm"], "and --half is no flag of another job");
+
+  // The write, called: the two columns together and nothing else, carrying the owner as the actor.
+  const employee = { base_salary: 1, contract_type: "full time", employment_status: "active", hr_id: "CN-0017", work_half: "full_day" };
+  const seen = await withPostgrestStandIn({ tables: { employees: [{ ...employee }] } }, async () => {
+    const owner = { actorHrId: "B-10", actorLoginId: "B-10" };
+    await setEmployeeWorkHalf({ hrId: "CN-0017", workHalf: "pm_only" }, owner);
+    await setEmployeeWorkHalf({ hrId: "CN-0017", workHalf: "full_day" }, owner);
+    await assert.rejects(setEmployeeWorkHalf({ hrId: "ZZ-9", workHalf: "pm_only" }, owner), /was not found/, "an HR id nobody holds is refused");
+  });
+  const [partTime, fullTime] = writesTo(seen, "employees");
+  assert.ok(partTime && fullTime, "both PATCHes reached the employees table");
+  assert.equal(partTime.method, "PATCH");
+  const body = partTime.body as Record<string, unknown>;
+  assert.deepEqual(Object.keys(body).sort(), ["contract_type", "updated_at", "work_half"], "the two contract columns alone, no pay");
+  assert.deepEqual([body.contract_type, body.work_half], ["part time", "pm_only"]);
+  const back = fullTime.body as Record<string, unknown>;
+  assert.deepEqual([back.contract_type, back.work_half], ["full time", "full_day"], "full puts both back");
+  assert.equal(partTime.headers.get("x-phoenix-actor-hr-id"), "B-10", "the history log names the owner");
+
+  const source = stripComments(readFileSync(RUNNER, "utf8"));
+  const jobAt = source.indexOf("async function runPartTime(");
+  assert.ok(jobAt > 0, "the part-time job is found");
+  const job = source.slice(jobAt, source.indexOf("\n}\n", jobAt));
+  assert.match(job, /await assertPermission\(owner, "employees", "update"\)/, "the Employee Master save's own gate");
+  assert.match(job, /await assertCanEditEmployeeRecord\(owner, plan\.hrId\)/, "and its edit scope");
+  const listed = job.indexOf("await deductionsForHalfNotOwed(before.hr_id, plan.workHalf)");
+  const written = job.indexOf("await setEmployeeWorkHalf({ hrId: before.hr_id, workHalf: plan.workHalf }, actor)");
+  assert.ok(listed > 0 && written > listed, "the deductions already raised are read before the write");
+  assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+  assert.match(source, /plan\.job === "part-time"\) outcome = await runPartTime\(plan, owner\.access\)/, "dispatched");
+}
+
 export async function runOwnerOpsRunnerTests() {
   dryRunIsTheDefault();
+  await thePartTimeJobWritesTheTwoContractColumns();
   await theChangeManagerJobIsTheAppsOwnManagerMove();
   thePayrollDeductionJobIsTheGridsOwnSave();
   theRemovePushedDayJobIsTheAppsOwnRetire();
