@@ -2352,6 +2352,7 @@ import { runPhoenixCrmCameraItemsTests } from "./phoenix-crm-camera-items.test.t
 import { runPhoenixCrmLineLookalikesTests } from "./phoenix-crm-line-lookalikes.test.ts";
 import { runPhoenixCrmApprovedPlaceWordsTests } from "./phoenix-crm-approved-place-words.test.ts";
 import { runPhoenixCrmLineTwinsTests } from "./phoenix-crm-line-twins.test.ts";
+import { runPhoenixCrmLineTwinArrivalTests } from "./phoenix-crm-line-twins-arrivals.test.ts";
 import { runPhoenixCrmPlanDeadlineTests } from "./phoenix-crm-plan-deadline.test.ts";
 import { runPhoenixCrmPlanWeeklyOnlyTests } from "./phoenix-crm-plan-weekly-only.test.ts";
 import { runPhoenixCrmPlanCapOnSendTests } from "./phoenix-crm-plan-cap-on-send.test.ts";
@@ -9273,6 +9274,11 @@ await runTest(
 await runTest(
   "Phoenix CRM shares one doctor's validation across the three lines (owner, 2026-11-12: \"if it is one place in the three or one customer, then and it is validated, make in the three lines validation\", only from a Phoenix validation, and \"Both\"): one doctor is the same list, the same area, another line and the same name of three words or more with no speciality against it — never two words, another area, the same line or a pharmacy; a waiting row takes the validated line's places (best point first, never two within 150 m, at most five) unless his own validation or a drop waits, a clinic doctor lacks his three names, two validated doctors of the name sit on one line, two different doctors match or he is on his list twice, and a copy never breeds a copy; validated twins whose photo or pin points agree move onto the best one, a chosen point is never moved and 400 m apart is two clinics; the migration copies under the seat's lock with no photo and the system as actor, a copy follows its source, and no copy ever reaches Place checks or the two match boards",
   runPhoenixCrmLineTwinsTests,
+);
+
+await runTest(
+  "Phoenix CRM shares a validation across the three lines whichever side comes second (owner, 2026-12-17: \"FIX THE FAULT\" — 21 doctors were missed): a customer loaded from a sheet, brought back, moved, renamed or freed by a withdrawn drop takes the validation his twin already had, he alone and with no place moved; an approved add shares the customer it validates; a sheet is one read of its area; a removed source's copies are offered to the third line; and a customer sent back with a rejected building still waits for the Super Admin",
+  runPhoenixCrmLineTwinArrivalTests,
 );
 
 await runTest(

@@ -333,8 +333,8 @@ export async function seatWaitingCustomersInVenue(viewer: PhoenixCrmViewer, raw:
       settings: viewer.config.settings,
       scope: "all",
     });
-    // A validated doctor's rows on the other two lines take the validation (it returns at once for one
-    // still waiting).
+    // A validated doctor's rows on the other two lines take the validation. One still waiting holds the
+    // building's place, so nothing is copied to him.
     await shareAcrossLinesQuietly(entry.customerId);
   }
   return {
