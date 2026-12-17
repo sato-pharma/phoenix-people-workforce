@@ -103,4 +103,8 @@ import and this column is set from his word.
 *"leave Ahmed Farag and Mohamed Gamal out of the morning visit KPI"*. Neither had ever logged a morning
 visit, and both read 0% against 2 a day. Every board that holds a rep to that target now reads the same
 column and prints "Not asked" for a `pm_only` contract. The rule: `.claude/rules/crm-kpis.md`; the read:
-`src/lib/crm/pm-only-reps.ts`. Phoenix Ranks does not read it.
+`src/lib/crm/pm-only-reps.ts`.
+
+Phoenix Ranks was put to the owner apart, because leaving a measure out there moves other reps' places. His
+answer the same day: *"Yes, leave them out"*. The AM call rate is not scored and the other measures are
+averaged, from the next nightly rebuild. The rule: `.claude/rules/rep-ranks.md`.

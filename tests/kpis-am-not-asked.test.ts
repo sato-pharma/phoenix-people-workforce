@@ -15,8 +15,10 @@ import {
 } from "../src/lib/crm/kpis-board.ts";
 import { pmOnlyRepKeys } from "../src/lib/crm/pm-only-reps.ts";
 import type { WeeklySheetRep } from "../src/lib/crm/weekly-sheet.ts";
-import { weeklySheetRepVerdicts, weeklySheetTotals } from "../src/lib/crm/weekly-sheet-summary.ts";
+import { filterWeeklySheetDistricts, weeklySheetRepVerdicts, weeklySheetShowCounts, weeklySheetTotals } from "../src/lib/crm/weekly-sheet-summary.ts";
 import { buildExceptions, type TerritoryFacts } from "../src/lib/phoenix-crm/exceptions.ts";
+import { factsForWindow, type RankRawData, type RankRosterRep } from "../src/lib/rep-ranks/rank-facts.ts";
+import { pillarScores, scoredPillarCount, totalOf } from "../src/lib/rep-ranks/scoring.ts";
 import { ownVisitsOf } from "../src/lib/sales/dm-assessment/compute.ts";
 
 // OWNER, 2026-12-17: "leave Ahmed Farag and Mohamed Gamal out of the morning visit KPI". Both are part
@@ -123,6 +125,33 @@ function sheetRep(over: Partial<WeeklySheetRep>): WeeklySheetRep {
   };
 }
 
+/** One week of Phoenix Ranks data for two reps of the same seat pattern, neither with an AM visit. */
+function ranksData(): RankRawData {
+  const rep = (hrIdKey: string, amNotAsked: boolean): RankRosterRep => ({
+    amNotAsked,
+    areaName: "Giza",
+    hrIdKey,
+    lineName: "CNS",
+    regionName: null,
+    repName: hrIdKey,
+    seatIds: [`seat-${hrIdKey}`],
+    startDay: "2026-10-03",
+  });
+  return {
+    callRateTargets: { am: 2, pm: 10 },
+    customers: [],
+    gradeTargets: { AM: {}, PM: {} },
+    holidays: new Set<string>(),
+    leave: new Set<string>(),
+    placeCases: [],
+    planDays: [],
+    roster: [rep("cn0017", true), rep("cn0001", false)],
+    saves: [],
+    starts: new Map(),
+    visits: [],
+  };
+}
+
 export function runKpisAmNotAskedTests() {
   // ── 1. Who it is: the contract on the employee record ──────────────────────────────────────────
   const pmOnly = pmOnlyRepKeys([
@@ -196,6 +225,27 @@ export function runKpisAmNotAskedTests() {
   assert.equal(week.measured, 2);
   assert.equal(week.bothMet, 2, "he met every target asked of him");
 
+  // The "met both" list and its tile are one test: the tile counted him, so the list shows him.
+  const sheet = {
+    cairoToday: "2026-11-20",
+    districts: [{ districtName: "Giza", managerName: "DM", regionName: "Cairo", reps: [sheetRep({ am: 0 }), partTimer], vacantSeats: 0 }],
+    weekEnd: "2026-11-11",
+    weekStart: "2026-11-07",
+  };
+  const met = filterWeeklySheetDistricts(sheet, "met").flatMap((district) => district.reps);
+  assert.deepEqual(met, [partTimer], "a whole-day rep short of AM is not in the list; he is");
+  assert.equal(weeklySheetShowCounts(sheet).met, weeklySheetTotals(sheet.districts[0].reps, "past").bothMet);
+  assert.equal(weeklySheetShowCounts(sheet).below, 1);
+
+  // Phoenix Ranks (owner, the same day: "Yes, leave them out"): no AM score, and the mean is over the rest.
+  const [partTime, wholeDay] = factsForWindow(ranksData(), { from: "2026-10-03", to: "2026-10-07" }).map((entry) => pillarScores(entry));
+  assert.equal(partTime.amCallRate, null, "not scored, never 0");
+  assert.equal(wholeDay.amCallRate, 0, "a whole-day rep with no AM visit still scores 0");
+  assert.equal(partTime.pmCallRate, wholeDay.pmCallRate, "PM is scored the same");
+  assert.equal(scoredPillarCount(partTime), scoredPillarCount(wholeDay) - 1, "one measure fewer, nothing else moves");
+  const marks = { ...wholeDay, pmCallRate: 80 };
+  assert.ok((totalOf({ ...marks, amCallRate: null }) ?? 0) > (totalOf(marks) ?? 0), "the average is over what was asked");
+
   const callRows = reportOf().reps;
   const own = { countRows: callRows, from: WINDOW.dateFrom, hrId: "AI-0002", rateRows: callRows, rateTo: WINDOW.dateTo, to: WINDOW.dateTo, workingDays: 5 };
   const asked = ownVisitsOf(own);
@@ -212,6 +262,10 @@ export function runKpisAmNotAskedTests() {
     boardSource.indexOf("stampKpiAmNotAsked(scopedReps, pmOnly);") > boardSource.lastIndexOf("applyPhoenixKpis("),
     "stamped after the Phoenix restamp, which writes the AM figures again",
   );
+  const ranks = readFileSync("src/lib/rep-ranks/server/compute.ts", "utf8");
+  assert.ok(ranks.includes('.select("hr_id, hire_date, work_half")'), "Ranks reads the contract with the hire day");
+  assert.ok(ranks.includes("amNotAsked: employment.pmOnly.has(key),"), "and the roster carries it");
+  assert.ok(!ranks.includes("loadPmOnlyRepKeys"), "never through the read that answers nobody when it fails");
   const tile = readFileSync("src/components/employee-portal/portal-command-center.tsx", "utf8");
   assert.ok(tile.includes('kpis.amNotAsked ? null : <RepCallHalf code="AM"'), "his own home draws no morning row");
   for (const file of ["src/lib/crm/weekly-sheet.ts", "src/lib/phoenix-crm/server/exceptions.ts", "src/lib/sales/dm-assessment/service.ts"]) {

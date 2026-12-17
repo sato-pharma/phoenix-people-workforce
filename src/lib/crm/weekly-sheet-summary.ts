@@ -465,7 +465,8 @@ function repShown(rep: WeeklySheetRep, show: WeeklySheetShow, position: WeeklySh
   if (!isWeeklySheetMeasured(rep)) return false;
   const verdicts = weeklySheetRepVerdicts(rep, position);
   if (show === "below") return verdicts.pm === "Below" || verdicts.am === "Below";
-  return verdicts.pm === "Met" && verdicts.am === "Met";
+  // The same test as the tile's tally (`bothMet`), or the list and its count would disagree.
+  return verdicts.pm === "Met" && (verdicts.am === "Met" || rep.amNotAsked === true);
 }
 
 /** A district's stable key: its region, its district and its manager. */
