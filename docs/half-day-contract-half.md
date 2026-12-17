@@ -91,7 +91,9 @@ what the engine would raise — not a bill. The deductions screen is where a hal
 
 ## Still open
 
-The owner said there are **other** part-time people and that he will name them. Until he does,
-`work_half` reads `full_day` for everyone except Ahmed Farag, which is exactly today's behaviour for
-all of them. There is no edit screen for `work_half`: `contract_type` arrives through the employee
+The owner said there are **other** part-time people and that he will name them. The second was named
+on 17 December 2026: *"MOHAMED GAMAL GIZA CNS REP IS PART TIMER LIKE AHMED FARAG PART TIME PM ONLY"*.
+Mohamed Gamal (CN-0017, hired 1 December 2026) was set to `part time` and `pm_only` the same day; no
+deduction had been raised against him. `work_half` reads `full_day` for everyone else. How it is run:
+`docs/owner-operations-recipes.md`, "Make an employee part time, one half of the day". There is no edit screen for `work_half`: `contract_type` arrives through the employee
 import and this column is set from his word.
