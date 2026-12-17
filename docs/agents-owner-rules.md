@@ -5395,9 +5395,13 @@ was read as a single.
 
 **How it is built.**
 - The rep's form opens on no type. The bar reads "Choose the visit type: Single, Double or Chain."
-- Once the type is chosen, and the people it needs are ticked, the same step asks "Are you sure this was a Double
-  visit?" with who was on it, and two buttons: "Yes, I am sure" and "No, change it".
-- Changing the type or the people takes the yes back and asks again. "No, change it" clears both.
+- When he presses Next, and nothing else is missing, the bar that holds Next asks "Are you sure this was a Double
+  visit?" with who was on it, and two buttons: "Yes, I am sure" goes on to the read-back, "No, change it" clears the
+  type and the people and takes him back to them. It first shipped inside the step, shown as soon as he chose
+  (PR 1239); the same morning he said: *"Are you sure this was a Single visit? Make this when he press next before he
+  leave the page."*
+- Changing the type or the people takes the yes back, and the next press of Next asks again. Nothing changed, nothing
+  asked twice. A double tap on Next never answers the question.
 - `parseVisitDraft` refuses a visit with no type.
 
 **What is unchanged.** A manager entering a visit keeps his own pre-picked choice: the ruling names the reps. The
