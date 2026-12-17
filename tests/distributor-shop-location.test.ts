@@ -297,7 +297,7 @@ async function aPointIsReadAgainBeforeGooglesThirtyDays() {
     point: async (placeId) => (placeId === "g-20" ? { status: "none" } : placeId === "g-30" ? { status: "failed" } : { lat: north(150), lng: BRICK.longitude, status: "found" }),
   });
   await withPostgrestStandIn(world, async () => {
-    assert.deepEqual(await refreshDistributorShopLocations({ limit: 15, lookups, now: NOW }), { gone: 1, refreshed: 1 });
+    assert.deepEqual(await refreshDistributorShopLocations({ limit: 15, lookups, now: NOW }), { gone: 1, handedOver: 0, refreshed: 1 });
   });
   assert.deepEqual(asked.point, ["g-20", "g-10", "g-30"], "the oldest first, one read for both books' rows, and one of three days is not due");
   const rows = new Map(world.tables[TABLE].map((row) => [row.code_key, row]));
@@ -311,6 +311,36 @@ async function aPointIsReadAgainBeforeGooglesThirtyDays() {
     const shops = await readDistributorShopsInBox(box, NOW);
     assert.deepEqual(shops.map((shop) => shop.code), ["10"], "🔴 a point past Google's 30 days is not offered");
   });
+}
+
+/** Owner, 17 Dec 2026: "save the pin the pharmacy will not change its location", then "Rep's GPS becomes the pin". */
+async function aShopAPersonStoodAtIsNeverAskedAgain() {
+  const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000).toISOString();
+  const world = database([], {
+    [TABLE]: [
+      located("50", 100, { located_at: daysAgo(29.9) }),
+      located("60", 200, { located_at: daysAgo(29.5) }),
+      located("70", 300, { google_place_id: "g-70", located_at: daysAgo(29) }),
+      located("71", 300, { book: "pharma_overseas", google_place_id: "g-70", located_at: daysAgo(29) }),
+    ],
+    phoenix_crm_customers: [{ id: "c-ph", is_test: false, pharmacy_pin_address: "x", pharmacy_pin_lat: north(120), pharmacy_pin_lon: BRICK.longitude, status: "active" }],
+    phoenix_crm_pharmacy_codes: [
+      { code_key: "50", crm_customer_id: "c-ph", distributor: "ibn_sina" },
+      { code_key: "70", crm_customer_id: "c-ph", distributor: "ibn_sina" },
+    ],
+  });
+  const { asked, lookups } = google({ point: async () => ({ lat: north(150), lng: BRICK.longitude, status: "found" }) });
+  await withPostgrestStandIn(world, async () => {
+    assert.deepEqual(await refreshDistributorShopLocations({ limit: 15, lookups, now: NOW }), { gone: 0, handedOver: 1, refreshed: 2 });
+  });
+  assert.deepEqual(asked.point, ["g-60", "g-70"], "🔴 a shop a rep stood at is never asked about again; a place that also holds a shop nobody stood at still is");
+  const rows = new Map(world.tables[TABLE].map((row) => [row.code_key, row]));
+  assert.deepEqual(
+    [rows.get("50")!.verdict, rows.get("50")!.google_place_id, rows.get("50")!.latitude, rows.get("50")!.longitude, rows.get("50")!.located_at],
+    ["placed_by_a_person", null, null, null, null],
+    "🔴 and Google's point is deleted, as its 30 days require: the rep's own pin is the one kept",
+  );
+  assert.deepEqual([rows.get("70")!.verdict, rows.get("71")!.latitude], ["located", north(150)]);
 }
 
 const CLINICS = [{ lat: BRICK.latitude, lon: BRICK.longitude }];
@@ -422,6 +452,7 @@ export async function runDistributorShopLocationTests(): Promise<void> {
   await theMonthsFreeAllowanceIsNeverPassed();
   await aFailedLookupIsKeptNowhere();
   await aPointIsReadAgainBeforeGooglesThirtyDays();
+  await aShopAPersonStoodAtIsNeverAskedAgain();
   await aCustomerOfBothDistributorsIsOneShop();
   await aPlaceAPersonRecordedWins();
   await theRepLinksAShopOfTheSheet();
