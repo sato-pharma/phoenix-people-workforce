@@ -1,3 +1,4 @@
+import { appointmentReceiptVerdicts, type ReceiptVerdict } from "@/lib/hiring-pack/appointment-papers";
 import { spellEgyptianAmount } from "@/lib/hiring-pack/arabic-amount";
 import type { CompanyDetails } from "@/lib/hiring-pack/company-details";
 import { copiesClauseAr } from "@/lib/hiring-pack/copies-clause";
@@ -296,10 +297,15 @@ function grid(
   return `<table class="doc-ident"><tbody>${rows.join("")}</tbody></table>`;
 }
 
-/** The checklist — rows down the side, empty verdict boxes across. */
+/**
+ * The checklist — rows down the side, verdict boxes across. A box is ticked only where `verdicts`
+ * names that line's column: the appointment-documents receipt, from Hiring Documents
+ * (`appointment-papers.ts`). Every other checklist prints its boxes empty.
+ */
 function checklistTable(
   template: HrPaperTemplate,
   values: Partial<Record<HrPaperToken, string>>,
+  verdicts: Readonly<Record<string, ReceiptVerdict>> = {},
 ): string {
   const list = template.checklist;
   if (!list) return "";
@@ -319,7 +325,13 @@ function checklistTable(
       (row) =>
         `<tr><td class="doc-list__no">${escapeHtml(row.number)}</td>` +
         `<td class="doc-list__item">${labelHtml(row.labelAr, row.labelEn)}</td>` +
-        list.columnsAr.map(() => `<td class="doc-list__box"></td>`).join("") +
+        list.columnsAr
+          .map((_, column) =>
+            verdicts[row.number] === column
+              ? `<td class="doc-list__box doc-list__box--ticked">✓</td>`
+              : `<td class="doc-list__box"></td>`,
+          )
+          .join("") +
         "</tr>",
     )
     .join("");
@@ -436,6 +448,7 @@ function renderCopy(
   // The HR premium identity dresses the CURRENT version of each paper. An archived version keeps the
   // dress it was signed in, so a reprint from the Archive screen still matches the paper on file.
   premium = false,
+  verdicts: Readonly<Record<string, ReceiptVerdict>> = {},
 ): string {
   const heading = (text: string | null) =>
     text ? `<h2 class="doc-head">${escapeHtml(text)}</h2>` : "";
@@ -529,7 +542,7 @@ function renderCopy(
         ${sections}
         ${paragraphs}
         ${operative}
-        ${checklistTable(template, values)}
+        ${checklistTable(template, values, verdicts)}
         ${openQuestionsBlock(template)}
         ${openTable(template, values)}
         ${closing ? `<section class="doc-closing">${closing}</section>` : ""}
@@ -591,8 +604,18 @@ export function renderHrPaperHtml(
   // The current paper wears the HR premium identity only where the owner said "change"
   // (`PREMIUM_DRESS.hrPapers`); a version asked for from the Archive keeps the dress it was signed in.
   const premium = template.id === fallback.id && hrPaperWearsPremium(template.id);
+  // The appointment-documents receipt ticks what Hiring Documents says was handed in; every other
+  // paper gets no verdicts and prints its boxes empty.
+  const verdicts = template.checklist
+    ? appointmentReceiptVerdicts(
+        template.id,
+        template.checklist.rows.map((row) => row.number),
+        data.appointmentPapers,
+        data.employee.gender,
+      )
+    : {};
   const body = Array.from({ length: total }, () =>
-    renderCopy(template, values, data.company, premium),
+    renderCopy(template, values, data.company, premium, verdicts),
   ).join("\n");
   const employeeName = data.employee.nameAr ?? data.employee.fullName;
 
@@ -605,7 +628,9 @@ export function renderHrPaperHtml(
     // certificates is a warning that does not apply, and one a reader learns to skip.
     banner.push(
       template.checklist.columnsAr.includes("متوفر")
-        ? "Every verdict box prints blank by design — Phoenix holds no register of which certificates were handed over, and a ticked box on a signed form asserts that a document was seen."
+        ? Object.keys(verdicts).length > 0
+          ? `${Object.keys(verdicts).length} of ${template.checklist.rows.length} boxes are ticked from Hiring Documents — a paper uploaded or marked submitted is available, one marked missing is not. The rest print blank for the desk.`
+          : "Every verdict box prints blank — Hiring Documents has no answer yet for any of these papers for this person."
         : "Every rating box prints blank — the answers are the employee's own, marked with the paper in front of them.",
     );
   }
@@ -805,6 +830,7 @@ export function renderHrPaperHtml(
   .doc-list__item { text-align: right; }
   /* The verdict box IS the blank. Nothing is printed inside it — see the header note. */
   .doc-list__box { height: 6mm; }
+  .doc-list__box--ticked { text-align: center; font-weight: 700; }
   .doc-list__box--tall { height: 8mm; }
   .doc-list tbody tr:nth-child(even) td { background: ${HOUSE_COLORS.tint}; }
   .doc-list tr { break-inside: avoid; page-break-inside: avoid; }

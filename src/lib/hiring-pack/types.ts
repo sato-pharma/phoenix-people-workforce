@@ -15,6 +15,7 @@
  */
 
 import type { CustodyDeviceFacts } from "@/lib/devices/types";
+import type { AppointmentPapers } from "@/lib/hiring-pack/appointment-papers";
 import type { AutoFilledValue } from "@/lib/hiring-pack/auto-fill";
 import type { CompanyDetails } from "@/lib/hiring-pack/company-details";
 import { isUuid } from "@/lib/http/uuid";
@@ -778,6 +779,12 @@ export type HiringPackCandidate = {
 
 export type HiringPackData = {
   employee: HiringPackEmployeeFacts;
+  /**
+   * Where each appointment paper stands in Hiring Documents for this person, by the slot's
+   * `joining_form_upload` key — what ticks the boxes on the appointment-documents receipt
+   * (`appointment-papers.ts`). Null or absent: the register was not read, and the boxes print blank.
+   */
+  appointmentPapers?: AppointmentPapers | null;
   profile: HiringPackProfile;
   offboarding: OffboardingProfile;
   /**

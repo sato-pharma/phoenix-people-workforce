@@ -1,6 +1,7 @@
 import { systemContractDefaults } from "@/config/system-settings";
 import { getCustodyDeviceFacts } from "@/lib/devices/service";
 import { resolveEmployeeDisplayName } from "@/lib/employees/display-name";
+import { loadAppointmentPapers } from "@/lib/hiring-pack/appointment-papers-store";
 import { autoFillHiringPackFacts } from "@/lib/hiring-pack/auto-fill";
 import {
   COMPANY_DETAILS_DEFAULT,
@@ -1227,7 +1228,7 @@ export async function getHiringPack(
   const hrId = requireHrId(hrIdInput);
   // The company is read alongside the person, not after: it is on the critical path of every print,
   // and a missing table answers `{}` rather than throwing, so this adds a query and no failure mode.
-  const [storedEmployee, storedProfile, offboarding, exit, renewal, company, custodyDevice] = await Promise.all([
+  const [storedEmployee, storedProfile, offboarding, exit, renewal, company, custodyDevice, appointmentPapers] = await Promise.all([
     loadEmployeeFacts(hrId),
     loadProfile(hrId),
     loadOffboardingProfile(hrId),
@@ -1238,6 +1239,9 @@ export async function getHiringPack(
     // A custody receipt must always print; refusing to render a signed instrument because a lookup
     // missed would be a worse failure than the blanks it falls back to.
     getCustodyDeviceFacts(custodyDeviceId),
+    // The papers handed in, from Hiring Documents — ticks the appointment-documents receipt's boxes.
+    // Null on a failed read, which prints them blank (`appointment-papers-store.ts`).
+    loadAppointmentPapers(hrId),
   ]);
   const suggestedJobTitleAr = await loadSuggestedJobTitleAr(storedEmployee.jobTitle);
   // Every blank the system can answer is answered HERE, once, so every paper, the gap list and the
@@ -1246,6 +1250,7 @@ export async function getHiringPack(
 
   return {
     employee,
+    appointmentPapers,
     profile,
     autoFilled,
     offboarding,

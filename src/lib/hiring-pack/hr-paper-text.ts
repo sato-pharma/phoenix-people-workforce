@@ -134,9 +134,10 @@ export const HR_PAPER_NDA_V1: HrPaperTemplate = {
  * supplied as separate files with almost the same name, and reading them as alternatives — the way
  * the two labour exit forms are — would file the wrong one at the wrong end of a career.
  *
- * EVERY VERDICT BOX PRINTS EMPTY. Phoenix holds no register of which certificates were handed over,
- * and a ticked box on a form somebody signs asserts that a document was seen. It is completed at the
- * desk with the papers on the table.
+ * ITS VERDICT BOXES PRINT FROM HIRING DOCUMENTS (owner, 2026-12-17: "print it ready"). A line tied
+ * to a checklist slot is ticked from that person's uploads and submitted / missing answers
+ * (`appointment-papers.ts`); a line with no slot, or no answer, prints empty and is completed at the
+ * desk with the papers on the table. The text below is unchanged.
  */
 export const HR_PAPER_DOCUMENTS_RECEIPT_V1: HrPaperTemplate = {
   id: "appointment-docs-receipt-v1",

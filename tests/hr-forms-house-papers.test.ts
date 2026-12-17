@@ -591,15 +591,48 @@ function testTheDatesThatCouldEndAServiceStayBlank(): void {
 }
 
 function testTheChecklistBoxesAreAlwaysEmpty(): void {
+  // NO REGISTER READ (the pack carries no appointment papers): every box prints empty, because a
+  // ticked box on a signed form asserts that a document was seen.
   const html = renderHrPaperHtml(packFixture(), 1, HR_PAPER_DOCUMENTS_RECEIPT_V1);
   const boxes = html.match(/<td class="doc-list__box"><\/td>/g) ?? [];
   assert.equal(
     boxes.length,
     HR_PAPER_DOCUMENTS_RECEIPT_V1.checklist!.rows.length *
       HR_PAPER_DOCUMENTS_RECEIPT_V1.checklist!.columnsAr.length,
-    "every verdict box prints empty — there is no register of which certificates were handed over, " +
-      "and a ticked box on a signed form asserts that a document was seen",
+    "with no Hiring Documents answer, every verdict box prints empty",
   );
+
+  // WITH THE REGISTER (owner, 2026-12-17): the boxes print ready from Hiring Documents.
+  const fixture = packFixture();
+  const ready = renderHrPaperHtml(
+    {
+      ...fixture,
+      appointmentPapers: {
+        birth_certificate: { files: 0, status: "missing" },
+        graduation_certificate: { files: 0, status: "submitted" },
+        national_id: { files: 2, status: null },
+        photo: { files: 0, status: "pending" },
+      },
+      employee: { ...fixture.employee, gender: "female" },
+    },
+    1,
+    HR_PAPER_DOCUMENTS_RECEIPT_V1,
+  );
+  const rowsOf = (text: string) =>
+    [...text.matchAll(/<tr><td class="doc-list__no">(\d+)<\/td>[\s\S]*?<\/tr>/g)].map((match) => ({
+      boxes: [...match[0].matchAll(/<td class="doc-list__box[^"]*">([^<]*)<\/td>/g)].map((box) => box[1]),
+      number: match[1],
+    }));
+  const ticks = Object.fromEntries(
+    rowsOf(ready).map((row) => [row.number, row.boxes.findIndex((box) => box === "✓")]),
+  );
+  assert.equal(ticks["1"], 0, "graduation certificate marked submitted → متوفر");
+  assert.equal(ticks["2"], 1, "birth certificate marked missing → غير متوفر");
+  assert.equal(ticks["3"], 2, "military status for a woman → لا ينطبق");
+  assert.equal(ticks["4"], 0, "national ID with files uploaded → متوفر");
+  assert.equal(ticks["7"], -1, "photos still pending → blank, completed at the desk");
+  assert.equal(ticks["12"], -1, "a line with no Hiring Documents slot → blank");
+  assert.equal((ready.match(/>✓</g) ?? []).length, 4, "exactly the four lines Hiring Documents answers are ticked");
 }
 
 function testTheChecklistIsNumberedWithoutAGap(): void {
