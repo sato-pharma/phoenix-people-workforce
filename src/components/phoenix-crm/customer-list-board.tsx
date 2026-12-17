@@ -674,7 +674,8 @@ export function CustomerListBoard({
 
   // The toggle counts only what it hides. The search stays in sight on a phone, so what it holds is
   // already on screen and is not counted twice.
-  const filtersOn = [brick, listType, activity, offersPotential ? potential : "", grade, speciality].filter(Boolean).length;
+  const potentialOn = offersPotential ? potential : "";
+  const filtersOn = [brick, listType, activity, potentialOn, grade, speciality].filter(Boolean).length;
   const clearAll = () => {
     setBrick("");
     setListType("");
@@ -688,7 +689,7 @@ export function CustomerListBoard({
   return (
     <div className="space-y-3 border-t border-slate-100 px-4 py-5 sm:px-5">
       {/* ONE ROW OF CONTROLS, IN TWO ORDERS. On a phone the search leads — it is what a rep reaches for
-          standing in the street — with the Filters toggle and the export beside it, and the five selects
+          standing in the street — with the Filters toggle and the export beside it, and the selects
           fold behind the toggle, which says how many are on so a narrowed list never passes for the
           whole one. From `md` up the selects are always open and come first, as they always did.
           The selects' wrapper is `contents` from `md`, so they wrap in the same row as the search
