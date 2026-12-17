@@ -525,8 +525,8 @@ export const OFFER_HIRING_DOCUMENTS: ReadonlyArray<{ ar: string; en: string }> =
   { ar: "شهادة الموقف من التجنيد (للذكور)", en: "Military service certificate (men)" },
 ];
 export const OFFER_HIRING_DOCUMENTS_POSTPONE = {
-  ar: "إذا لم يكن أحد المستندات جاهزًا بعد، يمكن اختيار تأجيل موعد التعيين من داخل النموذج: يومين أو خمسة أيام أو أسبوعًا أو مدة أطول. ويكتمل التعيين فور رفع المستندات المطلوبة.",
-  en: "If a document is not ready yet, you can choose in the form to postpone your start by 2 days, 5 days, a week or longer. Your hiring is completed as soon as the required documents are uploaded.",
+  ar: "إذا لم يكن أحد المستندات جاهزًا بعد، يمكن اختيار تأجيل موعد التعيين من داخل النموذج: يومين أو خمسة أيام أو أسبوعًا أو مدة أطول. ويكتمل التعيين فور رفع المستندات المطلوبة. أما كعب العمل فقط، فيمكن تحديد يوم لرفعه خلال 15 يومًا من تاريخ التعيين دون تأجيل.",
+  en: "If a document is not ready yet, you can choose in the form to postpone your start by 2 days, 5 days, a week or longer. Your hiring is completed as soon as the required documents are uploaded. For the work record only, you can instead choose a day to upload it, up to 15 days after your hiring date, with no postponement.",
 } as const;
 
 /**
