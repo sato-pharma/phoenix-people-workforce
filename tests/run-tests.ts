@@ -3208,6 +3208,7 @@ import { runPhoenixCrmOffplanDayTests } from "./phoenix-crm-offplan-day.test.ts"
 import { runPhoenixCrmWaitingStepTests } from "./phoenix-crm-waiting-step.test.ts";
 import { runPhoenixCrmBulkDropTests } from "./phoenix-crm-bulk-drop.test.ts";
 import { runPhoenixCrmDropClearsFuturePlanDaysTests } from "./phoenix-crm-drop-clears-future-plan-days.test.ts";
+import { runPhoenixCrmMoveClearsOldSeatPlanDaysTests } from "./phoenix-crm-move-clears-old-seat-plan-days.test.ts";
 import { runPhoenixCrmBulkRespondTests } from "./phoenix-crm-bulk-respond.test.ts";
 import { runPhoenixCrmReturnForCommentTests } from "./phoenix-crm-return-for-comment.test.ts";
 import { runPhoenixCrmTeamReadinessTests } from "./phoenix-crm-team-readiness.test.ts";
@@ -12975,6 +12976,10 @@ await runTest(
 await runTest(
   "Phoenix CRM drop clears future plan days (owner, 2026-12-17): a customer who becomes dropped, by any route, loses every plan day after today in Cairo — draft, sent or approved — while today and the past stay as the record; the days already left behind are cleared once, and a plan save still refuses a customer off the list",
   runPhoenixCrmDropClearsFuturePlanDaysTests,
+);
+await runTest(
+  "Phoenix CRM move clears old seat plan days (owner, 2026-12-17): a customer who moves to another rep seat, by any route, loses every plan day after today in Cairo on the seat he left, draft, sent or approved, while today, the past and his days on the new seat stay; the days already left behind are cleared once, and a plan save still refuses a customer off its own seat list",
+  runPhoenixCrmMoveClearsOldSeatPlanDaysTests,
 );
 await runTest(
   "Phoenix CRM bulk respond (owner, 2026-11-27): every list request the viewer answers from its own card, the Administrator's included, can be ticked or selected all and approved, refused or returned for a comment together, each through the card's own route one at a time, leaving out and naming what the card would not do (an add still to grade, a place on Place checks, a step that cannot go back to the rep), and a decision never scrolls the page or moves the open section",
