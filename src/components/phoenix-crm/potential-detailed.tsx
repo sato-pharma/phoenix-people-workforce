@@ -171,7 +171,7 @@ function CustomerRows({ customers }: { customers: PotentialCustomerRow[] }) {
           </CrmCard>
         ))}
       </CrmCardsOnPhone>
-      <CrmTable className={potentialTableClassName} columns={["20%", "18%", "16%", "15%", "9%", "22%"]}>
+      <CrmTable className={potentialTableClassName} columns={["18%", "17%", "14%", "20%", "9%", "22%"]}>
         <thead>
           <tr>
             <th className={crmThClassName}>Customer</th>
@@ -231,7 +231,7 @@ function PharmacyRows({ pharmacies }: { pharmacies: PotentialBoardPharmacyRow[] 
           </CrmCard>
         ))}
       </CrmCardsOnPhone>
-      <CrmTable className={potentialTableClassName} columns={["18%", "38%", "18%", "9%", "17%"]}>
+      <CrmTable className={potentialTableClassName} columns={["17%", "36%", "21%", "9%", "17%"]}>
         <thead>
           <tr>
             <th className={crmThClassName}>Pharmacy</th>
