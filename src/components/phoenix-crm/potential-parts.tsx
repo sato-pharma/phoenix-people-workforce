@@ -14,6 +14,8 @@ import { ChevronRight } from "lucide-react";
 import { adminPanelHeaderClassName } from "@/components/admin/admin-design-tokens";
 import { countText, percentText } from "@/components/phoenix-crm/format";
 import { CrmPanel } from "@/components/phoenix-crm/ui";
+import { PHARMACY_SOURCES } from "@/lib/phoenix-crm/customer-potential-rules";
+import { pharmaciesFrom, type PotentialProgress } from "@/lib/phoenix-crm/potential-progress-rules";
 import { cn } from "@/lib/utils";
 
 /** A section of the dashboard: the dark band with its orange mark, then whatever it holds. */
@@ -174,11 +176,75 @@ export function Asides({ figures }: { figures: ReadonlyArray<{ label: string; no
   );
 }
 
+export function waitingText(waiting: number): string | null {
+  return waiting > 0 ? `${countText(waiting)} more waiting for a Sato code` : null;
+}
+
+/** The pharmacies linked on a row, and under them how they were added: from the system's list or by hand. */
+export function PharmaciesAdded({ progress }: { progress: PotentialProgress }) {
+  const from = pharmaciesFrom(progress);
+  return (
+    <>
+      <Figure value={progress.links} />
+      {progress.waiting > 0 ? <span className="block text-xs font-semibold text-slate-500">{`${countText(progress.waiting)} waiting`}</span> : null}
+      {from.system + from.hand > 0 ? (
+        <span className="mt-1 block text-xs font-semibold leading-4 text-slate-500">
+          <span className="block">{`${countText(from.system)} system`}</span>
+          <span className={cn("block", from.hand > 0 && "font-black text-orange-700")}>{`${countText(from.hand)} by hand`}</span>
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/** The same on a phone's card, in one line. */
+export function pharmaciesAddedText(progress: PotentialProgress): string | null {
+  const from = pharmaciesFrom(progress);
+  return from.system + from.hand > 0 ? `Pharmacies: ${countText(from.system)} from the system, ${countText(from.hand)} by hand` : null;
+}
+
+const SOURCE_FILLS = { system: "bg-slate-700", hand: "bg-orange-500" } as const;
+
+/** Every pharmacy added, split in two: chosen from the system's list, or added by hand. */
+export function PharmacySourceSplit({ onOpen, progress, title }: { onOpen: (source: keyof typeof SOURCE_FILLS) => void; progress: PotentialProgress; title: string }) {
+  const from = pharmaciesFrom(progress);
+  const every = from.system + from.hand;
+  return (
+    <div className="min-w-0">
+      <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-1">
+        <div className="min-w-0">
+          <p className="break-words text-sm font-black text-slate-800">{title}</p>
+          {progress.waiting > 0 ? <p className="break-words text-xs font-semibold text-slate-500">{`${countText(progress.waiting)} of them not linked yet, waiting for a Sato code`}</p> : null}
+        </div>
+        <p className="text-2xl font-black leading-none tracking-tight text-slate-950 tabular-nums">{countText(every)}</p>
+      </div>
+      <div aria-hidden className="mt-3 flex h-3 min-w-0 gap-0.5 bg-slate-100">
+        {PHARMACY_SOURCES.map(({ value }) => (from[value] > 0 ? <span className={cn("min-w-0.5", SOURCE_FILLS[value])} key={value} style={{ flexGrow: from[value] }} /> : null))}
+      </div>
+      <div className="mt-2 grid min-w-0 grid-cols-2 gap-3">
+        {PHARMACY_SOURCES.map(({ label, value }) => (
+          <button className="group min-h-11 min-w-0 text-left" disabled={from[value] === 0} key={value} onClick={() => onOpen(value)} type="button">
+            <span className="flex min-w-0 items-start gap-2 text-xs font-semibold text-slate-600">
+              <span aria-hidden className={cn("mt-0.5 h-3 w-3 shrink-0", SOURCE_FILLS[value])} />
+              <span className="min-w-0 break-words group-enabled:group-hover:text-orange-700">{label}</span>
+              {from[value] > 0 ? <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-orange-600" /> : null}
+            </span>
+            <span className="mt-1 flex items-baseline gap-2 pl-5 text-xl leading-none tracking-tight">
+              <Figure value={from[value]} />
+              {every > 0 ? <span className="text-xs font-bold tracking-normal text-slate-500 tabular-nums">{percentText((from[value] / every) * 100)}</span> : null}
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** The rep squares go under whichever side is shorter, so neither side ends in a blank block. */
 const FEW_PRODUCTS = 5;
 
-/** The opening of a view: the ladder, the prescriptions, the reps (null for one rep alone), a few more figures, and what is left out. */
-export function Headline({ apart, asides, ladder, potential, prescriptions, reps }: { apart: string | null; asides: ReactNode; ladder: ReactNode; potential: Readonly<Record<string, number>>; prescriptions: ReactNode; reps: ReactNode }) {
+/** The opening of a view: the ladder, the prescriptions, the reps (null for one rep alone), how the pharmacies were added, a few more figures, and what is left out. */
+export function Headline({ apart, asides, ladder, potential, prescriptions, reps, sources }: { apart: string | null; asides: ReactNode; ladder: ReactNode; potential: Readonly<Record<string, number>>; prescriptions: ReactNode; reps: ReactNode; sources: ReactNode }) {
   const block = "min-w-0 px-4 py-5 sm:px-5";
   const squares = reps ? <div className={cn(block, "border-t border-slate-200")}>{reps}</div> : null;
   const beside = Object.keys(potential).length <= FEW_PRODUCTS;
@@ -194,6 +260,7 @@ export function Headline({ apart, asides, ladder, potential, prescriptions, reps
           {beside ? squares : null}
         </div>
       </div>
+      <div className="border-t border-slate-200 px-4 py-5 sm:px-5">{sources}</div>
       <div className="border-t border-slate-200 px-4 py-4 sm:px-5">{asides}</div>
       {apart ? <p className="break-words border-t border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-600 sm:px-5">{apart}</p> : null}
     </>
@@ -217,8 +284,8 @@ export function RowName({ name, notes, onOpen, open }: { name: string; notes: Re
   );
 }
 
-/** A table whose first and last columns stand under the band's own edges. */
-export const potentialTableClassName = "[&_:is(td,th):first-child]:pl-5 [&_:is(td,th):last-child]:pr-5 [&_tbody_tr:last-child_td]:border-b-0";
+/** A table whose first and last columns stand under the band's own edges; a tablet's headings close up so each stays in its column. */
+export const potentialTableClassName = "[&_:is(td,th):first-child]:pl-5 [&_:is(td,th):last-child]:pr-5 [&_tbody_tr:last-child_td]:border-b-0 max-lg:[&_th]:tracking-normal max-lg:[&_:is(td,th):not(:first-child):not(:last-child)]:px-2";
 
 const CARD_EDGES: Record<RepState, string> = { filled: "border-l-orange-500", pharmacies: "border-l-orange-200", none: "border-l-slate-200" };
 

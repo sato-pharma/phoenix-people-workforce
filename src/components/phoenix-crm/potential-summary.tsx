@@ -13,10 +13,10 @@
 import { useMemo, useState } from "react";
 
 import { countText, percentText, plural } from "@/components/phoenix-crm/format";
-import { Asides, Bars, Figure, Headline, PotentialPanel, potentialTableClassName, ProductBars, ProductFigures, RepSquares, RowCard, RowName, Rung, type RepState } from "@/components/phoenix-crm/potential-parts";
+import { Asides, Bars, Figure, Headline, PharmaciesAdded, pharmaciesAddedText, PharmacySourceSplit, PotentialPanel, potentialTableClassName, ProductBars, ProductFigures, RepSquares, RowCard, RowName, Rung, type RepState } from "@/components/phoenix-crm/potential-parts";
 import { DailyProgress, OrderSelect, PeriodSummary } from "@/components/phoenix-crm/potential-progress";
 import { CrmCardsOnPhone, CrmEmpty, CrmPanel, CrmTable, crmTdClassName, crmThClassName } from "@/components/phoenix-crm/ui";
-import { PHARMACY_LINKS_MIN } from "@/lib/phoenix-crm/customer-potential-rules";
+import { PHARMACY_LINKS_MIN, type PharmacySource } from "@/lib/phoenix-crm/customer-potential-rules";
 import {
   filledShare,
   hasStarted,
@@ -31,7 +31,7 @@ import {
   type PotentialOrder,
   type PotentialTerritory,
 } from "@/lib/phoenix-crm/potential-dashboard-rules";
-import { daysBetween, oneDay, progressIn, shiftDay, type PotentialPeriod, type PotentialPeriodChoice } from "@/lib/phoenix-crm/potential-progress-rules";
+import { daysBetween, everyDay, oneDay, progressIn, shiftDay, type PotentialPeriod, type PotentialPeriodChoice } from "@/lib/phoenix-crm/potential-progress-rules";
 
 type SummaryRow = PotentialCounts & { key: string; name: string; notes: string[]; onOpen: () => void };
 
@@ -71,7 +71,7 @@ function RowsTable({ first, open, rows }: { first: string; open: string; rows: S
             ]}
             key={row.key}
             name={row.name}
-            notes={[...row.notes, ...(row.ready > 0 ? [`${countText(row.ready)} ready to fill`] : [])]}
+            notes={[...row.notes, row.ready > 0 ? `${countText(row.ready)} ready to fill` : null, pharmaciesAddedText(everyDay(row.days))].filter((note) => note !== null)}
             onOpen={row.onOpen}
             open={open}
             state={stateOf(row)}
@@ -80,13 +80,13 @@ function RowsTable({ first, open, rows }: { first: string; open: string; rows: S
           </RowCard>
         ))}
       </CrmCardsOnPhone>
-      <CrmTable className={potentialTableClassName} columns={["21%", "9%", "11%", "8%", "13%", "27%", "11%"]}>
+      <CrmTable className={potentialTableClassName} columns={["19%", "11.5%", "12.5%", "12.5%", "13.5%", "20%", "11%"]}>
         <thead>
           <tr>
             <th className={crmThClassName}>{first}</th>
             <th className={`${crmThClassName} text-right`}>Customers</th>
             <th className={`${crmThClassName} text-right`}>With pharmacies</th>
-            <th className={`${crmThClassName} text-right`}>Ready to fill</th>
+            <th className={`${crmThClassName} text-right`}>Pharmacies linked</th>
             <th className={crmThClassName}>Filled</th>
             <th className={crmThClassName}>Rx by product</th>
             <th className={`${crmThClassName} text-right`}>Rx a month</th>
@@ -105,7 +105,7 @@ function RowsTable({ first, open, rows }: { first: string; open: string; rows: S
                 <Figure value={row.withPharmacies} />
               </td>
               <td className={`${crmTdClassName} text-right`}>
-                <Figure value={row.ready} />
+                <PharmaciesAdded progress={everyDay(row.days)} />
               </td>
               <td className={crmTdClassName}>
                 <p className="mb-1.5 flex items-baseline justify-between gap-2">
@@ -113,6 +113,7 @@ function RowsTable({ first, open, rows }: { first: string; open: string; rows: S
                   <span className="text-xs font-semibold text-slate-500 tabular-nums">{percentText(filledShare(row))}</span>
                 </p>
                 <Coverage counts={row} />
+                {row.ready > 0 ? <p className="mt-1.5 text-xs font-semibold text-slate-500">{`${countText(row.ready)} ready to fill`}</p> : null}
               </td>
               <td className={crmTdClassName}>
                 <ProductFigures none={NO_PRODUCT} potential={row.potential} />
@@ -133,6 +134,7 @@ export function PotentialSummary({
   onChoose,
   onDays,
   onOpenRep,
+  onOpenSource,
   period,
   territories,
   today,
@@ -142,6 +144,8 @@ export function PotentialSummary({
   onChoose: (next: Partial<PotentialChoice>) => void;
   onDays: (next: PotentialPeriodChoice) => void;
   onOpenRep: (seatId: string) => void;
+  /** The customers of the choice given a pharmacy that way. */
+  onOpenSource: (source: PharmacySource) => void;
   /** The days picked; null shows where everything stands. */
   period: PotentialPeriod | null;
   territories: ReadonlyArray<PotentialTerritory>;
@@ -197,7 +201,7 @@ export function PotentialSummary({
     );
   }
   if (period) {
-    return <PeriodSummary apart={apart} choice={choice} onChoose={onChoose} onDays={onDays} onOpenRep={onOpenRep} period={period} territories={working} today={today} />;
+    return <PeriodSummary apart={apart} choice={choice} onChoose={onChoose} onDays={onDays} onOpenRep={onOpenRep} onOpenSource={onOpenSource} period={period} territories={working} today={today} />;
   }
   return (
     <>
@@ -233,6 +237,7 @@ export function PotentialSummary({
               />
             ) : null
           }
+          sources={<PharmacySourceSplit onOpen={onOpenSource} progress={everyDay(total.days)} title="Pharmacies added so far" />}
         />
       </PotentialPanel>
       <DailyProgress onDay={(day) => onDays(oneDay(day, today))} period={null} territories={working} today={today} />

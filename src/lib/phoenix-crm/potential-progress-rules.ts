@@ -12,6 +12,7 @@
  */
 
 import { CAIRO_MONTHS } from "@/lib/format/cairo-datetime";
+import type { PharmacySource } from "@/lib/phoenix-crm/customer-potential-rules";
 import { weekdayOfIsoDay } from "@/lib/phoenix-crm/calendar";
 import { PHOENIX_CRM_WEEKDAY_SHORT } from "@/lib/phoenix-crm/timings";
 
@@ -20,6 +21,8 @@ export type PotentialProgress = {
   /** Pharmacies LINKED. A direct-order one waiting for its Sato code is in `waiting` and in no other figure. */
   links: number;
   waiting: number;
+  /** Of the two above, the ones added by hand; the rest were chosen from the system's list (`pharmaciesFrom`). */
+  byHand: number;
   /** Customers given their first linked pharmacy. */
   withPharmacies: number;
   /** Customers given their first figure. */
@@ -32,12 +35,13 @@ export type PotentialProgress = {
 export type PotentialDays = Record<string, PotentialProgress>;
 
 export function emptyProgress(): PotentialProgress {
-  return { links: 0, waiting: 0, withPharmacies: 0, filled: 0, potential: {}, totalRx: 0 };
+  return { links: 0, waiting: 0, byHand: 0, withPharmacies: 0, filled: 0, potential: {}, totalRx: 0 };
 }
 
 export function addProgress(into: PotentialProgress, source: PotentialProgress): void {
   into.links += source.links;
   into.waiting += source.waiting;
+  into.byHand += source.byHand;
   into.withPharmacies += source.withPharmacies;
   into.filled += source.filled;
   into.totalRx += source.totalRx;
@@ -60,6 +64,16 @@ export function progressIn(days: PotentialDays, period: PotentialPeriod): Potent
   const sum = emptyProgress();
   for (const day of period) if (days[day]) addProgress(sum, days[day]);
   return sum;
+}
+
+/** Every day together: what stands today, since the days add up to the totals. */
+export function everyDay(days: PotentialDays): PotentialProgress {
+  return progressIn(days, Object.keys(days));
+}
+
+/** The pharmacies added, linked yet or not, by how they were added. */
+export function pharmaciesFrom(progress: PotentialProgress): Record<PharmacySource, number> {
+  return { system: progress.links + progress.waiting - progress.byHand, hand: progress.byHand };
 }
 
 /** How many days of the period had anything on them. */
@@ -189,11 +203,12 @@ export function periodText(period: PotentialPeriod): string {
   return [...period.slice(0, -1).map(early), withYear(last)].join(", ");
 }
 
-export type ProgressOrder = "filled" | "links" | "rx" | "behind";
+export type ProgressOrder = "filled" | "links" | "hand" | "rx" | "behind";
 
 export const PROGRESS_ORDERS: ReadonlyArray<{ value: ProgressOrder; label: string }> = [
   { value: "filled", label: "Most filled first" },
   { value: "links", label: "Most pharmacies linked first" },
+  { value: "hand", label: "Most added by hand first" },
   { value: "rx", label: "Most prescriptions first" },
   { value: "behind", label: "Least progress first" },
 ];
@@ -203,6 +218,7 @@ export function orderProgress<T extends { progress: PotentialProgress }>(rows: R
   const keys: Record<ProgressOrder, Array<(progress: PotentialProgress) => number>> = {
     filled: [(p) => -p.filled, (p) => -p.links, (p) => -p.waiting],
     links: [(p) => -p.links, (p) => -p.filled, (p) => -p.waiting],
+    hand: [(p) => -p.byHand, (p) => -p.links],
     rx: [(p) => -p.totalRx, (p) => -p.filled],
     behind: [(p) => p.filled, (p) => p.links, (p) => p.waiting],
   };
