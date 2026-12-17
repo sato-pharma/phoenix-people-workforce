@@ -492,7 +492,35 @@ function runPendingReachableTests() {
   assert.match(team, /const currentFilter: ListFilter = filter \?\? "all";/, "and the section does not open pre-filtered to the territories still validating");
 }
 
+/**
+ * THE BRICK VIEW FINDS A DOCTOR THE REP ADDED HIMSELF (17 Dec 2026). A Reps List row is keyed on
+ * `coalesce(reference_contact_crm_id, own_contact_crm_id)`; the brick view joined on the reference id
+ * alone, so 5,183 self-added doctors on 97 seats read "Not on the CRM list yet" while validated.
+ */
+function runBrickViewOwnContactTests() {
+  const source = (path: string) => readFileSync(path, "utf8");
+  const list = source("src/lib/phoenix-crm/server/list.ts");
+  assert.match(list, /origin, reference_contact_crm_id, own_contact_crm_id, status,/, "the list reads the doctor's own id beside the reference id");
+  assert.match(
+    list,
+    /contactCrmId: contactCrmId \?\? numberOrNull\(row\.own_contact_crm_id\),/,
+    "and hands the screen the id the Reps List carries — the reference id, else his own",
+  );
+  const listTab = source("src/components/phoenix-crm/list-tab.tsx");
+  assert.match(
+    listTab,
+    /const contactCrmId = customer\.contactCrmId \?\? customer\.referenceContactCrmId;\s+if \(contactCrmId !== null && !byContact\.has\(contactCrmId\)\) byContact\.set\(contactCrmId, customer\);/,
+    "the brick view joins on that id, so a self-added doctor finds his customer",
+  );
+  assert.doesNotMatch(
+    listTab,
+    /if \(customer\.referenceContactCrmId !== null\) byContact\.set\(customer\.referenceContactCrmId, customer\);/,
+    "never on the reference id alone",
+  );
+}
+
 export function runPhoenixCrmPendingCustomerTests() {
+  runBrickViewOwnContactTests();
   runPlanningTests();
   runPickerTests();
   runMigrationTests();

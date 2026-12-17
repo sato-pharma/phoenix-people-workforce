@@ -1019,8 +1019,12 @@ function BoardSection({
   // the same id the board rows are keyed on — so a board row finds its CRM customer, or finds none
   // and says so rather than showing a button that would open nothing.
   const byContact = new Map<number, ListCustomer>();
+  // A doctor the rep added himself carries no reference id — the board row is keyed on his OWN id, so
+  // the join reads both (17 Dec 2026: keyed on the reference id alone, 5,183 such doctors read "Not on
+  // the CRM list yet" while validated on the list).
   for (const customer of view.customers) {
-    if (customer.referenceContactCrmId !== null) byContact.set(customer.referenceContactCrmId, customer);
+    const contactCrmId = customer.contactCrmId ?? customer.referenceContactCrmId;
+    if (contactCrmId !== null && !byContact.has(contactCrmId)) byContact.set(contactCrmId, customer);
   }
 
   if (!board?.list) {
