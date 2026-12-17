@@ -3072,6 +3072,8 @@ export async function renameCustomer(
       },
     });
   }
+  // The name is what makes a twin, so a completed one is looked at again (line-twins.ts).
+  await afterResponse("phoenix-crm: share a renamed customer across the lines", () => shareAcrossLinesQuietly(customerId));
   return {
     customerId: String(result.customer_id),
     customerName: String(result.customer_name),
@@ -3801,6 +3803,7 @@ export async function sfeBringBack(viewer: PhoenixCrmViewer, raw: unknown): Prom
   await callPhoenixCrm<Row>("phoenix_crm_decide_request", {
     p: { request_id: requestId, actor_hr_id: viewer.hrId, is_test: isTest, decision: "approve", note, stage: "sfe" },
   });
+  await afterResponse("phoenix-crm: share a customer brought back across the lines", () => shareAcrossLinesQuietly(customerId));
   return { requestId, customerId };
 }
 
@@ -3916,6 +3919,8 @@ export async function moveCustomerToSeat(
   // The seat he left can mint him back as pending on its next read; the planners must not skip that
   // mint on a stamp taken before the move (2026-10-23, every page change under 1 second).
   forgetReferenceMints([seat.seatId, toSeatId]);
+  // He may have twins in the area he moved to (line-twins.ts).
+  await afterResponse("phoenix-crm: share a moved customer across the lines", () => shareAcrossLinesQuietly(String(result.customer_id)));
   return {
     customerId: String(result.customer_id),
     customerName: String(result.customer_name),
@@ -3931,6 +3936,15 @@ export async function withdrawListRequest(viewer: PhoenixCrmViewer, raw: unknown
   const result = await callPhoenixCrm<Row>("phoenix_crm_withdraw_request", {
     p: { seat_id: seat.seatId, actor_hr_id: viewer.hrId, is_test: isTest, request_id: String(body.requestId).toLowerCase() },
   });
+  // A drop that waited kept him out of the line sharing; withdrawn, he is offered again (line-twins.ts). The
+  // function answers with no customer, so he is read from the request.
+  if (result.kind === "drop") {
+    await afterResponse("phoenix-crm: share after a withdrawn drop", async () => {
+      const { data, error } = await getSupabaseAdmin().from("phoenix_crm_list_requests").select("customer_id").eq("id", String(result.request_id)).maybeSingle();
+      throwIfError(error);
+      await shareAcrossLinesQuietly(text((data as Row | null)?.customer_id));
+    });
+  }
   return { requestId: String(result.request_id) };
 }
 
@@ -4147,6 +4161,12 @@ export async function decideListRequest(
     },
   });
   const final = result.final !== false;
+  // 🔴 AN ADD APPROVED HERE IS A VALIDATION (17 Dec 2026; line-twins.ts): `phoenix_crm_decide_request` sets
+  // `validated_at` itself, and this was the one validating door that never told the other two lines. Seven
+  // doctors were missed. A bring-back, and a refused drop, leave a customer waiting who may have a twin.
+  if (final && kind !== "grade") {
+    await afterResponse("phoenix-crm: share a decided list request across the lines", () => shareAcrossLinesQuietly(text(result.customer_id)));
+  }
   const status = !final ? "pending" : result.status === "approved" ? "approved" : "refused";
   const requesterHrId = text(result.requested_by_hr_id);
   // The rep hears the ANSWER: a refusal at either step, or the final approval. The district manager's
