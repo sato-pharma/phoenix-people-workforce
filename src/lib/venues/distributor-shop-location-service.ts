@@ -16,6 +16,7 @@ import { governorateArForPlace } from "@/lib/hiring-pack/national-id";
 import { logError } from "@/lib/observability/log";
 import { pharmacyCodeKey, type PharmacyCodeDistributor } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { todayInCairo } from "@/lib/date-only";
+import { quotedInList } from "@/lib/supabase/search-filter";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { SheetPharmacy } from "@/lib/venues/distributor-address-pin";
 import {
@@ -71,7 +72,7 @@ export async function shopLookupsLeft(now: Date = new Date()): Promise<number> {
     .from(TABLE)
     .select("code_key", { count: "exact", head: true })
     .gte("looked_up_at", cairoMonthStart(now))
-    .not("verdict", "in", `(${VERDICTS_WITHOUT_A_LOOKUP.join(",")})`);
+    .not("verdict", "in", `(${quotedInList(VERDICTS_WITHOUT_A_LOOKUP)})`);
   if (used.error) throw used.error;
   return Math.max(0, SHOP_LOOKUPS_A_MONTH - (used.count ?? 0));
 }
