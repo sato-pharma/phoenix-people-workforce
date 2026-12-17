@@ -38,6 +38,7 @@ import {
   FileUp,
   Fingerprint,
   FlaskConical,
+  FolderCheck,
   Gauge,
   BookCheck,
   HeartPulse,
@@ -495,6 +496,9 @@ export const adminNavigationSectionSeeds = [
       // CEO holds no `candidates` permission at all, which permissions.ts states outright.
       // nav-roles-name-only-permission-holders caught it. The permission alone is the gate.
       { href: "/recruitment/hiring-analytics", icon: ChartNoAxesColumnIncreasing, label: "Hiring Analytics", permissions: [{ resource: "candidates", action: "read" }] },
+      // Hiring Docs Tracker: everyone who was sent an offer and the papers they still owe (owner, 17 Dec
+      // 2026). `offers: read` is the page's own gate, so the Super Admin is the only admin-shell reader.
+      { href: "/recruitment/hiring-docs-tracker", icon: FolderCheck, label: "Hiring Docs Tracker", permissions: [{ resource: "offers", action: "read" }] },
     ],
     label: "Hiring",
   },
@@ -2550,7 +2554,6 @@ const hrNavigationSectionSeeds = [
       // door in one place. A merge that restores `vacancies` here silently reopens it —
       // tests/cv-database-recruiting-boundary.test.ts is what catches that.
       { href: "/hr/cv-database", icon: FileSpreadsheet, label: "CV Database", permissions: [{ resource: "recruitment" }] },
-      { href: "/hr/offers", icon: MailCheck, label: "Job Offers", permissions: [{ resource: "offers" }] },
       { href: "/hr/recruitment/hiring-analytics", icon: ChartNoAxesColumnIncreasing, label: "Hiring Analytics", permissions: [{ resource: "candidates", action: "read" }], roles: ["HR Resourcing"], excludedRoles: ["Super Admin"] },
       // Added 2026-09-01. The audience is a ROLE SET, not a permission — canViewManagerCvEngagement
       // — so this row carries `roles` rather than a grant, and the two must be read together: the
@@ -2584,6 +2587,19 @@ const hrNavigationSectionSeeds = [
       // crowding IS the defect he named.
     ],
     label: "Recruitment",
+  },
+  {
+    id: "hr-offers",
+    // The offer and what follows it, split out of Recruitment on 17 Dec 2026 when the tracker was
+    // added: that section already held the eight rows her rail allows (tests/hr-resourcing-seat.test.ts).
+    // Only a holder of `offers` is shown it, so HR Operations never sees the heading.
+    items: [
+      { href: "/hr/offers", icon: MailCheck, label: "Job Offers", permissions: [{ resource: "offers" }] },
+      // Everyone who was sent an offer and the papers they still owe (owner, 17 Dec 2026). Same grant as
+      // Job Offers, which is what the page asserts.
+      { href: "/hr/recruitment/hiring-docs-tracker", icon: FolderCheck, label: "Hiring Docs Tracker", permissions: [{ resource: "offers", action: "read" }], roles: ["HR Resourcing"], excludedRoles: ["Super Admin"] },
+    ],
+    label: "Offers & Joining",
   },
   {
     id: "hr-outreach",

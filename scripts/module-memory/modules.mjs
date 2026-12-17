@@ -1559,6 +1559,23 @@ export const MODULES = [
     keywords: ["offer letter", "job offer", "offer email", "offer template", "offer letter design", "joining form", "accept button", "offer job titles"],
     tables: ["offer_"],
   },
+  // 🔴 SPLIT 2026-12-17, FOR THE REASON `phoenix-crm-approvals` RECORDS: the Hiring Docs Tracker's rule would
+  // have taken `recruitment-offers` to a 4,212-byte pointer against the 4,000-byte margin. The tracker is a
+  // page of its own over the offers, so its rules live here; `recruitment-offers` KEEPS EVERY GLOB IT HAD,
+  // so a tracker file loads the PAIR.
+  {
+    id: "recruitment-hiring-docs-tracker",
+    title: "Recruitment — the Hiring Docs Tracker",
+    scope: "The page Talent Acquisition reads to follow everyone sent an offer from December 2026: where each person stands and which joining papers are still owed.",
+    globs: [
+      "src/lib/offers/hiring-docs-tracker*.ts",
+      "src/components/offers/hiring-docs-tracker.tsx",
+      "app/**/hiring-docs-tracker/**",
+      "tests/hiring-docs-tracker*",
+    ],
+    keywords: ["hiring docs tracker", "docs tracker", "papers still owed", "joining papers"],
+    tables: [],
+  },
   // 🔴 SPLIT 2026-10-23, THE SAME WAY: the CV-parsing limits rule (technical audit, P5-04) took
   // `recruitment`'s pointer to 4,143 bytes against the 4,000-byte margin. READING A CV FILE — its text,
   // the worker thread that bounds it, OCR, the rule pass and the model read — is one family, read while

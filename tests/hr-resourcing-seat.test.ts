@@ -520,8 +520,15 @@ export async function runHrResourcingSeatTests() {
   }
   assert.deepEqual(
     rail.find((section) => section.id === "hr-recruitment")?.items.map((row) => row.label),
-    ["Recruitment", "Screening Queue", "My Candidates", "Interview Calendar", "Medical Rep Hiring", "Job Offers", "Hiring Analytics", "Manager CV Engagement"],
+    ["Recruitment", "Screening Queue", "My Candidates", "Interview Calendar", "Medical Rep Hiring", "Hiring Analytics", "Manager CV Engagement"],
     "Recruitment reads in the order the work runs",
+  );
+  // The offer and the papers that follow it (owner, 2026-12-17). Split out when the tracker arrived:
+  // Recruitment already held the eight rows the rule above allows.
+  assert.deepEqual(
+    rail.find((section) => section.id === "hr-offers")?.items.map((row) => `${row.label} → ${row.href}`),
+    ["Job Offers → /hr/offers", "Hiring Docs Tracker → /hr/recruitment/hiring-docs-tracker"],
+    "Offers & Joining holds the offer and the papers it leads to",
   );
   assert.deepEqual(
     rail.find((section) => section.id === "hr-outreach")?.items.map((row) => row.label),
@@ -563,7 +570,7 @@ export async function runHrResourcingSeatTests() {
   );
   assert.deepEqual(
     rail.map((section) => section.label),
-    ["Overview", "People", "Recruitment", "WhatsApp & Posts", "Employee Requests", "Calendars", "Probation", "Performance", "My Requests"],
+    ["Overview", "People", "Recruitment", "Offers & Joining", "WhatsApp & Posts", "Employee Requests", "Calendars", "Probation", "Performance", "My Requests"],
     "four People rows, then her job, and every heading names what she finds under it",
   );
   assert.deepEqual(

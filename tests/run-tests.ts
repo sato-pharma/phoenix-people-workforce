@@ -1259,6 +1259,7 @@ import { runHrOperationsCompanyScopeTests } from "./hr-operations-company-scope.
 import { runHrSeatRouteCoherenceTests } from "./hr-seat-route-coherence.test.ts";
 import { runHrOperationsSpecialistAccessTests } from "./hr-operations-specialist-access.test.ts";
 import { runHrOperationsOverviewTests } from "./hr-operations-overview.test.ts";
+import { runHiringDocsTrackerTests } from "./hiring-docs-tracker.test.ts";
 import { runHiringJoinersTests } from "./hiring-joiners.test.ts";
 import { runHiringLeaversTests } from "./hiring-leavers.test.ts";
 import { runEmployeeRecordGapsTests } from "./employee-record-gaps.test.ts";
@@ -5912,6 +5913,11 @@ await runTest(
   + "hire date winning; a save must carry every field; papers progress skips exit documents; the read "
   + "carries no money, and both routes assert before they touch anything)",
   runHiringJoinersTests,
+);
+await runTest(
+  "Hiring Docs Tracker (one row per person sent an offer, matched by name and never email; a file HR has not "
+  + "ticked is not in; papers wanted only if they have one never count; status only, no pay and no file)",
+  runHiringDocsTrackerTests,
 );
 await runTest(
   "the Leavers tab and the left word: who has left, what they owe, the scan queue stays current staff, and flagging closes and decides nothing",
