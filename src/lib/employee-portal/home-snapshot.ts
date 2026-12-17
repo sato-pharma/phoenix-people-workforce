@@ -371,6 +371,8 @@ export type MrFieldKpis = {
   /** Ruling A1 (owner, 2026-09-21): calls logged, no GPS check-in to prove them — the tile says so
    * rather than printing the blank proved rates as zeros. See `KpiRepRow.noGpsFeed`. */
   noGpsFeed?: boolean;
+  /** Contracted for afternoons only: the tile draws no morning row at all. See `KpiRepRow.amNotAsked`. */
+  amNotAsked?: boolean;
   /** "phoenix" from the CRM cutover, when every submitted regular visit counts (phase 6). */
   kpiRules?: "legacy" | "phoenix";
 };
@@ -1095,6 +1097,7 @@ async function loadMrFieldKpis(access: AccessContext, hrId: string, month: strin
     pharmacyTarget: board.pharmacyTarget,
     hasCallRate: row.hasCallRate,
     noGpsFeed: row.noGpsFeed,
+    amNotAsked: row.amNotAsked,
     kpiRules: board.kpiRules ?? "legacy",
   };
 }

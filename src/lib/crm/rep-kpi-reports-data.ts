@@ -40,7 +40,7 @@ import { CRM_CONTACT_ASSIGNMENTS_TABLE } from "@/lib/crm/tables";
 import { classifyVisit } from "@/lib/crm/visit-types";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
-import { canonicalHrIdKey } from "@/lib/hr-id";
+import { canonicalHrIdKey, normalizeHrIdForAccess } from "@/lib/hr-id";
 
 /** PostgREST caps a page at 1000 rows; the open contact lists were 9,756 rows on 2026-09-14. */
 const PAGE_SIZE = 1000;
@@ -252,6 +252,8 @@ export async function loadRepKpiReports(input: {
   /** Canonical hr id → the person's real name. A CRM handle is never shown to a human. */
   repNameByHrId?: ReadonlyMap<string, string>;
   standards?: RepKpiStandards;
+  /** Who works afternoons only, in `normalizeHrIdForAccess` form (`loadPmOnlyRepKeys`): no AM verdict. */
+  pmOnly?: ReadonlySet<string>;
   /**
    * Opt-in, DISPLAY callers only: the whole-company visit window may come from a copy up to a minute
    * old, shared by every viewer (crm/reads.ts, "A dashboard may reuse a company window"). The scope
@@ -333,6 +335,7 @@ export async function loadRepKpiReports(input: {
         visits: visitsByRep.get(key) ?? [],
         standards,
         holidays: input.holidays,
+        amNotAsked: input.pmOnly?.has(normalizeHrIdForAccess(key) ?? "") ?? false,
       }),
     );
   }

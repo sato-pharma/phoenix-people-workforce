@@ -72,6 +72,8 @@
 // way. When none of the four can be scored the index is null, never zero.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { AM_NOT_ASKED_REASON } from "@/lib/crm/pm-only-rep";
+
 /** The measures the overall percentage is built from, in the order it prints them. */
 export const KPI_INDEX_COMPONENT_KEYS = ["coverage", "frequency", "am", "pm"] as const;
 
@@ -134,6 +136,8 @@ export type KpiIndexInput = {
   /** Ruling A1 (owner, 2026-09-21): calls logged, no GPS feed to prove them — so AM and PM leave the
    * average for THAT reason, never "no working days". */
   noGpsFeed?: boolean;
+  /** Contracted for afternoons only (owner, 2026-12-17): AM leaves the average, and the line says why. */
+  amNotAsked?: boolean;
   /** Hired inside the window with too few working days to judge (`kpiJustStartedOf` in
    * kpis-filters.ts): every measure leaves the average, so the overall is null, never a 0%. Takes the
    * row's own `{ workingDaysIn }` too, so a whole rep row can be passed in as it stands. */
@@ -174,8 +178,8 @@ export function kpiIndexOf(input: KpiIndexInput): KpiIndex {
     },
     {
       key: "am",
-      measuredPct: input.hasCallRate ? input.amAttainmentPct : null,
-      excludedBecause: input.hasCallRate ? (input.amAttainmentPct == null ? callRateGap(input) : null) : "no calls logged",
+      measuredPct: input.hasCallRate && !input.amNotAsked ? input.amAttainmentPct : null,
+      excludedBecause: input.amNotAsked ? AM_NOT_ASKED_REASON : input.hasCallRate ? (input.amAttainmentPct == null ? callRateGap(input) : null) : "no calls logged",
     },
     {
       key: "pm",

@@ -36,6 +36,7 @@
 import ExcelJS from "exceljs";
 import type { KpiCoverageDoctor, KpiRepRow, KpisBoard } from "@/lib/crm/kpis-board";
 import { kpiIndexOf } from "@/lib/crm/kpi-index";
+import { AM_NOT_ASKED } from "@/lib/crm/pm-only-rep";
 import { groupKpiRepsByTeam, kpiTeamCoverage, type KpiCoverageTeam, type KpiTeamCoverage } from "@/lib/crm/kpi-coverage-teams";
 import { kpiTeamFrequency, type KpiTeamFrequency } from "@/lib/crm/kpi-frequency-teams";
 import { kpiFrequencyGapText, kpiFrequencyOwed } from "@/lib/crm/kpi-frequency-rep-detail";
@@ -60,6 +61,8 @@ export const KPI_EXPORT_MARKERS = {
   noCalls: "No calls",
   noPlan: "No plan",
   noScore: "No score",
+  /** The AM cells of a rep contracted for afternoons only (owner, 2026-12-17). */
+  amNotAsked: AM_NOT_ASKED,
   justStarted: "Just started",
   notRecorded: "Not recorded",
   /** A count the bricks would have given, when the bricks could not be read. */
@@ -110,6 +113,7 @@ function callMarker(row: KpiRepRow): string {
 }
 
 function amPct(row: KpiRepRow): Cell {
+  if (row.amNotAsked) return { kind: "pct", value: null, marker: KPI_EXPORT_MARKERS.amNotAsked };
   const value = !row.noGpsFeed && row.hasCallRate ? row.amAttainmentPct : null;
   return { kind: "pct", value, marker: callMarker(row) };
 }
@@ -139,6 +143,7 @@ function overallPct(row: KpiRepRow): Cell {
     pmAttainmentPct: row.pmAttainmentPct,
     hasCallRate: row.hasCallRate,
     noGpsFeed: row.noGpsFeed,
+    amNotAsked: row.amNotAsked,
     justStarted: Boolean(row.justStarted),
   });
   // A rep too new to judge prints the board's words, never a 0% or "No score" (owner, 2026-10-26).
@@ -183,7 +188,12 @@ function repColumns(board: KpisBoard, bricks: { asked: boolean; read: boolean })
     { header: `AM vs ${board.amTarget} a day`, width: 12, cell: amPct },
     { header: "AM verified", width: 10, cell: (row) => proved(row, row.amVerified, "count") },
     { header: "AM reported", width: 10, cell: (row) => ({ kind: "count", value: row.amReported }) },
-    { header: "AM a day", width: 10, cell: (row) => proved(row, row.amRate, "rate") },
+    {
+      header: "AM a day",
+      width: 10,
+      cell: (row) =>
+        row.amNotAsked ? { kind: "rate", value: null, marker: KPI_EXPORT_MARKERS.amNotAsked } : proved(row, row.amRate, "rate"),
+    },
     { header: `PM vs ${board.pmTarget} a day`, width: 12, cell: pmPct },
     { header: "PM verified", width: 10, cell: (row) => proved(row, row.pmVerified, "count") },
     { header: "PM reported", width: 10, cell: (row) => ({ kind: "count", value: row.pmReported }) },

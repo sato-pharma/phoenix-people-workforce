@@ -125,6 +125,8 @@ export type RankRepFacts = {
   regionName: string | null;
   /** Working days (Sat-Wed, holidays out) from the rep's start, less full days of approved leave. */
   owedDays: number;
+  /** Contracted for afternoons only (`employees.work_half`): no AM visit is owed, so AM call rate is left out. */
+  amNotAsked?: boolean;
   targets: { am: number; pm: number };
   /** Countable visits to validated customers on owed days. */
   amVisits: number;
@@ -187,14 +189,15 @@ export function startScore(medianStartMinutes: number | null): number {
  *
  * A missing measure is NOT a free pass — no plan scores 0 on the plan, no list scores 0 on coverage.
  * Field accuracy with no visit measured against a place is left OUT of the mean: nothing to judge,
- * and so is each deeper measure with nothing to judge (no pair of stops, no fix).
+ * and so is each deeper measure with nothing to judge (no pair of stops, no fix), and the AM call
+ * rate of a rep contracted for afternoons only (owner, 2026-12-17): no AM visit is asked of them.
  * AM start is never in the mean at all: it is the bonus share (RANK_START_BONUS_MAX).
  */
 export function pillarScores(facts: RankRepFacts): RankPillarScores {
   const owed = facts.owedDays;
   const rate = (visits: number, target: number) => (owed > 0 && target > 0 ? round0(clamp100((visits / (target * owed)) * 100)) : null);
   return {
-    amCallRate: rate(facts.amVisits, facts.targets.am),
+    amCallRate: facts.amNotAsked ? null : rate(facts.amVisits, facts.targets.am),
     pmCallRate: rate(facts.pmVisits, facts.targets.pm),
     coverage: owed > 0 && facts.coverage ? round0(clamp100(facts.coverage.pct)) : null,
     frequency: owed > 0 && facts.frequency ? round0(clamp100(facts.frequency.pct)) : null,

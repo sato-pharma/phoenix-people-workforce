@@ -670,6 +670,8 @@ export function ownVisitsOf(input: {
   to: string;
   rateTo: string;
   workingDays: number;
+  /** Contracted for afternoons only: his AM visits are counted and scored against nothing. */
+  amNotAsked?: boolean;
 }): RepOwnVisits | null {
   const key = canonicalHrIdKey(input.hrId);
   if (!key) return null;
@@ -678,6 +680,7 @@ export function ownVisitsOf(input: {
   const rated = mine(input.rateRows);
   const lane = (session: "am" | "pm", target: number): OwnVisitLane => {
     const visits = counted.reduce((sum, row) => sum + row[session].total, 0);
+    if (session === "am" && input.amNotAsked) return { visits, rate: null, target, attainmentPct: null, notAsked: true };
     // The board's own headline per row: a started Phoenix team scores every submitted regular visit, a rep
     // still on the old CRM only the GPS-verified ones (finalizeSlice in crm/call-rate.ts).
     const scoring = rated.reduce(

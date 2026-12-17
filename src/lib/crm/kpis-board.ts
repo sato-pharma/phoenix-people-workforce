@@ -127,6 +127,7 @@ import {
   type PhoenixRepKpis,
 } from "@/lib/crm/phoenix-kpi-rules";
 import { loadStartedRepWindows } from "@/lib/crm/phoenix-started-reps";
+import { loadPmOnlyRepKeys } from "@/lib/crm/pm-only-reps";
 import type { AccessContext } from "@/lib/auth/permissions";
 
 /** One option in the board's month or period picker. */
@@ -261,6 +262,14 @@ export type KpiRepRow = {
    * point. Always false under the Phoenix rules, where GPS decides nothing.
    */
   noGpsFeed: boolean;
+  /**
+   * He is contracted for afternoons only (`employees.work_half` = `pm_only`), so no morning visit was
+   * ever asked of him (owner, 2026-12-17). His `amRate`, `amReportedRate` and `amAttainmentPct` are then
+   * null — "Not asked", never a red 0% — and his days and any AM visit he did make leave the team's AM
+   * figure together. PM, pharmacy, coverage and frequency score him as they score everybody. Stamped by
+   * {@link stampKpiAmNotAsked}; absent for every rep who works the whole day.
+   */
+  amNotAsked?: boolean;
   /**
    * Phoenix CRM visits this rep saved that score nothing yet, because the customer is not validated
    * (`awaitingValidation` in crm/call-rate.ts). A manager reading a flat 0 is otherwise given no
@@ -1182,6 +1191,24 @@ export function stampKpiJustStarted(
   }
 }
 
+/**
+ * Takes the morning visit off every rep contracted for afternoons only (owner, 2026-12-17: "leave Ahmed
+ * Farag and Mohamed Gamal out of the morning visit KPI"). Run AFTER both rules have scored the row, since
+ * the Phoenix restamp writes the AM figures again, and BEFORE the manager rows, facets, filters, podium
+ * and totals, so not one of them holds him to 2 a day. `pmOnly` is keyed in `normalizeHrIdForAccess` form.
+ */
+export function stampKpiAmNotAsked(rows: readonly KpiRepRow[], pmOnly: ReadonlySet<string>): void {
+  if (pmOnly.size === 0) return;
+  for (const row of rows) {
+    const key = normalizeHrIdForAccess(row.agentHrId);
+    if (!key || !pmOnly.has(key)) continue;
+    row.amNotAsked = true;
+    row.amRate = null;
+    row.amReportedRate = null;
+    row.amAttainmentPct = null;
+  }
+}
+
 /** The employee-directory fields the board stamps onto a rep, and nothing else. */
 export type KpiDirectoryEntry = {
   hrId: string;
@@ -1429,6 +1456,8 @@ export async function getKpisBoard(input: {
   // An unreadable setting is "no cutover": see the note where it is awaited below.
   const cutoverRead = getCrmCutoverSetting().catch(() => NO_CRM_CUTOVER);
   const startedRead = loadStartedRepWindows();
+  // Who owes no morning visit — the afternoon-only contracts on the employee record.
+  const pmOnlyRead = loadPmOnlyRepKeys();
   // PHASE 6. Loaded when the company-wide cutover has passed, OR when ANY team in scope went live before
   // this period — the per-team switch (owner, 2026-10-07).
   const loadPhoenixHalf = (
@@ -1586,6 +1615,9 @@ export async function getKpisBoard(input: {
       applyPhoenixKpis(row, phoenix.kpisFor(row.agentHrId));
     }
   }
+  // AFTERNOONS ONLY, SO NO MORNING VISIT IS ASKED OF HIM (owner, 2026-12-17).
+  const pmOnly = await pmOnlyRead;
+  stampKpiAmNotAsked(scopedReps, pmOnly);
   // A REP TOO NEW TO JUDGE (owner, 2026-10-26), read off her own days AFTER both rules have scored
   // her and BEFORE the manager rows, facets, filters, podium and totals, so none of them judges her.
   stampKpiJustStarted(scopedReps, { dateFrom: callRange.dateFrom, workingDaysInWindow });
@@ -1687,6 +1719,7 @@ export async function getKpisBoard(input: {
           holidays: windowHolidays.dates,
           // Rule 2: the 8-12 PM band is gone under the Phoenix rules — PM passes at 10 or more.
           standards: phoenix ? withoutPmBand() : undefined,
+          pmOnly,
           repNameByHrId: new Map(
             scopedReps.flatMap((row) => (row.agentHrId ? [[row.agentHrId, row.repName] as const] : [])),
           ),
@@ -1706,6 +1739,8 @@ export async function getKpisBoard(input: {
   // `kpiTeamFigures`, which the Business Review pack reads as well.
   const team = kpiTeamFigures(totals, phoenix ? "phoenix" : "legacy");
   const denominator = totals.repWorkingDays;
+  // The morning's own days: the afternoon-only reps' are not in them.
+  const amDenominator = totals.amRepWorkingDays;
   const teamCoveragePct = team.coveragePct;
   const teamFrequencyPct = team.frequencyPct;
   const teamAmAttainmentPct = team.amAttainmentPct;
@@ -1752,7 +1787,7 @@ export async function getKpisBoard(input: {
       pmRate: team.pmRate,
       amReported: totals.amReported,
       pmReported: totals.pmReported,
-      amReportedRate: denominator > 0 ? totals.amReported / denominator : null,
+      amReportedRate: amDenominator > 0 ? totals.amReported / amDenominator : null,
       pmReportedRate: denominator > 0 ? totals.pmReported / denominator : null,
       campaignCalls: totals.campaignCalls,
       totalCalls: totals.totalCalls,
@@ -1786,6 +1821,8 @@ export async function getKpisBoard(input: {
       hasCallRate: totals.reps > 0,
       // Every rep on the board read "No GPS feed", so the team has no proved call to score.
       noGpsFeed: noGpsFeedShown > 0 && noGpsFeedShown === totals.reps,
+      // Every rep on the board works afternoons only, so nobody was asked for a morning.
+      amNotAsked: reps.length > 0 && reps.every((row) => row.amNotAsked),
     }),
   };
 }
@@ -1798,6 +1835,10 @@ export async function getKpisBoard(input: {
  * but his calls and his working days leave the call-rate sums TOGETHER. Leaving only his proved
  * calls out would divide the rest of the team's calls by his days as well, and read the team lower
  * for a feed that failed; leaving only his days out would count calls against no one.
+ *
+ * A rep contracted for AFTERNOONS ONLY (`amNotAsked`, owner 2026-12-17) leaves the AM sums the same way —
+ * his AM visits and his days together — which is why the morning carries its own day count,
+ * `amRepWorkingDays`, beside the one the afternoon and the pharmacies divide by.
  */
 export function sumKpiTeamTotals(reps: readonly KpiRepRow[]) {
   const accumulator = {
@@ -1816,6 +1857,7 @@ export function sumKpiTeamTotals(reps: readonly KpiRepRow[]) {
     pharmacyVerified: 0,
     pharmacyReported: 0,
     repWorkingDays: 0,
+    amRepWorkingDays: 0,
     gradedDoctors: 0,
     ungradedDoctors: 0,
     regularNoCheckin: 0,
@@ -1831,9 +1873,12 @@ export function sumKpiTeamTotals(reps: readonly KpiRepRow[]) {
       continue;
     }
     if (!row.noGpsFeed) {
-      accumulator.amVerified += row.amVerified;
+      if (!row.amNotAsked) {
+        accumulator.amVerified += row.amVerified;
+        accumulator.amReported += row.amReported;
+        accumulator.amRepWorkingDays += row.workingDays;
+      }
       accumulator.pmVerified += row.pmVerified;
-      accumulator.amReported += row.amReported;
       accumulator.pmReported += row.pmReported;
       accumulator.pharmacyVerified += row.pharmacyVerified;
       accumulator.pharmacyReported += row.pharmacyReported;
@@ -1868,6 +1913,7 @@ export function sumKpiTeamTotals(reps: readonly KpiRepRow[]) {
  */
 export function kpiTeamFigures(totals: ReturnType<typeof sumKpiTeamTotals>, rules: KpiRules) {
   const denominator = totals.repWorkingDays;
+  const amDenominator = totals.amRepWorkingDays;
   const coveragePct = pct(totals.visitedDoctors, totals.plannedDoctors);
   return {
     coveragePct,
@@ -1876,11 +1922,11 @@ export function kpiTeamFigures(totals: ReturnType<typeof sumKpiTeamTotals>, rule
       rules === "phoenix"
         ? pct(totals.onPlanDoctors, totals.gradedDoctors)
         : pct(totals.onPlanDoctors, totals.plannedDoctors),
-    amRate: denominator > 0 ? totals.amVerified / denominator : null,
+    amRate: amDenominator > 0 ? totals.amVerified / amDenominator : null,
     pmRate: denominator > 0 ? totals.pmVerified / denominator : null,
     pharmacyRate: denominator > 0 ? totals.pharmacyVerified / denominator : null,
     amAttainmentPct:
-      denominator > 0 ? Math.round((totals.amVerified / (denominator * AM_CALL_RATE_TARGET)) * 100) : null,
+      amDenominator > 0 ? Math.round((totals.amVerified / (amDenominator * AM_CALL_RATE_TARGET)) * 100) : null,
     pmAttainmentPct:
       denominator > 0 ? Math.round((totals.pmVerified / (denominator * PM_CALL_RATE_TARGET)) * 100) : null,
   };

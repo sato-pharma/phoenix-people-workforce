@@ -22,6 +22,7 @@
 import { AM_CALL_RATE_TARGET, PM_CALL_RATE_TARGET } from "@/lib/crm/call-rate";
 import type { KpiRepRow } from "@/lib/crm/kpis-board";
 import { COVERAGE_TARGET_FLOOR_PCT } from "@/lib/crm/kpis-filters";
+import { AM_NOT_ASKED } from "@/lib/crm/pm-only-rep";
 import { canonicalHrIdKey } from "@/lib/hr-id";
 
 import { isResignedStatus, leaverLabel } from "../employment-status";
@@ -44,6 +45,7 @@ function laneRate(figures: { amRate: number | null; pmRate: number | null; pharm
 export function repRateCell(row: KpiRepRow, lane: Lane): string {
   if (row.noGpsFeed) return "No GPS feed";
   if (!row.hasCallRate) return "No calls";
+  if (lane === "am" && row.amNotAsked) return AM_NOT_ASKED;
   return rate(laneRate(row, lane));
 }
 
@@ -239,6 +241,7 @@ function districtSection(input: PackInput, months: readonly ReviewKpiMonth[]): P
       )
     : null;
   const noFeed = last ? last.team.noGpsFeedReps : 0;
+  const amNotAsked = last ? last.rows.filter((row) => row.amNotAsked).length : 0;
   return {
     align: ["left", ...(withMonth ? (["left"] as PackAlign[]) : []), "right", "right", "right", "right", "right", "right"],
     chart,
@@ -257,6 +260,9 @@ function districtSection(input: PackInput, months: readonly ReviewKpiMonth[]): P
       `Each rep against their OWN plan, from the CRM KPIs board. Coverage = planned doctors visited at least once (the floor is ${COVERAGE_TARGET_FLOOR_PCT}%). Frequency = planned doctors visited exactly as often as planned; more often than planned is a deviation too, counted beside it. AM and PM are each scored against their own target and never averaged. "The team" is the average rep: its calls over its rep-days. A rep is listed for a month only when the board holds a plan or a call for them in it, so one hired after it has no row.${chart && last ? ` The chart is each rep's coverage in ${periodLabel(last.month)}, lowest first, with the floor drawn across.` : ""}`,
       noFeed > 0
         ? `${plural(noFeed, "rep reads", "reps read")} "No GPS feed": the CRM received no GPS check-in from ${noFeed === 1 ? "their account" : "their accounts"}, so they are out of the team's call rate and still in its coverage and frequency.`
+        : "",
+      amNotAsked > 0
+        ? `${plural(amNotAsked, "rep reads", "reps read")} "${AM_NOT_ASKED}" under AM: part time, afternoons only, so out of the team's AM figure and in every other one.`
         : "",
       basisNote(months, false),
     ]
@@ -366,7 +372,9 @@ export function kpiSummaryRows(input: PackInput): PackCell[][] {
       row.noGpsFeed
         ? `In ${when} your CRM account sent no GPS check-in, so the KPIs board shows no call rate for you.`
         : row.hasCallRate
-          ? `In ${when} you made ${rate(row.amRate)} AM visits a day against a target of ${AM_CALL_RATE_TARGET}, and ${rate(row.pmRate)} PM visits a day against ${PM_CALL_RATE_TARGET}; pharmacies ${rate(row.pharmacyRate)} a day.`
+          ? row.amNotAsked
+            ? `In ${when} you made ${rate(row.pmRate)} PM visits a day against a target of ${PM_CALL_RATE_TARGET}; pharmacies ${rate(row.pharmacyRate)} a day.`
+            : `In ${when} you made ${rate(row.amRate)} AM visits a day against a target of ${AM_CALL_RATE_TARGET}, and ${rate(row.pmRate)} PM visits a day against ${PM_CALL_RATE_TARGET}; pharmacies ${rate(row.pharmacyRate)} a day.`
           : `In ${when} the KPIs board holds no calls for you.`,
     ]);
     return rows;

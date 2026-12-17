@@ -17,12 +17,13 @@ import type { AccessContext } from "@/lib/auth/permissions";
 import { countCallRateWorkingDays } from "@/lib/crm/call-rate";
 import { loadCallRateHolidays } from "@/lib/crm/call-rate-holidays";
 import { loadCallRateReport } from "@/lib/crm/call-rate-service";
+import { loadPmOnlyRepKeys } from "@/lib/crm/pm-only-reps";
 import { addDaysIso, cairoTodayIso } from "@/lib/crm/dates";
 import { resolveKpiBoardAgents } from "@/lib/crm/kpi-board-agents";
 import { getDoubleVisitDashboardData, buildManagerMrPairs } from "@/lib/double-visit-analytics/service";
 import { tidyAllCapitalsName } from "@/lib/employees/display-name";
 import { getEmployeeDirectoryRows } from "@/lib/employees/employee-directory";
-import { canonicalHrIdKey } from "@/lib/hr-id";
+import { canonicalHrIdKey, normalizeHrIdForAccess } from "@/lib/hr-id";
 import { leaveDayKey } from "@/lib/phoenix-crm/plan-leave";
 import { groupPlanByTerritory, type PlanDay } from "@/lib/phoenix-crm/report-rules";
 import { callPhoenixCrm } from "@/lib/phoenix-crm/server/db";
@@ -353,7 +354,8 @@ export async function buildDmAssessmentPage(input: {
       if (!agents) throw new Error("team too wide to narrow");
       const holidays = await loadCallRateHolidays(visitWindow.from, today);
       ownVisitsHolidaysComplete = holidays.complete;
-      const [countReport, rateReport] = await Promise.all([
+      const [pmOnly, countReport, rateReport] = await Promise.all([
+        loadPmOnlyRepKeys(),
         loadCallRateReport({ dateFrom: visitWindow.from, dateTo: today, holidays, agents }),
         yesterday >= visitWindow.from ? loadCallRateReport({ dateFrom: visitWindow.from, dateTo: yesterday, holidays, agents }) : null,
       ]);
@@ -370,6 +372,7 @@ export async function buildDmAssessmentPage(input: {
             to: today,
             rateTo: yesterday,
             workingDays: countCallRateWorkingDays(from, yesterday, holidays.dates),
+            amNotAsked: pmOnly.has(normalizeHrIdForAccess(rep.hrId) ?? ""),
           }),
         );
       }

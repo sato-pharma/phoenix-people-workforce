@@ -156,6 +156,8 @@ export function kpiRepMeasures(row: KpiRepRow): MeasureValues {
     frequencyPct: row.hasMeasurablePlan ? row.frequencyPct : null,
     amAttainmentPct: proved ? row.amAttainmentPct : null,
     pmAttainmentPct: proved ? row.pmAttainmentPct : null,
+    // Null on its own for a rep contracted for afternoons only (`amNotAsked`): he adds no morning to any
+    // average above him.
     amRate: proved ? row.amRate : null,
     pmRate: proved ? row.pmRate : null,
     pharmacyRate: proved ? row.pharmacyRate : null,
@@ -172,6 +174,7 @@ export function kpiRepMeasures(row: KpiRepRow): MeasureValues {
       pmAttainmentPct: row.pmAttainmentPct,
       hasCallRate: row.hasCallRate,
       noGpsFeed: row.noGpsFeed,
+      amNotAsked: row.amNotAsked,
     }).overallPct,
   };
 }

@@ -25,6 +25,7 @@ import {
   TABLE_ROW_CLASS,
 } from "@/components/sales/target-visuals";
 import { phxButtonAccentClassName, phxButtonGhostClassName, phxSelectClassName } from "@/components/ui/form-tokens";
+import { AM_NOT_ASKED, AM_NOT_ASKED_REASON } from "@/lib/crm/pm-only-rep";
 import { BRICK_SALES_CAVEAT } from "@/lib/phoenix-crm/brick-report";
 import type {
   AchievementFigure,
@@ -238,6 +239,15 @@ function DoubleVisitsSection({ payload }: { payload: DmAssessmentPayload }) {
 
 /** One lane of a rep's own visits: the count, then his rate a working day and its share of the target. */
 function OwnLane({ lane }: { lane: OwnVisitLane }) {
+  if (lane.notAsked)
+    return (
+      <span className="inline-flex flex-col items-end">
+        <span className="font-black tabular-nums text-slate-900">{formatNumber(lane.visits)}</span>
+        <span className="text-phx-xs text-slate-500">
+          {AM_NOT_ASKED}, {AM_NOT_ASKED_REASON}
+        </span>
+      </span>
+    );
   const attainment = lane.attainmentPct == null ? null : lane.attainmentPct / 100;
   return (
     <span className="inline-flex flex-col items-end">

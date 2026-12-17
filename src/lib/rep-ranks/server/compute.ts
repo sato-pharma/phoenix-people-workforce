@@ -22,6 +22,7 @@
 import { isCallRateWorkingDay } from "@/lib/crm/call-rate";
 import { loadCallRateHolidays } from "@/lib/crm/call-rate-holidays";
 import { addDaysIso, cairoHourMinute } from "@/lib/crm/dates";
+import { pmOnlyRepKeys } from "@/lib/crm/pm-only-reps";
 import { PHOENIX_CRM_TEAM_STARTS_TABLE, parsePhoenixTeamStart } from "@/lib/crm/phoenix-team-starts";
 import { invalidateRepRanksCache } from "@/lib/dashboard/invalidation";
 import { hrIdLookupKeys, normalizeHrIdForAccess } from "@/lib/hr-id";
@@ -516,19 +517,27 @@ async function readTeamStarts(): Promise<Map<string, string>> {
   return starts;
 }
 
-async function readHireDays(hrIds: readonly string[]): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
+/**
+ * The two facts Ranks reads off the employee record: the hire day, and who is contracted for afternoons
+ * only (no AM visit is asked of them). One read, and it THROWS: a night that could not see the contract
+ * would publish those reps at 0 on AM call rate.
+ */
+async function readEmployment(hrIds: readonly string[]): Promise<{ hireDays: Map<string, string>; pmOnly: Set<string> }> {
+  const hireDays = new Map<string, string>();
+  const pmOnly = new Set<string>();
   // Every casing an HR id is stored under — a plain `.in` on mixed-case ids silently under-returns.
   const lookup = [...new Set(hrIds.flatMap((hrId) => hrIdLookupKeys(hrId)))];
   for (const part of chunk(lookup, 200)) {
-    const { data, error } = await db().from("employees").select("hr_id, hire_date").in("hr_id", part);
+    const { data, error } = await db().from("employees").select("hr_id, hire_date, work_half").in("hr_id", part);
     if (error) throw error;
-    for (const row of (data ?? []) as { hr_id: string; hire_date: string | null }[]) {
+    const rows = (data ?? []) as { hr_id: string; hire_date: string | null; work_half: string | null }[];
+    for (const row of rows) {
       const key = keyOf(row.hr_id);
-      if (key && row.hire_date) out.set(key, String(row.hire_date).slice(0, 10));
+      if (key && row.hire_date) hireDays.set(key, String(row.hire_date).slice(0, 10));
     }
+    for (const key of pmOnlyRepKeys(rows)) pmOnly.add(key);
   }
-  return out;
+  return { hireDays, pmOnly };
 }
 
 /** A rep on a team that was never started owes days from their first real Phoenix CRM visit. */
@@ -561,10 +570,10 @@ export async function loadRankData(from: string, to: string, todayIso: string): 
   const occupantHrIds = [...new Set(seats.map((seat) => seat.occupantHrId))];
 
   const holidayFrom = `${from.slice(0, 7)}-01`;
-  const [holidays, teamStarts, hireDays, names, settingsRow, leaveRows] = await Promise.all([
+  const [holidays, teamStarts, employment, names, settingsRow, leaveRows] = await Promise.all([
     loadCallRateHolidays(holidayFrom, monthEnd(to)),
     readTeamStarts(),
-    readHireDays(occupantHrIds),
+    readEmployment(occupantHrIds),
     loadPeopleNames(occupantHrIds),
     db().from("phoenix_crm_settings").select("grade_targets").eq("id", 1).maybeSingle(),
     // FULL days only; a failed read THROWS — a rank that did not know who was on leave would mark
@@ -594,7 +603,7 @@ export async function loadRankData(from: string, to: string, todayIso: string): 
       .sort()[0];
     let startDay = teamStart ?? (await readFirstVisitDayOf(repSeats.map((seat) => seat.seatId), first.occupantHrId));
     if (!startDay) continue; // an active seat whose occupant has never visited and whose team never started
-    const hired = hireDays.get(key);
+    const hired = employment.hireDays.get(key);
     if (hired && hired > startDay) startDay = hired;
     roster.push({
       hrIdKey: key,
@@ -604,6 +613,7 @@ export async function loadRankData(from: string, to: string, todayIso: string): 
       regionName: first.regionName,
       seatIds: repSeats.map((seat) => seat.seatId),
       sharedSeatIds: repSeats.filter((seat) => seat.shared).map((seat) => seat.seatId),
+      amNotAsked: employment.pmOnly.has(key),
       startDay,
     });
   }

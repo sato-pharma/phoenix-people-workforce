@@ -156,6 +156,8 @@ export type OwnVisitLane = {
   target: number;
   /** rate ÷ target, as a percentage. */
   attainmentPct: number | null;
+  /** The rep works the other half of the day only: the visits are counted, the rate is not asked. */
+  notAsked?: boolean;
 };
 
 /**

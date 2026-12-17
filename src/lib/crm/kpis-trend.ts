@@ -188,6 +188,13 @@ export type KpiTrendSums = {
    * so the rest of the team is never divided by days whose calls could not be counted.
    */
   callDays: number;
+  /**
+   * The days the MORNING divides by: `callDays` less those of a rep contracted for afternoons only, whose
+   * AM visits leave with them (`KpiRepRow.amNotAsked`, owner 2026-12-17).
+   */
+  amCallDays: number;
+  /** Rows left out of the morning for that reason. */
+  amNotAskedRows: number;
   amVerified: number;
   pmVerified: number;
   pharmacyVerified: number;
@@ -208,6 +215,8 @@ export type KpiTrendSums = {
 const EMPTY_KPI_TREND_SUMS: KpiTrendSums = {
   reps: 0,
   callDays: 0,
+  amCallDays: 0,
+  amNotAskedRows: 0,
   amVerified: 0,
   pmVerified: 0,
   pharmacyVerified: 0,
@@ -225,7 +234,9 @@ export function kpiTrendSumsOfRow(row: KpiRepRow): KpiTrendSums {
   return {
     reps: 1,
     callDays: counted ? row.workingDays : 0,
-    amVerified: counted ? row.amVerified : 0,
+    amCallDays: counted && !row.amNotAsked ? row.workingDays : 0,
+    amNotAskedRows: row.amNotAsked ? 1 : 0,
+    amVerified: counted && !row.amNotAsked ? row.amVerified : 0,
     pmVerified: counted ? row.pmVerified : 0,
     pharmacyVerified: counted ? row.pharmacyVerified : 0,
     logged: counted && row.hasCallRate,
@@ -241,6 +252,8 @@ function addKpiTrendSums(left: KpiTrendSums, right: KpiTrendSums): KpiTrendSums 
   return {
     reps: left.reps + right.reps,
     callDays: left.callDays + right.callDays,
+    amCallDays: left.amCallDays + right.amCallDays,
+    amNotAskedRows: left.amNotAskedRows + right.amNotAskedRows,
     amVerified: left.amVerified + right.amVerified,
     pmVerified: left.pmVerified + right.pmVerified,
     pharmacyVerified: left.pharmacyVerified + right.pharmacyVerified,
@@ -278,29 +291,31 @@ export type KpiTrendCell = {
   /** Every row in the cell was left out under ruling A1 — "No GPS feed", never 0%. */
   noGpsFeed: boolean;
   noGpsFeedRows: number;
+  /** Every row in the cell works afternoons only, so the AM view reads "Not asked", never 0%. */
+  amNotAsked: boolean;
   reps: number;
 };
 
 const pctOrNull = (part: number, whole: number): number | null =>
   whole > 0 ? Math.round((part / whole) * 100) : null;
 
-function rateOf(verified: number, sums: KpiTrendSums, target: number | null): KpiTrendRate {
-  const scored = sums.callDays > 0 && sums.logged;
+function rateOf(verified: number, sums: KpiTrendSums, target: number | null, days = sums.callDays): KpiTrendRate {
+  const scored = days > 0 && sums.logged;
   return {
     verified,
-    rate: scored ? verified / sums.callDays : null,
+    rate: scored ? verified / days : null,
     target,
     // The same formula `attainmentPct` in kpis-board.ts applies to one row: calls over what the target
     // asked for across the same working days. Formed from the SUMS, so a quarter is its calls over
     // its days — never an average of three monthly percentages.
-    attainmentPct: scored && target != null && target > 0 ? Math.round((verified / (sums.callDays * target)) * 100) : null,
+    attainmentPct: scored && target != null && target > 0 ? Math.round((verified / (days * target)) * 100) : null,
   };
 }
 
 /** The percentages, formed once from the counts. */
 export function kpiTrendCell(sums: KpiTrendSums): KpiTrendCell {
   return {
-    am: rateOf(sums.amVerified, sums, AM_CALL_RATE_TARGET),
+    am: rateOf(sums.amVerified, sums, AM_CALL_RATE_TARGET, sums.amCallDays),
     pm: rateOf(sums.pmVerified, sums, PM_CALL_RATE_TARGET),
     pharmacy: rateOf(sums.pharmacyVerified, sums, PHARMACY_CALL_RATE_TARGET),
     coverage: {
@@ -317,6 +332,7 @@ export function kpiTrendCell(sums: KpiTrendSums): KpiTrendCell {
     logged: sums.logged,
     noGpsFeed: sums.reps > 0 && sums.noGpsFeedRows === sums.reps,
     noGpsFeedRows: sums.noGpsFeedRows,
+    amNotAsked: sums.reps > 0 && sums.amNotAskedRows === sums.reps,
     reps: sums.reps,
   };
 }
@@ -346,6 +362,8 @@ export function consolidateKpiRows(rows: readonly KpiRepRow[]): KpiRepRow {
   const workingDays = add((row) => row.workingDays, counted);
   const hasCallRate = counted.some((row) => row.hasCallRate);
   const perDay = (value: number) => (workingDays > 0 && hasCallRate ? value / workingDays : null);
+  // The contract is the employee record's, so it is the same on every month's row of one person.
+  const amNotAsked = latest.amNotAsked === true;
   const amVerified = add((row) => row.amVerified, counted);
   const pmVerified = add((row) => row.pmVerified, counted);
   const pharmacyVerified = add((row) => row.pharmacyVerified, counted);
@@ -366,11 +384,11 @@ export function consolidateKpiRows(rows: readonly KpiRepRow[]): KpiRepRow {
     workingDays,
     amVerified,
     pmVerified,
-    amRate: perDay(amVerified),
+    amRate: amNotAsked ? null : perDay(amVerified),
     pmRate: perDay(pmVerified),
     amReported,
     pmReported,
-    amReportedRate: perDay(amReported),
+    amReportedRate: amNotAsked ? null : perDay(amReported),
     pmReportedRate: perDay(pmReported),
     totalCalls,
     campaignCalls,
@@ -406,7 +424,7 @@ export function consolidateKpiRows(rows: readonly KpiRepRow[]): KpiRepRow {
     underPlannedVsGrade: add((row) => row.underPlannedVsGrade),
     phoenix: null,
   };
-  consolidated.amAttainmentPct = attainmentPct(consolidated, amVerified, AM_CALL_RATE_TARGET);
+  consolidated.amAttainmentPct = amNotAsked ? null : attainmentPct(consolidated, amVerified, AM_CALL_RATE_TARGET);
   consolidated.pmAttainmentPct = attainmentPct(consolidated, pmVerified, PM_CALL_RATE_TARGET);
   consolidated.pharmacyAttainmentPct = attainmentPct(consolidated, pharmacyVerified, PHARMACY_CALL_RATE_TARGET);
   return consolidated;

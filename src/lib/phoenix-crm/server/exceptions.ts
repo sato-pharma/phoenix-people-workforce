@@ -40,6 +40,8 @@
  */
 
 import { loadCallRateHolidays } from "@/lib/crm/call-rate-holidays";
+import { loadPmOnlyRepKeys } from "@/lib/crm/pm-only-reps";
+import { normalizeHrIdForAccess } from "@/lib/hr-id";
 import { forbiddenError } from "@/lib/http/api-errors";
 import { logError } from "@/lib/observability/log";
 import { loadApprovedLeaveDays } from "@/lib/vacation/approved-leave-days";
@@ -379,7 +381,7 @@ export async function gatherExceptions(input: {
     (fullLeave.get(key) as Set<string>).add(row.day);
   }
 
-  const [[readiness, plans, names], visits] = await Promise.all([independent, visitsRead]);
+  const [[readiness, plans, names], visits, pmOnly] = await Promise.all([independent, visitsRead, loadPmOnlyRepKeys()]);
 
   const openedOn = new Map(config.lineRollout.map((line) => [line.lineCode, line.opensOn]));
 
@@ -424,6 +426,7 @@ export async function gatherExceptions(input: {
       planItems: plan?.items ?? 0,
       windowWorkingDays: window.length,
       windowAmVisits: tally.am,
+      amNotAsked: pmOnly.has(normalizeHrIdForAccess(seat.occupantHrId) ?? ""),
       windowPmVisits: tally.pm,
       lastWorkingDayVisits: lastDay ? tally.lastDay : null,
       leaveFullDaysInWindow: window.filter((day) => away.has(day)).length,

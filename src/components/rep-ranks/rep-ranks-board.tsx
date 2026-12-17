@@ -579,8 +579,8 @@ export function RankRules({ currentLevel = null }: { currentLevel?: number | nul
           the same. Each measure is against the rep&apos;s own target, list or plan, or against a fixed standard, so a bigger list
           never wins on size. The score is their average, plus up to {RANK_START_BONUS_MAX} bonus points for pressing I started
           working early; the most anyone can reach is 100. A day without a press costs nothing. A measure with nothing to judge
-          in the period (no visit checked against a place, no two visits close enough to time, no GPS reading) is left out, and
-          the average is then over the rest.
+          in the period (no visit checked against a place, no two visits close enough to time, no GPS reading, no AM visits asked
+          of the rep) is left out, and the average is then over the rest.
         </p>
         <div className="@container">
           <ol className="grid gap-px bg-slate-200 @xl:grid-cols-2">

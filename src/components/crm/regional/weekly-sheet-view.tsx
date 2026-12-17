@@ -10,6 +10,7 @@ import {
 } from "@/components/crm/regional/weekly-sheet-panels";
 import { WeeklySheetRepRow } from "@/components/crm/regional/weekly-sheet-rep-row";
 import { DOCTOR_FAMILY_LABEL } from "@/lib/crm/account-doctor-notes";
+import { AM_NOT_ASKED, AM_NOT_ASKED_WHY } from "@/lib/crm/pm-only-rep";
 import type { WeeklySheet, WeeklySheetAccount, WeeklySheetRep } from "@/lib/crm/weekly-sheet";
 import {
   WEEKLY_SHEET_ACCOUNT_STATE_LABEL,
@@ -72,8 +73,8 @@ function AccountState({ account }: { account: WeeklySheetAccount }) {
 }
 
 /** One figure against its target: the count, the grade in words, and the gap when there is one. */
-function Figure({ position, target, vacant, value }: { position: WeeklySheetPosition; target: number; vacant: boolean; value: number }) {
-  const verdict = weeklySheetVerdict(value, target, vacant, position);
+function Figure({ notAsked, position, target, vacant, value }: { notAsked?: boolean; position: WeeklySheetPosition; target: number; vacant: boolean; value: number }) {
+  const verdict = notAsked ? AM_NOT_ASKED : weeklySheetVerdict(value, target, vacant, position);
   const gap = weeklySheetGapWords(value, target, verdict);
   return (
     <span className="grid gap-0.5">
@@ -81,6 +82,7 @@ function Figure({ position, target, vacant, value }: { position: WeeklySheetPosi
         <span className="text-phx-md font-black tabular-nums text-slate-900">{vacant || target <= 0 ? value : `${value} of ${target}`}</span>
         <Verdict verdict={verdict} />
       </span>
+      {notAsked ? <span className="text-phx-xs font-semibold text-slate-500">{AM_NOT_ASKED_WHY}</span> : null}
       {gap ? <span className={`text-phx-xs font-semibold ${verdict === "Below" ? "text-amber-800" : "text-slate-500"}`}>{gap}</span> : null}
     </span>
   );
@@ -230,7 +232,7 @@ function RepRow({ position, rep }: { position: WeeklySheetPosition; rep: WeeklyS
         <Figure position={position} target={rep.pmTarget} vacant={rep.vacant} value={rep.pm} />
       </td>
       <td className="px-4 py-3">
-        <Figure position={position} target={rep.amTarget} vacant={rep.vacant} value={rep.am} />
+        <Figure notAsked={rep.amNotAsked} position={position} target={rep.amTarget} vacant={rep.vacant} value={rep.am} />
       </td>
       <td className="px-4 py-3">
         <RepPharmacies rep={rep} />
@@ -275,7 +277,7 @@ function RepCard({ position, rep }: { position: WeeklySheetPosition; rep: Weekly
       </div>
       <div className="min-w-0">
         <MobileLabel>AM</MobileLabel>
-        <Figure position={position} target={rep.amTarget} vacant={rep.vacant} value={rep.am} />
+        <Figure notAsked={rep.amNotAsked} position={position} target={rep.amTarget} vacant={rep.vacant} value={rep.am} />
       </div>
       <div className="min-w-0">
         <MobileLabel>Pharmacies</MobileLabel>
