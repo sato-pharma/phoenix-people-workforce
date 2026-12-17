@@ -406,6 +406,28 @@ function theMovePlaceJobIsTheScreensOwnMove() {
   assert.ok(source.includes('plan.job === "move-crm-place") outcome = await'), "it is dispatched");
 }
 
+// A pharmacy linked to a PM doctor taken off (owner, 17 Dec 2026: Rania Alaa's five Desouk pharmacies, typed by hand as
+// "direct order" the day before the picker offered the distributors' shops): the potential section's own Super Admin
+// remove, on --apply alone, and the proof is the doctor's picker opened as the rep who linked it.
+function theRemoveCrmPharmacyJobIsTheSectionsOwnRemove() {
+  const base = ["remove-crm-pharmacy", "--link", PHARMACY];
+  assert.deepEqual(plan(base), { apply: false, job: "remove-crm-pharmacy", linkId: PHARMACY }, "one link, a dry run until --apply");
+  assert.deepEqual(plan([...base, "--apply"]), { apply: true, job: "remove-crm-pharmacy", linkId: PHARMACY }, "--apply writes");
+  refused(["remove-crm-pharmacy"], "the link is named");
+  refused(["remove-crm-pharmacy", "--link", "418b6724"], "a link id is a whole uuid");
+  const source = stripComments(readFileSync(RUNNER, "utf8"));
+  const at = source.indexOf("async function runRemoveCrmPharmacy(");
+  assert.ok(at > 0, "the remove-crm-pharmacy job is found");
+  const job = source.slice(at, source.indexOf("async function ", at + 1));
+  assert.match(job, /await assertPermission\(owner, "phoenix_crm", "approve"\)/, "the administer route's own gate");
+  assert.match(job, /else if \(plan\.apply\) \{[^}]*administerCustomerPotential\(viewer, \{[^}]*action: "remove_pharmacy"/, "the section's own remove, on --apply alone");
+  assert.match(job, /before\.link\.is_test === true\) throw/, "a test link is refused");
+  assert.match(job, /removed_at && plan\.apply\) throw/, "a removed link is never removed twice");
+  assert.match(job, /loadCustomerPotential\(repViewer, /, "the proof is the rep's own picker");
+  assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+  assert.ok(source.includes('plan.job === "remove-crm-pharmacy") outcome = await'), "it is dispatched");
+}
+
 // The owner's reply on a Phoenix Support ticket (owner, 14 Dec 2026: "Send both" for PS-1007 and PS-1008): the desk's
 // own gate and replyToSupportTicket, and a dry run that never reaches the sender, since the fence holds database
 // writes and not a Telegram send.
@@ -898,6 +920,7 @@ export async function runOwnerOpsRunnerTests() {
   theRestoreJobIsPlaceChecksApproveAfterAll();
   theDeskDecisionJobsArePlaceChecksOwnPresses();
   theMovePlaceJobIsTheScreensOwnMove();
+  theRemoveCrmPharmacyJobIsTheSectionsOwnRemove();
   theSupportReplyJobSendsOnlyOnApply();
   theFilmJobsUseTheConnectorsOwnTools();
   theSameCustomerJobIsTheCardsOwnAnswer();

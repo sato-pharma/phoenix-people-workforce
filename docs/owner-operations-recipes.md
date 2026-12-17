@@ -912,6 +912,27 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 - **No note is sent.** The rep must be told, because his visits are now held to 300 m of the new point.
 - First done 17 Dec 2026 for Ahmed Farag: إسماعيل الوكيل, from باسيون to الدلجمون, 14.9 km.
 
+### Take a pharmacy off a doctor in Phoenix CRM ("remove the pharmacies she added", a wrong "direct order" link)
+
+- **Run:** `owner-ops.ts remove-crm-pharmacy --link <pharmacy link id>`. Dry run first, then the same line with
+  `--apply`. One link per run. No note is sent to the rep.
+- **What it calls:** `administerCustomerPotential(viewer, { action: "remove_pharmacy", … })` in
+  `src/lib/phoenix-crm/server/customer-potential.ts`, the Super Admin's "Remove" on the doctor's potential section
+  (`POST /api/phoenix-crm/list/potential/administer`). The link is stamped `removed_at` and `removed_by_hr_id`,
+  never deleted, and the doctor's room for a pharmacy comes back.
+- **Finding the links:** `phoenix_crm_customer_pharmacy_links` by `linked_by_hr_id` (upper-case it), the day and the
+  `pharmacy_name`. One pharmacy linked to two doctors is two links. Check first that nothing else uses it: a
+  `direct_order_pharmacy_id`, a `sato_code`, and a saved figure in `phoenix_crm_customer_potentials`.
+- **Proof:** the run opens the doctor's pharmacy section as the rep who linked it (`loadCustomerPotential`) and
+  prints what is still linked and what the picker offers. A dry run on a link already removed prints that proof alone.
+- 🔴 **A hand-made link that is still active can stand in for the real shop in the picker.** The picker leads with a
+  pharmacy already linked to another doctor, and a sheet shop within 80 m with the same name joins it, so the rep is
+  offered her own hand-typed name instead of the coded shop. Removing the hand-made links brings the coded shop back.
+- 🔴 **CNS has no direct orders, so a CNS rep's "direct order" mark never gets a Sato code and never counts.** The
+  pharmacy is added by hand with its Pharma Overseas or Ibn Sina code instead (name, one code, location).
+- First done 17 Dec 2026 for Rania Alaa (`SEAT-CNS-REP-D16`, Desouk): 7 links made on 16 Dec, the day before the picker
+  offered the distributors' shops, for الصحه, عماد حويله, الحكمه, دكتور ذكي and عبد العزيز الريفي.
+
 ### Approve a rejected validation after all ("Approve it after all", "accept its validation")
 
 - **Run:** `owner-ops.ts restore-crm-validation --review <validation review id> [--name "<corrected name>"]`.

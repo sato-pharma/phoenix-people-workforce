@@ -12,7 +12,7 @@
 // refused rather than "last one wins".
 // ---------------------------------------------------------------------------
 
-export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "approve-crm-validation", "approve-crm-building", "crm-building-no-timetable", "support-reply", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "move-crm-place", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager", "record-resignation", "part-time", "make-film", "film-file", "finish-crm-proof"] as const;
+export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "approve-crm-validation", "approve-crm-building", "crm-building-no-timetable", "support-reply", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "move-crm-place", "remove-crm-pharmacy", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager", "record-resignation", "part-time", "make-film", "film-file", "finish-crm-proof"] as const;
 export type OwnerOpsJob = (typeof OWNER_OPS_JOBS)[number];
 
 /** Every flag the runner knows, for refuseUnknownFlags. */
@@ -33,6 +33,7 @@ export const OWNER_OPS_FLAGS = [
   "--hr-id",
   "--install",
   "--lat",
+  "--link",
   "--lng",
   "--loser",
   "--manager",
@@ -90,6 +91,7 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "refuse-crm-full-name": ["--customer"],
   "rename-crm-customer": ["--customer", "--name"],
   "move-crm-place": ["--customer", "--lat", "--lng", "--reason"],
+  "remove-crm-pharmacy": ["--link"],
   "crm-photo-watch": ["--customer", "--photo"],
   "crm-photo-apply": ["--customer"],
   "replace-venue-codes": ["--pharmacy", "--codes"],
@@ -168,6 +170,7 @@ export type OwnerOpsPlan =
   | { job: "refuse-crm-full-name"; apply: boolean; customerId: string }
   | { job: "rename-crm-customer"; apply: boolean; customerId: string; name: string }
   | { job: "move-crm-place"; apply: boolean; customerId: string; latitude: number; longitude: number; reason: string }
+  | { job: "remove-crm-pharmacy"; apply: boolean; linkId: string }
   | { job: "crm-photo-watch"; apply: boolean; customerId: string; photoPath: string }
   | { job: "crm-photo-apply"; apply: boolean; customerId: string }
   | { job: "replace-venue-codes"; apply: boolean; pharmacyId: string; codes: Array<{ distributorCode: string; customerCode: string }> };
@@ -441,6 +444,11 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       place goes to the point, its address, brick and area are read again from it, every visit to him is
       measured again, and the list keeps the point before and after. A customer with no active place, or
       more than one, is refused, and so is one seated in a building. No note is sent.
+  remove-crm-pharmacy --link <pharmacy link id>
+      The Super Admin's own "Remove" on a pharmacy linked to a PM doctor in Phoenix CRM (the potential
+      section's administerCustomerPotential, action remove_pharmacy): the link is stamped removed, never
+      deleted, and the doctor's room for a pharmacy comes back. The proof opens the doctor's pharmacy
+      picker as the rep who holds the seat. A test link is refused. One link a run. No note is sent.
   crm-photo-watch --customer <customer id> --photo <the rep's own place photo path>
       The Super Admin's "Validate with my photo", step 1 (armAdminPhotoValidation): the photo is a place
       photo the territory's own rep took in the app (a refused capture leaves it in storage), and the
@@ -580,6 +588,13 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     if (typeof reason !== "string") return { ok: false, ...reason };
     if (reason.length < 10 || reason.length > 500) return { ok: false, error: "--reason must be 10 to 500 characters: why the place is moved" };
     return { ok: true, plan: { job, apply, customerId: customer.toLowerCase(), latitude, longitude, reason } };
+  }
+
+  if (job === "remove-crm-pharmacy") {
+    const linkId = need("--link");
+    if (typeof linkId !== "string") return { ok: false, ...linkId };
+    if (!UUID.test(linkId)) return { ok: false, error: `--link must be a pharmacy link id from phoenix_crm_customer_pharmacy_links (a uuid), got "${linkId}"` };
+    return { ok: true, plan: { job, apply, linkId: linkId.toLowerCase() } };
   }
 
   if (job === "approve-crm-validation") {
