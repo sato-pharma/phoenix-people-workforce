@@ -31242,6 +31242,85 @@ $$;
 ALTER FUNCTION public.phx_dispute_center_append_only() OWNER TO postgres;
 
 --
+-- Name: phx_distributor_shops_to_locate(text[], integer); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_distributor_shops_to_locate(p_periods text[], p_limit integer) RETURNS TABLE(book text, code_key text, distributor_code text, customer_code text, customer_name text, address text, brick_id text, brick_name text, brick_latitude double precision, brick_longitude double precision)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    SET statement_timeout TO '60s'
+    AS $$
+  with bricks as (
+    -- The bricks where a PM customer has a clinic, and how many such customers each has.
+    select p.brick_id, count(distinct p.customer_id) as customers
+    from public.phoenix_crm_places p
+    join public.phoenix_crm_customers c on c.id = p.customer_id
+    where p.status = 'active' and not p.is_test and p.brick_id is not null
+      and c.list_type = 'PM' and c.status = 'active' and not c.is_test
+    group by p.brick_id
+  ),
+  buyers as (
+    -- How regularly a customer buys: its products by month. Units of different products are never added.
+    select upper(btrim(r.distributor_code)) as dist, lower(ltrim(btrim(r.client_code), '0')) as key,
+      count(distinct (r.product_code, r.period)) as times
+    from public.source_of_sales_customer_directory_rollup r
+    join public.source_of_sales_import_batches b on b.id = r.batch_id and b.status = 'validated'
+    where r.period = any (p_periods)
+      and upper(btrim(r.distributor_code)) in ('PS', 'PS-T', 'IS', 'IS-S', 'IS-L')
+      and r.client_code is not null
+    group by 1, 2
+  ),
+  shops as (
+    select distinct on (s.book, s.code_key) s.*
+    from (
+      select case when m.distributor_code in ('PS', 'PS-T') then 'pharma_overseas' else 'ibn_sina' end as book,
+        lower(ltrim(btrim(m.customer_code), '0')) as code_key,
+        m.distributor_code, btrim(m.customer_code) as customer_code,
+        btrim(m.customer_name) as customer_name, btrim(m.address) as address, m.brick_id, u.times, k.customers
+      from public.source_of_sales_customer_map m
+      join bricks k on k.brick_id = m.brick_id
+      join buyers u on u.dist = m.distributor_code and u.key = lower(ltrim(btrim(m.customer_code), '0'))
+      where m.active
+        and m.distributor_code in ('PS', 'PS-T', 'IS', 'IS-S', 'IS-L')
+        and char_length(btrim(coalesce(m.address, ''))) >= 8
+        and btrim(coalesce(m.customer_name, '')) <> ''
+    ) s
+    where s.code_key <> ''
+    -- IS before IS-S and IS-L, PS before PS-T: one list of customers behind each pair of books.
+    order by s.book, s.code_key, char_length(s.distributor_code), s.distributor_code
+  ),
+  ranked as (
+    select s.*, row_number() over (partition by s.brick_id order by s.times desc, s.book, s.code_key) as place_in_brick
+    from shops s
+    left join public.distributor_shop_locations l on l.book = s.book and l.code_key = s.code_key
+    where l.book is null
+      or l.sheet_name <> s.customer_name or l.sheet_address <> s.address or l.brick_id <> s.brick_id
+  )
+  select k.book, k.code_key, k.distributor_code, k.customer_code, k.customer_name, k.address,
+    k.brick_id, bk.brick_name, g.latitude, g.longitude
+  from ranked k
+  join public.source_of_sales_bricks bk on bk.brick_id = k.brick_id
+  join lateral (
+    select gl.latitude::double precision as latitude, gl.longitude::double precision as longitude
+    from public.geo_locations gl
+    where gl.source_type = 'brick_centroid' and gl.source_key = k.brick_id
+      and gl.geocode_status = 'success' and gl.latitude is not null and gl.longitude is not null
+    limit 1
+  ) g on true
+  -- Every brick gets its best customers first; a brick with more PM customers goes deeper, sooner.
+  order by k.place_in_brick / sqrt(k.customers::numeric), k.brick_id, k.book, k.code_key
+  limit greatest(0, least(p_limit, 10000));
+$$;
+
+ALTER FUNCTION public.phx_distributor_shops_to_locate(p_periods text[], p_limit integer) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_distributor_shops_to_locate(p_periods text[], p_limit integer); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_distributor_shops_to_locate(p_periods text[], p_limit integer) IS 'The Ibn Sina and Pharma Overseas pharmacies that bought in these months and whose sheet address nobody has looked up yet, in the bricks with PM customers, the most useful first.';
+
+--
 -- Name: phx_drop_monthly_targets(text, text, text); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -61828,6 +61907,38 @@ ALTER TABLE public.distributor_address_pins OWNER TO postgres;
 COMMENT ON TABLE public.distributor_address_pins IS 'The point a distributor customer''s sheet address leads to, or why none could be trusted. One row per customer, asked of Google once; asked again only when the sheet''s name or address changes. Written and read by src/lib/venues/distributor-address-pin-service.ts.';
 
 --
+-- Name: distributor_shop_locations; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.distributor_shop_locations (
+    book text NOT NULL,
+    code_key text NOT NULL,
+    distributor_code text NOT NULL,
+    customer_code text NOT NULL,
+    verdict text NOT NULL,
+    sheet_name text NOT NULL,
+    sheet_address text NOT NULL,
+    brick_id text NOT NULL,
+    google_place_id text,
+    latitude double precision,
+    longitude double precision,
+    looked_up_at timestamp with time zone DEFAULT now() NOT NULL,
+    located_at timestamp with time zone,
+    CONSTRAINT distributor_shop_locations_book_check CHECK ((book = ANY (ARRAY['pharma_overseas'::text, 'ibn_sina'::text]))),
+    CONSTRAINT distributor_shop_locations_code_key_check CHECK (((char_length(code_key) >= 1) AND (char_length(code_key) <= 60))),
+    CONSTRAINT distributor_shop_locations_point_check CHECK ((((verdict = 'located'::text) AND (google_place_id IS NOT NULL) AND (latitude IS NOT NULL) AND ((latitude >= ('-90'::integer)::double precision) AND (latitude <= (90)::double precision)) AND (longitude IS NOT NULL) AND ((longitude >= ('-180'::integer)::double precision) AND (longitude <= (180)::double precision)) AND (located_at IS NOT NULL)) OR ((verdict <> 'located'::text) AND (google_place_id IS NULL) AND (latitude IS NULL) AND (longitude IS NULL) AND (located_at IS NULL)))),
+    CONSTRAINT distributor_shop_locations_verdict_check CHECK ((verdict = ANY (ARRAY['located'::text, 'not_one_shop'::text, 'closed'::text, 'address_not_found'::text, 'not_a_shop'::text, 'another_name'::text, 'far_from_brick'::text])))
+);
+
+ALTER TABLE public.distributor_shop_locations OWNER TO postgres;
+
+--
+-- Name: TABLE distributor_shop_locations; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.distributor_shop_locations IS 'Where a pharmacy of the Ibn Sina or Pharma Overseas sheets stands, from its sheet name and address (owner, 17 Dec 2026). Offered to reps on Customer potential; never used to validate a venue. Written and read by src/lib/venues/distributor-shop-location-service.ts.';
+
+--
 -- Name: doctor_coverage_config; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -69412,8 +69523,8 @@ CREATE TABLE public.phoenix_crm_customer_pharmacy_links (
     sato_code text,
     sato_code_by_hr_id text,
     sato_code_at timestamp with time zone,
-    lat double precision NOT NULL,
-    lon double precision NOT NULL,
+    lat double precision,
+    lon double precision,
     accuracy_meters double precision,
     captured_at timestamp with time zone,
     distance_meters integer NOT NULL,
@@ -69427,8 +69538,9 @@ CREATE TABLE public.phoenix_crm_customer_pharmacy_links (
     CONSTRAINT phoenix_crm_customer_pharmacy_links_pharma_overseas_code_check CHECK (((pharma_overseas_code IS NULL) OR ((char_length(pharma_overseas_code) >= 3) AND (char_length(pharma_overseas_code) <= 30)))),
     CONSTRAINT phoenix_crm_customer_pharmacy_links_pharmacy_key_check CHECK (((char_length(pharmacy_key) >= 1) AND (char_length(pharmacy_key) <= 200))),
     CONSTRAINT phoenix_crm_customer_pharmacy_links_pharmacy_name_check CHECK (((char_length(pharmacy_name) >= 1) AND (char_length(pharmacy_name) <= 200))),
+    CONSTRAINT phoenix_crm_customer_pharmacy_links_point_check CHECK (((source_kind = 'distributor_address'::text) OR ((lat IS NOT NULL) AND (lon IS NOT NULL)))),
     CONSTRAINT phoenix_crm_customer_pharmacy_links_sato_code_check CHECK (((sato_code IS NULL) OR (sato_code ~ '^(DOP-[0-9]{6}|PHX-M[PT]-[A-Z0-9]{1,10}(-[2-9])?)$'::text))),
-    CONSTRAINT phoenix_crm_customer_pharmacy_links_source_kind_check CHECK ((source_kind = ANY (ARRAY['crm_pharmacy'::text, 'marketing_pharmacy'::text, 'direct_order'::text, 'manual'::text])))
+    CONSTRAINT phoenix_crm_customer_pharmacy_links_source_kind_check CHECK ((source_kind = ANY (ARRAY['crm_pharmacy'::text, 'marketing_pharmacy'::text, 'direct_order'::text, 'manual'::text, 'distributor_address'::text])))
 );
 
 ALTER TABLE public.phoenix_crm_customer_pharmacy_links OWNER TO postgres;
@@ -69438,6 +69550,12 @@ ALTER TABLE public.phoenix_crm_customer_pharmacy_links OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.phoenix_crm_customer_pharmacy_links IS 'Up to four pharmacies within 1,500 m of a PM customer''s clinic (owner, 13 Dec 2026). Linked by the rep; removed (soft) only by the System Administrator. A direct-order pharmacy carries its Sato code once found or written by the rep''s manager.';
+
+--
+-- Name: COLUMN phoenix_crm_customer_pharmacy_links.lat; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_customer_pharmacy_links.lat IS 'Where the pharmacy stands. Empty only for source_kind ''distributor_address'': its point comes from Google, may be kept 30 days, and lives in distributor_shop_locations.';
 
 --
 -- Name: phoenix_crm_customer_potentials; Type: TABLE; Schema: public; Owner: postgres
@@ -80371,6 +80489,13 @@ ALTER TABLE ONLY public.distributor_address_pins
     ADD CONSTRAINT distributor_address_pins_pkey PRIMARY KEY (distributor_code, customer_code);
 
 --
+-- Name: distributor_shop_locations distributor_shop_locations_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.distributor_shop_locations
+    ADD CONSTRAINT distributor_shop_locations_pkey PRIMARY KEY (book, code_key);
+
+--
 -- Name: doctor_coverage_config doctor_coverage_config_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -87129,6 +87254,24 @@ CREATE INDEX dispute_refunds_target_idx ON public.dispute_refunds USING btree (t
 --
 
 CREATE INDEX distributor_address_pins_located_at_idx ON public.distributor_address_pins USING btree (located_at) WHERE (verdict = 'pinned'::text);
+
+--
+-- Name: distributor_shop_locations_located_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX distributor_shop_locations_located_at_idx ON public.distributor_shop_locations USING btree (located_at) WHERE (verdict = 'located'::text);
+
+--
+-- Name: distributor_shop_locations_looked_up_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX distributor_shop_locations_looked_up_at_idx ON public.distributor_shop_locations USING btree (looked_up_at);
+
+--
+-- Name: distributor_shop_locations_point_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX distributor_shop_locations_point_idx ON public.distributor_shop_locations USING btree (latitude, longitude) WHERE (verdict = 'located'::text);
 
 --
 -- Name: document_trusted_timestamps_subject_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -100895,6 +101038,12 @@ ALTER TABLE public.distribution_lists ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.distributor_address_pins ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: distributor_shop_locations; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.distributor_shop_locations ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: doctor_coverage_config; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -109419,6 +109568,13 @@ GRANT ALL ON FUNCTION public.phx_dispute_center_append_only() TO service_role;
 GRANT ALL ON FUNCTION public.phx_dispute_center_append_only() TO authenticated;
 
 --
+-- Name: FUNCTION phx_distributor_shops_to_locate(p_periods text[], p_limit integer); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_distributor_shops_to_locate(p_periods text[], p_limit integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_distributor_shops_to_locate(p_periods text[], p_limit integer) TO service_role;
+
+--
 -- Name: FUNCTION phx_drop_monthly_targets(p_period text, p_line_code text, p_actor text); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -113159,6 +113315,12 @@ GRANT ALL ON TABLE public.distribution_lists TO service_role;
 --
 
 GRANT ALL ON TABLE public.distributor_address_pins TO service_role;
+
+--
+-- Name: TABLE distributor_shop_locations; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.distributor_shop_locations TO service_role;
 
 --
 -- Name: TABLE doctor_coverage_config; Type: ACL; Schema: public; Owner: postgres

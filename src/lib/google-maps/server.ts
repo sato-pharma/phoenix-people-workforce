@@ -430,6 +430,66 @@ export async function googlePlaceLocation(placeId: string): Promise<GooglePointA
   }
 }
 
+/** The place an address leads to, with its id and what kind of place Google says it is. */
+export type GoogleAddressPlace = { status: "found"; lat: number; lng: number; placeId: string; types: readonly string[] } | { status: "none" } | { status: "failed" };
+
+/**
+ * {@link googleLocateEgyptianAddress} for a caller that has to know WHICH place answered: the same one call,
+ * the same three outcomes, with the place id and its types beside the point. Never throws.
+ */
+export async function googleLocateEgyptianPlace(address: string): Promise<GoogleAddressPlace> {
+  const key = getServerKey();
+  if (!key || !address.trim()) return { status: "failed" };
+  const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
+  for (const [name, value] of Object.entries({ address, components: "country:EG", key, language: "ar", region: "eg" })) url.searchParams.set(name, value);
+  try {
+    const response = await fetch(url.toString(), { cache: "no-store", signal: AbortSignal.timeout(GOOGLE_MAPS_TIMEOUT_MS) });
+    if (!response.ok) return { status: "failed" };
+    const payload = (await response.json()) as {
+      results?: Array<{ geometry?: { location?: { lat?: number; lng?: number } }; place_id?: string; types?: string[] }>;
+      status?: string;
+    };
+    if (payload.status === "ZERO_RESULTS") return { status: "none" };
+    if (payload.status !== "OK") return { status: "failed" };
+    const top = payload.results?.[0];
+    const lat = Number(top?.geometry?.location?.lat ?? Number.NaN);
+    const lng = Number(top?.geometry?.location?.lng ?? Number.NaN);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || isCountryLevelGeocode({ lat, lng, types: top?.types })) return { status: "none" };
+    return { lat, lng, placeId: top?.place_id ?? "", status: "found", types: top?.types ?? [] };
+  } catch {
+    return { status: "failed" };
+  }
+}
+
+/** One listing by its place id: its own name in Arabic, its point, and whether it closed for good. */
+export type GoogleListing = { status: "found"; closed: boolean; lat: number; lng: number; name: string } | { status: "none" } | { status: "failed" };
+
+/**
+ * Reads one listing to see WHOSE it is. 🔴 The name makes this the dearer kind of place read (5,000 a month
+ * free, against 10,000 for the location alone), so a point that only needs reading again goes through
+ * {@link googlePlaceLocation}. Never throws.
+ */
+export async function googlePlaceListing(placeId: string): Promise<GoogleListing> {
+  const key = getServerKey();
+  if (!key || !placeId.trim()) return { status: "failed" };
+  try {
+    const response = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?languageCode=ar`, {
+      cache: "no-store",
+      headers: { "X-Goog-Api-Key": key, "X-Goog-FieldMask": "displayName,location,businessStatus" },
+      signal: AbortSignal.timeout(GOOGLE_MAPS_TIMEOUT_MS),
+    });
+    if (response.status === 404) return { status: "none" };
+    if (!response.ok) return { status: "failed" };
+    const payload = (await response.json()) as { businessStatus?: string; displayName?: { text?: string }; location?: { latitude?: number; longitude?: number } };
+    const lat = Number(payload.location?.latitude ?? Number.NaN);
+    const lng = Number(payload.location?.longitude ?? Number.NaN);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return { status: "failed" };
+    return { closed: payload.businessStatus === "CLOSED_PERMANENTLY", lat, lng, name: payload.displayName?.text ?? "", status: "found" };
+  } catch {
+    return { status: "failed" };
+  }
+}
+
 function extractAddressComponent(
   components: Array<{ long_name?: string; short_name?: string; types?: string[] }> | undefined,
   targetTypes: string[],
