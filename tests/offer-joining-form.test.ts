@@ -710,7 +710,7 @@ async function run() {
   assert.match(pageSource, /highlight=\{submitAttempted\}/, "the document slots light on Submit");
   assert.match(pageSource, /setFailure\(null\); setSubmitAttempted\(true\);/, "set by pressing Submit");
   // The documents page names the postponed date as the documents' due date, never a start date (10 Dec 2026).
-  assert.match(pageSource, /\{ label: t\.card\.documentsDue, value: letterDate\(view\.postponedUntil, lang, "short"\) \}/, "the band says documents due, not start date");
+  assert.match(pageSource, /\{ label: t\.card\.documentsDue, value: letterDate\(done\?\.workRecordDue \?\? view\.postponedUntil, lang, "short"\) \}/, "the band says documents due, not start date; once hired, the day he gave for the work record");
   assert.ok(!/label: t\.card\.startDate, value: letterDate\(view\.postponedUntil/.test(pageSource), "the postponed date is never shown as the start date");
   for (const lang of ["en", "ar"] as const) {
     assert.ok(!/postponed to|تأجيل التعيين إلى/.test(copy.JOINING_COPY[lang].hiring.awaitingBody("27 December 2026")), `${lang}: the documents page never says the hiring moved to the postponed date`);
