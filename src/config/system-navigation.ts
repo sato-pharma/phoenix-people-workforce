@@ -5011,15 +5011,15 @@ export const crmPageItems: readonly AdminToolsPageItem[] = [
     roles: ["Super Admin", "SFE Manager"],
   },
   {
-    // The Customer potential board (owner, 13 Dec 2026): each validated PM customer's prescriptions a month per product
-    // and the pharmacies linked to him, then every pharmacy with its customers' potentials added up, and the same as Excel.
+    // The Customer potential dashboard (owner, 13 and 17 Dec 2026): a summary by line, district and rep, the list of every
+    // customer behind it, and the same as Excel. The CEO was added on 17 Dec 2026 ("everydm and above").
     // `canReadPotentialBoard` is the enforcing gate inside the page and the export; this card only draws the link.
     href: "/admin/phoenix-crm/customer-potential",
     icon: Pill,
     label: "Customer Potential",
-    description: "Each PM customer's prescriptions a month per product and the pharmacies linked to each customer, then every pharmacy with its customers added up. Download it as Excel. Read only.",
+    description: "How far each rep has come with the PM customers: pharmacies linked, potential filled and prescriptions a month, by line, district and rep, then every customer behind the figures. Download it as Excel. Read only.",
     permissions: [{ resource: "phoenix_crm", action: "read" }],
-    roles: ["Super Admin", "SFE Manager"],
+    roles: ["Super Admin", "CEO", "SFE Manager"],
   },
   {
     // Captures Phoenix CRM turned away on their LOCATION, and whether the rep got through afterwards

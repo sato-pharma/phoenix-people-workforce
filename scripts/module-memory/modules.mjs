@@ -1083,9 +1083,12 @@ export const MODULES = [
       "src/lib/phoenix-crm/customer-potential-rules.ts",
       "src/lib/phoenix-crm/server/customer-potential.ts",
       "src/components/phoenix-crm/customer-potential.tsx",
+      "src/lib/phoenix-crm/{potential-dashboard-rules,potential-progress-rules}.ts",
+      "src/lib/phoenix-crm/server/{customer-potential-board,customer-potential-workbook,potential-dashboard,potential-territories}.ts",
+      "src/components/phoenix-crm/{customer-potential-board-view,potential-summary,potential-detailed,potential-period,potential-progress}.tsx",
       "tests/phoenix-crm-customer-potential.test.ts",
     ],
-    keywords: ["pharmacy visit", "add a pharmacy", "pharmacy code", "pharma overseas code", "ibn sina code", "pharmacy details", "pharmacy location", "pharmacy you took feedback from"],
+    keywords: ["pharmacy visit", "add a pharmacy", "pharmacy code", "pharma overseas code", "ibn sina code", "pharmacy details", "pharmacy location", "pharmacy you took feedback from", "customer potential"],
     tables: ["phoenix_crm_pharmacies", "phoenix_crm_pharmacy_codes"],
   },
   {

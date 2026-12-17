@@ -7,7 +7,7 @@
  *     he saved, and a pharmacy he linked, are his no longer: he can neither change nor remove them.
  *   - The people the owner named read the same section, read only (`readsPotentialOnCustomerPage`): the
  *     District Manager and the managers above him, SFE and the Super Admin, each through the list's own seat
- *     gate. The CEO opens the customer but was not named, so the section is not drawn for him.
+ *     gate. The CEO reads it too since 17 Dec 2026 ("everydm and above").
  *   - The territory's reviewer (the rep's manager) writes the Sato code of a direct-order pharmacy the
  *     system could not match (`canReviewTerritory`). Until then that pharmacy is NOT linked: it holds its
  *     place on the customer and waits (`isPharmacyLinked`). The moment a Sato code is on a link — found by

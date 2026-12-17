@@ -33,7 +33,6 @@
 
 ## Inbox — new notes land here
 
-- [Daily Customer potential sheet, one per line](the-daily-customer-potential-sheet-one-per-line.md) - 09:00 to Omar only, he forwards it; `~/.claude/scripts/potential-daily/build.mjs`; zeros stay 0.
 
 
 
