@@ -2871,6 +2871,9 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/territory-management/map", permission: { resource: "territory", action: "read" } }),
   sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/territory-management/hexagons", permission: { resource: "territory", action: "read" } }),
   sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/territory-management/search", permission: { resource: "territory", action: "read" } }),
+  // Talent Acquisition's hiring map (owner, 2026-12-17): the empty seats placed on the territory map. The route asks
+  // vacancies:read as well, so the seats are exactly the Vacancies Report's for the same caller.
+  sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/territory-management/hiring-map", permission: [{ resource: "territory", action: "read" }, { resource: "vacancies", action: "read" }] }),
   // Egypt Live — the same audience as the map above (assertEgyptLiveAccess adds the role on top: a Medical
   // Rep's shell is refused). Sales through the viewer's own closing scope, visits through Field Activity's,
   // population from open data.

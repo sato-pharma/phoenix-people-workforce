@@ -2445,8 +2445,11 @@ const hrNavigationSectionSeeds = [
       // `roles` pins it to HR Advisory even though the permission would do it alone: HR Operations
       // holds no `territory` grant today, and if she ever gains one it should be because somebody
       // decided that, not because this row was written permission-only.
-      // NO Territory Management row since 2026-10-08: it existed for the HR Business Partner alone, and
-      // the owner retired that seat. The Super Admin reaches the map from the admin rail.
+      // No row from 2026-10-08 (the HR Business Partner, its only holder, was retired) until 2026-12-17,
+      // when the owner gave the map to the Talent Acquisition seat ("add it to the talent acquisition").
+      // She recruits for every line, so it sits beside the Vacancies Report it explains. The Super Admin
+      // reaches the map from the admin rail.
+      { href: "/hr/sales/territory-management", icon: Waypoints, label: "Territory Management", permissions: [{ resource: "territory" }], roles: ["HR Resourcing"] },
       // ONBOARDING PAPERWORK — HER COPY of the two rows the Recruitment section carries below.
       // Listed twice with mutually-exclusive gates, the same pattern Organogram already uses:
       // getSections dedupes by href and keeps the FIRST occurrence, so for HR Operations this copy
@@ -3187,9 +3190,10 @@ export const sourceOfSalesPageItems: readonly AdminToolsPageItem[] = [
     label: "Territory Management",
     description: "Bricks, areas and territory coverage.",
     // HR Advisory (the HR Business Partner) was on this list from 2026-09-07 until the owner retired
-    // the seat on 2026-10-08.
+    // the seat on 2026-10-08. HR Resourcing (the Talent Acquisition seat) joined it on 2026-12-17, the
+    // owner's word in chat, so her /hr row lands inside what her own closure admits.
     permissions: [{ resource: "territory" }],
-    roles: ["CEO", "SFE Manager", "Super Admin"],
+    roles: ["CEO", "SFE Manager", "Super Admin", "HR Resourcing"],
   },
   {
     // Sales, a day's visits and Egypt's people on one 3D map (owner, 2026-12-16). Same gate and same roles as

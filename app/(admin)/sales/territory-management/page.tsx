@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { TerritoryMapWorkspace } from "@/components/territory-management/territory-map-workspace";
 import { systemDeployment } from "@/config/system-settings";
 import { assertPermission, resolveNavigationMode } from "@/lib/auth/permissions";
+import { getBrowserKey } from "@/lib/google-maps/server";
 import { resolveAuthenticatedPageAccess } from "@/lib/auth/page-access";
 import {
   isPortalTerritoryManagementRole,
@@ -43,6 +44,8 @@ export default async function TerritoryManagementPage() {
 
   return (
     <TerritoryMapWorkspace
+      // Google Maps on this screen (owner, 17 Dec 2026). Read here, on the server; the free map stands in without it.
+      browserKey={getBrowserKey() || null}
       // Both privileged acts in this module carry the same bar. Publishing a passwordless public
       // link is at least as privileged as moving a pin, and the server enforces it again — this
       // only decides whether the affordance is drawn.
