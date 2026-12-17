@@ -31,7 +31,7 @@ export default async function PhoenixCrmPotentialSalesPage({ searchParams }: { s
   return (
     <div className="space-y-5">
       <AdminPageHero
-        description="Each customer's prescriptions a month are the target in boxes. Here they stand against what the linked pharmacies bought in the published closing, month by month from July 2026, with the customer's share of the rep's sales. In CNS each pharmacy includes its share of the area's Office."
+        description="Each customer's prescriptions a month are the target in boxes. Here they stand against what the linked pharmacies bought in the published closing, month by month from July 2026, with the customer's share of the rep's sales. In CNS a switch adds each pharmacy's share of the area's Office; off, it is the pharmacy's own invoiced sales."
         eyebrow="CRM"
         icon={<TrendingUp className="h-3.5 w-3.5" />}
         title="Potential vs sales"

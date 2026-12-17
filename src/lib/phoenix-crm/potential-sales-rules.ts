@@ -64,7 +64,7 @@ export const POTENTIAL_SALES_AUDIENCE =
 
 /** The one sentence that says what a target is. */
 export const TARGET_RULE_TEXT =
-  "Each prescription a month is a target of one box of that product, every month. The potential saved today stands for every month shown. A pharmacy shared by several customers is split between them by their prescriptions. In CNS a pharmacy's boxes include its share of its area's Office boxes of that product, by its own sales of it.";
+  "Each prescription a month is a target of one box of that product, every month. The potential saved today stands for every month shown. A pharmacy shared by several customers is split between them by their prescriptions. In CNS the boxes are the pharmacy's own invoiced rows in the monthly closing; with the Office switch on, they also include its share of its area's Office boxes of that product, by its own sales of it.";
 
 // ── Codes ──────────────────────────────────────────────────────────────────────────────────────
 
@@ -543,7 +543,8 @@ export function summarisePotentialSales(customers: ReadonlyArray<PotentialSalesC
 
 // ── The page's address ─────────────────────────────────────────────────────────────────────────
 
-export type PotentialSalesQuery = { line: string | null; team: string | null; rep: string | null; half: SalesHalf | null; find: string; page: number };
+/** `office`: CNS only — on adds each pharmacy's Office share; off (the default) shows its own invoiced closing rows. */
+export type PotentialSalesQuery = { line: string | null; team: string | null; rep: string | null; half: SalesHalf | null; find: string; page: number; office: boolean };
 
 type RawParams = Record<string, string | string[] | undefined>;
 
@@ -561,12 +562,14 @@ export function readPotentialSalesQuery(params: RawParams): PotentialSalesQuery 
     half: half && /^\d{4}-H[12]$/.test(half) ? half : null,
     find: (one("find") ?? "").slice(0, 80),
     page: Number.isInteger(page) && page > 0 ? page : 1,
+    office: one("office") === "1",
   };
 }
 
 export function potentialSalesQueryString(query: Partial<PotentialSalesQuery>): string {
   const params = new URLSearchParams();
   for (const key of ["line", "team", "rep", "half", "find"] as const) if (query[key]) params.set(key, String(query[key]));
+  if (query.office) params.set("office", "1");
   if (query.page && query.page > 1) params.set("page", String(query.page));
   const text = params.toString();
   return text ? `?${text}` : "";
@@ -590,6 +593,8 @@ export type PotentialSalesPage = {
   total: number;
   /** The customers of the choice with a potential but no pharmacy holding a code. */
   withoutCodes: number;
+  /** The choice holds a line whose pharmacies can carry an Office share (CNS), so the switch is offered. */
+  officeApplies: boolean;
 };
 
 /** One page of the customers, the highest sales of the newest published month first. */

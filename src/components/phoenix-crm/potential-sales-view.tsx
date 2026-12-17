@@ -346,6 +346,21 @@ export function PotentialSalesView({ page }: { page: PotentialSalesPage }) {
               />
             </div>
           ) : null}
+          {page.officeApplies ? (
+            <div className="grid min-w-0 content-start gap-1.5">
+              <SmallLabel>CNS sales</SmallLabel>
+              <CrmChoice
+                columns={2}
+                label="CNS sales"
+                onChange={(choice) => open({ office: choice === "office", page: 1 })}
+                options={[
+                  { value: "invoiced", label: "Invoiced only" },
+                  { value: "office", label: "With the Office share" },
+                ]}
+                value={query.office ? "office" : "invoiced"}
+              />
+            </div>
+          ) : null}
           {teams.length > 1 ? (
             <CrmField htmlFor="potential-sales-team" label="District">
               <CrmSelect id="potential-sales-team" onChange={(event) => open({ team: event.target.value || null, rep: null, page: 1 })} value={query.team ?? EVERY}>

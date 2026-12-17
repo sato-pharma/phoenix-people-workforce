@@ -321,10 +321,11 @@ export async function loadPotentialSales(viewer: PhoenixCrmViewer, asked: Potent
   const closedMonths = months.filter((period) => [...published].some((key) => key.endsWith(`|${period}`)));
   const [invoiced, office, achievement] = await Promise.all([
     readClosing(pairs, periodsByLine),
-    readOffice(periodsByLine),
+    // The Office is read only when the switch is on — off is the closing's own invoiced rows.
+    asked.office ? readOffice(periodsByLine) : Promise.resolve(new Map<string, OfficeAreaProduct>()),
     closedMonths.length > 0 ? loadAchievementRange(closedMonths[0], closedMonths[closedMonths.length - 1]) : Promise.resolve([]),
   ]);
-  // CNS: each invoiced row with its Office share added (his rule, this page only).
+  // CNS with the switch on: each invoiced row with its Office share added (his rule, this page only).
   const rows = office.size > 0 ? withOfficeShare(invoiced, office, (areaCode, period) => foldAreaCodeForLine("cns", areaCode, period)) : invoiced;
   const seatSales = new Map<string, { value: number; areas: Set<string> }>();
   for (const row of achievement) {
@@ -351,6 +352,7 @@ export async function loadPotentialSales(viewer: PhoenixCrmViewer, asked: Potent
     customers: page,
     ...rest,
     withoutCodes: listed.filter((customer) => !customer.pharmacies.some((pharmacy) => pharmacy.hasCode)).length,
+    officeApplies: [...periodsByLine.keys()].some((code) => OFFICE_SHARE_LINES.has(code)),
   };
 }
 

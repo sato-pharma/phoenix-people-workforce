@@ -11,6 +11,7 @@ import {
   officeCellKey,
   OFFICE_SHARE_LINES,
   readPotentialSalesQuery,
+  potentialSalesQueryString,
   salesPair,
   summarisePotentialSales,
   typedCodePairs,
@@ -201,6 +202,8 @@ function theOfficeShare() {
   assert.match(loader, /withOfficeShare\(invoiced, office,/, "the loader adds the share before the split");
   assert.match(loader, /loadMonthlyClosingPartsWithStoreSplit\(/, "the Office grid is the closing's own, through its load gate");
   assert.ok(!/office-allocation/.test(loader), "the locked Office golden rule is never imported here");
+  // His switch (07:46): off is the customer's own invoiced closing rows, so the Office is not even read.
+  assert.match(loader, /asked\.office \? readOffice\(periodsByLine\) : Promise\.resolve\(new Map/, "the Office is read only when the switch is on");
 }
 
 type AudienceViewer = Parameters<typeof potentialSalesAudience>[0];
@@ -225,6 +228,11 @@ function theAudience() {
   assert.equal(query.half, "2026-H2");
   assert.equal(query.page, 3);
   assert.equal(query.find, "Ahmed");
+  assert.equal(query.office, false, "CNS opens on the invoiced sales; the Office share is the switch's");
+  assert.equal(readPotentialSalesQuery({ office: "1" }).office, true);
+  assert.equal(readPotentialSalesQuery({ office: "yes" }).office, false, "only office=1 turns it on");
+  assert.match(potentialSalesQueryString({ office: true, line: "CNS" }), /office=1/, "the switch survives the next pick");
+  assert.ok(!/office/.test(potentialSalesQueryString({ office: false, line: "CNS" })), "off leaves the address clean");
 }
 
 export function runPhoenixCrmPotentialSalesTests() {

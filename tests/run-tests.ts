@@ -8842,7 +8842,7 @@ await runTest(
 );
 
 await runTest(
-  "PHOENIX CRM: Potential vs sales (owner, 17 Dec 2026) — a customer's prescriptions a month of a product are its target in boxes, against what his linked pharmacies bought in the published closing; a shared pharmacy is split by prescriptions and a shared code is one shop; EP-PHS counts only with its brick and El Qema never; a pharmacy with no code is never 'did not buy' and an unpublished month has no figure; the contribution is the share of the rep's seat sales in its own areas, none when the seat sold nothing; in CNS a pharmacy's boxes include its share of its area's Office of that product, by its own sales of it, on this page only; reps read their own customers, the board's readers their scope, a test persona nothing",
+  "PHOENIX CRM: Potential vs sales (owner, 17 Dec 2026) — a customer's prescriptions a month of a product are its target in boxes, against what his linked pharmacies bought in the published closing; a shared pharmacy is split by prescriptions and a shared code is one shop; EP-PHS counts only with its brick and El Qema never; a pharmacy with no code is never 'did not buy' and an unpublished month has no figure; the contribution is the share of the rep's seat sales in its own areas, none when the seat sold nothing; in CNS a switch (off by default: the pharmacy's own invoiced rows) adds its share of its area's Office of that product, by its own sales of it, on this page only, and the Office is not read while it is off; reps read their own customers, the board's readers their scope, a test persona nothing",
   runPhoenixCrmPotentialSalesTests,
 );
 
