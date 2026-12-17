@@ -8,7 +8,8 @@
 // seat's page; the one action here is a WhatsApp message a person reads and sends.
 //
 // Built from the recruitment kit: a table on a desktop, cards on a phone, square, and no sideways
-// scroll. The table needs the width, so it starts at `lg`, not at `md`.
+// scroll. The table switches on its OWN width (48rem, `@3xl`), never the window's: with the sidebar open a
+// 1024px window leaves it about 730px, where five columns would break words.
 
 import { useState } from "react";
 import { BellRing, CheckCircle2, FolderCheck, Mail, MailCheck, Phone, SearchX } from "lucide-react";
@@ -384,7 +385,9 @@ export function HiringDocsTrackerView({ offersSent, people, todayKey }: { offers
           />
         ) : (
           <>
-            <table className="hidden w-full table-fixed lg:table">
+            <div className="@container">
+            <div className="hidden @3xl:block">
+            <table className="w-full table-fixed">
               <colgroup>
                 <col className="w-[25%]" />
                 <col className="w-[19%]" />
@@ -423,8 +426,9 @@ export function HiringDocsTrackerView({ offersSent, people, todayKey }: { offers
                 ))}
               </tbody>
             </table>
+            </div>
 
-            <ul className="divide-y divide-slate-200 lg:hidden">
+            <ul className="divide-y divide-slate-200 @3xl:hidden">
               {rows.map((person) => (
                 <li className="space-y-3 break-words px-4 py-4" key={person.key}>
                   <div>
@@ -452,6 +456,7 @@ export function HiringDocsTrackerView({ offersSent, people, todayKey }: { offers
               ))}
             </ul>
 
+            </div>
             {matches.length > rows.length ? (
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3">
                 <p className="text-xs font-semibold tabular-nums text-slate-500">

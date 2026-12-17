@@ -18,7 +18,6 @@ import { canonicalHrIdKey } from "@/lib/hr-id";
 import { joiningDayKey } from "@/lib/hr/talent-acquisition-logic";
 import { offerLetterLapsed } from "@/lib/offers/dates";
 import { JOINING_DOCUMENT_LABELS, JOINING_FORM_DOCUMENTS } from "@/lib/offers/joining-form";
-import { candidateGreetingName } from "@/lib/recruitment/candidate-greeting";
 
 /**
  * The tracker starts with the offers sent in December 2026 (owner, 17 Dec 2026: "show only for her
@@ -94,6 +93,8 @@ export type TrackerOfferRow = {
   candidate_name: string | null;
   employee_hr_id: string | null;
   id: string;
+  /** How the letter addresses them ("Dr Mahmoud"); blank on older letters. */
+  salutation_name: string | null;
   sent_at: string | null;
   start_date: string | null;
   status: string | null;
@@ -150,6 +151,8 @@ export type TrackerPerson = {
   offersSent: number;
   /** Null when no paper is being collected: no answer yet, or the offer is closed. */
   papers: TrackerPaper[] | null;
+  /** How their offer letter addressed them, which the reminder repeats. */
+  salutation: string | null;
   /** The day the candidate gave for the missing papers, before the hire. */
   postponedUntil: string | null;
   sentAt: string | null;
@@ -302,6 +305,7 @@ export function buildTrackerPeople(reads: TrackerReads): TrackerPerson[] {
       name: employee?.displayName || tidyAllCapitalsName(String(offer.candidate_name ?? "").trim()) || "No name on the offer",
       offersSent: group.length,
       papers,
+      salutation: offer.salutation_name?.trim() || null,
       postponedUntil: stage === "pending_documents" ? (pending?.postponedUntil ?? null) : null,
       sentAt: offer.sent_at,
       signed: stage === "hired" ? { received: reads.signedIn.get(employeeKey) ?? 0, total: reads.signedTotal } : null,
@@ -357,13 +361,25 @@ export function trackerDay(key: string | null): string | null {
 }
 
 /**
+ * A name typed all in capitals or all in small letters ("OMAR ANWAR", "mina shehata") is greeted with
+ * capitals on each word; a name typed with care ("Dr Mahmoud", "McAdam") is left exactly as typed.
+ */
+export function politeName(name: string): string {
+  const trimmed = name.trim().replace(/\s+/gu, " ");
+  if (trimmed !== trimmed.toUpperCase() && trimmed !== trimmed.toLowerCase()) return trimmed;
+  return trimmed.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_match, lead: string, letter: string) => lead + letter.toUpperCase());
+}
+
+/**
  * The reminder, written so it never has to be typed. A prepared WhatsApp chat that a person reads and
  * sends, never a send. Null when nothing is owed, so nobody is chased for a paper already in.
  */
-export function trackerReminder(person: Pick<TrackerPerson, "name" | "papers" | "postponedUntil" | "stage">, companyName: string): string | null {
+export function trackerReminder(person: Pick<TrackerPerson, "name" | "papers" | "postponedUntil" | "salutation" | "stage">, companyName: string): string | null {
   const owed = person.papers ? papersOwed(person.papers) : [];
   if (owed.length === 0) return null;
-  const name = candidateGreetingName(person.name);
+  // The name the offer letter used, else the person's own. The offers code greets on its own terms and
+  // borrows nothing from recruitment (tests/offer-bridge.test.ts).
+  const name = politeName(person.salutation || person.name);
   const beforeHire = person.stage === "pending_documents";
   const holding = beforeHire ? owed.filter((paper) => paper.holdsHire) : owed;
   const listed = holding.length > 0 ? holding : owed;

@@ -9,6 +9,7 @@ import {
   papersOwed,
   trackerDay,
   trackerGaps,
+  politeName,
   trackerReminder,
   trackedOffers,
   type TrackerEmployee,
@@ -38,6 +39,7 @@ function offer(over: Partial<TrackerOfferRow>): TrackerOfferRow {
     candidate_name: `Person ${nextId}`,
     employee_hr_id: null,
     id: `offer-${nextId}`,
+    salutation_name: null,
     sent_at: `2026-12-${String((nextId % 9) + 1).padStart(2, "0")}T09:00:00Z`,
     start_date: "20 December 2026",
     status: "accepted",
@@ -225,6 +227,13 @@ export function runHiringDocsTrackerTests() {
   assert.match(trackerReminder(people[2], "The Company") ?? "", /bring them to HR/);
   assert.equal(trackerReminder(record(everything), "The Company"), null, "nobody is chased once everything is in");
   assert.equal(trackerReminder(people[1], "The Company"), null, "nor before they have answered");
+  const greeted = buildTrackerPeople(read({ offers: [offer({ candidate_name: "Mahmoud Ali Fouda", salutation_name: " Dr Mahmoud " })] }))[0];
+  assert.equal(greeted.salutation, "Dr Mahmoud", "the row carries how the offer letter addressed them");
+  assert.match(trackerReminder({ ...people[0], salutation: "Dr Mahmoud" }, "The Company") ?? "", /^Hello Dr Mahmoud,/, "the reminder greets them as their offer letter did");
+  assert.match(heldMessage, /^Hello Held Person,/, "and by their own name when the letter named nobody");
+  assert.match(trackerReminder({ ...people[0], salutation: "OMAR ANWAR" }, "The Company") ?? "", /^Hello Omar Anwar,/, "a name typed in capitals is greeted politely");
+  assert.equal(politeName("mina  shehata"), "Mina Shehata");
+  assert.equal(politeName("Dr McAdam"), "Dr McAdam", "a name typed with care is left as typed");
 
   // ── 9. Status only: no pay, no file, and a failed read is never a list of missing papers ───
   const loader = stripComments(readFileSync("src/lib/offers/hiring-docs-tracker.ts", "utf8"));

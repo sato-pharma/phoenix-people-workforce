@@ -23,12 +23,11 @@ import {
   type TrackerPending,
   type TrackerPerson,
 } from "@/lib/offers/hiring-docs-tracker-logic";
-import { fetchRowsInBatches } from "@/lib/recruitment/db-batch";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 const OFFER_COLUMNS =
-  "id,candidate_name,candidate_email,title,territory,start_date,status,sent_at,valid_until,employee_hr_id";
+  "id,candidate_name,candidate_email,salutation_name,title,territory,start_date,status,sent_at,valid_until,employee_hr_id";
 
 type EmployeeDbRow = {
   employment_status: string | null;
@@ -52,6 +51,23 @@ type PendingDbRow = {
 type DefinitionDbRow = { document_group: string | null; id: string; joining_form_upload: string | null };
 
 export type HiringDocsTracker = { offersSent: number; people: TrackerPerson[]; todayKey: string };
+
+/**
+ * Rows for a long id list, 100 ids a request, so the filter never outgrows the request headers. The first
+ * failed batch throws. A local loop: the offers code imports nothing from recruitment (tests/offer-bridge.test.ts).
+ */
+async function fetchRowsInBatches<Row>(
+  ids: readonly string[],
+  fetchBatch: (batch: string[]) => PromiseLike<{ data: unknown[] | null; error: { message?: string } | null }>,
+): Promise<Row[]> {
+  const rows: Row[] = [];
+  for (let index = 0; index < ids.length; index += 100) {
+    const { data, error } = await fetchBatch(ids.slice(index, index + 100));
+    if (error) throw new Error(error.message ?? "A Hiring Docs Tracker read failed.");
+    rows.push(...((data ?? []) as Row[]));
+  }
+  return rows;
+}
 
 function keyOf(hrId: string | null | undefined): string {
   return canonicalHrIdKey(hrId) ?? "";
