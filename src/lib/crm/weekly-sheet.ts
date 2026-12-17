@@ -3,6 +3,8 @@ import { accountDoctorDepth, type AccountDoctorDepth } from "@/lib/crm/account-d
 import { isCallRateWorkingDay } from "@/lib/crm/call-rate";
 import { loadCallRateHolidays } from "@/lib/crm/call-rate-holidays";
 import { addDaysIso } from "@/lib/crm/dates";
+import { loadPmOnlyRepKeys } from "@/lib/crm/pm-only-reps";
+import { normalizeHrIdForAccess } from "@/lib/hr-id";
 import { fieldWeekStart } from "@/lib/phoenix-crm/calendar";
 import { fraudScanWindow } from "@/lib/phoenix-crm/fraud-scan-rules";
 import { pharmacyNameKey, pharmacyNamesOnVisit, visitCountBucketForListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
@@ -52,6 +54,8 @@ export type WeeklySheetRep = {
   pmTarget: number;
   am: number;
   amTarget: number;
+  /** Everyone on the seat works afternoons only: no morning target, and AM is graded on nothing. */
+  amNotAsked?: boolean;
   pharmacies: number;
   /** Visits to a customer nobody has validated yet — real work, counted in none of the figures. */
   waiting: number;
@@ -172,7 +176,8 @@ export async function loadWeeklySheet(viewer: PhoenixCrmViewer, anyDay: string |
     loadSeatLeaveDays(seats, { from: window.from, to: window.to }),
   ]);
   const amRows = rows.filter((row) => row.customer_validated === true && visitCountBucketForListType(row.list_type) === "AM" && row.customer_id);
-  const [details, customerNames, names] = await Promise.all([
+  const [pmOnly, details, customerNames, names] = await Promise.all([
+    loadPmOnlyRepKeys(),
     readDetailComments(amRows.map((row) => String(row.id))),
     readCustomerNames([...new Set(amRows.map((row) => String(row.customer_id)))]),
     loadPeopleNames([...seats.flatMap((seat) => seatOccupants(seat)), ...seats.map((seat) => districtSeatOf(viewer, seat)?.occupantHrId ?? null)]),
@@ -225,11 +230,13 @@ export async function loadWeeklySheet(viewer: PhoenixCrmViewer, anyDay: string |
       .sort((left, right) => left.name.localeCompare(right.name));
     const people = seatOccupants(seat);
     const vacant = people.length === 0;
+    const amNotAsked = !vacant && people.every((hrId) => pmOnly.has(normalizeHrIdForAccess(hrId) ?? ""));
     const rep: WeeklySheetRep = {
       accounts,
       accountsMet: accounts.filter((account) => account.depth.met).length,
       am,
-      amTarget: vacant ? 0 : targets.am,
+      amTarget: vacant || amNotAsked ? 0 : targets.am,
+      ...(amNotAsked ? { amNotAsked } : {}),
       leaveDays,
       person: people.length ? people.map((hrId) => nameOf(names, hrId)).join(" · ") : "Seat is vacant",
       pharmacies: [...pharmaciesByDay.values()].reduce((sum, set) => sum + set.size, 0),

@@ -216,6 +216,11 @@ export type TerritoryFacts = {
   /** Working days in the rolling window that have finished. Zero disables both rate kinds. */
   windowWorkingDays: number;
   windowAmVisits: number;
+  /**
+   * Contracted for afternoons only (owner, 2026-12-17): no morning rate is owed, so "below the AM rate"
+   * is never said of this territory. Every other rung judges it as before.
+   */
+  amNotAsked?: boolean;
   windowPmVisits: number;
   /**
    * Visits on `lastFinishedWorkingDay`, AM and PM together — this one kind only asks "anything?".
@@ -386,7 +391,7 @@ export function judgeTerritory(facts: TerritoryFacts, rules: ExceptionRules): Te
       return of("below_pm_rate", `${oneDecimal(pm)} a day against ${rules.callRatePmTarget}`);
     }
     const am = rate(facts.windowAmVisits, owedDays);
-    if (am < rules.callRateAmTarget) {
+    if (!facts.amNotAsked && am < rules.callRateAmTarget) {
       return of("below_am_rate", `${oneDecimal(am)} a day against ${rules.callRateAmTarget}`);
     }
   }

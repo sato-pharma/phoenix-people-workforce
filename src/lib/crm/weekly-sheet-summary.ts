@@ -17,6 +17,7 @@
 
 import { DOCTOR_FAMILY_LABEL, DOCTORS_PER_SPECIALITY, type AccountDoctorDepth } from "@/lib/crm/account-doctor-notes";
 import { addDaysIso } from "@/lib/crm/dates";
+import { AM_NOT_ASKED } from "@/lib/crm/pm-only-rep";
 import {
   AM_PER_WORKING_DAY,
   PM_PER_WORKING_DAY,
@@ -86,7 +87,7 @@ export function weeklySheetNav(sheet: Pick<WeeklySheet, "cairoToday" | "weekStar
 
 // ── One figure against its target ────────────────────────────────────────────────────────────────
 
-const WEEKLY_SHEET_VERDICTS = ["Met", "Below", "So far", "Not started", "No working day", "Seat is vacant"] as const;
+const WEEKLY_SHEET_VERDICTS = ["Met", "Below", "So far", "Not started", "No working day", "Not asked", "Seat is vacant"] as const;
 export type WeeklySheetVerdict = (typeof WEEKLY_SHEET_VERDICTS)[number];
 
 /**
@@ -108,6 +109,7 @@ export const WEEKLY_SHEET_VERDICT_TONE: Record<WeeklySheetVerdict, string> = {
   Below: "border-amber-300 bg-amber-50 text-amber-800",
   Met: "border-emerald-300 bg-emerald-50 text-emerald-800",
   "No working day": "border-slate-200 bg-slate-50 text-slate-600",
+  "Not asked": "border-slate-200 bg-slate-50 text-slate-600",
   "Not started": "border-slate-200 bg-slate-50 text-slate-600",
   "Seat is vacant": "border-slate-200 bg-slate-50 text-slate-500",
   "So far": "border-slate-300 bg-white text-slate-700",
@@ -124,9 +126,10 @@ export function weeklySheetGapWords(value: number, target: number, verdict: Week
 
 export type WeeklySheetRepVerdicts = { pm: WeeklySheetVerdict; am: WeeklySheetVerdict };
 
-export function weeklySheetRepVerdicts(rep: Pick<WeeklySheetRep, "am" | "amTarget" | "pm" | "pmTarget" | "vacant">, position: WeeklySheetPosition): WeeklySheetRepVerdicts {
+/** AM is graded on nothing for a rep contracted for afternoons only (owner, 2026-12-17): "Not asked". */
+export function weeklySheetRepVerdicts(rep: Pick<WeeklySheetRep, "am" | "amNotAsked" | "amTarget" | "pm" | "pmTarget" | "vacant">, position: WeeklySheetPosition): WeeklySheetRepVerdicts {
   return {
-    am: weeklySheetVerdict(rep.am, rep.amTarget, rep.vacant, position),
+    am: rep.amNotAsked && !rep.vacant ? AM_NOT_ASKED : weeklySheetVerdict(rep.am, rep.amTarget, rep.vacant, position),
     pm: weeklySheetVerdict(rep.pm, rep.pmTarget, rep.vacant, position),
   };
 }
@@ -219,7 +222,9 @@ export type WeeklySheetTotals = {
   /** Measured reps by their PM verdict, and by their AM verdict. */
   pmByVerdict: Record<WeeklySheetVerdict, number>;
   amByVerdict: Record<WeeklySheetVerdict, number>;
-  /** Measured reps who met both targets. */
+  /** Measured reps who are asked for morning visits: what the AM verdicts are out of. */
+  amMeasured: number;
+  /** Measured reps who met every target asked of them — both, or PM alone for a rep on afternoons only. */
   bothMet: number;
   pharmacies: number;
   waiting: number;
@@ -240,6 +245,7 @@ export function weeklySheetTotals(reps: readonly WeeklySheetRep[], position: Wee
     accounts: 0,
     am: 0,
     amByVerdict: emptyVerdicts(),
+    amMeasured: 0,
     amTarget: 0,
     bothMet: 0,
     byAccountState: { met: 0, no_doctors: 0, short: 0 },
@@ -257,7 +263,8 @@ export function weeklySheetTotals(reps: readonly WeeklySheetRep[], position: Wee
   };
   for (const rep of reps) {
     totals.pm += rep.pm;
-    totals.am += rep.am;
+    // The AM total is read against the AM target, so a rep with no morning target is in neither.
+    if (!rep.amNotAsked) totals.am += rep.am;
     totals.pmTarget += rep.pmTarget;
     totals.amTarget += rep.amTarget;
     totals.pharmacies += rep.pharmacies;
@@ -280,7 +287,8 @@ export function weeklySheetTotals(reps: readonly WeeklySheetRep[], position: Wee
     const verdicts = weeklySheetRepVerdicts(rep, position);
     totals.pmByVerdict[verdicts.pm] += 1;
     totals.amByVerdict[verdicts.am] += 1;
-    if (verdicts.pm === "Met" && verdicts.am === "Met") totals.bothMet += 1;
+    if (!rep.amNotAsked) totals.amMeasured += 1;
+    if (verdicts.pm === "Met" && (verdicts.am === "Met" || rep.amNotAsked)) totals.bothMet += 1;
   }
   return totals;
 }

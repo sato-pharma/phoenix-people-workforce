@@ -1204,7 +1204,9 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   both old values, with `x-phoenix-actor-login-id` and `x-phoenix-actor-hr-id` set to B-10. Never
   `upsertEmployee`, which rewrites the whole row.
 - **What it changes:** the deductions engine (half days and the Field Day Review) stops asking for the half the
-  contract excludes. It changes no pay, payment mode or leave balance, and the CRM KPI standards do not read it.
+  contract excludes. With `pm_only`, every board that holds a rep to 2 morning visits a day stops asking too, and
+  reads "Not asked" (17 Dec 2026, `.claude/rules/crm-kpis.md`). It changes no pay, payment mode or leave balance,
+  and Phoenix Ranks does not read it.
 - **Look first:** `deductions_candidates` and `daily_deductions_lines` for that person, because a deduction already
   raised for the excluded half is the owner's to decide.
 - **Proof:** the row re-read, and the newest `employee_change_log` row: B-10, `contract_type` and `work_half`.
