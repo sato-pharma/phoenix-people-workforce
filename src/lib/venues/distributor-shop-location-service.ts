@@ -19,6 +19,7 @@ import { pharmacyCodeKey, type PharmacyCodeDistributor } from "@/lib/phoenix-crm
 import { todayInCairo } from "@/lib/date-only";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { SheetPharmacy } from "@/lib/venues/distributor-address-pin";
+import { codesPlacedByAPerson } from "@/lib/venues/pharmacy-location-on-file";
 import {
   FREE_LOOKUPS_A_MONTH,
   SHOP_POINT_MAX_DAYS,
@@ -291,19 +292,63 @@ async function keep(shop: Shop, decision: ShopLocationDecision): Promise<void> {
 }
 
 /**
+ * The places whose EVERY shop a person already stood at, by its code: a verified Direct Orders venue, a validated
+ * Marketing pharmacy or a rep's Phoenix CRM pharmacy (`codesPlacedByAPerson`, which asks Google nothing). A place
+ * that also holds a shop nobody stood at is still Google's to place. A read that fails hands nothing over.
+ */
+async function placesAPersonPlaced(placeIds: readonly string[]): Promise<Set<string>> {
+  const handedOver = new Set<string>();
+  if (placeIds.length === 0) return handedOver;
+  try {
+    const { data, error } = await getSupabaseAdmin().from(TABLE).select("book, customer_code, google_place_id").eq("verdict", "located").in("google_place_id", [...placeIds]);
+    if (error) throw error;
+    const rows = ((data ?? []) as Row[]).map((row) => ({ code: { distributor: String(row.book) as PharmacyCodeDistributor, key: pharmacyCodeKey(String(row.customer_code)) }, placeId: String(row.google_place_id) }));
+    const placed = await codesPlacedByAPerson(rows.map((row) => row.code));
+    for (const placeId of placeIds) {
+      const shops = rows.filter((row) => row.placeId === placeId);
+      if (shops.length > 0 && shops.every((row) => placed.has(row.code))) handedOver.add(placeId);
+    }
+  } catch (error) {
+    logError("Which distributor shops a person placed could not be read", { error, labels: { event: "distributor_shop_location_placed_read_failed" } });
+  }
+  return handedOver;
+}
+
+/**
  * Reads the points about to be 30 days old again, oldest first. A listing Google no longer holds takes its rows
  * with it, so the shop is searched afresh; a question that failed leaves them for the next hour.
+ *
+ * 🔴 A SHOP A PERSON STOOD AT IS NEVER READ AGAIN (owner, 17 Dec 2026: "save the pin the pharmacy will not change
+ * its location", then "Rep's GPS becomes the pin"). Google lets an app keep its point 30 days only, so the pin that
+ * is kept for good is the person's own, and Google's point is deleted, its row marked `placed_by_a_person`.
  */
-export async function refreshDistributorShopLocations(options: { limit: number; lookups?: ShopLookups; now?: Date }): Promise<{ gone: number; refreshed: number }> {
+export async function refreshDistributorShopLocations(options: { limit: number; lookups?: ShopLookups; now?: Date }): Promise<{ gone: number; handedOver: number; refreshed: number }> {
   const lookups = options.lookups ?? googleShopLookups;
   const now = options.now ?? new Date();
   const supabase = getSupabaseAdmin();
   const before = new Date(now.getTime() - SHOP_POINT_REFRESH_DAYS * DAY_MS).toISOString();
   const due = await supabase.from(TABLE).select("google_place_id").eq("verdict", "located").lt("located_at", before).order("located_at", { ascending: true }).limit(options.limit);
   if (due.error) throw due.error;
-  const result = { gone: 0, refreshed: 0 };
+  const result = { gone: 0, handedOver: 0, refreshed: 0 };
+  const placeIds = [...new Set(((due.data ?? []) as Row[]).map((row) => String(row.google_place_id)))];
+  const handedOver = await placesAPersonPlaced(placeIds);
   // One read serves every row of a place: the same shop often stands in both books.
-  for (const placeId of new Set(((due.data ?? []) as Row[]).map((row) => String(row.google_place_id)))) {
+  for (const placeId of placeIds) {
+    if (handedOver.has(placeId)) {
+      // 🔴 A rep stood at this pharmacy: his pin is Phoenix's own and is kept for good, so Google is never asked
+      // about it again and its point is deleted, as Google's 30 days require (owner, 17 Dec 2026).
+      const write = await supabase
+        .from(TABLE)
+        .update({ google_place_id: null, latitude: null, located_at: null, longitude: null, verdict: "placed_by_a_person" })
+        .eq("google_place_id", placeId)
+        .eq("verdict", "located");
+      if (write.error) {
+        logError("A distributor shop a rep placed could not drop Google's point", { context: { placeId }, error: write.error, labels: { event: "distributor_shop_location_hand_over_failed" } });
+        continue;
+      }
+      result.handedOver += 1;
+      continue;
+    }
     if (!(await takeFree("point", now))) break;
     const answer = await lookups.point(placeId);
     if (answer.status === "failed") continue;

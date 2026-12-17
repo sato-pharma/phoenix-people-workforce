@@ -62122,7 +62122,7 @@ CREATE TABLE public.distributor_shop_locations (
     CONSTRAINT distributor_shop_locations_book_check CHECK ((book = ANY (ARRAY['pharma_overseas'::text, 'ibn_sina'::text]))),
     CONSTRAINT distributor_shop_locations_code_key_check CHECK (((char_length(code_key) >= 1) AND (char_length(code_key) <= 60))),
     CONSTRAINT distributor_shop_locations_point_check CHECK ((((verdict = 'located'::text) AND (google_place_id IS NOT NULL) AND (latitude IS NOT NULL) AND ((latitude >= ('-90'::integer)::double precision) AND (latitude <= (90)::double precision)) AND (longitude IS NOT NULL) AND ((longitude >= ('-180'::integer)::double precision) AND (longitude <= (180)::double precision)) AND (located_at IS NOT NULL)) OR ((verdict <> 'located'::text) AND (google_place_id IS NULL) AND (latitude IS NULL) AND (longitude IS NULL) AND (located_at IS NULL)))),
-    CONSTRAINT distributor_shop_locations_verdict_check CHECK ((verdict = ANY (ARRAY['located'::text, 'not_one_shop'::text, 'closed'::text, 'address_not_found'::text, 'not_a_shop'::text, 'another_name'::text, 'two_of_that_name'::text, 'far_from_brick'::text])))
+    CONSTRAINT distributor_shop_locations_verdict_check CHECK ((verdict = ANY (ARRAY['located'::text, 'not_one_shop'::text, 'closed'::text, 'address_not_found'::text, 'not_a_shop'::text, 'another_name'::text, 'two_of_that_name'::text, 'far_from_brick'::text, 'placed_by_a_person'::text])))
 );
 
 ALTER TABLE public.distributor_shop_locations OWNER TO postgres;
