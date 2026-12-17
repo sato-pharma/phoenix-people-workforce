@@ -18,7 +18,8 @@ import {
   uploadHiringDocumentFile,
 } from "@/lib/hiring-documents/file-storage";
 import { readAndApplyHiringDocuments } from "@/lib/hiring-documents/document-reader";
-import { attachHiringDocumentFiles } from "@/lib/hiring-documents/service";
+import { attachHiringDocumentFiles, updateHiringDocumentStatus } from "@/lib/hiring-documents/service";
+import { canonicalHrIdForDisplay } from "@/lib/hr-id";
 import { joiningFormMailboxAddress } from "@/lib/new-hire-mailbox/address";
 import { openAndAnnounceNewHireMailboxes } from "@/lib/new-hire-mailbox/notify";
 import { logError, logInfo } from "@/lib/observability/log";
@@ -34,12 +35,16 @@ import {
   JOINING_FORM_DOCUMENTS,
   JOINING_FORM_GOVERNORATES,
   JOINING_FORM_STATE_MESSAGE,
+  JOINING_WORK_RECORD_FIELD,
   addCalendarDays,
+  documentsHoldingHire,
   isJoiningDocumentField,
   joiningHireDateAfterDocuments,
   missingRequiredDocuments,
   validateJoiningDocument,
   validateJoiningPostponement,
+  validateWorkRecordDate,
+  workRecordDateWindow,
   joiningFormPaymentMode,
   joiningFormState,
   offerRequiresSeat,
@@ -53,6 +58,7 @@ import {
   type JoiningFormPhotoField,
   type JoiningFormState,
   type JoiningFormUploadField,
+  type WorkRecordDateWindow,
 } from "@/lib/offers/joining-form";
 import {
   claimOfferForJoiningForm,
@@ -148,6 +154,16 @@ export type JoiningFormView =
       };
       /** The hiring documents already uploaded from this link (owner, 2026-12-09), so a reload keeps them. */
       documents: { uploaded: JoiningUploadedDocument[] };
+      /** The days he may choose to upload his work record on (owner, 2026-12-17), or null when there are none. */
+      workRecordWindow: WorkRecordDateWindow | null;
+    }
+  | {
+      /** Hired on a day he gave for his work record: the link takes that one document, nothing else (owner, 2026-12-17). */
+      kind: "work_record";
+      dueDate: string;
+      jobTitle: string;
+      reference: string;
+      salutationName: string;
     }
   | {
       /** Submitted with a required hiring document missing: the page lists what is left (owner, 2026-12-09). */
@@ -160,6 +176,9 @@ export type JoiningFormView =
       reference: string;
       salutationName: string;
       uploaded: JoiningUploadedDocument[];
+      /** The day he gave for his work record at Submit, while it can still be kept. */
+      workRecordDate: string | null;
+      workRecordWindow: WorkRecordDateWindow | null;
     };
 
 export type JoiningUploadedDocument = { field: JoiningDocumentField; fileName: string };
@@ -305,7 +324,7 @@ async function takenCompanyAddresses(): Promise<Set<string>> {
 
 /** A joining form submitted with a required hiring document missing (`offer_joining_pending`). */
 type PendingJoining = {
-  answers: JoiningFormClean;
+  answers: JoiningFormClean & { workRecordDate?: string | null };
   completedAt: string | null;
   postponeDays: number;
   postponedUntil: string;
@@ -357,7 +376,7 @@ async function readPendingJoining(offerId: string): Promise<PendingJoining | nul
     .maybeSingle();
   if (error) throw new Error(`The pending joining form could not be read: ${error.message}`);
   if (!data) return null;
-  const row = data as { answers: JoiningFormClean; completed_at: string | null; postpone_days: number; postponed_until: string };
+  const row = data as { answers: PendingJoining["answers"]; completed_at: string | null; postpone_days: number; postponed_until: string };
   return {
     answers: row.answers,
     completedAt: row.completed_at,
@@ -402,6 +421,60 @@ function uploadedDocuments(staged: StagedDocument[]): JoiningUploadedDocument[] 
     .filter((doc): doc is StagedDocument & { field: JoiningDocumentField } => isJoiningDocumentField(doc.field))
     .sort((a, b) => order.indexOf(a.field) - order.indexOf(b.field))
     .map((doc) => ({ field: doc.field, fileName: doc.fileName }));
+}
+
+/**
+ * The work record a joiner was hired without (owner, 2026-12-17): the slot is marked missing WITH a
+ * deadline on Hiring Documents, which is the one place the day is kept. HR moving the deadline moves
+ * it for him too, and HR receiving the paper closes the link. Null when nothing is owed; a failed read
+ * throws, because "nothing owed" would tell him he is finished.
+ */
+async function readOwedWorkRecord(employeeHrId: string): Promise<{ documentId: string; dueDate: string } | null> {
+  const hrId = canonicalHrIdForDisplay(employeeHrId);
+  const documentId = await readWorkRecordSlot();
+  if (!hrId || !documentId) return null;
+  const { data, error } = await getSupabaseAdmin()
+    .from("hiring_document_statuses")
+    .select("due_date,status")
+    .eq("employee_hr_id", hrId)
+    .eq("document_id", documentId)
+    .maybeSingle();
+  if (error) throw new Error(`The work record's status could not be read: ${error.message}`);
+  const row = data as { due_date: string | null; status: string } | null;
+  return row?.status === "missing" && row.due_date ? { documentId, dueDate: String(row.due_date).slice(0, 10) } : null;
+}
+
+/** The Hiring Documents slot the work record is filed in, by its mark and never by its admin-editable name. */
+async function readWorkRecordSlot(): Promise<string | null> {
+  const mark = JOINING_FORM_DOCUMENTS.find((doc) => doc.field === JOINING_WORK_RECORD_FIELD)?.slot ?? "";
+  const { data, error } = await getSupabaseAdmin()
+    .from("hiring_document_definitions")
+    .select("id")
+    .eq("joining_form_upload", mark)
+    .eq("is_active", true)
+    .maybeSingle();
+  if (error) throw new Error(`The work record's slot could not be read: ${error.message}`);
+  return String((data as { id?: string } | null)?.id ?? "").trim() || null;
+}
+
+/** Put the day he gave on his Hiring Documents. Runs after the record exists, so it never throws. */
+async function recordWorkRecordDeadline(hrId: string, dueDate: string): Promise<boolean> {
+  try {
+    const documentId = await readWorkRecordSlot();
+    if (!documentId) throw new Error("No active Hiring Documents slot is marked for the joining form's work record.");
+    await updateHiringDocumentStatus(
+      { ...systemAccessContext, loginId: "joining-form" },
+      { documentId, dueDate, employeeHrId: hrId, status: "missing" },
+    );
+    return true;
+  } catch (error) {
+    logError("The joining form created the record but could not set the work record's deadline", {
+      context: { dueDate, hrId },
+      error: error instanceof Error ? error : new Error(String(error)),
+      labels: { event: "offer_joining_form_work_record_deadline_failed" },
+    });
+    return false;
+  }
 }
 
 function extensionFor(contentType: string): string {
@@ -507,17 +580,35 @@ export async function loadJoiningForm(token: string): Promise<JoiningFormView> {
   const { offer, pending, seat, state, vacancy } = loaded;
   if (state === "awaiting_documents" && pending) {
     const staged = await readStagedDocuments(offer.id);
+    const awaitingDraft = buildOfferHireDraft({ offer, vacancy });
+    const today = todayInCairo();
+    // Hired today, were he to finish now, or on the letter's start date when that is later.
+    const workRecordWindow = workRecordDateWindow(awaitingDraft.hireDate ? joiningHireDateAfterDocuments(awaitingDraft.hireDate, today) : null, today);
     return {
       candidateName: offer.candidateName,
       gender: pending.answers.gender,
-      jobTitle: buildOfferHireDraft({ offer, vacancy }).jobTitle,
+      jobTitle: awaitingDraft.jobTitle,
       kind: "documents",
       missing: missingRequiredDocuments(pending.answers.gender, staged.map((doc) => doc.field)),
       postponedUntil: pending.postponedUntil,
       reference: offer.reference,
       salutationName: offer.salutationName || offer.candidateName,
       uploaded: uploadedDocuments(staged),
+      workRecordDate: validateWorkRecordDate(pending.answers.workRecordDate, workRecordWindow).date,
+      workRecordWindow,
     };
+  }
+  if (state === "submitted" && offer.employeeHrId) {
+    const owed = await readOwedWorkRecord(offer.employeeHrId);
+    if (owed) {
+      return {
+        dueDate: owed.dueDate,
+        jobTitle: offer.title,
+        kind: "work_record",
+        reference: offer.reference,
+        salutationName: offer.salutationName || offer.candidateName,
+      };
+    }
   }
   if (state !== "open") return { ...JOINING_FORM_STATE_MESSAGE[state], kind: "closed", state };
 
@@ -599,11 +690,12 @@ export async function loadJoiningForm(token: string): Promise<JoiningFormView> {
       : null,
     residence: { areaOptions, cityByArea, defaultCity },
     documents: { uploaded: uploadedDocuments(staged) },
+    workRecordWindow: workRecordDateWindow(draft.hireDate, todayInCairo()),
   };
 }
 
 export type JoiningFormSubmitResult =
-  | { ok: true; hrId: string; offerId: string; pending?: undefined; satoEmail: string | null; satoEmailReason: string | null }
+  | { ok: true; hrId: string; offerId: string; pending?: undefined; satoEmail: string | null; satoEmailReason: string | null; workRecordDue: string | null }
   /** Accepted with a required hiring document missing: no record until it arrives (owner, 2026-12-09). */
   | { missing: JoiningDocumentField[]; ok: true; offerId: string; pending: true; postponedUntil: string }
   | { errors: Partial<Record<JoiningFormField | JoiningFormUploadField, string>>; ok: false; status: 400 }
@@ -846,15 +938,22 @@ export async function submitJoiningForm(
     });
     return { message: "We could not complete your joining form right now. Please try again in a few minutes.", ok: false, status: 500 };
   }
-  const missing = missingRequiredDocuments(value?.gender ?? null, staged.map((doc) => doc.field));
+  const draft = buildOfferHireDraft({ offer, vacancy });
+  const absent = missingRequiredDocuments(value?.gender ?? null, staged.map((doc) => doc.field));
+  // The work record alone may be given a day instead (owner, 2026-12-17): up to 15 days after the hiring
+  // date, and it then no longer holds the hire. Every other missing document still does.
+  const workRecord: { date: string | null; error?: string } = absent.includes(JOINING_WORK_RECORD_FIELD)
+    ? validateWorkRecordDate(answers.workRecordDate, workRecordDateWindow(draft.hireDate, todayInCairo()))
+    : { date: null };
+  const missing = documentsHoldingHire(absent, workRecord.date);
   const postponement = validateJoiningPostponement(answers, missing.length);
-  if (!value || Object.keys(photoErrors).length > 0 || Object.keys(postponement.errors).length > 0) {
-    return { errors: { ...errors, ...photoErrors, ...postponement.errors }, ok: false, status: 400 };
+  if (!value || workRecord.error || Object.keys(photoErrors).length > 0 || Object.keys(postponement.errors).length > 0) {
+    const workRecordError = workRecord.error ? { workRecordDate: workRecord.error } : {};
+    return { errors: { ...errors, ...photoErrors, ...workRecordError, ...postponement.errors }, ok: false, status: 400 };
   }
   const idPhotos = { idBack: photos.idBack as JoiningFormPhoto, idFront: photos.idFront as JoiningFormPhoto };
   const facePhoto = photos.photo && photos.photo.bytes.length > 0 ? photos.photo : null;
 
-  const draft = buildOfferHireDraft({ offer, vacancy });
   if (!draft.hireDate) {
     await announceJoiningFormBlocked(offer, "the offer has no readable start date, so no record was made.");
     return { message: JOINING_FORM_STATE_MESSAGE.start_date_pending.body, ok: false, status: 409 };
@@ -880,10 +979,10 @@ export async function submitJoiningForm(
   // A required document is missing: the offer is accepted, NO record is made, and he is hired when the
   // last one arrives (owner, 2026-12-09: "he is not hired until he uploads those documents").
   if (missing.length > 0) {
-    return await postponeJoiningForm({ days: postponement.days ?? 0, draft, facePhoto, idPhotos, meta, missing, offer, value });
+    return await postponeJoiningForm({ days: postponement.days ?? 0, draft, facePhoto, idPhotos, meta, missing, offer, value, workRecordDate: workRecord.date });
   }
 
-  return await hireFromJoiningForm({ draft, facePhoto, hireDate: draft.hireDate, idPhotos, meta, offer, seat, staged, value });
+  return await hireFromJoiningForm({ draft, facePhoto, hireDate: draft.hireDate, idPhotos, meta, offer, seat, staged, value, workRecordDue: workRecord.date });
 }
 
 /**
@@ -901,8 +1000,10 @@ async function postponeJoiningForm(input: {
   missing: JoiningDocumentField[];
   offer: OfferRecord;
   value: JoiningFormClean;
+  /** The day he gave for his work record, kept so the documents page opens with it. */
+  workRecordDate: string | null;
 }): Promise<JoiningFormSubmitResult> {
-  const { days, draft, facePhoto, idPhotos, meta, missing, offer, value } = input;
+  const { days, draft, facePhoto, idPhotos, meta, missing, offer, value, workRecordDate } = input;
   const today = todayInCairo();
   const from = draft.hireDate && draft.hireDate > today ? draft.hireDate : today;
   const postponedUntil = addCalendarDays(from, days);
@@ -912,7 +1013,7 @@ async function postponeJoiningForm(input: {
     if (facePhoto) await stageJoiningFile(offer.id, "photo", { ...facePhoto, fileName: `photo.${extensionFor(facePhoto.contentType)}` });
     const { error } = await getSupabaseAdmin().from("offer_joining_pending").upsert(
       {
-        answers: value,
+        answers: { ...value, workRecordDate },
         completed_at: null,
         employee_hr_id: null,
         ip_hash: ipHash(meta.ip),
@@ -979,6 +1080,11 @@ export async function uploadJoiningDocument(
   const loaded = await loadOffer(token);
   if (!loaded) return { message: "This link is not valid any more. Please reply to the offer email.", ok: false, status: 404 };
   const { offer, pending, state } = loaded;
+  // Hired on a day he gave for his work record: the same link takes that one document (owner, 2026-12-17).
+  if (state === "submitted" && field === JOINING_WORK_RECORD_FIELD && offer.employeeHrId) {
+    const owed = await readOwedWorkRecord(offer.employeeHrId);
+    if (owed) return await fileOwedWorkRecord(offer.employeeHrId, owed.documentId, file);
+  }
   if (state !== "open" && state !== "awaiting_documents") {
     return { message: JOINING_FORM_STATE_MESSAGE[state].body, ok: false, status: 409 };
   }
@@ -1012,6 +1118,34 @@ export async function uploadJoiningDocument(
   return { field, fileName, missing, ok: true };
 }
 
+/** The work record that came after the hire, filed straight into its slot, which ticks it and clears the deadline. */
+async function fileOwedWorkRecord(
+  hrId: string,
+  documentId: string,
+  file: { bytes: Buffer; contentType: string; fileName: string | null } | null,
+): Promise<JoiningDocumentUploadResult> {
+  const field = JOINING_WORK_RECORD_FIELD;
+  const problem = validateJoiningDocument(file ? { contentType: file.contentType, size: file.bytes.length } : null);
+  if (problem || !file) return { message: problem ?? "Please choose a file to upload.", ok: false, status: 400 };
+  const contentType = file.contentType.trim().toLowerCase();
+  const fileName = cleanFileName(file.fileName, contentType, field);
+  try {
+    await attachHiringDocumentFiles(
+      { ...systemAccessContext, loginId: "joining-form" },
+      { documentId, employeeHrId: hrId, mode: "upload", pages: [{ bytes: file.bytes, contentType, fileName }], uploadedByHrId: hrId },
+    );
+  } catch (error) {
+    logError("The joining form could not file a work record that came after the hire", {
+      context: { hrId },
+      error: error instanceof Error ? error : new Error(String(error)),
+      labels: { event: "offer_joining_form_late_work_record_failed" },
+    });
+    return { message: "We could not upload this file just now. Please try again.", ok: false, status: 500 };
+  }
+  await afterResponse("joining_form_document_reads", () => readAndApplyHiringDocuments(hrId, "joining-form"));
+  return { field, fileName, missing: [], ok: true };
+}
+
 /**
  * Finish — the hire of a joiner who postponed it, once the last required document is in (owner,
  * 2026-12-09). The same gates as Submit, in the same order: the offer's state, every required document
@@ -1022,6 +1156,7 @@ export async function uploadJoiningDocument(
 export async function completeJoiningDocuments(
   token: string,
   meta: { ip: string | null; userAgent: string | null },
+  choice: { workRecordDate?: unknown } = {},
 ): Promise<JoiningFormSubmitResult & { missing?: JoiningDocumentField[] }> {
   const loaded = await loadOffer(token);
   if (!loaded) return { message: "This link is not valid any more. Please reply to the offer email.", ok: false, status: 404 };
@@ -1043,7 +1178,15 @@ export async function completeJoiningDocuments(
   } catch {
     return { message: "We could not complete your joining form right now. Please try again in a few minutes.", ok: false, status: 500 };
   }
-  const missing = missingRequiredDocuments(value.gender, staged.map((doc) => doc.field));
+  const draft = buildOfferHireDraft({ offer, vacancy });
+  const absent = missingRequiredDocuments(value.gender, staged.map((doc) => doc.field));
+  // The work record alone may be given a day instead, counted from the day this hire will carry.
+  const today = todayInCairo();
+  const workRecord: { date: string | null; error?: string } = absent.includes(JOINING_WORK_RECORD_FIELD)
+    ? validateWorkRecordDate(choice.workRecordDate, workRecordDateWindow(draft.hireDate ? joiningHireDateAfterDocuments(draft.hireDate, today) : null, today))
+    : { date: null };
+  if (workRecord.error) return { message: workRecord.error, missing: absent, ok: false, status: 409 };
+  const missing = documentsHoldingHire(absent, workRecord.date);
   if (missing.length > 0) {
     return { message: "Some required hiring documents are still missing. Please upload them first.", missing, ok: false, status: 409 };
   }
@@ -1071,7 +1214,6 @@ export async function completeJoiningDocuments(
     return { message: `We could not complete your joining form right now. ${HR_WILL_CONTACT}`, ok: false, status: 500 };
   }
 
-  const draft = buildOfferHireDraft({ offer, vacancy });
   if (!draft.hireDate) {
     await announceJoiningFormBlocked(offer, "the offer has no readable start date, so no record was made.");
     return { message: JOINING_FORM_STATE_MESSAGE.start_date_pending.body, ok: false, status: 409 };
@@ -1105,6 +1247,7 @@ export async function completeJoiningDocuments(
     seat,
     staged,
     value,
+    workRecordDue: workRecord.date,
   });
   if (result.ok && !result.pending) {
     const { error } = await getSupabaseAdmin()
@@ -1204,8 +1347,10 @@ async function hireFromJoiningForm(input: {
   seat: JoiningFormSeat | null;
   staged: StagedDocument[];
   value: JoiningFormClean;
+  /** The day he will upload his work record, when he is hired without it (owner, 2026-12-17). */
+  workRecordDue: string | null;
 }): Promise<JoiningFormSubmitResult> {
-  const { draft, facePhoto, hireDate, idPhotos, meta, offer, seat, staged, value } = input;
+  const { draft, facePhoto, hireDate, idPhotos, meta, offer, seat, staged, value, workRecordDue } = input;
   const db = getSupabaseAdmin();
   const pay = payFor(offer, draft.jobTitle, seat, hireDate);
 
@@ -1319,6 +1464,9 @@ async function hireFromJoiningForm(input: {
   if (documentsOutcome.filed.length > 0) {
     await afterResponse("joining_form_document_reads", () => readAndApplyHiringDocuments(hrId, "joining-form"));
   }
+  // The day he gave for his work record becomes its deadline on Hiring Documents, where HR sees it and
+  // where his own link reads it until the paper arrives.
+  const workRecordDueRecorded = workRecordDue ? await recordWorkRecordDeadline(hrId, workRecordDue) : undefined;
   const keptPhotos = staged.filter((doc) => !isJoiningDocumentField(doc.field));
   if (keptPhotos.length > 0 && idPhotosFiled) {
     try {
@@ -1344,6 +1492,7 @@ async function hireFromJoiningForm(input: {
       medicalInsuranceRecorded,
       seated: Boolean(seat?.lineId || seat?.departmentId),
       workEmail: satoEmail,
+      ...(workRecordDue ? { workRecordDue, workRecordDueRecorded } : {}),
     };
     const acceptedAt = input.acceptedAt ?? null;
     await handoff.run("offer_stamp", { ...hire, acceptedAt, offerId: offer.id }, () =>
@@ -1374,6 +1523,7 @@ async function hireFromJoiningForm(input: {
           satoEmail,
           satoEmailReason,
           userAgent: String(meta.userAgent ?? "").slice(0, 300),
+          workRecordDue,
         },
       });
       if (auditError) throw new Error(auditError.message);
@@ -1416,5 +1566,5 @@ async function hireFromJoiningForm(input: {
     labels: { event: "offer_joining_form_submitted" },
   });
 
-  return { hrId, offerId: offer.id, ok: true, satoEmail, satoEmailReason: satoEmail ? null : satoEmailReason };
+  return { hrId, offerId: offer.id, ok: true, satoEmail, satoEmailReason: satoEmail ? null : satoEmailReason, workRecordDue };
 }

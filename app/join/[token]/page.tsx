@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { JoiningDocumentsPage, JoiningFormPage, SatoNotice } from "@/components/offers/joining-form-page";
+import { JoiningDocumentsPage, JoiningFormPage, JoiningWorkRecordPage, SatoNotice } from "@/components/offers/joining-form-page";
 import { loadJoiningForm } from "@/lib/offers/joining-form-service";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +26,8 @@ export const metadata: Metadata = {
  *
  * A Submit made with a required hiring document missing (owner, 2026-12-09) accepts the offer and
  * postpones the hire: from then on this link opens the documents page until the last one arrives.
+ * A joiner hired on a day he gave for his work record (owner, 2026-12-17) finds that one upload here
+ * until it arrives.
  */
 export default async function JoinPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -33,6 +35,7 @@ export default async function JoinPage({ params }: { params: Promise<{ token: st
 
   if (view.kind === "open") return <JoiningFormPage token={token} view={view} />;
   if (view.kind === "documents") return <JoiningDocumentsPage token={token} view={view} />;
+  if (view.kind === "work_record") return <JoiningWorkRecordPage token={token} view={view} />;
 
   const title = view.kind === "invalid" ? "This link is not valid" : view.title;
   const body =
