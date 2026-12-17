@@ -129,6 +129,10 @@
 //   move-crm-place movePlace                         (the place-move screen's "coordinates from a map")
 //                 A customer's one active place moved to a map point, with the reason. First used 17 Dec 2026
 //                 for Ahmed Farag's Dr Ismail El-Wakil: pinned in Basyoun, his clinic is in El-Delgamoun.
+//   remove-crm-pharmacy administerCustomerPotential (the potential section's Super Admin "Remove" on a linked
+//                 pharmacy, POST /api/phoenix-crm/list/potential/administer). First used 17 Dec 2026 for Rania Alaa
+//                 (CNS Kafr El-Sheikh): five Desouk pharmacies she typed by hand as "direct order" on 16 Dec,
+//                 before the picker offered the Ibn Sina and Pharma Overseas shops. The proof is her own picker.
 //   support-reply replyToSupportTicket   (POST /api/admin/support-bot/reply, the desk's Send)
 //                 The owner's reply on a ticket handed to him, behind the desk's own gate (supportChatDesk). The
 //                 dry run never calls the sender (the fence holds database writes, not a Telegram send); --apply
@@ -1794,6 +1798,88 @@ async function runMoveCrmPlace(plan: Extract<OwnerOpsPlan, { job: "move-crm-plac
   return { employees: [] as string[], focus: {}, proofDone: true };
 }
 
+type CrmLinkRow = Record<string, unknown>;
+
+/** The link, its doctor and who linked it — read again for the proof. */
+async function crmPharmacyLinkRows(linkId: string): Promise<{ link: CrmLinkRow | null; customer: CrmLinkRow | null }> {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const supabase = getSupabaseAdmin();
+  const link = await supabase
+    .from("phoenix_crm_customer_pharmacy_links")
+    .select("id, customer_id, seat_id, is_test, origin, source_kind, pharmacy_key, pharmacy_name, direct_order, direct_order_pharmacy_id, sato_code, pharma_overseas_code, ibn_sina_code, linked_by_hr_id, linked_at, removed_at, removed_by_hr_id")
+    .eq("id", linkId)
+    .maybeSingle();
+  if (link.error) throw link.error;
+  if (!link.data) return { link: null, customer: null };
+  const customer = await supabase.from("phoenix_crm_customers").select("id, name, list_type, status, seat_id").eq("id", String((link.data as CrmLinkRow).customer_id)).maybeSingle();
+  if (customer.error) throw customer.error;
+  return { link: link.data as CrmLinkRow, customer: (customer.data as CrmLinkRow | null) ?? null };
+}
+
+function describeCrmPharmacyLink(rows: { link: CrmLinkRow | null; customer: CrmLinkRow | null }): string {
+  const { link, customer } = rows;
+  if (!link) return "  (no such link)";
+  const codes = [link.sato_code ? `Sato ${String(link.sato_code)}` : null, link.pharma_overseas_code ? `PS ${String(link.pharma_overseas_code)}` : null, link.ibn_sina_code ? `IS ${String(link.ibn_sina_code)}` : null].filter(Boolean);
+  return [
+    `  doctor    ${String(customer?.name ?? "?")} (${String(customer?.list_type ?? "?")}, ${String(customer?.status ?? "?")}) on ${String(link.seat_id)}`,
+    `  pharmacy  ${String(link.pharmacy_name)} — ${String(link.origin)}${link.direct_order === true ? ", marked direct order" : ""}, ${codes.length ? codes.join(", ") : "no code"}`,
+    `  linked    by ${String(link.linked_by_hr_id)} at ${String(link.linked_at)}`,
+    `  removed   ${link.removed_at ? `by ${String(link.removed_by_hr_id)} at ${String(link.removed_at)}` : "no — still linked"}`,
+  ].join("\n");
+}
+
+/**
+ * A pharmacy linked to a PM doctor, removed through the potential section's own administerCustomerPotential (the
+ * administer route's gate first): the link is stamped removed_at, never deleted. The runner writes no row itself.
+ * The proof is the doctor's pharmacy section opened AS THE REP WHO LINKED IT (loadCustomerPotential, the same read
+ * as GET /api/phoenix-crm/list/potential) — what is still linked and what the picker now offers him.
+ */
+async function runRemoveCrmPharmacy(plan: Extract<OwnerOpsPlan, { job: "remove-crm-pharmacy" }>, owner: AccessContext) {
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "phoenix_crm", "approve");
+  const { resolvePhoenixCrmViewer } = await import("@/lib/phoenix-crm/server/access");
+  const viewer = await resolvePhoenixCrmViewer(owner);
+  const { administerCustomerPotential, loadCustomerPotential } = await import("@/lib/phoenix-crm/server/customer-potential");
+
+  const before = await crmPharmacyLinkRows(plan.linkId);
+  console.log(`Before:\n${describeCrmPharmacyLink(before)}`);
+  if (!before.link || !before.customer) throw new Error(`--link ${plan.linkId}: no such pharmacy link`);
+  if (before.link.is_test === true) throw new Error("this is a test link — the test rows have their own clearer");
+  // A removed link is never removed twice; its dry run is the proof read alone (the doctor's picker as it stands).
+  if (before.link.removed_at && plan.apply) throw new Error("this pharmacy is already removed from the doctor");
+
+  const seatId = String(before.link.seat_id);
+  const customerId = String(before.link.customer_id);
+  if (before.link.removed_at) {
+    console.log("\nAlready removed — nothing to do; the proof below is the doctor's picker as it stands");
+  } else if (plan.apply) {
+    const done = await administerCustomerPotential(viewer, { seatId, test: false, customerId, action: "remove_pharmacy", linkId: plan.linkId });
+    console.log(`\nThe app ${done.done} the pharmacy from the doctor`);
+  } else {
+    console.log("\nWould remove the pharmacy from the doctor (administerCustomerPotential, remove_pharmacy)");
+  }
+
+  try {
+    const after = await crmPharmacyLinkRows(plan.linkId);
+    console.log(`\nPROOF — as the database holds it now${plan.apply ? "" : " (the dry run changed nothing)"}:\n${describeCrmPharmacyLink(after)}`);
+    if (plan.apply && !after.link?.removed_at) {
+      console.error("\nPROOF FAILED — the link is still active");
+      process.exitCode = 3;
+    }
+    const rep = await liveAccessContext(String(before.link.linked_by_hr_id));
+    const repViewer = await resolvePhoenixCrmViewer(rep.access);
+    const view = await loadCustomerPotential(repViewer, { seatId, test: "0", customerId });
+    console.log(`\nThe doctor's pharmacies, opened as ${rep.label}:`);
+    console.log(`  linked (${view.pharmacies.length}): ${view.pharmacies.map((entry) => `${entry.name}${entry.directOrder ? " [direct order]" : ""}${entry.waitingForSatoCode ? " — waiting for a Sato code" : ""}`).join(" · ") || "none"}`);
+    console.log(`  room for ${view.slotsLeft} more; the picker offers ${view.can.link ? view.recommended.length : 0}:`);
+    for (const entry of view.can.link ? view.recommended : []) console.log(`    ${entry.name} — ${entry.distanceMeters} m${entry.aboutDistance ? " (about)" : ""} — ${entry.sourceText}${entry.satoCode ? `, Sato ${entry.satoCode}` : ""}`);
+  } catch (error) {
+    console.error(`\nPROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
 /**
  * "Refuse" on a held full name, through the same decideHeldFullName (the route's gate first): the doctor keeps the
  * name he has and the held one is dropped; the database stamps what was refused and when. The runner writes no row
@@ -2829,6 +2915,7 @@ async function main() {
     else if (plan.job === "crm-photo-apply") outcome = await runCrmPhotoApply(plan, owner.access);
     else if (plan.job === "rename-crm-customer") outcome = await runRenameCrmCustomer(plan, owner.access);
     else if (plan.job === "move-crm-place") outcome = await runMoveCrmPlace(plan, owner.access);
+    else if (plan.job === "remove-crm-pharmacy") outcome = await runRemoveCrmPharmacy(plan, owner.access);
     else if (plan.job === "replace-venue-codes") outcome = await runReplaceVenueCodes(plan, owner.access);
     else outcome = await runPinPharmacy(plan, owner.access);
   } catch (error) {
