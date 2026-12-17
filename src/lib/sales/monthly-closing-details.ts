@@ -29,6 +29,7 @@ import { areaCodesForMonth } from "@/lib/org/sales-only-seats";
 import { loadProductPeriodPrices, type ProductPeriodPrices } from "@/lib/sales/product-period-price";
 import { rowIsInRegionScope, rowMatchesRegionFilter } from "@/lib/sales/sos-region-basis";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { createSharedBuild } from "@/lib/utils/shared-build";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Monthly Closing — DETAILS.
@@ -499,6 +500,26 @@ async function readImportRows(batchIds: string[], line: string): Promise<Array<R
 }
 
 /**
+ * The Details SCREEN's own read of the month's rows, shared while it runs and for ten seconds after.
+ *
+ * 🔴 16 DEC 2026, 20:01 CAIRO. Every filter, search and page turn on the Details tab read the whole month
+ * again: ten requests from one phone in a minute became 584 reads of `source_of_sales_import_rows`, 9 to 18
+ * seconds each, and everyone else's requests waited behind them.
+ *
+ * Safe to share between viewers because these are the RAW rows: the scope, the El Qema mask and the filters
+ * are applied afterwards, on new objects, per request. The key is the month's validated batches and the line,
+ * so a new upload is a new key. 🔴 Asked for ONLY by the Details screen's route (`shareRawRows`): an export, a
+ * publish or a check reads for itself, exactly as it always did. A timer drops the rows, so a month is never
+ * left in memory.
+ */
+const screenRows = /* @__PURE__ */ createSharedBuild<Array<Record<string, unknown>>>({ joinForMs: 30_000, keepMs: 10_000 });
+
+function readImportRowsForScreen(batchIds: string[], line: string): Promise<Array<Record<string, unknown>>> {
+  const key = JSON.stringify([[...new Set(batchIds)].sort(), normalizeLineKey(line)]);
+  return screenRows.get(key, () => readImportRows(batchIds, line));
+}
+
+/**
  * Fill `client_address` from the customer master wherever the sales row itself carries none.
  *
  * Every distributor file has a Customer Address column, ~100% populated, but the normalizer's
@@ -590,6 +611,8 @@ export type LoadClosingDetailsInput = {
   pageSize?: number;
   /** Return every filtered row rather than one page. Used by the workbook export. */
   unpaged?: boolean;
+  /** The Details screen only: take the month's raw rows from a read of the last ten seconds (`screenRows`). */
+  shareRawRows?: boolean;
   /**
    * Reads the caller has ALREADY started for this same `access`, handed in so a loop over MONTHS
    * pays for each once rather than once per month (2026-10-01, "slow to transfer between page and
@@ -805,7 +828,7 @@ export async function loadMonthlyClosingDetails(
 
   if (batchIds.length === 0) return empty(false);
 
-  const rawRows = await readImportRows(batchIds, line);
+  const rawRows = input.shareRawRows ? await readImportRowsForScreen(batchIds, line) : await readImportRows(batchIds, line);
 
   // Phoenix master lookups. The BRICK is the authoritative geography key — a row's area is
   // resolved from its brick, and the sheet's own area is kept alongside so the two can be

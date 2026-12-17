@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { AnnouncedLink } from "@/components/layout/announced-link";
 import { preloadPhoenixCrmTab } from "@/components/phoenix-crm/tab-preload";
 import type { PhoenixCrmModuleKey } from "@/lib/phoenix-crm/modules";
 
@@ -31,8 +31,8 @@ export function PhoenixCrmModuleLink({
 }) {
   const warm = () => preloadPhoenixCrmTab(moduleKey);
   return (
-    <Link className={className} href={href} onFocus={warm} onPointerDown={warm} onPointerEnter={warm}>
+    <AnnouncedLink className={className} href={href} onFocus={warm} onPointerDown={warm} onPointerEnter={warm}>
       {children}
-    </Link>
+    </AnnouncedLink>
   );
 }
