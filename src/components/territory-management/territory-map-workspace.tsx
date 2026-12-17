@@ -17,7 +17,8 @@ import {
   type MapHexLayerHandle,
 } from "@/lib/google-maps/browser";
 import { bidiIsolate } from "@/emails/bidi";
-import { loadOpenMap } from "@/lib/maps/open-map";
+import { onGoogleMapsAuthFailure } from "@/lib/google-maps/google-map-loader";
+import { loadTerritoryMapEngine } from "@/lib/maps/territory-map-engine";
 import {
   MY_MAP_LAYERS,
   myMapPerListText,
@@ -49,13 +50,19 @@ import {
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
 
-// One colour per selected area. Chosen to stay distinguishable against the street map's tiles.
+// One colour per selected area. Chosen to stay distinguishable against Google's roadmap and the street map's tiles.
 const AREA_COLOURS = [
   "#ef4444", "#3b82f6", "#22c55e", "#f59e0b", "#a855f7",
   "#ec4899", "#14b8a6", "#f97316", "#6366f1", "#84cc16",
 ];
 
 type Props = {
+  /**
+   * Google's browser key, read on the server by getBrowserKey() and handed down — never imported into a
+   * client component. This screen draws on Google Maps (owner, 17 Dec 2026, "Google on this screen
+   * only"); with no key, or a key Google refuses, it draws on the free map instead of a blank box.
+   */
+  browserKey: string | null;
   /** Pin editing is Super-Admin only — the server enforces it too, this just hides the affordance. */
   canEditPins: boolean;
   /** Whether this viewer can open the Database Mapping page a finding links to. Computed on the server. */
@@ -130,6 +137,7 @@ type MapsNamespace = GoogleMapsApi & {
 };
 
 export function TerritoryMapWorkspace({
+  browserKey,
   canEditPins,
   canPublishPreview,
   canReviewBricks = false,
@@ -167,6 +175,8 @@ export function TerritoryMapWorkspace({
     markers: [],
   });
   const [maps, setMaps] = useState<MapsNamespace | null>(null);
+  // Google first; false once Google has refused the key, and the free map is drawn instead.
+  const [preferGoogle, setPreferGoogle] = useState(true);
 
   // ── hexagons: off until pressed; coloured by ONE list at a time, the three counts never added ──
   const [hexagonsOn, setHexagonsOn] = useState(false);
@@ -348,8 +358,8 @@ export function TerritoryMapWorkspace({
   useEffect(() => {
     if (maps) return;
     let cancelled = false;
-    void loadOpenMap()
-      .then(async (api) => {
+    void loadTerritoryMapEngine(browserKey, { preferGoogle })
+      .then(async ({ api }) => {
         if (cancelled) return;
         const core = await importGoogleLibrary(api, "core", { LatLngBounds: api.LatLngBounds });
         const mapsLib = await importGoogleLibrary(api, "maps", { Map: api.Map, Polyline: api.Polyline });
@@ -367,7 +377,25 @@ export function TerritoryMapWorkspace({
     return () => {
       cancelled = true;
     };
-  }, [maps]);
+  }, [browserKey, maps, preferGoogle]);
+
+  // Google can refuse the key AFTER the map has drawn (a referrer it does not allow, billing off) and
+  // then paints its grey "Oops" over the box. Let go of the Google map and draw the free one in its place.
+  useEffect(
+    () =>
+      onGoogleMapsAuthFailure(() => {
+        hexLayer.current?.setMap(null);
+        hexLayer.current = null;
+        editMarker.current?.setMap?.(null);
+        editMarker.current = null;
+        overlays.current = { lines: [], markers: [] };
+        mapInstance.current = null;
+        mapRef.current?.replaceChildren();
+        setPreferGoogle(false);
+        setMaps(null);
+      }),
+    [],
+  );
 
   // ── draw ──────────────────────────────────────────────────────────────────
   useEffect(() => {

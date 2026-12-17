@@ -57,6 +57,10 @@ export const SEAT_PAGE_FENCES: Partial<Record<PhoenixRole, readonly string[]>> =
     // Award Cheques — carried in by the spotlight:export her Spotlight sheet is printed with. He gave
     // her Spotlight (2026-10-08), not this page, which is the Super Admin's and the CEO's alone.
     "/spotlight/cheques",
+    // Egypt Live — carried in by the territory:read she was given for Territory Management (owner,
+    // 2026-12-17). It draws a day's visits by rep, which he did not give her. Its routes ask
+    // assertEgyptLiveAccess, which checks this fence too.
+    "/sales/egypt-live",
   ],
   // The HR Operations Specialist seat (`HR Administration`), built 2026-10-20 from the owner's
   // answers: she reviews attendance through her own Daily & Weekly Reports and never sees a salary,

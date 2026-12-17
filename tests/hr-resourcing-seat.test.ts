@@ -156,6 +156,8 @@ export async function runHrResourcingSeatTests() {
     "/leave-management/vacation-request",
     "/admin/payslips-center",
     "/spotlight/cheques",
+    // territory:read (the map, owner 2026-12-17) also opens Egypt Live, which he did not give her.
+    "/sales/egypt-live",
   ];
   assert.deepEqual(
     [...(SEAT_PAGE_FENCES["HR Resourcing"] ?? [])].sort(),
@@ -571,11 +573,13 @@ export async function runHrResourcingSeatTests() {
   assert.deepEqual(
     rail.map((section) => section.label),
     ["Overview", "People", "Recruitment", "Offers & Joining", "WhatsApp & Posts", "Employee Requests", "Calendars", "Probation", "Performance", "My Requests"],
-    "four People rows, then her job, and every heading names what she finds under it",
+    "five People rows, then her job, and every heading names what she finds under it",
   );
   assert.deepEqual(
     rail.find((section) => section.id === "hr-people")?.items.map((row) => row.label),
-    ["Employee 360", "Organogram", "Vacancies Report", "CV Lookup"],
+    // Territory Management joined under Vacancies Report on 2026-12-17 (the owner: "add it to the talent
+    // acquisition", then "Both") — where she hires is the map of where the seats are.
+    ["Employee 360", "Organogram", "Vacancies Report", "Territory Management", "CV Lookup"],
     "People holds the people pages only — the request desks have their own heading",
   );
   assert.deepEqual(

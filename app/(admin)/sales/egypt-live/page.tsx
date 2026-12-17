@@ -5,6 +5,7 @@ import { EgyptLiveWorkspace } from "@/components/egypt-live/egypt-live-workspace
 import { resolveLandingPathForRole } from "@/lib/auth/landing";
 import { assertPermission, resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAuthenticatedPageAccess } from "@/lib/auth/page-access";
+import { guardSeatPage } from "@/lib/auth/seat-page-guard";
 import { isPortalTerritoryManagementRole } from "@/lib/territory-management/service";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +16,8 @@ export default async function EgyptLivePage() {
   if (resolveNavigationMode(access) === "employee-portal") {
     redirect(isPortalTerritoryManagementRole(access.role) ? "/employee-portals/egypt-live" : resolveLandingPathForRole(access.role));
   }
+  // The Talent Acquisition seat reads the territory map (owner, 2026-12-17) but was not given Egypt Live.
+  guardSeatPage(access, "/sales/egypt-live");
   await assertPermission(access, "territory", "read");
 
   return (

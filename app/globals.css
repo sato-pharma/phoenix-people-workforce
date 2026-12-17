@@ -1235,6 +1235,14 @@ a[aria-current="page"] .nav-badge-alarm-glass {
   border-radius: 0 !important;
 }
 
+/* Google's map is square as well: Territory Management and the hiring map draw on Google Maps
+   (src/lib/maps/territory-map-engine.ts, owner 17 Dec 2026), and Google rounds its Map/Satellite
+   switch, zoom buttons and popup. A pin is an SVG path, so this squares the frames, never a dot. */
+.gm-style div,
+.gm-style button {
+  border-radius: 0 !important;
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    PERMANENT ADMIN-SHELL DESIGN RULES — LOCKED. Do not change or override these.
    They apply to every current and future page inside `.admin-shell`. The employee

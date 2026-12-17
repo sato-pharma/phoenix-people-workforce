@@ -516,10 +516,18 @@ export const HR_FUNCTIONS: readonly HrFunction[] = [
     // Phoenix Ranks, and did NOT tick Employees, Contract Renewal, Territory Management or any
     // command centre. workforce_insight carries every one of those (employees, contracts,
     // territory, overview), so it is deliberately not reused: this is its read-only context half
-    // without the records, which is exactly the line his ticks drew.
+    // without the records, which is exactly the line his ticks drew. Territory Management joined it
+    // on 2026-12-17 (owner: "add it to the talent acquisition") — see `territory` below.
     jdSections: ["owner 2026-10-08 — Talent Acquisition access blueprint"],
     grants: {
       organogram: READ_ONLY,
+      // Territory Management, READ only (owner, 2026-12-17: "add it to the talent acquisition", answered
+      // "Both": the full map in her menu and a hiring map on her page). Company-wide: she recruits for
+      // every line, so src/lib/territory-management/service.ts names her among the non-sales seats that
+      // see the whole map. Moving a pin is sales:import and publishing a link is sales:export, neither
+      // hers. Egypt Live gates on this same key and is FENCED off her (seat-page-fences.ts): he gave her
+      // the territory map, not a map of people's days.
+      territory: READ_ONLY,
       weekly_plans: READ_ONLY,
       hr_calendar: READ_ONLY,
       early_birds: READ_ONLY,

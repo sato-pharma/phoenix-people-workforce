@@ -7,6 +7,7 @@ import { TerritoryMapWorkspace } from "@/components/territory-management/territo
 import { systemDeployment } from "@/config/system-settings";
 import { resolveLandingPathForRole } from "@/lib/auth/landing";
 import { assertPermission } from "@/lib/auth/permissions";
+import { getBrowserKey } from "@/lib/google-maps/server";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import {
   isPortalTerritoryManagementRole,
@@ -52,6 +53,8 @@ export default async function TerritoryManagementPortalPage() {
       title="Territory Management"
     >
       <TerritoryMapWorkspace
+        // Google Maps on this screen (owner, 17 Dec 2026). Read here, on the server; the free map stands in without it.
+        browserKey={getBrowserKey() || null}
         canEditPins={false}
         // No portal role reaches this module as Super Admin, so the affordance never applies here.
         // The server refuses it regardless; this keeps the portal free of a button that would only

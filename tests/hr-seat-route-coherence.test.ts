@@ -132,6 +132,12 @@ const DELIBERATELY_PARTIAL: Record<string, string> = {
   "HR Administration app/api/employees/[hrId]/decline-offer/route.ts POST":
     "the same three grants as Resign, for a hire who never joined. Recording that departure is the " +
     "owner's, like a resignation, and the Employee screen must not offer her Declined",
+  "HR Operations app/api/territory-management/hiring-map/route.ts GET":
+    "the hiring map is drawn on the Talent Acquisition page only for a seat holding BOTH territory and " +
+    "vacancies (app/(admin)/admin/hr-command-center/page.tsx asks canAccess for each). The owner gave " +
+    "the map to the Talent Acquisition seat alone (2026-12-17), so this seat's page never mounts it",
+  "HR Administration app/api/territory-management/hiring-map/route.ts GET":
+    "the same: no territory, so the command centre never mounts the hiring map for her",
 };
 
 /** The dense resource:action lookup the shells build, so an absent grant reads false, never undefined. */

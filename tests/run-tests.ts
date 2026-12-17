@@ -2438,6 +2438,7 @@ import { runPhoenixCrmDoubleVisitRequestsTests } from "./phoenix-crm-double-visi
 import { runPhoenixCrmMyMapTests } from "./phoenix-crm-my-map.test.ts";
 import { runOpenMapEngineTests } from "./open-map-engine.test.ts";
 import { runH3HexagonsTests } from "./h3-hexagons.test.ts";
+import { runTerritoryHiringMapTests } from "./territory-hiring-map.test.ts";
 import { runEgyptLiveTests } from "./egypt-live.test.ts";
 import { runPhoenixCrmVisitProductManagerTests } from "./phoenix-crm-visit-product-manager.test.ts";
 import { runPhoenixCrmVisitCompanyTests } from "./phoenix-crm-visit-company.test.ts";
@@ -8888,13 +8889,18 @@ await runTest(
 );
 
 await runTest(
-  "THE ONE MAP ENGINE (owner, 14 Dec 2026: \"MapLibre with OpenFreeMap. Free, unlimited map tiles that cut the Google Maps bill\"). An icon path is boxed the way Google anchors a symbol; all nine interactive map screens draw through loadOpenMap() and none loads Google's map script or needs a browser key; the streets are OpenFreeMap's with the OpenStreetMap credit kept and both page policies allow the host; MapLibre's controls are square; maplibre-gl is an exact 5.x",
+  "THE ONE MAP ENGINE (owner, 14 Dec 2026: \"MapLibre with OpenFreeMap. Free, unlimited map tiles that cut the Google Maps bill\"). An icon path is boxed the way Google anchors a symbol; every interactive map screen but Territory Management draws through loadOpenMap() and none loads Google's map script or needs a browser key; Territory Management and the hiring map alone draw on Google through the territory engine, which falls back to the free map; the streets are OpenFreeMap's with the OpenStreetMap credit kept and both page policies allow the host; MapLibre's controls are square; maplibre-gl is an exact 5.x",
   runOpenMapEngineTests,
 );
 
 await runTest(
   "H3 HEXAGONS (owner, 15 Dec 2026: \"H3 hexagons\", on both screens). The Expense heatmap sums spend and trips per hexagon and keeps approved and pending apart; Territory Management's hexagons carry AM, PM and Pharmacies as three counts with no total in the shape, the popup or the colour scale, count a customer once per hexagon and list, keep the empty hexagons and drop no customer; the route asserts territory:read and refuses a portal-shell caller; the reader counts the real world only through My map's own rules; the engine draws every hexagon from one source; the Kontur population and the pharmacies on the Overture open map ride beside the three lists, each its own colour and popup line, never added to them, credited, and read in one call from a table no browser role can read; hexagons start off and the heatmap on Dots; h3-js is never imported statically and is pinned exactly",
   runH3HexagonsTests,
+);
+
+await runTest(
+  "TERRITORY MANAGEMENT FOR TALENT ACQUISITION (owner, 17 Dec 2026: \"make the territory management use google maps and add it to the talent acquisition\", answered \"Both\"). The hiring map places the Vacancies Report's own empty seats by their seat-model area at the median of its pinned bricks, counts a seat once, keeps an offer-out seat empty, counts a seat with no area in words and never draws an unpinned area at a guess; the Talent Acquisition seat reads the territory map company-wide from her sidebar and cannot move a pin or publish a link; Egypt Live is fenced off her, data routes included; the route asks both keys and is declared, and her page draws the panel only for a seat holding both",
+  runTerritoryHiringMapTests,
 );
 
 await runTest(
