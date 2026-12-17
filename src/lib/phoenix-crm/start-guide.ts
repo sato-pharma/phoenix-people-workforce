@@ -146,7 +146,7 @@ const CONTENT: Record<StartGuideLanguage, GuideContent> = {
       ],
       [
         "Fill in the visit",
-        "Single, double or chain. The products you discussed come back filled in from last time, with the date they came from. Samples, the pharmacy stock and the next step are there if you need them.",
+        "Choose single, double or chain yourself, then confirm it. The products you discussed come back filled in from last time, with the date they came from. Samples, the pharmacy stock and the next step are there if you need them.",
       ],
       [
         "Write the comment, or say it",
@@ -194,7 +194,7 @@ const CONTENT: Record<StartGuideLanguage, GuideContent> = {
       ],
       [
         "أكمل بيانات الزيارة",
-        "زيارة فردية أو مزدوجة أو متسلسلة. المنتجات التي تحدثت عنها تعود مُدخلة من المرة السابقة ومعها تاريخها. العينات ومخزون الصيدلية والخطوة التالية موجودة إن احتجتها.",
+        "اختر بنفسك: زيارة فردية أو مزدوجة أو متسلسلة، ثم أكّد اختيارك. المنتجات التي تحدثت عنها تعود مُدخلة من المرة السابقة ومعها تاريخها. العينات ومخزون الصيدلية والخطوة التالية موجودة إن احتجتها.",
       ],
       [
         "اكتب التعليق أو قله",

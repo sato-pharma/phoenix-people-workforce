@@ -1215,7 +1215,8 @@ function parseDraftCompanions(raw: unknown): DraftCompanion[] | null {
 export function parseVisitDraft(raw: unknown, options: { anyAccuracy?: boolean } = {}): EntryRuleResult<VisitDraft> {
   const body = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   if (!isUuid(body.customerId)) return { ok: false, error: "Choose the customer you visited." };
-  const kind = String(body.kind ?? "single").trim();
+  // 🔴 Never assumed (owner, 17 Dec 2026): a visit sent with no type is refused, not filed as a single.
+  const kind = String(body.kind ?? "").trim();
   if (kind !== "single" && kind !== "double" && kind !== "product_manager" && kind !== "chain") {
     return { ok: false, error: "Choose who was on the visit." };
   }

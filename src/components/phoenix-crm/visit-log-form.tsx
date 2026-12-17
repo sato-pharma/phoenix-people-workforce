@@ -9,7 +9,9 @@
  *
  *   - Single / Double / Chain. Under Double and Chain one list shows his managers and his line's product
  *     side, and he ticks ONE (Double) or TWO OR MORE in any mix (Chain) — owner, 2026-10-06 and
- *     2026-10-27 (visit-company.ts is the rule, resolveVisitParticipants the server's check);
+ *     2026-10-27 (visit-company.ts is the rule, resolveVisitParticipants the server's check). 🔒 NO TYPE IS
+ *     PRE-PICKED FOR A REP, AND HE CONFIRMS THE ONE HE CHOSE (owner, 17 Dec 2026) — in the same step, and
+ *     changing the type or the people asks him again;
  *   - the products discussed, filled in from his last visit to this customer;
  *   - the comment, typed or spoken (one control, both halves) — REQUIRED since 2026-09-30, which is
  *     why it sits straight under the products rather than after the optional steps;
@@ -109,7 +111,15 @@ import {
   type VoiceNoteLeaveWarning,
 } from "@/lib/phoenix-crm/unsaved-voice-note";
 import { isFollowUp, OBJECTION_NOTE_MAX, VISIT_NEXT_STEPS, VISIT_OBJECTIONS, type VisitNextStep, type VisitObjection } from "@/lib/phoenix-crm/visit-outcome";
-import { CHOOSE_MANAGER_ABOVE, COMPANY_MOST, companyToStorage, managerChainToStorage, type VisitCompanyChoice } from "@/lib/phoenix-crm/visit-company";
+import {
+  CHOOSE_MANAGER_ABOVE,
+  CHOOSE_VISIT_TYPE,
+  COMPANY_MOST,
+  companyToStorage,
+  managerChainToStorage,
+  repVisitTypeProblem,
+  type VisitCompanyChoice,
+} from "@/lib/phoenix-crm/visit-company";
 import type { SavedVisit, VisitCustomerOption, VisitFormView, VisitPerson } from "@/lib/phoenix-crm/view-types";
 import { isVisitRecordingRefusal } from "@/lib/phoenix-crm/visit-recording-rules";
 import { browserLocalStorage } from "@/lib/browser-storage/owner-scoped";
@@ -158,6 +168,9 @@ export type VisitFormPart = "details" | "log";
 
 const STEP_REASON = "phoenix-crm-visit-reason";
 const STEP_WHO = "phoenix-crm-visit-who";
+// The "are you sure" box inside that step. It is on screen only while it waits for his answer, and the
+// bar then takes him to it rather than to the top of the step.
+const STEP_WHO_CONFIRM = "phoenix-crm-visit-who-confirm";
 const STEP_PRODUCTS = "phoenix-crm-visit-products";
 const STEP_COMMENT = "phoenix-crm-visit-comment";
 const STEP_DOUBLE = "phoenix-crm-visit-double";
@@ -438,7 +451,12 @@ export function VisitLogForm({
   // A district manager entering starts on Double visit: his "My own visit" is closed (owner, 2026-10-16).
   // Not on a territory with no rep, where Double visit is closed too — the step then says where his
   // visit goes instead of pre-picking one the save would refuse.
-  const [kind, setKind] = useState<PhoenixCrmVisitKind>(form.ownVisitClosed && enteringManagerHasRep(form) ? "double" : "single");
+  // 🔒 A REP STARTS ON NOTHING (owner, 17 Dec 2026): a Single picked for him was a Single nobody chose.
+  const [kind, setKind] = useState<PhoenixCrmVisitKind | null>(
+    form.enteredAs === "rep" ? null : form.ownVisitClosed && enteringManagerHasRep(form) ? "double" : "single",
+  );
+  // He said yes to the type he chose. Any change of type or of people takes it back.
+  const [typeConfirmed, setTypeConfirmed] = useState(false);
   // A rep's Double (one) and Chain (two): the people ticked from the one list, in the order ticked.
   const [picked, setPicked] = useState<string[]>([]);
   // A manager entering a chain ticks ONE OR MORE managers above himself (owner, 2026-11-17: a Pedia
@@ -543,7 +561,9 @@ export function VisitLogForm({
   const who = participantsOf(form, seniorHrIds);
   // The rep's pick, filed as the visit's slots — or the sentence that says what is still missing. Null
   // for a manager entering, whose own boxes are checked below.
-  const company = form.enteredAs === "rep" ? companyToStorage({ choice: choiceOf(kind), offers: who.offers, picked }) : null;
+  const company = form.enteredAs === "rep" && kind !== null ? companyToStorage({ choice: choiceOf(kind), offers: who.offers, picked }) : null;
+  const typeProblem =
+    form.enteredAs === "rep" ? repVisitTypeProblem({ choice: kind === null ? null : choiceOf(kind), company, confirmed: typeConfirmed }) : null;
   // A manager's chain: himself, then every manager above him he ticked (visit-company.ts).
   const managerChain =
     form.enteredAs === "manager" && kind === "chain" && who.manager
@@ -554,7 +574,8 @@ export function VisitLogForm({
   // Each required step, answered or not — the same tests `draft` applies, in the same order, so the
   // header marks and the bar's jump agree with what Log visit would refuse.
   const reasonDone = visitType !== "out_of_plan" || unplannedReason.trim().length <= UNPLANNED_REASON_MAX;
-  const whoDone = kind === "single" || (company ? company.ok : who.manager !== null && (kind !== "chain" || managerChain?.ok === true));
+  const whoDone =
+    form.enteredAs === "rep" ? typeProblem === null : kind === "single" || (who.manager !== null && (kind !== "chain" || managerChain?.ok === true));
   const productsDone = products.length > 0;
   const commentDone = commentLength > 0;
   // The last question is asked of an AM or PM customer when the rep records his own visit, and only
@@ -610,7 +631,10 @@ export function VisitLogForm({
     // Every box lives on step 3: from the read-back on step 4, go back there first.
     if (part === "log") onPart("details");
     window.requestAnimationFrame(() =>
-      window.requestAnimationFrame(() => document.getElementById(step)?.scrollIntoView({ behavior: "smooth", block: "center" })),
+      window.requestAnimationFrame(() => {
+        const confirm = step === STEP_WHO ? document.getElementById(STEP_WHO_CONFIRM) : null;
+        (confirm ?? document.getElementById(step))?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }),
     );
   }
 
@@ -712,6 +736,8 @@ export function VisitLogForm({
     if (visitType === "out_of_plan" && unplannedReason.trim().length > UNPLANNED_REASON_MAX) {
       return { ok: false, problem: `Keep the reason under ${UNPLANNED_REASON_MAX} characters.` };
     }
+    // The type: chosen, with the people it needs, and confirmed. Never assumed to be a single.
+    if (kind === null || typeProblem) return { ok: false, problem: typeProblem ?? CHOOSE_VISIT_TYPE };
     // A rep's slots come from the one list (visit-company.ts); a manager's from his own two boxes.
     let slots: {
       kind: PhoenixCrmVisitKind;
@@ -936,12 +962,13 @@ export function VisitLogForm({
   // refuse, in the save's own words, because it IS the save's check — never a second copy of the rules.
   const check = draft("", null);
 
-  const kindLabel = who.options.find((option) => option.value === kind)?.label ?? "Single visit";
+  const kindLabel = who.options.find((option) => option.value === kind)?.label ?? "Not chosen yet";
   // The people, in the order they were ticked (a rep) or as the manager entering reads them.
   const whoNames = company
     ? picked.map((hrId) => who.offers.find((person) => person.hrId === hrId)?.name)
     : [kind === "double" || kind === "chain" ? who.manager?.name : null, ...(kind === "chain" ? who.seniors.map((person) => person.name) : [])];
   const whoLine = [kindLabel, ...whoNames].filter(Boolean).join(" · ");
+  const companyLine = kind === "single" ? "On your own" : `With ${whoNames.filter(Boolean).join(", ")}`;
   const objectionLabel = objection ? (VISIT_OBJECTIONS.find((entry) => entry.key === objection)?.label ?? null) : null;
   const nextStepLabel = nextStep ? (VISIT_NEXT_STEPS.find((entry) => entry.key === nextStep)?.label ?? null) : null;
   const leftLines = [...form.products.map((product) => ({ key: product, label: product })), ...SAMPLE_MATERIALS]
@@ -1097,6 +1124,7 @@ export function VisitLogForm({
             label="Who was on the visit"
             onChange={(next) => {
               setProblem(null);
+              if (next !== kind) setTypeConfirmed(false);
               setKind(next);
               // Fewer places than he had ticked: keep the first ones, so changing his mind costs no re-tap.
               setPicked((current) => current.slice(0, COMPANY_MOST[choiceOf(next)]));
@@ -1119,11 +1147,50 @@ export function VisitLogForm({
               disabled={saving}
               onChange={(next) => {
                 setProblem(null);
+                setTypeConfirmed(false);
                 setPicked(next);
               }}
               people={who.offers}
               picked={picked}
             />
+          ) : null}
+          {/* 🔒 He confirms the type he chose (owner, 17 Dec 2026), once the people it needs are ticked. In the
+              step itself, never a page or a pop-up: one tap says yes, and the other choices stay in view above. */}
+          {form.enteredAs === "rep" && company?.ok ? (
+            typeConfirmed ? (
+              <CrmNote title={`${kindLabel} confirmed`} tone="good">
+                <span dir="auto">{companyLine}</span>. Chose the wrong one? Tap another type above.
+              </CrmNote>
+            ) : (
+              <div aria-label="Confirm the visit type" className="min-w-0 border border-l-[3px] border-orange-200 border-l-orange-500 bg-orange-50/50 px-3 py-3" id={STEP_WHO_CONFIRM} role="group">
+                <p className="break-words text-base font-black text-slate-950">Are you sure this was a {kindLabel}?</p>
+                <p className="mt-0.5 break-words text-sm font-semibold text-slate-600" dir="auto">
+                  {companyLine}
+                </p>
+                <div className="mt-3 grid min-w-0 grid-cols-2 gap-2 sm:flex">
+                  <CrmButton
+                    disabled={saving}
+                    onClick={() => {
+                      setProblem(null);
+                      setTypeConfirmed(true);
+                    }}
+                    variant="primary"
+                  >
+                    Yes, I am sure
+                  </CrmButton>
+                  <CrmButton
+                    disabled={saving}
+                    onClick={() => {
+                      setProblem(null);
+                      setKind(null);
+                      setPicked([]);
+                    }}
+                  >
+                    No, change it
+                  </CrmButton>
+                </div>
+              </div>
+            )
           ) : null}
           {form.enteredAs === "manager" && kind === "chain" ? (
             // 🔴 One OR MORE (owner, 2026-11-17) — the same tick boxes as the plan board's "Who you go with".
