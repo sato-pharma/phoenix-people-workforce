@@ -29,6 +29,7 @@ import {
   certificateSpanHtml,
   EXPERIENCE_CERTIFICATE_DESIGN_CSS,
 } from "@/lib/hiring-pack/experience-certificate-design";
+import { signerLines } from "@/lib/hiring-pack/paper-signer";
 import { flowFieldLayer, type DocumentFieldRow } from "@/lib/hiring-pack/field-layout";
 import type { HrPaperTemplate, HrPaperToken } from "@/lib/hiring-pack/hr-paper-template";
 import { HR_PAPER_EXPERIENCE_CERTIFICATE_V1, hrPaperById } from "@/lib/hiring-pack/hr-paper-text";
@@ -69,6 +70,7 @@ function renderCopy(
   values: Values,
   service: ServicePeriod,
   issuedOn: string,
+  signer: { name: string; title: string } | null = null,
 ): string {
   const [salutation = "", ...paragraphs] = template.bodyParagraphsAr;
   const column = template.signatureColumns[0];
@@ -137,7 +139,7 @@ function renderCopy(
     <section class="cert__sign xc-sign">
       ${template.signaturesHeadingAr ? `<p class="pm-shead xc-micro">${escapeHtml(template.signaturesHeadingAr)}</p>` : ""}
       ${column ? `<p class="cert__signfor">${escapeHtml(column.headingAr)}</p>` : ""}
-      ${certificateSignCellsHtml([nameCell, signatureCell, stampCell])}
+      ${certificateSignCellsHtml([nameCell, signatureCell, stampCell], signer)}
     </section>
     ${premiumPageChrome()}
   </article>`;
@@ -169,7 +171,8 @@ export function renderExperienceCertificateArHtml(
     COPIES_CLAUSE: copiesClauseAr(statedCopies ?? total),
   };
   const body = Array.from({ length: total }, () =>
-    renderCopy(template, values, service, today),
+    // Who signs, when chosen at print (`paper-signer.ts`): typed into the name and title box.
+    renderCopy(template, values, service, today, signerLines(data.signer, "ar")),
   ).join("\n");
   const employeeName = data.employee.nameAr ?? data.employee.fullName;
 
