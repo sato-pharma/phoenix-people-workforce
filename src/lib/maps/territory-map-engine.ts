@@ -57,9 +57,11 @@ type GoogleHexApi = GoogleMapsApi & {
 
 /** Google's hexagon layer: every cell in one `google.maps.Data`, painted per cell, a popup on tap. */
 export function googleHexLayerClass(api: GoogleHexApi): GoogleMapsApi["HexLayer"] {
-  const DataLayer = api.Data;
+  const MaybeDataLayer = api.Data;
   const InfoWindow = api.InfoWindow as unknown as (new () => GoogleInfoWindow) | undefined;
-  if (!DataLayer) return undefined;
+  if (!MaybeDataLayer) return undefined;
+  // Re-bound after the check: a narrowing does not carry into the class body below.
+  const DataLayer = MaybeDataLayer;
 
   return class GoogleHexLayer implements MapHexLayerHandle {
     private readonly data: GoogleDataLayer;

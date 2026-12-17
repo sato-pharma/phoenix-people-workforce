@@ -3190,9 +3190,10 @@ export const sourceOfSalesPageItems: readonly AdminToolsPageItem[] = [
     label: "Territory Management",
     description: "Bricks, areas and territory coverage.",
     // HR Advisory (the HR Business Partner) was on this list from 2026-09-07 until the owner retired
-    // the seat on 2026-10-08.
+    // the seat on 2026-10-08. HR Resourcing (the Talent Acquisition seat) joined it on 2026-12-17, the
+    // owner's word in chat, so her /hr row lands inside what her own closure admits.
     permissions: [{ resource: "territory" }],
-    roles: ["CEO", "SFE Manager", "Super Admin"],
+    roles: ["CEO", "SFE Manager", "Super Admin", "HR Resourcing"],
   },
   {
     // Sales, a day's visits and Egypt's people on one 3D map (owner, 2026-12-16). Same gate and same roles as
