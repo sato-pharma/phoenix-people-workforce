@@ -58,6 +58,8 @@ export type RankRosterRep = {
    * plan report is per seat), so both occupants read the seat's plan.
    */
   sharedSeatIds?: readonly string[];
+  /** Contracted for afternoons only: the AM call rate is not scored. */
+  amNotAsked?: boolean;
   /** The first day the rep owes Phoenix CRM work: the team's start, or the first visit, never before hiring. */
   startDay: string;
 };
@@ -240,6 +242,7 @@ export function repFactsForWindow(
     areaName: rep.areaName,
     regionName: rep.regionName,
     owedDays: owed.size,
+    amNotAsked: rep.amNotAsked,
     targets: data.callRateTargets,
     amVisits,
     pmVisits,

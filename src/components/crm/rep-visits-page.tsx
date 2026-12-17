@@ -31,6 +31,9 @@ import { KPIS_CALL_RATE_TAB, PORTAL_CALL_RATE_PATH, PORTAL_KPIS_PATH } from "@/l
 import { buildKpisQuery, parseKpiFilters } from "@/lib/crm/kpis-filters";
 import { loadOrgPlacementTree } from "@/lib/crm/org-placement-data";
 import { loadCrmMappingCoverage, loadRepVisits } from "@/lib/crm/rep-visits-data";
+import { AM_NOT_ASKED, AM_NOT_ASKED_WHY } from "@/lib/crm/pm-only-rep";
+import { loadPmOnlyRepKeys } from "@/lib/crm/pm-only-reps";
+import { normalizeHrIdForAccess } from "@/lib/hr-id";
 import { buildRepsPlansBoard, CALL_RATE_THROUGH_YESTERDAY, repsPlansRange, resolveRepsPlansMonth } from "@/lib/crm/reps-plans";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
 
@@ -191,7 +194,8 @@ export async function RepVisitsPageBody({
     );
   }
 
-  const [visits, mapping] = await Promise.all([
+  const [pmOnly, visits, mapping] = await Promise.all([
+    loadPmOnlyRepKeys(),
     loadRepVisits({
       agentCrmId: row.agentCrmId,
       agentHrId: row.agentHrId,
@@ -211,6 +215,7 @@ export async function RepVisitsPageBody({
     }),
     loadCrmMappingCoverage(),
   ]);
+  const amNotAsked = pmOnly.has(normalizeHrIdForAccess(row.agentHrId) ?? "");
 
   const territory = row.territories.map((cell) => `${cell.lineName} · ${cell.regionName}`).join("  |  ");
   // The portal prints each territory as its own wrapping item rather than joining them with a pipe:
@@ -271,9 +276,11 @@ export async function RepVisitsPageBody({
           <div className={portal ? "grid w-full grid-cols-2 gap-x-5 gap-y-3 sm:w-auto sm:grid-cols-4" : "flex flex-wrap gap-5"}>
             <div className={portal ? "min-w-0 sm:text-right" : "text-right"}>
               <p className="text-phx-xs font-black uppercase tracking-[0.16em] text-slate-400">
-                {row.scored ? `AM of ${row.am.target}` : "AM rate"}
+                {row.scored && !amNotAsked ? `AM of ${row.am.target}` : "AM rate"}
               </p>
-              <p className="text-lg font-black text-slate-900">{row.am.verifiedRate?.toFixed(2) ?? "—"}</p>
+              {/* Contracted for afternoons only (owner, 2026-12-17): the board says the same beside his name. */}
+              <p className="text-lg font-black text-slate-900">{amNotAsked ? AM_NOT_ASKED : (row.am.verifiedRate?.toFixed(2) ?? "—")}</p>
+              {amNotAsked ? <p className="text-phx-sm font-semibold text-slate-500">{AM_NOT_ASKED_WHY}</p> : null}
             </div>
             <div className={portal ? "min-w-0 sm:text-right" : "text-right"}>
               <p className="text-phx-xs font-black uppercase tracking-[0.16em] text-slate-400">

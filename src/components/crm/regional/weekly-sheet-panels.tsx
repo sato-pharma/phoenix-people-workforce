@@ -118,7 +118,7 @@ export function WeeklySheetTiles({ sheet }: { sheet: WeeklySheet }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
       <KpiTile caption={weeklySheetMetCaption(totals.pmByVerdict, totals.measured, position)} label="PM visits" value={`${totals.pm} of ${totals.pmTarget}`} />
-      <KpiTile caption={weeklySheetMetCaption(totals.amByVerdict, totals.measured, position)} label="AM visits" value={`${totals.am} of ${totals.amTarget}`} />
+      <KpiTile caption={weeklySheetMetCaption(totals.amByVerdict, totals.amMeasured, position)} label="AM visits" value={`${totals.am} of ${totals.amTarget}`} />
       <KpiTile
         caption={weeklySheetUnmeasuredLine(totals) ?? (position === "current" ? "Graded once the week is over" : "Every seat is measured")}
         label="Both targets met"
@@ -182,7 +182,7 @@ export function WeeklySheetStandPanel({ sheet }: { sheet: WeeklySheet }) {
             <Bar label="PM against target" parts={position === "ahead" ? [] : weeklySheetVerdictBar(totals.pmByVerdict)} whole={reps} />
           </div>
           <div className="bg-white p-4">
-            <Bar label="AM against target" parts={position === "ahead" ? [] : weeklySheetVerdictBar(totals.amByVerdict)} whole={reps} />
+            <Bar label="AM against target" parts={position === "ahead" ? [] : weeklySheetVerdictBar(totals.amByVerdict)} whole={weeklySheetRepsWord(totals.amMeasured)} />
           </div>
           <div className="bg-white p-4">
             <Bar label="AM accounts by their doctors" parts={weeklySheetAccountBar(totals)} whole={weeklySheetAccountsWord(totals.accounts)} />

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CAPTION, KpiMeter, KpiRepName, KpiSection, TD, TH, toneOf } from "@/components/crm/kpis-chrome";
 import { kpiBandOf, type KpiBand } from "@/lib/crm/kpis-filters";
 import type { KpiTrend, KpiTrendCell, KpiTrendColumn } from "@/lib/crm/kpis-trend";
+import { AM_NOT_ASKED, AM_NOT_ASKED_WHY } from "@/lib/crm/pm-only-rep";
 import {
   KPI_TREND_METRIC_LABEL,
   KPI_TREND_METRICS,
@@ -82,6 +83,7 @@ function readingOf(cell: KpiTrendCell | null, metric: KpiTrendMetric, column: Kp
   // The three call rates. Ruling C1 first: a window that opened today has no finished day to score.
   if (column.beganToday) return { value: "—", caption: "Scored from tomorrow", band: "noplan", fill: null };
   if (cell.noGpsFeed) return { value: "No GPS feed", caption: "None provable", band: "noplan", fill: null };
+  if (metric === "am" && cell.amNotAsked) return { value: AM_NOT_ASKED, caption: AM_NOT_ASKED_WHY, band: "noplan", fill: null };
   if (cell.callDays === 0) return { value: "—", caption: "No working day", band: "noplan", fill: null };
   if (!cell.logged) return { value: "No calls", caption: `${cell.callDays} working days`, band: "noplan", fill: null };
   const slice = metric === "am" ? cell.am : metric === "pm" ? cell.pm : cell.pharmacy;
