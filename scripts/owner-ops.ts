@@ -117,6 +117,9 @@
 //                 A building approved, and a building declared to have no timetable (a screen marker that
 //                 validates nobody). First used 14 Dec 2026 for Mohamed Salah's مستشفى مكه التخصصي, on the
 //                 owner's "No-timetable exception" (Phoenix Support PS-1007).
+//   move-crm-place movePlace                         (the place-move screen's "coordinates from a map")
+//                 A customer's one active place moved to a map point, with the reason. First used 17 Dec 2026
+//                 for Ahmed Farag's Dr Ismail El-Wakil: pinned in Basyoun, his clinic is in El-Delgamoun.
 //   support-reply replyToSupportTicket   (POST /api/admin/support-bot/reply, the desk's Send)
 //                 The owner's reply on a ticket handed to him, behind the desk's own gate (supportChatDesk). The
 //                 dry run never calls the sender (the fence holds database writes, not a Telegram send); --apply
@@ -1705,6 +1708,83 @@ async function runRenameCrmCustomer(plan: Extract<OwnerOpsPlan, { job: "rename-c
   return { employees: [] as string[], focus: {}, proofDone: true };
 }
 
+/** A customer and his active places, as the database holds them. */
+async function crmMoveRows(customerId: string) {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const supabase = getSupabaseAdmin();
+  const customer = await supabase.from("phoenix_crm_customers").select("id, name, seat_id, status, list_type, is_test").eq("id", customerId).maybeSingle();
+  if (customer.error) throw customer.error;
+  const places = await supabase
+    .from("phoenix_crm_places")
+    .select("id, lat, lon, address, brick_name, area_name, point_source, shared_place_id, moved_at, moved_by_hr_id, move_reason")
+    .eq("customer_id", customerId)
+    .eq("status", "active");
+  if (places.error) throw places.error;
+  return { customer: customer.data as Record<string, unknown> | null, places: (places.data ?? []) as Array<Record<string, unknown>> };
+}
+
+function describeCrmMove(read: Awaited<ReturnType<typeof crmMoveRows>>): string {
+  const row = read.customer;
+  if (!row) return "  no such customer";
+  return [
+    `  customer  ${String(row.name)} · ${String(row.list_type)} · ${String(row.seat_id)} · ${String(row.status)}`,
+    ...read.places.map((place) =>
+      `  place     ${String(place.id)} · ${String(place.lat)}, ${String(place.lon)} · ${String(place.brick_name ?? "no brick")} · ${String(place.area_name ?? "no area")} · ${String(place.point_source)}\n            ${String(place.address ?? "no address")}${place.moved_at ? `\n            moved ${String(place.moved_at)} by ${String(place.moved_by_hr_id)}: ${String(place.move_reason)}` : ""}`,
+    ),
+  ].join("\n");
+}
+
+/**
+ * A validated place moved to a point from a map, through the place-move screen's own movePlace. The runner writes
+ * no row itself. 🔴 A dry run's fenced call never reaches the database, so the place is found and the new point's
+ * brick and area are read here first, and movePlace runs on --apply alone.
+ */
+async function runMoveCrmPlace(plan: Extract<OwnerOpsPlan, { job: "move-crm-place" }>, owner: AccessContext) {
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "phoenix_crm", "approve");
+  const { resolvePhoenixCrmViewer } = await import("@/lib/phoenix-crm/server/access");
+  const viewer = await resolvePhoenixCrmViewer(owner);
+  const { distanceMeters, isUsableFix } = await import("@/lib/phoenix-crm/geo");
+  const { seatAreaCodes } = await import("@/lib/phoenix-crm/server/trusted-point");
+  const { resolvePlaceLocation } = await import("@/lib/phoenix-crm/server/place-location");
+
+  const before = await crmMoveRows(plan.customerId);
+  console.log(`Before:\n${describeCrmMove(before)}`);
+  if (!before.customer) throw new Error(`no customer ${plan.customerId}`);
+  if (before.customer.is_test) throw new Error("this is a test customer");
+  if (before.places.length !== 1) throw new Error(`${String(before.customer.name)} has ${before.places.length} active places — this job moves a customer's one place`);
+  const place = before.places[0]!;
+  if (place.shared_place_id) throw new Error("he is seated in a building — the building's point is his, so move the building or seat him elsewhere");
+  if (!isUsableFix(plan.latitude, plan.longitude)) throw new Error(`${plan.latitude}, ${plan.longitude} is not a point inside Egypt`);
+
+  const seatId = String(before.customer.seat_id);
+  const point = { lat: plan.latitude, lon: plan.longitude, accuracyMeters: null };
+  const areaCodes = await seatAreaCodes(seatId);
+  const location = await resolvePlaceLocation(point, { areaCodes });
+  console.log(`\nNew point: ${point.lat}, ${point.lon} — ${distanceMeters({ lat: Number(place.lat), lon: Number(place.lon) }, point)} m from the saved one\n${JSON.stringify(location, null, 1)}`);
+
+  if (plan.apply) {
+    const { movePlace } = await import("@/lib/phoenix-crm/server/place-move");
+    const moved = await movePlace(viewer, { seatId, placeId: String(place.id), target: "coordinates", lat: point.lat, lon: point.lon, reason: plan.reason });
+    console.log(`\nThe app moved the place: ${moved.placeId} at ${moved.movedAt}`);
+  } else {
+    console.log(`\nWould move the place there (movePlace), reason: ${plan.reason}`);
+  }
+
+  try {
+    const after = await crmMoveRows(plan.customerId);
+    console.log(`\nPROOF — as the database holds it now${plan.apply ? "" : " (the dry run changed nothing)"}:\n${describeCrmMove(after)}`);
+    if (plan.apply && (Number(after.places[0]?.lat) !== point.lat || Number(after.places[0]?.lon) !== point.lon)) {
+      console.error("\nPROOF FAILED — the place is not at the new point");
+      process.exitCode = 3;
+    }
+  } catch (error) {
+    console.error(`\nPROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
 /**
  * "Refuse" on a held full name, through the same decideHeldFullName (the route's gate first): the doctor keeps the
  * name he has and the held one is dropped; the database stamps what was refused and when. The runner writes no row
@@ -2554,6 +2634,7 @@ async function main() {
     else if (plan.job === "crm-photo-watch") outcome = await runCrmPhotoWatch(plan, owner.access);
     else if (plan.job === "crm-photo-apply") outcome = await runCrmPhotoApply(plan, owner.access);
     else if (plan.job === "rename-crm-customer") outcome = await runRenameCrmCustomer(plan, owner.access);
+    else if (plan.job === "move-crm-place") outcome = await runMoveCrmPlace(plan, owner.access);
     else if (plan.job === "replace-venue-codes") outcome = await runReplaceVenueCodes(plan, owner.access);
     else outcome = await runPinPharmacy(plan, owner.access);
   } catch (error) {
