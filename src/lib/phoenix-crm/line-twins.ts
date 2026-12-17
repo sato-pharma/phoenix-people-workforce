@@ -543,6 +543,45 @@ export function planLineTwinShares(input: LineTwinInput): LineTwinSharePlan {
   return { shares: shares.sort(order), skipped: skipped.sort(order) };
 }
 
+// ── Around the customers something just happened to ──────────────────────────────────────────────
+
+/** A customer who was just validated (`active`), or who just arrived on a list still waiting (`pending`). */
+export type TwinSubject = { id: string; listType: string; name: string; status: string };
+
+function familyKey(listType: string, words: ReadonlyArray<string>): string | null {
+  return words.length >= 2 ? `${listType}|${words[0]} ${words[1]}` : null;
+}
+
+function familyKeys(subjects: ReadonlyArray<TwinSubject>): Set<string> {
+  return new Set(subjects.map((subject) => familyKey(subject.listType, twinNameWords(subject.name))).filter((key): key is string => key !== null));
+}
+
+/** Only the rows that could be one of these customers: the same list and the same first two name words. */
+export function sameNameFamilies(input: LineTwinInput, subjects: ReadonlyArray<TwinSubject>): LineTwinInput {
+  const keys = familyKeys(subjects);
+  const customers = input.customers.filter((customer) => {
+    const key = familyKey(customer.listType, twinNameWords(customer.name));
+    return key !== null && keys.has(key);
+  });
+  const ids = new Set(customers.map((customer) => customer.id));
+  return { customers, places: input.places.filter((place) => ids.has(place.customerId)) };
+}
+
+/**
+ * What the rule does after something happened to these customers (owner's "FIX THE FAULT", 17 Dec 2026).
+ *
+ *   - A VALIDATED one opens his name's whole family, as it always has: every waiting twin follows him.
+ *   - A WAITING one — loaded from a sheet, admitted without a place, brought back, moved, renamed — is
+ *     offered to the twins validated BEFORE he came. He alone: nothing else on any list changes because a
+ *     waiting row arrived.
+ */
+export function planSharesAfter(input: LineTwinInput, subjects: ReadonlyArray<TwinSubject>): LineTwinShare[] {
+  const family = sameNameFamilies(input, subjects);
+  const opened = new Set(sameNameFamilies(family, subjects.filter((subject) => subject.status === "active")).customers.map((customer) => customer.id));
+  const waiting = new Set(subjects.filter((subject) => subject.status === "pending").map((subject) => subject.id));
+  return planLineTwinShares(family).shares.filter((share) => opened.has(share.customerId) || waiting.has(share.customerId));
+}
+
 /** Counts for the script's report and the doc. */
 export function lineTwinSummary(moves: ReadonlyArray<LineTwinMove>, plan: LineTwinSharePlan): Record<string, number> {
   const summary: Record<string, number> = {

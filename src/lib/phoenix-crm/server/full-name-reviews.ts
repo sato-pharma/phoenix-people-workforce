@@ -1,8 +1,10 @@
+import { afterResponse } from "@/lib/http/after-response";
 import { forbiddenError, validationError } from "@/lib/http/api-errors";
 import { parseDoctorFullName, type HeldFullName, type HeldFullNameBoard } from "@/lib/phoenix-crm/pm-name-rules";
 import { isUuid } from "@/lib/phoenix-crm/plan-rules";
 import { canDecideValidationReviews, readsCompanyPlaceChecks, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { callPhoenixCrm, numberOrNull, selectByIds, throwIfError } from "@/lib/phoenix-crm/server/db";
+import { shareAcrossLinesQuietly } from "@/lib/phoenix-crm/server/line-twins";
 import { readEveryPage } from "@/lib/phoenix-crm/server/paged-read";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { scheduleOf, signboardOf } from "@/lib/phoenix-crm/server/validation-reviews";
@@ -145,5 +147,9 @@ export async function decideHeldFullName(
   await callPhoenixCrm<Row>("phoenix_crm_decide_full_name", {
     p: name === null ? { customer_id: customerId, actor_hr_id: viewer.hrId, decision } : { customer_id: customerId, actor_hr_id: viewer.hrId, decision, name },
   });
+  // A held or short name kept him out of the line sharing; decided, he is offered again (line-twins.ts).
+  if (decision === "approve") {
+    await afterResponse("phoenix-crm: share an approved full name across the lines", () => shareAcrossLinesQuietly(customerId));
+  }
   return { customerId, decision, corrected: name !== null };
 }

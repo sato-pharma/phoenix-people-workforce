@@ -33,6 +33,7 @@
 
 import ExcelJS from "exceljs";
 
+import { afterResponse } from "@/lib/http/after-response";
 import { forbiddenError, validationError } from "@/lib/http/api-errors";
 import { territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import {
@@ -60,6 +61,7 @@ import { readTestFlag, territoryForRead, type PhoenixCrmViewer } from "@/lib/pho
 import { weekTimingsText } from "@/lib/phoenix-crm/timings";
 import { callPhoenixCrm } from "@/lib/phoenix-crm/server/db";
 import { canReadIntegrityBoard } from "@/lib/phoenix-crm/server/integrity-board";
+import { shareAcrossLinesQuietly } from "@/lib/phoenix-crm/server/line-twins";
 import { loadTerritoryCustomers, mapTimings } from "@/lib/phoenix-crm/server/list";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { buildPhoenixCrmListTemplate, type ListTemplateCustomer } from "@/lib/phoenix-crm/server/list-template-workbook";
@@ -293,7 +295,13 @@ export async function importListTemplate(viewer: PhoenixCrmViewer, form: FormDat
     },
   });
 
-  const loaded = Array.isArray(result.loaded) ? result.loaded.length : 0;
+  const loadedRows = Array.isArray(result.loaded) ? (result.loaded as Row[]) : [];
+  const loaded = loadedRows.length;
+  // 🔴 LOADED AFTER HIS TWIN WAS VALIDATED, HE TAKES THAT VALIDATION (17 Dec 2026; line-twins.ts). Fourteen
+  // doctors of the 29 November Cairo sheet waited for a photo another line had already given.
+  if (loaded > 0) {
+    await afterResponse("phoenix-crm: offer a loaded list to the validated twins", () => shareAcrossLinesQuietly(loadedRows.map((row) => String(row.customer_id ?? ""))));
+  }
   const skipped = Array.isArray(result.skipped) ? (result.skipped as Row[]) : [];
   const all = [
     ...refused,

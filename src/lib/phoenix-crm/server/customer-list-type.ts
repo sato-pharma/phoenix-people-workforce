@@ -1,9 +1,11 @@
+import { afterResponse } from "@/lib/http/after-response";
 import { forbiddenError, validationError } from "@/lib/http/api-errors";
 import { doctorListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { isUuid } from "@/lib/phoenix-crm/plan-rules";
 import { isListedCustomerType, normalizeCustomerType } from "@/lib/phoenix-crm/speciality-list";
 import { canDecideValidationReviews, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { callPhoenixCrm } from "@/lib/phoenix-crm/server/db";
+import { shareAcrossLinesQuietly } from "@/lib/phoenix-crm/server/line-twins";
 
 type Row = Record<string, unknown>;
 
@@ -66,6 +68,8 @@ export async function changeCustomerListType(viewer: PhoenixCrmViewer, raw: unkn
       reason: "Moved by the Super Admin from Place checks",
     },
   });
+  // Twins are on one list, so on the new one he may have some (line-twins.ts).
+  await afterResponse("phoenix-crm: share a customer moved between AM and PM across the lines", () => shareAcrossLinesQuietly(request.customerId));
   const over = Array.isArray(result.over_cap_days) ? (result.over_cap_days as Row[]) : [];
   return {
     customerId: String(result.customer_id ?? request.customerId),

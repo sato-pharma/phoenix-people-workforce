@@ -1,9 +1,11 @@
+import { afterResponse } from "@/lib/http/after-response";
 import { forbiddenError, validationError } from "@/lib/http/api-errors";
 import { CUSTOMER_NAME_MAX, cleanText } from "@/lib/phoenix-crm/entry-rules";
 import { isUuid } from "@/lib/phoenix-crm/plan-rules";
 import { parseDoctorFullName } from "@/lib/phoenix-crm/pm-name-rules";
 import { canDecideValidationReviews, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { callPhoenixCrm, throwIfError } from "@/lib/phoenix-crm/server/db";
+import { shareAcrossLinesQuietly } from "@/lib/phoenix-crm/server/line-twins";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 type Row = Record<string, unknown>;
@@ -62,6 +64,8 @@ export async function editCustomerName(
       allow_same_name: body.allowSameName === true,
     },
   });
+  // The name is what makes a twin, so a corrected one is looked at again (line-twins.ts).
+  await afterResponse("phoenix-crm: share a renamed customer across the lines", () => shareAcrossLinesQuietly(customerId));
   return { customerId, customerName: String(result.customer_name ?? name), changed: true };
 }
 

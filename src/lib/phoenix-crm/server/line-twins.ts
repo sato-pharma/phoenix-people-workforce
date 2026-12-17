@@ -5,9 +5,10 @@
  *
  * The rule is `line-twins.ts`; this file feeds it and carries out what it plans:
  *
- *   - `shareAcrossLinesQuietly(customerId)` — after any validation, the doctor's rows on the other two lines
+ *   - `shareAcrossLinesQuietly(customerIds)` — after any validation, the doctor's rows on the other two lines
  *     of his area: validated twins whose points agree move onto one point, then waiting twins take the
- *     validation as copies. Best effort and silent: the validation it follows has already happened.
+ *     validation as copies. After a customer ARRIVES on a list still waiting, he takes the validation his
+ *     twin already had. Best effort and silent: what it follows has already happened.
  *   - `runLineTwinPass` — the same over the whole country, for scripts/phoenix-crm-line-twins.ts (dry by
  *     default).
  *   - `followLineTwinCopiesQuietly(placeIds)` — the database moves a copy with its source
@@ -28,6 +29,8 @@ import {
   LINE_TWIN_MOVE_REASON,
   planLineTwinMerges,
   planLineTwinShares,
+  planSharesAfter,
+  sameNameFamilies,
   twinNameWords,
   type LineTwinInput,
   type LineTwinMove,
@@ -35,6 +38,7 @@ import {
   type LineTwinSharePlan,
   type TwinCustomer,
   type TwinPlace,
+  type TwinSubject,
 } from "@/lib/phoenix-crm/line-twins";
 import type { OrgIndex } from "@/lib/phoenix-crm/scope";
 import { callPhoenixCrm, chunk, numberOrNull, selectByIds, throwIfError } from "@/lib/phoenix-crm/server/db";
@@ -111,9 +115,36 @@ async function readAll(table: string, columns: string, scope: WorldScope, tune: 
   return read.rows;
 }
 
+/**
+ * The seats a REJECTED building took with it, each written as a decided review: rejecting a building retires
+ * it and every place seated in it at the one instant it was decided, so `retired_at` = the building's
+ * `decided_at` names exactly those (a seat rejected on its own carries its own time, and its own review).
+ */
+async function loadBuildingRejections(scope: WorldScope): Promise<Row[]> {
+  const seats = await readAll(
+    "phoenix_crm_places",
+    "id, customer_id, shared_place_id, retired_at",
+    scope,
+    (query) => query.eq("status", "retired").not("shared_place_id", "is", null),
+    "The places taken out of a building",
+  );
+  const buildings = new Map(
+    (await selectByIds<Row>("phoenix_crm_shared_places", "id, status, decided_at, refusal_reason", "id", [...new Set(seats.map((row) => String(row.shared_place_id)))])).map((row) => [
+      String(row.id),
+      row,
+    ]),
+  );
+  return seats.flatMap((seat) => {
+    const building = buildings.get(String(seat.shared_place_id));
+    if (!building || building.status !== "retired" || !building.decided_at) return [];
+    if (Date.parse(String(seat.retired_at)) !== Date.parse(String(building.decided_at))) return [];
+    return [{ customer_id: seat.customer_id, status: "rejected", decided_at: building.decided_at, refusal_reason: building.refusal_reason }];
+  });
+}
+
 /** Every AM and PM row of the scope, with its active places and what each row is waiting on. */
 export async function loadTwinWorld(org: OrgIndex, scope: WorldScope): Promise<TwinWorld> {
-  const [customerRows, placeRows, reviewRows, dropRows, decidedRows] = await Promise.all([
+  const [customerRows, placeRows, reviewRows, dropRows, decidedRows, buildingRejections] = await Promise.all([
     readAll("phoenix_crm_customers", CUSTOMER_COLUMNS, scope, (query) => query.in("list_type", ["AM", "PM"]).in("status", ["active", "pending"]), "The AM and PM customers"),
     readAll("phoenix_crm_places", PLACE_COLUMNS, scope, (query) => query.eq("status", "active"), "The active places"),
     readAll("phoenix_crm_validation_reviews", "id, customer_id, place_id", scope, (query) => query.eq("status", "pending"), "The validations waiting for the Super Admin"),
@@ -125,6 +156,7 @@ export async function loadTwinWorld(org: OrgIndex, scope: WorldScope): Promise<T
       (query) => query.eq("kind", "validation").in("status", ["approved", "rejected"]),
       "The validations already decided",
     ),
+    loadBuildingRejections(scope),
   ]);
   // 🔴 A REJECTED CAPTURE IS NEVER UNDONE IN SILENCE (owner, 2026-11-23). His latest decided validation
   // review, per customer: when it is a rejection, the rule leaves the row to the Super Admin's list.
@@ -135,6 +167,14 @@ export async function loadTwinWorld(org: OrgIndex, scope: WorldScope): Promise<T
     if (!id || !Number.isFinite(at)) continue;
     const held = lastDecided.get(id);
     if (!held || Date.parse(String(held.decided_at)) < at) lastDecided.set(id, row);
+  }
+  // 🔴 AND SO IS THE REJECTION OF THE BUILDING HE WAS SEATED IN (17 Dec 2026). It writes no review of its own,
+  // so his latest review could still read "approved" — or not exist — while the Super Admin had just sent him
+  // back, and the rule would have validated him from another line in silence.
+  for (const row of buildingRejections) {
+    const id = String(row.customer_id);
+    const held = lastDecided.get(id);
+    if (!held || Date.parse(String(held.decided_at)) < Date.parse(String(row.decided_at))) lastDecided.set(id, row);
   }
   // 🔴 A REVIEW WAITS ONLY WHILE ITS PLACE IS IN USE (owner, 14 Nov 2026, the items the audit left). A
   // rejected building and a place removed from the list leave their pending review pending, and it is
@@ -257,7 +297,7 @@ export async function applyLineTwinMerges(moves: ReadonlyArray<LineTwinMove>, se
 
 type ShareOutcome = { validated: number; skipped: Record<string, number>; failed: number; validatedShares: LineTwinShare[] };
 
-export async function applyLineTwinShares(plan: LineTwinSharePlan, settings: Settings): Promise<ShareOutcome> {
+export async function applyLineTwinShares(plan: Pick<LineTwinSharePlan, "shares">, settings: Settings): Promise<ShareOutcome> {
   const outcome: ShareOutcome = { validated: 0, skipped: {}, failed: 0, validatedShares: [] };
   for (const share of plan.shares) {
     try {
@@ -330,7 +370,7 @@ export async function followLineTwinCopiesQuietly(
         if (options.retired) reshare.add(String(row.customer_id));
       }
     }
-    for (const customerId of reshare) await shareAcrossLinesQuietly(customerId);
+    await shareAcrossLinesQuietly([...reshare]);
   } catch (error) {
     logError("Phoenix CRM line twin copies not re-measured", { labels: { event: "phoenix_crm_line_twin_follow_failed" }, error });
   }
@@ -338,45 +378,56 @@ export async function followLineTwinCopiesQuietly(
 
 // ── After one validation ─────────────────────────────────────────────────────────────────────────
 
-/** Only the rows that could be this doctor: same world, same list, same first two name words. */
-function sameNameFamily(input: LineTwinInput, subject: { listType: string; name: string }): LineTwinInput {
-  const words = twinNameWords(subject.name);
-  const key = `${words[0]} ${words[1]}`;
-  const customers = input.customers.filter((customer) => {
-    if (customer.listType !== subject.listType) return false;
-    const other = twinNameWords(customer.name);
-    return other.length >= 2 && `${other[0]} ${other[1]}` === key;
-  });
-  const ids = new Set(customers.map((customer) => customer.id));
-  return { customers, places: input.places.filter((place) => ids.has(place.customerId)) };
-}
-
 /**
- * A doctor was just validated on one line: his rows on the other lines of his area follow. Never throws —
- * the validation it follows has already happened and the rep has already been answered.
+ * A customer was just validated on one line — his rows on the other lines of his area follow — or just
+ * arrived on a list still WAITING, and takes the validation a twin already had. Never throws: what it
+ * follows has already happened and the person has already been answered.
+ *
+ * 🔴 BOTH SIDES OF A PAIR ASK (owner, 17 Dec 2026: "FIX THE FAULT"). Until then only a validation asked, and
+ * a waiting customer returned at once: 14 doctors loaded from a sheet after their twins were validated
+ * waited for a capture nobody needed, and a copy whose source was removed was never offered to the third
+ * line. So every door that puts a customer on a list, or completes his name, calls this — and so does the
+ * add approval, which validates (7 more had been missed there).
+ *
+ * A list of customers is one read per area, never one each: a sheet holds hundreds. Only a validated
+ * customer may move twins onto one point; a waiting one changes nobody but himself (`planSharesAfter`).
  */
-export async function shareAcrossLinesQuietly(customerId: string | null | undefined): Promise<void> {
-  const id = text(customerId);
-  if (!id) return;
+export async function shareAcrossLinesQuietly(customerIds: string | null | undefined | ReadonlyArray<string | null | undefined>): Promise<void> {
+  const ids = [...new Set((typeof customerIds === "string" || !customerIds ? [customerIds] : customerIds).map(text).filter((id): id is string => id !== null))];
+  if (ids.length === 0) return;
   try {
-    const { data, error } = await getSupabaseAdmin().from("phoenix_crm_customers").select("id, seat_id, list_type, name, is_test, status").eq("id", id).maybeSingle();
-    throwIfError(error);
-    const row = (data ?? null) as Row | null;
-    if (!row || row.status !== "active" || (row.list_type !== "AM" && row.list_type !== "PM")) return;
-    if (twinNameWords(String(row.name ?? "")).length < 3) return;
+    const rows = (await selectByIds<Row>("phoenix_crm_customers", "id, seat_id, list_type, name, is_test, status", "id", ids)).filter(
+      (row) =>
+        (row.status === "active" || row.status === "pending") &&
+        (row.list_type === "AM" || row.list_type === "PM") &&
+        twinNameWords(String(row.name ?? "")).length >= 3,
+    );
+    if (rows.length === 0) return;
     const org = await loadPhoenixCrmOrg();
-    const areaCode = org.seats.get(String(row.seat_id))?.areaCode ?? null;
-    if (!areaCode) return;
-    const seatIds = [...org.seats.values()].filter((seat) => seat.areaCode === areaCode).map((seat) => seat.seatId);
-    const scope: WorldScope = { isTest: row.is_test === true, seatIds };
-    const subject = { listType: String(row.list_type), name: String(row.name ?? "") };
+    const groups = new Map<string, { scope: WorldScope; subjects: TwinSubject[] }>();
+    for (const row of rows) {
+      const areaCode = org.seats.get(String(row.seat_id))?.areaCode ?? null;
+      if (!areaCode) continue;
+      const isTest = row.is_test === true;
+      const key = `${isTest ? "t" : "r"}|${areaCode}`;
+      const group = groups.get(key) ?? {
+        scope: { isTest, seatIds: [...org.seats.values()].filter((seat) => seat.areaCode === areaCode).map((seat) => seat.seatId) },
+        subjects: [],
+      };
+      group.subjects.push({ id: String(row.id), listType: String(row.list_type), name: String(row.name ?? ""), status: String(row.status) });
+      groups.set(key, group);
+    }
+    if (groups.size === 0) return;
     const settings = (await loadPhoenixCrmConfig()).settings;
-
-    const before = sameNameFamily(await loadTwinWorld(org, scope), subject);
-    const moves = planLineTwinMerges(before);
-    const merged = await applyLineTwinMerges(moves, settings);
-    const after = merged.moved > 0 ? sameNameFamily(await loadTwinWorld(org, scope), subject) : before;
-    await applyLineTwinShares(planLineTwinShares(after), settings);
+    for (const { scope, subjects } of groups.values()) {
+      let world: LineTwinInput = await loadTwinWorld(org, scope);
+      const validated = subjects.filter((subject) => subject.status === "active");
+      if (validated.length > 0) {
+        const merged = await applyLineTwinMerges(planLineTwinMerges(sameNameFamilies(world, validated)), settings);
+        if (merged.moved > 0) world = await loadTwinWorld(org, scope);
+      }
+      await applyLineTwinShares({ shares: planSharesAfter(world, subjects) }, settings);
+    }
   } catch (error) {
     logError("Phoenix CRM validation not shared across the lines", { labels: { event: "phoenix_crm_line_twin_hook_failed" }, error });
   }
