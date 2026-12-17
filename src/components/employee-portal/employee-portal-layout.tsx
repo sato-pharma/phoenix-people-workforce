@@ -391,6 +391,7 @@ function buildEmployeePortalSections({
   showMyMapTab = false,
   showFarVisitWeekTab = false,
   showCustomerPotentialTab = false,
+  showPotentialSalesTab = false,
   showDailyForecastTab = false,
   showDeductionsTab = true,
   showMyCoachingTab: _showMyCoachingTab = false,
@@ -517,6 +518,9 @@ function buildEmployeePortalSections({
         // Customer potential — each PM customer's prescriptions a month per product and his pharmacies, read only
         // (owner, 13 Dec 2026). `canReadPotentialBoard` through `phoenixCrmSidebarEntries`; the page gates again.
         ...(showCustomerPotentialTab ? [{ href: "/employee-portals/customer-potential", label: "Customer potential", icon: Pill }] : []),
+        // Potential vs sales — each customer's prescriptions as a target in boxes against what his pharmacies bought (owner,
+        // 17 Dec 2026). `canReadPotentialSales` through `phoenixCrmSidebarEntries`; the page gates again.
+        ...(showPotentialSalesTab ? [{ href: "/employee-portals/potential-sales", label: "Potential vs sales", icon: TrendingUp }] : []),
       ],
     },
     {

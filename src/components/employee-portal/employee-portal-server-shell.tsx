@@ -125,6 +125,7 @@ export async function EmployeePortalServerShell({
     phoenixCrm.myMap,
     phoenixCrm.farVisitWeek,
     phoenixCrm.customerPotential,
+    phoenixCrm.potentialSales,
   );
 
   // The tab stays in the sidebar wearing a padlock — taking it away would say "this was removed",

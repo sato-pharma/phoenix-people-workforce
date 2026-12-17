@@ -2426,6 +2426,7 @@ import { runPhoenixCrmBlindPayloadTests } from "./phoenix-crm-blind-payloads.tes
 import { runPhoenixCrmVisitReportTests } from "./phoenix-crm-visit-report.test.ts";
 import { runPhoenixCrmFarVisitWeekTests } from "./phoenix-crm-far-visit-week.test.ts";
 import { runPhoenixCrmCustomerPotentialTests } from "./phoenix-crm-customer-potential.test.ts";
+import { runPhoenixCrmPotentialSalesTests } from "./phoenix-crm-potential-sales.test.ts";
 import { runDistributorShopLocationTests } from "./distributor-shop-location.test.ts";
 import { runPhoenixCrmVisitDetailEditTests } from "./phoenix-crm-visit-detail-edit.test.ts";
 import { runPhoenixCrmVisitRecordingTests } from "./phoenix-crm-visit-recording.test.ts";
@@ -8832,6 +8833,11 @@ await runTest(
 await runTest(
   "PHOENIX CRM: a validated PM customer's potential and his pharmacies (owner, 13 Dec 2026) — prescriptions a month per product of the line, a whole number from 0 to 9,999, an empty box left for later and a saved one never written again by the rep; at least two and up to four pharmacies within 1,500 m of a clinic, and no potential saved by the rep before the second is linked; a Sato code is read in the shape the direct-order desk gives it, DOP or PHX, and never made; the board is read by the System Administrator, SFE, the Training and Marketing Managers (every line), the product people (their line) and the sales managers (their team), never the CEO, a rep or a test persona; it counts the customers with nothing filled, and one pharmacy adds up every linked customer's potential; the pages, the export and the section hold their gates, and the screens never say why the figures are asked",
   runPhoenixCrmCustomerPotentialTests,
+);
+
+await runTest(
+  "PHOENIX CRM: Potential vs sales (owner, 17 Dec 2026) — a customer's prescriptions a month of a product are its target in boxes, against what his linked pharmacies bought in the published closing; a shared pharmacy is split by prescriptions and a shared code is one shop; EP-PHS counts only with its brick and El Qema never; a pharmacy with no code is never 'did not buy' and an unpublished month has no figure; the contribution is the share of the rep's seat sales in its own areas, none when the seat sold nothing; in CNS a pharmacy's boxes include its share of its area's Office of that product, by its own sales of it, on this page only; reps read their own customers, the board's readers their scope, a test persona nothing",
+  runPhoenixCrmPotentialSalesTests,
 );
 
 await runTest(
