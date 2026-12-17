@@ -50,34 +50,50 @@ export function rowsOf(line, families) {
   for (const s of line.seats) {
     if (!s.people.length) continue;
     const k = s.people.map((p) => p.hr).sort().join("+");
-    const row = byPeople.get(k) ?? { name: s.people.map((p) => tidy(p.nick || p.full || "Unnamed employee")).join(" and "), areas: [], region: s.region ?? "", customers: 0, filled: 0, linked: 0, rx: Object.fromEntries(families.map((f) => [f, 0])) };
+    const row = byPeople.get(k) ?? { name: s.people.map((p) => tidy(p.nick || p.full || "Unnamed employee")).join(" and "), areas: [], region: s.region ?? "", customers: 0, filled: 0, linked: 0, added: { links: 0, waiting: 0, linked: 0, filled: 0, entries: 0, rx: {} }, rx: Object.fromEntries(families.map((f) => [f, 0])) };
     row.areas.push(tidyArea(s.area)); row.customers += s.customers; row.filled += s.filled; row.linked += s.linked;
     for (const [f, v] of Object.entries(s.rx)) row.rx[f] = (row.rx[f] ?? 0) + v;
+    for (const k2 of ["links", "waiting", "linked", "filled", "entries"]) row.added[k2] += s.added[k2];
+    for (const [f, v] of Object.entries(s.added.rx)) row.added.rx[f] = (row.added.rx[f] ?? 0) + v;
     byPeople.set(k, row);
   }
-  const rows = [...byPeople.values()].map((r) => ({ ...r, total: Object.values(r.rx).reduce((a, b) => a + b, 0) }));
+  const rows = [...byPeople.values()].map((r) => ({ ...r, total: Object.values(r.rx).reduce((a, b) => a + b, 0), added: { ...r.added, total: Object.values(r.added.rx).reduce((a, b) => a + b, 0), any: r.added.links + r.added.waiting + r.added.entries > 0 } }));
   return rows.sort((a, b) => b.total - a.total || b.filled - a.filled || b.linked - a.linked || a.region.localeCompare(b.region) || a.name.localeCompare(b.name));
 }
 const tidyArea = (a) => String(a ?? "").replace(/\s+-\s*|\s*-\s+/g, " - ").replace(/([a-z])(\d)/g, "$1 $2").replace(/Port said/, "Port Said").trim();
 const tidy = (name) => name.replace(/(^|\s)([a-z])/g, (_, e, c) => e + c.toUpperCase());
 
-function page(line, now) {
+// "14 more pharmacies linked", or that nothing was added: every rep's line says one or the other, or his own + figures do.
+const pharmacies = (v) => `${n(v)} ${v === 1 ? "pharmacy" : "pharmacies"}`;
+function addedText(a) {
+  if (!a.any) return `<span class="no">Nothing added yesterday</span>`;
+  const said = [a.links ? `+${pharmacies(a.links)} linked` : "", a.waiting ? `${a.links ? `${n(a.waiting)}` : pharmacies(a.waiting)} waiting` : ""].filter(Boolean).join(", ");
+  return said ? `<span class="up">${said}</span>` : "";
+}
+
+function page(line, now, yesterday) {
   const d = DRESS[line.code];
   const families = [...d.order.filter((f) => line.products.includes(f)), ...line.products.filter((f) => !d.order.includes(f))];
   const rows = rowsOf(line, families);
   for (const r of rows) for (const f of Object.keys(r.rx)) if (!families.includes(f)) families.push(f);
   const sum = (pick) => rows.reduce((t, r) => t + pick(r), 0);
   const T = { customers: sum((r) => r.customers), filled: sum((r) => r.filled), linked: sum((r) => r.linked), total: sum((r) => r.total), rx: Object.fromEntries(families.map((f) => [f, sum((r) => r.rx[f] ?? 0)])) };
+  const A = { links: sum((r) => r.added.links), waiting: sum((r) => r.added.waiting), linked: sum((r) => r.added.linked), filled: sum((r) => r.added.filled), total: sum((r) => r.added.total), moved: rows.filter((r) => r.added.any).length, rx: Object.fromEntries(families.map((f) => [f, sum((r) => r.added.rx[f] ?? 0)])) };
   const nm = (f) => esc(PACK_NAME[f] ?? f);
   const wide = families.length > 3;
-  const heads = [["Customers", T.customers], ["With pharmacies", T.linked], ["Potential filled", T.filled]];
-  const prod = families.map((f) => [nm(f), T.rx[f]]), tot = ["Total Rx", T.total, 1];
+  const heads = [["Customers", T.customers], ["With pharmacies", T.linked, 0, A.linked], ["Potential filled", T.filled, 0, A.filled]];
+  const prod = families.map((f) => [nm(f), T.rx[f], 0, A.rx[f]]), tot = ["Total Rx", T.total, 1, A.total];
   const bands = wide ? [[...heads, tot], prod] : [[...heads, ...prod, tot]];
-  const fieldH = wide ? 608 : 486, rowH = 54, headH = 96, totH = 66, footH = 214, baseH = 50;
-  const H = fieldH + 8 + headH + totH + rows.length * rowH + footH + baseH;
-  const first = wide ? 27 : 33, num = (100 - first) / (families.length + 4);
+  const fieldH = wide ? 656 : 512, rowH = 68, sayH = 60, headH = 84, totH = 80, footH = 214, baseH = 50;
+  const H = fieldH + 8 + sayH + headH + totH + rows.length * rowH + footH + baseH;
+  const first = wide ? 24.2 : 33, num = (100 - first) / (families.length + 4);
+  // Five products leave no air at equal widths: the long product names and the total get a little more, the short counts a little less.
+  const widths = wide ? [7.6, 8.6, 7.6, 8.8, 8.2, 8.0, 9.0, 8.4, 9.6] : Array(families.length + 4).fill(num);
+  if (widths.length !== families.length + 4) throw new Error(`${line.code}: ${families.length} products need their own column widths`);
   const fmt = (o) => new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", ...o }).format(now);
-  const c = (v, cls = "") => `<td class="${v ? cls : "z"}">${n(v)}</td>`;
+  const plus = (a) => (a ? `<i>+${n(a)}</i>` : "");
+  const c = (v, cls = "", a = 0) => `<td class="${v ? cls : "z"}">${n(v)}${plus(a)}</td>`;
+  const on = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${yesterday}T00:00:00Z`)).replace(",", "");
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="${u(`${CNS}/fonts/fonts.css`)}"><style>
 *{margin:0;padding:0;box-sizing:border-box}body{width:1200px;height:${H}px;overflow:hidden;background:#fff;font-family:Inter,sans-serif;-webkit-font-smoothing:antialiased;position:relative;color:#0a1322}
 .field{position:absolute;left:0;right:0;top:0;height:${fieldH}px;overflow:hidden;background:radial-gradient(1300px 640px at 50% 26%,${d.stops})}
@@ -94,14 +110,15 @@ function page(line, now) {
 .figs{position:absolute;left:56px;right:56px;bottom:56px;display:flex;flex-direction:column;gap:30px}.figs dl{display:flex}
 .figs dl div{flex:1;text-align:center;border-left:1px solid rgba(255,255,255,.18)}.figs dl div:first-child{border-left:0}
 .figs dt{font-size:13.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.8);white-space:nowrap}
-.figs dd{margin-top:12px;font:500 54px/1 'Playfair Display',serif;font-variant-numeric:lining-nums;color:#fff}.figs .t dd{color:${d.rHi}}
+.figs dd{margin-top:12px;font:500 54px/1 'Playfair Display',serif;font-variant-numeric:lining-nums;color:#fff}.figs .t dd{color:${d.rHi}}.figs dd+dd{margin-top:9px;font:600 15px/1 Inter,sans-serif;color:${d.eyebrow};white-space:nowrap}.figs .t dd+dd{color:${d.eyebrow}}
 .seam{position:absolute;left:0;right:0;top:${fieldH}px;height:8px;background:linear-gradient(90deg,${d.l} 50%,${d.r} 50%)}
-table{position:absolute;left:44px;top:${fieldH + 8}px;width:1112px;table-layout:fixed;border-collapse:collapse}
+.say{position:absolute;left:56px;right:58px;top:${fieldH + 8}px;height:${sayH}px;display:flex;align-items:flex-end;justify-content:space-between;font-size:17px;font-weight:600;color:#0a1322}.say b{color:${d.strong};font-weight:700}
+table{position:absolute;left:44px;top:${fieldH + 8 + sayH}px;width:1112px;table-layout:fixed;border-collapse:collapse}
 th{height:${headH}px;vertical-align:bottom;padding:0 ${wide ? 4 : 8}px 14px;font-size:${wide ? 13 : 14.5}px;font-weight:700;line-height:1.25;letter-spacing:.03em;color:#4c5963;text-align:right;border-bottom:2px solid ${d.base}}
 td{height:${rowH}px;padding:0 ${wide ? 4 : 8}px;font-size:23px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums lining-nums;border-bottom:1px solid #e4e9ee}
 th:first-child,td:first-child{text-align:left;padding-left:12px}th:last-child,td:last-child{padding-right:14px}
 tr.r:nth-child(even) td{background:${d.zebra}}td.c{font-weight:500}td.z{font-weight:500;color:#7b8791}td.t{color:${d.strong}}
-td .nm{display:block;font-size:20px;font-weight:600;line-height:1.15;letter-spacing:-.005em}td .ar{display:block;font-size:13.5px;font-weight:500;line-height:1.25;color:#63707a}
+td .nm{display:block;font-size:20px;font-weight:600;line-height:1.15;letter-spacing:-.005em}td i{display:block;margin-top:1px;font:700 14.5px/1.2 Inter,sans-serif;color:${d.strong}}td .up,td .no{display:block;font-size:13.5px;line-height:1.25;font-weight:700;color:${d.strong}}td .no{font-weight:500;color:#7b8791}td .ar{display:block;font-size:13.5px;font-weight:500;line-height:1.25;color:#63707a}
 tr.sum td{height:${totH}px;font-size:25px;font-weight:700;color:#0a1322;border-bottom:2px solid ${d.base}}tr.sum td:first-child{font-size:17px;letter-spacing:.1em;text-transform:uppercase}
 .foot{position:absolute;left:0;right:0;bottom:${baseH}px;height:${footH}px;overflow:hidden}.wm{position:absolute;right:6px;top:18px;width:280px;opacity:.1}
 .note{position:absolute;left:56px;top:46px;width:500px}.note b{display:block;font-size:12.5px;letter-spacing:.2em;text-transform:uppercase;color:#63707a}.note p{margin-top:9px;font-size:18px;line-height:1.42;font-weight:500}
@@ -111,18 +128,19 @@ tr.sum td{height:${totH}px;font-size:25px;font-weight:700;color:#0a1322;border-b
 <div class="field">${d.texture}<svg class="grain"><filter id="g"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="4"/></filter><rect width="100%" height="100%" filter="url(#g)"/></svg><div class="vig"></div><div class="fr1"></div><div class="fr2"></div>
 <img class="logo" src="${u(`${CNS}/sato-pharma-reverse.png`)}"><div class="seal"><b>${fmt({ day: "2-digit" })}</b><i></i><span>${fmt({ month: "short" }).slice(0, 3).toUpperCase()} ${fmt({ year: "2-digit" })}</span></div>
 <div class="head"><div class="eyebrow">${d.label} line</div><div class="evt">Customer Potential</div><div class="rs"><s></s>${d.mark}<s></s></div></div>
-<div class="figs">${bands.map((b) => `<dl>${b.map(([k, v, t]) => `<div${t ? ' class="t"' : ""}><dt>${k}</dt><dd>${n(v)}</dd></div>`).join("")}</dl>`).join("")}</div></div><div class="seam"></div>
-<table><colgroup><col style="width:${first}%">${`<col style="width:${num}%">`.repeat(families.length + 4)}</colgroup><thead><tr><th>Medical representative</th><th>Customers</th><th>With pharmacies</th><th>Potential filled</th>${families.map((f) => `<th>${nm(f)}</th>`).join("")}<th>Total Rx</th></tr></thead>
-<tbody>${rows.map((r) => `<tr class="r"><td><span class="nm">${esc(r.name)}</span><span class="ar">${esc(r.areas.join(" and "))}</span></td>${c(r.customers, "c")}${c(r.linked)}${c(r.filled)}${families.map((f) => c(r.rx[f] ?? 0)).join("")}${c(r.total, "t")}</tr>`).join("")}
-<tr class="sum"><td>Line total</td><td>${n(T.customers)}</td><td>${n(T.linked)}</td><td>${n(T.filled)}</td>${families.map((f) => `<td>${n(T.rx[f])}</td>`).join("")}<td>${n(T.total)}</td></tr></tbody></table>
-<div class="foot"><img class="wm" src="${u(`${CNS}/sato-arabic-navy.png`)}"><div class="note"><b>${fmt({ weekday: "long", day: "numeric", month: "long", year: "numeric" })}, ${fmt({ hour: "numeric", minute: "2-digit", hour12: true }).toUpperCase()}</b><p>Validated PM customers. With pharmacies: at least one pharmacy linked. Rx: prescriptions a month.</p></div>
+<div class="figs">${bands.map((b) => `<dl>${b.map(([k, v, t, a]) => `<div${t ? ' class="t"' : ""}><dt>${k}</dt><dd>${n(v)}</dd>${a === undefined ? "" : `<dd>${a ? "+" : ""}${n(a)} yesterday</dd>`}</div>`).join("")}</dl>`).join("")}</div></div><div class="seam"></div>
+<div class="say"><span><b>+</b>&nbsp; added yesterday, ${on}</span><span>${n(A.moved)} of ${n(rows.length)} reps added something, ${pharmacies(A.links)} linked</span></div>
+<table><colgroup><col style="width:${first}%">${widths.map((w) => `<col style="width:${w}%">`).join("")}</colgroup><thead><tr><th>Medical representative</th><th>Customers</th><th>With pharmacies</th><th>Potential filled</th>${families.map((f) => `<th>${nm(f)}</th>`).join("")}<th>Total Rx</th></tr></thead>
+<tbody>${rows.map((r) => `<tr class="r"><td><span class="nm">${esc(r.name)}</span><span class="ar">${esc(r.areas.join(" and "))}</span>${addedText(r.added)}</td>${c(r.customers, "c")}${c(r.linked, "", r.added.linked)}${c(r.filled, "", r.added.filled)}${families.map((f) => c(r.rx[f] ?? 0, "", r.added.rx[f])).join("")}${c(r.total, "t", r.added.total)}</tr>`).join("")}
+<tr class="sum"><td>Line total</td><td>${n(T.customers)}</td><td>${n(T.linked)}${plus(A.linked)}</td><td>${n(T.filled)}${plus(A.filled)}</td>${families.map((f) => `<td>${n(T.rx[f])}${plus(A.rx[f])}</td>`).join("")}<td>${n(T.total)}${plus(A.total)}</td></tr></tbody></table>
+<div class="foot"><img class="wm" src="${u(`${CNS}/sato-arabic-navy.png`)}"><div class="note"><b>${fmt({ weekday: "long", day: "numeric", month: "long", year: "numeric" })}, ${fmt({ hour: "numeric", minute: "2-digit", hour12: true }).toUpperCase()}</b><p>Validated PM customers. With pharmacies: at least one pharmacy linked.${A.waiting ? " Waiting: no Sato code yet, not counted." : ""} Rx: prescriptions a month.</p></div>
 <div class="packs">${d.packs.map(([p, h]) => `<img src="${u(p)}" style="height:${h}px">`).join("")}</div></div>
 <div class="base"><span>Sato Pharma &nbsp;·&nbsp; ${d.label}</span><span>www.satopharma.com</span></div></body></html>`;
-  return { html, H, T, rows, families, file: d.file };
+  return { html, H, T, A, rows, families, file: d.file };
 }
 
 const now = new Date();
-const { today, lines } = await load();
+const { today, yesterday, lines } = await load();
 const at = process.argv.indexOf("--out");
 const out = at > 0 ? process.argv[at + 1] : `F:/Phoenix Workforce/Reports/Customer Potential Daily/${today}`;
 mkdirSync(out, { recursive: true });
@@ -131,11 +149,12 @@ const work = mkdtempSync(join(tmpdir(), "potential-"));
 for (const code of Object.keys(DRESS)) {
   const line = lines[code];
   if (!line) { console.log(`${code}: line not open, skipped`); continue; }
-  const s = page(line, now);
+  const s = page(line, now, yesterday);
   // The rows must add up to the raw seats, or nothing is drawn.
   const raw = line.seats.filter((x) => x.people.length);
   const rawRx = raw.reduce((t, x) => t + Object.values(x.rx).reduce((a, b) => a + b, 0), 0);
   if (rawRx !== s.T.total || raw.reduce((t, x) => t + x.customers, 0) !== s.T.customers) throw new Error(`${code}: totals do not reconcile`);
+  if (s.A.linked > s.T.linked || s.A.filled > s.T.filled || Object.values(s.A.rx).reduce((a, b) => a + b, 0) !== s.A.total || s.A.total > s.T.total) throw new Error(`${code}: yesterday does not reconcile`);
   const html = join(work, `${code}.html`), shot = join(work, `${code}.png`), png = join(out, `${s.file} - Customer Potential - ${today}.png`);
   writeFileSync(html, s.html);
   const run = spawnSync(CHROME, ["--headless=new", "--disable-gpu", "--hide-scrollbars", `--user-data-dir=${join(work, "chrome")}`, "--force-device-scale-factor=2", `--window-size=1200,${s.H}`, "--virtual-time-budget=9000", `--screenshot=${shot}`, pathToFileURL(html).href], { timeout: 90000 });
@@ -143,8 +162,8 @@ for (const code of Object.keys(DRESS)) {
   const b = readFileSync(shot); // PNG header: width at 16, height at 20
   if (b.readUInt32BE(16) !== 2400 || b.readUInt32BE(20) !== s.H * 2) throw new Error(`${code}: wrong size`);
   copyFileSync(shot, png); // only a picture made by THIS run ever reaches the folder
-  totals[s.file] = { reps: s.rows.length, ...s.T, rows: s.rows.map(({ name, customers, linked, filled, total, rx }) => ({ name, customers, linked, filled, total, rx })) };
+  totals[s.file] = { reps: s.rows.length, ...s.T, yesterday: { day: yesterday, ...s.A }, rows: s.rows.map(({ name, customers, linked, filled, total, rx, added }) => ({ name, customers, linked, filled, total, rx, added })) };
   const vacant = line.seats.filter((x) => !x.people.length);
-  console.log(`${s.file}: ${s.rows.length} reps, ${s.T.customers} customers, ${s.T.linked} with pharmacies, ${s.T.filled} filled, ${s.families.map((f) => `${f} ${s.T.rx[f]}`).join(", ")}, total Rx ${s.T.total}; left out: ${vacant.length} vacant territories (${vacant.reduce((t, x) => t + x.customers, 0)} customers, ${vacant.reduce((t, x) => t + Object.values(x.rx).reduce((a, b2) => a + b2, 0), 0)} Rx)\n  ${png}`);
+  console.log(`${s.file}: ${s.rows.length} reps, ${s.T.customers} customers, ${s.T.linked} with pharmacies, ${s.T.filled} filled, ${s.families.map((f) => `${f} ${s.T.rx[f]}`).join(", ")}, total Rx ${s.T.total}; added ${yesterday}: ${s.A.moved} of ${s.rows.length} reps, ${s.A.links} pharmacies linked (${s.A.waiting} waiting), ${s.A.linked} customers given pharmacies, ${s.A.filled} filled, Rx ${s.A.total}; left out: ${vacant.length} vacant territories (${vacant.reduce((t, x) => t + x.customers, 0)} customers, ${vacant.reduce((t, x) => t + Object.values(x.rx).reduce((a, b2) => a + b2, 0), 0)} Rx)\n  ${png}`);
 }
 writeFileSync(join(out, "totals.json"), JSON.stringify(totals, null, 1));

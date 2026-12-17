@@ -26,23 +26,29 @@ async function all(path) {
 const key = (v) => String(v ?? "").trim().toUpperCase();
 export const cairoDay = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(d);
 
+export const dayBefore = (day) => new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+const dayOf = (at) => (at ? cairoDay(new Date(at)) : null);
+// What was added YESTERDAY, the dashboard's own rule (src/lib/phoenix-crm/potential-progress-rules.ts): a pharmacy counts on
+// linked_at, a figure on entered_at, and a customer ONCE, on the day of the first figure or the first linked pharmacy.
+const nothingAdded = () => ({ links: 0, waiting: 0, linked: 0, filled: 0, entries: 0, rx: {} });
+
 export async function load() {
   const [seats, rollout, customers, potentials, people, products, links] = await Promise.all([
     all("au_v_org_tree?select=seat_id,seat_tier,line_code,line_name,area_name,region_name,occupant_hr_id,is_other_pseudo_dm&seat_tier=eq.REP&order=seat_id,occupant_hr_id"),
     all("phoenix_crm_line_rollout?select=line_code,opens_on&order=line_code"),
     all("phoenix_crm_customers?select=id,seat_id&list_type=eq.PM&status=eq.active&is_test=eq.false&order=id"),
-    all("phoenix_crm_customer_potentials?select=id,customer_id,seat_id,product_family,rx_per_month&is_test=eq.false&order=id"),
+    all("phoenix_crm_customer_potentials?select=id,customer_id,seat_id,product_family,rx_per_month,entered_at&is_test=eq.false&order=id"),
     all("employees?select=hr_id,full_name,nickname&order=hr_id"),
     all("source_of_sales_products?select=product_code,family,line&active=eq.true&order=product_code"),
-    all("phoenix_crm_customer_pharmacy_links?select=id,customer_id,seat_id,direct_order,sato_code&is_test=eq.false&removed_at=is.null&order=id"),
+    all("phoenix_crm_customer_pharmacy_links?select=id,customer_id,seat_id,direct_order,sato_code,linked_at&is_test=eq.false&removed_at=is.null&order=id"),
   ]);
-  const today = cairoDay();
+  const today = cairoDay(), yesterday = dayBefore(today);
   const open = new Set(rollout.filter((r) => r.opens_on && r.opens_on <= today).map((r) => r.line_code));
   const nameOf = new Map(people.map((p) => [key(p.hr_id), { full: p.full_name?.trim(), nick: p.nickname?.trim() }]));
   const seatMap = new Map();
   for (const s of seats) {
     if (s.is_other_pseudo_dm || !open.has(s.line_code)) continue;
-    const held = seatMap.get(s.seat_id) ?? { ...s, people: [], customers: new Set(), filled: new Set(), linked: new Set(), rx: {} };
+    const held = seatMap.get(s.seat_id) ?? { ...s, people: [], customers: new Set(), filled: new Set(), linked: new Set(), rx: {}, added: nothingAdded(), firstFigure: new Map(), firstLink: new Map() };
     if (s.occupant_hr_id) held.people.push(key(s.occupant_hr_id));
     seatMap.set(s.seat_id, held);
   }
@@ -52,18 +58,32 @@ export async function load() {
     if (!s?.customers.has(p.customer_id)) continue;
     s.filled.add(p.customer_id);
     s.rx[p.product_family] = (s.rx[p.product_family] ?? 0) + Number(p.rx_per_month ?? 0);
+    const day = dayOf(p.entered_at);
+    if (day && !(s.firstFigure.get(p.customer_id) <= day)) s.firstFigure.set(p.customer_id, day);
+    if (day !== yesterday) continue;
+    s.added.entries += 1;
+    s.added.rx[p.product_family] = (s.added.rx[p.product_family] ?? 0) + Number(p.rx_per_month ?? 0);
   }
   // A direct-order pharmacy still waiting for its Sato code is NOT linked (the app's own isPharmacyLinked rule).
   for (const l of links) {
     const s = seatMap.get(l.seat_id);
-    if (s?.customers.has(l.customer_id) && (!l.direct_order || l.sato_code?.trim())) s.linked.add(l.customer_id);
+    if (!s?.customers.has(l.customer_id)) continue;
+    const day = dayOf(l.linked_at);
+    if (l.direct_order && !l.sato_code?.trim()) { if (day === yesterday) s.added.waiting += 1; continue; }
+    s.linked.add(l.customer_id);
+    if (day === yesterday) s.added.links += 1;
+    if (day && !(s.firstLink.get(l.customer_id) <= day)) s.firstLink.set(l.customer_id, day);
+  }
+  for (const s of seatMap.values()) {
+    s.added.filled = [...s.firstFigure.values()].filter((day) => day === yesterday).length;
+    s.added.linked = [...s.firstLink.values()].filter((day) => day === yesterday).length;
   }
   const lines = {};
   for (const s of seatMap.values()) {
     const line = (lines[s.line_code] ??= { code: s.line_code, name: s.line_name, seats: [], products: [...new Set(products.filter((p) => p.line === s.line_name).map((p) => p.family))].sort() });
-    line.seats.push({ seat: s.seat_id, region: s.region_name, area: s.area_name, people: s.people.map((h) => ({ hr: h, ...nameOf.get(h) })), customers: s.customers.size, filled: s.filled.size, linked: s.linked.size, rx: s.rx });
+    line.seats.push({ seat: s.seat_id, region: s.region_name, area: s.area_name, people: s.people.map((h) => ({ hr: h, ...nameOf.get(h) })), customers: s.customers.size, filled: s.filled.size, linked: s.linked.size, rx: s.rx, added: s.added });
   }
-  return { today, lines };
+  return { today, yesterday, lines };
 }
 if (process.argv[1]?.endsWith("data.mjs")) {
   const d = await load();
