@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   CalendarDays,
@@ -17,6 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { AnnouncedLink } from "@/components/layout/announced-link";
 import type { EmployeePortalNavVisibility } from "@/lib/employee-portal/navigation";
 import { tapHaptic } from "@/lib/employee-portal/haptics";
 import { replaceBottomNavHref } from "@/lib/employee-portal/portal-chrome";
@@ -282,7 +282,7 @@ export function PortalBottomNavQuickActions({
                   const Icon = PORTAL_QUICK_ACTION_ICONS[action.id];
                   return (
                     <li key={action.id}>
-                      <Link
+                      <AnnouncedLink
                         className="flex min-h-[52px] items-center gap-3 px-4 py-3 text-slate-800 active:bg-orange-50"
                         href={action.href}
                         onClick={close}
@@ -296,7 +296,7 @@ export function PortalBottomNavQuickActions({
                             {action.hint}
                           </span>
                         </span>
-                      </Link>
+                      </AnnouncedLink>
                     </li>
                   );
                 })}

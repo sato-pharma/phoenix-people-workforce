@@ -489,6 +489,41 @@ so it was left for its own change.
 failed; and a Railway log search for `session_verification_served_from_recent_copy` shows whether the login
 fallback was ever used.
 
+## A burst of identical requests — our own screens flooding the database (16 December 2026)
+
+Supabase client timeouts ("Supabase request timed out.") went 0, 25 and 101 on 14, 15 and 16 December. The
+database was healthy through all of it: no restart, no lock, no slow statement. The requests came from our own
+screens, the same one many times over, and everybody else's waited behind them to the app's 15 second limit.
+
+| 16 December, Cairo | What was sent | By |
+| --- | --- | --- |
+| 10:57 | 17 off-plan decisions in 24 s, each re-reading the team, the plans, the months and the overview | one computer, the Team tab |
+| 16:30:37 | 53 builds of the Phoenix CRM page and 11 of the portal home inside 0.4 s, about a dozen copies of every read | one iPhone |
+| 20:01 | 10 Details requests in a minute, 584 reads of `source_of_sales_import_rows`, 9 to 18 s each | one iPhone, the closing's Details tab |
+
+Four saves failed that day. The visit and the two customer potentials were made again from the same phone and landed 5,
+29 and 63 seconds later, proven row by row; the plan was saved again about a minute later, matched by time.
+
+**Why one phone sends 53.** The router sends a fresh page request for every tap on a link, the page already on its
+way included. With the connection dead the phone holds them, and lets them all go when the signal returns.
+Nothing said the page had not opened either: the portal's taps used an event the "This page did not open" notice
+never listened to.
+
+**What stops it now.**
+
+| Where | What |
+| --- | --- |
+| The tap (`src/lib/navigation/route-in-flight.ts`) | a page already on its way is not asked for again until it arrives, another page is tapped, or 9 s pass and the notice appears |
+| The server (`src/lib/utils/shared-build.ts`) | the same person asking for the portal home or the Phoenix CRM page at the same moment gets one build |
+| The Team tab (`src/components/phoenix-crm/reload-run.ts`) | a run of decisions is one re-read at a time, never one each |
+| The Details tab (`screenRows` in `src/lib/sales/monthly-closing-details.ts`) | a filter or page turn reuses the month's raw rows for 10 s; exports, publish and checks read for themselves |
+
+**Reading the next one.** 🔴 **The time on a line of Supabase's API log is when the request ARRIVED, not when it was
+answered.** Read as the finish, the 16:30 burst looks like requests held for 14 seconds and then released together,
+which sends you hunting a lock that is not there. Group one minute by path and by client address first: a dozen
+copies of the same path in one second is a screen, not the database. Then read Railway's request log for the page
+behind them. Pinned by `tests/repeated-request-burst.test.ts`.
+
 ## One live login check per burst (31 October 2026)
 
 **The question.** The owner asked whether 673,000 Supabase requests a day was normal, and then to find and

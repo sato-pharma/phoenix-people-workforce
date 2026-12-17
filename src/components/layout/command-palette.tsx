@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import type { PermissionLookup } from "@/components/layout/sidebar";
-import { announceRouteTransition } from "@/components/layout/route-transition-provider";
+import { announceRouteTransition, isRouteOnItsWay } from "@/components/layout/route-transition-provider";
 import type { NavigationMode, PhoenixRole } from "@/lib/auth/permissions";
 import { buildCommandPaletteItems, type CommandPaletteItem } from "@/lib/navigation/command-palette-items";
 
@@ -95,6 +95,7 @@ export function CommandPalette({
 
   function go(href: string) {
     setOpen(false);
+    if (isRouteOnItsWay(href)) return;
     announceRouteTransition(href);
     router.push(href);
   }

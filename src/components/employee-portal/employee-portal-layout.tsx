@@ -115,7 +115,7 @@ import {
   isNavItemLockedFor,
   useLockedModuleKeys,
 } from "@/components/layout/module-lock-context";
-import { RouteTransitionProvider } from "@/components/layout/route-transition-provider";
+import { announceRouteTransition, isRouteOnItsWay, RouteTransitionProvider } from "@/components/layout/route-transition-provider";
 import { PageTransition } from "@/components/ui/page-transition";
 import { useDismissOnOutsideInteraction } from "@/hooks/use-dismiss-on-outside-interaction";
 import type { EmployeePortalShellData } from "@/lib/employee-portal/service";
@@ -881,10 +881,15 @@ function EmployeePortalGreeting({ firstName }: { firstName: string }) {
 
 function dispatchEmployeePortalRoutePending(href: string) {
   window.dispatchEvent(new CustomEvent(EMPLOYEE_ROUTE_PENDING_EVENT, { detail: { href } }));
+  // And to the provider that owns the "This page did not open" notice. Until 17 Dec 2026 only the bar above
+  // heard it, so a portal tap that died on the way said nothing and the person tapped again.
+  announceRouteTransition(href);
 }
 
 function shouldUseClientNavigation(event: MouseEvent<HTMLAnchorElement>, href: string) {
   return (
+    // Already prevented: the page this link opens is on its way (route-transition-provider.tsx).
+    !event.defaultPrevented &&
     event.button === 0 &&
     !event.metaKey &&
     !event.ctrlKey &&
@@ -1565,6 +1570,7 @@ export function EmployeePortalTopNav({
   };
 
   const navigateTo = (href: string) => {
+    if (isRouteOnItsWay(href)) return;
     dispatchEmployeePortalRoutePending(href);
     router.push(href);
   };
@@ -2377,6 +2383,7 @@ export function EmployeePortalChrome({
 
   const navigate = useCallback(
     (href: string) => {
+      if (isRouteOnItsWay(href)) return;
       dispatchEmployeePortalRoutePending(href);
       router.push(href);
     },

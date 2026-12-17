@@ -201,8 +201,8 @@ export function runPhoenixCrmSplitModulesTests(): void {
     // re-parsed every script before the next module could start.
     assert.match(
       shell,
-      /if \(single\) \{\s*const href = moduleHref\(next, carry\);\s*preloadPhoenixCrmTab\(next\);\s*announceRouteTransition\(href\);\s*router\.push\(href\);/,
-      "openTab navigates, in the client, with the next module's screen already downloading",
+      /if \(single\) \{\s*const href = moduleHref\(next, carry\);\s*if \(isRouteOnItsWay\(href\)\) return;\s*preloadPhoenixCrmTab\(next\);\s*announceRouteTransition\(href\);\s*router\.push\(href\);/,
+      "openTab navigates, in the client, with the next module's screen already downloading, and never twice for one page",
     );
     const openTabBody = shell.slice(shell.indexOf("function openTab("), shell.indexOf("function workDroppedBy("));
     assert.ok(

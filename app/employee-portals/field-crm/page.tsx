@@ -18,9 +18,36 @@ import {
   phoenixCrmTabQuery,
   requestedPhoenixCrmTab,
 } from "@/lib/phoenix-crm/server/page";
+import { accessKey, createSharedBuild, PAGE_BUILD_SHARE_MS } from "@/lib/utils/shared-build";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+// 🔴 ONE BUILD FOR THE SAME PERSON ASKING AT THE SAME MOMENT (16 Dec 2026: one phone asked for this page 53
+// times in 0.4 s when its connection came back, and the database stopped answering everybody else for 15 s).
+// `failed` is an answer here, not a rejection, so it is thrown on the way in and unwrapped on the way out: a
+// failed load is never kept for the next request (shared-build.ts).
+type ChooserLoad = Awaited<ReturnType<typeof loadPhoenixCrmPage>>;
+class ChooserLoadFailed extends Error {
+  constructor(readonly load: Extract<ChooserLoad, { kind: "failed" }>) {
+    super("Phoenix CRM could not load");
+  }
+}
+const chooserBuilds = createSharedBuild<ChooserLoad>({ joinForMs: PAGE_BUILD_SHARE_MS, keepMs: PAGE_BUILD_SHARE_MS });
+const unreadBuilds = createSharedBuild<PhoenixCrmUnreadByModule | null>({ joinForMs: PAGE_BUILD_SHARE_MS, keepMs: PAGE_BUILD_SHARE_MS });
+
+async function loadChooser(access: Parameters<typeof loadPhoenixCrmPage>[0]): Promise<ChooserLoad> {
+  try {
+    return await chooserBuilds.get(accessKey(access), async () => {
+      const load = await loadPhoenixCrmPage(access);
+      if (load.kind === "failed") throw new ChooserLoadFailed(load);
+      return load;
+    });
+  } catch (error) {
+    if (error instanceof ChooserLoadFailed) return error.load;
+    throw error;
+  }
+}
 
 // Phoenix CRM — THE CHOOSER (owner, 2026-09-30: "make the Phoenix CRM a button in the sidebar that
 // does not direct me into what it directs me today — it directs me to a page that has the SPLIT
@@ -54,8 +81,8 @@ export default async function PhoenixCrmPortalPage({
   // on every Phoenix CRM open the page waited for whichever of the two reads was slower — usually these. They start beside
   // the page load, are never awaited by it, and fill in under their own Suspense. The read never rejects (a failed read is
   // null, a card without a pulse), so it is safe to leave running when the page answers without it.
-  const unreadRead = loadPhoenixCrmUnreadByModule(access);
-  const load = await loadPhoenixCrmPage(access);
+  const unreadRead = unreadBuilds.get(accessKey(access), () => loadPhoenixCrmUnreadByModule(access));
+  const load = await loadChooser(access);
 
   if (load.kind === "ready") {
     return (

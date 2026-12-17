@@ -10,6 +10,7 @@ import { logPortalFailure } from "@/lib/observability/portal-logging";
 import { isForbiddenError } from "@/lib/auth/server";
 import { resolveAuthenticatedPageAccess } from "@/lib/auth/page-access";
 import { assertPermission, resolveNavigationMode } from "@/lib/auth/permissions";
+import { accessKey, createSharedBuild, PAGE_BUILD_SHARE_MS } from "@/lib/utils/shared-build";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,17 @@ export const dynamic = "force-dynamic";
 type PageProps = {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 };
+
+// A phone that held its taps while its connection was dead sends them all at once when it returns: the same
+// person asking for this same page eleven times in half a second gets one build, not eleven (shared-build.ts).
+const homeBuilds = createSharedBuild<Awaited<ReturnType<typeof getPortalHomeSnapshot>>>({
+  joinForMs: PAGE_BUILD_SHARE_MS,
+  keepMs: PAGE_BUILD_SHARE_MS,
+});
+const repDayBuilds = createSharedBuild<Awaited<ReturnType<typeof loadRepTodayPlan>>>({
+  joinForMs: PAGE_BUILD_SHARE_MS,
+  keepMs: PAGE_BUILD_SHARE_MS,
+});
 
 /** First value only: a repeated `?kpiMonth=a&kpiMonth=b` must resolve to one month, not an array. */
 function one(value: string | string[] | undefined): string | undefined {
@@ -64,8 +76,11 @@ export default async function EmployeePortalsHomePage({ searchParams }: PageProp
   // opens"): it is the slowest read on the landing, so awaiting it held the rep's whole page behind one
   // panel. It fills under its own Suspense in the rep's command center.
   const repTodayPlanPromise =
-    (access.role ?? "").toLowerCase() === "medical rep" ? loadRepTodayPlan(access) : Promise.resolve(null);
+    (access.role ?? "").toLowerCase() === "medical rep"
+      ? repDayBuilds.get(accessKey(access), () => loadRepTodayPlan(access))
+      : Promise.resolve(null);
   const params = (await searchParams) ?? {};
+  const kpiMonth = one(params.kpiMonth);
 
   let snapshot;
   try {
@@ -79,14 +94,16 @@ export default async function EmployeePortalsHomePage({ searchParams }: PageProp
     // streamLandingCards: and plan adherence, his own interviews, the CV folders and the Early Birds,
     // on every role's landing (2026-11-01, "fix the portal home slow opens").
     // landing: and the reads this role's landing never draws are not started at all.
-    snapshot = await getPortalHomeSnapshot(access, {
-      kpiMonth: one(params.kpiMonth),
-      streamRepCards: true,
-      streamRoleExtras: true,
-      streamDvFocus: true,
-      streamLandingCards: true,
-      landing: true,
-    });
+    snapshot = await homeBuilds.get(`${accessKey(access)}|${kpiMonth ?? ""}`, () =>
+      getPortalHomeSnapshot(access, {
+        kpiMonth: one(params.kpiMonth),
+        streamRepCards: true,
+        streamRoleExtras: true,
+        streamDvFocus: true,
+        streamLandingCards: true,
+        landing: true,
+      }),
+    );
   } catch (error) {
     logPortalFailure(
       { route: "/employee-portals", module: "home-snapshot", role: access.role, hrId: access.hrId },

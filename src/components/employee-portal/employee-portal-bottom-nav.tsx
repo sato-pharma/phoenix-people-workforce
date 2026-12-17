@@ -1,10 +1,10 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Lock } from "lucide-react";
 
+import { AnnouncedLink } from "@/components/layout/announced-link";
 import { isNavItemLockedFor, useLockedModuleKeys } from "@/components/layout/module-lock-context";
 import { ApprovalNavBadge } from "@/components/layout/nav-badge";
 import type { EmployeePortalNavVisibility } from "@/lib/employee-portal/navigation";
@@ -170,7 +170,7 @@ export function EmployeePortalBottomNav({
           const Icon = locked ? Lock : item.icon;
           return (
             <li className="flex-1" data-active-tab={active ? "true" : undefined} key={`${item.label}-${item.href}`}>
-              <Link
+              <AnnouncedLink
                 aria-current={active ? "page" : undefined}
                 aria-label={locked ? `${item.label} — locked` : undefined}
                 className={`mx-0.5 flex h-[60px] min-w-0 flex-col items-center justify-center gap-0.5 rounded text-phx-2xs font-black transition-colors ${
@@ -267,7 +267,7 @@ export function EmployeePortalBottomNav({
                 <span className="flex h-[26px] items-center justify-center px-0.5 text-center leading-tight">
                   {item.label}
                 </span>
-              </Link>
+              </AnnouncedLink>
             </li>
           );
         })}

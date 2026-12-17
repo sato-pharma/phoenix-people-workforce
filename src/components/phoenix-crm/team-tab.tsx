@@ -17,7 +17,7 @@
  * Admin's Team tab holds test plans and test requests, which the Super Admin decides.
  */
 
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { AdministratorReversalsPanel } from "@/components/phoenix-crm/administrator-reversals-panel";
 import { crmPost, crmUrl, errorCodeOf, messageOf, useCrmGet } from "@/components/phoenix-crm/api";
@@ -26,6 +26,7 @@ import { ManagerOwnListSection, ManagerPlansSection } from "@/components/phoenix
 import { matchesWords, PENDING_PILL } from "@/components/phoenix-crm/labels";
 import { PlanBoard } from "@/components/phoenix-crm/plan-board";
 import { PlanEditCard } from "@/components/phoenix-crm/plan-edit-card";
+import { createReloadRun } from "@/components/phoenix-crm/reload-run";
 import { RequestCard } from "@/components/phoenix-crm/request-card";
 import { OffPlanDayCard, type OffPlanDayNotice } from "@/components/phoenix-crm/unplanned-visit-card";
 import { VisitAskInbox } from "@/components/phoenix-crm/visit-asks";
@@ -370,11 +371,24 @@ export function TeamTab({
     if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView({ block: "start" });
   }
 
+  // A run of decisions asks for one re-read at the end of it, never one each (reload-run.ts).
+  const [reloads] = useState(() =>
+    createReloadRun<number>({ clear: (handle) => window.clearTimeout(handle), now: Date.now, set: (run, ms) => window.setTimeout(run, ms) }),
+  );
+  const reading = team.loading || reviews.loading || months.loading;
+  useEffect(() => {
+    reloads.use(() => {
+      team.reload();
+      reviews.reload();
+      months.reload();
+      onChanged?.();
+    });
+  });
+  useEffect(() => reloads.busy(reading), [reading, reloads]);
+  useEffect(() => () => reloads.close(), [reloads]);
+
   function refresh() {
-    team.reload();
-    reviews.reload();
-    months.reload();
-    onChanged?.();
+    reloads.ask();
   }
 
   function chooseSection(next: TeamSection) {

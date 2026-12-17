@@ -42,7 +42,7 @@ import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
-import { announceRouteTransition } from "@/components/layout/route-transition-provider";
+import { announceRouteTransition, isRouteOnItsWay } from "@/components/layout/route-transition-provider";
 import { crmGet, crmUrl, isRetryableFailure, messageOf } from "@/components/phoenix-crm/api";
 import { countText, plural } from "@/components/phoenix-crm/format";
 // The leaf module, never the camera: see captured-photo.ts for why the shell must not import the camera.
@@ -526,6 +526,7 @@ export function PhoenixCrmApp({
     // downloading here too, beside the page rather than after it (tab-preload.ts).
     if (single) {
       const href = moduleHref(next, carry);
+      if (isRouteOnItsWay(href)) return;
       preloadPhoenixCrmTab(next);
       announceRouteTransition(href);
       router.push(href);

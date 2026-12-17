@@ -2285,6 +2285,7 @@ import { runPhoenixCrmPlanPendingVacationTests } from "./phoenix-crm-plan-pendin
 import { runPhoenixCrmTapToRetryTests } from "./phoenix-crm-tap-to-retry.test.ts";
 import { runPhoenixCrmWakeRefreshTests } from "./phoenix-crm-wake-refresh.test.ts";
 import { runRouteNavigationStallRetryTests } from "./route-navigation-stall-retry.test.ts";
+import { runRepeatedRequestBurstTests } from "./repeated-request-burst.test.ts";
 import { runPhoenixCrmFirstReadTests } from "./phoenix-crm-first-read.test.ts";
 import { runPhoenixCrmSplitModulesTests } from "./phoenix-crm-split-modules.test.ts";
 import { runPhoenixCrmFocusListTests } from "./phoenix-crm-focus-list.test.ts";
@@ -8923,6 +8924,11 @@ await runTest(
 await runTest(
   "A page navigation that died offers a retry (owner, 2026-10-23: \"add the same retry when a CRM page navigation dies\" — the bigger half of the same measurement, since most of the 1,161 network-failure rows were the router's own page fetch, which no screen catches because nothing had rendered, and 905 fired with the tab in the FOREGROUND: the rep tapped and the tap did nothing, because the provider showed its progress bar, waited out nine seconds and took the bar away again. The notice shares that one deadline, the page arriving clears it with nothing pressed, a transition the provider only GUESSED at from a capture-phase click never grows it, and Try again is a full document load of the href that was wanted — never another push through the router that just failed)",
   runRouteNavigationStallRetryTests,
+);
+
+await runTest(
+  "Our own screens never flood the database with one question (16 Dec 2026: one phone sent 53 builds of the Phoenix CRM page in 0.4 s, seventeen Team tab decisions re-read it seventeen times, and ten closing filters re-read the month ten times; each froze everyone else for up to 15 s and three saves failed) — a page already on its way is not asked for twice, identical builds at one moment are one, a run of decisions is one re-read, and only the Details screen shares the month's raw rows",
+  runRepeatedRequestBurstTests,
 );
 
 await runTest(
