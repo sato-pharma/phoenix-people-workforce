@@ -52,6 +52,8 @@ export function focusSharesByMonth(
 /** The slice of a KPI board row the appraisal reads. */
 export type AppraisalBoardRow = {
   hasCallRate: boolean;
+  /** Contracted for afternoons only: the AM half is left unscored, never scored 0 (owner, 2026-12-17). */
+  amNotAsked?: boolean;
   workingDays: number;
   amVerified: number;
   pmVerified: number;
@@ -80,7 +82,7 @@ export function crmMonthFromBoardRow(
   return {
     amAttainmentPct: row.amAttainmentPct,
     amTarget: targets.amTarget,
-    amVerified: called ? row.amVerified : null,
+    amVerified: called && !row.amNotAsked ? row.amVerified : null,
     found: true,
     frequencyPct: planned ? row.frequencyPct : null,
     onPlanDoctors: planned ? row.onPlanDoctors : null,
