@@ -9538,6 +9538,24 @@ $$;
 ALTER FUNCTION public.phoenix_crm_customers_clear_import_mark() OWNER TO postgres;
 
 --
+-- Name: phoenix_crm_customers_drop_clears_future_plan_days(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_customers_drop_clears_future_plan_days() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+begin
+  delete from public.phoenix_crm_plan_items i
+  where i.customer_id = new.id
+    and i.plan_date > (now() at time zone 'Africa/Cairo')::date;
+  return null;
+end;
+$$;
+
+ALTER FUNCTION public.phoenix_crm_customers_drop_clears_future_plan_days() OWNER TO postgres;
+
+--
 -- Name: phoenix_crm_customers_no_double_add(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -94450,6 +94468,12 @@ CREATE CONSTRAINT TRIGGER phoenix_crm_customers_born_validated_has_place AFTER I
 CREATE TRIGGER phoenix_crm_customers_clear_import_mark BEFORE UPDATE OF status ON public.phoenix_crm_customers FOR EACH ROW WHEN ((old.imported_from_ireports360_at IS NOT NULL)) EXECUTE FUNCTION public.phoenix_crm_customers_clear_import_mark();
 
 --
+-- Name: phoenix_crm_customers phoenix_crm_customers_drop_clears_future_plan_days; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER phoenix_crm_customers_drop_clears_future_plan_days AFTER UPDATE OF status ON public.phoenix_crm_customers FOR EACH ROW WHEN (((new.status = 'dropped'::text) AND (old.status IS DISTINCT FROM 'dropped'::text))) EXECUTE FUNCTION public.phoenix_crm_customers_drop_clears_future_plan_days();
+
+--
 -- Name: phoenix_crm_customers phoenix_crm_customers_kind_apart; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
@@ -108012,6 +108036,13 @@ GRANT ALL ON FUNCTION public.phoenix_crm_customer_visit_tally(p_seat_ids text[],
 REVOKE ALL ON FUNCTION public.phoenix_crm_customers_clear_import_mark() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_customers_clear_import_mark() TO service_role;
 GRANT ALL ON FUNCTION public.phoenix_crm_customers_clear_import_mark() TO authenticated;
+
+--
+-- Name: FUNCTION phoenix_crm_customers_drop_clears_future_plan_days(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_customers_drop_clears_future_plan_days() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_customers_drop_clears_future_plan_days() TO service_role;
 
 --
 -- Name: FUNCTION phoenix_crm_customers_no_double_add(); Type: ACL; Schema: public; Owner: postgres
