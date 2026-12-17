@@ -1211,21 +1211,22 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 
 ### Make an employee part time, one half of the day ("X is part time, PM only")
 
-- **Not a runner job yet, and no screen edits `work_half`.** Two columns of `employees` change together:
-  `contract_type` → `part time` and `work_half` → `pm_only` or `am_only`. `part time` alone names no half
-  and is judged as a whole day.
-- **Run:** one PATCH of those two columns and `updated_at` on `/rest/v1/employees`, filtered on the HR ID AND on
-  both old values, with `x-phoenix-actor-login-id` and `x-phoenix-actor-hr-id` set to B-10. Never
-  `upsertEmployee`, which rewrites the whole row.
+- **Run:** `owner-ops.ts part-time --hr-id <employee's HR id> --half pm` (or `am`; `full` puts a full-time day
+  back), dry run first, then the same line with `--apply`. One employee per run, by HR id: read the name first.
+- **What it writes:** `setEmployeeWorkHalf` (`src/lib/employees/employee-directory.ts`) — a PATCH of
+  `contract_type` and `work_half` together, never `upsertEmployee`, which rewrites the whole row. `part time` alone
+  names no half and is judged as a whole day. It runs the Employee Master save's gates first, and
+  `employee_change_log` names B-10. No screen edits `work_half`.
 - **What it changes:** the deductions engine (half days and the Field Day Review) stops asking for the half the
   contract excludes. With `pm_only`, every board that holds a rep to 2 morning visits a day stops asking too, and
   reads "Not asked" (17 Dec 2026, `.claude/rules/crm-kpis.md`). Phoenix Ranks leaves the AM call rate out of that
   rep's average from the next nightly rebuild. It changes no pay, payment mode or leave balance.
-- **Look first:** `deductions_candidates` and `daily_deductions_lines` for that person, because a deduction already
-  raised for the excluded half is the owner's to decide.
-- **Proof:** the row re-read, and the newest `employee_change_log` row: B-10, `contract_type` and `work_half`.
-- **Done for:** Ahmed Farag (12 Oct 2026), Mohamed Gamal of CNS Giza (17 Dec 2026). Rule:
-  `docs/half-day-contract-half.md`.
+- **What it leaves alone:** half-day deductions already raised for the half the contract leaves out. They are read
+  before the write and listed, and deciding them is the owner's: tell him what is on that list.
+- **Proof:** the row re-read, and the newest `employee_change_log` row: B-10, `contract_type` and `work_half`. After
+  `--apply`, a row that does not show it is exit 3: the write happened, so read the row and do not re-run.
+- **Done for:** Ahmed Farag (12 Oct 2026), Mohamed Gamal of CNS Giza (17 Dec 2026), both by hand
+  before this job was saved. Rule: `docs/half-day-contract-half.md`.
 
 ### Correct employees' mobile numbers ("fix the stored numbers", "put back the 0")
 
