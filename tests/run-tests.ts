@@ -2426,6 +2426,7 @@ import { runPhoenixCrmBlindPayloadTests } from "./phoenix-crm-blind-payloads.tes
 import { runPhoenixCrmVisitReportTests } from "./phoenix-crm-visit-report.test.ts";
 import { runPhoenixCrmFarVisitWeekTests } from "./phoenix-crm-far-visit-week.test.ts";
 import { runPhoenixCrmCustomerPotentialTests } from "./phoenix-crm-customer-potential.test.ts";
+import { runDistributorShopLocationTests } from "./distributor-shop-location.test.ts";
 import { runPhoenixCrmVisitDetailEditTests } from "./phoenix-crm-visit-detail-edit.test.ts";
 import { runPhoenixCrmVisitRecordingTests } from "./phoenix-crm-visit-recording.test.ts";
 import { runPhoenixCrmVenueCapsTests } from "./phoenix-crm-venue-caps.test.ts";
@@ -8831,6 +8832,11 @@ await runTest(
 await runTest(
   "PHOENIX CRM: a validated PM customer's potential and his pharmacies (owner, 13 Dec 2026) — prescriptions a month per product of the line, a whole number from 0 to 9,999, an empty box left for later and a saved one never written again by the rep; at least two and up to four pharmacies within 1,500 m of a clinic, and no potential saved by the rep before the second is linked; a Sato code is read in the shape the direct-order desk gives it, DOP or PHX, and never made; the board is read by the System Administrator, SFE, the Training and Marketing Managers (every line), the product people (their line) and the sales managers (their team), never the CEO, a rep or a test persona; it counts the customers with nothing filled, and one pharmacy adds up every linked customer's potential; the pages, the export and the section hold their gates, and the screens never say why the figures are asked",
   runPhoenixCrmCustomerPotentialTests,
+);
+
+await runTest(
+  "PHOENIX CRM: a pharmacy of the Ibn Sina or Pharma Overseas sheets is placed from its own sheet address and offered on Customer potential (owner, 17 Dec 2026) — asked of Google once and inside the month's free allowance, taken only when the place bears its name, read again before 30 days, never where a person already recorded it, and linked with its codes and never with Google's point",
+  runDistributorShopLocationTests,
 );
 
 await runTest(

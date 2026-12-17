@@ -689,7 +689,7 @@ function onlyValidatedPharmaciesAreRecommended() {
   const server = stripComments(read("src/lib/phoenix-crm/server/customer-potential.ts"));
   assert.match(server, /validated: codesOnFile\.has\(String\(row\.id\)\)/, "a Phoenix CRM pharmacy needs a distributor code beside its location");
   assert.match(server, /validated: row\.validated \|\| linkedPharmacy\?\.verified === true/, "a marketing pharmacy is validated there or at the direct-order desk");
-  assert.equal((server.match(/nursery: /g) ?? []).length, 4, "every source says whether it is a nursery");
+  assert.equal((server.match(/nursery: /g) ?? []).length, 5, "every source says whether it is a nursery");
   assert.match(server, /nursery: row\.nursery \|\| linkedPharmacy\?\.nursery === true/, "a nursery on either side is a nursery");
   assert.match(server, /validated: pharmacy\.verified/, "a direct-order pharmacy is verified by its desk");
   assert.match(server, /new Map\(recommendPharmacies\(sightings, clinics/, "the save finds a pick in the same validated list");
