@@ -577,9 +577,42 @@ export type BrickCustomer = {
   helping: boolean;
   /** At least one of his pharmacies carries a code the closing can be read by. */
   hasCode: boolean;
+  /** The pharmacies linked to the customer, opened under the name (owner, 17 Dec 2026). The boxes are this customer's split only. */
+  pharmacies: BrickCustomerPharmacy[];
 };
 
 export type BrickPharmacyState = "bought" | "none" | "no-code" | "waiting";
+
+/** One pharmacy linked to one customer this month. `state` is null when the month is not closed for his line. */
+export type BrickCustomerPharmacy = {
+  key: string;
+  name: string;
+  state: BrickPharmacyState | null;
+  /** His own share of what it bought of his products, split by prescriptions. */
+  boxes: Record<string, number>;
+  /** How many OTHER customers (anywhere) share this pharmacy with him. */
+  sharedWith: number;
+};
+
+function customerPharmacies(customer: PotentialSalesCustomer, period: string, closed: boolean): BrickCustomerPharmacy[] {
+  return customer.pharmacies
+    .map((pharmacy): BrickCustomerPharmacy => {
+      const month = pharmacy.months[period];
+      const boxes: Record<string, number> = {};
+      for (const [family, units] of Object.entries(month?.split ?? {})) if (units > 0) boxes[family] = units;
+      const state: BrickPharmacyState | null = !pharmacy.hasCode
+        ? pharmacy.waiting
+          ? "waiting"
+          : "no-code"
+        : !closed || !month
+          ? null
+          : Object.keys(boxes).length > 0
+            ? "bought"
+            : "none";
+      return { key: pharmacy.key, name: pharmacy.name, state, boxes, sharedWith: pharmacy.sharedWith };
+    })
+    .sort((left, right) => BRICK_PHARMACY_ORDER[left.state ?? "none"] - BRICK_PHARMACY_ORDER[right.state ?? "none"] || left.name.localeCompare(right.name));
+}
 
 export type BrickPharmacy = {
   key: string;
@@ -663,6 +696,7 @@ export function groupByBrick(customers: ReadonlyArray<PotentialSalesCustomer>, p
         value: 0,
         helping: false,
         hasCode: customer.pharmacies.some((pharmacy) => pharmacy.hasCode),
+        pharmacies: customerPharmacies(customer, period, false),
       });
       continue;
     }
@@ -685,6 +719,7 @@ export function groupByBrick(customers: ReadonlyArray<PotentialSalesCustomer>, p
       value,
       helping: products.some((product) => product.boxes > 0),
       hasCode: customer.pharmacies.some((pharmacy) => pharmacy.hasCode),
+      pharmacies: customerPharmacies(customer, period, true),
     });
     for (const pharmacy of customer.pharmacies) {
       const month = pharmacy.months[period];

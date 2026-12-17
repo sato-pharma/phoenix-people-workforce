@@ -272,6 +272,26 @@ function theBricks() {
   );
   assert.equal(one?.pharmacies[0].boxes.Saginkgo, 8, "a shop shared by two of the brick's customers is counted whole, once");
 
+  // Owner, 17 Dec 2026: press a customer's name and the pharmacies linked to that customer open — each with the
+  // customer's OWN split of what it bought, never the shop's whole figure.
+  const first = one?.customers.find((entry) => entry.customerId === "a");
+  assert.deepEqual(
+    first?.pharmacies.map((pharmacy) => [pharmacy.name, pharmacy.state, pharmacy.sharedWith]),
+    [
+      ["Pharmacy shared", "bought", 1],
+      ["Pharmacy idle", "none", 0],
+    ],
+  );
+  assert.equal(first?.pharmacies[0].boxes.Saginkgo, 6, "customer a's 6 of the shared shop's 8, split 6 : 2 by prescriptions");
+  assert.equal(first?.pharmacies[0].boxes.Royafloxacin, 5, "only a prescribes Royafloxacin, so all 5 are a's");
+  assert.deepEqual(
+    one?.customers.find((entry) => entry.customerId === "b")?.pharmacies.map((pharmacy) => [pharmacy.name, pharmacy.state]),
+    [
+      ["Pharmacy shared", "bought"],
+      ["Pharmacy nocode", "no-code"],
+    ],
+  );
+
   // Part of the way: one product at target, one not.
   const part = groupByBrick(build([customer("x", { Saginkgo: 2, Royafloxacin: 10 }, smouha)], [link("x", "p", [["IS", "1"]])], [row("IS", "1", "SG001", 2, 200), row("IS", "1", "RF001", 1, 100)]), "2026-07", new Map());
   assert.equal(part[0].standing, "part");
@@ -281,6 +301,8 @@ function theBricks() {
   // A month not closed for the line is never a zero.
   const august = groupByBrick(customers, "2026-08", seatSales);
   assert.ok(august.every((entry) => entry.standing === "not-closed" && entry.share === null));
+  const augustA = august.find((entry) => entry.brickName === "Smouha")?.customers.find((entry) => entry.customerId === "a");
+  assert.deepEqual(augustA?.pharmacies.map((pharmacy) => pharmacy.state), [null, null], "a month not closed names no pharmacy as bought or not");
 
   // The address keeps the view, the month and the open brick, and only in the brick view.
   const asked = readPotentialSalesQuery({ view: "bricks", month: "2026-07", brick: "SEAT-REP-1|BR-1" });

@@ -15,7 +15,7 @@
  * Two views (owner, 17 Dec 2026): customer by customer, and brick by brick — the navigator further down.
  */
 
-import { useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { Fragment, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 import { countText, percentText, plural } from "@/components/phoenix-crm/format";
@@ -39,6 +39,7 @@ import {
   type PotentialSalesQuery,
   type ProductMonth,
 } from "@/lib/phoenix-crm/potential-sales-rules";
+import { TableRowDetail, rowDetailToggleProps } from "@/components/ui/table-row-detail";
 import { cn } from "@/lib/utils";
 
 const EVERY = "";
@@ -333,7 +334,12 @@ function standingText(brick: BrickGroup): string {
 }
 
 function Mark({ standing }: { standing: BrickStanding }) {
-  return <span aria-hidden className={cn("mt-1 inline-block h-3 w-3 shrink-0", STANDING_MARK[standing])} />;
+  return <span aria-hidden className={cn("inline-block h-2.5 w-2.5 shrink-0", STANDING_MARK[standing])} />;
+}
+
+/** A name as written — Arabic reads right to left inside a line that stays left-aligned. */
+function Name({ children }: { children: string }) {
+  return <bdi>{children}</bdi>;
 }
 
 function BrickList({ bricks, onOpen, open }: { bricks: ReadonlyArray<BrickGroup>; onOpen: (key: string) => void; open: string | null }) {
@@ -344,11 +350,15 @@ function BrickList({ bricks, onOpen, open }: { bricks: ReadonlyArray<BrickGroup>
     if (at) at.bricks.push(brick);
     else areas.push({ area, bricks: [brick] });
   }
+  const top = Math.max(0, ...bricks.map((brick) => brick.share ?? 0));
   return (
     <nav aria-label="Bricks" className="min-w-0 border border-slate-200 bg-white">
       {areas.map((entry) => (
         <div className="min-w-0" key={entry.area}>
-          <p className="border-b border-slate-200 bg-slate-900 px-3 py-2 text-phx-sm font-black uppercase tracking-[0.12em] text-white">{entry.area}</p>
+          <p className="flex min-w-0 items-center justify-between gap-2 bg-slate-900 px-3 py-2 text-phx-sm font-black uppercase tracking-[0.12em] text-white">
+            <span className="min-w-0 break-words">{entry.area}</span>
+            <span className="shrink-0 tabular-nums text-slate-400">{countText(entry.bricks.length)}</span>
+          </p>
           <ul className="divide-y divide-slate-100">
             {entry.bricks.map((brick) => {
               const selected = brick.key === open;
@@ -356,18 +366,20 @@ function BrickList({ bricks, onOpen, open }: { bricks: ReadonlyArray<BrickGroup>
                 <li key={brick.key}>
                   <button
                     aria-current={selected ? "true" : undefined}
-                    className={cn("flex w-full min-w-0 items-start gap-2.5 border-l-[3px] px-3 py-2.5 text-left transition", selected ? "border-l-orange-500 bg-orange-50" : "border-l-transparent hover:bg-slate-50")}
+                    className={cn("grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 border-l-[3px] px-3 py-2.5 text-left transition-colors", selected ? "border-l-orange-500 bg-orange-50" : "border-l-transparent hover:bg-slate-50")}
                     onClick={() => onOpen(brick.key)}
                     type="button"
                   >
                     <Mark standing={brick.standing} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block break-words text-sm font-black text-slate-900">{brick.brickName}</span>
+                    <span className="min-w-0">
+                      <span className={cn("block break-words text-sm font-black", selected ? "text-orange-900" : "text-slate-900")}>
+                        <Name>{brick.brickName}</Name>
+                      </span>
                       <span className="block break-words text-xs font-semibold text-slate-500">{standingText(brick)}</span>
                     </span>
-                    <span className="shrink-0 text-right">
-                      <span className="block text-sm font-black tabular-nums text-slate-950">{percentText(brick.share)}</span>
-                      <span className="block text-phx-sm font-semibold text-slate-400">of sales</span>
+                    <span className="shrink-0 text-right text-sm font-black tabular-nums text-slate-950">{percentText(brick.share)}</span>
+                    <span aria-hidden className="col-start-2 col-end-4 mt-1.5 block h-0.5 bg-slate-100">
+                      <span className={cn("block h-0.5", selected ? "bg-orange-500" : "bg-slate-400")} style={{ width: `${top > 0 ? ((brick.share ?? 0) / top) * 100 : 0}%` }} />
                     </span>
                   </button>
                 </li>
@@ -376,7 +388,7 @@ function BrickList({ bricks, onOpen, open }: { bricks: ReadonlyArray<BrickGroup>
           </ul>
         </div>
       ))}
-      <div className="grid gap-1 border-t border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-600">
+      <div className="grid gap-1.5 border-t border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-600">
         {(
           [
             ["at-target", "Every product at its target"],
@@ -384,22 +396,24 @@ function BrickList({ bricks, onOpen, open }: { bricks: ReadonlyArray<BrickGroup>
             ["below", "No product at its target"],
           ] as const
         ).map(([standing, text]) => (
-          <span className="flex items-start gap-2" key={standing}>
+          <span className="flex items-center gap-2" key={standing}>
             <Mark standing={standing} />
             {text}
           </span>
         ))}
+        <span className="mt-0.5 text-slate-500">The figure is the brick&apos;s share of the month&apos;s sales.</span>
       </div>
     </nav>
   );
 }
 
+/** A product inside a row: name and percent on one line, the boxes against the target, a thin meter. */
 function ProductLine({ product }: { product: BrickProduct }) {
   return (
     <span className="block min-w-0">
       <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">
-        <span className="break-words font-black text-slate-900">{product.family}</span>
-        <span className={cn("font-black tabular-nums", percentTone(product.percent))}>{percentText(product.percent)}</span>
+        <span className="break-words text-sm font-black text-slate-900">{product.family}</span>
+        <span className={cn("text-sm font-black tabular-nums", percentTone(product.percent))}>{percentText(product.percent)}</span>
       </span>
       <span className="block text-xs font-semibold tabular-nums text-slate-500">{`${boxesText(product.boxes)} of ${plural(product.target, "box", "boxes")}`}</span>
       <Meter percent={product.percent} />
@@ -407,52 +421,27 @@ function ProductLine({ product }: { product: BrickProduct }) {
   );
 }
 
-function SectionHead({ count, title, tone }: { count: number; title: string; tone: "good" | "work" | "plain" }) {
+/** The brick's own product: a tile with the percent large. */
+function ProductTile({ product }: { product: BrickProduct }) {
+  const at = (product.percent ?? 0) >= 100;
   return (
-    <p className={cn("border-b px-4 py-2 text-phx-sm font-black uppercase tracking-[0.12em]", tone === "good" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : tone === "work" ? "border-rose-200 bg-rose-50 text-rose-800" : "border-slate-200 bg-slate-50 text-slate-500")}>
-      {`${title} · ${countText(count)}`}
-    </p>
+    <div className={cn("min-w-0 border-t-2 bg-white px-3 pb-2.5 pt-2", at ? "border-t-emerald-500" : "border-t-slate-900")}>
+      <p className="break-words text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">{product.family}</p>
+      <p className={cn("mt-1 text-2xl font-black leading-none tabular-nums", percentTone(product.percent))}>{percentText(product.percent)}</p>
+      <p className="mt-1 text-xs font-semibold tabular-nums text-slate-500">{`${boxesText(product.boxes)} of ${plural(product.target, "box", "boxes")}`}</p>
+      <Meter percent={product.percent} />
+    </div>
   );
 }
 
-function CustomerRows({ closed, customers }: { closed: boolean; customers: ReadonlyArray<BrickCustomer> }) {
-  const note = (customer: BrickCustomer) => (!customer.hasCode ? "No pharmacy with a code on file" : !customer.helping && closed ? "Nothing bought this month" : null);
+function SectionHead({ count, note, title, tone }: { count: number; note?: string; title: string; tone: "good" | "work" | "plain" }) {
   return (
-    <>
-      <CrmCardsOnPhone>
-        {customers.map((customer) => (
-          <div className="grid min-w-0 gap-2 px-4 py-3" key={customer.customerId}>
-            <div className="flex min-w-0 items-start justify-between gap-3">
-              <RowHead note={note(customer)} title={customer.customerName} />
-              <span className="shrink-0 text-xs font-black tabular-nums text-slate-700">{closed ? moneyText(customer.value) : ""}</span>
-            </div>
-            {closed ? customer.products.map((product) => <ProductLine key={product.family} product={product} />) : <NotClosed />}
-          </div>
-        ))}
-      </CrmCardsOnPhone>
-      <CrmTable columns={["34%", null, "18%"]}>
-        <thead>
-          <tr>
-            <th className={crmThClassName} scope="col">Customer</th>
-            <th className={crmThClassName} scope="col">Target and bought, this month</th>
-            <th className={cn(crmThClassName, "text-right")} scope="col">Value</th>
-          </tr>
-        </thead>
-        <tbody>
-          {customers.map((customer) => (
-            <tr key={customer.customerId}>
-              <th className={cn(crmTdClassName, "text-left")} scope="row">
-                <RowHead note={note(customer)} title={customer.customerName} />
-              </th>
-              <td className={crmTdClassName}>
-                {closed ? <span className="grid gap-2">{customer.products.map((product) => <ProductLine key={product.family} product={product} />)}</span> : <NotClosed />}
-              </td>
-              <td className={cn(crmTdClassName, "text-right font-black tabular-nums text-slate-900")}>{closed ? moneyText(customer.value) : ""}</td>
-            </tr>
-          ))}
-        </tbody>
-      </CrmTable>
-    </>
+    <div className={cn("flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-y px-4 py-2", tone === "good" ? "border-emerald-200 bg-emerald-50" : tone === "work" ? "border-rose-200 bg-rose-50" : "border-slate-200 bg-slate-50")}>
+      <p className={cn("text-phx-sm font-black uppercase tracking-[0.12em]", tone === "good" ? "text-emerald-800" : tone === "work" ? "text-rose-800" : "text-slate-600")}>
+        {title} <span className="tabular-nums">· {countText(count)}</span>
+      </p>
+      {note ? <p className="text-xs font-semibold text-slate-500">{note}</p> : null}
+    </div>
   );
 }
 
@@ -463,20 +452,153 @@ const BRICK_PHARMACY_TEXT: Record<BrickPharmacy["state"], string> = {
   waiting: "Sato code not on it yet",
 };
 
+function boughtText(boxes: Readonly<Record<string, number>>): string {
+  return Object.entries(boxes)
+    .filter(([, count]) => count > 0)
+    .map(([family, count]) => `${boxesText(count)} ${family}`)
+    .join(" · ");
+}
+
+function PharmacyState({ boxes, state }: { boxes: Readonly<Record<string, number>>; state: BrickPharmacy["state"] | null }) {
+  if (state === null) return <NotClosed />;
+  return <span className={cn("block border-l-[3px] px-2 py-1 text-xs font-bold leading-4", PHARMACY_LOOK[state])}>{state === "bought" ? boughtText(boxes) : BRICK_PHARMACY_TEXT[state]}</span>;
+}
+
+function linkedText(customer: BrickCustomer): string {
+  const count = customer.pharmacies.length;
+  if (count === 0) return "No pharmacy linked";
+  const bought = customer.pharmacies.filter((pharmacy) => pharmacy.state === "bought").length;
+  return `${plural(count, "pharmacy", "pharmacies")}${bought > 0 ? ` · ${countText(bought)} bought` : ""}`;
+}
+
+/** Owner, 17 Dec 2026: press the customer's name and the pharmacies linked to it open under it. */
+function LinkedPharmacies({ customer }: { customer: BrickCustomer }) {
+  if (customer.pharmacies.length === 0) return <p className="text-xs font-semibold text-slate-500">No pharmacy is linked to this customer yet.</p>;
+  return (
+    <ul className="grid min-w-0 gap-px bg-slate-200">
+      {customer.pharmacies.map((pharmacy) => (
+        <li className="grid min-w-0 gap-1.5 bg-white px-3 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center sm:gap-3" key={pharmacy.key}>
+          <span className="block min-w-0">
+            <span className="block break-words text-sm font-black text-slate-900">
+              <Name>{pharmacy.name}</Name>
+            </span>
+            {pharmacy.sharedWith > 0 ? <span className="block break-words text-xs font-semibold text-slate-500">{`Shared with ${plural(pharmacy.sharedWith, "other customer", "other customers")} · this customer's share shown`}</span> : null}
+          </span>
+          <PharmacyState boxes={pharmacy.boxes} state={pharmacy.state} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg aria-hidden className={cn("mt-1 h-3 w-3 shrink-0 text-slate-500 transition-transform", open && "rotate-90 text-orange-600")} fill="none" viewBox="0 0 12 12">
+      <path d="M4 2l4 4-4 4" stroke="currentColor" strokeLinecap="square" strokeWidth="2" />
+    </svg>
+  );
+}
+
+function CustomerName({ customer, onToggle, open, panel }: { customer: BrickCustomer; onToggle: () => void; open: boolean; panel: string }) {
+  return (
+    <button {...rowDetailToggleProps(panel, open)} className="group flex w-full min-w-0 items-start gap-2 text-left" onClick={onToggle} type="button">
+      <Chevron open={open} />
+      <span className="block min-w-0">
+        <span className={cn("block break-words text-sm font-black group-hover:text-orange-700", open ? "text-orange-800" : "text-slate-900")}>
+          <Name>{customer.customerName}</Name>
+        </span>
+        <span className="block break-words text-xs font-semibold text-slate-500">{customer.hasCode ? linkedText(customer) : "No pharmacy with a code on file"}</span>
+      </span>
+    </button>
+  );
+}
+
+function CustomerRows({ closed, customers }: { closed: boolean; customers: ReadonlyArray<BrickCustomer> }) {
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
+  const toggle = (id: string) =>
+    setOpened((before) => {
+      const next = new Set(before);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const panelId = (customer: BrickCustomer) => `brick-customer-${customer.customerId}`;
+  const products = (customer: BrickCustomer) =>
+    closed ? (
+      <span className="grid min-w-0 gap-x-4 gap-y-2.5 sm:grid-cols-2">
+        {customer.products.map((product) => (
+          <ProductLine key={product.family} product={product} />
+        ))}
+      </span>
+    ) : (
+      <NotClosed />
+    );
+  return (
+    <>
+      <CrmCardsOnPhone>
+        {customers.map((customer) => {
+          const open = opened.has(customer.customerId);
+          return (
+            <div className={cn("grid min-w-0 gap-2.5 px-4 py-3", open && "bg-orange-50/40")} key={customer.customerId}>
+              <div className="flex min-w-0 items-start justify-between gap-3">
+                <CustomerName customer={customer} onToggle={() => toggle(customer.customerId)} open={open} panel={`${panelId(customer)}-card`} />
+                {closed ? <span className="shrink-0 text-xs font-black tabular-nums text-slate-900">{moneyText(customer.value)}</span> : null}
+              </div>
+              {products(customer)}
+              {open ? (
+                <div className="border-l-2 border-orange-500 pl-2" id={`${panelId(customer)}-card`}>
+                  <LinkedPharmacies customer={customer} />
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+      </CrmCardsOnPhone>
+      <CrmTable columns={["32%", null, "16%"]}>
+        <thead>
+          <tr>
+            <th className={crmThClassName} scope="col">Customer · press for the pharmacies</th>
+            <th className={crmThClassName} scope="col">Target and bought</th>
+            <th className={cn(crmThClassName, "text-right")} scope="col">Value</th>
+          </tr>
+        </thead>
+        <tbody>
+          {customers.map((customer) => {
+            const open = opened.has(customer.customerId);
+            return (
+              <Fragment key={customer.customerId}>
+                <tr>
+                  <th className={cn(crmTdClassName, "text-left font-normal")} scope="row">
+                    <CustomerName customer={customer} onToggle={() => toggle(customer.customerId)} open={open} panel={panelId(customer)} />
+                  </th>
+                  <td className={crmTdClassName}>{products(customer)}</td>
+                  <td className={cn(crmTdClassName, "text-right font-black tabular-nums text-slate-900")}>{closed ? moneyText(customer.value) : ""}</td>
+                </tr>
+                {open ? (
+                  <TableRowDetail colSpan={3} id={panelId(customer)}>
+                    <div className="ml-5 border-l-2 border-orange-500 pl-3">
+                      <LinkedPharmacies customer={customer} />
+                    </div>
+                  </TableRowDetail>
+                ) : null}
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </CrmTable>
+    </>
+  );
+}
+
 function PharmacyRows({ pharmacies }: { pharmacies: ReadonlyArray<BrickPharmacy> }) {
-  const bought = (pharmacy: BrickPharmacy) =>
-    Object.entries(pharmacy.boxes)
-      .filter(([, boxes]) => boxes > 0)
-      .map(([family, boxes]) => `${boxesText(boxes)} ${family}`)
-      .join(" · ");
   const note = (pharmacy: BrickPharmacy) => `Linked to ${plural(pharmacy.customers, "customer", "customers")} of this brick`;
   return (
     <>
       <CrmCardsOnPhone>
         {pharmacies.map((pharmacy) => (
-          <div className="grid min-w-0 gap-1 px-4 py-3" key={pharmacy.key}>
-            <RowHead note={note(pharmacy)} title={pharmacy.name} />
-            <span className={cn("block border-l-[3px] px-2 py-1 text-xs font-bold", PHARMACY_LOOK[pharmacy.state])}>{pharmacy.state === "bought" ? bought(pharmacy) : BRICK_PHARMACY_TEXT[pharmacy.state]}</span>
+          <div className="grid min-w-0 gap-1.5 px-4 py-3" key={pharmacy.key}>
+            <RowHead note={note(pharmacy)} title={<Name>{pharmacy.name}</Name>} />
+            <PharmacyState boxes={pharmacy.boxes} state={pharmacy.state} />
           </div>
         ))}
       </CrmCardsOnPhone>
@@ -484,17 +606,17 @@ function PharmacyRows({ pharmacies }: { pharmacies: ReadonlyArray<BrickPharmacy>
         <thead>
           <tr>
             <th className={crmThClassName} scope="col">Pharmacy</th>
-            <th className={crmThClassName} scope="col">Boxes for these customers, this month</th>
+            <th className={crmThClassName} scope="col">Boxes for these customers</th>
           </tr>
         </thead>
         <tbody>
           {pharmacies.map((pharmacy) => (
-            <tr key={pharmacy.key}>
-              <th className={cn(crmTdClassName, "text-left")} scope="row">
-                <RowHead note={note(pharmacy)} title={pharmacy.name} />
+            <tr className="hover:bg-slate-50/70" key={pharmacy.key}>
+              <th className={cn(crmTdClassName, "text-left font-normal")} scope="row">
+                <RowHead note={note(pharmacy)} title={<Name>{pharmacy.name}</Name>} />
               </th>
               <td className={crmTdClassName}>
-                <span className={cn("block border-l-[3px] px-2 py-1.5 text-xs font-bold", PHARMACY_LOOK[pharmacy.state])}>{pharmacy.state === "bought" ? bought(pharmacy) : BRICK_PHARMACY_TEXT[pharmacy.state]}</span>
+                <PharmacyState boxes={pharmacy.boxes} state={pharmacy.state} />
               </td>
             </tr>
           ))}
@@ -504,50 +626,60 @@ function PharmacyRows({ pharmacies }: { pharmacies: ReadonlyArray<BrickPharmacy>
   );
 }
 
+/** One figure of the brick's strip: a small label over a large number. */
+function Stat({ label, sub, value }: { label: string; sub?: string; value: string }) {
+  return (
+    <div className="min-w-0 bg-white px-4 py-3">
+      <p className="break-words text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">{label}</p>
+      <p className="mt-1 break-words text-xl font-black leading-tight tabular-nums text-slate-950">{value}</p>
+      {sub ? <p className="mt-0.5 break-words text-xs font-semibold text-slate-500">{sub}</p> : null}
+    </div>
+  );
+}
+
 function BrickDetail({ brick, month }: { brick: BrickGroup; month: string }) {
   const helping = brick.customers.filter((customer) => customer.helping);
   const toWork = brick.customers.filter((customer) => !customer.helping);
   const bought = brick.pharmacies.filter((pharmacy) => pharmacy.state === "bought");
   const notBought = brick.pharmacies.filter((pharmacy) => pharmacy.state === "none");
   const noCode = brick.pharmacies.filter((pharmacy) => pharmacy.state === "no-code" || pharmacy.state === "waiting");
+  const withCode = bought.length + notBought.length;
   return (
     <article className="min-w-0 border border-slate-200 bg-white">
-      <header className="border-t-4 border-slate-900 px-4 pb-3 pt-3">
-        <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">
-          <div className="min-w-0 flex-1">
-            <h3 className="flex min-w-0 items-start gap-2 break-words text-lg font-black text-slate-950">
-              <Mark standing={brick.standing} />
-              <span className="min-w-0">{brick.brickName}</span>
-            </h3>
-            <p className="mt-0.5 break-words text-xs font-semibold text-slate-500">{[brick.areaName, brick.repName, monthName(month)].filter(Boolean).join(" · ")}</p>
-          </div>
-          {brick.closed ? (
-            <div className="shrink-0 text-right">
-              <p className="text-base font-black tabular-nums text-slate-950">{moneyText(brick.value)}</p>
-              <p className="text-xs font-semibold text-slate-500">{`${percentText(brick.share)} of ${brick.repName ?? "the territory"}'s sales`}</p>
-            </div>
-          ) : null}
-        </div>
-        <p className="mt-2 text-sm font-black text-slate-800">{standingText(brick)}</p>
+      <header className="border-t-4 border-slate-900 px-4 pb-3.5 pt-3.5">
+        <p className="break-words text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">{[brick.areaName, brick.repName, monthName(month)].filter(Boolean).join(" · ")}</p>
+        <h3 className="mt-1 break-words text-xl font-black leading-tight text-slate-950">
+          <Name>{brick.brickName}</Name>
+        </h3>
+        <p className="mt-2 flex items-center gap-2 text-sm font-black text-slate-800">
+          <Mark standing={brick.standing} />
+          {standingText(brick)}
+        </p>
       </header>
       {brick.closed ? (
-        <div className="grid gap-3 border-t border-slate-100 px-4 py-3 sm:grid-cols-2 xl:grid-cols-3">
-          {brick.products.map((product) => (
-            <div className="min-w-0 border border-slate-200 px-3 py-2" key={product.family}>
-              <ProductLine product={product} />
-            </div>
-          ))}
-        </div>
+        <>
+          <div className="grid min-w-0 grid-cols-2 gap-px border-y border-slate-200 bg-slate-200 xl:grid-cols-4">
+            <Stat label="Value" sub={`${percentText(brick.share)} of ${brick.repName ?? "the territory"}'s sales`} value={moneyText(brick.value)} />
+            <Stat label="Products at target" value={`${countText(brick.productsAtTarget)} of ${countText(brick.products.length)}`} />
+            <Stat label="Customers bringing sales" value={`${countText(helping.length)} of ${countText(brick.customers.length)}`} />
+            <Stat label="Pharmacies that bought" sub={noCode.length > 0 ? `${countText(noCode.length)} with no code` : undefined} value={`${countText(bought.length)} of ${countText(withCode)}`} />
+          </div>
+          <div className="grid min-w-0 gap-px bg-slate-200 sm:grid-cols-2 xl:grid-cols-3">
+            {brick.products.map((product) => (
+              <ProductTile key={product.family} product={product} />
+            ))}
+          </div>
+        </>
       ) : null}
       {helping.length > 0 ? (
         <>
-          <SectionHead count={helping.length} title="Customers bringing sales" tone="good" />
+          <SectionHead count={helping.length} note="Press a name to see the pharmacies linked to it" title="Customers bringing sales" tone="good" />
           <CustomerRows closed={brick.closed} customers={helping} />
         </>
       ) : null}
       {toWork.length > 0 ? (
         <>
-          <SectionHead count={toWork.length} title={brick.closed ? "Customers to work on" : "Customers"} tone={brick.closed ? "work" : "plain"} />
+          <SectionHead count={toWork.length} note={helping.length > 0 ? undefined : "Press a name to see the pharmacies linked to it"} title={brick.closed ? "Customers to work on" : "Customers"} tone={brick.closed ? "work" : "plain"} />
           <CustomerRows closed={brick.closed} customers={toWork} />
         </>
       ) : null}
