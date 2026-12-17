@@ -40,7 +40,7 @@ export async function load() {
     all("phoenix_crm_customer_potentials?select=id,customer_id,seat_id,product_family,rx_per_month,entered_at&is_test=eq.false&order=id"),
     all("employees?select=hr_id,full_name,nickname&order=hr_id"),
     all("source_of_sales_products?select=product_code,family,line&active=eq.true&order=product_code"),
-    all("phoenix_crm_customer_pharmacy_links?select=id,customer_id,seat_id,direct_order,sato_code,linked_at&is_test=eq.false&removed_at=is.null&order=id"),
+    all("phoenix_crm_customer_pharmacy_links?select=id,customer_id,seat_id,direct_order,sato_code,origin,linked_at&is_test=eq.false&removed_at=is.null&order=id"),
   ]);
   const today = cairoDay(), yesterday = dayBefore(today);
   const open = new Set(rollout.filter((r) => r.opens_on && r.opens_on <= today).map((r) => r.line_code));
@@ -48,7 +48,7 @@ export async function load() {
   const seatMap = new Map();
   for (const s of seats) {
     if (s.is_other_pseudo_dm || !open.has(s.line_code)) continue;
-    const held = seatMap.get(s.seat_id) ?? { ...s, people: [], customers: new Set(), filled: new Set(), linked: new Set(), rx: {}, added: nothingAdded(), firstFigure: new Map(), firstLink: new Map() };
+    const held = seatMap.get(s.seat_id) ?? { ...s, people: [], customers: new Set(), filled: new Set(), linked: new Set(), bySystem: 0, byHand: 0, links: 0, waiting: 0, rx: {}, added: nothingAdded(), firstFigure: new Map(), firstLink: new Map() };
     if (s.occupant_hr_id) held.people.push(key(s.occupant_hr_id));
     seatMap.set(s.seat_id, held);
   }
@@ -69,8 +69,11 @@ export async function load() {
     const s = seatMap.get(l.seat_id);
     if (!s?.customers.has(l.customer_id)) continue;
     const day = dayOf(l.linked_at);
-    if (l.direct_order && !l.sato_code?.trim()) { if (day === yesterday) s.added.waiting += 1; continue; }
+    // Chosen from the system's list or added by hand (the app's own isAddedByHand rule): the waiting ones are in it too.
+    if (l.origin === "manual") s.byHand += 1; else s.bySystem += 1;
+    if (l.direct_order && !l.sato_code?.trim()) { s.waiting += 1; if (day === yesterday) s.added.waiting += 1; continue; }
     s.linked.add(l.customer_id);
+    s.links += 1;
     if (day === yesterday) s.added.links += 1;
     if (day && !(s.firstLink.get(l.customer_id) <= day)) s.firstLink.set(l.customer_id, day);
   }
@@ -81,7 +84,7 @@ export async function load() {
   const lines = {};
   for (const s of seatMap.values()) {
     const line = (lines[s.line_code] ??= { code: s.line_code, name: s.line_name, seats: [], products: [...new Set(products.filter((p) => p.line === s.line_name).map((p) => p.family))].sort() });
-    line.seats.push({ seat: s.seat_id, region: s.region_name, area: s.area_name, people: s.people.map((h) => ({ hr: h, ...nameOf.get(h) })), customers: s.customers.size, filled: s.filled.size, linked: s.linked.size, rx: s.rx, added: s.added });
+    line.seats.push({ seat: s.seat_id, region: s.region_name, area: s.area_name, people: s.people.map((h) => ({ hr: h, ...nameOf.get(h) })), customers: s.customers.size, filled: s.filled.size, linked: s.linked.size, links: s.links, waiting: s.waiting, bySystem: s.bySystem, byHand: s.byHand, rx: s.rx, added: s.added });
   }
   return { today, yesterday, lines };
 }

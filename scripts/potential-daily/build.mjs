@@ -50,8 +50,9 @@ export function rowsOf(line, families) {
   for (const s of line.seats) {
     if (!s.people.length) continue;
     const k = s.people.map((p) => p.hr).sort().join("+");
-    const row = byPeople.get(k) ?? { name: s.people.map((p) => tidy(p.nick || p.full || "Unnamed employee")).join(" and "), areas: [], region: s.region ?? "", customers: 0, filled: 0, linked: 0, added: { links: 0, waiting: 0, linked: 0, filled: 0, entries: 0, rx: {} }, rx: Object.fromEntries(families.map((f) => [f, 0])) };
+    const row = byPeople.get(k) ?? { name: s.people.map((p) => tidy(p.nick || p.full || "Unnamed employee")).join(" and "), areas: [], region: s.region ?? "", customers: 0, filled: 0, linked: 0, links: 0, waiting: 0, bySystem: 0, byHand: 0, added: { links: 0, waiting: 0, linked: 0, filled: 0, entries: 0, rx: {} }, rx: Object.fromEntries(families.map((f) => [f, 0])) };
     row.areas.push(tidyArea(s.area)); row.customers += s.customers; row.filled += s.filled; row.linked += s.linked;
+    for (const k2 of ["links", "waiting", "bySystem", "byHand"]) row[k2] += s[k2];
     for (const [f, v] of Object.entries(s.rx)) row.rx[f] = (row.rx[f] ?? 0) + v;
     for (const k2 of ["links", "waiting", "linked", "filled", "entries"]) row.added[k2] += s.added[k2];
     for (const [f, v] of Object.entries(s.added.rx)) row.added.rx[f] = (row.added.rx[f] ?? 0) + v;
@@ -71,21 +72,24 @@ function addedText(a) {
   return said ? `<span class="up">${said}</span>` : "";
 }
 
+// How a rep's pharmacies were added: chosen from the system's list, or by hand.
+const sourceText = (r) => (r.bySystem + r.byHand ? `<span class="src">Pharmacies: ${n(r.bySystem)} system, ${r.byHand ? `<b>${n(r.byHand)} by hand</b>` : "0 by hand"}</span>` : "");
+
 function page(line, now, yesterday) {
   const d = DRESS[line.code];
   const families = [...d.order.filter((f) => line.products.includes(f)), ...line.products.filter((f) => !d.order.includes(f))];
   const rows = rowsOf(line, families);
   for (const r of rows) for (const f of Object.keys(r.rx)) if (!families.includes(f)) families.push(f);
   const sum = (pick) => rows.reduce((t, r) => t + pick(r), 0);
-  const T = { customers: sum((r) => r.customers), filled: sum((r) => r.filled), linked: sum((r) => r.linked), total: sum((r) => r.total), rx: Object.fromEntries(families.map((f) => [f, sum((r) => r.rx[f] ?? 0)])) };
+  const T = { customers: sum((r) => r.customers), filled: sum((r) => r.filled), linked: sum((r) => r.linked), links: sum((r) => r.links), waiting: sum((r) => r.waiting), bySystem: sum((r) => r.bySystem), byHand: sum((r) => r.byHand), total: sum((r) => r.total), rx: Object.fromEntries(families.map((f) => [f, sum((r) => r.rx[f] ?? 0)])) };
   const A = { links: sum((r) => r.added.links), waiting: sum((r) => r.added.waiting), linked: sum((r) => r.added.linked), filled: sum((r) => r.added.filled), total: sum((r) => r.added.total), moved: rows.filter((r) => r.added.any).length, rx: Object.fromEntries(families.map((f) => [f, sum((r) => r.added.rx[f] ?? 0)])) };
   const nm = (f) => esc(PACK_NAME[f] ?? f);
   const wide = families.length > 3;
   const heads = [["Customers", T.customers], ["With pharmacies", T.linked, 0, A.linked], ["Potential filled", T.filled, 0, A.filled]];
   const prod = families.map((f) => [nm(f), T.rx[f], 0, A.rx[f]]), tot = ["Total Rx", T.total, 1, A.total];
   const bands = wide ? [[...heads, tot], prod] : [[...heads, ...prod, tot]];
-  const fieldH = wide ? 656 : 512, rowH = 68, sayH = 60, headH = 84, totH = 80, footH = 214, baseH = 50;
-  const H = fieldH + 8 + sayH + headH + totH + rows.length * rowH + footH + baseH;
+  const fieldH = wide ? 656 : 512, rowH = 94, splitH = 90, sayH = 60, headH = 84, totH = 80, footH = 214, baseH = 50;
+  const H = fieldH + 8 + splitH + sayH + headH + totH + rows.length * rowH + footH + baseH;
   const first = wide ? 24.2 : 33, num = (100 - first) / (families.length + 4);
   // Five products leave no air at equal widths: the long product names and the total get a little more, the short counts a little less.
   const widths = wide ? [7.6, 8.6, 7.6, 8.8, 8.2, 8.0, 9.0, 8.4, 9.6] : Array(families.length + 4).fill(num);
@@ -112,16 +116,18 @@ function page(line, now, yesterday) {
 .figs dt{font-size:13.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.8);white-space:nowrap}
 .figs dd{margin-top:12px;font:500 54px/1 'Playfair Display',serif;font-variant-numeric:lining-nums;color:#fff}.figs .t dd{color:${d.rHi}}.figs dd+dd{margin-top:9px;font:600 15px/1 Inter,sans-serif;color:${d.eyebrow};white-space:nowrap}.figs .t dd+dd{color:${d.eyebrow}}
 .seam{position:absolute;left:0;right:0;top:${fieldH}px;height:8px;background:linear-gradient(90deg,${d.l} 50%,${d.r} 50%)}
-.say{position:absolute;left:56px;right:58px;top:${fieldH + 8}px;height:${sayH}px;display:flex;align-items:flex-end;justify-content:space-between;font-size:17px;font-weight:600;color:#0a1322}.say b{color:${d.strong};font-weight:700}
-table{position:absolute;left:44px;top:${fieldH + 8 + sayH}px;width:1112px;table-layout:fixed;border-collapse:collapse}
+.split{position:absolute;left:56px;right:58px;top:${fieldH + 8}px;height:${splitH}px;padding-top:26px}.split p{display:flex;align-items:baseline;justify-content:space-between;font-size:17px;font-weight:600}.split p b{font-weight:700;font-size:21px;font-variant-numeric:tabular-nums lining-nums}.split p u{text-decoration:none;display:inline-block;width:13px;height:13px;margin:0 9px 0 26px}
+.split div{display:flex;gap:3px;height:12px;margin-top:14px}.split div s{display:block;height:12px;min-width:3px}
+.say{position:absolute;left:56px;right:58px;top:${fieldH + 8 + splitH}px;height:${sayH}px;display:flex;align-items:flex-end;justify-content:space-between;font-size:17px;font-weight:600;color:#0a1322}.say b{color:${d.strong};font-weight:700}
+table{position:absolute;left:44px;top:${fieldH + 8 + splitH + sayH}px;width:1112px;table-layout:fixed;border-collapse:collapse}
 th{height:${headH}px;vertical-align:bottom;padding:0 ${wide ? 4 : 8}px 14px;font-size:${wide ? 13 : 14.5}px;font-weight:700;line-height:1.25;letter-spacing:.03em;color:#4c5963;text-align:right;border-bottom:2px solid ${d.base}}
 td{height:${rowH}px;padding:0 ${wide ? 4 : 8}px;font-size:23px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums lining-nums;border-bottom:1px solid #e4e9ee}
 th:first-child,td:first-child{text-align:left;padding-left:12px}th:last-child,td:last-child{padding-right:14px}
 tr.r:nth-child(even) td{background:${d.zebra}}td.c{font-weight:500}td.z{font-weight:500;color:#7b8791}td.t{color:${d.strong}}
-td .nm{display:block;font-size:20px;font-weight:600;line-height:1.15;letter-spacing:-.005em}td i{display:block;margin-top:1px;font:700 14.5px/1.2 Inter,sans-serif;color:${d.strong}}td .up,td .no{display:block;font-size:13.5px;line-height:1.25;font-weight:700;color:${d.strong}}td .no{font-weight:500;color:#7b8791}td .ar{display:block;font-size:13.5px;font-weight:500;line-height:1.25;color:#63707a}
+td .nm{display:block;font-size:20px;font-weight:600;line-height:1.15;letter-spacing:-.005em}td i{display:block;margin-top:1px;font:700 14.5px/1.2 Inter,sans-serif;color:${d.strong}}td .up,td .no{display:block;font-size:13.5px;line-height:1.25;font-weight:700;color:${d.strong}}td .no{font-weight:500;color:#7b8791}td .src{display:block;font-size:13.5px;font-weight:500;line-height:1.25;color:#63707a;letter-spacing:0;text-transform:none;white-space:nowrap}td .src b{font-weight:700;color:#0a1322}td .ar{display:block;font-size:13.5px;font-weight:500;line-height:1.25;color:#63707a}
 tr.sum td{height:${totH}px;font-size:25px;font-weight:700;color:#0a1322;border-bottom:2px solid ${d.base}}tr.sum td:first-child{font-size:17px;letter-spacing:.1em;text-transform:uppercase}
 .foot{position:absolute;left:0;right:0;bottom:${baseH}px;height:${footH}px;overflow:hidden}.wm{position:absolute;right:6px;top:18px;width:280px;opacity:.1}
-.note{position:absolute;left:56px;top:46px;width:500px}.note b{display:block;font-size:12.5px;letter-spacing:.2em;text-transform:uppercase;color:#63707a}.note p{margin-top:9px;font-size:18px;line-height:1.42;font-weight:500}
+.note{position:absolute;left:56px;top:34px;width:510px}.note b{display:block;font-size:12.5px;letter-spacing:.2em;text-transform:uppercase;color:#63707a}.note p{margin-top:9px;font-size:18px;line-height:1.42;font-weight:500}
 .packs{position:absolute;right:76px;bottom:20px;display:flex;align-items:flex-end;gap:30px}.packs img{display:block}
 .base{position:absolute;left:0;right:0;bottom:0;height:${baseH}px;background:${d.base};display:flex;align-items:center;justify-content:space-between;padding:0 56px;color:rgba(255,255,255,.74);font-size:12.5px;font-weight:600;letter-spacing:.2em;text-transform:uppercase}
 </style></head><body>
@@ -129,11 +135,12 @@ tr.sum td{height:${totH}px;font-size:25px;font-weight:700;color:#0a1322;border-b
 <img class="logo" src="${u(`${CNS}/sato-pharma-reverse.png`)}"><div class="seal"><b>${fmt({ day: "2-digit" })}</b><i></i><span>${fmt({ month: "short" }).slice(0, 3).toUpperCase()} ${fmt({ year: "2-digit" })}</span></div>
 <div class="head"><div class="eyebrow">${d.label} line</div><div class="evt">Customer Potential</div><div class="rs"><s></s>${d.mark}<s></s></div></div>
 <div class="figs">${bands.map((b) => `<dl>${b.map(([k, v, t, a]) => `<div${t ? ' class="t"' : ""}><dt>${k}</dt><dd>${n(v)}</dd>${a === undefined ? "" : `<dd>${a ? "+" : ""}${n(a)} yesterday</dd>`}</div>`).join("")}</dl>`).join("")}</div></div><div class="seam"></div>
+<div class="split"><p><span>${pharmacies(T.bySystem + T.byHand)} added so far${T.waiting ? `, ${n(T.waiting)} waiting for a Sato code` : ""}</span><span><u style="background:${d.base}"></u><b>${n(T.bySystem)}</b> from the system<u style="background:${d.r}"></u><b>${n(T.byHand)}</b> by hand</span></p><div>${T.bySystem ? `<s style="flex:${T.bySystem};background:${d.base}"></s>` : ""}${T.byHand ? `<s style="flex:${T.byHand};background:${d.r}"></s>` : ""}</div></div>
 <div class="say"><span><b>+</b>&nbsp; added yesterday, ${on}</span><span>${n(A.moved)} of ${n(rows.length)} reps added something, ${pharmacies(A.links)} linked</span></div>
 <table><colgroup><col style="width:${first}%">${widths.map((w) => `<col style="width:${w}%">`).join("")}</colgroup><thead><tr><th>Medical representative</th><th>Customers</th><th>With pharmacies</th><th>Potential filled</th>${families.map((f) => `<th>${nm(f)}</th>`).join("")}<th>Total Rx</th></tr></thead>
-<tbody>${rows.map((r) => `<tr class="r"><td><span class="nm">${esc(r.name)}</span><span class="ar">${esc(r.areas.join(" and "))}</span>${addedText(r.added)}</td>${c(r.customers, "c")}${c(r.linked, "", r.added.linked)}${c(r.filled, "", r.added.filled)}${families.map((f) => c(r.rx[f] ?? 0, "", r.added.rx[f])).join("")}${c(r.total, "t", r.added.total)}</tr>`).join("")}
+<tbody>${rows.map((r) => `<tr class="r"><td><span class="nm">${esc(r.name)}</span><span class="ar">${esc(r.areas.join(" and "))}</span>${sourceText(r)}${addedText(r.added)}</td>${c(r.customers, "c")}${c(r.linked, "", r.added.linked)}${c(r.filled, "", r.added.filled)}${families.map((f) => c(r.rx[f] ?? 0, "", r.added.rx[f])).join("")}${c(r.total, "t", r.added.total)}</tr>`).join("")}
 <tr class="sum"><td>Line total</td><td>${n(T.customers)}</td><td>${n(T.linked)}${plus(A.linked)}</td><td>${n(T.filled)}${plus(A.filled)}</td>${families.map((f) => `<td>${n(T.rx[f])}${plus(A.rx[f])}</td>`).join("")}<td>${n(T.total)}${plus(A.total)}</td></tr></tbody></table>
-<div class="foot"><img class="wm" src="${u(`${CNS}/sato-arabic-navy.png`)}"><div class="note"><b>${fmt({ weekday: "long", day: "numeric", month: "long", year: "numeric" })}, ${fmt({ hour: "numeric", minute: "2-digit", hour12: true }).toUpperCase()}</b><p>Validated PM customers. With pharmacies: at least one pharmacy linked.${A.waiting ? " Waiting: no Sato code yet, not counted." : ""} Rx: prescriptions a month.</p></div>
+<div class="foot"><img class="wm" src="${u(`${CNS}/sato-arabic-navy.png`)}"><div class="note"><b>${fmt({ weekday: "long", day: "numeric", month: "long", year: "numeric" })}, ${fmt({ hour: "numeric", minute: "2-digit", hour12: true }).toUpperCase()}</b><p>Validated PM customers. With pharmacies: at least one pharmacy linked.${T.waiting ? " Waiting: no Sato code yet, so not linked." : ""} By hand: added by the rep, not chosen from the system's list. Rx: prescriptions a month.</p></div>
 <div class="packs">${d.packs.map(([p, h]) => `<img src="${u(p)}" style="height:${h}px">`).join("")}</div></div>
 <div class="base"><span>Sato Pharma &nbsp;·&nbsp; ${d.label}</span><span>www.satopharma.com</span></div></body></html>`;
   return { html, H, T, A, rows, families, file: d.file };
@@ -155,6 +162,8 @@ for (const code of Object.keys(DRESS)) {
   const rawRx = raw.reduce((t, x) => t + Object.values(x.rx).reduce((a, b) => a + b, 0), 0);
   if (rawRx !== s.T.total || raw.reduce((t, x) => t + x.customers, 0) !== s.T.customers) throw new Error(`${code}: totals do not reconcile`);
   if (s.A.linked > s.T.linked || s.A.filled > s.T.filled || Object.values(s.A.rx).reduce((a, b) => a + b, 0) !== s.A.total || s.A.total > s.T.total) throw new Error(`${code}: yesterday does not reconcile`);
+  // Every pharmacy is from the system or by hand, and linked or waiting: the two ways of counting them are one number.
+  if (s.T.bySystem + s.T.byHand !== s.T.links + s.T.waiting || s.T.byHand !== raw.reduce((t, x) => t + x.byHand, 0)) throw new Error(`${code}: the pharmacies do not reconcile`);
   const html = join(work, `${code}.html`), shot = join(work, `${code}.png`), png = join(out, `${s.file} - Customer Potential - ${today}.png`);
   writeFileSync(html, s.html);
   const run = spawnSync(CHROME, ["--headless=new", "--disable-gpu", "--hide-scrollbars", `--user-data-dir=${join(work, "chrome")}`, "--force-device-scale-factor=2", `--window-size=1200,${s.H}`, "--virtual-time-budget=9000", `--screenshot=${shot}`, pathToFileURL(html).href], { timeout: 90000 });
@@ -162,8 +171,8 @@ for (const code of Object.keys(DRESS)) {
   const b = readFileSync(shot); // PNG header: width at 16, height at 20
   if (b.readUInt32BE(16) !== 2400 || b.readUInt32BE(20) !== s.H * 2) throw new Error(`${code}: wrong size`);
   copyFileSync(shot, png); // only a picture made by THIS run ever reaches the folder
-  totals[s.file] = { reps: s.rows.length, ...s.T, yesterday: { day: yesterday, ...s.A }, rows: s.rows.map(({ name, customers, linked, filled, total, rx, added }) => ({ name, customers, linked, filled, total, rx, added })) };
+  totals[s.file] = { reps: s.rows.length, ...s.T, yesterday: { day: yesterday, ...s.A }, rows: s.rows.map(({ name, customers, linked, filled, links, waiting, bySystem, byHand, total, rx, added }) => ({ name, customers, linked, filled, links, waiting, bySystem, byHand, total, rx, added })) };
   const vacant = line.seats.filter((x) => !x.people.length);
-  console.log(`${s.file}: ${s.rows.length} reps, ${s.T.customers} customers, ${s.T.linked} with pharmacies, ${s.T.filled} filled, ${s.families.map((f) => `${f} ${s.T.rx[f]}`).join(", ")}, total Rx ${s.T.total}; added ${yesterday}: ${s.A.moved} of ${s.rows.length} reps, ${s.A.links} pharmacies linked (${s.A.waiting} waiting), ${s.A.linked} customers given pharmacies, ${s.A.filled} filled, Rx ${s.A.total}; left out: ${vacant.length} vacant territories (${vacant.reduce((t, x) => t + x.customers, 0)} customers, ${vacant.reduce((t, x) => t + Object.values(x.rx).reduce((a, b2) => a + b2, 0), 0)} Rx)\n  ${png}`);
+  console.log(`${s.file}: ${s.rows.length} reps, ${s.T.customers} customers, ${s.T.linked} with pharmacies, ${s.T.filled} filled, pharmacies ${s.T.bySystem} from the system and ${s.T.byHand} by hand (${s.T.links} linked, ${s.T.waiting} waiting), ${s.families.map((f) => `${f} ${s.T.rx[f]}`).join(", ")}, total Rx ${s.T.total}; added ${yesterday}: ${s.A.moved} of ${s.rows.length} reps, ${s.A.links} pharmacies linked (${s.A.waiting} waiting), ${s.A.linked} customers given pharmacies, ${s.A.filled} filled, Rx ${s.A.total}; left out: ${vacant.length} vacant territories (${vacant.reduce((t, x) => t + x.customers, 0)} customers, ${vacant.reduce((t, x) => t + Object.values(x.rx).reduce((a, b2) => a + b2, 0), 0)} Rx)\n  ${png}`);
 }
 writeFileSync(join(out, "totals.json"), JSON.stringify(totals, null, 1));
