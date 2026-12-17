@@ -19,6 +19,7 @@ import {
   computePhoenixCoverageDoctors,
   computePhoenixRepKpis,
   phoenixVisitHasCheckin,
+  type PhoenixClosedListing,
   type PhoenixCoverageDoctor,
   type PhoenixKpiWindow,
   type PhoenixPanelContact,
@@ -262,12 +263,19 @@ export async function loadPhoenixRepKpis(input: {
     panelByRep.set(key, bucket);
   }
   // Never fed to phoenixHrKeyByCrmId: a closed period says nothing about who holds a CRM account now.
+  // Every closed period read tells the rep's KPIs when the doctor left his list (a dropped doctor he
+  // never visited leaves coverage); only those that closed INSIDE the month count as on his list.
   const formerPanelByRep = new Map<string, PhoenixPanelContact[]>();
+  const closedListingsByRep = new Map<string, PhoenixClosedListing[]>();
   for (const row of formerPanelRows) {
     const key = canonicalHrIdKey(row.agent_hr_id);
     if (!key || !isAgentInScope(input.scope, row.agent_hr_id)) continue;
     const listType = narrowListType(row.list_type);
     if (!listType || row.contact_crm_id == null) continue;
+    const closed = closedListingsByRep.get(key) ?? [];
+    closed.push({ contactCrmId: row.contact_crm_id, listedUntil: row.listed_until });
+    closedListingsByRep.set(key, closed);
+    if (row.listed_until < input.month.start) continue;
     const bucket = formerPanelByRep.get(key) ?? [];
     bucket.push({ contactCrmId: row.contact_crm_id, listType, grade: row.contact_grade });
     formerPanelByRep.set(key, bucket);
@@ -317,6 +325,7 @@ export async function loadPhoenixRepKpis(input: {
       holidays: holidays.dates,
       panel: panelByRep.get(key) ?? [],
       formerPanel: formerPanelByRep.get(key) ?? [],
+      closedListings: closedListingsByRep.get(key) ?? [],
       planEntries: plansByRep.get(key) ?? [],
       visits: visitsByRep.get(key) ?? [],
       standards: input.standards,

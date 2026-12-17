@@ -16192,7 +16192,14 @@ CREATE FUNCTION public.phoenix_crm_report_coverage(p_seat_ids text[], p_month_st
     select s.grade_targets from public.phoenix_crm_settings s where s.id = 1
   ),
   listed as (
-    select c.id, c.seat_id, c.list_type, c.grade
+    select
+      c.id,
+      c.seat_id,
+      c.list_type,
+      c.grade,
+      -- Off the list by the month's end: a dropped (or moved-out) customer whose change landed before
+      -- the next month began. One who left later was still on the list all month.
+      (c.status <> 'active' and c.status_changed_at < (b.next_month::timestamp at time zone 'Africa/Cairo')) as left_list
     from public.phoenix_crm_customers c
     cross join bounds b
     where c.seat_id = any (p_seat_ids)
@@ -16220,6 +16227,9 @@ CREATE FUNCTION public.phoenix_crm_report_coverage(p_seat_ids text[], p_month_st
     from listed l
     left join targets t on true
     left join month_visits mv on mv.customer_id = l.id
+    -- A customer who left the list and was never visited that month is not one the rep failed to
+    -- cover (owner, 17 Dec 2026); one he did visit still counts (owner, 25 Nov 2026).
+    where not l.left_list or coalesce(mv.visits, 0) > 0
   )
   select coalesce(jsonb_agg(to_jsonb(r) order by r.seat_id, r.list_type), '[]'::jsonb)
   from (
