@@ -5,8 +5,11 @@ import { DISTRIBUTORS_WHOSE_CODE_IS_NOT_PROOF } from "../src/lib/customer-identi
 import type { PhoenixCrmViewer } from "../src/lib/phoenix-crm/server/access.ts";
 import type { OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
 import {
+  BRICK_NOT_KNOWN,
+  brickMonths,
   buildPotentialSales,
   CODE_NEEDS_BRICK,
+  groupByBrick,
   NEVER_COUNTED,
   officeCellKey,
   OFFICE_SHARE_LINES,
@@ -206,6 +209,95 @@ function theOfficeShare() {
   assert.match(loader, /asked\.office \? readOffice\(periodsByLine\) : Promise\.resolve\(new Map/, "the Office is read only when the switch is on");
 }
 
+function theBricks() {
+  // His words (17 Dec 2026): every rep sees his area grouped by bricks, the doctors under each with their potential and
+  // their achievement, so he knows whether a brick gains him or loses him, and which doctors and pharmacies help.
+  const seatSales = new Map([["SEAT-REP-1|2026-07", { value: 10_000, areas: new Set(["D16"]) }]]);
+  const smouha = { brickId: "BR-1", brickName: "Smouha" };
+  const sporting = { brickId: "BR-2", brickName: "Sporting" };
+  const customers = build(
+    [
+      customer("a", { Saginkgo: 6, Royafloxacin: 4 }, smouha),
+      customer("b", { Saginkgo: 2 }, smouha),
+      customer("c", { Saginkgo: 5 }, sporting),
+      customer("d", { Saginkgo: 3 }),
+    ],
+    [
+      link("a", "shared", [["IS", "1"]]),
+      link("b", "shared", [["IS", "1"]]),
+      link("a", "idle", [["IS", "2"]]),
+      link("b", "nocode", []),
+      link("c", "p3", [["IS", "3"]]),
+    ],
+    [row("IS", "1", "SG001", 8, 800), row("IS", "1", "RF001", 5, 500), row("IS", "3", "SG001", 1, 100)],
+    seatSales,
+  );
+  assert.deepEqual(brickMonths(customers), ["2026-07"], "only a closed month can be picked");
+  const bricks = groupByBrick(customers, "2026-07", seatSales);
+  const brick = (name: string) => bricks.find((entry) => entry.brickName === name);
+
+  // A brick's target of a product is its doctors' prescriptions of it; boxes never cross products.
+  const one = brick("Smouha");
+  assert.deepEqual(
+    one?.products.map((product) => [product.family, product.target, product.boxes]),
+    [
+      ["Saginkgo", 8, 8],
+      ["Royafloxacin", 4, 5],
+    ],
+  );
+  assert.equal(one?.standing, "at-target", "every product at its target");
+  assert.equal(one?.value, 1_300, "the value its doctors brought in the rep's own areas");
+  assert.equal(one?.share, 13, "as a share of the rep's month");
+  assert.equal(bricks[0].brickName, "Smouha", "the brick bringing the most comes first");
+
+  assert.equal(brick("Sporting")?.standing, "below", "1 box of 5 is below target");
+  assert.equal(brick(BRICK_NOT_KNOWN)?.doctors.length, 1, "a customer with no brick is kept, under its own heading");
+
+  // Doctors who bring sales first, then the ones to work on.
+  assert.deepEqual(one?.doctors.map((doctor) => [doctor.customerId, doctor.helping]), [
+    ["a", true],
+    ["b", true],
+  ]);
+  const sportingDoctor = brick("Sporting")?.doctors[0];
+  assert.equal(sportingDoctor?.products[0].percent, 20);
+
+  // Pharmacies: their boxes for THIS brick's doctors, split by prescriptions; bought, then did not, then no code.
+  assert.deepEqual(
+    one?.pharmacies.map((pharmacy) => [pharmacy.name, pharmacy.state, pharmacy.doctors]),
+    [
+      ["Pharmacy shared", "bought", 2],
+      ["Pharmacy idle", "none", 1],
+      ["Pharmacy nocode", "no-code", 1],
+    ],
+  );
+  assert.equal(one?.pharmacies[0].boxes.Saginkgo, 8, "a shop shared by two of the brick's doctors is counted whole, once");
+
+  // Part of the way: one product at target, one not.
+  const part = groupByBrick(build([customer("x", { Saginkgo: 2, Royafloxacin: 10 }, smouha)], [link("x", "p", [["IS", "1"]])], [row("IS", "1", "SG001", 2, 200), row("IS", "1", "RF001", 1, 100)]), "2026-07", new Map());
+  assert.equal(part[0].standing, "part");
+  assert.equal(part[0].productsAtTarget, 1);
+  assert.equal(part[0].share, null, "a seat with no sales has no share, never 0%");
+
+  // A month not closed for the line is never a zero.
+  const august = groupByBrick(customers, "2026-08", seatSales);
+  assert.ok(august.every((entry) => entry.standing === "not-closed" && entry.share === null));
+
+  // The address keeps the view, the month and the open brick, and only in the brick view.
+  const asked = readPotentialSalesQuery({ view: "bricks", month: "2026-07", brick: "SEAT-REP-1|BR-1" });
+  assert.equal(asked.view, "bricks");
+  assert.equal(asked.month, "2026-07");
+  assert.equal(asked.brick, "SEAT-REP-1|BR-1");
+  assert.equal(readPotentialSalesQuery({ brick: "x" }).brick, null, "a brick outside the brick view is dropped");
+  assert.equal(readPotentialSalesQuery({ view: "bricks", month: "July" }).month, null);
+  assert.match(potentialSalesQueryString(asked), /view=bricks&month=2026-07&brick=SEAT-REP-1%7CBR-1/);
+  assert.ok(!/view|month|brick/.test(potentialSalesQueryString({ ...asked, view: "customers" })), "customer by customer leaves the address clean");
+
+  // The loader reads the brick from the customer's validated place, and only for the brick view.
+  const loader = readFileSync("src/lib/phoenix-crm/server/potential-sales.ts", "utf8");
+  assert.match(loader, /if \(asked\.view === "bricks"\) \{\s+const bricks = await readBricks/);
+  assert.match(loader, /"phoenix_crm_places", "id, customer_id, brick_id, brick_name, created_at"/);
+}
+
 type AudienceViewer = Parameters<typeof potentialSalesAudience>[0];
 
 function seat(seatId: string, tier: string): OrgSeat {
@@ -241,5 +333,6 @@ export function runPhoenixCrmPotentialSalesTests() {
   thePharmacyStates();
   theContribution();
   theOfficeShare();
+  theBricks();
   theAudience();
 }

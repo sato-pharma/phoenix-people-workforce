@@ -300,13 +300,17 @@ export type SalesCustomerInput = {
   areaName: string;
   repName: string | null;
   teamId: string;
+  /** The brick of the customer's validated place; null while none is known. */
+  brickId?: string | null;
+  brickName?: string | null;
   /** Prescriptions a month per family; zero and missing families carry no target. */
   potential: Record<string, number>;
 };
 
 export type ProductMonth = { boxes: number; percent: number | null };
 export type PharmacyMonthState = "bought" | "other" | "none" | "no-code" | "waiting";
-export type PharmacyMonth = { state: PharmacyMonthState; boxes: Record<string, number> };
+/** `boxes` is what the shop bought of the customer's products; `split` is the customer's own share of it, by prescriptions. */
+export type PharmacyMonth = { state: PharmacyMonthState; boxes: Record<string, number>; split: Record<string, number> };
 export type ContributionMonth = { value: number; seatValue: number | null; share: number | null };
 
 export type PotentialSalesCustomer = {
@@ -317,6 +321,8 @@ export type PotentialSalesCustomer = {
   areaName: string;
   repName: string | null;
   teamId: string;
+  brickId: string | null;
+  brickName: string | null;
   /** The months of the window and whether each is published for this customer's line. */
   months: Array<{ period: string; closed: boolean }>;
   products: Array<{ family: string; rx: number; months: Record<string, ProductMonth> }>;
@@ -405,11 +411,13 @@ export function buildPotentialSales(input: {
       for (const period of closed) {
         const bought = sales.get(shopId)?.get(period);
         const mine: Record<string, number> = {};
+        const split: Record<string, number> = {};
         for (const [family, rx] of families) {
           const sale = bought?.get(family);
           if (!sale || sale.units === 0) continue;
           mine[family] = sale.units;
           const share = rx / (totals.get(family) || rx);
+          split[family] = sale.units * share;
           const perPeriod = boxes.get(family) ?? new Map<string, number>();
           perPeriod.set(period, (perPeriod.get(period) ?? 0) + sale.units * share);
           boxes.set(family, perPeriod);
@@ -428,7 +436,7 @@ export function buildPotentialSales(input: {
             : bought && [...bought.values()].some((sale) => sale.units !== 0)
               ? "other"
               : "none";
-        pharmacyMonths[period] = { state, boxes: mine };
+        pharmacyMonths[period] = { state, boxes: mine, split };
       }
       pharmacies.push({ key: shopId, name: link.pharmacyName, hasCode, waiting: !hasCode && waiting, sharedWith: others, months: pharmacyMonths });
     }
@@ -450,6 +458,8 @@ export function buildPotentialSales(input: {
       areaName: customer.areaName,
       repName: customer.repName,
       teamId: customer.teamId,
+      brickId: customer.brickId ?? null,
+      brickName: customer.brickName ?? null,
       months,
       products: families.map(([family, rx]) => ({
         family,
@@ -541,10 +551,188 @@ export function summarisePotentialSales(customers: ReadonlyArray<PotentialSalesC
   };
 }
 
+// ── Brick by brick ─────────────────────────────────────────────────────────────────────────────
+
+/*
+ * His words (17 Dec 2026): every rep sees his area grouped by bricks, and under each brick the doctors with their
+ * potential and their achievement, so he can tell whether the brick is gaining him sales or losing them, and inside it
+ * which doctors and which pharmacies really help, to work more on the others.
+ *
+ * One month at a time, because the closing is monthly. A brick's target of a product is its doctors' prescriptions of
+ * it; its boxes are their split boxes. Boxes are never added ACROSS products, so a brick is judged by how many of its
+ * products reach their target, and by the value it brings in the rep's own areas as a share of his month.
+ */
+
+export type BrickStanding = "at-target" | "part" | "below" | "not-closed";
+
+export type BrickProduct = { family: string; target: number; boxes: number; percent: number | null };
+
+export type BrickDoctor = {
+  customerId: string;
+  customerName: string;
+  products: BrickProduct[];
+  /** The doctor's split value in the rep's own areas this month. */
+  value: number;
+  /** Any of his products bought this month. */
+  helping: boolean;
+  /** At least one of his pharmacies carries a code the closing can be read by. */
+  hasCode: boolean;
+};
+
+export type BrickPharmacyState = "bought" | "none" | "no-code" | "waiting";
+
+export type BrickPharmacy = {
+  key: string;
+  name: string;
+  state: BrickPharmacyState;
+  /** The boxes it sold for this brick's doctors, by product, split by prescriptions. */
+  boxes: Record<string, number>;
+  /** How many of this brick's doctors it is linked to. */
+  doctors: number;
+};
+
+export type BrickGroup = {
+  key: string;
+  brickName: string;
+  areaName: string;
+  repName: string | null;
+  lineName: string;
+  closed: boolean;
+  standing: BrickStanding;
+  products: BrickProduct[];
+  productsAtTarget: number;
+  value: number;
+  /** The brick's value over the rep's whole sales this month; null when the seat sold nothing. */
+  share: number | null;
+  doctors: BrickDoctor[];
+  pharmacies: BrickPharmacy[];
+};
+
+export const BRICK_NOT_KNOWN = "Brick not known yet";
+
+export function brickStanding(products: ReadonlyArray<BrickProduct>, closed: boolean): BrickStanding {
+  if (!closed) return "not-closed";
+  const at = products.filter((product) => (product.percent ?? 0) >= 100).length;
+  return at === products.length && at > 0 ? "at-target" : at > 0 ? "part" : "below";
+}
+
+/** Every month of the window that is closed for at least one of the customers, oldest first. */
+export function brickMonths(customers: ReadonlyArray<PotentialSalesCustomer>): string[] {
+  const closed = new Set<string>();
+  for (const customer of customers) for (const month of customer.months) if (month.closed) closed.add(month.period);
+  return [...closed].sort();
+}
+
+const BRICK_PHARMACY_ORDER: Record<BrickPharmacyState, number> = { bought: 0, none: 1, waiting: 2, "no-code": 3 };
+
+/** The customers of one choice, one month, grouped by their seat and brick. The biggest value first. */
+export function groupByBrick(customers: ReadonlyArray<PotentialSalesCustomer>, period: string, seatSales: SeatMonthSales): BrickGroup[] {
+  type Building = { group: BrickGroup; seatId: string; targets: Map<string, BrickProduct>; shops: Map<string, BrickPharmacy & { states: Set<PharmacyMonthState> }> };
+  const groups = new Map<string, Building>();
+  for (const customer of customers) {
+    const key = `${customer.seatId}|${customer.brickId ?? customer.brickName ?? ""}`;
+    const building =
+      groups.get(key) ??
+      ({
+        group: {
+          key,
+          brickName: customer.brickName ?? BRICK_NOT_KNOWN,
+          areaName: customer.areaName,
+          repName: customer.repName,
+          lineName: customer.lineName,
+          closed: false,
+          standing: "not-closed",
+          products: [],
+          productsAtTarget: 0,
+          value: 0,
+          share: null,
+          doctors: [],
+          pharmacies: [],
+        },
+        seatId: customer.seatId,
+        targets: new Map(),
+        shops: new Map(),
+      } satisfies Building);
+    groups.set(key, building);
+    const closed = customer.months.some((month) => month.period === period && month.closed);
+    if (!closed) {
+      building.group.doctors.push({
+        customerId: customer.customerId,
+        customerName: customer.customerName,
+        products: customer.products.map((product) => ({ family: product.family, target: product.rx, boxes: 0, percent: null })),
+        value: 0,
+        helping: false,
+        hasCode: customer.pharmacies.some((pharmacy) => pharmacy.hasCode),
+      });
+      continue;
+    }
+    building.group.closed = true;
+    const products = customer.products.map((product) => {
+      const month = product.months[period];
+      const boxes = month?.boxes ?? 0;
+      const total = building.targets.get(product.family) ?? { family: product.family, target: 0, boxes: 0, percent: null };
+      total.target += product.rx;
+      total.boxes += boxes;
+      building.targets.set(product.family, total);
+      return { family: product.family, target: product.rx, boxes, percent: percentOf(boxes, product.rx) };
+    });
+    const value = customer.contribution[period]?.value ?? 0;
+    building.group.value += value;
+    building.group.doctors.push({
+      customerId: customer.customerId,
+      customerName: customer.customerName,
+      products,
+      value,
+      helping: products.some((product) => product.boxes > 0),
+      hasCode: customer.pharmacies.some((pharmacy) => pharmacy.hasCode),
+    });
+    for (const pharmacy of customer.pharmacies) {
+      const month = pharmacy.months[period];
+      if (!month) continue;
+      const shop = building.shops.get(pharmacy.key) ?? { key: pharmacy.key, name: pharmacy.name, state: "none" as BrickPharmacyState, boxes: {}, doctors: 0, states: new Set<PharmacyMonthState>() };
+      shop.doctors += 1;
+      shop.states.add(month.state);
+      for (const [family, boxes] of Object.entries(month.split ?? {})) if (boxes !== 0) shop.boxes[family] = (shop.boxes[family] ?? 0) + boxes;
+      building.shops.set(pharmacy.key, shop);
+    }
+  }
+
+  const out: BrickGroup[] = [];
+  for (const { group, seatId, targets, shops } of groups.values()) {
+    group.products = [...targets.values()]
+      .map((product) => ({ ...product, percent: percentOf(product.boxes, product.target) }))
+      .sort((left, right) => right.target - left.target || left.family.localeCompare(right.family));
+    group.productsAtTarget = group.products.filter((product) => (product.percent ?? 0) >= 100).length;
+    group.standing = brickStanding(group.products, group.closed);
+    const seatValue = seatSales.get(`${seatId}|${period}`)?.value ?? 0;
+    group.share = group.closed && seatValue > 0 ? (group.value / seatValue) * 100 : null;
+    group.doctors.sort((left, right) => Number(right.helping) - Number(left.helping) || right.value - left.value || left.customerName.localeCompare(right.customerName));
+    group.pharmacies = [...shops.values()]
+      .map(({ states, ...shop }): BrickPharmacy => ({
+        ...shop,
+        state: Object.values(shop.boxes).some((boxes) => boxes > 0) ? "bought" : states.has("no-code") ? "no-code" : states.has("waiting") ? "waiting" : "none",
+      }))
+      .sort((left, right) => BRICK_PHARMACY_ORDER[left.state] - BRICK_PHARMACY_ORDER[right.state] || left.name.localeCompare(right.name));
+    out.push(group);
+  }
+  return out.sort((left, right) => Number(right.closed) - Number(left.closed) || right.value - left.value || left.brickName.localeCompare(right.brickName));
+}
+
+/** The page's brick view: the month shown, the months that can be picked, and the bricks — or why there are none. */
+export type PotentialSalesBricks =
+  | { state: "shown"; month: string; months: string[]; bricks: BrickGroup[] }
+  | { state: "choose-rep" }
+  | { state: "not-closed" };
+
 // ── The page's address ─────────────────────────────────────────────────────────────────────────
 
-/** `office`: CNS only — on adds each pharmacy's Office share; off (the default) shows its own invoiced closing rows. */
-export type PotentialSalesQuery = { line: string | null; team: string | null; rep: string | null; half: SalesHalf | null; find: string; page: number; office: boolean };
+/**
+ * `office`: CNS only — on adds each pharmacy's Office share; off (the default) shows its own invoiced closing rows.
+ * `view`: customer by customer (the default) or brick by brick; `month` is the brick view's month and `brick` the brick open
+ * in it, so Back and a shared link both land on the same brick.
+ */
+export type PotentialSalesView = "customers" | "bricks";
+export type PotentialSalesQuery = { line: string | null; team: string | null; rep: string | null; half: SalesHalf | null; find: string; page: number; office: boolean; view: PotentialSalesView; month: string | null; brick: string | null };
 
 type RawParams = Record<string, string | string[] | undefined>;
 
@@ -554,6 +742,7 @@ export function readPotentialSalesQuery(params: RawParams): PotentialSalesQuery 
     return (Array.isArray(value) ? value[0] : value)?.trim().slice(0, 120) || null;
   };
   const half = one("half");
+  const month = one("month");
   const page = Number(one("page") ?? "1");
   return {
     line: one("line"),
@@ -563,6 +752,9 @@ export function readPotentialSalesQuery(params: RawParams): PotentialSalesQuery 
     find: (one("find") ?? "").slice(0, 80),
     page: Number.isInteger(page) && page > 0 ? page : 1,
     office: one("office") === "1",
+    view: one("view") === "bricks" ? "bricks" : "customers",
+    month: month && /^\d{4}-\d{2}$/.test(month) ? month : null,
+    brick: one("view") === "bricks" ? one("brick") : null,
   };
 }
 
@@ -570,6 +762,11 @@ export function potentialSalesQueryString(query: Partial<PotentialSalesQuery>): 
   const params = new URLSearchParams();
   for (const key of ["line", "team", "rep", "half", "find"] as const) if (query[key]) params.set(key, String(query[key]));
   if (query.office) params.set("office", "1");
+  if (query.view === "bricks") {
+    params.set("view", "bricks");
+    if (query.month) params.set("month", query.month);
+    if (query.brick) params.set("brick", query.brick);
+  }
   if (query.page && query.page > 1) params.set("page", String(query.page));
   const text = params.toString();
   return text ? `?${text}` : "";
@@ -595,6 +792,8 @@ export type PotentialSalesPage = {
   withoutCodes: number;
   /** The choice holds a line whose pharmacies can carry an Office share (CNS), so the switch is offered. */
   officeApplies: boolean;
+  /** The brick view, only when it is asked for. */
+  bricks: PotentialSalesBricks | null;
 };
 
 /** One page of the customers, the highest sales of the newest published month first. */
