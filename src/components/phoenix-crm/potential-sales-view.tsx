@@ -27,7 +27,7 @@ import {
   monthName,
   potentialSalesQueryString,
   shortMonthName,
-  type BrickDoctor,
+  type BrickCustomer,
   type BrickGroup,
   type BrickPharmacy,
   type BrickProduct,
@@ -313,7 +313,7 @@ function SummaryBlock({ page }: { page: PotentialSalesPage }) {
 // ── Brick by brick (owner, 17 Dec 2026) ────────────────────────────────────────────────────────
 //
 // A navigator, as he drew it from the EQMS Document Navigator: the area and its bricks down the left, and the brick he
-// opens on the right — its products against their target, the doctors that bring sales and the ones to work on, and the
+// opens on the right — its products against their target, the customers that bring sales and the ones to work on, and the
 // pharmacies that bought and the ones that did not. Every brick in the list carries one mark (his pick, "Navigator +
 // marks"): emerald every product at its target, orange some, rose none, slate not closed yet. One month at a time.
 // Phone: the list first; a brick opens on its own with Back to the list.
@@ -415,18 +415,18 @@ function SectionHead({ count, title, tone }: { count: number; title: string; ton
   );
 }
 
-function DoctorRows({ closed, doctors }: { closed: boolean; doctors: ReadonlyArray<BrickDoctor> }) {
-  const note = (doctor: BrickDoctor) => (!doctor.hasCode ? "No pharmacy with a code on file" : !doctor.helping && closed ? "Nothing bought this month" : null);
+function CustomerRows({ closed, customers }: { closed: boolean; customers: ReadonlyArray<BrickCustomer> }) {
+  const note = (customer: BrickCustomer) => (!customer.hasCode ? "No pharmacy with a code on file" : !customer.helping && closed ? "Nothing bought this month" : null);
   return (
     <>
       <CrmCardsOnPhone>
-        {doctors.map((doctor) => (
-          <div className="grid min-w-0 gap-2 px-4 py-3" key={doctor.customerId}>
+        {customers.map((customer) => (
+          <div className="grid min-w-0 gap-2 px-4 py-3" key={customer.customerId}>
             <div className="flex min-w-0 items-start justify-between gap-3">
-              <RowHead note={note(doctor)} title={doctor.customerName} />
-              <span className="shrink-0 text-xs font-black tabular-nums text-slate-700">{closed ? moneyText(doctor.value) : ""}</span>
+              <RowHead note={note(customer)} title={customer.customerName} />
+              <span className="shrink-0 text-xs font-black tabular-nums text-slate-700">{closed ? moneyText(customer.value) : ""}</span>
             </div>
-            {closed ? doctor.products.map((product) => <ProductLine key={product.family} product={product} />) : <NotClosed />}
+            {closed ? customer.products.map((product) => <ProductLine key={product.family} product={product} />) : <NotClosed />}
           </div>
         ))}
       </CrmCardsOnPhone>
@@ -439,15 +439,15 @@ function DoctorRows({ closed, doctors }: { closed: boolean; doctors: ReadonlyArr
           </tr>
         </thead>
         <tbody>
-          {doctors.map((doctor) => (
-            <tr key={doctor.customerId}>
+          {customers.map((customer) => (
+            <tr key={customer.customerId}>
               <th className={cn(crmTdClassName, "text-left")} scope="row">
-                <RowHead note={note(doctor)} title={doctor.customerName} />
+                <RowHead note={note(customer)} title={customer.customerName} />
               </th>
               <td className={crmTdClassName}>
-                {closed ? <span className="grid gap-2">{doctor.products.map((product) => <ProductLine key={product.family} product={product} />)}</span> : <NotClosed />}
+                {closed ? <span className="grid gap-2">{customer.products.map((product) => <ProductLine key={product.family} product={product} />)}</span> : <NotClosed />}
               </td>
-              <td className={cn(crmTdClassName, "text-right font-black tabular-nums text-slate-900")}>{closed ? moneyText(doctor.value) : ""}</td>
+              <td className={cn(crmTdClassName, "text-right font-black tabular-nums text-slate-900")}>{closed ? moneyText(customer.value) : ""}</td>
             </tr>
           ))}
         </tbody>
@@ -469,7 +469,7 @@ function PharmacyRows({ pharmacies }: { pharmacies: ReadonlyArray<BrickPharmacy>
       .filter(([, boxes]) => boxes > 0)
       .map(([family, boxes]) => `${boxesText(boxes)} ${family}`)
       .join(" · ");
-  const note = (pharmacy: BrickPharmacy) => `Linked to ${plural(pharmacy.doctors, "customer", "customers")} of this brick`;
+  const note = (pharmacy: BrickPharmacy) => `Linked to ${plural(pharmacy.customers, "customer", "customers")} of this brick`;
   return (
     <>
       <CrmCardsOnPhone>
@@ -505,8 +505,8 @@ function PharmacyRows({ pharmacies }: { pharmacies: ReadonlyArray<BrickPharmacy>
 }
 
 function BrickDetail({ brick, month }: { brick: BrickGroup; month: string }) {
-  const helping = brick.doctors.filter((doctor) => doctor.helping);
-  const toWork = brick.doctors.filter((doctor) => !doctor.helping);
+  const helping = brick.customers.filter((customer) => customer.helping);
+  const toWork = brick.customers.filter((customer) => !customer.helping);
   const bought = brick.pharmacies.filter((pharmacy) => pharmacy.state === "bought");
   const notBought = brick.pharmacies.filter((pharmacy) => pharmacy.state === "none");
   const noCode = brick.pharmacies.filter((pharmacy) => pharmacy.state === "no-code" || pharmacy.state === "waiting");
@@ -542,13 +542,13 @@ function BrickDetail({ brick, month }: { brick: BrickGroup; month: string }) {
       {helping.length > 0 ? (
         <>
           <SectionHead count={helping.length} title="Customers bringing sales" tone="good" />
-          <DoctorRows closed={brick.closed} doctors={helping} />
+          <CustomerRows closed={brick.closed} customers={helping} />
         </>
       ) : null}
       {toWork.length > 0 ? (
         <>
           <SectionHead count={toWork.length} title={brick.closed ? "Customers to work on" : "Customers"} tone={brick.closed ? "work" : "plain"} />
-          <DoctorRows closed={brick.closed} doctors={toWork} />
+          <CustomerRows closed={brick.closed} customers={toWork} />
         </>
       ) : null}
       {bought.length > 0 ? (

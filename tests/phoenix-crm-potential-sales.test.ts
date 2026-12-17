@@ -143,7 +143,7 @@ function thePharmacyStates() {
   );
   const state = (key: string) => result.pharmacies.find((pharmacy) => pharmacy.name === `Pharmacy ${key}`)?.months["2026-07"].state;
   assert.equal(state("bought"), "bought");
-  assert.equal(state("other"), "other", "bought only products the doctor has no potential of");
+  assert.equal(state("other"), "other", "bought only products the customer has no potential of");
   assert.equal(state("none"), "none");
   assert.equal(state("nocode"), "no-code", "a pharmacy with no code is never 'did not buy'");
   assert.equal(state("waiting"), "waiting");
@@ -210,8 +210,8 @@ function theOfficeShare() {
 }
 
 function theBricks() {
-  // His words (17 Dec 2026): every rep sees his area grouped by bricks, the doctors under each with their potential and
-  // their achievement, so he knows whether a brick gains him or loses him, and which doctors and pharmacies help.
+  // His words (17 Dec 2026): every rep sees his area grouped by bricks, the customers under each with their potential and
+  // their achievement, so he knows whether a brick gains him or loses him, and which customers and pharmacies help.
   const seatSales = new Map([["SEAT-REP-1|2026-07", { value: 10_000, areas: new Set(["D16"]) }]]);
   const smouha = { brickId: "BR-1", brickName: "Smouha" };
   const sporting = { brickId: "BR-2", brickName: "Sporting" };
@@ -236,7 +236,7 @@ function theBricks() {
   const bricks = groupByBrick(customers, "2026-07", seatSales);
   const brick = (name: string) => bricks.find((entry) => entry.brickName === name);
 
-  // A brick's target of a product is its doctors' prescriptions of it; boxes never cross products.
+  // A brick's target of a product is its customers' prescriptions of it; boxes never cross products.
   const one = brick("Smouha");
   assert.deepEqual(
     one?.products.map((product) => [product.family, product.target, product.boxes]),
@@ -246,31 +246,31 @@ function theBricks() {
     ],
   );
   assert.equal(one?.standing, "at-target", "every product at its target");
-  assert.equal(one?.value, 1_300, "the value its doctors brought in the rep's own areas");
+  assert.equal(one?.value, 1_300, "the value its customers brought in the rep's own areas");
   assert.equal(one?.share, 13, "as a share of the rep's month");
   assert.equal(bricks[0].brickName, "Smouha", "the brick bringing the most comes first");
 
   assert.equal(brick("Sporting")?.standing, "below", "1 box of 5 is below target");
-  assert.equal(brick(BRICK_NOT_KNOWN)?.doctors.length, 1, "a customer with no brick is kept, under its own heading");
+  assert.equal(brick(BRICK_NOT_KNOWN)?.customers.length, 1, "a customer with no brick is kept, under its own heading");
 
-  // Doctors who bring sales first, then the ones to work on.
-  assert.deepEqual(one?.doctors.map((doctor) => [doctor.customerId, doctor.helping]), [
+  // Customers who bring sales first, then the ones to work on.
+  assert.deepEqual(one?.customers.map((customer) => [customer.customerId, customer.helping]), [
     ["a", true],
     ["b", true],
   ]);
-  const sportingDoctor = brick("Sporting")?.doctors[0];
+  const sportingDoctor = brick("Sporting")?.customers[0];
   assert.equal(sportingDoctor?.products[0].percent, 20);
 
-  // Pharmacies: their boxes for THIS brick's doctors, split by prescriptions; bought, then did not, then no code.
+  // Pharmacies: their boxes for THIS brick's customers, split by prescriptions; bought, then did not, then no code.
   assert.deepEqual(
-    one?.pharmacies.map((pharmacy) => [pharmacy.name, pharmacy.state, pharmacy.doctors]),
+    one?.pharmacies.map((pharmacy) => [pharmacy.name, pharmacy.state, pharmacy.customers]),
     [
       ["Pharmacy shared", "bought", 2],
       ["Pharmacy idle", "none", 1],
       ["Pharmacy nocode", "no-code", 1],
     ],
   );
-  assert.equal(one?.pharmacies[0].boxes.Saginkgo, 8, "a shop shared by two of the brick's doctors is counted whole, once");
+  assert.equal(one?.pharmacies[0].boxes.Saginkgo, 8, "a shop shared by two of the brick's customers is counted whole, once");
 
   // Part of the way: one product at target, one not.
   const part = groupByBrick(build([customer("x", { Saginkgo: 2, Royafloxacin: 10 }, smouha)], [link("x", "p", [["IS", "1"]])], [row("IS", "1", "SG001", 2, 200), row("IS", "1", "RF001", 1, 100)]), "2026-07", new Map());
