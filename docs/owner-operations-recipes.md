@@ -898,6 +898,20 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 - First done 15 Dec 2026 for Ahmed Farag (`SEAT-AIF-REP-D14`): إسماعيل الوكيل,
   customer `a8268db6-3975-4a31-b682-c2bc40d9aa57`, place `62ac6097-905b-45bc-950e-fadfa2b69169`, brick باسيون.
 
+### Move a doctor's saved place to a new map link ("this is his location", a rep's corrected pin)
+
+- **Run:** `owner-ops.ts move-crm-place --customer <customer id> --lat <latitude> --lng <longitude> --reason "<why>"`.
+  Dry run first, then the same line with `--apply`.
+- **What it calls:** `movePlace` in `src/lib/phoenix-crm/server/place-move.ts`, the place-move screen's own. The address,
+  brick and area are read again from the point, every visit is measured again, and a `place_moved` event keeps the point
+  before and after. So a wrong move is undone by moving him back.
+- **The point:** open the link and take the marker (`!3d<lat>!4d<lon>`), never the map's centre (`@lat,lon`).
+- **Check first:** the dry run's brick and area against where the rep says the clinic is, and the rep's other doctors
+  near it. A far brick is a question for the rep, not a move.
+- **Refused:** a customer with no active place or more than one, and one seated in a building.
+- **No note is sent.** The rep must be told, because his visits are now held to 300 m of the new point.
+- First done 17 Dec 2026 for Ahmed Farag: إسماعيل الوكيل, from باسيون to الدلجمون, 14.9 km.
+
 ### Approve a rejected validation after all ("Approve it after all", "accept its validation")
 
 - **Run:** `owner-ops.ts restore-crm-validation --review <validation review id> [--name "<corrected name>"]`.

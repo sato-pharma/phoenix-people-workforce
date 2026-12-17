@@ -12,7 +12,7 @@
 // refused rather than "last one wins".
 // ---------------------------------------------------------------------------
 
-export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "approve-crm-validation", "approve-crm-building", "crm-building-no-timetable", "support-reply", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager", "make-film", "film-file", "finish-crm-proof"] as const;
+export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "approve-crm-validation", "approve-crm-building", "crm-building-no-timetable", "support-reply", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "move-crm-place", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager", "make-film", "film-file", "finish-crm-proof"] as const;
 export type OwnerOpsJob = (typeof OWNER_OPS_JOBS)[number];
 
 /** Every flag the runner knows, for refuseUnknownFlags. */
@@ -88,6 +88,7 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "approve-crm-full-name": ["--customer"],
   "refuse-crm-full-name": ["--customer"],
   "rename-crm-customer": ["--customer", "--name"],
+  "move-crm-place": ["--customer", "--lat", "--lng", "--reason"],
   "crm-photo-watch": ["--customer", "--photo"],
   "crm-photo-apply": ["--customer"],
   "replace-venue-codes": ["--pharmacy", "--codes"],
@@ -161,6 +162,7 @@ export type OwnerOpsPlan =
   | { job: "approve-crm-full-name"; apply: boolean; customerId: string }
   | { job: "refuse-crm-full-name"; apply: boolean; customerId: string }
   | { job: "rename-crm-customer"; apply: boolean; customerId: string; name: string }
+  | { job: "move-crm-place"; apply: boolean; customerId: string; latitude: number; longitude: number; reason: string }
   | { job: "crm-photo-watch"; apply: boolean; customerId: string; photoPath: string }
   | { job: "crm-photo-apply"; apply: boolean; customerId: string }
   | { job: "replace-venue-codes"; apply: boolean; pharmacyId: string; codes: Array<{ distributorCode: string; customerCode: string }> };
@@ -429,6 +431,11 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       the list keeps the old and the new name. A PM doctor's name must pass the rep's own name rule
       (no title, no place word); a second customer of the same name on the list is refused. A dropped
       customer and one with a full name still held are refused. One customer a run. No note is sent.
+  move-crm-place --customer <customer id> --lat <latitude> --lng <longitude> --reason "<why, 10 to 500 characters>"
+      The place-move screen's own move to coordinates from a map (movePlace): the customer's one active
+      place goes to the point, its address, brick and area are read again from it, every visit to him is
+      measured again, and the list keeps the point before and after. A customer with no active place, or
+      more than one, is refused, and so is one seated in a building. No note is sent.
   crm-photo-watch --customer <customer id> --photo <the rep's own place photo path>
       The Super Admin's "Validate with my photo", step 1 (armAdminPhotoValidation): the photo is a place
       photo the territory's own rep took in the app (a refused capture leaves it in storage), and the
@@ -539,6 +546,23 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     if (typeof name !== "string") return { ok: false, ...name };
     if (name.length < 3 || name.length > 120) return { ok: false, error: "--name must be 3 to 120 characters: the customer's whole name" };
     return { ok: true, plan: { job, apply, customerId: customer.toLowerCase(), name } };
+  }
+
+  if (job === "move-crm-place") {
+    const customer = need("--customer");
+    if (typeof customer !== "string") return { ok: false, ...customer };
+    if (!UUID.test(customer)) return { ok: false, error: `--customer must be a customer id (a uuid), got "${customer}"` };
+    const lat = need("--lat");
+    if (typeof lat !== "string") return { ok: false, ...lat };
+    const lng = need("--lng");
+    if (typeof lng !== "string") return { ok: false, ...lng };
+    const latitude = Number(lat);
+    const longitude = Number(lng);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return { ok: false, error: `--lat and --lng must be numbers, got "${lat}" and "${lng}"` };
+    const reason = need("--reason");
+    if (typeof reason !== "string") return { ok: false, ...reason };
+    if (reason.length < 10 || reason.length > 500) return { ok: false, error: "--reason must be 10 to 500 characters: why the place is moved" };
+    return { ok: true, plan: { job, apply, customerId: customer.toLowerCase(), latitude, longitude, reason } };
   }
 
   if (job === "approve-crm-validation") {
