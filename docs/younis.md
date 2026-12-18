@@ -35,13 +35,17 @@ The account behind the Younis pop-up and team rules in `.claude/rules/crm-field-
   Excel every tab is made, and the tab in the Excel is named with the name of the rep … So every rep has a page …
   he can select all team, single select, or multiple select, and export." Then: "national sales managers and
   regional managers and marketing … will have region tabs. Based on the region they will choose, they will have
-  then the areas."
-- A region here is the line's own region (`regionName` on the rep seat — "Upper Egypt 2", "Alex-BHR"), so it is
-  the District Manager's team: measured on production, 9 regions, 1 to 3 reps an area, at most 14 reps a region.
+  then the areas." Then: "make a line filter based on the chosen line. Cascadingly, you will show the regions of the
+  line chosen."
+- A wider viewer walks LINE → REGION → AREA → REP. The region name (`regionName` on the rep seat — "Delta (1)",
+  "Alex-BHR") is shared by the lines: measured on production 18 Dec, Delta (1) holds 15 reps — 5 Anti Infective,
+  5 Pedia and the rest CNS — so the line comes first, and the regions, their counts and the Excel picker are the
+  chosen line's only. Three lines, 86 rep seats (Anti Infective 29, CNS 30, Pedia 27).
 - The tabs are plain links; the page and the export route look every territory up in the viewer's own list again.
-  A District Manager (`flatTeam`) never gets the area step. A level with one choice is not drawn, so a Regional
-  Manager of one region starts at the areas.
-- The Excel picker offers the chosen region's reps, area by area: all, an area, or any reps. `?seats=a,b,c` on the
+  A District Manager (`flatTeam`) never gets the line or area step. A level with one choice is not drawn, so a
+  viewer of one line starts at the regions and a Regional Manager of one region starts at the areas. A chosen rep
+  decides his own line, region and area.
+- The Excel picker offers the chosen line's reps of the chosen region, area by area: all, an area, or any reps. `?seats=a,b,c` on the
   export route; one rep keeps his own file name, several are "Younis - <area or region> - N reps - <month>.xlsx".
 - Each sheet is the very sheet that rep's own file holds. ExcelJS writes sheet N's notes to `vmlDrawingN.vml`, so
   `sizeNoteBoxes` sizes each sheet's boxes from its own map, keyed by the sheet's id.

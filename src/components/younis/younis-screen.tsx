@@ -60,8 +60,8 @@ export async function YounisScreen({ access, basePath, params }: { access: Field
   const today = cairoTodayIso();
   const raw = { month: first(params.month) || today.slice(0, 7), seat: first(params.seat) };
   const territories = await loadYounisTerritories(access);
-  // A District Manager's tabs are his team; everyone wider walks region → area → rep (owner, 18 Dec 2026).
-  const tabs = younisTeamTabs(territories, { area: first(params.area), region: first(params.region), seat: raw.seat }, { flatTeam: access.role === "District Manager" });
+  // A District Manager's tabs are his team; everyone wider walks line → region → area → rep (owner, 18 Dec 2026).
+  const tabs = younisTeamTabs(territories, { area: first(params.area), line: first(params.line), region: first(params.region), seat: raw.seat }, { flatTeam: access.role === "District Manager" });
   const teamLines = new Set(tabs.team.map((entry) => entry.lineName ?? "")).size > 1;
 
   let report: YounisReport | null = null;
@@ -92,7 +92,7 @@ export async function YounisScreen({ access, basePath, params }: { access: Field
             maxReps={YOUNIS_TEAM_MAX}
             month={raw.month}
             reps={tabs.team.map((entry) => ({ area: entry.area, label: younisRepTabLabel(entry, teamLines), seatId: entry.seatId }))}
-            teamLabel={tabs.region || "your team"}
+            teamLabel={[tabs.line, tabs.region].filter(Boolean).join(" · ") || "your team"}
           />
         </div>
       </section>
