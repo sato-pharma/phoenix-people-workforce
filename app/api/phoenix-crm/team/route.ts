@@ -21,8 +21,11 @@ export async function GET(request: Request) {
     //    plans three times, the team once), each after its 15 seconds. The viewer and the read are repeated once on a
     //    timeout only, never on a database answer (src/lib/phoenix-crm/read-retry.ts). A second timeout still answers
     //    the error, and the tab still shows it with its Retry.
-    const test = searchOf(request).get("test");
-    const team = await retryReadOnceOnTimeout(async () => loadTeamView(await resolvePhoenixCrmViewer(access), { test }));
+    // The call itself stays word for word the page's own first read (tests/phoenix-crm-first-read.test.ts).
+    const team = await retryReadOnceOnTimeout(async () => {
+      const viewer = await resolvePhoenixCrmViewer(access);
+      return loadTeamView(viewer, { test: searchOf(request).get("test") });
+    });
     return NextResponse.json({ team, success: true });
   } catch (error) {
     return phoenixCrmFailure(error, "Could not load your team.");

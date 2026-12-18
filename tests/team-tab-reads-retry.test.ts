@@ -31,7 +31,9 @@ export async function runTeamTabReadsRetryTests(): Promise<void> {
     const route = source(path);
     const get = route.slice(route.indexOf("export async function GET("), route.indexOf("export async function POST(") === -1 ? undefined : route.indexOf("export async function POST("));
     assert.ok(route.includes('import { retryReadOnceOnTimeout } from "@/lib/phoenix-crm/read-retry";'), `${path}: uses the shared one-more-try rule`);
-    const retried = new RegExp(`retryReadOnceOnTimeout\\(async \\(\\) =>\\s*${loader}\\(await resolvePhoenixCrmViewer\\(access\\),`);
+    const retried = new RegExp(
+      `retryReadOnceOnTimeout\\(async \\(\\) => \\{\\s*const viewer = await resolvePhoenixCrmViewer\\(access\\);\\s*return ${loader}\\(viewer, `,
+    );
     assert.match(get, retried, `HEADLINE: ${path}: the viewer and ${loader} are tried once more on a timeout`);
     assert.equal((get.match(new RegExp(`\\b${loader}\\(`, "g")) ?? []).length, 1, `${path}: and read nowhere outside the retry`);
     assert.ok(

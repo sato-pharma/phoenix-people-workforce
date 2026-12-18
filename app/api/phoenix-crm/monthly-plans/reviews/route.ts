@@ -27,9 +27,10 @@ export async function GET(request: Request) {
     //    timeout only, never on a database answer (src/lib/phoenix-crm/read-retry.ts). A second timeout still answers
     //    the error, and the tab still shows it with its Retry.
     const search = searchOf(request);
-    const reviews = await retryReadOnceOnTimeout(async () =>
-      loadMonthlyPlanReviews(await resolvePhoenixCrmViewer(access), { test: search.get("test"), month: search.get("month") }),
-    );
+    const reviews = await retryReadOnceOnTimeout(async () => {
+      const viewer = await resolvePhoenixCrmViewer(access);
+      return loadMonthlyPlanReviews(viewer, { test: search.get("test"), month: search.get("month") });
+    });
     return NextResponse.json({ reviews, success: true });
   } catch (error) {
     return phoenixCrmFailure(error, "Could not load the monthly plans.");
