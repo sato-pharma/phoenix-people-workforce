@@ -8,6 +8,7 @@ import { alarmGlowRef } from "@/components/layout/alarm-glow";
 import type { InAppNotificationView, InAppNotificationsPanelProps } from "@/components/layout/in-app-notifications-panel";
 import { preloadPanel, preloadWhenIdle, TopbarPanelLoadFailed, TopbarPanelLoading } from "@/components/layout/lazy-topbar-panel";
 import { cn } from "@/lib/utils";
+import { settleBellPulse } from "@/lib/notifications/bell-pulse-settle";
 import { subscribePulseNotices } from "@/lib/session-pulse-store";
 import { HEADER_PANEL_MAX_HEIGHT, placeAnchoredPanel, type PanelPlacement } from "@/lib/navigation/panel-position";
 import { useDismissOnOutsideInteraction } from "@/hooks/use-dismiss-on-outside-interaction";
@@ -119,13 +120,18 @@ export function InAppNotificationsBell({
     // 23 Oct 2026). The pulse asks for the list when it is at least a minute old, skips a hidden tab,
     // and refetches a tab shown again unless it fetched moments ago — the rules this effect used to
     // hold itself. loadNotifications below stays for the refresh and try-again buttons.
+    // A failed poll keeps the list already shown (settleBellPulse: one slow read on 8 and 15 Dec emptied the
+    // bell and its badge until the next good poll); only a failure before any list has arrived shows the error.
     let active = true;
+    let hasShownList = false;
     const unsubscribe = subscribePulseNotices((notices) => {
       if (!active) return;
-      if (Array.isArray(notices.data)) {
+      const outcome = settleBellPulse<InAppNotificationView>(hasShownList, notices);
+      if (outcome.kind === "list") {
+        hasShownList = true;
         setError(null);
-        setNotifications(notices.data as InAppNotificationView[]);
-      } else {
+        setNotifications(outcome.data);
+      } else if (outcome.kind === "error") {
         setError("We couldn't load your notifications.");
         setNotifications([]);
       }
