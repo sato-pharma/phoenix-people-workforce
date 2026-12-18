@@ -258,3 +258,26 @@ export function RepTodayPlanPanel({ plan }: { plan: RepTodayPlan | null }) {
     </section>
   );
 }
+
+/**
+ * 🔴 HIS DAY COULD NOT BE READ — SAY SO, NEVER VANISH (owner, 18 Dec 2026: "Fix the Today panel").
+ * When the database did not answer (after one more try on a timeout, `loadRepTodayPlan`), the panel
+ * used to disappear without a word: 24 times between 8 and 16 Dec a rep opened his landing and saw no
+ * day, with nothing telling him it was a passing fault or that a reload would bring it back. The same
+ * chrome as the panel, so the column keeps its place, and one plain sentence of what to do.
+ */
+export function RepTodayUnreadNote() {
+  return (
+    <section className={`min-w-0 border border-slate-200 bg-white ${adminSoftDepthClassName}`} data-rep-day-unread="">
+      <header className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2">
+        <h2 className="text-phx-xs font-bold uppercase tracking-[0.09em] text-slate-600">Your day</h2>
+      </header>
+      <p className="flex min-w-0 items-stretch gap-3 px-3 py-3" role="status">
+        <span aria-hidden="true" className="w-1 shrink-0 self-stretch bg-amber-400" />
+        <span className="min-w-0 break-words text-phx-sm font-semibold text-slate-700">
+          Your day&apos;s plan could not be read just now. Reload the page in a minute to see it.
+        </span>
+      </p>
+    </section>
+  );
+}

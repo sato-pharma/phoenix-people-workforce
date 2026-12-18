@@ -2,6 +2,7 @@ import { isForbiddenError } from "@/lib/auth/server";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { canAccess } from "@/lib/auth/permissions";
 import { logError } from "@/lib/observability/log";
+import { settleRepTodayRead, type RepTodayUnread } from "@/lib/phoenix-crm/rep-today-read";
 import { resolvePhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { loadPhoenixCrmToday } from "@/lib/phoenix-crm/server/today";
 import { addressWithoutTheBrick, alsoTodayParts, stopWhereParts, todayByBrick } from "@/lib/phoenix-crm/today-rules";
@@ -24,8 +25,15 @@ import { hasOpenRouteServiceKey } from "@/lib/routing/openrouteservice";
  * still waiting on someone shows nothing here either.
  *
  * It NEVER throws onto the landing page. A rep whose line is closed, whose permission is missing, or
- * whose read fails gets `null` and the panel renders nothing — a landing page that fails to paint
- * because one panel could not load is worse than a landing page missing one panel.
+ * who has no approved day gets `null` and the panel renders nothing — a landing page that fails to
+ * paint because one panel could not load is worse than a landing page missing one panel.
+ *
+ * 🔴 A READ THAT FAILED IS SAID, NEVER A PANEL THAT VANISHES (owner, 18 Dec 2026: "Fix the Today panel").
+ *    Between 8 and 16 Dec the panel disappeared 24 times, in four bursts of database timeouts, and a rep
+ *    who opened his landing saw no day at all, with nothing telling him why or to reload. A read that
+ *    TIMES OUT is now tried once more, and one that still fails answers `REP_TODAY_UNREAD`, which the
+ *    panel draws as a note (`settleRepTodayRead`, `src/lib/phoenix-crm/rep-today-read.ts`). "No approved
+ *    day" stays `null` and draws nothing, as he asked.
  */
 
 export type RepTodayStop = {
@@ -142,74 +150,78 @@ function cairoDayLabel(date: string): string {
   });
 }
 
-export async function loadRepTodayPlan(access: AccessContext): Promise<RepTodayPlan | null> {
-  try {
-    if (!(await canAccess(access, "phoenix_crm", "read"))) return null;
-    const viewer = await resolvePhoenixCrmViewer(access);
-    // HIS OWN territory only. This is his landing page, not a manager's board: a District Manager
-    // reads his team on the Team module, and putting someone else's day here would be a different
-    // panel with different rules.
-    const [own] = viewer.ownTerritories;
-    if (!own) return null;
+export type { RepTodayUnread } from "@/lib/phoenix-crm/rep-today-read";
 
-    const view = await loadPhoenixCrmToday(viewer, { seatId: own.seatId, test: null });
-    if (view.stops.length === 0) return null;
-
-    const groups = todayByBrick(view.stops);
-    const bricks: RepTodayBrick[] = groups.map((group) => ({
-      key: group.key,
-      label: group.label,
-      stops: group.rows.map((stop) => ({
-        customerId: stop.customerId,
-        name: stop.name,
-        listType: stop.listType,
-        // `grade` is optional on a stop (one built before the Next-up card read it), so a missing one
-        // is "no grade" here, and the row says so rather than leaving a gap.
-        grade: stop.grade ?? null,
-        speciality: stop.speciality,
-        // 🔴 NEITHER THE BRICK NOR THE AREA GOES ON A ROW (owner, 2026-09-30, looking at it: "you
-        // don't have to write Menoufia, because she already knows this is her area — and the Bagour
-        // is duplicated"). Both are constant for the whole panel: the area is HIS OWN territory, and
-        // the brick is either a heading or the header's word on a single-brick day. On the row they
-        // printed "باجور · Menoufia 2" sixteen times down a narrow column. What is left is what he
-        // asked for that morning and nothing else — the place, and the hours.
-        where: stopWhereParts(
-          {
-            ...stop,
-            reference: stop.reference
-              ? { ...stop.reference, address: addressWithoutTheBrick(stop.reference.address, stop.brick), area: null }
-              : stop.reference,
-          },
-          null,
-        ),
-        directionsUrl: stop.directionsUrl ?? null,
-        done: stop.done,
-      })),
-    }));
-
-    return {
-      date: view.date,
-      dateLabel: cairoDayLabel(view.date),
-      // The stop's OWN brick, not the group's label: `clusterByBrick` labels a group "Brick <name>"
-      // for a heading row, and the header read "WED 30 SEPT · BRICK باجور".
-      soleBrick: groups.length === 1 ? (view.stops[0]?.brick ?? null) : null,
-      territory: view.territory.name,
-      bricks,
-      amDone: view.counts.doneAm,
-      amPlanned: view.counts.plannedAm,
-      pmDone: view.counts.donePm,
-      pmPlanned: view.counts.plannedPm,
-      pharmaciesDone: view.counts.donePharmacies,
-      alsoParts: alsoTodayParts(view.counts),
-      canAdd: view.canAdd,
-      weekParts: weekProgressParts(view.week),
-      bestOrderAvailable: hasOpenRouteServiceKey(),
-    };
-  } catch (error) {
+export async function loadRepTodayPlan(access: AccessContext): Promise<RepTodayPlan | RepTodayUnread | null> {
+  return settleRepTodayRead(() => readRepTodayPlan(access), {
     // A closed line and a missing permission are ordinary answers here, not failures to report.
-    if (!isForbiddenError(error)) {
+    isOrdinary: isForbiddenError,
+    onFailure: (error) => {
       logError("Rep landing: today's plan could not be read", { error, labels: { event: "rep_today_plan_failed" } });
-    }
-    return null;
-  }
+    },
+  });
+}
+
+async function readRepTodayPlan(access: AccessContext): Promise<RepTodayPlan | null> {
+  if (!(await canAccess(access, "phoenix_crm", "read"))) return null;
+  const viewer = await resolvePhoenixCrmViewer(access);
+  // HIS OWN territory only. This is his landing page, not a manager's board: a District Manager
+  // reads his team on the Team module, and putting someone else's day here would be a different
+  // panel with different rules.
+  const [own] = viewer.ownTerritories;
+  if (!own) return null;
+
+  const view = await loadPhoenixCrmToday(viewer, { seatId: own.seatId, test: null });
+  if (view.stops.length === 0) return null;
+
+  const groups = todayByBrick(view.stops);
+  const bricks: RepTodayBrick[] = groups.map((group) => ({
+    key: group.key,
+    label: group.label,
+    stops: group.rows.map((stop) => ({
+      customerId: stop.customerId,
+      name: stop.name,
+      listType: stop.listType,
+      // `grade` is optional on a stop (one built before the Next-up card read it), so a missing one
+      // is "no grade" here, and the row says so rather than leaving a gap.
+      grade: stop.grade ?? null,
+      speciality: stop.speciality,
+      // 🔴 NEITHER THE BRICK NOR THE AREA GOES ON A ROW (owner, 2026-09-30, looking at it: "you
+      // don't have to write Menoufia, because she already knows this is her area — and the Bagour
+      // is duplicated"). Both are constant for the whole panel: the area is HIS OWN territory, and
+      // the brick is either a heading or the header's word on a single-brick day. On the row they
+      // printed "باجور · Menoufia 2" sixteen times down a narrow column. What is left is what he
+      // asked for that morning and nothing else — the place, and the hours.
+      where: stopWhereParts(
+        {
+          ...stop,
+          reference: stop.reference
+            ? { ...stop.reference, address: addressWithoutTheBrick(stop.reference.address, stop.brick), area: null }
+            : stop.reference,
+        },
+        null,
+      ),
+      directionsUrl: stop.directionsUrl ?? null,
+      done: stop.done,
+    })),
+  }));
+
+  return {
+    date: view.date,
+    dateLabel: cairoDayLabel(view.date),
+    // The stop's OWN brick, not the group's label: `clusterByBrick` labels a group "Brick <name>"
+    // for a heading row, and the header read "WED 30 SEPT · BRICK باجور".
+    soleBrick: groups.length === 1 ? (view.stops[0]?.brick ?? null) : null,
+    territory: view.territory.name,
+    bricks,
+    amDone: view.counts.doneAm,
+    amPlanned: view.counts.plannedAm,
+    pmDone: view.counts.donePm,
+    pmPlanned: view.counts.plannedPm,
+    pharmaciesDone: view.counts.donePharmacies,
+    alsoParts: alsoTodayParts(view.counts),
+    canAdd: view.canAdd,
+    weekParts: weekProgressParts(view.week),
+    bestOrderAvailable: hasOpenRouteServiceKey(),
+  };
 }
