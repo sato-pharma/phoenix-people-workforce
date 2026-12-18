@@ -81,7 +81,7 @@ export async function runReadTimeoutRetryTests(): Promise<void> {
   );
   assert.deepEqual(recovered, [sighting], "HEADLINE: the distributor-codes read lost on 17 Dec no longer drops the shops from the list");
   assert.equal(reads, 2, "the whole chain is read again, once");
-  assert.deepEqual(failures, [], "a read saved by its second try is not logged as a failure");
+  assert.equal(failures.length, 0, "a read saved by its second try is not logged as a failure");
 
   reads = 0;
   const lost = await readSheetShopSightingsInBox(
