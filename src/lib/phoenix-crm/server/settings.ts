@@ -12,6 +12,7 @@
  */
 
 import { ApiError, validationError } from "@/lib/http/api-errors";
+import { logWarning } from "@/lib/observability/log";
 import type { RamadanRange } from "@/lib/phoenix-crm/calendar";
 import { isIsoDay } from "@/lib/phoenix-crm/calendar";
 import { throwIfError } from "@/lib/phoenix-crm/server/db";
@@ -45,13 +46,50 @@ function readTargets(raw: unknown): PhoenixCrmSettings["gradeTargets"] {
 
 const CONFIG_TTL_MS = 30_000;
 
+/**
+ * 🔴 A SETTINGS READ THAT FAILS ANSWERS WITH THE LAST ONE THAT WORKED (owner, 18 Dec 2026: "Keep the CRM settings").
+ *
+ * Every Phoenix CRM request waits on this ONE shared read. On 16 Dec at 16:30 Cairo it stalled, and every request
+ * waiting on it failed within the same second: a plan save, a potential save and a pharmacy link, each before it had
+ * written anything. These rows change a few times a year, so the copy that answered a moment ago is still the truth.
+ *
+ *   - a failed read gives back the last settings that were read, up to LAST_GOOD_MAX_AGE_MS old, and asks the
+ *     database again after LAST_GOOD_RETRY_MS, never on every request while it is struggling;
+ *   - with no such copy, or one too old, the failure stands, as before;
+ *   - a SAVE of the settings forgets that copy too (`forgetPhoenixCrmConfig`), and a read begun before the save never
+ *     becomes it, so a changed cap or opening date still holds from the very next save, never the old value.
+ */
+const LAST_GOOD_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+const LAST_GOOD_RETRY_MS = 5_000;
+
 let held: { config: Promise<PhoenixCrmConfig>; readAt: number } | null = null;
+let lastGood: { config: PhoenixCrmConfig; readAt: number } | null = null;
+// Moves on every settings save, so an answer to a read that began before the save is never kept as the last good.
+let generation = 0;
 
 export async function loadPhoenixCrmConfig(): Promise<PhoenixCrmConfig> {
   const now = Date.now();
   let entry = held;
   if (!entry || now - entry.readAt >= CONFIG_TTL_MS) {
-    const fresh = { config: readPhoenixCrmConfig(), readAt: now };
+    const startedIn = generation;
+    const fresh: { config: Promise<PhoenixCrmConfig>; readAt: number } = { config: Promise.resolve(null as never), readAt: now };
+    fresh.config = readPhoenixCrmConfig().then(
+      (config) => {
+        if (startedIn === generation) lastGood = { config, readAt: Date.now() };
+        return config;
+      },
+      (error: unknown) => {
+        const kept = lastGood;
+        if (!kept || startedIn !== generation || Date.now() - kept.readAt > LAST_GOOD_MAX_AGE_MS) throw error;
+        // Held a few seconds only, so the database is asked again soon, not on every request.
+        fresh.readAt = Date.now() - CONFIG_TTL_MS + LAST_GOOD_RETRY_MS;
+        logWarning("Phoenix CRM settings read failed; the last good settings answered", {
+          error,
+          labels: { event: "phoenix_crm_settings_last_good", age_seconds: Math.round((Date.now() - kept.readAt) / 1000) },
+        });
+        return kept.config;
+      },
+    );
     entry = fresh;
     held = fresh;
     // A failed read is never kept: the next request asks the database again.
@@ -63,9 +101,11 @@ export async function loadPhoenixCrmConfig(): Promise<PhoenixCrmConfig> {
   return structuredClone(await entry.config);
 }
 
-/** The Super Admin changed a setting, a line's opening day or a Ramadan: the next read is fresh. */
+/** The Super Admin changed a setting, a line's opening day or a Ramadan: the next read is fresh, and no older copy answers for it. */
 export function forgetPhoenixCrmConfig(): void {
   held = null;
+  lastGood = null;
+  generation += 1;
 }
 
 async function readPhoenixCrmConfig(): Promise<PhoenixCrmConfig> {
