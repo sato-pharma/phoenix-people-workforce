@@ -99,7 +99,7 @@ import {
   type DailyCaps,
   type PlannedActivity,
 } from "@/lib/phoenix-crm/plan-week-draft";
-import { FULL_NAME_NEEDED_TAG } from "@/lib/phoenix-crm/pm-name-rules";
+import { FULL_NAME_NEEDED_TAG } from "@/lib/phoenix-crm/full-name-words";
 import type { PlannerCustomer } from "@/lib/phoenix-crm/suggestions";
 import { PHOENIX_CRM_WEEKDAY_NAMES, weekTimingsText } from "@/lib/phoenix-crm/timings";
 import type { PhoenixCrmDoctorListType, PhoenixCrmGrade } from "@/lib/phoenix-crm/types";

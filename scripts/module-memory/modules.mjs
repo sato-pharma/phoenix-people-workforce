@@ -1019,8 +1019,8 @@ export const MODULES = [
   // glob it had, so a List file loads the PAIR.
   {
     id: "phoenix-crm-list-speed",
-    title: "How fast the Phoenix CRM List and Team tabs open",
-    scope: "How fast the Phoenix CRM List and Team tabs open on a weak signal: what each tab downloads first, and the screens a tap opens, which follow through list-flow-screens.ts and team-flow-screens.ts.",
+    title: "How fast the Phoenix CRM List, Team and Plan tabs open",
+    scope: "How fast the Phoenix CRM List, Team and Plan tabs open on a weak signal: what each tab downloads first, the screens a tap opens, which follow through list-flow-screens.ts and team-flow-screens.ts, and the light rule files the plan board reads instead of the heavy ones.",
     globs: [
       "src/components/phoenix-crm/list-tab.tsx",
       "src/components/phoenix-crm/list-flow-{load,screens}.ts",
@@ -1029,8 +1029,10 @@ export const MODULES = [
       "src/components/phoenix-crm/team-flow-{load,screens}.ts",
       "tests/phoenix-crm-list-light-open*",
       "tests/phoenix-crm-team-light-open*",
+      "src/lib/phoenix-crm/{shared-place-cap,full-name-words}.ts",
+      "tests/phoenix-crm-plan-light-open*",
     ],
-    keywords: ["list slow", "shrink the list", "team slow", "shrink the team", "weak signal", "list screens", "list download"],
+    keywords: ["list slow", "shrink the list", "team slow", "shrink the team", "plan slow", "shrink the plan", "weak signal", "list screens", "list download"],
     tables: [],
   },
   {

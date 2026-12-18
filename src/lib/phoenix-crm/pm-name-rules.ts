@@ -62,23 +62,14 @@ export const DOCTOR_NAME_FIELDS: ReadonlyArray<{ key: keyof DoctorNameParts; lab
 /** A full name saved at once; anything less waits for the Super Admin or the SFE Manager. */
 export const FULL_NAME_APPROVE_AT = 60;
 
-/** What Add visit and the visit save say about a blocked doctor: the way out, in his own words. */
-export function fullNameNeededSentence(name: string): string {
-  return `${name} needs a full name first. Open this customer in your list, tap Change the details and write the first and last name.`;
-}
-
-/**
- * The body of Add visit's note on a blocked doctor, under his name: the fix in one sentence, beside the
- * button that opens it (owner, 2026-11-09 — the old note repeated the name and offered no way out).
- */
-export const FULL_NAME_WRITE_SENTENCE =
-  "Write this customer's first and last name, as the signboard shows them, and the visit opens.";
-
-/** The button under that note: it opens the List on this customer's Change the details screen. */
-export const FULL_NAME_WRITE_BUTTON = "Write the full name";
-
-/** The short label beside a blocked doctor in a picker. */
-export const FULL_NAME_NEEDED_TAG = "Needs the full name";
+// The screen's own words about a short name live in the light file the plan day reads; every one is
+// still answered from here.
+export {
+  FULL_NAME_NEEDED_TAG,
+  FULL_NAME_WRITE_BUTTON,
+  FULL_NAME_WRITE_SENTENCE,
+  fullNameNeededSentence,
+} from "@/lib/phoenix-crm/full-name-words";
 
 // Words that name a place, never a person — "مستشفي" and "عيادة كيان" were typed as doctors' names.
 // Folded the way `normalizeContactName` folds them (ة→ه, ى→ي, lower case).
