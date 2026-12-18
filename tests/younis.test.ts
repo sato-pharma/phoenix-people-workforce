@@ -6,7 +6,8 @@ import JSZip from "jszip";
 
 import { getNavigationSections } from "../src/config/system-navigation.ts";
 import { isPortalShellRole } from "../src/lib/auth/portal-shell-roles.ts";
-import { FIELD_ACTIVITY_ROLES } from "../src/lib/field-activity/access.ts";
+import { FIELD_ACTIVITY_ROLES, YOUNIS_ROLES, isFieldActivityRole, isYounisRole } from "../src/lib/field-activity/access.ts";
+import { resolveEmployeePortalNavVisibility } from "../src/lib/employee-portal/navigation.ts";
 import { summarizeCoverage } from "../src/lib/phoenix-crm/coverage.ts";
 import {
   CLOSE_REPEAT_DAYS,
@@ -396,18 +397,32 @@ export async function runYounisTests() {
   assert.match(server, /canOpenSubject\(access, hrId\)/, "a territory is offered only through Field Activity's scope");
   assert.match(server, /canonicalHrIdKey\(hrId\) !== viewerKey/, "and never the viewer's own rep seat (golden rule #1)");
 
-  // ── Reach: every Field Activity role gets a row in its own shell; the Medical Rep gets none ─────────
+  // ── Reach: every Younis role gets a row in its own shell; the Medical Rep gets none ─────────
+  // Owner, 18 Dec 2026: "show younis to marketing, training, sfe, admin, ceo, dms, rms, nsms".
+  for (const role of ["Super Admin", "CEO", "SFE Manager", "National Sales Manager", "Regional Manager", "District Manager", "Marketing Manager", "Training Manager"] as const) {
+    assert.ok(isYounisRole(role), `${role} reaches Younis`);
+  }
+  // Marketing and Training read Younis's counts, never a person's whole day: Field Activity stays closed to them.
+  assert.ok(!isFieldActivityRole("Marketing Manager") && !isFieldActivityRole("Training Manager"), "Younis opening to them does not open Field Activity");
+  for (const role of FIELD_ACTIVITY_ROLES) assert.ok(isYounisRole(role), `every Field Activity seat keeps Younis — ${role}`);
   const offeredTo = (role: string, mode: "admin" | "employee-portal") =>
     getNavigationSections(mode)
       .flatMap((section) => section.items)
       .filter((item) => item.href.endsWith("/younis"))
       .filter((item) => (!item.roles || item.roles.includes(role as never)) && !(item.excludedRoles ?? []).includes(role as never));
-  for (const role of FIELD_ACTIVITY_ROLES) {
+  for (const role of YOUNIS_ROLES) {
     const mode = isPortalShellRole(role) ? "employee-portal" : "admin";
     const found = offeredTo(role, mode);
     assert.ok(found.length >= 1, `${role} has a Younis row in the ${mode} shell`);
     assert.ok(found.every((item) => item.href === (mode === "admin" ? "/admin/younis" : "/employee-portals/younis")), `${role}'s row points into its own shell`);
   }
+  // The portal rail is built by hand off its own flag — the catalog row alone would leave it invisible there.
+  for (const role of ["Marketing Manager", "Training Manager", "District Manager"]) {
+    const rail = resolveEmployeePortalNavVisibility(role, role as never);
+    assert.equal(rail.showYounisTab, true, `${role}'s portal rail shows Younis`);
+  }
+  assert.equal(resolveEmployeePortalNavVisibility("Marketing Manager", "Marketing Manager" as never).showFieldActivityTab, false, "and still not Field Activity");
   assert.equal(offeredTo("Medical Representative", "employee-portal").length, 0, "the Medical Rep never gets the row");
-  assert.ok(!(FIELD_ACTIVITY_ROLES as readonly string[]).includes("Medical Representative"), "and never the page");
+  assert.ok(!(YOUNIS_ROLES as readonly string[]).includes("Medical Representative"), "and never the page");
+  assert.notEqual(resolveEmployeePortalNavVisibility("Medical Rep", "Medical Rep" as never).showYounisTab, true, "nor the rail");
 }
