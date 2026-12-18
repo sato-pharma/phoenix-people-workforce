@@ -182,6 +182,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `org` — Organogram, territory and geography | `src/lib/{org,workforce,field-workforce-compliance,territory-management,geo,geocoding,google-maps,maps,egypt-live}/**` and 4 more |
 | `portal` — Employee portal, dashboards and command centres | `src/lib/{employee-portal,navigation,overview,dashboard,action-center,needs-you,ceo,company-activity-report,support-requests,workspace,reports,activity}/**` and 5 more |
 | `portal-manager-boards` — A manager's team boards on the portal home | `src/components/employee-portal/dashboards/**` and 4 more |
+| `portal-executive-landings` — What the Super Admin's and the CEO's overviews read | `src/lib/ceo/command-center.ts` and 6 more |
 | `company-activity-report` — The Company Activity Report and its export | `src/lib/company-activity-report/**` and 3 more |
 | `notifications` — Email, notifications and messaging | `src/lib/{email,email-templates,notifications,communication,internal-messages,distribution-lists,sato-email,ceo-email,personal-mailbox,mailbox-offboarding,conversations,whatsapp-videos}/**` and 5 more |
 | `email-composers` — The two email composers — Sato and CEO | `src/lib/{sato-email,ceo-email}/**` and 5 more |

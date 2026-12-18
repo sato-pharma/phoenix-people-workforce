@@ -1,5 +1,6 @@
 import { photonGeocodePlace } from "@/lib/geocoding/photon";
 import { googleGeocodeAddress, hasGoogleServerKey } from "@/lib/google-maps/server";
+import { isNonTravelDestinationLabel } from "@/lib/outstation/non-travel-expense";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 // Geocode outstation expense destination strings (the historical "to_location" /
@@ -35,7 +36,11 @@ type CacheRow = {
 
 export async function resolveDestinationCoords(destinations: string[]): Promise<Map<string, Coords>> {
   const result = new Map<string, Coords>();
-  const distinct = Array.from(new Set(destinations.map(normalizeDestinationKey).filter(Boolean)));
+  // A Meeting or Other expense's "destination" names no place (isNonTravelDestinationLabel), so it
+  // is never looked up: the map keeps its region centroid, exactly what a failed lookup gave it.
+  const distinct = Array.from(new Set(
+    destinations.map(normalizeDestinationKey).filter((key) => key && !isNonTravelDestinationLabel(key)),
+  ));
   if (distinct.length === 0) return result;
 
   const supabase = getSupabaseAdmin();

@@ -906,6 +906,13 @@ export async function CeoPhaseBWidgets({
 }) {
   // `admin` is deliberately not `isSfe` — it renders every CEO section. See CeoCommandCenter.
   const isSfe = variant === "sfe";
+  // This fortnight's stars, one per line, for the two admin-shell audiences. This component is
+  // rendered by BOTH the CEO command center and the SFE Manager overview, so one fetch covers
+  // both. Degrades to [] like every other source here — a missing announcement must never blank an
+  // executive page. Started BEFORE the band's own reads are awaited, so the two overlap instead of
+  // adding its ~1 s after them (18 Dec 2026); this band starts only once the top band has painted,
+  // so the overlap costs the top band nothing.
+  const earlyBirdStarsPromise = getLatestLineEarlyBirds().catch(() => []);
   // The outstation expense fetch is skipped outright for the SFE variant — his overview does not
   // render the Expense Snapshot (canUseAdminOutstationWorkspace names Super Admin / Finance
   // Manager / CEO only), so the company-wide read is pure waste on this page.
@@ -921,12 +928,7 @@ export async function CeoPhaseBWidgets({
   const unavailableSources = Array.from(
     new Set(landing.dataUnavailable.filter((source) => !isSfe || isSfeDataSource(source))),
   );
-
-  // This fortnight's stars, one per line, for the two admin-shell audiences. This component is
-  // rendered by BOTH the CEO command center and the SFE Manager overview, so one fetch covers
-  // both. Degrades to [] like every other source here — a missing announcement must never blank an
-  // executive page.
-  const earlyBirdStars = await getLatestLineEarlyBirds().catch(() => []);
+  const earlyBirdStars = await earlyBirdStarsPromise;
 
   return (
     <div className="divide-y divide-slate-200 border-t border-slate-200">

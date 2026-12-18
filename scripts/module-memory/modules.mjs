@@ -1971,6 +1971,25 @@ export const MODULES = [
     keywords: ["my districts", "serving roster", "team roster", "team calendar", "regional manager", "district manager board", "managers on leave"],
     tables: ["phx_monthly_achievement"],
   },
+  // 🔴 SPLIT 2026-12-18, FOR THE REASON `phoenix-crm-approvals` RECORDS: `portal` measured a 4,114-byte pointer
+  // against the 4,000 margin with the "/admin reads only the platform sections it shows" rule. The rules about
+  // what the Super Admin's and the CEO's overviews READ move here; `portal` keeps every glob it had.
+  {
+    id: "portal-executive-landings",
+    title: "What the Super Admin's and the CEO's overviews read",
+    scope: "The reads behind /admin (the System Administrator Overview) and the CEO command centre: the platform sections they ask for, the order of their two bands, and the expense map behind them.",
+    globs: [
+      "src/lib/ceo/command-center.ts",
+      "src/lib/admin/system-overview.ts",
+      "src/lib/platform/metrics.ts",
+      "src/components/admin/ceo-phase-b.tsx",
+      "app/(admin)/admin/page.tsx",
+      "src/lib/outstation/destination-geocode.ts",
+      "tests/admin-landing-slim-reads*",
+    ],
+    keywords: ["admin delay", "system administrator overview", "ceo overview", "platform metrics", "page timings"],
+    tables: ["page_timings"],
+  },
   // 🔴 SPLIT 2026-11-18, FOR THE REASON `phoenix-crm-approvals` RECORDS: `portal` measured a 4,026-byte pointer
   // against the 4,000 margin with the "every interview is a daily record" rule. The Company Activity Report
   // rules live here; `portal` keeps every glob it had, so a report file loads the PAIR.

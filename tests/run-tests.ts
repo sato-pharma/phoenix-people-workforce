@@ -215,6 +215,7 @@ import { runReadyPayrollProrationTests } from "./ready-payroll-proration.test.ts
 import { runReadyPayrollTemplateFormulaTests } from "./ready-payroll-template-formulas.test.ts";
 import { runPhoenixHrReplyTemplateTests } from "./phoenix-hr-reply-template.test.ts";
 import { runPlatformMetricsTests } from "./platform-metrics.test.ts";
+import { runAdminLandingSlimReadsTests } from "./admin-landing-slim-reads.test.ts";
 import { runCeoAccountContractTests } from "./ceo-account-contract.test.ts";
 import { runExpenseMetricsTests } from "./expense-metrics.test.ts";
 import { runPayrollMoneyTests } from "./payroll-money.test.ts";
@@ -4165,6 +4166,7 @@ await runTest("ready payroll template formulas", runReadyPayrollTemplateFormulaT
 await runTest("payroll engine hardening", runPayrollEngineHardeningTests);
 await runTest("phoenix hr reply template", runPhoenixHrReplyTemplateTests);
 await runTest("platform metrics", runPlatformMetricsTests);
+await runTest("/admin reads only what it shows (platform sections, no geocoding of non-places)", runAdminLandingSlimReadsTests);
 await runTest("expense metrics", runExpenseMetricsTests);
 await runTest("payroll money rounding", runPayrollMoneyTests);
 await runTest("sales money rounding", runSalesMoneyRoundingTests);

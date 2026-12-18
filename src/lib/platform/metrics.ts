@@ -610,20 +610,53 @@ async function metricOrDefault<T>(
   }
 }
 
-export async function getPlatformMetrics(accessContext: AccessContext): Promise<PlatformMetrics> {
+export type PlatformMetricSection =
+  | "workforce"
+  | "payroll"
+  | "sales"
+  | "expenses"
+  | "recruitment"
+  | "attendance"
+  | "leave"
+  | "lifecycleRisk"
+  | "communication";
+
+export type PlatformMetricsOptions = {
+  /**
+   * Only these sections are read; the rest come back as their empty defaults and are NOT named
+   * unavailable, because nothing was asked. Omitted = every section, as before. The CEO overview
+   * (and /admin, which is built on it) shows four, and asking for all nine cost /admin the whole
+   * leave report on every load — 4.3 s against production, 18 Dec 2026 — for figures it never shows.
+   */
+  sections?: readonly PlatformMetricSection[];
+};
+
+export async function getPlatformMetrics(
+  accessContext: AccessContext,
+  options: PlatformMetricsOptions = {},
+): Promise<PlatformMetrics> {
   const defaults = emptyPlatformMetrics();
   const dataUnavailable: string[] = [];
+  const asked = options.sections ? new Set<PlatformMetricSection>(options.sections) : null;
+  const section = <K extends PlatformMetricSection>(
+    key: K,
+    label: string,
+    loader: () => Promise<PlatformMetrics[K]>,
+  ): Promise<PlatformMetrics[K]> =>
+    asked && !asked.has(key)
+      ? Promise.resolve(defaults[key])
+      : metricOrDefault(label, defaults[key], dataUnavailable, loader);
 
   const [workforce, payroll, sales, expenses, recruitment, attendance, leave, lifecycleRisk, communication] = await Promise.all([
-    metricOrDefault("Workforce", defaults.workforce, dataUnavailable, () => getWorkforceMetrics(accessContext)),
-    metricOrDefault("Payroll", defaults.payroll, dataUnavailable, () => getPayrollMetrics(accessContext)),
-    metricOrDefault("Sales", defaults.sales, dataUnavailable, () => getSalesMetrics(accessContext)),
-    metricOrDefault("Expense", defaults.expenses, dataUnavailable, () => getExpenseMetrics(accessContext)),
-    metricOrDefault("Recruitment", defaults.recruitment, dataUnavailable, () => getRecruitmentMetrics(accessContext)),
-    metricOrDefault("Attendance", defaults.attendance, dataUnavailable, () => getAttendanceMetrics(accessContext)),
-    metricOrDefault("Leave", defaults.leave, dataUnavailable, () => getLeaveMetrics(accessContext)),
-    metricOrDefault("Lifecycle risk", defaults.lifecycleRisk, dataUnavailable, () => getLifecycleRiskMetrics(accessContext)),
-    metricOrDefault("Communication", defaults.communication, dataUnavailable, () => getCommunicationMetrics(accessContext)),
+    section("workforce", "Workforce", () => getWorkforceMetrics(accessContext)),
+    section("payroll", "Payroll", () => getPayrollMetrics(accessContext)),
+    section("sales", "Sales", () => getSalesMetrics(accessContext)),
+    section("expenses", "Expense", () => getExpenseMetrics(accessContext)),
+    section("recruitment", "Recruitment", () => getRecruitmentMetrics(accessContext)),
+    section("attendance", "Attendance", () => getAttendanceMetrics(accessContext)),
+    section("leave", "Leave", () => getLeaveMetrics(accessContext)),
+    section("lifecycleRisk", "Lifecycle risk", () => getLifecycleRiskMetrics(accessContext)),
+    section("communication", "Communication", () => getCommunicationMetrics(accessContext)),
   ]);
 
   return {
