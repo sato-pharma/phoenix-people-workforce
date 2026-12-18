@@ -55,6 +55,7 @@ import type { PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { boardSeats, potentialBoardAudience } from "@/lib/phoenix-crm/server/customer-potential-board";
 import { numberOrNull, selectByIds, textOrNull } from "@/lib/phoenix-crm/server/db";
 import { loadPhoenixCrmOrg } from "@/lib/phoenix-crm/server/org";
+import { heldPotentialSalesBasis } from "@/lib/phoenix-crm/server/potential-sales-basis-cache";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { peopleToName, placesOf } from "@/lib/phoenix-crm/server/potential-territories";
 import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
@@ -328,6 +329,36 @@ function activeLinks(company: { links: Row[] }, active: ReadonlySet<string>): Pr
   return linksWithCodes(company.links.filter((row) => active.has(String(row.customer_id))));
 }
 
+/** The company-wide read both readers start from — the same three steps, in the same order, as before it was held. */
+type CompanyBasis = {
+  company: { potentials: Row[]; links: Row[] };
+  customerRows: Row[];
+  customers: SalesCustomerInput[];
+  active: Set<string>;
+  links: SalesLink[];
+};
+
+async function readCompanyBasis(): Promise<CompanyBasis> {
+  const company = await readCompany();
+  const { customers, rows: customerRows, active } = await companyCustomers(company);
+  const links = await activeLinks(company, active);
+  return { company, customerRows, customers, active, links };
+}
+
+/**
+ * The company-wide read, held five minutes and cleared by every potential or link write (`potential-sales-basis-cache.ts`).
+ * Each reader gets its OWN customers: both loaders fill names, line, area and rep onto them in place, and a held copy
+ * must never carry one reader's answer into the next. The rows and links are only read, never changed, downstream.
+ */
+/** One reader's own copy of the held basis: fresh customers (and their potentials), the shared rows and links as they are. */
+export function oneReadersBasis<T extends { customers: SalesCustomerInput[] }>(basis: T): T {
+  return { ...basis, customers: basis.customers.map((customer) => ({ ...customer, potential: { ...customer.potential } })) };
+}
+
+async function companyBasis(): Promise<CompanyBasis> {
+  return oneReadersBasis(await heldPotentialSalesBasis(readCompanyBasis));
+}
+
 /**
  * The figures of `wanted` over `months`: their shops' closing rows, the CNS Office share when asked, and each seat's
  * month — then `buildPotentialSales`. The page and the approval windows both come through here, so they cannot differ.
@@ -382,7 +413,7 @@ export async function loadPotentialSales(viewer: PhoenixCrmViewer, asked: Potent
   const seats = await readerSeats(viewer, audience);
   const halves = halvesUpTo(viewer.cairoToday.slice(0, 7));
 
-  const [names, company, families, published] = await Promise.all([loadPeopleNames(peopleToName(viewer.org, seats)), readCompany(), readFamilies(), readPublished(viewer.cairoToday)]);
+  const [names, basis, families, published] = await Promise.all([loadPeopleNames(peopleToName(viewer.org, seats)), companyBasis(), readFamilies(), readPublished(viewer.cairoToday)]);
   const half = chosenHalf(halves, published, asked.half);
   const months = monthsOfHalf(half);
 
@@ -393,7 +424,7 @@ export async function loadPotentialSales(viewer: PhoenixCrmViewer, asked: Potent
   const seatById = new Map(seats.map((seat) => [seat.seatId, seat]));
 
   // The customers with a potential: company-wide for the split, their names only for the choice.
-  const { customers, rows: customerRows, active } = await companyCustomers(company);
+  const { customers, customerRows, links } = basis;
   const byId = new Map(customers.map((customer) => [customer.customerId, customer]));
   const wanted = new Set<string>();
   for (const row of customerRows) {
@@ -417,7 +448,6 @@ export async function loadPotentialSales(viewer: PhoenixCrmViewer, asked: Potent
     for (const customerId of wanted) Object.assign(byId.get(customerId) as SalesCustomerInput, bricks.get(customerId) ?? { brickId: null, brickName: null });
   }
 
-  const links = await activeLinks(company, active);
   const { all, periodsByLine, seatSales } = await figuresOf({ links, customers, wanted, months, published, office: asked.office, families });
   const match = found(query.find);
   const listed = all.filter((customer) => match(customer.customerName, customer.repName, customer.areaName, ...customer.pharmacies.map((pharmacy) => pharmacy.name)));
@@ -455,13 +485,12 @@ export async function loadPotentialSalesOfCustomers(input: { customerIds: Readon
   const probing = input.probe.pairKeys.size + input.probe.venueIds.size + input.probe.marketingPharmacyIds.size > 0;
   const halves = halvesUpTo(input.cairoToday.slice(0, 7));
   if (asked.size === 0 && !probing) return { half: halves[0], customers: [] };
-  const [org, company, families, published] = await Promise.all([loadPhoenixCrmOrg(), readCompany(), readFamilies(), readPublished(input.cairoToday)]);
+  const [org, basis, families, published] = await Promise.all([loadPhoenixCrmOrg(), companyBasis(), readFamilies(), readPublished(input.cairoToday)]);
   const half = chosenHalf(halves, published, null);
   const months = monthsOfHalf(half);
 
-  const { customers, rows: customerRows, active } = await companyCustomers(company);
+  const { company, customers, customerRows, links } = basis;
   const byId = new Map(customers.map((customer) => [customer.customerId, customer]));
-  const links = await activeLinks(company, active);
   const { shopOf, shops } = groupShops(links);
   const rawByKey = new Map(company.links.map((row) => [`${row.customer_id}|${row.pharmacy_key}`, row]));
   const rowsOfShop = new Map<string, ProbeLinkRow[]>();

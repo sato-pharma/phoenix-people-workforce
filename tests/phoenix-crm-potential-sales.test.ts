@@ -24,8 +24,14 @@ import {
   type SalesCustomerInput,
   type SalesLink,
 } from "../src/lib/phoenix-crm/potential-sales-rules.ts";
-import { potentialSalesAudience } from "../src/lib/phoenix-crm/server/potential-sales.ts";
+import { oneReadersBasis, potentialSalesAudience } from "../src/lib/phoenix-crm/server/potential-sales.ts";
+import {
+  forgetPotentialSalesBasis,
+  heldPotentialSalesBasis,
+  POTENTIAL_SALES_BASIS_TTL_MS,
+} from "../src/lib/phoenix-crm/server/potential-sales-basis-cache.ts";
 import { MASKED_SOURCE_DISTRIBUTORS } from "../src/lib/sales/closing-source-mask.ts";
+import { stripComments } from "./support/comment-strip.ts";
 
 // Potential vs sales (owner, 17 Dec 2026): "A REP PUT DR SAMPLE 5RX SAGINKGO AND 10 ROYAFLOXACIN AND CHOSE THE
 // PHARMACIES ... CONSIDER THE 5RX SAGINKGO AS A TARGET OF 5 BOXES SAGINKGO". Each rule below is one he decided.
@@ -352,7 +358,56 @@ function theAudience() {
   assert.ok(!/office/.test(potentialSalesQueryString({ office: false, line: "CNS" })), "off leaves the address clean");
 }
 
-export function runPhoenixCrmPotentialSalesTests() {
+// The held copy (owner, 18 Dec 2026: "Speed it up") — the company-wide read behind every approval window's Customer
+// potential box is kept five minutes, shared by callers that arrive together, cleared by every potential or link write,
+// never kept when it failed, and each reader gets its own customers so one reader's names never reach the next.
+async function theHeldCopy() {
+  forgetPotentialSalesBasis();
+  let builds = 0;
+  const build = () => Promise.resolve({ n: ++builds });
+  const t0 = 1_000_000;
+
+  const [a, b] = await Promise.all([heldPotentialSalesBasis(build, t0), heldPotentialSalesBasis(build, t0)]);
+  assert.equal(builds, 1, "two windows opened together read the company once");
+  assert.equal(a, b);
+  assert.equal((await heldPotentialSalesBasis(build, t0 + POTENTIAL_SALES_BASIS_TTL_MS - 1)).n, 1, "inside five minutes the copy is served");
+  assert.equal((await heldPotentialSalesBasis(build, t0 + POTENTIAL_SALES_BASIS_TTL_MS)).n, 2, "at five minutes the company is read again");
+
+  forgetPotentialSalesBasis();
+  assert.equal((await heldPotentialSalesBasis(build, t0 + POTENTIAL_SALES_BASIS_TTL_MS)).n, 3, "a rep's save clears the copy at once");
+
+  forgetPotentialSalesBasis();
+  let fail = true;
+  const flaky = () => (fail ? Promise.reject(new Error("timed out")) : Promise.resolve({ n: 99 }));
+  await assert.rejects(heldPotentialSalesBasis(flaky, t0));
+  fail = false;
+  assert.equal((await heldPotentialSalesBasis(flaky, t0)).n, 99, "a failed read is never kept: the next window tries again");
+
+  // A write that lands while a read is in flight: that read's answer predates the write, so it is not served after it.
+  forgetPotentialSalesBasis();
+  let release: (value: { n: number }) => void = () => {};
+  const slow = heldPotentialSalesBasis(() => new Promise<{ n: number }>((resolve) => (release = resolve)), t0);
+  forgetPotentialSalesBasis();
+  release({ n: 1 });
+  await slow;
+  assert.equal((await heldPotentialSalesBasis(() => Promise.resolve({ n: 2 }), t0)).n, 2, "a write during a read is not hidden by it");
+  forgetPotentialSalesBasis();
+
+  const held = { customers: [{ customerId: "c1", repName: null, potential: { SAG: 5 } }] as unknown as SalesCustomerInput[], links: [] };
+  const first = oneReadersBasis(held);
+  first.customers[0].repName = "filled by the page";
+  first.customers[0].potential.SAG = 0;
+  const second = oneReadersBasis(held);
+  assert.equal(second.customers[0].repName, null, "one reader's names never reach the next");
+  assert.equal(second.customers[0].potential.SAG, 5, "nor its potentials");
+  assert.equal(second.links, held.links, "the shared rows are handed out as they are, never copied");
+
+  // Every write in customer-potential.ts clears the copy: a save that did not would hide the rep's change for five minutes.
+  const code = stripComments(readFileSync(new URL("../src/lib/phoenix-crm/server/customer-potential.ts", import.meta.url), "utf8"));
+  assert.equal((code.match(/forgetPotentialSalesBasis\(\);/g) ?? []).length, 7, "saved, linked, coded, and the four administered moves");
+}
+
+export async function runPhoenixCrmPotentialSalesTests() {
   theTargetAndTheSplit();
   theCodes();
   thePharmacyStates();
@@ -360,4 +415,5 @@ export function runPhoenixCrmPotentialSalesTests() {
   theOfficeShare();
   theBricks();
   theAudience();
+  await theHeldCopy();
 }
