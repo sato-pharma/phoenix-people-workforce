@@ -32,8 +32,7 @@
 
 
 ## Inbox — new notes land here
-- 🔴 [no header text under any page title](no-header-text-under-page-titles.md) - his word 17 Dec: "remove all header texts"; the two shared headers draw no `description` (PR 1247).
-- 🔴 [LinkedIn Easy Apply CVs never reach Phoenix](linkedin-easy-apply-cvs-never-reach-phoenix.md) - Personnel post 10 Dec: LinkedIn said 31 applicants, hr@ got no CVs; WhatsApp/email/careers form lost nothing (17 Dec).
+- 🥇 [NEVER suggest moving a vacant area's list to other reps; Claude never moves a customer — the system administrator does it by hand](never-move-a-vacant-areas-list-to-other-reps.md) - golden rule, 17 Dec; 23 Nov's 2,010-doctor move was reverted the same evening.
 
 
 
