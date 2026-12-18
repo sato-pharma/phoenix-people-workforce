@@ -75,6 +75,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/hw-rep-tablet-location-watch.mjs` | 4557 | `9e4ba6a595ad8897` |
 | `scripts/import-account-sessions.mjs` | 18732 | `35af339a45b20e95` |
 | `scripts/install-ram-cleaner-elevated.ps1` | 3769 | `e59bf00883fc47fd` |
+| `scripts/main-build-retries-weekly.mjs` | 17561 | `1d563617fae43d91` |
 | `scripts/mem-watchdog.ps1` | 170302 | `c15f70c06a460207` |
 | `scripts/memory-fold-run.mjs` | 7031 | `66984146a7f0247f` |
 | `scripts/mesh-failover/mesh-dns-reconciler.mjs` | 10966 | `aa80b2720aa450d4` |
@@ -197,4 +198,4 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/xlsx-snapshot-watch.ps1` | 14496 | `5ad89fa2d06b8a4b` |
 | `scripts/xlsx-snapshot.cmd` | 3542 | `e5634c4dda32d8a9` |
 | `scripts/xlsx-tripwire.ps1` | 25606 | `2e060f5e3887bc24` |
-| `settings.json` | 22083 | `ee9e97c9baf60b62` |
+| `settings.json` | 21514 | `d0e16d162bb31e85` |

@@ -93,10 +93,8 @@
       "Bash(gh pr diff *)",
       "Bash(gh run list *)",
       "Bash(gh run view *)",
-      "Bash(node --check *)",
       "Bash(gh pr create *)",
-      "PowerShell(gh pr create *)",
-      "PowerShell(Copy-Item -LiteralPath C:\\Users\\satoh\\AppData\\Local\\Packages\\Claude_pzs8sxrjxfjjc\\LocalCache\\Roaming\\Claude\\claude-code-sessions\\87292b52-19f5-4cb3-8b76-83660bdc5562\\a9f7fee4-feac-4f71-895a-ea1034411f69\\local_d71dbcce-19d4-4387-85ca-e4d4e89b4a81.json -Destination C:\\Users\\satoh\\AppData\\Local\\Packages\\Claude_pzs8sxrjxfjjc\\LocalCache\\Roaming\\Claude\\claude-code-sessions\\9b516841-5b74-4980-9790-735f34c2846b\\49b621c0-36c7-41d9-8f58-0f9a7f52a969\\local_d71dbcce-19d4-4387-85ca-e4d4e89b4a81.json)"
+      "PowerShell(gh pr create *)"
     ],
     "deny": [
       "mcp__45bb6356-8105-4482-9464-25bfd754baec",
