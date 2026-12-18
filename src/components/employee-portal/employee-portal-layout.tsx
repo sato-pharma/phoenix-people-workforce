@@ -1781,11 +1781,13 @@ export function EmployeePortalTopNav({
           </div>
           <WaitingOnYouChip onNavigate={navigateTo} sections={menuSections} />
           <PortalQuickActions onNavigate={navigateTo} visibility={visibility} />
-          {/* One bordered cluster for the ambient icon controls — zoom · notifications · messages —
-              with hairline dividers, so they read as one control group at even 36px targets rather
-              than three floating buttons. */}
+          {/* One bordered cluster for the ambient icon controls — zoom · the Light / Dark switch ·
+              notifications and messages — with hairline dividers, so they read as one control group at
+              even 36px targets rather than floating buttons. The theme switch lives here, not in the
+              account menu (owner, 18 Dec 2026: "add a switch to change between light and dark"). */}
           <div className={`flex shrink-0 items-center border border-slate-200 bg-white [&>*:not(:first-child)]:border-l [&>*]:border-slate-200 ${adminSoftDepthClassName}`}>
             <DisplayScaleControl isAdminMode={false} />
+            <PortalThemeSwitch />
             <EmployeePortalInbox mailboxConnected={data.mailboxConnected} />
           </div>
           <div className="relative flex shrink-0" ref={userMenuRef}>
@@ -1845,8 +1847,6 @@ export function EmployeePortalTopNav({
                     Keyboard shortcuts
                   </button>
                 ) : null}
-                <div className="mx-3 h-px bg-slate-100" />
-                <PortalThemeSwitch />
                 <div className="mx-3 h-px bg-slate-100" />
                 <button
                   className={userMenuLinkClass}
