@@ -93,6 +93,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { potentialStage, type PotentialStage } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import { customerStates } from "@/lib/phoenix-crm/server/potential-territories";
+import { forgetPotentialSalesBasis } from "@/lib/phoenix-crm/server/potential-sales-basis-cache";
 import { isEveryLinesBook, isShopBook, linksAnyDistributor, sheetAddressesAgree, sheetNamesAgree, SHOP_BOOK_NAME, shopDisplayName, shopLinkKey, type ShopBook } from "@/lib/venues/distributor-shop-location";
 import { readDistributorShopsInBox, type LocatedShop } from "@/lib/venues/distributor-shop-location-service";
 import { codesPlacedByAPerson } from "@/lib/venues/pharmacy-location-on-file";
@@ -603,6 +604,7 @@ export async function saveCustomerPotential(
     throw conflictError("One of these products was saved on another screen a moment ago. Reload the page.", "phoenix_crm_potential_saved");
   }
   throwIfError(error);
+  forgetPotentialSalesBasis();
   return { saved: parsed.value.length };
 }
 
@@ -688,6 +690,7 @@ export async function linkCustomerPharmacies(
     if ((error as { code?: unknown }).code === "23505") throw conflictError("One of these pharmacies is already linked to this customer. Reload the page.", "phoenix_crm_pharmacy_linked");
   }
   throwIfError(error);
+  forgetPotentialSalesBasis();
   const waitingForSatoCode = rows.filter((row) => !isPharmacyLinked({ directOrder: row.direct_order === true, satoCode: textOrNull(row.sato_code) })).length;
   return { linked: rows.length - waitingForSatoCode, waitingForSatoCode };
 }
@@ -853,6 +856,7 @@ export async function setPharmacySatoCode(
   throwIfError(update.error);
   const shared = await supabase.from(LINKS).update(stamp).eq("pharmacy_key", String(link.pharmacy_key)).eq("direct_order", true).is("sato_code", null).is("removed_at", null);
   throwIfError(shared.error);
+  forgetPotentialSalesBasis();
   return { satoCode: code };
 }
 
@@ -881,6 +885,7 @@ export async function administerCustomerPotential(
       .select("id");
     throwIfError(error);
     if (!data || data.length === 0) throw notFoundError("This pharmacy is no longer linked here. Reload the page.");
+    forgetPotentialSalesBasis();
     return { done: "removed" };
   }
 
@@ -889,6 +894,7 @@ export async function administerCustomerPotential(
   if (raw.action === "clear_potential") {
     const { error } = await supabase.from(POTENTIALS).delete().eq("customer_id", customerId).eq("product_family", family);
     throwIfError(error);
+    forgetPotentialSalesBasis();
     return { done: "cleared" };
   }
   if (raw.action === "set_potential") {
@@ -903,6 +909,7 @@ export async function administerCustomerPotential(
         .update({ rx_per_month: Number(text), changed_by_hr_id: viewer.hrId, changed_at: now })
         .eq("id", String((existing.data as Row).id));
       throwIfError(error);
+      forgetPotentialSalesBasis();
       return { done: "changed" };
     }
     if (!families.some((entry) => entry.family === family)) throw validationError("This product is not on the line. Reload the page.");
@@ -916,6 +923,7 @@ export async function administerCustomerPotential(
       entered_by_hr_id: viewer.hrId,
     });
     throwIfError(error);
+    forgetPotentialSalesBasis();
     return { done: "saved" };
   }
   throw validationError("Choose what to change.");

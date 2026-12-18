@@ -101,4 +101,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔒 **THE EXPENSE HEATMAP DRAWS DOTS UNTIL SOMEONE PRESSES HEXAGONS** (owner, 15 Dec 2026: "spend as hexagons instead of dots, so dense cities stop hiding their totals under overlapping pins"). `ExpenseHeatmapLayer` opens on Dots; Hexagons fetches `h3-js` then and only then (`loadH3Cells()`, a dynamic import — never a static one) and bins every dot at resolution 5 with `binExpensePoints` (`src/lib/outstation/expense-hexagons.ts`, pure, the cell function injected): spend and trips summed, approved and pending summed APART, and a cell whose dots carried no split prints no approved/pending line. The popup is the dot's own `infoContent`, figure for figure. If the library cannot load the dots are drawn and the screen says why. Pinned by `tests/h3-hexagons.test.ts`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (30):** `.claude/module-notes/expenses.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (31):** `.claude/module-notes/expenses.md` — open it before acting on anything this module's notes may cover.
