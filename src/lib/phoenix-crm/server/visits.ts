@@ -147,7 +147,8 @@ import {
   claimRequiredRecording,
   hearsVisitRecording,
   isRecordingRequired,
-  loadRecordingsByVisit,
+  loadDayRecordingRows,
+  recordingsByVisitFrom,
 } from "@/lib/phoenix-crm/server/visit-recordings";
 import { RECORDED_VISIT_REP_NOTE, type RecordingReviewStatus } from "@/lib/phoenix-crm/visit-recording-rules";
 import { lineProductsByFamily, type LineProductFamily } from "@/lib/phoenix-crm/server/products";
@@ -689,13 +690,29 @@ export async function loadVisitDay(viewer: PhoenixCrmViewer, raw: { seatId: unkn
     }),
   ]);
   dayReads.catch(() => undefined);
+  // ONE WAVE, NOT TWO (18 Dec 2026, "speed up the day read"). The recordings and the names used to wait for the rows and
+  // cost every Visits open a second round trip. The recordings are read by the day's own territory and date instead
+  // (`loadDayRecordingRows` says why that finds the same rows), and the names start with the territory's own people, who
+  // are everyone on 96% of days; only a visit naming somebody else asks for that person, once the rows are in.
+  const recordingsRead = loadDayRecordingRows(seat.seatId, isTest, date);
+  recordingsRead.catch(() => undefined);
+  const territoryNames = territoryPeople(viewer.org, [seat]);
+  const territoryNamesRead = loadPeopleNames(territoryNames);
+  territoryNamesRead.catch(() => undefined);
   const rows = await rowsRead;
+  const named = new Set(territoryNames.map((hrId) => personKey(hrId)));
+  const othersOnVisits = visitPeople(rows).filter((hrId): hrId is string => {
+    const key = personKey(hrId);
+    return Boolean(key) && !named.has(key);
+  });
   // The visit recordings. Their LENGTH (what draws the player) goes only to a reader who may hear them;
   // the Administrator's approval is read for every reader, because a recorded visit he has not approved
   // counts in nothing (owner, 2026-10-16) and `countsInKpi` must say what the countable view says.
   const [names, recordings, [activity, ownDayActivity, productManagerRoles, dayStart, farHolds, rejections]] = await Promise.all([
-    loadPeopleNames([...territoryPeople(viewer.org, [seat]), ...visitPeople(rows)]),
-    loadRecordingsByVisit(rows.map((row) => String(row.id))),
+    Promise.all([territoryNamesRead, othersOnVisits.length > 0 ? loadPeopleNames(othersOnVisits) : null]).then(
+      ([own, others]): PeopleNames => (others ? new Map([...own, ...others]) : own),
+    ),
+    recordingsRead.then((recordingRows) => recordingsByVisitFrom(recordingRows, new Set(rows.map((row) => String(row.id))))),
     dayReads,
   ]);
   const sight = locationSight(viewer, seat);
