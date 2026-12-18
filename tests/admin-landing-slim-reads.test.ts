@@ -1,6 +1,10 @@
 import { strict as assert } from "node:assert";
 
+import { readFileSync } from "node:fs";
+
 import { CEO_PLATFORM_SECTIONS } from "../src/lib/ceo/command-center.ts";
+import { publishedManagerLinkageRecords } from "../src/lib/ceo/published-closing-sales.ts";
+import type { AchievementRow } from "../src/lib/sales/monthly-targets.ts";
 import { resolveDestinationCoords } from "../src/lib/outstation/destination-geocode.ts";
 import { isNonTravelDestinationLabel, nonTravelDestinationLabel } from "../src/lib/outstation/non-travel-expense.ts";
 import { emptyPlatformMetrics, getPlatformMetrics } from "../src/lib/platform/metrics.ts";
@@ -18,7 +22,11 @@ import { emptyPlatformMetrics, getPlatformMetrics } from "../src/lib/platform/me
  *    travel)", "Other expense (no travel)" — to Google and then to the free OpenStreetMap geocoder
  *    on EVERY load: four lookups a load, each answered with "Egypt", discarded and never cached.
  *
- * Both are pinned by BEHAVIOUR, with `fetch` replaced by a counter that refuses every call: a read
+ * 3. The overview's one sales figure, the "Sales linkage" bar, came from the sales section, which
+ *    builds the whole sales dashboard: 3.2 to 4.1 s of the CEO top band. It now comes from the
+ *    published closing the page already reads (same figure on production: 18 of 23 managers).
+ *
+ * The first two are pinned by BEHAVIOUR, with `fetch` replaced by a counter that refuses every call: a read
  * that should not happen shows up as a fetch or as a section named unavailable.
  */
 
@@ -67,15 +75,53 @@ async function testUnaskedPlatformSectionsAreNeverRead() {
   });
 }
 
-function testTheCeoOverviewAsksForTheFourSectionsItShows() {
-  // workforce (headcount), payroll, attendance (the readiness bar), sales (the linkage bar).
-  assert.deepEqual([...CEO_PLATFORM_SECTIONS].sort(), ["attendance", "payroll", "sales", "workforce"]);
-  for (const unshown of ["leave", "expenses", "recruitment", "lifecycleRisk", "communication"]) {
+function testTheCeoOverviewAsksForTheThreeSectionsItShows() {
+  // workforce (headcount), payroll, attendance (the readiness bar). Sales is gone: its one figure on
+  // the overview, the linkage bar, is read from the published closing.
+  assert.deepEqual([...CEO_PLATFORM_SECTIONS].sort(), ["attendance", "payroll", "workforce"]);
+  for (const unshown of ["sales", "leave", "expenses", "recruitment", "lifecycleRisk", "communication"]) {
     assert.ok(
       !(CEO_PLATFORM_SECTIONS as readonly string[]).includes(unshown),
       `${unshown} is not on the CEO overview, so /admin must not pay for it`,
     );
   }
+}
+
+function achievementRow(partial: Partial<AchievementRow> & Pick<AchievementRow, "period" | "lineCode">): AchievementRow {
+  return {
+    regionCode: "CA", areaCode: "CA1", areaState: null, isOther: false, repSeatId: null, repHrId: null,
+    dmSeatId: null, dmHrId: null, productCode: "P001", actualUnits: 10, actualValue: 100, targetUnits: null,
+    targetValue: null, achievementValue: null, achievementUnits: null, hasTarget: false, hasActual: true,
+    ...partial,
+  };
+}
+
+function testTheLinkageBarReadsThePublishedClosing() {
+  const keys = new Set(["cns", "pedia", "anti_infective"].flatMap((line) => [`${line}|2026-09`, `${line}|2026-10`]));
+  const records = publishedManagerLinkageRecords({
+    rows: [
+      achievementRow({ period: "2026-10", lineCode: "cns", repHrId: "cn-0013", dmHrId: " b-23 " }),
+      achievementRow({ period: "2026-09", lineCode: "pedia", dmHrId: "PD-0012" }),
+      // Dropped: Head Office is no tracked line; November is published nowhere; 2025 is another year.
+      achievementRow({ period: "2026-10", lineCode: "head_office", dmHrId: "B-1" }),
+      achievementRow({ period: "2026-11", lineCode: "cns", dmHrId: "B-2" }),
+      achievementRow({ period: "2025-12", lineCode: "cns", dmHrId: "B-3" }),
+    ],
+    publishedKeys: keys,
+    now: new Date("2026-11-27T10:00:00Z"),
+  });
+  assert.deepEqual(
+    records.map((record) => [record.managerHrId, record.employeeHrId, record.period]),
+    [["B-23", "CN-0013", "2026-10"], ["PD-0012", null, "2026-09"]],
+    "only the published months of the tracked lines, HR ids upper-cased as the dashboard carries them",
+  );
+  assert.ok(records.every((record) => record.validationState === "valid" && record.line), "every record names its line");
+  assert.deepEqual(publishedManagerLinkageRecords({ rows: [], publishedKeys: new Set(), now: new Date() }), []);
+
+  // The overview never goes back to the sales section for the bar.
+  const source = readFileSync(new URL("../src/lib/ceo/command-center.ts", import.meta.url), "utf8");
+  assert.ok(!/\.sales\.dataQualityRate/.test(source), "command-center.ts must not read sales.dataQualityRate");
+  assert.equal((source.match(/managerLinkageRate/g) ?? []).length >= 2, true, "both health builds read managerLinkageRate");
 }
 
 async function testNonTravelLabelsAreNeverGeocoded() {
@@ -99,6 +145,7 @@ async function testNonTravelLabelsAreNeverGeocoded() {
 
 export async function runAdminLandingSlimReadsTests() {
   await testUnaskedPlatformSectionsAreNeverRead();
-  testTheCeoOverviewAsksForTheFourSectionsItShows();
+  testTheCeoOverviewAsksForTheThreeSectionsItShows();
+  testTheLinkageBarReadsThePublishedClosing();
   await testNonTravelLabelsAreNeverGeocoded();
 }

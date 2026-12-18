@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 5de164f1-02d5-4ee6-8bfe-c808881ac3b7
-  modified: 2026-12-18T17:28:47.950Z
+  modified: 2026-12-18T17:59:10.650Z
 ---
 
 The owner pasted Aya Ibrahim's 46 pharmacies (bricks سرس الليان, سمادون, فيشا الكبرى, سانتاريس, أشمون, باجور) on 18 Dec 2026.
@@ -20,6 +20,8 @@ Her line is Anti Infective, so only Pharma Overseas and Ibn Sina codes count ([[
 - WRONG earlier: "عزة نوار, حسام, مي يحيي, نبيهة, الأمل أمير عمار, سامي are on no sheet". They are on the sheets under other spellings (عزةجديدة / عزة عبد الحميد, حسام مصطفي عمر, مى يحى على عبدالفتاح, نبيهة عبدالرحمن, امير صلاح عمار, سامي). Search the sheets by ONE distinctive word of the name, not the whole name.
 - ayapins5 (11 codes, "do more effort"): حسام (Google صيدليه دكتور حسام, سمادون), عزة (Google عزة نوار, سنتريس), سامي (Google صيدلية سامى, Bagour); street pins: مي يحيي at جنة on ش الجلاء Ashmoun, نبيهة on ش الجلاء Bagour, امير صلاح عمار on ش بلال Bagour, احمد علاء الجعار on ش كمال الشاذلي. All 7 offered → 37 of 46 (run 6). نبيهة's sheet surname is عبدالرحمن, not البسيوني: the only نبيهة in Bagour.
 - "كمال الشاذلي" in Bagour is the north-south main road; Google's own street point (used for الجعار) sits in fields south of town. Owner "Pin أحمد كمال too": ayapins6 put PO 1555478 at بنك الاسكندرية on that road inside town (30.4217, 31.0372), a different spot from الجعار so both can be offered.
+- The owner sent 4 Google Maps links (18 Dec): نصر الضوي (Sirs, 30.4373, 30.9682), صيدلية الامانه (Ashmoun), صيدلية دكتورة إيمان الجديدة (Ashmoun, 30.2978, 30.9842), Mekka El Mokarama (Bagour, 30.4307, 31.0366). ayapins7 pinned PO 1540559 (إيمان حسانين) and PO 1507580 (الأمانة). Google's الامانه sits at 26.9N in the desert; its Facebook page and directories say ميدان صيدناوي, so it uses Google's own place id at the "مدينه صيدناوي" building (30.2969, 30.9789). نصر الضوي and Bagour's مكة المكرمة have NO Pharma Overseas or Ibn Sina code (searched نصر, الضو, مكة across B202), so they cannot be offered on the Anti Infective line.
+- A Google FID's first half is a coarse S2 cell, 0.4–8 km off the place: never use it as a location.
 - Still not done before ayapins6 (9): ناصر الضوي, الحكمة (Sirs), علي وعلي — no sheet code at all; مكة المكرمة (Bagour) — Google has it, no Bagour sheet code; الأمانة (PO 1507580, no address; Google's listing has a broken location); إيمان حسانين (ش الترعة الجانبية not on Google); أحمد كمال (PO 1555478 is on the same street as الجعار, and two same-book codes on one spot are never offered); محمد عبدالسلام عمار (IS 434848 says only "الباجور"); الشافعي (sheets only in villages far from her doctors).
 - Owner "Pin village shops" (18 Dec): ayapins4 put the 7 village-only shops (10 codes) at a mosque or landmark inside each village; 6 now offered, so she is at 30 of 46. محمد عبدالسلام عمار, pinned at معدية بير شمس as its sheet says, is over 1.5 km from all her doctors.
 - The village-only sheet codes were: محمد سرور, مروة محمد عبدالحميد (سمادون), ياسمين دسوقي (شما), رؤوف and سنتريس جديدة (سنتريس), محمد عبدالسلام عمار (كفر الغنامية), بركات (جروان).
