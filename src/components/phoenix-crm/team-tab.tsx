@@ -19,17 +19,14 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
-import { AdministratorReversalsPanel } from "@/components/phoenix-crm/administrator-reversals-panel";
 import { crmPost, crmUrl, errorCodeOf, messageOf, useCrmGet } from "@/components/phoenix-crm/api";
 import { cairoDayOf, cairoStamp, countText, dayLabel, dayLabelWithYear, plural, weekLabel } from "@/components/phoenix-crm/format";
-import { ManagerOwnListSection, ManagerPlansSection } from "@/components/phoenix-crm/manager-plan-team";
 import { matchesWords, PENDING_PILL } from "@/components/phoenix-crm/labels";
-import { PlanBoard } from "@/components/phoenix-crm/plan-board";
 import { PlanEditCard } from "@/components/phoenix-crm/plan-edit-card";
 import { createReloadRun } from "@/components/phoenix-crm/reload-run";
+import { preloadTeamFlowScreens, useTeamFlowScreens, type TeamFlowScreens } from "@/components/phoenix-crm/team-flow-load";
 import { RequestCard } from "@/components/phoenix-crm/request-card";
 import { OffPlanDayCard, type OffPlanDayNotice } from "@/components/phoenix-crm/unplanned-visit-card";
-import { VisitAskInbox } from "@/components/phoenix-crm/visit-asks";
 import {
   CrmBlock,
   CrmButton,
@@ -365,6 +362,11 @@ export function TeamTab({
   // above the sections, so the rep he chose stays chosen when he moves from one section to the next.
   const [repHrId, setRepHrId] = useState<string | null>(null);
   const topRef = useRef<HTMLDivElement>(null);
+  // The screens a tap opens follow the team on the same signal, never ahead of it (team-flow-screens.ts).
+  const teamOnScreen = team.data !== null;
+  useEffect(() => {
+    if (teamOnScreen) preloadTeamFlowScreens();
+  }, [teamOnScreen]);
 
   function scrollToTop() {
     const top = topRef.current;
@@ -620,27 +622,35 @@ export function TeamTab({
   return (
     <div className="min-w-0 scroll-mt-24" ref={topRef}>
       {openMonth ? (
-        <PlanBoard
-          initialMonth={openMonth.month}
-          key={`${openMonth.seatId}|${openMonth.month}`}
-          onBack={{ label: "Team", onBack: closeMonth }}
-          onChanged={refresh}
-          onDirtyChange={onDirtyChange}
-          onOpenList={onOpenList ? () => onOpenList(openMonth.seatId) : undefined}
-          seatId={openMonth.seatId}
-          test={test}
-        />
+        <WithTeamScreens>
+          {(screens) => (
+            <screens.PlanBoard
+              initialMonth={openMonth.month}
+              key={`${openMonth.seatId}|${openMonth.month}`}
+              onBack={{ label: "Team", onBack: closeMonth }}
+              onChanged={refresh}
+              onDirtyChange={onDirtyChange}
+              onOpenList={onOpenList ? () => onOpenList(openMonth.seatId) : undefined}
+              seatId={openMonth.seatId}
+              test={test}
+            />
+          )}
+        </WithTeamScreens>
       ) : openPlan ? (
-        <PlanBoard
-          initialWeekStart={openPlan.weekStart}
-          key={`${openPlan.seatId}|${openPlan.weekStart}`}
-          onBack={{ label: "Team", onBack: closePlan }}
-          onChanged={refresh}
-          onDirtyChange={onDirtyChange}
-          onOpenList={onOpenList ? () => onOpenList(openPlan.seatId) : undefined}
-          seatId={openPlan.seatId}
-          test={test}
-        />
+        <WithTeamScreens>
+          {(screens) => (
+            <screens.PlanBoard
+              initialWeekStart={openPlan.weekStart}
+              key={`${openPlan.seatId}|${openPlan.weekStart}`}
+              onBack={{ label: "Team", onBack: closePlan }}
+              onChanged={refresh}
+              onDirtyChange={onDirtyChange}
+              onOpenList={onOpenList ? () => onOpenList(openPlan.seatId) : undefined}
+              seatId={openPlan.seatId}
+              test={test}
+            />
+          )}
+        </WithTeamScreens>
       ) : (
         <CrmPanel
           description={
@@ -775,27 +785,46 @@ export function TeamTab({
             <RequestsSection idPrefix={idPrefix} onBatchDone={refreshInPlace} onChanged={requestDecided} team={teamShown} test={test} />
           ) : null}
 
-          {current === "decided" && reversibleShown ? <AdministratorReversalsPanel items={reversibleShown} onChanged={requestDecided} /> : null}
+          {current === "decided" && reversibleShown ? (
+            <WithTeamScreens>{(screens) => <screens.AdministratorReversalsPanel items={reversibleShown} onChanged={requestDecided} />}</WithTeamScreens>
+          ) : null}
 
           {current === "lists" && teamShown ? <ListsSection idPrefix={idPrefix} onOpenList={onOpenList} team={teamShown} /> : null}
 
           {/* A manager's week is his, not a rep's: with a rep chosen, the two open on that rep's own manager. */}
           {current === "own_list" && managerPlans ? (
-            <ManagerOwnListSection key={repScope?.hrId ?? "every-rep"} repManagerHrIds={repScope?.managerHrIds} test={test} />
+            <WithTeamScreens>
+              {(screens) => <screens.ManagerOwnListSection key={repScope?.hrId ?? "every-rep"} repManagerHrIds={repScope?.managerHrIds} test={test} />}
+            </WithTeamScreens>
           ) : null}
 
           {current === "manager_plans" && managerPlans ? (
-            <ManagerPlansSection key={repScope?.hrId ?? "every-rep"} repManagerHrIds={repScope?.managerHrIds} test={test} />
+            <WithTeamScreens>
+              {(screens) => <screens.ManagerPlansSection key={repScope?.hrId ?? "every-rep"} repManagerHrIds={repScope?.managerHrIds} test={test} />}
+            </WithTeamScreens>
           ) : null}
 
           {/* What the reps asked of this manager. Answering one refreshes the counts on the page. */}
           {current === "double" && visitAsks ? (
-            <VisitAskInbox cairoToday={cairoToday} onChanged={refresh} place="team" repScope={repScope} test={test} />
+            <WithTeamScreens>
+              {(screens) => <screens.VisitAskInbox cairoToday={cairoToday} onChanged={refresh} place="team" repScope={repScope} test={test} />}
+            </WithTeamScreens>
           ) : null}
         </CrmPanel>
       )}
     </div>
   );
+}
+
+/**
+ * A screen the Team tab opens after a tap, drawn once its file is here (team-flow-screens.ts). On a weak
+ * signal he sees "Opening" for a moment; a lost download says so and asks again, never a blank.
+ */
+function WithTeamScreens({ children }: { children: (screens: TeamFlowScreens) => ReactNode }) {
+  const flow = useTeamFlowScreens();
+  if (flow.screens) return <>{children(flow.screens)}</>;
+  if (flow.failed) return <CrmLoadError message="This screen did not arrive. Check the connection, then try again." onRetry={flow.retry} />;
+  return <CrmLoading label="Opening" />;
 }
 
 // ── Sections ────────────────────────────────────────────────────────────────────────────────────
