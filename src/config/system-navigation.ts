@@ -49,6 +49,7 @@ import {
   KeyRound,
   Landmark,
   Laptop,
+  CalendarCheck2,
   ListChecks,
   Lock,
   Package,
@@ -2029,6 +2030,9 @@ const employeePortalNavigationSectionSeeds = [
       // Visits Report (owner, 6 Dec 2026: "New simple module") — one person's visits over a range, a brick and a list,
       // as a table and as Excel. Field Activity's audience and scope, and its rail flag (showFieldActivityTab).
       { href: "/employee-portals/visits-list", icon: ListChecks, label: "Visits Report", permissions: [{ resource: "double_visit_analytics", action: "read" }], roles: ["District Manager", "Regional Manager", "National Sales Manager", "Product Manager", "Group Product Manager"] },
+      // Younis (owner, 18 Dec 2026) — one rep's month: every doctor against every day, the visits against the grade and the
+      // days between them, as a sheet and as Excel. Field Activity's audience and scope, and its rail flag.
+      { href: "/employee-portals/younis", icon: CalendarCheck2, label: "Younis", permissions: [{ resource: "double_visit_analytics", action: "read" }], roles: ["District Manager", "Regional Manager", "National Sales Manager", "Product Manager", "Group Product Manager"] },
       // Field Absence Calendar — the portal half, the National Sales Manager's own line. The portal
       // rail row is drawn by showFieldAbsenceTab; this row feeds the command palette and Modules Control.
       { href: "/employee-portals/field-absence", icon: CalendarX2, label: "Field Absence Calendar", permissions: [{ resource: "field_absence", action: "read" }], roles: ["National Sales Manager"] },
@@ -4778,6 +4782,15 @@ export const crmPageItems: readonly AdminToolsPageItem[] = [
     description: "One person's visits over the dates you choose, optionally one brick or one list, on screen and as Excel.",
     permissions: [{ resource: "double_visit_analytics", action: "read" }],
   },
+  {
+    // Younis, the ADMIN half (owner, 18 Dec 2026) — beside the Visits Report, the same audience. The field managers
+    // reach the portal half.
+    href: "/admin/younis",
+    icon: CalendarCheck2,
+    label: "Younis",
+    description: "One rep's month: every doctor against every day, the visits against the grade and the days between them, on screen and as Excel.",
+    permissions: [{ resource: "double_visit_analytics", action: "read" }],
+  },
   // ── CRM INTEGRITY RETIRED 2026-11-07, WITH iREPORTS360 ──────────────────────────────────────
   // "CRM Integrity" (/admin/crm-integrity) matched each iReports360 visit against the vendor's own
   // GPS check-ins and flagged save-lag and impossible travel. iReports360 was retired on 6 Nov 2026
@@ -5867,6 +5880,8 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
           "/admin/field-activity",
           // The plain list of one person's visits, beside the day-by-day route report.
           "/admin/visits-list",
+          // One rep's month, doctor against day — beside the plain list of visits.
+          "/admin/younis",
           "/admin/phoenix-crm/integrity",
           // Beside the board rather than inside it, and in this band because a duplicate on a
           // rep's list IS a CRM data-quality question — the same kind the two rows above ask.

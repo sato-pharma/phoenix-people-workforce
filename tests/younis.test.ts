@@ -1,0 +1,228 @@
+import { strict as assert } from "node:assert";
+import { readFileSync } from "node:fs";
+
+import ExcelJS from "exceljs";
+
+import { getNavigationSections } from "../src/config/system-navigation.ts";
+import { isPortalShellRole } from "../src/lib/auth/portal-shell-roles.ts";
+import { FIELD_ACTIVITY_ROLES } from "../src/lib/field-activity/access.ts";
+import { summarizeCoverage } from "../src/lib/phoenix-crm/coverage.ts";
+import {
+  CLOSE_REPEAT_DAYS,
+  gapsText,
+  NO_BRICK_LABEL,
+  resolveYounisQuery,
+  shapeYounisRow,
+  sortYounisRows,
+  summarizeYounis,
+  visitDaysText,
+  visitsPerDay,
+  younisDays,
+  younisFileName,
+  younisResult,
+  type YounisDoctorSource,
+} from "../src/lib/younis/rules.ts";
+import type { PhoenixCrmGrade, PhoenixCrmSettings } from "../src/lib/phoenix-crm/types.ts";
+import type { YounisReport } from "../src/lib/younis/server.ts";
+import { buildYounisWorkbook } from "../src/lib/younis/workbook.ts";
+import { stripComments } from "./support/comment-strip.ts";
+
+// Younis (owner, 18 Dec 2026) — one rep's month: every doctor against every day, the total, the frequency against
+// the grade and the days between the visits, on screen and as Excel.
+
+const RUNNING = { inProgress: true, through: "2026-12-18" };
+const CLOSED = { inProgress: false, through: "2026-11-30" };
+
+function doctor(overrides: Partial<YounisDoctorSource>): YounisDoctorSource {
+  return {
+    bricks: ["شبين الكوم"],
+    customerId: "c1",
+    grade: "A",
+    list: "PM",
+    name: "محمد ابو علي",
+    speciality: "Internal Medicine",
+    target: 3,
+    visitDays: [],
+    ...overrides,
+  };
+}
+
+export async function runYounisTests() {
+  // ── The query: a territory, and a month that has started ───────────────────────────────────────────
+  assert.deepEqual(resolveYounisQuery({ month: "2026-12" }, "2026-12-18"), { ok: false, reason: "Choose a rep." });
+  assert.equal(resolveYounisQuery({ month: "2026-13", seat: "SEAT-PED-REP-GZ4" }, "2026-12-18").ok, false, "a month 13 is refused");
+  assert.equal(resolveYounisQuery({ month: "2027-01", seat: "SEAT-PED-REP-GZ4" }, "2026-12-18").ok, false, "a month that has not started is refused");
+  assert.equal(resolveYounisQuery({ seat: "SEAT'; drop" }, "2026-12-18").ok, false, "a seat id is a code, never free text");
+  assert.deepEqual(resolveYounisQuery({ seat: "SEAT-PED-REP-GZ4" }, "2026-12-18"), { ok: true, query: { month: "2026-12", seatId: "SEAT-PED-REP-GZ4" } }, "no month is this month");
+
+  // ── The days: every day of the month, the field's working days, and the days nobody has lived ────────
+  const december = younisDays("2026-12", "2026-12-18", new Set(["2026-12-25"]));
+  assert.equal(december.length, 31);
+  assert.equal(younisDays("2028-02", "2028-03-01").length, 29, "a leap February");
+  const byIso = new Map(december.map((day) => [day.iso, day]));
+  assert.equal(byIso.get("2026-12-03")?.weekday, "Thu");
+  assert.equal(byIso.get("2026-12-03")?.working, false, "Thursday is not a field day");
+  assert.equal(byIso.get("2026-12-04")?.working, false, "Friday is not a field day");
+  assert.equal(byIso.get("2026-12-05")?.working, true, "Saturday is");
+  assert.equal(byIso.get("2026-12-25")?.holiday, true);
+  assert.equal(byIso.get("2026-12-18")?.ahead, false, "today has been lived");
+  assert.equal(byIso.get("2026-12-19")?.ahead, true, "tomorrow has not");
+
+  // ── His own example: "visited on the 1st and back on the 4th", against "the 1st and the 15th" ─────
+  const bunched = shapeYounisRow(doctor({ visitDays: ["2026-12-15", "2026-12-01", "2026-12-04"] }), RUNNING);
+  assert.deepEqual(bunched.visitDays, ["2026-12-01", "2026-12-04", "2026-12-15"], "in the order they happened");
+  assert.deepEqual(bunched.gaps, [3, 11]);
+  assert.equal(bunched.closeRepeats, 1);
+  assert.deepEqual(bunched.closeDays, ["2026-12-04"], "the visit that came back too soon is the one marked");
+  assert.equal(bunched.shortestGap, 3);
+  assert.equal(bunched.visits, 3);
+  assert.equal(bunched.result, "on-target");
+  assert.equal(bunched.resultLabel, "On target — 3 of 3");
+  assert.equal(bunched.note, "Back after 3 days");
+  assert.equal(gapsText(bunched.gaps), "3 · 11 days");
+  assert.equal(visitDaysText(bunched), "1 Dec · 4 Dec · 15 Dec");
+
+  const even = shapeYounisRow(doctor({ target: 2, visitDays: ["2026-12-01", "2026-12-15"] }), RUNNING);
+  assert.equal(even.closeRepeats, 0, `fourteen days is a cycle, not a repeat inside ${CLOSE_REPEAT_DAYS}`);
+  assert.equal(even.note, null, "an even month gets no note — a note on every row is a note nobody reads");
+
+  // Two visits on one day are TWO (the frequency counts visits) and one square carrying the number.
+  const twice = shapeYounisRow(doctor({ target: 2, visitDays: ["2026-12-06", "2026-12-06"] }), RUNNING);
+  assert.deepEqual(twice.byDay, { "2026-12-06": 2 });
+  assert.equal(twice.visits, 2);
+  assert.deepEqual(twice.gaps, [0]);
+  assert.equal(gapsText(twice.gaps), "Same day");
+  assert.equal(visitDaysText(twice), "6 Dec ×2");
+  assert.ok(twice.note?.startsWith("Twice on the 6th"), twice.note ?? "");
+
+  // The tracking sheet's own sentence when the rep STOPPED, measured to today — never to the month's end.
+  const stopped = shapeYounisRow(doctor({ visitDays: ["2026-12-01", "2026-12-02"] }), RUNNING);
+  assert.equal(stopped.note, "Back after 1 day · Seen on the 1st and the 2nd, then not again.");
+  const early = shapeYounisRow(doctor({ visitDays: ["2026-12-01", "2026-12-02"] }), { inProgress: true, through: "2026-12-03" });
+  assert.equal(early.note, "Back after 1 day", "on the 3rd nobody has been silent for long");
+
+  // ── Against the grade: a running month is "so far"; over-visiting is a deviation, never a bonus ──────
+  assert.deepEqual(younisResult(0, 3, true), { label: "Not visited yet", result: "not-visited" });
+  assert.deepEqual(younisResult(0, 3, false), { label: "Not visited", result: "not-visited" });
+  assert.deepEqual(younisResult(1, 3, true), { label: "1 of 3 so far", result: "under" });
+  assert.deepEqual(younisResult(1, 3, false), { label: "2 short — 1 of 3", result: "under" });
+  assert.deepEqual(younisResult(4, 3, false), { label: "1 over — 4 of 3", result: "over" });
+  assert.deepEqual(younisResult(2, null, false), { label: "2 visits · no grade target", result: "no-target" });
+
+  // ── The order: brick by brick, no brick last; a doctor with two bricks names both ────────────────────
+  const rows = sortYounisRows([
+    shapeYounisRow(doctor({ bricks: [], customerId: "x", name: "Z" }), CLOSED),
+    shapeYounisRow(doctor({ bricks: ["قويسنا"], customerId: "b", name: "B", visitDays: ["2026-11-02"] }), CLOSED),
+    shapeYounisRow(doctor({ bricks: ["شبين الكوم"], customerId: "a", name: "A", visitDays: ["2026-11-02", "2026-11-20", "2026-11-28"] }), CLOSED),
+    shapeYounisRow(doctor({ bricks: ["قويسنا", "شبين الكوم", "قويسنا"], customerId: "m", grade: "A", list: "AM", name: "M", target: 1, visitDays: ["2026-11-02", "2026-11-03"] }), CLOSED),
+  ]);
+  assert.deepEqual(rows.map((row) => row.customerId), ["a", "m", "b", "x"]);
+  assert.equal(rows[1]?.brick, "شبين الكوم · قويسنا");
+  assert.equal(rows[3]?.brick, NO_BRICK_LABEL);
+
+  // ── AM and PM apart, on summarizeCoverage's own arithmetic ─────────────────────────────────────────
+  const settings: Pick<PhoenixCrmSettings, "gradeTargets"> = { gradeTargets: { AM: { A: 1, B: null, C: null }, PM: { A: 3, B: 2, C: 1 } } };
+  for (const list of ["AM", "PM"] as const) {
+    const ours = summarizeYounis(rows, list);
+    const theirs = summarizeCoverage(rows.map((row) => ({ grade: row.grade as PhoenixCrmGrade, listType: row.list, visits: row.visits })), list, settings);
+    assert.equal(ours.doctors, theirs.customers, `${list}: the same list`);
+    assert.equal(ours.covered, theirs.covered, `${list}: the same coverage`);
+    assert.equal(ours.coveragePct, theirs.coveragePct);
+    assert.equal(ours.visits, theirs.visits);
+    assert.equal(ours.onTarget, theirs.onTarget, `${list}: the same frequency`);
+    assert.equal(ours.under, theirs.under);
+    assert.equal(ours.over, theirs.over);
+    assert.equal(ours.frequencyPct, theirs.frequencyPct);
+  }
+  const pm = summarizeYounis(rows, "PM");
+  assert.equal(pm.doctors, 3);
+  assert.equal(pm.covered, 2);
+  assert.equal(pm.visits, 4);
+  const am = summarizeYounis(rows, "AM");
+  assert.equal(am.visits, 2, "the AM account's visits are its own figure");
+  assert.equal(am.over, 1);
+  assert.equal(am.closeRepeatDoctors, 1);
+  assert.deepEqual(visitsPerDay(rows, "PM"), { "2026-11-02": 2, "2026-11-20": 1, "2026-11-28": 1 });
+  assert.deepEqual(visitsPerDay(rows, "AM"), { "2026-11-02": 1, "2026-11-03": 1 }, "never one row for both lists");
+
+  assert.equal(younisFileName("Aya Mamdouh", "Giza 4 · Pedia", "2026-12"), "Younis - Aya Mamdouh - Giza 4 · Pedia - 2026-12.xlsx");
+
+  // ── The workbook: the same rows, a tick on each visit day, AM and PM each day apart ─────────────────
+  const report: YounisReport = {
+    cairoToday: "2026-12-18",
+    days: younisDays("2026-11", "2026-12-18"),
+    holidaysUnread: false,
+    month: { inProgress: false, month: "2026-11", monthEnd: "2026-11-30", monthStart: "2026-11-01" },
+    query: { month: "2026-11", seatId: "SEAT-TEST" },
+    rows,
+    summaries: { AM: am, PM: pm },
+    territory: { areaName: "Menoufia", lineName: "Anti Infective", regionName: "Delta", repNames: "Aya Mamdouh", seatId: "SEAT-TEST", territory: "Menoufia · Anti Infective" },
+    waitingForValidation: { AM: 0, PM: 4 },
+  };
+  const book = new ExcelJS.Workbook();
+  const buffer = await buildYounisWorkbook(report, "2026-12-18T10:00:00Z");
+  await book.xlsx.load(buffer as unknown as Parameters<typeof book.xlsx.load>[0]);
+  const sheet = book.getWorksheet("Younis");
+  assert.ok(sheet, "one sheet, named Younis");
+  const values: string[][] = [];
+  sheet.eachRow((row) => values.push((row.values as unknown[]).slice(1).map((value) => (value === null || value === undefined ? "" : String(value)))));
+  const headerIndex = values.findIndex((row) => row[0] === "Doctor");
+  assert.ok(headerIndex > 0, "the table has a header");
+  const header = values[headerIndex] as string[];
+  assert.equal(header[5], "1\nSu", "the 1st of November 2026 is a Sunday");
+  assert.equal(header.filter((cell) => /^\d+\n/.test(cell)).length, 30, "thirty day columns for November");
+  const doctorA = values[headerIndex + 1] as string[];
+  assert.equal(doctorA[0], "A");
+  assert.equal(doctorA[2], "شبين الكوم");
+  assert.equal(doctorA[5 + 1], "✓", "a tick on the 2nd");
+  assert.equal(doctorA[5 + 19], "✓", "a tick on the 20th");
+  assert.equal(doctorA[5 + 30], "3", "the visits");
+  assert.equal(doctorA[5 + 32], "On target — 3 of 3");
+  assert.equal(doctorA[5 + 33], "2 Nov · 20 Nov · 28 Nov");
+  assert.equal(doctorA[5 + 34], "18 · 8 days");
+  const flat = values.map((row) => row.join(" | ")).join("\n");
+  assert.ok(flat.includes("PM doctors — 3 on the list · covered 2 (66.7%) · 4 visits"), "PM's own summary line");
+  assert.ok(flat.includes("AM accounts — 1 on the list"), "AM's own summary line, apart");
+  assert.ok(flat.includes("4 PM doctors are waiting for validation"), "the doctors not yet on the sheet are named as a number");
+  assert.ok(flat.includes("PM doctors — visits that day") && flat.includes("AM accounts — visits that day"), "two foot rows, never one");
+  assert.ok(!flat.includes("Pharmacy |"), "no pharmacy row");
+
+  // The frozen head is the house title and the column header and nothing more (owner, 18 Dec 2026: the figures
+  // above the table took the page on a small laptop or a phone) — the figures and the key sit UNDER the table.
+  let headerRow = 0;
+  let pmLineRow = 0;
+  let keyRow = 0;
+  sheet.eachRow((row, number) => {
+    const first = String(row.getCell(1).value ?? "");
+    if (first === "Doctor") headerRow = number;
+    if (first.startsWith("PM doctors — 3 on the list")) pmLineRow = number;
+    if (first.startsWith("A tick is a counted visit")) keyRow = number;
+  });
+  assert.equal(headerRow, 4, "the column header sits straight under the three masthead rows");
+  assert.equal(sheet.views[0]?.state, "frozen");
+  assert.equal((sheet.views[0] as { ySplit?: number }).ySplit, 4, "only the masthead and the header are frozen");
+  assert.ok(pmLineRow > headerRow + rows.length && keyRow > pmLineRow, "the figures and the key come after the doctors");
+  assert.ok(String(sheet.getRow(2).getCell(1).value).includes("PM doctors covered 2 of 3 · AM accounts covered 1 of 1"), "the subtitle still carries both coverage figures");
+
+  // ── One reader: the reports' own list and visits, never a second query of the visit table ────────────
+  const server = stripComments(readFileSync("src/lib/younis/server.ts", "utf8"));
+  assert.match(server, /import \{ listedCustomers, visitDaysByCustomer \} from "@\/lib\/phoenix-crm\/server\/reports"/);
+  assert.ok(!/from\("phoenix_crm_visits"\)|phoenix_crm_countable_visits/.test(server), "Younis counts through the reports' reader, never its own");
+  assert.match(server, /canOpenSubject\(access, hrId\)/, "a territory is offered only through Field Activity's scope");
+  assert.match(server, /canonicalHrIdKey\(hrId\) !== viewerKey/, "and never the viewer's own rep seat (golden rule #1)");
+
+  // ── Reach: every Field Activity role gets a row in its own shell; the Medical Rep gets none ─────────
+  const offeredTo = (role: string, mode: "admin" | "employee-portal") =>
+    getNavigationSections(mode)
+      .flatMap((section) => section.items)
+      .filter((item) => item.href.endsWith("/younis"))
+      .filter((item) => (!item.roles || item.roles.includes(role as never)) && !(item.excludedRoles ?? []).includes(role as never));
+  for (const role of FIELD_ACTIVITY_ROLES) {
+    const mode = isPortalShellRole(role) ? "employee-portal" : "admin";
+    const found = offeredTo(role, mode);
+    assert.ok(found.length >= 1, `${role} has a Younis row in the ${mode} shell`);
+    assert.ok(found.every((item) => item.href === (mode === "admin" ? "/admin/younis" : "/employee-portals/younis")), `${role}'s row points into its own shell`);
+  }
+  assert.equal(offeredTo("Medical Representative", "employee-portal").length, 0, "the Medical Rep never gets the row");
+  assert.ok(!(FIELD_ACTIVITY_ROLES as readonly string[]).includes("Medical Representative"), "and never the page");
+}

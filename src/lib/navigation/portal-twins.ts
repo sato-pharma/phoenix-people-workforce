@@ -162,6 +162,7 @@ const TWIN_RULES: readonly TwinRule[] = [
   // shell refuses. The portal half is a real page with the same gate; the admin page names it.
   { from: "/admin/field-activity", to: "/employee-portals/field-activity" },
   { from: "/admin/visits-list", to: "/employee-portals/visits-list" },
+  { from: "/admin/younis", to: "/employee-portals/younis" },
   { from: "/admin/field-absence", to: "/employee-portals/field-absence" },
 
   // ── Direct orders ──────────────────────────────────────────────────────────

@@ -157,6 +157,8 @@ const MODULE_PLACEMENT: Readonly<Record<string, { icon: string; section: NativeM
   "/employee-portals/field-activity": { icon: "map-outline", section: "Field Work" },
   // Visits Report (owner, 6 Dec 2026) — under Field Activity, the same audience.
   "/employee-portals/visits-list": { icon: "list-outline", section: "Field Work" },
+  // Younis (owner, 18 Dec 2026) — beside the Visits Report, the same audience.
+  "/employee-portals/younis": { icon: "calendar-outline", section: "Field Work" },
   "/employee-portals/team-calendar": { icon: "people-circle-outline", section: "Field Work" },
   "/employee-portals/field-absence": { icon: "calendar-clear-outline", section: "Field Work" },
   // ── KPIs ──────────────────────────────────────────────────────────────────────────────────────

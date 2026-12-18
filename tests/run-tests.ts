@@ -705,6 +705,7 @@ import { runLocationIqGeocodeConfidenceTests } from "./locationiq-geocode-confid
 import { runPrivateCalendarTests } from "./private-calendar.test.ts";
 import { runFieldActivityReportTests } from "./field-activity-report.test.ts";
 import { runVisitsListTests } from "./visits-list.test.ts";
+import { runYounisTests } from "./younis.test.ts";
 import { runFieldActivityPhoenixLagTests } from "./field-activity-phoenix-lag.test.ts";
 import { runFieldAbsenceCalendarTests } from "./field-absence-calendar.test.ts";
 import { runRepProductAchievementTests } from "./rep-product-achievement.test.ts";
@@ -5146,6 +5147,11 @@ await runTest(
   "visits report (one person's visits over a range: the cap is named, the time is Cairo's, AM · PM · Pharmacy "
   + "stay three counts apart, the brick filter narrows to one brick, and the Medical Rep never reaches it)",
   runVisitsListTests,
+);
+await runTest(
+  "younis (one rep's month: every doctor against every day, the visits, the grade, the days between and the note; "
+  + "AM and PM apart on summarizeCoverage's arithmetic, the workbook reads back cell by cell, and the Medical Rep never reaches it)",
+  runYounisTests,
 );
 await runTest(
   "field activity Phoenix lag (a Phoenix CRM stop's check-in is its log, so its lag is not measured and the day "
