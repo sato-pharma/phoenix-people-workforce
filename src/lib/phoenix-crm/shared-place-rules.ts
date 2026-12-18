@@ -58,24 +58,22 @@ import { isUsableFix } from "@/lib/phoenix-crm/geo";
 import { parseAddedPhotoPaths, parseExtraPhotoPaths } from "@/lib/phoenix-crm/timetable-pages-rules";
 import { parseTimings } from "@/lib/phoenix-crm/timings";
 import type { PhoenixCrmTiming } from "@/lib/phoenix-crm/types";
+import {
+  countSharedPlaceDays,
+  SHARED_PLACE_KINDS,
+  SHARED_PLACE_TITLE,
+  type SharedPlaceKind,
+  type SharedPlaceNamed,
+  sharedPlanCapRefusal,
+} from "@/lib/phoenix-crm/shared-place-cap";
 
-/**
- * Scope is every shared venue, not the polyclinic alone (his third answer, 2026-10-09) — but THREE
- * kinds, not four: he read the chooser on the rep's own screen the same day and said "remove medical
- * tower option". A tower is captured as whichever of these three the sign on it says.
- */
-export const SHARED_PLACE_KINDS = [
-  { key: "polyclinic", label: "Polyclinic", one: "One polyclinic" },
-  { key: "medical_centre", label: "Medical centre", one: "One medical centre" },
-  { key: "hospital_outpatient", label: "Hospital outpatient", one: "One hospital outpatient clinic" },
-] as const;
-
-export type SharedPlaceKind = (typeof SHARED_PLACE_KINDS)[number]["key"];
+// The cap, its sentences and the three kinds live in the light file the plan board reads; every one is
+// still answered from here.
+export { countSharedPlaceDays, SHARED_PLACE_KINDS, SHARED_PLACE_TITLE, sharedPlanCapRefusal };
+export type { SharedPlaceKind, SharedPlaceNamed };
 
 export const SHARED_PLACE_KIND_KEYS: readonly SharedPlaceKind[] = SHARED_PLACE_KINDS.map((kind) => kind.key);
 
-/** The screen's own words for the whole idea. The rep never reads "shared place". */
-export const SHARED_PLACE_TITLE = "Polyclinic or centre";
 /** What the venue's name box asks for: the building, never a person. */
 export const SHARED_PLACE_NAME_LABEL = "The name on the building";
 export const SHARED_PLACE_NAME_MAX = 200;
@@ -101,11 +99,6 @@ export function sharedPlaceKindNoun(key: string | null): string {
   if (key === "medical_centre") return "medical centre";
   if (key === "hospital_outpatient") return "hospital";
   return "building";
-}
-
-/** "One medical centre" — the subject of the cap sentences below. */
-function oneOfThese(kind: SharedPlaceKind): string {
-  return SHARED_PLACE_KINDS.find((entry) => entry.key === kind)?.one ?? "One shared place";
 }
 
 // ── Capturing the venue ─────────────────────────────────────────────────────────────────────────
@@ -377,33 +370,6 @@ export const SHARED_PLACE_DAILY_CAP_DEFAULT = 3;
 export const SHARED_PLACE_DAY_FULL_CODE = "phoenix_crm:shared_place_day_full";
 
 /**
- * One day of one venue, over the cap. `dayLabel` is passed in — `planDayLabel`'s own words — so this
- * module never imports the plan rules that call it.
- *
- * Golden rule #1: it names the venue, the count and the cap, and nothing about any check on him.
- */
-function sharedPlaceCapRefusal(input: {
-  name: string;
-  kind: SharedPlaceKind;
-  dayLabel: string;
-  placed: number;
-  cap: number;
-}): string {
-  return `${input.name} has ${input.placed} visits on ${input.dayLabel}. ${oneOfThese(input.kind)} holds ${input.cap} visits a day at most.`;
-}
-
-/** The same sentence on the send, where the fix is a different one: take one off and save first. */
-function sharedPlaceSendCapRefusal(input: {
-  name: string;
-  kind: SharedPlaceKind;
-  dayLabel: string;
-  placed: number;
-  cap: number;
-}): string {
-  return `${sharedPlaceCapRefusal(input)} Take one off that day, save, then send.`;
-}
-
-/**
  * At the door, where the refusal comes from the database's own trigger.
  *
  * 🔴 IT NAMES NEITHER THE VENUE NOR THE NUMBER, and that is deliberate rather than lazy: this
@@ -415,80 +381,3 @@ function sharedPlaceSendCapRefusal(input: {
 export const SHARED_PLACE_DAY_FULL_TEXT =
   "This polyclinic or centre already has all the visits it takes in one day. Log the others on another day.";
 
-/**
- * A plan day's visits per venue: `day → sharedPlaceId → count`.
- *
- * It counts the ITEMS of the plan, whatever customer each one is for, because the cap is the venue's.
- * An item whose place is not seated in one contributes nothing — a customer with his own clinic is
- * never part of a venue's day.
- */
-export function countSharedPlaceDays(
-  items: ReadonlyArray<{ planDate: string; sharedPlaceId: string | null }>,
-): Map<string, Map<string, number>> {
-  const perDay = new Map<string, Map<string, number>>();
-  for (const item of items) {
-    if (!item.sharedPlaceId) continue;
-    const venues = perDay.get(item.planDate) ?? new Map<string, number>();
-    venues.set(item.sharedPlaceId, (venues.get(item.sharedPlaceId) ?? 0) + 1);
-    perDay.set(item.planDate, venues);
-  }
-  return perDay;
-}
-
-/** What a caller needs to name the venue in the refusal. */
-export type SharedPlaceNamed = { sharedPlaceId: string; name: string; kind: SharedPlaceKind };
-
-/**
- * The first day, in date order, where one venue is over the cap — or null.
- *
- * Days are answered sorted, never in Map order, so the earliest offending day is the one named: Map
- * order depends on which rows a read happened to return first, which would make the refusal wobble
- * between two saves of the same plan.
- */
-export function sharedPlanCapRefusal(input: {
-  items: ReadonlyArray<{ planDate: string; sharedPlaceId: string | null }>;
-  venues: ReadonlyMap<string, SharedPlaceNamed>;
-  cap: number;
-  dayLabel: (isoDay: string) => string;
-  onlyDays?: ReadonlyArray<string> | null;
-  /** The send's own closing sentence. The save's refusal ends at the cap. */
-  forSend?: boolean;
-  /**
-   * The venues the owner lifted outright for this seat (owner, 2026-10-31 — named hospitals: any count on
-   * the plan, planned or not), from `phoenix_crm_venue_cap_lifted`, the door's own rule. Nothing planned
-   * there is counted, so the venue is never full.
-   */
-  liftedVenues?: ReadonlySet<string>;
-  /**
-   * A venue's own raised daily number (owner, 2026-11-02: "instead of making the cap 3, make it 5, make it 7"),
-   * `sharedPlaceId → number`, from `daily_cap`. It can only widen: the door holds the greater of the two, so
-   * this does too, and a venue left out of the map holds `cap`.
-   */
-  venueCaps?: ReadonlyMap<string, number>;
-}): string | null {
-  const nameable = input.onlyDays ? new Set(input.onlyDays) : null;
-  const lifted = input.liftedVenues;
-  const perDay = countSharedPlaceDays(
-    lifted && lifted.size > 0 ? input.items.filter((item) => !item.sharedPlaceId || !lifted.has(item.sharedPlaceId)) : input.items,
-  );
-  for (const day of [...perDay.keys()].sort()) {
-    if (nameable && !nameable.has(day)) continue;
-    const venues = perDay.get(day);
-    if (!venues) continue;
-    for (const sharedPlaceId of [...venues.keys()].sort()) {
-      const placed = venues.get(sharedPlaceId) ?? 0;
-      const capHere = Math.max(input.cap, input.venueCaps?.get(sharedPlaceId) ?? 0);
-      if (placed <= capHere) continue;
-      const venue = input.venues.get(sharedPlaceId);
-      const said = {
-        name: venue?.name ?? SHARED_PLACE_TITLE,
-        kind: venue?.kind ?? "polyclinic",
-        dayLabel: input.dayLabel(day),
-        placed,
-        cap: capHere,
-      };
-      return input.forSend ? sharedPlaceSendCapRefusal(said) : sharedPlaceCapRefusal(said);
-    }
-  }
-  return null;
-}

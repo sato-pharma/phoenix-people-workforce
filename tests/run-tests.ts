@@ -3552,6 +3552,7 @@ import { runClosingFilmTests } from "./closing-film.test.ts";
 import { runPhoenixCrmVisitsLightOpenTests } from "./phoenix-crm-visits-light-open.test.ts";
 import { runPhoenixCrmListLightOpenTests } from "./phoenix-crm-list-light-open.test.ts";
 import { runPhoenixCrmTeamLightOpenTests } from "./phoenix-crm-team-light-open.test.ts";
+import { runPhoenixCrmPlanLightOpenTests } from "./phoenix-crm-plan-light-open.test.ts";
 import { runPortalLandingLightOpenTests } from "./portal-landing-light-open.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
@@ -13912,6 +13913,7 @@ await runTest("the employee portal's dark theme (18 Dec 2026): Light by default 
 await runTest("the Visits day list opens without Add visit (18 Dec 2026, owner: \"shrink the Visits page for weak signal\"): the tab imports none of the flow as a value, the flow comes through one barrel downloaded in the background once the day shows, a lost download offers to try again, and the players and the rejected-visit map are their own small downloads", runPhoenixCrmVisitsLightOpenTests);
 await runTest("the List opens without the screens a tap opens (19 Dec 2026, owner: \"shrink the List\"): neither the tab nor the board imports a tapped screen as a value, the light helpers live in list-screen-kit.ts, the screens come through one barrel downloaded once the list shows, and a lost download offers to try again", runPhoenixCrmListLightOpenTests);
 await runTest("the Team tab opens without the screens a tap opens (19 Dec 2026, owner: \"Shrink the Team page\"): the tab imports neither the plan board, the manager-plan sections, the double-visit inbox nor the reversals as a value, they come through one barrel downloaded once the team shows, and a lost download offers to try again", runPhoenixCrmTeamLightOpenTests);
+await runTest("the Plan opens without the rule files it never runs (19 Dec 2026, owner: \"shrink the Plan page\"): the plan board reaches neither shared-place-rules.ts nor pm-name-rules.ts, the venue cap and the full-name tag live in light files with no imports, and the heavy files re-export the same objects", runPhoenixCrmPlanLightOpenTests);
 await runTest("the portal landing, where a rep's day lives, opens without other people's code (19 Dec 2026, owner: \"shrink the Today tab for weak signal\"): the map, the interview card, the Marketing Manager's inbox and the CV folders row are each their own download placed from landing-later.tsx, Best order carries one button and downloads its view on the press, and the CRM button is a leaf ui.tsx re-exports", runPortalLandingLightOpenTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
