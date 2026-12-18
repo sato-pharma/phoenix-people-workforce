@@ -235,7 +235,21 @@ function sectionsOf(rows: ReadonlyArray<Row>): Array<{ key: string; head: ReactN
   return sections;
 }
 
-function CustomerBlock({ customer, showLine }: { customer: PotentialSalesCustomer; showLine: boolean }) {
+/**
+ * One customer, month by month. Also drawn on the marketing and direct-order approval windows (owner, 18 Dec 2026), where
+ * `pharmacyBadge` names the pharmacy the request is for and `why` says why this customer is shown.
+ */
+export function CustomerBlock({
+  customer,
+  pharmacyBadge,
+  showLine,
+  why,
+}: {
+  customer: PotentialSalesCustomer;
+  pharmacyBadge?: (pharmacyKey: string) => string | null;
+  showLine: boolean;
+  why?: string | null;
+}) {
   const closed = new Set(customer.months.filter((month) => month.closed).map((month) => month.period));
   const at = <T,>(record: Record<string, T>, period: string): T | undefined => (closed.has(period) ? record[period] : undefined);
   const rows: Row[] = [
@@ -253,7 +267,19 @@ function CustomerBlock({ customer, showLine }: { customer: PotentialSalesCustome
     { key: "s-pharmacies", head: `The ${plural(customer.pharmacies.length, "pharmacy", "pharmacies")} linked`, cell: () => null, tone: "section" },
     ...customer.pharmacies.map((pharmacy) => ({
       key: `ph-${pharmacy.key}`,
-      head: <RowHead note={pharmacyNote(pharmacy)} title={pharmacy.name} />,
+      head: (
+        <RowHead
+          note={pharmacyNote(pharmacy)}
+          title={
+            <>
+              {pharmacy.name}
+              {pharmacyBadge?.(pharmacy.key) ? (
+                <span className="ml-1.5 inline-block border border-orange-300 bg-orange-50 px-1.5 py-px align-middle text-phx-xs font-black uppercase tracking-[0.08em] text-orange-800">{pharmacyBadge(pharmacy.key)}</span>
+              ) : null}
+            </>
+          }
+        />
+      ),
       cell: (period: string) => <PharmacyCell month={at(pharmacy.months, period)} />,
     })),
   ];
@@ -265,6 +291,7 @@ function CustomerBlock({ customer, showLine }: { customer: PotentialSalesCustome
           <p className="mt-0.5 break-words text-xs font-semibold text-slate-500">
             {[customer.repName ?? "Vacant territory", customer.areaName, showLine ? customer.lineName : null].filter(Boolean).join(" · ")}
           </p>
+          {why ? <p className="mt-0.5 break-words text-xs font-bold text-orange-800">{why}</p> : null}
         </div>
       </div>
       <MonthTable months={customer.months} rows={customer.pharmacies.length > 0 ? rows : rows.slice(0, -1)} />
