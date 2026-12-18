@@ -939,6 +939,7 @@
   "never-horizontal-scroll-always-mobile-and-desktop-friendly": "platform",
   "never-lower-the-compact-window-or-the-default-effort": "sessions",
   "never-move-a-browser-program-folder-off-c": "platform-access",
+  "never-move-a-vacant-areas-list-to-other-reps": "org",
   "never-put-his-physical-actions-in-the-next-step-box": "global",
   "never-rotate-the-supabase-db-password-with-alter-role": "database",
   "never-save-a-production-form-he-asked-steps-for": "global",
