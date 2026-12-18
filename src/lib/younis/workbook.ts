@@ -25,6 +25,9 @@ import {
   visitsPerDay,
   YOUNIS_LIST_LABEL,
   YOUNIS_LISTS,
+  younisCallRateNote,
+  younisKeyCards,
+  type YounisCardTone,
   type YounisDoctorRow,
   type YounisList,
   type YounisSummary,
@@ -74,6 +77,72 @@ function resultInk(row: YounisDoctorRow, inProgress: boolean): string {
   return HOUSE_XLSX_COLORS.body;
 }
 
+function cardInk(tone: YounisCardTone): string {
+  if (tone === "good") return HOUSE_XLSX_SIGNAL.good.ink;
+  if (tone === "warn") return HOUSE_XLSX_SIGNAL.warn.ink;
+  if (tone === "bad") return HOUSE_XLSX_SIGNAL.bad.ink;
+  if (tone === "muted") return HOUSE_XLSX_COLORS.muted;
+  return HOUSE_XLSX_COLORS.deep;
+}
+
+/** A card's width in Excel column units, so six cards across the lead and day columns come out even. */
+const CARD_WIDTH = 24;
+
+/**
+ * The six key cards on ONE row: column A (frozen, so a phone always shows it) says what the strip is and where the
+ * call rate stands; each card is a merged block — the measure in small capitals, the figure large, the count under
+ * it. White ground and hairlines with a brand-blue rule on top, the ink rule's way (no fill); the call rate's figure
+ * alone carries the status signal, because only it has a target.
+ */
+function writeKeyCards(sheet: ExcelJS.Worksheet, rowNumber: number, report: YounisReport, columnCount: number): void {
+  const row = sheet.getRow(rowNumber);
+  row.height = 46;
+  const topRule = { color: { argb: HOUSE_XLSX_COLORS.blue }, style: "medium" as const };
+
+  const lead = row.getCell(1);
+  lead.value = {
+    richText: [
+      { font: { bold: true, color: { argb: HOUSE_XLSX_COLORS.deep }, name: HOUSE_XLSX_FONT, size: 10 }, text: "Key figures\n" },
+      { font: { color: { argb: HOUSE_XLSX_COLORS.muted }, name: HOUSE_XLSX_FONT, size: 8 }, text: `${monthLabel(report.month.month)}${report.month.inProgress ? ", so far" : ""}\n${younisCallRateNote(report.callRate)}` },
+    ],
+  };
+  lead.alignment = { horizontal: "left", indent: 1, vertical: "middle", wrapText: true };
+  lead.border = { bottom: HAIR, top: topRule };
+
+  let column = 2;
+  for (const card of younisKeyCards(report.summaries, report.callRate, report.month.inProgress)) {
+    const start = column;
+    let width = 0;
+    while (width < CARD_WIDTH && column <= columnCount) {
+      width += sheet.getColumn(column).width ?? 8;
+      column += 1;
+    }
+    const end = column - 1;
+    if (end < start) break;
+    if (end > start) sheet.mergeCells(rowNumber, start, rowNumber, end);
+    const cell = row.getCell(start);
+    cell.value = {
+      richText: [
+        { font: { bold: true, color: { argb: HOUSE_XLSX_COLORS.muted }, name: HOUSE_XLSX_FONT, size: 7.5 }, text: `${card.label.toUpperCase()}\n` },
+        { font: { bold: true, color: { argb: cardInk(card.tone) }, name: HOUSE_XLSX_FONT, size: card.value.length > 7 ? 13 : 17 }, text: `${card.value}\n` },
+        { font: { color: { argb: HOUSE_XLSX_COLORS.body }, name: HOUSE_XLSX_FONT, size: 8 }, text: card.caption },
+      ],
+    };
+    cell.alignment = { horizontal: "left", indent: 1, vertical: "middle", wrapText: true };
+    // Each card is its own ruled block; a heavier hairline between the three measures pairs PM with AM.
+    const pairEnd = card.list === "AM";
+    const pairRule = { color: { argb: HOUSE_XLSX_COLORS.deep }, style: "thin" as const };
+    for (let index = start; index <= end; index += 1) {
+      row.getCell(index).border = {
+        bottom: HAIR,
+        top: topRule,
+        ...(index === start ? { left: HAIR } : {}),
+        ...(index === end ? { right: pairEnd ? pairRule : HAIR } : {}),
+      };
+    }
+  }
+}
+
 export async function buildYounisWorkbook(report: YounisReport, generatedAtIso: string): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Phoenix Workforce";
@@ -93,19 +162,16 @@ export async function buildYounisWorkbook(report: YounisReport, generatedAtIso: 
   let row = writeHouseMasthead(workbook, sheet, {
     columns: columnCount,
     provenance: [houseGeneratedAt(generatedAtIso), report.territory.territory],
-    subtitle: [
-      "Younis",
-      report.territory.territory,
-      ...(report.month.inProgress ? ["month still running"] : []),
-      ...YOUNIS_LISTS.map((list) => `${YOUNIS_LIST_LABEL[list]} covered ${report.summaries[list].covered} of ${report.summaries[list].doctors}`),
-      "figures and key under the table",
-    ].join(" · "),
+    subtitle: ["Younis", report.territory.territory, ...(report.month.inProgress ? ["month still running"] : []), "every figure and the key under the table"].join(" · "),
     title,
   });
 
-  // ── The header — straight under the masthead, so the frozen head is the title and this row and nothing more
-  // (owner, 18 Dec 2026: the figures above the table took the page, and a manager opens this on a small laptop
-  // or a phone). The month's figures and the key go UNDER the table.
+  // ── The key cards, one ruled strip, then the header — the frozen head is the title, the cards and the header and
+  // nothing more (owner, 18 Dec 2026: the lines of figures above the table took the page on a small laptop or a
+  // phone; then "the coverage of the AM and the PM, and the frequency percentage, and the call rate in key cards
+  // aside each other"). The full figures and the key go UNDER the table.
+  writeKeyCards(sheet, row, report, columnCount);
+  row += 1;
   const headerRowNumber = row;
   const header = sheet.getRow(row);
   header.height = 26;

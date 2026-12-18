@@ -7,17 +7,19 @@ import {
   dayMonthLabel,
   gapsText,
   monthLabel,
-  percentText,
   resolveYounisQuery,
   visitDaysText,
   visitsPerDay,
   YOUNIS_LIST_LABEL,
   YOUNIS_LISTS,
+  younisCallRateNote,
+  younisKeyCards,
   younisSearch,
+  type YounisCardTone,
   type YounisDay,
   type YounisDoctorRow,
+  type YounisKeyCard,
   type YounisList,
-  type YounisSummary,
 } from "@/lib/younis/rules";
 import { loadYounisReport, loadYounisTerritories, type YounisReport } from "@/lib/younis/server";
 
@@ -88,37 +90,52 @@ export async function YounisScreen({ access, basePath, params }: { access: Field
   );
 }
 
-function Tile({ label, value, caption }: { label: string; value: string; caption?: string }) {
+const CARD_INK: Record<YounisCardTone, string> = {
+  bad: "text-rose-700",
+  good: "text-emerald-700",
+  muted: "text-slate-400",
+  plain: "text-slate-900",
+  warn: "text-amber-700",
+};
+
+/** One key figure: what it measures, the figure, and what it is made of. Flat, square, no fill. */
+function KeyCard({ card }: { card: YounisKeyCard }) {
   return (
-    <div className="min-w-0 bg-white px-3.5 py-3">
-      <p className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-slate-500">{label}</p>
-      <p className="mt-1 text-xl font-black tabular-nums text-slate-900">{value}</p>
-      {caption ? <p className="mt-0.5 break-words text-xs text-slate-500">{caption}</p> : null}
+    <div className={`min-w-0 bg-white px-4 py-3.5 ${card.list === "AM" && card.measure !== "Call rate" ? "lg:border-r lg:border-slate-300" : ""}`}>
+      <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-slate-500">{card.label}</p>
+      <p className={`mt-1.5 text-[1.7rem] font-black leading-none tabular-nums tracking-tight ${CARD_INK[card.tone]}`}>{card.value}</p>
+      <p className="mt-2 break-words text-xs leading-snug text-slate-600">{card.caption}</p>
     </div>
   );
 }
 
-function SummaryBand({ list, summary, waiting }: { list: YounisList; summary: YounisSummary; waiting: number }) {
+/**
+ * The six key figures side by side — coverage, frequency and call rate, PM beside AM — the same cards the Excel
+ * sheet carries above its grid. Two to a row on a phone so each PM keeps its AM next to it; one row on a desktop.
+ */
+function KeyCards({ report }: { report: YounisReport }) {
+  const cards = younisKeyCards(report.summaries, report.callRate, report.month.inProgress);
+  const waiting = YOUNIS_LISTS.filter((list) => report.waitingForValidation[list] > 0);
   return (
-    <div className="min-w-0 space-y-2">
-      <p className="text-sm font-black text-slate-900">{YOUNIS_LIST_LABEL[list]}</p>
-      <div className="grid grid-cols-2 gap-px border border-slate-200 bg-slate-200 sm:grid-cols-3">
-        <Tile label="On the list" value={String(summary.doctors)} />
-        <Tile caption={percentText(summary.coveragePct)} label="Covered" value={String(summary.covered)} />
-        <Tile label="Visits" value={String(summary.visits)} />
-        <Tile
-          caption={summary.withTarget > 0 ? `of ${summary.withTarget} with a grade target · ${percentText(summary.frequencyPct)}` : "No grade target set"}
-          label="On target"
-          value={String(summary.onTarget)}
-        />
-        <Tile caption="Over-visiting is a deviation too" label="Under · Over" value={`${summary.under} · ${summary.over}`} />
-        <Tile caption={`Doctors seen again inside ${CLOSE_REPEAT_DAYS} days`} label="Close repeats" value={String(summary.closeRepeatDoctors)} />
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-900">Key figures</p>
+        <p className="text-xs text-slate-500">{younisCallRateNote(report.callRate)}</p>
       </div>
-      {waiting > 0 ? (
-        <p className="text-xs text-slate-500">
-          {waiting} more {waiting === 1 ? "is" : "are"} waiting for validation — not on this sheet, and counted in nothing until validated.
-        </p>
-      ) : null}
+      <div className="grid grid-cols-2 gap-px border border-t-[3px] border-slate-200 border-t-slate-900 bg-slate-200 lg:grid-cols-6">
+        {cards.map((card) => (
+          <KeyCard card={card} key={card.key} />
+        ))}
+      </div>
+      {waiting.map((list) => {
+        const count = report.waitingForValidation[list];
+        return (
+          <p className="text-xs text-slate-500" key={list}>
+            {YOUNIS_LIST_LABEL[list]}: {count} more {count === 1 ? "is" : "are"} waiting for validation — not on this sheet, and counted in
+            nothing until validated.
+          </p>
+        );
+      })}
     </div>
   );
 }
@@ -289,11 +306,7 @@ function SheetBody({ report }: { report: YounisReport }) {
               {territory.territory} · {monthLabel(month.month)} · {through}
             </p>
           </div>
-          <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-            {YOUNIS_LISTS.map((list) => (
-              <SummaryBand key={list} list={list} summary={report.summaries[list]} waiting={report.waitingForValidation[list]} />
-            ))}
-          </div>
+          <KeyCards report={report} />
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-100 pt-4 text-xs text-slate-600">
             <span className="inline-flex items-center gap-1.5">
               <span aria-hidden className="inline-block h-3 w-3 bg-slate-900" /> A counted visit (a number: two or more that day)
