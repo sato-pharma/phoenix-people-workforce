@@ -1,0 +1,204 @@
+/**
+ * Younis — the reads (the pure half and its reasons are in `rules.ts`).
+ *
+ * WHO MAY READ WHICH TERRITORY IS BORROWED, NEVER REWRITTEN. The audience and the scope are Field Activity's
+ * (`resolveFieldActivityAccess` + `canOpenSubject`) — the National Sales, Regional, District, Product and Group
+ * Product Managers, the SFE Manager, the CEO and the Super Admin, over the people their org tree gives them, and
+ * never the Medical Rep. A territory is offered when one of the people on it is in the viewer's scope — and never
+ * when the only person on it is the viewer himself: an acting District Manager's own rep seat is HIS month, and
+ * the days-between judge it (Phoenix CRM golden rule #1).
+ *
+ * WHAT IT COUNTS. `listedCustomers` and `visitDaysByCustomer` are the Frequency / Tracking sheet reports' own
+ * reads (`phoenix-crm/server/reports.ts`), imported rather than copied, so a doctor's number here is the number
+ * on those tabs. The brick is the doctor's validated Phoenix place (`phoenix_crm_places`, active), the order the
+ * Reps List reads a brick in.
+ */
+
+import { loadCallRateHolidays } from "@/lib/crm/call-rate-holidays";
+import { cairoTodayIso } from "@/lib/crm/dates";
+import { canOpenSubject, type FieldActivityAccess } from "@/lib/field-activity/access";
+import { canonicalHrIdKey } from "@/lib/hr-id";
+import { gradeTarget } from "@/lib/phoenix-crm/coverage";
+import { resolveReportMonth, type ReportMonth } from "@/lib/phoenix-crm/report-rules";
+import { seatOccupants, territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
+import { loadPhoenixCrmOrg } from "@/lib/phoenix-crm/server/org";
+import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
+import { listedCustomers, visitDaysByCustomer } from "@/lib/phoenix-crm/server/reports";
+import { loadPhoenixCrmConfig } from "@/lib/phoenix-crm/server/settings";
+import type { PhoenixCrmGrade } from "@/lib/phoenix-crm/types";
+import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
+import { getSupabaseAdmin } from "@/lib/supabase/server";
+import {
+  shapeYounisRow,
+  sortYounisRows,
+  summarizeYounis,
+  YOUNIS_LISTS,
+  younisDays,
+  type YounisDay,
+  type YounisDoctorRow,
+  type YounisList,
+  type YounisQuery,
+  type YounisSummary,
+} from "@/lib/younis/rules";
+
+export type YounisTerritory = {
+  seatId: string;
+  /** "Aya Mamdouh" — every person on the seat, a handover seat's two joined by "&". */
+  repNames: string;
+  /** "Giza 4 · Pedia". */
+  territory: string;
+  lineName: string | null;
+  areaName: string | null;
+  regionName: string | null;
+};
+
+type Row = Record<string, unknown>;
+
+function text(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+/** The territories this viewer may open — the picker IS the scope. */
+export async function loadYounisTerritories(access: FieldActivityAccess): Promise<YounisTerritory[]> {
+  const index = await loadPhoenixCrmOrg();
+  const viewerKey = canonicalHrIdKey(access.viewerHrId ?? null);
+  const open: Array<{ seat: OrgSeat; people: string[] }> = [];
+  for (const seat of index.territories) {
+    if (seat.isOtherPseudoDm) continue;
+    const people = seatOccupants(seat);
+    // Never the viewer's own rep seat — and a seat whose people are all outside his scope is not his to read.
+    const others = people.filter((hrId) => canonicalHrIdKey(hrId) !== viewerKey);
+    if (others.length === 0 || !others.some((hrId) => canOpenSubject(access, hrId))) continue;
+    open.push({ people: others, seat });
+  }
+  const names = await loadPeopleNames(open.flatMap((entry) => entry.people));
+  return open
+    .map(({ people, seat }) => ({
+      areaName: seat.areaName,
+      lineName: seat.lineName,
+      regionName: seat.regionName,
+      repNames: people.map((hrId) => nameOf(names, hrId, "Name not on record")).join(" & "),
+      seatId: seat.seatId,
+      territory: territoryName(seat),
+    }))
+    .sort((left, right) => left.repNames.localeCompare(right.repNames) || left.territory.localeCompare(right.territory));
+}
+
+export type YounisReport = {
+  territory: YounisTerritory;
+  query: YounisQuery;
+  month: ReportMonth;
+  cairoToday: string;
+  days: YounisDay[];
+  /** PM doctors then AM accounts, each brick by brick. */
+  rows: YounisDoctorRow[];
+  summaries: Record<YounisList, YounisSummary>;
+  /** Doctors on the territory still waiting for validation — not on the sheet, counted in nothing yet. */
+  waitingForValidation: Record<YounisList, number>;
+  /** The holiday calendar could not be read: a holiday may be shaded as a working day. */
+  holidaysUnread: boolean;
+};
+
+async function activeBricksByCustomer(seatId: string): Promise<Map<string, string[]>> {
+  const rows = await fetchAllRowsKeyset<Row>(
+    () =>
+      getSupabaseAdmin()
+        .from("phoenix_crm_places")
+        .select("id, customer_id, brick_name")
+        .eq("seat_id", seatId)
+        .eq("is_test", false)
+        .eq("status", "active"),
+    { cursorColumn: "id", cursorOf: (row) => String(row.id) },
+  );
+  const out = new Map<string, string[]>();
+  for (const row of rows) {
+    const customerId = text(row.customer_id);
+    const brick = text(row.brick_name);
+    if (!customerId || !brick) continue;
+    out.set(customerId, [...(out.get(customerId) ?? []), brick]);
+  }
+  return out;
+}
+
+async function waitingDoctors(seatId: string): Promise<Record<YounisList, number>> {
+  const rows = await fetchAllRowsKeyset<Row>(
+    () =>
+      getSupabaseAdmin()
+        .from("phoenix_crm_customers")
+        .select("id, list_type")
+        .eq("seat_id", seatId)
+        .eq("is_test", false)
+        .eq("status", "pending")
+        .eq("campaign_visit_holder", false)
+        .in("list_type", [...YOUNIS_LISTS]),
+    { cursorColumn: "id", cursorOf: (row) => String(row.id) },
+  );
+  const out: Record<YounisList, number> = { AM: 0, PM: 0 };
+  for (const row of rows) if (row.list_type === "AM" || row.list_type === "PM") out[row.list_type] += 1;
+  return out;
+}
+
+/**
+ * One territory's month. The caller has resolved the viewer's Field Activity access; the territory is looked up
+ * in the viewer's own list again here, so no route can hand this a seat outside his scope.
+ */
+export async function loadYounisReport(access: FieldActivityAccess, query: YounisQuery): Promise<YounisReport | null> {
+  const territories = await loadYounisTerritories(access);
+  const territory = territories.find((entry) => entry.seatId === query.seatId);
+  if (!territory) return null;
+
+  const cairoToday = cairoTodayIso();
+  const resolved = resolveReportMonth({ cairoToday, month: query.month });
+  if (!resolved.ok) return null;
+  const month = resolved.value;
+
+  const [listed, visits, config, bricks, waiting, holidays] = await Promise.all([
+    listedCustomers(query.seatId, false, month),
+    visitDaysByCustomer(query.seatId, false, month),
+    loadPhoenixCrmConfig(),
+    activeBricksByCustomer(query.seatId),
+    waitingDoctors(query.seatId),
+    loadCallRateHolidays(month.monthStart, month.monthEnd).catch(() => ({ complete: false, dates: new Set<string>() })),
+  ]);
+
+  // Where the month has got to: today on a running month, so no note judges a day nobody has lived.
+  const through = month.monthEnd > cairoToday ? cairoToday : month.monthEnd;
+  const rows = sortYounisRows(
+    listed.flatMap((row) => {
+      const list = row.list_type === "AM" || row.list_type === "PM" ? (row.list_type as YounisList) : null;
+      if (!list) return [];
+      const customerId = String(row.id);
+      const gradeText = text(row.grade)?.toUpperCase() ?? null;
+      const grade: PhoenixCrmGrade | null = gradeText === "A" || gradeText === "B" || gradeText === "C" ? gradeText : null;
+      return [
+        shapeYounisRow(
+          {
+            bricks: bricks.get(customerId) ?? [],
+            customerId,
+            grade,
+            list,
+            name: text(row.name) ?? "Unnamed doctor",
+            speciality: text(row.speciality),
+            target: gradeTarget(config.settings, list, grade),
+            visitDays: visits.days.get(customerId) ?? [],
+          },
+          { inProgress: month.inProgress, through },
+        ),
+      ];
+    }),
+  );
+  // PM doctors first, then AM accounts — two sections, each brick by brick.
+  const ordered = YOUNIS_LISTS.flatMap((list) => rows.filter((row) => row.list === list));
+
+  return {
+    cairoToday,
+    days: younisDays(month.month, cairoToday, holidays.dates),
+    holidaysUnread: !holidays.complete,
+    month,
+    query: { month: month.month, seatId: query.seatId },
+    rows: ordered,
+    summaries: { AM: summarizeYounis(ordered, "AM"), PM: summarizeYounis(ordered, "PM") },
+    territory,
+    waitingForValidation: waiting,
+  };
+}

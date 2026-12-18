@@ -1,0 +1,224 @@
+/**
+ * Younis as Excel — the screen's sheet, in the house identity (SATO-DIS-2026-01: the masthead, the Brand Blue
+ * header band, the hairline grid, the 6% zebra and the status signal). It re-derives nothing: every cell is read
+ * off the report `loadYounisReport` built and every word off `rules.ts`, so the file and the page say the same.
+ *
+ * ONE SHEET, because the manager asked not to open several things: the month's figures for PM and AM APART at the
+ * head, then one table — a row per doctor, a column per day with a tick where a visit landed (the visit count when
+ * there were two), the total, the grade target and where he stands, the visit days, the days between them, and
+ * the note. One table so the filter works on it (by list, brick, result); two foot rows count each day's PM and AM
+ * visits apart, never in one row.
+ */
+
+import ExcelJS from "exceljs";
+
+import { HOUSE_XLSX_COLORS, HOUSE_XLSX_FONT, HOUSE_XLSX_SIGNAL } from "@/lib/export/house-xlsx-palette";
+import { houseGeneratedAt, writeHouseMasthead } from "@/lib/export/house-xlsx-identity";
+import {
+  CLOSE_REPEAT_DAYS,
+  gapsText,
+  monthLabel,
+  percentText,
+  visitDaysText,
+  visitsPerDay,
+  YOUNIS_LIST_LABEL,
+  YOUNIS_LISTS,
+  type YounisDoctorRow,
+  type YounisList,
+  type YounisSummary,
+} from "@/lib/younis/rules";
+import type { YounisReport } from "@/lib/younis/server";
+
+/** The ground of a day nobody works (Thursday, Friday, a national holiday) — a quiet grey, never a colour. */
+const REST_FILL = "FFEEF1F5";
+const HAIR = { color: { argb: HOUSE_XLSX_COLORS.hair }, style: "hair" as const };
+const GRID = { bottom: HAIR, left: HAIR, right: HAIR, top: HAIR };
+
+const LEAD = [
+  { label: "Doctor", width: 30 },
+  { label: "Speciality", width: 15 },
+  { label: "Brick", width: 17 },
+  { label: "List", width: 6 },
+  { label: "Grade", width: 6 },
+] as const;
+
+const TAIL = [
+  { label: "Visits", width: 7 },
+  { label: "Grade target", width: 8 },
+  { label: "Against grade", width: 21 },
+  { label: "Visit days", width: 26 },
+  { label: "Days between", width: 14 },
+  { label: "Note", width: 40 },
+] as const;
+
+export function younisSummaryLine(list: YounisList, summary: YounisSummary): string {
+  if (summary.doctors === 0) return `${YOUNIS_LIST_LABEL[list]} — none on the list this month`;
+  return [
+    `${YOUNIS_LIST_LABEL[list]} — ${summary.doctors} on the list`,
+    `covered ${summary.covered} (${percentText(summary.coveragePct)})`,
+    `${summary.visits} visits`,
+    summary.withTarget > 0
+      ? `on target ${summary.onTarget} of ${summary.withTarget} (${percentText(summary.frequencyPct)}), ${summary.under} under, ${summary.over} over`
+      : "no grade target set",
+    `${summary.closeRepeatDoctors} with a repeat inside ${CLOSE_REPEAT_DAYS} days`,
+  ].join(" · ");
+}
+
+function resultInk(row: YounisDoctorRow, inProgress: boolean): string {
+  if (row.result === "on-target") return HOUSE_XLSX_SIGNAL.good.ink;
+  if (row.result === "over") return HOUSE_XLSX_SIGNAL.warn.ink;
+  if (row.result === "under") return inProgress ? HOUSE_XLSX_SIGNAL.warn.ink : HOUSE_XLSX_SIGNAL.bad.ink;
+  if (row.result === "not-visited") return HOUSE_XLSX_SIGNAL.bad.ink;
+  return HOUSE_XLSX_COLORS.body;
+}
+
+export async function buildYounisWorkbook(report: YounisReport, generatedAtIso: string): Promise<Buffer> {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "Phoenix Workforce";
+  workbook.created = new Date(generatedAtIso);
+  const sheet = workbook.addWorksheet("Younis", { properties: { defaultRowHeight: 18 } });
+
+  const days = report.days;
+  const dayStart = LEAD.length + 1;
+  const tailStart = dayStart + days.length;
+  const columnCount = tailStart + TAIL.length - 1;
+
+  LEAD.forEach((column, index) => (sheet.getColumn(index + 1).width = column.width));
+  days.forEach((_, index) => (sheet.getColumn(dayStart + index).width = 4.2));
+  TAIL.forEach((column, index) => (sheet.getColumn(tailStart + index).width = column.width));
+
+  const title = `${report.territory.repNames} — ${monthLabel(report.month.month)}`;
+  let row = writeHouseMasthead(workbook, sheet, {
+    columns: columnCount,
+    provenance: [houseGeneratedAt(generatedAtIso), report.territory.territory],
+    subtitle: `Younis · every doctor against every day of the month · ${report.territory.territory}${report.month.inProgress ? " · month still running" : ""}`,
+    title,
+  });
+
+  // ── The month's figures, PM and AM apart ─────────────────────────────────────────────────────────
+  row += 1;
+  const lines = [
+    ...YOUNIS_LISTS.map((list) => ({ emphasis: true, text: younisSummaryLine(list, report.summaries[list]) })),
+    ...YOUNIS_LISTS.filter((list) => report.waitingForValidation[list] > 0).map((list) => ({
+      emphasis: false,
+      text: `${report.waitingForValidation[list]} ${YOUNIS_LIST_LABEL[list]} are waiting for validation — not on this sheet, and their visits count in nothing until they are validated.`,
+    })),
+    {
+      emphasis: false,
+      text: `A tick is a counted visit; a number is two or more on one day. Grey days are Thursday, Friday and national holidays. "Days between" in amber is a repeat inside ${CLOSE_REPEAT_DAYS} days. Pharmacies are not on this sheet.`,
+    },
+    ...(report.holidaysUnread ? [{ emphasis: false, text: "The holiday calendar could not be read, so a holiday may show as a working day." }] : []),
+  ];
+  for (const line of lines) {
+    sheet.mergeCells(row, 1, row, columnCount);
+    const cell = sheet.getCell(row, 1);
+    cell.value = line.text;
+    cell.font = { bold: line.emphasis, color: { argb: line.emphasis ? HOUSE_XLSX_COLORS.deep : HOUSE_XLSX_COLORS.body }, name: HOUSE_XLSX_FONT, size: 10 };
+    cell.alignment = { horizontal: "left", indent: 1, vertical: "middle", wrapText: true };
+    cell.border = { left: { color: { argb: HOUSE_XLSX_COLORS.light }, style: "thick" } };
+    sheet.getRow(row).height = 18;
+    row += 1;
+  }
+  row += 1;
+
+  // ── The header ───────────────────────────────────────────────────────────────────────────────────
+  const headerRowNumber = row;
+  const header = sheet.getRow(row);
+  header.height = 30;
+  const headerCell = (column: number, value: string, center: boolean, muted = false) => {
+    const cell = header.getCell(column);
+    cell.value = value;
+    cell.font = { bold: true, color: { argb: muted ? HOUSE_XLSX_COLORS.light : HOUSE_XLSX_COLORS.white }, name: HOUSE_XLSX_FONT, size: center ? 8.5 : 9.5 };
+    cell.alignment = { horizontal: center ? "center" : "left", indent: center ? 0 : 1, vertical: "middle", wrapText: true };
+    cell.fill = { fgColor: { argb: HOUSE_XLSX_COLORS.blue }, pattern: "solid", type: "pattern" };
+    cell.border = {
+      bottom: { color: { argb: HOUSE_XLSX_COLORS.deep }, style: "medium" },
+      left: { color: { argb: HOUSE_XLSX_COLORS.deep }, style: "thin" },
+      right: { color: { argb: HOUSE_XLSX_COLORS.deep }, style: "thin" },
+      top: { color: { argb: HOUSE_XLSX_COLORS.deep }, style: "medium" },
+    };
+  };
+  LEAD.forEach((column, index) => headerCell(index + 1, column.label, false));
+  days.forEach((day, index) => headerCell(dayStart + index, `${day.day}\n${day.weekday.slice(0, 2)}`, true, !day.working));
+  TAIL.forEach((column, index) => headerCell(tailStart + index, column.label, index < 2));
+  row += 1;
+
+  // ── One row per doctor ───────────────────────────────────────────────────────────────────────────
+  const firstDataRow = row;
+  report.rows.forEach((doctor, index) => {
+    const excelRow = sheet.getRow(row);
+    const zebra = index % 2 === 1;
+    const put = (column: number, value: string | number | null, options: { center?: boolean; ink?: string; bold?: boolean; fill?: string } = {}) => {
+      const cell = excelRow.getCell(column);
+      cell.value = value === null || value === "" ? null : value;
+      cell.font = { bold: Boolean(options.bold), color: { argb: options.ink ?? HOUSE_XLSX_COLORS.body }, name: HOUSE_XLSX_FONT, size: 9.5 };
+      cell.alignment = { horizontal: options.center ? "center" : "left", indent: options.center ? 0 : 1, vertical: "middle", wrapText: !options.center };
+      cell.border = GRID;
+      const fill = options.fill ?? (zebra ? HOUSE_XLSX_COLORS.tint : null);
+      if (fill) cell.fill = { fgColor: { argb: fill }, pattern: "solid", type: "pattern" };
+    };
+    put(1, doctor.name, { bold: true, ink: HOUSE_XLSX_COLORS.ink });
+    put(2, doctor.speciality);
+    put(3, doctor.brick);
+    put(4, doctor.list, { center: true });
+    put(5, doctor.grade, { center: true });
+    days.forEach((day, dayIndex) => {
+      const count = doctor.byDay[day.iso] ?? 0;
+      if (count > 0) {
+        put(dayStart + dayIndex, count > 1 ? count : "✓", { bold: true, center: true, fill: HOUSE_XLSX_COLORS.light, ink: HOUSE_XLSX_COLORS.deep });
+      } else {
+        put(dayStart + dayIndex, null, { center: true, fill: day.working ? undefined : REST_FILL });
+      }
+    });
+    put(tailStart, doctor.visits, { bold: true, center: true, ink: HOUSE_XLSX_COLORS.ink });
+    put(tailStart + 1, doctor.target, { center: true });
+    put(tailStart + 2, doctor.resultLabel, { bold: true, ink: resultInk(doctor, report.month.inProgress) });
+    put(tailStart + 3, visitDaysText(doctor));
+    put(tailStart + 4, gapsText(doctor.gaps), { bold: doctor.closeRepeats > 0, ink: doctor.closeRepeats > 0 ? HOUSE_XLSX_SIGNAL.warn.ink : undefined });
+    put(tailStart + 5, doctor.note);
+    row += 1;
+  });
+  const lastDataRow = row - 1;
+
+  // ── Each day's PM and AM visits, apart ───────────────────────────────────────────────────────────
+  if (report.rows.length > 0) {
+    row += 1;
+    for (const list of YOUNIS_LISTS) {
+      const perDay = visitsPerDay(report.rows, list);
+      const excelRow = sheet.getRow(row);
+      sheet.mergeCells(row, 1, row, LEAD.length);
+      const label = excelRow.getCell(1);
+      label.value = `${YOUNIS_LIST_LABEL[list]} — visits that day`;
+      label.font = { bold: true, color: { argb: HOUSE_XLSX_COLORS.deep }, name: HOUSE_XLSX_FONT, size: 9.5 };
+      label.alignment = { horizontal: "right", indent: 1, vertical: "middle" };
+      days.forEach((day, dayIndex) => {
+        const cell = excelRow.getCell(dayStart + dayIndex);
+        cell.value = perDay[day.iso] ?? null;
+        cell.font = { bold: true, color: { argb: HOUSE_XLSX_COLORS.deep }, name: HOUSE_XLSX_FONT, size: 8.5 };
+        cell.alignment = { horizontal: "center", vertical: "middle" };
+        cell.border = { bottom: { color: { argb: HOUSE_XLSX_COLORS.blue }, style: "thin" }, top: { color: { argb: HOUSE_XLSX_COLORS.blue }, style: "thin" } };
+        if (!day.working) cell.fill = { fgColor: { argb: REST_FILL }, pattern: "solid", type: "pattern" };
+      });
+      const total = excelRow.getCell(tailStart);
+      total.value = report.summaries[list].visits;
+      total.font = { bold: true, color: { argb: HOUSE_XLSX_COLORS.deep }, name: HOUSE_XLSX_FONT, size: 10 };
+      total.alignment = { horizontal: "center", vertical: "middle" };
+      total.border = { bottom: { color: { argb: HOUSE_XLSX_COLORS.blue }, style: "double" }, top: { color: { argb: HOUSE_XLSX_COLORS.blue }, style: "thin" } };
+      row += 1;
+    }
+  } else {
+    sheet.mergeCells(row, 1, row, columnCount);
+    const empty = sheet.getCell(row, 1);
+    empty.value = "No validated doctor on this territory's list this month.";
+    empty.font = { color: { argb: HOUSE_XLSX_COLORS.muted }, italic: true, name: HOUSE_XLSX_FONT, size: 10 };
+  }
+
+  sheet.views = [{ showGridLines: false, state: "frozen", xSplit: 1, ySplit: headerRowNumber }];
+  if (lastDataRow >= firstDataRow) {
+    sheet.autoFilter = { from: { column: 1, row: headerRowNumber }, to: { column: columnCount, row: lastDataRow } };
+  }
+  sheet.pageSetup = { fitToHeight: 0, fitToPage: true, fitToWidth: 1, margins: { bottom: 0.4, footer: 0.2, header: 0.2, left: 0.3, right: 0.3, top: 0.4 }, orientation: "landscape", paperSize: 9 };
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  return Buffer.from(buffer as ArrayBuffer);
+}
