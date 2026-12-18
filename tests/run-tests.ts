@@ -2446,6 +2446,7 @@ import { runPhoenixCrmVisitProductManagerTests } from "./phoenix-crm-visit-produ
 import { runPhoenixCrmVisitCompanyTests } from "./phoenix-crm-visit-company.test.ts";
 import { runPhoenixCrmVisitAnyCompanionsTests } from "./phoenix-crm-visit-any-companions.test.ts";
 import { runPhoenixCrmManagerValidatesTests } from "./phoenix-crm-manager-validates.test.ts";
+import { runManagerDaySelfRetryTests } from "./manager-day-self-retry.test.ts";
 import { runPhoenixCrmDmRecordsHisDayTests } from "./phoenix-crm-dm-records-his-day.test.ts";
 import { runPhoenixCrmSeatHandoverOccupantsTests } from "./phoenix-crm-seat-handover-occupants.test.ts";
 import { runPhoenixCrmBrickTintsTests } from "./phoenix-crm-brick-tints.test.ts";
@@ -8933,6 +8934,11 @@ await runTest(
 await runTest(
   "Phoenix CRM a district manager validates (owner's pick, 2026-10-02 — the rep stays primary and his managers join him, including on a VACANT seat, whose reference list nobody else could work through: 0 of Delta (1)'s 1,551 carried-over customers were validated the day before it started, and a visit to one counts in nothing until it is. The two obvious-looking implementations are both refused — territoryForRepWrite is NOT widened, so the plan, the day activities, the forecast and every list change stay the rep's, and a manager may validate only a CARRIED-OVER customer, because \"Add new customer\" and an out-of-list validation file a request whose first step is his own. Scope runs downward only, the screen offers him the Validate button and none of the rep's others, and the place photo slot takes the same gate so the camera cannot refuse the button)",
   runPhoenixCrmManagerValidatesTests,
+);
+
+await runTest(
+  "Phoenix CRM manager day: a failed load tries the page once more by itself, and never more than once (owner, 18 Dec 2026, \"Self-retry card\" — that day at 14:36 Cairo one read of a manager's day never reached Supabase, the page drew \"could not load this day\", and his reload four seconds later loaded it in full. Both the admin and the portal page draw the card; it waits five seconds, stamps the try per address BEFORE asking the page again, and a card drawn by that try's own failure stays still for two minutes)",
+  runManagerDaySelfRetryTests,
 );
 
 await runTest(
