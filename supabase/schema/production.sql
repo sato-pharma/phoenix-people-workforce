@@ -48467,26 +48467,33 @@ $$;
 ALTER FUNCTION public.protect_base_salary() OWNER TO postgres;
 
 --
--- Name: refresh_rest_connections(); Type: FUNCTION; Schema: public; Owner: postgres
+-- Name: refresh_rest_connections(numeric, numeric, text); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
-CREATE FUNCTION public.refresh_rest_connections() RETURNS timestamp with time zone
+CREATE FUNCTION public.refresh_rest_connections(p_mem_available_mb numeric DEFAULT NULL::numeric, p_swap_used_mb numeric DEFAULT NULL::numeric, p_source text DEFAULT 'by_hand'::text) RETURNS timestamp with time zone
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
 begin
+  begin
+    insert into public.db_connection_refreshes (source, mem_available_mb, swap_used_mb)
+    values (case when p_source = 'worker' then 'worker' else 'by_hand' end, p_mem_available_mb, p_swap_used_mb);
+  exception when others then
+    -- The refresh matters more than its record: it runs on the minute the server is lowest on memory.
+    raise warning 'db_connection_refreshes insert failed: %', sqlerrm;
+  end;
   perform pg_notify('pgrst', 'reload schema');
   return clock_timestamp();
 end;
 $$;
 
-ALTER FUNCTION public.refresh_rest_connections() OWNER TO postgres;
+ALTER FUNCTION public.refresh_rest_connections(p_mem_available_mb numeric, p_swap_used_mb numeric, p_source text) OWNER TO postgres;
 
 --
--- Name: FUNCTION refresh_rest_connections(); Type: COMMENT; Schema: public; Owner: postgres
+-- Name: FUNCTION refresh_rest_connections(p_mem_available_mb numeric, p_swap_used_mb numeric, p_source text); Type: COMMENT; Schema: public; Owner: postgres
 --
 
-COMMENT ON FUNCTION public.refresh_rest_connections() IS 'Asks PostgREST to reload its schema cache, which closes its pooled connections and returns their memory. Called by the app''s database sampler when the server runs low; service_role only.';
+COMMENT ON FUNCTION public.refresh_rest_connections(p_mem_available_mb numeric, p_swap_used_mb numeric, p_source text) IS 'Asks PostgREST to reload its schema cache, which closes its pooled connections and returns their memory, and records the refresh in db_connection_refreshes. Called by the app''s database sampler when the server runs low (source worker), or by hand; service_role only.';
 
 --
 -- Name: report_it_lifecycle_defaults(); Type: FUNCTION; Schema: public; Owner: postgres
@@ -60826,6 +60833,40 @@ ALTER TABLE public.database_restarts OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.database_restarts IS 'One row per distinct pg_postmaster_start_time() ever observed by note_database_restart(). A new row means the database restarted since the last check. Written only by that function; carries no business data.';
+
+--
+-- Name: db_connection_refreshes; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.db_connection_refreshes (
+    id bigint NOT NULL,
+    refreshed_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    source text NOT NULL,
+    mem_available_mb numeric,
+    swap_used_mb numeric,
+    CONSTRAINT db_connection_refreshes_source_check CHECK ((source = ANY (ARRAY['worker'::text, 'by_hand'::text])))
+);
+
+ALTER TABLE public.db_connection_refreshes OWNER TO postgres;
+
+--
+-- Name: TABLE db_connection_refreshes; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.db_connection_refreshes IS 'One row each time refresh_rest_connections() closes the API''s pooled database connections: when, who asked (worker = the low-memory guard, by_hand = a person), and the memory reading behind it. Host figures only; service_role only.';
+
+--
+-- Name: db_connection_refreshes_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.db_connection_refreshes ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.db_connection_refreshes_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
 
 --
 -- Name: deductions_audit; Type: TABLE; Schema: public; Owner: postgres
@@ -80397,6 +80438,13 @@ ALTER TABLE ONLY public.database_restarts
     ADD CONSTRAINT database_restarts_pkey PRIMARY KEY (postmaster_start_at);
 
 --
+-- Name: db_connection_refreshes db_connection_refreshes_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.db_connection_refreshes
+    ADD CONSTRAINT db_connection_refreshes_pkey PRIMARY KEY (id);
+
+--
 -- Name: deductions_audit deductions_audit_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -87065,6 +87113,12 @@ CREATE INDEX daily_deductions_publications_status_idx ON public.daily_deductions
 --
 
 CREATE INDEX daily_deductions_pubs_superseded_by_publication_id_fk_idx ON public.daily_deductions_publications USING btree (superseded_by_publication_id);
+
+--
+-- Name: db_connection_refreshes_refreshed_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX db_connection_refreshes_refreshed_at_idx ON public.db_connection_refreshes USING btree (refreshed_at DESC);
 
 --
 -- Name: deductions_audit_candidate_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -100937,6 +100991,12 @@ CREATE POLICY daily_deductions_publications_admin_update ON public.daily_deducti
 ALTER TABLE public.database_restarts ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: db_connection_refreshes; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.db_connection_refreshes ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: deductions_audit; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -111473,11 +111533,11 @@ GRANT ALL ON FUNCTION public.protect_base_salary() TO authenticated;
 GRANT ALL ON FUNCTION public.protect_base_salary() TO service_role;
 
 --
--- Name: FUNCTION refresh_rest_connections(); Type: ACL; Schema: public; Owner: postgres
+-- Name: FUNCTION refresh_rest_connections(p_mem_available_mb numeric, p_swap_used_mb numeric, p_source text); Type: ACL; Schema: public; Owner: postgres
 --
 
-REVOKE ALL ON FUNCTION public.refresh_rest_connections() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.refresh_rest_connections() TO service_role;
+REVOKE ALL ON FUNCTION public.refresh_rest_connections(p_mem_available_mb numeric, p_swap_used_mb numeric, p_source text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.refresh_rest_connections(p_mem_available_mb numeric, p_swap_used_mb numeric, p_source text) TO service_role;
 
 --
 -- Name: FUNCTION report_it_lifecycle_defaults(); Type: ACL; Schema: public; Owner: postgres
@@ -113430,6 +113490,18 @@ GRANT ALL ON TABLE public.daily_deductions_disputes TO service_role;
 --
 
 GRANT ALL ON TABLE public.database_restarts TO service_role;
+
+--
+-- Name: TABLE db_connection_refreshes; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.db_connection_refreshes TO service_role;
+
+--
+-- Name: SEQUENCE db_connection_refreshes_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.db_connection_refreshes_id_seq TO service_role;
 
 --
 -- Name: TABLE deductions_audit; Type: ACL; Schema: public; Owner: postgres

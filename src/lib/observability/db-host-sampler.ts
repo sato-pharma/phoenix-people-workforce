@@ -138,7 +138,13 @@ async function refreshConnections(sample: DbHostSample): Promise<void> {
   const context = { memAvailableMb: sample.memAvailableMb, swapUsedMb: sample.swapUsedMb };
   try {
     const { getSupabaseAdmin } = await import("@/lib/supabase/server");
-    const { error } = await getSupabaseAdmin().rpc("refresh_rest_connections");
+    // The function writes a db_connection_refreshes row before it reloads, so the refresh outlives this
+    // deployment's log (18 Dec 2026: the 16 Dec burst could not be tied to a refresh or cleared of one).
+    const { error } = await getSupabaseAdmin().rpc("refresh_rest_connections", {
+      p_mem_available_mb: sample.memAvailableMb,
+      p_source: "worker",
+      p_swap_used_mb: sample.swapUsedMb,
+    });
     if (error) throw error;
     logWarning("database memory low: connections refreshed", { context, labels: { event: "db_host_refresh" } });
   } catch (error) {

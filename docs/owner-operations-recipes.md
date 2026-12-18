@@ -1562,6 +1562,20 @@ select public.refresh_rest_connections();
 Read the result a minute or two later in the worker's `db_host` lines (`memAvailableMb`). If it stays low, the
 memory is not in the API's connections: look at `pg_stat_activity` for a long query before anything else.
 
+### Did a connection refresh fire in that minute? ("was it the refresh", a burst of timeouts across many screens)
+
+Every refresh, the worker's and one by hand, leaves a row (since 18 Dec 2026). Read it on production beside the
+burst in `app_error_events`:
+
+```sql
+select refreshed_at at time zone 'Africa/Cairo' as cairo, source, mem_available_mb, swap_used_mb
+from public.db_connection_refreshes
+order by refreshed_at desc limit 50;
+```
+
+No row within a minute of the burst rules the refresh out. A failed refresh writes no row; it is only in the
+worker's `db_host_refresh_failed` log line.
+
 ## Deploys
 
 ### Ship a pull request while GitHub Actions is down ("ship 989 through the standby")

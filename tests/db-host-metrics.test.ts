@@ -264,7 +264,13 @@ export async function runDbHostMetricsTests() {
     /if \(shouldRefreshConnections\(sample, lastRefreshAtMs, atMs\)\) \{\s*lastRefreshAtMs = atMs;\s*void refreshConnections\(sample\);/,
     "a low reading refreshes the connections, and the time is kept so the gap holds",
   );
-  assert.match(sampler, /getSupabaseAdmin\(\)\.rpc\("refresh_rest_connections"\)/, "through the service-role function");
+  assert.match(sampler, /getSupabaseAdmin\(\)\.rpc\("refresh_rest_connections", \{/, "through the service-role function");
+  // 18 Dec 2026: the refresh was only in the worker's Railway log, gone once 20 deployments replaced it, so the
+  // 16 Dec 16:30 burst could not be tied to a refresh or cleared of one. The worker now hands its reading over
+  // and the function keeps a row.
+  assert.match(sampler, /p_mem_available_mb: sample\.memAvailableMb,/, "the reading that made the worker ask is recorded");
+  assert.match(sampler, /p_swap_used_mb: sample\.swapUsedMb,/);
+  assert.match(sampler, /p_source: "worker",/, "a refresh the worker asked for is told apart from one by hand");
 
   const migration = readFileSync(new URL("../supabase/migrations/20261215172010_rest_connection_memory_guard.sql", import.meta.url), "utf8");
   for (const fn of ["refresh_rest_connections", "rest_connection_memory"]) {
@@ -272,6 +278,19 @@ export async function runDbHostMetricsTests() {
     assert.ok(migration.includes(`grant execute on function public.${fn}() to service_role;`), `${fn} is open to the server alone`);
   }
   assert.match(migration, /pg_notify\('pgrst', 'reload schema'\)/, "the refresh asks PostgREST for a schema reload");
+
+  const record = readFileSync(new URL("../supabase/migrations/20261218063336_record_each_connection_refresh.sql", import.meta.url), "utf8");
+  const signature = "public.refresh_rest_connections(numeric, numeric, text)";
+  assert.ok(record.includes(`revoke execute on function ${signature} from public, anon, authenticated;`), "the recording refresh is closed to every browser role");
+  assert.ok(record.includes(`grant execute on function ${signature} to service_role;`), "and open to the server alone");
+  assert.ok(record.includes("drop function if exists public.refresh_rest_connections();"), "the old no-argument copy is gone, so a call is never ambiguous");
+  assert.match(record, /p_source text default 'by_hand'/, "a call with no arguments still works, recorded as by hand");
+  assert.match(record, /^alter table public\.db_connection_refreshes enable row level security;/m);
+  assert.match(record, /^revoke all on table public\.db_connection_refreshes from public, anon, authenticated;/m, "the record is never readable from a browser");
+  const insertAt = record.indexOf("insert into public.db_connection_refreshes");
+  const warningAt = record.indexOf("raise warning 'db_connection_refreshes insert failed");
+  const notifyAt = record.indexOf("perform pg_notify('pgrst', 'reload schema');");
+  assert.ok(insertAt > 0 && warningAt > insertAt && notifyAt > warningAt, "the row is written first, and a failed write never stops the reload");
 
   const alert = read("src/lib/observability/db-host-alert.ts");
   assert.match(alert, /channels: \["in_app", "telegram", "push"\]/, "the alarm goes in-app, Telegram and push");
