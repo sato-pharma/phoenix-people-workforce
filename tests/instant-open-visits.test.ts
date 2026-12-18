@@ -21,7 +21,7 @@ import { stripComments, stripSqlComments } from "./support/comment-strip.ts";
  * Visits opens at once on the rep's tablet, from the copy his own tablet saved (owner, 18 Dec 2026: "Build it for
  * one rep"). src/lib/phoenix-crm/instant-open.ts holds the why and every guard. What this pins, by running the
  * worker itself in a sandbox with a fake network and fake caches:
- *   - one rep, signed in as themself; nobody else's page registers the worker;
+ *   - the enrolled reps (one district), each signed in as themself; nobody else's page registers the worker;
  *   - a copy is served only on its own visit day (02:00 Cairo), under the age cap, with a sane clock;
  *   - the server's answer always becomes the next copy, and the sign-in page or a refusal deletes it;
  *   - only a fresh load of Visits itself is answered from the copy — every read and save goes to the server;
@@ -141,7 +141,13 @@ function page(body: string, init: ResponseInit = {}) {
 
 export async function runInstantOpenVisitsTests() {
   // ── One rep, signed in as themself ─────────────────────────────────────────────────────────────
-  assert.deepEqual([...INSTANT_OPEN_VISITS_HR_IDS], ["PD-0029"], "one rep first (owner, 18 Dec 2026)");
+  assert.deepEqual(
+    [...INSTANT_OPEN_VISITS_HR_IDS],
+    ["PD-0029", "B-59", "B-95", "PD-0008"],
+    "one rep first (owner, 18 Dec 2026), then her district's four active reps (owner, 19 Dec 2026) — widening is a new HR id, nothing else",
+  );
+  assert.equal(instantOpenVisitsFor({ hrId: "b-59", source: "session" }), true, "an enrolled rep matches whatever the case of his HR id");
+  assert.equal(instantOpenVisitsFor({ hrId: "PD-0030", source: "session" }), false, "a rep outside the district is not enrolled");
   assert.equal(instantOpenVisitsFor({ hrId: "PD-0029", source: "session" }), true, "the enrolled rep, signed in as themself");
   assert.equal(instantOpenVisitsFor({ hrId: "pd-0029", source: "session" }), true, "an HR id is matched the app's own way");
   assert.equal(instantOpenVisitsFor({ hrId: "PD-0030", source: "session" }), false, "anyone else: no worker");
