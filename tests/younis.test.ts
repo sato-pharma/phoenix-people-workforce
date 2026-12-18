@@ -2,6 +2,7 @@ import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 
 import ExcelJS from "exceljs";
+import JSZip from "jszip";
 
 import { getNavigationSections } from "../src/config/system-navigation.ts";
 import { isPortalShellRole } from "../src/lib/auth/portal-shell-roles.ts";
@@ -18,10 +19,21 @@ import {
   visitDaysText,
   visitsPerDay,
   younisDays,
+  younisCallRateNote,
   younisFileName,
+  younisKeyCards,
+  type YounisCallRate,
   younisResult,
+  younisRowSignal,
+  younisVisitKind,
+  younisVisitNote,
+  younisVisitPrompt,
+  YOUNIS_PROMPT_MAX,
+  younisWhereToLook,
+  type YounisVisitDetail,
   type YounisDoctorSource,
 } from "../src/lib/younis/rules.ts";
+import { HOUSE_XLSX_SIGNAL } from "../src/lib/export/house-xlsx-palette.ts";
 import type { PhoenixCrmGrade, PhoenixCrmSettings } from "../src/lib/phoenix-crm/types.ts";
 import type { YounisReport } from "../src/lib/younis/server.ts";
 import { buildYounisWorkbook } from "../src/lib/younis/workbook.ts";
@@ -31,6 +43,21 @@ import { stripComments } from "./support/comment-strip.ts";
 // the grade and the days between the visits, on screen and as Excel.
 
 const RUNNING = { inProgress: true, through: "2026-12-18" };
+const BLANK_VISIT: YounisVisitDetail = { comment: null, copied: false, day: "", kind: "single", nextStep: null, objection: null, objectionNote: null, products: [], time: null, voiceSeconds: null, withNames: [] };
+const COPIED_VISIT: YounisVisitDetail = { ...BLANK_VISIT, copied: true, day: "2026-11-02" };
+const DOUBLE_VISIT: YounisVisitDetail = {
+  ...BLANK_VISIT,
+  comment: "Asked for the data",
+  day: "2026-11-03",
+  kind: "double",
+  nextStep: "Send the data",
+  objection: "Price",
+  objectionNote: "too dear",
+  products: ["Ivyronc", "Guamusin"],
+  time: "11:05 AM",
+  voiceSeconds: 42,
+  withNames: ["Mona Adel"],
+};
 const CLOSED = { inProgress: false, through: "2026-11-30" };
 
 function doctor(overrides: Partial<YounisDoctorSource>): YounisDoctorSource {
@@ -46,6 +73,16 @@ function doctor(overrides: Partial<YounisDoctorSource>): YounisDoctorSource {
     ...overrides,
   };
 }
+
+const CALL_RATE: YounisCallRate = {
+  am: { attainmentPct: 110, notAsked: false, perDay: 2.2, target: 2 },
+  justStarted: false,
+  pm: { attainmentPct: 72, notAsked: false, perDay: 7.166, target: 10 },
+  readable: true,
+  repName: "Aya Mamdouh",
+  through: "2026-11-30",
+  workingDays: 21,
+};
 
 export async function runYounisTests() {
   // ── The query: a territory, and a month that has started ───────────────────────────────────────────
@@ -114,7 +151,19 @@ export async function runYounisTests() {
     shapeYounisRow(doctor({ bricks: [], customerId: "x", name: "Z" }), CLOSED),
     shapeYounisRow(doctor({ bricks: ["قويسنا"], customerId: "b", name: "B", visitDays: ["2026-11-02"] }), CLOSED),
     shapeYounisRow(doctor({ bricks: ["شبين الكوم"], customerId: "a", name: "A", visitDays: ["2026-11-02", "2026-11-20", "2026-11-28"] }), CLOSED),
-    shapeYounisRow(doctor({ bricks: ["قويسنا", "شبين الكوم", "قويسنا"], customerId: "m", grade: "A", list: "AM", name: "M", target: 1, visitDays: ["2026-11-02", "2026-11-03"] }), CLOSED),
+    shapeYounisRow(
+      doctor({
+        bricks: ["قويسنا", "شبين الكوم", "قويسنا"],
+        customerId: "m",
+        grade: "A",
+        list: "AM",
+        name: "M",
+        target: 1,
+        visitDays: ["2026-11-02", "2026-11-03"],
+        visitDetails: [COPIED_VISIT, DOUBLE_VISIT, { ...DOUBLE_VISIT, day: "2026-11-09", kind: "chain" }],
+      }),
+      CLOSED,
+    ),
   ]);
   assert.deepEqual(rows.map((row) => row.customerId), ["a", "m", "b", "x"]);
   assert.equal(rows[1]?.brick, "شبين الكوم · قويسنا");
@@ -147,16 +196,69 @@ export async function runYounisTests() {
 
   assert.equal(younisFileName("Aya Mamdouh", "Giza 4 · Pedia", "2026-12"), "Younis - Aya Mamdouh - Giza 4 · Pedia - 2026-12.xlsx");
 
+  // ── The key cards: three measures side by side, PM and AM apart; only the call rate has a target ───────
+  const CLOSED_RATE: YounisCallRate = { am: { attainmentPct: 110, notAsked: false, perDay: 2.2, target: 2 }, justStarted: false, pm: { attainmentPct: 72, notAsked: false, perDay: 7.166, target: 10 }, readable: true, repName: "Aya Mamdouh", through: "2026-11-30", workingDays: 21 };
+  const cards = younisKeyCards({ AM: am, PM: pm }, CLOSED_RATE, false);
+  assert.deepEqual(cards.map((card) => card.label), ["PM coverage", "AM coverage", "PM frequency", "AM frequency", "PM call rate", "AM call rate"]);
+  assert.deepEqual(cards.map((card) => card.value), ["66.7%", "100%", "33.3%", "0%", "7.2 a day", "2.2 a day"]);
+  assert.equal(cards[2]?.caption, "1 of 3 on their grade");
+  assert.equal(cards[4]?.tone, "bad", "a closed month under its call-rate target is red");
+  assert.equal(cards[5]?.tone, "good");
+  assert.equal(younisKeyCards({ AM: am, PM: pm }, CLOSED_RATE, true)[4]?.tone, "warn", "a running month's shortfall is amber, never red");
+  assert.equal(younisKeyCards({ AM: am, PM: pm }, CLOSED_RATE, true)[2]?.caption, "1 of 3 on their grade so far");
+  const notAsked = younisKeyCards({ AM: am, PM: pm }, { ...CLOSED_RATE, am: { attainmentPct: null, notAsked: true, perDay: null, target: 2 } }, false)[5];
+  assert.equal(notAsked?.value, "Not asked", "an afternoons-only rep is never a red 0%");
+  const unread = younisKeyCards({ AM: am, PM: pm }, { readable: false, reason: "The KPIs board could not be read just now." }, false);
+  assert.deepEqual([unread[4]?.value, unread[5]?.value], ["Not read", "Not read"], "an unreadable board says so, never a zero");
+  assert.equal(younisKeyCards({ AM: am, PM: pm }, { ...CLOSED_RATE, justStarted: true }, false)[4]?.tone, "muted", "just started is judged by nothing");
+  assert.equal(younisCallRateNote(CLOSED_RATE), "Call rate to 30 Nov · 21 working days");
+
+  // ── Where the eye goes: one signal per doctor for the sheet and the page; a running "so far" stays plain ─────
+  assert.deepEqual(younisRowSignal({ result: "not-visited" }, true), { marked: true, tone: "bad" }, "nobody seen is red");
+  assert.deepEqual(younisRowSignal({ result: "under" }, true), { marked: false, tone: "plain" }, "a running month's shortfall is not coloured — on the 10th nearly everyone is short");
+  assert.deepEqual(younisRowSignal({ result: "under" }, false), { marked: true, tone: "warn" }, "short once closed is amber");
+  assert.deepEqual(younisRowSignal({ result: "over" }, true), { marked: true, tone: "warn" }, "over the grade is a deviation");
+  assert.deepEqual(younisRowSignal({ result: "on-target" }, true), { marked: true, tone: "good" });
+  assert.deepEqual(younisRowSignal({ result: "no-target" }, false), { marked: false, tone: "plain" });
+  const lookText = (items: ReturnType<typeof younisWhereToLook>) => items.map((item) => `${item.count} ${item.text}`);
+  assert.deepEqual(lookText(younisWhereToLook(rows, "PM", false)), ["1 not seen", "1 short of their grade", "1 on their grade"], "worst first, zeros left out");
+  assert.deepEqual(lookText(younisWhereToLook(rows, "AM", false)), [`1 seen again inside ${CLOSE_REPEAT_DAYS} days`, "1 over their grade"]);
+  assert.deepEqual(lookText(younisWhereToLook(rows, "PM", true)), ["1 not seen yet", "1 on their grade"], "a running month names no one short");
+
+  // ── The tick's pop-up and its colour: what each visit was, as the rep recorded it ──────────────────────────
+  assert.deepEqual(["double", "chain", "product_manager", "single", "anything", null].map(younisVisitKind), ["double", "chain", "product_manager", "single", "single", "single"]);
+  const am_m = rows[1];
+  assert.deepEqual(am_m?.dayKinds, { "2026-11-02": "single", "2026-11-03": "double" }, "a detail on a day the row does not count (the 9th) is dropped");
+  assert.deepEqual(younisVisitNote(am_m?.dayVisits["2026-11-03"] ?? []), [
+    { body: "Double visit with Mona Adel\nProducts: Ivyronc · Guamusin\nAsked for the data\nObjection: Price — too dear\nNext step: Send the data\nVoice note 0:42 — listen to it in Phoenix", title: "3 Nov · 11:05 AM" },
+  ]);
+  assert.deepEqual(younisVisitNote([COPIED_VISIT]), [{ body: "No comment written.", title: "2 Nov · time not recorded (copied from iReports360)" }], "a copied visit has no clock, and says so");
+  const twoOnADay = shapeYounisRow(doctor({ visitDays: ["2026-11-05", "2026-11-05"], visitDetails: [{ ...BLANK_VISIT, day: "2026-11-05" }, { ...DOUBLE_VISIT, day: "2026-11-05", kind: "chain" }] }), CLOSED);
+  assert.equal(twoOnADay.dayKinds["2026-11-05"], "chain", "two on one day wear the stronger kind");
+  assert.deepEqual(younisVisitNote(twoOnADay.dayVisits["2026-11-05"] ?? []).map((block) => block.title), ["Visit 1 of 2 · 5 Nov · time not recorded", "Visit 2 of 2 · 5 Nov · 11:05 AM"]);
+  // The box a SELECTED tick opens (a note opens only under a resting mouse — owner, 18 Dec: "no pop-up appeared").
+  assert.deepEqual(younisVisitPrompt(am_m?.dayVisits["2026-11-03"] ?? []), {
+    prompt: "Double visit with Mona Adel\nProducts: Ivyronc · Guamusin\nAsked for the data\nObjection: Price — too dear\nNext step: Send the data\nVoice note 0:42 — listen to it in Phoenix",
+    title: "3 Nov · 11:05 AM",
+  });
+  assert.equal(younisVisitPrompt(twoOnADay.dayVisits["2026-11-05"] ?? [])?.title, "5 Nov · 2 visits");
+  assert.equal(younisVisitPrompt([]), null);
+  const longVisit: YounisVisitDetail = { ...BLANK_VISIT, comment: "word ".repeat(80).trim() };
+  const longPrompt = younisVisitPrompt([longVisit])?.prompt ?? "";
+  assert.ok(longPrompt.length <= YOUNIS_PROMPT_MAX, `Excel repairs a box over ${YOUNIS_PROMPT_MAX} characters — ${longPrompt.length}`);
+  assert.ok(longPrompt.endsWith("word\n(more when the mouse rests on the tick)"), "a long day is cut at a whole word and says where the rest is");
+
   // ── The workbook: the same rows, a tick on each visit day, AM and PM each day apart ─────────────────
   const report: YounisReport = {
     cairoToday: "2026-12-18",
     days: younisDays("2026-11", "2026-12-18"),
+    callRate: CALL_RATE,
     holidaysUnread: false,
     month: { inProgress: false, month: "2026-11", monthEnd: "2026-11-30", monthStart: "2026-11-01" },
     query: { month: "2026-11", seatId: "SEAT-TEST" },
     rows,
     summaries: { AM: am, PM: pm },
-    territory: { areaName: "Menoufia", lineName: "Anti Infective", regionName: "Delta", repNames: "Aya Mamdouh", seatId: "SEAT-TEST", territory: "Menoufia · Anti Infective" },
+    territory: { areaName: "Menoufia", lineName: "Anti Infective", regionName: "Delta", repHrIds: ["PD-0001"], repNames: "Aya Mamdouh", seatId: "SEAT-TEST", territory: "Menoufia · Anti Infective" },
     waitingForValidation: { AM: 0, PM: 4 },
   };
   const book = new ExcelJS.Workbook();
@@ -198,16 +300,88 @@ export async function runYounisTests() {
     if (first.startsWith("PM doctors — 3 on the list")) pmLineRow = number;
     if (first.startsWith("A tick is a counted visit")) keyRow = number;
   });
-  assert.equal(headerRow, 4, "the column header sits straight under the three masthead rows");
+  assert.equal(headerRow, 5, "the column header sits under the three masthead rows and the one row of cards");
   assert.equal(sheet.views[0]?.state, "frozen");
-  assert.equal((sheet.views[0] as { ySplit?: number }).ySplit, 4, "only the masthead and the header are frozen");
+  assert.equal((sheet.views[0] as { ySplit?: number }).ySplit, 5, "only the masthead, the cards and the header are frozen");
   assert.ok(pmLineRow > headerRow + rows.length && keyRow > pmLineRow, "the figures and the key come after the doctors");
-  assert.ok(String(sheet.getRow(2).getCell(1).value).includes("PM doctors covered 2 of 3 · AM accounts covered 1 of 1"), "the subtitle still carries both coverage figures");
+  // The cards: ONE row, six blocks side by side — coverage, frequency, call rate, each PM then AM.
+  const cardTexts: string[] = [];
+  sheet.getRow(4).eachCell((cell) => {
+    const value = cell.value as { richText?: Array<{ text: string }> } | null;
+    const said = value?.richText ? value.richText.map((part) => part.text).join("") : "";
+    if (said && !cardTexts.includes(said)) cardTexts.push(said);
+  });
+  assert.equal(cardTexts.length, 7, "the strip's label and six cards");
+  assert.ok(cardTexts[0]?.startsWith("Key figures\nNovember 2026\nCall rate to 30 Nov · 21 working days"), cardTexts[0]);
+  assert.deepEqual(
+    cardTexts.slice(1).map((said) => said.split("\n")[0]),
+    ["PM COVERAGE", "AM COVERAGE", "PM FREQUENCY", "AM FREQUENCY", "PM CALL RATE", "AM CALL RATE"],
+  );
+  assert.equal(cardTexts[1], "PM COVERAGE\n66.7%\n2 of 3 doctors seen");
+  assert.equal(cardTexts[5], "PM CALL RATE\n7.2 a day\n72% of 10 a day");
+  const merges = (sheet.model as { merges?: string[] }).merges ?? [];
+  assert.ok(merges.some((range) => /^[A-Z]+4:[A-Z]+4$/.test(range)), "each card is one merged block on row 4");
+
+  // Colour where the eye should go: "Where to look" on the frozen row 2, and each doctor in his signal's ink.
+  const subtitle = sheet.getCell(2, 1).value as { richText?: Array<{ text: string }> } | null;
+  assert.equal(
+    subtitle?.richText?.map((part) => part.text).join(""),
+    `WHERE TO LOOK   PM  1 not seen · 1 short of their grade · 1 on their grade      AM  1 seen again inside ${CLOSE_REPEAT_DAYS} days · 1 over their grade      figures and key under the table`,
+  );
+  const ink = (rowNumber: number, column: number) => (sheet.getCell(rowNumber, column).font?.color as { argb?: string } | undefined)?.argb;
+  const firstDoctorRow = headerRow + 1; // a (on target), m (AM, over, back after a day), b (short), x (not seen)
+  assert.equal(ink(firstDoctorRow, 1), HOUSE_XLSX_SIGNAL.good.ink, "on the grade: a green name");
+  assert.equal(ink(firstDoctorRow + 3, 1), HOUSE_XLSX_SIGNAL.bad.ink, "nobody seen: a red name");
+  assert.equal(ink(firstDoctorRow + 3, 5 + 31), HOUSE_XLSX_SIGNAL.bad.ink, "and a red 0 visits");
+  assert.equal(sheet.getCell(firstDoctorRow + 3, 1).border?.left?.style, "thick", "with a bar down the name's edge");
+  assert.equal((sheet.getCell(firstDoctorRow + 3, 5 + 33).fill as { fgColor?: { argb?: string } } | undefined)?.fgColor?.argb, HOUSE_XLSX_SIGNAL.bad.tint, "and its result on the red tint");
+  // M's 3rd: a double visit (indigo) that came back after one day (an amber frame), with its pop-up.
+  const doubleTick = sheet.getCell(firstDoctorRow + 1, 5 + 3);
+  assert.equal((doubleTick.fill as { fgColor?: { argb?: string } } | undefined)?.fgColor?.argb, "FF4338CA", "a double visit is indigo");
+  assert.equal(doubleTick.border?.top?.style, "medium", "and back inside a week it carries the amber frame");
+  assert.equal((doubleTick.border?.top?.color as { argb?: string } | undefined)?.argb, "FFF59E0B");
+  const noteOf = (cell: ExcelJS.Cell) => ((cell.note as ExcelJS.Comment | undefined)?.texts ?? []).map((part) => part.text).join("");
+  assert.equal(noteOf(doubleTick), "3 Nov · 11:05 AM\nDouble visit with Mona Adel\nProducts: Ivyronc · Guamusin\nAsked for the data\nObjection: Price — too dear\nNext step: Send the data\nVoice note 0:42 — listen to it in Phoenix");
+  const singleTick = sheet.getCell(firstDoctorRow + 1, 5 + 2);
+  assert.notEqual((singleTick.fill as { fgColor?: { argb?: string } } | undefined)?.fgColor?.argb, "FF4338CA", "a visit made alone keeps the light ground");
+  assert.equal(noteOf(singleTick), "2 Nov · time not recorded (copied from iReports360)\nNo comment written.");
+  assert.equal(sheet.getCell(firstDoctorRow, 5 + 2).note, undefined, "a row whose details were not read carries no empty pop-up");
+  const promptOf = (cell: ExcelJS.Cell) => cell.dataValidation as { prompt?: string; promptTitle?: string; showInputMessage?: boolean } | undefined;
+  assert.equal(promptOf(doubleTick)?.showInputMessage, true, "clicking the tick opens its visit too");
+  assert.equal(promptOf(doubleTick)?.promptTitle, "3 Nov · 11:05 AM");
+  assert.equal(promptOf(sheet.getCell(firstDoctorRow, 5 + 2)), undefined, "and an unread row opens no empty box");
+  // The pop-up's box is eight day columns wide, so the comment is not cut off over the narrow day columns.
+  const zip = await JSZip.loadAsync(buffer);
+  const vmlName = Object.keys(zip.files).find((file) => /^xl\/drawings\/vmlDrawing\d+\.vml$/.test(file));
+  assert.ok(vmlName, "the notes are in the file");
+  const vml = await zip.file(vmlName)!.async("string");
+  // In the file the box's line breaks are &#10; — written raw, an XML reader turns them into spaces.
+  const sheetXml = await zip.file("xl/worksheets/sheet1.xml")!.async("string");
+  const doublePrompt = / prompt="(Double visit with Mona Adel[^"]*)"/.exec(sheetXml)?.[1] ?? "";
+  assert.ok(doublePrompt.includes("Mona Adel&#10;Products"), doublePrompt);
+  assert.ok(!/\n/.test(doublePrompt), "no raw line break left in the attribute");
+  const shape = vml.match(/<v:shape\b[\s\S]*?<\/v:shape>/g)?.find((one) => one.includes(`<x:Row>${firstDoctorRow}</x:Row>`) && one.includes("<x:Column>7</x:Column>"));
+  const anchor = /<x:Anchor>([^<]*)<\/x:Anchor>/.exec(shape ?? "")?.[1]?.split(",").map((part) => Number(part.trim()));
+  assert.equal(anchor?.[0], 8, "the box starts one column right of the tick");
+  assert.equal((anchor?.[4] ?? 0) - (anchor?.[0] ?? 0), 8, "and is eight columns wide");
+  assert.ok((anchor?.[6] ?? 0) - (anchor?.[2] ?? 0) >= 5, "and tall enough for the comment");
+  let pmFootRow = 0;
+  sheet.eachRow((row, number) => {
+    if (String(row.getCell(1).value ?? "").startsWith("PM doctors — visits that day")) pmFootRow = number;
+  });
+  assert.equal(sheet.getCell(pmFootRow, 5 + 1).value, 0, "Sunday 1 Nov, a field day with no PM visit, reads 0");
+  assert.equal(ink(pmFootRow, 5 + 1), HOUSE_XLSX_SIGNAL.bad.ink, "in red");
+  assert.equal(sheet.getCell(pmFootRow, 5 + 6).value, null, "Friday 6 Nov is no field day, so it says nothing");
 
   // ── One reader: the reports' own list and visits, never a second query of the visit table ────────────
   const server = stripComments(readFileSync("src/lib/younis/server.ts", "utf8"));
   assert.match(server, /import \{ listedCustomers, visitDaysByCustomer \} from "@\/lib\/phoenix-crm\/server\/reports"/);
   assert.ok(!/from\("phoenix_crm_visits"\)|phoenix_crm_countable_visits/.test(server), "Younis counts through the reports' reader, never its own");
+  assert.match(server, /getKpisBoard\(\{ access: repSeat, includeReports: false, month, todayIso: cairoToday \}\)/, "the call rate is the KPIs board's row, never a second sum");
+  assert.match(server, /visitDaysByCustomer\(query\.seatId, false, month, \{ details: true \}\)/, "the pop-up rides on the counting read, so it describes only a counted visit");
+  const reports = stripComments(readFileSync("src/lib/phoenix-crm/server/reports.ts", "utf8"));
+  assert.match(reports, /\.select\("id, customer_id, visit_date, customer_validated" \+ \(options\.details \? `, \$\{VISIT_DETAIL_COLUMNS\}` : ""\)\)/, "on the same select as the days, its literal naming customer_validated");
+  assert.ok(!/loadCallRateReport|computeCallRate/.test(server), "Younis computes no call rate of its own");
   assert.match(server, /canOpenSubject\(access, hrId\)/, "a territory is offered only through Field Activity's scope");
   assert.match(server, /canonicalHrIdKey\(hrId\) !== viewerKey/, "and never the viewer's own rep seat (golden rule #1)");
 

@@ -1391,12 +1391,14 @@ export async function visitDaysByCustomer(
   seatId: string,
   includeTest: boolean,
   month: ReportMonth,
-): Promise<{ days: Map<string, string[]>; awaitingValidation: number }> {
+  options: { details?: boolean } = {},
+): Promise<{ days: Map<string, string[]>; awaitingValidation: number; visits?: Map<string, ReportVisitDetail[]> }> {
   const rows = await fetchAllRowsKeyset<Row>(
     () =>
       getSupabaseAdmin()
         .from("phoenix_crm_countable_visits_with_history")
-        .select("id, customer_id, visit_date, customer_validated")
+        // The details ride on the SAME read, so a pop-up can only ever describe a visit this reader counted.
+        .select("id, customer_id, visit_date, customer_validated" + (options.details ? `, ${VISIT_DETAIL_COLUMNS}` : ""))
         .eq("seat_id", seatId)
         .eq("is_test", includeTest)
         // NOT filtered here any more: a visit to a customer nobody has validated still counts in
@@ -1407,6 +1409,7 @@ export async function visitDaysByCustomer(
     { cursorColumn: "id", cursorOf: (row) => String(row.id) },
   );
   const out = new Map<string, string[]>();
+  const visits = new Map<string, ReportVisitDetail[]>();
   let awaitingValidation = 0;
   for (const row of rows) {
     const id = textOrNull(row.customer_id);
@@ -1419,9 +1422,59 @@ export async function visitDaysByCustomer(
     const held = out.get(id) ?? [];
     held.push(day);
     out.set(id, held);
+    if (options.details) {
+      const detail = visits.get(id) ?? [];
+      detail.push(reportVisitDetail(row, day));
+      visits.set(id, detail);
+    }
   }
   for (const days of out.values()) days.sort();
-  return { awaitingValidation, days: out };
+  for (const detail of visits.values()) detail.sort((a, b) => a.day.localeCompare(b.day) || (a.capturedAt ?? "").localeCompare(b.capturedAt ?? ""));
+  return options.details ? { awaitingValidation, days: out, visits } : { awaitingValidation, days: out };
+}
+
+/** The columns of one counted visit a reader may show beside its day — what the rep recorded, nothing it is scored on. */
+const VISIT_DETAIL_COLUMNS =
+  "kind, captured_at, imported_from_ireports360_at, rep_hr_id, manager_hr_id, senior_hr_id, product_manager_hr_id, products, comment, objection, objection_note, next_step, voice_note_seconds";
+
+/** One counted visit as the rep recorded it, for a reader that shows it (Younis's pop-up). Display only. */
+export type ReportVisitDetail = {
+  id: string;
+  day: string;
+  /** "single" · "double" · "chain" · "product_manager", as stored. */
+  kind: string;
+  /** The instant the visit was taken, or null — a visit copied from iReports360 has no clock. */
+  capturedAt: string | null;
+  copied: boolean;
+  repHrId: string | null;
+  /** The managers and product manager the row names, in that order — the companions table can add more. */
+  namedHrIds: string[];
+  products: string[];
+  comment: string | null;
+  objection: string | null;
+  objectionNote: string | null;
+  nextStep: string | null;
+  voiceSeconds: number | null;
+};
+
+function reportVisitDetail(row: Row, day: string): ReportVisitDetail {
+  const copied = row.imported_from_ireports360_at !== null && row.imported_from_ireports360_at !== undefined;
+  const voice = Number(row.voice_note_seconds);
+  return {
+    capturedAt: copied ? null : textOrNull(row.captured_at),
+    comment: textOrNull(row.comment),
+    copied,
+    day,
+    id: String(row.id),
+    kind: textOrNull(row.kind) ?? "single",
+    namedHrIds: [row.manager_hr_id, row.senior_hr_id, row.product_manager_hr_id].map(textOrNull).filter((value): value is string => Boolean(value)),
+    nextStep: textOrNull(row.next_step),
+    objection: textOrNull(row.objection),
+    objectionNote: textOrNull(row.objection_note),
+    products: Array.isArray(row.products) ? row.products.map((value) => String(value ?? "").trim()).filter(Boolean) : [],
+    repHrId: textOrNull(row.rep_hr_id),
+    voiceSeconds: Number.isFinite(voice) && voice > 0 ? voice : null,
+  };
 }
 
 /**

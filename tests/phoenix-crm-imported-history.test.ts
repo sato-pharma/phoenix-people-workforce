@@ -303,11 +303,16 @@ export function runPhoenixCrmImportedHistoryTests() {
   }
 
   // The history screens KEEP it — the owner asked for the history, not for it to be counted somewhere else.
+  // The mark is READ in exactly one place, for display: Younis's pop-up says a copied visit has no clock (owner,
+  // 18 Dec 2026) — the column list it rides on and the one label line. Nothing filters on it, and no other read names it.
+  const reportsSource = stripComments(read("src/lib/phoenix-crm/server/reports.ts"));
   assert.doesNotMatch(
-    stripComments(read("src/lib/phoenix-crm/server/reports.ts")),
-    /imported_from_ireports360_at/,
+    reportsSource,
+    /\.(?:is|not|eq|neq|filter|or|in|match)\([^)]*imported_from_ireports360_at/,
     "Frequency and the tracking sheet show the rep's whole history — a copied visit is his, and hiding it undoes the import",
   );
+  assert.equal(count(reportsSource, "imported_from_ireports360_at"), 3, "the mark is named only in the pop-up's column list and its one label line");
+  assert.match(body("src/lib/phoenix-crm/server/reports.ts", "function reportVisitDetail("), /const copied = row\.imported_from_ireports360_at !== null && row\.imported_from_ireports360_at !== undefined;/);
 
   // The Archive says why the doctor is there.
   assert.equal(archiveReasonLabel("imported_history"), "Visited in the old system, not on your Phoenix list");

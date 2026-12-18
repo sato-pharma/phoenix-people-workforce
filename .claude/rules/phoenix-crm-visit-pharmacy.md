@@ -59,4 +59,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔒 **POTENTIAL VS SALES HAS A BRICK BY BRICK VIEW — ONE REP'S BRICKS IN A NAVIGATOR, EACH MARKED, ONE MONTH AT A TIME** (owner, 17 Dec 2026; his picks "Navigator + marks", "One month, pick it"). `?view=bricks&month=&brick=`. Mark: emerald every product at target, orange some, rose none. 🔴 Boxes never cross products — a brick is judged by products at target, never one summed %. 🔴 One rep at a time. 🔴 The brick is the customer's first active `phoenix_crm_places` row. 🔴 The screen says "customer", never "doctor". `groupByBrick`; pinned by `tests/phoenix-crm-potential-sales.test.ts` (`theBricks`). Account: `docs/agents-owner-rules.md`, "Potential vs sales — brick by brick".
 <!-- module-memory:rules:end -->
 
-**Memory notes (2):** `.claude/module-notes/phoenix-crm-visit-pharmacy.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (3):** `.claude/module-notes/phoenix-crm-visit-pharmacy.md` — open it before acting on anything this module's notes may cover.
