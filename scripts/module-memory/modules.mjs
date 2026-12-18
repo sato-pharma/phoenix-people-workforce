@@ -597,6 +597,7 @@ export const MODULES = [
       "src/lib/auth/signed-out-refusal.ts",
       "tests/phoenix-crm-signed-out*",
       "tests/phoenix-crm-tap-to-retry*",
+      "tests/phoenix-crm-plan-read-limit*",
       "tests/phoenix-crm-browser-name*",
       "tests/phoenix-crm-shared-place.test.ts",
       "tests/phoenix-crm-first-read*",
