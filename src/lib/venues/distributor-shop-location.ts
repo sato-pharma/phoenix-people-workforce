@@ -33,6 +33,7 @@
  */
 
 import { haversineKm } from "@/lib/pharmacy-search/geo";
+import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
 import { PHARMACY_CODE_LINK_FAMILY, pharmacyCodeKey, type PharmacyCodeDistributor } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { listingNamesPharmacy, MAX_MATCH_FROM_BRICK_KM, placeKind } from "@/lib/sales/territory/pharmacy-place-match";
 import { SHEET_NAME_MARKS } from "@/lib/sales/territory/pharmacy-directions";
@@ -158,4 +159,46 @@ function withoutSheetSymbols(text: string): string {
 export function shopDisplayName(sheetName: string): string {
   const words = withoutSheetSymbols(sheetName).split(/\s+/).filter((word) => word && !SHEET_NAME_MARKS.has(word));
   return words.join(" ").replace(/^[\s\-–—_]+|[\s\-–—_]+$/g, "") || sheetName.trim();
+}
+
+/** Words that say what a shop is, or how it pays, and never which shop it is. */
+const SHOP_NAME_NOISE: ReadonlySet<string> = new Set(["ص", "صيدليه", "صيدليات", "اجزخانه", "جديده", "جديد", "ن", "م", "نم", "نقدي", "اجل"]);
+/** Words of an address that point at a place and are not the place. */
+const ADDRESS_NOISE: ReadonlySet<string> = new Set(["ش", "شارع", "ميدان", "رقم", "ملك", "بجوار", "جوار", "امام", "خلف", "من", "عقار", "محل", "برج"]);
+
+/** Text as words to compare: عبد X and ابو X as one word, and the ال of a long word dropped. */
+function comparableWords(text: string, noise: ReadonlySet<string>): string[] {
+  return customerNameKey(text)
+    .replace(/(^|\s)(عبد|ابو)\s+(?=\S)/g, "$1$2")
+    .split(" ")
+    .map((word) => (word.length > 4 && word.startsWith("ال") ? word.slice(2) : word))
+    .filter((word) => word && !noise.has(word));
+}
+
+function shortestOf(lists: readonly string[][]): string[] {
+  return lists.reduce((best, words) => (words.length < best.length ? words : best), lists[0] ?? []);
+}
+
+/**
+ * Whether the sheet names of one distributor's codes at one place name one shop: the shortest name, word for
+ * word, stands inside every other one (صوابى ابو حمص twice; معوض صوابى أبو حمص and معوض الصوابي; التوحيد and
+ * التوحيد - اسيوط). A name with no word of its own names nobody, so it never agrees.
+ */
+export function sheetNamesAgree(names: readonly string[]): boolean {
+  const lists = names.map((name) => comparableWords(shopDisplayName(name), SHOP_NAME_NOISE));
+  const shortest = shortestOf(lists);
+  if (shortest.length === 0) return false;
+  return lists.every((words) => words.some((_, start) => shortest.every((word, at) => words[start + at] === word)));
+}
+
+/**
+ * Whether the sheet addresses of one distributor's codes at one place are one address: every word of the
+ * shortest is in every other (رقم 17 ش مصطفى نصار twice; ش الجامعه and ش الجامعة الرئيس جوار مدرسة). Two streets
+ * or two towns are two branches (التوحيد at ش النيل and at ش هندسة الري; المحبة in Bardis and in Tama).
+ */
+export function sheetAddressesAgree(addresses: readonly string[]): boolean {
+  const lists = addresses.map((address) => comparableWords(withoutSheetSymbols(address), ADDRESS_NOISE));
+  const shortest = shortestOf(lists);
+  if (shortest.length === 0) return false;
+  return lists.every((words) => shortest.every((word) => words.includes(word)));
 }
