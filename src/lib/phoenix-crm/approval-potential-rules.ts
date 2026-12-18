@@ -156,6 +156,17 @@ export function orderApprovalCustomers(customers: ReadonlyArray<ApprovalPotentia
     .map(({ customer, onRequest, why }) => ({ customer, onRequest, why }));
 }
 
+/**
+ * The two who oversee every marketing request (owner, 18 Dec 2026: "Yes, add it"): the Super Admin and the CEO read
+ * the panel on the request's own page — its Case File — at any stage, not only while a rung of theirs is current. A
+ * View as Seat is never an overseer: it wears the seat's role, never his.
+ */
+export const APPROVAL_POTENTIAL_OVERSEERS: readonly string[] = ["Super Admin", "CEO"];
+
+export function approvalPotentialOverseer(access: { role: string | null | undefined; seatView?: unknown }): boolean {
+  return !access.seatView && APPROVAL_POTENTIAL_OVERSEERS.includes(String(access.role ?? ""));
+}
+
 /** May this viewer see the panel? Whoever reads the window, never the person who raised the request. */
 export function approvalPotentialVisible(viewerHrId: string | null | undefined, requesterHrId: string | null | undefined): boolean {
   const viewer = String(viewerHrId ?? "").trim().toUpperCase();

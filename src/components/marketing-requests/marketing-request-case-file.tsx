@@ -20,6 +20,7 @@ import { requestStatusLabel } from "@/lib/approvals-hub/request-status-label";
 import { customerPhotoLabel } from "@/lib/marketing-requests/crm-doctor-proof";
 import { cairoDateTime, plainDate } from "@/lib/marketing-requests/request-report-columns";
 import type { MarketingRequestStatus } from "@/lib/marketing-requests/types";
+import { CustomerPotentialApprovalPanel } from "@/components/approvals-hub/customer-potential-approval-panel";
 import { MarketingCaseFileGoDeeper } from "@/components/marketing-requests/marketing-case-file-go-deeper";
 import { MarketingFinanceHoldControl } from "@/components/marketing-requests/marketing-finance-hold-control";
 import { MarketingCancelControl } from "@/components/marketing-requests/marketing-cancel-control";
@@ -621,7 +622,14 @@ function Customer({ customer, canSeePii }: { customer: MarketingCaseFileCustomer
 
 /* ── the page view ────────────────────────────────────────────────────────── */
 
-export function MarketingRequestCaseFileView({ caseFile }: { caseFile: MarketingRequestCaseFile }) {
+export function MarketingRequestCaseFileView({
+  caseFile,
+  showCustomerPotential = false,
+}: {
+  caseFile: MarketingRequestCaseFile;
+  /** The Super Admin and the CEO read the customer potential here at any stage (approvalPotentialOverseer). */
+  showCustomerPotential?: boolean;
+}) {
   const {
     chain,
     customer,
@@ -855,6 +863,13 @@ export function MarketingRequestCaseFileView({ caseFile }: { caseFile: Marketing
 
           <SectionLabel>Target pharmacies</SectionLabel>
           <Block block={targetPharmacies}>{(value) => <TargetPharmacies targets={value} />}</Block>
+
+          {showCustomerPotential ? (
+            <CustomerPotentialApprovalPanel
+              className="mt-5"
+              endpoint={`/api/marketing-requests/${encodeURIComponent(header.requestId)}/customer-potential`}
+            />
+          ) : null}
 
           <SectionLabel>Outcome</SectionLabel>
           <Block block={outcome}>

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 import {
   approvalPotentialEmptyText,
+  approvalPotentialOverseer,
   approvalPotentialVisible,
   approvalPotentialWhy,
   linkTouchesProbe,
@@ -88,13 +89,23 @@ function theReader() {
   assert.equal(approvalPotentialVisible("b-10", "B-10"), false, "never the person who raised the request");
   assert.equal(approvalPotentialVisible("AA", "CN-0013"), true);
   assert.equal(approvalPotentialVisible(null, "CN-0013"), false, "a viewer with no employee behind him reads nothing");
+
+  // The Super Admin and the CEO read it on the request's own page at any stage (owner, 18 Dec 2026) — and only they.
+  assert.equal(approvalPotentialOverseer({ role: "Super Admin" }), true);
+  assert.equal(approvalPotentialOverseer({ role: "CEO" }), true);
+  for (const role of ["Finance Manager", "National Sales Manager", "District Manager", "Medical Rep", "SFE Manager", "Group Product Manager", "", null]) {
+    assert.equal(approvalPotentialOverseer({ role }), false, `${role} reads it only while a rung of theirs is current`);
+  }
+  assert.equal(approvalPotentialOverseer({ role: "CEO", seatView: { role: "CEO" } }), false, "a View as Seat is never an overseer");
 }
 
 function theWiring() {
   const server = readFileSync("src/lib/approvals-hub/customer-potential.ts", "utf8");
+  const admitted = server.slice(server.indexOf("async function admittedMarketingRequest"), server.indexOf("export async function loadMarketingApprovalPotential"));
   const marketing = server.slice(server.indexOf("export async function loadMarketingApprovalPotential"));
-  assert.ok(marketing.indexOf("getMarketingRequestDecisionSummary(") < marketing.indexOf("loadPotentialSalesOfCustomers") || !marketing.includes("loadPotentialSalesOfCustomers"), "a marketing read authorizes first");
-  assert.match(marketing, /^[\s\S]*?await getMarketingRequestDecisionSummary\(requestId, "approve", access\)/, "the approver detail's own guard: the approver who holds the request");
+  assert.match(marketing, /^[^{]*\{\n  const data = await admittedMarketingRequest\(requestId, access\);/, "a marketing read is admitted before anything else is read");
+  assert.match(admitted, /approvalPotentialOverseer\(access\)\s*\? await resolveMarketingRequestUuid\(db, requestId\)\s*: \(await getMarketingRequestDecisionSummary\(requestId, "approve", access\)\)\.requestId;/, "the Super Admin and the CEO, else the approver detail's own guard: the approver who holds the request");
+  assert.match(admitted, /if \(!approvalPotentialVisible\(access\.hrId, textOrNull\(\(data as Row\)\.requester_hr_id\)\)\) \{\n    throw forbiddenError/, "and never a request the viewer raised, overseer or not");
   assert.match(marketing, /keep: \(entry\) => entry\.asked,/, "a marketing request shows its own customer only");
   const order = server.slice(server.indexOf("export async function loadDirectOrderApprovalPotential"));
   assert.match(order, /^[\s\S]{0,400}await getDirectOrderRequest\(access, requestId\)/, "a direct-order read authorizes through the order's scope first");
@@ -112,6 +123,9 @@ function theWiring() {
   ]) {
     assert.match(readFileSync(file, "utf8"), /<CustomerPotentialApprovalPanel[^>]*\/api\/marketing-requests\/\$\{encodeURIComponent\([^)]+\)\}\/customer-potential/, `${file} shows the panel`);
   }
+  const caseFile = readFileSync("src/components/marketing-requests/marketing-request-case-file.tsx", "utf8");
+  assert.match(caseFile, /\{showCustomerPotential \? \(\s*<CustomerPotentialApprovalPanel[\s\S]{0,80}\/api\/marketing-requests\/\$\{encodeURIComponent\(header\.requestId\)\}\/customer-potential/, "the Case File shows the panel when asked");
+  assert.match(readFileSync("app/marketing-requests/[requestId]/page.tsx", "utf8"), /showCustomerPotential=\{approvalPotentialOverseer\(access\)\}/, "and the page asks for it for the Super Admin and the CEO only");
   assert.match(readFileSync("src/components/approvals-hub/direct-order-request-detail.tsx", "utf8"), /<CustomerPotentialApprovalPanel endpoint=\{`\/api\/direct-orders\/\$\{encodeURIComponent\(request\.id\)\}\/customer-potential`\} \/>/);
 
   const registry = readFileSync("src/lib/security/access-registry.ts", "utf8");
