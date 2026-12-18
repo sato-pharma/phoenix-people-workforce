@@ -33,6 +33,7 @@
 
 ## Inbox — new notes land here
 - [Hand pins for Amr Gbr's sheet shops](hand-pins-for-amr-gbr-sheet-shops-2026-12-18.md) - 18 Dec: 28 codes / 18 Behira shops pinned BY HAND from a Google Maps name search ("Save the 18 sure pins"); 65 → 102 of his doctors get an offer; 6 near-name matches deliberately not saved.
+- 🔴 [CNS line ONLY: a pharmacy of ANY distributor can be linked](cns-line-links-pharmacies-of-any-distributor.md) - owner 18 Dec: "Suramco okay, Sofico okay, any distributor. CNS only." Other lines stay PS + IS. The code still reads two books; not built yet.
 - [Hand pins for Yassin Khalifa's sheet shops](hand-pins-for-yassin-khalifa-sheet-shops-2026-12-18.md) - 17-18 Dec: 38 of his 48 pinned from Google Maps; الشفاء = the shop at 169 طريق الحرية (owner: "Yes, same shop"); 10 left with the reason for each.
 - [A Monday Telegram counts main's build retries](a-monday-telegram-counts-mains-build-retries.md) - 18 Dec: task "Phoenix main build retries - Weekly", Monday 09:00; a failed reading still sends NO REPORT, so silence means it never ran.
 - [Auto mode setup always fails in Phoenix: a Claude Code bug, not a rule](auto-mode-setup-fails-on-project-flagged-allow-rules.md) - 18 Dec: invalid_proposal "removeFromPermissionsAllow[0]" even with zero allow rules; the environment is hand-written into ~/.claude/settings.json instead. Never ask him to re-run it.
