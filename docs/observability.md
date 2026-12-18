@@ -2088,6 +2088,15 @@ minutes. Only the 13-minute run, the one that froze, is long enough to send the 
 connections and returns their memory. At 17:12 that took available memory from 382 to 1,503 MB. Five reloads that
 day, at 15:31, 16:30, 17:12, 17:21 and 17:36 (the last through this function), failed no request. It runs at
 most once in 5 minutes and writes `db_host_refresh`, or `db_host_refresh_failed` with the error.
+
+**Every refresh also leaves a row** in `public.db_connection_refreshes` (since 18 Dec 2026, migration
+`20261218063336`): when, `source` (`worker` for this guard, `by_hand` for a call with no arguments) and the
+`mem_available_mb` / `swap_used_mb` reading behind it. The log line lives only as long as its deployment's logs,
+and Railway keeps the last 20: on 16 Dec at 16:30:53–59 Cairo nine kinds of request timed out together (91
+rows, no database restart), and two days later nothing could say whether a refresh fired in that minute. The
+row is written before the reload, and a failed write raises a warning and never stops it. A failed refresh
+leaves no row. Read it with the recipe "Did a connection refresh fire in that minute?" in
+`docs/owner-operations-recipes.md`. Nothing prunes it; at most 288 rows a day can exist, and in practice a handful.
 `PHOENIX_DB_HOST_METRICS=off` stops it with the sampler. The cause was removed the same day ("Memory held by the API's connections", above), so this is the net
 under it: an alarm now means a refresh did not help.
 
