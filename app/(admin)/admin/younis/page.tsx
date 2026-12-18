@@ -5,7 +5,7 @@ import { AdminPageHero } from "@/components/admin/admin-design-system";
 import { YounisScreen } from "@/components/younis/younis-screen";
 import { canAccess, resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
-import { resolveFieldActivityAccess } from "@/lib/field-activity/access";
+import { resolveYounisAccess } from "@/lib/field-activity/access";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,7 +21,7 @@ export default async function YounisPage({ searchParams }: { searchParams: Promi
   if (!access.loginId && !access.hrId) redirect("/login");
   if (resolveNavigationMode(access) === "employee-portal") redirect("/employee-portals/younis");
   if (!(await canAccess(access, "double_visit_analytics", "read"))) redirect("/admin");
-  const resolved = await resolveFieldActivityAccess(access);
+  const resolved = await resolveYounisAccess(access);
   if (!resolved) redirect("/admin");
 
   return (

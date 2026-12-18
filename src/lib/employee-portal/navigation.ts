@@ -281,6 +281,8 @@ export type EmployeePortalNavVisibility = {
   // The three roles absent here (SFE Manager, Super Admin, CEO) are ADMIN-mode and keep the
   // /admin/field-activity page with its own row in adminNavigationSectionSeeds.
   showFieldActivityTab?: boolean;
+  // Younis — Field Activity's portal seats plus the Marketing and Training Managers (YOUNIS_ROLES, owner 18 Dec 2026).
+  showYounisTab?: boolean;
   // Early Birds — the fortnightly field-discipline board at /employee-portals/early-birds.
   //
   // The page shipped with NO portal sidebar row at all. Its only catalog entry sits in
@@ -1259,6 +1261,16 @@ export function resolveEmployeePortalNavVisibility(
       resolvedRole === "National Sales Manager" ||
       resolvedRole === "Product Manager" ||
       resolvedRole === "Group Product Manager",
+    // Younis — the portal half of YOUNIS_ROLES: Field Activity's five field seats plus Marketing and Training, which
+    // read visit counts and never a person's day. resolveYounisAccess re-checks the role and the grant.
+    showYounisTab:
+      resolvedRole === "District Manager" ||
+      resolvedRole === "Regional Manager" ||
+      resolvedRole === "National Sales Manager" ||
+      resolvedRole === "Product Manager" ||
+      resolvedRole === "Group Product Manager" ||
+      isMarketingManager ||
+      isTrainingManager,
     // Early Birds — mirrors the module's own catalog row in employeePortalNavigationSectionSeeds
     // (system-navigation.ts) exactly: every portal-mode role in its audience, MINUS Medical Rep,
     // hidden from the portal sidebar by owner instruction (2026-09-24) — the page and its

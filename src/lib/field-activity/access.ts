@@ -78,6 +78,28 @@ export type FieldActivityAccess = {
  */
 export async function resolveFieldActivityAccess(access: AccessContext): Promise<FieldActivityAccess | null> {
   if (!isFieldActivityRole(access.role)) return null;
+  return resolveScopedAccess(access);
+}
+
+/**
+ * The roles that reach YOUNIS — Field Activity's eight, plus the Marketing and Training Managers (owner, 18 Dec 2026:
+ * "show younis to marketing, training, sfe, admin, ceo, dms, rms, nsms"). Younis is a month of visit COUNTS against
+ * the grade — the counts those two already read on the double-visit board — never a person's day, his route or his
+ * claims, so Field Activity itself stays closed to them. Both are company seats in the doctor-coverage scope.
+ */
+export const YOUNIS_ROLES = [...FIELD_ACTIVITY_ROLES, "Marketing Manager", "Training Manager"] as const satisfies readonly PhoenixRole[];
+
+export function isYounisRole(role: PhoenixRole | null | undefined): boolean {
+  return YOUNIS_ROLES.some((allowed) => allowed === role);
+}
+
+/** Younis's gate: its own role list, then exactly Field Activity's grant, scope and panels. */
+export async function resolveYounisAccess(access: AccessContext): Promise<FieldActivityAccess | null> {
+  if (!isYounisRole(access.role)) return null;
+  return resolveScopedAccess(access);
+}
+
+async function resolveScopedAccess(access: AccessContext): Promise<FieldActivityAccess | null> {
   if (!(await canAccess(access, "double_visit_analytics", "read"))) return null;
 
   const scope = await getDoctorCoverageScope(access);
