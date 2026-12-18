@@ -678,6 +678,8 @@ function buildEmployeePortalSections({
         ...(showFieldActivityTab ? [{ href: "/employee-portals/field-activity", label: "Field Activity", icon: MapPinned }] : []),
         // Visits Report (owner, 6 Dec 2026) — the same audience as Field Activity, so the same flag.
         ...(showFieldActivityTab ? [{ href: "/employee-portals/visits-list", label: "Visits Report", icon: ListChecks }] : []),
+        // Younis (owner, 18 Dec 2026) — the same audience as Field Activity, so the same flag.
+        ...(showFieldActivityTab ? [{ href: "/employee-portals/younis", label: "Younis", icon: CalendarCheck2 }] : []),
         // The field and its sales on one 3D map of Egypt (owner, 16 Dec 2026) — the Territory Management audience.
         ...(showEgyptLiveTab ? [{ href: "/employee-portals/egypt-live", label: "Egypt Live", icon: Globe2 }] : []),
         // Coaching Analytics is NOT restored here: this branch took it off the sidebar on the
