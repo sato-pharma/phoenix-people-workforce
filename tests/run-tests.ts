@@ -2378,6 +2378,7 @@ import { runPhoenixCrmTrainingManagerPlanTests } from "./phoenix-crm-training-ma
 import { runPhoenixCrmManagerPlanSharingTests } from "./phoenix-crm-manager-plan-sharing.test.ts";
 import { runPhoenixCrmManagerVisitDetailTests } from "./phoenix-crm-manager-visit-details.test.ts";
 import { runManagerDaySlowReadTests } from "./manager-day-slow-read.test.ts";
+import { runReadTimeoutRetryTests } from "./read-timeout-retry.test.ts";
 import { runPhoenixCrmVisitAsksTests } from "./phoenix-crm-visit-asks.test.ts";
 import { runPhoenixCrmPlanDayEdgesTests } from "./phoenix-crm-plan-day-edges.test.ts";
 import { runPhoenixCrmPlanReviewTests } from "./phoenix-crm-plan-review.test.ts";
@@ -9448,6 +9449,11 @@ await runTest(
 await runTest(
   "Phoenix CRM a manager's day survives a slow database reply (owner, 18 Dec 2026): his own visits and his ride-alongs are read apart, so one that times out leaves the other on the page; the kind that did not answer is named and the day's figures are withheld while it is missing, never a short day drawn as the whole one",
   runManagerDaySlowReadTests,
+);
+
+await runTest(
+  "A read that timed out is tried once more (owner, 18 Dec 2026: \"Add the retry\"): retryReadOnceOnTimeout repeats a read once on a timeout only, never on a real database answer and never twice; the customer-potential list reads the distributors' sheet shops through it, so one request lost on the way to Supabase no longer drops them, and Manager Day uses the same retry",
+  runReadTimeoutRetryTests,
 );
 
 await runTest(

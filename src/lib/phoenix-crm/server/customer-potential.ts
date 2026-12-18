@@ -88,6 +88,7 @@ import {
   readMarketingDirectOrderVenues,
   readMarketingPharmaciesInBox,
 } from "@/lib/direct-orders/pharmacy-sightings";
+import { retryReadOnceOnTimeout } from "@/lib/supabase/errors";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { potentialStage, type PotentialStage } from "@/lib/phoenix-crm/potential-dashboard-rules";
@@ -204,11 +205,7 @@ export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>
   if (!box) return [];
   const supabase = getSupabaseAdmin();
   const [sheetShops, crm, marketingRows, validationRows, linked] = await Promise.all([
-    // These only add to the list: where they cannot be read, the pharmacies people recorded are still offered.
-    readDistributorShopsInBox(box).then(sheetShopSightings).catch((error: unknown) => {
-      logError("The distributors' pharmacies could not be read for a customer's list", { error, labels: { event: "distributor_shop_sightings_unread" } });
-      return [];
-    }),
+    readSheetShopSightingsInBox(box),
     supabase
       .from("phoenix_crm_customers")
       .select("id, name, pharmacy_pin_lat, pharmacy_pin_lon")
@@ -329,6 +326,33 @@ function eachBookIsOneShop(rows: ReadonlyArray<LocatedShop>): boolean {
     const codes = rows.filter((row) => row.book === book);
     return codes.length < 2 || (sheetNamesAgree(codes.map((row) => row.name)) && sheetAddressesAgree(codes.map((row) => row.address)));
   });
+}
+
+/** The latitude/longitude box the pharmacy reads search (`searchBox`). */
+type ShopSearchBox = { minLat: number; maxLat: number; minLon: number; maxLon: number };
+
+/**
+ * The shops placed from a distributor's sheet inside the box, as sightings. They only ADD to the list: where they
+ * cannot be read, the pharmacies people recorded are still offered, and the failure is logged.
+ *
+ * 🔴 A TIMED-OUT READ IS TRIED ONCE MORE (owner, 18 Dec 2026: "Add the retry"). On 17 Dec at 17:16 Cairo the
+ * distributor-codes read inside this chain never reached Supabase, and the rep's list waited 15 seconds and came back
+ * without these shops; the same read answered in 0.3 s on the reload. The whole chain is repeated once, only on a
+ * timeout (`retryReadOnceOnTimeout`): both steps only read.
+ */
+export async function readSheetShopSightingsInBox(
+  box: ShopSearchBox,
+  read: (box: ShopSearchBox) => Promise<LocatedShop[]> = readDistributorShopsInBox,
+  toSightings: (shops: ReadonlyArray<LocatedShop>) => Promise<PharmacySighting[]> = sheetShopSightings,
+  onFailure: (error: unknown) => void = (error) =>
+    logError("The distributors' pharmacies could not be read for a customer's list", { error, labels: { event: "distributor_shop_sightings_unread" } }),
+): Promise<PharmacySighting[]> {
+  try {
+    return await retryReadOnceOnTimeout(() => read(box).then(toSightings));
+  } catch (error) {
+    onFailure(error);
+    return [];
+  }
 }
 
 /**
