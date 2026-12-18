@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { BackToPreviousPage } from "@/components/crm/back-to-previous-page";
 import { EmployeePortalPageShell } from "@/components/employee-portal/enterprise-shell";
+import { ManagerDayLoadFailure } from "@/components/phoenix-crm/manager-day-load-failure";
 import { ManagerDayView } from "@/components/phoenix-crm/manager-day-view";
 import { CrmEmpty, CrmPanel } from "@/components/phoenix-crm/ui";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
@@ -65,11 +66,9 @@ export default async function PhoenixCrmManagerDayPage({
   return (
     <EmployeePortalPageShell badge="CRM" title="The manager's day in full">
       <CrmPanel>
+        {/* A failure tries the page once more by itself (owner, 18 Dec 2026: "Self-retry card"). */}
         {load.kind === "failed" ? (
-          <CrmEmpty
-            message="This is a load failure, not an empty day. Reload the page in a minute."
-            title="Phoenix CRM could not load this day"
-          />
+          <ManagerDayLoadFailure />
         ) : (
           <CrmEmpty message={load.message} title="This day is not yours to open" />
         )}

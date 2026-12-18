@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { CalendarDays } from "lucide-react";
 
 import { AdminPageHero } from "@/components/admin/admin-design-system";
+import { ManagerDayLoadFailure } from "@/components/phoenix-crm/manager-day-load-failure";
 import { ManagerDayView } from "@/components/phoenix-crm/manager-day-view";
 import { CrmSurfaceProvider } from "@/components/phoenix-crm/surface";
 import { CrmEmpty, CrmPanel } from "@/components/phoenix-crm/ui";
@@ -69,11 +70,9 @@ export default async function AdminPhoenixCrmManagerDayPage({
         </CrmSurfaceProvider>
       ) : (
         <CrmPanel>
+          {/* A failure tries the page once more by itself (owner, 18 Dec 2026: "Self-retry card"). */}
           {load.kind === "failed" ? (
-            <CrmEmpty
-              message="This is a load failure, not an empty day. Reload the page in a minute."
-              title="Phoenix CRM could not load this day"
-            />
+            <ManagerDayLoadFailure />
           ) : (
             <CrmEmpty message={load.message} title="This day is not yours to open" />
           )}

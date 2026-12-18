@@ -2377,6 +2377,7 @@ import { runPhoenixCrmManagerWeekGlanceTests } from "./phoenix-crm-manager-week-
 import { runPhoenixCrmTrainingManagerPlanTests } from "./phoenix-crm-training-manager-plan.test.ts";
 import { runPhoenixCrmManagerPlanSharingTests } from "./phoenix-crm-manager-plan-sharing.test.ts";
 import { runPhoenixCrmManagerVisitDetailTests } from "./phoenix-crm-manager-visit-details.test.ts";
+import { runManagerDaySlowReadTests } from "./manager-day-slow-read.test.ts";
 import { runPhoenixCrmVisitAsksTests } from "./phoenix-crm-visit-asks.test.ts";
 import { runPhoenixCrmPlanDayEdgesTests } from "./phoenix-crm-plan-day-edges.test.ts";
 import { runPhoenixCrmPlanReviewTests } from "./phoenix-crm-plan-review.test.ts";
@@ -2445,6 +2446,7 @@ import { runPhoenixCrmVisitProductManagerTests } from "./phoenix-crm-visit-produ
 import { runPhoenixCrmVisitCompanyTests } from "./phoenix-crm-visit-company.test.ts";
 import { runPhoenixCrmVisitAnyCompanionsTests } from "./phoenix-crm-visit-any-companions.test.ts";
 import { runPhoenixCrmManagerValidatesTests } from "./phoenix-crm-manager-validates.test.ts";
+import { runManagerDaySelfRetryTests } from "./manager-day-self-retry.test.ts";
 import { runPhoenixCrmDmRecordsHisDayTests } from "./phoenix-crm-dm-records-his-day.test.ts";
 import { runPhoenixCrmSeatHandoverOccupantsTests } from "./phoenix-crm-seat-handover-occupants.test.ts";
 import { runPhoenixCrmBrickTintsTests } from "./phoenix-crm-brick-tints.test.ts";
@@ -8935,6 +8937,11 @@ await runTest(
 );
 
 await runTest(
+  "Phoenix CRM manager day: a failed load tries the page once more by itself, and never more than once (owner, 18 Dec 2026, \"Self-retry card\" — that day at 14:36 Cairo one read of a manager's day never reached Supabase, the page drew \"could not load this day\", and his reload four seconds later loaded it in full. Both the admin and the portal page draw the card; it waits five seconds, stamps the try per address BEFORE asking the page again, and a card drawn by that try's own failure stays still for two minutes)",
+  runManagerDaySelfRetryTests,
+);
+
+await runTest(
   "Phoenix CRM a district manager records his OWN day (owner, 2026-10-20: the District Sales Manager's Add visit screen showed the seven day tiles greyed under \"recorded by the territory's own rep\", and he said let her record the day — the row lands on HIS team seat, never the rep's, because a day activity is one row per seat per day and a manager's meeting on the rep's seat would replace the rep's own; district tiers only, the Super Admin and every other manager refused as before)",
   runPhoenixCrmDmRecordsHisDayTests,
 );
@@ -9436,6 +9443,11 @@ await runTest(
 await runTest(
   "Phoenix CRM shows a manager's visits in full (owner, 2026-10-20: a count was not enough): each of his own single visits and each ride-along with a rep carries its customer, address, brick, type, AM or PM, the Cairo clock, single or double or chain, who came along, products and comment, in ONE shape and ONE card that his team-calendar day page and the private calendar both draw; the page's AM · PM · Pharmacies are the calendar cell's own figures, apart, with an unvalidated ride-along counted as a visit and said apart; his cell opens his own page, gated by the list the calendar draws his row from, never in the test world; the private calendar's detail read is opt-in so the deduction connector's company-wide pass stays a count, and a failed detail read leaves the day standing; the new screens are square, never scroll sideways and never cut a word with an ellipsis",
   runPhoenixCrmManagerVisitDetailTests,
+);
+
+await runTest(
+  "Phoenix CRM a manager's day survives a slow database reply (owner, 18 Dec 2026): his own visits and his ride-alongs are read apart, so one that times out leaves the other on the page; the kind that did not answer is named and the day's figures are withheld while it is missing, never a short day drawn as the whole one",
+  runManagerDaySlowReadTests,
 );
 
 await runTest(
