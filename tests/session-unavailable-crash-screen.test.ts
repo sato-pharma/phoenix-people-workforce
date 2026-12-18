@@ -36,6 +36,10 @@ export async function runSessionUnavailableCrashScreenTests() {
   // 2. Next.js keeps a digest the thrown error already has, and returns it as what the browser gets.
   //    Read from the installed Next, so an upgrade that starts re-hashing it fails here, not in production.
   const require = createRequire(import.meta.url);
+  // Next's own server loads this first: it puts Node's AsyncLocalStorage on globalThis. From 16.5.1 the error
+  // handler reaches the work store as it loads, and without it throws "AsyncLocalStorage accessed in runtime
+  // where it is not available" (#1278, 18 Dec 2026). Loading it here is what `next start` does, nothing more.
+  require("next/dist/server/node-environment-baseline.js");
   const { createReactServerErrorHandler } = require("next/dist/server/app-render/create-error-handler.js") as {
     createReactServerErrorHandler: (
       shouldFormatError: boolean,
