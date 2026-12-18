@@ -72,6 +72,12 @@ export function runRecruitmentHiringAnalyticsLayoutTests() {
   );
   assert.match(view, /break-words/, "long values wrap instead, which is the permitted answer");
 
+  // A candidate's source is stored as a code; the table and the phone cards printed "interview_calendar" (15 Dec 2026).
+  assert.equal((view.match(/\{intakeSourceLabel\(channel\.channel\)\}/g) ?? []).length, 2, "both show the source in words");
+  assert.doesNotMatch(view, />\{channel\.channel\}</, "and neither prints the stored code");
+  // The "Fastest channel to answer" tile was the third place, and was missed the first time.
+  assert.match(view, /\{best \? intakeSourceLabel\(best\.channel\) : "no answers yet"\}/, "the tile shows it in words too");
+
   // ── the count and its share are not neighbours on one line ──────────────────────────────────
   //
   // "14" beside "1.9%" reads as a single number at a glance - the same adjacency that had
@@ -86,6 +92,20 @@ export function runRecruitmentHiringAnalyticsLayoutTests() {
     /% of \{previousLabel\}/,
     "and the share must name what it is a share OF - a bare percentage beside a count invites the "
       + "reader to divide the two",
+  );
+
+  // Every bar is drawn on the same length, or a smaller count can draw a longer bar: at 375px the share's
+  // width came out of its own row's bar, and 97 offers (34px) outdrew 127 interviewed (28px).
+  const funnelRows = view.slice(view.indexOf("function FunnelRows("), view.indexOf("function SourceOfHireSection("));
+  const barColumn = funnelRows.slice(funnelRows.indexOf('<div className="min-w-0">'), funnelRows.indexOf("</div>"));
+  assert.match(barColumn, /% of \{previousLabel\}/, "the share sits under the bar, never in a column that narrows it");
+  assert.match(funnelRows, /<span className="w-12 text-right/, "and the count's column is one width on every row");
+
+  // A step with no honest share shows its count and the reason, under the name where it can wrap.
+  assert.match(
+    view,
+    /className="[^"]*break-words[^"]*">\{step\.whyNoShare\}/,
+    "a bare count with nothing beside it reads as a missing figure - the card must print why there is no share",
   );
 
   // ── the page itself: no portal twin, and the permission is the gate ─────────────────────────

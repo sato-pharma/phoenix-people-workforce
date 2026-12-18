@@ -71,6 +71,21 @@
 // What DOES constrain her, by design and with the owner's agreement, is the floor: a search shorter
 // than `CV_LOOKUP_MIN_LENGTH` returns nothing at all, so the box can never be used as a way to page
 // out the whole database one letter at a time.
+//
+// ── A THIRD HALF, FOR AN ARABIC NAME ONLY (15 Dec 2026) ─────────────────────────────────────────
+//
+// An Arabic name is typed a dozen ways — أحمد / احمد, فاطمة / فاطمه, ليلى / ليلي, with or without
+// harakat — and the application half's ILIKE finds only the spelling that was stored. So a query that
+// holds an Arabic letter also runs `ats_search_candidate_names_folded`: both the stored name and the
+// query are folded to one spelling (CAMeL Tools' rules, `src/lib/text/arabic-fold.ts`, and their SQL
+// twin `phx_arabic_fold`) and matched through a PGroonga index (migration
+// 20261215021605_cv_lookup_arabic_name_search.sql). Measured on staging: both names stored with a
+// hamza on the alef were found by typing a bare alef; the plain ILIKE found neither.
+//
+// It searches `full_name` and nothing else, so it widens WHO can be found by name, never WHAT can be
+// searched — the column list above is untouched. And it FAILS SOFT, alone of the three: a missing
+// migration or a PGroonga hiccup must not take the whole lookup down with it, because the other two
+// halves still answer the question she asked, just with the stored spelling.
 
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAuditLog } from "@/lib/admin/audit";
@@ -78,6 +93,7 @@ import { recruitmentDb } from "@/lib/recruitment/db";
 import { candidateStatusLabel } from "@/lib/recruitment/candidate-status";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { ilikeAnyFilter } from "@/lib/supabase/search-filter";
+import { containsArabicLetter } from "@/lib/text/arabic-fold";
 
 /**
  * The shortest query that runs at all.
@@ -95,6 +111,13 @@ export const CV_LOOKUP_MIN_LENGTH = 3;
  * truncated answer is reported as truncated instead of silently sliced by two different numbers.
  */
 const CV_HALF_LIMIT = 1000;
+
+/**
+ * The folded-name search asks for the best 500 by PGroonga score. It is a ranked search, not a table read:
+ * a name typed into CV Lookup that matches more than 500 candidates is too short to be useful, and the
+ * result says so (`truncated`) exactly as the other two halves do.
+ */
+const FOLDED_NAME_LIMIT = 500;
 
 /**
  * The candidate's own row, as the application half searches it.
@@ -215,9 +238,10 @@ export async function searchCvLookup(access: AccessContext, query: string): Prom
   const applicationFilter = ilikeAnyFilter(APPLICATION_SEARCH_COLUMNS, cleaned);
   if (!applicationFilter) return { hits: [], query: cleaned, truncated: false };
 
-  // BOTH HALVES IN PARALLEL. They touch different tables and neither needs the other's answer, so
-  // the search costs the slower of the two (~135 ms) rather than their sum.
-  const [cvHalf, applicationRows] = await Promise.all([
+  // ALL HALVES IN PARALLEL. They touch different tables and none needs another's answer, so the
+  // search costs the slowest of them (~135 ms) rather than their sum. The third is the folded-name
+  // half, which answers an empty list without a round trip unless the query holds an Arabic letter.
+  const [cvHalf, applicationRows, foldedNames] = await Promise.all([
     supabase.rpc("ats_search_candidate_cvs", { p_limit: CV_HALF_LIMIT, p_query: cleaned }),
     // Every match, paged to a short page by the unique `id`: the owner chose NO cap on a search, and an
     // unpaged read would stop at one response's worth with no error and no `truncated`.
@@ -225,6 +249,7 @@ export async function searchCvLookup(access: AccessContext, query: string): Prom
       () => supabase.from("ats_candidates").select(DISPLAY_COLUMNS).or(applicationFilter),
       "id",
     ),
+    searchFoldedCandidateNames(supabase, cleaned),
   ]);
 
   if (cvHalf.error) throw cvHalf.error;
@@ -246,8 +271,10 @@ export async function searchCvLookup(access: AccessContext, query: string): Prom
     if (id) rowById.set(id, row);
   }
 
-  // A CV hit whose candidate the application half did not return still needs its display fields.
-  const missing = cvOrder.filter((id) => !rowById.has(id));
+  // A CV hit — or a folded-name hit — whose candidate the application half did not return still needs
+  // its display fields. A folded-name hit then lands with the application-only matches below, sorted
+  // by name: it was found by the person's name, which is what the application half searches too.
+  const missing = [...new Set([...cvOrder, ...foldedNames.candidateIds])].filter((id) => !rowById.has(id));
   if (missing.length > 0) {
     // Chunked because PostgREST puts an `in` list in the URL, and a 1,000-id list overruns it.
     for (let start = 0; start < missing.length; start += 200) {
@@ -274,7 +301,59 @@ export async function searchCvLookup(access: AccessContext, query: string): Prom
     if (row) hits.push(toCvLookupHit(id, row, matchedOnById.get(id) ?? ""));
   }
 
-  return { hits, query: cleaned, truncated: cvRows.length >= CV_HALF_LIMIT };
+  return { hits, query: cleaned, truncated: cvRows.length >= CV_HALF_LIMIT || foldedNames.truncated };
+}
+
+/**
+ * The folded-name half: the candidates whose NAME matches the query once both are folded to one
+ * Arabic spelling. Runs ONLY when the query holds an Arabic letter — a Latin query costs no round
+ * trip, because folding changes nothing for it that the application half's ILIKE does not already do.
+ *
+ * 🔴 FAILS SOFT, AND ONLY THIS HALF DOES. An error — the migration not yet applied, PGroonga refusing a
+ * query — is logged and answered as "nothing extra found"; the CV and application halves still throw
+ * exactly as before. Exported so a test can hand it a stand-in database.
+ */
+export async function searchFoldedCandidateNames(
+  supabase: ReturnType<typeof recruitmentDb>,
+  query: string,
+): Promise<{ candidateIds: string[]; truncated: boolean }> {
+  const none = { candidateIds: [], truncated: false };
+  if (!containsArabicLetter(query)) return none;
+  try {
+    const { data, error } = await supabase.rpc("ats_search_candidate_names_folded", {
+      p_limit: FOLDED_NAME_LIMIT,
+      p_query: query,
+    });
+    if (error) {
+      console.warn(`[cv-lookup] folded Arabic name search skipped: ${error.message}`);
+      return none;
+    }
+    const rows = (data ?? []) as Array<{ candidate_id?: string | null }>;
+    const candidateIds = [...new Set(rows.map((row) => text(row.candidate_id)).filter(Boolean))];
+    return { candidateIds, truncated: rows.length >= FOLDED_NAME_LIMIT };
+  } catch (cause) {
+    console.warn("[cv-lookup] folded Arabic name search skipped", cause);
+    return none;
+  }
+}
+
+/**
+ * The CV half alone, for one term: the candidate ids whose CV reading matches it, best first, through the
+ * same index the word search uses. The meaning search (cv-meaning-search.ts) runs it once per widened word.
+ * `cv_lookup: read`, asserted here too, for the reason searchCvLookup gives.
+ */
+export async function searchCvLookupCvs(
+  access: AccessContext,
+  term: string,
+): Promise<{ candidateIds: string[]; truncated: boolean }> {
+  await assertPermission(access, "cv_lookup", "read");
+  const cleaned = String(term ?? "").trim().replace(/\s+/g, " ");
+  if (cleaned.length < CV_LOOKUP_MIN_LENGTH) return { candidateIds: [], truncated: false };
+  const { data, error } = await recruitmentDb().rpc("ats_search_candidate_cvs", { p_limit: CV_HALF_LIMIT, p_query: cleaned });
+  if (error) throw error;
+  const rows = (data ?? []) as Array<{ candidate_id?: string | null }>;
+  const candidateIds = [...new Set(rows.map((row) => text(row.candidate_id)).filter(Boolean))];
+  return { candidateIds, truncated: rows.length >= CV_HALF_LIMIT };
 }
 
 function toCvLookupHit(id: string, row: CandidateRow, matchedOn: string): CvLookupHit {

@@ -35,6 +35,8 @@ import {
   SALARY_LETTER_DESIGN_CSS,
 } from "@/lib/hiring-pack/experience-certificate-design";
 import { flowFieldLayer, type DocumentFieldRow } from "@/lib/hiring-pack/field-layout";
+import { NO_HR_LETTER_OPTIONS, type HrLetterOptions } from "@/lib/hiring-pack/letter-options";
+import { signerLines } from "@/lib/hiring-pack/paper-signer";
 import type { HrPaperTemplate, HrPaperToken } from "@/lib/hiring-pack/hr-paper-template";
 import { HR_PAPER_SALARY_LETTER_AR_V1, hrPaperById } from "@/lib/hiring-pack/hr-paper-text";
 import {
@@ -69,8 +71,19 @@ function heroTitle(title: string): string {
   return `${escapeHtml(words.join(" "))} <b>${escapeHtml(last)}</b>`;
 }
 
-/** The base salary the letter states, or null — never zero — when none is on record. */
+/** The words the template sends a letter to, replaced by the addressee chosen at print. */
+const TO_WHOM_AR = "إلى من يهمه الأمر";
+
+/** The title the template carries, and the one a letter printed without the salary carries. */
+const SALARY_TITLE_AR = "شهادة راتب";
+const EMPLOYMENT_TITLE_AR = "شهادة عمل";
+
+/**
+ * The base salary the letter states, or null — never zero — when none is on record, or when the
+ * letter is printed WITHOUT the salary (`letter-options.ts`): then no figure is resolved at all.
+ */
 function recordedBaseSalary(data: HiringPackData): number | null {
+  if (data.letter?.withoutSalary) return null;
   const base = data.employee.baseSalary;
   return typeof base === "number" && Number.isFinite(base) && base > 0 ? base : null;
 }
@@ -82,8 +95,23 @@ function renderCopy(
   service: ServicePeriod,
   baseSalary: number | null,
   issuedOn: string,
+  letter: HrLetterOptions = NO_HR_LETTER_OPTIONS,
+  signer: { name: string; title: string } | null = null,
 ): string {
-  const [salutation = "", ...paragraphs] = template.bodyParagraphsAr;
+  const [templateSalutation = "", ...allParagraphs] = template.bodyParagraphsAr;
+  // THE PER-PRINT CHOICES (`letter-options.ts`), laid over the template's words without changing
+  // them: the addressee takes the place of «إلى من يهمه الأمر» wherever the letter says it, and a
+  // letter without the salary drops the salary sentence whole and is titled «شهادة عمل».
+  const addressee = letter.addressee ? escapeHtml(letter.addressee) : null;
+  const toAddressee = (html: string) =>
+    addressee ? html.split(TO_WHOM_AR).join(`إلى ${addressee}`) : html;
+  const salutationHtml = addressee ? `السادة / ${addressee}،` : escapeHtml(templateSalutation);
+  const retitle = (text: string) =>
+    letter.withoutSalary ? text.split(SALARY_TITLE_AR).join(EMPLOYMENT_TITLE_AR) : text;
+  const paragraphs = letter.withoutSalary
+    ? allParagraphs.filter((text) => !text.includes("{{BASE_SALARY_LEAD}}"))
+    : allParagraphs;
+
   const column = template.signatureColumns[0];
   const [nameCell = "", signatureCell = ""] = column?.fieldsAr ?? [];
   const issuedMonth = certificateMonthYear(issuedOn, "ar");
@@ -99,7 +127,7 @@ function renderCopy(
   const body = paragraphs
     .map(
       (text) =>
-        `<p>${fillMarkedHtml(text, values)}</p>${text.includes("{{BASE_SALARY_LEAD}}") ? strip : ""}`,
+        `<p>${toAddressee(fillMarkedHtml(text, values))}</p>${text.includes("{{BASE_SALARY_LEAD}}") ? strip : ""}`,
     )
     .join("\n      ");
 
@@ -125,11 +153,11 @@ function renderCopy(
 
     <div class="xc-hero">
       <div>
-        <p class="xc-kicker xc-micro"><i class="xc-dia"></i>${escapeHtml(template.footerAr)}</p>
-        <h2>${heroTitle(template.titleAr)}</h2>
+        <p class="xc-kicker xc-micro"><i class="xc-dia"></i>${escapeHtml(retitle(template.footerAr))}</p>
+        <h2>${heroTitle(retitle(template.titleAr))}</h2>
         <p class="xc-law">${escapeHtml(template.subtitleAr)}</p>
         <div class="xc-tick"><i></i><i></i><i></i></div>
-        <p class="xc-purpose">${escapeHtml(template.purposeAr)}</p>
+        <p class="xc-purpose">${toAddressee(escapeHtml(template.purposeAr))}</p>
       </div>
       <div class="xc-issuer">
         ${template.firstPartyHeadingAr ? `<span class="xc-micro">${escapeHtml(template.firstPartyHeadingAr)}</span>` : ""}
@@ -145,14 +173,14 @@ function renderCopy(
     </div>
 
     <section class="xc-text">
-      <h2 class="xc-salute">${escapeHtml(salutation)}</h2>
+      <h2 class="xc-salute">${salutationHtml}</h2>
       ${body}
     </section>
 
     <section class="cert__sign xc-sign">
       ${template.signaturesHeadingAr ? `<p class="pm-shead xc-micro">${escapeHtml(template.signaturesHeadingAr)}</p>` : ""}
       ${column ? `<p class="cert__signfor">${escapeHtml(column.headingAr)}</p>` : ""}
-      ${certificateSignCellsHtml([nameCell, signatureCell])}
+      ${certificateSignCellsHtml([nameCell, signatureCell], signer)}
     </section>
     ${premiumPageChrome()}
   </article>`;
@@ -180,19 +208,25 @@ export function renderSalaryLetterArHtml(
   const today = todayInCairo();
   const service = resolveServicePeriod(data, today);
   const baseSalary = recordedBaseSalary(data);
+  const letter = data.letter ?? NO_HR_LETTER_OPTIONS;
   const values: Values = {
     ...buildHrPaperValues(data),
     COPIES_CLAUSE: copiesClauseAr(statedCopies ?? total),
+    // Without the salary no figure reaches the page — not even through a field placed by hand.
+    ...(letter.withoutSalary ? { BASE_SALARY: "", BASE_SALARY_LEAD: "", BASE_SALARY_WORDS: "" } : {}),
   };
   const body = Array.from({ length: total }, () =>
-    renderCopy(template, values, service, baseSalary, today),
+    renderCopy(template, values, service, baseSalary, today, letter, signerLines(data.signer, "ar")),
   ).join("\n");
+  const paperTitle = letter.withoutSalary ? EMPLOYMENT_TITLE_AR : template.titleAr;
   const employeeName = data.employee.nameAr ?? data.employee.fullName;
 
   // The house papers' banner for this letter, word for word.
   const banner = [
-    `${employeeName} — ${template.titleAr}, ${total} ${total === 1 ? "copy" : "copies"}.`,
-    baseSalary !== null
+    `${employeeName} — ${paperTitle}, ${total} ${total === 1 ? "copy" : "copies"}.`,
+    letter.withoutSalary
+      ? "Printed WITHOUT the salary, as chosen at print: it states the employment only. It carries no company seal."
+      : baseSalary !== null
       ? `It states the BASE monthly salary on record (${formatMoney(baseSalary)} EGP) — not the basic, the net or the gross. It carries no company seal.`
       : "No base salary is on record, so the salary prints as a dotted rule. Correct the record, or write it in by hand, before it leaves the desk.",
     data.employee.departed
@@ -205,7 +239,7 @@ export function renderSalaryLetterArHtml(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(template.titleAr)} — ${escapeHtml(employeeName)}</title>
+<title>${escapeHtml(paperTitle)} — ${escapeHtml(employeeName)}</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: #e2e8f0; }

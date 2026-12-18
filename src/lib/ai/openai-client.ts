@@ -15,21 +15,26 @@ type ResponseCreateInput = Parameters<OpenAI["responses"]["create"]>[0];
 // The cheap tier, named after the TIER rather than after one of its consumers. It stopped being
 // only the email default on 2026-08-27: CV extraction's text route reads on it too, and a constant
 // called "email" is not something recruitment should have to import to say "the cheap model".
-// $0.20/$1.25 per million input/output tokens, against gpt-5.4's $2.50/$15.00.
-export const OPENAI_NANO_MODEL = "gpt-5.4-nano";
-export const OPENAI_EMAIL_DEFAULT_MODEL = OPENAI_NANO_MODEL;
+// $0.10/$0.50 per million input/output tokens (read 15 Dec 2026), against gpt-5.4's $2.50/$15.00.
+//
+// 🔴 EVERY FEATURE READS THIS NAME, NONE SPELLS THE MODEL ITSELF (owner, 15 Dec 2026: "replace the retiring
+// OpenAI models with GPT-6 Luna"). Six features had the old name written out, and OpenAI closes three of the
+// names Phoenix used: gpt-4o and gpt-4o-mini on 14 Jan 2027, gpt-5.4-nano on 1 Apr 2027. The next change is
+// this one line — plus `resolveAnthropicModel`, which must know the new name as the FAST tier.
+export const OPENAI_FAST_MODEL = "gpt-6-luna";
+export const OPENAI_EMAIL_DEFAULT_MODEL = OPENAI_FAST_MODEL;
 export const OPENAI_EMAIL_TIMEOUT_MS = 25_000;
 export const OPENAI_MAX_RETRIES = 1;
 export const OPENAI_ROUTE_BUDGET_MS = 60_000;
 const OPENAI_EMAIL_MAX_OUTPUT_TOKENS = 4_096;
 
-// Deliberately its OWN tier, not the email nano default: parsing a CEO's free-
+// Deliberately its OWN tier, not the email fast default: parsing a CEO's free-
 // text payroll instructions (resolving names against a 100+ person roster,
 // splitting compound clauses, inferring intent) is a much harder task than
 // drafting a short email, and this call happens a handful of times per
 // payroll run — not per-email volume — so accuracy is worth far more than
 // speed/cost here.
-// The strong tier, named after the TIER for the reason the nano constant above gives: the nightly
+// The strong tier, named after the TIER for the reason the fast constant above gives: the nightly
 // signboard reader is not a copilot and should not have to import a copilot constant to say "the
 // model that can actually read a faded board".
 export const OPENAI_STRONG_MODEL = "gpt-5.4";
@@ -355,7 +360,7 @@ export type CreateResponseTextParams = {
   reasoning?: ResponseCreateInput["reasoning"];
   text: NonNullable<ResponseCreateInput["text"]>;
   /**
-   * Overrides the default (email-nano-tier) request timeout — OPENAI_EMAIL_TIMEOUT_MS (25s)
+   * Overrides the default (email, fast-tier) request timeout — OPENAI_EMAIL_TIMEOUT_MS (25s)
    * is calibrated for the fast/cheap default model and a "high" effort gpt-5.4 call routinely
    * exceeds it (owner report, 2026-07-22: the email-template AI Assist's first real call
    * timed out after the model upgrade). Any caller passing a stronger model + higher
@@ -608,68 +613,6 @@ async function runOpenAiResponse(params: CreateResponseTextParams, model: string
   }
 }
 
-// ── Speech ──────────────────────────────────────────────────────────────────────────────────────
-
-/** The voice the ChatGPT connector's films speak with (owner, 20 Nov 2026: "Voice-over + captions"). */
-export const OPENAI_SPEECH_MODEL = "gpt-4o-mini-tts";
-export const OPENAI_SPEECH_VOICES = ["marin", "cedar", "coral", "sage", "ash", "verse"] as const;
-export type OpenAiSpeechVoice = (typeof OPENAI_SPEECH_VOICES)[number];
-const OPENAI_SPEECH_TIMEOUT_MS = 90_000;
-
-export type CreateSpeechParams = {
-  /** What is read aloud: up to 4,096 characters, the provider's own limit. */
-  text: string;
-  voice: OpenAiSpeechVoice;
-  /** How it is read: the tone, the accent, the pace. */
-  instructions?: string;
-  purpose: string;
-  component?: AiCallComponent;
-  timeoutMs?: number;
-};
-
-/**
- * One piece of narration read aloud, as an MP3. OpenAI only: Anthropic has no speech engine, so there is
- * no second account to move on to, and a caller treats a failure as "no voice" (the films fall back to
- * captions alone). Recorded on the AI board like every other call, under the caller's component.
- */
-export async function createOpenAiSpeech(params: CreateSpeechParams): Promise<{ audio: Buffer; model: string }> {
-  const component = params.component ?? "openai_client";
-  const startedAt = Date.now();
-  try {
-    const text = params.text.trim().slice(0, 4_096);
-    if (!text) throw new PhoenixOpenAiError("failed", "There is nothing to read aloud.");
-    const response = await openAiClient(undefined, params.timeoutMs ?? OPENAI_SPEECH_TIMEOUT_MS).audio.speech.create({
-      input: text,
-      model: OPENAI_SPEECH_MODEL,
-      response_format: "mp3",
-      voice: params.voice,
-      ...(params.instructions?.trim() ? { instructions: params.instructions.trim().slice(0, 1_000) } : {}),
-    });
-    const audio = Buffer.from(await response.arrayBuffer());
-    recordAiCall({
-      component,
-      latencyMs: Date.now() - startedAt,
-      model: OPENAI_SPEECH_MODEL,
-      provider: "openai",
-      purpose: params.purpose,
-      status: "success",
-    });
-    return { audio, model: OPENAI_SPEECH_MODEL };
-  } catch (error) {
-    const normalized = normalizeOpenAiError(error, params.purpose);
-    recordAiCall({
-      component,
-      errorCode: normalized.code,
-      latencyMs: Date.now() - startedAt,
-      model: OPENAI_SPEECH_MODEL,
-      provider: "openai",
-      purpose: params.purpose,
-      status: "error",
-    });
-    throw normalized;
-  }
-}
-
 /** The meaning model: multilingual (Arabic and English in one space), 1,536 numbers per text. */
 export const OPENAI_EMBEDDING_MODEL = "text-embedding-3-small";
 export const OPENAI_EMBEDDING_DIMENSIONS = 1536;
@@ -678,6 +621,17 @@ const OPENAI_EMBEDDING_TIMEOUT_MS = 20_000;
 /** Whether a meaning vector can be made at all. OpenAI only, so this is the one place that asks for its key. */
 export function canCreateEmbeddings(env: OpenAiEnv = process.env): boolean {
   return hasOpenAiApiKey(env);
+}
+
+/**
+ * The tokens an embedding call read, as OpenAI counted them (`usage.prompt_tokens`). An embedding has no
+ * output tokens, so this is the whole bill: without it Langfuse prices the call at $0 (15 Dec 2026, the
+ * first night of traces showed CV meaning search's vector calls as free). A count OpenAI did not report is
+ * left out, never sent as a zero that would read as "free".
+ */
+export function embeddingInputTokens(usage: unknown): number | undefined {
+  const tokens = usage && typeof usage === "object" ? (usage as { prompt_tokens?: unknown }).prompt_tokens : undefined;
+  return aiCallUsage("openai", tokens, null).inputTokens ?? undefined;
 }
 
 export type CreateEmbeddingsParams = {
@@ -712,6 +666,7 @@ export async function createOpenAiEmbeddings(params: CreateEmbeddingsParams): Pr
     }
     recordAiCall({
       component,
+      inputTokens: embeddingInputTokens(response.usage),
       latencyMs: Date.now() - startedAt,
       model: OPENAI_EMBEDDING_MODEL,
       provider: "openai",
@@ -731,5 +686,86 @@ export async function createOpenAiEmbeddings(params: CreateEmbeddingsParams): Pr
       status: "error",
     });
     throw normalized;
+  }
+}
+
+/**
+ * OpenAI's moderation model (free-integrations list, item 14, owner 15 Dec 2026: "OpenAI Moderation"). It reads a
+ * text for self-harm, violence, threats, harassment, hate and sexual content, in Arabic and English, and costs
+ * nothing per call. Anthropic offers no moderation, so this is OpenAI only, and a caller treats "no verdict" as
+ * "not screened" — the screen never stops a message on its own failure.
+ */
+export const OPENAI_MODERATION_MODEL = "omni-moderation-latest";
+const OPENAI_MODERATION_TIMEOUT_MS = 8_000;
+/** Longer texts are screened by their first part — enough to carry what the screen is for. */
+export const OPENAI_MODERATION_MAX_CHARS = 8_000;
+
+export type ModerationVerdict = { categories: string[]; flagged: boolean; model: string };
+
+/**
+ * The verdict out of a moderation answer: flagged or not, and the names of the categories that fired, in
+ * order. Null when the answer is not the shape asked for. Pure, so the test reads the real shape.
+ */
+export function moderationVerdictFrom(body: unknown): ModerationVerdict | null {
+  if (!body || typeof body !== "object") return null;
+  const results = (body as { results?: unknown }).results;
+  const first = Array.isArray(results) ? (results[0] as { categories?: unknown; flagged?: unknown } | undefined) : undefined;
+  if (!first || typeof first.flagged !== "boolean") return null;
+  const categories =
+    first.categories && typeof first.categories === "object"
+      ? Object.entries(first.categories as Record<string, unknown>)
+          .filter(([, fired]) => fired === true)
+          .map(([name]) => name)
+          .sort()
+      : [];
+  const model = (body as { model?: unknown }).model;
+  return { categories, flagged: first.flagged, model: typeof model === "string" && model ? model : OPENAI_MODERATION_MODEL };
+}
+
+export type CreateModerationParams = {
+  component?: AiCallComponent;
+  input: string;
+  purpose: string;
+  timeoutMs?: number;
+};
+
+/**
+ * Screens one text. Null when there is no OpenAI key, nothing to read, or the call failed — it never throws, so
+ * a caller can put it in front of anything. Recorded on the AI board like every other call; the text itself is
+ * never logged.
+ */
+export async function createOpenAiModeration(params: CreateModerationParams): Promise<ModerationVerdict | null> {
+  const input = params.input.trim().slice(0, OPENAI_MODERATION_MAX_CHARS);
+  if (!input || !hasOpenAiApiKey()) return null;
+  const component = params.component ?? "openai_client";
+  const startedAt = Date.now();
+  try {
+    const response = await openAiClient(undefined, params.timeoutMs ?? OPENAI_MODERATION_TIMEOUT_MS, 0).moderations.create({
+      input,
+      model: OPENAI_MODERATION_MODEL,
+    });
+    const verdict = moderationVerdictFrom(response);
+    if (!verdict) throw new PhoenixOpenAiError("failed", "The moderation model answered with the wrong shape.");
+    recordAiCall({
+      component,
+      latencyMs: Date.now() - startedAt,
+      model: verdict.model,
+      provider: "openai",
+      purpose: params.purpose,
+      status: "success",
+    });
+    return verdict;
+  } catch (error) {
+    const normalized = normalizeOpenAiError(error, params.purpose);
+    recordAiCall({
+      component,
+      errorCode: normalized.code,
+      latencyMs: Date.now() - startedAt,
+      model: OPENAI_MODERATION_MODEL,
+      provider: "openai",
+      purpose: params.purpose,
+      status: "error",
+    });
+    return null;
   }
 }

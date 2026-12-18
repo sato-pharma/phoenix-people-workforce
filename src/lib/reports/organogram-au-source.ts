@@ -263,6 +263,7 @@ export function buildSeatTreeRows(
 
     rows.push({
       ...workFieldsFor(s.occupant_hr_id),
+      areaCode: s.area_code?.trim() ? s.area_code.trim().toUpperCase() : null,
       areaId: null,
       // Pedia folds Fayoum (GZ6) + Beni Suef (UE9) into ONE area "Fayoum - Beni Suef", and CNS does
       // the same from 2026-08 (owner, 2026-09-07). Pedia has a single GZ6 seat and no UE9 seat, so

@@ -2,13 +2,10 @@ import { UserX } from "lucide-react";
 
 import { adminPanelClassName } from "@/components/admin/admin-design-tokens";
 import { Card } from "@/components/ui/card";
+import { archivedRepName, archivedRepPlace, archivedScoreText } from "@/lib/coaching/archived-display";
+import { formatDateOnly } from "@/lib/date-only";
 import { cn } from "@/lib/utils";
 import type { CoachingArchivedEvaluationRow } from "@/lib/coaching/archived";
-
-function scoreSum(scores: Record<string, number> | null | undefined) {
-  if (!scores) return 0;
-  return Object.values(scores).reduce((total, value) => total + (Number(value) || 0), 0);
-}
 
 export function CoachingArchivedList({ rows }: { rows: CoachingArchivedEvaluationRow[] }) {
   if (rows.length === 0) {
@@ -55,17 +52,17 @@ export function CoachingArchivedList({ rows }: { rows: CoachingArchivedEvaluatio
             {rows.map((row) => (
               <tr className="border-t border-[#FCE7D2] align-top text-sm hover:bg-[#FFFBF7]" key={row.id}>
                 <td className="break-words px-4 py-3">
-                  <p className="break-words font-black text-phx-ink">{row.rep_name ?? row.source_name}</p>
+                  <p className="break-words font-black text-phx-ink">{archivedRepName(row) ?? "Name not recorded"}</p>
                   {row.rep_code ? <p className="break-words text-xs text-phx-ink-faint">Grade {row.rep_code}</p> : null}
-                  <p className="break-words text-xs text-phx-ink-2">{row.territory ?? "—"}</p>
+                  <p className="break-words text-xs text-phx-ink-2">{archivedRepPlace(row) ?? "Area not recorded"}</p>
                 </td>
                 <td className="break-words px-4 py-3 text-phx-ink-2">
-                  {row.coaching_date ?? "—"}
+                  {formatDateOnly(row.coaching_date, "en-US", { day: "2-digit", month: "short", year: "numeric" }, "Date not recorded")}
                   {row.coaching_year ? (
                     <span className="block text-xs text-phx-ink-faint">Q{row.coaching_quarter} {row.coaching_year}</span>
                   ) : null}
                   <span className="mt-1 block font-black text-phx-ink">
-                    {row.overall_score != null ? `${row.overall_score}/100` : `${scoreSum(row.scores)}/100`}
+                    {archivedScoreText(row)}
                   </span>
                 </td>
                 <td className="break-words px-4 py-3 text-phx-ink-2">

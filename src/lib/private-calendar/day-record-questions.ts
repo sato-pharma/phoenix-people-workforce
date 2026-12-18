@@ -23,7 +23,7 @@
 
 import { randomUUID } from "node:crypto";
 
-import { createOpenAiResponseText, hasAiApiKey } from "@/lib/ai/openai-client";
+import { createOpenAiResponseText, hasAiApiKey, OPENAI_FAST_MODEL } from "@/lib/ai/openai-client";
 import { tryParseAiJson } from "@/lib/ai/parse-ai-json";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { validationError } from "@/lib/http/api-errors";
@@ -41,7 +41,6 @@ import { hrIdForStorage } from "@/lib/hr-id";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 const QUESTIONS_CLAUDE_MODEL = "claude-haiku-5-5";
-const QUESTIONS_OPENAI_MODEL = "gpt-5.4-nano";
 
 
 type Row = Record<string, unknown>;
@@ -102,7 +101,7 @@ async function suggestLineDays(lineDays: readonly LineTrainingDaySummary[]): Pro
       instructions: SUGGESTION_INSTRUCTIONS,
       maxOutputTokens: 4000,
       maxRetries: 0,
-      model: QUESTIONS_OPENAI_MODEL,
+      model: OPENAI_FAST_MODEL,
       preferProvider: "anthropic",
       purpose: "private-calendar-day-questions",
       reasoning: { effort: "low" },

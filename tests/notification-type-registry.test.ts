@@ -36,7 +36,7 @@ const ACKNOWLEDGED: ReadonlyArray<{ file: string; text: string } & ({ forwards: 
   {
     file: "src/lib/coaching/rep-development/notify.ts",
     text: "notice.eventType",
-    values: ["coaching_shared", "coaching_rep_acknowledged", "coaching_training_manager_acknowledged", "survey_manager_handed_in", "survey_self_handed_in", "appraisal_shared", "appraisal_signed", "weekly_waiting_list", "coaching_report_owed"],
+    values: ["coaching_shared", "coaching_rep_acknowledged", "coaching_actions_sent", "coaching_training_manager_acknowledged", "survey_manager_handed_in", "survey_self_handed_in", "appraisal_shared", "appraisal_signed", "weekly_waiting_list", "coaching_report_owed"],
   },
   { file: "src/lib/conversations/notify.ts", text: "input.module", forwards: true },
   { file: "src/lib/conversations/notify.ts", text: "input.eventType", forwards: true },

@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { EmployeePortalPageShell } from "@/components/employee-portal/enterprise-shell";
+import { AnnouncedLink } from "@/components/layout/announced-link";
 import { CrmFirstReadProvider } from "@/components/phoenix-crm/first-read";
 import { CrmSupportHelpProvider } from "@/components/phoenix-crm/get-help";
 import { PhoenixCrmNewNotices } from "@/components/phoenix-crm/new-badge";
@@ -104,9 +104,9 @@ export default async function PhoenixCrmModulePage({
         <div className="grid min-w-0 gap-3">
           {/* The way back, because a separated page carries no bar of the others. */}
           <p className="min-w-0">
-            <Link className="text-xs font-black text-slate-600 underline underline-offset-2 hover:text-orange-700" href={PHOENIX_CRM_PORTAL_PATH}>
+            <AnnouncedLink className="text-xs font-black text-slate-600 underline underline-offset-2 hover:text-orange-700" href={PHOENIX_CRM_PORTAL_PATH}>
               ← All of Phoenix CRM
-            </Link>
+            </AnnouncedLink>
           </p>
           {/* The page's one answer to "is this person shown Get help", around the notices and the screens alike. */}
           <CrmSupportHelpProvider available={help}>

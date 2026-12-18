@@ -67,6 +67,7 @@ on:
       - scripts/fallback-image-deploy.mjs
       - Dockerfile
       - infra/runtime-extras/**
+      - infra/release-files/**
 
 # Read-only for every job. Until 13 Nov 2026 the whole workflow held `packages: write`, so the gate, the Railway
 # jobs and every pull-request run could publish an image (integration audit, ISS-025). Each job that touches the
@@ -176,7 +177,7 @@ jobs:
           ref: ${{ needs.gate.outputs.sha }}
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version: '24'
 
@@ -329,7 +330,12 @@ jobs:
       - name: Boot the image and read its revision
         run: |
           set -euo pipefail
-          docker run -d --name smoke -p 8080:8080 "${IMAGE}:${SHA}" > /dev/null
+          # The extra file stands for a page file only THIS container's release has; the next step reads it back.
+          echo "/* previous release */" > "${RUNNER_TEMP}/previous-release-proof.js"
+          chmod 644 "${RUNNER_TEMP}/previous-release-proof.js"
+          docker run -d --name smoke -p 8080:8080 -e CRON_SECRET=boot-test-only \
+            -v "${RUNNER_TEMP}/previous-release-proof.js:/app/.next/static/chunks/previous-release-proof.js:ro" \
+            "${IMAGE}:${SHA}" > /dev/null
           for attempt in $(seq 1 60); do
             body="$(curl -fsS --max-time 5 http://127.0.0.1:8080/api/healthz 2>/dev/null || true)"
             case "$body" in
@@ -344,6 +350,28 @@ jobs:
           done
           echo "::error::The image did not answer /api/healthz with revision ${SHA} (last answer: ${body:-none})."
           docker logs smoke 2>&1 | tail -60
+          exit 1
+
+      # The release hand-over on the real image (docs/deployment.md, "The previous release's page files"): a second
+      # container starts while the first is the one answering, and must serve the file only the first one has.
+      - name: Prove a new container keeps the previous one's page files
+        run: |
+          set -euo pipefail
+          docker run -d --name next-release -p 8081:8080 --add-host=host.docker.internal:host-gateway \
+            -e CRON_SECRET=boot-test-only -e RELEASE_FILES_ORIGIN=http://host.docker.internal:8080 \
+            "${IMAGE}:${SHA}" > /dev/null
+          for _ in $(seq 1 40); do
+            if curl -fsS --max-time 5 http://127.0.0.1:8081/api/healthz > /dev/null 2>&1; then break; fi
+            sleep 3
+          done
+          docker logs next-release 2>&1 | grep release_files_carried || true
+          if curl -fsS --max-time 10 -o "${RUNNER_TEMP}/kept.js" http://127.0.0.1:8081/_next/static/chunks/previous-release-proof.js \
+            && cmp "${RUNNER_TEMP}/kept.js" "${RUNNER_TEMP}/previous-release-proof.js"; then
+            echo "previous release's page files: kept" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "::error::The new container does not serve the page file the previous one had."
+          docker logs next-release 2>&1 | tail -60
           exit 1
 
       - name: Push the image to ghcr.io
@@ -378,7 +406,7 @@ jobs:
       - name: Check out the script
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version: '24'
       - name: A throwaway STAGING service pulls the image, then is deleted
@@ -423,7 +451,7 @@ jobs:
       - name: Check out the script
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version: '24'
       - name: Say which pull credential is in use
@@ -463,7 +491,7 @@ jobs:
       - name: Check out the script
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version: '24'
       - name: Reconnect production to the git source

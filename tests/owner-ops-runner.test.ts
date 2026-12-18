@@ -5,7 +5,7 @@ import { MISSED_VISITS_MAX_PER_RUN, parseHiringFactsBody, parseMissedVisitsBody,
 import { installOwnerOpsDryRunFence, type FencedWrite } from "../scripts/lib/owner-ops-fence.ts";
 import { stripComments } from "./support/comment-strip.ts";
 import { withPostgrestStandIn, writesTo } from "./support/postgrest-stand-in.ts";
-import { assertManagerAssignable, bulkUpdateEmployees } from "../src/lib/employees/employee-directory.ts";
+import { assertManagerAssignable, bulkUpdateEmployees, setEmployeeWorkHalf } from "../src/lib/employees/employee-directory.ts";
 
 // scripts/owner-ops.ts — the owner's desk jobs (link a doctor's pharmacies, merge pharmacy copies,
 // pin a pharmacy) run from the app's own code against the database in .env.local (owner, 25 Nov 2026:
@@ -196,7 +196,7 @@ async function theFenceSendsNoWrite() {
     });
     assert.equal(inserted.status, 201, "an insert is answered as PostgREST would answer it");
     await fetch(`${table}?id=eq.${OTHER}`, { method: "DELETE" });
-    await fetch("https://api.telegram.org/bot0/sendMessage", { method: "POST", body: "{}" });
+    await fetch("https://api.telegram.org/bot0:stand-in-key/sendMessage", { method: "POST", body: "{}" });
     await fetch("https://api.resend.com/emails", { method: "POST", body: "{}" });
 
     // 🔴 THE TABLET SERVER'S SIGN-IN IS THE ONE POST THAT PASSES — it mints the token every Headwind
@@ -243,7 +243,8 @@ async function theFenceSendsNoWrite() {
         "PATCH marketing_pharmacies",
         "POST marketing_customer_pharmacy_links",
         "DELETE marketing_pharmacies",
-        "POST api.telegram.org/bot0/sendMessage",
+        // The bot key is part of Telegram's address, and the list is printed: the address shows, the key never does.
+        "POST api.telegram.org/bot(key hidden)/sendMessage",
         "POST api.resend.com/emails",
         "PUT mdm-console.satopharma.com/rest/private/configurations",
         "POST mdm-console.satopharma.com/rest/public/jwt/login/extra",
@@ -385,6 +386,48 @@ function theDeskDecisionJobsArePlaceChecksOwnPresses() {
   for (const name of ["approve-crm-validation", "approve-crm-building", "crm-building-no-timetable"]) assert.ok(source.includes(`plan.job === "${name}") outcome = await`), `${name} is dispatched`);
 }
 
+// A validated place moved to a map point (owner, 17 Dec 2026: Ahmed Farag's Dr Ismail El-Wakil, pinned in Basyoun
+// while his clinic is in El-Delgamoun): the place-move screen's own movePlace, on --apply alone.
+function theMovePlaceJobIsTheScreensOwnMove() {
+  const base = ["move-crm-place", "--customer", PHARMACY, "--lat", "30.8087711", "--lng", "30.8313789", "--reason", "the rep sent the clinic's real pin"];
+  assert.deepEqual(plan(base), { apply: false, job: "move-crm-place", customerId: PHARMACY, latitude: 30.8087711, longitude: 30.8313789, reason: "the rep sent the clinic's real pin" }, "one customer, one point, a dry run until --apply");
+  refused(base.slice(0, 7), "the reason is written");
+  refused([...base.slice(0, 8), "moved"], "a reason under 10 characters, which the database refuses");
+  refused(["move-crm-place", "--customer", "a8268db6", ...base.slice(3)], "a customer id is a whole uuid");
+  refused(["move-crm-place", "--customer", PHARMACY, "--lat", "north", ...base.slice(5)], "a coordinate is a number");
+  const source = stripComments(readFileSync(RUNNER, "utf8"));
+  const at = source.indexOf("async function runMoveCrmPlace(");
+  assert.ok(at > 0, "the move-crm-place job is found");
+  const job = source.slice(at, source.indexOf("async function ", at + 1));
+  assert.match(job, /await assertPermission\(owner, "phoenix_crm", "approve"\)/, "the move route's own gate");
+  assert.match(job, /if \(plan\.apply\) \{[^}]*\}[^}]*movePlace\(viewer, \{/, "the screen's own move, on --apply alone");
+  assert.match(job, /before\.places\.length !== 1/, "never a guess between two clinics");
+  assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+  assert.ok(source.includes('plan.job === "move-crm-place") outcome = await'), "it is dispatched");
+}
+
+// A pharmacy linked to a PM doctor taken off (owner, 17 Dec 2026: Rania Alaa's five Desouk pharmacies, typed by hand as
+// "direct order" the day before the picker offered the distributors' shops): the potential section's own Super Admin
+// remove, on --apply alone, and the proof is the doctor's picker opened as the rep who linked it.
+function theRemoveCrmPharmacyJobIsTheSectionsOwnRemove() {
+  const base = ["remove-crm-pharmacy", "--link", PHARMACY];
+  assert.deepEqual(plan(base), { apply: false, job: "remove-crm-pharmacy", linkId: PHARMACY }, "one link, a dry run until --apply");
+  assert.deepEqual(plan([...base, "--apply"]), { apply: true, job: "remove-crm-pharmacy", linkId: PHARMACY }, "--apply writes");
+  refused(["remove-crm-pharmacy"], "the link is named");
+  refused(["remove-crm-pharmacy", "--link", "418b6724"], "a link id is a whole uuid");
+  const source = stripComments(readFileSync(RUNNER, "utf8"));
+  const at = source.indexOf("async function runRemoveCrmPharmacy(");
+  assert.ok(at > 0, "the remove-crm-pharmacy job is found");
+  const job = source.slice(at, source.indexOf("async function ", at + 1));
+  assert.match(job, /await assertPermission\(owner, "phoenix_crm", "approve"\)/, "the administer route's own gate");
+  assert.match(job, /else if \(plan\.apply\) \{[^}]*administerCustomerPotential\(viewer, \{[^}]*action: "remove_pharmacy"/, "the section's own remove, on --apply alone");
+  assert.match(job, /before\.link\.is_test === true\) throw/, "a test link is refused");
+  assert.match(job, /removed_at && plan\.apply\) throw/, "a removed link is never removed twice");
+  assert.match(job, /loadCustomerPotential\(repViewer, /, "the proof is the rep's own picker");
+  assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+  assert.ok(source.includes('plan.job === "remove-crm-pharmacy") outcome = await'), "it is dispatched");
+}
+
 // The owner's reply on a Phoenix Support ticket (owner, 14 Dec 2026: "Send both" for PS-1007 and PS-1008): the desk's
 // own gate and replyToSupportTicket, and a dry run that never reaches the sender, since the fence holds database
 // writes and not a Telegram send.
@@ -404,6 +447,32 @@ function theSupportReplyJobSendsOnlyOnApply() {
   assert.ok(stop > 0 && send > stop, "the dry run returns before the sender is called");
   assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
   assert.ok(source.includes('plan.job === "support-reply") outcome = await runSupportReply(plan, owner.access)'), "dispatched");
+}
+
+// A film of Phoenix (owner, 15 Dec 2026: "make the Phoenix at a glance film in Egyptian Arabic"): ordered and read
+// through the ChatGPT connector's own two tools, so the page checks, the masking and the limit of three stay theirs.
+function theFilmJobsUseTheConnectorsOwnTools() {
+  assert.deepEqual(plan(["make-film", "--body", "film.json"]), { apply: false, bodyPath: "film.json", job: "make-film" }, "a script file, a dry run until --apply");
+  assert.deepEqual(plan(["make-film", "--body", "film.json", "--apply"]), { apply: true, bodyPath: "film.json", job: "make-film" }, "and --apply orders it");
+  refused(["make-film"], "the script file is named");
+  refused(["make-film", "--body", "film.json", "--out", "film.mp4"], "an order saves no file");
+  assert.deepEqual(plan(["film-file"]), { apply: false, job: "film-file", outPath: null }, "where the newest film stands");
+  assert.deepEqual(plan(["film-file", "--out", "C:/films/glance.mp4"]), { apply: false, job: "film-file", outPath: "C:/films/glance.mp4" }, "and its file on this computer");
+  refused(["film-file", "--out", "film.json"], "a film is saved as an .mp4, never over a script");
+  const source = stripComments(readFileSync(RUNNER, "utf8"));
+  const bodyOf = (name: string) => {
+    const at = source.indexOf(`async function ${name}(`);
+    assert.ok(at > 0, `${name} is found`);
+    return source.slice(at, source.indexOf("async function ", at + 1));
+  };
+  const make = bodyOf("runMakeFilm");
+  assert.match(make, /z\.object\(filmScriptShape\)\.strict\(\)/, "the tool's own script shape, no unknown field");
+  assert.match(make, /await makeFilmTool\.run\(owner, parsed\.data\)/, "ordered as the owner through the tool");
+  const file = bodyOf("runFilmFile");
+  assert.match(file, /await filmStatusTool\.run\(owner, \{\}\)/, "read through the tool");
+  assert.match(file, /flag: "wx"/, "a film already on the disk is never overwritten");
+  for (const job of [make, file]) assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+  for (const [name, run] of [["make-film", "runMakeFilm"], ["film-file", "runFilmFile"]]) assert.ok(source.includes(`plan.job === "${name}") outcome = await ${run}(plan, owner.access)`), `${name} is dispatched`);
 }
 
 // "Same customer" on the other-line card (owner, 5 Dec 2026: "Approve the 3", Ibrahim Hawas's Pedia doctors in
@@ -763,8 +832,84 @@ async function theChangeManagerJobIsTheAppsOwnManagerMove() {
   assert.match(source, /plan\.job === "change-manager"\) outcome = await runChangeManager\(plan, owner\.access\)/, "dispatched");
 }
 
+function theRecordResignationJobIsEmployeeMastersResign() {
+  const flags = ["record-resignation", "--hr-id", "pd-0013", "--date", "2026-12-08"];
+  assert.deepEqual(plan(flags), { apply: false, hrId: "PD-0013", job: "record-resignation", lastWorkingDate: "2026-12-08" }, "one person and the last working day; a dry run until --apply");
+  assert.equal(plan([...flags, "--apply"]).apply, true);
+  refused(["record-resignation", "--hr-id", "PD-0013"], "the last day is the owner's, never defaulted to today");
+  refused(["record-resignation", "--date", "2026-12-08"], "and the person is named");
+  refused(["record-resignation", "--hr-id", "Ebtissam", "--date", "2026-12-08"], "an HR id, never a name");
+  refused(["record-resignation", "--hr-id", "PD-0013", "--date", "2026-11-31"], "a day the calendar does not hold");
+  refused(["record-resignation", "--hr-id", "PD-0013", "--date", "8 Dec 2026"], "a date in words");
+
+  const source = stripComments(readFileSync(RUNNER, "utf8").replace(/\r\n/g, "\n"));
+  const jobAt = source.indexOf("async function runRecordResignation(");
+  assert.ok(jobAt > 0, "the job is found");
+  const job = source.slice(jobAt, source.indexOf("\n}\n", jobAt));
+  const written = job.indexOf("await resignEmployeeAndOpenVacancy(");
+  for (const gate of ['"employees", "update"', '"resignations", "create"', '"vacancies", "create"']) {
+    const at = job.indexOf(`await assertPermission(owner, ${gate})`);
+    assert.ok(at > 0 && at < written, `the resign route's own gate (${gate}) runs before the write`);
+  }
+  assert.match(job, /suppressWorkflowNotification: true/, "it sends no notice");
+  assert.doesNotMatch(job, /runResignationWorkflow|\.(?:insert|update|upsert|delete|rpc)\(/, "it never approves or completes, and writes no row itself");
+  assert.match(source, /plan\.job === "record-resignation"\) outcome = await runRecordResignation\(plan, owner\.access\)/, "dispatched");
+}
+
+// "X is part time, PM only" (owner, 17 Dec 2026: "save the part-time change as an owner job") — the contract
+// type and the half it covers, written together and alone, named to employee_change_log as the owner.
+// Deductions already raised for the half left out are listed and never decided.
+async function thePartTimeJobWritesTheTwoContractColumns() {
+  const flags = ["part-time", "--hr-id", "cn-0017", "--half", "PM"];
+  assert.deepEqual(plan(flags), { apply: false, hrId: "CN-0017", job: "part-time", workHalf: "pm_only" }, "one employee and the half worked; a dry run until --apply");
+  assert.equal((plan([...flags, "--apply"]) as { apply: boolean }).apply, true);
+  const half = (value: string) => ["part-time", "--hr-id", "CN-0017", "--half", value];
+  assert.equal((plan(half("am")) as { workHalf: string }).workHalf, "am_only");
+  assert.equal((plan(half("full")) as { workHalf: string }).workHalf, "full_day", "the way back");
+  refused(["part-time", "--hr-id", "CN-0017"], "part time alone names no half, so the half is never guessed");
+  refused(["part-time", "--half", "pm"], "never aimed at nobody");
+  refused(half("afternoon"), "only pm, am or full");
+  refused(half("pm,am"), "one half");
+  refused(["part-time", "--hr-id", "Mohamed Gamal", "--half", "pm"], "an HR id, never a name");
+  refused(["part-time", "--hr-id", "CN-0017,AI-0020", "--half", "pm"], "one employee a run");
+  refused([...flags, "--manager", "AA"], "a flag of another job is refused");
+  refused(["change-manager", "--hr-id", "A-3", "--manager", "AA", "--half", "pm"], "and --half is no flag of another job");
+
+  // The write, called: the two columns together and nothing else, carrying the owner as the actor.
+  const employee = { base_salary: 1, contract_type: "full time", employment_status: "active", hr_id: "CN-0017", work_half: "full_day" };
+  const seen = await withPostgrestStandIn({ tables: { employees: [{ ...employee }] } }, async () => {
+    const owner = { actorHrId: "B-10", actorLoginId: "B-10" };
+    await setEmployeeWorkHalf({ hrId: "CN-0017", workHalf: "pm_only" }, owner);
+    await setEmployeeWorkHalf({ hrId: "CN-0017", workHalf: "full_day" }, owner);
+    await assert.rejects(setEmployeeWorkHalf({ hrId: "ZZ-9", workHalf: "pm_only" }, owner), /was not found/, "an HR id nobody holds is refused");
+  });
+  const [partTime, fullTime] = writesTo(seen, "employees");
+  assert.ok(partTime && fullTime, "both PATCHes reached the employees table");
+  assert.equal(partTime.method, "PATCH");
+  const body = partTime.body as Record<string, unknown>;
+  assert.deepEqual(Object.keys(body).sort(), ["contract_type", "updated_at", "work_half"], "the two contract columns alone, no pay");
+  assert.deepEqual([body.contract_type, body.work_half], ["part time", "pm_only"]);
+  const back = fullTime.body as Record<string, unknown>;
+  assert.deepEqual([back.contract_type, back.work_half], ["full time", "full_day"], "full puts both back");
+  assert.equal(partTime.headers.get("x-phoenix-actor-hr-id"), "B-10", "the history log names the owner");
+
+  const source = stripComments(readFileSync(RUNNER, "utf8"));
+  const jobAt = source.indexOf("async function runPartTime(");
+  assert.ok(jobAt > 0, "the part-time job is found");
+  const job = source.slice(jobAt, source.indexOf("\n}\n", jobAt));
+  assert.match(job, /await assertPermission\(owner, "employees", "update"\)/, "the Employee Master save's own gate");
+  assert.match(job, /await assertCanEditEmployeeRecord\(owner, plan\.hrId\)/, "and its edit scope");
+  const listed = job.indexOf("await deductionsForHalfNotOwed(before.hr_id, plan.workHalf)");
+  const written = job.indexOf("await setEmployeeWorkHalf({ hrId: before.hr_id, workHalf: plan.workHalf }, actor)");
+  assert.ok(listed > 0 && written > listed, "the deductions already raised are read before the write");
+  assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+  assert.match(source, /plan\.job === "part-time"\) outcome = await runPartTime\(plan, owner\.access\)/, "dispatched");
+}
+
 export async function runOwnerOpsRunnerTests() {
   dryRunIsTheDefault();
+  theRecordResignationJobIsEmployeeMastersResign();
+  await thePartTimeJobWritesTheTwoContractColumns();
   await theChangeManagerJobIsTheAppsOwnManagerMove();
   thePayrollDeductionJobIsTheGridsOwnSave();
   theRemovePushedDayJobIsTheAppsOwnRetire();
@@ -774,7 +919,10 @@ export async function runOwnerOpsRunnerTests() {
   theMissedVisitsJobIsTheOwnersPanel();
   theRestoreJobIsPlaceChecksApproveAfterAll();
   theDeskDecisionJobsArePlaceChecksOwnPresses();
+  theMovePlaceJobIsTheScreensOwnMove();
+  theRemoveCrmPharmacyJobIsTheSectionsOwnRemove();
   theSupportReplyJobSendsOnlyOnApply();
+  theFilmJobsUseTheConnectorsOwnTools();
   theSameCustomerJobIsTheCardsOwnAnswer();
   theFullNameJobApprovesTheHeldNameAsItStands();
   theFullNameRefusalKeepsTheDoctorsNameAsItStands();

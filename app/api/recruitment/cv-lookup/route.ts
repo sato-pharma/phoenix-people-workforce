@@ -3,8 +3,8 @@ import { fenceCandidateIds } from "@/lib/recruitment/workspace/fence";
 
 import { recruitmentApiError, requireRecruitmentAccess } from "@/app/api/recruitment/_lib/http";
 import { CV_LOOKUP_MIN_LENGTH, recordCvLookupSearch, searchCvLookup } from "@/lib/recruitment/cv-lookup";
-import { CvMeaningSearchUnavailable, searchCvsByMeaning } from "@/lib/recruitment/cv-meaning-search";
 import { refreshCvMeaningVectorsSoon } from "@/lib/recruitment/cv-meaning-refresh";
+import { CvMeaningSearchUnavailable, searchCvsByMeaning } from "@/lib/recruitment/cv-meaning-search";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,9 +41,10 @@ export async function GET(request: Request) {
       return NextResponse.json({ hits: [], query: query.trim(), success: true, truncated: false });
     }
 
-    // `mode=meaning` asks the pgvector search (cv-meaning-search.ts) — the same gate, the same fence, the
-    // same audit row, marked as a meaning search. After it answers, CVs whose text changed are read for
-    // meaning in the background, so a CV added today is found by meaning from the next search on.
+    // `mode=meaning` asks the meaning search (cv-meaning-search.ts): Claude's widened words and the CV meaning
+    // vectors, merged — the same gate, the same fence, the same audit row, marked as a meaning search. After it
+    // answers, CVs whose text changed are read for meaning in the background, so a CV added today is found by
+    // meaning from the next search on.
     const mode = new URL(request.url).searchParams.get("mode") === "meaning" ? "meaning" : "words";
     if (mode === "meaning") after(() => refreshCvMeaningVectorsSoon());
     let found;

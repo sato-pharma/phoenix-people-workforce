@@ -8,7 +8,7 @@
 // A note that cannot be written out is `null`, never an error: the note itself is kept on the ticket, the
 // person is asked to send it again or type, and the owner can still play it.
 
-import { hasGeminiApiKey, transcribeWithGemini } from "@/lib/ai/gemini-transcription";
+import { geminiMayHearVoiceNotes, transcribeWithGemini } from "@/lib/ai/gemini-transcription";
 import { hasGroqApiKey, transcribeWithGroq } from "@/lib/ai/groq-transcription";
 import { logError } from "@/lib/observability/log";
 import { writeOutRecording } from "@/lib/phoenix-crm/server/voice-transcribe";
@@ -28,7 +28,7 @@ type Recording = { audio: Uint8Array; contentType: string; filename: string };
 
 const ENGINES = {
   gemini: {
-    configured: hasGeminiApiKey,
+    configured: geminiMayHearVoiceNotes,
     transcribe: (request: Recording & { fallback?: "groq" }) => transcribeWithGemini({ ...request, productNames: APP_WORDS, purpose: PURPOSE }),
   },
   groq: {
@@ -38,7 +38,7 @@ const ENGINES = {
 };
 
 export function isSupportVoiceConfigured(): boolean {
-  return hasGeminiApiKey() || hasGroqApiKey();
+  return geminiMayHearVoiceNotes() || hasGroqApiKey();
 }
 
 /**

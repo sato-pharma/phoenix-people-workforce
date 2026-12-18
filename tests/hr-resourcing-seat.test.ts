@@ -12,6 +12,7 @@ import {
 import { resolveLandingPathForRole } from "../src/lib/auth/landing.ts";
 import {
   buildPermissionLookup,
+  getPayrollScope,
   hrAuthorityRoles,
   hrNamespaceRoles,
   permissionMatrix,
@@ -155,6 +156,8 @@ export async function runHrResourcingSeatTests() {
     "/leave-management/vacation-request",
     "/admin/payslips-center",
     "/spotlight/cheques",
+    // territory:read (the map, owner 2026-12-17) also opens Egypt Live, which he did not give her.
+    "/sales/egypt-live",
   ];
   assert.deepEqual(
     [...(SEAT_PAGE_FENCES["HR Resourcing"] ?? [])].sort(),
@@ -519,8 +522,15 @@ export async function runHrResourcingSeatTests() {
   }
   assert.deepEqual(
     rail.find((section) => section.id === "hr-recruitment")?.items.map((row) => row.label),
-    ["Recruitment", "Screening Queue", "My Candidates", "Interview Calendar", "Medical Rep Hiring", "Job Offers", "Hiring Analytics", "Manager CV Engagement"],
+    ["Recruitment", "Screening Queue", "My Candidates", "Interview Calendar", "Medical Rep Hiring", "Hiring Analytics", "Manager CV Engagement"],
     "Recruitment reads in the order the work runs",
+  );
+  // The offer and the papers that follow it (owner, 2026-12-17). Split out when the tracker arrived:
+  // Recruitment already held the eight rows the rule above allows.
+  assert.deepEqual(
+    rail.find((section) => section.id === "hr-offers")?.items.map((row) => `${row.label} → ${row.href}`),
+    ["Job Offers → /hr/offers", "Hiring Docs Tracker → /hr/recruitment/hiring-docs-tracker"],
+    "Offers & Joining holds the offer and the papers it leads to",
   );
   assert.deepEqual(
     rail.find((section) => section.id === "hr-outreach")?.items.map((row) => row.label),
@@ -539,13 +549,19 @@ export async function runHrResourcingSeatTests() {
     [
       "My Workspace → /hr/workspace",
       "Request Vacation → /hr/workspace/leave-management/vacation-request",
+      "My Payslips → /hr/workspace/payslips",
       "Vacation Report → /hr/workspace/leave-management/vacation-report",
       "Submit Excuse → /hr/workspace/excuses",
       "Fingerprint Report → /hr/workspace/fingerprint-report",
       "Report It → /hr/admin/report-it/new",
     ],
-    "My Requests carries her own Vacation Report",
+    "My Requests carries her own Payslips and Vacation Report",
   );
+  // Her own payslips (owner, 2026-12-15). The page and the payslip file both read her alone, and the
+  // company Payslips Center stays shut.
+  assert.ok(!isPageFencedForRole(SEAT, "/hr/workspace/payslips"), "her own payslips are open to her");
+  assert.ok(isPageFencedForRole(SEAT, "/hr/admin/payslips-center"), "the company Payslips Center is not");
+  assert.equal(getPayrollScope({ role: SEAT }), "SELF", "a payslip she opens can only be her own");
   assert.ok(!isPageFencedForRole(SEAT, "/hr/workspace/leave-management/vacation-report"), "her own vacation report is open to her");
   assert.equal(getVacationVisibilityScope({ role: SEAT, scope: "company" }), "SELF", "her vacation report lists her requests only, never the company's");
   assert.ok(
@@ -556,12 +572,14 @@ export async function runHrResourcingSeatTests() {
   );
   assert.deepEqual(
     rail.map((section) => section.label),
-    ["Overview", "People", "Recruitment", "WhatsApp & Posts", "Employee Requests", "Calendars", "Probation", "Performance", "My Requests"],
-    "four People rows, then her job, and every heading names what she finds under it",
+    ["Overview", "People", "Recruitment", "Offers & Joining", "WhatsApp & Posts", "Employee Requests", "Calendars", "Probation", "Performance", "My Requests"],
+    "five People rows, then her job, and every heading names what she finds under it",
   );
   assert.deepEqual(
     rail.find((section) => section.id === "hr-people")?.items.map((row) => row.label),
-    ["Employee 360", "Organogram", "Vacancies Report", "CV Lookup"],
+    // Territory Management joined under Vacancies Report on 2026-12-17 (the owner: "add it to the talent
+    // acquisition", then "Both") — where she hires is the map of where the seats are.
+    ["Employee 360", "Organogram", "Vacancies Report", "Territory Management", "CV Lookup"],
     "People holds the people pages only — the request desks have their own heading",
   );
   assert.deepEqual(

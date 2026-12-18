@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   ArrowUpDown,
   CalendarDays,
@@ -13,6 +13,7 @@ import {
   ReceiptText,
   Search,
   Send,
+  TrainFront,
   Upload,
 } from "lucide-react";
 
@@ -28,7 +29,7 @@ import {
 } from "@/components/outstation/places-autocomplete-input";
 import { Input } from "@/components/ui/input";
 import { LoadingSpinner } from "@/components/ui/loading-state";
-import type { OutstationExpenseRequest } from "@/lib/outstation/types";
+import type { OutstationExpenseRequest, OutstationNoTicketFare } from "@/lib/outstation/types";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { todayInCairo } from "@/lib/date-only";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
@@ -46,13 +47,31 @@ import {
   MEDICAL_REP_MAX_PHOTOS,
   MEDICAL_REP_MIN_PHOTOS,
   MEDICAL_REP_OTHER_MAX_FILES,
+  isSameMedicalRepFile,
   medicalRepOtherFileProblem,
   medicalRepPhotoProblem,
   type MedicalRepExpenseKind,
 } from "@/lib/outstation/medical-rep-expenses";
 
 /** One photo on the form: the shrunk JPEG that is sent, and a local preview of it. */
-type PickedPhoto = { file: File; key: string; previewUrl: string };
+type PickedPhoto = { bytes: Uint8Array; file: File; key: string; previewUrl: string };
+
+/**
+ * The file's content — or a refusal when it is already on the form. Read after shrinking, so one photo
+ * picked twice compares equal whatever name the phone gave it.
+ */
+async function readNewFile(
+  ready: File,
+  pickedName: string,
+  already: ReadonlyArray<{ bytes: Uint8Array }>,
+  noun: "file" | "photo",
+): Promise<Uint8Array> {
+  const bytes = new Uint8Array(await ready.arrayBuffer());
+  if (already.some((earlier) => isSameMedicalRepFile(earlier.bytes, bytes))) {
+    throw new Error(`"${pickedName}" is already added. Choose a different ${noun}.`);
+  }
+  return bytes;
+}
 
 /**
  * One picked photo, shrunk to a JPEG in the browser (the submit wizard's own helper), so two to
@@ -67,15 +86,79 @@ async function shrinkPhoto(file: File): Promise<File> {
 }
 
 /** One invoice file on the Other form: a shrunk JPEG photo, or a PDF sent as it is. */
-type PickedInvoice = { file: File; isPdf: boolean; key: string; previewUrl: string | null };
+type PickedInvoice = { bytes: Uint8Array; file: File; isPdf: boolean; key: string; previewUrl: string | null };
 
 /** An Other claim (owner, 2026-11-23): an invoice he paid, with no destination and no tickets. */
 function isOtherRequest(request: OutstationExpenseRequest) {
   return request.expenseType === "other";
 }
 
+/** A trip with no ticket (owner, 2026-12-15), paid the fixed train fare. */
+function isNoTicketRequest(request: OutstationExpenseRequest) {
+  return request.transportationType === "no_ticket";
+}
+
 function requestTypeLabel(request: OutstationExpenseRequest) {
-  return isOtherRequest(request) ? "Other" : "Traveling";
+  if (isOtherRequest(request)) return "Other";
+  return isNoTicketRequest(request) ? "Traveling (no ticket)" : "Traveling";
+}
+
+/** Where a No-ticket trip's fixed fare stands while the rep fills the form. */
+type FareQuote =
+  | { status: "none" }
+  | { status: "loading" }
+  | { fare: OutstationNoTicketFare; status: "priced" }
+  | { reason: string; status: "refused" };
+
+/**
+ * The fixed train fare, read-only — the same fare a district manager's No-ticket trip is paid. Shown,
+ * never typed: the server works it out again when the claim is sent.
+ */
+function NoTicketFarePanel({ destination, onRetry, quote }: { destination: string; onRetry: () => void; quote: FareQuote }) {
+  return (
+    <section
+      aria-label="Train fare"
+      aria-live="polite"
+      className={`grid gap-2 rounded-none border border-slate-200 bg-slate-50 p-4 ${adminSoftDepthClassName}`}
+    >
+      {quote.status === "priced" ? (
+        <>
+          <p className="text-base font-black text-slate-950">
+            {egp(quote.fare.totalFare)} <span className="text-sm font-semibold text-slate-600">there and back</span>
+          </p>
+          <p className="break-words text-sm font-semibold text-slate-700">
+            {quote.fare.fromStation} → {quote.fare.toStation} · second-class AC train · {egp(quote.fare.oneWayFare)} each way
+          </p>
+          <p className="break-words text-sm text-slate-600">
+            For your trip to <span dir="auto">{destination}</span>.
+          </p>
+          {quote.fare.nearestHadNoTrain ? (
+            <p className="text-sm text-slate-600">
+              No direct second-class AC train runs between your nearest stations, so the nearest stations that have one are used.
+            </p>
+          ) : null}
+          <p className="text-xs font-semibold text-slate-500">
+            Set by Phoenix from the railway fares. It cannot be changed.
+          </p>
+        </>
+      ) : quote.status === "loading" ? (
+        <p className="flex items-center gap-2 text-sm font-semibold text-slate-600">
+          <LoadingSpinner /> Working out the train fare…
+        </p>
+      ) : quote.status === "refused" ? (
+        <>
+          <p className="break-words text-sm font-semibold text-amber-800">{quote.reason}</p>
+          <button className={cn(phxButtonGhostClassName, "justify-self-start")} onClick={onRetry} type="button">
+            Try again
+          </button>
+        </>
+      ) : (
+        <p className="text-sm text-slate-600">
+          Choose the destination in “To”. Phoenix then shows the lowest second-class AC train fare from your home, there and back.
+        </p>
+      )}
+    </section>
+  );
 }
 
 function looksLikePhoto(file: File) {
@@ -287,6 +370,11 @@ export function MedicalRepExpensesWorkspace({
   const [notes, setNotes] = useState("");
   const [goTicketAmount, setGoTicketAmount] = useState("");
   const [returnTicketAmount, setReturnTicketAmount] = useState("");
+  // Ticket is the form as it always was; No ticket is paid the fixed train fare (owner, 2026-12-15).
+  const [noTicket, setNoTicket] = useState(false);
+  const [fareQuote, setFareQuote] = useState<FareQuote>({ status: "none" });
+  // The latest fare asked for: a slow answer for a place he has since changed is dropped.
+  const fareRequestRef = useRef(0);
   const amWorkload = "";
   const pmWorkload = "";
   const [attachments, setAttachments] = useState<PickedPhoto[]>([]);
@@ -294,14 +382,46 @@ export function MedicalRepExpensesWorkspace({
   const [isPreparingPhotos, setIsPreparingPhotos] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  /** Why a picked file was not added, shown beside the picker: the page's own message can be off a phone's screen. */
+  const [pickRefusal, setPickRefusal] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<ExpenseStatusFilter>("all");
   const [orderBy, setOrderBy] = useState<ExpenseOrder>("newest");
 
+  const fixedFare = fareQuote.status === "priced" ? fareQuote.fare : null;
   const ticketTotal = useMemo(
-    () => Number(goTicketAmount || 0) + Number(returnTicketAmount || 0),
-    [goTicketAmount, returnTicketAmount],
+    () => (noTicket ? (fixedFare?.totalFare ?? 0) : Number(goTicketAmount || 0) + Number(returnTicketAmount || 0)),
+    [fixedFare, goTicketAmount, noTicket, returnTicketAmount],
   );
+
+  /** Asks the server for the fixed fare to a chosen place. Called by his own press, never by an effect. */
+  async function loadFare(placeId: string) {
+    const requestId = ++fareRequestRef.current;
+    if (!placeId) {
+      setFareQuote({ status: "none" });
+      return;
+    }
+    setFareQuote({ status: "loading" });
+    let next: FareQuote;
+    try {
+      const response = await fetch(`/api/outstation/medical-rep-no-ticket-fare?placeId=${encodeURIComponent(placeId)}`);
+      const payload = (await response.json()) as { fare?: OutstationNoTicketFare; message?: string };
+      next =
+        response.ok && payload.fare
+          ? { fare: payload.fare, status: "priced" }
+          : { reason: payload.message ?? "The train fare could not be worked out.", status: "refused" };
+    } catch {
+      next = { reason: "The train fare could not be worked out. Check your connection.", status: "refused" };
+    }
+    if (fareRequestRef.current === requestId) setFareQuote(next);
+  }
+
+  function chooseTicketMode(nextNoTicket: boolean) {
+    if (nextNoTicket === noTicket) return;
+    setNoTicket(nextNoTicket);
+    setMessage(null);
+    void loadFare(nextNoTicket ? toPlaceId : "");
+  }
 
   const filteredRequests = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -374,6 +494,7 @@ export function MedicalRepExpensesWorkspace({
     if (picked.length === 0) return;
     setIsPreparingInvoices(true);
     setMessage(null);
+    setPickRefusal(null);
     let refusal: string | null = null;
     const added: PickedInvoice[] = [];
     try {
@@ -388,7 +509,9 @@ export function MedicalRepExpensesWorkspace({
           const blob = dataUrlToBlob(prepared.dataUrl);
           const isPdf = blob.type === "application/pdf";
           const ready = new File([blob], prepared.name, { type: blob.type || "image/jpeg" });
+          const bytes = await readNewFile(ready, file.name, [...invoices, ...added], "file");
           added.push({
+            bytes,
             file: ready,
             isPdf,
             key: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -399,7 +522,7 @@ export function MedicalRepExpensesWorkspace({
         }
       }
       setInvoices((current) => [...current, ...added].slice(0, MEDICAL_REP_OTHER_MAX_FILES));
-      setMessage(refusal);
+      setPickRefusal(refusal);
     } finally {
       setIsPreparingInvoices(false);
       setInvoiceInputKey((value) => value + 1);
@@ -407,6 +530,7 @@ export function MedicalRepExpensesWorkspace({
   }
 
   function removeInvoice(key: string) {
+    setPickRefusal(null);
     setInvoices((current) => {
       const gone = current.find((invoice) => invoice.key === key);
       if (gone?.previewUrl) URL.revokeObjectURL(gone.previewUrl);
@@ -420,6 +544,7 @@ export function MedicalRepExpensesWorkspace({
     if (picked.length === 0) return;
     setIsPreparingPhotos(true);
     setMessage(null);
+    setPickRefusal(null);
     let refusal: string | null = null;
     const added: PickedPhoto[] = [];
     try {
@@ -435,7 +560,9 @@ export function MedicalRepExpensesWorkspace({
         }
         try {
           const shrunk = await shrinkPhoto(file);
+          const bytes = await readNewFile(shrunk, file.name, [...attachments, ...added], "photo");
           added.push({
+            bytes,
             file: shrunk,
             key: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
             previewUrl: URL.createObjectURL(shrunk),
@@ -445,7 +572,7 @@ export function MedicalRepExpensesWorkspace({
         }
       }
       setAttachments((current) => [...current, ...added].slice(0, MEDICAL_REP_MAX_PHOTOS));
-      setMessage(refusal);
+      setPickRefusal(refusal);
     } finally {
       setIsPreparingPhotos(false);
       // A new key clears the picker, so choosing the SAME photo again still fires change.
@@ -454,6 +581,7 @@ export function MedicalRepExpensesWorkspace({
   }
 
   function removePhoto(key: string) {
+    setPickRefusal(null);
     setAttachments((current) => {
       const gone = current.find((photo) => photo.key === key);
       if (gone) URL.revokeObjectURL(gone.previewUrl);
@@ -486,8 +614,11 @@ export function MedicalRepExpensesWorkspace({
       formData.set("toLocation", toLocation);
       formData.set("toPlaceId", toPlaceId);
       formData.set("notes", notes);
-      formData.set("goTicketAmount", goTicketAmount);
-      formData.set("returnTicketAmount", returnTicketAmount);
+      formData.set("ticketMode", noTicket ? "no_ticket" : "ticket");
+      if (!noTicket) {
+        formData.set("goTicketAmount", goTicketAmount);
+        formData.set("returnTicketAmount", returnTicketAmount);
+      }
       formData.set("amWorkload", amWorkload || "0");
       formData.set("pmWorkload", pmWorkload || "0");
       attachments.forEach((photo) => formData.append("attachments", photo.file));
@@ -515,6 +646,7 @@ export function MedicalRepExpensesWorkspace({
         });
         setInvoices([]);
         setInvoiceInputKey((value) => value + 1);
+        setPickRefusal(null);
         setMessage("Expense submitted. It waits for the system administrator to approve or reject it.");
         setActiveTab("history");
         return;
@@ -526,9 +658,12 @@ export function MedicalRepExpensesWorkspace({
       setNotes("");
       setGoTicketAmount("");
       setReturnTicketAmount("");
+      setNoTicket(false);
+      void loadFare("");
       attachments.forEach((photo) => URL.revokeObjectURL(photo.previewUrl));
       setAttachments([]);
       setFileInputKey((value) => value + 1);
+      setPickRefusal(null);
       setMessage("Expense submitted.");
       setActiveTab("history");
     } catch {
@@ -595,6 +730,7 @@ export function MedicalRepExpensesWorkspace({
                       onClick={() => {
                         setKind("traveling");
                         setMessage(null);
+                        setPickRefusal(null);
                       }}
                       type="button"
                     >
@@ -607,6 +743,7 @@ export function MedicalRepExpensesWorkspace({
                       onClick={() => {
                         setKind("other");
                         setMessage(null);
+                        setPickRefusal(null);
                       }}
                       type="button"
                     >
@@ -704,6 +841,11 @@ export function MedicalRepExpensesWorkspace({
                           ))}
                         </ul>
                       ) : null}
+                      {pickRefusal ? (
+                        <p className="mt-2 break-words text-sm font-semibold text-rose-700" role="alert">
+                          {pickRefusal}
+                        </p>
+                      ) : null}
                       <p
                         className={cn(
                           "mt-2 text-sm font-semibold",
@@ -797,6 +939,11 @@ export function MedicalRepExpensesWorkspace({
                       ))}
                     </ul>
                   ) : null}
+                  {pickRefusal ? (
+                    <p className="mt-2 break-words text-sm font-semibold text-rose-700" role="alert">
+                      {pickRefusal}
+                    </p>
+                  ) : null}
                   <p
                     className={cn(
                       "mt-2 text-sm font-semibold",
@@ -832,6 +979,35 @@ export function MedicalRepExpensesWorkspace({
                 </FormField>
               </div>
 
+              {/* Ticket or No ticket (owner, 2026-12-15). No ticket takes the two amounts away: the
+                  fixed train fare under “To” replaces them, exactly as on a district manager's trip. */}
+              <div className="md:col-span-6">
+                <FormField label="Ticket">
+                  <PortalSegmentedTabs className="grid min-h-12 grid-cols-2">
+                    <button
+                      aria-pressed={!noTicket}
+                      className={tabButtonClassName(!noTicket)}
+                      onClick={() => chooseTicketMode(false)}
+                      type="button"
+                    >
+                      <ReceiptText className="h-4 w-4 shrink-0" />
+                      Ticket
+                    </button>
+                    <button
+                      aria-pressed={noTicket}
+                      className={tabButtonClassName(noTicket)}
+                      onClick={() => chooseTicketMode(true)}
+                      type="button"
+                    >
+                      <TrainFront className="h-4 w-4 shrink-0" />
+                      No ticket
+                    </button>
+                  </PortalSegmentedTabs>
+                </FormField>
+              </div>
+
+              {noTicket ? null : (
+                <>
               <div className="md:col-span-3">
                 <FormField label="Go Ticket Amount">
                   <Input
@@ -857,6 +1033,8 @@ export function MedicalRepExpensesWorkspace({
                   />
                 </FormField>
               </div>
+                </>
+              )}
 
               <div className="md:col-span-6">
                 <FormField label="To">
@@ -870,12 +1048,25 @@ export function MedicalRepExpensesWorkspace({
                     onSelect={(prediction) => {
                       setToLocation(prediction.description);
                       setToPlaceId(prediction.placeId);
+                      if (noTicket) void loadFare(prediction.placeId);
                     }}
                     placeholder="Search destination…"
                     value={toLocation}
                   />
                 </FormField>
               </div>
+
+              {noTicket ? (
+                <div className="md:col-span-6">
+                  <FormField label="Train fare (fixed)">
+                    <NoTicketFarePanel
+                      destination={toLocation}
+                      onRetry={() => void loadFare(toPlaceId)}
+                      quote={fareQuote}
+                    />
+                  </FormField>
+                </div>
+              ) : null}
 
               <div className="md:col-span-6">
                 <FormField label="Note">
@@ -1096,6 +1287,16 @@ export function MedicalRepExpensesWorkspace({
                             </dl>
                           ) : (
                           <dl className="space-y-1">
+                            {isNoTicketRequest(request) ? (
+                              <div>
+                                <dt className="text-xs font-bold text-slate-600">No ticket · train fare</dt>
+                                {request.noTicketFare ? (
+                                  <dd className="break-words text-xs font-medium text-slate-600">
+                                    {request.noTicketFare.fromStation} → {request.noTicketFare.toStation}
+                                  </dd>
+                                ) : null}
+                              </div>
+                            ) : null}
                             <div className="flex flex-wrap items-baseline justify-between gap-x-2">
                               <dt className="text-xs font-semibold text-slate-500">Go</dt>
                               <dd className="min-w-0 break-words font-semibold tabular-nums text-slate-800">
@@ -1158,6 +1359,14 @@ export function MedicalRepExpensesWorkspace({
                     </div>
                     ) : (
                     <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
+                      {isNoTicketRequest(request) ? (
+                        <p className="col-span-2 break-words font-semibold text-slate-700">
+                          No ticket · train fare
+                          {request.noTicketFare
+                            ? ` ${request.noTicketFare.fromStation} → ${request.noTicketFare.toStation}`
+                            : ""}
+                        </p>
+                      ) : null}
                       <p className="text-slate-600">
                         Go: <span className="font-bold text-slate-950">{egp(request.goTicketAmount)}</span>
                       </p>

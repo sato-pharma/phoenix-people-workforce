@@ -1,4 +1,4 @@
-import { SATOSLIM_NAME_FALLBACK, SATOSLIM_REMINDER_TEMPLATE, SATOSLIM_ROUTE_WINDOW_MS, formatEgp, type SatoslimAnswers, type SatoslimButtonLabels } from "./rules";
+import { SATOSLIM_NAME_FALLBACK, SATOSLIM_REMINDER_TEMPLATE, SATOSLIM_ROUTE_WINDOW_MS, formatEgp, stillWaiting, type SatoslimAnswers, type SatoslimButtonLabels } from "./rules";
 
 /**
  * THE SATOSLIM WHATSAPP CHATS PAGE, its pure half (owner, 8 Dec 2026: "a page for Ahmed Amin in Phoenix with all the
@@ -9,7 +9,8 @@ import { SATOSLIM_NAME_FALLBACK, SATOSLIM_REMINDER_TEMPLATE, SATOSLIM_ROUTE_WIND
  * buyer's number, from the moment the template went out until that buyer's next Satoslim chat or seven days — so a buyer
  * who is also a job applicant never shows the job messages here.
  *
- * 🔴 READ-ONLY, AND NO PHONE NUMBER: the page has no reply box and shows the buyer's first name only.
+ * 🔴 NO REPLY BOX AND NO PHONE NUMBER: the page sends nothing and shows the buyer's first name only. Its one action is
+ * "Answered", which takes a question off the waiting list.
  */
 
 export const SATOSLIM_CHATS_LIST_MAX = 200;
@@ -56,11 +57,15 @@ export function satoslimChatsHref(basePath: string, filter: SatoslimChatFilter, 
   return text ? `${basePath}?${text}` : basePath;
 }
 
-const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && item.trim() !== "") : []);
-
-/** A person from the team must read this chat: the buyer asked for the specialist, complained, or asked what the bot could not answer. */
-export function chatNeedsPerson(answers: SatoslimAnswers | null | undefined): boolean {
-  return strings(answers?.needs_human).length > 0 || strings(answers?.unanswered).length > 0 || typeof answers?.alerted_at === "string";
+/**
+ * A person from the team must read this chat: the buyer asked for the specialist, complained, or asked what the bot could
+ * not answer, and nobody has pressed "Answered" since. The buyer's words decide; the alert alone counts only where a chat
+ * holds no words.
+ */
+export function chatNeedsPerson(answers: SatoslimAnswers | null | undefined, answeredThrough: string | null = null): boolean {
+  const said = (through: string | null) => stillWaiting(answers, "needs_human", through).length + stillWaiting(answers, "unanswered", through).length;
+  if (said(null) > 0) return said(answeredThrough) > 0;
+  return typeof answers?.alerted_at === "string" && (!answeredThrough || Date.parse(answers.alerted_at) > Date.parse(answeredThrough));
 }
 
 /** True when the chat's WhatsApp status matches the filter's ("Not sent" covers every "Not sent: …"). Pure. */

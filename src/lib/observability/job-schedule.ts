@@ -271,6 +271,11 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // nothing and still reports, so a stopped job and a quiet week never read alike. Must match
   // scripts/cronjob-sync.mjs exactly, and lands in the SAME sitting as its cron job.
   { slug: "rep-development-weekly-list", kind: "cron", schedule: "37 9 * * 6", graceSeconds: 2 * HOUR },
+  // 09:41 Cairo on Sunday (owner, 15 Dec 2026): is every open job on the satopharma.com careers page on
+  // Google. Weekly, so the heartbeat judges one fire a week. A week with every page listed, or with no
+  // Google key set, tells nobody and still reports, so a stopped job and a quiet week never read alike.
+  // Must match scripts/cronjob-sync.mjs exactly, in the SAME sitting. NO watchingSince: a new declaration.
+  { slug: "phoenix-search-console-index-watch", kind: "cron", schedule: "41 9 * * 0", graceSeconds: 2 * HOUR },
   { slug: "phoenix-retention-risk-sweep", kind: "cron", schedule: "40 7 * * *", graceSeconds: 1 * HOUR },
   // Day 25 only. The pre-payroll half of the same feature: Part 1 pays at the start of the month,
   // so the 25th leaves several working days to check on someone before any money moves. The other
@@ -370,9 +375,18 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // (20261025230153_analyze_tables_with_no_statistics_nightly.sql). 02:20 UTC, declared at the
   // EARLIER Cairo reading for the same reason as the retention job. NO watchingSince: new.
   { slug: "phoenix-analyze-tables-without-statistics", kind: "cron", schedule: "20 4 * * *", graceSeconds: 2 * HOUR },
+  // The index advisor's capture (20261215132258_index_advice_runs_on_its_own_connection.sql): pg_cron at 04:33,
+  // 10:33, 16:33 and 22:33 UTC, declared at the EARLIER Cairo reading like the two above. It runs inside the
+  // database because the advisor's `deallocate all` breaks any pooled connection it is called through.
+  // NO watchingSince: new.
+  { slug: "phoenix-index-advice", kind: "cron", schedule: "33 0,6,12,18 * * *", graceSeconds: 2 * HOUR },
   // The sweeper itself. Declared like any other job so it holds a row and verifies itself on every
   // run. It cannot report its OWN silence — see the migration header and docs/observability.md.
   { slug: "phoenix-job-heartbeat-sweep", kind: "cron", schedule: "*/15 * * * *", graceSeconds: 30 * MINUTE },
+  // Every 10 minutes from a CLOUDFLARE WORKER, not cron-job.org (owner, 15 Dec 2026): the standby tick that
+  // starts the sweep above when cron-job.org has missed it (src/lib/observability/standby-scheduler.ts,
+  // cloudflare/standby-scheduler/). Its row going stale means the Worker stopped. NO watchingSince: new.
+  { slug: "phoenix-cloudflare-standby", kind: "cron", schedule: "*/10 * * * *", graceSeconds: 30 * MINUTE },
 ];
 
 /** Every declaration for one position of the morning-jobs switch. Pure, so tests can read both. */

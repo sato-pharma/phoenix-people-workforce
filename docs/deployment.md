@@ -765,6 +765,15 @@ should overlap: the merge then reaches production when the SLOWER of the two end
    connects as the narrow `release_gate_writer` login and reads the row back before it passes. A red check
    means no row, so the new container never takes traffic and the old one keeps serving.
 
+**The swap overlap — 15 December 2026** (owner: *"set a 60 second overlap on phoenix-people-workforce"*). Once
+the new container passes the probe, the old one now keeps running for 60 seconds. The setting was blank before:
+on that day's 16:26 Cairo release the new container took its first request at 16:30:17, and at 16:30:30 a
+hiring-pack print sent to the old one got a 502, "connection refused" — Railway's "Application failed to respond"
+page. Set on the website only, with GraphQL `serviceInstanceUpdate { overlapSeconds: 60 }` at 16:41 Cairo (no apply,
+no restart), and declared in `.railway/railway.ts`. Two `web` containers side by side run no job twice, because
+`web` starts no scheduler; the worker does, so never give it an overlap without checking that first.
+`scripts/check-railway-deploy-settings.mjs` reports it daily if it is cleared. To undo: the same call with `null`.
+
 **Nothing is skipped.** Every check still runs on every merge. What changes is that the build is no longer
 idle while they run.
 
@@ -905,6 +914,51 @@ branch rule, `main`, with no reviewers and no wait timer. Railway's own rows sti
 rule only for an Actions job that names the environment: PRs 835, 837 and 829 deployed `success` on both under it.
 The before and after settings, and `restore.sh`, are in the hub's `tasks/PEH-010/`.
 
+## The previous release's page files
+
+Built 15 Dec 2026 on the owner's instruction *"keep the previous release's files available after each release"*.
+
+**Why.** A page is many small script files, and their names change with each release. A tab opened before a release
+asks for the old names, and the new server answered 404, so the page had to reload. Production's log showed three
+of these in a month, on tabs that had been open 13 seconds, 62 seconds and 1.9 hours.
+
+**How it works.** The image starts in two steps (the Dockerfile's `CMD`):
+
+1. `carry-release-files.mjs` (`infra/release-files/`) writes a list of this release's own files into
+   `.next/static`. It then reads the list of the release still answering at `https://$RAILWAY_PUBLIC_DOMAIN`
+   and downloads the files this release does not have.
+2. `exec node server.js`, the same server command as before. It starts whatever step 1 did.
+
+It has to run first, because Next lists `.next/static` once as it starts and answers 404 for anything added later.
+The old release keeps serving until the new one is ready, so nobody waits for the copy.
+
+**What is kept.** The release being replaced, always. Releases before it, for 6 hours after each was replaced. At
+most 5,000 files and 80 MB, newest first. A file is written only if its SHA-256 matches the list, and a release's
+own file is never replaced. The copy may take 20 seconds; `timeout` stops it at 30.
+
+**The list is not public.** It names every script of every screen, so its file name is derived from `CRON_SECRET`,
+which both releases hold. After that secret is changed, one release finds no list and carries nothing.
+
+**Reading it.** One line per start in `railway logs`: `event` is `release_files_carried`, with `outcome`,
+`carriedFiles`, `carriedBytes`, `notCarried` and `ms`.
+
+| `outcome` | Meaning |
+| --- | --- |
+| `carried` | Done. `notCarried` above 0 means some files were left out or failed, and `firstFailure` says why |
+| `no_list` | Nothing to read: the first release with this step, a changed `CRON_SECRET`, or a restart after a crash |
+| `out_of_time` | The live release was slow; what arrived is served |
+| `already_done` | The same container started again |
+| `skipped` / `failed` | No secret or no address, or the folder could not be written; the server started anyway |
+
+**What it does not cover.** The first release that carries this step has no list to read, so it helps from the
+second one on. A container rebuilt from its image after a crash loses what it carried, because no other release is
+answering then. If two releases start close together, the later one reads the release that was live when it started
+and can miss the one in between. In each case the page reloads once, as before.
+
+**Proof.** `tests/carry-release-files.test.ts`, and on every pull request that touches the image,
+`.github/workflows/fallback-image.yml` starts a second container beside the first and reads back a file only the
+first one had.
+
 ## The urgent route — "live in five minutes"
 
 Built 2026-10-18 at the owner's instruction: *"an extra route that you don't ever use except with a
@@ -1004,7 +1058,7 @@ the change goes LIVE first and MERGES after, the same order the urgent route use
 
 **What GitLab runs** (`.gitlab-ci.yml`, only on a `standby/*` branch): every command the `static` job of
 `ci.yml` gates on (the six contract checks, the MCP bundle build, the dependency audit, lint, `next typegen`,
-the typecheck), the whole suite in the same two parts of two shards, and the same proof that every test ran
+the typecheck), the whole suite (two parts of two shards here, four of two in `ci.yml`), and the same proof that every test ran
 exactly once. The report-only steps and the caches are left out. 🔒 `tests/outage-standby.test.ts` reads
 both files and refuses a gating command `ci.yml` runs and the standby does not, so a gate added to CI later
 cannot be missing here.
@@ -1532,7 +1586,7 @@ table. Times are Cairo, as the account is set to `Africa/Cairo` throughout.
 |---|---|---|---|
 | `phoenix-notify-daily` (job `8200909`) | 6:36 AM daily | `/api/notifications/daily` | The morning fan-out: runs all thirty morning jobs while `PHOENIX_DAILY_JOBS_SPLIT` is off (what ships). Disabled at the switch-over — "Switching the morning jobs over" below |
 | `daily-<job>` × 30 (`scripts/cronjob-sync.mjs`) | 6:36–7:32 AM daily, one minute each | `/api/cron/daily/<job>` | Armed over two days after the merge; each answers `split_not_switched_on` and runs nothing until `PHOENIX_DAILY_JOBS_SPLIT` is `on`. Then the morning jobs, one schedule and one heartbeat (`phoenix-daily-<job>`) each: the Needs You digest at 6:36, then birthdays, contract renewals, the SLA reminders, recruitment, the Telegram HR digest, the drift checks and the retention clean-ups. Times: `src/lib/scheduled-jobs/daily-jobs.ts` |
-| `phoenix-marketing-list-check` | Hourly at :37 | `/api/cron/marketing-list-check` | Re-checks every validated marketing customer against the reps' Phoenix CRM doctor lists; sends nothing (**new 2026-11-03**, armed only after the first `scripts/marketing-list-check.ts --apply`) |
+| `phoenix-marketing-list-check` | Hourly at :37 | `/api/cron/marketing-list-check` | Re-checks every validated marketing customer against the reps' Phoenix CRM doctor lists, then validates the Marketing pharmacies and Direct Orders venues whose proof is already on file; emails nobody (**new 2026-11-03**, armed only after the first `scripts/marketing-list-check.ts --apply`) |
 | `phoenix-marketing-field-capture-nudge` | 6:50 AM daily | `/api/cron/marketing-field-capture-nudge` | Tells each rep which of their marketing customers still show a validated status with no field capture behind them (**new 2026-08-29** — split off `phoenix-notify-daily`, which it had pushed past the 30 s cap) |
 | `phoenix-marketing-invoice-overdue-nudge` | 7:05 AM daily | `/api/cron/marketing-invoice-overdue-nudge` | Tells the requester, and finance, that an approved marketing request's invoice has passed its deadline (**new 2026-08-29**, owner: "the requester and finance"). In-app/Telegram/push only, never email. cron-job.org job `8350529`, created 2026-08-29 |
 | `phoenix-distributor-upload-overdue-nudge` | 7:20 AM daily | `/api/cron/distributor-upload-overdue-nudge` | Tells Super Admin and the SFE Manager which distributor files for the month just closed are later than that same distributor's own file was last month (**new 2026-09-03**; owner asked directly and answered "sfe" and "You + Super Admins"). Judges each distributor against **its own** previous arrival day rather than one company-wide deadline — July 2026's files landed across ten days, so a single deadline would nag ten on-time distributors to catch the one that is genuinely late. In-app/Telegram/push only, never email. Silent once the period is locked, and silent while a month is merely incomplete. cron-job.org job `8375333`, created 2026-09-03, watched by `phoenix-distributor-upload-overdue-nudge` |

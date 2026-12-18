@@ -304,6 +304,28 @@ export async function downloadPhoto(path: string): Promise<Uint8Array | null> {
 }
 
 /**
+ * The bytes of one live place's photo, by the PLACE and never by a path.
+ *
+ * Reachable from a request, unlike `downloadPhoto`, and safe because the caller cannot choose a path: the
+ * path is read here from the place row, which must be live, not a test and hold a photo. Its two callers:
+ * Customer Validation (`crm-doctor-proof-service.ts`), which has already refused a doctor outside the
+ * viewer's reach, and the Direct Orders record check (`venue-record-validation-service.ts`), which takes no
+ * place from anybody: it reads the customer already declared on the venue. Null when the place or the
+ * object cannot be read.
+ */
+export async function downloadPlacePhotoById(placeId: string): Promise<Uint8Array | null> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("phoenix_crm_places")
+    .select("photo_path")
+    .eq("id", placeId)
+    .eq("is_test", false)
+    .eq("status", "active")
+    .maybeSingle();
+  const path = (data as { photo_path?: string | null } | null)?.photo_path;
+  return error || !path ? null : downloadPhoto(path);
+}
+
+/**
  * The bytes of one PLACE photo this person's own slot issued, for the server's own reading of it
  * inside their request.
  *

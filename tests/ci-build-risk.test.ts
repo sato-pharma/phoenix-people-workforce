@@ -151,8 +151,32 @@ export function runCiBuildRiskTests(): void {
   const build = step(yml, "Build");
   assert.match(
     build,
-    /pnpm exec next build --experimental-build-mode compile\n {10}pnpm exec next build --experimental-build-mode generate\n/,
+    /pnpm exec next build --experimental-build-mode compile\n {14}pnpm exec next build --experimental-build-mode generate\n/,
     "the CI build must compile and generate in two processes, compile first — one process OOMs the runner",
+  );
+  // 🔴 A HUNG BUILD STOPS AT 10 MINUTES AND TRIES ONCE MORE (owner, 18 Dec 2026). Three of fifteen
+  // `main` runs on 17-18 Dec sat in the Build until the job's ceiling cancelled them; a good build
+  // takes 3.5 to 6.2 minutes. One attempt is both halves under one `timeout 10m`, only a timeout or a
+  // kill earns the second, a real error exits at once, and the budgets nest so a second hang FAILS
+  // the step rather than cancelling the job (a cancelled job sends no red-main Telegram).
+  assert.match(
+    build,
+    /build_once\(\) \{\n {12}timeout --kill-after=30s 10m bash -eo pipefail -c '\n {14}pnpm exec next build --experimental-build-mode compile\n/,
+    "one build attempt must be both halves under a single `timeout 10m`",
+  );
+  assert.match(
+    build,
+    /if \[ "\$status" -eq 124 \] \|\| \[ "\$status" -eq 137 \]; then\n[\s\S]*?rm -rf \.next\n {12}build_once\n {10}elif \[ "\$status" -ne 0 \]; then\n {12}exit "\$status"\n/,
+    "only a timeout (124) or a kill (137) retries, once, from a clean .next; any other failure exits with its own code",
+  );
+  assert.equal((build.match(/^\s+build_once$/gm) ?? []).length, 2, "the build is attempted at most twice");
+  const stepBudget = Number(/\n {8}timeout-minutes: (\d+)\n/.exec(build)?.[1] ?? "0");
+  const validateJob = yml.slice(yml.indexOf("\n  validate:\n"), yml.indexOf("\n  static:\n"));
+  const jobBudget = Number(/\n {4}timeout-minutes: (\d+)\n/.exec(validateJob)?.[1] ?? "0");
+  assert.ok(stepBudget >= 21, `the Build step needs room for two 10-minute attempts (has ${stepBudget})`);
+  assert.ok(
+    jobBudget >= stepBudget + 6,
+    `validate's ${jobBudget}-minute ceiling must hold the Build's ${stepBudget} plus set-up and the login smoke, or a hang cancels the job`,
   );
   assert.doesNotMatch(build, /pnpm run build/, "a one-process `pnpm run build` here brings the out-of-memory kill back");
   assert.ok(

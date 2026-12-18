@@ -15,8 +15,11 @@
  */
 
 import type { CustodyDeviceFacts } from "@/lib/devices/types";
+import type { AppointmentPapers } from "@/lib/hiring-pack/appointment-papers";
 import type { AutoFilledValue } from "@/lib/hiring-pack/auto-fill";
 import type { CompanyDetails } from "@/lib/hiring-pack/company-details";
+import type { HrLetterOptions } from "@/lib/hiring-pack/letter-options";
+import type { PaperSignerKey } from "@/lib/hiring-pack/paper-signer";
 import { isUuid } from "@/lib/http/uuid";
 
 export type HiringPackDocument =
@@ -778,6 +781,12 @@ export type HiringPackCandidate = {
 
 export type HiringPackData = {
   employee: HiringPackEmployeeFacts;
+  /**
+   * Where each appointment paper stands in Hiring Documents for this person, by the slot's
+   * `joining_form_upload` key — what ticks the boxes on the appointment-documents receipt
+   * (`appointment-papers.ts`). Null or absent: the register was not read, and the boxes print blank.
+   */
+  appointmentPapers?: AppointmentPapers | null;
   profile: HiringPackProfile;
   offboarding: OffboardingProfile;
   /**
@@ -810,6 +819,17 @@ export type HiringPackData = {
    * `render-custody.ts` resolves the tokens; `custody-template.ts` carries the fuller note.
    */
   custodyDevice: CustodyDeviceFacts | null;
+  /**
+   * The HR letter's per-print choices — addressee, without salary (`letter-options.ts`). Set by
+   * `renderHiringPaper` from the print route's query; absent is the letter as it always printed.
+   * Only the two HR letters read it.
+   */
+  letter?: HrLetterOptions | null;
+  /**
+   * Who signs for the company on this print (`paper-signer.ts`) — typed into the company or HR
+   * signing row's name box. Set by `renderHiringPaper` from `signer=`; absent leaves it blank.
+   */
+  signer?: PaperSignerKey | null;
   /**
    * The newest contract-renewal request for this person, or null when none was ever raised.
    *

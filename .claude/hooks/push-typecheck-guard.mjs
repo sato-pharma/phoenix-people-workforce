@@ -199,7 +199,7 @@ function newTestFileReminder(added, short, recorded) {
   return (
     `THE RULE (owner, 2026-10-12; the CI box is retired, 2026-10-19): a push that ADDS a test file runs ` +
     `\`node scripts/check-contracts.mjs\` FIRST — about 8 seconds, nothing heavy, and it holds the repo-wide ` +
-    `gates a newly added test file trips. The suite itself runs in the PR's three parallel \`unit\` jobs ` +
+    `gates a newly added test file trips. The suite itself runs in the PR's four parallel \`unit\` jobs ` +
     `because GitHub can only run a commit origin already holds, so a pre-push suite run is no longer possible.\n` +
     `This push adds ${added.length} test file${added.length === 1 ? '' : 's'} and ${recorded} for ${short}:\n` +
     `${listed.join('\n')}\n` +

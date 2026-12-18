@@ -16,20 +16,25 @@ import {
   type GooglePolylineHandle,
   type MapHexLayerHandle,
 } from "@/lib/google-maps/browser";
-import { loadOpenMap } from "@/lib/maps/open-map";
+import { bidiIsolate } from "@/emails/bidi";
+import { onGoogleMapsAuthFailure } from "@/lib/google-maps/google-map-loader";
+import { loadTerritoryMapEngine } from "@/lib/maps/territory-map-engine";
 import {
-  MY_MAP_LAYER_COLOUR,
-  MY_MAP_LAYER_LABEL,
   MY_MAP_LAYERS,
   myMapPerListText,
-  type MyMapLayer,
 } from "@/lib/phoenix-crm/my-map-rules";
 import {
   EMPTY_HEXAGON_STROKE,
-  hexagonCount,
+  HEXAGON_COLOUR,
+  HEXAGON_COLOUR_BY_LABEL,
+  HEXAGON_OPEN_DATA,
+  HEXAGON_OPEN_DATA_SOURCE,
+  type HexagonColourBy,
+  hexagonCustomerWord,
   hexagonLegend,
   hexagonMax,
   hexagonPaint,
+  hexagonValue,
   territoryHexagonPopupHtml,
   type TerritoryHexagonView,
 } from "@/lib/territory-management/hexagon-rules";
@@ -45,13 +50,19 @@ import {
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
 
-// One colour per selected area. Chosen to stay distinguishable against the street map's tiles.
+// One colour per selected area. Chosen to stay distinguishable against Google's roadmap and the street map's tiles.
 const AREA_COLOURS = [
   "#ef4444", "#3b82f6", "#22c55e", "#f59e0b", "#a855f7",
   "#ec4899", "#14b8a6", "#f97316", "#6366f1", "#84cc16",
 ];
 
 type Props = {
+  /**
+   * Google's browser key, read on the server by getBrowserKey() and handed down — never imported into a
+   * client component. This screen draws on Google Maps (owner, 17 Dec 2026, "Google on this screen
+   * only"); with no key, or a key Google refuses, it draws on the free map instead of a blank box.
+   */
+  browserKey: string | null;
   /** Pin editing is Super-Admin only — the server enforces it too, this just hides the affordance. */
   canEditPins: boolean;
   /** Whether this viewer can open the Database Mapping page a finding links to. Computed on the server. */
@@ -126,6 +137,7 @@ type MapsNamespace = GoogleMapsApi & {
 };
 
 export function TerritoryMapWorkspace({
+  browserKey,
   canEditPins,
   canPublishPreview,
   canReviewBricks = false,
@@ -163,10 +175,13 @@ export function TerritoryMapWorkspace({
     markers: [],
   });
   const [maps, setMaps] = useState<MapsNamespace | null>(null);
+  // Google first; false once Google has refused the key, and the free map is drawn instead.
+  const [preferGoogle, setPreferGoogle] = useState(true);
 
   // ── hexagons: off until pressed; coloured by ONE list at a time, the three counts never added ──
   const [hexagonsOn, setHexagonsOn] = useState(false);
-  const [hexagonList, setHexagonList] = useState<MyMapLayer>("AM");
+  // One figure at a time: a customer list, or one open-data fact (population, pharmacies on the open map).
+  const [hexagonList, setHexagonList] = useState<HexagonColourBy>("AM");
   const [hexagonView, setHexagonView] = useState<TerritoryHexagonView | null>(null);
   const [hexagonKey, setHexagonKey] = useState("");
   const hexLayer = useRef<MapHexLayerHandle | null>(null);
@@ -269,6 +284,7 @@ export function TerritoryMapWorkspace({
           territories: 0,
           unavailable: true,
           withoutPin: { AM: 0, PM: 0, Pharmacy: 0 },
+          openData: false,
         });
       })
       .finally(() => {
@@ -342,8 +358,8 @@ export function TerritoryMapWorkspace({
   useEffect(() => {
     if (maps) return;
     let cancelled = false;
-    void loadOpenMap()
-      .then(async (api) => {
+    void loadTerritoryMapEngine(browserKey, { preferGoogle })
+      .then(async ({ api }) => {
         if (cancelled) return;
         const core = await importGoogleLibrary(api, "core", { LatLngBounds: api.LatLngBounds });
         const mapsLib = await importGoogleLibrary(api, "maps", { Map: api.Map, Polyline: api.Polyline });
@@ -361,7 +377,25 @@ export function TerritoryMapWorkspace({
     return () => {
       cancelled = true;
     };
-  }, [maps]);
+  }, [browserKey, maps, preferGoogle]);
+
+  // Google can refuse the key AFTER the map has drawn (a referrer it does not allow, billing off) and
+  // then paints its grey "Oops" over the box. Let go of the Google map and draw the free one in its place.
+  useEffect(
+    () =>
+      onGoogleMapsAuthFailure(() => {
+        hexLayer.current?.setMap(null);
+        hexLayer.current = null;
+        editMarker.current?.setMap?.(null);
+        editMarker.current = null;
+        overlays.current = { lines: [], markers: [] };
+        mapInstance.current = null;
+        mapRef.current?.replaceChildren();
+        setPreferGoogle(false);
+        setMaps(null);
+      }),
+    [],
+  );
 
   // ── draw ──────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -433,7 +467,7 @@ export function TerritoryMapWorkspace({
         },
         map,
         position: { lat: brick.lat, lng: brick.lng },
-        title: `${brick.brickName} · ${brick.areaName} · block ${brick.blockCode}\n${brick.confidence.percent}% — ${brick.confidence.label}`,
+        title: `${bidiIsolate(brick.brickName)} · ${bidiIsolate(brick.areaName)} · block ${brick.blockCode}\n${brick.confidence.percent}% — ${brick.confidence.label}`,
       });
       overlays.current.markers.push(marker);
       bounds.extend({ lat: brick.lat, lng: brick.lng });
@@ -443,9 +477,13 @@ export function TerritoryMapWorkspace({
   }, [colourFor, data, maps]);
 
   const hexagonsCurrent = hexagonKey === `${lineCode}|${selectedAreas.join(",")}`;
+  // An open-data choice falls back to AM when those figures could not be read.
+  const hexagonColourBy: HexagonColourBy =
+    hexagonView && !hexagonView.openData && (HEXAGON_OPEN_DATA as readonly string[]).includes(hexagonList) ? "AM" : hexagonList;
+  const hexagonOpenChoice = hexagonColourBy === "Population" || hexagonColourBy === "OpenPharmacies" ? hexagonColourBy : null;
   const hexagonScaleMax = useMemo(
-    () => (hexagonView ? hexagonMax(hexagonView.hexagons, hexagonList) : 0),
-    [hexagonList, hexagonView],
+    () => (hexagonView ? hexagonMax(hexagonView.hexagons, hexagonColourBy) : 0),
+    [hexagonColourBy, hexagonView],
   );
 
   // ── draw the hexagons: one layer for every cell, under the area outlines and the brick pins ──
@@ -457,9 +495,9 @@ export function TerritoryMapWorkspace({
       return;
     }
     const shapes = hexagonView.hexagons.map((hexagon) => ({
-      ...hexagonPaint(hexagonCount(hexagon, hexagonList), hexagonScaleMax, hexagonList),
+      ...hexagonPaint(hexagonValue(hexagon, hexagonColourBy), hexagonScaleMax, hexagonColourBy),
       boundary: hexagon.boundary,
-      html: territoryHexagonPopupHtml(hexagon, hexagonList),
+      html: territoryHexagonPopupHtml(hexagon, hexagonColourBy, hexagonView.openData),
       id: hexagon.cell,
     }));
     if (hexLayer.current) {
@@ -468,7 +506,7 @@ export function TerritoryMapWorkspace({
     } else {
       hexLayer.current = new maps.HexLayer({ hexagons: shapes, map });
     }
-  }, [canSeeHexagons, hexagonList, hexagonScaleMax, hexagonView, hexagonsCurrent, hexagonsOn, maps]);
+  }, [canSeeHexagons, hexagonColourBy, hexagonScaleMax, hexagonView, hexagonsCurrent, hexagonsOn, maps]);
 
   // Let go of the hexagons when the screen goes.
   useEffect(() => {
@@ -522,7 +560,7 @@ export function TerritoryMapWorkspace({
       },
       map: mapInstance.current,
       position: start,
-      title: `${editing.brickName} — drag me`,
+      title: `${bidiIsolate(editing.brickName)} — drag me`,
       zIndex: 9999,
     });
 
@@ -614,7 +652,7 @@ export function TerritoryMapWorkspace({
                         <ul className="mt-1 grid gap-x-4 gap-y-1 border-l pl-3 sm:grid-cols-2 lg:grid-cols-3">
                           {region.areas.map((area) => (
                             <li className="text-muted-foreground text-sm" key={area.areaCode}>
-                              {area.areaName} <span className="text-xs">({area.brickCount} bricks)</span>
+                              <bdi>{area.areaName}</bdi> <span className="text-xs">({area.brickCount} bricks)</span>
                             </li>
                           ))}
                         </ul>
@@ -664,7 +702,7 @@ export function TerritoryMapWorkspace({
               <option value="">Select a region…</option>
               {lineFilters.regions.map((region) => (
                 <option key={region.regionCode} value={region.regionCode}>
-                  {region.regionName} ({region.areaCount} areas)
+                  <bdi>{region.regionName}</bdi> ({region.areaCount} areas)
                 </option>
               ))}
             </select>
@@ -754,22 +792,18 @@ export function TerritoryMapWorkspace({
           <div className="space-y-2 border-b px-3 py-2 text-sm">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">Colour by</span>
-              {MY_MAP_LAYERS.map((list) => {
-                const active = hexagonList === list;
+              {[...MY_MAP_LAYERS, ...(hexagonView?.openData ? HEXAGON_OPEN_DATA : [])].map((by) => {
+                const active = hexagonColourBy === by;
                 return (
                   <button
                     aria-pressed={active}
                     className="border px-3 py-1 text-sm transition"
-                    key={list}
-                    onClick={() => setHexagonList(list)}
-                    style={
-                      active
-                        ? { backgroundColor: MY_MAP_LAYER_COLOUR[list], borderColor: MY_MAP_LAYER_COLOUR[list], color: "#fff" }
-                        : undefined
-                    }
+                    key={by}
+                    onClick={() => setHexagonList(by)}
+                    style={active ? { backgroundColor: HEXAGON_COLOUR[by], borderColor: HEXAGON_COLOUR[by], color: "#fff" } : undefined}
                     type="button"
                   >
-                    {MY_MAP_LAYER_LABEL[list]}
+                    {HEXAGON_COLOUR_BY_LABEL[by]}
                   </button>
                 );
               })}
@@ -783,7 +817,13 @@ export function TerritoryMapWorkspace({
             ) : hexagonView ? (
               <>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="text-muted-foreground">{MY_MAP_LAYER_LABEL[hexagonList]} customers in a hexagon:</span>
+                  <span className="text-muted-foreground">
+                    {hexagonColourBy === "Population"
+                      ? "People in a hexagon:"
+                      : hexagonColourBy === "OpenPharmacies"
+                        ? "Pharmacies on the open map in a hexagon:"
+                        : `${hexagonCustomerWord(hexagonColourBy)} customers in a hexagon:`}
+                  </span>
                   <span className="flex items-center gap-1">
                     <span
                       aria-hidden="true"
@@ -797,14 +837,16 @@ export function TerritoryMapWorkspace({
                       <span
                         aria-hidden="true"
                         className="inline-block size-3"
-                        style={{ backgroundColor: MY_MAP_LAYER_COLOUR[hexagonList], opacity: step.opacity }}
+                        style={{ backgroundColor: HEXAGON_COLOUR[hexagonColourBy], opacity: step.opacity }}
                       />
                       {step.label}
                     </span>
                   ))}
                 </div>
                 <p className="text-muted-foreground">
-                  Each hexagon is about 5 km². Tap one for its AM, PM and pharmacy counts side by side.
+                  Each hexagon is about 5 km². Tap one for its AM, PM and pharmacy counts side by side
+                  {hexagonView.openData ? ", with its population and the pharmacies on the open map on a line of their own." : "."}
+                  {hexagonOpenChoice ? ` ${HEXAGON_OPEN_DATA_SOURCE[hexagonOpenChoice]}` : ""}
                   {myMapPerListText(hexagonView.withoutPin) !== "None"
                     ? ` Not on the map, with no pin yet: ${myMapPerListText(hexagonView.withoutPin)}.`
                     : ""}
@@ -837,9 +879,9 @@ export function TerritoryMapWorkspace({
                       onClick={() => beginEditing(hit)}
                       type="button"
                     >
-                      <span className="font-medium">{hit.brickName}</span>
+                      <bdi className="font-medium">{hit.brickName}</bdi>
                       <span className="text-muted-foreground text-xs">
-                        {hit.areaName} · {hit.regionName} · block {hit.blockCode}
+                        <bdi>{hit.areaName}</bdi> · <bdi>{hit.regionName}</bdi> · block {hit.blockCode}
                         {hit.lat == null ? " · no pin yet" : ""}
                       </span>
                     </button>
@@ -852,9 +894,9 @@ export function TerritoryMapWorkspace({
               <div className="bg-background space-y-2 rounded-xl border p-3 shadow-lg">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-sm font-medium">{editing.brickName}</p>
+                    <p className="text-sm font-medium"><bdi>{editing.brickName}</bdi></p>
                     <p className="text-muted-foreground text-xs">
-                      {editing.areaName} · block {editing.blockCode}
+                      <bdi>{editing.areaName}</bdi> · block {editing.blockCode}
                     </p>
                   </div>
                   <button
@@ -940,7 +982,7 @@ export function TerritoryMapWorkspace({
                   // "Review", not "Fix": the finding rests on pins, and a pin can be a guess.
                   href: canReviewBricks ? brickCorrectionHref(overlap.brickId) : undefined,
                   key: overlap.brickId,
-                  text: `${overlap.brickName} — ${overlap.kmToOwnCentre} km from ${area.areaName}, but ${overlap.kmToOtherCentre} km from ${overlap.nearerAreaName}`,
+                  text: `${bidiIsolate(overlap.brickName)} — ${overlap.kmToOwnCentre} km from ${bidiIsolate(area.areaName)}, but ${overlap.kmToOtherCentre} km from ${bidiIsolate(overlap.nearerAreaName)}`,
                 }))}
               />
             </div>
@@ -959,7 +1001,7 @@ export function TerritoryMapWorkspace({
               <FindingList
                 items={area.orphans.map((orphan) => ({
                   key: orphan.brickId,
-                  text: `${orphan.brickName} — ${orphan.kmFromCentre} km from the area centre`,
+                  text: `${bidiIsolate(orphan.brickName)} — ${orphan.kmFromCentre} km from the area centre`,
                 }))}
               />
             </div>
@@ -971,7 +1013,7 @@ export function TerritoryMapWorkspace({
             const [best, ...runnersUp] = rec.options;
             return (
               <div className="border-t pt-2 text-sm">
-                <p className="font-medium">Best residence for a Medical Rep hired here: {best.brickName}</p>
+                <p className="font-medium">Best residence for a Medical Rep hired here: <bdi>{best.brickName}</bdi></p>
                 <ul className="text-muted-foreground list-disc pl-5">
                   {best.reasons.map((reason) => (
                     <li key={reason}>{reason}</li>
@@ -983,7 +1025,7 @@ export function TerritoryMapWorkspace({
                     <ul className="mt-1 list-disc pl-5">
                       {runnersUp.map((option) => (
                         <li key={option.brickId}>
-                          <span className="font-medium">{option.brickName}</span>:{" "}
+                          <bdi className="font-medium">{option.brickName}</bdi>:{" "}
                           {option.reasons.join(" ")}
                         </li>
                       ))}
@@ -1007,7 +1049,7 @@ export function TerritoryMapWorkspace({
           <ul className="text-muted-foreground grid gap-1 text-sm sm:grid-cols-2">
             {data.unlocated.map((brick) => (
               <li key={brick.brickId}>
-                {brick.brickName} — {brick.areaName}{" "}
+                <bdi>{brick.brickName}</bdi> — <bdi>{brick.areaName}</bdi>{" "}
                 <span className="text-xs">
                   (
                   {brick.reason === "shared-fallback"

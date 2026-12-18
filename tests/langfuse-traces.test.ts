@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
+import { embeddingInputTokens } from "../src/lib/ai/openai-client.ts";
 import { dispatchAiCall, type AiCallRecord, type AiCallSinks, type AiCallState } from "../src/lib/observability/ai-metrics.ts";
 import {
   buildAiCallSpan,
@@ -138,4 +140,69 @@ export function runLangfuseTracesTests() {
   assert.deepEqual(traced, ["success", "error", "error"], "every call is traced, and the failure-row throttle does not thin the traces");
   const metrics = readFileSync("src/lib/observability/ai-metrics.ts", "utf8");
   assert.ok(metrics.includes("traceCall: (record) => sendAiCallTrace(record)"), "the live recorder sends to Langfuse");
+
+  // --- an embedding call carries the tokens it read, or Langfuse prices it at $0 (15 Dec 2026) --------------
+  assert.equal(embeddingInputTokens({ prompt_tokens: 412, total_tokens: 412 }), 412);
+  assert.equal(embeddingInputTokens(undefined), undefined, "no usage reported is left out, never a zero");
+  assert.equal(embeddingInputTokens({ prompt_tokens: Number.NaN }), undefined);
+  assert.equal(embeddingInputTokens({ prompt_tokens: -3 }), undefined);
+  const client = readFileSync("src/lib/ai/openai-client.ts", "utf8");
+  const embeddings = client.slice(client.indexOf("export async function createOpenAiEmbeddings"));
+  const success = embeddings.slice(0, embeddings.indexOf('status: "success"'));
+  assert.ok(
+    success.includes("inputTokens: embeddingInputTokens(response.usage)"),
+    "the embedding success record passes OpenAI's token count to the trace",
+  );
+
+  // --- a script that ends sends its spans first (15 Dec 2026) ---------------------------------------------------
+  // The batch timer never keeps a process alive, so a script that finished inside the wait exited with its spans
+  // still queued: the meaning cut-off measurement made 30 Cloudflare calls and 9 reached Langfuse. Each case runs
+  // a real child process against the real module, with fetch replaced before anything is sent — nothing leaves.
+  const childEnv = {
+    PATH: process.env.PATH,
+    SystemRoot: process.env.SystemRoot,
+    LANGFUSE_SECRET_KEY: "sk-lf-test",
+    LANGFUSE_PROJECT_ID: "proj-test",
+    NODE_ENV: "production" as const,
+    APP_ENV: "script-exit-test",
+  };
+  const runChild = (body: string) => {
+    const code = [
+      'import { writeSync } from "node:fs";',
+      "globalThis.fetch = (url, init) => {",
+      "  const spans = JSON.parse(String(init.body)).resourceSpans[0].scopeSpans[0].spans.length;",
+      "  writeSync(1, `sent ${spans} to ${url}\\n`);",
+      // A real send keeps the process alive until it answers; so does this one.
+      "  return new Promise((done) => setTimeout(() => { writeSync(1, 'answered\\n'); done(new Response(null, { status: 200 })); }, 150));",
+      "};",
+      'const traces = await import("./src/lib/observability/langfuse-traces.ts");',
+      'const record = { component: "cv_meaning_search", provider: "cloudflare", purpose: "cv_meaning_floor_measure", model: "@cf/baai/bge-m3", status: "success", latencyMs: 200 };',
+      body,
+    ].join("\n");
+    const result = spawnSync(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", code], {
+      encoding: "utf8",
+      env: childEnv,
+      timeout: 30_000,
+    });
+    assert.equal(result.status, 0, `the child script failed: ${result.stderr}`);
+    return result.stdout;
+  };
+
+  const naturalEnd = runChild("traces.sendAiCallTrace(record); traces.sendAiCallTrace(record); traces.sendAiCallTrace(record);");
+  assert.match(naturalEnd, /^sent 3 to https:\/\/cloud\.langfuse\.com\//m, "a script that ends on its own sends every queued span before it exits, not 5 seconds later into nothing");
+  assert.match(naturalEnd, /^answered$/m, "and stays alive until Langfuse has answered");
+  assert.equal(naturalEnd.match(/^sent /gm)?.length, 1, "one request for the batch, not one a span");
+
+  const endsItself = runChild("traces.sendAiCallTrace({ ...record, status: 'error', errorCode: 'http_400' }); traces.sendAiCallTrace(record); await traces.flushAiCallTraces(); process.exit(0);");
+  assert.match(endsItself, /^sent 2 to /m, "flushAiCallTraces sends the queue at once, a refused call's span included");
+  assert.match(endsItself, /^answered$/m, "and waits for the answer, so a process.exit straight after it loses nothing");
+
+  const nothingQueued = runChild("await traces.flushAiCallTraces(); process.exit(0);");
+  assert.doesNotMatch(nothingQueued, /sent/, "an empty queue sends nothing");
+
+  // The two scripts that end on a top-level await, which a throw ends without beforeExit, flush in a finally.
+  for (const script of ["scripts/cv-meaning-backfill.ts", "scripts/recruitment-reread-legacy-schema-cvs.ts"]) {
+    const scriptSource = readFileSync(script, "utf8");
+    assert.match(scriptSource, /\} finally \{\s*await flushAiCallTraces\(\);\s*\}\s*$/, `${script} sends its traces before it ends, a crash included`);
+  }
 }

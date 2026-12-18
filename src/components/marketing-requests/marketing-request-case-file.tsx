@@ -17,6 +17,7 @@ import {
 } from "@/lib/marketing-requests/admin-override-note";
 import { humanizeCode } from "@/lib/format/code-label";
 import { requestStatusLabel } from "@/lib/approvals-hub/request-status-label";
+import { customerPhotoLabel } from "@/lib/marketing-requests/crm-doctor-proof";
 import { cairoDateTime, plainDate } from "@/lib/marketing-requests/request-report-columns";
 import type { MarketingRequestStatus } from "@/lib/marketing-requests/types";
 import { MarketingCaseFileGoDeeper } from "@/components/marketing-requests/marketing-case-file-go-deeper";
@@ -587,13 +588,13 @@ function Customer({ customer, canSeePii }: { customer: MarketingCaseFileCustomer
               photo.url ? (
                 <figure className="mt-2 border border-emerald-200 bg-white">
                   <ZoomablePhoto
-                    alt={`Live capture of ${customer.name ?? "the customer"} premises`}
-                    caption={`Live capture · ${customer.name ?? "the customer"}`}
+                    alt={`${customerPhotoLabel(photo.fileName)} of ${customer.name ?? "the customer"} premises`}
+                    caption={`${customerPhotoLabel(photo.fileName)} · ${customer.name ?? "the customer"}`}
                     className="h-64 w-full bg-slate-50 object-contain"
                     src={photo.url}
                   />
                   <figcaption className="border-t border-emerald-200 px-3 py-1.5 text-phx-xs font-semibold text-emerald-700">
-                    Live capture on file
+                    {customerPhotoLabel(photo.fileName)} on file
                     {photo.capturedAt ? ` · ${cairoDateTime(photo.capturedAt) ?? ""}` : ""}
                   </figcaption>
                 </figure>

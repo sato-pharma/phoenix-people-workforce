@@ -16,6 +16,9 @@
 //                 The screen's merge asks "are you sure?" in a browser OK box, which the app's browser
 //                 pane closes unanswered, so the press never reached the server (26 Nov 2026). The owner's
 //                 word in chat is the decision; this sends it through the same function and its refusals.
+//   finish-crm-proof completeCustomersFromCrmProof (the hourly marketing-list-check pass runs the same one)
+//                 Completes a customer waiting on "Not Usable Yet" from his doctor's Phoenix CRM validation, as
+//                 the customer's owner. First used 15 Dec 2026 for two of Mohamed Saad's customers.
 //   remove-customer-pharmacy removePharmacyFromMarketingCustomer (the Customer Check page's "Remove")
 //                 Switches one pharmacy off one customer, with the reason in the link's notes and the audit.
 //                 First used for the customers holding one pharmacy twice through two venue copies.
@@ -94,6 +97,15 @@
 //                 employee), then a PATCH of manager_hr_id alone, carrying x-phoenix-actor-* so
 //                 employee_change_log names B-10 — the one job here whose history row is NOT unattributed.
 //                 Leave and excuse requests still waiting on the OLD manager are listed, never moved.
+//   record-resignation resignEmployeeAndOpenVacancy   (POST /api/employees/<hrId>/resign, Employee Master's
+//                 Resign; owner, 17 Dec 2026: "I marked Ebtissam as resignation and she is showing in the
+//                 organogram" — the save had been refused by her own cancelled resignation's vacancy code).
+//                 It stays submitted: review, approve and complete are his own presses. No notice is sent.
+//   part-time     setEmployeeWorkHalf({ hrId, workHalf }, owner as actor)   (owner, 17 Dec 2026: "MOHAMED GAMAL
+//                 GIZA CNS REP IS PART TIMER LIKE AHMED FARAG PART TIME PM ONLY", then "save the part-time change
+//                 as an owner job"). No screen edits work_half. A PATCH of contract_type and work_half together,
+//                 named to employee_change_log like change-manager. Half-day deductions already raised for the
+//                 half the contract leaves out are listed, never decided.
 //
 // WHO IT ACTS AS. B-10, the owner, built the way a real signed-in request is: his live
 // app_auth_users row (active, not a test account, role read strictly), his employee lifecycle gate,
@@ -114,6 +126,13 @@
 //                 A building approved, and a building declared to have no timetable (a screen marker that
 //                 validates nobody). First used 14 Dec 2026 for Mohamed Salah's مستشفى مكه التخصصي, on the
 //                 owner's "No-timetable exception" (Phoenix Support PS-1007).
+//   move-crm-place movePlace                         (the place-move screen's "coordinates from a map")
+//                 A customer's one active place moved to a map point, with the reason. First used 17 Dec 2026
+//                 for Ahmed Farag's Dr Ismail El-Wakil: pinned in Basyoun, his clinic is in El-Delgamoun.
+//   remove-crm-pharmacy administerCustomerPotential (the potential section's Super Admin "Remove" on a linked
+//                 pharmacy, POST /api/phoenix-crm/list/potential/administer). First used 17 Dec 2026 for Rania Alaa
+//                 (CNS Kafr El-Sheikh): five Desouk pharmacies she typed by hand as "direct order" on 16 Dec,
+//                 before the picker offered the Ibn Sina and Pharma Overseas shops. The proof is her own picker.
 //   support-reply replyToSupportTicket   (POST /api/admin/support-bot/reply, the desk's Send)
 //                 The owner's reply on a ticket handed to him, behind the desk's own gate (supportChatDesk). The
 //                 dry run never calls the sender (the fence holds database writes, not a Telegram send); --apply
@@ -158,6 +177,10 @@
 //                 negative"). Refused when the step already shows another figure for her. First used
 //                 9 Dec 2026 for a Medical Rep's November sick leave (15 days at 25% of base), on the
 //                 owner's "implement this calculation for her".
+//   make-film / film-file  phoenix_make_film · phoenix_film_status (the ChatGPT connector's own film tools)
+//                 Orders a narrated film from a script file, and says where the newest one stands or saves
+//                 the finished MP4. The film server renders it as the owner. First used 15 Dec 2026 on his
+//                 "make the Phoenix at a glance film in Egyptian Arabic".
 //
 // 🔴 A DRY RUN UNLESS `--apply` IS ON THE COMMAND LINE. The dry run is the app's own test-account fence
 // (scripts/lib/owner-ops-fence.ts): the job runs fully, every write it tries is listed and answered
@@ -455,6 +478,19 @@ async function runMergeCustomers(plan: Extract<OwnerOpsPlan, { job: "merge-custo
     process.exitCode = 3;
   }
   return { employees: [], focus: {}, proofDone: true };
+}
+
+/** Every waiting customer named, completed by its owner's own save; the rows are read back as the proof. */
+async function runFinishCrmProof(plan: Extract<OwnerOpsPlan, { job: "finish-crm-proof" }>) {
+  const { completeCustomersFromCrmProof } = await import("@/lib/marketing-requests/crm-doctor-completion");
+  const outcomes = await completeCustomersFromCrmProof({ customerCodes: plan.customerCodes });
+  for (const code of plan.customerCodes) {
+    const outcome = outcomes.find((row) => row.customerCode === code);
+    const said = outcome ? `${outcome.displayName} (owner ${outcome.ownerHrId}): ${outcome.result}${outcome.reason ? ` — ${outcome.reason}` : ""}` : "not ready: already has a photo, no Phoenix CRM doctor, rejected, or a second copy";
+    console.log(`  ${code}  ${said}`);
+  }
+  if (outcomes.filter((row) => row.result === "completed").length !== plan.customerCodes.length) process.exitCode = 3;
+  return { employees: [...new Set(outcomes.map((row) => row.ownerHrId))], focus: { doctorNames: outcomes.map((row) => row.displayName) } };
 }
 
 type CustomerLinkRow = { active: boolean; distributor_code_id: string | null; id: string; pharmacy_id: string; validation_status: string };
@@ -1685,6 +1721,165 @@ async function runRenameCrmCustomer(plan: Extract<OwnerOpsPlan, { job: "rename-c
   return { employees: [] as string[], focus: {}, proofDone: true };
 }
 
+/** A customer and his active places, as the database holds them. */
+async function crmMoveRows(customerId: string) {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const supabase = getSupabaseAdmin();
+  const customer = await supabase.from("phoenix_crm_customers").select("id, name, seat_id, status, list_type, is_test").eq("id", customerId).maybeSingle();
+  if (customer.error) throw customer.error;
+  const places = await supabase
+    .from("phoenix_crm_places")
+    .select("id, lat, lon, address, brick_name, area_name, point_source, shared_place_id, moved_at, moved_by_hr_id, move_reason")
+    .eq("customer_id", customerId)
+    .eq("status", "active");
+  if (places.error) throw places.error;
+  return { customer: customer.data as Record<string, unknown> | null, places: (places.data ?? []) as Array<Record<string, unknown>> };
+}
+
+function describeCrmMove(read: Awaited<ReturnType<typeof crmMoveRows>>): string {
+  const row = read.customer;
+  if (!row) return "  no such customer";
+  return [
+    `  customer  ${String(row.name)} · ${String(row.list_type)} · ${String(row.seat_id)} · ${String(row.status)}`,
+    ...read.places.map((place) =>
+      `  place     ${String(place.id)} · ${String(place.lat)}, ${String(place.lon)} · ${String(place.brick_name ?? "no brick")} · ${String(place.area_name ?? "no area")} · ${String(place.point_source)}\n            ${String(place.address ?? "no address")}${place.moved_at ? `\n            moved ${String(place.moved_at)} by ${String(place.moved_by_hr_id)}: ${String(place.move_reason)}` : ""}`,
+    ),
+  ].join("\n");
+}
+
+/**
+ * A validated place moved to a point from a map, through the place-move screen's own movePlace. The runner writes
+ * no row itself. 🔴 A dry run's fenced call never reaches the database, so the place is found and the new point's
+ * brick and area are read here first, and movePlace runs on --apply alone.
+ */
+async function runMoveCrmPlace(plan: Extract<OwnerOpsPlan, { job: "move-crm-place" }>, owner: AccessContext) {
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "phoenix_crm", "approve");
+  const { resolvePhoenixCrmViewer } = await import("@/lib/phoenix-crm/server/access");
+  const viewer = await resolvePhoenixCrmViewer(owner);
+  const { distanceMeters, isUsableFix } = await import("@/lib/phoenix-crm/geo");
+  const { seatAreaCodes } = await import("@/lib/phoenix-crm/server/trusted-point");
+  const { resolvePlaceLocation } = await import("@/lib/phoenix-crm/server/place-location");
+
+  const before = await crmMoveRows(plan.customerId);
+  console.log(`Before:\n${describeCrmMove(before)}`);
+  if (!before.customer) throw new Error(`no customer ${plan.customerId}`);
+  if (before.customer.is_test) throw new Error("this is a test customer");
+  if (before.places.length !== 1) throw new Error(`${String(before.customer.name)} has ${before.places.length} active places — this job moves a customer's one place`);
+  const place = before.places[0]!;
+  if (place.shared_place_id) throw new Error("he is seated in a building — the building's point is his, so move the building or seat him elsewhere");
+  if (!isUsableFix(plan.latitude, plan.longitude)) throw new Error(`${plan.latitude}, ${plan.longitude} is not a point inside Egypt`);
+
+  const seatId = String(before.customer.seat_id);
+  const point = { lat: plan.latitude, lon: plan.longitude, accuracyMeters: null };
+  const areaCodes = await seatAreaCodes(seatId);
+  const location = await resolvePlaceLocation(point, { areaCodes });
+  console.log(`\nNew point: ${point.lat}, ${point.lon} — ${distanceMeters({ lat: Number(place.lat), lon: Number(place.lon) }, point)} m from the saved one\n${JSON.stringify(location, null, 1)}`);
+
+  if (plan.apply) {
+    const { movePlace } = await import("@/lib/phoenix-crm/server/place-move");
+    const moved = await movePlace(viewer, { seatId, placeId: String(place.id), target: "coordinates", lat: point.lat, lon: point.lon, reason: plan.reason });
+    console.log(`\nThe app moved the place: ${moved.placeId} at ${moved.movedAt}`);
+  } else {
+    console.log(`\nWould move the place there (movePlace), reason: ${plan.reason}`);
+  }
+
+  try {
+    const after = await crmMoveRows(plan.customerId);
+    console.log(`\nPROOF — as the database holds it now${plan.apply ? "" : " (the dry run changed nothing)"}:\n${describeCrmMove(after)}`);
+    if (plan.apply && (Number(after.places[0]?.lat) !== point.lat || Number(after.places[0]?.lon) !== point.lon)) {
+      console.error("\nPROOF FAILED — the place is not at the new point");
+      process.exitCode = 3;
+    }
+  } catch (error) {
+    console.error(`\nPROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
+type CrmLinkRow = Record<string, unknown>;
+
+/** The link, its doctor and who linked it — read again for the proof. */
+async function crmPharmacyLinkRows(linkId: string): Promise<{ link: CrmLinkRow | null; customer: CrmLinkRow | null }> {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const supabase = getSupabaseAdmin();
+  const link = await supabase
+    .from("phoenix_crm_customer_pharmacy_links")
+    .select("id, customer_id, seat_id, is_test, origin, source_kind, pharmacy_key, pharmacy_name, direct_order, direct_order_pharmacy_id, sato_code, pharma_overseas_code, ibn_sina_code, linked_by_hr_id, linked_at, removed_at, removed_by_hr_id")
+    .eq("id", linkId)
+    .maybeSingle();
+  if (link.error) throw link.error;
+  if (!link.data) return { link: null, customer: null };
+  const customer = await supabase.from("phoenix_crm_customers").select("id, name, list_type, status, seat_id").eq("id", String((link.data as CrmLinkRow).customer_id)).maybeSingle();
+  if (customer.error) throw customer.error;
+  return { link: link.data as CrmLinkRow, customer: (customer.data as CrmLinkRow | null) ?? null };
+}
+
+function describeCrmPharmacyLink(rows: { link: CrmLinkRow | null; customer: CrmLinkRow | null }): string {
+  const { link, customer } = rows;
+  if (!link) return "  (no such link)";
+  const codes = [link.sato_code ? `Sato ${String(link.sato_code)}` : null, link.pharma_overseas_code ? `PS ${String(link.pharma_overseas_code)}` : null, link.ibn_sina_code ? `IS ${String(link.ibn_sina_code)}` : null].filter(Boolean);
+  return [
+    `  doctor    ${String(customer?.name ?? "?")} (${String(customer?.list_type ?? "?")}, ${String(customer?.status ?? "?")}) on ${String(link.seat_id)}`,
+    `  pharmacy  ${String(link.pharmacy_name)} — ${String(link.origin)}${link.direct_order === true ? ", marked direct order" : ""}, ${codes.length ? codes.join(", ") : "no code"}`,
+    `  linked    by ${String(link.linked_by_hr_id)} at ${String(link.linked_at)}`,
+    `  removed   ${link.removed_at ? `by ${String(link.removed_by_hr_id)} at ${String(link.removed_at)}` : "no — still linked"}`,
+  ].join("\n");
+}
+
+/**
+ * A pharmacy linked to a PM doctor, removed through the potential section's own administerCustomerPotential (the
+ * administer route's gate first): the link is stamped removed_at, never deleted. The runner writes no row itself.
+ * The proof is the doctor's pharmacy section opened AS THE REP WHO LINKED IT (loadCustomerPotential, the same read
+ * as GET /api/phoenix-crm/list/potential) — what is still linked and what the picker now offers him.
+ */
+async function runRemoveCrmPharmacy(plan: Extract<OwnerOpsPlan, { job: "remove-crm-pharmacy" }>, owner: AccessContext) {
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "phoenix_crm", "approve");
+  const { resolvePhoenixCrmViewer } = await import("@/lib/phoenix-crm/server/access");
+  const viewer = await resolvePhoenixCrmViewer(owner);
+  const { administerCustomerPotential, loadCustomerPotential } = await import("@/lib/phoenix-crm/server/customer-potential");
+
+  const before = await crmPharmacyLinkRows(plan.linkId);
+  console.log(`Before:\n${describeCrmPharmacyLink(before)}`);
+  if (!before.link || !before.customer) throw new Error(`--link ${plan.linkId}: no such pharmacy link`);
+  if (before.link.is_test === true) throw new Error("this is a test link — the test rows have their own clearer");
+  // A removed link is never removed twice; its dry run is the proof read alone (the doctor's picker as it stands).
+  if (before.link.removed_at && plan.apply) throw new Error("this pharmacy is already removed from the doctor");
+
+  const seatId = String(before.link.seat_id);
+  const customerId = String(before.link.customer_id);
+  if (before.link.removed_at) {
+    console.log("\nAlready removed — nothing to do; the proof below is the doctor's picker as it stands");
+  } else if (plan.apply) {
+    const done = await administerCustomerPotential(viewer, { seatId, test: false, customerId, action: "remove_pharmacy", linkId: plan.linkId });
+    console.log(`\nThe app ${done.done} the pharmacy from the doctor`);
+  } else {
+    console.log("\nWould remove the pharmacy from the doctor (administerCustomerPotential, remove_pharmacy)");
+  }
+
+  try {
+    const after = await crmPharmacyLinkRows(plan.linkId);
+    console.log(`\nPROOF — as the database holds it now${plan.apply ? "" : " (the dry run changed nothing)"}:\n${describeCrmPharmacyLink(after)}`);
+    if (plan.apply && !after.link?.removed_at) {
+      console.error("\nPROOF FAILED — the link is still active");
+      process.exitCode = 3;
+    }
+    const rep = await liveAccessContext(String(before.link.linked_by_hr_id));
+    const repViewer = await resolvePhoenixCrmViewer(rep.access);
+    const view = await loadCustomerPotential(repViewer, { seatId, test: "0", customerId });
+    console.log(`\nThe doctor's pharmacies, opened as ${rep.label}:`);
+    console.log(`  linked (${view.pharmacies.length}): ${view.pharmacies.map((entry) => `${entry.name}${entry.directOrder ? " [direct order]" : ""}${entry.waitingForSatoCode ? " — waiting for a Sato code" : ""}`).join(" · ") || "none"}`);
+    console.log(`  room for ${view.slotsLeft} more; the picker offers ${view.can.link ? view.recommended.length : 0}:`);
+    for (const entry of view.can.link ? view.recommended : []) console.log(`    ${entry.name} — ${entry.distanceMeters} m${entry.aboutDistance ? " (about)" : ""} — ${entry.sourceText}${entry.satoCode ? `, Sato ${entry.satoCode}` : ""}`);
+  } catch (error) {
+    console.error(`\nPROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
 /**
  * "Refuse" on a held full name, through the same decideHeldFullName (the route's gate first): the doctor keeps the
  * name he has and the held one is dropped; the database stamps what was refused and when. The runner writes no row
@@ -2125,6 +2320,189 @@ async function runChangeManager(plan: Extract<OwnerOpsPlan, { job: "change-manag
   return { employees: [], focus: {}, proofDone: true };
 }
 
+/** The employee, the newest resignation and the seat spans, as the database holds them. */
+async function resignationFacts(hrId: string) {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const { hrIdLookupKeys } = await import("@/lib/hr-id");
+  const supabase = getSupabaseAdmin();
+  const keys = hrIdLookupKeys(hrId);
+  const employee = await supabase
+    .from("employees")
+    .select("hr_id, employment_status, last_working_date, organogram_visible, payroll_eligible")
+    .in("hr_id", keys)
+    .maybeSingle();
+  if (employee.error) throw employee.error;
+  if (!employee.data) throw new Error(`${hrId} is not an employee`);
+  const resignation = await supabase
+    .from("employee_resignations")
+    .select("id, status, last_working_date, vacancy_id")
+    .in("employee_hr_id", keys)
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (resignation.error) throw resignation.error;
+  return {
+    employee: employee.data as { hr_id: string; employment_status: string | null; last_working_date: string | null; organogram_visible: boolean | null; payroll_eligible: boolean | null },
+    resignation: ((resignation.data ?? []) as Array<{ id: string; status: string | null; last_working_date: string | null; vacancy_id: number | null }>)[0] ?? null,
+  };
+}
+
+async function runRecordResignation(plan: Extract<OwnerOpsPlan, { job: "record-resignation" }>, owner: AccessContext) {
+  // The three gates of POST /api/employees/<hrId>/resign, in its order.
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "employees", "update");
+  await assertPermission(owner, "resignations", "create");
+  await assertPermission(owner, "vacancies", "create");
+  const { hrIdForStorage } = await import("@/lib/hr-id");
+  const { namesByHrId } = await import("@/lib/employees/names-by-hr-id");
+  const before = await resignationFacts(plan.hrId);
+  const name = (await namesByHrId([before.employee.hr_id])).get(before.employee.hr_id) ?? before.employee.hr_id;
+  console.log(`Employee: ${name} (${before.employee.hr_id}) — ${before.employee.employment_status ?? "no status"}`);
+  console.log(`  newest resignation on file: ${before.resignation ? `${before.resignation.status} · last day ${before.resignation.last_working_date}` : "none"}`);
+  if (String(before.employee.employment_status ?? "").toLowerCase() !== "active") {
+    throw new Error(`${name} is ${before.employee.employment_status ?? "without a status"}, not active — nothing to record`);
+  }
+
+  const { resignEmployeeAndOpenVacancy } = await import("@/lib/resignations/service");
+  const actor = hrIdForStorage(owner.hrId) ?? OWNER_LOGIN_ID;
+  const resignation = {
+    employeeHrId: before.employee.hr_id,
+    effectiveDate: plan.lastWorkingDate,
+    employeeStatus: "resigned",
+    lastWorkingDate: plan.lastWorkingDate,
+    submittedDate: plan.lastWorkingDate,
+  };
+  const result = await resignEmployeeAndOpenVacancy(before.employee.hr_id, resignation, actor, owner, { suppressWorkflowNotification: true });
+  if (plan.apply) {
+    // The route seals every recorded resignation the same way; stampRecord never throws.
+    const { stampRecord } = await import("@/lib/documents/trusted-timestamp");
+    await stampRecord({ record: { employeeHrId: before.employee.hr_id, recordedBy: actor, resignation }, subjectId: before.employee.hr_id, subjectType: "resignation" });
+  }
+  console.log(`\nThe app ${plan.apply ? "recorded" : "would record"} it: last day ${plan.lastWorkingDate}, vacancy ${result.vacancyCode}, submitted — no notice sent`);
+
+  try {
+    const after = await resignationFacts(plan.hrId);
+    console.log(`\nPROOF — as the database holds it now${plan.apply ? "" : " (the dry run changed nothing)"}`);
+    console.log(`  employee: ${JSON.stringify(after.employee)}`);
+    console.log(`  resignation: ${JSON.stringify(after.resignation)}`);
+    const landed = after.employee.employment_status === "resigned" && after.employee.organogram_visible === false
+      && after.resignation?.status === "submitted" && after.resignation.last_working_date === plan.lastWorkingDate;
+    if (plan.apply && !landed) {
+      console.error("\nPROOF DOES NOT MATCH — read the rows above; do not re-run.");
+      process.exitCode = 3;
+    }
+  } catch (error) {
+    console.error(`\nPROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [], focus: {}, proofDone: true };
+}
+
+type WorkHalfEmployee = { hr_id: string; contract_type: string | null; work_half: string | null; employment_status: string | null };
+
+async function workHalfEmployee(hrId: string): Promise<WorkHalfEmployee> {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const { hrIdLookupKeys } = await import("@/lib/hr-id");
+  const { data, error } = await getSupabaseAdmin()
+    .from("employees")
+    .select("hr_id, contract_type, work_half, employment_status")
+    .in("hr_id", hrIdLookupKeys(hrId));
+  if (error) throw new Error(`the employee could not be read: ${error.message}`);
+  const rows = (data ?? []) as WorkHalfEmployee[];
+  if (rows.length !== 1) throw new Error(rows.length === 0 ? `${hrId}: no such employee` : `${hrId}: ${rows.length} employee rows answer to this HR id`);
+  return rows[0]!;
+}
+
+/** Live half-day deductions raised for a missing half the new contract does not cover. Deciding them is the owner's. */
+async function deductionsForHalfNotOwed(employeeHrId: string, workHalf: WorkHalfPlan["workHalf"]): Promise<string[]> {
+  const { halfOutsideContract } = await import("@/lib/deductions/half-day-rule");
+  const notOwed = halfOutsideContract(workHalf);
+  if (!notOwed) return [];
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const { hrIdLookupKeys } = await import("@/lib/hr-id");
+  const { data, error } = await getSupabaseAdmin()
+    .from("deductions_candidates")
+    .select("month_key, dates, evidence, locked_at")
+    .in("employee_hr_id", hrIdLookupKeys(employeeHrId))
+    .eq("source_system", "crm_half_day")
+    .is("superseded_at", null)
+    .order("month_key", { ascending: true });
+  if (error) throw new Error(`the deductions could not be read: ${error.message}`);
+  return ((data ?? []) as Array<{ month_key: string; dates: unknown; evidence: unknown; locked_at: string | null }>)
+    .filter((row) => (row.evidence as { missingHalf?: unknown } | null)?.missingHalf === notOwed)
+    .map((row) => `${Array.isArray(row.dates) ? row.dates.map(String).join(", ") : "no day"} · missing ${notOwed} · payroll month ${row.month_key}${row.locked_at ? " · locked" : ""}`)
+    .sort();
+}
+
+type WorkHalfPlan = Extract<OwnerOpsPlan, { job: "part-time" }>;
+
+async function runPartTime(plan: WorkHalfPlan, owner: AccessContext) {
+  // The gates of the Employee Master's own save (POST /api/employees): the permission, then the edit scope.
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "employees", "update");
+  const { assertCanEditEmployeeRecord } = await import("@/lib/employees/edit-scope");
+  await assertCanEditEmployeeRecord(owner, plan.hrId);
+  const { employeeWorkHalfColumns, setEmployeeWorkHalf } = await import("@/lib/employees/employee-directory");
+  const { canonicalHrIdKey, hrIdForStorage, hrIdLookupKeys } = await import("@/lib/hr-id");
+  const { namesByHrId } = await import("@/lib/employees/names-by-hr-id");
+
+  const before = await workHalfEmployee(plan.hrId);
+  const wanted = employeeWorkHalfColumns(plan.workHalf);
+  const pattern = (row: { contract_type: string | null; work_half: string | null }) => `${row.contract_type ?? "no contract type"} · ${row.work_half ?? "no half"}`;
+  const name = (await namesByHrId([before.hr_id])).get(before.hr_id) ?? "no name on file";
+  console.log(`Employee: ${name} (${hrIdForStorage(before.hr_id)}) — ${before.employment_status ?? "no status"}`);
+  console.log(`  works now: ${pattern(before)}`);
+  console.log(`  ${plan.apply ? "changing to" : "would change to"}: ${pattern(wanted)}`);
+  if (before.contract_type === wanted.contract_type && before.work_half === wanted.work_half) {
+    throw new Error(`${name} is already ${pattern(wanted)} — nothing to change`);
+  }
+
+  const raised = await deductionsForHalfNotOwed(before.hr_id, plan.workHalf);
+  const actor = { actorLoginId: owner.loginId ?? null, actorHrId: hrIdForStorage(owner.hrId) };
+  await setEmployeeWorkHalf({ hrId: before.hr_id, workHalf: plan.workHalf }, actor);
+  console.log(`\nThe app ${plan.apply ? "wrote" : "would write"} ${pattern(wanted)}, as ${actor.actorHrId ?? actor.actorLoginId ?? "nobody"}`);
+  console.log(`\nDeductions already raised for the half this contract leaves out — left for the owner to decide: ${raised.length}`);
+  for (const line of raised) console.log(`  ${line}`);
+
+  try {
+    const after = await workHalfEmployee(plan.hrId);
+    const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+    const log = await getSupabaseAdmin()
+      .from("employee_change_log")
+      .select("changed_at, actor_hr_id, actor_login_id, changed_fields, old_values, new_values")
+      .in("employee_hr_id", hrIdLookupKeys(before.hr_id))
+      .order("changed_at", { ascending: false })
+      .limit(1);
+    if (log.error) throw new Error(`employee_change_log could not be read: ${log.error.message}`);
+    const newest = ((log.data ?? []) as Array<{ changed_at: string; actor_hr_id: string | null; actor_login_id: string | null; changed_fields: unknown; old_values: Record<string, unknown> | null; new_values: Record<string, unknown> | null }>)[0];
+    const fields = Array.isArray(newest?.changed_fields) ? newest.changed_fields.map(String) : [];
+    console.log(`\nPROOF — the employee as the database holds them now${plan.apply ? "" : " (the dry run changed nothing)"}`);
+    console.log(`  ${pattern(after)}`);
+    if (!newest) {
+      console.log("  employee_change_log: no row for this employee");
+    } else {
+      console.log(`  newest employee_change_log row: ${newest.changed_at} · actor ${newest.actor_hr_id ?? newest.actor_login_id ?? "unattributed"} · changed_fields: ${fields.join(", ") || "none"}`);
+      console.log(`    work_half ${String(newest.old_values?.work_half ?? "—")} -> ${String(newest.new_values?.work_half ?? "—")} · contract_type ${String(newest.old_values?.contract_type ?? "—")} -> ${String(newest.new_values?.contract_type ?? "—")}`);
+    }
+    if (plan.apply) {
+      const landed = after.contract_type === wanted.contract_type && after.work_half === wanted.work_half;
+      // Only a column that really moved is in the history row: a half can change under the same contract type.
+      const moved = (["contract_type", "work_half"] as const).filter((column) => before[column] !== wanted[column]);
+      const logged = Boolean(newest)
+        && canonicalHrIdKey(newest!.actor_hr_id ?? "") === canonicalHrIdKey(actor.actorHrId)
+        && moved.every((column) => fields.includes(column) && newest!.new_values?.[column] === wanted[column]);
+      if (!landed || !logged) {
+        // Written already, so never exit 1 ("refused"): 3 says look, do not re-run.
+        console.error(`\nPROOF DOES NOT MATCH — ${landed ? "" : "the row does not hold the new working pattern; "}${logged ? "" : "the newest history row is not this change under the owner"}`);
+        process.exitCode = 3;
+      }
+    }
+  } catch (error) {
+    console.error(`\nPROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [], focus: {}, proofDone: true };
+}
+
 /** The live hand-pushed rows of these people on that day, as the proof read lists them. */
 async function livePushedDays(hrIds: string[], date: string): Promise<string[]> {
   const { getSupabaseAdmin } = await import("@/lib/supabase/server");
@@ -2428,6 +2806,40 @@ async function runHiringFacts(plan: Extract<OwnerOpsPlan, { job: "hiring-facts" 
   return { employees: [], focus: {}, proofDone: true };
 }
 
+/** Orders a film through the connector's own tool, so its page checks and its three-films limit apply. */
+async function runMakeFilm(plan: Extract<OwnerOpsPlan, { job: "make-film" }>, owner: AccessContext) {
+  const { z } = await import("zod");
+  const { filmScriptShape } = await import("@/lib/chatgpt-connector/films/script");
+  const { makeFilmTool } = await import("@/lib/chatgpt-connector/tools/films");
+  const parsed = z.object(filmScriptShape).strict().safeParse(JSON.parse(fs.readFileSync(plan.bodyPath, "utf8")));
+  if (!parsed.success) fail(`--body: ${parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ")}`, 2);
+  const answer = await makeFilmTool.run(owner, parsed.data);
+  console.log(`\n${answer.summary}`);
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
+/** Where the owner's newest film stands, and the finished MP4 on this computer when a file is named. */
+async function runFilmFile(plan: Extract<OwnerOpsPlan, { job: "film-file" }>, owner: AccessContext) {
+  const { filmStatusTool } = await import("@/lib/chatgpt-connector/tools/films");
+  const answer = await filmStatusTool.run(owner, {});
+  console.log(`\n${answer.summary}`);
+  if (!plan.outPath) return { employees: [] as string[], focus: {}, proofDone: true };
+  const { readFilmJob } = await import("@/lib/chatgpt-connector/films/jobs");
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const job = await readFilmJob(owner, undefined);
+  if (job?.status !== "done" || !job.file_id) fail("the newest film is not finished, so there is no file to save", 1);
+  const supabase = getSupabaseAdmin();
+  const { JOB_EXPORTS_BUCKET } = await import("@/lib/background-jobs/service");
+  const file = await supabase.from("connector_files").select("storage_path").eq("id", job.file_id).single();
+  if (file.error) throw file.error;
+  const body = await supabase.storage.from(JOB_EXPORTS_BUCKET).download(String(file.data.storage_path));
+  if (body.error) throw body.error;
+  // "wx": a film already on the disk is never overwritten.
+  fs.writeFileSync(plan.outPath, Buffer.from(await body.data.arrayBuffer()), { flag: "wx" });
+  console.log(`Saved: ${plan.outPath}`);
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
 async function main() {
   const argv = process.argv.slice(2);
   if (argv.includes("--help") || argv.includes("-h")) {
@@ -2466,6 +2878,7 @@ async function main() {
     if (plan.job === "link-doctor") outcome = await runLinkDoctor(plan, owner.access);
     else if (plan.job === "merge-venues") outcome = await runMergeVenues(plan, owner.access);
     else if (plan.job === "merge-customers") outcome = await runMergeCustomers(plan, owner.access);
+    else if (plan.job === "finish-crm-proof") outcome = await runFinishCrmProof(plan);
     else if (plan.job === "remove-customer-pharmacy") outcome = await runRemoveCustomerPharmacy(plan, owner.access);
     else if (plan.job === "load-crm-list") outcome = await runLoadCrmList(plan, owner.access);
     else if (plan.job === "seat-in-building") outcome = await runSeatInBuilding(plan, owner.access);
@@ -2482,7 +2895,11 @@ async function main() {
     else if (plan.job === "reject-expense") outcome = await runRejectExpense(plan, owner.access);
     else if (plan.job === "remove-pushed-day") outcome = await runRemovePushedDay(plan, owner.access);
     else if (plan.job === "payroll-deduction") outcome = await runPayrollDeduction(plan, owner.access);
+    else if (plan.job === "make-film") outcome = await runMakeFilm(plan, owner.access);
+    else if (plan.job === "film-file") outcome = await runFilmFile(plan, owner.access);
     else if (plan.job === "change-manager") outcome = await runChangeManager(plan, owner.access);
+    else if (plan.job === "record-resignation") outcome = await runRecordResignation(plan, owner.access);
+    else if (plan.job === "part-time") outcome = await runPartTime(plan, owner.access);
     else if (plan.job === "file-hiring-documents") outcome = await runFileHiringDocuments(plan, owner.access);
     else if (plan.job === "hiring-facts") outcome = await runHiringFacts(plan, owner.access);
     else if (plan.job === "restore-crm-validation") outcome = await runRestoreCrmValidation(plan, owner.access);
@@ -2497,6 +2914,8 @@ async function main() {
     else if (plan.job === "crm-photo-watch") outcome = await runCrmPhotoWatch(plan, owner.access);
     else if (plan.job === "crm-photo-apply") outcome = await runCrmPhotoApply(plan, owner.access);
     else if (plan.job === "rename-crm-customer") outcome = await runRenameCrmCustomer(plan, owner.access);
+    else if (plan.job === "move-crm-place") outcome = await runMoveCrmPlace(plan, owner.access);
+    else if (plan.job === "remove-crm-pharmacy") outcome = await runRemoveCrmPharmacy(plan, owner.access);
     else if (plan.job === "replace-venue-codes") outcome = await runReplaceVenueCodes(plan, owner.access);
     else outcome = await runPinPharmacy(plan, owner.access);
   } catch (error) {

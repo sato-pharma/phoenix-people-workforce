@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { adminPanelDepthClassName } from "@/components/admin/admin-design-tokens";
 import { VerdictBadge } from "@/components/customer-360/hub-list";
+import { PlaceEmbedMap } from "@/components/maps/place-embed-map";
 import { hubLineLabel, LINKED_PHARMACY_SOURCE_LABELS, type HubVisitRow } from "@/lib/customer-360/hub";
 import type { HubView } from "@/lib/customer-360/report";
 import { encodeCustomerSubjectId } from "@/lib/customer-360/subject";
@@ -87,6 +88,7 @@ export function HubDetail({
             </a>
           ) : null}
         </p>
+        <PlaceEmbedMap label={hub.name} lat={place?.lat} lon={place?.lon} />
         <p className="mt-1 break-words text-xs font-semibold text-slate-500">
           {[place?.brickName ? `Brick ${place.brickName}` : null, place?.areaName, place?.regionName].filter(Boolean).join(" · ") || "No territory recorded"}
         </p>

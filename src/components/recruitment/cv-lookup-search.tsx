@@ -68,7 +68,8 @@ const SEARCHABLE_FIELDS = ["Name", "Phone", "E-mail", "University", "Employer", 
 
 /**
  * Words: the CV or application CONTAINS what was typed. Meaning: the CV is ABOUT it, in Arabic or English
- * (pgvector, src/lib/recruitment/cv-meaning-search.ts) — the same gate, the same fence, the same audit row.
+ * (src/lib/recruitment/cv-meaning-search.ts: Claude widens what was typed into the words and job titles a CV
+ * would use, in both languages, and the same CV index answers each) — the same gate, fence and audit row.
  */
 type SearchMode = "words" | "meaning";
 const SEARCH_MODES: ReadonlyArray<{ hint: string; label: string; mode: SearchMode }> = [
@@ -78,11 +79,17 @@ const SEARCH_MODES: ReadonlyArray<{ hint: string; label: string; mode: SearchMod
 
 const MIN_QUERY_LENGTH = 3;
 
+/** The search box's hints. Short on purpose: a placeholder cannot wrap (see the input below). */
+const CV_LOOKUP_HINT_WORDS = "Name, phone, e-mail or a word";
+const CV_LOOKUP_HINT_MEANING = "e.g. medical rep · مندوب دعاية";
+
 type SearchState = {
   hits: CvLookupHit[];
   /** The query these hits answer — shown in the result header, never the box's live value. */
   query: string;
   truncated: boolean;
+  /** A meaning search's widened words — said in the result header, so the reader sees what was searched. */
+  widenedTo: string[];
 };
 
 function dash(value: string): string {
@@ -106,6 +113,51 @@ function dash(value: string): string {
  * The mobile cards are outside that selector and do not need it either: PortalRecordFields breaks
  * words itself.
  */
+/**
+ * THE ROW'S TWO PRESSES, AND WHY THEY MAY WRAP (15 Dec 2026).
+ *
+ * Measured on production at 1024px with the sidebar open: the CV column was 141px and its two
+ * buttons needed 170px, so the table scrolled sideways on every result row — the fits-the-screen
+ * golden rule broken. The fit harness had read clean because it drew icon-less stand-ins; it now
+ * renders these exact pieces.
+ *
+ * The fix is two halves. The Contact column is MERGED into Candidate, which hands the CV column the
+ * room for both labels on one line at the default display scale. And a button may WRAP its label
+ * rather than clip it — the shared `Button` is `whitespace-nowrap h-7`, which is how a narrow cell
+ * cuts it — so at the narrowest desktop width (768px, or 1024px with the sidebar at 100% scale)
+ * "Schedule interview" sets on two lines at the same 0.8rem. Wrapping wins; the type never shrinks.
+ */
+const CV_LOOKUP_ACTION_CLASS = "h-auto min-h-7 max-w-full gap-2 whitespace-normal py-1 text-left leading-tight";
+
+export function CvLookupActionStack({ children }: { children: React.ReactNode }) {
+  return <div className="flex min-w-0 flex-col items-start gap-1.5">{children}</div>;
+}
+
+export function CvLookupOpenButton({ busy, onClick }: { busy: boolean; onClick: () => void }) {
+  return (
+    <Button
+      className={CV_LOOKUP_ACTION_CLASS}
+      disabled={busy}
+      onClick={onClick}
+      size="sm"
+      type="button"
+      variant="outline"
+    >
+      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+      CV + application
+    </Button>
+  );
+}
+
+export function CvLookupScheduleTrigger({ onClick, title }: { onClick: () => void; title?: string }) {
+  return (
+    <Button className={CV_LOOKUP_ACTION_CLASS} onClick={onClick} size="sm" title={title} type="button" variant="outline">
+      <CalendarPlus className="h-4 w-4" />
+      Schedule interview
+    </Button>
+  );
+}
+
 function StackedCell({ primary, secondary }: { primary: string; secondary?: string }) {
   return (
     <div className="min-w-0">
@@ -146,7 +198,7 @@ export function CvLookupSearch() {
         credentials: "same-origin",
       });
       const body = (await response.json().catch(() => null)) as
-        | { hits?: CvLookupHit[]; message?: string; truncated?: boolean }
+        | { hits?: CvLookupHit[]; message?: string; truncated?: boolean; widenedTo?: unknown }
         | null;
       if (requestRef.current !== ticket) return;
       if (!response.ok) {
@@ -157,6 +209,9 @@ export function CvLookupSearch() {
         hits: Array.isArray(body?.hits) ? body.hits : [],
         query: needle,
         truncated: Boolean(body?.truncated),
+        widenedTo: Array.isArray(body?.widenedTo)
+          ? body.widenedTo.filter((term): term is string => typeof term === "string")
+          : [],
       });
     } catch {
       if (requestRef.current !== ticket) return;
@@ -194,32 +249,17 @@ export function CvLookupSearch() {
    * workstation `Action`, and a workstation control sitting beside the outline Button above would
    * read as a different kind of thing — the same reason the screening strip passes its own trigger.
    *
-   * Stacked, not side by side: the CV column is 16% of a `table-fixed` table, and two buttons in a
-   * row there is how a cell starts clipping. The fit harness measures both.
+   * Stacked, not side by side, and drawn by the exported pieces below so the fit harness measures
+   * the very buttons this screen draws — icon included. See `CvLookupActionStack`.
    */
   const rowActions = (hit: CvLookupHit) => (
-    <div className="flex flex-col items-start gap-1.5">
-      <Button
-        className="gap-2"
-        disabled={openingId === hit.candidateId}
-        onClick={() => void openApplication(hit)}
-        size="sm"
-        type="button"
-        variant="outline"
-      >
-        {openingId === hit.candidateId ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-        CV + application
-      </Button>
+    <CvLookupActionStack>
+      <CvLookupOpenButton busy={openingId === hit.candidateId} onClick={() => void openApplication(hit)} />
       <ScheduleInterviewButton
         candidate={{ id: hit.candidateId, jobTitle: hit.appliedFor || null, name: hit.name }}
-        renderTrigger={({ open, title }) => (
-          <Button className="gap-2" onClick={open} size="sm" title={title} type="button" variant="outline">
-            <CalendarPlus className="h-4 w-4" />
-            Schedule interview
-          </Button>
-        )}
+        renderTrigger={({ open, title }) => <CvLookupScheduleTrigger onClick={open} title={title} />}
       />
-    </div>
+    </CvLookupActionStack>
   );
 
   return (
@@ -257,11 +297,12 @@ export function CvLookupSearch() {
                 className={cn(portalInputClassName, "pl-9")}
                 id="cv-lookup-query"
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder={
-                  mode === "meaning"
-                    ? "e.g. pharmacist with sales experience · صيدلي خبرة مبيعات"
-                    : "Name, phone, e-mail, university, employer, speciality…"
-                }
+                // A placeholder cannot wrap, so it must fit the box on a phone: at 375px the input
+                // has 267px for text, and the old hints measured 382px and 405px, so the reader saw
+                // "Name, phone, e-mail, university, em". The full list of what Words searches is
+                // the "Searches" chips under the box; this is only the first cue. Both stay under
+                // 230px at the input's 16px, which also fits a 360px phone (252px).
+                placeholder={mode === "meaning" ? CV_LOOKUP_HINT_MEANING : CV_LOOKUP_HINT_WORDS}
                 type="search"
                 value={query}
               />
@@ -346,6 +387,7 @@ export function CvLookupSearch() {
           query={result.query}
           renderAction={rowActions}
           truncated={result.truncated}
+          widenedTo={result.widenedTo}
         />
       ) : null}
     </div>
@@ -372,19 +414,23 @@ export function CvLookupResultsView({
   query,
   renderAction,
   truncated,
+  widenedTo = [],
 }: {
   hits: CvLookupHit[];
   query: string;
   renderAction: (hit: CvLookupHit) => React.ReactNode;
   truncated: boolean;
+  /** A meaning search's widened words; empty for a word search. */
+  widenedTo?: string[];
 }) {
+  const searchedFor = widenedTo.length > 1 ? ` Searched for: ${widenedTo.join(" · ")}.` : "";
   return (
     <RecruitmentPanel
       count={hits.length}
       description={
         truncated
-          ? `Showing the first ${hits.length} matches for “${query}” — there are more. Add another word to narrow it.`
-          : `${hits.length} ${hits.length === 1 ? "candidate matches" : "candidates match"} “${query}”.`
+          ? `Showing the first ${hits.length} matches for “${query}” — there are more. Add another word to narrow it.${searchedFor}`
+          : `${hits.length} ${hits.length === 1 ? "candidate matches" : "candidates match"} “${query}”.${searchedFor}`
       }
       icon={<FileSearch aria-hidden="true" className="h-4 w-4" />}
       title="Search results"
@@ -427,11 +473,10 @@ export function CvLookupResultsView({
           <PortalDesktopTable
             cols={
               <colgroup>
-                <col className="w-[26%]" />
+                <col className="w-[30%]" />
                 <col className="w-[20%]" />
-                <col className="w-[18%]" />
-                <col className="w-[20%]" />
-                <col className="w-[16%]" />
+                <col className="w-[27%]" />
+                <col className="w-[23%]" />
               </colgroup>
             }
           >
@@ -442,9 +487,6 @@ export function CvLookupResultsView({
                 </th>
                 <th className="px-4 py-2.5 text-phx-2xs font-black uppercase tracking-[0.12em] text-slate-500">
                   Applied for
-                </th>
-                <th className="px-4 py-2.5 text-phx-2xs font-black uppercase tracking-[0.12em] text-slate-500">
-                  Contact
                 </th>
                 <th className="px-4 py-2.5 text-phx-2xs font-black uppercase tracking-[0.12em] text-slate-500">
                   Why it matched
@@ -462,6 +504,11 @@ export function CvLookupResultsView({
                       primary={hit.name}
                       secondary={[hit.governorate, hit.university].filter((part) => part.trim() !== "").join(" · ")}
                     />
+                    {/* Contact, merged in 15 Dec 2026 so the CV column has room — see CV_LOOKUP_ACTION_CLASS. */}
+                    <div className="mt-1.5 space-y-0.5 text-xs font-semibold text-slate-600">
+                      <p>{dash(hit.phone)}</p>
+                      {hit.email.trim() !== "" ? <p className="text-slate-500">{hit.email}</p> : null}
+                    </div>
                   </td>
                   <td className="px-4 py-3">
                     <StackedCell primary={hit.appliedFor} />
@@ -471,9 +518,6 @@ export function CvLookupResultsView({
                         <span className="text-xs font-semibold text-slate-500">{`Added ${cairoDate(hit.addedAt)}`}</span>
                       ) : null}
                     </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <StackedCell primary={hit.phone} secondary={hit.email} />
                   </td>
                   <td className="px-4 py-3">
                     <p className="border-l-2 border-l-orange-300 pl-2.5 text-xs font-medium leading-5 text-slate-600">

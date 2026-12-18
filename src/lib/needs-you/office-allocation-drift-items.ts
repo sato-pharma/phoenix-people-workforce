@@ -18,6 +18,8 @@
  */
 
 import type { OfficeAllocationDriftReport } from "@/lib/sales/office-allocation-drift";
+// Import-free, like everything else this file reaches — the offline contract gate holds.
+import { longMonthLabel } from "@/lib/sales/closing-performance-review-regions";
 import { isOfficeRespreadPair } from "@/lib/sales/office-distributor";
 
 import { ageDaysSince, plural } from "./item-fields";
@@ -57,6 +59,9 @@ export function officeAllocationDriftItems(
     // moment it went stale.
     const causes = [...report.baseTouchedAfterCommit].sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
     const wentStaleAt = causes[0]?.updatedAt ?? null;
+    // 🔒 THE MONTH IS WRITTEN IN WORDS — "November 2026", never the stored key "2026-11" (owner,
+    // 2026-12-15: "read November 2026"). The item key below keeps the code: an identity, never read.
+    const month = longMonthLabel(report.period);
 
     for (const line of report.lines) {
       const moved = Math.round(line.unitsThatWouldMove);
@@ -91,18 +96,25 @@ export function officeAllocationDriftItems(
       );
       if (respread) {
         note.push(
-          `The closing already respreads ${report.period}'s Office units on today's shares, so every `
+          `The closing already respreads ${month}'s Office units on today's shares, so every `
           + "closing figure, tab and workbook is right and this difference is in the stored rows "
-          + "only — here to be known, not acted on.",
+          + "only.",
         );
       }
       if (published) {
         note.push(
-          `${report.period} is published, so re-committing its Office book would restate an `
-          + "announced figure — this row is here to be known, not acted on.",
+          `${month} is published, so re-committing its Office book would restate an `
+          + "announced figure.",
         );
       }
-      note.push("scripts/check-office-allocation-drift.ts answers the same question for any other month.");
+      // 🔒 SAID ONCE (owner, 2026-12-15: "Fix the repeat"). A published month the respread also
+      // covers carried both reasons, and each ended "here to be known, not acted on", so the board
+      // printed it twice in one row. Either reason is enough; the conclusion is one sentence.
+      if (respread || published) note.push("This row is here to be known, not acted on.");
+      // 🔒 NO FILE NAME ON THE BOARD (owner, 2026-12-15: "fix the … script file name"). The reader of
+      // this row is the Super Admin, not a developer; the check behind the sentence is
+      // scripts/check-office-allocation-drift.ts, named here and never on the screen.
+      note.push("The same check can be run for any other month.");
 
       items.push({
         key: `office-allocation-drift:${report.period}:${line.lineCode}`,
@@ -110,7 +122,7 @@ export function officeAllocationDriftItems(
         kind: "flag",
         lane: published || respread ? "worth-knowing" : "yours",
         label:
-          `${line.lineCode} ${report.period}: ${moved.toLocaleString("en-US")} of `
+          `${line.lineCode} ${month}: ${moved.toLocaleString("en-US")} of `
           + `${Math.round(line.officeUnits).toLocaleString("en-US")} Office units `
           + `(${line.percentOfOfficeUnits.toFixed(2)}%) sit in a different area from the one the rule `
           + `gives them today`,

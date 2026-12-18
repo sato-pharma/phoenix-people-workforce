@@ -530,7 +530,9 @@ photos again ("a total wasting of money").
   read again as four overlapping quarters side by side (`signboardQuarters`, overlap 0.2, wider than
   one of those plates), within the time the first read left, and each plate's box is put back into the
   whole photo (`mergeSignboardParts`). A quarter that fails fails the read; a timeout is never split.
-  Both places then answered in about 26 s.
+  Both places then answered in about 26 s. 🔴 **The close look is not split, and needs no split** (checked 16 Dec 2026):
+  in 31 days six reads ran out of room. Five were the whole-photo read, rescued by the quarters and confirmed; the sixth,
+  on 19 Nov, left no place without an answer.
 
 **What the one read found, on the 842 places of the pre-image** (taken 18 Oct 21:43 Cairo, before the
 run; every place read once, the 35 sideways ones once more upright, the two walls once more in
@@ -976,3 +978,69 @@ confirm it" — never Google.
 
 Pinned by `tests/phoenix-crm-google-place-check.test.ts` ("The hold names what held the place"): every record
 production has written beside the cause it must read as, and Google named only where Google held the place.
+
+## The misses that were ours (2026-12-16)
+
+The reader confirmed 2,378 of the 2,729 AM and PM signs photographed since 16 Nov (87.1%). The owner asked for the
+rest to be studied on the same model ("Improve the other 13%"): fix what Phoenix gets wrong, leave a genuinely wrong
+place unconfirmed. The 349 photos that did not confirm were sorted by cause, each stored reading beside the list's name.
+
+**Not ours, left alone.** A sign nobody can read, a name on paper, another person's plate, a misread letter (محمود for
+محمد), a list name with a typing mistake, a board that names only the company or the ministry.
+
+**Ours, fixed** — all in `signboard-name-spelling.ts` and `signboard-rules.ts`, no new read and no new model:
+
+- **Listed in English, plate in Arabic** (about 810 PM names). The place compiler counted "Elsayed" as two words and could
+  not write عبد, "Ehab" or a doubled letter. `personNamesAcrossScripts` compares people, both ways round. Names one
+  vowel apart in English (محمد/محمود, حسن/حسين, سيد/سعيد, عمر/عمرو) are written out one by one.
+- **A speciality typed after the name** (انف واذن, surg) is no longer a word of the name. سكر, صدر and قلب are family names
+  too, so they go only beside another speciality: the first version lost "عبدالله ابراهيم سكر".
+- **One name, two spellings.** Letters that are the same letter (Persian ی, چ; رءوف/رؤوف; يحي/يحيى), and a closed list of
+  given names (شرين/شيرين, رنيا/رانيا). His ruling of 18 Oct stands: no rule forgives a long vowel.
+- **A two-letter name** (طه) counts when it makes the third word, and **ابوعنين** is ابو العنين.
+- **Places.** كفرالدوار is كفر الدوار, by joining two neighbouring words and nothing looser; الخاص is dropped; ماري مرقص is
+  مارمرقس; الشفا is الشفاء, but "الشفاء العاجل" on a notice is not.
+- **A facility filed as PM** is also asked on the place axis, by the word that names it. Counting عيادة and اطفال matched
+  children's clinics across the country, so they are left out.
+
+**Replayed** over all 8,810 stored readings with a sign, each also tried with twenty other customers' names (176,182
+tries): 141 places confirm that did not, and wrong names accepted fall from 827 to 814. Four places no longer match:
+three plates carry another name (مكاوي/مهادي, سيد/سعيد, محمد/محمود) and one is a nursery filed under a person's name
+("محمد دار الطفل", sign "DAR ALTEFL"). Of the 349, 54 confirm, so the month reads 89.1%.
+
+Tried and dropped for gaining nothing: ٢٣ read as 23 (a number under three figures was never counted).
+
+Stored readings follow through `scripts/phoenix-crm-reread-signboards.mjs --rejudge` after the deploy. Pinned by
+`checkNamesWrittenTwoWays` in `tests/phoenix-crm-signboard-check.test.ts`, each fix broken once to see its line fail.
+
+**Run on production 16 Dec 07:24 Cairo:** 232 stored readings changed under the rules of the day, 127 from this work and 105
+from earlier rulings never written back. All were approved places and none was held, so nothing was approved. 228 were
+written and read back; 4 were left out because of the fault below. 35 open sign cases lost their support and were not settled.
+
+### One word answered twice
+
+That run showed "محمد محمد محرز" confirmed by a plate reading محمد مجدي. The quorum asked for each word of his name on its
+own, so one محمد on the plate answered for both, and the family name was the one word of three he may lose. The fault
+is older than this work. `nameWordsAnsweredOnce` now pairs the words off, and a whole name typed twice on the list
+("مصطفي الجدوي مصطفي الجدوي") is read once. Replayed over the 8,810 readings: 15 confirms go, none is gained, and the doctors
+whose names were typed twice keep theirs. Nine of the 15 are places in use that the reader had confirmed and nobody
+reviewed; a re-judge never takes a confirm back, so they wait for the owner's eye.
+
+### The wrong names still accepted
+
+After that fix the replay (8,810 readings, 176,182 tries with other customers' names) still accepted 413 wrong names: 344
+doctors and 69 hospitals or companies. Three faults in the doctors', each fixed in `signboard-rules.ts`:
+
+- **Order.** A name the reader split out was asked only whether his words were in it, so "أحمد محمد مصطفى" confirmed محمد
+  احمد مصطفى. `nameWordsInOrder` asks for them in his order, as the sign's whole text already did.
+- **A two-letter second name.** "احمد طه" was asked for one word, and any أحمد's plate has it. Both are now asked for.
+- **Another name where his is missing.** A name of three words may lose one, and "أحمد محمد عليوه" passed as احمد حسين محمد.
+  `namesAnotherMan` refuses it when the two words that agree are both among the four commonest names (محمد, احمد, محمود,
+  سيد), or when the word lost is his given name. His own word misread (one letter, two on a long word) is still his.
+
+Wrong names fall from 413 to 176 on the names the rule was chosen on, and from 406 to 208 on a fresh set it had never
+seen, which is the fairer figure: about half. Neither run accepts a wrong name the old rule refused. 20 of 7,569 confirms
+go, one of them approved by a person. **Refusing every plate with
+another name on it was measured and dropped:** it would lose 388 confirms, and a person had approved 38 of the 50 reviewed,
+because the list often carries the wrong middle name. Of what is left, most cannot be told apart by the plate: one doctor
+listed twice, two-word names shared by two people, and hospitals with a general name such as المركز الطبي.

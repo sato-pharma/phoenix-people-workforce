@@ -12,7 +12,9 @@ import {
   resignEmployeeAndOpenVacancy,
 } from "@/lib/resignations/service";
 import type { EmployeeResignationInput } from "@/lib/resignations/types";
-import { clientSafeErrorMessage } from "@/lib/http/api-errors";
+import { ApiError, clientSafeErrorMessage } from "@/lib/http/api-errors";
+import { afterResponse } from "@/lib/http/after-response";
+import { stampRecord } from "@/lib/documents/trusted-timestamp";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,6 +23,9 @@ function apiError(error: unknown) {
   const message = clientSafeErrorMessage(error, "The resignation could not be recorded.");
   if (isForbiddenError(error)) {
     return { message: resignationErrorMessage(error), status: 403 };
+  }
+  if (error instanceof ApiError) {
+    return { message: error.message, status: error.status };
   }
   if (isResignationsSchemaMissing(error) || isEmployeeDirectorySchemaMissing(error)) {
     return {
@@ -79,6 +84,11 @@ export async function POST(
 
     const actor = hrIdForStorage(access.hrId) ?? resolveEmployeeIdentityId(access) ?? access.loginId ?? access.role;
     const result = await resignEmployeeAndOpenVacancy(hrId, payload.resignation, actor, access);
+    // The recorded resignation gets a trusted timestamp (owner, 14 Dec 2026): what was entered and who
+    // entered it. After the response, never failing it — stampRecord never throws.
+    const resignation = payload.resignation;
+    await afterResponse("trusted_timestamp_resignation", () =>
+      stampRecord({ record: { employeeHrId: hrId, recordedBy: actor, resignation }, subjectId: hrId, subjectType: "resignation" }));
 
     return NextResponse.json({ success: true, data: result });
   } catch (error) {

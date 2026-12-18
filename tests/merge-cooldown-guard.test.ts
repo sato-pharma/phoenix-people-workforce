@@ -18,8 +18,10 @@
 // cooldown is reversing his decision, not completing the clause. The allow cases below pin that:
 // two merges back to back are both allowed.
 //
-// It drives the real hook as a subprocess, exactly as settings.json runs it, because a test that
-// imported the matcher would pass against a hook wired to nothing. `gh` is a shim on PATH rather
+// It drives the real hook from stdin to stdout, because a test that imported the matcher would pass
+// against a hook wired to nothing. The merge cases share ONE process and skip the hook's 1.5 s wait
+// before it asks GitHub again (`support/bash-guard-driver.mjs`): four of those waits and 55 starts were
+// this test's 8 s (15 Dec 2026). Two cases, and all of C11's, start the hook for real. `gh` is a shim on PATH rather
 // than the real CLI, so the size half is exercised end to end — including the hook's own parsing of
 // the PR number and of gh's output — without the suite depending on the network.
 //
@@ -29,15 +31,13 @@
 // the 110 merges come back.
 
 import { strict as assert } from "node:assert";
-import { execFileSync } from "node:child_process";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { GITHUB_OWNER, REPO } from "../scripts/required-check-names.mjs";
 import { envWithPathFirst } from "./support/path-env.ts";
-
-const guardPath = resolve(".claude/hooks/bash-guard.mjs");
+import { sharedBashGuard, startBashGuard } from "./support/shared-bash-guard.ts";
 
 type Decision = { decision: "allow" | "deny"; reason: string };
 
@@ -146,11 +146,9 @@ function scriptedGh(dir: string, sh: string, cmd: string): string {
  * environment so no ambient opt-out can be the thing that answered: every deny below is C10's, and
  * every allow is C9 standing aside.
  */
-function runGuard(
-  cwd: string,
-  command: string,
-  opts: { ghDir?: string; minFiles?: number; tool?: string } = {},
-): Decision {
+type GuardOptions = { ghDir?: string; minFiles?: number; tool?: string };
+
+function guardEnv(opts: GuardOptions = {}): NodeJS.ProcessEnv {
   const env = opts.ghDir ? envWithPathFirst(process.env, opts.ghDir) : { ...process.env };
   delete env.CLAUDE_PROJECT_DIR;
   delete env.PHX_MERGE_OK;
@@ -160,15 +158,10 @@ function runGuard(
   // C22 (a migration not on production) likewise: its own file is migration-merge-gate.test.ts.
   env.PHX_MIGRATION_MERGE_OK = "1";
   if (opts.minFiles !== undefined) env.PHX_MERGE_MIN_FILES = String(opts.minFiles);
+  return env;
+}
 
-  const raw = execFileSync(process.execPath, [guardPath], {
-    cwd,
-    input: JSON.stringify({ tool_name: opts.tool ?? "Bash", cwd, tool_input: { command } }),
-    encoding: "utf8",
-    env,
-    stdio: ["pipe", "pipe", "pipe"],
-    timeout: 30000,
-  });
+function decisionOf(raw: string): Decision {
   if (!raw.trim()) return { decision: "allow", reason: "" };
   const start = raw.indexOf('{"hookSpecificOutput"');
   if (start < 0) return { decision: "allow", reason: raw };
@@ -179,8 +172,7 @@ function runGuard(
   };
 }
 
-
-/** Same as runGuard, with arbitrary extra environment — used by C11's cases. */
+/** The hook started on its own, with arbitrary extra environment — used by C11's cases. */
 function runGuardEnv(cwd: string, command: string, extra: Record<string, string>): Decision {
   const env = { ...process.env, ...extra };
   delete env.CLAUDE_PROJECT_DIR;
@@ -194,22 +186,7 @@ function runGuardEnv(cwd: string, command: string, extra: Record<string, string>
   if (/PHX_SMOKE_OK=1/.test(command)) {
     /* the inline form is the point of that case — leave the command to carry it */
   }
-  const raw = execFileSync(process.execPath, [guardPath], {
-    cwd,
-    input: JSON.stringify({ tool_name: "Bash", cwd, tool_input: { command } }),
-    encoding: "utf8",
-    env,
-    stdio: ["pipe", "pipe", "pipe"],
-    timeout: 30000,
-  });
-  if (!raw.trim()) return { decision: "allow", reason: "" };
-  const start = raw.indexOf('{"hookSpecificOutput"');
-  if (start < 0) return { decision: "allow", reason: raw };
-  const output = JSON.parse(raw.slice(start)).hookSpecificOutput;
-  return {
-    decision: output.permissionDecision,
-    reason: String(output.permissionDecisionReason ?? ""),
-  };
+  return decisionOf(startBashGuard(cwd, command, env));
 }
 
 /** A state dir for C11's machine-wide daily counter. */
@@ -294,14 +271,30 @@ export function runSmokeDispatchGuardTests(): void {
   }
 }
 
-export function runMergeCooldownGuardTests(): void {
+export async function runMergeCooldownGuardTests(): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "phx-merge-guard-"));
+  const guard = sharedBashGuard({ skipPauses: true });
+  const runGuard = async (cwd: string, command: string, opts: GuardOptions = {}) =>
+    decisionOf(await guard.run(cwd, command, guardEnv(opts), opts.tool));
   try {
+    // ---- the shared process answers as a real start does --------------------
+
+    for (const [files, expected] of [[2, "deny"], [4, "allow"]] as const) {
+      const env = guardEnv({ ghDir: ghShim(dir, files) });
+      const real = startBashGuard(dir, "gh pr merge 4790 --squash", env);
+      assert.equal(decisionOf(real).decision, expected, `a hook started on its own must ${expected} a ${files}-file PR`);
+      assert.equal(
+        await guard.run(dir, "gh pr merge 4790 --squash", env),
+        real,
+        `HEADLINE: the shared process must answer as a real start does, on a ${files}-file PR`,
+      );
+    }
+
     // ---- the size refusal --------------------------------------------------
 
     {
       const gh = ghShim(dir, 2);
-      const small = runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh });
+      const small = await runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh });
       assert.equal(small.decision, "deny", "a 2-file PR must be refused at the default threshold");
       assert.match(
         small.reason,
@@ -325,7 +318,7 @@ export function runMergeCooldownGuardTests(): void {
     {
       const gh = ghShim(dir, 3);
       assert.equal(
-        runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh }).decision,
+        (await runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh })).decision,
         "deny",
         "3 files is still below the default threshold of 4",
       );
@@ -341,7 +334,7 @@ export function runMergeCooldownGuardTests(): void {
 
     {
       const gh = ghShim(dir, 2, "OPEN/CLEAN");
-      const green = runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh });
+      const green = await runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh });
       assert.equal(
         green.decision,
         "allow",
@@ -356,7 +349,7 @@ export function runMergeCooldownGuardTests(): void {
       // the size refusal stands exactly as it did. That is the case this started as — see the pair
       // below for what BLOCKED means once the checks CAN be read, which is the ordinary world.
       const gh = ghShim(dir, 2, "OPEN/BLOCKED");
-      const blocked = runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh });
+      const blocked = await runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh });
       assert.equal(blocked.decision, "deny", "a small PR whose checks have not passed is still refused");
       assert.match(
         blocked.reason,
@@ -380,7 +373,7 @@ export function runMergeCooldownGuardTests(): void {
       // refused the owner's approved merge anyway — then pointed at the stand-down the classifier
       // refuses as a [Safety Bypass Flag], which is the deadlock the exemption exists to end.
       const gh = ghShim(dir, 2, "OPEN/BLOCKED", "green");
-      const blockedGreen = runGuard(dir, "gh pr merge 5125 --squash", { ghDir: gh });
+      const blockedGreen = await runGuard(dir, "gh pr merge 5125 --squash", { ghDir: gh });
       assert.equal(
         blockedGreen.decision,
         "allow",
@@ -396,7 +389,7 @@ export function runMergeCooldownGuardTests(): void {
       // broken open.
       const gh = ghShim(dir, 2, "OPEN/BLOCKED", "red");
       assert.equal(
-        runGuard(dir, "gh pr merge 5125 --squash", { ghDir: gh }).decision,
+        (await runGuard(dir, "gh pr merge 5125 --squash", { ghDir: gh })).decision,
         "deny",
         "a failing required check must still refuse the merge, BLOCKED or not",
       );
@@ -408,7 +401,7 @@ export function runMergeCooldownGuardTests(): void {
       // red and deserves a look, and the stand-down still covers it.
       const gh = ghShim(dir, 2, "OPEN/UNSTABLE");
       assert.equal(
-        runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh }).decision,
+        (await runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh })).decision,
         "deny",
         "UNSTABLE is not green: a red non-required check is a thing to read, not to merge past silently",
       );
@@ -422,7 +415,7 @@ export function runMergeCooldownGuardTests(): void {
       // checks ARE green by definition — that is what distinguishes it from BLOCKED — so this is the
       // one state where green required checks are deliberately not enough.
       const gh = ghShim(dir, 2, "OPEN/UNSTABLE", "green");
-      const unstable = runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh });
+      const unstable = await runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh });
       assert.equal(
         unstable.decision,
         "deny",
@@ -442,7 +435,7 @@ export function runMergeCooldownGuardTests(): void {
     {
       // A required check that is RED names itself as the reason — distinct from UNSTABLE and from unreadable.
       const gh = ghShim(dir, 2, "OPEN/BLOCKED", "red");
-      const red = runGuard(dir, "gh pr merge 5125 --squash", { ghDir: gh });
+      const red = await runGuard(dir, "gh pr merge 5125 --squash", { ghDir: gh });
       assert.match(red.reason, /a required check on its head commit is still running or\s+failed/, `a red required check must be named as the reason:\n${red.reason}`);
     }
 
@@ -476,11 +469,12 @@ export function runMergeCooldownGuardTests(): void {
         "utf8",
       );
       assert.equal(
-        runGuard(dir, "gh pr merge 4790 --squash", { ghDir: binDir }).decision,
+        (await runGuard(dir, "gh pr merge 4790 --squash", { ghDir: binDir })).decision,
         "allow",
         "an UNKNOWN merge state is asked again: GitHub had not computed mergeability yet, which is not a " +
           "reason to refuse a green PR",
       );
+      assert.deepEqual(guard.pauses(), [1500], "and it gives GitHub 1.5 s before it asks again (skipped here, still asked for)");
     }
 
     {
@@ -494,7 +488,7 @@ export function runMergeCooldownGuardTests(): void {
       // hook now reads the required contexts off branch protection and their check-runs on the head.
       const gh = ghShim(dir, 2, "OPEN/UNKNOWN", "green");
       assert.equal(
-        runGuard(dir, "gh pr merge 5047 --squash", { ghDir: gh }).decision,
+        (await runGuard(dir, "gh pr merge 5047 --squash", { ghDir: gh })).decision,
         "allow",
         "mergeability stuck at UNKNOWN must not refuse a PR whose required checks have all passed — its PR run is already paid, so refusing saves nothing and only risks the work being rebuilt",
       );
@@ -506,7 +500,7 @@ export function runMergeCooldownGuardTests(): void {
       // against a guard broken open.
       const gh = ghShim(dir, 2, "OPEN/UNKNOWN", "red");
       assert.equal(
-        runGuard(dir, "gh pr merge 5047 --squash", { ghDir: gh }).decision,
+        (await runGuard(dir, "gh pr merge 5047 --squash", { ghDir: gh })).decision,
         "deny",
         "a failing required check must still refuse the merge, however UNKNOWN the mergeability reads",
       );
@@ -517,7 +511,7 @@ export function runMergeCooldownGuardTests(): void {
       // `gh` hiccup must not retire the clause, which is the failure a guard cannot report on itself.
       const gh = ghShim(dir, 2, "OPEN/UNKNOWN", "absent");
       assert.equal(
-        runGuard(dir, "gh pr merge 5047 --squash", { ghDir: gh }).decision,
+        (await runGuard(dir, "gh pr merge 5047 --squash", { ghDir: gh })).decision,
         "deny",
         "an unreadable required-check list must leave the size refusal exactly as it was",
       );
@@ -526,7 +520,7 @@ export function runMergeCooldownGuardTests(): void {
     {
       const gh = ghShim(dir, 2, "MERGED/CLEAN");
       assert.equal(
-        runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh }).decision,
+        (await runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh })).decision,
         "deny",
         "CLEAN alone is not the test — the PR must be OPEN, or a closed PR's stale state waves a merge through",
       );
@@ -538,7 +532,7 @@ export function runMergeCooldownGuardTests(): void {
       // read MERGED/UNKNOWN minutes after it landed, with both contexts green on its old head.
       const gh = ghShim(dir, 2, "MERGED/BLOCKED", "green");
       assert.equal(
-        runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh }).decision,
+        (await runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh })).decision,
         "deny",
         "green required checks must not promote a PR that is not OPEN — the exemption is about an open PR's paid run",
       );
@@ -549,7 +543,7 @@ export function runMergeCooldownGuardTests(): void {
       // This is the shim every refusal above uses, which is why they all still refuse.
       const gh = ghShim(dir, 2);
       assert.equal(
-        runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh }).decision,
+        (await runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh })).decision,
         "deny",
         "an unreadable merge state keeps the refusal: failing open here would switch the clause off " +
           "silently, and a guard cannot report its own silence",
@@ -559,7 +553,7 @@ export function runMergeCooldownGuardTests(): void {
     {
       const gh = ghShim(dir, 4);
       assert.equal(
-        runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh }).decision,
+        (await runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh })).decision,
         "allow",
         "4 files is a real change and must merge — the boundary is the thing a later edit gets wrong",
       );
@@ -568,7 +562,7 @@ export function runMergeCooldownGuardTests(): void {
     {
       const gh = ghShim(dir, 40);
       assert.equal(
-        runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh }).decision,
+        (await runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh })).decision,
         "allow",
         "a large PR must never be refused",
       );
@@ -578,12 +572,12 @@ export function runMergeCooldownGuardTests(): void {
       // The threshold is configurable, and 0 disables the clause entirely.
       const gh = ghShim(dir, 2);
       assert.equal(
-        runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh, minFiles: 0 }).decision,
+        (await runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh, minFiles: 0 })).decision,
         "allow",
         "PHX_MERGE_MIN_FILES=0 must switch the clause off rather than defaulting back on",
       );
       assert.equal(
-        runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh, minFiles: 2 }).decision,
+        (await runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh, minFiles: 2 })).decision,
         "allow",
         "2 files at a threshold of 2 is not BELOW it",
       );
@@ -594,12 +588,12 @@ export function runMergeCooldownGuardTests(): void {
     {
       const gh = ghShim(dir, 12);
       assert.equal(
-        runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh }).decision,
+        (await runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh })).decision,
         "allow",
         "first merge allowed",
       );
       assert.equal(
-        runGuard(dir, "gh pr merge 4791 --squash", { ghDir: gh }).decision,
+        (await runGuard(dir, "gh pr merge 4791 --squash", { ghDir: gh })).decision,
         "allow",
         "a SECOND merge immediately after must also be allowed. The owner cut the cooldown: this " +
           "clause refuses size and nothing else, and restoring a wait here reverses his decision",
@@ -614,7 +608,7 @@ export function runMergeCooldownGuardTests(): void {
     ] as const) {
       const gh = ghShim(dir, 1);
       assert.equal(
-        runGuard(dir, command, { ghDir: gh, tool }).decision,
+        (await runGuard(dir, command, { ghDir: gh, tool })).decision,
         "allow",
         `the ${label} stand-down must let a one-file merge through — without it an urgent fix has ` +
           `no path and the guard gets deleted instead of used`,
@@ -626,7 +620,7 @@ export function runMergeCooldownGuardTests(): void {
     {
       const gh = ghShim(dir, "fail");
       assert.equal(
-        runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh }).decision,
+        (await runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh })).decision,
         "allow",
         "if gh cannot answer, the merge must be ALLOWED — a guard that blocks a real merge on its " +
           "own blind spot costs more than the runs it saves",
@@ -636,7 +630,7 @@ export function runMergeCooldownGuardTests(): void {
     {
       const gh = ghShim(dir, 1);
       assert.equal(
-        runGuard(dir, "gh pr merge --squash", { ghDir: gh }).decision,
+        (await runGuard(dir, "gh pr merge --squash", { ghDir: gh })).decision,
         "allow",
         "a merge of the CURRENT branch carries no PR number — allow rather than guess at one",
       );
@@ -662,7 +656,7 @@ export function runMergeCooldownGuardTests(): void {
     ] as const) {
       const gh = ghShim(dir, 2);
       assert.deepEqual(
-        runGuard(dir, command, { ghDir: gh, tool }),
+        await runGuard(dir, command, { ghDir: gh, tool }),
         { decision: "allow", reason: "" },
         `a merge naming another repository with ${label} must not be judged as Phoenix's PR of the ` +
           `same number: ${command}`,
@@ -673,7 +667,7 @@ export function runMergeCooldownGuardTests(): void {
       // The control: the very shim above refuses the same merge when no repository is named.
       const gh = ghShim(dir, 2);
       assert.equal(
-        runGuard(dir, "gh pr merge 49 --squash", { ghDir: gh }).decision,
+        (await runGuard(dir, "gh pr merge 49 --squash", { ghDir: gh })).decision,
         "deny",
         "with no --repo the merge is Phoenix's and the size refusal must still fire",
       );
@@ -688,7 +682,7 @@ export function runMergeCooldownGuardTests(): void {
     ] as const) {
       const gh = ghShim(dir, 2);
       assert.equal(
-        runGuard(dir, command, { ghDir: gh }).decision,
+        (await runGuard(dir, command, { ghDir: gh })).decision,
         "deny",
         `Phoenix named explicitly (${label}) is still Phoenix's PR and must still be judged: ${command}`,
       );
@@ -707,12 +701,12 @@ export function runMergeCooldownGuardTests(): void {
           `echo 2\r\n`,
       );
       assert.equal(
-        runGuard(dir, `gh pr merge 4790 --squash -R ${REPO.toUpperCase()}`, { ghDir: gh }).decision,
+        (await runGuard(dir, `gh pr merge 4790 --squash -R ${REPO.toUpperCase()}`, { ghDir: gh })).decision,
         "deny",
         "naming Phoenix must pass `--repo <Phoenix>` on to the hook's own gh calls",
       );
       assert.equal(
-        runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh }).decision,
+        (await runGuard(dir, "gh pr merge 4790 --squash", { ghDir: gh })).decision,
         "allow",
         "the control: with no --repo typed, this gh cannot answer and the clause fails open — so the " +
           "refusal above came from the flag being passed on",
@@ -743,16 +737,16 @@ export function runMergeCooldownGuardTests(): void {
           `echo %* | findstr /C:"changedFiles" >nul\r\nif not errorlevel 1 (echo 40\r\n  exit /b 0\r\n)\r\n` +
           `exit /b 1\r\n`,
       );
-      const member = runGuard(dir, "gh pr merge 50 --squash", { ghDir: gh });
+      const member = await runGuard(dir, "gh pr merge 50 --squash", { ghDir: gh });
       assert.equal(member.decision, "deny", "Phoenix's #50 is a member of roll-up #51 and must be refused");
       assert.match(member.reason, /roll-up #51/, "the refusal must be C13's, naming the roll-up");
       assert.equal(
-        runGuard(dir, `gh pr merge 50 --squash --repo ${REPO}`, { ghDir: gh }).decision,
+        (await runGuard(dir, `gh pr merge 50 --squash --repo ${REPO}`, { ghDir: gh })).decision,
         "deny",
         "Phoenix named explicitly keeps the roll-up check",
       );
       assert.deepEqual(
-        runGuard(dir, `gh pr merge 50 --squash --repo ${otherRepo}`, { ghDir: gh }),
+        await runGuard(dir, `gh pr merge 50 --squash --repo ${otherRepo}`, { ghDir: gh }),
         { decision: "allow", reason: "" },
         "another repository's #50 is not Phoenix's roll-up member — C13 must step aside with C10",
       );
@@ -785,7 +779,7 @@ export function runMergeCooldownGuardTests(): void {
       const gh = ghShim(dir, 40);
       for (const command of autoCommands) {
         assert.deepEqual(
-          runGuard(dir, command, { ghDir: gh }),
+          await runGuard(dir, command, { ghDir: gh }),
           { decision: "allow", reason: "" },
           `the hook must emit no decision on ${command} — settings.json's deny is what refuses it`,
         );
@@ -805,7 +799,7 @@ export function runMergeCooldownGuardTests(): void {
     ]) {
       const gh = ghShim(dir, 1);
       assert.equal(
-        runGuard(dir, command, { ghDir: gh }).decision,
+        (await runGuard(dir, command, { ghDir: gh })).decision,
         "allow",
         `must never be refused: ${command}`,
       );
@@ -821,12 +815,13 @@ export function runMergeCooldownGuardTests(): void {
         "EOF",
       ].join("\n");
       assert.equal(
-        runGuard(dir, heredoc, { ghDir: gh }).decision,
+        (await runGuard(dir, heredoc, { ghDir: gh })).decision,
         "allow",
         "a heredoc body that quotes the command must not be read as running it",
       );
     }
   } finally {
+    await guard.stop();
     rmSync(dir, { recursive: true, force: true });
   }
 }

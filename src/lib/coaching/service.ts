@@ -7,6 +7,7 @@ import {
   normalizeHrId,
   resolveEmployeeIdentityId,
 } from "@/lib/auth/permissions";
+import { hasDepartedEmployment } from "@/lib/auth/session-lifecycle";
 import { cairoTodayIso } from "@/lib/crm/dates";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -24,6 +25,11 @@ import {
   type CoachingScoreAnalyticsInputRow,
 } from "@/lib/coaching/analytics";
 import { calculateCoachingScore, normalizeCoachingScoreItems, toCoachingScoreRows } from "@/lib/coaching/scoring";
+import {
+  filterCoachingReportsByPeople,
+  parseCoachingReportPeople,
+  storedZonesForFilter,
+} from "@/lib/coaching/report-people";
 import { assertCoachingWorkflowTransition } from "@/lib/coaching/workflow";
 import { refuseOldCoachingFormCreate } from "@/lib/coaching/old-form-retired";
 import type {
@@ -386,6 +392,7 @@ function applyCoachingDisplayName(
   return {
     ...row,
     coachName: coach?.displayName || row.coachName,
+    medicalRepLeft: hasDepartedEmployment(medicalRep?.employmentStatus),
     medicalRepName: medicalRep?.displayName || row.medicalRepName,
   };
 }
@@ -916,7 +923,7 @@ export async function getCoachingReports(filters: CoachingReportFilters, access:
     if (filters.areaId) query = query.eq("area_id", Number(filters.areaId));
     if (filters.teamId) query = query.eq("team_id", Number(filters.teamId));
     if (filters.status) query = query.eq("status", String(filters.status));
-    if (filters.performanceZone) query = query.eq("performance_zone", String(filters.performanceZone));
+    if (filters.performanceZone) query = query.in("performance_zone", storedZonesForFilter(String(filters.performanceZone)));
     if (filters.month) query = query.eq("coaching_month", Number(filters.month));
     if (filters.quarter) query = query.eq("coaching_quarter", Number(filters.quarter));
     if (filters.year) query = query.eq("coaching_year", Number(filters.year));
@@ -944,9 +951,12 @@ export async function getCoachingReports(filters: CoachingReportFilters, access:
     rows = await fetchAllRows<CoachingSummaryDbRow>(buildQuery, "report_id");
   }
 
-  const directory = await getEmployeeDirectoryRows();
-  const summaries = rows.map((row) =>
-    applyCoachingDisplayName(mapSummary(row), directory),
+  // includeInactive: the default read drops everyone who has left, so a leaver could not be told from a
+  // current rep and his name (and his coach's) fell back to the long stored one (owner, 15 Dec 2026).
+  const directory = await getEmployeeDirectoryRows({ includeInactive: true });
+  const summaries = filterCoachingReportsByPeople(
+    rows.map((row) => applyCoachingDisplayName(mapSummary(row), directory)),
+    parseCoachingReportPeople(filters.people),
   );
   return filterSummariesForAccess(summaries, access);
 }

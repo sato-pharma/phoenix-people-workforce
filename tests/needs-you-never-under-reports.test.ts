@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+import { longMonthLabel } from "../src/lib/sales/closing-performance-review-regions.ts";
 
 import { buildNeedsYouBoard, NEEDS_YOU_ALL_CLEAR_SENTENCE } from "../src/lib/needs-you/classify.ts";
 import { needsYouAdapters } from "../src/lib/needs-you/sources.ts";
@@ -364,6 +367,25 @@ export function runNeedsYouNeverUnderReportsTests() {
       needsYouAdapters.length,
       "Two adapters claiming one source id means one of them is thrown away by the last-answer-wins " +
         "rule in classify.ts, with nothing on screen to say so.",
+    );
+  }
+
+  // ── 10. A CLOSING MONTH IS WRITTEN IN WORDS (owner, 2026-12-15: "read August 2026") ─────────────
+  //
+  // The closings row printed the stored key — "2026-08 is not published for Anti Infective, CNS,
+  // Pedia" — on a board that writes every other month as words ("Across July 2026, August 2026").
+  // The adapter reads the database, so the label is pinned at its source line, and the helper it
+  // calls is pinned by value.
+  {
+    assert.equal(longMonthLabel("2026-08"), "August 2026", "the closing's month helper writes the month as words");
+    const sources = readFileSync("src/lib/needs-you/sources.ts", "utf8");
+    assert.ok(
+      sources.includes("label: `${longMonthLabel(period.period)} is not published for ${period.unpublishedLines.join"),
+      "the Needs You closings row names the month in words — \"August 2026 is not published\", never \"2026-08\"",
+    );
+    assert.ok(
+      !sources.includes("label: `${period.period} is not published"),
+      "the raw period key never reaches the closings row's label",
     );
   }
 }

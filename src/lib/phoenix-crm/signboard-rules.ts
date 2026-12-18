@@ -1,5 +1,12 @@
 import { isMatchableName, normalizeContactName } from "@/lib/crm/campaign-contact-match";
 import { addressWords, compileArabicWord, type PlaceWord } from "@/lib/geo/arabic-place-match";
+import {
+  oneGivenNameSpelling,
+  personNamesAcrossScripts,
+  placeTextOneWay,
+  pmFacilityName,
+  withoutSpecialityWords,
+} from "@/lib/phoenix-crm/signboard-name-spelling";
 import { jaccardSimilarity, nameTokens } from "@/lib/pharmacy-master/pharmacy-matching";
 import { distinctiveWords, editDistanceAtMostOne, wordsAreInListing } from "@/lib/phoenix-crm/google-place-rules";
 import type { PhoenixCrmListType } from "@/lib/phoenix-crm/types";
@@ -374,8 +381,9 @@ function joinedCompound(parts: readonly string[]): string {
 // it: a letter the reader got wrong is NOT forgiven — "محمد ابو العنيين" on a plate reading "مجدي أبو
 // العينين" is another doctor, and a guided reader handed a near-miss copied it 8 times in 40.
 
-/** A word without the ال in front of it, when what is left is still a name. */
+/** A word without the ال in front of it, when what is left is still a name — after ابو as well: ابوعنين is ابو العنين. */
 function withoutArticle(word: string): string {
+  if (word.startsWith("ابوال") && word.length >= 8) return `ابو${word.slice(5)}`;
   return word.startsWith("ال") && word.length >= 5 ? word.slice(2) : word;
 }
 
@@ -388,16 +396,27 @@ function withoutArticle(word: string): string {
 // VOWELS ARE NOT FORGIVEN — dropping them merged محمود with محمد and سعيد with سعد, and stranger matches
 // went from 52 to 220. Nor is any other letter: "محمد ابو العنيين" against "مجدي أبو العينين" is still
 // another doctor.
+//
+// 🔴 SAME LETTER, WRITTEN ANOTHER WAY (16 Dec 2026, from the 349 photos that did not confirm in 30 days):
+// a Persian ی, ک or چ for ي, ك and ج, the hamza of رءوف beside رؤوف, and a ي or و written once or twice
+// (يحي for يحيى, محي for محيي). None is another sound, so none is a new forgiveness. The few given names
+// Egypt writes two ways (شرين/شيرين) are a closed list in `signboard-name-spelling.ts`.
 const SAME_LETTER: ReadonlyArray<readonly [RegExp, string]> = [
+  [/ی/g, "ي"],
+  [/ک/g, "ك"],
+  [/چ/g, "ج"],
+  [/ءو/g, "وو"],
   [/ؤ/g, "و"],
   [/ئ/g, "ي"],
   [/[ذز]/g, "د"],
   [/خ/g, "ح"],
+  [/يي+/g, "ي"],
+  [/وو+/g, "و"],
 ];
 
 /** A word as the comparison reads it: each pair the owner ruled the same written one way. */
 export function spelledOneWay(word: string): string {
-  return SAME_LETTER.reduce((text, [letter, as]) => text.replace(letter, as), word);
+  return oneGivenNameSpelling(SAME_LETTER.reduce((text, [letter, as]) => text.replace(letter, as), word));
 }
 
 /**
@@ -435,9 +454,116 @@ export function nameWordIsThere(given: NameWord, read: readonly NameWord[]): boo
       (wanted.core !== null && candidate.core === null && candidate.word === wanted.core) ||
       // The list dropped it: اسامه العيلة for a plate reading "اسامة ابراهيم ابو العيلة".
       (wanted.core === null && candidate.core === wanted.word) ||
+      // The same inside the compound ابو: ابو الحمايل on the list, أبوحمايل on the plate.
+      (wanted.word.startsWith("ابو") && withoutArticle(candidate.word) === withoutArticle(wanted.word)) ||
       // One side wrote the ال and the other did not: البدوى on the plate, بدوي on the list.
       (wanted.core === null && candidate.core === null && withoutArticle(candidate.word) === withoutArticle(wanted.word)),
   );
+}
+
+/**
+ * Which words of his name these read words carry, each read word answering ONCE.
+ *
+ * 🔴 ONE محمد ON A PLATE IS ONE WORD OF "محمد محمد عيد", NEVER TWO (16 Dec 2026). Asked word by word, the
+ * plate's single محمد answered for both, the third word was the one he may lose, and "مركز الدكتور محمد
+ * حميدة" confirmed him: any doctor called محمد did. So the two sides are paired off, as many as can be.
+ */
+export function nameWordsAnsweredOnce(wanted: readonly NameWord[], read: readonly NameWord[]): NameWord[] {
+  const takenBy = new Map<number, number>();
+  const place = (wantedAt: number, tried: Set<number>): boolean => {
+    for (const [readAt, word] of read.entries()) {
+      if (tried.has(readAt) || !nameWordIsThere(wanted[wantedAt], [word])) continue;
+      tried.add(readAt);
+      const holder = takenBy.get(readAt);
+      if (holder !== undefined && !place(holder, tried)) continue;
+      takenBy.set(readAt, wantedAt);
+      return true;
+    }
+    return false;
+  };
+  return wanted.filter((_, wantedAt) => place(wantedAt, new Set()));
+}
+
+/**
+ * His words as one name carries them, IN HIS ORDER, each read word answering once: where each sits in
+ * `wanted` and in `read`.
+ *
+ * 🔴 "احمد محمد عنتر" IS NOT "محمد أحمد قطب" (16 Dec 2026). A name the reader split out was asked only whether
+ * his words were among its own, so every doctor whose given name is another's father's passed. With the
+ * two-letter name below it was 126 of the 413 wrong names the replay still accepted. The sign's whole text has
+ * asked for his order since 18 Oct.
+ */
+export function nameWordsInOrder(
+  wanted: readonly NameWord[],
+  read: readonly NameWord[],
+): Array<{ wantedAt: number; readAt: number }> {
+  const there = wanted.map((name) => read.map((word) => nameWordIsThere(name, [word])));
+  // The most words that can be paired from here on, filled from the end.
+  const most = Array.from({ length: wanted.length + 1 }, () => new Array<number>(read.length + 1).fill(0));
+  for (let w = wanted.length - 1; w >= 0; w -= 1) {
+    for (let r = read.length - 1; r >= 0; r -= 1) {
+      most[w][r] = Math.max(most[w + 1][r], most[w][r + 1], there[w][r] ? most[w + 1][r + 1] + 1 : 0);
+    }
+  }
+  const pairs: Array<{ wantedAt: number; readAt: number }> = [];
+  for (let w = 0, r = 0; w < wanted.length && r < read.length; ) {
+    if (there[w][r] && most[w][r] === most[w + 1][r + 1] + 1) pairs.push({ readAt: r++, wantedAt: w++ });
+    else if (most[w + 1][r] >= most[w][r + 1]) w += 1;
+    else r += 1;
+  }
+  return pairs;
+}
+
+// 🔴 A DIFFERENT NAME IN THE MISSING WORD'S PLACE IS ANOTHER MAN, WHEN NOTHING ELSE SAYS WHO HE IS (16 Dec 2026).
+// A three-word name may lose one word, and a plate reading "أحمد محمد عليوه" was read as احمد حسين محمد with
+// حسين left off. But a plate with another name in the gap is usually still his: the list carries a wrong
+// middle name ("احمد محمد الشيشيني" for أحمد حسن الشيشيني), and refusing every one of them would have taken
+// 388 confirms, 38 of the 50 a person had reviewed being approved. What tells them apart is how much the two
+// words that DO agree say. So the allowance is refused only when both are among the four commonest names, or
+// when the word lost is his own given name and the plate opens on his father's.
+//
+// The four were chosen by replay, not by taste: of 413 wrong names, order and the two-letter name leave 287;
+// two common names 208, four 186, eight 168, twelve 163, while the confirms lost go 5, 11, 16, 32, 40. The
+// given name and the two letters forgiven on a long word bring four to 176 wrong names and 20 confirms.
+
+/** The four commonest names of the 15,895 on the doctors' list: 3,985, 2,473, 782 and 568 doctors carry one. */
+const VERY_COMMON_NAMES: ReadonlySet<string> = new Set(["محمد", "احمد", "محمود", "سيد"]);
+
+function isVeryCommonName(name: NameWord): boolean {
+  return VERY_COMMON_NAMES.has(withoutArticle(spelledOneWay(name.word)));
+}
+
+/** Is the word on the plate his own, misread or cut short? One letter off, two on a word of five or more. */
+function isWordMisread(listed: NameWord, read: NameWord): boolean {
+  // Another common name is never a misreading: محمود is one letter from محمد.
+  if (isVeryCommonName(read)) return false;
+  const [wanted, seen] = [listed, read].map((name) => withoutArticle(spelledOneWay(name.word)));
+  if (wanted.startsWith(seen) || editDistanceAtMostOne(wanted, seen)) return true;
+  if (wanted.length < 5 || seen.length < 4) return false;
+  // Two letters off: one letter off once any single letter of the longer word is taken out.
+  const [long, short] = wanted.length >= seen.length ? [wanted, seen] : [seen, wanted];
+  return [...long].some((_, at) => editDistanceAtMostOne(long.slice(0, at) + long.slice(at + 1), short));
+}
+
+/** Does this name, split out of the sign, belong to another man who shares all but one of his words? */
+function namesAnotherMan(wanted: readonly NameWord[], read: readonly NameWord[]): boolean {
+  if (wanted.length < 3) return false;
+  const pairs = nameWordsInOrder(wanted, read);
+  if (pairs.length !== wanted.length - 1) return false;
+  const lostAt = wanted.findIndex((_, at) => !pairs.some((pair) => pair.wantedAt === at));
+  if (lostAt !== 0 && !pairs.every((pair) => isVeryCommonName(wanted[pair.wantedAt]))) return false;
+  const others = withoutSpecialityWords(read, (name) => name.word).filter(
+    (name, at) => !pairs.some((pair) => pair.readAt === at) && nameWordCountsInQuorum(name) && !PLATE_LEAD_WORDS.has(name.word),
+  );
+  return others.length > 0 && !others.some((name) => isWordMisread(wanted[lostAt], name));
+}
+
+/** The list typed the whole name twice ("مصطفي الجدوي مصطفي الجدوي"): once. "محمد محمد" is a real name and stays. */
+function nameTypedOnce(words: NameWord[]): NameWord[] {
+  const half = words.length / 2;
+  if (!Number.isInteger(half) || half < 2) return words;
+  const same = words.slice(0, half).every((word, at) => spelledOneWay(word.word) === spelledOneWay(words[half + at].word));
+  return same ? words.slice(0, half) : words;
 }
 
 // 🔴 A THREE-WORD NAME MAY LOSE ONE WORD, AND IT MUST NEVER BE HIS GIVEN NAME LOST BEHIND ANOTHER.
@@ -522,6 +648,7 @@ const PLACE_SHORT_FORMS: ReadonlyMap<string, string> = new Map([
   ["كهرباء", "كهربا"],
   ["مقاولون", "مقاولين"],
   ["نفسه", "نفسيه"],
+  ["شفاء", "شفا"],
 ]);
 
 /**
@@ -529,6 +656,8 @@ const PLACE_SHORT_FORMS: ReadonlyMap<string, string> = new Map([
  * no board ever carries. They say what the list row is, never which company, so they are dropped.
  */
 const PLACE_LIST_WORDS: ReadonlySet<string> = new Set(["تعاقد"]);
+/** الخاص: the list says the hospital is private, its board rarely does, and it never says which one. */
+const PLACE_OWNERSHIP_WORDS: ReadonlySet<string> = new Set(["خاص"]);
 
 function placeNameHasListWord(name: string | null, placeAxis: boolean): boolean {
   return placeAxis && distinctiveWords(name ?? "").some((word) => PLACE_LIST_WORDS.has(word));
@@ -536,7 +665,32 @@ function placeNameHasListWord(name: string | null, placeAxis: boolean): boolean 
 
 /** The words of a place's name the signboard comparison counts: `distinctiveWords`, short forms one way. */
 function placeWordsOnSign(text: string): string[] {
-  return [...new Set(distinctiveWords(text).filter((word) => !PLACE_LIST_WORDS.has(word)).map((word) => PLACE_SHORT_FORMS.get(word) ?? word))];
+  return [
+    ...new Set(
+      distinctiveWords(placeTextOneWay(text))
+        .filter((word) => !PLACE_LIST_WORDS.has(word) && !PLACE_OWNERSHIP_WORDS.has(word))
+        .map((word) => PLACE_SHORT_FORMS.get(word) ?? word),
+    ),
+  ];
+}
+
+/**
+ * 🔴 A PLACE'S NAME IS WRITTEN WITH AND WITHOUT THE SPACE — "مستشفى كفرالدوار" is the board's "كفر الدوار",
+ * "الانباتكلا" its "الأنبا تكلا". Two NEIGHBOURING words written as one must equal the other side's word in
+ * full; nothing is ever looked for inside a longer word. Returns what the joined pairs add to the words read.
+ */
+function placeWordsJoined(customerName: string, read: string): string[] {
+  const neighbours = (text: string) => {
+    const words = normalizeContactName(placeTextOneWay(text)).split(" ").filter(Boolean);
+    return words.slice(1).map((word, index) => ({ joined: placeWordsOnSign(`${words[index]}${word}`), parts: [words[index], word] }));
+  };
+  const onSign = new Set(placeWordsOnSign(read));
+  return [
+    ...neighbours(read).flatMap((pair) => pair.joined),
+    ...neighbours(customerName)
+      .filter((pair) => pair.joined.some((word) => onSign.has(word)))
+      .flatMap((pair) => pair.parts.flatMap(placeWordsOnSign)),
+  ];
 }
 
 /**
@@ -628,9 +782,16 @@ export function signNamesCustomer(input: {
   // `wanted` being non-empty already proves the name is there; `?? ""` is what says so to the compiler.
   const wordsOf = (text: string): NameWord[] =>
     placeAxis ? placeWordsOnSign(text).map((word) => ({ core: null, word })) : personNameWords(text);
-  const customerWords = wordsOf(input.customerName ?? "").filter((name) => name.word.length > 1);
-  const wantedWords = customerWords.filter(nameWordCountsInQuorum);
-  if (wantedWords.length === 0) return { matches: null, score: null };
+  const namedWords = wordsOf(input.customerName ?? "").filter((name) => name.word.length > 1);
+  const customerWords = placeAxis ? namedWords : nameTypedOnce(withoutSpecialityWords(namedWords, (name) => name.word));
+  const longWords = customerWords.filter(nameWordCountsInQuorum);
+  if (longWords.length === 0) return { matches: null, score: null };
+  // 🔴 A TWO-LETTER NAME IS STILL A NAME WHEN IT MAKES THE THIRD WORD (16 Dec 2026). The floor left طه out of
+  // "طه الحسيني محمد", so the two words left could lose neither and his plate "طه الحسيني" was refused. All
+  // three are counted, and two of them must be there.
+  // 🔴 AND WHEN IT MAKES THE SECOND: the floor left one word of "احمد طه", so every plate with an أحمد on it
+  // confirmed him (16 Dec 2026). Both are counted, and both must be there.
+  const wantedWords = !placeAxis && customerWords.length <= 3 && customerWords.length === longWords.length + 1 ? customerWords : longWords;
   // A name of three tokens or more survives losing one; two tokens must both be there. 🔴 NOT a contract
   // row whose list word was dropped: the words left are the company and its TOWN, and losing the company
   // matched "تعاقد الكهرباء كفر الشيخ" on the Kafr El Sheikh fever hospital's board (replayed 2026-10-19).
@@ -643,12 +804,21 @@ export function signNamesCustomer(input: {
   // building in it.
   const brickWords = placeAxis && input.photoBrick ? wordsOf(input.photoBrick) : [];
 
+  // A name on the sign that is another man's takes the one-word allowance off the sign's whole text too.
+  const anotherMan = !placeAxis && preferred.some((name) => namesAnotherMan(wantedWords, wordsOf(name)));
+
   let best: number | null = null;
   let matched = false;
   for (const [index, candidate] of haystacks.entries()) {
     const read = wordsOf(candidate);
     if (read.length === 0) continue;
-    const onSign = wantedWords.filter((name) => nameWordIsThere(name, read));
+    if (placeAxis) read.push(...placeWordsJoined(input.customerName ?? "", candidate).map((word) => ({ core: null, word })));
+    const isSignText = index >= preferred.length;
+    const onSign = placeAxis
+      ? wantedWords.filter((name) => nameWordIsThere(name, read))
+      : isSignText
+        ? nameWordsAnsweredOnce(wantedWords, read)
+        : nameWordsInOrder(wantedWords, read).map((pair) => wantedWords[pair.wantedAt]);
     const fromBrick = wantedWords.filter((name) => !nameWordIsThere(name, read) && nameWordIsThere(name, brickWords));
     const missing = wantedWords.length - onSign.length - fromBrick.length;
     // With the brick's help, the sign's own word must say WHICH place (never صحة or جامعة), and the
@@ -662,8 +832,9 @@ export function signNamesCustomer(input: {
     // On the person axis the allowance is never spent on his given name standing behind another
     // man's: a name read off the sign opens on one of HIS words, and the sign's whole text carries
     // his words as one run that opens on his given name (`readsTheCustomersName`).
-    const isTheName = placeAxis || readsTheCustomersName(customerWords, read, allowedMisses, index >= preferred.length);
-    if (missing <= (fromBrick.length > 0 ? 0 : allowedMisses) && signSaysWhich && isTheName) matched = true;
+    const isTheName = placeAxis || readsTheCustomersName(customerWords, read, isSignText && anotherMan ? 0 : allowedMisses, isSignText);
+    const isAnotherMan = !placeAxis && !isSignText && namesAnotherMan(wantedWords, read);
+    if (missing <= (fromBrick.length > 0 ? 0 : allowedMisses) && signSaysWhich && isTheName && !isAnotherMan) matched = true;
     const score = jaccardSimilarity(nameTokens(candidate), nameTokens(input.customerName));
     best = best === null ? score : Math.max(best, score);
   }
@@ -835,18 +1006,18 @@ function signSharesCustomerScript(
  * must be on the sign, and a name of three words or more may lose one. A sign is free to carry extra
  * words — "عيادات", "Dr", a floor, a telephone number — and usually does.
  *
- * 🔴 IT ANSWERS FALSE RATHER THAN GUESSING, AND ONE SHAPE IT CANNOT PIN IS THE عبد COMPOUND.
- * Measured 2026-10-09: عبدالعال compiles to a pattern demanding the article's alif as a literal "a",
- * while English writes that syllable "abdel" — so اسلام عبدالعال against "Dr Islam Abdelaal" answers
- * false, and the place is then decided by LEGIBILITY rather than by this. That is the safe direction:
- * a false negative here only ever withholds a match, never invents one, and the alternative — pinning
- * on اسلام alone — is precisely the shared-first-name match this module refuses everywhere else. Do
- * not "fix" it by loosening `compileArabicWord`; it is pinned by the geo module's own tests and that
- * table carries Egypt's whole brick geography.
+ * 🔴 A PERSON'S NAME HAS ITS OWN COMPARISON SINCE 16 DEC 2026 (`personNamesAcrossScripts`). The place
+ * compiler cannot write the عبد compound (عبدالعال wants a literal "a" where English writes "abdel"), an
+ * opening إي ("Ehab") or a doubled letter, and it counts "Elsayed" as two words: 23 doctors listed in
+ * English stood unconfirmed in front of their own Arabic plates. A facility still uses the compiler, and
+ * it answers false rather than guessing. Do not loosen `compileArabicWord`; it is pinned by the geo
+ * module's own tests and carries Egypt's whole brick geography.
  */
 function nameMatchesAcrossScripts(input: {
   customerName: string;
   candidate: string;
+  /** True for the sign's whole text, false for a name the reader split out of it. */
+  isSignText: boolean;
   listType: PhoenixCrmListType;
 }): boolean {
   const customerIsArabic = HAS_ARABIC.test(input.customerName);
@@ -857,6 +1028,16 @@ function nameMatchesAcrossScripts(input: {
   const arabicSide = customerIsArabic ? input.customerName : input.candidate;
   const latinSide = customerIsArabic ? input.candidate : input.customerName;
   if (!HAS_LATIN.test(latinSide)) return false;
+  if (input.listType === "PM") {
+    return personNamesAcrossScripts({
+      arabicWords: personNameWords(arabicSide)
+        .map((word) => word.word)
+        .filter((word) => customerIsArabic || !PLATE_LEAD_WORDS.has(word)),
+      customerIsArabic,
+      isSignText: input.isSignText,
+      latinText: latinSide,
+    });
+  }
 
   const compiled = compiledNameWords(arabicSide, input.listType);
   const latinWords = addressWords(latinSide);
@@ -938,10 +1119,22 @@ export function signNamesCustomerOnSign(
   if (sameScript.matches === true || !input.customerName) return sameScript;
 
   const preferred = input.listType === "PM" ? sign.personNames : sign.placeNames;
-  for (const candidate of [...preferred, ...(sign.text ? [sign.text] : [])]) {
-    if (nameMatchesAcrossScripts({ candidate, customerName: input.customerName, listType: input.listType })) {
+  for (const [index, candidate] of [...preferred, ...(sign.text ? [sign.text] : [])].entries()) {
+    const isSignText = index >= preferred.length;
+    if (nameMatchesAcrossScripts({ candidate, customerName: input.customerName, isSignText, listType: input.listType })) {
       return { matches: true, score: sameScript.score };
     }
+  }
+  // A facility on the doctors' list (`pmFacilityName`): its board names a PLACE, so the place axis answers
+  // for it too. Never another trade's sign, never the brick, and a facility of ONE naming word only on a
+  // place name the reader split out — the word alone stands in too many plates' text.
+  const facility = input.listType === "PM" && sign.kind !== "other" ? pmFacilityName(input.customerName) : null;
+  if (facility !== null) {
+    const asPlace = signNamesCustomerOnSign(
+      facility.includes(" ") ? sign : { ...sign, text: null },
+      { customerName: facility, listType: "AM", photoBrick: null },
+    );
+    if (asPlace.matches === true) return asPlace;
   }
   return sameScript;
 }

@@ -183,13 +183,15 @@ function prune() {
  * It FAILS OPEN everywhere else — no transcript, no text, a throw, a tool-only turn: the turn
  * ends. A hook that can strand a reply is worse than a missing line.
  */
-const NUDGE = `Your reply is missing its opening line, which is required on EVERY reply. The task itself is finished: do not redo any work, do not re-run anything, do not re-verify. Output ONLY that one line, at the top. It ALWAYS ends in the exact words he would type, in curly quotes, naming the real target (the way “merge 3805 when green” names 3805) — owner rule, 2026-09-18, "always put something in the box":
+const NUDGE = `Your reply is missing its opening line, which is required on EVERY reply. The task itself is finished: do not redo any work, do not re-run anything, do not re-verify. Output ONLY that one line, at the top. One of three forms, the FIRST that is true (owner rule, 2026-12-16 - the box always helps him):
 
-  **Next step:** <the one thing that genuinely needs him — a decision, an approval, a click only he can make, or information only he has> — “<his words, naming the target>”
+  **Next step:** <the one thing that genuinely needs him — a merge, a decision, an approval, or information only he has> — “<his words, naming the real target>”
 
-  **Next step:** <what just finished, when nothing needs him> — “<the next real action, naming its target>”
+  **Next step:** still open — <something HE asked for that is unfinished or unanswered, checked live> — “<his words, naming the real target>”
 
-Never suggest: commit / push / open the PR (your own work since 2026-09-16), a re-check, a re-run, a status read, "continue", "check other pending items", any closing word (done, thanks, ok, bye, a bare yes), or a money move - paying, approving, holding, moving or re-dating money is decided on its own screen, never in chat (owner rule, 2026-09-18).`;
+  **Next step:** nothing is waiting on you. Idea: <what he gains, in a few words> — “<his words, naming the real target>”
+
+Never quote a next surface for the feature that just shipped, an idea he already passed over, anything you could do yourself (commit, push, the PR, a re-check, a status read, showing or sending him something), "continue", a closing word, or a money move - paying, approving, holding, moving or re-dating money is decided on its own screen, never in chat (owner rule, 2026-09-18).`;
 
 /**
  * CONTENT CHECKS - added 2026-09-17, after the owner watched his input box show
@@ -480,7 +482,8 @@ const DO_NOT_REDO =
  * verbatim as his next message - the click that replaced Tab+Enter. A turn that keeps a task list or
  * edits a file and then ends without wrap_up draws no box at all, and a wrap_up whose actions do not
  * carry the line's quoted words leaves him a box he cannot send. Both are the 2026-09-18 rule
- * ("always put something in the box") failing in the new surface, so both warn here.
+ * (words he is asked for must reach him) failing in the new surface, so both warn here. A line with NO
+ * quoted words asks nothing of him, needs no button, and is the normal ending since 2026-12-15.
  *
  * It stays conservative on purpose: no quoted words (clause 1b owns that), no tool use at all, or a
  * turn that only read things, and this clause says nothing.
@@ -816,7 +819,7 @@ function staleTargetViolation(step, cwd) {
   return [
     `The quoted words in your opening line are "${quoted}", and live state says that target is gone: ${gone.join('; ')}. Another session, or his own click, got there first - he runs many sessions at once and each one knows only the state it last saw. A stale target in his box is a turn he spends for nothing (his usage report, 22 Aug - 18 Oct 2026: a PR that never existed, PRs already merged, worktrees already removed).`,
     '',
-    'Read the live state of that target now (gh pr view with --json state,mergedAt; git worktree list) and replace ONLY the opening line: say what is already done, and quote the next REAL action whose target is still live.',
+    'Read the live state of that target now (gh pr view with --json state,mergedAt; git worktree list) and replace ONLY the opening line: say what is already done, and quote nothing unless something else really needs him.',
     '',
     'Do not redo the task. The one read allowed is the live state of the target.',
   ].join('\n');
@@ -845,25 +848,14 @@ function contentViolation(step, text) {
     ].join('\n');
   }
 
-  // 1b. No quoted words at all. OWNER RULE 2026-09-18: "always put something in the box".
-  //     The box echoes this span verbatim, so an empty one renders "<no suggestion>" - which he
-  //     watched happen turn after turn on 2026-09-18 and ruled against. It SUPERSEDES the
-  //     2026-09-15 "suggest nothing when nothing needs him" half: the loop ban was about WHAT
-  //     gets suggested (never a re-check, a status read, a closing word) and that still stands
-  //     in full - it was never a licence to hand him an empty box.
-  if (!quoted) {
-    return [
-      'Your opening line ends in no quoted words, so his input box reads "<no suggestion>". Since 2026-09-18 ("always put something in the box") EVERY Next step line ends in curly-quoted words he could send as-is. The no-quotes "nothing waits on you" form is retired.',
-      '',
-      'Rewrite ONLY that line. If something genuinely needs him, name it and quote the words he would type. If nothing does, say what finished and quote the next REAL action, naming its real target:',
-      '',
-      '  **Next step:** <what just finished> - “<the next real action, naming its target>”',
-      '',
-      'The quoted words are still never a re-check, a re-run, a status read, "continue", "check other pending items", "polish again", or any closing word - that half of the 2026-09-15 rule is unchanged.',
-      '',
-      DO_NOT_REDO,
-    ].join('\n');
-  }
+  // 1b. "Nothing needs you" with no quoted words leaves his box empty. OWNER RULE 2026-12-16, "make the
+  //     suggestion more supporting to me": offered his real open work, or one idea, he took BOTH. It
+  //     replaces 2026-12-15 ("keep the Next step box empty unless something really needs me"), which came
+  //     from a measurement that still stands: 542 of his 968 prompts on 14-15 Dec were quoted words sent
+  //     back, about 18 of the 62 points of the weekly limit. So an idea is LABELLED (clause 9): he sees
+  //     which words are his own work and which are Claude's. A line that asks him for something and
+  //     quotes nothing (a money screen, his own click, a fact only he has) is still a good line.
+  if (!quoted) return NOTHING_NEEDED.test(saidStep) ? EMPTY_BOX : null;
 
   const plain = quoted.toLowerCase().replace(/[.!?]+$/, '').trim();
 
@@ -884,9 +876,9 @@ function contentViolation(step, text) {
     return [
       `The quoted words in your opening line are "${quoted}" - a change that pays, moves, holds or re-dates money, offered for him to OK from chat. Owner rule, 2026-09-18 ("things that have money ... don't tell me to approve it from here"): money is never decided in chat. Report what happened and name the screen where it is decided; the decision is his click there, and you never make the change on a chat "yes".`,
       '',
-      'Rewrite ONLY that line. Keep the facts, name the screen, and quote a NON-money next action with its real target:',
+      'Rewrite ONLY that line. Keep the facts, name the screen, and quote nothing:',
       '',
-      '  **Next step:** <what happened, and the screen where he decides it> - “<a non-money next action, naming its target>”',
+      '  **Next step:** <what happened, and the screen where he decides it>',
       '',
       'If the quoted words describe CODE work (a rule, a screen, a fix) rather than a money move, open them with fix / build / make so they read as the code change they are.',
       '',
@@ -899,9 +891,10 @@ function contentViolation(step, text) {
     return [
       `The quoted words in your opening line are "${quoted}". He never types a closing message, and never a re-check, a status read or a re-run - anything you could do yourself belongs in this turn, not in his input box.`,
       '',
-      'Replace the quoted words - do not delete them. Since 2026-09-18 the line always ends in something he could send as-is. Name what genuinely needs him and quote his words for it, or, if nothing does, say what finished and quote the next REAL action with its real target:',
+      'If something genuinely needs him, name it and quote his words for it. If nothing does, offer his own open work, or one labelled idea (owner, 2026-12-16):',
       '',
-      '  **Next step:** <what just finished> - “<the next real action, naming its target>”',
+      '  **Next step:** still open - <what he asked for that is unfinished> - \u201c<his words>\u201d',
+      '  **Next step:** nothing is waiting on you. Idea: <what he gains> - \u201c<his words>\u201d',
       '',
       DO_NOT_REDO,
     ].join('\n');
@@ -912,7 +905,7 @@ function contentViolation(step, text) {
     return [
       `The quoted words in your opening line are "${quoted}" - something he must do with his own hands, in a system you cannot reach. The box echoes that span verbatim, so he sends it to YOU and you have to decline it. That happened six times in a row on 2026-09-26 and cost six turns.`,
       '',
-      'Name it in the BODY of the reply, with the link or the exact command, and put something else in the box: an approval of work you have finished (a merge, a retire), or a decision he answers in words.',
+      'Name it in the BODY of the reply, with the link or the exact command, and quote words only for an approval of work you have finished (a merge, a retire) or a decision he answers in words. With neither, quote nothing.',
       '',
       '  **Next step:** <what you finished, and what he must do with his own hands - in the body, not here> - \u201c<an approval of your work, or his answer to a decision>\u201d',
       '',
@@ -926,9 +919,9 @@ function contentViolation(step, text) {
     return [
       `The quoted words in your opening line are "${quoted}" - a message HE sends to a person, which you cannot send for him. The box echoes that span verbatim, so it comes back to YOU as an instruction to do the one thing no session may do: nothing outbound reaches staff on Claude's own say-so. It happened three times in one session on 2026-09-29.`,
       '',
-      'Put the DRAFT in the body of the reply, in full and ready to paste - that part is your work. Then quote something you can act on: an approval of work you have finished (a merge, a retire), a decision he answers in words, or the next change he can ask you for.',
+      'Put the DRAFT in the body of the reply, in full and ready to paste - that part is your work. Quote words only for an approval of work you have finished (a merge, a retire) or a decision he answers in words; with neither, quote nothing.',
       '',
-      '  **Next step:** <what you finished, and the message drafted below for him to send> - “<an approval of your work, or the next change you can make>”',
+      '  **Next step:** <what you finished, and the message drafted below for him to send>',
       '',
       DO_NOT_REDO,
     ].join('\n');
@@ -946,8 +939,60 @@ function contentViolation(step, text) {
     ].join('\n');
   }
 
+  // 9. Work Claude could have done in the turn, or new work that does not say it is new. See NEW_WORK.
+  if (OWN_WORK.test(plain)) {
+    return [
+      `The quoted words in your opening line are "${quoted}" - something you could have done in the turn: showing, sending, opening or reading. He sends whatever is in the box, so it costs him a whole turn. No label excuses it (owner, 2026-12-16).`,
+      '',
+      'Do it now, then end the line on his own open work, or on one labelled idea that changes something:',
+      '',
+      '  **Next step:** still open - <what he asked for that is unfinished> - \u201c<his words>\u201d',
+      '  **Next step:** nothing is waiting on you. Idea: <what he gains> - \u201c<his words>\u201d',
+      '',
+      DO_NOT_REDO,
+    ].join('\n');
+  }
+  if (NEW_WORK.test(plain) && !LABELLED.test(saidStep)) {
+    return [
+      `The quoted words in your opening line are "${quoted}" - that reads as new work, and the line does not say whose idea it is. He sends whatever is in the box, so he must see at a glance which words are his own work and which are yours (owner, 2026-12-16).`,
+      '',
+      'If it is an unfinished part of what he asked and you can do it, do it now. Otherwise label it - his own open work, or your idea with what he gains:',
+      '',
+      '  **Next step:** still open - <what he asked for that is unfinished> - \u201c<his words>\u201d',
+      '  **Next step:** nothing is waiting on you. Idea: <what he gains> - \u201c<his words>\u201d',
+      '',
+      DO_NOT_REDO,
+    ].join('\n');
+  }
+
   return null;
 }
+
+/** Clause 1b - the line that says nothing is wanted and stops there. */
+const NOTHING_NEEDED = /nothing\s+(?:else\s+)?(?:needs|is\s+waiting\s+(?:on|for)|waits\s+(?:on|for)|is\s+needed\s+from)\s+(?:from\s+)?you|nothing\s+(?:is\s+needed|for\s+you\s+to\s+do)|(?:مفيش|مافيش)\s+(?:حاجة|حاجه)\s+(?:مطلوبة|مطلوبه|محتاجاك)/i;
+const EMPTY_BOX = `Your opening line says nothing needs him and stops there, so his input box was empty. Owner rule, 2026-12-16: the box always helps him. After a finished task it carries the FIRST of these that is true:
+
+  1. Something HE asked for that is still open: an unfinished part, a fault you reported that he has not answered, his own PR or worktree left waiting. Read its live state first.
+       **Next step:** still open - <what it is> - \u201c<his words, naming the real target>\u201d
+
+  2. Otherwise ONE idea about what he is working on in this conversation, marked as an idea, with what he gains:
+       **Next step:** nothing is waiting on you. Idea: <what he gains> - \u201c<his words, naming the real target>\u201d
+
+Never a next surface for the feature that just shipped, never an idea he already passed over, never housekeeping read off a start-up notice (memory mirror, RAM, other sessions), never a re-check, a status read or a closing word.`;
+
+/** Clause 9 - the two labels that tell him whose work the quoted words are. */
+const LABELLED = /\bidea:|\bstill\s+open\b|فكرة:|فكره:|لسه\s+مفتوح/i;
+/** Never in the box, labelled or not: things the turn could have done by itself. "send the ticket" is not one: outbound needs his yes. */
+const OWN_WORK = /^(?:(?:now|also|then|and)\s+)?(?:show|send\s+(?:me|it\s+to\s+me)|open|read|report|tell)\b/i;
+
+/**
+ * CLAUSE 9 - the opening verb of work nobody asked for (owner, 2026-12-15; allowed with a label since 2026-12-16). Of the 542 suggestions he
+ * sent back on 14-15 Dec 2026, the costly ones opened with these. Deliberately short: "fix" is absent
+ * because it is also the go-ahead on a fault he asked to have diagnosed, and merge / retire / deploy /
+ * use / keep / approve are his to give.
+ */
+const NEW_WORK =
+  /^(?:(?:now|also|then|and)\s+)?(?:build|add|make|create|draft|design|write|extend|plan|improve|list|compare|find|look\s+(?:at|into|for))\b/i;
 
 // ── selftest ──────────────────────────────────────────────────────────────────
 // `node ~/.claude/hooks/next-step-capture.mjs selftest` — expects `0 failed`.
@@ -1038,7 +1083,24 @@ if (process.argv[2] === 'selftest') {
     ['no Next step line at all', 'The fix is pushed and CI is green.', 'block', 'missing its opening line'],
     ['a table row is not the line (it starts with a pipe)', '| **Next step:** merge it | shipped |', 'block', 'missing its opening line'],
     ['two Next step lines', GOOD + '\n\nbody\n\n**Next step:** and again — “merge 5371 when green”', 'block', 'more than one'],
-    ['no quoted words at all', '**Next step:** nothing waits on you — the fixes are pushed.', 'block', 'no suggestion'],
+    // clause 1b, 2026-12-16 — the box always helps him
+    ['no quoted words at all, and nothing offered', '**Next step:** nothing needs you — the fixes are live.', 'block', 'input box was empty'],
+    ['the same emptiness in other words', '**Next step:** nothing is waiting on you; 1218 is live.', 'block', 'input box was empty'],
+    ['a line that needs him but names a screen, not words', '**Next step:** the trip is ready; you decide it on the Outstation Payments screen.', 'allow', ''],
+    ['his own open work', '**Next step:** still open — the two reports you asked for on Monday — “build the November expense report”', 'allow', ''],
+    ['one idea, marked as an idea', '**Next step:** nothing is waiting on you. Idea: managers would see late plans at once — “add a late-plans row to the Needs You board”', 'allow', ''],
+    ['a list he never asked for, marked as an idea', '**Next step:** nothing is waiting on you. Idea: you see who is due — “list who hits probation Day 30, 60 or 75 in the next two weeks”', 'allow', ''],
+    ['an Arabic reply that offers nothing', '**Next step:** مفيش حاجة مطلوبة منك. الملخص جاهز.', 'block', 'input box was empty'],
+    ['an Arabic idea, marked', '**Next step:** مفيش حاجة مطلوبة منك. فكرة: المديرين يشوفوا التأخير — “add a late-plans row to the Needs You board”', 'allow', ''],
+    ['his yes to something outbound', '**Next step:** the ticket is drafted below — “send the Railway ticket”', 'allow', ''],
+    ['a label does not excuse work the turn could have done', '**Next step:** nothing is waiting on you. Idea: see it live — “show me the new location card”', 'block', 'could have done in the turn'],
+    ['a label does not excuse a money move', '**Next step:** still open — the trips — “approve the 23 outstation payments”', 'block', 'money'],
+    // clause 9 — new work, or work the turn could have done
+    ['new work Claude thought of', '**Next step:** the forms are stamped — “add the stamp to the Arabic experience certificate too”', 'block', 'new work'],
+    ['a draft of the next paper on the list', '**Next step:** QAS002-F03 is filed — “draft QAS002-F04”', 'block', 'new work'],
+    ['something the turn could have shown him itself', '**Next step:** it is live — “show me the new location card in Direct Orders”', 'block', 'could have done in the turn'],
+    ['the go-ahead on a fault he had diagnosed', '**Next step:** the cause is found — “fix the employees reads that doubled today”', 'allow', ''],
+    ['a decision in his own words', '**Next step:** two layouts are ready — “use option A for the certificate”', 'allow', ''],
     // clause 1 — a merge the session will do
     ['a merge YOU will do, with no quoted words', '**Next step:** nothing waits on you — I will merge 3956 on this green and verify production.', 'block', 'announces that YOU will merge'],
     // clause 2 — a placeholder
@@ -1075,7 +1137,7 @@ if (process.argv[2] === 'selftest') {
     // the allow path — none of these may fire
     ['a merge approval naming its number', GOOD, 'allow', ''],
     ['retiring a worktree', '**Next step:** it is merged — “retire _wt-cloud-mirror-sync and delete its branch”', 'allow', ''],
-    ['a money NOUN with no money verb and no digit', '**Next step:** the export is wired — “add the salary column to the export”', 'allow', ''],
+    ['a money NOUN with no money verb and no digit', '**Next step:** the cause is found — “fix the salary column in the export”', 'allow', ''],
     ['code work whose words merely mention payroll', '**Next step:** the rounding is reproduced — “fix the payroll rounding bug”', 'allow', ''],
     ['an overloaded verb the rule deliberately allows', '**Next step:** both rows match — “link the two victoria rows”', 'allow', ''],
     ['"next step:" mid-prose is not a second line', GOOD + '\n\nafter that the next step: is yours to choose.', 'allow', ''],
@@ -1349,6 +1411,7 @@ try {
       ].join('\n');
     } else {
       reason = contentViolation(step, text);
+      boxMiss = reason === EMPTY_BOX; // the line is harmless and true: the bar shows it, not an old one
       // Clause 8 reads the network, so it runs only when every cheap check passed, and never on the
       // continuation pass (which is never warned anyway).
       if (!reason && input?.stop_hook_active !== true) {

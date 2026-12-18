@@ -23,6 +23,8 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 
+import { MAP_RTL_TEXT_PLUGIN_URL } from "@/lib/maps/rtl-text-plugin";
+
 import type {
   GoogleInfoWindowHandle,
   GoogleLatLngBoundsHandle,
@@ -30,6 +32,7 @@ import type {
   GoogleMapsApi,
   GoogleMarkerHandle,
   GooglePolylineHandle,
+  MapCameraView,
   MapHexagonShape,
   MapHexLayerHandle,
 } from "@/lib/google-maps/browser";
@@ -46,6 +49,22 @@ type GeoJsonData = Parameters<GeoJSONSource["setData"]>[0];
 
 /** OpenFreeMap's "Liberty" style: streets, towns and buildings, the closest of its looks to a road map. */
 export const OPEN_MAP_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
+/**
+ * OpenFreeMap's "Positron": the same streets in pale grey. Only the tilted map (`threeD`) wears it, where the
+ * columns carry the colour and a coloured road map under them would fight it.
+ */
+const OPEN_MAP_QUIET_STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
+/**
+ * A rough outline of Egypt, for the names on the tilted map alone: it draws one country, so only that country's
+ * towns are written, and only from the zoom where they no longer sit under the columns. It decides nothing else.
+ */
+const EGYPT_NAMES_OUTLINE: [number, number][] = [
+  [24.6, 22], [36.95, 22], [34.9, 29.48], [34.2, 31.45], [29, 31.75], [25.1, 31.75], [24.6, 30], [24.6, 22],
+];
+const TOWN_NAMES_FROM_ZOOM = 6.6;
+
+/** How far a tilted map may lean: past this the far half of the country is a thin line at the horizon. */
+const MAX_TILT = 65;
 
 /**
  * Google draws 256-pixel tiles and MapLibre 512-pixel ones, so the same view is one zoom level lower
@@ -84,12 +103,27 @@ function toLngLat(point: LatLngLiteral): [number, number] {
   return [point.lng, point.lat];
 }
 
+/** MapLibre's own class on a map box: it holds `overflow: hidden`, which keeps the pins inside the map. */
+const MAP_EDGE_CLASS = "maplibregl-map";
+
 let modulePromise: Promise<MapLibreModule> | null = null;
+
+/** Loads the Arabic shaper once, lazily: it is fetched only when a tile actually holds right-to-left text. */
+function loadArabicShaping(maplibre: MapLibreModule): void {
+  try {
+    if (maplibre.getRTLTextPluginStatus() !== "unavailable") return;
+    void maplibre.setRTLTextPlugin(MAP_RTL_TEXT_PLUGIN_URL, true).catch(() => undefined);
+  } catch {
+    // A map with reversed Arabic labels is still a working map; never let the shaper stop it drawing.
+  }
+}
 
 function loadMapLibre(): Promise<MapLibreModule> {
   modulePromise ??= import("maplibre-gl").then((loaded) => {
     const withDefault = loaded as MapLibreModule & { default?: MapLibreModule };
-    return withDefault.default ?? withDefault;
+    const maplibre = withDefault.default ?? withDefault;
+    loadArabicShaping(maplibre);
+    return maplibre;
   });
   return modulePromise;
 }
@@ -219,6 +253,7 @@ function buildApi(maplibre: MapLibreModule): GoogleMapsApi {
     removed = false;
     private readonly lines: LineEntry[] = [];
     private sequence = 0;
+    private readonly keepEdge: MutationObserver | null;
 
     constructor(element: HTMLDivElement, options: Record<string, unknown> = {}) {
       // A screen that redraws makes a new map on the same box; the old one is let go of first.
@@ -228,26 +263,49 @@ function buildApi(maplibre: MapLibreModule): GoogleMapsApi {
       const center = readLatLng(options.center) ?? EGYPT_CENTER;
       const zoom = typeof options.zoom === "number" ? options.zoom - ZOOM_OFFSET : 5;
       const interactive = options.gestureHandling !== "none";
+      // A map stands upright and flat unless its screen asks to tilt and turn (Egypt Live, 16 Dec 2026).
+      const threeD = options.threeD === true;
       this.native = new maplibre.Map({
         attributionControl: { compact: true },
+        bearing: threeD && typeof options.heading === "number" ? options.heading : 0,
         center: toLngLat(center),
         container: element,
-        dragRotate: false,
+        dragRotate: threeD,
         interactive,
         keyboard: options.keyboardShortcuts !== false,
-        pitchWithRotate: false,
-        style: OPEN_MAP_STYLE_URL,
-        touchPitch: false,
+        maxPitch: MAX_TILT,
+        pitch: threeD && typeof options.tilt === "number" ? Math.min(options.tilt, MAX_TILT) : 0,
+        pitchWithRotate: threeD,
+        style: threeD ? OPEN_MAP_QUIET_STYLE_URL : OPEN_MAP_STYLE_URL,
+        touchPitch: threeD,
         zoom,
       });
-      this.native.touchZoomRotate?.disableRotation?.();
+      if (!threeD) this.native.touchZoomRotate?.disableRotation?.();
       // A tile that fails to arrive is the map's business, not an error for the page's log.
       this.native.on("error", () => undefined);
-      if (interactive && options.disableDefaultUI !== true) {
-        this.native.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
+      // The zoom buttons sit bottom-right, where Google kept them: the top edge is where a screen floats
+      // its own search box, and Territory Management's brick search covered them at phone width (15 Dec 2026).
+      if (interactive && options.disableDefaultUI !== true && !threeD) {
+        this.native.addControl(new maplibre.NavigationControl({ showCompass: false }), "bottom-right");
+      }
+      // A map that turns needs the way back to north: the compass stands the map up again in one press.
+      // Bottom-left, not bottom-right: on a phone the portal's floating "+" stands over this map's lower corner (16 Dec 2026).
+      if (interactive && threeD) {
+        this.native.addControl(new maplibre.NavigationControl({ showCompass: true, visualizePitch: true }), "bottom-left");
       }
       if (options.fullscreenControl === true) this.native.addControl(new maplibre.FullscreenControl(), "top-right");
+      // On a phone-width map the © OpenStreetMap credit starts folded behind its "i" button. MapLibre opens
+      // the compact credit in full and folds it only on the first drag, so on a phone it covered about 40px
+      // at the foot of every map (15 Dec 2026). A tap on the "i" still shows it whole; 640px is MapLibre's
+      // own line for a narrow map.
+      const foldCreditOnPhones = () => {
+        if (this.removed || element.offsetWidth > 640) return;
+        element.querySelector(".maplibregl-ctrl-attrib.maplibregl-compact-show")?.classList.remove("maplibregl-compact-show");
+      };
+      this.native.once("load", foldCreditOnPhones);
+      this.native.once("idle", foldCreditOnPhones);
       if (typeof options.draggableCursor === "string") this.native.getCanvas().style.cursor = options.draggableCursor;
+      if (threeD) this.whenStyled(() => this.nameEgyptOnly());
       if (hidesPlaces(options.styles)) {
         this.whenStyled(() => {
           for (const layer of this.native.getStyle().layers ?? []) {
@@ -255,14 +313,39 @@ function buildApi(maplibre: MapLibreModule): GoogleMapsApi {
           }
         });
       }
+      // The box keeps MapLibre's own `maplibregl-map` class, which is what clips the map: its pins, popups and
+      // drawings are cut at the box's edge. React owns the box's className, and a screen that changes it
+      // (Territory Management's Full screen swaps "h-[560px] w-full" for "h-full w-full") writes the whole
+      // attribute again and wipes MapLibre's class. The pins then spilled out of the map over the legend above
+      // it (production, 15 Dec 2026). The class is put back the moment it goes; adding it changes nothing else.
+      this.keepEdge = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => {
+        if (!this.removed && !element.classList.contains(MAP_EDGE_CLASS)) element.classList.add(MAP_EDGE_CLASS);
+      });
+      this.keepEdge?.observe(element, { attributeFilter: ["class"], attributes: true });
       byElement.set(element, this);
       live.add(this);
+    }
+
+    private nameEgyptOnly(): void {
+      for (const layer of this.native.getStyle().layers ?? []) {
+        if (layer.type !== "symbol" || layer["source-layer"] !== "place") continue;
+        if (/country|state/.test(layer.id)) {
+          this.native.setLayoutProperty(layer.id, "visibility", "none");
+          continue;
+        }
+        const inEgypt = ["within", { coordinates: [EGYPT_NAMES_OUTLINE], type: "Polygon" }];
+        this.native.setFilter(layer.id, (layer.filter ? ["all", layer.filter, inEgypt] : inEgypt) as NonNullable<typeof layer.filter>);
+        // Paler than the names the screen itself writes over them.
+        this.native.setPaintProperty(layer.id, "text-color", "#94a3b8");
+        this.native.setLayerZoomRange(layer.id, Math.max(layer.minzoom ?? 0, TOWN_NAMES_FROM_ZOOM), layer.maxzoom ?? 24);
+      }
     }
 
     release(): void {
       if (this.removed) return;
       this.removed = true;
       live.delete(this);
+      this.keepEdge?.disconnect();
       this.native.remove();
     }
 
@@ -301,6 +384,29 @@ function buildApi(maplibre: MapLibreModule): GoogleMapsApi {
 
     getZoom(): number {
       return this.native.getZoom() + ZOOM_OFFSET;
+    }
+
+    flyTo(view: MapCameraView): void {
+      const center = readLatLng(view.center);
+      if (!center || !Number.isFinite(view.zoom) || this.removed) return;
+      // MapLibre itself jumps instead of flying for a reader who asked their device for less motion.
+      this.native.flyTo({
+        bearing: view.bearing ?? this.native.getBearing(),
+        center: toLngLat(center),
+        duration: 1400,
+        pitch: Math.min(view.pitch ?? this.native.getPitch(), MAX_TILT),
+        zoom: view.zoom - ZOOM_OFFSET,
+      });
+    }
+
+    addOverlay(overlay: unknown): { remove(): void } {
+      const control = overlay as import("maplibre-gl").IControl;
+      if (!this.removed) this.native.addControl(control);
+      return {
+        remove: () => {
+          if (!this.removed && this.native.hasControl(control)) this.native.removeControl(control);
+        },
+      };
     }
 
     getBounds() {

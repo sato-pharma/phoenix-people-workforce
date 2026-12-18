@@ -22,7 +22,7 @@
 - 🥇 [**"do X" = Claude does it ITSELF, from the code**](when-he-says-do-it-claude-does-it-from-the-code.md) - never his Chrome, never click-by-click unless he asks; the app's own `src/lib` function; LEAVE THE RECIPE in the module's rules so the next session doesn't rediscover it (25 Nov).
 - 🥇 [**a refusal is NAMED, never "can't find the cause"**](a-refusal-is-named-never-unexplained.md) - which of the 5 guards (Claude Code safety check · delete check · app archive bug · Supabase · his C-hooks), the action, the next move.
 - 🔴 [click-by-click asked = HE saves it, Claude never does](never-save-a-production-form-he-asked-steps-for.md) - read production first; never a second save under another name.
-- 🔴 [the Next step box is NOT a notepad](the-next-step-box-must-not-manufacture-the-next-task.md) - he SENDS what is in it. Never a task Claude invented; a shipped feature is DONE.
+- 🥇 [the Next step box ALWAYS helps him: what needs him, else "still open", else ONE "Idea:"](the-next-step-box-must-not-manufacture-the-next-task.md) - his word, 16 Dec ("A and B both"), replacing 15 Dec's empty box; he SENDS what is in it, so the label stays and an idea never extends what just shipped.
 - 🔴 [hand HIM PowerShell, never bash](commands-handed-to-the-owner-must-be-powershell.md) - his Terminal rejects `&&` before anything runs.
 - 🔴 [fix means fix - no unrequested work](fix-means-fix-no-unrequested-work.md)
 - 🔴 [NEVER approve for the CEO](never-approve-for-the-ceo.md) - he INTERRUPTED his own "approve them both". The work up to the decision is mine; the decision is his.
@@ -32,16 +32,12 @@
 
 
 ## Inbox — new notes land here
-- [AEGIS lives in F:\AEGIS](aegis-lives-in-f-aegis.md) - the app plus every QMS paper in F:\AEGIS\QMS; he starts it with Start AEGIS.cmd (14 Dec 2026).
-- [AEGIS live read + owner Admin until Validation](aegis-live-read-and-owner-admin-until-validation.md) - `aegis-live.sh "<SELECT>"` read-only; builder rule lifted 14 Dec, he steps down before VP-001 (14 Dec 2026).
-- [hr-premium-identity repo skill header needs quotes](hr-premium-identity-skill-header-needs-quotes.md) - strict YAML fails at line 2; quote it in the next PR touching .claude/ (user copy fixed 14 Dec 2026).
-- [Prompt hooks all failing with exit 66 = Windows shutting down](prompt-hook-exit-66-means-windows-was-shutting-down.md) - battery power-off or Start-menu restart killed them mid-run; the hooks are fine (14 Dec 2026).
-- [Laptop battery holds 49% and dies under load](laptop-battery-holds-half-and-dies-under-load.md) - a Kernel-Power 41 with no dump is power loss; 5 Dec and 8 Dec crashes were the battery (14 Dec 2026).
-- [AEGIS papers load through domain functions over ssh](aegis-papers-are-loaded-through-domain-functions-over-ssh.md) - 34 Phase 0 drafts loaded 14 Dec 2026; codes can't be chosen; appendices and reports have no type yet.
-- [Spare CHAOS disk stays unmounted after a crash](spare-chaos-disk-stays-unmounted-after-a-crash.md) - dirty NTFS after an unclean shutdown; `sudo ntfsfix -d /dev/nvme0n1p6` then mount (14 Dec 2026).
-- [No frame of a video may show Claude](no-frame-of-a-video-may-show-claude.md) - owner rule 14 Dec 2026: no Claude app, chat, model name or extension in any video; audit the rendered frames before sending.
-- [The app ignores disabledMcpServers for claude.ai connectors](the-app-ignores-disabledmcpservers-for-claude-ai-connectors.md) - Supabase PHAROS stayed connected in Phoenix sessions though listed off; pharos-sql-guard.mjs now refuses its writes there, reads stay (14 Dec 2026).
-- [AEGIS backup buttons + laptop copy](aegis-backup-buttons-and-laptop-copy.md) - aegis#13 live (1.4.0); laptop task installed; a scheduled task must never run a script from AppData\Local (the app's private copy) (14 Dec 2026).
+- 🥇 [NEVER suggest moving a vacant area's list to other reps; Claude never moves a customer — the system administrator does it by hand](never-move-a-vacant-areas-list-to-other-reps.md) - golden rule, 17 Dec; 23 Nov's 2,010-doctor move was reverted the same evening.
+- [App scheduled tasks belong to the Claude ACCOUNT](app-scheduled-tasks-belong-to-the-claude-account.md) - after the 18 Dec account switch they vanished, but the folders stayed; recreate the live ones as `-2` copies that read the original SKILL.md. Everything else is on the machine and carried over.
+- [Claude memory import sync runs hourly](claude-memory-import-sync-runs-hourly.md) - new Phoenix owner rulings reach his Telegram as claude.ai import blocks; he pastes them; never re-baseline `seen.txt`.
+- [A new Claude account starts sessions on Extra high](a-new-claude-account-starts-sessions-on-extra-high.md) - 18 Dec switch: no saved picker default, so a turn took a median of 267 s vs 23-42 s on High; read every session's effort first after a switch.
+
+
 
 
 

@@ -55,6 +55,7 @@ import {
   UsersRound,
   WalletCards,
   Waypoints,
+  Globe2,
 } from "lucide-react";
 
 import type { NavigationPermission, NavigationSectionItem } from "@/config/system-navigation";
@@ -201,6 +202,7 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   // Reps Plans had an entry here until 2026-09-21, when the owner merged it into Reps List — its board
   // is the Call rate tab there, and /employee-portals/reps-plans forwards to it.
   { label: "Territory", fullLabel: "Territory Management", href: "/employee-portals/territory-management", icon: Waypoints, flags: ["showTerritoryManagementTab"], permission: { resource: "territory", action: "read" } },
+  { label: "Egypt Live", fullLabel: "Egypt Live", href: "/employee-portals/egypt-live", icon: Globe2, flags: ["showEgyptLiveTab"], permission: { resource: "territory", action: "read" } },
   { label: "Targets", fullLabel: "Targets", href: "/employee-portals/targets", icon: Target, flags: ["showTargetsTab"], permission: { resource: "sales", action: "read" } },
   // Spotlight (self) — the rep's own recognition sheet, MEDICAL REP ONLY (owner, 2026-09-30). Its page
   // gates on spotlight_self:read, mirrored here; keep in sync with the sidebar entry in
@@ -237,6 +239,7 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   { label: "My map", fullLabel: "My map", href: "/employee-portals/my-map", icon: MapIcon, flags: ["showMyMapTab"], permission: { resource: "phoenix_crm", action: "read" } },
   { label: "Far visits", fullLabel: "Far-visit week", href: "/employee-portals/far-visit-week", icon: CalendarRange, flags: ["showFarVisitWeekTab"], permission: { resource: "phoenix_crm", action: "read" } },
   { label: "Potential", fullLabel: "Customer potential", href: "/employee-portals/customer-potential", icon: Pill, flags: ["showCustomerPotentialTab"], permission: { resource: "phoenix_crm", action: "read" } },
+  { label: "Vs sales", fullLabel: "Potential vs sales", href: "/employee-portals/potential-sales", icon: TrendingUp, flags: ["showPotentialSalesTab"], permission: { resource: "phoenix_crm", action: "read" } },
   { label: "Calendar", fullLabel: "Team Calendar", href: "/employee-portals/team-calendar", icon: CalendarRange, flags: ["showTeamCalendarTab"] },
   { label: "Absence", fullLabel: "Field Absence Calendar", href: "/employee-portals/field-absence", icon: CalendarX2, flags: ["showFieldAbsenceTab"], permission: { resource: "field_absence", action: "read" } },
   { label: "DV Planner", fullLabel: "DV Planner", href: "/employee-portals/dv-planner", icon: CalendarCheck2, flags: ["showDoubleVisitReportTab"], permission: { resource: "double_visit_analytics", action: "read" } },

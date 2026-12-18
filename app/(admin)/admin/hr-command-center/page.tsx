@@ -6,8 +6,10 @@ import { HrOperationsOverview } from "@/components/hr/hr-operations-overview";
 import { TalentAcquisitionOverview } from "@/components/hr/talent-acquisition-overview";
 import { AppRouteLoadingState } from "@/components/ui/loading-state";
 import { resolveLandingPathForRole } from "@/lib/auth/landing";
+import { canAccess } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage, resolveViewerIdentityFromPage } from "@/lib/auth/server";
 import { HR_OPERATIONS_SPECIALIST_SEAT } from "@/lib/auth/hr-functions";
+import { getBrowserKey } from "@/lib/google-maps/server";
 import { formatHrIdForDisplay } from "@/lib/hr-id";
 import { getHrCommandCenterData, hrBundleForRole } from "@/lib/hr/command-center";
 import { getHrOperationsOverview } from "@/lib/hr/hr-operations-overview";
@@ -165,7 +167,19 @@ async function HrCommandCenterContent({
     return <HrOperationsOverview data={data} identity={identity} />;
   }
   if (isTalentAcquisition && "cvToday" in data) {
-    return <TalentAcquisitionOverview data={data} identity={identity} />;
+    // Where to hire: drawn only for a seat that can read both halves of it — the territory map and the
+    // vacancies. Its route asks the same two keys; this only decides whether the panel is drawn.
+    const [territoryOpen, vacanciesOpen] = await Promise.all([
+      canAccess(access, "territory", "read"),
+      canAccess(access, "vacancies", "read"),
+    ]);
+    return (
+      <TalentAcquisitionOverview
+        data={data}
+        hiringMap={territoryOpen && vacanciesOpen ? { browserKey: getBrowserKey() || null } : undefined}
+        identity={identity}
+      />
+    );
   }
   if ("groups" in data && !("calendar" in data)) {
     return <HrCommandCenter data={data} identity={identity} />;

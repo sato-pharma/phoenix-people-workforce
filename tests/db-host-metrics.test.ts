@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import {
+  CONNECTION_REFRESH_GAP_MINUTES,
   LOW_MEMORY_MB,
   LOW_MEMORY_MINUTES,
   LOW_ROOT_DISK_MB,
@@ -13,6 +14,7 @@ import {
   dbHostRates,
   dbHostSamplerRefusal,
   parseDbHostMetrics,
+  shouldRefreshConnections,
   type DbHostSample,
 } from "../src/lib/observability/db-host-metrics.ts";
 import { stripComments } from "./support/comment-strip.ts";
@@ -164,6 +166,33 @@ export async function runDbHostMetricsTests() {
   assessDbHostAlarms(missing, { ...sample, memAvailableMb: null }, day1 + 4 * minute);
   assert.equal(missing.lowMemoryStreak, 0, "a reading with no memory figure is not a low one, so it breaks the run");
 
+  // --- 15 December 2026, replayed ------------------------------------------------------------------
+  // Available memory as the worker logged it, one reading a minute from 16:30 Cairo to the freeze at 16:49 (16:33 was not read).
+  const freeze: (number | null)[] = [1904, 986, 986, null, 593, 417, 417, 313, 313, 303, 303, 302, 302, 293, 293, 286, 286, 272, 272, 157];
+  const at1630 = Date.parse("2026-12-15T14:30:00Z");
+  const replay = createDbHostAlarmState();
+  const alarmedAt: number[] = [];
+  const refreshedAt: number[] = [];
+  let lastRefresh: number | null = null;
+  freeze.forEach((memAvailableMb, index) => {
+    const reading = { ...sample, memAvailableMb } satisfies DbHostSample;
+    const atMs = at1630 + index * minute;
+    if (shouldRefreshConnections(reading, lastRefresh, atMs)) {
+      lastRefresh = atMs;
+      refreshedAt.push(30 + index);
+    }
+    if (assessDbHostAlarms(replay, reading, atMs).length > 0) alarmedAt.push(30 + index);
+  });
+  assert.deepEqual(refreshedAt, [37, 42, 47], "the connections are refreshed at 16:37, twelve minutes before the freeze, and every 5 minutes while it stays low");
+  assert.deepEqual(alarmedAt, [41], "and the alarm goes out at 16:41, eight minutes before the freeze it once slept through");
+
+  assert.equal(shouldRefreshConnections(low, null, day1), true, "the first low reading refreshes the connections");
+  assert.equal(shouldRefreshConnections(edge, null, day1), false, `exactly ${LOW_MEMORY_MB} MB is not low`);
+  assert.equal(shouldRefreshConnections({ ...sample, memAvailableMb: null }, null, day1), false, "an unread figure is not a low one");
+  const gap = CONNECTION_REFRESH_GAP_MINUTES * minute;
+  assert.equal(shouldRefreshConnections(low, day1, day1 + gap - 1), false, "never twice inside the gap");
+  assert.equal(shouldRefreshConnections(low, day1, day1 + gap), true, "and again once it has passed");
+
   // 08:00 UTC on 28 Oct is 11:00 Cairo (summer time, UTC+3); 22:30 UTC is already 29 Oct in Cairo.
   assert.equal(cairoDay(day1), "2026-10-28");
   assert.equal(cairoDay(Date.parse("2026-10-28T22:30:00Z")), "2026-10-29", "the day is CAIRO's, not UTC's");
@@ -191,8 +220,8 @@ export async function runDbHostMetricsTests() {
 
   // --- the wording ---------------------------------------------------------------------------------
   const memoryText = dbHostAlarmMessage("low_memory", low);
-  assert.match(memoryText.message, /99 MB available of 1,932 MB/, "the message carries the host's own figures");
-  assert.match(memoryText.message, /Nothing is changed automatically/, "it says nothing was done on its own");
+  assert.match(memoryText.message, /399 MB available of 1,932 MB/, "the message carries the host's own figures");
+  assert.match(memoryText.message, /has tried refreshing the database's connections/, "it says what was already done on its own");
   assert.match(memoryText.message, /Compute and Disk screen/, "and names the screen where the size is decided — never a chat OK");
   const diskText = dbHostAlarmMessage("low_root_disk", fullDisk);
   assert.match(diskText.message, /499 MB free/);
@@ -229,6 +258,39 @@ export async function runDbHostMetricsTests() {
   assert.match(sampler, /dbHostSamplerRefusal\(process\.env\)/, "the sampler starts only where the pure gate allows");
   assert.doesNotMatch(sampler, /^import[^\n]*@\/lib\/notifications/m, "the notification graph is loaded only when an alarm fires");
   assert.doesNotMatch(sampler, /log(?:Info|Warning|Error)\([^;]*\bkey\b/, "the key never reaches a log line");
+
+  assert.match(
+    sampler,
+    /if \(shouldRefreshConnections\(sample, lastRefreshAtMs, atMs\)\) \{\s*lastRefreshAtMs = atMs;\s*void refreshConnections\(sample\);/,
+    "a low reading refreshes the connections, and the time is kept so the gap holds",
+  );
+  assert.match(sampler, /getSupabaseAdmin\(\)\.rpc\("refresh_rest_connections", \{/, "through the service-role function");
+  // 18 Dec 2026: the refresh was only in the worker's Railway log, gone once 20 deployments replaced it, so the
+  // 16 Dec 16:30 burst could not be tied to a refresh or cleared of one. The worker now hands its reading over
+  // and the function keeps a row.
+  assert.match(sampler, /p_mem_available_mb: sample\.memAvailableMb,/, "the reading that made the worker ask is recorded");
+  assert.match(sampler, /p_swap_used_mb: sample\.swapUsedMb,/);
+  assert.match(sampler, /p_source: "worker",/, "a refresh the worker asked for is told apart from one by hand");
+
+  const migration = readFileSync(new URL("../supabase/migrations/20261215172010_rest_connection_memory_guard.sql", import.meta.url), "utf8");
+  for (const fn of ["refresh_rest_connections", "rest_connection_memory"]) {
+    assert.ok(migration.includes(`revoke execute on function public.${fn}() from public, anon, authenticated;`), `${fn} is closed to every browser role`);
+    assert.ok(migration.includes(`grant execute on function public.${fn}() to service_role;`), `${fn} is open to the server alone`);
+  }
+  assert.match(migration, /pg_notify\('pgrst', 'reload schema'\)/, "the refresh asks PostgREST for a schema reload");
+
+  const record = readFileSync(new URL("../supabase/migrations/20261218063336_record_each_connection_refresh.sql", import.meta.url), "utf8");
+  const signature = "public.refresh_rest_connections(numeric, numeric, text)";
+  assert.ok(record.includes(`revoke execute on function ${signature} from public, anon, authenticated;`), "the recording refresh is closed to every browser role");
+  assert.ok(record.includes(`grant execute on function ${signature} to service_role;`), "and open to the server alone");
+  assert.ok(record.includes("drop function if exists public.refresh_rest_connections();"), "the old no-argument copy is gone, so a call is never ambiguous");
+  assert.match(record, /p_source text default 'by_hand'/, "a call with no arguments still works, recorded as by hand");
+  assert.match(record, /^alter table public\.db_connection_refreshes enable row level security;/m);
+  assert.match(record, /^revoke all on table public\.db_connection_refreshes from public, anon, authenticated;/m, "the record is never readable from a browser");
+  const insertAt = record.indexOf("insert into public.db_connection_refreshes");
+  const warningAt = record.indexOf("raise warning 'db_connection_refreshes insert failed");
+  const notifyAt = record.indexOf("perform pg_notify('pgrst', 'reload schema');");
+  assert.ok(insertAt > 0 && warningAt > insertAt && notifyAt > warningAt, "the row is written first, and a failed write never stops the reload");
 
   const alert = read("src/lib/observability/db-host-alert.ts");
   assert.match(alert, /channels: \["in_app", "telegram", "push"\]/, "the alarm goes in-app, Telegram and push");

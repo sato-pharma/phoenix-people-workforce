@@ -28,6 +28,7 @@
 
 import { isBatchActor } from "@/lib/recruitment/batch-actor";
 import { chunkIds } from "@/lib/recruitment/db-batch";
+import { interviewOutcomeGroup, readInterviewOutcome } from "@/lib/recruitment/interview-calendar-types";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -154,18 +155,21 @@ export function buildChannelEffectiveness(
 export type FunnelStep = {
   label: string;
   count: number;
-  /** Share of the step above. Null on the first step, which has nothing to convert from. */
+  /** Share of the step above. Null on the first step, and wherever a share would not be true. */
   conversionFromPrevious: number | null;
+  /** Why the count stands alone, in plain words. Null when there is a share, or nothing to compare with. */
+  whyNoShare: string | null;
 };
 
 /**
- * A funnel where every step is a subset of the one above it.
- *
- * `conversionFromPrevious` is deliberately not "share of the top": a reader comparing 14 of 745
- * against 1 of 745 learns that both are small, while 1 of 14 says the interview step is where the
- * pipeline actually stops. The steps must be passed already ordered and already nested; this does
- * not verify that, because the caller's ordering IS the definition of the funnel.
+ * One step on its way in: the PEOPLE in it, or a bare count when what is counted is not people we can name.
+ * `whyNoShare` is what the card says when no share can be printed.
  */
+type FunnelStepInput = { label: string; whyNoShare?: string } & (
+  | { people: ReadonlySet<string> }
+  | { count: number }
+);
+
 /**
  * How many offers have been made — across BOTH tables that hold one.
  *
@@ -186,25 +190,135 @@ export type FunnelStep = {
  * for a person who also receives a letter, this will count them twice — the fix then is to give
  * `offers` a real link, not to pick one table and hide the other.
  *
- * Expect this to exceed the Interviews step. That is not a bug in the arithmetic; it is the process
- * genuinely running outside the ATS, and the funnel showing it is the point.
+ * Expect this to disagree with the steps around it. That is not a bug in the arithmetic; it is the
+ * process genuinely running outside the ATS, and the funnel showing it is the point. It is also why the
+ * Offers step carries a count and no share: these are letters, not people out of the step above.
  */
 export function offersMade(governed: number | null | undefined, letters: number | null | undefined): number {
   return (governed ?? 0) + (letters ?? 0);
 }
 
-export function buildFunnel(steps: readonly { label: string; count: number }[]): FunnelStep[] {
+/**
+ * The funnel, each step against the one above it — and a share ONLY where that share is true.
+ *
+ * `conversionFromPrevious` is deliberately not "share of the top": a reader comparing 14 of 745
+ * against 1 of 745 learns that both are small, while 1 of 14 says the interview step is where the
+ * pipeline actually stops.
+ *
+ * A SHARE IS PROVEN, NEVER ASSUMED. This used to divide each count by the one before it and trust the
+ * caller to pass nested steps. They were not nested: on 15 Dec 2026 the card read "97 offers, 9700.0% of
+ * interviews", because the two counts came from tables that do not contain each other. A step now
+ * gets a share only when both steps name their people and every person in it is also in the step above,
+ * so a share can neither pass 100% nor be a believable-looking percentage of the wrong crowd. Anywhere
+ * else the count stands alone and says why.
+ */
+export function buildFunnel(steps: readonly FunnelStepInput[]): FunnelStep[] {
   return steps.map((step, index) => {
-    const previous = index === 0 ? null : steps[index - 1].count;
+    const count = "people" in step ? step.people.size : step.count;
+    if (index === 0) return { label: step.label, count, conversionFromPrevious: null, whyNoShare: null };
+
+    const above = steps[index - 1];
+    const contained =
+      "people" in step && "people" in above && [...step.people].every((person) => above.people.has(person));
+    if (!contained) {
+      return {
+        label: step.label,
+        count,
+        conversionFromPrevious: null,
+        whyNoShare:
+          step.whyNoShare ??
+          `Not everyone here came through the step above, so this is not a share of ${above.label.toLowerCase()}.`,
+      };
+    }
     return {
       label: step.label,
-      count: step.count,
-      conversionFromPrevious:
-        previous === null || previous === 0 ? null : step.count / previous,
+      count,
+      conversionFromPrevious: above.people.size === 0 ? null : count / above.people.size,
+      whyNoShare: null,
     };
   });
 }
 
+/** A booking on the Interview Calendar, as the funnel reads it. */
+type CalendarInterviewRow = { candidate_id: string | null; starts_at: string | null; outcome: string | null };
+
+/** An interview recorded on an application, the older door, with the candidate behind that application. */
+type ApplicationInterviewRow = {
+  candidateId: string | null;
+  scheduledAt: string | null;
+  outcome: string | null;
+};
+
+/**
+ * The candidates who sat an interview — people, not bookings, so a second round is not a second person.
+ *
+ * THERE ARE TWO DOORS HERE TOO, and the funnel only ever counted the one nobody uses. Measured on
+ * production 2026-12-15: `ats_interviews`, the interview hung on an application, held 1 row;
+ * `ats_interview_bookings`, the Interview Calendar, held 206. Unlike the two offer tables these DO
+ * share a key (the candidate), so somebody on both is one person.
+ *
+ * "SAT" means the time has come and nobody recorded that they did not turn up. `Didn't come` and the
+ * three reasons under it (interview-calendar-types.ts) are a person lost BEFORE the interview. An
+ * interview with no outcome yet still counts: that is the interviewer's answer missing, not the person.
+ *
+ * Somebody interviewed from outside Recruitment has no candidate record, so they are not a share of the
+ * candidates and are not in this step. `interview-volume.ts` counts them, for the ratio that needs them.
+ */
+export function interviewedCandidateIds(
+  calendar: readonly CalendarInterviewRow[],
+  onApplications: readonly ApplicationInterviewRow[],
+  now: Date,
+): Set<string> {
+  const hasHappened = (at: string | null) => at !== null && Date.parse(at) <= now.getTime();
+  const people = new Set<string>();
+  for (const row of calendar) {
+    if (!row.candidate_id || !hasHappened(row.starts_at)) continue;
+    if (interviewOutcomeGroup(readInterviewOutcome(row.outcome)) === "did_not_come") continue;
+    people.add(row.candidate_id);
+  }
+  for (const row of onApplications) {
+    if (!row.candidateId || !hasHappened(row.scheduledAt)) continue;
+    if (row.outcome === "no_response") continue;
+    people.add(row.candidateId);
+  }
+  return people;
+}
+
+/** A hired application, as the loader reads it. */
+type HiredApplicationRow = {
+  id: string;
+  candidate_id: string | null;
+  converted_employee_hr_id: string | null;
+  attributed_channel_code: string | null;
+  last_stage_changed_at: string | null;
+};
+
+/**
+ * Everyone hired, one row a person, with the application behind the hire where there is one.
+ *
+ * A HIRE IS THE CANDIDATE'S OWN STATUS, not an application at the `hired` stage. A CV is shortlisted,
+ * interviewed and hired on the candidate record, and most are never filed against a vacancy: on
+ * 2026-12-15, 55 candidates were marked hired and 2 applications were. The application still matters,
+ * because it holds the advert a person tagged, and one at `hired` counts even if the record lags it.
+ */
+export function hiredCandidates<T extends { id: string; status: string | null }>(
+  candidates: readonly T[],
+  applications: readonly HiredApplicationRow[],
+): { candidate: T; application: HiredApplicationRow | null }[] {
+  const byCandidate = new Map<string, HiredApplicationRow>();
+  for (const application of applications) {
+    if (!application.candidate_id) continue;
+    const candidateId = String(application.candidate_id);
+    const known = byCandidate.get(candidateId);
+    // Two hired applications for one person are one hire; keep the one that carries the advert.
+    if (!known || (!known.attributed_channel_code && application.attributed_channel_code)) {
+      byCandidate.set(candidateId, application);
+    }
+  }
+  return candidates
+    .map((candidate) => ({ candidate, application: byCandidate.get(candidate.id) ?? null }))
+    .filter(({ candidate, application }) => candidate.status === "hired" || application !== null);
+}
 
 // ── reading it out of the database ──────────────────────────────────────────────────────────────
 //
@@ -265,11 +379,13 @@ export async function loadHiringAnalytics(access: AccessContext): Promise<Hiring
   await assertPermission(access, "candidates", "read");
 
   const [candidateRows, eventRows] = await Promise.all([
-    readAllPages<{ id: string; source: string | null; created_at: string | null }>(
-      "ats_candidates",
-      "id,source,created_at",
-      "created_at",
-    ),
+    readAllPages<{
+      id: string;
+      source: string | null;
+      created_at: string | null;
+      status: string | null;
+      status_changed_at: string | null;
+    }>("ats_candidates", "id,source,created_at,status,status_changed_at", "created_at"),
     readAllPages<{
       id: string;
       candidate_id: string | null;
@@ -297,22 +413,33 @@ export async function loadHiringAnalytics(access: AccessContext): Promise<Hiring
   // BOTH offer tables, because an offer can be made through either door and this step used to see
   // only the door nobody uses. See `offersMade` for why they cannot be deduplicated.
   //
-  // The hired rows are READ, not counted: source-of-hire needs each hire's candidate, its manual
-  // tag and who it came from, and the count for the funnel's last step is just their length.
-  const [applications, interviews, governedOffers, letterOffers, hiredAppRows, channels] = await Promise.all([
-    supabase.from("ats_applications").select("id", { count: "exact", head: true }),
-    supabase.from("ats_interviews").select("id", { count: "exact", head: true }),
+  // The hired applications are READ, not counted: source-of-hire needs the advert a person tagged on one.
+  // Both interview doors are read too, because the step counts PEOPLE and one person can sit several
+  // rounds. See `interviewedCandidateIds`.
+  const now = new Date();
+  const [calendarRows, applicationInterviewRows, governedOffers, letterOffers, hiredAppRows, channels] = await Promise.all([
+    fetchAllRows<CalendarInterviewRow>(
+      () =>
+        supabase
+          .from("ats_interview_bookings")
+          .select("candidate_id,starts_at,outcome")
+          .not("candidate_id", "is", null)
+          .lte("starts_at", now.toISOString()),
+      "id",
+    ),
+    fetchAllRows<{
+      scheduled_at: string | null;
+      outcome: string | null;
+      application: { candidate_id: string | null } | null;
+    }>(
+      () => supabase.from("ats_interviews").select("scheduled_at,outcome,application:ats_applications(candidate_id)"),
+      "id",
+    ),
     supabase.from("ats_offers").select("id", { count: "exact", head: true }),
     supabase.from("offers").select("id", { count: "exact", head: true }),
     // Every hire, paged to a short page by the unique `id`: a hire a response cap dropped would leave
     // the source-of-hire report short with nothing to say so.
-    fetchAllRows<{
-      id: string;
-      candidate_id: string | null;
-      converted_employee_hr_id: string | null;
-      attributed_channel_code: string | null;
-      last_stage_changed_at: string | null;
-    }>(
+    fetchAllRows<HiredApplicationRow>(
       () =>
         supabase
           .from("ats_applications")
@@ -323,10 +450,13 @@ export async function loadHiringAnalytics(access: AccessContext): Promise<Hiring
     listJobPostChannels({ includeInactive: true }),
   ]);
 
-  // The automatic advert for the hired candidates only — a targeted read, not the whole intake log.
-  const hiredCandidateIds = Array.from(
-    new Set(hiredAppRows.map((row) => (row.candidate_id ? String(row.candidate_id) : "")).filter(Boolean)),
+  const hired = hiredCandidates(
+    candidateRows.map((row) => ({ ...row, id: String(row.id) })),
+    hiredAppRows,
   );
+
+  // The automatic advert for the hired candidates only — a targeted read, not the whole intake log.
+  const hiredCandidateIds = hired.map(({ candidate }) => candidate.id);
   const intakeCodeByCandidate = new Map<string, string>();
   // Batches of a hundred ids (a longer `.in()` overflows the request URL and answers no rows, not an
   // error), each paged to a short page. A candidate's events all sit in one batch, so the earliest
@@ -355,28 +485,49 @@ export async function loadHiringAnalytics(access: AccessContext): Promise<Hiring
     intakeCodeByCandidate.set(candidateId, code);
   }
 
-  const coarseSourceByCandidate = new Map(candidates.map((candidate) => [candidate.id, candidate.source]));
-  const hires: HiredApplicationInput[] = hiredAppRows.map((row) => {
-    const candidateId = row.candidate_id ? String(row.candidate_id) : "";
-    return {
-      applicationId: String(row.id),
-      candidateId,
-      employeeHrId: row.converted_employee_hr_id,
-      hiredAt: row.last_stage_changed_at,
-      manualChannelCode: row.attributed_channel_code,
-      coarseSource: coarseSourceByCandidate.get(candidateId) ?? null,
-      autoChannelCode: intakeCodeByCandidate.get(candidateId) ?? null,
-    };
-  });
+  const hires: HiredApplicationInput[] = hired.map(({ candidate, application }) => ({
+    applicationId: application ? String(application.id) : null,
+    candidateId: candidate.id,
+    employeeHrId: application?.converted_employee_hr_id ?? null,
+    hiredAt: application?.last_stage_changed_at ?? candidate.status_changed_at,
+    manualChannelCode: application?.attributed_channel_code ?? null,
+    coarseSource: candidate.source,
+    autoChannelCode: intakeCodeByCandidate.get(candidate.id) ?? null,
+  }));
+
+  // Every step that can name its people does, inside the pool read above: a candidate added between two
+  // of these reads must not cost the step its share.
+  const pool = new Set(candidates.map((candidate) => candidate.id));
+  const interviewed = interviewedCandidateIds(
+    calendarRows,
+    applicationInterviewRows.map((row) => ({
+      candidateId: row.application?.candidate_id ?? null,
+      scheduledAt: row.scheduled_at,
+      outcome: row.outcome,
+    })),
+    now,
+  );
 
   return {
     channels: buildChannelEffectiveness(candidates, events),
+    // No "Applications" step. Every candidate applied, so it is the first step under another name; what it
+    // counted was `ats_applications`, CVs filed against a vacancy by hand. That was 8 of 714 on 2026-12-15,
+    // with 6 of the 55 people hired among them, so it said 99% of candidates were lost where nobody was.
     funnel: buildFunnel([
-      { label: "Candidates", count: candidates.length },
-      { label: "Applications", count: applications.count ?? 0 },
-      { label: "Interviews", count: interviews.count ?? 0 },
-      { label: "Offers", count: offersMade(governedOffers.count, letterOffers.count) },
-      { label: "Hired", count: hiredAppRows.length },
+      { label: "Candidates", people: pool },
+      { label: "Interviewed", people: new Set([...interviewed].filter((id) => pool.has(id))) },
+      {
+        label: "Offers",
+        count: offersMade(governedOffers.count, letterOffers.count),
+        whyNoShare:
+          "Counts every offer letter, including any to people with no interview recorded, so it is not a share of those interviewed.",
+      },
+      {
+        label: "Hired",
+        people: new Set(hiredCandidateIds),
+        whyNoShare:
+          "Counts every candidate marked as hired, including any with no offer letter linked, so it is not a share of offers.",
+      },
     ]),
     sourceOfHire: buildSourceOfHire(
       hires,

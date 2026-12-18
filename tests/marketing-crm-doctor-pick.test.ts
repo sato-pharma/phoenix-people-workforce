@@ -175,12 +175,12 @@ export async function runMarketingCrmDoctorPickTests() {
   const select = code("src/components/ui/searchable-select.tsx");
   assert.match(select, /freeTextValue\?: \(typed: string\) => string;/, "free typing is an opt-in prop of the shared select");
   assert.match(select, /if \(!freeTextValue\) return null;/, "without the prop the select offers no typed row — every other select is unchanged");
-  assert.match(select, /option\.lowerLabel === lowerTyped\)\) return null;/, "typing a listed name picks the listed row, never a duplicate");
+  assert.match(select, /isSameTypedText\(option\.label, typed\)\)\) return null;/, "typing a listed name picks the listed row, never a duplicate");
   assert.match(select, /\} else if \(freeTextRow\) \{\s*selectOption\(freeTextRow\.value\);/, "Enter takes the typed name only when nothing listed matches");
   assert.doesNotMatch(select.slice(select.indexOf("freeTextRow ? ("), select.indexOf("filteredOptions.length === 0 ? (")), /truncate|rounded/, "the typed row is square and never ellipsised");
 
   const doctorForm = code("src/components/employee-portal/marketing-validation-workspace.tsx");
-  assert.match(doctorForm, /freeTextValue=\{typedCrmDoctorValue\}/, "the doctor box accepts a typed name");
+  assert.match(doctorForm, /freeTextValue=\{\(typed\) => \{[^}]*return typedCrmDoctorOffer\(typed, /, "the doctor box accepts a typed name");
   assert.match(
     doctorForm,
     /const typedName = readTypedCrmDoctorName\(value\);\s*if \(typedName\) \{\s*updateCustomer\(customer\.key, \{ crmCustomerId: "", name: typedName, notOnCrmList: true \}\);/,
@@ -205,7 +205,7 @@ export async function runMarketingCrmDoctorPickTests() {
   assert.match(insert, /area_id: owner\.areaId \?\? null,/, "area_id still comes from the owner, never from the hand-chosen area");
   assert.doesNotMatch(insert, /extracted_area_name: [^,\n]*chosen/, "the GPS area is never overwritten by the chosen one");
   assert.match(service, /resolveCrmDoctorPick\(/, "the server re-checks every pick before anything is written");
-  assert.match(service, /evidence_photo_captured_at, crm_list_status, crm_list_source"\)/, "the approval window reads the flag");
+  assert.match(service, /evidence_photo_captured_at, crm_list_status, crm_list_source[,"]/, "the approval window reads the flag");
   assert.match(service, /customerCrmListFlag: crmListFlag\(customerRow\?\.crm_list_status, \{\s*check: listCheckFacts\.get\(request\.customerId \?\? ""\),\s*source: customerRow\?\.crm_list_source,/, "the approval summary carries the flag sentence");
   assert.equal((service.match(/customerCrmListFlag: customerCrmFlagById\.get\(request\.customerId\)/g) ?? []).length, 2, "the inbox row and the history row both carry the flag");
 

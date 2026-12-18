@@ -463,13 +463,14 @@ function checkThePhoneTop() {
     "🔴 on a phone the band is the title and the board's one line; the classes reach the title row alone, never the hairline rule under it",
   );
   assert.ok(!title.includes("max-sm:[&>div]:"), "🔴 never every child of the band: padding on the hairline rule would draw it eight pixels thick on a phone");
-  assert.ok(title.includes("description={title.description}"), "the sentence under the title is still handed in: a desktop draws it");
+  assert.ok(title.includes("description={title.description}"), "the sentence under the title is still handed in (no header draws it since 17 Dec 2026)");
   assert.ok(title.includes("hero={(line) => <PlaceChecksTitle line={line} title={title} />}"), "and the board draws that band around its one line");
   // The band's own markup, which those classes are written against: a title row first, then the rule.
   const hero = raw("src/components/admin/admin-design-system.tsx");
   const band = hero.slice(hero.indexOf("export function AdminPageHero("), hero.indexOf("export function AdminInsightChip("));
   assert.match(band, /<section className=\{cn\("min-w-0", className\)\}>\s*<div\s/, "the band's first child is the title row");
-  assert.match(band, /<h1 className=\{pageHeaderTitleClassName\}>\{title\}<\/h1>\s*<p className=\{pageHeaderDescriptionClassName\}>\{description\}<\/p>/, "the sentence is the paragraph right after the title");
+  // The owner, 17 Dec 2026: "remove all header texts" — the band draws the title and no sentence under it.
+  assert.doesNotMatch(band, /<p className=\{pageHeaderDescriptionClassName\}>\{description\}<\/p>/, "no header draws a sentence under its title");
   assert.match(band, /<\/div>\s*<div aria-hidden="true" className=\{pageHeaderRuleClassName\} \/>\s*<\/section>/, "and the rule is its second and last child");
 }
 

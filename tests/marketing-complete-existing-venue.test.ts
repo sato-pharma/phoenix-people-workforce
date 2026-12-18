@@ -182,12 +182,22 @@ export function runMarketingCompleteExistingVenueTests() {
     /\.neq\("evidence_status", "complete"\)/,
     "the venue UPDATE must repeat the precondition so a concurrent completion cannot overwrite it",
   );
-  // And only a COMPLETE capture is worth the write: a venue row is shared by every customer in the
-  // area, so swapping one rep's partial capture for another's improves nothing.
+  // A partial capture is worth the write in ONE case: it brings a location to a venue that has none
+  // (owner, 2026-12-15: a location and a code Phoenix recognises validate a pharmacy). A venue row is
+  // shared by every customer in the area, so a stored location is never swapped for another's.
+  const locationBlock = /const locationUpdate = await supabase[\s\S]*?\.maybeSingle\(\);/.exec(service);
+  assert.ok(locationBlock, "the location-only UPDATE must be findable");
   assert.match(
     service,
-    /if \(normalizedPharmacy\.evidenceStatus !== "complete"\) return storedRow;/,
-    "a partial capture must never be written over a venue's stored evidence",
+    /if \(hasUsableLocation\(storedRow\.captured_latitude, storedRow\.captured_longitude\)\) return storedRow;\s*if \(!hasUsableLocation\(normalizedPharmacy\.capturedLatitude, normalizedPharmacy\.capturedLongitude\)\) return storedRow;/,
+    "a partial capture must never be written over a venue's stored location",
+  );
+  assert.match(locationBlock[0], /\.is\("captured_latitude", null\)/, "and the UPDATE repeats it, so whoever placed the venue first keeps it");
+  assert.match(locationBlock[0], /evidence_status: "pending"/, "a location without a photo is never complete evidence");
+  assert.doesNotMatch(
+    locationBlock[0],
+    /\b(validation_status|validated_by_hr_id|validated_at|validation_notes|evidence_photo_name|display_name|pharmacy_code|owner_hr_id|area_id):/,
+    "adding a location must never rewrite a verdict, a photo or the venue's identity",
   );
 
   // The verdict columns are a HUMAN's decision about this shop — including a Super Admin's desk
@@ -273,7 +283,7 @@ export function runMarketingCompleteExistingVenueTests() {
   );
   assert.match(
     service,
-    /customerEvidenceStatus: \(customerRow\.evidence_status \?\? "missing"\)/,
+    /customerEvidenceStatus: marketingCustomerHalf\(customerRow\)/,
     "each link's customer half must come from that link's own customer, not from this submission",
   );
 
@@ -291,8 +301,8 @@ export function runMarketingCompleteExistingVenueTests() {
   // Sent only when it could change something, so an ordinary attach still sends the id alone.
   assert.match(
     workspace,
-    /existingPharmacyId: pharmacy\.existingPharmacyId,\s*\.\.\.\(hasCompleteCapture\(pharmacy\.capture\)/,
-    "the form must send a capture for an attached shop only when that capture is complete",
+    /existingPharmacyId: pharmacy\.existingPharmacyId,\s*\.\.\.\(hasCompleteCapture\(pharmacy\.capture\) \|\| placesAnUnplacedPharmacy\(pharmacy\.capture, storedHasLocation\(pharmacy\)\)/,
+    "the form must send a capture for an attached shop only when it is complete, or places a shop that has no location",
   );
   // Never offered at a desk: a point chosen from map search is not field proof, which is exactly
   // why these rows are short in the first place.

@@ -64,7 +64,13 @@ export function runNeedsYouOfficeAllocationDriftTests() {
   // The label carries the three figures that make it actionable, and spells them out.
   assert.match(row.label, /3,698 of 109,719 Office units/, `the label states the movement: ${row.label}`);
   assert.match(row.label, /3\.37%/, `the label states the share: ${row.label}`);
-  assert.match(row.label, /^CNS 2025-12/, `the label opens with the line and month: ${row.label}`);
+  assert.match(row.label, /^CNS December 2025:/, `the label opens with the line and month: ${row.label}`);
+  // 🔒 The month in words, never the stored key (owner, 2026-12-15: "read November 2026"). The board
+  // printed "CNS 2026-11: …" and "2026-11 is published" on a screen that writes months as words.
+  assert.ok(
+    !/\b\d{4}-\d{2}\b/.test(row.label + " " + row.note!),
+    `no stored month key ("2025-12") reaches the label or the note: ${row.label} ${row.note}`,
+  );
   assert.ok(!row.label.includes("…") && !row.label.includes("..."), "no ellipsis — the owner's standing rule");
 
   // Areas IS the count, the same meaning the published-closing drift row gives it.
@@ -92,10 +98,16 @@ export function runNeedsYouOfficeAllocationDriftTests() {
     /same units for the line/,
     `the note must say the published-closing check cannot see this: ${row.note}`,
   );
+  // The note still says another month can be checked, in words — never by a file name (owner,
+  // 2026-12-15: the board printed "scripts/check-office-allocation-drift.ts" to the Super Admin).
   assert.match(
     row.note!,
-    /check-office-allocation-drift\.ts/,
-    `the note must name the script that answers for other months: ${row.note}`,
+    /The same check can be run for any other month\./,
+    `the note must say any other month can be checked the same way: ${row.note}`,
+  );
+  assert.ok(
+    !/\.(?:ts|mjs|js)\b|scripts\//.test(row.label + " " + row.note!),
+    `no file name or script path reaches the board: ${row.note}`,
   );
 
   // NO EGP, EVER — the report carries units only and the row must not invent money.
@@ -112,7 +124,7 @@ export function runNeedsYouOfficeAllocationDriftTests() {
   );
   assert.match(
     published[0]?.note ?? "",
-    /published, so re-committing its Office book would restate an announced figure/,
+    /December 2025 is published, so re-committing its Office book would restate an announced figure/,
     `the published row must say why it is not actionable: ${published[0]?.note}`,
   );
 
@@ -160,9 +172,20 @@ export function runNeedsYouOfficeAllocationDriftTests() {
   );
   assert.match(
     covered[0]?.note ?? "",
-    /already respreads 2026-09's Office units on today's shares/,
+    /already respreads September 2026's Office units on today's shares/,
     `the note must say the closing figures are right: ${covered[0]?.note}`,
   );
+  // 🔒 "here to be known, not acted on" is said ONCE, whichever reasons apply (owner, 2026-12-15:
+  // "Fix the repeat"). Production's November 2026 row is both respread and published, and printed it
+  // twice. A month that is still his decision says it not at all.
+  const knownOnly = (note: string | null | undefined) => (note ?? "").split("known, not acted on").length - 1;
+  const both = officeAllocationDriftItems([respreadCovered], ["2026-09"], now)[0];
+  assert.equal(knownOnly(both?.note), 1, `respread AND published says it once: ${both?.note}`);
+  assert.match(both?.note ?? "", /already respreads September 2026's/, `both reasons stay: ${both?.note}`);
+  assert.match(both?.note ?? "", /September 2026 is published/, `both reasons stay: ${both?.note}`);
+  assert.equal(knownOnly(covered[0]?.note), 1, `respread alone says it once: ${covered[0]?.note}`);
+  assert.equal(knownOnly(published[0]?.note), 1, `published alone says it once: ${published[0]?.note}`);
+  assert.equal(knownOnly(row.note), 0, `a month still his to decide never says it: ${row.note}`);
   // And the lane is NOT moved for a month the rule does not cover — December 2025 stays his.
   assert.equal(
     officeAllocationDriftItems([drifted], [], now)[0]?.lane,

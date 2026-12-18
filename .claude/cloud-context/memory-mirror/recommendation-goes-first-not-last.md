@@ -1,6 +1,6 @@
 ---
 name: recommendation-goes-first-not-last
-description: "🔒 OWNER RULE 2026-09-07 — the recommended next step goes at the TOP of the reply, not the bottom. This AMENDS the older 'end every reply with a single recommended next step' rule in AGENTS.md §4; the recommendation is still exactly one, it just leads. Amended 2026-09-15: finish the work first. Amended again 2026-09-18 ('always put something in the box'): the line ALWAYS ends in curly-quoted words he could send as-is — the old no-quotes 'nothing waits on you' form is retired."
+description: "🔒 OWNER RULE 2026-09-07 — the recommended next step goes at the TOP of the reply, not the bottom. This AMENDS the older 'end every reply with a single recommended next step' rule in AGENTS.md §4; the recommendation is still exactly one, it just leads. Amended 2026-09-15: finish the work first. Amended 2026-12-15: the box stays EMPTY unless something really needs him — this reverses 2026-09-18's 'always put something in the box'."
 metadata: 
   node_type: memory
   type: feedback
@@ -34,13 +34,9 @@ for the recommendation, so they belong underneath it.
   mode this rule creates, because the old habit reasserts itself at the end of a long reply.
 * **Amended 2026-09-15 (owner, "it keeps me in a loop"):** finish the work first. Never invent an
   action, a re-check or a "continue" to fill the line — that half stands in full.
-* **Amended 2026-09-18 (owner, "always put something in the box"):** the line ALWAYS ends in
-  curly-quoted words he could send as-is. The no-quotes `nothing waits on you` form is **retired** —
-  it left his input box reading `<no suggestion>` turn after turn, and he ruled against it after
-  watching it happen. A reply that asks nothing of him says what finished and then quotes the next
-  REAL action, named with its real target. See [[fix-means-fix-no-unrequested-work]] for the
-  boundary: the quoted action is the next real move, never work invented to fill the box.
-  The user `CLAUDE.md`, `settings.json`, the `next-step` skill and `next-step-capture.mjs` all carry
-  the current form; `AGENTS.md` §4 in the repo still carries the old one.
+* **Amended 2026-12-15 (owner, "keep the Next step box empty unless something really needs me"):** quoted words
+  only for a merge, a decision, an approval or information only he has; otherwise `nothing needs you — <what
+  finished>` with none. It reverses 2026-09-18 ("always put something in the box"); the measurement behind it is in
+  [[the-next-step-box-must-not-manufacture-the-next-task]].
 
 Related: [[never-fix-a-published-and-announced-month]].

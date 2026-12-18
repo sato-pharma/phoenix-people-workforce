@@ -64,9 +64,10 @@ function checkBuildingMatcher() {
     assert.ok(buildingNamedOnSign(name, sign([text])), `🔴 the sign "${text}" names the building "${name}"`);
     assert.equal(judge(name, [sign([text])], "building").verdict, "match", `a building's sign check matches "${name}"`);
   }
-  // 🔴 BUILDINGS ONLY: a customer's own place keeps the customer rule exactly as it was.
-  assert.equal(judge("مستشفى كفرالدوار العام", [sign(["مستشفى كفر الدوار العام"])]).verdict, "other_name", "a customer's place is not judged by the building rule");
-  assert.equal(judge("مستشفي النرهه", [sign(["مستشفى النزهة الجديدة"])], "customer").verdict, "other_name");
+  // 🔴 BUILDINGS ONLY: a customer's own place is never forgiven a letter. The space alone is its own rule
+  // since 16 Dec 2026 (`placeWordsJoined`: two neighbouring words equal to the whole joined one).
+  assert.equal(judge("مستشفى كفرالدوار العام", [sign(["مستشفى كفر الدوار العام"])]).verdict, "match", "the space is not another hospital");
+  assert.equal(judge("مستشفي النرهه", [sign(["مستشفى النزهة الجديدة"])], "customer").verdict, "other_name", "a customer's place is not judged by the building rule");
 
   for (const [name, text] of ANOTHER_PLACE) {
     assert.ok(!buildingNamedOnSign(name, sign([text])), `"${text}" does not name "${name}"`);

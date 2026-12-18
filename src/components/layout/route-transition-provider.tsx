@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { ActivityTracker } from "@/components/activity/activity-tracker";
 import { reportSoftNavigation } from "@/components/layout/page-timing-beacon";
 import { hardNavigate } from "@/lib/navigation/browser-navigation";
+import { createRouteInFlight } from "@/lib/navigation/route-in-flight";
 import {
   ROUTE_STALL_DEADLINE_MS,
   ROUTE_STALL_DISMISS_LABEL,
@@ -36,6 +37,9 @@ function normalizeInternalHref(href: string) {
   }
 }
 
+// One per tab, like the router it watches. Set only by an ANNOUNCED route, never by the click listener's guess.
+const routeInFlight = createRouteInFlight();
+
 function isModifiedClick(event: MouseEvent | ReactMouseEvent) {
   return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 }
@@ -43,6 +47,23 @@ function isModifiedClick(event: MouseEvent | ReactMouseEvent) {
 export function announceRouteTransition(href?: string) {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent(ROUTE_TRANSITION_EVENT, { detail: { href } }));
+}
+
+/**
+ * Whether the page at `href` was already asked for and has not arrived. A button that navigates asks this
+ * first and does nothing when it has: every extra request is one more the phone holds on a dead connection
+ * and sends in one burst when it comes back (route-in-flight.ts). Links are covered by the click listener.
+ */
+export function isRouteOnItsWay(href: string): boolean {
+  if (typeof window === "undefined") return false;
+  const normalized = normalizeInternalHref(href);
+  return normalized !== null && routeInFlight.isOnItsWay(normalized);
+}
+
+/** For a link's own onClick: announces the page it is about to open, unless this tap opens none here. */
+export function announceLinkTap(event: ReactMouseEvent, href: string) {
+  if (event.defaultPrevented || event.button !== 0 || isModifiedClick(event)) return;
+  announceRouteTransition(href);
 }
 
 export function RouteTransitionProvider({ children }: { children: ReactNode }) {
@@ -85,6 +106,7 @@ export function RouteTransitionProvider({ children }: { children: ReactNode }) {
   function clearPendingSoon() {
     if (timeoutRef.current) window.clearTimeout(timeoutRef.current);
     timeoutRef.current = window.setTimeout(() => setPending(false), 180);
+    routeInFlight.clear();
     // The page arrived, so there is nothing to retry — whether the notice was showing or the
     // navigation simply took longer than the deadline and then landed on its own.
     wantedHrefRef.current = null;
@@ -97,8 +119,10 @@ export function RouteTransitionProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  function startTransition(href?: string) {
+  function startTransition(href?: string, announced = false) {
     let wanted: string | null = null;
+    // Whatever was on its way is replaced by this one, the page he is on included: he changed his mind.
+    routeInFlight.clear();
     if (href) {
       const normalized = normalizeInternalHref(href);
       const current = `${window.location.pathname}${window.location.search}`;
@@ -106,6 +130,7 @@ export function RouteTransitionProvider({ children }: { children: ReactNode }) {
       wanted = normalized;
     }
 
+    if (announced && wanted !== null) routeInFlight.begin(wanted);
     wantedHrefRef.current = wanted;
     fromUrlRef.current = `${window.location.pathname}${window.location.search}`;
     eligibleRef.current = true;
@@ -146,7 +171,7 @@ export function RouteTransitionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     function onRouteIntent(event: Event) {
       const detail = event instanceof CustomEvent ? event.detail as { href?: string } : undefined;
-      startTransition(detail?.href);
+      startTransition(detail?.href, true);
     }
 
     function onDocumentClick(event: MouseEvent) {
@@ -154,6 +179,12 @@ export function RouteTransitionProvider({ children }: { children: ReactNode }) {
       const target = event.target instanceof Element ? event.target : null;
       const anchor = target?.closest<HTMLAnchorElement>("a[href]");
       if (!anchor || anchor.target || anchor.hasAttribute("download")) return;
+      // The same page, tapped again while it is on its way: it is coming, and asking twice only sends the
+      // whole request twice. Next's link and the portal's own handlers both stand down on a prevented click.
+      if (isRouteOnItsWay(anchor.href)) {
+        event.preventDefault();
+        return;
+      }
       startTransition(anchor.href);
       // The progress bar still appears at once, as it always has. But this listener is in the
       // CAPTURE phase, so `defaultPrevented` above is answered before the anchor's own handler has

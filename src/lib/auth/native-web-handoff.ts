@@ -189,6 +189,7 @@ export function nativeWebHandoffCookie(claims: NativeWebHandoffClaims): {
   return {
     maxAgeSeconds,
     token: createSessionToken({
+      expiresAt: claims.sessionExpiresAt,
       hrId: claims.hrId,
       loginId: claims.loginId,
       maxAgeSeconds,

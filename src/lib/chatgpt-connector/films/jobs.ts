@@ -28,7 +28,7 @@ export type FilmJobRow = {
   title: string;
   script: FilmScript;
   status: FilmJobStatus;
-  progress: Partial<FilmProgress>;
+  progress: Partial<FilmProgress> & { unfinished_pages?: string[] };
   file_id: string | null;
   duration_seconds: number | null;
   voice_used: boolean | null;
@@ -105,7 +105,11 @@ export async function reportFilmProgress(id: string, progress: FilmProgress, db 
   await db.from("connector_film_jobs").update({ progress }).eq("id", id).eq("status", "rendering");
 }
 
-export async function finishFilmJob(id: string, result: { fileId: string; durationSeconds: number; voiceUsed: boolean }, db = getSupabaseAdmin()) {
+export async function finishFilmJob(
+  id: string,
+  result: { fileId: string; durationSeconds: number; voiceUsed: boolean; unfinishedPages: string[] },
+  db = getSupabaseAdmin(),
+) {
   const { error } = await db
     .from("connector_film_jobs")
     .update({
@@ -114,7 +118,7 @@ export async function finishFilmJob(id: string, result: { fileId: string; durati
       duration_seconds: result.durationSeconds,
       voice_used: result.voiceUsed,
       finished_at: new Date().toISOString(),
-      progress: { stage: "Ready" },
+      progress: { stage: "Ready", ...(result.unfinishedPages.length ? { unfinished_pages: result.unfinishedPages } : {}) },
     })
     .eq("id", id);
   if (error) throw error;

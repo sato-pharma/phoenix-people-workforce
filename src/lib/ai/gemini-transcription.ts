@@ -17,6 +17,12 @@
  * improve Google's products — a rep's voice and a doctor's name. With no key, or a key that refuses, every
  * note still goes to Whisper exactly as before, so nothing breaks while the key is missing.
  *
+ * 🔴 SO NO RECORDING LEAVES FOR GOOGLE UNTIL GEMINI_VOICE_NOTES_PAID SAYS THE PROJECT IS PAID (owner, 15 Dec
+ * 2026: "send voice notes to Groq only until Google is paid"). Production's key turned out to belong to a
+ * project nobody had ever paid for. Google's answers never say which plan a key is on until it refuses, so the
+ * key's presence cannot stand for it. Films keep their Google voice (./gemini-speech.ts): they send a script,
+ * never a person's recording.
+ *
  * WHY A RAW FETCH. One JSON POST does not need Google's SDK, and the same reasoning as the Groq file holds:
  * the address is written out here and nowhere else (tests/ai-one-door.test.ts), so no setting elsewhere can
  * point a rep's voice at a different service.
@@ -54,8 +60,18 @@ export class GeminiTranscriptionError extends GroqTranscriptionError {
   }
 }
 
-export function hasGeminiApiKey(): boolean {
-  return Boolean(process.env.GEMINI_API_KEY?.trim());
+/**
+ * The key, but only once the owner's switch says its Google project is paid (see the header). Unset, or any word
+ * but "true", keeps every recording with Whisper: forgetting the switch costs accuracy, never a rep's privacy.
+ */
+function voiceNoteKey(): string | null {
+  if (process.env.GEMINI_VOICE_NOTES_PAID?.trim().toLowerCase() !== "true") return null;
+  return process.env.GEMINI_API_KEY?.trim() || null;
+}
+
+/** Whether a voice note may go to Google at all: there is a key AND its project is paid. */
+export function geminiMayHearVoiceNotes(): boolean {
+  return voiceNoteKey() !== null;
 }
 
 /**
@@ -77,9 +93,18 @@ tidy: the same note made easy for a manager to read — the speaker's own words 
 /**
  * Google answers 429 for a per-minute limit and for a used-up day or spend cap alike; only the body says which.
  * A bad key is a 400 `API_KEY_INVALID` as often as a 401/403, so the body decides that too.
+ *
+ * 🔴 AN EMPTY PREPAID BALANCE IS A 402, NOT A 429 (Google, 18 Sep 2026: "will now return HTTP 402 Payment
+ * Required"). Until 15 Dec 2026 a 402 here was an ordinary `failed`, which pages nobody: every note would
+ * have gone quietly to Whisper. Billing switched off is a 400 `FAILED_PRECONDITION`, and an unpaid or held
+ * billing account a 403; both name billing, and both end on the billing page — never with a new key, which
+ * is what `auth_failed` would tell him to make.
  */
 export function geminiCodeForStatus(status: number, body: string): GroqTranscriptionCode {
-  if (status === 401 || status === 403 || /API_KEY_INVALID|API key not valid|API key expired/i.test(body)) return "auth_failed";
+  if (/API_KEY_INVALID|API key not valid|API key expired/i.test(body)) return "auth_failed";
+  if (status === 402) return "quota_exceeded";
+  if ((status === 400 || status === 403) && /billing|prepay/i.test(body)) return "quota_exceeded";
+  if (status === 401 || status === 403) return "auth_failed";
   if (status === 413) return "too_large";
   if (status !== 429) return "failed";
   return /PerDay|billing|spend|credit|prepayment/i.test(body) ? "quota_exceeded" : "rate_limited";
@@ -126,8 +151,8 @@ export type GeminiTranscriptionRequest = {
 
 /** Transcribes one recording, or throws a `GeminiTranscriptionError`. An empty answer is `empty`. */
 export async function transcribeWithGemini(request: GeminiTranscriptionRequest): Promise<string> {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) throw new GeminiTranscriptionError("not_configured", "GEMINI_API_KEY is not configured.");
+  const apiKey = voiceNoteKey();
+  if (!apiKey) throw new GeminiTranscriptionError("not_configured", "No paid Google key is configured for voice notes.");
   if (request.audio.byteLength > GEMINI_TRANSCRIPTION_MAX_BYTES) {
     throw new GeminiTranscriptionError("too_large", "The recording is larger than the speech service accepts.");
   }

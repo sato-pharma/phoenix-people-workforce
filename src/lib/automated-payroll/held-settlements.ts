@@ -499,13 +499,21 @@ export async function loadHeldBalances(options?: {
   const published = await newestPublishedDetailByRun();
   if (published.size === 0) return [];
   const runIds = [...published.keys()];
-  const runsById = await runPeriodsById(runIds);
 
-  const settlementsByRun = new Map<string, Map<string, HeldSettlement>>();
-  for (const runId of runIds) settlementsByRun.set(runId, await getHeldSettlements(runId));
-  const releasedByPayroll = payrollReleasedByHeldMonth(await loadPayrollReleases(), options?.excludeRunId);
-  const corrections = await loadPart1Corrections();
-  const entered = options?.entered ?? (await loadEnteredHeld());
+  // 🔒 THE READS BELOW ARE ASKED TOGETHER, NEVER ONE AFTER ANOTHER (owner, 2026-12-15: "Fix both
+  // sources"). None of them needs another's answer — only the run ids above — and asked in a row they
+  // were 4 + one-per-published-month round trips. On a busy minute every round trip costs 4-5x, so the
+  // chain alone ran Needs You's payroll source past its 8-second budget (03:50, 15 Dec: an unread
+  // "Payroll months waiting to publish"). Same reads, same results, same throw on a failed one.
+  const [runsById, settlementEntries, releases, corrections, entered] = await Promise.all([
+    runPeriodsById(runIds),
+    Promise.all(runIds.map(async (runId) => [runId, await getHeldSettlements(runId)] as const)),
+    loadPayrollReleases(),
+    loadPart1Corrections(),
+    options?.entered ?? loadEnteredHeld(),
+  ]);
+  const settlementsByRun = new Map<string, Map<string, HeldSettlement>>(settlementEntries);
+  const releasedByPayroll = payrollReleasedByHeldMonth(releases, options?.excludeRunId);
 
   const balances: HeldBalance[] = [];
   for (const [runId, detail] of published) {

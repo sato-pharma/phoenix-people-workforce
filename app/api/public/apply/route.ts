@@ -23,7 +23,8 @@ import {
   assertApiRateLimit,
   rateLimitIdentity,
 } from "@/lib/security/api-rate-limit";
-import { isRecaptchaUnavailable, verifyRecaptcha } from "@/lib/security/recaptcha";
+import { isRecaptchaUnavailable } from "@/lib/security/recaptcha";
+import { publicCaptchaProvider, verifyPublicCaptcha } from "@/lib/security/turnstile";
 import { clientAddress } from "@/lib/security/client-address";
 
 export const runtime = "nodejs";
@@ -115,8 +116,10 @@ export async function POST(request: Request): Promise<NextResponse> {
   const role = resolveWebsiteApplyRole(String(form.get("role") ?? ""));
   if (!role) return json(request, { error: "unknown_role" }, 404);
 
-  const captcha = await verifyRecaptcha(
-    String(form.get("recaptchaToken") ?? "") || null,
+  // reCAPTCHA or Cloudflare Turnstile — whichever the website rendered, named by captchaProvider (14 Dec 2026).
+  const captcha = await verifyPublicCaptcha(
+    publicCaptchaProvider(form.get("captchaProvider")),
+    String(form.get("captchaToken") ?? form.get("recaptchaToken") ?? "") || null,
     clientAddress(request),
   );
   // Fails closed (P5-02): our side not able to check is "try again shortly", never a pass.
@@ -127,10 +130,10 @@ export async function POST(request: Request): Promise<NextResponse> {
   const attachmentMeta = readAttachment(cv);
   if (!attachmentMeta) return json(request, { errors: ["Please attach your CV."] }, 400);
 
-  // Everything that is not the file or the reCAPTCHA token, keyed exactly as the schema posts it.
+  // Everything that is not the file or the bot-check token, keyed exactly as the schema posts it.
   const answers: Record<string, string> = {};
   for (const [key, value] of form.entries()) {
-    if (key === "cv" || key === "recaptchaToken" || key === "role") continue;
+    if (key === "cv" || key === "recaptchaToken" || key === "captchaToken" || key === "captchaProvider" || key === "role") continue;
     if (typeof value === "string") answers[key] = value;
   }
 

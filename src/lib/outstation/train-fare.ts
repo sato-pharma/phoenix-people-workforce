@@ -89,9 +89,12 @@ const round1 = (value: number) => Math.round(value * 10) / 10;
 export function resolveNoTicketFare(input: {
   destination: GeoPoint | null | undefined;
   home: GeoPoint | null | undefined;
+  /** What the caller's own form offers instead, named in a refusal. A medical rep has no Fuel. */
+  otherWays?: string;
 }): NoTicketFare {
+  const otherWays = input.otherWays ?? "Fuel or Ticket";
   if (!isUsablePoint(input.home)) {
-    return { reason: "Your home location is not on file, so the train fare cannot be worked out. Choose Fuel or Ticket.", status: "unavailable" };
+    return { reason: `Your home location is not on file, so the train fare cannot be worked out. Choose ${otherWays}.`, status: "unavailable" };
   }
   if (!isUsablePoint(input.destination)) {
     return { reason: "Capture where you are first — the train fare is worked out from the destination.", status: "unavailable" };
@@ -103,7 +106,7 @@ export function resolveNoTicketFare(input: {
   const nearestDestination = nearestStation(destination);
   if (nearestHome.station.index === nearestDestination.station.index) {
     return {
-      reason: `Your home and this destination are nearest the same station (${nearestHome.station.name}), so there is no train fare. Choose Fuel or Ticket.`,
+      reason: `Your home and this destination are nearest the same station (${nearestHome.station.name}), so there is no train fare. Choose ${otherWays}.`,
       status: "unavailable",
     };
   }

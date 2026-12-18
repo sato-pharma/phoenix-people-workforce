@@ -58,6 +58,7 @@ import {
   certificateSpanHtml,
   EXPERIENCE_CERTIFICATE_DESIGN_CSS,
 } from "@/lib/hiring-pack/experience-certificate-design";
+import { signerLines } from "@/lib/hiring-pack/paper-signer";
 import {
   premiumDocumentStylesheet,
   premiumMasthead,
@@ -188,7 +189,10 @@ export function buildExperienceCertificateEnValues(
 }
 
 /** The certificate, as one printable copy. */
-function renderCopy(values: ExperienceCertificateEnValues): string {
+function renderCopy(
+  values: ExperienceCertificateEnValues,
+  signer: { name: string; title: string } | null = null,
+): string {
   const p = pronounsFor(values.honorific);
 
   // The period sentence. `serviceEnd` is already either a date or the words that close it for
@@ -279,7 +283,7 @@ function renderCopy(values: ExperienceCertificateEnValues): string {
     <section class="cert__sign xc-sign">
       <p class="pm-shead xc-micro">Signed and stamped</p>
       <p class="cert__signfor">For ${escapeHtml(systemLegalEntity.legalNameEn)} — Human Resources</p>
-      ${certificateSignCellsHtml(["Name and title", "Signature", "Company stamp"])}
+      ${certificateSignCellsHtml(["Name and title", "Signature", "Company stamp"], signer)}
     </section>
     ${premiumPageChrome()}
   </article>`;
@@ -299,7 +303,9 @@ export function renderExperienceCertificateEnHtml(
 ): string {
   const values = buildExperienceCertificateEnValues(data);
   const total = Math.max(1, Math.trunc(copies));
-  const body = Array.from({ length: total }, () => renderCopy(values)).join("\n");
+  // Who signs, when chosen at print (`paper-signer.ts`): typed into the Name and title box.
+  const signer = signerLines(data.signer, "en");
+  const body = Array.from({ length: total }, () => renderCopy(values, signer)).join("\n");
 
   const banner = [
     `${values.employeeName} — Certificate of Experience, ${total} ${total === 1 ? "copy" : "copies"}.`,

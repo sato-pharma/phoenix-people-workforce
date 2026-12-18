@@ -26,7 +26,6 @@ export {
   adminSoftPanelClassName,
 } from "@/components/admin/admin-design-tokens";
 import {
-  pageHeaderDescriptionClassName,
   pageHeaderKickerClassName,
   pageHeaderRailClassName,
   pageHeaderRuleClassName,
@@ -92,7 +91,8 @@ export function AdminPageHero({
   aside?: ReactNode;
   badges?: ReactNode;
   compact?: boolean;
-  description: string;
+  /** NO LONGER DRAWN (owner, 17 Dec 2026: "remove all header texts"). Kept so the pages that pass it still compile. */
+  description?: string;
   eyebrow: string;
   icon?: ReactNode;
   title: string;
@@ -140,7 +140,6 @@ export function AdminPageHero({
             {eyebrow}
           </div>
           <h1 className={pageHeaderTitleClassName}>{title}</h1>
-          <p className={pageHeaderDescriptionClassName}>{description}</p>
           {badges ? (
             <div className="flex flex-wrap gap-2 pt-1 text-[12px] text-slate-600">{badges}</div>
           ) : null}
@@ -266,7 +265,7 @@ export function AdminStatCard({
   }[tone];
 
   const statDefaultSize = {
-    containerClass: "space-y-3",
+    rowGapClass: "gap-y-3",
     iconContainerClass: "flex h-12 w-12 items-center justify-center border p-3",
     labelClass: "text-phx-2xs font-bold uppercase tracking-[0.15em]",
     valueClass: "text-3xl font-black tracking-tight",
@@ -274,7 +273,7 @@ export function AdminStatCard({
   };
 
   const compactSize = {
-    containerClass: "space-y-2",
+    rowGapClass: "gap-y-2",
     iconContainerClass: "flex h-9 w-9 items-center justify-center border p-2",
     labelClass: "text-phx-4xs font-black uppercase tracking-[0.12em]",
     valueClass: "text-xl font-black tracking-tight",
@@ -307,12 +306,26 @@ export function AdminStatCard({
         toneClasses.border,
       )}
     >
-      <div className="flex items-start justify-between gap-4">
-        <div className={cn("min-w-0", sizeClasses.containerClass)}>
-          <p className={cn(sizeClasses.labelClass, "text-slate-400")}>{label}</p>
-          <div className={cn(sizeClasses.valueClass, "text-slate-900")}>{value}</div>
+      {/* The figure sits beside the icon only where both fit. An amount is one unbreakable word
+          ("EGP 345,357" is joined by a no-break space), so in a two-across tile on a phone it ran
+          under the icon square and lost its last digits. Below 11.25rem of room (a seven-digit
+          amount, the gap and the icon) the figure takes its own full-width line under the icon.
+          The tile's OWN width decides, never the screen's: a six-across row at 1280px is as tight
+          as a phone. Pinned by tests/stat-card-amount-clears-its-icon.test.ts. */}
+      <div className="@container">
+        <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] gap-x-4", sizeClasses.rowGapClass)}>
+          <p className={cn("self-center @[11.25rem]:self-start", sizeClasses.labelClass, "text-slate-400")}>{label}</p>
+          <div
+            className={cn(
+              "col-start-1 col-end-3 row-start-2 min-w-0 @[11.25rem]:col-end-2",
+              sizeClasses.valueClass,
+              "text-slate-900",
+            )}
+          >
+            {value}
+          </div>
+          <div className={cn("col-start-2 row-start-1 self-start @[11.25rem]:row-end-3", iconClassName)}>{icon}</div>
         </div>
-        <div className={iconClassName}>{icon}</div>
       </div>
       <p className={cn(sizeClasses.descriptionClass, "text-slate-500")}>{description}</p>
     </Card>

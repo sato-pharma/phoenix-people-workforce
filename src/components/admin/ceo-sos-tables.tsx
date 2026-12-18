@@ -194,7 +194,8 @@ export function CeoSosTables({
 
   return (
     <div className="space-y-3 p-5">
-      <div className="flex items-center justify-between gap-3">
+      {/* The row WRAPS: on one line at 375px the words ran out of their buttons and into the period. */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex border border-slate-200">
           {(["region", "product"] as Tab[]).map((t) => (
             <button

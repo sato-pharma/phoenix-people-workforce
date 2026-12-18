@@ -12,10 +12,13 @@
  *     measured from);
  *   - every product family of the rep's line, a whole number of prescriptions a month each;
  *   - each box locks the moment it is saved — an empty box can still be filled later;
- *   - recommended pharmacies are every pharmacy with a known location, nearest first;
+ *   - recommended pharmacies are the VALIDATED ones with a known location, nearest first (owner, 15 Dec 2026:
+ *     "do not show all pharmacies, show only validated recommendations"); before that day it was every located one;
+ *   - and since 17 Dec 2026 the Ibn Sina and Pharma Overseas pharmacies placed from their own sheet address
+ *     (`distributor-shop-location.ts`), where nobody has recorded the shop itself;
  *   - a pharmacy added by hand needs its name, its location, and a Pharma Overseas code, an Ibn Sina code or
  *     the direct-order mark — and is refused past 1,500 m too;
- *   - a direct-order pharmacy already holds a Sato code (DOP-######): the system finds it, or the rep's
+ *   - a direct-order pharmacy already holds a Sato code (`SATO_CODE_SHAPE`): the system finds it, or the rep's
  *     manager writes it; Phoenix never makes a new one here;
  *   - a direct-order pharmacy the rep adds by hand needs only its name and its captured location — never a
  *     Pharma Overseas or an Ibn Sina code from him. It is NOT linked until its Sato code is on it: then the
@@ -58,6 +61,9 @@ export const RECOMMENDED_PHARMACIES_MAX = 30;
 
 /** Two readings of one pharmacy from two sources are the same shop inside this distance, when the names agree. */
 const SAME_SHOP_METERS = 80;
+
+/** A shop placed from its sheet address is one a person already recorded inside this distance, when the names agree. */
+const SHEET_POINT_DOUBT_METERS = 300;
 
 // ── Screen words ────────────────────────────────────────────────────────────────────────────────
 
@@ -130,14 +136,35 @@ export function firstAlreadySaved(entries: ReadonlyArray<PotentialEntry>, saved:
 // ── The Sato code ──────────────────────────────────────────────────────────────────────────────
 
 /**
+ * The shape of a Sato code: a direct-order pharmacy's own code on the direct-order desk. Three kinds are live:
+ *   - DOP-000123 — registered on the desk itself;
+ *   - PHX-MP-021AD25EE2 — validated in marketing and crossed over by itself (`buildMarketingVenuePhoenixCode`:
+ *     up to ten letters or digits, then -2, -3 … when that code is already taken);
+ *   - PHX-MT-133F06A467 — moved over from marketing by hand.
+ * 🔴 The check on `phoenix_crm_customer_pharmacy_links.sato_code` holds this same text. While it knew only the
+ * first kind, linking any of the other two was refused ("Could not link the pharmacies", 15 Dec 2026). A new kind
+ * of code goes here and in a migration together.
+ */
+export const SATO_CODE_SHAPE = /^(DOP-[0-9]{6}|PHX-M[PT]-[A-Z0-9]{1,10}(-[2-9])?)$/;
+
+/** How a Sato code looks, for the manager who types one. */
+export const SATO_CODE_EXAMPLES = "DOP-000123 or PHX-MP-021AD25EE2";
+
+/**
  * A direct-order pharmacy's Sato code as the manager typed it: "DOP-000123", "dop 123", "123" all read as
- * "DOP-000123". Anything else is not a code. Phoenix never makes a code here — the code must already exist.
+ * "DOP-000123", and "phx mp 021ad25ee2" as "PHX-MP-021AD25EE2". Anything else is not a code. Phoenix never makes
+ * a code here — the code must already exist.
  */
 export function normalizeSatoCode(raw: unknown): string | null {
   const text = String(raw ?? "")
     .trim()
     .toUpperCase()
     .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+  const marketing = /^PHX[\s\-_]*(M[PT])[\s\-_]*([A-Z0-9]+)(?:[\s\-_]+([0-9]))?$/.exec(text);
+  if (marketing) {
+    const code = `PHX-${marketing[1]}-${marketing[2]}${marketing[3] ? `-${marketing[3]}` : ""}`;
+    return SATO_CODE_SHAPE.test(code) ? code : null;
+  }
   const match = /^(?:DOP)?[\s\-_]*0*(\d{1,6})$/.exec(text);
   if (!match) return null;
   const digits = match[1];
@@ -218,7 +245,7 @@ export function searchBox(clinics: ReadonlyArray<GeoPointLike>, radiusMeters = P
 
 // ── Recommended pharmacies ─────────────────────────────────────────────────────────────────────
 
-export type PharmacySourceKind = "crm_pharmacy" | "marketing_pharmacy" | "direct_order" | "linked";
+export type PharmacySourceKind = "crm_pharmacy" | "marketing_pharmacy" | "direct_order" | "linked" | "distributor_address";
 
 /** One pharmacy with a known location, from any of the three places Phoenix keeps them. */
 export type PharmacySighting = {
@@ -236,6 +263,23 @@ export type PharmacySighting = {
    * pharmacy carry the sum of their potentials.
    */
   linkKey?: string;
+  /**
+   * Validated by its own source: the direct-order desk verified it, Marketing validated it, or it stands on a
+   * list or a link with its location AND a Pharma Overseas, Ibn Sina or Sato code (owner, 15 Dec 2026: "if a
+   * pharmacy have a location and have a distributor code in pharma overseas or Ibn Sina, then this pharmacy
+   * is validated").
+   */
+  validated: boolean;
+  /** The other keys the same shop may be linked under: a customer of both distributors has a code in each. */
+  otherKeys?: readonly string[];
+  /** A shop of a distributor's sheet that another customer is already linked to under its `linkKey`. */
+  linkedElsewhere?: boolean;
+  /** Its codes, when it comes from a distributor's sheet: they go on the link with it, and are never said before. */
+  codes?: { pharmaOverseas: string | null; ibnSina: string | null };
+  /** Its address as the sheet writes it, so the rep can tell which shop is meant. */
+  address?: string;
+  /** A nursery, which Direct Orders and Marketing keep beside the pharmacies: never recommended (owner, 15 Dec 2026: "Pharmacies only"). */
+  nursery: boolean;
 };
 
 /** A pharmacy offered to the rep: one shop, however many sources saw it. */
@@ -257,7 +301,13 @@ export function linkKeyOf(candidate: Pick<PharmacySighting, "kind" | "id" | "dir
 }
 
 /** The order sources are preferred in when two of them saw one shop: the one that carries a Sato code first. */
-const SOURCE_RANK: Record<PharmacySourceKind, number> = { linked: 0, direct_order: 1, marketing_pharmacy: 2, crm_pharmacy: 3 };
+const SOURCE_RANK: Record<PharmacySourceKind, number> = { linked: 0, direct_order: 1, marketing_pharmacy: 2, crm_pharmacy: 3, distributor_address: 4 };
+
+/** Which sighting a shop is shown by: one already linked (it carries the key), then a validated one, then the rest. */
+function offerRank(sighting: PharmacySighting): number {
+  if (sighting.kind === "linked") return 0;
+  return sighting.validated ? 1 : 2;
+}
 
 /** The words every pharmacy's name carries, which say nothing about WHICH pharmacy it is. */
 const PHARMACY_WORDS = new Set(["صيدليه", "صيدليات", "اجزخانه", "pharmacy", "pharmacies", "pharma", "ph", "phcy"]);
@@ -281,12 +331,37 @@ export function pharmacyNamesAgree(left: string, right: string): boolean {
 
 const namesAgree = pharmacyNamesAgree;
 
+/** Every key this shop may already be linked under. */
+export function linkKeysOf(candidate: Pick<PharmacySighting, "kind" | "id" | "directOrderPharmacyId" | "linkKey" | "otherKeys">): string[] {
+  return [
+    linkKeyOf(candidate),
+    candidateKey(candidate.kind, candidate.id),
+    ...(candidate.directOrderPharmacyId ? [`direct_order:${candidate.directOrderPharmacyId}`] : []),
+    ...(candidate.otherKeys ?? []),
+  ];
+}
+
+/**
+ * A name that says it is a nursery ("حضان" is the root of every spelling), and not a pharmacy as well. The record's
+ * type is not enough: "حضانه دكتور كريم" (PHX-MP-156C6FA187) is filed as a pharmacy on production (15 Dec 2026).
+ */
+function namesANursery(name: string): boolean {
+  return name.includes("حضان") && !name.includes("صيدل");
+}
+
 /**
  * The pharmacies within the radius of any clinic, one row per shop, nearest first.
  *
  * Two sightings are one shop when they name the same direct-order pharmacy, or stand within 80 m with
  * names that agree. The shop keeps the sighting that carries a Sato code, so a direct-order pharmacy is
  * always offered with its code. A pharmacy already linked to this customer is left out.
+ *
+ * 🔴 ONLY A VALIDATED SHOP IS OFFERED (owner, 15 Dec 2026). The SHOP is judged, not the sighting: one validated
+ * sighting validates it, so a pharmacy linked to another customer keeps the key it is held under there. The same
+ * list answers the save, so one left out here cannot be linked from an older screen either.
+ *
+ * A shop placed from its sheet address comes last of the sources. Where a person recorded a validated shop of an
+ * agreeing name within 300 m, that is the shop and the sheet's point is dropped: it is that much less exact.
  */
 export function recommendPharmacies(
   sightings: ReadonlyArray<PharmacySighting>,
@@ -296,14 +371,24 @@ export function recommendPharmacies(
 ): PharmacyCandidate[] {
   const near: PharmacyCandidate[] = [];
   for (const sighting of sightings) {
-    if (!isUsableFix(sighting.lat, sighting.lon)) continue;
+    if (sighting.nursery || namesANursery(sighting.name) || !isUsableFix(sighting.lat, sighting.lon)) continue;
     const meters = nearestClinicMeters(sighting, clinics);
     if (meters === null || meters > PHARMACY_LINK_RADIUS_METERS) continue;
     near.push({ ...sighting, key: candidateKey(sighting.kind, sighting.id), distanceMeters: meters });
   }
-  near.sort((left, right) => SOURCE_RANK[left.kind] - SOURCE_RANK[right.kind] || left.distanceMeters - right.distanceMeters);
+  near.sort((left, right) => offerRank(left) - offerRank(right) || SOURCE_RANK[left.kind] - SOURCE_RANK[right.kind] || left.distanceMeters - right.distanceMeters);
   const shops: PharmacyCandidate[] = [];
   for (const candidate of near) {
+    const recorded =
+      candidate.kind === "distributor_address"
+        ? shops.find((shop) => shop.kind !== "distributor_address" && shop.validated && distanceMeters(shop, candidate) <= SHEET_POINT_DOUBT_METERS && namesAgree(shop.name, candidate.name))
+        : undefined;
+    if (recorded) {
+      recorded.otherKeys = [...(recorded.otherKeys ?? []), ...linkKeysOf(candidate)];
+      // Chosen from the sheet for another customer before anybody recorded it: it stays one pharmacy, under that key.
+      if (candidate.linkedElsewhere && !recorded.linkKey) recorded.linkKey = candidate.linkKey;
+      continue;
+    }
     const same = shops.find(
       (shop) =>
         (candidate.directOrderPharmacyId !== null && shop.directOrderPharmacyId === candidate.directOrderPharmacyId) ||
@@ -315,12 +400,15 @@ export function recommendPharmacies(
         same.satoCode = candidate.satoCode;
         same.directOrderPharmacyId = candidate.directOrderPharmacyId;
       }
+      same.validated ||= candidate.validated;
+      same.otherKeys = [...(same.otherKeys ?? []), ...linkKeysOf(candidate)];
       continue;
     }
     shops.push({ ...candidate });
   }
   return shops
-    .filter((shop) => !linkedKeys.has(linkKeyOf(shop)) && !linkedKeys.has(candidateKey(shop.kind, shop.id)) && !(shop.directOrderPharmacyId && linkedKeys.has(`direct_order:${shop.directOrderPharmacyId}`)))
+    .filter((shop) => shop.validated)
+    .filter((shop) => !linkKeysOf(shop).some((key) => linkedKeys.has(key)))
     .sort((left, right) => left.distanceMeters - right.distanceMeters || left.name.localeCompare(right.name))
     .slice(0, limit);
 }
@@ -367,12 +455,29 @@ export function slotsLeft(activeLinks: number): number {
 
 // ── One pharmacy, several customers ────────────────────────────────────────────────────────────
 
-export type PharmacyPotentialLink = { pharmacyKey: string; pharmacyName: string; satoCode: string | null; customerId: string; customerName: string; repName: string | null };
+/**
+ * How a pharmacy came to a customer (owner, 17 Dec 2026: "must be able to know the pharmacies chosen from the system
+ * reccomeend and the pharmacies aadded by hand"): chosen from the list the system offered, or added by hand. It is said of
+ * the pharmacy ON THAT CUSTOMER, so a shop one rep added by hand and others then chose from the list is both.
+ */
+export type PharmacySource = "system" | "hand";
+
+export const PHARMACY_SOURCES: ReadonlyArray<{ value: PharmacySource; label: string }> = [
+  { value: "system", label: "From the system" },
+  { value: "hand", label: "Added by hand" },
+];
+
+/** The link's own `origin`, written once when the rep adds it. */
+export function isAddedByHand(origin: unknown): boolean {
+  return origin === "manual";
+}
+
+export type PharmacyPotentialLink = { pharmacyKey: string; pharmacyName: string; satoCode: string | null; customerId: string; customerName: string; repName: string | null; byHand: boolean };
 export type PharmacyPotentialRow = {
   pharmacyKey: string;
   pharmacyName: string;
   satoCode: string | null;
-  customers: Array<{ customerId: string; customerName: string; repName: string | null }>;
+  customers: Array<{ customerId: string; customerName: string; repName: string | null; byHand: boolean }>;
   /** Prescriptions a month per product family, summed over every customer linked to the pharmacy. */
   potential: Record<string, number>;
 };
@@ -391,7 +496,7 @@ export function potentialByPharmacy(
     const row = rows.get(link.pharmacyKey) ?? { pharmacyKey: link.pharmacyKey, pharmacyName: link.pharmacyName, satoCode: link.satoCode, customers: [], potential: {} };
     if (!row.satoCode && link.satoCode) row.satoCode = link.satoCode;
     if (!row.customers.some((customer) => customer.customerId === link.customerId)) {
-      row.customers.push({ customerId: link.customerId, customerName: link.customerName, repName: link.repName });
+      row.customers.push({ customerId: link.customerId, customerName: link.customerName, repName: link.repName, byHand: link.byHand });
       for (const entry of potentials.get(link.customerId) ?? []) row.potential[entry.family] = (row.potential[entry.family] ?? 0) + entry.rxPerMonth;
     }
     rows.set(link.pharmacyKey, row);
@@ -406,7 +511,7 @@ export function potentialText(potential: ReadonlyArray<PotentialEntry> | Record<
   const entries = Array.isArray(potential)
     ? (potential as ReadonlyArray<PotentialEntry>).map((entry) => [entry.family, entry.rxPerMonth] as const)
     : Object.entries(potential as Record<string, number>).sort(([left], [right]) => left.localeCompare(right));
-  return entries.map(([family, rx]) => `${family} ${rx}`).join(" · ");
+  return entries.map(([family, rx]) => `${family} ${rx.toLocaleString("en-US")}`).join(" · ");
 }
 
 // ── The board's shapes ──────────────────────────────────────────────────────────────────────────
@@ -415,7 +520,7 @@ export function potentialText(potential: ReadonlyArray<PotentialEntry> | Record<
 
 export type PotentialBoardAudience = "company" | "line" | "team";
 
-export type PotentialBoardPharmacy = { name: string; satoCode: string | null; waitingForSatoCode: boolean };
+export type PotentialBoardPharmacy = { name: string; satoCode: string | null; waitingForSatoCode: boolean; byHand: boolean };
 
 export type PotentialBoardCustomer = {
   customerId: string;
@@ -473,11 +578,21 @@ export type LinkedPharmacy = {
   pharmaOverseasCode: string | null;
   ibnSinaCode: string | null;
   distanceMeters: number;
+  aboutDistance: boolean;
   linkedAt: string;
   linkedByName: string;
 };
 
-export type RecommendedPharmacy = { key: string; name: string; distanceMeters: number; satoCode: string | null; sourceText: string };
+export type RecommendedPharmacy = {
+  key: string;
+  name: string;
+  distanceMeters: number;
+  /** The distance is worked out from the shop's address, not from somebody standing at it. */
+  aboutDistance: boolean;
+  satoCode: string | null;
+  sourceText: string;
+  address: string | null;
+};
 
 export type CustomerPotentialView = {
   /** False when this viewer is not one the owner named: the section is not drawn at all. */

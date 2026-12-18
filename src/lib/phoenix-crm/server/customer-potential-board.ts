@@ -8,11 +8,12 @@
  *
  * WHO READS WHAT
  *   - a district (or regional, or national) sales manager: his own team, `scopeTerritories` downward;
- *   - the SFE Manager, the Training Manager, the Marketing Manager and the Super Admin: every open line;
+ *   - the CEO (owner, 17 Dec 2026: "everydm and above"), the SFE Manager, the Training Manager, the Marketing
+ *     Manager and the Super Admin: every open line;
  *   - a Product Manager or Group Product Manager: the lines his sales scope bounds him to
  *     (`resolveSalesAccessScope(...).allowedLineNames`, the one rule Sales Analytics and the closing read).
- *   The CEO and the reps were not named, so neither reads the board. A rep reads his own customers on their
- *   own pages, where he fills them.
+ *   The reps were not named, so no rep reads the board. A rep reads his own customers on their own pages,
+ *   where he fills them.
  *
  * WHY A BOARD AND NOT THE CUSTOMER'S PAGE. The Training Manager and the product people hold no sales seat, so
  * no customer's page opens for them (`territoryForRead`), and the owner ruled on 22 Sep 2026 that the doctors
@@ -28,6 +29,7 @@ import { forbiddenError } from "@/lib/http/api-errors";
 import { normalizeLineKey } from "@/lib/sales/confidential-products";
 import { resolveSalesAccessScope } from "@/lib/sales/access-scope";
 import {
+  isAddedByHand,
   isPharmacyLinked,
   potentialByPharmacy,
   type PharmacyPotentialLink,
@@ -37,10 +39,13 @@ import {
   type PotentialBoardView,
   type PotentialEntry,
 } from "@/lib/phoenix-crm/customer-potential-rules";
+import type { PotentialTerritory } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import { territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import type { PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
-import { numberOrNull, selectByIds, textOrNull } from "@/lib/phoenix-crm/server/db";
+import { chunk, numberOrNull, selectByIds, textOrNull } from "@/lib/phoenix-crm/server/db";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
+import { countTerritories, customerStates, peopleToName, placesOf } from "@/lib/phoenix-crm/server/potential-territories";
+import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
 
 type Row = Record<string, unknown>;
 
@@ -51,15 +56,15 @@ export const POTENTIAL_BOARD_PATHS = {
 } as const;
 
 export const POTENTIAL_BOARD_AUDIENCE =
-  "The Customer potential board is for district managers, SFE, the Training Manager, the Marketing Manager, product managers and the System Administrator.";
+  "The Customer potential board is for district managers and above, SFE, the Training Manager, the Marketing Manager, product managers and the System Administrator.";
 
 /** The roles that read every open line. The Super Admin and the SFE Manager are read from the viewer's own flags. */
-const COMPANY_ROLES = new Set<string>(["Training Manager", "Marketing Manager"]);
+const COMPANY_ROLES = new Set<string>(["CEO", "Training Manager", "Marketing Manager"]);
 
 /** The roles that read the lines their sales scope bounds them to. */
 const LINE_ROLES = new Set<string>(["Product Manager", "Group Product Manager"]);
 
-/** The seat tiers that read their own team. The CEO is not one of them: he was not named. */
+/** The seat tiers that read their own team. The CEO reads the company through `COMPANY_ROLES`, never through a seat. */
 const TEAM_TIERS = new Set(["DM", "ACTING_DM", "RSM", "NSM"]);
 
 export type { PotentialBoardAudience } from "@/lib/phoenix-crm/customer-potential-rules";
@@ -69,7 +74,6 @@ export function potentialBoardAudience(viewer: Pick<PhoenixCrmViewer, "isSuperAd
   if (viewer.isTestPersona) return null;
   if (viewer.isSuperAdmin || viewer.isSfeManager || COMPANY_ROLES.has(viewer.role)) return "company";
   if (LINE_ROLES.has(viewer.role)) return "line";
-  if (viewer.role === "CEO") return null;
   if (viewer.managerSeats.some((seat) => TEAM_TIERS.has(seat.tier))) return "team";
   return null;
 }
@@ -90,7 +94,7 @@ export function readsPotentialOnCustomerPage(viewer: PhoenixCrmViewer, seat: Org
 }
 
 /** The territories the board reads for this viewer. */
-async function boardSeats(viewer: PhoenixCrmViewer, audience: PotentialBoardAudience): Promise<OrgSeat[]> {
+export async function boardSeats(viewer: PhoenixCrmViewer, audience: PotentialBoardAudience): Promise<OrgSeat[]> {
   const reps = (seats: ReadonlyArray<OrgSeat>) => seats.filter((seat) => seat.tier === "REP");
   if (audience === "team") return reps(viewer.scopeTerritories);
   const open = viewer.isSuperAdmin
@@ -111,31 +115,46 @@ function lineOf(seat: OrgSeat | undefined): string {
   return seat?.lineName?.trim() || NO_LINE;
 }
 
-/** Read the board. Real entries only — a test persona never reaches it. */
-export async function loadPotentialBoard(viewer: PhoenixCrmViewer): Promise<PotentialBoardView> {
+/** The territories one request asks about. About 1,000 customers, so the reads run side by side and not page after page. */
+const SEATS_A_READ = 10;
+
+/**
+ * The validated PM customers of the territories, with every potential and every pharmacy link still on them. Real
+ * entries only. The workbook and the dashboard both read here, so the two can never count different customers.
+ */
+export async function readPotentialRows(seatIds: ReadonlyArray<string>): Promise<{ customers: Row[]; potentials: Row[]; links: Row[] }> {
+  const wide = async (read: (part: string[]) => Promise<Row[]>): Promise<Row[]> => (await mapWithConcurrency(chunk([...seatIds], SEATS_A_READ), 4, read)).flat();
+  const [customers, potentials, links] = await Promise.all([
+    wide((part) =>
+      selectByIds<Row>("phoenix_crm_customers", "id, name, seat_id", "seat_id", part, (query) => query.eq("list_type", "PM").eq("status", "active").eq("is_test", false)),
+    ),
+    wide((part) =>
+      selectByIds<Row>("phoenix_crm_customer_potentials", "id, customer_id, seat_id, product_family, rx_per_month, entered_at", "seat_id", part, (query) => query.eq("is_test", false)),
+    ),
+    wide((part) =>
+      selectByIds<Row>("phoenix_crm_customer_pharmacy_links", "id, customer_id, seat_id, pharmacy_key, pharmacy_name, direct_order, sato_code, origin, linked_at", "seat_id", part, (query) =>
+        query.eq("is_test", false).is("removed_at", null),
+      ),
+    ),
+  ]);
+  return { customers, links, potentials };
+}
+
+/** The workbook's board: every customer with something filled, and the dashboard's own counts per territory. */
+export type PotentialWorkbookView = PotentialBoardView & { territories: PotentialTerritory[] };
+
+/** Read the board for the workbook. Real entries only — a test persona never reaches it. */
+export async function loadPotentialBoard(viewer: PhoenixCrmViewer): Promise<PotentialWorkbookView> {
   const audience = potentialBoardAudience(viewer);
   if (!audience) throw forbiddenError(POTENTIAL_BOARD_AUDIENCE);
   const seats = await boardSeats(viewer, audience);
-  const seatById = new Map(seats.map((seat) => [seat.seatId, seat]));
-  const seatIds = [...seatById.keys()];
-
-  const [customers, potentials, links] = await Promise.all([
-    selectByIds<Row>("phoenix_crm_customers", "id, name, seat_id", "seat_id", seatIds, (query) =>
-      query.eq("list_type", "PM").eq("status", "active").eq("is_test", false),
-    ),
-    selectByIds<Row>("phoenix_crm_customer_potentials", "id, customer_id, seat_id, product_family, rx_per_month", "seat_id", seatIds, (query) =>
-      query.eq("is_test", false),
-    ),
-    selectByIds<Row>(
-      "phoenix_crm_customer_pharmacy_links",
-      "id, customer_id, seat_id, pharmacy_key, pharmacy_name, direct_order, sato_code, linked_at",
-      "seat_id",
-      seatIds,
-      (query) => query.eq("is_test", false).is("removed_at", null),
-    ),
-  ]);
-  const names = await loadPeopleNames(seats.map((seat) => seat.occupantHrId));
-  return buildPotentialBoard({ audience, seats, customers, potentials, links, repNameOf: (hrId) => (hrId ? nameOf(names, hrId) : null) });
+  const seatIds = [...new Set(seats.map((seat) => seat.seatId))];
+  const { customers, links, potentials } = await readPotentialRows(seatIds);
+  const names = await loadPeopleNames(peopleToName(viewer.org, seats));
+  return {
+    ...buildPotentialBoard({ audience, seats, customers, potentials, links, repNameOf: (hrId) => (hrId ? nameOf(names, hrId) : null) }),
+    territories: countTerritories(placesOf(viewer.org, seats, (hrId) => nameOf(names, hrId)), customerStates({ customers, potentials, links })),
+  };
 }
 
 /**
@@ -204,6 +223,7 @@ export function buildPotentialBoard(input: {
           name: String(link.pharmacy_name ?? ""),
           satoCode: textOrNull(link.sato_code),
           waitingForSatoCode: !isPharmacyLinked({ directOrder: link.direct_order === true, satoCode: textOrNull(link.sato_code) }),
+          byHand: isAddedByHand(link.origin),
         })),
     });
   }
@@ -230,6 +250,7 @@ export function buildPotentialBoard(input: {
         customerId: customer.customerId,
         customerName: customer.customerName,
         repName: customer.repName,
+        byHand: isAddedByHand(link.origin),
       });
       const lines = lineByKey.get(key) ?? new Set<string>();
       lines.add(customer.lineName);

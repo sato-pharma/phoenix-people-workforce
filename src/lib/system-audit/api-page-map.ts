@@ -247,6 +247,7 @@ export const API_PAGE_MAP: Readonly<Record<string, ApiPageTargets>> = {
   "/api/customer-pharmacy-mapping": { admin: "/admin/customer-pharmacy-mapping" },
   "/api/pharmacy-master": { admin: "/admin/pharmacy-master" },
   "/api/territory-management": { admin: "/sales/territory-management", portal: "/employee-portals/territory-management" },
+  "/api/egypt-live": { admin: "/sales/egypt-live", portal: "/employee-portals/egypt-live" },
   "/api/territory-management/area-consolidation": { admin: "/admin/master-data/area-consolidation" },
 
   // ── Direct orders ───────────────────────────────────────────────────────────────────────────────
@@ -335,6 +336,7 @@ export const API_PAGE_MAP: Readonly<Record<string, ApiPageTargets>> = {
  */
 export const API_NO_UI: Readonly<Record<string, string>> = {
   "/api/cron": "Scheduled job",
+  "/api/telegram/mini-app": "The Telegram Mini App (/telegram-app), opened from the Phoenix bot inside Telegram, never from a Phoenix page",
   "/api/webhooks": "Webhook from an outside service",
   "/api/integrations": "Outside integration callback",
   "/api/internal/mailbox-robot": "Robot service (called by the website, never by a page)",

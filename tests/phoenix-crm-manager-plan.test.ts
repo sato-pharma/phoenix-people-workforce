@@ -808,7 +808,11 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
 
   // The visit form never pre-picks a Double visit on a territory with no rep to go with.
   const visitForm = source("src/components/phoenix-crm/visit-log-form.tsx");
-  assert.match(visitForm, /useState<PhoenixCrmVisitKind>\(form\.ownVisitClosed && enteringManagerHasRep\(form\) \? "double" : "single"\)/, "Double is pre-picked only where it can be saved");
+  assert.match(
+    visitForm,
+    /useState<PhoenixCrmVisitKind \| null>\(\s*form\.enteredAs === "rep" \? null : form\.ownVisitClosed && enteringManagerHasRep\(form\) \? "double" : "single",?\s*\)/,
+    "Double is pre-picked for a manager only where it can be saved, and nothing is pre-picked for a rep",
+  );
 
   // His own visit log asks for no photo.
   assert.equal(/\bphoto/i.test(source("src/lib/phoenix-crm/server/manager-visits.ts")), false, "a district manager's single visit takes no photo");
@@ -1143,7 +1147,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
     "a manager of record who has left, or who has no employees row at all, is skipped and the week goes on to the CEO",
   );
   assert.match(functionBody(writers, "async function readRoleRoster("), /byPerson\.get\(hrId\)/, "two spellings of one product or training manager's id plan once");
-  assert.match(writers, /Date\.now\(\) - lastGood\.readAt <= LAST_GOOD_ROSTER_MAX_AGE_MS \? lastGood\.roster : \[\]/, "the last good roster stands in for a short failure only, never for ever");
+  assert.match(writers, /Date\.now\(\) - lastGood\.readAt <= LAST_GOOD_ROSTER_MAX_AGE_MS \? lastGood\.roster : null/, "the last good roster stands in for a short failure only, never for ever");
   for (const [name, text] of [
     ["the week", functionBody(plans, "export async function transitionManagerPlan(")],
     ["the edit ask", functionBody(plans, "export async function raiseManagerPlanEdit(")],

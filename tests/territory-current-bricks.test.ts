@@ -133,7 +133,7 @@ export function runTerritoryCurrentBricksTests() {
   const service = readFileSync(new URL("../src/lib/territory-management/service.ts", import.meta.url), "utf8");
   const reads = service.split('.from("source_of_sales_bricks")').slice(1).map((chunk) => chunk.slice(0, chunk.indexOf(";")));
   const areaReads = reads.filter((read) => read.includes('.eq("active", true)'));
-  assert.equal(areaReads.length, 3, "the scope count, the map and the search are the module's three area reads of the brick master");
+  assert.equal(areaReads.length, 4, "the scope count, the map, the search and Egypt Live's area pins are the module's four area reads of the brick master");
   for (const read of areaReads) {
     assert.ok(
       read.includes('.is("superseded_by_brick_id", null)') && read.includes(".or(brickInForceFilter("),

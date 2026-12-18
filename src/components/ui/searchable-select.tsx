@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Check, Search } from "lucide-react";
 
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { filterOptionsByTypedText, isSameTypedText, searchKey } from "@/lib/text/option-search";
 import { cn } from "@/lib/utils";
 
 const emptySubscribe = () => () => {};
@@ -64,10 +65,19 @@ type ParsedOption = {
   selected: boolean;
   disabled: boolean;
   // Optional visual tone, read from an <option data-tone="…"> attribute. "planned" paints the row
-  // green — used by the weekly Plan-week picker to mark weeks a plan already exists for. The raw
+  // green — used by the weekly Plan-week picker to mark weeks a plan already exists for. "good" and
+  // "waiting" are a green and an amber square before the label, for a list in two states (Customer
+  // Validation's doctors). "heading" on a DISABLED option makes it a readable section title. The raw
   // <option> is never rendered to the DOM (only parsed), so this attribute never leaks as markup.
   tone: string | undefined;
   node: React.ReactElement;
+};
+
+/** The square a toned row carries before its label. The label says the same in words; colour never says it alone. */
+const OPTION_TONE_SQUARE: Readonly<Record<string, string>> = {
+  good: "bg-emerald-500",
+  planned: "bg-emerald-500",
+  waiting: "bg-amber-500",
 };
 
 function toDisplayText(node: React.ReactNode): string {
@@ -195,15 +205,18 @@ export function SearchableSelect({
     return internalValue;
   }, [isControlled, internalValue, value]);
 
-  const normalizedQuery = query.trim().toLowerCase();
+  // Spelling every label one way costs something on a long list, and this parses on every render of
+  // the caller — so it is done only once somebody is typing, and kept while he types.
+  const isSearching = query.trim() !== "";
+  const labelKeys = React.useMemo(
+    () => (isSearching ? options.map((option) => searchKey(option.label)) : []),
+    [isSearching, options],
+  );
 
-  const filteredOptions = React.useMemo(() => {
-    if (!normalizedQuery) return options.slice(0, maxResults);
-    const filtered = options.filter((option) => {
-      return option.lowerValue.includes(normalizedQuery) || option.lowerLabel.includes(normalizedQuery);
-    });
-    return filtered.slice(0, maxResults);
-  }, [options, normalizedQuery, maxResults]);
+  const filteredOptions = React.useMemo(
+    () => filterOptionsByTypedText(options, query, labelKeys).slice(0, maxResults),
+    [options, query, labelKeys, maxResults],
+  );
 
   // The extra "use what I typed" row: only when free typing is on, something readable was typed and no
   // row already reads exactly that (typing a listed name picks the listed one, never a duplicate).
@@ -211,8 +224,7 @@ export function SearchableSelect({
     if (!freeTextValue) return null;
     const typed = query.replace(/\s+/g, " ").trim();
     if (!typed) return null;
-    const lowerTyped = typed.toLowerCase();
-    if (options.some((option) => option.lowerLabel === lowerTyped)) return null;
+    if (options.some((option) => isSameTypedText(option.label, typed))) return null;
     const emitted = freeTextValue(typed);
     if (!emitted) return null;
     return { value: emitted, label: freeTextLabel ? freeTextLabel(typed) : `Use "${typed}"` };
@@ -517,6 +529,7 @@ export function SearchableSelect({
                         aria-selected={false}
                         className={cn(
                           "w-full whitespace-normal break-words border-b border-slate-100 px-3 py-2 text-left text-sm text-slate-400",
+                          option.tone === "heading" && "sticky top-0 z-[1] bg-slate-100 font-bold text-slate-700",
                           "last:border-b-0"
                         )}
                       >
@@ -565,8 +578,8 @@ export function SearchableSelect({
                         the scroll comes straight back.
                       */}
                       <span className="flex min-w-0 items-center gap-1.5">
-                        {option.tone === "planned" ? (
-                          <span aria-hidden className="h-2 w-2 shrink-0 bg-emerald-500" />
+                        {option.tone && OPTION_TONE_SQUARE[option.tone] ? (
+                          <span aria-hidden className={cn("h-2 w-2 shrink-0", OPTION_TONE_SQUARE[option.tone])} />
                         ) : null}
                         <span className="min-w-0 whitespace-normal break-words">{option.label}</span>
                       </span>

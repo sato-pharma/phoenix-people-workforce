@@ -12,14 +12,15 @@ repo so a cloud session can read them, giving it the same two-tier recall a loca
 
 **Local sessions ignore this mirror** — they have the live originals under `~/.claude/`.
 
-## What is here (generated 15 Dec 2026, 00:32 Cairo)
-- Memory files: **1693** (6.83 MB)
-- Global standing rules: 16.6 KB
-- Pinned laptop hooks: **7** in `laptop-hooks/` (213.9 KB) — scratchpad-guard.mjs, next-step-capture.mjs, risky-allow-guard.mjs, memory-guard.mjs, dev-server-reaper.mjs, weekly-review-readonly.mjs, spawn-probe.mjs
+## What is here (generated 18 Dec 2026, 12:50 Cairo)
+- Memory files: **1715** (6.87 MB)
+- Global standing rules: 12.9 KB
+- Pinned laptop hooks: **9** in `laptop-hooks/` (272.3 KB) — scratchpad-guard.mjs, next-step-capture.mjs, risky-allow-guard.mjs, memory-guard.mjs, dev-server-reaper.mjs, weekly-review-readonly.mjs, spawn-probe.mjs, session-recall.mjs, lib/recall-glossary.mjs
 
-`laptop-hooks/` is **not for a cloud session to read or run.** Those hooks guard every folder on the
-laptop, so they cannot live in one repository — which also meant nothing could go red when one
-weakened. `tests/delete-guard-stand-down.test.ts` imports the pinned copy and pins its decision
+`laptop-hooks/` is **not for a cloud session to read.** One of them runs there by itself:
+`session-recall.mjs`, started by `.claude/hooks/session-recall-cloud.mjs`, which gives a compacted
+session its own story back. The others guard every folder on the laptop, so they cannot live in one
+repository — which also meant nothing could go red when one weakened. `tests/delete-guard-stand-down.test.ts` imports the pinned copy and pins its decision
 table in the required `validate` job. The copy is only worth its freshness, so the live hook also
 runs its own `selftest` hourly on the laptop, where the real file is.
 

@@ -10,13 +10,22 @@ import { accessRegistry } from "@/lib/security/access-registry";
 import {
   countTerritoryHexagons,
   EMPTY_HEXAGON_STROKE,
+  HEXAGON_COLOUR,
+  HEXAGON_COLOUR_BY_LABEL,
+  HEXAGON_OPEN_DATA,
+  HEXAGON_OPEN_DATA_SOURCE,
+  hexagonCustomerWord,
   hexagonLegend,
+  hexagonMax,
   hexagonPaint,
   hexagonStep,
+  hexagonValue,
   TERRITORY_HEXAGON_KEYS,
+  territoryHexagonOpenDataText,
   territoryHexagonPopupHtml,
   territoryHexagonText,
   territorySeatsOfAreas,
+  withOpenHexagonFacts,
 } from "@/lib/territory-management/hexagon-rules";
 
 import { stripComments } from "./support/comment-strip.ts";
@@ -155,7 +164,13 @@ export function runH3HexagonsTests(): void {
   const text = territoryHexagonText({ am: 4, pm: 12, pharmacy: 3, bricks: 1 });
   assert.equal(text, "AM 4 · PM 12 · Pharmacies 3 · Bricks 1", "AM, PM and Pharmacies are printed apart, then the bricks");
   assert.ok(!/\b19\b/.test(text), "the three lists are never added into one figure");
-  const html = territoryHexagonPopupHtml({ am: 0, pm: 2, pharmacy: 1, bricks: 0 }, "AM");
+  // The pharmacy list is named as a kind of customer, never "Pharmacies customer" (owner review, 15 Dec 2026).
+  assert.ok(territoryHexagonPopupHtml({ am: 1, pm: 1, pharmacy: 0, bricks: 0, population: 0, openPharmacies: 0 }, "Pharmacy").includes("No pharmacy customer here"), "an empty hexagon on the pharmacy list reads in plain English");
+  assert.equal(hexagonCustomerWord("Pharmacy"), "Pharmacy", "the legend reads 'Pharmacy customers in a hexagon'");
+  assert.equal(hexagonCustomerWord("AM", true), "AM", "AM and PM keep their own names");
+  const legendSource = readFileSync("src/components/territory-management/territory-map-workspace.tsx", "utf8");
+  assert.match(legendSource, /\$\{hexagonCustomerWord\(hexagonColourBy\)\} customers in a hexagon:/, "the legend names the list through the same word");
+  const html = territoryHexagonPopupHtml({ am: 0, pm: 2, pharmacy: 1, bricks: 0, population: 0, openPharmacies: 0 }, "AM");
   assert.ok(html.includes("No AM customer here"), "a hexagon with nobody of the chosen list says so in words");
   assert.ok(html.includes("AM 0 · PM 2 · Pharmacies 1 · Bricks 0"), "the popup prints all three counts, whichever list colours the map");
   const popupFigures: string[] = html.replace(/<[^>]+>|#[0-9a-fA-F]{3,6}|\d+px/g, " ").match(/\d+/g) ?? [];
@@ -175,6 +190,51 @@ export function runH3HexagonsTests(): void {
     const [low, high] = hexagonLegend(10)[step - 1].label.split("–").map(Number);
     assert.ok(count >= low && count <= (high ?? low), `the legend names the step a count of ${count} is drawn in`);
   }
+
+  // ── 2b. The two open-data facts: beside the three lists, never inside them ─────────────────────────
+  // Owner, 15 Dec 2026: "Kontur Population (H3) · Overture Maps Places".
+  const withFacts = withOpenHexagonFacts(
+    [
+      { cell: "a", boundary: [], am: 2, pm: 1, pharmacy: 1, bricks: 0 },
+      { cell: "b", boundary: [], am: 0, pm: 0, pharmacy: 0, bricks: 1 },
+    ],
+    new Map([["a", { population: 12_345, pharmacies: 3 }]]),
+  );
+  assert.deepEqual(
+    withFacts.map((hexagon) => [hexagon.cell, hexagon.population, hexagon.openPharmacies]),
+    [["a", 12_345, 3], ["b", 0, 0]],
+    "each hexagon takes its own cell's facts; a cell with no row reads 0 people and 0 pharmacies",
+  );
+  assert.deepEqual([withFacts[0].am, withFacts[0].pm, withFacts[0].pharmacy], [2, 1, 1], "the facts never change a customer count");
+  assert.equal(hexagonValue(withFacts[0], "AM"), 2, "colouring by a list reads that list alone");
+  assert.equal(hexagonValue(withFacts[0], "Pharmacy"), 1, "the Pharmacies list stays the CUSTOMER count, never the open map's pharmacies");
+  assert.equal(hexagonValue(withFacts[0], "Population"), 12_345);
+  assert.equal(hexagonValue(withFacts[0], "OpenPharmacies"), 3);
+  assert.equal(hexagonMax(withFacts, "Population"), 12_345, "the colour scale of an open-data fact runs to its own largest hexagon");
+  assert.equal(hexagonPaint(12_345, 12_345, "Population").fill, HEXAGON_COLOUR.Population, "population is drawn in its own colour");
+  assert.equal(hexagonPaint(3, 3, "OpenPharmacies").fill, HEXAGON_COLOUR.OpenPharmacies, "and so are the open map's pharmacies");
+  assert.notEqual(HEXAGON_COLOUR.OpenPharmacies, MY_MAP_LAYER_COLOUR.Pharmacy, "the open map's pharmacies never wear the Pharmacies customers' colour");
+  assert.equal(new Set(Object.values(HEXAGON_COLOUR)).size, 5, "five choices, five different colours");
+  assert.deepEqual(hexagonLegend(40_000).map((step) => step.label), ["1–10,000", "10,001–20,000", "20,001–30,000", "30,001–40,000"], "a population legend prints its thousands");
+
+  const factText = territoryHexagonText(withFacts[0]);
+  assert.ok(!/12,345|Population/.test(factText), "the customers' line never carries the population");
+  assert.equal(territoryHexagonOpenDataText(withFacts[0]), "Population 12,345 · Pharmacies on the open map 3", "the market line prints the two facts apart");
+  const factPopup = territoryHexagonPopupHtml(withFacts[0], "Population");
+  assert.ok(factPopup.includes("12,345 people live here"), "colouring by population heads the popup with the people");
+  assert.ok(factPopup.includes("AM 2 · PM 1 · Pharmacies 1 · Bricks 0"), "and still prints the three lists side by side");
+  assert.ok(factPopup.includes("Population 12,345 · Pharmacies on the open map 3"), "with the open data on a line of its own");
+  assert.ok(territoryHexagonPopupHtml(withFacts[1], "OpenPharmacies").includes("No pharmacy here on the open map"), "an empty hexagon on the open map says so in words");
+  assert.ok(!territoryHexagonPopupHtml(withFacts[0], "AM", false).includes("Population"), "facts that could not be read are not printed as zeros");
+  assert.match(HEXAGON_OPEN_DATA_SOURCE.Population, /Kontur Population .*CC BY 4\.0/, "Kontur is credited, as its licence asks");
+  assert.match(HEXAGON_OPEN_DATA_SOURCE.OpenPharmacies, /Overture Maps.*only part of Egypt's pharmacies/, "the open map's gaps are said, never passed off as a market count");
+  assert.equal(HEXAGON_COLOUR_BY_LABEL.OpenPharmacies, "Pharmacies on the open map");
+  assert.deepEqual([...HEXAGON_OPEN_DATA], ["Population", "OpenPharmacies"]);
+
+  const migration = read("supabase/migrations/20261215040533_open_geo_hexagon_facts.sql");
+  assert.match(migration, /alter table public\.geo_open_hexagon_facts enable row level security;/, "the facts table has RLS on");
+  assert.match(migration, /revoke all on table public\.geo_open_hexagon_facts from public, anon, authenticated;/, "and no browser role reads it");
+  assert.match(migration, /revoke execute on function public\.geo_open_hexagon_facts_for\(text\[\]\) from public, anon, authenticated;/, "nor calls its reader");
 
   // ── 3. Seats, the route, the reader ────────────────────────────────────────────────────────────────
   const others = seat({ seatId: "OTHERS", tier: "DM", isOtherPseudoDm: true });
@@ -211,6 +271,8 @@ export function runH3HexagonsTests(): void {
   assert.match(reader, /buildMyMapPins\(/, "the pins' lists come from My map's own rules, never re-derived");
   assert.match(reader, /await loadTerritoryMap\(params\)/, "the areas are read through the scoped map loader, so a forged area is refused here too");
   assert.match(reader, /catch \(error\) \{[\s\S]*emptyTerritoryHexagonView\(true,/, "an unreadable source answers unavailable in words, never throws to the page");
+  assert.match(reader, /\.rpc\("geo_open_hexagon_facts_for", \{ cells \}\)/, "the open-data facts of every drawn cell come in ONE call, never a .in() past the header limit");
+  assert.match(reader, /openData: openFacts !== null/, "facts that could not be read say so, and the customers still draw");
 
   for (const file of ["src/lib/territory-management/hexagon-rules.ts", "src/lib/territory-management/hexagons.ts", "src/components/territory-management/territory-map-workspace.tsx"]) {
     assert.doesNotMatch(

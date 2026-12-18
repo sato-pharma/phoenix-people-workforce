@@ -38,12 +38,21 @@ export async function loadManagerRecommendations(
   const grouped = new Map<string, ContractManagerRecommendation[]>();
   if (dates.length === 0) return grouped;
 
+  // 🔒 EVERY CHUNK IS ASKED AT ONCE, NEVER ONE AFTER ANOTHER (owner, 2026-12-15: "Fix both sources").
+  // Each chunk is an independent read; in a row they added a round per 50 dates to the contract
+  // renewals source that Needs You races against 8 seconds. Rows come back in chunk order, as before.
+  const chunks: string[][] = [];
+  for (let start = 0; start < dates.length; start += DATE_CHUNK) chunks.push(dates.slice(start, start + DATE_CHUNK));
+  const answers = await Promise.all(
+    chunks.map((chunk) =>
+      getSupabaseAdmin()
+        .from(TABLE)
+        .select("employee_hr_id, renewal_date, recommender_hr_id, recommendation, note, updated_at")
+        .in("renewal_date", chunk),
+    ),
+  );
   const rows: RecommendationDbRow[] = [];
-  for (let start = 0; start < dates.length; start += DATE_CHUNK) {
-    const { data, error } = await getSupabaseAdmin()
-      .from(TABLE)
-      .select("employee_hr_id, renewal_date, recommender_hr_id, recommendation, note, updated_at")
-      .in("renewal_date", dates.slice(start, start + DATE_CHUNK));
+  for (const { data, error } of answers) {
     if (error) throw error;
     rows.push(...((data ?? []) as RecommendationDbRow[]));
   }

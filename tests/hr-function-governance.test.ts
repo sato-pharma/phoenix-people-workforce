@@ -143,7 +143,6 @@ const FILES_NAMING_AN_HR_SEAT: readonly string[] = [
   // Listed rather than reworded around, because the file genuinely does discuss the seat and this
   // set is the register of exactly that.
   "app/(admin)/recruitment/whatsapp-templates/page.tsx",
-  // src/lib/territory-management/service.ts left this list on 2026-10-08: it named only the retired HR Advisory seat.
   // Names HR Operations in canViewEmployeeAttendanceReport, added 2026-09-17 on the owner's ruling
   // that she sees the requester's attendance and leave history beside the requests she approves in
   // the Approvals Hub. Reviewed verdict: it GRANTS reach — one person's attendance report, anyone —
@@ -300,6 +299,11 @@ const FILES_NAMING_AN_HR_SEAT: readonly string[] = [
   // rank-bounded door, and the retry keeps that door's own seat — never a wider one. A Super Admin
   // add replays as the system flow; any other seat keeps its own role and is refused again.
   "src/lib/employees/hire-handoff-reconciler.ts",
+  // Names HR Resourcing, added 2026-12-15: the top-bar Employee Quick Card found only herself, whatever
+  // she typed. Reviewed verdict: it GRANTS the card on current staff (no leavers), the same people the
+  // Head Office chart already shows her. canSeeEmployee is untouched, and Employee 360 stays linked only
+  // where that page admits her. Four non-HR seats joined the same set that day.
+  "src/lib/employees/quick-card-access.ts",
   "src/lib/excuses/service.ts",
   "src/lib/hiring-documents/service.ts",
   // Names HR Operations and HR Resourcing in REMINDER_TEAM_ROLES, added 2026-10-17, and HR
@@ -507,6 +511,12 @@ const FILES_NAMING_AN_HR_SEAT: readonly string[] = [
   // already works — instead of employee_documents, which carries contracts and salary letters and
   // which the owner left OUT of her seat. A card holds a name, title, phone and work email only.
   "src/lib/business-cards/access.ts",
+  // Left this list on 2026-10-08 (it named only the retired HR Advisory seat) and came back on 2026-12-17:
+  // TERRITORY_COMPANY_WIDE_NON_SALES_ROLES names her so the Territory Management map she was given
+  // (owner: "add it to the talent acquisition") draws every line instead of a blank box. Reviewed verdict:
+  // it GRANTS a READ of the territory map, company-wide — bricks, areas and seats, no money. Moving a pin
+  // (sales:import) and publishing a link (sales:export) stay out of her bundle.
+  "src/lib/territory-management/service.ts",
 ];
 
 /**

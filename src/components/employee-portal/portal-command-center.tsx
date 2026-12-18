@@ -1576,7 +1576,8 @@ async function RepFieldTiles({ fieldKpis }: { fieldKpis: Promise<PortalHomeSnaps
           <p className="text-phx-md font-semibold text-slate-400">No GPS feed</p>
         ) : kpis?.hasCallRate ? (
           <div className="space-y-2.5">
-            <RepCallHalf code="AM" label="Morning" rate={kpis.amRate ?? 0} target={kpis.amTarget} />
+            {/* A rep contracted for afternoons only is asked for no morning visit, so there is no morning row. */}
+            {kpis.amNotAsked ? null : <RepCallHalf code="AM" label="Morning" rate={kpis.amRate ?? 0} target={kpis.amTarget} />}
             <RepCallHalf code="PM" label="Afternoon" rate={kpis.pmRate ?? 0} target={kpis.pmTarget} />
             <RepCallHalf code="PH" label="Pharmacy" rate={kpis.pharmacyRate ?? 0} target={kpis.pharmacyTarget} />
           </div>

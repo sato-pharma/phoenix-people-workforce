@@ -111,6 +111,7 @@
 import { CATCH_ALL_CONTACT_CRM_ID, isCallRateWorkingDay, type CallRateHolidays } from "@/lib/crm/call-rate";
 import { LIST_TYPES, type CrmListType } from "@/lib/crm/list-types";
 import type { DoctorCoverageGradeTier } from "@/lib/crm/doctor-coverage-config";
+import { AM_NOT_ASKED } from "@/lib/crm/pm-only-rep";
 import { canonicalHrIdKey } from "@/lib/hr-id";
 
 /**
@@ -296,8 +297,10 @@ function resolveNorm(
  *                     measured and shown; only the verdict is missing. Render "Not scored".
  *   empty-panel     — the list exists but holds nothing to measure against.
  *   no-working-days — the period contains no Sat-Wed day, so a per-day rate cannot be formed.
+ *   not-asked       — the rep is contracted for afternoons only, so the morning list is not his to
+ *                     answer for (owner, 2026-12-17). Render "Not asked".
  */
-export type KpiUnscoredReason = "not-applicable" | "no-standard-set" | "empty-panel" | "no-working-days";
+export type KpiUnscoredReason = "not-applicable" | "no-standard-set" | "empty-panel" | "no-working-days" | "not-asked";
 
 export type KpiScore =
   | {
@@ -613,6 +616,18 @@ function buildBlock(
   };
 }
 
+/** A list this rep is not asked to work: its size still prints, and all three measures carry no verdict. */
+function notAskedBlock(block: ListKpiBlock): ListKpiBlock {
+  if (!block.applicable) return block;
+  const notAsked = unscored("not-asked");
+  return {
+    ...block,
+    callRate: { ...block.callRate, perWorkingDay: null, score: notAsked },
+    coverage: { ...block.coverage, pct: null, score: notAsked },
+    frequency: { ...block.frequency, scoredPanel: 0, met: 0, pct: null, score: notAsked },
+  };
+}
+
 /**
  * Build both reports for one rep.
  *
@@ -635,6 +650,8 @@ export function buildRepKpiReports(input: {
   readonly visits: readonly KpiVisitInput[];
   readonly standards?: RepKpiStandards;
   readonly holidays?: CallRateHolidays;
+  /** Contracted for afternoons only: the AM list is shown and judged on nothing (owner, 2026-12-17). */
+  readonly amNotAsked?: boolean;
 }): RepKpiReports {
   const standards = input.standards ?? DEFAULT_REP_KPI_STANDARDS;
 
@@ -680,7 +697,7 @@ export function buildRepKpiReports(input: {
       standards[listType],
     );
 
-  const am = blockFor("AM");
+  const am = input.amNotAsked ? notAskedBlock(blockFor("AM")) : blockFor("AM");
   const pm = blockFor("PM");
   const pharmacies = blockFor(PHARMACY_LIST_TYPE);
 
@@ -739,6 +756,8 @@ export function unscoredLabel(reason: KpiUnscoredReason): string {
       return "No panel";
     case "no-working-days":
       return "No working days";
+    case "not-asked":
+      return AM_NOT_ASKED;
   }
 }
 

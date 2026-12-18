@@ -69,6 +69,7 @@
     "Distributor Columns": 117,
     "Distributor Profiles": 109,
     "Doctor List Changes": 116,
+    "Egypt Live": 60,
     "List Validation": 72,
     "Doctor-List Check": 104,
     "Double Visit Analytics": 126,
@@ -105,6 +106,7 @@
     "HR Support Requests": 123,
     "Held Desk": 59,
     "Hiring Analytics": 92,
+    "Hiring Docs Tracker": 113,
     "Hiring Documents": 106,
     "Historical Upload": 100,
     "Holiday Calendar": 100,
@@ -143,6 +145,7 @@
     "Monthly Summary": 108,
     "My Candidates": 87,
     "My Map": 49,
+    "My Payslips": 68,
     "My Workspace": 86,
     "Navigation Layout": 106,
     "Needs You": 62,
@@ -271,7 +274,9 @@
     "DM Assessment": 93,
     "Satoslim Online Sales": 124,
     "Visits Report": 73,
-    "Customer Potential": 117
+    "Customer Potential": 117,
+    "Training Passes": 87,
+    "Potential vs Sales": 100
   },
   "portal": {
     "All Marketing Requests": 131,
@@ -298,6 +303,7 @@
     "Double visit requests": 119,
     "Double-Visit Analytics": 125,
     "Early Birds": 60,
+    "Egypt Live": 59,
     "Employee 360": 80,
     "Excuse Approvals": 99,
     "Expense Dashboard": 111,
@@ -367,7 +373,8 @@
     "Far-visit week": 79,
     "Satoslim Online Sales": 121,
     "Visits Report": 72,
-    "Customer potential": 110
+    "Customer potential": 110,
+    "Potential vs sales": 96
   },
   "bottom-bar": {
     "360": 18,
@@ -400,6 +407,7 @@
     "Disputes": 41,
     "Drilldown": 47,
     "Early Birds": 24,
+    "Egypt Live": 27,
     "Exc Appr": 24,
     "Excuses": 36,
     "Exp dash": 22,
@@ -467,7 +475,8 @@
     "Report": 32,
     "Satoslim": 41,
     "Satoslim chats": 41,
-    "Potential": 43
+    "Potential": 43,
+    "Vs sales": 23
   },
   "fallback": {
     "admin": {
@@ -540,6 +549,7 @@
       "Distributor Columns": 124,
       "Distributor Profiles": 116,
       "Doctor List Changes": 125,
+      "Egypt Live": 65,
       "List Validation": 77,
       "Doctor-List Check": 110,
       "Double Visit Analytics": 133,
@@ -576,6 +586,7 @@
       "HR Support Requests": 132,
       "Held Desk": 62,
       "Hiring Analytics": 97,
+      "Hiring Docs Tracker": 121,
       "Hiring Documents": 110,
       "Historical Upload": 105,
       "Holiday Calendar": 105,
@@ -614,6 +625,7 @@
       "Monthly Summary": 111,
       "My Candidates": 91,
       "My Map": 47,
+      "My Payslips": 73,
       "My Workspace": 90,
       "Navigation Layout": 111,
       "Needs You": 65,
@@ -742,7 +754,9 @@
       "DM Assessment": 100,
       "Satoslim Online Sales": 134,
       "Visits Report": 79,
-      "Customer Potential": 117
+      "Customer Potential": 117,
+      "Training Passes": 98,
+      "Potential vs Sales": 109
     },
     "portal": {
       "All Marketing Requests": 133,
@@ -769,6 +783,7 @@
       "Double visit requests": 122,
       "Double-Visit Analytics": 127,
       "Early Birds": 64,
+      "Egypt Live": 61,
       "Employee 360": 81,
       "Excuse Approvals": 104,
       "Expense Dashboard": 116,
@@ -838,7 +853,8 @@
       "Far-visit week": 80,
       "Satoslim Online Sales": 126,
       "Visits Report": 74,
-      "Customer potential": 110
+      "Customer potential": 110,
+      "Potential vs sales": 101
     },
     "bottom-bar": {
       "360": 17,
@@ -871,6 +887,7 @@
       "Disputes": 43,
       "Drilldown": 46,
       "Early Birds": 26,
+      "Egypt Live": 28,
       "Exc Appr": 24,
       "Excuses": 41,
       "Exp dash": 24,
@@ -938,7 +955,8 @@
       "Report": 33,
       "Satoslim": 42,
       "Satoslim chats": 42,
-      "Potential": 43
+      "Potential": 43,
+      "Vs sales": 26
     }
   }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   AlertTriangle,
@@ -86,17 +86,27 @@ import {
   doctorOnFileMark,
   doctorOnFileNotice,
   readTypedCrmDoctorName,
+  typedCrmDoctorOffer,
   typedCrmDoctorValue,
   type CrmCopiedPlace,
   type CrmDoctorAreasPayload,
   type CrmDoctorOption,
   type CrmPharmacyOption,
 } from "@/lib/marketing-requests/crm-doctor-pick";
+import { CrmDoctorProofPanel } from "@/components/marketing-requests/crm-doctor-proof";
+import {
+  pharmacyRecordDistributor,
+  pharmacyRecordGapLabel,
+  pharmacyRecordGapSentence,
+  pharmacyStands,
+} from "@/lib/marketing-requests/pharmacy-on-record";
+import type { CrmDoctorProofSummary } from "@/lib/marketing-requests/crm-doctor-proof";
 import {
   canSaveMarketingValidation,
   withoutBlankCodeRows,
   describeMissingSaveRequirement,
   hasCompleteCapture,
+  placesAnUnplacedPharmacy,
 } from "@/lib/marketing-requests/validation-save-gate";
 import {
   choiceRequiresDistributorCode,
@@ -107,6 +117,7 @@ import {
   venueTypeLabel,
   type VenueTypeChoice,
 } from "@/lib/venues/venue-type";
+import { checkCustomerPharmacyDistance } from "@/lib/venues/customer-pharmacy-distance";
 import {
   PHARMACY_LICENSE_ACCEPT_ATTRIBUTE,
   PHARMACY_LICENSE_MAX_BYTES,
@@ -115,6 +126,15 @@ import {
 } from "@/lib/venues/pharmacy-license";
 import { CODELESS_VENUES_GO_TO_DIRECT_ORDERS } from "@/lib/marketing-requests/coded-venues-only";
 import { findVenueOnFileByCode, pharmacyNameAfterSuggestion } from "@/lib/marketing-requests/pharmacy-code-first";
+import {
+  crmDoctorValidatedMark,
+  emptyVenueLine,
+  nearbyPharmacyCountMark,
+  nearbyPharmacyIsOnForm,
+  splitCrmDoctorsByValidation,
+  type NearbyPharmacy,
+} from "@/lib/marketing-requests/nearby-pharmacies";
+import { NearbyPharmaciesPanel } from "@/components/marketing-requests/nearby-pharmacies-panel";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
@@ -460,6 +480,11 @@ type CustomerLine = {
    * server leaves that row untouched, so a field the save would ignore is worse than no field.
    */
   customerComplete: boolean;
+  /**
+   * "Capture here instead": he takes the doctor's photo himself although a rep already validated the
+   * doctor in Phoenix CRM. False on every other line, and then that validation is the proof.
+   */
+  captureDoctorHere: boolean;
   governorate: string;
   key: string;
   mobile: string;
@@ -586,6 +611,7 @@ function newCustomerLine(distributorId = "", crmAreaSeatId = ""): CustomerLine {
     notOnCrmList: false,
     existingCustomerId: "",
     customerComplete: false,
+    captureDoctorHere: false,
     governorate: "",
     key: stableKey("customer"),
     mobile: "",
@@ -604,6 +630,7 @@ function withDoctorPickDefaults(line: CustomerLine): CustomerLine {
     crmAreaSeatId: typeof line.crmAreaSeatId === "string" ? line.crmAreaSeatId : "",
     crmCustomerId: typeof line.crmCustomerId === "string" ? line.crmCustomerId : "",
     notOnCrmList: line.notOnCrmList === true,
+    captureDoctorHere: line.captureDoctorHere === true,
     // A draft saved while "What is this?" was still asked may hold an unanswered venue.
     pharmacies: line.pharmacies.map((pharmacy) => ({ ...pharmacy, venueType: customerValidationVenueType(pharmacy.venueType) })),
   };
@@ -613,12 +640,46 @@ function withDoctorPickDefaults(line: CustomerLine): CustomerLine {
 const NOT_ON_CRM_LIST_VALUE = "__not_on_crm_list__";
 
 /**
- * One doctor in the drop-list: name, then what tells two namesakes apart — speciality, list, rep —
- * then whether he is already on file for the employee the save writes for (owner, 26 Nov 2026).
+ * One doctor in the drop-list: name, whether he is validated in Phoenix CRM (owner, 2026-12-15: "show who
+ * is validated and who is not"), then what tells two namesakes apart — speciality, list, rep — then
+ * whether he is already on file for the employee the save writes for (owner, 26 Nov 2026).
  */
-function crmDoctorOptionLabel(doctor: CrmDoctorOption, ownerHrId: string | null): string {
+function crmDoctorOptionLabel(doctor: CrmDoctorOption, ownerHrId: string | null, pharmacies: number | undefined): string {
   const rep = doctor.repName ? `${doctor.repName}${doctor.lineName ? ` (${doctor.lineName})` : ""}` : "Vacant territory";
-  return [doctor.name, doctor.speciality, doctor.listType, rep, doctorOnFileMark(doctor, ownerHrId)].filter(Boolean).join(" · ");
+  return [
+    doctor.name,
+    crmDoctorValidatedMark(doctor),
+    nearbyPharmacyCountMark(pharmacies),
+    doctor.speciality,
+    doctor.listType,
+    rep,
+    doctorOnFileMark(doctor, ownerHrId),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** The drop-list's rows: the validated doctors under their own title, then the others under theirs. */
+function crmDoctorOptions(
+  doctors: readonly CrmDoctorOption[],
+  ownerHrId: string | null,
+  /** Pharmacies within 2 km by doctor; empty until they are counted, and a doctor with no place is not in it. */
+  pharmacyCounts: Readonly<Record<string, number>> = {},
+): ReactNode {
+  const { notValidated, validated } = splitCrmDoctorsByValidation(doctors);
+  return [
+    { doctors: validated, title: "Validated", tone: "good" },
+    { doctors: notValidated, title: "Not validated", tone: "waiting" },
+  ].map((half) => half.doctors.length === 0 ? null : (
+    <Fragment key={half.title}>
+      <option data-tone="heading" disabled value={`__${half.tone}__`}>{`${half.title} (${half.doctors.length})`}</option>
+      {half.doctors.map((doctor) => (
+        <option data-tone={half.tone} key={doctor.crmCustomerId} value={doctor.crmCustomerId}>
+          {crmDoctorOptionLabel(doctor, ownerHrId, pharmacyCounts[doctor.crmCustomerId])}
+        </option>
+      ))}
+    </Fragment>
+  ));
 }
 
 /** A CRM pharmacy row says whose list it is on and whether picking it brings a location. */
@@ -631,6 +692,7 @@ function crmPharmacyOptionLabel(shop: CrmPharmacyOption): string {
 function emptyWorkspace(): MarketingValidationWorkspacePayload {
   return {
     canValidateOnBehalf: false,
+    crmDoctorProofs: {},
     distributors: [],
     onBehalfEmployees: [],
     reusablePharmacies: [],
@@ -674,6 +736,27 @@ function hasGovernorateHold(rows: MarketingValidationReportRow[]): boolean {
   return rows.some((row) => (row.validationNotes ?? "").includes(MARKETING_GOVERNORATE_HOLD_PREFIX));
 }
 
+/** Whether a waiting row is held by the 4 km rule: both halves stand, and the two places are too far apart. */
+function hasDistanceHold(rows: MarketingValidationReportRow[]): boolean {
+  return rows.some((row) => row.validationStatus === "pending" && checkCustomerPharmacyDistance(
+    { latitude: row.customer.capturedLatitude, longitude: row.customer.capturedLongitude },
+    { latitude: row.pharmacy.capturedLatitude, longitude: row.pharmacy.capturedLongitude },
+  ).refused);
+}
+
+/** The pharmacy holds its half: its own live photo and location, or its location and a recognised code. */
+function rowPharmacyStands(row: MarketingValidationReportRow): boolean {
+  return pharmacyStands(row.pharmacy.evidenceStatus, row.pharmacyRecord);
+}
+
+/** What the pharmacies that do not stand are missing, each thing said once. */
+function pharmacyGaps(
+  rows: MarketingValidationReportRow[],
+  say: (record: MarketingValidationReportRow["pharmacyRecord"]) => string | null,
+): string[] {
+  return [...new Set(rows.flatMap((row) => (rowPharmacyStands(row) ? [] : say(row.pharmacyRecord) ?? [])))];
+}
+
 /**
  * Why this customer is not in the marketing request list yet, said in the rep's terms.
  *
@@ -686,17 +769,21 @@ function hasGovernorateHold(rows: MarketingValidationReportRow[]): boolean {
  */
 function pendingBlockReason(rows: MarketingValidationReportRow[]): string {
   const customerShort = rows.some((row) => row.customer.evidenceStatus !== "complete");
-  const pharmacyShort = rows.some((row) => row.pharmacy.evidenceStatus !== "complete");
+  const pharmacyShort = rows.some((row) => !rowPharmacyStands(row));
   if (hasGovernorateHold(rows) && !customerShort && !pharmacyShort) {
     return "The location you captured is in a different governorate from the one this distributor code is registered in, so it needs a check before release.";
   }
-  if (customerShort && pharmacyShort) {
-    return "The live photo and location are incomplete on both the customer and the venue.";
+  if (customerShort || pharmacyShort) {
+    return [
+      customerShort ? "The customer's live photo and location are incomplete." : null,
+      ...pharmacyGaps(rows, pharmacyRecordGapSentence),
+    ].filter(Boolean).join(" ");
   }
-  if (customerShort) return "The customer's live photo and location are incomplete.";
-  if (pharmacyShort) return "The venue's live photo and location are incomplete.";
   if (hasLicenseOnlyHold(rows)) {
     return "This pharmacy has no distributor code and was saved on its licence, so it is not usable in requests yet. A Super Admin or the CEO reads the licence and releases it from Customer Pharmacy Mapping.";
+  }
+  if (hasDistanceHold(rows)) {
+    return "The pharmacy's location on file is more than 4 km from this customer. Pick the pharmacy near the customer, or ask a Super Admin to read the location.";
   }
   return "Waiting for a Super Admin or the CEO to release it.";
 }
@@ -706,30 +793,39 @@ function pendingBlockReason(rows: MarketingValidationReportRow[]): string {
  *
  * The prose explanation lives once in the tab's banner and each row carries only this short label.
  * Text is never cut with an ellipsis; where that collides with the no-sideways-scroll rule, WRAPPING
- * WINS (the old "never wrap" rule is superseded), so a long label wraps inside its cell.
+ * WINS (the old "never wrap" rule is superseded), so a long label wraps inside its cell. Two findings
+ * stand on two lines, which is why both places that print it keep line breaks.
  */
-function pendingBlockLabel(rows: MarketingValidationReportRow[]): string {
-  const customerShort = rows.some((row) => row.customer.evidenceStatus !== "complete");
-  const pharmacyShort = rows.some((row) => row.pharmacy.evidenceStatus !== "complete");
-  // 22 characters — deliberately no longer than the longest label already here ("Customer capture
-  // incomplete", 26), so the column stays narrow.
+function pendingBlockLabel(rows: MarketingValidationReportRow[], doctorIsValidated: boolean): string {
+  const customerShort = !doctorIsValidated && rows.some((row) => row.customer.evidenceStatus !== "complete");
+  const pharmacyShort = rows.some((row) => !rowPharmacyStands(row));
+  if (pendingNeedsOnlySave(rows, doctorIsValidated)) return "Doctor validated in Phoenix CRM, only Save is left";
   if (hasGovernorateHold(rows) && !customerShort && !pharmacyShort) return "Code location mismatch";
-  if (customerShort && pharmacyShort) return "Both captures incomplete";
-  if (customerShort) return "Customer capture incomplete";
-  if (pharmacyShort) return "Venue capture incomplete";
+  if (customerShort || pharmacyShort) {
+    return [
+      customerShort ? "Customer capture incomplete" : null,
+      ...pharmacyGaps(rows, pharmacyRecordGapLabel),
+    ].filter(Boolean).join("\n");
+  }
   if (hasLicenseOnlyHold(rows)) return "Licence only, no code";
+  if (hasDistanceHold(rows)) return "Pharmacy over 4 km away";
   return "Awaiting release";
 }
 
 /**
- * Whether the rep can do anything about this customer from the field: either half is short of its
- * live photo and location. The button appears for the customer's own gap AND for its venue's,
- * because a customer whose own proof is complete can still be parked on a venue nobody photographed
+ * Whether the rep can do anything about this customer from the field: the customer is short of his live
+ * photo and location, or a pharmacy stands neither on its photo nor on its record. The button appears
+ * for the customer's own gap AND for its venue's, because a customer whose own proof is complete can still be parked on a venue nobody photographed
  * — and that is the case where the rep stood in front of the shop with no way to record it. When
  * neither half is short the block is a Super Admin / CEO release, which nothing here can fix.
  */
 function pendingHasCapturableGap(rows: MarketingValidationReportRow[]): boolean {
-  return rows.some((row) => row.customer.evidenceStatus !== "complete" || row.pharmacy.evidenceStatus !== "complete");
+  return rows.some((row) => row.customer.evidenceStatus !== "complete" || !rowPharmacyStands(row));
+}
+
+/** The doctor is validated in Phoenix CRM and every pharmacy stands: opening the form and saving finishes it. */
+function pendingNeedsOnlySave(rows: MarketingValidationReportRow[], doctorIsValidated: boolean): boolean {
+  return doctorIsValidated && rows.every(rowPharmacyStands);
 }
 
 /** Distributor codes on these rows that no sale can ever be matched to. */
@@ -757,8 +853,8 @@ function untrackedVendorCodes(rows: MarketingValidationReportRow[]) {
  * photographed — stayed short of evidence for good, and every customer attached to it stayed on
  * "Not Usable Yet". A rep standing in front of that shop now has a way to supply what is missing.
  *
- * Never offered in desk mode: a point chosen from map search is not field proof, which is the whole
- * reason those rows are short in the first place.
+ * Never offered in desk mode: a point chosen from map search is not field proof. The desk is offered
+ * the location alone, and only where the shop has none (`reusableNeedingLocation`).
  */
 function reusableNeedingEvidence(
   options: MarketingReusablePharmacy[],
@@ -767,7 +863,13 @@ function reusableNeedingEvidence(
 ) {
   if (isDeskMode || !selectedId) return null;
   const selected = options.find((row) => row.id === selectedId);
-  return selected && selected.evidenceStatus !== "complete" ? selected : null;
+  return selected && !pharmacyStands(selected.evidenceStatus, selected.pharmacyRecord) ? selected : null;
+}
+
+/** The attached shop the DESK can place on the map: one with no location on file at all. */
+function reusableNeedingLocation(options: MarketingReusablePharmacy[], selectedId: string) {
+  const selected = options.find((row) => row.id === selectedId);
+  return selected && !selected.pharmacyRecord.hasLocation ? selected : null;
 }
 
 function buildValidatedPharmacyDetails(rows: MarketingValidationReportRow[]) {
@@ -875,11 +977,14 @@ function SelectField({
   disabled,
   freeTextLabel,
   freeTextValue,
+  maxResults,
   onChange,
   value,
 }: {
   children: ReactNode;
   disabled?: boolean;
+  /** How many rows show before he types; the component's own 100 unless a list must show in full. */
+  maxResults?: number;
   /** Opt-in: a typed text that is not a row becomes a row of its own (see SearchableSelect). */
   freeTextLabel?: (typed: string) => string;
   freeTextValue?: (typed: string) => string;
@@ -894,6 +999,7 @@ function SelectField({
       disabled={disabled}
       freeTextLabel={freeTextLabel}
       freeTextValue={freeTextValue}
+      maxResults={maxResults}
       onChange={(event) => onChange(event.target.value)}
       value={value}
       wrapValue
@@ -998,8 +1104,8 @@ function PharmacySourceTab({
  * Shows the whole record before it is attached — whose it is, how many customers already dispense
  * through it, and every distributor code that will come with it — because the rep is vouching for a
  * shop he is not standing in front of right now. Two things are FLAGGED rather than filtered out,
- * per the owner's standing rule that the system flags and he decides: a pharmacy whose own live
- * photo is short (attaching it parks the new customer on Not Usable Yet), and a distributor code
+ * per the owner's standing rule that the system flags and he decides: a pharmacy that is not validated
+ * yet (attaching it parks the new customer on Not Usable Yet), and a distributor code
  * the Phoenix reference database cannot match (its sales can never be attributed).
  */
 function ReusablePharmacyPicker({
@@ -1101,11 +1207,17 @@ function ReusablePharmacyPicker({
               <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
               Live photo and location already on file — no need to capture it again.
             </p>
+          ) : selected.pharmacyRecord.onRecord ? (
+            <p className="flex items-start gap-1.5 text-phx-xs font-bold text-emerald-700">
+              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              Validated: its location and distributor code are already on file. No photo is needed.
+            </p>
           ) : (
             <p className="flex items-start gap-1.5 text-phx-xs font-bold text-amber-700">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              This pharmacy has no complete live photo and location, so attaching it leaves the
-              customer under Not Usable Yet until that is fixed.
+              <span className="min-w-0">
+                {pharmacyRecordGapSentence(selected.pharmacyRecord)} Until then the customer stays under Not Usable Yet.
+              </span>
             </p>
           )}
         </div>
@@ -2096,6 +2208,7 @@ export function MarketingValidationWorkspace() {
   const [crmDoctors, setCrmDoctors] = useState<Record<string, CrmDoctorOption[] | "failed">>({});
   /** The same area's Phoenix CRM pharmacies, for the desk-mode venue pick that copies a shop's place. */
   const [crmPharmacies, setCrmPharmacies] = useState<Record<string, CrmPharmacyOption[]>>({});
+  const [crmPharmacyCounts, setCrmPharmacyCounts] = useState<Record<string, Record<string, number>>>({});
   /**
    * The locations a desk-mode pick copied, by target, each with its own token — a later pick (or a
    * pick of someone with no place) replaces or clears it, and a slow lookup for an earlier pick never
@@ -2149,6 +2262,7 @@ export function MarketingValidationWorkspace() {
 
       setWorkspace({
         canValidateOnBehalf: payload.canValidateOnBehalf === true,
+        crmDoctorProofs: payload.crmDoctorProofs ?? {},
         distributors: payload.distributors ?? [],
         onBehalfEmployees: payload.onBehalfEmployees ?? [],
         reusablePharmacies: payload.reusablePharmacies ?? [],
@@ -2233,9 +2347,22 @@ export function MarketingValidationWorkspace() {
           if (!doctors) crmDoctorFetchesRef.current.delete(seatId);
           setCrmDoctors((current) => ({ ...current, [seatId]: doctors ?? "failed" }));
           setCrmPharmacies((current) => ({ ...current, [seatId]: pharmacies }));
+          if (!doctors) return;
         } catch {
           crmDoctorFetchesRef.current.delete(seatId);
           setCrmDoctors((current) => ({ ...current, [seatId]: "failed" }));
+          return;
+        }
+        // The names are on screen first; each doctor's number of pharmacies joins them when it is counted.
+        // Not counted says nothing beside the name, never 0.
+        try {
+          const response = await fetch(`/api/marketing-requests/nearby-pharmacies?area=${encodeURIComponent(seatId)}`, {
+            cache: "no-store",
+          });
+          const counts = response.ok ? ((await response.json())?.counts as Record<string, number> | undefined) : undefined;
+          if (counts) setCrmPharmacyCounts((current) => ({ ...current, [seatId]: counts }));
+        } catch {
+          // The list works without the numbers, and the box still answers for the doctor he picks.
         }
       })();
     }
@@ -2357,8 +2484,8 @@ export function MarketingValidationWorkspace() {
    * a 2026-07-02 history backfill and the desk path both minted a validated status with no live
    * photo, and a link kept its validated status after its shop's evidence was cleared — so those
    * customers read "validated" for ever. `customerIsEvidenceValidated` decides it fresh instead: a
-   * customer is validated only when a complete live photo + location stands on him AND on every shop
-   * linked to him, so a desk pick (no live photo) and a stale stamp both fall back to the queue on
+   * customer is validated only when a complete live photo + location stands on him AND every shop linked
+   * to him stands (its own photo, or its location and a recognised code), so a desk pick (no live photo) and a stale stamp both fall back to the queue on
    * their own, and correct themselves the moment the real evidence lands.
    */
   const customerGroups = useMemo(() => {
@@ -2457,8 +2584,12 @@ export function MarketingValidationWorkspace() {
   // only a typed name is possible, and it saves flagged.
   const crmAreasAvailable = crmAreas ? crmAreas.areas.length > 0 : !crmAreasFailed;
   const defaultCrmAreaSeatId = crmAreas?.areaFixed && crmAreas.areas.length === 1 ? crmAreas.areas[0].seatId : "";
-  const gateCustomers = customers.map((line) =>
-    line.existingCustomerId
+  const gateCustomers = customers.map((entry) => {
+    const line = {
+      ...entry,
+      pharmacies: entry.pharmacies.map((pharmacy) => ({ ...pharmacy, storedHasLocation: storedHasLocation(pharmacy) })),
+    };
+    return line.existingCustomerId
       ? line
       : {
           ...line,
@@ -2468,8 +2599,8 @@ export function MarketingValidationWorkspace() {
             crmCustomerId: line.crmCustomerId,
             notOnList: line.notOnCrmList,
           },
-        },
-  );
+        };
+  });
   const missingRequirement = !isSaving ? describeMissingSaveRequirement(gateCustomers, isDeskMode) : null;
   const canSave = !isSaving && canSaveMarketingValidation(gateCustomers, isDeskMode);
   const totalPharmacyCount = customers.reduce((sum, customer) => sum + customer.pharmacies.length, 0);
@@ -2540,6 +2671,7 @@ export function MarketingValidationWorkspace() {
       ? (doctor.speciality ?? "")
       : "";
     updateCustomer(customer.key, {
+      captureDoctorHere: false,
       crmCustomerId: doctor.crmCustomerId,
       name: doctor.name,
       notOnCrmList: false,
@@ -2851,6 +2983,40 @@ export function MarketingValidationWorkspace() {
     else forgetCopiedPlace(target);
   }
 
+  /** The record a nearby pharmacy already has in Marketing: its own id, or the one holding its code. */
+  function nearbyOnFileId(nearby: NearbyPharmacy): string {
+    if (nearby.source === "on_file") return nearby.id;
+    return nearby.codes
+      .map((line) => findVenueOnFileByCode(workspace.reusablePharmacies, line.distributorId, line.code)?.id)
+      .find(Boolean) ?? "";
+  }
+
+  /**
+   * A pharmacy near the picked doctor goes onto the form: into the venue line he has not used yet, or a
+   * new one. One on file is attached by its id. Any other fills its name and codes as if he had typed
+   * them, and at the desk its place; a code already on file attaches that record instead of a second copy.
+   */
+  function addNearbyPharmacy(customer: CustomerLine, nearby: NearbyPharmacy) {
+    const onFileId = nearbyOnFileId(nearby);
+    const free = emptyVenueLine(customer.pharmacies);
+    const line = free ?? newPharmacyLine(defaultDistributorId);
+    const codeLines = nearby.codes.map((code) => ({
+      ...newVendorCodeLine(String(code.distributorId)),
+      distributorCode: code.code,
+    }));
+    const filled: PharmacyLine = onFileId
+      ? { ...line, existingPharmacyId: onFileId, source: "existing" }
+      : { ...line, name: nearby.name, source: "new", vendorCodes: codeLines.length > 0 ? codeLines : line.vendorCodes };
+    updateCustomer(customer.key, {
+      pharmacies: free
+        ? customer.pharmacies.map((entry) => (entry.key === free.key ? filled : entry))
+        : [...customer.pharmacies, filled],
+    });
+    if (onFileId) return;
+    for (const code of codeLines) checkVendorCode(code.key, code.distributorId, code.distributorCode);
+    if (nearby.place) copyCrmPlace({ customerKey: customer.key, pharmacyKey: filled.key }, nearby.place);
+  }
+
   function applyLivePhoto(dataUrl: string, photoCapturedAt: string, photoFix: ShutterFix) {
     if (cameraTarget) {
       patchLocation(cameraTarget, {
@@ -2891,6 +3057,23 @@ export function MarketingValidationWorkspace() {
     };
   }
 
+  /**
+   * The doctor's Phoenix CRM validation, when it stands in for the camera on this line: field mode, a
+   * doctor a rep validated with a location and a photo, and no capture of his own chosen or finished here.
+   */
+  function crmProofOf(customer: CustomerLine): CrmDoctorProofSummary | null {
+    if (isDeskMode || customer.customerComplete || customer.captureDoctorHere || hasCompleteCapture(customer.capture)) return null;
+    if (customer.existingCustomerId) return workspace.crmDoctorProofs[customer.existingCustomerId] ?? null;
+    if (customer.notOnCrmList || !customer.crmCustomerId) return null;
+    const list = crmDoctors[customer.crmAreaSeatId];
+    return Array.isArray(list) ? list.find((doctor) => doctor.crmCustomerId === customer.crmCustomerId)?.proof ?? null : null;
+  }
+
+  /** Whether the attached pharmacy already has a location on file; undefined when none is attached. */
+  function storedHasLocation(pharmacy: Pick<PharmacyLine, "existingPharmacyId">): boolean | undefined {
+    return workspace.reusablePharmacies.find((option) => option.id === pharmacy.existingPharmacyId)?.pharmacyRecord.hasLocation;
+  }
+
   function buildSubmissionPayload() {
     return {
       // Only sent in desk mode. The server rejects it with a 403 for any role other than Super
@@ -2899,7 +3082,8 @@ export function MarketingValidationWorkspace() {
       // Each customer carries its own pharmacies — the server keeps them separate too, so nothing
       // pools across customers on either side of the wire.
       customers: customers.map((customer) => ({
-        ...payloadCapture(customer.capture),
+        // Nothing is sent for a doctor who stands on his Phoenix CRM validation: the server copies it.
+        ...payloadCapture(crmProofOf(customer) ? emptyCapture() : customer.capture),
         customerType: customer.type,
         displayName: customer.name,
         // The area → doctor pick. The server re-reads the doctor from the CRM list and takes the name
@@ -2925,7 +3109,7 @@ export function MarketingValidationWorkspace() {
           pharmacy.source === "existing"
             ? {
               existingPharmacyId: pharmacy.existingPharmacyId,
-              ...(hasCompleteCapture(pharmacy.capture)
+              ...(hasCompleteCapture(pharmacy.capture) || placesAnUnplacedPharmacy(pharmacy.capture, storedHasLocation(pharmacy))
                 ? {
                   ...payloadCapture(pharmacy.capture),
                   extractedAreaName: pharmacy.area,
@@ -3012,8 +3196,8 @@ export function MarketingValidationWorkspace() {
     for (const row of group.rows) {
       const pharmacyId = row.pharmacy.id;
       if (seen.has(pharmacyId) || !reusableIds.has(pharmacyId)) continue;
-      // With the customer complete, a venue that already has its proof has nothing to capture.
-      if (!customerShort && row.pharmacy.evidenceStatus === "complete") continue;
+      // With the customer complete, a pharmacy that already stands has nothing to capture.
+      if (!customerShort && rowPharmacyStands(row)) continue;
       seen.add(pharmacyId);
       seeded.push({ ...newPharmacyLine(defaultDistributorId), existingPharmacyId: pharmacyId, source: "existing" });
     }
@@ -3149,7 +3333,7 @@ export function MarketingValidationWorkspace() {
       // the code instead.
       const blockedRemedy = hasGovernorateHold(blocked.flat())
         ? `Check the distributor code on ${blocked.length === 1 ? "it" : "them"} is the right one for that shop, then ask a Super Admin or the CEO to release ${blocked.length === 1 ? "it" : "them"}.`
-        : `Ask a Super Admin or the CEO to release ${blocked.length === 1 ? "it" : "them"}, or capture ${blocked.length === 1 ? "it" : "them"} again with the live photo and location on both the customer and the pharmacy.`;
+        : `You can complete ${blocked.length === 1 ? "it" : "them"} from the Not Usable Yet tab.`;
       setMessage(
         `Saved, but ${blockedNames} ${blocked.length === 1 ? "is" : "are"} NOT in your marketing request customer list yet. ${pendingBlockReason(blocked.flat())} ${blockedRemedy}${usable > 0 ? ` The other ${usable === 1 ? "customer is" : `${usable} customers are`} ready to use.` : ""}`,
         "warning",
@@ -3499,7 +3683,12 @@ export function MarketingValidationWorkspace() {
                           <SelectField
                             disabled={!customer.crmAreaSeatId}
                             freeTextLabel={(typed) => `Use "${typed}" — not on the list`}
-                            freeTextValue={typedCrmDoctorValue}
+                            freeTextValue={(typed) => {
+                              const list = crmDoctors[customer.crmAreaSeatId];
+                              return typedCrmDoctorOffer(typed, Array.isArray(list) ? list : []);
+                            }}
+                            // Every doctor of the area: at 100 rows the ones not validated never came up.
+                            maxResults={Number.POSITIVE_INFINITY}
                             onChange={(value) => chooseCrmDoctor(customer, value)}
                             value={
                               customer.notOnCrmList
@@ -3516,13 +3705,7 @@ export function MarketingValidationWorkspace() {
                             </option>
                             {(() => {
                               const list = crmDoctors[customer.crmAreaSeatId];
-                              return Array.isArray(list)
-                                ? list.map((doctor) => (
-                                    <option key={doctor.crmCustomerId} value={doctor.crmCustomerId}>
-                                      {crmDoctorOptionLabel(doctor, saveOwnerHrId)}
-                                    </option>
-                                  ))
-                                : null;
+                              return Array.isArray(list) ? crmDoctorOptions(list, saveOwnerHrId, crmPharmacyCounts[customer.crmAreaSeatId]) : null;
                             })()}
                             {customer.notOnCrmList && typedCrmDoctorValue(customer.name) ? (
                               <option value={typedCrmDoctorValue(customer.name)}>{customer.name.trim()}</option>
@@ -3616,6 +3799,16 @@ export function MarketingValidationWorkspace() {
                         />
                       </Field>
                     </div>
+                    {(() => {
+                      const proof = crmProofOf(customer);
+                      return proof ? (
+                        <div className="min-w-0 md:col-span-6">
+                          <CrmDoctorProofPanel
+                            onCaptureHere={() => updateCustomer(customer.key, { captureDoctorHere: true })}
+                            proof={proof}
+                          />
+                        </div>
+                      ) : (<>
                     <div className="md:col-span-3">
                       <Field label={isDeskMode ? "Area (Map)" : "Area (GPS)"}>
                         <ReadOnlyCaptureValue placeholder={isDeskMode ? "From map search" : "From GPS"} value={customer.area} />
@@ -3652,6 +3845,8 @@ export function MarketingValidationWorkspace() {
                         />
                       )}
                     </div>
+                      </>);
+                    })()}
                     </>)}
 
                     {/* Pharmacy section divider — scoped to THIS customer.
@@ -3683,6 +3878,20 @@ export function MarketingValidationWorkspace() {
                           Add Venue
                         </Button>
                       </div>
+                      {customer.crmCustomerId && !customer.notOnCrmList && !customer.existingCustomerId ? (
+                        <div className="mt-3">
+                          <NearbyPharmaciesPanel
+                            areaSeatId={customer.crmAreaSeatId}
+                            crmCustomerId={customer.crmCustomerId}
+                            distributorName={(id) => workspace.distributors.find((entry) => Number(entry.id) === id)?.displayName ?? null}
+                            isOnForm={(nearby) => nearbyPharmacyIsOnForm(nearby, customer.pharmacies, nearbyOnFileId(nearby))}
+                            key={customer.crmCustomerId}
+                            mayAttach={(nearby) =>
+                              nearby.source !== "on_file" || workspace.reusablePharmacies.some((option) => option.id === nearby.id)}
+                            onAdd={(nearby) => addNearbyPharmacy(customer, nearby)}
+                          />
+                        </div>
+                      ) : null}
                     </div>
 
                     {/* `min-w-0` on each pharmacy card is load-bearing on mobile. A grid item's
@@ -3761,7 +3970,7 @@ export function MarketingValidationWorkspace() {
                             ) ? (
                               <div className="space-y-2 rounded-none border border-amber-200 bg-amber-50/60 p-3">
                                 <p className="text-phx-xs font-bold text-amber-800">
-                                  This shop has no complete field proof on file. If you are standing in front of it,
+                                  This shop is not validated yet. If you are standing in front of it,
                                   capture its GPS and live sign photo now and the record is completed for everyone.
                                   {customer.customerComplete
                                     ? " Required here — this customer is only waiting on this shop."
@@ -3779,6 +3988,15 @@ export function MarketingValidationWorkspace() {
                                   }
                                 />
                               </div>
+                            ) : null}
+                            {isDeskMode && reusableNeedingLocation(workspace.reusablePharmacies, pharmacy.existingPharmacyId) ? (
+                              <PlaceSearchPanel
+                                capture={pharmacy.capture}
+                                label={`Pharmacy ${index + 1} location`}
+                                onResolved={(place) =>
+                                  applyResolvedPlace({ customerKey: customer.key, pharmacyKey: pharmacy.key }, place)
+                                }
+                              />
                             ) : null}
                             {/* Also offered on the reuse path. A codeless shop already on record
                                 is exactly the venue with no identity proof at all, and until this
@@ -3968,12 +4186,13 @@ export function MarketingValidationWorkspace() {
                                           <>
                                             <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                                             In Phoenix sales database — sales can be tracked.
+                                            {pharmacyRecordDistributor(line.distributorId) ? " With its location, this pharmacy is validated without a photo." : ""}
                                           </>
                                         ) : null}
                                         {codeCheck === "untracked" ? (
                                           <>
                                             <ShieldX className="h-3.5 w-3.5 shrink-0" />
-                                            Not in our database yet — sales won’t be auto-tracked.
+                                            Not in our database yet — sales won’t be auto-tracked, and the pharmacy needs its live photo to be validated.
                                           </>
                                         ) : null}
                                         {codeCheck === "unknown" ? (
@@ -4182,7 +4401,7 @@ export function MarketingValidationWorkspace() {
                   is about the CODE. Same split the save-path message already makes. */}
               {hasGovernorateHold(pendingGroups.flatMap((group) => group.rows))
                 ? "Saved, but not yet usable in marketing requests. Check the distributor code is the right one for that shop, then ask a Super Admin or the CEO to release it."
-                : "Saved, but not yet usable in marketing requests. Tap Capture Evidence to add the missing photo and location, or ask a Super Admin to release it."}
+                : "Saved, but not yet usable in marketing requests. Blocked By says what is missing. Tap Capture Evidence to add it."}
             </p>
           </div>
 
@@ -4219,7 +4438,7 @@ export function MarketingValidationWorkspace() {
                         <div className="mt-2 space-y-1 text-phx-sm">
                           <div className="flex justify-between gap-2">
                             <span className="shrink-0 font-medium text-slate-500">Blocked by</span>
-                            <span className="min-w-0 break-words text-right font-semibold text-amber-700">{pendingBlockLabel(group.rows)}</span>
+                            <span className="min-w-0 whitespace-pre-line break-words text-right font-semibold text-amber-700">{pendingBlockLabel(group.rows, Boolean(workspace.crmDoctorProofs[group.key]))}</span>
                           </div>
                           <div className="flex justify-between gap-2">
                             <span className="shrink-0 font-medium text-slate-500">Area</span>
@@ -4232,8 +4451,9 @@ export function MarketingValidationWorkspace() {
                             onClick={() => startCompletingCustomer(group)}
                             type="button"
                           >
-                            <Camera className="h-3.5 w-3.5" />
-                            Capture Evidence
+                            {pendingNeedsOnlySave(group.rows, Boolean(workspace.crmDoctorProofs[group.key]))
+                              ? <><ShieldCheck className="h-3.5 w-3.5" />Open and Save</>
+                              : <><Camera className="h-3.5 w-3.5" />Capture Evidence</>}
                           </button>
                         ) : null}
                       </div>
@@ -4277,8 +4497,8 @@ export function MarketingValidationWorkspace() {
                                 </div>
                               </div>
                             </td>
-                            <td className="break-words border-r border-slate-100 px-3 py-2.5 font-semibold text-amber-700">
-                              {pendingBlockLabel(group.rows)}
+                            <td className="whitespace-pre-line break-words border-r border-slate-100 px-3 py-2.5 font-semibold text-amber-700">
+                              {pendingBlockLabel(group.rows, Boolean(workspace.crmDoctorProofs[group.key]))}
                             </td>
                             <td className="break-words border-r border-slate-100 px-3 py-2.5 font-medium text-slate-700">
                               {customer?.extractedAreaName || customer?.regionName || "—"}
@@ -4302,8 +4522,9 @@ export function MarketingValidationWorkspace() {
                                   onClick={() => startCompletingCustomer(group)}
                                   type="button"
                                 >
-                                  <Camera className="h-3.5 w-3.5" />
-                                  Capture Evidence
+                                  {pendingNeedsOnlySave(group.rows, Boolean(workspace.crmDoctorProofs[group.key]))
+                                    ? <><ShieldCheck className="h-3.5 w-3.5" />Open and Save</>
+                                    : <><Camera className="h-3.5 w-3.5" />Capture Evidence</>}
                                 </button>
                               ) : (
                                 <span className="text-phx-sm font-medium text-slate-400">Awaiting release</span>

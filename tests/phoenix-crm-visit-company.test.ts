@@ -9,6 +9,7 @@ import {
   CHOOSE_MANAGER_ABOVE,
   CHOOSE_ONE_FOR_DOUBLE,
   CHOOSE_TWO_FOR_CHAIN,
+  CHOOSE_VISIT_TYPE,
   COMPANY_NOT_OFFERED,
   COMPANY_PICKS,
   canPick,
@@ -16,6 +17,7 @@ import {
   companyHint,
   companyToStorage,
   managerChainToStorage,
+  repVisitTypeProblem,
   togglePick,
   type CompanyOffer,
 } from "../src/lib/phoenix-crm/visit-company.ts";
@@ -276,6 +278,27 @@ export function runPhoenixCrmVisitCompanyTests(): void {
     const form = source("src/components/phoenix-crm/visit-log-form.tsx");
     assert.match(form, /companyToStorage\(\{ choice: choiceOf\(kind\), offers: who\.offers, picked \}\)/);
     assert.match(form, /<CompanyPicker/);
+
+    // 🔒 NO TYPE IS PRE-PICKED FOR A REP, AND HE CONFIRMS THE ONE HE CHOSE (owner, 17 Dec 2026).
+    const single = companyToStorage({ choice: "single", offers: [], picked: [] });
+    const nobody = companyToStorage({ choice: "double", offers: [], picked: [] });
+    assert.equal(repVisitTypeProblem({ choice: null, company: null }), CHOOSE_VISIT_TYPE, "he opens the form on nothing, and it says what to choose");
+    assert.equal(repVisitTypeProblem({ choice: "double", company: nobody }), CHOOSE_ONE_FOR_DOUBLE, "the person comes next");
+    assert.equal(repVisitTypeProblem({ choice: "single", company: single }), null);
+    assert.match(form, /useState<PhoenixCrmVisitKind \| null>\(\s*form\.enteredAs === "rep" \? null :/, "a rep's form opens with no type picked");
+    assert.match(form, /const \[typeConfirmed, setTypeConfirmed\] = useState\(false\);/, "and with nothing confirmed");
+    assert.match(form, /if \(kind === null \|\| typeProblem\) return \{ ok: false, problem: typeProblem \?\? CHOOSE_VISIT_TYPE \};/, "the save's own check refuses until he has chosen");
+    assert.match(form, /form\.enteredAs === "rep" \? typeProblem === null :/, "and the step reads Done only then");
+    assert.match(form, /if \(next !== kind\) setTypeConfirmed\(false\);\s*setAskingType\(false\);\s*setKind\(next\);/, "another type asks him again");
+    assert.match(form, /setTypeConfirmed\(false\);\s*setAskingType\(false\);\s*setPicked\(next\);/, "and so do other people");
+    assert.equal(form.match(/setTypeConfirmed\(true\)/g)?.length, 1, "only his own yes confirms it");
+    // ASKED WHEN HE PRESSES NEXT, BEFORE HE LEAVES THE STEP (owner, the same day): after every missing box, before the read-back.
+    const next = form.slice(form.indexOf("function toLog("), form.indexOf("function toggleProduct("));
+    assert.match(next, /if \(openStep !== null\)[\s\S]*if \(!check\.ok\) return;\s*if \(mustConfirmType\) \{\s*askType\(pressedAt\);\s*return;\s*\}\s*toReadBack\(\);/, "Next asks him before it goes on");
+    assert.doesNotMatch(next, /onPart\("log"\)/, "and has no other way on");
+    assert.match(form, /const mustConfirmType = form\.enteredAs === "rep" && !typeConfirmed;/, "a rep only; a manager's entry is unchanged");
+    assert.match(form, /if \(mustConfirmType\) \{\s*askType\(0\);\s*return;\s*\}\s*visitIdRef\.current = visitId;/, "and no visit is saved without his yes");
+    assert.match(form, /pressedAt - askedAtRef\.current < DOUBLE_TAP_MS\) return;/, "a double tap on Next never answers the question");
     assert.doesNotMatch(form, /label: "A product manager"/, "a product manager is a person on the list, not a fourth kind the rep has to know");
     assert.doesNotMatch(form, /value: "product_manager"/, "a rep is never offered the product-manager kind");
 

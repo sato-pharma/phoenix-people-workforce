@@ -25,6 +25,10 @@
  * Pure: no imports, so the proxy, the root layout and the test read the same function.
  */
 
+/** The Telegram Mini App's page, and the one origin besides Phoenix that may frame it (Telegram Web). */
+export const TELEGRAM_MINI_APP_PAGE = "/telegram-app";
+export const TELEGRAM_WEB_FRAME_ORIGIN = "https://web.telegram.org";
+
 /** The request header the proxy hands the nonce to the layouts in. */
 export const CSP_NONCE_HEADER = "x-nonce";
 
@@ -79,6 +83,9 @@ function configuredOrigins(allowedOrigins: string): Set<string> {
   );
 }
 
+/** The one directive a page that shows a Maps Embed place adds (Customer 360). */
+export const PLACE_EMBED_FRAME_SRC = "; frame-src 'self' https://www.google.com";
+
 function basePagePolicy(nonce: string, env: PagePolicyEnvironment): string {
   const frameAncestorsPolicy = configuredOrigins(env.allowedOrigins).has(BUILDER_PREVIEW_ORIGIN)
     ? `frame-ancestors 'self' ${BUILDER_PREVIEW_ORIGIN}`
@@ -112,6 +119,9 @@ export function pageContentSecurityPolicy(
   env: PagePolicyEnvironment = pagePolicyEnvironment(),
 ): string {
   const base = basePagePolicy(nonce, env);
+  // Customer 360 draws one place on Google's own map through the Maps Embed API (src/lib/maps/place-embed.ts),
+  // which is an iframe from www.google.com: these pages, and only these, may frame it.
+  if (/^\/(hr\/)?customer-360(\/|$)/.test(pathname)) return base.concat(PLACE_EMBED_FRAME_SRC);
   switch (pathname) {
     case "/whatsapp-connect":
       return base
@@ -130,6 +140,10 @@ export function pageContentSecurityPolicy(
     case "/milestones":
     case "/hr/milestones":
       return base.concat("; frame-src 'self' blob:");
+    case TELEGRAM_MINI_APP_PAGE:
+      // The Telegram Mini App: Telegram's WEB client shows it inside a frame on web.telegram.org (the phone
+      // and desktop apps use their own webview and need nothing). Only who may frame THIS page widens.
+      return base.replace(/frame-ancestors [^;]+/, `frame-ancestors ${TELEGRAM_WEB_FRAME_ORIGIN}`);
     default:
       return base;
   }

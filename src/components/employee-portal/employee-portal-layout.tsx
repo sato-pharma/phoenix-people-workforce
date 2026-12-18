@@ -72,6 +72,7 @@ import {
   MapPinCheck,
   MapPinned,
   Waypoints,
+  Globe2,
   BookUser,
   TrendingUp,
   Repeat2,
@@ -114,7 +115,7 @@ import {
   isNavItemLockedFor,
   useLockedModuleKeys,
 } from "@/components/layout/module-lock-context";
-import { RouteTransitionProvider } from "@/components/layout/route-transition-provider";
+import { announceRouteTransition, isRouteOnItsWay, RouteTransitionProvider } from "@/components/layout/route-transition-provider";
 import { PageTransition } from "@/components/ui/page-transition";
 import { useDismissOnOutsideInteraction } from "@/hooks/use-dismiss-on-outside-interaction";
 import type { EmployeePortalShellData } from "@/lib/employee-portal/service";
@@ -390,6 +391,7 @@ function buildEmployeePortalSections({
   showMyMapTab = false,
   showFarVisitWeekTab = false,
   showCustomerPotentialTab = false,
+  showPotentialSalesTab = false,
   showDailyForecastTab = false,
   showDeductionsTab = true,
   showMyCoachingTab: _showMyCoachingTab = false,
@@ -412,6 +414,7 @@ function buildEmployeePortalSections({
   showMakeItHappenTab = false,
   showTerritoryDrilldownTab = false,
   showTerritoryManagementTab = false,
+  showEgyptLiveTab = false,
   showCrmMasterTab = false,
   showTargetsTab = false,
   showMarketingRoiTrackingTab = false,
@@ -515,6 +518,9 @@ function buildEmployeePortalSections({
         // Customer potential — each PM customer's prescriptions a month per product and his pharmacies, read only
         // (owner, 13 Dec 2026). `canReadPotentialBoard` through `phoenixCrmSidebarEntries`; the page gates again.
         ...(showCustomerPotentialTab ? [{ href: "/employee-portals/customer-potential", label: "Customer potential", icon: Pill }] : []),
+        // Potential vs sales — each customer's prescriptions as a target in boxes against what his pharmacies bought (owner,
+        // 17 Dec 2026). `canReadPotentialSales` through `phoenixCrmSidebarEntries`; the page gates again.
+        ...(showPotentialSalesTab ? [{ href: "/employee-portals/potential-sales", label: "Potential vs sales", icon: TrendingUp }] : []),
       ],
     },
     {
@@ -670,6 +676,8 @@ function buildEmployeePortalSections({
         ...(showFieldActivityTab ? [{ href: "/employee-portals/field-activity", label: "Field Activity", icon: MapPinned }] : []),
         // Visits Report (owner, 6 Dec 2026) — the same audience as Field Activity, so the same flag.
         ...(showFieldActivityTab ? [{ href: "/employee-portals/visits-list", label: "Visits Report", icon: ListChecks }] : []),
+        // The field and its sales on one 3D map of Egypt (owner, 16 Dec 2026) — the Territory Management audience.
+        ...(showEgyptLiveTab ? [{ href: "/employee-portals/egypt-live", label: "Egypt Live", icon: Globe2 }] : []),
         // Coaching Analytics is NOT restored here: this branch took it off the sidebar on the
         // owner's own sheet, and main's ruling the same day set its flag to false anyway.
         ...(showTeamCalendarTab ? [{ href: "/employee-portals/team-calendar", label: "Team Calendar", icon: CalendarRange }] : []),
@@ -877,10 +885,15 @@ function EmployeePortalGreeting({ firstName }: { firstName: string }) {
 
 function dispatchEmployeePortalRoutePending(href: string) {
   window.dispatchEvent(new CustomEvent(EMPLOYEE_ROUTE_PENDING_EVENT, { detail: { href } }));
+  // And to the provider that owns the "This page did not open" notice. Until 17 Dec 2026 only the bar above
+  // heard it, so a portal tap that died on the way said nothing and the person tapped again.
+  announceRouteTransition(href);
 }
 
 function shouldUseClientNavigation(event: MouseEvent<HTMLAnchorElement>, href: string) {
   return (
+    // Already prevented: the page this link opens is on its way (route-transition-provider.tsx).
+    !event.defaultPrevented &&
     event.button === 0 &&
     !event.metaKey &&
     !event.ctrlKey &&
@@ -1561,6 +1574,7 @@ export function EmployeePortalTopNav({
   };
 
   const navigateTo = (href: string) => {
+    if (isRouteOnItsWay(href)) return;
     dispatchEmployeePortalRoutePending(href);
     router.push(href);
   };
@@ -2373,6 +2387,7 @@ export function EmployeePortalChrome({
 
   const navigate = useCallback(
     (href: string) => {
+      if (isRouteOnItsWay(href)) return;
       dispatchEmployeePortalRoutePending(href);
       router.push(href);
     },

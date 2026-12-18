@@ -19,6 +19,12 @@ export type MedicalRepSimpleExpenseInput = {
    */
   attachments: MedicalRepSimpleExpenseAttachment[];
   goTicketAmount: number;
+  /**
+   * True when the rep has no ticket (owner, 2026-12-15). The trip is then paid the fixed train fare a
+   * district manager's No-ticket trip is paid, set by the server (medical-rep-no-ticket.ts) — the two
+   * typed amounts are never read. Absent or false is the form as it always was.
+   */
+  noTicket?: boolean;
   notes: string;
   pmWorkload?: number;
   returnTicketAmount: number;
@@ -66,9 +72,34 @@ export function medicalRepPhotoProblem(photos: ReadonlyArray<{ contentType: stri
   return null;
 }
 
+/**
+ * Whether two files are the same one, judged by CONTENT and never by name (owner, 2026-12-15: "refuse
+ * the same photo twice"): a phone gives one photo a new name each time it is picked, and two different
+ * camera shots can share one.
+ */
+export function isSameMedicalRepFile(left: Uint8Array, right: Uint8Array): boolean {
+  return left.length === right.length && left.every((byte, index) => byte === right[index]);
+}
+
+/**
+ * The refusal when one claim carries the same file twice, or null. Without it one photo added twice
+ * passed the two-photo minimum. The words contain "must be", which the route answers as a 400.
+ */
+export function medicalRepRepeatedFileProblem(
+  files: ReadonlyArray<{ bytes: Uint8Array }>,
+  noun: "file" | "photo",
+): string | null {
+  const repeated = files.some((file, index) =>
+    files.slice(0, index).some((earlier) => isSameMedicalRepFile(earlier.bytes, file.bytes)),
+  );
+  return repeated ? `The same ${noun} is attached twice — every ${noun} must be a different one.` : null;
+}
+
 export type NormalizedMedicalRepSimpleExpenseInput = {
   attachments: MedicalRepSimpleExpenseAttachment[];
+  /** With `noTicket`, 0 here: the server's fixed fare is the only figure. */
   goTicketAmount: number;
+  noTicket: boolean;
   notes: string;
   returnTicketAmount: number;
   ticketAmount: number;
@@ -125,21 +156,23 @@ export function validateMedicalRepSimpleExpenseInput(
     throw new Error("To date must be after from date.");
   }
 
-  const goTicketAmount = roundMoney(numberValue(input.goTicketAmount));
-  const returnTicketAmount = roundMoney(numberValue(input.returnTicketAmount));
+  // No ticket: whatever amounts the form sent are dropped here, so none can reach the claim.
+  const noTicket = input.noTicket === true;
+  const goTicketAmount = noTicket ? 0 : roundMoney(numberValue(input.goTicketAmount));
+  const returnTicketAmount = noTicket ? 0 : roundMoney(numberValue(input.returnTicketAmount));
   if (goTicketAmount < 0 || returnTicketAmount < 0) {
     throw new Error("Ticket amounts cannot be negative.");
   }
 
   const ticketAmount = roundMoney(goTicketAmount + returnTicketAmount);
-  if (ticketAmount <= 0) {
+  if (!noTicket && ticketAmount <= 0) {
     throw new Error("At least one ticket amount is required.");
   }
 
   // At least two photos, all of them images (owner, 2026-11-11). The words contain "required" or
   // "must be", which the route answers as a 400 the form shows as it is.
   const attachments = Array.isArray(input.attachments) ? input.attachments : [];
-  const photoProblem = medicalRepPhotoProblem(attachments);
+  const photoProblem = medicalRepPhotoProblem(attachments) ?? medicalRepRepeatedFileProblem(attachments, "photo");
   if (photoProblem) {
     throw new Error(photoProblem);
   }
@@ -147,6 +180,7 @@ export function validateMedicalRepSimpleExpenseInput(
   return {
     attachments,
     goTicketAmount,
+    noTicket,
     notes,
     returnTicketAmount,
     ticketAmount,
@@ -266,7 +300,7 @@ export function validateMedicalRepOtherExpenseInput(
   }
 
   const attachments = Array.isArray(input.attachments) ? input.attachments : [];
-  const fileProblem = medicalRepOtherFileProblem(attachments);
+  const fileProblem = medicalRepOtherFileProblem(attachments) ?? medicalRepRepeatedFileProblem(attachments, "file");
   if (fileProblem) {
     throw new Error(fileProblem);
   }

@@ -90,6 +90,7 @@ import { cairoDateTime } from "@/lib/marketing-requests/request-report-columns";
 import {
   findCustomerTargetLink,
   LINK_STATUS_PRECEDENCE,
+  linkStatusIsSelectable,
   requestTargetKind,
   type CustomerTargetLink,
 } from "@/lib/marketing-requests/code-link-reach";
@@ -168,6 +169,8 @@ import type {
 } from "@/lib/marketing-requests/types";
 import { resolveMarketingCustomerValidationBadge } from "@/lib/marketing-requests/customer-validation-badge";
 import { crmListFlag, UNPICKED_CRM_DOCTOR, type CrmListFlagCheck, type ResolvedCrmDoctorPick } from "@/lib/marketing-requests/crm-doctor-pick";
+import type { CrmDoctorValidation } from "@/lib/marketing-requests/crm-doctor-proof";
+import { loadCrmDoctorValidation } from "@/lib/marketing-requests/crm-doctor-validation";
 import { loadListCheckFlagFacts, loadListCheckTwoPhotos, type ListCheckTwoPhotos } from "@/lib/marketing-requests/crm-list-check-flags";
 import {
   resolveTargetCustomerLink,
@@ -204,11 +207,19 @@ import { bumpCustomer360Cache } from "@/lib/cache/namespaces";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { resolveMarketingPharmacyCodes } from "@/lib/marketing-requests/master-resolution";
+import {
+  checkPharmacyOnRecord,
+  hasUsableLocation,
+  MARKETING_PHARMACY_ON_RECORD_NOTE,
+  pharmacyRecordGapSentence,
+  pharmacyStands,
+  type PharmacyRecordCheck,
+} from "@/lib/marketing-requests/pharmacy-on-record";
 import { resolveCanonicalActorHrId } from "@/lib/auth/canonical-actor";
 import { viewerMayReopenMarketingRequests } from "@/lib/marketing-requests/reopen-rule";
 import { canCancelMarketingRequest } from "@/lib/marketing-requests/cancel";
 import { pingMarketingRequestSheet } from "@/lib/marketing-requests/sheet-webhook";
-import { applyMasterTerritoryToVenues } from "@/lib/marketing-requests/venue-territory";
+import { applyMasterTerritoryToVenues, areaCodesByIds } from "@/lib/marketing-requests/venue-territory";
 import { pickMarketingRequestAreaId, sellingAreaIdsAmong } from "@/lib/marketing-requests/request-area";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { notifyConversationMessage } from "@/lib/conversations/notify";
@@ -367,6 +378,8 @@ export type MarketingRequestDecisionSummary = {
   customerCrmListFlag: string | null;
   /** The customer's photo beside the doctor's on the rep's list, when the list check tied them. Never blocks. */
   customerListCheckPhotos: ListCheckTwoPhotos | null;
+  /** The doctor's own Phoenix CRM validation by the rep (owner, 2026-12-15); null when he has none. */
+  customerCrmValidation: CrmDoctorValidation | null;
   estimatedCost: number;
   expectedRoiValue: number;
   lineName: string | null;
@@ -493,6 +506,8 @@ type MarketingCustomerDbRow = {
   normalized_name?: string | null;
   other_type_description?: string | null;
   owner_hr_id: string | null;
+  /** The doctor on a rep's Phoenix CRM list this customer is, once picked or matched. */
+  phoenix_crm_customer_id?: string | null;
   region_name?: string | null;
   updated_at?: string | null;
   updated_by_hr_id?: string | null;
@@ -558,6 +573,8 @@ type MarketingPharmacyDistributorCodeDbRow = {
   distributor_id?: number | string | null;
   distributor_pharmacy_code?: string | null;
   id: string;
+  /** The Source-of-Sales master's answer. Null until `phx_resolve_marketing_pharmacy_codes` has run on the row. */
+  master_match_kind?: string | null;
   normalized_pharmacy_code?: string | null;
   pharmacy_id: string;
   reference_id?: number | string | null;
@@ -1123,6 +1140,8 @@ type MarketingSystemValidationInput = {
    */
   governorateVerdict?: MarketingGovernorateVerdict;
   pharmacyEvidenceStatus: MarketingEvidenceStatus;
+  /** The pharmacy has a location and an Ibn Sina or POS code Phoenix recognises (`pharmacy-on-record.ts`). */
+  pharmacyOnRecord?: boolean;
 };
 
 type CreateValidationOptions = {
@@ -1137,6 +1156,13 @@ type CreateValidationOptions = {
    * Admin removed earlier is switched back on instead of refused. Honoured for the Super Admin only.
    */
   attachPharmaciesOnly?: boolean;
+  /**
+   * Server-only, never read from a request body: the automatic completion (`crm-doctor-completion.ts`).
+   * The one customer named is on file and takes his doctor's Phoenix CRM location and photo, with no
+   * pharmacy on the form. `nearPharmacies` picks which of his clinics; his waiting links are re-decided
+   * after, and one whose pharmacy stands past the 4 km limit keeps waiting.
+   */
+  customerProofOnly?: { nearPharmacies: ReadonlyArray<{ latitude: number | null; longitude: number | null }> };
 };
 
 type CreateDraftOptions = {
@@ -2000,12 +2026,17 @@ function systemStatusFromEvidence(status: MarketingEvidenceStatus): MarketingVal
  * the reference database is Phoenix's own point-in-time import and its GAPS must never be read as
  * evidence against a rep — that is the same distinction the 2026-08-12 ruling above draws for an
  * unmatched code, which still only flags.
+ *
+ * THE PHARMACY HALF HAS TWO ROUTES SINCE 2026-12-15 (owner): its own live photo and location, as above,
+ * or its record: a location and an Ibn Sina or POS code Phoenix recognises. `pharmacy-on-record.ts`
+ * holds his words and the rule. The customer half is unchanged.
  */
 export function resolveMarketingSystemValidationStatus(
   input: MarketingSystemValidationInput,
 ): MarketingValidationStatus {
   if (input.governorateVerdict === "disagrees") return "pending";
-  return input.customerEvidenceStatus === "complete" && input.pharmacyEvidenceStatus === "complete"
+  return input.customerEvidenceStatus === "complete"
+    && pharmacyStands(input.pharmacyEvidenceStatus, { onRecord: input.pharmacyOnRecord === true })
     ? "system_validated"
     : "pending";
 }
@@ -2113,9 +2144,70 @@ export function buildGovernorateMismatchNote(check: MarketingGovernorateCheck): 
   return `${MARKETING_GOVERNORATE_HOLD_PREFIX} captured location is in ${check.capturedGovernorate}, but the distributor registers this code in ${registered}. Confirm the code belongs to this shop before releasing it.`;
 }
 
+/** A pharmacy's record, judged on EVERY active code it holds, never on the one code a link names. */
+export function marketingPharmacyRecord(
+  pharmacy: { captured_latitude?: unknown; captured_longitude?: unknown },
+  codes: ReadonlyArray<{
+    active?: boolean | null;
+    distributor_id?: unknown;
+    master_match_kind?: string | null;
+    reference_status?: string | null;
+  }>,
+): PharmacyRecordCheck {
+  return checkPharmacyOnRecord({
+    codes: codes.map((code) => ({
+      active: code.active,
+      distributorId: code.distributor_id,
+      masterMatchKind: code.master_match_kind,
+      referenceStatus: code.reference_status,
+    })),
+    latitude: pharmacy.captured_latitude,
+    longitude: pharmacy.captured_longitude,
+  });
+}
+
+/**
+ * The customer half of a link that waited for its PHARMACY. A customer the desk validated has no live
+ * photo of his own and is validated all the same, so he holds his half; anyone else needs the capture.
+ */
+export function marketingCustomerHalf(customer: {
+  evidence_status?: string | null;
+  validation_status?: string | null;
+}): MarketingEvidenceStatus {
+  if (customer.validation_status === "sfe_validated" || customer.validation_status === "admin_approved") return "complete";
+  return (customer.evidence_status ?? "missing") as MarketingEvidenceStatus;
+}
+
+/** The 4 km rule for a release nobody looks at. A side with no location is never "too far". */
+export function marketingPairIsPastLimit(
+  customer: { latitude: unknown; longitude: unknown },
+  pharmacy: { captured_latitude?: unknown; captured_longitude?: unknown },
+): boolean {
+  if (!hasUsableLocation(customer.latitude, customer.longitude)) return false;
+  if (!hasUsableLocation(pharmacy.captured_latitude, pharmacy.captured_longitude)) return false;
+  return checkCustomerPharmacyDistance(
+    { latitude: Number(customer.latitude), longitude: Number(customer.longitude) },
+    { latitude: Number(pharmacy.captured_latitude), longitude: Number(pharmacy.captured_longitude) },
+  ).refused;
+}
+
+/**
+ * The 4 km rule for a pharmacy that stands on its record alone, in every save. With a photo of its own
+ * somebody stood in front of it; without one, nothing but this says it serves this customer.
+ */
+function onRecordPairIsPastLimit(
+  customer: { latitude: unknown; longitude: unknown },
+  pharmacyRow: MarketingPharmacyDbRow,
+): boolean {
+  return pharmacyRow.evidence_status !== "complete" && marketingPairIsPastLimit(customer, pharmacyRow);
+}
+
 /** Why a field-captured link is still pending, when what is missing is the evidence itself. */
-export const MARKETING_PENDING_EVIDENCE_NOTE =
-  "Waiting for a complete live photo and location on both the customer and the pharmacy.";
+export const MARKETING_PENDING_CUSTOMER_NOTE = "Waiting for a complete live photo and location of the customer.";
+
+/** Stamped on a waiting link whose pharmacy stands too far from the clinic his Phoenix CRM place names. */
+export const MARKETING_PAST_LIMIT_NOTE =
+  "The pharmacy is more than 4 km from the customer's clinic, so this link is not released automatically.";
 
 /** Stamped on a link released because the customer it belongs to was finally captured in the field. */
 export const MARKETING_RELEASED_BY_COMPLETION_NOTE =
@@ -2140,7 +2232,8 @@ export const MARKETING_COMPLETED_VENUE_NOTE =
   "The pharmacy has since been captured in the field, so this hold is now a human decision, not a missing photo.";
 
 /**
- * Emits `MARKETING_PENDING_EVIDENCE_NOTE` only when the evidence is genuinely the thing missing.
+ * Says which half is missing, and only when the evidence is genuinely the thing missing: the customer's
+ * live photo, or what the pharmacy's record lacks (its location, or a code Phoenix recognises).
  *
  * Two things can park a link since 2026-08-20 — incomplete evidence, or a governorate
  * contradiction — and they need different notes. Deriving this from the evidence statuses rather
@@ -2151,10 +2244,15 @@ export const MARKETING_COMPLETED_VENUE_NOTE =
 function buildPendingEvidenceNote(input: {
   customerEvidenceStatus: MarketingEvidenceStatus;
   pharmacyEvidenceStatus: MarketingEvidenceStatus;
+  pharmacyRecord: PharmacyRecordCheck;
 }): string | null {
-  return input.customerEvidenceStatus === "complete" && input.pharmacyEvidenceStatus === "complete"
-    ? null
-    : MARKETING_PENDING_EVIDENCE_NOTE;
+  const customerHolds = input.customerEvidenceStatus === "complete";
+  if (pharmacyStands(input.pharmacyEvidenceStatus, input.pharmacyRecord)) {
+    const onRecord = input.pharmacyEvidenceStatus === "complete" ? null : MARKETING_PHARMACY_ON_RECORD_NOTE;
+    return [customerHolds ? null : MARKETING_PENDING_CUSTOMER_NOTE, onRecord].filter(Boolean).join(" ") || null;
+  }
+  return [customerHolds ? null : MARKETING_PENDING_CUSTOMER_NOTE, pharmacyRecordGapSentence(input.pharmacyRecord)]
+    .filter(Boolean).join(" ");
 }
 
 /**
@@ -2169,9 +2267,17 @@ function buildPendingEvidenceNote(input: {
  */
 export function resolveMarketingValidationRecordStatus(params: {
   isOnBehalf: boolean;
+  /**
+   * Said about a PHARMACY, or a link to one: whether that pharmacy stands (`pharmacyStands`). The desk
+   * places a doctor from a map search, and a pharmacy with no location or no code Phoenix recognises
+   * waits at the desk as it does in the field (owner, 2026-12-15: "missing code or location then not
+   * validated"). Left out for a customer row, which the desk still decides.
+   */
+  pharmacyHolds?: boolean;
   systemStatus: MarketingValidationStatus;
 }): MarketingValidationStatus {
-  return params.isOnBehalf ? "sfe_validated" : params.systemStatus;
+  if (!params.isOnBehalf) return params.systemStatus;
+  return params.pharmacyHolds === false ? "pending" : "sfe_validated";
 }
 
 /**
@@ -2400,11 +2506,36 @@ function normalizeValidationPharmacy(
   };
 }
 
+/** The 4 km rule over the pharmacies captured on this form. Throws before anything is written. */
+function assertNewPharmaciesNearCustomer(
+  customer: { capturedLatitude: number | null; capturedLongitude: number | null; displayName: string },
+  pharmacies: ReadonlyArray<NormalizedMarketingValidationPharmacy>,
+): void {
+  for (const pharmacy of pharmacies) {
+    if (pharmacy.existingPharmacyId) continue;
+    const distance = checkCustomerPharmacyDistance(
+      { latitude: customer.capturedLatitude, longitude: customer.capturedLongitude },
+      { latitude: pharmacy.capturedLatitude, longitude: pharmacy.capturedLongitude },
+    );
+    if (!distance.refused) continue;
+    throw validationError(
+      venueTooFarMessage({
+        customerName: customer.displayName || "this customer",
+        distanceMeters: distance.distanceMeters ?? 0,
+        pharmacyName: pharmacy.displayName || "That pharmacy",
+      }),
+      "pharmacy_too_far_from_customer",
+    );
+  }
+}
+
 function normalizeValidationCustomer(
   inputCustomer: MarketingValidationCustomerInput | undefined,
   inputPharmacies: MarketingValidationPharmacyEntry[],
   /** "" for a single customer so the existing messages are unchanged; "Customer 2 " when several. */
   prefix: string,
+  /** The automatic completion names a customer on file and no pharmacy (`customerProofOnly`). */
+  allowNoPharmacy = false,
 ): NormalizedMarketingValidationCustomer {
   const customerLabel = prefix ? prefix.trim() : "Customer";
   const displayName = cleanText(inputCustomer?.displayName);
@@ -2453,7 +2584,7 @@ function normalizeValidationCustomer(
   };
   const customerEvidenceStatus = evidenceStatusFromInput(customer);
 
-  if (inputPharmacies.length === 0) {
+  if (inputPharmacies.length === 0 && !(allowNoPharmacy && customer.existingCustomerId)) {
     throw validationError(
       prefix ? `${customerLabel} needs at least one pharmacy.` : "At least one pharmacy is required.",
     );
@@ -2491,22 +2622,7 @@ function normalizeValidationCustomer(
   // database and every other field on that input object is meaningless by contract (see
   // `NormalizedMarketingValidationPharmacy.existingPharmacyId`), so comparing against the client's
   // blank coordinates would refuse a reuse that is very probably correct.
-  for (const pharmacy of pharmacies) {
-    if (pharmacy.existingPharmacyId) continue;
-    const distance = checkCustomerPharmacyDistance(
-      { latitude: customer.capturedLatitude, longitude: customer.capturedLongitude },
-      { latitude: pharmacy.capturedLatitude, longitude: pharmacy.capturedLongitude },
-    );
-    if (!distance.refused) continue;
-    throw validationError(
-      venueTooFarMessage({
-        customerName: customer.displayName || "this customer",
-        distanceMeters: distance.distanceMeters ?? 0,
-        pharmacyName: pharmacy.displayName || "That pharmacy",
-      }),
-      "pharmacy_too_far_from_customer",
-    );
-  }
+  assertNewPharmaciesNearCustomer(customer, pharmacies);
 
   return {
     ...customer,
@@ -2519,6 +2635,7 @@ function normalizeValidationCustomer(
 
 export function normalizeMarketingValidationInput(
   input: MarketingValidationInput,
+  options: { allowNoPharmacy?: boolean } = {},
 ): NormalizedMarketingValidationInput {
   // One submission can carry several customers, each with its own pharmacies. The legacy
   // single-customer shape still round-trips so an offline replay queued before this shipped, or any
@@ -2534,6 +2651,7 @@ export function normalizeMarketingValidationInput(
           entry,
           Array.isArray(entry.pharmacies) ? entry.pharmacies : [],
           prefix,
+          options.allowNoPharmacy === true,
         );
         // Two rows for the same customer in one submission would mint two separate records that
         // then both surface in the request dropdown, indistinguishable to whoever picks one.
@@ -4371,7 +4489,7 @@ export async function getMarketingRequestDecisionSummary(
         // `speciality` does NOT exist on marketing_customers — naming it here threw
         // "column does not exist" and took the whole approval window down to its safe state.
         // The real column for the free-text qualifier is `other_type_description`.
-        .select("display_name, customer_code, customer_type, other_type_description, captured_address, extracted_area_name, extracted_governorate_name, evidence_photo_name, validation_status, validated_at, validated_by_hr_id, evidence_photo_captured_at, crm_list_status, crm_list_source")
+        .select("display_name, customer_code, customer_type, other_type_description, captured_address, extracted_area_name, extracted_governorate_name, evidence_photo_name, validation_status, validated_at, validated_by_hr_id, evidence_photo_captured_at, crm_list_status, crm_list_source, phoenix_crm_customer_id, captured_latitude, captured_longitude")
         .eq("id", request.customerId)
         .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
@@ -4460,8 +4578,11 @@ export async function getMarketingRequestDecisionSummary(
     validation_status?: MarketingValidationStatus | null;
     validated_at?: string | null;
     validated_by_hr_id?: string | null;
+    captured_latitude?: unknown;
+    captured_longitude?: unknown;
     crm_list_source?: string | null;
     crm_list_status?: string | null;
+    phoenix_crm_customer_id?: string | null;
   } | null;
   const contactRow = contactResult.data as { contact_name?: string | null; mobile_number?: string | null } | null;
   const customerName = cleanText(customerRow?.display_name);
@@ -4478,6 +4599,7 @@ export async function getMarketingRequestDecisionSummary(
     entityType: "customer",
     supabase,
   }).catch(() => null);
+  const crmValidation = await loadCrmDoctorValidation(supabase, customerRow, evidencePhoto?.signedUrl ?? null);
 
   // Double-count check. Never allowed to break the approval screen: an approver must always be
   // able to decide, so a failure here degrades to "no overlaps known" rather than a dead page.
@@ -4532,7 +4654,9 @@ export async function getMarketingRequestDecisionSummary(
       check: listCheckFacts.get(request.customerId ?? ""),
       source: customerRow?.crm_list_source,
     }),
-    customerListCheckPhotos: listCheckPhotos,
+    // When the customer stands on the doctor's own validation the two photos are one photo.
+    customerListCheckPhotos: crmValidation?.standsAsProof ? null : listCheckPhotos,
+    customerCrmValidation: crmValidation,
     estimatedCost: request.estimatedCost,
     expectedRoiValue: request.expectedRoiValue,
     lineName: requester?.lineName ?? null,
@@ -5604,10 +5728,14 @@ async function refreshLinksAfterCustomerCompletion(input: {
   actorHrId: string | null;
   customerEvidenceStatus: MarketingEvidenceStatus;
   customerId: string;
+  /** The customer's own point: a pharmacy past the 4 km limit from it keeps its link waiting. */
+  customerPoint: { latitude: number | null; longitude: number | null };
+  /** Nobody is looking: the limit holds back a photographed pharmacy too. */
+  isAutomatic: boolean;
   isOnBehalf: boolean;
   supabase: SupabaseClient;
 }): Promise<number> {
-  const { actorHrId, customerEvidenceStatus, customerId, isOnBehalf, supabase } = input;
+  const { actorHrId, customerEvidenceStatus, customerId, customerPoint, isAutomatic, isOnBehalf, supabase } = input;
 
   const linkQuery = await supabase
     .from("marketing_customer_pharmacies")
@@ -5632,6 +5760,7 @@ async function refreshLinksAfterCustomerCompletion(input: {
     Array.from(new Set(links.map((link) => link.distributor_code_id).filter((id): id is string => Boolean(id)))),
   );
   const codesById = new Map(codeRows.map((row) => [String(row.id), row]));
+  const allCodeRows = await fetchDistributorCodesByPharmacyIds(supabase, pharmacyRows.map((row) => String(row.id)));
 
   const referenceRows = await fetchRowsByIds<MarketingPharmacyCodeReferenceDbRow>(
     supabase,
@@ -5689,15 +5818,31 @@ async function refreshLinksAfterCustomerCompletion(input: {
       registeredRegion: reference?.raw_region,
     });
     const pharmacyEvidenceStatus = (pharmacyRow.evidence_status ?? "missing") as MarketingEvidenceStatus;
+    const record = marketingPharmacyRecord(
+      pharmacyRow,
+      allCodeRows.filter((row) => String(row.pharmacy_id) === String(pharmacyRow.id)),
+    );
     const nextStatus = resolveMarketingValidationRecordStatus({
       isOnBehalf,
+      pharmacyHolds: pharmacyStands(pharmacyEvidenceStatus, record),
       systemStatus: resolveMarketingSystemValidationStatus({
         customerEvidenceStatus,
         governorateVerdict: governorateCheck.verdict,
+        pharmacyOnRecord: record.onRecord,
         pharmacyEvidenceStatus,
       }),
     });
     if (nextStatus === "pending") continue;
+    if (isAutomatic ? marketingPairIsPastLimit(customerPoint, pharmacyRow) : onRecordPairIsPastLimit(customerPoint, pharmacyRow)) {
+      if (existingNotes.includes(MARKETING_PAST_LIMIT_NOTE)) continue;
+      const held = await supabase
+        .from("marketing_customer_pharmacies")
+        .update({ updated_at: nowIso, validation_notes: MARKETING_PAST_LIMIT_NOTE })
+        .eq("id", link.id)
+        .eq("validation_status", "pending");
+      if (held.error) throw held.error;
+      continue;
+    }
 
     const update = await supabase
       .from("marketing_customer_pharmacies")
@@ -5710,6 +5855,7 @@ async function refreshLinksAfterCustomerCompletion(input: {
           // to one released at capture rather than losing the only note that explains its ROI.
           distributorCode ? null : venueNonAttributableReason(normalizeVenueType(pharmacyRow.venue_type)),
           buildGovernorateMismatchNote(governorateCheck),
+          pharmacyEvidenceStatus === "complete" ? null : MARKETING_PHARMACY_ON_RECORD_NOTE,
           MARKETING_RELEASED_BY_COMPLETION_NOTE,
         ].filter(Boolean).join(" ") || null,
         validation_status: nextStatus,
@@ -5741,16 +5887,19 @@ async function refreshLinksAfterCustomerCompletion(input: {
  * of this submission's business. The governorate check is re-run too, against the fix just taken in
  * front of the shop — the previous verdict was computed with no captured address at all.
  *
+ * 🔴 These are OTHER customers, so whoever is saving decides nothing about them: a Super Admin placing a
+ * shop for one doctor is not validating everybody else linked to it. Each link is judged as the field's
+ * own rule would, on its customer's proof, the governorate and, for a shop with no photo, the 4 km limit.
+ *
  * Promotion only. A `rejected` link and a manual hold are human decisions; the hold is annotated so
  * the next reader sees a decision to make rather than a row waiting for a photograph.
  */
 async function refreshLinksAfterPharmacyCompletion(input: {
   actorHrId: string | null;
-  isOnBehalf: boolean;
   pharmacyRow: MarketingPharmacyDbRow;
   supabase: SupabaseClient;
 }): Promise<number> {
-  const { actorHrId, isOnBehalf, pharmacyRow, supabase } = input;
+  const { actorHrId, pharmacyRow, supabase } = input;
 
   const linkQuery = await supabase
     .from("marketing_customer_pharmacies")
@@ -5775,6 +5924,10 @@ async function refreshLinksAfterPharmacyCompletion(input: {
     Array.from(new Set(links.map((link) => link.distributor_code_id).filter((id): id is string => Boolean(id)))),
   );
   const codesById = new Map(codeRows.map((row) => [String(row.id), row]));
+  const record = marketingPharmacyRecord(
+    pharmacyRow,
+    await fetchDistributorCodesByPharmacyIds(supabase, [String(pharmacyRow.id)]),
+  );
 
   const referenceRows = await fetchRowsByIds<MarketingPharmacyCodeReferenceDbRow>(
     supabase,
@@ -5827,15 +5980,14 @@ async function refreshLinksAfterPharmacyCompletion(input: {
       registeredAddress: reference?.raw_pharmacy_address,
       registeredRegion: reference?.raw_region,
     });
-    const nextStatus = resolveMarketingValidationRecordStatus({
-      isOnBehalf,
-      systemStatus: resolveMarketingSystemValidationStatus({
-        customerEvidenceStatus: (customerRow.evidence_status ?? "missing") as MarketingEvidenceStatus,
-        governorateVerdict: governorateCheck.verdict,
-        pharmacyEvidenceStatus,
-      }),
+    const nextStatus = resolveMarketingSystemValidationStatus({
+      customerEvidenceStatus: marketingCustomerHalf(customerRow),
+      governorateVerdict: governorateCheck.verdict,
+      pharmacyOnRecord: record.onRecord,
+      pharmacyEvidenceStatus,
     });
     if (nextStatus === "pending") continue;
+    if (onRecordPairIsPastLimit({ latitude: customerRow.captured_latitude, longitude: customerRow.captured_longitude }, pharmacyRow)) continue;
 
     const update = await supabase
       .from("marketing_customer_pharmacies")
@@ -5846,7 +5998,7 @@ async function refreshLinksAfterPharmacyCompletion(input: {
           distributorCode ? buildUntrackedDistributorCodeNote(distributorCode.referenceStatus) : null,
           distributorCode ? null : venueNonAttributableReason(venueType),
           buildGovernorateMismatchNote(governorateCheck),
-          MARKETING_RELEASED_BY_VENUE_COMPLETION_NOTE,
+          pharmacyEvidenceStatus === "complete" ? MARKETING_RELEASED_BY_VENUE_COMPLETION_NOTE : MARKETING_PHARMACY_ON_RECORD_NOTE,
         ].filter(Boolean).join(" ") || null,
         validation_status: nextStatus,
       })
@@ -5892,7 +6044,13 @@ function mapValidationReportRows(params: {
   distributors: MarketingDistributorDbRow[];
   links: MarketingCustomerPharmacyDbRow[];
   pharmacies: MarketingPharmacyDbRow[];
+  /** EVERY active code of these pharmacies, not only the ones the links name: a pharmacy is judged on all of them. */
+  pharmacyCodes: MarketingPharmacyDistributorCodeDbRow[];
 }) {
+  const pharmacyRecords = new Map(params.pharmacies.map((row) => [
+    String(row.id),
+    marketingPharmacyRecord(row, params.pharmacyCodes.filter((code) => String(code.pharmacy_id) === String(row.id))),
+  ]));
   const customers = new Map(params.customers.map((row) => [row.id, mapCustomer(row)]));
   const pharmacies = new Map(params.pharmacies.map((row) => [row.id, mapMarketingPharmacy(row)]));
   const distributorCodes = new Map(params.distributorCodes.map((row) => [row.id, mapDistributorCode(row)]));
@@ -5935,6 +6093,7 @@ function mapValidationReportRows(params: {
       id: link.id,
       inferredFromHistory: isInferredFromHistory(link.validationNotes),
       pharmacy,
+      pharmacyRecord: pharmacyRecords.get(pharmacy.id) ?? checkPharmacyOnRecord({ codes: [], latitude: null, longitude: null }),
       secondCodeBackfill: isSecondCodeBackfill(link.validationNotes),
       // Name-based wholesaler suspicion (owner rule, 2026-09-22), name-only — a marketing pharmacy
       // code is a different code space from the SoS override codes the detector keys on. A certain
@@ -6215,7 +6374,7 @@ function canReuseMarketingPharmacy(
   access: AccessContext,
   row: MarketingPharmacyDbRow,
   employeeRows: EmployeeDirectoryRow[],
-  viewerAreaId: number | null,
+  areaIds: ReadonlySet<number>,
 ) {
   if (
     canSeeMarketingHierarchyRecord(
@@ -6226,8 +6385,50 @@ function canReuseMarketingPharmacy(
   ) {
     return true;
   }
-  if (viewerAreaId === null || row.area_id === null || row.area_id === undefined) return false;
-  return Number(row.area_id) === viewerAreaId;
+  if (row.area_id === null || row.area_id === undefined) return false;
+  return areaIds.has(Number(row.area_id));
+}
+
+/**
+ * Which of the areas these pharmacies are filed under he may reuse from: the one on his own record and every
+ * area he covers. For a rep they are one and the same; a role that only chooses from every area covers none. A
+ * manager's record holds a REGION no pharmacy is filed under, so until 2026-12-15 the area half above never
+ * reached him: 97 of 97 validated doctors showed one manager no pharmacy. Customers keep `viewerAreaIdFor`
+ * alone; only pharmacies are shared this way.
+ */
+async function reusablePharmacyAreaIds(
+  access: AccessContext,
+  employeeRows: EmployeeDirectoryRow[],
+  pharmacies: ReadonlyArray<Pick<MarketingPharmacyDbRow, "area_id">>,
+): Promise<ReadonlySet<number>> {
+  const ids = new Set<number>(ownPharmacyAreaIds(access, employeeRows));
+  const filedUnder = [...new Set(pharmacies.flatMap((row) => (row.area_id === null || row.area_id === undefined ? [] : [Number(row.area_id)])))]
+    .filter((areaId) => !ids.has(areaId));
+  if (filedUnder.length === 0) return ids;
+  const { crmPharmacyReach } = await import("@/lib/marketing-requests/crm-doctor-pick-service");
+  const { areaCodes } = await crmPharmacyReach(access);
+  if (areaCodes.length === 0) return ids;
+  const codeByAreaId = await areaCodesByIds(getSupabaseAdmin(), filedUnder);
+  if (codeByAreaId === null) throw new Error("The areas these pharmacies are filed under could not be read.");
+  for (const [areaId, code] of codeByAreaId) if (areaCodes.includes(code)) ids.add(areaId);
+  return ids;
+}
+
+function ownPharmacyAreaIds(access: AccessContext, employeeRows: EmployeeDirectoryRow[]): ReadonlySet<number> {
+  const own = viewerAreaIdFor(access, employeeRows);
+  return new Set(own === null ? [] : [own]);
+}
+
+/** For My Venues, which only offers: when the areas he covers cannot be read it is shorter, never an error. */
+async function offeredPharmacyAreaIds(
+  access: AccessContext,
+  employeeRows: EmployeeDirectoryRow[],
+  pharmacies: ReadonlyArray<Pick<MarketingPharmacyDbRow, "area_id">>,
+) {
+  return reusablePharmacyAreaIds(access, employeeRows, pharmacies).catch((error: unknown) => {
+    console.error("[marketing-pharmacies] the areas this viewer covers could not be read; only the one on record is offered", error);
+    return ownPharmacyAreaIds(access, employeeRows);
+  });
 }
 
 /**
@@ -6277,9 +6478,9 @@ async function buildReusableMarketingPharmacies(params: {
 
   const employeesByHrId = employeeRowByHrId(employeeRows);
   const viewerHrId = normalizeHrId(access.hrId);
-  const viewerAreaId = employeesByHrId.get(viewerHrId ?? "")?.areaId ?? null;
+  const areaIds = await offeredPharmacyAreaIds(access, employeeRows, pharmacyRows);
   const visible = pharmacyRows.filter((row) =>
-    canReuseMarketingPharmacy(access, row, employeeRows, viewerAreaId),
+    canReuseMarketingPharmacy(access, row, employeeRows, areaIds),
   );
   if (visible.length === 0) return [];
 
@@ -6332,11 +6533,61 @@ async function buildReusableMarketingPharmacies(params: {
         ownerHrId: row.owner_hr_id,
         ownerName: employeesByHrId.get(ownerHrId ?? "")?.displayName ?? null,
         pharmacyCode: row.pharmacy_code ?? "",
+        pharmacyRecord: marketingPharmacyRecord(row, codeRows.filter((code) => String(code.pharmacy_id) === String(row.id))),
         validationStatus: row.validation_status ?? "pending",
         vendorCodes: codesByPharmacyId.get(row.id) ?? [],
         venueType: normalizeVenueType(row.venue_type),
       };
     });
+}
+
+/**
+ * The pharmacies inside a square on the map that this viewer may attach, for the suggestions near a doctor
+ * (`nearby-pharmacies-service.ts`). Exactly the My Venues rule above, narrowed by place: somebody validated
+ * it, it is his, his team's or his area's, it holds a distributor code, and it is never a wholesaler.
+ */
+export async function loadAttachableMarketingPharmaciesNear(
+  access: AccessContext,
+  box: { maxLatitude: number; maxLongitude: number; minLatitude: number; minLongitude: number },
+) {
+  assertMarketingAccess(access);
+  const supabase = getSupabaseAdmin();
+  const [near, employeeRows] = await Promise.all([
+    supabase
+      .from("marketing_pharmacies")
+      .select("*")
+      .not("owner_hr_id", "is", null)
+      .or("active.is.null,active.eq.true")
+      .gte("captured_latitude", box.minLatitude)
+      .lte("captured_latitude", box.maxLatitude)
+      .gte("captured_longitude", box.minLongitude)
+      .lte("captured_longitude", box.maxLongitude),
+    loadEmployeeDirectoryRows(),
+  ]);
+  if (near.error) throw near.error;
+  // Thrown, not shortened: the box says it could not load, and a doctor's number is never a short count.
+  const inBox = (near.data ?? []) as MarketingPharmacyDbRow[];
+  const areaIds = await reusablePharmacyAreaIds(access, employeeRows, inBox);
+  const rows = inBox.filter((row) =>
+    canReuseMarketingPharmacy(access, row, employeeRows, areaIds)
+    && !isCertainWholesalerVenue(row.display_name)
+    && venueRequiresDistributorCode(normalizeVenueType(row.venue_type)));
+  if (rows.length === 0) return [];
+  const codeRows = await fetchDistributorCodesByPharmacyIds(supabase, rows.map((row) => row.id));
+  return rows.flatMap((row) => {
+    const codes = codeRows.filter((code) => String(code.pharmacy_id) === String(row.id));
+    if (codes.length === 0) return [];
+    return [{
+      address: row.captured_address ?? null,
+      codes: codes.map((code) => ({ code: code.distributor_pharmacy_code ?? "", distributorId: Number(code.distributor_id ?? 0) })),
+      evidenceStatus: row.evidence_status ?? "missing",
+      id: row.id,
+      latitude: Number(row.captured_latitude),
+      longitude: Number(row.captured_longitude),
+      name: row.display_name || row.pharmacy_code || "",
+      record: marketingPharmacyRecord(row, codes),
+    }];
+  });
 }
 
 export async function getMarketingValidationWorkspace(access: AccessContext): Promise<MarketingValidationWorkspace> {
@@ -6378,6 +6629,7 @@ export async function getMarketingValidationWorkspace(access: AccessContext): Pr
       canValidateOnBehalf: canActOnBehalf,
       distributors,
       onBehalfEmployees: canActOnBehalf ? buildMarketingOnBehalfEmployees(employeeRows) : [],
+      crmDoctorProofs: {},
       reusablePharmacies: emptyWorkspacePharmacies,
       rows: [],
       summary: emptyValidationSummary(),
@@ -6427,6 +6679,7 @@ export async function getMarketingValidationWorkspace(access: AccessContext): Pr
   const aliasesByPharmacyId = await loadAlsoKnownAsBatch("marketing", visiblePharmacyIds)
     .then((found) => new Map([...found].map(([id, rows]) => [id, rows.map((row) => row.name).filter(Boolean)])))
     .catch(() => new Map<string, string[]>());
+  const visiblePharmacyIdSet = new Set(visiblePharmacyIds.map(String));
 
   const report = mapValidationReportRows({
     aliasesByPharmacyId,
@@ -6434,11 +6687,20 @@ export async function getMarketingValidationWorkspace(access: AccessContext): Pr
     distributorCodes: codeRows,
     distributors: distributorRows,
     links: visibleLinks,
-    pharmacies: pharmacyRows,
+    pharmacies: pharmacyRows.filter((row) => visiblePharmacyIdSet.has(String(row.id))),
+    pharmacyCodes: await fetchDistributorCodesByPharmacyIds(supabase, visiblePharmacyIds),
   });
+
+  // The doctors a rep has already validated need no second photo, and the form says so before he walks.
+  // Loaded only when a customer is still waiting: the read brings the organogram with it.
+  const waitingOnDoctor = visibleCustomers.filter((row) => row.phoenix_crm_customer_id && row.evidence_status !== "complete");
+  const crmDoctorProofs = waitingOnDoctor.length > 0
+    ? await (await import("@/lib/marketing-requests/crm-doctor-proof-service")).loadCrmProofsForCustomers(access, waitingOnDoctor)
+    : {};
 
   return {
     canValidateOnBehalf: canActOnBehalf,
+    crmDoctorProofs,
     distributors,
     onBehalfEmployees: canActOnBehalf ? buildMarketingOnBehalfEmployees(employeeRows) : [],
     reusablePharmacies,
@@ -6856,6 +7118,7 @@ export async function createMarketingValidationRecord(
 
   const supabase = options.supabase ?? getSupabaseAdmin();
   const attachPharmaciesOnly = options.attachPharmaciesOnly === true && access.role === "Super Admin";
+  const proofOnly = options.customerProofOnly ?? null;
   const employeeRows = options.employeeRows ?? await loadEmployeeDirectoryRows();
   // Only the desk path needs the unfiltered directory, and only to name the admin — so the extra
   // load never runs for a field rep. Injected rows (tests) serve both roles.
@@ -6886,7 +7149,7 @@ export async function createMarketingValidationRecord(
     ? `Validated at the desk by ${actorName ?? "Super Admin"} on behalf of ${owner.displayName}. Location chosen from map search — no field GPS or live photo.`
     : null;
 
-  const normalized = normalizeMarketingValidationInput(input);
+  const normalized = normalizeMarketingValidationInput(input, { allowNoPharmacy: proofOnly !== null });
 
   // --- The area → doctor pick, re-checked for every NEW customer before anything is written ----
   // (owner, 2026-10-23). A picked doctor's name is taken from the rep's CRM list, so the link is
@@ -6983,7 +7246,7 @@ export async function createMarketingValidationRecord(
       const reusable = new Map(candidates
         .filter((row) => row.active !== false && !(row as { merged_into_pharmacy_id?: string | null }).merged_into_pharmacy_id)
         .map((row) => [row.id, row]));
-      const viewerArea = employeeRowByHrId(employeeRows).get(normalizeHrId(access.hrId) ?? "")?.areaId ?? null;
+      const areaIds = await reusablePharmacyAreaIds(access, employeeRows, candidates);
       for (const entry of normalized.customers) {
         entry.pharmacies = entry.pharmacies.map((pharmacy, index) => {
           if (pharmacy.existingPharmacyId || pharmacy.vendorCodes.length === 0) return pharmacy;
@@ -6992,7 +7255,7 @@ export async function createMarketingValidationRecord(
           const venueIds = new Set(venueSets.map((ids) => [...(ids as Set<string>)][0]));
           if (venueIds.size !== 1) return pharmacy;
           const venue = reusable.get([...venueIds][0]);
-          if (!venue?.owner_hr_id || !canReuseMarketingPharmacy(access, venue, employeeRows, viewerArea)) return pharmacy;
+          if (!venue?.owner_hr_id || !canReuseMarketingPharmacy(access, venue, employeeRows, areaIds)) return pharmacy;
           // The capture the form carried still completes the venue if it is short of proof.
           return normalizeReusedValidationPharmacy(
             venue.id,
@@ -7036,7 +7299,7 @@ export async function createMarketingValidationRecord(
       reusedPharmacyIds,
     );
     const rowsById = new Map(rows.map((row) => [row.id, row]));
-    const viewerAreaId = employeeRowByHrId(employeeRows).get(normalizeHrId(access.hrId) ?? "")?.areaId ?? null;
+    const areaIds = await reusablePharmacyAreaIds(access, employeeRows, rows);
     for (const pharmacyId of reusedPharmacyIds) {
       const row = rowsById.get(pharmacyId);
       if (!row) throw notFoundError("That pharmacy was not found.", "pharmacy_not_found");
@@ -7045,7 +7308,7 @@ export async function createMarketingValidationRecord(
       }
       // Re-checked on the server, never trusted from the payload: the picker is a convenience, the
       // visibility rule is the boundary. Same rule that built the list — own, team, or same area.
-      if (!row.owner_hr_id || !canReuseMarketingPharmacy(access, row, employeeRows, viewerAreaId)) {
+      if (!row.owner_hr_id || !canReuseMarketingPharmacy(access, row, employeeRows, areaIds)) {
         throw forbiddenError("Forbidden: that pharmacy is not one you can attach to a customer.");
       }
       // Owner rule 2026-09-22 ("never never never"): a wholesaler / makhzan is never accepted as a
@@ -7240,6 +7503,60 @@ export async function createMarketingValidationRecord(
     }
   }
 
+  // --- A doctor already validated in Phoenix CRM is not photographed again (owner, 2026-12-15) ---
+  // Field saves only: the desk places a doctor without a photo already. A complete capture made on
+  // this form always wins; anything short of one gives way to the rep's own validation of the doctor,
+  // whose location and photo are copied here. His pharmacies are judged on their own proof or record
+  // (`pharmacy-on-record.ts`), and the 4 km rule runs again because the customer had no location when
+  // the form was normalized.
+  const crmProofUploaders = new Map<NormalizedMarketingValidationCustomer, string | null>();
+  if (!isOnBehalf) {
+    const linkedDoctor = (entry: NormalizedMarketingValidationCustomer): string | null =>
+      cleanText(entry.existingCustomerId
+        ? completedCustomerRows.get(entry.existingCustomerId)?.phoenix_crm_customer_id
+        : doctorPicks.get(entry)?.phoenixCrmCustomerId);
+    const waiting = normalized.customers.filter((entry) =>
+      entry.evidenceStatus !== "complete"
+      && !(entry.existingCustomerId && venueOnlyCustomerIds.has(entry.existingCustomerId))
+      && linkedDoctor(entry));
+    if (waiting.length > 0) {
+      const { buildCrmProofEvidence, loadCrmDoctorProofs } = await import("@/lib/marketing-requests/crm-doctor-proof-service");
+      const proofs = await loadCrmDoctorProofs(access, waiting.map((entry) => linkedDoctor(entry) as string), doctorPickReach);
+      for (const entry of waiting) {
+        const evidence = await buildCrmProofEvidence({
+          customerName: entry.displayName,
+          pharmacies: proofOnly?.nearPharmacies ?? entry.pharmacies.map((pharmacy) => {
+            const onFile = pharmacy.existingPharmacyId ? reusedPharmacyRows.get(pharmacy.existingPharmacyId) : null;
+            return {
+              latitude: pharmacy.capturedLatitude ?? onFile?.captured_latitude ?? null,
+              longitude: pharmacy.capturedLongitude ?? onFile?.captured_longitude ?? null,
+            };
+          }),
+          proofs: proofs.get(linkedDoctor(entry) as string) ?? [],
+        });
+        if (!evidence) continue;
+        const onFile = entry.existingCustomerId ? completedCustomerRows.get(entry.existingCustomerId) : null;
+        Object.assign(entry, evidence.capture, {
+          extractedAreaName: evidence.extractedAreaName ?? cleanText(onFile?.extracted_area_name),
+          extractedGovernorateName: evidence.extractedGovernorateName ?? cleanText(onFile?.extracted_governorate_name),
+          regionName: evidence.regionName ?? cleanText(onFile?.region_name),
+        });
+        entry.evidenceStatus = evidenceStatusFromInput(entry);
+        entry.validationStatus = systemStatusFromEvidence(entry.evidenceStatus);
+        crmProofUploaders.set(entry, evidence.capturedByHrId);
+        assertNewPharmaciesNearCustomer(entry, entry.pharmacies);
+      }
+    }
+  }
+  // The automatic completion writes only what the Phoenix CRM proof brought. Without one its capture is
+  // empty, and writing that would wipe the location already on file, so it stops before any write.
+  if (proofOnly && normalized.customers.some((entry) => entry.evidenceStatus !== "complete")) {
+    throw validationError(
+      "The doctor has no Phoenix CRM validation with a location and a photo to copy.",
+      "crm_doctor_proof_missing",
+    );
+  }
+
   // Every customer and pharmacy minted by THIS submission, so a failure part-way through a
   // multi-customer save removes all of them rather than leaving the earlier ones stranded in the
   // owner's book with no pharmacies attached.
@@ -7264,6 +7581,9 @@ export async function createMarketingValidationRecord(
   // asked for — but deciding WHERE a submission stands is a question its reused venues answer just
   // as well: a pharmacy already on file has a registered code, and that code is already resolved.
   const attachedDistributorCodeIds: string[] = [];
+  // Every pharmacy this submission wrote or attached: settled once more at the end, when the sales
+  // master has answered for its new codes.
+  const touchedPharmacyIds = new Set<string>();
   // Storage objects written by THIS submission. Tracked alongside the row ids because a bucket
   // object outlives a rolled-back insert unless it is explicitly removed, and an orphaned photo of
   // a real shop front is exactly the kind of thing that must not linger unreferenced.
@@ -7298,6 +7618,9 @@ export async function createMarketingValidationRecord(
     // completed below him; the capture itself is still saved (owner, 2026-11-20).
     const keepsSuperAdminsVerdict = Boolean(existingCustomerRow) && !isVenueOnly
       && await isSuperAdminsVerdict(existingCustomerRow?.validated_by_hr_id);
+    // The automatic completion only brings the photo: whoever validated him already, that verdict stands.
+    const keepsVerdict = keepsSuperAdminsVerdict
+      || (proofOnly !== null && Boolean(existingCustomerRow) && (existingCustomerRow?.validation_status ?? "pending") !== "pending");
     const capturedColumns = {
       captured_accuracy_meters: normalizedCustomer.capturedAccuracyMeters,
       captured_address: normalizedCustomer.capturedAddress,
@@ -7312,7 +7635,7 @@ export async function createMarketingValidationRecord(
       extracted_governorate_name: normalizedCustomer.extractedGovernorateName,
       region_name: normalizedCustomer.regionName,
       updated_by_hr_id: hrIdForStorage(actorHrId),
-      ...(keepsSuperAdminsVerdict ? {} : {
+      ...(keepsVerdict ? {} : {
         validated_at: adminValidatedAt,
         validated_by_hr_id: adminValidatedByHrId,
         validation_notes: adminValidationNote,
@@ -7402,7 +7725,8 @@ export async function createMarketingValidationRecord(
           entityType: "customer",
           hasTimestamp: normalizedCustomer.evidenceHasTimestamp,
           originalFileName: normalizedCustomer.evidencePhotoName,
-          uploadedByHrId: actorHrId,
+          // A photo copied from Phoenix CRM was taken by the rep, never by whoever pressed Save.
+          uploadedByHrId: crmProofUploaders.get(normalizedCustomer) ?? actorHrId,
         },
         supabase,
       }));
@@ -7440,10 +7764,10 @@ export async function createMarketingValidationRecord(
         // branch wrote the link and returned — so a venue first recorded without a photo could
         // never be completed by anyone, however many reps stood in front of it afterwards.
         //
-        // Written only when the new capture is COMPLETE. A venue row is shared by every customer
-        // in the area, so replacing one rep's partial capture with another's partial is churn that
-        // improves nothing; "complete" is the only state worth taking the write for, and it can
-        // never be a downgrade.
+        // Written only when the new capture is COMPLETE, or when it brings a location to a venue that
+        // has none (owner, 2026-12-15: a location and a code Phoenix recognises are enough). A venue row
+        // is shared by every customer in the area, so replacing one rep's partial capture with another's
+        // partial is churn that improves nothing, and neither of these two can be a downgrade.
         //
         // Evidence ONLY. `validation_status`, `validated_by_hr_id`, `validated_at` and
         // `validation_notes` are deliberately NOT in this update: they record a human's verdict on
@@ -7453,8 +7777,40 @@ export async function createMarketingValidationRecord(
         // evidence DOES move is every link status computed below, which is the point: the customer
         // that was parked on "Not Usable Yet" for want of a shop photo becomes usable.
         const reusedRow = await (async () => {
-          if (normalizedPharmacy.evidenceStatus !== "complete") return storedRow;
           if (storedRow.evidence_status === "complete") return storedRow;
+          if (normalizedPharmacy.evidenceStatus !== "complete") {
+            if (hasUsableLocation(storedRow.captured_latitude, storedRow.captured_longitude)) return storedRow;
+            if (!hasUsableLocation(normalizedPharmacy.capturedLatitude, normalizedPharmacy.capturedLongitude)) return storedRow;
+            const locationUpdate = await supabase
+              .from("marketing_pharmacies")
+              .update({
+                captured_at: normalizedPharmacy.capturedAt ?? new Date().toISOString(),
+                captured_latitude: normalizedPharmacy.capturedLatitude,
+                captured_longitude: normalizedPharmacy.capturedLongitude,
+                // A location without a photo: never "complete".
+                evidence_status: "pending",
+                updated_at: new Date().toISOString(),
+                updated_by_hr_id: hrIdForStorage(actorHrId),
+                ...definedColumns({
+                  captured_accuracy_meters: normalizedPharmacy.capturedAccuracyMeters,
+                  captured_address: normalizedPharmacy.capturedAddress,
+                  extracted_area_name: normalizedPharmacy.extractedAreaName,
+                  extracted_governorate_name: normalizedPharmacy.extractedGovernorateName,
+                  region_name: normalizedPharmacy.regionName,
+                }),
+              })
+              .eq("id", storedRow.id)
+              // Whoever placed it first keeps it: a location is only ever added where there is none.
+              .is("captured_latitude", null)
+              .select("*")
+              .maybeSingle();
+            if (locationUpdate.error) throw locationUpdate.error;
+            if (!locationUpdate.data) return storedRow;
+            const locatedRow = locationUpdate.data as MarketingPharmacyDbRow;
+            completedPharmacyUndo.push({ before: storedRow, id: storedRow.id });
+            reusedPharmacyRows.set(storedRow.id, locatedRow);
+            return locatedRow;
+          }
           const pharmacyEvidenceUpdate = await supabase
             .from("marketing_pharmacies")
             .update({
@@ -7540,6 +7896,8 @@ export async function createMarketingValidationRecord(
           }));
         }
         const pharmacy = mapMarketingPharmacy(reusedRow);
+        touchedPharmacyIds.add(pharmacy.id);
+        const pharmacyRecord = marketingPharmacyRecord(reusedRow, reusedCodesByPharmacyId.get(reusedRow.id) ?? []);
         // NOT pushed onto `pharmacyIds`: it predates this submission and must survive a rollback.
 
         for (const codeRow of venueCodeSlots(
@@ -7557,21 +7915,28 @@ export async function createMarketingValidationRecord(
             registeredAddress: reusedReference?.raw_pharmacy_address,
             registeredRegion: reusedReference?.raw_region,
           });
+          const isPastLimit = onRecordPairIsPastLimit(
+            { latitude: customer.capturedLatitude, longitude: customer.capturedLongitude },
+            reusedRow,
+          );
           const linkValidationStatus: MarketingValidationStatus = resolveMarketingValidationRecordStatus({
             isOnBehalf,
-            systemStatus: resolveMarketingSystemValidationStatus({
+            pharmacyHolds: pharmacyStands(pharmacy.evidenceStatus, pharmacyRecord) && !isPastLimit,
+            systemStatus: isPastLimit ? "pending" : resolveMarketingSystemValidationStatus({
               customerEvidenceStatus,
               governorateVerdict: governorateCheck.verdict,
               pharmacyEvidenceStatus: pharmacy.evidenceStatus,
+              pharmacyOnRecord: pharmacyRecord.onRecord,
             }),
           });
           const linkValidationNotes = [
-            isOnBehalf
-              ? adminValidationNote
-              : buildPendingEvidenceNote({
-                customerEvidenceStatus,
-                pharmacyEvidenceStatus: pharmacy.evidenceStatus,
-              }),
+            adminValidationNote,
+            buildPendingEvidenceNote({
+              customerEvidenceStatus: isOnBehalf ? "complete" : customerEvidenceStatus,
+              pharmacyEvidenceStatus: pharmacy.evidenceStatus,
+              pharmacyRecord,
+            }),
+            isPastLimit ? MARKETING_PAST_LIMIT_NOTE : null,
             distributorCode ? buildUntrackedDistributorCodeNote(distributorCode.referenceStatus) : null,
             buildGovernorateMismatchNote(governorateCheck),
             distributorCode ? null : venueNonAttributableReason(pharmacy.venueType),
@@ -7613,11 +7978,15 @@ export async function createMarketingValidationRecord(
             );
           }
 
-          // An approved link, or one the Super Admin last decided, keeps its verdict and its author.
-          const linkVerdictStands = Boolean(existingLinkRow) && access.role !== "Super Admin" && (
+          // An approved link, or one the Super Admin last decided, keeps its verdict and its author. The
+          // Super Admin's own save may raise a verdict, and never takes one away by itself: a link already
+          // usable stays so when the pharmacy still lacks its location or code (a removed link put back is new).
+          const isDeskDemotion = access.role === "Super Admin" && linkValidationStatus === "pending"
+            && existingLinkRow?.active !== false && linkStatusIsSelectable(existingLinkRow?.validation_status);
+          const linkVerdictStands = Boolean(existingLinkRow) && (isDeskDemotion || (access.role !== "Super Admin" && (
             existingLinkRow?.validation_status === "admin_approved" ||
             (existingLinkRow?.validation_status !== "pending" && await isSuperAdminsVerdict(existingLinkRow?.updated_by_hr_id))
-          );
+          )));
           const reusedLinkInsert = existingLinkRow
             ? await supabase
               .from("marketing_customer_pharmacies")
@@ -7672,6 +8041,7 @@ export async function createMarketingValidationRecord(
             // inferred validation into a field-validated one.
             inferredFromHistory: isInferredFromHistory(reusedLink.validationNotes),
             pharmacy,
+            pharmacyRecord,
             // ...and so can the 2026-09-08 second-code backfill, for the same reason.
             secondCodeBackfill: isSecondCodeBackfill(reusedLink.validationNotes),
             // Name-based wholesaler suspicion (owner rule, 2026-09-22), name-only, advisory tier.
@@ -7692,6 +8062,25 @@ export async function createMarketingValidationRecord(
       if (isCertainWholesalerVenue(normalizedPharmacy.displayName)) {
         throw validationError(WHOLESALER_VENUE_REFUSED_MESSAGE, "venue_is_wholesaler");
       }
+
+      // The codes are looked up BEFORE the pharmacy is written: a code Phoenix recognises is half of what
+      // decides its status (`pharmacy-on-record.ts`). Each answer is used again for its own code row below.
+      const references = new Map(await Promise.all(normalizedPharmacy.vendorCodes.map(async (vendorCode) => [
+        vendorCode,
+        await resolvePharmacyCodeReference({
+          distributorId: vendorCode.distributorId,
+          normalizedPharmacyCode: vendorCode.normalizedPharmacyCode,
+          supabase,
+        }),
+      ] as const)));
+      const pharmacyRecord = marketingPharmacyRecord(
+        { captured_latitude: normalizedPharmacy.capturedLatitude, captured_longitude: normalizedPharmacy.capturedLongitude },
+        [...references].map(([vendorCode, reference]) => ({
+          distributor_id: vendorCode.distributorId,
+          reference_status: reference.status,
+        })),
+      );
+      const pharmacyHolds = pharmacyStands(normalizedPharmacy.evidenceStatus, pharmacyRecord);
 
       const pharmacyInsert = await supabase
         .from("marketing_pharmacies")
@@ -7717,12 +8106,20 @@ export async function createMarketingValidationRecord(
           pharmacy_code: generateMarketingCode("MKT-PHA"),
           region_name: normalizedPharmacy.regionName,
           updated_by_hr_id: hrIdForStorage(actorHrId),
-          validated_at: adminValidatedAt,
-          validated_by_hr_id: adminValidatedByHrId,
-          validation_notes: adminValidationNote,
+          // A pharmacy the desk could not validate carries no validator: "pending" with a name beside it
+          // reads everywhere as a verdict somebody took back.
+          validated_at: pharmacyHolds ? adminValidatedAt : null,
+          validated_by_hr_id: pharmacyHolds ? adminValidatedByHrId : null,
+          validation_notes: [
+            adminValidationNote,
+            normalizedPharmacy.evidenceStatus === "complete"
+              ? null
+              : pharmacyRecord.onRecord ? MARKETING_PHARMACY_ON_RECORD_NOTE : pharmacyRecordGapSentence(pharmacyRecord),
+          ].filter(Boolean).join(" ") || null,
           validation_status: resolveMarketingValidationRecordStatus({
             isOnBehalf,
-            systemStatus: normalizedPharmacy.validationStatus,
+            pharmacyHolds,
+            systemStatus: pharmacyHolds ? "system_validated" : normalizedPharmacy.validationStatus,
           }),
           venue_type: normalizedPharmacy.venueType,
         })
@@ -7731,6 +8128,7 @@ export async function createMarketingValidationRecord(
       if (pharmacyInsert.error) throw pharmacyInsert.error;
       const pharmacy = mapMarketingPharmacy(pharmacyInsert.data as MarketingPharmacyDbRow);
       pharmacyIds.push(pharmacy.id);
+      touchedPharmacyIds.add(pharmacy.id);
 
       // A pharmacy's shop front is photographed on the same rule as its customer's — two of the
       // three production rows that claimed unretained proof were pharmacies, not customers.
@@ -7779,13 +8177,7 @@ export async function createMarketingValidationRecord(
         normalizedPharmacy.vendorCodes,
         normalizedPharmacy.displayName,
       )) {
-        const reference = vendorCode
-          ? await resolvePharmacyCodeReference({
-            distributorId: vendorCode.distributorId,
-            normalizedPharmacyCode: vendorCode.normalizedPharmacyCode,
-            supabase,
-          })
-          : null;
+        const reference = vendorCode ? references.get(vendorCode) ?? null : null;
         // Runs BEFORE the status is decided, because since 2026-08-20 it is part of deciding it.
         // Nothing in Phoenix compared these two addresses before: a code whose registered
         // governorate contradicts the GPS fix used to save and validate silently.
@@ -7798,10 +8190,12 @@ export async function createMarketingValidationRecord(
         });
         const linkValidationStatus: MarketingValidationStatus = resolveMarketingValidationRecordStatus({
           isOnBehalf,
+          pharmacyHolds,
           systemStatus: resolveMarketingSystemValidationStatus({
             customerEvidenceStatus,
             governorateVerdict: governorateCheck.verdict,
             pharmacyEvidenceStatus: normalizedPharmacy.evidenceStatus,
+            pharmacyOnRecord: pharmacyRecord.onRecord,
           }),
         });
         // The reference lookup still runs and is still stored truthfully, because an unmatched code
@@ -7821,12 +8215,12 @@ export async function createMarketingValidationRecord(
         // arrive. The rep's own entry is preserved untouched in distributor_pharmacy_code.
         // Only set on a single unambiguous match; otherwise nothing has been proven.
         const linkValidationNotes = [
-          isOnBehalf
-            ? adminValidationNote
-            : buildPendingEvidenceNote({
-              customerEvidenceStatus,
-              pharmacyEvidenceStatus: normalizedPharmacy.evidenceStatus,
-            }),
+          adminValidationNote,
+          buildPendingEvidenceNote({
+            customerEvidenceStatus: isOnBehalf ? "complete" : customerEvidenceStatus,
+            pharmacyEvidenceStatus: normalizedPharmacy.evidenceStatus,
+            pharmacyRecord,
+          }),
           untrackedCodeNote,
           governorateNote,
           // Stated on the row rather than left to be inferred from an empty code column: spend on
@@ -7893,6 +8287,7 @@ export async function createMarketingValidationRecord(
           // from the notes anyway so there is one rule, not one rule and one assumption.
           inferredFromHistory: isInferredFromHistory(link.validationNotes),
           pharmacy,
+          pharmacyRecord,
           secondCodeBackfill: isSecondCodeBackfill(link.validationNotes),
           // Name-based wholesaler suspicion (owner rule, 2026-09-22), name-only, advisory tier.
           suspectedWholesaler: suspectedWholesalerFlag(pharmacy.displayName),
@@ -7935,6 +8330,8 @@ export async function createMarketingValidationRecord(
         actorHrId,
         customerEvidenceStatus: normalizedCustomer.evidenceStatus,
         customerId: customer.id,
+        customerPoint: { latitude: normalizedCustomer.capturedLatitude, longitude: normalizedCustomer.capturedLongitude },
+        isAutomatic: Boolean(proofOnly),
         isOnBehalf,
         supabase,
       });
@@ -7951,7 +8348,6 @@ export async function createMarketingValidationRecord(
       if (!completedRow) continue;
       await refreshLinksAfterPharmacyCompletion({
         actorHrId,
-        isOnBehalf,
         pharmacyRow: completedRow,
         supabase,
       });
@@ -7988,6 +8384,19 @@ export async function createMarketingValidationRecord(
       supabase,
     });
 
+    // The pharmacies of this submission once more, now that the sales master has answered: a code only
+    // the master knows, or a location another part of Phoenix holds for the code, validates the pharmacy
+    // and releases the links waiting for it. Never throws, for the reason above; the hourly pass repeats it.
+    const { validatePharmaciesOnRecordQuietly } = await import("@/lib/marketing-requests/pharmacy-on-record-service");
+    const releasedLinkIds = await validatePharmaciesOnRecordQuietly([...touchedPharmacyIds]);
+    for (const row of rows) {
+      if (releasedLinkIds.has(row.id)) row.validationStatus = "system_validated";
+    }
+    const savedCustomerIds = [...new Set([
+      ...rows.map((row) => String(row.customer.id)),
+      ...completedCustomerUndo.map((entry) => entry.id),
+    ])];
+
     // A newly validated customer or pharmacy changes the evidence and validation columns the
     // sheet shows, so it is worth a refresh even though no request row moved.
     pingMarketingRequestSheet("validation_recorded");
@@ -7997,16 +8406,24 @@ export async function createMarketingValidationRecord(
     const { syncMarketingValidationToDirectOrdersQuietly } = await import(
       "@/lib/marketing-requests/direct-order-venue-sync"
     );
-    await syncMarketingValidationToDirectOrdersQuietly(rows.map((row) => String(row.customer.id)));
+    await syncMarketingValidationToDirectOrdersQuietly(savedCustomerIds);
     // Is this customer on the rep's doctor list? Answered after the reply, for an existing customer too,
     // and it never refuses the save: a failure here waits for the hourly pass, which re-reads everyone.
-    const listCheckCustomerIds = [...new Set(rows.map((row) => String(row.customer.id)))];
     await afterResponse("marketing_list_check", async () => {
       try {
         const { runMarketingListCheck } = await import("@/lib/marketing-requests/crm-list-check");
-        await runMarketingListCheck(listCheckCustomerIds);
+        await runMarketingListCheck(savedCustomerIds);
       } catch (error) {
         console.error("[marketing-list-check] the check after a validation save failed; the hourly pass will cover it", error);
+      }
+      // The desk places a doctor without a photo. Validated in Phoenix CRM, he takes that photo now, so
+      // the approvers of his next request see it (owner, 2026-12-15); the hourly pass covers a failure.
+      if (!isOnBehalf) return;
+      try {
+        const { completeCustomersFromCrmProof } = await import("@/lib/marketing-requests/crm-doctor-completion");
+        await completeCustomersFromCrmProof({ customerIds: savedCustomerIds });
+      } catch (error) {
+        console.error("[marketing-crm-completion] the doctor's Phoenix CRM photo was not copied after a desk save; the hourly pass will cover it", error);
       }
     });
     return rows;

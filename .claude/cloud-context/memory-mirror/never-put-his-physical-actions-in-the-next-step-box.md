@@ -29,8 +29,8 @@ one more draft he has already been given. **The test is not "does this need him"
 act on these words".** Drafting the message is Claude's work and belongs in the PROSE; the sending is
 his and belongs nowhere in the box.
 
-**Why:** ALWAYS PUT SOMETHING IN THE BOX (2026-09-18) says the line must end in words he could send
-as-is. "Send as-is" is the whole test — and a physical act fails it, because sending it changes
+**Why:** quoted words, when there are any, must be words he could send as-is (since 2026-12-15 the box stays
+empty when nothing needs him: [[the-next-step-box-must-not-manufacture-the-next-task]]). "Send as-is" is the whole test — and a physical act fails it, because sending it changes
 nothing. The rule wants a DECISION, an APPROVAL, or an INSTRUCTION Claude can act on.
 
 **How to apply:** when the real bottleneck is his hands, say so in the prose — plainly, with the
@@ -79,8 +79,8 @@ fails the third part even though it passes the first two — because the suggest
 “later”, and he reads ghost text as *do this next*.
 
 **How to apply:** while a gate is pending, keep the blocked action in the PROSE (“the cleanup runs the
-moment it merges”) and put something in the box that is actionable the instant he reads it — a decision
-only he holds, a question already put to him, or the next piece of real work. Offer the gated action
+moment it merges”) and quote words only for a decision only he holds or a question already put to him; with
+neither, the box stays empty. Offer the gated action
 ONCE, in the turn where the gate has actually cleared. Never re-offer it while it is still blocked: the
 second offer is what turns one wasted turn into two.
 

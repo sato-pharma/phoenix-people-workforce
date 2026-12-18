@@ -639,6 +639,7 @@ import {
 import { runKpiOverallIndexTests } from "./kpi-index.test.ts";
 import { runCrmRepsPlansTests } from "./crm-reps-plans.test.ts";
 import { runRepsPlansNoGpsFeedTests } from "./reps-plans-no-gps-feed.test.ts";
+import { runKpisAmNotAskedTests } from "./kpis-am-not-asked.test.ts";
 import { runKpisNoGpsFeedTests } from "./kpis-no-gps-feed.test.ts";
 import { runKpisNewHireTests } from "./kpis-new-hire.test.ts";
 import { runKpisFullRosterTests } from "./kpis-full-roster.test.ts";
@@ -783,7 +784,9 @@ import { runRepDevelopmentNotifyTests } from "./rep-development-notify.test.ts";
 import { runRepDevelopmentSettingsTests } from "./rep-development-settings.test.ts";
 import { runRepDevelopmentPlanGateTests } from "./rep-development-plan-gate.test.ts";
 import { runRepDevelopmentCoachingPolishTests } from "./rep-development-coaching-polish.test.ts";
+import { runRepDevelopmentTrainingManagerActionsTests } from "./rep-development-training-manager-actions.test.ts";
 import { runCoachingOldFormRetiredTests } from "./coaching-old-form-retired.test.ts";
+import { runCoachingReportsPeopleTests } from "./coaching-reports-people.test.ts";
 import { runSalesOthersBucketTests } from "./sales-others-bucket.test.ts";
 import { runSalesRoleMappingTests } from "./sales-role-mapping.test.ts";
 import { runSalesPeriodTests } from "./sales-period.test.ts";
@@ -1013,6 +1016,11 @@ import { runMarketingRequestServiceTests } from "./marketing-request-service.tes
 import { runMarketingValidationDraftTests } from "./marketing-validation-draft.test.ts";
 import { runMarketingValidationSaveGateTests } from "./marketing-validation-save-gate.test.ts";
 import { runMarketingCrmDoctorPickTests } from "./marketing-crm-doctor-pick.test.ts";
+import { runMarketingNearbyPharmaciesTests } from "./marketing-nearby-pharmacies.test.ts";
+import { runMarketingCrmDoctorProofTests } from "./marketing-crm-doctor-proof.test.ts";
+import { runMarketingCrmDoctorCompletionTests } from "./marketing-crm-doctor-completion.test.ts";
+import { runMarketingPharmacyOnRecordTests } from "./marketing-pharmacy-on-record.test.ts";
+import { runDirectOrderVenueOnRecordTests } from "./direct-order-venue-on-record.test.ts";
 import { runMarketingVenueTerritoryTests } from "./marketing-venue-territory.test.ts";
 import { runReportRpcGuardrailTests } from "./report-rpc-guardrails.test.ts";
 import { runMarketingReviewRoutingTests } from "./marketing-review-routing.test.ts";
@@ -1144,6 +1152,7 @@ import { runOutstationDistanceFailureTests } from "./outstation-distance-failure
 import { runOutstationEmployeeLookupStatusTests } from "./outstation-employee-lookup-status.test.ts";
 import { runMedicalRepExpensesTests } from "./medical-rep-expenses.test.ts";
 import { runMedicalRepOtherExpenseTests } from "./medical-rep-other-expense.test.ts";
+import { runMedicalRepNoTicketTests } from "./medical-rep-no-ticket.test.ts";
 import { runAuthSessionTests } from "./auth-session.test.ts";
 import { runAuthSessionBundleTests } from "./auth-session-bundle.test.ts";
 import { runSessionUnavailableKeepsSessionTests } from "./session-unavailable-keeps-session.test.ts";
@@ -1226,6 +1235,8 @@ import { runTurbifyClickDeliveryTests } from "./turbify-click-delivery.test.ts";
 import { runMailboxRobotSweepHookTests } from "./mailbox-robot-sweep-hook.test.ts";
 import { runMailboxOffboardingTableFitsTheScreenTests } from "./mailbox-offboarding-table-fits-the-screen.test.ts";
 import { runExpenseDashboardTripsTableFitsTheScreenTests } from "./expense-dashboard-trips-table-fits-the-screen.test.ts";
+import { runStatCardAmountClearsItsIconTests } from "./stat-card-amount-clears-its-icon.test.ts";
+import { runFingerprintReportDateFitsOneLineTests } from "./fingerprint-report-date-fits-one-line.test.ts";
 import { runDeviceRegisterTests } from "./device-register.test.ts";
 import { runDeviceReservationTests } from "./device-reservation.test.ts";
 import { runDeviceRegisterFitsTheScreenTests } from "./device-register-fits-the-screen.test.ts";
@@ -1248,6 +1259,7 @@ import { runHrOperationsCompanyScopeTests } from "./hr-operations-company-scope.
 import { runHrSeatRouteCoherenceTests } from "./hr-seat-route-coherence.test.ts";
 import { runHrOperationsSpecialistAccessTests } from "./hr-operations-specialist-access.test.ts";
 import { runHrOperationsOverviewTests } from "./hr-operations-overview.test.ts";
+import { runHiringDocsTrackerTests } from "./hiring-docs-tracker.test.ts";
 import { runHiringJoinersTests } from "./hiring-joiners.test.ts";
 import { runHiringLeaversTests } from "./hiring-leavers.test.ts";
 import { runEmployeeRecordGapsTests } from "./employee-record-gaps.test.ts";
@@ -1471,6 +1483,7 @@ import { runResignationInboxActionsTests } from "./resignation-inbox-actions.tes
 import { runApprovalHistoryFinalStateTests } from "./approval-history-final-state.test.ts";
 import { runApprovePlansPageSpeedTests } from "./approve-plans-page-speed.test.ts";
 import { runAiOneDoorTests } from "./ai-one-door.test.ts";
+import { runAiEvalsSuiteTests } from "./ai-evals-suite.test.ts";
 import { runApprovalsOneDoorTests } from "./approvals-one-door.test.ts";
 import { runApprovalsOneInterfaceTests } from "./approvals-one-interface.test.ts";
 import { runPhoenixPerformanceAccelerationTests } from "./phoenix-performance-acceleration.test.ts";
@@ -1503,6 +1516,7 @@ import { runHiringPackTests } from "./hiring-pack.test.ts";
 import { runHiringPackFormsDriveTests } from "./hiring-pack-forms-drive.test.ts";
 import { runHiringPackSalaryLetterTests } from "./hiring-pack-salary-letter.test.ts";
 import { runHiringPackSalaryLetterArTests } from "./hiring-pack-salary-letter-ar.test.ts";
+import { runHiringPackPaperSignerTests } from "./hiring-pack-paper-signer.test.ts";
 import { runHiringPackPrintOptionsTests } from "./hiring-pack-print-options.test.ts";
 import { runHrFormsClearanceTests } from "./hr-forms-clearance.test.ts";
 import { runHrFormsContractArchiveTests } from "./hr-forms-contract-archive.test.ts";
@@ -2274,6 +2288,7 @@ import { runPhoenixCrmPlanPendingVacationTests } from "./phoenix-crm-plan-pendin
 import { runPhoenixCrmTapToRetryTests } from "./phoenix-crm-tap-to-retry.test.ts";
 import { runPhoenixCrmWakeRefreshTests } from "./phoenix-crm-wake-refresh.test.ts";
 import { runRouteNavigationStallRetryTests } from "./route-navigation-stall-retry.test.ts";
+import { runRepeatedRequestBurstTests } from "./repeated-request-burst.test.ts";
 import { runPhoenixCrmFirstReadTests } from "./phoenix-crm-first-read.test.ts";
 import { runPhoenixCrmSplitModulesTests } from "./phoenix-crm-split-modules.test.ts";
 import { runPhoenixCrmFocusListTests } from "./phoenix-crm-focus-list.test.ts";
@@ -2340,6 +2355,7 @@ import { runPhoenixCrmCameraItemsTests } from "./phoenix-crm-camera-items.test.t
 import { runPhoenixCrmLineLookalikesTests } from "./phoenix-crm-line-lookalikes.test.ts";
 import { runPhoenixCrmApprovedPlaceWordsTests } from "./phoenix-crm-approved-place-words.test.ts";
 import { runPhoenixCrmLineTwinsTests } from "./phoenix-crm-line-twins.test.ts";
+import { runPhoenixCrmLineTwinArrivalTests } from "./phoenix-crm-line-twins-arrivals.test.ts";
 import { runPhoenixCrmPlanDeadlineTests } from "./phoenix-crm-plan-deadline.test.ts";
 import { runPhoenixCrmPlanWeeklyOnlyTests } from "./phoenix-crm-plan-weekly-only.test.ts";
 import { runPhoenixCrmPlanCapOnSendTests } from "./phoenix-crm-plan-cap-on-send.test.ts";
@@ -2412,6 +2428,8 @@ import { runPhoenixCrmBlindPayloadTests } from "./phoenix-crm-blind-payloads.tes
 import { runPhoenixCrmVisitReportTests } from "./phoenix-crm-visit-report.test.ts";
 import { runPhoenixCrmFarVisitWeekTests } from "./phoenix-crm-far-visit-week.test.ts";
 import { runPhoenixCrmCustomerPotentialTests } from "./phoenix-crm-customer-potential.test.ts";
+import { runPhoenixCrmPotentialSalesTests } from "./phoenix-crm-potential-sales.test.ts";
+import { runDistributorShopLocationTests } from "./distributor-shop-location.test.ts";
 import { runPhoenixCrmVisitDetailEditTests } from "./phoenix-crm-visit-detail-edit.test.ts";
 import { runPhoenixCrmVisitRecordingTests } from "./phoenix-crm-visit-recording.test.ts";
 import { runPhoenixCrmVenueCapsTests } from "./phoenix-crm-venue-caps.test.ts";
@@ -2421,6 +2439,8 @@ import { runPhoenixCrmDoubleVisitRequestsTests } from "./phoenix-crm-double-visi
 import { runPhoenixCrmMyMapTests } from "./phoenix-crm-my-map.test.ts";
 import { runOpenMapEngineTests } from "./open-map-engine.test.ts";
 import { runH3HexagonsTests } from "./h3-hexagons.test.ts";
+import { runTerritoryHiringMapTests } from "./territory-hiring-map.test.ts";
+import { runEgyptLiveTests } from "./egypt-live.test.ts";
 import { runPhoenixCrmVisitProductManagerTests } from "./phoenix-crm-visit-product-manager.test.ts";
 import { runPhoenixCrmVisitCompanyTests } from "./phoenix-crm-visit-company.test.ts";
 import { runPhoenixCrmVisitAnyCompanionsTests } from "./phoenix-crm-visit-any-companions.test.ts";
@@ -2874,6 +2894,8 @@ import { runOrganogramSeatCvNoticeTests } from "./organogram-seat-cv-notice.test
 import { runEmployeeCvActionGateTests } from "./employee-cv-action-gate.test.ts";
 import { runEmployeeCvCarryFromRecruitmentTests } from "./employee-cv-carry-from-recruitment.test.ts";
 import { runEmployeeDirectoryCvFilterTests } from "./employee-directory-cv-filter.test.ts";
+import { runAdminFilterFieldsLineUpTests } from "./admin-filter-fields-line-up.test.ts";
+import { runAdminPageHeroInkOnWhiteTests } from "./admin-page-hero-ink-on-white.test.ts";
 import { runEmployeeCvBulkMatchTests } from "./employee-cv-bulk-match.test.ts";
 import { runEmployeeLineIsReadFromTheLinkTests } from "./employee-line-is-read-from-the-link.test.ts";
 import { runSeatHireCandidatePickerTests } from "./seat-hire-candidate-picker.test.ts";
@@ -3024,6 +3046,7 @@ import { runMobilePushLinkTests } from "./mobile-push-link.test.ts";
 import { runMobileModuleDirectoryTests } from "./mobile-module-directory.test.ts";
 import { runNativeTokenBridgeTests } from "./native-token-bridge.test.ts";
 import { runNativeWebHandoffTests } from "./native-web-handoff.test.ts";
+import { runForcedDarkOptOutTests } from "./forced-dark-opt-out.test.ts";
 import { runMobileVersionNamesTests } from "./mobile-version-names.test.ts";
 import { runMobileCrmVoiceCommentTests } from "./mobile-crm-voice-comment.test.ts";
 import { runMobileCrmVisitPharmacyFeedbackTests } from "./mobile-crm-visit-pharmacy-feedback.test.ts";
@@ -3071,6 +3094,7 @@ import { runMilestoneCardTests } from "./milestone-card.test.ts";
 import { runMilestoneEnhancementsTests, runMilestonePrintHistoryAndPagingTests } from "./milestone-enhancements.test.ts";
 import { runMilestoneGroupCardTests } from "./milestone-group-card.test.ts";
 import { runFitsTheScreenRatchetTests } from "./fits-the-screen-ratchet.test.ts";
+import { runFilterRowsFitThePhoneTests } from "./filter-rows-fit-the-phone.test.ts";
 import { runCodeLabelTests } from "./code-label.test.ts";
 import { runPrivateCalendarSaidOnceTests } from "./private-calendar-said-once.test.ts";
 import { runAttendanceDayReasonSaidOnceTests } from "./attendance-day-reason-said-once.test.ts";
@@ -3126,6 +3150,7 @@ import { runNeedsYouCeoSingleProducerTests } from "./needs-you-ceo-single-produc
 import { runNeedsYouSourceSchedulingTests } from "./needs-you-source-scheduling.test.ts";
 import { runUnpublishedClosingsTests } from "./unpublished-closings.test.ts";
 import { runPayrollAwaitingPublishTests } from "./payroll-awaiting-publish.test.ts";
+import { runNeedsYouReadsSideBySideTests } from "./needs-you-reads-side-by-side.test.ts";
 import { runSeniorDistrictManagerTitleTests } from "./senior-district-manager-title.test.ts";
 import { runHiringDocumentsExportWorkbookTests } from "./hiring-documents-export-workbook.test.ts";
 import { runSeniorMedicalRepresentativeTitleTests } from "./senior-medical-representative-title.test.ts";
@@ -3136,6 +3161,7 @@ import { runUrgentDeployTests } from "./urgent-deploy.test.ts";
 import { runOutageStandbyTests } from "./outage-standby.test.ts";
 import { runFallbackImageDeployTests } from "./fallback-image-deploy.test.ts";
 import { runDockerfileReproducibleTests } from "./dockerfile-reproducible.test.ts";
+import { runCarryReleaseFilesTests } from "./carry-release-files.test.ts";
 import { runEmergencyHostTests } from "./emergency-host.test.ts";
 import { runRollupBuildVerdictTests } from "./rollup-build-verdict.test.ts";
 import { runRailwayDeployConfigTests } from "./railway-deploy-config.test.ts";
@@ -3161,6 +3187,7 @@ import { runPrivateCalendarDoubleVisitDaysTests } from "./private-calendar-doubl
 import { runDoubleVisitReseatedAccountOverrideTests } from "./double-visit-reseated-account-override.test.ts";
 import { runPrivateCalendarPlanSourceTests } from "./private-calendar-plan-source.test.ts";
 import { runPrivateCalendarOutstationTripsTests } from "./private-calendar-outstation-trips.test.ts";
+import { runPrivateCalendarAttendanceExceptionsTests } from "./private-calendar-attendance-exceptions.test.ts";
 import { runPrivateCalendarInterviewsTests } from "./private-calendar-interviews.test.ts";
 import { runPrivateCalendarDayRecordsTests } from "./private-calendar-day-records.test.ts";
 import { runPrivateCalendarsAdminAnyEmployeeTests } from "./private-calendars-admin-any-employee.test.ts";
@@ -3181,6 +3208,8 @@ import { runPrivateCalendarReadsStartTogetherTests } from "./private-calendar-re
 import { runPhoenixCrmOffplanDayTests } from "./phoenix-crm-offplan-day.test.ts";
 import { runPhoenixCrmWaitingStepTests } from "./phoenix-crm-waiting-step.test.ts";
 import { runPhoenixCrmBulkDropTests } from "./phoenix-crm-bulk-drop.test.ts";
+import { runPhoenixCrmDropClearsFuturePlanDaysTests } from "./phoenix-crm-drop-clears-future-plan-days.test.ts";
+import { runPhoenixCrmMoveClearsOldSeatPlanDaysTests } from "./phoenix-crm-move-clears-old-seat-plan-days.test.ts";
 import { runPhoenixCrmBulkRespondTests } from "./phoenix-crm-bulk-respond.test.ts";
 import { runPhoenixCrmReturnForCommentTests } from "./phoenix-crm-return-for-comment.test.ts";
 import { runPhoenixCrmTeamReadinessTests } from "./phoenix-crm-team-readiness.test.ts";
@@ -3209,6 +3238,7 @@ import { runProductionPlanningRetireMaterialTests } from "./production-planning-
 import { runProductionPlanningFourToolsTests } from "./production-planning-four-tools.test.ts";
 import { runProductionPlanningLossAndMeasuredTests } from "./production-planning-loss-and-measured.test.ts";
 import { runProductionPlanningCompositionEditorTests } from "./production-planning-composition-editor.test.ts";
+import { runFitHarnessProbeViewportTests } from "./fit-harness-probe-viewport.test.ts";
 import { runProductionPlanningFitFixtureTests } from "./production-planning-fit-fixture.test.ts";
 import { runProductionPlanningPremiumDepthTests } from "./production-planning-premium-depth.test.ts";
 import { runProductionPlanningCostCoverageTests } from "./production-planning-cost-coverage.test.ts";
@@ -3218,6 +3248,7 @@ import { runDeleteGuardStandDownTests } from "./delete-guard-stand-down.test.ts"
 import { runSquareEdgeUnshelledRoutesTests } from "./square-edge-unshelled-routes.test.ts";
 import { runNextStepGuardDecisionsTests } from "./next-step-guard-decisions.test.ts";
 import { runRiskyAllowGuardPinTests } from "./risky-allow-guard-pin.test.ts";
+import { runSessionRecallCloudTests } from "./session-recall-cloud.test.ts";
 import { runMemoryGuardPinTests } from "./memory-guard-pin.test.ts";
 import { runDevServerReaperPinTests } from "./dev-server-reaper-pin.test.ts";
 import { runWeeklyReviewReadonlyPinTests } from "./weekly-review-readonly-pin.test.ts";
@@ -3250,6 +3281,7 @@ import { runClosingRepRankingTests } from "./closing-rep-ranking.test.ts";
 import { runClosingRowsSheetTests } from "./closing-rows-sheet.test.ts";
 import { runPhoenixCrmAddPharmacyMatchesByResolvedIdTests } from "./phoenix-crm-add-pharmacy-matches-by-resolved-id.test.ts";
 import { runDomTranslateGuardTests } from "./dom-translate-guard.test.ts";
+import { runPageFileRetryTests } from "./page-file-retry.test.ts";
 import { runServerFreezeGuardsTests } from "./server-freeze-guards.test.ts";
 import { runSharedReadCacheTests } from "./shared-read-cache.test.ts";
 import { runReferenceListCacheTests } from "./reference-list-cache.test.ts";
@@ -3476,8 +3508,33 @@ import { runOutstationBackupRouteTests } from "./outstation-backup-route.test.ts
 import { runVisitOrderTests } from "./visit-order.test.ts";
 import { runLangfuseTracesTests } from "./langfuse-traces.test.ts";
 import { runEgyptDistrictsTests } from "./egypt-districts.test.ts";
+import { runPublicTurnstileTests } from "./public-turnstile.test.ts";
+import { runCalcomSelfBookingTests } from "./calcom-self-booking.test.ts";
+import { runTrustedTimestampTests } from "./trusted-timestamp.test.ts";
+import { runOpenBadgesTests } from "./open-badges.test.ts";
+import { runTrainingBadgesTests } from "./training-badges.test.ts";
+import { runClosingDetailsBrowserFilterTests } from "./closing-details-browser-filter.test.ts";
 import { runCvMeaningSearchTests } from "./cv-meaning-search.test.ts";
 import { runProductAnalyticsPosthogTests } from "./product-analytics-posthog.test.ts";
+import { runDevQualityToolsTests } from "./dev-quality-tools.test.ts";
+import { runHouseAccentContrastTests } from "./house-accent-contrast.test.ts";
+import { runArabicFoldTests } from "./arabic-fold.test.ts";
+import { runOptionSearchTests } from "./option-search.test.ts";
+import { runTelegramMiniAppTests } from "./telegram-mini-app.test.ts";
+import { runRecruitmentIndexnowTests } from "./recruitment-indexnow.test.ts";
+import { runCvDoclingTests } from "./cv-docling.test.ts";
+import { runSearchConsoleIndexWatchTests } from "./search-console-index-watch.test.ts";
+import { runFiveFreeIntegrationsTests } from "./five-free-integrations.test.ts";
+import { runPhotonGeocoderTests } from "./photon-geocoder.test.ts";
+import { runMapArabicTextTests } from "./map-arabic-text.test.ts";
+import { runAiModerationAndSecondReaderTests } from "./ai-moderation-and-second-reader.test.ts";
+import { runIndexAdviceAndPgauditTests } from "./index-advice-and-pgaudit.test.ts";
+import { runApiConnectionsKeepNoSavedQueriesTests } from "./api-connections-keep-no-saved-queries.test.ts";
+import { runFewerEmployeesReadsTests } from "./fewer-employees-reads.test.ts";
+import { runTabRowsFitThePhoneTests } from "./tab-rows-fit-the-phone.test.ts";
+import { runCrmRosterAgeLimitTests } from "./crm-roster-age-limit.test.ts";
+import { runPhoenixRecordTests } from "./phoenix-record.test.ts";
+import { runClosingFilmTests } from "./closing-film.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -3569,6 +3626,14 @@ const failedTests: string[] = [];
  */
 const writeWatchMarker = shardSpec ? process.stdout.write.bind(process.stdout) : null;
 
+/**
+ * The real `fetch`, put back after every test. One test that leaves its stand-in behind breaks whichever later
+ * test in the same shard makes a real request, and WHICH test that is moves every time a test is added: the sidebar
+ * badge test's stand-in failed the trusted-timestamp test twice on a pull request that had touched neither
+ * (15 Dec 2026).
+ */
+const suiteFetch = globalThis.fetch;
+
 async function runTest(name: string, execute: () => void | Promise<void>) {
   seenCount += 1;
   const mine = dealShard(execute.name) === shardIndex - 1;
@@ -3597,6 +3662,10 @@ async function runTest(name: string, execute: () => void | Promise<void>) {
     console.error(error);
   } finally {
     writeWatchMarker?.(`PHX_TEST_END ${watchId}\n`);
+    if (globalThis.fetch !== suiteFetch) {
+      globalThis.fetch = suiteFetch;
+      console.log(`NOTE ${execute.name} left its stand-in fetch behind; the real one is back.`);
+    }
   }
 }
 
@@ -4901,6 +4970,11 @@ await runTest(
   runKpisNoGpsFeedTests,
 );
 await runTest(
+  "kpis AM not asked (a rep contracted for afternoons only reads Not asked for the morning, never 0%: his days and "
+  + "his AM visits leave the team's AM figure together, every other measure scores him, and so on every board)",
+  runKpisAmNotAskedTests,
+);
+await runTest(
   "kpis new hire (a rep hired inside the window is measured over her own employed days; under a third of "
   + "them reads Just started, carries no flag, band, floor or overall, and leaves the team totals, podiums "
   + "and manager averages; the footer prints human dates and says what Overall blends)",
@@ -5140,6 +5214,8 @@ await runTest("Rep Development reminders: a Medical Rep is told nothing while it
 await runTest("Rep Development settings: the overdue days, the reminder switches and the two KPI measures are kept only when they fit, a rep is overdue by the days set and never by guess, and only the Training Manager and the Super Admin reach the tab", runRepDevelopmentSettingsTests);
 await runTest("Rep Development plan gate: a District Manager owes a Field Coaching Report for every day a rep confirmed with him and a picked reason for every planned day the rep did not, from 2 Jan 2027, and cannot send next week's plan until they are done; the rep, the Training Manager and the second line acknowledge in that order", runRepDevelopmentPlanGateTests);
 await runTest("Rep Development Field Coaching Report polish: it cannot be shared until every skill is rated or N/O, a low score explained and the plan written; it follows up the last visit's actions; Phoenix CRM suggests the calls, specialties and next visit; the Training Manager's board counts planned, shared and owed days per District Manager; the paper prints in the house identity; each working morning a District Manager who owes a report is told which, on the bell and Telegram, never email", runRepDevelopmentCoachingPolishTests);
+await runTest("Rep Development: the Training Manager writes an action for the next visit under each skill from the share until the Training Manager acknowledges, never on product and medical knowledge; the rep and the District Manager read it, the next report shows it again, and nobody else may write it", runRepDevelopmentTrainingManagerActionsTests);
+await runTest("the field coaching list opens on the reps who work here now (15 Dec 2026): a leaver is marked and one choice away, the filters offer only people with a report, Red Zone brings both stored red zones, the export follows the list on screen, and an archived sheet with no name never shows its area as a person", runCoachingReportsPeopleTests);
 await runTest("the old coaching form takes no new reports — create and import refuse with 410, acknowledging an old report still works", runCoachingOldFormRetiredTests);
 await runTest("rls gap closure", runRlsGapClosureTests);
 await runTest("sales others bucket", runSalesOthersBucketTests);
@@ -5602,6 +5678,34 @@ await runTest(
   "marketing customer validation picks the doctor from a rep's CRM list (area first, by hand; a typed doctor is flagged on every approval step; the GPS area is never replaced)",
   runMarketingCrmDoctorPickTests,
 );
+await runTest(
+  "marketing customer validation: the doctor list says who is validated and who is not, and the pharmacies within 2,000 m of a validated doctor are suggested (validated first, then nearest; one shop once; a tap fills the form and saves nothing; read inside the viewer's reach only)",
+  runMarketingNearbyPharmaciesTests,
+);
+await runTest(
+  "a doctor a rep validated in Phoenix CRM needs no second photo in Customer Validation, and the approver sees that validation",
+  runMarketingCrmDoctorProofTests,
+);
+await runTest(
+  "a customer takes his doctor's Phoenix CRM location and photo by himself, the desk's verdict stands, and nothing a person held or rejected is touched",
+  runMarketingCrmDoctorCompletionTests,
+);
+await runTest(
+  "a face on a page costs no manager read for a seat that sees the whole company, a narrower seat is still checked and refused, and thirty requests at once read the CRM planner roster once, and a test account's login check reads the employee it mirrors once and loses no check",
+  runFewerEmployeesReadsTests,
+);
+await runTest(
+  "in an outage the Phoenix CRM manager lists stop at fifteen minutes, on Next's real cache, and after a quiet spell they are read again",
+  runCrmRosterAgeLimitTests,
+);
+await runTest(
+  "a pharmacy with a location and a recognised Ibn Sina or POS code is validated without a photo, and the requester sees the signboard",
+  runMarketingPharmacyOnRecordTests,
+);
+await runTest(
+  "a customer validated anywhere in Phoenix is validated in direct orders, and a pharmacy with a recognised Ibn Sina or POS code and a location needs no photo",
+  runDirectOrderVenueOnRecordTests,
+);
 await runTest("marketing ROI live lifecycle stages (rejected never counts as committed)", runMarketingRoiLiveStagesTests);
 await runTest("marketing ROI tracker + coverage report audit (2026-10-09): attributed data, shared-sale dedupe, units, access", runMarketingRoiCoverageAuditTests);
 await runTest("marketing ROI confidence score (measurement trust, not performance)", runMarketingRoiConfidenceTests);
@@ -5757,6 +5861,7 @@ await runTest("outstation submit refusals: the odometer count survives a reload,
 await runTest("outstation employee-lookup status (isActive cosmetic field)", runOutstationEmployeeLookupStatusTests);
 await runTest("medical rep expenses", runMedicalRepExpensesTests);
 await runTest("medical rep other expense", runMedicalRepOtherExpenseTests);
+await runTest("a medical rep's No-ticket trip is paid the district manager's fixed train fare, set by the server from the place he chose, and the typed amounts are dropped", runMedicalRepNoTicketTests);
 await runTest("employee portal sales scope", runEmployeePortalSalesScopeTests);
 await runTest("workspace dashboard hides sales panels from non-selling roles", runWorkspaceSalesPanelsScopeTests);
 await runTest("employee portal navigation", runEmployeePortalNavigationTests);
@@ -5814,6 +5919,11 @@ await runTest(
   + "hire date winning; a save must carry every field; papers progress skips exit documents; the read "
   + "carries no money, and both routes assert before they touch anything)",
   runHiringJoinersTests,
+);
+await runTest(
+  "Hiring Docs Tracker (one row per person sent an offer, matched by name and never email; a file HR has not "
+  + "ticked is not in; papers wanted only if they have one never count; status only, no pay and no file)",
+  runHiringDocsTrackerTests,
 );
 await runTest(
   "the Leavers tab and the left word: who has left, what they owe, the scan queue stays current staff, and flagging closes and decides nothing",
@@ -6070,6 +6180,17 @@ await runTest(
   + "wrapper put main at 1157px against 1096 at a 1280px viewport; twelve columns merged into "
   + "seven table-fixed ones that fit the 679px box a 768px viewport leaves, and values wrap)",
   runExpenseDashboardTripsTableFitsTheScreenTests,
+);
+await runTest(
+  "summary tile figure clears its icon (on the Expense Center at 375px the icon square covered the "
+  + "end of \"EGP 345,357\"; the figure takes its own line until the tile itself is wide enough for "
+  + "a seven-digit amount, the gap and the icon, never smaller type and never an ellipsis)",
+  runStatCardAmountClearsItsIconTests,
+);
+await runTest(
+  "fingerprint report date fits one line and its table never scrolls sideways (a date needs 106px and had 97px; "
+  + "ten columns need 1,000px and had 874px at a 1024px screen, so below 68rem each row is a six-column grid)",
+  runFingerprintReportDateFitsOneLineTests,
 );
 await runTest(
   "company device register (a device signed out to somebody who has LEFT is the flag the register "
@@ -6462,6 +6583,7 @@ await runTest("Other Approvals offers Approve, Reject and Mark Under Review from
 await runTest("approval history shows the request's FINAL outcome, every product, names only and readable formats", runApprovalHistoryFinalStateTests);
 await runTest("the approve-plans page reads only the plan module, own plan headers and one role batch (6-13 s on production)", runApprovePlansPageSpeedTests);
 await runTest("every AI call goes through the one door that reaches OpenAI and both Anthropic accounts", runAiOneDoorTests);
+await runTest("the AI evals (evals/, run on demand by node scripts/ai-evals.mjs, never in CI): the promptfoo config parses, its one provider is Phoenix's own door — the support bot's real request and parse, the real CV read — never a promptfoo openai:/anthropic: provider or a model-graded check, every case has deterministic checks, the fixtures are made up, and the eval gets the AI keys but no database address or key", runAiEvalsSuiteTests);
 await runTest("every approval notice goes through the one approvals door, tagged in metadata only (REC-032)", runApprovalsOneDoorTests);
 await runTest("every approval decision wears the one approvals interface — same look and words on every screen (REC-032)", runApprovalsOneInterfaceTests);
 await runTest("signed-out pages go straight to sign-in, the exclusion function reads base tables, and independent page reads run together (performance brief, 2026-10-23)", runPhoenixPerformanceAccelerationTests);
@@ -6476,6 +6598,7 @@ await runTest("hiring document status notes (an omitted notes key must not blank
 await runTest("hiring pack (Form 1 coordinate map, back-page إقرار, تفقيط agreement)", runHiringPackTests);
 await runTest("hiring pack forms drive (every paper in one folder, a leaving paper lists leavers only, the number never lands on an official form, a typed-in paper cannot set a company value)", runHiringPackFormsDriveTests);
 await runTest("hiring pack HR letter (states the BASE salary on record, never the basic, net or gross; wears the certificate of experience's design with three blank signing boxes; a missing salary is a blank, never zero; a leaver gets the past tense)", runHiringPackSalaryLetterTests);
+await runTest("hiring pack signer and HR letter choices (the HR Manager or the CEO typed into the company row only, never on a paper that names its own signatory; the HR letter addressed to a named party, and without salary prints no figure; no answer prints the paper as before)", runHiringPackPaperSignerTests);
 await runTest("hiring pack HR letter, Arabic (states the BASE salary, wears the certificate of experience's design with two blank signing boxes and no seal, the copies sentence follows the count chosen at print time, fills exactly one page, تفقيط words fenced in فقط لا غير, a leaver gets the past tense)", runHiringPackSalaryLetterArTests);
 await runTest("hiring pack print prompt (every HR form asks how many copies and which company address before it prints; the choice reaches the paper; the Authority forms never take the address)", runHiringPackPrintOptionsTests);
 await runTest("hiring pack field layer (a dragged default keeps its kind, an added field prints on top, a literal cannot shadow a value)", runHiringPackFieldLayoutTests);
@@ -8721,8 +8844,18 @@ await runTest(
 );
 
 await runTest(
-  "PHOENIX CRM: a validated PM customer's potential and his pharmacies (owner, 13 Dec 2026) — prescriptions a month per product of the line, a whole number from 0 to 9,999, an empty box left for later and a saved one never written again by the rep; at least two and up to four pharmacies within 1,500 m of a clinic, and no potential saved by the rep before the second is linked; a Sato code is read in its DOP shape and never made; the board is read by the System Administrator, SFE, the Training and Marketing Managers (every line), the product people (their line) and the sales managers (their team), never the CEO, a rep or a test persona; it counts the customers with nothing filled, and one pharmacy adds up every linked customer's potential; the pages, the export and the section hold their gates, and the screens never say why the figures are asked",
+  "PHOENIX CRM: a validated PM customer's potential and his pharmacies (owner, 13 Dec 2026) — prescriptions a month per product of the line, a whole number from 0 to 9,999, an empty box left for later and a saved one never written again by the rep; at least two and up to four pharmacies within 1,500 m of a clinic, and no potential saved by the rep before the second is linked; a Sato code is read in the shape the direct-order desk gives it, DOP or PHX, and never made; the board is read by the System Administrator, SFE, the Training and Marketing Managers (every line), the product people (their line) and the sales managers (their team), never the CEO, a rep or a test persona; it counts the customers with nothing filled, and one pharmacy adds up every linked customer's potential; the pages, the export and the section hold their gates, and the screens never say why the figures are asked",
   runPhoenixCrmCustomerPotentialTests,
+);
+
+await runTest(
+  "PHOENIX CRM: Potential vs sales (owner, 17 Dec 2026) — a customer's prescriptions a month of a product are its target in boxes, against what his linked pharmacies bought in the published closing; a shared pharmacy is split by prescriptions and a shared code is one shop; EP-PHS counts only with its brick and El Qema never; a pharmacy with no code is never 'did not buy' and an unpublished month has no figure; the contribution is the share of the rep's seat sales in its own areas, none when the seat sold nothing; in CNS a switch (off by default: the pharmacy's own invoiced rows) adds its share of its area's Office of that product, by its own sales of it, on this page only, and the Office is not read while it is off; reps read their own customers, the board's readers their scope, a test persona nothing",
+  runPhoenixCrmPotentialSalesTests,
+);
+
+await runTest(
+  "PHOENIX CRM: a pharmacy of the Ibn Sina or Pharma Overseas sheets is placed from its own sheet address and offered on Customer potential (owner, 17 Dec 2026) — asked of Google once and inside the month's free allowance, taken only when the place bears its name, read again before 30 days, never where a person already recorded it, and linked with its codes and never with Google's point",
+  runDistributorShopLocationTests,
 );
 
 await runTest(
@@ -8761,13 +8894,23 @@ await runTest(
 );
 
 await runTest(
-  "THE ONE MAP ENGINE (owner, 14 Dec 2026: \"MapLibre with OpenFreeMap. Free, unlimited map tiles that cut the Google Maps bill\"). An icon path is boxed the way Google anchors a symbol; all nine interactive map screens draw through loadOpenMap() and none loads Google's map script or needs a browser key; the streets are OpenFreeMap's with the OpenStreetMap credit kept and both page policies allow the host; MapLibre's controls are square; maplibre-gl is an exact 5.x",
+  "THE ONE MAP ENGINE (owner, 14 Dec 2026: \"MapLibre with OpenFreeMap. Free, unlimited map tiles that cut the Google Maps bill\"). An icon path is boxed the way Google anchors a symbol; every interactive map screen but Territory Management draws through loadOpenMap() and none loads Google's map script or needs a browser key; Territory Management and the hiring map alone draw on Google through the territory engine, which falls back to the free map; the streets are OpenFreeMap's with the OpenStreetMap credit kept and both page policies allow the host; MapLibre's controls are square; maplibre-gl is an exact 5.x",
   runOpenMapEngineTests,
 );
 
 await runTest(
-  "H3 HEXAGONS (owner, 15 Dec 2026: \"H3 hexagons\", on both screens). The Expense heatmap sums spend and trips per hexagon and keeps approved and pending apart; Territory Management's hexagons carry AM, PM and Pharmacies as three counts with no total in the shape, the popup or the colour scale, count a customer once per hexagon and list, keep the empty hexagons and drop no customer; the route asserts territory:read and refuses a portal-shell caller; the reader counts the real world only through My map's own rules; the engine draws every hexagon from one source; hexagons start off and the heatmap on Dots; h3-js is never imported statically and is pinned exactly",
+  "H3 HEXAGONS (owner, 15 Dec 2026: \"H3 hexagons\", on both screens). The Expense heatmap sums spend and trips per hexagon and keeps approved and pending apart; Territory Management's hexagons carry AM, PM and Pharmacies as three counts with no total in the shape, the popup or the colour scale, count a customer once per hexagon and list, keep the empty hexagons and drop no customer; the route asserts territory:read and refuses a portal-shell caller; the reader counts the real world only through My map's own rules; the engine draws every hexagon from one source; the Kontur population and the pharmacies on the Overture open map ride beside the three lists, each its own colour and popup line, never added to them, credited, and read in one call from a table no browser role can read; hexagons start off and the heatmap on Dots; h3-js is never imported statically and is pinned exactly",
   runH3HexagonsTests,
+);
+
+await runTest(
+  "TERRITORY MANAGEMENT FOR TALENT ACQUISITION (owner, 17 Dec 2026: \"make the territory management use google maps and add it to the talent acquisition\", answered \"Both\"). The hiring map places the Vacancies Report's own empty seats by their seat-model area at the median of its pinned bricks, counts a seat once, keeps an offer-out seat empty, counts a seat with no area in words and never draws an unpinned area at a guess; the Talent Acquisition seat reads the territory map company-wide from her sidebar and cannot move a pin or publish a link; Egypt Live is fenced off her, data routes included; the route asks both keys and is declared, and her page draws the panel only for a seat holding both",
+  runTerritoryHiringMapTests,
+);
+
+await runTest(
+  "EGYPT LIVE (owner, 16 Dec 2026: \"build Egypt Live in 3D with deck.gl\"). Territory Management's audience only, never a Medical Rep; an area's value is the published closing through Sales vs Target's own order and an unpublished month appears nowhere; a day's visits are cut by Field Activity's scope first, stand at the customer's confirmed place, name no phone position, accuracy, distance or flag, and count AM, PM and Pharmacies apart; what has no place is said in words, never drawn at a guess; a failed read is an error, never an empty Egypt; deck.gl has one door and is never imported statically",
+  runEgyptLiveTests,
 );
 
 await runTest(
@@ -8818,6 +8961,11 @@ await runTest(
 await runTest(
   "A page navigation that died offers a retry (owner, 2026-10-23: \"add the same retry when a CRM page navigation dies\" — the bigger half of the same measurement, since most of the 1,161 network-failure rows were the router's own page fetch, which no screen catches because nothing had rendered, and 905 fired with the tab in the FOREGROUND: the rep tapped and the tap did nothing, because the provider showed its progress bar, waited out nine seconds and took the bar away again. The notice shares that one deadline, the page arriving clears it with nothing pressed, a transition the provider only GUESSED at from a capture-phase click never grows it, and Try again is a full document load of the href that was wanted — never another push through the router that just failed)",
   runRouteNavigationStallRetryTests,
+);
+
+await runTest(
+  "Our own screens never flood the database with one question (16 Dec 2026: one phone sent 53 builds of the Phoenix CRM page in 0.4 s, seventeen Team tab decisions re-read it seventeen times, and ten closing filters re-read the month ten times; each froze everyone else for up to 15 s and three saves failed) — a page already on its way is not asked for twice, identical builds at one moment are one, a run of decisions is one re-read, and only the Details screen shares the month's raw rows",
+  runRepeatedRequestBurstTests,
 );
 
 await runTest(
@@ -9162,6 +9310,11 @@ await runTest(
 await runTest(
   "Phoenix CRM shares one doctor's validation across the three lines (owner, 2026-11-12: \"if it is one place in the three or one customer, then and it is validated, make in the three lines validation\", only from a Phoenix validation, and \"Both\"): one doctor is the same list, the same area, another line and the same name of three words or more with no speciality against it — never two words, another area, the same line or a pharmacy; a waiting row takes the validated line's places (best point first, never two within 150 m, at most five) unless his own validation or a drop waits, a clinic doctor lacks his three names, two validated doctors of the name sit on one line, two different doctors match or he is on his list twice, and a copy never breeds a copy; validated twins whose photo or pin points agree move onto the best one, a chosen point is never moved and 400 m apart is two clinics; the migration copies under the seat's lock with no photo and the system as actor, a copy follows its source, and no copy ever reaches Place checks or the two match boards",
   runPhoenixCrmLineTwinsTests,
+);
+
+await runTest(
+  "Phoenix CRM shares a validation across the three lines whichever side comes second (owner, 2026-12-17: \"FIX THE FAULT\" — 21 doctors were missed): a customer loaded from a sheet, brought back, moved, renamed or freed by a withdrawn drop takes the validation his twin already had, he alone and with no place moved; an approved add shares the customer it validates; a sheet is one read of its area; a removed source's copies are offered to the third line; and a customer sent back with a rejected building still waits for the Super Admin",
+  runPhoenixCrmLineTwinArrivalTests,
 );
 
 await runTest(
@@ -11176,6 +11329,16 @@ await runTest(
 );
 
 await runTest(
+  "two admin screens keep their filters and table head in line (Employee Records: head cells padded like the body so ORGANIZATION is never split, ten filters five to a row, one icon in a select; HR Calendar: the search box has a heading like its neighbours and its icon sits in the middle of it)",
+  runAdminFilterFieldsLineUpTests,
+);
+
+await runTest(
+  "every admin page header can be read (no near-white text and no see-through white in an AdminPageHero slot on its own light surface, followed through cn(), ternaries, constants, components and wrapper headers)",
+  runAdminPageHeroInkOnWhiteTests,
+);
+
+await runTest(
   "bulk CV filing (an HR id is decisive, one shared first name never pre-selects, and nothing pre-selected replaces a CV)",
   runEmployeeCvBulkMatchTests,
 );
@@ -11743,7 +11906,7 @@ await runTest(
 );
 
 await runTest(
-  "the build-risk classifier, kept but no longer called by ci.yml (since 2026-11-05 a pull request never builds — the Build step reads the event alone and no Build risk step exists): scripts/ci-build-risk.mjs answers build=true for an app/ route or segment file, an app/ stylesheet, next.config, proxy/middleware/instrumentation, the dependency manifests, tsconfig, postcss/tailwind, the Dockerfile and ci.yml, and build=false for a src/** library or component change, docs, tests, scripts, migrations, public/ and .env.example; an empty or unreadable diff, an escaping path or a classifier crash all build; a real git rename that moves a route out of app/ builds; the Build's if: is the event alone, `github.event_name != 'pull_request'`, so main always builds and a PR never does; the canvas, standalone and smoke steps stay main-only; and STAGE_JOBS_PR.build stays null",
+  "the build-risk classifier, kept but no longer called by ci.yml (since 2026-11-05 a pull request never builds — the Build step reads the event alone and no Build risk step exists): scripts/ci-build-risk.mjs answers build=true for an app/ route or segment file, an app/ stylesheet, next.config, proxy/middleware/instrumentation, the dependency manifests, tsconfig, postcss/tailwind, the Dockerfile and ci.yml, and build=false for a src/** library or component change, docs, tests, scripts, migrations, public/ and .env.example; an empty or unreadable diff, an escaping path or a classifier crash all build; a real git rename that moves a route out of app/ builds; the Build's if: is the event alone, `github.event_name != 'pull_request'`, so main always builds and a PR never does; the canvas, standalone and smoke steps stay main-only; the Build cuts an attempt at 10 minutes and retries only a timeout or kill, once, inside a step and job budget that make a second hang a failure and never a cancel; and STAGE_JOBS_PR.build stays null",
   runCiBuildRiskTests,
 );
 
@@ -12326,6 +12489,10 @@ await runTest(
   runFitsTheScreenRatchetTests,
 );
 await runTest(
+  "three admin rows fit a 375px phone (15 Dec 2026): the Customer Mapping and Monthly Closing filter panels open on the screen with Clear in reach, the word Period clears its month boxes, and the CEO's region/product row wraps — never smaller type, a cut word or a sideways scroll",
+  runFilterRowsFitThePhoneTests,
+);
+await runTest(
   "code label: humanizeCode, codeOrWords and requestStatusLabel turn a stored code into words, an unnamed code in a domain humanizer falls back to them, and a label a domain already returned is unchanged (names, never codes)",
   runCodeLabelTests,
 );
@@ -12494,6 +12661,10 @@ await runTest(
   runPayrollAwaitingPublishTests,
 );
 await runTest(
+  "the two Needs You sources that kept timing out ask their independent reads together, counted in rounds rather than milliseconds: payroll awaiting publish starts the held balances beside the open runs and loadHeldBalances reads the months, every month's settlements, releases, corrections and entered amounts at once (3 rounds where the chain was 11 plus one per published month), and the contract renewals dashboard reads the two contract tables beside the employee list and every 50-date recommendation chunk at once (one round more than the employee list, where it was one more plus a round per chunk), with the same answers and every table still read",
+  runNeedsYouReadsSideBySideTests,
+);
+await runTest(
   "the Needs You board never under-reports: one dead source among fifteen live ones makes the clean board UNPROVABLE and keeps the all-clear sentence off the render (which is gated on allClearProvable and never on yours.length, also zero when every source is dead), a permission refusal stays a TRUE zero that does NOT spend the all-clear so nine refusals cannot become nine permanent amber rows, a failed source reports itemCount null rather than 0, the every-source band carries one row per NeedsYouSourceId for all-ok, all-failed, mixed AND nothing-reported-at-all (classify.ts walks the registry, so a source lost to a dropped await arrives as amber instead of vanishing), the adapter registry and the source union are the same set in both directions, every yours row has an href or an externalUrl, the headline counts only what is his, oldest sorts first with an undated row last, nothing printed carries an ellipsis, and could-not-be-read is band ONE",
   runNeedsYouNeverUnderReportsTests,
 );
@@ -12607,6 +12778,10 @@ await runTest("rollup branch name: unique across history, an unknown counts as t
 await runTest("urgent deploy: runs only off main, the guard hands over only when every urgent PR is live, probes read the marker", runUrgentDeployTests);
 await runTest("outage standby: ships only what GitLab passed, only while GitHub Actions is down, and GitLab runs every gating command ci.yml does", runOutageStandbyTests);
 await runTest("fallback image: bakes the Dockerfile's NEXT_PUBLIC values, stamps the commit so the release gate stays shut, needs a green release-gate, refuses staging, never runs on a push to main", runFallbackImageDeployTests);
+await runTest(
+  "the previous release's page files stay available after a release (owner, 15 Dec 2026): the image copies what the live release has and this one lacks before its server starts, the previous release always and earlier ones for 6 hours; a wrong, missing or unsafe file is never written, and nothing that goes wrong stops the server starting",
+  runCarryReleaseFilesTests,
+);
 await runTest("the production image is built from pinned inputs (audit F-22, 2026-10-23): the base image is pinned by digest, sharp and puppeteer-core come from npm ci against the committed infra/runtime-extras lockfile with an integrity hash on every package, no npm install or hand-typed version is left in the Dockerfile, the two versions equal the ones pnpm-lock.yaml resolves, and the fallback route can still build a digest-pinned base from a mirror", runDockerfileReproducibleTests);
 await runTest("emergency host: the Fly.io standby is web-only (no scheduler, no CRM poller, no Railway identity), flips the domain only from a known state to a host that answers with a certificate, needs a green release-gate, and is started by hand only", runEmergencyHostTests);
 
@@ -12716,6 +12891,10 @@ await runTest(
   runPrivateCalendarOutstationTripsTests,
 );
 await runTest(
+  "an approved attendance exception on a day with no fingerprint punch is an attendance entry on the private calendar and clears No Activity Recorded, a pending or rejected one adds nothing, a day the fingerprint report already has a row for gets no second entry, only the asked people's exceptions are read whatever case their HR id is stored in, and the one attendance loader every calendar pass calls reads them",
+  runPrivateCalendarAttendanceExceptionsTests,
+);
+await runTest(
   "every interview on the recruitment calendar shows on the private calendar of the lead (unless he declined) and each panel member, never a manager it was only shared with, in Cairo time; one interview is display only and the Excel export still prints No Activity Recorded beside it, while two or more in one half (the morning ends at 1 PM; any hour on a Thursday) are that half day worked on the calendar, in the company deductions pass (read strictly) and in the proven-worked days, where a one-half day leaves the other half to the Half Day tab",
   runPrivateCalendarInterviewsTests,
 );
@@ -12794,6 +12973,14 @@ await runTest(
 await runTest(
   "Phoenix CRM bulk drop (owner, 2026-10-12): a rep's request to drop a customer always carries a written comment — on every reason, refused on the server and on the screen — while the SFE Manager's own drop keeps it optional; the Team tab lets the viewer tick the drops waiting at HIS step or select them all (never an add, a grade, a bring-back, another manager's or a decided one), behind a confirm, and approves each through the one decide route one at a time with the step the screen showed, naming any that fail while the rest stand",
   runPhoenixCrmBulkDropTests,
+);
+await runTest(
+  "Phoenix CRM drop clears future plan days (owner, 2026-12-17): a customer who becomes dropped, by any route, loses every plan day after today in Cairo — draft, sent or approved — while today and the past stay as the record; the days already left behind are cleared once, and a plan save still refuses a customer off the list",
+  runPhoenixCrmDropClearsFuturePlanDaysTests,
+);
+await runTest(
+  "Phoenix CRM move clears old seat plan days (owner, 2026-12-17): a customer who moves to another rep seat, by any route, loses every plan day after today in Cairo on the seat he left, draft, sent or approved, while today, the past and his days on the new seat stay; the days already left behind are cleared once, and a plan save still refuses a customer off its own seat list",
+  runPhoenixCrmMoveClearsOldSeatPlanDaysTests,
 );
 await runTest(
   "Phoenix CRM bulk respond (owner, 2026-11-27): every list request the viewer answers from its own card, the Administrator's included, can be ticked or selected all and approved, refused or returned for a comment together, each through the card's own route one at a time, leaving out and naming what the card would not do (an add still to grade, a place on Place checks, a step that cannot go back to the rep), and a decision never scrolls the page or moves the open section",
@@ -12921,6 +13108,10 @@ await runTest(
   runProductionPlanningFitFixtureTests,
 );
 await runTest(
+  "every fit harness's over-wide probe fires on a browser that emulates a phone: the app's browser pane widens its viewport to fit an over-wide child below 768px, so a probe that read innerWidth AFTER prepending itself compared the strip against the width it had just created and read zero (Production Planner portal shell at 375px, 2026-12-15: innerWidth 375 -> 864) - the four harnesses' real control expressions run against a stand-in page that widens like a phone and one that does not, and each must count the probe on both",
+  runFitHarnessProbeViewportTests,
+);
+await runTest(
   "a planner cost total that means nothing no longer looks like zero, and the denominator that would have made the fix lie is pinned: measured on production 2026-10-09 while capturing the fit fixture, 10 of 12 materials are on the buy list and all 10 are unpriced, so costUsd and costEgp are both \"0.00\" and the Cost tab rendered them as its two BOLD figures with \"materials with no price: 10\" as an 11px grey footnote two lines below - everything disclosed, and the number the eye lands on still read \"this costs nothing\" when it meant \"nothing here is priced\" (AGENTS.md 7: the UI says a source is unavailable rather than showing a misleading zero); so when no buy-list line carries a price the figure is replaced by words carrying no digit, in both languages, and when only some do the figure stays and is labelled partial at a weight that can be read, with every existing footnote kept because this adds emphasis and must not remove disclosure; the arithmetic is the pure costCoverage rather than retyped in the JSX, and it is handed plan.totals WHOLE, because totalCosts increments unpricedMaterials only for lines that contribute to the buy list - a factory-supplied material and one with no composition are neither priced nor counted unpriced - so the honest denominator is toBuyCount and dividing by the 12 materials would have printed \"2 of 12 priced\" on a plan where nothing at all is priced, a figure wrong in the reassuring direction; an EMPTY buy list is deliberately NOT \"no prices entered\", since every material already at the factory is a correct plan and zero is then the right answer, and a count larger than the list clamps to zero priced rather than going negative",
   runProductionPlanningCostCoverageTests,
 );
@@ -12947,6 +13138,10 @@ await runTest(
 await runTest(
   "the guard that refuses a session widening its own permissions is finally pinned: the 12-case selftest inside ~/.claude/hooks/risky-allow-guard.mjs — which had never run, because it was named in no HOOK_SELFTESTS entry and no test file — reports `0 failed`, still answers to `--selftest` rather than the bare word the other two take, keeps a count that never falls, and still carries the cases for a whole settings object written at once, a single appended wildcard line, managed-settings.json, and the negative set that stops it denying exact commands",
   runRiskyAllowGuardPinTests,
+);
+await runTest(
+  "a compacted cloud session gets its own story back: the starter in .claude/hooks runs the mirrored session-recall.mjs only when CLAUDE_CODE_REMOTE is true, a compaction clears the delivered marks and keeps the touched ones, the next message brings back what was asked and answered exactly once, an Arabic message finds this clone's rules and the memory mirror, and both moments are wired in settings.json",
+  runSessionRecallCloudTests,
 );
 await runTest(
   "the SessionStart hook that warns a session off a saturated 16 GB box cannot go quiet unnoticed: the pinned copy of ~/.claude/hooks/memory-guard.mjs runs its own 19-case table to `0 failed`, the count never falls and must equal the pass lines it printed, the mode is still the bare word `selftest` the hourly runner passes, the decision is still the pure `decideMessage` rather than reading os.freemem() inline, and the nine load-bearing cases still RUN by name — the >= 85 commit boundary, commit winning over low RAM, the < 1800 MB floor that must match mem-watchdog.ps1, the message printing the same figure that chose its branch, a resume keeping the original session clock, garbage on stdin failing OPEN, and the three that replaced the dead branch: the RAM warning saying so when the commit charge could NOT be read, not saying so when it could, and staying silent when commit is unreadable on a healthy machine",
@@ -13050,6 +13245,10 @@ await runTest(
 await runTest(
   "Google Translate guard (a translated page survives React removing or inserting beside a node the translation moved; each redirect is counted and the Error Monitor row says domGuard=N; it renders before any bundle)",
   runDomTranslateGuardTests,
+);
+await runTest(
+  "a page file lost on a weak connection is fetched again before the page is reloaded for it (the loader never hears the failure, a file the server no longer has goes straight to the reload, an offline device waits, and the attempts are bounded)",
+  runPageFileRetryTests,
 );
 await runTest(
   "a new error reaches the Super Admin's Telegram once — ids, numbers and HR ids fold into one signature while another source or other words stay apart, production only by APP_ENV (staging builds as NODE_ENV=production), browser noise and the browser's redacted copy of a server render error never send, the message is scrubbed of HR ids, addresses, bot tokens and ids in paths and cut to 300 characters, ten messages per process per ten minutes at most, and the alert rides behind the written error row, Telegram only, on the technical-health audience, once per error and recipient",
@@ -13605,8 +13804,32 @@ await runTest("an outstation claim Google could not measure takes its road dista
 await runTest("the Best order button (owner, 15 Dec 2026: \"VROOM\", \"Both plans\"): a day's stops put into the shortest drive through the openrouteservice key — [lon, lat], the first stop starts, at most 50 jobs, what is left out kept at the end in its order, null on any failure and never a throw; AM, PM and Pharmacies ordered apart and a manager's halves apart; both routes check access through their page's own gate before any read and answer ids, never a point; and the rep's button never asks the phone where he is, never runs on its own and saves nothing", runVisitOrderTests);
 await runTest("every AI call is traced in Langfuse (owner, 14 Dec 2026): off until LANGFUSE_SECRET_KEY and LANGFUSE_PROJECT_ID are both set, never from the suite or a laptop, sent to the EU cloud written out, one span carrying only the feature, model, account, outcome, time and tokens — never the question or the answer — answered calls capped a Cairo day under the free plan, failures always, and every call reaches the trace before the no-row return", runLangfuseTracesTests);
 await runTest("the district a Place checks photo was taken in (14 Dec 2026): Egypt's 403 official districts, simplified and read with Turf — Tahrir is Qasr El Nil, the Pyramids are Al Ahram, a point at sea or (0, 0) is in none, the licence credit travels with the data, the map is server-only, and the place-check advice is never fed it", runEgyptDistrictsTests);
-await runTest("CV meaning search with pgvector (15 Dec 2026): only a CV's professional content is read for meaning — never a name, phone, e-mail, national ID or address, even nested; the CV Lookup gate is asserted in the service before any AI call; no OpenAI key says unavailable, never an empty list; the route keeps the fence and audits the meaning mode; the table and its function stay away from the browser roles, and the weekly rebuild knows pgvector", runCvMeaningSearchTests);
+await runTest("Cloudflare Turnstile on the public careers form (14 Dec 2026) fails closed like reCAPTCHA: no secret, Cloudflare down, non-200 or its own internal error is our 503; a failed challenge is the applicant's 400; only the word turnstile picks it, an older form keeps reCAPTCHA", runPublicTurnstileTests);
+await runTest("Cal.com self-booking (14 Dec 2026): the copied link names one CV with a signed token (forged, altered, expired or offer-signed refused), opens on the requested day prefilled, the webhook checks its secret then its signature before reading, and a ping, a booking made straight on the page or a forged link places nothing", runCalcomSelfBookingTests);
+await runTest("trusted timestamps (14 Dec 2026): an accepted offer and a recorded resignation are sealed by FreeTSA, else DigiCert, after the reply; a token for another hash, another nonce or a refused status is never saved as a stamp, the record hashes canonically, and ID photos enter as digests only", runTrustedTimestampTests);
+await runTest("Open Badges 3.0 (15 Dec 2026): a completed field coaching earns the coached rep one signed OpenBadgeCredential; only an Ed25519 key signs, a badge edited after signing, signed by another key or unsigned is refused, the work email appears only as a salted hash", runOpenBadgesTests);
+await runTest("Training passed badges (15 Dec 2026): HR records a pass (a named training, a day not after today in Cairo, the people who passed, each once) and the signed PV training sheets earn one completed badge per person per session, unmatched names none; the database accepts every achievement the code issues; the screen never ships the signing or database code; reading needs employees:read, recording employees:update and same origin", runTrainingBadgesTests);
+await runTest("Monthly Closing Details filtered in the browser (DuckDB-WASM): user text is always a bound parameter, an unknown column is refused, nothing ever sums, averages, groups or counts a figure, the rows are the Details loader's own, and the engine is served from our origin and loaded only on demand", runClosingDetailsBrowserFilterTests);
+await runTest("CV meaning search, two halves merged (15 Dec 2026): Claude's widened words (typed text first, contact-like words dropped, capped; more words matched ranks higher) and the pgvector meaning vectors run at once and merge by rank, a CV found both ways first with both reasons; unavailable only when both halves are down; the CV Lookup gate is asserted in both halves before any AI call; a CV is read for meaning from professional content only and never from the job applied for alone; the route keeps the fence, the audit row and the throttled background refresh; the vector table stays away from the browser roles", runCvMeaningSearchTests);
 await runTest("product analytics through PostHog, EU cloud only (15 Dec 2026): no key loads nothing, a Medical Rep sends no event and is never recorded, no portal screen is ever recorded, no identify and no person profile, autocapture off, every URL reduced to its page shape and every personal field dropped before it is sent", runProductAnalyticsPosthogTests);
+await runTest("Knip, axe-core and Lighthouse (15 Dec 2026): Knip is a report and never a gate and never reads the mobile app; axe-core fails a fit harness only on serious or critical findings, after a control that must fire, and rides along in the browser pane; Lighthouse reads production once a day, only pages the journeys already open, numbers only in the public summary, and its step can never withhold a deploy", runDevQualityToolsTests);
+await runTest("the house accents pass contrast (owner, 15 Dec 2026): white on orange-500, and orange-600, emerald-600, amber-600 and slate-500 on the admin page ground each clear 4.5:1, recomputed from app/globals.css; every darkened step is inside sRGB, and each ramp still steps at least 4 lightness darker so a hover shade differs", runHouseAccentContrastTests);
+await runTest("Arabic name fold (alef, yaa, taa marbuta, diacritics; the SQL fold matches the TS fold)", runArabicFoldTests);
+await runTest("Dropdown search finds a name whatever its spaces and hamza, and never calls a listed doctor not on the list", runOptionSearchTests);
+await runTest("Telegram Mini App (signed init data, freshness, linked approver, money stays on its screen)", runTelegramMiniAppTests);
+await runTest("IndexNow ping after a careers card is published or closed (satopharma.com addresses only, after the website answered, never fails the press)", runRecruitmentIndexnowTests);
+await runTest("Docling CV reader (dormant until DOCLING_URL; https only off this machine; any failure falls back to the local reader)", runCvDoclingTests);
+await runTest("Search Console: every open careers page is checked on Google weekly, never by email", runSearchConsoleIndexWatchTests);
+await runTest("five free integrations (vCard, team-leave feed without the leave type, Maps Embed CSP, Cloudflare standby tick)", runFiveFreeIntegrationsTests);
+await runTest("Photon, the free OpenStreetMap geocoder (15 Dec 2026): the outstation destination map's last backup after Google and its only caller — only a place-level answer inside Egypt is taken, a shop, an answer abroad or outside Egypt's box is refused, the search is held to Egypt's box, an empty name asks nothing, and an error or a network failure is null, never a throw", runPhotonGeocoderTests);
+await runTest("Arabic on the maps reads the right way round (15 Dec 2026): the map engine loads the same-origin right-to-left shaper once and lazily, and every brick name inside an English sentence on Territory Management and in the residence reasons is isolated, so its brackets and kilometres stay put", runMapArabicTextTests);
+await runTest("OpenAI Moderation screens Phoenix Support before Claude; Workers AI is the second meaning reader, in its own space", runAiModerationAndSecondReaderTests);
+await runTest("index advice + pgaudit (audit logs DDL and roles only, the capture builds nothing, and only pg_cron runs it: index_advisor's DEALLOCATE ALL broke the API's pooled connection on 15 Dec 2026, so no code calls it and service_role cannot)", runIndexAdviceAndPgauditTests);
+await runTest("PostgREST keeps no prepared statements: saved plans on 29 pooled connections ran production out of memory on 15 Dec 2026", runApiConnectionsKeepNoSavedQueriesTests);
+await runTest("every tab stays on a 375px screen (15 Dec 2026): the Source Normalizer's three tabs stack, and the My Profile, personal workspace and Resignations strips wrap — never a sideways scroll, a cut name or smaller type", runTabRowsFitThePhoneTests);
+await runTest("the Phoenix record look for reports (16 Dec 2026): no cover page, square flat edges, readable small type, no borrowed name or claim, a missing month prints a dash and never 0, names escaped, and an over-tall block is refused by name", runPhoenixRecordTests);
+await runTest("the monthly closing film (16 Dec 2026): only a published month at its published figure, months compared only while they still read what was published, a region with no target says so, names escaped, nothing loaded from outside", runClosingFilmTests);
+await runTest("a phone in dark mode never repaints the app (18 Dec 2026): the root viewport, :root and ThemeProvider all say color-scheme only light, so Chrome's and Samsung Internet's dark mode cannot invert it, and nothing writes plain light, which lets them back in", runForcedDarkOptOutTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

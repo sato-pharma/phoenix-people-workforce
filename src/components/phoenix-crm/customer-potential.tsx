@@ -50,6 +50,7 @@ import {
   POTENTIAL_HINT,
   POTENTIAL_LOCKED,
   POTENTIAL_TITLE,
+  SATO_CODE_EXAMPLES,
   SATO_CODE_WAITING,
   SATO_CODE_WAITING_MANAGER,
   pharmaciesStillNeededText,
@@ -60,8 +61,9 @@ const BASE = "/api/phoenix-crm/list/potential";
 
 type Props = { customerId: string; seatId: string; test: boolean };
 
-function metersText(meters: number): string {
-  return `${Math.round(meters).toLocaleString("en-US")} m away`;
+/** A shop placed from its address is said to the nearest 50 m, with "about": nobody measured it at the door. */
+function metersText(meters: number, about: boolean): string {
+  return about ? `About ${Math.max(50, Math.round(meters / 50) * 50).toLocaleString("en-US")} m away` : `${Math.round(meters).toLocaleString("en-US")} m away`;
 }
 
 /** Digits only, at most four: the box never holds what the server would refuse. */
@@ -267,11 +269,11 @@ function LinkedPharmacyCard({ onChanged, pharmacy, props, view }: { onChanged: (
         </span>
       </div>
       <p className="break-words text-xs font-semibold text-slate-500">
-        {[pharmacy.sourceText, metersText(pharmacy.distanceMeters), ...codes, `${pharmacy.waitingForSatoCode ? "Added" : "Linked"} by ${pharmacy.linkedByName} ${cairoStamp(pharmacy.linkedAt)}`].join(" · ")}
+        {[pharmacy.sourceText, metersText(pharmacy.distanceMeters, pharmacy.aboutDistance), ...codes, `${pharmacy.waitingForSatoCode ? "Added" : "Linked"} by ${pharmacy.linkedByName} ${cairoStamp(pharmacy.linkedAt)}`].join(" · ")}
       </p>
       {writesCode ? (
         <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-          <CrmField hint="As it stands on the direct-order desk, for example DOP-000123." htmlFor={`sato-${pharmacy.linkId}`} label={pharmacy.satoCode ? "Change the Sato code" : "Sato code"}>
+          <CrmField hint={`As it stands on the direct-order desk, for example ${SATO_CODE_EXAMPLES}.`} htmlFor={`sato-${pharmacy.linkId}`} label={pharmacy.satoCode ? "Change the Sato code" : "Sato code"}>
             <input autoCapitalize="characters" autoComplete="off" className={crmInputClassName} dir="ltr" id={`sato-${pharmacy.linkId}`} maxLength={40} onChange={(event) => setCode(event.target.value)} value={code} />
           </CrmField>
           <CrmButton busy={busy} disabled={code.trim() === ""} onClick={() => void send(`${BASE}/sato-code`, { linkId: pharmacy.linkId, code })} variant="primary">
@@ -384,23 +386,28 @@ function AddPharmacies({ onChanged, props, view }: { onChanged: () => void; prop
       </p>
       {view.recommended.length > 0 ? (
         <div className="grid min-w-0 gap-2">
-          <p className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">Known pharmacies within 1,500 m</p>
+          <p className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">Validated pharmacies within 1,500 m</p>
           {view.recommended.map((entry) => {
             const chosen = picks.includes(entry.key);
             return (
               <CrmCheck checked={chosen} disabled={!chosen && picks.length >= room} key={entry.key} onChange={(next) => toggle(entry.key, next)}>
-                <span className="block break-words font-black text-slate-900" dir="auto">
+                <span className="block break-words text-left font-black text-slate-900" dir="auto">
                   {entry.name}
                 </span>
                 <span className="block break-words text-xs font-semibold text-slate-500">
-                  {[metersText(entry.distanceMeters), entry.sourceText, entry.satoCode ? `Sato code ${entry.satoCode}` : null].filter(Boolean).join(" · ")}
+                  {[metersText(entry.distanceMeters, entry.aboutDistance), entry.sourceText, entry.satoCode ? `Sato code ${entry.satoCode}` : null].filter(Boolean).join(" · ")}
                 </span>
+                {entry.address ? (
+                  <span className="block break-words text-left text-xs font-semibold text-slate-500" dir="auto">
+                    {entry.address}
+                  </span>
+                ) : null}
               </CrmCheck>
             );
           })}
         </div>
       ) : (
-        <p className="break-words text-sm font-semibold text-slate-500">{"No known pharmacy is within 1,500 m of this customer's clinics. Add one by hand."}</p>
+        <p className="break-words text-sm font-semibold text-slate-500">{"No validated pharmacy is within 1,500 m of this customer's clinics. Add one by hand."}</p>
       )}
       {byHand ? (
         <div className="grid min-w-0 gap-3 border border-slate-200 bg-slate-50 px-3 py-3">

@@ -205,7 +205,7 @@ gh variable set CI_RUNNER_LABEL --repo sato-pharma/phoenix-people-workforce --bo
 
 Roll back at any time with `gh variable delete CI_RUNNER_LABEL --repo sato-pharma/phoenix-people-workforce`.
 
-**Known limit of the laptop.** The production build's compile step peaked near 6.9 GB on GitHub's runners. Under a 5 GB cap it leans on swap, so a `main` push's `validate` can run longer than on GitHub. If `validate` starts hitting its `timeout-minutes: 20` on `main`, that is the cause. Raising the timeout is a `ci.yml` change.
+**Known limit of the laptop.** The production build's compile step peaked near 6.9 GB on GitHub's runners. Under a 5 GB cap it leans on swap, so a `main` push's `validate` can run longer than on GitHub. If `validate`'s Build starts stopping at its 10-minute attempt on `main` (a `Build retried` warning), that is the cause. Since 18 Dec 2026 each attempt is cut at 10 minutes and tried once more, under a 23-minute step and a 30-minute job; raising them is a `ci.yml` change.
 
 ### Route B — an Oracle Cloud "Always Free" VM (the alternative)
 
@@ -263,7 +263,7 @@ come only from GitHub's own billing amounts (the rule below, "The invoice is the
 
 | Guard | Where | What makes it fire |
 | --- | --- | --- |
-| The job ledger, `CI_JOBS_BY_EVENT` | `tests/ci-runner-switch.test.ts` | A job, a matrix leg or a trigger added to `ci.yml` without the ledger and a dated billed-minutes note. Today: PR runs `validate`, `static`, `unit (1)`, `unit (2)`, `checks` (13.86 billed min/run); a push to `main` adds `release-gate` and `mobile` (19.36); a dispatch is 6 jobs, with `full-e2e` only when asked. |
+| The job ledger, `CI_JOBS_BY_EVENT` | `tests/ci-runner-switch.test.ts` | A job, a matrix leg or a trigger added to `ci.yml` without the ledger and a dated billed-minutes note. Today: PR runs `validate`, `static`, `unit (1)` to `unit (4)`, `checks` (17 billed min/run if the repository were private, 0 while it is public); a push to `main` adds `release-gate` and `mobile` (25); a dispatch is 6 jobs, with `full-e2e` only when asked. |
 | The scheduled-run ceiling, `SCHEDULED_RUNS_CEILING` | `tests/github-workflow-validity.test.ts` | Eight scheduled workflows start 56 runs on their busiest day (`codeql-weekly.yml` adds 1, on Sundays only), and 6 dispatched ones make 62. A new cron or a faster one fails until the count and a dated note are updated. |
 | The daily cost alarm, step `actions_cost` | `scripts/check-actions-cost.mjs`, in `secret-drift-check.yml` | It reads the billing usage API's own amounts and the Actions budget from GitHub's own budgets (`vars.ACTIONS_MONTHLY_BUDGET` is only the fallback), leaves out a public repository's minutes, which GitHub does not bill, projects the month, and pings Telegram with the day the budget would be reached. A $0 budget is a real one: it is reached by the first cent billed. Exit 2, "cannot tell", is a finding sent to Telegram ("ACTIONS COST ALARM IS BLIND"), never a pass. |
 | The token-expiry alarm, step `token_expiry` | `scripts/check-token-expiry.mjs`, same workflow | It warns 21 days before `PHOENIX_ACTIONS_DISPATCH_TOKEN`, `GHCR_PULL_TOKEN` or `ACTIONS_BILLING_READ_TOKEN` expires, and reports a dead one at once. It prints names and dates only. |
@@ -2253,7 +2253,7 @@ every push to `main` into five classes:
 
 | Class | Means |
 | --- | --- |
-| `ELIGIBLE_FOR_REUSE` | identical tree, `ci.yml` on `main`, one same-repo human PR merged as exactly this commit, a one-commit push, the newest PR run's latest attempt green, every required job (`validate`, `static`, `unit (1)`, `unit (2)`, `checks`) green, AND every work step of `static` and both `unit` jobs green, finished under 12 hours earlier on the same UTC and Cairo day |
+| `ELIGIBLE_FOR_REUSE` | identical tree, `ci.yml` on `main`, one same-repo human PR merged as exactly this commit, a one-commit push, the newest PR run's latest attempt green, every required job (`validate`, `static`, `unit (1)` to `unit (4)`, `checks`) green, AND every work step of `static` and both `unit` jobs green, finished under 12 hours earlier on the same UTC and Cairo day |
 | `NOT_ELIGIBLE` | a definite no — direct push, fork or bot PR, a red, cancelled, skipped or missing required job, another workflow, different trees |
 | `INSUFFICIENT_EVIDENCE` | cannot tell — no or several candidate PRs, a multi-commit push, no tree recorded, a stale or day-crossing PR run; also the fall-through |
 | `SAFETY_CHECK_FAILED` | the evidence contradicts itself — forced push, subject and API name different PRs, two recorded trees, jobs from two attempts, a green job whose work step was skipped or cancelled |

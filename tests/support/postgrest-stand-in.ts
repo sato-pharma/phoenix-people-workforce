@@ -182,6 +182,12 @@ function matchesCondition(row: Row, condition: string): boolean {
 function matchesParam(row: Row, key: string, raw: string): boolean {
   if (key === "or" || key === "and") return matchesCondition(row, `${key}${raw}`);
   if (key === "not.or" || key === "not.and") return matchesCondition(row, `${key}${raw}`);
+  // `column->>key`: one key of a JSON column, read as text, as Postgres reads it. A deeper path is still refused.
+  const [column, jsonKey, ...deeper] = key.split("->>");
+  if (jsonKey !== undefined && deeper.length === 0 && !column.includes("->")) {
+    const held = (row[column] as Row | null | undefined)?.[jsonKey];
+    return matchesOperator(held != null && typeof held === "object" ? JSON.stringify(held) : held, raw);
+  }
   if (key.includes("->")) throw new UnsupportedFilter(`${key}=${raw}`);
   return matchesOperator(row[key], raw);
 }

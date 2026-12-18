@@ -5,7 +5,7 @@
 // that is out of credit is already alarmed by the AI board), and never reaches the person searching.
 
 import { logWarning } from "@/lib/observability/log";
-import { refreshCvMeaningVectors } from "@/lib/recruitment/cv-meaning-search";
+import { refreshCvMeaningVectors } from "@/lib/recruitment/cv-meaning-vectors";
 
 export const CV_MEANING_REFRESH_EVERY_MS = 10 * 60_000;
 /** CVs read for meaning in one background refresh at most. */
