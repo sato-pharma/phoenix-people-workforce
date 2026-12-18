@@ -14,8 +14,11 @@
  * Reps List reads a brick in.
  */
 
+import type { AccessContext } from "@/lib/auth/permissions";
 import { loadCallRateHolidays } from "@/lib/crm/call-rate-holidays";
 import { cairoTodayIso } from "@/lib/crm/dates";
+import { getKpisBoard } from "@/lib/crm/kpis-board";
+import { cairoMonthDayTime12h } from "@/lib/format/cairo-datetime";
 import { canOpenSubject, type FieldActivityAccess } from "@/lib/field-activity/access";
 import { canonicalHrIdKey } from "@/lib/hr-id";
 import { gradeTarget } from "@/lib/phoenix-crm/coverage";
@@ -24,6 +27,9 @@ import { seatOccupants, territoryName, type OrgSeat } from "@/lib/phoenix-crm/sc
 import { loadPhoenixCrmOrg } from "@/lib/phoenix-crm/server/org";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { listedCustomers, visitDaysByCustomer } from "@/lib/phoenix-crm/server/reports";
+import type { ReportVisitDetail } from "@/lib/phoenix-crm/server/reports";
+import { loadVisitCompanionIds } from "@/lib/phoenix-crm/server/visit-companions";
+import { isVisitNextStep, isVisitObjection, visitNextStepLabel, visitObjectionLabel } from "@/lib/phoenix-crm/visit-outcome";
 import { loadPhoenixCrmConfig } from "@/lib/phoenix-crm/server/settings";
 import type { PhoenixCrmGrade } from "@/lib/phoenix-crm/types";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
@@ -34,17 +40,23 @@ import {
   summarizeYounis,
   YOUNIS_LISTS,
   younisDays,
+  type YounisCallRate,
+  type YounisCallRateSide,
   type YounisDay,
   type YounisDoctorRow,
   type YounisList,
   type YounisQuery,
   type YounisSummary,
+  younisVisitKind,
+  type YounisVisitDetail,
 } from "@/lib/younis/rules";
 
 export type YounisTerritory = {
   seatId: string;
   /** "Aya Mamdouh" — every person on the seat, a handover seat's two joined by "&". */
   repNames: string;
+  /** The same people's HR ids, in the same order — the call rate is read per person, never per seat. */
+  repHrIds: string[];
   /** "Giza 4 · Pedia". */
   territory: string;
   lineName: string | null;
@@ -77,6 +89,7 @@ export async function loadYounisTerritories(access: FieldActivityAccess): Promis
       areaName: seat.areaName,
       lineName: seat.lineName,
       regionName: seat.regionName,
+      repHrIds: people,
       repNames: people.map((hrId) => nameOf(names, hrId, "Name not on record")).join(" & "),
       seatId: seat.seatId,
       territory: territoryName(seat),
@@ -97,7 +110,61 @@ export type YounisReport = {
   waitingForValidation: Record<YounisList, number>;
   /** The holiday calendar could not be read: a holiday may be shaded as a working day. */
   holidaysUnread: boolean;
+  /** The rep's call rate, AM and PM apart — the KPIs board's own row for him. */
+  callRate: YounisCallRate;
 };
+
+/**
+ * THE CALL RATE IS THE KPIs BOARD'S, NEVER A SECOND SUM (owner, 18 Dec 2026: the call rate in a key card beside
+ * coverage and frequency). The board already holds every rule a rate obeys — Phoenix's counted visits, the national
+ * holidays and a joiner's or leaver's own days out of the denominator, "Just started", "Not asked" for an
+ * afternoons-only contract, the day that is not over left out — so the card reads the rep's own row of it, asked
+ * from HIS seat: the board narrows a Medical Rep's scope to his own panel (the cheap read the rep's landing tile
+ * makes), and that row is the same row every manager's board holds for him. It runs only after
+ * loadYounisTerritories has proved the viewer may open this territory, and nothing of it widens what the viewer
+ * reads. An unreadable board says so — never a zero.
+ */
+async function loadYounisCallRate(territory: YounisTerritory, month: string, cairoToday: string): Promise<YounisCallRate> {
+  const people = territory.repHrIds.slice(0, 2);
+  if (people.length === 0) return { readable: false, reason: "No rep holds this territory." };
+  try {
+    const [names, reads] = await Promise.all([
+      loadPeopleNames(people),
+      Promise.all(
+        people.map(async (hrId) => {
+          const repSeat: AccessContext = { hrId, role: "Medical Rep", scope: "self", source: "system" };
+          const board = await getKpisBoard({ access: repSeat, includeReports: false, month, todayIso: cairoToday });
+          const key = canonicalHrIdKey(hrId);
+          const row = board.reps.find((rep) => rep.agentHrId !== null && canonicalHrIdKey(rep.agentHrId) === key) ?? null;
+          return { board, hrId, row };
+        }),
+      ),
+    ]);
+    // A handover seat: the person who logged the most is the one whose month this is.
+    const best = reads
+      .flatMap((read) => (read.row ? [{ ...read, row: read.row }] : []))
+      .sort((left, right) => right.row.totalCalls - left.row.totalCalls)[0];
+    if (!best) return { readable: false, reason: "The rep has no row on the KPIs board this month." };
+    const { board, row } = best;
+    const side = (perDay: number | null, target: number, attainmentPct: number | null, notAsked: boolean): YounisCallRateSide => ({
+      attainmentPct: notAsked ? null : attainmentPct,
+      notAsked,
+      perDay: notAsked ? null : perDay,
+      target,
+    });
+    return {
+      am: side(row.amRate, board.amTarget, row.amAttainmentPct, row.amNotAsked === true),
+      justStarted: Boolean(row.justStarted),
+      pm: side(row.pmRate, board.pmTarget, row.pmAttainmentPct, false),
+      readable: true,
+      repName: nameOf(names, best.hrId, "Name not on record"),
+      through: board.range.dateTo,
+      workingDays: row.workingDays,
+    };
+  } catch {
+    return { readable: false, reason: "The KPIs board could not be read just now." };
+  }
+}
 
 async function activeBricksByCustomer(seatId: string): Promise<Map<string, string[]>> {
   const rows = await fetchAllRowsKeyset<Row>(
@@ -152,14 +219,17 @@ export async function loadYounisReport(access: FieldActivityAccess, query: Youni
   if (!resolved.ok) return null;
   const month = resolved.value;
 
-  const [listed, visits, config, bricks, waiting, holidays] = await Promise.all([
+  const [listed, visits, config, bricks, waiting, holidays, callRate] = await Promise.all([
     listedCustomers(query.seatId, false, month),
-    visitDaysByCustomer(query.seatId, false, month),
+    visitDaysByCustomer(query.seatId, false, month, { details: true }),
     loadPhoenixCrmConfig(),
     activeBricksByCustomer(query.seatId),
     waitingDoctors(query.seatId),
     loadCallRateHolidays(month.monthStart, month.monthEnd).catch(() => ({ complete: false, dates: new Set<string>() })),
+    loadYounisCallRate(territory, month.month, cairoToday),
   ]);
+
+  const details = await describeVisits(visits.visits);
 
   // Where the month has got to: today on a running month, so no note judges a day nobody has lived.
   const through = month.monthEnd > cairoToday ? cairoToday : month.monthEnd;
@@ -181,6 +251,7 @@ export async function loadYounisReport(access: FieldActivityAccess, query: Youni
             speciality: text(row.speciality),
             target: gradeTarget(config.settings, list, grade),
             visitDays: visits.days.get(customerId) ?? [],
+            visitDetails: details.get(customerId) ?? [],
           },
           { inProgress: month.inProgress, through },
         ),
@@ -192,6 +263,7 @@ export async function loadYounisReport(access: FieldActivityAccess, query: Youni
 
   return {
     cairoToday,
+    callRate,
     days: younisDays(month.month, cairoToday, holidays.dates),
     holidaysUnread: !holidays.complete,
     month,
@@ -201,4 +273,46 @@ export async function loadYounisReport(access: FieldActivityAccess, query: Youni
     territory,
     waitingForValidation: waiting,
   };
+}
+
+/**
+ * The tick's pop-up, per customer: each counted visit with WHO WENT by name — the people the row names and the
+ * companions table adds (`phoenix_crm_visit_companions` is the truth about who went), the rep himself left out.
+ * Best-effort: a companion or name read that fails leaves the visit described without names, never unshown.
+ */
+async function describeVisits(byCustomer: Map<string, ReportVisitDetail[]> | undefined): Promise<Map<string, YounisVisitDetail[]>> {
+  const out = new Map<string, YounisVisitDetail[]>();
+  if (!byCustomer || byCustomer.size === 0) return out;
+  const all = [...byCustomer.values()].flat();
+  const companions = await loadVisitCompanionIds(all.filter((visit) => visit.kind !== "single").map((visit) => visit.id)).catch(() => new Map<string, string[]>());
+  const people = (visit: ReportVisitDetail) => {
+    const rep = canonicalHrIdKey(visit.repHrId ?? "");
+    const seen = new Set<string>();
+    return [...visit.namedHrIds, ...(companions.get(visit.id) ?? [])].filter((hrId) => {
+      const key = canonicalHrIdKey(hrId);
+      if (!key || key === rep || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  };
+  const names = await loadPeopleNames(all.flatMap(people)).catch(() => null);
+  for (const [customerId, visits] of byCustomer) {
+    out.set(
+      customerId,
+      visits.map((visit) => ({
+        comment: visit.comment,
+        copied: visit.copied,
+        day: visit.day,
+        kind: younisVisitKind(visit.kind),
+        nextStep: isVisitNextStep(visit.nextStep) && visit.nextStep !== "none" ? visitNextStepLabel(visit.nextStep) : null,
+        objection: isVisitObjection(visit.objection) && visit.objection !== "none" ? visitObjectionLabel(visit.objection) : null,
+        objectionNote: visit.objectionNote,
+        products: visit.products,
+        time: visit.capturedAt ? (cairoMonthDayTime12h(visit.capturedAt).split(", ").pop() ?? null) : null,
+        voiceSeconds: visit.voiceSeconds,
+        withNames: names ? people(visit).map((hrId) => nameOf(names, hrId)) : [],
+      })),
+    );
+  }
+  return out;
 }

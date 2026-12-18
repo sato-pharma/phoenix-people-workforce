@@ -126,7 +126,104 @@ export type YounisDoctorSource = {
   visitDays: string[];
   /** The grade's monthly visits, or null when his grade asks for no number. */
   target: number | null;
+  /** What each counted visit was, for the tick's colour and pop-up — absent where the details were not read. */
+  visitDetails?: YounisVisitDetail[];
 };
+
+/** How a visit was made. A product manager on a visit is its own kind, never a double (`phoenix-crm-visits`). */
+export type YounisVisitKind = "single" | "double" | "chain" | "product_manager";
+
+/** One counted visit as the rep recorded it — shown in the tick's pop-up, counted in nothing. */
+export type YounisVisitDetail = {
+  day: string;
+  kind: YounisVisitKind;
+  /** "10:42 AM" in Cairo, or null — a visit copied from iReports360 has no clock. */
+  time: string | null;
+  copied: boolean;
+  /** Who went with the rep, by name, in order. */
+  withNames: string[];
+  products: string[];
+  comment: string | null;
+  /** The objection's label, never its stored key; null for none. */
+  objection: string | null;
+  objectionNote: string | null;
+  /** The next step's label; null for none. */
+  nextStep: string | null;
+  voiceSeconds: number | null;
+};
+
+export function younisVisitKind(value: string | null | undefined): YounisVisitKind {
+  return value === "double" || value === "chain" || value === "product_manager" ? value : "single";
+}
+
+const KIND_WEIGHT: Record<YounisVisitKind, number> = { chain: 3, double: 2, product_manager: 1, single: 0 };
+
+/** A day with two visits wears the stronger one's colour — a chain over a double over one made alone. */
+function strongerKind(left: YounisVisitKind | undefined, right: YounisVisitKind): YounisVisitKind {
+  return left && KIND_WEIGHT[left] >= KIND_WEIGHT[right] ? left : right;
+}
+
+function kindLine(visit: YounisVisitDetail): string | null {
+  const names = visit.withNames.length ? visit.withNames.join(" and ") : null;
+  if (visit.kind === "double") return names ? `Double visit with ${names}` : "Double visit";
+  if (visit.kind === "chain") return names ? `Chain visit with ${names}` : "Chain visit";
+  if (visit.kind === "product_manager") return names ? `With the product manager, ${names}` : "With the product manager";
+  return names ? `With ${names}` : null;
+}
+
+function voiceText(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
+}
+
+/**
+ * The pop-up on one day's tick: the time, who went, the products, the rep's own comment, the objection and the next
+ * step — each visit of that day in its own block. What he wrote is shown as he wrote it; nothing here is judged.
+ */
+export function younisVisitNote(visits: readonly YounisVisitDetail[]): { title: string; body: string }[] {
+  return visits.map((visit, index) => {
+    const when = visit.time ?? (visit.copied ? "time not recorded (copied from iReports360)" : "time not recorded");
+    const lead = visits.length > 1 ? `Visit ${index + 1} of ${visits.length} · ` : "";
+    const lines = [
+      kindLine(visit),
+      visit.products.length ? `Products: ${visit.products.join(" · ")}` : null,
+      visit.comment ? visit.comment.trim() : "No comment written.",
+      visit.objection ? `Objection: ${visit.objection}${visit.objectionNote ? ` — ${visit.objectionNote.trim()}` : ""}` : null,
+      visit.nextStep ? `Next step: ${visit.nextStep}` : null,
+      visit.voiceSeconds ? `Voice note ${voiceText(visit.voiceSeconds)} — listen to it in Phoenix` : null,
+    ].filter((line): line is string => Boolean(line));
+    return { body: lines.join("\n"), title: `${lead}${dayMonthLabel(visit.day)} · ${when}` };
+  });
+}
+
+/** Excel's own caps on the box a selected cell opens (its data-validation input message) — over them it repairs the file. */
+export const YOUNIS_PROMPT_TITLE_MAX = 32;
+export const YOUNIS_PROMPT_MAX = 255;
+const PROMPT_REST = "\n(more when the mouse rests on the tick)";
+
+/**
+ * The same visit, for the box Excel opens when the tick is SELECTED — clicked, tapped or reached with the arrow keys.
+ * A note opens only under a resting mouse, so a click alone showed nothing (owner, 18 Dec 2026). The box holds 255
+ * characters: a longer day is cut at a whole word and says the full note is on the tick, never cut mid-word.
+ */
+export function younisVisitPrompt(visits: readonly YounisVisitDetail[]): { title: string; prompt: string } | null {
+  if (visits.length === 0) return null;
+  const first = visits[0];
+  const title =
+    visits.length > 1
+      ? `${dayMonthLabel(first.day)} · ${visits.length} visits`
+      : `${dayMonthLabel(first.day)} · ${first.time ?? "no time recorded"}`;
+  const blocks = younisVisitNote(visits);
+  const text = visits.length > 1 ? blocks.map((block) => `${block.title}\n${block.body}`).join("\n\n") : blocks[0].body;
+  return { prompt: fitPrompt(text), title: title.slice(0, YOUNIS_PROMPT_TITLE_MAX) };
+}
+
+function fitPrompt(text: string): string {
+  if (text.length <= YOUNIS_PROMPT_MAX) return text;
+  const budget = YOUNIS_PROMPT_MAX - PROMPT_REST.length;
+  const room = text.slice(0, budget + 1);
+  const cut = Math.max(room.lastIndexOf(" "), room.lastIndexOf("\n"));
+  return `${text.slice(0, cut > 0 ? cut : budget).trimEnd()}${PROMPT_REST}`;
+}
 
 export type YounisResult = "not-visited" | "under" | "on-target" | "over" | "no-target";
 
@@ -156,6 +253,10 @@ export type YounisDoctorRow = {
   closeDays: string[];
   /** The one plain sentence about the shape of his month, or null when there is nothing to say. */
   note: string | null;
+  /** Each visit day's kind — the stronger of two on one day. */
+  dayKinds: Record<string, YounisVisitKind>;
+  /** Each visit day's visits as recorded, for the tick's pop-up; empty where the details were not read. */
+  dayVisits: Record<string, YounisVisitDetail[]>;
 };
 
 function daysBetween(from: string, to: string): number {
@@ -208,10 +309,19 @@ export function shapeYounisRow(source: YounisDoctorSource, month: { inProgress: 
   });
   const { label, result } = younisResult(visitDays.length, source.target, month.inProgress);
   const bricks = [...new Set(source.bricks.map((brick) => clean(brick)).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
+  const dayKinds: Record<string, YounisVisitKind> = {};
+  const dayVisits: Record<string, YounisVisitDetail[]> = {};
+  for (const visit of source.visitDetails ?? []) {
+    if (!byDay[visit.day]) continue; // only a day this row counts
+    dayKinds[visit.day] = strongerKind(dayKinds[visit.day], visit.kind);
+    (dayVisits[visit.day] ??= []).push(visit);
+  }
   return {
     brick: bricks.length ? bricks.join(" · ") : NO_BRICK_LABEL,
     byDay,
     closeDays: [...closeDays],
+    dayKinds,
+    dayVisits,
     closeRepeats: gaps.filter((gap) => gap < CLOSE_REPEAT_DAYS).length,
     covered: visitDays.length > 0,
     customerId: source.customerId,
@@ -324,4 +434,141 @@ export function younisFileName(repNames: string, territory: string, month: strin
 
 export function younisSearch(query: YounisQuery): string {
   return new URLSearchParams({ month: query.month, seat: query.seatId }).toString();
+}
+
+// ── The key cards (owner, 18 Dec 2026: "the coverage of the AM and the PM, and the frequency percentage, and the
+//    call rate in key cards aside each other") ────────────────────────────────────────────────────────────────
+
+export type YounisCallRateSide = {
+  /** Counted visits a working day. Null when the board scores none (no working day yet, or not asked). */
+  perDay: number | null;
+  target: number;
+  /** perDay against the target, 0–100+. */
+  attainmentPct: number | null;
+  /** Contracted for afternoons only — no morning visit was ever asked of him (AM only). */
+  notAsked: boolean;
+};
+
+/** The rep's call rate, AM and PM apart — the KPIs board's own row for him (`server.ts`). */
+export type YounisCallRate =
+  | {
+      readable: true;
+      /** Whose row it is — named only when the seat holds more than one person. */
+      repName: string;
+      /** The last day the rate scores: yesterday on a running month, because today is not over. */
+      through: string;
+      workingDays: number;
+      /** Hired inside the month and under a third of it worked — the board judges her by nothing yet. */
+      justStarted: boolean;
+      am: YounisCallRateSide;
+      pm: YounisCallRateSide;
+    }
+  | { readable: false; reason: string };
+
+export type YounisCardTone = "good" | "warn" | "bad" | "plain" | "muted";
+
+export type YounisKeyCard = {
+  key: string;
+  measure: "Coverage" | "Frequency" | "Call rate";
+  list: YounisList;
+  /** "PM coverage". */
+  label: string;
+  /** "80%", "7.2 a day", "Not asked". */
+  value: string;
+  /** "72 of 90 doctors seen". */
+  caption: string;
+  tone: YounisCardTone;
+};
+
+const LIST_NOUN: Record<YounisList, string> = { AM: "accounts", PM: "doctors" };
+
+/** "7.2 a day" — one decimal, the KPIs board's own precision. */
+export function callRateText(perDay: number): string {
+  return `${(Math.round(perDay * 10) / 10).toFixed(1)} a day`;
+}
+
+/**
+ * Six cards, three measures side by side, each with PM and AM APART (the AM · PM golden rule: never one figure for
+ * both). Coverage and frequency are this sheet's own arithmetic, so a manager can count them off the rows below;
+ * the call rate is the KPIs board's. Only the call rate carries a signal, because only it has an owner-set target
+ * (2 AM, 10 PM a day); a running month's shortfall is amber, a closed month's red.
+ */
+export function younisKeyCards(summaries: Record<YounisList, YounisSummary>, callRate: YounisCallRate, inProgress: boolean): YounisKeyCard[] {
+  const coverage = YOUNIS_LISTS.map((list): YounisKeyCard => {
+    const summary = summaries[list];
+    const base = { key: `coverage-${list}`, label: `${list} coverage`, list, measure: "Coverage" as const };
+    if (summary.doctors === 0) return { ...base, caption: `No ${list} ${LIST_NOUN[list]} on the list`, tone: "muted", value: "—" };
+    return { ...base, caption: `${summary.covered} of ${summary.doctors} ${LIST_NOUN[list]} seen`, tone: "plain", value: percentText(summary.coveragePct) };
+  });
+  const frequency = YOUNIS_LISTS.map((list): YounisKeyCard => {
+    const summary = summaries[list];
+    const base = { key: `frequency-${list}`, label: `${list} frequency`, list, measure: "Frequency" as const };
+    if (summary.withTarget === 0) return { ...base, caption: "No grade target set", tone: "muted", value: "—" };
+    return {
+      ...base,
+      caption: `${summary.onTarget} of ${summary.withTarget} on their grade${inProgress ? " so far" : ""}`,
+      tone: "plain",
+      value: percentText(summary.frequencyPct),
+    };
+  });
+  const rate = YOUNIS_LISTS.map((list): YounisKeyCard => {
+    const base = { key: `call-rate-${list}`, label: `${list} call rate`, list, measure: "Call rate" as const };
+    if (!callRate.readable) return { ...base, caption: callRate.reason, tone: "muted", value: "Not read" };
+    const side = list === "AM" ? callRate.am : callRate.pm;
+    if (side.notAsked) return { ...base, caption: "Afternoons only — no morning visit asked", tone: "muted", value: "Not asked" };
+    if (side.perDay === null) return { ...base, caption: "No working day scored yet", tone: "muted", value: "—" };
+    const against = side.attainmentPct === null ? `target ${side.target} a day` : `${side.attainmentPct}% of ${side.target} a day`;
+    if (callRate.justStarted) return { ...base, caption: `${against} · just started, not judged`, tone: "muted", value: callRateText(side.perDay) };
+    const tone: YounisCardTone = side.attainmentPct === null ? "plain" : side.attainmentPct >= 100 ? "good" : inProgress ? "warn" : "bad";
+    return { ...base, caption: against, tone, value: callRateText(side.perDay) };
+  });
+  return [...coverage, ...frequency, ...rate];
+}
+
+/** "Call rate to 17 Dec · 12 working days" — where the board's rate stands, said once beside the cards. */
+export function younisCallRateNote(callRate: YounisCallRate): string {
+  if (!callRate.readable) return "Call rate not read";
+  return `Call rate to ${dayMonthLabel(callRate.through)} · ${callRate.workingDays} working ${callRate.workingDays === 1 ? "day" : "days"}`;
+}
+
+// ── Where the eye goes (owner, 18 Dec 2026: "use colors in the text and in the names of the doctors … colors and
+// highlights to facilitate insights and to get my eye go down on what it should go on") ─────────────────────────
+// ONE signal per doctor, shared by the sheet and the page so the two never colour a doctor differently. Restraint
+// is the point: a running month's "so far" stays plain ink, because on the 10th nearly every doctor is short and a
+// page where everything is amber points nowhere. What earns colour is what a manager acts on: a doctor nobody has
+// seen (red), one visited past his grade (amber), one bunched back inside a week (amber, on the day itself), one
+// short once the month has closed (amber), and one exactly on his grade (green).
+
+export type YounisRowSignal = {
+  /** The doctor's name, the visits figure and the "against grade" text wear this ink. */
+  tone: YounisCardTone;
+  /** A highlight bar at the row's edge, and a tinted "against grade" — only for the rows worth stopping at. */
+  marked: boolean;
+};
+
+export function younisRowSignal(row: Pick<YounisDoctorRow, "result">, inProgress: boolean): YounisRowSignal {
+  if (row.result === "not-visited") return { marked: true, tone: "bad" };
+  if (row.result === "over") return { marked: true, tone: "warn" };
+  if (row.result === "on-target") return { marked: true, tone: "good" };
+  if (row.result === "under") return inProgress ? { marked: false, tone: "plain" } : { marked: true, tone: "warn" };
+  return { marked: false, tone: "plain" };
+}
+
+export type YounisLookItem = { key: string; count: number; text: string; tone: YounisCardTone };
+
+/**
+ * "Where to look", one list at a time: the counts behind the colours, worst first, each in its own ink. Only the
+ * ones that are not zero — a line of zeros is a line nobody reads.
+ */
+export function younisWhereToLook(rows: readonly YounisDoctorRow[], list: YounisList, inProgress: boolean): YounisLookItem[] {
+  const mine = rows.filter((row) => row.list === list);
+  const count = (test: (row: YounisDoctorRow) => boolean) => mine.filter(test).length;
+  const items: YounisLookItem[] = [
+    { count: count((row) => row.result === "not-visited"), key: "missed", text: inProgress ? "not seen yet" : "not seen", tone: "bad" },
+    { count: count((row) => row.closeRepeats > 0), key: "close", text: `seen again inside ${CLOSE_REPEAT_DAYS} days`, tone: "warn" },
+    { count: count((row) => row.result === "over"), key: "over", text: "over their grade", tone: "warn" },
+    { count: inProgress ? 0 : count((row) => row.result === "under"), key: "short", text: "short of their grade", tone: "warn" },
+    { count: count((row) => row.result === "on-target"), key: "on", text: "on their grade", tone: "good" },
+  ];
+  return items.filter((item) => item.count > 0);
 }
