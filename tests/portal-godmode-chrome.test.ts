@@ -332,7 +332,7 @@ export function runPortalGodmodeChromeTests() {
   );
   assert.doesNotMatch(quickActionsLib, /method: "POST"|method: "PATCH"|fetch\(/i, "the shared action list only names destinations — it never acts");
   assert.doesNotMatch(layout, /"\/employee-portals\/direct-orders\/new"/, "quick-action hrefs stay OUT of the layout — the phone-bar guard reads every href literal here");
-  assert.match(topNav, /\[&>\*:not\(:first-child\)\]:border-l[\s\S]*?<DisplayScaleControl isAdminMode=\{false\} \/>\s*<EmployeePortalInbox mailboxConnected=\{data\.mailboxConnected\} \/>/, "zoom and the unified inbox are one bordered cluster with dividers; the inbox is told what the shell's render already knows about the mailbox");
+  assert.match(topNav, /\[&>\*:not\(:first-child\)\]:border-l[\s\S]*?<DisplayScaleControl isAdminMode=\{false\} \/>\s*<PortalThemeSwitch \/>\s*<EmployeePortalInbox mailboxConnected=\{data\.mailboxConnected\} \/>/, "zoom, the Light / Dark switch and the unified inbox are one bordered cluster with dividers; the inbox is told what the shell's render already knows about the mailbox");
 
   // The unified inbox (item 2): notifications + messages behind ONE bell with two tabs, reusing the
   // shared components in their embedded mode. It only navigates/marks-read via those components; it
