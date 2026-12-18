@@ -207,6 +207,17 @@ export function runDepsRefreshTests() {
   assert.match(actionsGroup![2], /update-types:\s*\n\s+- "minor"\s*\n\s+- "patch"\s*(\n|$)/, "the actions-minor-and-patch group takes minors and patches, and nothing else");
   assert.doesNotMatch(actionsGroup![2], /major|applies-to/, "a major action update is never swept into the weekly group");
 
+  // ---- both weekly runs start at 06:00 Cairo -------------------------------------------------------
+  // Without a time, Dependabot picks its own hour on Monday, so a report that reads the week's PRs at
+  // noon could run before they exist (18 Dec 2026).
+  for (const [name, block] of [["npm", npmEcosystem!], ["github-actions", actionsEcosystem!]] as const) {
+    assert.match(
+      block,
+      /schedule:\s*\n\s+interval: weekly\s*\n\s+day: monday\s*\n\s+time: "06:00"\s*\n\s+timezone: "Africa\/Cairo"/,
+      `HEADLINE: Dependabot's weekly ${name} run starts Monday 06:00 Cairo`,
+    );
+  }
+
   // ---- the floor that asked for it now points here -------------------------------------------------
   assert.match(read("pnpm-workspace.yaml"), /SCHEDULED 2026-10-23[\s\S]{0,200}scripts\/deps-refresh/, "the fast-uri note must say the refresh is scheduled, and where");
 }
