@@ -16,12 +16,14 @@ import {
   younisKeyCards,
   younisRowSignal,
   younisSearch,
+  younisVisitNote,
   younisWhereToLook,
   type YounisCardTone,
   type YounisDay,
   type YounisDoctorRow,
   type YounisKeyCard,
   type YounisList,
+  type YounisVisitKind,
 } from "@/lib/younis/rules";
 import { loadYounisReport, loadYounisTerritories, type YounisReport } from "@/lib/younis/server";
 
@@ -206,16 +208,28 @@ function ResultChip({ row, inProgress }: { row: YounisDoctorRow; inProgress: boo
   );
 }
 
-/** One day's square: a visit is ink, a visit back inside a week is amber, two on a day carry the number. */
+/** A double visit is indigo, a chain teal — the same two grounds as the Excel sheet; a visit made alone stays ink. */
+const KIND_GROUND: Record<YounisVisitKind, string | null> = { chain: "bg-teal-700", double: "bg-indigo-600", product_manager: null, single: null };
+
+/**
+ * One day's square: a visit is ink, a double indigo, a chain teal, and a visit back inside a week amber (a frame on a
+ * double or a chain); two on a day carry the number. Pointing at it says the time, who went and what the rep wrote.
+ */
 function DayMark({ row, day, compact }: { row: YounisDoctorRow; day: YounisDay; compact?: boolean }) {
   const count = row.byDay[day.iso] ?? 0;
   const ground = !day.working ? "bg-slate-100" : "bg-white";
   if (count === 0) return <span aria-hidden className={`block ${compact ? "h-3" : "h-5"} w-full ${ground}`} />;
   const close = row.closeDays.includes(day.iso);
+  const kind = KIND_GROUND[row.dayKinds[day.iso] ?? "single"];
+  const fill = kind ?? (close ? "bg-amber-500" : "bg-slate-900");
+  const frame = kind && close ? "outline outline-2 -outline-offset-2 outline-amber-400" : "";
+  const said = younisVisitNote(row.dayVisits[day.iso] ?? [])
+    .map((block) => `${block.title}\n${block.body}`)
+    .join("\n\n");
   return (
     <span
-      className={`flex ${compact ? "h-3" : "h-5"} w-full items-center justify-center text-[10px] font-black leading-none text-white ${close ? "bg-amber-500" : "bg-slate-900"}`}
-      title={`${dayMonthLabel(day.iso)}${count > 1 ? ` · ${count} visits` : ""}${close ? ` · back inside ${CLOSE_REPEAT_DAYS} days` : ""}`}
+      className={`flex ${compact ? "h-3" : "h-5"} w-full items-center justify-center text-[10px] font-black leading-none text-white ${fill} ${frame}`}
+      title={said || `${dayMonthLabel(day.iso)}${count > 1 ? ` · ${count} visits` : ""}${close ? ` · back inside ${CLOSE_REPEAT_DAYS} days` : ""}`}
     >
       {count > 1 && !compact ? count : null}
     </span>
@@ -368,6 +382,12 @@ function SheetBody({ report }: { report: YounisReport }) {
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-100 pt-4 text-xs text-slate-600">
             <span className="inline-flex items-center gap-1.5">
               <span aria-hidden className="inline-block h-3 w-3 bg-slate-900" /> A counted visit (a number: two or more that day)
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden className="inline-block h-3 w-3 bg-indigo-600" /> Double visit
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden className="inline-block h-3 w-3 bg-teal-700" /> Chain visit
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span aria-hidden className="inline-block h-3 w-3 bg-amber-500" /> Back inside {CLOSE_REPEAT_DAYS} days

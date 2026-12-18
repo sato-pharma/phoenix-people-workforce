@@ -126,7 +126,74 @@ export type YounisDoctorSource = {
   visitDays: string[];
   /** The grade's monthly visits, or null when his grade asks for no number. */
   target: number | null;
+  /** What each counted visit was, for the tick's colour and pop-up — absent where the details were not read. */
+  visitDetails?: YounisVisitDetail[];
 };
+
+/** How a visit was made. A product manager on a visit is its own kind, never a double (`phoenix-crm-visits`). */
+export type YounisVisitKind = "single" | "double" | "chain" | "product_manager";
+
+/** One counted visit as the rep recorded it — shown in the tick's pop-up, counted in nothing. */
+export type YounisVisitDetail = {
+  day: string;
+  kind: YounisVisitKind;
+  /** "10:42 AM" in Cairo, or null — a visit copied from iReports360 has no clock. */
+  time: string | null;
+  copied: boolean;
+  /** Who went with the rep, by name, in order. */
+  withNames: string[];
+  products: string[];
+  comment: string | null;
+  /** The objection's label, never its stored key; null for none. */
+  objection: string | null;
+  objectionNote: string | null;
+  /** The next step's label; null for none. */
+  nextStep: string | null;
+  voiceSeconds: number | null;
+};
+
+export function younisVisitKind(value: string | null | undefined): YounisVisitKind {
+  return value === "double" || value === "chain" || value === "product_manager" ? value : "single";
+}
+
+const KIND_WEIGHT: Record<YounisVisitKind, number> = { chain: 3, double: 2, product_manager: 1, single: 0 };
+
+/** A day with two visits wears the stronger one's colour — a chain over a double over one made alone. */
+function strongerKind(left: YounisVisitKind | undefined, right: YounisVisitKind): YounisVisitKind {
+  return left && KIND_WEIGHT[left] >= KIND_WEIGHT[right] ? left : right;
+}
+
+function kindLine(visit: YounisVisitDetail): string | null {
+  const names = visit.withNames.length ? visit.withNames.join(" and ") : null;
+  if (visit.kind === "double") return names ? `Double visit with ${names}` : "Double visit";
+  if (visit.kind === "chain") return names ? `Chain visit with ${names}` : "Chain visit";
+  if (visit.kind === "product_manager") return names ? `With the product manager, ${names}` : "With the product manager";
+  return names ? `With ${names}` : null;
+}
+
+function voiceText(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
+}
+
+/**
+ * The pop-up on one day's tick: the time, who went, the products, the rep's own comment, the objection and the next
+ * step — each visit of that day in its own block. What he wrote is shown as he wrote it; nothing here is judged.
+ */
+export function younisVisitNote(visits: readonly YounisVisitDetail[]): { title: string; body: string }[] {
+  return visits.map((visit, index) => {
+    const when = visit.time ?? (visit.copied ? "time not recorded (copied from iReports360)" : "time not recorded");
+    const lead = visits.length > 1 ? `Visit ${index + 1} of ${visits.length} · ` : "";
+    const lines = [
+      kindLine(visit),
+      visit.products.length ? `Products: ${visit.products.join(" · ")}` : null,
+      visit.comment ? visit.comment.trim() : "No comment written.",
+      visit.objection ? `Objection: ${visit.objection}${visit.objectionNote ? ` — ${visit.objectionNote.trim()}` : ""}` : null,
+      visit.nextStep ? `Next step: ${visit.nextStep}` : null,
+      visit.voiceSeconds ? `Voice note ${voiceText(visit.voiceSeconds)} — listen to it in Phoenix` : null,
+    ].filter((line): line is string => Boolean(line));
+    return { body: lines.join("\n"), title: `${lead}${dayMonthLabel(visit.day)} · ${when}` };
+  });
+}
 
 export type YounisResult = "not-visited" | "under" | "on-target" | "over" | "no-target";
 
@@ -156,6 +223,10 @@ export type YounisDoctorRow = {
   closeDays: string[];
   /** The one plain sentence about the shape of his month, or null when there is nothing to say. */
   note: string | null;
+  /** Each visit day's kind — the stronger of two on one day. */
+  dayKinds: Record<string, YounisVisitKind>;
+  /** Each visit day's visits as recorded, for the tick's pop-up; empty where the details were not read. */
+  dayVisits: Record<string, YounisVisitDetail[]>;
 };
 
 function daysBetween(from: string, to: string): number {
@@ -208,10 +279,19 @@ export function shapeYounisRow(source: YounisDoctorSource, month: { inProgress: 
   });
   const { label, result } = younisResult(visitDays.length, source.target, month.inProgress);
   const bricks = [...new Set(source.bricks.map((brick) => clean(brick)).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
+  const dayKinds: Record<string, YounisVisitKind> = {};
+  const dayVisits: Record<string, YounisVisitDetail[]> = {};
+  for (const visit of source.visitDetails ?? []) {
+    if (!byDay[visit.day]) continue; // only a day this row counts
+    dayKinds[visit.day] = strongerKind(dayKinds[visit.day], visit.kind);
+    (dayVisits[visit.day] ??= []).push(visit);
+  }
   return {
     brick: bricks.length ? bricks.join(" · ") : NO_BRICK_LABEL,
     byDay,
     closeDays: [...closeDays],
+    dayKinds,
+    dayVisits,
     closeRepeats: gaps.filter((gap) => gap < CLOSE_REPEAT_DAYS).length,
     covered: visitDays.length > 0,
     customerId: source.customerId,

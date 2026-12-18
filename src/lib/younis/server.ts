@@ -18,6 +18,7 @@ import type { AccessContext } from "@/lib/auth/permissions";
 import { loadCallRateHolidays } from "@/lib/crm/call-rate-holidays";
 import { cairoTodayIso } from "@/lib/crm/dates";
 import { getKpisBoard } from "@/lib/crm/kpis-board";
+import { cairoMonthDayTime12h } from "@/lib/format/cairo-datetime";
 import { canOpenSubject, type FieldActivityAccess } from "@/lib/field-activity/access";
 import { canonicalHrIdKey } from "@/lib/hr-id";
 import { gradeTarget } from "@/lib/phoenix-crm/coverage";
@@ -26,6 +27,9 @@ import { seatOccupants, territoryName, type OrgSeat } from "@/lib/phoenix-crm/sc
 import { loadPhoenixCrmOrg } from "@/lib/phoenix-crm/server/org";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { listedCustomers, visitDaysByCustomer } from "@/lib/phoenix-crm/server/reports";
+import type { ReportVisitDetail } from "@/lib/phoenix-crm/server/reports";
+import { loadVisitCompanionIds } from "@/lib/phoenix-crm/server/visit-companions";
+import { isVisitNextStep, isVisitObjection, visitNextStepLabel, visitObjectionLabel } from "@/lib/phoenix-crm/visit-outcome";
 import { loadPhoenixCrmConfig } from "@/lib/phoenix-crm/server/settings";
 import type { PhoenixCrmGrade } from "@/lib/phoenix-crm/types";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
@@ -43,6 +47,8 @@ import {
   type YounisList,
   type YounisQuery,
   type YounisSummary,
+  younisVisitKind,
+  type YounisVisitDetail,
 } from "@/lib/younis/rules";
 
 export type YounisTerritory = {
@@ -215,13 +221,15 @@ export async function loadYounisReport(access: FieldActivityAccess, query: Youni
 
   const [listed, visits, config, bricks, waiting, holidays, callRate] = await Promise.all([
     listedCustomers(query.seatId, false, month),
-    visitDaysByCustomer(query.seatId, false, month),
+    visitDaysByCustomer(query.seatId, false, month, { details: true }),
     loadPhoenixCrmConfig(),
     activeBricksByCustomer(query.seatId),
     waitingDoctors(query.seatId),
     loadCallRateHolidays(month.monthStart, month.monthEnd).catch(() => ({ complete: false, dates: new Set<string>() })),
     loadYounisCallRate(territory, month.month, cairoToday),
   ]);
+
+  const details = await describeVisits(visits.visits);
 
   // Where the month has got to: today on a running month, so no note judges a day nobody has lived.
   const through = month.monthEnd > cairoToday ? cairoToday : month.monthEnd;
@@ -243,6 +251,7 @@ export async function loadYounisReport(access: FieldActivityAccess, query: Youni
             speciality: text(row.speciality),
             target: gradeTarget(config.settings, list, grade),
             visitDays: visits.days.get(customerId) ?? [],
+            visitDetails: details.get(customerId) ?? [],
           },
           { inProgress: month.inProgress, through },
         ),
@@ -264,4 +273,46 @@ export async function loadYounisReport(access: FieldActivityAccess, query: Youni
     territory,
     waitingForValidation: waiting,
   };
+}
+
+/**
+ * The tick's pop-up, per customer: each counted visit with WHO WENT by name — the people the row names and the
+ * companions table adds (`phoenix_crm_visit_companions` is the truth about who went), the rep himself left out.
+ * Best-effort: a companion or name read that fails leaves the visit described without names, never unshown.
+ */
+async function describeVisits(byCustomer: Map<string, ReportVisitDetail[]> | undefined): Promise<Map<string, YounisVisitDetail[]>> {
+  const out = new Map<string, YounisVisitDetail[]>();
+  if (!byCustomer || byCustomer.size === 0) return out;
+  const all = [...byCustomer.values()].flat();
+  const companions = await loadVisitCompanionIds(all.filter((visit) => visit.kind !== "single").map((visit) => visit.id)).catch(() => new Map<string, string[]>());
+  const people = (visit: ReportVisitDetail) => {
+    const rep = canonicalHrIdKey(visit.repHrId ?? "");
+    const seen = new Set<string>();
+    return [...visit.namedHrIds, ...(companions.get(visit.id) ?? [])].filter((hrId) => {
+      const key = canonicalHrIdKey(hrId);
+      if (!key || key === rep || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  };
+  const names = await loadPeopleNames(all.flatMap(people)).catch(() => null);
+  for (const [customerId, visits] of byCustomer) {
+    out.set(
+      customerId,
+      visits.map((visit) => ({
+        comment: visit.comment,
+        copied: visit.copied,
+        day: visit.day,
+        kind: younisVisitKind(visit.kind),
+        nextStep: isVisitNextStep(visit.nextStep) && visit.nextStep !== "none" ? visitNextStepLabel(visit.nextStep) : null,
+        objection: isVisitObjection(visit.objection) && visit.objection !== "none" ? visitObjectionLabel(visit.objection) : null,
+        objectionNote: visit.objectionNote,
+        products: visit.products,
+        time: visit.capturedAt ? (cairoMonthDayTime12h(visit.capturedAt).split(", ").pop() ?? null) : null,
+        voiceSeconds: visit.voiceSeconds,
+        withNames: names ? people(visit).map((hrId) => nameOf(names, hrId)) : [],
+      })),
+    );
+  }
+  return out;
 }

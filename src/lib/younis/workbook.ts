@@ -15,6 +15,7 @@
  */
 
 import ExcelJS from "exceljs";
+import JSZip from "jszip";
 
 import { HOUSE_XLSX_COLORS, HOUSE_XLSX_FONT, HOUSE_XLSX_SIGNAL } from "@/lib/export/house-xlsx-palette";
 import { houseGeneratedAt, writeHouseMasthead } from "@/lib/export/house-xlsx-identity";
@@ -30,8 +31,10 @@ import {
   younisCallRateNote,
   younisKeyCards,
   younisRowSignal,
+  younisVisitNote,
   younisWhereToLook,
   type YounisCardTone,
+  type YounisVisitKind,
   type YounisList,
   type YounisSummary,
 } from "@/lib/younis/rules";
@@ -70,6 +73,49 @@ export function younisSummaryLine(list: YounisList, summary: YounisSummary): str
       : "no grade target set",
     `${summary.closeRepeatDoctors} with a repeat inside ${CLOSE_REPEAT_DAYS} days`,
   ].join(" · ");
+}
+
+/**
+ * A tick's ground by how the visit was made (owner, 18 Dec 2026: "give the double visits a color and the chain visits
+ * another color"): a visit made alone keeps the light brand ground; a double is indigo and a chain teal, both with
+ * white ink, so they read from across the sheet. Neither is a signal colour — nothing here is good or bad.
+ */
+export const YOUNIS_KIND_FILL: Record<YounisVisitKind, { fill: string; ink: string } | null> = {
+  chain: { fill: "FF0F766E", ink: "FFFFFFFF" },
+  double: { fill: "FF4338CA", ink: "FFFFFFFF" },
+  product_manager: null,
+  single: null,
+};
+
+/** The pop-up's box: eight day columns wide, and as many rows tall as its text needs. */
+const NOTE_COLUMNS = 8;
+function noteRows(text: string): number {
+  const lines = text.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 44)), 0);
+  return Math.min(18, Math.max(4, Math.ceil(lines * 0.8) + 1));
+}
+
+/**
+ * ExcelJS draws every note in its default 2 × 4 cell box, which over the narrow day columns cuts the rep's comment
+ * off. The box is the VML shape's `x:Anchor`, so it is rewritten here from each note's own row and column — nothing
+ * else in the file is touched.
+ */
+async function sizeNoteBoxes(buffer: ArrayBuffer | Buffer, rowsByCell: Map<string, number>): Promise<Buffer> {
+  if (rowsByCell.size === 0) return Buffer.from(buffer as ArrayBuffer);
+  const zip = await JSZip.loadAsync(buffer);
+  for (const name of Object.keys(zip.files).filter((file) => /^xl\/drawings\/vmlDrawing\d+\.vml$/.test(file))) {
+    const vml = await zip.file(name)!.async("string");
+    const sized = vml.replace(/<v:shape\b[\s\S]*?<\/v:shape>/g, (shape) => {
+      const row = Number(/<x:Row>(\d+)<\/x:Row>/.exec(shape)?.[1]);
+      const column = Number(/<x:Column>(\d+)<\/x:Column>/.exec(shape)?.[1]);
+      const rows = rowsByCell.get(`${row}:${column}`);
+      if (!Number.isFinite(row) || !Number.isFinite(column) || rows === undefined) return shape;
+      const top = Math.max(row - 1, 0);
+      const anchor = [column + 1, 6, top, 4, column + 1 + NOTE_COLUMNS, 2, top + rows, 4].join(", ");
+      return shape.replace(/<x:Anchor>[^<]*<\/x:Anchor>/, `<x:Anchor>${anchor}</x:Anchor>`);
+    });
+    zip.file(name, sized);
+  }
+  return Buffer.from(await zip.generateAsync({ compression: "DEFLATE", type: "uint8array" }));
 }
 
 /** The signal's ink for a doctor's own text — plain is the house ink, never a colour. */
@@ -234,6 +280,8 @@ export async function buildYounisWorkbook(report: YounisReport, generatedAtIso: 
 
   // ── One row per doctor ───────────────────────────────────────────────────────────────────────────
   const firstDataRow = row;
+  /** Each pop-up's box height, keyed by the note's zero-based "row:column" as the VML names it. */
+  const noteBoxes = new Map<string, number>();
   report.rows.forEach((doctor, index) => {
     const excelRow = sheet.getRow(row);
     const zebra = index % 2 === 1;
@@ -257,14 +305,31 @@ export async function buildYounisWorkbook(report: YounisReport, generatedAtIso: 
     days.forEach((day, dayIndex) => {
       const count = doctor.byDay[day.iso] ?? 0;
       if (count > 0) {
-        // A visit that came back inside a week wears the amber signal on the day itself.
+        // A double or chain visit wears its own ground; a visit back inside a week wears the amber signal on the day
+        // itself — on a double or a chain as an amber frame, so both are still read.
         const close = doctor.closeDays.includes(day.iso);
+        const kind = YOUNIS_KIND_FILL[doctor.dayKinds[day.iso] ?? "single"];
         put(dayStart + dayIndex, count > 1 ? count : "✓", {
           bold: true,
           center: true,
-          fill: close ? HOUSE_XLSX_SIGNAL.warn.tint : HOUSE_XLSX_COLORS.light,
-          ink: close ? HOUSE_XLSX_SIGNAL.warn.ink : HOUSE_XLSX_COLORS.deep,
+          fill: kind ? kind.fill : close ? HOUSE_XLSX_SIGNAL.warn.tint : HOUSE_XLSX_COLORS.light,
+          ink: kind ? kind.ink : close ? HOUSE_XLSX_SIGNAL.warn.ink : HOUSE_XLSX_COLORS.deep,
         });
+        const tick = excelRow.getCell(dayStart + dayIndex);
+        if (kind && close) {
+          const amber = { color: { argb: "FFF59E0B" }, style: "medium" as const };
+          tick.border = { bottom: amber, left: amber, right: amber, top: amber };
+        }
+        // The pop-up: the time, who went, the products and the rep's own words, each visit of the day in its block.
+        const blocks = younisVisitNote(doctor.dayVisits[day.iso] ?? []);
+        if (blocks.length > 0) {
+          const texts = blocks.flatMap((block, index) => [
+            { font: { bold: true, color: { argb: HOUSE_XLSX_COLORS.deep }, name: HOUSE_XLSX_FONT, size: 9 }, text: `${index ? "\n\n" : ""}${block.title}\n` },
+            { font: { color: { argb: HOUSE_XLSX_COLORS.ink }, name: HOUSE_XLSX_FONT, size: 9 }, text: block.body },
+          ]);
+          tick.note = { editAs: "absolute", texts } as ExcelJS.Comment;
+          noteBoxes.set(`${row - 1}:${dayStart + dayIndex - 1}`, noteRows(texts.map((part) => part.text).join("")));
+        }
       } else {
         put(dayStart + dayIndex, null, { center: true, fill: day.working ? undefined : REST_FILL });
       }
@@ -324,7 +389,7 @@ export async function buildYounisWorkbook(report: YounisReport, generatedAtIso: 
     })),
     {
       emphasis: false,
-      text: `A tick is a counted visit; a number is two or more on one day. Grey days are Thursday, Friday and national holidays. "Days between" in amber is a repeat inside ${CLOSE_REPEAT_DAYS} days. Pharmacies are not on this sheet.`,
+      text: `A tick is a counted visit; a number is two or more on one day. Indigo is a double visit, teal a chain visit; amber is a visit back inside ${CLOSE_REPEAT_DAYS} days. Point at a tick (tap it on a phone) for its time, who went, the products and the rep's comment. Grey days are Thursday, Friday and national holidays. Pharmacies are not on this sheet.`,
     },
     ...(report.holidaysUnread ? [{ emphasis: false, text: "The holiday calendar could not be read, so a holiday may show as a working day." }] : []),
   ];
@@ -346,5 +411,5 @@ export async function buildYounisWorkbook(report: YounisReport, generatedAtIso: 
   sheet.pageSetup = { fitToHeight: 0, fitToPage: true, fitToWidth: 1, margins: { bottom: 0.4, footer: 0.2, header: 0.2, left: 0.3, right: 0.3, top: 0.4 }, orientation: "landscape", paperSize: 9 };
 
   const buffer = await workbook.xlsx.writeBuffer();
-  return Buffer.from(buffer as ArrayBuffer);
+  return sizeNoteBoxes(buffer as ArrayBuffer, noteBoxes);
 }
