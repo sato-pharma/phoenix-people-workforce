@@ -93,27 +93,49 @@ export async function runPortalDarkThemeTests() {
   );
   assert.match(readFileSync("app/globals.css", "utf8"), /@import "\.\.\/src\/styles\/portal-dark\.css";/, "globals.css imports the dark palette");
 
-  const surface = palette.parseColor(palette.DARK.surface);
-  const paper = palette.parseColor(palette.DARK.paper);
-  for (const [step, floor] of [[900, 7], [800, 7], [700, 7], [600, 4.5], [500, 4.5], [400, 4.5]] as const) {
-    for (const [ground, name] of [[surface, "card"], [paper, "page"], [palette.parseColor(palette.NEUTRAL_DARK[50]), "slate-50 panel"]] as const) {
-      const ratio = palette.contrast(palette.parseColor(palette.NEUTRAL_DARK[step]), ground);
-      assert.ok(ratio >= floor, `text-slate-${step} reads ${ratio.toFixed(2)}:1 on the dark ${name} (needs ${floor})`);
-    }
-  }
+  // "Redo it, stronger" (owner, 18 Dec 2026, after "there's no contrast at all in dark mode"): every
+  // text shade the portal uses reads 7:1 or better (WCAG AAA) on every dark ground it can sit on —
+  // the page, the card and the pale-panel steps (two exceptions, named at the floor). Read through
+  // the library's own darkValue(), so the test judges the colours the stylesheet really ships.
+  const grounds = [
+    [palette.DARK.paper, "page"],
+    [palette.DARK.surface, "card"],
+    [palette.NEUTRAL_DARK[50], "50 panel"],
+    [palette.NEUTRAL_DARK[100], "100 panel"],
+  ] as const;
   const light = palette.readLightPalette(ROOT);
-  const hues = palette.paletteFamilies(light).filter((f: string) => !palette.NEUTRALS.includes(f));
-  assert.ok(hues.includes("orange") && hues.includes("emerald"), "the hue families were read from Tailwind");
-  for (const hue of hues) {
-    const tint = palette.resolveDarkValue(`color-mix(in oklab, ${light.get(`${hue}-500`)} 13%, ${palette.DARK.surface})`);
-    for (const [step, source] of [[600, 400], [700, 300], [800, 200], [900, 100]]) {
-      const text = palette.parseColor(light.get(`${hue}-${source}`));
-      for (const [ground, name] of [[surface, "card"], [tint, `${hue}-50 tint`]] as const) {
-        const ratio = palette.contrast(text, ground);
-        assert.ok(ratio >= 4.5, `text-${hue}-${step} reads ${ratio.toFixed(2)}:1 on the dark ${name}`);
+  const families = palette.paletteFamilies(light);
+  assert.ok(families.includes("orange") && families.includes("emerald") && families.includes("slate"), "the palette families were read from Tailwind");
+  let judged = 0;
+  for (const family of families) {
+    for (const step of [400, 500, 600, 700, 800, 900, 950]) {
+      if (!light.has(`${family}-${step}`)) continue;
+      const isNeutral = palette.NEUTRALS.includes(family);
+      if (!isNeutral && step < 600) continue; // a hue's 400 and 500 are fills (bars, dots), kept as they are
+      // Two held lower on purpose: the faintest grey (6:1), and Phoenix orange as text (6.5:1) — any
+      // lighter and it stops being the brand orange; it is still 7:1+ on the page and the card.
+      const floor = isNeutral && step === 400 ? 6 : family === "orange" && step <= 700 ? 6.5 : 7;
+      const text = palette.resolveDarkValue(palette.darkValue(family, step, light));
+      for (const [ground, name] of grounds) {
+        const ratio = palette.contrast(text, palette.parseColor(ground));
+        assert.ok(ratio >= floor, `text-${family}-${step} reads ${ratio.toFixed(2)}:1 on the dark ${name} (needs ${floor})`);
+        judged += 1;
       }
     }
   }
+  assert.ok(judged > 400, `the contrast floors judged every family (${judged} pairs)`);
+  // No muted tints: a pale hue panel (50-300) is a neutral step, never a colour mixed into the ground.
+  for (const family of families) {
+    for (const step of [50, 100, 200, 300]) {
+      if (!light.has(`${family}-${step}`)) continue;
+      assert.equal(palette.darkValue(family, step, light), palette.NEUTRAL_DARK[step], `bg-${family}-${step} is the neutral ${step} step, not a tint`);
+    }
+  }
+  // Orange is the only accent: a decorative hue's text turns to the neutral ink.
+  for (const family of ["blue", "indigo", "violet", "sky"]) {
+    assert.equal(palette.darkValue(family, 700, light), palette.NEUTRAL_DARK[700], `text-${family}-700 turns to the neutral ink`);
+  }
+  assert.notEqual(palette.darkValue("emerald", 700, light), palette.NEUTRAL_DARK[700], "a status hue keeps its colour");
 
   // ------------------------------------------------------------------ 3. what it must not touch
 

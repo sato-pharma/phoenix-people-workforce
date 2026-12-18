@@ -21,7 +21,7 @@
 //      the point, but it would also turn a bg-slate-900 header band pale under its white words. An
 //      element with a dark or strong fill gets the LIGHT values back on itself ("restore"), so its
 //      own fill and everything written inside it render exactly as in light mode.
-//   3. A FILLED BUTTON KEEPS ITS FILL. Coloured 600-950 steps become the lighter text shades, and a
+//   3. A FILLED BUTTON KEEPS ITS FILL. Coloured 600-950 steps become bright text (or white), and a
 //      bg-orange-600 button is restored by the same rule, so its white label stays legible.
 //   4. HARD-CODED LIGHT COLOURS. bg-[#FCFDFE], light gradients and white inner highlights do not go
 //      through a variable. They are found by scanning src/ and app/ and get dark equivalents.
@@ -41,31 +41,65 @@ import path from "node:path";
 
 export const OUTPUT_FILE = "src/styles/portal-dark.css";
 
-/** The dark grounds — the same values as tokens.css's .dark block. */
+/**
+ * The dark grounds. Owner, 18 Dec 2026, on the first version (warm blue-grey grounds, tinted panels):
+ * "the colours don't suit at all and there's no contrast at all in dark mode" — he chose "Redo it,
+ * stronger": a near-black ground, white text, Phoenix orange the only accent, no muted tints. So the
+ * grounds are NEUTRAL (no blue or warm cast), a clear step apart, and the ink is pure white. They
+ * override tokens.css's .dark --phx- values for the portal (DARK_PHX_TOKENS below).
+ */
 export const DARK = {
-  paper: "#0e1014",
-  surface: "#181b21",
-  surface2: "#1e2229",
-  ink: "#eceae6",
-  line: "#2a2d34",
+  paper: "#08080a",
+  surface: "#131316",
+  surface2: "#1b1b1f",
+  ink: "#ffffff",
+  line: "#303036",
+};
+
+/** The --phx- tokens the portal's components read, set to the same strong grounds. */
+export const DARK_PHX_TOKENS = {
+  "--phx-paper": DARK.paper,
+  "--phx-paper-2": "#0e0e11",
+  "--phx-surface": DARK.surface,
+  "--phx-surface-2": DARK.surface2,
+  "--phx-ink": DARK.ink,
+  "--phx-ink-2": "#dcdce0",
+  "--phx-ink-soft": "#b4b4bb",
+  "--phx-ink-faint": "#8e8e96",
+  "--phx-line": DARK.line,
+  "--phx-line-strong": "#4a4a52",
+  "--phx-accent": "#fb8534",
+  "--phx-accent-soft": DARK.surface2,
+  "--phx-accent-line": "#fb8534",
+  "--phx-ok-bg": DARK.surface2,
+  "--phx-warn-bg": DARK.surface2,
+  "--phx-danger-bg": DARK.surface2,
+  "--phx-info-bg": DARK.surface2,
 };
 
 // Tailwind 4.2 added mauve, olive, mist and taupe — greys too, so they turn over with the rest.
 export const NEUTRALS = ["slate", "gray", "zinc", "neutral", "stone", "mauve", "olive", "mist", "taupe"];
-/** The grey ramp turned over onto the dark grounds: 50-300 are panels and lines, 400 up is text. */
+/** The grey ramp turned over onto the dark grounds: 50-300 are panels and lines, 400 up is text — neutral, no cast. */
 export const NEUTRAL_DARK = {
-  50: "#1e2229",
-  100: "#252930",
-  200: "#2f333b",
-  300: "#3e434c",
-  400: "#8a8e96",
-  500: "#a0a4ab",
-  600: "#b6b9be",
-  700: "#cacccf",
-  800: "#dcdddf",
-  900: "#eceae6",
-  950: "#f6f5f2",
+  50: DARK.surface2,
+  100: "#222227",
+  200: DARK.line,
+  300: "#4a4a52",
+  400: "#a8a8b0",
+  500: "#c4c4cb",
+  600: "#dcdce0",
+  700: "#ececef",
+  800: "#f6f6f7",
+  900: "#ffffff",
+  950: "#ffffff",
 };
+
+/**
+ * The hues that carry a MEANING (done, late, refused, money) keep their colour as bright text; every
+ * other hue is decoration, and its text turns white so orange stays the only accent. Fills from 400
+ * up keep their own hue everywhere (chart bars, dots, filled buttons).
+ */
+export const STATUS_HUES = ["red", "rose", "orange", "amber", "yellow", "green", "emerald"];
 const STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
 /** Steps whose FILL is strong enough to carry white text — such an element is restored. */
 const STRONG_FILL = { neutral: [600, 700, 800, 900, 950], hue: [600, 700, 800, 900, 950] };
@@ -91,23 +125,16 @@ export function paletteFamilies(palette) {
   return [...new Set([...palette.keys()].map((k) => k.split("-")[0]))].sort();
 }
 
-function darkValue(family, step, palette) {
+/** The dark value of one palette colour: what --color-<family>-<step> becomes under html.dark. */
+export function darkValue(family, step, palette) {
   if (NEUTRALS.includes(family)) return NEUTRAL_DARK[step];
   const at = (s) => palette.get(`${family}-${s}`);
-  switch (step) {
-    case 50: return `color-mix(in oklab, ${at(500)} 13%, ${DARK.surface})`;
-    case 100: return `color-mix(in oklab, ${at(500)} 20%, ${DARK.surface})`;
-    case 200: return `color-mix(in oklab, ${at(500)} 32%, ${DARK.surface})`;
-    case 300: return `color-mix(in oklab, ${at(400)} 55%, ${DARK.surface})`;
-    case 400: return at(400);
-    case 500: return at(500);
-    case 600: return at(400);
-    case 700: return at(300);
-    case 800: return at(200);
-    case 900: return at(100);
-    case 950: return at(50);
-    default: return at(step);
-  }
+  // 50-300 are the pale panels, chips and hairlines: neutral, never a muddy tint of the hue.
+  if (step <= 300) return NEUTRAL_DARK[step];
+  if (step === 400 || step === 500) return at(step);
+  if (family === "orange") return { 600: at(400), 700: at(400), 800: at(300), 900: at(200), 950: at(100) }[step];
+  if (STATUS_HUES.includes(family)) return { 600: at(300), 700: at(300), 800: at(200), 900: at(100), 950: at(50) }[step];
+  return NEUTRAL_DARK[step];
 }
 
 // ---------------------------------------------------------------- colour maths (for the scan and the test)
@@ -253,7 +280,7 @@ function darkenStop(text) {
   if (!c) return text;
   if (luminance(c) < 0.6) return text;
   if (c.a < 0.95) return "transparent";
-  return `color-mix(in oklab, ${text} 7%, ${DARK.surface})`;
+  return luminance(c) >= 0.95 ? DARK.surface : DARK.surface2;
 }
 
 /** The light value of every --phx- token that tokens.css's .dark block redefines. */
@@ -331,7 +358,7 @@ export function buildPortalDarkCss(root) {
       const c = parseColor(m[2]);
       const alpha = m[3] ? Number(m[3]) : 100;
       const lum = luminance(c);
-      if (m[1] === "bg" && lum >= 0.75 && alpha >= 50) push(token, `background-color: ${withAlpha(`color-mix(in oklab, ${m[2]} 7%, ${DARK.surface})`, alpha)};`);
+      if (m[1] === "bg" && lum >= 0.75 && alpha >= 50) push(token, `background-color: ${withAlpha(lum >= 0.95 ? DARK.surface : DARK.surface2, alpha)};`);
       // Any other solid hex fill (a navy band, a brand-orange button, the WhatsApp green) is restored,
       // so what is written on it keeps the colour it was designed with.
       else if (m[1] === "bg" && token === base && alpha === 100) hexTokens.push(`.${escapeClass(base)}`);
@@ -366,6 +393,7 @@ export function buildPortalDarkCss(root) {
 @media screen {
 html.dark {
   color-scheme: dark;
+${Object.entries(DARK_PHX_TOKENS).map(([k, v]) => `  ${k}: ${v};`).join("\n")}
 ${darkVars.join("\n")}
 }
 

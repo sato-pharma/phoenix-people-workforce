@@ -22,9 +22,18 @@ The portal carries about 11,800 hard-coded Tailwind palette classes (`bg-white`,
 of every page white. `scripts/generate-portal-dark-palette.mjs` (library `scripts/lib/portal-dark-palette.mjs`)
 reads Tailwind's own palette and every class used under the portal and writes `src/styles/portal-dark.css`:
 
-- Under `html.dark` it redefines Tailwind's `--color-*`: the greys flip; hue 50/100/200 become low tints of the
-  hue over the dark surface; hue 600/700/800/900 text is lifted to 400/300/200/100. Every mapped text shade reads
-  4.5:1 or better on the dark card, page and its own tint.
+- Under `html.dark` it redefines Tailwind's `--color-*` and the portal's `--phx-` grounds. **The look is the
+  owner's second call** (18 Dec 2026): the first version (warm blue-grey grounds, every pale hue panel a muddy tint
+  of its colour) drew *"the colours don't suit at all and there's no contrast at all"*, and he chose "Redo it,
+  stronger". So:
+  - a near-black page (`#08080a`), cards one clear step up (`#131316`), neutral greys with no blue or warm cast,
+    and white text;
+  - no tints: every pale hue panel (50-300) is the neutral panel step;
+  - Phoenix orange is the only accent; the status hues (red, rose, amber, yellow, green, emerald) keep their colour
+    as bright text, and every other hue's text (blue, indigo, violet …) turns white. Fills from 400 up keep their
+    hue (chart bars, dots, buttons);
+  - every text shade reads 7:1 or better on every dark ground, except the faintest grey (6:1) and orange text
+    (6.5:1, so it stays the brand orange).
 - What a variable cannot reach — `bg-white` and its alpha forms, arbitrary hex, white gradients, white rings and
   shadows — gets one override rule each, written at the shadowed class's own specificity (the scope sits in
   `:where()`), so a `hover:` colour still wins.
