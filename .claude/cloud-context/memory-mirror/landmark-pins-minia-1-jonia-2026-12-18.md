@@ -1,0 +1,28 @@
+---
+name: landmark-pins-minia-1-jonia-2026-12-18
+description: "26 distributor_shop_locations rows in Pedia Minia 1 (Jonia Wageh) were pinned BY HAND on 18 Dec 2026 at the landmark their sheet address names, or at Google's own answer - with the exact undo."
+metadata:
+  node_type: memory
+  type: project
+  originSessionId: 368fab95-ddae-4d2b-ae7b-502d0e427c8b
+  modified: 2026-12-18T21:48:31.635Z
+---
+
+On 18 Dec 2026 the owner pasted Jonia Wageh's 4 pharmacies (Pedia, Minia 1, seat SEAT-PED-REP-UE1). He then said "Pin at برج رأفت", "Pin الحجاز too" and "Pin Minia 1 landmarks". Production `distributor_shop_locations` rows were written `located`, and their candidates were settled:
+
+- مينا عرفي: IS 441799 (was `another_name`) + PO 1548958 (no row before), at برج رأفت ChIJXc5mNwAXWxQRq3dm9ZMe1z0. Google's own candidate for both was the OTHER مينا shop on ش الجلاء (PO 1511926). PO 1557944 (ش الجمهوريه) was left alone.
+- الحجاز: PO 1548919 (was `not_a_shop`, because its Google listing is not open) at Google's place ChIJ49JYCQABWxQRVLC48fc1eHo in الحسينية. The shop may be closed.
+- Landmark batch, 23 rows / 22 shops. Bani Mazar: 1551721, 1530308, IS 426164, IS 401002, 1524472, 1554865. Maghagha: IS 367094, 1504367, IS 465278, 1504382, 1537500 + IS 433153. Samalout: 1544220, 1511971, 1549148, IS 420319, 1537621, 1577855, 1512091. Matay: 1537421, 1536440, 1532253, 1504452. Codes are PO unless marked IS.
+- Result from the app's own check: Jonia went from 73 to 94 offered pharmacies. 1530308 (القيس) and 1577855/1512091 (شوشة) are pinned but too far from her doctors.
+- 12 were rejected: Google named another village, or gave two conflicting hospitals or banks. Three PO shops share "مدرسة السلام" in Bani Mazar and were not pinned, because two codes of one book at one place hide both.
+
+- مدرسة السلام trio (owner: "Pin the 3 shops"), each at its OWN place so no two PO codes share one: محمد رافت PO 1515512 "بجوار مدرسة السلام" at the school ChIJe2ZUKyQHWxQRguagzyoia7A (was another_name, looked_up_at 2026-12-17T04:15:42.405Z) · حسام الدين PO 1515495 at the mosque 83 m away, ChIJh3T3USEHWxQRxbNoxR29HhM (no row before) · عمر PO 1515486 at the mosque 97 m away, ChIJs31AJgwHWxQRGJoUCw36pUk (no row before; candidate was unsettled). Google's top pharmacy for محمد رافت (ChIJWxoF…) is the generic answer for about 20 Bani Mazar shops, and the one for عمر (ChIJB1a33…) is also the answer for ايمن عمر and عمرو, so neither was borrowed.
+
+**Undo** (previous state; rows not listed had no row before, so delete them):
+delete where (book,code) in PO 1551721, IS 401002, PO 1524472, PO 1554865, IS 367094, PO 1504367, PO 1504382, PO 1537500, IS 433153, PO 1544220, PO 1511971, PO 1549148, IS 420319, PO 1577855, PO 1532253, PO 1548958.
+Set back to no point with the old verdict and looked_up_at: PO 1530308 another_name 2026-12-17T03:43:18.284Z · IS 426164 another_name 04:09:49.512Z · IS 465278 another_name 04:15:09.453Z · PO 1537621 another_name 04:16:17.923Z · PO 1512091 far_from_brick 03:42:08.889Z · PO 1537421 another_name 04:03:24.509Z · PO 1536440 another_name 04:04:57.769Z · PO 1504452 not_a_shop 02:05:26.694Z · IS 441799 another_name 04:16:35.07Z · PO 1548919 not_a_shop 02:04:19.458Z.
+Candidates to unsettle (settled_at was null): every deleted code above, plus PO 1504452 and PO 1548919.
+
+**Why:** the owner's landmark pinning, first for Esraa ([[landmark-pins-for-sheet-shops-esraa-2026-12-18]]), then extended to one named area.
+
+**How to apply:** a `located` row whose place is a school, mosque, bank or hospital in Minia 1 is one of these, not a defect. Before pinning another area this way, ask him: it amends the 🔒 "placed from their own sheet address" rule in `phoenix-crm-visit-pharmacy`.
