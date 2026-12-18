@@ -149,7 +149,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-e2e-run.sh` | 5323 | `d0a3a315303eec54` |
 | `scripts/spare-e2e.ps1` | 4575 | `b4152c82b18c9da6` |
 | `scripts/spare-five-minute-log.sh` | 2743 | `e9a006ddb43a098b` |
-| `scripts/spare-follow-production.ps1` | 11196 | `4b3a16dbf0301fea` |
+| `scripts/spare-follow-production.ps1` | 11259 | `cc74a1b74cba1b52` |
 | `scripts/spare-laptop-ssh-setup.ps1` | 3560 | `c701f0d120aa2857` |
 | `scripts/spare-netfix.sh` | 8438 | `c8e34e53595a71fb` |
 | `scripts/spare-page-check.sh` | 8045 | `46b17757436257b9` |
@@ -160,7 +160,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-rebuild.ps1` | 16316 | `5b795fcfadebcab4` |
 | `scripts/spare-role-check.sh` | 7234 | `9bea84102225c1f4` |
 | `scripts/spare-screen-stream.mjs` | 3929 | `cdeb283945002b63` |
-| `scripts/spare-self-heal-ensure.ps1` | 2920 | `1c48ed49c6329bb0` |
+| `scripts/spare-self-heal-ensure.ps1` | 2983 | `d3e22750b3341cc8` |
 | `scripts/spare-self-heal.sh` | 14951 | `bf1b3a34af61e6ed` |
 | `scripts/spare-shots.mjs` | 3122 | `42a38285765b8e88` |
 | `scripts/spare-shots.ps1` | 8181 | `5638640d2fe1c6bb` |
@@ -176,7 +176,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-wifi-rejoin.sh` | 5266 | `5a6a6736e2cd1647` |
 | `scripts/spare-wifi-switch.ps1` | 12005 | `34cb56ae726f20fe` |
 | `scripts/spare-wifi-switch.sh` | 9709 | `d1262f2276cd7219` |
-| `scripts/spare.ps1` | 2441 | `325905a37cc34fc2` |
+| `scripts/spare.ps1` | 2720 | `0df841fe349b3c56` |
 | `scripts/speak-arabic-reply.py` | 11489 | `e32d41c7adc5e013` |
 | `scripts/tests/archive/lock-racer.mjs` | 561 | `48a1e54132cc6dce` |
 | `scripts/tests/archive/run-all.mjs` | 4108 | `5ae84e5c757c2d1c` |
