@@ -48,19 +48,15 @@ export async function runForcedDarkOptOutTests() {
     "no :root block re-declares plain light, which would let a phone's dark mode back in",
   );
 
+  // 3. ThemeProvider writes <html>'s scheme only through colorSchemeFor, which says "only light" for
+  //    every light page — never the bare "light" that beats the stylesheet and lets the browser in.
   const provider = code("src/components/layout/theme-provider.tsx");
   const writes = [...provider.matchAll(/style\.colorScheme\s*=\s*([^;]+);/g)].map((m) => m[1].trim());
   assert.ok(writes.length > 0, "ThemeProvider writes the scheme on <html>");
   for (const value of writes) {
-    assert.match(
-      value,
-      /"only light"/,
-      `ThemeProvider writes "only light" for the light theme, never plain "light" (found: ${value})`,
-    );
-    assert.doesNotMatch(
-      value,
-      /^theme$/,
-      "ThemeProvider never writes the bare theme name, which is plain \"light\" and beats the stylesheet",
-    );
+    assert.match(value, /^colorSchemeFor\(/, `ThemeProvider writes the scheme through colorSchemeFor (found: ${value})`);
   }
+  const { colorSchemeFor } = await import("../src/lib/theme/portal-theme.ts");
+  assert.equal(colorSchemeFor(false), "only light", "a light page is written as only light, never plain light");
+  assert.equal(colorSchemeFor(true), "dark", "the portal's own dark theme declares dark, which the browser never darkens again");
 }

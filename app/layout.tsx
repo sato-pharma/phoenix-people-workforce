@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
-import { Toaster } from "sonner";
 import { GlobalErrorReporter } from "@/components/layout/global-error-reporter";
 import { PageTimingBeacon } from "@/components/layout/page-timing-beacon";
 import { PhxLiveBanner } from "@/components/layout/phx-live-banner";
 import { ReportingErrorBoundary } from "@/components/layout/reporting-error-boundary";
 import { ThemeProvider } from "@/components/layout/theme-provider";
+import { ThemedToaster } from "@/components/layout/themed-toaster";
 import { CspNonceProvider } from "@/components/security/csp-nonce-provider";
 import { systemIdentity } from "@/config/system-settings";
 import { DOM_TRANSLATE_GUARD_BOOT_SCRIPT } from "@/lib/error-monitor/dom-translate-guard";
@@ -13,6 +13,7 @@ import { PAGE_FILE_RETRY_BOOT_SCRIPT } from "@/lib/error-monitor/page-file-retry
 import { CSP_NONCE_HEADER } from "@/lib/security/content-security-policy";
 import { CSP_NONCE_CAPTURE_BOOT_SCRIPT } from "@/lib/security/csp-nonce";
 import { inlineScriptLiteral } from "@/lib/security/inline-script-literal";
+import { PORTAL_THEME_BOOT_SCRIPT } from "@/lib/theme/portal-theme";
 import {
   DEFAULT_DISPLAY_SCALE,
   DISPLAY_SCALE_CSS_VAR,
@@ -93,14 +94,15 @@ export const metadata: Metadata = {
 // values on notched devices; the mobile employee-portal bottom nav and planner
 // bars rely on it to clear the iOS home indicator.
 //
-// colorScheme "only light" is what keeps a phone's dark mode from repainting the app. The app has
-// one look, light (the only theme switch ever built was retired with the cron dashboard on
-// 30 Aug 2026), but Chrome's "apply dark theme to sites" and Samsung Internet's dark mode darken any
-// page that does not say otherwise, by inverting its colours, so a rep with dark mode on saw dark
-// cards with light borders, washed-out orange and photos tinted grey. Plain "light" does not stop
-// that; only the `only` keyword forbids the browser to override the scheme. The same value is on
-// :root in app/globals.css and is what ThemeProvider writes on <html>, because an inline
-// color-scheme without `only` overrides both. Pinned by tests/forced-dark-opt-out.test.ts.
+// colorScheme "only light" is what keeps a phone's dark mode from repainting the app. Chrome's
+// "apply dark theme to sites" and Samsung Internet's dark mode darken any page that does not say
+// otherwise, by inverting its colours, so a rep with dark mode on saw dark cards with light
+// borders, washed-out orange and photos tinted grey. Plain "light" does not stop that; only the
+// `only` keyword forbids the browser to override the scheme. The same value is on :root in
+// app/globals.css and is what ThemeProvider writes on <html> whenever the page is light, because an
+// inline color-scheme without `only` overrides both. The employee portal's OWN dark theme (18 Dec
+// 2026) sets color-scheme: dark on <html.dark>, which the browser then leaves alone too: a page that
+// is already dark is never darkened again. Pinned by tests/forced-dark-opt-out.test.ts.
 export const viewport: Viewport = {
   viewportFit: "cover",
   colorScheme: "only light",
@@ -156,6 +158,9 @@ export default async function RootLayout({
         {/* FIRST, and before anything renders — see DISPLAY_SCALE_BOOT_SCRIPT. Moving this below
             the shell reintroduces the paint-at-100%-then-snap flash it exists to prevent. */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: DISPLAY_SCALE_BOOT_SCRIPT }} />
+        {/* Also before anything paints: on a portal page, a dark choice is on <html> already, so a dark
+            screen never flashes white first. See src/lib/theme/portal-theme.ts. */}
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: PORTAL_THEME_BOOT_SCRIPT }} />
         {/* Before any bundle too: a page file lost on a weak connection is fetched again here, and only a
             file that stays lost reaches the reload. See src/lib/error-monitor/page-file-retry.ts. */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: PAGE_FILE_RETRY_BOOT_SCRIPT }} />
@@ -173,9 +178,9 @@ export default async function RootLayout({
         <CspNonceProvider nonce={nonce}>
           <ThemeProvider>
             <ReportingErrorBoundary>{children}</ReportingErrorBoundary>
+            <ThemedToaster />
           </ThemeProvider>
         </CspNonceProvider>
-        <Toaster closeButton position="top-right" richColors theme="light" />
       </body>
     </html>
   );

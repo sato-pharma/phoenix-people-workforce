@@ -21,7 +21,7 @@ type EmployeePortraitProps = {
 export function EmployeePortrait({ src, alt, name }: EmployeePortraitProps) {
   return (
     <div
-      className="relative z-20 w-full overflow-hidden bg-white"
+      className="phx-portrait relative z-20 w-full overflow-hidden bg-white"
       style={{
         aspectRatio: "0.785 / 1",
         
