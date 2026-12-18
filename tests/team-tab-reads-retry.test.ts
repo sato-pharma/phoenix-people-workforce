@@ -15,7 +15,8 @@ import { retryReadOnceOnTimeout } from "../src/lib/phoenix-crm/read-retry.ts";
  *   - the permission is still checked first, outside the retry, so a refusal is never asked twice;
  *   - a SAVE is never retried: the monthly decision (POST) stays a single call;
  *   - a timeout answered on the second try reaches the screen; a second timeout still fails, to the tab's error and Retry;
- *   - the same for the plan copy's read (owner, 18 Dec 2026: "Fix Copy plan"); the copy's save is the plan save.
+ *   - the same for the plan copy's read (owner, 18 Dec 2026: "Fix Copy plan"); the copy's save is the plan save;
+ *   - and for the Phoenix CRM home (owner, 18 Dec 2026: "Fix CRM home"), its stages still timed.
  */
 const source = (path: string) => stripComments(readFileSync(new URL(`../${path}`, import.meta.url), "utf8"));
 
@@ -43,6 +44,24 @@ export async function runTeamTabReadsRetryTests(): Promise<void> {
     assert.ok(
       get.indexOf('await assertPermission(access, "phoenix_crm", "read");') !== -1 &&
         get.indexOf('await assertPermission(access, "phoenix_crm", "read");') < get.indexOf("retryReadOnceOnTimeout("),
+      `${path}: the permission is checked first, outside the retry`,
+    );
+  }
+
+  // The Phoenix CRM home (owner, 18 Dec 2026: "Fix CRM home"): every rep's way in, "Could not open Phoenix CRM" twice on
+  // 16 Dec. Its stages stay timed for the Server-Timing header (tests/performance-phase-3.test.ts).
+  {
+    const path = "app/api/phoenix-crm/overview/route.ts";
+    const route = source(path);
+    assert.ok(route.includes('import { retryReadOnceOnTimeout } from "@/lib/phoenix-crm/read-retry";'), `${path}: uses the shared one-more-try rule`);
+    assert.match(
+      route,
+      /retryReadOnceOnTimeout\(async \(\) => \{\s*const viewer = await timer\.measure\("viewer", \(\) => resolvePhoenixCrmViewer\(access\)\);\s*return timer\.measure\("load", \(\) => loadPhoenixCrmOverview\(viewer\)\);/,
+      `HEADLINE: ${path}: the viewer and the CRM home's read are tried once more on a timeout, still timed`,
+    );
+    assert.equal((route.match(/\bloadPhoenixCrmOverview\(/g) ?? []).length, 1, `${path}: and read nowhere outside the retry`);
+    assert.ok(
+      route.indexOf('await assertPermission(access, "phoenix_crm", "read");') < route.indexOf("retryReadOnceOnTimeout("),
       `${path}: the permission is checked first, outside the retry`,
     );
   }

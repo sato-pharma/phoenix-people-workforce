@@ -9460,7 +9460,7 @@ await runTest(
 );
 
 await runTest(
-  "Phoenix CRM the Team tab's plan reviews survive a slow database reply (owner, 18 Dec 2026: \"Fix Plan reviews\"): the week's plans, the month's plans and the team are each read once more when the read times out, never on a database answer and never a third time; the permission is checked first, outside the retry; a decision on a monthly plan is never retried; a second timeout still reaches the tab's error and its Retry; and the plan copy's read (owner, 18 Dec 2026: \"Fix Copy plan\") is tried once more the same way",
+  "Phoenix CRM the Team tab's plan reviews survive a slow database reply (owner, 18 Dec 2026: \"Fix Plan reviews\"): the week's plans, the month's plans and the team are each read once more when the read times out, never on a database answer and never a third time; the permission is checked first, outside the retry; a decision on a monthly plan is never retried; a second timeout still reaches the tab's error and its Retry; and the plan copy's read (owner, 18 Dec 2026: \"Fix Copy plan\") is tried once more the same way, and so is the Phoenix CRM home (owner, 18 Dec 2026: \"Fix CRM home\"), still timed",
   runTeamTabReadsRetryTests,
 );
 
