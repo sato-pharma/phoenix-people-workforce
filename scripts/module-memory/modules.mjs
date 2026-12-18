@@ -2504,6 +2504,22 @@ export const MODULES = [
     keywords: ["failed to load chunk", "chunkloaderror", "page file", "stale deploy", "stale-deploy", "release files", "release_files_carried"],
     tables: [],
   },
+  // Its own module from the start (18 Dec 2026): its rule took `platform-observability` to a 4,104-byte
+  // pointer against the 4,000-byte margin, and it is read while editing the page timer, not the error log.
+  // `platform-observability` keeps every glob and rule it had.
+  {
+    id: "platform-page-timings",
+    title: "Platform — the page timer (how long each page took, from the browser)",
+    scope: "The browser beacon that times each page load and each tap, what it may send, which page a reading is filed under, and the hourly page_timings rows the Slowest pages tab reads.",
+    globs: [
+      "src/components/layout/page-timing-beacon.tsx",
+      "src/lib/observability/page-timing-*.ts",
+      "app/api/telemetry/page-timing/**",
+      "tests/page-timings.test.ts",
+    ],
+    keywords: ["page timer", "page timing", "page_timings", "first_data", "first data", "beacon", "slowest pages"],
+    tables: ["page_timings"],
+  },
   {
     id: "database",
     title: "Database, migrations and Supabase",
