@@ -24,7 +24,7 @@ paths:
   - "supabase/migrations/*closing_customer_products_for_pairs*"
   - "tests/phoenix-crm-potential-sales.test.ts"
   - "src/lib/phoenix-crm/approval-potential-rules.ts"
-  - "src/lib/phoenix-crm/server/approval-potential.ts"
+  - "src/lib/approvals-hub/customer-potential.ts"
   - "src/components/approvals-hub/customer-potential-approval-panel.tsx"
   - "app/api/*/*/customer-potential/route.ts"
   - "tests/phoenix-crm-approval-potential.test.ts"

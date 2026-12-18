@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { toApiError } from "@/lib/http/api-errors";
-import { loadMarketingApprovalPotential } from "@/lib/phoenix-crm/server/approval-potential";
+import { loadMarketingApprovalPotential } from "@/lib/approvals-hub/customer-potential";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

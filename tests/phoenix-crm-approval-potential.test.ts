@@ -91,7 +91,7 @@ function theReader() {
 }
 
 function theWiring() {
-  const server = readFileSync("src/lib/phoenix-crm/server/approval-potential.ts", "utf8");
+  const server = readFileSync("src/lib/approvals-hub/customer-potential.ts", "utf8");
   const marketing = server.slice(server.indexOf("export async function loadMarketingApprovalPotential"));
   assert.ok(marketing.indexOf("getMarketingRequestDecisionSummary(") < marketing.indexOf("loadPotentialSalesOfCustomers") || !marketing.includes("loadPotentialSalesOfCustomers"), "a marketing read authorizes first");
   assert.match(marketing, /^[\s\S]*?await getMarketingRequestDecisionSummary\(requestId, "approve", access\)/, "the approver detail's own guard: the approver who holds the request");

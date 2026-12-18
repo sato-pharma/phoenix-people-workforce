@@ -1,5 +1,7 @@
 /**
- * Phoenix CRM — reading the customer potential for an approval window (owner, 18 Dec 2026). The rules and the words
+ * The approval windows — reading Phoenix CRM's customer potential for a marketing request or a direct order
+ * (owner, 18 Dec 2026). It lives with the approvals hub, not in src/lib/phoenix-crm/server, because it reads the
+ * marketing and direct-order tables that Phoenix CRM's own services never touch. The rules and the words
  * are in `approval-potential-rules.ts`; the figures are Potential vs sales' own (`loadPotentialSalesOfCustomers`).
  *
  * WHO READS IT. Each read authorizes through the window's own choke point before anything else is read:
