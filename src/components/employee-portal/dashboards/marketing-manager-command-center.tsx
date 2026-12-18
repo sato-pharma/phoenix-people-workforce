@@ -31,7 +31,7 @@ import {
   MmSectionSkeleton,
 } from "@/components/employee-portal/dashboards/mm-intel-sections";
 import { EarlyBirdOfTheFortnightCard } from "@/components/early-birds/early-bird-of-the-fortnight-card";
-import { MmInboxClient } from "@/components/employee-portal/dashboards/mm-inbox-client";
+import { MmInboxClient } from "@/components/employee-portal/landing-later";
 import { AwaitCard, AwaitRoleExtras, roleExtrasOf } from "@/components/employee-portal/dashboards/role-extras-stream";
 import type { AccessContext } from "@/lib/auth/permissions";
 import type { PortalHomeSnapshot } from "@/lib/employee-portal/home-snapshot";
