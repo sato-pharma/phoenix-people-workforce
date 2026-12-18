@@ -98,7 +98,7 @@ export function PhoenixSignatureCard({
     <>
       {/* ── MOBILE BANNER (visible below sm) ── */}
       <section
-        className="relative isolate w-full overflow-hidden sm:hidden"
+        className="phx-sigcard relative isolate w-full overflow-hidden sm:hidden"
         style={{ height: "150px", background: "#fdf8f3", boxShadow: "0 6px 24px rgba(16,35,61,0.12)" }}
         aria-label="Employee identity banner"
       >
@@ -123,6 +123,7 @@ export function PhoenixSignatureCard({
         {/* Warm gradient overlay */}
         <div
           aria-hidden="true"
+          className="phx-sigcard-glow"
           style={{
             position: "absolute",
             inset: 0,
@@ -137,6 +138,7 @@ export function PhoenixSignatureCard({
           aria-hidden="true"
           src="/brand/identity-watermark.png"
           alt=""
+          className="phx-sigcard-mark"
           style={{
             position: "absolute",
             right: "-50px",
@@ -167,6 +169,7 @@ export function PhoenixSignatureCard({
           {/* Signature name */}
           <p
             ref={mobileNameBoxRef}
+            className="phx-sigcard-name"
             style={{
               fontFamily: '"Pinyon Script", cursive',
               fontStyle: "italic",
@@ -206,6 +209,7 @@ export function PhoenixSignatureCard({
           {/* Employee code */}
           {employeeCode && (
             <p
+              className="phx-sigcard-code"
               style={{
                 color: "#2a3a5c",
                 fontSize: "clamp(10px, 2.8vw, 13px)",
@@ -226,19 +230,19 @@ export function PhoenixSignatureCard({
           viewBox="0 0 390 38"
           preserveAspectRatio="none"
         >
-          <path d="M0 18C100 28 260 28 390 8V38H0Z" fill="#0b1f3a" />
+          <path className="phx-sigcard-wave" d="M0 18C100 28 260 28 390 8V38H0Z" fill="#0b1f3a" />
           <path d="M0 18C100 28 260 28 390 8" fill="none" stroke="#f47b20" strokeWidth="2.2" />
         </svg>
       </section>
 
       {/* ── DESKTOP CARD (hidden below sm) ── */}
     <section
-      className={["relative isolate w-full overflow-hidden shadow-[0_12px_40px_rgba(16,35,61,0.13)] hidden sm:block", className].join(" ")}
+      className={["phx-sigcard relative isolate w-full overflow-hidden shadow-[0_12px_40px_rgba(16,35,61,0.13)] hidden sm:block", className].join(" ")}
       style={{ aspectRatio: "1875 / 420", containerType: "inline-size", background: "#fdf8f3" }}
     >
       {/* Subtle warm gradient overlay */}
       <div
-        className="pointer-events-none absolute inset-0 z-0"
+        className="phx-sigcard-glow pointer-events-none absolute inset-0 z-0"
         style={{ background: "radial-gradient(ellipse at 70% 40%, rgba(255,255,255,0.55) 0%, transparent 60%), radial-gradient(ellipse at 10% 60%, rgba(244,123,32,0.06) 0%, transparent 40%)" }}
       />
 
@@ -248,7 +252,7 @@ export function PhoenixSignatureCard({
         aria-hidden="true"
         src="/brand/identity-watermark.png"
         alt=""
-        className="pointer-events-none absolute"
+        className="phx-sigcard-mark pointer-events-none absolute"
         style={{ right: "-2%", top: "-15%", height: "145%", width: "auto", opacity: 1, zIndex: 0 }}
       />
 
@@ -262,7 +266,7 @@ export function PhoenixSignatureCard({
 
       {/* Vertical divider */}
       <div
-        className="absolute z-10"
+        className="phx-sigcard-divider absolute z-10"
         style={{ left: "24%", top: "8%", bottom: "28%", width: "1px", background: "linear-gradient(180deg, transparent, #e0d0bc 20%, #e0d0bc 80%, transparent)" }}
       />
 
@@ -273,7 +277,7 @@ export function PhoenixSignatureCard({
       >
         <p
           ref={nameBoxRef}
-          className="italic font-medium text-[#2a3a5c]"
+          className="phx-sigcard-name italic font-medium text-[#2a3a5c]"
           style={{
             fontFamily: '"Pinyon Script", cursive',
             fontSize: nameFontPx ? `${nameFontPx}px` : DESKTOP_NAME_SIZE,
@@ -309,7 +313,7 @@ export function PhoenixSignatureCard({
         {/* Employee code */}
         {employeeCode && (
           <p
-            className="font-semibold text-center"
+            className="phx-sigcard-code font-semibold text-center"
             style={{
               color: "#2a3a5c",
               fontSize: "clamp(0.35rem, 0.95cqw, 1rem)",
@@ -331,7 +335,7 @@ export function PhoenixSignatureCard({
         viewBox="0 0 1875 118"
         preserveAspectRatio="none"
       >
-        <path d="M0 38C420 58 1030 58 1875 4V118H0Z" fill="#0b1f3a" />
+        <path className="phx-sigcard-wave" d="M0 38C420 58 1030 58 1875 4V118H0Z" fill="#0b1f3a" />
         <path d="M0 38C420 58 1030 58 1875 4" fill="none" stroke="#f47b20" strokeWidth="9" />
       </svg>
     </section>

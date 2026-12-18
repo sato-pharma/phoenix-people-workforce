@@ -152,6 +152,43 @@ export async function runPortalDarkThemeTests() {
   }
   assert.equal(palette.neutralTwin("#101a31"), "#1b1b1b", "the navy rail keeps its lightness as a neutral grey");
 
+  // The rebuild (owner, 18 Dec 2026: "its fucken awful … don't come back or accept any point if it is
+  // less than 9.5 out of 10"): one Phoenix orange, flat grounds, no glows, no light plates on black.
+  const darkRoot = committed.slice(committed.indexOf("html.dark {"), committed.indexOf("}\n", committed.indexOf("html.dark {")));
+  for (const [token, value] of [
+    ["--phx-accent", palette.BRAND_ORANGE],
+    ["--phx-accent-hover", palette.BRAND_ORANGE_HOVER],
+    ["--phx-accent-line", palette.BRAND_ORANGE],
+    ["--phx-accent-ink", "#ffffff"],
+    ["--phx-pale-on-dark", palette.BAND_GREY[400]],
+  ] as const) {
+    assert.ok(darkRoot.includes(`  ${token}: ${value};`), `dark mode sets ${token} to ${value}`);
+  }
+  assert.equal(palette.BRAND_ORANGE, "#f05a1a", "the accent is Phoenix orange");
+  assert.ok(
+    committed.includes(":where(html.dark) .bg-orange-500:not(:where(.phx-light-island, .phx-light-island *)) { background-color: #f05a1a; }"),
+    "an orange filled button is the brand orange, not Tailwind's",
+  );
+  assert.ok(
+    /\.bg-\\\[linear-gradient\\\(135deg\\,\\#0F172A_0\\%[^\n]*\{ background-image: none; background-color: #1d1d20; \}/.test(committed),
+    "a navy-to-brown hero gradient is a flat dark ground, not a coloured wash",
+  );
+  assert.ok(
+    committed.includes(":where(html.dark) .\\[\\&\\>div\\]\\:from-white > div:not(:where(.phx-light-island, .phx-light-island *)) { --tw-gradient-from: #151517; }"),
+    "a white gradient set on child cards ([&>div]:from-white) turns dark too",
+  );
+  const bandBlock = committed.slice(committed.indexOf("}\n\n", committed.indexOf(".phx-light-island {\n  --color")) + 3);
+  assert.ok(bandBlock.startsWith(":where(html.dark)") && bandBlock.slice(0, bandBlock.indexOf("}")).includes(`--color-slate-400: ${palette.BAND_GREY[400]};`), "grey words on a kept band read in the band grey, not the light page's mid-grey");
+  const sky = committed.split("\n").find((l) => l.includes('[style*="background-color: rgb(14, 165, 233)"]'));
+  assert.ok(sky && sky.includes('[style*="background-color:#0ea5e9" i]') && sky.includes("{ background-color: #f47b20 !important; }"), "a sky rule painted inline turns orange, in the server form (#0EA5E9) and the client form (rgb)");
+  const chip = committed.split("\n").find((l) => l.includes('[style*="rgba(14, 165, 233, 0.1"]'));
+  assert.ok(chip && chip.includes('[style*="#0ea5e91" i]') && chip.includes("{ background-color: #1d1d20 !important; color: #f47b20 !important; }"), "a sky-tinted icon chip is a grey chip with an orange icon");
+
+  const design = readFileSync("src/styles/portal-dark-design.css", "utf8").replace(/\r\n/g, "\n");
+  assert.match(readFileSync("app/globals.css", "utf8"), /@import "\.\.\/src\/styles\/portal-dark-design\.css";/, "globals.css imports the design layer");
+  assert.match(design, /\.text-slate-200, \.text-slate-300[^{]*\{\n\s*color: var\(--phx-ink-faint, #9a9aa3\);/, "the 200 and 300 greys as words read 6:1, not 1.6:1");
+  assert.match(design, /\[style\*="linear-gradient"\]\n\s*\):not\(\.phx-honour-strip \*\) \{\n\s*background-image: none !important;\n\s*background-color: #f47b20 !important;/, "a thin rainbow rule is the one orange rule, and never on his honour strip");
+
   // ------------------------------------------------------------------ 3. what it must not touch
 
   const restoreBlock = committed.slice(committed.indexOf("}\n\n") + 3, committed.indexOf(":where(html.dark) .phx-light-island {\n  --color"));
@@ -159,20 +196,40 @@ export async function runPortalDarkThemeTests() {
     assert.ok(restoreBlock.includes(`:where(html.dark) ${band},`) || restoreBlock.includes(`:where(html.dark) ${band}\n`), `${band} gets its light colours back, so white text on it stays legible`);
   }
   assert.ok(!/:where\(html\.dark\) \.bg-slate-(50|100|200),/.test(restoreBlock), "a light panel is NOT restored — it turns dark");
+  // His honour strip is drawn on the dark ground with its own layout and its brand-blue rules: the
+  // strip carries its own scope class, and every rule that recolours an inline accent skips it.
   assert.match(
     readFileSync("src/components/employee-portal/rep-honour-strip.tsx", "utf8"),
-    /className="phx-light-island /,
-    "his honour strip stays exactly as he sent it",
+    /className="phx-honour-strip /,
+    "his honour strip carries the scope class the accent rules skip",
   );
+  const inlineAccentRules = committed.split("\n").filter((l) => l.includes('[style*="background-color:#0ea5e9" i]') || l.includes('[style*="#0ea5e91" i]'));
+  assert.equal(inlineAccentRules.length, 2, "a decorative inline accent has a thin-rule rule and a tinted-chip rule");
+  for (const rule of inlineAccentRules) {
+    assert.ok(rule.includes(":not(.phx-honour-strip *)"), `an inline accent rule never reaches his honour strip: ${rule.trim().slice(0, 80)}`);
+  }
 
   const utilities = committed.slice(committed.indexOf("@layer utilities {"));
-  const rules = utilities.split("\n").filter((line) => line.includes("{ ") && line.includes(":where(html.dark)"));
+  // An inline style="" accent cannot be outranked by a class, so those few rules are !important on
+  // purpose; every class override is not.
+  const allRules = utilities.split("\n").filter((line) => line.includes("{ ") && line.includes(":where(html.dark)"));
+  // A drawing's fill= / stroke= attribute has no specificity at all, so its rule is an attribute match;
+  // a chart's words (text, tspan) get their own rule so a label never takes a shape's fill.
+  const drawingRules = allRules.filter((line) => /\[(?:fill|stroke)="#/.test(line) && !line.includes("[style*="));
+  assert.ok(drawingRules.length > 20, `the drawings' own colours were mapped (${drawingRules.length})`);
+  assert.ok(drawingRules.some((l) => l.includes('[fill="#003366" i]') && l.includes(":not(text, tspan)")), "a navy shape in a drawing is remapped, and never its words");
+  const rules = allRules.filter((line) => !line.includes("[style*=") && !drawingRules.includes(line));
+  for (const rule of allRules.filter((line) => line.includes("[style*="))) {
+    assert.ok(/!important; \}$/.test(rule.trim()), `an inline-style accent rule is !important: ${rule.trim().slice(0, 80)}`);
+  }
   assert.ok(rules.length > 100, `the overrides were generated (${rules.length})`);
   const island = ":not(:where(.phx-light-island, .phx-light-island *))";
   for (const rule of rules) {
     assert.match(
       rule.trim().replace(island, ""),
-      /^:where\(html\.dark\) (?::where\(\.group\):hover )?\.(?:\\.|[^\s\\:.,])+(?::[a-z-]+(?:\([a-z]+\))?)? \{/,
+      // `[&>div]:from-white` compiles to `.\[\&\>div\]\:from-white > div`, so the override carries the
+      // same child or descendant element as Tailwind's own rule.
+      /^:where\(html\.dark\) (?::where\(\.group\):hover )?\.(?:\\.|[^\s\\:.,])+(?::[a-z-]+(?:\([a-z]+\))?)?(?: (?:> )?[a-z]+[0-9]?)? \{/,
       `an override keeps the shadowed class's own specificity — one class, the scope in :where(): ${rule.trim().slice(0, 120)}`,
     );
   }

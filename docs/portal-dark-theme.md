@@ -23,29 +23,42 @@ of every page white. `scripts/generate-portal-dark-palette.mjs` (library `script
 reads Tailwind's own palette and every class used under the portal and writes `src/styles/portal-dark.css`:
 
 - Under `html.dark` it redefines Tailwind's `--color-*` and the portal's `--phx-` grounds. **The look is the
-  owner's second call** (18 Dec 2026): the first version (warm blue-grey grounds, every pale hue panel a muddy tint
-  of its colour) drew *"the colours don't suit at all and there's no contrast at all"*, and he chose "Redo it,
-  stronger". So:
-  - a near-black page (`#08080a`), cards one clear step up (`#131316`), neutral greys with no blue or warm cast,
-    and white text;
+  owner's third call** (18 Dec 2026). The first version (warm blue-grey grounds, muddy tints) drew *"the colours don't
+  suit at all and there's no contrast at all"*; the second (near-black, stronger) still scored about 4/10 when looked
+  at page by page, and he said *"don't come back or accept any point if it is less than 9.5 out of 10"*. So:
+  - a near-black page (`#0b0b0c`), cards one clear step up (`#151517`, then `#1d1d20`), neutral greys with no
+    blue or warm cast, and white text;
+  - **one accent, Phoenix orange** (`--phx-accent` `#f05a1a`, hover `#ff7033`; a thin rule `#f47b20`). An orange
+    filled button (`bg-orange-500`…`900`) is that orange, and orange words are orange-400. The status hues (red,
+    rose, amber, yellow, green, emerald) keep their colour as bright text; every other hue's text turns to the neutral
+    ink, and fills from 400 up keep their hue (chart bars, dots, legend swatches);
   - no tints: every pale hue panel (50-300) is the neutral panel step;
-  - Phoenix orange is the only accent; the status hues (red, rose, amber, yellow, green, emerald) keep their colour
-    as bright text, and every other hue's text (blue, indigo, violet …) turns white. Fills from 400 up keep their
-    hue (chart bars, dots, buttons);
-  - no navy: a dark rail, band, drawer or gradient stop (`bg-[#101a31]`, `bg-slate-900`, `from-slate-950` …) turns
-    into the neutral grey of its own lightness (`neutralTwin`), so the sidebar matches the page (owner, the same day:
-    *"the colour of the sidebar is not matching with the colour of the desktop"*);
+  - no navy, no brown: a dark rail, band or gradient stop turns into the neutral grey of its own lightness
+    (`neutralTwin`), so the sidebar matches the page; a dark arbitrary gradient (the calendar's navy month header,
+    a brown hero) is a **flat** `#1d1d20` ground;
+  - **no glows**: a coloured shadow, a low-alpha bright gradient stop and a lone radial orange wash are removed;
   - every text shade reads 7:1 or better on every dark ground, except the faintest grey (6:1) and orange text
-    (6.5:1, so it stays the brand orange).
-- What a variable cannot reach — `bg-white` and its alpha forms, arbitrary hex, white gradients, white rings and
-  shadows — gets one override rule each, written at the shadowed class's own specificity (the scope sits in
-  `:where()`), so a `hover:` colour still wins.
+    (6.5:1); the 200 and 300 greys used as words read the faint grey (6:1), not 1.6:1.
+- What a variable cannot reach — `bg-white` and its alpha forms, arbitrary hex, white gradients (`[&>div]:from-white`
+  included), white rings and shadows — gets one override rule each, written at the shadowed class's own specificity
+  (the scope sits in `:where()`), so a `hover:` colour still wins. A drawing's `fill=` and `stroke=` colours get
+  attribute rules, with a chart's words (`text`, `tspan`) mapped apart from its shapes.
+- **Inline accents**: a card that paints its own top rule and icon chip from a colour in its props (Weekly Sales'
+  four KPI cards) is matched by its `style` attribute in both forms the browser writes (`#0EA5E9` after a server
+  render, `rgb(…)` after a client one): a thin rule turns orange and a tinted chip becomes a grey chip with an
+  orange icon. These few rules are `!important`, because nothing else outranks an inline style.
 - **A dark band or a filled button keeps its light colours** (`bg-slate-900`, `bg-orange-600`, `bg-black`, the
-  portal's `thead th` …), because the white written on it never changes.
-- **`.phx-light-island`** keeps a block exactly as designed, light palette and light tokens. His honour strip
-  (`rep-honour-strip.tsx`) wears it: his footer design is final.
+  portal's `thead th` …), because the white written on it never changes. Inside such a band the greys are the band
+  grey (`#9a9aa3`, `#b0b0b8`) and a white control turns dark again.
+- **`src/styles/portal-dark-design.css`** holds what was designed by hand: the identity banner
+  (`PhoenixSignatureCard`, which paints with inline styles) on the card ground with a white name and the wave in the
+  page colour; the photo frame as a plain orange frame on a dark mat; the Sato mark swapped to its on-dark file; thin
+  blue, sky or rainbow rules as the one orange rule.
+- **His honour strip** (`rep-honour-strip.tsx`, class `phx-honour-strip`) is drawn on the dark ground with its own
+  grid and its brand-blue rules; every accent rule skips it. `.phx-light-island` still exists for a block that must
+  stay light; nothing wears it today.
 
 After adding a new `bg-white`, hex or gradient class to a portal file, run
 `node scripts/generate-portal-dark-palette.mjs` and commit the stylesheet; `tests/portal-dark-theme.test.ts` fails
-on a stale copy. Three Tailwind variants are not modelled (`before:`, `checked:`, `file:`) and keep their light
-values.
+on a stale copy. Five Tailwind variants are not modelled (`before:`, `checked:`, `file:`, `placeholder:`) and keep
+their light values.

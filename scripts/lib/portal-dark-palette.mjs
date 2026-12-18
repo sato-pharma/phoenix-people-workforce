@@ -49,47 +49,61 @@ export const OUTPUT_FILE = "src/styles/portal-dark.css";
  * override tokens.css's .dark --phx- values for the portal (DARK_PHX_TOKENS below).
  */
 export const DARK = {
-  paper: "#08080a",
-  surface: "#131316",
-  surface2: "#1b1b1f",
+  paper: "#0b0b0c",
+  surface: "#151517",
+  surface2: "#1d1d20",
   ink: "#ffffff",
-  line: "#303036",
+  line: "#2c2c31",
+  lineStrong: "#3d3d44",
 };
 
 /** The --phx- tokens the portal's components read, set to the same strong grounds. */
 export const DARK_PHX_TOKENS = {
   "--phx-paper": DARK.paper,
-  "--phx-paper-2": "#0e0e11",
+  "--phx-paper-2": "#101012",
   "--phx-surface": DARK.surface,
   "--phx-surface-2": DARK.surface2,
   "--phx-ink": DARK.ink,
-  "--phx-ink-2": "#dcdce0",
-  "--phx-ink-soft": "#b4b4bb",
-  "--phx-ink-faint": "#8e8e96",
+  "--phx-ink-2": "#dedee2",
+  "--phx-ink-soft": "#b8b8bf",
+  "--phx-ink-faint": "#9a9aa3",
   "--phx-line": DARK.line,
-  "--phx-line-strong": "#4a4a52",
-  "--phx-accent": "#fb8534",
+  "--phx-line-strong": DARK.lineStrong,
+  // One orange, the brand's own #F05A1A, for every button, tab and rule, with white words on it the
+  // way the "New" button has them; tokens.css's dark set paired a paler orange with BLACK words, so the
+  // Apply button and the New button beside it were two different oranges with two different inks.
+  "--phx-accent": "#f05a1a",
+  "--phx-accent-hover": "#ff7033",
+  "--phx-accent-press": "#d94e12",
   "--phx-accent-soft": DARK.surface2,
-  "--phx-accent-line": "#fb8534",
+  "--phx-accent-line": "#f05a1a",
+  "--phx-accent-ink": "#ffffff",
   "--phx-ok-bg": DARK.surface2,
   "--phx-warn-bg": DARK.surface2,
   "--phx-danger-bg": DARK.surface2,
   "--phx-info-bg": DARK.surface2,
+  // globals.css paints slate-400 words on a dark band in this slate-blue; in dark mode the band's pale
+  // grey is the page's own faint grey, with no blue cast.
+  "--phx-pale-on-dark": "#9a9aa3",
 };
 
 // Tailwind 4.2 added mauve, olive, mist and taupe — greys too, so they turn over with the rest.
 export const NEUTRALS = ["slate", "gray", "zinc", "neutral", "stone", "mauve", "olive", "mist", "taupe"];
+/** The mid greys inside a band that is dark in both modes: plain, at 6:1 and up on its ground. 600 and up
+    are left alone: on a band they are fills (a bg-slate-600 table head), not words. */
+export const BAND_GREY = { 400: "#9a9aa3", 500: "#b0b0b8" };
+
 /** The grey ramp turned over onto the dark grounds: 50-300 are panels and lines, 400 up is text — neutral, no cast. */
 export const NEUTRAL_DARK = {
   50: DARK.surface2,
-  100: "#222227",
+  100: "#232327",
   200: DARK.line,
-  300: "#4a4a52",
-  400: "#a8a8b0",
-  500: "#c4c4cb",
-  600: "#dcdce0",
-  700: "#ececef",
-  800: "#f6f6f7",
+  300: DARK.lineStrong,
+  400: "#a9a9b2",
+  500: "#c6c6cd",
+  600: "#dedee2",
+  700: "#ededf0",
+  800: "#f7f7f8",
   900: "#ffffff",
   950: "#ffffff",
 };
@@ -105,8 +119,8 @@ const STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
 const STRONG_FILL = { neutral: [600, 700, 800, 900, 950], hue: [600, 700, 800, 900, 950] };
 
 const SCOPE = ":where(html.dark)";
-/** bg-/from-/via-/to- of a grey's 700-950, with an optional alpha: a dark band, scrim or gradient stop. */
-const DARK_NEUTRAL_FILL = new RegExp(`^(bg|from|via|to)-(${NEUTRALS.join("|")})-(700|800|900|950)(?:/(\\d+))?$`);
+/** bg-/from-/via-/to- of a grey's 600-950, with an optional alpha: a dark band, scrim or gradient stop. */
+const DARK_NEUTRAL_FILL = new RegExp(`^(bg|from|via|to)-(${NEUTRALS.join("|")})-(600|700|800|900|950)(?:/(\\d+))?$`);
 const NOT_ISLAND = ":not(:where(.phx-light-island, .phx-light-island *))";
 
 // ---------------------------------------------------------------- the light palette
@@ -133,8 +147,10 @@ export function darkValue(family, step, palette) {
   const at = (s) => palette.get(`${family}-${s}`);
   // 50-300 are the pale panels, chips and hairlines: neutral, never a muddy tint of the hue.
   if (step <= 300) return NEUTRAL_DARK[step];
+  // The app darkens orange-500 to 58% for white words on light paper; on black that is a dim brown, so
+  // the orange WORDS and lines from 500 up take orange-400. Orange FILLS are set to the brand orange below.
+  if (family === "orange" && step >= 500) return { 500: at(400), 600: at(400), 700: at(400), 800: at(300), 900: at(200), 950: at(100) }[step];
   if (step === 400 || step === 500) return at(step);
-  if (family === "orange") return { 600: at(400), 700: at(400), 800: at(300), 900: at(200), 950: at(100) }[step];
   if (STATUS_HUES.includes(family)) return { 600: at(300), 700: at(300), 800: at(200), 900: at(100), 950: at(50) }[step];
   return NEUTRAL_DARK[step];
 }
@@ -221,7 +237,7 @@ function walk(dir, out) {
 /** Every distinct class token in src/ and app/ — sorted, so the output never depends on file order. */
 export function scanClassTokens(root) {
   const tokens = new Set();
-  const token = /(?<![\w\-[:/#.])((?:[a-z0-9-]+:)*)(bg|text|border|ring|from|via|to|shadow)-([a-zA-Z0-9/[\]#(),.%_-]+)/g;
+  const token = /(?<![\w\-[:/#.])((?:(?:[a-z0-9-]+|\[&[>_][a-z0-9*]+\]):)*)(bg|text|border|ring|from|via|to|shadow)-([a-zA-Z0-9/[\]#(),.%_-]+)/g;
   for (const file of [...walk(path.join(root, "src"), []), ...walk(path.join(root, "app"), [])].sort()) {
     const source = fs.readFileSync(file, "utf8");
     for (const m of source.matchAll(token)) {
@@ -266,7 +282,11 @@ function ruleFor(token, body) {
       selector = `${SCOPE} :where(.group):hover .${name}${NOT_ISLAND}`;
       media.push("(hover: hover)");
     } else if (PSEUDO[prefix]) selector = `${SCOPE} .${name}${PSEUDO[prefix]}${NOT_ISLAND}`;
-    else return null;
+    else if (/^\[&[>_][a-z0-9*]+\]$/.test(prefix)) {
+      // [&>div]:from-white styles the CHILDREN (Sales vs Target's two headline cards are painted that way).
+      const [, combinator, tag] = prefix.match(/^\[&([>_])([a-z0-9*]+)\]$/);
+      selector = `${SCOPE} .${name}${combinator === ">" ? " > " : " "}${tag}${NOT_ISLAND}`;
+    } else return null;
   }
   const rule = `  ${selector} { ${body} }`;
   return media.length ? `  @media ${media.join(" and ")} {\n  ${rule}\n  }` : rule;
@@ -292,10 +312,114 @@ export function neutralTwin(text) {
   return `#${hex}${hex}${hex}`;
 }
 
+/** The one orange FILL in dark mode: the header's "New" button. Its hover is a step lighter. */
+export const BRAND_ORANGE = "#f05a1a";
+/** The thin accent rules (a card's top edge, an underline): the lighter brand orange, which holds 3:1 as a 1-3px line. */
+export const BRAND_ORANGE_RULE = "#f47b20";
+export const BRAND_ORANGE_HOVER = "#ff7033";
+
+/** An orange darker than the brand orange (orange-600 to -900, #c2410c, #ea580c): brown on black. */
+export function isDeepOrange(c) {
+  if (!c) return false;
+  const [r, g, b] = [c.r / 255, c.g / 255, c.b / 255];
+  const max = Math.max(r, g, b);
+  const d = max - Math.min(r, g, b);
+  if (max !== r || d < 0.35) return false;
+  const h = ((((g - b) / d) % 6) * 60 + 360) % 360;
+  return h >= 12 && h <= 34 && luminance(c) < luminance(parseColor(BRAND_ORANGE)) + 0.005;
+}
+
+const hex2 = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
+const toHex = ({ r, g, b }) => `#${hex2(r)}${hex2(g)}${hex2(b)}`;
+
+/** A colour mixed toward white, in small steps, until it reaches `target` contrast on `ground`. */
+export function lift(text, target, ground = DARK.surface) {
+  const c = parseColor(text);
+  const bg = parseColor(ground);
+  if (!c) return text;
+  for (let p = 0; p <= 1.0001; p += 0.02) {
+    const m = { r: c.r + (255 - c.r) * p, g: c.g + (255 - c.g) * p, b: c.b + (255 - c.b) * p };
+    if (contrast(m, bg) >= target) return toHex(m);
+  }
+  return "#ffffff";
+}
+
+/**
+ * Does a colour carry a MEANING (the orange accent, red, amber, yellow, green) or only decoration (blue,
+ * navy, indigo, violet, teal, cyan)? Read from its hue, so a hard-coded hex is judged like a palette class.
+ */
+export function isMeaningHue(text) {
+  const c = parseColor(text);
+  if (!c) return false;
+  const [r, g, b] = [c.r / 255, c.g / 255, c.b / 255];
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  if (d < 0.12) return false;
+  let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h = (h * 60 + 360) % 360;
+  return h <= 75 || (h >= 85 && h <= 165) || h >= 330;
+}
+
+/**
+ * A big coloured FILL (a chart bar, a status block) seen on black. Owner, 18 Dec 2026, on the rebuilt
+ * theme: "its fucken awful" — the full-strength emerald and yellow bars were the loudest thing on the
+ * page. On a black ground the same hue reads right a step darker and less saturated: 10 points of
+ * lightness off and 72% of the chroma (emerald-500 becomes oklch(59.6% 0.122 162)). The orange accent
+ * is the one fill left at full strength, so it stays the brightest colour on screen.
+ */
+export function deepFill(value) {
+  const m = String(value).match(/^oklch\(\s*([\d.]+)%\s+([\d.]+)\s+([\d.]+)\s*\)$/);
+  if (!m) return value;
+  const L = Math.max(48, Number(m[1]) - 10);
+  return `oklch(${L.toFixed(1)}% ${(Number(m[2]) * 0.72).toFixed(3)} ${Number(m[3]).toFixed(2)})`;
+}
+
+/** Every hex colour written anywhere in src/ and app/ — the values a drawing's fill= and stroke= can carry. */
+export function scanHexLiterals(root) {
+  const found = new Set();
+  for (const file of [...walk(path.join(root, "src"), []), ...walk(path.join(root, "app"), [])].sort()) {
+    const source = fs.readFileSync(file, "utf8");
+    for (const m of source.matchAll(/["'`]#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})["'`]/g)) {
+      const h = m[1].length === 3 ? [...m[1]].map((c) => c + c).join("") : m[1];
+      found.add(`#${h.toLowerCase()}`);
+    }
+  }
+  return [...found].sort();
+}
+
+/**
+ * The dark value of a drawing's hard-coded colour (an SVG map, a chart's axis, a halo), by what the
+ * element is: a pale ground or halo becomes the raised dark ground; a near-black word becomes white and
+ * a near-black shape keeps its depth without the navy cast; a mid colour that would vanish on black is
+ * lifted — words to 7:1, shapes to 3:1 — and a decorative hue loses its colour so orange stays the accent.
+ */
+export function drawingColour(hex, kind) {
+  const c = parseColor(hex);
+  const L = luminance(c);
+  if (kind === "text") {
+    if (L >= 0.6) return null;
+    if (L < 0.06) return DARK.ink;
+    if (contrast(c, parseColor(DARK.surface)) >= 7) return null;
+    const up = lift(hex, 7);
+    return isMeaningHue(hex) ? up : neutralTwin(up);
+  }
+  if (L >= 0.6) return DARK.surface2;
+  if (L < 0.03) return neutralTwin(hex);
+  if (contrast(c, parseColor(DARK.surface)) >= 3) return null;
+  return lift(hex, 3.2);
+}
+
 /** A light colour as a quiet dark tint of itself; a translucent white as nothing. */
+/** A faint coloured stop (an orange radial wash, alpha under 0.5) is a glow on black: never part of this design. */
+function isGlowStop(c) {
+  return c.a < 0.5 && Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) > 40;
+}
+
 function darkenStop(text) {
   const c = parseColor(text);
   if (!c) return text;
+  if (isGlowStop(c)) return "transparent";
   if (luminance(c) < 0.6) return text;
   if (c.a < 0.95) return "transparent";
   return luminance(c) >= 0.95 ? DARK.surface : DARK.surface2;
@@ -339,6 +463,17 @@ export function buildPortalDarkCss(root) {
     }
   }
 
+  // Inside a band that was dark in light mode too (the calendar's weekday row), the light palette's mid
+  // greys are slate-blue at 3:1 on black. They read as plain, readable greys there instead; the deep
+  // steps (700 up) stay light-mode's, because on a dark band they are its lines and fills.
+  // A WHITE control inside such a band (Weekly Stock's Export button) turns dark with the rest of the
+  // page, so it takes the dark greys back: its slate-900 words would otherwise be black on black.
+  const bandGreys = [];
+  for (const family of NEUTRALS) for (const [step, value] of Object.entries(BAND_GREY)) if (palette.has(`${family}-${step}`)) bandGreys.push(`  --color-${family}-${step}: ${value};`);
+  // The same band's orange words (a table head's "Medical rep" in orange-700) were brown at 3.7:1; they
+  // take the orange the rest of the page writes in. Every orange FILL in dark mode is set by its own rule.
+  for (const step of [600, 700, 800]) bandGreys.push(`  --color-orange-${step}: ${palette.get("orange-400")};`);
+
   // Restore: an element with a strong fill gets the light palette back, for itself and its contents.
   const restore = [];
   for (const family of families) {
@@ -375,6 +510,28 @@ export function buildPortalDarkCss(root) {
       push(token, `color: ${DARK.ink};`);
       continue;
     }
+    if ((m = base.match(/^bg-orange-(500|600|700|800|900)(?:\/(\d+))?$/))) {
+      // A deep orange FILL (a button, a call-to-action block, a progress bar) reads BROWN on black. In
+      // dark every orange fill is the one Phoenix button orange — the header's own "New" — and a hover
+      // is a step lighter, never darker.
+      push(token, `background-color: ${withAlpha(token.includes("hover:") ? BRAND_ORANGE_HOVER : BRAND_ORANGE, m[2] ? Number(m[2]) : 100)};`);
+      continue;
+    }
+    if ((m = base.match(/^bg-([a-z]+)-(400|500)(?:\/(\d+))?$/)) && !NEUTRALS.includes(m[1]) && m[1] !== "orange" && palette.has(`${m[1]}-${m[2]}`)) {
+      // A big coloured fill (a chart bar, a status block) a step deeper on black — deepFill() says why.
+      push(token, `background-color: ${withAlpha(deepFill(palette.get(`${m[1]}-${m[2]}`)), m[3] ? Number(m[3]) : 100)};`);
+      continue;
+    }
+    if ((m = base.match(/^border(?:-([trblxy]))?-([a-z]+)-(300|400|500|600|700)(?:\/(\d+))?$/)) && !NEUTRALS.includes(m[2]) && !STATUS_HUES.includes(m[2]) && palette.has(`${m[2]}-${m[3]}`)) {
+      // A decorative hue's edge (a blue top rule on one card of four) is a plain line: orange is the accent.
+      const prop = { t: "border-top-color", r: "border-right-color", b: "border-bottom-color", l: "border-left-color", x: "border-inline-color", y: "border-block-color" }[m[1]] ?? "border-color";
+      push(token, `${prop}: ${DARK.lineStrong};`);
+      continue;
+    }
+    if ((m = base.match(/^shadow-([a-z]+)-\d{2,3}(?:\/\d+)?$/)) && !NEUTRALS.includes(m[1])) {
+      push(token, "--tw-shadow-color: transparent;");
+      continue;
+    }
     if ((m = base.match(/^(bg|text|border)-\[(#[0-9a-fA-F]{3,8})\](?:\/(\d+))?$/))) {
       const c = parseColor(m[2]);
       const alpha = m[3] ? Number(m[3]) : 100;
@@ -386,8 +543,18 @@ export function buildPortalDarkCss(root) {
         hexTokens.push(`.${escapeClass(base)}`);
         // A near-black fill (a rail, a band, a drawer) loses its navy cast like the grey bands above.
         if (lum < 0.03) push(token, `background-color: ${neutralTwin(m[2])};`);
+        // A deep orange hex fill (#c2410c, #ea580c) is the brand button orange, as for bg-orange-700.
+        else if (isDeepOrange(c)) push(token, `background-color: ${BRAND_ORANGE};`);
+      } else if (m[1] === "bg" && alpha === 100 && isDeepOrange(c)) {
+        push(token, `background-color: ${token.includes("hover:") ? BRAND_ORANGE_HOVER : BRAND_ORANGE};`);
       }
       else if (m[1] === "text" && lum < 0.06) push(token, `color: ${DARK.ink};`);
+      // A mid-dark hex word (#c2410c, #0879b8) read like a palette class: lifted to 7:1, and a
+      // decorative hue loses its colour so orange stays the only accent.
+      else if (m[1] === "text" && lum < 0.6 && contrast(c, parseColor(DARK.surface)) < 6.5) {
+        const up = lift(m[2], 7);
+        push(token, `color: ${withAlpha(isMeaningHue(m[2]) ? up : neutralTwin(up), alpha)};`);
+      }
       else if (m[1] === "border" && lum >= 0.7) push(token, `border-color: ${DARK.line};`);
       continue;
     }
@@ -397,15 +564,65 @@ export function buildPortalDarkCss(root) {
       const colours = stops.map(parseColor).filter(Boolean);
       if (colours.length === 0) continue;
       const light = colours.filter((c) => luminance(c) >= 0.6 && c.a >= 0.05);
-      if (light.length === 0) continue;
+      if (light.length === 0) {
+        // A band drawn DARK in light mode (the calendar's navy month header, a brown hero, a black
+        // card) stays dark, but FLAT and NEUTRAL: navy and brown casts and an orange radial wash read
+        // as a second and third accent on black. A RADIAL orange wash with no ground (a halo behind a
+        // badge) is removed; a faint LINEAR one is a fading hairline and stays.
+        // A gradient of strong colour (an orange bar, a red-to-rose rule) is a drawing and is kept.
+        const dark = colours.filter((c) => c.a >= 0.5 && luminance(c) < 0.05);
+        const rest = colours.filter((c) => !(c.a >= 0.5 && luminance(c) < 0.05) && !isGlowStop(c) && c.a >= 0.05);
+        if (rest.length > 0) continue;
+        if (dark.length > 0) push(token, `background-image: none; background-color: ${DARK.surface2};`);
+        else if (css.startsWith("radial-gradient")) push(token, "background-image: none;");
+        continue;
+      }
       const rewritten = css.replace(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|\bwhite\b/g, (s) => darkenStop(s));
       push(token, `background-image: ${rewritten};`);
       continue;
     }
-    if (/^shadow-\[.*(?:255,255,255|#fff\b|white)/i.test(base)) {
-      push(token, "--tw-shadow: 0 0 #0000;");
+    if ((m = base.match(/^shadow-\[(.+)\]$/))) {
+      // A white inner highlight, or a COLOURED shadow — the orange halo under a button is a glow on
+      // black, and a glow is never part of this design. A plain dark shadow is left: on black it is gone.
+      const colours = [...m[1].matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|\bwhite\b/g)].map((s) => parseColor(s[0].replace(/_/g, " "))).filter(Boolean);
+      const glows = colours.some((c) => c.a > 0.05 && (luminance(c) > 0.3 || Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) > 40));
+      if (glows) push(token, "--tw-shadow: 0 0 #0000;");
       continue;
     }
+  }
+
+  // Drawings: the fill= and stroke= colours an SVG map or chart carries as attributes, which no class reaches.
+  const drawing = { fill: new Map(), stroke: new Map(), text: new Map() };
+  for (const hex of scanHexLiterals(root)) {
+    const shape = drawingColour(hex, "shape");
+    const word = drawingColour(hex, "text");
+    if (shape) {
+      drawing.fill.set(shape, [...(drawing.fill.get(shape) ?? []), hex]);
+      drawing.stroke.set(shape, [...(drawing.stroke.get(shape) ?? []), hex]);
+    }
+    if (word) drawing.text.set(word, [...(drawing.text.get(word) ?? []), hex]);
+  }
+  const drawingRules = [];
+  for (const [value, hexes] of drawing.fill) drawingRules.push(`  ${SCOPE} :is(${hexes.map((h) => `[fill="${h}" i]`).join(", ")}):not(text, tspan)${NOT_ISLAND} { fill: ${value}; }`);
+  for (const [value, hexes] of drawing.stroke) drawingRules.push(`  ${SCOPE} :is(${hexes.map((h) => `[stroke="${h}" i]`).join(", ")})${NOT_ISLAND} { stroke: ${value}; }`);
+  for (const [value, hexes] of drawing.text) drawingRules.push(`  ${SCOPE} :is(${hexes.map((h) => `text[fill="${h}" i], tspan[fill="${h}" i]`).join(", ")})${NOT_ISLAND} { fill: ${value}; }`);
+
+  // Inline accents: a card that paints its own top rule and icon chip from a colour in its props
+  // (Weekly Sales' four KPI cards: orange, sky, green, violet). The browser writes such a style as
+  // rgb(r, g, b) after a client render and as the source wrote it (#0EA5E9, #0EA5E91A) after a server
+  // render, so the attribute is matched in both forms. A thin rule in a decorative hue takes the
+  // orange; its tinted icon chip (the same hue at a low alpha) becomes a grey chip with an orange
+  // icon. A wide inline fill (a chart bar, a legend swatch) is a series colour and keeps its hue.
+  const inlineRules = [];
+  const decorative = scanHexLiterals(root).filter((hex) => {
+    const c = parseColor(hex);
+    return c && !isMeaningHue(hex) && Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) >= 90;
+  });
+  if (decorative.length > 0) {
+    const rgb = (hex) => { const c = parseColor(hex); return `${c.r}, ${c.g}, ${c.b}`; };
+    const thin = ":is(.h-px, .h-0\\.5, .h-1, .h-\\[2px\\], .h-\\[3px\\], .w-px, .w-0\\.5, .w-1)";
+    inlineRules.push(`  ${SCOPE} ${thin}:is(${decorative.flatMap((h) => [`[style*="background-color:${h}" i]`, `[style*="background-color: ${h}" i]`, `[style*="background-color: rgb(${rgb(h)})"]`]).join(", ")})${NOT_ISLAND}:not(.phx-honour-strip *) { background-color: ${BRAND_ORANGE_RULE} !important; }`);
+    inlineRules.push(`  ${SCOPE} :is(${decorative.flatMap((h) => ["0", "1", "2", "3"].flatMap((d) => [`[style*="${h}${d}" i]`, ...(d === "3" ? [] : [`[style*="rgba(${rgb(h)}, 0.${d}"]`])])).join(", ")})${NOT_ISLAND}:not(.phx-honour-strip *) { background-color: ${DARK.surface2} !important; color: ${BRAND_ORANGE_RULE} !important; }`);
   }
 
   const header = `/* GENERATED by scripts/generate-portal-dark-palette.mjs from scripts/lib/portal-dark-palette.mjs —
@@ -427,6 +644,14 @@ ${SCOPE} .phx-light-island {
 ${lightVars.join("\n")}
 }
 
+${restoreSelector} {
+${bandGreys.join("\n")}
+}
+
+${[...restore, ...hexTokens].map((sel) => `${SCOPE} ${sel} .bg-white`).join(",\n")} {
+${darkVars.filter((line) => NEUTRALS.some((n) => line.startsWith(`  --color-${n}-`))).join("\n")}
+}
+
 ${SCOPE} .phx-light-island {
   color-scheme: light;
 ${lightPhxTokens(root).join("\n")}
@@ -436,6 +661,8 @@ ${lightPhxTokens(root).join("\n")}
 @layer utilities {
 @media screen {
 ${out.join("\n")}
+${drawingRules.join("\n")}
+${inlineRules.join("\n")}
   /* The page ground under the cards. Last, so it wins over the rewritten light gradient the shell root carries. */
   ${SCOPE} .employee-portal-shell { background-image: none; background-color: var(--phx-paper, ${DARK.paper}); }
 }
