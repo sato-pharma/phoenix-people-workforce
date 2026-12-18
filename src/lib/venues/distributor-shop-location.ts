@@ -95,6 +95,28 @@ function pharmacyCalled(name: string): string {
   return `صيدلية ${name.replace(/^صيدلي[ةه]\s*/, "")}`.replace(/\s+/g, " ").trim();
 }
 
+/**
+ * A brick named for two towns 23 km apart, and each town's own centre (the retired one-town bricks' centres,
+ * B117-75 and B117-76 in geo_locations). Its one centre stands in Shubrakhit, so until 18 Dec 2026 its Damanhour
+ * shops were searched within 5 km of Shubrakhit and Google could answer only with a shop there: 132 refused as
+ * another name, none placed, and no Damanhour doctor offered a sheet pharmacy (owner, 18 Dec 2026: "Fix Damanhour
+ * first"). Never a rule over every brick whose name holds a town's: that sends دار السلام -سوهاج to Cairo.
+ */
+const TOWNS_OF_ONE_BRICK: Readonly<Record<string, ReadonlyArray<{ town: string; named: RegExp; centre: { latitude: number; longitude: number } }>>> = {
+  "B182-1": [
+    { town: "دمنهور", named: /دمنه/, centre: { latitude: 31.0424566, longitude: 30.4727503 } },
+    { town: "شبراخيت", named: /شبراخ/, centre: { latitude: 31.0282981, longitude: 30.7129784 } },
+  ],
+};
+
+/** The shop as it is searched: from the one town of its brick its address (else its name) names, else from the brick. */
+export function searchedFromItsTown(sheet: SheetPharmacy): SheetPharmacy {
+  const towns = TOWNS_OF_ONE_BRICK[sheet.brickId] ?? [];
+  const inAddress = towns.filter((town) => town.named.test(sheet.address));
+  const named = inAddress.length > 0 ? inAddress : towns.filter((town) => town.named.test(sheet.name));
+  return named.length === 1 ? { ...sheet, brickCentre: named[0].centre, brickName: named[0].town } : sheet;
+}
+
 /** What the free search is asked: the shop's name and its brick, as the Source of Sales normalizer filed it. */
 export function shopSearchWords(sheet: SheetPharmacy): string {
   return `${pharmacyCalled(shopDisplayName(sheet.name))}، ${sheet.brickName.split(/\s+-\s*/)[0]}`;

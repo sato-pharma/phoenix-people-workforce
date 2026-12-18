@@ -36,6 +36,8 @@
 - [App scheduled tasks belong to the Claude ACCOUNT](app-scheduled-tasks-belong-to-the-claude-account.md) - after the 18 Dec account switch they vanished, but the folders stayed; recreate the live ones as `-2` copies that read the original SKILL.md. Everything else is on the machine and carried over.
 - [Claude memory import sync runs hourly](claude-memory-import-sync-runs-hourly.md) - new Phoenix owner rulings reach his Telegram as claude.ai import blocks; he pastes them; never re-baseline `seen.txt`.
 - [A new Claude account starts sessions on Extra high](a-new-claude-account-starts-sessions-on-extra-high.md) - 18 Dec switch: no saved picker default, so a turn took a median of 267 s vs 23-42 s on High; read every session's effort first after a switch.
+- [Answer him with a short summary first](answer-him-with-a-short-summary-first.md) - 18 Dec: "Summarize. I'll not read all of this." Five short lines first; tables and evidence only when he asks.
+- [Landmark pins for Esraa's sheet shops](landmark-pins-for-sheet-shops-esraa-2026-12-18.md) - 18 Dec: 7 `distributor_shop_locations` rows pinned BY HAND at the landmark their address names ("Get the nearest landmark. Pin."); a `located` mosque/club/office place is one of these.
 
 
 

@@ -17,6 +17,7 @@ import {
   verdictFromTheListing,
   verdictFromThePoint,
   verdictFromTheSheet,
+  searchedFromItsTown,
   sheetAddressesAgree,
   sheetNamesAgree,
 } from "../src/lib/venues/distributor-shop-location.ts";
@@ -182,6 +183,29 @@ function theWordsAskedAreTheMeasuredOnes() {
 }
 
 /** 🔴 One more field in that mask and every search of 60,000 is paid. */
+/** The brick دمنهور شبراخيت: its one centre stands in Shubrakhit, 23 km from Damanhour (owner, 18 Dec 2026: "Fix Damanhour first"). */
+const DAMANHOUR = { latitude: 31.0424566, longitude: 30.4727503 };
+const SHUBRAKHIT = { latitude: 31.0282981, longitude: 30.7129784 };
+
+async function aDamanhourShopIsSearchedFromDamanhour() {
+  const twoTowns = (address: string, name = "احمد يحيى") => searchedFromItsTown(sheet({ address, brickCentre: { latitude: 31.02776, longitude: 30.70934 }, brickId: "B182-1", brickName: "دمنهور شبراخيت", name }));
+  assert.deepEqual([twoTowns("ش/ عرابى – دمنهور").brickCentre, twoTowns("ش/ عرابى – دمنهور").brickName], [DAMANHOUR, "دمنهور"], "🔴 a Damanhour shop is searched around Damanhour, never around Shubrakhit 23 km away");
+  assert.deepEqual(twoTowns("امام مستشفى الحميات بندر دمنهو").brickCentre, DAMANHOUR, "the sheet cuts an address at 30 letters, and دمنهو is still Damanhour");
+  assert.deepEqual([twoTowns("خلف مسجد السلام شبراخيت").brickCentre, twoTowns("خلف مسجد السلام شبراخيت").brickName], [SHUBRAKHIT, "شبراخيت"], "a Shubrakhit shop is searched around Shubrakhit, and without دمنهور in the words");
+  assert.deepEqual(twoTowns("ش المحطة", "احمد يحيى دمنهور").brickCentre, DAMANHOUR, "an address naming no town: the name says which");
+  assert.equal(twoTowns("طريق دمنهور شبراخيت").brickName, "دمنهور شبراخيت", "naming both towns, it stays on its brick");
+  assert.equal(twoTowns("قرية الدفراوى").brickName, "دمنهور شبراخيت", "naming neither, it stays on its brick");
+  assert.deepEqual(searchedFromItsTown(sheet({ address: "ش دمنهور", brickName: "مدينة نصر" })), sheet({ address: "ش دمنهور", brickName: "مدينة نصر" }), "🔴 every other brick is searched from its own centre, whatever its address names");
+
+  const asked: { centre: unknown; words: string }[] = [];
+  const { lookups } = google({ search: async (shop) => (asked.push({ centre: shop.brickCentre, words: shopSearchWords(shop) }), { answers: 1, placeId: "g1" }) });
+  const row = shopRow("44", { address: "ش/ عرابى – دمنهور", brick_id: "B182-1", brick_latitude: 31.02776, brick_longitude: 30.70934, brick_name: "دمنهور شبراخيت", customer_name: "احمد يحيى دمنهور" });
+  await withPostgrestStandIn(database([row]), async () => {
+    await searchDistributorShops({ limit: 5, lookups, now: NOW });
+  });
+  assert.deepEqual(asked, [{ centre: DAMANHOUR, words: "صيدلية احمد يحيى دمنهور، دمنهور" }], "🔴 and the search itself is asked around Damanhour");
+}
+
 async function theSearchAsksForTheIdAlone() {
   const key = process.env.GOOGLE_MAPS_SERVER_KEY;
   process.env.GOOGLE_MAPS_SERVER_KEY = "test-key";
@@ -485,6 +509,7 @@ export async function runDistributorShopLocationTests(): Promise<void> {
   theRule();
   theWordsAskedAreTheMeasuredOnes();
   await theSearchAsksForTheIdAlone();
+  await aDamanhourShopIsSearchedFromDamanhour();
   await everyShopIsSearchedAndItsPlaceChecked();
   await theMonthsFreeAllowanceIsNeverPassed();
   await aFailedLookupIsKeptNowhere();
