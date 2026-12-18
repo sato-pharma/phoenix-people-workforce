@@ -26,6 +26,7 @@ import {
   SHOP_POINT_REFRESH_DAYS,
   SHOP_SEARCH_KM,
   checkTurn,
+  searchedFromItsTown,
   shopBareName,
   shopSearchWords,
   verdictFromSuggestions,
@@ -82,7 +83,7 @@ function shopOfRow(row: Row): Shop {
   return {
     book: String(row.book) as PharmacyCodeDistributor,
     codeKey: String(row.code_key),
-    sheet: {
+    sheet: searchedFromItsTown({
       address: String(row.address),
       brickCentre: { latitude: Number(row.brick_latitude), longitude: Number(row.brick_longitude) },
       brickId: String(row.brick_id),
@@ -90,7 +91,7 @@ function shopOfRow(row: Row): Shop {
       customerCode: String(row.customer_code),
       distributorCode: String(row.distributor_code),
       name: String(row.customer_name),
-    },
+    }),
     turn: Number(row.turn),
   };
 }

@@ -92,7 +92,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { potentialStage, type PotentialStage } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import { customerStates } from "@/lib/phoenix-crm/server/potential-territories";
-import { shopDisplayName, shopLinkKey } from "@/lib/venues/distributor-shop-location";
+import { sheetAddressesAgree, sheetNamesAgree, shopDisplayName, shopLinkKey } from "@/lib/venues/distributor-shop-location";
 import { readDistributorShopsInBox, type LocatedShop } from "@/lib/venues/distributor-shop-location-service";
 import { codesPlacedByAPerson } from "@/lib/venues/pharmacy-location-on-file";
 
@@ -309,9 +309,26 @@ export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>
   return [...sightings, ...sheetShops];
 }
 
-/** A link holds a code of 3 to 30 characters; the key alone names the shop when its code is shorter. */
-function linkableCode(shop: LocatedShop | undefined): string | null {
-  return shop && shop.code.length >= 3 && shop.code.length <= 30 ? shop.code : null;
+/**
+ * One book's codes of the shop, as a link holds them: each of 3 to 30 characters, joined by "/" while they fit in
+ * 30, which the sales read splits again; the key alone names the shop when none fits.
+ */
+function linkableCodes(rows: ReadonlyArray<LocatedShop>): string | null {
+  let joined = "";
+  for (const code of new Set(rows.map((row) => row.code))) {
+    if (code.length < 3 || code.length > 30) continue;
+    const next = joined ? `${joined}/${code}` : code;
+    if (next.length <= 30) joined = next;
+  }
+  return joined || null;
+}
+
+/** Each book's codes at one place are one shop: one code, or one name at one address (`sheetNamesAgree`, `sheetAddressesAgree`). */
+function eachBookIsOneShop(rows: ReadonlyArray<LocatedShop>): boolean {
+  return [...new Set(rows.map((row) => row.book))].every((book) => {
+    const codes = rows.filter((row) => row.book === book);
+    return codes.length < 2 || (sheetNamesAgree(codes.map((row) => row.name)) && sheetAddressesAgree(codes.map((row) => row.address)));
+  });
 }
 
 /**
@@ -321,7 +338,10 @@ function linkableCode(shop: LocatedShop | undefined): string | null {
  * 🔴 WHERE A PERSON ALREADY PLACED ONE OF THE SHOP'S CODES, HIS PLACE SPEAKS AND THIS ONE IS NOT OFFERED: it is
  * kept unvalidated, only so that the shop he recorded can take over the key customers are already linked under.
  *
- * 🔴 TWO CODES OF ONE BOOK AT ONE PLACE ARE TWO SHOPS, AND NOTHING SAYS WHICH OF THEM STANDS THERE: not offered.
+ * 🔴 TWO CODES OF ONE BOOK AT ONE PLACE ARE ONE SHOP ONLY UNDER ONE NAME AT ONE ADDRESS — a second account of the
+ * shop, mostly an old code — offered once with both codes, so the sales of both count. Owner, 18 Dec 2026: "لو هو
+ * نفس الادريس ونفس النيم … لو ادريس مختلف خلاص ده فرع وده فرع". A branch is offered from its own spot, and here
+ * Google gave two branches one: which of them stands there is unknown, so neither is offered.
  */
 export async function sheetShopSightings(shops: ReadonlyArray<LocatedShop>): Promise<PharmacySighting[]> {
   if (shops.length === 0) return [];
@@ -353,9 +373,9 @@ export async function sheetShopSightings(shops: ReadonlyArray<LocatedShop>): Pro
       linkKey: held ?? keys[0],
       otherKeys: keys,
       linkedElsewhere: held !== undefined,
-      codes: { ibnSina: linkableCode(rows.find((row) => row.book === "ibn_sina")), pharmaOverseas: linkableCode(rows.find((row) => row.book === "pharma_overseas")) },
+      codes: { ibnSina: linkableCodes(rows.filter((row) => row.book === "ibn_sina")), pharmaOverseas: linkableCodes(rows.filter((row) => row.book === "pharma_overseas")) },
       address: shop.address,
-      validated: new Set(rows.map((row) => row.book)).size === rows.length && !keys.some((key) => capturedKeys.has(key)) && !rows.some((row) => placed.has({ distributor: row.book, key: pharmacyCodeKey(row.code) })),
+      validated: eachBookIsOneShop(rows) && !keys.some((key) => capturedKeys.has(key)) && !rows.some((row) => placed.has({ distributor: row.book, key: pharmacyCodeKey(row.code) })),
       nursery: false,
     };
   });
