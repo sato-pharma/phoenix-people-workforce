@@ -1383,8 +1383,11 @@ export async function loadCustomerFrequencyReport(
  * reports built from this map walk `listedCustomers`, which is already validated-only, so an
  * unvalidated customer's days are dropped at the join today — but that is a property of the CALLER,
  * one edit away from changing, and this is the read whose own name says what it counts.
+ *
+ * Exported for Younis (`src/lib/younis/server.ts`, owner 2026-12-18), the manager's month sheet of one
+ * territory: it counts with THIS reader, so its frequency and its marks are the figures on this tab.
  */
-async function visitDaysByCustomer(
+export async function visitDaysByCustomer(
   seatId: string,
   includeTest: boolean,
   month: ReportMonth,
@@ -1487,13 +1490,16 @@ async function plannedDaysByCustomer(
  * reports for that reason: a different list here would put a different denominator beside coverage
  * on the same screen. A customer is never counted before he is validated (`coverage.ts` says why),
  * and one dropped mid-month still belongs to the month he was worked in.
+ *
+ * Exported for Younis (`src/lib/younis/server.ts`), which prints the same list with each doctor's
+ * speciality beside it — the one column it adds to the select.
  */
-async function listedCustomers(seatId: string, includeTest: boolean, month: ReportMonth): Promise<Row[]> {
+export async function listedCustomers(seatId: string, includeTest: boolean, month: ReportMonth): Promise<Row[]> {
   const rows = await fetchAllRowsKeyset<Row>(
     () =>
       getSupabaseAdmin()
         .from("phoenix_crm_customers")
-        .select("id, name, list_type, grade, status, status_changed_at")
+        .select("id, name, list_type, grade, speciality, status, status_changed_at")
         .eq("seat_id", seatId)
         .eq("is_test", includeTest)
         .not("validated_at", "is", null),

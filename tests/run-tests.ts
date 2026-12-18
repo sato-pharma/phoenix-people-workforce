@@ -705,6 +705,7 @@ import { runLocationIqGeocodeConfidenceTests } from "./locationiq-geocode-confid
 import { runPrivateCalendarTests } from "./private-calendar.test.ts";
 import { runFieldActivityReportTests } from "./field-activity-report.test.ts";
 import { runVisitsListTests } from "./visits-list.test.ts";
+import { runYounisTests } from "./younis.test.ts";
 import { runFieldActivityPhoenixLagTests } from "./field-activity-phoenix-lag.test.ts";
 import { runFieldAbsenceCalendarTests } from "./field-absence-calendar.test.ts";
 import { runRepProductAchievementTests } from "./rep-product-achievement.test.ts";
@@ -2378,6 +2379,8 @@ import { runPhoenixCrmTrainingManagerPlanTests } from "./phoenix-crm-training-ma
 import { runPhoenixCrmManagerPlanSharingTests } from "./phoenix-crm-manager-plan-sharing.test.ts";
 import { runPhoenixCrmManagerVisitDetailTests } from "./phoenix-crm-manager-visit-details.test.ts";
 import { runManagerDaySlowReadTests } from "./manager-day-slow-read.test.ts";
+import { runReadTimeoutRetryTests } from "./read-timeout-retry.test.ts";
+import { runRepTodayUnreadTests } from "./rep-today-unread.test.ts";
 import { runPhoenixCrmVisitAsksTests } from "./phoenix-crm-visit-asks.test.ts";
 import { runPhoenixCrmPlanDayEdgesTests } from "./phoenix-crm-plan-day-edges.test.ts";
 import { runPhoenixCrmPlanReviewTests } from "./phoenix-crm-plan-review.test.ts";
@@ -5145,6 +5148,11 @@ await runTest(
   "visits report (one person's visits over a range: the cap is named, the time is Cairo's, AM · PM · Pharmacy "
   + "stay three counts apart, the brick filter narrows to one brick, and the Medical Rep never reaches it)",
   runVisitsListTests,
+);
+await runTest(
+  "younis (one rep's month: every doctor against every day, the visits, the grade, the days between and the note; "
+  + "AM and PM apart on summarizeCoverage's arithmetic, the workbook reads back cell by cell, and the Medical Rep never reaches it)",
+  runYounisTests,
 );
 await runTest(
   "field activity Phoenix lag (a Phoenix CRM stop's check-in is its log, so its lag is not measured and the day "
@@ -9448,6 +9456,16 @@ await runTest(
 await runTest(
   "Phoenix CRM a manager's day survives a slow database reply (owner, 18 Dec 2026): his own visits and his ride-alongs are read apart, so one that times out leaves the other on the page; the kind that did not answer is named and the day's figures are withheld while it is missing, never a short day drawn as the whole one",
   runManagerDaySlowReadTests,
+);
+
+await runTest(
+  "A read that timed out is tried once more (owner, 18 Dec 2026: \"Add the retry\"): retryReadOnceOnTimeout repeats a read once on a timeout only, never on a real database answer and never twice; the customer-potential list reads the distributors' sheet shops through it, so one request lost on the way to Supabase no longer drops them, and Manager Day uses the same retry",
+  runReadTimeoutRetryTests,
+);
+
+await runTest(
+  "Phoenix CRM the rep's \"Your day\" panel says when it could not be read (owner, 18 Dec 2026: \"Fix the Today panel\"): a read that times out is tried once more, never a third time and never on a database answer; a day still not read draws a note that says so and to reload, never the empty column that vanished 24 times between 8 and 16 Dec; a closed line, a missing permission and no approved day still draw nothing",
+  runRepTodayUnreadTests,
 );
 
 await runTest(

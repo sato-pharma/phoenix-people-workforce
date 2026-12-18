@@ -276,7 +276,8 @@
     "Visits Report": 73,
     "Customer Potential": 117,
     "Training Passes": 87,
-    "Potential vs Sales": 100
+    "Potential vs Sales": 100,
+    "Younis": 38
   },
   "portal": {
     "All Marketing Requests": 131,
@@ -374,7 +375,8 @@
     "Satoslim Online Sales": 121,
     "Visits Report": 72,
     "Customer potential": 110,
-    "Potential vs sales": 96
+    "Potential vs sales": 96,
+    "Younis": 37
   },
   "bottom-bar": {
     "360": 18,
@@ -476,7 +478,8 @@
     "Satoslim": 41,
     "Satoslim chats": 41,
     "Potential": 43,
-    "Vs sales": 23
+    "Vs sales": 23,
+    "Younis": 31
   },
   "fallback": {
     "admin": {
@@ -756,7 +759,8 @@
       "Visits Report": 79,
       "Customer Potential": 117,
       "Training Passes": 98,
-      "Potential vs Sales": 109
+      "Potential vs Sales": 109,
+      "Younis": 42
     },
     "portal": {
       "All Marketing Requests": 133,
@@ -854,7 +858,8 @@
       "Satoslim Online Sales": 126,
       "Visits Report": 74,
       "Customer potential": 110,
-      "Potential vs sales": 101
+      "Potential vs sales": 101,
+      "Younis": 40
     },
     "bottom-bar": {
       "360": 17,
@@ -956,7 +961,8 @@
       "Satoslim": 42,
       "Satoslim chats": 42,
       "Potential": 43,
-      "Vs sales": 26
+      "Vs sales": 26,
+      "Younis": 33
     }
   }
 }

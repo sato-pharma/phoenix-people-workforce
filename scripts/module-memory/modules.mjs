@@ -1125,6 +1125,23 @@ export const MODULES = [
     keywords: ["phoenix ranks", "rep ranks", "leaderboard", "ireports360", "ireports", "call rate", "reps list", "reps plans", "double visit", "doctor list", "coverage", "frequency", "kpis board", "crm sync", "visit type", "doctor list changes", "drop a doctor", "contact list"],
     tables: ["crm_", "ireports", "visit"],
   },
+  // 🔴 SPLIT, 18 Dec 2026, THE FOURTH TIME `crm` HAS HIT THE POINTER MARGIN: Younis's rule took its injected pointer
+  // to 4,155 bytes against the 4,000 `tests/module-memory.test.ts` holds. The manager's plain field sheets — the
+  // Visits Report and Younis — are the clean cut: each borrows Field Activity's audience and reads Phoenix CRM's
+  // visits, and neither is the vendor sync, the KPIs board or the plans the rest of `crm` is about.
+  {
+    id: "crm-field-reports",
+    title: "Field reports — the Visits Report and Younis",
+    scope: "The manager's plain field sheets on Phoenix CRM's visits: the Visits Report (one person over a range) and Younis (one rep's month, every doctor against every day), on screen and as Excel.",
+    globs: [
+      "src/lib/{visits-list,younis}/**",
+      "src/components/{visits-list,younis}/**",
+      "app/**/{visits-list,younis}/**",
+      "tests/{visits-list,younis}*",
+    ],
+    keywords: ["younis", "visits report", "visits list", "visits-list", "month sheet", "days between visits", "freq & coverage", "freq. & coverage"],
+    tables: [],
+  },
   // 🔴 SPLIT, 2 Nov 2026, THE THIRD TIME `crm` HAS HIT THE POINTER MARGIN: the two board-read rules of the speed
   // root cause took its injected pointer from 3,849 to 4,152 bytes against the 4,000 `tests/module-memory.test.ts`
   // holds. HOW A BOARD READS is the clean cut — the minute-old shared copies (the contact roster, the open
