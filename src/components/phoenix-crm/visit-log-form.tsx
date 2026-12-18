@@ -126,26 +126,11 @@ import { browserLocalStorage } from "@/lib/browser-storage/owner-scoped";
 import { findHeldVisit, readQueuedVisits } from "@/lib/phoenix-crm/visit-outbox";
 import { loggedAgainStart, VISIT_SAVE_TIMEOUT_MS, type QueuedVisit } from "@/lib/phoenix-crm/visit-resend-rules";
 import { cn } from "@/lib/utils";
+import { decidersText, logVisitTypeLabel, type LogVisitType } from "@/components/phoenix-crm/visit-type-label";
 
-/**
- * The kind of visit he chose on the first steps. The server re-decides it from the plan's own history
- * — and files a pharmacy as planned whatever the plan says, because a pharmacy is never planned, never
- * off plan and never approved (owner, 2026-10-02/03, pharmacy-call-rules.ts).
- */
-export type LogVisitType = "planned" | "out_of_plan" | "out_of_list" | "pharmacy";
-
-/** The visit type as he reads it. */
-export function logVisitTypeLabel(visitType: LogVisitType): string {
-  if (visitType === "planned") return "Planned visit";
-  if (visitType === "out_of_plan") return "Out of plan";
-  if (visitType === "pharmacy") return "Pharmacy visit";
-  return "Out of list";
-}
-
-/** Who approves an off-plan visit, as one sentence: his manager first, then SFE. */
-export function decidersText(form: Pick<VisitFormView, "managers">): string {
-  return form.managers[0] ? `${form.managers[0].name} decides it first, then SFE.` : "SFE decides it.";
-}
+// The visit types and their labels live in a small file of their own, so the Visits tab names a step
+// without downloading this form (visit-flow-screens.ts). Re-exported, so every reader is unchanged.
+export { decidersText, logVisitTypeLabel, type LogVisitType } from "@/components/phoenix-crm/visit-type-label";
 
 /**
  * GOLDEN RULE #1, the EASY half (owner, 2026-09-26): nothing is asked twice. He sees the same customer
