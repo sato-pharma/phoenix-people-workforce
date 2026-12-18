@@ -246,7 +246,12 @@ export function RepHonourStrip({ standing }: { standing: RepRankStanding | null 
     //     is one hierarchy, so the FIGURES are now the only heavy thing on the plate, the divider is
     //     a short centred rule rather than a full-height one crossing the grid, and the share
     //     control is a bare glyph that only draws its box on hover.
-    <section className="@container relative isolate overflow-hidden border border-[#dde4e8] bg-white">
+    //   · THE DARK THEME draws the SAME footer on black — same grid, same blue rules, same tick, same
+    //     marks — rather than leaving a white plate in a black page (owner, 18 Dec 2026: the dark
+    //     theme "its fucken awful", and the white strip was one of the reasons). The grid and grounds
+    //     turn over in src/styles/portal-dark.css; the Sato mark swaps to its on-dark file in
+    //     src/styles/portal-dark-design.css.
+    <section className="phx-honour-strip @container relative isolate overflow-hidden border border-[#dde4e8] bg-white">
       {/* 🔒 HIS FOOTER, 2026-10-03. He sent a finished Sato × Phoenix photo frame and said "check this
           design", then "build the rank strip in this footer's style". Everything below is that footer,
           MEASURED off the image (2000×1659) rather than eyeballed:

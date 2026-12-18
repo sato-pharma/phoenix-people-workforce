@@ -1,0 +1,127 @@
+/* src/styles/portal-dark-design.css
+   ---------------------------------------------------------------------------------------------------
+   THE PORTAL'S DARK THEME, THE PARTS DESIGNED BY HAND.
+
+   src/styles/portal-dark.css is GENERATED: it turns every palette class, hex class and drawing colour
+   over onto the dark grounds. What a rule cannot do is written here, part by part, each one designed
+   to read as itself on black rather than as a light card left behind:
+
+     · the identity banner (PhoenixSignatureCard): a cream card with a navy wave, painted with inline
+       styles, so no class rule reaches it;
+     · the photo frame: a white mat with an orange GLOW, which on black is a halo;
+     · the Sato marks, whose on-light file has a navy word that vanishes on black;
+     · thin decorative rules in blue, sky or indigo: orange is the only accent.
+
+   Owner, 18 Dec 2026, on the first two versions: "the colours don't suit at all and there's no
+   contrast", then "its fucken awful … don't accept any point if it is less than 9.5 out of 10".
+   Every rule here applies ONLY under html.dark; light mode is untouched. Pinned by
+   tests/portal-dark-theme.test.ts. Account: docs/portal-dark-theme.md.
+   --------------------------------------------------------------------------------------------------- */
+
+@media screen {
+  /* ── The identity banner ─────────────────────────────────────────────────────────────────────────
+     Same card, same layout, same orange: the cream ground becomes the card ground, the navy script
+     name becomes white, and the navy wave becomes the PAGE ground, so the card ends in the wave the
+     way the light one ends in navy. The warm radial glows and the drop shadow go. */
+  html.dark .phx-sigcard {
+    background: var(--phx-surface, #151517) !important;
+    box-shadow: none !important;
+  }
+  html.dark .phx-sigcard-glow {
+    background: none !important;
+  }
+  html.dark .phx-sigcard-mark {
+    opacity: 0.07 !important;
+    filter: grayscale(1) brightness(3);
+  }
+  html.dark .phx-sigcard-divider {
+    background: linear-gradient(180deg, transparent, #3d3d44 20%, #3d3d44 80%, transparent) !important;
+  }
+  html.dark .phx-sigcard-name {
+    color: #ffffff !important;
+  }
+  html.dark .phx-sigcard-code {
+    color: #b8b8bf !important;
+    opacity: 1 !important;
+  }
+  html.dark .phx-sigcard-wave {
+    fill: var(--phx-paper, #0b0b0c) !important;
+  }
+
+  /* ── The photo frame ────────────────────────────────────────────────────────────────────────────
+     A plain orange frame on a dark mat. The gold-to-orange gradient border and the three orange glow
+     rings are a halo on black. */
+  html.dark .phx-portrait {
+    background-image: linear-gradient(#1d1d20, #1d1d20), linear-gradient(#f47b20, #f47b20) !important;
+    box-shadow: none !important;
+  }
+
+  /* ── The Sato marks ─────────────────────────────────────────────────────────────────────────────
+     The on-light file writes SATO in navy, which is invisible on black. Its reverse twin (white and
+     light blues, the same 401×158 drawing) takes its place, so the mark keeps its size and position. */
+  html.dark .employee-portal-shell img[src="/brand/sato-pharma-logo-on-light.png"],
+  html.dark .employee-portal-shell img[src="/brand/sato-pharma-logo-on-light.svg"],
+  html.dark .employee-portal-shell img[src="/brand/sato-pharma-logo.png"],
+  html.dark .employee-portal-shell img[src="/brand/sato-pharma-logo.svg"] {
+    content: url("/brand/sato-pharma-logo-on-navy-reverse.svg");
+  }
+
+  /* ── The faintest grey words ────────────────────────────────────────────────────────────────────
+     The 200 and 300 greys are lines and panels on black, so words written in them vanished at 1.6:1
+     (the calendar's days from the next month). In light mode those words were either faint on white
+     or light on a dark band (the weekday row, a subtitle under a heading), so as words they take the
+     page's faint grey, 6:1: dimmer than the white of this month's days, readable on any ground. */
+  html.dark .employee-portal-shell
+    :is(
+      .text-slate-200, .text-slate-300, .text-gray-200, .text-gray-300, .text-zinc-200, .text-zinc-300,
+      .text-neutral-200, .text-neutral-300, .text-stone-200, .text-stone-300
+    ) {
+    color: var(--phx-ink-faint, #9a9aa3);
+  }
+
+  /* ── Thin decorative rules ──────────────────────────────────────────────────────────────────────
+     A 1–4px rule in a decorative hue (the blue top edge on one KPI card of four) takes the orange
+     accent. A wider fill in the same hue (a chart series, a legend swatch) keeps its own colour. */
+  html.dark .employee-portal-shell
+    :is(.h-px, .h-0\.5, .h-1, .h-\[2px\], .h-\[3px\], .w-px, .w-0\.5, .w-1, .w-\[2px\], .w-\[3px\]):is(
+      [class*="bg-sky-"],
+      [class*="bg-blue-"],
+      [class*="bg-indigo-"],
+      [class*="bg-violet-"],
+      [class*="bg-purple-"],
+      [class*="bg-cyan-"],
+      [class*="bg-teal-"],
+      [class*="bg-\[\#0879b8\]"]
+    ):not(.phx-honour-strip *) {
+    background-color: #f47b20;
+  }
+
+  /* The same thin rules drawn as a gradient: the sky → orange → emerald edge under the top bar and
+     on the shell, the loading bar, and the small blue or violet underlines a KPI card paints inline.
+     On black three hues in 3px read as a rainbow; they become the one orange rule. */
+  html.dark .employee-portal-shell
+    :is(.h-px, .h-0\.5, .h-1, .h-\[2px\], .h-\[3px\]):is(
+      [class*="from-sky-"],
+      [class*="to-sky-"],
+      [class*="from-blue-"],
+      [class*="to-blue-"],
+      [class*="from-indigo-"],
+      [class*="to-indigo-"],
+      [class*="from-violet-"],
+      [class*="to-violet-"],
+      [class*="to-emerald-"],
+      [style*="linear-gradient"]
+    ):not(.phx-honour-strip *) {
+    background-image: none !important;
+    background-color: #f47b20 !important;
+    box-shadow: none !important;
+  }
+
+  /* ── Glows drawn inside a chart ─────────────────────────────────────────────────────────────────
+     The achievement ring (target-visuals.tsx), the sales line and the payroll donut blur their own
+     stroke through an SVG <filter> named *glow*. On white it is a soft edge; on black it is a halo.
+     The stroke stays exactly as drawn, without the blur. */
+  html.dark .employee-portal-shell svg [filter*="glow" i] {
+    filter: none !important;
+  }
+}

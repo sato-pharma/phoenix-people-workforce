@@ -108,6 +108,8 @@ import { useVisitsCanBeHeld } from "@/components/phoenix-crm/visit-hold-signal";
 import { VisitOutboxRunner } from "@/components/phoenix-crm/visit-outbox-runner";
 import { signOutAndLeave } from "@/lib/auth/sign-out-client";
 import { DisplayScaleControl } from "@/components/layout/display-scale-control";
+import { usePortalThemeScope } from "@/components/layout/theme-provider";
+import { PortalThemeSwitch } from "@/components/employee-portal/portal-theme-switch";
 import { InAppNotificationsBell } from "@/components/layout/in-app-notifications-bell";
 import { InternalMessagesMenu } from "@/components/layout/internal-messages-menu";
 import {
@@ -1842,6 +1844,8 @@ export function EmployeePortalTopNav({
                   </button>
                 ) : null}
                 <div className="mx-3 h-px bg-slate-100" />
+                <PortalThemeSwitch />
+                <div className="mx-3 h-px bg-slate-100" />
                 <button
                   className={userMenuLinkClass}
                   onClick={() => {
@@ -2369,6 +2373,8 @@ export function EmployeePortalChrome({
   const currentPathname = usePathname();
   const pathname = activePathOverride ?? currentPathname;
   const router = useRouter();
+  // The portal dark theme applies only while this shell is mounted (src/lib/theme/portal-theme.ts).
+  usePortalThemeScope();
   const [commandOpen, setCommandOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   // Focus mode: the sidebar, the top bar and the phone bar step away so a wide table gets the whole
@@ -2539,8 +2545,8 @@ export function EmployeePortalChrome({
       >
         <EmployeePortalRouteProgress />
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-sky-500 via-orange-500 to-emerald-500" />
-        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(15,23,42,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(15,23,42,0.035)_1px,transparent_1px)] bg-[size:56px_56px] [mask-image:linear-gradient(180deg,rgba(0,0,0,0.52),transparent_58%)]" />
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[linear-gradient(180deg,rgba(255,255,255,0.92),rgba(255,255,255,0)_72%)]" />
+        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(15,23,42,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(15,23,42,0.035)_1px,transparent_1px)] bg-[size:56px_56px] [mask-image:linear-gradient(180deg,rgba(0,0,0,0.52),transparent_58%)] dark:hidden" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[linear-gradient(180deg,rgba(255,255,255,0.92),rgba(255,255,255,0)_72%)] dark:hidden" />
         {/* NO ARRANGEABLE NAV ROWS ON THE PORTAL — owner rule, 2026-09-03, stated twice in one
             sitting: "never put anything above the identity banner", then "the upper nav bar that
             has the plus sign and the weekly or monthly plan — remove it totally."
