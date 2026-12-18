@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { stripComments } from "./support/comment-strip.ts";
 import type { PharmacySighting } from "../src/lib/phoenix-crm/customer-potential-rules.ts";
 import { readSheetShopSightingsInBox } from "../src/lib/phoenix-crm/server/customer-potential.ts";
-import { isReadTimeout, retryReadOnceOnTimeout } from "../src/lib/supabase/errors.ts";
+import { isReadTimeout, retryReadOnceOnTimeout } from "../src/lib/phoenix-crm/read-retry.ts";
 import type { LocatedShop } from "../src/lib/venues/distributor-shop-location-service.ts";
 
 /**

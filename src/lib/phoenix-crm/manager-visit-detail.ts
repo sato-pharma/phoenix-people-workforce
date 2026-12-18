@@ -1,10 +1,10 @@
 import { cairoWallClock } from "@/lib/format/cairo-zone";
 import { pharmacyNameKey, pharmacyNamesOnVisit, visitCountBucketForListType, type PhoenixListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { formatClockMinute } from "@/lib/phoenix-crm/timings";
-import { retryReadOnceOnTimeout } from "@/lib/supabase/errors";
+import { retryReadOnceOnTimeout } from "@/lib/phoenix-crm/read-retry";
 
 /** The shared timeout test, re-exported so the Manager Day tests keep their import. */
-export { isReadTimeout } from "@/lib/supabase/errors";
+export { isReadTimeout } from "@/lib/phoenix-crm/read-retry";
 
 /**
  * Phoenix CRM — one manager visit in full, as a screen prints it.
@@ -309,7 +309,7 @@ export function managerDaySummaryLine(figures: ManagerDayFigures): string {
  * 🔴 A READ THAT TIMES OUT IS TRIED ONCE MORE, AND ONLY THAT (owner, 18 Dec 2026: "make the Manager Day page retry a
  *    read that times out once"). The 14:36 read was a request lost on the way to the database — the same read
  *    answered in under a second on the reload — so one more try would have saved the page. Only a TIMEOUT is tried
- *    again (`retryReadOnceOnTimeout`, `src/lib/supabase/errors.ts`), never a real database answer, and only once;
+ *    again (`retryReadOnceOnTimeout`, `src/lib/phoenix-crm/read-retry.ts`), never a real database answer, and only once;
  *    these are reads, so a repeat is safe. The global rule in `src/lib/supabase/server.ts` (no retry on a timeout
  *    for every read in the app) is unchanged: this is one page, two reads, at most one extra wait. A kind that times out twice is named as before.
  */

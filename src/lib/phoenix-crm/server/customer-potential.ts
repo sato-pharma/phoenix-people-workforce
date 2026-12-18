@@ -88,7 +88,7 @@ import {
   readMarketingDirectOrderVenues,
   readMarketingPharmaciesInBox,
 } from "@/lib/direct-orders/pharmacy-sightings";
-import { retryReadOnceOnTimeout } from "@/lib/supabase/errors";
+import { retryReadOnceOnTimeout } from "@/lib/phoenix-crm/read-retry";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { potentialStage, type PotentialStage } from "@/lib/phoenix-crm/potential-dashboard-rules";
