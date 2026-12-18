@@ -183,7 +183,7 @@
     "lucide-react": "^1.62.0",
     "mailparser": "^3.9.26",
     "mammoth": "^1.12.3",
-    "maplibre-gl": "5.24.2",
+    "maplibre-gl": "6.22.0",
     "next": "16.4.6",
     "nodemailer": "^10.6.4",
     "openai": "^7.45.1",
