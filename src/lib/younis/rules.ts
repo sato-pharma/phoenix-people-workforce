@@ -616,7 +616,8 @@ export function younisKeyText(): string {
 //    transfer between them easily … in the export to Excel every tab is made, and the tab in the Excel is named with
 //    the name of the rep … he can select all team, single select, or multiple select"; then "national sales managers
 //    and regional managers and marketing … will have region tabs. Based on the region they will choose, they will
-//    have then the areas … the hierarchy tabs") ────────────────────────────────────────────────────────────────
+//    have then the areas … the hierarchy tabs"; and "make a line filter based on the chosen line. Cascadingly, you will
+//    show the regions of the line chosen") ────────────────────────────────────────────────────────────────
 
 /** What a tab needs of a territory — `YounisTerritory` from the server, kept structural so this file stays pure. */
 export type YounisTabTerritory = {
@@ -631,20 +632,25 @@ export type YounisTabTerritory = {
 export type YounisTab = { key: string; label: string; count: number; selected: boolean };
 
 export type YounisTeamTabs = {
-  /** Shown only when the viewer's territories span more than one region. */
+  /** Shown only when the viewer's territories span more than one line — and never for a District Manager. */
+  lines: YounisTab[];
+  /** Shown only when the chosen line's territories span more than one region. */
   regions: YounisTab[];
   /** Shown only when the chosen region holds more than one area — and never for a District Manager, whose tabs are his team. */
   areas: YounisTab[];
   /** The reps under the chosen region and area: one tab each, the sheet on screen selected. */
   reps: YounisTab[];
-  /** Every rep of the chosen region — the team the Excel picker offers. */
+  /** Every rep of the chosen line and region — the team the Excel picker offers. */
   team: Array<YounisTabTerritory & { area: string }>;
+  line: string;
   region: string;
   area: string;
 };
 
 export const NO_REGION_LABEL = "No region";
 export const NO_AREA_LABEL = "No area";
+export const NO_LINE_LABEL = "No line";
+const lineOf = (entry: YounisTabTerritory) => entry.lineName ?? NO_LINE_LABEL;
 const regionOf = (entry: YounisTabTerritory) => entry.regionName ?? NO_REGION_LABEL;
 const areaOf = (entry: YounisTabTerritory) => entry.areaName ?? NO_AREA_LABEL;
 
@@ -655,19 +661,23 @@ export function younisRepTabLabel(entry: YounisTabTerritory, mixedLines: boolean
 
 /**
  * THE HIERARCHY TABS. A District Manager's tabs are his team, one per rep. A wider viewer (the National Sales and
- * Regional Managers, Marketing, Training, the SFE Manager, the CEO, the Super Admin) picks a region, then an area,
- * then the rep. A level with one choice is not drawn. The tabs are only the viewer's own territories: the server
+ * Regional Managers, Marketing, Training, the SFE Manager, the CEO, the Super Admin) picks a line, then one of that
+ * line's regions, then an area, then the rep. A level with one choice is not drawn. The tabs are only the viewer's own territories: the server
  * built that list from his scope, and looks the chosen territory up in it again.
  */
 export function younisTeamTabs(
   territories: readonly YounisTabTerritory[],
-  chosen: { region?: string | null; area?: string | null; seat?: string | null },
+  chosen: { line?: string | null; region?: string | null; area?: string | null; seat?: string | null },
   options: { flatTeam: boolean },
 ): YounisTeamTabs {
   const bySeat = territories.find((entry) => entry.seatId === chosen.seat) ?? null;
-  const regionNames = [...new Set(territories.map(regionOf))].sort((left, right) => left.localeCompare(right));
+  const lineNames = [...new Set(territories.map(lineOf))].sort((left, right) => left.localeCompare(right));
+  const showLines = !options.flatTeam && lineNames.length > 1;
+  const line = !showLines ? "" : bySeat ? lineOf(bySeat) : lineNames.includes(chosen.line ?? "") ? (chosen.line as string) : (lineNames[0] ?? "");
+  const inLine = showLines ? territories.filter((entry) => lineOf(entry) === line) : territories;
+  const regionNames = [...new Set(inLine.map(regionOf))].sort((left, right) => left.localeCompare(right));
   const region = bySeat ? regionOf(bySeat) : regionNames.includes(chosen.region ?? "") ? (chosen.region as string) : (regionNames[0] ?? "");
-  const inRegion = territories.filter((entry) => regionOf(entry) === region);
+  const inRegion = inLine.filter((entry) => regionOf(entry) === region);
   const areaNames = [...new Set(inRegion.map(areaOf))].sort((left, right) => left.localeCompare(right));
   const showAreas = !options.flatTeam && areaNames.length > 1;
   const area = !showAreas ? "" : bySeat ? areaOf(bySeat) : areaNames.includes(chosen.area ?? "") ? (chosen.area as string) : (areaNames[0] ?? "");
@@ -680,10 +690,14 @@ export function younisTeamTabs(
     areas: showAreas
       ? areaNames.map((name) => ({ count: inRegion.filter((entry) => areaOf(entry) === name).length, key: name, label: name, selected: name === area }))
       : [],
+    line,
+    lines: showLines
+      ? lineNames.map((name) => ({ count: territories.filter((entry) => lineOf(entry) === name).length, key: name, label: name, selected: name === line }))
+      : [],
     region,
     regions:
       regionNames.length > 1
-        ? regionNames.map((name) => ({ count: territories.filter((entry) => regionOf(entry) === name).length, key: name, label: name, selected: name === region }))
+        ? regionNames.map((name) => ({ count: inLine.filter((entry) => regionOf(entry) === name).length, key: name, label: name, selected: name === region }))
         : [],
     reps: [...shown].sort(byArea).map((entry) => ({ count: 1, key: entry.seatId, label: younisRepTabLabel(entry, mixedLines), selected: entry.seatId === chosen.seat })),
     team: [...inRegion].sort(byArea).map((entry) => ({ ...entry, area: areaOf(entry) })),
