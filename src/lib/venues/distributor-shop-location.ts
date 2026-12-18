@@ -33,6 +33,7 @@
  */
 
 import { haversineKm } from "@/lib/pharmacy-search/geo";
+import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
 import { PHARMACY_CODE_LINK_FAMILY, pharmacyCodeKey, type PharmacyCodeDistributor } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { listingNamesPharmacy, MAX_MATCH_FROM_BRICK_KM, placeKind } from "@/lib/sales/territory/pharmacy-place-match";
 import { SHEET_NAME_MARKS } from "@/lib/sales/territory/pharmacy-directions";
@@ -92,6 +93,28 @@ export function verdictFromTheSheet(sheet: SheetPharmacy): "not_one_shop" | "clo
 /** The shop's name after "صيدلية", with the word put back once: the sheets write it or leave it out. */
 function pharmacyCalled(name: string): string {
   return `صيدلية ${name.replace(/^صيدلي[ةه]\s*/, "")}`.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * A brick named for two towns 23 km apart, and each town's own centre (the retired one-town bricks' centres,
+ * B117-75 and B117-76 in geo_locations). Its one centre stands in Shubrakhit, so until 18 Dec 2026 its Damanhour
+ * shops were searched within 5 km of Shubrakhit and Google could answer only with a shop there: 132 refused as
+ * another name, none placed, and no Damanhour doctor offered a sheet pharmacy (owner, 18 Dec 2026: "Fix Damanhour
+ * first"). Never a rule over every brick whose name holds a town's: that sends دار السلام -سوهاج to Cairo.
+ */
+const TOWNS_OF_ONE_BRICK: Readonly<Record<string, ReadonlyArray<{ town: string; named: RegExp; centre: { latitude: number; longitude: number } }>>> = {
+  "B182-1": [
+    { town: "دمنهور", named: /دمنه/, centre: { latitude: 31.0424566, longitude: 30.4727503 } },
+    { town: "شبراخيت", named: /شبراخ/, centre: { latitude: 31.0282981, longitude: 30.7129784 } },
+  ],
+};
+
+/** The shop as it is searched: from the one town of its brick its address (else its name) names, else from the brick. */
+export function searchedFromItsTown(sheet: SheetPharmacy): SheetPharmacy {
+  const towns = TOWNS_OF_ONE_BRICK[sheet.brickId] ?? [];
+  const inAddress = towns.filter((town) => town.named.test(sheet.address));
+  const named = inAddress.length > 0 ? inAddress : towns.filter((town) => town.named.test(sheet.name));
+  return named.length === 1 ? { ...sheet, brickCentre: named[0].centre, brickName: named[0].town } : sheet;
 }
 
 /** What the free search is asked: the shop's name and its brick, as the Source of Sales normalizer filed it. */
@@ -158,4 +181,46 @@ function withoutSheetSymbols(text: string): string {
 export function shopDisplayName(sheetName: string): string {
   const words = withoutSheetSymbols(sheetName).split(/\s+/).filter((word) => word && !SHEET_NAME_MARKS.has(word));
   return words.join(" ").replace(/^[\s\-–—_]+|[\s\-–—_]+$/g, "") || sheetName.trim();
+}
+
+/** Words that say what a shop is, or how it pays, and never which shop it is. */
+const SHOP_NAME_NOISE: ReadonlySet<string> = new Set(["ص", "صيدليه", "صيدليات", "اجزخانه", "جديده", "جديد", "ن", "م", "نم", "نقدي", "اجل"]);
+/** Words of an address that point at a place and are not the place. */
+const ADDRESS_NOISE: ReadonlySet<string> = new Set(["ش", "شارع", "ميدان", "رقم", "ملك", "بجوار", "جوار", "امام", "خلف", "من", "عقار", "محل", "برج"]);
+
+/** Text as words to compare: عبد X and ابو X as one word, and the ال of a long word dropped. */
+function comparableWords(text: string, noise: ReadonlySet<string>): string[] {
+  return customerNameKey(text)
+    .replace(/(^|\s)(عبد|ابو)\s+(?=\S)/g, "$1$2")
+    .split(" ")
+    .map((word) => (word.length > 4 && word.startsWith("ال") ? word.slice(2) : word))
+    .filter((word) => word && !noise.has(word));
+}
+
+function shortestOf(lists: readonly string[][]): string[] {
+  return lists.reduce((best, words) => (words.length < best.length ? words : best), lists[0] ?? []);
+}
+
+/**
+ * Whether the sheet names of one distributor's codes at one place name one shop: the shortest name, word for
+ * word, stands inside every other one (صوابى ابو حمص twice; معوض صوابى أبو حمص and معوض الصوابي; التوحيد and
+ * التوحيد - اسيوط). A name with no word of its own names nobody, so it never agrees.
+ */
+export function sheetNamesAgree(names: readonly string[]): boolean {
+  const lists = names.map((name) => comparableWords(shopDisplayName(name), SHOP_NAME_NOISE));
+  const shortest = shortestOf(lists);
+  if (shortest.length === 0) return false;
+  return lists.every((words) => words.some((_, start) => shortest.every((word, at) => words[start + at] === word)));
+}
+
+/**
+ * Whether the sheet addresses of one distributor's codes at one place are one address: every word of the
+ * shortest is in every other (رقم 17 ش مصطفى نصار twice; ش الجامعه and ش الجامعة الرئيس جوار مدرسة). Two streets
+ * or two towns are two branches (التوحيد at ش النيل and at ش هندسة الري; المحبة in Bardis and in Tama).
+ */
+export function sheetAddressesAgree(addresses: readonly string[]): boolean {
+  const lists = addresses.map((address) => comparableWords(withoutSheetSymbols(address), ADDRESS_NOISE));
+  const shortest = shortestOf(lists);
+  if (shortest.length === 0) return false;
+  return lists.every((words) => shortest.every((word) => words.includes(word)));
 }

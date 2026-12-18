@@ -17,6 +17,9 @@ import {
   verdictFromTheListing,
   verdictFromThePoint,
   verdictFromTheSheet,
+  searchedFromItsTown,
+  sheetAddressesAgree,
+  sheetNamesAgree,
 } from "../src/lib/venues/distributor-shop-location.ts";
 import {
   buyingMonths,
@@ -180,6 +183,29 @@ function theWordsAskedAreTheMeasuredOnes() {
 }
 
 /** 🔴 One more field in that mask and every search of 60,000 is paid. */
+/** The brick دمنهور شبراخيت: its one centre stands in Shubrakhit, 23 km from Damanhour (owner, 18 Dec 2026: "Fix Damanhour first"). */
+const DAMANHOUR = { latitude: 31.0424566, longitude: 30.4727503 };
+const SHUBRAKHIT = { latitude: 31.0282981, longitude: 30.7129784 };
+
+async function aDamanhourShopIsSearchedFromDamanhour() {
+  const twoTowns = (address: string, name = "احمد يحيى") => searchedFromItsTown(sheet({ address, brickCentre: { latitude: 31.02776, longitude: 30.70934 }, brickId: "B182-1", brickName: "دمنهور شبراخيت", name }));
+  assert.deepEqual([twoTowns("ش/ عرابى – دمنهور").brickCentre, twoTowns("ش/ عرابى – دمنهور").brickName], [DAMANHOUR, "دمنهور"], "🔴 a Damanhour shop is searched around Damanhour, never around Shubrakhit 23 km away");
+  assert.deepEqual(twoTowns("امام مستشفى الحميات بندر دمنهو").brickCentre, DAMANHOUR, "the sheet cuts an address at 30 letters, and دمنهو is still Damanhour");
+  assert.deepEqual([twoTowns("خلف مسجد السلام شبراخيت").brickCentre, twoTowns("خلف مسجد السلام شبراخيت").brickName], [SHUBRAKHIT, "شبراخيت"], "a Shubrakhit shop is searched around Shubrakhit, and without دمنهور in the words");
+  assert.deepEqual(twoTowns("ش المحطة", "احمد يحيى دمنهور").brickCentre, DAMANHOUR, "an address naming no town: the name says which");
+  assert.equal(twoTowns("طريق دمنهور شبراخيت").brickName, "دمنهور شبراخيت", "naming both towns, it stays on its brick");
+  assert.equal(twoTowns("قرية الدفراوى").brickName, "دمنهور شبراخيت", "naming neither, it stays on its brick");
+  assert.deepEqual(searchedFromItsTown(sheet({ address: "ش دمنهور", brickName: "مدينة نصر" })), sheet({ address: "ش دمنهور", brickName: "مدينة نصر" }), "🔴 every other brick is searched from its own centre, whatever its address names");
+
+  const asked: { centre: unknown; words: string }[] = [];
+  const { lookups } = google({ search: async (shop) => (asked.push({ centre: shop.brickCentre, words: shopSearchWords(shop) }), { answers: 1, placeId: "g1" }) });
+  const row = shopRow("44", { address: "ش/ عرابى – دمنهور", brick_id: "B182-1", brick_latitude: 31.02776, brick_longitude: 30.70934, brick_name: "دمنهور شبراخيت", customer_name: "احمد يحيى دمنهور" });
+  await withPostgrestStandIn(database([row]), async () => {
+    await searchDistributorShops({ limit: 5, lookups, now: NOW });
+  });
+  assert.deepEqual(asked, [{ centre: DAMANHOUR, words: "صيدلية احمد يحيى دمنهور، دمنهور" }], "🔴 and the search itself is asked around Damanhour");
+}
+
 async function theSearchAsksForTheIdAlone() {
   const key = process.env.GOOGLE_MAPS_SERVER_KEY;
   process.env.GOOGLE_MAPS_SERVER_KEY = "test-key";
@@ -357,8 +383,43 @@ async function aCustomerOfBothDistributorsIsOneShop() {
     assert.deepEqual(recommendPharmacies(sightings, CLINICS, new Set(["manual:pharma_overseas:998877"])).map((candidate) => candidate.linkKey), ["manual:ibn_sina:5"], "🔴 linked already under its other code, it is not offered twice");
 
     const twins = await sheetShopSightings([shop("ibn_sina", "111", 400, { placeId: "g1" }), shop("ibn_sina", "222", 400, { address: "سندبيس", placeId: "g1" })]);
-    assert.deepEqual(recommendPharmacies(twins, CLINICS), [], "🔴 two codes of one book at one place: which shop stands there is unknown, so neither is offered");
+    assert.deepEqual(recommendPharmacies(twins, CLINICS), [], "🔴 one name at two addresses is two branches, and Google gave both one spot: which stands there is unknown, so neither is offered");
+    const one = await sheetShopSightings([shop("ibn_sina", "111", 400, { placeId: "g1" }), shop("ibn_sina", "222", 400, { placeId: "g1" })]);
+    assert.deepEqual(
+      recommendPharmacies(one, CLINICS).map((candidate) => [candidate.linkKey, candidate.distanceMeters]),
+      [["manual:ibn_sina:111", 400]],
+      "🔴 two codes of one book under one name at one address are one shop, offered once (owner, 18 Dec 2026)",
+    );
+    assert.deepEqual(one[0].codes, { ibnSina: "111/222", pharmaOverseas: null }, "and it carries both codes, so the sales of both count");
+    const held = await sheetShopSightings([shop("ibn_sina", "111", 400, { placeId: "g1", name: "معوض صوابى أبو حمص", address: "أبو حمص ارض الارشاد الزراعى" }), shop("ibn_sina", "222", 400, { placeId: "g1", name: "معوض الصوابي", address: "ابو حمص" })]);
+    assert.equal(recommendPharmacies(held, CLINICS).length, 1, "🔴 one name and one address standing inside the others are one shop");
+    const long = await sheetShopSightings([shop("pharma_overseas", "0001556095", 400, { placeId: "g1" }), shop("pharma_overseas", "1512197", 400, { placeId: "g1" }), shop("pharma_overseas", "0001501473000", 400, { placeId: "g1" }), shop("pharma_overseas", "77", 400, { placeId: "g1" })]);
+    assert.deepEqual(long[0].codes, { ibnSina: null, pharmaOverseas: "0001556095/1512197" }, "a link holds 30 characters: the codes that fit are kept, and a code too short for a link is not one of them");
+    const two = await sheetShopSightings([shop("ibn_sina", "111", 400, { placeId: "g1" }), shop("ibn_sina", "222", 400, { placeId: "g1", name: "ص الشفاء" })]);
+    assert.deepEqual(recommendPharmacies(two, CLINICS), [], "🔴 two codes of one book at one place under two names: which shop stands there is unknown, so neither is offered");
   });
+}
+
+function oneShopIsOneName() {
+  const agree = (...names: string[]) => sheetNamesAgree(names);
+  assert.equal(agree("صوابى ابو حمص", "صوابى ابو حمص"), true, "the same name twice");
+  assert.equal(agree("علاء الحويلي نقدى", "علاء الحويلى ن"), true, "the sheet's payment marks and the spelling of ى say nothing");
+  assert.equal(agree("معوض صوابى أبو حمص", "معوض الصوابي"), true, "🔴 one name inside the other, ال or not");
+  assert.equal(agree("التوحيد", "التوحيد - اسيوط"), true, "the town after the name");
+  assert.equal(agree("عبد المعتمد", "صيدلية عبدالمعتمد - اسيوط"), true, "عبد X is one word, and صيدلية is no name");
+  assert.equal(agree("محمد هيبة ك.الدوار (السعرانية)", "محمد راغب هيبة كفر الدوار (ش الجمهورية)"), false, "🔴 two addresses in two names are two shops");
+  assert.equal(agree("محمد عبد اللطيف عاشور", "محمد عبداللطيف حمدى"), false, "🔴 one father's name, two shops");
+  assert.equal(agree("ص الشفاء", "ص النور"), false, "two names");
+  assert.equal(agree("ص", "ص الشفاء"), false, "🔴 a name with no word of its own names nobody");
+  assert.equal(agree("التوحيد", "التوحيد", "النور"), false, "every code must agree, not two of three");
+
+  const here = (...addresses: string[]) => sheetAddressesAgree(addresses);
+  assert.equal(here("رقم 17 ش مصطفى نصار", "رقم 17 ش مصطفى نصار"), true, "the same address twice");
+  assert.equal(here("ش الجامعه", "ش الجامعة الرئيس جوار مدرسة ال"), true, "one address inside the other");
+  assert.equal(here("7ش خاتم المرسلين من ش الملكه", "ش خاتم المرسلين"), true, "ش and its number say nothing");
+  assert.equal(here("ش النيل مساكن الاوقاف", "ش هندسةالرىالقديم"), false, "🔴 two streets are two branches");
+  assert.equal(here("ش الحريه برديس", "ش الكنيسة طما"), false, "🔴 two towns are two branches");
+  assert.equal(here("ش", "ش النصر"), false, "🔴 an address with no word of its own places nobody");
 }
 
 const recorded = (metres: number, extra: Partial<PharmacySighting> = {}): PharmacySighting => ({ directOrderPharmacyId: null, id: "crm-1", kind: "crm_pharmacy", lat: north(metres), lon: BRICK.longitude, name: "صيدلية يوسف سمير", nursery: false, satoCode: null, validated: true, ...extra });
@@ -448,12 +509,14 @@ export async function runDistributorShopLocationTests(): Promise<void> {
   theRule();
   theWordsAskedAreTheMeasuredOnes();
   await theSearchAsksForTheIdAlone();
+  await aDamanhourShopIsSearchedFromDamanhour();
   await everyShopIsSearchedAndItsPlaceChecked();
   await theMonthsFreeAllowanceIsNeverPassed();
   await aFailedLookupIsKeptNowhere();
   await aPointIsReadAgainBeforeGooglesThirtyDays();
   await aShopAPersonStoodAtIsNeverAskedAgain();
   await aCustomerOfBothDistributorsIsOneShop();
+  oneShopIsOneName();
   await aPlaceAPersonRecordedWins();
   await theRepLinksAShopOfTheSheet();
   console.log("distributor-shop-location: PASS");
