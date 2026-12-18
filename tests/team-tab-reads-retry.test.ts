@@ -17,7 +17,8 @@ import { retryReadOnceOnTimeout } from "../src/lib/phoenix-crm/read-retry.ts";
  *   - a timeout answered on the second try reaches the screen; a second timeout still fails, to the tab's error and Retry;
  *   - the same for the plan copy's read (owner, 18 Dec 2026: "Fix Copy plan"); the copy's save is the plan save;
  *   - and for the Phoenix CRM home (owner, 18 Dec 2026: "Fix CRM home"), its stages still timed;
- *   - and for the Add Visit form's read (owner, 18 Dec 2026: "Fix Add Visit"), while saving a visit is never retried.
+ *   - and for the Add Visit form's read (owner, 18 Dec 2026: "Fix Add Visit"), while saving a visit is never retried;
+ *   - and for the rep's commitments, "What you said you would do" (owner, 18 Dec 2026: "Fix commitments").
  */
 const source = (path: string) => stripComments(readFileSync(new URL(`../${path}`, import.meta.url), "utf8"));
 
@@ -28,6 +29,9 @@ const ROUTES = [
   // "Copy last week", "Copy last month" and "Copy a day" (owner, 18 Dec 2026: "Fix Copy plan"): three failures on
   // 16 Dec at 16:30 Cairo, within a second. A read: the copy is saved later through the ordinary plan save.
   { path: "app/api/phoenix-crm/plans/copy-source/route.ts", loader: "loadPlanCopySource" },
+  // "What you said you would do" (owner, 18 Dec 2026: "Fix commitments"): failed once on 15 Dec at 20:09 Cairo. A read
+  // only: there is no POST, a commitment closes by going back to the customer (tests/phoenix-crm-commitments.test.ts).
+  { path: "app/api/phoenix-crm/commitments/route.ts", loader: "loadRepCommitments" },
 ] as const;
 
 const timeout = () => Object.assign(new Error("Supabase request timed out."), { name: "AbortError" });
