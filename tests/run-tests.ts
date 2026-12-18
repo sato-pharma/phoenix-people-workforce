@@ -2386,6 +2386,7 @@ import { runRepTodayUnreadTests } from "./rep-today-unread.test.ts";
 import { runNotificationsSlowDbTests } from "./notifications-slow-db.test.ts";
 import { runBusinessReviewSlowDbTests } from "./business-review-slow-db.test.ts";
 import { runPhoenixCrmEntryLastGoodTests } from "./phoenix-crm-entry-last-good.test.ts";
+import { runPhoenixCrmSettingsLastGoodTests } from "./phoenix-crm-settings-last-good.test.ts";
 import { runPhoenixCrmVisitAsksTests } from "./phoenix-crm-visit-asks.test.ts";
 import { runPhoenixCrmPlanDayEdgesTests } from "./phoenix-crm-plan-day-edges.test.ts";
 import { runPhoenixCrmPlanReviewTests } from "./phoenix-crm-plan-review.test.ts";
@@ -9498,6 +9499,11 @@ await runTest(
 await runTest(
   "Phoenix CRM the sidebar rows survive a check that cannot be answered (owner, 18 Dec 2026: \"Fix the CRM entry\"): a timeout or an outage gives back the rows this viewer was last given, up to twelve hours old, never none and never another viewer's; a real answer is remembered and a refusal forgets at once; the check on every portal page is never tried twice",
   runPhoenixCrmEntryLastGoodTests,
+);
+
+await runTest(
+  "Phoenix CRM the settings survive a read that fails (owner, 18 Dec 2026: \"Keep the CRM settings\"): the one shared settings read answers with the last settings read, up to six hours old, and asks the database again a few seconds later rather than on every request; with nothing read before the failure stands; after a settings save the old copy never answers, so a changed cap holds from the very next save",
+  runPhoenixCrmSettingsLastGoodTests,
 );
 
 await runTest(
