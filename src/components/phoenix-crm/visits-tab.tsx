@@ -19,10 +19,10 @@
  * AM and PM are counted apart on every figure and never added together (the call-rate rule).
  */
 
+import dynamic from "next/dynamic";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 
-import { AddPharmacyScreen } from "@/components/phoenix-crm/add-pharmacy";
 import { crmUrl, type CrmResource, useCrmAction, useCrmGet } from "@/components/phoenix-crm/api";
 import { whenOpenedFromCopy } from "@/components/phoenix-crm/instant-open-client";
 import { CallPrepPanel, callPrepUrl, useCallPrep } from "@/components/phoenix-crm/call-prep-panel";
@@ -33,9 +33,6 @@ import { canStartDay } from "@/lib/phoenix-crm/day-start-rules";
 import { cairoClock, dayLabel, dayLabelLong, plural, shiftIsoDay } from "@/components/phoenix-crm/format";
 import { listText, territoryLine } from "@/components/phoenix-crm/labels";
 import type { CapturedPhoto } from "@/components/phoenix-crm/live-photo-capture";
-import { OutOfListEntry } from "@/components/phoenix-crm/out-of-list-entry";
-import { PharmacyDetailsScreen } from "@/components/phoenix-crm/pharmacy-details";
-import { RejectedVisitMap } from "@/components/phoenix-crm/rejected-visit-map";
 import { rowDetailToggleProps, TableRowDetail } from "@/components/ui/table-row-detail";
 import {
   CrmBackBar,
@@ -64,14 +61,12 @@ import { VisitDetailEdit, visitDetailEditedText } from "@/components/phoenix-crm
 import { markVisitsCanBeHeld } from "@/components/phoenix-crm/visit-hold-signal";
 import { preloadVisitOutboxEngine, useHeldVisits } from "@/components/phoenix-crm/visit-outbox-client";
 import { VisitOutboxNote } from "@/components/phoenix-crm/visit-outbox-note";
-import { customersFor, OutOfPlanReason, VisitCustomerPicker } from "@/components/phoenix-crm/visit-customer-picker";
-import { CrmStepFooter, CrmStepForm, CrmStepFrame, type CrmStep } from "@/components/phoenix-crm/step-form";
-import { decidersText, logVisitTypeLabel, VisitLogForm, type LogVisitType, type VisitFormPart } from "@/components/phoenix-crm/visit-log-form";
-import { saveDayActivity, UnplannedChoice, VisitStart } from "@/components/phoenix-crm/visit-start";
-import { VisitKindGate } from "@/components/phoenix-crm/visit-kind-gate";
-import { VisitRecordingGate } from "@/components/phoenix-crm/visit-recording-gate";
+import type { CrmStep } from "@/components/phoenix-crm/step-form";
+import { loadVisitFlowScreens, preloadVisitFlowScreens, useVisitFlowScreens } from "@/components/phoenix-crm/visit-flow-load";
+import type { VisitFormPart } from "@/components/phoenix-crm/visit-log-form";
+import type { DayActivityChoice } from "@/components/phoenix-crm/visit-start";
+import { decidersText, logVisitTypeLabel, type LogVisitType } from "@/components/phoenix-crm/visit-type-label";
 import { useSentVisitRecording } from "@/components/phoenix-crm/visit-recording-store";
-import { CrmVisitRecordingPlayer, CrmVoiceNotePlayer } from "@/components/phoenix-crm/voice-playback";
 import { isIsoDay } from "@/lib/phoenix-crm/calendar";
 import { isDayActivity, PHOENIX_CRM_DAY_ACTIVITIES } from "@/lib/phoenix-crm/day-activities";
 import { bidiIsolate } from "@/emails/bidi";
@@ -89,6 +84,20 @@ import { recordingReviewRepLabel } from "@/lib/phoenix-crm/visit-recording-rules
 import { waitingCustomerIds } from "@/lib/phoenix-crm/visit-outbox";
 import { isManagerSingleVisit, VISIT_WAITING_LINE, type QueuedVisit } from "@/lib/phoenix-crm/visit-resend-rules";
 import { cn } from "@/lib/utils";
+
+// 🔴 THE DAY LIST OPENS WITHOUT THE VISIT FORM (owner, 18 Dec 2026: "shrink the Visits page for weak signal"). Add
+// visit's screens come from `visit-flow-screens.ts`, downloaded the moment the day is on screen — never imported here
+// directly, or every rep downloads the whole recording flow before he sees a row. The players and the rejected-visit
+// map draw on a few rows only, so each is its own small download, asked for by the row that shows one.
+const CrmVoiceNotePlayer = dynamic(() => import("@/components/phoenix-crm/voice-playback").then((mod) => mod.CrmVoiceNotePlayer));
+const CrmVisitRecordingPlayer = dynamic(() => import("@/components/phoenix-crm/voice-playback").then((mod) => mod.CrmVisitRecordingPlayer));
+const RejectedVisitMap = dynamic(() => import("@/components/phoenix-crm/rejected-visit-map").then((mod) => mod.RejectedVisitMap));
+
+/** The day's activity, written through Add visit's own one save (`visit-start.tsx`), which arrives with its screens. */
+async function saveDayActivity(seatId: string, test: boolean, choice: DayActivityChoice | null) {
+  const screens = await loadVisitFlowScreens();
+  return screens.saveDayActivity(seatId, test, choice);
+}
 
 /**
  * A visit to open straight on one customer — Today's tap on a planned stop. Since 2026-09-29 it only
@@ -818,6 +827,37 @@ function AddFlow({
   const sent = useSentVisitRecording(seatId, test);
   // Why the recorder is back in front of the rep, when a save refused the recording it carried.
   const [recordingNotice, setRecordingNotice] = useState<string | null>(null);
+  // Add visit's screens: on his phone already when the day list asked for them, or arriving now.
+  const flow = useVisitFlowScreens();
+
+  if (!flow.screens) {
+    return (
+      <CrmPanel>
+        <CrmBackBar backLabel="Visits" onBack={onClose} title="Add visit" />
+        {flow.failed ? (
+          <CrmLoadError message="Add visit could not open on this signal. Try again." onRetry={flow.retry} />
+        ) : (
+          <CrmLoading label="Opening Add visit" />
+        )}
+      </CrmPanel>
+    );
+  }
+  const {
+    AddPharmacyScreen,
+    CrmStepFooter,
+    CrmStepForm,
+    CrmStepFrame,
+    customersFor,
+    OutOfListEntry,
+    OutOfPlanReason,
+    PharmacyDetailsScreen,
+    UnplannedChoice,
+    VisitCustomerPicker,
+    VisitKindGate,
+    VisitLogForm,
+    VisitRecordingGate,
+    VisitStart,
+  } = flow.screens;
 
   /**
    * One screen of Add visit inside the step form. Steps 1 and 2 take the form's own foot (Back — a tap
@@ -1250,6 +1290,13 @@ export function VisitsTab({
   useEffect(() => {
     if (heldOwner) preloadVisitOutboxEngine();
   }, [heldOwner]);
+  // 🔴 THE ADD VISIT SCREENS ARE THEIR OWN DOWNLOAD (visit-flow-load.ts), so the day draws on a weak signal without
+  // carrying them. They are fetched in the background the moment the day is on screen, so pressing Add visit
+  // still opens on them.
+  const dayShown = view != null;
+  useEffect(() => {
+    if (dayShown) preloadVisitFlowScreens();
+  }, [dayShown]);
   // Tells the portal's header, which says offline at the top of every page, what is true on this screen.
   useEffect(() => (heldOwner ? markVisitsCanBeHeld() : undefined), [heldOwner]);
   // A manager's own single visit is shown on My single visits, never here.
