@@ -9,6 +9,7 @@ import {
 } from "@/lib/notifications/in-app";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
+import { retryReadOnceOnTimeout } from "@/lib/phoenix-crm/read-retry";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,11 +41,12 @@ export async function GET(request: Request) {
       return NextResponse.json({ data: [], success: true });
     }
 
+    // The bell's refresh and Try again, and the landing page's notices band: a read, so a timeout is tried once
+    // more (owner, 18 Dec 2026: "Fix Notifications"). The marks and clears below are saves and never are.
     const limit = requestedLimit(request);
-    const notifications =
-      limit === undefined
-        ? await listInAppNotificationsForViewer(access)
-        : await listInAppNotificationsForViewer(access, limit);
+    const notifications = await retryReadOnceOnTimeout(() =>
+      limit === undefined ? listInAppNotificationsForViewer(access) : listInAppNotificationsForViewer(access, limit),
+    );
     return NextResponse.json({ data: notifications, success: true });
   } catch (error) {
     console.error("GET /api/notifications/in-app failed", error);

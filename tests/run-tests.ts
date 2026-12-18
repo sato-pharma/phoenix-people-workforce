@@ -2382,6 +2382,7 @@ import { runManagerDaySlowReadTests } from "./manager-day-slow-read.test.ts";
 import { runTeamTabReadsRetryTests } from "./team-tab-reads-retry.test.ts";
 import { runReadTimeoutRetryTests } from "./read-timeout-retry.test.ts";
 import { runRepTodayUnreadTests } from "./rep-today-unread.test.ts";
+import { runNotificationsSlowDbTests } from "./notifications-slow-db.test.ts";
 import { runPhoenixCrmVisitAsksTests } from "./phoenix-crm-visit-asks.test.ts";
 import { runPhoenixCrmPlanDayEdgesTests } from "./phoenix-crm-plan-day-edges.test.ts";
 import { runPhoenixCrmPlanReviewTests } from "./phoenix-crm-plan-review.test.ts";
@@ -9478,6 +9479,11 @@ await runTest(
 await runTest(
   "Phoenix CRM the rep's \"Your day\" panel says when it could not be read (owner, 18 Dec 2026: \"Fix the Today panel\"): a read that times out is tried once more, never a third time and never on a database answer; a day still not read draws a note that says so and to reload, never the empty column that vanished 24 times between 8 and 16 Dec; a closed line, a missing permission and no approved day still draw nothing",
   runRepTodayUnreadTests,
+);
+
+await runTest(
+  "The notifications survive a slow database reply (owner, 18 Dec 2026: \"Fix Notifications\"): a failed poll keeps the bell's list and its unread badge instead of emptying them, and only a failure before any list arrived shows the error; the bell's own read and the notification settings are tried once more on a timeout, never a third time, the session and permission checked first; marking read, clearing, saving preferences and the 30 s poll itself are never retried",
+  runNotificationsSlowDbTests,
 );
 
 await runTest(
