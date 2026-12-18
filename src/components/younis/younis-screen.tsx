@@ -1,5 +1,7 @@
 import { adminPanelClassName } from "@/components/admin/admin-design-tokens";
 import { YounisFilters } from "@/components/younis/younis-filters";
+import { YounisTeamExport } from "@/components/younis/younis-team-export";
+import { YounisTeamTabsBar } from "@/components/younis/younis-team-tabs";
 import { cairoTodayIso } from "@/lib/crm/dates";
 import type { FieldActivityAccess } from "@/lib/field-activity/access";
 import {
@@ -12,12 +14,15 @@ import {
   visitsPerDay,
   YOUNIS_LIST_LABEL,
   YOUNIS_LISTS,
+  YOUNIS_TEAM_MAX,
   younisCallRateNote,
   younisKeyCards,
   younisRowSignal,
   younisKeyText,
   younisSearch,
   younisSummaryLine,
+  younisTeamTabs,
+  younisRepTabLabel,
   younisVisitNote,
   younisWhereToLook,
   type YounisCardTone,
@@ -55,6 +60,9 @@ export async function YounisScreen({ access, basePath, params }: { access: Field
   const today = cairoTodayIso();
   const raw = { month: first(params.month) || today.slice(0, 7), seat: first(params.seat) };
   const territories = await loadYounisTerritories(access);
+  // A District Manager's tabs are his team; everyone wider walks region → area → rep (owner, 18 Dec 2026).
+  const tabs = younisTeamTabs(territories, { area: first(params.area), region: first(params.region), seat: raw.seat }, { flatTeam: access.role === "District Manager" });
+  const teamLines = new Set(tabs.team.map((entry) => entry.lineName ?? "")).size > 1;
 
   let report: YounisReport | null = null;
   let problem: string | null = null;
@@ -77,13 +85,23 @@ export async function YounisScreen({ access, basePath, params }: { access: Field
           months={recentMonths(today)}
           territories={territories.map((entry) => ({ label: `${entry.repNames} — ${entry.territory}`, value: entry.seatId }))}
         />
+        <div className="mt-5 space-y-4 border-t border-slate-200 pt-4">
+          <YounisTeamTabsBar basePath={basePath} month={raw.month} tabs={tabs} />
+          <YounisTeamExport
+            exportRoute={YOUNIS_EXPORT_ROUTE}
+            maxReps={YOUNIS_TEAM_MAX}
+            month={raw.month}
+            reps={tabs.team.map((entry) => ({ area: entry.area, label: younisRepTabLabel(entry, teamLines), seatId: entry.seatId }))}
+            teamLabel={tabs.region || "your team"}
+          />
+        </div>
       </section>
 
       {problem ? <p className="border border-rose-200 bg-rose-50 px-5 py-4 text-sm font-semibold text-rose-800">{problem}</p> : null}
 
       {!raw.seat ? (
         <p className="border border-slate-200 bg-white px-5 py-6 text-sm text-slate-600">
-          Choose a rep and a month, then press Show the month. Every doctor on the list appears against every day, with the visit
+          Pick a rep&rsquo;s tab, or choose a rep and a month and press Show the month. Every doctor on the list appears against every day, with the visit
           days, the frequency (Exact, Below, Above) and the days between them. Excel downloads the same sheet.
         </p>
       ) : null}

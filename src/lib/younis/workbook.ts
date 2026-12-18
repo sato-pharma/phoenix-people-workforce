@@ -3,7 +3,7 @@
  * header band, the hairline grid, the 6% zebra and the status signal). It re-derives nothing: every cell is read
  * off the report `loadYounisReport` built and every word off `rules.ts`, so the file and the page say the same.
  *
- * ONE SHEET, because the manager asked not to open several things. The frozen head is ONLY the house title, the
+ * ONE SHEET PER REP, because the manager asked not to open several things; a team file is the same sheet once per rep. The frozen head is ONLY the house title, the
  * "Where to look" line, one row of six key cards and the column header (owner, 18 Dec 2026: the figures above the
  * table took the page on a small laptop or a phone), so the table starts at row 6 — a row per doctor, a column per day with a tick where a visit landed (the visit count when
  * there were two), the total, the planned visits and his frequency, the visit days, the days between them, and
@@ -33,6 +33,7 @@ import {
   younisRowSignal,
   younisVisitNote,
   younisVisitPrompt,
+  younisSheetNames,
   younisWhereToLook,
   type YounisCardTone,
   type YounisVisitKind,
@@ -87,8 +88,7 @@ function noteRows(text: string): number {
  * off. The box is the VML shape's `x:Anchor`, so it is rewritten here from each note's own row and column — nothing
  * else in the file is touched.
  */
-async function sizeNoteBoxes(buffer: ArrayBuffer | Buffer, rowsByCell: Map<string, number>): Promise<Buffer> {
-  if (rowsByCell.size === 0) return Buffer.from(buffer as ArrayBuffer);
+async function sizeNoteBoxes(buffer: ArrayBuffer | Buffer, boxesBySheet: Map<number, Map<string, number>>): Promise<Buffer> {
   const zip = await JSZip.loadAsync(buffer);
   // ExcelJS writes a line break inside an attribute raw, and an XML reader turns it into a space — so the selected
   // tick's box would read as one run-on line. Excel itself writes it as &#10;.
@@ -97,6 +97,8 @@ async function sizeNoteBoxes(buffer: ArrayBuffer | Buffer, rowsByCell: Map<strin
     zip.file(name, xml.replace(/ prompt="([^"]*)"/g, (_all, text: string) => ` prompt="${text.replace(/\r?\n/g, "&#10;")}"`));
   }
   for (const name of Object.keys(zip.files).filter((file) => /^xl\/drawings\/vmlDrawing\d+\.vml$/.test(file))) {
+    const rowsByCell = boxesBySheet.get(Number(/vmlDrawing(\d+)\.vml$/.exec(name)?.[1]));
+    if (!rowsByCell || rowsByCell.size === 0) continue;
     const vml = await zip.file(name)!.async("string");
     const sized = vml.replace(/<v:shape\b[\s\S]*?<\/v:shape>/g, (shape) => {
       const row = Number(/<x:Row>(\d+)<\/x:Row>/.exec(shape)?.[1]);
@@ -221,11 +223,35 @@ function writeKeyCards(sheet: ExcelJS.Worksheet, rowNumber: number, report: Youn
   }
 }
 
+/**
+ * One rep's month, on one sheet — the rep's own file, named with his name.
+ */
 export async function buildYounisWorkbook(report: YounisReport, generatedAtIso: string): Promise<Buffer> {
+  return buildYounisTeamWorkbook([report], generatedAtIso);
+}
+
+/**
+ * THE TEAM FILE (owner, 18 Dec 2026: "in the export to Excel every tab is made, and the tab in the Excel is named with
+ * the name of the rep … so every rep has a page"): one sheet per rep, in the order chosen, each the very sheet his own
+ * file holds and each tab named with his name (`younisSheetNames`).
+ */
+export async function buildYounisTeamWorkbook(reports: readonly YounisReport[], generatedAtIso: string): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Phoenix Workforce";
   workbook.created = new Date(generatedAtIso);
-  const sheet = workbook.addWorksheet("Younis", { properties: { defaultRowHeight: 18 } });
+  const names = younisSheetNames(reports.map((report) => report.territory));
+  /** Each sheet's pop-up boxes, by the sheet's id — ExcelJS writes sheet N's notes to vmlDrawingN.vml. */
+  const boxesBySheet = new Map<number, Map<string, number>>();
+  reports.forEach((report, index) => {
+    const sheet = workbook.addWorksheet(names[index] as string, { properties: { defaultRowHeight: 18 } });
+    boxesBySheet.set(sheet.id, writeYounisSheet(workbook, sheet, report, generatedAtIso));
+  });
+  const buffer = await workbook.xlsx.writeBuffer();
+  return sizeNoteBoxes(buffer as ArrayBuffer, boxesBySheet);
+}
+
+/** Draws one rep's month on its sheet; returns that sheet's pop-up boxes for `sizeNoteBoxes`. */
+function writeYounisSheet(workbook: ExcelJS.Workbook, sheet: ExcelJS.Worksheet, report: YounisReport, generatedAtIso: string): Map<string, number> {
 
   const days = report.days;
   const dayStart = LEAD.length + 1;
@@ -413,6 +439,5 @@ export async function buildYounisWorkbook(report: YounisReport, generatedAtIso: 
   }
   sheet.pageSetup = { fitToHeight: 0, fitToPage: true, fitToWidth: 1, margins: { bottom: 0.4, footer: 0.2, header: 0.2, left: 0.3, right: 0.3, top: 0.4 }, orientation: "landscape", paperSize: 9 };
 
-  const buffer = await workbook.xlsx.writeBuffer();
-  return sizeNoteBoxes(buffer as ArrayBuffer, noteBoxes);
+  return noteBoxes;
 }
