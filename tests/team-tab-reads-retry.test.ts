@@ -14,7 +14,8 @@ import { retryReadOnceOnTimeout } from "../src/lib/phoenix-crm/read-retry.ts";
  *     `retryReadOnceOnTimeout` (its own rules: tests/read-timeout-retry.test.ts);
  *   - the permission is still checked first, outside the retry, so a refusal is never asked twice;
  *   - a SAVE is never retried: the monthly decision (POST) stays a single call;
- *   - a timeout answered on the second try reaches the screen; a second timeout still fails, to the tab's error and Retry.
+ *   - a timeout answered on the second try reaches the screen; a second timeout still fails, to the tab's error and Retry;
+ *   - the same for the plan copy's read (owner, 18 Dec 2026: "Fix Copy plan"); the copy's save is the plan save.
  */
 const source = (path: string) => stripComments(readFileSync(new URL(`../${path}`, import.meta.url), "utf8"));
 
@@ -22,6 +23,9 @@ const ROUTES = [
   { path: "app/api/phoenix-crm/plans/reviews/route.ts", loader: "loadPlanReviews" },
   { path: "app/api/phoenix-crm/monthly-plans/reviews/route.ts", loader: "loadMonthlyPlanReviews" },
   { path: "app/api/phoenix-crm/team/route.ts", loader: "loadTeamView" },
+  // "Copy last week", "Copy last month" and "Copy a day" (owner, 18 Dec 2026: "Fix Copy plan"): three failures on
+  // 16 Dec at 16:30 Cairo, within a second. A read: the copy is saved later through the ordinary plan save.
+  { path: "app/api/phoenix-crm/plans/copy-source/route.ts", loader: "loadPlanCopySource" },
 ] as const;
 
 const timeout = () => Object.assign(new Error("Supabase request timed out."), { name: "AbortError" });
