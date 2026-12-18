@@ -368,13 +368,15 @@ export function buildCeoTrends(input: {
 // ── Fast path: main CEO data (hero + SoS + lean attention) ──────────────────
 
 /**
- * The platform sections this overview actually shows: headcount (workforce), payroll, the
- * attendance-readiness bar and the sales-linkage bar (`sales.dataQualityRate`). The other five —
+ * The platform sections this overview actually shows: headcount (workforce), payroll and the
+ * attendance-readiness bar. The sales-linkage bar comes from the published closing the page already
+ * reads (`PublishedClosingSales.managerLinkageRate`): the sales section built the whole sales
+ * dashboard for that one figure, 3.2 to 4.1 s against production (18 Dec 2026). The other five —
  * leave, expenses, recruitment, lifecycle risk, communication — were read on every load and never
  * shown; leave alone rebuilt the whole leave report, 4.3 s against production (18 Dec 2026). Adding
  * a figure from another section to this overview means adding that section here.
  */
-export const CEO_PLATFORM_SECTIONS = ["workforce", "payroll", "sales", "attendance"] as const;
+export const CEO_PLATFORM_SECTIONS = ["workforce", "payroll", "attendance"] as const;
 
 export async function getCeoCommandCenterData(access: AccessContext): Promise<CeoCommandCenterData> {
   const dataUnavailable: string[] = [];
@@ -481,7 +483,7 @@ export async function getCeoCommandCenterData(access: AccessContext): Promise<Ce
     : null;
   const workforce = platformMetrics?.workforce;
   const platformPayroll = platformMetrics?.payroll;
-  const fallbackHealth = buildCeoHealth(platformMetrics, platformMetrics?.sales.dataQualityRate ?? null, publishedSales);
+  const fallbackHealth = buildCeoHealth(platformMetrics, publishedSales?.managerLinkageRate ?? null, publishedSales);
   const health = adminSignals?.health ?? fallbackHealth;
   const trends = adminSignals?.trends ?? buildCeoTrends({ published: publishedSales, payrollMonths: [], hiresLast30d: 0, exitsLast30d: 0 });
 
@@ -656,7 +658,7 @@ async function getCeoAdminSignals(
     signalAttention.push({ key: "coaching", label: "Coaching red-zone reps", count: coachingRedZone, href: "/coaching", tone: "amber" });
   }
 
-  const health = buildCeoHealth(resolvedPlatformMetrics, resolvedPlatformMetrics.sales.dataQualityRate, published);
+  const health = buildCeoHealth(resolvedPlatformMetrics, published?.managerLinkageRate ?? null, published);
   const trends = buildCeoTrends({ published, payrollMonths, hiresLast30d, exitsLast30d: departuresLast30d });
   const payroll = resolvedPlatformMetrics.payroll;
 
