@@ -11,7 +11,7 @@ import { writeAuditLog } from "@/lib/admin/audit";
 import { assertPermission } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { cairoTodayIso } from "@/lib/crm/dates";
-import { resolveFieldActivityAccess } from "@/lib/field-activity/access";
+import { resolveYounisAccess } from "@/lib/field-activity/access";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { assertExportRateLimit } from "@/lib/http/assert-export-rate-limit";
 import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
@@ -28,7 +28,7 @@ export async function GET(request: Request) {
     // The coarse gate, named where a reviewer looks for it; the module gate and the org-tree scope follow, and the
     // loader looks the territory up in the viewer's own list again.
     await assertPermission(access, "double_visit_analytics", "read");
-    const resolved = await resolveFieldActivityAccess(access);
+    const resolved = await resolveYounisAccess(access);
     if (!resolved) return NextResponse.json({ error: "forbidden", success: false }, { status: 403 });
     await assertExportRateLimit({ actor: access.loginId ?? access.hrId, request, scope: "export:younis" });
 
