@@ -194,6 +194,19 @@ export function runDepsRefreshTests() {
     "the playwright group comes first, so playwright and @playwright/test keep their own group",
   );
 
+  // ---- and every minor and patch GitHub Actions update is ONE weekly PR too ---------------------------
+  // setup-node 7.2.0 (#1112) sat four days as a PR of its own. Majors stay one each: a major action can
+  // change what a workflow gets (inputs, artifact names, the Node it runs on).
+  const actionsEcosystem = stripHashComments(read(".github/dependabot.yml"))
+    .split(/^ {2}- package-ecosystem:/m)
+    .find((block) => block.trimStart().startsWith("github-actions"));
+  assert.ok(actionsEcosystem, "dependabot.yml keeps its github-actions ecosystem");
+  const actionsGroup = /\n( {6})actions-minor-and-patch:\s*\n((?:\1 {2}.*\n|\s*\n)+)/.exec(actionsEcosystem! + "\n");
+  assert.ok(actionsGroup, "HEADLINE: Dependabot groups every minor and patch GitHub Actions update into one PR (actions-minor-and-patch)");
+  assert.match(actionsGroup![2], /patterns:\s*\n\s+- "\*"/, "the actions-minor-and-patch group takes every action");
+  assert.match(actionsGroup![2], /update-types:\s*\n\s+- "minor"\s*\n\s+- "patch"\s*(\n|$)/, "the actions-minor-and-patch group takes minors and patches, and nothing else");
+  assert.doesNotMatch(actionsGroup![2], /major|applies-to/, "a major action update is never swept into the weekly group");
+
   // ---- the floor that asked for it now points here -------------------------------------------------
   assert.match(read("pnpm-workspace.yaml"), /SCHEDULED 2026-10-23[\s\S]{0,200}scripts\/deps-refresh/, "the fast-uri note must say the refresh is scheduled, and where");
 }
