@@ -102,6 +102,17 @@ updates:
     open-pull-requests-limit: 2 # lowered from 3 — same Actions-cost reason as the npm limit above
     labels:
       - dependencies
+    # Every minor and patch action update arrives as ONE weekly PR, as the npm ones do: each PR costs a
+    # full CI run and its own merge, and setup-node 7.2.0 (#1112) waited four days as a PR of its own.
+    # Majors stay one PR each, because a major action can change what a workflow gets (inputs, artifact
+    # names, the Node it runs on). Pinned by tests/deps-refresh.test.ts.
+    groups:
+      actions-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
 
   # The two base images pinned by digest: the website's (node:24-alpine) and the nightly backup's (alpine:3.21).
   # A digest never moves on its own, so before this entry Node and Alpine security fixes (OpenSSL, musl, Node
