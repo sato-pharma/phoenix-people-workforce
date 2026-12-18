@@ -47,7 +47,7 @@ export type SlowPagesOverview = { days: number; loads: number; pages: SlowPage[]
 
 const KINDS = new Set<string>(["hard", "soft"]);
 const DEVICES = new Set<string>(["low", "high", "unknown"]);
-const METRICS = new Set<string>(["ttfb", "fcp", "lcp", "interactive", "first_data", "soft"]);
+const METRICS = new Set<string>(["ttfb", "fcp", "lcp", "interactive", "first_data", "soft", "lookup", "connect", "wait", "download"]);
 
 function wholeNumber(value: unknown): number | null {
   const n = typeof value === "string" ? Number(value) : value;
