@@ -32,6 +32,7 @@ import {
   younisKeyCards,
   younisRowSignal,
   younisVisitNote,
+  younisVisitPrompt,
   younisWhereToLook,
   type YounisCardTone,
   type YounisVisitKind,
@@ -102,6 +103,12 @@ function noteRows(text: string): number {
 async function sizeNoteBoxes(buffer: ArrayBuffer | Buffer, rowsByCell: Map<string, number>): Promise<Buffer> {
   if (rowsByCell.size === 0) return Buffer.from(buffer as ArrayBuffer);
   const zip = await JSZip.loadAsync(buffer);
+  // ExcelJS writes a line break inside an attribute raw, and an XML reader turns it into a space — so the selected
+  // tick's box would read as one run-on line. Excel itself writes it as &#10;.
+  for (const name of Object.keys(zip.files).filter((file) => /^xl\/worksheets\/sheet\d+\.xml$/.test(file))) {
+    const xml = await zip.file(name)!.async("string");
+    zip.file(name, xml.replace(/ prompt="([^"]*)"/g, (_all, text: string) => ` prompt="${text.replace(/\r?\n/g, "&#10;")}"`));
+  }
   for (const name of Object.keys(zip.files).filter((file) => /^xl\/drawings\/vmlDrawing\d+\.vml$/.test(file))) {
     const vml = await zip.file(name)!.async("string");
     const sized = vml.replace(/<v:shape\b[\s\S]*?<\/v:shape>/g, (shape) => {
@@ -328,6 +335,12 @@ export async function buildYounisWorkbook(report: YounisReport, generatedAtIso: 
             { font: { color: { argb: HOUSE_XLSX_COLORS.ink }, name: HOUSE_XLSX_FONT, size: 9 }, text: block.body },
           ]);
           tick.note = { editAs: "absolute", texts } as ExcelJS.Comment;
+          // A note opens only under a resting mouse; this box opens when the tick is clicked, tapped or arrowed onto.
+          const prompt = younisVisitPrompt(doctor.dayVisits[day.iso] ?? []);
+          if (prompt) {
+            // "any" (no rule, nothing refused) is ExcelJS's own runtime value; its typings list only the rule kinds.
+            tick.dataValidation = { formulae: [], prompt: prompt.prompt, promptTitle: prompt.title, showInputMessage: true, type: "any" } as unknown as ExcelJS.DataValidation;
+          }
           noteBoxes.set(`${row - 1}:${dayStart + dayIndex - 1}`, noteRows(texts.map((part) => part.text).join("")));
         }
       } else {

@@ -195,6 +195,36 @@ export function younisVisitNote(visits: readonly YounisVisitDetail[]): { title: 
   });
 }
 
+/** Excel's own caps on the box a selected cell opens (its data-validation input message) — over them it repairs the file. */
+export const YOUNIS_PROMPT_TITLE_MAX = 32;
+export const YOUNIS_PROMPT_MAX = 255;
+const PROMPT_REST = "\n(more when the mouse rests on the tick)";
+
+/**
+ * The same visit, for the box Excel opens when the tick is SELECTED — clicked, tapped or reached with the arrow keys.
+ * A note opens only under a resting mouse, so a click alone showed nothing (owner, 18 Dec 2026). The box holds 255
+ * characters: a longer day is cut at a whole word and says the full note is on the tick, never cut mid-word.
+ */
+export function younisVisitPrompt(visits: readonly YounisVisitDetail[]): { title: string; prompt: string } | null {
+  if (visits.length === 0) return null;
+  const first = visits[0];
+  const title =
+    visits.length > 1
+      ? `${dayMonthLabel(first.day)} · ${visits.length} visits`
+      : `${dayMonthLabel(first.day)} · ${first.time ?? "no time recorded"}`;
+  const blocks = younisVisitNote(visits);
+  const text = visits.length > 1 ? blocks.map((block) => `${block.title}\n${block.body}`).join("\n\n") : blocks[0].body;
+  return { prompt: fitPrompt(text), title: title.slice(0, YOUNIS_PROMPT_TITLE_MAX) };
+}
+
+function fitPrompt(text: string): string {
+  if (text.length <= YOUNIS_PROMPT_MAX) return text;
+  const budget = YOUNIS_PROMPT_MAX - PROMPT_REST.length;
+  const room = text.slice(0, budget + 1);
+  const cut = Math.max(room.lastIndexOf(" "), room.lastIndexOf("\n"));
+  return `${text.slice(0, cut > 0 ? cut : budget).trimEnd()}${PROMPT_REST}`;
+}
+
 export type YounisResult = "not-visited" | "under" | "on-target" | "over" | "no-target";
 
 export type YounisDoctorRow = {

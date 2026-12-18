@@ -1398,7 +1398,7 @@ export async function visitDaysByCustomer(
       getSupabaseAdmin()
         .from("phoenix_crm_countable_visits_with_history")
         // The details ride on the SAME read, so a pop-up can only ever describe a visit this reader counted.
-        .select(options.details ? `id, customer_id, visit_date, customer_validated, ${VISIT_DETAIL_COLUMNS}` : "id, customer_id, visit_date, customer_validated")
+        .select("id, customer_id, visit_date, customer_validated" + (options.details ? `, ${VISIT_DETAIL_COLUMNS}` : ""))
         .eq("seat_id", seatId)
         .eq("is_test", includeTest)
         // NOT filtered here any more: a visit to a customer nobody has validated still counts in

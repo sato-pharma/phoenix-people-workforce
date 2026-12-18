@@ -27,6 +27,8 @@ import {
   younisRowSignal,
   younisVisitKind,
   younisVisitNote,
+  younisVisitPrompt,
+  YOUNIS_PROMPT_MAX,
   younisWhereToLook,
   type YounisVisitDetail,
   type YounisDoctorSource,
@@ -234,6 +236,17 @@ export async function runYounisTests() {
   const twoOnADay = shapeYounisRow(doctor({ visitDays: ["2026-11-05", "2026-11-05"], visitDetails: [{ ...BLANK_VISIT, day: "2026-11-05" }, { ...DOUBLE_VISIT, day: "2026-11-05", kind: "chain" }] }), CLOSED);
   assert.equal(twoOnADay.dayKinds["2026-11-05"], "chain", "two on one day wear the stronger kind");
   assert.deepEqual(younisVisitNote(twoOnADay.dayVisits["2026-11-05"] ?? []).map((block) => block.title), ["Visit 1 of 2 · 5 Nov · time not recorded", "Visit 2 of 2 · 5 Nov · 11:05 AM"]);
+  // The box a SELECTED tick opens (a note opens only under a resting mouse — owner, 18 Dec: "no pop-up appeared").
+  assert.deepEqual(younisVisitPrompt(am_m?.dayVisits["2026-11-03"] ?? []), {
+    prompt: "Double visit with Mona Adel\nProducts: Ivyronc · Guamusin\nAsked for the data\nObjection: Price — too dear\nNext step: Send the data\nVoice note 0:42 — listen to it in Phoenix",
+    title: "3 Nov · 11:05 AM",
+  });
+  assert.equal(younisVisitPrompt(twoOnADay.dayVisits["2026-11-05"] ?? [])?.title, "5 Nov · 2 visits");
+  assert.equal(younisVisitPrompt([]), null);
+  const longVisit: YounisVisitDetail = { ...BLANK_VISIT, comment: "word ".repeat(80).trim() };
+  const longPrompt = younisVisitPrompt([longVisit])?.prompt ?? "";
+  assert.ok(longPrompt.length <= YOUNIS_PROMPT_MAX, `Excel repairs a box over ${YOUNIS_PROMPT_MAX} characters — ${longPrompt.length}`);
+  assert.ok(longPrompt.endsWith("word\n(more when the mouse rests on the tick)"), "a long day is cut at a whole word and says where the rest is");
 
   // ── The workbook: the same rows, a tick on each visit day, AM and PM each day apart ─────────────────
   const report: YounisReport = {
@@ -333,11 +346,20 @@ export async function runYounisTests() {
   assert.notEqual((singleTick.fill as { fgColor?: { argb?: string } } | undefined)?.fgColor?.argb, "FF4338CA", "a visit made alone keeps the light ground");
   assert.equal(noteOf(singleTick), "2 Nov · time not recorded (copied from iReports360)\nNo comment written.");
   assert.equal(sheet.getCell(firstDoctorRow, 5 + 2).note, undefined, "a row whose details were not read carries no empty pop-up");
+  const promptOf = (cell: ExcelJS.Cell) => cell.dataValidation as { prompt?: string; promptTitle?: string; showInputMessage?: boolean } | undefined;
+  assert.equal(promptOf(doubleTick)?.showInputMessage, true, "clicking the tick opens its visit too");
+  assert.equal(promptOf(doubleTick)?.promptTitle, "3 Nov · 11:05 AM");
+  assert.equal(promptOf(sheet.getCell(firstDoctorRow, 5 + 2)), undefined, "and an unread row opens no empty box");
   // The pop-up's box is eight day columns wide, so the comment is not cut off over the narrow day columns.
   const zip = await JSZip.loadAsync(buffer);
   const vmlName = Object.keys(zip.files).find((file) => /^xl\/drawings\/vmlDrawing\d+\.vml$/.test(file));
   assert.ok(vmlName, "the notes are in the file");
   const vml = await zip.file(vmlName)!.async("string");
+  // In the file the box's line breaks are &#10; — written raw, an XML reader turns them into spaces.
+  const sheetXml = await zip.file("xl/worksheets/sheet1.xml")!.async("string");
+  const doublePrompt = / prompt="(Double visit with Mona Adel[^"]*)"/.exec(sheetXml)?.[1] ?? "";
+  assert.ok(doublePrompt.includes("Mona Adel&#10;Products"), doublePrompt);
+  assert.ok(!/\n/.test(doublePrompt), "no raw line break left in the attribute");
   const shape = vml.match(/<v:shape\b[\s\S]*?<\/v:shape>/g)?.find((one) => one.includes(`<x:Row>${firstDoctorRow}</x:Row>`) && one.includes("<x:Column>7</x:Column>"));
   const anchor = /<x:Anchor>([^<]*)<\/x:Anchor>/.exec(shape ?? "")?.[1]?.split(",").map((part) => Number(part.trim()));
   assert.equal(anchor?.[0], 8, "the box starts one column right of the tick");
@@ -358,7 +380,7 @@ export async function runYounisTests() {
   assert.match(server, /getKpisBoard\(\{ access: repSeat, includeReports: false, month, todayIso: cairoToday \}\)/, "the call rate is the KPIs board's row, never a second sum");
   assert.match(server, /visitDaysByCustomer\(query\.seatId, false, month, \{ details: true \}\)/, "the pop-up rides on the counting read, so it describes only a counted visit");
   const reports = stripComments(readFileSync("src/lib/phoenix-crm/server/reports.ts", "utf8"));
-  assert.match(reports, /options\.details \? `id, customer_id, visit_date, customer_validated, \$\{VISIT_DETAIL_COLUMNS\}`/, "on the same select as the days");
+  assert.match(reports, /\.select\("id, customer_id, visit_date, customer_validated" \+ \(options\.details \? `, \$\{VISIT_DETAIL_COLUMNS\}` : ""\)\)/, "on the same select as the days, its literal naming customer_validated");
   assert.ok(!/loadCallRateReport|computeCallRate/.test(server), "Younis computes no call rate of its own");
   assert.match(server, /canOpenSubject\(access, hrId\)/, "a territory is offered only through Field Activity's scope");
   assert.match(server, /canonicalHrIdKey\(hrId\) !== viewerKey/, "and never the viewer's own rep seat (golden rule #1)");
