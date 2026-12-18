@@ -188,6 +188,7 @@ export async function runPortalDarkThemeTests() {
   assert.match(readFileSync("app/globals.css", "utf8"), /@import "\.\.\/src\/styles\/portal-dark-design\.css";/, "globals.css imports the design layer");
   assert.match(design, /\.text-slate-200, \.text-slate-300[^{]*\{\n\s*color: var\(--phx-ink-faint, #9a9aa3\);/, "the 200 and 300 greys as words read 6:1, not 1.6:1");
   assert.match(design, /\[style\*="linear-gradient"\]\n\s*\):not\(\.phx-honour-strip \*\) \{\n\s*background-image: none !important;\n\s*background-color: #f47b20 !important;/, "a thin rainbow rule is the one orange rule, and never on his honour strip");
+  assert.match(design, /svg \[filter\*="glow" i\] \{\n\s*filter: none !important;/, "a chart's SVG glow (the achievement ring, the sales line) is dropped on black");
 
   // ------------------------------------------------------------------ 3. what it must not touch
 

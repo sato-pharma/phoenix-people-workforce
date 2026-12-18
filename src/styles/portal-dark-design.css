@@ -116,4 +116,12 @@
     background-color: #f47b20 !important;
     box-shadow: none !important;
   }
+
+  /* ── Glows drawn inside a chart ─────────────────────────────────────────────────────────────────
+     The achievement ring (target-visuals.tsx), the sales line and the payroll donut blur their own
+     stroke through an SVG <filter> named *glow*. On white it is a soft edge; on black it is a halo.
+     The stroke stays exactly as drawn, without the blur. */
+  html.dark .employee-portal-shell svg [filter*="glow" i] {
+    filter: none !important;
+  }
 }
