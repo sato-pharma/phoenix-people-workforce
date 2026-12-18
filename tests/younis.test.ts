@@ -160,7 +160,8 @@ export async function runYounisTests() {
     waitingForValidation: { AM: 0, PM: 4 },
   };
   const book = new ExcelJS.Workbook();
-  await book.xlsx.load(await buildYounisWorkbook(report, "2026-12-18T10:00:00Z"));
+  const buffer = await buildYounisWorkbook(report, "2026-12-18T10:00:00Z");
+  await book.xlsx.load(buffer as unknown as Parameters<typeof book.xlsx.load>[0]);
   const sheet = book.getWorksheet("Younis");
   assert.ok(sheet, "one sheet, named Younis");
   const values: string[][] = [];
