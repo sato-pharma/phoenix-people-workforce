@@ -420,17 +420,26 @@ export async function runYounisTests() {
   assert.deepEqual(dm.areas, [], "and a District Manager never walks the areas");
   assert.deepEqual(dm.reps.map((tab) => tab.key), ["S2", "S3", "S1"], "his whole team, area by area");
   assert.equal(dm.reps.find((tab) => tab.key === "S3")?.label, "Momen Fathy · Pedia", "the line shows when his team mixes lines");
-  // A wider viewer walks region → area → rep, and a chosen rep selects his own region and area.
+  // A wider viewer walks line → region → area → rep: the regions are only the chosen line's (owner, 18 Dec 2026:
+  // "make a line filter based on the chosen line. Cascadingly, you will show the regions of the line chosen").
   const wide = younisTeamTabs(scope, {}, { flatTeam: false });
-  assert.deepEqual(wide.regions.map((tab) => [tab.label, tab.count, tab.selected]), [["Alex-BHR", 3, true], ["Upper Egypt 2", 2, false]]);
+  assert.deepEqual(wide.lines.map((tab) => [tab.label, tab.count, tab.selected]), [["Anti Infective", 3, true], ["Pedia", 2, false]]);
+  assert.deepEqual(wide.regions.map((tab) => [tab.label, tab.count, tab.selected]), [["Alex-BHR", 2, true], ["Upper Egypt 2", 1, false]], "the first line's regions, counted in that line");
   assert.deepEqual(wide.areas.map((tab) => tab.label), ["Alex East", "Alex West"], "the first region's areas");
-  assert.deepEqual(wide.reps.map((tab) => tab.key), ["S2", "S3"], "the first area's reps");
-  assert.equal(wide.team.length, 3, "the Excel picker offers the whole region");
-  const picked = younisTeamTabs(scope, { area: "Alex East", region: "Alex-BHR", seat: "S4" }, { flatTeam: false });
-  assert.equal(picked.region, "Upper Egypt 2", "the rep on screen decides the region");
+  assert.deepEqual(wide.reps.map((tab) => tab.key), ["S2"], "the first area's reps of that line — Momen Fathy is Pedia");
+  assert.deepEqual(wide.team.map((entry) => entry.seatId), ["S2", "S1"], "the Excel picker offers the whole region, that line only");
+  const pedia = younisTeamTabs(scope, { line: "Pedia" }, { flatTeam: false });
+  assert.deepEqual(pedia.regions.map((tab) => [tab.label, tab.count]), [["Alex-BHR", 1], ["Upper Egypt 2", 1]], "choosing a line redraws the regions as that line's");
+  assert.deepEqual(pedia.reps.map((tab) => tab.key), ["S3"]);
+  const picked = younisTeamTabs(scope, { area: "Alex East", line: "Anti Infective", region: "Alex-BHR", seat: "S4" }, { flatTeam: false });
+  assert.equal(picked.line, "Pedia", "the rep on screen decides the line");
+  assert.equal(picked.region, "Upper Egypt 2", "and the region");
   assert.deepEqual(picked.areas, [], "a region of one area draws no area tabs");
-  assert.deepEqual(picked.reps.map((tab) => [tab.key, tab.selected]), [["S4", true], ["S5", false]]);
+  assert.deepEqual(picked.reps.map((tab) => [tab.key, tab.selected]), [["S4", true]], "only that line's reps");
   assert.equal(younisTeamTabs(scope, { region: "Nowhere" }, { flatTeam: false }).region, "Alex-BHR", "a region outside the scope is never drawn");
+  assert.equal(younisTeamTabs(scope, { line: "Nowhere" }, { flatTeam: false }).line, "Anti Infective", "nor a line outside it");
+  const oneLine = younisTeamTabs(scope.filter((entry) => entry.lineName === "Pedia"), {}, { flatTeam: false });
+  assert.deepEqual(oneLine.lines, [], "one line: no line tabs");
   // Each tab of the team file is named with the rep; two of one name take their area; Excel's limits hold.
   assert.deepEqual(younisSheetNames([
     { areaName: "Alex West", repNames: "Aya Mohamed" },
