@@ -27,7 +27,7 @@ import type { ReactNode } from "react";
 
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { countText, plural } from "@/components/phoenix-crm/format";
-import { MyMapCardMap } from "@/components/phoenix-crm/my-map/my-map-card-map";
+import { MyMapCardMap } from "@/components/employee-portal/landing-later";
 import { snapshotFrame } from "@/lib/phoenix-crm/my-map-geometry";
 import { MY_MAP_LAYER_COLOUR, MY_MAP_LAYERS, myMapPerListText, type MyMapSnapshot } from "@/lib/phoenix-crm/my-map-rules";
 
