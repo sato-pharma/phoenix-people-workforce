@@ -149,7 +149,7 @@ export async function runYounisTests() {
   // ── The order: brick by brick, no brick last; a doctor with two bricks names both ────────────────────
   const rows = sortYounisRows([
     shapeYounisRow(doctor({ bricks: [], customerId: "x", name: "Z" }), CLOSED),
-    shapeYounisRow(doctor({ bricks: ["قويسنا"], customerId: "b", name: "B", visitDays: ["2026-11-02"] }), CLOSED),
+    shapeYounisRow(doctor({ bricks: ["قويسنا"], customerId: "b", name: "B", visitDays: ["2026-11-02"], visitDetails: [{ ...BLANK_VISIT, comment: "word ".repeat(80).trim(), day: "2026-11-02" }] }), CLOSED),
     shapeYounisRow(doctor({ bricks: ["شبين الكوم"], customerId: "a", name: "A", visitDays: ["2026-11-02", "2026-11-20", "2026-11-28"] }), CLOSED),
     shapeYounisRow(
       doctor({
@@ -242,6 +242,7 @@ export async function runYounisTests() {
   assert.deepEqual(younisVisitPrompt(am_m?.dayVisits["2026-11-03"] ?? []), {
     prompt: "Double visit with Mona Adel\nProducts: Ivyronc · Guamusin\nAsked for the data\nObjection: Price — too dear\nNext step: Send the data\nVoice note 0:42 — listen to it in Phoenix",
     title: "3 Nov · 11:05 AM",
+    whole: true,
   });
   assert.equal(younisVisitPrompt(twoOnADay.dayVisits["2026-11-05"] ?? [])?.title, "5 Nov · 2 visits");
   assert.equal(younisVisitPrompt([]), null);
@@ -249,6 +250,7 @@ export async function runYounisTests() {
   const longPrompt = younisVisitPrompt([longVisit])?.prompt ?? "";
   assert.ok(longPrompt.length <= YOUNIS_PROMPT_MAX, `Excel repairs a box over ${YOUNIS_PROMPT_MAX} characters — ${longPrompt.length}`);
   assert.ok(longPrompt.endsWith("word\n(more when the mouse rests on the tick)"), "a long day is cut at a whole word and says where the rest is");
+  assert.equal(younisVisitPrompt([longVisit])?.whole, false, "and is marked as cut, so the sheet adds the hover note that holds the rest");
 
   // ── The workbook: the same rows, a tick on each visit day, AM and PM each day apart ─────────────────
   const report: YounisReport = {
@@ -343,10 +345,16 @@ export async function runYounisTests() {
   assert.equal(doubleTick.border?.top?.style, "medium", "and back inside a week it carries the amber frame");
   assert.equal((doubleTick.border?.top?.color as { argb?: string } | undefined)?.argb, "FFF59E0B");
   const noteOf = (cell: ExcelJS.Cell) => ((cell.note as ExcelJS.Comment | undefined)?.texts ?? []).map((part) => part.text).join("");
-  assert.equal(noteOf(doubleTick), "3 Nov · 11:05 AM\nDouble visit with Mona Adel\nProducts: Ivyronc · Guamusin\nAsked for the data\nObjection: Price — too dear\nNext step: Send the data\nVoice note 0:42 — listen to it in Phoenix");
+  // ONE pop-up per tick (owner, 18 Dec 2026: "the excel note is doubled") — a day that fits the click box has no note.
+  assert.equal(doubleTick.note, undefined, "a tick whose day fits the click box carries no second, hover pop-up");
   const singleTick = sheet.getCell(firstDoctorRow + 1, 5 + 2);
   assert.notEqual((singleTick.fill as { fgColor?: { argb?: string } } | undefined)?.fgColor?.argb, "FF4338CA", "a visit made alone keeps the light ground");
-  assert.equal(noteOf(singleTick), "2 Nov · time not recorded (copied from iReports360)\nNo comment written.");
+  assert.equal(singleTick.note, undefined, "nor does a copied visit");
+  assert.equal((singleTick.dataValidation as { prompt?: string } | undefined)?.prompt, "No comment written.", "its click box says what there is");
+  // A day too long for the click box keeps its hover note, which holds the whole text.
+  const longTick = sheet.getCell(firstDoctorRow + 2, 5 + 2);
+  assert.ok(noteOf(longTick).endsWith("word ".repeat(80).trim()), "the long day's whole comment is in its hover note");
+  assert.ok(String((longTick.dataValidation as { prompt?: string } | undefined)?.prompt).endsWith("(more when the mouse rests on the tick)"), "and its click box says where the rest is");
   assert.equal(sheet.getCell(firstDoctorRow, 5 + 2).note, undefined, "a row whose details were not read carries no empty pop-up");
   const promptOf = (cell: ExcelJS.Cell) => cell.dataValidation as { prompt?: string; promptTitle?: string; showInputMessage?: boolean } | undefined;
   assert.equal(promptOf(doubleTick)?.showInputMessage, true, "clicking the tick opens its visit too");
@@ -362,9 +370,10 @@ export async function runYounisTests() {
   const doublePrompt = / prompt="(Double visit with Mona Adel[^"]*)"/.exec(sheetXml)?.[1] ?? "";
   assert.ok(doublePrompt.includes("Mona Adel&#10;Products"), doublePrompt);
   assert.ok(!/\n/.test(doublePrompt), "no raw line break left in the attribute");
-  const shape = vml.match(/<v:shape\b[\s\S]*?<\/v:shape>/g)?.find((one) => one.includes(`<x:Row>${firstDoctorRow}</x:Row>`) && one.includes("<x:Column>7</x:Column>"));
+  assert.equal(vml.match(/<v:shape\b/g)?.length, 1, "one note in the whole sheet — the long day's");
+  const shape = vml.match(/<v:shape\b[\s\S]*?<\/v:shape>/g)?.find((one) => one.includes(`<x:Row>${firstDoctorRow + 1}</x:Row>`) && one.includes("<x:Column>6</x:Column>"));
   const anchor = /<x:Anchor>([^<]*)<\/x:Anchor>/.exec(shape ?? "")?.[1]?.split(",").map((part) => Number(part.trim()));
-  assert.equal(anchor?.[0], 8, "the box starts one column right of the tick");
+  assert.equal(anchor?.[0], 7, "the box starts one column right of the tick");
   assert.equal((anchor?.[4] ?? 0) - (anchor?.[0] ?? 0), 8, "and is eight columns wide");
   assert.ok((anchor?.[6] ?? 0) - (anchor?.[2] ?? 0) >= 5, "and tall enough for the comment");
   let pmFootRow = 0;

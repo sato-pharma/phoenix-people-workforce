@@ -321,14 +321,17 @@ export async function buildYounisWorkbook(report: YounisReport, generatedAtIso: 
             { font: { bold: true, color: { argb: HOUSE_XLSX_COLORS.deep }, name: HOUSE_XLSX_FONT, size: 9 }, text: `${index ? "\n\n" : ""}${block.title}\n` },
             { font: { color: { argb: HOUSE_XLSX_COLORS.ink }, name: HOUSE_XLSX_FONT, size: 9 }, text: block.body },
           ]);
-          tick.note = { editAs: "absolute", texts } as ExcelJS.Comment;
-          // A note opens only under a resting mouse; this box opens when the tick is clicked, tapped or arrowed onto.
+          // ONE box per tick: the one a click, a tap or the arrow keys open. A hover note is added only to a day too
+          // long for that box — a tick with both opened two at once (owner, 18 Dec 2026: "the excel note is doubled").
           const prompt = younisVisitPrompt(doctor.dayVisits[day.iso] ?? []);
           if (prompt) {
             // "any" (no rule, nothing refused) is ExcelJS's own runtime value; its typings list only the rule kinds.
             tick.dataValidation = { formulae: [], prompt: prompt.prompt, promptTitle: prompt.title, showInputMessage: true, type: "any" } as unknown as ExcelJS.DataValidation;
           }
-          noteBoxes.set(`${row - 1}:${dayStart + dayIndex - 1}`, noteRows(texts.map((part) => part.text).join("")));
+          if (!prompt?.whole) {
+            tick.note = { editAs: "absolute", texts } as ExcelJS.Comment;
+            noteBoxes.set(`${row - 1}:${dayStart + dayIndex - 1}`, noteRows(texts.map((part) => part.text).join("")));
+          }
         }
       } else {
         put(dayStart + dayIndex, null, { center: true, fill: day.working ? undefined : REST_FILL });

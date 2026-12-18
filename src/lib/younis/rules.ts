@@ -205,7 +205,11 @@ const PROMPT_REST = "\n(more when the mouse rests on the tick)";
  * A note opens only under a resting mouse, so a click alone showed nothing (owner, 18 Dec 2026). The box holds 255
  * characters: a longer day is cut at a whole word and says the full note is on the tick, never cut mid-word.
  */
-export function younisVisitPrompt(visits: readonly YounisVisitDetail[]): { title: string; prompt: string } | null {
+/**
+ * The box a clicked tick opens. `whole` says the day fitted Excel's 255 characters — only a day that did not also
+ * carries a hover note, because a tick with both opens two boxes at once (owner, 18 Dec 2026: "the excel note is doubled").
+ */
+export function younisVisitPrompt(visits: readonly YounisVisitDetail[]): { title: string; prompt: string; whole: boolean } | null {
   if (visits.length === 0) return null;
   const first = visits[0];
   const title =
@@ -214,7 +218,7 @@ export function younisVisitPrompt(visits: readonly YounisVisitDetail[]): { title
       : `${dayMonthLabel(first.day)} · ${first.time ?? "no time recorded"}`;
   const blocks = younisVisitNote(visits);
   const text = visits.length > 1 ? blocks.map((block) => `${block.title}\n${block.body}`).join("\n\n") : blocks[0].body;
-  return { prompt: fitPrompt(text), title: title.slice(0, YOUNIS_PROMPT_TITLE_MAX) };
+  return { prompt: fitPrompt(text), title: title.slice(0, YOUNIS_PROMPT_TITLE_MAX), whole: text.length <= YOUNIS_PROMPT_MAX };
 }
 
 function fitPrompt(text: string): string {
