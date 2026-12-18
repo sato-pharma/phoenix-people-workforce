@@ -181,7 +181,61 @@ type LoadState<T> = { data: T | null; error: string | null; tag: string | null; 
  * (another territory's list must never sit under this territory's name); a reload of the same URL
  * keeps the last answer on screen until the new one arrives.
  */
-export function useCrmGet<T>(url: string | null, key: string): CrmResource<T> {
+/**
+ * 🔴 A READ THAT MAY NOT HANG FOR EVER (owner, 19 Dec 2026: "Add the time limit"). On a weak signal a read
+ * the network swallowed neither answers nor fails: the Plan's opening read, which had no limit, waited 35 to
+ * 77 seconds on Thursday 17 Dec while the server and the database were idle. A screen that passes a limit
+ * gives the first try `firstMs`; a try that has not answered by then is dropped and asked ONCE more, fresh,
+ * with the longer `againMs`, so a slow but working line still gets through. A second silence fails like no
+ * signal (`offline`, which `isRetryableFailure` knows), and the screen shows its error with Try again.
+ * Only a SILENCE is asked again: an answer, a refusal or a dropped connection settles the read as before.
+ */
+export type CrmReadLimit = { firstMs: number; againMs: number };
+
+class CrmReadGaveUp extends CrmRequestError {
+  constructor() {
+    super(OFFLINE_MESSAGE, "offline", 0);
+  }
+}
+
+/** One try with its own time limit. A caller's own abort (the screen moved on) still settles it at once. */
+async function readWithin<T>(read: (signal: AbortSignal) => Promise<T>, withinMs: number, outer: AbortSignal): Promise<T> {
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  if (outer.aborted) controller.abort();
+  else outer.addEventListener("abort", stop, { once: true });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // The page's own first read does not listen to a signal, so the limit settles the race itself.
+  const silence = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new CrmReadGaveUp());
+    }, withinMs);
+  });
+  try {
+    return await Promise.race([read(controller.signal), silence]);
+  } finally {
+    clearTimeout(timer);
+    outer.removeEventListener("abort", stop);
+  }
+}
+
+/** The first try, then once more after a silence — never a third, never after an answer. */
+export async function readWithinLimit<T>(
+  first: (signal: AbortSignal) => Promise<T>,
+  again: (signal: AbortSignal) => Promise<T>,
+  limit: CrmReadLimit,
+  outer: AbortSignal,
+): Promise<T> {
+  try {
+    return await readWithin(first, limit.firstMs, outer);
+  } catch (error) {
+    if (outer.aborted || !(error instanceof CrmReadGaveUp)) throw error;
+    return readWithin(again, limit.againMs, outer);
+  }
+}
+
+export function useCrmGet<T>(url: string | null, key: string, limit: CrmReadLimit | null = null): CrmResource<T> {
   const firstRead = useCrmFirstRead();
   const [nonce, setNonce] = useState(0);
   const [state, setState] = useState<LoadState<T>>({ data: null, error: null, tag: null, url: null });
@@ -207,14 +261,17 @@ export function useCrmGet<T>(url: string | null, key: string): CrmResource<T> {
     // So only our own cleanup may swallow the rejection; every other abort surfaces as a load error
     // with a Retry, like any other failed read.
     let superseded = false;
-    const readItself = () => crmGet<T>(url, key, controller.signal);
+    const readItself = (signal: AbortSignal = controller.signal) => crmGet<T>(url, key, signal);
     // The page may already have started this very read (src/lib/phoenix-crm/first-read.ts). A reload never
     // takes it: that one is asking for newer data than the page had.
     const handedOver = nonce === 0 ? firstReadFor(firstRead, url, key) : null;
     const landed = () => {
       if (handedOver) firstReadSpent(handedOver);
     };
-    (handedOver ? readFirst<T>(handedOver, readItself) : readItself()).then(
+    // With a limit, the first try is the same read as without one (the page's, when it hands one over), and
+    // the one more try after a silence is always the screen's own, fresh.
+    const firstAnswer = (signal?: AbortSignal) => (handedOver ? readFirst<T>(handedOver, () => readItself(signal)) : readItself(signal));
+    (limit ? readWithinLimit<T>(firstAnswer, readItself, limit, controller.signal) : firstAnswer()).then(
       (data) => {
         if (superseded) return;
         landed();
@@ -230,7 +287,7 @@ export function useCrmGet<T>(url: string | null, key: string): CrmResource<T> {
       superseded = true;
       controller.abort();
     };
-  }, [firstRead, key, nonce, url]);
+  }, [firstRead, key, limit, nonce, url]);
 
   const reload = useCallback(() => setNonce((value) => value + 1), []);
   const replace = useCallback((next: T) => setState((current) => ({ ...current, data: next, error: null })), []);

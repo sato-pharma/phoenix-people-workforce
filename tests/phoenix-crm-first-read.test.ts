@@ -159,7 +159,7 @@ function testTabsStillAskForThoseAddresses() {
     // listUrl lives in the screen kit since the List stopped loading every screen up front (PR 1320).
     ["list-screen-kit.ts", 'return crmUrl("/api/phoenix-crm/list", { seatId, test });'],
     ["plan-board", 'const planUrl = crmUrl("/api/phoenix-crm/monthly-plans", { seatId, test, month });'],
-    ["plan-board", 'useCrmGet<MonthlyPlannerView>(planUrl, "planner")'],
+    ["plan-board", 'useCrmGet<MonthlyPlannerView>(planUrl, "planner", PLAN_READ_LIMIT)'],
     ["manager-plan-board", 'useCrmGet<ManagerPlanBoardView>(crmUrl(BOARD, { week, scope: scopeKey, test }), "board")'],
     ["manager-single-visits", 'useCrmGet<ManagerTodayView>(crmUrl(VISITS, { test }), "today")'],
     ["forecast-tab", 'useCrmGet<ForecastFormView>(seatId ? crmUrl(FORM_PATH, { seatId, test }) : null, "form")'],
@@ -255,8 +255,9 @@ function testThePagesAndTheHook() {
 
   const hook = squeeze(code("src/components/phoenix-crm/api.ts"));
   assert.ok(hook.includes("const handedOver = nonce === 0 ? firstReadFor(firstRead, url, key) : null;"), "RED a reload wants newer data than the page had, so it never takes the page's read");
-  assert.ok(hook.includes("(handedOver ? readFirst<T>(handedOver, readItself) : readItself()).then("), "RED and everything else reads exactly as before");
-  assert.ok(hook.includes("[firstRead, key, nonce, url]"), "the effect's own list");
+  assert.ok(hook.includes("const firstAnswer = (signal?: AbortSignal) => (handedOver ? readFirst<T>(handedOver, () => readItself(signal)) : readItself(signal));"), "RED everything else reads exactly as before: the page's read when it hands one over, else the screen's own");
+  assert.ok(hook.includes("(limit ? readWithinLimit<T>(firstAnswer, readItself, limit, controller.signal) : firstAnswer()).then("), "RED and a screen with no time limit reads exactly that, once");
+  assert.ok(hook.includes("[firstRead, key, limit, nonce, url]"), "the effect's own list");
   assert.equal((hook.match(/landed\(\);/g) ?? []).length, 2, "RED a read that landed, answer or failure, is spent");
 
   const provider = code("src/components/phoenix-crm/first-read.ts");
