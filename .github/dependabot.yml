@@ -21,11 +21,26 @@ updates:
     # runner refused 1.64.1's test() ("did not expect test() to be called here"), so main's login
     # smoke test went red on every commit after it. Grouped, they always move in one PR.
     # Pinned by tests/deps-refresh.test.ts.
+    #
+    # Every OTHER minor and patch update arrives as ONE weekly PR. Each Dependabot PR rewrites
+    # package.json and pnpm-lock.yaml, so two of them can never ride one roll-up and each costs its own CI
+    # run and merge: on 18 Dec 2026 playwright (#1113) and eslint-config-next (#1114) had to be folded into
+    # #1112 by hand to ship together. A dependency joins the FIRST group it matches, so `playwright` stays
+    # first and keeps its pair together. Majors stay one PR each — each needs its own reading (pdfjs-dist
+    # below). Security updates are not grouped (a group applies to version updates unless it says
+    # otherwise), so a fix for an alert is never held behind a routine bump. Pinned by
+    # tests/deps-refresh.test.ts.
     groups:
       playwright:
         patterns:
           - "playwright"
           - "@playwright/test"
+      npm-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
     ignore:
       # Major version bumps for these packages need a deliberate manual upgrade
       - dependency-name: next
