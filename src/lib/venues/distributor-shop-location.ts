@@ -1,6 +1,7 @@
 /**
  * Where a pharmacy of the Ibn Sina or Pharma Overseas sheets stands, read from its own sheet name and
- * address, for the list a rep chooses from on Customer potential.
+ * address, for the list a rep chooses from on Customer potential. The CNS line is offered every other distributor's
+ * shops too (`OTHER_SHOP_BOOKS`, owner, 18 Dec 2026).
  *
  * Owner, 17 Dec 2026: "u will get the customer long and lat from his text addess in the disb sheet … in
  * disrb sheets when i tell customer i mean shops … i mean pharmacies".
@@ -38,6 +39,9 @@ import { PHARMACY_CODE_LINK_FAMILY, pharmacyCodeKey, type PharmacyCodeDistributo
 import { listingNamesPharmacy, MAX_MATCH_FROM_BRICK_KM, placeKind } from "@/lib/sales/territory/pharmacy-place-match";
 import { SHEET_NAME_MARKS } from "@/lib/sales/territory/pharmacy-directions";
 import { sheetRowCanBePinned, type SheetPharmacy } from "@/lib/venues/distributor-address-pin";
+import { SHOP_BOOK_CODES, type ShopBook } from "@/lib/venues/shop-books";
+
+export { OTHER_SHOP_BOOKS, SHOP_BOOK_CODES, SHOP_BOOK_NAME, isEveryLinesBook, isShopBook, linksAnyDistributor, shopBookOf, type OtherShopBook, type ShopBook } from "@/lib/venues/shop-books";
 
 /** A stored point is read again before Google's 30 days are up, and one older than that is never offered. */
 export const SHOP_POINT_REFRESH_DAYS = 28;
@@ -79,14 +83,19 @@ export function bookOf(distributorCode: string): PharmacyCodeDistributor | null 
  * The key a shop is linked to a customer under. The SAME key a pharmacy added by hand is held under
  * (`manualLinkRow`), so a shop chosen from the list and the same one typed by hand are one pharmacy.
  */
-export function shopLinkKey(book: PharmacyCodeDistributor, code: string): string {
+export function shopLinkKey(book: ShopBook, code: string): string {
   return `manual:${book}:${pharmacyCodeKey(code)}`;
 }
+
+/** Every distributor code a sheet shop may stand under: Ibn Sina's, Pharma Overseas' and, for CNS, the others'. */
+const EVERY_SHOP_CODE: ReadonlySet<string> = new Set(Object.values(SHOP_BOOK_CODES).flat());
 
 /** The verdict the sheet alone settles, or null when Google has to be asked. */
 export function verdictFromTheSheet(sheet: SheetPharmacy): "not_one_shop" | "closed" | null {
   // "Pharmacies only" (owner, 15 Dec 2026): a hospital, a nursery, a centre or a trading company is not offered.
-  if (!sheetRowCanBePinned(sheet) || placeKind(sheet.name) !== "pharmacy") return "not_one_shop";
+  // 🔴 Every book's code (owner, 18 Dec 2026, CNS): the Ibn Sina and Pharma Overseas gate alone settled 60 Ramco,
+  // EGD, Sofico and EPDA shops "not one shop" unsearched on the day the queue took them.
+  if (!sheetRowCanBePinned(sheet, EVERY_SHOP_CODE) || placeKind(sheet.name) !== "pharmacy") return "not_one_shop";
   return CLOSED_ON_THE_SHEET.test(sheet.name) ? "closed" : null;
 }
 

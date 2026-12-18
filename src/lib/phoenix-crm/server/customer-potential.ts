@@ -92,7 +92,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { potentialStage, type PotentialStage } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import { customerStates } from "@/lib/phoenix-crm/server/potential-territories";
-import { sheetAddressesAgree, sheetNamesAgree, shopDisplayName, shopLinkKey } from "@/lib/venues/distributor-shop-location";
+import { isEveryLinesBook, isShopBook, linksAnyDistributor, sheetAddressesAgree, sheetNamesAgree, SHOP_BOOK_NAME, shopDisplayName, shopLinkKey, type ShopBook } from "@/lib/venues/distributor-shop-location";
 import { readDistributorShopsInBox, type LocatedShop } from "@/lib/venues/distributor-shop-location-service";
 import { codesPlacedByAPerson } from "@/lib/venues/pharmacy-location-on-file";
 
@@ -101,10 +101,10 @@ type Row = Record<string, unknown>;
 const POTENTIALS = "phoenix_crm_customer_potentials";
 const LINKS = "phoenix_crm_customer_pharmacy_links";
 const LINK_COLUMNS =
-  "id, customer_id, seat_id, origin, source_kind, source_id, pharmacy_key, pharmacy_name, pharma_overseas_code, ibn_sina_code, direct_order, direct_order_pharmacy_id, sato_code, sato_code_by_hr_id, sato_code_at, distance_meters, linked_by_hr_id, linked_at";
+  "id, customer_id, seat_id, origin, source_kind, source_id, pharmacy_key, pharmacy_name, pharma_overseas_code, ibn_sina_code, other_distributor_codes, direct_order, direct_order_pharmacy_id, sato_code, sato_code_by_hr_id, sato_code_at, distance_meters, linked_by_hr_id, linked_at";
 
 export type { CustomerPotentialView, LinkedPharmacy, PotentialBox, RecommendedPharmacy } from "@/lib/phoenix-crm/customer-potential-rules";
-import type { CustomerPotentialView, LinkedPharmacy, PotentialBox, RecommendedPharmacy } from "@/lib/phoenix-crm/customer-potential-rules";
+import type { CustomerPotentialView, LinkedPharmacy, PotentialBox, RecommendedPharmacy, SheetShopCodes } from "@/lib/phoenix-crm/customer-potential-rules";
 
 const SOURCE_TEXT: Record<PharmacySourceKind | "manual", string> = {
   linked: "Linked to another customer",
@@ -117,10 +117,29 @@ const SOURCE_TEXT: Record<PharmacySourceKind | "manual", string> = {
 };
 
 /** Which distributor's list a shop of the sheets stands on. Its code is not said: the rep never asked for one. */
-function sheetSourceText(codes: { pharmaOverseas: string | null; ibnSina: string | null }): string {
-  if (codes.pharmaOverseas && codes.ibnSina) return "On the Pharma Overseas and Ibn Sina lists";
-  if (codes.pharmaOverseas) return "On the Pharma Overseas list";
-  return codes.ibnSina ? "On the Ibn Sina list" : SOURCE_TEXT.distributor_address;
+export function sheetSourceText(codes: SheetShopCodes): string {
+  const names = [
+    ...(codes.pharmaOverseas ? [SHOP_BOOK_NAME.pharma_overseas] : []),
+    ...(codes.ibnSina ? [SHOP_BOOK_NAME.ibn_sina] : []),
+    ...otherBooksOf(codes.others).map((entry) => SHOP_BOOK_NAME[entry.book]),
+  ];
+  if (names.length === 0) return SOURCE_TEXT.distributor_address;
+  if (names.length === 1) return `On the ${names[0]} list`;
+  return `On the ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]} lists`;
+}
+
+/** A link's other-distributor codes, "<book>:<code>[/<code>]" each, read back; an entry of no known book is left out. */
+export function otherBooksOf(entries: readonly string[] | null | undefined): Array<{ book: ShopBook; codes: string }> {
+  return (entries ?? []).flatMap((entry) => {
+    const at = String(entry).indexOf(":");
+    const book = at > 0 ? String(entry).slice(0, at) : "";
+    const codes = at > 0 ? String(entry).slice(at + 1).trim() : "";
+    return isShopBook(book) && !isEveryLinesBook(book) && codes ? [{ book, codes }] : [];
+  });
+}
+
+function otherCodesOf(row: Row): string[] {
+  return Array.isArray(row.other_distributor_codes) ? row.other_distributor_codes.map(String) : [];
 }
 
 function sourceTextOf(kind: string): string {
@@ -199,13 +218,21 @@ async function readPotentials(customerId: string): Promise<Row[]> {
  * shops placed from a distributor's sheet are `@/lib/venues`': outside its tables Phoenix CRM reads only the
  * organogram, people's names and the product list.
  */
-export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>, radiusMeters = PHARMACY_LINK_RADIUS_METERS + 100): Promise<PharmacySighting[]> {
+export async function loadPharmacySightings(
+  clinics: ReadonlyArray<GeoPointLike>,
+  radiusMeters = PHARMACY_LINK_RADIUS_METERS + 100,
+  options: { anyDistributor?: boolean } = {},
+): Promise<PharmacySighting[]> {
   const box = searchBox(clinics, radiusMeters);
   if (!box) return [];
   const supabase = getSupabaseAdmin();
   const [sheetShops, crm, marketingRows, validationRows, linked] = await Promise.all([
     // These only add to the list: where they cannot be read, the pharmacies people recorded are still offered.
-    readDistributorShopsInBox(box).then(sheetShopSightings).catch((error: unknown) => {
+    // 🔴 Another distributor's shop is the CNS line's alone (owner, 18 Dec 2026: "CNS only"): for any other line only
+    // Ibn Sina's and Pharma Overseas' are read on.
+    readDistributorShopsInBox(box)
+      .then((shops) => sheetShopSightings(options.anyDistributor ? shops : shops.filter((shop) => isEveryLinesBook(shop.book))))
+      .catch((error: unknown) => {
       logError("The distributors' pharmacies could not be read for a customer's list", { error, labels: { event: "distributor_shop_sightings_unread" } });
       return [];
     }),
@@ -291,7 +318,7 @@ export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>
       directOrderPharmacyId: textOrNull(row.direct_order_pharmacy_id),
       satoCode: textOrNull(row.sato_code),
       linkKey: key,
-      validated: Boolean(textOrNull(row.sato_code) ?? textOrNull(row.pharma_overseas_code) ?? textOrNull(row.ibn_sina_code)),
+      validated: Boolean(textOrNull(row.sato_code) ?? textOrNull(row.pharma_overseas_code) ?? textOrNull(row.ibn_sina_code)) || otherBooksOf(otherCodesOf(row)).length > 0,
       nursery: directOrders.get(textOrNull(row.direct_order_pharmacy_id) ?? "")?.nursery === true,
     });
   }
@@ -323,6 +350,25 @@ function linkableCodes(rows: ReadonlyArray<LocatedShop>): string | null {
   return joined || null;
 }
 
+/** The other distributors' codes of one shop, one "<book>:<code>[/<code>]" per book, in the order the rows came. */
+function otherBookCodes(rows: ReadonlyArray<LocatedShop>): string[] {
+  const books = [...new Set(rows.map((row) => row.book).filter((book) => !isEveryLinesBook(book)))];
+  return books.flatMap((book) => {
+    const codes = linkableCodes(rows.filter((row) => row.book === book));
+    return codes ? [`${book}:${codes}`] : [];
+  });
+}
+
+/** A shop's codes for its link; `others` only when another distributor's book holds it. */
+function sheetShopCodes(rows: ReadonlyArray<LocatedShop>): SheetShopCodes {
+  const others = otherBookCodes(rows);
+  return {
+    ibnSina: linkableCodes(rows.filter((row) => row.book === "ibn_sina")),
+    pharmaOverseas: linkableCodes(rows.filter((row) => row.book === "pharma_overseas")),
+    ...(others.length > 0 ? { others } : {}),
+  };
+}
+
 /** Each book's codes at one place are one shop: one code, or one name at one address (`sheetNamesAgree`, `sheetAddressesAgree`). */
 function eachBookIsOneShop(rows: ReadonlyArray<LocatedShop>): boolean {
   return [...new Set(rows.map((row) => row.book))].every((book) => {
@@ -347,7 +393,8 @@ export async function sheetShopSightings(shops: ReadonlyArray<LocatedShop>): Pro
   if (shops.length === 0) return [];
   const [links, placed] = await Promise.all([
     getSupabaseAdmin().from(LINKS).select("pharmacy_key, lat").in("pharmacy_key", shops.map((shop) => shopLinkKey(shop.book, shop.code))).is("removed_at", null).eq("is_test", false),
-    codesPlacedByAPerson(shops.map((shop) => ({ distributor: shop.book, key: pharmacyCodeKey(shop.code) }))),
+    // A person types only an Ibn Sina or Pharma Overseas code, so only those can be a shop a person placed.
+    codesPlacedByAPerson(shops.flatMap((shop) => (isEveryLinesBook(shop.book) ? [{ distributor: shop.book, key: pharmacyCodeKey(shop.code) }] : []))),
   ]);
   throwIfError(links.error);
   const heldKeys = new Set<string>();
@@ -358,7 +405,9 @@ export async function sheetShopSightings(shops: ReadonlyArray<LocatedShop>): Pro
   }
   const byPlace = new Map<string, LocatedShop[]>();
   for (const shop of shops) byPlace.set(shop.placeId, [...(byPlace.get(shop.placeId) ?? []), shop]);
-  return [...byPlace.values()].map((rows) => {
+  return [...byPlace.values()].map((found) => {
+    // Ibn Sina and Pharma Overseas first, so a shop every line is offered keeps one key whichever line links it.
+    const rows = [...found.filter((row) => isEveryLinesBook(row.book)), ...found.filter((row) => !isEveryLinesBook(row.book))];
     const keys = rows.map((shop) => shopLinkKey(shop.book, shop.code));
     const shop = rows[0];
     const held = keys.find((key) => heldKeys.has(key));
@@ -373,9 +422,9 @@ export async function sheetShopSightings(shops: ReadonlyArray<LocatedShop>): Pro
       linkKey: held ?? keys[0],
       otherKeys: keys,
       linkedElsewhere: held !== undefined,
-      codes: { ibnSina: linkableCodes(rows.filter((row) => row.book === "ibn_sina")), pharmaOverseas: linkableCodes(rows.filter((row) => row.book === "pharma_overseas")) },
+      codes: sheetShopCodes(rows),
       address: shop.address,
-      validated: eachBookIsOneShop(rows) && !keys.some((key) => capturedKeys.has(key)) && !rows.some((row) => placed.has({ distributor: row.book, key: pharmacyCodeKey(row.code) })),
+      validated: eachBookIsOneShop(rows) && !keys.some((key) => capturedKeys.has(key)) && !rows.some((row) => isEveryLinesBook(row.book) && placed.has({ distributor: row.book, key: pharmacyCodeKey(row.code) })),
       nursery: false,
     };
   });
@@ -416,7 +465,7 @@ export async function loadCustomerPotential(
   const fill = canWriteAsRep(viewer, seat, isTest);
   const left = slotsLeft(links.length);
   const link = fill && left > 0 && clinics.length > 0;
-  const sightings = link ? await loadPharmacySightings(clinics) : [];
+  const sightings = link ? await loadPharmacySightings(clinics, undefined, { anyDistributor: linksAnyDistributor(seat.lineCode) }) : [];
   const linkedKeys = new Set(links.map((row) => String(row.pharmacy_key)));
   const recommended: PharmacyCandidate[] = link ? recommendPharmacies(sightings, clinics, linkedKeys) : [];
   const names = await loadPeopleNames([...potentials.map((row) => textOrNull(row.entered_by_hr_id)), ...links.map((row) => textOrNull(row.linked_by_hr_id))]);
@@ -476,7 +525,7 @@ function linkedPharmacyOf(row: Row, names: Parameters<typeof nameOf>[0]): Linked
     origin: row.origin === "manual" ? "manual" : "recommended",
     sourceText:
       row.source_kind === "distributor_address"
-        ? sheetSourceText({ ibnSina: textOrNull(row.ibn_sina_code), pharmaOverseas: textOrNull(row.pharma_overseas_code) })
+        ? sheetSourceText({ ibnSina: textOrNull(row.ibn_sina_code), pharmaOverseas: textOrNull(row.pharma_overseas_code), others: otherCodesOf(row) })
         : sourceTextOf(String(row.source_kind ?? "manual")),
     aboutDistance: row.source_kind === "distributor_address",
     directOrder,
@@ -557,7 +606,7 @@ export async function linkCustomerPharmacies(
   if (left === 0) throw conflictError(PHARMACIES_FULL, "phoenix_crm_pharmacies_full");
   if (asked > left) throw validationError(`This customer has room for ${left} more ${left === 1 ? "pharmacy" : "pharmacies"}. Choose fewer.`);
 
-  const sightings = await loadPharmacySightings(clinics);
+  const sightings = await loadPharmacySightings(clinics, undefined, { anyDistributor: linksAnyDistributor(seat.lineCode) });
   const linkedKeys = new Set(links.map((row) => String(row.pharmacy_key)));
   const rows: Row[] = [];
   const keys = new Set<string>();
@@ -585,6 +634,7 @@ export async function linkCustomerPharmacies(
         source_id: fromSheet ? null : candidate.id,
         pharma_overseas_code: candidate.codes?.pharmaOverseas ?? null,
         ibn_sina_code: candidate.codes?.ibnSina ?? null,
+        other_distributor_codes: candidate.codes?.others && candidate.codes.others.length > 0 ? [...candidate.codes.others] : null,
         pharmacy_key: key,
         pharmacy_name: candidate.name.slice(0, 200) || "Pharmacy",
         direct_order: candidate.satoCode !== null,
@@ -662,6 +712,7 @@ async function sharedLinkRow(candidate: PharmacyCandidate, clinics: ReadonlyArra
     pharmacy_name: original.pharmacy_name,
     pharma_overseas_code: original.pharma_overseas_code ?? null,
     ibn_sina_code: original.ibn_sina_code ?? null,
+    other_distributor_codes: original.other_distributor_codes ?? null,
     direct_order: original.direct_order === true,
     direct_order_pharmacy_id: original.direct_order_pharmacy_id ?? null,
     sato_code: original.sato_code ?? null,

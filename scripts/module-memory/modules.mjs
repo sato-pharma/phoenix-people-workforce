@@ -1096,6 +1096,7 @@ export const MODULES = [
       "supabase/migrations/*closing_customer_products_for_pairs*",
       "tests/phoenix-crm-potential-sales.test.ts",
       "src/lib/venues/distributor-shop-location*",
+      "src/lib/venues/shop-books.ts",
       "scripts/locate-distributor-shops.ts",
       "supabase/migrations/*distributor_shop_*",
       "tests/distributor-shop-location.test.ts",

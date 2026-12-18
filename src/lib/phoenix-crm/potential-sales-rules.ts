@@ -31,6 +31,8 @@
  * Pure — no read and no server, React or Next import — so the rules are tested without a database.
  */
 
+import { OTHER_SHOP_BOOKS, type OtherShopBook } from "@/lib/venues/shop-books";
+
 /**
  * The three lines the closing tracks, as this page names them. Its own copy on purpose: Customer 360's code may not be
  * imported outside it (its verdict is advisory and never reaches another path — tests/customer-360-wiring.test.ts).
@@ -105,6 +107,28 @@ export function typedCodePairs(kind: keyof typeof TYPED_CODE_CHANNELS, raw: unkn
     .map((part) => part.trim())
     .filter(Boolean);
   return codes.flatMap((code) => TYPED_CODE_CHANNELS[kind].flatMap((distributor) => salesPair(distributor, code) ?? []));
+}
+
+/**
+ * The pairs of a CNS link's other-distributor codes, "<book>:<code>[/<code>]" each (owner, 18 Dec 2026: "any
+ * distributor. CNS only."): every channel of that company's book, as a typed code reaches both of its own. An entry
+ * of no known book, or of Ibn Sina or Pharma Overseas (their own columns hold those), is read as nothing.
+ */
+export function otherBookPairs(entries: unknown): SalesPair[] {
+  if (!Array.isArray(entries)) return [];
+  return entries.flatMap((entry) => {
+    const text = String(entry ?? "");
+    const at = text.indexOf(":");
+    const book = at > 0 ? text.slice(0, at) : "";
+    if (!Object.prototype.hasOwnProperty.call(OTHER_SHOP_BOOKS, book)) return [];
+    const channels: readonly string[] = OTHER_SHOP_BOOKS[book as OtherShopBook];
+    return text
+      .slice(at + 1)
+      .split(/[/\\,;|]+/)
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .flatMap((code) => channels.flatMap((distributor) => salesPair(distributor, code) ?? []));
+  });
 }
 
 /** The key one closing row and one pair share. */

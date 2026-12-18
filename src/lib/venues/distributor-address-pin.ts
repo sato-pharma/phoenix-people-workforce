@@ -53,14 +53,18 @@ export type AddressPinDecision =
 const PINNED_BOOKS: ReadonlySet<string> = new Set(Object.values(PHARMACY_CODE_LINK_FAMILY).flat());
 
 /** Is there one shop with an address behind this row? A chain's area account and a wholesaler are not one. */
-export function sheetRowCanBePinned(row: {
-  address: string | null;
-  customerCode: string;
-  distributorCode: string;
-  name: string | null;
-}): boolean {
+export function sheetRowCanBePinned(
+  row: {
+    address: string | null;
+    customerCode: string;
+    distributorCode: string;
+    name: string | null;
+  },
+  // Direct Orders and Marketing pin Ibn Sina and Pharma Overseas rows alone; the CNS line's list passes every book.
+  books: ReadonlySet<string> = PINNED_BOOKS,
+): boolean {
   return (
-    PINNED_BOOKS.has(row.distributorCode) &&
+    books.has(row.distributorCode) &&
     (row.address ?? "").trim().length >= SHORTEST_ADDRESS &&
     (row.name ?? "").trim().length > 0 &&
     !isChainAreaAccount(row.customerCode) &&
