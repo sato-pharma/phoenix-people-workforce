@@ -23,8 +23,11 @@ import {
   younisKeyCards,
   type YounisCallRate,
   younisResult,
+  younisRowSignal,
+  younisWhereToLook,
   type YounisDoctorSource,
 } from "../src/lib/younis/rules.ts";
+import { HOUSE_XLSX_SIGNAL } from "../src/lib/export/house-xlsx-palette.ts";
 import type { PhoenixCrmGrade, PhoenixCrmSettings } from "../src/lib/phoenix-crm/types.ts";
 import type { YounisReport } from "../src/lib/younis/server.ts";
 import { buildYounisWorkbook } from "../src/lib/younis/workbook.ts";
@@ -177,6 +180,18 @@ export async function runYounisTests() {
   assert.equal(younisKeyCards({ AM: am, PM: pm }, { ...CLOSED_RATE, justStarted: true }, false)[4]?.tone, "muted", "just started is judged by nothing");
   assert.equal(younisCallRateNote(CLOSED_RATE), "Call rate to 30 Nov · 21 working days");
 
+  // ── Where the eye goes: one signal per doctor for the sheet and the page; a running "so far" stays plain ─────
+  assert.deepEqual(younisRowSignal({ result: "not-visited" }, true), { marked: true, tone: "bad" }, "nobody seen is red");
+  assert.deepEqual(younisRowSignal({ result: "under" }, true), { marked: false, tone: "plain" }, "a running month's shortfall is not coloured — on the 10th nearly everyone is short");
+  assert.deepEqual(younisRowSignal({ result: "under" }, false), { marked: true, tone: "warn" }, "short once closed is amber");
+  assert.deepEqual(younisRowSignal({ result: "over" }, true), { marked: true, tone: "warn" }, "over the grade is a deviation");
+  assert.deepEqual(younisRowSignal({ result: "on-target" }, true), { marked: true, tone: "good" });
+  assert.deepEqual(younisRowSignal({ result: "no-target" }, false), { marked: false, tone: "plain" });
+  const lookText = (items: ReturnType<typeof younisWhereToLook>) => items.map((item) => `${item.count} ${item.text}`);
+  assert.deepEqual(lookText(younisWhereToLook(rows, "PM", false)), ["1 not seen", "1 short of their grade", "1 on their grade"], "worst first, zeros left out");
+  assert.deepEqual(lookText(younisWhereToLook(rows, "AM", false)), [`1 seen again inside ${CLOSE_REPEAT_DAYS} days`, "1 over their grade"]);
+  assert.deepEqual(lookText(younisWhereToLook(rows, "PM", true)), ["1 not seen yet", "1 on their grade"], "a running month names no one short");
+
   // ── The workbook: the same rows, a tick on each visit day, AM and PM each day apart ─────────────────
   const report: YounisReport = {
     cairoToday: "2026-12-18",
@@ -250,6 +265,28 @@ export async function runYounisTests() {
   assert.equal(cardTexts[5], "PM CALL RATE\n7.2 a day\n72% of 10 a day");
   const merges = (sheet.model as { merges?: string[] }).merges ?? [];
   assert.ok(merges.some((range) => /^[A-Z]+4:[A-Z]+4$/.test(range)), "each card is one merged block on row 4");
+
+  // Colour where the eye should go: "Where to look" on the frozen row 2, and each doctor in his signal's ink.
+  const subtitle = sheet.getCell(2, 1).value as { richText?: Array<{ text: string }> } | null;
+  assert.equal(
+    subtitle?.richText?.map((part) => part.text).join(""),
+    `WHERE TO LOOK   PM  1 not seen · 1 short of their grade · 1 on their grade      AM  1 seen again inside ${CLOSE_REPEAT_DAYS} days · 1 over their grade      figures and key under the table`,
+  );
+  const ink = (rowNumber: number, column: number) => (sheet.getCell(rowNumber, column).font?.color as { argb?: string } | undefined)?.argb;
+  const firstDoctorRow = headerRow + 1; // a (on target), m (AM, over, back after a day), b (short), x (not seen)
+  assert.equal(ink(firstDoctorRow, 1), HOUSE_XLSX_SIGNAL.good.ink, "on the grade: a green name");
+  assert.equal(ink(firstDoctorRow + 3, 1), HOUSE_XLSX_SIGNAL.bad.ink, "nobody seen: a red name");
+  assert.equal(ink(firstDoctorRow + 3, 5 + 31), HOUSE_XLSX_SIGNAL.bad.ink, "and a red 0 visits");
+  assert.equal(sheet.getCell(firstDoctorRow + 3, 1).border?.left?.style, "thick", "with a bar down the name's edge");
+  assert.equal((sheet.getCell(firstDoctorRow + 3, 5 + 33).fill as { fgColor?: { argb?: string } } | undefined)?.fgColor?.argb, HOUSE_XLSX_SIGNAL.bad.tint, "and its result on the red tint");
+  assert.equal((sheet.getCell(firstDoctorRow + 1, 5 + 3).fill as { fgColor?: { argb?: string } } | undefined)?.fgColor?.argb, HOUSE_XLSX_SIGNAL.warn.tint, "the visit back after a day is amber on the 3rd itself");
+  let pmFootRow = 0;
+  sheet.eachRow((row, number) => {
+    if (String(row.getCell(1).value ?? "").startsWith("PM doctors — visits that day")) pmFootRow = number;
+  });
+  assert.equal(sheet.getCell(pmFootRow, 5 + 1).value, 0, "Sunday 1 Nov, a field day with no PM visit, reads 0");
+  assert.equal(ink(pmFootRow, 5 + 1), HOUSE_XLSX_SIGNAL.bad.ink, "in red");
+  assert.equal(sheet.getCell(pmFootRow, 5 + 6).value, null, "Friday 6 Nov is no field day, so it says nothing");
 
   // ── One reader: the reports' own list and visits, never a second query of the visit table ────────────
   const server = stripComments(readFileSync("src/lib/younis/server.ts", "utf8"));

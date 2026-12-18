@@ -3,13 +3,15 @@
  * header band, the hairline grid, the 6% zebra and the status signal). It re-derives nothing: every cell is read
  * off the report `loadYounisReport` built and every word off `rules.ts`, so the file and the page say the same.
  *
- * ONE SHEET, because the manager asked not to open several things. The frozen head is ONLY the house title and the
- * column header (owner, 18 Dec 2026: the figures above the table took the page on a small laptop or a phone), so the
- * table starts at row 4 — a row per doctor, a column per day with a tick where a visit landed (the visit count when
+ * ONE SHEET, because the manager asked not to open several things. The frozen head is ONLY the house title, the
+ * "Where to look" line, one row of six key cards and the column header (owner, 18 Dec 2026: the figures above the
+ * table took the page on a small laptop or a phone), so the table starts at row 6 — a row per doctor, a column per day with a tick where a visit landed (the visit count when
  * there were two), the total, the grade target and where he stands, the visit days, the days between them, and
  * the note. One table so the filter works on it (by list, brick, result); two foot rows count each day's PM and AM
- * visits apart, never in one row. The month's figures for PM and AM APART and the key sit UNDER the table; the
- * subtitle carries the two coverage figures so they are still seen first.
+ * visits apart, never in one row. The month's figures for PM and AM APART and the key sit UNDER the table.
+ * Colour is a signal, never decoration (`younisRowSignal`): a name, its visits and its result wear red for nobody
+ * seen, amber for over the grade or short once closed, green for on the grade, with a bar down the name's edge; a
+ * visit back inside a week is amber on its day; a lived field day with no visit reads a red 0 in the foot.
  */
 
 import ExcelJS from "exceljs";
@@ -27,8 +29,9 @@ import {
   YOUNIS_LISTS,
   younisCallRateNote,
   younisKeyCards,
+  younisRowSignal,
+  younisWhereToLook,
   type YounisCardTone,
-  type YounisDoctorRow,
   type YounisList,
   type YounisSummary,
 } from "@/lib/younis/rules";
@@ -69,12 +72,47 @@ export function younisSummaryLine(list: YounisList, summary: YounisSummary): str
   ].join(" · ");
 }
 
-function resultInk(row: YounisDoctorRow, inProgress: boolean): string {
-  if (row.result === "on-target") return HOUSE_XLSX_SIGNAL.good.ink;
-  if (row.result === "over") return HOUSE_XLSX_SIGNAL.warn.ink;
-  if (row.result === "under") return inProgress ? HOUSE_XLSX_SIGNAL.warn.ink : HOUSE_XLSX_SIGNAL.bad.ink;
-  if (row.result === "not-visited") return HOUSE_XLSX_SIGNAL.bad.ink;
-  return HOUSE_XLSX_COLORS.body;
+/** The signal's ink for a doctor's own text — plain is the house ink, never a colour. */
+function signalInk(tone: YounisCardTone): string {
+  if (tone === "plain") return HOUSE_XLSX_COLORS.ink;
+  return cardInk(tone);
+}
+
+/** The signal's tint, for the "against grade" cell of a marked row — the house status signal's own fill. */
+function signalTint(tone: YounisCardTone): string | undefined {
+  if (tone === "good") return HOUSE_XLSX_SIGNAL.good.tint;
+  if (tone === "warn") return HOUSE_XLSX_SIGNAL.warn.tint;
+  if (tone === "bad") return HOUSE_XLSX_SIGNAL.bad.tint;
+  return undefined;
+}
+
+/** Grade A reads strongest, B in the brand blue, anything lower quiet — the eye finds the A doctors first. */
+function gradeInk(grade: string): string {
+  if (grade === "A") return HOUSE_XLSX_COLORS.deep;
+  if (grade === "B") return HOUSE_XLSX_COLORS.blue;
+  return HOUSE_XLSX_COLORS.muted;
+}
+
+/**
+ * Row 2, the masthead's subtitle, becomes "Where to look": each list's counts behind the colours, worst first, in
+ * their own ink — on the frozen head, so it costs no height and is the first thing read.
+ */
+function writeWhereToLook(sheet: ExcelJS.Worksheet, report: YounisReport): void {
+  const font = (color: string, bold = false) => ({ bold, color: { argb: color }, name: HOUSE_XLSX_FONT, size: 9 });
+  const parts: Array<{ font: ReturnType<typeof font>; text: string }> = [];
+  for (const list of YOUNIS_LISTS) {
+    const items = younisWhereToLook(report.rows, list, report.month.inProgress);
+    if (items.length === 0) continue;
+    parts.push({ font: font(HOUSE_XLSX_COLORS.deep, true), text: `${parts.length ? "      " : ""}${list}  ` });
+    items.forEach((item, index) => {
+      parts.push({ font: font(cardInk(item.tone), true), text: `${index ? " · " : ""}${item.count} ` });
+      parts.push({ font: font(HOUSE_XLSX_COLORS.body), text: item.text });
+    });
+  }
+  if (parts.length === 0) return;
+  parts.unshift({ font: font(HOUSE_XLSX_COLORS.muted, true), text: "WHERE TO LOOK   " });
+  parts.push({ font: font(HOUSE_XLSX_COLORS.muted), text: "      figures and key under the table" });
+  sheet.getCell(2, 1).value = { richText: parts };
 }
 
 function cardInk(tone: YounisCardTone): string {
@@ -165,6 +203,7 @@ export async function buildYounisWorkbook(report: YounisReport, generatedAtIso: 
     subtitle: ["Younis", report.territory.territory, ...(report.month.inProgress ? ["month still running"] : []), "every figure and the key under the table"].join(" · "),
     title,
   });
+  writeWhereToLook(sheet, report);
 
   // ── The key cards, one ruled strip, then the header — the frozen head is the title, the cards and the header and
   // nothing more (owner, 18 Dec 2026: the lines of figures above the table took the page on a small laptop or a
@@ -207,22 +246,32 @@ export async function buildYounisWorkbook(report: YounisReport, generatedAtIso: 
       const fill = options.fill ?? (zebra ? HOUSE_XLSX_COLORS.tint : null);
       if (fill) cell.fill = { fgColor: { argb: fill }, pattern: "solid", type: "pattern" };
     };
-    put(1, doctor.name, { bold: true, ink: HOUSE_XLSX_COLORS.ink });
-    put(2, doctor.speciality);
-    put(3, doctor.brick);
-    put(4, doctor.list, { center: true });
-    put(5, doctor.grade, { center: true });
+    const signal = younisRowSignal(doctor, report.month.inProgress);
+    put(1, doctor.name, { bold: true, ink: signalInk(signal.tone) });
+    // The highlight: a bar down the name's edge in the signal's ink, for the rows worth stopping at.
+    if (signal.marked) excelRow.getCell(1).border = { ...GRID, left: { color: { argb: signalInk(signal.tone) }, style: "thick" } };
+    put(2, doctor.speciality, { ink: HOUSE_XLSX_COLORS.blue });
+    put(3, doctor.brick, { ink: HOUSE_XLSX_COLORS.muted });
+    put(4, doctor.list, { bold: true, center: true, ink: HOUSE_XLSX_COLORS.deep });
+    put(5, doctor.grade, { bold: true, center: true, ink: gradeInk(doctor.grade) });
     days.forEach((day, dayIndex) => {
       const count = doctor.byDay[day.iso] ?? 0;
       if (count > 0) {
-        put(dayStart + dayIndex, count > 1 ? count : "✓", { bold: true, center: true, fill: HOUSE_XLSX_COLORS.light, ink: HOUSE_XLSX_COLORS.deep });
+        // A visit that came back inside a week wears the amber signal on the day itself.
+        const close = doctor.closeDays.includes(day.iso);
+        put(dayStart + dayIndex, count > 1 ? count : "✓", {
+          bold: true,
+          center: true,
+          fill: close ? HOUSE_XLSX_SIGNAL.warn.tint : HOUSE_XLSX_COLORS.light,
+          ink: close ? HOUSE_XLSX_SIGNAL.warn.ink : HOUSE_XLSX_COLORS.deep,
+        });
       } else {
         put(dayStart + dayIndex, null, { center: true, fill: day.working ? undefined : REST_FILL });
       }
     });
-    put(tailStart, doctor.visits, { bold: true, center: true, ink: HOUSE_XLSX_COLORS.ink });
+    put(tailStart, doctor.visits, { bold: true, center: true, ink: signalInk(signal.tone) });
     put(tailStart + 1, doctor.target, { center: true });
-    put(tailStart + 2, doctor.resultLabel, { bold: true, ink: resultInk(doctor, report.month.inProgress) });
+    put(tailStart + 2, doctor.resultLabel, { bold: true, fill: signal.marked ? signalTint(signal.tone) : undefined, ink: signalInk(signal.tone) });
     put(tailStart + 3, visitDaysText(doctor));
     put(tailStart + 4, gapsText(doctor.gaps), { bold: doctor.closeRepeats > 0, ink: doctor.closeRepeats > 0 ? HOUSE_XLSX_SIGNAL.warn.ink : undefined });
     put(tailStart + 5, doctor.note);
@@ -243,8 +292,10 @@ export async function buildYounisWorkbook(report: YounisReport, generatedAtIso: 
       label.alignment = { horizontal: "right", indent: 1, vertical: "middle" };
       days.forEach((day, dayIndex) => {
         const cell = excelRow.getCell(dayStart + dayIndex);
-        cell.value = perDay[day.iso] ?? null;
-        cell.font = { bold: true, color: { argb: HOUSE_XLSX_COLORS.deep }, name: HOUSE_XLSX_FONT, size: 8.5 };
+        // A lived field day with no visit at all is the one figure on this row that must be seen: a red 0.
+        const idle = day.working && !day.ahead && !perDay[day.iso];
+        cell.value = idle ? 0 : (perDay[day.iso] ?? null);
+        cell.font = { bold: true, color: { argb: idle ? HOUSE_XLSX_SIGNAL.bad.ink : HOUSE_XLSX_COLORS.deep }, name: HOUSE_XLSX_FONT, size: 8.5 };
         cell.alignment = { horizontal: "center", vertical: "middle" };
         cell.border = { bottom: { color: { argb: HOUSE_XLSX_COLORS.blue }, style: "thin" }, top: { color: { argb: HOUSE_XLSX_COLORS.blue }, style: "thin" } };
         if (!day.working) cell.fill = { fgColor: { argb: REST_FILL }, pattern: "solid", type: "pattern" };

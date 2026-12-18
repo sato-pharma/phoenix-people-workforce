@@ -420,3 +420,45 @@ export function younisCallRateNote(callRate: YounisCallRate): string {
   if (!callRate.readable) return "Call rate not read";
   return `Call rate to ${dayMonthLabel(callRate.through)} · ${callRate.workingDays} working ${callRate.workingDays === 1 ? "day" : "days"}`;
 }
+
+// ── Where the eye goes (owner, 18 Dec 2026: "use colors in the text and in the names of the doctors … colors and
+// highlights to facilitate insights and to get my eye go down on what it should go on") ─────────────────────────
+// ONE signal per doctor, shared by the sheet and the page so the two never colour a doctor differently. Restraint
+// is the point: a running month's "so far" stays plain ink, because on the 10th nearly every doctor is short and a
+// page where everything is amber points nowhere. What earns colour is what a manager acts on: a doctor nobody has
+// seen (red), one visited past his grade (amber), one bunched back inside a week (amber, on the day itself), one
+// short once the month has closed (amber), and one exactly on his grade (green).
+
+export type YounisRowSignal = {
+  /** The doctor's name, the visits figure and the "against grade" text wear this ink. */
+  tone: YounisCardTone;
+  /** A highlight bar at the row's edge, and a tinted "against grade" — only for the rows worth stopping at. */
+  marked: boolean;
+};
+
+export function younisRowSignal(row: Pick<YounisDoctorRow, "result">, inProgress: boolean): YounisRowSignal {
+  if (row.result === "not-visited") return { marked: true, tone: "bad" };
+  if (row.result === "over") return { marked: true, tone: "warn" };
+  if (row.result === "on-target") return { marked: true, tone: "good" };
+  if (row.result === "under") return inProgress ? { marked: false, tone: "plain" } : { marked: true, tone: "warn" };
+  return { marked: false, tone: "plain" };
+}
+
+export type YounisLookItem = { key: string; count: number; text: string; tone: YounisCardTone };
+
+/**
+ * "Where to look", one list at a time: the counts behind the colours, worst first, each in its own ink. Only the
+ * ones that are not zero — a line of zeros is a line nobody reads.
+ */
+export function younisWhereToLook(rows: readonly YounisDoctorRow[], list: YounisList, inProgress: boolean): YounisLookItem[] {
+  const mine = rows.filter((row) => row.list === list);
+  const count = (test: (row: YounisDoctorRow) => boolean) => mine.filter(test).length;
+  const items: YounisLookItem[] = [
+    { count: count((row) => row.result === "not-visited"), key: "missed", text: inProgress ? "not seen yet" : "not seen", tone: "bad" },
+    { count: count((row) => row.closeRepeats > 0), key: "close", text: `seen again inside ${CLOSE_REPEAT_DAYS} days`, tone: "warn" },
+    { count: count((row) => row.result === "over"), key: "over", text: "over their grade", tone: "warn" },
+    { count: inProgress ? 0 : count((row) => row.result === "under"), key: "short", text: "short of their grade", tone: "warn" },
+    { count: count((row) => row.result === "on-target"), key: "on", text: "on their grade", tone: "good" },
+  ];
+  return items.filter((item) => item.count > 0);
+}

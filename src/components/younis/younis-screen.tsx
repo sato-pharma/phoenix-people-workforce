@@ -14,7 +14,9 @@ import {
   YOUNIS_LISTS,
   younisCallRateNote,
   younisKeyCards,
+  younisRowSignal,
   younisSearch,
+  younisWhereToLook,
   type YounisCardTone,
   type YounisDay,
   type YounisDoctorRow,
@@ -127,6 +129,7 @@ function KeyCards({ report }: { report: YounisReport }) {
           <KeyCard card={card} key={card.key} />
         ))}
       </div>
+      <WhereToLook report={report} />
       {waiting.map((list) => {
         const count = report.waitingForValidation[list];
         return (
@@ -140,16 +143,67 @@ function KeyCards({ report }: { report: YounisReport }) {
   );
 }
 
-function resultTone(row: YounisDoctorRow, inProgress: boolean): string {
-  if (row.result === "on-target") return "text-emerald-700";
-  if (row.result === "over") return "text-amber-700";
-  if (row.result === "under") return inProgress ? "text-amber-700" : "text-rose-700";
-  if (row.result === "not-visited") return "text-rose-700";
-  return "text-slate-700";
+/** "Where to look": each list's counts behind the colours, worst first, the count in its own ink. */
+function WhereToLook({ report }: { report: YounisReport }) {
+  const lines = YOUNIS_LISTS.map((list) => ({ items: younisWhereToLook(report.rows, list, report.month.inProgress), list })).filter((line) => line.items.length > 0);
+  if (lines.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1.5 border-l-[3px] border-slate-900 bg-slate-50 px-3.5 py-2.5 text-sm">
+      <span className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-slate-500">Where to look</span>
+      {lines.map((line) => (
+        <span className="min-w-0 break-words" key={line.list}>
+          <span className="mr-2 font-black text-slate-900">{line.list}</span>
+          {line.items.map((item, index) => (
+            <span key={item.key}>
+              {index ? <span className="text-slate-300"> · </span> : null}
+              <span className={`font-black tabular-nums ${CARD_INK[item.tone]}`}>{item.count}</span> <span className="text-slate-700">{item.text}</span>
+            </span>
+          ))}
+        </span>
+      ))}
+    </div>
+  );
 }
 
-function facts(row: YounisDoctorRow): string {
-  return [row.speciality, row.grade ? `Grade ${row.grade}` : null].filter(Boolean).join(" · ");
+/** The signal's ink for a doctor's own text; plain is the page's ink. */
+const ROW_INK: Record<YounisCardTone, string> = { ...CARD_INK, muted: "text-slate-500", plain: "text-slate-900" };
+/** The highlight bar down the row's edge — only marked rows wear a colour; the rest keep the space, so nothing shifts. */
+const ROW_BAR: Record<YounisCardTone, string> = {
+  bad: "border-l-rose-600",
+  good: "border-l-emerald-600",
+  muted: "border-l-transparent",
+  plain: "border-l-transparent",
+  warn: "border-l-amber-500",
+};
+/** The "against grade" chip's ground on a marked row. */
+const ROW_CHIP: Record<YounisCardTone, string> = { bad: "bg-rose-50", good: "bg-emerald-50", muted: "", plain: "", warn: "bg-amber-50" };
+
+function gradeInk(grade: string): string {
+  if (grade === "A") return "font-black text-slate-900";
+  if (grade === "B") return "font-bold text-blue-700";
+  return "font-semibold text-slate-500";
+}
+
+/** Speciality in the brand blue, the grade by its weight, the brick quiet — colour that sorts, not decoration. */
+function Facts({ row }: { row: YounisDoctorRow }) {
+  return (
+    <p className="break-words text-xs leading-snug text-slate-500">
+      {row.speciality ? <span className="font-semibold text-blue-700">{row.speciality}</span> : null}
+      {row.speciality && row.grade ? " · " : null}
+      {row.grade ? <span className={gradeInk(row.grade)}>Grade {row.grade}</span> : null}
+      {row.speciality || row.grade ? " · " : null}
+      <bdi>{row.brick}</bdi>
+    </p>
+  );
+}
+
+function ResultChip({ row, inProgress }: { row: YounisDoctorRow; inProgress: boolean }) {
+  const signal = younisRowSignal(row, inProgress);
+  return (
+    <span className={`inline-block text-xs font-bold ${signal.marked ? `px-1.5 py-0.5 ${ROW_CHIP[signal.tone]}` : ""} ${signal.tone === "plain" ? "text-slate-700" : ROW_INK[signal.tone]}`}>
+      {row.resultLabel}
+    </span>
+  );
 }
 
 /** One day's square: a visit is ink, a visit back inside a week is amber, two on a day carry the number. */
@@ -214,39 +268,43 @@ function ListSection({ report, list }: { report: YounisReport; list: YounisList 
             </tr>
           </thead>
           <tbody>
-            {rows.map((row, index) => (
+            {rows.map((row, index) => {
+              const signal = younisRowSignal(row, report.month.inProgress);
+              return (
               <tr className={`border-t border-slate-100 align-middle ${index % 2 ? "bg-slate-50" : "bg-white"}`} key={row.customerId}>
-                <td className="break-words px-3 py-2">
-                  <p className="font-semibold leading-snug text-slate-900">
+                <td className={`break-words border-l-[3px] px-3 py-2 ${ROW_BAR[signal.tone]}`}>
+                  <p className={`font-bold leading-snug ${ROW_INK[signal.tone]}`}>
                     <bdi>{row.name}</bdi>
                   </p>
-                  <p className="text-xs leading-snug text-slate-500">
-                    {facts(row) ? `${facts(row)} · ` : ""}
-                    <bdi>{row.brick}</bdi>
-                  </p>
+                  <Facts row={row} />
                 </td>
                 {days.map((day) => (
                   <td className="border-l border-slate-100 p-0.5" key={day.iso}>
                     <DayMark day={day} row={row} />
                   </td>
                 ))}
-                <td className="border-l border-slate-100 px-1 py-2 text-center font-black tabular-nums text-slate-900">{row.visits}</td>
+                <td className={`border-l border-slate-100 px-1 py-2 text-center font-black tabular-nums ${ROW_INK[signal.tone]}`}>{row.visits}</td>
                 <td className="break-words px-2 py-2">
-                  <p className={`text-xs font-bold ${resultTone(row, report.month.inProgress)}`}>{row.resultLabel}</p>
+                  <ResultChip inProgress={report.month.inProgress} row={row} />
                   {row.note ? <p className="mt-0.5 text-[11px] leading-snug text-slate-500">{row.note}</p> : null}
                 </td>
                 <td className={`break-words px-2 py-2 text-xs ${row.closeRepeats > 0 ? "font-bold text-amber-700" : "text-slate-700"}`}>{gapsText(row.gaps)}</td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
           <tfoot>
             <tr className="border-t-2 border-slate-900 bg-white">
               <td className="px-3 py-2 text-right text-xs font-bold text-slate-700">Visits that day</td>
-              {days.map((day) => (
-                <td className={`px-0 py-2 text-center text-[11px] font-black tabular-nums text-slate-900 ${day.working ? "" : "bg-slate-100"}`} key={day.iso}>
-                  {perDay[day.iso] ?? ""}
-                </td>
-              ))}
+              {days.map((day) => {
+                // A lived field day with no visit at all reads a red 0 — the one figure on this row that must be seen.
+                const idle = day.working && !day.ahead && !perDay[day.iso];
+                return (
+                  <td className={`px-0 py-2 text-center text-[11px] font-black tabular-nums ${idle ? "text-rose-600" : "text-slate-900"} ${day.working ? "" : "bg-slate-100"}`} key={day.iso}>
+                    {idle ? 0 : (perDay[day.iso] ?? "")}
+                  </td>
+                );
+              })}
               <td className="px-1 py-2 text-center font-black tabular-nums text-slate-900">{report.summaries[list].visits}</td>
               <td colSpan={2} />
             </tr>
@@ -256,20 +314,19 @@ function ListSection({ report, list }: { report: YounisReport; list: YounisList 
 
       {/* Phone and tablet: one card per doctor, the month as a strip of days. */}
       <ul className="divide-y divide-slate-100 lg:hidden">
-        {rows.map((row) => (
-          <li className="space-y-2 px-4 py-3.5" key={row.customerId}>
+        {rows.map((row) => {
+          const signal = younisRowSignal(row, report.month.inProgress);
+          return (
+          <li className={`space-y-2 border-l-4 px-4 py-3.5 ${ROW_BAR[signal.tone]}`} key={row.customerId}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="break-words font-semibold text-slate-900">
+                <p className={`break-words font-bold ${ROW_INK[signal.tone]}`}>
                   <bdi>{row.name}</bdi>
                 </p>
-                <p className="break-words text-xs text-slate-500">
-                  {facts(row) ? `${facts(row)} · ` : ""}
-                  <bdi>{row.brick}</bdi>
-                </p>
+                <Facts row={row} />
               </div>
               <p className="shrink-0 text-right">
-                <span className="block text-xl font-black tabular-nums text-slate-900">{row.visits}</span>
+                <span className={`block text-xl font-black tabular-nums ${ROW_INK[signal.tone]}`}>{row.visits}</span>
                 <span className="block text-[10px] font-bold uppercase tracking-[0.1em] text-slate-500">visits</span>
               </p>
             </div>
@@ -280,14 +337,15 @@ function ListSection({ report, list }: { report: YounisReport; list: YounisList 
                 </span>
               ))}
             </div>
-            <p className={`text-xs font-bold ${resultTone(row, report.month.inProgress)}`}>{row.resultLabel}</p>
+            <ResultChip inProgress={report.month.inProgress} row={row} />
             {row.visits > 0 ? <p className="break-words text-xs text-slate-700">{visitDaysText(row)}</p> : null}
             {row.gaps.length > 0 ? (
               <p className={`text-xs ${row.closeRepeats > 0 ? "font-bold text-amber-700" : "text-slate-600"}`}>Days between: {gapsText(row.gaps)}</p>
             ) : null}
             {row.note ? <p className="break-words text-xs text-slate-500">{row.note}</p> : null}
           </li>
-        ))}
+          );
+        })}
       </ul>
     </section>
   );
