@@ -426,6 +426,7 @@
   "claude-config-audit-2026-07-31": "history",
   "claude-in-chrome-javascript-blocks-query-strings-and-cookie-words": "phoenix-crm",
   "claude-json-keeps-two-project-entries-per-folder": "sessions",
+  "claude-memory-import-sync-runs-hourly": "notifications",
   "claude-project-dir-is-the-sessions-own-worktree": "git-worktrees",
   "claude-worktree-sad-hopper-5d16b0-is-corrupt": "git-worktrees",
   "cleaning-c-and-d-what-is-safe-and-what-is-his": "sessions",
