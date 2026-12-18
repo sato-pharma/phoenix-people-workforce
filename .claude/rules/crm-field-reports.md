@@ -1,0 +1,24 @@
+---
+paths:
+  - "src/lib/{visits-list,younis}/**"
+  - "src/components/{visits-list,younis}/**"
+  - "app/**/{visits-list,younis}/**"
+  - "tests/{visits-list,younis}*"
+---
+
+# Module memory — Field reports — the Visits Report and Younis
+
+**Scope:** The manager's plain field sheets on Phoenix CRM's visits: the Visits Report (one person over a range) and Younis (one rep's month, every doctor against every day), on screen and as Excel.
+
+Loaded because this session opened a file of this module (or the module-memory hook matched the work). **It binds exactly like AGENTS.md.** A rule or fact learned here goes into **Rules** below, in the same PR as the work; if a rule changed, EDIT its line — never add a second one that contradicts it. How it all works — the 1,200-byte bullet limit, the first-bold-span rule, the notes and the fold: `docs/module-memory.md`.
+
+<!-- module-memory:rules:begin — hand-written; add this module's rules here -->
+## Rules
+
+Moved out of `crm` on 18 Dec 2026 so its injected pointer stays under the margin `tests/module-memory.test.ts` holds. Both sheets borrow Field Activity's audience and scope and count Phoenix CRM's visits; the AM · PM · Pharmacies golden rule and the rest of `crm.md` still bind them.
+
+- 🔒 **THE VISITS REPORT IS THE PLAIN LIST — ONE PERSON, A RANGE (UP TO 186 DAYS), AN OPTIONAL BRICK AND LIST, A TABLE AND THE SAME ROWS AS EXCEL** (owner, 6 Dec 2026: "New simple module", after he could not export one rep's Kom Hamada visits in a meeting with the NSM). `/admin/visits-list` + `/employee-portals/visits-list`, `src/lib/visits-list/`. It BORROWS Field Activity's audience and scope (`resolveFieldActivityAccess` + `canOpenSubject`, rail flag `showFieldActivityTab`) — never the Medical Rep — and prints only the WORK half (no distance, flag or capture timing). AM · PM · Pharmacy stay three counts apart. Not `src/lib/visits-report/`, which is the old CRM sync module. Pinned by `tests/visits-list.test.ts`.
+- 🔒 **YOUNIS IS ONE REP'S MONTH ON ONE SHEET — EVERY VALIDATED DOCTOR AGAINST EVERY DAY, THE VISITS, THE GRADE, THE DAYS BETWEEN AND A NOTE, AM AND PM APART, NEVER A PHARMACY** (owner, 18 Dec 2026, from the old CRM's "mr list freq. & coverage" sheet: "call the module Younis"). `/admin/younis` + `/employee-portals/younis`, export `/api/admin/younis/export`, `src/lib/younis/`. It counts through the reports' own reader (`listedCustomers` + `visitDaysByCustomer` in `phoenix-crm/server/reports.ts`) and the grade's `gradeTarget`, so a doctor's number equals the Frequency tab's; two visits on one day are two. A repeat inside 7 days is marked; the note reuses the tracking sheet's `spacingNote`, measured to TODAY on a running month. Field Activity's audience and scope (`canOpenSubject`), never the Medical Rep, and never the viewer's own rep seat. Pinned by `tests/younis.test.ts`.
+<!-- module-memory:rules:end -->
+
+**Memory notes (0):** none filed under this module yet.

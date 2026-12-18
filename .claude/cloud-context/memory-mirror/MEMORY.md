@@ -32,12 +32,12 @@
 
 
 ## Inbox — new notes land here
-- 🥇 [NEVER suggest moving a vacant area's list to other reps; Claude never moves a customer — the system administrator does it by hand](never-move-a-vacant-areas-list-to-other-reps.md) - golden rule, 17 Dec; 23 Nov's 2,010-doctor move was reverted the same evening.
-- [App scheduled tasks belong to the Claude ACCOUNT](app-scheduled-tasks-belong-to-the-claude-account.md) - after the 18 Dec account switch they vanished, but the folders stayed; recreate the live ones as `-2` copies that read the original SKILL.md. Everything else is on the machine and carried over.
-- [Claude memory import sync runs hourly](claude-memory-import-sync-runs-hourly.md) - new Phoenix owner rulings reach his Telegram as claude.ai import blocks; he pastes them; never re-baseline `seen.txt`.
-- [A new Claude account starts sessions on Extra high](a-new-claude-account-starts-sessions-on-extra-high.md) - 18 Dec switch: no saved picker default, so a turn took a median of 267 s vs 23-42 s on High; read every session's effort first after a switch.
-- [Answer him with a short summary first](answer-him-with-a-short-summary-first.md) - 18 Dec: "Summarize. I'll not read all of this." Five short lines first; tables and evidence only when he asks.
-- [Landmark pins for Esraa's sheet shops](landmark-pins-for-sheet-shops-esraa-2026-12-18.md) - 18 Dec: 7 `distributor_shop_locations` rows pinned BY HAND at the landmark their address names ("Get the nearest landmark. Pin."); a `located` mosque/club/office place is one of these.
+- [Hand pins for Amr Gbr's sheet shops](hand-pins-for-amr-gbr-sheet-shops-2026-12-18.md) - 18 Dec: 28 codes / 18 Behira shops pinned BY HAND from a Google Maps name search ("Save the 18 sure pins"); 65 → 102 of his doctors get an offer; 6 near-name matches deliberately not saved.
+- [Hand pins for Yassin Khalifa's sheet shops](hand-pins-for-yassin-khalifa-sheet-shops-2026-12-18.md) - 17-18 Dec: 38 of his 48 pinned from Google Maps; الشفاء = the shop at 169 طريق الحرية (owner: "Yes, same shop"); 10 left with the reason for each.
+- [A Monday Telegram counts main's build retries](a-monday-telegram-counts-mains-build-retries.md) - 18 Dec: task "Phoenix main build retries - Weekly", Monday 09:00; a failed reading still sends NO REPORT, so silence means it never ran.
+- [Auto mode setup always fails in Phoenix: a Claude Code bug, not a rule](auto-mode-setup-fails-on-project-flagged-allow-rules.md) - 18 Dec: invalid_proposal "removeFromPermissionsAllow[0]" even with zero allow rules; the environment is hand-written into ~/.claude/settings.json instead. Never ask him to re-run it.
+- [A lone Supabase timeout is a lost request](an-isolated-supabase-timeout-is-a-lost-request.md) - 18 Dec: manager-day's new-error ping; the read runs in 0.4 ms, edge_logs had no line for it while answering every second, the reload loaded. query_logs DOES read edge_logs now. Change no code.
+- [Overture, HERE and TomTom are too wrong for sheet shops](overture-places-is-too-wrong-for-sheet-shops.md) - 18 Dec: re-measured on 227 known spots, 22 placed and 9 within 500 m; he said "drop Overture". Never recommend an open map for pins without measuring first.
 
 
 

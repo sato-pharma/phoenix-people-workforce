@@ -572,6 +572,8 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "export", required: true }, methods: ["GET"], pattern: "/api/admin/performance-record/pdf", permission: { resource: "performance_record", action: "export" } }),
   // Visits Report (owner, 6 Dec 2026): Field Activity's audience and scope, the export only — the page reads server-side.
   sessionApi({ audit: { classification: "export", required: true }, methods: ["GET"], pattern: "/api/admin/visits-list/export", permission: { resource: "double_visit_analytics", action: "read" } }),
+  // Younis (owner, 18 Dec 2026): the same audience and scope, the export only — the page reads server-side.
+  sessionApi({ audit: { classification: "export", required: true }, methods: ["GET"], pattern: "/api/admin/younis/export", permission: { resource: "double_visit_analytics", action: "read" } }),
   // Unified Deductions module — the sole deductions pipeline as of the C6 cutover (2026-08-30); the
   // legacy deductions-governance routes it replaced were removed in the same change. Every route
   // self-gates with assertPermission + the Super-Admin-only assertDeductionsDecisionActor for

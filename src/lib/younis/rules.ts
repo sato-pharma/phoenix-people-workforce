@@ -1,0 +1,327 @@
+/**
+ * Younis — the month sheet of one territory, the pure half (owner, 18 Dec 2026: "implement this module … and
+ * call the module Younis").
+ *
+ * WHAT IT IS. A field manager's request, in his own words: when he downloads a rep's sheet he wants to see, without
+ * hunting or opening several screens, every doctor with his BRICK and SPECIALITY, the days of the month he was
+ * visited ("visited on the 1st, on the 10th, on the 20th"), the TOTAL ("twice, or 0"), whether he was COVERED at
+ * all, his FREQUENCY, and the DAYS BETWEEN the visits — "visited on the 1st and back on the 4th, or on the 1st and
+ * the 15th of his cycle". The old CRM showed it on one screen; Phoenix had the halves on two report tabs (Frequency
+ * and Tracking sheet), so this is the one sheet that holds them together, on screen and as Excel.
+ *
+ * WHAT IT COUNTS IS WHAT THE REPORTS COUNT. The visits come from the Frequency / Tracking reader
+ * (`visitDaysByCustomer`, the countable view, validated customers only) and the list from the same `listedCustomers`
+ * — so a doctor's number here is the number on those tabs, never a second opinion. The target is the grade's
+ * monthly visits from the Phoenix CRM settings (`gradeTarget`), and over-visiting is a deviation, never a bonus
+ * (owner, 2026-08-21: frequency counts a doctor EXACTLY on his grade's number).
+ *
+ * AM AND PM ARE APART (golden rule, `.claude/rules/crm.md`): two sections, two summaries, never one figure. The
+ * sheet is the DOCTORS' — the PM doctors and the AM accounts; pharmacies are not on it and it says so.
+ *
+ * WHO READS IT. The days-between and the "then not again" note judge how a rep worked his month, so they are a
+ * manager's (Phoenix CRM golden rule #1: the rep's app is blind). The audience is Field Activity's, never the
+ * Medical Rep, and a manager's OWN rep seat is never offered to him (`server.ts`).
+ *
+ * Pure: no database. The reads are in `server.ts`, the workbook in `workbook.ts`.
+ */
+
+import { isCallRateWorkingDay, type CallRateHolidays } from "@/lib/crm/call-rate";
+import { sharePercent } from "@/lib/phoenix-crm/coverage";
+import { spacingNote } from "@/lib/phoenix-crm/tracking-sheet";
+
+/** PM first: the doctors are most of the sheet. AM accounts follow, apart. */
+export const YOUNIS_LISTS = ["PM", "AM"] as const;
+export type YounisList = (typeof YOUNIS_LISTS)[number];
+
+export const YOUNIS_LIST_LABEL: Record<YounisList, string> = { AM: "AM accounts", PM: "PM doctors" };
+
+/**
+ * A repeat inside a week is "close". His own example of a cycle gone wrong is "visited on the 1st and again on the
+ * 4th" — three days — against "the 1st and the 15th"; a week is the plain line between the two.
+ */
+export const CLOSE_REPEAT_DAYS = 7;
+
+export const NO_BRICK_LABEL = "No brick recorded";
+
+const MONTH_KEY = /^\d{4}-(0[1-9]|1[0-2])$/;
+const SEAT_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{1,63}$/;
+
+export type YounisQuery = { seatId: string; month: string };
+
+export type YounisQueryResult = { ok: true; query: YounisQuery } | { ok: false; reason: string };
+
+function clean(value: string | null | undefined): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+/** What the filter bar sent: a territory and a month that has started. */
+export function resolveYounisQuery(raw: { seat?: string | null; month?: string | null }, cairoToday: string): YounisQueryResult {
+  const seatId = clean(raw.seat);
+  if (!seatId) return { ok: false, reason: "Choose a rep." };
+  if (!SEAT_ID.test(seatId)) return { ok: false, reason: "That territory is not recognised." };
+  const month = clean(raw.month) || cairoToday.slice(0, 7);
+  if (!MONTH_KEY.test(month)) return { ok: false, reason: "Choose a valid month." };
+  if (month > cairoToday.slice(0, 7)) return { ok: false, reason: "That month has not started yet." };
+  return { ok: true, query: { month, seatId } };
+}
+
+const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** "December 2026" — from the digits, so the server and a browser print the same bytes. */
+export function monthLabel(month: string): string {
+  const [year, number] = month.split("-");
+  const name = MONTHS[Number(number) - 1];
+  return name && year ? `${name} ${year}` : month;
+}
+
+/** "6 Dec" — from the digits. */
+export function dayMonthLabel(iso: string): string {
+  const name = MONTHS[Number(iso.slice(5, 7)) - 1];
+  return name ? `${Number(iso.slice(8, 10))} ${name.slice(0, 3)}` : iso;
+}
+
+export type YounisDay = {
+  iso: string;
+  /** 1–31. */
+  day: number;
+  weekday: string;
+  /** Saturday to Wednesday and not a national holiday — the field's working day (`isCallRateWorkingDay`). */
+  working: boolean;
+  holiday: boolean;
+  /** After today on a running month: nobody has lived it yet, so nothing is judged on it. */
+  ahead: boolean;
+};
+
+/** Every day of a `YYYY-MM` month, each with the facts the grid shades it by. */
+export function younisDays(month: string, cairoToday: string, holidays?: CallRateHolidays): YounisDay[] {
+  const match = /^(\d{4})-(\d{2})$/.exec(month);
+  if (!match) return [];
+  const length = new Date(Date.UTC(Number(match[1]), Number(match[2]), 0)).getUTCDate();
+  const out: YounisDay[] = [];
+  for (let day = 1; day <= length; day += 1) {
+    const iso = `${month}-${String(day).padStart(2, "0")}`;
+    out.push({
+      ahead: iso > cairoToday,
+      day,
+      holiday: Boolean(holidays?.has(iso)),
+      iso,
+      weekday: WEEKDAY_SHORT[new Date(`${iso}T00:00:00Z`).getUTCDay()] ?? "",
+      working: isCallRateWorkingDay(iso, holidays),
+    });
+  }
+  return out;
+}
+
+/** One doctor as the reads gave him. */
+export type YounisDoctorSource = {
+  customerId: string;
+  name: string;
+  speciality: string | null;
+  grade: string | null;
+  list: YounisList;
+  /** Every brick his active places sit in. */
+  bricks: string[];
+  /** The days of his counted visits, REPEATS INCLUDED — two visits on one day are two. */
+  visitDays: string[];
+  /** The grade's monthly visits, or null when his grade asks for no number. */
+  target: number | null;
+};
+
+export type YounisResult = "not-visited" | "under" | "on-target" | "over" | "no-target";
+
+export type YounisDoctorRow = {
+  customerId: string;
+  name: string;
+  speciality: string;
+  grade: string;
+  list: YounisList;
+  brick: string;
+  /** Visits on each day, `YYYY-MM-DD` → count; a day with none is absent. */
+  byDay: Record<string, number>;
+  /** The visit days in order, repeats included. */
+  visitDays: string[];
+  visits: number;
+  covered: boolean;
+  target: number | null;
+  result: YounisResult;
+  /** "2 of 3 so far", "On target — 2 of 2", "1 over — 3 of 2", "Not visited yet". */
+  resultLabel: string;
+  /** Days between consecutive visits — 0 for two on one day. Empty with fewer than two visits. */
+  gaps: number[];
+  shortestGap: number | null;
+  /** Gaps shorter than `CLOSE_REPEAT_DAYS`. */
+  closeRepeats: number;
+  /** The days a visit came back inside `CLOSE_REPEAT_DAYS` of the one before — the grid marks them apart. */
+  closeDays: string[];
+  /** The one plain sentence about the shape of his month, or null when there is nothing to say. */
+  note: string | null;
+};
+
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+function ordinal(day: number): string {
+  const suffix = day % 10 === 1 && day !== 11 ? "st" : day % 10 === 2 && day !== 12 ? "nd" : day % 10 === 3 && day !== 13 ? "rd" : "th";
+  return `${day}${suffix}`;
+}
+
+/** Where his month stands against his grade. A running month is "so far", never "under". */
+export function younisResult(visits: number, target: number | null, inProgress: boolean): { result: YounisResult; label: string } {
+  if (visits <= 0) return { label: inProgress ? "Not visited yet" : "Not visited", result: "not-visited" };
+  if (target === null) return { label: `${visits} ${visits === 1 ? "visit" : "visits"} · no grade target`, result: "no-target" };
+  if (visits === target) return { label: `On target — ${visits} of ${target}`, result: "on-target" };
+  if (visits < target) return { label: inProgress ? `${visits} of ${target} so far` : `${target - visits} short — ${visits} of ${target}`, result: "under" };
+  return { label: `${visits - target} over — ${visits} of ${target}`, result: "over" };
+}
+
+/**
+ * The note: the closest repeat first ("Back after 3 days", "Twice on the 6th"), then the tracking sheet's own
+ * "then not again" sentence, which only speaks when the rep STOPPED. `through` is today on a running month.
+ */
+export function younisNote(visitDays: readonly string[], through: string): string | null {
+  const sorted = [...visitDays].sort();
+  const parts: string[] = [];
+  let shortest: { gap: number; day: string } | null = null;
+  for (let index = 1; index < sorted.length; index += 1) {
+    const gap = daysBetween(sorted[index - 1] as string, sorted[index] as string);
+    if (shortest === null || gap < shortest.gap) shortest = { day: sorted[index] as string, gap };
+  }
+  if (shortest && shortest.gap < CLOSE_REPEAT_DAYS) {
+    parts.push(shortest.gap === 0 ? `Twice on the ${ordinal(Number(shortest.day.slice(8, 10)))}` : `Back after ${shortest.gap} ${shortest.gap === 1 ? "day" : "days"}`);
+  }
+  const stopped = spacingNote([...new Set(sorted)], through);
+  if (stopped) parts.push(stopped);
+  return parts.length ? parts.join(" · ") : null;
+}
+
+export function shapeYounisRow(source: YounisDoctorSource, month: { inProgress: boolean; through: string }): YounisDoctorRow {
+  const visitDays = [...source.visitDays].sort();
+  const byDay: Record<string, number> = {};
+  for (const day of visitDays) byDay[day] = (byDay[day] ?? 0) + 1;
+  const gaps: number[] = [];
+  for (let index = 1; index < visitDays.length; index += 1) gaps.push(daysBetween(visitDays[index - 1] as string, visitDays[index] as string));
+  const closeDays = new Set<string>();
+  gaps.forEach((gap, index) => {
+    if (gap < CLOSE_REPEAT_DAYS) closeDays.add(visitDays[index + 1] as string);
+  });
+  const { label, result } = younisResult(visitDays.length, source.target, month.inProgress);
+  const bricks = [...new Set(source.bricks.map((brick) => clean(brick)).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
+  return {
+    brick: bricks.length ? bricks.join(" · ") : NO_BRICK_LABEL,
+    byDay,
+    closeDays: [...closeDays],
+    closeRepeats: gaps.filter((gap) => gap < CLOSE_REPEAT_DAYS).length,
+    covered: visitDays.length > 0,
+    customerId: source.customerId,
+    gaps,
+    grade: clean(source.grade),
+    list: source.list,
+    name: clean(source.name) || "Unnamed doctor",
+    note: younisNote(visitDays, month.through),
+    result,
+    resultLabel: label,
+    shortestGap: gaps.length ? Math.min(...gaps) : null,
+    speciality: clean(source.speciality),
+    target: source.target,
+    visitDays,
+    visits: visitDays.length,
+  };
+}
+
+/** Brick by brick (no brick last), then by name — the order a manager walks a territory in. */
+export function sortYounisRows(rows: readonly YounisDoctorRow[]): YounisDoctorRow[] {
+  return [...rows].sort((left, right) => {
+    const leftNone = left.brick === NO_BRICK_LABEL;
+    const rightNone = right.brick === NO_BRICK_LABEL;
+    if (leftNone !== rightNone) return leftNone ? 1 : -1;
+    return left.brick.localeCompare(right.brick, "ar") || left.name.localeCompare(right.name, "ar");
+  });
+}
+
+export type YounisSummary = {
+  doctors: number;
+  covered: number;
+  coveragePct: number | null;
+  visits: number;
+  withTarget: number;
+  onTarget: number;
+  under: number;
+  over: number;
+  frequencyPct: number | null;
+  /** Doctors with at least one repeat inside a week. */
+  closeRepeatDoctors: number;
+};
+
+/** One list's figures — `summarizeCoverage`'s arithmetic, plus the close repeats. Never two lists in one. */
+export function summarizeYounis(rows: readonly YounisDoctorRow[], list: YounisList): YounisSummary {
+  const mine = rows.filter((row) => row.list === list);
+  let covered = 0;
+  let visits = 0;
+  let withTarget = 0;
+  let onTarget = 0;
+  let under = 0;
+  let over = 0;
+  let closeRepeatDoctors = 0;
+  for (const row of mine) {
+    visits += row.visits;
+    if (row.covered) covered += 1;
+    if (row.closeRepeats > 0) closeRepeatDoctors += 1;
+    if (row.target === null) continue;
+    withTarget += 1;
+    if (row.visits === row.target) onTarget += 1;
+    else if (row.visits < row.target) under += 1;
+    else over += 1;
+  }
+  return {
+    closeRepeatDoctors,
+    coveragePct: sharePercent(covered, mine.length),
+    covered,
+    doctors: mine.length,
+    frequencyPct: sharePercent(onTarget, withTarget),
+    onTarget,
+    over,
+    under,
+    visits,
+    withTarget,
+  };
+}
+
+/** Visits on each day for one list — the grid's foot row. AM and PM are two rows, never one. */
+export function visitsPerDay(rows: readonly YounisDoctorRow[], list: YounisList): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const row of rows) {
+    if (row.list !== list) continue;
+    for (const [day, count] of Object.entries(row.byDay)) out[day] = (out[day] ?? 0) + count;
+  }
+  return out;
+}
+
+/** "6 Dec · 15 Dec", a day visited twice written "6 Dec ×2". */
+export function visitDaysText(row: Pick<YounisDoctorRow, "byDay">): string {
+  return Object.keys(row.byDay)
+    .sort()
+    .map((day) => (row.byDay[day] && (row.byDay[day] as number) > 1 ? `${dayMonthLabel(day)} ×${row.byDay[day]}` : dayMonthLabel(day)))
+    .join(" · ");
+}
+
+/** "9 · 11 days", "Same day", or "" with fewer than two visits. */
+export function gapsText(gaps: readonly number[]): string {
+  if (gaps.length === 0) return "";
+  if (gaps.length === 1 && gaps[0] === 0) return "Same day";
+  return `${gaps.join(" · ")} ${gaps.length === 1 && gaps[0] === 1 ? "day" : "days"}`;
+}
+
+export function percentText(value: number | null): string {
+  return value === null ? "—" : `${value}%`;
+}
+
+export function younisFileName(repNames: string, territory: string, month: string): string {
+  const safe = (value: string) => value.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
+  return `${["Younis", safe(repNames), safe(territory), month].filter(Boolean).join(" - ")}.xlsx`;
+}
+
+export function younisSearch(query: YounisQuery): string {
+  return new URLSearchParams({ month: query.month, seat: query.seatId }).toString();
+}

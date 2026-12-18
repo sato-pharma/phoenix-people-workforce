@@ -573,6 +573,9 @@ export type AuditEntityType =
   // downloading one person's visits as Excel. The entity id is the person's HR id; the summary names the
   // range and the brick and list filters, so "who pulled whose visits, for when" stays answerable.
   | "visits_list_export"
+  // Added 18 Dec 2026 with Younis (/admin/younis, /employee-portals/younis): a manager downloading one territory's
+  // month sheet. The entity id is the territory's seat; the summary names the rep and the month.
+  | "younis_export"
   // Added 6 Dec 2026 with the Performance Record (/performance-record): the Super Admin downloading one
   // manager's record as a PDF. The entity id is that manager's HR id; the summary names the period.
   | "performance_record_export"
