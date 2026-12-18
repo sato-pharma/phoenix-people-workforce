@@ -970,10 +970,11 @@ export async function runPhoenixCrmVisitAsksTests(): Promise<void> {
     const customer = source("src/components/phoenix-crm/list-customer.tsx");
     assert.match(customer, /<CustomerVisitAsks\s/, "the customer's page carries the rep's asks");
     const team = source("src/components/phoenix-crm/team-tab.tsx");
-    // Narrowed by the Team tab's Rep picker since 2026-11-27 (`repScope`), still the whole section.
+    // Narrowed by the Team tab's Rep picker since 2026-11-27 (`repScope`), still the whole section. Drawn
+    // from the screens the tab loads after the team since 2026-12-19 (team-flow-screens.ts).
     assert.match(
       team,
-      /\{current === "double" && visitAsks \? \(\s*<VisitAskInbox cairoToday=\{cairoToday\} onChanged=\{refresh\} place="team" repScope=\{repScope\} test=\{test\} \/>\s*\) : null\}/,
+      /\{current === "double" && visitAsks \? \(\s*<WithTeamScreens>\s*\{\(screens\) => <screens\.VisitAskInbox cairoToday=\{cairoToday\} onChanged=\{refresh\} place="team" repScope=\{repScope\} test=\{test\} \/>\}\s*<\/WithTeamScreens>\s*\) : null\}/,
       "the Team tab draws the asks in the Double visits section",
     );
     // The district manager's double-visit planner that sat below it was retired on 2026-10-16 — his weekly
