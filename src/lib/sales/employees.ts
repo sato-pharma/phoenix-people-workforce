@@ -92,7 +92,7 @@ function hasMrRole(employee: EmployeeDirectoryRow | undefined) {
   return /\bmr\b/.test(title) || title.includes("medical rep") || title.includes("representative") || title.includes("sales rep");
 }
 
-function hasDsmRole(employee: EmployeeDirectoryRow | undefined) {
+export function hasDsmRole(employee: EmployeeDirectoryRow | undefined) {
   const override = salesRoleOverrideForHrId(employee?.hr_id);
   if (override) return override === "DSM" || override === "MR_DSM";
   const title = normalize(compact(employee?.job_title) || compact(employee?.position_title));
@@ -100,7 +100,7 @@ function hasDsmRole(employee: EmployeeDirectoryRow | undefined) {
   return /\bdsm\b/.test(title) || title.includes("district sales manager") || (title.includes("district") && title.includes("manager"));
 }
 
-function hasNsmRole(employee: EmployeeDirectoryRow | undefined) {
+export function hasNsmRole(employee: EmployeeDirectoryRow | undefined) {
   const override = salesRoleOverrideForHrId(employee?.hr_id);
   if (override) return override === "NSM";
   const title = normalize(compact(employee?.job_title) || compact(employee?.position_title));

@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import {
   aggregatePublishedClosingSales,
   companyPublishedPeriods,
+  managerLinkageByMonth,
+  type LinkagePerson,
   type PublishedClosingSales,
 } from "../src/lib/ceo/published-closing-sales.ts";
+import type { SalesRecordInput } from "../src/lib/sales/types.ts";
 import type { AchievementRow } from "../src/lib/sales/monthly-targets.ts";
 
 // Compile-time half of "no units on the overview": CI's typecheck refuses this file if any unit or
@@ -48,8 +51,64 @@ function keysDeep(value: unknown, out: string[] = []): string[] {
 const NOW = new Date("2026-11-27T10:00:00Z");
 const keysFor = (lines: string[], periods: string[]) => new Set(lines.flatMap((line) => periods.map((period) => `${line}|${period}`)));
 
+function person(hrId: string, line: string, extra: Partial<LinkagePerson> = {}): LinkagePerson {
+  return {
+    hr_id: hrId, crm_id: null, crm_username: null, display_name: hrId, full_name: hrId,
+    job_title: "District Sales Manager", line, manager_hr_id: null, position_title: null,
+    region: null, area: null, employment_status: "active", hire_date: "2025-01-01", last_working_date: null,
+    ...extra,
+  };
+}
+
+function named(managerHrId: string, line: string, periods: string[]): SalesRecordInput[] {
+  return periods.map((period) => ({ managerHrId, employeeHrId: null, employeeLookupKey: null, employeeName: null, line, period }) as unknown as SalesRecordInput);
+}
+
+// THE SALES LINKAGE BAR JUDGES A MANAGER BY HIS OWN MONTHS (owner, 18 Dec 2026, "Fix the linkage bar").
+// Against today's staff list, every district manager who resigned after his months read "not linked":
+// on production all five of the bar's misses were exactly that. Each case below is a real shape.
+function testManagerLinkageByMonth() {
+  const people = [
+    // Left on the last day of November, named July to November: every month is his.
+    person("B-117", "CNS", { employment_status: "resigned", last_working_date: "2026-11-30" }),
+    // Left on 23 November and named for November: the closing would have credited a month he did not finish.
+    person("B-76", "Anti Infective", { employment_status: "resigned", last_working_date: "2026-11-23" }),
+    // Hired 1 November, named from July: today's holder inherits the seat's history (arm 1), by design.
+    person("AI-0030", "Anti Infective", { hire_date: "2026-11-01" }),
+    // A district manager of another line.
+    person("PD-9001", "Pedia"),
+    // A rep, not a district manager.
+    person("CN-0013", "CNS", { job_title: "Medical Representative" }),
+    // A national sales manager is not counted at all, as in summarizeSalesLinkage.
+    person("NSM-1", "CNS", { job_title: "National Sales Manager" }),
+  ];
+  const records = [
+    ...named("B-117", "CNS", ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]),
+    ...named("b-76", "Anti Infective", ["2026-10", "2026-11"]),
+    ...named("AI-0030", "Anti Infective", ["2026-07", "2026-11"]),
+    ...named("PD-9001", "CNS", ["2026-10"]),
+    ...named("CN-0013", "CNS", ["2026-10"]),
+    ...named("NSM-1", "CNS", ["2026-10"]),
+    ...named("ZZ-404", "CNS", ["2026-10"]),
+  ];
+  assert.deepEqual(
+    managerLinkageByMonth(records, people),
+    { linked: 2, total: 6, notLinked: ["B-76", "CN-0013", "PD-9001", "ZZ-404"] },
+  );
+
+  // The same leaver named only for the months he finished is linked.
+  assert.equal(managerLinkageByMonth(named("B-76", "Anti Infective", ["2026-07", "2026-10"]), people).linked, 1);
+  // A last working day still ahead counts as still here.
+  const leaving = [person("B-9", "CNS", { last_working_date: "2026-12-31" })];
+  assert.equal(managerLinkageByMonth(named("B-9", "CNS", ["2026-07"]), leaving).linked, 1);
+  // Against today's staff list alone (the old reading) the leaver who finished his months would fail.
+  assert.equal(managerLinkageByMonth(named("B-117", "CNS", ["2026-11"]), people.filter((p) => !p.last_working_date)).linked, 0);
+  assert.deepEqual(managerLinkageByMonth([], people), { linked: 0, total: 0, notLinked: [] });
+}
+
 export function runCeoPublishedClosingSalesTests() {
   assert.equal(noUnitKeyOnTheType, true);
+  testManagerLinkageByMonth();
 
   // Published: Jul–Oct on all three lines; November on CNS only (and it is the running month);
   // Head Office keyed too, as a hostile publication row would be.
