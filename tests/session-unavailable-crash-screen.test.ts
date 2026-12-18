@@ -35,6 +35,8 @@ export async function runSessionUnavailableCrashScreenTests() {
 
   // 2. Next.js keeps a digest the thrown error already has, and returns it as what the browser gets.
   //    Read from the installed Next, so an upgrade that starts re-hashing it fails here, not in production.
+  //    From next 16.5.1 the handler calls workUnitAsyncStorage.exit() on every error, which needs the real
+  //    AsyncLocalStorage that tests/register-alias-loader.mjs puts on globalThis, as Next's own server does.
   const require = createRequire(import.meta.url);
   const { createReactServerErrorHandler } = require("next/dist/server/app-render/create-error-handler.js") as {
     createReactServerErrorHandler: (
