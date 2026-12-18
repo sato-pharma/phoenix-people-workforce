@@ -211,7 +211,8 @@ async function loadPhoenixCrmManagerDayDetail(viewer: PhoenixCrmViewer, day: Man
     territorySeatIds: reads,
   };
   // 🔴 EACH KIND OF VISIT IS READ ON ITS OWN (owner, 18 Dec 2026: "make the manager-day page survive a slow database
-  // reply"): one that times out is named on the page (`visitsUnread`) instead of taking the whole day down with it.
+  // reply"): a read that times out is tried once more ("retry a read that times out once"), and one that still fails is
+  // named on the page (`visitsUnread`) instead of taking the whole day down with it.
   const visitsRead = settleManagerDayVisits(
     [
       { label: "the manager's own visits", read: () => loadManagerOwnVisitDetails(visitInput) },
