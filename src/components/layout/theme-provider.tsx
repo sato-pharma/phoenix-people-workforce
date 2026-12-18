@@ -30,9 +30,12 @@ function saveTheme(theme: Theme) {
   }
 }
 
+// Light is written as "only light", never "light": an inline color-scheme beats the stylesheet's,
+// and without `only` a phone's dark mode (Chrome's "apply dark theme to sites", Samsung Internet)
+// is free to invert the whole app. Pinned by tests/forced-dark-opt-out.test.ts.
 function applyTheme(theme: Theme) {
   document.documentElement.classList.toggle("dark", theme === "dark");
-  document.documentElement.style.colorScheme = theme;
+  document.documentElement.style.colorScheme = theme === "dark" ? "dark" : "only light";
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {

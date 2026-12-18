@@ -3046,6 +3046,7 @@ import { runMobilePushLinkTests } from "./mobile-push-link.test.ts";
 import { runMobileModuleDirectoryTests } from "./mobile-module-directory.test.ts";
 import { runNativeTokenBridgeTests } from "./native-token-bridge.test.ts";
 import { runNativeWebHandoffTests } from "./native-web-handoff.test.ts";
+import { runForcedDarkOptOutTests } from "./forced-dark-opt-out.test.ts";
 import { runMobileVersionNamesTests } from "./mobile-version-names.test.ts";
 import { runMobileCrmVoiceCommentTests } from "./mobile-crm-voice-comment.test.ts";
 import { runMobileCrmVisitPharmacyFeedbackTests } from "./mobile-crm-visit-pharmacy-feedback.test.ts";
@@ -13828,6 +13829,7 @@ await runTest("PostgREST keeps no prepared statements: saved plans on 29 pooled 
 await runTest("every tab stays on a 375px screen (15 Dec 2026): the Source Normalizer's three tabs stack, and the My Profile, personal workspace and Resignations strips wrap — never a sideways scroll, a cut name or smaller type", runTabRowsFitThePhoneTests);
 await runTest("the Phoenix record look for reports (16 Dec 2026): no cover page, square flat edges, readable small type, no borrowed name or claim, a missing month prints a dash and never 0, names escaped, and an over-tall block is refused by name", runPhoenixRecordTests);
 await runTest("the monthly closing film (16 Dec 2026): only a published month at its published figure, months compared only while they still read what was published, a region with no target says so, names escaped, nothing loaded from outside", runClosingFilmTests);
+await runTest("a phone in dark mode never repaints the app (18 Dec 2026): the root viewport, :root and ThemeProvider all say color-scheme only light, so Chrome's and Samsung Internet's dark mode cannot invert it, and nothing writes plain light, which lets them back in", runForcedDarkOptOutTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);
