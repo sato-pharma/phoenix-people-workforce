@@ -2,6 +2,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "../src/styles/shadcn-tailwind.css";
+/* The employee portal's dark theme (18 Dec 2026). GENERATED — scripts/generate-portal-dark-palette.mjs. After
+   tailwindcss, so its @layer utilities rules come after the classes they shadow. */
+@import "../src/styles/portal-dark.css";
 @config "../tailwind.config.ts";
 
 @custom-variant dark (&:where(.dark, .dark *));

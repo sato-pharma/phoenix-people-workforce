@@ -246,7 +246,9 @@ export function RepHonourStrip({ standing }: { standing: RepRankStanding | null 
     //     is one hierarchy, so the FIGURES are now the only heavy thing on the plate, the divider is
     //     a short centred rule rather than a full-height one crossing the grid, and the share
     //     control is a bare glyph that only draws its box on hover.
-    <section className="@container relative isolate overflow-hidden border border-[#dde4e8] bg-white">
+    //   · phx-light-island: HIS footer design stays exactly as he sent it in the portal's dark theme
+    //     too (src/styles/portal-dark.css skips it and gives it the light palette back).
+    <section className="phx-light-island @container relative isolate overflow-hidden border border-[#dde4e8] bg-white">
       {/* 🔒 HIS FOOTER, 2026-10-03. He sent a finished Sato × Phoenix photo frame and said "check this
           design", then "build the rank strip in this footer's style". Everything below is that footer,
           MEASURED off the image (2000×1659) rather than eyeballed:
