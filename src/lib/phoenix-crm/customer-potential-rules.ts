@@ -247,6 +247,12 @@ export function searchBox(clinics: ReadonlyArray<GeoPointLike>, radiusMeters = P
 
 export type PharmacySourceKind = "crm_pharmacy" | "marketing_pharmacy" | "direct_order" | "linked" | "distributor_address";
 
+/**
+ * A sheet shop's codes as its link keeps them: Ibn Sina's and Pharma Overseas', and for the CNS line alone every other
+ * distributor's, one "<book>:<code>[/<code>]" per book (owner, 18 Dec 2026: "any distributor. CNS only.").
+ */
+export type SheetShopCodes = { pharmaOverseas: string | null; ibnSina: string | null; others?: readonly string[] };
+
 /** One pharmacy with a known location, from any of the three places Phoenix keeps them. */
 export type PharmacySighting = {
   kind: PharmacySourceKind;
@@ -275,7 +281,7 @@ export type PharmacySighting = {
   /** A shop of a distributor's sheet that another customer is already linked to under its `linkKey`. */
   linkedElsewhere?: boolean;
   /** Its codes, when it comes from a distributor's sheet: they go on the link with it, and are never said before. */
-  codes?: { pharmaOverseas: string | null; ibnSina: string | null };
+  codes?: SheetShopCodes;
   /** Its address as the sheet writes it, so the rep can tell which shop is meant. */
   address?: string;
   /** A nursery, which Direct Orders and Marketing keep beside the pharmacies: never recommended (owner, 15 Dec 2026: "Pharmacies only"). */

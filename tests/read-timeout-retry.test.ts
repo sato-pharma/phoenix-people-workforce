@@ -114,7 +114,8 @@ export async function runReadTimeoutRetryTests(): Promise<void> {
 
   // ---- the wiring: the list reads its sheet shops through the retrying reader --------------------------------------
   const potential = source("src/lib/phoenix-crm/server/customer-potential.ts");
-  assert.match(potential, /Promise\.all\(\[\s*readSheetShopSightingsInBox\(box\),/, "loadPharmacySightings reads the sheet shops through the retrying reader");
+  // The CNS line passes its own sightings step (owner, 18 Dec 2026: "any distributor. CNS only."), so the call may carry arguments.
+  assert.match(potential, /Promise\.all\(\[\s*(?:\/\/[^\n]*\n\s*)*readSheetShopSightingsInBox\(box[,)]/, "loadPharmacySightings reads the sheet shops through the retrying reader");
   assert.match(potential, /retryReadOnceOnTimeout\(\(\) => read\(box\)\.then\(toSightings\)\)/, "the reader retries the whole chain");
   const managerDay = source("src/lib/phoenix-crm/manager-visit-detail.ts");
   assert.match(managerDay, /retryReadOnceOnTimeout\(entry\.read\)/, "Manager Day uses the same shared retry");

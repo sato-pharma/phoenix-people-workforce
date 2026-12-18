@@ -15,13 +15,15 @@
 
 import { googlePharmacyIdSearch, googlePharmacySuggestions, googlePlaceListing, googlePlaceLocation, type GooglePointAnswer } from "@/lib/google-maps/server";
 import { logError } from "@/lib/observability/log";
-import { pharmacyCodeKey, type PharmacyCodeDistributor } from "@/lib/phoenix-crm/pharmacy-details-rules";
+import { pharmacyCodeKey } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { todayInCairo } from "@/lib/date-only";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { SheetPharmacy } from "@/lib/venues/distributor-address-pin";
 import { codesPlacedByAPerson } from "@/lib/venues/pharmacy-location-on-file";
 import {
   FREE_LOOKUPS_A_MONTH,
+  isEveryLinesBook,
+  isShopBook,
   SHOP_POINT_MAX_DAYS,
   SHOP_POINT_REFRESH_DAYS,
   SHOP_SEARCH_KM,
@@ -36,6 +38,7 @@ import {
   type FreeLookupKind,
   type ShopListingAnswer,
   type ShopLocationDecision,
+  type ShopBook,
   type ShopLocationVerdict,
   type ShopSuggestion,
 } from "@/lib/venues/distributor-shop-location";
@@ -68,7 +71,7 @@ export const googleShopLookups: ShopLookups = {
   suggestions: (sheet) => googlePharmacySuggestions(shopBareName(sheet), brickPoint(sheet), SHOP_SEARCH_KM),
 };
 
-type Shop = { book: PharmacyCodeDistributor; codeKey: string; sheet: SheetPharmacy; turn: number };
+type Shop = { book: ShopBook; codeKey: string; sheet: SheetPharmacy; turn: number };
 type SearchedPlace = { placeId: string; shops: Shop[] };
 /** How much one run may do. `parallel` questions at a time; nothing new is started after `timeBudgetMs`. */
 type RunOptions = { limit: number; lookups?: ShopLookups; now?: Date; parallel?: number; timeBudgetMs?: number };
@@ -81,7 +84,7 @@ export function buyingMonths(now: Date = new Date()): string[] {
 
 function shopOfRow(row: Row): Shop {
   return {
-    book: String(row.book) as PharmacyCodeDistributor,
+    book: String(row.book) as ShopBook,
     codeKey: String(row.code_key),
     sheet: searchedFromItsTown({
       address: String(row.address),
@@ -141,7 +144,7 @@ export async function searchDistributorShops(options: RunOptions): Promise<{ fai
   const now = options.now ?? new Date();
   const lookups = options.lookups ?? googleShopLookups;
   const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase.rpc("phx_distributor_shops_to_search", { p_limit: options.limit, p_periods: buyingMonths(now) });
+  const { data, error } = await supabase.rpc("phx_distributor_shops_to_search", { p_limit: options.limit, p_other_books: true, p_periods: buyingMonths(now) });
   if (error) throw error;
   const result = { found: 0, searched: 0, settledByTheSheet: 0 };
   const run = await eachOne(((data ?? []) as Row[]).map(shopOfRow), options, async (shop) => {
@@ -303,11 +306,14 @@ async function placesAPersonPlaced(placeIds: readonly string[]): Promise<Set<str
   try {
     const { data, error } = await getSupabaseAdmin().from(TABLE).select("book, customer_code, google_place_id").eq("verdict", "located").in("google_place_id", [...placeIds]);
     if (error) throw error;
-    const rows = ((data ?? []) as Row[]).map((row) => ({ code: { distributor: String(row.book) as PharmacyCodeDistributor, key: pharmacyCodeKey(String(row.customer_code)) }, placeId: String(row.google_place_id) }));
-    const placed = await codesPlacedByAPerson(rows.map((row) => row.code));
+    const rows = ((data ?? []) as Row[]).map((row) => ({ book: String(row.book), key: pharmacyCodeKey(String(row.customer_code)), placeId: String(row.google_place_id) }));
+    // A person types only an Ibn Sina or Pharma Overseas code: a shop of another book is never one he placed.
+    const typed = rows.flatMap((row) => (isShopBook(row.book) && isEveryLinesBook(row.book) ? [{ distributor: row.book, key: row.key }] : []));
+    const placed = await codesPlacedByAPerson(typed);
     for (const placeId of placeIds) {
       const shops = rows.filter((row) => row.placeId === placeId);
-      if (shops.length > 0 && shops.every((row) => placed.has(row.code))) handedOver.add(placeId);
+      const byAPerson = (row: (typeof rows)[number]) => isShopBook(row.book) && isEveryLinesBook(row.book) && placed.has({ distributor: row.book, key: row.key });
+      if (shops.length > 0 && shops.every(byAPerson)) handedOver.add(placeId);
     }
   } catch (error) {
     logError("Which distributor shops a person placed could not be read", { error, labels: { event: "distributor_shop_location_placed_read_failed" } });
@@ -368,10 +374,10 @@ export async function refreshDistributorShopLocations(options: { limit: number; 
   return result;
 }
 
-/** One located row of a distributor's book. The same shop may stand in both books, under one place id. */
+/** One located row of a distributor's book. The same shop may stand in several books, under one place id. */
 export type LocatedShop = {
   address: string;
-  book: PharmacyCodeDistributor;
+  book: ShopBook;
   code: string;
   latitude: number;
   longitude: number;
@@ -395,7 +401,7 @@ export async function readDistributorShopsInBox(box: { minLat: number; maxLat: n
   if (error) throw error;
   return ((data ?? []) as Row[]).map((row) => ({
     address: String(row.sheet_address),
-    book: String(row.book) as PharmacyCodeDistributor,
+    book: String(row.book) as ShopBook,
     code: pharmacyCodeKey(String(row.customer_code)).toUpperCase(),
     latitude: Number(row.latitude),
     longitude: Number(row.longitude),

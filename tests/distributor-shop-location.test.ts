@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import { PHARMACY_LINK_RADIUS_METERS, recommendPharmacies, type PharmacySighting } from "../src/lib/phoenix-crm/customer-potential-rules.ts";
 import type { OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
 import type { PhoenixCrmViewer } from "../src/lib/phoenix-crm/server/access.ts";
-import { linkCustomerPharmacies, loadPharmacySightings, sheetShopSightings } from "../src/lib/phoenix-crm/server/customer-potential.ts";
-import type { SheetPharmacy } from "../src/lib/venues/distributor-address-pin.ts";
+import { otherBookPairs } from "../src/lib/phoenix-crm/potential-sales-rules.ts";
+import { linkCustomerPharmacies, loadPharmacySightings, sheetShopSightings, sheetSourceText } from "../src/lib/phoenix-crm/server/customer-potential.ts";
+import { sheetRowCanBePinned, type SheetPharmacy } from "../src/lib/venues/distributor-address-pin.ts";
 import {
   bookOf,
+  linksAnyDistributor,
+  SHOP_BOOK_CODES,
+  shopBookOf,
   checkTurn,
   FREE_LOOKUPS_A_MONTH,
   shopBareName,
@@ -505,6 +510,82 @@ async function theRepLinksAShopOfTheSheet() {
   });
 }
 
+/** Owner, 18 Dec 2026: "in CNS line only line CNS, any distributor pharmacy can be linked … CNS only", then "no el qema no". */
+async function theCnsLineIsOfferedEveryDistributor() {
+  const migration = readFileSync(new URL("../supabase/migrations/20261218152443_distributor_shop_books_for_cns.sql", import.meta.url), "utf8");
+  const cases = Object.fromEntries(
+    [...migration.matchAll(/when m\.distributor_code in \(([^)]*)\) then '([a-z_]+)'/g)].map((match) => [match[2], match[1].split(",").map((code) => code.trim().replace(/'/g, ""))]),
+  );
+  assert.deepEqual(cases, SHOP_BOOK_CODES, "🔴 the queue's books and the code's are one list");
+  const checks = [...migration.matchAll(/check \(book in \(([^)]*)\)\)/g)];
+  assert.equal(checks.length, 2);
+  for (const check of checks) {
+    assert.deepEqual(check[1].split(",").map((book) => book.trim().replace(/'/g, "")).sort(), Object.keys(SHOP_BOOK_CODES).sort(), "both tables take every book");
+  }
+  const everyCode = Object.values(SHOP_BOOK_CODES).flat();
+  assert.ok(!everyCode.includes("QM") && !everyCode.includes("EP-PHS"), "🔴 never El Qema, never EPDA-Pharmacies");
+  assert.deepEqual([shopBookOf("rm-t"), shopBookOf("QM"), shopBookOf("EP-PHS"), shopBookOf("IS-S")], ["ramco", null, null, "ibn_sina"]);
+  assert.deepEqual(["CNS", "cns", "pedia", "anti_infective", null].map(linksAnyDistributor), [true, true, false, false, false], "🔴 CNS alone");
+
+  // 18 Dec 2026, 15:37 Cairo: the gate of Ibn Sina and Pharma Overseas codes alone settled 60 queued Ramco, EGD, Sofico
+  // and EPDA shops "not one shop" before Google was asked anything.
+  for (const code of ["RM", "RM-T", "SF", "EG-BR", "EP-BK", "MC", "EZB"]) assert.equal(verdictFromTheSheet(sheet({ distributorCode: code })), null, `🔴 a ${code} pharmacy is asked about`);
+  for (const code of ["QM", "EP-PHS"]) assert.equal(verdictFromTheSheet(sheet({ distributorCode: code })), "not_one_shop", `never ${code}`);
+  assert.equal(sheetRowCanBePinned(sheet({ distributorCode: "RM" })), false, "Direct Orders and Marketing still pin Ibn Sina and Pharma Overseas rows alone");
+  const queue = database([shopRow("4455", { book: "ramco", distributor_code: "RM" })]);
+  const asks: unknown[] = [];
+  const toSearch = queue.rpc!.phx_distributor_shops_to_search;
+  queue.rpc!.phx_distributor_shops_to_search = (args, world) => (asks.push(args.p_other_books), toSearch(args, world));
+  const searched = google();
+  await withPostgrestStandIn(queue, async () => {
+    assert.deepEqual(await searchDistributorShops({ limit: 5, lookups: searched.lookups, now: NOW }), { failed: 0, found: 1, searched: 1, settledByTheSheet: 0 });
+  });
+  assert.deepEqual([asks, searched.asked.search.length, queue.tables[TABLE].length], [[true], 1, 0], "🔴 the run asks the queue for every book, and a Ramco shop is searched, not settled");
+
+  await withPostgrestStandIn({ tables: {} }, async () => {
+    const [both, alone] = await sheetShopSightings([shop("ramco", "4455", 400, { placeId: "g1" }), shop("ibn_sina", "12345", 400, { placeId: "g1" }), shop("sofico", "7788", 600)]);
+    assert.equal(both.linkKey, "manual:ibn_sina:12345", "🔴 a shop every line is offered keeps its Ibn Sina key whichever line links it");
+    assert.deepEqual(both.codes, { ibnSina: "12345", pharmaOverseas: null, others: ["ramco:4455"] });
+    assert.deepEqual([alone.linkKey, alone.codes], ["manual:sofico:7788", { ibnSina: null, pharmaOverseas: null, others: ["sofico:7788"] }]);
+    assert.equal(alone.validated, true, "a shop of another book is offered as the two books' are");
+  });
+  assert.equal(sheetSourceText({ ibnSina: "12345", pharmaOverseas: null, others: ["ramco:4455", "sofico:7788"] }), "On the Ibn Sina, Ramco and Sofico lists");
+  assert.equal(sheetSourceText({ ibnSina: null, pharmaOverseas: null, others: ["mec:9", "qm:1"] }), "On the MEC list", "an entry of no known book says nothing");
+
+  const fresh = { located_at: new Date().toISOString() };
+  const world: StandIn = {
+    tables: {
+      [LINKS]: [],
+      [TABLE]: [located("12345", 400, { ...fresh, google_place_id: "g1" }), located("4455", 600, { ...fresh, book: "ramco", distributor_code: "RM", google_place_id: "g2", sheet_name: "ص الشفاء" })],
+      phoenix_crm_customers: customers(),
+      phoenix_crm_places: clinics(),
+    },
+  };
+  await withPostgrestStandIn(world, async (seen) => {
+    assert.deepEqual((await loadPharmacySightings(CLINICS)).map((sighting) => sighting.linkKey), ["manual:ibn_sina:12345"], "🔴 any other line reads Ibn Sina and Pharma Overseas only");
+    const cns = recommendPharmacies(await loadPharmacySightings(CLINICS, undefined, { anyDistributor: true }), CLINICS);
+    assert.deepEqual(cns.map((candidate) => candidate.linkKey), ["manual:ibn_sina:12345", "manual:ramco:4455"]);
+    await linkCustomerPharmacies(theRep(), { customerId: CUSTOMER, picks: [cns[1].key], seatId: SEAT, test: "0" });
+    const row = writtenRow(writesTo(seen, LINKS)[0]);
+    assert.deepEqual([row.pharmacy_key, row.ibn_sina_code, row.pharma_overseas_code, row.other_distributor_codes], ["manual:ramco:4455", null, null, ["ramco:4455"]], "🔴 the link keeps the Ramco code, so its sales are read");
+  });
+  const pedia = (): PhoenixCrmViewer => {
+    const viewer = theRep();
+    const seat = { ...viewer.ownTerritories[0], lineCode: "pedia" } as OrgSeat;
+    return { ...viewer, org: { seats: new Map([[SEAT, seat]]) }, ownTerritories: [seat] } as unknown as PhoenixCrmViewer;
+  };
+  world.tables[LINKS] = [];
+  await withPostgrestStandIn(world, async (seen) => {
+    const key = recommendPharmacies(await loadPharmacySightings(CLINICS, undefined, { anyDistributor: true }), CLINICS)[1].key;
+    await assert.rejects(linkCustomerPharmacies(pedia(), { customerId: CUSTOMER, picks: [key], seatId: SEAT, test: "0" }), /no longer offered/, "🔴 another line cannot link it from an older screen");
+    assert.equal(writesTo(seen, LINKS).length, 0);
+  });
+
+  const pairs = otherBookPairs(["ramco:4455/0066", "ibn_sina:1234", "qm:999", "egd:12a"]).map((pair) => pair.distributorCode + "|" + pair.codeKey);
+  assert.deepEqual(pairs, ["RM|4455", "RM-T|4455", "RM|66", "RM-T|66", "EG|12a", "EG-HOS|12a", "EG-BR|12a"], "🔴 every channel of the book; Ibn Sina has its own column, El Qema is no book");
+  assert.deepEqual([otherBookPairs(null), otherBookPairs("ramco:1")], [[], []]);
+}
+
 export async function runDistributorShopLocationTests(): Promise<void> {
   theRule();
   theWordsAskedAreTheMeasuredOnes();
@@ -519,5 +600,6 @@ export async function runDistributorShopLocationTests(): Promise<void> {
   oneShopIsOneName();
   await aPlaceAPersonRecordedWins();
   await theRepLinksAShopOfTheSheet();
+  await theCnsLineIsOfferedEveryDistributor();
   console.log("distributor-shop-location: PASS");
 }
