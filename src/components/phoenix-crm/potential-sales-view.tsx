@@ -11,9 +11,11 @@
  *
  * The choice lives in the address and the server sends one page of customers, so Back and a shared link both work.
  * Desktop: a fixed table per customer that fits the panel. Phone: the same rows as cards, three months a row.
+ *
+ * Two views (owner, 17 Dec 2026): customer by customer, and brick by brick — the navigator further down.
  */
 
-import { useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { Fragment, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 import { countText, percentText, plural } from "@/components/phoenix-crm/format";
@@ -25,6 +27,11 @@ import {
   monthName,
   potentialSalesQueryString,
   shortMonthName,
+  type BrickCustomer,
+  type BrickGroup,
+  type BrickPharmacy,
+  type BrickProduct,
+  type BrickStanding,
   type ContributionMonth,
   type PharmacyMonth,
   type PotentialSalesCustomer,
@@ -32,6 +39,7 @@ import {
   type PotentialSalesQuery,
   type ProductMonth,
 } from "@/lib/phoenix-crm/potential-sales-rules";
+import { TableRowDetail, rowDetailToggleProps } from "@/components/ui/table-row-detail";
 import { cn } from "@/lib/utils";
 
 const EVERY = "";
@@ -303,6 +311,450 @@ function SummaryBlock({ page }: { page: PotentialSalesPage }) {
   );
 }
 
+// ── Brick by brick (owner, 17 Dec 2026) ────────────────────────────────────────────────────────
+//
+// A navigator, as he drew it from the EQMS Document Navigator: the area and its bricks down the left, and the brick he
+// opens on the right — its products against their target, the customers that bring sales and the ones to work on, and the
+// pharmacies that bought and the ones that did not. Every brick in the list carries one mark (his pick, "Navigator +
+// marks"): emerald every product at its target, orange some, rose none, slate not closed yet. One month at a time.
+// Phone: the list first; a brick opens on its own with Back to the list.
+
+const STANDING_MARK: Record<BrickStanding, string> = {
+  "at-target": "bg-emerald-500",
+  part: "bg-orange-500",
+  below: "bg-rose-500",
+  "not-closed": "bg-slate-300",
+};
+
+function standingText(brick: BrickGroup): string {
+  if (brick.standing === "not-closed") return "Not closed yet";
+  if (brick.standing === "at-target") return brick.products.length === 1 ? "At its target" : "Every product at its target";
+  if (brick.standing === "below") return "No product at its target";
+  return `${countText(brick.productsAtTarget)} of ${plural(brick.products.length, "product", "products")} at target`;
+}
+
+function Mark({ standing }: { standing: BrickStanding }) {
+  return <span aria-hidden className={cn("inline-block h-2.5 w-2.5 shrink-0", STANDING_MARK[standing])} />;
+}
+
+/** A name as written — Arabic reads right to left inside a line that stays left-aligned. */
+function Name({ children }: { children: string }) {
+  return <bdi>{children}</bdi>;
+}
+
+function BrickList({ bricks, onOpen, open }: { bricks: ReadonlyArray<BrickGroup>; onOpen: (key: string) => void; open: string | null }) {
+  const areas: Array<{ area: string; bricks: BrickGroup[] }> = [];
+  for (const brick of [...bricks].sort((left, right) => left.areaName.localeCompare(right.areaName))) {
+    const area = `${brick.areaName}${brick.repName ? ` · ${brick.repName}` : ""}`;
+    const at = areas.find((entry) => entry.area === area);
+    if (at) at.bricks.push(brick);
+    else areas.push({ area, bricks: [brick] });
+  }
+  const top = Math.max(0, ...bricks.map((brick) => brick.share ?? 0));
+  return (
+    <nav aria-label="Bricks" className="min-w-0 border border-slate-200 bg-white">
+      {areas.map((entry) => (
+        <div className="min-w-0" key={entry.area}>
+          <p className="flex min-w-0 items-center justify-between gap-2 bg-slate-900 px-3 py-2 text-phx-sm font-black uppercase tracking-[0.12em] text-white">
+            <span className="min-w-0 break-words">{entry.area}</span>
+            <span className="shrink-0 tabular-nums text-slate-400">{countText(entry.bricks.length)}</span>
+          </p>
+          <ul className="divide-y divide-slate-100">
+            {entry.bricks.map((brick) => {
+              const selected = brick.key === open;
+              return (
+                <li key={brick.key}>
+                  <button
+                    aria-current={selected ? "true" : undefined}
+                    className={cn("grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 border-l-[3px] px-3 py-2.5 text-left transition-colors", selected ? "border-l-orange-500 bg-orange-50" : "border-l-transparent hover:bg-slate-50")}
+                    onClick={() => onOpen(brick.key)}
+                    type="button"
+                  >
+                    <Mark standing={brick.standing} />
+                    <span className="min-w-0">
+                      <span className={cn("block break-words text-sm font-black", selected ? "text-orange-900" : "text-slate-900")}>
+                        <Name>{brick.brickName}</Name>
+                      </span>
+                      <span className="block break-words text-xs font-semibold text-slate-500">{standingText(brick)}</span>
+                    </span>
+                    <span className="shrink-0 text-right text-sm font-black tabular-nums text-slate-950">{percentText(brick.share)}</span>
+                    <span aria-hidden className="col-start-2 col-end-4 mt-1.5 block h-0.5 bg-slate-100">
+                      <span className={cn("block h-0.5", selected ? "bg-orange-500" : "bg-slate-400")} style={{ width: `${top > 0 ? ((brick.share ?? 0) / top) * 100 : 0}%` }} />
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+      <div className="grid gap-1.5 border-t border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-600">
+        {(
+          [
+            ["at-target", "Every product at its target"],
+            ["part", "Some products at their target"],
+            ["below", "No product at its target"],
+          ] as const
+        ).map(([standing, text]) => (
+          <span className="flex items-center gap-2" key={standing}>
+            <Mark standing={standing} />
+            {text}
+          </span>
+        ))}
+        <span className="mt-0.5 text-slate-500">The figure is the brick&apos;s share of the month&apos;s sales.</span>
+      </div>
+    </nav>
+  );
+}
+
+/** A product inside a row: name and percent on one line, the boxes against the target, a thin meter. */
+function ProductLine({ product }: { product: BrickProduct }) {
+  return (
+    <span className="block min-w-0">
+      <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">
+        <span className="break-words text-sm font-black text-slate-900">{product.family}</span>
+        <span className={cn("text-sm font-black tabular-nums", percentTone(product.percent))}>{percentText(product.percent)}</span>
+      </span>
+      <span className="block text-xs font-semibold tabular-nums text-slate-500">{`${boxesText(product.boxes)} of ${plural(product.target, "box", "boxes")}`}</span>
+      <Meter percent={product.percent} />
+    </span>
+  );
+}
+
+/** The brick's own product: a tile with the percent large. */
+function ProductTile({ product }: { product: BrickProduct }) {
+  const at = (product.percent ?? 0) >= 100;
+  return (
+    <div className={cn("min-w-0 border-t-2 bg-white px-3 pb-2.5 pt-2", at ? "border-t-emerald-500" : "border-t-slate-900")}>
+      <p className="break-words text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">{product.family}</p>
+      <p className={cn("mt-1 text-2xl font-black leading-none tabular-nums", percentTone(product.percent))}>{percentText(product.percent)}</p>
+      <p className="mt-1 text-xs font-semibold tabular-nums text-slate-500">{`${boxesText(product.boxes)} of ${plural(product.target, "box", "boxes")}`}</p>
+      <Meter percent={product.percent} />
+    </div>
+  );
+}
+
+function SectionHead({ count, note, title, tone }: { count: number; note?: string; title: string; tone: "good" | "work" | "plain" }) {
+  return (
+    <div className={cn("flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-y px-4 py-2", tone === "good" ? "border-emerald-200 bg-emerald-50" : tone === "work" ? "border-rose-200 bg-rose-50" : "border-slate-200 bg-slate-50")}>
+      <p className={cn("text-phx-sm font-black uppercase tracking-[0.12em]", tone === "good" ? "text-emerald-800" : tone === "work" ? "text-rose-800" : "text-slate-600")}>
+        {title} <span className="tabular-nums">· {countText(count)}</span>
+      </p>
+      {note ? <p className="text-xs font-semibold text-slate-500">{note}</p> : null}
+    </div>
+  );
+}
+
+const BRICK_PHARMACY_TEXT: Record<BrickPharmacy["state"], string> = {
+  bought: "Bought",
+  none: "Did not buy",
+  "no-code": "No code on file",
+  waiting: "Sato code not on it yet",
+};
+
+function boughtText(boxes: Readonly<Record<string, number>>): string {
+  return Object.entries(boxes)
+    .filter(([, count]) => count > 0)
+    .map(([family, count]) => `${boxesText(count)} ${family}`)
+    .join(" · ");
+}
+
+function PharmacyState({ boxes, state }: { boxes: Readonly<Record<string, number>>; state: BrickPharmacy["state"] | null }) {
+  if (state === null) return <NotClosed />;
+  return <span className={cn("block border-l-[3px] px-2 py-1 text-xs font-bold leading-4", PHARMACY_LOOK[state])}>{state === "bought" ? boughtText(boxes) : BRICK_PHARMACY_TEXT[state]}</span>;
+}
+
+function linkedText(customer: BrickCustomer): string {
+  const count = customer.pharmacies.length;
+  if (count === 0) return "No pharmacy linked";
+  const bought = customer.pharmacies.filter((pharmacy) => pharmacy.state === "bought").length;
+  return `${plural(count, "pharmacy", "pharmacies")}${bought > 0 ? ` · ${countText(bought)} bought` : ""}`;
+}
+
+/** Owner, 17 Dec 2026: press the customer's name and the pharmacies linked to it open under it. */
+function LinkedPharmacies({ customer }: { customer: BrickCustomer }) {
+  if (customer.pharmacies.length === 0) return <p className="text-xs font-semibold text-slate-500">No pharmacy is linked to this customer yet.</p>;
+  return (
+    <ul className="grid min-w-0 gap-px bg-slate-200">
+      {customer.pharmacies.map((pharmacy) => (
+        <li className="grid min-w-0 gap-1.5 bg-white px-3 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center sm:gap-3" key={pharmacy.key}>
+          <span className="block min-w-0">
+            <span className="block break-words text-sm font-black text-slate-900">
+              <Name>{pharmacy.name}</Name>
+            </span>
+            {pharmacy.sharedWith > 0 ? <span className="block break-words text-xs font-semibold text-slate-500">{`Shared with ${plural(pharmacy.sharedWith, "other customer", "other customers")} · this customer's share shown`}</span> : null}
+          </span>
+          <PharmacyState boxes={pharmacy.boxes} state={pharmacy.state} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg aria-hidden className={cn("mt-1 h-3 w-3 shrink-0 text-slate-500 transition-transform", open && "rotate-90 text-orange-600")} fill="none" viewBox="0 0 12 12">
+      <path d="M4 2l4 4-4 4" stroke="currentColor" strokeLinecap="square" strokeWidth="2" />
+    </svg>
+  );
+}
+
+function CustomerName({ customer, onToggle, open, panel }: { customer: BrickCustomer; onToggle: () => void; open: boolean; panel: string }) {
+  return (
+    <button {...rowDetailToggleProps(panel, open)} className="group flex w-full min-w-0 items-start gap-2 text-left" onClick={onToggle} type="button">
+      <Chevron open={open} />
+      <span className="block min-w-0">
+        <span className={cn("block break-words text-sm font-black group-hover:text-orange-700", open ? "text-orange-800" : "text-slate-900")}>
+          <Name>{customer.customerName}</Name>
+        </span>
+        <span className="block break-words text-xs font-semibold text-slate-500">{customer.hasCode ? linkedText(customer) : "No pharmacy with a code on file"}</span>
+      </span>
+    </button>
+  );
+}
+
+function CustomerRows({ closed, customers }: { closed: boolean; customers: ReadonlyArray<BrickCustomer> }) {
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
+  const toggle = (id: string) =>
+    setOpened((before) => {
+      const next = new Set(before);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const panelId = (customer: BrickCustomer) => `brick-customer-${customer.customerId}`;
+  const products = (customer: BrickCustomer) =>
+    closed ? (
+      <span className="grid min-w-0 gap-x-4 gap-y-2.5 sm:grid-cols-2">
+        {customer.products.map((product) => (
+          <ProductLine key={product.family} product={product} />
+        ))}
+      </span>
+    ) : (
+      <NotClosed />
+    );
+  return (
+    <>
+      <CrmCardsOnPhone>
+        {customers.map((customer) => {
+          const open = opened.has(customer.customerId);
+          return (
+            <div className={cn("grid min-w-0 gap-2.5 px-4 py-3", open && "bg-orange-50/40")} key={customer.customerId}>
+              <div className="flex min-w-0 items-start justify-between gap-3">
+                <CustomerName customer={customer} onToggle={() => toggle(customer.customerId)} open={open} panel={`${panelId(customer)}-card`} />
+                {closed ? <span className="shrink-0 text-xs font-black tabular-nums text-slate-900">{moneyText(customer.value)}</span> : null}
+              </div>
+              {products(customer)}
+              {open ? (
+                <div className="border-l-2 border-orange-500 pl-2" id={`${panelId(customer)}-card`}>
+                  <LinkedPharmacies customer={customer} />
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+      </CrmCardsOnPhone>
+      <CrmTable columns={["32%", null, "16%"]}>
+        <thead>
+          <tr>
+            <th className={crmThClassName} scope="col">Customer · press for the pharmacies</th>
+            <th className={crmThClassName} scope="col">Target and bought</th>
+            <th className={cn(crmThClassName, "text-right")} scope="col">Value</th>
+          </tr>
+        </thead>
+        <tbody>
+          {customers.map((customer) => {
+            const open = opened.has(customer.customerId);
+            return (
+              <Fragment key={customer.customerId}>
+                <tr>
+                  <th className={cn(crmTdClassName, "text-left font-normal")} scope="row">
+                    <CustomerName customer={customer} onToggle={() => toggle(customer.customerId)} open={open} panel={panelId(customer)} />
+                  </th>
+                  <td className={crmTdClassName}>{products(customer)}</td>
+                  <td className={cn(crmTdClassName, "text-right font-black tabular-nums text-slate-900")}>{closed ? moneyText(customer.value) : ""}</td>
+                </tr>
+                {open ? (
+                  <TableRowDetail colSpan={3} id={panelId(customer)}>
+                    <div className="ml-5 border-l-2 border-orange-500 pl-3">
+                      <LinkedPharmacies customer={customer} />
+                    </div>
+                  </TableRowDetail>
+                ) : null}
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </CrmTable>
+    </>
+  );
+}
+
+function PharmacyRows({ pharmacies }: { pharmacies: ReadonlyArray<BrickPharmacy> }) {
+  const note = (pharmacy: BrickPharmacy) => `Linked to ${plural(pharmacy.customers, "customer", "customers")} of this brick`;
+  return (
+    <>
+      <CrmCardsOnPhone>
+        {pharmacies.map((pharmacy) => (
+          <div className="grid min-w-0 gap-1.5 px-4 py-3" key={pharmacy.key}>
+            <RowHead note={note(pharmacy)} title={<Name>{pharmacy.name}</Name>} />
+            <PharmacyState boxes={pharmacy.boxes} state={pharmacy.state} />
+          </div>
+        ))}
+      </CrmCardsOnPhone>
+      <CrmTable columns={["40%", null]}>
+        <thead>
+          <tr>
+            <th className={crmThClassName} scope="col">Pharmacy</th>
+            <th className={crmThClassName} scope="col">Boxes for these customers</th>
+          </tr>
+        </thead>
+        <tbody>
+          {pharmacies.map((pharmacy) => (
+            <tr className="hover:bg-slate-50/70" key={pharmacy.key}>
+              <th className={cn(crmTdClassName, "text-left font-normal")} scope="row">
+                <RowHead note={note(pharmacy)} title={<Name>{pharmacy.name}</Name>} />
+              </th>
+              <td className={crmTdClassName}>
+                <PharmacyState boxes={pharmacy.boxes} state={pharmacy.state} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </CrmTable>
+    </>
+  );
+}
+
+/** One figure of the brick's strip: a small label over a large number. */
+function Stat({ label, sub, value }: { label: string; sub?: string; value: string }) {
+  return (
+    <div className="min-w-0 bg-white px-4 py-3">
+      <p className="break-words text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">{label}</p>
+      <p className="mt-1 break-words text-xl font-black leading-tight tabular-nums text-slate-950">{value}</p>
+      {sub ? <p className="mt-0.5 break-words text-xs font-semibold text-slate-500">{sub}</p> : null}
+    </div>
+  );
+}
+
+function BrickDetail({ brick, month }: { brick: BrickGroup; month: string }) {
+  const helping = brick.customers.filter((customer) => customer.helping);
+  const toWork = brick.customers.filter((customer) => !customer.helping);
+  const bought = brick.pharmacies.filter((pharmacy) => pharmacy.state === "bought");
+  const notBought = brick.pharmacies.filter((pharmacy) => pharmacy.state === "none");
+  const noCode = brick.pharmacies.filter((pharmacy) => pharmacy.state === "no-code" || pharmacy.state === "waiting");
+  const withCode = bought.length + notBought.length;
+  return (
+    <article className="min-w-0 border border-slate-200 bg-white">
+      <header className="border-t-4 border-slate-900 px-4 pb-3.5 pt-3.5">
+        <p className="break-words text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">{[brick.areaName, brick.repName, monthName(month)].filter(Boolean).join(" · ")}</p>
+        <h3 className="mt-1 break-words text-xl font-black leading-tight text-slate-950">
+          <Name>{brick.brickName}</Name>
+        </h3>
+        <p className="mt-2 flex items-center gap-2 text-sm font-black text-slate-800">
+          <Mark standing={brick.standing} />
+          {standingText(brick)}
+        </p>
+      </header>
+      {brick.closed ? (
+        <>
+          <div className="grid min-w-0 grid-cols-2 gap-px border-y border-slate-200 bg-slate-200 xl:grid-cols-4">
+            <Stat label="Value" sub={`${percentText(brick.share)} of ${brick.repName ?? "the territory"}'s sales`} value={moneyText(brick.value)} />
+            <Stat label="Products at target" value={`${countText(brick.productsAtTarget)} of ${countText(brick.products.length)}`} />
+            <Stat label="Customers bringing sales" value={`${countText(helping.length)} of ${countText(brick.customers.length)}`} />
+            <Stat label="Pharmacies that bought" sub={noCode.length > 0 ? `${countText(noCode.length)} with no code` : undefined} value={`${countText(bought.length)} of ${countText(withCode)}`} />
+          </div>
+          <div className="grid min-w-0 grid-cols-2 gap-px bg-slate-200 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1">
+            {brick.products.map((product) => (
+              <ProductTile key={product.family} product={product} />
+            ))}
+          </div>
+        </>
+      ) : null}
+      {helping.length > 0 ? (
+        <>
+          <SectionHead count={helping.length} note="Press a name to see the pharmacies linked to it" title="Customers bringing sales" tone="good" />
+          <CustomerRows closed={brick.closed} customers={helping} />
+        </>
+      ) : null}
+      {toWork.length > 0 ? (
+        <>
+          <SectionHead count={toWork.length} note={helping.length > 0 ? undefined : "Press a name to see the pharmacies linked to it"} title={brick.closed ? "Customers to work on" : "Customers"} tone={brick.closed ? "work" : "plain"} />
+          <CustomerRows closed={brick.closed} customers={toWork} />
+        </>
+      ) : null}
+      {bought.length > 0 ? (
+        <>
+          <SectionHead count={bought.length} title="Pharmacies that bought" tone="good" />
+          <PharmacyRows pharmacies={bought} />
+        </>
+      ) : null}
+      {notBought.length > 0 ? (
+        <>
+          <SectionHead count={notBought.length} title="Pharmacies that did not buy" tone="work" />
+          <PharmacyRows pharmacies={notBought} />
+        </>
+      ) : null}
+      {noCode.length > 0 ? (
+        <>
+          <SectionHead count={noCode.length} title="Pharmacies with no code on file" tone="plain" />
+          <PharmacyRows pharmacies={noCode} />
+        </>
+      ) : null}
+    </article>
+  );
+}
+
+function BrickNavigator({ bricks, onPick, query }: { bricks: NonNullable<PotentialSalesPage["bricks"]>; onPick: (next: Partial<PotentialSalesQuery>) => void; query: PotentialSalesQuery }) {
+  if (bricks.state === "choose-rep") {
+    return (
+      <PotentialPanel title="Brick by brick">
+        <CrmEmpty message="Bricks are one rep's area. Pick a rep above and that rep's bricks open here." title="Choose a rep" />
+      </PotentialPanel>
+    );
+  }
+  if (bricks.state === "not-closed") {
+    return (
+      <PotentialPanel title="Brick by brick">
+        <CrmEmpty message="No month of these is closed yet for these customers. Pick other months above." title="Not closed yet" />
+      </PotentialPanel>
+    );
+  }
+  const open = bricks.bricks.find((brick) => brick.key === query.brick) ?? null;
+  const shown = open ?? bricks.bricks[0] ?? null;
+  return (
+    <PotentialPanel note={`${plural(bricks.bricks.length, "brick", "bricks")} · ${monthName(bricks.month)}`} title="Brick by brick">
+      <div className="grid min-w-0 gap-3 bg-slate-50 p-3 sm:p-4">
+        {bricks.months.length > 1 ? (
+          <div className="grid min-w-0 gap-1.5">
+            <SmallLabel>Month</SmallLabel>
+            <CrmChoice columns={bricks.months.length >= 4 ? 4 : bricks.months.length === 3 ? 3 : 2} label="Month" onChange={(month) => onPick({ month })} options={bricks.months.map((period) => ({ value: period, label: monthName(period) }))} value={bricks.month} />
+          </div>
+        ) : null}
+        {bricks.bricks.length === 0 ? (
+          <CrmEmpty message={query.find ? `Nothing matches "${query.find}" here.` : "A brick shows here once a customer in it has a potential."} title="No brick here" />
+        ) : (
+          <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
+            <div className={cn("min-w-0", open && "max-lg:hidden")}>
+              <BrickList bricks={bricks.bricks} onOpen={(brick) => onPick({ brick })} open={shown?.key ?? null} />
+            </div>
+            {shown ? (
+              <div className={cn("grid min-w-0 gap-2", !open && "max-lg:hidden")}>
+                <div className="lg:hidden">
+                  <CrmButton onClick={() => onPick({ brick: null })} size="sm">
+                    Back to the bricks
+                  </CrmButton>
+                </div>
+                <BrickDetail brick={shown} month={bricks.month} />
+              </div>
+            ) : null}
+          </div>
+        )}
+      </div>
+    </PotentialPanel>
+  );
+}
+
 export function PotentialSalesView({ page }: { page: PotentialSalesPage }) {
   const { places, query } = page;
   const router = useRouter();
@@ -328,10 +780,23 @@ export function PotentialSalesView({ page }: { page: PotentialSalesPage }) {
     <div className="grid min-w-0 gap-4">
       <PotentialPanel title={page.scopeText}>
         <div className="grid min-w-0 gap-4 px-4 py-4 sm:px-5 lg:grid-cols-2">
+          <div className="grid min-w-0 content-start gap-1.5">
+            <SmallLabel>View</SmallLabel>
+            <CrmChoice
+              columns={2}
+              label="View"
+              onChange={(view) => open({ view: view === "bricks" ? "bricks" : "customers", month: null, brick: null, page: 1 })}
+              options={[
+                { value: "customers", label: "Customer by customer" },
+                { value: "bricks", label: "Brick by brick" },
+              ]}
+              value={query.view}
+            />
+          </div>
           {page.halves.length > 1 ? (
             <div className="grid min-w-0 content-start gap-1.5">
               <SmallLabel>Months</SmallLabel>
-              <CrmChoice columns={2} label="Months" onChange={(half) => open({ half, page: 1 })} options={page.halves.map((half) => ({ value: half, label: halfName(half) }))} value={query.half} />
+              <CrmChoice columns={2} label="Months" onChange={(half) => open({ half, month: null, brick: null, page: 1 })} options={page.halves.map((half) => ({ value: half, label: halfName(half) }))} value={query.half} />
             </div>
           ) : null}
           {lines.length > 1 ? (
@@ -340,7 +805,7 @@ export function PotentialSalesView({ page }: { page: PotentialSalesPage }) {
               <CrmChoice
                 columns={4}
                 label="Line"
-                onChange={(line) => open({ line: line === EVERY ? null : line, team: null, rep: null, page: 1 })}
+                onChange={(line) => open({ line: line === EVERY ? null : line, team: null, rep: null, brick: null, page: 1 })}
                 options={[{ value: EVERY, label: "Every line" }, ...lines.map((name) => ({ value: name, label: name }))]}
                 value={query.line ?? EVERY}
               />
@@ -363,7 +828,7 @@ export function PotentialSalesView({ page }: { page: PotentialSalesPage }) {
           ) : null}
           {teams.length > 1 ? (
             <CrmField htmlFor="potential-sales-team" label="District">
-              <CrmSelect id="potential-sales-team" onChange={(event) => open({ team: event.target.value || null, rep: null, page: 1 })} value={query.team ?? EVERY}>
+              <CrmSelect id="potential-sales-team" onChange={(event) => open({ team: event.target.value || null, rep: null, brick: null, page: 1 })} value={query.team ?? EVERY}>
                 <option value={EVERY}>Every district</option>
                 {teams.map((team) => (
                   <option key={team.teamId} value={team.teamId}>
@@ -375,7 +840,7 @@ export function PotentialSalesView({ page }: { page: PotentialSalesPage }) {
           ) : null}
           {reps.length > 1 ? (
             <CrmField htmlFor="potential-sales-rep" label="Rep">
-              <CrmSelect id="potential-sales-rep" onChange={(event) => open({ rep: event.target.value || null, page: 1 })} value={query.rep ?? EVERY}>
+              <CrmSelect id="potential-sales-rep" onChange={(event) => open({ rep: event.target.value || null, brick: null, page: 1 })} value={query.rep ?? EVERY}>
                 <option value={EVERY}>Every rep</option>
                 {reps.map((rep) => (
                   <option key={rep.seatId} value={rep.seatId}>
@@ -408,6 +873,11 @@ export function PotentialSalesView({ page }: { page: PotentialSalesPage }) {
           </form>
         </div>
       </PotentialPanel>
+      {page.bricks ? (
+        <div aria-busy={loading} className={cn("grid min-w-0 gap-4 transition-opacity", loading && "opacity-50")}>
+          <BrickNavigator bricks={page.bricks} onPick={open} query={query} />
+        </div>
+      ) : (
       <div aria-busy={loading} className={cn("grid min-w-0 gap-4 transition-opacity", loading && "opacity-50")}>
         <SummaryBlock page={page} />
         <PotentialPanel note={page.total > 0 ? `${countText(first)} to ${countText(last)} of ${plural(page.total, "customer", "customers")} · the highest sales of ${monthName(newestClosed(page) ?? query.half.slice(0, 4) + "-07")} first` : undefined} title="Customer by customer">
@@ -435,6 +905,7 @@ export function PotentialSalesView({ page }: { page: PotentialSalesPage }) {
           ) : null}
         </PotentialPanel>
       </div>
+      )}
     </div>
   );
 }

@@ -18,7 +18,9 @@ import { forbiddenError } from "@/lib/http/api-errors";
 import { pharmacyCodeKey } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { chosenTerritories } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import {
+  brickMonths,
   buildPotentialSales,
+  groupByBrick,
   groupShops,
   halfOf,
   halvesUpTo,
@@ -36,6 +38,8 @@ import {
   withOfficeShare,
   type ClosingProductRow,
   type OfficeAreaProduct,
+  type PotentialSalesBricks,
+  type PotentialSalesCustomer,
   type PotentialSalesPage,
   type PotentialSalesQuery,
   type SalesCustomerInput,
@@ -220,6 +224,34 @@ async function readOffice(periodsByLine: ReadonlyMap<string, string[]>): Promise
   return new Map((await Promise.all(reads)).flat());
 }
 
+/**
+ * Each customer's brick, from his validated place — resolved and frozen at capture. A customer with places in two bricks
+ * (three of 914 on 17 Dec 2026) is filed under his first place.
+ */
+async function readBricks(customerIds: ReadonlyArray<string>): Promise<Map<string, { brickId: string | null; brickName: string | null }>> {
+  const rows = await selectByIds<Row>("phoenix_crm_places", "id, customer_id, brick_id, brick_name, created_at", "customer_id", customerIds, (query) => query.eq("status", "active").eq("is_test", false));
+  const first = new Map<string, Row>();
+  for (const row of rows) {
+    const customerId = String(row.customer_id);
+    const held = first.get(customerId);
+    if (!textOrNull(row.brick_name) && !textOrNull(row.brick_id)) continue;
+    if (!held || String(row.created_at ?? "") < String(held.created_at ?? "")) first.set(customerId, row);
+  }
+  return new Map([...first].map(([customerId, row]) => [customerId, { brickId: textOrNull(row.brick_id), brickName: textOrNull(row.brick_name) }]));
+}
+
+/**
+ * The brick view. One rep's area at a time — a rep's own, or the rep a manager picked — because a brick is somebody's
+ * patch; a wider choice is asked to pick a rep first.
+ */
+function bricksOf(listed: ReadonlyArray<PotentialSalesCustomer>, asked: PotentialSalesQuery, ownOrOneRep: boolean, seatSales: Map<string, { value: number; areas: Set<string> }>): PotentialSalesBricks {
+  if (!ownOrOneRep) return { state: "choose-rep" };
+  const months = brickMonths(listed);
+  if (months.length === 0) return { state: "not-closed" };
+  const month = asked.month && months.includes(asked.month) ? asked.month : months[months.length - 1];
+  return { state: "shown", month, months, bricks: groupByBrick(listed, month, seatSales) };
+}
+
 async function readFamilies(): Promise<Map<string, string>> {
   const rows = await fetchAllRowsKeyset<Row>(() => getSupabaseAdmin().from("source_of_sales_products").select("product_code, family"), {
     cursorColumn: "product_code",
@@ -308,6 +340,11 @@ export async function loadPotentialSales(viewer: PhoenixCrmViewer, asked: Potent
     wanted.add(customer.customerId);
   }
 
+  if (asked.view === "bricks") {
+    const bricks = await readBricks([...wanted]);
+    for (const customerId of wanted) Object.assign(byId.get(customerId) as SalesCustomerInput, bricks.get(customerId) ?? { brickId: null, brickName: null });
+  }
+
   // Only the shops of the wanted customers are read from the closing; the split still sees every customer on them.
   const links = await linksWithCodes(company.links.filter((row) => active.has(String(row.customer_id))));
   const { shopOf, shops } = groupShops(links);
@@ -353,6 +390,7 @@ export async function loadPotentialSales(viewer: PhoenixCrmViewer, asked: Potent
     ...rest,
     withoutCodes: listed.filter((customer) => !customer.pharmacies.some((pharmacy) => pharmacy.hasCode)).length,
     officeApplies: [...periodsByLine.keys()].some((code) => OFFICE_SHARE_LINES.has(code)),
+    bricks: query.view === "bricks" ? bricksOf(listed, query, audience === "own" || chosen.size === 1, seatSales) : null,
   };
 }
 
