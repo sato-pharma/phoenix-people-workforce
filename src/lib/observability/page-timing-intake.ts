@@ -159,6 +159,41 @@ export function isPageDataRequest(resourceUrl: string, origin: string): boolean 
   return !SHELL_API_FAMILIES.some((family) => url.pathname === family || url.pathname.startsWith(`${family}/`));
 }
 
+/** One resource entry as the beacon reads it: where it went, when it was asked, when its answer ended. */
+export type PageTimingResourceEntry = { name: string; startTime: number; responseEnd: number };
+
+/**
+ * The first answer to the LOADED page's own data read — the hard load's `first_data` (owner, 18 Dec 2026:
+ * "Fix the page timer").
+ *
+ * WHY. A tap inside the app starts no new document, so the browser keeps the first page's load entries
+ * while the address moves on. The beacon sends when the tab hides, and it used to send the address of THAT
+ * moment and the earliest data answer of the whole visit: a manager who read the Direct Orders list for
+ * half a minute and then opened an order filed "order window, first data 30 s" — the list's own load,
+ * which makes no data read, plus the time he spent reading it. The order window was never slow.
+ *
+ * SO. Only a request asked before the first tap away (`leftAt`, the tap's own start) counts. If the address
+ * moved and no tap was recorded — the code navigated, not a link — nothing is counted: no figure is better
+ * than one that belongs to another page.
+ */
+export function hardLoadFirstData(input: {
+  entries: ReadonlyArray<PageTimingResourceEntry>;
+  origin: string;
+  /** When the first tap away started (performance.now() clock); null while he has not left the page. */
+  leftAt: number | null;
+  loadedPath: string;
+  currentPath: string;
+}): number | null {
+  if (input.leftAt === null && input.currentPath !== input.loadedPath) return null;
+  let first: number | null = null;
+  for (const entry of input.entries) {
+    if (!isPageDataRequest(entry.name, input.origin) || !(entry.responseEnd > 0)) continue;
+    if (input.leftAt !== null && entry.startTime >= input.leftAt) continue;
+    if (first === null || entry.responseEnd < first) first = entry.responseEnd;
+  }
+  return first;
+}
+
 /** Four cores or fewer, or 4 GB or less, is a rep's phone. Neither figure offered: unknown, never a guess. */
 export function deviceClassOf(reading: { deviceMemory?: unknown; hardwareConcurrency?: unknown }): PageTimingDevice {
   const cores = typeof reading.hardwareConcurrency === "number" ? reading.hardwareConcurrency : null;
