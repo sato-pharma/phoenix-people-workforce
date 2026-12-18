@@ -126,7 +126,7 @@ export async function runPortalDarkThemeTests() {
   assert.ok(judged > 400, `the contrast floors judged every family (${judged} pairs)`);
   // No muted tints: a pale hue panel (50-300) is a neutral step, never a colour mixed into the ground.
   for (const family of families) {
-    for (const step of [50, 100, 200, 300]) {
+    for (const step of [50, 100, 200, 300] as const) {
       if (!light.has(`${family}-${step}`)) continue;
       assert.equal(palette.darkValue(family, step, light), palette.NEUTRAL_DARK[step], `bg-${family}-${step} is the neutral ${step} step, not a tint`);
     }
