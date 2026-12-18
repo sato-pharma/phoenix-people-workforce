@@ -57,7 +57,7 @@
 
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 
-import { crmPost, crmUrl, errorCodeOf, messageOf, useCrmGet } from "@/components/phoenix-crm/api";
+import { type CrmReadLimit, crmPost, crmUrl, errorCodeOf, messageOf, useCrmGet } from "@/components/phoenix-crm/api";
 import { AdminDelete } from "@/components/phoenix-crm/admin-delete";
 import { brickTintMap } from "@/components/phoenix-crm/brick-tints";
 import { Check, ChevronRight, LoaderCircle } from "lucide-react";
@@ -133,6 +133,14 @@ import { PlanOutstationTrips } from "@/components/phoenix-crm/plan-outstation-tr
 import { cn } from "@/lib/utils";
 
 /** A refusal that means the week on screen is out of date: the board reads it again, and keeps the ticks. */
+/**
+ * The month's read may not hang for ever (owner, 19 Dec 2026: "Add the time limit"). The server builds it in
+ * about a second and sends about 45 KB, so 20 seconds of silence is a lost request, not a slow one: it is asked
+ * once more, and that try gets 40 seconds so a slow line still finishes. Thursday 17 Dec, the day the reps plan,
+ * had opens that waited 35 to 77 seconds on a read that never answered.
+ */
+const PLAN_READ_LIMIT: CrmReadLimit = { firstMs: 20_000, againMs: 40_000 };
+
 const PLAN_RELOAD_CODES = new Set([
   "conflict",
   "invalid_request",
@@ -298,7 +306,7 @@ export function PlanBoard({
   const weekRef = useRef<HTMLDivElement>(null);
 
   const planUrl = crmUrl("/api/phoenix-crm/monthly-plans", { seatId, test, month });
-  const resource = useCrmGet<MonthlyPlannerView>(planUrl, "planner");
+  const resource = useCrmGet<MonthlyPlannerView>(planUrl, "planner", PLAN_READ_LIMIT);
   const view = resource.data;
   const locked = busy !== null || resource.loading;
   // The read after a save of his board has come back (or failed): the next read locks as every read does.
