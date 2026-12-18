@@ -6,6 +6,7 @@ import {
   PAGE_TIMING_SECTIONS,
   PAGE_TIMING_SOFT_BATCH_LIMIT,
   deviceClassOf,
+  hardLoadFirstData,
   isPageDataRequest,
   normalisePagePath,
   sanitizePageTimings,
@@ -244,6 +245,34 @@ export function runPageTimingsTests() {
     assert.equal(isPageDataRequest(`${ORIGIN}/_next/static/chunk.js`, ORIGIN), false, "a script is not data");
     assert.equal(isPageDataRequest("https://onesignal.com/api/v1/sync", ORIGIN), false, "another site's API is not this page's data");
 
+    // ── first_data belongs to the page that LOADED (owner, 18 Dec 2026: "Fix the page timer") ─────
+    // The Direct Orders list makes no data read when it loads; he reads it for 30 s and taps an order,
+    // whose window reads its conversation at 31 s. That 31 s is not the list's, and not the window's.
+    const ORDER = "/api/direct-orders/61b895c4-d378-4f5f-b485-9da0fbede8fb/conversation";
+    const visit = [
+      { name: `${ORIGIN}/api/auth/pulse`, startTime: 900, responseEnd: 1100 },
+      { name: `${ORIGIN}${ORDER}`, startTime: 30_400, responseEnd: 31_000 },
+    ];
+    const list = { loadedPath: "/admin/direct-orders", origin: ORIGIN };
+    assert.equal(
+      hardLoadFirstData({ ...list, entries: visit, leftAt: 30_000, currentPath: "/admin/direct-orders/61b895c4-d378-4f5f-b485-9da0fbede8fb" }),
+      null,
+      "a read the next page asked after the tap is never the loaded page's first data",
+    );
+    assert.equal(
+      hardLoadFirstData({ ...list, entries: visit, leftAt: null, currentPath: "/admin/direct-orders/61b895c4-d378-4f5f-b485-9da0fbede8fb" }),
+      null,
+      "the address moved with no tap recorded: no figure rather than another page's",
+    );
+    const ownRead = [{ name: `${ORIGIN}/api/direct-orders/list`, startTime: 1_200, responseEnd: 1_900 }, ...visit];
+    assert.equal(hardLoadFirstData({ ...list, entries: ownRead, leftAt: 30_000, currentPath: "/admin/direct-orders/x" }), 1_900, "the loaded page's own read still counts after he leaves");
+    assert.equal(hardLoadFirstData({ ...list, entries: ownRead, leftAt: null, currentPath: "/admin/direct-orders" }), 1_900, "he never left: the earliest data answer, as before");
+    assert.equal(
+      hardLoadFirstData({ ...list, entries: [{ name: `${ORIGIN}${ORDER}`, startTime: 29_000, responseEnd: 40_000 }], leftAt: 30_000, currentPath: "/admin/direct-orders/x" }),
+      40_000,
+      "a read the loaded page asked before the tap is its own, however late it answered",
+    );
+
     // ── The Slowest pages tab: the week folded per page, slowest first ───────────────────────────
     assert.deepEqual(
       readSummaryRow({ path: "/admin", kind: "hard", device: "high", metric: "lcp", count: "12", p50_ms: 900, p90_ms: 1800, max_ms: 4000 }),
@@ -276,7 +305,11 @@ export function runPageTimingsTests() {
       ".domInteractive",
       '"first-contentful-paint"',
       '"largest-contentful-paint"',
-      "isPageDataRequest(entry.name, window.location.origin)",
+      "hardLoadFirstData({",
+      "leftAt: leftLoadedPageAt,",
+      "if (leftLoadedPageAt === null) leftLoadedPageAt = performance.now() - ms;",
+      "const loadedPath = window.location.pathname;",
+      "path: loadedPath,",
       "deviceClassOf(",
       "export function reportSoftNavigation(",
       "PAGE_TIMING_SOFT_BATCH_LIMIT",

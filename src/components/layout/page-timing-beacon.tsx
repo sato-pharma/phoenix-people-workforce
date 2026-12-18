@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-import { PAGE_TIMING_SOFT_BATCH_LIMIT, deviceClassOf, isPageDataRequest, type PageTimingDevice } from "@/lib/observability/page-timing-intake";
+import { PAGE_TIMING_SOFT_BATCH_LIMIT, deviceClassOf, hardLoadFirstData, type PageTimingDevice } from "@/lib/observability/page-timing-intake";
 
 // Reports how long this page took, once, when the tab is hidden or closed — and, since 1 Nov 2026, how
 // long each TAP inside the app took to reach its page. It sends page paths (no query, no hash),
@@ -12,7 +12,10 @@ import { PAGE_TIMING_SOFT_BATCH_LIMIT, deviceClassOf, isPageDataRequest, type Pa
 // THE HARD LOAD: the browser's own navigation and paint entries — the first byte, the first content, the
 // largest content (not every browser offers it), the document interactive, and the first /api/ answer
 // (the earliest moment the page had data). Fired once per document; an App Router soft navigation
-// starts no new document.
+// starts no new document, so the hard load is filed under the address it LOADED at, and its first /api/
+// answer counts only a request asked before the first tap away (hardLoadFirstData; owner, 18 Dec 2026:
+// "Fix the page timer" — a list read for 30 s and then left for an order window was filed as a 30 s order
+// window).
 //
 // THE TAPS: RouteTransitionProvider knows the tap and the arrival and calls reportSoftNavigation; the
 // taps are queued and sent in one beacon of up to PAGE_TIMING_SOFT_BATCH_LIMIT, or when the tab hides —
@@ -22,6 +25,8 @@ const PAGE_TIMING_ENDPOINT = "/api/telemetry/page-timing";
 
 type SoftNavigation = { ms: number; path: string };
 const softQueue: SoftNavigation[] = [];
+/** When the first tap away from the loaded page started; null until he leaves it. */
+let leftLoadedPageAt: number | null = null;
 
 function canBeacon(): boolean {
   return typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function";
@@ -49,23 +54,27 @@ export function flushSoftNavigations(): void {
 /** A tap inside the app reached `path` after `ms`. Queued; sent at the batch limit or when the tab hides. */
 export function reportSoftNavigation(path: string, ms: number): void {
   if (typeof path !== "string" || path.length === 0 || !Number.isFinite(ms) || ms < 0) return;
+  if (leftLoadedPageAt === null) leftLoadedPageAt = performance.now() - ms;
   softQueue.push({ ms: Math.round(ms), path });
   if (softQueue.length >= PAGE_TIMING_SOFT_BATCH_LIMIT) flushSoftNavigations();
 }
 
-/** The first answer to this page's own data read, from the browser's own resource entries. */
-function firstApiResponseEnd(): number | null {
-  let first: number | null = null;
-  for (const entry of performance.getEntriesByType("resource") as PerformanceResourceTiming[]) {
-    if (!isPageDataRequest(entry.name, window.location.origin) || !(entry.responseEnd > 0)) continue;
-    if (first === null || entry.responseEnd < first) first = entry.responseEnd;
-  }
-  return first;
+/** The first answer to the loaded page's own data read, from the browser's own resource entries. */
+function firstApiResponseEnd(loadedPath: string): number | null {
+  return hardLoadFirstData({
+    entries: performance.getEntriesByType("resource") as PerformanceResourceTiming[],
+    origin: window.location.origin,
+    leftAt: leftLoadedPageAt,
+    loadedPath,
+    currentPath: window.location.pathname,
+  });
 }
 
 export function PageTimingBeacon() {
   useEffect(() => {
     if (typeof PerformanceObserver === "undefined" || !canBeacon()) return;
+    // The root layout mounts this once per document, so this is the address the hard load belongs to.
+    const loadedPath = window.location.pathname;
 
     let firstContent: number | null = null;
     let largestContent: number | null = null;
@@ -99,10 +108,10 @@ export function PageTimingBeacon() {
         device: deviceClass(),
         hard: {
           fcp: firstContent,
-          firstData: firstApiResponseEnd(),
+          firstData: firstApiResponseEnd(loadedPath),
           interactive,
           lcp: largestContent,
-          path: window.location.pathname,
+          path: loadedPath,
           ttfb: firstByte,
         },
       });

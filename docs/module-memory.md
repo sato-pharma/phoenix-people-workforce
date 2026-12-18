@@ -208,6 +208,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `platform-observability` — Platform — structured logging, the error log and the audit trail's own persistence | `src/lib/observability/**` and 17 more |
 | `platform-offsite-copy` — Platform — the off-site copy of the evidence photos (Cloudflare R2) | `src/lib/offsite-copy/**` and 3 more |
 | `platform-page-files` — Platform — a page file that does not arrive (the retry, the previous release's files, the reload) | `src/lib/error-monitor/page-file-retry.ts` and 5 more |
+| `platform-page-timings` — Platform — the page timer (how long each page took, from the browser) | `src/components/layout/page-timing-beacon.tsx` and 3 more |
 | `database` — Database, migrations and Supabase | `supabase/**` and 2 more |
 | `database-performance` — Database — slow queries, index advice and the pgaudit log | `src/lib/observability/query-stats-snapshot.ts` and 9 more |
 | `database-migrations` — Database — migrations, their ledger and the routes that apply them | `supabase/migrations/**` and 11 more |
