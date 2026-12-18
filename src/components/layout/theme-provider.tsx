@@ -3,7 +3,6 @@
 import * as React from "react";
 
 import {
-  SYSTEM_DARK_QUERY,
   THEME_STORAGE_KEY,
   colorSchemeFor,
   isDarkApplied,
@@ -12,11 +11,10 @@ import {
 } from "@/lib/theme/portal-theme";
 
 /**
- * The theme: Auto, Light or Dark, chosen in the employee portal's account menu, and applied ONLY
- * while a portal screen is showing (the rule is src/lib/theme/portal-theme.ts).
+ * The theme: Light (the default) or Dark, flipped by the switch in the employee portal's top bar, and
+ * applied ONLY while a portal screen is showing (the rule is src/lib/theme/portal-theme.ts).
  *
- * Three stores outside React — the saved choice, the device's dark mode, and how many portal shells
- * are mounted — and ONE function, applyTheme(), that reads all three live and writes <html>. Every
+ * Two stores outside React — the saved choice and how many portal shells are mounted — and ONE function, applyTheme(), that reads all three live and writes <html>. Every
  * change in any of them calls it. It reads the stores rather than a rendered value on purpose:
  * React runs a child's effect before its parent's, so the portal shell registers before this
  * provider mounts, and a value captured at render time would still say "no portal" and undo the
@@ -47,27 +45,19 @@ function subscribe(listener: () => void) {
 }
 
 // Browser storage can throw on access (a private window, blocked site data); the choice then falls
-// back to Auto and is simply not remembered (2026-10-26 cache audit, P3).
+// back to Light and is simply not remembered (2026-10-26 cache audit, P3).
 function readPreference(): ThemePreference {
   try {
     return parseThemePreference(window.localStorage.getItem(THEME_STORAGE_KEY));
   } catch {
-    return "system";
-  }
-}
-
-function readSystemDark(): boolean {
-  try {
-    return window.matchMedia(SYSTEM_DARK_QUERY).matches;
-  } catch {
-    return false;
+    return "light";
   }
 }
 
 let portalShells = 0;
 
 function darkNow(): boolean {
-  return isDarkApplied({ preference: readPreference(), systemDark: readSystemDark(), portalShowing: portalShells > 0 });
+  return isDarkApplied({ preference: readPreference(), portalShowing: portalShells > 0 });
 }
 
 function applyTheme() {
@@ -77,22 +67,10 @@ function applyTheme() {
   notify();
 }
 
-let systemWatch: MediaQueryList | null = null;
-function watchSystem() {
-  if (systemWatch) return;
-  try {
-    systemWatch = window.matchMedia(SYSTEM_DARK_QUERY);
-    systemWatch.addEventListener("change", applyTheme);
-  } catch {
-    systemWatch = null;
-  }
-}
-
 /** The portal shell calls this: dark may apply while at least one is mounted. */
 export function usePortalThemeScope() {
   React.useEffect(() => {
     portalShells += 1;
-    watchSystem();
     applyTheme();
     return () => {
       portalShells -= 1;
@@ -121,7 +99,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  const preference = React.useSyncExternalStore(subscribe, readPreference, () => "system" as const);
+  const preference = React.useSyncExternalStore(subscribe, readPreference, () => "light" as const);
   const dark = React.useSyncExternalStore(subscribe, darkNow, () => false);
 
   const value = React.useMemo(() => ({ preference, setPreference, dark }), [preference, dark]);
@@ -129,7 +107,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
-const fallbackTheme: ThemeContextValue = { preference: "system", setPreference: () => undefined, dark: false };
+const fallbackTheme: ThemeContextValue = { preference: "light", setPreference: () => undefined, dark: false };
 
 export function useTheme(): ThemeContextValue {
   return React.useContext(ThemeContext) ?? fallbackTheme;

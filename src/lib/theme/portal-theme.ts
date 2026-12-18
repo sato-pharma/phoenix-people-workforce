@@ -1,9 +1,11 @@
 /**
  * The employee portal's theme rule, in one place (owner, 18 Dec 2026: "Build a dark theme", for the
- * whole employee portal, "follows phone + a switch"; admin stays light).
+ * whole employee portal; admin stays light. Later the same day: "Default to Light" and "add a switch to
+ * change between light and dark").
  *
- *   - A person picks Auto, Light or Dark in the portal's account menu. Auto, the default, follows the
- *     phone's or computer's own dark mode.
+ *   - LIGHT IS THE DEFAULT. Dark is on only for a person who pressed the switch in the portal's top bar,
+ *     and it is remembered on that device. The phone's or computer's own dark mode is NOT followed: a rep
+ *     with a dark phone still opens a light portal. The old "Auto" choice is read as Light.
  *   - Dark applies ONLY while a portal screen is on show. The admin shell has no dark palette, so a
  *     Super Admin with a dark phone still gets light admin screens.
  *   - Light is always written as color-scheme "only light", never "light": without `only`, Chrome's
@@ -15,30 +17,25 @@
 
 export const THEME_STORAGE_KEY = "phoenix-theme";
 
-export const THEME_PREFERENCES = ["system", "light", "dark"] as const;
+export const THEME_PREFERENCES = ["light", "dark"] as const;
 export type ThemePreference = (typeof THEME_PREFERENCES)[number];
-
-/** Labels for the account menu's switch, in its order. */
-export const THEME_PREFERENCE_LABELS: Record<ThemePreference, string> = {
-  system: "Auto",
-  light: "Light",
-  dark: "Dark",
-};
 
 /** The portal's own pages. The boot script darkens only these before first paint. */
 export const PORTAL_PATH_PREFIX = "/employee-portals";
 
-export const SYSTEM_DARK_QUERY = "(prefers-color-scheme: dark)";
-
-/** Anything stored that is not a known choice — nothing, an old value, a hand edit — is Auto. */
+/** Only a stored "dark" is Dark. Anything else — nothing, the retired "system" (Auto), a hand edit — is Light. */
 export function parseThemePreference(raw: string | null | undefined): ThemePreference {
-  return raw === "light" || raw === "dark" || raw === "system" ? raw : "system";
+  return raw === "dark" ? "dark" : "light";
 }
 
-/** Dark is on when a portal screen is showing AND the person chose Dark, or chose Auto on a dark device. */
-export function isDarkApplied(input: { preference: ThemePreference; systemDark: boolean; portalShowing: boolean }): boolean {
-  if (!input.portalShowing) return false;
-  return input.preference === "dark" || (input.preference === "system" && input.systemDark);
+/** The other choice: what one press of the top-bar switch turns the portal to. */
+export function toggledThemePreference(preference: ThemePreference): ThemePreference {
+  return preference === "dark" ? "light" : "dark";
+}
+
+/** Dark is on when a portal screen is showing AND the person chose Dark. */
+export function isDarkApplied(input: { preference: ThemePreference; portalShowing: boolean }): boolean {
+  return input.portalShowing && input.preference === "dark";
 }
 
 /** What goes on <html>'s style.colorScheme — "only light", never plain "light" (see the header). */
@@ -53,11 +50,9 @@ export function isPortalPath(pathname: string): boolean {
 /**
  * The blocking script in app/layout.tsx's <head>: on a portal page, a dark choice is on <html> before
  * the first paint, so a dark screen never flashes white on load. Built from the constants above so
- * there is one copy of the rule; try/catch because storage and matchMedia can throw, and the failure
+ * there is one copy of the rule; try/catch because storage can throw, and the failure
  * mode of a throw here is a blank page — the catch leaves the page light.
  */
 export const PORTAL_THEME_BOOT_SCRIPT = `(function(){try{var k=${JSON.stringify(THEME_STORAGE_KEY)},x=${JSON.stringify(
   PORTAL_PATH_PREFIX,
-)},p=window.location.pathname,s=window.localStorage.getItem(k);if(p!==x&&p.indexOf(x+"/")!==0)return;var d=s==="dark"||(s!=="light"&&window.matchMedia(${JSON.stringify(
-  SYSTEM_DARK_QUERY,
-)}).matches);if(d){var e=document.documentElement;e.classList.add("dark");e.style.colorScheme="dark";}}catch(e){}})();`;
+)},p=window.location.pathname,s=window.localStorage.getItem(k);if(p!==x&&p.indexOf(x+"/")!==0)return;if(s==="dark"){var e=document.documentElement;e.classList.add("dark");e.style.colorScheme="dark";}}catch(e){}})();`;
