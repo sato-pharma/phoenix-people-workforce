@@ -2377,6 +2377,7 @@ import { runPhoenixCrmManagerWeekGlanceTests } from "./phoenix-crm-manager-week-
 import { runPhoenixCrmTrainingManagerPlanTests } from "./phoenix-crm-training-manager-plan.test.ts";
 import { runPhoenixCrmManagerPlanSharingTests } from "./phoenix-crm-manager-plan-sharing.test.ts";
 import { runPhoenixCrmManagerVisitDetailTests } from "./phoenix-crm-manager-visit-details.test.ts";
+import { runManagerDaySlowReadTests } from "./manager-day-slow-read.test.ts";
 import { runPhoenixCrmVisitAsksTests } from "./phoenix-crm-visit-asks.test.ts";
 import { runPhoenixCrmPlanDayEdgesTests } from "./phoenix-crm-plan-day-edges.test.ts";
 import { runPhoenixCrmPlanReviewTests } from "./phoenix-crm-plan-review.test.ts";
@@ -9436,6 +9437,11 @@ await runTest(
 await runTest(
   "Phoenix CRM shows a manager's visits in full (owner, 2026-10-20: a count was not enough): each of his own single visits and each ride-along with a rep carries its customer, address, brick, type, AM or PM, the Cairo clock, single or double or chain, who came along, products and comment, in ONE shape and ONE card that his team-calendar day page and the private calendar both draw; the page's AM · PM · Pharmacies are the calendar cell's own figures, apart, with an unvalidated ride-along counted as a visit and said apart; his cell opens his own page, gated by the list the calendar draws his row from, never in the test world; the private calendar's detail read is opt-in so the deduction connector's company-wide pass stays a count, and a failed detail read leaves the day standing; the new screens are square, never scroll sideways and never cut a word with an ellipsis",
   runPhoenixCrmManagerVisitDetailTests,
+);
+
+await runTest(
+  "Phoenix CRM a manager's day survives a slow database reply (owner, 18 Dec 2026): his own visits and his ride-alongs are read apart, so one that times out leaves the other on the page; the kind that did not answer is named and the day's figures are withheld while it is missing, never a short day drawn as the whole one",
+  runManagerDaySlowReadTests,
 );
 
 await runTest(

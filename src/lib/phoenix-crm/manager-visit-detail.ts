@@ -294,3 +294,36 @@ export function managerDaySummaryLine(figures: ManagerDayFigures): string {
   add(figures.productManagerVisits, "product manager visit", "product manager visits");
   return parts.join(" · ");
 }
+
+/**
+ * 🔴 ONE SLOW READ NO LONGER LOSES THE WHOLE DAY (owner, 18 Dec 2026: "make the manager-day page survive a slow
+ * database reply"). At 14:36 Cairo the ride-along read timed out after its 15 seconds and the page showed only
+ * "could not load this day", though his own visits, his plan and his leave had all been read. Each kind of visit is
+ * now read on its own: the kinds that answer are shown, and every kind that did not is NAMED (`unread`), never
+ * drawn as a day with fewer visits. Timeouts are not retried here, for the reason `src/lib/supabase/server.ts`
+ * gives: a retry would double the wait. Labels are in the order the reads were given.
+ */
+export async function settleManagerDayVisits<T extends Pick<ManagerDayVisit, "loggedAt" | "id">>(
+  reads: ReadonlyArray<{ label: string; read: () => Promise<T[]> }>,
+  onFailure: (label: string, error: unknown) => void = () => {},
+): Promise<{ visits: T[]; unread: string[] }> {
+  const settled = await Promise.allSettled(reads.map((entry) => entry.read()));
+  const visits: T[] = [];
+  const unread: string[] = [];
+  settled.forEach((result, index) => {
+    const { label } = reads[index]!;
+    if (result.status === "fulfilled") visits.push(...result.value);
+    else {
+      unread.push(label);
+      onFailure(label, result.reason);
+    }
+  });
+  return { unread, visits: sortManagerDayVisits(visits) };
+}
+
+/** The page's sentence for the kinds of visit that could not be read — the figures are withheld, not shown short. */
+export function managerDayVisitsUnreadNote(unread: readonly string[]): string | null {
+  if (unread.length === 0) return null;
+  const what = unread.length === 1 ? unread[0]! : `${unread.slice(0, -1).join(", ")} and ${unread[unread.length - 1]}`;
+  return `${what[0]!.toUpperCase()}${what.slice(1)} could not be read just now, so this day's figures are not shown and the list below may be missing visits. Reload the page in a minute.`;
+}

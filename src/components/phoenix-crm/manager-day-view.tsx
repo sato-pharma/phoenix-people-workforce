@@ -8,6 +8,7 @@ import { CrmBlock, CrmEmpty, CrmNote, CrmPanel, CrmStat, CrmStatGrid } from "@/c
 import { waitingCountedAsVisitsNote } from "@/lib/crm/call-rate";
 import { adminDeleteTargetOfManagerDayVisit } from "@/lib/phoenix-crm/admin-delete-rules";
 import { buildPlanVsActual } from "@/lib/phoenix-crm/manager-day-plan";
+import { managerDayVisitsUnreadNote } from "@/lib/phoenix-crm/manager-visit-detail";
 import { MISSED_RECORD_MARK } from "@/lib/phoenix-crm/missed-records";
 import { LEAVE_UNREAD_NOTE } from "@/lib/phoenix-crm/plan-leave";
 import { archiveHistoryNote } from "@/lib/phoenix-crm/unplanned-rules";
@@ -34,6 +35,9 @@ export function ManagerDayView({ view }: { view: PhoenixCrmManagerDayDetail }) {
   const waiting = waitingCountedAsVisitsNote(figures.awaitingValidation);
   const history = archiveHistoryNote(figures.archiveHistory);
   const { rows, summary } = buildPlanVsActual(view.plan, visits);
+  // 🔴 A kind of visit that could not be read (owner, 18 Dec 2026): the figures would be short, so they are withheld
+  // and the page says which kind is missing — never a smaller day drawn as if it were the whole one.
+  const visitsUnread = managerDayVisitsUnreadNote(view.visitsUnread);
   // 🔴 THE "BEST ORDER" BUTTON (owner, 15 Dec 2026: "Both plans") — the key is set and a half holds two planned
   // customers or more (one has no order to suggest). A suggestion only; the route opens this day through the page's
   // own gate and answers the plan's keys, never a point.
@@ -53,13 +57,19 @@ export function ManagerDayView({ view }: { view: PhoenixCrmManagerDayDetail }) {
         title={`${manager.name} · ${dayLabelLong(view.date)}`}
       >
         <CrmBlock title="The day">
-          <CrmStatGrid>
-            <CrmStat label="AM" note="Counted in the calendar cell" value={figures.am} />
-            <CrmStat label="PM" note="Counted in the calendar cell" value={figures.pm} />
-            <CrmStat label="Pharmacies" note="Counted apart, never inside AM or PM" value={figures.pharmacies} />
-            <CrmStat label="Visits listed below" note="Every visit logged for this manager on this day" value={visits.length} />
-          </CrmStatGrid>
-          {visits.length > 0 ? (
+          {visitsUnread ? (
+            <CrmNote title="Some of this day's visits could not be read" tone="warn">
+              <p>{visitsUnread}</p>
+            </CrmNote>
+          ) : (
+            <CrmStatGrid>
+              <CrmStat label="AM" note="Counted in the calendar cell" value={figures.am} />
+              <CrmStat label="PM" note="Counted in the calendar cell" value={figures.pm} />
+              <CrmStat label="Pharmacies" note="Counted apart, never inside AM or PM" value={figures.pharmacies} />
+              <CrmStat label="Visits listed below" note="Every visit logged for this manager on this day" value={visits.length} />
+            </CrmStatGrid>
+          )}
+          {!visitsUnread && visits.length > 0 ? (
             <CrmStatGrid className="mt-2 md:grid-cols-3">
               <CrmStat label="Own single visits" note="Made alone, counted in the manager's own report only" value={figures.ownSingle} />
               {figures.ownWithSenior > 0 ? (
@@ -116,7 +126,9 @@ export function ManagerDayView({ view }: { view: PhoenixCrmManagerDayDetail }) {
 
         <CrmBlock title="Plan against actual, with the detail of every visit">
           {offerBestOrder ? <ManagerBestOrderButton date={view.date} halves={plannedHalves} seatId={manager.seatId} /> : null}
-          {rows.length === 0 ? (
+          {rows.length === 0 && visitsUnread ? (
+            <CrmEmpty message="Reload the page in a minute." title="The visits could not be read just now" />
+          ) : rows.length === 0 ? (
             <CrmEmpty
               message="Nothing was planned for this day and no single visit of their own or ride-along with a rep was recorded."
               title="Nothing planned, nothing logged"
