@@ -205,7 +205,7 @@ gh variable set CI_RUNNER_LABEL --repo sato-pharma/phoenix-people-workforce --bo
 
 Roll back at any time with `gh variable delete CI_RUNNER_LABEL --repo sato-pharma/phoenix-people-workforce`.
 
-**Known limit of the laptop.** The production build's compile step peaked near 6.9 GB on GitHub's runners. Under a 5 GB cap it leans on swap, so a `main` push's `validate` can run longer than on GitHub. If `validate` starts hitting its `timeout-minutes: 20` on `main`, that is the cause. Raising the timeout is a `ci.yml` change.
+**Known limit of the laptop.** The production build's compile step peaked near 6.9 GB on GitHub's runners. Under a 5 GB cap it leans on swap, so a `main` push's `validate` can run longer than on GitHub. If `validate`'s Build starts stopping at its 10-minute attempt on `main` (a `Build retried` warning), that is the cause. Since 18 Dec 2026 each attempt is cut at 10 minutes and tried once more, under a 23-minute step and a 30-minute job; raising them is a `ci.yml` change. The Build also logs a `build heartbeat` line every minute (available memory, swap used, load and the busiest process), so a slow attempt shows whether it is swapping; from minute 8 of an attempt each line adds a folded process list and the kernel's out-of-memory lines.
 
 ### Route B — an Oracle Cloud "Always Free" VM (the alternative)
 

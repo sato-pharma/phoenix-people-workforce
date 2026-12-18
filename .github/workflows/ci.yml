@@ -210,7 +210,10 @@ jobs:
   # the build alone and not the build behind forty seconds of checks.
   validate:
     runs-on: ${{ vars.CI_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 20
+    # 30, not 20, since 18 Dec 2026: the Build's own 23-minute budget (two 10-minute attempts and the
+    # swap) has to fit under it with the set-up before and the login smoke after, so a hung build ends
+    # as a FAILED step and never as a cancelled job. A normal run still takes 5 to 7.5 minutes.
+    timeout-minutes: 30
     # The staging service key (login smoke) and the Telegram pair (the red-main alert) live only in the main-only
     # environment since 19 Nov 2026 (credentials audit, the owner's "fix those"), so a branch's run can read neither.
     # No environment on a pull request or a dispatch from another branch: those runs never sign in or alert.
@@ -260,7 +263,7 @@ jobs:
 
       - name: Set up Node.js
         if: github.event_name != 'pull_request'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version: ${{ env.CI_NODE_VERSION }}
           # No `cache:` and the automatic one OFF: setup-node's cache saves from PR runs too. The pnpm
@@ -407,14 +410,71 @@ jobs:
       # ~2.5 GB swapped, so the step first adds 6 GB of swap as the safety net for that half.
       # Railway's Dockerfile keeps the one-process `pnpm run build` — its builder is not this runner,
       # and the standalone assembly and login smoke below prove the split output serves.
+      #
+      # 🔴 A HUNG BUILD STOPS AT 10 MINUTES AND TRIES ONCE MORE BY ITSELF (owner, 18 Dec 2026: "make
+      # main's validate build retry itself after 10 minutes"). On 17-18 Dec three of fifteen `main` runs
+      # sat in this step until the job's 20-minute ceiling cancelled them (runs 50033559345, 50213385681,
+      # 50274073858, all GitHub-hosted); the good builds around them took 3.5 to 6.2 minutes and a
+      # manual re-run passed each time. A cancelled step keeps no log, so the hang's cause is not known.
+      # One attempt is BOTH halves under one `timeout 10m`; only a timeout (124) or a kill (137, which is
+      # also the kernel's out-of-memory kill above) earns the second attempt, from a clean `.next`. A
+      # real build error exits at once with its own code, so a broken commit never builds twice. A second
+      # hang FAILS the step (red, not cancelled), so the red-main Telegram below still fires.
       - name: Build
         if: github.event_name != 'pull_request'
+        timeout-minutes: 23
         run: |
           sudo fallocate -l 6G /mnt/phx-build-swap && sudo chmod 600 /mnt/phx-build-swap \
             && sudo mkswap /mnt/phx-build-swap >/dev/null && sudo swapon /mnt/phx-build-swap \
             || echo "::warning::extra swap could not be added; building with the runner's own 3 GB"
-          pnpm exec next build --experimental-build-mode compile
-          pnpm exec next build --experimental-build-mode generate
+          # 🔴 ONE PROGRESS LINE A MINUTE, AND A FULL PICTURE FROM MINUTE 8 OF AN ATTEMPT (owner, 18 Dec
+          # 2026: "Log build progress" — make a stall show its cause). The four stalls of 14-18 Dec left
+          # nothing: `next build` prints only at stage boundaries, so a frozen stage is a silent log.
+          # Each line names the minute, the memory left, the swap used, the load and the busiest process;
+          # from minute 8 of an attempt (the cut is at 10) it adds the top processes and any kernel
+          # out-of-memory line. Every read is `|| true`: the heartbeat can never fail or stop the build.
+          build_heartbeat() {
+            while sleep 60; do
+              {
+                attempt_start=$(cat "$RUNNER_TEMP/phx-attempt-start" 2>/dev/null || echo "$(date +%s)")
+                m=$(( ($(date +%s) - attempt_start) / 60 ))
+                mem=$(free -m | awk '/^Mem:/{printf "available %s MB", $7} /^Swap:/{printf ", swap used %s of %s MB", $3, $2}')
+                busiest=$(ps -eo pcpu=,rss=,args= --sort=-pcpu | head -1 \
+                  | awk '{c=$1; r=int($2/1024); $1=$2=""; sub(/^ +/, ""); printf "%s (%s%% cpu, %d MB)", substr($0, 1, 70), c, r}')
+                echo "build heartbeat, attempt minute ${m}: ${mem}, load $(cut -d' ' -f1-3 /proc/loadavg), busiest: ${busiest}"
+                if [ "$m" -ge 8 ]; then
+                  echo "::group::build heartbeat, attempt minute ${m}: top processes and kernel memory lines"
+                  ps -eo pid,ppid,stat,etimes,pcpu,rss,args --sort=-pcpu | head -12 | cut -c1-200
+                  timeout 5 sudo -n dmesg -T 2>/dev/null </dev/null | grep -iE 'out of memory|killed process|oom' | tail -5
+                  echo "::endgroup::"
+                fi
+              } || true
+            done
+          }
+          build_heartbeat &
+          heartbeat_pid=$!
+          # Its `sleep` first: a killed sleep ends the `while`, and no orphan keeps the step's output open.
+          trap 'pkill -P "$heartbeat_pid" 2>/dev/null; kill "$heartbeat_pid" 2>/dev/null; true' EXIT
+          build_once() {
+            date +%s > "$RUNNER_TEMP/phx-attempt-start"
+            timeout --kill-after=30s 10m bash -eo pipefail -c '
+              pnpm exec next build --experimental-build-mode compile
+              pnpm exec next build --experimental-build-mode generate
+            '
+          }
+          set +e
+          build_once
+          status=$?
+          set -e
+          if [ "$status" -eq 124 ] || [ "$status" -eq 137 ]; then
+            echo "::warning title=Build retried::the build stopped after 10 minutes (exit $status; a normal build takes 3.5 to 6.2) and is trying once more from a clean .next"
+            { timeout 5 sudo -n dmesg -T 2>/dev/null </dev/null | grep -iE 'out of memory|killed process|oom' | tail -5; } || true
+            pkill -KILL -f 'next build' || true
+            rm -rf .next
+            build_once
+          elif [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
 
       # The ONE thing a PR could not previously answer. #2299 shipped a canvas fix that was correct
       # by inspection — right globs, matching files, green CI — and did nothing, because tracing
@@ -619,7 +679,7 @@ jobs:
         run: corepack enable
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version: ${{ env.CI_NODE_VERSION }}
           # The pnpm store is restored below and saved only by `static` on a push to main (see `validate`).
@@ -747,9 +807,10 @@ jobs:
           node build.mjs
 
       - name: Dependency audit (fail on high+ vulnerabilities)
-        # GHSA-fc5q-39xc-vjpf (picomatch, no patched version yet; build-time only) is ignored via
-        # pnpm-workspace.yaml's auditConfig on the owner's word of 17 Nov 2026 — see the comment
-        # there, and remove it the day picomatch 4.0.8 is published.
+        # NO ADVISORY IS SUPPRESSED: pnpm-workspace.yaml has no `auditConfig` ignore. The last one,
+        # GHSA-fc5q-39xc-vjpf (picomatch, ignored on the owner's word of 17 Nov 2026), left the same
+        # day with the build plugin that pulled it in (#518) — see the comment there. Until 18 Dec 2026
+        # this line still said it was ignored, which sent a reader to wait for picomatch 4.0.8.
         #
         # Runs the SAME `pnpm audit --audit-level=high --prod`; the wrapper only tells an npm
         # outage apart from a real advisory. A bare audit exits non-zero for both, and an outage
@@ -980,7 +1041,7 @@ jobs:
         run: corepack enable
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version: ${{ env.CI_NODE_VERSION }}
           # The pnpm store is restored below and saved only by `static` on a push to main (see `validate`).
@@ -1290,7 +1351,7 @@ jobs:
       # that lockfile, not the root pnpm-lock.yaml.
       - name: Set up Node.js
         if: steps.detect.outputs.mobile_changed == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version: ${{ env.CI_NODE_VERSION }}
           cache: npm
@@ -1333,7 +1394,7 @@ jobs:
         run: corepack enable
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version: ${{ env.CI_NODE_VERSION }}
           # Caches the pnpm store (keyed on pnpm-lock.yaml), NOT node_modules —

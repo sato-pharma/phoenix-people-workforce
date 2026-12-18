@@ -151,8 +151,58 @@ export function runCiBuildRiskTests(): void {
   const build = step(yml, "Build");
   assert.match(
     build,
-    /pnpm exec next build --experimental-build-mode compile\n {10}pnpm exec next build --experimental-build-mode generate\n/,
+    /pnpm exec next build --experimental-build-mode compile\n {14}pnpm exec next build --experimental-build-mode generate\n/,
     "the CI build must compile and generate in two processes, compile first — one process OOMs the runner",
+  );
+  // 🔴 A HUNG BUILD STOPS AT 10 MINUTES AND TRIES ONCE MORE (owner, 18 Dec 2026). Three of fifteen
+  // `main` runs on 17-18 Dec sat in the Build until the job's ceiling cancelled them; a good build
+  // takes 3.5 to 6.2 minutes. One attempt is both halves under one `timeout 10m`, only a timeout or a
+  // kill earns the second, a real error exits at once, and the budgets nest so a second hang FAILS
+  // the step rather than cancelling the job (a cancelled job sends no red-main Telegram).
+  assert.match(
+    build,
+    /build_once\(\) \{\n {12}date \+%s > "\$RUNNER_TEMP\/phx-attempt-start"\n {12}timeout --kill-after=30s 10m bash -eo pipefail -c '\n {14}pnpm exec next build --experimental-build-mode compile\n/,
+    "one build attempt must stamp its start, then run both halves under a single `timeout 10m`",
+  );
+  // 🔴 AND IT SAYS WHAT IT IS DOING ONCE A MINUTE (owner, 18 Dec 2026: "Log build progress"). The four
+  // stalls of 14-18 Dec left a silent log, because `next build` prints only at stage boundaries. The
+  // heartbeat starts before the first attempt and is stopped on every exit; from minute 8 of an attempt
+  // it adds the process list and the kernel's out-of-memory lines. 🔴 Its privileged read is `sudo -n`
+  // under `timeout 5`: a plain `sudo` asking for a password hung the heartbeat for good in the
+  // 18 Dec rehearsal, which is the very silent stall this exists to expose.
+  const beat = build.indexOf("build_heartbeat &");
+  assert.ok(beat > -1 && beat < build.indexOf("\n          build_once\n"), "the heartbeat must start before the first attempt");
+  assert.match(build, /\n {12}while sleep 60; do\n/, "one heartbeat line a minute");
+  assert.match(
+    build,
+    /echo "build heartbeat, attempt minute \$\{m\}: \$\{mem\}, load \$\(cut -d' ' -f1-3 \/proc\/loadavg\), busiest: \$\{busiest\}"/,
+    "each line names the attempt minute, the memory and swap, the load and the busiest process",
+  );
+  assert.match(build, /if \[ "\$m" -ge 8 \]; then\n {18}echo "::group::/, "from minute 8 of an attempt the line adds the full picture, folded");
+  assert.match(build, /\n {14}\} \|\| true\n {12}done\n/, "no read in the heartbeat may fail or stop the build");
+  assert.match(
+    build,
+    /trap 'pkill -P "\$heartbeat_pid" 2>\/dev\/null; kill "\$heartbeat_pid" 2>\/dev\/null; true' EXIT\n/,
+    "the heartbeat's sleep is killed first on every exit, so nothing outlives the step",
+  );
+  const dmesgReads = build.match(/^.*dmesg.*$/gm) ?? [];
+  assert.equal(dmesgReads.length, 2, "the kernel log is read in the heartbeat and once after a timeout");
+  for (const line of dmesgReads) {
+    assert.match(line, /timeout 5 sudo -n dmesg -T 2>\/dev\/null <\/dev\/null \|/, `a kernel-log read must never wait for a password: ${line.trim()}`);
+  }
+  assert.match(
+    build,
+    /if \[ "\$status" -eq 124 \] \|\| \[ "\$status" -eq 137 \]; then\n[\s\S]*?rm -rf \.next\n {12}build_once\n {10}elif \[ "\$status" -ne 0 \]; then\n {12}exit "\$status"\n/,
+    "only a timeout (124) or a kill (137) retries, once, from a clean .next; any other failure exits with its own code",
+  );
+  assert.equal((build.match(/^\s+build_once$/gm) ?? []).length, 2, "the build is attempted at most twice");
+  const stepBudget = Number(/\n {8}timeout-minutes: (\d+)\n/.exec(build)?.[1] ?? "0");
+  const validateJob = yml.slice(yml.indexOf("\n  validate:\n"), yml.indexOf("\n  static:\n"));
+  const jobBudget = Number(/\n {4}timeout-minutes: (\d+)\n/.exec(validateJob)?.[1] ?? "0");
+  assert.ok(stepBudget >= 21, `the Build step needs room for two 10-minute attempts (has ${stepBudget})`);
+  assert.ok(
+    jobBudget >= stepBudget + 6,
+    `validate's ${jobBudget}-minute ceiling must hold the Build's ${stepBudget} plus set-up and the login smoke, or a hang cancels the job`,
   );
   assert.doesNotMatch(build, /pnpm run build/, "a one-process `pnpm run build` here brings the out-of-memory kill back");
   assert.ok(

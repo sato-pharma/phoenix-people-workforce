@@ -97,6 +97,7 @@ His words: "put it among the golden rules and load all the golden rules … neve
 - 🔒 **Fayoum and Beni Suef merge per line as a display fold** — `.claude/rules/sales-attribution.md`.
 - 🔒 **Product and medical knowledge belong to the Product Manager, never the Training Manager** — `.claude/rules/coaching.md`.
 - 🔒 **An achievement levelling uses RANGES, never several reps on one capped figure** — `.claude/rules/sales-closing.md`.
+- 🔒 **A vacant area's list is never suggested for other reps, and Claude never moves a customer between reps — the system administrator does it by hand** — `.claude/rules/phoenix-crm-reference-list.md`.
 
 **How to answer and take work** — **English always**. Recommend only what a confirmed need grounds. **Never truncate text with an ellipsis** (wrapping wins). **Never pad a list to hit a number.** The `Next step:` line and multiple choice for every question: `~/.claude/CLAUDE.md`, "How to answer" (cloud: `.claude/cloud-context/global-standing-rules.md`). `recommendation-goes-first-not-last` `never-put-his-physical-actions-in-the-next-step-box` `the-turn-box-took-the-ghost-text` `ask-business-questions-as-in-chat-multiple-choice` When he says he will list several requests, **log each as a task and wait for the go-ahead**; **ask when the answer changes the outcome, decide when it does not.**
 
