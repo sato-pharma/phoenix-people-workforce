@@ -34,6 +34,7 @@ import {
   potentialSalesLineCode,
   salesPair,
   summarisePotentialSales,
+  otherBookPairs,
   typedCodePairs,
   withOfficeShare,
   type ClosingProductRow,
@@ -92,7 +93,7 @@ async function readCompany(): Promise<{ potentials: Row[]; links: Row[] }> {
       () =>
         db
           .from("phoenix_crm_customer_pharmacy_links")
-          .select("id, customer_id, pharmacy_key, pharmacy_name, source_kind, source_id, pharma_overseas_code, ibn_sina_code, direct_order, direct_order_pharmacy_id, sato_code")
+          .select("id, customer_id, pharmacy_key, pharmacy_name, source_kind, source_id, pharma_overseas_code, ibn_sina_code, other_distributor_codes, direct_order, direct_order_pharmacy_id, sato_code")
           .eq("is_test", false)
           .is("removed_at", null),
       keyset,
@@ -149,6 +150,8 @@ async function linksWithCodes(rows: ReadonlyArray<Row>): Promise<SalesLink[]> {
     const pairs = [
       ...typedCodePairs("pharma_overseas", row.pharma_overseas_code),
       ...typedCodePairs("ibn_sina", row.ibn_sina_code),
+      // A CNS link of another distributor's sheet (owner, 18 Dec 2026): every channel of that company's book.
+      ...otherBookPairs(row.other_distributor_codes),
       ...(satoCode ? [salesPair("DIRECTREQ", satoCode)].flatMap((pair) => pair ?? []) : []),
       ...(venue ? (pairsBy.get(`dop:${venue}`) ?? []) : []),
       ...(source && row.source_kind === "crm_pharmacy" ? (pairsBy.get(`crm:${source}`) ?? []) : []),

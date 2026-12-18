@@ -31413,17 +31413,18 @@ ALTER FUNCTION public.phx_distributor_places_to_name(p_step text, p_limit intege
 COMMENT ON FUNCTION public.phx_distributor_places_to_name(p_step text, p_limit integer) IS 'The places Google''s free search answered whose name is still to be checked, with every pharmacy waiting on each: by autocomplete (suggestions) or, where that was silent, by the listing itself (listing).';
 
 --
--- Name: phx_distributor_shops_to_search(text[], integer); Type: FUNCTION; Schema: public; Owner: postgres
+-- Name: phx_distributor_shops_to_search(text[], integer, boolean); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
-CREATE FUNCTION public.phx_distributor_shops_to_search(p_periods text[], p_limit integer) RETURNS TABLE(book text, code_key text, distributor_code text, customer_code text, customer_name text, address text, brick_id text, brick_name text, brick_latitude double precision, brick_longitude double precision, turn double precision)
+CREATE FUNCTION public.phx_distributor_shops_to_search(p_periods text[], p_limit integer, p_other_books boolean DEFAULT false) RETURNS TABLE(book text, code_key text, distributor_code text, customer_code text, customer_name text, address text, brick_id text, brick_name text, brick_latitude double precision, brick_longitude double precision, turn double precision)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     SET statement_timeout TO '60s'
     AS $$
   with bricks as (
-    -- The bricks where a PM customer has a clinic, and how many such customers each has.
-    select p.brick_id, count(distinct p.customer_id) as customers
+    -- The bricks where a PM customer has a clinic, how many such customers each has, and how many are CNS.
+    select p.brick_id, count(distinct p.customer_id) as customers,
+      count(distinct p.customer_id) filter (where c.line_code = 'cns') as cns_customers
     from public.phoenix_crm_places p
     join public.phoenix_crm_customers c on c.id = p.customer_id
     where p.status = 'active' and not p.is_test and p.brick_id is not null
@@ -31437,28 +31438,47 @@ CREATE FUNCTION public.phx_distributor_shops_to_search(p_periods text[], p_limit
     from public.source_of_sales_customer_directory_rollup r
     join public.source_of_sales_import_batches b on b.id = r.batch_id and b.status = 'validated'
     where r.period = any (p_periods)
-      and upper(btrim(r.distributor_code)) in ('PS', 'PS-T', 'IS', 'IS-S', 'IS-L')
+      and upper(btrim(r.distributor_code)) in ('PS', 'PS-T', 'IS', 'IS-S', 'IS-L', 'RM', 'RM-T', 'SF', 'SF-T', 'EG', 'EG-HOS', 'EG-BR', 'EP', 'EP-BK', 'MC', 'EZB')
       and r.client_code is not null
     group by 1, 2
+  ),
+  sheet as (
+    select case
+        when m.distributor_code in ('PS', 'PS-T') then 'pharma_overseas'
+        when m.distributor_code in ('IS', 'IS-S', 'IS-L') then 'ibn_sina'
+        when m.distributor_code in ('RM', 'RM-T') then 'ramco'
+        when m.distributor_code in ('SF', 'SF-T') then 'sofico'
+        when m.distributor_code in ('EG', 'EG-HOS', 'EG-BR') then 'egd'
+        when m.distributor_code in ('EP', 'EP-BK') then 'epda'
+        when m.distributor_code in ('MC') then 'mec'
+        when m.distributor_code in ('EZB') then 'el_ezaby'
+      end as book,
+      m.*
+    from public.source_of_sales_customer_map m
+    where m.active
+      and m.distributor_code in ('PS', 'PS-T', 'IS', 'IS-S', 'IS-L', 'RM', 'RM-T', 'SF', 'SF-T', 'EG', 'EG-HOS', 'EG-BR', 'EP', 'EP-BK', 'MC', 'EZB')
   ),
   shops as (
     select distinct on (s.book, s.code_key) s.*
     from (
-      select case when m.distributor_code in ('PS', 'PS-T') then 'pharma_overseas' else 'ibn_sina' end as book,
+      select m.book,
         lower(ltrim(btrim(m.customer_code), '0')) as code_key,
         m.distributor_code, btrim(m.customer_code) as customer_code,
         btrim(m.customer_name) as customer_name, btrim(m.address) as address, m.brick_id,
-        coalesce(u.times, 0) as times, coalesce(k.customers, 0) as customers
-      from public.source_of_sales_customer_map m
+        coalesce(u.times, 0) as times,
+        -- Another distributor's shop is offered to CNS alone, so it is ranked by the CNS customers of its brick.
+        case when m.book in ('pharma_overseas', 'ibn_sina') then coalesce(k.customers, 0) else coalesce(k.cns_customers, 0) end as customers
+      from sheet m
       left join bricks k on k.brick_id = m.brick_id
       left join buyers u on u.dist = m.distributor_code and u.key = lower(ltrim(btrim(m.customer_code), '0'))
-      where m.active
-        and m.distributor_code in ('PS', 'PS-T', 'IS', 'IS-S', 'IS-L')
-        and char_length(btrim(coalesce(m.address, ''))) >= 8
+      where char_length(btrim(coalesce(m.address, ''))) >= 8
         and btrim(coalesce(m.customer_name, '')) <> ''
+        -- 🔴 Another distributor's shop only where a CNS customer has a clinic (owner, 18 Dec 2026: "CNS only"), and only
+        -- for a caller that can place one: the code before this change settled every such shop "not one shop".
+        and (m.book in ('pharma_overseas', 'ibn_sina') or (p_other_books and coalesce(k.cns_customers, 0) > 0))
     ) s
     where s.code_key <> ''
-    -- IS before IS-S and IS-L, PS before PS-T: one list of customers behind each pair of books.
+    -- IS before IS-S and IS-L, PS before PS-T, RM before RM-T: one list of customers behind each company's books.
     order by s.book, s.code_key, char_length(s.distributor_code), s.distributor_code
   ),
   ranked as (
@@ -31500,13 +31520,13 @@ CREATE FUNCTION public.phx_distributor_shops_to_search(p_periods text[], p_limit
   limit greatest(0, least(p_limit, 10000));
 $$;
 
-ALTER FUNCTION public.phx_distributor_shops_to_search(p_periods text[], p_limit integer) OWNER TO postgres;
+ALTER FUNCTION public.phx_distributor_shops_to_search(p_periods text[], p_limit integer, p_other_books boolean) OWNER TO postgres;
 
 --
--- Name: FUNCTION phx_distributor_shops_to_search(p_periods text[], p_limit integer); Type: COMMENT; Schema: public; Owner: postgres
+-- Name: FUNCTION phx_distributor_shops_to_search(p_periods text[], p_limit integer, p_other_books boolean); Type: COMMENT; Schema: public; Owner: postgres
 --
 
-COMMENT ON FUNCTION public.phx_distributor_shops_to_search(p_periods text[], p_limit integer) IS 'The Ibn Sina and Pharma Overseas pharmacies with a sheet address that Google''s free id-only search has not been asked about, the most useful first.';
+COMMENT ON FUNCTION public.phx_distributor_shops_to_search(p_periods text[], p_limit integer, p_other_books boolean) IS 'The sheet pharmacies with an address that Google''s free id-only search has not been asked about, the most useful first: Ibn Sina and Pharma Overseas everywhere, and with p_other_books every other distributor (but El Qema and EPDA-Pharmacies) only where a CNS customer has a clinic.';
 
 --
 -- Name: phx_drop_monthly_targets(text, text, text); Type: FUNCTION; Schema: public; Owner: postgres
@@ -62179,7 +62199,7 @@ CREATE TABLE public.distributor_shop_candidates (
     settled_at timestamp with time zone,
     answers smallint DEFAULT 0 NOT NULL,
     CONSTRAINT distributor_shop_candidates_answers_check CHECK (((answers >= 0) AND (answers <= 5))),
-    CONSTRAINT distributor_shop_candidates_book_check CHECK ((book = ANY (ARRAY['pharma_overseas'::text, 'ibn_sina'::text]))),
+    CONSTRAINT distributor_shop_candidates_book_check CHECK ((book = ANY (ARRAY['pharma_overseas'::text, 'ibn_sina'::text, 'ramco'::text, 'sofico'::text, 'egd'::text, 'epda'::text, 'mec'::text, 'el_ezaby'::text]))),
     CONSTRAINT distributor_shop_candidates_code_key_check CHECK (((char_length(code_key) >= 1) AND (char_length(code_key) <= 60)))
 );
 
@@ -62209,7 +62229,7 @@ CREATE TABLE public.distributor_shop_locations (
     longitude double precision,
     looked_up_at timestamp with time zone DEFAULT now() NOT NULL,
     located_at timestamp with time zone,
-    CONSTRAINT distributor_shop_locations_book_check CHECK ((book = ANY (ARRAY['pharma_overseas'::text, 'ibn_sina'::text]))),
+    CONSTRAINT distributor_shop_locations_book_check CHECK ((book = ANY (ARRAY['pharma_overseas'::text, 'ibn_sina'::text, 'ramco'::text, 'sofico'::text, 'egd'::text, 'epda'::text, 'mec'::text, 'el_ezaby'::text]))),
     CONSTRAINT distributor_shop_locations_code_key_check CHECK (((char_length(code_key) >= 1) AND (char_length(code_key) <= 60))),
     CONSTRAINT distributor_shop_locations_point_check CHECK ((((verdict = 'located'::text) AND (google_place_id IS NOT NULL) AND (latitude IS NOT NULL) AND ((latitude >= ('-90'::integer)::double precision) AND (latitude <= (90)::double precision)) AND (longitude IS NOT NULL) AND ((longitude >= ('-180'::integer)::double precision) AND (longitude <= (180)::double precision)) AND (located_at IS NOT NULL)) OR ((verdict <> 'located'::text) AND (google_place_id IS NULL) AND (latitude IS NULL) AND (longitude IS NULL) AND (located_at IS NULL)))),
     CONSTRAINT distributor_shop_locations_verdict_check CHECK ((verdict = ANY (ARRAY['located'::text, 'not_one_shop'::text, 'closed'::text, 'address_not_found'::text, 'not_a_shop'::text, 'another_name'::text, 'two_of_that_name'::text, 'far_from_brick'::text, 'placed_by_a_person'::text])))
@@ -69838,9 +69858,11 @@ CREATE TABLE public.phoenix_crm_customer_pharmacy_links (
     linked_at timestamp with time zone DEFAULT now() NOT NULL,
     removed_at timestamp with time zone,
     removed_by_hr_id text,
+    other_distributor_codes text[],
     CONSTRAINT phoenix_crm_customer_pharmacy_links_distance_meters_check CHECK (((distance_meters >= 0) AND (distance_meters <= 1500))),
     CONSTRAINT phoenix_crm_customer_pharmacy_links_ibn_sina_code_check CHECK (((ibn_sina_code IS NULL) OR ((char_length(ibn_sina_code) >= 3) AND (char_length(ibn_sina_code) <= 30)))),
     CONSTRAINT phoenix_crm_customer_pharmacy_links_origin_check CHECK ((origin = ANY (ARRAY['recommended'::text, 'manual'::text]))),
+    CONSTRAINT phoenix_crm_customer_pharmacy_links_other_codes_check CHECK (((other_distributor_codes IS NULL) OR ((cardinality(other_distributor_codes) >= 1) AND (cardinality(other_distributor_codes) <= 6)))),
     CONSTRAINT phoenix_crm_customer_pharmacy_links_pharma_overseas_code_check CHECK (((pharma_overseas_code IS NULL) OR ((char_length(pharma_overseas_code) >= 3) AND (char_length(pharma_overseas_code) <= 30)))),
     CONSTRAINT phoenix_crm_customer_pharmacy_links_pharmacy_key_check CHECK (((char_length(pharmacy_key) >= 1) AND (char_length(pharmacy_key) <= 200))),
     CONSTRAINT phoenix_crm_customer_pharmacy_links_pharmacy_name_check CHECK (((char_length(pharmacy_name) >= 1) AND (char_length(pharmacy_name) <= 200))),
@@ -69862,6 +69884,12 @@ COMMENT ON TABLE public.phoenix_crm_customer_pharmacy_links IS 'Up to four pharm
 --
 
 COMMENT ON COLUMN public.phoenix_crm_customer_pharmacy_links.lat IS 'Where the pharmacy stands. Empty only for source_kind ''distributor_address'': its point comes from Google, may be kept 30 days, and lives in distributor_shop_locations.';
+
+--
+-- Name: COLUMN phoenix_crm_customer_pharmacy_links.other_distributor_codes; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_customer_pharmacy_links.other_distributor_codes IS 'A CNS link''s codes on the sheets of distributors other than Ibn Sina and Pharma Overseas, one "<book>:<code>[/<code>]" per book (owner, 18 Dec 2026).';
 
 --
 -- Name: phoenix_crm_customer_potentials; Type: TABLE; Schema: public; Owner: postgres
@@ -109971,11 +109999,11 @@ REVOKE ALL ON FUNCTION public.phx_distributor_places_to_name(p_step text, p_limi
 GRANT ALL ON FUNCTION public.phx_distributor_places_to_name(p_step text, p_limit integer) TO service_role;
 
 --
--- Name: FUNCTION phx_distributor_shops_to_search(p_periods text[], p_limit integer); Type: ACL; Schema: public; Owner: postgres
+-- Name: FUNCTION phx_distributor_shops_to_search(p_periods text[], p_limit integer, p_other_books boolean); Type: ACL; Schema: public; Owner: postgres
 --
 
-REVOKE ALL ON FUNCTION public.phx_distributor_shops_to_search(p_periods text[], p_limit integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.phx_distributor_shops_to_search(p_periods text[], p_limit integer) TO service_role;
+REVOKE ALL ON FUNCTION public.phx_distributor_shops_to_search(p_periods text[], p_limit integer, p_other_books boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_distributor_shops_to_search(p_periods text[], p_limit integer, p_other_books boolean) TO service_role;
 
 --
 -- Name: FUNCTION phx_drop_monthly_targets(p_period text, p_line_code text, p_actor text); Type: ACL; Schema: public; Owner: postgres
