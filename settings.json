@@ -152,7 +152,11 @@
     "loop": "name-only",
     "schedule": "name-only",
     "dataviz": "name-only",
-    "init": "name-only"
+    "init": "name-only",
+    "navy-identity": "name-only",
+    "email-signature": "name-only",
+    "pharos-email-identity": "name-only",
+    "direct-order-receipt-books": "name-only"
   },
   "hooks": {
     "PreToolUse": [
