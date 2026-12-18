@@ -39,6 +39,7 @@ import type { DirectOrderApprovalDetail } from "@/lib/direct-orders/types";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { DirectOrderVenueValidationPhotos } from "@/components/approvals-hub/direct-order-venue-validation-photos";
 import { SamePharmacyCrossUseNotice } from "@/components/approvals-hub/same-pharmacy-cross-use-flag";
+import { CustomerPotentialApprovalPanel } from "@/components/approvals-hub/customer-potential-approval-panel";
 import { PharmacyLicenseEvidence } from "@/components/venues/pharmacy-license-evidence";
 import { DirectOrderInvoiceEvidence } from "@/components/direct-orders/direct-order-invoice-evidence";
 import { utcDate } from "@/lib/format/cairo-datetime";
@@ -371,6 +372,10 @@ export function DirectOrderRequestDetail({
             marketing request for this pharmacy — the order already carries its bonus or discount. */}
         <SamePharmacyCrossUseNotice className="border-x-0 border-t-0" flag={samePharmacyMarketingRequests} />
       </section>
+
+      {/* Every Phoenix CRM customer who linked this pharmacy: his potential, his pharmacies, what each bought
+          (owner, 18 Dec 2026). The route answers 403 to the requester himself, and the panel then draws nothing. */}
+      <CustomerPotentialApprovalPanel endpoint={`/api/direct-orders/${encodeURIComponent(request.id)}/customer-potential`} />
 
       {/* The "already validated" stamp (owner, 2026-09-22): when this order stands on a pharmacy
           Phoenix already recognises, say so at the top — who validated it and when — and jump the

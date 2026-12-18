@@ -206,7 +206,10 @@ function theOfficeShare() {
   assert.match(loader, /loadMonthlyClosingPartsWithStoreSplit\(/, "the Office grid is the closing's own, through its load gate");
   assert.ok(!/office-allocation/.test(loader), "the locked Office golden rule is never imported here");
   // His switch (07:46): off is the customer's own invoiced closing rows, so the Office is not even read.
-  assert.match(loader, /asked\.office \? readOffice\(periodsByLine\) : Promise\.resolve\(new Map/, "the Office is read only when the switch is on");
+  assert.match(loader, /input\.office \? readOffice\(periodsByLine\) : Promise\.resolve\(new Map/, "the Office is read only when the switch is on");
+  assert.match(loader, /figuresOf\(\{ links, customers, wanted, months, published, office: asked\.office, families \}\)/, "the page passes its own switch");
+  // The approval windows (owner, 18 Dec 2026) read the page's default: the invoiced rows, the Office off.
+  assert.match(loader, /figuresOf\(\{ links, customers, wanted, months, published, office: false, families \}\)/, "the approval read keeps the switch off");
 }
 
 function theBricks() {

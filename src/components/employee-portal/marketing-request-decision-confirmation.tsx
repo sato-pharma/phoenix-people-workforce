@@ -21,6 +21,7 @@ import { forecastRoiStatusLabel } from "@/lib/marketing-requests/roi-labels";
 import { CrmDoctorValidationCard } from "@/components/marketing-requests/crm-doctor-proof";
 import { NotOnCrmListFlag } from "@/components/marketing-requests/not-on-crm-list-flag";
 import { SamePharmacyCrossUseNotice } from "@/components/approvals-hub/same-pharmacy-cross-use-flag";
+import { CustomerPotentialApprovalPanel } from "@/components/approvals-hub/customer-potential-approval-panel";
 
 /**
  * One labelled field. An absent value renders "Not captured" rather than an empty cell — a blank
@@ -462,6 +463,8 @@ export function MarketingRequestDecisionConfirmation({
           {/* Same pharmacy, same person, both modules (owner, 2026-10-28) — the requester also raised a
               direct order to a pharmacy this request targets. Named, never decided. */}
           <SamePharmacyCrossUseNotice className="mt-6" flag={summary.samePharmacyDirectOrders} />
+          {/* The customer's potential before the decision (owner, 18 Dec 2026). */}
+          <CustomerPotentialApprovalPanel className="mt-6" endpoint={`/api/marketing-requests/${encodeURIComponent(summary.requestId)}/customer-potential`} />
 
           {summary.twinOf.length > 0 ? (
             <div className="mt-6 border border-rose-300 bg-rose-50 p-3">

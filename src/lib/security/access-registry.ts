@@ -1577,6 +1577,10 @@ export const accessRegistry = [
   // applies the same scope check every approval surface uses; that domain helper IS the gate, so the
   // permission reads `read`. Marketing's twin needs no entry — /api/marketing-requests/** covers it.
   sessionApi({ methods: ["GET"], pattern: "/api/direct-orders/:id/conversation", permission: { resource: "direct_orders", action: "read" }, guard: "domain-helper" }),
+  // The customer potential on the approval windows (owner, 18 Dec 2026) — read-only; the order's own scope, never its requester.
+  sessionApi({ audit: { classification: "access-read", required: true }, methods: ["GET"], pattern: "/api/direct-orders/:id/customer-potential", permission: { resource: "direct_orders", action: "read" }, guard: "domain-helper" }),
+  // The same for a marketing request — only the approver who holds it (getMarketingRequestDecisionSummary).
+  sessionApi({ audit: { classification: "access-read", required: true }, methods: ["GET"], pattern: "/api/marketing-requests/:id/customer-potential", permission: null, guard: "domain-helper" }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/direct-orders/:id/conversation", permission: { resource: "direct_orders", action: "read" }, guard: "domain-helper", csrfRequired: true }),
   // Sidebar badge for the unbooked queue (approved, no sales month). Same `read` permission as the
   // setter above, and the same identity gate behind it: getDirectOrderUnbookedBadge returns 0 to
