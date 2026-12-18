@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 368fab95-ddae-4d2b-ae7b-502d0e427c8b
-  modified: 2026-12-18T21:48:31.635Z
+  modified: 2026-12-18T21:55:59.576Z
 ---
 
 On 18 Dec 2026 the owner pasted Jonia Wageh's 4 pharmacies (Pedia, Minia 1, seat SEAT-PED-REP-UE1). He then said "Pin at برج رأفت", "Pin الحجاز too" and "Pin Minia 1 landmarks". Production `distributor_shop_locations` rows were written `located`, and their candidates were settled:
@@ -17,6 +17,8 @@ On 18 Dec 2026 the owner pasted Jonia Wageh's 4 pharmacies (Pedia, Minia 1, seat
 - 12 were rejected: Google named another village, or gave two conflicting hospitals or banks. Three PO shops share "مدرسة السلام" in Bani Mazar and were not pinned, because two codes of one book at one place hide both.
 
 - مدرسة السلام trio (owner: "Pin the 3 shops"), each at its OWN place so no two PO codes share one: محمد رافت PO 1515512 "بجوار مدرسة السلام" at the school ChIJe2ZUKyQHWxQRguagzyoia7A (was another_name, looked_up_at 2026-12-17T04:15:42.405Z) · حسام الدين PO 1515495 at the mosque 83 m away, ChIJh3T3USEHWxQRxbNoxR29HhM (no row before) · عمر PO 1515486 at the mosque 97 m away, ChIJs31AJgwHWxQRGJoUCw36pUk (no row before; candidate was unsettled). Google's top pharmacy for محمد رافت (ChIJWxoF…) is the generic answer for about 20 Bani Mazar shops, and the one for عمر (ChIJB1a33…) is also the answer for ايمن عمر and عمرو, so neither was borrowed.
+
+- Village mosques (owner: "Pin the 6 villages"). Each one is a Google mosque whose address names the village. شعبان PO 1522568 at the الشيخ مسعود mosque ChIJg4qYMomnWxQRxHzQX7MFXqQ (was another_name, looked_up_at 2026-12-17T03:43:48.457Z, candidate already settled). سعيد علي PO 1515509 at the أبشاق الغزال mosque ChIJ8Q5-KdEFWxQRkkp_sF80gEU. حسن منير PO 1539094 at the صندفا mosque ChIJ4RgaarwJWxQRxtuiYOtqefM. محمد عبد المنعم PO 1515454 at the ساقولة mosque ChIJG0cKtqkJWxQR6vMxxWxlo8c (no candidate row). فجر الاسلام PO 1504286 at the شم البصل القبلية mosque ChIJVVlTSleoWxQRxI7iJX3E5oQ. The last four had no row before, so undo = delete them; candidates 1515509, 1539094 and 1504286 were unsettled. صندفا and ساقولة were found from Phoenix's old village geocodes (geo_locations pharmacy_address), because Google and OpenStreetMap have no place of that name. ريدة (PO 1579297) was NOT pinned: the old geocode lands in Minia city, and its sheet reads "مركز ال(منيا)".
 
 **Undo** (previous state; rows not listed had no row before, so delete them):
 delete where (book,code) in PO 1551721, IS 401002, PO 1524472, PO 1554865, IS 367094, PO 1504367, PO 1504382, PO 1537500, IS 433153, PO 1544220, PO 1511971, PO 1549148, IS 420319, PO 1577855, PO 1532253, PO 1548958.

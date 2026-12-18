@@ -1,12 +1,9 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentType, type ReactNode } from "react";
 
-import { crmGet, messageOf } from "@/components/phoenix-crm/api";
-import { BestOrderList } from "@/components/phoenix-crm/best-order-list";
-import { CrmButton } from "@/components/phoenix-crm/ui";
-import { REP_BEST_ORDER_START_NOTE, type RepBestOrder } from "@/lib/phoenix-crm/best-order-rules";
-import type { PhoenixCrmListType } from "@/lib/phoenix-crm/types";
+import { CrmButton } from "@/components/phoenix-crm/crm-button";
+import type { RepBestOrder } from "@/lib/phoenix-crm/best-order-rules";
 
 /**
  * The rep's "Best order" button, on his own day (owner, 15 Dec 2026: "a 'best order' button on the rep's own day plan
@@ -17,13 +14,22 @@ import type { PhoenixCrmListType } from "@/lib/phoenix-crm/types";
  *   · it never asks the phone where he is: the drive starts at his first visit, and the press sends nothing but itself;
  *   · the answer is the suggested order and the drive time, and no other word about him.
  * The server answers an ORDER of his customer ids; the names are the ones his panel already holds.
+ *
+ * 🔴 THE PRESS DOWNLOADS WHAT IT SHOWS (owner, 19 Dec 2026: "shrink the Today tab for weak signal"). This file is
+ * all his landing page carries: the plan he already sees and one button. The order list, the request helper and the
+ * drive-time words are `rep-best-order-view.tsx`, fetched on the press, so a rep who never presses never downloads
+ * them. A press with no signal to fetch them says so, and his plan stays on screen.
  */
 
-const LIST_LABEL: Record<PhoenixCrmListType, string> = { AM: "AM", PM: "PM", Pharmacy: "Pharmacies" };
+type View = typeof import("@/components/employee-portal/rep-best-order-view");
 
-type Shown = { kind: "plan" } | { kind: "loading" } | { kind: "order"; order: RepBestOrder } | { kind: "failed"; message: string };
+type Shown =
+  | { kind: "plan" }
+  | { kind: "loading" }
+  | { kind: "order"; order: RepBestOrder; View: ComponentType<{ nameOf: (id: string) => string | null; order: RepBestOrder }> }
+  | { kind: "failed"; message: string };
 
-const NOT_WORKED_OUT = "The suggested order could not be worked out just now. Your plan is unchanged.";
+const NO_SIGNAL = "The suggested order could not be worked out just now. Your plan is unchanged.";
 
 export function RepBestOrderSwitch({ children, stops }: { children: ReactNode; stops: ReadonlyArray<{ customerId: string; name: string }> }) {
   const [shown, setShown] = useState<Shown>({ kind: "plan" });
@@ -32,12 +38,15 @@ export function RepBestOrderSwitch({ children, stops }: { children: ReactNode; s
 
   async function press() {
     setShown({ kind: "loading" });
+    let view: View;
     try {
-      const order = await crmGet<RepBestOrder | null>("/api/phoenix-crm/today/best-order", "bestOrder");
-      setShown(order && order.lists.length > 0 ? { kind: "order", order } : { kind: "failed", message: NOT_WORKED_OUT });
-    } catch (error) {
-      setShown({ kind: "failed", message: messageOf(error) });
+      view = await import("@/components/employee-portal/rep-best-order-view");
+    } catch {
+      setShown({ kind: "failed", message: NO_SIGNAL });
+      return;
     }
+    const answer = await view.fetchRepBestOrder();
+    setShown(answer.kind === "order" ? { kind: "order", order: answer.order, View: view.RepBestOrderView } : answer);
   }
 
   if (shown.kind === "plan" || shown.kind === "loading") {
@@ -61,22 +70,7 @@ export function RepBestOrderSwitch({ children, stops }: { children: ReactNode; s
       {shown.kind === "failed" ? (
         <p className="break-words px-3 py-2 text-phx-sm font-semibold text-slate-700">{shown.message}</p>
       ) : (
-        <>
-          {shown.order.lists.map((list) => (
-            <BestOrderList
-              done={list.done}
-              key={list.listType}
-              km={list.km}
-              label={LIST_LABEL[list.listType]}
-              minutes={list.minutes}
-              nameOf={nameOf}
-              order={list.order}
-              unplaced={list.unplaced}
-            />
-          ))}
-          <p className="break-words border-t border-slate-200 px-3 pt-2 text-phx-xs font-semibold text-slate-600">{REP_BEST_ORDER_START_NOTE}</p>
-          <p className="break-words px-3 pb-2 text-phx-xs text-slate-500">Drive times: {shown.order.credit}</p>
-        </>
+        <shown.View nameOf={nameOf} order={shown.order} />
       )}
       <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 bg-white px-3 py-2">
         <CrmButton onClick={() => setShown({ kind: "plan" })} size="sm">

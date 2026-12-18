@@ -45,7 +45,7 @@ import { MyMapSnapshotCard } from "@/components/employee-portal/dashboards/my-ma
 import { MarketingManagerCommandCenter } from "@/components/employee-portal/dashboards/marketing-manager-command-center";
 import { PlanAdherenceDashboardCard } from "@/components/weekly-planning/plan-adherence-report";
 import type { AccessContext } from "@/lib/auth/permissions";
-import { MyInterviewsCard } from "@/components/employee-portal/my-interviews-card";
+import { MyInterviewsCard } from "@/components/employee-portal/landing-later";
 import type {
   PortalHomeRepCards,
   PortalHomeRepSales,
