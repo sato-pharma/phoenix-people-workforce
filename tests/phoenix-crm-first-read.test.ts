@@ -156,7 +156,8 @@ function testTabsStillAskForThoseAddresses() {
   const asks: Array<[string, string]> = [
     ["visits-tab", 'useCrmGet<VisitDayView>(crmUrl("/api/phoenix-crm/visits", { date, seatId, test }), "day")'],
     ["list-tab", 'useCrmGet<TerritoryListView>(listUrl(seatId, test), "list")'],
-    ["list-screens", 'return crmUrl("/api/phoenix-crm/list", { seatId, test });'],
+    // listUrl lives in the screen kit since the List stopped loading every screen up front (PR 1320).
+    ["list-screen-kit.ts", 'return crmUrl("/api/phoenix-crm/list", { seatId, test });'],
     ["plan-board", 'const planUrl = crmUrl("/api/phoenix-crm/monthly-plans", { seatId, test, month });'],
     ["plan-board", 'useCrmGet<MonthlyPlannerView>(planUrl, "planner")'],
     ["manager-plan-board", 'useCrmGet<ManagerPlanBoardView>(crmUrl(BOARD, { week, scope: scopeKey, test }), "board")'],
@@ -172,7 +173,8 @@ function testTabsStillAskForThoseAddresses() {
     ["test-accounts-tab", 'useCrmGet<TestApprovalsView>("/api/phoenix-crm/test-approvals", "testApprovals")'],
   ];
   for (const [file, expression] of asks) {
-    assert.ok(squeeze(code(`src/components/phoenix-crm/${file}.tsx`)).includes(expression), `RED ${file} no longer asks ${expression}; change server/first-read.ts with it, or the read is wasted on every open`);
+    const path = /\.tsx?$/.test(file) ? file : `${file}.tsx`;
+    assert.ok(squeeze(code(`src/components/phoenix-crm/${path}`)).includes(expression), `RED ${file} no longer asks ${expression}; change server/first-read.ts with it, or the read is wasted on every open`);
   }
 
   // What the first render starts from. Each of these would quietly make the page's read a spare one.
