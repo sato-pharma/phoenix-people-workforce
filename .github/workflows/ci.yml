@@ -263,7 +263,7 @@ jobs:
 
       - name: Set up Node.js
         if: github.event_name != 'pull_request'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version: ${{ env.CI_NODE_VERSION }}
           # No `cache:` and the automatic one OFF: setup-node's cache saves from PR runs too. The pnpm
@@ -649,7 +649,7 @@ jobs:
         run: corepack enable
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version: ${{ env.CI_NODE_VERSION }}
           # The pnpm store is restored below and saved only by `static` on a push to main (see `validate`).
@@ -1010,7 +1010,7 @@ jobs:
         run: corepack enable
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version: ${{ env.CI_NODE_VERSION }}
           # The pnpm store is restored below and saved only by `static` on a push to main (see `validate`).
@@ -1320,7 +1320,7 @@ jobs:
       # that lockfile, not the root pnpm-lock.yaml.
       - name: Set up Node.js
         if: steps.detect.outputs.mobile_changed == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version: ${{ env.CI_NODE_VERSION }}
           cache: npm
@@ -1363,7 +1363,7 @@ jobs:
         run: corepack enable
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version: ${{ env.CI_NODE_VERSION }}
           # Caches the pnpm store (keyed on pnpm-lock.yaml), NOT node_modules —
