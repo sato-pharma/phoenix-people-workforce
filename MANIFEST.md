@@ -172,7 +172,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-wifi-join.sh` | 4630 | `23e6b69f39ec8975` |
 | `scripts/spare-wifi-rejoin.sh` | 5266 | `5a6a6736e2cd1647` |
 | `scripts/spare-wifi-switch.ps1` | 12005 | `34cb56ae726f20fe` |
-| `scripts/spare-wifi-switch.sh` | 8678 | `898d348cd58941cf` |
+| `scripts/spare-wifi-switch.sh` | 9709 | `d1262f2276cd7219` |
 | `scripts/spare.ps1` | 2441 | `325905a37cc34fc2` |
 | `scripts/speak-arabic-reply.py` | 11489 | `e32d41c7adc5e013` |
 | `scripts/tests/archive/lock-racer.mjs` | 561 | `48a1e54132cc6dce` |

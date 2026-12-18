@@ -21,19 +21,22 @@ W=$(ls /sys/class/net | grep '^wl' | head -n1)
 [ -n "$W" ] || { echo "RESULT no-wifi-card"; exit 0; }
 F=/etc/netplan/60-phoenix-wifi.yaml
 cli() { wpa_cli -i "$W" "$@" 2>/dev/null; }
+# wpa_cli writes a non-ASCII Wi-Fi name as \xNN escapes (18 Dec 2026: "Omar\xe2\x80\x99s iPhone" never matched the
+# hotspot's curly apostrophe, so the spare called it not-visible). Every NAME comparison reads through cliu, which decodes them.
+cliu() { wpa_cli -i "$W" "$@" 2>/dev/null | while IFS= read -r l; do printf '%b\n' "$l"; done; }
 
 echo "HOST $(hostname) card=$W $(uptime -p)"
 # Everything below talks to the Wi-Fi service through wpa_cli; without it nothing here can work, so say so and stop.
 cli ping >/dev/null || { echo "RESULT no-wpa-control $(systemctl is-active "netplan-wpa-$W.service")"; exit 0; }
 echo "NOW $(cli status | grep -E '^(ssid|wpa_state|ip_address)=' | tr '\n' ' ')"
-echo "KNOWN $(cli list_networks | awk -F'\t' 'NR>1{printf "%s; ", $2}')"
+echo "KNOWN $(cliu list_networks | awk -F'\t' 'NR>1{printf "%s; ", $2}')"
 cli scan >/dev/null; sleep 6
-echo "IN-RANGE $(cli scan_results | awk -F'\t' 'NR>1 && $5!=""{print $5" ("$3")"}' | sort -u | tr '\n' ';')"
-SEEN=$(cli scan_results | awk -F'\t' -v s="$SSID" '$5==s{print $3}' | sort -n | tail -1)
+echo "IN-RANGE $(cliu scan_results | awk -F'\t' 'NR>1 && $5!=""{print $5" ("$3")"}' | sort -u | tr '\n' ';')"
+SEEN=$(cliu scan_results | awk -F'\t' -v s="$SSID" '$5==s{print $3}' | sort -n | tail -1)
 if [ -z "$SEEN" ]; then echo "RESULT not-visible"; exit 0; fi
 echo "SEEN $SSID at $SEEN dBm"
 
-if [ "$(cli status | sed -n 's/^ssid=//p')" = "$SSID" ]; then echo "RESULT already-there"; exit 0; fi
+if [ "$(cliu status | sed -n 's/^ssid=//p')" = "$SSID" ]; then echo "RESULT already-there"; exit 0; fi
 
 [ -f "$F" ] || { echo "RESULT no-netplan-file"; exit 0; }
 cp -p "$F" "$F.last-good"; cp -p "$F" "$F.before-$(date +%Y%m%d-%H%M%S)"
@@ -68,11 +71,14 @@ set -u
 W=$(ls /sys/class/net | grep '^wl' | head -n1); [ -n "$W" ] || exit 0
 S=$(head -n1 /etc/phoenix-wifi-prefer 2>/dev/null); [ -n "$S" ] || exit 0
 cli() { wpa_cli -i "$W" "$@" 2>/dev/null; }
+# wpa_cli writes a non-ASCII Wi-Fi name as \xNN escapes (18 Dec 2026: "Omar\xe2\x80\x99s iPhone" never matched the
+# hotspot's curly apostrophe, so the spare called it not-visible). Every NAME comparison reads through cliu, which decodes them.
+cliu() { wpa_cli -i "$W" "$@" 2>/dev/null | while IFS= read -r l; do printf '%b\n' "$l"; done; }
 for _ in $(seq 1 20); do cli ping >/dev/null && break; sleep 1; done
-id=$(cli list_networks | awk -F'\t' -v s="$S" '$2==s{print $1; exit}')
+id=$(cliu list_networks | awk -F'\t' -v s="$S" '$2==s{print $1; exit}')
 [ -n "$id" ] || exit 0
 cli set_network "$id" priority 10 >/dev/null
-[ "$(cli status | sed -n 's/^ssid=//p')" = "$S" ] || cli reassociate >/dev/null
+[ "$(cliu status | sed -n 's/^ssid=//p')" = "$S" ] || cli reassociate >/dev/null
 exit 0
 EOF
 chmod 755 /usr/local/lib/phoenix-wifi-prefer.sh
@@ -90,7 +96,10 @@ LOG=/var/log/phoenix-wifi-switch.log
 P=/etc/phoenix-wifi-prefer
 L() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG"; }
 cli() { wpa_cli -i "$W" "$@" 2>/dev/null; }
-now_on() { cli status | sed -n 's/^ssid=//p'; }
+# wpa_cli writes a non-ASCII Wi-Fi name as \xNN escapes (18 Dec 2026: "Omar\xe2\x80\x99s iPhone" never matched the
+# hotspot's curly apostrophe, so the spare called it not-visible). Every NAME comparison reads through cliu, which decodes them.
+cliu() { wpa_cli -i "$W" "$@" 2>/dev/null | while IFS= read -r l; do printf '%b\n' "$l"; done; }
+now_on() { cliu status | sed -n 's/^ssid=//p'; }
 joined() { [ "$(now_on)" = "$S" ] && cli status | grep -q '^wpa_state=COMPLETED'; }
 old=$(head -n1 "$P" 2>/dev/null); was=$(now_on)
 L "asked to move to \"$S\" (on \"${was:-nothing}\" now, preferring \"${old:-nothing}\")"
@@ -98,7 +107,7 @@ printf '%s\n' "$S" > "$P"
 systemctl daemon-reload
 systemctl restart "netplan-wpa-$W.service"
 for _ in $(seq 1 20); do cli ping >/dev/null && break; sleep 1; done
-id=$(cli list_networks | awk -F'\t' -v s="$S" '$2==s{print $1; exit}')
+id=$(cliu list_networks | awk -F'\t' -v s="$S" '$2==s{print $1; exit}')
 if [ -z "$id" ]; then
   L "\"$S\" is not among the saved networks: nothing changed"
   if [ -n "$old" ]; then printf '%s\n' "$old" > "$P"; else rm -f "$P"; fi
