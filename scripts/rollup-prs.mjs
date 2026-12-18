@@ -250,6 +250,9 @@ if (fixturePath) {
     author: { login: p.author ?? GITHUB_OWNER },
     paths: p.paths,
     carriedFixture: p.carried === true,
+    // The PRs whose heads hold this one's changes (`holdsChangesOf`). Absent = none: sharing file
+    // names alone never makes a fixture PR superseded, exactly as it no longer does live.
+    heldByFixture: Array.isArray(p.heldBy) ? p.heldBy : [],
     // Present-and-null is NOT the same as absent, and the difference is the only way to test the live
     // read offline. ABSENT means "this fixture states its own verdict" (and says nothing, so: green) —
     // that is what keeps every older fixture's verdict. PRESENT-AND-NULL is what GitHub actually
@@ -377,6 +380,13 @@ for (const pr of open) {
  * then does the real migration across `package.json` + the lockfile + a test. Merging both means doing
  * the same upgrade twice, and the second one conflicts. The lockfile PR is not small-and-mergeable, it
  * is redundant.
+ *
+ * 🔴 SHARED FILE NAMES ARE THE FILTER, NOT THE PROOF (owner, 2026-12-18). The wider PR must also HOLD
+ * this PR's changes: for every path, its head carries the same bytes, or this PR's own delta
+ * reverse-applies against its head. On 18 Dec 2026 docs PR #1264 (three new recipes in
+ * `docs/owner-operations-recipes.md`) read SUPERSEDED by memory-fold #1232, which touches that file for
+ * 70 lines of its own and holds none of the three recipes. A superseded PR is never rolled up, so the
+ * names alone would have parked real work behind a PR that was never going to carry it.
  */
 function subsumedBy(pr, others) {
   return others.find(
@@ -384,8 +394,26 @@ function subsumedBy(pr, others) {
       o.number !== pr.number
       && pr.paths.length > 0
       && pr.paths.every((p) => o.paths.includes(p))
-      && o.paths.length > pr.paths.length,
+      && o.paths.length > pr.paths.length
+      && holdsChangesOf(o, pr),
   );
+}
+
+/**
+ * Whether `wider`'s head already carries every change `pr` makes — byte-identical paths, or `pr`'s own
+ * delta for each path reverse-applying against `wider`'s tree (the `alreadyCarried` proof, asked of a PR
+ * head instead of `main`). Anything unreadable answers FALSE: the PR is then judged on its own, which
+ * at worst costs a separate merge, where a wrong yes hides it or (`--close-superseded`) closes it.
+ */
+function holdsChangesOf(wider, pr) {
+  // Fixture mode has no repository; the fixture names the PRs whose heads hold this one's changes.
+  if (fixturePath) return pr.heldByFixture.includes(wider.number);
+  return pr.paths.every((p) => {
+    const mine = git(['rev-parse', `${pr.headRefOid}:${p}`], { allowFail: true });
+    const theirs = git(['rev-parse', `${wider.headRefOid}:${p}`], { allowFail: true });
+    const blobsEqual = Boolean(mine) && Boolean(theirs) && mine === theirs;
+    return pathDeltaLanded({ blobsEqual, ...pathDeltaReadings(pr, p, blobsEqual, wider.headRefOid) });
+  });
 }
 
 /**
@@ -440,8 +468,11 @@ function alreadyCarried(pr) {
  * Every failure answers NOT landed. Unreadable base, empty delta, a patch that will not apply, a git
  * error: the PR stays open. One avoidable CI run is the cost of being wrong this way; the other way
  * closes somebody's unlanded work.
+ *
+ * `target` is the tree asked: `origin/main` for "already carried", another PR's head for "superseded"
+ * (`holdsChangesOf`). The delta is always this PR's own, from its merge base with `main`.
  */
-function pathDeltaReadings(pr, p, blobsEqual) {
+function pathDeltaReadings(pr, p, blobsEqual, target = 'origin/main') {
   if (blobsEqual) return { hasDelta: false, reverseApplies: false };
   const base = git(['merge-base', 'origin/main', pr.headRefOid], { allowFail: true });
   if (!base) return { hasDelta: false, reverseApplies: false };
@@ -449,7 +480,7 @@ function pathDeltaReadings(pr, p, blobsEqual) {
   if (!patch || !patch.trim()) return { hasDelta: false, reverseApplies: false };
   const indexFile = join(mkdtempSync(join(tmpdir(), 'phx-settle-')), 'index');
   try {
-    if (git(['read-tree', 'origin/main'], { allowFail: true, env: { GIT_INDEX_FILE: indexFile } }) === null) {
+    if (git(['read-tree', target], { allowFail: true, env: { GIT_INDEX_FILE: indexFile } }) === null) {
       return { hasDelta: true, reverseApplies: false };
     }
     const applied = git(['apply', '--cached', '--check', '--reverse', '-'], {
@@ -514,7 +545,7 @@ for (const pr of open) {
   const sub = subsumedBy(pr, open);
   if (pr.isDraft) pr.verdict = { kind: 'skip', why: 'draft' };
   else if (alreadyCarried(pr)) pr.verdict = { kind: 'carried', why: 'every file it touches is already on main, by bytes or by its own delta — close it, do not merge it' };
-  else if (sub) pr.verdict = { kind: 'superseded', why: `every file it touches is in #${sub.number}, which changes more`, by: sub.number };
+  else if (sub) pr.verdict = { kind: 'superseded', why: `every change it makes is already in #${sub.number}, which changes more files`, by: sub.number };
   // 🔴 FIRST PASS, exactly where `isDraft` sits, and for the same reason: a PR that cannot merge today
   // must not reach the second pass at all. It is not enough to drop it from `rollable`, because `group`
   // unions `rollable` with `ownMerge` unconditionally — a red WIDE PR would ride along and redden the

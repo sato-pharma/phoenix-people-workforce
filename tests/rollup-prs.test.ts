@@ -55,6 +55,8 @@ type FakePr = {
   author?: string;
   isDraft?: boolean;
   carried?: boolean;
+  /** The PRs whose heads hold this one's changes; absent = none, so shared file names alone never supersede. */
+  heldBy?: number[];
   mergeStateStatus?: string;
   /** States the check verdict outright. Absent means GREEN, which is why every older fixture is unchanged. */
   redRequired?: boolean;
@@ -255,7 +257,7 @@ export function runRollupPrsTests(): void {
   // The script's own first run got this wrong, and it is the whole reason classification is two passes.
   {
     const v = verdicts([
-      pr(1, ["pnpm-lock.yaml"], { author: "dependabot[bot]" }),
+      pr(1, ["pnpm-lock.yaml"], { author: "dependabot[bot]", heldBy: [2] }),
       pr(2, ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tests/scope.test.ts"]),
     ]);
     assert.equal(v.get(1)?.kind, "superseded", `#1 is a subset of #2 and should read superseded, got ${v.get(1)?.kind}`);
@@ -265,6 +267,24 @@ export function runRollupPrsTests(): void {
       "#2 supersedes #1, so #1's overlap must NOT disqualify it. This regressed once: the report said "
         + `SEPARATE "shares a file with #1" on the line after calling #1 redundant to #2. Got: ${v.get(2)?.why}`,
     );
+  }
+
+  // ── 4a. Shared file NAMES are not superseded: the wider PR must hold the changes ────────────
+  // 18 Dec 2026: docs PR #1264 added three recipes to docs/owner-operations-recipes.md and read
+  // SUPERSEDED by memory-fold #1232, which touches that file for 70 lines of its own and holds none of
+  // them. A superseded PR is never rolled up, so the recipes would have waited on a PR that was never
+  // going to carry them.
+  {
+    const v = verdicts([
+      pr(1264, ["docs/owner-operations-recipes.md"]),
+      pr(1232, ["docs/owner-operations-recipes.md", "docs/a.md", "docs/b.md"]),
+    ]);
+    assert.notEqual(
+      v.get(1264)?.kind,
+      "superseded",
+      `#1264 shares only a file NAME with #1232, whose head does not hold its changes, so it is not superseded. Got: ${v.get(1264)?.why}`,
+    );
+    assert.equal(v.get(1264)?.kind, "separate", `it collides with #1232 on that file, so it reads SEPARATE. Got ${v.get(1264)?.kind}: ${v.get(1264)?.why}`);
   }
 
   // ── 4b. A PR whose content is already on main is CARRIED, never rollable ────────────────────
