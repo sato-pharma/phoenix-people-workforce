@@ -174,4 +174,12 @@ export function runOpenMapEngineTests(): void {
   // ── 5. The pinned version ──────────────────────────────────────────────────────────────────────────
   const version = (JSON.parse(read("package.json")) as { dependencies: Record<string, string> }).dependencies["maplibre-gl"];
   assert.match(version ?? "", /^5\.\d+\.\d+$/, "maplibre-gl is an exact 5.x (6.x cannot find its worker inside a bundled chunk)");
+  // Dependabot proposed 6.22.0 as #1280 on 18 Dec 2026, red by construction against the pin above. Its
+  // majors are ignored so a red map PR does not come back every Monday; minors and patches still flow.
+  const dependabotYml = read(".github/dependabot.yml").replace(/^\s*#.*$/gm, "");
+  assert.match(
+    dependabotYml,
+    /- dependency-name: maplibre-gl\s*\n\s+update-types: \["version-update:semver-major"\]/,
+    "HEADLINE: Dependabot never proposes a maplibre-gl major (6.x cannot find its worker inside a bundled chunk)",
+  );
 }

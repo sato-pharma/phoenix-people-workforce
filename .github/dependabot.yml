@@ -79,6 +79,13 @@ updates:
       # tests/pdfjs-browser-polyfill.test.ts.
       - dependency-name: pdfjs-dist
         update-types: ["version-update:semver-major"]
+      # maplibre-gl majors stay MANUAL. 6.x looks for its worker file beside its own file, which a
+      # bundled Next chunk does not have, so every map screen would stop drawing; the app pins an exact
+      # 5.x (tests/open-map-engine.test.ts). #1280 proposed 6.22.0 on 18 Dec 2026 and went red by
+      # construction. Moving to 6 is a migration of its own; minors and patches of 5 still flow in the
+      # weekly group. Pinned by tests/open-map-engine.test.ts.
+      - dependency-name: maplibre-gl
+        update-types: ["version-update:semver-major"]
       # puppeteer-core and sharp are installed into the production image a SECOND time, from
       # infra/runtime-extras, whose pins must equal pnpm-lock.yaml (tests/offer-pdf-runtime.test.ts,
       # tests/dockerfile-reproducible.test.ts). Dependabot rewrites package.json and the lockfile
