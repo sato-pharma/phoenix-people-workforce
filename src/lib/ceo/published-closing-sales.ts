@@ -56,8 +56,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { AccessContext } from "@/lib/auth/permissions";
+import type { SalesRecordInput } from "@/lib/sales/types";
 import { isClosingPeriodComplete } from "@/lib/sales/closing-period-gate";
 import { loadOperationalRegionResolver } from "@/lib/sales/closing-organogram-regions";
+import { summarizeSalesLinkage } from "@/lib/sales/employees";
 import {
   SALES_LINES,
   lineName,
@@ -87,6 +89,17 @@ export type PublishedClosingSales = {
   monthly: Array<{ period: string; value: number; target: number }>;
   /** Over the published months that carry a target, graded per line; rate null when target 0. */
   achievement: { sales: number; target: number; rate: number | null; fromPeriod: string; toPeriod: string } | null;
+  /**
+   * The overview's "Sales linkage" bar: of the district managers the published months name, the
+   * share the employee directory holds as a district manager of that line. Null when no manager is
+   * named. Set by loadPublishedClosingSales only; the pure aggregation leaves it out.
+   *
+   * It used to come from the platform metrics' sales section, which builds the whole sales
+   * dashboard (every closing row since January, six lookup tables, every aggregation) for this one
+   * figure: 3.2 to 4.1 s of the CEO top band's ~7.6 s, measured 18 Dec 2026. Read from the rows
+   * this file already loads it gave the same figure, 18 of 23, with the same five managers unmatched.
+   */
+  managerLinkageRate?: number | null;
 };
 
 /** The tracked lines' codes — Head Office has none and is never one of them. */
@@ -122,6 +135,59 @@ function shareRows(sums: Map<string, number>, total: number): Array<{ name: stri
     .sort((left, right) => right.value - left.value || left.name.localeCompare(right.name));
 }
 
+/** The rows the overview counts: a tracked line, a month of the headline year, published. */
+function publishedYearRows(
+  rows: readonly AchievementRow[],
+  publishedKeys: ReadonlySet<string>,
+  yearPeriods: ReadonlySet<string>,
+): AchievementRow[] {
+  return rows.filter(
+    (row) =>
+      row.lineCode != null
+      && TRACKED_LINE_CODES.has(row.lineCode)
+      && yearPeriods.has(row.period)
+      && isRowPublished(row, publishedKeys),
+  );
+}
+
+/**
+ * The published rows as the records summarizeSalesLinkage reads: the rep, the district manager
+ * (upper-cased, as the dashboard's canonical records carry them) and the line's name.
+ */
+export function publishedManagerLinkageRecords(input: {
+  rows: readonly AchievementRow[];
+  publishedKeys: ReadonlySet<string>;
+  now?: Date;
+}): SalesRecordInput[] {
+  const periods = companyPublishedPeriods(input.publishedKeys, input.now ?? new Date());
+  const period = periods[periods.length - 1];
+  if (!period) return [];
+  const year = period.slice(0, 4);
+  const yearPeriods = new Set(periods.filter((candidate) => candidate.startsWith(`${year}-`)));
+  return publishedYearRows(input.rows, input.publishedKeys, yearPeriods).map((row, index) => ({
+    employeeHrId: String(row.repHrId ?? "").trim().toUpperCase() || null,
+    managerHrId: String(row.dmHrId ?? "").trim().toUpperCase() || null,
+    employeeLookupKey: null,
+    employeeName: null,
+    line: lineName(row.lineCode),
+    period: row.period,
+    product: row.productCode,
+    factoryPrice: 0,
+    family: "",
+    month: Number(row.period.slice(5, 7)),
+    year: Number(row.period.slice(0, 4)),
+    rowNumber: index + 1,
+    salesType: "",
+    salesUnits: row.actualUnits,
+    salesValue: row.actualValue,
+    targetUnits: row.targetUnits ?? 0,
+    targetValue: row.targetValue ?? 0,
+    territory: row.areaCode ?? "",
+    validationNotes: [],
+    validationState: "valid",
+  }));
+}
+
 /**
  * The pure half: engine rows + the published (line, period) keys → the overview's figures.
  *
@@ -144,13 +210,7 @@ export function aggregatePublishedClosingSales(input: {
   const year = period.slice(0, 4);
   const yearPeriods = new Set(periods.filter((candidate) => candidate.startsWith(`${year}-`)));
 
-  const rows = input.rows.filter(
-    (row) =>
-      row.lineCode != null
-      && TRACKED_LINE_CODES.has(row.lineCode)
-      && yearPeriods.has(row.period)
-      && isRowPublished(row, input.publishedKeys),
-  );
+  const rows = publishedYearRows(input.rows, input.publishedKeys, yearPeriods);
 
   // ── The headline month ──────────────────────────────────────────────────────
   const headline = rows.filter((row) => row.period === period);
@@ -238,5 +298,10 @@ export async function loadPublishedClosingSales(access: AccessContext): Promise<
     loadOperationalRegionResolver(),
   ]);
 
-  return aggregatePublishedClosingSales({ rows, publishedKeys, regionNameOf: regions.regionName });
+  const published = aggregatePublishedClosingSales({ rows, publishedKeys, regionNameOf: regions.regionName });
+  if (!published) return null;
+  // An unreadable directory leaves the bar uncomputed (null) rather than failing the sales figures.
+  const linkage = await summarizeSalesLinkage(publishedManagerLinkageRecords({ rows, publishedKeys })).catch(() => null);
+  const managerLinkageRate = linkage && linkage.dsmTotal > 0 ? linkage.dsmLinked / linkage.dsmTotal : null;
+  return { ...published, managerLinkageRate };
 }
