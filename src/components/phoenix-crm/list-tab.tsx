@@ -38,43 +38,25 @@ import { Plus, Search } from "lucide-react";
 
 import { RepsListTiles } from "@/components/crm/reps-list-board";
 import { RepsListContacts } from "@/components/crm/reps-list-tables";
-import { AddPharmacyScreen } from "@/components/phoenix-crm/add-pharmacy";
 import { crmUrl, useCrmGet, type CrmResource } from "@/components/phoenix-crm/api";
 import { CustomerListBoard, CustomerRowAction, type CustomerListVariant } from "@/components/phoenix-crm/customer-list-board";
 import { countText, dayLabel, dayLabelWithYear } from "@/components/phoenix-crm/format";
 import { placeName, territoryLine } from "@/components/phoenix-crm/labels";
-import { CustomerScreen } from "@/components/phoenix-crm/list-customer";
 import { TodayPlanSection } from "@/components/phoenix-crm/list-today-plan";
+import { preloadListFlowScreens, useListFlowScreens } from "@/components/phoenix-crm/list-flow-load";
 import {
-  AddPlaceScreen,
-  AddRequestScreen,
-  DropScreen,
-  EditDetailsScreen,
-  EditPlaceScreen,
-  GradeScreen,
   listBoardUrl,
   listUrl,
-  RestoreRequestScreen,
-  SavedScreen,
-  ValidateScreen,
   type ListNotice,
   type ListScreen,
   type ListScreenBase,
   type SavedPlace,
-} from "@/components/phoenix-crm/list-screens";
+} from "@/components/phoenix-crm/list-screen-kit";
 import { releaseCapturedPhoto } from "@/components/phoenix-crm/captured-photo";
 import type { CapturedPhoto } from "@/components/phoenix-crm/live-photo-capture";
-import { PharmacyDetailsScreen } from "@/components/phoenix-crm/pharmacy-details";
-import { PlaceMoveScreen } from "@/components/phoenix-crm/place-move-screen";
-import { VenueTimetableScreen } from "@/components/phoenix-crm/venue-timetable-screen";
-import { SignboardRetakeScreen } from "@/components/phoenix-crm/signboard-retake-screen";
-import { SeatInVenueScreen } from "@/components/phoenix-crm/seat-in-venue-screen";
-import { TrustedPointScreen } from "@/components/phoenix-crm/trusted-point-screen";
-import { AdminPhotoAskCard } from "@/components/phoenix-crm/admin-photo-ask-card";
-import { AdminPhotoScreen } from "@/components/phoenix-crm/admin-photo-screen";
 import type { PlaceDraftState } from "@/components/phoenix-crm/place-editor";
 import type { SeatedDraftState } from "@/components/phoenix-crm/shared-place-screens";
-import { RequestCard, sortRequests } from "@/components/phoenix-crm/request-card";
+import { sortRequests } from "@/components/phoenix-crm/request-order";
 import {
   CrmBlock,
   CrmButton,
@@ -292,6 +274,16 @@ export function ListTab({
 
   const view = resource.data;
 
+  // 🔴 THE LIST'S SCREENS FOLLOW THE LIST (owner, 19 Dec 2026: "shrink the List"). Every screen a tap opens —
+  // the customer's page, Validate, the place, grade, drop and request screens, the Requests cards — is in
+  // `list-flow-screens.ts`, downloaded the moment the list is on screen rather than before it. A tap quicker
+  // than the signal waits on "Opening"; a lost download offers Try again.
+  const listShown = view !== null;
+  useEffect(() => {
+    if (listShown) preloadListFlowScreens();
+  }, [listShown]);
+  const flow = useListFlowScreens();
+
   // 🔴 THE BOARD'S REQUEST LIVES HERE, NOT IN ITS SECTION (2026-10-01, "slow to transfer between page
   // and page", Phoenix CRM first). It was `useCrmGet` inside BoardSection, which unmounts whenever he
   // picks another part of the list or opens a customer, so every return to "The list" asked for the
@@ -326,6 +318,34 @@ export function ListTab({
     setSection(next);
   }
 
+  /** The list's home: where the tab opens, and what an unknown screen falls back to. */
+  const listHome = (shown: TerritoryListView): ReactNode => (
+    <ListHome
+      board={board}
+      cairoToday={cairoToday}
+      error={resource.error}
+      notice={notice}
+      onOpen={(next) => go(next)}
+      onRequestChanged={(message) => showNotice({ tone: "info", title: message })}
+      onRetry={resource.reload}
+      onRowAction={rowAction}
+      query={query}
+      season={season}
+      section={section}
+      seatId={seatId}
+      setQuery={setQuery}
+      setSeason={setSeason}
+      setSection={pickSection}
+      setTypeFilter={setTypeFilter}
+      setWeekday={setWeekday}
+      test={test}
+      today={today}
+      typeFilter={typeFilter}
+      view={shown}
+      weekday={weekday}
+    />
+  );
+
   let body: ReactNode;
 
   if (!view) {
@@ -334,7 +354,20 @@ export function ListTab({
         {resource.error ? <CrmLoadError message={resource.error} onRetry={resource.reload} /> : <CrmLoading label="Loading the customer list" />}
       </CrmPanel>
     );
+  } else if (current.name === "home") {
+    body = listHome(view);
+  } else if (!flow.screens) {
+    body = (
+      <CrmPanel eyebrow="List" title="Customer list">
+        {flow.failed ? (
+          <CrmLoadError message="This screen did not arrive. Check the connection, then try again." onRetry={flow.retry} />
+        ) : (
+          <CrmLoading label="Opening" />
+        )}
+      </CrmPanel>
+    );
   } else {
+    const screens = flow.screens;
     const base: ListScreenBase = {
       cairoToday,
       refreshing: resource.loading,
@@ -348,7 +381,7 @@ export function ListTab({
     switch (current.name) {
       case "customer":
         body = (
-          <CustomerScreen
+          <screens.CustomerScreen
             {...base}
             customerId={current.customerId}
             notice={notice}
@@ -362,7 +395,7 @@ export function ListTab({
       case "validate": {
         const { contactCrmId } = current;
         body = (
-          <ValidateScreen
+          <screens.ValidateScreen
             {...base}
             key={`validate-${contactCrmId}`}
             onAddPlaceInstead={addPlaceInstead}
@@ -378,7 +411,7 @@ export function ListTab({
       case "validate-listed": {
         const { customerId } = current;
         body = (
-          <ValidateScreen
+          <screens.ValidateScreen
             {...base}
             key={`validate-listed-${customerId}`}
             onAddPlaceInstead={addPlaceInstead}
@@ -393,7 +426,7 @@ export function ListTab({
       }
       case "new":
         body = (
-          <ValidateScreen
+          <screens.ValidateScreen
             {...base}
             key="new"
             onAddPlaceInstead={addPlaceInstead}
@@ -407,7 +440,7 @@ export function ListTab({
       case "add-pharmacy":
         // By its name, with no photo and no approval (owner, 2026-10-03): it opens on his list at once.
         body = (
-          <AddPharmacyScreen
+          <screens.AddPharmacyScreen
             backLabel="List"
             from="list"
             key="add-pharmacy"
@@ -424,7 +457,7 @@ export function ListTab({
         const { customerId } = current;
         const pharmacy = view.customers.find((customer) => customer.customerId === customerId);
         body = pharmacy ? (
-          <PharmacyDetailsScreen
+          <screens.PharmacyDetailsScreen
             backLabel="Pharmacy"
             key={`pharmacy-details-${customerId}`}
             onBack={() => openCustomer(customerId)}
@@ -458,7 +491,7 @@ export function ListTab({
       case "restore": {
         const { customerId, from } = current;
         body = (
-          <RestoreRequestScreen
+          <screens.RestoreRequestScreen
             {...base}
             customerId={customerId}
             key={`restore-${customerId}`}
@@ -471,7 +504,7 @@ export function ListTab({
       case "add-request": {
         const { customerId } = current;
         body = (
-          <AddRequestScreen
+          <screens.AddRequestScreen
             {...base}
             customerId={customerId}
             key={`add-request-${customerId}`}
@@ -484,7 +517,7 @@ export function ListTab({
       case "add-place": {
         const { customerId } = current;
         body = (
-          <AddPlaceScreen
+          <screens.AddPlaceScreen
             {...base}
             customerId={customerId}
             initialDraft={current.draft}
@@ -502,7 +535,7 @@ export function ListTab({
       case "edit-place": {
         const { customerId, placeId } = current;
         body = (
-          <EditPlaceScreen
+          <screens.EditPlaceScreen
             {...base}
             customerId={customerId}
             key={`edit-place-${placeId}`}
@@ -516,7 +549,7 @@ export function ListTab({
       case "retake-signboard": {
         const { customerId, placeId } = current;
         body = (
-          <SignboardRetakeScreen
+          <screens.SignboardRetakeScreen
             {...base}
             customerId={customerId}
             key={`retake-signboard-${placeId}`}
@@ -532,7 +565,7 @@ export function ListTab({
         // `view.canMovePlaces`, and the screen refuses to draw for anyone else.
         const { customerId, placeId } = current;
         body = (
-          <PlaceMoveScreen
+          <screens.PlaceMoveScreen
             {...base}
             customerId={customerId}
             key={`move-place-${placeId}`}
@@ -549,7 +582,7 @@ export function ListTab({
         // a variant with no case here silently shows the list.
         const { customerId } = current;
         body = (
-          <SeatInVenueScreen
+          <screens.SeatInVenueScreen
             {...base}
             customerId={customerId}
             key={`seat-in-venue-${customerId}`}
@@ -564,7 +597,7 @@ export function ListTab({
         // and the screen refuses to draw for anyone else.
         const { customerId } = current;
         body = (
-          <TrustedPointScreen
+          <screens.TrustedPointScreen
             {...base}
             customerId={customerId}
             key={`trusted-point-${customerId}`}
@@ -579,7 +612,7 @@ export function ListTab({
         // screen refuses to draw for anyone else (owner, 2026-11-20).
         const { customerId } = current;
         body = (
-          <AdminPhotoScreen
+          <screens.AdminPhotoScreen
             {...base}
             customerId={customerId}
             key={`admin-photo-${customerId}`}
@@ -592,7 +625,7 @@ export function ListTab({
       case "venue-timetable": {
         const { customerId, mode, sharedPlaceId } = current;
         body = (
-          <VenueTimetableScreen
+          <screens.VenueTimetableScreen
             {...base}
             key={`venue-timetable-${sharedPlaceId}-${mode ?? "replace"}`}
             mode={mode ?? "replace"}
@@ -606,7 +639,7 @@ export function ListTab({
       case "grade": {
         const { customerId } = current;
         body = (
-          <GradeScreen
+          <screens.GradeScreen
             {...base}
             customerId={customerId}
             key={`grade-${customerId}`}
@@ -619,7 +652,7 @@ export function ListTab({
       case "edit-details": {
         const { customerId } = current;
         body = (
-          <EditDetailsScreen
+          <screens.EditDetailsScreen
             {...base}
             customerId={customerId}
             key={`edit-details-${customerId}`}
@@ -632,7 +665,7 @@ export function ListTab({
       case "drop": {
         const { contactCrmId, customerId } = current;
         body = (
-          <DropScreen
+          <screens.DropScreen
             {...base}
             contactCrmId={contactCrmId}
             customerId={customerId}
@@ -645,36 +678,11 @@ export function ListTab({
       }
       case "saved": {
         const { photo, saved } = current;
-        body = <SavedScreen onBack={home} onOpenCustomer={() => openCustomer(saved.customerId)} photo={photo} saved={saved} view={view} />;
+        body = <screens.SavedScreen onBack={home} onOpenCustomer={() => openCustomer(saved.customerId)} photo={photo} saved={saved} view={view} />;
         break;
       }
       default:
-        body = (
-          <ListHome
-            board={board}
-            cairoToday={cairoToday}
-            error={resource.error}
-            notice={notice}
-            onOpen={(next) => go(next)}
-            onRequestChanged={(message) => showNotice({ tone: "info", title: message })}
-            onRetry={resource.reload}
-            onRowAction={rowAction}
-            query={query}
-            season={season}
-            section={section}
-            seatId={seatId}
-            setQuery={setQuery}
-            setSeason={setSeason}
-            setSection={pickSection}
-            setTypeFilter={setTypeFilter}
-            setWeekday={setWeekday}
-            test={test}
-            today={today}
-            typeFilter={typeFilter}
-            view={view}
-            weekday={weekday}
-          />
-        );
+        body = listHome(view);
     }
   }
 
@@ -824,7 +832,7 @@ function ListHome({
 
       {/* The Super Admin's photo validation asks for this territory's live location (owner, 2026-11-20). Drawn
           only while one is open, under the chooser — never above it — and only for whoever validates here. */}
-      {view.canValidateReference ? <AdminPhotoAskCard seatId={seatId} test={test} /> : null}
+      {view.canValidateReference ? <LaterAdminPhotoAsk seatId={seatId} test={test} /> : null}
 
       {/* Only the Timetable reads this pair. The board and the customer parts (To validate, Your list,
           Outside the list, Archive) each carry their own filter row — brick, list, grade, specialty,
@@ -1298,6 +1306,7 @@ function RequestsSection({
   view: TerritoryListView;
 }) {
   const requests = sortRequests(view.requests);
+  const flow = useListFlowScreens();
   if (requests.length === 0) {
     return (
       <div className="border-t border-slate-100">
@@ -1305,10 +1314,22 @@ function RequestsSection({
       </div>
     );
   }
+  const screens = flow.screens;
+  if (!screens) {
+    return (
+      <div className="border-t border-slate-100">
+        {flow.failed ? (
+          <CrmLoadError message="The requests did not arrive. Check the connection, then try again." onRetry={flow.retry} />
+        ) : (
+          <CrmLoading label="Loading the requests" />
+        )}
+      </div>
+    );
+  }
   return (
     <div className="divide-y divide-slate-100 border-t border-slate-100">
       {requests.map((request) => (
-        <RequestCard
+        <screens.RequestCard
           canDecide
           canWithdraw={view.canEdit}
           key={request.requestId}
@@ -1320,4 +1341,13 @@ function RequestsSection({
       ))}
     </div>
   );
+}
+
+/**
+ * The Super Admin's photo ask card, once the List's screens are here (see `list-flow-screens.ts`). It only ever
+ * draws for whoever validates on this territory, so it waits for that file rather than travelling with the list.
+ */
+function LaterAdminPhotoAsk({ seatId, test }: { seatId: string; test: boolean }) {
+  const { screens } = useListFlowScreens();
+  return screens ? <screens.AdminPhotoAskCard seatId={seatId} test={test} /> : null;
 }

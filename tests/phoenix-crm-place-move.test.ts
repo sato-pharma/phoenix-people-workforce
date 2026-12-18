@@ -142,7 +142,7 @@ function checkScreens(): void {
   assert.match(customer, /disabled=\{reasonLength < PLACE_REASON_MIN\}/, "and Remove cannot be pressed without one");
 
   const tab = read("src/components/phoenix-crm/list-tab.tsx");
-  assert.match(tab, /case "move-place": \{[\s\S]*?<PlaceMoveScreen\b/, "the List opens the move screen, which itself refuses anyone but a mover");
+  assert.match(tab, /case "move-place": \{[\s\S]*?<screens\.PlaceMoveScreen\b/, "the List opens the move screen, which itself refuses anyone but a mover");
 }
 
 /**

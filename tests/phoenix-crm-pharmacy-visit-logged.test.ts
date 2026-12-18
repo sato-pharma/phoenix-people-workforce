@@ -405,7 +405,7 @@ export function runPhoenixCrmPharmacyVisitLoggedTests(): void {
     // The two doors: the List's header, and Pharmacy visit — which opens the visit form on the new one.
     const tab = code("src/components/phoenix-crm/list-tab.tsx");
     assert.match(tab, /onClick=\{\(\) => onOpen\(\{ name: "add-pharmacy" \}\)\}/);
-    assert.match(tab, /case "add-pharmacy":[\s\S]*?<AddPharmacyScreen[\s\S]*?from="list"/);
+    assert.match(tab, /case "add-pharmacy":[\s\S]*?<screens\.AddPharmacyScreen[\s\S]*?from="list"/);
     const visits = code("src/components/phoenix-crm/visits-tab.tsx");
     assert.match(visits, /onAddPharmacy=\{loaded\.enteredAs === "rep" \? \(\) => onStep\(\{ name: "pharmacy_new" \}\) : undefined\}/);
     assert.match(

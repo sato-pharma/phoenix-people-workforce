@@ -36,7 +36,7 @@ import {
   pendingVisitsText,
   referenceLastVisitText,
 } from "@/components/phoenix-crm/labels";
-import { placesDaysText } from "@/components/phoenix-crm/list-screens";
+import { placesDaysText } from "@/components/phoenix-crm/list-screen-kit";
 import {
   CrmBareSelect,
   CrmButton,

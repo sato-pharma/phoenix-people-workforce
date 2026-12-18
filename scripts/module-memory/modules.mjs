@@ -1014,6 +1014,23 @@ export const MODULES = [
   // that keeps the list current runs — so its two rules move here with the new one. `phoenix-crm` keeps every
   // glob it had, so a list file loads the pair and nothing that used to arrive stops arriving.
   // Account: `docs/module-memory.md`, "Limits".
+  // 🔴 SPLIT 2026-12-19, FOR THE REASON `phoenix-crm-approvals` RECORDS: the List's light-open rule took
+  // `phoenix-crm` to a 4,018-byte pointer against the 4,000 margin. It lives here; `phoenix-crm` keeps every
+  // glob it had, so a List file loads the PAIR.
+  {
+    id: "phoenix-crm-list-speed",
+    title: "How fast the Phoenix CRM List opens",
+    scope: "How fast the Phoenix CRM List opens on a weak signal: what the List tab and its board download first, and the screens a tap opens, which follow through list-flow-screens.ts.",
+    globs: [
+      "src/components/phoenix-crm/list-tab.tsx",
+      "src/components/phoenix-crm/list-flow-{load,screens}.ts",
+      "src/components/phoenix-crm/list-screen-kit.ts",
+      "src/components/phoenix-crm/request-order.ts",
+      "tests/phoenix-crm-list-light-open*",
+    ],
+    keywords: ["list slow", "shrink the list", "weak signal", "list screens", "list download"],
+    tables: [],
+  },
   {
     id: "phoenix-crm-reference-list",
     title: "Phoenix CRM — the reference list: the seat's customers and the mint that keeps them current",
