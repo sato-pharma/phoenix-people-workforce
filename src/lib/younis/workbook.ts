@@ -3,11 +3,13 @@
  * header band, the hairline grid, the 6% zebra and the status signal). It re-derives nothing: every cell is read
  * off the report `loadYounisReport` built and every word off `rules.ts`, so the file and the page say the same.
  *
- * ONE SHEET, because the manager asked not to open several things: the month's figures for PM and AM APART at the
- * head, then one table — a row per doctor, a column per day with a tick where a visit landed (the visit count when
+ * ONE SHEET, because the manager asked not to open several things. The frozen head is ONLY the house title and the
+ * column header (owner, 18 Dec 2026: the figures above the table took the page on a small laptop or a phone), so the
+ * table starts at row 4 — a row per doctor, a column per day with a tick where a visit landed (the visit count when
  * there were two), the total, the grade target and where he stands, the visit days, the days between them, and
  * the note. One table so the filter works on it (by list, brick, result); two foot rows count each day's PM and AM
- * visits apart, never in one row.
+ * visits apart, never in one row. The month's figures for PM and AM APART and the key sit UNDER the table; the
+ * subtitle carries the two coverage figures so they are still seen first.
  */
 
 import ExcelJS from "exceljs";
@@ -35,7 +37,7 @@ const HAIR = { color: { argb: HOUSE_XLSX_COLORS.hair }, style: "hair" as const }
 const GRID = { bottom: HAIR, left: HAIR, right: HAIR, top: HAIR };
 
 const LEAD = [
-  { label: "Doctor", width: 30 },
+  { label: "Doctor", width: 22 },
   { label: "Speciality", width: 15 },
   { label: "Brick", width: 17 },
   { label: "List", width: 6 },
@@ -91,40 +93,22 @@ export async function buildYounisWorkbook(report: YounisReport, generatedAtIso: 
   let row = writeHouseMasthead(workbook, sheet, {
     columns: columnCount,
     provenance: [houseGeneratedAt(generatedAtIso), report.territory.territory],
-    subtitle: `Younis · every doctor against every day of the month · ${report.territory.territory}${report.month.inProgress ? " · month still running" : ""}`,
+    subtitle: [
+      "Younis",
+      report.territory.territory,
+      ...(report.month.inProgress ? ["month still running"] : []),
+      ...YOUNIS_LISTS.map((list) => `${YOUNIS_LIST_LABEL[list]} covered ${report.summaries[list].covered} of ${report.summaries[list].doctors}`),
+      "figures and key under the table",
+    ].join(" · "),
     title,
   });
 
-  // ── The month's figures, PM and AM apart ─────────────────────────────────────────────────────────
-  row += 1;
-  const lines = [
-    ...YOUNIS_LISTS.map((list) => ({ emphasis: true, text: younisSummaryLine(list, report.summaries[list]) })),
-    ...YOUNIS_LISTS.filter((list) => report.waitingForValidation[list] > 0).map((list) => ({
-      emphasis: false,
-      text: `${report.waitingForValidation[list]} ${YOUNIS_LIST_LABEL[list]} are waiting for validation — not on this sheet, and their visits count in nothing until they are validated.`,
-    })),
-    {
-      emphasis: false,
-      text: `A tick is a counted visit; a number is two or more on one day. Grey days are Thursday, Friday and national holidays. "Days between" in amber is a repeat inside ${CLOSE_REPEAT_DAYS} days. Pharmacies are not on this sheet.`,
-    },
-    ...(report.holidaysUnread ? [{ emphasis: false, text: "The holiday calendar could not be read, so a holiday may show as a working day." }] : []),
-  ];
-  for (const line of lines) {
-    sheet.mergeCells(row, 1, row, columnCount);
-    const cell = sheet.getCell(row, 1);
-    cell.value = line.text;
-    cell.font = { bold: line.emphasis, color: { argb: line.emphasis ? HOUSE_XLSX_COLORS.deep : HOUSE_XLSX_COLORS.body }, name: HOUSE_XLSX_FONT, size: 10 };
-    cell.alignment = { horizontal: "left", indent: 1, vertical: "middle", wrapText: true };
-    cell.border = { left: { color: { argb: HOUSE_XLSX_COLORS.light }, style: "thick" } };
-    sheet.getRow(row).height = 18;
-    row += 1;
-  }
-  row += 1;
-
-  // ── The header ───────────────────────────────────────────────────────────────────────────────────
+  // ── The header — straight under the masthead, so the frozen head is the title and this row and nothing more
+  // (owner, 18 Dec 2026: the figures above the table took the page, and a manager opens this on a small laptop
+  // or a phone). The month's figures and the key go UNDER the table.
   const headerRowNumber = row;
   const header = sheet.getRow(row);
-  header.height = 30;
+  header.height = 26;
   const headerCell = (column: number, value: string, center: boolean, muted = false) => {
     const cell = header.getCell(column);
     cell.value = value;
@@ -211,6 +195,31 @@ export async function buildYounisWorkbook(report: YounisReport, generatedAtIso: 
     const empty = sheet.getCell(row, 1);
     empty.value = "No validated doctor on this territory's list this month.";
     empty.font = { color: { argb: HOUSE_XLSX_COLORS.muted }, italic: true, name: HOUSE_XLSX_FONT, size: 10 };
+  }
+
+  // ── The month's figures, PM and AM apart, and the key — under the table, out of the frozen head ─────────
+  row += 2;
+  const lines = [
+    ...YOUNIS_LISTS.map((list) => ({ emphasis: true, text: younisSummaryLine(list, report.summaries[list]) })),
+    ...YOUNIS_LISTS.filter((list) => report.waitingForValidation[list] > 0).map((list) => ({
+      emphasis: false,
+      text: `${report.waitingForValidation[list]} ${YOUNIS_LIST_LABEL[list]} are waiting for validation — not on this sheet, and their visits count in nothing until they are validated.`,
+    })),
+    {
+      emphasis: false,
+      text: `A tick is a counted visit; a number is two or more on one day. Grey days are Thursday, Friday and national holidays. "Days between" in amber is a repeat inside ${CLOSE_REPEAT_DAYS} days. Pharmacies are not on this sheet.`,
+    },
+    ...(report.holidaysUnread ? [{ emphasis: false, text: "The holiday calendar could not be read, so a holiday may show as a working day." }] : []),
+  ];
+  for (const line of lines) {
+    sheet.mergeCells(row, 1, row, columnCount);
+    const cell = sheet.getCell(row, 1);
+    cell.value = line.text;
+    cell.font = { bold: line.emphasis, color: { argb: line.emphasis ? HOUSE_XLSX_COLORS.deep : HOUSE_XLSX_COLORS.body }, name: HOUSE_XLSX_FONT, size: 10 };
+    cell.alignment = { horizontal: "left", indent: 1, vertical: "middle", wrapText: true };
+    cell.border = { left: { color: { argb: HOUSE_XLSX_COLORS.light }, style: "thick" } };
+    sheet.getRow(row).height = 18;
+    row += 1;
   }
 
   sheet.views = [{ showGridLines: false, state: "frozen", xSplit: 1, ySplit: headerRowNumber }];

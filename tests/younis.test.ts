@@ -187,6 +187,23 @@ export async function runYounisTests() {
   assert.ok(flat.includes("PM doctors — visits that day") && flat.includes("AM accounts — visits that day"), "two foot rows, never one");
   assert.ok(!flat.includes("Pharmacy |"), "no pharmacy row");
 
+  // The frozen head is the house title and the column header and nothing more (owner, 18 Dec 2026: the figures
+  // above the table took the page on a small laptop or a phone) — the figures and the key sit UNDER the table.
+  let headerRow = 0;
+  let pmLineRow = 0;
+  let keyRow = 0;
+  sheet.eachRow((row, number) => {
+    const first = String(row.getCell(1).value ?? "");
+    if (first === "Doctor") headerRow = number;
+    if (first.startsWith("PM doctors — 3 on the list")) pmLineRow = number;
+    if (first.startsWith("A tick is a counted visit")) keyRow = number;
+  });
+  assert.equal(headerRow, 4, "the column header sits straight under the three masthead rows");
+  assert.equal(sheet.views[0]?.state, "frozen");
+  assert.equal((sheet.views[0] as { ySplit?: number }).ySplit, 4, "only the masthead and the header are frozen");
+  assert.ok(pmLineRow > headerRow + rows.length && keyRow > pmLineRow, "the figures and the key come after the doctors");
+  assert.ok(String(sheet.getRow(2).getCell(1).value).includes("PM doctors covered 2 of 3 · AM accounts covered 1 of 1"), "the subtitle still carries both coverage figures");
+
   // ── One reader: the reports' own list and visits, never a second query of the visit table ────────────
   const server = stripComments(readFileSync("src/lib/younis/server.ts", "utf8"));
   assert.match(server, /import \{ listedCustomers, visitDaysByCustomer \} from "@\/lib\/phoenix-crm\/server\/reports"/);
