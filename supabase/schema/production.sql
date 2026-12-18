@@ -69058,7 +69058,7 @@ CREATE TABLE public.page_timings (
     CONSTRAINT page_timings_device_check CHECK ((device = ANY (ARRAY['low'::text, 'high'::text, 'unknown'::text]))),
     CONSTRAINT page_timings_kind_check CHECK ((kind = ANY (ARRAY['hard'::text, 'soft'::text]))),
     CONSTRAINT page_timings_max_ms_check CHECK ((max_ms >= 0)),
-    CONSTRAINT page_timings_metric_check CHECK ((metric = ANY (ARRAY['ttfb'::text, 'fcp'::text, 'lcp'::text, 'interactive'::text, 'first_data'::text, 'soft'::text]))),
+    CONSTRAINT page_timings_metric_check CHECK ((metric = ANY (ARRAY['ttfb'::text, 'fcp'::text, 'lcp'::text, 'interactive'::text, 'first_data'::text, 'soft'::text, 'lookup'::text, 'connect'::text, 'wait'::text, 'download'::text]))),
     CONSTRAINT page_timings_p50_ms_check CHECK ((p50_ms >= 0)),
     CONSTRAINT page_timings_p90_ms_check CHECK ((p90_ms >= 0)),
     CONSTRAINT page_timings_path_check CHECK (((char_length(path) <= 200) AND (path ~ '^/[a-z][a-z0-9-]{0,48}(/([a-z][a-z0-9-]{0,48}|:id)){0,5}$'::text)))

@@ -126,9 +126,52 @@ export type PageTimingDevice = "high" | "low" | "unknown";
  * ttfb: the first byte · fcp: the first content painted · lcp: the largest content painted (the page looks
  * ready) · interactive: the document is parsed and the app can take a tap · first_data: the first answer
  * to the page's own data read landed (isPageDataRequest) · soft: a tap inside the app to its page rendering.
+ * The hard load's road to its first byte, as DURATIONS (owner, 18 Dec 2026, "Measure the connection"):
+ * lookup: finding the server's address · connect: opening the connection, the secure handshake included ·
+ * wait: the request sent to the first byte back (the server's work and one trip there and back) ·
+ * download: the first byte of the page to its last. lookup and connect are kept only when they happened, so
+ * their count beside ttfb's says how many loads opened a new connection.
  * All in milliseconds.
  */
-export type PageTimingMetric = "fcp" | "first_data" | "interactive" | "lcp" | "soft" | "ttfb";
+export type PageTimingMetric = "connect" | "download" | "fcp" | "first_data" | "interactive" | "lcp" | "lookup" | "soft" | "ttfb" | "wait";
+
+/** The navigation entry's fields the connection stages are read from (PerformanceNavigationTiming has them all). */
+export type PageTimingNavigationEntry = {
+  domainLookupStart: number;
+  domainLookupEnd: number;
+  connectStart: number;
+  connectEnd: number;
+  requestStart: number;
+  responseStart: number;
+  responseEnd: number;
+};
+
+/**
+ * The hard load's four connection stages, each a duration, or absent. A stage the browser did not run (the
+ * address already known, a connection already open) reads 0 and is left OUT, never sent as 0, so its median
+ * is the median of the loads that paid it. A stage whose end the browser has not reached yet (the page still
+ * streaming when the tab was hidden) is left out too.
+ */
+export function connectionStages(entry: PageTimingNavigationEntry | null | undefined): {
+  lookup?: number;
+  connect?: number;
+  wait?: number;
+  download?: number;
+} {
+  if (!entry) return {};
+  const span = (start: number, end: number): number | undefined =>
+    Number.isFinite(start) && Number.isFinite(end) && start > 0 && end > start ? end - start : undefined;
+  const stages: { lookup?: number; connect?: number; wait?: number; download?: number } = {};
+  const lookup = span(entry.domainLookupStart, entry.domainLookupEnd);
+  const connect = span(entry.connectStart, entry.connectEnd);
+  const wait = span(entry.requestStart, entry.responseStart);
+  const download = span(entry.responseStart, entry.responseEnd);
+  if (lookup !== undefined) stages.lookup = lookup;
+  if (connect !== undefined) stages.connect = connect;
+  if (wait !== undefined) stages.wait = wait;
+  if (download !== undefined) stages.download = download;
+  return stages;
+}
 
 export type PageTimingReport = {
   device: PageTimingDevice;
@@ -209,6 +252,10 @@ const HARD_FIELDS: ReadonlyArray<readonly [key: string, metric: PageTimingMetric
   ["lcp", "lcp"],
   ["interactive", "interactive"],
   ["firstData", "first_data"],
+  ["lookup", "lookup"],
+  ["connect", "connect"],
+  ["wait", "wait"],
+  ["download", "download"],
 ];
 
 function milliseconds(value: unknown): number | null {
@@ -234,7 +281,7 @@ function hardReport(body: Record<string, unknown>, device: PageTimingDevice): Pa
 
 /**
  * The reports one beacon carries, or none. A body is
- * `{ device, hard?: { path, ttfb, fcp, lcp, interactive, firstData }, soft?: [{ path, ms }] }`; the first
+ * `{ device, hard?: { path, ttfb, fcp, lcp, interactive, firstData, lookup, connect, wait, download }, soft?: [{ path, ms }] }`; the first
  * beacon put the hard load's `path`, `fcp` and `lcp` at the top level, and a browser holding that bundle
  * for a day still sends it. Unknown fields are dropped; a path outside the signed-in sections, a
  * negative or absurd number, a tap with no page and anything past the tap limit are refused.

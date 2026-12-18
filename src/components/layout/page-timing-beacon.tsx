@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-import { PAGE_TIMING_SOFT_BATCH_LIMIT, deviceClassOf, hardLoadFirstData, type PageTimingDevice } from "@/lib/observability/page-timing-intake";
+import { PAGE_TIMING_SOFT_BATCH_LIMIT, connectionStages, deviceClassOf, hardLoadFirstData, type PageTimingDevice } from "@/lib/observability/page-timing-intake";
 
 // Reports how long this page took, once, when the tab is hidden or closed — and, since 1 Nov 2026, how
 // long each TAP inside the app took to reach its page. It sends page paths (no query, no hash),
@@ -107,6 +107,8 @@ export function PageTimingBeacon() {
       send({
         device: deviceClass(),
         hard: {
+          // Where the time before the first byte went: the address, the connection, the server, the download.
+          ...connectionStages(navigation),
           fcp: firstContent,
           firstData: firstApiResponseEnd(loadedPath),
           interactive,

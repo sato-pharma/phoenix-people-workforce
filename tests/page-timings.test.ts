@@ -5,6 +5,7 @@ import {
   PAGE_TIMING_DIGIT_PAGE_NAMES,
   PAGE_TIMING_SECTIONS,
   PAGE_TIMING_SOFT_BATCH_LIMIT,
+  connectionStages,
   deviceClassOf,
   hardLoadFirstData,
   isPageDataRequest,
@@ -70,6 +71,48 @@ export function runPageTimingsTests() {
   assert.deepEqual(sanitizePageTimings({ hard: { path: "/login", ttfb: 300 } }), [], "a public page is refused: only signed-in pages are timed");
   assert.deepEqual(sanitizePageTimings({ hard: { path: "/admin", ttfb: -5, lcp: 9_999_999 } }), [], "negative and absurd numbers are dropped");
   assert.deepEqual(sanitizePageTimings([{ path: "/admin", ttfb: 300 }]), [], "an array body is refused");
+
+  // ── The road to the first byte (owner, 18 Dec 2026, "Measure the connection") ─────────────────────
+  // On the rep tablets Visits reached its first byte at 1.9 s typically and 7.2 s for 1 load in 10 while the server
+  // began answering in about 0.2 s. These four durations say where that time goes.
+  {
+    const fresh = { domainLookupStart: 12, domainLookupEnd: 180, connectStart: 180, connectEnd: 940, requestStart: 941, responseStart: 1610, responseEnd: 2400 };
+    assert.deepEqual(
+      connectionStages(fresh),
+      { lookup: 168, connect: 760, wait: 669, download: 790 },
+      "HEADLINE: a fresh load reports finding the server, opening the connection, the server's wait and the download",
+    );
+    const reused = { domainLookupStart: 5, domainLookupEnd: 5, connectStart: 5, connectEnd: 5, requestStart: 6, responseStart: 300, responseEnd: 0 };
+    assert.deepEqual(
+      connectionStages(reused),
+      { wait: 294 },
+      "a stage the browser did not run is left OUT, never sent as 0, and a download still streaming is not a download",
+    );
+    assert.deepEqual(connectionStages(null), {}, "no navigation entry, no stages");
+    assert.deepEqual(connectionStages({ ...fresh, requestStart: 0 }).wait, undefined, "a request the browser never timed has no wait");
+    assert.deepEqual(
+      sanitizePageTimings({ device: "low", hard: { path: VISITS, ttfb: 1610, lookup: 168.4, connect: 760, wait: 669, download: 790.2 } })[0]?.metrics,
+      { connect: 760, download: 790, lookup: 168, ttfb: 1610, wait: 669 },
+      "the intake keeps the four stages, rounded, beside the first byte",
+    );
+    assert.deepEqual(
+      sanitizePageTimings({ hard: { path: VISITS, connect: 999_999 } }),
+      [],
+      "an absurd stage is dropped like any other number",
+    );
+    assert.ok(
+      readSummaryRow({ path: VISITS, kind: "hard", device: "low", metric: "connect", count: 3, p50_ms: 700, p90_ms: 1900, max_ms: 2400 }),
+      "the Slowest pages reader keeps a stage row rather than dropping it as unknown",
+    );
+    const stagesMigration = stripSqlComments(read("supabase/migrations/20261218224424_page_timings_connection_stages.sql"));
+    for (const metric of ["ttfb", "fcp", "lcp", "interactive", "first_data", "soft", "lookup", "connect", "wait", "download"]) {
+      assert.ok(stagesMigration.includes(`'${metric}'`), `the table's check takes ${metric} — one unknown name loses the whole hour's batch`);
+    }
+    assert.ok(
+      code("src/components/layout/page-timing-beacon.tsx").includes("...connectionStages(navigation),"),
+      "the beacon sends the stages of the hard load it measured",
+    );
+  }
 
   const taps = sanitizePageTimings({
     device: "high",
