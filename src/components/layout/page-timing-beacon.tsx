@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 
+import { openedFromCopy, openedFromCopySoFar } from "@/components/phoenix-crm/instant-open-client";
 import { PAGE_TIMING_SOFT_BATCH_LIMIT, connectionStages, deviceClassOf, hardLoadFirstData, type PageTimingDevice } from "@/lib/observability/page-timing-intake";
 
 // Reports how long this page took, once, when the tab is hidden or closed — and, since 1 Nov 2026, how
@@ -75,6 +76,9 @@ export function PageTimingBeacon() {
     if (typeof PerformanceObserver === "undefined" || !canBeacon()) return;
     // The root layout mounts this once per document, so this is the address the hard load belongs to.
     const loadedPath = window.location.pathname;
+    // Whether the tablet answered this load from its saved copy of Visits: such a load is filed as a copy open,
+    // never among the network loads it would otherwise make look fast (src/lib/phoenix-crm/instant-open.ts).
+    void openedFromCopy();
 
     let firstContent: number | null = null;
     let largestContent: number | null = null;
@@ -115,6 +119,7 @@ export function PageTimingBeacon() {
           lcp: largestContent,
           path: loadedPath,
           ttfb: firstByte,
+          ...(openedFromCopySoFar() ? { copy: true } : {}),
         },
       });
     };

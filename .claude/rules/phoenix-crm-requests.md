@@ -19,6 +19,10 @@ paths:
   - "src/components/phoenix-crm/reload-run.ts"
   - "app/employee-portals/field-crm/page.tsx"
   - "tests/repeated-request-burst*"
+  - "src/lib/phoenix-crm/instant-open*.ts"
+  - "src/components/phoenix-crm/instant-open-{client,visits}.{ts,tsx}"
+  - "public/phoenix-visits-sw.js"
+  - "tests/instant-open-visits.test.ts"
 ---
 
 # Module memory — Phoenix CRM — how a request answers the screen
@@ -46,6 +50,7 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔴 **A ROW MERGED AWAY AS A DUPLICATE NEVER COMES BACK BY A REQUEST** (sweep, 11 Nov 2026: three came back on 13 Oct through ordinary bring-back requests). The trigger `phoenix_crm_customers_no_merged_return` raises `phoenix_crm:merged_duplicate` when a merged-away row leaves `dropped`, and both filing doors (`createListRequest` restore, `sfeBringBack`) ask `phoenix_crm_customer_merged_away` first. The owner's own reversal (two doctors sharing one name) sets `phoenix_crm.allow_merge_reversal = on` and records `customer_restored` with `why = merge_reversed`.
 - 🔴 **"SAME NAME ON THE LIST" FOLDS THE NAME EXACTLY AS THE DATABASE DOES** (sweep, 11 Nov 2026). `customerNameKey` (`name-fold.ts`) mirrors `phoenix_crm_fold_name` (honorifics, alef/yeh/teh-marbuta folds); its parity cases were read from production. The approver's queue carries `sameNameOnSeat` (`withSameNameMatches`), shown on the request card as a warning — never a block, two doctors can share a name.
 - 🔴 **A SAVED DECISION SAYS "SAVED" ON ITS OWN CARD AT ONCE** — and the Team tab filters and colours the two steps (owner, 2026-11-28: "when I press approve … in the SFE step, nothing happened"). Production showed every press saved (200, the event written); the Team tab took 2–6 s to reload while the card kept a live Approve and the notice sat out of sight at the top, so he pressed again. Both cards (`request-card.tsx`, `unplanned-visit-card.tsx`) keep the answer and draw no button until the reload moves the item on. "Show" filters Every step / Waiting for the manager / Waiting for SFE from ONE rule, `src/lib/phoenix-crm/waiting-step.ts` (a grade change is the manager's; with the rep or the Administrator's recorded visit = neither step); the requests filter also scopes Select all. Manager = amber, SFE = indigo, one `WAITING_STEP_LOOK` in `ui.tsx`. Pinned by `tests/phoenix-crm-waiting-step.test.ts`.
+- 🔴 **VISITS OPENS AT ONCE FROM THE TABLET'S SAVED COPY — ONE REP FIRST (`INSTANT_OPEN_VISITS_HR_IDS`), ITS OWN VISIT DAY ONLY, DELETED AT SIGN-IN, READ AGAIN THE MOMENT IT OPENS** (owner, 18 Dec 2026: *"Build it for one rep"*). `public/phoenix-visits-sw.js`, scoped to the Visits page alone (never OneSignal's "/"), answers a fresh load with the last page the tablet received while the same load goes to the server, whose answer is the next copy. Never served past the server's stamp (`visitDayEndsAt`, 02:00 Cairo) or 12 hours; a redirect, a 401/403 or an unstamped page deletes it, and so does the sign-in page. Opened from the copy, the day and the counts are read again at once. Saves go to the server as always. Widening it is a new HR id, nothing else. `src/lib/phoenix-crm/instant-open.ts`; `tests/instant-open-visits.test.ts`.
 <!-- module-memory:rules:end -->
 
 **Memory notes (0):** none filed under this module yet.

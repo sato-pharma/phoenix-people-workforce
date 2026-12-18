@@ -57,6 +57,7 @@ import { PHOENIX_CRM_PORTAL_BASE, PHOENIX_CRM_TEST_TAB_LABEL, phoenixCrmModulePa
 import { allowedTabs, isTabKey, openingTab, seatOf, territoriesFor, type SeatTab, type TabKey } from "@/lib/phoenix-crm/opening-tab";
 import { showsTelegramCard } from "@/lib/phoenix-crm/telegram-card";
 import type { PhoenixCrmOpeningOverview, PhoenixCrmOverview, PhoenixCrmOverviewDetails, TerritorySummary } from "@/lib/phoenix-crm/view-types";
+import { whenOpenedFromCopy } from "@/components/phoenix-crm/instant-open-client";
 import { runWakeRead, waitForNetwork, WAKE_ONLINE_WAIT_MS, WAKE_RETRY_SETTLE_MS, WAKE_SETTLE_MS, type WakeNetwork } from "@/lib/phoenix-crm/wake-refresh";
 import { cn } from "@/lib/utils";
 
@@ -407,6 +408,10 @@ export function PhoenixCrmApp({
       refreshRun.current += 1;
     };
   }, [refreshOverviewOnWake]);
+
+  // A page answered from the tablet's saved copy reads the counts again at once, by the same quiet path as a
+  // phone waking up (src/lib/phoenix-crm/instant-open.ts).
+  useEffect(() => whenOpenedFromCopy("overview", refreshOverviewOnWake), [refreshOverviewOnWake]);
 
   /** One steady callback per tab, for the tab to say it holds work or no longer does. */
   const holdReporters = useMemo(() => {

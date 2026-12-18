@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { PremiumLoginPage } from "@/components/auth/premium-login-page";
+import { ForgetInstantOpenCopy } from "@/components/phoenix-crm/instant-open-visits";
 import { systemIdentity } from "@/config/system-settings";
 import { resolveLandingPathForRole } from "@/lib/auth/landing";
 import { safeReturnUrl } from "@/lib/auth/safe-return-url";
@@ -44,5 +45,12 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     }
   }
 
-  return <PremiumLoginPage returnUrl={returnUrl ?? undefined} />;
+  // Every sign-in and every sign-out passes this page, so no saved copy of the last person's Visits outlives it
+  // (src/lib/phoenix-crm/instant-open.ts).
+  return (
+    <>
+      <ForgetInstantOpenCopy />
+      <PremiumLoginPage returnUrl={returnUrl ?? undefined} />
+    </>
+  );
 }

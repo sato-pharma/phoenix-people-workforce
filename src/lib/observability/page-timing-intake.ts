@@ -118,8 +118,12 @@ export function normalisePagePath(raw: unknown): string | null {
   return `/${shaped.join("/")}`;
 }
 
-/** `hard`: the document loaded (a sign-in, a bookmark, a reload). `soft`: a tap inside the app reached its page. */
-export type PageTimingKind = "hard" | "soft";
+/**
+ * `hard`: the document loaded (a sign-in, a bookmark, a reload). `soft`: a tap inside the app reached its page.
+ * `copy`: the document loaded from the tablet's saved copy of Visits (src/lib/phoenix-crm/instant-open.ts) — kept
+ * apart, so it never makes the network loads look fast. The Slowest pages tab reads hard and soft only.
+ */
+export type PageTimingKind = "copy" | "hard" | "soft";
 /** `low`: four cores or fewer, or 4 GB or less — a rep's phone. `high`: more. `unknown`: the browser said neither. */
 export type PageTimingDevice = "high" | "low" | "unknown";
 /**
@@ -276,7 +280,7 @@ function hardReport(body: Record<string, unknown>, device: PageTimingDevice): Pa
     const ms = milliseconds(body[key]);
     if (ms !== null) metrics[metric] = ms;
   }
-  return Object.keys(metrics).length > 0 ? { device, kind: "hard", metrics, path } : null;
+  return Object.keys(metrics).length > 0 ? { device, kind: body.copy === true ? "copy" : "hard", metrics, path } : null;
 }
 
 /**

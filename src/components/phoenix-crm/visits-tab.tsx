@@ -24,6 +24,7 @@ import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 
 import { AddPharmacyScreen } from "@/components/phoenix-crm/add-pharmacy";
 import { crmUrl, type CrmResource, useCrmAction, useCrmGet } from "@/components/phoenix-crm/api";
+import { whenOpenedFromCopy } from "@/components/phoenix-crm/instant-open-client";
 import { CallPrepPanel, callPrepUrl, useCallPrep } from "@/components/phoenix-crm/call-prep-panel";
 import { CommitmentsPanel, commitmentsUrl, useCommitments } from "@/components/phoenix-crm/commitments-panel";
 import { DayInterviewsList } from "@/components/phoenix-crm/day-interviews";
@@ -1283,6 +1284,10 @@ export function VisitsTab({
     }
     waitingBefore.current = waitingHere;
   }, [reloadCommitments, reloadDay, reloadPrep, waitingHere]);
+  // 🔴 OPENED FROM THE TABLET'S SAVED COPY, THE DAY IS READ AGAIN AT ONCE (src/lib/phoenix-crm/instant-open.ts). The
+  // copy carries the day as it was when it was saved; a visit recorded since must not stay missing. The list on
+  // screen stays while the read runs (useCrmGet keeps the last answer), so nothing blinks.
+  useEffect(() => whenOpenedFromCopy("visits-day", reloadDay), [reloadDay]);
   // The Add visit form, read ahead on a day he can add to, so pressing Add visit opens on it (p50
   // 1,034 ms on production, 24 Oct, every time the button was pressed). Opening Add visit still reads
   // it AGAIN when it was read ahead (`form.reload()` beside each `setStep` below), because the form is
