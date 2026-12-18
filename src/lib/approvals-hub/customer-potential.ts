@@ -6,7 +6,8 @@
  *
  * WHO READS IT. Each read authorizes through the window's own choke point before anything else is read:
  *   - a marketing request through `getMarketingRequestDecisionSummary` — the approver who holds it now, the same guard
- *     as its approver detail and its decision page;
+ *     as its approver detail and its decision page; or, for the Super Admin and the CEO (`approvalPotentialOverseer`),
+ *     on the request's own Case File at any stage — never on a request either of them raised;
  *   - a direct order through `getDirectOrderRequest` — whoever may open the order — and then never the person who
  *     raised it (`approvalPotentialVisible`, Golden Rule #1).
  */
@@ -16,12 +17,13 @@ import { readMarketingDirectOrderVenues } from "@/lib/direct-orders/pharmacy-sig
 import type { AccessContext } from "@/lib/auth/permissions";
 import { forbiddenError, notFoundError } from "@/lib/http/api-errors";
 import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
-import { getMarketingRequestDecisionSummary } from "@/lib/marketing-requests/service";
+import { getMarketingRequestDecisionSummary, resolveMarketingRequestUuid } from "@/lib/marketing-requests/service";
 import {
   APPROVAL_POTENTIAL_BADGE,
   APPROVAL_POTENTIAL_INTRO,
   APPROVAL_POTENTIAL_TARGET_RULE,
   approvalPotentialEmptyText,
+  approvalPotentialOverseer,
   approvalPotentialVisible,
   approvalPotentialWhy,
   orderApprovalCustomers,
@@ -77,17 +79,32 @@ async function readPanel(
   return { ...emptyPanel(kind, input.absence, halfLabel), customers, empty: null };
 }
 
-/** The marketing request's customer: his potential, every pharmacy he has, and the request's own pharmacies marked. */
-export async function loadMarketingApprovalPotential(requestId: string, access: AccessContext): Promise<ApprovalPotentialPanel> {
-  const summary = await getMarketingRequestDecisionSummary(requestId, "approve", access);
+/**
+ * Which request, once this viewer is admitted: the approver who holds it now (the decision page's own guard), or the
+ * Super Admin or the CEO on any request but one they raised themselves.
+ */
+async function admittedMarketingRequest(requestId: string, access: AccessContext): Promise<Row> {
   const db = getSupabaseAdmin();
-  const { data, error } = await db.from("marketing_requests").select("id, customer_id").eq("id", summary.requestId).maybeSingle();
+  const requestUuid = approvalPotentialOverseer(access)
+    ? await resolveMarketingRequestUuid(db, requestId)
+    : (await getMarketingRequestDecisionSummary(requestId, "approve", access)).requestId;
+  const { data, error } = await db.from("marketing_requests").select("id, customer_id, requester_hr_id").eq("id", requestUuid).maybeSingle();
   if (error) throw error;
   if (!data) throw notFoundError("This marketing request was not found.");
-  const customer = await marketingCustomer(textOrNull((data as Row).customer_id));
+  if (!approvalPotentialVisible(access.hrId, textOrNull((data as Row).requester_hr_id))) {
+    throw forbiddenError("The customer potential is shown to the approvers of this request.");
+  }
+  return data as Row;
+}
+
+/** The marketing request's customer: his potential, every pharmacy he has, and the request's own pharmacies marked. */
+export async function loadMarketingApprovalPotential(requestId: string, access: AccessContext): Promise<ApprovalPotentialPanel> {
+  const data = await admittedMarketingRequest(requestId, access);
+  const requestUuid = String(data.id);
+  const customer = await marketingCustomer(textOrNull(data.customer_id));
   if (!customer.crmCustomerId) return emptyPanel("marketing", { kind: "marketing", reason: "not_on_crm_list", customerName: customer.name });
 
-  const targets = await selectByIds<Row>("marketing_request_pharmacies", "id, pharmacy_id", "request_id", [summary.requestId]);
+  const targets = await selectByIds<Row>("marketing_request_pharmacies", "id, pharmacy_id", "request_id", [requestUuid]);
   const pharmacyIds = targets.flatMap((row) => textOrNull(row.pharmacy_id) ?? []);
   const [codes, venues] = await Promise.all([
     selectByIds<Row>("marketing_pharmacy_distributor_codes", "id, pharmacy_id, mapped_distributor_code, mapped_customer_code, mapped_brick_id", "pharmacy_id", pharmacyIds, (query) => query.eq("active", true)),

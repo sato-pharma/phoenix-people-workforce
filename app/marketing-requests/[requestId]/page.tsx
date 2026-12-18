@@ -5,6 +5,7 @@ import { MarketingRequestCaseFileView } from "@/components/marketing-requests/ma
 import { isForbiddenError, resolveAccessContextFromPage } from "@/lib/auth/server";
 import { resolveNavigationMode } from "@/lib/auth/permissions";
 import { getMarketingRequestCaseFile } from "@/lib/marketing-requests/case-file-service";
+import { approvalPotentialOverseer } from "@/lib/phoenix-crm/approval-potential-rules";
 import { resolveMarketingRequestDestination } from "@/lib/marketing-requests/notification-link";
 import { parseMarketingRequestDecision } from "@/lib/marketing-requests/service";
 
@@ -112,5 +113,7 @@ export default async function MarketingRequestCaseFilePage({
     );
   }
 
-  return <MarketingRequestCaseFileView caseFile={caseFile} />;
+  // The customer potential: the Super Admin and the CEO at any stage (owner, 18 Dec 2026). The route refuses anyone
+  // else, and a request either of them raised, with a 403 the panel draws as nothing.
+  return <MarketingRequestCaseFileView caseFile={caseFile} showCustomerPotential={approvalPotentialOverseer(access)} />;
 }
