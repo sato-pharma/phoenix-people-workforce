@@ -33,6 +33,8 @@
 
 ## Inbox — new notes land here
 - 🥇 [NEVER suggest moving a vacant area's list to other reps; Claude never moves a customer — the system administrator does it by hand](never-move-a-vacant-areas-list-to-other-reps.md) - golden rule, 17 Dec; 23 Nov's 2,010-doctor move was reverted the same evening.
+- [App scheduled tasks belong to the Claude ACCOUNT](app-scheduled-tasks-belong-to-the-claude-account.md) - after the 18 Dec account switch they vanished, but the folders stayed; recreate the live ones as `-2` copies that read the original SKILL.md. Everything else is on the machine and carried over.
+- [A new Claude account starts sessions on Extra high](a-new-claude-account-starts-sessions-on-extra-high.md) - 18 Dec switch: no saved picker default, so a turn took a median of 267 s vs 23-42 s on High; read every session's effort first after a switch.
 
 
 

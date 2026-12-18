@@ -92,8 +92,18 @@ export const metadata: Metadata = {
 // viewport-fit=cover is required for env(safe-area-inset-*) to resolve to real
 // values on notched devices; the mobile employee-portal bottom nav and planner
 // bars rely on it to clear the iOS home indicator.
+//
+// colorScheme "only light" is what keeps a phone's dark mode from repainting the app. The app has
+// one look, light (the only theme switch ever built was retired with the cron dashboard on
+// 30 Aug 2026), but Chrome's "apply dark theme to sites" and Samsung Internet's dark mode darken any
+// page that does not say otherwise, by inverting its colours, so a rep with dark mode on saw dark
+// cards with light borders, washed-out orange and photos tinted grey. Plain "light" does not stop
+// that; only the `only` keyword forbids the browser to override the scheme. The same value is on
+// :root in app/globals.css and is what ThemeProvider writes on <html>, because an inline
+// color-scheme without `only` overrides both. Pinned by tests/forced-dark-opt-out.test.ts.
 export const viewport: Viewport = {
   viewportFit: "cover",
+  colorScheme: "only light",
 };
 
 export default async function RootLayout({

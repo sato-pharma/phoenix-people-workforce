@@ -6,6 +6,19 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* A phone in dark mode must not repaint the app. Chrome's "apply dark theme to sites" and Samsung
+   Internet's dark mode invert any page that does not forbid it, and only the `only` keyword
+   forbids it (plain `light` does not). This covers the first paint, before ThemeProvider writes
+   the same value on <html>; the meta tag from app/layout.tsx's viewport says it a third time.
+   Pinned by tests/forced-dark-opt-out.test.ts. */
+:root {
+  color-scheme: only light;
+}
+
+.dark {
+  color-scheme: dark;
+}
+
 /* The shadcn token block, re-pointed at the --phx- system (Phase 3).
    These names stay because shadcn's own primitives read them; what changed is that
    each now follows a --phx- token instead of holding an achromatic oklch() literal.
