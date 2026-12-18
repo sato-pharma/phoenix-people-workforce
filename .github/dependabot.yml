@@ -5,6 +5,9 @@ updates:
     schedule:
       interval: weekly
       day: monday
+      # 06:00 Cairo, so the Monday PRs are open by the working day and before any report that reads them.
+      time: "06:00"
+      timezone: "Africa/Cairo"
     # Wait 7 days after a version is published before proposing it, so a
     # compromised/unstable release has time to be caught and pulled upstream.
     cooldown:
@@ -97,6 +100,9 @@ updates:
     schedule:
       interval: weekly
       day: monday
+      # 06:00 Cairo, so the Monday PRs are open by the working day and before any report that reads them.
+      time: "06:00"
+      timezone: "Africa/Cairo"
     cooldown:
       default-days: 7
     open-pull-requests-limit: 2 # lowered from 3 — same Actions-cost reason as the npm limit above
