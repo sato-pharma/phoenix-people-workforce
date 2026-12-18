@@ -113,8 +113,8 @@ export async function runYounisTests() {
   assert.deepEqual(bunched.closeDays, ["2026-12-04"], "the visit that came back too soon is the one marked");
   assert.equal(bunched.shortestGap, 3);
   assert.equal(bunched.visits, 3);
-  assert.equal(bunched.result, "on-target");
-  assert.equal(bunched.resultLabel, "On target — 3 of 3");
+  assert.equal(bunched.result, "exact");
+  assert.equal(bunched.resultLabel, "Exact — 3 of 3");
   assert.equal(bunched.note, "Back after 3 days");
   assert.equal(gapsText(bunched.gaps), "3 · 11 days");
   assert.equal(visitDaysText(bunched), "1 Dec · 4 Dec · 15 Dec");
@@ -138,13 +138,13 @@ export async function runYounisTests() {
   const early = shapeYounisRow(doctor({ visitDays: ["2026-12-01", "2026-12-02"] }), { inProgress: true, through: "2026-12-03" });
   assert.equal(early.note, "Back after 1 day", "on the 3rd nobody has been silent for long");
 
-  // ── Against the grade: a running month is "so far"; over-visiting is a deviation, never a bonus ──────
-  assert.deepEqual(younisResult(0, 3, true), { label: "Not visited yet", result: "not-visited" });
+  // ── Frequency in the KPIs board's words: Exact, Below, Above; a running month's Below is "so far" ──────
+  assert.deepEqual(younisResult(0, 3, true), { label: "Not visited", result: "not-visited" });
   assert.deepEqual(younisResult(0, 3, false), { label: "Not visited", result: "not-visited" });
-  assert.deepEqual(younisResult(1, 3, true), { label: "1 of 3 so far", result: "under" });
-  assert.deepEqual(younisResult(1, 3, false), { label: "2 short — 1 of 3", result: "under" });
-  assert.deepEqual(younisResult(4, 3, false), { label: "1 over — 4 of 3", result: "over" });
-  assert.deepEqual(younisResult(2, null, false), { label: "2 visits · no grade target", result: "no-target" });
+  assert.deepEqual(younisResult(1, 3, true), { label: "Below — 1 of 3 so far", result: "below" });
+  assert.deepEqual(younisResult(1, 3, false), { label: "Below — 1 of 3", result: "below" });
+  assert.deepEqual(younisResult(4, 3, false), { label: "Above — 4 of 3", result: "above" });
+  assert.deepEqual(younisResult(2, null, false), { label: "Ungraded — 2 visits", result: "no-target" });
 
   // ── The order: brick by brick, no brick last; a doctor with two bricks names both ────────────────────
   const rows = sortYounisRows([
@@ -178,9 +178,9 @@ export async function runYounisTests() {
     assert.equal(ours.covered, theirs.covered, `${list}: the same coverage`);
     assert.equal(ours.coveragePct, theirs.coveragePct);
     assert.equal(ours.visits, theirs.visits);
-    assert.equal(ours.onTarget, theirs.onTarget, `${list}: the same frequency`);
-    assert.equal(ours.under, theirs.under);
-    assert.equal(ours.over, theirs.over);
+    assert.equal(ours.exact, theirs.onTarget, `${list}: the same frequency`);
+    assert.equal(ours.below, theirs.under);
+    assert.equal(ours.above, theirs.over);
     assert.equal(ours.frequencyPct, theirs.frequencyPct);
   }
   const pm = summarizeYounis(rows, "PM");
@@ -189,7 +189,7 @@ export async function runYounisTests() {
   assert.equal(pm.visits, 4);
   const am = summarizeYounis(rows, "AM");
   assert.equal(am.visits, 2, "the AM account's visits are its own figure");
-  assert.equal(am.over, 1);
+  assert.equal(am.above, 1);
   assert.equal(am.closeRepeatDoctors, 1);
   assert.deepEqual(visitsPerDay(rows, "PM"), { "2026-11-02": 2, "2026-11-20": 1, "2026-11-28": 1 });
   assert.deepEqual(visitsPerDay(rows, "AM"), { "2026-11-02": 1, "2026-11-03": 1 }, "never one row for both lists");
@@ -201,11 +201,11 @@ export async function runYounisTests() {
   const cards = younisKeyCards({ AM: am, PM: pm }, CLOSED_RATE, false);
   assert.deepEqual(cards.map((card) => card.label), ["PM coverage", "AM coverage", "PM frequency", "AM frequency", "PM call rate", "AM call rate"]);
   assert.deepEqual(cards.map((card) => card.value), ["66.7%", "100%", "33.3%", "0%", "7.2 a day", "2.2 a day"]);
-  assert.equal(cards[2]?.caption, "1 of 3 on their grade");
+  assert.equal(cards[2]?.caption, "1 of 3 exact");
   assert.equal(cards[4]?.tone, "bad", "a closed month under its call-rate target is red");
   assert.equal(cards[5]?.tone, "good");
   assert.equal(younisKeyCards({ AM: am, PM: pm }, CLOSED_RATE, true)[4]?.tone, "warn", "a running month's shortfall is amber, never red");
-  assert.equal(younisKeyCards({ AM: am, PM: pm }, CLOSED_RATE, true)[2]?.caption, "1 of 3 on their grade so far");
+  assert.equal(younisKeyCards({ AM: am, PM: pm }, CLOSED_RATE, true)[2]?.caption, "1 of 3 exact so far");
   const notAsked = younisKeyCards({ AM: am, PM: pm }, { ...CLOSED_RATE, am: { attainmentPct: null, notAsked: true, perDay: null, target: 2 } }, false)[5];
   assert.equal(notAsked?.value, "Not asked", "an afternoons-only rep is never a red 0%");
   const unread = younisKeyCards({ AM: am, PM: pm }, { readable: false, reason: "The KPIs board could not be read just now." }, false);
@@ -215,15 +215,15 @@ export async function runYounisTests() {
 
   // ── Where the eye goes: one signal per doctor for the sheet and the page; a running "so far" stays plain ─────
   assert.deepEqual(younisRowSignal({ result: "not-visited" }, true), { marked: true, tone: "bad" }, "nobody seen is red");
-  assert.deepEqual(younisRowSignal({ result: "under" }, true), { marked: false, tone: "plain" }, "a running month's shortfall is not coloured — on the 10th nearly everyone is short");
-  assert.deepEqual(younisRowSignal({ result: "under" }, false), { marked: true, tone: "warn" }, "short once closed is amber");
-  assert.deepEqual(younisRowSignal({ result: "over" }, true), { marked: true, tone: "warn" }, "over the grade is a deviation");
-  assert.deepEqual(younisRowSignal({ result: "on-target" }, true), { marked: true, tone: "good" });
+  assert.deepEqual(younisRowSignal({ result: "below" }, true), { marked: false, tone: "plain" }, "a running month's shortfall is not coloured — on the 10th nearly everyone is short");
+  assert.deepEqual(younisRowSignal({ result: "below" }, false), { marked: true, tone: "warn" }, "short once closed is amber");
+  assert.deepEqual(younisRowSignal({ result: "above" }, true), { marked: true, tone: "warn" }, "above is a deviation");
+  assert.deepEqual(younisRowSignal({ result: "exact" }, true), { marked: true, tone: "good" });
   assert.deepEqual(younisRowSignal({ result: "no-target" }, false), { marked: false, tone: "plain" });
   const lookText = (items: ReturnType<typeof younisWhereToLook>) => items.map((item) => `${item.count} ${item.text}`);
-  assert.deepEqual(lookText(younisWhereToLook(rows, "PM", false)), ["1 not seen", "1 short of their grade", "1 on their grade"], "worst first, zeros left out");
-  assert.deepEqual(lookText(younisWhereToLook(rows, "AM", false)), [`1 seen again inside ${CLOSE_REPEAT_DAYS} days`, "1 over their grade"]);
-  assert.deepEqual(lookText(younisWhereToLook(rows, "PM", true)), ["1 not seen yet", "1 on their grade"], "a running month names no one short");
+  assert.deepEqual(lookText(younisWhereToLook(rows, "PM", false)), ["1 not visited", "1 below", "1 exact"], "worst first, zeros left out");
+  assert.deepEqual(lookText(younisWhereToLook(rows, "AM", false)), [`1 visited again inside ${CLOSE_REPEAT_DAYS} days`, "1 above"]);
+  assert.deepEqual(lookText(younisWhereToLook(rows, "PM", true)), ["1 not visited", "1 exact"], "a running month names no one short");
 
   // ── The tick's pop-up and its colour: what each visit was, as the rep recorded it ──────────────────────────
   assert.deepEqual(["double", "chain", "product_manager", "single", "anything", null].map(younisVisitKind), ["double", "chain", "product_manager", "single", "single", "single"]);
@@ -279,7 +279,7 @@ export async function runYounisTests() {
   assert.equal(doctorA[5 + 1], "✓", "a tick on the 2nd");
   assert.equal(doctorA[5 + 19], "✓", "a tick on the 20th");
   assert.equal(doctorA[5 + 30], "3", "the visits");
-  assert.equal(doctorA[5 + 32], "On target — 3 of 3");
+  assert.equal(doctorA[5 + 32], "Exact — 3 of 3");
   assert.equal(doctorA[5 + 33], "2 Nov · 20 Nov · 28 Nov");
   assert.equal(doctorA[5 + 34], "18 · 8 days");
   const flat = values.map((row) => row.join(" | ")).join("\n");
@@ -317,7 +317,7 @@ export async function runYounisTests() {
     cardTexts.slice(1).map((said) => said.split("\n")[0]),
     ["PM COVERAGE", "AM COVERAGE", "PM FREQUENCY", "AM FREQUENCY", "PM CALL RATE", "AM CALL RATE"],
   );
-  assert.equal(cardTexts[1], "PM COVERAGE\n66.7%\n2 of 3 doctors seen");
+  assert.equal(cardTexts[1], "PM COVERAGE\n66.7%\n2 of 3 doctors covered");
   assert.equal(cardTexts[5], "PM CALL RATE\n7.2 a day\n72% of 10 a day");
   const merges = (sheet.model as { merges?: string[] }).merges ?? [];
   assert.ok(merges.some((range) => /^[A-Z]+4:[A-Z]+4$/.test(range)), "each card is one merged block on row 4");
@@ -326,12 +326,12 @@ export async function runYounisTests() {
   const subtitle = sheet.getCell(2, 1).value as { richText?: Array<{ text: string }> } | null;
   assert.equal(
     subtitle?.richText?.map((part) => part.text).join(""),
-    `WHERE TO LOOK   PM  1 not seen · 1 short of their grade · 1 on their grade      AM  1 seen again inside ${CLOSE_REPEAT_DAYS} days · 1 over their grade      figures and key under the table`,
+    `WHERE TO LOOK   PM  1 not visited · 1 below · 1 exact      AM  1 visited again inside ${CLOSE_REPEAT_DAYS} days · 1 above      figures and key under the table`,
   );
   const ink = (rowNumber: number, column: number) => (sheet.getCell(rowNumber, column).font?.color as { argb?: string } | undefined)?.argb;
-  const firstDoctorRow = headerRow + 1; // a (on target), m (AM, over, back after a day), b (short), x (not seen)
-  assert.equal(ink(firstDoctorRow, 1), HOUSE_XLSX_SIGNAL.good.ink, "on the grade: a green name");
-  assert.equal(ink(firstDoctorRow + 3, 1), HOUSE_XLSX_SIGNAL.bad.ink, "nobody seen: a red name");
+  const firstDoctorRow = headerRow + 1; // a (exact), m (AM, above, back after a day), b (below), x (not visited)
+  assert.equal(ink(firstDoctorRow, 1), HOUSE_XLSX_SIGNAL.good.ink, "exact: a green name");
+  assert.equal(ink(firstDoctorRow + 3, 1), HOUSE_XLSX_SIGNAL.bad.ink, "not visited: a red name");
   assert.equal(ink(firstDoctorRow + 3, 5 + 31), HOUSE_XLSX_SIGNAL.bad.ink, "and a red 0 visits");
   assert.equal(sheet.getCell(firstDoctorRow + 3, 1).border?.left?.style, "thick", "with a bar down the name's edge");
   assert.equal((sheet.getCell(firstDoctorRow + 3, 5 + 33).fill as { fgColor?: { argb?: string } } | undefined)?.fgColor?.argb, HOUSE_XLSX_SIGNAL.bad.tint, "and its result on the red tint");

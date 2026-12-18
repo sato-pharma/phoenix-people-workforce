@@ -83,7 +83,7 @@ export async function YounisScreen({ access, basePath, params }: { access: Field
       {!raw.seat ? (
         <p className="border border-slate-200 bg-white px-5 py-6 text-sm text-slate-600">
           Choose a rep and a month, then press Show the month. Every doctor on the list appears against every day, with the visit
-          days, the visits against the grade and the days between them. Excel downloads the same sheet.
+          days, the frequency (Exact, Below, Above) and the days between them. Excel downloads the same sheet.
         </p>
       ) : null}
 
@@ -122,7 +122,7 @@ const ROW_BAR: Record<YounisCardTone, string> = {
   plain: "border-l-transparent",
   warn: "border-l-[#8A5A00]",
 };
-/** "Against grade" on a marked row wears the house status tint. */
+/** "Frequency" on a marked row wears the house status tint. */
 const ROW_TINT: Record<YounisCardTone, string> = { bad: "bg-[#FBE4E1]", good: "bg-[#E3F2E8]", muted: "", plain: "", warn: "bg-[#FCF1DC]" };
 
 function gradeInk(grade: string): string {
@@ -279,6 +279,8 @@ function KeyCards({ report }: { report: YounisReport }) {
 
 /** The shell draws the header black and the grid orange on every table; the cells add only their weight. */
 const HEAD_CELL = "border font-bold";
+/** A named column breaks inside a word rather than spill when the screen is narrow; a day's two letters never break. */
+const HEAD_NAMED = `${HEAD_CELL} [overflow-wrap:anywhere]`;
 
 /** Desktop: the sheet's table. Every column is a share of the width, so a 31-day month fits with no sideways scroll. */
 function SheetTable({ report }: { report: YounisReport }) {
@@ -295,25 +297,25 @@ function SheetTable({ report }: { report: YounisReport }) {
             <col key={day.iso} style={{ width: `${dayShare}%` }} />
           ))}
           <col style={{ width: "4%" }} />
-          <col style={{ width: "4.5%" }} />
+          <col style={{ width: "5%" }} />
           <col style={{ width: "11.5%" }} />
-          <col style={{ width: "8%" }} />
+          <col style={{ width: "7.5%" }} />
         </colgroup>
         <thead>
           <tr>
-            <th className={`${HEAD_CELL} px-2 py-1.5 text-[12px]`}>Doctor</th>
-            <th className={`${HEAD_CELL} px-0 py-1.5 text-center text-[10.5px]`}>List</th>
-            <th className={`${HEAD_CELL} px-0 py-1.5 text-center text-[10.5px]`}>Grade</th>
+            <th className={`${HEAD_NAMED} px-2 py-1.5 text-[12px]`}>Doctor</th>
+            <th className={`${HEAD_NAMED} px-0 py-1.5 text-center text-[10.5px]`}>List</th>
+            <th className={`${HEAD_NAMED} px-0 py-1.5 text-center text-[10.5px]`}>Grade</th>
             {days.map((day) => (
               <th className={`${HEAD_CELL} px-0 py-1 text-center leading-tight ${day.working ? "" : "opacity-55"}`} key={day.iso}>
                 <span className="block text-[10.5px] tabular-nums">{day.day}</span>
                 <span className="block text-[9.5px]">{day.weekday.slice(0, 2)}</span>
               </th>
             ))}
-            <th className={`${HEAD_CELL} px-0 py-1.5 text-center text-[10.5px]`}>Visits</th>
-            <th className={`${HEAD_CELL} px-0 py-1.5 text-center text-[10.5px] leading-tight`}>Grade target</th>
-            <th className={`${HEAD_CELL} px-2 py-1.5 text-[12px]`}>Against grade</th>
-            <th className={`${HEAD_CELL} px-2 py-1.5 text-[11px] leading-tight`}>Days between</th>
+            <th className={`${HEAD_NAMED} px-0 py-1.5 text-center text-[10.5px]`}>Visits</th>
+            <th className={`${HEAD_NAMED} px-0 py-1.5 text-center text-[10.5px]`}>Planned</th>
+            <th className={`${HEAD_NAMED} px-2 py-1.5 text-[12px]`}>Frequency</th>
+            <th className={`${HEAD_NAMED} px-2 py-1.5 text-[11px] leading-tight`}>Days between</th>
           </tr>
         </thead>
         <tbody>
@@ -351,16 +353,15 @@ function SheetTable({ report }: { report: YounisReport }) {
           })}
         </tbody>
         <tfoot>
-          <tr aria-hidden>
-            <td className="h-3" colSpan={days.length + 7} />
-          </tr>
+          {/* A gap above the per-day rows: an empty row, so it is no hand-written panel row. */}
+          <tr aria-hidden className="h-3" />
           {YOUNIS_LISTS.map((list) => {
             const perDay = visitsPerDay(rows, list);
             return (
               <tr key={list}>
-                <td className="px-2 py-1 text-right text-[12px] font-bold text-[#0D1015]" colSpan={3}>
+                <th className="px-2 py-1 text-right text-[12px] font-bold text-[#0D1015]" colSpan={3} scope="row">
                   {YOUNIS_LIST_LABEL[list]} — visits that day
-                </td>
+                </th>
                 {days.map((day) => {
                   // A lived field day with no visit at all is the one figure on this row that must be seen: a red 0.
                   const idle = day.working && !day.ahead && !perDay[day.iso];

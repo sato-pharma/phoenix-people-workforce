@@ -6,11 +6,11 @@
  * ONE SHEET, because the manager asked not to open several things. The frozen head is ONLY the house title, the
  * "Where to look" line, one row of six key cards and the column header (owner, 18 Dec 2026: the figures above the
  * table took the page on a small laptop or a phone), so the table starts at row 6 — a row per doctor, a column per day with a tick where a visit landed (the visit count when
- * there were two), the total, the grade target and where he stands, the visit days, the days between them, and
+ * there were two), the total, the planned visits and his frequency, the visit days, the days between them, and
  * the note. One table so the filter works on it (by list, brick, result); two foot rows count each day's PM and AM
  * visits apart, never in one row. The month's figures for PM and AM APART and the key sit UNDER the table.
  * Colour is a signal, never decoration (`younisRowSignal`): a name, its visits and its result wear red for nobody
- * seen, amber for over the grade or short once closed, green for on the grade, with a bar down the name's edge; a
+ * visited, amber for Above or Below once closed, green for Exact, with a bar down the name's edge; a
  * visit back inside a week is amber on its day; a lived field day with no visit reads a red 0 in the foot.
  */
 
@@ -56,8 +56,8 @@ const LEAD = [
 
 const TAIL = [
   { label: "Visits", width: 7 },
-  { label: "Grade target", width: 8 },
-  { label: "Against grade", width: 21 },
+  { label: "Planned", width: 8 },
+  { label: "Frequency", width: 21 },
   { label: "Visit days", width: 26 },
   { label: "Days between", width: 14 },
   { label: "Note", width: 40 },
@@ -118,7 +118,7 @@ function signalInk(tone: YounisCardTone): string {
   return cardInk(tone);
 }
 
-/** The signal's tint, for the "against grade" cell of a marked row — the house status signal's own fill. */
+/** The signal's tint, for the "Frequency" cell of a marked row — the house status signal's own fill. */
 function signalTint(tone: YounisCardTone): string | undefined {
   if (tone === "good") return HOUSE_XLSX_SIGNAL.good.tint;
   if (tone === "warn") return HOUSE_XLSX_SIGNAL.warn.tint;

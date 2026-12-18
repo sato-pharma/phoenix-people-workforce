@@ -225,7 +225,8 @@ function fitPrompt(text: string): string {
   return `${text.slice(0, cut > 0 ? cut : budget).trimEnd()}${PROMPT_REST}`;
 }
 
-export type YounisResult = "not-visited" | "under" | "on-target" | "over" | "no-target";
+/** The KPIs board's own words (owner, 18 Dec 2026: "we call it frequency and we call it exact and above and below"). */
+export type YounisResult = "not-visited" | "below" | "exact" | "above" | "no-target";
 
 export type YounisDoctorRow = {
   customerId: string;
@@ -242,7 +243,7 @@ export type YounisDoctorRow = {
   covered: boolean;
   target: number | null;
   result: YounisResult;
-  /** "2 of 3 so far", "On target — 2 of 2", "1 over — 3 of 2", "Not visited yet". */
+  /** "Below — 2 of 3 so far", "Exact — 2 of 2", "Above — 3 of 2", "Not visited". */
   resultLabel: string;
   /** Days between consecutive visits — 0 for two on one day. Empty with fewer than two visits. */
   gaps: number[];
@@ -268,13 +269,16 @@ function ordinal(day: number): string {
   return `${day}${suffix}`;
 }
 
-/** Where his month stands against his grade. A running month is "so far", never "under". */
+/**
+ * His frequency against the visits his grade plans, in the KPIs board's words: Exact, Below, Above, Not visited,
+ * Ungraded. A running month's Below says "so far" — the month is not over.
+ */
 export function younisResult(visits: number, target: number | null, inProgress: boolean): { result: YounisResult; label: string } {
-  if (visits <= 0) return { label: inProgress ? "Not visited yet" : "Not visited", result: "not-visited" };
-  if (target === null) return { label: `${visits} ${visits === 1 ? "visit" : "visits"} · no grade target`, result: "no-target" };
-  if (visits === target) return { label: `On target — ${visits} of ${target}`, result: "on-target" };
-  if (visits < target) return { label: inProgress ? `${visits} of ${target} so far` : `${target - visits} short — ${visits} of ${target}`, result: "under" };
-  return { label: `${visits - target} over — ${visits} of ${target}`, result: "over" };
+  if (visits <= 0) return { label: "Not visited", result: "not-visited" };
+  if (target === null) return { label: `Ungraded — ${visits} ${visits === 1 ? "visit" : "visits"}`, result: "no-target" };
+  if (visits === target) return { label: `Exact — ${visits} of ${target}`, result: "exact" };
+  if (visits < target) return { label: `Below — ${visits} of ${target}${inProgress ? " so far" : ""}`, result: "below" };
+  return { label: `Above — ${visits} of ${target}`, result: "above" };
 }
 
 /**
@@ -356,9 +360,9 @@ export type YounisSummary = {
   coveragePct: number | null;
   visits: number;
   withTarget: number;
-  onTarget: number;
-  under: number;
-  over: number;
+  exact: number;
+  below: number;
+  above: number;
   frequencyPct: number | null;
   /** Doctors with at least one repeat inside a week. */
   closeRepeatDoctors: number;
@@ -370,9 +374,9 @@ export function summarizeYounis(rows: readonly YounisDoctorRow[], list: YounisLi
   let covered = 0;
   let visits = 0;
   let withTarget = 0;
-  let onTarget = 0;
-  let under = 0;
-  let over = 0;
+  let exact = 0;
+  let below = 0;
+  let above = 0;
   let closeRepeatDoctors = 0;
   for (const row of mine) {
     visits += row.visits;
@@ -380,19 +384,19 @@ export function summarizeYounis(rows: readonly YounisDoctorRow[], list: YounisLi
     if (row.closeRepeats > 0) closeRepeatDoctors += 1;
     if (row.target === null) continue;
     withTarget += 1;
-    if (row.visits === row.target) onTarget += 1;
-    else if (row.visits < row.target) under += 1;
-    else over += 1;
+    if (row.visits === row.target) exact += 1;
+    else if (row.visits < row.target) below += 1;
+    else above += 1;
   }
   return {
     closeRepeatDoctors,
     coveragePct: sharePercent(covered, mine.length),
     covered,
     doctors: mine.length,
-    frequencyPct: sharePercent(onTarget, withTarget),
-    onTarget,
-    over,
-    under,
+    above,
+    below,
+    exact,
+    frequencyPct: sharePercent(exact, withTarget),
     visits,
     withTarget,
   };
@@ -475,7 +479,7 @@ export type YounisKeyCard = {
   label: string;
   /** "80%", "7.2 a day", "Not asked". */
   value: string;
-  /** "72 of 90 doctors seen". */
+  /** "72 of 90 doctors covered". */
   caption: string;
   tone: YounisCardTone;
 };
@@ -498,15 +502,15 @@ export function younisKeyCards(summaries: Record<YounisList, YounisSummary>, cal
     const summary = summaries[list];
     const base = { key: `coverage-${list}`, label: `${list} coverage`, list, measure: "Coverage" as const };
     if (summary.doctors === 0) return { ...base, caption: `No ${list} ${LIST_NOUN[list]} on the list`, tone: "muted", value: "—" };
-    return { ...base, caption: `${summary.covered} of ${summary.doctors} ${LIST_NOUN[list]} seen`, tone: "plain", value: percentText(summary.coveragePct) };
+    return { ...base, caption: `${summary.covered} of ${summary.doctors} ${LIST_NOUN[list]} covered`, tone: "plain", value: percentText(summary.coveragePct) };
   });
   const frequency = YOUNIS_LISTS.map((list): YounisKeyCard => {
     const summary = summaries[list];
     const base = { key: `frequency-${list}`, label: `${list} frequency`, list, measure: "Frequency" as const };
-    if (summary.withTarget === 0) return { ...base, caption: "No grade target set", tone: "muted", value: "—" };
+    if (summary.withTarget === 0) return { ...base, caption: "Ungraded — no planned visits", tone: "muted", value: "—" };
     return {
       ...base,
-      caption: `${summary.onTarget} of ${summary.withTarget} on their grade${inProgress ? " so far" : ""}`,
+      caption: `${summary.exact} of ${summary.withTarget} exact${inProgress ? " so far" : ""}`,
       tone: "plain",
       value: percentText(summary.frequencyPct),
     };
@@ -540,17 +544,17 @@ export function younisCallRateNote(callRate: YounisCallRate): string {
 // short once the month has closed (amber), and one exactly on his grade (green).
 
 export type YounisRowSignal = {
-  /** The doctor's name, the visits figure and the "against grade" text wear this ink. */
+  /** The doctor's name, the visits figure and the "Frequency" text wear this ink. */
   tone: YounisCardTone;
-  /** A highlight bar at the row's edge, and a tinted "against grade" — only for the rows worth stopping at. */
+  /** A highlight bar at the row's edge, and a tinted "Frequency" — only for the rows worth stopping at. */
   marked: boolean;
 };
 
 export function younisRowSignal(row: Pick<YounisDoctorRow, "result">, inProgress: boolean): YounisRowSignal {
   if (row.result === "not-visited") return { marked: true, tone: "bad" };
-  if (row.result === "over") return { marked: true, tone: "warn" };
-  if (row.result === "on-target") return { marked: true, tone: "good" };
-  if (row.result === "under") return inProgress ? { marked: false, tone: "plain" } : { marked: true, tone: "warn" };
+  if (row.result === "above") return { marked: true, tone: "warn" };
+  if (row.result === "exact") return { marked: true, tone: "good" };
+  if (row.result === "below") return inProgress ? { marked: false, tone: "plain" } : { marked: true, tone: "warn" };
   return { marked: false, tone: "plain" };
 }
 
@@ -564,11 +568,11 @@ export function younisWhereToLook(rows: readonly YounisDoctorRow[], list: Younis
   const mine = rows.filter((row) => row.list === list);
   const count = (test: (row: YounisDoctorRow) => boolean) => mine.filter(test).length;
   const items: YounisLookItem[] = [
-    { count: count((row) => row.result === "not-visited"), key: "missed", text: inProgress ? "not seen yet" : "not seen", tone: "bad" },
-    { count: count((row) => row.closeRepeats > 0), key: "close", text: `seen again inside ${CLOSE_REPEAT_DAYS} days`, tone: "warn" },
-    { count: count((row) => row.result === "over"), key: "over", text: "over their grade", tone: "warn" },
-    { count: inProgress ? 0 : count((row) => row.result === "under"), key: "short", text: "short of their grade", tone: "warn" },
-    { count: count((row) => row.result === "on-target"), key: "on", text: "on their grade", tone: "good" },
+    { count: count((row) => row.result === "not-visited"), key: "missed", text: "not visited", tone: "bad" },
+    { count: count((row) => row.closeRepeats > 0), key: "close", text: `visited again inside ${CLOSE_REPEAT_DAYS} days`, tone: "warn" },
+    { count: count((row) => row.result === "above"), key: "above", text: "above", tone: "warn" },
+    { count: inProgress ? 0 : count((row) => row.result === "below"), key: "below", text: "below", tone: "warn" },
+    { count: count((row) => row.result === "exact"), key: "exact", text: "exact", tone: "good" },
   ];
   return items.filter((item) => item.count > 0);
 }
@@ -581,8 +585,8 @@ export function younisSummaryLine(list: YounisList, summary: YounisSummary): str
     `covered ${summary.covered} (${percentText(summary.coveragePct)})`,
     `${summary.visits} visits`,
     summary.withTarget > 0
-      ? `on target ${summary.onTarget} of ${summary.withTarget} (${percentText(summary.frequencyPct)}), ${summary.under} under, ${summary.over} over`
-      : "no grade target set",
+      ? `frequency: exact ${summary.exact} of ${summary.withTarget} (${percentText(summary.frequencyPct)}), ${summary.below} below, ${summary.above} above`
+      : "all ungraded",
     `${summary.closeRepeatDoctors} with a repeat inside ${CLOSE_REPEAT_DAYS} days`,
   ].join(" · ");
 }
