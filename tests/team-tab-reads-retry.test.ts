@@ -16,7 +16,8 @@ import { retryReadOnceOnTimeout } from "../src/lib/phoenix-crm/read-retry.ts";
  *   - a SAVE is never retried: the monthly decision (POST) stays a single call;
  *   - a timeout answered on the second try reaches the screen; a second timeout still fails, to the tab's error and Retry;
  *   - the same for the plan copy's read (owner, 18 Dec 2026: "Fix Copy plan"); the copy's save is the plan save;
- *   - and for the Phoenix CRM home (owner, 18 Dec 2026: "Fix CRM home"), its stages still timed.
+ *   - and for the Phoenix CRM home (owner, 18 Dec 2026: "Fix CRM home"), its stages still timed;
+ *   - and for the Add Visit form's read (owner, 18 Dec 2026: "Fix Add Visit"), while saving a visit is never retried.
  */
 const source = (path: string) => stripComments(readFileSync(new URL(`../${path}`, import.meta.url), "utf8"));
 
@@ -64,6 +65,26 @@ export async function runTeamTabReadsRetryTests(): Promise<void> {
       route.indexOf('await assertPermission(access, "phoenix_crm", "read");') < route.indexOf("retryReadOnceOnTimeout("),
       `${path}: the permission is checked first, outside the retry`,
     );
+  }
+
+  // The Add Visit form (owner, 18 Dec 2026: "Fix Add Visit"): "Could not open Add Visit" on 8 and 15 Dec. Its read only;
+  // the visit is saved by POST /visits, which never goes through the retry. Its stages stay timed.
+  {
+    const path = "app/api/phoenix-crm/visits/form/route.ts";
+    const route = source(path);
+    assert.ok(route.includes('import { retryReadOnceOnTimeout } from "@/lib/phoenix-crm/read-retry";'), `${path}: uses the shared one-more-try rule`);
+    assert.match(
+      route,
+      /retryReadOnceOnTimeout\(async \(\) => \{\s*const viewer = await timer\.measure\("viewer", \(\) => resolvePhoenixCrmViewer\(access\)\);\s*return await timer\.measure\("load", \(\) => loadVisitForm\(viewer, /,
+      `HEADLINE: ${path}: the viewer and the Add Visit form's read are tried once more on a timeout, still timed`,
+    );
+    assert.equal((route.match(/\bloadVisitForm\(/g) ?? []).length, 1, `${path}: and read nowhere outside the retry`);
+    assert.ok(
+      route.indexOf('await assertPermission(access, "phoenix_crm", "create");') < route.indexOf("retryReadOnceOnTimeout("),
+      `${path}: the permission is checked first, outside the retry`,
+    );
+    const save = source("app/api/phoenix-crm/visits/route.ts");
+    assert.ok(save.includes("saveVisit(") && !save.includes("retryReadOnceOnTimeout"), "HEADLINE: saving a visit is never tried twice");
   }
 
   // A save is never retried.
