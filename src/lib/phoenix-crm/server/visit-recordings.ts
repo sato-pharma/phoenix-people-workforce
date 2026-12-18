@@ -218,17 +218,58 @@ export async function loadRecordingsByVisit(
 ): Promise<Map<string, { seconds: number | null; reviewStatus: RecordingReviewStatus }>> {
   // The table has no `id` (its key is `path`), so the pager seeks on `path` — on `id` it 42703s and the
   // visits of any day that holds a visit fail to load.
-  const rows = await selectByIds<Row>("phoenix_crm_visit_recordings", "path, visit_id, seconds, deleted_at, review_status", "visit_id", visitIds, undefined, "path");
+  const rows = await selectByIds<Row>("phoenix_crm_visit_recordings", RECORDING_READ_COLUMNS, "visit_id", visitIds, undefined, "path");
+  return recordingsByVisitFrom(rows);
+}
+
+const RECORDING_READ_COLUMNS = "path, visit_id, seconds, deleted_at, review_status";
+
+/** The recordings map, from rows already read — `only` keeps the visits a caller is about. */
+export function recordingsByVisitFrom(
+  rows: ReadonlyArray<Row>,
+  only?: ReadonlySet<string>,
+): Map<string, { seconds: number | null; reviewStatus: RecordingReviewStatus }> {
   const out = new Map<string, { seconds: number | null; reviewStatus: RecordingReviewStatus }>();
   for (const row of rows) {
     const visitId = textOrNull(row.visit_id);
-    if (!visitId) continue;
+    if (!visitId || (only && !only.has(visitId))) continue;
     out.set(visitId, {
       seconds: row.deleted_at === null ? numberOrNull(row.seconds) : null,
       reviewStatus: isRecordingReviewStatus(row.review_status) ? row.review_status : "pending",
     });
   }
   return out;
+}
+
+/**
+ * The recordings ONE territory's day can hold, read BESIDE that day's visit rows rather than after them (18 Dec 2026,
+ * "speed up the day read"): asking by the visits' ids made every Visits open wait one more round trip, for a table that
+ * held two rows in the whole company. Keep only the day's visits with `recordingsByVisitFrom(rows, ids)`.
+ *
+ * 🔴 IT FINDS EXACTLY WHAT THE READ BY VISIT ID FINDS, FOR TWO REASONS THE DATABASE HOLDS. A recording is stamped onto a
+ * visit only by `phoenix_crm_claim_visit_recording`, which refuses a slot whose `seat_id` or `is_test` differ from the
+ * visit being saved, so a visit's recording always carries the visit's own seat and world. And the claim is made AT the
+ * save, which never reaches back across 02:00 nor forward into a day that has not come, so `claimed_at` is never earlier
+ * than the start of the visit's own day; the floor sits a whole day earlier still, so no time zone can cut one off.
+ */
+export async function loadDayRecordingRows(seatId: string, isTest: boolean, date: string): Promise<Row[]> {
+  return fetchAllRowsKeyset<Row>(
+    () =>
+      getSupabaseAdmin()
+        .from("phoenix_crm_visit_recordings")
+        .select(RECORDING_READ_COLUMNS)
+        .eq("seat_id", seatId)
+        .eq("is_test", isTest)
+        .not("visit_id", "is", null)
+        .gte("claimed_at", `${dayBefore(date)}T00:00:00Z`),
+    { cursorColumn: "path", cursorOf: (row) => (typeof row.path === "string" ? row.path : null) },
+  );
+}
+
+function dayBefore(isoDay: string): string {
+  const day = new Date(`${isoDay}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() - 1);
+  return day.toISOString().slice(0, 10);
 }
 
 async function recordingOfVisit(visitId: string): Promise<Row | null> {

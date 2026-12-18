@@ -9,6 +9,8 @@ import { stripComments } from "./support/comment-strip.ts";
 //   • the visit day (src/lib/phoenix-crm/server/visits.ts `loadVisitDay`) read its rows, THEN the day's
 //     activities, start and product managers, THEN the recordings — three waves. The day reads need only
 //     the seat and the date, so they start beside the rows, and the recordings go with the names: two.
+//     Since 18 Dec 2026 the recordings (read by the territory and the day) and the territory's own names
+//     start beside the rows too, so nothing waits on the rows but a name from outside the territory.
 //   • the messages list (src/lib/internal-messages/service.ts `listInternalMessagesForViewer`) resolved
 //     the sender, THEN asked for the messages — two waves. It now asks with the session's own ids beside
 //     the lookup, and uses those rows only when the lookup resolves to the very same filters: one.
@@ -56,12 +58,55 @@ export async function runPageChangeFewerWavesTests(): Promise<void> {
       assertBefore(day, early, "await rowsRead", `${early} starts beside the visit rows, never after them`);
     }
     assert.match(day, /dayReads\.catch\(\(\) => undefined\);/, "an early read's failure is handled the moment it starts, so it never goes unhandled while the rows are read");
+    // 18 Dec 2026, "speed up the day read": the recordings and the territory's names no longer wait for the rows.
+    for (const early of ["loadDayRecordingRows(seat.seatId, isTest, date)", "loadPeopleNames(territoryNames)"]) {
+      assertBefore(day, early, "await rowsRead", `HEADLINE: ${early} starts beside the visit rows, never after them`);
+    }
+    assert.match(day, /recordingsRead\.catch\(\(\) => undefined\);/, "the early recordings read is handled the moment it starts");
+    assert.match(day, /territoryNamesRead\.catch\(\(\) => undefined\);/, "and so is the early names read");
+    assert.doesNotMatch(day, /loadRecordingsByVisit\(/, "the recordings are never asked for by the rows' ids again — that was the second wave");
     assert.match(
       day,
-      /await Promise\.all\(\[\s*loadPeopleNames\([\s\S]*?\),\s*loadRecordingsByVisit\(rows\.map\(\(row\) => String\(row\.id\)\)\),\s*dayReads,\s*\]\)/,
-      "the names, the recordings and the early day reads are awaited together, in the one wave after the rows",
+      /recordingsByVisitFrom\(recordingRows, new Set\(rows\.map\(\(row\) => String\(row\.id\)\)\)\)/,
+      "the territory's recordings are kept only for the day's own visits",
+    );
+    assert.match(
+      day,
+      /othersOnVisits\.length > 0 \? loadPeopleNames\(othersOnVisits\) : null/,
+      "only a visit naming somebody outside the territory asks for a name after the rows",
+    );
+    assert.match(day, /return Boolean\(key\) && !named\.has\(key\);/, "an empty person on a visit (no manager) never triggers that read");
+    assert.match(
+      day,
+      /await Promise\.all\(\[\s*Promise\.all\(\[territoryNamesRead,[\s\S]*?\),\s*recordingsRead\.then\([\s\S]*?\),\s*dayReads,\s*\]\)/,
+      "the names, the recordings and the early day reads are awaited together, after the rows",
     );
     assert.equal(awaitsIn(day), 2, "HEADLINE: the visit day waits twice — the rows, then everything that needs them — never a third wave");
+
+    // The read beside the rows must find exactly what the read by visit id found: the day's own territory, its own
+    // world, and every recording claimed from the day before the visit's day onward (the claim is made at the save).
+    const dayRecordings = functionBody(source("src/lib/phoenix-crm/server/visit-recordings.ts"), "export async function loadDayRecordingRows(");
+    assert.match(dayRecordings, /\.eq\("seat_id", seatId\)/, "the recordings beside the rows are the day's own territory's");
+    assert.match(dayRecordings, /\.eq\("is_test", isTest\)/, "in the day's own world, never a test row on a real day");
+    assert.match(dayRecordings, /\.not\("visit_id", "is", null\)/, "only recordings already stamped onto a visit");
+    assert.match(dayRecordings, /\.gte\("claimed_at", `\$\{dayBefore\(date\)\}T00:00:00Z`\)/, "from a whole day before the visit day, so no time zone cuts one off");
+    assert.doesNotMatch(dayRecordings, /\.(lt|lte)\("claimed_at"/, "and with NO upper bound: a visit sent later, once the signal is back, is claimed later");
+    assert.match(dayRecordings, /cursorColumn: "path"/, "paged on path, the table's key, because it has no id");
+
+    // And the territory's rows are cut down to the day's own visits, with the same reading of each row as before.
+    const { recordingsByVisitFrom } = await import("../src/lib/phoenix-crm/server/visit-recordings.ts");
+    const kept = recordingsByVisitFrom(
+      [
+        { path: "a", visit_id: "v-today", seconds: 42, deleted_at: null, review_status: "approved" },
+        { path: "b", visit_id: "v-other-day", seconds: 30, deleted_at: null, review_status: "approved" },
+        { path: "c", visit_id: "v-deleted", seconds: 12, deleted_at: "2026-12-16T10:00:00Z", review_status: "odd" },
+        { path: "d", visit_id: null, seconds: 5, deleted_at: null, review_status: "approved" },
+      ],
+      new Set(["v-today", "v-deleted"]),
+    );
+    assert.deepEqual([...kept.keys()].sort(), ["v-deleted", "v-today"], "HEADLINE: only the day's own visits keep a recording");
+    assert.deepEqual(kept.get("v-today"), { seconds: 42, reviewStatus: "approved" });
+    assert.deepEqual(kept.get("v-deleted"), { seconds: null, reviewStatus: "pending" }, "a deleted recording has no length, an unknown review reads pending");
   }
 
   // ── the messages list: one wave, and never another viewer's rows ─────────────────────────────
