@@ -26,6 +26,11 @@ import {
   type YounisCallRate,
   younisResult,
   younisRowSignal,
+  resolveYounisTeamQuery,
+  younisSheetNames,
+  younisTeamFileName,
+  younisTeamTabs,
+  YOUNIS_TEAM_MAX,
   younisVisitKind,
   younisVisitNote,
   younisVisitPrompt,
@@ -37,7 +42,7 @@ import {
 import { HOUSE_XLSX_SIGNAL } from "../src/lib/export/house-xlsx-palette.ts";
 import type { PhoenixCrmGrade, PhoenixCrmSettings } from "../src/lib/phoenix-crm/types.ts";
 import type { YounisReport } from "../src/lib/younis/server.ts";
-import { buildYounisWorkbook } from "../src/lib/younis/workbook.ts";
+import { buildYounisTeamWorkbook, buildYounisWorkbook } from "../src/lib/younis/workbook.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 // Younis (owner, 18 Dec 2026) — one rep's month: every doctor against every day, the total, the frequency against
@@ -269,8 +274,9 @@ export async function runYounisTests() {
   const book = new ExcelJS.Workbook();
   const buffer = await buildYounisWorkbook(report, "2026-12-18T10:00:00Z");
   await book.xlsx.load(buffer as unknown as Parameters<typeof book.xlsx.load>[0]);
-  const sheet = book.getWorksheet("Younis");
-  assert.ok(sheet, "one sheet, named Younis");
+  const sheet = book.getWorksheet("Aya Mamdouh");
+  assert.ok(sheet, "one sheet, its tab named with the rep");
+  assert.equal(book.worksheets.length, 1, "and only one");
   const values: string[][] = [];
   sheet.eachRow((row) => values.push((row.values as unknown[]).slice(1).map((value) => (value === null || value === undefined ? "" : String(value)))));
   const headerIndex = values.findIndex((row) => row[0] === "Doctor");
@@ -396,6 +402,72 @@ export async function runYounisTests() {
   assert.ok(!/loadCallRateReport|computeCallRate/.test(server), "Younis computes no call rate of its own");
   assert.match(server, /canOpenSubject\(access, hrId\)/, "a territory is offered only through Field Activity's scope");
   assert.match(server, /canonicalHrIdKey\(hrId\) !== viewerKey/, "and never the viewer's own rep seat (golden rule #1)");
+
+  // ── The team: hierarchy tabs, and one sheet per rep named with the rep (owner, 18 Dec 2026) ────────────
+  const seat = (seatId: string, repNames: string, regionName: string | null, areaName: string | null, lineName = "Pedia") => ({
+    areaName, lineName, regionName, repNames, seatId, territory: `${areaName} · ${lineName}`,
+  });
+  const scope = [
+    seat("S1", "Aya Mohamed", "Alex-BHR", "Alex West", "Anti Infective"),
+    seat("S2", "Basma Saiid", "Alex-BHR", "Alex East", "Anti Infective"),
+    seat("S3", "Momen Fathy", "Alex-BHR", "Alex East"),
+    seat("S4", "Aya Mohamed", "Upper Egypt 2", "Sohag2"),
+    seat("S5", "Mariam Younan", "Upper Egypt 2", "Sohag2", "Anti Infective"),
+  ];
+  // A District Manager's tabs are his team, every rep of his region, with no area step.
+  const dm = younisTeamTabs(scope.slice(0, 3), {}, { flatTeam: true });
+  assert.deepEqual(dm.regions, [], "one region: no region tabs");
+  assert.deepEqual(dm.areas, [], "and a District Manager never walks the areas");
+  assert.deepEqual(dm.reps.map((tab) => tab.key), ["S2", "S3", "S1"], "his whole team, area by area");
+  assert.equal(dm.reps.find((tab) => tab.key === "S3")?.label, "Momen Fathy · Pedia", "the line shows when his team mixes lines");
+  // A wider viewer walks region → area → rep, and a chosen rep selects his own region and area.
+  const wide = younisTeamTabs(scope, {}, { flatTeam: false });
+  assert.deepEqual(wide.regions.map((tab) => [tab.label, tab.count, tab.selected]), [["Alex-BHR", 3, true], ["Upper Egypt 2", 2, false]]);
+  assert.deepEqual(wide.areas.map((tab) => tab.label), ["Alex East", "Alex West"], "the first region's areas");
+  assert.deepEqual(wide.reps.map((tab) => tab.key), ["S2", "S3"], "the first area's reps");
+  assert.equal(wide.team.length, 3, "the Excel picker offers the whole region");
+  const picked = younisTeamTabs(scope, { area: "Alex East", region: "Alex-BHR", seat: "S4" }, { flatTeam: false });
+  assert.equal(picked.region, "Upper Egypt 2", "the rep on screen decides the region");
+  assert.deepEqual(picked.areas, [], "a region of one area draws no area tabs");
+  assert.deepEqual(picked.reps.map((tab) => [tab.key, tab.selected]), [["S4", true], ["S5", false]]);
+  assert.equal(younisTeamTabs(scope, { region: "Nowhere" }, { flatTeam: false }).region, "Alex-BHR", "a region outside the scope is never drawn");
+  // Each tab of the team file is named with the rep; two of one name take their area; Excel's limits hold.
+  assert.deepEqual(younisSheetNames([
+    { areaName: "Alex West", repNames: "Aya Mohamed" },
+    { areaName: "Sohag2", repNames: "Aya Mohamed" },
+    { areaName: "Qena 2", repNames: "Ghada Mohamed" },
+    { areaName: "X", repNames: "A very long name: with [brackets] and a slash / here" },
+  ]), ["Aya Mohamed (Alex West)", "Aya Mohamed (Sohag2)", "Ghada Mohamed", "A very long name with brackets"]);
+  assert.deepEqual(younisSheetNames([{ areaName: null, repNames: "Same" }, { areaName: null, repNames: "same" }]), ["Same", "same 2"], "never two tabs alike");
+  assert.equal(younisTeamFileName("Upper Egypt 2", 3, "2026-12"), "Younis - Upper Egypt 2 - 3 reps - 2026-12.xlsx");
+  assert.deepEqual(resolveYounisTeamQuery({ month: "2026-12", seats: "S1, S2,S1" }, "2026-12-18"), { month: "2026-12", ok: true, seatIds: ["S1", "S2"] });
+  assert.equal(resolveYounisTeamQuery({ month: "2026-12", seats: "" }, "2026-12-18").ok, false, "no rep, no file");
+  assert.equal(resolveYounisTeamQuery({ month: "2027-01", seats: "S1" }, "2026-12-18").ok, false, "nor a month not started");
+  assert.equal(resolveYounisTeamQuery({ seats: "S1,bad seat" }, "2026-12-18").ok, false, "every seat is checked");
+  assert.equal(resolveYounisTeamQuery({ seats: Array.from({ length: YOUNIS_TEAM_MAX + 1 }, (_, n) => `S${n}`).join(",") }, "2026-12-18").ok, false, "a file too big is refused, never cut");
+  // Her doctors in another order, so her long day sits on another row than the first sheet's.
+  const second: YounisReport = { ...report, rows: [...report.rows].reverse(), territory: { ...report.territory, areaName: "Qena 2", repHrIds: ["AI-0001"], repNames: "Ghada Mohamed", seatId: "SEAT-TWO" } };
+  const teamBuffer = await buildYounisTeamWorkbook([report, second], "2026-12-18T10:00:00Z");
+  const teamBook = new ExcelJS.Workbook();
+  await teamBook.xlsx.load(teamBuffer as unknown as Parameters<typeof teamBook.xlsx.load>[0]);
+  assert.deepEqual(teamBook.worksheets.map((one) => one.name), ["Aya Mamdouh", "Ghada Mohamed"], "one tab per rep, in the order chosen, named with the rep");
+  const titles = teamBook.worksheets.map((one) => {
+    let found = "";
+    one.eachRow((row) => row.eachCell((cell) => {
+      if (!found && /— November 2026$/.test(String(cell.value ?? ""))) found = String(cell.value);
+    }));
+    return found;
+  });
+  assert.deepEqual(titles, ["Aya Mamdouh — November 2026", "Ghada Mohamed — November 2026"], "each tab carries its own rep's sheet");
+  const teamZip = await JSZip.loadAsync(teamBuffer);
+  for (const n of [1, 2]) {
+    const teamVml = await teamZip.file(`xl/drawings/vmlDrawing${n}.vml`)?.async("string");
+    const teamAnchor = /<x:Anchor>([^<]*)<\/x:Anchor>/.exec(teamVml ?? "")?.[1]?.split(",").map((part) => Number(part.trim()));
+    assert.equal((teamAnchor?.[4] ?? 0) - (teamAnchor?.[0] ?? 0), 8, `sheet ${n}'s pop-up box is sized too, not only the first sheet's`);
+  }
+  const teamRoute = stripComments(readFileSync("app/api/admin/younis/export/route.ts", "utf8"));
+  assert.match(teamRoute, /loadYounisReports\(resolved, team\.seatIds, team\.month\)/, "the team file reads through the viewer's own scope");
+  assert.match(server, /if \(seatIds\.some\(\(seatId\) => !open\.has\(seatId\)\)\) return null;/, "one rep outside it refuses the whole file");
 
   // ── Reach: every Younis role gets a row in its own shell; the Medical Rep gets none ─────────
   // Owner, 18 Dec 2026: "show younis to marketing, training, sfe, admin, ceo, dms, rms, nsms".
