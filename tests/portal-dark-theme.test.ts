@@ -136,6 +136,21 @@ export async function runPortalDarkThemeTests() {
     assert.equal(palette.darkValue(family, 700, light), palette.NEUTRAL_DARK[700], `text-${family}-700 turns to the neutral ink`);
   }
   assert.notEqual(palette.darkValue("emerald", 700, light), palette.NEUTRAL_DARK[700], "a status hue keeps its colour");
+  // The sidebar matches the page (owner, 18 Dec 2026: "the colour of the sidebar is not matching with
+  // the colour of the desktop"): a navy rail, band or gradient stop turns into the neutral grey of its
+  // own lightness, so nothing dark keeps a blue cast against the neutral ground.
+  const greyFill = /\{ (?:background-color|--tw-gradient-(?:from|via|to)): (#[0-9a-f]{6})(?: [0-9]+%, transparent\))?;/;
+  for (const [cls, label] of [
+    [".bg-\\[\\#101a31\\]", "the sidebar rail"],
+    [".bg-slate-900", "a slate-900 band"],
+    [".from-slate-950", "a hero gradient's dark stop"],
+  ] as const) {
+    const line = committed.split("\n").find((l) => l.includes(`:where(html.dark) ${cls}:not(`) && /\{ (?:background-color|--tw-gradient)/.test(l));
+    assert.ok(line, `${label} has a dark-mode fill rule`);
+    const hex = line.match(greyFill)?.[1] ?? "";
+    assert.ok(hex && hex.slice(1, 3) === hex.slice(3, 5) && hex.slice(3, 5) === hex.slice(5, 7), `${label} is a neutral grey in dark mode, not navy: ${line.trim().slice(0, 140)}`);
+  }
+  assert.equal(palette.neutralTwin("#101a31"), "#1b1b1b", "the navy rail keeps its lightness as a neutral grey");
 
   // ------------------------------------------------------------------ 3. what it must not touch
 

@@ -32,6 +32,9 @@ reads Tailwind's own palette and every class used under the portal and writes `s
   - Phoenix orange is the only accent; the status hues (red, rose, amber, yellow, green, emerald) keep their colour
     as bright text, and every other hue's text (blue, indigo, violet …) turns white. Fills from 400 up keep their
     hue (chart bars, dots, buttons);
+  - no navy: a dark rail, band, drawer or gradient stop (`bg-[#101a31]`, `bg-slate-900`, `from-slate-950` …) turns
+    into the neutral grey of its own lightness (`neutralTwin`), so the sidebar matches the page (owner, the same day:
+    *"the colour of the sidebar is not matching with the colour of the desktop"*);
   - every text shade reads 7:1 or better on every dark ground, except the faintest grey (6:1) and orange text
     (6.5:1, so it stays the brand orange).
 - What a variable cannot reach — `bg-white` and its alpha forms, arbitrary hex, white gradients, white rings and

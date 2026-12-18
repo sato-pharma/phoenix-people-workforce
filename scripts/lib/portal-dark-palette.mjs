@@ -105,6 +105,8 @@ const STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
 const STRONG_FILL = { neutral: [600, 700, 800, 900, 950], hue: [600, 700, 800, 900, 950] };
 
 const SCOPE = ":where(html.dark)";
+/** bg-/from-/via-/to- of a grey's 700-950, with an optional alpha: a dark band, scrim or gradient stop. */
+const DARK_NEUTRAL_FILL = new RegExp(`^(bg|from|via|to)-(${NEUTRALS.join("|")})-(700|800|900|950)(?:/(\\d+))?$`);
 const NOT_ISLAND = ":not(:where(.phx-light-island, .phx-light-island *))";
 
 // ---------------------------------------------------------------- the light palette
@@ -274,6 +276,22 @@ function withAlpha(color, alpha) {
   return alpha >= 100 ? color : `color-mix(in oklab, ${color} ${alpha}%, transparent)`;
 }
 
+/**
+ * The neutral grey with exactly the lightness of a colour. Owner, 18 Dec 2026, on the stronger palette:
+ * "the colour of the sidebar is not matching with the colour of the desktop" — the rail kept its navy
+ * (#101a31) on the neutral black ground. A dark band, rail or header keeps its place in the depth order
+ * (the same luminance) and loses the blue cast.
+ */
+export function neutralTwin(text) {
+  const c = parseColor(text);
+  if (!c) return text;
+  const L = luminance(c);
+  const v = L <= 0.0031308 ? 12.92 * L : 1.055 * Math.pow(L, 1 / 2.4) - 0.055;
+  const n = Math.max(0, Math.min(255, Math.round(v * 255)));
+  const hex = n.toString(16).padStart(2, "0");
+  return `#${hex}${hex}${hex}`;
+}
+
 /** A light colour as a quiet dark tint of itself; a translucent white as nothing. */
 function darkenStop(text) {
   const c = parseColor(text);
@@ -345,9 +363,12 @@ export function buildPortalDarkCss(root) {
       else if (m[1] === "border" && alpha >= 40) push(token, `border-color: ${DARK.line};`);
       continue;
     }
-    if ((m = base.match(/^bg-(slate|gray|zinc|neutral|stone)-(700|800|900|950)\/(\d+)$/))) {
-      // A dark scrim or a translucent dark band stays dark: its light value, at its own alpha.
-      push(token, `background-color: ${withAlpha(palette.get(`${m[1]}-${m[2]}`), Number(m[3]))};`);
+    if ((m = base.match(DARK_NEUTRAL_FILL))) {
+      // A dark band, scrim or gradient stays dark: the NEUTRAL twin of its light value (no navy cast),
+      // at its own alpha. Its contents keep their light colours through the restore block.
+      const v = withAlpha(neutralTwin(palette.get(`${m[2]}-${m[3]}`)), m[4] ? Number(m[4]) : 100);
+      const prop = { bg: "background-color", from: "--tw-gradient-from", via: "--tw-gradient-via", to: "--tw-gradient-to" }[m[1]];
+      push(token, `${prop}: ${v};`);
       continue;
     }
     if (base === "text-black") {
@@ -361,7 +382,11 @@ export function buildPortalDarkCss(root) {
       if (m[1] === "bg" && lum >= 0.75 && alpha >= 50) push(token, `background-color: ${withAlpha(lum >= 0.95 ? DARK.surface : DARK.surface2, alpha)};`);
       // Any other solid hex fill (a navy band, a brand-orange button, the WhatsApp green) is restored,
       // so what is written on it keeps the colour it was designed with.
-      else if (m[1] === "bg" && token === base && alpha === 100) hexTokens.push(`.${escapeClass(base)}`);
+      else if (m[1] === "bg" && token === base && alpha === 100) {
+        hexTokens.push(`.${escapeClass(base)}`);
+        // A near-black fill (a rail, a band, a drawer) loses its navy cast like the grey bands above.
+        if (lum < 0.03) push(token, `background-color: ${neutralTwin(m[2])};`);
+      }
       else if (m[1] === "text" && lum < 0.06) push(token, `color: ${DARK.ink};`);
       else if (m[1] === "border" && lum >= 0.7) push(token, `border-color: ${DARK.line};`);
       continue;
