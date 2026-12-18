@@ -15,6 +15,7 @@ import { isForbiddenError } from "@/lib/auth/server";
 import { ApiError } from "@/lib/http/api-errors";
 import { logError } from "@/lib/observability/log";
 import { forecastIsOffered } from "@/lib/phoenix-crm/daily-forecast";
+import { createLastGoodMemory } from "@/lib/phoenix-crm/last-good-memory";
 import {
   canReadMyMap,
   doubleVisitReportAudience,
@@ -86,6 +87,28 @@ export const NO_PHOENIX_CRM_ENTRIES: PhoenixCrmSidebarEntries = {
 };
 
 /**
+ * The rows each viewer was last given, for the moment the check cannot be answered (last-good-memory.ts says why a
+ * remembered answer and not one more try). Twelve hours covers a working day; a refusal forgets at once.
+ */
+const lastGoodEntries = createLastGoodMemory<PhoenixCrmSidebarEntries>({ maxAgeMs: 12 * 60 * 60 * 1000, maxEntries: 5000 });
+
+/**
+ * Who the answer is for: the identity, the role and any test account or View as Seat it is read through, so one
+ * viewer's rows are never handed to another. Null for a context with no person behind it, which is never remembered.
+ */
+export function phoenixCrmEntriesViewerKey(access: AccessContext): string | null {
+  const hrId = String(access.hrId ?? "").trim().toUpperCase();
+  if (!hrId) return null;
+  return [
+    hrId,
+    access.role,
+    String(access.loginId ?? "").trim().toUpperCase(),
+    access.testPersona ? `test:${access.testPersona.loginId}` : "",
+    access.seatView ? `seat:${access.seatView.ownerLoginId}` : "",
+  ].join("|");
+}
+
+/**
  * Whether My Visits and the portal sidebar show the Phoenix CRM row: to a holder of `phoenix_crm`
  * read whom the module has something to say to — see `phoenixCrmHasSomethingToSay`. And whether the
  * sidebar shows the Daily Forecast row: to that same person when the forecast is offered to him
@@ -100,11 +123,15 @@ export const NO_PHOENIX_CRM_ENTRIES: PhoenixCrmSidebarEntries = {
  * first time a seat tier moves, and the sidebar would then offer a tab that redirects.
  */
 export async function phoenixCrmSidebarEntries(access: AccessContext): Promise<PhoenixCrmSidebarEntries> {
+  const key = phoenixCrmEntriesViewerKey(access);
   try {
-    if (!(await canAccess(access, "phoenix_crm", "read"))) return NO_PHOENIX_CRM_ENTRIES;
+    if (!(await canAccess(access, "phoenix_crm", "read"))) {
+      if (key) lastGoodEntries.forget(key);
+      return NO_PHOENIX_CRM_ENTRIES;
+    }
     const viewer = await resolvePhoenixCrmViewer(access);
     const crm = phoenixCrmHasSomethingToSay(viewer);
-    return {
+    const entries: PhoenixCrmSidebarEntries = {
       crm,
       forecast: crm && forecastIsOffered(viewer),
       placeChecks: readsTeamPlaceChecks(viewer),
@@ -123,13 +150,25 @@ export async function phoenixCrmSidebarEntries(access: AccessContext): Promise<P
       // No plan-switch answer here any more (2026-10-23): the Plans tab stopped reading it on 2026-10-17,
       // and asking it cost every district manager a third sequential wave on every portal page.
     };
+    if (key) lastGoodEntries.remember(key, entries);
+    return entries;
   } catch (error) {
-    if ((error instanceof ApiError && error.status < 500) || isForbiddenError(error)) return NO_PHOENIX_CRM_ENTRIES;
+    if ((error instanceof ApiError && error.status < 500) || isForbiddenError(error)) {
+      if (key) lastGoodEntries.forget(key);
+      return NO_PHOENIX_CRM_ENTRIES;
+    }
+    // Not answered (a timeout, an outage): the rows this viewer was last given, never none
+    // (owner, 18 Dec 2026: "Fix the CRM entry").
+    const remembered = key ? lastGoodEntries.recall(key) : null;
     logError("Phoenix CRM entry check failed", {
       error,
-      labels: { event: "phoenix_crm_entry_check_failed", route: "/employee-portals/visits" },
+      labels: {
+        event: "phoenix_crm_entry_check_failed",
+        route: "/employee-portals/visits",
+        served_last_good: remembered !== null,
+      },
     });
-    return NO_PHOENIX_CRM_ENTRIES;
+    return remembered ?? NO_PHOENIX_CRM_ENTRIES;
   }
 }
 

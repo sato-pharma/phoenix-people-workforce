@@ -2384,6 +2384,7 @@ import { runReadTimeoutRetryTests } from "./read-timeout-retry.test.ts";
 import { runRepTodayUnreadTests } from "./rep-today-unread.test.ts";
 import { runNotificationsSlowDbTests } from "./notifications-slow-db.test.ts";
 import { runBusinessReviewSlowDbTests } from "./business-review-slow-db.test.ts";
+import { runPhoenixCrmEntryLastGoodTests } from "./phoenix-crm-entry-last-good.test.ts";
 import { runPhoenixCrmVisitAsksTests } from "./phoenix-crm-visit-asks.test.ts";
 import { runPhoenixCrmPlanDayEdgesTests } from "./phoenix-crm-plan-day-edges.test.ts";
 import { runPhoenixCrmPlanReviewTests } from "./phoenix-crm-plan-review.test.ts";
@@ -9490,6 +9491,11 @@ await runTest(
 await runTest(
   "Business Review survives a slow database reply (owner, 18 Dec 2026: \"Fix Business Review\"): the scope snapshot, the organogram and the viewer's own line, is read once more when it times out, in the page's own wrapped words too, never on a database answer and never a third time",
   runBusinessReviewSlowDbTests,
+);
+
+await runTest(
+  "Phoenix CRM the sidebar rows survive a check that cannot be answered (owner, 18 Dec 2026: \"Fix the CRM entry\"): a timeout or an outage gives back the rows this viewer was last given, up to twelve hours old, never none and never another viewer's; a real answer is remembered and a refusal forgets at once; the check on every portal page is never tried twice",
+  runPhoenixCrmEntryLastGoodTests,
 );
 
 await runTest(
