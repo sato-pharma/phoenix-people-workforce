@@ -256,6 +256,7 @@ export async function runVisitOrderTests(): Promise<void> {
     const repFiles = [
       "src/components/employee-portal/rep-today-plan-panel.tsx",
       "src/components/employee-portal/rep-best-order.tsx",
+      "src/components/employee-portal/rep-best-order-view.tsx",
       "src/components/phoenix-crm/best-order-list.tsx",
       "src/lib/phoenix-crm/best-order-rules.ts",
     ];
@@ -270,6 +271,9 @@ export async function runVisitOrderTests(): Promise<void> {
     assert.doesNotMatch(island, /useEffect/, "it never runs on its own — a press, and only a press, calls the free plan");
     assert.match(island, /Back to my plan/, "and he goes back to his plan, untouched");
     assert.doesNotMatch(island, /crmPost|crmPatch|crmDelete|method:/, "it saves nothing");
+    const view = read("src/components/employee-portal/rep-best-order-view.tsx");
+    assert.doesNotMatch(view, /useEffect|crmPost|crmPatch|crmDelete|method:/, "what the press downloads never runs on its own and saves nothing either");
+    assert.match(island, /await import\("@\/components\/employee-portal\/rep-best-order-view"\)/, "the order view arrives on the press, never with the landing page");
     const panel = read("src/components/employee-portal/rep-today-plan-panel.tsx");
     assert.match(panel, /plan\.bestOrderAvailable &&/, "shown only when the server says the key is set");
   }

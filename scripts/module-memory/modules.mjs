@@ -2011,6 +2011,22 @@ export const MODULES = [
     keywords: ["admin delay", "system administrator overview", "ceo overview", "platform metrics", "page timings"],
     tables: ["page_timings"],
   },
+  // 🔴 SPLIT 2026-12-19, FOR THE REASON `phoenix-crm-approvals` RECORDS: `portal` measured a 4,109-byte pointer
+  // against the 4,000 margin with the "the landing is one download for every role" rule. The rules about how fast
+  // the landing opens move here; `portal` keeps every glob it had, so a landing file loads the PAIR.
+  {
+    id: "portal-landing-speed",
+    title: "How fast the portal landing opens",
+    scope: "How fast the portal landing opens on a weak signal: what it downloads, which cards stream after it, the client cards placed from landing-later.tsx, the Best order view fetched on press, the topbar panels and the pages a link prepares.",
+    globs: [
+      "src/components/employee-portal/landing-later.tsx",
+      "src/components/employee-portal/rep-best-order*.tsx",
+      "src/components/employee-portal/portal-command-center.tsx",
+      "tests/portal-landing-light-open*",
+    ],
+    keywords: ["landing slow", "today tab", "weak signal", "best order", "landing download", "topbar panels"],
+    tables: [],
+  },
   // 🔴 SPLIT 2026-11-18, FOR THE REASON `phoenix-crm-approvals` RECORDS: `portal` measured a 4,026-byte pointer
   // against the 4,000 margin with the "every interview is a daily record" rule. The Company Activity Report
   // rules live here; `portal` keeps every glob it had, so a report file loads the PAIR.
