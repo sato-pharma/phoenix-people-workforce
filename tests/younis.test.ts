@@ -202,6 +202,7 @@ export async function runYounisTests() {
   assert.deepEqual(cards.map((card) => card.label), ["PM coverage", "AM coverage", "PM frequency", "AM frequency", "PM call rate", "AM call rate"]);
   assert.deepEqual(cards.map((card) => card.value), ["66.7%", "100%", "33.3%", "0%", "7.2 a day", "2.2 a day"]);
   assert.equal(cards[2]?.caption, "1 of 3 exact");
+  assert.deepEqual(cards.map((card) => card.meter), [66.7, 100, 33.3, 0, 72, 100], "each bar is its own share, and a call rate past its target fills the bar, never more");
   assert.equal(cards[4]?.tone, "bad", "a closed month under its call-rate target is red");
   assert.equal(cards[5]?.tone, "good");
   assert.equal(younisKeyCards({ AM: am, PM: pm }, CLOSED_RATE, true)[4]?.tone, "warn", "a running month's shortfall is amber, never red");
@@ -222,6 +223,7 @@ export async function runYounisTests() {
   assert.deepEqual(younisRowSignal({ result: "no-target" }, false), { marked: false, tone: "plain" });
   const lookText = (items: ReturnType<typeof younisWhereToLook>) => items.map((item) => `${item.count} ${item.text}`);
   assert.deepEqual(lookText(younisWhereToLook(rows, "PM", false)), ["1 not visited", "1 below", "1 exact"], "worst first, zeros left out");
+  assert.ok(younisWhereToLook(rows, "PM", false).every((look) => rows.some((row) => row.customerId === look.first && row.list === "PM")), "each count links to a doctor of its own list");
   assert.deepEqual(lookText(younisWhereToLook(rows, "AM", false)), [`1 visited again inside ${CLOSE_REPEAT_DAYS} days`, "1 above"]);
   assert.deepEqual(lookText(younisWhereToLook(rows, "PM", true)), ["1 not visited", "1 exact"], "a running month names no one short");
 

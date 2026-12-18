@@ -3,6 +3,7 @@ import { YounisFilters } from "@/components/younis/younis-filters";
 import { cairoTodayIso } from "@/lib/crm/dates";
 import type { FieldActivityAccess } from "@/lib/field-activity/access";
 import {
+  CLOSE_REPEAT_DAYS,
   dayMonthLabel,
   gapsText,
   monthLabel,
@@ -214,51 +215,96 @@ function VisitPopovers({ rows, days }: { rows: readonly YounisDoctorRow[]; days:
   );
 }
 
-/** The masthead: the title, "Where to look" on the line under it, and the provenance at the right. */
+/** "Below — 1 of 2 so far" → the verdict word, then its figures — the word is read first, the figures under it. */
+function resultParts(label: string): { word: string; detail: string } {
+  const cut = label.indexOf(" — ");
+  return cut < 0 ? { detail: "", word: label } : { detail: label.slice(cut + 3), word: label.slice(0, cut) };
+}
+
+/** A key card's bar in the card's own ink — plain is Phoenix ink, a signal its colour, muted a quiet grey. */
+const METER_FILL: Record<YounisCardTone, string> = {
+  bad: "bg-[#B3261E]",
+  good: "bg-[#116B3A]",
+  muted: "bg-[#94A3B8]",
+  plain: "bg-[#0D1015]",
+  warn: "bg-[#B45309]",
+};
+
+const rowAnchor = (customerId: string) => `younis-row-${customerId}`;
+const cardAnchor = (customerId: string) => `younis-card-${customerId}`;
+
+/**
+ * The masthead: the rep and the month, how far the month has run, and "Where to look" — every count a link to the
+ * first doctor it counts, so the eye goes from the number straight to the row.
+ */
 function Masthead({ report }: { report: YounisReport }) {
-  const { month, territory } = report;
+  const { days, month, territory } = report;
   const lines = YOUNIS_LISTS.map((list) => ({ items: younisWhereToLook(report.rows, list, month.inProgress), list })).filter((line) => line.items.length > 0);
+  const lived = days.filter((day) => !day.ahead).length;
+  const runPct = days.length ? Math.round((lived / days.length) * 100) : 0;
   return (
-    <header className="border-b-2 border-[#F97316] px-4 pb-3 pt-4 sm:px-5">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-        <div className="flex min-w-0 items-end gap-5">
-          <h2 className="min-w-0 break-words text-lg font-bold leading-tight text-[#0D1015] sm:text-xl">
-            {territory.repNames} — {monthLabel(month.month)}
-          </h2>
+    <header className="border-b-2 border-[#F97316]">
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 px-4 pb-3 pt-4 sm:px-5">
+        <div className="min-w-0">
+          <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#C2410C]">Younis · one rep&apos;s month</p>
+          <h2 className="mt-1 min-w-0 break-words text-xl font-bold leading-tight text-[#0D1015] sm:text-2xl">{territory.repNames}</h2>
+          <p className="mt-0.5 break-words text-[12.5px] text-[#334155]">
+            <span className="font-bold text-[#0D1015]">{monthLabel(month.month)}</span>
+            <span className="text-[#94A3B8]"> · </span>
+            {territory.territory}
+          </p>
         </div>
-        <p className="text-[11px] leading-snug text-[#475569] sm:text-right">
-          {territory.territory}
-          <br />
-          {month.inProgress ? `Month still running, through ${dayMonthLabel(report.cairoToday)}` : "Month closed"}
-        </p>
+        <div className="w-full min-w-0 sm:w-80">
+          <p className="flex items-baseline justify-between gap-3 text-[11px] text-[#475569]">
+            <span className="whitespace-nowrap font-bold uppercase tracking-[0.08em]">{month.inProgress ? "Month running" : "Month closed"}</span>
+            <span className="tabular-nums">{month.inProgress ? `through ${dayMonthLabel(report.cairoToday)} · day ${lived} of ${days.length}` : `${days.length} days`}</span>
+          </p>
+          <div aria-hidden className="mt-1.5 h-1.5 bg-[#F1F5F9]">
+            <div className="h-full bg-[#F97316]" style={{ width: `${month.inProgress ? runPct : 100}%` }} />
+          </div>
+        </div>
       </div>
       {lines.length > 0 ? (
-        <p className="mt-2 break-words text-[12px] leading-relaxed">
-          <span className="mr-2 font-bold uppercase tracking-[0.08em] text-[#475569]">Where to look</span>
-          {lines.map((line, lineIndex) => (
-            <span className={lineIndex ? "ml-5" : ""} key={line.list}>
-              <span className="mr-1.5 font-bold text-[#0D1015]">{line.list}</span>
-              {line.items.map((item, index) => (
-                <span key={item.key}>
-                  {index ? <span className="text-[#475569]"> · </span> : null}
-                  <span className={`font-bold tabular-nums ${CARD_INK[item.tone]}`}>{item.count}</span> <span className="text-[#1A1A1A]">{item.text}</span>
-                </span>
-              ))}
-            </span>
-          ))}
-          <span className="ml-5 text-[#475569]">figures and key under the table</span>
-        </p>
+        <div className="grid border-t border-[#F9731638] sm:grid-cols-[auto_1fr]">
+          <p className="px-4 pt-2.5 text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#475569] sm:border-r sm:border-[#F9731638] sm:px-5 sm:py-2.5">Where to look</p>
+          <div className="space-y-1.5 px-4 py-2.5 sm:px-5">
+            {lines.map((line) => (
+              <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[12.5px]" key={line.list}>
+                <span className="w-8 shrink-0 font-bold text-[#0D1015]">{line.list}</span>
+                {line.items.map((item) => {
+                  const inner = (
+                    <>
+                      <span className={`text-[15px] font-bold tabular-nums ${CARD_INK[item.tone]}`}>{item.count}</span> <span className="text-[#1A1A1A] underline decoration-[#F9731666] underline-offset-[3px] group-hover:decoration-[#F97316]">{item.text}</span>
+                    </>
+                  );
+                  return item.first ? (
+                    <span key={item.key}>
+                      <a className="group hidden lg:inline" href={`#${rowAnchor(item.first)}`}>
+                        {inner}
+                      </a>
+                      <a className="group lg:hidden" href={`#${cardAnchor(item.first)}`}>
+                        {inner}
+                      </a>
+                    </span>
+                  ) : (
+                    <span key={item.key}>{inner}</span>
+                  );
+                })}
+              </p>
+            ))}
+          </div>
+        </div>
       ) : null}
     </header>
   );
 }
 
-/** The six key cards on one ruled strip, the lead block first — as on the sheet. */
+/** The six key cards on one ruled strip, the lead block first — as on the sheet — each with a bar of its share. */
 function KeyCards({ report }: { report: YounisReport }) {
   const cards = younisKeyCards(report.summaries, report.callRate, report.month.inProgress);
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7">
-      <div className="col-span-2 border-b border-[#F9731638] px-4 py-2.5 sm:col-span-3 lg:col-span-1 lg:border-r">
+      <div className="col-span-2 border-b border-[#F9731638] bg-[#FAFAF9] px-4 py-3 sm:col-span-3 lg:col-span-1 lg:border-r">
         <p className="text-[13px] font-bold text-[#0D1015]">Key figures</p>
         <p className="mt-0.5 text-[11px] leading-snug text-[#475569]">
           {monthLabel(report.month.month)}
@@ -267,9 +313,16 @@ function KeyCards({ report }: { report: YounisReport }) {
         <p className="text-[11px] leading-snug text-[#475569]">{younisCallRateNote(report.callRate)}</p>
       </div>
       {cards.map((card) => (
-        <div className={`min-w-0 border-b border-r border-[#F9731638] px-4 py-2.5 ${card.list === "AM" ? "lg:border-r-[#0D1015]" : ""}`} key={card.key}>
-          <p className="text-[10px] font-bold uppercase tracking-[0.06em] text-[#475569]">{card.label}</p>
-          <p className={`mt-1 text-[22px] font-bold leading-none tabular-nums ${CARD_INK[card.tone]}`}>{card.value}</p>
+        <div className={`min-w-0 border-b border-r border-[#F9731638] px-4 py-3 ${card.list === "AM" ? "lg:border-r-[#0D1015]" : ""}`} key={card.key}>
+          <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#475569]">{card.label}</p>
+          <p className={`mt-1.5 text-[24px] font-bold leading-none tabular-nums ${CARD_INK[card.tone]}`}>{card.value}</p>
+          {card.meter !== null ? (
+            <div aria-hidden className="mt-2 h-1 bg-[#F1F5F9]">
+              <div className={`h-full ${METER_FILL[card.tone]}`} style={{ width: `${card.meter}%` }} />
+            </div>
+          ) : (
+            <div aria-hidden className="mt-2 h-1" />
+          )}
           <p className="mt-1.5 break-words text-[11px] leading-snug text-[#1A1A1A]">{card.caption}</p>
         </div>
       ))}
@@ -277,79 +330,175 @@ function KeyCards({ report }: { report: YounisReport }) {
   );
 }
 
-/** The shell draws the header black and the grid orange on every table; the cells add only their weight. */
-const HEAD_CELL = "border font-bold";
-/** A named column breaks inside a word rather than spill when the screen is narrow; a day's two letters never break. */
-const HEAD_NAMED = `${HEAD_CELL} [overflow-wrap:anywhere]`;
+/** The grid's colours named once, above the grid — the full key stays under the table, as on the sheet. */
+function Legend({ inProgress }: { inProgress: boolean }) {
+  const swatch = "inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center text-[9px] font-bold leading-none";
+  const items: Array<{ key: string; mark: string; look: string; text: string }> = [
+    { key: "visit", look: "bg-[#0D1015] text-white", mark: "✓", text: "Visit" },
+    { key: "double", look: "bg-[#4338CA] text-white", mark: "✓", text: "Double visit" },
+    { key: "chain", look: "bg-[#0F766E] text-white", mark: "✓", text: "Chain visit" },
+    { key: "close", look: "bg-[#FCF1DC] text-[#8A5A00]", mark: "✓", text: `Again inside ${CLOSE_REPEAT_DAYS} days` },
+    { key: "rest", look: "bg-[#F1F5F9]", mark: "", text: "Thursday, Friday, holiday" },
+    { key: "today", look: "bg-[#FFF7ED] shadow-[inset_0_3px_0_#F97316]", mark: "", text: "Today" },
+  ].filter((item) => inProgress || item.key !== "today");
+  return (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-b border-[#F9731638] px-4 py-2 text-[11px] text-[#334155] sm:px-5">
+      {items.map((item) => (
+        <span className="inline-flex items-center gap-1.5" key={item.key}>
+          <span aria-hidden className={`${swatch} ${item.look}`}>
+            {item.mark}
+          </span>
+          {item.text}
+        </span>
+      ))}
+      <span className="text-[#475569]">Click a tick for the visit.</span>
+    </div>
+  );
+}
 
-/** Desktop: the sheet's table. Every column is a share of the width, so a 31-day month fits with no sideways scroll. */
+/**
+ * The shell draws every table header black, white and at one size, with !important — so each label sits in a span
+ * that carries its own size and ground. A named column may break inside a word on a narrow laptop rather than spill.
+ */
+const HEAD_NAMED = "border px-1 py-1 align-middle [overflow-wrap:anywhere]";
+
+/** A named column's label: its own size, because the shell fixes the cell's. */
+function HeadLabel({ children, size = "text-[11px]" }: { children: React.ReactNode; size?: string }) {
+  return <span className={`block font-bold leading-tight ${size}`}>{children}</span>;
+}
+
+/**
+ * A day's header ground inside the black bar: today in Phoenix orange, Thursday, Friday and a holiday a softer
+ * grey, a day still ahead a little quieter — the number and the name always in full ink, never faded out.
+ */
+function dayHeadGround(day: YounisDay, today: string | null, name = false): string {
+  if (day.iso === today) return "bg-[#F97316] text-[#0D1015]";
+  if (!day.working) return `bg-[#3F3F46] ${name ? "text-[#D4D4D8]" : "text-white"}`;
+  if (day.ahead) return name ? "text-[#A1A1AA]" : "text-[#D4D4D8]";
+  return name ? "text-[#D4D4D8]" : "text-white";
+}
+
+/** Frequency: the verdict word on top in the signal's ink, the figures under it, then the note. */
+function FrequencyCell({ row, tone }: { row: YounisDoctorRow; tone: YounisCardTone }) {
+  const { detail, word } = resultParts(row.resultLabel);
+  return (
+    <>
+      <p className={`font-bold leading-snug ${ROW_INK[tone]}`}>{word}</p>
+      {detail ? <p className="text-[11px] leading-snug tabular-nums text-[#334155]">{detail}</p> : null}
+      {row.note ? <p className="mt-0.5 text-[11px] font-normal italic leading-snug text-[#475569]">{row.note}</p> : null}
+    </>
+  );
+}
+
+/**
+ * Desktop: the sheet's table. Every column is a share of the width, so a 31-day month fits with no sideways scroll;
+ * the day's number and its name sit on two header rows; each list opens with its own band; today's column is orange.
+ * The header does not stick: the shell's own sticky band changes height (a seat view, the nav rows), so it would hide under it.
+ */
 function SheetTable({ report }: { report: YounisReport }) {
   const { days, rows } = report;
-  const dayShare = 50 / Math.max(1, days.length);
+  const dayShare = 57 / Math.max(1, days.length);
+  const today = report.month.inProgress ? report.cairoToday : null;
+  const span = days.length + 6;
   return (
-    <div className="hidden lg:block">
+    <div className="@container hidden lg:block">
       <table className="w-full table-fixed border-collapse text-left text-[12.5px] text-[#1A1A1A]">
         <colgroup>
-          <col style={{ width: "14%" }} />
-          <col style={{ width: "4%" }} />
-          <col style={{ width: "4%" }} />
+          <col style={{ width: "13.5%" }} />
+          <col style={{ width: "5.5%" }} />
           {days.map((day) => (
             <col key={day.iso} style={{ width: `${dayShare}%` }} />
           ))}
           <col style={{ width: "4%" }} />
-          <col style={{ width: "5%" }} />
-          <col style={{ width: "11.5%" }} />
-          <col style={{ width: "7.5%" }} />
+          <col style={{ width: "5.5%" }} />
+          <col style={{ width: "9%" }} />
+          <col style={{ width: "5.5%" }} />
         </colgroup>
         <thead>
+          {/* Two header rows: the day's number, then its name on a row of its own — each readable, never squeezed into one cell. */}
           <tr>
-            <th className={`${HEAD_NAMED} px-2 py-1.5 text-[12px]`}>Doctor</th>
-            <th className={`${HEAD_NAMED} px-0 py-1.5 text-center text-[10.5px]`}>List</th>
-            <th className={`${HEAD_NAMED} px-0 py-1.5 text-center text-[10.5px]`}>Grade</th>
+            <th className={`${HEAD_NAMED} text-left`} rowSpan={2}>
+              <HeadLabel size="text-[12px]">Doctor</HeadLabel>
+            </th>
+            <th className={HEAD_NAMED} rowSpan={2}>
+              <HeadLabel size="text-[10.5px]">List</HeadLabel>
+              <span className="block text-[10px] font-normal leading-tight text-[#A1A1AA]">Grade</span>
+            </th>
             {days.map((day) => (
-              <th className={`${HEAD_CELL} px-0 py-1 text-center leading-tight ${day.working ? "" : "opacity-55"}`} key={day.iso}>
-                <span className="block text-[10.5px] tabular-nums">{day.day}</span>
-                <span className="block text-[9.5px]">{day.weekday.slice(0, 2)}</span>
+              <th className="border p-0" key={day.iso}>
+                <span className={`block py-1 text-[11.5px] font-bold leading-none tabular-nums ${dayHeadGround(day, today)}`}>{day.day}</span>
               </th>
             ))}
-            <th className={`${HEAD_NAMED} px-0 py-1.5 text-center text-[10.5px]`}>Visits</th>
-            <th className={`${HEAD_NAMED} px-0 py-1.5 text-center text-[10.5px]`}>Planned</th>
-            <th className={`${HEAD_NAMED} px-2 py-1.5 text-[12px]`}>Frequency</th>
-            <th className={`${HEAD_NAMED} px-2 py-1.5 text-[11px] leading-tight`}>Days between</th>
+            <th className={HEAD_NAMED} rowSpan={2}>
+              <HeadLabel>Visits</HeadLabel>
+            </th>
+            <th className={HEAD_NAMED} rowSpan={2}>
+              <HeadLabel size="text-[10.5px]">Planned</HeadLabel>
+            </th>
+            <th className={`${HEAD_NAMED} text-left`} rowSpan={2}>
+              <HeadLabel size="text-[12px]">Frequency</HeadLabel>
+            </th>
+            <th className={HEAD_NAMED} rowSpan={2}>
+              <HeadLabel size="text-[10.5px]">Days between</HeadLabel>
+            </th>
+          </tr>
+          <tr>
+            {days.map((day) => (
+              <th className="border p-0" key={day.iso}>
+                <span className={`block py-[3px] text-[9.5px] font-normal leading-none ${dayHeadGround(day, today, true)}`} title={day.weekday}>
+                  <span className="@[64rem]:hidden">{day.weekday.slice(0, 1)}</span>
+                  <span className="hidden @[64rem]:inline">{day.weekday.slice(0, 2)}</span>
+                </span>
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
-          {rows.map((row, rowIndex) => {
+          {rows.flatMap((row, rowIndex) => {
             const signal = younisRowSignal(row, report.month.inProgress);
             const zebra = rowIndex % 2 === 1 ? "bg-[#F8FAFC]" : "bg-white";
-            return (
-              <tr className={`align-middle ${zebra}`} key={row.customerId}>
+            const opensList = rowIndex === 0 || rows[rowIndex - 1]?.list !== row.list;
+            const summary = report.summaries[row.list];
+            const band = opensList ? (
+              <tr key={`band-${row.list}`}>
+                <th className="bg-[#FFF2E8] px-2 py-1.5 text-left text-[11px] font-bold uppercase tracking-[0.1em] text-[#0D1015]" colSpan={span} scope="rowgroup">
+                  {YOUNIS_LIST_LABEL[row.list]}
+                  <span className="ml-3 font-normal normal-case tracking-normal text-[#334155]">
+                    {summary.doctors} on the list · {summary.covered} covered · {summary.visits} visits · {summary.exact} exact
+                  </span>
+                </th>
+              </tr>
+            ) : null;
+            const line = (
+              <tr className={`scroll-mt-20 align-middle ${zebra} target:bg-[#FFF2E8]`} id={rowAnchor(row.customerId)} key={row.customerId}>
                 <td className={`break-words border border-[#F9731638] px-2 py-1 ${signal.marked ? `border-l-4 ${ROW_BAR[signal.tone]}` : ""}`}>
                   <p className={`font-bold leading-snug ${ROW_INK[signal.tone]}`}>
                     <bdi>{row.name}</bdi>
                   </p>
-                  <p className="text-[11px] leading-snug">
-                    {row.speciality ? <span className="text-[#475569]">{row.speciality}</span> : null}
-                    {row.speciality ? <span className="text-[#475569]"> · </span> : null}
-                    <bdi className="text-[#475569]">{row.brick}</bdi>
+                  <p className="text-[11px] leading-snug text-[#475569]">
+                    {row.speciality ? <span>{row.speciality}</span> : null}
+                    {row.speciality ? <span className="text-[#94A3B8]"> · </span> : null}
+                    <bdi>{row.brick}</bdi>
                   </p>
                 </td>
-                <td className="border border-[#F9731638] text-center font-bold text-[#0D1015]">{row.list}</td>
-                <td className={`border border-[#F9731638] text-center font-bold ${gradeInk(row.grade)}`}>{row.grade}</td>
+                <td className="border border-[#F9731638] text-center leading-tight">
+                  <span className="block text-[11px] font-bold text-[#0D1015]">{row.list}</span>
+                  <span className={`block text-[12px] font-bold ${gradeInk(row.grade)}`}>{row.grade}</span>
+                </td>
                 {days.map((day) => (
-                  <td className={`border border-[#F9731638] p-0 ${day.working ? "" : "bg-[#F1F5F9]"}`} key={day.iso}>
+                  <td className={`border border-[#F9731638] p-0 ${day.iso === today ? "bg-[#FFF7ED]" : day.working ? "" : "bg-[#F1F5F9]"}`} key={day.iso}>
                     <DayTick day={day} row={row} rowIndex={rowIndex} />
                   </td>
                 ))}
-                <td className={`border border-[#F9731638] text-center font-bold tabular-nums ${ROW_INK[signal.tone]}`}>{row.visits}</td>
-                <td className="border border-[#F9731638] text-center tabular-nums">{row.target ?? ""}</td>
+                <td className={`border border-[#F9731638] text-center text-[14px] font-bold tabular-nums ${ROW_INK[signal.tone]}`}>{row.visits}</td>
+                <td className="border border-[#F9731638] text-center tabular-nums text-[#334155]">{row.target ?? ""}</td>
                 <td className={`break-words border border-[#F9731638] px-2 py-1 ${signal.marked ? ROW_TINT[signal.tone] : ""}`}>
-                  <p className={`font-bold leading-snug ${ROW_INK[signal.tone]}`}>{row.resultLabel}</p>
-                  {row.note ? <p className="mt-0.5 text-[11px] font-normal leading-snug text-[#1A1A1A]">{row.note}</p> : null}
+                  <FrequencyCell row={row} tone={signal.tone} />
                 </td>
-                <td className={`break-words border border-[#F9731638] px-2 py-1 ${row.closeRepeats > 0 ? "font-bold text-[#8A5A00]" : ""}`}>{gapsText(row.gaps)}</td>
+                <td className={`break-words border border-[#F9731638] px-2 py-1 tabular-nums ${row.closeRepeats > 0 ? "font-bold text-[#8A5A00]" : "text-[#334155]"}`}>{gapsText(row.gaps)}</td>
               </tr>
             );
+            return band ? [band, line] : [line];
           })}
         </tbody>
         <tfoot>
@@ -359,7 +508,7 @@ function SheetTable({ report }: { report: YounisReport }) {
             const perDay = visitsPerDay(rows, list);
             return (
               <tr key={list}>
-                <th className="px-2 py-1 text-right text-[12px] font-bold text-[#0D1015]" colSpan={3} scope="row">
+                <th className="px-2 py-1 text-right text-[12px] font-bold text-[#0D1015]" colSpan={2} scope="row">
                   {YOUNIS_LIST_LABEL[list]} — visits that day
                 </th>
                 {days.map((day) => {
@@ -367,7 +516,7 @@ function SheetTable({ report }: { report: YounisReport }) {
                   const idle = day.working && !day.ahead && !perDay[day.iso];
                   return (
                     <td
-                      className={`border-y border-[#F97316] py-1 text-center text-[11px] font-bold tabular-nums ${idle ? "text-[#B3261E]" : "text-[#0D1015]"} ${day.working ? "" : "bg-[#F1F5F9]"}`}
+                      className={`border-y border-[#F97316] py-1 text-center text-[11px] font-bold tabular-nums ${idle ? "bg-[#FBE4E1] text-[#B3261E]" : "text-[#0D1015]"} ${!idle && !day.working ? "bg-[#F1F5F9]" : ""}`}
                       key={day.iso}
                     >
                       {idle ? 0 : (perDay[day.iso] ?? "")}
@@ -390,13 +539,26 @@ function SheetTable({ report }: { report: YounisReport }) {
 /** Phone and tablet: one card per doctor in the sheet's order and colours, the month as a strip of tappable days. */
 function SheetCards({ report }: { report: YounisReport }) {
   const { days, rows } = report;
+  const today = report.month.inProgress ? report.cairoToday : null;
   return (
     <ul className="lg:hidden">
-      {rows.map((row, rowIndex) => {
+      {rows.flatMap((row, rowIndex) => {
         const signal = younisRowSignal(row, report.month.inProgress);
-        return (
+        const { detail, word } = resultParts(row.resultLabel);
+        const opensList = rowIndex === 0 || rows[rowIndex - 1]?.list !== row.list;
+        const summary = report.summaries[row.list];
+        const band = opensList ? (
+          <li className="border-b border-[#F9731638] bg-[#FFF2E8] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.1em] text-[#0D1015]" key={`band-${row.list}`}>
+            {YOUNIS_LIST_LABEL[row.list]}
+            <span className="block font-normal normal-case tracking-normal text-[#334155]">
+              {summary.doctors} on the list · {summary.covered} covered · {summary.exact} exact
+            </span>
+          </li>
+        ) : null;
+        const card = (
           <li
-            className={`space-y-2 border-b border-[#F9731638] px-4 py-3 ${rowIndex % 2 === 1 ? "bg-[#F8FAFC]" : "bg-white"} ${signal.marked ? `border-l-4 ${ROW_BAR[signal.tone]}` : ""}`}
+            className={`scroll-mt-20 space-y-2 border-b border-[#F9731638] px-4 py-3 ${rowIndex % 2 === 1 ? "bg-[#F8FAFC]" : "bg-white"} ${signal.marked ? `border-l-4 ${ROW_BAR[signal.tone]}` : ""} target:bg-[#FFF2E8]`}
+            id={cardAnchor(row.customerId)}
             key={row.customerId}
           >
             <div className="flex items-start justify-between gap-3">
@@ -404,37 +566,41 @@ function SheetCards({ report }: { report: YounisReport }) {
                 <p className={`break-words font-bold leading-snug ${ROW_INK[signal.tone]}`}>
                   <bdi>{row.name}</bdi>
                 </p>
-                <p className="break-words text-[12px] leading-snug">
+                <p className="break-words text-[12px] leading-snug text-[#475569]">
                   <span className="font-bold text-[#0D1015]">{row.list}</span>
                   {row.grade ? <span className={`font-bold ${gradeInk(row.grade)}`}> · Grade {row.grade}</span> : null}
-                  {row.speciality ? <span className="text-[#475569]"> · {row.speciality}</span> : null}
-                  <span className="text-[#475569]">
+                  {row.speciality ? <span> · {row.speciality}</span> : null}
+                  <span>
                     {" · "}
                     <bdi>{row.brick}</bdi>
                   </span>
                 </p>
               </div>
               <p className="shrink-0 text-right leading-none">
-                <span className={`text-xl font-bold tabular-nums ${ROW_INK[signal.tone]}`}>{row.visits}</span>
+                <span className={`text-2xl font-bold tabular-nums ${ROW_INK[signal.tone]}`}>{row.visits}</span>
                 <span className="text-[12px] text-[#475569]">{row.target !== null ? ` of ${row.target}` : ""}</span>
                 <span className="mt-1 block text-[10px] font-bold uppercase tracking-[0.06em] text-[#475569]">visits</span>
               </p>
             </div>
             <div className="flex gap-px border border-[#F9731638] bg-[#F9731638]">
               {days.map((day) => (
-                <span className={`min-w-0 flex-1 ${day.working ? "bg-white" : "bg-[#F1F5F9]"}`} key={day.iso}>
+                <span className={`min-w-0 flex-1 ${day.iso === today ? "bg-[#FFF7ED]" : day.working ? "bg-white" : "bg-[#F1F5F9]"}`} key={day.iso}>
                   <DayTick compact day={day} row={row} rowIndex={rowIndex} />
                 </span>
               ))}
             </div>
-            <p className={`inline-block text-[12px] font-bold ${signal.marked ? `px-1.5 py-0.5 ${ROW_TINT[signal.tone]}` : ""} ${ROW_INK[signal.tone]}`}>{row.resultLabel}</p>
+            <p className={`inline-flex flex-wrap items-baseline gap-x-2 text-[12px] ${signal.marked ? `px-1.5 py-0.5 ${ROW_TINT[signal.tone]}` : ""}`}>
+              <span className={`font-bold ${ROW_INK[signal.tone]}`}>{word}</span>
+              {detail ? <span className="tabular-nums text-[#334155]">{detail}</span> : null}
+            </p>
             {row.visits > 0 ? <p className="break-words text-[12px] text-[#1A1A1A]">{visitDaysText(row)}</p> : null}
             {row.gaps.length > 0 ? (
               <p className={`text-[12px] ${row.closeRepeats > 0 ? "font-bold text-[#8A5A00]" : "text-[#1A1A1A]"}`}>Days between: {gapsText(row.gaps)}</p>
             ) : null}
-            {row.note ? <p className="break-words text-[12px] text-[#475569]">{row.note}</p> : null}
+            {row.note ? <p className="break-words text-[12px] italic text-[#475569]">{row.note}</p> : null}
           </li>
         );
+        return band ? [band, card] : [card];
       })}
     </ul>
   );
@@ -452,9 +618,10 @@ function Figures({ report }: { report: YounisReport }) {
     ...(report.holidaysUnread ? [{ emphasis: false, text: "The holiday calendar could not be read, so a holiday may show as a working day." }] : []),
   ];
   return (
-    <div className="space-y-1.5 px-4 py-4 sm:px-5">
+    <div className="space-y-1.5 border-t border-[#F9731638] bg-[#FAFAF9] px-4 py-4 sm:px-5">
+      <p className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#475569]">The month in figures</p>
       {lines.map((line) => (
-        <p className={`break-words border-l-4 border-[#F97316] pl-3 text-[13px] leading-snug ${line.emphasis ? "font-bold text-[#0D1015]" : "text-[#1A1A1A]"}`} key={line.text}>
+        <p className={`break-words border-l-4 pl-3 text-[13px] leading-snug ${line.emphasis ? "border-[#F97316] font-bold text-[#0D1015]" : "border-[#F9731638] text-[#334155]"}`} key={line.text}>
           {line.text}
         </p>
       ))}
@@ -469,6 +636,7 @@ function SheetBody({ report }: { report: YounisReport }) {
       <KeyCards report={report} />
       {report.rows.length > 0 ? (
         <>
+          <Legend inProgress={report.month.inProgress} />
           <SheetTable report={report} />
           <SheetCards report={report} />
           <VisitPopovers days={report.days} rows={report.rows} />
