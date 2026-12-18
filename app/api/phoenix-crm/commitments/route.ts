@@ -4,6 +4,7 @@ import { assertPermission } from "@/lib/auth/permissions";
 import { resolveAccessContext } from "@/lib/auth/server";
 import { resolvePhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { loadRepCommitments } from "@/lib/phoenix-crm/server/commitments";
+import { retryReadOnceOnTimeout } from "@/lib/phoenix-crm/read-retry";
 import { phoenixCrmFailure, searchOf } from "@/lib/phoenix-crm/server/http";
 
 export const runtime = "nodejs";
@@ -21,9 +22,12 @@ export async function GET(request: Request) {
   try {
     const access = await resolveAccessContext(request);
     await assertPermission(access, "phoenix_crm", "read");
-    const viewer = await resolvePhoenixCrmViewer(access);
     const search = searchOf(request);
-    const commitments = await loadRepCommitments(viewer, { seatId: search.get("seatId"), test: search.get("test") });
+    // A read, so a timeout is tried once more (owner, 18 Dec 2026: "Fix commitments"; it failed on 15 Dec 20:09 Cairo).
+    const commitments = await retryReadOnceOnTimeout(async () => {
+      const viewer = await resolvePhoenixCrmViewer(access);
+      return loadRepCommitments(viewer, { seatId: search.get("seatId"), test: search.get("test") });
+    });
     return NextResponse.json({ commitments, success: true });
   } catch (error) {
     return phoenixCrmFailure(error, "Could not load what you said you would do.");
