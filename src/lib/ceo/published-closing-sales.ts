@@ -256,12 +256,13 @@ export function managerLinkageByMonth(
   records: readonly SalesRecordInput[],
   people: readonly LinkagePerson[],
 ): { linked: number; total: number; notLinked: string[] } {
-  const byId = new Map(people.map((person) => [canonicalHrIdKey(person.hr_id), person]));
+  const byId = new Map(people.map((person) => [canonicalHrIdKey(person.hr_id) ?? "", person]));
   const named = new Map<string, Array<{ line: string; period: string }>>();
   for (const record of records) {
     const hrId = String(record.managerHrId ?? "").trim();
     if (!hrId) continue;
-    const key = canonicalHrIdKey(hrId);
+    // Never null here: hrId is non-empty, and canonicalHrIdKey answers null only for an empty value.
+    const key = canonicalHrIdKey(hrId) ?? hrId.toLowerCase();
     if (hasNsmRole(byId.get(key))) continue;
     if (isSalesOthersBucket({ employeeHrId: hrId, employeeLookupKey: record.employeeLookupKey, employeeName: record.employeeName, line: record.line })) continue;
     const months = named.get(key) ?? [];
