@@ -174,6 +174,26 @@ export function runDepsRefreshTests() {
     "Dependabot bumps playwright and @playwright/test in one PR",
   );
 
+  // ---- every other minor and patch npm update is ONE weekly PR ---------------------------------------
+  // Each Dependabot PR rewrites package.json and pnpm-lock.yaml, so two of them never share a roll-up: on
+  // 18 Dec 2026 #1113 and #1114 were folded into #1112 by hand to ship in one merge. The catch-all comes
+  // AFTER playwright (a dependency joins the first group it matches), takes minors and patches only (a
+  // major is read on its own), and never claims security updates (a fix is never held behind a bump).
+  const npmEcosystem = stripHashComments(read(".github/dependabot.yml"))
+    .split(/^ {2}- package-ecosystem:/m)
+    .find((block) => block.trimStart().startsWith("npm"));
+  assert.ok(npmEcosystem, "dependabot.yml keeps its npm ecosystem");
+  const catchAll = /\n( {6})npm-minor-and-patch:\s*\n((?:\1 {2}.*\n|\s*\n)+)/.exec(npmEcosystem!);
+  assert.ok(catchAll, "HEADLINE: Dependabot groups every other minor and patch npm update into one PR (npm-minor-and-patch)");
+  const catchAllBody = catchAll![2];
+  assert.match(catchAllBody, /patterns:\s*\n\s+- "\*"/, "the npm-minor-and-patch group takes every dependency");
+  assert.match(catchAllBody, /update-types:\s*\n\s+- "minor"\s*\n\s+- "patch"\s*(\n|$)/, "the npm-minor-and-patch group takes minors and patches, and nothing else");
+  assert.doesNotMatch(catchAllBody, /major|applies-to/, "a major, or a security update, is never swept into the weekly group");
+  assert.ok(
+    npmEcosystem!.indexOf("playwright:") < npmEcosystem!.indexOf("npm-minor-and-patch:"),
+    "the playwright group comes first, so playwright and @playwright/test keep their own group",
+  );
+
   // ---- the floor that asked for it now points here -------------------------------------------------
   assert.match(read("pnpm-workspace.yaml"), /SCHEDULED 2026-10-23[\s\S]{0,200}scripts\/deps-refresh/, "the fast-uri note must say the refresh is scheduled, and where");
 }
