@@ -427,7 +427,36 @@ jobs:
           sudo fallocate -l 6G /mnt/phx-build-swap && sudo chmod 600 /mnt/phx-build-swap \
             && sudo mkswap /mnt/phx-build-swap >/dev/null && sudo swapon /mnt/phx-build-swap \
             || echo "::warning::extra swap could not be added; building with the runner's own 3 GB"
+          # 🔴 ONE PROGRESS LINE A MINUTE, AND A FULL PICTURE FROM MINUTE 8 OF AN ATTEMPT (owner, 18 Dec
+          # 2026: "Log build progress" — make a stall show its cause). The four stalls of 14-18 Dec left
+          # nothing: `next build` prints only at stage boundaries, so a frozen stage is a silent log.
+          # Each line names the minute, the memory left, the swap used, the load and the busiest process;
+          # from minute 8 of an attempt (the cut is at 10) it adds the top processes and any kernel
+          # out-of-memory line. Every read is `|| true`: the heartbeat can never fail or stop the build.
+          build_heartbeat() {
+            while sleep 60; do
+              {
+                attempt_start=$(cat "$RUNNER_TEMP/phx-attempt-start" 2>/dev/null || echo "$(date +%s)")
+                m=$(( ($(date +%s) - attempt_start) / 60 ))
+                mem=$(free -m | awk '/^Mem:/{printf "available %s MB", $7} /^Swap:/{printf ", swap used %s of %s MB", $3, $2}')
+                busiest=$(ps -eo pcpu=,rss=,args= --sort=-pcpu | head -1 \
+                  | awk '{c=$1; r=int($2/1024); $1=$2=""; sub(/^ +/, ""); printf "%s (%s%% cpu, %d MB)", substr($0, 1, 70), c, r}')
+                echo "build heartbeat, attempt minute ${m}: ${mem}, load $(cut -d' ' -f1-3 /proc/loadavg), busiest: ${busiest}"
+                if [ "$m" -ge 8 ]; then
+                  echo "::group::build heartbeat, attempt minute ${m}: top processes and kernel memory lines"
+                  ps -eo pid,ppid,stat,etimes,pcpu,rss,args --sort=-pcpu | head -12 | cut -c1-200
+                  timeout 5 sudo -n dmesg -T 2>/dev/null </dev/null | grep -iE 'out of memory|killed process|oom' | tail -5
+                  echo "::endgroup::"
+                fi
+              } || true
+            done
+          }
+          build_heartbeat &
+          heartbeat_pid=$!
+          # Its `sleep` first: a killed sleep ends the `while`, and no orphan keeps the step's output open.
+          trap 'pkill -P "$heartbeat_pid" 2>/dev/null; kill "$heartbeat_pid" 2>/dev/null; true' EXIT
           build_once() {
+            date +%s > "$RUNNER_TEMP/phx-attempt-start"
             timeout --kill-after=30s 10m bash -eo pipefail -c '
               pnpm exec next build --experimental-build-mode compile
               pnpm exec next build --experimental-build-mode generate
@@ -439,6 +468,7 @@ jobs:
           set -e
           if [ "$status" -eq 124 ] || [ "$status" -eq 137 ]; then
             echo "::warning title=Build retried::the build stopped after 10 minutes (exit $status; a normal build takes 3.5 to 6.2) and is trying once more from a clean .next"
+            { timeout 5 sudo -n dmesg -T 2>/dev/null </dev/null | grep -iE 'out of memory|killed process|oom' | tail -5; } || true
             pkill -KILL -f 'next build' || true
             rm -rf .next
             build_once
@@ -777,9 +807,10 @@ jobs:
           node build.mjs
 
       - name: Dependency audit (fail on high+ vulnerabilities)
-        # GHSA-fc5q-39xc-vjpf (picomatch, no patched version yet; build-time only) is ignored via
-        # pnpm-workspace.yaml's auditConfig on the owner's word of 17 Nov 2026 — see the comment
-        # there, and remove it the day picomatch 4.0.8 is published.
+        # NO ADVISORY IS SUPPRESSED: pnpm-workspace.yaml has no `auditConfig` ignore. The last one,
+        # GHSA-fc5q-39xc-vjpf (picomatch, ignored on the owner's word of 17 Nov 2026), left the same
+        # day with the build plugin that pulled it in (#518) — see the comment there. Until 18 Dec 2026
+        # this line still said it was ignored, which sent a reader to wait for picomatch 4.0.8.
         #
         # Runs the SAME `pnpm audit --audit-level=high --prod`; the wrapper only tells an npm
         # outage apart from a real advisory. A bare audit exits non-zero for both, and an outage
