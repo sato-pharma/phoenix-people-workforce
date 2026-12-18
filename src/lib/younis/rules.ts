@@ -325,3 +325,98 @@ export function younisFileName(repNames: string, territory: string, month: strin
 export function younisSearch(query: YounisQuery): string {
   return new URLSearchParams({ month: query.month, seat: query.seatId }).toString();
 }
+
+// ── The key cards (owner, 18 Dec 2026: "the coverage of the AM and the PM, and the frequency percentage, and the
+//    call rate in key cards aside each other") ────────────────────────────────────────────────────────────────
+
+export type YounisCallRateSide = {
+  /** Counted visits a working day. Null when the board scores none (no working day yet, or not asked). */
+  perDay: number | null;
+  target: number;
+  /** perDay against the target, 0–100+. */
+  attainmentPct: number | null;
+  /** Contracted for afternoons only — no morning visit was ever asked of him (AM only). */
+  notAsked: boolean;
+};
+
+/** The rep's call rate, AM and PM apart — the KPIs board's own row for him (`server.ts`). */
+export type YounisCallRate =
+  | {
+      readable: true;
+      /** Whose row it is — named only when the seat holds more than one person. */
+      repName: string;
+      /** The last day the rate scores: yesterday on a running month, because today is not over. */
+      through: string;
+      workingDays: number;
+      /** Hired inside the month and under a third of it worked — the board judges her by nothing yet. */
+      justStarted: boolean;
+      am: YounisCallRateSide;
+      pm: YounisCallRateSide;
+    }
+  | { readable: false; reason: string };
+
+export type YounisCardTone = "good" | "warn" | "bad" | "plain" | "muted";
+
+export type YounisKeyCard = {
+  key: string;
+  measure: "Coverage" | "Frequency" | "Call rate";
+  list: YounisList;
+  /** "PM coverage". */
+  label: string;
+  /** "80%", "7.2 a day", "Not asked". */
+  value: string;
+  /** "72 of 90 doctors seen". */
+  caption: string;
+  tone: YounisCardTone;
+};
+
+const LIST_NOUN: Record<YounisList, string> = { AM: "accounts", PM: "doctors" };
+
+/** "7.2 a day" — one decimal, the KPIs board's own precision. */
+export function callRateText(perDay: number): string {
+  return `${(Math.round(perDay * 10) / 10).toFixed(1)} a day`;
+}
+
+/**
+ * Six cards, three measures side by side, each with PM and AM APART (the AM · PM golden rule: never one figure for
+ * both). Coverage and frequency are this sheet's own arithmetic, so a manager can count them off the rows below;
+ * the call rate is the KPIs board's. Only the call rate carries a signal, because only it has an owner-set target
+ * (2 AM, 10 PM a day); a running month's shortfall is amber, a closed month's red.
+ */
+export function younisKeyCards(summaries: Record<YounisList, YounisSummary>, callRate: YounisCallRate, inProgress: boolean): YounisKeyCard[] {
+  const coverage = YOUNIS_LISTS.map((list): YounisKeyCard => {
+    const summary = summaries[list];
+    const base = { key: `coverage-${list}`, label: `${list} coverage`, list, measure: "Coverage" as const };
+    if (summary.doctors === 0) return { ...base, caption: `No ${list} ${LIST_NOUN[list]} on the list`, tone: "muted", value: "—" };
+    return { ...base, caption: `${summary.covered} of ${summary.doctors} ${LIST_NOUN[list]} seen`, tone: "plain", value: percentText(summary.coveragePct) };
+  });
+  const frequency = YOUNIS_LISTS.map((list): YounisKeyCard => {
+    const summary = summaries[list];
+    const base = { key: `frequency-${list}`, label: `${list} frequency`, list, measure: "Frequency" as const };
+    if (summary.withTarget === 0) return { ...base, caption: "No grade target set", tone: "muted", value: "—" };
+    return {
+      ...base,
+      caption: `${summary.onTarget} of ${summary.withTarget} on their grade${inProgress ? " so far" : ""}`,
+      tone: "plain",
+      value: percentText(summary.frequencyPct),
+    };
+  });
+  const rate = YOUNIS_LISTS.map((list): YounisKeyCard => {
+    const base = { key: `call-rate-${list}`, label: `${list} call rate`, list, measure: "Call rate" as const };
+    if (!callRate.readable) return { ...base, caption: callRate.reason, tone: "muted", value: "Not read" };
+    const side = list === "AM" ? callRate.am : callRate.pm;
+    if (side.notAsked) return { ...base, caption: "Afternoons only — no morning visit asked", tone: "muted", value: "Not asked" };
+    if (side.perDay === null) return { ...base, caption: "No working day scored yet", tone: "muted", value: "—" };
+    const against = side.attainmentPct === null ? `target ${side.target} a day` : `${side.attainmentPct}% of ${side.target} a day`;
+    if (callRate.justStarted) return { ...base, caption: `${against} · just started, not judged`, tone: "muted", value: callRateText(side.perDay) };
+    const tone: YounisCardTone = side.attainmentPct === null ? "plain" : side.attainmentPct >= 100 ? "good" : inProgress ? "warn" : "bad";
+    return { ...base, caption: against, tone, value: callRateText(side.perDay) };
+  });
+  return [...coverage, ...frequency, ...rate];
+}
+
+/** "Call rate to 17 Dec · 12 working days" — where the board's rate stands, said once beside the cards. */
+export function younisCallRateNote(callRate: YounisCallRate): string {
+  if (!callRate.readable) return "Call rate not read";
+  return `Call rate to ${dayMonthLabel(callRate.through)} · ${callRate.workingDays} working ${callRate.workingDays === 1 ? "day" : "days"}`;
+}
