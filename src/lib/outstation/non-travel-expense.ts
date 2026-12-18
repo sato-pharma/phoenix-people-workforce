@@ -40,6 +40,18 @@ export function nonTravelDestinationLabel(expenseType: NonTravelExpenseType) {
   return expenseType === "meeting" ? "Meeting expense (no travel)" : "Other expense (no travel)";
 }
 
+/**
+ * True for the destination text of a Meeting or Other expense, however it was cased or spaced.
+ * It names no place, so a map must never send it to a geocoder: Google can only answer it with
+ * "Egypt", which is discarded and never cached, so the expense map asked Google and then the free
+ * OpenStreetMap geocoder about these two labels on EVERY load of /admin (measured 18 Dec 2026).
+ */
+export function isNonTravelDestinationLabel(value: string | null | undefined): boolean {
+  const key = String(value ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+  return key === nonTravelDestinationLabel("meeting").toLowerCase()
+    || key === nonTravelDestinationLabel("other").toLowerCase();
+}
+
 /** The trip-type label the reports carry in place of "Return same day" / "Overnight". */
 export function nonTravelTripLabel(expenseType: NonTravelExpenseType) {
   return expenseType === "meeting" ? "Meeting" : "Other";

@@ -32,6 +32,11 @@
 
 
 ## Inbox — new notes land here
+- [Pins for Aya Ibrahim's Menoufia shops](pins-for-aya-ibrahim-menoufia-2026-12-18.md) - 18 Dec: Anti Infective seat D13; 50 codes pinned (Google names, street landmarks, village mosques); 37 of 46 done; search sheets by one distinctive word, several "no sheet" shops were there under other spellings.
+- [A spare that pings but refuses SSH is a fail2ban ban](a-spare-that-pings-but-refuses-ssh-is-a-fail2ban-ban.md) - 18 Dec: 2h40 "frozen" spare was its own week-long recidive ban on the main laptop; the self-heal (auto-installed every 10 min) now never-bans its own Wi-Fi subnet and restarts SSH, then the spare.
+- [Pins for Mohamed Salah's Dakahlia shops](pins-for-mohamed-salah-dakahlia-2026-12-18.md) - 18 Dec: CNS seat D22; 10 codes pinned (Google + HERE غراب); 8 sure done; a linked shop drops out of the recommender, so read the links before calling it not done.
+- [Google pins for Yasmeen Samy's Banha shops](google-pins-for-yasmeen-samy-banha-2026-12-18.md) - 18 Dec: CNS seat D11; خالد عواد, ايهاب عبدالرحمن, علاء الدين pinned where Google's street = sheet street; وائل سمير (village on sheet) deliberately not.
+- [Hand pins for the CNS Ramco-only shops](hand-pins-for-cns-ramco-shops-2026-12-18.md) - 18 Dec, after PR 1291: Yassin's شادي + محفوظ, Aya Ashraf's مروة مخلوف, Amr's الفاروق (Ramco + MEC) pinned; Rania's زينب برل and الامانه not on Google; Pedia/AI reps' Ramco shops stay out.
 - [Hand pins for Amr Gbr's sheet shops](hand-pins-for-amr-gbr-sheet-shops-2026-12-18.md) - 18 Dec: 28 codes / 18 Behira shops pinned BY HAND from a Google Maps name search ("Save the 18 sure pins"); 65 → 102 of his doctors get an offer; 6 near-name matches deliberately not saved.
 - 🔴 [CNS line ONLY: a pharmacy of ANY distributor can be linked](cns-line-links-pharmacies-of-any-distributor.md) - owner 18 Dec: "Suramco okay, Sofico okay, any distributor. CNS only." Never El Qema. Built in PR 1291; migrations live; the 60 rows settled unsearched were deleted.
 - [Hand pins for Yassin Khalifa's sheet shops](hand-pins-for-yassin-khalifa-sheet-shops-2026-12-18.md) - 17-18 Dec: 38 of his 48 pinned from Google Maps; الشفاء = the shop at 169 طريق الحرية (owner: "Yes, same shop"); 10 left with the reason for each.

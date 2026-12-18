@@ -367,9 +367,18 @@ export function buildCeoTrends(input: {
 
 // ── Fast path: main CEO data (hero + SoS + lean attention) ──────────────────
 
+/**
+ * The platform sections this overview actually shows: headcount (workforce), payroll, the
+ * attendance-readiness bar and the sales-linkage bar (`sales.dataQualityRate`). The other five —
+ * leave, expenses, recruitment, lifecycle risk, communication — were read on every load and never
+ * shown; leave alone rebuilt the whole leave report, 4.3 s against production (18 Dec 2026). Adding
+ * a figure from another section to this overview means adding that section here.
+ */
+export const CEO_PLATFORM_SECTIONS = ["workforce", "payroll", "sales", "attendance"] as const;
+
 export async function getCeoCommandCenterData(access: AccessContext): Promise<CeoCommandCenterData> {
   const dataUnavailable: string[] = [];
-  const platformPromise = getPlatformMetrics(access);
+  const platformPromise = getPlatformMetrics(access, { sections: CEO_PLATFORM_SECTIONS });
   // Share the in-flight platformPromise rather than chaining .then() after it —
   // getCeoAdminSignals's own 5 aggregate fetches are independent of platform
   // metrics (only needed for the health/trends fallback at the very end), so
@@ -555,7 +564,7 @@ async function getCeoAdminSignals(
       // Closed salary batches, month by month: the Finance command centre's own payroll series.
       getFinanceCommandCenterData(access).then((view) => view.data.payroll.committed),
     ]),
-    platformMetrics ?? getPlatformMetrics(access),
+    platformMetrics ?? getPlatformMetrics(access, { sections: CEO_PLATFORM_SECTIONS }),
   ]);
   const [resignationsR, leavePendingR, sharedSourcesR, flagsR, recentHiresR, publishedR, payrollMonthsR] = signalResults;
   const dataUnavailable: string[] = [];
