@@ -56,10 +56,13 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { AccessContext } from "@/lib/auth/permissions";
-import type { SalesRecordInput } from "@/lib/sales/types";
+import type { EmployeeDirectoryRow, SalesRecordInput } from "@/lib/sales/types";
 import { isClosingPeriodComplete } from "@/lib/sales/closing-period-gate";
 import { loadOperationalRegionResolver } from "@/lib/sales/closing-organogram-regions";
-import { summarizeSalesLinkage } from "@/lib/sales/employees";
+import { getEmployeeDirectoryRows, type EmployeeDirectoryRow as DirectoryPerson } from "@/lib/employees/employee-directory";
+import { canonicalHrIdKey } from "@/lib/hr-id";
+import { hasDsmRole, hasLineMatch, hasNsmRole } from "@/lib/sales/employees";
+import { isSalesOthersBucket } from "@/lib/sales/others";
 import {
   SALES_LINES,
   lineName,
@@ -91,8 +94,16 @@ export type PublishedClosingSales = {
   achievement: { sales: number; target: number; rate: number | null; fromPeriod: string; toPeriod: string } | null;
   /**
    * The overview's "Sales linkage" bar: of the district managers the published months name, the
-   * share the employee directory holds as a district manager of that line. Null when no manager is
-   * named. Set by loadPublishedClosingSales only; the pure aggregation leaves it out.
+   * share who are that line's district manager AND, if they have left, were still employed on the
+   * last day of every month that names them (managerLinkageByMonth). Null when no manager is named.
+   * Set by loadPublishedClosingSales only; the pure aggregation leaves it out.
+   *
+   * Judged by the month, not by today (owner, 18 Dec 2026, "Fix the linkage bar"): against today's
+   * staff list every manager who resigned after his months read "not linked", so the bar fell with
+   * each resignation. On production it read 18 of 23, and all five were district managers who had
+   * left, each named only for the months he held the seat. Someone still here passes for every
+   * month: under au.f_seat_occupant_asof arm 1 today's holder inherits the seat's whole history, so
+   * the five managers hired since July are named from July by design.
    *
    * It used to come from the platform metrics' sales section, which builds the whole sales
    * dashboard (every closing row since January, six lookup tables, every aggregation) for this one
@@ -186,6 +197,86 @@ export function publishedManagerLinkageRecords(input: {
     validationNotes: [],
     validationState: "valid",
   }));
+}
+
+/** A person as the linkage check reads him: the sales directory's row plus his dates. */
+export type LinkagePerson = EmployeeDirectoryRow & { hire_date: string | null; last_working_date: string | null };
+
+export function linkagePersonOf(person: DirectoryPerson): LinkagePerson {
+  return {
+    hr_id: person.hrId,
+    crm_id: person.crmId,
+    crm_username: person.crmUsername,
+    display_name: person.displayName,
+    full_name: person.fullName,
+    job_title: person.jobTitle,
+    line: person.lineName,
+    manager_hr_id: person.managerHrId,
+    position_title: person.positionTitle,
+    region: person.regionName,
+    area: person.areaName,
+    employment_status: person.employmentStatus,
+    hire_date: person.hireDate,
+    last_working_date: person.lastWorkingDate,
+  };
+}
+
+/** "2026-11" → "2026-11-30". */
+function lastDayOf(period: string): string {
+  const year = Number(period.slice(0, 4));
+  const month = Number(period.slice(5, 7));
+  return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+}
+
+/**
+ * A leaver's month counts when he was still employed on its last day, the day the closing credits a
+ * seat's month to its holder. His hire date is not read: a seat's earlier months are his by design.
+ */
+function employedOnLastDayOf(person: LinkagePerson, period: string): boolean {
+  const left = String(person.last_working_date ?? "").slice(0, 10);
+  return !left || left >= lastDayOf(period);
+}
+
+/**
+ * Of the district managers the records name, how many are that line's district manager and, when
+ * they have LEFT, were still employed on the last day of EVERY month that names them. `people` must
+ * include those who have left, or every one of them reads "not linked" for months he really held.
+ *
+ * Someone still here passes for every month, including months before his hire date: today's holder
+ * inherits the seat's whole history (au.f_seat_occupant_asof arm 1, the sales-attribution rule), so
+ * a manager hired in November is named from July by design. What fails is an HR id the directory
+ * does not hold, a person who is not a district manager of that line, and a leaver named for a
+ * month that ended after his last working day.
+ *
+ * The candidates are summarizeSalesLinkage's: a named manager who is not a national sales manager
+ * and not the Others bucket. The role and line are today's title and line; the directory keeps no
+ * title history.
+ */
+export function managerLinkageByMonth(
+  records: readonly SalesRecordInput[],
+  people: readonly LinkagePerson[],
+): { linked: number; total: number; notLinked: string[] } {
+  const byId = new Map(people.map((person) => [canonicalHrIdKey(person.hr_id), person]));
+  const named = new Map<string, Array<{ line: string; period: string }>>();
+  for (const record of records) {
+    const hrId = String(record.managerHrId ?? "").trim();
+    if (!hrId) continue;
+    const key = canonicalHrIdKey(hrId);
+    if (hasNsmRole(byId.get(key))) continue;
+    if (isSalesOthersBucket({ employeeHrId: hrId, employeeLookupKey: record.employeeLookupKey, employeeName: record.employeeName, line: record.line })) continue;
+    const months = named.get(key) ?? [];
+    months.push({ line: record.line, period: String(record.period ?? "") });
+    named.set(key, months);
+  }
+  const notLinked: string[] = [];
+  for (const [key, months] of named) {
+    const person = byId.get(key);
+    const linked = Boolean(person) && months.every(({ line, period }) =>
+      hasDsmRole(person) && hasLineMatch(person, line) && /^\d{4}-\d{2}$/.test(period)
+      && employedOnLastDayOf(person!, period));
+    if (!linked) notLinked.push(person?.hr_id ?? key.toUpperCase());
+  }
+  return { linked: named.size - notLinked.length, total: named.size, notLinked: notLinked.sort() };
 }
 
 /**
@@ -301,7 +392,10 @@ export async function loadPublishedClosingSales(access: AccessContext): Promise<
   const published = aggregatePublishedClosingSales({ rows, publishedKeys, regionNameOf: regions.regionName });
   if (!published) return null;
   // An unreadable directory leaves the bar uncomputed (null) rather than failing the sales figures.
-  const linkage = await summarizeSalesLinkage(publishedManagerLinkageRecords({ rows, publishedKeys })).catch(() => null);
-  const managerLinkageRate = linkage && linkage.dsmTotal > 0 ? linkage.dsmLinked / linkage.dsmTotal : null;
+  // includeInactive: a manager who has since left is judged against the months he held the seat.
+  const linkage = await getEmployeeDirectoryRows({ includeInactive: true })
+    .then((people) => managerLinkageByMonth(publishedManagerLinkageRecords({ rows, publishedKeys }), people.map(linkagePersonOf)))
+    .catch(() => null);
+  const managerLinkageRate = linkage && linkage.total > 0 ? linkage.linked / linkage.total : null;
   return { ...published, managerLinkageRate };
 }
