@@ -611,3 +611,134 @@ export function younisSummaryLine(list: YounisList, summary: YounisSummary): str
 export function younisKeyText(): string {
   return `A tick is a counted visit; a number is two or more on one day. Indigo is a double visit, teal a chain visit; amber is a visit back inside ${CLOSE_REPEAT_DAYS} days. Click a tick (or rest the mouse on it) for its time, who went, the products and the rep's comment. Grey days are Thursday, Friday and national holidays. Pharmacies are not on this sheet.`;
 }
+
+// ── The team tabs and the team file (owner, 18 Dec 2026: "make every DM in system UI have tabs for his team to
+//    transfer between them easily … in the export to Excel every tab is made, and the tab in the Excel is named with
+//    the name of the rep … he can select all team, single select, or multiple select"; then "national sales managers
+//    and regional managers and marketing … will have region tabs. Based on the region they will choose, they will
+//    have then the areas … the hierarchy tabs") ────────────────────────────────────────────────────────────────
+
+/** What a tab needs of a territory — `YounisTerritory` from the server, kept structural so this file stays pure. */
+export type YounisTabTerritory = {
+  seatId: string;
+  repNames: string;
+  territory: string;
+  lineName: string | null;
+  areaName: string | null;
+  regionName: string | null;
+};
+
+export type YounisTab = { key: string; label: string; count: number; selected: boolean };
+
+export type YounisTeamTabs = {
+  /** Shown only when the viewer's territories span more than one region. */
+  regions: YounisTab[];
+  /** Shown only when the chosen region holds more than one area — and never for a District Manager, whose tabs are his team. */
+  areas: YounisTab[];
+  /** The reps under the chosen region and area: one tab each, the sheet on screen selected. */
+  reps: YounisTab[];
+  /** Every rep of the chosen region — the team the Excel picker offers. */
+  team: Array<YounisTabTerritory & { area: string }>;
+  region: string;
+  area: string;
+};
+
+export const NO_REGION_LABEL = "No region";
+export const NO_AREA_LABEL = "No area";
+const regionOf = (entry: YounisTabTerritory) => entry.regionName ?? NO_REGION_LABEL;
+const areaOf = (entry: YounisTabTerritory) => entry.areaName ?? NO_AREA_LABEL;
+
+/** A rep's tab: the name, and the line when the reps beside him are on more than one line. */
+export function younisRepTabLabel(entry: YounisTabTerritory, mixedLines: boolean): string {
+  return mixedLines && entry.lineName ? `${entry.repNames} · ${entry.lineName}` : entry.repNames;
+}
+
+/**
+ * THE HIERARCHY TABS. A District Manager's tabs are his team, one per rep. A wider viewer (the National Sales and
+ * Regional Managers, Marketing, Training, the SFE Manager, the CEO, the Super Admin) picks a region, then an area,
+ * then the rep. A level with one choice is not drawn. The tabs are only the viewer's own territories: the server
+ * built that list from his scope, and looks the chosen territory up in it again.
+ */
+export function younisTeamTabs(
+  territories: readonly YounisTabTerritory[],
+  chosen: { region?: string | null; area?: string | null; seat?: string | null },
+  options: { flatTeam: boolean },
+): YounisTeamTabs {
+  const bySeat = territories.find((entry) => entry.seatId === chosen.seat) ?? null;
+  const regionNames = [...new Set(territories.map(regionOf))].sort((left, right) => left.localeCompare(right));
+  const region = bySeat ? regionOf(bySeat) : regionNames.includes(chosen.region ?? "") ? (chosen.region as string) : (regionNames[0] ?? "");
+  const inRegion = territories.filter((entry) => regionOf(entry) === region);
+  const areaNames = [...new Set(inRegion.map(areaOf))].sort((left, right) => left.localeCompare(right));
+  const showAreas = !options.flatTeam && areaNames.length > 1;
+  const area = !showAreas ? "" : bySeat ? areaOf(bySeat) : areaNames.includes(chosen.area ?? "") ? (chosen.area as string) : (areaNames[0] ?? "");
+  const shown = showAreas ? inRegion.filter((entry) => areaOf(entry) === area) : inRegion;
+  const mixedLines = new Set(shown.map((entry) => entry.lineName ?? "")).size > 1;
+  const byArea = (left: YounisTabTerritory, right: YounisTabTerritory) =>
+    areaOf(left).localeCompare(areaOf(right)) || left.repNames.localeCompare(right.repNames) || left.territory.localeCompare(right.territory);
+  return {
+    area,
+    areas: showAreas
+      ? areaNames.map((name) => ({ count: inRegion.filter((entry) => areaOf(entry) === name).length, key: name, label: name, selected: name === area }))
+      : [],
+    region,
+    regions:
+      regionNames.length > 1
+        ? regionNames.map((name) => ({ count: territories.filter((entry) => regionOf(entry) === name).length, key: name, label: name, selected: name === region }))
+        : [],
+    reps: [...shown].sort(byArea).map((entry) => ({ count: 1, key: entry.seatId, label: younisRepTabLabel(entry, mixedLines), selected: entry.seatId === chosen.seat })),
+    team: [...inRegion].sort(byArea).map((entry) => ({ ...entry, area: areaOf(entry) })),
+  };
+}
+
+/** The most sheets one file holds — a region is at most fourteen reps today; a wider ask is refused, never cut. */
+export const YOUNIS_TEAM_MAX = 40;
+
+export type YounisTeamQueryResult = { ok: true; seatIds: string[]; month: string } | { ok: false; reason: string };
+
+/** The Excel picker's ask: one or more territories (comma-separated, each checked like a single one) and a month. */
+export function resolveYounisTeamQuery(raw: { seats?: string | null; month?: string | null }, cairoToday: string): YounisTeamQueryResult {
+  const seatIds = [...new Set(clean(raw.seats).split(",").map((part) => part.trim()).filter(Boolean))];
+  if (seatIds.length === 0) return { ok: false, reason: "Choose at least one rep." };
+  if (seatIds.length > YOUNIS_TEAM_MAX) return { ok: false, reason: `Choose ${YOUNIS_TEAM_MAX} reps or fewer for one file.` };
+  let month = "";
+  for (const seatId of seatIds) {
+    const parsed = resolveYounisQuery({ month: raw.month, seat: seatId }, cairoToday);
+    if (!parsed.ok) return parsed;
+    month = parsed.query.month;
+  }
+  return { month, ok: true, seatIds };
+}
+
+/** Excel's own limits on a tab's name: 31 characters, none of \ / ? * [ ] :, and no two alike (case aside). */
+const SHEET_NAME_MAX = 31;
+function sheetSafe(value: string): string {
+  return value.replace(/[\\/?*[\]:]+/g, " ").replace(/\s+/g, " ").trim().replace(/^'+|'+$/g, "");
+}
+
+/**
+ * Each rep's tab in the team file is named with the rep's name. Two reps of one name get their area after it, and a
+ * name still taken (or too long) is cut at 31 characters and numbered — never two tabs alike, which Excel refuses.
+ */
+export function younisSheetNames(entries: ReadonlyArray<{ repNames: string; areaName: string | null }>): string[] {
+  const base = entries.map((entry) => sheetSafe(entry.repNames) || "Rep");
+  const counts = new Map<string, number>();
+  for (const name of base) counts.set(name.toLowerCase(), (counts.get(name.toLowerCase()) ?? 0) + 1);
+  const taken = new Set<string>();
+  return entries.map((entry, index) => {
+    const name = base[index] as string;
+    const wanted = (counts.get(name.toLowerCase()) ?? 0) > 1 && entry.areaName ? `${name} (${sheetSafe(entry.areaName)})` : name;
+    let candidate = wanted.slice(0, SHEET_NAME_MAX).trim();
+    for (let n = 2; taken.has(candidate.toLowerCase()); n += 1) {
+      const suffix = ` ${n}`;
+      candidate = `${wanted.slice(0, SHEET_NAME_MAX - suffix.length).trim()}${suffix}`;
+    }
+    taken.add(candidate.toLowerCase());
+    return candidate;
+  });
+}
+
+/** "Younis - Upper Egypt 2 - 3 reps - 2026-12.xlsx" — the team file's name; one rep keeps his own file's name. */
+export function younisTeamFileName(group: string, reps: number, month: string): string {
+  const safe = (value: string) => value.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
+  return `${["Younis", safe(group) || "Team", `${reps} reps`, month].join(" - ")}.xlsx`;
+}

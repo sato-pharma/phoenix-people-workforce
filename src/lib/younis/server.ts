@@ -209,8 +209,13 @@ async function waitingDoctors(seatId: string): Promise<Record<YounisList, number
  * One territory's month. The caller has resolved the viewer's Field Activity access; the territory is looked up
  * in the viewer's own list again here, so no route can hand this a seat outside his scope.
  */
-export async function loadYounisReport(access: FieldActivityAccess, query: YounisQuery): Promise<YounisReport | null> {
-  const territories = await loadYounisTerritories(access);
+export async function loadYounisReport(
+  access: FieldActivityAccess,
+  query: YounisQuery,
+  /** The viewer's own territory list when the caller already read it — it is the same list, never a wider one. */
+  preloaded?: readonly YounisTerritory[],
+): Promise<YounisReport | null> {
+  const territories = preloaded ?? (await loadYounisTerritories(access));
   const territory = territories.find((entry) => entry.seatId === query.seatId);
   if (!territory) return null;
 
@@ -273,6 +278,31 @@ export async function loadYounisReport(access: FieldActivityAccess, query: Youni
     territory,
     waitingForValidation: waiting,
   };
+}
+
+/** How many reps' months are read at once for a team file — each one is several reads of its own. */
+const TEAM_READS_AT_ONCE = 3;
+
+/**
+ * Several reps' months for one team file, in the order asked. The viewer's territory list is read ONCE and every
+ * seat is looked up in it, as `loadYounisReport` does for one: a seat outside his scope refuses the whole file (null),
+ * never a file quietly missing a rep.
+ */
+export async function loadYounisReports(access: FieldActivityAccess, seatIds: readonly string[], month: string): Promise<YounisReport[] | null> {
+  const territories = await loadYounisTerritories(access);
+  const open = new Set(territories.map((entry) => entry.seatId));
+  if (seatIds.some((seatId) => !open.has(seatId))) return null;
+  const out: Array<YounisReport | null> = new Array(seatIds.length).fill(null);
+  let next = 0;
+  const worker = async () => {
+    while (next < seatIds.length) {
+      const index = next;
+      next += 1;
+      out[index] = await loadYounisReport(access, { month, seatId: seatIds[index] as string }, territories);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(TEAM_READS_AT_ONCE, seatIds.length) }, worker));
+  return out.every((report): report is YounisReport => report !== null) ? out : null;
 }
 
 /**
