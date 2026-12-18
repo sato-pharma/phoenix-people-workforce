@@ -11,7 +11,7 @@
 
 import { strict as assert } from "node:assert";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -162,11 +162,22 @@ export async function runSqlColumnHintTests() {
   const cacheDir = mkdtempSync(join(tmpdir(), "phx-sql-hint-cache-test-"));
   const CACHE_PROJECT = "notarealprojectref";
   const SERVED = ["id", "customer_id", "captured_at", "served_only_column"];
+  //
+  // 2026-12-18 ("make the SQL column-hint hook async"): the read moved OUT of the hook into a detached
+  // `--refresh` copy of itself, so the hint never waits on it. `hold` makes the server keep its answer
+  // back: a hook that still waited on the read would then never answer at all, and runHookAsync's 20 s
+  // timeout would fail the case — so a hint returned while the answer is held IS the proof.
   let served = 0;
+  let hold = false;
+  const pending: Array<() => void> = [];
   const server = createServer((_req, res) => {
     served += 1;
-    res.writeHead(200, { "content-type": "application/openapi+json" });
-    res.end(JSON.stringify({ definitions: { phoenix_crm_places: { properties: Object.fromEntries(SERVED.map((c) => [c, {}])) } } }));
+    const answer = () => {
+      res.writeHead(200, { "content-type": "application/openapi+json" });
+      res.end(JSON.stringify({ definitions: { phoenix_crm_places: { properties: Object.fromEntries(SERVED.map((c) => [c, {}])) } } }));
+    };
+    if (hold) pending.push(answer);
+    else answer();
   });
   await new Promise((listening) => server.listen(0, "127.0.0.1", () => listening(null)));
   const address = server.address();
@@ -184,6 +195,17 @@ export async function runSqlColumnHintTests() {
     NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${port}/${CACHE_PROJECT}`,
     SUPABASE_SERVICE_ROLE_KEY: "loopback-test-key",
   };
+  const markerPath = join(cacheDir, CACHE_PROJECT + ".refreshing");
+  const cacheAgeMs = () => Date.now() - Number(JSON.parse(readFileSync(cachePath, "utf8")).readAt);
+  const waitFor = async (what: string, ok: () => boolean, ms = 15_000) => {
+    const end = Date.now() + ms;
+    while (!ok()) {
+      if (Date.now() > end) assert.fail(`timed out waiting for ${what}`);
+      await new Promise((tick) => setTimeout(tick, 50));
+    }
+  };
+  // The background read is done once its marker is gone and the cache it wrote is seconds old.
+  const refreshDone = () => waitFor("the background schema read to finish", () => !existsSync(markerPath) && cacheAgeMs() < 60_000);
   const runCached = (env: Record<string, string>) =>
     runHookAsync(
       { hook_event_name: "PostToolUseFailure", tool_name: "mcp__supabase-production__execute_sql", tool_input: { project_id: CACHE_PROJECT, query: REAL_QUERY }, error: REAL_ERROR },
@@ -196,6 +218,7 @@ export async function runSqlColumnHintTests() {
     served = 0;
     const fresh = await runCached(sourceEnv);
     assert.equal(served, 0, "a warm cache must make no schema request at all");
+    assert.ok(!existsSync(markerPath), "a warm cache must start no background read");
     assert.match(fresh, /nearest to `pin_captured_at`: `captured_at`/, "a warm cache must still answer the hint");
     assert.ok(fresh.includes("moved_at"), "the answer must come from the cache");
     assert.ok(!fresh.includes("served_only_column"), "a warm cache must not be answered from the source");
@@ -206,34 +229,59 @@ export async function runSqlColumnHintTests() {
     served = 0;
     const aging = await runCached(sourceEnv);
     assert.equal(served, 0, "a cache inside its TTL must still make no request");
-    assert.match(aging, /was read 5 min ago — a column added since will not be in it/, "a cache minutes old must state its age");
+    assert.ok(!existsSync(markerPath), "a cache inside its TTL must start no background read");
+    assert.match(aging, /was read 5 min ago — a column added since will not be in it\./, "a cache minutes old must state its age");
 
-    // Past the 10-minute TTL the schema is read again, and the fresh read replaces the cache.
+    // Past the 10-minute TTL the hint answers AT ONCE from what is held, its age stated, while the
+    // source is still holding its answer back; the read happens in the background, exactly once, and
+    // the NEXT failure is answered from the fresh list.
     seedCache(11 * 60_000, { phoenix_crm_places: PLACES });
     served = 0;
+    hold = true;
     const expired = await runCached(sourceEnv);
-    assert.equal(served, 1, "a cache past its TTL must be re-read, exactly once");
-    assert.ok(expired.includes("served_only_column"), "an expired cache must be answered from the source");
-    assert.ok(Date.now() - Number(JSON.parse(readFileSync(cachePath, "utf8")).readAt) < 60_000, "a fresh read must be written back to the cache");
+    assert.ok(expired.includes("moved_at") && !expired.includes("served_only_column"), "past its TTL the hint must come from the held list, not wait for the source");
+    assert.match(expired, /was read 11 min ago — a column added since will not be in it; a fresh read is under way/, "a held list past its TTL must say a fresh read is coming");
+    await waitFor("the background read to reach the source", () => pending.length === 1);
+    // A second failure while that read is out starts no second one.
+    await runCached(sourceEnv);
+    await new Promise((tick) => setTimeout(tick, 300));
+    assert.equal(served, 1, "one background read at a time per project");
+    hold = false;
+    pending.splice(0).forEach((answer) => answer());
+    await refreshDone();
+    const after = await runCached(sourceEnv);
+    assert.equal(served, 1, "the refreshed cache must answer without another read");
+    assert.ok(after.includes("served_only_column"), "the failure after a refresh must be answered from the fresh read");
+    assert.ok(!/was read/.test(after), "a fresh read must carry no age caveat");
 
     // A table the query names but the cache has never seen is a table created since the cache was
-    // written: re-read rather than report it unknown. Nothing else in the output distinguishes this,
-    // so the request count is what pins it.
+    // written: this hint names the information_schema read for it, and the background read fetches it
+    // for the next one. Nothing else in the output distinguishes this, so the request count pins it.
     seedCache(5_000, { phoenix_crm_customers: CUSTOMERS });
     served = 0;
     const unseen = await runCached(sourceEnv);
-    assert.equal(served, 1, "a cache missing the queried table must be re-read");
-    assert.match(unseen, /phoenix_crm_places's real columns/, "the re-read must answer the hint");
+    assert.match(unseen, /information_schema\.columns/, "a table the cache lacks must get the information_schema read at once");
+    await refreshDone();
+    assert.equal(served, 1, "a cache missing the queried table must be re-read in the background");
+    assert.match(await runCached(sourceEnv), /phoenix_crm_places's real columns/, "the next failure must list the newly read table");
 
-    // With no reachable source and nothing usable cached, it names the information_schema read —
-    // asserted specifically, because that fallback sentence itself says "Read the real columns…".
+    // With no reachable source, a list up to a day old still answers, its age stated, and nothing is
+    // started; past a day it names the information_schema read — asserted specifically, because that
+    // fallback sentence itself says "Read the real columns…".
     seedCache(11 * 60_000, { phoenix_crm_places: PLACES });
     served = 0;
+    const stale = await runCached(cacheEnv);
+    assert.equal(served, 0, "the no-source case must not reach the loopback server");
+    assert.ok(!existsSync(markerPath), "with no source no background read may start");
+    assert.match(stale, /phoenix_crm_places's real columns/, "a list under a day old must still answer");
+    assert.match(stale, /was read 11 min ago/, "and must state its age");
+    seedCache(25 * 60 * 60_000, { phoenix_crm_places: PLACES });
     const nosource = await runCached(cacheEnv);
-    assert.equal(served, 0, "the no-source case must not reach the loopback server either");
-    assert.match(nosource, /information_schema\.columns/, "with no schema the hint must name the query that reads one");
-    assert.ok(!nosource.includes("phoenix_crm_places's real columns"), "an expired cache must not list columns");
+    assert.match(nosource, /information_schema\.columns/, "with no usable schema the hint must name the query that reads one");
+    assert.ok(!nosource.includes("phoenix_crm_places's real columns"), "a list over a day old must not be listed");
   } finally {
+    hold = false;
+    pending.splice(0).forEach((answer) => answer());
     server.close();
   }
 }

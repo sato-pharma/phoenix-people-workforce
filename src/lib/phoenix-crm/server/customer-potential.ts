@@ -7,7 +7,7 @@
  *     he saved, and a pharmacy he linked, are his no longer: he can neither change nor remove them.
  *   - The people the owner named read the same section, read only (`readsPotentialOnCustomerPage`): the
  *     District Manager and the managers above him, SFE and the Super Admin, each through the list's own seat
- *     gate. The CEO opens the customer but was not named, so the section is not drawn for him.
+ *     gate. The CEO reads it too since 17 Dec 2026 ("everydm and above").
  *   - The territory's reviewer (the rep's manager) writes the Sato code of a direct-order pharmacy the
  *     system could not match (`canReviewTerritory`). Until then that pharmacy is NOT linked: it holds its
  *     place on the customer and waits (`isPharmacyLinked`). The moment a Sato code is on a link — found by
@@ -22,16 +22,17 @@
  * edited in a browser can put a pharmacy inside 1,500 m. A pharmacy added by hand carries the phone's own
  * captured reading, read by the same parser as Add a pharmacy (`parsePharmacyPin`).
  *
- * 🔴 PHOENIX NEVER MAKES A SATO CODE HERE. A direct-order pharmacy already holds its DOP-###### from the
+ * 🔴 PHOENIX NEVER MAKES A SATO CODE HERE. A direct-order pharmacy already holds its code (`SATO_CODE_SHAPE`) from the
  * direct-order desk; this file finds it or takes it from the manager, and refuses a code no direct-order
  * pharmacy holds.
  */
 
+import { logError } from "@/lib/observability/log";
 import { conflictError, forbiddenError, notFoundError, validationError } from "@/lib/http/api-errors";
 import { parsePharmacyPin } from "@/lib/phoenix-crm/entry-rules";
 import { isUsableFix } from "@/lib/phoenix-crm/geo";
 import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
-import { parsePharmacyCodes } from "@/lib/phoenix-crm/pharmacy-details-rules";
+import { parsePharmacyCodes, pharmacyCodeKey } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { isUuid } from "@/lib/phoenix-crm/plan-rules";
 import {
   CANNOT_CHANGE_LATER,
@@ -47,9 +48,11 @@ import {
   linkCodesFromDesk,
   linkedPharmacyCount,
   linkKeyOf,
+  linkKeysOf,
   matchDirectOrderPharmacy,
   nearestClinicMeters,
   normalizeSatoCode,
+  SATO_CODE_EXAMPLES,
   parsePotentialEntries,
   pharmaciesStillNeeded,
   pharmacyTooFarText,
@@ -74,6 +77,7 @@ import {
 } from "@/lib/phoenix-crm/server/access";
 import { numberOrNull, textOrNull, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { readsPotentialOnCustomerPage } from "@/lib/phoenix-crm/server/customer-potential-board";
+import { loadCodesOnFile } from "@/lib/phoenix-crm/server/pharmacy-details";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { lineProductsByFamily, type LineProductFamily } from "@/lib/phoenix-crm/server/products";
 import {
@@ -85,6 +89,12 @@ import {
   readMarketingPharmaciesInBox,
 } from "@/lib/direct-orders/pharmacy-sightings";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
+import { potentialStage, type PotentialStage } from "@/lib/phoenix-crm/potential-dashboard-rules";
+import { customerStates } from "@/lib/phoenix-crm/server/potential-territories";
+import { shopDisplayName, shopLinkKey } from "@/lib/venues/distributor-shop-location";
+import { readDistributorShopsInBox, type LocatedShop } from "@/lib/venues/distributor-shop-location-service";
+import { codesPlacedByAPerson } from "@/lib/venues/pharmacy-location-on-file";
 
 type Row = Record<string, unknown>;
 
@@ -101,8 +111,17 @@ const SOURCE_TEXT: Record<PharmacySourceKind | "manual", string> = {
   crm_pharmacy: "On a Phoenix CRM list",
   marketing_pharmacy: "A marketing pharmacy",
   direct_order: "A direct-order pharmacy",
+  // Said from the link's own codes where they are known (`sheetSourceText`); this is the fallback.
+  distributor_address: "On a distributor's customer list",
   manual: "Added by hand",
 };
+
+/** Which distributor's list a shop of the sheets stands on. Its code is not said: the rep never asked for one. */
+function sheetSourceText(codes: { pharmaOverseas: string | null; ibnSina: string | null }): string {
+  if (codes.pharmaOverseas && codes.ibnSina) return "On the Pharma Overseas and Ibn Sina lists";
+  if (codes.pharmaOverseas) return "On the Pharma Overseas list";
+  return codes.ibnSina ? "On the Ibn Sina list" : SOURCE_TEXT.distributor_address;
+}
 
 function sourceTextOf(kind: string): string {
   return SOURCE_TEXT[kind as keyof typeof SOURCE_TEXT] ?? SOURCE_TEXT.manual;
@@ -173,16 +192,23 @@ async function readPotentials(customerId: string): Promise<Row[]> {
  * Every pharmacy with a known location inside the box: a Phoenix CRM pharmacy's pin, a marketing
  * pharmacy's captured location, and a direct-order pharmacy's validation photo (its captured reading when
  * the photo carries none). A marketing pharmacy linked to a direct-order pharmacy carries that pharmacy's
- * Sato code. A box about 3 km across holds tens of pharmacies, so the reads are not paged.
+ * Sato code. Each one says whether it is VALIDATED: `recommendPharmacies` offers only those, while
+ * `matchDirectOrderPharmacy` still reads them all. A box about 3 km across holds tens of pharmacies, so the reads are not paged.
  *
- * The marketing and direct-order reads are Direct Orders' own (`@/lib/direct-orders/pharmacy-sightings`):
- * outside its tables Phoenix CRM reads only the organogram, people's names and the product list.
+ * The marketing and direct-order reads are Direct Orders' own (`@/lib/direct-orders/pharmacy-sightings`), and the
+ * shops placed from a distributor's sheet are `@/lib/venues`': outside its tables Phoenix CRM reads only the
+ * organogram, people's names and the product list.
  */
 export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>, radiusMeters = PHARMACY_LINK_RADIUS_METERS + 100): Promise<PharmacySighting[]> {
   const box = searchBox(clinics, radiusMeters);
   if (!box) return [];
   const supabase = getSupabaseAdmin();
-  const [crm, marketingRows, validationRows, linked] = await Promise.all([
+  const [sheetShops, crm, marketingRows, validationRows, linked] = await Promise.all([
+    // These only add to the list: where they cannot be read, the pharmacies people recorded are still offered.
+    readDistributorShopsInBox(box).then(sheetShopSightings).catch((error: unknown) => {
+      logError("The distributors' pharmacies could not be read for a customer's list", { error, labels: { event: "distributor_shop_sightings_unread" } });
+      return [];
+    }),
     supabase
       .from("phoenix_crm_customers")
       .select("id, name, pharmacy_pin_lat, pharmacy_pin_lon")
@@ -211,8 +237,17 @@ export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>
   // The marketing pharmacies that ARE a direct-order pharmacy, through the venue link the transfer saved.
   const venueByMarketing = await readMarketingDirectOrderVenues(marketingRows.map((row) => row.id));
 
-  const directOrderIds = new Set<string>([...venueByMarketing.values(), ...validationRows.map((row) => row.pharmacyId).filter(Boolean)]);
-  const directOrders = await loadDirectOrderPharmacyRefs([...directOrderIds]);
+  const directOrderIds = new Set<string>([
+    ...venueByMarketing.values(),
+    ...validationRows.map((row) => row.pharmacyId).filter(Boolean),
+    // A nursery linked to another customer is still a nursery: its own record says so.
+    ...((linked.data ?? []) as Row[]).map((row) => textOrNull(row.direct_order_pharmacy_id)).filter((id): id is string => Boolean(id)),
+  ]);
+  const [directOrders, codesOnFile] = await Promise.all([
+    loadDirectOrderPharmacyRefs([...directOrderIds]),
+    // A CRM pharmacy is validated by its location and a distributor code; its pin alone is not enough.
+    loadCodesOnFile(((crm.data ?? []) as Row[]).map((row) => String(row.id))),
+  ]);
 
   const sightings: PharmacySighting[] = [];
   for (const row of (crm.data ?? []) as Row[]) {
@@ -224,6 +259,8 @@ export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>
       lon: Number(row.pharmacy_pin_lon),
       directOrderPharmacyId: null,
       satoCode: null,
+      validated: codesOnFile.has(String(row.id)),
+      nursery: false,
     });
   }
   for (const row of marketingRows) {
@@ -236,6 +273,8 @@ export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>
       lon: row.lon,
       directOrderPharmacyId: linkedPharmacy?.id ?? null,
       satoCode: linkedPharmacy?.code ?? null,
+      validated: row.validated || linkedPharmacy?.verified === true,
+      nursery: row.nursery || linkedPharmacy?.nursery === true,
     });
   }
   const seenLinks = new Set<string>();
@@ -252,6 +291,8 @@ export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>
       directOrderPharmacyId: textOrNull(row.direct_order_pharmacy_id),
       satoCode: textOrNull(row.sato_code),
       linkKey: key,
+      validated: Boolean(textOrNull(row.sato_code) ?? textOrNull(row.pharma_overseas_code) ?? textOrNull(row.ibn_sina_code)),
+      nursery: directOrders.get(textOrNull(row.direct_order_pharmacy_id) ?? "")?.nursery === true,
     });
   }
   const seenDirect = new Set<string>();
@@ -263,9 +304,61 @@ export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>
     const lon = photo ? Number(row.photoLon) : Number(row.capturedLon);
     if (!isUsableFix(lat, lon)) continue;
     seenDirect.add(pharmacy.id);
-    sightings.push({ kind: "direct_order", id: pharmacy.id, name: pharmacy.name || row.claimedName, lat, lon, directOrderPharmacyId: pharmacy.id, satoCode: pharmacy.code });
+    sightings.push({ kind: "direct_order", id: pharmacy.id, name: pharmacy.name || row.claimedName, lat, lon, directOrderPharmacyId: pharmacy.id, satoCode: pharmacy.code, validated: pharmacy.verified, nursery: pharmacy.nursery });
   }
-  return sightings;
+  return [...sightings, ...sheetShops];
+}
+
+/** A link holds a code of 3 to 30 characters; the key alone names the shop when its code is shorter. */
+function linkableCode(shop: LocatedShop | undefined): string | null {
+  return shop && shop.code.length >= 3 && shop.code.length <= 30 ? shop.code : null;
+}
+
+/**
+ * The Ibn Sina and Pharma Overseas pharmacies placed from their own sheet address (owner, 17 Dec 2026), one
+ * sighting per shop: a customer of both distributors is two rows of one Google place, and carries both codes.
+ *
+ * 🔴 WHERE A PERSON ALREADY PLACED ONE OF THE SHOP'S CODES, HIS PLACE SPEAKS AND THIS ONE IS NOT OFFERED: it is
+ * kept unvalidated, only so that the shop he recorded can take over the key customers are already linked under.
+ *
+ * 🔴 TWO CODES OF ONE BOOK AT ONE PLACE ARE TWO SHOPS, AND NOTHING SAYS WHICH OF THEM STANDS THERE: not offered.
+ */
+export async function sheetShopSightings(shops: ReadonlyArray<LocatedShop>): Promise<PharmacySighting[]> {
+  if (shops.length === 0) return [];
+  const [links, placed] = await Promise.all([
+    getSupabaseAdmin().from(LINKS).select("pharmacy_key, lat").in("pharmacy_key", shops.map((shop) => shopLinkKey(shop.book, shop.code))).is("removed_at", null).eq("is_test", false),
+    codesPlacedByAPerson(shops.map((shop) => ({ distributor: shop.book, key: pharmacyCodeKey(shop.code) }))),
+  ]);
+  throwIfError(links.error);
+  const heldKeys = new Set<string>();
+  const capturedKeys = new Set<string>();
+  for (const row of (links.data ?? []) as Row[]) {
+    heldKeys.add(String(row.pharmacy_key));
+    if (row.lat !== null && row.lat !== undefined) capturedKeys.add(String(row.pharmacy_key));
+  }
+  const byPlace = new Map<string, LocatedShop[]>();
+  for (const shop of shops) byPlace.set(shop.placeId, [...(byPlace.get(shop.placeId) ?? []), shop]);
+  return [...byPlace.values()].map((rows) => {
+    const keys = rows.map((shop) => shopLinkKey(shop.book, shop.code));
+    const shop = rows[0];
+    const held = keys.find((key) => heldKeys.has(key));
+    return {
+      kind: "distributor_address" as const,
+      id: `${shop.book}:${pharmacyCodeKey(shop.code)}`,
+      name: shopDisplayName(shop.name),
+      lat: shop.latitude,
+      lon: shop.longitude,
+      directOrderPharmacyId: null,
+      satoCode: null,
+      linkKey: held ?? keys[0],
+      otherKeys: keys,
+      linkedElsewhere: held !== undefined,
+      codes: { ibnSina: linkableCode(rows.find((row) => row.book === "ibn_sina")), pharmaOverseas: linkableCode(rows.find((row) => row.book === "pharma_overseas")) },
+      address: shop.address,
+      validated: new Set(rows.map((row) => row.book)).size === rows.length && !keys.some((key) => capturedKeys.has(key)) && !rows.some((row) => placed.has({ distributor: row.book, key: pharmacyCodeKey(row.code) })),
+      nursery: false,
+    };
+  });
 }
 
 // ── Reading the section ────────────────────────────────────────────────────────────────────────
@@ -321,8 +414,11 @@ export async function loadCustomerPotential(
       key: candidate.key,
       name: candidate.name,
       distanceMeters: candidate.distanceMeters,
+      aboutDistance: candidate.kind === "distributor_address",
       satoCode: candidate.satoCode,
-      sourceText: sourceTextOf(candidate.satoCode ? "direct_order" : candidate.kind),
+      sourceText: candidate.kind === "distributor_address" && candidate.codes ? sheetSourceText(candidate.codes) : sourceTextOf(candidate.satoCode ? "direct_order" : candidate.kind),
+      // Some sheets repeat the shop's name where its address belongs: that tells the rep nothing.
+      address: candidate.address && candidate.address.trim() !== candidate.name ? candidate.address : null,
     })),
     can: { fill, link, setSatoCode: administer || canReviewTerritory(viewer, seat, isTest), administer },
   };
@@ -358,7 +454,11 @@ function linkedPharmacyOf(row: Row, names: Parameters<typeof nameOf>[0]): Linked
     linkId: String(row.id),
     name: String(row.pharmacy_name ?? ""),
     origin: row.origin === "manual" ? "manual" : "recommended",
-    sourceText: sourceTextOf(String(row.source_kind ?? "manual")),
+    sourceText:
+      row.source_kind === "distributor_address"
+        ? sheetSourceText({ ibnSina: textOrNull(row.ibn_sina_code), pharmaOverseas: textOrNull(row.pharma_overseas_code) })
+        : sourceTextOf(String(row.source_kind ?? "manual")),
+    aboutDistance: row.source_kind === "distributor_address",
     directOrder,
     satoCode,
     waitingForSatoCode: !isPharmacyLinked({ directOrder, satoCode }),
@@ -447,27 +547,32 @@ export async function linkCustomerPharmacies(
     const near = new Map(recommendPharmacies(sightings, clinics, new Set(), 1000).map((candidate) => [candidate.key, candidate]));
     for (const pick of picks) {
       const candidate = near.get(pick);
-      if (!candidate) throw validationError("One of the pharmacies you chose is no longer near this customer. Reload the page.");
+      if (!candidate) throw validationError("One of the pharmacies you chose is no longer offered for this customer. Reload the page.");
       const key = linkKeyOf(candidate);
-      if (linkedKeys.has(key) || keys.has(key)) throw conflictError(`${candidate.name} is already linked to this customer.`, "phoenix_crm_pharmacy_linked");
+      if (linkKeysOf(candidate).some((held) => linkedKeys.has(held)) || keys.has(key)) throw conflictError(`${candidate.name} is already linked to this customer.`, "phoenix_crm_pharmacy_linked");
       keys.add(key);
       if (candidate.kind === "linked") {
         rows.push({ ...linkBase(seat, isTest, customerId, viewer), ...(await sharedLinkRow(candidate, clinics)) });
         continue;
       }
+      const fromSheet = candidate.kind === "distributor_address";
       rows.push({
         ...linkBase(seat, isTest, customerId, viewer),
         origin: "recommended",
         source_kind: candidate.kind,
-        source_id: candidate.id,
+        // A shop of a distributor's sheet is named by its codes, and its point is Google's: that may be kept 30
+        // days and lives in its own table alone, so the link holds the distance and never the point.
+        source_id: fromSheet ? null : candidate.id,
+        pharma_overseas_code: candidate.codes?.pharmaOverseas ?? null,
+        ibn_sina_code: candidate.codes?.ibnSina ?? null,
         pharmacy_key: key,
         pharmacy_name: candidate.name.slice(0, 200) || "Pharmacy",
         direct_order: candidate.satoCode !== null,
         direct_order_pharmacy_id: candidate.directOrderPharmacyId,
         sato_code: candidate.satoCode,
         sato_code_at: candidate.satoCode ? new Date().toISOString() : null,
-        lat: candidate.lat,
-        lon: candidate.lon,
+        lat: fromSheet ? null : candidate.lat,
+        lon: fromSheet ? null : candidate.lon,
         distance_meters: candidate.distanceMeters,
       });
     }
@@ -620,7 +725,7 @@ export async function setPharmacySatoCode(
   const linkId = typeof raw.linkId === "string" ? raw.linkId.trim() : "";
   if (!isUuid(linkId)) throw validationError("Choose a pharmacy.");
   const code = normalizeSatoCode(raw.code);
-  if (!code) throw validationError("Write the Sato code as it stands on the direct-order desk, for example DOP-000123.");
+  if (!code) throw validationError(`Write the Sato code as it stands on the direct-order desk, for example ${SATO_CODE_EXAMPLES}.`);
 
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase.from(LINKS).select("id, direct_order, sato_code, pharmacy_key").eq("id", linkId).eq("seat_id", seat.seatId).eq("is_test", isTest).is("removed_at", null).maybeSingle();
@@ -719,4 +824,31 @@ export async function administerCustomerPotential(
     return { done: "saved" };
   }
   throw validationError("Choose what to change.");
+}
+
+// ── The rep's own List ─────────────────────────────────────────────────────────────────────────
+
+/**
+ * Where each validated PM customer of a territory stands on his potential, for the rep's own List (owner, 17 Dec
+ * 2026, "Potential not filled"). The SAME rows and the SAME calculation as the Customer potential dashboard
+ * (`readPotentialRows`, `customerStates`, `potentialStage`), so the count the rep sees is the count his manager reads.
+ * Paged: a territory of 200 doctors carries several figures and up to four pharmacies each, past PostgREST's 1,000.
+ * A customer the potential does not apply to is not asked for (`customerIds`, the caller's PM and active only).
+ */
+export async function loadListPotentialStages(seatId: string, isTest: boolean, customerIds: ReadonlyArray<string>): Promise<Map<string, PotentialStage>> {
+  if (customerIds.length === 0) return new Map();
+  const supabase = getSupabaseAdmin();
+  const byId = { cursorColumn: "id", cursorOf: (row: Row) => String(row.id) };
+  const [potentials, links] = await Promise.all([
+    fetchAllRowsKeyset<Row>(
+      () => supabase.from(POTENTIALS).select("id, customer_id, product_family, rx_per_month, entered_at").eq("seat_id", seatId).eq("is_test", isTest),
+      byId,
+    ),
+    fetchAllRowsKeyset<Row>(
+      () => supabase.from(LINKS).select("id, customer_id, direct_order, sato_code, origin, linked_at").eq("seat_id", seatId).eq("is_test", isTest).is("removed_at", null),
+      byId,
+    ),
+  ]);
+  const states = customerStates({ customers: customerIds.map((id) => ({ id, seat_id: seatId })), potentials, links });
+  return new Map([...states].map(([customerId, state]) => [customerId, potentialStage(state)]));
 }

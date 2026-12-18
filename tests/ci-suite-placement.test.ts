@@ -102,10 +102,10 @@ export function runCiSuitePlacementTests() {
   assert.match(test ?? "", /PHX_TEST_PART: \$\{\{ matrix\.part \}\}\/\$\{\{ strategy\.job-total \}\}/, "the Test step must run in PART mode over the whole matrix");
   assert.match(test ?? "", /PHX_TEST_SHARDS: "\d+"/, "part mode needs an explicit shards-per-part, identical in every part");
   assert.match(test ?? "", /PHX_TEST_RESULT_FILE: .*unit-coverage-\$\{\{ matrix\.part \}\}\.json/, "each part must write its own coverage record");
-  // Two parts, not three (2026-10-23): each job re-pays ~70 s of setup and rounds up to a whole billed
-  // minute, and with the slow tests dealt by time (tests/shard-deal.ts) two finish sooner than three did.
-  // The count is a cost decision, so it is pinned here rather than left to drift.
-  assert.match(unit, /part: \[1, 2\]\n/, "the matrix must be exactly two parts — a third job costs ~1.6 billed minutes a run and buys no speed");
+  // Four parts (2026-12-15; two from 2026-10-23). Two was a cost decision while the repository was private.
+  // It is public since 7 Nov 2026, so GitHub bills none of these minutes, and two jobs had become the whole
+  // wait of a pull request. The count is still a decision, so it is pinned here rather than left to drift.
+  assert.match(unit, /part: \[1, 2, 3, 4\]\n/, "the matrix must be exactly four parts — fewer makes every pull request wait on the suite; back to two only if the repository goes private");
   assert.match(unit, /fail-fast: false/, "one red part must not cancel a second red one out of view");
   assert.match(unit, /name: unit-coverage-\$\{\{ matrix\.part \}\}/, "each part must upload its coverage record for `checks`");
 

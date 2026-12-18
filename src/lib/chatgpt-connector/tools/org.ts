@@ -37,6 +37,7 @@ const KPI_REP_FIELDS = [
   "totalCalls",
   "campaignCalls",
   "noGpsFeed",
+  "amNotAsked",
   "plannedDoctors",
   "visitedDoctors",
   "missedDoctors",

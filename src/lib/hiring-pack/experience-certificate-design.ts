@@ -138,9 +138,19 @@ export function certificateSpanHtml(input: CertificateSpanInput): string {
  */
 export function certificateSignCellsHtml(
   labels: readonly [string, string] | readonly [string, string, string],
+  signer?: { name: string; title: string } | null,
 ): string {
+  // THE SIGNER, WHEN ONE WAS CHOSEN AT PRINT, IS TYPED INTO THE FIRST BOX — the name and title box
+  // (`paper-signer.ts`). As a `b` and an `i`, never a `span`: the stored marks count the row's
+  // `span` children, and a span inside the box must not move them. The other boxes stay blank.
+  const signed = signer
+    ? `<b class="xc-signer">${escapeHtml(signer.name)}</b><i class="xc-signer-title">${escapeHtml(signer.title)}</i>`
+    : "";
   const cells = labels
-    .map((label) => `<span class="xc-cell"><em class="xc-lbl">${escapeHtml(label)}</em></span>`)
+    .map(
+      (label, index) =>
+        `<span class="xc-cell"><em class="xc-lbl">${escapeHtml(label)}</em>${index === 0 ? signed : ""}</span>`,
+    )
     .join("");
   const width = labels.length === 2 ? " xl-cells--2" : "";
   return `<div class="cert__signrow xc-cells${width}">${cells}</div>`;
@@ -280,6 +290,10 @@ export const EXPERIENCE_CERTIFICATE_DESIGN_CSS = `
     border-bottom: .4pt solid ${C.hair}; }
   .xc-cells > .xc-cell { display: block; position: relative; padding: 2.4mm 4mm; border-left: .4pt solid ${C.hair}; }
   .xc-cells > .xc-cell:first-child { padding-left: 0; border-left: 0; }
+  .xc .xc-signer { display: block; margin-top: 2.6mm; color: ${C.deep}; font-size: 10.5pt; font-weight: 700; line-height: 1.4; }
+  .xc .xc-signer-title { display: block; margin-top: 0.6mm; color: #1A1A1A; font-size: 10pt; font-style: normal; line-height: 1.4; }
+  .xc--ar .xc-signer { font-size: 11pt; }
+  .xc--ar .xc-signer-title { font-size: 10.5pt; }
   .xc-lbl { display: block; font-style: normal; color: ${C.blue}; font-size: 6.4pt; font-weight: 700; letter-spacing: 1.3pt; text-transform: uppercase; }
 
   /* ---------- the Arabic paper: same anatomy, read right to left, never letter-spaced ---------- */

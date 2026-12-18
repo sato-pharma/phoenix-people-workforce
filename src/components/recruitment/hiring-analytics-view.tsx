@@ -35,6 +35,7 @@
 import { BarChart3, Clock3, Filter, Megaphone, Radio, Trophy, UsersRound, UserRoundCheck } from "lucide-react";
 
 import type { ChannelEffectiveness, FunnelStep, HiringAnalytics } from "@/lib/recruitment/hiring-analytics";
+import { intakeSourceLabel } from "@/lib/recruitment/intake-source";
 import type { SourceOfHire } from "@/lib/recruitment/source-of-hire";
 import { adminRecessedDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import {
@@ -113,7 +114,7 @@ function ChannelRows({ channels }: { channels: readonly ChannelEffectiveness[] }
         <tbody className="divide-y divide-slate-100">
           {channels.map((channel) => (
             <tr key={channel.channel} className="text-sm text-slate-700 transition-colors hover:bg-orange-50/40">
-              <td className={`${bodyCellClassName} break-words font-bold text-slate-900`}>{channel.channel}</td>
+              <td className={`${bodyCellClassName} break-words font-bold text-slate-900`}>{intakeSourceLabel(channel.channel)}</td>
               <td className={`${bodyCellClassName} tabular-nums`}>{channel.candidates}</td>
               <td className={`${bodyCellClassName} tabular-nums`}>{channel.decidedByAPerson}</td>
               <td className={`${bodyCellClassName} break-words`}>
@@ -136,7 +137,7 @@ function ChannelRows({ channels }: { channels: readonly ChannelEffectiveness[] }
         <div className="space-y-3 md:hidden">
           {channels.map((channel) => (
             <div key={channel.channel} className={`border border-slate-200 bg-white p-3 ${adminSoftDepthClassName}`}>
-              <div className="break-words text-sm font-black text-slate-900">{channel.channel}</div>
+              <div className="break-words text-sm font-black text-slate-900">{intakeSourceLabel(channel.channel)}</div>
               <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
                 <div>
                   <dt className="text-slate-500">Candidates</dt>
@@ -180,6 +181,10 @@ function ChannelRows({ channels }: { channels: readonly ChannelEffectiveness[] }
  * Against the step above and not against the top, because "1 of 14" says the interview step is
  * where the pipeline stops, while "1 of 745" only says everything is small. The bar is the one
  * thing measured against the top, and it says nothing in words.
+ *
+ * A step whose people did not all come through the step above has no share (`buildFunnel` decides,
+ * never this component): its count stands alone, with the reason under its name, where it can wrap
+ * on a phone.
  */
 function FunnelRows({ steps }: { steps: readonly FunnelStep[] }) {
   if (steps.length === 0) {
@@ -206,20 +211,28 @@ function FunnelRows({ steps }: { steps: readonly FunnelStep[] }) {
             <div className="min-w-0">
               <span className="block break-words text-sm font-bold text-slate-900">{step.label}</span>
               <Meter share={top > 0 ? step.count / top : 0} tone={index === steps.length - 1 ? "orange" : "slate"} />
+              {/*
+                The share says what it is a share OF, because a bare percentage next to a count invites the
+                reader to divide the two. It sits under the bar, not beside it: beside it, its width came out
+                of that one row's bar, and on a phone 97 offers drew a longer bar than 127 interviews.
+              */}
+              {step.conversionFromPrevious === null ? null : (
+                <span className="mt-1.5 block text-xs tabular-nums text-slate-500">
+                  {(step.conversionFromPrevious * 100).toFixed(1)}% of {previousLabel}
+                </span>
+              )}
+              {step.whyNoShare === null ? null : (
+                <span className="mt-1.5 block break-words text-xs text-slate-500">{step.whyNoShare}</span>
+              )}
             </div>
             {/*
               The count and the share are separate lines, not neighbours on one.
               "14" beside "1.9%" reads as a single number at a glance - the same adjacency that had
-              "1.63 / 6.57" read as "1.63 out of 6.57". The share also says what it is a share OF,
-              because a bare percentage next to a count invites the reader to divide the two.
+              "1.63 / 6.57" read as "1.63 out of 6.57". One width for every row, so every bar is drawn on
+              the same length.
             */}
-            <span className="text-right text-sm tabular-nums text-slate-700">
+            <span className="w-12 text-right text-sm tabular-nums text-slate-700">
               <span className="block font-semibold text-slate-900">{step.count}</span>
-              {step.conversionFromPrevious === null ? null : (
-                <span className="block text-xs text-slate-500">
-                  {(step.conversionFromPrevious * 100).toFixed(1)}% of {previousLabel}
-                </span>
-              )}
             </span>
           </li>
         );
@@ -375,7 +388,7 @@ function SourceOfHireSection({ data }: { data: SourceOfHire }) {
           {data.unknownAdvert > 0 ? (
             <p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500 sm:px-5">
               {data.unknownAdvert} {data.unknownAdvert === 1 ? "hire has" : "hires have"} no advert yet —
-              counted by channel above, and taggable on the application.
+              counted by channel above. The advert can be tagged where the hire has an application.
             </p>
           ) : null}
         </div>
@@ -425,7 +438,7 @@ export function HiringAnalyticsView({ report }: { report: HiringAnalytics }) {
             icon: <Clock3 aria-hidden="true" className="h-4 w-4" />,
             label: "Fastest channel to answer",
             tone: "orange",
-            value: <span className="break-words">{best ? best.channel : "no answers yet"}</span>,
+            value: <span className="break-words max-sm:text-base">{best ? intakeSourceLabel(best.channel) : "no answers yet"}</span>,
           },
           {
             description:
@@ -452,7 +465,7 @@ export function HiringAnalyticsView({ report }: { report: HiringAnalytics }) {
       <SourceOfHireSection data={report.sourceOfHire} />
 
       <RecruitmentPanel
-        description="Each step is shown against the step above it, which is what tells you where people are lost rather than only that the later steps are small."
+        description="Each step is shown as a share of the step above it, which is what tells you where people are lost. Where a step also holds people who did not come through the one above, its count stands alone and says why."
         icon={<Filter aria-hidden="true" className="h-4 w-4" />}
         title="Where the pipeline stops"
       >

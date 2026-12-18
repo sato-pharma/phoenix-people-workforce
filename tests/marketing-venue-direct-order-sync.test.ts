@@ -76,6 +76,19 @@ export async function runMarketingVenueDirectOrderSyncTests() {
     planMarketingVenueForDirectOrders({ pharmacy: { ...SHOP, hasGps: false }, linkedVenue: null, codeVenue: null }),
     { kind: "skip", reason: "no_venue_gps" },
   );
+  // …unless Marketing validated the shop on its location and a code the master holds (owner, 2026-12-15:
+  // "if a pharmacy have a location and have a distributor code in pharma overseas or Ibn Sina, then this
+  // pharmacy is validated. but have a location").
+  const onRecord = { ...SHOP, hasPhoto: false, isOnRecord: true };
+  const planOnRecord = (over: Partial<typeof onRecord>, codeVenue: ReturnType<typeof venue> | null = null) =>
+    planMarketingVenueForDirectOrders({ pharmacy: { ...onRecord, ...over }, linkedVenue: null, codeVenue });
+  assert.deepEqual(planOnRecord({}), { kind: "create" }, "its record stands in for the photo");
+  assert.deepEqual(planOnRecord({ hasGps: false }), { kind: "skip", reason: "no_venue_gps" }, "and for nothing else");
+  assert.deepEqual(
+    planOnRecord({}, venue("rejected")),
+    { kind: "skip", reason: "direct_order_venue_rejected" },
+    "a person's refusal still stands",
+  );
   // A wholesaler / makhzan is never a venue, in either module (owner, 2026-09-22).
   assert.deepEqual(
     planMarketingVenueForDirectOrders({ pharmacy: { ...SHOP, displayName: "مخزن الأمل للأدوية" }, linkedVenue: null, codeVenue: null }),
@@ -116,7 +129,12 @@ export async function runMarketingVenueDirectOrderSyncTests() {
   const marketingService = stripComments(readFileSync("src/lib/marketing-requests/service.ts", "utf8"));
   assert.match(
     marketingService,
-    /syncMarketingValidationToDirectOrdersQuietly\(rows\.map\(/,
+    /const savedCustomerIds = \[\.\.\.new Set\(\[\s+\.\.\.rows\.map\(\(row\) => String\(row\.customer\.id\)\),/,
+    "every customer of the save is among those carried across",
+  );
+  assert.match(
+    marketingService,
+    /await syncMarketingValidationToDirectOrdersQuietly\(savedCustomerIds\);/,
     "a marketing validation save must carry its customers into Direct Orders",
   );
   const directOrderService = stripComments(readFileSync("src/lib/direct-orders/service.ts", "utf8"));

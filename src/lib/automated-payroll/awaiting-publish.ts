@@ -104,6 +104,14 @@ export async function getPayrollAwaitingPublish(access: AccessContext): Promise<
   assertAutomatedPayrollFinanceActor(access);
   const supabase = getSupabaseAdmin();
 
+  // 🔒 THE HELD BALANCES ARE ASKED FOR NOW, BESIDE THE RUNS, NOT AFTER THEM (owner, 2026-12-15: "Fix
+  // both sources"). They need nothing from the runs; read after them they added their whole chain to
+  // this source's, which on a busy minute ran Needs You past its 8-second budget. Awaited below, in
+  // the same place it always was, so a failed runs read still throws first.
+  const balancesRead = loadHeldBalances();
+  // A rejection before it is awaited (the runs read threw first) must not surface as unhandled.
+  balancesRead.catch(() => undefined);
+
   // No month filter, deliberately — that absence IS the new capability.
   const { data: runRows, error: runError } = await supabase
     .from(RUNS)
@@ -150,7 +158,7 @@ export async function getPayrollAwaitingPublish(access: AccessContext): Promise<
   // newest-row-wins and computes `outstanding`; it also refuses to re-assemble, which is the whole
   // point. No `excludeRunId` here: this board is asked about every month, not about one run's debt
   // against itself.
-  const balances = await loadHeldBalances();
+  const balances = await balancesRead;
   const outstandingHolds = balances
     .filter((balance) => balance.outstanding > 0)
     .map((balance) => ({

@@ -15,7 +15,8 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 export type SightingBox = { minLat: number; maxLat: number; minLon: number; maxLon: number };
 
-export type MarketingPharmacyPoint = { id: string; name: string; lat: number; lon: number };
+/** `validated`: the evidence gate, SFE or an administrator cleared it; one still pending or rejected is not. */
+export type MarketingPharmacyPoint = { id: string; name: string; lat: number; lon: number; validated: boolean; nursery: boolean };
 
 export type DirectOrderValidationPoint = {
   pharmacyId: string;
@@ -26,7 +27,8 @@ export type DirectOrderValidationPoint = {
   photoLon: number | null;
 };
 
-export type DirectOrderPharmacyRef = { id: string; name: string; code: string };
+/** `verified`: the direct-order desk's own standing, never waiting for review or rejected. */
+export type DirectOrderPharmacyRef = { id: string; name: string; code: string; verified: boolean; nursery: boolean };
 
 export type DirectOrderPharmacyByCode =
   | { status: "missing" }
@@ -37,6 +39,7 @@ export type DirectOrderPharmacyByCode =
 type Row = Record<string, unknown>;
 
 const DIRECT_ORDER_VALIDATED = ["matched_existing", "approved_new"];
+const MARKETING_VALIDATED = new Set(["system_validated", "sfe_validated", "admin_approved"]);
 
 /** The read's own error is thrown as it came, so the calling route maps it exactly as it maps any other read. */
 function fail(error: unknown): void {
@@ -57,7 +60,7 @@ function textOrNull(value: unknown): string | null {
 export async function readMarketingPharmaciesInBox(box: SightingBox): Promise<MarketingPharmacyPoint[]> {
   const { data, error } = await getSupabaseAdmin()
     .from("marketing_pharmacies")
-    .select("id, display_name, captured_latitude, captured_longitude")
+    .select("id, display_name, captured_latitude, captured_longitude, validation_status, venue_type")
     .eq("active", true)
     .is("merged_into_pharmacy_id", null)
     .gte("captured_latitude", box.minLat)
@@ -70,6 +73,8 @@ export async function readMarketingPharmaciesInBox(box: SightingBox): Promise<Ma
     name: String(row.display_name ?? ""),
     lat: Number(row.captured_latitude),
     lon: Number(row.captured_longitude),
+    validated: MARKETING_VALIDATED.has(String(row.validation_status ?? "")),
+    nursery: row.venue_type === "nursery",
   }));
 }
 
@@ -135,14 +140,14 @@ export async function loadDirectOrderPharmacyRefs(ids: ReadonlyArray<string>): P
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from("direct_order_pharmacies")
-    .select("id, pharmacy_name, phoenix_pharmacy_code, active, merged_into_pharmacy_id")
+    .select("id, pharmacy_name, phoenix_pharmacy_code, active, verification_status, venue_type, merged_into_pharmacy_id")
     .in("id", wanted);
   fail(error);
   const rows = (data ?? []) as Row[];
   const mergedTargets = rows.map((row) => textOrNull(row.merged_into_pharmacy_id)).filter((id): id is string => Boolean(id));
   const targets = new Map<string, Row>();
   if (mergedTargets.length > 0) {
-    const merged = await supabase.from("direct_order_pharmacies").select("id, pharmacy_name, phoenix_pharmacy_code, active").in("id", mergedTargets);
+    const merged = await supabase.from("direct_order_pharmacies").select("id, pharmacy_name, phoenix_pharmacy_code, active, verification_status, venue_type").in("id", mergedTargets);
     fail(merged.error);
     for (const row of (merged.data ?? []) as Row[]) targets.set(String(row.id), row);
   }
@@ -151,7 +156,13 @@ export async function loadDirectOrderPharmacyRefs(ids: ReadonlyArray<string>): P
     if (!target || target.active === false) continue;
     const code = textOrNull(target.phoenix_pharmacy_code);
     if (!code) continue;
-    result.set(String(row.id), { id: String(target.id), name: String(target.pharmacy_name ?? ""), code });
+    result.set(String(row.id), {
+      id: String(target.id),
+      name: String(target.pharmacy_name ?? ""),
+      code,
+      verified: target.verification_status === "verified",
+      nursery: target.venue_type === "nursery",
+    });
   }
   return result;
 }

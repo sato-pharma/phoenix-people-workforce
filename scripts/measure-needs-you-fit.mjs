@@ -39,12 +39,34 @@
 // being tested. A harness that reports "no overflow" is worthless on its own — it looks identical to
 // one that is silently not measuring (Tailwind never loaded, the viewport never took, the selector
 // matched nothing). If a control does not fire, the run FAILS and reports nothing as proven.
+//   --serve   render and compile exactly as below, then only SERVE the page (no Playwright) on
+//             127.0.0.1:<port>, so it can be measured in the app's browser pane where the owner can
+//             watch; the page carries this script's own READ and controls as `window.__fit`
+//             (scripts/lib/fit-harness-pane.mjs). `--port <n>` picks the port (default 4318).
+//             Ctrl-C ends it.
+//
 // ─────────────────────────────────────────────────────────────────────────────────────────────────
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
+
+import { AXE_WIDTHS, auditAccessibility } from "./lib/fit-harness-axe.mjs";
+import { paneMeasureScript } from "./lib/fit-harness-pane.mjs";
+import { refuseUnknownFlags } from "./lib/refuse-arguments.mjs";
+
+// A flag this script does not know is refused, never ignored (scripts/lib/refuse-arguments.mjs).
+refuseUnknownFlags({
+  name: "measure-needs-you-fit",
+  entry: import.meta.url,
+  known: ["--serve", "--port"],
+  hints: ["--serve [--port <n>] only serves the page, for a browser-pane measurement; no flag measures headless"],
+});
+
+const SERVE_ONLY = process.argv.includes("--serve");
+const portArg = process.argv.indexOf("--port");
+const SERVE_PORT = portArg > -1 ? Number(process.argv[portArg + 1]) : 4318;
 
 const require = createRequire(import.meta.url);
 
@@ -130,7 +152,7 @@ function boardFixture() {
       oldestAt: "2026-09-01T00:00:00.000Z",
       ageDays: 27,
       href: "/sales/monthly-closing",
-      label: "2026-08 is not published for Anti Infective, CNS, Pedia",
+      label: "August 2026 is not published for Anti Infective, CNS, Pedia",
       note: "Already published for Head Office Consumer Health and Head Office Prescription.",
     }),
     item({
@@ -227,9 +249,9 @@ const boardHtml = renderToStaticMarkup(React.createElement(NeedsYouBoardView, { 
  * here, which is the widths, the paddings and the three `.admin-shell` rules — the rail's colours are
  * left out on purpose.
  */
-function harness(css) {
+function harness(css, paneTag = "") {
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Needs You fit harness</title><style>${css}</style></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Needs You fit harness</title><style>${css}</style>${paneTag}</head>
 <body>
 <div class="min-h-screen text-phx-ink admin-shell bg-[#F3F6FA]">
   <div class="flex min-h-screen">
@@ -262,16 +284,19 @@ ${boardHtml}
  */
 async function compileCss(html) {
   const storeRoot = findStoreRoot();
-  const nodeApi = path.join(
-    storeRoot,
-    ".pnpm/@tailwindcss+node@4.3.3/node_modules/@tailwindcss/node/dist/index.mjs",
-  );
-  if (!fs.existsSync(nodeApi)) {
+  // The version is READ from the store, never written here: a pinned 4.3.3 stopped the harness
+  // dead once the weekly refresh moved the lockfile to 4.3.5 (15 Dec 2026). Exactly one copy must be
+  // installed, so the CSS compiled is the CSS the app builds with.
+  const installed = fs
+    .readdirSync(path.join(storeRoot, ".pnpm"))
+    .filter((entry) => entry.startsWith("@tailwindcss+node@"));
+  if (installed.length !== 1) {
     throw new Error(
-      `@tailwindcss/node 4.3.3 is not in the pnpm store at ${nodeApi}. The harness compiles the ` +
-        `repo's real globals.css, so it cannot fall back to a CDN build without measuring different CSS.`,
+      `Expected exactly one @tailwindcss/node in the pnpm store, found ${installed.length} (${installed.join(", ")}). ` +
+        `This harness compiles the repo's real globals.css, so it cannot guess or fall back to a CDN build.`,
     );
   }
+  const nodeApi = path.join(storeRoot, ".pnpm", installed[0], "node_modules/@tailwindcss/node/dist/index.mjs");
   const { compile } = await import(pathToFileURL(nodeApi).href);
 
   const globals = fs.readFileSync(path.join(ROOT, "app/globals.css"), "utf8");
@@ -284,10 +309,19 @@ async function compileCss(html) {
   });
 
   const candidates = new Set();
+  // 🔴 DECODE THE ATTRIBUTE FIRST. React escapes `&` and `'` inside a class attribute, so a variant
+  // such as `[&_svg]:shrink-0` or `[&_svg:not([class*='size-'])]:size-3.5` reaches Tailwind as
+  // `[&amp;_svg]…` and is never compiled. Until 15 Dec 2026 that left every button icon free to
+  // shrink to 0-3px, so the harness drew the CV buttons ~15px narrower than production and read clean.
   for (const match of html.matchAll(/class="([^"]*)"/g)) {
-    for (const token of (match[1] ?? "").split(/\s+/)) if (token) candidates.add(token);
+    const decoded = (match[1] ?? "")
+      .replaceAll("&#x27;", "'")
+      .replaceAll("&quot;", '"')
+      .replaceAll("&lt;", "<")
+      .replaceAll("&gt;", ">")
+      .replaceAll("&amp;", "&");
+    for (const token of decoded.split(/\s+/)) if (token) candidates.add(token);
   }
-  // The control's own class, so it cannot fail merely because its utility was not compiled.
   candidates.add("rounded-lg");
   return { candidateCount: candidates.size, css: compiler.build([...candidates]) };
 }
@@ -368,12 +402,17 @@ const READ = (expectedWidth) => `(() => {
  * the three widest readings, which is the same false clean one layer up.
  */
 const CONTROL_LEFT_PROBE = `(() => {
+  // The width is read BEFORE the probe goes in. A browser that emulates a phone (the app's browser
+  // pane below 768px) WIDENS its viewport to fit an over-wide child, so a width read afterwards is
+  // the probe's own width and the control reads zero on a page it just made overflow. Measured
+  // 2026-12-15 on the Production Planner's portal shell at 375px: innerWidth 375 -> 864 with the
+  // probe in. Pinned by tests/fit-harness-probe-viewport.test.ts.
+  const vw = window.innerWidth;
   const main = document.querySelector("main");
   const probe = document.createElement("div");
   probe.id = "fit-control-probe";
   probe.style.cssText = "width:" + (main.clientWidth + 400) + "px;height:4px;background:red";
   main.prepend(probe);
-  const vw = window.innerWidth;
   let count = 0;
   for (const el of document.querySelectorAll("main *")) {
     const rect = el.getBoundingClientRect();
@@ -458,14 +497,18 @@ const WIDTHS = [375, 768, 1024, 1280, 1920];
  * those are plain classes in globals.css and are emitted whether or not anything asks for them.
  */
 const { candidateCount, css } = await compileCss(harness(""));
-const html = harness(css);
+const html = harness(css, SERVE_ONLY ? paneMeasureScript({ READ, CONTROL_LEFT_PROBE, CONTROL_LEFT_PROBE_REMOVE, CONTROL_CELL_CLIP, CONTROL_RADIUS, SWEPT_CLASS_RADIUS }) : "");
 
 const server = http.createServer((_request, response) => {
   response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
   response.end(html);
 });
-await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+await new Promise((resolve) => server.listen(SERVE_ONLY ? SERVE_PORT : 0, "127.0.0.1", resolve));
 const url = `http://127.0.0.1:${server.address().port}/`;
+if (SERVE_ONLY) {
+  console.log(`Needs You fit harness served at ${url} — open it in the browser pane; window.__fit holds the readings. Ctrl-C ends it.`);
+  await new Promise(() => {});
+}
 
 console.log(`\nNeeds You — fit and square-edge measurement`);
 console.log(`  rendered board: ${boardHtml.length} bytes · compiled CSS: ${css.length} bytes from ${candidateCount} candidates`);
@@ -578,6 +621,13 @@ for (const width of WIDTHS) {
   } else {
     console.log(`          card radius ${reading.cardRadius}`);
   }
+}
+
+// Accessibility (axe-core) at the phone and at a laptop, on the same page the fit was read from.
+for (const width of AXE_WIDTHS) {
+  await page.setViewportSize({ height: 900, width });
+  console.log(`  ${String(width).padStart(4)}px  accessibility`);
+  await auditAccessibility(page, { label: `${width}px`, fail });
 }
 
 await browser.close();

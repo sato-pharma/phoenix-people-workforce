@@ -6,13 +6,16 @@ import { AdminCallout } from "@/components/admin/admin-design-system";
 import { compactEgp, egp } from "@/components/outstation/expense-shared/formatters";
 import {
   importGoogleLibrary,
-  loadGoogleMaps,
   type GoogleInfoWindowHandle,
   type GoogleLatLngBoundsHandle,
   type GoogleMapHandle,
   type GoogleMapsApi,
   type GoogleMarkerHandle,
+  type MapHexLayerHandle,
 } from "@/lib/google-maps/browser";
+import { loadH3Cells, type H3Cells } from "@/lib/maps/h3-cells";
+import { loadOpenMap } from "@/lib/maps/open-map";
+import { binExpensePoints, EXPENSE_HEX_RESOLUTION, expenseHexAsPoint } from "@/lib/outstation/expense-hexagons";
 
 export type ExpenseBubbleInput = {
   id: string | number;
@@ -30,6 +33,18 @@ export type ExpenseBubbleInput = {
 };
 
 type BubbleMode = "all" | "approved" | "pending";
+
+/**
+ * Dots (one per destination) or hexagons (owner, 15 Dec 2026: "spend as hexagons instead of dots, so dense
+ * cities stop hiding their totals under overlapping pins"). Dots stay the default: nothing changes, and the
+ * hexagon library is never downloaded, until someone presses Hexagons.
+ */
+type MapView = "dots" | "hexagons";
+
+const VIEW_OPTIONS: ReadonlyArray<{ value: MapView; label: string }> = [
+  { value: "dots", label: "Dots" },
+  { value: "hexagons", label: "Hexagons" },
+];
 
 const MODE_OPTIONS: ReadonlyArray<{ value: BubbleMode; label: string }> = [
   { value: "all", label: "All" },
@@ -96,7 +111,6 @@ function infoContent(point: ExpenseBubbleInput, mode: BubbleMode): string {
 
 export function ExpenseHeatmapLayer({
   points,
-  browserKey,
   height = 520,
   unmappedCount = 0,
   unmappedAmount = 0,
@@ -104,7 +118,6 @@ export function ExpenseHeatmapLayer({
   subtitle = "Each dot is a destination — colour shows total spend (light = low, dark = high).",
 }: {
   points: ExpenseBubbleInput[];
-  browserKey: string;
   height?: number;
   unmappedCount?: number;
   unmappedAmount?: number;
@@ -115,11 +128,17 @@ export function ExpenseHeatmapLayer({
   const mapInstanceRef = useRef<GoogleMapHandle | null>(null);
   const markersRef = useRef<GoogleMarkerHandle[]>([]);
   const infoWindowRef = useRef<GoogleInfoWindowHandle | null>(null);
+  const hexLayerRef = useRef<MapHexLayerHandle | null>(null);
 
   const [googleMaps, setGoogleMaps] = useState<GoogleMapsApi | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [mode, setMode] = useState<BubbleMode>("all");
+  const [view, setView] = useState<MapView>("dots");
+  const [h3, setH3] = useState<H3Cells | null>(null);
+  const [h3Error, setH3Error] = useState<string | null>(null);
+  // With the library unreadable the dots are drawn instead, and the screen says why.
+  const drawHexagons = view === "hexagons" && h3Error === null;
 
   // Show only the approval-split toggle if at least one bubble carries the split data
   // (otherwise the toggle would be meaningless for the rows on the map).
@@ -153,11 +172,41 @@ export function ExpenseHeatmapLayer({
     [displayPoints, mode],
   );
 
-  // Load Google Maps once.
+  // Every destination summed into the hexagon it falls in — spend, trips, and approved and pending apart.
+  const hexPoints = useMemo(() => {
+    if (!h3) return [];
+    return binExpensePoints(points, (lat, lng) => h3.cellOf(lat, lng, EXPENSE_HEX_RESOLUTION))
+      .map((bin) => expenseHexAsPoint(bin) as ExpenseBubbleInput & { id: string })
+      .filter((point) => weightFor(point) > 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [h3, points, mode]);
+
+  const maxHexWeight = useMemo(
+    () => hexPoints.reduce((peak, point) => Math.max(peak, weightFor(point)), 0) || 1,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hexPoints, mode],
+  );
+
+  // The hexagon library (~700 KB) is fetched the first time Hexagons is pressed, never before.
   useEffect(() => {
-    if (!browserKey) return;
+    if (view !== "hexagons" || h3 || h3Error) return;
     let cancelled = false;
-    void loadGoogleMaps(browserKey)
+    void loadH3Cells()
+      .then((cells) => {
+        if (!cancelled) setH3(cells);
+      })
+      .catch(() => {
+        if (!cancelled) setH3Error("The hexagons could not be loaded, so each destination is shown as a dot instead.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [h3, h3Error, view]);
+
+  // Load the map engine once.
+  useEffect(() => {
+    let cancelled = false;
+    void loadOpenMap()
       .then((maps) => {
         if (cancelled) return;
         setError(null);
@@ -167,28 +216,12 @@ export function ExpenseHeatmapLayer({
       .catch((cause) => {
         if (cancelled) return;
         setReady(false);
-        setError(cause instanceof Error ? cause.message : "Google Maps could not be loaded.");
+        setError(cause instanceof Error ? cause.message : "The map could not be loaded.");
       });
     return () => {
       cancelled = true;
     };
-  }, [browserKey]);
-
-  // A late Maps auth failure (key not authorized for this domain) → honest message.
-  useEffect(() => {
-    if (!browserKey) return;
-    const previous = window.gm_authFailure;
-    window.gm_authFailure = () => {
-      previous?.();
-      setReady(false);
-      setError(
-        "Google Maps is not authorized for this domain. Check the API key's allowed referrers — the map renders on the production domain.",
-      );
-    };
-    return () => {
-      window.gm_authFailure = previous;
-    };
-  }, [browserKey]);
+  }, []);
 
   // Build / refresh the bubbles whenever the point set changes.
   useEffect(() => {
@@ -232,6 +265,33 @@ export function ExpenseHeatmapLayer({
 
       markersRef.current.forEach((marker) => marker.setMap?.(null));
       markersRef.current = [];
+
+      if (drawHexagons) {
+        // Wait for the library; the dots are already gone, so a dense city is never drawn twice.
+        if (!h3 || !googleMaps.HexLayer) return;
+        const hexBounds = new latLngBoundsCtor();
+        const shapes = hexPoints.map((point) => {
+          const boundary = h3.boundaryOf(point.id);
+          for (const [lng, lat] of boundary) hexBounds.extend({ lat, lng });
+          return {
+            boundary,
+            fill: colorFor(weightFor(point) / maxHexWeight, mode),
+            fillOpacity: 0.78,
+            html: infoContent(point, mode),
+            id: point.id,
+            stroke: "#FFFFFF",
+          };
+        });
+        if (hexLayerRef.current) {
+          hexLayerRef.current.setData(shapes);
+          hexLayerRef.current.setMap(map);
+        } else {
+          hexLayerRef.current = new googleMaps.HexLayer({ hexagons: shapes, map });
+        }
+        if (shapes.length > 0) map.fitBounds(hexBounds);
+        return;
+      }
+      hexLayerRef.current?.setMap(null);
 
       const bounds = new latLngBoundsCtor();
       // Largest bubbles first so smaller ones stay clickable on top.
@@ -280,13 +340,14 @@ export function ExpenseHeatmapLayer({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [displayPoints, googleMaps, ready, maxWeight, mode]);
+  }, [displayPoints, googleMaps, ready, maxWeight, mode, drawHexagons, h3, hexPoints, maxHexWeight]);
 
   // Cleanup on unmount.
   useEffect(() => {
     return () => {
       markersRef.current.forEach((marker) => marker.setMap?.(null));
       markersRef.current = [];
+      hexLayerRef.current?.setMap(null);
     };
   }, []);
 
@@ -312,6 +373,21 @@ export function ExpenseHeatmapLayer({
             <p className="mt-1 text-sm text-phx-line-strong">{subtitle}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
+            <div aria-label="Draw spend as" className="flex overflow-hidden border border-white/15 bg-white/[0.06]" role="group">
+              {VIEW_OPTIONS.map((option) => (
+                <button
+                  aria-pressed={view === option.value}
+                  key={option.value}
+                  className={`px-3 py-1 text-phx-sm font-bold uppercase tracking-[0.14em] transition-colors ${
+                    view === option.value ? "bg-phx-accent text-white" : "text-phx-line-strong hover:text-white"
+                  }`}
+                  onClick={() => setView(option.value)}
+                  type="button"
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
             {supportsApprovalSplit ? (
               <div className="flex overflow-hidden rounded-full border border-white/15 bg-white/[0.06]">
                 {MODE_OPTIONS.map((option) => (
@@ -347,20 +423,13 @@ export function ExpenseHeatmapLayer({
           ref={mapRef}
           style={{ height }}
         >
-          {!browserKey ? (
+          {error ? (
             <div>
               <p className="text-sm font-black text-phx-ink">Map unavailable</p>
-              <p className="mt-2 max-w-xl text-sm leading-6 text-phx-ink-soft">
-                NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY is missing from the environment.
-              </p>
-            </div>
-          ) : error ? (
-            <div>
-              <p className="text-sm font-black text-phx-ink">Google Maps unavailable</p>
               <p className="mt-2 max-w-xl text-sm leading-6 text-phx-ink-soft">{error}</p>
             </div>
           ) : !ready ? (
-            <p className="text-sm font-semibold text-phx-ink-soft">Loading Google Maps…</p>
+            <p className="text-sm font-semibold text-phx-ink-soft">Loading the map…</p>
           ) : !hasPoints ? (
             <p className="text-sm font-semibold text-phx-ink-soft">
               {mode === "approved"
@@ -371,6 +440,20 @@ export function ExpenseHeatmapLayer({
             </p>
           ) : null}
         </div>
+
+        {view === "hexagons" ? (
+          h3Error ? (
+            <AdminCallout tone="warning">
+              <span>{h3Error}</span>
+            </AdminCallout>
+          ) : (
+            <p className="text-sm text-phx-ink-soft">
+              Each hexagon sums every destination inside it (about 250 km²), so a busy city shows its whole
+              spend in one place. Tap a hexagon for its total, trips, and approved and pending apart.
+              {!h3 ? " Loading the hexagons…" : ""}
+            </p>
+          )
+        ) : null}
 
         {unmappedCount > 0 ? (
           <AdminCallout tone="warning">

@@ -86,11 +86,16 @@ export function runHrbpTerritoryManagementAccessTests() {
     "workforce_insight left the unassigned list — if a seat holds it now, that seat holds the map " +
       "and needs its /hr row and the company-wide branch back (sections 5 and 7)",
   );
+  // The owner gave the map to the Talent Acquisition seat on 2026-12-17 ("add it to the talent
+  // acquisition", then "Both": the hiring map on her page AND the full screen in her menu). It
+  // arrives as read through workforce_context; every other HR seat still holds none.
   for (const seat of Object.keys(HR_ROLE_BUNDLES) as HrBundleName[]) {
-    assert.equal(
+    assert.deepEqual(
       hrBundleGrants(seat).territory,
-      undefined,
-      `${seat} holds territory — no live HR seat was given the map`,
+      seat === ("HR Resourcing" as HrBundleName) ? ["read"] : undefined,
+      seat === ("HR Resourcing" as HrBundleName)
+        ? "the Talent Acquisition seat reads the map (owner, 2026-12-17) — read, never the pin editor"
+        : `${seat} holds territory — only the Talent Acquisition seat was given the map`,
     );
   }
 
@@ -133,8 +138,9 @@ export function runHrbpTerritoryManagementAccessTests() {
   // ahead of the sales scope, so the next non-sales seat given the map sees it whole.
   const service = readFileSync("src/lib/territory-management/service.ts", "utf8");
   assert.ok(
-    service.includes("TERRITORY_COMPANY_WIDE_NON_SALES_ROLES = new Set<PhoenixRole>([])"),
-    "the company-wide set must be empty since 2026-10-08 — the retired seat was its only member",
+    service.includes('TERRITORY_COMPANY_WIDE_NON_SALES_ROLES = new Set<PhoenixRole>(["HR Resourcing"])'),
+    "the company-wide set holds the Talent Acquisition seat alone (owner, 2026-12-17) — she hires " +
+      "for every area, so she sees the whole map",
   );
   const branch = service.indexOf("TERRITORY_COMPANY_WIDE_NON_SALES_ROLES.has(access.role)");
   const salesScopeCall = service.indexOf("const salesScope = await resolveSalesAccessScope(access);");
@@ -149,6 +155,7 @@ export function runHrbpTerritoryManagementAccessTests() {
     "app/employee-portals/territory-management/page.tsx",
     "app/api/territory-management/filters/route.ts",
     "app/api/territory-management/map/route.ts",
+    "app/api/territory-management/hexagons/route.ts",
     "app/api/territory-management/scope/route.ts",
     "app/api/territory-management/search/route.ts",
   ]) {
@@ -165,6 +172,7 @@ export function runHrbpTerritoryManagementAccessTests() {
   for (const pattern of [
     "/api/territory-management/filters",
     "/api/territory-management/map",
+    "/api/territory-management/hexagons",
     "/api/territory-management/scope",
     "/api/territory-management/search",
   ]) {
@@ -190,11 +198,11 @@ export function runHrbpTerritoryManagementAccessTests() {
     "the portal registry's copy must track the page's gate, or the drift check fails in CI",
   );
 
-  // 7. The HR rail no longer carries the row — no live HR seat holds the map.
-  assert.equal(
-    hrRow("/hr/sales/territory-management"),
-    null,
-    "the /hr Territory Management row was the HR Business Partner's alone and left with her seat",
+  // 7. The HR rail carries the row again, for the Talent Acquisition seat alone (2026-12-17).
+  assert.deepEqual(
+    hrRow("/hr/sales/territory-management")?.roles,
+    ["HR Resourcing"],
+    "the /hr Territory Management row is the Talent Acquisition seat's alone",
   );
 
   // The admin twin's card keeps its own role list; only its key moved in 2026-09.
@@ -203,8 +211,9 @@ export function runHrbpTerritoryManagementAccessTests() {
   assert.deepEqual(card?.permissions, [{ resource: "territory" }]);
   assert.deepEqual(
     card?.roles,
-    ["CEO", "SFE Manager", "Super Admin"],
-    "the three admin-shell roles — the portal roles reach the module through their twin. The HR " +
-      "Business Partner was named beside them from 2026-09-07 until her seat was retired",
+    ["CEO", "SFE Manager", "Super Admin", "HR Resourcing"],
+    "the three admin-shell roles and the Talent Acquisition seat (2026-12-17) — the portal roles reach " +
+      "the module through their twin. The HR Business Partner was named here from 2026-09-07 until her " +
+      "seat was retired",
   );
 }

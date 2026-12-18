@@ -86,6 +86,7 @@ import {
   readNoTicketFare,
   resolveNoTicketFare,
 } from "@/lib/outstation/train-fare";
+import { priceMedicalRepNoTicketFare } from "@/lib/outstation/medical-rep-no-ticket";
 import { classifyOutstationExpenseEligibility } from "@/lib/outstation/classification";
 import {
   ADMIN_ADDED_STOP_PHOTO_PATH,
@@ -279,6 +280,8 @@ import {
   googleGeocodeAddress,
   googleReverseGeocode,
 } from "@/lib/google-maps/server";
+import { openRouteServiceDrive } from "@/lib/routing/openrouteservice";
+import { backupRouteReason } from "@/lib/outstation/backup-route-reason";
 import { selectStrandedAcceptedClaims } from "@/lib/outstation/stranded-release";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -1527,6 +1530,22 @@ async function validateCapturedLocation(
     }
   }
 
+  // The free backup (owner, 14 Dec 2026): only when Google AND the stored route gave no distance.
+  // Its figure never prices or refuses the claim alone — see backup-route-reason.ts.
+  let backupDistanceKm: number | null = null;
+  if (distanceKm == null) {
+    const backup = await openRouteServiceDrive(
+      { lat: residence.residenceLatitude, lng: residence.residenceLongitude },
+      { lat: params.capturedLatitude, lng: params.capturedLongitude },
+    );
+    if (backup) {
+      backupDistanceKm = Number((backup.distanceMeters / 1000).toFixed(2));
+      distanceKm = backupDistanceKm;
+      durationMinutes = durationMinutes ?? minutesFromSeconds(backup.durationSeconds);
+      polyline = polyline ?? backup.polyline;
+    }
+  }
+
   const distanceEligibility = classifyOutstationExpenseEligibility({
     actualDistanceKm: distanceKm,
     policy: {
@@ -1546,6 +1565,12 @@ async function validateCapturedLocation(
     // tolerance / missing / invalid / manual-exception — accept but flag for review.
     eligibilityStatus = "needs_review";
     eligibilityReason = distanceReason;
+  }
+  if (backupDistanceKm != null) {
+    // A backup distance is evidence for a person, never a verdict: not eligible, under the minimum
+    // or over it, the claim waits for a decision with the figure and its source in words.
+    eligibilityStatus = "needs_review";
+    eligibilityReason = backupRouteReason({ distanceKm: backupDistanceKm, minimumDistanceKm: policy.minimumDistanceKm });
   }
 
   const reverse = await googleReverseGeocode({
@@ -1611,7 +1636,7 @@ async function validateCapturedLocation(
     residenceLongitude: residence.residenceLongitude,
     routeAlternatives,
     routePolyline: polyline,
-    routeProvider: "google_maps",
+    routeProvider: backupDistanceKm != null ? "openrouteservice" : "google_maps",
     routeError,
     selectedRouteIndex,
     selectedRouteReason,
@@ -3753,6 +3778,22 @@ export async function listMedicalRepExpenseRequests(access: AccessContext) {
   );
 }
 
+/** The rep's own home, as the fixed train fare needs it; null when it has no position on file. */
+function medicalRepHomePoint(residence: EmployeeResidenceLocation | null) {
+  return residence?.residenceLatitude == null || residence.residenceLongitude == null
+    ? null
+    : { latitude: Number(residence.residenceLatitude), longitude: Number(residence.residenceLongitude) };
+}
+
+/** The fixed fare of a rep's "No ticket" trip, for his form to show. Stores nothing. */
+export async function quoteMedicalRepNoTicketFare(
+  access: AccessContext,
+  placeId: string | null | undefined,
+): Promise<OutstationNoTicketFare> {
+  const identity = await getMedicalRepExpenseIdentity(access);
+  return priceMedicalRepNoTicketFare({ home: medicalRepHomePoint(identity.residence), placeId });
+}
+
 export async function submitMedicalRepSimpleExpenseRequest(
   access: AccessContext,
   input: MedicalRepSimpleExpenseInput,
@@ -3771,12 +3812,24 @@ export async function submitMedicalRepSimpleExpenseRequest(
     status: "draft",
   });
 
+  // No ticket (owner, 2026-12-15): the fixed train fare a district manager's No-ticket trip is paid,
+  // worked out here from the rep's home and the place he chose. Refused with its reason when it cannot be.
+  const noTicketFare = normalized.noTicket
+    ? await priceMedicalRepNoTicketFare({
+        home: medicalRepHomePoint(identity.residence),
+        placeId: normalized.toPlaceId,
+      })
+    : null;
+  const goTicketAmount = noTicketFare ? noTicketFare.oneWayFare : normalized.goTicketAmount;
+  const returnTicketAmount = noTicketFare ? noTicketFare.oneWayFare : normalized.returnTicketAmount;
+  const ticketAmount = noTicketFare ? roundMoney(noTicketFare.totalFare) : normalized.ticketAmount;
+
   // The same-ticket guard, as on the main submit (duplicate-ticket-guard.ts): before any file is stored.
   await assertNoDuplicateTicket({
     employeeHrId: identity.employeeHrId,
-    goTicketAmount: normalized.goTicketAmount,
+    goTicketAmount,
     receipts: normalized.attachments.map((attachment) => ({ name: attachment.fileName, size: attachment.size })),
-    returnTicketAmount: normalized.returnTicketAmount,
+    returnTicketAmount,
     tripEndDate: normalized.tripEndDate,
     tripStartDate: normalized.tripStartDate,
   });
@@ -3826,7 +3879,7 @@ export async function submitMedicalRepSimpleExpenseRequest(
         captured_latitude: capturedLatitude,
         captured_location_source: "medical_rep_manual",
         captured_longitude: capturedLongitude,
-        claimed_total_amount: normalized.ticketAmount,
+        claimed_total_amount: ticketAmount,
         distance_from_residence_km: null,
         distance_km: null,
         duration_minutes: null,
@@ -3849,12 +3902,13 @@ export async function submitMedicalRepSimpleExpenseRequest(
         // If medical reps are ever given a capture step, this becomes nextEvidenceGateStatus()
         // like the wizard path — it must not stay 'grandfathered' once a photo is obtainable.
         evidence_gate_status: "grandfathered",
-        expected_total_amount: normalized.ticketAmount,
+        expected_total_amount: ticketAmount,
         expense_type: "traveling",
         fuel_amount: 0,
-        go_ticket_amount: normalized.goTicketAmount,
+        go_ticket_amount: goTicketAmount,
         line: identity.employeeLine,
         minimum_required_distance_km: 0,
+        no_ticket_fare: noTicketFare,
         notes: normalized.notes,
         offline_captured: false,
         overnight_days: overnightDays,
@@ -3863,12 +3917,12 @@ export async function submitMedicalRepSimpleExpenseRequest(
         residence_city: residence?.residenceCity ?? null,
         residence_latitude: residence?.residenceLatitude ?? null,
         residence_longitude: residence?.residenceLongitude ?? null,
-        return_ticket_amount: normalized.returnTicketAmount,
+        return_ticket_amount: returnTicketAmount,
         route_polyline: null,
         same_day_trip: sameDayTrip,
         status: "submitted",
         submitted_at: now,
-        ticket_amount: normalized.ticketAmount,
+        ticket_amount: ticketAmount,
         ticket_attachment_metadata: uploadedAttachments,
         ticket_attachment_paths: attachmentPaths,
         ...workloadPayload,
@@ -3882,7 +3936,7 @@ export async function submitMedicalRepSimpleExpenseRequest(
         to_city: null,
         to_label: normalized.toLocation,
         to_place_id: normalized.toPlaceId,
-        transportation_type: "other",
+        transportation_type: noTicketFare ? "no_ticket" : "other",
         trip_end_date: normalized.tripEndDate,
         trip_start_date: normalized.tripStartDate,
         updated_at: now,

@@ -81,6 +81,18 @@ measured against a round robin (29.3 / 40.6 s) and a weight-balanced split (39.3
 `NODE_COMPILE_CACHE` was measured and made it worse; dropping the strip-types loader per probe is
 worth ~50 ms and is not the lever.
 
+**The same cure for a test that starts one hook many times** (15 Dec 2026). `tests/secret-scan-push-guard.test.ts`
+started `bash-guard.mjs` 131 times, 4.7 s of its 6.5 s on the spare laptop (12.7 s in all on CI).
+`tests/support/bash-guard-driver.mjs` runs the real guard file from the top for every case in one process: 3.0 s on
+the same laptop. An empty answer means "allowed", so a guard that ends without its own `process.exit()` is an error
+and never an answer, and section 5b of the test starts the hook for real six times and holds both to the same answer.
+
+**`tests/support/shared-bash-guard.ts` is the parent half, for any test that drives the guard** (`sharedBashGuard`, and
+`startBashGuard` for the real starts every such test keeps). `tests/local-typecheck-guard.test.ts` went from 3.0 s to
+0.4 s on the spare laptop. `tests/merge-cooldown-guard.test.ts` went from 8.0 s to 0.5 s, and 6 s of that was not
+starts: C10 waits 1.5 s before it asks GitHub again, in four cases. `skipPauses` fires that wait at once and reports
+it, so the test still fails if the guard stops waiting. Time a slow test before choosing the cure.
+
 ### Adding a Test
 
 1. Create `tests/your-feature.test.ts`
@@ -214,6 +226,48 @@ Specs named `*.data-bearing.spec.ts` only run when these environment variables a
 
 These test against real data and require valid credentials.
 
+## AI evals (promptfoo, on demand — never in CI)
+
+`evals/` holds a [promptfoo](https://www.promptfoo.dev) suite that asks: are the answers of **Phoenix
+Support's assistant** (`src/lib/support-bot/assistant.ts`) and of **CV screening** (`extractCvFieldsFromBytes`,
+`src/lib/recruitment/cv-extraction.ts`) as good as they were? Run it after changing a prompt, a model, the
+guide pages or the CV schema, and compare.
+
+```bash
+node scripts/ai-evals.mjs                          # every case (19), through promptfoo 0.128.0
+node scripts/ai-evals.mjs --filter-pattern cv-     # vetted promptfoo flags pass through (-o results.json, --repeat 3, …)
+node scripts/ai-evals.mjs -- --any-promptfoo-flag  # any other promptfoo flag goes after a bare --
+node scripts/ai-evals.mjs --case cv-ar-accountant  # one case without promptfoo: the answer and each check
+node scripts/ai-evals.mjs --list                   # the case ids
+```
+
+- **It needs an AI key**: `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`, from the environment or `.env.local`.
+  Every case asks a real model, so every run costs a few cents; nothing is cached (`--no-cache`).
+- **It is not in CI and not in the required checks** — no workflow runs it, and
+  `tests/ai-evals-suite.test.ts` fails if one ever names it. promptfoo is not a dependency either: the script
+  fetches it at one exact version (`PROMPTFOO_VERSION` in `scripts/ai-evals.mjs`).
+- **Through the one AI door.** The only provider is `evals/providers/phoenix-door.mjs`, which calls the app's
+  own code: the desk's request (`supportAssistantRequest`) sent by `createOpenAiResponseText` and read back by
+  `parseSupportAssistantAnswer`, and the real CV read on a `.docx` made from the case (`forceModel: true`, so a
+  model really reads it). Never a promptfoo `openai:`/`anthropic:` provider and never a model-graded check —
+  every grader is a plain function in `evals/graders.mjs`.
+- **It writes nothing.** The script hands the eval the AI keys and nothing that reaches the database, a mailer,
+  Telegram or Langfuse, and sets `PHOENIX_TEST_SUITE=1` and `NODE_ENV=test` so the AI telemetry and the error
+  log stay silent; the provider refuses to run otherwise. The support bot's two database steps (the daily AI
+  ceiling and the AI-use row) are left out on purpose.
+- **Made-up fixtures only** (`evals/cases/`): invented names, `example.com` e-mails, no phone numbers, no
+  national IDs, links on a made-up host. The guide mode is handed every rep page as written in the code (the
+  owner's own edits live in the database and are not read).
+- Adding a case: append it to `evals/cases/support-bot.mjs` or `evals/cases/cv-screening.mjs` with at least
+  two checks; `tests/ai-evals-suite.test.ts` (in the ordinary suite, no AI) checks the shape.
+
+## Dead code, accessibility and page speed (Knip, axe-core, Lighthouse)
+
+Knip lists code nothing uses (`pnpm run report:dead-code`, a report that never gates). axe-core runs inside
+the four fit harnesses, and in the browser pane as `window.__axe()`. Lighthouse reads production's page
+speed once a day inside the synthetic journeys, numbers only. The full account is in
+[dev-quality-tools.md](dev-quality-tools.md).
+
 ## Test Categories
 
 | Category | Examples |
@@ -246,7 +300,7 @@ rather than gates.
 |---|---|---|
 | `validate` | ci.yml | The production **build** and the Playwright **login smoke test**, on `main` and a dispatch. 🔴 **A pull request never builds** (owner, 2026-11-05: "Yes, skip the PR build" — CI is one self-hosted machine and Railway builds every merge, keeping the old version serving if that build fails): on a PR the job is one step that says so and concludes success. 🔴 **It is NOT a job called `test` and must not become one** — that is a retired check name, and a job protection does not require reads exactly like one that gates (#3950). Since 2026-10-19 it no longer carries the structural checks or the suite: they moved to `static` and `unit` so they run beside the build, not in front of it. |
 | `static` | ci.yml | Structural checks (routes, migrations, sql-backups, deductions contract, stale-domains), `pnpm audit`, ESLint, `next typegen`, the type gate and the tree-reuse dry run — in parallel with `validate` and `unit`. Not a required name: `checks` gates on it. |
-| `unit` | ci.yml | The **unit/integration suite**, as a matrix of two parallel jobs of two shards each (three until 2026-10-23), on every event. Each leg writes a coverage record. 🔴 **So a NEW pinned test belongs in this suite; which job runs it is ci.yml's business, not yours.** Not a required name: `checks` gates on it. |
+| `unit` | ci.yml | The **unit/integration suite**, as a matrix of four parallel jobs of two shards each (two until 2026-12-15, when the public repository's minutes stopped being a cost), on every event. Each leg writes a coverage record. 🔴 **So a NEW pinned test belongs in this suite; which job runs it is ci.yml's business, not yours.** Not a required name: `checks` gates on it. |
 | `checks` | ci.yml | **The gate over `static` and `unit`** — green only when both are literally `success` AND the `unit-coverage-N` records (one per part) add up to every test the runner declares (`scripts/ci-unit-coverage.mjs`). It runs even when a job it needs failed, so a red leg is reported rather than hidden behind a skipped gate. 🔴 **`lint`, `typecheck` and `test` were separate jobs until 2026-09-27 (#4527)** and those three names **no longer exist as check names**, so a gate waiting for them waits forever. 🔴 **The typecheck is TypeScript 7 since 2026-10-06** — the `typescript-native` alias in package.json, which pnpm links `.bin/tsc` to. Nothing names the version, so `--checkers 1` is passed as the tell that the alias survives: TypeScript 5 refuses the flag. `docs/ci-self-hosted-runner.md`, "The typecheck moved to TypeScript 7". |
 **Not required, and not on a pull request either — corrected 2026-09-30.** The two rows below used to
 sit in the table above as required checks. Both were demoted on 2026-09-29 and taken off
@@ -556,7 +610,7 @@ walk, so judge a new gate by reading it.
 
 ### Before every push: the PR's own CI is the verdict; there is no pre-push suite run (owner, 2026-10-19)
 
-🔴 **THE CI BOX IS RETIRED, AND WITH IT THE PRE-PUSH SUITE RUN (owner, 2026-10-19: _"retire the hetzner box and do not use it fucken again because it is the source of slowness"_).** `node scripts/remote-check.mjs` now asks GitHub: it needs the commit on origin, reads that commit's PR run by sha (or starts one with `--dispatch`) and grades each stage from the jobs' own steps. GitHub can only run a commit origin already holds, so the 2026-10-12 step *"a push that ADDS a test file runs `remote-check test` first"* cannot exist any more. What stands in its place: `node scripts/check-contracts.mjs` (~8s, local) finds the repo-wide gates a new test file trips — 4 of the 25 red PR runs on 12 Oct were the comment-strip ratchet — and the PR's three parallel `unit` jobs run the suite. The push guard still says the note back for a push that adds a test file, naming `check-contracts`, and never refuses over the suite. 🔴 **AND SINCE 2026-10-23 IT SAYS A SHORT `check-contracts` LINE BEFORE EVERY PUSH, NOT ONLY A TEST-FILE ONE** — asked whether to widen it, the owner chose _"warn on every push"_. One line, naming `node scripts/check-contracts.mjs` and what it costs (about 8 seconds), never a refusal, and **satisfiable rather than noise**: a clean full run of that script records a per-commit pass under `<git-common-dir>/phx-check-contracts/<sha>.json` (`scripts/lib/check-contracts-record.mjs`, the one module the writer and the hook's reader share), and the next push of that exact commit says nothing. The record is honest by construction — written only for a CLEAN working tree, because the gates read the tree and not the commit, and only when no tool gate was SKIPPED, because a partial run has not seen every gate — and **every other outcome CLEARS whatever that commit held**, so a stale pass can never silence the line. `PHX_PUSH_CHECK_OFF=1` (or `$env:PHX_PUSH_CHECK_OFF=1;`) stands it down for one push, and the short line never repeats a command the test-file note already named. **Everything below this paragraph is the box-era account, kept for its evidence: where it says "the box", read "retired".**
+🔴 **THE CI BOX IS RETIRED, AND WITH IT THE PRE-PUSH SUITE RUN (owner, 2026-10-19: _"retire the hetzner box and do not use it fucken again because it is the source of slowness"_).** `node scripts/remote-check.mjs` now asks GitHub: it needs the commit on origin, reads that commit's PR run by sha (or starts one with `--dispatch`; or, with `--pr <number>`, reads that PR's own run for its head commit from any folder, for a PR whose worktree is already gone, 15 Dec 2026) and grades each stage from the jobs' own steps. GitHub can only run a commit origin already holds, so the 2026-10-12 step *"a push that ADDS a test file runs `remote-check test` first"* cannot exist any more. What stands in its place: `node scripts/check-contracts.mjs` (~8s, local) finds the repo-wide gates a new test file trips — 4 of the 25 red PR runs on 12 Oct were the comment-strip ratchet — and the PR's three parallel `unit` jobs run the suite. The push guard still says the note back for a push that adds a test file, naming `check-contracts`, and never refuses over the suite. 🔴 **AND SINCE 2026-10-23 IT SAYS A SHORT `check-contracts` LINE BEFORE EVERY PUSH, NOT ONLY A TEST-FILE ONE** — asked whether to widen it, the owner chose _"warn on every push"_. One line, naming `node scripts/check-contracts.mjs` and what it costs (about 8 seconds), never a refusal, and **satisfiable rather than noise**: a clean full run of that script records a per-commit pass under `<git-common-dir>/phx-check-contracts/<sha>.json` (`scripts/lib/check-contracts-record.mjs`, the one module the writer and the hook's reader share), and the next push of that exact commit says nothing. The record is honest by construction — written only for a CLEAN working tree, because the gates read the tree and not the commit, and only when no tool gate was SKIPPED, because a partial run has not seen every gate — and **every other outcome CLEARS whatever that commit held**, so a stale pass can never silence the line. `PHX_PUSH_CHECK_OFF=1` (or `$env:PHX_PUSH_CHECK_OFF=1;`) stands it down for one push, and the short line never repeats a command the test-file note already named. **Everything below this paragraph is the box-era account, kept for its evidence: where it says "the box", read "retired".**
 
 🔴 **ONE STEP CAME BACK, FOR ONE KIND OF PUSH (owner, 2026-10-12: _"make remote-check test mandatory
 before a push that adds a test file"_).** A push whose commits add a `tests/**.test.ts(x)` file runs

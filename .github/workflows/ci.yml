@@ -48,7 +48,7 @@ name: CI
 #   validate  the production Build and the Playwright login smoke against it — on main and a dispatch
 #             only; on a pull request it is one step that says why (owner, 2026-11-05)
 #   static    the check:* contracts, the dependency audit, ESLint, the type gate, the tree-reuse dry run
-#   unit      the unit suite as 2 parallel jobs of 2 shards, every test in exactly one shard
+#   unit      the unit suite as 4 parallel jobs of 2 shards, every test in exactly one shard
 #   checks    the gate for static + unit: green only when both are literally `success` AND the parts'
 #             coverage records add up to every test the runner declares (scripts/ci-unit-coverage.mjs)
 #
@@ -210,7 +210,10 @@ jobs:
   # the build alone and not the build behind forty seconds of checks.
   validate:
     runs-on: ${{ vars.CI_RUNNER_LABEL || 'ubuntu-latest' }}
-    timeout-minutes: 20
+    # 30, not 20, since 18 Dec 2026: the Build's own 23-minute budget (two 10-minute attempts and the
+    # swap) has to fit under it with the set-up before and the login smoke after, so a hung build ends
+    # as a FAILED step and never as a cancelled job. A normal run still takes 5 to 7.5 minutes.
+    timeout-minutes: 30
     # The staging service key (login smoke) and the Telegram pair (the red-main alert) live only in the main-only
     # environment since 19 Nov 2026 (credentials audit, the owner's "fix those"), so a branch's run can read neither.
     # No environment on a pull request or a dispatch from another branch: those runs never sign in or alert.
@@ -407,14 +410,41 @@ jobs:
       # ~2.5 GB swapped, so the step first adds 6 GB of swap as the safety net for that half.
       # Railway's Dockerfile keeps the one-process `pnpm run build` — its builder is not this runner,
       # and the standalone assembly and login smoke below prove the split output serves.
+      #
+      # 🔴 A HUNG BUILD STOPS AT 10 MINUTES AND TRIES ONCE MORE BY ITSELF (owner, 18 Dec 2026: "make
+      # main's validate build retry itself after 10 minutes"). On 17-18 Dec three of fifteen `main` runs
+      # sat in this step until the job's 20-minute ceiling cancelled them (runs 50033559345, 50213385681,
+      # 50274073858, all GitHub-hosted); the good builds around them took 3.5 to 6.2 minutes and a
+      # manual re-run passed each time. A cancelled step keeps no log, so the hang's cause is not known.
+      # One attempt is BOTH halves under one `timeout 10m`; only a timeout (124) or a kill (137, which is
+      # also the kernel's out-of-memory kill above) earns the second attempt, from a clean `.next`. A
+      # real build error exits at once with its own code, so a broken commit never builds twice. A second
+      # hang FAILS the step (red, not cancelled), so the red-main Telegram below still fires.
       - name: Build
         if: github.event_name != 'pull_request'
+        timeout-minutes: 23
         run: |
           sudo fallocate -l 6G /mnt/phx-build-swap && sudo chmod 600 /mnt/phx-build-swap \
             && sudo mkswap /mnt/phx-build-swap >/dev/null && sudo swapon /mnt/phx-build-swap \
             || echo "::warning::extra swap could not be added; building with the runner's own 3 GB"
-          pnpm exec next build --experimental-build-mode compile
-          pnpm exec next build --experimental-build-mode generate
+          build_once() {
+            timeout --kill-after=30s 10m bash -eo pipefail -c '
+              pnpm exec next build --experimental-build-mode compile
+              pnpm exec next build --experimental-build-mode generate
+            '
+          }
+          set +e
+          build_once
+          status=$?
+          set -e
+          if [ "$status" -eq 124 ] || [ "$status" -eq 137 ]; then
+            echo "::warning title=Build retried::the build stopped after 10 minutes (exit $status; a normal build takes 3.5 to 6.2) and is trying once more from a clean .next"
+            pkill -KILL -f 'next build' || true
+            rm -rf .next
+            build_once
+          elif [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
 
       # The ONE thing a PR could not previously answer. #2299 shipped a canvas fix that was correct
       # by inspection — right globs, matching files, green CI — and did nothing, because tracing
@@ -429,8 +459,8 @@ jobs:
       # Dockerfile:113 `COPY /app/public ./public` and Dockerfile:122
       # `COPY /app/.next/static ./.next/static`. Next emits neither into `.next/standalone`, so the
       # server starts and then serves a page with no CSS and no client bundle. playwright.config.ts's
-      # webServer runs `node server.js` from that folder in CI, which is the Dockerfile's own
-      # `CMD ["node", "server.js"]` — so this step is what makes the smoke test exercise the artifact
+      # webServer runs `node server.js` from that folder in CI, the command the Dockerfile's own CMD
+      # ends in — so this step is what makes the smoke test exercise the artifact
       # production actually ships, instead of `next start`, a mode Next warns about and production has
       # never used.
       - name: Assemble the standalone runtime (mirrors the Dockerfile)
@@ -930,8 +960,12 @@ jobs:
         continue-on-error: true
         run: echo "recorded"
 
-  # unit — the unit suite, as TWO jobs of TWO shards each (three from 2026-10-19, two since 2026-10-23).
-  # One runner has two CPUs, so the old single-job run (`test:sharded`, two shards) cost 170-320 s on
+  # unit — the unit suite, as FOUR jobs of TWO shards each (three from 2026-10-19, two from 2026-10-23,
+  # four since 2026-12-15). WHY FOUR: two was a COST decision for a private repository. The repository is
+  # public since 7 Nov 2026, so these minutes are not billed, and the suite had grown to 3,382 tests: on
+  # 15 Dec the two jobs took 204-246 s and set every pull request's wait, while `static` took 122-133 s.
+  # 🔴 If the repository ever goes private again, put this back to [1, 2]: a leg is then billed whole minutes.
+  # The history below is the private-repository reasoning. One runner had two CPUs, so the old single-job run (`test:sharded`, two shards) cost 170-320 s on
   # every event. Three jobs billed ~9.8 minutes a run, because each re-pays ~70 s of setup and rounds up
   # to a whole minute; two bill ~7.4 and, with the slow tests dealt by estimated time
   # (tests/shard-deal.ts) instead of round-robin, the slower job finishes sooner than three did (~190 s
@@ -962,7 +996,7 @@ jobs:
       # not cancel a second red one out of view.
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3, 4]
 
     steps:
       - name: Check out repository

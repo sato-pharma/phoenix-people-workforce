@@ -7,11 +7,11 @@ import { utcTaggedWallClock } from "@/lib/format/cairo-zone";
 import { dayRouteLine } from "@/lib/outstation/day-route-line";
 import {
   importGoogleLibrary,
-  loadGoogleMaps,
   type GoogleMapsApi,
   type GoogleMarkerHandle,
   type GooglePolylineHandle,
 } from "@/lib/google-maps/browser";
+import { loadOpenMap } from "@/lib/maps/open-map";
 
 export type RouteCheckin = {
   address: string | null;
@@ -148,7 +148,7 @@ function formatTime(value: string) {
 /**
  * Plots a rep's GPS check-ins for one day as a numbered route: markers in time order with
  * each stop's check-in time, and the Google driving distance + drive-time between stops
- * (when available). Read-only; reuses the same Google Maps browser loader as the outstation map.
+ * (when available). Read-only; drawn by the same free map engine as the outstation map.
  */
 const NO_MARKERS: RouteMarker[] = [];
 
@@ -178,7 +178,6 @@ export function FieldWorkforceRouteMap({
    */
   tripRoute?: TripRouteLine | null;
 }) {
-  const browserKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY ?? "";
   const mapRef = useRef<HTMLDivElement | null>(null);
   const markersRef = useRef<GoogleMarkerHandle[]>([]);
   const polylinesRef = useRef<GooglePolylineHandle[]>([]);
@@ -203,21 +202,21 @@ export function FieldWorkforceRouteMap({
   const pinCount = points.length + markers.length + (destination ? 1 : 0) + (tripRoute?.encodedPolyline ? 1 : 0);
 
   useEffect(() => {
-    if (!browserKey || pinCount === 0) return;
+    if (pinCount === 0) return;
     let cancelled = false;
-    void loadGoogleMaps(browserKey)
+    void loadOpenMap()
       .then((maps) => {
         if (cancelled) return;
         setGoogleMaps(maps);
         setReady(true);
       })
       .catch(() => {
-        if (!cancelled) setError("Google Maps failed to load. Check the browser key restrictions.");
+        if (!cancelled) setError("The map could not be loaded. Refresh and retry.");
       });
     return () => {
       cancelled = true;
     };
-  }, [browserKey, pinCount]);
+  }, [pinCount]);
 
   useEffect(() => {
     const mapElement = mapRef.current;
@@ -236,7 +235,7 @@ export function FieldWorkforceRouteMap({
         const PolylineCtor = (mapsLibrary?.Polyline as GoogleMapsApi["Polyline"]) ?? googleMaps.Polyline;
         const LatLngBoundsCtor = (coreLibrary?.LatLngBounds as GoogleMapsApi["LatLngBounds"]) ?? googleMaps.LatLngBounds;
         if (!MapCtor) {
-          setError("Google Maps loaded, but the map renderer is unavailable. Refresh and retry.");
+          setError("The map loaded, but it could not be drawn. Refresh and retry.");
           return;
         }
 
@@ -337,7 +336,7 @@ export function FieldWorkforceRouteMap({
         if (bounds && linePath.length + path.length + extraPins.length + tripPath.length > 1) map.fitBounds(bounds, 64);
         setError(null);
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "Google Maps could not render the route.");
+        setError(cause instanceof Error ? cause.message : "The map could not draw the route.");
       }
     };
 
@@ -349,33 +348,20 @@ export function FieldWorkforceRouteMap({
 
   if (frame === "bare") {
     // The box alone. Square, like everything on the admin shell; the words around it are the
-    // caller's. `overflow-hidden` is load-bearing: Google Maps draws absolutely-positioned internals
+    // caller's. `overflow-hidden` is load-bearing: a map draws absolutely-positioned internals
     // wider than their box, which pushed a 375px page sideways.
     return (
       <div className="min-w-0 overflow-hidden">
-        {!browserKey ? (
-          <p className="border border-slate-200 bg-slate-50 px-3 py-3 text-xs font-semibold text-slate-500">
-            Route map unavailable: the Google Maps browser key is missing from the environment.
-          </p>
-        ) : pinCount === 0 ? (
+        {pinCount === 0 ? (
           <p className="border border-slate-200 bg-slate-50 px-3 py-3 text-xs font-semibold text-slate-500">{copy.empty}</p>
         ) : (
           <>
             <div className="h-[360px] border border-slate-200 bg-slate-50 sm:h-[420px]" ref={mapRef} />
-            {!ready ? <p className="mt-1 text-xs text-slate-500">Loading Google Maps&hellip;</p> : null}
+            {!ready ? <p className="mt-1 text-xs text-slate-500">Loading the map&hellip;</p> : null}
             {error ? <p className="mt-1 text-xs text-amber-700">{error}</p> : null}
           </>
         )}
       </div>
-    );
-  }
-
-  if (!browserKey) {
-    return (
-      <Card className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <p className="text-sm font-bold text-slate-800">Route map unavailable</p>
-        <p className="mt-1 text-phx-md text-slate-500">NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY is missing from the environment.</p>
-      </Card>
     );
   }
 
@@ -400,7 +386,7 @@ export function FieldWorkforceRouteMap({
       ) : (
         <div className="space-y-3">
           <div className="h-[360px] rounded-md border border-slate-100 bg-slate-50 sm:h-[420px]" ref={mapRef} />
-          {!ready ? <p className="text-phx-md text-slate-500">Loading Google Maps&hellip;</p> : null}
+          {!ready ? <p className="text-phx-md text-slate-500">Loading the map&hellip;</p> : null}
           {error ? <p className="text-phx-md text-amber-700">{error}</p> : null}
           {/*
             This line used to read "once the Maps key is allowed to use the Routes API", which named

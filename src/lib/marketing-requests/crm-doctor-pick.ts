@@ -21,7 +21,9 @@
  */
 
 import { hrIdsMatch } from "@/lib/hr-id";
+import type { CrmDoctorProofSummary } from "@/lib/marketing-requests/crm-doctor-proof";
 import type { OrgSeat } from "@/lib/phoenix-crm/scope";
+import { isSameTypedText } from "@/lib/text/option-search";
 
 /** The roles that choose from every area in the company — none of them holds a team of reps. */
 const CRM_DOCTOR_COMPANY_ROLES: ReadonlySet<string> = new Set([
@@ -112,11 +114,18 @@ export type CrmDoctorOption = {
   name: string;
   speciality: string | null;
   listType: "AM" | "PM";
+  /**
+   * Validated in Phoenix CRM: a rep stood there with a location. The list says it beside every name, and
+   * only a validated doctor has a place to look for pharmacies around (owner, 2026-12-15).
+   */
+  validated: boolean;
   /** The rep whose list holds him; null when the territory is vacant (the previous rep's list). */
   repName: string | null;
   lineName: string | null;
   /** His validated place, copied into the desk-mode form when he is picked; null when he has none. */
   place: CrmCopiedPlace | null;
+  /** His Phoenix CRM validations with a location and a photo; null when he has none and must be captured. */
+  proof: CrmDoctorProofSummary | null;
   /**
    * The validated customers on file that already carry this CRM doctor — one per employee who
    * validated him (live, not merged away). Empty when nobody has validated him yet. The picker marks
@@ -145,14 +154,16 @@ export function doctorOnFileFor(
 }
 
 /**
- * The picker's short mark for a doctor already on file: "already validated" when the employee the
- * save writes for holds him, "on file for <name>" when only someone else does, nothing otherwise.
+ * The picker's short mark for a doctor already on file: "already on file" when the employee the save
+ * writes for holds him, "on file for <name>" when only someone else does, nothing otherwise. It read
+ * "already validated" until 2026-12-15; the list now says Validated about Phoenix CRM, and one line must
+ * not use that word for two things.
  */
 export function doctorOnFileMark(
   doctor: Pick<CrmDoctorOption, "onFile">,
   ownerHrId: string | null | undefined,
 ): string | null {
-  if (doctorOnFileFor(doctor, ownerHrId)) return "already validated";
+  if (doctorOnFileFor(doctor, ownerHrId)) return "already on file";
   const other = doctor.onFile[0];
   if (!other) return null;
   return `on file for ${other.ownerName ?? "another employee"}`;
@@ -309,6 +320,25 @@ export function crmSeatsOfArea(reach: ReadonlyArray<OrgSeat>, chosenSeatId: stri
 }
 
 /**
+ * Every line's territories in the areas this viewer reaches. A pharmacy belongs to its AREA and to every line
+ * that works it (owner, 2026-08-19), so the pharmacies near a doctor are read from all of them; the doctors
+ * themselves never are. A territory with no area shares with nobody.
+ */
+export function crmSeatsSharingAreas(reach: ReadonlyArray<OrgSeat>, everySeat: ReadonlyArray<OrgSeat>): OrgSeat[] {
+  const areas = new Set(reach.filter((seat) => !seat.isOtherPseudoDm).map(crmAreaKeyOf));
+  return everySeat.filter((seat) => !seat.isOtherPseudoDm && areas.has(crmAreaKeyOf(seat)));
+}
+
+/**
+ * The areas whose filed pharmacies come with this reach: those of the territories he covers. A role that only
+ * chooses from every area covers none, so it gains nothing here and keeps what it could already open.
+ */
+export function crmCoveredAreaCodes(reach: ReadonlyArray<OrgSeat>, viewer: { role: string; scope?: string | null }): string[] {
+  if (readsEveryCrmDoctorArea(viewer.role, viewer.scope)) return [];
+  return [...new Set(reach.flatMap((seat) => (seat.isOtherPseudoDm || !seat.areaCode ? [] : [seat.areaCode])))];
+}
+
+/**
  * The doctor field is one type-to-search box: a value from the rep's list OR a name typed over it
  * (owner, 2026-10-26: "choose customer from rep list or free type outside of his list"). A typed name
  * travels through the field's string value behind this prefix, so it can never be mistaken for a CRM id.
@@ -322,6 +352,16 @@ export const TYPED_CRM_DOCTOR_MAX_LENGTH = 160;
 export function typedCrmDoctorValue(name: string): string {
   const clean = name.replace(/\s+/g, " ").trim().slice(0, TYPED_CRM_DOCTOR_MAX_LENGTH);
   return clean ? `${TYPED_CRM_DOCTOR_PREFIX}${clean}` : "";
+}
+
+/**
+ * What the doctor box offers for a typed name: nothing when the area's list already holds that doctor,
+ * however he is spelled, so the only row he can press is the doctor himself and never "not on the list"
+ * (owner, 2026-12-15). A second doctor of the same name is still added through the list's own "Not on
+ * the list — type the name" row.
+ */
+export function typedCrmDoctorOffer(typed: string, listed: ReadonlyArray<{ name: string }>): string {
+  return listed.some((doctor) => isSameTypedText(doctor.name, typed)) ? "" : typedCrmDoctorValue(typed);
 }
 
 /** The typed name inside a field value, or null when the value is a CRM id, the placeholder or the "not on the list" row. */

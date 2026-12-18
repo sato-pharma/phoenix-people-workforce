@@ -40,7 +40,7 @@ import { CRM_CONTACT_ASSIGNMENTS_TABLE } from "@/lib/crm/tables";
 import { classifyVisit } from "@/lib/crm/visit-types";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
-import { canonicalHrIdKey } from "@/lib/hr-id";
+import { canonicalHrIdKey, normalizeHrIdForAccess } from "@/lib/hr-id";
 
 /** PostgREST caps a page at 1000 rows; the open contact lists were 9,756 rows on 2026-09-14. */
 const PAGE_SIZE = 1000;
@@ -122,32 +122,52 @@ export async function loadPanelRows(options: { reuseRecentWindow?: boolean } = {
   return rows ?? [];
 }
 
+/** A closed list period: the panel row plus `listed_until`, the last day it ran (`effective_to`). */
+export type ClosedPanelRecord = ContactRecord & { listed_until: string };
+
 /**
- * The list periods that CLOSED inside a month — a doctor archived after the month began (owner, 25 Nov
- * 2026: "Fix the KPI"). The Phoenix KPIs count each as on the rep's list for that month, so the visits
- * he made before the archive still credit the plan days that stay in coverage. About 1,800 rows for a
- * month (November 2026), read by keyset on `id`, live — never the shared copy, which holds open rows only.
+ * How far before the month the closed periods are read. A rep's week is planned and approved ahead, so a
+ * doctor dropped in the last days of one month can still be booked on the first days of the next
+ * (production, Dec 2026: 12 doctors dropped 27–30 Nov still on approved plans for 1–3 Dec).
+ */
+export const CLOSED_LISTING_LOOKBACK_DAYS = 31;
+
+/** `day` minus `days`, as YYYY-MM-DD. Pure; exported for its test. */
+export function closedListingsFrom(monthStart: string, days = CLOSED_LISTING_LOOKBACK_DAYS): string {
+  const date = new Date(`${monthStart}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - days);
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * The list periods that CLOSED during a month or the month before it — a doctor archived after the
+ * month began (owner, 25 Nov 2026: "Fix the KPI"), or dropped just before it. Those that closed inside
+ * the month count as on the rep's list for that month (`listed_until >= month.start`), so the visits he
+ * made before the archive still credit the plan days that stay in coverage; every row also tells the
+ * KPIs the doctor's last listed day, so a dropped doctor he never visited leaves coverage (owner, 17 Dec
+ * 2026). About 1,900 rows for December 2026, read by keyset on `id`, live — never the shared copy, which
+ * holds open rows only.
  */
 export async function loadFormerPanelRows(
   month: { start: string; end: string },
   /** A board of a few reps reads only their rows (every alias of each hr id); omitted, the company. */
   agentHrIds?: readonly string[],
-): Promise<ContactRecord[]> {
+): Promise<ClosedPanelRecord[]> {
   if (agentHrIds && agentHrIds.length === 0) return [];
-  const rows = await fetchAllRowsKeyset<OpenPanelAssignment & { id: number }>(
+  const rows = await fetchAllRowsKeyset<OpenPanelAssignment & { id: number; effective_to: string }>(
     () => {
       let query = getSupabaseAdmin()
         .from(CRM_CONTACT_ASSIGNMENTS_TABLE)
-        .select("id, agent_crm_id, agent_hr_id, contact_crm_id, grade, list_type")
+        .select("id, agent_crm_id, agent_hr_id, contact_crm_id, grade, list_type, effective_to")
         .not("effective_to", "is", null)
-        .gte("effective_to", month.start)
+        .gte("effective_to", closedListingsFrom(month.start))
         .lte("effective_from", month.end);
       if (agentHrIds) query = query.in("agent_hr_id", [...agentHrIds]);
       return query;
     },
     { cursorColumn: "id", cursorOf: (row) => row.id },
   );
-  return rows.map((row) => toPanelContactRecord(row));
+  return rows.map((row) => ({ ...toPanelContactRecord(row), listed_until: String(row.effective_to).slice(0, 10) }));
 }
 
 const OPEN_ASSIGNMENTS_RPC = "phx_crm_open_assignments";
@@ -252,6 +272,8 @@ export async function loadRepKpiReports(input: {
   /** Canonical hr id → the person's real name. A CRM handle is never shown to a human. */
   repNameByHrId?: ReadonlyMap<string, string>;
   standards?: RepKpiStandards;
+  /** Who works afternoons only, in `normalizeHrIdForAccess` form (`loadPmOnlyRepKeys`): no AM verdict. */
+  pmOnly?: ReadonlySet<string>;
   /**
    * Opt-in, DISPLAY callers only: the whole-company visit window may come from a copy up to a minute
    * old, shared by every viewer (crm/reads.ts, "A dashboard may reuse a company window"). The scope
@@ -333,6 +355,7 @@ export async function loadRepKpiReports(input: {
         visits: visitsByRep.get(key) ?? [],
         standards,
         holidays: input.holidays,
+        amNotAsked: input.pmOnly?.has(normalizeHrIdForAccess(key) ?? "") ?? false,
       }),
     );
   }

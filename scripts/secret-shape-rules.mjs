@@ -70,6 +70,14 @@ export const KEY_SHAPES = [
     describe: 'must be at least 30 characters of letters, digits, "_", "-" and "." only — no spaces or line breaks',
   },
   {
+    // Langfuse's secret key, for the AI call traces (14 Dec 2026). Registered before a key reaches Railway: it
+    // is pasted by hand off a screen. Langfuse issues sk-lf-… secret keys; length and charset catch a
+    // truncated or dirty paste, and the generic redaction-marker check refuses "..." and "***".
+    name: "LANGFUSE_SECRET_KEY",
+    pattern: /^sk-lf-[A-Za-z0-9-]{20,}$/,
+    describe: 'must look like sk-lf-… — letters, digits and "-" only, with no spaces, dots or line breaks',
+  },
+  {
     // Google reCAPTCHA v3, for the public careers apply endpoint. Registered 2026-10-01 BEFORE a key
     // exists, same reason as GROQ_API_KEY above: it will be pasted into Railway by hand off a screen.
     // 🔴 DELIBERATELY NOT ANCHORED ON THE "6L" PREFIX. Google's classic keys begin 6L and Enterprise
@@ -80,6 +88,14 @@ export const KEY_SHAPES = [
     name: "RECRUITMENT_APPLY_RECAPTCHA_SECRET",
     pattern: /^[A-Za-z0-9_-]{32,}$/,
     describe: "must be at least 32 characters of letters, digits, _ and - only — no spaces, dots or line breaks. The 6L prefix on Google classic keys is NOT required, because Enterprise keys do not carry it",
+  },
+  {
+    // Cloudflare Turnstile secret for the same form (14 Dec 2026), registered before a key exists so a
+    // truncated or masked paste is caught. Real ones begin "0x" and run ~35 characters; the prefix is not
+    // anchored for the same reason as reCAPTCHA above — a false reject would read as a bad key.
+    name: "TURNSTILE_SECRET_KEY",
+    pattern: /^[A-Za-z0-9_-]{30,}$/,
+    describe: "must be at least 30 characters of letters, digits, _ and - only — no spaces, dots or line breaks",
   },
 ];
 

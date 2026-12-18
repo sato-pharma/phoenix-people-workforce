@@ -101,6 +101,8 @@ const variables = [
     { railway: "GOOGLE_CALENDAR_API_KEY", github: ["GOOGLE_CALENDAR_API_KEY"], required: false },
     { railway: "GOOGLE_HOLIDAY_CALENDAR_ID_EG", github: ["GOOGLE_HOLIDAY_CALENDAR_ID_EG"], required: false },
     { railway: "LOCATIONIQ_API_KEY", github: ["LOCATIONIQ_API_KEY"], required: false },
+    // The free backup road route for an outstation claim when Google gives none (14 Dec 2026).
+    { railway: "OPENROUTESERVICE_API_KEY", github: ["OPENROUTESERVICE_API_KEY"], required: false },
     { railway: "NEXT_PUBLIC_ONESIGNAL_APP_ID", github: ["NEXT_PUBLIC_ONESIGNAL_APP_ID"], required: false },
     { railway: "ONESIGNAL_REST_API_KEY", github: ["ONESIGNAL_REST_API_KEY"], required: false },
 
@@ -161,6 +163,11 @@ const variables = [
     // current, intended state. Promoting it is a two-file change — REQUIRED_VARIABLES in
     // scripts/secret-policy.mjs moves in the same commit, or tests/railway-secret-policy.test.ts reds.
     { railway: "RECRUITMENT_APPLY_RECAPTCHA_SECRET", github: ["RECRUITMENT_APPLY_RECAPTCHA_SECRET"], required: false },
+    // Cloudflare Turnstile for the same form (14 Dec 2026); required:false for the reason above.
+    { railway: "TURNSTILE_SECRET_KEY", github: ["TURNSTILE_SECRET_KEY"], required: false },
+    // Cal.com self-booking (14 Dec 2026): off until both are set, so never required.
+    { railway: "CALCOM_BOOKING_URL", github: ["CALCOM_BOOKING_URL"], required: false },
+    { railway: "CALCOM_WEBHOOK_SECRET", github: ["CALCOM_WEBHOOK_SECRET"], required: false },
     { railway: "RECRUITMENT_EMAIL_IMPORT_SENDERS", github: ["RECRUITMENT_EMAIL_IMPORT_SENDERS"], required: false },
     { railway: "RECRUITMENT_WHATSAPP_IMPORT_SENDERS", github: ["RECRUITMENT_WHATSAPP_IMPORT_SENDERS"], required: false },
     { railway: "RECRUITMENT_WHATSAPP_SILENCE_ALERT_HOURS", github: ["RECRUITMENT_WHATSAPP_SILENCE_ALERT_HOURS"], required: false },

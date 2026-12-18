@@ -132,6 +132,12 @@ export type OrganogramWorkFields = {
 };
 
 export type OrganogramReportRow = OrganogramWorkFields & {
+  /**
+   * The seat model's own area code (`au` seat `area_code`), set on seat-model rows only and null or
+   * absent everywhere else (Head Office, the region and national seats). `areaName` is a LABEL that
+   * merges areas for display; this is the key Talent Acquisition's hiring map places a seat by.
+   */
+  areaCode?: string | null;
   areaId: number | null;
   areaName: string | null;
   departmentId: number | null;

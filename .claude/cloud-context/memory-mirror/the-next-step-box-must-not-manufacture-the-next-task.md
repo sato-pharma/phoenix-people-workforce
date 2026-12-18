@@ -1,12 +1,28 @@
 ---
 name: the-next-step-box-must-not-manufacture-the-next-task
-description: "The Next step box is for what genuinely needs the owner - never a task Claude invented, because he sends whatever is in the box and it costs him a whole session"
+description: "🥇 OWNER RULE 2026-12-16 - the box always helps him: what needs him, else his own open work marked 'still open', else ONE idea marked 'Idea:' (he took both); it replaces 15 Dec's empty box, whose reason still binds - never a next surface for what just shipped. He sends whatever is in the box: 542 of 968 prompts on 14-15 Dec were Claude's own words sent back, about 18 of the 62 weekly-limit points - the root cause of 'something is eating my weekly limit'"
 metadata:
   node_type: memory
   type: feedback
   originSessionId: 58f3e480-4d78-4e33-bc7c-c27f8b77f55d
   modified: 2026-11-15T08:49:37.183Z
 ---
+
+🥇 **2026-12-16, his words: "MAKE THE SUGGESTION MORE SUPPORTING TO ME"; offered his real open work or always one idea, "A AND B BOTH".**
+The line ends in quoted words for the first that is true: something that needs him · `still open — …` (his own request, unfinished
+or unanswered, read live) · `nothing is waiting on you. Idea: …` (one, with what he gains). **Why:** an empty box left him asking
+"what shall i do" and "live?". **How to apply:** the tests further down (exists now, is due, not already done, yours) bind every idea
+too, and the label is never dropped. If the weekly limit drains again, run the match described next, by label, before changing the rule.
+
+**REPLACED the next day — 2026-12-15, his words: "keep the Next step box empty unless something really needs me".** Nothing needs him →
+`nothing needs you — <what finished>`, no quoted words, no button. This replaces every line below that says the box
+cannot be empty. **Why:** he asked twice in one night what was eating his weekly limit. Measured from the transcripts
+(unique requests, 14–15 Dec against 8–9 Dec): suggested words sent back 166 → 542 turns = 43% of the increase; his own
+requests 151 → 365 = 34%; background jobs waking a session 204 → 509 = 21%. No hidden drain, and steps per prompt did not
+rise. The first audit stopped at "more requests"; the cause showed only when each prompt was matched against the
+previous reply's quoted words. **How to apply:** on the next usage complaint run that match first.
+`docs/agents-owner-rules.md` in the repo still tells the 18 Sep version in two places — correct it in the next wide PR,
+never in a PR of its own.
 
 🔴 **THE `Next step:` BOX IS FOR WHAT GENUINELY NEEDS HIM — NEVER A TASK CLAUDE THOUGHT OF. He sends
 whatever is in the box, so an invented suggestion becomes a real instruction and the session loops.**

@@ -24,6 +24,8 @@
 
 import { PDFDocument } from "pdf-lib";
 
+import type { HrLetterOptions } from "@/lib/hiring-pack/letter-options";
+
 /** More than this in one run is a different job: the render is a browser page per person. */
 export const BULK_PRINT_MAX_EMPLOYEES = 100;
 
@@ -35,6 +37,10 @@ export type BulkPrintRequest = {
   copies: number;
   document: string;
   hrId: string;
+  /** The HR letter's addressee and salary choice (`letter-options.ts`); absent on other papers. */
+  letter?: HrLetterOptions | null;
+  /** Who signs for the company (`paper-signer.ts`); absent leaves the name box blank. */
+  signer?: string | null;
   /** Null for a built-in paper; the template row's id for an uploaded one. */
   versionId: string | null;
 };
@@ -54,6 +60,9 @@ export function bulkPrintUrl(request: BulkPrintRequest): string {
   params.set("format", "pdf");
   if (request.address) params.set("address", request.address);
   if (request.versionId) params.set("version", request.versionId);
+  if (request.letter?.addressee) params.set("to", request.letter.addressee);
+  if (request.letter?.withoutSalary) params.set("salary", "0");
+  if (request.signer) params.set("signer", request.signer);
   return `/api/hiring-pack/${encodeURIComponent(request.hrId)}/print?${params.toString()}`;
 }
 

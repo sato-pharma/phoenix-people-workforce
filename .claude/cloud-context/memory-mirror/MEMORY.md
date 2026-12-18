@@ -22,7 +22,7 @@
 - 🥇 [**"do X" = Claude does it ITSELF, from the code**](when-he-says-do-it-claude-does-it-from-the-code.md) - never his Chrome, never click-by-click unless he asks; the app's own `src/lib` function; LEAVE THE RECIPE in the module's rules so the next session doesn't rediscover it (25 Nov).
 - 🥇 [**a refusal is NAMED, never "can't find the cause"**](a-refusal-is-named-never-unexplained.md) - which of the 5 guards (Claude Code safety check · delete check · app archive bug · Supabase · his C-hooks), the action, the next move.
 - 🔴 [click-by-click asked = HE saves it, Claude never does](never-save-a-production-form-he-asked-steps-for.md) - read production first; never a second save under another name.
-- 🔴 [the Next step box is NOT a notepad](the-next-step-box-must-not-manufacture-the-next-task.md) - he SENDS what is in it. Never a task Claude invented; a shipped feature is DONE.
+- 🥇 [the Next step box ALWAYS helps him: what needs him, else "still open", else ONE "Idea:"](the-next-step-box-must-not-manufacture-the-next-task.md) - his word, 16 Dec ("A and B both"), replacing 15 Dec's empty box; he SENDS what is in it, so the label stays and an idea never extends what just shipped.
 - 🔴 [hand HIM PowerShell, never bash](commands-handed-to-the-owner-must-be-powershell.md) - his Terminal rejects `&&` before anything runs.
 - 🔴 [fix means fix - no unrequested work](fix-means-fix-no-unrequested-work.md)
 - 🔴 [NEVER approve for the CEO](never-approve-for-the-ceo.md) - he INTERRUPTED his own "approve them both". The work up to the decision is mine; the decision is his.
@@ -32,15 +32,12 @@
 
 
 ## Inbox — new notes land here
-- 🔴 [SOS is LIVE on Railway; its store is the real one](sos-is-live-on-railway-its-store-is-the-real-one.md) - never replace it, real people use it; the laptop copy is separate (12 Dec 2026).
-- [SOS: do it from the code](sos-do-it-from-the-code-recipe.md) - save a waiting file or place unmapped customers in his real SOS with jiti + a backup; no sign-in needed (12 Dec 2026).
-- [Slow replies = sessions at once + session size, NOT the laptop](slow-replies-are-session-count-and-size-not-the-laptop.md) - 12 Dec replies 2x slower at equal size; RAM, hooks, git ruled out with numbers (13 Dec 2026).
-- [SOS owner page /eye is live](sos-owner-eye-page.md) - view any account, changes logged; owner only via SOS_OWNER_ACCOUNT on Railway (13 Dec 2026).
-- [SOS WhatsApp codes: the Meta app, number and IDs](sos-whatsapp-meta-app-on-the-recruiter-number.md) - business verified 13 Dec 2026; limit is 2,000 a day; the display name can't be edited, leave it.
-- [Cleaning C and D: what is safe, what is his](cleaning-c-and-d-what-is-safe-and-what-is-his.md) - the 64 GB pagefile is deliberate; session scratch in Temp refills C:; recovery workspace is his call (14 Dec 2026).
-- 🔴 [Transcribe on the SPARE, never locally](transcribe-on-the-spare-never-locally.md) - `spare-transcribe.ps1 <file>` = Whisper medium on the spare; also lists the tools installed there 13 Dec 2026.
-- [A screen walkthrough film keeps every screen and his exact words](a-screen-walkthrough-film-keeps-every-screen-and-his-exact-words.md) - never summarise; cut only dead air, captions are his words corrected by hand (14 Dec 2026).
-- [Sato QMS after the EDA PV inspection](sato-qms-after-the-eda-pv-inspection.md) - a licence-holder QMS, not a factory one; research only so far, plus the EDA guideline versions read (14 Dec 2026).
+- 🥇 [NEVER suggest moving a vacant area's list to other reps; Claude never moves a customer — the system administrator does it by hand](never-move-a-vacant-areas-list-to-other-reps.md) - golden rule, 17 Dec; 23 Nov's 2,010-doctor move was reverted the same evening.
+- [App scheduled tasks belong to the Claude ACCOUNT](app-scheduled-tasks-belong-to-the-claude-account.md) - after the 18 Dec account switch they vanished, but the folders stayed; recreate the live ones as `-2` copies that read the original SKILL.md. Everything else is on the machine and carried over.
+- [Claude memory import sync runs hourly](claude-memory-import-sync-runs-hourly.md) - new Phoenix owner rulings reach his Telegram as claude.ai import blocks; he pastes them; never re-baseline `seen.txt`.
+- [A new Claude account starts sessions on Extra high](a-new-claude-account-starts-sessions-on-extra-high.md) - 18 Dec switch: no saved picker default, so a turn took a median of 267 s vs 23-42 s on High; read every session's effort first after a switch.
+
+
 
 
 

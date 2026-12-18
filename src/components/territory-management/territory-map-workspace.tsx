@@ -9,13 +9,35 @@ import { brickCorrectionHref } from "@/lib/sales/normalizer/brick-area";
 import { TerritoryPreviewLinksPanel } from "@/components/territory-management/preview-links-panel";
 import {
   importGoogleLibrary,
-  loadGoogleMaps,
   type GoogleLatLngBoundsHandle,
   type GoogleMapHandle,
   type GoogleMapsApi,
   type GoogleMarkerHandle,
   type GooglePolylineHandle,
+  type MapHexLayerHandle,
 } from "@/lib/google-maps/browser";
+import { bidiIsolate } from "@/emails/bidi";
+import { onGoogleMapsAuthFailure } from "@/lib/google-maps/google-map-loader";
+import { loadTerritoryMapEngine } from "@/lib/maps/territory-map-engine";
+import {
+  MY_MAP_LAYERS,
+  myMapPerListText,
+} from "@/lib/phoenix-crm/my-map-rules";
+import {
+  EMPTY_HEXAGON_STROKE,
+  HEXAGON_COLOUR,
+  HEXAGON_COLOUR_BY_LABEL,
+  HEXAGON_OPEN_DATA,
+  HEXAGON_OPEN_DATA_SOURCE,
+  type HexagonColourBy,
+  hexagonCustomerWord,
+  hexagonLegend,
+  hexagonMax,
+  hexagonPaint,
+  hexagonValue,
+  territoryHexagonPopupHtml,
+  type TerritoryHexagonView,
+} from "@/lib/territory-management/hexagon-rules";
 import type {
   BrickSearchHit,
   ScopeOverviewLine,
@@ -28,20 +50,28 @@ import {
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
 
-// One colour per selected area. Chosen to stay distinguishable against Google's roadmap tiles.
+// One colour per selected area. Chosen to stay distinguishable against Google's roadmap and the street map's tiles.
 const AREA_COLOURS = [
   "#ef4444", "#3b82f6", "#22c55e", "#f59e0b", "#a855f7",
   "#ec4899", "#14b8a6", "#f97316", "#6366f1", "#84cc16",
 ];
 
-// The Maps browser key is resolved server-side and passed down — getBrowserKey() lives in
-// lib/google-maps/server.ts and must never be imported into a client component.
 type Props = {
+  /**
+   * Google's browser key, read on the server by getBrowserKey() and handed down — never imported into a
+   * client component. This screen draws on Google Maps (owner, 17 Dec 2026, "Google on this screen
+   * only"); with no key, or a key Google refuses, it draws on the free map instead of a blank box.
+   */
   browserKey: string | null;
   /** Pin editing is Super-Admin only — the server enforces it too, this just hides the affordance. */
   canEditPins: boolean;
   /** Whether this viewer can open the Database Mapping page a finding links to. Computed on the server. */
   canReviewBricks?: boolean;
+  /**
+   * The hexagon view (owner, 15 Dec 2026: "H3 hexagons … Admin only") — drawn only on the admin page; the
+   * route refuses a portal-shell caller as well, so this only decides whether the switch is drawn.
+   */
+  canSeeHexagons?: boolean;
   /** Publishing a passwordless preview link is Super-Admin only. Enforced server-side as well. */
   canPublishPreview: boolean;
   /**
@@ -111,6 +141,7 @@ export function TerritoryMapWorkspace({
   canEditPins,
   canPublishPreview,
   canReviewBricks = false,
+  canSeeHexagons = false,
   chrome = "admin",
   filters,
   initialError,
@@ -144,6 +175,16 @@ export function TerritoryMapWorkspace({
     markers: [],
   });
   const [maps, setMaps] = useState<MapsNamespace | null>(null);
+  // Google first; false once Google has refused the key, and the free map is drawn instead.
+  const [preferGoogle, setPreferGoogle] = useState(true);
+
+  // ── hexagons: off until pressed; coloured by ONE list at a time, the three counts never added ──
+  const [hexagonsOn, setHexagonsOn] = useState(false);
+  // One figure at a time: a customer list, or one open-data fact (population, pharmacies on the open map).
+  const [hexagonList, setHexagonList] = useState<HexagonColourBy>("AM");
+  const [hexagonView, setHexagonView] = useState<TerritoryHexagonView | null>(null);
+  const [hexagonKey, setHexagonKey] = useState("");
+  const hexLayer = useRef<MapHexLayerHandle | null>(null);
 
   // ── scope overview: "this is your patch" the moment the module opens ────────
   useEffect(() => {
@@ -216,6 +257,44 @@ export function TerritoryMapWorkspace({
     };
   }, [lineCode, selectedAreas]);
 
+  // ── hexagons: read only while the switch is on, for the same line and areas as the map ──────
+  useEffect(() => {
+    if (!canSeeHexagons || !hexagonsOn || !lineCode || selectedAreas.length === 0) return;
+    let cancelled = false;
+    const key = `${lineCode}|${selectedAreas.join(",")}`;
+    const query = `lineCode=${encodeURIComponent(lineCode)}&areaCodes=${encodeURIComponent(selectedAreas.join(","))}`;
+    void fetch(`/api/territory-management/hexagons?${query}`)
+      .then(async (response) => {
+        const body = (await response.json().catch(() => null)) as (TerritoryHexagonView & { error?: string }) | null;
+        if (!response.ok || !body || !Array.isArray(body.hexagons)) {
+          throw new Error(body?.error ?? "The hexagons could not be loaded.");
+        }
+        return body;
+      })
+      .then((next) => {
+        if (!cancelled) setHexagonView(next);
+      })
+      .catch((cause: Error) => {
+        if (cancelled) return;
+        // Said in words, never drawn as an empty map.
+        setHexagonView({
+          hexagons: [],
+          note: cause.message,
+          resolution: 0,
+          territories: 0,
+          unavailable: true,
+          withoutPin: { AM: 0, PM: 0, Pharmacy: 0 },
+          openData: false,
+        });
+      })
+      .finally(() => {
+        if (!cancelled) setHexagonKey(key);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [canSeeHexagons, hexagonsOn, lineCode, selectedAreas]);
+
   // ── brick search (debounced) ──────────────────────────────────────────────
   useEffect(() => {
     const term = searchTerm.trim();
@@ -275,12 +354,12 @@ export function TerritoryMapWorkspace({
     }
   };
 
-  // ── google maps bootstrap ─────────────────────────────────────────────────
+  // ── map engine bootstrap ──────────────────────────────────────────────────
   useEffect(() => {
-    if (!browserKey || maps) return;
+    if (maps) return;
     let cancelled = false;
-    void loadGoogleMaps(browserKey)
-      .then(async (api) => {
+    void loadTerritoryMapEngine(browserKey, { preferGoogle })
+      .then(async ({ api }) => {
         if (cancelled) return;
         const core = await importGoogleLibrary(api, "core", { LatLngBounds: api.LatLngBounds });
         const mapsLib = await importGoogleLibrary(api, "maps", { Map: api.Map, Polyline: api.Polyline });
@@ -294,11 +373,29 @@ export function TerritoryMapWorkspace({
           Polyline: (mapsLib?.Polyline ?? api.Polyline) as MapsNamespace["Polyline"],
         });
       })
-      .catch(() => setError("Google Maps failed to load — check the browser API key."));
+      .catch(() => setError("The map could not be loaded. Refresh and try again."));
     return () => {
       cancelled = true;
     };
-  }, [browserKey, maps]);
+  }, [browserKey, maps, preferGoogle]);
+
+  // Google can refuse the key AFTER the map has drawn (a referrer it does not allow, billing off) and
+  // then paints its grey "Oops" over the box. Let go of the Google map and draw the free one in its place.
+  useEffect(
+    () =>
+      onGoogleMapsAuthFailure(() => {
+        hexLayer.current?.setMap(null);
+        hexLayer.current = null;
+        editMarker.current?.setMap?.(null);
+        editMarker.current = null;
+        overlays.current = { lines: [], markers: [] };
+        mapInstance.current = null;
+        mapRef.current?.replaceChildren();
+        setPreferGoogle(false);
+        setMaps(null);
+      }),
+    [],
+  );
 
   // ── draw ──────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -370,7 +467,7 @@ export function TerritoryMapWorkspace({
         },
         map,
         position: { lat: brick.lat, lng: brick.lng },
-        title: `${brick.brickName} · ${brick.areaName} · block ${brick.blockCode}\n${brick.confidence.percent}% — ${brick.confidence.label}`,
+        title: `${bidiIsolate(brick.brickName)} · ${bidiIsolate(brick.areaName)} · block ${brick.blockCode}\n${brick.confidence.percent}% — ${brick.confidence.label}`,
       });
       overlays.current.markers.push(marker);
       bounds.extend({ lat: brick.lat, lng: brick.lng });
@@ -378,6 +475,45 @@ export function TerritoryMapWorkspace({
 
     if (data.bricks.length > 0) map.fitBounds(bounds, 48);
   }, [colourFor, data, maps]);
+
+  const hexagonsCurrent = hexagonKey === `${lineCode}|${selectedAreas.join(",")}`;
+  // An open-data choice falls back to AM when those figures could not be read.
+  const hexagonColourBy: HexagonColourBy =
+    hexagonView && !hexagonView.openData && (HEXAGON_OPEN_DATA as readonly string[]).includes(hexagonList) ? "AM" : hexagonList;
+  const hexagonOpenChoice = hexagonColourBy === "Population" || hexagonColourBy === "OpenPharmacies" ? hexagonColourBy : null;
+  const hexagonScaleMax = useMemo(
+    () => (hexagonView ? hexagonMax(hexagonView.hexagons, hexagonColourBy) : 0),
+    [hexagonColourBy, hexagonView],
+  );
+
+  // ── draw the hexagons: one layer for every cell, under the area outlines and the brick pins ──
+  useEffect(() => {
+    const map = mapInstance.current;
+    if (!maps || !map) return;
+    if (!canSeeHexagons || !hexagonsOn || !hexagonsCurrent || !hexagonView || hexagonView.unavailable || !maps.HexLayer) {
+      hexLayer.current?.setMap(null);
+      return;
+    }
+    const shapes = hexagonView.hexagons.map((hexagon) => ({
+      ...hexagonPaint(hexagonValue(hexagon, hexagonColourBy), hexagonScaleMax, hexagonColourBy),
+      boundary: hexagon.boundary,
+      html: territoryHexagonPopupHtml(hexagon, hexagonColourBy, hexagonView.openData),
+      id: hexagon.cell,
+    }));
+    if (hexLayer.current) {
+      hexLayer.current.setData(shapes);
+      hexLayer.current.setMap(map);
+    } else {
+      hexLayer.current = new maps.HexLayer({ hexagons: shapes, map });
+    }
+  }, [canSeeHexagons, hexagonColourBy, hexagonScaleMax, hexagonView, hexagonsCurrent, hexagonsOn, maps]);
+
+  // Let go of the hexagons when the screen goes.
+  useEffect(() => {
+    return () => {
+      hexLayer.current?.setMap(null);
+    };
+  }, []);
 
   // ── pin editing: click the map to place, marker shows the draft position ──
   useEffect(() => {
@@ -397,8 +533,8 @@ export function TerritoryMapWorkspace({
     return () => listener?.remove?.();
   }, [canEditPins, editing, maps]);
 
-  // The editable pin is DRAGGABLE — grab it and move it, exactly like dropping a pin in Google
-  // Maps. Keyed on the brick only, never on draftPin: rebuilding the marker mid-gesture would
+  // The editable pin is DRAGGABLE — grab it and move it, exactly like dropping a pin in a map app.
+  // Keyed on the brick only, never on draftPin: rebuilding the marker mid-gesture would
   // cancel the drag and the map would pan instead, which is what a fixed marker did before.
   useEffect(() => {
     if (!maps || !mapInstance.current) return;
@@ -424,7 +560,7 @@ export function TerritoryMapWorkspace({
       },
       map: mapInstance.current,
       position: start,
-      title: `${editing.brickName} — drag me`,
+      title: `${bidiIsolate(editing.brickName)} — drag me`,
       zIndex: 9999,
     });
 
@@ -516,7 +652,7 @@ export function TerritoryMapWorkspace({
                         <ul className="mt-1 grid gap-x-4 gap-y-1 border-l pl-3 sm:grid-cols-2 lg:grid-cols-3">
                           {region.areas.map((area) => (
                             <li className="text-muted-foreground text-sm" key={area.areaCode}>
-                              {area.areaName} <span className="text-xs">({area.brickCount} bricks)</span>
+                              <bdi>{area.areaName}</bdi> <span className="text-xs">({area.brickCount} bricks)</span>
                             </li>
                           ))}
                         </ul>
@@ -566,7 +702,7 @@ export function TerritoryMapWorkspace({
               <option value="">Select a region…</option>
               {lineFilters.regions.map((region) => (
                 <option key={region.regionCode} value={region.regionCode}>
-                  {region.regionName} ({region.areaCount} areas)
+                  <bdi>{region.regionName}</bdi> ({region.areaCount} areas)
                 </option>
               ))}
             </select>
@@ -632,106 +768,182 @@ export function TerritoryMapWorkspace({
               ? "Loading territory…"
               : "Map"}
           </span>
-          <button
-            className="rounded-md border px-3 py-1 text-sm"
-            onClick={() => setFullscreen((current) => !current)}
-            type="button"
-          >
-            {fullscreen ? "Exit full screen" : "Full screen"}
-          </button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {canSeeHexagons ? (
+              <button
+                aria-pressed={hexagonsOn}
+                className={`border px-3 py-1 text-sm ${hexagonsOn ? "bg-primary text-primary-foreground border-transparent" : ""}`}
+                onClick={() => setHexagonsOn((current) => !current)}
+                type="button"
+              >
+                Hexagons
+              </button>
+            ) : null}
+            <button
+              className="rounded-md border px-3 py-1 text-sm"
+              onClick={() => setFullscreen((current) => !current)}
+              type="button"
+            >
+              {fullscreen ? "Exit full screen" : "Full screen"}
+            </button>
+          </div>
         </div>
-        {browserKey ? (
-          <div className={fullscreen ? "fixed inset-0 z-50" : "relative"}>
-            {/* Search sits ON the map, like the mobile Google Maps box. */}
-            <div className="absolute top-3 left-1/2 z-30 w-[min(92%,30rem)] -translate-x-1/2 space-y-2">
-              <input
-                aria-label="Search bricks"
-                className={phxFieldClassName}
-                onChange={(event) => {
-                  setSearchTerm(event.target.value);
-                  setSaveState("idle");
-                }}
-                placeholder="Search a brick by name…"
-                value={searchTerm}
-              />
-
-              {searchHits.length > 0 ? (
-                <ul className="bg-background max-h-72 overflow-auto rounded-xl border shadow-lg">
-                  {searchHits.map((hit) => (
-                    <li key={hit.brickId}>
-                      <button
-                        className="hover:bg-muted flex w-full flex-col items-start gap-0.5 px-4 py-2 text-left text-sm"
-                        onClick={() => beginEditing(hit)}
-                        type="button"
-                      >
-                        <span className="font-medium">{hit.brickName}</span>
-                        <span className="text-muted-foreground text-xs">
-                          {hit.areaName} · {hit.regionName} · block {hit.blockCode}
-                          {hit.lat == null ? " · no pin yet" : ""}
-                        </span>
-                      </button>
-                    </li>
+        {canSeeHexagons && hexagonsOn ? (
+          <div className="space-y-2 border-b px-3 py-2 text-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium">Colour by</span>
+              {[...MY_MAP_LAYERS, ...(hexagonView?.openData ? HEXAGON_OPEN_DATA : [])].map((by) => {
+                const active = hexagonColourBy === by;
+                return (
+                  <button
+                    aria-pressed={active}
+                    className="border px-3 py-1 text-sm transition"
+                    key={by}
+                    onClick={() => setHexagonList(by)}
+                    style={active ? { backgroundColor: HEXAGON_COLOUR[by], borderColor: HEXAGON_COLOUR[by], color: "#fff" } : undefined}
+                    type="button"
+                  >
+                    {HEXAGON_COLOUR_BY_LABEL[by]}
+                  </button>
+                );
+              })}
+            </div>
+            {selectedAreas.length === 0 ? (
+              <p className="text-muted-foreground">Pick one or more areas to see their hexagons.</p>
+            ) : !hexagonsCurrent ? (
+              <p className="text-muted-foreground">Loading hexagons…</p>
+            ) : hexagonView?.unavailable ? (
+              <p className="text-destructive">{hexagonView.note ?? "The hexagons could not be loaded."}</p>
+            ) : hexagonView ? (
+              <>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="text-muted-foreground">
+                    {hexagonColourBy === "Population"
+                      ? "People in a hexagon:"
+                      : hexagonColourBy === "OpenPharmacies"
+                        ? "Pharmacies on the open map in a hexagon:"
+                        : `${hexagonCustomerWord(hexagonColourBy)} customers in a hexagon:`}
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <span
+                      aria-hidden="true"
+                      className="inline-block size-3 border"
+                      style={{ borderColor: EMPTY_HEXAGON_STROKE }}
+                    />
+                    0
+                  </span>
+                  {hexagonLegend(hexagonScaleMax).map((step) => (
+                    <span className="flex items-center gap-1" key={step.label}>
+                      <span
+                        aria-hidden="true"
+                        className="inline-block size-3"
+                        style={{ backgroundColor: HEXAGON_COLOUR[hexagonColourBy], opacity: step.opacity }}
+                      />
+                      {step.label}
+                    </span>
                   ))}
-                </ul>
-              ) : null}
+                </div>
+                <p className="text-muted-foreground">
+                  Each hexagon is about 5 km². Tap one for its AM, PM and pharmacy counts side by side
+                  {hexagonView.openData ? ", with its population and the pharmacies on the open map on a line of their own." : "."}
+                  {hexagonOpenChoice ? ` ${HEXAGON_OPEN_DATA_SOURCE[hexagonOpenChoice]}` : ""}
+                  {myMapPerListText(hexagonView.withoutPin) !== "None"
+                    ? ` Not on the map, with no pin yet: ${myMapPerListText(hexagonView.withoutPin)}.`
+                    : ""}
+                  {hexagonView.note ? ` ${hexagonView.note}` : ""}
+                </p>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+        <div className={fullscreen ? "fixed inset-0 z-50" : "relative"}>
+          {/* Search sits ON the map, like the search box of a phone map app. */}
+          <div className="absolute top-3 left-1/2 z-30 w-[min(92%,30rem)] -translate-x-1/2 space-y-2">
+            <input
+              aria-label="Search bricks"
+              className={phxFieldClassName}
+              onChange={(event) => {
+                setSearchTerm(event.target.value);
+                setSaveState("idle");
+              }}
+              placeholder="Search a brick by name…"
+              value={searchTerm}
+            />
 
-              {editing ? (
-                <div className="bg-background space-y-2 rounded-xl border p-3 shadow-lg">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-medium">{editing.brickName}</p>
-                      <p className="text-muted-foreground text-xs">
-                        {editing.areaName} · block {editing.blockCode}
-                      </p>
-                    </div>
+            {searchHits.length > 0 ? (
+              <ul className="bg-background max-h-72 overflow-auto rounded-xl border shadow-lg">
+                {searchHits.map((hit) => (
+                  <li key={hit.brickId}>
                     <button
-                      className="text-muted-foreground text-xs underline"
-                      onClick={() => {
-                        setEditing(null);
-                        setDraftPin(null);
-                        setSearchTerm("");
-                        setSaveState("idle");
-                      }}
+                      className="hover:bg-muted flex w-full flex-col items-start gap-0.5 px-4 py-2 text-left text-sm"
+                      onClick={() => beginEditing(hit)}
                       type="button"
                     >
-                      Close
+                      <bdi className="font-medium">{hit.brickName}</bdi>
+                      <span className="text-muted-foreground text-xs">
+                        <bdi>{hit.areaName}</bdi> · <bdi>{hit.regionName}</bdi> · block {hit.blockCode}
+                        {hit.lat == null ? " · no pin yet" : ""}
+                      </span>
                     </button>
-                  </div>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
 
-                  {saveState === "saved" ? (
-                    <p className="text-sm font-medium text-green-600">
-                      ✓ Confirmed — this is now the brick&apos;s actual location (100%). It will not be
-                      overwritten by geocoding.
-                    </p>
-                  ) : canEditPins ? (
-                    <>
-                      <p className="text-muted-foreground text-xs">
-                        Drag the black pin to the right spot, or tap the map to jump it there
-                        {draftPin ? ` — ${draftPin.lat.toFixed(5)}, ${draftPin.lng.toFixed(5)}` : "."}
-                      </p>
-                      <button
-                        className="bg-primary text-primary-foreground w-full rounded-md px-3 py-2 text-sm disabled:opacity-50"
-                        disabled={!draftPin || saveState === "saving"}
-                        onClick={() => void savePin()}
-                        type="button"
-                      >
-                        {saveState === "saving" ? "Saving…" : "Confirm this location"}
-                      </button>
-                    </>
-                  ) : (
+            {editing ? (
+              <div className="bg-background space-y-2 rounded-xl border p-3 shadow-lg">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-medium"><bdi>{editing.brickName}</bdi></p>
                     <p className="text-muted-foreground text-xs">
-                      Only a Super Admin can move a brick pin.
+                      <bdi>{editing.areaName}</bdi> · block {editing.blockCode}
                     </p>
-                  )}
+                  </div>
+                  <button
+                    className="text-muted-foreground text-xs underline"
+                    onClick={() => {
+                      setEditing(null);
+                      setDraftPin(null);
+                      setSearchTerm("");
+                      setSaveState("idle");
+                    }}
+                    type="button"
+                  >
+                    Close
+                  </button>
                 </div>
-              ) : null}
-            </div>
 
-            <div className={fullscreen ? "h-full w-full" : "h-[560px] w-full"} ref={mapRef} />
+                {saveState === "saved" ? (
+                  <p className="text-sm font-medium text-green-600">
+                    ✓ Confirmed — this is now the brick&apos;s actual location (100%). It will not be
+                    overwritten by geocoding.
+                  </p>
+                ) : canEditPins ? (
+                  <>
+                    <p className="text-muted-foreground text-xs">
+                      Drag the black pin to the right spot, or tap the map to jump it there
+                      {draftPin ? ` — ${draftPin.lat.toFixed(5)}, ${draftPin.lng.toFixed(5)}` : "."}
+                    </p>
+                    <button
+                      className="bg-primary text-primary-foreground w-full rounded-md px-3 py-2 text-sm disabled:opacity-50"
+                      disabled={!draftPin || saveState === "saving"}
+                      onClick={() => void savePin()}
+                      type="button"
+                    >
+                      {saveState === "saving" ? "Saving…" : "Confirm this location"}
+                    </button>
+                  </>
+                ) : (
+                  <p className="text-muted-foreground text-xs">
+                    Only a Super Admin can move a brick pin.
+                  </p>
+                )}
+              </div>
+            ) : null}
           </div>
-        ) : (
-          <p className="p-4 text-sm">Google Maps browser key is not configured.</p>
-        )}
+
+          <div className={fullscreen ? "h-full w-full" : "h-[560px] w-full"} ref={mapRef} />
+        </div>
         {fullscreen ? (
           <button
             className="bg-background fixed top-4 right-4 z-[60] rounded-md border px-3 py-1 text-sm shadow"
@@ -770,7 +982,7 @@ export function TerritoryMapWorkspace({
                   // "Review", not "Fix": the finding rests on pins, and a pin can be a guess.
                   href: canReviewBricks ? brickCorrectionHref(overlap.brickId) : undefined,
                   key: overlap.brickId,
-                  text: `${overlap.brickName} — ${overlap.kmToOwnCentre} km from ${area.areaName}, but ${overlap.kmToOtherCentre} km from ${overlap.nearerAreaName}`,
+                  text: `${bidiIsolate(overlap.brickName)} — ${overlap.kmToOwnCentre} km from ${bidiIsolate(area.areaName)}, but ${overlap.kmToOtherCentre} km from ${bidiIsolate(overlap.nearerAreaName)}`,
                 }))}
               />
             </div>
@@ -789,7 +1001,7 @@ export function TerritoryMapWorkspace({
               <FindingList
                 items={area.orphans.map((orphan) => ({
                   key: orphan.brickId,
-                  text: `${orphan.brickName} — ${orphan.kmFromCentre} km from the area centre`,
+                  text: `${bidiIsolate(orphan.brickName)} — ${orphan.kmFromCentre} km from the area centre`,
                 }))}
               />
             </div>
@@ -801,7 +1013,7 @@ export function TerritoryMapWorkspace({
             const [best, ...runnersUp] = rec.options;
             return (
               <div className="border-t pt-2 text-sm">
-                <p className="font-medium">Best residence for a Medical Rep hired here: {best.brickName}</p>
+                <p className="font-medium">Best residence for a Medical Rep hired here: <bdi>{best.brickName}</bdi></p>
                 <ul className="text-muted-foreground list-disc pl-5">
                   {best.reasons.map((reason) => (
                     <li key={reason}>{reason}</li>
@@ -813,7 +1025,7 @@ export function TerritoryMapWorkspace({
                     <ul className="mt-1 list-disc pl-5">
                       {runnersUp.map((option) => (
                         <li key={option.brickId}>
-                          <span className="font-medium">{option.brickName}</span>:{" "}
+                          <bdi className="font-medium">{option.brickName}</bdi>:{" "}
                           {option.reasons.join(" ")}
                         </li>
                       ))}
@@ -837,7 +1049,7 @@ export function TerritoryMapWorkspace({
           <ul className="text-muted-foreground grid gap-1 text-sm sm:grid-cols-2">
             {data.unlocated.map((brick) => (
               <li key={brick.brickId}>
-                {brick.brickName} — {brick.areaName}{" "}
+                <bdi>{brick.brickName}</bdi> — <bdi>{brick.areaName}</bdi>{" "}
                 <span className="text-xs">
                   (
                   {brick.reason === "shared-fallback"

@@ -4,12 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   importGoogleLibrary,
-  loadGoogleMaps,
   type GoogleLatLngBoundsHandle,
   type GoogleMapHandle,
   type GoogleMapsApi,
   type GoogleMarkerHandle,
 } from "@/lib/google-maps/browser";
+import { loadOpenMap } from "@/lib/maps/open-map";
 import type {
   PreviewArea,
   PreviewAreaBricks,
@@ -20,7 +20,7 @@ import {
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
 
-type Props = { browserKey: string | null; token: string };
+type Props = { token: string };
 
 type MapsNamespace = GoogleMapsApi & {
   LatLngBounds: new () => GoogleLatLngBoundsHandle;
@@ -41,7 +41,7 @@ const PIN_COLOUR = "#f97316";
  * geography. Every open re-queries, which is what makes the link current rather than a snapshot
  * someone has to remember to resend.
  */
-export function SharedTerritoryView({ browserKey, token }: Props) {
+export function SharedTerritoryView({ token }: Props) {
   const [regions, setRegions] = useState<PreviewRegion[] | null>(null);
   const [areas, setAreas] = useState<PreviewArea[]>([]);
   const [label, setLabel] = useState<string | null>(null);
@@ -117,11 +117,11 @@ export function SharedTerritoryView({ browserKey, token }: Props) {
     };
   }, [areaCode, token]);
 
-  // ── google maps bootstrap ─────────────────────────────────────────────────
+  // ── map engine bootstrap ──────────────────────────────────────────────────
   useEffect(() => {
-    if (!browserKey || maps) return;
+    if (maps) return;
     let cancelled = false;
-    void loadGoogleMaps(browserKey)
+    void loadOpenMap()
       .then(async (api) => {
         if (cancelled) return;
         const core = await importGoogleLibrary(api, "core", { LatLngBounds: api.LatLngBounds });
@@ -139,7 +139,7 @@ export function SharedTerritoryView({ browserKey, token }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [browserKey, maps]);
+  }, [maps]);
 
   // ── draw the pins ─────────────────────────────────────────────────────────
   useEffect(() => {
@@ -274,11 +274,7 @@ export function SharedTerritoryView({ browserKey, token }: Props) {
         {error ? <p className="text-phx-md font-semibold text-rose-600">{error}</p> : null}
 
         <div className="border border-phx-line">
-          {browserKey ? (
-            <div className="h-[420px] w-full sm:h-[520px]" ref={mapRef} />
-          ) : (
-            <p className="px-4 py-6 text-phx-md text-slate-600">The map is not available right now.</p>
-          )}
+          <div className="h-[420px] w-full sm:h-[520px]" ref={mapRef} />
         </div>
 
         {loadingArea ? (

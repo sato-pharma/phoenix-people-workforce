@@ -88,6 +88,9 @@ export type HireHandoffContext = {
   offerId?: string | null;
   seated?: boolean | null;
   workEmail?: string | null;
+  /** The day he will upload his work record, and whether it reached Hiring Documents as the deadline. */
+  workRecordDue?: string | null;
+  workRecordDueRecorded?: boolean | null;
 };
 
 const CONTEXT_STRING_KEYS = [
@@ -101,8 +104,9 @@ const CONTEXT_STRING_KEYS = [
   "mailboxSource",
   "offerId",
   "workEmail",
+  "workRecordDue",
 ] as const;
-const CONTEXT_BOOLEAN_KEYS = ["idPhotosFiled", "medicalInsurance", "medicalInsuranceRecorded", "seated"] as const;
+const CONTEXT_BOOLEAN_KEYS = ["idPhotosFiled", "medicalInsurance", "medicalInsuranceRecorded", "seated", "workRecordDueRecorded"] as const;
 
 /**
  * Keep only the whitelisted keys, as short strings or booleans. A key that is not on the list — a

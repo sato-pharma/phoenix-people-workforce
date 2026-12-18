@@ -28,6 +28,8 @@ function json(body: unknown, status = 200): NextResponse {
  *     a Submit postponed for a missing document;
  *   • `action=complete` — Finish: the hire postponed for missing documents is made, once every
  *     required one is in, through the same chain as Submit, then the offer link exactly as there.
+ *     `workRecordDate` beside it is the day he will upload his work record, the one document that may
+ *     come after the hire (owner, 2026-12-17); `field=workRecord` is then taken after it too.
  * No session: the signed token is the credential and the service re-reads the offer on every call.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ token: string }> }): Promise<NextResponse> {
@@ -59,7 +61,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       const result = await completeJoiningDocuments(token, {
         ip: clientAddress(request),
         userAgent: request.headers.get("user-agent"),
-      });
+      }, { workRecordDate: form.get("workRecordDate") });
       if (result.ok && !result.pending) {
         // As on Submit: the candidate behind this letter joined. Recorded in the hire hand-off ledger
         // (REC-027), so a link that fails is retried hourly. The offer id stays on the server.

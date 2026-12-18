@@ -77,7 +77,9 @@ export async function runCspHeaderTests() {
     "script-src must not enable full 'unsafe-eval' unconditionally — 'wasm-unsafe-eval' covers WebAssembly without re-enabling eval().",
   );
 
-  // The Maps JS API is loaded from these hosts (src/lib/google-maps/browser.ts).
+  // The Maps JS API hosts. No screen loads Google's map script since 14 Dec 2026 (the interactive maps are
+  // MapLibre over OpenFreeMap, src/lib/maps/open-map.ts); the hosts stay allowed, and are pinned, so nothing
+  // that still asks Google directly breaks.
   for (const host of ["https://maps.googleapis.com", "https://maps.gstatic.com"]) {
     assert.ok(
       scriptSrc.includes(host),
@@ -173,7 +175,7 @@ function configPolicies(env: PagePolicyEnvironment): Record<string, string> {
   const block = stripTypeScriptTypes(nextConfigSource.slice(start, end + 1), { mode: "strip" });
   const evaluate = new Function(
     "process",
-    `${block}\nreturn { siteContentSecurityPolicy: ${siteName}, whatsappConnectCsp, managedPlayCsp, milestonePreviewCsp };`,
+    `${block}\nreturn { siteContentSecurityPolicy: ${siteName}, whatsappConnectCsp, managedPlayCsp, milestonePreviewCsp, placeEmbedCsp, telegramMiniAppCsp };`,
   ) as (process: { env: Record<string, string> }) => Record<string, string>;
   return evaluate({
     env: {
@@ -223,7 +225,7 @@ function testThePagePolicyIsTheConfigPolicyWithANonce() {
   // proxy's page header would silently replace it with the default — this list is the reminder.
   assert.deepEqual(
     overrides.map(([source]) => source).sort(),
-    ["/devices/managed-play", "/hr/devices/managed-play", "/hr/milestones", "/milestones", "/whatsapp-connect"],
+    ["/customer-360/:path*", "/devices/managed-play", "/hr/customer-360/:path*", "/hr/devices/managed-play", "/hr/milestones", "/milestones", "/telegram-app", "/whatsapp-connect"],
     "🔴 a page CSP override in next.config.ts must be mirrored in pageContentSecurityPolicy (src/lib/security/content-security-policy.ts)",
   );
 
@@ -350,7 +352,7 @@ function testTheLayoutAndTheClientScriptsCarryTheNonce() {
   assert.match(layout, /export default async function RootLayout/u, "the root layout reads the request, so it is async");
   assert.match(layout, /\(await headers\(\)\)\.get\(CSP_NONCE_HEADER\)/u, "🔴 the root layout must read the proxy's nonce");
   const scriptTags = layout.match(/<script\s[^>]*/gu) ?? [];
-  assert.equal(scriptTags.length, 3, "the root layout has three boot scripts");
+  assert.equal(scriptTags.length, 4, "the root layout has four boot scripts");
   for (const tag of scriptTags) {
     assert.match(tag, /^<script nonce=\{nonce\} /u, `🔴 every boot script must carry the nonce or the page policy blocks it: ${tag}`);
   }

@@ -113,6 +113,12 @@ export function runPhoenixCrmValidationReviewFiltersTests(): void {
   assert.equal(matchesValidationReviewFilters(rich, filtersFor({ text: "tanta east" })), true, "the brick is searchable");
   assert.equal(matchesValidationReviewFilters(rich, filtersFor({ text: "el geish" })), true, "the address is searchable");
   assert.equal(matchesValidationReviewFilters(rich, filtersFor({ text: "nothing here" })), false, "an unmatched search drops the row");
+
+  // The district the signboard photo was taken in is searchable too: a manager types "Al Mareg" and sees
+  // every check photographed there, although no rep, brick or address names it.
+  const photographed = rowFor({ photoDistrict: "Al Mareg, Cairo" });
+  assert.equal(matchesValidationReviewFilters(photographed, filtersFor({ text: "al mareg" })), true, "the photo district is searchable");
+  assert.equal(matchesValidationReviewFilters(rowFor({ photoDistrict: null }), filtersFor({ text: "al mareg" })), false, "a row with no photo district is not found by one");
   assert.equal(matchesValidationReviewFilters(rich, filtersFor({ text: "   " })), true, "a whitespace-only search is treated as no search");
 
   // Two dimensions at once both have to hold.

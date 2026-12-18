@@ -102,6 +102,29 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
 - **Proof:** the workspace of every employee holding a doctor linked to either pharmacy, or of
   `--employee` if given.
 
+### Finish a customer whose doctor is already validated in Phoenix CRM ("he is already validated in phoenix crm")
+
+- **Run:** `owner-ops.ts finish-crm-proof --customers <MKT-HCP code[,code...]>` — a dry run first, then the same line
+  with `--apply`. It prints each customer as completed, waiting or refused with the reason, then opens the owner's
+  request form as the proof. Exit 3 means at least one named customer was not completed.
+- **Function:** `completeCustomersFromCrmProof` in `src/lib/marketing-requests/crm-doctor-completion.ts`. It runs the
+  form's own save as the customer's OWNER, never as B-10: a desk save (`link-doctor`) skips the Phoenix CRM proof.
+- The hourly `marketing-list-check` pass does this by itself, so the job is only for "now". "Not ready" means he
+  already has a photo, no linked Phoenix CRM doctor, rejected, or a second copy of a doctor that owner already holds.
+  His pharmacies do not matter here: each is validated by its location and its Ibn Sina or POS code, or its own photo.
+- **Done this way first:** عمرو درويش محمد and حسام الصباغ محمد (Mohamed Saad), 15 Dec 2026: both
+  `evidence_status` complete, their 3 pharmacy links `system_validated`, the photo credited to Basma Saiid.
+
+### Validate a Direct Orders venue Phoenix already knows ("he is already validated", "it has a code and a location")
+
+- **Nothing to run:** the hourly `marketing-list-check` pass does it, and so does raising an order on the venue.
+  `validateDirectOrderVenuesOnRecord({ dryRun: true, venueIds: [<id>] })` in
+  `src/lib/direct-orders/venue-record-validation-service.ts` answers whether it would, writing nothing.
+- **An empty answer names no reason, so read the venue:** a nursery needs its Phoenix CRM contact declared
+  (`crm_contact_id`) and that doctor validated with a photo; a pharmacy needs a code the sales master holds in the
+  venue's own brick, and a location on file. A venue a person refused or kept held is never validated this way.
+- **Marketing pharmacies that should be in Direct Orders:** `scripts/sync-marketing-venues-to-direct-orders.ts`.
+
 ### Merge a duplicate customer (a doctor saved twice)
 
 - **Run:** `owner-ops.ts merge-customers --survivor <kept customer id> --retired <copy id> --reason "<why: same doctor, same mobile, same pharmacy>"`
@@ -220,6 +243,23 @@ runs by itself the moment management approves (`.claude/rules/time-off.md`).
   (`approval-flow.ts`). It approves through `applyVacationDecisionSequential`, the path his own click runs.
 - **Proof:** each request reads `status` approved, `hr_decision_by_hr_id` B-10, its HR step approved, one
   `hr_own_request_auto_acknowledged` event; no `pending_hr` request has an HR step assigned to its own sender.
+
+### Reject a leave request, or change its type and approve it ("reject Yomna, make Mostafa annual and accept it")
+
+First run 5 Dec 2026: VAC-0883 (a compensatory day whose "event photo" was a hiring poster) rejected, and
+VAC-0938 (a sick day whose "note" was a handwritten medicine list) changed to annual and approved.
+
+- **Run:** a throwaway script in a worktree, with `--env-file-if-exists=.env.local` and the alias loader, as B-10:
+  `createAccessContext({ hrId: "B-10", loginId: "B-10", role: parseRoleStrict("Super Admin"), source: "session" })`.
+- **Reject:** `decideVacationRequest(access, { requestId, decision: "reject", decisionComment })` — a reason is
+  required. It decides his HR step through the same path as his click.
+- **Change the type and approve:** `updateVacationRequestAsAdmin(access, { requestId, vacationType, dayPart,
+  startDate, endDate, status: "approved", notes })` — the Super Admin's manual record update; it re-prices the
+  request against the new type's balance. The unanswered manager steps stay `pending` on an approved request,
+  and no queue shows them (queues read the request's status). The type is never changed by an employee's
+  resubmit: a wrong type is this, or a new request.
+- **Proof:** the request reads `status` rejected/approved and `hr_decision_by_hr_id` B-10, with one
+  `approval_hr_rejected` or `admin_updated` event. Emails are skipped on a local run.
 
 ## Hiring documents
 
@@ -797,6 +837,28 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   and the screen read 0 after. The 7 refused: three with a speciality word, one that dropped a name the sign
   shows, one naming another person, one changing a name the sign shows, one changing the family name.
 
+### Refuse approved places, remove a saved-twice place, join two copies of a building ("review all <rep>'s validations")
+
+First used 15 Dec 2026, on one Nasr City rep's list. Run as him (`resolvePhoenixCrmViewer` on the `B-10` login), dry run
+first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, customers, reviews and visits to a file before.
+
+- **Take back an approved photo:** `refuseValidatedPlace(viewer, { placeId, refusalReason })` (`server/validation-reviews`).
+- **Refuse a building:** `decideSharedPlace(viewer, { sharedPlaceId, decision: "reject", refusalReason, note })`
+  (`server/shared-places`). The note is read by the rep. A doctor with another active place stays validated; only the rest
+  go back to To validate. Earlier visits keep their distance.
+- **What a lost validation costs:** the doctor's earlier visits leave every KPI (`customer_validated` is read live from
+  `validated_at`) until he is validated again. Count them and say so BEFORE he decides.
+- **Remove one of two copies of the same door:** `retirePlace(viewer, { seatId, placeId, reason })` (`server/place-move`).
+  🔴 Any other line's copy (`trusted_basis ->> 'source_place_id'`) is retired with it and its doctor goes back to pending.
+  `shareAcrossLinesQuietly` brings him back only while the two names still match; a doctor renamed since then is skipped in
+  silence. Read the other line's customer afterwards; if he is pending, call `applyLineTwinShares` with that one share,
+  its `sourcePlaceIds` naming the place that was kept.
+- **Join two copies of one building:** the app has no function. One SQL transaction: lock the seat
+  (`pg_advisory_xact_lock(hashtext('phoenix_crm:seat:' || seat))`), repoint each seated place to the kept building
+  (`shared_place_id`, `photo_path` = its `schedule_photo_path`, and its point, address, brick, area and region), leave the
+  hours, session and review alone, refuse if anybody is still seated in the other one, retire it, and write one
+  `place_moved` list event per doctor with `why: shared_places_joined`, before and after. Nobody is notified.
+
 ### Rename a doctor on a rep's list ("remove the speciality word from <name>", "fix the name of <doctor>")
 
 - **Run:** `owner-ops.ts rename-crm-customer --customer <customer id> --name "<the whole new name>"`. Dry run
@@ -856,6 +918,60 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   `crm-same-customer` (the other line writes them ناصف عبد السلام رزق and احمد ناصف). She ended with 79 validated
   and 42 waiting: 8 with no located check-in, 20 with 1 to 4, 14 with 5 or more that do not agree.
 
+### Validate a doctor on a map link the owner gives ("use this location as his trusted location")
+
+- **Only on his own words for that one customer.** It validates with no photo and no readings, so
+  `applyTrustedPointFor` refuses it (it needs 5 readings on 3 days). A link alone is never that word.
+- **Check first:** open the link and take the place marker's `lat` and `lon`, not the map's centre. Tell him the
+  name and town Google shows and how far the rep's visits were, because a rep's visit logged more than 300 m
+  from the point is refused afterwards (500 m at an AM account).
+- **Not on the list yet:** `load-crm-list` first (recipe above), dry run then `--apply`.
+- **Run:** a one-off script, run with the runner's command line from a tree on `origin/main`, repeating
+  `applyTrustedPointFor` with his point in place of the computed one: `blockedReasonFor`; `seatAreaCodes` and
+  `resolvePlaceLocation` for the brick and area; the RPC `phoenix_crm_place_on_trusted_point` with
+  `actor_hr_id: "B-10"`; then `restampVisitLocationsQuietly` (scope `unplaced`), `withdrawValidationNotConfirmed`
+  and `shareAcrossLinesQuietly`.
+- **The basis tells the truth:** `{ source: "owner_supplied_pin", readings: 0, given_by, given_on, link,
+  google_place_name, note }`. Never invent readings.
+- **Proof:** the customer `active` with `validated_at`, and one active place, `point_source trusted`, at his point.
+- First done 15 Dec 2026 for Ahmed Farag (`SEAT-AIF-REP-D14`): إسماعيل الوكيل,
+  customer `a8268db6-3975-4a31-b682-c2bc40d9aa57`, place `62ac6097-905b-45bc-950e-fadfa2b69169`, brick باسيون.
+
+### Move a doctor's saved place to a new map link ("this is his location", a rep's corrected pin)
+
+- **Run:** `owner-ops.ts move-crm-place --customer <customer id> --lat <latitude> --lng <longitude> --reason "<why>"`.
+  Dry run first, then the same line with `--apply`.
+- **What it calls:** `movePlace` in `src/lib/phoenix-crm/server/place-move.ts`, the place-move screen's own. The address,
+  brick and area are read again from the point, every visit is measured again, and a `place_moved` event keeps the point
+  before and after. So a wrong move is undone by moving him back.
+- **The point:** open the link and take the marker (`!3d<lat>!4d<lon>`), never the map's centre (`@lat,lon`).
+- **Check first:** the dry run's brick and area against where the rep says the clinic is, and the rep's other doctors
+  near it. A far brick is a question for the rep, not a move.
+- **Refused:** a customer with no active place or more than one, and one seated in a building.
+- **No note is sent.** The rep must be told, because his visits are now held to 300 m of the new point.
+- First done 17 Dec 2026 for Ahmed Farag: إسماعيل الوكيل, from باسيون to الدلجمون, 14.9 km.
+
+### Take a pharmacy off a doctor in Phoenix CRM ("remove the pharmacies she added", a wrong "direct order" link)
+
+- **Run:** `owner-ops.ts remove-crm-pharmacy --link <pharmacy link id>`. Dry run first, then the same line with
+  `--apply`. One link per run. No note is sent to the rep.
+- **What it calls:** `administerCustomerPotential(viewer, { action: "remove_pharmacy", … })` in
+  `src/lib/phoenix-crm/server/customer-potential.ts`, the Super Admin's "Remove" on the doctor's potential section
+  (`POST /api/phoenix-crm/list/potential/administer`). The link is stamped `removed_at` and `removed_by_hr_id`,
+  never deleted, and the doctor's room for a pharmacy comes back.
+- **Finding the links:** `phoenix_crm_customer_pharmacy_links` by `linked_by_hr_id` (upper-case it), the day and the
+  `pharmacy_name`. One pharmacy linked to two doctors is two links. Check first that nothing else uses it: a
+  `direct_order_pharmacy_id`, a `sato_code`, and a saved figure in `phoenix_crm_customer_potentials`.
+- **Proof:** the run opens the doctor's pharmacy section as the rep who linked it (`loadCustomerPotential`) and
+  prints what is still linked and what the picker offers. A dry run on a link already removed prints that proof alone.
+- 🔴 **A hand-made link that is still active can stand in for the real shop in the picker.** The picker leads with a
+  pharmacy already linked to another doctor, and a sheet shop within 80 m with the same name joins it, so the rep is
+  offered her own hand-typed name instead of the coded shop. Removing the hand-made links brings the coded shop back.
+- 🔴 **CNS has no direct orders, so a CNS rep's "direct order" mark never gets a Sato code and never counts.** The
+  pharmacy is added by hand with its Pharma Overseas or Ibn Sina code instead (name, one code, location).
+- First done 17 Dec 2026 for Rania Alaa (`SEAT-CNS-REP-D16`, Desouk): 7 links made on 16 Dec, the day before the picker
+  offered the distributors' shops, for الصحه, عماد حويله, الحكمه, دكتور ذكي and عبد العزيز الريفي.
+
 ### Approve a rejected validation after all ("Approve it after all", "accept its validation")
 
 - **Run:** `owner-ops.ts restore-crm-validation --review <validation review id> [--name "<corrected name>"]`.
@@ -900,6 +1016,21 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   (CNS, Alexandria 3, `SEAT-CNS-REP-AB3`) احمد سعيد الطابولي, ENT, review `2b3bbef4-c742-44d6-84a4-20de8e89a677`.
   The door's board names د. سعيد سالم الطبولي (his father's clinic); the same door was rejected as the wrong name
   on 23 Nov.
+
+### Reject a place check waiting in "Your call" ("approve that one, reject those")
+
+- **Approving is the runner job above** (`approve-crm-validation`). Rejecting has no runner job yet.
+- **What it calls:** `decideValidationReview(viewer, { reviewId, decision: "reject", refusalReason, note })` in
+  `src/lib/phoenix-crm/server/validation-reviews.ts`, the same path the Reject button takes
+  (`POST /api/phoenix-crm/validation-reviews`). The viewer is built as in "Approve a rejected validation after all"
+  above. A reject needs a `refusalReason` key from `VALIDATION_REFUSAL_REASONS`
+  (`src/lib/phoenix-crm/validation-feedback.ts`); the `note` reaches the rep and their manager in-app. On 5 Dec 2026
+  it ran from a throwaway file in a worktree detached at `origin/main`, with the alias loader and
+  `--env-file-if-exists=.env.local`.
+- **Ids:** `phoenix_crm_validation_reviews.id` where `status = 'pending'`, found by the customer.
+- **There is no "duplicate" reason.** For a second entry of a doctor already on the rep's list, reject with the
+  nearest key and say "duplicate" in the note (or merge the two instead: "Merge a duplicate customer" above).
+- **Proof:** the review is `rejected` with `decided_by_hr_id = 'B-10'`.
 
 ### A hospital or polyclinic with no timetable ("No-timetable exception")
 
@@ -1114,8 +1245,11 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 ### Ahmed Amin's WhatsApp chats page ("show Ahmed Amin the bot's chats", "who can read the chats")
 
 - **Where:** `/employee-portals/satoslim/chats` (his portal rail: "Satoslim WhatsApp Chats", under Sales Data) and
-  `/admin/satoslim/chats` for the Super Admin. Read-only: every chat newest first with filters (date, WhatsApp
+  `/admin/satoslim/chats` for the Super Admin. Sends nothing: every chat newest first with filters (date, WhatsApp
   status, needs a person, offer picked), and one chat opened as bubbles, both sides.
+- **"He replied but it still shows as pending":** he replies from the team's own phone (01050277042), which Phoenix
+  cannot see. He presses **Answered** beside the question, or at the top of the open chat; a question the buyer asks
+  after that waits again, and **Not answered yet** takes a wrong press back.
 - **Seats:** `canViewSatoslimChats(role, hrId)` in `src/lib/satoslim-orders/access.ts` — the Super Admin by role and
   Ahmed Amin (OF-0001) by HR id in `SATOSLIM_CHATS_HR_IDS`. Adding a person is one HR id in that list, in a PR,
   on his word; never by widening the Employee role.
@@ -1123,6 +1257,22 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   order's window (`chatMessageWindow`): a job applicant who also bought Satoslim never shows his job messages.
 
 ## Employees
+
+### Record a resignation ("mark X as resigned")
+
+- **Run:** `owner-ops.ts record-resignation --hr-id <HR id> --date <last working day, YYYY-MM-DD>`, dry run first, then
+  with `--apply`. The last working day decides pay, so it is his: ask when he has not said it, never default it.
+- **What it calls:** `resignEmployeeAndOpenVacancy`, the function behind Employee Master's Resign, after that route's
+  three permission checks. Someone who is not active is refused.
+- **What changes:** resigned, off payroll and off the organogram; the seat is vacant from the next day and its vacancy
+  opens; the login closes once the day has passed; the mailbox task opens.
+- **What it leaves to him:** the resignation stays **Submitted**. Review, Approve and Complete are his presses on the
+  Resignations screen. The "Resignation Submitted" notice is not sent; tell him so.
+- **Proof:** the employee and resignation rows re-read. The organogram tile is `buildOrganogramSeatReport({})`
+  (`organogramRows`), the Resignation Risk board `getRetentionRiskView({ fresh: true })`. A script cannot clear the
+  server's remembered copies, so the live board can name the person for up to two hours more.
+- **First run:** 17 Dec 2026, Ebtissam Alaa (PD-0013), last day 8 December 2026. Her first one, for 24 November, had
+  been cancelled the same day, and its vacancy code then blocked entering that date again.
 
 ### Move an employee to report to another manager ("move X to report to Y")
 
@@ -1149,6 +1299,25 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 - **First run:** 14 Dec 2026, the QPPV (A-3) moved from the Toll Manufacturing Manager (AB) to the CEO (AA). That
   move was a one-off script calling the same `bulkUpdateEmployees` with the actor header. This job is that script,
   saved.
+
+### Make an employee part time, one half of the day ("X is part time, PM only")
+
+- **Run:** `owner-ops.ts part-time --hr-id <employee's HR id> --half pm` (or `am`; `full` puts a full-time day
+  back), dry run first, then the same line with `--apply`. One employee per run, by HR id: read the name first.
+- **What it writes:** `setEmployeeWorkHalf` (`src/lib/employees/employee-directory.ts`) — a PATCH of
+  `contract_type` and `work_half` together, never `upsertEmployee`, which rewrites the whole row. `part time` alone
+  names no half and is judged as a whole day. It runs the Employee Master save's gates first, and
+  `employee_change_log` names B-10. No screen edits `work_half`.
+- **What it changes:** the deductions engine (half days and the Field Day Review) stops asking for the half the
+  contract excludes. With `pm_only`, every board that holds a rep to 2 morning visits a day stops asking too, and
+  reads "Not asked" (17 Dec 2026, `.claude/rules/crm-kpis.md`). Phoenix Ranks leaves the AM call rate out of that
+  rep's average from the next nightly rebuild. It changes no pay, payment mode or leave balance.
+- **What it leaves alone:** half-day deductions already raised for the half the contract leaves out. They are read
+  before the write and listed, and deciding them is the owner's: tell him what is on that list.
+- **Proof:** the row re-read, and the newest `employee_change_log` row: B-10, `contract_type` and `work_half`. After
+  `--apply`, a row that does not show it is exit 3: the write happened, so read the row and do not re-run.
+- **Done for:** Ahmed Farag (12 Oct 2026), Mohamed Gamal of CNS Giza (17 Dec 2026), both by hand
+  before this job was saved. Rule: `docs/half-day-contract-half.md`.
 
 ### Correct employees' mobile numbers ("fix the stored numbers", "put back the 0")
 
@@ -1339,6 +1508,128 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
     copies back onto the brick their sister feed holds (80). That left 26.
   - Every past sales row of the 38 was already in the mapped area, so no area's figures moved.
 
+### Move customers to another town as final ("move the 47 customers from Minya city to Mallawi as final")
+
+- **What it calls**, in this order:
+  1. `addCustomerMapRow({..., brickId: <the new town>, ruling: {before, source: "owner-ruling-<town>-<date>"}})`
+     (`src/lib/sales/normalizer/customer-map.ts`), once per record. The ruling stamps confidence 100, so no
+     monthly file moves the customer back, and it writes the mapping history with what the record held before.
+  2. `healAddressCorrectionHistory(supabase, corrections)` in the same file. Each correction is
+     `{address, brickId, customerCode, distributorCode, previousBrickId, source: "address"}`. The customer's
+     earlier sales follow it, as he ruled on 13 Oct 2026 ("fix and heal historical and future"). A file that
+     touches a locked closing stays whole, and the 20-minute clock rebuilds the totals of the others.
+     `backfill: true` is not enough: it only fills a sales row that has no brick.
+- **Before:**
+  1. 🔴 **Take every Ibn Sina copy of the customer.** `IS`, `IS-S` and `IS-L` carry the same codes, and his
+     rule is that the copies sit in the same brick. An `IS-S` or `IS-L` record often has no name and no
+     address, so a search by address misses it. Read it by its code, and prove it is the same shop from the
+     name and address on its sales rows.
+  2. A record at confidence 100 is an earlier ruling of his. Never move it without asking him about it by name.
+  3. Read `monthly_closing_locks`.
+  4. Save the records, their sales rows and the area totals of every file they touch.
+- **Proof:**
+  - Every record reads back active, on the new brick, at confidence 100, with its name and address unchanged.
+  - Its sales rows in open files carry the new brick; the rows in locked files did not change.
+  - `source_of_sales_brick_move_files` shows every touched file refreshed, and the totals per file, line and
+    area equal the ones saved before. A move inside one area changes no area's figures.
+- First done 15 Dec 2026:
+  - 48 records of 47 customers moved, with 71 earlier sales rows in 12 open files; 45 rows in locked files stayed.
+  - 12 of the 47 had 18 more records on the sister feeds. 17 moved with them. The last was already final
+    from his own sheet of 13 Sep 2026, so it was put to him, and he chose to move it too.
+
+## Films
+
+### Make a narrated film of Phoenix ("make the Phoenix at a glance film in Egyptian Arabic")
+
+- **Run:** write the script to a JSON file, then `owner-ops.ts make-film --body <film.json>` (a dry run: every page
+  address is checked and nothing is ordered), then the same line with `--apply`. Follow it with
+  `owner-ops.ts film-file`, and save it with `owner-ops.ts film-file --out <file.mp4>`.
+- **What it calls:** `makeFilmTool` and `filmStatusTool` (`src/lib/chatgpt-connector/tools/films.ts`), the tools ChatGPT
+  uses. One row goes into `connector_film_jobs`; the **worker** service films it as the owner and stores the MP4 for 7 days.
+- **Script:** `{ "title", "language": "ar", "tone", "scenes": [{ "kind": "title"|"page", "heading", "narration", "path" }] }`
+  (`films/script.ts`). Sentences of about 55 characters, so a caption stays on one line.
+- 🔴 **Read the worker's deployment first:** a film dies with the process, so never order one while the worker is
+  `DEPLOYING` (`railway deployment list --service phoenix-workforce-worker --environment production --json`).
+- **Scout the pages first:** the same pages with no narration, six seconds each, show what masking leaves on screen.
+- **Proof:** look at frames of every page scene and listen to the sound before he gets it. The masking does not reach
+  text inside pictures.
+
+## Database
+
+### Read what the index advisor suggests ("which index would help", "index advice")
+
+pg_cron job `phoenix-index-advice` asks `index_advisor` about production's slowest plain reads (3+ calls, 20 ms+ a
+call) four times a day, at 33 minutes past 00, 06, 12 and 18 Cairo in winter (an hour later in summer), and keeps the
+answer in `public.pg_index_advice`. Read the newest capture:
+
+```bash
+node scripts/index-advice.mjs
+```
+
+It prints the suggestions that cut the planned cost by 20% or more first, then the minor ones, then the reads the
+advisor could not plan. A suggestion production already has in another form (an existing index that starts
+with the same columns) is listed as "already there", never offered. It is read-only. A suggestion worth building ships as a migration (skill `new-migration`),
+never by hand. Function calls are not in it: production tracks top-level statements only, so their inside is
+invisible to the advisor.
+
+🔴 **Never run the capture yourself through the API, the pooler's port 6543 or the Supabase MCP.** The advisor runs
+`deallocate all`, which breaks the connection it is on for whoever uses it next (15 Dec 2026: a sign-in check on
+production failed that way), and `service_role` cannot run it any more. To capture now instead of waiting, let pg_cron
+do it: move the job a few minutes ahead (pg_cron reads UTC), and put the schedule back once the run has started.
+
+```sql
+select cron.alter_job((select jobid from cron.job where jobname = 'phoenix-index-advice'), schedule := '<minute> <hour> * * *');
+-- after it has run:
+select cron.alter_job((select jobid from cron.job where jobname = 'phoenix-index-advice'), schedule := '33 4,10,16,22 * * *');
+select d.status, d.return_message, d.start_time, d.end_time
+  from cron.job_run_details d join cron.job j using (jobid)
+ where j.jobname = 'phoenix-index-advice' order by d.start_time desc limit 3;
+```
+
+A failed run says why in `return_message` there. It also leaves no success in `job_heartbeats`, so the scheduled-jobs
+board shows `phoenix-index-advice` as stranded two hours after the run it missed.
+
+### Read who changed the schema or a permission ("who changed this table", "audit log")
+
+`pgaudit` writes an `AUDIT:` line to the database log for every schema change (DDL) and every grant or role
+change made by the `postgres` role, which every migration uses. Reads and row writes are not logged. Read it with
+the Supabase MCP `query_logs` on production (`ozucdzovmcqvepbozvqf`), a window of 24 hours or less (one call per
+day for a longer range):
+
+```sql
+select timestamp, event_message from logs
+where source = 'postgres_logs' and position(event_message, 'AUDIT:') > 0
+order by timestamp desc limit 100
+```
+
+The Management API's old `analytics/endpoints/logs.all` answers 410; the MCP is the route.
+
+### Free the database's memory by hand ("the database is freezing", "memory is low")
+
+The worker does this by itself on the first reading under 400 MB (`docs/observability.md`, "When memory runs low").
+By hand, on production's project ref, it changes no data and no setting:
+
+```sql
+select public.refresh_rest_connections();
+```
+
+Read the result a minute or two later in the worker's `db_host` lines (`memAvailableMb`). If it stays low, the
+memory is not in the API's connections: look at `pg_stat_activity` for a long query before anything else.
+
+### Did a connection refresh fire in that minute? ("was it the refresh", a burst of timeouts across many screens)
+
+Every refresh, the worker's and one by hand, leaves a row (since 18 Dec 2026). Read it on production beside the
+burst in `app_error_events`:
+
+```sql
+select refreshed_at at time zone 'Africa/Cairo' as cairo, source, mem_available_mb, swap_used_mb
+from public.db_connection_refreshes
+order by refreshed_at desc limit 50;
+```
+
+No row within a minute of the burst rules the refresh out. A failed refresh writes no row; it is only in the
+worker's `db_host_refresh_failed` log line.
+
 ## Deploys
 
 ### Ship a pull request while GitHub Actions is down ("ship 989 through the standby")
@@ -1357,3 +1648,18 @@ node scripts/outage-standby.mjs ship <pr>       # only on his own words; add --w
 - 🔴 The moment GitHub is back, merge that PR the normal way, before any other merge: until then the next
   normal deploy of `main` removes the change. If its checks never started (`startup_failure`), push an
   empty commit to start them.
+
+## Monthly closing
+
+### Make the closing film of a month ("make the December film", "build the monthly closing film")
+
+Not a job of the runner above: it is its own script. It reads production and writes one MP4 per line that published the
+month, in `Videos\Closing films`. It sends nothing. What it may say, and the spare laptop's set-up: `docs/closing-film.md`.
+
+```bash
+node --env-file=.env.local --experimental-strip-types --experimental-specifier-resolution=node \
+  --import ./tests/register-alias-loader.mjs scripts/closing-film.ts --period=2026-12
+```
+
+- Look at every film before he sees it, and send the MP4s to him with `SendUserFile`. Sending one to anyone else is his.
+- "not made" names its reason: the month is not published, or the closing no longer reads its published figure.

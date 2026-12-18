@@ -95,6 +95,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   // notices written for the Medical Rep are sent only once Rep Development is opened to reps.
   { module: "rep_development", eventType: "coaching_shared", label: "A Field Coaching Report was shared with you", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
   { module: "rep_development", eventType: "coaching_rep_acknowledged", label: "A Field Coaching Report is waiting for the Training Manager's acknowledgement", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
+  { module: "rep_development", eventType: "coaching_actions_sent", label: "The Training Manager wrote actions for the next coaching visit", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
   { module: "rep_development", eventType: "coaching_training_manager_acknowledged", label: "A Field Coaching Report is waiting for the second line's acknowledgement", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
   { module: "rep_development", eventType: "survey_manager_handed_in", label: "Your Competency Survey is waiting for your self-assessment", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
   { module: "rep_development", eventType: "survey_self_handed_in", label: "A Medical Rep handed in the Competency Survey self-assessment", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
@@ -431,6 +432,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "system", eventType: "database_restarted", label: "The database restarted", sentFrom: ["src/lib/observability/database-restart-alert.ts"] },
   { module: "system", eventType: "new_app_error", label: "A new error in Phoenix, the first time it appears", sentFrom: ["src/lib/error-monitor/new-error-alert.ts"] },
   { module: "system", eventType: "github_workflow_overdue", label: "A scheduled build job has not run on time", sentFrom: ["src/lib/observability/github-workflow-watch-alert.ts"] },
+  { module: "system", eventType: "search_console_not_indexed", label: "A careers page is not on Google, or Search Console has not let Phoenix in", sentFrom: ["src/lib/observability/search-console-index-watch-alert.ts"] },
   { module: "system", eventType: "scheduled_job_stranded", label: "A scheduled job has stopped running", sentFrom: ["src/lib/observability/job-heartbeat-alert.ts"] },
   { module: "system", eventType: "notification_drain_stranded", label: "Notifications are stuck in the send queue", sentFrom: ["src/lib/notifications/drain-health-alert.ts"] },
   { module: "system", eventType: "notification_held_for_review", label: "An automated email is held for your review", sentFrom: ["src/lib/notifications/held-notification-alert.ts"] },

@@ -12,6 +12,7 @@
  */
 
 import { addDaysIso } from "@/lib/crm/dates";
+import { afterResponse } from "@/lib/http/after-response";
 import { conflictError, forbiddenError, notFoundError, validationError } from "@/lib/http/api-errors";
 import { formatPhoenixLongDate } from "@/lib/i18n/format";
 import {
@@ -24,6 +25,7 @@ import {
 import { requestKindLabel } from "@/lib/phoenix-crm/list-request-rules";
 import { canOverrideDecision, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { callPhoenixCrm, chunk, textOrNull, throwIfError } from "@/lib/phoenix-crm/server/db";
+import { shareAcrossLinesQuietly } from "@/lib/phoenix-crm/server/line-twins";
 import { notifyPhoenixCrm } from "@/lib/phoenix-crm/server/notifications";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { describeTerritory } from "@/lib/phoenix-crm/server/territory";
@@ -269,7 +271,7 @@ async function reverseVisit(viewer: PhoenixCrmViewer, visitId: string, note: str
 async function reverseRequest(viewer: PhoenixCrmViewer, requestId: string, note: string) {
   const { data, error } = await getSupabaseAdmin()
     .from("phoenix_crm_list_requests")
-    .select("id, seat_id, kind, status, customer_name, proposed_grade, requested_by_hr_id, is_test")
+    .select("id, seat_id, kind, status, customer_id, customer_name, proposed_grade, requested_by_hr_id, is_test")
     .eq("id", requestId)
     .maybeSingle();
   throwIfError(error);
@@ -282,6 +284,10 @@ async function reverseRequest(viewer: PhoenixCrmViewer, requestId: string, note:
   await callPhoenixCrm<Row>("phoenix_crm_reverse_list_request", {
     p: { request_id: requestId, actor_hr_id: viewer.hrId, note, is_test: false },
   });
+  // A reversed drop puts him back on the list, where he may have twins (line-twins.ts).
+  if (row.kind === "drop") {
+    await afterResponse("phoenix-crm: share a customer put back across the lines", () => shareAcrossLinesQuietly(textOrNull(row.customer_id)));
+  }
   await notifyPhoenixCrm(
     {
       kind: "request_decided",

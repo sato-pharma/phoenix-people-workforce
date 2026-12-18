@@ -92,6 +92,7 @@ import {
 } from "@/lib/crm/kpis-doctor-filters";
 import { buildKpiBrickRows, KPI_FREQUENCY_STATUS_LABEL, kpiBrickFrequencyColumns, type KpiBrickRow } from "@/lib/crm/kpis-brick-table";
 import { kpiIndexOf, type KpiIndex } from "@/lib/crm/kpi-index";
+import { AM_NOT_ASKED, AM_NOT_ASKED_WHY } from "@/lib/crm/pm-only-rep";
 import { KPI_MANAGER_LEVEL_LABEL, type KpiManagerMeasure, type KpiManagerRow } from "@/lib/crm/kpis-manager-rows";
 import { ACTIVITY_LABEL } from "@/lib/crm/reps-list-activity";
 import type { KpiCoverageDetail, KpiCoverageDoctor, KpiRepRow, KpisBoard } from "@/lib/crm/kpis-board";
@@ -240,6 +241,7 @@ const NOT_SCORED_YET = "Not scored yet";
  * proved rate it would otherwise quote is blank for want of a feed, not zero.
  */
 function sessionCaption(row: KpiRepRow, session: "am" | "pm", target: number, none: string): string {
+  if (session === "am" && row.amNotAsked) return AM_NOT_ASKED_WHY;
   if (row.noGpsFeed) return `${session === "am" ? row.amReported : row.pmReported} reported · none provable`;
   // A started team's first weeks: the visits are saved and score nothing until the customer is
   // validated, so a bare 0 here reads as a rep who did nothing. Say what is actually true instead.
@@ -263,6 +265,8 @@ function planPct(row: KpiRepRow, value: number): string {
  * and this ten. Don't never get average."
  */
 function amPct(row: KpiRepRow): string {
+  // Afternoons only by contract: no morning was asked of him, so there is nothing to be a percentage of.
+  if (row.amNotAsked) return AM_NOT_ASKED;
   if (row.noGpsFeed) return NO_GPS_FEED;
   if (row.hasCallRate && row.amAttainmentPct != null) return `${row.amAttainmentPct}%`;
   // "No calls" would be untrue of a rep whose every call is waiting on its customer.
@@ -304,6 +308,7 @@ function repKpiIndex(row: KpiRepRow): KpiIndex {
     pmAttainmentPct: row.pmAttainmentPct,
     hasCallRate: row.hasCallRate,
     noGpsFeed: row.noGpsFeed,
+    amNotAsked: row.amNotAsked,
     justStarted: Boolean(row.justStarted),
   });
 }
@@ -366,7 +371,7 @@ function isPhoenix(board: KpisBoard): boolean {
 /** Rule 3's daily follow-up for one session — tracked, never a pass or a fail. Empty under the old rules. */
 function followUpText(row: KpiRepRow, session: "am" | "pm"): string {
   const followUp = row.phoenix?.followUp?.[session];
-  if (!followUp) return "";
+  if (!followUp || (session === "am" && row.amNotAsked)) return "";
   if (followUp.reached) return " · month target reached";
   return followUp.neededPerDay == null ? "" : ` · needs ${followUp.neededPerDay.toFixed(2)} a day`;
 }
@@ -761,6 +766,8 @@ function listCoverage(board: KpisBoard, list: "am" | "pm" | "pharmacy"): string 
   for (const report of board.kpiReports) {
     const block =
       list === "am" ? report.ampm.am : list === "pm" ? report.ampm.pm : report.pharmacies.pharmacies;
+    // A rep who works afternoons only is not asked to cover the morning list, so it is not his shortfall.
+    if (!block.coverage.score.scored && block.coverage.score.reason === "not-asked") continue;
     panel += block.coverage.panel;
     visited += block.coverage.visited;
   }
@@ -1304,14 +1311,23 @@ function CallRateTable({ context, rows }: { context: ViewContext; rows: KpiRepRo
             />
             <td className={NUM}>{row.workingDays}</td>
             <td className={NUM}>
-              {rate(row.amRate)} <span className="text-phx-xs font-bold text-slate-400">of {board.amTarget}</span>
-              <span className="mt-0.5 block text-phx-xs font-semibold leading-4 text-slate-500">
-                {amPct(row)} ·{" "}
-                {row.noGpsFeed
-                  ? `${row.amReported} reported, none provable`
-                  : `${row.amVerified} of ${row.workingDays * board.amTarget} asked for`}
-                {followUpText(row, "am")}
-              </span>
+              {row.amNotAsked ? (
+                <>
+                  {AM_NOT_ASKED}
+                  <span className="mt-0.5 block text-phx-xs font-semibold leading-4 text-slate-500">{AM_NOT_ASKED_WHY}</span>
+                </>
+              ) : (
+                <>
+                  {rate(row.amRate)} <span className="text-phx-xs font-bold text-slate-400">of {board.amTarget}</span>
+                  <span className="mt-0.5 block text-phx-xs font-semibold leading-4 text-slate-500">
+                    {amPct(row)} ·{" "}
+                    {row.noGpsFeed
+                      ? `${row.amReported} reported, none provable`
+                      : `${row.amVerified} of ${row.workingDays * board.amTarget} asked for`}
+                    {followUpText(row, "am")}
+                  </span>
+                </>
+              )}
             </td>
             <td className={NUM}>
               {rate(row.pmRate)} <span className="text-phx-xs font-bold text-slate-400">of {board.pmTarget}</span>
@@ -2935,8 +2951,11 @@ function sessionFigures(row: KpiRepRow, board: KpisBoard, session: "am" | "pm") 
   const am = session === "am";
   const target = am ? board.amTarget : board.pmTarget;
   const verified = am ? row.amVerified : row.pmVerified;
-  const asked = row.workingDays * target;
+  // Afternoons only: the morning asks nothing of him, so he is neither short of it nor at it.
+  const notAsked = am && row.amNotAsked === true;
+  const asked = notAsked ? 0 : row.workingDays * target;
   return {
+    notAsked,
     target,
     verified,
     reported: am ? row.amReported : row.pmReported,
@@ -2946,7 +2965,7 @@ function sessionFigures(row: KpiRepRow, board: KpisBoard, session: "am" | "pm") 
     fill: am ? amFill(row) : pmFill(row),
     asked,
     // A rep with no GPS feed has no proved calls, so there is no shortfall to state for him.
-    short: row.noGpsFeed ? null : Math.max(0, asked - verified),
+    short: row.noGpsFeed || notAsked ? null : Math.max(0, asked - verified),
   };
 }
 
@@ -2956,7 +2975,8 @@ function CallRateSessionTiles({ board, partial, session }: { board: KpisBoard; p
   const { totals } = board;
   const callWord = isPhoenix(board) ? "visits" : "verified";
   // A rep too new to judge is left out of the asks and the shortfall, as the team totals leave her.
-  const scored = board.reps.filter((row) => !row.noGpsFeed && !row.justStarted);
+  // So is a rep who works afternoons only, on the AM view: nobody asked a morning of him.
+  const scored = board.reps.filter((row) => !row.noGpsFeed && !row.justStarted && !(am && row.amNotAsked));
   const target = am ? board.amTarget : board.pmTarget;
   const askedFor = scored.reduce((sum, row) => sum + sessionFigures(row, board, session).asked, 0);
   const short = scored.reduce((sum, row) => sum + (sessionFigures(row, board, session).short ?? 0), 0);
@@ -3098,7 +3118,9 @@ function CallRateSessionTable({
                 <span className="mt-0.5 block text-phx-xs font-semibold leading-4 text-slate-500">
                   {row.noGpsFeed
                     ? `${figures.reported} reported, none provable`
-                    : `of ${figures.asked} asked for${figures.reported !== figures.verified ? ` · ${figures.reported} reported` : ""}`}
+                    : figures.notAsked
+                      ? "none asked for"
+                      : `of ${figures.asked} asked for${figures.reported !== figures.verified ? ` · ${figures.reported} reported` : ""}`}
                 </span>
               </td>
               <MeasureCell
@@ -3107,13 +3129,13 @@ function CallRateSessionTable({
                   sessionCaption(row, session, figures.target, "No calls") + followUpText(row, session)
                 }
                 fill={figures.fill}
-                value={rate(figures.perDay)}
+                value={figures.notAsked ? AM_NOT_ASKED : rate(figures.perDay)}
               />
-              <td className={`${NUM} ${toneOf(figures.band).text}`}>{figures.pct}</td>
+              <td className={`${NUM} ${toneOf(figures.band).text}`}>{figures.notAsked ? "—" : figures.pct}</td>
               <td className={NUM}>
                 {figures.short == null ? "—" : figures.short}
                 <span className="mt-0.5 block text-phx-xs font-semibold leading-4 text-slate-500">
-                  {figures.short == null ? "No GPS feed" : figures.short === 0 ? "At or above target" : "to reach the target"}
+                  {figures.notAsked ? "Nothing owed" : figures.short == null ? "No GPS feed" : figures.short === 0 ? "At or above target" : "to reach the target"}
                 </span>
               </td>
             </tr>
@@ -3151,10 +3173,14 @@ function SessionCard({
       />
       <div className="mt-2.5">
         <div className="flex items-baseline justify-between gap-3">
-          <span className={`text-lg font-black tabular-nums ${toneOf(figures.band).text}`}>{rate(figures.perDay)}</span>
-          <span className="text-phx-sm font-black tabular-nums text-slate-500">
-            of {figures.target} a day · {figures.pct}
+          <span className={`text-lg font-black tabular-nums ${toneOf(figures.band).text}`}>
+            {figures.notAsked ? AM_NOT_ASKED : rate(figures.perDay)}
           </span>
+          {figures.notAsked ? null : (
+            <span className="text-phx-sm font-black tabular-nums text-slate-500">
+              of {figures.target} a day · {figures.pct}
+            </span>
+          )}
         </div>
         <KpiMeter band={figures.band} value={figures.fill} />
         <p className="mt-1 text-phx-sm leading-4 text-slate-500">
@@ -3173,7 +3199,7 @@ function SessionCard({
             {row.noGpsFeed ? "—" : figures.verified}
           </dd>
           <dd className="text-phx-sm leading-4 text-slate-500">
-            {row.noGpsFeed ? `${figures.reported} reported` : `of ${figures.asked} asked for`}
+            {row.noGpsFeed ? `${figures.reported} reported` : figures.notAsked ? "none asked for" : `of ${figures.asked} asked for`}
           </dd>
         </div>
         <div className="min-w-0">

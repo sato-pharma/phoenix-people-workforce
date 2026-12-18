@@ -3,6 +3,7 @@ import { assessCaptureTrust } from "@/lib/evidence/capture-trust";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { loadMarketingEvidencePhotosByEntityIds } from "@/lib/marketing-requests/evidence-photo-storage";
+import { checkPharmacyOnRecord, pharmacyStands } from "@/lib/marketing-requests/pharmacy-on-record";
 
 import { assertVerifiedCapturesAccess } from "./access";
 import { loadMarketingDistributorCodes } from "./distributor-codes";
@@ -16,9 +17,11 @@ import type { VerifiedMarketingCaptureRow, VerifiedMarketingCapturePharmacy } fr
 // "Verified" here is decided the same way PR #4336 decides it for the Validated tab: from the LIVE
 // evidence, never the stored `validation_status` stamp (owner, 2026-09-24). A marketing customer is
 // verified when his own capture is `complete` — a GPS fix plus a timestamped live photo that reached
-// the bucket — AND every pharmacy actively linked to him is `complete` too, with at least one such
-// pharmacy. That is exactly `customerIsEvidenceValidated`; this loader is its list form, resolving
-// the photos, the location and the people so the gallery can render without a second call per row.
+// the bucket — AND every pharmacy actively linked to him stands too, with at least one such pharmacy:
+// on its own complete capture, or on its record (a location and an Ibn Sina or POS code Phoenix
+// recognises; `pharmacy-on-record.ts`). That is exactly `customerIsEvidenceValidated`; this loader is
+// its list form, resolving the photos, the location and the people so the gallery can render without a
+// second call per row. A pharmacy that stands on record has no photo and its tile says so.
 //
 // Company-wide on purpose, gated to Super Admin at the top — the same posture as the Validated
 // Customer register, and the reason the gate is the app's narrowest (see access.ts).
@@ -54,6 +57,14 @@ type PharmacyRow = {
   captured_at: string | null;
   extracted_area_name: string | null;
   extracted_governorate_name: string | null;
+};
+
+type CodeRow = {
+  active: boolean | null;
+  distributor_id: number | null;
+  master_match_kind: string | null;
+  pharmacy_id: string;
+  reference_status: string | null;
 };
 
 type LinkRow = { customer_id: string; pharmacy_id: string; active: boolean | null };
@@ -119,13 +130,42 @@ export async function listVerifiedMarketingCaptures(
     for (const row of (data ?? []) as PharmacyRow[]) pharmacyById.set(row.id, row);
   }
 
+  // A pharmacy short of its own capture can still stand on its location and codes.
+  const codesByPharmacy = new Map<string, CodeRow[]>();
+  const uncaptured = allPharmacyIds.filter((id) => pharmacyById.get(id)?.evidence_status !== COMPLETE);
+  for (let index = 0; index < uncaptured.length; index += 200) {
+    const { data, error } = await supabase
+      .from("marketing_pharmacy_distributor_codes")
+      .select("pharmacy_id, distributor_id, master_match_kind, reference_status, active")
+      .in("pharmacy_id", uncaptured.slice(index, index + 200))
+      .neq("active", false);
+    if (error) throw error;
+    for (const row of (data ?? []) as CodeRow[]) {
+      codesByPharmacy.set(row.pharmacy_id, [...(codesByPharmacy.get(row.pharmacy_id) ?? []), row]);
+    }
+  }
+  const stands = (id: string): boolean => {
+    const pharmacy = pharmacyById.get(id);
+    if (!pharmacy) return false;
+    return pharmacyStands(pharmacy.evidence_status, checkPharmacyOnRecord({
+      codes: (codesByPharmacy.get(id) ?? []).map((code) => ({
+        active: code.active,
+        distributorId: code.distributor_id,
+        masterMatchKind: code.master_match_kind,
+        referenceStatus: code.reference_status,
+      })),
+      latitude: pharmacy.captured_latitude,
+      longitude: pharmacy.captured_longitude,
+    }));
+  };
+
   // Keep only the customers that pass the WHOLE rule: at least one linked pharmacy, and every one of
-  // them complete. `every` on an empty list is true, so the length guard is what enforces "captured
+  // them standing. `every` on an empty list is true, so the length guard is what enforces "captured
   // at least one venue" — matching `customerIsEvidenceValidated`, which returns false for zero links.
   const verified = customers.filter((customer) => {
     const pharmacyIds = pharmacyIdsByCustomer.get(customer.id) ?? [];
     if (pharmacyIds.length === 0) return false;
-    return pharmacyIds.every((id) => pharmacyById.get(id)?.evidence_status === COMPLETE);
+    return pharmacyIds.every(stands);
   });
   if (verified.length === 0) return [];
 

@@ -25,6 +25,7 @@ type Declared = {
     {
       healthcheckPath?: string;
       healthcheckTimeout?: number;
+      overlapSeconds?: number;
       restartPolicyType?: string;
       restartPolicyMaxRetries?: number;
       mounts: Array<{ path: string; volume: string }>;
@@ -41,6 +42,7 @@ type Live = {
       id: string;
       healthcheckPath: string | null;
       healthcheckTimeout: number | null;
+      overlapSeconds?: number | null;
       restartPolicyType: string | null;
       restartPolicyMaxRetries: number | null;
     }
@@ -57,6 +59,7 @@ export default defineRailway(() => {
     deploy: {
       healthcheckPath: "/api/readyz",
       healthcheckTimeout: 900,
+      overlapSeconds: 60,
       restartPolicyType: "ON_FAILURE",
       restartPolicyMaxRetries: 10,
     },
@@ -71,7 +74,7 @@ export default defineRailway(() => {
 function liveMatching(): Live {
   return {
     services: {
-      app: { id: "s-app", healthcheckPath: "/api/readyz", healthcheckTimeout: 900, restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 10 },
+      app: { id: "s-app", healthcheckPath: "/api/readyz", healthcheckTimeout: 900, overlapSeconds: 60, restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 10 },
       tablets: { id: "s-tab", healthcheckPath: null, healthcheckTimeout: null, restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 10 },
     },
     volumes: [{ name: "files-disk", mountPath: "/srv/files", serviceId: "s-tab" }],
@@ -101,6 +104,11 @@ export function runRailwayDeploySettingsDriftTests() {
   const noProbe = liveMatching();
   noProbe.services.app.healthcheckPath = null;
   assert.match(compareDeploySettings(declared, noProbe).join("\n"), /app: healthcheckPath is null on Railway/);
+
+  // The swap overlap cleared in the dashboard (it was blank until 2026-12-15, and a page got a 502).
+  const noOverlap = liveMatching();
+  noOverlap.services.app.overlapSeconds = null;
+  assert.match(compareDeploySettings(declared, noOverlap).join("\n"), /app: overlapSeconds is null on Railway, 60 in/);
 
   // A restart policy switched to ALWAYS.
   const always = liveMatching();
@@ -156,6 +164,7 @@ export function runRailwayDeploySettingsDriftTests() {
   }
   assert.equal(real.services["phoenix-people-workforce"].healthcheckPath, "/api/readyz");
   assert.ok((real.services["phoenix-people-workforce"].healthcheckTimeout ?? 0) >= 600, "the app's window was not read as the release gate needs it");
+  assert.equal(real.services["phoenix-people-workforce"].overlapSeconds, 60, "the app's swap overlap was not read, so the daily check would never notice it cleared");
   assert.ok(real.volumes.includes("headwind-db-eu-volume"), "the parser did not read the Headwind database volume");
 
   // A name on the real list must be a service the real file declares, or the entry excuses nothing and

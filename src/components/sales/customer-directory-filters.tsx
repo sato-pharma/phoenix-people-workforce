@@ -3,6 +3,7 @@
 import { ChevronDown, RotateCcw, Search } from "lucide-react";
 import { useMemo } from "react";
 
+import { useDropdownPanelPlacement } from "@/hooks/use-dropdown-panel-placement";
 import type { CustomerDirectoryFilterOptions } from "@/lib/sales/customer-directory";
 import { cn } from "@/lib/utils";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -38,6 +39,9 @@ function toggle(list: string[], code: string) {
   return list.includes(code) ? list.filter((item) => item !== code) : [...list, code];
 }
 
+/** The panel's full width in CSS pixels. On a phone the hook keeps the whole panel on the screen. */
+const PANEL_WIDTH = 288;
+
 function MultiSelect({
   label,
   onClear,
@@ -52,9 +56,16 @@ function MultiSelect({
   selected: string[];
 }) {
   const count = selected.length;
+  const { detailsRef, onSummaryClick, onToggle: onPanelToggle, panelStyle } = useDropdownPanelPlacement({
+    keepLeft: true,
+    preferredWidth: PANEL_WIDTH,
+  });
   return (
-    <details className="group relative">
-      <summary className="flex h-10 cursor-pointer list-none items-center gap-2 border border-phx-line bg-white px-3 text-sm font-semibold text-phx-ink transition hover:border-phx-accent-line [&::-webkit-details-marker]:hidden">
+    <details className="group relative" onToggle={onPanelToggle} ref={detailsRef}>
+      <summary
+        className="flex h-10 cursor-pointer list-none items-center gap-2 border border-phx-line bg-white px-3 text-sm font-semibold text-phx-ink transition hover:border-phx-accent-line [&::-webkit-details-marker]:hidden"
+        onClick={onSummaryClick}
+      >
         {label}
         {count > 0 ? (
           <span className="bg-phx-accent px-1.5 text-xs font-black text-white">{count}</span>
@@ -63,7 +74,10 @@ function MultiSelect({
         )}
         <ChevronDown className="h-4 w-4 text-slate-400 transition group-open:rotate-180" />
       </summary>
-      <div className="absolute left-0 z-40 mt-1 max-h-72 w-72 overflow-auto border border-phx-line bg-white p-2 shadow-[0_18px_42px_rgba(15,23,42,0.16)]">
+      <div
+        className="absolute left-0 z-40 mt-1 max-h-72 w-72 max-w-full overflow-y-auto border border-phx-line bg-white p-2 shadow-[0_18px_42px_rgba(15,23,42,0.16)]"
+        style={panelStyle}
+      >
         <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2">
           <span className="text-phx-sm font-bold uppercase tracking-[0.16em] text-slate-500">{count} selected</span>
           <button className="text-xs font-bold text-phx-accent hover:underline" onClick={onClear} type="button">Clear</button>
@@ -182,8 +196,10 @@ export function CustomerDirectoryFilters({
         options={options.distributors}
         selected={value.distributorCodes}
       />
-      <div className="flex items-center gap-1">
-        <span className="text-phx-sm font-bold uppercase tracking-[0.16em] text-slate-500">Period</span>
+      {/* On a phone "Period" takes a line of its own: beside the two month boxes its last letters sat
+          under the first one. From `sm` up it is the same single row as before. */}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 sm:flex">
+        <span className="col-span-3 text-phx-sm font-bold uppercase tracking-[0.16em] text-slate-500">Period</span>
         <SearchableSelect
           aria-label="From period"
           className={periodSelect}

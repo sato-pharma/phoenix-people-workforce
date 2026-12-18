@@ -299,7 +299,7 @@ export async function runRunTestsShardedTests() {
     suite.splice(suite.indexOf(slowName), 1);
     suite.push(slowName, "runSynthetic7Tests" /* a function registered twice */, "");
 
-    for (const total of [1, 2, 3, 4, 6]) {
+    for (const total of [1, 2, 3, 4, 6, 8]) {
       const dealers = Array.from({ length: total }, () => createShardDeal(total));
       const claims = new Array<number>(suite.length).fill(0);
       suite.forEach((name, call) => {
@@ -321,7 +321,7 @@ export async function runRunTestsShardedTests() {
     const b = createShardDeal(4, reversed);
     suite.forEach((name, call) => assert.equal(a(name), b(name), `the table's key order moved call ${call}`));
 
-    // Balance: estimated load per shard within 5% of the mean at two parts × two shards — where
+    // Balance: estimated load per shard within 5% of the mean at four shards — where
     // round-robin leaves the slow test's shard far behind the others. Checked twice: with a synthetic
     // 120 s test registered LAST (so the property does not hang on today's numbers), and with the real table.
     const balance = (table: Readonly<Record<string, number>>, calls: string[]) => {
@@ -350,6 +350,13 @@ export async function runRunTestsShardedTests() {
         assert.ok(Math.max(...roundRobin) > mean * 1.5, "the synthetic suite must be one round-robin cannot balance, or the check above proves nothing");
       }
     }
+
+    // And at the eight shards ci.yml really runs (four parts × two, 15 Dec 2026), with the real table.
+    const atEight = createShardDeal(8);
+    const eight = new Array<number>(8).fill(0);
+    for (const name of suite) eight[atEight(name)] += KNOWN_SLOW_TESTS_MS[name] ?? DEFAULT_TEST_MS;
+    const eightMean = eight.reduce((s, x) => s + x, 0) / 8;
+    assert.ok(Math.max(...eight) <= eightMean * 1.05, `at eight shards the deal left one at ${Math.max(...eight)} ms against a mean of ${eightMean.toFixed(0)} ms`);
   }
 
   // ── 14. The runner USES the deal, and every table entry is a test the runner registers ─────────
@@ -481,6 +488,11 @@ export async function runRunTestsShardedTests() {
     const body = runner.slice(declaredAt, runner.indexOf("\n}\n", declaredAt));
     assert.match(body, /writeWatchMarker\?\.\(`PHX_TEST_START \$\{watchId\} /, "runTest must announce a test before it runs");
     assert.match(body, /\} finally \{\n\s+writeWatchMarker\?\.\(`PHX_TEST_END \$\{watchId\}\\n`\);/, "runTest must announce the end in a finally, so a FAILED test ends too");
+    assert.match(
+      body.slice(body.indexOf("} finally {")),
+      /if \(globalThis\.fetch !== suiteFetch\) \{\n\s+globalThis\.fetch = suiteFetch;/,
+      "runTest must put the real fetch back after every test: one stand-in left behind failed an unrelated test twice (15 Dec 2026)",
+    );
     assert.match(
       runner,
       /const writeWatchMarker = shardSpec \? process\.stdout\.write\.bind\(process\.stdout\) : null;/,

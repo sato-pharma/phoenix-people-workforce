@@ -19,6 +19,7 @@ import { isRetentionRiskSubjectTitle } from "@/lib/retention-risk/eligibility";
 import { getNationalHolidayDateSet } from "@/lib/vacation/national-holidays";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { queryVisits } from "@/lib/crm/reads";
+import { RETENTION_RISK_CACHE_TAG } from "@/lib/dashboard/invalidation";
 import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
 import { loadPhoenixWorkEvidenceDays } from "@/lib/crm/phoenix-work-evidence";
 import { mergePhoenixWorkEvidence } from "@/lib/retention-risk/phoenix-evidence";
@@ -361,7 +362,7 @@ const computeRetentionRiskCached = unstable_cache(
     return view;
   },
   ["retention-risk-view"],
-  { revalidate: CACHE_REVALIDATE_SECONDS, tags: ["retention-risk"] },
+  { revalidate: CACHE_REVALIDATE_SECONDS, tags: [RETENTION_RISK_CACHE_TAG] },
 );
 
 /** The board's data. Pass `fresh` for the sweep, which must never read a cached answer. */

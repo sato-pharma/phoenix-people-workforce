@@ -160,10 +160,11 @@ masked data (made-up names and numbers, safe to post), a voice-over with caption
 twenty minutes. **ChatGPT writes the script and calls the tool. Phoenix renders the film in the
 background and returns a private link.** No one in Phoenix makes the film by hand.
 
-- **`phoenix_make_film`** takes `{ title, language? (en|ar), voice?, tone?, viewport?, scenes[1..80] }`.
+- **`phoenix_make_film`** takes `{ title, language? (en|ar), tone?, viewport?, scenes[1..80] }`.
   Each scene is a **title** card (the Phoenix black ground, the heading, the narration read over it) or a
   **page** (a live Phoenix page opened read-only and scrolled while the narration is read). A scene
-  has a heading, up to 1,500 characters of narration, and for a page its `path`. `seconds` (3 to 180)
+  has a heading, up to 1,500 characters of narration, and for a page its `path`. `still: true` holds the camera on the
+  top of a page instead of scrolling it, when what the voice speaks of is there. `seconds` (3 to 180)
   is optional and sets how long the scene lasts at least. Before anything is queued, every page scene
   must name a page. Each `path` goes through the same capture fence as the screenshots (its refusal goes
   back to ChatGPT word for word). The whole film must fit in twenty minutes by a reading estimate
@@ -182,10 +183,33 @@ A film that has not ended in 75 minutes is stopped. A job left rendering for 90 
 Each person may have 3 films waiting at once.
 
 **How it is made** (`films/render.ts`).
-1. **Voice.** Each scene's narration is read aloud through the one AI door (`createOpenAiSpeech` in
-   `src/lib/ai/openai-client.ts`) before the browser opens. If no voice can be had, the film is made
-   with captions only and the status says so.
-2. **Pictures.** Each scene is filmed in the capture browser behind the GET-only fence, at up to 14
+1. **Voice** (`films/narration.ts`). Every film is read by **Charon**, the Google voice the owner picked on
+   15 Dec 2026 ("use voice 5 for the Phoenix films") after rejecting the OpenAI voices the films had until
+   then, whose engine OpenAI shuts on 6 Jan 2027. There is no voice to choose. `src/lib/ai/gemini-speech.ts`
+   asks the live model he heard, `gemini-3.8-live`, and tells it to say the narration word for word, in
+   everyday Egyptian when the film is in Arabic. All of it is recorded before the browser opens, two scenes
+   at a time.
+   - **Each take is checked.** It is played back to a second line of the same Google model
+     (`listenWithGemini`), which writes down what was said, and that is compared with the script. Three words
+     or more in a row added or missing, and the scene is recorded again, three takes at most; then the closest
+     one is used. On 15 Dec 2026, 17 of 18 takes were word for word and one said its last phrase twice. When
+     nobody can listen, the takes are used unchecked. Never Groq's Whisper: its free plan answers 100 requests
+     a day for the whole of Phoenix, the reps' spoken notes included, and one film would use them up.
+   - **A line has ended at `generationComplete`**, when all the sound is in. `turnComplete` comes only once the
+     speech would have been played, up to a minute later on a long scene.
+   - **A take that fails** (a dropped connection, a busy minute) is tried again after 5 seconds, then after 30.
+   - **One voice for the whole film.** If `gemini-3.8-live` still refuses, `gemini-4-live` (Charon too) records
+     the whole film from the start. If neither answers, the film is made with captions only and the status
+     says so.
+   - **Every scene at one loudness** (-16 LUFS, `segmentArgs`): takes of the same voice were up to 7 dB apart.
+   - **The key** is `GEMINI_API_KEY`, and the film is made on the **worker** service, so the worker needs its
+     own reference to it. Without it, every film comes out with captions only.
+2. **Pictures.** A page is filmed only once nothing on it is still loading (`pageIsReady`: no grey bar, no
+   spinner and no part that says it is busy, three looks in a row). It gets 60 seconds, then one more opening
+   and 60 more, and after that it is filmed as it is and the status names it. The worker answers its own pages
+   with nothing remembered: on 15 Dec 2026 the home page took 34 seconds where 17 were allowed, and three pages
+   of the first film were grey bars. A page that has stopped answering altogether (15 seconds without a word,
+   `pageAnswers`) ends the film with its name in the message. Each scene is filmed in the capture browser behind the GET-only fence, at up to 14
    frames a second. Each frame is held until the next one (`frameConcatList`) and written at 24 frames a
    second.
 3. **Captions.** The narration is cut into cues of two lines at most (90 characters), by sentence,
@@ -194,11 +218,31 @@ Each person may have 3 films waiting at once.
 4. **Masking** (`films/page-script.ts`, `MASK_CORE`). Before a page's own code runs, every text it
    shows is rewritten, and rewritten again whenever the page changes it:
    - **Names:** every name of two words or more that Phoenix holds (`connector_film_mask_names()`) is
-     swapped for a made-up name in the same script, the same one every time.
+     swapped for a made-up name in the same script, the same one every time. The list holds the **short**
+     names of staff too (the nickname, and the first two words of a longer name). Until 15 Dec 2026 it held
+     the full legal names alone, and the screens print the short ones, so 141 staff were on no list.
+     `FILM_KEEP` holds what the customer list has that is no person: the company's own name and two labels.
    - **Emails:** swapped for `personNNNN@example.com`.
-   - **Numbers:** every run of three digits or more gets new digits, the same way every time.
-   - Kept as they are: dates, times and years (1900–2099).
-   - Staff photos are blurred.
+   - **Numbers:** every run of three digits or more becomes a made-up number that keeps its place. An amount
+     grows by 15% to 65%, by how much depends on its size, and a percentage is bent around 100. So a ranking
+     still runs from the top down and a target not met is not shown as met. How far the numbers move is drawn
+     anew for every film and written nowhere. Phone numbers, national ids and codes get random digits. Until
+     15 Dec 2026 every number did, and the first film ranked 40, 58, 22.
+   - **Short numbers:** one or two digits change too when they are money, a percentage or a shortened amount
+     (EGP 27, 81%, 3.4M), and so do the digits of an HR id (B-10). The sign is also looked for in the text
+     beside the number, because a screen often prints "81" and "%" as two pieces. A short number was always
+     kept until 15 Dec 2026, and the second film showed the company's real net payroll. That film was never sent.
+   - **Initials:** the letters in the box beside a masked name become those of the made-up name. When the two
+     are the same letters the box is left alone. Until 15 Dec 2026 it was written again, the script answered its
+     own change for ever, and the film stood still on Employees.
+   - Kept as they are: real dates and times, years (1900–2099), 100 (the top of a scale), a medicine's strength
+     (500 mg), the 360 of Employee 360 and Customer 360, a plain short count (Room 12), and a leave balance in
+     quarter days (17.5 used), which has to add up with the days beside it. A hyphen, a slash or a colon beside
+     a number does not make it a date, so a range like 450-500 is masked.
+   - **Pictures:** every picture, video and embedded document is blurred, except the logos in `/brand/` and
+     drawn icons. The rule names what is safe, never what is private. The blur sits in
+     `document.adoptedStyleSheets`: a style tag in the page's head is thrown away when the app redraws the
+     page, and the first film then showed three staff faces.
    - **Not reached:** a chart drawn on a canvas and text inside a picture. The tool says so, so watch
      the film before posting it.
 5. **The file.** One MP4 is stored like every connector file: a `connector_files` row, a link only

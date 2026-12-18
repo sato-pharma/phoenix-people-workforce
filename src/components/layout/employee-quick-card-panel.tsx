@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Mail, Phone, Search } from "lucide-react";
+import { ArrowRight, Mail, Phone, Search, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * The admin topbar's EMPLOYEE QUICK CARD panel (owner, 9 Dec 2026): part of a name or an HR ID in,
- * up to eight people out, each with an Employee 360 link.
+ * up to eight people out, each with an Employee 360 link when the seat can open that person's.
  *
  * It asks `GET /api/employees/quick-card`, never the full `/api/employees` directory — that one
  * carries pay, the bank account and the national ID, and this is a glance from every admin page.
@@ -180,13 +180,28 @@ export function EmployeeQuickCardPanel({ isAdminMode, onClose, onTogglePin, pinn
                       </div>
                     ) : null}
                   </dl>
-                  <Link
-                    className={cn("mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold leading-none underline-offset-2 hover:underline", tone.accentText)}
-                    href={card.profileHref}
-                  >
-                    Open Employee 360
-                    <ArrowRight className="h-3 w-3" />
-                  </Link>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    {card.profileHref ? (
+                      <Link
+                        className={cn("inline-flex items-center gap-1 text-[11px] font-bold leading-none underline-offset-2 hover:underline", tone.accentText)}
+                        href={card.profileHref}
+                      >
+                        Open Employee 360
+                        <ArrowRight className="h-3 w-3" />
+                      </Link>
+                    ) : null}
+                    {card.emailHref || card.mobileHref ? (
+                      // A vCard of this same card: one tap saves the colleague to the phone's contacts (src/lib/employees/vcard.ts).
+                      <a
+                        className={cn("inline-flex items-center gap-1 text-[11px] font-bold leading-none underline-offset-2 hover:underline", tone.accentText)}
+                        download
+                        href={`/api/employees/quick-card/vcard?hrId=${encodeURIComponent(card.hrId)}`}
+                      >
+                        <UserPlus aria-hidden className="h-3 w-3" />
+                        Save contact
+                      </a>
+                    ) : null}
+                  </div>
                 </li>
               ))}
             </ul>

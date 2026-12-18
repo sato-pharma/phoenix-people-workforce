@@ -209,11 +209,14 @@ export function birthdayStripLabel(ordinal: number): string {
 /**
  * The sentence under the name on a birthday card. NO PRONOUNS (like `milestoneCitation`), and NO
  * AGE — it marks the birthday and names the ordinal at Sato Pharma, never a number of years lived.
- * "marks", never "completes": nobody completes a birthday.
+ * "marks", never "completes": nobody completes a birthday. It takes its article ("a first birthday",
+ * "an eighth birthday"), as the service sentence does ("completes a first year").
  */
 export function birthdayCitation(input: { firstName: string; ordinal: number; on: PlainDate }): string {
   const { firstName, ordinal, on } = input;
-  return `On ${formatPlainDateWords(on)}, ${firstName} marks ${ordinalWord(ordinal)} birthday at Sato Pharma — a day the whole company is glad to share.`;
+  const word = ordinalWord(ordinal);
+  const article = /^[aeiou]/i.test(word) ? "an" : "a";
+  return `On ${formatPlainDateWords(on)}, ${firstName} marks ${article} ${word} birthday at Sato Pharma — a day the whole company is glad to share.`;
 }
 
 // ── The calendar's milestone ladder ──────────────────────────────────────────
@@ -290,9 +293,21 @@ export function milestoneDate(hire: PlainDate, spec: MilestoneSpec): PlainDate {
   return { year, month, day: Math.min(hire.day, daysInMonth(year, month)) };
 }
 
+/**
+ * `days` may be negative. It once only carried FORWARDS, so the print history's "last 90 days" came
+ * out as `2026-12--75`, the read was refused, and the page said no cards had been printed (15 Dec 2026).
+ */
 export function addDays(date: PlainDate, days: number): PlainDate {
   let { year, month, day } = date;
   day += days;
+  while (day < 1) {
+    month -= 1;
+    if (month < 1) {
+      month = 12;
+      year -= 1;
+    }
+    day += daysInMonth(year, month);
+  }
   for (;;) {
     const size = daysInMonth(year, month);
     if (day <= size) break;

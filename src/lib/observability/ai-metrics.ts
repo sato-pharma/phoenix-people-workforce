@@ -20,6 +20,7 @@
 // to show.
 
 import { logAppError } from "@/lib/error-monitor/service";
+import { sendAiCallTrace } from "@/lib/observability/langfuse-traces";
 
 // One entry per distinct call-site family (openai-client.ts covers several consumers behind one
 // choke point; the sales AI paths are separate because they hit different providers).
@@ -30,6 +31,9 @@ export type AiCallComponent =
   // `chatgpt_connector_film_voice` reads the narration of a film the owner or the CEO asked ChatGPT to make
   // (20 Nov 2026): one speech call per scene, on the worker, never while anyone waits on a page.
   | "chatgpt_connector_film_voice"
+  // `cv_meaning_search` widens a CV Lookup meaning search into the words a CV would use (15 Dec 2026): one
+  // small Claude call per search a person types, never in the background, and only the typed text is sent.
+  | "cv_meaning_search"
   // Its own entry: it reads a dispute's whole record and answers questions about it, so a cost or a
   // failure question about the Case Briefing is answered per feature, not per shared helper.
   | "dispute_case_briefing"
@@ -85,7 +89,8 @@ type AiCallStatus = "success" | "error" | "failed_over";
  * client and the sales paths the other way round — so a Claude account out of credit paged him to top up
  * OpenAI. Every call site says which leg it ran.
  */
-export type AiCallProvider = "anthropic" | "anthropic_backup" | "generic" | "google" | "groq" | "openai" | "openrouter";
+// `cloudflare` is Workers AI (15 Dec 2026): the second reader of CVs for meaning, behind OpenAI (src/lib/ai/cloudflare-embeddings.ts).
+export type AiCallProvider = "anthropic" | "anthropic_backup" | "cloudflare" | "generic" | "google" | "groq" | "openai" | "openrouter";
 
 export type AiCallRecord = {
   component: AiCallComponent;
@@ -110,6 +115,7 @@ export type AiCallRecord = {
 const PROVIDER_LABELS: Record<AiCallProvider, string> = {
   anthropic: "Anthropic",
   anthropic_backup: "Anthropic backup",
+  cloudflare: "Cloudflare Workers AI",
   generic: "The AI provider",
   google: "Google Gemini",
   groq: "Groq",
@@ -124,6 +130,7 @@ export function aiProviderLabel(provider: AiCallProvider): string {
 // Owner rule: human-readable names, never raw codes. These reach a screen someone triages from.
 const COMPONENT_LABELS: Record<AiCallComponent, string> = {
   chatgpt_connector_film_voice: "ChatGPT connector — the voice-over of a Phoenix film",
+  cv_meaning_search: "CV Lookup — widening a meaning search into the words a CV would use",
   dispute_case_briefing: "Disputes — the case briefing and its questions",
   gemini_transcription: "CRM spoken comment — Gemini speech to text",
   groq_transcription: "CRM spoken comment — Groq speech to text",
@@ -333,6 +340,11 @@ export type AiCallSinks = {
   pageAlarm: (record: AiCallRecord) => void;
   /** The failure row, already throttled. */
   writeRow: (event: NonNullable<ReturnType<typeof buildAiFailureEvent>>) => void;
+  /**
+   * Every call, answered or not, to Langfuse (langfuse-traces.ts) — the one place the calls that WORKED are
+   * seen. Optional so the suite's fakes need not name it; live, it is always set.
+   */
+  traceCall?: (record: AiCallRecord) => void;
 };
 
 /** What one process remembers between calls. Bounded: a handful of accounts, and the throttle prunes itself. */
@@ -347,6 +359,8 @@ export type AiCallState = {
  * reach the answering check BEFORE the early return that writes no row for it, or no success ever would.
  */
 export function dispatchAiCall(record: AiCallRecord, sinks: AiCallSinks, state: AiCallState, nowMs: number = Date.now()): void {
+  // First, before any early return: a success writes no row, and the trace is the only place it is seen.
+  sinks.traceCall?.(record);
   // An account the out-of-credit or refused-key alarm named may have come back: ask, at most once per
   // account per process until it refuses again (takeAnsweringCheckSlot).
   if (takeAnsweringCheckSlot(record, state.answeringChecked, state.refusedSinceCheck)) sinks.askAnswering(record);
@@ -386,6 +400,7 @@ const LIVE_SINKS: AiCallSinks = {
         // Best-effort by contract, like the row below.
       });
   },
+  traceCall: (record) => sendAiCallTrace(record),
   writeRow: (event) => {
     void logAppError(event).catch(() => {
       // Best-effort by contract. logAppError already swallows its own failures; this is the belt for

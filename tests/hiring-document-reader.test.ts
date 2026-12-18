@@ -164,8 +164,13 @@ export function runHiringDocumentReaderTests() {
   // 13. Both doors read the papers: the joining form after it files them, and HR's own upload.
   const joining = code("src/lib/offers/joining-form-service.ts");
   const filedAt = joining.indexOf("const documentsOutcome = await fileJoiningDocuments(");
-  const readAt = joining.indexOf('afterResponse("joining_form_document_reads", () => readAndApplyHiringDocuments(hrId, "joining-form"))');
-  assert.ok(filedAt > 0 && readAt > filedAt, "the joining form reads the papers after filing them");
+  const readCall = 'afterResponse("joining_form_document_reads", () => readAndApplyHiringDocuments(hrId, "joining-form"))';
+  assert.ok(filedAt > 0 && joining.indexOf(readCall, filedAt) > filedAt, "the joining form reads the papers after filing them");
+  // A work record that comes after the hire (owner, 2026-12-17) is filed by its own step, and read there too.
+  const lateAt = joining.indexOf("async function fileOwedWorkRecord(");
+  const lateStep = joining.slice(lateAt, joining.indexOf("\n}", lateAt));
+  const lateFiledAt = lateStep.indexOf("await attachHiringDocumentFiles(");
+  assert.ok(lateAt > 0 && lateFiledAt > 0 && lateStep.indexOf(readCall) > lateFiledAt, "a work record that comes after the hire is read once it is filed");
   const upload = code("app/api/hiring-documents/files/route.ts");
   assert.match(upload, /readAndApplyHiringDocuments\(employeeHrId, [^)]*\{ documentId \}\)/);
   const board = code("app/api/hiring-documents/route.ts");

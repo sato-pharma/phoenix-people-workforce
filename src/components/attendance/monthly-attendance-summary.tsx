@@ -70,7 +70,7 @@ export function MonthlyAttendanceSummary({ initialData, initialError, month }: P
         title="Monthly Attendance Summary"
         actions={(
           <a
-            className={`inline-flex items-center justify-center gap-2 border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-slate-100 backdrop-blur transition hover:border-phx-accent-line hover:bg-white/[0.16] hover:text-white ${rows.length === 0 ? "pointer-events-none opacity-50" : ""}`}
+            className={`inline-flex items-center justify-center gap-2 border border-phx-line bg-white px-4 py-2 text-sm font-medium text-phx-ink-2 transition hover:border-phx-accent-line hover:bg-phx-paper hover:text-phx-ink ${rows.length === 0 ? "pointer-events-none opacity-50" : ""}`}
             href={`/api/attendance/monthly-summary/export?month=${encodeURIComponent(month)}`}
           >
             <Download className="h-4 w-4" />

@@ -34,6 +34,7 @@ import type { PayrollResignationCandidate } from "@/lib/payroll/salary-import";
 import { recordOfferDeclinedAfterHire } from "@/lib/recruitment/offer-outcome-sync";
 import { resignationNoticeStatusLabel } from "@/lib/resignations/view-model";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { conflictError } from "@/lib/http/api-errors";
 import { generateShortVacancyCode } from "@/lib/workforce/vacancy-code";
 
 import type {
@@ -1576,7 +1577,7 @@ async function linkCompletedResignationVacancy(
       supabase,
       input.employee,
       input.effectiveDate,
-      vacancyCodeFromEmployee(input.employeeHrId, input.effectiveDate),
+      await vacancyCodeFromEmployee(supabase, input.employeeHrId, input.effectiveDate),
     );
   }
 
@@ -1742,11 +1743,50 @@ async function createResignationForEmployee(
   return resignationId;
 }
 
-function vacancyCodeFromEmployee(hrId: string, effectiveDate: string) {
-  return generateShortVacancyCode({
-    parts: [effectiveDate],
-    primary: hrId,
-  });
+/** How many times one person can be resigned for the same last working day before it is refused. */
+const VACANCY_CODE_ATTEMPTS = 20;
+
+/**
+ * The vacancy code of one exit: the HR id and the last working day, so the same exit always reads the same.
+ *
+ * `position_vacancies.vacancy_code` is unique and a cancelled resignation KEEPS its cancelled vacancy, so
+ * the same person resigned again for the same day used to meet their own old code and be refused with a
+ * hidden "duplicate key" (17 Dec 2026: cancelled on 24 Nov, entered again, never saved). A code held by a
+ * CANCELLED vacancy is therefore stepped over. Any other holder is this very exit, already entered — a
+ * second press, refused in words, never given a second vacancy.
+ */
+export async function vacancyCodeFromEmployee(
+  supabase: Pick<SupabaseClient, "from">,
+  hrId: string,
+  effectiveDate: string,
+): Promise<string> {
+  const codes = Array.from({ length: VACANCY_CODE_ATTEMPTS }, (_, index) =>
+    generateShortVacancyCode({
+      parts: index === 0 ? [effectiveDate] : [effectiveDate, `again-${index}`],
+      primary: hrId,
+    }),
+  );
+  const { data, error } = await supabase
+    .from("position_vacancies")
+    .select("vacancy_code, status")
+    .in("vacancy_code", codes);
+  if (error) throw error;
+
+  const held = new Map(
+    ((data ?? []) as Array<{ status: string | null; vacancy_code: string }>).map((row) => [
+      row.vacancy_code,
+      String(row.status ?? "open").trim().toLowerCase(),
+    ]),
+  );
+  for (const code of codes) {
+    const status = held.get(code);
+    if (status === undefined) return code;
+    if (status !== "cancelled") break;
+  }
+  throw conflictError(
+    `An exit with the last working day ${effectiveDate} is already recorded for this employee. Open it on the Resignations screen.`,
+    "exit_already_recorded",
+  );
 }
 
 export async function resignEmployeeAndOpenVacancy(
@@ -1773,11 +1813,6 @@ export async function resignEmployeeAndOpenVacancy(
   const employeeStatus = normalizeEmployeeExitStatus(input.employeeStatus);
   const directoryForActor = await getEmployeeDirectory();
   const submittedByHrId = resolveSubmittedByHrId(actor, directoryForActor);
-  const vacancyCode = vacancyCodeFromEmployee(employeeHrId, effectiveDate);
-  const workflowNotesWithReference = [
-    cleanText(input.workflowNotes),
-    `Termination/vacancy reference: ${vacancyCode}`,
-  ].filter(Boolean).join("\n");
 
   if (effectiveDate < submittedDate) {
     throw new Error("Effective resignation date cannot be before the submitted date.");
@@ -1794,6 +1829,12 @@ export async function resignEmployeeAndOpenVacancy(
   if (!canSeeEmployee(scopedAccess, employee)) {
     throw new Error(`Forbidden: ${scopedAccess.role} cannot access employee ${employee.hrId}.`);
   }
+
+  const vacancyCode = await vacancyCodeFromEmployee(supabase, employeeHrId, effectiveDate);
+  const workflowNotesWithReference = [
+    cleanText(input.workflowNotes),
+    `Termination/vacancy reference: ${vacancyCode}`,
+  ].filter(Boolean).join("\n");
 
   const rpcResult = await supabase.rpc("phx_resign_employee_and_open_vacancy", {
     p_actor: actor,
@@ -2010,7 +2051,6 @@ export async function declineOfferAndOpenVacancy(
   const employeeStatus = input.includeInPayroll ? "terminated" : "declined_offer";
   const directoryForActor = await getEmployeeDirectory();
   const submittedByHrId = resolveSubmittedByHrId(actor, directoryForActor);
-  const vacancyCode = vacancyCodeFromEmployee(employeeHrId, lastWorkingDate);
   const note = cleanText(input.note) ?? "Declined offer after hire";
 
   await assertResignationWorkflowTransition({
@@ -2025,6 +2065,7 @@ export async function declineOfferAndOpenVacancy(
     throw new Error(`Forbidden: ${scopedAccess.role} cannot access employee ${employee.hrId}.`);
   }
 
+  const vacancyCode = await vacancyCodeFromEmployee(supabase, employeeHrId, lastWorkingDate);
   const rpcResult = await supabase.rpc("phx_decline_offer_and_open_vacancy", {
     p_actor: actor,
     p_employee_hr_id: employeeHrId,

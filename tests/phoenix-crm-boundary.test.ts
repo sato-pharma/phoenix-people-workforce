@@ -421,6 +421,10 @@ const ROUTE_GATES: RouteGate[] = [
   // nothing else. The list below is asserted against the handlers on disk, so this absence is itself
   // checked: re-adding the route without a gate fails, and adding a gate without the route fails.
   get("today"),
+  // "Best order" (owner, 15 Dec 2026: "Both plans"): the rep's own day and a manager's planned day, each list put
+  // into the shortest drive. Reads only: nothing is saved and the browser gets ids and drive totals, never a point.
+  get("today/best-order"),
+  get("manager-day/best-order"),
   get("day-activities"),
   // Who from his line a rep can name on a whole-day Conference (owner, 2026-11-28): the day's own writer gate.
   get("day-activities/companions", "create"),
@@ -715,7 +719,7 @@ const NOT_THIS_MODULE: ReadonlyArray<readonly [RegExp, string]> = [
   // a blind reader in tests/phoenix-crm-blind-half.test.ts. They are named one at a time on purpose —
   // anything else under the retired path still fails, so a real pilot link cannot ride in behind them.
   [
-    /["'`]\/(?:admin|employee-portals)\/phoenix-crm(?!\/(?:integrity|duplicates|refused-readings|far-visit-holds|far-visit-week|customer-potential|list-template|visits-archive)\b)\b/,
+    /["'`]\/(?:admin|employee-portals)\/phoenix-crm(?!\/(?:integrity|duplicates|refused-readings|far-visit-holds|far-visit-week|customer-potential|potential-sales|list-template|visits-archive)\b)\b/,
     "the pilot's pages",
   ],
 ];

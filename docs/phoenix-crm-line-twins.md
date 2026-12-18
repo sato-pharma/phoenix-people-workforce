@@ -92,6 +92,13 @@ confirming." beside the other line's photographs and evidence. Only his **Same c
 (`docs/phoenix-crm-line-lookalikes.md`). A row whose latest decision was an approval (then reopened) is
 shared as before.
 
+**A rejected building counts too (17 December 2026).** Rejecting a polyclinic sends every doctor seated in it
+back, and writes no review for any of them, so the rule saw no rejection and would have validated them from
+another line. `loadBuildingRejections` reads it from the places: a building's rejection retires the building
+and its seats at one instant, so a retired seat whose `retired_at` equals the retired building's
+`decided_at` is a rejection on that date. A later approval still answers it, and a place taken out of a
+building that is still in use is not a rejection.
+
 ## The copy follows its source — `phoenix_crm_places_line_twin_follow`
 
 A trigger on `phoenix_crm_places`: when a source place is **moved**, its active copies take the new point;
@@ -106,6 +113,28 @@ own validation (`list.ts`), an approved review, a restored validation and a conf
 (`validation-reviews.ts`), a held signboard the system approves (`signboard-holds.ts`), a trusted point
 (`trusted-point.ts`) and an approved polyclinic's seated doctors (`shared-places.ts`). A move or a removal
 (`place-move.ts`) and a rejection or refusal (`validation-reviews.ts`) carry the copies with them.
+
+### Whichever side comes second (owner, 17 December 2026: "FIX THE FAULT")
+
+Until then only a validation asked, and `shareAcrossLinesQuietly` returned at once for a customer still
+waiting. On production 21 doctors were left waiting for a photo another line had already given:
+
+- **14** were loaded from a list sheet on 29 November, after their twins had been validated;
+- **7** had a twin validated by the SFE step of an add request — `phoenix_crm_decide_request` sets
+  `validated_at` itself, and that door never called the rule;
+- and a copy whose source was removed was never offered to the third line, though this page said it was.
+
+So a customer who **arrives** waiting is now offered to the twins validated before him: a loaded sheet
+(`list-template.ts`), a decided add, drop or bring-back, a withdrawn drop, SFE's own bring-back, a move to
+another rep and a completed name (`list.ts`), a corrected name (`customer-name-edit.ts`), a move between AM
+and PM (`customer-list-type.ts`), an approved full name (`full-name-reviews.ts`) and a reversed drop
+(`administrator-reversals.ts`).
+
+- **He alone changes** (`planSharesAfter`). A waiting arrival never moves a validated place and never
+  shares anybody else; only a validation opens the name's whole family.
+- **A list of customers is one read per area**, never one each: a sheet holds hundreds.
+- **A new door that puts a customer on a list, completes his name or validates him calls it too**, through
+  `afterResponse`. Pinned by `tests/phoenix-crm-line-twins-arrivals.test.ts`, which calls the doors.
 
 ## What it partly supersedes
 

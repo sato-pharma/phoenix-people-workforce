@@ -2822,6 +2822,53 @@ export const ACKNOWLEDGED_EXCEPTIONS = new Set<string>([
   // scripts/apply-sql-file.mjs on 13 Dec 2026 ({"applied":true}; the columns and index were already there).
   // Re-applying is a no-op (`add column if not exists`, `drop constraint if exists`, `create index if not exists`).
   "20261213223254_rep_field_coaching_acknowledgements.sql",
+  // A Satoslim chat marked answered by the team (owner, 15 Dec 2026). Three new nullable columns on
+  // public.satoslim_whatsapp_conversations (team_answered_through, team_answered_at, team_answered_by_hr_id); no row
+  // touched. Applied to both databases by scripts/apply-sql-file.mjs, which writes no ledger row (file md5
+  // 77030edc7369be8442903e01faabab3a). Read back on ozucdzovmcqvepbozvqf (project name Phoenix HR) on 15 Dec 2026:
+  // 3 of 3 columns in pg_attribute with the file's types, all nullable, and the md5 of each column comment equal to
+  // the file's. Staging (cifwmndunmlxjhyjugxa): the script reported it applied; NOT read back, its MCP refuses reads
+  // (-32600). Re-applying is a no-op (`add column if not exists`).
+  "20261215110224_satoslim_chat_answered_by_team.sql",
+  // pgaudit and the index advisor (15 Dec 2026): applied to staging by hand before its merge, with no ledger row, so
+  // "Apply Migrations to Staging" ran it again on every merge and stopped there (42501 "permission denied to set
+  // parameter hypopg.use_real_oids"), which blocked every later file. Its function carries that setting as a SET clause,
+  // which Postgres accepts from postgres only when hypopg is loaded in the session; `create extension if not exists`
+  // loads it only when it really creates it. Measured on cifwmndunmlxjhyjugxa in rolled-back transactions: refused with
+  // the extension already there, accepted with it dropped first. Read back on staging, 15 Dec 2026: pgaudit 17.1, hypopg
+  // 1.4.1 and index_advisor 0.2.0 installed, pgaudit.log "ddl, role" and log_relation "off" on postgres, pg_index_advice
+  // with row security on, both indexes and no grant to anon or authenticated. Its function body is superseded:
+  // md5(prosrc) eefd285d437402baafd917952497ce37 is 20261215025035's own. Production's ledger records this file. Only
+  // this file is listed: 20261215023720 and 20261215025035 re-apply cleanly, so the job records them itself.
+  "20261215023127_pgaudit_and_index_advisor.sql",
+  // The index advice moved off the API onto its own pg_cron job (15 Dec 2026). The production MCP declined it (its
+  // function body keeps the 90-day `delete` it always had), so on the owner's "Apply it" it went to production through
+  // scripts/apply-sql-file.mjs, which writes no ledger row (file md5 d0b43916c65c0e0fde3fbd75d0f5fd4f, LF). Read back on
+  // ozucdzovmcqvepbozvqf (project name Phoenix HR) the same day, and on staging (cifwmndunmlxjhyjugxa, applied twice by
+  // the same script): md5(prosrc) of the capture ce6d7d68644b2440349468ef7f368346 and of its _run() wrapper
+  // 8469036c2707de6977dcd64ae713c9dc, both the file's own bodies; the ACL of each {postgres=X/postgres}, so service_role
+  // holds no EXECUTE; one cron.job row phoenix-index-advice at 33 4,10,16,22 with the 90 s limit in its command. One real
+  // pg_cron run on each succeeded. Re-applying is a no-op (create or replace, and cron.schedule updates a job by name).
+  "20261215132258_index_advice_runs_on_its_own_connection.sql",
+  // The login check's one call reads the employee a test account mirrors (15 Dec 2026). The production MCP declined the
+  // file (it says `drop function if exists` for a form that was already gone), so it went to production, and to staging,
+  // through scripts/apply-sql-file.mjs, which writes no ledger row (file md5 53fc641f3b67e97db47e68ced6e2701b, LF). Read
+  // back on ozucdzovmcqvepbozvqf (project name Phoenix HR) the same day: one function, md5(prosrc)
+  // e602e7c74821c7575ca5d05f15f4df2f, the file's own body; stable, security invoker, search_path public, ACL
+  // {postgres=X/postgres,service_role=X/postgres}, all unchanged; called for all 280 accounts, 233 of 233 ordinary ones
+  // keyed on their own HR id and 47 of 47 test accounts on the employee they mirror. The body it replaced
+  // (633f62f64b47a24fa6de1f557bd425e4) is 20261010140000's own with the comment lines out, so that file is the rollback.
+  // Re-applying is a no-op (create or replace, and the same grants stated again).
+  "20261215174808_auth_bundle_reads_mirrored_employee.sql",
+  // The sheet pharmacies Google's free search answered (17 Dec 2026). It drops a function, which the production MCP
+  // declines, so it went to production, and to staging, through scripts/apply-sql-file.mjs, which writes no ledger row
+  // (file md5 2aa1a3b5724de68f0215e8980129221c, LF). Read back on ozucdzovmcqvepbozvqf (project name Phoenix HR) the same
+  // day: md5(prosrc) of phx_distributor_shops_to_search cc7add3164d83d3211915cf5fad394c9, phx_distributor_places_to_name
+  // e35feae5f08dc1830778c9925ee0b67c and phx_take_free_google_lookup 20a3b13cd4de0ac317bb078702612c1a, all the file's own
+  // bodies, ACL {postgres=X/postgres,service_role=X/postgres}; distributor_shop_candidates and google_free_lookups exist
+  // with RLS on; phx_distributor_shops_to_locate is gone. Re-applying is a no-op (if not exists, create or replace, and
+  // the three counter rows do nothing on conflict).
+  "20261217061500_distributor_shop_candidates.sql",
 ]);
 
 export type LocalMigration = { fileName: string; version: string; name: string; commitTimeMs: number | null };

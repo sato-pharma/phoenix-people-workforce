@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { windowCaption } from "../src/lib/business-review/period-format.ts";
 import {
   buildRankingBoards,
   rankingWindow,
@@ -179,6 +180,16 @@ export function runSalesRankingsTests() {
   assert.equal(rankingWindow("month", "2026-12", published)?.anchor, "2026-08", "an unpublished anchor falls back, never empties");
   assert.equal(rankingWindow("month", "2026-01", published)?.anchor, "2026-07", "an anchor before the floor takes the earliest published month");
   assert.equal(rankingWindow("month", "2026-08", []), null, "with nothing published there is no window at all");
+
+  // The page heading names the window, then its months — once each. A single month and the cumulative
+  // board are named by their months, so the heading read "Jul – Aug 2026 · Jul – Aug 2026" (15 Dec 2026).
+  const caption = (window: ReturnType<typeof rankingWindow>) => windowCaption(window?.label ?? "", window?.rangeLabel ?? "");
+  assert.equal(caption(month), "Aug 2026", "one month is said once");
+  assert.equal(caption(cumulative), "Jul – Aug 2026", "and so is every published month");
+  assert.equal(caption(quarter), "Q3 2026 · Jul – Aug 2026", "a quarter keeps both: its name does not say which months are in");
+  const explorer = readFileSync(new URL("../src/components/sales/rankings/rankings-explorer.tsx", import.meta.url), "utf8");
+  assert.ok(explorer.includes("{windowCaption(data.window.label, data.window.rangeLabel)}"), "the heading goes through it");
+  assert.ok(!explorer.includes("{data.window.label} · {data.window.rangeLabel}"), "and never prints the two side by side again");
 
   // ── 2. Summed, then divided ONCE — never an average of monthly ratios ────────────────────────
   // B-1 does 10% of a 1,000 month and then 400% of a 100 month. Averaged he reads 205%; summed and
@@ -625,6 +636,45 @@ export function runSalesRankingsTests() {
   assert.ok(
     !/\b(?:sm|md|lg|xl|2xl):hidden\b/.test(ui) && !/hidden (?:sm|md|lg|xl|2xl):block\b/.test(ui),
     "a VIEWPORT breakpoint cannot decide this — a 1280px viewport holds a 452px board and a 918px one at once",
+  );
+
+  // ── 10b. The phone (375px), measured 2026-12-15 by scripts/measure-rankings-fit.mjs --serve ──────
+  // Nothing crossed the screen edge, and still three things did not fit. Each assertion below is
+  // the class that fixed one of them; removing it brings the measured defect back.
+  //
+  // (1) A card's ▲ move and EGP figure sat flush on the panel's right border — 0px against 15px on
+  // the left — because SectionCard's body has no padding and the card had none either.
+  assert.ok(
+    ui.includes('"flex items-start gap-3 px-4 py-3"'),
+    "every phone card keeps SectionCard's 16px inset on BOTH sides, so the move and the figure never touch the border",
+  );
+  assert.ok(
+    ui.includes("pl-[13px]"),
+    "a podium card's 3px edge comes out of its left inset, so its rank tile lines up with the cards below it",
+  );
+  // (2) The closed Manager <select> cut the chosen name: 485px of name in 176px of box read
+  // "Muhammad Muhamm". A closed select cannot wrap, so the select is laid transparently over a box
+  // that does, and that box prints the SAME label the select holds.
+  assert.ok(
+    /className=\{cn\(phxSelectClassName, "peer absolute inset-0 h-full opacity-0"\)\}/.test(ui),
+    "the Manager <select> stays (the phone's own picker, the screen reader's name) but lies transparently over the box",
+  );
+  assert.ok(
+    ui.includes('<span className="min-w-0 break-words leading-snug">{chosenManagerLabel}</span>') &&
+      ui.includes("h-auto min-h-10") &&
+      ui.includes("peer-focus:border-orange-500"),
+    "the box under it WRAPS the chosen manager's full name, grows to fit it, and still shows the field's focus",
+  );
+  assert.ok(
+    ui.includes("data.managerOptions.find((option) => option.value === data.filters.manager)?.label"),
+    "the box prints the label the select itself would show — the two can never disagree",
+  );
+  // (3) Beside its box and the Search button, "PERSON" left the box 96px; "Search a name" needs 103.
+  // On a phone the Manager and Person labels take a line of their own.
+  assert.ok(
+    (ui.match(/basis-full whitespace-nowrap text-phx-sm font-black uppercase tracking-\[0\.18em\] text-slate-500 sm:basis-auto/g) ?? [])
+      .length === 2,
+    "the Manager and Person labels sit on their own line on a phone, giving their boxes the whole width",
   );
 
   // The colgroup's own arithmetic, re-done from the source the way

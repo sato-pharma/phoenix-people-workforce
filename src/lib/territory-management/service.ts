@@ -1,3 +1,4 @@
+import { bidiIsolate } from "@/emails/bidi";
 import type { AccessContext, PhoenixRole } from "@/lib/auth/permissions";
 import { todayInCairo } from "@/lib/date-only";
 import { canonicalizeRegionName, resolveSalesAccessScope } from "@/lib/sales/access-scope";
@@ -246,9 +247,10 @@ type TerritoryReferenceData = Awaited<ReturnType<typeof loadSalesReferenceData>>
  * enforced elsewhere and separately — `canEditPins` and `canPublishPreview` are Super Admin, and
  * the pin/preview routes assert `sales:import` / `sales:export`, neither of which she holds.
  */
-// EMPTY since the owner retired the HR Business Partner seat on 2026-10-08 — she was its only member. The branch stays for the next
-// non-sales seat given territory:read, so its map renders whole rather than blank.
-const TERRITORY_COMPANY_WIDE_NON_SALES_ROLES = new Set<PhoenixRole>([]);
+// The HR Business Partner was its only member until the owner retired that seat on 2026-10-08. The Talent
+// Acquisition seat (HR Resourcing) joined on 2026-12-17 (owner: "add it to the talent acquisition"): she
+// sources for vacancies on every line, so company-wide is the only bound that means anything for her.
+const TERRITORY_COMPANY_WIDE_NON_SALES_ROLES = new Set<PhoenixRole>(["HR Resourcing"]);
 
 async function resolveTerritoryScopeWithReferences(
   access: AccessContext,
@@ -645,7 +647,7 @@ export function recommendResidence(
         farthestKm: 0,
         lat: only.lat,
         lng: only.lng,
-        reasons: [`${only.brickName} is the only brick in this area with a confirmed location.`],
+        reasons: [`${bidiIsolate(only.brickName)} is the only brick in this area with a confirmed location.`],
         totalKm: 0,
         withinReach: 1,
       }],
@@ -694,18 +696,18 @@ export function recommendResidence(
 
   best.reasons = [
     `Shortest total travel: ${round(best.totalKm)} km to reach all ${usable.length} bricks — ` +
-      `${round(runnerUp.totalKm - best.totalKm)} km less than the next best (${runnerUp.brickName}) ` +
-      `and ${round(worst.totalKm - best.totalKm)} km less than the worst choice (${worst.brickName}).`,
+      `${round(runnerUp.totalKm - best.totalKm)} km less than the next best (${bidiIsolate(runnerUp.brickName)}) ` +
+      `and ${round(worst.totalKm - best.totalKm)} km less than the worst choice (${bidiIsolate(worst.brickName)}).`,
     `Average trip is ${round(best.averageKm)} km; the longest single trip is ` +
-      `${round(best.farthestKm)} km, to ${best.farthestBrickName}.`,
+      `${round(best.farthestKm)} km, to ${bidiIsolate(best.farthestBrickName)}.`,
     `${best.withinReach} of ${usable.length} bricks are within ${DAILY_REACH_KM} km — ` +
       `reachable and returnable in a working day.`,
   ];
 
   for (const option of scored.slice(1, 3)) {
     option.reasons = [
-      `${round(option.totalKm - best.totalKm)} km more total travel than ${best.brickName}.`,
-      `Longest single trip ${round(option.farthestKm)} km, to ${option.farthestBrickName}.`,
+      `${round(option.totalKm - best.totalKm)} km more total travel than ${bidiIsolate(best.brickName)}.`,
+      `Longest single trip ${round(option.farthestKm)} km, to ${bidiIsolate(option.farthestBrickName)}.`,
       `${option.withinReach} of ${usable.length} bricks within ${DAILY_REACH_KM} km.`,
     ];
   }
@@ -915,6 +917,69 @@ async function loadBrickHistory(today: string): Promise<BrickHistory[]> {
     .filter((row) => row.brickId);
 }
 
+/** Every stored brick centroid, by brick. A row with no coordinate is left out. */
+async function loadBrickCentroids(): Promise<Map<string, BrickPin>> {
+  const rows = await pageAll<Row>(async (from, to) => {
+    const { data, error } = await getSupabaseAdmin()
+      .from("geo_locations")
+      .select("source_key, latitude, longitude, geocode_status, geocode_provider")
+      .eq("source_type", "brick_centroid")
+      .range(from, to);
+    return error ? null : (data as Row[] | null);
+  });
+  const centroids = new Map<string, BrickPin>();
+  for (const row of rows) {
+    const key = str(row.source_key);
+    if (!key || row.latitude == null || row.longitude == null) continue;
+    centroids.set(key, {
+      lat: Number(row.latitude),
+      lng: Number(row.longitude),
+      provider: str(row.geocode_provider),
+      status: str(row.geocode_status),
+    });
+  }
+  return centroids;
+}
+
+/**
+ * The trusted pins of every area's bricks in force, whatever the line — "Others" areas included, which
+ * {@link loadTerritoryMap} leaves out because nobody is hired to cover them. Egypt Live draws an area's
+ * sales at the median of these, so a pin is judged exactly as the territory map judges it: the bricks in
+ * force today, a moved brick's pin inherited, and no pin two bricks share.
+ */
+export async function loadAreaBrickPins(): Promise<Map<string, LatLng[]>> {
+  const today = todayInCairo();
+  const [brickRows, centroids, history] = await Promise.all([
+    pageAll<Row>(async (from, to) => {
+      const { data, error } = await getSupabaseAdmin()
+        .from("source_of_sales_bricks")
+        .select("brick_id, area_code")
+        .eq("active", true)
+        .is("superseded_by_brick_id", null)
+        .or(brickInForceFilter(today))
+        .order("brick_id")
+        .range(from, to);
+      // Thrown, never an empty answer: a caller would otherwise draw Egypt with no area on it.
+      if (error) throw error;
+      return data as Row[] | null;
+    }),
+    loadBrickCentroids(),
+    loadBrickHistory(today),
+  ]);
+  const pins = currentBrickPins(centroids, history);
+  const shared = sharedCoordinateKeys(pins.values());
+  const byArea = new Map<string, LatLng[]>();
+  for (const row of brickRows) {
+    const areaCode = str(row.area_code).trim().toUpperCase();
+    const pin = pins.get(str(row.brick_id));
+    if (!areaCode || !pin || pin.status !== "success" || shared.has(coordinateKey(pin.lat, pin.lng))) continue;
+    const list = byArea.get(areaCode);
+    if (list) list.push({ lat: pin.lat, lng: pin.lng });
+    else byArea.set(areaCode, [{ lat: pin.lat, lng: pin.lng }]);
+  }
+  return byArea;
+}
+
 // ── map data ────────────────────────────────────────────────────────────────
 export async function loadTerritoryMap(params: {
   access?: AccessContext;
@@ -982,25 +1047,7 @@ export async function loadTerritoryMap(params: {
   const requestedRows = brickRows.filter((row) => wanted.has(str(row.area_code)));
   if (requestedRows.length === 0) return empty;
 
-  const centroidRows = await pageAll<Row>(async (from, to) => {
-    const { data, error } = await getSupabaseAdmin()
-      .from("geo_locations")
-      .select("source_key, latitude, longitude, geocode_status, geocode_provider")
-      .eq("source_type", "brick_centroid")
-      .range(from, to);
-    return error ? null : (data as Row[] | null);
-  });
-  const centroids = new Map<string, { lat: number; lng: number; provider: string; status: string }>();
-  for (const row of centroidRows) {
-    const key = str(row.source_key);
-    if (!key || row.latitude == null || row.longitude == null) continue;
-    centroids.set(key, {
-      lat: Number(row.latitude),
-      lng: Number(row.longitude),
-      provider: str(row.geocode_provider),
-      status: str(row.geocode_status),
-    });
-  }
+  const centroids = await loadBrickCentroids();
 
   const pins = currentBrickPins(centroids, await loadBrickHistory(today));
 

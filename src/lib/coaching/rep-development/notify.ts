@@ -13,7 +13,8 @@
 //                   (REP_DEVELOPMENT_COACHING_OPEN_TO_REPS, owner 13 Dec 2026). The Field Coaching
 //                   Report's acknowledgement chain (./coaching-chain.ts) tells every Training Manager
 //                   when the rep acknowledges, and the District Manager's own manager (the second
-//                   line) when the Training Manager does.
+//                   line) when the Training Manager does. The Training Manager's actions for the
+//                   next visit go to the District Manager who wrote the report and to the rep.
 //
 // THREE THINGS THAT NEVER HAPPEN
 //   - a Medical Rep is told nothing while Rep Development is closed to reps: the recipient rule leaves
@@ -101,6 +102,7 @@ function uniqueHrIds(values: ReadonlyArray<string | null | undefined>): string[]
  *   coachingShared         the rep
  *   surveyManagerHandedIn  the rep
  *   coachingRepAcknowledged              every Training Manager (her acknowledgement is next)
+ *   coachingActionsSent                  the District Manager who wrote the report, and the rep
  *   coachingTrainingManagerAcknowledged  the second line: the District Manager's own manager
  *
  * "The rep" means: only once Rep Development is opened to reps — or, for a coaching report alone,
@@ -122,9 +124,11 @@ export function repDevelopmentEventRecipients(
           ? rep
           : event.kind === "coachingRepAcknowledged"
             ? [...options.trainingManagerHrIds]
-            : event.kind === "coachingTrainingManagerAcknowledged"
-              ? [event.secondLineHrId]
-              : [];
+            : event.kind === "coachingActionsSent"
+              ? [event.managerHrId, ...rep]
+              : event.kind === "coachingTrainingManagerAcknowledged"
+                ? [event.secondLineHrId]
+                : [];
   const actor = hrKey(event.actorHrId);
   const repKey = hrKey(event.repHrId);
   return uniqueHrIds(chosen).filter((hrId) => hrId !== actor && (repMayBeTold || hrId !== repKey));
@@ -134,6 +138,7 @@ export function repDevelopmentEventRecipients(
 const coachingEventKinds: ReadonlySet<RepDevelopmentSaveEventKind> = new Set([
   "coachingShared",
   "coachingRepAcknowledged",
+  "coachingActionsSent",
   "coachingTrainingManagerAcknowledged",
 ]);
 
@@ -234,6 +239,18 @@ function eventWords(event: RepDevelopmentSaveEvent, audience: RepDevelopmentNoti
         message: `${rep} acknowledged a ${formNames.coaching} from ${manager}. It is waiting for your acknowledgement.`,
         title: `A Field Coaching Report is waiting for your acknowledgement: ${rep}`,
       };
+    case "coachingActionsSent":
+      return audience === "rep"
+        ? {
+            happened: "Actions for your next visit",
+            message: `${actor || "The Training Manager"} wrote what to work on at your next coaching visit, skill by skill. Open your ${formNames.coaching} to read it.`,
+            title: "What to work on at your next coaching visit",
+          }
+        : {
+            happened: "Training Manager's actions for the next visit",
+            message: `${actor || "The Training Manager"} wrote what to work on with ${rep} at the next coaching visit, skill by skill. Open the ${formNames.coaching} to read it.`,
+            title: `What to work on with ${rep} at the next coaching visit`,
+          };
     case "coachingTrainingManagerAcknowledged":
       return {
         happened: "Acknowledged by the Training Manager, waiting for you",
@@ -255,6 +272,7 @@ function eventWords(event: RepDevelopmentSaveEvent, audience: RepDevelopmentNoti
 export const repDevelopmentEventTypes: Record<RepDevelopmentSaveEventKind, string> = {
   appraisalShared: "appraisal_shared",
   appraisalSigned: "appraisal_signed",
+  coachingActionsSent: "coaching_actions_sent",
   coachingRepAcknowledged: "coaching_rep_acknowledged",
   coachingShared: "coaching_shared",
   coachingTrainingManagerAcknowledged: "coaching_training_manager_acknowledged",

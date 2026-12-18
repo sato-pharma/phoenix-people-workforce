@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { OPENAI_FAST_MODEL, OPENAI_STRONG_MODEL } from "@/lib/ai/openai-client.ts";
 import { stripComments } from "./support/comment-strip.ts";
 import { cachedIsDirectory, cachedReaddir, cachedReadFile } from "./support/source-corpus.ts";
 
@@ -25,6 +26,10 @@ const AI_LIBRARY = "src/lib/ai/";
 const SALES_PROVIDER = "src/lib/sales/ai/provider.ts";
 const GROQ_SPEECH = "src/lib/ai/groq-transcription.ts";
 const GEMINI_SPEECH = "src/lib/ai/gemini-transcription.ts";
+// The voice of Phoenix's films (owner, 15 Dec 2026: "use voice 5"): the same Google key, text to speech.
+const GEMINI_READER = "src/lib/ai/gemini-speech.ts";
+// Workers AI, the second reader of text for meaning behind OpenAI (owner, 15 Dec 2026). Its address and its token.
+const CLOUDFLARE_EMBEDDINGS = "src/lib/ai/cloudflare-embeddings.ts";
 // The AI library's list of provider HOST NAMES — names the test-account fence lets through, never a call.
 const AI_HOST_NAMES = "src/lib/ai/provider-hosts.ts";
 
@@ -62,11 +67,51 @@ const RULES: DoorRule[] = [
     what: "a Groq or OpenRouter address",
   },
   {
-    allowed: (file) => file === GEMINI_SPEECH || file === AI_HOST_NAMES,
+    allowed: (file) => file === GEMINI_SPEECH || file === GEMINI_READER || file === AI_HOST_NAMES,
     pattern: /generativelanguage\.googleapis\.com|env\s*(?:\.\s*|\[\s*["'])GEMINI_API_KEY/,
-    what: "the Gemini address or key (speech to text goes through src/lib/ai/gemini-transcription.ts)",
+    what: "the Gemini address or key (speech to text goes through src/lib/ai/gemini-transcription.ts, reading aloud through src/lib/ai/gemini-speech.ts)",
+  },
+  {
+    allowed: (file) => file === CLOUDFLARE_EMBEDDINGS,
+    pattern: /api\.cloudflare\.com\/client\/v4\/accounts\/[^"'`\s]*\/ai\/|env\s*(?:\.\s*|\[\s*["'])CLOUDFLARE_AI_TOKEN/,
+    what: "the Workers AI address or key (meaning vectors go through src/lib/ai/cloudflare-embeddings.ts)",
   },
 ];
+
+/**
+ * The OpenAI names that stop answering, read off OpenAI's own closing list on 15 Dec 2026
+ * (developers.openai.com/api/docs/deprecations). A call that still names one fails on that day with "model not
+ * found", which is not a dead account, so nothing fails over. Phoenix asks OPENAI_FAST_MODEL instead; when
+ * OpenAI closes another name, add it here with its date and the sweep finds every place that spells it.
+ */
+const CLOSING_MODELS: Readonly<Record<string, string>> = {
+  "gpt-4.1": "14 Jan 2027",
+  "gpt-4.1-mini": "14 Jan 2027",
+  "gpt-4o": "14 Jan 2027",
+  "gpt-4o-mini": "14 Jan 2027",
+  "gpt-4o-mini-transcribe": "26 Feb 2027",
+  "gpt-4o-mini-tts": "6 Jan 2027",
+  "gpt-4o-transcribe": "26 Feb 2027",
+  "gpt-5.1": "1 Apr 2027",
+  "gpt-5.4-nano": "1 Apr 2027",
+  "tts-1": "6 Jan 2027",
+  "tts-1-hd": "6 Jan 2027",
+  "whisper-1": "26 Feb 2027",
+};
+/** The one file that may still spell one: the price of readings already stored under the old name. */
+const CLOSING_MODEL_PRICE_LIST = "src/lib/support-bot/cost.ts";
+
+export function findClosingModels(files: { code: string; file: string }[]): string[] {
+  const found: string[] = [];
+  for (const { code, file } of files) {
+    if (file === CLOSING_MODEL_PRICE_LIST) continue;
+    for (const match of code.matchAll(/["'`](?:openai\/)?((?:gpt|tts|whisper)-[a-z0-9.-]+?)(?:-\d{4}-\d{2}-\d{2})?["'`]/gi)) {
+      const closes = CLOSING_MODELS[match[1].toLowerCase()];
+      if (closes) found.push(`${file}: ${match[1]} stops answering on ${closes} — ask OPENAI_FAST_MODEL`);
+    }
+  }
+  return found;
+}
 
 function sourceFiles(relativeDir: string, out: string[] = []): string[] {
   const absolute = path.join(ROOT, relativeDir);
@@ -106,6 +151,13 @@ export async function runAiOneDoorTests() {
     "RED an AI call outside the one door skips the two Anthropic accounts: route it through src/lib/ai/ or the sales chain",
   );
 
+  assert.deepEqual(findClosingModels(files), [], "🔴 a model OpenAI is closing is still named in the code");
+  assert.ok(!(OPENAI_FAST_MODEL in CLOSING_MODELS) && !(OPENAI_STRONG_MODEL in CLOSING_MODELS), "neither shared tier is on OpenAI's closing list");
+  for (const code of ['const m = "gpt-4o";', "model: 'gpt-4o-mini-2024-07-18'", 'const M = { openrouter: "openai/gpt-4o-mini" };', 'const FAST = "gpt-5.4-nano";']) {
+    assert.equal(findClosingModels([{ code, file: "src/lib/expenses/notes.ts" }]).length, 1, `the closing-model sweep must refuse: ${code}`);
+  }
+  assert.deepEqual(findClosingModels([{ code: 'const a = ["gpt-6-luna", "gpt-5.4", "gpt-5.4-mini"];', file: "src/lib/expenses/notes.ts" }]), [], "a name OpenAI keeps is left alone");
+
   // The sweep itself must fire: each rule refuses a planted breach in an ordinary module.
   const planted = [
     'import OpenAI from "openai";\nconst client = new OpenAI({ apiKey: "x" });',
@@ -116,6 +168,8 @@ export async function runAiOneDoorTests() {
     'await fetch("https://api.groq.com/openai/v1/chat/completions");',
     'await fetch("https://generativelanguage.googleapis.com/v1beta/models/x:generateContent");',
     "const key = process.env.GEMINI_API_KEY;",
+    'await fetch("https://api.cloudflare.com/client/v4/accounts/abc/ai/run/@cf/baai/bge-m3");',
+    "const key = process.env.CLOUDFLARE_AI_TOKEN;",
   ];
   for (const code of planted) {
     assert.equal(findAiDoorBreaches([{ code, file: "src/lib/expenses/notes.ts" }]).length > 0, true, `the sweep must refuse: ${code}`);
@@ -129,6 +183,16 @@ export async function runAiOneDoorTests() {
     findAiDoorBreaches([{ code: 'const k = process.env.GEMINI_API_KEY; await fetch("https://generativelanguage.googleapis.com/v1beta");', file: GEMINI_SPEECH }]),
     [],
     "Gemini speech to text keeps its own door",
+  );
+  assert.deepEqual(
+    findAiDoorBreaches([{ code: 'const k = process.env.CLOUDFLARE_AI_TOKEN; await fetch("https://api.cloudflare.com/client/v4/accounts/abc/ai/run/x");', file: CLOUDFLARE_EMBEDDINGS }]),
+    [],
+    "Workers AI keeps its own door",
+  );
+  assert.deepEqual(
+    findAiDoorBreaches([{ code: 'await fetch("https://api.cloudflare.com/client/v4/zones/abc/dns_records");', file: "scripts/x.ts" }]),
+    [],
+    "a Cloudflare address that is not Workers AI is not an AI door",
   );
   assert.deepEqual(
     findAiDoorBreaches([{ code: 'const k = env.OPENAI_API_KEY; const u = "https://api.openai.com/v1";', file: SALES_PROVIDER }]),

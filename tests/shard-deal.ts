@@ -39,10 +39,14 @@ export const KNOWN_SLOW_TESTS_MS: Readonly<Record<string, number>> = {
   // Read, not estimated: 12,047 ms in run 39998004516 (shard 1), the first green CI run after the
   // probes stopped getting a process each. The 114.8 s and the 53 s that followed it are both dead.
   runUnknownFlagGatesTests: 12_000,
-  runLocalTypecheckGuardTests: 11_200,
+  // Grown since the October table and missing from it: read off the "Slowest:" lines of run 49599265858
+  // (15 Dec 2026). An unlisted slow test is dealt as 95 ms, so its shard runs long and sets the wait.
+  // 12,700 until its cases shared one process (PR 1205, whose own CI run read 5,692).
+  runSecretScanPushGuardTests: 5_700,
+  runMemoryIndexReachabilityTests: 11_300,
+  runNotificationTypeRegistryTests: 5_800,
   runUnitsAreUnitsNoDiscountFactorTests: 10_600,
   runClosingRepRankingTests: 9_300,
-  runMergeCooldownGuardTests: 8_100,
   runSelectCensusTests: 7_700,
   runNeutralWordingTests: 7_400,
   runPythonReplGuardTests: 6_700,

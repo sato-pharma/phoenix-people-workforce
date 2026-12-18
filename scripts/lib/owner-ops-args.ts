@@ -12,7 +12,7 @@
 // refused rather than "last one wins".
 // ---------------------------------------------------------------------------
 
-export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "approve-crm-validation", "approve-crm-building", "crm-building-no-timetable", "support-reply", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager"] as const;
+export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "approve-crm-validation", "approve-crm-building", "crm-building-no-timetable", "support-reply", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "move-crm-place", "remove-crm-pharmacy", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager", "record-resignation", "part-time", "make-film", "film-file", "finish-crm-proof"] as const;
 export type OwnerOpsJob = (typeof OWNER_OPS_JOBS)[number];
 
 /** Every flag the runner knows, for refuseUnknownFlags. */
@@ -28,15 +28,18 @@ export const OWNER_OPS_FLAGS = [
   "--customers",
   "--date",
   "--employee",
+  "--half",
   "--help",
   "--hr-id",
   "--install",
   "--lat",
+  "--link",
   "--lng",
   "--loser",
   "--manager",
   "--month",
   "--name",
+  "--out",
   "--pharmacy",
   "--photo",
   "--reason",
@@ -57,6 +60,7 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "link-doctor": ["--body"],
   "merge-venues": ["--survivor", "--loser", "--reason", "--employee"],
   "merge-customers": ["--survivor", "--retired", "--reason"],
+  "finish-crm-proof": ["--customers"],
   "remove-customer-pharmacy": ["--customer", "--pharmacy", "--reason"],
   "pin-pharmacy": ["--pharmacy", "--lat", "--lng", "--employee"],
   "load-crm-list": ["--seat", "--body"],
@@ -86,10 +90,16 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "approve-crm-full-name": ["--customer"],
   "refuse-crm-full-name": ["--customer"],
   "rename-crm-customer": ["--customer", "--name"],
+  "move-crm-place": ["--customer", "--lat", "--lng", "--reason"],
+  "remove-crm-pharmacy": ["--link"],
   "crm-photo-watch": ["--customer", "--photo"],
   "crm-photo-apply": ["--customer"],
   "replace-venue-codes": ["--pharmacy", "--codes"],
   "change-manager": ["--hr-id", "--manager"],
+  "record-resignation": ["--hr-id", "--date"],
+  "part-time": ["--hr-id", "--half"],
+  "make-film": ["--body"],
+  "film-file": ["--out"],
 };
 
 /** A Phoenix CRM place photo as its slot names it: <seat>/<yyyy>/<mm>/place/<uuid>.jpg (test/ never). */
@@ -123,6 +133,7 @@ const NAMED_VISIT_KEY = /^(?:[cm]:)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 export type OwnerOpsPlan =
   | { job: "link-doctor"; apply: boolean; bodyPath: string }
   | { job: "merge-venues"; apply: boolean; survivorId: string; loserId: string; reason: string; employeeHrId: string | null }
+  | { job: "finish-crm-proof"; apply: boolean; customerCodes: string[] }
   | { job: "merge-customers"; apply: boolean; survivorId: string; retiredId: string; reason: string }
   | { job: "remove-customer-pharmacy"; apply: boolean; customerId: string; pharmacyId: string; reason: string }
   | { job: "pin-pharmacy"; apply: boolean; pharmacyId: string; latitude: number; longitude: number; employeeHrId: string | null }
@@ -143,6 +154,10 @@ export type OwnerOpsPlan =
   | { job: "file-hiring-documents"; apply: boolean; hrId: string; bodyPath: string }
   | { job: "hiring-facts"; apply: boolean; hrId: string; bodyPath: string }
   | { job: "change-manager"; apply: boolean; hrId: string; managerHrId: string }
+  | { job: "record-resignation"; apply: boolean; hrId: string; lastWorkingDate: string }
+  | { job: "part-time"; apply: boolean; hrId: string; workHalf: "full_day" | "am_only" | "pm_only" }
+  | { job: "make-film"; apply: boolean; bodyPath: string }
+  | { job: "film-file"; apply: boolean; outPath: string | null }
   | { job: "enter-missed-visits"; apply: boolean; seatId: string; bodyPath: string }
   | { job: "restore-crm-validation"; apply: boolean; reviewId: string; name: string | null }
   | { job: "approve-crm-validation"; apply: boolean; reviewId: string }
@@ -154,6 +169,8 @@ export type OwnerOpsPlan =
   | { job: "approve-crm-full-name"; apply: boolean; customerId: string }
   | { job: "refuse-crm-full-name"; apply: boolean; customerId: string }
   | { job: "rename-crm-customer"; apply: boolean; customerId: string; name: string }
+  | { job: "move-crm-place"; apply: boolean; customerId: string; latitude: number; longitude: number; reason: string }
+  | { job: "remove-crm-pharmacy"; apply: boolean; linkId: string }
   | { job: "crm-photo-watch"; apply: boolean; customerId: string; photoPath: string }
   | { job: "crm-photo-apply"; apply: boolean; customerId: string }
   | { job: "replace-venue-codes"; apply: boolean; pharmacyId: string; codes: Array<{ distributorCode: string; customerCode: string }> };
@@ -292,6 +309,9 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
   merge-customers --survivor <customer id> --retired <customer id> --reason "<why they are one customer>"
       Fold a customer saved twice into the one that stays (the Customer Database's "Merge duplicate
       customers"). Same line, kind and area only; the database refuses anything else. One pair per run.
+  finish-crm-proof --customers <MKT-HCP code,code,...>
+      Validate customers whose doctor is validated in Phoenix CRM, with his photo, through their owner's
+      own save, whatever their pharmacies are (the hourly pass does the same by itself).
   remove-customer-pharmacy --customer <customer id> --pharmacy <pharmacy id> --reason "<why it comes off>"
       Switch off one pharmacy on one customer (the Customer Check page's "Remove"), e.g. the second
       copy of a pharmacy the customer already holds. Switched off, never deleted.
@@ -419,6 +439,16 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       the list keeps the old and the new name. A PM doctor's name must pass the rep's own name rule
       (no title, no place word); a second customer of the same name on the list is refused. A dropped
       customer and one with a full name still held are refused. One customer a run. No note is sent.
+  move-crm-place --customer <customer id> --lat <latitude> --lng <longitude> --reason "<why, 10 to 500 characters>"
+      The place-move screen's own move to coordinates from a map (movePlace): the customer's one active
+      place goes to the point, its address, brick and area are read again from it, every visit to him is
+      measured again, and the list keeps the point before and after. A customer with no active place, or
+      more than one, is refused, and so is one seated in a building. No note is sent.
+  remove-crm-pharmacy --link <pharmacy link id>
+      The Super Admin's own "Remove" on a pharmacy linked to a PM doctor in Phoenix CRM (the potential
+      section's administerCustomerPotential, action remove_pharmacy): the link is stamped removed, never
+      deleted, and the doctor's room for a pharmacy comes back. The proof opens the doctor's pharmacy
+      picker as the rep who holds the seat. A test link is refused. One link a run. No note is sent.
   crm-photo-watch --customer <customer id> --photo <the rep's own place photo path>
       The Super Admin's "Validate with my photo", step 1 (armAdminPhotoValidation): the photo is a place
       photo the territory's own rep took in the app (a refused capture leaves it in storage), and the
@@ -452,6 +482,26 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       Master's save runs on a manager change: the manager exists, is active and on the organogram, and
       is not the employee. The write is logged in employee_change_log under the owner. Leave and excuse
       requests still waiting on the OLD manager are listed and left where they are. One employee a run.
+
+  record-resignation --hr-id <employee's HR id> --date <last working day, YYYY-MM-DD>
+      Record one resignation as Employee Master's Resign does (resignEmployeeAndOpenVacancy): the person is
+      resigned and off payroll, the seat falls vacant the day after, its vacancy opens, and the login closes
+      once the day has passed. It stays SUBMITTED: review, approve and complete are the owner's own presses on
+      the Resignations screen. The "Resignation Submitted" notice is not sent. One employee a run.
+
+  part-time --hr-id <employee's HR id> --half pm | am | full
+      "X is part time, PM only". Writes contract_type and work_half together, and nothing else, through the
+      app's own setEmployeeWorkHalf: pm or am = part time, that half of the day; full = back to full time, the
+      whole day. Logged in employee_change_log under the owner. Deductions already raised for the half the
+      contract leaves out are listed and left where they are. One employee a run.
+
+  make-film --body <film.json>
+      Order a narrated film of Phoenix ("make the film in Egyptian Arabic") through the ChatGPT tool's own
+      phoenix_make_film: the same script shape, the same page checks, one waiting row. The film server makes
+      it as the owner, with every name and number on the pages swapped for made-up ones. Nothing is sent.
+  film-file [--out <file.mp4>]
+      Where the owner's newest film stands (phoenix_film_status), and with --out the finished MP4 saved to a
+      new file on this computer. A read: --apply changes nothing.
 
   --apply      write for real (refused from a tree behind origin/main)
   --employee   whose draft workspace the proof read opens; by default every employee holding a
@@ -523,6 +573,30 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     return { ok: true, plan: { job, apply, customerId: customer.toLowerCase(), name } };
   }
 
+  if (job === "move-crm-place") {
+    const customer = need("--customer");
+    if (typeof customer !== "string") return { ok: false, ...customer };
+    if (!UUID.test(customer)) return { ok: false, error: `--customer must be a customer id (a uuid), got "${customer}"` };
+    const lat = need("--lat");
+    if (typeof lat !== "string") return { ok: false, ...lat };
+    const lng = need("--lng");
+    if (typeof lng !== "string") return { ok: false, ...lng };
+    const latitude = Number(lat);
+    const longitude = Number(lng);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return { ok: false, error: `--lat and --lng must be numbers, got "${lat}" and "${lng}"` };
+    const reason = need("--reason");
+    if (typeof reason !== "string") return { ok: false, ...reason };
+    if (reason.length < 10 || reason.length > 500) return { ok: false, error: "--reason must be 10 to 500 characters: why the place is moved" };
+    return { ok: true, plan: { job, apply, customerId: customer.toLowerCase(), latitude, longitude, reason } };
+  }
+
+  if (job === "remove-crm-pharmacy") {
+    const linkId = need("--link");
+    if (typeof linkId !== "string") return { ok: false, ...linkId };
+    if (!UUID.test(linkId)) return { ok: false, error: `--link must be a pharmacy link id from phoenix_crm_customer_pharmacy_links (a uuid), got "${linkId}"` };
+    return { ok: true, plan: { job, apply, linkId: linkId.toLowerCase() } };
+  }
+
   if (job === "approve-crm-validation") {
     const reviewId = need("--review");
     if (typeof reviewId !== "string") return { ok: false, ...reviewId };
@@ -545,6 +619,18 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     const textPath = need("--text-file");
     if (typeof textPath !== "string") return { ok: false, ...textPath };
     return { ok: true, plan: { job, apply, ticketNumber: Number(match[1]), textPath } };
+  }
+
+  if (job === "make-film") {
+    const bodyPath = need("--body");
+    if (typeof bodyPath !== "string") return { ok: false, ...bodyPath };
+    return { ok: true, plan: { job, apply, bodyPath } };
+  }
+
+  if (job === "film-file") {
+    const outPath = values.get("--out") ?? null;
+    if (outPath !== null && !/\.mp4$/i.test(outPath)) return { ok: false, error: `--out must be an .mp4 file, got "${outPath}"` };
+    return { ok: true, plan: { job, apply, outPath } };
   }
 
   if (job === "restore-crm-validation") {
@@ -703,6 +789,31 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     return { ok: true, plan: { job, apply, hrId: employee.toUpperCase(), managerHrId: manager.toUpperCase() } };
   }
 
+  if (job === "record-resignation") {
+    const employee = need("--hr-id");
+    if (typeof employee !== "string") return { ok: false, ...employee };
+    if (!HR_ID.test(employee)) return { ok: false, error: `--hr-id takes one employee's HR id like PD-0043, got "${employee}"` };
+    const date = need("--date");
+    if (typeof date !== "string") return { ok: false, ...date };
+    const parsedDate = new Date(`${date}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) {
+      return { ok: false, error: `--date is the last working day, as YYYY-MM-DD, got "${date}"` };
+    }
+    return { ok: true, plan: { job, apply, hrId: employee.toUpperCase(), lastWorkingDate: date } };
+  }
+
+  if (job === "part-time") {
+    const employee = need("--hr-id");
+    if (typeof employee !== "string") return { ok: false, ...employee };
+    if (!HR_ID.test(employee)) return { ok: false, error: `--hr-id takes one employee's HR id like A-3 or PD-0043, got "${employee}"` };
+    const half = need("--half");
+    if (typeof half !== "string") return { ok: false, ...half };
+    const halves = { am: "am_only", full: "full_day", pm: "pm_only" } as const;
+    const word = half.toLowerCase();
+    if (word !== "am" && word !== "pm" && word !== "full") return { ok: false, error: `--half is pm, am or full (the half of the day the employee works), got "${half}"` };
+    return { ok: true, plan: { job, apply, hrId: employee.toUpperCase(), workHalf: halves[word] } };
+  }
+
   if (job === "reject-expense") {
     const raw = need("--claim");
     if (typeof raw !== "string") return { ok: false, ...raw };
@@ -803,6 +914,15 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     if (typeof reason !== "string") return { ok: false, ...reason };
     if (reason.length < 10 || reason.length > 500) return { ok: false, error: "--reason must be 10 to 500 characters: it is the only record of why the pharmacy came off" };
     return { ok: true, plan: { job, apply, customerId, pharmacyId, reason } };
+  }
+
+  if (job === "finish-crm-proof") {
+    const given = need("--customers");
+    if (typeof given !== "string") return { ok: false, ...given };
+    const customerCodes = [...new Set(given.split(",").map((code) => code.trim().toUpperCase()).filter(Boolean))];
+    const wrong = customerCodes.find((code) => !/^MKT-HCP-\d{8}-[0-9A-F]{8}$/.test(code));
+    if (customerCodes.length === 0 || wrong) return { ok: false, error: `--customers must be customer codes like MKT-HCP-20261215-6030BE51, got "${wrong ?? given}"` };
+    return { ok: true, plan: { job, apply, customerCodes } };
   }
 
   if (job === "merge-customers") {

@@ -90,6 +90,8 @@ const MODULE_PLACEMENT: Readonly<Record<string, { icon: string; section: NativeM
   "/employee-portals/far-visit-week": { icon: "calendar-outline", section: "Phoenix CRM" },
   // Customer potential rides the same band, with its own flag (owner, 13 Dec 2026).
   "/employee-portals/customer-potential": { icon: "medkit-outline", section: "Phoenix CRM" },
+  // Potential vs sales rides the same band, with its own flag (owner, 17 Dec 2026).
+  "/employee-portals/potential-sales": { icon: "trending-up-outline", section: "Phoenix CRM" },
   // ── My Workspace ──────────────────────────────────────────────────────────────────────────────
   "/employee-portals/interview-calendar": { icon: "videocam-outline", section: "My Workspace" },
   "/employee-portals/organogram": { icon: "business-outline", section: "My Workspace" },
@@ -143,6 +145,7 @@ const MODULE_PLACEMENT: Readonly<Record<string, { icon: string; section: NativeM
   "/employee-portals/territory-management": { icon: "map-outline", section: "Recruitment" },
   // ── Field Work ──────────────────────────────────────────────────────────────────────────────
   "/employee-portals/visits": { icon: "navigate-outline", section: "Field Work" },
+  "/employee-portals/egypt-live": { icon: "earth-outline", section: "Field Work" },
   "/employee-portals/early-birds": { icon: "partly-sunny-outline", section: "Field Work" },
   "/employee-portals/ranks": { icon: "star-outline", section: "Field Work" },
   "/employee-portals/crm": { icon: "server-outline", section: "Field Work" },

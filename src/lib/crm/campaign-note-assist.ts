@@ -13,8 +13,8 @@
  *
  * The owner's instruction, 2026-08-28: *"you can use a cheap or free AI assist that already exists
  * in our code base to separate and analyse and extract the data."* So this uses the same
- * `gpt-5.4-nano` tier the rest of the app already runs on ($0.20/$1.25 per million in/out), on the
- * residue only — never on a note the rules already read, which is what keeps it cheap.
+ * fast tier (`OPENAI_FAST_MODEL`) the rest of the app already runs on, on the residue only — never on a
+ * note the rules already read, which is what keeps it cheap.
  *
  * TWO RULES CARRIED OVER FROM `campaign-account.ts`, AND NEITHER IS OPTIONAL.
  *

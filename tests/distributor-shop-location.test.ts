@@ -1,0 +1,460 @@
+import assert from "node:assert/strict";
+
+import { PHARMACY_LINK_RADIUS_METERS, recommendPharmacies, type PharmacySighting } from "../src/lib/phoenix-crm/customer-potential-rules.ts";
+import type { OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
+import type { PhoenixCrmViewer } from "../src/lib/phoenix-crm/server/access.ts";
+import { linkCustomerPharmacies, loadPharmacySightings, sheetShopSightings } from "../src/lib/phoenix-crm/server/customer-potential.ts";
+import type { SheetPharmacy } from "../src/lib/venues/distributor-address-pin.ts";
+import {
+  bookOf,
+  checkTurn,
+  FREE_LOOKUPS_A_MONTH,
+  shopBareName,
+  shopDisplayName,
+  shopLinkKey,
+  shopSearchWords,
+  verdictFromSuggestions,
+  verdictFromTheListing,
+  verdictFromThePoint,
+  verdictFromTheSheet,
+} from "../src/lib/venues/distributor-shop-location.ts";
+import {
+  buyingMonths,
+  checkSearchedPlaces,
+  freeLookupsLeft,
+  readDistributorShopsInBox,
+  refreshDistributorShopLocations,
+  searchDistributorShops,
+  type LocatedShop,
+  type ShopLookups,
+} from "../src/lib/venues/distributor-shop-location-service.ts";
+import { googlePharmacyIdSearch, googlePharmacySuggestions } from "../src/lib/google-maps/server.ts";
+import { withPostgrestStandIn, writesTo, writtenRow, type Row, type StandIn } from "./support/postgrest-stand-in.ts";
+
+/**
+ * A pharmacy of the Ibn Sina or Pharma Overseas sheets, placed from its own sheet address and offered to the rep
+ * on Customer potential (owner, 17 Dec 2026: "u will get the customer long and lat from his text addess in the
+ * disb sheet … i mean pharmacies", "proceed with the 66710 look ups but use a free accurate way"). The real functions run against the shared in-memory database; Google is the
+ * `lookups` each test hands in, so nothing leaves the machine.
+ */
+
+const BRICK = { latitude: 30.05, longitude: 31.25 };
+const NOW = new Date("2026-12-17T08:00:00Z");
+const TABLE = "distributor_shop_locations";
+const CANDIDATES = "distributor_shop_candidates";
+const FREE = "google_free_lookups";
+const LINKS = "phoenix_crm_customer_pharmacy_links";
+const SEAT = "seat-1";
+const CUSTOMER = "11111111-1111-4111-8111-111111111111";
+const OTHER_CUSTOMER = "22222222-2222-4222-8222-222222222222";
+
+/** Metres north of the brick's centre, as a latitude. */
+const north = (metres: number) => BRICK.latitude + metres / 111_195;
+
+function sheet(extra: Partial<SheetPharmacy> = {}): SheetPharmacy {
+  return { address: "12 ش النصر", brickCentre: BRICK, brickId: "b1", brickName: "مدينة نصر", customerCode: "0000012345", distributorCode: "IS", name: "ص يوسف سمير", ...extra };
+}
+
+const shopRow = (code: string, extra: Row = {}): Row => ({
+  address: "12 ش النصر",
+  book: "ibn_sina",
+  brick_id: "b1",
+  brick_latitude: BRICK.latitude,
+  brick_longitude: BRICK.longitude,
+  brick_name: "مدينة نصر",
+  code_key: code,
+  customer_code: code.padStart(10, "0"),
+  customer_name: "ص يوسف سمير",
+  distributor_code: "IS",
+  turn: 1,
+  ...extra,
+});
+
+const SHOP = { name: "صيدلية يوسف سمير", placeId: "g1" };
+
+/** Google answering the shop itself, 400 m north of the brick's centre; a test replaces the answer it is about. */
+function google(answers: Partial<ShopLookups> = {}) {
+  const asked = { listing: [] as string[], point: [] as string[], search: [] as string[], suggestions: [] as string[] };
+  const lookups: ShopLookups = {
+    listing: async (placeId) => {
+      asked.listing.push(placeId);
+      return answers.listing ? answers.listing(placeId) : { closed: false, lat: north(400), lng: BRICK.longitude, name: SHOP.name, status: "found" };
+    },
+    point: async (placeId) => {
+      asked.point.push(placeId);
+      return answers.point ? answers.point(placeId) : { lat: north(400), lng: BRICK.longitude, status: "found" };
+    },
+    search: async (shop) => {
+      asked.search.push(shopSearchWords(shop));
+      return answers.search ? answers.search(shop) : { answers: 1, placeId: SHOP.placeId };
+    },
+    suggestions: async (shop) => {
+      asked.suggestions.push(shopBareName(shop));
+      return answers.suggestions ? answers.suggestions(shop) : [SHOP];
+    },
+  };
+  return { asked, lookups };
+}
+
+/**
+ * The database's three functions, over the stand-in's own tables. What each lists is the migration's job; what
+ * the service does with the answer is the test's.
+ */
+function database(toSearch: Row[], tables: Record<string, Row[]> = {}): StandIn {
+  return {
+    rpc: {
+      phx_distributor_places_to_name: (args, world) => {
+        const open = world.tables[CANDIDATES].filter((row) => row.google_place_id && !row.settled_at && (args.p_step === "suggestions" ? !row.suggested_at : row.suggested_at));
+        const places = [...new Set(open.map((row) => row.google_place_id))].slice(0, Number(args.p_limit));
+        return open
+          .filter((row) => places.includes(row.google_place_id))
+          .map((row) => shopRow(String(row.code_key), { address: row.sheet_address, book: row.book, customer_name: row.sheet_name, google_place_id: row.google_place_id }));
+      },
+      phx_distributor_shops_to_search: (args) => toSearch.slice(0, Number(args.p_limit)),
+      phx_take_free_google_lookup: (args, world) => {
+        const row = world.tables[FREE].find((used) => used.month === args.p_month && used.kind === args.p_kind);
+        if (row && Number(row.used) >= Number(args.p_cap)) return false;
+        if (row) row.used = Number(row.used) + 1;
+        else world.tables[FREE].push({ kind: args.p_kind, month: args.p_month, used: 1 });
+        return true;
+      },
+    },
+    tables: { [CANDIDATES]: [], [FREE]: [], [TABLE]: [], ...tables },
+  };
+}
+
+/** A shop the free search has answered for. */
+const candidate = (code: string, placeId: string | null, extra: Row = {}): Row => ({
+  book: "ibn_sina",
+  brick_id: "b1",
+  code_key: code,
+  google_place_id: placeId,
+  settled_at: null,
+  sheet_address: "12 ش النصر",
+  sheet_name: "ص يوسف سمير",
+  suggested_at: null,
+  ...extra,
+});
+
+function theRule() {
+  assert.equal(bookOf("IS-S"), "ibn_sina");
+  assert.equal(bookOf("ps"), "pharma_overseas");
+  assert.equal(bookOf("UCP"), null, "any other distributor is not one of the two");
+  assert.equal(shopLinkKey("ibn_sina", "0000012345"), "manual:ibn_sina:12345", "🔴 the key a pharmacy added by hand is held under, so the two are one pharmacy");
+  assert.equal(shopDisplayName("* ص يوسف سمير -"), "ص يوسف سمير", "the sheet's symbols are not part of the shop's name");
+
+  assert.equal(verdictFromTheSheet(sheet()), null, "a pharmacy is asked about");
+  assert.equal(verdictFromTheSheet(sheet({ name: "ص يوسف سمير مغلق" })), "closed", "the sheet itself says it shut");
+  for (const name of ["مستشفى السلام", "حضانة الأمل"]) assert.equal(verdictFromTheSheet(sheet({ name })), "not_one_shop", `🔴 pharmacies only: ${name}`);
+
+  const at = { lat: north(400), lng: BRICK.longitude };
+  assert.equal(verdictFromSuggestions(sheet(), "g1", [SHOP, { name: "صيدلية محمود عزت", placeId: "g2" }]), "confirmed");
+  assert.equal(verdictFromSuggestions(sheet(), "g1", [SHOP, { ...SHOP, placeId: "g2" }]), "two_of_that_name", "🔴 two pharmacies of one name near the brick: neither is taken");
+  assert.equal(verdictFromSuggestions(sheet(), "g9", [SHOP]), "another_name", "🔴 the search answered one place and the name belongs to another");
+  assert.equal(verdictFromSuggestions(sheet(), "g1", [{ name: "صيدلية محمود عزت", placeId: "g1" }]), "another_name", "the searched place has a name of its own, so its listing is not read");
+  assert.equal(verdictFromSuggestions(sheet(), "g1", [{ name: "صيدلية محمود عزت", placeId: "g2" }]), null, "nobody of that name: the listing has to say");
+  assert.equal(verdictFromSuggestions(sheet(), "g1", [{ name: "صيدلية يوسف سمير الجديدة", placeId: "g1" }]), "another_name", "🔴 the new shop is not the old one");
+  assert.equal(verdictFromSuggestions(sheet({ name: "ص يوسف سمير الجديدة" }), "g1", [{ name: "صيدلية يوسف سمير الجديدة", placeId: "g1" }]), "confirmed", "unless the sheet says new as well");
+
+  assert.deepEqual(verdictFromThePoint(sheet(), "g1", at), { latitude: at.lat, longitude: at.lng, placeId: "g1", verdict: "located" });
+  assert.deepEqual(verdictFromThePoint(sheet(), "g1", { ...at, lat: north(6_000) }), { verdict: "far_from_brick" });
+
+  const listing = { ...at, closed: false, name: "صيدلية يوسف سمير", status: "found" as const };
+  assert.deepEqual(verdictFromTheListing(sheet(), "g1", listing), { latitude: at.lat, longitude: at.lng, placeId: "g1", verdict: "located" });
+  assert.deepEqual(verdictFromTheListing(sheet(), "g1", { ...listing, name: "صيدلية محمود عزت" }), { verdict: "another_name" }, "🔴 another shop at the address is not this one");
+  assert.deepEqual(verdictFromTheListing(sheet(), "g1", { ...listing, closed: true }), { verdict: "not_a_shop" }, "a shop Google says shut is not offered");
+  assert.deepEqual(verdictFromTheListing(sheet(), "g1", { ...listing, name: "صيدلية يوسف سمير الحديثة" }), { verdict: "another_name" });
+  assert.deepEqual(verdictFromTheListing(sheet(), "g1", { ...listing, lat: north(6_000) }), { verdict: "far_from_brick" });
+  assert.deepEqual(verdictFromTheListing(sheet(), "g1", { status: "none" }), { verdict: "not_a_shop" });
+
+  assert.deepEqual(buyingMonths(NOW), ["2026-11", "2026-10", "2026-09"], "the three whole months before this one");
+  assert.deepEqual(buyingMonths(new Date("2026-12-31T22:30:00Z")), ["2026-12", "2026-11", "2026-10"], "it is already January in Cairo");
+}
+
+/** The search is asked in the words its accuracy was measured with, so a change here is a change to measure again. */
+function theWordsAskedAreTheMeasuredOnes() {
+  assert.ok(checkTurn(1_000_003, 1) < checkTurn(3, 2), "a shop with a single answer, a buyer or not, comes before a buyer with two");
+  assert.equal(shopSearchWords(sheet({ brickName: "مدينة قنا - Qena 1", name: "صيدلية الامل - دشنا" })), "صيدلية الامل - دشنا، مدينة قنا", "🔴 the shop and its brick, without the area's code name");
+  assert.equal(shopBareName(sheet({ name: "صيدلية الامل - دشنا" })), "صيدلية الامل", "the search box gets the name alone");
+  assert.equal(shopBareName(sheet({ name: "الشفاء ن" })), "صيدلية الشفاء");
+}
+
+/** 🔴 One more field in that mask and every search of 60,000 is paid. */
+async function theSearchAsksForTheIdAlone() {
+  const key = process.env.GOOGLE_MAPS_SERVER_KEY;
+  process.env.GOOGLE_MAPS_SERVER_KEY = "test-key";
+  try {
+    let answer: { body: unknown; status: number } = { body: { places: [{ id: "g1" }, { id: "g2" }] }, status: 200 };
+    await withPostgrestStandIn({ outbound: () => answer, tables: {} }, async (seen) => {
+      const centre = { lat: BRICK.latitude, lng: BRICK.longitude };
+      assert.deepEqual(await googlePharmacyIdSearch("صيدلية الامل، قنا", centre, 5), { answers: 2, placeId: "g1" });
+      assert.equal(seen[0].headers.get("x-goog-fieldmask"), "places.id", "🔴 the id and nothing else is what Google gives free without a limit");
+      answer = { body: {}, status: 200 };
+      assert.deepEqual(await googlePharmacyIdSearch("x", centre, 5), { answers: 0, placeId: "" }, "no pharmacy is an answer");
+      assert.deepEqual(await googlePharmacySuggestions("x", centre, 5), []);
+      answer = { body: { suggestions: [{ placePrediction: { placeId: "g1", structuredFormat: { mainText: { text: SHOP.name } } } }, { queryPrediction: {} }] }, status: 200 };
+      assert.deepEqual(await googlePharmacySuggestions("x", centre, 5), [SHOP]);
+      answer = { body: {}, status: 429 };
+      assert.deepEqual([await googlePharmacyIdSearch("x", centre, 5), await googlePharmacySuggestions("x", centre, 5)], [null, null], "🔴 a refusal is not an answer");
+    });
+  } finally {
+    if (key === undefined) delete process.env.GOOGLE_MAPS_SERVER_KEY;
+    else process.env.GOOGLE_MAPS_SERVER_KEY = key;
+  }
+}
+
+async function everyShopIsSearchedAndItsPlaceChecked() {
+  const world = database([
+    shopRow("12345"),
+    shopRow("998877", { book: "pharma_overseas", distributor_code: "PS" }),
+    shopRow("777", { customer_name: "مستشفى السلام" }),
+    shopRow("888", { customer_name: "ص الشفاء" }),
+    shopRow("999", { customer_name: "ص الندى" }),
+  ]);
+  const { asked, lookups } = google({
+    listing: async () => ({ closed: false, lat: north(700), lng: BRICK.longitude, name: "صيدلية الشفاء", status: "found" }),
+    search: async (shop) => ({ answers: shop.name.includes("الشفاء") ? 5 : 1, placeId: shop.name.includes("الشفاء") ? "g8" : shop.name.includes("الندى") ? "" : "g1" }),
+    suggestions: async (shop) => (shop.name.includes("الشفاء") ? [] : [SHOP]),
+  });
+  await withPostgrestStandIn(world, async () => {
+    assert.deepEqual(await searchDistributorShops({ limit: 10, lookups, now: NOW }), { failed: 0, found: 3, searched: 4, settledByTheSheet: 1 });
+    assert.deepEqual(world.tables[FREE], [], "🔴 the search has no monthly limit, so it takes nothing from the allowance");
+    assert.equal(world.tables[CANDIDATES].find((row) => row.code_key === "999")!.google_place_id, null, "nothing found is kept, so it is not searched every hour");
+    const turns = new Map(world.tables[CANDIDATES].map((row) => [row.code_key, row.turn]));
+    assert.deepEqual([turns.get("12345"), turns.get("888")], [1, 1_500_001], "🔴 a long answer waits: the month's free checks go where the search knew the name");
+
+    const first = await checkSearchedPlaces("suggestions", { limit: 10, lookups, now: NOW });
+    assert.deepEqual(first, { failed: 0, places: 2, verdicts: { located: 2 }, waitingForTheListing: 1 });
+    assert.deepEqual([asked.suggestions.length, asked.point], [2, ["g1"]], "🔴 one check and one point serve both books' rows of a place");
+    const second = await checkSearchedPlaces("listing", { limit: 10, lookups, now: NOW });
+    assert.deepEqual([second.verdicts, asked.listing], [{ located: 1 }, ["g8"]], "only the place the search box said nothing about is read");
+    assert.deepEqual(await freeLookupsLeft(NOW), { listing: FREE_LOOKUPS_A_MONTH.listing - 1, point: FREE_LOOKUPS_A_MONTH.point - 1, suggestion: FREE_LOOKUPS_A_MONTH.suggestion - 2 });
+
+    assert.equal((await checkSearchedPlaces("suggestions", { limit: 10, lookups, now: NOW })).places, 0, "a settled place is asked about once");
+  });
+  const rows = new Map(world.tables[TABLE].map((row) => [row.code_key, row]));
+  assert.deepEqual(["12345", "998877", "888"].map((code) => rows.get(code)!.google_place_id), ["g1", "g1", "g8"]);
+  assert.deepEqual([rows.get("777")!.verdict, rows.get("777")!.latitude], ["not_one_shop", null]);
+  assert.ok(!JSON.stringify(world.tables).includes(SHOP.name), "🔴 Google's own name for the shop is compared and never kept");
+}
+
+async function theMonthsFreeAllowanceIsNeverPassed() {
+  const used = (kind: "listing" | "point" | "suggestion", left: number): Row => ({ kind, month: "2026-12", used: FREE_LOOKUPS_A_MONTH[kind] - left });
+  const five = ["1", "2", "3", "4", "5"].map((code) => candidate(code, `g-${code}`));
+  const world = database([], { [CANDIDATES]: five, [FREE]: [used("suggestion", 2), { kind: "suggestion", month: "2026-11", used: 9_000 }, used("point", 1)] });
+  const { asked, lookups } = google({ suggestions: async (shop) => [{ ...SHOP, placeId: `g-${shop.customerCode.replace(/^0+/, "")}` }] });
+  await withPostgrestStandIn(world, async () => {
+    const run = await checkSearchedPlaces("suggestions", { limit: 500, lookups, now: NOW, parallel: 3 });
+    assert.deepEqual([asked.suggestions.length, asked.point.length], [2, 1], "🔴 only what is left of the month, whatever was asked for");
+    assert.deepEqual([run.verdicts, run.waitingForTheListing], [{ located: 1 }, 1], "a confirmed shop with no free point left waits for the listing");
+    await checkSearchedPlaces("suggestions", { limit: 500, lookups, now: NOW });
+    assert.equal(asked.suggestions.length, 2, "🔴 a spent month asks Google nothing");
+  });
+}
+
+async function aFailedLookupIsKeptNowhere() {
+  const many = Array.from({ length: 20 }, (_, index) => String(1000 + index));
+  const searching = database(many.map((code) => shopRow(code)));
+  await withPostgrestStandIn(searching, async (seen) => {
+    const result = await searchDistributorShops({ limit: 20, lookups: google({ search: async () => null }).lookups, now: NOW });
+    assert.deepEqual([result.searched, result.failed], [0, 5], "🔴 five in a row is an outage or a refused key, so the run stops");
+    assert.deepEqual([writesTo(seen, CANDIDATES).length, writesTo(seen, TABLE).length], [0, 0], "🔴 a failed question is not a no");
+  });
+  const down = google({ listing: async () => ({ status: "failed" }), suggestions: async () => null });
+  await withPostgrestStandIn(database([], { [CANDIDATES]: [candidate("1", "g1"), candidate("2", "g2", { suggested_at: NOW.toISOString() })] }), async (seen) => {
+    await checkSearchedPlaces("suggestions", { limit: 5, lookups: down.lookups, now: NOW });
+    await checkSearchedPlaces("listing", { limit: 5, lookups: down.lookups, now: NOW });
+    assert.deepEqual([writesTo(seen, CANDIDATES).length, writesTo(seen, TABLE).length], [0, 0]);
+  });
+  const world = database([], { [CANDIDATES]: [candidate("1", "g1")] });
+  await withPostgrestStandIn(world, async () => {
+    await checkSearchedPlaces("suggestions", { limit: 5, lookups: google({ point: async () => ({ status: "failed" }) }).lookups, now: NOW });
+    assert.deepEqual([world.tables[TABLE].length, world.tables[CANDIDATES][0].settled_at], [0, null], "nor when only the point failed: the listing step takes it");
+  });
+}
+
+const located = (code: string, metres: number, extra: Row = {}): Row => ({
+  book: "ibn_sina",
+  brick_id: "b1",
+  code_key: code,
+  customer_code: code.padStart(10, "0"),
+  distributor_code: "IS",
+  google_place_id: `g-${code}`,
+  latitude: north(metres),
+  located_at: NOW.toISOString(),
+  longitude: BRICK.longitude,
+  looked_up_at: NOW.toISOString(),
+  sheet_address: "12 ش النصر",
+  sheet_name: "ص يوسف سمير",
+  verdict: "located",
+  ...extra,
+});
+
+async function aPointIsReadAgainBeforeGooglesThirtyDays() {
+  const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000).toISOString();
+  const world = database([], { [CANDIDATES]: [candidate("20", "g-20")], [TABLE]: [located("10", 100, { located_at: daysAgo(29) }), located("11", 100, { book: "pharma_overseas", google_place_id: "g-10", located_at: daysAgo(29) }), located("20", 200, { located_at: daysAgo(29.5) }), located("30", 300, { located_at: daysAgo(28.5) }), located("40", 400, { located_at: daysAgo(3) })] });
+  const { asked, lookups } = google({
+    point: async (placeId) => (placeId === "g-20" ? { status: "none" } : placeId === "g-30" ? { status: "failed" } : { lat: north(150), lng: BRICK.longitude, status: "found" }),
+  });
+  await withPostgrestStandIn(world, async () => {
+    assert.deepEqual(await refreshDistributorShopLocations({ limit: 15, lookups, now: NOW }), { gone: 1, handedOver: 0, refreshed: 1 });
+  });
+  assert.deepEqual(asked.point, ["g-20", "g-10", "g-30"], "the oldest first, one read for both books' rows, and one of three days is not due");
+  const rows = new Map(world.tables[TABLE].map((row) => [row.code_key, row]));
+  assert.deepEqual([rows.get("10")!.latitude, rows.get("10")!.located_at], [north(150), NOW.toISOString()]);
+  assert.equal(rows.get("11")!.latitude, north(150));
+  assert.deepEqual([rows.has("20"), world.tables[CANDIDATES].length], [false, 0], "a listing Google dropped is searched afresh");
+  assert.equal(rows.get("30")!.located_at, daysAgo(28.5), "a failed read changes nothing");
+
+  const box = { maxLat: north(1_600), maxLon: 31.27, minLat: north(-1_600), minLon: 31.23 };
+  await withPostgrestStandIn({ tables: { [TABLE]: [located("10", 100), located("20", 200, { located_at: daysAgo(31) }), located("30", 5_000), located("40", 300, { latitude: null, longitude: null, verdict: "another_name" })] } }, async () => {
+    const shops = await readDistributorShopsInBox(box, NOW);
+    assert.deepEqual(shops.map((shop) => shop.code), ["10"], "🔴 a point past Google's 30 days is not offered");
+  });
+}
+
+/** Owner, 17 Dec 2026: "save the pin the pharmacy will not change its location", then "Rep's GPS becomes the pin". */
+async function aShopAPersonStoodAtIsNeverAskedAgain() {
+  const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000).toISOString();
+  const world = database([], {
+    [TABLE]: [
+      located("50", 100, { located_at: daysAgo(29.9) }),
+      located("60", 200, { located_at: daysAgo(29.5) }),
+      located("70", 300, { google_place_id: "g-70", located_at: daysAgo(29) }),
+      located("71", 300, { book: "pharma_overseas", google_place_id: "g-70", located_at: daysAgo(29) }),
+    ],
+    phoenix_crm_customers: [{ id: "c-ph", is_test: false, pharmacy_pin_address: "x", pharmacy_pin_lat: north(120), pharmacy_pin_lon: BRICK.longitude, status: "active" }],
+    phoenix_crm_pharmacy_codes: [
+      { code_key: "50", crm_customer_id: "c-ph", distributor: "ibn_sina" },
+      { code_key: "70", crm_customer_id: "c-ph", distributor: "ibn_sina" },
+    ],
+  });
+  const { asked, lookups } = google({ point: async () => ({ lat: north(150), lng: BRICK.longitude, status: "found" }) });
+  await withPostgrestStandIn(world, async () => {
+    assert.deepEqual(await refreshDistributorShopLocations({ limit: 15, lookups, now: NOW }), { gone: 0, handedOver: 1, refreshed: 2 });
+  });
+  assert.deepEqual(asked.point, ["g-60", "g-70"], "🔴 a shop a rep stood at is never asked about again; a place that also holds a shop nobody stood at still is");
+  const rows = new Map(world.tables[TABLE].map((row) => [row.code_key, row]));
+  assert.deepEqual(
+    [rows.get("50")!.verdict, rows.get("50")!.google_place_id, rows.get("50")!.latitude, rows.get("50")!.longitude, rows.get("50")!.located_at],
+    ["placed_by_a_person", null, null, null, null],
+    "🔴 and Google's point is deleted, as its 30 days require: the rep's own pin is the one kept",
+  );
+  assert.deepEqual([rows.get("70")!.verdict, rows.get("71")!.latitude], ["located", north(150)]);
+}
+
+const CLINICS = [{ lat: BRICK.latitude, lon: BRICK.longitude }];
+const shop = (book: LocatedShop["book"], code: string, metres: number, extra: Partial<LocatedShop> = {}): LocatedShop => ({ address: "12 ش النصر", book, code, latitude: north(metres), longitude: BRICK.longitude, name: "ص يوسف سمير", placeId: `g-${code}`, ...extra });
+
+async function aCustomerOfBothDistributorsIsOneShop() {
+  await withPostgrestStandIn({ tables: {} }, async () => {
+    const sightings = await sheetShopSightings([shop("ibn_sina", "12345", 400, { placeId: "g1" }), shop("pharma_overseas", "998877", 400, { placeId: "g1" }), shop("ibn_sina", "5", 700, { name: "ص الشفاء" })]);
+    assert.equal(sightings.length, 2, "one Google place is one shop, whichever books it stands in");
+    assert.deepEqual(sightings[0].codes, { ibnSina: "12345", pharmaOverseas: "998877" }, "and it carries both codes");
+    assert.deepEqual(sightings[1].codes, { ibnSina: null, pharmaOverseas: null }, "a one-figure code is too short for the link: the key names the shop");
+    const offered = recommendPharmacies(sightings, CLINICS);
+    assert.deepEqual(offered.map((candidate) => [candidate.linkKey, candidate.distanceMeters]), [["manual:ibn_sina:12345", 400], ["manual:ibn_sina:5", 700]], "nearest first");
+    assert.deepEqual(recommendPharmacies(sightings, CLINICS, new Set(["manual:pharma_overseas:998877"])).map((candidate) => candidate.linkKey), ["manual:ibn_sina:5"], "🔴 linked already under its other code, it is not offered twice");
+
+    const twins = await sheetShopSightings([shop("ibn_sina", "111", 400, { placeId: "g1" }), shop("ibn_sina", "222", 400, { address: "سندبيس", placeId: "g1" })]);
+    assert.deepEqual(recommendPharmacies(twins, CLINICS), [], "🔴 two codes of one book at one place: which shop stands there is unknown, so neither is offered");
+  });
+}
+
+const recorded = (metres: number, extra: Partial<PharmacySighting> = {}): PharmacySighting => ({ directOrderPharmacyId: null, id: "crm-1", kind: "crm_pharmacy", lat: north(metres), lon: BRICK.longitude, name: "صيدلية يوسف سمير", nursery: false, satoCode: null, validated: true, ...extra });
+
+async function aPlaceAPersonRecordedWins() {
+  const world: StandIn = {
+    tables: {
+      phoenix_crm_customers: [{ id: "c-ph", is_test: false, pharmacy_pin_address: "x", pharmacy_pin_lat: north(1_200), pharmacy_pin_lon: BRICK.longitude, status: "active" }],
+      phoenix_crm_pharmacy_codes: [{ code_key: "12345", crm_customer_id: "c-ph", distributor: "ibn_sina" }],
+    },
+  };
+  await withPostgrestStandIn(world, async () => {
+    const [same, other] = await sheetShopSightings([shop("ibn_sina", "12345", 400), shop("ibn_sina", "67890", 600, { name: "ص الشفاء" })]);
+    assert.equal(same.validated, false, "🔴 a rep stood at this pharmacy: its sheet address is not offered as a second one");
+    assert.equal(other.validated, true);
+    assert.deepEqual(recommendPharmacies([same, other], CLINICS).map((candidate) => candidate.linkKey), ["manual:ibn_sina:67890"]);
+  });
+
+  await withPostgrestStandIn({ tables: {} }, async () => {
+    const sighting = (await sheetShopSightings([shop("ibn_sina", "12345", 400)]))[0];
+    const one = recommendPharmacies([recorded(200), sighting], CLINICS);
+    assert.deepEqual(one.map((candidate) => [candidate.kind, candidate.distanceMeters]), [["crm_pharmacy", 200]], "🔴 the same name within 300 m is the shop somebody recorded, at his point");
+    assert.equal(recommendPharmacies([recorded(20), sighting], CLINICS).length, 2, "380 m apart is a doubt no more");
+    assert.equal(recommendPharmacies([recorded(200, { name: "صيدلية الشفاء" }), sighting], CLINICS).length, 2, "another name is another pharmacy");
+    assert.deepEqual(recommendPharmacies([recorded(200, { validated: false }), sighting], CLINICS).map((candidate) => candidate.kind), ["distributor_address"], "a record nobody validated hides nothing");
+  });
+
+  // Chosen from the sheet for another customer, then recorded by a rep: it stays one pharmacy, under the first key.
+  const held = { tables: { [LINKS]: [{ id: "l1", is_test: false, lat: null, lon: null, pharmacy_key: "manual:ibn_sina:12345", removed_at: null }] } };
+  await withPostgrestStandIn(held, async () => {
+    const sighting = (await sheetShopSightings([shop("ibn_sina", "12345", 400)]))[0];
+    const [only] = recommendPharmacies([recorded(200), sighting], CLINICS);
+    assert.deepEqual([only.kind, only.linkKey], ["crm_pharmacy", "manual:ibn_sina:12345"], "🔴 the key the first customer holds it under");
+  });
+}
+
+function theRep(): PhoenixCrmViewer {
+  const seat = { areaName: "Area", lineCode: "CNS", lineName: "CNS", occupantHrId: "CN-1", parentSeatId: null, path: [SEAT], regionName: "Cairo", seatId: SEAT, seatLabel: null, tier: "REP" } as OrgSeat;
+  return { canCreate: true, hrId: "CN-1", isSuperAdmin: false, isTestPersona: false, org: { seats: new Map([[SEAT, seat]]) }, ownTerritories: [seat], waitingTerritories: [] } as unknown as PhoenixCrmViewer;
+}
+
+const customers = () => [CUSTOMER, OTHER_CUSTOMER].map((id) => ({ id, is_test: false, list_type: "PM", name: "Ahmed", seat_id: SEAT, status: "active" }));
+const clinics = () => [CUSTOMER, OTHER_CUSTOMER].map((customer_id) => ({ customer_id, is_test: false, lat: BRICK.latitude, lon: BRICK.longitude, seat_id: SEAT, status: "active" }));
+
+async function theRepLinksAShopOfTheSheet() {
+  const fresh = { located_at: new Date().toISOString() };
+  const world: StandIn = {
+    tables: {
+      [LINKS]: [],
+      [TABLE]: [located("12345", 400, { ...fresh, google_place_id: "g1" }), located("998877", 400, { ...fresh, book: "pharma_overseas", distributor_code: "PS", google_place_id: "g1" })],
+      phoenix_crm_customers: customers(),
+      phoenix_crm_places: clinics(),
+    },
+  };
+  const link = (customerId: string, pick: string) => linkCustomerPharmacies(theRep(), { customerId, picks: [pick], seatId: SEAT, test: "0" });
+  await withPostgrestStandIn(world, async (seen) => {
+    const [offered] = recommendPharmacies(await loadPharmacySightings(CLINICS), CLINICS);
+    assert.equal(offered.name, "ص يوسف سمير");
+    assert.ok(offered.distanceMeters <= PHARMACY_LINK_RADIUS_METERS);
+    assert.deepEqual(await link(CUSTOMER, offered.key), { linked: 1, waitingForSatoCode: 0 });
+    const row = writtenRow(writesTo(seen, LINKS)[0]);
+    assert.deepEqual([row.origin, row.source_kind, row.source_id], ["recommended", "distributor_address", null]);
+    assert.deepEqual([row.lat, row.lon], [null, null], "🔴 Google's point is never copied onto a link");
+    assert.deepEqual([row.ibn_sina_code, row.pharma_overseas_code, row.pharmacy_key, row.distance_meters], ["12345", "998877", "manual:ibn_sina:12345", 400]);
+
+    await assert.rejects(link(CUSTOMER, offered.key), /already linked to this customer/, "🔴 the same shop twice on one customer is refused");
+    await link(OTHER_CUSTOMER, offered.key);
+    assert.equal(writtenRow(writesTo(seen, LINKS)[1]).pharmacy_key, "manual:ibn_sina:12345", "two customers of one shop hold one pharmacy");
+  });
+
+  await withPostgrestStandIn({ ...world, failReads: { [TABLE]: { body: { code: "PGRST205", message: "no such table" }, status: 404 } } }, async () => {
+    assert.deepEqual(await loadPharmacySightings(CLINICS), [], "🔴 the sheets' shops cannot be read: the rep's list still opens");
+  });
+
+  // The customer already holds it under its Pharma Overseas code, typed by hand.
+  const byHand = { customer_id: CUSTOMER, id: "l9", is_test: false, lat: null, lon: null, pharmacy_key: "manual:pharma_overseas:998877", removed_at: null, seat_id: SEAT };
+  // Another customer holds the shop under its Ibn Sina code, so the list says that key first.
+  world.tables[LINKS] = [byHand, { ...byHand, customer_id: OTHER_CUSTOMER, id: "l8", pharmacy_key: "manual:ibn_sina:12345" }];
+  await withPostgrestStandIn(world, async (seen) => {
+    const [offered] = recommendPharmacies(await loadPharmacySightings(CLINICS), CLINICS);
+    await assert.rejects(link(CUSTOMER, offered.key), /already linked to this customer/, "🔴 linked by hand under one code, it is not linked again under the other");
+    assert.equal(writesTo(seen, LINKS).length, 0);
+  });
+}
+
+export async function runDistributorShopLocationTests(): Promise<void> {
+  theRule();
+  theWordsAskedAreTheMeasuredOnes();
+  await theSearchAsksForTheIdAlone();
+  await everyShopIsSearchedAndItsPlaceChecked();
+  await theMonthsFreeAllowanceIsNeverPassed();
+  await aFailedLookupIsKeptNowhere();
+  await aPointIsReadAgainBeforeGooglesThirtyDays();
+  await aShopAPersonStoodAtIsNeverAskedAgain();
+  await aCustomerOfBothDistributorsIsOneShop();
+  await aPlaceAPersonRecordedWins();
+  await theRepLinksAShopOfTheSheet();
+  console.log("distributor-shop-location: PASS");
+}

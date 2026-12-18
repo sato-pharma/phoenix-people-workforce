@@ -5384,6 +5384,30 @@ the filing run before the visit is saved or inside its function. Never refuse a 
 Pinned by `tests/phoenix-crm-pharmacy-details.test.ts`; the module rule is in
 `.claude/rules/phoenix-crm-visit-pharmacy.md`.
 
+## The visit type is chosen and confirmed — owner ruling, 17 December 2026
+
+**What he asked.** *"When reps are logging a visit don't make it by default standing on single visit. No, make him
+must choose single double or chain and then confirm that he is sure it is the type he chose."*
+
+**What was wrong.** A rep's form opened with Single visit already ticked and its step marked Done, so a rep who went
+with his manager and never looked at the step filed a single. The save had the same default: a body with no `kind`
+was read as a single.
+
+**How it is built.**
+- The rep's form opens on no type. The bar reads "Choose the visit type: Single, Double or Chain."
+- When he presses Next, and nothing else is missing, the bar that holds Next asks "Are you sure this was a Double
+  visit?" with who was on it, and two buttons: "Yes, I am sure" goes on to the read-back, "No, change it" clears the
+  type and the people and takes him back to them. It first shipped inside the step, shown as soon as he chose
+  (PR 1239); the same morning he said: *"Are you sure this was a Single visit? Make this when he press next before he
+  leave the page."*
+- Changing the type or the people takes the yes back, and the next press of Next asks again. Nothing changed, nothing
+  asked twice. A double tap on Next never answers the question.
+- `parseVisitDraft` refuses a visit with no type.
+
+**What is unchanged.** A manager entering a visit keeps his own pre-picked choice: the ruling names the reps. The
+server does not ask for the confirmation itself, because a visit kept on a phone by a screen loaded before the change
+carries none, and refusing it would lose the visit.
+
 ## Add visit keeps every point, and its optional steps start folded — owner ruling, 2026-10-02 (night)
 
 **What he asked.** At night he sent Report It's form again: *"I WANT VISIT SUBMISSION TO FOLLOW THIS I
@@ -10007,3 +10031,22 @@ submit a double visit with the manager. Then this plan is occupied." Asked, he c
 - Migration `20261214001302_rep_field_coaching_reason_codes` added `not_held_reason_code`,
   `off_plan_reason_code` and `off_plan_reason` with checks on the five codes (production through the
   MCP, staging through `apply-sql-file.mjs`, 14 Dec 2026).
+
+## Potential vs sales — owner, 17 Dec 2026
+
+His words, 06:24 Cairo: *"I WANT IN A NEW PAGE EXAMPLE A REP PUT DR SAMPLE 5RX SAGINKGO AND 10 ROYAFLOXACIN AND CHOSE THE PHARMACIES ... I WANT THIS PAGE TO CONSIDER THE 5RX SAGINKGO AS A TARGET OF 5 BOXES SAGINKGO .. SO SHOW EACH DR % PER PRODUCT PER MONTH STARTING JULY 2026 AND WILL HIGHLIGHT THE PHARMACIES ACTUALLY PAID FROM THE PHS DID NOT ... ALSO U WILL ADD ACTUAL CONTRIBUTION OF THIS DR TO RESPONSIBLE REP TOTAL SALES IN THIS MONTH"*. A shared pharmacy: *"Split by prescriptions"*. Who opens it: *"SAME AS CUSTOMER POTENTIAL BUT EVERYONE HIS SCOPE AND ALSO REPS EVERYONE OPEN THEIR SCOPE"*. Later the same morning: *"IN CNS WHEN COUNTING THE ACTUAL PER DR PER PH INCLUDE THE OFFICE SHARE FOR THIS PH FOR THIS PRODUCT SO TO BE CUSTOMER INVOICED ROWS OF THE TAGGED PRODUCT + OFFICE SHARE FOR THIS CUSTOMER THIS PRODUCT"*, and how the area's Office is divided: *"BY ITS OWN PRODUCT SALES BUT DO NOT TOUCH THE CLOSING RULE, WORK WITH THIS RULE HERE ONLY"*.
+
+The rule in full: **POTENTIAL VS SALES: EACH PRESCRIPTION A MONTH IS A TARGET OF ONE BOX OF THAT PRODUCT, AGAINST WHAT THE LINKED PHARMACIES BOUGHT IN THE PUBLISHED CLOSING, MONTH BY MONTH FROM JULY 2026** (owner, 17 Dec 2026: *"consider the 5rx saginkgo as a target of 5 boxes saginkgo … highlight the pharmacies actually paid … add actual contribution of this dr to responsible rep total sales"*). `/employee-portals/potential-sales` and `/admin/phoenix-crm/potential-sales`; the board's readers in their scope and every rep for his own customers (*"reps everyone open their scope"*), a test persona nothing (`potentialSalesAudience`). The sales are the closing's own (`phx_closing_customer_products_for_pairs`), a family's strengths added, never across products; an unpublished month is "not closed", never 0. A shop (shared code or pharmacy, `groupShops`) is split between its customers **by prescriptions** (his answer). EP-PHS only with its brick, El Qema never; no code is "no code on file", never "did not buy". The contribution is the value in the seat's own areas over `phx_monthly_achievement`, none when the seat sold nothing. 🔴 **CNS HAS A SWITCH: OFF (THE DEFAULT) IS THE PHARMACY'S OWN INVOICED ROWS IN THE CLOSING; ON ADDS ITS OFFICE SHARE** (owner, 07:46 the same morning, after the Office share credited 153 boxes of Alex East's Office to one doctor's pharmacy: *"make a toggle that show office sales when on when off show the invoiced sales /cust from dirb monthly closing"*; `?office=1`, `PotentialSalesQuery.office`, the Office grid is not read at all while off). With the switch on, a pharmacy's boxes are its invoiced boxes PLUS its Office share — the area's Office of that product (the closing's own Office grid, cached a day, expired by a publish, a store-split rebuild or a price edit) divided **by its own sales of that product** (*"by its own product sales but do not touch the closing rule, work with this rule here only"*): `withOfficeShare`; `office-allocation.ts` is never imported. Pinned by `tests/phoenix-crm-potential-sales.test.ts`.
+
+Measured on production the morning it was built: with the Office share, CNS Tebofortin for the customers with a potential read 552 boxes in November against a target of 1,894 (29%), where the invoiced rows alone read 194 (10%). One CNS month of the closing takes five to nine seconds to read, which is why each published month's Office table is cached a day and expired by the closing's own publication, store-split and price-edit tags.
+
+
+## Potential vs sales — brick by brick, owner, 17 Dec 2026
+
+His words (evening, translated from Egyptian Arabic): every rep should see his area grouped by bricks, and under each brick the doctors with their potential and their achievement, so reps can work out their achievement inside a brick and know whether that brick is winning them sales or losing them; then, inside the brick, see which doctors and pharmacies really help, and work more on the rest. He named the layout: the EQMS "Document Navigator" — the area and its bricks down the left, a brick opens its doctors on the right — and asked for a better idea first if there was one. Offered as a choice, he picked **"Navigator + marks"** (each brick in the list carries a coloured square and its share of the rep's sales) and **"One month, pick it"** (opens on the newest closed month).
+
+What was built (PR 1261): `?view=bricks` on the same page, `month` and `brick` in the address so Back and a shared link land on the same brick. Left: area, then bricks — emerald when every product is at its target, orange when some are, rose when none, slate when the month is not closed for its line. Right: the brick's products (target = its customers' Rx of that product, boxes = their split boxes), "Customers bringing sales" and "Customers to work on", then the pharmacies that bought, did not, or have no code — a pharmacy's boxes counted only for this brick's customers, split by prescriptions as everywhere on the page. A brick is never given one summed percent, because boxes of different products are never added. One rep's area at a time: a rep reads their own; a manager picks a rep, or reads "Choose a rep". The brick is the brick of the customer's first active `phoenix_crm_places` row (resolved and frozen at capture), read only for this view. The screen says "customer", never "doctor" — the Phoenix CRM wording test (`tests/phoenix-crm-mobile-manager.test.ts`) refused the first draft for it.
+
+Measured on production the night it was built: all 914 customers with a potential had a brick (3 had places in two bricks and are filed under the first). The CNS Alex East rep's territory read 17 bricks for November 2026, July to November pickable; the whole read took about 14 seconds.
+
+Same evening, his next words: make the customer's name collapsible — press it and the pharmacies linked to that customer appear under it — then a premium polish. Built in the same PR: each brick customer carries its own linked pharmacies for the month (`BrickCustomer.pharmacies`), each with that customer's OWN split of what the shop bought (never the shop's whole figure; a shop shared with other customers says so), or "Not closed yet" when the month is not closed for the line. The brick head became a four-figure strip (value and share, products at target, customers bringing sales, pharmacies that bought) over flat product tiles; Arabic names are bidi-isolated so they read right to left in a left-aligned row. Pinned in `tests/phoenix-crm-potential-sales.test.ts` (theBricks): giving the customer the shop's whole boxes fires it.

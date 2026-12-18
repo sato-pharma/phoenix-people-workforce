@@ -136,6 +136,7 @@ function Evidence({ row }: { row: ValidationReviewRow }) {
         {row.brickName || row.areaName ? (
           <p className="break-words text-xs text-slate-500">{[row.brickName, row.areaName].filter(Boolean).join(" · ")}</p>
         ) : null}
+        {row.photoDistrict ? <p className="break-words text-xs text-slate-500">Photo taken {row.photoDistrict}</p> : null}
         {/* A seating has no reading of its own — its point is the building's, captured once at its own
             door — so `readings` is legitimately empty here and the absence is said in words. */}
         {row.photoKind === "schedule" && readings.length === 0 ? (

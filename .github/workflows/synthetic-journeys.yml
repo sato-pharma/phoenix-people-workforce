@@ -46,6 +46,12 @@ on:
         description: "Send a test Telegram alert and stop (proves the alarm still works)"
         type: boolean
         default: false
+      # Page speed (owner, 15 Dec 2026: "Lighthouse CI"). It runs by itself on the first run of the day;
+      # this forces it on a hand-started run. cron-job.org sends no inputs, so this stays false there.
+      lighthouse:
+        description: "Also measure page speed now (Lighthouse), not only on the first run of the day"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -363,6 +369,33 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           echo "::warning::The synthetic run was NOT saved to the dashboard — synthetic:save-report failed, so the admin Synthetic Journeys page is now showing a stale run. The job stays green on purpose so it cannot withhold a production deploy; read the failed step above."
+
+      # PAGE SPEED, ONCE A DAY (owner, 15 Dec 2026: "Lighthouse CI"). A pull request never builds, so a
+      # page-speed budget cannot be read there; it is read here, against production, signed in with the
+      # session the journeys just made (no second sign-in). Only on the first run of the day — 05:17 Cairo,
+      # so before 08:00 Cairo — or when a hand-started run asks for it, and only after the journeys PASSED:
+      # with production broken a speed reading means nothing.
+      # 🔴 continue-on-error + its own timeout, like every leg after the journeys: a slow or broken
+      # Lighthouse must never turn this job red and withhold a deploy. Over budget is a ::warning:: and a
+      # table in the run summary, numbers only — the repository is public, and the script writes no
+      # report, screenshot or artifact (scripts/lib/lighthouse-budgets.mjs; tests/dev-quality-tools.test.ts).
+      # Adds ~3 billed minutes to ONE of the day's six runs.
+      - name: Decide whether page speed is measured on this run
+        id: lighthouse-day
+        if: ${{ !cancelled() && steps.journeys.outcome == 'success' }}
+        run: |
+          hour="$(TZ=Africa/Cairo date +%H)"
+          if [ "${{ inputs.lighthouse }}" = "true" ] || [ "$hour" -lt 8 ]; then echo "measure=true" >> "$GITHUB_OUTPUT"; else echo "measure=false" >> "$GITHUB_OUTPUT"; fi
+          echo "Cairo hour $hour · asked for: ${{ inputs.lighthouse }}"
+
+      - name: Measure page speed (Lighthouse)
+        id: lighthouse
+        if: ${{ !cancelled() && steps.lighthouse-day.outputs.measure == 'true' }}
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          SYNTHETIC_BASE_URL: ${{ inputs.base_url || 'https://phoenix-hr.satopharma.com' }}
+        run: node scripts/lighthouse-production.mjs
 
       # `continue-on-error` for the same reason as the save step, and it is not a formality: this step
       # runs under `always()`, so it runs after a FAILED journey — exactly when production is broken

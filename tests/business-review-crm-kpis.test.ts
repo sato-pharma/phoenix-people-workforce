@@ -254,7 +254,7 @@ export function runBusinessReviewCrmKpisTests() {
       "the KPIs board's own tiles read kpiTeamFigures — the pack and the board share ONE copy",
     );
     assert.equal(
-      board.split("denominator * AM_CALL_RATE_TARGET").length - 1,
+      board.split("amDenominator * AM_CALL_RATE_TARGET").length - 1,
       1,
       "and the team AM attainment is written exactly once, inside it",
     );

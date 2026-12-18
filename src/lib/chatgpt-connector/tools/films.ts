@@ -16,14 +16,24 @@ import { z } from "zod";
 import { cairoDateTimeSortable } from "@/lib/format/cairo-datetime";
 
 import { checkCapturePath, loadSideEffectRoutes } from "../browser/fence";
-import { filmFileLink, queueFilmJob, readFilmJob } from "../films/jobs";
+import { filmFileLink, queueFilmJob, readFilmJob, type FilmJobRow } from "../films/jobs";
 import { checkFilmScript, FILM_MAX_SECONDS, filmScriptShape } from "../films/script";
 import { readLiveAccount } from "../identity";
 import { connectorOrigin } from "../oauth";
 import { defineTool, ToolRefusal, type ConnectorTool } from "../types";
 
 export const FILM_MASKED_NOTE =
-  "Every name, email address and number of three digits or more on the pages is replaced with a made-up one, and staff photos are blurred. Text inside a picture and charts drawn as pictures are not masked, so watch the film before posting it.";
+  "Every name, email address and number of three digits or more on the pages is replaced with a made-up one, and every picture but the logos is blurred. Charts and maps drawn on a canvas are not masked, so watch the film before posting it.";
+
+/** What went less than well in a finished film, in words; "" when nothing did. A silent film never had a voice to lose. */
+export function filmFaults(job: Pick<FilmJobRow, "progress" | "script" | "voice_used">): string {
+  const spoken = job.script.scenes.some((scene) => scene.narration.trim());
+  const unfinished = job.progress?.unfinished_pages ?? [];
+  return [
+    job.voice_used === false && spoken ? " The voice-over could not be recorded, so it has captions only." : "",
+    unfinished.length ? ` These pages were still loading when they were filmed, so watch them before sharing it: ${unfinished.join(", ")}.` : "",
+  ].join("");
+}
 
 function lengthWords(seconds: number) {
   return seconds < 90 ? `${Math.max(1, Math.round(seconds))} seconds` : `${Math.round(seconds / 60)} minutes`;
@@ -44,7 +54,7 @@ export const makeFilmTool = defineTool({
     const job = await queueFilmJob(ctx, checked.script, Number(account.session_version ?? 1));
     const pages = checked.script.scenes.filter((scene) => scene.kind === "page").length;
     return {
-      summary: `The film "${checked.script.title}" is being made: ${checked.script.scenes.length} scenes (${pages} live pages), about ${lengthWords(checked.estimatedSeconds)} long, narrated in ${checked.script.language === "ar" ? "Arabic" : "English"} with captions. Making it takes a few minutes longer than the film itself; ask whether it is ready at any time. ${FILM_MASKED_NOTE}`,
+      summary: `The film "${checked.script.title}" is being made: ${checked.script.scenes.length} scenes (${pages} live pages), about ${lengthWords(checked.estimatedSeconds)} long, narrated in ${checked.script.language === "ar" ? "Egyptian Arabic" : "English"} with captions. Making it takes a few minutes longer than the film itself; ask whether it is ready at any time. ${FILM_MASKED_NOTE}`,
       data: {
         job_id: job.id,
         title: checked.script.title,
@@ -52,7 +62,6 @@ export const makeFilmTool = defineTool({
         page_scenes: pages,
         estimated_seconds: Math.round(checked.estimatedSeconds),
         language: checked.script.language,
-        voice: checked.script.voice,
         viewport: checked.script.viewport,
         status: job.status,
       },
@@ -92,10 +101,10 @@ export const filmStatusTool = defineTool({
     if (!file) return { summary: `The film "${job.title}" was made, but its link has expired (films are kept 7 days). Ask for it again.`, data: base };
     const url = `${connectorOrigin()}/api/connector/files/${file.id}`;
     const seconds = Number(job.duration_seconds ?? 0);
-    const voice = job.voice_used === false ? " The voice-over could not be recorded, so it has captions only." : "";
+    const unfinished = job.progress?.unfinished_pages ?? [];
     return {
-      summary: `The film "${job.title}" is ready: ${lengthWords(seconds)}, ${Math.max(1, Math.round(file.sizeBytes / 1_000_000))} MB (MP4).${voice} It opens for you only, while you are signed in to Phoenix, until ${cairoDateTimeSortable(file.expiresAt)} Cairo: ${url} ${FILM_MASKED_NOTE}`,
-      data: { ...base, download_url: url, expires_at: file.expiresAt, duration_seconds: seconds, size_bytes: file.sizeBytes, voice_used: job.voice_used },
+      summary: `The film "${job.title}" is ready: ${lengthWords(seconds)}, ${Math.max(1, Math.round(file.sizeBytes / 1_000_000))} MB (MP4).${filmFaults(job)} It opens for you only, while you are signed in to Phoenix, until ${cairoDateTimeSortable(file.expiresAt)} Cairo: ${url} ${FILM_MASKED_NOTE}`,
+      data: { ...base, download_url: url, expires_at: file.expiresAt, duration_seconds: seconds, size_bytes: file.sizeBytes, voice_used: job.voice_used, ...(unfinished.length ? { unfinished_pages: unfinished } : {}) },
       attachments: [{ type: "video", mimeType: "video/mp4", data: null, url, label: job.title }],
     };
   },

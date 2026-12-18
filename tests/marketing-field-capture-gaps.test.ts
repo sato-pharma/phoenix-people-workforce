@@ -137,6 +137,7 @@ export function runMarketingFieldCaptureGapsTests() {
     deskValidated: false,
     inferredFromHistory: false,
     pharmacy: { evidenceStatus: "missing" },
+    pharmacyRecord: { code: "recognised", hasLocation: false, onRecord: false },
     secondCodeBackfill: true,
   } as unknown as MarketingValidationReportRow;
   assert.equal(

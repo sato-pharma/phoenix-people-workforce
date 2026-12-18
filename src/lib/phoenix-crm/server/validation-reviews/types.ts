@@ -50,6 +50,14 @@ export type ValidationReviewRow = {
   mapsLink: string;
   pin: ValidationReviewReading | null;
   photo: ValidationReviewReading | null;
+  /**
+   * Where the PHOTO's own GPS falls, read after "Photo taken": "in Al Tebin, Cairo", or "near Al Mareg / Ein Shams, Cairo" within 400 m of another district —
+   * read from the official boundaries by `photoPlaceLabel` (src/lib/geo/egypt-districts.ts). Evidence for the
+   * person deciding, never a rule: nothing approves or refuses on it, and the advice is not fed it.
+   * Null when there is no photo reading or the point lies outside every district. Optional for the
+   * older fixtures.
+   */
+  photoDistrict?: string | null;
   /** The signboard photo, signed on the page by the CRM's own photo link (the Super Admin reads all). */
   photoPath: string | null;
   /**
@@ -222,6 +230,14 @@ export type ValidatedPlaceRow = {
   mapsLink: string;
   pin: ValidationReviewReading | null;
   photo: ValidationReviewReading | null;
+  /**
+   * Where the PHOTO's own GPS falls, read after "Photo taken": "in Al Tebin, Cairo", or "near Al Mareg / Ein Shams, Cairo" within 400 m of another district —
+   * read from the official boundaries by `photoPlaceLabel` (src/lib/geo/egypt-districts.ts). Evidence for the
+   * person deciding, never a rule: nothing approves or refuses on it, and the advice is not fed it.
+   * Null when there is no photo reading or the point lies outside every district. Optional for the
+   * older fixtures.
+   */
+  photoDistrict?: string | null;
   photoPath: string | null;
   /**
    * Validated by the Super Admin on a trusted point (owner, 2026-11-10): no photograph exists, and the

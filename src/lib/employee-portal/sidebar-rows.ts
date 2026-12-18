@@ -36,6 +36,7 @@ export const EMPLOYEE_PORTAL_SIDEBAR_ROWS: readonly EmployeePortalSidebarRow[] =
   { href: "/employee-portals/my-map", label: "My map", section: "Phoenix CRM" },
   { href: "/employee-portals/far-visit-week", label: "Far-visit week", section: "Phoenix CRM" },
   { href: "/employee-portals/customer-potential", label: "Customer potential", section: "Phoenix CRM" },
+  { href: "/employee-portals/potential-sales", label: "Potential vs sales", section: "Phoenix CRM" },
 
   { href: "/employee-portals", label: "Command Center", section: "My Workspace" },
   { href: "/employee-portals/interview-calendar", label: "Interview Calendar", section: "My Workspace" },
@@ -99,6 +100,7 @@ export const EMPLOYEE_PORTAL_SIDEBAR_ROWS: readonly EmployeePortalSidebarRow[] =
   { href: "/employee-portals/double-visit-report", label: "Double Visit Report", section: "Field Work" },
   { href: "/employee-portals/field-activity", label: "Field Activity", section: "Field Work" },
   { href: "/employee-portals/visits-list", label: "Visits Report", section: "Field Work" },
+  { href: "/employee-portals/egypt-live", label: "Egypt Live", section: "Field Work" },
   { href: "/employee-portals/team-calendar", label: "Team Calendar", section: "Field Work" },
   { href: "/employee-portals/field-absence", label: "Field Absence Calendar", section: "Field Work" },
 

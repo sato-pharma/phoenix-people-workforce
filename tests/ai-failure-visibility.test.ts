@@ -263,6 +263,14 @@ export async function runAiFailureVisibilityTests() {
       "during an outage, being pointed at the wrong account costs more than the outage",
   );
   assert.doesNotMatch(groqAlert, /CV extraction|Sales normalizer/, "the Groq alert must not list OpenAI's features");
+  // One Google key writes the reps' voice notes out AND reads the films aloud (15 Dec 2026), so its alarm names both,
+  // whichever of the two met the refusal first.
+  for (const component of ["gemini_transcription", "chatgpt_connector_film_voice"] as const) {
+    for (const build of [buildAiQuotaExhaustedMessage, buildAiKeyRejectedMessage]) {
+      const text = build(record({ component, provider: "google", errorCode: "auth_failed" }));
+      assert.match(text, /Whisper instead[\s\S]*films of Phoenix are made with captions and no voice/, `the Google alarm from ${component} names both features`);
+    }
+  }
   // Since the two Anthropic accounts stand behind OpenAI (24 Oct 2026), an empty OpenAI account no longer
   // means every feature is down — the alarm says where the calls went, and when nothing is left.
   assert.doesNotMatch(openAiAlert, /Every OpenAI feature is failing/, "the pre-failover wording claimed an outage that no longer happens");

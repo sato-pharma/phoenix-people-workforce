@@ -60,7 +60,13 @@ async function assertCanManageTargetPhoto(request: Request, hrId: string) {
 // rule as assertCanManageTargetPhoto, but without requiring employees:update — anyone who
 // can see the employee in the directory can see their photo, not only editors. Without
 // this, any authenticated user could fetch any other employee's photo by HR_ID.
+//
+// A seat that sees the whole company, and a person asking for their own picture, are answered without
+// reading the record: who manages the target cannot change that answer (15 Dec 2026 — a page of 61 faces
+// read employees 61 times). Any other seat still reads it. Someone who does not exist has no photo, so
+// the caller still answers 404. Viewing only: changing a photo always reads the record first.
 async function assertCanViewTargetPhoto(access: AccessContext, hrId: string) {
+  if (canSeeEmployee(access, { hrId, managerHrId: null })) return;
   const row = await loadTargetForScopeCheck(hrId);
   if (!canSeeEmployee(access, { hrId: row.hr_id ?? hrId, managerHrId: row.manager_hr_id })) {
     throw new Error("Forbidden: you do not have access to this employee.");

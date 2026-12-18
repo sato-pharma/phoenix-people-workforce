@@ -48,6 +48,15 @@ Since 17 Nov 2026 the app's own error log is the only place an error is recorded
 - **After a deploy**, `node scripts/post-deploy-errors.mjs <pr> --wait` (the ship skill's phase 7b) reads only `app_error_events` for the errors the merge brought. Pinned by `tests/post-deploy-errors.test.ts`.
 - **Pinned by** `tests/new-error-alert.test.ts`.
 
+## A page file lost on the way ("Failed to load chunk")
+
+- **What it is:** a page is many small script files. When one does not arrive, the row reads "Failed to load chunk <url> from module <id>". From 12 Nov to 15 Dec 2026 there were 30 such failures. Each was read against Railway's request log: 23 were files the server had and never refused (most likely the connection, which our side cannot prove), 3 were files a release had just replaced (404), and 4 were older than the log.
+- **How to tell them apart:** `railway logs <deployment id> --http --json --since <time> --until <time> -f '@path:"/_next/static/chunks/<file>"'`. A REMOVED deployment answers only with an explicit `--since`/`--until`; without them it returns nothing and no error. The row's `release` is the SERVER that took the report, never the build the tab was on.
+- **The retry** (`src/lib/error-monitor/page-file-retry.ts`, 15 Dec 2026): Next's own loader asks twice inside 0.6 s and gives up, and the app then reloaded the page. An early inline script now holds the failure and fetches the file again after 0.3, 1, 2 and 4 seconds; an offline device waits for its connection. A 404 goes straight to the reload (`recoverFromStaleDeployOnce`), because a replaced file never comes back.
+- **It also rescues a first load:** a file lost before the loader was running used to leave the page waiting for ever, with no row at all.
+- **The release switch** is covered separately: each release keeps the previous one's files (`docs/deployment.md`, "The previous release's page files"), so a 404 is left only where nothing could be copied.
+- **Pinned by** `tests/page-file-retry.test.ts`.
+
 ## What the production request traces found (October 2026)
 
 These findings came from the production request traces and error reports of October 2026. The fixes are still in the code.
@@ -480,6 +489,41 @@ so it was left for its own change.
 failed; and a Railway log search for `session_verification_served_from_recent_copy` shows whether the login
 fallback was ever used.
 
+## A burst of identical requests — our own screens flooding the database (16 December 2026)
+
+Supabase client timeouts ("Supabase request timed out.") went 0, 25 and 101 on 14, 15 and 16 December. The
+database was healthy through all of it: no restart, no lock, no slow statement. The requests came from our own
+screens, the same one many times over, and everybody else's waited behind them to the app's 15 second limit.
+
+| 16 December, Cairo | What was sent | By |
+| --- | --- | --- |
+| 10:57 | 17 off-plan decisions in 24 s, each re-reading the team, the plans, the months and the overview | one computer, the Team tab |
+| 16:30:37 | 53 builds of the Phoenix CRM page and 11 of the portal home inside 0.4 s, about a dozen copies of every read | one iPhone |
+| 20:01 | 10 Details requests in a minute, 584 reads of `source_of_sales_import_rows`, 9 to 18 s each | one iPhone, the closing's Details tab |
+
+Four saves failed that day. The visit and the two customer potentials were made again from the same phone and landed 5,
+29 and 63 seconds later, proven row by row; the plan was saved again about a minute later, matched by time.
+
+**Why one phone sends 53.** The router sends a fresh page request for every tap on a link, the page already on its
+way included. With the connection dead the phone holds them, and lets them all go when the signal returns.
+Nothing said the page had not opened either: the portal's taps used an event the "This page did not open" notice
+never listened to.
+
+**What stops it now.**
+
+| Where | What |
+| --- | --- |
+| The tap (`src/lib/navigation/route-in-flight.ts`) | a page already on its way is not asked for again until it arrives, another page is tapped, or 9 s pass and the notice appears |
+| The server (`src/lib/utils/shared-build.ts`) | the same person asking for the portal home or the Phoenix CRM page at the same moment gets one build |
+| The Team tab (`src/components/phoenix-crm/reload-run.ts`) | a run of decisions is one re-read at a time, never one each |
+| The Details tab (`screenRows` in `src/lib/sales/monthly-closing-details.ts`) | a filter or page turn reuses the month's raw rows for 10 s; exports, publish and checks read for themselves |
+
+**Reading the next one.** 🔴 **The time on a line of Supabase's API log is when the request ARRIVED, not when it was
+answered.** Read as the finish, the 16:30 burst looks like requests held for 14 seconds and then released together,
+which sends you hunting a lock that is not there. Group one minute by path and by client address first: a dozen
+copies of the same path in one second is a screen, not the database. Then read Railway's request log for the page
+behind them. Pinned by `tests/repeated-request-burst.test.ts`.
+
 ## One live login check per burst (31 October 2026)
 
 **The question.** The owner asked whether 673,000 Supabase requests a day was normal, and then to find and
@@ -818,6 +862,7 @@ policy):
    | `phoenix-github-workflow-watch` | `21 * * * *` | 30m | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-run-deploy-drift-check` | `9,39 * * * *` | 1h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-tablet-fleet-watch` | `11 * * * *` | 30m | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
+   | `phoenix-evidence-offsite-copy` | `23 * * * *` | 30m | cron-job.org on the WORKER, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-support-digest` | `51 * * * *` | 30m | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-support-watch` | `7,17,29,47 * * * *` | 1h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-crm-daily-digest` | `55 6 * * *` | 2h | cron-job.org job `8526396` · **in-house only** |
@@ -828,6 +873,7 @@ policy):
    | `phoenix-crm-fraud-scan` | `0 7 * * 4` | 2h | cron-job.org job `(set on first --apply)` · **in-house only** |
    | `private-calendar-gap-notice` | `9 8 * * 6` | 2h | cron-job.org job `8602203` · **in-house only** |
    | `rep-development-weekly-list` | `37 9 * * 6` | 2h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
+   | `phoenix-search-console-index-watch` | `41 9 * * 0` | 2h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-rep-ranks` | `17 4 * * *` | 3h | cron-job.org job `(set on first --apply)` · **in-house only** |
    | `phoenix-retention-risk-sweep` | `40 7 * * *` | 1h | cron-job.org job `8397172` · **in-house only** |
    | `phoenix-retention-risk-pre-payroll` | `45 7 25 * *` | 2h | cron-job.org job `8397174` · **in-house only** |
@@ -863,7 +909,9 @@ policy):
    | `phoenix-marketing-roi-refresh` | `20 * * * *` | 1h | pg_cron job `phoenix-marketing-roi-refresh`, inside the database · **in-house only** |
    | `phoenix-recovery-snapshot` | `5 * * * *` | 1h | pg_cron job `phoenix-recovery-snapshot`, inside the database · **in-house only** |
    | `phoenix-analyze-tables-without-statistics` | `20 4 * * *` | 2h | pg_cron job `phoenix-analyze-tables-without-statistics` at 02:20 UTC (04:20 Cairo in winter, 05:20 in summer — declared at the earlier), inside the database · **in-house only** |
+   | `phoenix-index-advice` | `33 0,6,12,18 * * *` | 2h | pg_cron job `phoenix-index-advice` at 04:33, 10:33, 16:33 and 22:33 UTC (an hour later in Cairo's summer — declared at the earlier), inside the database · **in-house only** |
    | `phoenix-job-heartbeat-sweep` | `*/15 * * * *` | 30m | cron-job.org job `8351275` |
+   | `phoenix-cloudflare-standby` | `*/10 * * * *` | 30m | Cloudflare Worker `phoenix-standby-scheduler` (cloudflare/standby-scheduler/, deployed by scripts/cloudflare-standby-deploy.mjs), not cron-job.org · **in-house only** |
 
    **This table is machine-read.** `scripts/healthchecks-sync.mjs` parses these rows — slug in
    backticks, then either a backticked cron expression or a **Simple** cell naming its period, then
@@ -963,6 +1011,7 @@ policy):
    | `phoenix-github-workflow-watch` | `platform in-house-only silent-when-clean` | Asks GitHub hourly when each scheduled check last succeeded, and alerts on its own when one is overdue. A red means the watch itself is blind: no token, a refusal, or GitHub silent for over three hours. |
    | `phoenix-run-deploy-drift-check` | `platform in-house-only` | Starts `deploy-drift-check.yml` on GitHub every 30 minutes, because GitHub's own schedule for it fired 53 times in 20 days (measured 10 Dec 2026). A red means the dispatch failed (an unset or refused token, or GitHub unreachable), so nothing is checking that production serves `main`. |
    | `phoenix-tablet-fleet-watch` | `platform in-house-only silent-when-clean` | Reads the Headwind device list hourly and tells the Super Admin alone about a tablet held by a rep that is silent or has no location fix for over 72 hours. Nothing reaches a tablet or a rep. A red means the watch is blind: settings missing, a refusal, the custody register unreadable, an empty fleet, or the server silent for over three hours. |
+   | `phoenix-evidence-offsite-copy` | `platform in-house-only silent-when-clean` | Copies every evidence file Cloudflare R2 does not hold yet (field photos, trips, marketing, direct orders, licences), on the worker, hourly; never deletes there. A red means R2 is not set up, a file could not be copied, or a file has waited over 48 hours while a run copied nothing. |
    | `phoenix-support-digest` | `hr in-house-only silent-when-clean` | Phoenix Support's hourly check of whether this is one of the hours the Super Admin set, or the hour the night ends; at those hours it repeats the support chats still waiting for an answer, in the recipient's own chat with the support bot or on the bell, Telegram and the phone. Every other hour, and an hour with nothing waiting, sends nothing. A red means waiting chats were not repeated. |
    | `phoenix-support-watch` | `hr in-house-only silent-when-clean` | Phoenix Support's watch, four times an hour. Every fire looks for a screen failing for several people and proposes an outage notice to the Super Admin alone. The first fire of each Cairo hour sends the reminders for a returned request and a new joiner's next guide page, and on its day the weekly report. A red means a failing screen may go unnoticed, or reminders and the report were not sent. |
    | `phoenix-interview-reminders` | `recruitment in-house-only silent-when-clean` | Reminds each person chosen to conduct an interview, the evening before and an hour before, in-app, email and Telegram. A red means an interviewer may be given no reminder at all. |
@@ -975,6 +1024,7 @@ policy):
    | `phoenix-crm-fraud-scan` | `crm in-house-only` | Phoenix CRM's Thursday 07:00 visit-fraud summary for the completed Saturday-to-Wednesday week, to the Super Admin and the SFE Managers. It judges nothing itself — it summarises flags the detectors already wrote. |
    | `private-calendar-gap-notice` | `hr in-house-only silent-when-clean` | The employee's own Saturday 08:09 notice that a day in their Private Calendar has nothing recorded on it, in-app and push. A red means a week of unexplained days went unasked. |
    | `rep-development-weekly-list` | `hr in-house-only silent-when-clean` | Rep Development's Saturday 09:37 list of the steps waiting on each District Manager and of the appraisals waiting for the HR / L&D signature, on the channels its Settings tab switches on. A week with nothing waiting sends nothing. A red means the list was not sent. |
+   | `phoenix-search-console-index-watch` | `recruitment in-house-only silent-when-clean` | Asks Google Search Console every Sunday whether each open job on the satopharma.com careers page, in English and Arabic, is on Google, and tells the Super Admin which are not, never by email. With no Google key it does nothing and still reports. A red means it could not see: Search Console refused the service account, the careers list or Google did not answer, or the notice failed. |
    | `phoenix-rep-ranks` | `crm in-house-only` | Phoenix Ranks' nightly 04:17 scoring run over Phoenix CRM's own territories, visits, lists and plans. A red means the ranks every manager reads are a day or more stale. |
    | `phoenix-retention-risk-sweep` | `hr in-house-only silent-when-clean` | The daily 07:40 sweep for five or more consecutive working days of recorded leave, and for a Medical Rep with five or more and no CRM entry at all. A red means HR was not warned before the money moves. |
    | `phoenix-retention-risk-pre-payroll` | `hr in-house-only` | The "take care, HR" notice on the 25th, listing every employee currently flagged, several working days before Part 1 pays. It fires once a month, so a red is a whole month with nobody warned. |
@@ -1010,7 +1060,9 @@ policy):
    | `phoenix-marketing-roi-refresh` | `marketing in-house-only` | The hourly :20 pg_cron rebuild of the Marketing ROI fact tables the ROI dashboard reads. A run that finds another rebuild holding the lock reports skipped, which is normal; a red means the dashboard's figures have stopped moving. |
    | `phoenix-recovery-snapshot` | `platform in-house-only` | The hourly :05 pg_cron capture of the protected tables into the recovery undo log, which stands in for the point-in-time recovery production does not have. It reports a failure when any one table could not be captured. A red means the undo log has stopped being a recovery path. |
    | `phoenix-analyze-tables-without-statistics` | `platform in-house-only` | The nightly pg_cron ANALYZE of every table that holds data and has no column statistics, so the database never plans a query from its built-in guess of 350 rows. Most nights it analyzes nothing, which is correct. A red means a new or refilled table can sit with that guess until its own traffic reaches autovacuum. |
+   | `phoenix-index-advice` | `platform in-house-only` | The pg_cron run, four times a day, that asks the index advisor about the slowest plain reads and keeps its answers for `node scripts/index-advice.mjs`. It builds nothing. A red means the advice has stopped being refreshed; no screen depends on it. The reason is in `cron.job_run_details`. |
    | `phoenix-job-heartbeat-sweep` | `platform` | The sweeper for the in-house dead-man's switch: it judges every declared job against its schedule and pages a human when one stops reporting. A red here means the thing that watches everything else has stopped. |
+   | `phoenix-cloudflare-standby` | `platform in-house-only` | The standby tick a Cloudflare Worker calls every 10 minutes, independent of cron-job.org. It starts the heartbeat sweep only when the sweep has not succeeded for 35 minutes, so it is the one thing that notices cron-job.org itself going quiet. A red means the Worker stopped or its CRON_SECRET is out of date (re-run scripts/cloudflare-standby-deploy.mjs after a rotation). |
 
    🔴 **STANDING A JOB DOWN AND BRINGING IT BACK NEEDS `watchingSince`, or the restore alarms about
    the gap.** A `job_heartbeats` row outlives its declaration: removing the slug stops it being
@@ -1310,9 +1362,27 @@ judged. Three things in it are deliberate:
   run as an hour early and the job as stranded.
 
 Pinned by `tests/pg-cron-heartbeats.test.ts`, which also asserts that every `cron.schedule` in any
-migration names one of these seven jobs or `phoenix-analyze-tables-without-statistics` (the nightly
-statistics sweep, `20261025230153`, pinned by `tests/phoenix-crm-team-starts-statistics.test.ts`) —
-a new pg_cron job must be declared here too.
+migration names one of these seven jobs, `phoenix-analyze-tables-without-statistics` (the nightly
+statistics sweep, `20261025230153`, pinned by `tests/phoenix-crm-team-starts-statistics.test.ts`) or
+`phoenix-index-advice` (below) — a new pg_cron job must be declared here too.
+
+**The index advice runs here because it cannot run through the API** (15 Dec 2026, `20261215132258`).
+`extensions.index_advisor()` runs `deallocate all`, twice per query it answers. The db-health-snapshot
+route called it through PostgREST, on one of PostgREST's pooled connections, so it dropped the prepared
+statements PostgREST keeps on that connection and the next requests there failed with `26000 prepared
+statement "N" does not exist`: on production `/api/auth/pulse` did, six seconds after a capture. Measured
+on staging through its own API, 120 of 120 reads were fine before one capture and 26 of 120 were refused
+after it. pg_cron opens a connection for the run and closes it after, so nothing shares it.
+
+- **`service_role` holds no EXECUTE on either function**, so no route, script or key can put it back on
+  the API. `tests/index-advice-and-pgaudit.test.ts` refuses a call to it anywhere in the code.
+- **It is bounded, not fast.** For every query it answers, the advisor builds a hypothetical index on
+  every column of every table: 15,218 on production that day, more than half of them in dated backup
+  schemas, about 4 seconds a query and 7.5 for the dearest. The capture stops asking after 60 seconds and
+  keeps what it has; the job's own command sets a 90-second limit. Fewer tables would make it quicker, so each
+  backup schema dropped helps.
+- **The limit is in the cron command** because a `set statement_timeout` on a function does nothing over
+  a direct connection, which is what pg_cron uses.
 
    🔴 **A check created through the management API is stored with an EMPTY slug unless one is sent
    explicitly** — and the app pings by slug (`hc-ping.com/<ping-key>/<slug>?create=1`), never by name.
@@ -1631,6 +1701,37 @@ A new outside service gets its entry in the pull request that adds it.
 
 Pinned by `tests/integrations-registry.test.ts`.
 
+## The off-site copy of the evidence photos (14 December 2026)
+
+The owner's words: "Cloudflare R2. An off-site copy of the evidence photos. The Drive backup covers only the
+database and the code." The nightly Drive backups (`infra/code-backup/`) hold the database and the code; the
+files in Supabase Storage were in Supabase alone. This job puts a second copy of the evidence files somewhere else.
+
+- **What is copied.** `EVIDENCE_BUCKETS` in `src/lib/offsite-copy/evidence-offsite-copy.ts`: the field-CRM photos,
+  the field camera, outstation evidence, marketing and marketing-finance evidence, direct-order evidence and invoices,
+  and the pharmacy licences. Never WhatsApp media, CVs or error screenshots.
+- **How.** `/api/cron/evidence-offsite-copy` runs on the WORKER at minute 23 of every hour (cron-job.org, slug
+  `phoenix-evidence-offsite-copy`, 30-minute grace). It lists the buckets through
+  `phx_storage_objects_for_offsite_copy` (security definer, `service_role` only, keyset-paged), lists R2, and copies
+  what R2 lacks, oldest first, four at a time, for up to 230 seconds. The R2 key is `<bucket>/<path>`, the file
+  exactly as stored. `?dryRun=1` counts without copying.
+- **It never deletes**, in R2 or in Supabase: a photo deleted or lost in Supabase must survive off-site. Never add
+  a delete.
+- **No S3 library.** R2 is signed by hand with AWS Signature Version 4 in `src/lib/offsite-copy/r2.ts`, pinned
+  against AWS's own worked examples; `@aws-sdk/client-s3` is stubbed in this repo on purpose.
+- **Settings.** `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_EVIDENCE_BUCKET` on the worker
+  service only. Until all four are set the heartbeat FAILS and says R2 is not set up; it also fails when a file could
+  not be copied, or when the oldest missing file is more than 48 hours old (the copy is falling behind).
+- **Size and cost.** On 14 December 2026 the evidence buckets held about 4.5 GB and grew about 1.7 GB a month.
+  R2's free 10 GB lasts about three months; after that it is about $0.015 per GB a month, with no charge for reading
+  it back out.
+- **Setting it up is one command** (owner, 14 Dec 2026: "automate this"). In Cloudflare he turns R2 on (a card on
+  file) and makes one custom "setup key" (Account · Workers R2 Storage · Edit, User · API Tokens · Edit); then, in
+  his own PowerShell, `node scripts/setup-r2-evidence-copy.mjs`. It asks for the setup key without showing it, makes
+  the bucket `phoenix-evidence` in Western Europe, makes a key for that bucket only, proves it by listing the bucket,
+  sends the four settings to the worker through stdin, and deletes the setup key. No key is printed or written down.
+- Pinned by `tests/evidence-offsite-copy.test.ts`; module memory `.claude/rules/platform-offsite-copy.md`.
+
 ## The crash screenshot — what the employee saw
 
 Owner, 23 October 2026: *"the most important thing, I need a screenshot of the error appear to the
@@ -1882,6 +1983,31 @@ landing probe stops the second write) and `tests/notification-outbox.test.ts` (t
 the predicate, and the write that must not be queued). Both sections were confirmed by breaking the
 fix and watching that section's own headline assertion fire.
 
+## Memory held by the API's connections (15 December 2026)
+
+Production's database machine stopped answering at 16:49 Cairo and restarted at 16:52. 157 MB was available of
+3,864 MB and the 1 GB swap was full. Supabase's request log counts 1,919 failed requests; 42 errors reached the
+app's own error table, sign-ins among them.
+
+**Cause.** PostgREST prepares each different query once per connection and drops none of them until the
+connection is recycled after 30 minutes. Phoenix sent 976 query shapes in the 20 minutes after the restart, about
+343 of them on each of the 29 connections.
+
+| Measured | Result |
+| --- | --- |
+| 140 of production's own queries prepared in one session | 2.3 MB became 26.7 MB |
+| Production, 17:12, 25 of 26 connections replaced | available 382 MB became 1,503 MB, swap 564 MB became 105 MB |
+| Staging, a connection after the same 200 table reads, saving on | 28 to 35 MB |
+| Staging, the same with saving off | 6.4 MB |
+| Parsing and planning a query each time, weighted by calls (247 busiest reads) | 1.31 ms, against 8.86 ms to run one |
+
+**Fix.** `alter role authenticator set pgrst.db_prepared_statements = 'false'` (`20261215172035`). Undo it with
+`alter role authenticator reset pgrst.db_prepared_statements; notify pgrst, 'reload config';`.
+
+**It is a role setting, so the schema baseline does not carry it.** A restored or new project needs the migration's
+two statements run on it. Read it with `select rolconfig from pg_roles where rolname = 'authenticator'`. Pinned by
+`tests/api-connections-keep-no-saved-queries.test.ts`.
+
 ## The database host sampler (28 October 2026)
 
 **What it answers.** Production's database server reset itself 14 times between 7 and 25 October.
@@ -1936,12 +2062,49 @@ database must not travel through an outbox that lives in that same database.
 
 | Alarm | Fires when |
 | --- | --- |
-| `low_memory` | under 100 MB available for **5 readings in a row** — one bad minute is a spike, five is the server living there; a missing reading breaks the run |
+| `low_memory` | under 400 MB available for **5 readings in a row** — one bad minute is a spike, five is the server living there; a missing reading breaks the run. It was 100 MB until 15 December 2026 |
 | `low_root_disk` | the system disk under 500 MB free, on one reading |
 
 Each fires **at most once per Cairo day**. The in-process rule says so, and the idempotency key
 `database-host-<kind>:<day>:<hrId>` says so again, so a redeploy mid-day cannot send the same
 standing fault twice. Each alarm also writes a `db_host_alarm` error line and an audit-log row.
+
+### When memory runs low (15 December 2026)
+
+Production froze at 157 MB available with the alarm silent, because it waited for under 100 MB. The line is now
+400 MB, and the first reading under it also makes the worker refresh the API's database connections.
+
+| 15 December, Cairo | Available |
+| --- | --- |
+| 16:30 | 1,904 MB |
+| 16:37, the refresh would run here | 313 MB |
+| 16:41, the alarm would go out here | 302 MB |
+| 16:49, the freeze | 157 MB |
+
+**Why 400.** Of the 977 readings from 00:58 to 17:26 that day, 21 were under it, in four runs of 4, 2, 13 and 2
+minutes. Only the 13-minute run, the one that froze, is long enough to send the alarm.
+
+**The refresh.** `public.refresh_rest_connections()` asks PostgREST to reload its schema, which closes its pooled
+connections and returns their memory. At 17:12 that took available memory from 382 to 1,503 MB. Five reloads that
+day, at 15:31, 16:30, 17:12, 17:21 and 17:36 (the last through this function), failed no request. It runs at
+most once in 5 minutes and writes `db_host_refresh`, or `db_host_refresh_failed` with the error.
+
+**Every refresh also leaves a row** in `public.db_connection_refreshes` (since 18 Dec 2026, migration
+`20261218063336`): when, `source` (`worker` for this guard, `by_hand` for a call with no arguments) and the
+`mem_available_mb` / `swap_used_mb` reading behind it. The log line lives only as long as its deployment's logs,
+and Railway keeps the last 20: on 16 Dec at 16:30:53–59 Cairo nine kinds of request timed out together (91
+rows, no database restart), and two days later nothing could say whether a refresh fired in that minute. The
+row is written before the reload, and a failed write raises a warning and never stops it. A failed refresh
+leaves no row. Read it with the recipe "Did a connection refresh fire in that minute?" in
+`docs/owner-operations-recipes.md`. Nothing prunes it; at most 288 rows a day can exist, and in practice a handful.
+`PHOENIX_DB_HOST_METRICS=off` stops it with the sampler. The cause was removed the same day ("Memory held by the API's connections", above), so this is the net
+under it: an alarm now means a refresh did not help.
+
+**What one connection holds** can only be read from inside it: `pg_log_backend_memory_contexts()` is refused to
+`postgres` here. `public.rest_connection_memory()`, called through the API, answers for the connection it lands on:
+its age, its total, its saved queries and its largest memory contexts. Call it several times at once to reach
+several. With saved queries off, production's connections levelled out at about 30 MB each after 12 minutes, almost
+all of it Postgres's cache of table definitions, so the pool's maximum of 40 holds about 1.2 GB.
 
 **Where it runs.** One process only, decided by `dbHostSamplerRefusal` in
 `src/lib/observability/db-host-metrics.ts`, which also says why when it does not start:
@@ -1972,5 +2135,5 @@ Pinned by `tests/db-host-metrics.test.ts`: the parser against a sample in Supaba
 rates on the CPU clock, the doubled minute and the stale repeat, a counter reset, both alarm rules and their once-a-day limit, the start-up gate, the URL and
 the wiring (timeout, no overlap, named agent, no email, no static import). A live read through the
 same parser on 28 October returned every field. The
-five-minute rule and the strict "under 100 MB" line were each confirmed by breaking them and
-watching their own assertion fire.
+five-minute rule, the strict "under 400 MB" line, the 15 December replay and the refresh were each confirmed by
+breaking them and watching their own assertion fire.

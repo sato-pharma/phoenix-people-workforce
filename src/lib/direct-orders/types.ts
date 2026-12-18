@@ -1022,8 +1022,12 @@ export type DirectSalesReconciliationResult = {
   byPeriod: DirectSalesReconciliationPeriod[];
 };
 
-/** Where a venue validation photo was taken for: the Direct Order desk, or Marketing's pharmacy or customer capture. */
-export type DirectOrderVenueValidationPhotoSource = "direct_order_claim" | "marketing_pharmacy" | "marketing_customer";
+/**
+ * Where a venue validation photo was taken for: the Direct Order desk, or Marketing's pharmacy or customer
+ * capture. `venue_location` is the card of a location on record: a map point and where it came from, shown when
+ * no photo of the pharmacy taken there is on the screen (owner, 2026-12-15).
+ */
+export type DirectOrderVenueValidationPhotoSource = "direct_order_claim" | "marketing_pharmacy" | "marketing_customer" | "venue_location";
 
 /**
  * One validation photo on a direct-order venue, with everything captured beside it (owner, 2026-10-21).
@@ -1039,6 +1043,7 @@ export type DirectOrderVenueValidationPhoto = {
   subject: string;
   photoUrl: string | null;
   photoCapturedAt: string | null;
+  /** Where the photo was taken; on a `venue_location` card, the location itself. */
   photoLatitude: number | null;
   photoLongitude: number | null;
   photoAccuracyMeters: number | null;

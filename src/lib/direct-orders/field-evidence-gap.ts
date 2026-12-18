@@ -35,11 +35,15 @@
  * has since taken 9 orders, so without this the line would have called a photographed venue
  * uncaptured on 514,562 EGP of business.
  *
- * Pure, so the three cases are testable without a database.
+ * SINCE 2026-12-15 a venue can also stand on a location nobody took for Direct Orders: one Phoenix already
+ * held, or one found from the address in the distributor's sheet (`venue-record-validation.ts`). Each says
+ * so in its own words, because an approver must never read such a location as somebody's capture.
+ *
+ * Pure, so every case is testable without a database.
  */
 
 /** Which kind of gap, so the line can say WHAT is missing rather than only that something is. */
-export type DirectOrderFieldEvidenceGap = "catalogue" | "hand_entered" | "invoice";
+export type DirectOrderFieldEvidenceGap = "catalogue" | "hand_entered" | "invoice" | "location_on_file" | "sheet_address";
 
 export type DirectOrderFieldEvidenceGapInput = {
   /**
@@ -52,6 +56,8 @@ export type DirectOrderFieldEvidenceGapInput = {
   hasFieldCapture: boolean;
   /** Is the venue standing on a distributor-invoice claim the desk decided real? */
   validatedByInvoice: boolean;
+  /** `direct_order_pharmacies.record_location_source`: where a location nobody captured here came from. */
+  recordLocationSource?: string | null;
 };
 
 export function directOrderFieldEvidenceGap(
@@ -63,6 +69,7 @@ export function directOrderFieldEvidenceGap(
   // Said BEFORE the entry source, because it is the more specific fact: an invoice-validated venue
   // is usually hand-entered too, and "validated by invoice" is what the approver needs to know.
   if (input.validatedByInvoice) return "invoice";
+  if (input.recordLocationSource) return input.recordLocationSource === "distributor_address" ? "sheet_address" : "location_on_file";
   return String(input.entrySource ?? "") === "catalogue" ? "catalogue" : "hand_entered";
 }
 
@@ -71,6 +78,8 @@ export const DIRECT_ORDER_FIELD_EVIDENCE_GAP_LABELS: Record<DirectOrderFieldEvid
   catalogue: "From the distributor catalogue — not GPS field-validated",
   hand_entered: "Entered by hand — not GPS field-validated",
   invoice: "Validated by invoice — not GPS field-validated",
+  location_on_file: "Location already on file in Phoenix — not GPS field-validated for Direct Orders",
+  sheet_address: "Location found from the distributor's address — not GPS field-validated",
 };
 
 /**
@@ -85,6 +94,10 @@ export const DIRECT_ORDER_FIELD_EVIDENCE_GAP_SENTENCES: Record<DirectOrderFieldE
     "This venue was typed in by hand — no live photo and no GPS fix was ever taken in front of it. Flagged for your attention, not blocked.",
   invoice:
     "This venue stands on a distributor invoice. An invoice is a document, so it carries no location and no capture time — no live photo and no GPS fix was ever taken in front of the venue itself. Flagged for your attention, not blocked.",
+  location_on_file:
+    "This pharmacy's location was already on file in Phoenix, so it was not asked for again — no live photo was taken in front of it for Direct Orders. Flagged for your attention, not blocked.",
+  sheet_address:
+    "This pharmacy's location was found on the map from its address in the distributor's sheet, so it can be off by a few hundred metres — no live photo and no GPS fix was ever taken in front of it. Flagged for your attention, not blocked.",
 };
 
 /**

@@ -17,6 +17,9 @@
  * Satoslim is a Head Office product: these orders are their own channel and never enter Monthly Closing.
  */
 
+import { westernDigits } from "@/lib/phone/digits";
+import { egyptianMobile } from "@/lib/phone/egypt-phone";
+
 export type EasyOrdersCartItem = {
   price?: number | null;
   quantity?: number | null;
@@ -132,14 +135,8 @@ export function firstNameOf(fullName: string | null | undefined): string | null 
   return first ? first.slice(0, 40) : null;
 }
 
-const ARABIC_DIGITS = /[٠-٩۰-۹]/g;
-/** The invisible direction marks an Arabic keyboard can leave around a number. */
-const DIRECTION_MARKS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
-
-/** The text with Arabic-Indic and Persian digits as 0–9 and no invisible direction marks. */
-export function westernDigits(value: string | null | undefined): string {
-  return (value ?? "").replace(DIRECTION_MARKS, "").replace(ARABIC_DIGITS, (d) => String((d.charCodeAt(0) & 0xf) % 10));
-}
+// The one copy of the digit fold now lives in src/lib/phone/digits.ts; re-exported so the Satoslim callers keep their import.
+export { westernDigits };
 
 /**
  * A phone as Easy Orders' API takes it, or null when it would be refused (10 Dec 2026: a buyer's second phone typed
@@ -159,13 +156,8 @@ export function easyOrdersPhone(value: string | null | undefined): string | null
  * Buyers type 01…, 201…, +20 1…, 0020 1… and Arabic-Indic digits; anything else is not messaged.
  */
 export function egyptianMobileE164(phone: string | null | undefined): string | null {
-  const western = westernDigits(phone);
-  let digits = western.replace(/\D/g, "");
-  if (digits.startsWith("0020")) digits = digits.slice(4);
-  else if (digits.startsWith("20") && digits.length === 12) digits = digits.slice(2);
-  if (digits.length === 11 && digits.startsWith("01")) digits = digits.slice(1);
-  if (!/^1[0125]\d{8}$/.test(digits)) return null;
-  return "+20" + digits;
+  // Read by the world phone plan (libphonenumber), so a new Egyptian mobile range is learned by updating the library.
+  return egyptianMobile(phone);
 }
 
 /** Free text the buyer typed: trimmed, inner runs of spaces and line breaks folded to one space, capped. */

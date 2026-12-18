@@ -51,6 +51,13 @@ export function runDbAccessTestsTests() {
   assert.equal(assertions.length, plan, `plan(${plan}) must equal the ${assertions.length} assertions in ${ACCESS_TEST_FILE}`);
   assert.match(sql, /set local role authenticated/, "the tests sign in as the browser role, not as an administrator");
   assert.match(sql, /set local role anon/, "and as the anonymous key");
+  // pgaudit's two event-trigger functions (15 Dec 2026) are the only kind left out of the owner-rights list, and
+  // only because both halves hold: dropping either one would let a function of ours through unseen.
+  assert.match(
+    sql,
+    /and not \(p\.prorettype = 'event_trigger'::regtype and exists \(\s*select 1 from pg_depend d\s*where d\.classid = 'pg_proc'::regclass and d\.objid = p\.oid\s*and d\.refclassid = 'pg_extension'::regclass and d\.deptype = 'e'\)\)/,
+    "only an extension's own event-trigger function is left out of the owner-rights list",
+  );
 
   // ── 3. The wiring ────────────────────────────────────────────────────────────────────────────────
   const wf = readFileSync(RESTORE_WORKFLOW, "utf8").replace(/\r\n/g, "\n");

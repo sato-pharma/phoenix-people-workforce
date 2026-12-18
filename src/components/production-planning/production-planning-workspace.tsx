@@ -80,7 +80,6 @@ import {
   adminInsetPanelClassName,
   adminPanelClassName,
   adminSoftPanelClassName,
-  pageHeaderDescriptionClassName,
   pageHeaderKickerClassName,
   pageHeaderRuleClassName,
   pageHeaderTitleClassName,
@@ -131,7 +130,7 @@ import type {
   WireSupplier,
   WireWorkspace,
 } from "@/lib/production-planning/wire";
-import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { phxCheckTileClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 
 /**
@@ -520,7 +519,6 @@ export function ProductionPlanningHeader() {
           <span aria-hidden="true" className={S.dir === "rtl" ? RTL_HEADER_RAIL : LTR_HEADER_RAIL} />
           <p className={pageHeaderKickerClassName}>{t.moduleKicker}</p>
           <h1 className={pageHeaderTitleClassName}>{t.moduleTitle}</h1>
-          <p className={`${pageHeaderDescriptionClassName} break-words`}>{t.moduleSubtitle}</p>
         </div>
         <ProductionPlanningLanguageToggle />
       </div>
@@ -1091,17 +1089,45 @@ export function PlannerTab(props: PlannerTabProps) {
         <SectionTitle subtitle={t.moduleSubtitle} title={t.plannerTitle} />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {/* The product is chosen once, above the tabs, for every tab (the audit of 2026-11-24). */}
-          <Field label={t.requestModeLabel}>
-            <select
-              className={INPUT}
-              onChange={(event) => props.onModeChange(event.target.value as WireRequestMode)}
-              value={props.mode}
+          {/* Three tiles across the whole row, not a <select>: a native select cannot wrap, and
+              "Total boxes (samples come out of it) — 12 sachets per box" needs ~360px where the
+              select had ~200px at 1024, so the reader saw "Total boxes (samples come" and nothing
+              said the rest was missing. A tile wraps, and all three choices are visible at once.
+              Buttons with role="radio", not <input type="radio">: the browser draws a native radio
+              dot at border-radius 50%, which the square-edge rule (and this module's fit harness)
+              refuses. The chosen tile wears the form kit's checked skin. */}
+          <div className="min-w-0 sm:col-span-2 lg:col-span-3">
+            <span className={LABEL} id="production-planning-request-mode">
+              {t.requestModeLabel}
+            </span>
+            <div
+              aria-labelledby="production-planning-request-mode"
+              className="mt-1 grid grid-cols-1 gap-2 lg:grid-cols-3"
+              role="radiogroup"
             >
-              <option value="total_boxes">{modeLabels.total}</option>
-              <option value="good_units">{modeLabels.goodUnits}</option>
-              <option value="runs">{modeLabels.runs}</option>
-            </select>
-          </Field>
+              {(
+                [
+                  ["total_boxes", modeLabels.total],
+                  ["good_units", modeLabels.goodUnits],
+                  ["runs", modeLabels.runs],
+                ] as const satisfies ReadonlyArray<readonly [WireRequestMode, string]>
+              ).map(([value, label]) => (
+                <button
+                  aria-checked={props.mode === value}
+                  className={cn(
+                    phxCheckTileClassName(props.mode === value),
+                    "min-w-0 break-words py-2 text-start text-[13px]",
+                  )}
+                  key={value}
+                  onClick={() => props.onModeChange(value)}
+                  role="radio"
+                  type="button"
+                >
+                  <span className="min-w-0">{label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
 
           <Field label={t.requestedQtyLabel}>
             <input

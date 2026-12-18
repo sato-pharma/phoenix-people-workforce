@@ -479,12 +479,12 @@ export function DeviceUserMappingManager({
                 {syncing ? "Syncing" : "Sync Now"}
               </Button>
             ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-xs font-medium text-slate-200">
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-phx-line bg-white px-3 py-2 text-xs font-medium text-phx-ink-2">
                 Auto-sync: every 2 h + 5 PM daily
               </span>
             )}
             <a
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-slate-100 backdrop-blur transition hover:border-phx-accent-line hover:bg-white/[0.16] hover:text-white"
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-phx-line bg-white px-4 py-2 text-sm font-medium text-phx-ink-2 transition hover:border-phx-accent-line hover:bg-phx-paper hover:text-phx-ink"
               href="/api/attendance/device-user-mappings/template"
             >
                 <Download className="h-4 w-4" />

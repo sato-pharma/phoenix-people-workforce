@@ -70,6 +70,8 @@ export async function GET(request: Request) {
       includeConfidential,
       page: Number(searchParams.get("page") ?? 1),
       pageSize: Number(searchParams.get("pageSize") ?? 200),
+      // A filter or a page turn is the same month again: one read serves them all for ten seconds.
+      shareRawRows: true,
       filters: {
         regionCodes: list(searchParams, "regionCodes"),
         areaCodes: list(searchParams, "areaCodes"),

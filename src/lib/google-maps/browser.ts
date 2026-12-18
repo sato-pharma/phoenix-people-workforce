@@ -1,12 +1,28 @@
 "use client";
 
+/**
+ * The map surface every interactive Phoenix map is written against — Google-shaped names, because the
+ * screens were first written for Google Maps. Since 14 Dec 2026 nothing here talks to Google: the
+ * objects are built by `@/lib/maps/open-map` (MapLibre drawing OpenFreeMap's free tiles), loaded with
+ * `loadOpenMap()`. Geocoding, Places and Routes are server-side and live in `./server.ts`.
+ */
+
 type GoogleLatLngLiteral = { lat: number; lng: number };
 
 export type GoogleMapHandle = {
   fitBounds(bounds: GoogleLatLngBoundsHandle, padding?: number): void;
   setCenter?(latLng: GoogleLatLngLiteral): void;
   setZoom?(zoom: number): void;
+  /** Moves the camera smoothly, tilt and turn included. Zoom is in Google's numbers, like everywhere here. */
+  flyTo?(view: MapCameraView): void;
+  /** Puts a drawing of the screen's own (Egypt Live's deck.gl columns) over the map; `remove` takes it off. */
+  addOverlay?(overlay: unknown): { remove(): void };
+  /** Lets go of the map when its screen closes: a browser keeps only so many drawings at once. */
+  release?(): void;
 };
+
+/** Where a tilted map looks from. */
+export type MapCameraView = { center: GoogleLatLngLiteral; zoom: number; pitch?: number; bearing?: number };
 
 export type GoogleLatLngBoundsHandle = {
   extend(position: GoogleLatLngLiteral | unknown): void;
@@ -27,6 +43,25 @@ export type GooglePolylineHandle = {
   setMap(map: GoogleMapHandle | null): void;
 };
 
+/**
+ * One hexagon a screen hands the map: its closed ring as [lng, lat] pairs, its paint, and the screen's own
+ * ESCAPED html for the popup a tap opens.
+ */
+export type MapHexagonShape = {
+  id: string;
+  boundary: Array<[number, number]>;
+  fill: string;
+  fillOpacity: number;
+  stroke: string;
+  html: string;
+};
+
+/** Every hexagon of a screen, drawn as ONE layer (never one per hexagon). */
+export type MapHexLayerHandle = {
+  setData(hexagons: MapHexagonShape[]): void;
+  setMap(map: GoogleMapHandle | null): void;
+};
+
 type GoogleHeatmapLayerHandle = {
   setMap(map: GoogleMapHandle | null): void;
   setData(data: unknown): void;
@@ -39,6 +74,8 @@ type GoogleGeocoderResult = {
 
 export type GoogleMapsApi = {
   Geocoder?: new () => { geocode(input: { address: string }): Promise<GoogleGeocoderResult> };
+  /** The open map engine's hexagon layer (H3 cells). Google never had one, so it is optional. */
+  HexLayer?: new (options: { hexagons?: MapHexagonShape[]; map?: GoogleMapHandle | null }) => MapHexLayerHandle;
   InfoWindow?: new () => GoogleInfoWindowHandle;
   LatLngBounds?: new () => GoogleLatLngBoundsHandle;
   Map?: new (element: HTMLDivElement, options: Record<string, unknown>) => GoogleMapHandle;
@@ -56,154 +93,6 @@ export type GoogleMapsApi = {
     HeatmapLayer?: new (options: Record<string, unknown>) => GoogleHeatmapLayerHandle;
   };
 };
-
-declare global {
-  interface Window {
-    __phoenixGoogleMapsPromise?: Promise<GoogleMapsApi>;
-    gm_authFailure?: () => void;
-    google?: { maps?: GoogleMapsApi };
-  }
-}
-
-type GoogleMapsBootstrapNamespace = GoogleMapsApi & {
-  __ib__?: () => void;
-};
-
-function getLoadedGoogleMaps() {
-  return window.google?.maps ?? null;
-}
-
-function hasRenderableMapApi(maps: GoogleMapsApi | null) {
-  return Boolean(maps?.Map || maps?.importLibrary);
-}
-
-function createBootstrapLoader(browserKey: string) {
-  const googleRoot = window.google ?? (window.google = {});
-  const mapsRoot = (googleRoot.maps ?? (googleRoot.maps = {})) as GoogleMapsBootstrapNamespace;
-
-  if (mapsRoot.importLibrary) {
-    return mapsRoot;
-  }
-
-  const requestedLibraries = new Set<string>();
-  let scriptPromise: Promise<void> | null = null;
-
-  const loadScript = () => {
-    if (scriptPromise) return scriptPromise;
-
-    scriptPromise = new Promise<void>((resolve, reject) => {
-      const previousAuthFailure = window.gm_authFailure;
-      let settled = false;
-      const rejectWithMapsConfigError = (message: string) => {
-        if (settled) return;
-        settled = true;
-        script.remove();
-        if (mapsRoot.importLibrary === bootstrapImportLibrary) {
-          delete mapsRoot.importLibrary;
-        }
-        delete mapsRoot.__ib__;
-        window.gm_authFailure = previousAuthFailure;
-        scriptPromise = null;
-        reject(new Error(message));
-      };
-      const params = new URLSearchParams();
-      params.set("key", browserKey);
-      params.set("v", "weekly");
-      params.set("loading", "async");
-      params.set("libraries", Array.from(requestedLibraries).join(","));
-      params.set("callback", "google.maps.__ib__");
-
-      const script = document.createElement("script");
-      script.async = true;
-      script.defer = true;
-      script.id = "phoenix-google-maps-js";
-      script.src = `https://maps.googleapis.com/maps/api/js?${params.toString()}`;
-      script.onerror = () => {
-        rejectWithMapsConfigError("Google Maps failed to load. Check API restrictions.");
-      };
-      script.nonce = document.querySelector<HTMLScriptElement>("script[nonce]")?.nonce ?? "";
-      window.gm_authFailure = () => {
-        previousAuthFailure?.();
-        rejectWithMapsConfigError(
-          "Google Maps authentication failed. Check Google Cloud billing, enabled APIs, API restrictions, and allowed referrers.",
-        );
-      };
-      mapsRoot.__ib__ = () => {
-        if (settled) return;
-        settled = true;
-        window.gm_authFailure = previousAuthFailure;
-        resolve();
-      };
-      document.head.appendChild(script);
-    });
-
-    return scriptPromise;
-  };
-
-  function bootstrapImportLibrary(library: string) {
-    requestedLibraries.add(library);
-    return loadScript().then(() => {
-      const liveImportLibrary = window.google?.maps?.importLibrary;
-      if (!liveImportLibrary || liveImportLibrary === bootstrapImportLibrary) {
-        throw new Error("Google Maps loaded without dynamic library support.");
-      }
-      return liveImportLibrary(library);
-    });
-  }
-
-  mapsRoot.importLibrary = bootstrapImportLibrary;
-
-  return mapsRoot;
-}
-
-async function ensureCoreLibraries(maps: GoogleMapsApi) {
-  if (!maps.importLibrary) return;
-
-  await Promise.all([
-    maps.importLibrary("core").catch(() => ({})),
-    maps.importLibrary("maps").catch(() => ({})),
-  ]);
-}
-
-export function loadGoogleMaps(browserKey: string): Promise<GoogleMapsApi> {
-  const loaded = getLoadedGoogleMaps();
-  if (hasRenderableMapApi(loaded)) {
-    return (async () => {
-      await ensureCoreLibraries(loaded!);
-      return getLoadedGoogleMaps() ?? loaded!;
-    })();
-  }
-
-  if (!browserKey.trim()) {
-    return Promise.reject(new Error("NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY is missing."));
-  }
-
-  if (window.__phoenixGoogleMapsPromise) {
-    return window.__phoenixGoogleMapsPromise;
-  }
-
-  const loadingPromise = (async () => {
-    const maps = createBootstrapLoader(browserKey.trim());
-    await ensureCoreLibraries(maps);
-
-    const loadedMaps = getLoadedGoogleMaps() ?? maps;
-    if (!hasRenderableMapApi(loadedMaps)) {
-      throw new Error("Google Maps loaded without maps API.");
-    }
-
-    return loadedMaps;
-  })();
-
-  const storedPromise = loadingPromise.catch((error) => {
-    if (window.__phoenixGoogleMapsPromise === storedPromise) {
-      window.__phoenixGoogleMapsPromise = undefined;
-    }
-    throw error;
-  });
-  window.__phoenixGoogleMapsPromise = storedPromise;
-
-  return window.__phoenixGoogleMapsPromise;
-}
 
 export async function importGoogleLibrary<T extends Record<string, unknown>>(
   googleMaps: GoogleMapsApi,

@@ -156,8 +156,11 @@ export const MODULES = [
       "tests/closing-{consolidated-export,engine-export,export-filename,export-matches-screen,export-organogram-region-labels,filtered-export-keeps-direct,matrix-no-office,performance-review,performance-review-export-gate,performance-review-series-reuse,total-sheet-matches-matrix,workbook-lock}*",
       "tests/closing-rep-ranking*",
       "tests/monthly-closing-export-*",
+      "src/lib/sales/closing-film/**",
+      "scripts/closing-film/**",
+      "scripts/closing-film.ts",
     ],
-    keywords: ["closing export", "premium closing", "performance review", "rankings tab", "no office matrix", "consolidated closing", "national total", "filtered total", "workbook"],
+    keywords: ["closing film", "closing export", "premium closing", "performance review", "rankings tab", "no office matrix", "consolidated closing", "national total", "filtered total", "workbook"],
     tables: [],
   },
   // 🔴 SPLIT 2026-11-14, FOR THE SAME REASON AND BY THE SAME TEST AS `sales-closing-exports` ABOVE: the
@@ -329,6 +332,24 @@ export const MODULES = [
     ],
     keywords: ["direct order", "direct orders", "direct-order"],
     tables: ["direct_order"],
+  },
+  // 🔴 SPLIT 2026-12-15, FOR THE REASON `phoenix-crm-approvals` RECORDS: the validated-once-everywhere rules took
+  // `direct-orders` to a 4,204-byte pointer against the 4,000 margin. Whether an order's VENUE is proven is the clean
+  // cut: its own files, its own hourly pass and its own table. `direct-orders` KEEPS EVERY GLOB IT HAD, so a venue
+  // file loads the PAIR and nothing that used to arrive stops arriving.
+  {
+    id: "direct-orders-venue-proof",
+    title: "Direct orders — the venue validated from what Phoenix already holds",
+    scope: "When a waiting direct-order venue is validated without a new capture: its customer validated in Phoenix CRM or Marketing, or its distributor code and a location on file. Also the location found from the distributor sheet's address, and how every screen words a decision Phoenix made by itself.",
+    globs: [
+      "src/lib/direct-orders/{venue-record-validation,pharmacy-validation,venue-validation-photos,field-evidence-gap}*",
+      "src/lib/venues/{distributor-address-pin,pharmacy-location-on-file}*",
+      "src/components/approvals-hub/direct-order-venue-validation-photos*",
+      "tests/{direct-order-venue-on-record,direct-order-field-evidence-gap,validated-evidence-badge}*",
+      "supabase/migrations/*address_pins*",
+    ],
+    keywords: ["validated once", "validated everywhere", "venue on record", "location on file", "sheet address", "distributor address", "address pin"],
+    tables: ["distributor_address_pins"],
   },
   {
     id: "satoslim-orders",
@@ -579,8 +600,14 @@ export const MODULES = [
       "tests/phoenix-crm-browser-name*",
       "tests/phoenix-crm-shared-place.test.ts",
       "tests/phoenix-crm-first-read*",
+      "src/components/layout/{announced-link,route-transition-provider}.tsx",
+      "src/lib/navigation/{route-in-flight,route-stall}.ts",
+      "src/lib/utils/shared-build.ts",
+      "src/components/phoenix-crm/reload-run.ts",
+      "app/employee-portals/field-crm/page.tsx",
+      "tests/repeated-request-burst*",
     ],
-    keywords: ["first read", "tap to retry", "try again", "signed out", "signed_out", "session ended", "connection dropped", "load failed", "failed to fetch", "useCrmGet", "crmPost", "useCrmAction", "browserNamed", "phoenixCrmFailure"],
+    keywords: ["first read", "same request", "burst of requests", "database freeze", "tap to retry", "try again", "signed out", "signed_out", "session ended", "connection dropped", "load failed", "failed to fetch", "useCrmGet", "crmPost", "useCrmAction", "browserNamed", "phoenixCrmFailure"],
     tables: [],
   },
   // 🔴 NEW 2026-10-17, its own module from birth: the district manager's weekly plan is a separate table
@@ -909,7 +936,7 @@ export const MODULES = [
     title: "Phoenix CRM — the signboard reader: reading a photo and judging it against the list",
     scope: "How the signboard reader reads a place's photo and judges it against the customer list — the nightly pass and its budget, one read per photo, every sign in the frame, the facility quorum and the list's short forms, a person's name, the advice on a sign, the re-read script and the two-reading flag.",
     globs: [
-      "src/lib/phoenix-crm/{signboard-rules,place-check-advice,place-check-advice-kinds}.ts",
+      "src/lib/phoenix-crm/{signboard-rules,signboard-name-spelling,place-check-advice,place-check-advice-kinds}.ts",
       "src/lib/phoenix-crm/server/{signboard-check,signboard-sweep,signboard-holds}.ts",
       "src/components/phoenix-crm/signboard-retake-screen.tsx",
       "app/api/phoenix-crm/list/places/signboard/**",
@@ -1011,10 +1038,16 @@ export const MODULES = [
     title: "Phoenix CRM — the visit a rep records: the form, the day, the pharmacy call",
     scope: "What a rep records on a visit and when: the Add-visit form and its folded steps, the start-work confirmation, the 02:00 visit-day boundary and the no-past-day rule, the objection and next step, the pharmacy visit and the pharmacy he adds himself, who was on a double visit, the Super Admin's correction, and the call prep that reads it all back.",
     globs: [
-      "src/lib/phoenix-crm/{call-prep,day-activities,day-detail,day-start-rules,double-visit-request-rules,last-visit-products,pharmacy-call-rules,pharmacy-details-rules,today-rules,visit-ask-rules,visit-company,visit-detail-edit-rules,visit-edit-rules,visit-kind-labels,visit-location-words,visit-outbox,visit-outcome,visit-resend-rules,visit-rollup-rules}.ts",
-      "src/lib/phoenix-crm/server/{call-prep,double-visit-requests,pharmacy-details,visit-asks,visit-detail-edit,visit-edit,visit-locations,visit-resend-log,visit-rollup,visits}.ts",
-      "src/components/phoenix-crm/{add-pharmacy,call-prep-panel,double-visit-question,double-visit-requests,pharmacy-code-location,pharmacy-details,unplanned-visit-card,visit-asks,visit-company-picker,visit-customer-picker,visit-detail-panel,visit-edit-panel,visit-log-form,visit-outbox-note,visit-outbox-runner,visit-start,visits-tab}.tsx",
+      "src/lib/phoenix-crm/{best-order-rules,call-prep,day-activities,day-detail,day-start-rules,double-visit-request-rules,last-visit-products,pharmacy-call-rules,pharmacy-details-rules,today-rules,visit-ask-rules,visit-company,visit-detail-edit-rules,visit-edit-rules,visit-kind-labels,visit-location-words,visit-outbox,visit-outcome,visit-resend-rules,visit-rollup-rules}.ts",
+      "src/lib/phoenix-crm/server/{best-order,call-prep,double-visit-requests,pharmacy-details,visit-asks,visit-detail-edit,visit-edit,visit-locations,visit-resend-log,visit-rollup,visits}.ts",
+      "src/components/phoenix-crm/{add-pharmacy,best-order-list,call-prep-panel,double-visit-question,double-visit-requests,pharmacy-code-location,pharmacy-details,unplanned-visit-card,visit-asks,visit-company-picker,visit-customer-picker,visit-detail-panel,visit-edit-panel,visit-log-form,visit-outbox-note,visit-outbox-runner,visit-start,visits-tab}.tsx",
       "src/components/phoenix-crm/{visit-outbox-client,visit-outbox-engine}.ts",
+      // The "Best order" button (owner, 15 Dec 2026) — the rep's day and the manager's day.
+      "src/components/phoenix-crm/manager-best-order.tsx",
+      "src/components/employee-portal/rep-best-order.tsx",
+      "src/lib/routing/visit-order.ts",
+      "app/api/phoenix-crm/{today,manager-day}/best-order/**",
+      "tests/visit-order*",
       "app/api/phoenix-crm/{call-prep,double-visit-requests,visit-asks,visit-detail,visit-edit,visit-resend-report,visits}/**",
       "app/**/double-visit-requests/**",
       "supabase/migrations/*phoenix_crm_double_visit_requests*",
@@ -1050,10 +1083,25 @@ export const MODULES = [
       "src/lib/phoenix-crm/customer-potential-rules.ts",
       "src/lib/phoenix-crm/server/customer-potential.ts",
       "src/components/phoenix-crm/customer-potential.tsx",
+      "src/lib/phoenix-crm/{potential-dashboard-rules,potential-progress-rules}.ts",
+      "src/lib/phoenix-crm/server/{customer-potential-board,customer-potential-workbook,potential-dashboard,potential-territories}.ts",
+      "src/components/phoenix-crm/{customer-potential-board-view,potential-summary,potential-detailed,potential-period,potential-progress}.tsx",
       "tests/phoenix-crm-customer-potential.test.ts",
+      "src/lib/phoenix-crm/potential-sales-rules.ts",
+      "src/lib/phoenix-crm/server/potential-sales.ts",
+      "src/lib/sales/closing-customer-products.ts",
+      "src/components/phoenix-crm/potential-sales-view.tsx",
+      "app/employee-portals/potential-sales/**",
+      "app/(admin)/admin/phoenix-crm/potential-sales/**",
+      "supabase/migrations/*closing_customer_products_for_pairs*",
+      "tests/phoenix-crm-potential-sales.test.ts",
+      "src/lib/venues/distributor-shop-location*",
+      "scripts/locate-distributor-shops.ts",
+      "supabase/migrations/*distributor_shop_*",
+      "tests/distributor-shop-location.test.ts",
     ],
-    keywords: ["pharmacy visit", "add a pharmacy", "pharmacy code", "pharma overseas code", "ibn sina code", "pharmacy details", "pharmacy location", "pharmacy you took feedback from"],
-    tables: ["phoenix_crm_pharmacies", "phoenix_crm_pharmacy_codes"],
+    keywords: ["pharmacy visit", "add a pharmacy", "pharmacy code", "pharma overseas code", "ibn sina code", "pharmacy details", "pharmacy location", "pharmacy you took feedback from", "customer potential", "potential vs sales"],
+    tables: ["phoenix_crm_pharmacies", "phoenix_crm_pharmacy_codes", "distributor_shop_locations", "distributor_shop_candidates", "google_free_lookups"],
   },
   {
     id: "crm",
@@ -1350,14 +1398,14 @@ export const MODULES = [
     title: "Marketing doctor-list check and Finance Ageing",
     scope: "Whether each validated marketing customer is on the rep's own Phoenix CRM list: the verdict, the approval flag and two photos, the hourly pass, the board and its answers. Also the Finance Ageing page of requests waiting at Finance Execution.",
     globs: [
-      "src/lib/marketing-requests/{crm-list-check,crm-doctor-pick,finance-ageing}*",
-      "src/components/marketing-requests/{list-check,marketing-list-check,not-on-crm-list,marketing-finance-ageing}*",
-      "app/**/{list-check,finance-ageing,marketing-list-check}/**",
+      "src/lib/marketing-requests/{crm-list-check,crm-doctor,finance-ageing,pharmacy-on-record,customer-photo,nearby-pharmacies}*",
+      "src/components/marketing-requests/{nearby-pharmacies,crm-doctor-proof,marketing-customer-photo,list-check,marketing-list-check,not-on-crm-list,marketing-finance-ageing}*",
+      "app/**/{list-check,finance-ageing,marketing-list-check,customer-photo,nearby-pharmacies}/**",
       "scripts/marketing-list-check*",
-      "tests/*{marketing-list-check,marketing-finance-ageing,marketing-crm-doctor-pick}*",
+      "tests/*{marketing-list-check,marketing-finance-ageing,marketing-crm-doctor,marketing-pharmacy-on-record,marketing-nearby-pharmacies}*",
       "supabase/migrations/*marketing_customer_list_checks*",
     ],
-    keywords: ["doctor list check", "doctor-list check", "list check", "on the rep's list", "two photos", "finance ageing"],
+    keywords: ["doctor list check", "doctor-list check", "list check", "on the rep's list", "two photos", "finance ageing", "signboard photo", "pharmacy on record", "nearby pharmacies"],
     tables: ["marketing_customer_list_checks"],
   },
   // 🔴 SPLIT 2026-11-13, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: the decide-and-cancel
@@ -1511,6 +1559,23 @@ export const MODULES = [
     keywords: ["offer letter", "job offer", "offer email", "offer template", "offer letter design", "joining form", "accept button", "offer job titles"],
     tables: ["offer_"],
   },
+  // 🔴 SPLIT 2026-12-17, FOR THE REASON `phoenix-crm-approvals` RECORDS: the Hiring Docs Tracker's rule would
+  // have taken `recruitment-offers` to a 4,212-byte pointer against the 4,000-byte margin. The tracker is a
+  // page of its own over the offers, so its rules live here; `recruitment-offers` KEEPS EVERY GLOB IT HAD,
+  // so a tracker file loads the PAIR.
+  {
+    id: "recruitment-hiring-docs-tracker",
+    title: "Recruitment — the Hiring Docs Tracker",
+    scope: "The page Talent Acquisition reads to follow everyone sent an offer from December 2026: where each person stands and which joining papers are still owed.",
+    globs: [
+      "src/lib/offers/hiring-docs-tracker*.ts",
+      "src/components/offers/hiring-docs-tracker.tsx",
+      "app/**/hiring-docs-tracker/**",
+      "tests/hiring-docs-tracker*",
+    ],
+    keywords: ["hiring docs tracker", "docs tracker", "papers still owed", "joining papers"],
+    tables: [],
+  },
   // 🔴 SPLIT 2026-10-23, THE SAME WAY: the CV-parsing limits rule (technical audit, P5-04) took
   // `recruitment`'s pointer to 4,143 bytes against the 4,000-byte margin. READING A CV FILE — its text,
   // the worker thread that bounds it, OCR, the rule pass and the model read — is one family, read while
@@ -1555,6 +1620,37 @@ export const MODULES = [
     ],
     keywords: ["hiring pack", "hiring documents", "contract", "contracts", "hr forms", "business card", "business cards", "spotlight", "seal", "stamp", "document identity", "premium identity", "عقد"],
     tables: ["hiring_", "contract", "business_card", "spotlight"],
+  },
+  // SPLIT 2026-12-16: its rule took `hiring-documents` to 4,128 bytes of pointer, over the 4,000 margin.
+  // That module keeps its `src/lib/pdf` glob, so these files load the pair.
+  {
+    id: "phoenix-record",
+    title: "The Phoenix record — the look of a PDF report Phoenix issues",
+    scope: "The design of a PDF report that Phoenix itself issues: its colours, page furniture, blocks and paginator, and which documents may wear it.",
+    globs: [
+      "src/lib/pdf/phoenix-record/**",
+      "tests/phoenix-record*",
+      ".claude/skills/phoenix-record-identity/**",
+    ],
+    keywords: ["phoenix record", "phoenix identity pdf", "pdf report look"],
+    tables: [],
+  },
+  // SPLIT 2026-12-17, FOR THE REASON `phoenix-crm-approvals` RECORDS: the paper-signer rule took
+  // `hiring-documents` to a 4,181-byte pointer against the 4,000 margin. The Spotlight sheet is the clean cut: its
+  // own files and rules, never read while printing an HR paper. `hiring-documents` KEEPS EVERY GLOB IT HAD, so a
+  // Spotlight file loads the PAIR and nothing that used to arrive stops arriving.
+  {
+    id: "spotlight-sheet",
+    title: "The Spotlight sheet — the rep's ranking sheet and its picker",
+    scope: "The Spotlight sheet: its design and the fills it keeps, its Arabic mark, the month quick picks and which months it offers, and the box that hides every sales value.",
+    globs: [
+      "src/lib/spotlight/**",
+      "src/components/spotlight/**",
+      "app/**/spotlight/**",
+      "tests/*spotlight*",
+    ],
+    keywords: ["spotlight sheet", "spotlight quick picks", "show the sales value"],
+    tables: [],
   },
   // 🔴 SPLIT 2026-11-03, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: the Record Gaps rule took
   // `employees` to 4,094 bytes of pointer, over the 4,000-byte margin. Employee 360 is the clean cut: its
@@ -1655,6 +1751,45 @@ export const MODULES = [
     ],
     keywords: ["complete the resignation", "resignation completed", "resignation workflow", "complete resignation", "vacate the seat", "resign_occupant", "clearance checklist"],
     tables: ["employee_resignations"],
+  },
+  // Trusted timestamps (owner, 14 Dec 2026, "Trusted timestamps (FreeTSA, DigiCert)"): an outside RFC 3161
+  // authority seals an accepted offer and a recorded resignation. Its own module, so the offer and
+  // resignation pointers stay under their margins and the rule loads with the code that stamps.
+  {
+    id: "trusted-timestamps",
+    title: "Trusted timestamps — accepted offers and resignations sealed by FreeTSA or DigiCert",
+    scope: "The RFC 3161 stamp on an accepted offer and a recorded resignation: what is hashed, the two authorities, where the token is kept and how anyone verifies it.",
+    globs: [
+      "src/lib/documents/**",
+      "app/api/public/offer-acceptance/**",
+      "app/api/employees/*/resign/**",
+      "tests/*trusted-timestamp*",
+      "supabase/migrations/*trusted_timestamp*",
+    ],
+    keywords: ["trusted timestamp", "freetsa", "digicert", "rfc 3161", "timestamp token", "openssl ts"],
+    tables: ["document_trusted_timestamps"],
+  },
+  // Open Badges 3.0 (owner, 15 Dec 2026): the signed badges a field coaching and a training earn, their public
+  // check page and the issuer key the owner sets himself.
+  {
+    id: "open-badges",
+    title: "Open Badges — the signed badges a field coaching and a training earn",
+    scope: "Open Badges 3.0 credentials: what earns one (a completed field coaching, an HR-recorded training pass, a signed PV training sheet), how it is signed (the owner's Ed25519 key), the public check page and the issuer profile.",
+    globs: [
+      "src/lib/badges/**",
+      "app/badges/**",
+      "app/api/public/badges/**",
+      "app/api/employees/training-passes/**",
+      "app/(admin)/admin/training-passes/**",
+      "src/components/admin/training-passes/**",
+      "scripts/issue-pv-training-badges*",
+      "tests/*open-badges*",
+      "tests/training-badges*",
+      "supabase/migrations/*open_badges*",
+      "supabase/migrations/*training_passes*",
+    ],
+    keywords: ["open badge", "open badges", "badge check", "openbadgecredential", "verifiable credential", "OPEN_BADGES_SIGNING_KEY", "training passed", "training pass"],
+    tables: ["employee_open_badges", "employee_training_passes"],
   },
   {
     id: "probation",
@@ -1772,13 +1907,13 @@ export const MODULES = [
     title: "Organogram, territory and geography",
     scope: "The organogram and AU seat model, lines, regions and areas, territory management, field workforce compliance, Egypt place vocabulary and geocoding.",
     globs: [
-      "src/lib/{org,workforce,field-workforce-compliance,territory-management,geo,geocoding,google-maps}/**",
-      "src/components/{organogram,field-workforce-compliance,territory-management}/**",
-      "app/**/{organogram,territory-management,field-workforce-compliance,scope-visibility}/**",
-      "tests/*{organogram,org-,seat,territory,geo,region,area-}*",
+      "src/lib/{org,workforce,field-workforce-compliance,territory-management,geo,geocoding,google-maps,maps,egypt-live}/**",
+      "src/components/{organogram,field-workforce-compliance,territory-management,egypt-live}/**",
+      "app/**/{organogram,territory-management,field-workforce-compliance,scope-visibility,egypt-live}/**",
+      "tests/*{organogram,org-,seat,territory,geo,region,area-,egypt-live}*",
       "supabase/migrations/*{org,seat,territory,area,region}*",
     ],
-    keywords: ["organogram", "org chart", "seat", "seats", "vacant seat", "territory", "region", "governorate", "geocoding", "line manager"],
+    keywords: ["organogram", "org chart", "seat", "seats", "vacant seat", "territory", "region", "governorate", "geocoding", "line manager", "egypt live"],
     tables: ["au.", "seat", "areas", "regions", "lines", "teams", "territor"],
   },
   {
@@ -2231,8 +2366,12 @@ export const MODULES = [
       "src/lib/sales/ai/**",
       "tests/ai-{one-door,provider-failover,failure-visibility}*",
       "tests/sales-ai-failover*",
+      // Every AI call's trace to Langfuse (14 Dec 2026): about the calls this module makes, so its rule lives
+      // here — `platform-observability`'s pointer was at its margin when it landed.
+      "src/lib/observability/langfuse-traces.ts",
+      "tests/langfuse-traces*",
     ],
-    keywords: ["ai provider", "one door", "createOpenAiResponseText", "runWithSalesAiFailover", "resolveAiProvider", "failed_over", "out of credit", "AI_BASE_URL"],
+    keywords: ["ai provider", "one door", "langfuse", "createOpenAiResponseText", "runWithSalesAiFailover", "resolveAiProvider", "failed_over", "out of credit", "AI_BASE_URL"],
     tables: [],
   },
   // 🔴 SPLIT 2026-10-18, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: `platform` reached 29
@@ -2291,6 +2430,38 @@ export const MODULES = [
     keywords: ["error monitor", "app_error_events", "system audit", "new error alert", "structured log", "logError", "audit outbox", "audit_logs", "job failure", "integrations page", "integration registry"],
     tables: ["app_error", "audit_log"],
   },
+  // Its own module from the start (14 Dec 2026): its rule would have taken `platform-observability` to a
+  // 4,028-byte pointer against the 4,000-byte margin, and none of it is read while editing the error log.
+  {
+    id: "platform-offsite-copy",
+    title: "Platform — the off-site copy of the evidence photos (Cloudflare R2)",
+    scope: "The hourly copy of the evidence buckets from Supabase Storage into Cloudflare R2: the hand-signed R2 client, the copy job, its worker route and heartbeat, and the storage-listing function it reads.",
+    globs: [
+      "src/lib/offsite-copy/**",
+      "app/api/cron/evidence-offsite-copy/**",
+      "tests/evidence-offsite-copy*",
+      "supabase/migrations/*offsite_copy*",
+    ],
+    keywords: ["cloudflare r2", "r2 bucket", "off-site copy", "offsite copy", "evidence photos backup", "evidence-offsite-copy"],
+    tables: [],
+  },
+  // Its own module from the start (15 Dec 2026): its rule took `platform-observability` to a 4,154-byte
+  // pointer against the 4,000-byte margin, and it is read while editing the root layout, not the error log.
+  {
+    id: "platform-page-files",
+    title: "Platform — a page file that does not arrive (the retry, the previous release's files, the reload)",
+    scope: "What the browser does when one of a page's script files is lost on the way or replaced by a release: the early inline retry, the previous release's files each new release keeps, and the one guarded reload behind them.",
+    globs: [
+      "src/lib/error-monitor/page-file-retry.ts",
+      "src/lib/utils/stale-deploy-recovery.ts",
+      "tests/page-file-retry.test.ts",
+      "infra/release-files/**",
+      "tests/carry-release-files.test.ts",
+      "tests/*stale-deploy*",
+    ],
+    keywords: ["failed to load chunk", "chunkloaderror", "page file", "stale deploy", "stale-deploy", "release files", "release_files_carried"],
+    tables: [],
+  },
   {
     id: "database",
     title: "Database, migrations and Supabase",
@@ -2302,6 +2473,30 @@ export const MODULES = [
     ],
     keywords: ["migration", "migrations", "supabase", "rls", "postgrest", "apply_migration", "execute_sql"],
     tables: [],
+  },
+  // 🔴 SPLIT, 2026-12-15, FOR THE REASON `phoenix-crm-approvals` RECORDS: the index advisor and pgaudit rule
+  // measured 4,065 bytes in `platform-observability`'s pointer and 4,070 in `database`'s, against the 4,000
+  // margin `tests/module-memory.test.ts` holds. How fast the database is and what it records about itself —
+  // the slow-query snapshot, the index advice, the pgaudit log — is one family with its own files, so it gets
+  // its own module. `database` and `platform-observability` keep every glob they had.
+  {
+    id: "database-performance",
+    title: "Database — slow queries, index advice and the pgaudit log",
+    scope: "The nightly pg_stat_statements snapshot, the index advisor's capture and what may be built from it, and pgaudit's record of schema and permission changes.",
+    globs: [
+      "src/lib/observability/query-stats-snapshot.ts",
+      "app/api/cron/db-health-snapshot/**",
+      "scripts/index-advice.mjs",
+      "scripts/lib/index-advice.mjs",
+      "supabase/migrations/*{index_advice,pgaudit,saved_queries,auth_bundle}*",
+      "tests/index-advice-and-pgaudit*",
+      "tests/api-connections-keep-no-saved-queries*",
+      "src/lib/phoenix-crm/server/manager-plan-writers.ts",
+      "app/api/employees/*/photo/**",
+      "tests/fewer-employees-reads*",
+    ],
+    keywords: ["index advisor", "index_advisor", "index advice", "hypopg", "pgaudit", "slow query", "slow queries", "pg_stat_statements", "prepared statement", "database memory", "database restart"],
+    tables: ["pg_index_advice", "pg_stat_statements_snapshots"],
   },
   // 🔴 SPLIT, 2026-11-01, FOR THE REASON `phoenix-crm-approvals` RECORDS: `database` measured a 4,014-byte
   // pointer against the 4,000 margin `tests/module-memory.test.ts` holds, the moment the touch trail's

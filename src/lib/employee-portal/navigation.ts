@@ -196,6 +196,8 @@ export type EmployeePortalNavVisibility = {
    * 13 Dec 2026). Not a role test: `phoenixCrmSidebarEntries` answers it with `canReadPotentialBoard`, the page's own gate.
    */
   showCustomerPotentialTab?: boolean;
+  /** Potential vs sales (owner, 17 Dec 2026), answered by the page's own `canReadPotentialSales`. */
+  showPotentialSalesTab?: boolean;
   // Sales Intelligence (Product / Group Product Managers): line- or product-scoped
   // analytics surfaces that mirror the admin dashboards inside the employee portal.
   showRoiIntelligenceTab?: boolean;
@@ -251,6 +253,8 @@ export type EmployeePortalNavVisibility = {
   // above: this one compares multiple areas' bricks against each other, which is why Medical Rep
   // is excluded. Must stay in sync with PORTAL_ROLES in that page (the server-side gate).
   showTerritoryManagementTab?: boolean;
+  // Egypt Live — the 3D map at /employee-portals/egypt-live, for exactly the same three managers.
+  showEgyptLiveTab?: boolean;
   // Targets — READ-ONLY scoped view at /employee-portals/targets (owner decision 2026-07-30:
   // DM/RM/NSM view; editing and upload stay with SFE Manager / Super Admin on /sales/targets).
   // Medical Rep reaches the same URL since 2026-09-16 (owner) and is served their OWN targets.
@@ -648,6 +652,7 @@ export function resolveEmployeePortalNavVisibility(
   hasMyMap?: boolean,
   hasFarVisitWeek?: boolean,
   hasCustomerPotential?: boolean,
+  hasPotentialSales?: boolean,
 ): EmployeePortalNavVisibility {
   const resolvedRole = resolvePortalRole(roleLabel, accessRole);
   const normalizedLine = String(employeeLineName ?? "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -1088,6 +1093,8 @@ export function resolveEmployeePortalNavVisibility(
     showFarVisitWeekTab: hasFarVisitWeek === true,
     // And the Customer potential board (owner, 13 Dec 2026), answered by the page's own `canReadPotentialBoard`.
     showCustomerPotentialTab: hasCustomerPotential === true,
+    // And Potential vs sales (owner, 17 Dec 2026), answered by the page's own `canReadPotentialSales`.
+    showPotentialSalesTab: hasPotentialSales === true,
     showRoiIntelligenceTab,
     // Mirrors PORTAL_SOS_ACTION_ROLES (portal-sos-dashboard.ts). Medical Rep added 2026-09-14 (owner):
     // he sees his own area's pharmacy action lists only, never the distributor dashboard.
@@ -1198,6 +1205,11 @@ export function resolveEmployeePortalNavVisibility(
     // also matches the Head-Office "Manager" rung, which the page does not admit. Medical Rep is
     // excluded by design (multi-area comparison is a District-Manager-and-up decision).
     showTerritoryManagementTab:
+      resolvedRole === "District Manager" ||
+      resolvedRole === "Regional Manager" ||
+      isNationalSalesManager,
+    // The same gate, word for word: the page admits isPortalTerritoryManagementRole and nobody else.
+    showEgyptLiveTab:
       resolvedRole === "District Manager" ||
       resolvedRole === "Regional Manager" ||
       isNationalSalesManager,

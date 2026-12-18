@@ -21,7 +21,7 @@ import {
 } from "../src/lib/recruitment/cv-extraction.ts";
 import {
   OPENAI_COPILOT_DEFAULT_MODEL,
-  OPENAI_NANO_MODEL,
+  OPENAI_FAST_MODEL,
   type PhoenixOpenAiErrorCode,
 } from "../src/lib/ai/openai-client.ts";
 import {
@@ -828,13 +828,13 @@ export function runRecruitmentCvExtractionTests() {
   // for all 514 billed OpenAI calls the account made between 24 July and 26 August. The text route
   // is 94.8% of stored CV files (563 PDF + 40 Word of 636) and is the case where the rules engine
   // has already won the deterministic fields, so it is nano work. Vision keeps the reasoning tier.
-  assert.equal(cvModelForRoute("text"), OPENAI_NANO_MODEL, "the common route must read on the cheap tier");
+  assert.equal(cvModelForRoute("text"), OPENAI_FAST_MODEL, "the common route must read on the cheap tier");
   assert.equal(cvModelForRoute("vision_pdf"), OPENAI_COPILOT_DEFAULT_MODEL, "rendering a PDF earns the reasoning tier");
   assert.equal(cvModelForRoute("vision_image"), OPENAI_COPILOT_DEFAULT_MODEL, "a photograph earns the reasoning tier");
   // The saving IS the gap between the two tiers. Pointing one constant at the other's value would
   // leave every assertion above green while restoring the whole bill, so assert they differ.
   assert.notEqual(
-    OPENAI_NANO_MODEL,
+    OPENAI_FAST_MODEL,
     OPENAI_COPILOT_DEFAULT_MODEL,
     "the cheap and reasoning tiers must be different models, or the per-route split saves nothing",
   );

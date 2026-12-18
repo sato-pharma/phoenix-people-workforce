@@ -331,6 +331,15 @@ const JOBS = {
     // One GitHub call, answered 204 at once.
     requestTimeout: 30,
   },
+  "evidence-offsite-copy": {
+    base: WORKER,
+    title: "Phoenix — copy the evidence photos off-site to Cloudflare R2",
+    path: "/api/cron/evidence-offsite-copy",
+    // Hourly on :23 (owner, 14 Dec 2026), on the worker: it downloads and uploads files for up to four
+    // minutes, which the page server must never carry. Matches JOB_SCHEDULES exactly.
+    schedule: { hours: [-1], minutes: [23], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 300,
+  },
   "tablet-fleet-watch": {
     title: "Phoenix — watch the rep tablets",
     path: "/api/cron/tablet-fleet-watch",
@@ -459,6 +468,18 @@ const JOBS = {
     // off, and a week with nothing waiting sends nothing. The key is per person per ISO week, so a
     // second fire tells nobody twice. One read of the year's forms, then one notice per person.
     schedule: { hours: [9], minutes: [37], mdays: [-1], months: [-1], wdays: [6] },
+    requestTimeout: 300,
+  },
+  "search-console-index-watch": {
+    title: "Phoenix — careers pages on Google check",
+    path: "/api/cron/search-console-index-watch",
+    // 09:41 Cairo on Sunday (owner, 15 Dec 2026): is every open job on the satopharma.com careers page on
+    // Google. On wday 0 (Sunday — cron-job.org counts 0=Sunday, matching the `41 9 * * 0` in JOB_SCHEDULES
+    // and docs/observability.md). Dormant until a Google key is set and Search Console lets the service
+    // account in. Matches JOB_SCHEDULES exactly.
+    schedule: { hours: [9], minutes: [41], mdays: [-1], months: [-1], wdays: [0] },
+    // One careers-list read, one Google sign-in, then at most 40 inspections four at a time, each cut at
+    // 15 seconds, and at most one message.
     requestTimeout: 300,
   },
   "job-heartbeat-sweep": {

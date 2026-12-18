@@ -52,7 +52,8 @@ export async function GET(request: Request) {
     const filters = filtersFromRequest(request);
     const [reports, employees] = await Promise.all([
       getCoachingReports(filters, access),
-      getEmployeeDirectoryRows(),
+      // Leavers included: their rows otherwise print without the employee's own details.
+      getEmployeeDirectoryRows({ includeInactive: true }),
     ]);
     const employeeByHrId = new Map(
       employees.map((employee) => [normalizeHrId(employee.hrId), employee]),

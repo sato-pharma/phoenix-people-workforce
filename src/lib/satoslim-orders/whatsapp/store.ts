@@ -162,12 +162,16 @@ export type SatoslimConversationRow = {
   done_reply_sent_at: string | null;
   /** When the one reminder went to a buyer who never answered; null = none. */
   reminder_sent_at: string | null;
+  /** The buyer's last message on screen when the team pressed "Answered"; null = not marked answered. */
+  team_answered_through: string | null;
+  team_answered_at: string | null;
+  team_answered_by_hr_id: string | null;
   failure: string | null;
   created_at: string;
 };
 
 const CONVERSATION_COLUMNS =
-  "id, easy_orders_id, wa_id, status, current_question_key, answers, buyer_decision, template_sent_at, last_inbound_at, last_outbound_at, done_reply_sent_at, reminder_sent_at, failure, created_at";
+  "id, easy_orders_id, wa_id, status, current_question_key, answers, buyer_decision, template_sent_at, last_inbound_at, last_outbound_at, done_reply_sent_at, reminder_sent_at, team_answered_through, team_answered_at, team_answered_by_hr_id, failure, created_at";
 
 /**
  * THE CLAIM. Inserting the row is what reserves the order; a unique violation (23505) means another run got there
@@ -211,6 +215,29 @@ export async function saveSatoslimTurn(
   const update = getSupabaseAdmin().from(CONVERSATIONS).update(patch).eq("id", id);
   const { data, error } = await (readInboundAt === null ? update.is("last_inbound_at", null) : update.eq("last_inbound_at", readInboundAt)).select("id");
   if (error) throw new Error(`The Satoslim WhatsApp conversation could not be saved: ${error.message}`);
+  return (data ?? []).length === 1;
+}
+
+/**
+ * "Answered" on the chats page (Ahmed Amin, 15 Dec 2026): he replies from the team's own phone, which Phoenix cannot
+ * see, so he says so himself. `through` is the buyer's last message that was on his screen, and never later than the
+ * chat's own last message: a question that arrived since the page was drawn keeps waiting. `through: null` takes the
+ * mark back. Touches only its own three columns, so it never meets a turn the bot is saving. False = no such chat.
+ */
+export async function markSatoslimChatAnswered(id: string, input: { through: string | null; byHrId: string | null }, now = new Date()): Promise<boolean> {
+  const supabase = getSupabaseAdmin();
+  const { data: chat, error: readError } = await supabase.from(CONVERSATIONS).select("id, last_inbound_at, created_at").eq("id", id).maybeSingle();
+  if (readError) throw new Error(`The Satoslim WhatsApp chat could not be read: ${readError.message}`);
+  if (!chat) return false;
+  const { created_at, last_inbound_at } = chat as { created_at: string; last_inbound_at: string | null };
+  const last = last_inbound_at ?? created_at;
+  const through = input.through === null ? null : Date.parse(input.through) < Date.parse(last) ? input.through : last;
+  const { data, error } = await supabase
+    .from(CONVERSATIONS)
+    .update({ team_answered_at: through ? now.toISOString() : null, team_answered_by_hr_id: through ? input.byHrId : null, team_answered_through: through })
+    .eq("id", id)
+    .select("id");
+  if (error) throw new Error(`The Satoslim WhatsApp chat could not be marked: ${error.message}`);
   return (data ?? []).length === 1;
 }
 

@@ -38,6 +38,7 @@ import {
   FileUp,
   Fingerprint,
   FlaskConical,
+  FolderCheck,
   Gauge,
   BookCheck,
   HeartPulse,
@@ -114,6 +115,7 @@ import {
   Users,
   UsersRound,
   Waypoints,
+  Globe2,
   Wrench,
   ShoppingBag,
 } from "lucide-react";
@@ -494,6 +496,9 @@ export const adminNavigationSectionSeeds = [
       // CEO holds no `candidates` permission at all, which permissions.ts states outright.
       // nav-roles-name-only-permission-holders caught it. The permission alone is the gate.
       { href: "/recruitment/hiring-analytics", icon: ChartNoAxesColumnIncreasing, label: "Hiring Analytics", permissions: [{ resource: "candidates", action: "read" }] },
+      // Hiring Docs Tracker: everyone who was sent an offer and the papers they still owe (owner, 17 Dec
+      // 2026). `offers: read` is the page's own gate, so the Super Admin is the only admin-shell reader.
+      { href: "/recruitment/hiring-docs-tracker", icon: FolderCheck, label: "Hiring Docs Tracker", permissions: [{ resource: "offers", action: "read" }] },
     ],
     label: "Hiring",
   },
@@ -1940,6 +1945,8 @@ const employeePortalNavigationSectionSeeds = [
       // Medical Rep is deliberately excluded: this compares MULTIPLE areas' bricks against each
       // other, which is a District-Manager-and-up decision, not a single rep's own area view.
       { href: "/employee-portals/territory-management", icon: Waypoints, label: "Territory Management", permissions: [{ resource: "territory" }], roles: ["District Manager", "Regional Manager", "National Sales Manager"] },
+      // Portal-shell counterpart of /sales/egypt-live — the same three managers, each on their own patch.
+      { href: "/employee-portals/egypt-live", icon: Globe2, label: "Egypt Live", permissions: [{ resource: "territory" }], roles: ["District Manager", "Regional Manager", "National Sales Manager"] },
       // Read-only Targets (owner decision 2026-07-30). Mirrors PORTAL_TARGETS_ROLES plus
       // PORTAL_REP_TARGETS_ROLES — a Medical Rep is served their OWN targets only (owner, 2026-09-16).
       // Editing and upload stay on the admin surface with SFE Manager / Super Admin.
@@ -2331,6 +2338,9 @@ const employeePortalNavigationSectionSeeds = [
       // Customer potential — each PM customer's prescriptions a month per product and his pharmacies (owner, 13 Dec 2026).
       // NO `roles:` list: `canReadPotentialBoard` (a sales manager's team, the product people's line, the company roles) is the boundary.
       { href: "/employee-portals/customer-potential", icon: Pill, label: "Customer potential", permissions: [{ resource: "phoenix_crm", action: "read" }] },
+      // Potential vs sales — each customer's prescriptions as a target in boxes against what his pharmacies bought (owner, 17 Dec 2026).
+      // NO `roles:` list: `canReadPotentialSales` (the board's readers, and every rep for his own customers) is the boundary.
+      { href: "/employee-portals/potential-sales", icon: TrendingUp, label: "Potential vs sales", permissions: [{ resource: "phoenix_crm", action: "read" }] },
     ],
     label: "Leave Management",
   },
@@ -2435,8 +2445,11 @@ const hrNavigationSectionSeeds = [
       // `roles` pins it to HR Advisory even though the permission would do it alone: HR Operations
       // holds no `territory` grant today, and if she ever gains one it should be because somebody
       // decided that, not because this row was written permission-only.
-      // NO Territory Management row since 2026-10-08: it existed for the HR Business Partner alone, and
-      // the owner retired that seat. The Super Admin reaches the map from the admin rail.
+      // No row from 2026-10-08 (the HR Business Partner, its only holder, was retired) until 2026-12-17,
+      // when the owner gave the map to the Talent Acquisition seat ("add it to the talent acquisition").
+      // She recruits for every line, so it sits beside the Vacancies Report it explains. The Super Admin
+      // reaches the map from the admin rail.
+      { href: "/hr/sales/territory-management", icon: Waypoints, label: "Territory Management", permissions: [{ resource: "territory" }], roles: ["HR Resourcing"] },
       // ONBOARDING PAPERWORK — HER COPY of the two rows the Recruitment section carries below.
       // Listed twice with mutually-exclusive gates, the same pattern Organogram already uses:
       // getSections dedupes by href and keeps the FIRST occurrence, so for HR Operations this copy
@@ -2544,7 +2557,6 @@ const hrNavigationSectionSeeds = [
       // door in one place. A merge that restores `vacancies` here silently reopens it —
       // tests/cv-database-recruiting-boundary.test.ts is what catches that.
       { href: "/hr/cv-database", icon: FileSpreadsheet, label: "CV Database", permissions: [{ resource: "recruitment" }] },
-      { href: "/hr/offers", icon: MailCheck, label: "Job Offers", permissions: [{ resource: "offers" }] },
       { href: "/hr/recruitment/hiring-analytics", icon: ChartNoAxesColumnIncreasing, label: "Hiring Analytics", permissions: [{ resource: "candidates", action: "read" }], roles: ["HR Resourcing"], excludedRoles: ["Super Admin"] },
       // Added 2026-09-01. The audience is a ROLE SET, not a permission — canViewManagerCvEngagement
       // — so this row carries `roles` rather than a grant, and the two must be read together: the
@@ -2578,6 +2590,19 @@ const hrNavigationSectionSeeds = [
       // crowding IS the defect he named.
     ],
     label: "Recruitment",
+  },
+  {
+    id: "hr-offers",
+    // The offer and what follows it, split out of Recruitment on 17 Dec 2026 when the tracker was
+    // added: that section already held the eight rows her rail allows (tests/hr-resourcing-seat.test.ts).
+    // Only a holder of `offers` is shown it, so HR Operations never sees the heading.
+    items: [
+      { href: "/hr/offers", icon: MailCheck, label: "Job Offers", permissions: [{ resource: "offers" }] },
+      // Everyone who was sent an offer and the papers they still owe (owner, 17 Dec 2026). Same grant as
+      // Job Offers, which is what the page asserts.
+      { href: "/hr/recruitment/hiring-docs-tracker", icon: FolderCheck, label: "Hiring Docs Tracker", permissions: [{ resource: "offers", action: "read" }], roles: ["HR Resourcing"], excludedRoles: ["Super Admin"] },
+    ],
+    label: "Offers & Joining",
   },
   {
     id: "hr-outreach",
@@ -2892,6 +2917,10 @@ const hrNavigationSectionSeeds = [
       // so this one reads "Fingerprint Report" as it does for the Finance Manager.
       { href: "/hr/workspace", icon: Briefcase, label: "My Workspace", permissions: [{ resource: "employee_profile" }], roles: ["HR Resourcing"], excludedRoles: ["Super Admin"] },
       { href: "/hr/workspace/leave-management/vacation-request", icon: CalendarCheck, label: "Request Vacation", permissions: [{ resource: "leave", action: "create" }] },
+      // Her OWN payslips (owner, 2026-12-15: "a payslip page to be able to check her own payslips"). The
+      // page reads the signed-in person's record alone. Like the report below it was only a tab inside
+      // My Workspace, with no row; the company Payslips Center stays fenced for her.
+      { href: "/hr/workspace/payslips", icon: ScrollText, label: "My Payslips", permissions: [{ resource: "payslips", action: "read" }], roles: ["HR Resourcing"], excludedRoles: ["Super Admin"] },
       // Her OWN vacation report (owner, 2026-12-01: "to track her requests not the company requests")
       // — each request with its approval steps, and the My Balance tab with how her balance moved.
       // The page reads her alone: getVacationVisibilityScope gives HR Resourcing SELF. It was only a
@@ -3161,7 +3190,18 @@ export const sourceOfSalesPageItems: readonly AdminToolsPageItem[] = [
     label: "Territory Management",
     description: "Bricks, areas and territory coverage.",
     // HR Advisory (the HR Business Partner) was on this list from 2026-09-07 until the owner retired
-    // the seat on 2026-10-08.
+    // the seat on 2026-10-08. HR Resourcing (the Talent Acquisition seat) joined it on 2026-12-17, the
+    // owner's word in chat, so her /hr row lands inside what her own closure admits.
+    permissions: [{ resource: "territory" }],
+    roles: ["CEO", "SFE Manager", "Super Admin", "HR Resourcing"],
+  },
+  {
+    // Sales, a day's visits and Egypt's people on one 3D map (owner, 2026-12-16). Same gate and same roles as
+    // the territory map above; the portal managers reach their own twin.
+    href: "/sales/egypt-live",
+    icon: Globe2,
+    label: "Egypt Live",
+    description: "Sales, a day's visits and where people live, in 3D.",
     permissions: [{ resource: "territory" }],
     roles: ["CEO", "SFE Manager", "Super Admin"],
   },
@@ -4286,6 +4326,15 @@ export const peopleManagementPageItems: readonly AdminToolsPageItem[] = [
     permissions: [{ resource: "employees", action: "read" }],
   },
   {
+    // Training passes earn the Open Badge "Training passed" (owner, 15 Dec 2026). Recording needs
+    // employees:update, which the route checks on its own; this card only needs the read.
+    href: "/admin/training-passes",
+    icon: Award,
+    label: "Training Passes",
+    description: "Record who passed a training; each earns a signed badge anyone can check.",
+    permissions: [{ resource: "employees", action: "read" }],
+  },
+  {
     href: "/medical-insurance",
     icon: HeartPulse,
     label: "Medical Insurance",
@@ -4985,15 +5034,26 @@ export const crmPageItems: readonly AdminToolsPageItem[] = [
     roles: ["Super Admin", "SFE Manager"],
   },
   {
-    // The Customer potential board (owner, 13 Dec 2026): each validated PM customer's prescriptions a month per product
-    // and the pharmacies linked to him, then every pharmacy with its customers' potentials added up, and the same as Excel.
+    // The Customer potential dashboard (owner, 13 and 17 Dec 2026): a summary by line, district and rep, the list of every
+    // customer behind it, and the same as Excel. The CEO was added on 17 Dec 2026 ("everydm and above").
     // `canReadPotentialBoard` is the enforcing gate inside the page and the export; this card only draws the link.
     href: "/admin/phoenix-crm/customer-potential",
     icon: Pill,
     label: "Customer Potential",
-    description: "Each PM customer's prescriptions a month per product and the pharmacies linked to each customer, then every pharmacy with its customers added up. Download it as Excel. Read only.",
+    description: "How far each rep has come with the PM customers: pharmacies linked, potential filled and prescriptions a month, by line, district and rep, then every customer behind the figures. Download it as Excel. Read only.",
     permissions: [{ resource: "phoenix_crm", action: "read" }],
-    roles: ["Super Admin", "SFE Manager"],
+    roles: ["Super Admin", "CEO", "SFE Manager"],
+  },
+  {
+    // Potential vs sales (owner, 17 Dec 2026): each customer's prescriptions a month as a target in boxes, month by month from
+    // July 2026, the pharmacies that bought and the ones that did not, and his share of the rep's sales.
+    // `canReadPotentialSales` is the enforcing gate inside the page; this card only draws the link.
+    href: "/admin/phoenix-crm/potential-sales",
+    icon: TrendingUp,
+    label: "Potential vs Sales",
+    description: "Each customer's prescriptions a month as a target in boxes against what the linked pharmacies bought in the published closing, month by month from July 2026, with the pharmacies that bought and the ones that did not, and the customer's share of the rep's sales.",
+    permissions: [{ resource: "phoenix_crm", action: "read" }],
+    roles: ["Super Admin", "CEO", "SFE Manager"],
   },
   {
     // Captures Phoenix CRM turned away on their LOCATION, and whether the rep got through afterwards
@@ -5511,6 +5571,7 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
         hrefs: [
           "/employees",
           "/employees/record-gaps",
+          "/admin/training-passes",
           "/medical-insurance",
           "/contracts",
           "/resignations",
@@ -5705,6 +5766,7 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
           "/sales/mapping-database",
           "/sales/database-mapping",
           "/sales/territory-management",
+          "/sales/egypt-live",
           "/sales/distributor-profiles",
         ],
       },
@@ -5786,6 +5848,8 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
           "/admin/phoenix-crm/far-visit-week",
           // Each PM customer's potential and his pharmacies: a board, not data quality.
           "/admin/phoenix-crm/customer-potential",
+          // Each customer's potential against his pharmacies' sales: a board, not data quality.
+          "/admin/phoenix-crm/potential-sales",
           // What the reps ask their managers for, and the answers: a board, not data quality.
           "/admin/phoenix-crm/double-visit-requests",
           // Where the validated customers are: a board, not data quality.

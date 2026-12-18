@@ -10,7 +10,8 @@ no `~/.claude/CLAUDE.md`, no auto-memory. Both are mirrored into the repo so it 
 
 - `.claude/cloud-context/memory-mirror/` — the laptop's memory index and every note
 - `.claude/cloud-context/global-standing-rules.md` — the owner's standing rules
-- `.claude/cloud-context/laptop-hooks/` — the handful of `~/.claude/hooks/*.mjs` a repo test pins
+- `.claude/cloud-context/laptop-hooks/` — the handful of `~/.claude/hooks/*.mjs` a repo test pins, and
+  `session-recall.mjs`, the one a cloud session runs (below)
 
 A cloud session reads the mirror **as of the commit it clones**, so the mirror is only ever as fresh as
 its last *merged* refresh. Until 23 October 2026 refreshing it was something a person had to remember:
@@ -74,8 +75,8 @@ push: an unmerged refresh PR leaves `main`'s mirror exactly as stale as it was.
 
 ## The four things it refuses
 
-- **A second refresh PR while one is open.** It pushes onto the open one instead. The owner is never
-  handed two of the same PR, and a `.claude`-only PR is never put to him at all (AGENTS.md §6) — the
+- **A second refresh PR while one is open.** It rebuilds the open one on today's `main` instead (next
+  section). The owner is never handed two of the same PR, and a `.claude`-only PR is never put to him at all (AGENTS.md §6) — the
   refresh PR lands by being rolled up with real work, or on his own word.
 - **An unhealthy module-memory tree.** `node scripts/module-memory/build.mjs --check` must print
   `module memory: healthy` before anything is pushed. A PR that cannot go green would also block every
@@ -85,7 +86,21 @@ push: an unmerged refresh PR leaves `main`'s mirror exactly as stale as it was.
   a public branch. The staged text is scanned for six shapes — an OpenAI-style key, a JWT, a GitHub
   token, a Supabase access token, a private-key block, an AWS key id — and deliberately not for prose
   like "service-role", which eleven mirrored notes legitimately discuss.
-- **A night that moved nothing.** Nothing is committed, nothing is pushed, no PR is touched.
+- **A night that moved nothing.** Nothing is committed and nothing is pushed. A refresh PR still open then
+  has nothing left to bring, because `main` got it from another PR, and the run closes it.
+
+## 🔴 Why an open PR is rebuilt, never added to (16 December 2026)
+
+The owner: "the memory is lost, it forgets a lot". Of the twenty or so refresh PRs opened since 4 November,
+five merged. The rest were closed by hand, because the job stacked each night's commit on its old branch and
+never took `main` in. C20 above makes every push that touches `.claude/` carry the mirror too, so some other
+PR nearly always reached `main` first with the same files: the refresh PR conflicted, a conflicting PR gets
+no checks at all, and it could never merge. The memory fold had the same jam (`docs/module-memory.md`).
+
+What both jobs commit is generated, so two copies are never merged. `scripts/lib/generated-pr.mjs` builds the
+commit again on today's `main` and records the old branch head as its second parent: the files are tonight's,
+the push is a plain fast-forward, and the PR merges. A branch that carries a commit somebody made by hand is
+never rebuilt over. `tests/cloud-mirror-refresh.test.ts` replays the jam in a real repository.
 
 ## 🔴 The commit carries three paths, always
 
@@ -109,7 +124,8 @@ were **withheld** from production. The cure was one commit filing the four slugs
 | What you see | What it means |
 | --- | --- |
 | `NOCHANGE` in the log | the mirror already matched the laptop — the normal quiet night |
-| `pushed onto #N` | a refresh PR was already open; this night's drift went onto it |
+| `pushed onto #N` | a refresh PR was already open; it was rebuilt on today's `main` with this night's drift |
+| `closed #N — main already holds all of it` | another PR carried the mirror first, so the open one had nothing left |
 | `REFUSED — module memory is not healthy` | fix the orphan or stale block by hand, then rerun the job |
 | `REFUSED — the refresh carries …` | a memory note quotes key material: redact it on the laptop, then rerun |
 | `WAITING — origin/main has no …` | the PR carrying the job has not merged yet (the task is installed the day the job is written, because a cadence in a doc is not an installed job). After the merge, the same line means the script was renamed or removed |
@@ -125,3 +141,55 @@ node scripts/cloud-mirror/refresh.mjs
 The SessionStart banner remains the independent reading — it measures the mirror against live memory and
 owes nothing to this job, so a banner that still says the mirror is stale after a night means the
 refresh PR has not **merged** yet, which is the one part no automation here will do.
+
+## The hook a cloud session runs from the mirror (16 December 2026)
+
+The owner, 16 Dec 2026: asked something in the middle of a session, Claude answers as if it were its first
+time on the project. Measured on the laptop that night: 385 compactions in four days, each turning about
+300,000 tokens into a summary of about 9,000 characters; the module and trap hooks counted a rule as
+"already read" after the compaction had dropped it; and 8 of 84 Egyptian-Arabic messages reached a module
+against 355 of 988 English ones.
+
+`~/.claude/hooks/session-recall.mjs` answers all three on the laptop. A cloud session has no
+`~/.claude`, so `.claude/hooks/session-recall-cloud.mjs` runs the mirrored copy there, and does nothing
+on the laptop:
+
+- **after a compaction** it clears the "already read" marks and saves the session's story: every message
+  the owner typed and what was answered; his next message brings it back with the transcript's path;
+- **with any message** it names the modules, rules and notes it is about, Arabic included
+  (`lib/recall-glossary.mjs`), read from this repo's `.claude/rules/` and `memory-mirror/`.
+
+**It must not bring up rules that are off the subject.** Two shared words used to be enough. On 427 lines
+from his real messages, marked by hand without seeing which version had produced them, 310 of the 431
+lines shown were off the subject; the version here shows 29 of those. Three things decide: how much of
+the message an entry shares, whether a shared word is in the entry's own name, and whether that word
+belongs to one module ("receipt") or is everywhere ("card"). A merge or a worktree clean-up asks nothing.
+
+Change the engine on the laptop, never the copy here: the next mirror refresh carries it over. Off:
+`PHX_RECALL_OFF=1`. What a message would bring up: `node ~/.claude/hooks/session-recall.mjs --explain
+"<message>"`. Pinned by `tests/session-recall-cloud.test.ts`.
+
+### Observed in a real cloud session (16 December 2026)
+
+Until then it had passed only on the laptop and in its test. A cloud session on `main` at `0a8d4064`
+(#1222) measured it end to end, with `CLAUDE_CODE_REMOTE=true` and Claude Code 2.1.348:
+
+- **First message:** the context held `WHAT YOUR MEMORY ALREADY HOLDS ABOUT THIS MESSAGE`, and
+  `~/.claude/state/recall/<session id>.json` was written (`"n":1`, empty story: nothing compacted yet).
+  `CLAUDE_PROJECT_DIR` is empty in the session's own shell; the hook still resolves, because the
+  harness sets it for the hook.
+- **Engine self-check:** `--selftest` ended `0 failed`.
+- **A real compaction**, in a second `claude -p` session in the same container: two messages (a code word,
+  then a file read), then `/compact`. The transcript got a `compact_boundary` (`"trigger":"manual"`), and
+  the state turned `"pending":true` with a story naming both messages. Asked afterwards for the code word
+  and the next request, it answered both correctly.
+- **Where the story travels:** it is in the transcript as the SessionStart `compact` hook's
+  `additionalContext`, right after the boundary and before the next question. The next message's own
+  hook adds only `MID-SESSION: this is message 3 … Grep <transcript> before you say you do not know` and
+  marks the story delivered, because the engine hands it over once ("handed over once: the transcript
+  shows it arrived"). That is by design: do not move the story onto the next message.
+- **Egyptian Arabic** ("المرتبات بتاعت نوفمبر اتقفلت ولا لسه، وخصم الاجازات اتحسب؟") brought up the
+  `payroll` and `time-off` modules, `leave-balance`, `payroll-disputes` and `payroll` rules, and four payroll
+  notes; every path it named exists in the clone.
+- **Harmless warning:** a nested `claude -p` says `Ignoring 152 permissions.allow entries … workspace has not
+  been trusted`. That drops permissions only; the hooks still run.

@@ -1,8 +1,10 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { fenceCandidateIds } from "@/lib/recruitment/workspace/fence";
 
 import { recruitmentApiError, requireRecruitmentAccess } from "@/app/api/recruitment/_lib/http";
 import { CV_LOOKUP_MIN_LENGTH, recordCvLookupSearch, searchCvLookup } from "@/lib/recruitment/cv-lookup";
+import { refreshCvMeaningVectorsSoon } from "@/lib/recruitment/cv-meaning-refresh";
+import { CvMeaningSearchUnavailable, searchCvsByMeaning } from "@/lib/recruitment/cv-meaning-search";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,12 +41,27 @@ export async function GET(request: Request) {
       return NextResponse.json({ hits: [], query: query.trim(), success: true, truncated: false });
     }
 
-    const found = await searchCvLookup(access, query);
+    // `mode=meaning` asks the meaning search (cv-meaning-search.ts): Claude's widened words and the CV meaning
+    // vectors, merged — the same gate, the same fence, the same audit row, marked as a meaning search. After it
+    // answers, CVs whose text changed are read for meaning in the background, so a CV added today is found by
+    // meaning from the next search on.
+    const mode = new URL(request.url).searchParams.get("mode") === "meaning" ? "meaning" : "words";
+    if (mode === "meaning") after(() => refreshCvMeaningVectorsSoon());
+    let found;
+    try {
+      found = mode === "meaning" ? await searchCvsByMeaning(access, query) : await searchCvLookup(access, query);
+    } catch (error) {
+      if (error instanceof CvMeaningSearchUnavailable) {
+        return NextResponse.json({ message: error.message, success: false }, { status: 503 });
+      }
+      throw error;
+    }
     // The Talent Acquisition fence (owner, 2026-10-20): an HR applicant is never a hit for her, nor counted.
     const visible = await fenceCandidateIds(access, found.hits.map((hit) => hit.candidateId));
     const result = { ...found, hits: found.hits.filter((hit) => visible.has(hit.candidateId)) };
     await recordCvLookupSearch({
       access,
+      mode,
       query: result.query,
       resultCount: result.hits.length,
       truncated: result.truncated,

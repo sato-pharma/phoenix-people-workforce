@@ -4644,7 +4644,7 @@ function runDashboardTests() {
   assert.match(fleetComponent, /tabletSetupReadiness\(/, "the fleet rows derive their setup chips from the pure readiness helper");
   assert.match(fleetComponent, /fleetLauncherTarget\(/, "and measure launcher currency against the fleet's newest, computed once for all rows");
   const map = stripComments(source("src/components/devices/tablet-fleet-map.tsx"));
-  assert.match(map, /NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY/, "the map reuses the shared browser key");
+  assert.match(map, /loadOpenMap\(\)/, "the map draws through the one free map engine (MapLibre over OpenFreeMap, 14 Dec 2026), with no key");
   assert.match(map, /border border-slate-200/, "and wears the devices look — a slate border, square, not the field map's rounded card");
 }
 

@@ -15,7 +15,7 @@
 // Through the one AI door, under the same daily ceiling as the label step. No key, a spent day, a refusal
 // or an empty answer: no draft, and the owner simply types his own.
 
-import { createOpenAiResponseText, hasAiApiKey, type CreateResponseTextParams } from "@/lib/ai/openai-client";
+import { createOpenAiResponseText, hasAiApiKey, OPENAI_FAST_MODEL, type CreateResponseTextParams } from "@/lib/ai/openai-client";
 import { logError } from "@/lib/observability/log";
 import { recordSupportAiUse } from "@/lib/support-bot/cost";
 import { supportLoggable } from "@/lib/support-bot/loggable";
@@ -23,7 +23,6 @@ import { SUPPORT_OWNER_REPLY_MAX, type SupportBotLanguage } from "@/lib/support-
 import { consumeSupportAiRead } from "@/lib/support-bot/understanding";
 
 const SUPPORT_CLAUDE_MODEL = "claude-haiku-5-5";
-const SUPPORT_OPENAI_MODEL = "gpt-5.4-nano";
 const SUPPORT_DRAFT_TIMEOUT_MS = 20_000;
 /** A draft is a short message, not a letter. */
 export const SUPPORT_DRAFT_MAX_CHARS = 700;
@@ -94,7 +93,7 @@ export function supportDraftRequest(input: SupportDraftInput): CreateResponseTex
     instructions: SUPPORT_DRAFT_INSTRUCTIONS,
     maxOutputTokens: SUPPORT_DRAFT_MAX_OUTPUT_TOKENS,
     maxRetries: 1,
-    model: SUPPORT_OPENAI_MODEL,
+    model: OPENAI_FAST_MODEL,
     preferProvider: "anthropic",
     purpose: "support-bot-draft",
     reasoning: { effort: "low" },

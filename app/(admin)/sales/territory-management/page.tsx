@@ -3,8 +3,8 @@ import { redirect } from "next/navigation";
 import { TerritoryMapWorkspace } from "@/components/territory-management/territory-map-workspace";
 import { systemDeployment } from "@/config/system-settings";
 import { assertPermission, resolveNavigationMode } from "@/lib/auth/permissions";
-import { resolveAuthenticatedPageAccess } from "@/lib/auth/page-access";
 import { getBrowserKey } from "@/lib/google-maps/server";
+import { resolveAuthenticatedPageAccess } from "@/lib/auth/page-access";
 import {
   isPortalTerritoryManagementRole,
   loadTerritoryFilters,
@@ -44,7 +44,8 @@ export default async function TerritoryManagementPage() {
 
   return (
     <TerritoryMapWorkspace
-      browserKey={getBrowserKey() ?? null}
+      // Google Maps on this screen (owner, 17 Dec 2026). Read here, on the server; the free map stands in without it.
+      browserKey={getBrowserKey() || null}
       // Both privileged acts in this module carry the same bar. Publishing a passwordless public
       // link is at least as privileged as moving a pin, and the server enforces it again — this
       // only decides whether the affordance is drawn.
@@ -52,6 +53,9 @@ export default async function TerritoryManagementPage() {
       canPublishPreview={access.role === "Super Admin"}
       // The same bar as the Database Mapping page a finding links to; anyone else would only be bounced.
       canReviewBricks={access.role === "Super Admin" || access.scope === "system"}
+      // The hexagon view is the admin screen's alone (owner, 15 Dec 2026: "Admin only"). Every portal-shell
+      // role was redirected above, and its route refuses one regardless; the portal twin never passes this.
+      canSeeHexagons
       // `admin` is the default, but it is passed explicitly because it is load-bearing: this route
       // renders the workspace BARE, with no shell around it, so the workspace's own header is the
       // only title on the screen and must keep rendering here.

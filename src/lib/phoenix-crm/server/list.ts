@@ -112,6 +112,8 @@ import {
   type PhoenixCrmViewer,
 } from "@/lib/phoenix-crm/server/access";
 import { blindTerritoryList } from "@/lib/phoenix-crm/server/blind-payloads";
+import { loadListPotentialStages } from "@/lib/phoenix-crm/server/customer-potential";
+import type { PotentialStage } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
 import { callPhoenixCrm, chunk, numberOrNull, phoenixCrmRefusal, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { filePharmacyDetails, loadPharmaciesOnFile, pharmacyDetailsSent } from "@/lib/phoenix-crm/server/pharmacy-details";
@@ -409,6 +411,14 @@ export type ListCustomer = {
   origin: "reference" | "new";
   referenceContactCrmId: number | null;
   /**
+   * 🔴 THE ID THE REPS LIST CARRIES FOR HIM — `coalesce(reference_contact_crm_id, own_contact_crm_id)`
+   * (17 Dec 2026). A doctor the rep added himself has no reference id, only his own, and the brick view
+   * matched on the reference id alone, so every one of them (5,183 on 97 seats) read "Not on the CRM
+   * list yet" while sitting validated on the list. `referenceContactCrmId` keeps its meaning (carried
+   * over from iReports360); this one is only for finding the customer behind a Reps List row.
+   */
+  contactCrmId?: number | null;
+  /**
    * 🔴 A CLINIC DOCTOR HE ADDED WITH ONE OR TWO NAMES (owner, 2026-11-07, pm-name-rules.ts): never
    * planned and never visited until he writes the first, middle and last name in Change the details.
    */
@@ -426,6 +436,12 @@ export type ListCustomer = {
    * frequency, target and KPI reads the A/B/C grade.
    */
   potentialGrade: PotentialGrade | null;
+  /**
+   * How far the rep has come with this doctor's Customer potential (owner, 17 Dec 2026, "Potential not filled"):
+   * the dashboard's own stage, read by `loadListPotentialStages`. Null or absent when the potential does not apply
+   * (not a validated PM doctor), or when it could not be read — the List then offers no potential filter at all.
+   */
+  potentialStage?: PotentialStage | null;
   /** Set once validated AND on the list; an outside customer keeps it empty until he is admitted. */
   validatedAt: string | null;
   validatedByName: string | null;
@@ -856,7 +872,7 @@ const PLACE_COLUMNS =
   "id, customer_id, label, address, brick_id, brick_name, brick_distance_km, brick_lookup, area_code, area_name, region_code, region_name, zone, lat, lon, accuracy_meters, timings, photo_path, captured_at, device_skew_minutes, " +
   "pin_lat, pin_lon, pin_accuracy_meters, photo_lat, photo_lon, photo_accuracy_meters, point_source, moved_at, move_reason, shared_place_id, session, signboard_retake:signboard_check->retake";
 const CUSTOMER_COLUMNS =
-  "id, list_type, name, customer_type, speciality, grade, potential_grade, origin, reference_contact_crm_id, status, validated_at, validated_by_hr_id, dropped_reason, dropped_note, status_changed_at, reopened_at, primary_pharmacy_name, phone, intake_where, intake_note, intake_timings, full_name_held, " +
+  "id, list_type, name, customer_type, speciality, grade, potential_grade, origin, reference_contact_crm_id, own_contact_crm_id, status, validated_at, validated_by_hr_id, dropped_reason, dropped_note, status_changed_at, reopened_at, primary_pharmacy_name, phone, intake_where, intake_note, intake_timings, full_name_held, " +
   // A pinned pharmacy's own location (2026-10-09). Every one is nullable and null on every doctor.
   "pharmacy_pin_lat, pharmacy_pin_lon, pharmacy_pin_accuracy_meters, pharmacy_pin_captured_at, pharmacy_pin_captured_by_hr_id, pharmacy_pin_address, " +
   "pharmacy_pin_governorate, pharmacy_pin_area_code, pharmacy_pin_area_name, pharmacy_pin_brick_id, pharmacy_pin_brick_name, pharmacy_pin_brick_distance_km, pharmacy_pin_brick_lookup";
@@ -1831,6 +1847,19 @@ export async function loadTerritoryList(viewer: PhoenixCrmViewer, seatId: unknow
     // customer groups under his known brick rather than an amber "not yet mapped" heading. It needs the
     // reference alone, so it starts the moment the reference lands.
     referenceRead.then((reference) => loadBrickNames(reference.map((row) => row.brick_id).filter((brickId): brickId is string => Boolean(brickId)))),
+    // 🔴 WHICH DOCTORS STILL NEED A POTENTIAL (owner, 17 Dec 2026, "Potential not filled"): the dashboard's own stage,
+    // for the validated PM doctors only. A failure leaves the List whole and the potential filter away — never a
+    // list in which every doctor reads "not filled".
+    customersRead.then(({ customers }) =>
+      loadListPotentialStages(
+        seat.seatId,
+        isTest,
+        customers.filter((row) => row.list_type === "PM" && row.status === "active").map((row) => String(row.id)),
+      ).catch((error: unknown) => {
+        logError("Phoenix CRM list: the customer potential stages could not be read", { error, labels: { event: "phoenix_crm_list_potential_failed" }, context: { seatId: seat.seatId } });
+        return new Map<string, PotentialStage>();
+      }),
+    ),
   ]);
   // Handled at once: if the mint fails, `await ensured` below throws its error and the wave is dropped.
   wave.catch(() => undefined);
@@ -1847,6 +1876,7 @@ export async function loadTerritoryList(viewer: PhoenixCrmViewer, seatId: unknow
     buildingNotes,
     names,
     referenceBrickMeta,
+    potentialStages,
   ] = await wave;
   // A comment on a building sits on the card of every customer seated there, beside his own.
   for (const [customerId, notes] of buildingNotes.byCustomer) repNotes.set(customerId, [...(repNotes.get(customerId) ?? []), ...notes]);
@@ -1909,6 +1939,7 @@ export async function loadTerritoryList(viewer: PhoenixCrmViewer, seatId: unknow
       grade,
       origin,
       referenceContactCrmId: contactCrmId,
+      contactCrmId: contactCrmId ?? numberOrNull(row.own_contact_crm_id),
       needsFullName: doctorNeedsFullName({
         listType: row.list_type,
         origin: row.origin,
@@ -1919,6 +1950,7 @@ export async function loadTerritoryList(viewer: PhoenixCrmViewer, seatId: unknow
       status,
       section: listSectionOf({ status, origin, validatedAt, listType: row.list_type }),
       potentialGrade: parsePotentialGrade(row.potential_grade),
+      potentialStage: potentialStages.get(customerId) ?? null,
       validatedAt,
       validatedByName: validatedBy ? nameOf(names, validatedBy) : null,
       reference: referenceRow
@@ -3072,6 +3104,8 @@ export async function renameCustomer(
       },
     });
   }
+  // The name is what makes a twin, so a completed one is looked at again (line-twins.ts).
+  await afterResponse("phoenix-crm: share a renamed customer across the lines", () => shareAcrossLinesQuietly(customerId));
   return {
     customerId: String(result.customer_id),
     customerName: String(result.customer_name),
@@ -3801,6 +3835,7 @@ export async function sfeBringBack(viewer: PhoenixCrmViewer, raw: unknown): Prom
   await callPhoenixCrm<Row>("phoenix_crm_decide_request", {
     p: { request_id: requestId, actor_hr_id: viewer.hrId, is_test: isTest, decision: "approve", note, stage: "sfe" },
   });
+  await afterResponse("phoenix-crm: share a customer brought back across the lines", () => shareAcrossLinesQuietly(customerId));
   return { requestId, customerId };
 }
 
@@ -3916,6 +3951,8 @@ export async function moveCustomerToSeat(
   // The seat he left can mint him back as pending on its next read; the planners must not skip that
   // mint on a stamp taken before the move (2026-10-23, every page change under 1 second).
   forgetReferenceMints([seat.seatId, toSeatId]);
+  // He may have twins in the area he moved to (line-twins.ts).
+  await afterResponse("phoenix-crm: share a moved customer across the lines", () => shareAcrossLinesQuietly(String(result.customer_id)));
   return {
     customerId: String(result.customer_id),
     customerName: String(result.customer_name),
@@ -3931,6 +3968,15 @@ export async function withdrawListRequest(viewer: PhoenixCrmViewer, raw: unknown
   const result = await callPhoenixCrm<Row>("phoenix_crm_withdraw_request", {
     p: { seat_id: seat.seatId, actor_hr_id: viewer.hrId, is_test: isTest, request_id: String(body.requestId).toLowerCase() },
   });
+  // A drop that waited kept him out of the line sharing; withdrawn, he is offered again (line-twins.ts). The
+  // function answers with no customer, so he is read from the request.
+  if (result.kind === "drop") {
+    await afterResponse("phoenix-crm: share after a withdrawn drop", async () => {
+      const { data, error } = await getSupabaseAdmin().from("phoenix_crm_list_requests").select("customer_id").eq("id", String(result.request_id)).maybeSingle();
+      throwIfError(error);
+      await shareAcrossLinesQuietly(text((data as Row | null)?.customer_id));
+    });
+  }
   return { requestId: String(result.request_id) };
 }
 
@@ -4147,6 +4193,12 @@ export async function decideListRequest(
     },
   });
   const final = result.final !== false;
+  // 🔴 AN ADD APPROVED HERE IS A VALIDATION (17 Dec 2026; line-twins.ts): `phoenix_crm_decide_request` sets
+  // `validated_at` itself, and this was the one validating door that never told the other two lines. Seven
+  // doctors were missed. A bring-back, and a refused drop, leave a customer waiting who may have a twin.
+  if (final && kind !== "grade") {
+    await afterResponse("phoenix-crm: share a decided list request across the lines", () => shareAcrossLinesQuietly(text(result.customer_id)));
+  }
   const status = !final ? "pending" : result.status === "approved" ? "approved" : "refused";
   const requesterHrId = text(result.requested_by_hr_id);
   // The rep hears the ANSWER: a refusal at either step, or the final approval. The district manager's

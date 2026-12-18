@@ -291,6 +291,7 @@ export function kpiFiguresOf(row: KpiRepRow): EffKpiFigures {
           pmAttainmentPct: row.pmAttainmentPct,
           hasCallRate: row.hasCallRate,
           noGpsFeed: row.noGpsFeed,
+          amNotAsked: row.amNotAsked,
           justStarted: false,
         }).overallPct,
     justStarted: Boolean(row.justStarted),

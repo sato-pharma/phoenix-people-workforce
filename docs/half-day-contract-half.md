@@ -91,7 +91,20 @@ what the engine would raise — not a bill. The deductions screen is where a hal
 
 ## Still open
 
-The owner said there are **other** part-time people and that he will name them. Until he does,
-`work_half` reads `full_day` for everyone except Ahmed Farag, which is exactly today's behaviour for
-all of them. There is no edit screen for `work_half`: `contract_type` arrives through the employee
-import and this column is set from his word.
+The owner said there are **other** part-time people and that he will name them. The second was named
+on 17 December 2026: *"MOHAMED GAMAL GIZA CNS REP IS PART TIMER LIKE AHMED FARAG PART TIME PM ONLY"*.
+Mohamed Gamal (CN-0017, hired 1 December 2026) was set to `part time` and `pm_only` the same day; no
+deduction had been raised against him. `work_half` reads `full_day` for everyone else. How it is run:
+`docs/owner-operations-recipes.md`, "Make an employee part time, one half of the day". There is no edit screen for `work_half`: `contract_type` arrives through the employee
+import, and on his word the owner job `part-time` (`scripts/owner-ops.ts`, 17 December 2026) writes the two together.
+
+## The morning visit KPI reads it too (owner, 17 December 2026)
+
+*"leave Ahmed Farag and Mohamed Gamal out of the morning visit KPI"*. Neither had ever logged a morning
+visit, and both read 0% against 2 a day. Every board that holds a rep to that target now reads the same
+column and prints "Not asked" for a `pm_only` contract. The rule: `.claude/rules/crm-kpis.md`; the read:
+`src/lib/crm/pm-only-reps.ts`.
+
+Phoenix Ranks was put to the owner apart, because leaving a measure out there moves other reps' places. His
+answer the same day: *"Yes, leave them out"*. The AM call rate is not scored and the other measures are
+averaged, from the next nightly rebuild. The rule: `.claude/rules/rep-ranks.md`.

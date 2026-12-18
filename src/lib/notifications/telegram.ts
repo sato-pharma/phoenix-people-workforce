@@ -1,5 +1,7 @@
 import crypto from "crypto";
 
+import { oneTapButtonRow, type InlineButton, type OneTapSendTarget } from "@/lib/notifications/telegram-one-tap/token";
+
 export type TelegramSendInput = {
   actionUrl?: string | null;
   buttons?: Array<{ label: string; url: string }> | null;
@@ -9,6 +11,12 @@ export type TelegramSendInput = {
   /** Keep the message's paragraph breaks instead of running it into one block. */
   keepParagraphs?: boolean;
   message: string;
+  /**
+   * Telegram one-tap approvals (14 Dec 2026): the request this recipient decides. Adds an Approve /
+   * Reject row signed for him above the link buttons. Only the DECIDER's copy carries it — never a
+   * generic or payroll notice (the engine drops it there).
+   */
+  oneTap?: OneTapSendTarget | null;
   title: string;
 };
 
@@ -36,7 +44,7 @@ export type TelegramWebhookStatus = {
   urlMatchesExpected: boolean | null;
 };
 
-function telegramBotToken() {
+export function telegramBotToken() {
   return process.env.TELEGRAM_BOT_TOKEN?.trim() || null;
 }
 
@@ -423,8 +431,9 @@ export async function provisionTelegramBot(input?: { dropPendingUpdates?: boolea
   steps.push({ detail: expectedUrl, ok: true, step: "Resolve webhook URL" });
 
   const setWebhook = await callTelegram("setWebhook", {
-    // Match the webhook handler, which reads message + edited_message.
-    allowed_updates: ["message", "edited_message"],
+    // Match the webhook handler: message + edited_message for connect links and reason replies,
+    // callback_query for the one-tap Approve / Reject buttons.
+    allowed_updates: TELEGRAM_ALLOWED_UPDATES,
     drop_pending_updates: input?.dropPendingUpdates ?? true,
     max_connections: 40,
     // Empty string explicitly CLEARS a previously-set secret on Telegram's side when
@@ -477,11 +486,16 @@ export async function sendTelegramNotification(input: TelegramSendInput): Promis
 
   const actionButtons = buildTelegramButtons(input);
   if (actionButtons.error) return { reason: actionButtons.error, skipped: true };
-  const replyMarkup = actionButtons.buttons && actionButtons.buttons.length > 0
-    ? {
-        inline_keyboard: actionButtons.buttons.map((button) => [button]),
-      }
-    : undefined;
+  const oneTapRow = input.oneTap ? oneTapButtonRow(input.oneTap, telegramOneTapSecret(), new Date()) : null;
+  if (oneTapRow) {
+    void ensureTelegramCallbackUpdates();
+    void ensureTelegramMiniAppMenuButton();
+  }
+  const keyboard: InlineButton[][] = [
+    ...(oneTapRow ? [oneTapRow] : []),
+    ...(actionButtons.buttons ?? []).map((button) => [button]),
+  ];
+  const replyMarkup = keyboard.length > 0 ? { inline_keyboard: keyboard } : undefined;
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), telegramTimeoutMs());
@@ -528,4 +542,141 @@ export async function sendTelegramNotification(input: TelegramSendInput): Promis
   }
 
   return { providerMessageId: String(payload?.result?.message_id ?? ""), skipped: false };
+}
+
+// ── Telegram one-tap approvals (14 Dec 2026) ─────────────────────────────────────────────────────
+
+/** Every update the webhook handles. The one-tap buttons arrive as callback_query. */
+export const TELEGRAM_ALLOWED_UPDATES = ["message", "edited_message", "callback_query"];
+
+/** The key the one-tap buttons are signed with: the app's own signing secret. Null = no buttons. */
+export function telegramOneTapSecret(): string | null {
+  const secret = process.env.PHOENIX_AUTH_SECRET?.trim();
+  return secret && secret.length >= 16 ? secret : null;
+}
+
+let callbackUpdatesCheck: { at: number; done: Promise<boolean> } | null = null;
+const CALLBACK_CHECK_RETRY_MS = 10 * 60 * 1000;
+
+/**
+ * Makes sure Telegram sends this server the button presses. The webhook was registered before the
+ * buttons existed, with message + edited_message only, so a press would never arrive. Checked once per
+ * process (again after 10 minutes if the check failed), and fixed ONLY when the registered webhook is
+ * THIS server's own address — a server never moves or re-keys a webhook that belongs to another one.
+ */
+export function ensureTelegramCallbackUpdates(): Promise<boolean> {
+  const now = Date.now();
+  if (callbackUpdatesCheck && (now - callbackUpdatesCheck.at < CALLBACK_CHECK_RETRY_MS)) return callbackUpdatesCheck.done;
+  const done = (async () => {
+    const info = await callTelegram<{ allowed_updates?: string[]; url?: string }>("getWebhookInfo");
+    if (!info.ok) return false;
+    const expectedUrl = expectedTelegramWebhookUrl();
+    const configuredUrl = String(info.result?.url ?? "").trim();
+    if (!expectedUrl || configuredUrl !== expectedUrl) return false;
+    const allowed = info.result?.allowed_updates ?? [];
+    // An empty list is Telegram's default: every ordinary update, callback_query included.
+    if (allowed.length === 0 || allowed.includes("callback_query")) return true;
+    const set = await callTelegram("setWebhook", {
+      allowed_updates: TELEGRAM_ALLOWED_UPDATES,
+      drop_pending_updates: false,
+      max_connections: 40,
+      secret_token: telegramWebhookSecretToken() ?? "",
+      url: expectedUrl,
+    });
+    return set.ok;
+  })().catch(() => false);
+  callbackUpdatesCheck = { at: now, done };
+  void done.then((ok) => {
+    if (ok && callbackUpdatesCheck) callbackUpdatesCheck.at = Number.POSITIVE_INFINITY;
+  });
+  return done;
+}
+
+/** The Phoenix path the bot's menu button opens: the Approvals Mini App (telegram-mini-app/). */
+export const TELEGRAM_MINI_APP_PATH = "/telegram-app";
+/** The menu button's words in the chat. */
+export const TELEGRAM_MINI_APP_BUTTON_TEXT = "Approvals";
+
+let miniAppMenuCheck: { at: number; done: Promise<boolean> } | null = null;
+
+/**
+ * Puts the Approvals Mini App on the bot's menu button (15 Dec 2026), the same way the callback check
+ * above repairs the webhook: once per process (again after 10 minutes if it failed), and ONLY on the
+ * server whose own address the webhook is registered to — staging and a laptop never move the button
+ * of the production bot. Leaves a button that already opens this address alone.
+ */
+export function ensureTelegramMiniAppMenuButton(): Promise<boolean> {
+  const now = Date.now();
+  if (miniAppMenuCheck && (now - miniAppMenuCheck.at < CALLBACK_CHECK_RETRY_MS)) return miniAppMenuCheck.done;
+  const done = (async () => {
+    const info = await callTelegram<{ url?: string }>("getWebhookInfo");
+    if (!info.ok) return false;
+    const expectedUrl = expectedTelegramWebhookUrl();
+    if (!expectedUrl || String(info.result?.url ?? "").trim() !== expectedUrl) return false;
+    const appUrl = phoenixActionUrl(TELEGRAM_MINI_APP_PATH);
+    if (!appUrl || !appUrl.startsWith("https://")) return false;
+    const current = await callTelegram<{ type?: string; web_app?: { url?: string } }>("getChatMenuButton", {});
+    if (current.ok && current.result?.type === "web_app" && current.result.web_app?.url === appUrl) return true;
+    const set = await callTelegram("setChatMenuButton", {
+      menu_button: { text: TELEGRAM_MINI_APP_BUTTON_TEXT, type: "web_app", web_app: { url: appUrl } },
+    });
+    return set.ok;
+  })().catch(() => false);
+  miniAppMenuCheck = { at: now, done };
+  void done.then((ok) => {
+    if (ok && miniAppMenuCheck) miniAppMenuCheck.at = Number.POSITIVE_INFINITY;
+  });
+  return done;
+}
+
+/** Answers a button press (the little toast, or an alert the person must close). Never throws. */
+export async function answerTelegramCallback(callbackQueryId: string, text: string, showAlert = false): Promise<void> {
+  await callTelegram("answerCallbackQuery", {
+    callback_query_id: callbackQueryId,
+    show_alert: showAlert,
+    text: text.slice(0, 200),
+  }).catch(() => undefined);
+}
+
+/** Replaces a sent message's buttons. Never throws: the decision is already made when this runs. */
+export async function editTelegramButtons(chatId: string, messageId: number, rows: InlineButton[][]): Promise<void> {
+  await callTelegram("editMessageReplyMarkup", {
+    chat_id: chatId,
+    message_id: messageId,
+    reply_markup: { inline_keyboard: rows },
+  }).catch(() => undefined);
+}
+
+/**
+ * Asks for the reason in a reply. `linkText` is shown as a link (to the request's page) whose address
+ * carries the signed reason token, so the reply brings it back with no state kept on this side.
+ */
+export async function sendTelegramReasonPrompt(input: {
+  chatId: string;
+  replyToMessageId: number | null;
+  text: string;
+  linkText: string;
+  linkUrl: string;
+}): Promise<boolean> {
+  const offset = input.text.indexOf(input.linkText);
+  if (offset < 0) return false;
+  const result = await callTelegram("sendMessage", {
+    chat_id: input.chatId,
+    disable_web_page_preview: true,
+    entities: [{ length: input.linkText.length, offset, type: "text_link", url: input.linkUrl }],
+    reply_markup: { force_reply: true, input_field_placeholder: "Write the reason" },
+    ...(input.replyToMessageId ? { reply_parameters: { allow_sending_without_reply: true, message_id: input.replyToMessageId } } : {}),
+    text: input.text,
+  });
+  return result.ok;
+}
+
+/** A plain line in the chat. Never throws. */
+export async function sendTelegramLine(chatId: string, text: string): Promise<void> {
+  await callTelegram("sendMessage", { chat_id: chatId, disable_web_page_preview: true, text: text.slice(0, 900) }).catch(() => undefined);
+}
+
+/** The absolute address of a Phoenix path, for a button made after the fact. Null when it is not Phoenix's. */
+export function phoenixTelegramUrl(path: string | null | undefined): string | null {
+  return isPhoenixTelegramButtonUrl(path) ? phoenixActionUrl(path) : null;
 }

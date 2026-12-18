@@ -315,7 +315,6 @@ overrides:
   # DEV-ONLY: both parents are lint and coverage tooling. Remove once both declare minimatch ^11.
   "minimatch@10": ^11.0.4
 
-
 # Unlike npm, pnpm blocks dependency lifecycle scripts unless approved here
 # (pnpm 11 hard-fails the install on undecided ones: ERR_PNPM_IGNORED_BUILDS).
 # All four are approved `true` for exact behavioral parity with the previous
@@ -337,7 +336,10 @@ overrides:
 #   section declares the package. That fix lives in the Dockerfile and must stay.
 # - unrs-resolver (via eslint-config-next): napi-postinstall fallback for the
 #   prebuilt native binding.
+# - core-js: false (15 Dec 2026, via posthog-js). Its install script only prints a funding banner;
+#   the library works without it.
 allowBuilds:
+  core-js: false
   sharp: true
   supabase: true
   # false, and verified rather than assumed: free OCR was measured end to end against the six real
@@ -433,6 +435,11 @@ minimumReleaseAgeExclude:
   - '@next/swc-win32-arm64-msvc@16.3.8'
   - '@next/swc-win32-x64-msvc@16.3.8'
   - next@16.3.8
+  - maplibre-gl@5.24.2
+  - '@posthog/browser-common@0.16.6'
+  - '@posthog/core@1.73.2'
+  - '@posthog/types@1.429.0'
+  - posthog-js@1.460.0
 
 # ── TWO ADVISORIES vuln-scan.mjs REPORTS THAT ARE DELIBERATELY NOT OVERRIDDEN (2026-10-06) ────────
 #

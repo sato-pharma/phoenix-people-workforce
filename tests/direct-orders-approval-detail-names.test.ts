@@ -1843,6 +1843,15 @@ export function runDirectOrdersApprovalDetailNamesTests() {
     assert.equal(noLinesLoaded.computedValue, 24750);
 
     const detailSource = readFileSync(new URL("../src/components/approvals-hub/direct-order-request-detail.tsx", import.meta.url), "utf8");
+    // An order outlives the person who raised it: from the directory of current staff, 92 of 379 orders showed an
+    // HR id ("B-76") where the name goes (production, 15 Dec 2026). The search finds a person by that name too.
+    const service = stripComments(readFileSync(new URL("../src/lib/direct-orders/service.ts", import.meta.url), "utf8"));
+    for (const reader of ["function nameLookup(", "async function findRequesterHrIdsMatchingSearch("]) {
+      const body = topLevelBlock(service, service.indexOf(reader));
+      assert.match(body, /getEmployeeDirectoryRows\(\{ includeInactive: true \}\)/, `${reader}) reads everybody, the people who left included`);
+      assert.doesNotMatch(body, /getEmployeeDirectory\(\)/, `${reader}) never reads current staff alone`);
+    }
+
     assert.match(
       detailSource,
       /computeDirectOrderPricingBreakdown\(request, detail\.items\)/,
