@@ -47,6 +47,7 @@
 // viewer shape can be asserted without a database. `loadReviewPortalScope` is the thin loader the
 // page calls.
 
+import { retryReadOnceOnTimeout } from "@/lib/phoenix-crm/read-retry";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { ReviewLine } from "./canonical";
@@ -409,7 +410,13 @@ export async function loadReviewPortalScope(input: {
   // And the SEAT map only for the two roles the resolver answers from a seat (2026-10-01, "slow to
   // transfer between page and page"). A company, whole-line or rep viewer never reads `seats`, so
   // that whole-organogram read was paid on every one of their page loads for nothing.
-  const org = await loadReviewOrgSnapshot({ needsLineName, needsSeats: SEAT_SCOPE_ROLES.has(input.sessionRole) });
+  //
+  // A read, so a timeout is tried once more (owner, 18 Dec 2026: "Fix Business Review"; on 7 Dec at 10:20 Cairo the
+  // viewer's own line timed out and the page failed). The whole snapshot is read again, both halves, because a stall
+  // that loses one usually loses the other; a real database answer is never retried, and never a third time.
+  const org = await retryReadOnceOnTimeout(() =>
+    loadReviewOrgSnapshot({ needsLineName, needsSeats: SEAT_SCOPE_ROLES.has(input.sessionRole) }),
+  );
   return { scope: resolveReviewPortalScopeFromOrg(input, org), resolvedAt: org.readAt };
 }
 
