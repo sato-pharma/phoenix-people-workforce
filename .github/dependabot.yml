@@ -141,6 +141,9 @@ updates:
       - /infra/code-backup
     schedule:
       interval: monthly
+      # 06:00 Cairo on the 1st, like the weekly runs, so the month's PR is open by the working day.
+      time: "06:00"
+      timezone: "Africa/Cairo"
     cooldown:
       default-days: 7
     open-pull-requests-limit: 1

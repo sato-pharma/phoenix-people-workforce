@@ -217,6 +217,16 @@ export function runDepsRefreshTests() {
       `HEADLINE: Dependabot's weekly ${name} run starts Monday 06:00 Cairo`,
     );
   }
+  // ---- and the monthly base-image run starts at 06:00 Cairo on the 1st too ---------------------------
+  const dockerEcosystem = stripHashComments(read(".github/dependabot.yml"))
+    .split(/^ {2}- package-ecosystem:/m)
+    .find((block) => block.trimStart().startsWith("docker"));
+  assert.ok(dockerEcosystem, "dependabot.yml keeps its docker ecosystem");
+  assert.match(
+    dockerEcosystem!,
+    /schedule:\s*\n\s+interval: monthly\s*\n\s+time: "06:00"\s*\n\s+timezone: "Africa\/Cairo"/,
+    "HEADLINE: Dependabot's monthly docker run starts 06:00 Cairo",
+  );
 
   // ---- the floor that asked for it now points here -------------------------------------------------
   assert.match(read("pnpm-workspace.yaml"), /SCHEDULED 2026-10-23[\s\S]{0,200}scripts\/deps-refresh/, "the fast-uri note must say the refresh is scheduled, and where");
