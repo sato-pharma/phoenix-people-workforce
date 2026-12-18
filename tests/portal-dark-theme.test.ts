@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
+import type { ThemePreference } from "../src/lib/theme/portal-theme.ts";
 
 /**
  * The employee portal's dark theme (owner, 18 Dec 2026: "Build a dark theme" — the whole employee
@@ -50,7 +51,7 @@ export async function runPortalDarkThemeTests() {
   assert.equal(theme.parseThemePreference("dark"), "dark");
   assert.deepEqual([...theme.THEME_PREFERENCES], ["system", "light", "dark"], "the switch reads Auto · Light · Dark");
 
-  const cases: Array<[theme.ThemePreference, boolean, boolean, boolean]> = [
+  const cases: Array<[ThemePreference, boolean, boolean, boolean]> = [
     // preference, device dark, portal showing → dark
     ["system", true, true, true],
     ["system", false, true, false],
