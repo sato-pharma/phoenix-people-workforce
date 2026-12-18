@@ -244,6 +244,23 @@ runs by itself the moment management approves (`.claude/rules/time-off.md`).
 - **Proof:** each request reads `status` approved, `hr_decision_by_hr_id` B-10, its HR step approved, one
   `hr_own_request_auto_acknowledged` event; no `pending_hr` request has an HR step assigned to its own sender.
 
+### Reject a leave request, or change its type and approve it ("reject Yomna, make Mostafa annual and accept it")
+
+First run 5 Dec 2026: VAC-0883 (a compensatory day whose "event photo" was a hiring poster) rejected, and
+VAC-0938 (a sick day whose "note" was a handwritten medicine list) changed to annual and approved.
+
+- **Run:** a throwaway script in a worktree, with `--env-file-if-exists=.env.local` and the alias loader, as B-10:
+  `createAccessContext({ hrId: "B-10", loginId: "B-10", role: parseRoleStrict("Super Admin"), source: "session" })`.
+- **Reject:** `decideVacationRequest(access, { requestId, decision: "reject", decisionComment })` — a reason is
+  required. It decides his HR step through the same path as his click.
+- **Change the type and approve:** `updateVacationRequestAsAdmin(access, { requestId, vacationType, dayPart,
+  startDate, endDate, status: "approved", notes })` — the Super Admin's manual record update; it re-prices the
+  request against the new type's balance. The unanswered manager steps stay `pending` on an approved request,
+  and no queue shows them (queues read the request's status). The type is never changed by an employee's
+  resubmit: a wrong type is this, or a new request.
+- **Proof:** the request reads `status` rejected/approved and `hr_decision_by_hr_id` B-10, with one
+  `approval_hr_rejected` or `admin_updated` event. Emails are skipped on a local run.
+
 ## Hiring documents
 
 ### File a joiner's papers ("put them in her records")
@@ -820,6 +837,28 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   and the screen read 0 after. The 7 refused: three with a speciality word, one that dropped a name the sign
   shows, one naming another person, one changing a name the sign shows, one changing the family name.
 
+### Refuse approved places, remove a saved-twice place, join two copies of a building ("review all <rep>'s validations")
+
+First used 15 Dec 2026, on one Nasr City rep's list. Run as him (`resolvePhoenixCrmViewer` on the `B-10` login), dry run
+first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, customers, reviews and visits to a file before.
+
+- **Take back an approved photo:** `refuseValidatedPlace(viewer, { placeId, refusalReason })` (`server/validation-reviews`).
+- **Refuse a building:** `decideSharedPlace(viewer, { sharedPlaceId, decision: "reject", refusalReason, note })`
+  (`server/shared-places`). The note is read by the rep. A doctor with another active place stays validated; only the rest
+  go back to To validate. Earlier visits keep their distance.
+- **What a lost validation costs:** the doctor's earlier visits leave every KPI (`customer_validated` is read live from
+  `validated_at`) until he is validated again. Count them and say so BEFORE he decides.
+- **Remove one of two copies of the same door:** `retirePlace(viewer, { seatId, placeId, reason })` (`server/place-move`).
+  🔴 Any other line's copy (`trusted_basis ->> 'source_place_id'`) is retired with it and its doctor goes back to pending.
+  `shareAcrossLinesQuietly` brings him back only while the two names still match; a doctor renamed since then is skipped in
+  silence. Read the other line's customer afterwards; if he is pending, call `applyLineTwinShares` with that one share,
+  its `sourcePlaceIds` naming the place that was kept.
+- **Join two copies of one building:** the app has no function. One SQL transaction: lock the seat
+  (`pg_advisory_xact_lock(hashtext('phoenix_crm:seat:' || seat))`), repoint each seated place to the kept building
+  (`shared_place_id`, `photo_path` = its `schedule_photo_path`, and its point, address, brick, area and region), leave the
+  hours, session and review alone, refuse if anybody is still seated in the other one, retire it, and write one
+  `place_moved` list event per doctor with `why: shared_places_joined`, before and after. Nobody is notified.
+
 ### Rename a doctor on a rep's list ("remove the speciality word from <name>", "fix the name of <doctor>")
 
 - **Run:** `owner-ops.ts rename-crm-customer --customer <customer id> --name "<the whole new name>"`. Dry run
@@ -977,6 +1016,21 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   (CNS, Alexandria 3, `SEAT-CNS-REP-AB3`) احمد سعيد الطابولي, ENT, review `2b3bbef4-c742-44d6-84a4-20de8e89a677`.
   The door's board names د. سعيد سالم الطبولي (his father's clinic); the same door was rejected as the wrong name
   on 23 Nov.
+
+### Reject a place check waiting in "Your call" ("approve that one, reject those")
+
+- **Approving is the runner job above** (`approve-crm-validation`). Rejecting has no runner job yet.
+- **What it calls:** `decideValidationReview(viewer, { reviewId, decision: "reject", refusalReason, note })` in
+  `src/lib/phoenix-crm/server/validation-reviews.ts`, the same path the Reject button takes
+  (`POST /api/phoenix-crm/validation-reviews`). The viewer is built as in "Approve a rejected validation after all"
+  above. A reject needs a `refusalReason` key from `VALIDATION_REFUSAL_REASONS`
+  (`src/lib/phoenix-crm/validation-feedback.ts`); the `note` reaches the rep and their manager in-app. On 5 Dec 2026
+  it ran from a throwaway file in a worktree detached at `origin/main`, with the alias loader and
+  `--env-file-if-exists=.env.local`.
+- **Ids:** `phoenix_crm_validation_reviews.id` where `status = 'pending'`, found by the customer.
+- **There is no "duplicate" reason.** For a second entry of a doctor already on the rep's list, reject with the
+  nearest key and say "duplicate" in the note (or merge the two instead: "Merge a duplicate customer" above).
+- **Proof:** the review is `rejected` with `decided_by_hr_id = 'B-10'`.
 
 ### A hospital or polyclinic with no timetable ("No-timetable exception")
 
