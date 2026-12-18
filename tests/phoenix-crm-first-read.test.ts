@@ -283,7 +283,8 @@ export async function runPhoenixCrmFirstReadTests() {
   assert.ok(squeeze(workspace).includes(`{approvalCountsUnavailable && !overview.waitingForYou ? ( <CrmNote tone="warn">${unavailable}</CrmNote>`),
     "the workspace distinguishes a failed count read from an empty queue until a refresh succeeds");
   const chooser = code("app/employee-portals/field-crm/page.tsx");
-  assert.ok(chooser.includes(`{details === null ? <CrmNote tone="warn">${unavailable}</CrmNote>`),
+  // The note takes the chooser body's own inset (CrmPanel pads only its header, 18 Dec 2026).
+  assert.ok(chooser.includes(`{details === null ? <CrmNote className="mx-4 mt-4 sm:mx-5" tone="warn">${unavailable}</CrmNote>`),
     "the chooser shows the same unavailable state after a failed count read");
   testHandOverRules();
   await testAnswerOrItsOwnRead();

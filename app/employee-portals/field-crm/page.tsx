@@ -128,7 +128,7 @@ async function ChooserWithUnread({
   const [unread, details] = await Promise.all([unreadRead, load.details]);
   return (
     <>
-      {details === null ? <CrmNote tone="warn">Approval counts are temporarily unavailable.</CrmNote> : null}
+      {details === null ? <CrmNote className="mx-4 mt-4 sm:mx-5" tone="warn">Approval counts are temporarily unavailable.</CrmNote> : null}
       <PhoenixCrmModuleChooser base={PHOENIX_CRM_PORTAL_PATH} overview={{ ...load.overview, ...details }} unread={unread} />
     </>
   );

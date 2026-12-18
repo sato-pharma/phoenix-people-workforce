@@ -77,8 +77,11 @@ export function PhoenixCrmModuleChooser({
     ? decisions
     : 0;
 
+  // The body takes the panel header's own inset (CrmPanel: px-4 py-4, sm:px-5). CrmPanel pads only its
+  // header, so without this the intro line and the module cards sat on the panel's left border
+  // (owner, 18 Dec 2026: "Fix the CRM hub").
   return (
-    <div className="grid min-w-0 gap-4">
+    <div className="grid min-w-0 gap-4 p-4 sm:px-5">
       {/* Owner, 2026-10-02: the reps and managers the notices go to are asked to connect Telegram, at the
           top of Phoenix CRM, until the server says they have. */}
       {showsTelegramCard(overview.telegram ?? null) ? <TelegramConnectCard cairoToday={overview.cairoToday} /> : null}
