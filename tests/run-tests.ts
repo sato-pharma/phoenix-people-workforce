@@ -2379,6 +2379,7 @@ import { runPhoenixCrmManagerPlanSharingTests } from "./phoenix-crm-manager-plan
 import { runPhoenixCrmManagerVisitDetailTests } from "./phoenix-crm-manager-visit-details.test.ts";
 import { runManagerDaySlowReadTests } from "./manager-day-slow-read.test.ts";
 import { runReadTimeoutRetryTests } from "./read-timeout-retry.test.ts";
+import { runRepTodayUnreadTests } from "./rep-today-unread.test.ts";
 import { runPhoenixCrmVisitAsksTests } from "./phoenix-crm-visit-asks.test.ts";
 import { runPhoenixCrmPlanDayEdgesTests } from "./phoenix-crm-plan-day-edges.test.ts";
 import { runPhoenixCrmPlanReviewTests } from "./phoenix-crm-plan-review.test.ts";
@@ -9454,6 +9455,11 @@ await runTest(
 await runTest(
   "A read that timed out is tried once more (owner, 18 Dec 2026: \"Add the retry\"): retryReadOnceOnTimeout repeats a read once on a timeout only, never on a real database answer and never twice; the customer-potential list reads the distributors' sheet shops through it, so one request lost on the way to Supabase no longer drops them, and Manager Day uses the same retry",
   runReadTimeoutRetryTests,
+);
+
+await runTest(
+  "Phoenix CRM the rep's \"Your day\" panel says when it could not be read (owner, 18 Dec 2026: \"Fix the Today panel\"): a read that times out is tried once more, never a third time and never on a database answer; a day still not read draws a note that says so and to reload, never the empty column that vanished 24 times between 8 and 16 Dec; a closed line, a missing permission and no approved day still draw nothing",
+  runRepTodayUnreadTests,
 );
 
 await runTest(

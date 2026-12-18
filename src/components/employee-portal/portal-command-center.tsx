@@ -36,7 +36,7 @@ import { PushOptInNudge } from "@/components/notifications/push-opt-in-nudge";
 import { TelegramHomeCard } from "@/components/notifications/telegram-home-card";
 import { RepKpiMonthPicker } from "@/components/employee-portal/rep-kpi-month-picker";
 import { RepHonourStrip } from "@/components/employee-portal/rep-honour-strip";
-import { RepTodayPlanPanel } from "@/components/employee-portal/rep-today-plan-panel";
+import { RepTodayPlanPanel, RepTodayUnreadNote } from "@/components/employee-portal/rep-today-plan-panel";
 import { StreamedDoubleVisitFocus } from "@/components/employee-portal/dashboards/double-visit-focus-stream";
 import { DsmCommandCenter } from "@/components/employee-portal/dashboards/dsm-command-center";
 import { NsmCommandCenter } from "@/components/employee-portal/dashboards/nsm-command-center";
@@ -53,7 +53,7 @@ import type {
   PortalMyInterview,
   Streamed,
 } from "@/lib/employee-portal/home-snapshot";
-import type { RepTodayPlan } from "@/lib/phoenix-crm/server/rep-landing";
+import type { RepTodayPlan, RepTodayUnread } from "@/lib/phoenix-crm/server/rep-landing";
 import type { PortalPlanAdherence } from "@/lib/weekly-planning/plan-adherence-data";
 import type { EmployeePortalShellData } from "@/lib/employee-portal/service";
 import { PHOENIX_BUSINESS_TIME_ZONE } from "@/lib/i18n/format";
@@ -1312,7 +1312,7 @@ function MedicalRepCommandCenter({
   snapshot,
 }: {
   access?: AccessContext;
-  repTodayPlan: Promise<RepTodayPlan | null>;
+  repTodayPlan: Promise<RepTodayPlan | RepTodayUnread | null>;
   snapshot: PortalHomeSnapshot;
 }) {
   const {
@@ -1487,10 +1487,19 @@ function MedicalRepCommandCenter({
  * His day, the right-hand column. It no longer holds the rep's whole landing back: the read is the
  * slowest on the page (2026-11-01, "fix the portal home slow opens"), so it fills in on its own.
  * `loadRepTodayPlan` never rejects, and no day draws nothing, so the column and its split go with it.
+ * 🔴 A day that could not be READ is not "no day" (owner, 18 Dec 2026: "Fix the Today panel"): it
+ * draws the note that says so, never an empty column.
  */
-async function RepDayColumn({ plan }: { plan: Promise<RepTodayPlan | null> }) {
+async function RepDayColumn({ plan }: { plan: Promise<RepTodayPlan | RepTodayUnread | null> }) {
   const day = await plan;
   if (!day) return null;
+  if ("unread" in day) {
+    return (
+      <div className="min-w-0 space-y-2" data-rep-day="">
+        <RepTodayUnreadNote />
+      </div>
+    );
+  }
   return (
     <div className="min-w-0 space-y-2" data-rep-day="">
       <RepTodayPlanPanel plan={day} />
@@ -1982,7 +1991,7 @@ export function PortalCommandCenter({
 }: {
   access?: AccessContext;
   /** The rep's planned day — what replaced the Phoenix CRM Today module (owner, 2026-09-30). */
-  repTodayPlan?: Promise<RepTodayPlan | null>;
+  repTodayPlan?: Promise<RepTodayPlan | RepTodayUnread | null>;
   snapshot: PortalHomeSnapshot;
 }) {
   switch (snapshot.role) {
