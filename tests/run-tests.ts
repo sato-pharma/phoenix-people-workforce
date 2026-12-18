@@ -3550,6 +3550,7 @@ import { runCrmRosterAgeLimitTests } from "./crm-roster-age-limit.test.ts";
 import { runPhoenixRecordTests } from "./phoenix-record.test.ts";
 import { runClosingFilmTests } from "./closing-film.test.ts";
 import { runPhoenixCrmVisitsLightOpenTests } from "./phoenix-crm-visits-light-open.test.ts";
+import { runPhoenixCrmListLightOpenTests } from "./phoenix-crm-list-light-open.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -13907,6 +13908,7 @@ await runTest("the monthly closing film (16 Dec 2026): only a published month at
 await runTest("a phone in dark mode never repaints the app (18 Dec 2026): the root viewport, :root and ThemeProvider all say color-scheme only light, so Chrome's and Samsung Internet's dark mode cannot invert it, and nothing writes plain light, which lets them back in", runForcedDarkOptOutTests);
 await runTest("the employee portal's dark theme (18 Dec 2026): Light by default and Dark only after a press of the top-bar switch, never because the phone is dark (owner: \"Default to Light\", \"add a switch to change between light and dark\"), only while a portal screen is showing and never on an admin page, dark before first paint; the palette is generated from the code's own classes and is current, every text shade it maps reads 4.5:1 or better, dark bands and filled buttons keep their colours, one Phoenix orange accent with flat grounds and no glows, his honour strip keeps its own design, and every override keeps the shadowed class's specificity so hover still wins", runPortalDarkThemeTests);
 await runTest("the Visits day list opens without Add visit (18 Dec 2026, owner: \"shrink the Visits page for weak signal\"): the tab imports none of the flow as a value, the flow comes through one barrel downloaded in the background once the day shows, a lost download offers to try again, and the players and the rejected-visit map are their own small downloads", runPhoenixCrmVisitsLightOpenTests);
+await runTest("the List opens without the screens a tap opens (19 Dec 2026, owner: \"shrink the List\"): neither the tab nor the board imports a tapped screen as a value, the light helpers live in list-screen-kit.ts, the screens come through one barrel downloaded once the list shows, and a lost download offers to try again", runPhoenixCrmListLightOpenTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

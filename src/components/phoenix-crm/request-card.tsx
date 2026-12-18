@@ -77,16 +77,7 @@ function requestSubject(request: Pick<ListRequest, "kind" | "currentGrade" | "pr
   return `Grade change · ${request.currentGrade} to ${request.proposedGrade ?? "—"}`;
 }
 
-/** Pending first (oldest waiting longest on top), then the decided ones, newest first. */
-export function sortRequests<T extends Pick<ListRequest, "status" | "requestedAt" | "decidedAt">>(requests: ReadonlyArray<T>): T[] {
-  return [...requests].sort((left, right) => {
-    const leftPending = left.status === "pending";
-    const rightPending = right.status === "pending";
-    if (leftPending !== rightPending) return leftPending ? -1 : 1;
-    if (leftPending) return left.requestedAt.localeCompare(right.requestedAt);
-    return (right.decidedAt ?? right.requestedAt).localeCompare(left.decidedAt ?? left.requestedAt);
-  });
-}
+export { sortRequests } from "@/components/phoenix-crm/request-order";
 
 /**
  * The pill a request wears: while it waits, the step it is on ("Waiting for the district manager",
