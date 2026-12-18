@@ -527,7 +527,9 @@ export function runPhoenixCrmTodayTests(): void {
     const loader = source("src/lib/phoenix-crm/server/rep-landing.ts");
     assert.ok(loader.includes("const [own] = viewer.ownTerritories;"), "his own territory, not a manager's board");
     assert.ok(loader.includes("if (view.stops.length === 0) return null;"), "no stops, no panel");
-    assert.match(loader, /catch \(error\) \{/, "and a failed read never takes the landing page down with it");
+    // Since 18 Dec 2026 the catch lives in `settleRepTodayRead`, which also says a failed read on the panel
+    // instead of vanishing (tests/rep-today-unread.test.ts runs it).
+    assert.ok(loader.includes("return settleRepTodayRead(() => readRepTodayPlan(access), {"), "and a failed read never takes the landing page down with it");
     // The day's own date is on the panel BECAUSE of the 02:00 rule, and is formatted as UTC so a
     // Cairo calendar day is never shifted back one by the runtime's zone.
     assert.ok(loader.includes('timeZone: "UTC",'), "the day label is formatted as UTC — it is a calendar day, not an instant");
