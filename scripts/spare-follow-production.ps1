@@ -37,6 +37,10 @@ $log = Join-Path $env:USERPROFILE '.claude\logs\spare-follow-production.log'
 function Log($m) { $l = '{0} {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m; Write-Output $l; Add-Content -LiteralPath $log -Value $l -Encoding utf8 }
 function Spare([string]$cmd) { & "$PSScriptRoot\spare.ps1" -Command $cmd -ConnectTimeout 20 }
 
+# THE SPARE HEALS ITSELF (owner, 2026-12-18: "you automate doing this.") - its self-heal (earlyoom, SSH protected, an
+# every-minute SSH check that restarts SSH and then the spare) is installed or updated the first run SSH answers.
+& "$PSScriptRoot\spare-self-heal-ensure.ps1" | Out-Null
+
 # THE DEV SERVER'S RUN SCRIPT IS KEPT CURRENT ON THE SPARE (owner, 2026-11-20: "I want the dev server to be super fast").
 # A changed copy is sent and takes effect at the next dev server start; nothing is restarted for it.
 $runSrc = Join-Path $PSScriptRoot 'spare-dev-server-run.sh'
@@ -119,6 +123,12 @@ if [ -n "`$lock_changed" ] || [ `$broken = 1 ]; then
   done
   systemctl is-active -q phoenix-preview || sudo systemctl start phoenix-dev   # preview REPLACES live since 2026-11-27; the preview's ExecStopPost brings live back
   if [ `$ok = 1 ]; then echo 'packages reinstalled and verified complete, dev server restarted'; else echo 'INSTALL FAILED - packages are incomplete and the dev server will not start; output in ~/phoenix/last-install.log; the next run retries'; fi
+elif systemctl is-active -q phoenix-dev; then
+  # A CLEAN RESTART AFTER EVERY VERSION MOVE (owner, 18 Dec 2026: "Yes, restart it"). New code swapped in under a running
+  # webpack dev server made it recompile on top of everything it held: on 18 Dec 18:16 that pushed it to its heap restart
+  # line and 5.4 GB, and left stale chunks that answered 500 ("Cannot read properties of undefined (reading 'call')")
+  # on /admin and a marketing request until a restart. A fresh start re-warms its pages itself (~1.5 minutes).
+  sudo systemctl restart phoenix-dev && echo 'dev server restarted clean on the new version (re-warming)'
 fi
 echo "now at `$(git log -1 --format='%h %s')"
 "@

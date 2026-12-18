@@ -82,6 +82,10 @@ IPv6AcceptRA=no
 RouteMetric=600'
 if [ "$(cat "$FALLBACK" 2>/dev/null)" != "$WANT" ]; then printf '%s\n' "$WANT" > "$FALLBACK"; chmod 644 "$FALLBACK"; echo "fallback written: $FALLBACK"; else echo "fallback already in place"; fi
 systemctl enable --now phoenix-wifi-rejoin.timer >/dev/null 2>&1 && echo "self-repair timer on"
+# 18 Dec 2026: the stick also carries the self-heal (spare-self-heal.sh as phoenix/self-heal.sh): earlyoom, SSH protected,
+# the every-minute SSH check. Installed here too, so one run of the stick line brings back SSH AND stops the next freeze.
+if [ -f "$SRC/self-heal.sh" ]; then tr -d '\r' < "$SRC/self-heal.sh" > /tmp/phoenix-self-heal.sh && bash /tmp/phoenix-self-heal.sh; fi
+systemctl restart ssh 2>/dev/null && echo "ssh restarted"
 
 say "REPAIR"
 netplan generate 2>&1 | hide | tail -5

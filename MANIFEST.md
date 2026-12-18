@@ -149,9 +149,9 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-e2e-run.sh` | 5323 | `d0a3a315303eec54` |
 | `scripts/spare-e2e.ps1` | 4575 | `b4152c82b18c9da6` |
 | `scripts/spare-five-minute-log.sh` | 2743 | `e9a006ddb43a098b` |
-| `scripts/spare-follow-production.ps1` | 10282 | `bf796a8e957ed2a9` |
+| `scripts/spare-follow-production.ps1` | 11196 | `4b3a16dbf0301fea` |
 | `scripts/spare-laptop-ssh-setup.ps1` | 3560 | `c701f0d120aa2857` |
-| `scripts/spare-netfix.sh` | 8000 | `1d73232b0b621c8c` |
+| `scripts/spare-netfix.sh` | 8438 | `c8e34e53595a71fb` |
 | `scripts/spare-page-check.sh` | 8045 | `46b17757436257b9` |
 | `scripts/spare-power-key.sh` | 916 | `4a690712d99f6f47` |
 | `scripts/spare-preview-run.sh` | 2873 | `388a178984a32517` |
@@ -160,6 +160,8 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-rebuild.ps1` | 16316 | `5b795fcfadebcab4` |
 | `scripts/spare-role-check.sh` | 7234 | `9bea84102225c1f4` |
 | `scripts/spare-screen-stream.mjs` | 3929 | `cdeb283945002b63` |
+| `scripts/spare-self-heal-ensure.ps1` | 2920 | `1c48ed49c6329bb0` |
+| `scripts/spare-self-heal.sh` | 14951 | `bf1b3a34af61e6ed` |
 | `scripts/spare-shots.mjs` | 3122 | `42a38285765b8e88` |
 | `scripts/spare-shots.ps1` | 8181 | `5638640d2fe1c6bb` |
 | `scripts/spare-speed-report.mjs` | 9228 | `6bbe3962da5667e2` |
