@@ -5,6 +5,7 @@ import { EmployeePortalPageShell } from "@/components/employee-portal/enterprise
 import { AnnouncedLink } from "@/components/layout/announced-link";
 import { CrmFirstReadProvider } from "@/components/phoenix-crm/first-read";
 import { CrmSupportHelpProvider } from "@/components/phoenix-crm/get-help";
+import { InstantOpenVisits } from "@/components/phoenix-crm/instant-open-visits";
 import { PhoenixCrmNewNotices } from "@/components/phoenix-crm/new-badge";
 import { PhoenixCrmNoticesSeen } from "@/components/phoenix-crm/notices-seen";
 import { PhoenixCrmApp } from "@/components/phoenix-crm/phoenix-crm-app";
@@ -13,6 +14,7 @@ import { resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
 import { startPhoenixCrmFirstRead } from "@/lib/phoenix-crm/server/first-read";
+import { instantOpenVisitsFor, visitDayEndsAt } from "@/lib/phoenix-crm/instant-open";
 import { loadPhoenixCrmUnreadByModule } from "@/lib/phoenix-crm/server/unread-notices";
 import type { PhoenixCrmUnreadByModule } from "@/lib/phoenix-crm/notice-badge-rules";
 import type { PhoenixCrmModuleKey } from "@/lib/phoenix-crm/modules";
@@ -117,6 +119,11 @@ export default async function PhoenixCrmModulePage({
             <CrmFirstReadProvider firstRead={firstRead}>
               <PhoenixCrmApp initialDetails={load.details} initialOverview={load.overview} initialTab={moduleKey} single surface="portal" />
             </CrmFirstReadProvider>
+            {/* Visits opens at once on an enrolled rep's tablet, from the copy it saved (src/lib/phoenix-crm/instant-open.ts).
+                For anyone else this takes the worker away and deletes any copy. */}
+            {moduleKey === "visits" ? (
+              <InstantOpenVisits copyUntil={visitDayEndsAt(new Date())} enrolled={instantOpenVisitsFor(access)} who={access.hrId ?? null} />
+            ) : null}
           </CrmSupportHelpProvider>
         </div>
       </EmployeePortalPageShell>

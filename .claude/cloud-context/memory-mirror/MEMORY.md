@@ -33,6 +33,7 @@
 
 ## Inbox — new notes land here
 - [A DM outstation trip counts above 58 km](dm-outstation-line-is-above-58-km.md) - owner 18 Dec: "ABOVE 58 KM"; GPS tolerance under the 60 km minimum when reviewing expenses; 58 or less is rejected. The app's 60 km was not changed.
+- [An Ibn Sina split is settled by its ADDRESS alone](ibn-sina-split-settle-by-address-only.md) - 18 Dec: "only selling account" moved 15 of 57 the wrong way (restored); address must name exactly ONE of its bricks, minus street/shared-name traps.
 
 
 

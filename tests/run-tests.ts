@@ -101,6 +101,7 @@ import { runNotificationBellPolishTests } from "./notification-bell-polish.test.
 import { runNotificationFutureRemindersHiddenTests } from "./notification-future-reminders-hidden.test.ts";
 import { runShellChatterTests } from "./shell-chatter.test.ts";
 import { runPageTimingsTests } from "./page-timings.test.ts";
+import { runInstantOpenVisitsTests } from "./instant-open-visits.test.ts";
 import { runNavigationHubCardCatalogTests } from "./navigation-hub-card-catalog.test.ts";
 import { runNavigationPersonalLayoutTests } from "./navigation-personal-layout.test.ts";
 import { runFinanceManagerSixModuleAccessTests } from "./finance-manager-six-module-access.test.ts";
@@ -5842,6 +5843,10 @@ await runTest(
 await runTest(
   "record everything, and nobody: the beacon's hard loads, taps and device class reach page_timings by the hour, with no person's column and the owner's 30-day retention",
   runPageTimingsTests,
+);
+await runTest(
+  "Visits opens at once from the saved copy on the tablet: one rep, its own visit day only, deleted at sign-in, read again on open, and filed apart in the page timer",
+  runInstantOpenVisitsTests,
 );
 await runTest("a cache never keeps a failed read, a write expires the screen it moves, and a private file is kept no longer than its link", runCacheAuditFixesTests);
 await runTest("a closing published or withdrawn refreshes every cache that holds its figures, through one helper (REC-030)", runClosingPublicationRefreshTests);
