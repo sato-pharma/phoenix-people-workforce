@@ -2379,6 +2379,7 @@ import { runPhoenixCrmTrainingManagerPlanTests } from "./phoenix-crm-training-ma
 import { runPhoenixCrmManagerPlanSharingTests } from "./phoenix-crm-manager-plan-sharing.test.ts";
 import { runPhoenixCrmManagerVisitDetailTests } from "./phoenix-crm-manager-visit-details.test.ts";
 import { runManagerDaySlowReadTests } from "./manager-day-slow-read.test.ts";
+import { runTeamTabReadsRetryTests } from "./team-tab-reads-retry.test.ts";
 import { runReadTimeoutRetryTests } from "./read-timeout-retry.test.ts";
 import { runRepTodayUnreadTests } from "./rep-today-unread.test.ts";
 import { runPhoenixCrmVisitAsksTests } from "./phoenix-crm-visit-asks.test.ts";
@@ -9456,6 +9457,11 @@ await runTest(
 await runTest(
   "Phoenix CRM a manager's day survives a slow database reply (owner, 18 Dec 2026): his own visits and his ride-alongs are read apart, so one that times out leaves the other on the page; the kind that did not answer is named and the day's figures are withheld while it is missing, never a short day drawn as the whole one",
   runManagerDaySlowReadTests,
+);
+
+await runTest(
+  "Phoenix CRM the Team tab's plan reviews survive a slow database reply (owner, 18 Dec 2026: \"Fix Plan reviews\"): the week's plans, the month's plans and the team are each read once more when the read times out, never on a database answer and never a third time; the permission is checked first, outside the retry; a decision on a monthly plan is never retried; a second timeout still reaches the tab's error and its Retry",
+  runTeamTabReadsRetryTests,
 );
 
 await runTest(
