@@ -13,6 +13,7 @@ import { ListCheckTwoPhotos } from "@/components/marketing-requests/list-check-t
 import { CrmDoctorValidationCard } from "@/components/marketing-requests/crm-doctor-proof";
 import { NotOnCrmListFlag } from "@/components/marketing-requests/not-on-crm-list-flag";
 import { SamePharmacyCrossUseNotice } from "@/components/approvals-hub/same-pharmacy-cross-use-flag";
+import { CustomerPotentialApprovalPanel } from "@/components/approvals-hub/customer-potential-approval-panel";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { readMarketingPanel } from "@/components/marketing-requests/marketing-panel-reads";
 import { useNearViewport } from "@/hooks/use-near-viewport";
@@ -323,6 +324,9 @@ export function MarketingRequestApproverDetail({ requestId }: { requestId: strin
       {/* Same pharmacy, same person, both modules (owner, 2026-10-28): the requester also raised a
           direct order to a pharmacy this request targets — that order already carries its bonus. */}
       <SamePharmacyCrossUseNotice flag={detail.samePharmacyDirectOrders} />
+
+      {/* The customer's potential, his pharmacies and what each bought against it (owner, 18 Dec 2026). */}
+      <CustomerPotentialApprovalPanel endpoint={`/api/marketing-requests/${encodeURIComponent(requestId)}/customer-potential`} />
 
       {/* ── Twin warning: the same requester, customer, type and cost already live — a possible
           double payment (twin-request.ts). Named, never decided. ─────────────────────────────── */}

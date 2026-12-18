@@ -15,6 +15,7 @@ import { unstable_cache } from "next/cache";
 
 import { CLOSING_STORE_SPLIT_CACHE_TAG, SALES_ACHIEVEMENT_STAMPED_CACHE_TAG } from "@/lib/dashboard/invalidation";
 import { forbiddenError } from "@/lib/http/api-errors";
+import { shopsOnProbe, type ApprovalShopProbe, type ProbeLinkRow } from "@/lib/phoenix-crm/approval-potential-rules";
 import { pharmacyCodeKey } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { chosenTerritories } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import {
@@ -44,6 +45,7 @@ import {
   type PotentialSalesPage,
   type PotentialSalesQuery,
   type SalesCustomerInput,
+  type SalesHalf,
   type SalesLink,
   type SalesPair,
   type SalesPlace,
@@ -52,6 +54,7 @@ import type { OrgSeat } from "@/lib/phoenix-crm/scope";
 import type { PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { boardSeats, potentialBoardAudience } from "@/lib/phoenix-crm/server/customer-potential-board";
 import { numberOrNull, selectByIds, textOrNull } from "@/lib/phoenix-crm/server/db";
+import { loadPhoenixCrmOrg } from "@/lib/phoenix-crm/server/org";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { peopleToName, placesOf } from "@/lib/phoenix-crm/server/potential-territories";
 import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
@@ -271,37 +274,30 @@ function found(typed: string): (...texts: Array<string | null | undefined>) => b
     texts.some((text) => Boolean(text) && (String(text).toLowerCase().includes(plain) || (folded.length > 0 && customerNameKey(String(text)).includes(folded))));
 }
 
-/** Read the page. Real entries only — a test persona never reaches it. */
-export async function loadPotentialSales(viewer: PhoenixCrmViewer, asked: PotentialSalesQuery): Promise<PotentialSalesPage> {
-  const audience = potentialSalesAudience(viewer);
-  if (!audience) throw forbiddenError(POTENTIAL_SALES_AUDIENCE);
-  const seats = await readerSeats(viewer, audience);
-  const halves = halvesUpTo(viewer.cairoToday.slice(0, 7));
-  const lastEnded = previousPeriod(viewer.cairoToday.slice(0, 7));
-
-  const [names, company, families, publishedKeys] = await Promise.all([
-    loadPeopleNames(peopleToName(viewer.org, seats)),
-    readCompany(),
-    readFamilies(),
-    lastEnded >= POTENTIAL_SALES_FROM ? loadPublishedPeriodKeys(POTENTIAL_SALES_FROM, lastEnded) : Promise.resolve(new Set<string>()),
-  ]);
+/** The published months, as `lineCode|period`, from July 2026 to the month that last ended. */
+async function readPublished(cairoToday: string): Promise<Set<string>> {
+  const lastEnded = previousPeriod(cairoToday.slice(0, 7));
+  const keys = lastEnded >= POTENTIAL_SALES_FROM ? await loadPublishedPeriodKeys(POTENTIAL_SALES_FROM, lastEnded) : new Set<string>();
   const published = new Set<string>();
-  for (const key of publishedKeys) {
+  for (const key of keys) {
     const [line, period] = key.split("|");
     const code = potentialSalesLineCode(line);
     if (code && period) published.add(`${code}|${period}`);
   }
+  return published;
+}
+
+/** The half asked for when it is offered, else the half of the newest published month, else the newest half. */
+function chosenHalf(halves: ReadonlyArray<SalesHalf>, published: ReadonlySet<string>, asked: SalesHalf | null): SalesHalf {
   const newestClosed = [...published].map((key) => key.split("|")[1]).sort().pop() ?? null;
-  const half = asked.half && halves.includes(asked.half) ? asked.half : newestClosed ? halfOf(newestClosed) : halves[0];
-  const months = monthsOfHalf(half);
+  return asked && halves.includes(asked) ? asked : newestClosed ? halfOf(newestClosed) : halves[0];
+}
 
-  const places: SalesPlace[] = placesOf(viewer.org, seats, (hrId) => nameOf(names, hrId));
-  const inReach = chosenTerritories(places, asked).length > 0 ? asked : { ...asked, line: null, team: null, rep: null };
-  const query = { ...inReach, half };
-  const chosen = new Map(chosenTerritories(places, query).map((place) => [place.seatId, place]));
-  const seatById = new Map(seats.map((seat) => [seat.seatId, seat]));
-
-  // The customers with a potential: company-wide for the split, their names only for the choice.
+/**
+ * Every active, real PM customer with a saved potential, company-wide — the split of a shared pharmacy needs them all.
+ * Names, line, area and rep are left blank for the caller to fill on the customers it answers for.
+ */
+async function companyCustomers(company: { potentials: Row[] }): Promise<{ customers: SalesCustomerInput[]; rows: Row[]; active: Set<string> }> {
   const potentialByCustomer = new Map<string, { seatId: string; potential: Record<string, number> }>();
   for (const row of company.potentials) {
     const customerId = String(row.customer_id);
@@ -311,9 +307,8 @@ export async function loadPotentialSales(viewer: PhoenixCrmViewer, asked: Potent
     potentialByCustomer.set(customerId, entry);
   }
   // Only an active, real PM customer weighs in a split or is listed: a customer taken off the list takes no share.
-  const customerRows = await selectByIds<Row>("phoenix_crm_customers", "id, name, seat_id", "id", [...potentialByCustomer.keys()], (read) => read.eq("list_type", "PM").eq("status", "active").eq("is_test", false));
-  const active = new Set(customerRows.map((row) => String(row.id)));
-
+  const rows = await selectByIds<Row>("phoenix_crm_customers", "id, name, seat_id", "id", [...potentialByCustomer.keys()], (read) => read.eq("list_type", "PM").eq("status", "active").eq("is_test", false));
+  const active = new Set(rows.map((row) => String(row.id)));
   const customers: SalesCustomerInput[] = [...potentialByCustomer].filter(([customerId]) => active.has(customerId)).map(([customerId, entry]) => ({
     customerId,
     customerName: "",
@@ -325,6 +320,80 @@ export async function loadPotentialSales(viewer: PhoenixCrmViewer, asked: Potent
     teamId: "",
     potential: entry.potential,
   }));
+  return { customers, rows, active };
+}
+
+/** The links of the active customers only: a customer taken off the list takes no share of a shop. */
+function activeLinks(company: { links: Row[] }, active: ReadonlySet<string>): Promise<SalesLink[]> {
+  return linksWithCodes(company.links.filter((row) => active.has(String(row.customer_id))));
+}
+
+/**
+ * The figures of `wanted` over `months`: their shops' closing rows, the CNS Office share when asked, and each seat's
+ * month — then `buildPotentialSales`. The page and the approval windows both come through here, so they cannot differ.
+ */
+async function figuresOf(input: {
+  /** Every active customer's links with their codes (`activeLinks`). */
+  links: SalesLink[];
+  customers: SalesCustomerInput[];
+  wanted: ReadonlySet<string>;
+  months: ReadonlyArray<string>;
+  published: ReadonlySet<string>;
+  office: boolean;
+  families: ReadonlyMap<string, string>;
+}): Promise<{ all: PotentialSalesCustomer[]; periodsByLine: Map<string, string[]>; seatSales: Map<string, { value: number; areas: Set<string> }> }> {
+  const { customers, links, wanted, months, published } = input;
+  const byId = new Map(customers.map((customer) => [customer.customerId, customer]));
+  // Only the shops of the wanted customers are read from the closing; the split still sees every customer on them.
+  const { shopOf, shops } = groupShops(links);
+  const wantedShops = new Set(links.filter((link) => wanted.has(link.customerId)).map(shopOf));
+  const pairs = [...wantedShops].flatMap((shopId) => shops.get(shopId)?.pairs ?? []);
+  const periodsByLine = new Map<string, string[]>();
+  for (const line of POTENTIAL_SALES_LINES) {
+    if (![...wanted].some((id) => byId.get(id)?.lineCode === line.code)) continue;
+    periodsByLine.set(line.code, months.filter((period) => published.has(`${line.code}|${period}`)));
+  }
+  const closedMonths = months.filter((period) => [...published].some((key) => key.endsWith(`|${period}`)));
+  const [invoiced, office, achievement] = await Promise.all([
+    readClosing(pairs, periodsByLine),
+    // The Office is read only when the switch is on — off is the closing's own invoiced rows.
+    input.office ? readOffice(periodsByLine) : Promise.resolve(new Map<string, OfficeAreaProduct>()),
+    closedMonths.length > 0 ? loadAchievementRange(closedMonths[0], closedMonths[closedMonths.length - 1]) : Promise.resolve([]),
+  ]);
+  // CNS with the switch on: each invoiced row with its Office share added (his rule, this page only).
+  const rows = office.size > 0 ? withOfficeShare(invoiced, office, (areaCode, period) => foldAreaCodeForLine("cns", areaCode, period)) : invoiced;
+  const seatSales = new Map<string, { value: number; areas: Set<string> }>();
+  for (const row of achievement) {
+    if (!row.repSeatId) continue;
+    const key = `${row.repSeatId}|${row.period}`;
+    const entry = seatSales.get(key) ?? { value: 0, areas: new Set<string>() };
+    entry.value += row.actualValue;
+    if (row.areaCode) entry.areas.add(row.areaCode);
+    seatSales.set(key, entry);
+  }
+  const all = buildPotentialSales({ customers, links, rows, familyOf: (code) => input.families.get(code) ?? null, months, published, seatSales, wanted });
+  return { all, periodsByLine, seatSales };
+}
+
+/** Read the page. Real entries only — a test persona never reaches it. */
+export async function loadPotentialSales(viewer: PhoenixCrmViewer, asked: PotentialSalesQuery): Promise<PotentialSalesPage> {
+  const audience = potentialSalesAudience(viewer);
+  if (!audience) throw forbiddenError(POTENTIAL_SALES_AUDIENCE);
+  const seats = await readerSeats(viewer, audience);
+  const halves = halvesUpTo(viewer.cairoToday.slice(0, 7));
+
+  const [names, company, families, published] = await Promise.all([loadPeopleNames(peopleToName(viewer.org, seats)), readCompany(), readFamilies(), readPublished(viewer.cairoToday)]);
+  const half = chosenHalf(halves, published, asked.half);
+  const months = monthsOfHalf(half);
+
+  const places: SalesPlace[] = placesOf(viewer.org, seats, (hrId) => nameOf(names, hrId));
+  const inReach = chosenTerritories(places, asked).length > 0 ? asked : { ...asked, line: null, team: null, rep: null };
+  const query = { ...inReach, half };
+  const chosen = new Map(chosenTerritories(places, query).map((place) => [place.seatId, place]));
+  const seatById = new Map(seats.map((seat) => [seat.seatId, seat]));
+
+  // The customers with a potential: company-wide for the split, their names only for the choice.
+  const { customers, rows: customerRows, active } = await companyCustomers(company);
   const byId = new Map(customers.map((customer) => [customer.customerId, customer]));
   const wanted = new Set<string>();
   for (const row of customerRows) {
@@ -348,36 +417,8 @@ export async function loadPotentialSales(viewer: PhoenixCrmViewer, asked: Potent
     for (const customerId of wanted) Object.assign(byId.get(customerId) as SalesCustomerInput, bricks.get(customerId) ?? { brickId: null, brickName: null });
   }
 
-  // Only the shops of the wanted customers are read from the closing; the split still sees every customer on them.
-  const links = await linksWithCodes(company.links.filter((row) => active.has(String(row.customer_id))));
-  const { shopOf, shops } = groupShops(links);
-  const wantedShops = new Set(links.filter((link) => wanted.has(link.customerId)).map(shopOf));
-  const pairs = [...wantedShops].flatMap((shopId) => shops.get(shopId)?.pairs ?? []);
-  const periodsByLine = new Map<string, string[]>();
-  for (const line of POTENTIAL_SALES_LINES) {
-    if (![...wanted].some((id) => byId.get(id)?.lineCode === line.code)) continue;
-    periodsByLine.set(line.code, months.filter((period) => published.has(`${line.code}|${period}`)));
-  }
-  const closedMonths = months.filter((period) => [...published].some((key) => key.endsWith(`|${period}`)));
-  const [invoiced, office, achievement] = await Promise.all([
-    readClosing(pairs, periodsByLine),
-    // The Office is read only when the switch is on — off is the closing's own invoiced rows.
-    asked.office ? readOffice(periodsByLine) : Promise.resolve(new Map<string, OfficeAreaProduct>()),
-    closedMonths.length > 0 ? loadAchievementRange(closedMonths[0], closedMonths[closedMonths.length - 1]) : Promise.resolve([]),
-  ]);
-  // CNS with the switch on: each invoiced row with its Office share added (his rule, this page only).
-  const rows = office.size > 0 ? withOfficeShare(invoiced, office, (areaCode, period) => foldAreaCodeForLine("cns", areaCode, period)) : invoiced;
-  const seatSales = new Map<string, { value: number; areas: Set<string> }>();
-  for (const row of achievement) {
-    if (!row.repSeatId) continue;
-    const key = `${row.repSeatId}|${row.period}`;
-    const entry = seatSales.get(key) ?? { value: 0, areas: new Set<string>() };
-    entry.value += row.actualValue;
-    if (row.areaCode) entry.areas.add(row.areaCode);
-    seatSales.set(key, entry);
-  }
-
-  const all = buildPotentialSales({ customers, links, rows, familyOf: (code) => families.get(code) ?? null, months, published, seatSales, wanted });
+  const links = await activeLinks(company, active);
+  const { all, periodsByLine, seatSales } = await figuresOf({ links, customers, wanted, months, published, office: asked.office, families });
   const match = found(query.find);
   const listed = all.filter((customer) => match(customer.customerName, customer.repName, customer.areaName, ...customer.pharmacies.map((pharmacy) => pharmacy.name)));
   const { rows: page, ...rest } = orderAndPage(listed, query.page);
@@ -394,6 +435,77 @@ export async function loadPotentialSales(viewer: PhoenixCrmViewer, asked: Potent
     withoutCodes: listed.filter((customer) => !customer.pharmacies.some((pharmacy) => pharmacy.hasCode)).length,
     officeApplies: [...periodsByLine.keys()].some((code) => OFFICE_SHARE_LINES.has(code)),
     bricks: query.view === "bricks" ? bricksOf(listed, query, audience === "own" || chosen.size === 1, seatSales) : null,
+  };
+}
+
+/**
+ * The same figures for the customers named, whoever's they are — the approval windows' read (owner, 18 Dec 2026: "the
+ * customer potential must appear in the approvers window … his pharmacies, his achievement in every pharmacy").
+ * The page's own window (the half of the newest published month), its split and its CNS default (the invoiced rows,
+ * Office off). `customerIds` are always answered for; `probe` adds every customer on a shop the request is for, and
+ * marks that shop on each. The CALLER authorizes: this reads as the system.
+ */
+export type CustomerPotentialSalesRead = {
+  half: SalesHalf;
+  customers: Array<{ customer: PotentialSalesCustomer; asked: boolean; onProbe: boolean; probeShops: string[] }>;
+};
+
+export async function loadPotentialSalesOfCustomers(input: { customerIds: ReadonlyArray<string | null | undefined>; probe: ApprovalShopProbe; cairoToday: string }): Promise<CustomerPotentialSalesRead> {
+  const asked = new Set(input.customerIds.flatMap((id) => (id ? [String(id)] : [])));
+  const probing = input.probe.pairKeys.size + input.probe.venueIds.size + input.probe.marketingPharmacyIds.size > 0;
+  const halves = halvesUpTo(input.cairoToday.slice(0, 7));
+  if (asked.size === 0 && !probing) return { half: halves[0], customers: [] };
+  const [org, company, families, published] = await Promise.all([loadPhoenixCrmOrg(), readCompany(), readFamilies(), readPublished(input.cairoToday)]);
+  const half = chosenHalf(halves, published, null);
+  const months = monthsOfHalf(half);
+
+  const { customers, rows: customerRows, active } = await companyCustomers(company);
+  const byId = new Map(customers.map((customer) => [customer.customerId, customer]));
+  const links = await activeLinks(company, active);
+  const { shopOf, shops } = groupShops(links);
+  const rawByKey = new Map(company.links.map((row) => [`${row.customer_id}|${row.pharmacy_key}`, row]));
+  const rowsOfShop = new Map<string, ProbeLinkRow[]>();
+  for (const link of links) {
+    const raw = rawByKey.get(`${link.customerId}|${link.pharmacyKey}`);
+    const list = rowsOfShop.get(shopOf(link)) ?? [];
+    list.push({ sourceKind: textOrNull(raw?.source_kind), sourceId: textOrNull(raw?.source_id), directOrderPharmacyId: textOrNull(raw?.direct_order_pharmacy_id) });
+    rowsOfShop.set(shopOf(link), list);
+  }
+  const probeShops = probing ? shopsOnProbe(shops, rowsOfShop, input.probe) : new Set<string>();
+  const onProbe = new Set([...probeShops].flatMap((shopId) => [...(shops.get(shopId)?.customers ?? [])]));
+
+  const hasRx = (customerId: string) => Object.values(byId.get(customerId)?.potential ?? {}).some((rx) => rx > 0);
+  const wantedRows = customerRows.filter((row) => (asked.has(String(row.id)) || onProbe.has(String(row.id))) && hasRx(String(row.id)));
+  const seats = wantedRows.flatMap((row) => org.seats.get(String(row.seat_id)) ?? []);
+  const [names, bricks] = await Promise.all([loadPeopleNames(peopleToName(org, seats)), readBricks(wantedRows.map((row) => String(row.id)))]);
+  const placeOf = new Map(placesOf(org, seats, (hrId) => nameOf(names, hrId)).map((place) => [place.seatId, place]));
+  const wanted = new Set<string>();
+  for (const row of wantedRows) {
+    const customer = byId.get(String(row.id)) as SalesCustomerInput;
+    const seat = org.seats.get(String(row.seat_id));
+    const place = placeOf.get(String(row.seat_id));
+    Object.assign(customer, {
+      customerName: String(row.name ?? ""),
+      lineCode: potentialSalesLineCode(seat?.lineCode ?? seat?.lineName ?? place?.lineName),
+      lineName: place?.lineName ?? "No line",
+      areaName: place?.areaName ?? "Territory",
+      repName: place?.repName ?? null,
+      teamId: place?.teamId ?? "",
+      ...(bricks.get(customer.customerId) ?? { brickId: null, brickName: null }),
+    });
+    wanted.add(customer.customerId);
+  }
+  if (wanted.size === 0) return { half, customers: [] };
+
+  const { all } = await figuresOf({ links, customers, wanted, months, published, office: false, families });
+  return {
+    half,
+    customers: all.map((customer) => ({
+      customer,
+      asked: asked.has(customer.customerId),
+      onProbe: onProbe.has(customer.customerId),
+      probeShops: customer.pharmacies.filter((pharmacy) => probeShops.has(pharmacy.key)).map((pharmacy) => pharmacy.key),
+    })),
   };
 }
 
