@@ -5,10 +5,12 @@ import type { ThemePreference } from "../src/lib/theme/portal-theme.ts";
 
 /**
  * The employee portal's dark theme (owner, 18 Dec 2026: "Build a dark theme" — the whole employee
- * portal, "follows phone + a switch", admin stays light).
+ * portal, admin stays light; later the same day "Default to Light" and "add a switch to change between
+ * light and dark").
  *
- *   1. WHEN it is on: Auto follows the device, Light and Dark override it, and nothing outside a
- *      portal screen ever goes dark — the rule, and the boot script that applies it before first paint.
+ *   1. WHEN it is on: Light by default, Dark only after a press of the top-bar switch, never because the
+ *      phone is dark, and nothing outside a portal screen ever goes dark — the rule, and the boot script
+ *      that applies it before first paint.
  *   2. WHAT it paints: src/styles/portal-dark.css is generated from the code's own classes, so a stale
  *      copy is a failure, and every text shade it maps has to stay legible on the dark grounds.
  *   3. WHAT it must not touch: a dark band and a filled button get their light colours back, so the
@@ -46,41 +48,56 @@ export async function runPortalDarkThemeTests() {
 
   // ------------------------------------------------------------------ 1. when it is on
 
-  assert.equal(theme.parseThemePreference(null), "system", "nothing stored is Auto");
-  assert.equal(theme.parseThemePreference("sepia"), "system", "an unknown value is Auto, never a crash");
+  // Light is the default (owner, 18 Dec 2026: "Default to Light"): only a stored "dark" is Dark.
+  assert.equal(theme.parseThemePreference(null), "light", "nothing stored is Light");
+  assert.equal(theme.parseThemePreference("system"), "light", "the retired Auto reads as Light, so nobody who had it is left dark");
+  assert.equal(theme.parseThemePreference("sepia"), "light", "an unknown value is Light, never a crash");
   assert.equal(theme.parseThemePreference("dark"), "dark");
-  assert.deepEqual([...theme.THEME_PREFERENCES], ["system", "light", "dark"], "the switch reads Auto · Light · Dark");
+  assert.deepEqual([...theme.THEME_PREFERENCES], ["light", "dark"], "two choices, Light and Dark — no Auto");
+  assert.equal(theme.toggledThemePreference("light"), "dark", "one press of the switch turns a light portal dark");
+  assert.equal(theme.toggledThemePreference("dark"), "light", "and a dark one light");
 
-  const cases: Array<[ThemePreference, boolean, boolean, boolean]> = [
-    // preference, device dark, portal showing → dark
-    ["system", true, true, true],
-    ["system", false, true, false],
-    ["dark", false, true, true],
-    ["light", true, true, false],
-    ["dark", true, false, false],
-    ["system", true, false, false],
+  const cases: Array<[ThemePreference, boolean, boolean]> = [
+    // preference, portal showing → dark
+    ["dark", true, true],
+    ["light", true, false],
+    ["dark", false, false],
   ];
-  for (const [preference, systemDark, portalShowing, expected] of cases) {
+  for (const [preference, portalShowing, expected] of cases) {
     assert.equal(
-      theme.isDarkApplied({ preference, systemDark, portalShowing }),
+      theme.isDarkApplied({ preference, portalShowing }),
       expected,
-      `${preference} on a ${systemDark ? "dark" : "light"} device, ${portalShowing ? "in the portal" : "outside it"} → ${expected ? "dark" : "light"}`,
+      `${preference}, ${portalShowing ? "in the portal" : "outside it"} → ${expected ? "dark" : "light"}`,
     );
   }
 
   const boot = theme.PORTAL_THEME_BOOT_SCRIPT;
-  assert.deepEqual(runBoot(boot, { stored: null, path: "/employee-portals/phoenix-crm", systemDark: true }), { dark: true, colorScheme: "dark" }, "Auto on a dark phone: dark before first paint");
-  assert.deepEqual(runBoot(boot, { stored: "dark", path: "/employee-portals", systemDark: false }), { dark: true, colorScheme: "dark" }, "Dark chosen: dark on the portal home");
-  assert.equal(runBoot(boot, { stored: "light", path: "/employee-portals", systemDark: true }).dark, false, "Light chosen beats a dark phone");
+  assert.equal(runBoot(boot, { stored: null, path: "/employee-portals/phoenix-crm", systemDark: true }).dark, false, "HEADLINE: a rep with a dark phone who never pressed the switch opens a LIGHT portal");
+  assert.equal(runBoot(boot, { stored: "system", path: "/employee-portals", systemDark: true }).dark, false, "the retired Auto on a dark phone is light too");
+  assert.deepEqual(runBoot(boot, { stored: "dark", path: "/employee-portals", systemDark: false }), { dark: true, colorScheme: "dark" }, "Dark chosen: dark on the portal home before first paint");
+  assert.equal(runBoot(boot, { stored: "light", path: "/employee-portals", systemDark: true }).dark, false, "Light chosen stays light");
   assert.equal(runBoot(boot, { stored: "dark", path: "/admin/employees", systemDark: true }).dark, false, "an admin page never goes dark, whatever was chosen");
   assert.equal(runBoot(boot, { stored: "dark", path: "/employee-portals-old", systemDark: true }).dark, false, "a path that only STARTS with the prefix is not the portal");
   assert.equal(runBoot(boot, { stored: "dark", path: "/employee-portals", systemDark: true, storageThrows: true }).dark, false, "blocked storage leaves the page light instead of breaking it");
+  assert.doesNotMatch(boot, /matchMedia/, "the boot script never asks the device's dark mode");
+
+  const provider = readFileSync("src/components/layout/theme-provider.tsx", "utf8");
+  assert.doesNotMatch(provider, /matchMedia|prefers-color-scheme/, "the theme never follows the phone's own dark mode");
 
   const layout = readFileSync("app/layout.tsx", "utf8");
   assert.match(layout, /dangerouslySetInnerHTML=\{\{ __html: PORTAL_THEME_BOOT_SCRIPT \}\}/, "the root layout runs the boot script");
   const chrome = readFileSync("src/components/employee-portal/employee-portal-layout.tsx", "utf8");
   assert.match(chrome, /usePortalThemeScope\(\);/, "the portal shell registers itself, so dark applies only while it is mounted");
-  assert.match(chrome, /<PortalThemeSwitch \/>/, "the switch is in the portal's account menu");
+  assert.match(
+    chrome,
+    /<DisplayScaleControl isAdminMode=\{false\} \/>\s*<PortalThemeSwitch \/>\s*<EmployeePortalInbox/,
+    "the switch sits in the top bar's icon group, between zoom and the inbox (owner: \"add a switch to change between light and dark\")",
+  );
+  assert.equal(chrome.split("<PortalThemeSwitch />").length - 1, 1, "one switch, not a second copy in the account menu");
+  const switchSource = readFileSync("src/components/employee-portal/portal-theme-switch.tsx", "utf8");
+  assert.match(switchSource, /setPreference\(toggledThemePreference\(preference\)\)/, "one press flips Light and Dark");
+  assert.match(switchSource, /aria-pressed=\{dark\}/, "a screen reader hears whether dark is on");
+  assert.doesNotMatch(switchSource, /\brounded(?!-none)/, "square edges");
 
   // ------------------------------------------------------------------ 2. what it paints
 

@@ -1,14 +1,17 @@
 # The employee portal's dark theme
 
 Owner, 18 Dec 2026: *"Build a dark theme"* — after *"when a rep is using dark theme the system looks very awful"*
-(PR 1265 had stopped the phone's browser inverting the light app). His choices: **follows the phone + a switch**,
+(PR 1265 had stopped the phone's browser inverting the light app). His first choices: **follows the phone + a switch** (replaced the same day by Light by default + a switch, below),
 and **the whole employee portal** (every employee's portal, Phoenix CRM included); admin stays light.
 
 ## When it is on
 
-- The account menu holds **Auto · Light · Dark** (`src/components/employee-portal/portal-theme-switch.tsx`).
-  Auto is the default and follows the device's `prefers-color-scheme`. The choice is stored per browser under
-  `phoenix-theme` in `localStorage`.
+- **Light is the default** (owner, 18 Dec 2026, later the same day: *"Default to Light"* and *"add a switch to change
+  between light and dark"*). One sun/moon button in the portal's top bar, in the icon group beside zoom and the
+  inbox, flips Light ↔ Dark (`src/components/employee-portal/portal-theme-switch.tsx`): a moon while the portal is
+  light, a sun while it is dark. The choice is stored per browser under `phoenix-theme` in `localStorage`.
+- The device's own `prefers-color-scheme` is **not** followed any more. The first version's *Auto* (the account
+  menu's Auto · Light · Dark) is retired; a stored `system` reads as Light, so nobody who had Auto is left dark.
 - Dark applies **only while a portal screen is drawn** — `isDarkApplied()` in `src/lib/theme/portal-theme.ts`.
   `PORTAL_THEME_BOOT_SCRIPT` (run in `app/layout.tsx` before first paint) decides it from the path; the portal
   shell's `usePortalThemeScope()` keeps it true while mounted, so leaving for an admin page turns it off.
