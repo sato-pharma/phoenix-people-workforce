@@ -572,3 +572,22 @@ export function younisWhereToLook(rows: readonly YounisDoctorRow[], list: Younis
   ];
   return items.filter((item) => item.count > 0);
 }
+
+/** The month's figures for one list in one sentence — the same line under the sheet's table and under the screen's. */
+export function younisSummaryLine(list: YounisList, summary: YounisSummary): string {
+  if (summary.doctors === 0) return `${YOUNIS_LIST_LABEL[list]} — none on the list this month`;
+  return [
+    `${YOUNIS_LIST_LABEL[list]} — ${summary.doctors} on the list`,
+    `covered ${summary.covered} (${percentText(summary.coveragePct)})`,
+    `${summary.visits} visits`,
+    summary.withTarget > 0
+      ? `on target ${summary.onTarget} of ${summary.withTarget} (${percentText(summary.frequencyPct)}), ${summary.under} under, ${summary.over} over`
+      : "no grade target set",
+    `${summary.closeRepeatDoctors} with a repeat inside ${CLOSE_REPEAT_DAYS} days`,
+  ].join(" · ");
+}
+
+/** The key under the table — word for word the same under the Excel sheet and under the screen. */
+export function younisKeyText(): string {
+  return `A tick is a counted visit; a number is two or more on one day. Indigo is a double visit, teal a chain visit; amber is a visit back inside ${CLOSE_REPEAT_DAYS} days. Click a tick (or rest the mouse on it) for its time, who went, the products and the rep's comment. Grey days are Thursday, Friday and national holidays. Pharmacies are not on this sheet.`;
+}

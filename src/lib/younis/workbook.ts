@@ -20,10 +20,10 @@ import JSZip from "jszip";
 import { HOUSE_XLSX_COLORS, HOUSE_XLSX_FONT, HOUSE_XLSX_SIGNAL } from "@/lib/export/house-xlsx-palette";
 import { houseGeneratedAt, writeHouseMasthead } from "@/lib/export/house-xlsx-identity";
 import {
-  CLOSE_REPEAT_DAYS,
   gapsText,
   monthLabel,
-  percentText,
+  younisKeyText,
+  younisSummaryLine,
   visitDaysText,
   visitsPerDay,
   YOUNIS_LIST_LABEL,
@@ -36,10 +36,10 @@ import {
   younisWhereToLook,
   type YounisCardTone,
   type YounisVisitKind,
-  type YounisList,
-  type YounisSummary,
 } from "@/lib/younis/rules";
 import type { YounisReport } from "@/lib/younis/server";
+
+export { younisSummaryLine } from "@/lib/younis/rules";
 
 /** The ground of a day nobody works (Thursday, Friday, a national holiday) — a quiet grey, never a colour. */
 const REST_FILL = "FFEEF1F5";
@@ -62,19 +62,6 @@ const TAIL = [
   { label: "Days between", width: 14 },
   { label: "Note", width: 40 },
 ] as const;
-
-export function younisSummaryLine(list: YounisList, summary: YounisSummary): string {
-  if (summary.doctors === 0) return `${YOUNIS_LIST_LABEL[list]} — none on the list this month`;
-  return [
-    `${YOUNIS_LIST_LABEL[list]} — ${summary.doctors} on the list`,
-    `covered ${summary.covered} (${percentText(summary.coveragePct)})`,
-    `${summary.visits} visits`,
-    summary.withTarget > 0
-      ? `on target ${summary.onTarget} of ${summary.withTarget} (${percentText(summary.frequencyPct)}), ${summary.under} under, ${summary.over} over`
-      : "no grade target set",
-    `${summary.closeRepeatDoctors} with a repeat inside ${CLOSE_REPEAT_DAYS} days`,
-  ].join(" · ");
-}
 
 /**
  * A tick's ground by how the visit was made (owner, 18 Dec 2026: "give the double visits a color and the chain visits
@@ -402,7 +389,7 @@ export async function buildYounisWorkbook(report: YounisReport, generatedAtIso: 
     })),
     {
       emphasis: false,
-      text: `A tick is a counted visit; a number is two or more on one day. Indigo is a double visit, teal a chain visit; amber is a visit back inside ${CLOSE_REPEAT_DAYS} days. Point at a tick (tap it on a phone) for its time, who went, the products and the rep's comment. Grey days are Thursday, Friday and national holidays. Pharmacies are not on this sheet.`,
+      text: younisKeyText(),
     },
     ...(report.holidaysUnread ? [{ emphasis: false, text: "The holiday calendar could not be read, so a holiday may show as a working day." }] : []),
   ];
