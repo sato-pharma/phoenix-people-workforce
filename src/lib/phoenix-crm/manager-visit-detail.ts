@@ -294,3 +294,58 @@ export function managerDaySummaryLine(figures: ManagerDayFigures): string {
   add(figures.productManagerVisits, "product manager visit", "product manager visits");
   return parts.join(" · ");
 }
+
+/**
+ * 🔴 ONE SLOW READ NO LONGER LOSES THE WHOLE DAY (owner, 18 Dec 2026: "make the manager-day page survive a slow
+ * database reply"). At 14:36 Cairo the ride-along read timed out after its 15 seconds and the page showed only
+ * "could not load this day", though his own visits, his plan and his leave had all been read. Each kind of visit is
+ * now read on its own: the kinds that answer are shown, and every kind that did not is NAMED (`unread`), never
+ * drawn as a day with fewer visits. Labels are in the order the reads were given.
+ *
+ * 🔴 A READ THAT TIMES OUT IS TRIED ONCE MORE, AND ONLY THAT (owner, 18 Dec 2026: "make the Manager Day page retry a
+ *    read that times out once"). The 14:36 read was a request lost on the way to the database — the same read
+ *    answered in under a second on the reload — so one more try would have saved the page. Only a TIMEOUT is tried
+ *    again (`isReadTimeout`), never a real database answer, and only once; these are reads, so a repeat is safe. The
+ *    global rule in `src/lib/supabase/server.ts` (no retry on a timeout for every read in the app) is unchanged:
+ *    this is one page, two reads, at most one extra wait. A kind that times out twice is named as before.
+ */
+export async function settleManagerDayVisits<T extends Pick<ManagerDayVisit, "loggedAt" | "id">>(
+  reads: ReadonlyArray<{ label: string; read: () => Promise<T[]> }>,
+  onFailure: (label: string, error: unknown) => void = () => {},
+): Promise<{ visits: T[]; unread: string[] }> {
+  const settled = await Promise.allSettled(
+    reads.map((entry) => entry.read().catch((error: unknown) => (isReadTimeout(error) ? entry.read() : Promise.reject(error)))),
+  );
+  const visits: T[] = [];
+  const unread: string[] = [];
+  settled.forEach((result, index) => {
+    const { label } = reads[index]!;
+    if (result.status === "fulfilled") visits.push(...result.value);
+    else {
+      unread.push(label);
+      onFailure(label, result.reason);
+    }
+  });
+  return { unread, visits: sortManagerDayVisits(visits) };
+}
+
+/** The page's sentence for the kinds of visit that could not be read — the figures are withheld, not shown short. */
+export function managerDayVisitsUnreadNote(unread: readonly string[]): string | null {
+  if (unread.length === 0) return null;
+  const what = unread.length === 1 ? unread[0]! : `${unread.slice(0, -1).join(", ")} and ${unread[unread.length - 1]}`;
+  return `${what[0]!.toUpperCase()}${what.slice(1)} could not be read just now, so this day's figures are not shown and the list below may be missing visits. Reload the page in a minute.`;
+}
+
+/**
+ * True when a read gave up waiting rather than being answered: the client's own "Supabase request timed out." (an
+ * AbortError, `src/lib/supabase/server.ts`), whether it arrives as an Error or as PostgREST's plain error object with
+ * that message and an empty code. A database answer (any error carrying a code, such as PGRST116 or 42501) is not one.
+ */
+export function isReadTimeout(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const shape = error as { name?: unknown; message?: unknown; code?: unknown };
+  const code = typeof shape.code === "string" ? shape.code.trim() : "";
+  if (code !== "") return false;
+  const message = typeof shape.message === "string" ? shape.message : "";
+  return shape.name === "AbortError" || /\btimed out\b/i.test(message) || /AbortError/.test(message);
+}

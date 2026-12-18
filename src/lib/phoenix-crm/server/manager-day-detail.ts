@@ -1,7 +1,7 @@
 import { canAccess, type AccessContext } from "@/lib/auth/permissions";
 import { ApiError, forbiddenError, validationError } from "@/lib/http/api-errors";
 import { logError } from "@/lib/observability/log";
-import { managerDayFigures, type ManagerDayFigures, type ManagerDayVisit } from "@/lib/phoenix-crm/manager-visit-detail";
+import { managerDayFigures, settleManagerDayVisits, type ManagerDayFigures, type ManagerDayVisit } from "@/lib/phoenix-crm/manager-visit-detail";
 import { fieldWeekStart } from "@/lib/phoenix-crm/calendar";
 import type { ManagerDayPlan } from "@/lib/phoenix-crm/manager-day-plan";
 import { isManagerPlanSent } from "@/lib/phoenix-crm/manager-plan-rules";
@@ -13,7 +13,7 @@ import { loadDayActivityOn, type DayActivityRow } from "@/lib/phoenix-crm/server
 import { readDayPrivateCalendarEntries } from "@/lib/phoenix-crm/server/day-private-calendar";
 import type { PrivateCalendarEntry } from "@/lib/phoenix-crm/team-calendar";
 import { computeManagerReports } from "@/lib/phoenix-crm/server/manager-plan-report";
-import { loadManagerVisitDetails } from "@/lib/phoenix-crm/server/manager-visit-details";
+import { loadManagerOwnVisitDetails, loadManagerRideAlongDetails } from "@/lib/phoenix-crm/server/manager-visit-details";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { loadScopeProductManagers } from "@/lib/phoenix-crm/server/scope-product-managers";
 import { seatTierTitle } from "@/lib/phoenix-crm/server/territory";
@@ -77,6 +77,11 @@ export type PhoenixCrmManagerDayDetail = {
     reportsTo: string | null;
   };
   visits: ManagerDayVisit[];
+  /**
+   * The kinds of visit that could not be read ("the manager's own visits", "the visits with a rep"): `visits` holds
+   * only the kinds that answered, so the page withholds the figures and says which kind is missing.
+   */
+  visitsUnread: string[];
   /** The day's planned half-days with their outcomes; null when the plan could not be read (`planUnread`). */
   plan: ManagerDayPlan | null;
   /** The weekly report could not be read, so `plan` is null for a reason that is not about him (said on the page). */
@@ -193,19 +198,31 @@ async function loadPhoenixCrmManagerDayDetail(viewer: PhoenixCrmViewer, day: Man
   })();
   const privateCalendarRead = readDayPrivateCalendarEntries(subject.hrId, date, isTest);
 
-  const [visits, names, { onLeave, leaveUnread }, { plan, planUnread }, { dayActivity, dayActivityUnread }, privateCalendar] = await Promise.all([
-    loadManagerVisitDetails({
-      end: date,
-      isTest,
-      managerHrIds: [subject.hrId],
-      productManagerSlot: subject.productManager,
-      start: date,
-      territoryNameOf: (territorySeatId) => {
-        const seat = viewer.org.seats.get(territorySeatId);
-        return seat ? territoryName(seat) : null;
-      },
-      territorySeatIds: reads,
-    }),
+  const visitInput = {
+    end: date,
+    isTest,
+    managerHrIds: [subject.hrId],
+    productManagerSlot: subject.productManager,
+    start: date,
+    territoryNameOf: (territorySeatId: string) => {
+      const seat = viewer.org.seats.get(territorySeatId);
+      return seat ? territoryName(seat) : null;
+    },
+    territorySeatIds: reads,
+  };
+  // 🔴 EACH KIND OF VISIT IS READ ON ITS OWN (owner, 18 Dec 2026: "make the manager-day page survive a slow database
+  // reply"): a read that times out is tried once more ("retry a read that times out once"), and one that still fails is
+  // named on the page (`visitsUnread`) instead of taking the whole day down with it.
+  const visitsRead = settleManagerDayVisits(
+    [
+      { label: "the manager's own visits", read: () => loadManagerOwnVisitDetails(visitInput) },
+      { label: "the visits with a rep", read: () => loadManagerRideAlongDetails(visitInput) },
+    ],
+    (label, error) => logError("Phoenix CRM manager day could not read some visits", { error, labels: { event: "phoenix_crm_manager_day_visits_unread", part: label } }),
+  );
+
+  const [{ visits, unread: visitsUnread }, names, { onLeave, leaveUnread }, { plan, planUnread }, { dayActivity, dayActivityUnread }, privateCalendar] = await Promise.all([
+    visitsRead,
     namesRead,
     leaveRead,
     planRead,
@@ -239,6 +256,7 @@ async function loadPhoenixCrmManagerDayDetail(viewer: PhoenixCrmViewer, day: Man
     plan,
     planUnread,
     visits,
+    visitsUnread,
   };
 }
 
