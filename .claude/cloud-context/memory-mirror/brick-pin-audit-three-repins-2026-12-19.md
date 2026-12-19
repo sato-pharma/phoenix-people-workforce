@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 35a9372a-02f7-4bd8-bf17-e0e85f03e17b
-  modified: 2026-12-19T19:55:46.372Z
+  modified: 2026-12-19T22:33:10.670Z
 ---
 
 On 19 Dec 2026, about 20:30 Cairo, the owner asked "Check all brick pins" after the Menyet El Nasr fault ([[menyet-el-nasr-brick-pin-was-6km-off-2026-12-19]]). He then answered "All three (Recommended)".
@@ -83,4 +83,11 @@ On 19 Dec 2026, about 20:30 Cairo, the owner asked "Check all brick pins" after 
 - Correction to the line above: the 785 shops were spread through the queue (median rank 5,486), not all at its head.
 - A scratch run of the free id-only search (the same upsert as `searchDistributorShops`, filtered to B209B-4) searched **880 shops**: 867 got a place id, which point at only **146 distinct places**. 6 shops the sheet itself settles were left for the hourly run. 0 failures.
 - **Nothing is placed yet, and nothing can be before 1 Jan 2027:** December's free `suggestion` (8,597 of 8,500) and `listing` (4,599 of 4,500) questions are spent, and a searched shop reaches `distributor_shop_locations` only through one of them. About 40,000 searched candidates were already waiting for suggestions. Raising the cap costs money: the owner's decision only. **He decided (19 Dec, about 22:15 Cairo): "Keep the cap"**, so `FREE_LOOKUPS_A_MONTH` stays and nothing is paid for. Never offer the paid route again for this.
+
+**Unpinned-brick sweep, 20 Dec about 00:30 Cairo** (owner: "Find unpinned bricks"): every brick with an active PM clinic, checked for a `brick_centroid` row with `geocode_status='success'` (the shop queue's join). Only five lack one, all `shared_fallback`, and all already ruled on in [[brick-pins-hand-corrected-2026-10-27]]: الأشراف B209-3 (28 doctors, 11 sheet shops), مدينة قنا - Qena 1 B209-1 (retired, his ruling, 0 shops), دونيه B136-20 (5 doctors, 3 shops), راغب B179-6 (3, 7), المطارسريع B108-9 (1, 1). Nothing pinned.
+- راغب, دونيه and المطارسريع: every doctor already has an offer.
+- الأشراف: its 28 doctors are all the CNS Qena 1 rep's (SEAT-CNS-REP-UE7), all in Qena city itself (0–1.2 km from its centre, one at 5.5 km), and none has an offer. Offers go by distance, so they get the Qena city shops searched tonight once January places them. 🔴 But Qena city's ~240 other-distributor shops (Ramco 129, EGD 64, Sofico 42, MEC 5, EPDA 3) are never queued: the queue searches them only in a brick with a CNS clinic, and these CNS clinics file under الأشراف, not B209B-4.
+- **Searched, same night** (owner: "Search them for CNS"): a scratch run read B209B-4's active Ramco, EGD, Sofico, MEC and EPDA map rows (never El Qema or EPDA-Pharmacies), one per book and code, and ran the free id-only search: **180 searched, 175 with a place id**, 0 failures (Ramco 110, EGD 45, Sofico 19, MEC 5, EPDA 1). 6 the sheet itself settles were left. Each got the turn the queue would give with the 28 CNS customers counted (21 recent buyers first), so January's checks reach them early. Placement waits for 1 Jan like the rest.
+- **CNS gaps, 20 Dec about 00:35 Cairo** (owner: "Count CNS gaps"; scratch `cns-gaps.ts`, every book as CNS is offered): 2,717 validated PM doctors with a clinic on 33 CNS rep seats. 97 have no pharmacy left to offer; 41 of those already have linked pharmacies (New Cairo CA2 26, امبروزو AB3 10, D22 2, AB4 2, UE6 1). **56 have nothing:** Qena 1 UE7 45 (28 الأشراف, 17 on B209-1, all in Qena city, covered by tonight's two searches from January), CA4 4 (الجبل الاصفر 3, ابو زعبل 1), GZ7 4 (6 October 3, الشيخ زايد 1), GZ5 1 (البساتين), AB4 1 (دمنهور), UE6 1.
+- Shared pins where both bricks have clinics: العصافرة قبلي / العصافره ميامى (both AB1) and المناشي البلد / المناشى (both GZ3, left as they are on 3 Nov). Same area each, so no credit moves.
 - Qena 2 still has 70 doctors with a clinic and no offer (Anti Infective 43, Pedia 27; 66 of them in مدينة قنا). Re-count after the January runs.

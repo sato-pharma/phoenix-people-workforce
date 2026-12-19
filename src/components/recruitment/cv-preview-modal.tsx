@@ -14,6 +14,7 @@ import { useDialogA11y } from "@/components/ui/use-dialog-a11y";
 import { reportClientError } from "@/lib/error-monitor/report-client-error";
 import { detectCvFileKind } from "@/lib/recruitment/cv-file-kind";
 import { buildCvPreviewFailureReport, CvPreviewNotice, type CvPreviewStage } from "@/lib/recruitment/cv-preview-failure-report";
+import { findCvTextLinks, safeCvLinkHref } from "@/lib/recruitment/cv-link-href";
 import { hasPhoneLike, maskPhoneLike } from "@/lib/recruitment/cv-phone-redaction";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP, clampZoom, cvFitZoom } from "@/components/recruitment/cv-fit-zoom";
@@ -128,6 +129,38 @@ type Props = CvDownloadAllowance & {
 // same approach Google Drive/Notion use, so it behaves identically for every user regardless
 // of their browser's PDF settings, and also works on mobile (which can't render PDF iframes
 // at all).
+// An address printed as plain text gets a link box over exactly where it is printed. The box is
+// measured from the text layer's own run (a Range over the matched characters, so the span's
+// stretch and the zoom are already in it) and stored as a PERCENTAGE of the page box, so a later
+// zoom moves it with the page. An address the PDF already links is left to that annotation.
+function layTextLinks(pageBox: HTMLElement, textLayer: HTMLElement, linkLayer: HTMLElement, annotated: Set<unknown>) {
+  const page = pageBox.getBoundingClientRect();
+  if (page.width <= 0 || page.height <= 0) return;
+  for (const span of textLayer.querySelectorAll("span")) {
+    const node = span.firstChild;
+    if (!node || node.nodeType !== Node.TEXT_NODE) continue;
+    for (const link of findCvTextLinks(node.textContent ?? "")) {
+      if (annotated.has(link.href)) continue;
+      const range = document.createRange();
+      range.setStart(node, link.start);
+      range.setEnd(node, link.end);
+      const box = range.getBoundingClientRect();
+      if (box.width <= 0 || box.height <= 0) continue;
+      const anchor = document.createElement("a");
+      anchor.className = "cv-text-link";
+      anchor.href = link.href;
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer nofollow";
+      anchor.title = link.href.replace(/^mailto:/, "");
+      anchor.style.left = `${((box.left - page.left) / page.width) * 100}%`;
+      anchor.style.top = `${((box.top - page.top) / page.height) * 100}%`;
+      anchor.style.width = `${(box.width / page.width) * 100}%`;
+      anchor.style.height = `${(box.height / page.height) * 100}%`;
+      linkLayer.appendChild(anchor);
+    }
+  }
+}
+
 // The bytes arrive base64-encoded as plain text — src/lib/recruitment/file-response.ts explains
 // why they cannot be sent as a PDF. atob yields a binary string; copy it out into real bytes.
 // The ArrayBuffer is allocated explicitly rather than by length: `new Uint8Array(n)` is typed
@@ -509,6 +542,105 @@ export function CvDocumentView({
                   kind,
                   route: typeof window !== "undefined" ? window.location.pathname : null,
                   stage: "text-layer",
+                });
+                if (report) reportClientError(report);
+              }
+              if (!active) return;
+
+              // ── A DRAG THAT CROSSES A GAP STAYS ON THE WORDS IT CROSSED ────────────────────
+              //
+              // pdf.js's own viewer adds this, not the bare TextLayer: a block under the text and,
+              // while the button is down, over the whole page. Without it a drag that passes over
+              // the white between two lines lands on the layer itself, and the browser jumps the
+              // selection to the end of the page, so a copy carried half the CV (20 Dec 2026).
+              if (textLayer.isConnected) {
+                const endOfContent = document.createElement("div");
+                endOfContent.className = "endOfContent";
+                textLayer.appendChild(endOfContent);
+                textLayer.addEventListener("pointerdown", () => {
+                  textLayer.classList.add("selecting");
+                  document.addEventListener("pointerup", () => textLayer.classList.remove("selecting"), { once: true });
+                });
+              }
+
+              // ── THE LINKS PRINTED IN THE CV OPEN ──────────────────────────────────────────
+              //
+              // A PDF's links are annotations beside its text, and a canvas draws them as ink only,
+              // so an email or a LinkedIn line was a picture of a link (owner, 20 Dec 2026:
+              // "clickable links are not working"). pdf.js's AnnotationLayer lays each one over the
+              // page as a real <a>. Most CVs have none, though: they print the email or LinkedIn
+              // as plain text, so the text layer's own words are searched too (`findCvTextLinks`)
+              // and each address gets a box over exactly where it is printed. Only web pages and
+              // email addresses open, in a new tab (`safeCvLinkHref`); a jump inside the PDF, a
+              // form field or a script is left as ink.
+              // It sits inside `selectable` on purpose: a link can carry the phone number a
+              // redacted page paints out (tel:, wa.me), and a reader who may not take the CV away
+              // may not lift its addresses either.
+              try {
+                const annotations = await page.getAnnotations({ intent: "display" });
+                const links = annotations.filter(
+                  (annotation: { subtype?: string; url?: unknown }) =>
+                    annotation.subtype === "Link" && safeCvLinkHref(annotation.url) !== null,
+                );
+                const linkLayer = document.createElement("div");
+                linkLayer.className = "cv-link-layer";
+                pageBox.appendChild(linkLayer);
+                if (links.length > 0 && active) {
+                  const linkService = {
+                    externalLinkEnabled: true,
+                    addLinkAttributes(link: HTMLAnchorElement, url: string) {
+                      const href = safeCvLinkHref(url);
+                      if (!href) return;
+                      link.href = href;
+                      link.target = "_blank";
+                      link.rel = "noopener noreferrer nofollow";
+                      link.title = href.replace(/^mailto:/, "");
+                    },
+                    getDestinationHash: () => "#",
+                    getAnchorUrl: () => "#",
+                    goToDestination: () => undefined,
+                    goToPage: () => undefined,
+                    executeNamedAction: () => undefined,
+                    executeSetOCGState: () => undefined,
+                    setHash: () => undefined,
+                  };
+                  await new pdfjsLib.AnnotationLayer({
+                    div: linkLayer,
+                    page,
+                    viewport: viewport.clone({ dontFlip: true }),
+                    accessibilityManager: null,
+                    annotationCanvasMap: null,
+                    annotationEditorUIManager: null,
+                    structTreeLayer: null,
+                    commentManager: null,
+                    linkService,
+                    annotationStorage: null,
+                  }).render({
+                    annotations: links,
+                    div: linkLayer,
+                    page,
+                    viewport: viewport.clone({ dontFlip: true }),
+                    linkService: linkService as never,
+                    renderForms: false,
+                  });
+                }
+                if (active && textLayer.isConnected) {
+                  const annotated = new Set(
+                    links.map((link: { url?: unknown }) => safeCvLinkHref(link.url)).filter(Boolean),
+                  );
+                  layTextLinks(pageBox, textLayer, linkLayer, annotated);
+                }
+                if (!linkLayer.hasChildNodes()) linkLayer.remove();
+              } catch (linkError) {
+                // Like the text layer: the page stays, only its links are lost, and it is reported.
+                pageBox.querySelector(".cv-link-layer")?.remove();
+                const report = buildCvPreviewFailureReport({
+                  caught: linkError,
+                  fileName,
+                  httpStatus,
+                  kind,
+                  route: typeof window !== "undefined" ? window.location.pathname : null,
+                  stage: "link-layer",
                 });
                 if (report) reportClientError(report);
               }
