@@ -55,16 +55,15 @@ LOOP BAN: never re-enter work you could finish (check, verify or status again, p
 CLOSING BAN: he never types a closing message — in any wording or language, never close, end, stop, quit, exit, leave, bye, done, finish, wrap up, thanks, ok, cool, perfect, a bare yes or go, or a question back to Claude.
 NEVER ECHO THE LINE: "nothing is waiting on you" is YOUR sentence — never suggest it or a paraphrase.`;
 
-const PHOENIX = `PHOENIX SUGGESTION CONTEXT — how the owner phrases his NEXT message, measured from 2,956 prompts he typed in his last 150 Phoenix sessions. Use it for the **Next step:** line and for any predicted next prompt.
-He types short imperatives. His ship cycle, in his own words:
-1. "fix the" + the real thing's name · "now fix" + the real thing's name
-2. commit and open the PR · push it and open the PR   (automatic since 2026-09-16 — never suggested)
-3. merge it when green · "merge" + the real PR number + "when CI is green"   ("merge it" opened 266 of the 2,956)
-Every suggestion names its real target; never copy a placeholder or a pattern word from this list into one.
-4. retire the worktree · delete the branch too
-A production migration is NOT one of his stages: AGENTS.md §8 pre-authorizes Supabase writes, apply_migration included — Claude applies it in the turn, announcing a destructive or bulk production change first. Never suggest "apply the migration".
-Stage 2 (commit, push, open the PR) is AUTOMATIC since 2026-09-16 (owner rule) — Claude does it in the turn, never suggests it. Only the stages that need HIS approval are suggestions: merge, and retire the worktree and delete the branch. Verifying production after a merge, watching CI and reading a status are Claude's own work — do them in the turn and report the result; never suggest them. When the cycle is complete, offer his own open work, or one labelled idea (owner rule, 2026-12-16). Never skip a stage, never repeat one already done.
-Never predict an approval that is not his, or an override: approving for the CEO, sending email, publishing or reopening a month, re-raising a settled decision. A protected action names its target ("merge 3805 when green", "retire _wt-closing-fix and delete its branch") — never a bare "yes" or "go".`;
+// Shortened 2026-12-19 (owner: "shorten the Phoenix suggestion context"): 1,807 -> ~900 chars. Dropped only what
+// ALWAYS above already says (commit/push/PR never suggested, "merge 3805 when green", no placeholders, checks are
+// Claude's own work, the three forms); the old wording is in the .bak-20261219-pre-phoenix copy.
+const PHOENIX = `PHOENIX SUGGESTION CONTEXT — how he phrases his NEXT message, from 2,956 prompts in his last 150 Phoenix sessions. Short imperatives, each naming its real target:
+- "fix the" or "now fix" + the real thing's name;
+- "merge" + the real PR number + "when green" ("merge it" opened 266 of the 2,956);
+- "retire" + the worktree + "and delete its branch" ("retire _wt-closing-fix and delete its branch").
+Commit, push, the PR, CI, verifying production and a production migration are Claude's own work, never suggested: AGENTS.md §8 pre-authorizes Supabase writes, apply_migration included, so apply it in the turn and announce a destructive or bulk production change first. Never skip a stage or repeat one already done.
+Never predict an approval that is not his, or an override: approving for the CEO, sending email, publishing or reopening a month, re-raising a settled decision.`;
 
 // 2026-10-12, owner: "ALWAYS SUGGESTIONS ON NEVER OFF". Self-heal both switches at every session
 // start. A /config toggle, an app update or a settings rewrite could flip them off, and nothing

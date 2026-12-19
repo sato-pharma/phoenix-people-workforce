@@ -63,17 +63,36 @@ const template = (whole) => {
 // Same match as session-recall.mjs: a line whose first letters are WITHDRAWN.
 const MARK = /^[^\p{L}\n]*WITHDRAWN\b.*$/gmu;
 // A "WITHDRAWN — none other." line is a placeholder, not a claim.
-const marks = (text) => (String(text).replace(/<analysis>[\s\S]*?<\/analysis>/i, '').match(MARK) || []).filter((m) => !/^[^\p{L}]*WITHDRAWN\W+(none|nothing|no other|n\/a)\b/iu.test(m));
+const NONE = /^[^\p{L}]*WITHDRAWN\W+(none|nothing|no other|n\/a)\b/iu;
+// A heading names no claim: the claims are the bullets under it (19 Dec 2026 scan, all seen in real summaries:
+// "**WITHDRAWN (never state again):**", "**Withdrawn claims** (never state again):", "## WITHDRAWN claims").
+const HEADING = /^[^\p{L}\n]*withdrawn\b(?:\s+claims?)?[^\p{L}\n]*(?:\([^)\n]*\))?[^\p{L}\n]*$/iu;
+const BULLET = /^\s*[-*•]\s+/;
+// Several claims may share one line, joined by " · " ("WITHDRAWN (earlier): A (…) · B (…)").
+// The list ends at a blank line after its items, at any other line, or at a bullet less indented than its first item
+// (19 Dec 2026: "- **Mistake this window:** …" right after an indented list was read as a claim).
+const indentOf = (line) => line.match(/^\s*/)[0].length;
+const marks = (text) => { const out = []; let under = false; let seen = false; let depth = -1;
+  for (const line of String(text).replace(/<analysis>[\s\S]*?<\/analysis>/i, '').split('\n')) {
+    if (HEADING.test(line)) { under = true; seen = false; depth = -1; continue; }
+    if (under && BULLET.test(line)) { if (depth < 0) depth = indentOf(line); else if (indentOf(line) < depth) under = false; }
+    const item = under && BULLET.test(line);
+    if (/^[^\p{L}\n]*WITHDRAWN\b/u.test(line)) { if (!item) under = false; else seen = true;
+      if (!NONE.test(line)) line.split(' · ').forEach((p, i) => out.push(i ? 'WITHDRAWN — ' + p : p)); continue; }
+    if (item) { seen = true; const t = line.replace(BULLET, ''); if (!/^(none|nothing)\b/i.test(t)) t.split(' · ').forEach((p) => out.push('WITHDRAWN — ' + p)); continue; }
+    if (under && (line.trim() || seen)) under = false; }
+  return out.filter((m) => keyOf(m)); }; // a bare "WITHDRAWN —" names nothing
 // Only the CLAIM is compared - the part before ";" or "That was wrong" - since what is true instead gets reworded most.
 const claimOf = (m) => m.replace(/^[^\p{L}]+/u, '').replace(/^WITHDRAWN\W*/i, '').split(/;|\bthat was wrong\b|\bwhat is true\b/i)[0];
 const keyOf = (m) => claimOf(m).replace(/[*`]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().slice(0, 160);
 // The same claim reworded is still kept (2026-12-19: one session's three summaries wrote "122 module rule files"
-// three different ways). A claim counts as kept when 60% of the shorter wording's words appear in the other.
+// three different ways).
 const STOPW = new Set(['the', 'and', 'was', 'were', 'that', 'this', 'with', 'for', 'already', 'taken', 'back', 'plainly', 'said', 'reply', 'him', 'his', 'not', 'are', 'but']);
 const wordsOf = (k) => [...new Set(k.split(' ').filter((w) => (w.length > 2 || /^\d+$/.test(w)) && !STOPW.has(w)))].slice(0, 20);
-// Measured against the SHORTER claim: a later summary often writes the same claim in fewer words (19 Dec scan,
-// "commit 56c8b2da12 would fix 1278" for a 17-word original). At least two words must be shared.
-const sameClaim = (a, b) => { const wa = wordsOf(a); const wb = wordsOf(b); if (!wa.length || !wb.length) return a === b; const B = new Set(wb); const shared = wa.filter((w) => B.has(w)).length; return shared >= Math.min(2, wa.length, wb.length) && shared / Math.min(wa.length, wb.length) >= 0.6; };
+// CONSERVATIVE on purpose (19 Dec scan of 509 summaries: every looser rule flagged claims that were kept, only
+// reworded - "the spare restarted (17:47)" for a 20-word original). A claim counts as kept when it shares two
+// meaningful words with one WITHDRAWN line of the new summary, so a drop it names is a real one; it can miss some.
+const sameClaim = (a, b) => { const wa = wordsOf(a); const wb = wordsOf(b); if (!wa.length || !wb.length) return a === b; const B = new Set(wb); const shared = wa.filter((w) => B.has(w)).length; return shared >= 2 || (shared >= 1 && Math.min(wa.length, wb.length) === 1); };
 const distinct = (keys) => keys.reduce((out, k) => (out.some((o) => sameClaim(o, k) || sameClaim(k, o)) ? out : [...out, k]), []);
 const textOf = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.filter((x) => x?.type === 'text').map((x) => x.text).join('\n') : '');
 

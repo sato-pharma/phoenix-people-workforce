@@ -5,10 +5,10 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 
 | file | bytes | sha256 |
 | --- | --- | --- |
-| `CLAUDE.md` | 12332 | `ee0c1c7c3e961edf` |
+| `CLAUDE.md` | 11660 | `3ef142c47f1f9f84` |
 | `docs/standing-rules-account.md` | 28763 | `6d8d0f071ade3657` |
 | `hooks/cloud-first-router.mjs` | 7416 | `7b674e6f4f2a7109` |
-| `hooks/compact-summary-log.mjs` | 9112 | `d66b7a9d77a21798` |
+| `hooks/compact-summary-log.mjs` | 10717 | `d3ce4f14a589b646` |
 | `hooks/dev-server-reaper.mjs` | 44955 | `8c3d38d30cd80ad6` |
 | `hooks/dispatch.json` | 5848 | `4c11cb0fbf0c02e0` |
 | `hooks/effort-advisor.mjs` | 5509 | `1c6149ac5f7b6e07` |
@@ -42,7 +42,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `hooks/speak-arabic-reply.mjs` | 1580 | `becd27f0c48b6d25` |
 | `hooks/speak-on-request.mjs` | 3539 | `07e2f80bc1deaa39` |
 | `hooks/statusline.mjs` | 12556 | `9f4e1c651a78acb3` |
-| `hooks/suggestion-context.mjs` | 10123 | `b33bbf3f8df7797c` |
+| `hooks/suggestion-context.mjs` | 9504 | `fecb1ffaae144e6e` |
 | `hooks/task-rules-reminder.mjs` | 6836 | `8b89013c99491660` |
 | `hooks/weekly-review-readonly.mjs` | 16071 | `678e3e0bd1b922dc` |
 | `scripts/account-bridge/scripts/bridge.mjs` | 7872 | `b952a20b15b09353` |
@@ -92,6 +92,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/office-spare.ps1` | 3025 | `198d721366b56c9a` |
 | `scripts/phoenix-dev-speed.ps1` | 6500 | `65f4b74bb9051427` |
 | `scripts/phoenix-heavy-work-tuneup.ps1` | 9609 | `85e6646d2c665b38` |
+| `scripts/phoenix-primary-follow.mjs` | 4559 | `044d733d7dfff041` |
 | `scripts/phx-job-cap.ps1` | 9390 | `268658bee927ed3e` |
 | `scripts/phx-job-cap.test.ps1` | 5398 | `e6fc8217161e0f53` |
 | `scripts/phx-live-box/firewall.sh` | 1840 | `1389f01ed6b12014` |
