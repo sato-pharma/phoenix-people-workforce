@@ -8,6 +8,7 @@ import { describeCopiedHistoryLine, mergeableFields } from "../src/lib/recruitme
 import {
   appendOnlyChildTables,
   childTables,
+  copiedVerbatimTables,
   dedupedChildTables,
   leftToTheForeignKey,
   linkedByOwnColumn,
@@ -284,12 +285,18 @@ export async function runCandidateMergeAtomicTests() {
       ),
     ].map((match) => ({ column: match[2], onDelete: (match[3] ?? "no action").toLowerCase(), table: match[1] }));
     assert.ok(keys.length >= 20, `the schema baseline names every foreign key to ats_candidates (read ${keys.length})`);
-    const carried = new Set<string>([...childTables, ...dedupedChildTables.map((spec) => spec.table)]);
+    const carried = new Set<string>([
+      ...childTables,
+      ...dedupedChildTables.map((spec) => spec.table),
+      ...copiedVerbatimTables.map((spec) => spec.table),
+    ]);
+    const relinked = new Set<string>(linkedByOwnColumn.map((link) => `${link.table}.${link.column}`));
     const left = new Map<string, (typeof leftToTheForeignKey)[number]>(
       leftToTheForeignKey.map((entry) => [`${entry.table}.${entry.column}`, entry]),
     );
     for (const key of keys) {
       if (carried.has(key.table) && key.column === "candidate_id") continue;
+      if (relinked.has(`${key.table}.${key.column}`)) continue;
       const entry = left.get(`${key.table}.${key.column}`);
       assert.ok(
         entry,
@@ -304,8 +311,75 @@ export async function runCandidateMergeAtomicTests() {
         `${entry.table}.${entry.column} is in leftToTheForeignKey but no longer points at ats_candidates`,
       );
       assert.ok(!carried.has(entry.table), `${entry.table} is carried by the merge AND left to the foreign key`);
+      assert.ok(!relinked.has(`${entry.table}.${entry.column}`), `${entry.table}.${entry.column} is re-linked AND left to the foreign key`);
     }
     assert.ok(carried.has("ats_candidate_placements"), "a person's tab filing must travel with a merge");
+
+    // ── 5b2. THE EIGHT REVIEWED ON 19 DEC 2026 TRAVEL (owner: "Move the 8 tables") ───────────────
+    // Each is something a person did about THIS applicant. Left to the foreign key, the four CASCADE
+    // ones were deleted with the duplicate — the Medical Rep interview result among them, whose
+    // confirmed area outranks the tab filing — and the four SET NULL ones were left pointing at nobody.
+    for (const table of [
+      "ats_mr_hiring_step_results",
+      "ats_mr_hiring_recommendations",
+      "ats_mr_area_manager_notices",
+      "ats_candidate_call_results",
+      "ats_interview_request_items",
+      "ats_whatsapp_template_sends",
+      "whatsapp_inbox_conversations",
+    ]) {
+      assert.ok(carried.has(table), `${table} belongs to the person, so a merge must move it to the kept record`);
+    }
+    assert.ok(
+      relinked.has("whatsapp_inbox_messages.saved_to_candidate_id"),
+      "an inbox attachment's saved-to link must follow its file to the kept record",
+    );
+    // Only derived or already-decided rows may stay with the foreign key.
+    assert.deepEqual(
+      leftToTheForeignKey.map((entry) => entry.table).sort(),
+      ["ats_candidate_call_actions", "ats_candidate_cv_embeddings", "ats_candidate_cv_embeddings_bge_m3"],
+      "a new table left to the foreign key is a reviewed decision with its reason written in candidate-merge-service.ts",
+    );
+    // A re-link is reported, so the inbox count comes back in the function's answer.
+    assert.ok(
+      sql.includes("jsonb_build_object('whatsapp_inbox_messages', v_count)"),
+      "the merge function reports how many saved attachments it re-linked",
+    );
+  }
+
+  // ── 5d. MEDICAL REP HIRING IS APPEND-ONLY, SO IT IS COPIED, NEVER RE-POINTED ──────────────────────
+  // phx_ats_mr_hiring_append_only refuses an UPDATE (23001) and lets a DELETE through only as a
+  // cascade. The first draft re-pointed these rows and the staging rehearsal failed on the trigger.
+  {
+    const deleteAt = sql.indexOf("delete from public.ats_candidates where id = p_duplicate_id");
+    for (const spec of copiedVerbatimTables) {
+      assert.ok(!sql.includes(`update public.${spec.table}`), `${spec.table} is append-only — an UPDATE of it can only ever fail`);
+      const insertAt = sql.indexOf(`insert into public.${spec.table}`);
+      assert.ok(insertAt > 0 && insertAt < deleteAt, `${spec.table} must be copied onto the kept record before the duplicate is deleted`);
+      const columnList = sql.slice(insertAt, sql.indexOf(")", insertAt));
+      for (const column of ["candidate_id", ...spec.columns]) {
+        assert.ok(columnList.includes(column), `${spec.table}: ${column} is carried over verbatim`);
+      }
+      assert.ok(!sql.includes(`delete from public.${spec.table}`), `${spec.table}: the trigger allows only the cascade to remove the original`);
+      assert.ok(sql.includes(`jsonb_build_object('${spec.table}', v_count)`), `${spec.table}: the copies are counted for the summary`);
+    }
+    // Every column the table has, bar its own id and the candidate, is in the copy — a new column the
+    // copy does not name would arrive empty on the kept record.
+    const schema = readFileSync(new URL("../supabase/schema/production.sql", import.meta.url), "utf8");
+    for (const spec of copiedVerbatimTables) {
+      const start = schema.indexOf(`CREATE TABLE public.${spec.table} (`);
+      const body = schema.slice(start, schema.indexOf("\n);", start));
+      const columns = [...body.matchAll(/^\s{4}([a-z_]+) /gm)].map((match) => match[1]).filter((name) => name !== "id" && name !== "candidate_id");
+      assert.ok(columns.length > 3, `${spec.table}: the schema baseline lists its columns`);
+      assert.deepEqual([...spec.columns].sort(), columns.sort(), `${spec.table}: copiedVerbatimTables names every column the table has`);
+    }
+    // The notice follows its result to the copy, inside the loop that made it.
+    const loop = sql.slice(sql.indexOf("for v_result in"), sql.indexOf("end loop;", sql.indexOf("for v_result in")));
+    assert.ok(loop.includes("returning id into v_new_id"), "each copied result's new id is kept");
+    assert.ok(
+      /update public\.ats_mr_area_manager_notices\s+set candidate_id = p_survivor_id, result_id = v_new_id\s+where result_id = v_result\.id;/.test(loop),
+      "an area manager's notice about a result is pointed at the copy, or it cascades away with the original",
+    );
   }
 
   // ── 5c. THE TAB FILING: MOVED, OR THE KEPT ONE'S BLANKS FILLED ──────────────────────────────────
@@ -537,6 +611,39 @@ export async function runCandidateMergeAtomicTests() {
         + "1 tab filing could not move across — the record being kept already had its own, so it was dropped. "
         + "The kept record's tab filing took the region and area it was missing from the duplicate's.",
       "a moved tab filing is said, and so is the kept one taking the duplicate's region and area",
+    );
+  }
+
+  // (e) The person's own records: interview results and a recommendation are COPIED (append-only),
+  // calls and a chat are moved; a notice, a request line and a template send move silently.
+  {
+    const calls: Call[] = [];
+    const result = await mergeCandidates(access, { duplicateId, survivorId }, {
+      client: fakeClient(calls, {
+        data: {
+          candidate: null,
+          copied: { ats_mr_hiring_recommendations: 1, ats_mr_hiring_step_results: 3 },
+          deduped: {},
+          reassigned: {
+            ats_candidate_call_results: 2,
+            ats_interview_request_items: 1,
+            ats_mr_area_manager_notices: 1,
+            ats_whatsapp_template_sends: 1,
+            whatsapp_inbox_conversations: 1,
+          },
+          relinked: { whatsapp_inbox_messages: 2 },
+        },
+        error: null,
+      }) as never,
+      loadCandidate: async (id: string) => (id === survivorId ? candidate({ id }) : id === duplicateId ? candidate({ id }) : null),
+      mirrorCvs: async () => undefined,
+    });
+    assert.equal(
+      result.summary,
+      "Merged the duplicate record for Ahmed Hassan. Moved 2 logged calls and 1 WhatsApp chat across. "
+        + "Copied 3 Medical Rep interview results and 1 hiring recommendation onto this record — those are append-only, "
+        + "so the rows are copied rather than moved. Nothing was missing here, so no details changed.",
+      "the merge tells the recruiter the interview results and the chat now sit on the kept record",
     );
   }
 }
