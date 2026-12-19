@@ -50,3 +50,25 @@ export const DETAILS_READS_PER_RUN = 20;
 export function detailsReadsFor(budgetLeft: number): number {
   return Math.max(0, Math.min(budgetLeft, DETAILS_READS_PER_RUN));
 }
+
+/**
+ * 🔴 AN ORDER IS READ AGAIN AFTER ITS FIRST COPY (19 Dec 2026 audit: not one of 8,118 orders had been, so an order the
+ * agency cancelled kept counting as live). Each run re-reads up to this many orders placed in the last
+ * REFRESH_WINDOW_DAYS, the least recently read first — ~40 orders a day, so each is read again about every two hours.
+ */
+export const REFRESH_READS_PER_RUN = 10;
+export const REFRESH_WINDOW_DAYS = 14;
+
+export function refreshReadsFor(budgetLeft: number): number {
+  return Math.max(0, Math.min(budgetLeft, REFRESH_READS_PER_RUN));
+}
+
+/**
+ * The start of the note the sync saves when it has found no new order for a day. It is a WARNING, not a failed read:
+ * the dashboard says so in those words, and an email beside it says its "no orders" may be wrong.
+ */
+export const SYNC_QUIET_NOTE_PREFIX = "no order newer than number";
+
+export function isSyncQuietNote(lastError: string | null | undefined): boolean {
+  return (lastError ?? "").startsWith(SYNC_QUIET_NOTE_PREFIX);
+}

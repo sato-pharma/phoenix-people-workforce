@@ -36,6 +36,7 @@
 - [Hadeer's hand pins, 19 Dec](hand-pins-for-hadeer-sheet-shops-2026-12-19.md) - 39 sheet-shop rows pinned from Google Maps (12 for her own 7 shops, 27 near doctors with no offer); offers 80 → 104 of 107; her Hadayek El Ahram clinics are filed in Abu Rawash B206-2. Giza Pedia sweep: +16 rows, GZ1 114/114, all Giza 479 of 483.
 - [Salma's 13 hand pins, 19 Dec](hand-pins-for-salma-sheet-shops-2026-12-19.md) - Shibin/Quesna/Tala sheet shops pinned; 30.5529345,31.0042943 is Google's generic Shibin point, never a pin.
 - [Menyet El Nasr pin 6.5 km off, 19 Dec](menyet-el-nasr-brick-pin-was-6km-off-2026-12-19.md) - B188-2 re-pinned, 28 places refiled from دكرنس, shop searches reset; Yara Youssef's 5 doubles merged (links moved first).
+- [Brick-pin audit, 3 re-pins, 19 Dec](brick-pin-audit-three-repins-2026-12-19.md) - Tala, Hadayek El Ahram and Damanhour–Shubrakhit pins moved to Google town points, 153 places refiled; 26 Shubrakhit clinics now under الرحمانيه by his choice.
 - [Yara's Menyet El Nasr hand pins, 19 Dec](hand-pins-for-yara-menyet-el-nasr-2026-12-19.md) - 22 rows / 18 town shops pinned from Google Maps; her Menyet El Nasr doctors 0 → 15 of 15 with an offer, seat 59 → 74 of 87.
 
 

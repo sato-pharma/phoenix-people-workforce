@@ -462,15 +462,32 @@ async function checkTheSync(): Promise<void> {
     assert.deepEqual(ran.freshOrders.map((row) => row.order_number), [104], "and it is offered for its WhatsApp message");
   }
 
+  // 🔴 A held order is read again, so a status the agency set on the store reaches the figures (19 Dec 2026 audit: not
+  // one of 8,118 orders had been). A refreshed order is never offered for a second WhatsApp message.
+  {
+    const world = holdingOrder100(30);
+    world.tables.satoslim_online_orders![0]!.status = "pending";
+    const { asked, ran } = await syncAgainst(world, (n) => (n === 100 ? new Response(JSON.stringify({ cart_items: [{ price: 330, product: { name: "Satoslim" }, quantity: 1 }], cost: 330, created_at: new Date(Date.now() - 30 * 3_600_000).toISOString(), id: "eo-100", shipping_cost: 0, short_id: 100, status: "canceled", total_cost: 330 }), { headers: { "content-type": "application/json" }, status: 200 }) : notThere()));
+    assert.ok(asked.includes(100), "the held order is asked for again");
+    assert.equal(ran.refreshed, 1);
+    assert.equal(world.tables.satoslim_online_orders!.find((row) => row.order_number === 100)?.status, "canceled", "🔴 the agency's cancel reaches Phoenix");
+    assert.deepEqual(ran.freshOrders, [], "a refreshed order is never greeted again");
+    const old = holdingOrder100(15 * 24);
+    const past = await syncAgainst(old, notThere);
+    assert.equal(past.asked.includes(100), false, "an order older than the fortnight is left alone");
+  }
+
   // With no new order for six hours the read looks further still; after a day the state says so.
   {
     const quiet = await syncAgainst(holdingOrder100(7), notThere);
-    assert.deepEqual([quiet.asked.length, quiet.ran.error ?? null, quiet.state.last_error], [20, null, null], "seven quiet hours: twenty numbers ahead are read");
+    const ahead = (asked: number[]) => asked.filter((n) => n > 100).length;
+    assert.deepEqual([ahead(quiet.asked), quiet.ran.error ?? null, quiet.state.last_error], [20, null, null], "seven quiet hours: twenty numbers ahead are read");
+    assert.deepEqual(quiet.asked.filter((n) => n <= 100), [100], "🔴 and the held order of the last fortnight is read again (19 Dec 2026 audit)");
     const silent = await syncAgainst(holdingOrder100(25), notThere);
     assert.match(String(silent.ran.error), /no order newer than number 100 has been found for more than a day/, "🔴 a day with no new order is said, never a silent caught-up");
     assert.equal(silent.state.last_error, silent.ran.error, "and it is in the state the dashboard reads");
     const busy = await syncAgainst(holdingOrder100(1), notThere);
-    assert.deepEqual([busy.asked.length, busy.ran.error ?? null], [8, null], "an hour after the last order nothing is wrong: eight numbers are read");
+    assert.deepEqual([ahead(busy.asked), busy.ran.error ?? null], [8, null], "an hour after the last order nothing is wrong: eight numbers are read");
   }
 
   // 🔴 An outage that merely says "not found" is a failure to read again, never a missing order: the history
