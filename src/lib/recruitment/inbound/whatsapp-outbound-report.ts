@@ -51,6 +51,13 @@ export type WhatsAppOutboundReport = {
    * reply count may be compared to, and what decides quiet-versus-broken on the page.
    */
   inboundSinceLogging: number;
+  /**
+   * When the INBOUND log holds its first message; null while it holds none. The inbound table began
+   * recording long after the outbound one (its first row is 19 Dec 2026, 13:36 Cairo), so a "last 30
+   * days" label over it read 33 where the intake log had 638 WhatsApp CVs (19 Dec 2026 walk-through).
+   * The view names this date whenever it falls inside the window.
+   */
+  inboundLogStartedAt: string | null;
 };
 
 function windowStartIso(windowDays: number): string {
@@ -71,6 +78,29 @@ function mapRow(row: Record<string, unknown>): OutboundMessageRow {
     ok: row.ok === true,
     toWaId: String(row.to_wa_id ?? ""),
   };
+}
+
+function firstCreatedAt(data: unknown): string | null {
+  const row = Array.isArray(data) ? (data[0] as { created_at?: unknown } | undefined) : undefined;
+  const value = typeof row?.created_at === "string" ? row.created_at : "";
+  return value || null;
+}
+
+/**
+ * What the "Messages received" tile says under its number. "last 30 days" only when the inbound log
+ * covers the whole window; otherwise "since 19 Dec" (Cairo), so a young log is never read as a quiet
+ * line. PURE.
+ */
+export function inboundWindowDescription(
+  windowDays: number,
+  inboundLogStartedAt: string | null,
+  now: Date = new Date(),
+): string {
+  const windowStart = now.getTime() - Math.max(1, windowDays) * 24 * 60 * 60 * 1000;
+  const started = inboundLogStartedAt ? Date.parse(inboundLogStartedAt) : Number.NaN;
+  if (!Number.isFinite(started) || started <= windowStart) return `last ${windowDays} days`;
+  const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Cairo" }).format(new Date(started));
+  return `since ${day}, when this record began`;
 }
 
 /**
@@ -97,7 +127,7 @@ export async function getWhatsAppOutboundReport(
   // the log could answer for them.
   const comparableSince = since > OUTBOUND_LOG_LIVE_SINCE ? since : OUTBOUND_LOG_LIVE_SINCE;
 
-  const [messages, sent, failed, inbound, inboundComparable] = await Promise.all([
+  const [messages, sent, failed, inbound, inboundComparable, inboundFirst] = await Promise.all([
     supabase
       .from("ats_whatsapp_outbound_messages")
       .select("id,created_at,to_wa_id,message_type,body,event,inbound_wamid,context,ok,failure_reason,failure_detail")
@@ -122,15 +152,21 @@ export async function getWhatsAppOutboundReport(
       .from("ats_whatsapp_inbound_messages")
       .select("id", { count: "exact", head: true })
       .gte("created_at", comparableSince),
+    supabase
+      .from("ats_whatsapp_inbound_messages")
+      .select("created_at")
+      .order("created_at", { ascending: true })
+      .limit(1),
   ]);
 
-  for (const result of [messages, sent, failed, inbound, inboundComparable]) {
+  for (const result of [messages, sent, failed, inbound, inboundComparable, inboundFirst]) {
     if (result.error) throw result.error;
   }
 
   return {
     failed: failed.count ?? 0,
     inboundInWindow: inbound.count ?? 0,
+    inboundLogStartedAt: firstCreatedAt(inboundFirst.data),
     inboundSinceLogging: inboundComparable.count ?? 0,
     rows: (Array.isArray(messages.data) ? messages.data : []).map((row) =>
       mapRow(row as Record<string, unknown>),

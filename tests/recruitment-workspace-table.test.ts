@@ -154,7 +154,7 @@ function tableSourceTests(): void {
   assert.match(shell, /setWide\(entry\.contentRect\.width >= SPLIT_MIN_WIDTH\)/, "the split reads the page's width");
 
   const opened = code("src/components/recruitment/workspace/opened-cv.tsx");
-  assert.match(opened, /fit="page"/, "the half-page CV fits page 1 whole");
+  assert.match(opened, /fit=\{fitWidth \? "width" : "page"\}/, "the half-page CV fits page 1 whole; only the phone sheet fits its width");
   assert.match(opened, /showCallResult/, "the call result is a drop-down in the action bar");
   assert.match(opened, /panelTarget=\{drawerHost\}/, "an action's panel opens over the document, so the bar never moves");
 

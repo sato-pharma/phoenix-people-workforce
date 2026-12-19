@@ -720,9 +720,7 @@ export function FilterBar({
                     {option.label}
                   </CheckTile>
                 ))}
-                <CheckTile checked={chosen.includes(MISSING_ANSWER)} onChange={() => flip(MISSING_ANSWER)}>
-                  Not answered
-                </CheckTile>
+                {/* "Not answered" is the list's own last option (buildAnswerFilters); a second tile here drew it twice. */}
               </FilterGroup>
             );
           })}

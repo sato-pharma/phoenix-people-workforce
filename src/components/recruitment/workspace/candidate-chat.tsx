@@ -241,7 +241,11 @@ export function CandidateChat({
   }, [state, shown]);
 
   if (state.phase === "loading") {
-    return <div aria-busy="true" className="h-40 animate-pulse bg-slate-100" role="status" />;
+    return (
+      <div aria-busy="true" className="flex h-40 items-start justify-center bg-slate-100 pt-8" role="status">
+        <span className="animate-pulse text-sm font-semibold text-slate-500">Loading the WhatsApp chat</span>
+      </div>
+    );
   }
   if (state.phase === "failed") {
     return (

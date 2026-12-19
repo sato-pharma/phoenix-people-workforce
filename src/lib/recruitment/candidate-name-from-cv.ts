@@ -217,6 +217,39 @@ export function stripNameLabelSuffix(name: string): string {
   return trimmed;
 }
 
+/** The heading words a CV prints beside the name, which a reader then takes as part of it. */
+const NAME_EDGE_DOCUMENT_WORDS: readonly string[] = ["curriculum vitae", "resume", "résumé", "cv"];
+
+/**
+ * Takes a CV's heading word off either end of a name, and puts a drop-cap initial back in front.
+ *
+ * Both shapes were on real records in the 19 Dec 2026 walk-through (names here are made up):
+ *
+ *   "Karim Adel Resume"   <- the page heading "Resume" read as a third name
+ *   "ira Samir Fouad M"   <- a large first letter drawn apart from its word, so the text layer
+ *                            ends with "M" and the name starts "ira"
+ *
+ * The drop cap is only mended when the name starts with a LOWER-case letter and ends with one lone
+ * CAPITAL — the exact shape a split initial leaves; a real trailing initial follows a capitalised name.
+ * Refuses rather than guesses: what is left must still read like a name, or the input comes back.
+ */
+export function stripNameDocumentEdges(name: string): string {
+  let current = name.trim();
+  for (const word of NAME_EDGE_DOCUMENT_WORDS) {
+    const escaped = escapeForRegExp(word);
+    const suffix = new RegExp(`\\s+${escaped}$`, "iu").exec(current);
+    if (suffix && looksLikeNameRemainder(current.slice(0, suffix.index).trim())) current = current.slice(0, suffix.index).trim();
+    const prefix = new RegExp(`^${escaped}[\\s:\\-]+`, "iu").exec(current);
+    if (prefix && looksLikeNameRemainder(current.slice(prefix[0].length).trim())) current = current.slice(prefix[0].length).trim();
+  }
+  const words = current.split(/\s+/).filter(Boolean);
+  if (words.length >= 3 && /^[a-z]/.test(words[0]) && /^[A-Z]$/.test(words[words.length - 1])) {
+    const mended = [`${words[words.length - 1]}${words[0]}`, ...words.slice(1, -1)].join(" ");
+    if (looksLikeNameRemainder(mended)) current = mended;
+  }
+  return current;
+}
+
 /**
  * Whether an extracted name may be written to a candidate record as-is.
  *
@@ -251,7 +284,7 @@ export function resolveCandidateFullNameFromCv(input: {
   fileName: string | null | undefined;
   senderFullName: string;
 }): string {
-  const extracted = stripNameLabelSuffix(String(input.extractedName ?? "").trim());
+  const extracted = stripNameLabelSuffix(stripNameDocumentEdges(String(input.extractedName ?? "").trim()));
 
   if (isTrustworthyExtractedName(extracted, input.extractedConfidence)) return extracted;
 
