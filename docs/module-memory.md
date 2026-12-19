@@ -232,6 +232,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `database-migrations` — Database — migrations, their ledger and the routes that apply them | `supabase/migrations/**` and 11 more |
 | `engineering` — Engineering — CI, tests, scripts and deploys | `.github/**` and 7 more |
 | `engineering-ci-machine` — Engineering — the CI machine: runners, minutes, the build and caches | `.github/workflows/ci.yml` and 2 more |
+| `engineering-merges` — Engineering — roll-ups, merge approvals and the merge guards | `scripts/{rollup-,merge-checks-verdict}*` and 1 more |
 | `engineering-tests` — Engineering — tests, and what makes a result evidence | `tests/support/**` and 2 more |
 | `engineering-deploys` — Engineering — Railway deploys and what is actually serving | `Dockerfile` and 20 more |
 | `engineering-railway-cli` — Engineering — the railway CLI, its two keys, and each service's source and trigger | `.railway/**` and 5 more |
@@ -243,6 +244,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `sessions-machine` — Sessions — the laptop, the spare laptop and Windows | `scripts/setup-spare-laptop-windows.ps1` and 1 more |
 | `sessions-dev-servers` — Sessions — dev servers, the browser pane and dev-auth | `scripts/dev-server*` and 1 more |
 | `sessions-claude-app` — Sessions — the Claude desktop app, accounts, effort and usage | `.claude/settings.json` and 0 more |
+| `sessions-memory` — Sessions — the memory system: module memory, the index and the cloud mirror | `scripts/module-memory/**` and 3 more |
 <!-- module-memory:directory-table:end -->
 
 ## The notes file

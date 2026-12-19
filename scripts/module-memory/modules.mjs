@@ -2963,6 +2963,20 @@ export const MODULES = [
     keywords: ["ci runner", "self-hosted runner", "billed minutes", "actions cost", "ci cache", "tree reuse", "two-process build"],
     tables: [],
   },
+  // 🔴 NOTES SPLIT 2026-12-19 (owner: "split the sessions and engineering notes under 30k"): the
+  // `engineering` notes file was 31,768 bytes, so its 13 notes about ROLL-UPS AND MERGING moved here.
+  // No rule moved; `engineering` keeps every glob, and its roll-up rules stay with it.
+  {
+    id: "engineering-merges",
+    title: "Engineering — roll-ups, merge approvals and the merge guards",
+    scope: "Roll-ups and merging: what a roll-up absorbs, closes or ships stale, a roll-up overtaken by its members, a merge approval that names a PR already gone, held PRs as drafts, and the merge guards that misread a concurrent merge or fire on another repository's PR.",
+    globs: [
+      "scripts/{rollup-,merge-checks-verdict}*",
+      "tests/rollup-*",
+    ],
+    keywords: ["roll-up", "rollup", "rollup-prs", "merge approval", "merge guard", "superseded"],
+    tables: [],
+  },
   // 🔴 SPLIT 2026-10-23, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: `engineering` reached
   // 72,540 bytes against its 72,000 cap the moment one more note was filed — and a module file at its
   // cap is SPLIT, never trimmed. The coherent half that stands alone is TESTING: what makes a test
@@ -3184,6 +3198,22 @@ export const MODULES = [
       ".claude/settings.json",
     ],
     keywords: ["desktop app", "claude app", "effort", "usage", "account", "sidebar", "compaction", "ghost text"],
+    tables: [],
+  },
+  // 🔴 NOTES SPLIT 2026-12-19, second pass (owner: "split the sessions and engineering notes under 30k"):
+  // `sessions` was back at 32,420 bytes after the first split, so its 10 notes about the MEMORY SYSTEM
+  // itself moved here. No rule moved; `sessions` keeps every glob, and these globs are a subset of its own.
+  {
+    id: "sessions-memory",
+    title: "Sessions — the memory system: module memory, the index and the cloud mirror",
+    scope: "The memory system itself: module memory's build, its caps and the 1,200-byte bullet limit, orphans a lagging checkout invents, the memory index floor, reachability, the cloud mirror and its refresh, and how to sweep the store for stale claims.",
+    globs: [
+      "scripts/module-memory/**",
+      "scripts/cloud-mirror/**",
+      "scripts/{sync-cloud-context,memory-index-budget,memory-index-reachability}*",
+      "docs/{module-memory,memory-index-budget}*",
+    ],
+    keywords: ["module memory", "memory index", "cloud mirror", "memory mirror", "reachability", "orphan notes", "stale citation"],
     tables: [],
   },
 ];
