@@ -56,4 +56,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 
 <!-- module-memory:rules:end -->
 
-**Memory notes (0):** none filed under this module yet.
+**Memory notes (4):** `.claude/module-notes/sales-closing-screens.md` — open it before acting on anything this module's notes may cover.

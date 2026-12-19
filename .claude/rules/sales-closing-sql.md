@@ -20,4 +20,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔴 **`p_exclude_codes` IS NEVER TESTED WITH A BARE SUBLINK — WRITE `<> all (array(select upper(btrim(c)) from unnest(p_exclude_codes) as c))`.** A bare `<> ALL (select …)` is a SubPlan Postgres re-executes for EVERY candidate row: 1,322 ms against 357 ms hoisted on `phx_exec_customers`, both warm. 🔴 **`array_agg` IS NOT THE SAME FIX** — it gives NULL for an empty input and silently drops every row, where `ARRAY()` gives an empty array. Three guard shapes are live and all three are CORRECT, the unguarded `phx_marketing_roi_customer_dashboard` included. Full account, numbers and the NULL trap: `docs/performance-engineering-standards.md` §15–16. Pinned by `tests/sales-reads-exclude-codes-once.test.ts` over 9 functions and 11 sites. Known bare, measured 1 Nov 2026 and left: `phx_closing_channel_breakdown` (72 ms of 4,239) and `phx_customer_sales` (0 ms of 38).
 <!-- module-memory:rules:end -->
 
-**Memory notes (0):** none filed under this module yet.
+**Memory notes (10):** `.claude/module-notes/sales-closing-sql.md` — open it before acting on anything this module's notes may cover.
