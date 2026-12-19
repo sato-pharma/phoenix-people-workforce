@@ -40,4 +40,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔴 **"SOS code XXXXXX" ON THE RECRUITMENT LINE IS NEVER AN APPLICANT — THE BOT STAYS SILENT AND SOS ANSWERS IT** (12 Dec 2026: the owner asked The Source of Sales for a sign-in code and this bot told him to send his CV). SOS shares +20 11 59888247 through its own Meta app. `isSosCodeRequest` (`whatsapp-sos-code-request.ts`) is checked in the webhook before the questions, the buffer and the text-only reply: no reply, no intake event, no notice; the message stays in the WhatsApp Inbox. Keep it narrow, and change it only together with SOS's own `requestWords`. Pinned by `tests/whatsapp-text-only-applicant.test.ts`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (0):** none filed under this module yet.
+**Memory notes (10):** `.claude/module-notes/recruitment-inbound.md` — open it before acting on anything this module's notes may cover.
