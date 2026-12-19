@@ -336,6 +336,21 @@ export const MODULES = [
     keywords: ["attribution", "achievement", "sales vs target", "monthly target", "monthly targets", "brick", "bricks", "line area map"],
     tables: ["au.", "line_area_map", "monthly_targets", "monthly_achievement"],
   },
+  // 🔴 NOTES SPLIT 2026-12-19 (owner: "Split both notes", the recruitment and sales-attribution notes files,
+  // sales-attribution at 25,105 bytes against a 25k aim): its 13 notes about the BRICK AND BLOCK MASTER — the
+  // 668-brick reallocation, brick twins and decoys, a brick's area owned by its block, the four restamps a brick
+  // move takes — moved here VERBATIM. No rule moved; `sales-attribution` keeps every glob.
+  {
+    id: "sales-bricks",
+    title: "Sales — the brick and block master: reallocation, twins and area moves",
+    scope: "The Source of Sales brick and block master itself: the 668-brick reallocation and the bricks it missed, duplicate brick ids and name twins, a brick's area owned by its block, the restamps a brick or block move needs, and hand-corrected brick pins.",
+    globs: [
+      "src/lib/sales/brick-suggestions.ts",
+      "tests/brick-*",
+    ],
+    keywords: ["brick master", "block", "blocks", "reallocation", "brick twin", "brick move", "brick pin", "block split"],
+    tables: [],
+  },
   {
     id: "weekly-sales",
     title: "Weekly sales and stock",
@@ -3244,6 +3259,20 @@ export const MODULES = [
       "docs/{module-memory,memory-index-budget}*",
     ],
     keywords: ["module memory", "memory index", "cloud mirror", "memory mirror", "reachability", "orphan notes", "stale citation"],
+    tables: [],
+  },
+  // 🔴 NOTES SPLIT 2026-12-19, third pass (owner: "Split sessions notes", the notes file at 26,488 bytes against a
+  // 25k aim): its 11 notes about PARALLEL SESSIONS SHARING ONE CHECKOUT — two sessions fixing one bug, a peer's
+  // merge read as a refusal, a script writing the shared primary, a concurrent install — moved here VERBATIM.
+  // No rule moved; `sessions` keeps every glob.
+  {
+    id: "sessions-parallel",
+    title: "Sessions — parallel sessions sharing one checkout",
+    scope: "Several sessions at once: two sessions fixing the same bug or PR, a peer's merge that reads as a refusal, a script that writes the shared primary checkout, a concurrent install that makes node_modules look broken, the session lock, and the owner's model of one local session with cloud sessions beside it.",
+    globs: [
+      ".claude/hooks/{primary-write-guard,session-lock}.mjs",
+    ],
+    keywords: ["parallel session", "parallel sessions", "two sessions", "peer session", "session lock", "shared checkout", "swarm"],
     tables: [],
   },
 ];
