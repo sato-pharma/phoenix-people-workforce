@@ -47,7 +47,9 @@ function time(value: string | null | undefined): number {
 /** Meta's reason in a few plain words: its links and "Visit … to resolve this issue" are dropped. Pure. */
 export function undeliveredReason(detail: string | null | undefined): string {
   const text = (detail ?? "").replace(/\s+/g, " ").trim();
-  if (/payment method/i.test(text)) return "the WhatsApp Business account has no payment method, so Meta refuses every confirmation";
+  if (/no payment method/i.test(text)) return "the WhatsApp Business account has no payment method, so Meta refuses every confirmation";
+  // Meta's wording once a card is on the account but not yet usable (19 Dec 2026, 19:22 Cairo, minutes after it was added).
+  if (/payment method/i.test(text)) return "Meta could not charge the WhatsApp Business account's payment method";
   if (/undeliverable/i.test(text)) return "Meta could not deliver it to this number";
   const plain = text
     .replace(/\bVisit\b[\s\S]*?\bto resolve this issue\.?/gi, "")
@@ -100,20 +102,43 @@ export function refusalsToAlert(
   refused: readonly SatoslimRefusedMessage[],
   lastAlertAt: string | null,
   now: Date,
+  min: number = SATOSLIM_UNDELIVERED_ALERT_MIN,
 ): SatoslimRefusedMessage[] {
   const last = time(lastAlertAt);
   if (Number.isFinite(last) && now.getTime() - last < SATOSLIM_UNDELIVERED_ALERT_EVERY_MS) return [];
   const since = Math.max(Number.isFinite(last) ? last : -Infinity, now.getTime() - SATOSLIM_UNDELIVERED_ALERT_EVERY_MS);
   const recent = refused.filter((message) => time(message.sent_at) > since);
-  return recent.length >= SATOSLIM_UNDELIVERED_ALERT_MIN ? recent : [];
+  return recent.length >= min ? recent : [];
+}
+
+/**
+ * 🔴 A REFUSED TEAM ALERT IS NEWS ON ITS OWN (19 Dec 2026: the alerts for orders 25735 and 25751 were refused and
+ * stamped as sent, so nobody called those buyers). One is enough to tell him, in the same throttled message.
+ */
+export const SATOSLIM_TEAM_ALERT_REFUSED_MIN = 1;
+
+/** The order number a refused team alert was about, read from the template's first body parameter. Pure. */
+export function teamAlertOrderNumber(payload: unknown): number | null {
+  const template = (payload as { template?: { components?: Array<{ type?: string; parameters?: Array<{ text?: unknown }> }> } } | null)?.template;
+  const body = template?.components?.find((component) => component?.type === "body");
+  const value = Number(String(body?.parameters?.[0]?.text ?? "").trim());
+  return Number.isInteger(value) && value > 0 ? value : null;
 }
 
 const CAIRO_TIME = new Intl.DateTimeFormat("en-GB", { day: "numeric", hour: "2-digit", hourCycle: "h23", minute: "2-digit", month: "short", timeZone: "Africa/Cairo" });
 
 export const SATOSLIM_UNDELIVERED_ALERT_TITLE = "Satoslim buyers are not getting their WhatsApp confirmation";
+export const SATOSLIM_TEAM_ALERT_REFUSED_TITLE = "The Satoslim team was not told about a buyer who needs a person";
+
+/** The alert's title: the confirmations when any were refused, else the team alerts. Pure. */
+export function undeliveredAlertTitle(confirmations: readonly SatoslimRefusedMessage[]): string {
+  return confirmations.length > 0 ? SATOSLIM_UNDELIVERED_ALERT_TITLE : SATOSLIM_TEAM_ALERT_REFUSED_TITLE;
+}
 
 /** The Telegram message: how many, since when, each reason with its count, and what fixes the commonest. Pure. */
-export function undeliveredAlertMessage(refused: readonly SatoslimRefusedMessage[]): string {
+export function undeliveredAlertMessage(refused: readonly SatoslimRefusedMessage[], teamOrders: readonly (number | null)[] = []): string {
+  const team = teamAlertLine(teamOrders, refused.length > 0);
+  if (refused.length === 0) return team;
   const first = Math.min(...refused.map((message) => time(message.sent_at)).filter(Number.isFinite));
   const reasons = new Map<string, number>();
   for (const message of refused) {
@@ -121,12 +146,21 @@ export function undeliveredAlertMessage(refused: readonly SatoslimRefusedMessage
     reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
   }
   const lines = [...reasons.entries()].sort((a, b) => b[1] - a[1]).map(([reason, count]) => `• ${count} × ${reason}`);
-  const payment = refused.some((message) => /payment method/i.test(message.failure_detail ?? ""));
+  const noPayment = refused.some((message) => /no payment method/i.test(message.failure_detail ?? ""));
+  const payment = noPayment || refused.some((message) => /payment method/i.test(message.failure_detail ?? ""));
   return [
     `Meta refused ${refused.length} Satoslim order confirmations${Number.isFinite(first) ? ` since ${CAIRO_TIME.format(new Date(first))} Cairo` : ""}. Those buyers got no WhatsApp message, so they cannot confirm.`,
     lines.join("\n"),
     payment
-      ? "To fix: add a payment method to the WhatsApp Business account in Meta Business Suite, Billing & payments. New orders are greeted again on their own."
+      ? `To fix: ${noPayment ? "add a payment method to" : "check the card on"} the WhatsApp Business account in Meta Business Suite, Billing & payments. New orders are greeted again on their own.`
       : "Those chats now read \"Not delivered\" on the Satoslim chats page and in the orders export.",
+    ...(team ? [team] : []),
   ].join("\n\n");
+}
+
+function teamAlertLine(teamOrders: readonly (number | null)[], also: boolean): string {
+  if (teamOrders.length === 0) return "";
+  const known = [...new Set(teamOrders.filter((order): order is number => order !== null))].sort((a, b) => a - b);
+  const which = known.length > 0 ? ` (order${known.length === 1 ? "" : "s"} ${known.join(", ")})` : "";
+  return `Meta ${also ? "also " : ""}refused ${teamOrders.length} alert${teamOrders.length === 1 ? "" : "s"} to the team's line 01050277042${which}, so nobody there was told that these buyers asked for a person. Their questions wait on the Satoslim chats page until someone presses "Answered".`;
 }

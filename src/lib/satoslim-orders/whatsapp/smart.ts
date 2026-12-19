@@ -290,6 +290,9 @@ export function decideSmartStep(
 
   // 1. Anything the rules already do, done by the rules, in the owner's wording: the reading only names the tap.
   const tap = (() => {
+    // 🔴 A cancel outranks the offer or topic it mentions ("الغي الاوردر، الدوا عمل لي حساسية" is a cancel, never the
+    // doctor's page). After the chat, step 2 below records it.
+    if (reading.intent === "cancel") return current === SATOSLIM_DECISION_STEP ? SATOSLIM_DECISION_PAYLOADS.cancel : null;
     if (reading.offerBoxes) return offerReplyId(reading.offerBoxes);
     if (reading.topic) return askReplyId(TOPIC_ASK[reading.topic]);
     if (current === SATOSLIM_DECISION_STEP && (reading.intent === "confirm" || reading.intent === "change" || reading.intent === "cancel")) {

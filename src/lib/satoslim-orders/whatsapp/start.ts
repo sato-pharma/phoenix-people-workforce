@@ -1,5 +1,5 @@
 import { isProductionRuntime } from "@/config/system-settings";
-import { logInfo, logWarning } from "@/lib/observability/log";
+import { logError, logInfo, logWarning } from "@/lib/observability/log";
 import { sendWhatsAppPayload, type WhatsAppSendResult } from "@/lib/recruitment/inbound/whatsapp-interactive";
 import { readTemplateStatus, type TemplateApprovalStatus } from "@/lib/whatsapp-inbox/graph";
 import { recruitmentInboxLine } from "@/lib/whatsapp-inbox/lines";
@@ -87,11 +87,25 @@ function empty(outcome: SatoslimStartResult["outcome"], because: string | null, 
   return { alreadyClaimed: 0, because, failed: 0, orders, outcome, sent: 0, skipped: 0 };
 }
 
-const TEMPLATE_REFUSALS: Record<Exclude<TemplateApprovalStatus, "approved">, string> = {
+const TEMPLATE_REFUSALS: Record<Exclude<TemplateApprovalStatus, "approved"> | "unreadable", string> = {
+  // 🔴 A read that failed is said as one (19 Dec 2026 audit: it used to read "Meta has not approved the template yet").
+  unreadable: "Meta could not be asked whether the template is approved; the orders wait for the next run.",
   missing: "Meta has no template by that name and language on the Recruitment line's account — submit it from the Satoslim WhatsApp page.",
   pending: "Meta has not approved the template yet.",
   rejected: "Meta rejected (or paused) the template — reword it and submit it again.",
 };
+
+/** The chat's end state, asked twice; a second failure is logged as an error, because the chat now waits as claimed. */
+async function saveTwice(deps: SatoslimStartDeps, id: string, patch: Parameters<SatoslimStartDeps["update"]>[1]): Promise<void> {
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      await deps.update(id, patch);
+      return;
+    } catch (error) {
+      if (attempt === 2) logError("A Satoslim chat could not be saved after its confirmation; it stays claimed", { error, labels: { event: "satoslim_whatsapp_claim_stuck" } });
+    }
+  }
+}
 
 export async function startSatoslimConfirmations(
   freshOrders: SatoslimOrderForMessage[],
@@ -129,7 +143,10 @@ export async function startSatoslimConfirmations(
 
     // Meta is asked once per run, and only when there is someone to greet.
     if (!templateChecked) {
-      const status = await deps.templateStatus(line, settings).catch(() => "pending" as const);
+      const status = await deps.templateStatus(line, settings).catch((error: unknown) => {
+        logWarning("The Satoslim template's status could not be read", { error, labels: { event: "satoslim_whatsapp_template_status_failed" } });
+        return "unreadable" as const;
+      });
       if (status !== "approved") return { ...result, because: TEMPLATE_REFUSALS[status], outcome: "off" };
       templateChecked = true;
     }
@@ -140,15 +157,19 @@ export async function startSatoslimConfirmations(
       continue;
     }
     sentThisRun.set(waId!, (sentThisRun.get(waId!) ?? 0) + 1);
-    const sent = await deps.send({ message: satoslimTemplateMessage(settings, order), orderNumber: order.order_number, phoneNumberId: line.phoneNumberId, toWaId: waId! });
+    // 🔴 A chat is never left "claimed" (19 Dec 2026 audit): a claimed chat routes no reply, so a send that threw, or
+    // a save that failed once after the send, must still end the chat "sent" or "failed".
+    const sent = await deps
+      .send({ message: satoslimTemplateMessage(settings, order), orderNumber: order.order_number, phoneNumberId: line.phoneNumberId, toWaId: waId! })
+      .catch((error: unknown): WhatsAppSendResult => ({ detail: `the send threw: ${error instanceof Error ? error.message : String(error)}`, ok: false, reason: "failed" }));
     const at = new Date().toISOString();
     if (sent.ok) {
       result.sent += 1;
-      await deps.update(id, { current_question_key: null, last_outbound_at: at, status: "sent", template_sent_at: at });
+      await saveTwice(deps, id, { current_question_key: null, last_outbound_at: at, status: "sent", template_sent_at: at });
     } else {
       result.failed += 1;
       const failure = [sent.reason, sent.detail].filter(Boolean).join(": ").slice(0, 300);
-      await deps.update(id, { failure, status: "failed" });
+      await saveTwice(deps, id, { failure, status: "failed" });
       logWarning("A Satoslim order confirmation was refused", { labels: { event: "satoslim_whatsapp_template_refused", reason: sent.reason } });
     }
   }
