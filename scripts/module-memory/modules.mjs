@@ -3135,6 +3135,42 @@ export const MODULES = [
     keywords: ["worktree", "worktrees", "primary checkout", "parallel session", "parallel sessions", "session lock", "memory index", "module memory", "dev server", "claude code", "laptop"],
     tables: [],
   },
+  // 🔴 NOTES SPLIT 2026-12-19 (owner: "Cap module notes files at 40k too"). `sessions` held 173 notes in a
+  // 61,761-byte notes file against the new 40,000 cap, so three coherent groups of NOTES moved to the three
+  // children below. Each child has a short rules file of its own and no rule moved: every rule stays in
+  // `sessions`, which KEEPS EVERY GLOB, so a session in its files still loads the parent and its rules.
+  {
+    id: "sessions-machine",
+    title: "Sessions — the laptop, the spare laptop and Windows",
+    scope: "The owner's laptop and the spare: RAM, the pagefile and freezes, disks, drives and backups, the battery, Wi-Fi, Windows scheduled tasks and PowerShell traps, and the spare laptop's own setup, screen, disks and bans.",
+    globs: [
+      "scripts/setup-spare-laptop-windows.ps1",
+      "docs/agents-worktree-and-machine-limits.md",
+    ],
+    keywords: ["laptop", "spare laptop", "ram", "pagefile", "freeze", "commit limit", "scheduled task", "powershell", "disk", "battery", "wi-fi"],
+    tables: [],
+  },
+  {
+    id: "sessions-dev-servers",
+    title: "Sessions — dev servers, the browser pane and dev-auth",
+    scope: "Running and looking at the app locally: the dev server and its kills, webpack and Turbopack, the retired phx-live and phx-preview boxes, the browser pane and dev-auth, the owner's screen width, and proving a page or a 375px layout without a dev server.",
+    globs: [
+      "scripts/dev-server*",
+      "app/api/dev-auth/**",
+    ],
+    keywords: ["dev server", "dev-auth", "browser pane", "turbopack", "phx-live", "phx-preview", "port 3000"],
+    tables: [],
+  },
+  {
+    id: "sessions-claude-app",
+    title: "Sessions — the Claude desktop app, accounts, effort and usage",
+    scope: "The Claude desktop app and its accounts: the sidebar and session stores, app updates and rollbacks, the two Max accounts and the relay, model, effort and the compaction window, subagent tiering, usage drain, and why replies get slow.",
+    globs: [
+      ".claude/settings.json",
+    ],
+    keywords: ["desktop app", "claude app", "effort", "usage", "account", "sidebar", "compaction", "ghost text"],
+    tables: [],
+  },
 ];
 
 /** Notes that are true everywhere stay in the always-loaded MEMORY.md index. */
@@ -3169,8 +3205,14 @@ export const notesFileOf = (id) => `${MODULE_NOTES_DIR}/${id}.md`;
  */
 export const MODULE_FILE_MAX_BYTES = 40_000;
 
-/** Ceiling for one module's notes file — kept so the whole list still opens in ONE Read. Split the module instead. */
-export const NOTES_FILE_MAX_BYTES = 72_000;
+/**
+ * Ceiling for one module's notes file — split the module's notes instead (move them to a child module in
+ * assignments.json). 🔴 40,000 SINCE 2026-12-19 (owner: "Cap module notes files at 40k too"; it was 72,000),
+ * the same figure as MODULE_FILE_MAX_BYTES: a notes file opened with Read lands in context whole, so it is
+ * held to the size of one memory file. The day it changed, `sessions` (61,761 bytes, 173 notes) moved three
+ * groups of notes to `sessions-machine`, `sessions-dev-servers` and `sessions-claude-app`.
+ */
+export const NOTES_FILE_MAX_BYTES = 40_000;
 
 /**
  * Glob -> RegExp. Supports `**` (any depth, including none when followed by `/`), `*` (one
