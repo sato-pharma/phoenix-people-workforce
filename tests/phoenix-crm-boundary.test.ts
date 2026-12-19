@@ -298,6 +298,8 @@ const ROUTE_GATES: RouteGate[] = [
   post("plans/edit-requests/decide", "approve"),
   // The Administrator takes back a decision already taken (owner, 2026-10-08).
   post("administrator/reverse", "approve"),
+  // The list he can take back, read when he opens "Decided · reverse" (owner, 19 Dec 2026).
+  get("administrator/reversible"),
   get("plans/reviews"),
   // Last month's iReports360 plan, read-only, as the "Copy last month" reference (server/plan-history).
   get("plans/history"),

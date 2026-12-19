@@ -162,7 +162,7 @@ export function runPhoenixCrmTeamRepFilterTests(): void {
       "view={reviewsShown}",
       "view={monthsShown}",
       "team={teamShown}\n",
-      "items={reversibleShown}",
+      "<screens.AdministratorReversalsPanel onChanged={requestDecided} repScope={repScope}",
       "repScope={repScope}",
       "repManagerHrIds={repScope?.managerHrIds}",
     ]) {

@@ -24,7 +24,7 @@
 
 import { loadVendorLeftoversBySeat } from "@/lib/crm/phoenix-vendor-leftovers";
 import { logError } from "@/lib/observability/log";
-import type { ReversibleItem } from "@/lib/phoenix-crm/administrator-reversal-rules";
+import type { ReversibleCount } from "@/lib/phoenix-crm/administrator-reversal-rules";
 import { fieldWeekStart } from "@/lib/phoenix-crm/calendar";
 import { isPlanDaySent } from "@/lib/phoenix-crm/plan-rules";
 import type { OrgSeat } from "@/lib/phoenix-crm/scope";
@@ -37,7 +37,7 @@ import {
   testReadSeats,
   type PhoenixCrmViewer,
 } from "@/lib/phoenix-crm/server/access";
-import { loadReversibleItems } from "@/lib/phoenix-crm/server/administrator-reversals";
+import { loadReversibleCounts } from "@/lib/phoenix-crm/server/administrator-reversals";
 import { offPlanLocationFlag } from "@/lib/phoenix-crm/server/blind-payloads";
 import { loadDayStartsBySeat } from "@/lib/phoenix-crm/server/day-start";
 import { throwIfError } from "@/lib/phoenix-crm/server/db";
@@ -358,8 +358,11 @@ export type TeamView = {
    * The decided items the Administrator can still take back (owner, 2026-10-08): a reopened week, an
    * approved off-plan visit, an approved list request, fourteen days back. Null for everyone else, so no
    * other viewer's payload carries it, and null too when it could not be read — the tab still opens.
+   * 🔴 COUNTS ONLY, BY REP AND TERRITORY (owner, 19 Dec 2026: "Speed up the reads"): the items themselves were
+   * about 500 KB of his 657 KB Team answer, sent on every open for one note. The list is read when he opens
+   * "Decided · reverse" (GET /api/phoenix-crm/administrator/reversible).
    */
-  reversible: ReversibleItem[] | null;
+  reversibleCounts: ReversibleCount[] | null;
   summary: {
     territories: number;
     vacant: number;
@@ -456,7 +459,7 @@ export async function loadTeamView(viewer: PhoenixCrmViewer, raw: { test: unknow
 
   // The Administrator's list of decisions he can still take back depends on nothing below, so it
   // starts first and is collected last. Its failure was already caught into null — the tab still opens.
-  const reversibleRead = loadReversibleItems(viewer, isTest).catch((error: unknown) => {
+  const reversibleRead = loadReversibleCounts(viewer, isTest).catch((error: unknown) => {
     logError("Phoenix CRM could not read the reversible decisions for the Team tab", {
       error,
       labels: { event: "phoenix_crm_reversible_items_failed" },
@@ -618,7 +621,7 @@ export async function loadTeamView(viewer: PhoenixCrmViewer, raw: { test: unknow
     })
     .sort((left, right) => Number(right.canDecide) - Number(left.canDecide) || left.raisedAt.localeCompare(right.raisedAt));
 
-  const reversible = await reversibleRead;
+  const reversibleCounts = await reversibleRead;
   return {
     isTest,
     viewerHrId: viewer.hrId,
@@ -631,7 +634,7 @@ export async function loadTeamView(viewer: PhoenixCrmViewer, raw: { test: unknow
       return reach ? { mode: reach.mode } : null;
     })(),
     visitAsks,
-    reversible,
+    reversibleCounts,
     // One function counts here and on the screen with a rep chosen (`team-rep-filter.ts`).
     summary: {
       ...teamCountsOf({ territories, requests, unplannedVisits, planEdits }),

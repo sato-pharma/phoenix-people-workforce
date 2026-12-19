@@ -570,13 +570,16 @@ export function TeamTab({
     },
   );
   // The Administrator alone (owner, 2026-10-08): the decisions he can still take back, fourteen days.
-  const reversible = team.data?.reversible ?? null;
-  const reversibleShown = reversible ? filterByTeamRep(repScope, reversible, (item) => ({ repHrId: item.repHrId, seatId: item.seatId })) : null;
-  if (reversible) {
+  // Counts only, by rep and territory (19 Dec 2026): the list itself is read when the section opens.
+  const reversibleCounts = team.data?.reversibleCounts ?? null;
+  const reversibleShown = reversibleCounts
+    ? filterByTeamRep(repScope, reversibleCounts, (group) => ({ repHrId: group.repHrId, seatId: group.seatId })).reduce((sum, group) => sum + group.count, 0)
+    : null;
+  if (reversibleCounts) {
     sectionOptions.push({
       value: "decided",
       label: "Decided · reverse",
-      note: reversibleShown && reversibleShown.length > 0 ? `${countText(reversibleShown.length)} you can take back` : undefined,
+      note: reversibleShown !== null && reversibleShown > 0 ? `${countText(reversibleShown)} you can take back` : undefined,
     });
   }
   if (!test) {
@@ -785,8 +788,10 @@ export function TeamTab({
             <RequestsSection idPrefix={idPrefix} onBatchDone={refreshInPlace} onChanged={requestDecided} team={teamShown} test={test} />
           ) : null}
 
-          {current === "decided" && reversibleShown ? (
-            <WithTeamScreens>{(screens) => <screens.AdministratorReversalsPanel items={reversibleShown} onChanged={requestDecided} />}</WithTeamScreens>
+          {current === "decided" && reversibleCounts ? (
+            <WithTeamScreens>
+              {(screens) => <screens.AdministratorReversalsPanel onChanged={requestDecided} repScope={repScope} test={test} />}
+            </WithTeamScreens>
           ) : null}
 
           {current === "lists" && teamShown ? <ListsSection idPrefix={idPrefix} onOpenList={onOpenList} team={teamShown} /> : null}

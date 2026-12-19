@@ -47,6 +47,31 @@ export type ReversibleItem = {
   decidedAt: string;
 };
 
+/**
+ * How many of those items one rep on one territory has (owner, 19 Dec 2026: "Speed up the reads"). The Team
+ * tab's own answer carries only these, so its "N you can take back" note follows the Rep picker; the list
+ * itself is read when he opens "Decided · reverse". It was about 500 KB of his 657 KB Team answer, sent on
+ * every open for a note.
+ */
+export type ReversibleCount = {
+  /** Null for a list request, which is read by its seat (`ReversibleItem.repHrId`). */
+  repHrId: string | null;
+  seatId: string;
+  count: number;
+};
+
+/** The items grouped by rep and territory, in the order each group first appears. */
+export function countReversibleItems(items: ReadonlyArray<Pick<ReversibleItem, "repHrId" | "seatId">>): ReversibleCount[] {
+  const groups = new Map<string, ReversibleCount>();
+  for (const item of items) {
+    const key = `${item.repHrId ?? ""}|${item.seatId}`;
+    const group = groups.get(key);
+    if (group) group.count += 1;
+    else groups.set(key, { repHrId: item.repHrId, seatId: item.seatId, count: 1 });
+  }
+  return [...groups.values()];
+}
+
 /** What a reversal of each kind does, in the words the confirmation shows him. */
 export const ADMINISTRATOR_REVERSAL_EFFECT: Record<AdministratorReversalKind, string> = {
   plan_edit: "The week closes again, exactly as it was sent. Only possible while the rep has not changed it.",
