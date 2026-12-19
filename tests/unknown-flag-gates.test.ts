@@ -94,6 +94,7 @@ const PINNED = [
   "scripts/build-closing-engine-template.mjs",
   "scripts/build-crm-vacation-target-rows.ts",
   "scripts/build-cv-cabinet.mjs",
+  "scripts/check-cloud-mirror.mjs",
   "scripts/check-dependabot-alerts.mjs",
   "scripts/check-dockerfile.mjs",
   "scripts/check-required-checks.mjs",
