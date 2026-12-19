@@ -1256,6 +1256,26 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 - **What it never shows:** the buyer's phone, full name or address (the first name only), or any message outside that
   order's window (`chatMessageWindow`): a job applicant who also bought Satoslim never shows his job messages.
 
+### Resend the confirmation after Meta refused it ("the buyers never got the confirmation, resend it")
+
+- **When:** chats read `Not delivered: …` (status `failed`) because Meta refused the template for a while, as on
+  17–19 Dec 2026 (no payment method). The greeter never greets an order older than 2 hours, so nothing resends on
+  its own. Fix the cause first (Billing & payments in Meta Business Suite), and check that a NEW order's confirmation
+  reads `delivered` in `whatsapp_inbox_messages` before you send anything.
+- **His decision, by multiple choice:** which days. On 19 Dec he picked "18–19 Dec only": a buyer from 2+ days ago
+  may already have the parcel, and a late cancel tap would reach Easy Orders. The older ones went to the agency as a
+  list of order numbers to call.
+- **How (19 Dec 2026, 77 sent, 0 refused at once):** a one-off `.ts` run with `scripts/run-ts.mjs` under
+  `railway run --service phoenix-people-workforce --environment production --` (only Railway holds
+  `WHATSAPP_ACCESS_TOKEN`). It reads those `failed` chats joined to `satoslim_online_orders` for the chosen Cairo
+  days, keeps those with no decision, no reply, an order not canceled and no later chat on the same number, and
+  prints them on a dry run. With `--apply` it claims each chat back (`failed` → `claimed`, only where still
+  `failed`), sends `satoslimTemplateMessage(loadSatoslimSettings(), order)` through `sendWhatsAppPayload` (event
+  `SATOSLIM_TEMPLATE_EVENT`), then saves `sent` with `template_sent_at`, exactly as `start.ts` does. The bot, the
+  reminder and the Easy Orders writes then work as for any chat; `whatsapp/delivery.ts` marks a new refusal again.
+- **Check after:** the template's ticks in `whatsapp_inbox_messages` since the send (19 Dec: 41 delivered or read
+  within 2 minutes, 3 "Message Undeliverable", a number problem rather than payment).
+
 ## Employees
 
 ### Record a resignation ("mark X as resigned")

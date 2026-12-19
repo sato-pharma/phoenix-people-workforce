@@ -74,7 +74,16 @@ export function matchUndeliveredChats(
   chats: readonly SatoslimDeliveryChat[],
   refused: readonly SatoslimRefusedMessage[],
 ): Array<{ id: string; failure: string }> {
-  const open = chats.filter((chat) => chat.status === "sent" && !chat.last_inbound_at && chat.wa_id && Number.isFinite(time(chat.template_sent_at)));
+  return matchByTime(chats, refused, (chat) => chat.template_sent_at, undeliveredFailure);
+}
+
+function matchByTime<Chat extends Pick<SatoslimDeliveryChat, "id" | "wa_id" | "status" | "last_inbound_at">>(
+  chats: readonly Chat[],
+  refused: readonly SatoslimRefusedMessage[],
+  sentAt: (chat: Chat) => string | null | undefined,
+  failure: (detail: string | null) => string,
+): Array<{ id: string; failure: string }> {
+  const open = chats.filter((chat) => chat.status === "sent" && !chat.last_inbound_at && chat.wa_id && Number.isFinite(time(sentAt(chat))));
   const taken = new Set<string>();
   const marks: Array<{ id: string; failure: string }> = [];
   for (const message of refused) {
@@ -83,14 +92,35 @@ export function matchUndeliveredChats(
     let best: { id: string; gap: number } | null = null;
     for (const chat of open) {
       if (chat.wa_id !== message.contact_wa_id || taken.has(chat.id)) continue;
-      const gap = Math.abs(time(chat.template_sent_at) - at);
+      const gap = Math.abs(time(sentAt(chat)) - at);
       if (gap <= SATOSLIM_UNDELIVERED_MATCH_MS && (!best || gap < best.gap)) best = { gap, id: chat.id };
     }
     if (!best) continue;
     taken.add(best.id);
-    marks.push({ failure: undeliveredFailure(message.failure_detail), id: best.id });
+    marks.push({ failure: failure(message.failure_detail), id: best.id });
   }
   return marks;
+}
+
+/**
+ * 🔴 A REFUSED REMINDER (19 Dec 2026 audit): the reminder (`satoslim_order_reminder`) is a paid template too, and Meta
+ * refuses it the same way. Its chat keeps "sent", because the FIRST message did reach the buyer, but the failure says
+ * the reminder did not, so the export reads "No reply (reminder not delivered: …)" and never a plain "No reply".
+ */
+export const SATOSLIM_REMINDER_UNDELIVERED_PREFIX = "Reminder not delivered";
+
+/** What the chat's `failure` holds once Meta refused its reminder. Pure. */
+export function reminderUndeliveredFailure(detail: string | null | undefined): string {
+  return `${SATOSLIM_REMINDER_UNDELIVERED_PREFIX}: ${undeliveredReason(detail).replace(/every confirmation$/, "every paid message")}`.slice(0, 300);
+}
+
+export type SatoslimReminderChat = Pick<SatoslimDeliveryChat, "id" | "wa_id" | "status" | "last_inbound_at"> & { reminder_sent_at: string | null; failure?: string | null };
+
+/** The chats whose reminder Meta refused: matched on `reminder_sent_at` the way a confirmation is on its send; a chat
+ * already marked is left alone. Pure. */
+export function matchUndeliveredReminders(chats: readonly SatoslimReminderChat[], refused: readonly SatoslimRefusedMessage[]): Array<{ id: string; failure: string }> {
+  const unmarked = chats.filter((chat) => !(chat.failure ?? "").startsWith(SATOSLIM_REMINDER_UNDELIVERED_PREFIX));
+  return matchByTime(unmarked, refused, (chat) => chat.reminder_sent_at, reminderUndeliveredFailure);
 }
 
 /**
@@ -130,15 +160,23 @@ const CAIRO_TIME = new Intl.DateTimeFormat("en-GB", { day: "numeric", hour: "2-d
 export const SATOSLIM_UNDELIVERED_ALERT_TITLE = "Satoslim buyers are not getting their WhatsApp confirmation";
 export const SATOSLIM_TEAM_ALERT_REFUSED_TITLE = "The Satoslim team was not told about a buyer who needs a person";
 
-/** The alert's title: the confirmations when any were refused, else the team alerts. Pure. */
-export function undeliveredAlertTitle(confirmations: readonly SatoslimRefusedMessage[]): string {
-  return confirmations.length > 0 ? SATOSLIM_UNDELIVERED_ALERT_TITLE : SATOSLIM_TEAM_ALERT_REFUSED_TITLE;
+export const SATOSLIM_REMINDER_REFUSED_TITLE = "Satoslim reminders are not reaching silent buyers";
+
+/** The alert's title: the confirmations when any were refused, else the team alerts, else the reminders. Pure. */
+export function undeliveredAlertTitle(confirmations: readonly SatoslimRefusedMessage[], teamAlerts = 1): string {
+  if (confirmations.length > 0) return SATOSLIM_UNDELIVERED_ALERT_TITLE;
+  return teamAlerts > 0 ? SATOSLIM_TEAM_ALERT_REFUSED_TITLE : SATOSLIM_REMINDER_REFUSED_TITLE;
 }
 
 /** The Telegram message: how many, since when, each reason with its count, and what fixes the commonest. Pure. */
-export function undeliveredAlertMessage(refused: readonly SatoslimRefusedMessage[], teamOrders: readonly (number | null)[] = []): string {
+export function undeliveredAlertMessage(
+  refused: readonly SatoslimRefusedMessage[],
+  teamOrders: readonly (number | null)[] = [],
+  reminders: readonly SatoslimRefusedMessage[] = [],
+): string {
   const team = teamAlertLine(teamOrders, refused.length > 0);
-  if (refused.length === 0) return team;
+  const reminder = reminderLine(reminders, refused.length > 0 || teamOrders.length > 0, refused.length === 0);
+  if (refused.length === 0) return [team, reminder].filter(Boolean).join("\n\n");
   const first = Math.min(...refused.map((message) => time(message.sent_at)).filter(Number.isFinite));
   const reasons = new Map<string, number>();
   for (const message of refused) {
@@ -155,7 +193,18 @@ export function undeliveredAlertMessage(refused: readonly SatoslimRefusedMessage
       ? `To fix: ${noPayment ? "add a payment method to" : "check the card on"} the WhatsApp Business account in Meta Business Suite, Billing & payments. New orders are greeted again on their own.`
       : "Those chats now read \"Not delivered\" on the Satoslim chats page and in the orders export.",
     ...(team ? [team] : []),
+    ...(reminder ? [reminder] : []),
   ].join("\n\n");
+}
+
+function reminderLine(reminders: readonly SatoslimRefusedMessage[], also: boolean, fix: boolean): string {
+  if (reminders.length === 0) return "";
+  const reasons = [...new Set(reminders.map((message) => undeliveredReason(message.failure_detail)))];
+  const payment = reminders.some((message) => /payment method/i.test(message.failure_detail ?? ""));
+  return [
+    `Meta ${also ? "also " : ""}refused ${reminders.length} reminder${reminders.length === 1 ? "" : "s"} to buyers who had not answered (${reasons.join("; ")}). Their first message did reach them; those chats read "No reply (reminder not delivered)".`,
+    ...(payment && fix ? ["To fix: check the payment method on the WhatsApp Business account in Meta Business Suite, Billing & payments."] : []),
+  ].join("\n");
 }
 
 function teamAlertLine(teamOrders: readonly (number | null)[], also: boolean): string {

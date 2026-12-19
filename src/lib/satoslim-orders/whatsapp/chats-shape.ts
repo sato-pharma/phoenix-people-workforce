@@ -72,7 +72,9 @@ export function chatNeedsPerson(answers: SatoslimAnswers | null | undefined, ans
 export function chatStateMatches(label: string, state: SatoslimChatStateFilter | null): boolean {
   if (!state) return true;
   // Both carry their reason after the words ("Not delivered: Meta could not deliver it to this number").
-  return state === "Not sent" || state === "Not delivered" ? label.startsWith(state) : label === state;
+  if (state === "Not sent" || state === "Not delivered") return label.startsWith(state);
+  // "No reply (reminder not delivered: …)" is still a buyer who has not answered.
+  return state === "No reply" ? label === state || label.startsWith(`${state} (`) : label === state;
 }
 
 /**

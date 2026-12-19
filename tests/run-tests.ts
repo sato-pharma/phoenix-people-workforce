@@ -2929,6 +2929,7 @@ import { runSatoslimSmartBotTests } from "./satoslim-smart-bot.test.ts";
 import { runSatoslimWhatsAppChatsTests } from "./satoslim-whatsapp-chats.test.ts";
 import { runSatoslimUndeliveredTests } from "./satoslim-undelivered.test.ts";
 import { runSatoslimAuditFixesTests } from "./satoslim-audit-fixes.test.ts";
+import { runSatoslimFourLeftoversTests } from "./satoslim-four-leftovers.test.ts";
 import { runSatoslimWhatsAppTests } from "./satoslim-whatsapp.test.ts";
 import { runSalesNotificationExclusionsTests } from "./sales-notification-exclusions.test.ts";
 import { runVacationAdminOverrideTests } from "./vacation-admin-override.test.ts";
@@ -11525,6 +11526,11 @@ await runTest(
 await runTest(
   "the 19 Dec 2026 Satoslim audit stays fixed: a cancel after the chat ended still cancels (never \"I want nothing else\"), a typed cancel that names a medicine is a cancel, a refused team alert tells the Super Admin, Meta's card error is not \"no payment method\", one spelling per governorate in the code and the held rows, the export summary counts live orders, returns are never a bare zero, a stuck copy is never mailed as no orders, the sync reads recent orders again, a chat is never left claimed, and Satoslim buyers' chats are fenced from the Talent Acquisition seat",
   runSatoslimAuditFixesTests,
+);
+
+await runTest(
+  "the four Satoslim items left out of the 19 Dec 2026 audit fix stay fixed: a reminder Meta refused is flagged on its chat and tells the Super Admin, a confirm after a cancel goes to the team with its number and a private Easy Orders note while the order stays cancelled, the orders export dates a replacement on its buyer's day, the 3-a-day cap holds when two runs claim the same number, and the Easy Orders writes take the least recently tried chat first so stuck chats never hold back newer buyers",
+  runSatoslimFourLeftoversTests,
 );
 
 await runTest(
