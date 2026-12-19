@@ -26,12 +26,17 @@
 - 🔴 [hand HIM PowerShell, never bash](commands-handed-to-the-owner-must-be-powershell.md) - his Terminal rejects `&&` before anything runs.
 - 🔴 [fix means fix - no unrequested work](fix-means-fix-no-unrequested-work.md)
 - 🔴 [NEVER approve for the CEO](never-approve-for-the-ceo.md) - he INTERRUPTED his own "approve them both". The work up to the decision is mine; the decision is his.
+- 🔴 [NEVER raise the FTP portal](never-raise-the-ftp-portal.md) - "Totally neglect FTP. I don't want it at all" (19 Dec); never check, fix, suggest or mention it, Next step ideas included.
 
 ## Traps that bite any session
 - 🔴 **Never re-add a module fact here or to `AGENTS.md`** - it goes in that module's `.claude/rules/<module>.md`; session traps live in §2.1's clusters.
 
 
 ## Inbox — new notes land here
+- [Hadeer's hand pins, 19 Dec](hand-pins-for-hadeer-sheet-shops-2026-12-19.md) - 39 sheet-shop rows pinned from Google Maps (12 for her own 7 shops, 27 near doctors with no offer); offers 80 → 104 of 107; her Hadayek El Ahram clinics are filed in Abu Rawash B206-2. Giza Pedia sweep: +16 rows, GZ1 114/114, all Giza 479 of 483.
+- [Salma's 13 hand pins, 19 Dec](hand-pins-for-salma-sheet-shops-2026-12-19.md) - Shibin/Quesna/Tala sheet shops pinned; 30.5529345,31.0042943 is Google's generic Shibin point, never a pin.
+- [Menyet El Nasr pin 6.5 km off, 19 Dec](menyet-el-nasr-brick-pin-was-6km-off-2026-12-19.md) - B188-2 re-pinned, 28 places refiled from دكرنس, shop searches reset; Yara Youssef's 5 doubles merged (links moved first).
+- [Yara's Menyet El Nasr hand pins, 19 Dec](hand-pins-for-yara-menyet-el-nasr-2026-12-19.md) - 22 rows / 18 town shops pinned from Google Maps; her Menyet El Nasr doctors 0 → 15 of 15 with an offer, seat 59 → 74 of 87.
 
 
 

@@ -207,7 +207,23 @@ gh pr view <n> --json state,mergedAt,mergeCommit --jq '{state,mergedAt,sha:.merg
 `state: MERGED` is the answer. There is no `merged` field — asking for one errors out. Keep the
 merge sha: every check after this compares against it, not against the head sha.
 
+**The answer is usually already on screen:** `.claude/hooks/merge-settle.mjs` reads the PR after every
+`gh pr merge` call, succeeded or failed, and prints an `M1 —` line with the state, the Cairo time and the
+merge commit. Run the command above only when no `M1` line came back.
+
 ## 7 · Prove it shipped
+
+**The usual route is one background command for phases 7 and 7b together:**
+
+```bash
+node scripts/after-merge.mjs <n> [--window <minutes>]
+```
+
+Run it with `run_in_background: true`. It runs `verify-shipped.mjs <n> --wait` and, once that says SHIPPED,
+`post-deploy-errors.mjs <n> --wait`, so one notification answers both. Exit `0` shipped and clean · `6` clean
+but main is red · `1x` not shipped (x is verify-shipped's code below) · `2x` shipped but the error check is
+not clean (x is post-deploy-errors' code in 7b). The two scripts below are what it runs; use them by hand to
+re-read one of them.
 
 ```bash
 node .claude/skills/ship/verify-shipped.mjs <n>
