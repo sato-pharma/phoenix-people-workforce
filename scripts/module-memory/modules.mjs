@@ -3120,6 +3120,21 @@ export const MODULES = [
     keywords: ["worktree", "worktrees", "primary checkout", "squash merge", "squash-merged", "branch", "husk", "parallel session", "parallel sessions", "session lock", "git worktree", "rerere"],
     tables: [],
   },
+  // 🔴 NOTES SPLIT 2026-12-19 (owner: "split the git-worktrees and database notes under 30k"). The
+  // `git-worktrees` notes file was 35,283 bytes against the 40,000 notes cap, so the 31 notes about
+  // RETIRING a worktree moved here. No rule moved: `git-worktrees` keeps every glob and all its rules,
+  // and this module's globs are the retirement scripts, so a session retiring a worktree loads the PAIR.
+  {
+    id: "git-worktrees-retire",
+    title: "Git worktrees — retiring a worktree, husks and deleting a branch",
+    scope: "Retiring a worktree and what can go wrong: the gates that say a worktree is safe to remove and how each can lie, husks and the processes and junctions that hold them, removing the worktree you are running in, deregistered and phantom folders, and deleting a branch and where its tip is archived.",
+    globs: [
+      "scripts/new-session.mjs",
+      "scripts/repo-doctor*",
+    ],
+    keywords: ["retire", "retire the worktree", "husk", "worktree remove", "delete its branch", "branch -D", "repo-doctor", "strip-idle"],
+    tables: [],
+  },
   {
     id: "sessions",
     title: "Sessions — the Claude Code harness, this laptop and the memory system",

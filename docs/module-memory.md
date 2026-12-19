@@ -238,6 +238,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `engineering-field-day` — Engineering — the field day papers (scripts/field-day) | `scripts/field-day/**` and 2 more |
 | `engineering-secrets` — Engineering — Actions secrets, their environments and encrypted database connections | `.github/workflows/**` and 10 more |
 | `git-worktrees` — Git, worktrees and the shared primary checkout | `scripts/{new-session,sync-worktree-env,repo-doctor}*` and 2 more |
+| `git-worktrees-retire` — Git worktrees — retiring a worktree, husks and deleting a branch | `scripts/new-session.mjs` and 1 more |
 | `sessions` — Sessions — the Claude Code harness, this laptop and the memory system | `.claude/hooks/**` and 5 more |
 | `sessions-machine` — Sessions — the laptop, the spare laptop and Windows | `scripts/setup-spare-laptop-windows.ps1` and 1 more |
 | `sessions-dev-servers` — Sessions — dev servers, the browser pane and dev-auth | `scripts/dev-server*` and 1 more |
