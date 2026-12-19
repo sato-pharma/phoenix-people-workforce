@@ -19,7 +19,7 @@ function chat(status: string, failure: string | null, buyer_decision: string | n
 }
 
 function unreachableNotes(input: ReturnType<typeof chat>): string[] {
-  return owedToEasyOrders(input).filter((write) => write.key === "note:unreachable").map((write) => write.note ?? "");
+  return owedToEasyOrders(input).flatMap((write) => (write.key === "note:unreachable" && write.kind === "note" ? [write.note] : []));
 }
 
 export async function runSatoslimUnreachableNoteTests() {
