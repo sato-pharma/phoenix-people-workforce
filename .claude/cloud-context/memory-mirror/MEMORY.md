@@ -32,7 +32,7 @@
 
 
 ## Inbox — new notes land here
-- [Satoslim outage resend, 19 Dec](satoslim-outage-resend-2026-12-19.md) - 101 buyers of 17–19 Dec got the confirmation again (77 + 24); the recipe's "17 Dec went to the agency" line needs correcting in the next Satoslim PR.
+- [Satoslim outage resend, 19 Dec](satoslim-outage-resend-2026-12-19.md) - 101 buyers of 17–19 Dec got the confirmation again (77 + 24); recipe corrected in PR 1351.
 
 
 
