@@ -198,6 +198,22 @@ export const dedupedChildTables: readonly DedupedChildTable[] = [
     singular: "folder filing",
     table: "ats_cv_folder_items",
   },
+  {
+    identityColumn: "id",
+    keyColumn: "role_tab",
+    onlyWhen: null,
+    // The workspace tab a person is filed in (Needs placing is having none). Unique on
+    // (candidate_id, role_tab) with ON DELETE CASCADE, and it sat in none of these lists until
+    // 19 Dec 2026, so every merge silently DELETED the duplicate's filing — Mohamed Helal Bakry's
+    // Talent Acquisition filing went that way the day the owner said "Merge the duplicates". A tab
+    // both records are filed in keeps the survivor's row; the function then fills only that row's
+    // BLANK region and area from the duplicate's (reported as `filled`), so a merge never leaves a
+    // filed Medical Rep back in Needs placing for want of an area.
+    orphansOnDelete: false,
+    plural: "tab filings",
+    singular: "tab filing",
+    table: "ats_candidate_placements",
+  },
 ];
 
 /** One table whose rows may only be copied, never re-pointed. */
@@ -282,6 +298,37 @@ export const appendOnlyChildTables: readonly AppendOnlyChildTable[] = [
  */
 export const linkedByOwnColumn = [
   { column: "applied_candidate_id", table: "ats_whatsapp_classification_sessions" },
+] as const;
+
+/**
+ * Every OTHER table with a foreign key to `ats_candidates`: the merge moves none of their rows, so
+ * the database decides what becomes of the duplicate's — `cascade` deletes them with it, `set null`
+ * keeps them pointing at nobody.
+ *
+ * WHY THIS LIST EXISTS: `ats_candidate_placements` sat in no list at all until 19 Dec 2026, and its
+ * cascade silently deleted the duplicate's tab filing on every merge — nothing anywhere could notice,
+ * because a cascade is not a refusal. `tests/candidate-merge-atomic.test.ts` now reads every foreign
+ * key to `ats_candidates` in `supabase/schema/production.sql` and fails on one that is in neither a
+ * merge list nor here, so the next table like it is a decision, never an accident.
+ *
+ * `ats_candidate_call_actions` is a decision (see `dedupedChildTables`' header). The rest were
+ * listed as found on 19 Dec 2026 and are NOT yet reviewed: whether the duplicate's call results,
+ * MR hiring steps and recommendations, area-manager notices and CV embeddings should travel, and
+ * whether its interview requests, template sends and WhatsApp chats should be re-pointed rather than
+ * cleared. Moving one into a merge list needs the same table in a new migration of the function.
+ */
+export const leftToTheForeignKey = [
+  { column: "candidate_id", onDelete: "cascade", reviewed: true, table: "ats_candidate_call_actions" },
+  { column: "candidate_id", onDelete: "cascade", reviewed: false, table: "ats_candidate_call_results" },
+  { column: "candidate_id", onDelete: "cascade", reviewed: false, table: "ats_candidate_cv_embeddings" },
+  { column: "candidate_id", onDelete: "cascade", reviewed: false, table: "ats_candidate_cv_embeddings_bge_m3" },
+  { column: "candidate_id", onDelete: "cascade", reviewed: false, table: "ats_mr_area_manager_notices" },
+  { column: "candidate_id", onDelete: "cascade", reviewed: false, table: "ats_mr_hiring_recommendations" },
+  { column: "candidate_id", onDelete: "cascade", reviewed: false, table: "ats_mr_hiring_step_results" },
+  { column: "candidate_id", onDelete: "set null", reviewed: false, table: "ats_interview_request_items" },
+  { column: "candidate_id", onDelete: "set null", reviewed: false, table: "ats_whatsapp_template_sends" },
+  { column: "candidate_id", onDelete: "set null", reviewed: false, table: "whatsapp_inbox_conversations" },
+  { column: "saved_to_candidate_id", onDelete: "set null", reviewed: false, table: "whatsapp_inbox_messages" },
 ] as const;
 
 type ApplicationScopeRow = {
@@ -493,10 +540,14 @@ export async function mergeCandidates(
   const blockedDeduped: { count: number; plural: string; singular: string }[] = [];
   const leftBehind: string[] = [];
   const movedDeduped: { count: number; plural: string; singular: string }[] = [];
+  let filledFilings = 0;
   for (const spec of dedupedChildTables) {
     const counts = objectOrEmpty(outcome.deduped[spec.table]);
     const moved = countIn(counts, "moved");
     const blocked = countIn(counts, "blocked");
+    // Only ats_candidate_placements reports it: a blocked tab filing whose region and area went onto
+    // the kept record's blank one in the same tab.
+    filledFilings += countIn(counts, "filled");
     if (moved > 0) movedDeduped.push({ count: moved, plural: spec.plural, singular: spec.singular });
     if (blocked > 0) {
       blockedDeduped.push({ count: blocked, plural: spec.plural, singular: spec.singular });
@@ -543,6 +594,7 @@ export async function mergeCandidates(
     copied,
     duplicateName,
     extraAnswersChanged,
+    filledFilings,
     movedApplications,
     movedDeduped,
     movedFiles,
@@ -634,6 +686,8 @@ function buildSummary(input: {
   copied: readonly { count: number; plural: string; singular: string }[];
   duplicateName: string;
   extraAnswersChanged: boolean;
+  /** Kept tab filings whose blank region and area were filled from the duplicate's filing in the same tab. */
+  filledFilings: number;
   movedApplications: number;
   movedDeduped: readonly { count: number; plural: string; singular: string }[];
   movedFiles: number;
@@ -674,6 +728,15 @@ function buildSummary(input: {
     parts.push(
       `${listPhrase(dropped)} could not move across — the record being kept already had its own, so `
       + `${total === 1 ? "it was" : "they were"} dropped.`,
+    );
+  }
+  // A tab filing both records held kept the survivor's — but where the survivor's lacked its region or
+  // area, it took the duplicate's. Said, because it moves the person out of Needs placing.
+  if (input.filledFilings > 0) {
+    parts.push(
+      input.filledFilings === 1
+        ? "The kept record's tab filing took the region and area it was missing from the duplicate's."
+        : `${input.filledFilings} of the kept record's tab filings took the region and area they were missing from the duplicate's.`,
     );
   }
   // Said in full rather than counted, because it is one fact about one person and the recruiter has

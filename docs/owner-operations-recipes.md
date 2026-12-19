@@ -351,6 +351,29 @@ and area, on the record or in their WhatsApp conversation. It never reads the CV
   Coordinator applicants of 3–5 Sep whose tap had never been filed, 3 Medical Reps, 1 Area/Regional
   Manager, 1 District Manager and 1 HR Section Head.
 
+### Merge an applicant's duplicate records ("merge the duplicates")
+
+One person, two records: the same WhatsApp number and the same name, or the same email and phone in
+both CVs. Find them in Needs placing by a `phone_norm` that another live record shares.
+
+- **Which record stays (owner, 19 Dec 2026, "Merge, keep rejection"):** the one that carries a decision
+  (a rejection or shortlisting by HR) or a tab filing. The other folds into it. Never the other way
+  round, because the merge never borrows a status.
+- **Run:** a one-off script under `node --env-file-if-exists=.env.local --experimental-transform-types
+  --experimental-specifier-resolution=node --no-warnings --import ./tests/register-alias-loader.mjs`
+  that builds B-10's access (his one `app_auth_users` row, `createAccessContext`) and calls
+  `mergeCandidates(access, { survivorId, duplicateId })` (`src/lib/recruitment/candidate-merge-service.ts`),
+  the function behind the merge button. Print `result.summary`.
+- **It carries across:** files, CV readings, intake records, interviews, manager sends and filings,
+  view markers, folder filings, history, comments, the WhatsApp session and (since 19 Dec 2026) the
+  tab filing. In a tab both records hold, the kept filing takes the region and area it was missing.
+- **It does not carry yet:** call results, MR hiring steps and recommendations, area-manager notices
+  and CV embeddings (deleted with the duplicate), and interview requests, template sends and WhatsApp
+  chats (left pointing at nobody). `leftToTheForeignKey` lists them.
+- **Proof:** the duplicate's id no longer exists, the kept record holds both files, and
+  `ats_workspace_counts(...)` → `by_tab.needs_placing`.
+- **First run:** 19 Dec 2026, Omar Fathy Ali, then six more pairs. Needs placing went from 64 to 54.
+
 ## Medical insurance
 
 ### Fill the Employee Master from the medical insurance register ("sync insurance to the master")
