@@ -112,10 +112,16 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `production-planning` — Production Planner (toll manufacturing — Ivyronc and Guamusin) | `src/lib/production-planning/**` and 5 more |
 | `production-planning-products` — Production Planner — Guamusin and Royanoxicam | `src/lib/production-planning/**` and 5 more |
 | `production-planning-later-products` — Production Planner — Carvibradine, Saginkgo and Royafloxacin | `src/lib/production-planning/**` and 5 more |
+| `production-planning-screen` — Production Planner — the language toggle and the screen's fit | `src/lib/production-planning/strings.ts` and 3 more |
 | `phoenix-crm` — Phoenix CRM (the reps' own CRM) | `src/lib/phoenix-crm/**` and 4 more |
+| `phoenix-crm-first-visit-notice` — Phoenix CRM — the rep's first-visit notice | `src/lib/phoenix-crm/server/{notifications,visits}.ts` and 2 more |
+| `phoenix-crm-validation-reviews` — Phoenix CRM — the validation review row, the admin refusal and the validate door | `src/lib/phoenix-crm/google-place-rules.ts` and 7 more |
 | `phoenix-crm-approvals` — Phoenix CRM — lists, validation, plans and approvals | `src/lib/phoenix-crm/{adoption-rules,approval-nudge-rules,customer-list-grouping,entry-rules,list-request-rules,list-row-facts,list-sheet-hours,list-template-rules,monthly-plan-rules,offplan-day,pharmacy-call-rules,plan-board-answer,plan-edit-rules,plan-review-rules,plan-rules,unplanned-rules,validate-next}.ts` and 4 more |
+| `phoenix-crm-list-sheet` — Phoenix CRM — the SFE's list sheet: loading a whole list from a template | `src/lib/phoenix-crm/{list-template-rules,list-sheet-hours}.ts` and 4 more |
+| `phoenix-crm-new-hire-accounts` — Phoenix CRM — the New hire accounts page | `src/lib/new-hire-accounts/**` and 3 more |
 | `phoenix-crm-week-plan` — Phoenix CRM — the rep's weekly plan, its review and asking to edit it | `src/lib/phoenix-crm/{monthly-plan-rules,plan-board-answer,plan-edit-rules,plan-review-rules,plan-rules,approval-nudge-rules,visit-tally}.ts` and 5 more |
 | `phoenix-crm-boards` — Phoenix CRM — the silent detectors and the SFE's boards | `src/lib/phoenix-crm/{behaviour-integrity,duplicate-photos,location-integrity,refused-readings-rules}.ts` and 12 more |
+| `phoenix-crm-integrity-board-screen` — Phoenix CRM — the Location integrity board's screen: the case story, the filters, the export | `src/lib/crm-integrity/integrity-{board-filters,board-rows,case-map,case-story}.ts` and 3 more |
 | `phoenix-crm-visit-report` — Phoenix CRM — the Visit Report generator | `src/lib/phoenix-crm/{visit-report-*,server/visit-report*}.ts` and 4 more |
 | `phoenix-crm-refused-readings` — Phoenix CRM — the refusals a capture leaves behind | `src/lib/phoenix-crm/refused-readings-rules.ts` and 26 more |
 | `phoenix-crm-requests` — Phoenix CRM — how a request answers the screen | `src/components/phoenix-crm/api.ts` and 23 more |
@@ -130,6 +136,8 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `phoenix-crm-manager-week-glance` — Phoenix CRM — a manager's week at a glance and its Excel file | `src/lib/phoenix-crm/manager-week-glance.ts` and 6 more |
 | `phoenix-crm-validation` — Phoenix CRM — validating a place: the signboard, the refusal, the merge | `src/lib/phoenix-crm/{signboard-rules,schedule-rules,shared-place-rules,shared-place-groups,place-match-groups,validation-feedback,duplicate-merge-rules,validation-review-filters,place-photo-size,photo-reading-rules,pm-name-rules,trusted-point-rules,line-twins,line-lookalikes}.ts` and 18 more |
 | `phoenix-crm-place-checks` — Phoenix CRM — the Place checks page: groups, the same-place comparison and the decisions | `src/lib/phoenix-crm/{shared-place-groups,place-match-groups,customer-match-groups,validation-review-filters,place-checks-on-demand,place-checks-board-sets,waiting-rules}.ts` and 18 more |
+| `phoenix-crm-place-review-deck` — Phoenix CRM — Place checks' Review one by one and the photo's quarter turn | `src/components/place-review-deck/**` and 4 more |
+| `phoenix-crm-place-checks-speed` — Phoenix CRM — how Place checks loads and redraws | `src/lib/phoenix-crm/{place-checks-on-demand,place-checks-board-sets}.ts` and 5 more |
 | `phoenix-crm-place-decisions` — Phoenix CRM — deciding a validation on Place checks: who decides, what it says, what a send-back changes | `src/lib/phoenix-crm/server/{validation-reviews,line-twins,shared-places}.ts` and 4 more |
 | `phoenix-crm-place-check-desk` — Phoenix CRM — the Place checks desk: two lanes, one waiting number, and what the system approves by itself | `src/lib/phoenix-crm/{place-check-lanes,place-check-address,place-check-layout,place-check-stored-advice,sign-wins-rules,decision-stamp}.ts` and 4 more |
 | `phoenix-crm-signboard` — Phoenix CRM — the signboard reader: reading a photo and judging it against the list | `src/lib/phoenix-crm/{signboard-rules,signboard-name-spelling,place-check-advice,place-check-advice-kinds}.ts` and 5 more |

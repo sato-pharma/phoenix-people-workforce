@@ -464,6 +464,23 @@ export const MODULES = [
     keywords: ["carvibradine", "saginkgo", "royafloxacin", "medizen"],
     tables: ["prodplan_"],
   },
+  // 🔴 SPLIT AGAIN 2026-12-19: `.claude/rules/production-planning.md` measured 35,052 bytes against the 40,000
+  // `MODULE_FILE_MAX_BYTES` cap. The family with its own files moves out: the English/Arabic toggle and the
+  // screen's measured fit and depth. Every rule that decides a quantity, a cost, a stock balance, access or who
+  // is emailed stays in `production-planning`, which KEEPS EVERY GLOB IT HAD, so a file of this family loads the PAIR.
+  {
+    id: "production-planning-screen",
+    title: "Production Planner — the language toggle and the screen's fit",
+    scope: "The English or Arabic toggle and what it reaches (names, the stored plan title), how the planner's fit is measured in both shells, and the shared depth tokens its surfaces wear.",
+    globs: [
+      "src/lib/production-planning/strings.ts",
+      "scripts/measure-production-planning-fit.mjs",
+      "tests/production-planning-{strings,premium-depth,fits-the-screen,fit-fixture}*",
+      "tests/fixtures/production-planning-fit.json",
+    ],
+    keywords: ["planner language toggle", "planner english arabic", "planner fit", "measure-production-planning-fit"],
+    tables: [],
+  },
   {
     id: "phoenix-crm",
     title: "Phoenix CRM (the reps' own CRM)",
@@ -477,6 +494,43 @@ export const MODULES = [
     ],
     keywords: ["phoenix crm", "phoenix-crm", "phoenix_crm", "visit app", "rep's app", "list admission", "location integrity", "mock location"],
     tables: ["phoenix_crm"],
+  },
+  // 🔴 SPLIT 2026-12-19, FOR THE FILE, NOT THE POINTER: `.claude/rules/phoenix-crm.md` measured 36,883 bytes
+  // against the 40,000 `MODULE_FILE_MAX_BYTES` cap, and it is the module every Phoenix CRM file loads, so it
+  // takes most new rules. Two families with their own files move out: the rep's first-visit notice, and the
+  // one validation-review row with its admin refusal and the validate door's name fold and place cap. By the
+  // rule that a split moves the SAFE half, everything that must guard EVERY Phoenix CRM file stays in
+  // `phoenix-crm` — the golden rule and its exceptions, no email, only a live team is told, the paged read,
+  // the test accounts, a name is display only — and `phoenix-crm` KEEPS EVERY GLOB IT HAD, so a file of
+  // either family loads the PAIR and nothing that used to arrive stops arriving.
+  {
+    id: "phoenix-crm-first-visit-notice",
+    title: "Phoenix CRM — the rep's first-visit notice",
+    scope: "The notice that a rep submitted his first visit ever: who is told (every occupied manager seat above him and the SFE managers, never the rep), by which channels, once per rep, what counts as his own submission, and the customer's name isolated in the message.",
+    globs: [
+      "src/lib/phoenix-crm/server/{notifications,visits}.ts",
+      "src/components/employee-portal/dashboards/crm-first-visit-board.tsx",
+      "tests/phoenix-crm-first-visit*",
+    ],
+    keywords: ["first visit", "first-visit notice", "first visit ever"],
+    tables: [],
+  },
+  {
+    id: "phoenix-crm-validation-reviews",
+    title: "Phoenix CRM — the validation review row, the admin refusal and the validate door",
+    scope: "The one phoenix_crm_validation_reviews row a place has for all time and how a decision updates it, the AM-only Google check and the admin page's refuse and restore, the validate door's name fold and five-place cap, and the reviewer shown on the Decided tab.",
+    globs: [
+      "src/lib/phoenix-crm/google-place-rules.ts",
+      "src/lib/phoenix-crm/server/{validation-reviews,list}.ts",
+      "src/lib/phoenix-crm/server/validation-reviews/**",
+      "src/components/phoenix-crm/validation-review-queue*.tsx",
+      "app/**/validation-reviews/**",
+      "supabase/migrations/*phoenix_crm_door_name_fold_and_place_cap*",
+      "supabase/migrations/*phoenix_crm_insert_place*",
+      "tests/phoenix-crm-{refuse-validation,google-place-check,validation-review-filters}*",
+    ],
+    keywords: ["validation review", "refuse a validation", "restore a validation", "google check", "five places", "validate door"],
+    tables: ["phoenix_crm_validation_reviews"],
   },
   // 🔴 `phoenix-crm` KEEPS EVERY GLOB IT HAD, and `phoenix-crm-approvals` ADDS its own narrower ones,
   // so an approvals file loads the PAIR and nothing that used to arrive stops arriving. The split is
@@ -497,6 +551,40 @@ export const MODULES = [
     ],
     keywords: ["list admission", "off-plan", "off plan", "bring back", "bring-back", "plan review", "decision queue", "awaiting decision", "validated at the door", "refused reading", "rough location", "drop from the list", "move the customer", "another rep", "curate"],
     tables: ["phoenix_crm_refused_readings", "phoenix_crm_customer_moves"],
+  },
+  // 🔴 SPLIT 2026-12-19, FOR THE FILE, NOT THE POINTER: `.claude/rules/phoenix-crm-approvals.md` measured
+  // 35,396 bytes against the 40,000 `MODULE_FILE_MAX_BYTES` cap. Three rules with their own files leave: the
+  // SFE's list sheet and its hours, the New hire accounts page (whose files this module's globs never
+  // reached, so the rule now loads where its code is), and the refused capture, which joins
+  // `phoenix-crm-refused-readings`. Every rule that decides what the door lets through, a cap, a count or a
+  // step stays in `phoenix-crm-approvals` — the venue cap and rep exception pages included, because the
+  // door reads what they write — and it KEEPS EVERY GLOB IT HAD.
+  {
+    id: "phoenix-crm-list-sheet",
+    title: "Phoenix CRM — the SFE's list sheet: loading a whole list from a template",
+    scope: "The list template SFE and the Super Admin download for one territory and upload filled: what a loaded customer carries and what he still needs at the door, the grade and potential in the sheet, and the sheet hours the loader reads.",
+    globs: [
+      "src/lib/phoenix-crm/{list-template-rules,list-sheet-hours}.ts",
+      "src/lib/phoenix-crm/server/{list-template,list-template-workbook}.ts",
+      "src/components/phoenix-crm/list-template-workspace.tsx",
+      "app/**/phoenix-crm/list-template/**",
+      "tests/phoenix-crm-{list-template,list-sheet-hours}*",
+    ],
+    keywords: ["list template", "list sheet", "load a list", "sheet hours"],
+    tables: [],
+  },
+  {
+    id: "phoenix-crm-new-hire-accounts",
+    title: "Phoenix CRM — the New hire accounts page",
+    scope: "The page the SFE Manager uses to send a new hire his account: who it can reach, which address it uses, and that it changes nobody's access.",
+    globs: [
+      "src/lib/new-hire-accounts/**",
+      "src/components/new-hire-accounts/**",
+      "app/**/new-hire-accounts/**",
+      "tests/new-hire-accounts*",
+    ],
+    keywords: ["new hire accounts", "new hire account", "send the account"],
+    tables: [],
   },
   // 🔴 SPLIT, 2026-10-20, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: `phoenix-crm-approvals`
   // measured a 4,047-byte pointer against the 4,000 margin `tests/module-memory.test.ts` holds, the moment
@@ -552,6 +640,25 @@ export const MODULES = [
     ],
     keywords: ["visit report", "integrity board", "behaviour integrity", "photo sweep", "duplicate customers", "refused readings", "mock-location", "mock location detection"],
     tables: ["phoenix_crm_location_integrity", "phoenix_crm_behaviour_integrity", "phoenix_crm_photo_fingerprints"],
+  },
+  // 🔴 SPLIT 2026-12-19, FOR THE FILE, NOT THE POINTER: `.claude/rules/phoenix-crm-boards.md` measured 35,848
+  // bytes against the 40,000 `MODULE_FILE_MAX_BYTES` cap. The Location integrity board's SCREEN moves out — how a
+  // case reads (one headline, the story on opening it), the filters, and the one mapping the screen and its
+  // export share — because its files are its own and none of its rules decides what a detector files, what is
+  // strong, who settles or who reads. Every detector, settlement and audience rule stays in
+  // `phoenix-crm-boards`, which KEEPS EVERY GLOB IT HAD, so a screen file loads the PAIR.
+  {
+    id: "phoenix-crm-integrity-board-screen",
+    title: "Phoenix CRM — the Location integrity board's screen: the case story, the filters, the export",
+    scope: "How the Location integrity board is read and judged from: one headline per case with the story and evidence on opening it, the sixteen filter groups in the address, the one row mapping and matcher the screen and its export share, and the case panel's prose.",
+    globs: [
+      "src/lib/crm-integrity/integrity-{board-filters,board-rows,case-map,case-story}.ts",
+      "src/components/crm-integrity/integrity-board-view.tsx",
+      "app/**/phoenix-crm/integrity/**",
+      "tests/crm-integrity-board-view*",
+    ],
+    keywords: ["integrity board filters", "integrity export", "case panel", "case story"],
+    tables: [],
   },
   // 🔴 SPLIT 2026-10-20, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: `phoenix-crm-boards`'s
   // injected pointer measured 4,098 bytes against the 4,000-byte margin the moment the Visit Report's
@@ -924,6 +1031,41 @@ export const MODULES = [
     ],
     keywords: ["place checks", "same place", "same customer", "place match", "polyclinic group", "bulk answer", "reject a customer", "approve after rejection", "district manager place checks", "master list", "master profile"],
     tables: ["phoenix_crm_place_match_answers", "phoenix_crm_master_decisions"],
+  },
+  // 🔴 SPLIT 2026-12-19, FOR THE FILE, NOT THE POINTER: `.claude/rules/phoenix-crm-place-checks.md` measured
+  // 32,406 bytes against the 40,000 `MODULE_FILE_MAX_BYTES` cap. Two families with their own files move out:
+  // "Review one by one" with the photo's quarter turn, and how the page loads and redraws (what the first read
+  // sends, one re-read for a run of decisions, the saved mark, the phone's top). Every rule that decides,
+  // hides a decider or a note, or sets who sees what stays in `phoenix-crm-place-checks`, which KEEPS EVERY
+  // GLOB IT HAD, so a file of either family loads the PAIR.
+  {
+    id: "phoenix-crm-place-review-deck",
+    title: "Phoenix CRM — Place checks' Review one by one and the photo's quarter turn",
+    scope: "The full-screen Review one by one on Place checks: the board's own controls on a slide, what it counts as held, what it opens on, and the quarter turn every Place checks photograph takes as a view.",
+    globs: [
+      "src/components/place-review-deck/**",
+      "src/lib/place-review-deck/**",
+      "src/components/crm-integrity/integrity-review-slide.tsx",
+      "src/components/ui/photo-rotation.ts",
+      "tests/{place-review-deck,photo-rotation}*",
+    ],
+    keywords: ["review one by one", "review deck", "rotate the photo", "quarter turn"],
+    tables: [],
+  },
+  {
+    id: "phoenix-crm-place-checks-speed",
+    title: "Phoenix CRM — how Place checks loads and redraws",
+    scope: "What the Place checks page sends first and reads after it is on screen, one re-read for a run of decisions, the saved mark every control and tab hears, and the phone's first screen.",
+    globs: [
+      "src/lib/phoenix-crm/{place-checks-on-demand,place-checks-board-sets}.ts",
+      "src/lib/phoenix-crm/server/{place-checks-handoff,place-checks-wide-read}.ts",
+      "src/components/phoenix-crm/{place-check-reread,place-check-marks}.ts",
+      "src/components/phoenix-crm/place-check-done.tsx",
+      "src/components/phoenix-crm/place-checks/section.tsx",
+      "tests/phoenix-crm-place-checks-{first-read,on-demand,audit-fixes}*",
+    ],
+    keywords: ["place checks speed", "place checks first read", "re-read", "saved mark"],
+    tables: [],
   },
   // 🔴 SPLIT, 2026-11-19, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: `phoenix-crm-place-checks`
   // sat at about 3,990 of its 4,000-byte pointer margin, and the send-back rule ("Keep earlier distances",
