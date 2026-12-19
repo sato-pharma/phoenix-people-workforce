@@ -77,6 +77,7 @@ const LOADER = [
 
 /** Pinned BY NAME, so deleting a gate to quiet a failure shows up as a missing name and not a smaller list. */
 const PINNED = [
+  "scripts/after-merge.mjs",
   "scripts/ai-evals.mjs",
   "scripts/analyze-distributor-file.ts",
   "scripts/apply-migrations-to-staging.ts",
@@ -163,6 +164,7 @@ const PINNED = [
   "scripts/normalize-employee-photos.ts",
   "scripts/outstation/backfill-photo-frames.ts",
   "scripts/outstation/build-train-fares-by-train.mjs",
+  "scripts/orient.mjs",
   "scripts/outstation/build-train-fares.mjs",
   "scripts/outstation/price-dm-claims-on-double-visit.ts",
   "scripts/outstation/sweep-train-fares.mjs",

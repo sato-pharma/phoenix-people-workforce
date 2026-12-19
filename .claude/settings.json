@@ -56,6 +56,19 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/merge-settle.mjs"
+            ],
+            "timeout": 30
+          }
+        ]
       }
     ],
     "PostToolUseFailure": [
@@ -83,6 +96,19 @@
               "record"
             ],
             "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/merge-settle.mjs"
+            ],
+            "timeout": 30
           }
         ]
       }
@@ -215,6 +241,9 @@
         ]
       }
     ]
+  },
+  "env": {
+    "MSYS2_ARG_CONV_EXCL": "origin/;refs/;codex/;claude/"
   },
   "permissions": {
     "allow": [

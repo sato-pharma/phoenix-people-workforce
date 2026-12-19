@@ -24,6 +24,8 @@ From the repo root; inside a worktree use `node scripts/…`, never pnpm (AGENTS
 | Contract gates + changed files' lint, ~8s | `node scripts/check-contracts.mjs` |
 | CI's verdict on the pushed commit, read from GitHub | `node scripts/remote-check.mjs all` (or `typecheck`, `lint`, `test`, `build`; `--dispatch` starts a run) |
 | Whole gate by hand — **only when the owner names it** | `pnpm run ci` |
+| Where am I: folder, branch, status, `origin/main`, upstream, worktrees — one call | `node scripts/orient.mjs` (`--no-fetch` skips the fetch) |
+| After a merge: shipped, then no new error — one background command | `node scripts/after-merge.mjs <pr>` |
 | A production table's real columns, no database call | `node scripts/columns.mjs <table> [table …]` (`--like <word>` lists tables) |
 | Run a `.ts` file (alias loader, no warning noise; `--env` adds `.env.local` = PRODUCTION) | `node scripts/run-ts.mjs [--env] <file.ts> [args]` |
 

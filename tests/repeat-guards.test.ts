@@ -9,6 +9,14 @@
 //   staging-mcp-guard  the staging Supabase server that refused 107 of 107 calls, gated for 6 hours
 //   scripts/columns.mjs, scripts/run-ts.mjs   the two short commands the refusals point to
 //
+// And the next five, the same evening:
+//
+//   repeat-guard.mjs   R5 a pointer, once a session, from the git bearings reads to scripts/orient.mjs
+//                      R6 a foreground wait of 30 s or more, or a while/until loop that sleeps (681 sleeps)
+//   merge-settle.mjs   M1 the merge's own result read once, straight after `gh pr merge` (313 settle reads)
+//   scripts/after-merge.mjs   verify-shipped then post-deploy-errors as one background command
+//   .claude/settings.json env.MSYS2_ARG_CONV_EXCL   `git show origin/main:.mcp.json` no longer mangled
+//
 // Each hook runs as a subprocess, the way hook-dispatch runs it, with USERPROFILE pointed at a temp
 // folder so its state never touches the real ~/.claude. The allow half matters as much as the deny
 // half: a first read, a read after the end notification, several files in one command, a log file, a
@@ -16,7 +24,7 @@
 
 import { strict as assert } from "node:assert";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -192,6 +200,102 @@ async function commandTests(): Promise<void> {
   assert.throws(() => nodeArgs([]), /usage/);
 }
 
+// ── The next five (19 Dec 2026, evening) ─────────────────────────────────────────────────────────
+
+function nextFiveHookTests(home: string): void {
+  const call = (command: string, tool = "Bash", extra: Record<string, unknown> = {}) =>
+    runHook("repeat-guard.mjs", home, { tool_name: tool, session_id: "s-next", cwd: resolve("."), tool_input: { command, ...extra } });
+
+  // R5 — a pointer to orient.mjs, once a session, never a refusal.
+  assert.equal(call('echo "git status"').context, "", "a quoted word is not a command (asked before the pointer is spent)");
+  const bearings = call("git status --short && git branch --show-current");
+  assert.equal(bearings.decision, "allow");
+  assert.match(bearings.context, /^R5 — .*node scripts\/orient\.mjs/);
+  assert.equal(call("git worktree list").context, "", "the orient pointer is given once a session");
+
+  // R6 — a foreground wait of 30 s or more is refused; short waits, background runs and the stand-down pass.
+  const refused: Array<[string, string, RegExp]> = [
+    ["sleep 60", "Bash", /60 s of sleep/],
+    ["sleep 2m", "Bash", /120 s of sleep/],
+    ["sleep 20; gh pr view 1 --json state; sleep 15", "Bash", /35 s of sleep/],
+    ["until curl -s localhost:3000/api/healthz; do sleep 2; done", "Bash", /a loop that sleeps until something changes/],
+    ["while true; do node x.mjs; sleep 5; done", "Bash", /until something changes/],
+    ["for i in $(seq 1 20); do gh pr checks 9; sleep 10; done", "Bash", /a loop that sleeps 200 s in all/],
+    ["for i in {1..12}; do sleep 5; done", "Bash", /60 s in all/],
+    ["Start-Sleep -Seconds 90", "PowerShell", /90 s of sleep/],
+    ["while ($true) { Start-Sleep 2 }", "PowerShell", /until something changes/],
+  ];
+  for (const [command, tool, why] of refused) {
+    const out = call(command, tool);
+    assert.equal(out.decision, "deny", `a foreground wait is refused: ${command}`);
+    assert.match(out.reason, /^R6 — this command waits in the foreground/);
+    assert.match(out.reason, why, command);
+  }
+  for (const [command, tool, why] of [
+    ["sleep 5 && curl -s localhost:3000", "Bash", "a short wait"],
+    ["for i in 1 2 3; do curl -s x; sleep 5; done", "Bash", "a short bounded loop"],
+    ['git commit -m "sleep 90 then retry"', "Bash", "a quoted word"],
+    ["Start-Sleep -Milliseconds 500", "PowerShell", "half a second"],
+    ["PHX_WAIT_OK=1 sleep 60", "Bash", "the stand-down"],
+  ] as const) {
+    assert.equal(call(command, tool).decision, "allow", `${why} passes: ${command}`);
+  }
+  assert.equal(call("sleep 600", "Bash", { run_in_background: true }).decision, "allow", "a background wait passes");
+  assert.match(call("Start-Sleep 60", "PowerShell").reason, /\$env:PHX_WAIT_OK=1;/, "PowerShell gets its own stand-down");
+}
+
+async function nextFiveRuleTests(): Promise<void> {
+  const rules = (await import("../.claude/hooks/lib/repeat-guard-rules.mjs")) as {
+    mergeTarget: (c: string) => { pr: number; repo: string | null } | null;
+    settleMessage: (pr: number, view: unknown) => string | null;
+  };
+  assert.deepEqual(
+    rules.mergeTarget("gh pr merge 1343 --squash --repo sato-pharma/phoenix-people-workforce --match-head-commit e94320ce1b"),
+    { pr: 1343, repo: "sato-pharma/phoenix-people-workforce" },
+  );
+  assert.deepEqual(rules.mergeTarget("cd /tmp && PHX_RED_MERGE_OK=1 gh pr merge --squash 77"), { pr: 77, repo: null });
+  assert.equal(rules.mergeTarget("gh pr view 1343 --json state"), null, "a read is not a merge");
+  assert.equal(rules.mergeTarget('echo "gh pr merge 5"'), null, "a quoted word is not a merge");
+
+  const merged = rules.settleMessage(1343, { state: "MERGED", mergedAt: "2026-12-19T17:07:29Z", mergeCommit: { oid: "b80bfee3eae756504febc8130bacd3ab164f7f28" } });
+  assert.match(merged ?? "", /^M1 — PR 1343 IS MERGED \(read just now\): 19 Dec 2026, 19:07 Cairo, merge commit b80bfee3e\./, "the time is Cairo's, not UTC");
+  assert.match(merged ?? "", /`node scripts\/after-merge\.mjs 1343`/);
+  assert.match(rules.settleMessage(9, { state: "OPEN" }) ?? "", /PR 9 is OPEN .*it did NOT merge/);
+  assert.equal(rules.settleMessage(9, null), null, "no reading, no message");
+
+  // The merge hook says nothing, and starts nothing, after any other command.
+  const quiet = spawnSync(process.execPath, [".claude/hooks/merge-settle.mjs"], {
+    input: JSON.stringify({ tool_name: "Bash", tool_input: { command: "git status" } }),
+    encoding: "utf8",
+  });
+  assert.equal(quiet.status, 0);
+  assert.equal(quiet.stdout, "", "merge-settle prints nothing after a command that is not a merge");
+
+  const { afterMergeVerdict } = (await import("../scripts/lib/after-merge-verdict.mjs")) as {
+    afterMergeVerdict: (s: number, e: number | null) => { code: number; text: string };
+  };
+  assert.deepEqual(afterMergeVerdict(0, 0).code, 0);
+  assert.equal(afterMergeVerdict(6, 0).code, 6, "shipped and clean, main red");
+  assert.equal(afterMergeVerdict(3, null).code, 13, "not live: the error check never ran");
+  assert.equal(afterMergeVerdict(0, 1).code, 21, "new errors are never a pass");
+  assert.equal(afterMergeVerdict(0, 2).code, 22, "too early is never a pass");
+  assert.equal(afterMergeVerdict(0, null).code, 25, "shipped but unchecked is never a pass");
+
+  const orient = spawnSync(process.execPath, ["scripts/orient.mjs", "--no-fetch"], { encoding: "utf8" });
+  assert.equal(orient.status, 0, orient.stderr);
+  for (const label of ["folder", "branch", "status", "main", "upstream", "worktrees"]) {
+    assert.match(orient.stdout, new RegExp(`^${label}\\s`, "m"), `orient prints its ${label} line`);
+  }
+
+  // Git Bash turns `origin/main:.mcp.json` into `origin\main;.mcp.json` (measured 19 Dec 2026). The repo's
+  // settings exclude the ref prefixes that carry a slash, so `git show <branch>:<dotfile>` works as typed.
+  const settings = JSON.parse(readFileSync(".claude/settings.json", "utf8")) as { env?: Record<string, string> };
+  const excluded = String(settings.env?.MSYS2_ARG_CONV_EXCL ?? "").split(";");
+  for (const prefix of ["origin/", "refs/", "codex/", "claude/"]) {
+    assert.ok(excluded.includes(prefix), `.claude/settings.json env.MSYS2_ARG_CONV_EXCL must exclude ${prefix}`);
+  }
+}
+
 export async function runRepeatGuardsTests(): Promise<void> {
   const home = mkdtempSync(join(tmpdir(), "repeat-guards-"));
   mkdirSync(join(home, ".claude", "relay", "state"), { recursive: true });
@@ -200,6 +304,8 @@ export async function runRepeatGuardsTests(): Promise<void> {
     schemaAnswerTests(home);
     stagingGuardTests(home);
     await commandTests();
+    nextFiveHookTests(home);
+    await nextFiveRuleTests();
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
