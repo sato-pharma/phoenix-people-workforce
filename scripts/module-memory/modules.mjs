@@ -2978,6 +2978,21 @@ export const MODULES = [
     keywords: ["ci runner", "self-hosted runner", "billed minutes", "actions cost", "ci cache", "tree reuse", "two-process build"],
     tables: [],
   },
+  // 🔴 NOTES SPLIT 2026-12-19 (owner: "split the engineering notes under 25k"): the `engineering` notes
+  // file was 26,964 bytes, so its 15 notes about READING A PR'S CI VERDICT — a conflicted or closed PR, a stale
+  // head, lagging check states, the checks a PR never runs, and remote-check's own exit codes — moved here
+  // VERBATIM. No rule moved; `engineering` keeps every glob, and its verdict rules stay with it.
+  {
+    id: "engineering-ci-verdicts",
+    title: "Engineering — reading a pull request's CI verdict",
+    scope: "Whether a pull request's CI answer is real: a conflicted PR that runs nothing, a closed PR or an Auto-fix event naming a stale head, check states that lag, a run cancelled by a rebase, the checks a PR never runs, a PR graded on its merge with main, and remote-check's verdict lines and exit codes.",
+    globs: [
+      "scripts/{remote-check,remote-check-plan,check-required-checks}.mjs",
+      "tests/remote-check*",
+    ],
+    keywords: ["remote-check", "no verdict", "stale head", "gh pr checks", "conflicted pr", "check state", "pr verdict"],
+    tables: [],
+  },
   // 🔴 NOTES SPLIT 2026-12-19 (owner: "split the sessions and engineering notes under 30k"): the
   // `engineering` notes file was 31,768 bytes, so its 13 notes about ROLL-UPS AND MERGING moved here.
   // No rule moved; `engineering` keeps every glob, and its roll-up rules stay with it.
