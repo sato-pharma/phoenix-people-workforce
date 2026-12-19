@@ -1322,6 +1322,7 @@ import { runSatoEmailToolboxTests } from "./sato-email-toolbox.test.ts";
 import { runSatoEmailAttachmentTests } from "./sato-email-attachments.test.ts";
 import { runHeldNotificationAttachmentTests } from "./held-notification-attachments.test.ts";
 import { runSatoEmailDocumentTests } from "./sato-email-document.test.ts";
+import { runSatoEmailImportGapsTests } from "./sato-email-import-gaps.test.ts";
 import {
   runCeoComposerVariantTests,
   runCeoEmailAssistTests,
@@ -11638,6 +11639,11 @@ await runTest(
 await runTest(
   "an email built from an uploaded document states the document's own figures and nothing else - the policy's 21,000 is accepted because he uploaded the paper, a figure that is on no page is named as a check rather than refused, a scanned PDF goes to the model as a picture instead of as an empty document, and a minted link is still refused",
   runSatoEmailDocumentTests,
+);
+
+await runTest(
+  "a document read into an email keeps its tables as rows (a Word table, a PDF's columns, an Excel sheet, a PowerPoint table), reads Excel and PowerPoint files at all, turns an iPhone photo into a JPEG before it is sent, and lists a link read off a scanned page for the sender to open instead of refusing the whole draft - while a picture address, and a link not in a page that was read in words, are still refused",
+  runSatoEmailImportGapsTests,
 );
 
 await runTest(

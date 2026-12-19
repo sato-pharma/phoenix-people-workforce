@@ -12,11 +12,19 @@
  * character count — ARE shared, from `source-document.ts` and `cv-text-layer.ts`.
  */
 
+import JSZip from "jszip";
 import * as mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
 import WordExtractor from "word-extractor";
 
 import { isLegacyDocBytes } from "@/lib/recruitment/cv-file-kind";
+import {
+  documentHtmlText,
+  isPresentationPart,
+  isWorkbookPart,
+  presentationText,
+  workbookText,
+} from "@/lib/sato-email/office-text";
 import {
   capSourceText,
   chooseSourceRoute,
@@ -67,8 +75,53 @@ async function wordText(bytes: Buffer): Promise<string> {
     const document = await new WordExtractor().extract(bytes);
     return document.getBody() ?? "";
   }
-  const result = await mammoth.extractRawText({ buffer: bytes });
-  return result.value ?? "";
+  // 🔴 HTML, NOT RAW TEXT (owner, 19 December 2026, gap 1). `extractRawText` put every table cell
+  // on a line of its own, so a four-column rate card reached the assistant as forty loose figures,
+  // and it dropped every link's address. The HTML keeps the rows and the addresses, and
+  // `documentHtmlText` reads it back as lines and `| a | b |` rows. Pictures are left out at the
+  // source: an inline logo is not words, and base64 of it would only be carried to be thrown away.
+  const result = await mammoth.convertToHtml(
+    { buffer: bytes },
+    { convertImage: mammoth.images.imgElement(async () => ({ src: "" })) },
+  );
+  return documentHtmlText(result.value ?? "");
+}
+
+/**
+ * Unpacked, a workbook or a deck is many times its zipped size, and a crafted file can claim
+ * gigabytes behind a few kilobytes. The parts read are counted BEFORE any is inflated, and a file
+ * whose words would come to more than this is refused as damaged rather than unpacked.
+ */
+const MAX_UNZIPPED_BYTES = 60 * 1024 * 1024;
+
+async function zipParts(bytes: Buffer, wanted: (name: string) => boolean): Promise<Map<string, string>> {
+  const zip = await JSZip.loadAsync(bytes);
+  const names = Object.keys(zip.files).filter((name) => !zip.files[name].dir && wanted(name));
+  // `_data.uncompressedSize` is what the zip's own directory declares; jszip keeps it on a private
+  // field, and it is the only figure available before inflating.
+  const declared = names.reduce(
+    (total, name) =>
+      total + Number((zip.files[name] as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? 0),
+    0,
+  );
+  if (declared > MAX_UNZIPPED_BYTES) throw new Error("too large unzipped");
+  const parts = new Map<string, string>();
+  let inflated = 0;
+  for (const name of names) {
+    const xml = await zip.files[name].async("string");
+    inflated += xml.length;
+    if (inflated > MAX_UNZIPPED_BYTES) throw new Error("too large unzipped");
+    parts.set(name, xml);
+  }
+  return parts;
+}
+
+async function sheetText(bytes: Buffer): Promise<string> {
+  return workbookText(await zipParts(bytes, isWorkbookPart));
+}
+
+async function slidesText(bytes: Buffer): Promise<string> {
+  return presentationText(await zipParts(bytes, isPresentationPart));
 }
 
 /**
@@ -98,7 +151,15 @@ export async function readSatoSourceDocument(input: {
   if (kind === "unsupported") {
     throw new SatoSourceDocumentError(
       "document_unsupported",
-      "That file cannot be read. Upload a PDF, a Word file, a web page, a text or CSV file, or a picture of the document.",
+      "That file cannot be read. Upload a PDF, a Word, Excel or PowerPoint file, a web page, a text or CSV file, or a picture of the document.",
+    );
+  }
+  if (kind === "heic") {
+    // The composer converts an iPhone photo to JPEG before it leaves the sender's screen, so one
+    // that arrives here as HEIC is one that browser could not open. The model cannot read HEIC.
+    throw new SatoSourceDocumentError(
+      "document_unsupported",
+      "That iPhone photo could not be opened on this screen. Take a screenshot of it, or share it as a JPEG, and upload that.",
     );
   }
 
@@ -128,10 +189,18 @@ export async function readSatoSourceDocument(input: {
   }
 
   let extracted = "";
-  if (kind === "pdf" || kind === "word" || kind === "text") {
+  if (kind === "pdf" || kind === "word" || kind === "sheet" || kind === "slides" || kind === "text") {
     try {
       extracted =
-        kind === "pdf" ? await pdfText(bytes) : kind === "word" ? await wordText(bytes) : bytes.toString("utf8");
+        kind === "pdf"
+          ? await pdfText(bytes)
+          : kind === "word"
+            ? await wordText(bytes)
+            : kind === "sheet"
+              ? await sheetText(bytes)
+              : kind === "slides"
+                ? await slidesText(bytes)
+                : bytes.toString("utf8");
     } catch {
       // A PDF that will not parse still has a page to look at, so it falls through to the picture
       // route rather than being refused. A Word or text file that will not open has nothing left.

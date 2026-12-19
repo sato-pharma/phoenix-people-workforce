@@ -63,9 +63,11 @@ import {
   cleanPolishedBody,
   cleanPolishedSubject,
   emailPlainText,
-  linkTargets,
+  findLinkViolations,
   numericTokens,
   senderWriting,
+  unreadLinkCheck,
+  unreadLinks,
   unverifiedFigures,
   type SatoAssistSender,
 } from "@/lib/sato-email/polish";
@@ -174,13 +176,6 @@ export function effectiveCeoGuard(
 // Owner rule 2026-08-04: a reader never learns a model was involved.
 const NAMED_THE_ASSISTANT = /\b(ai|a\.i\.|gpt|chatgpt|openai|llm|artificial intelligence|language model)\b/i;
 
-/** Addresses written as plain text — a link he pasted into his instruction is still his. */
-function writtenUrls(value: string): string[] {
-  return Array.from(String(value ?? "").matchAll(/https?:\/\/[^\s<>"')\]]+/gi)).map((match) =>
-    match[0].toLowerCase().replace(/[.,;:]+$/, ""),
-  );
-}
-
 /**
  * Why a draft must not be handed back at all. Empty means it is safe for him to look at.
  *
@@ -234,14 +229,9 @@ export function findCeoAssistViolations(input: {
     }
   }
 
-  const allowedLinks = new Set([
-    ...linkTargets(sender.bodyHtml),
-    ...writtenUrls(String(sender.instruction ?? "")),
-    // An address printed in his document is an address he handed over, exactly like one he typed.
-    ...writtenUrls(String(sender.sourceText ?? "")),
-  ]);
-  const minted = Array.from(new Set(linkTargets(candidate.bodyHtml).filter((href) => !allowedLinks.has(href))));
-  if (minted.length > 0) violations.push(`links nobody wrote (${minted.join(", ")})`);
+  // The Sato composer's own address rule, so the two can never drift apart: refused in every intent,
+  // except a link read off a scanned page, which is listed as a check instead (see `checkList`).
+  violations.push(...findLinkViolations(candidate, sender));
 
   return violations;
 }
@@ -501,11 +491,15 @@ function checkList(
   candidate: { bodyHtml: string; subject: string },
   sender: SatoAssistSender,
 ): string[] {
+  // A link read off a scanned page is a check under EITHER guard: it is not a figure, and the strict
+  // guard's figure refusal says nothing about it.
+  const links = unreadLinks(candidate, sender).map(unreadLinkCheck);
   // Under the strict guard an invented figure is a refusal, so by here there is none to report.
-  if (guard === "strict") return [];
+  if (guard === "strict") return links;
   if (source?.route === "picture") {
     return [
       "There are no words in that file, so the figures in this draft could not be checked against it. Read every number against the document before you send.",
+      ...links,
     ];
   }
   return unverifiedFigures(candidate, sender).map(
@@ -600,7 +594,13 @@ export async function composeCeoEmailDraft(input: CeoAssistRequest): Promise<Ceo
     subject: cleanPolishedSubject(parsed.subject),
   };
 
-  const sender: SatoAssistSender = { bodyHtml, instruction, sourceText: source?.text ?? "", subject };
+  const sender: SatoAssistSender = {
+    bodyHtml,
+    instruction,
+    sourceRoute: source?.route,
+    sourceText: source?.text ?? "",
+    subject,
+  };
   const guard = effectiveCeoGuard(parsed.intent, candidate, sender);
   const violations = findCeoAssistViolations({ candidate, guard, intent: parsed.intent, sender });
   if (violations.length > 0) {

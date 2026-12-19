@@ -32,6 +32,7 @@ import {
   formatBytes,
 } from "@/lib/sato-email/media-limits";
 import { promisesAnAttachment } from "@/lib/sato-email/attachment-promise";
+import { heicPhotoAsJpeg, looksLikeHeicPhoto } from "@/lib/sato-email/heic-photo";
 import { SATO_EMAIL_DOCUMENT_ACCEPT } from "@/lib/sato-email/source-document";
 import {
   SATO_EMAIL_MAX_TYPED_ADDRESSES,
@@ -503,12 +504,23 @@ export function SatoEmailComposer({
    * attach button, and a document he wants the reader to HAVE still has to be attached on the row
    * above. Undo puts his own words back exactly as the other two modes do.
    */
-  async function buildFromDocument(file: File | null | undefined) {
-    if (!file) return;
+  async function buildFromDocument(chosen: File | null | undefined) {
+    if (!chosen) return;
     setElapsed(0);
     setPolishing("document");
     setError(null);
     try {
+      // An iPhone photo goes up as the JPEG it shows: the model cannot read HEIC, and the sender
+      // should never have to find a converter for a photo his own phone took.
+      let file = chosen;
+      if (await looksLikeHeicPhoto(chosen)) {
+        const converted = await heicPhotoAsJpeg(chosen);
+        if (!converted) {
+          setError("That iPhone photo could not be opened here. Take a screenshot of it, or share it as a JPEG, and upload that.");
+          return;
+        }
+        file = converted;
+      }
       const form = new FormData();
       form.append("file", file);
       // Everything he has already typed travels with it: a subject he wrote is kept, a body he
@@ -1022,26 +1034,26 @@ export function SatoEmailComposer({
                 Type it or dictate it, in any language, and press <strong>Do it</strong> — there is nothing to choose.
                 Ask for a letter and it writes one, on an empty page; ask for your own letter to read better and it only
                 changes how it reads; ask for it in another language and it translates it, keeping every figure and
-                every gap. <strong>Build it from a document</strong> reads a PDF, a Word file, a text file or a picture
-                of one — click the button or drag it onto this row — and writes the letter that carries what it says, in
+                every gap. <strong>Build it from a document</strong> reads a PDF, a Word, Excel or PowerPoint file, a text file or a picture
+                of one (an iPhone photo too) — click the button or drag it onto this row — and writes the letter that carries what it says, in
                 its own figures. An <strong>HTML file is loaded exactly as it is</strong>, with its wording, layout and
                 tables kept and nothing rewritten. The document is read and thrown away: if the reader should also
                 receive it, attach it above. It never invents a fact — anything you did not give it comes back as a
                 [square bracket] gap for you to fill, a figure you had written going missing is refused outright, and so
-                is a link it did not get from you.
+                is a link it did not get from you, except one printed on a scanned page, which is listed for you to open.
               </p>
             ) : (
               <p className="mt-2 text-xs font-semibold text-phx-ink-faint">
                 <strong>Write it</strong> composes the whole email from what you asked for, even on an empty page, and
                 uses every button in the toolbar above — including a table of the shape you name. <strong>Rewrite what
                 I wrote</strong> keeps your draft and only changes how it reads. <strong>Build it from a document</strong>
-                reads a PDF, a Word file, a text file or a picture of one — click the button or drag it onto
+                reads a PDF, a Word, Excel or PowerPoint file, a text file or a picture of one (an iPhone photo too) — click the button or drag it onto
                 this row — and writes the email that carries what it says, in its own figures, in English and Arabic
                 together. An <strong>HTML file is loaded exactly as it is</strong>, with its own wording, layout and
                 tables kept and nothing rewritten. The document is read and thrown away:
                 if the reader should also receive it, attach it above. None of the three invents a fact: anything you did
                 not give it comes back as a [square bracket] gap for you to fill, and a link it did not get from you is
-                refused outright.
+                refused outright, except one printed on a scanned page, which is listed for you to open.
               </p>
             )}
 

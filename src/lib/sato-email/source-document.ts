@@ -19,7 +19,21 @@
 
 import { countReadableCharacters } from "@/lib/recruitment/cv-text-layer";
 
-export type SatoSourceKind = "pdf" | "word" | "html" | "text" | "picture" | "unsupported";
+export type SatoSourceKind =
+  | "pdf"
+  | "word"
+  | "sheet"
+  | "slides"
+  | "html"
+  | "text"
+  | "picture"
+  /**
+   * An iPhone photo. The composer turns it into a JPEG on the sender's own screen before it is sent
+   * (`heic-photo.ts`), because the model reads JPEG, PNG and WebP and not HEIC. One that still
+   * reaches the server is one the browser could not convert, and it is refused in plain words.
+   */
+  | "heic"
+  | "unsupported";
 
 /**
  * How the document reached the email: its words, the file itself, or neither.
@@ -47,10 +61,22 @@ export const SATO_EMAIL_DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
 
 /** What the file picker offers. Wider than what can be READ is a refusal the sender never sees. */
 export const SATO_EMAIL_DOCUMENT_ACCEPT =
-  ".pdf,.doc,.docx,.html,.htm,.txt,.csv,.md,.jpg,.jpeg,.png,.webp," +
+  ".pdf,.doc,.docx,.xlsx,.xlsm,.pptx,.html,.htm,.txt,.csv,.md,.jpg,.jpeg,.png,.webp,.heic,.heif," +
   "application/pdf,application/msword," +
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document," +
-  "text/html,text/plain,text/csv,text/markdown,image/jpeg,image/png,image/webp";
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet," +
+  "application/vnd.ms-excel.sheet.macroEnabled.12," +
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation," +
+  "text/html,text/plain,text/csv,text/markdown,image/jpeg,image/png,image/webp,image/heic,image/heif";
+
+/**
+ * An iPhone photo, by its label or its name. The bytes are checked as well on the sender's screen
+ * (`heic-photo.ts`), because a photo shared out of WhatsApp or a cloud drive often arrives with
+ * neither.
+ */
+export function isHeicName(contentType: string, fileName: string): boolean {
+  return /^image\/hei[cf](-sequence)?$/i.test(contentType || "") || /\.hei[cf]$/i.test(fileName || "");
+}
 
 /**
  * How many characters of the document the assistant reads.
@@ -76,6 +102,12 @@ export function detectSatoSourceKind(contentType: string, fileName: string): Sat
   if (mime.includes("wordprocessingml") || mime.includes("msword") || name.endsWith(".docx") || name.endsWith(".doc")) {
     return "word";
   }
+  // Owner, 19 December 2026, gap 3: a workbook and a deck were refused. They are read now — each
+  // sheet's rows and each slide's lines, tables as tables. By the label or the extension, never
+  // "application/vnd.ms-excel" alone: a .csv routinely arrives under that label and is text.
+  if (mime.includes("spreadsheetml") || mime.includes("ms-excel.sheet") || /\.xls[xm]$/.test(name)) return "sheet";
+  if (mime.includes("presentationml") || name.endsWith(".pptx")) return "slides";
+  if (isHeicName(mime, name)) return "heic";
   if (mime.startsWith("image/") || /\.(jpe?g|png|webp)$/.test(name)) return "picture";
   // Before the text branch, because HTML IS text/*, and an HTML file is not a document to be read
   // and rewritten — it is already an email, and it takes the verbatim route below.
@@ -101,6 +133,14 @@ export function tidySourceText(raw: string): string {
   return String(raw ?? "")
     .replace(/\r\n?/g, "\n")
     .replace(PAGE_MARKER, "")
+    // 🔴 A COLUMN GAP IS A COLUMN, NOT A SPACE. pdf-parse puts a tab where a PDF leaves a wide gap
+    // between two items on one line (its table columns), and a .doc or a pasted sheet does the same
+    // between cells. Collapsing that tab into one space — what this did until 19 December 2026 —
+    // squeezed "Achievement 90% Payout 50%" into one run of words, and the model had to guess which
+    // figure belonged under which heading. A tab between words is a cell boundary; at either end of
+    // a line it is only indentation.
+    .replace(/^[ \t]+|[ \t]+$/gm, (edge) => (edge.includes("\t") ? "" : edge))
+    .replace(/[ ]*\t[ \t]*/g, " | ")
     // Zero-width and bidi-control characters. A Word or PDF export scatters them through Arabic,
     // where they are invisible on the page and pure noise in a prompt.
     .replace(/[​-‏‪-‮﻿]/g, "")
