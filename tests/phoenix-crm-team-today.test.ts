@@ -143,7 +143,7 @@ export function runPhoenixCrmTeamTodayTests(): void {
 
     const team = source("src/lib/phoenix-crm/server/team.ts");
     assert.match(team, /holdBack: teamTodayHoldBack\(row, farHolds\.get\(String\(row\.id\)\) \?\? null\)/, "every visit on the line carries its hold-back, the SFE's hold included");
-    assert.match(team, /const farHoldsRead = loadUncountedFarVisitHolds\(\{ from: date, to: date \}\);/, "the day's far-visit holds are read once");
+    assert.match(team, /const farHoldsRead = board\s*\?[\s\S]*?: loadUncountedFarVisitHolds\(\{ from: date, to: date \}\);/, "the day's far-visit holds are read once — from the one Team call, else on their own");
     assert.match(
       team,
       /const \[plans, dayVisits, farHolds\] = await Promise\.all\(\[[\s\S]*?farHoldsRead,\s*\]\);/,
@@ -156,7 +156,7 @@ export function runPhoenixCrmTeamTodayTests(): void {
   // ── Read in batches, on the visit day, from SENT plans ───────────────────────────────────────────
   {
     const team = source("src/lib/phoenix-crm/server/team.ts");
-    assert.match(team, /loadTeamToday\(seatIds, isTest, viewer\.visitDay\)/, "the rep's VISIT day — until 02:00 the day that just ended");
+    assert.match(team, /loadTeamToday\(seatIds, isTest, viewer\.visitDay, board\)/, "the rep's VISIT day — until 02:00 the day that just ended");
     assert.match(team, /\.in\("seat_id", part\)/, "batched by seat, never one query per rep");
     // A sent plan is submitted or approved — the rep's own test — asked of THIS DAY (owner, 2026-10-02,
     // "Still planned"): a week returned for one other day still stands as sent on this one.

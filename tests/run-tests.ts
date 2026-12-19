@@ -3361,6 +3361,7 @@ import { runPediaSharkiaHanySaadHoldTests } from "./pedia-sharkia-hany-saad-hold
 import { runPhoenixCrmBoardReadsTests } from "./phoenix-crm-board-reads.test.ts";
 import { runPhoenixCrmTerritoryBundleTests } from "./phoenix-crm-territory-bundle.test.ts";
 import { runPhoenixCrmPlanReviewItemsTests } from "./phoenix-crm-plan-review-items.test.ts";
+import { runPhoenixCrmTeamBoardRowsTests } from "./phoenix-crm-team-board-rows.test.ts";
 import { runNotificationsSentInAppReadsTests } from "./notifications-sent-in-app-reads.test.ts";
 import { runPhoenixCrmTeamReadRoundsTests } from "./phoenix-crm-team-read-rounds.test.ts";
 import { runPhoenixCrmNoticesSeenPreviewTests } from "./phoenix-crm-notices-seen-preview.test.ts";
@@ -13917,6 +13918,7 @@ await runTest("the Team tab opens without the screens a tap opens (19 Dec 2026, 
 await runTest("the Plan opens without the rule files it never runs (19 Dec 2026, owner: \"shrink the Plan page\"): the plan board reaches neither shared-place-rules.ts nor pm-name-rules.ts, the venue cap and the full-name tag live in light files with no imports, and the heavy files re-export the same objects", runPhoenixCrmPlanLightOpenTests);
 await runTest("the Plan's opening read may not hang for ever (19 Dec 2026, owner: \"Add the time limit\"): a try silent for 20 s is dropped and asked once more with 40 s, two silences fail as no signal with Try again, and an answer, a refusal or the screen moving on is never asked again", runPhoenixCrmPlanReadLimitTests);
 await runTest("the portal landing, where a rep's day lives, opens without other people's code (19 Dec 2026, owner: \"shrink the Today tab for weak signal\"): the map, the interview card, the Marketing Manager's inbox and the CV folders row are each their own download placed from landing-later.tsx, Best order carries one button and downloads its view on the press, and the CRM button is a leaf ui.tsx re-exports", runPortalLandingLightOpenTests);
+await runTest("the Team tab's first wave is one call (19 Dec 2026, owner: \"Fold the reads\"): phoenix_crm_team_board_rows answers the waiting requests, off-plan visits and week edits, the day's starts, plans, visits and far holds, and the Administrator's reversible decisions together, read-only and service-role only; every section selects every column of the read it replaces, the rows come back in the chunked reads' order, each section goes to the loader that read it, and a failed call reads each one separately as before", runPhoenixCrmTeamBoardRowsTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);
