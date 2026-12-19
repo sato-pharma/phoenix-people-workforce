@@ -95,6 +95,8 @@ export async function runSatoslimUndeliveredTests() {
         { contact_wa_id: "201000000001", direction: "outbound", id: "m1", failure_detail: NO_PAYMENT, sent_at: "2026-12-17T09:01:00.600Z", status: "failed", template_name: "satoslim_order_confirmation" },
         { contact_wa_id: "201000000002", direction: "outbound", id: "m2", failure_detail: NO_PAYMENT, sent_at: "2026-12-17T09:02:00.400Z", status: "failed", template_name: "satoslim_order_confirmation" },
         { contact_wa_id: "201000000003", direction: "outbound", id: "m3", failure_detail: NO_PAYMENT, sent_at: "2026-12-17T09:03:00.000Z", status: "failed", template_name: "recruitment_follow_up" },
+        // A refused alert to the team's line (19 Dec 2026 audit): counted apart, never matched to a buyer's chat.
+        { contact_wa_id: "201050277042", direction: "outbound", id: "m4", failure_detail: NO_PAYMENT, payload: { template: { components: [{ parameters: [{ text: "25735", type: "text" }], type: "body" }] } }, sent_at: "2026-12-17T09:04:00.000Z", status: "failed", template_name: "satoslim_team_alert" },
       ],
     },
   };
@@ -103,7 +105,7 @@ export async function runSatoslimUndeliveredTests() {
     const [waiting, answered] = world.tables.satoslim_whatsapp_conversations!;
     assert.deepEqual([waiting!.status, waiting!.failure], ["failed", undeliveredFailure(NO_PAYMENT)], "the waiting buyer's chat now reads Not delivered");
     assert.deepEqual([answered!.status, answered!.failure], ["open", undefined], "🔴 a buyer who answered is never marked");
-    assert.deepEqual(run, { alerted: false, marked: 1, refused: 2 }, "only the Satoslim template's refusals count; off production nothing is alerted");
+    assert.deepEqual(run, { alerted: false, marked: 1, refused: 2, teamAlertsRefused: 1 }, "only the Satoslim template's refusals count, the team alert's apart; off production nothing is alerted");
     assert.equal(seen.filter((entry) => entry.kind === "outbound").length, 0, "🔒 no Telegram leaves outside production");
     assert.equal(writesTo(seen, "satoslim_whatsapp_settings").length, 0, "and no alert time is written");
 

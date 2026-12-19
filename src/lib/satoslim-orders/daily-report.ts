@@ -71,6 +71,7 @@ export async function sendSatoslimDailyReport(now: Date = new Date()): Promise<S
     yesterday: yesterday.summary,
     monthToDate: monthToDate.summary,
     staleForHours: staleHours(yesterday.sync.lastSuccessAt, now),
+    syncError: yesterday.sync.lastError,
   });
 
   // One email per day, whatever the scheduler retries.
@@ -130,6 +131,7 @@ export async function sendSatoslimPeriodReport(kind: SatoslimPeriodKind, now: Da
     current: current.summary,
     previous: previous.summary,
     staleForHours: staleHours(current.sync.lastSuccessAt, now),
+    syncError: current.sync.lastError,
   });
   await sendSatoslimReportEmail(content, {
     to,

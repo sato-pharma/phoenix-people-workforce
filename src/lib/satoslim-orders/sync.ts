@@ -3,7 +3,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { easyOrdersApiKey, fetchOrderByNumber, type FetchOrderResult } from "./easy-orders-client";
 import { normalizeEasyOrder, type SatoslimOrderRow } from "./normalize";
-import { backfillNumbers, detailsReadsFor, SYNC_READS_PER_RUN } from "./sync-plan";
+import { backfillNumbers, detailsReadsFor, REFRESH_WINDOW_DAYS, refreshReadsFor, SYNC_QUIET_NOTE_PREFIX, SYNC_READS_PER_RUN } from "./sync-plan";
 
 type SyncStopReason = "caught-up" | "budget" | "rate-limited" | "failed";
 
@@ -19,7 +19,9 @@ type SyncStopReason = "caught-up" | "budget" | "rate-limited" | "failed";
  *   2. DETAILS: re-read up to DETAILS_READS_PER_RUN held orders copied before the buyer's name and address were
  *      kept (7 Dec 2026), newest first, so the orders export fills from the recent months back.
  *   3. BACKFILL: spend what is left of the budget on the numbers below the backfill floor, down to order 1.
- *   4. Every order read is upserted by its Easy Orders id, so a re-read only refreshes the row.
+ *   4. REFRESH: re-read up to REFRESH_READS_PER_RUN orders placed in the last REFRESH_WINDOW_DAYS, the least recently
+ *      read first, so a status the agency sets on the store (a cancel above all) reaches the figures.
+ *   5. Every order read is upserted by its Easy Orders id, so a re-read only refreshes the row.
  *
  * A 429 (rate limit) or a failed read ends the run where it stands; the next minute carries on from the saved
  * state. With no key the run does nothing and says so — it never pretends there were no orders.
@@ -34,6 +36,8 @@ export type SatoslimSyncResult =
       backfilled: number;
       /** Older orders re-read this run for the buyer's name, address and typed phone. */
       detailed: number;
+      /** Recent orders read again this run for the status the store holds now. */
+      refreshed: number;
       newest: number | null;
       backfillFloor: number | null;
       stoppedBy: "caught-up" | "budget" | "rate-limited" | "failed";
@@ -186,7 +190,7 @@ export async function runSatoslimOrdersSync(readsPerRun = SYNC_READS_PER_RUN): P
     }
     // Nothing newer for a day, and Easy Orders answered every read: said in the state, and logged once per number.
     if (forwardRows === 0 && (stoppedBy as SyncStopReason) === "caught-up" && quiet >= QUIET_BEFORE_SAYING_SO_MS) {
-      error = `no order newer than number ${heldBefore} has been found for more than a day; the read may be sitting behind deleted order numbers.`;
+      error = `${SYNC_QUIET_NOTE_PREFIX} ${heldBefore} has been found for more than a day; the read may be sitting behind deleted order numbers.`;
       if (state.last_error !== error) logError("Satoslim orders sync has found no new order for a day", { labels: { event: "satoslim_orders_sync_quiet" }, context: { newest: heldBefore } });
     }
   }
@@ -229,9 +233,40 @@ export async function runSatoslimOrdersSync(readsPerRun = SYNC_READS_PER_RUN): P
       floor = n; // found or missing, the floor moves past it
     }
   }
+
+  // 4. Refresh: the recent orders read again, so a status the agency set on the store reaches the figures.
+  let refreshed = 0;
+  const unreadable: number[] = [];
+  if (stoppedBy === "caught-up" && newest !== null && budget.left > 0) {
+    const since = new Date(Date.now() - REFRESH_WINDOW_DAYS * 86_400_000).toISOString();
+    const readThisRun = new Set(rows.map((row) => row.order_number));
+    const { data: recent, error: recentError } = await supabase
+      .from(ORDERS_TABLE)
+      .select("order_number")
+      .gte("ordered_at", since)
+      .order("synced_at", { ascending: true })
+      .limit(refreshReadsFor(budget.left) + readThisRun.size);
+    if (recentError) throw new Error(`Satoslim orders could not be read: ${recentError.message}`);
+    const due = ((recent ?? []) as Array<{ order_number: number }>).map((row) => Number(row.order_number)).filter((n) => !readThisRun.has(n));
+    for (const n of due.slice(0, refreshReadsFor(budget.left))) {
+      budget.left -= 1;
+      const result = await fetchOrderByNumber(apiKey, n);
+      if (stopOn(result)) break;
+      if (result.kind === "found") {
+        rows.push(normalizeEasyOrder(result.order));
+        refreshed += 1;
+      } else {
+        unreadable.push(n); // deleted on the store: its read time still moves, so it waits its turn like the rest
+      }
+    }
+  }
   if (stoppedBy === "caught-up" && budget.left <= 0) stoppedBy = "budget";
 
   const inserted = await upsertOrders(rows);
+  if (unreadable.length > 0) {
+    const { error: unreadableError } = await supabase.from(ORDERS_TABLE).update({ synced_at: new Date().toISOString() }).in("order_number", unreadable);
+    if (unreadableError) throw new Error(`Satoslim orders could not be saved: ${unreadableError.message}`);
+  }
   if (vanished.length > 0) {
     const { error: vanishedError } = await supabase.from(ORDERS_TABLE).update({ details_copied: true }).in("order_number", vanished);
     if (vanishedError) throw new Error(`Satoslim orders could not be saved: ${vanishedError.message}`);
@@ -257,6 +292,7 @@ export async function runSatoslimOrdersSync(readsPerRun = SYNC_READS_PER_RUN): P
     newOrders: forwardRows,
     backfilled,
     detailed,
+    refreshed,
     newest,
     backfillFloor: floor,
     stoppedBy,

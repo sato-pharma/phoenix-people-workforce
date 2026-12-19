@@ -9,6 +9,7 @@ import { canManageSatoslimWhatsApp, canSeeSatoslimMetaHealth, canViewSatoslimCha
 import { readSatoslimMetaHealthView } from "@/lib/satoslim-orders/meta/health";
 import { statusLabel } from "@/lib/satoslim-orders/normalize";
 import { readSatoslimSummary } from "@/lib/satoslim-orders/summary";
+import { isSyncQuietNote } from "@/lib/satoslim-orders/sync-plan";
 import {
   cairoToday,
   formatCount,
@@ -299,9 +300,10 @@ export async function SatoslimDashboard({
         </AdminCallout>
       ) : null}
       {sync?.lastError ? (
-        <AdminCallout tone="danger">
+        <AdminCallout tone={isSyncQuietNote(sync.lastError) ? "warning" : "danger"}>
           <span>
-            The last copy from Easy Orders failed{sync.lastRunAt ? ` (${CAIRO_DATE_TIME.format(new Date(sync.lastRunAt))})` : ""}: {sync.lastError}
+            {isSyncQuietNote(sync.lastError) ? "The copy from Easy Orders is running, with a note" : "The last copy from Easy Orders failed"}
+            {sync.lastRunAt ? ` (${CAIRO_DATE_TIME.format(new Date(sync.lastRunAt))})` : ""}: {sync.lastError}
           </span>
         </AdminCallout>
       ) : null}
@@ -327,8 +329,8 @@ export async function SatoslimDashboard({
             <AdminStatCard
               icon={<RotateCcw className="h-5 w-5" />}
               label="Returns"
-              value={formatCount(read.summary.returns.orders)}
-              description={`${formatCount(read.summary.returns.units)} boxes, from the agency's sheet`}
+              value={read.summary.returns.orders ? formatCount(read.summary.returns.orders) : "None recorded"}
+              description={read.summary.returns.orders ? `${formatCount(read.summary.returns.units)} boxes, from the agency's sheet` : "Or the agency's returns sheet for these days is not loaded yet"}
               tone="rose"
               size="compact"
             />
@@ -343,7 +345,7 @@ export async function SatoslimDashboard({
           </div>
 
           <div className="grid gap-5 xl:grid-cols-2">
-            <AdminTableShell title="By day" description="Newest first. Returns are counted on the day the agency's sheet says the order came back.">
+            <AdminTableShell title="By day" description="Newest first. Returns are counted on the day the agency's sheet says the order came back; a day with none on a loaded sheet reads None.">
               <FitTable
                 columns={[
                   { label: "Day", width: "34%" },
@@ -359,7 +361,7 @@ export async function SatoslimDashboard({
                   .map((day) => {
                     const d = read.summary.days.find((row) => row.day === day);
                     const r = read.summary.returnDays.find((row) => row.day === day);
-                    return [dayLabel(day), formatCount(d?.orders ?? 0), formatCount(d?.units ?? 0), formatEgp(d?.value ?? 0), formatCount(r?.orders ?? 0)];
+                    return [dayLabel(day), formatCount(d?.orders ?? 0), formatCount(d?.units ?? 0), formatEgp(d?.value ?? 0), r?.orders ? formatCount(r.orders) : "None"];
                   })}
                 empty="No orders in this period."
               />
@@ -373,7 +375,7 @@ export async function SatoslimDashboard({
                   { label: "Units", width: "18%", align: "right" },
                   { label: "Value", width: "24%", align: "right" },
                 ]}
-                rows={read.summary.governorates.slice(0, 30).map((g) => [g.governorate, formatCount(g.orders), formatCount(g.units), formatEgp(g.value)])}
+                rows={read.summary.governorates.map((g) => [g.governorate, formatCount(g.orders), formatCount(g.units), formatEgp(g.value)])}
                 empty="No orders in this period."
               />
             </AdminTableShell>

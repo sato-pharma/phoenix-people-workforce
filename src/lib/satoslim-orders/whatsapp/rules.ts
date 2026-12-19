@@ -849,6 +849,20 @@ export function parseBuyerDecision(inbound: Pick<SatoslimInbound, "replyId" | "t
   return hits.length === 1 ? hits[0]! : null;
 }
 
+/**
+ * A cancel sent after the chat ended: the template's cancel tap, its label typed, or a cancel WORD (الغاء…) with no
+ * other choice beside it. "مش عايز" alone is not enough here — after a confirm it is usually "مش عايز حاجة تانية".
+ */
+export function isLateCancel(inbound: Pick<SatoslimInbound, "replyId" | "text">, labels: SatoslimButtonLabels): boolean {
+  if (inbound.replyId) return inbound.replyId === SATOSLIM_DECISION_PAYLOADS.cancel;
+  const text = normaliseArabic(inbound.text ?? "");
+  if (!text) return false;
+  if (text === normaliseArabic(labels.cancel)) return true;
+  const words = new Set(text.split(" "));
+  const says = (decision: SatoslimDecision) => DECISION_WORDS[decision].some((word) => words.has(word));
+  return says("cancel") && !says("confirmed") && !says("change");
+}
+
 // ── The two choices: the offers, and a medical question (owner, 8 Dec 2026) ──
 
 /** The two buttons after confirm. */
@@ -1191,6 +1205,9 @@ export function decideInboundStep(state: SatoslimConversationState, inbound: Pic
     const typed = typedAnswer(inbound);
     const later = Array.isArray(state.answers.later_messages) ? (state.answers.later_messages as unknown[]).slice(-19) : [];
     const answers = typed ? { ...state.answers, later_messages: [...later, typed] } : state.answers;
+    // 🔴 A cancel after the chat ended still cancels (19 Dec 2026: seven buyers tapped إلغاء الطلب after confirming and
+    // their orders stayed "confirmed" on Easy Orders). The status write itself stays never-backwards (easy-orders-plan).
+    if (state.buyerDecision !== "cancel" && isLateCancel(inbound, ctx.buttons)) return decide("cancel", answers, ctx);
     const offer = parseOfferChoice(inbound, { offersShown: state.answers.offers_shown === true });
     if (offer) return { outcome: "offer_chosen", patch: { answers: withOffer(answers, offer) }, send: [menu(offerChosenText(offer, ctx))] };
     const ask = parseAsk(inbound);

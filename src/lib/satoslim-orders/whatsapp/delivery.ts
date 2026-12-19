@@ -8,13 +8,16 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import {
   matchUndeliveredChats,
   refusalsToAlert,
-  SATOSLIM_UNDELIVERED_ALERT_TITLE,
+  SATOSLIM_TEAM_ALERT_REFUSED_MIN,
   SATOSLIM_UNDELIVERED_LOOKBACK_MS,
   SATOSLIM_UNDELIVERED_MATCH_MS,
+  teamAlertOrderNumber,
   undeliveredAlertMessage,
+  undeliveredAlertTitle,
   type SatoslimDeliveryChat,
   type SatoslimRefusedMessage,
 } from "./delivery-shape";
+import { SATOSLIM_ALERT_TEMPLATE } from "./rules";
 import { loadSatoslimSettings } from "./store";
 
 /**
@@ -33,10 +36,12 @@ const INBOX = "whatsapp_inbox_messages";
 const CONVERSATIONS = "satoslim_whatsapp_conversations";
 const SETTINGS = "satoslim_whatsapp_settings";
 
-export type SatoslimUndeliveredRun = { refused: number; marked: number; alerted: boolean };
+export type SatoslimUndeliveredRun = { refused: number; marked: number; alerted: boolean; teamAlertsRefused: number };
+
+type RefusedTeamAlert = SatoslimRefusedMessage & { payload: unknown };
 
 export async function flagUndeliveredSatoslimConfirmations(now: Date = new Date()): Promise<SatoslimUndeliveredRun> {
-  const run: SatoslimUndeliveredRun = { alerted: false, marked: 0, refused: 0 };
+  const run: SatoslimUndeliveredRun = { alerted: false, marked: 0, refused: 0, teamAlertsRefused: 0 };
   try {
     const supabase = getSupabaseAdmin();
     const settings = await loadSatoslimSettings();
@@ -54,7 +59,23 @@ export async function flagUndeliveredSatoslimConfirmations(now: Date = new Date(
       "id",
     );
     run.refused = refused.length;
-    if (refused.length === 0) return run;
+    // The alerts to the team's line, refused the same way: the buyer who asked for a person waits for nobody.
+    const teamRefused = await fetchAllRows<RefusedTeamAlert>(
+      () =>
+        supabase
+          .from(INBOX)
+          .select("contact_wa_id, sent_at, failure_detail, payload")
+          .eq("direction", "outbound")
+          .eq("template_name", SATOSLIM_ALERT_TEMPLATE.name)
+          .eq("status", "failed")
+          .gte("sent_at", since),
+      "id",
+    );
+    run.teamAlertsRefused = teamRefused.length;
+    if (refused.length === 0) {
+      if (teamRefused.length > 0) run.alerted = await alertIfDue([], teamRefused, now);
+      return run;
+    }
 
     const numbers = [...new Set(refused.map((message) => message.contact_wa_id).filter((waId): waId is string => Boolean(waId)))];
     const chats: SatoslimDeliveryChat[] = [];
@@ -85,7 +106,7 @@ export async function flagUndeliveredSatoslimConfirmations(now: Date = new Date(
       if ((data ?? []).length > 0) run.marked += 1;
     }
 
-    run.alerted = await alertIfDue(refused, now);
+    run.alerted = await alertIfDue(refused, teamRefused, now);
     if (run.marked > 0 || run.alerted) {
       logInfo("Refused Satoslim confirmations marked", { context: { ...run }, labels: { event: "satoslim_whatsapp_undelivered" } });
     }
@@ -95,20 +116,22 @@ export async function flagUndeliveredSatoslimConfirmations(now: Date = new Date(
   return run;
 }
 
-async function alertIfDue(refused: SatoslimRefusedMessage[], now: Date): Promise<boolean> {
+async function alertIfDue(refused: SatoslimRefusedMessage[], teamRefused: RefusedTeamAlert[], now: Date): Promise<boolean> {
   if (!isProductionRuntime()) return false;
   const supabase = getSupabaseAdmin();
   const { data: row, error } = await supabase.from(SETTINGS).select("undelivered_alert_at").eq("id", 1).maybeSingle();
   if (error || !row) return false;
-  const toAlert = refusalsToAlert(refused, (row as { undelivered_alert_at: string | null }).undelivered_alert_at, now);
-  if (toAlert.length === 0) return false;
+  const lastAlertAt = (row as { undelivered_alert_at: string | null }).undelivered_alert_at;
+  const toAlert = refusalsToAlert(refused, lastAlertAt, now);
+  const teamToAlert = refusalsToAlert(teamRefused, lastAlertAt, now, SATOSLIM_TEAM_ALERT_REFUSED_MIN) as RefusedTeamAlert[];
+  if (toAlert.length === 0 && teamToAlert.length === 0) return false;
 
   const chatIds = await resolveAdminTelegramChatIds();
-  const message = undeliveredAlertMessage(toAlert);
+  const message = undeliveredAlertMessage(toAlert, teamToAlert.map((alert) => teamAlertOrderNumber(alert.payload)));
   let reached = false;
   for (const chatId of chatIds) {
     try {
-      const sent = await sendTelegramNotification({ actionUrl: "/admin/satoslim/chats?state=Not+delivered", chatId, keepParagraphs: true, message, title: SATOSLIM_UNDELIVERED_ALERT_TITLE });
+      const sent = await sendTelegramNotification({ actionUrl: toAlert.length > 0 ? "/admin/satoslim/chats?state=Not+delivered" : "/admin/satoslim/chats", chatId, keepParagraphs: true, message, title: undeliveredAlertTitle(toAlert) });
       if (!sent.skipped) reached = true;
     } catch (sendError) {
       logWarning("A refused-confirmation alert was not sent", { error: sendError, labels: { event: "satoslim_whatsapp_undelivered_alert_failed" } });

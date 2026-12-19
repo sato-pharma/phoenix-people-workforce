@@ -2928,6 +2928,7 @@ import { runSatoslimDailyEmailTests } from "./satoslim-daily-email.test.ts";
 import { runSatoslimSmartBotTests } from "./satoslim-smart-bot.test.ts";
 import { runSatoslimWhatsAppChatsTests } from "./satoslim-whatsapp-chats.test.ts";
 import { runSatoslimUndeliveredTests } from "./satoslim-undelivered.test.ts";
+import { runSatoslimAuditFixesTests } from "./satoslim-audit-fixes.test.ts";
 import { runSatoslimWhatsAppTests } from "./satoslim-whatsapp.test.ts";
 import { runSalesNotificationExclusionsTests } from "./sales-notification-exclusions.test.ts";
 import { runVacationAdminOverrideTests } from "./vacation-admin-override.test.ts";
@@ -11519,6 +11520,11 @@ await runTest(
 await runTest(
   "a Satoslim confirmation Meta accepted and then refused marks its own chat Not delivered (only one still waiting for the buyer, never one who answered), the export and the chats page say so apart from Not sent, and three refusals since the last alert tell the Super Admin by Telegram in production only, at most every six hours, with Meta's reason in plain words and no link",
   runSatoslimUndeliveredTests,
+);
+
+await runTest(
+  "the 19 Dec 2026 Satoslim audit stays fixed: a cancel after the chat ended still cancels (never \"I want nothing else\"), a typed cancel that names a medicine is a cancel, a refused team alert tells the Super Admin, Meta's card error is not \"no payment method\", one spelling per governorate in the code and the held rows, the export summary counts live orders, returns are never a bare zero, a stuck copy is never mailed as no orders, the sync reads recent orders again, a chat is never left claimed, and Satoslim buyers' chats are fenced from the Talent Acquisition seat",
+  runSatoslimAuditFixesTests,
 );
 
 await runTest(
