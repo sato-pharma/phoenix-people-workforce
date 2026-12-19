@@ -2847,13 +2847,16 @@ export const MODULES = [
   },
   // Its own module from the start (18 Dec 2026): its rule took `platform-observability` to a 4,104-byte
   // pointer against the 4,000-byte margin, and it is read while editing the page timer, not the error log.
-  // `platform-observability` keeps every glob and rule it had.
+  // `platform-observability` keeps every glob and rule it had. 🔴 2026-12-19: that module measured 30,167 bytes
+  // against the 40,000 `MODULE_FILE_MAX_BYTES` cap, and its Server-Timing and browser-beacon rule moved HERE word
+  // for word — it is the page timer's own rule — with `src/lib/http/server-timing.ts` added so it still loads there.
   {
     id: "platform-page-timings",
     title: "Platform — the page timer (how long each page took, from the browser)",
     scope: "The browser beacon that times each page load and each tap, what it may send, which page a reading is filed under, and the hourly page_timings rows the Slowest pages tab reads.",
     globs: [
       "src/components/layout/page-timing-beacon.tsx",
+      "src/lib/http/server-timing.ts",
       "src/lib/observability/page-timing-*.ts",
       "app/api/telemetry/page-timing/**",
       "tests/page-timings.test.ts",
