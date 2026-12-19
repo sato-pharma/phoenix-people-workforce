@@ -138,6 +138,23 @@ export const MODULES = [
     keywords: ["monthly closing", "closing", "el qema", "qema", "office rule", "city rule", "business review", "factory price", "تقفيل", "مبيعات"],
     tables: ["phx_closing", "phx_monthly", "monthly_closing"],
   },
+  // 🔴 SPLIT 2026-12-19, FOR THE FILE: `.claude/rules/sales-closing.md` measured 34,247 bytes against the 40,000
+  // `MODULE_FILE_MAX_BYTES` cap. Nearly every rule there decides a figure, so the only family with its own files
+  // moves out: HOW the closing's database functions are written — the per-batch rebuild lock, a factory price
+  // resolved once per (product, period), the exclude-codes array built once. They change how fast or how safely a
+  // function runs, never what a figure means; every rule about what a number IS stays in `sales-closing`, which
+  // KEEPS EVERY GLOB, so a closing migration loads the PAIR.
+  {
+    id: "sales-closing-sql",
+    title: "Sales — how the closing's database functions are written",
+    scope: "The shapes every sales and closing database function keeps: the advisory lock before a per-batch rollup rebuild deletes, phx_factory_price hoisted into one period_price CTE, and p_exclude_codes tested against an ARRAY() built once.",
+    globs: [
+      "supabase/migrations/*{closing,store_split,rollup,factory_price,exclude_codes,exec_customers,customer_sales}*",
+      "tests/{sos-rollup-refresh-batch-lock,sales-reads-price-each-pair-once,closing-functions-price-once,sales-reads-exclude-codes-once}*",
+    ],
+    keywords: ["advisory lock", "rollup rebuild", "period_price", "phx_factory_price", "p_exclude_codes", "sublink"],
+    tables: [],
+  },
   // 🔴 SPLIT, 2026-10-12, BY THE SAME HOOK-SHORTENING PASS AS `phoenix-crm-visits` ABOVE: splitting the two
   // longest sales-closing bullets at their clause boundaries took the module from 31 rules at 3,699 bytes to
   // 36 at 4,114, over the 4,000 pointer margin. The surfaces a closing is READ from are one family — the
