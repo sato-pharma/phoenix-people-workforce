@@ -26,7 +26,7 @@ const HOOKS = resolve(".claude/hooks");
 type Out = { decision: string; reason: string; context: string };
 
 function runHook(script: string, home: string, payload: Record<string, unknown>, args: string[] = []): Out {
-  const env: Record<string, string | undefined> = { ...process.env, USERPROFILE: home, HOME: home };
+  const env: NodeJS.ProcessEnv = { ...process.env, USERPROFILE: home, HOME: home };
   delete env.PHX_POLL_OK;
   delete env.PHX_SHELL_READ_OK;
   const raw = execFileSync(process.execPath, [join(HOOKS, script), ...args], {
