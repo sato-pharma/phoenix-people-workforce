@@ -367,9 +367,14 @@ both CVs. Find them in Needs placing by a `phone_norm` that another live record 
 - **It carries across:** files, CV readings, intake records, interviews, manager sends and filings,
   view markers, folder filings, history, comments, the WhatsApp session and (since 19 Dec 2026) the
   tab filing. In a tab both records hold, the kept filing takes the region and area it was missing.
-- **It does not carry yet:** call results, MR hiring steps and recommendations, area-manager notices
-  and CV embeddings (deleted with the duplicate), and interview requests, template sends and WhatsApp
-  chats (left pointing at nobody). `leftToTheForeignKey` lists them.
+  Since 20 Dec 2026 also: area-manager notices, logged calls, interview-request lines, template sends,
+  WhatsApp chats and the attachments saved from them. Medical Rep interview results and
+  recommendations are append-only (the database refuses an UPDATE), so they are COPIED onto the kept
+  record, every column kept, and each notice is pointed at its result's copy; the originals go with
+  the duplicate.
+- **It does not carry:** call actions and the two CV-embedding tables, deleted with the duplicate on
+  purpose (derived rows, rebuilt from the kept record's newest CV reading). `leftToTheForeignKey`
+  lists them.
 - **Proof:** the duplicate's id no longer exists, the kept record holds both files, and
   `ats_workspace_counts(...)` → `by_tab.needs_placing`.
 - **First run:** 19 Dec 2026, Omar Fathy Ali, then six more pairs. Needs placing went from 64 to 54.
