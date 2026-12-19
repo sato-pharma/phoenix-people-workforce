@@ -389,8 +389,10 @@ and never ask him to free space in `MEMORY.md`.
   4,500 characters": it had read the pointer's number and the file's label. **The remedy is always to
   SPLIT the module, never to trim a rule** — `phoenix-crm` → `phoenix-crm` + `phoenix-crm-approvals`
   took the two pointers to 2,713 and 1,930, about forty rules of headroom each.
-- 🔴 **TWO MORE SIZE LIMITS APPLY, AND THE SMALL ONE BITES FIRST.** `MODULE_FILE_MAX_BYTES` (72,000) caps
-  the whole file; `tests/agents-long-hooks-cite-docs.test.ts` caps each **rule bullet** at
+- 🔴 **TWO MORE SIZE LIMITS APPLY, AND THE SMALL ONE BITES FIRST.** `MODULE_FILE_MAX_BYTES` (40,000 since
+  2026-12-19, 72,000 before — the owner's "Cap module files at 40k", so no rules file ever reaches
+  Claude Code's warning about one memory file over about 40,000 characters; the 72,000 figures quoted
+  above and in `modules.mjs` are the cap of their own day) caps the whole file; `tests/agents-long-hooks-cite-docs.test.ts` caps each **rule bullet** at
   `LONG_HOOK_BYTES` (1,200) unless that bullet names a `docs/<file>.md`. It measures every line
   starting `- ` inside the `rules:begin`/`rules:end` block, so a module file can sit at a third of its
   own cap while one bullet turns the required `validate` job red — which is how it was found, on
