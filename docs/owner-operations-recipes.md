@@ -333,6 +333,24 @@ It fills the card from the candidate's latest SAVED extraction and pays for no n
   in their CV reads had made intake's fill fail. The owner held back Hatem's misread graduation year
   (2026, born 1987) and chose to fill Ahmed's card although he was rejected.
 
+### Clear Needs placing from the applicants' own answers ("automate placing them")
+
+Files every live CV in Needs placing whose OWN answers make a whole placement: their role tap, region
+and area, on the record or in their WhatsApp conversation. It never reads the CV and never guesses.
+
+- **Run (from a tree on `origin/main`):**
+  `node scripts/run-ts.mjs --env scripts/recruitment/place-existing-candidates.ts --needs-placing-only`
+  is the dry run. It writes `xlsx/place-existing-candidates-dry-run-<date>.xlsx`, one row per Needs
+  placing CV with its reason. Apply with `--needs-placing-only --apply --confirm-production=<planSize>`.
+- **It leaves these in Needs placing, with the reason in the workbook:** a Medical Rep with no area,
+  an area the company list does not know ("kom hamada", "Helwan"), a District Manager with no region,
+  the retired Human Resources tap, no reply at all, and a WhatsApp number shared with another record.
+  HR's own filing is kept as it is.
+- **Proof:** `public.ats_workspace_counts(...)` → `by_tab.needs_placing`, the number the screen shows.
+- **First run:** 19 Dec 2026. Needs placing went from 166 to 94. The run filed 72 CVs: 66 Office
+  Coordinator applicants of 3–5 Sep whose tap had never been filed, 3 Medical Reps, 1 Area/Regional
+  Manager, 1 District Manager and 1 HR Section Head.
+
 ## Medical insurance
 
 ### Fill the Employee Master from the medical insurance register ("sync insurance to the master")
