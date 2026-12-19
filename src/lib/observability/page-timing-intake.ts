@@ -127,6 +127,21 @@ export type PageTimingKind = "copy" | "hard" | "soft";
 /** `low`: four cores or fewer, or 4 GB or less — a rep's phone. `high`: more. `unknown`: the browser said neither. */
 export type PageTimingDevice = "high" | "low" | "unknown";
 /**
+ * How good the connection was, as the browser itself grades it from its own measured round trip and bandwidth
+ * (navigator.connection.effectiveType; owner, 19 Dec 2026, "record the connection type with each page timing").
+ * `4g` is the browser's best grade and also covers a good Wi-Fi; `unknown` when the browser does not say (Safari,
+ * Firefox). Five fixed words, never a carrier, an address or a person.
+ */
+export type PageTimingNetwork = "2g" | "3g" | "4g" | "slow-2g" | "unknown";
+/** The grades the table takes, in page_timings_network_check (20261219015723). */
+export const PAGE_TIMING_NETWORKS: readonly PageTimingNetwork[] = ["4g", "3g", "2g", "slow-2g", "unknown"];
+const KNOWN_NETWORKS = new Set<string>(["4g", "3g", "2g", "slow-2g"]);
+
+/** The browser's grade as one of the five words; anything else is `unknown`, never a guess. */
+export function networkOf(effectiveType: unknown): PageTimingNetwork {
+  return typeof effectiveType === "string" && KNOWN_NETWORKS.has(effectiveType) ? (effectiveType as PageTimingNetwork) : "unknown";
+}
+/**
  * ttfb: the first byte · fcp: the first content painted · lcp: the largest content painted (the page looks
  * ready) · interactive: the document is parsed and the app can take a tap · first_data: the first answer
  * to the page's own data read landed (isPageDataRequest) · soft: a tap inside the app to its page rendering.
@@ -181,6 +196,7 @@ export type PageTimingReport = {
   device: PageTimingDevice;
   kind: PageTimingKind;
   metrics: Partial<Record<PageTimingMetric, number>>;
+  network: PageTimingNetwork;
   path: string;
 };
 
@@ -272,7 +288,7 @@ function pageTimingDevice(value: unknown): PageTimingDevice {
   return value === "low" || value === "high" ? value : "unknown";
 }
 
-function hardReport(body: Record<string, unknown>, device: PageTimingDevice): PageTimingReport | null {
+function hardReport(body: Record<string, unknown>, device: PageTimingDevice, network: PageTimingNetwork): PageTimingReport | null {
   const path = normalisePagePath(body.path);
   if (!path) return null;
   const metrics: PageTimingReport["metrics"] = {};
@@ -280,12 +296,14 @@ function hardReport(body: Record<string, unknown>, device: PageTimingDevice): Pa
     const ms = milliseconds(body[key]);
     if (ms !== null) metrics[metric] = ms;
   }
-  return Object.keys(metrics).length > 0 ? { device, kind: body.copy === true ? "copy" : "hard", metrics, path } : null;
+  return Object.keys(metrics).length > 0 ? { device, kind: body.copy === true ? "copy" : "hard", metrics, network, path } : null;
 }
 
 /**
  * The reports one beacon carries, or none. A body is
- * `{ device, hard?: { path, ttfb, fcp, lcp, interactive, firstData, lookup, connect, wait, download }, soft?: [{ path, ms }] }`; the first
+ * `{ device, net?, hard?: { path, ttfb, fcp, lcp, interactive, firstData, lookup, connect, wait, download, net? }, soft?: [{ path, ms }] }`;
+ * `hard.net` is the connection's grade when the page loaded, the top-level `net` its grade when the taps were sent
+ * (a beacon from before 19 Dec 2026 has neither, and is filed `unknown`). The first
  * beacon put the hard load's `path`, `fcp` and `lcp` at the top level, and a browser holding that bundle
  * for a day still sends it. Unknown fields are dropped; a path outside the signed-in sections, a
  * negative or absurd number, a tap with no page and anything past the tap limit are refused.
@@ -294,6 +312,7 @@ export function sanitizePageTimings(parsed: unknown): PageTimingReport[] {
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return [];
   const body = parsed as Record<string, unknown>;
   const device = pageTimingDevice(body.device);
+  const network = networkOf(body.net);
   const reports: PageTimingReport[] = [];
   const hard = body.hard && typeof body.hard === "object" && !Array.isArray(body.hard)
     ? (body.hard as Record<string, unknown>)
@@ -301,7 +320,7 @@ export function sanitizePageTimings(parsed: unknown): PageTimingReport[] {
       ? body
       : null;
   if (hard) {
-    const report = hardReport(hard, device);
+    const report = hardReport(hard, device, hard === body ? network : "net" in hard ? networkOf(hard.net) : network);
     if (report) reports.push(report);
   }
   if (Array.isArray(body.soft)) {
@@ -310,7 +329,7 @@ export function sanitizePageTimings(parsed: unknown): PageTimingReport[] {
       const tap = item as Record<string, unknown>;
       const path = normalisePagePath(tap.path);
       const ms = milliseconds(tap.ms);
-      if (path && ms !== null) reports.push({ device, kind: "soft", metrics: { soft: ms }, path });
+      if (path && ms !== null) reports.push({ device, kind: "soft", metrics: { soft: ms }, network, path });
     }
   }
   return reports;
