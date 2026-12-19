@@ -86,7 +86,14 @@ His words: "put it among the golden rules and load all the golden rules … neve
 - 🔒 **Fits the screen: no horizontal scroll, mobile and desktop** — below.
 - 🔒 **Square edges: no round corners anywhere** — below.
 - 🔒 **Routing: route by what a task needs, default to cloud** — §5.
-- 🔒 **Local dev always points to production, never staging** — `~/.claude/CLAUDE.md`.
+- 🔒 **The spare laptop runs Phoenix's dev server and tests** (moved from `~/.claude/CLAUDE.md`, 2026-12-19) — checkout
+  `~/phoenix/phoenix-workforce`, systemd `phoenix-dev`; `localhost:3000` on the owner's laptop IS its dev server. 🥇 **GOLDEN
+  RULE: LOCAL DEV ALWAYS POINTS TO PRODUCTION, NEVER STAGING** — production's database (`.env.local`) and `/api/healthz`
+  revision (`spare-follow-production.ps1`, every 10 min; never move it to a branch). Scripts in `~/.claude/scripts`.
+  Tests: `spare-test.ps1 '<command>'`, one test `spare-test-one.ps1`; never `pnpm` or a second test folder there. Any
+  command `spare.ps1`; at a glance `spare-status.ps1`. Only on his word: `spare-preview.ps1 <PR>` (localhost:3001; 3000
+  STOPS while it runs), `spare-shots.ps1`, `spare-e2e.ps1`. Off the Wi-Fi: `sudo phoenix-netfix` at its keyboard, never
+  re-type the password.
 - 🔒 **Phoenix CRM #1: the rep's app is easy and blind; it never lets him feel checked** (four named exceptions) — `.claude/rules/phoenix-crm.md`.
 - 🔒 **AM · PM · Pharmacies are three counts apart; a pharmacy is never inside PM or AM** — `.claude/rules/crm.md`.
 - 🔒 **A rep tablet never shows its user any sign it is tracked** — `.claude/rules/devices.md`.
