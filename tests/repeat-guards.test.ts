@@ -285,6 +285,17 @@ async function nextFiveRuleTests(): Promise<void> {
     { pr: 1343, repo: "sato-pharma/phoenix-people-workforce" },
   );
   assert.deepEqual(rules.mergeTarget("cd /tmp && PHX_RED_MERGE_OK=1 gh pr merge --squash 77"), { pr: 77, repo: null });
+  // 19 Dec 2026: this exact command was read as PR 2 (the `2` of `2>&1`), and M1 said the merge had not landed.
+  assert.deepEqual(
+    rules.mergeTarget(
+      'cd "C:/x/scratchpad" && gh pr merge 1350 --squash --repo sato-pharma/phoenix-people-workforce --match-head-commit e91aed51da373c4bad2e2b8f9a5597a36d909a88 2>&1 | tail -3; gh pr view 1350 --json state',
+    ),
+    { pr: 1350, repo: "sato-pharma/phoenix-people-workforce" },
+    "the PR's own number, never a redirect's file descriptor",
+  );
+  assert.deepEqual(rules.mergeTarget("gh pr merge --squash 77 2>&1"), { pr: 77, repo: null }, "a number after the flags, then a redirect");
+  assert.equal(rules.mergeTarget("gh pr merge --squash 2>&1"), null, "a redirect alone names no PR");
+  assert.equal(rules.mergeTarget("gh pr merge 1350 --squash --match-head-commit 1234567")?.pr, 1350, "the first number, not a later all-digit value");
   assert.equal(rules.mergeTarget("gh pr view 1343 --json state"), null, "a read is not a merge");
   assert.equal(rules.mergeTarget('echo "gh pr merge 5"'), null, "a quoted word is not a merge");
 
