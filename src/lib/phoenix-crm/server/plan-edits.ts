@@ -62,7 +62,7 @@ function planStatusOf(value: unknown): PhoenixCrmPlanStatus | null {
   return value === "draft" || value === "submitted" || value === "approved" || value === "returned" ? value : null;
 }
 
-const REQUEST_COLUMNS =
+export const PLAN_EDIT_REQUEST_COLUMNS =
   "id, plan_id, seat_id, week_start, rep_hr_id, status, version, created_at, decided_at, " +
   "manager_decided_by_hr_id, manager_decided_at, manager_note, sfe_decided_by_hr_id, sfe_decided_at, sfe_note, " +
   "hr_acknowledged_by_hr_id, hr_acknowledged_at, admin_decided_by_hr_id, admin_decided_at, admin_note, is_test, plan:phoenix_crm_plans!plan_id(status, version)";
@@ -151,15 +151,22 @@ export function canDecidePlanEditRow(viewer: PhoenixCrmViewer, seat: OrgSeat, is
  * Waiting requests for a set of territories, the longest-waiting first. A request whose week has
  * passed is left out — there is nothing left to change, and a late decision on it only closes it.
  */
-export async function loadPlanEditRows(seatIds: ReadonlyArray<string>, isTest: boolean, cairoToday: string): Promise<Row[]> {
+export async function loadPlanEditRows(
+  seatIds: ReadonlyArray<string>,
+  isTest: boolean,
+  cairoToday: string,
+  options: { rows?: ReadonlyArray<Row> } = {},
+): Promise<Row[]> {
   if (seatIds.length === 0) return [];
+  // The Team tab's one call (team-board-rows.ts) already holds the waiting rows of the live weeks.
+  if (options.rows) return [...options.rows].sort((left, right) => String(left.created_at).localeCompare(String(right.created_at)));
   // The earliest Saturday whose week still has a day from today on (its Thursday is today or later).
   const lastLiveWeek = addDaysIso(cairoToday, -5);
   // A few batches at a time, never one after another (2026-10-16 speed audit); sorted below either way.
   const pages = await mapWithConcurrency(chunk([...seatIds]), PLAN_EDIT_READ_CONCURRENCY, async (batch) => {
     const { data, error } = await getSupabaseAdmin()
       .from("phoenix_crm_plan_edit_requests")
-      .select(REQUEST_COLUMNS)
+      .select(PLAN_EDIT_REQUEST_COLUMNS)
       .in("seat_id", batch)
       .eq("is_test", isTest)
       .in("status", [...PLAN_EDIT_WAITING_STATUSES])
@@ -185,14 +192,14 @@ export async function loadPlanEditState(
   if (planIds.length === 0) return state;
   const wanted = new Set(planIds);
   // A caller that already holds the requests — the planned-day bundle reads them in the same statement as
-  // the plan (2 Nov 2026) — hands them in, each row in `REQUEST_COLUMNS`' shape, and nothing is read.
+  // the plan (2 Nov 2026) — hands them in, each row in `PLAN_EDIT_REQUEST_COLUMNS`' shape, and nothing is read.
   // Otherwise a few batches at a time, never one after another (2026-10-16 speed audit), in batch order.
   const pages = options.rows
     ? [options.rows.filter((row) => wanted.has(String(row.plan_id)) && row.is_test === isTest)]
     : await mapWithConcurrency(chunk([...planIds]), PLAN_EDIT_READ_CONCURRENCY, async (batch) => {
         const { data, error } = await getSupabaseAdmin()
           .from("phoenix_crm_plan_edit_requests")
-          .select(REQUEST_COLUMNS)
+          .select(PLAN_EDIT_REQUEST_COLUMNS)
           .in("plan_id", batch)
           .eq("is_test", isTest);
         throwIfError(error);

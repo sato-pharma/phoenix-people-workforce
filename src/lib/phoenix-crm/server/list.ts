@@ -1704,13 +1704,21 @@ export async function withSameNameMatches<T extends ListRequest & { seatId?: str
   });
 }
 
-const REQUEST_COLUMNS =
+export const REQUEST_COLUMNS =
   "id, seat_id, kind, status, stage, customer_id, reference_contact_crm_id, customer_name, list_type, current_grade, proposed_grade, " +
   "approved_grade, potential_grade, drop_reason, note, requested_by_hr_id, requested_at, manager_decided_by_hr_id, manager_decided_at, " +
   "manager_note, decided_by_hr_id, decided_at, decision_note, is_test, return_note, returned_by_hr_id, returned_at, returned_from_stage, rep_reply, replied_at";
 
 /** Waiting requests, and the ones decided lately, for some territories. */
-export async function loadRequestRows(seatIds: string[], isTest: boolean, options: { pendingOnly?: boolean } = {}): Promise<Row[]> {
+export async function loadRequestRows(
+  seatIds: string[],
+  isTest: boolean,
+  options: { pendingOnly?: boolean; rows?: ReadonlyArray<Row> } = {},
+): Promise<Row[]> {
+  // The Team tab's one call (team-board-rows.ts) already holds the waiting rows, in this read's chunk order.
+  if (options.rows && options.pendingOnly) {
+    return [...options.rows].sort((left, right) => String(right.requested_at).localeCompare(String(left.requested_at)));
+  }
   const since = new Date(Date.now() - DECIDED_REQUESTS_DAYS * 86400000).toISOString();
   // Four chunks at a time, folded in chunk order (2026-10-16 performance audit): the rows, and so the
   // stable sort below, are exactly what the one-at-a-time loop produced.
