@@ -5,6 +5,7 @@ import { readTemplateStatus, type TemplateApprovalStatus } from "@/lib/whatsapp-
 import { recruitmentInboxLine } from "@/lib/whatsapp-inbox/lines";
 
 import {
+  claimOverDailyCap,
   orderSkipReason,
   SATOSLIM_SKIP_WORDS,
   SATOSLIM_TEMPLATE_EVENT,
@@ -51,7 +52,7 @@ export type SatoslimStartDeps = {
   token: () => string | null;
   line: () => Line | null;
   templateStatus: (line: Line, settings: SatoslimSettings) => Promise<TemplateApprovalStatus>;
-  claimsToNumber: (waId: string, now: Date) => Promise<Array<{ status: string; created_at: string; answers?: SatoslimAnswers | null }>>;
+  claimsToNumber: (waId: string, now: Date) => Promise<Array<{ id?: string; status: string; created_at: string; answers?: SatoslimAnswers | null }>>;
   /** Every recent chat with a replacement made or in flight, whatever its number (store.ts). */
   replacementClaims: (now: Date) => Promise<Array<{ answers?: SatoslimAnswers | null }>>;
   claim: typeof claimSatoslimConversation;
@@ -154,6 +155,13 @@ export async function startSatoslimConfirmations(
     const id = await deps.claim({ easyOrdersId: order.easy_orders_id, status: "claimed", waId });
     if (!id) {
       result.alreadyClaimed += 1;
+      continue;
+    }
+    // 🔴 The cap again, now that the claim is in: a run that overlapped this one may have claimed the same number.
+    const afterClaim = await deps.claimsToNumber(waId!, now).catch(() => null);
+    if (afterClaim && claimOverDailyCap(afterClaim, id, now)) {
+      result.skipped += 1;
+      await saveTwice(deps, id, { failure: SATOSLIM_SKIP_WORDS.daily_cap, status: "skipped" });
       continue;
     }
     sentThisRun.set(waId!, (sentThisRun.get(waId!) ?? 0) + 1);

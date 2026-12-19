@@ -176,7 +176,10 @@ export async function runSatoslimSmartBotTests() {
   assert.equal(changeLater.patch.buyer_decision, "change");
   assert.equal(changeLater.patch.answers?.change_request, "ابعتوه على شغلي مش البيت");
   const backOn = smart(done({ buyerDecision: "cancel", doneReplySent: true }), "خلاص ابعتوه", { intent: "confirm" });
-  assert.equal(backOn.patch.buyer_decision, "confirmed", "a buyer who cancelled and changed their mind is recorded as confirmed");
+  // 🔴 Owner, 19 Dec 2026, his pick "Pass to the team": the order stays cancelled (a status never moves backwards).
+  assert.equal(backOn.outcome, "handed_over", "a buyer who cancelled and changed their mind is passed to the team");
+  assert.notEqual(backOn.patch.buyer_decision, "confirmed", "never recorded as confirmed after a cancel");
+  assert.equal(backOn.patch.answers?.wants_again, true);
 
   // Words of its own: thanks, a greeting, a complaint — every message gets an answer.
   const thanks = smart(done({ doneReplySent: true }), "ربنا يكرمكم", { intent: "social", reply: "ويكرمك يا فندم 🌿 إحنا في خدمتك." });

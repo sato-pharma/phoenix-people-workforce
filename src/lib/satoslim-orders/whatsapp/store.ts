@@ -246,11 +246,11 @@ export async function markSatoslimChatAnswered(id: string, input: { through: str
  * and every one of them is asked whether the order about to be greeted is Phoenix's own replacement of an earlier one
  * (an offer is written to Easy Orders up to seven days after the template).
  */
-export async function recentClaimsToNumber(waId: string, now: Date): Promise<Array<{ status: string; created_at: string; answers: SatoslimAnswers | null }>> {
+export async function recentClaimsToNumber(waId: string, now: Date): Promise<Array<{ id: string; status: string; created_at: string; answers: SatoslimAnswers | null }>> {
   const since = new Date(now.getTime() - 8 * 24 * 60 * 60 * 1000).toISOString();
-  const { data, error } = await getSupabaseAdmin().from(CONVERSATIONS).select("status, created_at, answers").eq("wa_id", waId).gte("created_at", since);
+  const { data, error } = await getSupabaseAdmin().from(CONVERSATIONS).select("id, status, created_at, answers").eq("wa_id", waId).gte("created_at", since);
   if (error) throw new Error(`The Satoslim WhatsApp daily count could not be read: ${error.message}`);
-  return (data ?? []) as Array<{ status: string; created_at: string; answers: SatoslimAnswers | null }>;
+  return (data ?? []) as Array<{ id: string; status: string; created_at: string; answers: SatoslimAnswers | null }>;
 }
 
 /**

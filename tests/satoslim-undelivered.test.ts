@@ -105,7 +105,7 @@ export async function runSatoslimUndeliveredTests() {
     const [waiting, answered] = world.tables.satoslim_whatsapp_conversations!;
     assert.deepEqual([waiting!.status, waiting!.failure], ["failed", undeliveredFailure(NO_PAYMENT)], "the waiting buyer's chat now reads Not delivered");
     assert.deepEqual([answered!.status, answered!.failure], ["open", undefined], "🔴 a buyer who answered is never marked");
-    assert.deepEqual(run, { alerted: false, marked: 1, refused: 2, teamAlertsRefused: 1 }, "only the Satoslim template's refusals count, the team alert's apart; off production nothing is alerted");
+    assert.deepEqual(run, { alerted: false, marked: 1, refused: 2, remindersMarked: 0, remindersRefused: 0, teamAlertsRefused: 1 }, "only the Satoslim template's refusals count, the team alert's and the reminders' apart; off production nothing is alerted");
     assert.equal(seen.filter((entry) => entry.kind === "outbound").length, 0, "🔒 no Telegram leaves outside production");
     assert.equal(writesTo(seen, "satoslim_whatsapp_settings").length, 0, "and no alert time is written");
 
