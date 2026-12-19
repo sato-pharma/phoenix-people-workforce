@@ -24,6 +24,8 @@ From the repo root; inside a worktree use `node scripts/…`, never pnpm (AGENTS
 | Contract gates + changed files' lint, ~8s | `node scripts/check-contracts.mjs` |
 | CI's verdict on the pushed commit, read from GitHub | `node scripts/remote-check.mjs all` (or `typecheck`, `lint`, `test`, `build`; `--dispatch` starts a run) |
 | Whole gate by hand — **only when the owner names it** | `pnpm run ci` |
+| A production table's real columns, no database call | `node scripts/columns.mjs <table> [table …]` (`--like <word>` lists tables) |
+| Run a `.ts` file (alias loader, no warning noise; `--env` adds `.env.local` = PRODUCTION) | `node scripts/run-ts.mjs [--env] <file.ts> [args]` |
 
 🔴 **The PR's own CI is the verdict** — `ci.yml` runs `validate` and `checks` (the two required names) on GitHub-hosted
 runners. Commit, push, open the PR; run `remote-check` once with `run_in_background: true` and act on the
