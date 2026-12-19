@@ -426,6 +426,44 @@ export const MODULES = [
     keywords: ["ivyronc", "guamusin", "sachet", "production planner", "production planning", "toll manufacturing", "egpi", "dbk", "raw material", "raw materials", "reorder alarm", "expiry alarm", "overage", "تشغيلة", "خامات", "جواموسين", "كيس"],
     tables: ["prodplan_"],
   },
+  // 🔴 SPLIT 2026-12-19, FOR THE FILE, NOT THE POINTER: `.claude/rules/production-planning.md` measured
+  // 65,330 bytes, over the ~40,000 characters at which Claude Code warns about one large memory file. The
+  // sections for each product added after Ivyronc (Guamusin, Royanoxicam, Carvibradine, Saginkgo,
+  // Royafloxacin) move out, in TWO modules, because their 47 rules made one 4,573-byte pointer against the
+  // 4,000 margin `tests/module-memory.test.ts` holds: Guamusin and Royanoxicam here, the rest in
+  // `production-planning-later-products`. Those rules decide numbers inside the ONE shared engine — there is
+  // no file of the planner that belongs to a single product — so both modules carry EXACTLY the parent's
+  // globs and tables: every file that loaded those rules before still loads them, now from files under the line.
+  {
+    id: "production-planning-products",
+    title: "Production Planner — Guamusin and Royanoxicam",
+    scope: "What the second and third products taught the planner: Guamusin's 5 g sachets, twelve to a box, and the four things it changed, then Royanoxicam 8 mg and the unit a tablet needed.",
+    globs: [
+      "src/lib/production-planning/**",
+      "src/components/production-planning/**",
+      "app/**/production-planning/**",
+      "app/api/cron/production-planning-*/**",
+      "tests/production-planning-*",
+      "supabase/migrations/*production_planning*",
+    ],
+    keywords: ["guamusin", "royanoxicam", "جواموسين"],
+    tables: ["prodplan_"],
+  },
+  {
+    id: "production-planning-later-products",
+    title: "Production Planner — Carvibradine, Saginkgo and Royafloxacin",
+    scope: "What the later products taught the planner: Carvibradine's materials shared across factories, Saginkgo's capsule and the fourth measure unit, and Royafloxacin 500 mg on the Medizen store, at two factories with its stated weights and sample box, and in its review.",
+    globs: [
+      "src/lib/production-planning/**",
+      "src/components/production-planning/**",
+      "app/**/production-planning/**",
+      "app/api/cron/production-planning-*/**",
+      "tests/production-planning-*",
+      "supabase/migrations/*production_planning*",
+    ],
+    keywords: ["carvibradine", "saginkgo", "royafloxacin", "medizen"],
+    tables: ["prodplan_"],
+  },
   {
     id: "phoenix-crm",
     title: "Phoenix CRM (the reps' own CRM)",
@@ -1950,6 +1988,45 @@ export const MODULES = [
     ],
     keywords: ["expense", "expenses", "expense claim", "outstation", "per diem", "allowance", "trip", "trips", "مصاريف"],
     tables: ["expense", "outstation"],
+  },
+  // 🔴 SPLIT 2026-12-19, FOR THE FILE, NOT THE POINTER: `.claude/rules/expenses.md` measured 62,613 bytes,
+  // over the ~40,000 characters at which Claude Code warns about one large memory file, though under the
+  // 72,000 `MODULE_FILE_MAX_BYTES` cap. Two families move out, each with its own folders: the Expense
+  // Approvals desk (how it loads, files, lists and shows a claim) and what an employee captures on a trip
+  // (photos, the odometer, journey stops). By the rule that a split moves the SAFE half, every rule that
+  // decides an amount, a trip's standing or a decided claim stays in `expenses`, and `expenses` KEEPS EVERY
+  // GLOB IT HAD, so a desk or capture file loads the PAIR and nothing that used to arrive stops arriving.
+  {
+    id: "expenses-approvals",
+    title: "Expenses — the Expense Approvals desk",
+    scope: "The decision desk a reviewer works through: what it loads and files as Ready or Your call, its filters, lanes and rows, the press and its undo, what each card shows, the day map, the case PDF and the amounts set beside a claim.",
+    globs: [
+      "src/lib/outstation/approvals/**",
+      "src/lib/outstation/expense-approval-*.ts",
+      "src/components/outstation/approvals-desk/**",
+      "app/**/expense-approvals/**",
+      "app/api/admin/outstation/approvals/**",
+      "tests/{expense-desk,expense-approval,outstation-expense-approval}*",
+    ],
+    keywords: ["expense approvals", "expense approval", "approvals desk", "expense desk", "decision desk"],
+    tables: [],
+  },
+  {
+    id: "expenses-capture",
+    title: "Expenses — a trip's photos, odometer and journey stops",
+    scope: "What an employee captures on a trip and when it is refused: the departure and arrival photos and who is waived from them, a blank photo, the odometer read from its photos, the refusal counted on the phone, a double-visit confirmation's location, and the journey stops HR or an administrator add and a test account rehearses.",
+    globs: [
+      "src/lib/outstation/{journey-stop-location,journey-stop-rules,admin-stop-notice,blank-frame,blank-frame-server,photo-frame,evidence-photo-inspection,evidence-waiver,departure-evidence,departure-location-refusals,departure-photo-location,capture-timeliness,captured-location,captured-coordinates,odometer-refusal-memory,odometer-scan,odometer-scan-rules,car-evidence,car-evidence-storage,dm-confirm-location}.ts",
+      "src/components/outstation/{journey-move-on,journey-stop-card,journey-stop-rehearsal,departure-photo-card,dm-visit-confirm-card,trip-evidence-photos}.tsx",
+      "src/components/outstation/measure-blank-frame.ts",
+      "app/api/outstation/**/{departure-photo,journey-stop}/**",
+      "app/api/admin/outstation/**/journey-stop/**",
+      "app/api/outstation/{rehearse-journey-stop,dm-visit-confirmations,capture-location}/**",
+      "tests/outstation-{departure,journey,blank,arrival,capture,car-evidence,admin-missed-stop,evidence-waiver}*",
+      "tests/expense-capture-checks*",
+    ],
+    keywords: ["journey stop", "departure photo", "arrival photo", "odometer", "blank photo", "photo waiver"],
+    tables: [],
   },
   {
     id: "org",
