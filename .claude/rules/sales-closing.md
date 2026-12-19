@@ -79,4 +79,4 @@ stays here.
 
 <!-- module-memory:rules:end -->
 
-**Memory notes (88):** `.claude/module-notes/sales-closing.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (64):** `.claude/module-notes/sales-closing.md` — open it before acting on anything this module's notes may cover.
