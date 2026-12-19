@@ -1887,7 +1887,11 @@ try {
   const MIRROR_STAND_DOWN =
     /(?:^|[\s;&|(])\s*(?:\$env:)?PHX_MIRROR_OK\s*=\s*['"]?1['"]?(?![\w.])/i;
 
+  // 🔴 C12's rewrite of a commit-and-push with `.claude/` pending (`scanRewrite.mirror`) carries this
+  // same question INSIDE the command, after the commit (scripts/check-cloud-mirror.mjs), because read
+  // here, before the commit, HEAD is not what the push ships. So C20 stands down for that command only.
   if (
+    !scanRewrite?.mirror &&
     GIT_PUSH.test(pushText) &&
     !/--dry-run|--help|(?:^|\s)-h(?:\s|$)/.test(pushText) &&
     !MIRROR_STAND_DOWN.test(cmd) &&
@@ -2789,7 +2793,11 @@ try {
           permissionDecisionReason:
             'bash-guard C12 put the secret scan between the commit and the push (gitleaks over ' +
             'origin/main..HEAD in ' + scanRewrite.root + '), so a finding stops the push to ' +
-            scanRewrite.branch + ' after the commit exists.',
+            scanRewrite.branch + ' after the commit exists.' +
+            (scanRewrite.mirror
+              ? ' Something under `.claude/` was pending, so scripts/check-cloud-mirror.mjs runs first and a ' +
+                'drifted cloud mirror stops the push the same way (C20, asked after the commit).'
+              : ''),
           updatedInput: { ...input.tool_input, command: scanRewrite.command },
         },
       }),
