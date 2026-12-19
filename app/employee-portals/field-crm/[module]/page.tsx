@@ -14,7 +14,7 @@ import { resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
 import { startPhoenixCrmFirstRead } from "@/lib/phoenix-crm/server/first-read";
-import { instantOpenVisitsFor, visitDayEndsAt } from "@/lib/phoenix-crm/instant-open";
+import { instantOpenPathFor, instantOpenVisitsFor, visitDayEndsAt } from "@/lib/phoenix-crm/instant-open";
 import { loadPhoenixCrmUnreadByModule } from "@/lib/phoenix-crm/server/unread-notices";
 import type { PhoenixCrmUnreadByModule } from "@/lib/phoenix-crm/notice-badge-rules";
 import type { PhoenixCrmModuleKey } from "@/lib/phoenix-crm/modules";
@@ -100,6 +100,8 @@ export default async function PhoenixCrmModulePage({
     }
     // The tab's first read, started now and never awaited: it rides in this page's stream (first-read.ts).
     const firstRead = await startPhoenixCrmFirstRead(access, load.overview, moduleKey, "portal");
+    // Visits and Plan, the two pages a tablet may open from its saved copy; null for every other module.
+    const copyPath = instantOpenPathFor(moduleKey);
     const help = await helpRead;
     return (
       <EmployeePortalPageShell badge="CRM" description={`Phoenix CRM · ${label}`} title={label}>
@@ -119,10 +121,10 @@ export default async function PhoenixCrmModulePage({
             <CrmFirstReadProvider firstRead={firstRead}>
               <PhoenixCrmApp initialDetails={load.details} initialOverview={load.overview} initialTab={moduleKey} single surface="portal" />
             </CrmFirstReadProvider>
-            {/* Visits opens at once on an enrolled rep's tablet, from the copy it saved (src/lib/phoenix-crm/instant-open.ts).
+            {/* Visits and Plan open at once on an enrolled rep's tablet, from the copy it saved (src/lib/phoenix-crm/instant-open.ts).
                 For anyone else this takes the worker away and deletes any copy. */}
-            {moduleKey === "visits" ? (
-              <InstantOpenVisits copyUntil={visitDayEndsAt(new Date())} enrolled={instantOpenVisitsFor(access)} who={access.hrId ?? null} />
+            {copyPath ? (
+              <InstantOpenVisits copyUntil={visitDayEndsAt(new Date())} enrolled={instantOpenVisitsFor(access)} path={copyPath} who={access.hrId ?? null} />
             ) : null}
           </CrmSupportHelpProvider>
         </div>

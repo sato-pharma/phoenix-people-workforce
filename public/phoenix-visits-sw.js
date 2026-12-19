@@ -1,12 +1,13 @@
 /*
- * Phoenix — Field CRM Visits opens at once on the rep's tablet, from the copy of the page the tablet saved.
+ * Phoenix — Field CRM Visits and Plan open at once on the rep's tablet, from the copy of the page the tablet saved.
  * Why, and every guard: src/lib/phoenix-crm/instant-open.ts. Pinned by tests/instant-open-visits.test.ts.
  *
- * Scoped to the Visits page ALONE (registered by src/components/phoenix-crm/instant-open-visits.tsx), so the
- * OneSignal worker at "/" is never touched. It answers exactly two kinds of request and lets every other one
- * through untouched:
- *   - a fresh load of the Visits page (no query): the saved copy at once, when it is usable, while the same load
- *     goes to the server; the server's answer becomes the copy for next time;
+ * Each page registers this file ONCE, scoped to that page ALONE (src/components/phoenix-crm/instant-open-visits.tsx),
+ * so the OneSignal worker at "/" is never touched; a registration reads which page it serves from its own scope,
+ * and a scope that is neither page serves nothing. It answers exactly two kinds of request and lets every other
+ * one through untouched:
+ *   - a fresh load of its page (no query): the saved copy at once, when it is usable, while the same load goes to
+ *     the server; the server's answer becomes the copy for next time;
  *   - the page's own script and style files (/_next/static/, named by their content, so never stale): kept, so a
  *     copy from before a deploy still finds the files it names.
  * Every read and every save goes to the server as before: the copy is only what the rep was already shown.
@@ -14,9 +15,13 @@
 "use strict";
 
 const VISITS_PATH = "/employee-portals/field-crm/visits";
+const PLAN_PATH = "/employee-portals/field-crm/plan";
 const COPY_CACHE = "phx-visits-copy-v1";
 const STATIC_CACHE = "phx-visits-static-v1";
 const SERVED_KEY = "/__phx-visits-copy-served";
+const PLAN_SERVED_KEY = "/__phx-plan-copy-served";
+/** Each page and its own served note. The copies sit side by side in COPY_CACHE, each under its own page. */
+const SERVED_KEYS = { [VISITS_PATH]: SERVED_KEY, [PLAN_PATH]: PLAN_SERVED_KEY };
 const MAX_AGE_MS = 12 * 60 * 60 * 1000;
 /** A copy saved "in the future" by more than this means the tablet's clock moved back: it is not trusted. */
 const CLOCK_SLACK_MS = 5 * 60 * 1000;
@@ -34,6 +39,18 @@ function stampsOf(html) {
   return until && who ? { until: Number(until[1]), who: who[1] } : null;
 }
 
+/** The page this registration serves, read from its scope; null for a scope that is neither page. */
+function pageOf(scope) {
+  try {
+    const path = new URL(scope).pathname;
+    return Object.prototype.hasOwnProperty.call(SERVED_KEYS, path) ? path : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+const PAGE = pageOf(self.registration && self.registration.scope);
+
 /** True when a copy with these stamps may answer a load at `now`: same visit day, under the age cap, sane clock. */
 function copyIsUsable(meta, now) {
   if (!meta) return false;
@@ -45,9 +62,9 @@ function copyIsUsable(meta, now) {
   return now < until;
 }
 
-/** True for a fresh load of the Visits page itself. `?add=visit` and every other query go to the server. */
-function isVisitsOpen(request, url, origin) {
-  return request.method === "GET" && request.mode === "navigate" && url.origin === origin && url.pathname === VISITS_PATH && url.search === "";
+/** True for a fresh load of this registration's page itself. `?add=visit` and every other query go to the server. */
+function isPageOpen(request, url, origin) {
+  return PAGE !== null && request.method === "GET" && request.mode === "navigate" && url.origin === origin && url.pathname === PAGE && url.search === "";
 }
 
 function isStaticAsset(request, url, origin) {
@@ -62,7 +79,7 @@ function isStaticAsset(request, url, origin) {
 function verdictOf(response, pathname, html) {
   if (response.type === "opaqueredirect" || response.redirected || response.status === 401 || response.status === 403) return "forget";
   if (!response.ok) return "keep";
-  if (pathname !== VISITS_PATH) return "forget";
+  if (pathname !== PAGE) return "forget";
   if (html === null) return "keep";
   return stampsOf(html) ? "save" : "forget";
 }
@@ -73,7 +90,7 @@ async function forget() {
 
 async function saveCopy(response) {
   try {
-    let pathname = VISITS_PATH;
+    let pathname = PAGE;
     try {
       if (response.url) pathname = new URL(response.url).pathname;
     } catch (_) {
@@ -93,7 +110,7 @@ async function saveCopy(response) {
     headers.set(META_UNTIL, String(stamps.until));
     headers.set(META_WHO, stamps.who);
     const cache = await caches.open(COPY_CACHE);
-    await cache.put(VISITS_PATH, new Response(html, { headers, status: response.status, statusText: response.statusText }));
+    await cache.put(PAGE, new Response(html, { headers, status: response.status, statusText: response.statusText }));
   } catch (_) {
     // A copy that could not be saved leaves the last one; the page itself already came from the server.
   }
@@ -103,7 +120,7 @@ async function saveCopy(response) {
 async function readCopy() {
   try {
     const cache = await caches.open(COPY_CACHE);
-    const response = await cache.match(VISITS_PATH, { ignoreVary: true, ignoreSearch: true });
+    const response = await cache.match(PAGE, { ignoreVary: true, ignoreSearch: true });
     if (!response) return null;
     const meta = {
       savedAt: Number(response.headers.get(META_SAVED_AT)),
@@ -119,12 +136,12 @@ async function readCopy() {
 async function markServed(meta) {
   const cache = await caches.open(COPY_CACHE);
   await cache.put(
-    SERVED_KEY,
+    SERVED_KEYS[PAGE],
     new Response(JSON.stringify({ savedAt: meta.savedAt, servedAt: Date.now() }), { headers: { "content-type": "application/json" } }),
   );
 }
 
-function openVisits(event) {
+function openPage(event) {
   let settle = () => undefined;
   const saving = new Promise((resolve) => {
     settle = resolve;
@@ -183,8 +200,9 @@ function serveStatic(event) {
 
 /** The page asked for a new copy (it is being hidden): the same request a fresh load makes, saved by the same rules. */
 async function refreshCopy() {
+  if (PAGE === null) return;
   try {
-    const response = await fetch(VISITS_PATH, { credentials: "same-origin", headers: { accept: "text/html" }, redirect: "manual" });
+    const response = await fetch(PAGE, { credentials: "same-origin", headers: { accept: "text/html" }, redirect: "manual" });
     await saveCopy(response);
   } catch (_) {
     // No signal: the last copy stays.
@@ -207,7 +225,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   const origin = self.location.origin;
-  if (isVisitsOpen(event.request, url, origin)) return openVisits(event);
+  if (PAGE === null) return undefined;
+  if (isPageOpen(event.request, url, origin)) return openPage(event);
   if (isStaticAsset(event.request, url, origin)) return serveStatic(event);
   // Everything else — every read, every save, every other page — goes to the network untouched.
   return undefined;
@@ -224,12 +243,16 @@ self.__phxVisitsCopy = {
   CLOCK_SLACK_MS,
   COPY_CACHE,
   MAX_AGE_MS,
+  PAGE,
+  PLAN_PATH,
+  PLAN_SERVED_KEY,
   SERVED_KEY,
   STATIC_CACHE,
   VISITS_PATH,
   copyIsUsable,
+  isPageOpen,
   isStaticAsset,
-  isVisitsOpen,
+  pageOf,
   stampsOf,
   verdictOf,
 };

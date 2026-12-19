@@ -60,6 +60,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { type CrmReadLimit, crmPost, crmUrl, errorCodeOf, messageOf, useCrmGet } from "@/components/phoenix-crm/api";
 import { AdminDelete } from "@/components/phoenix-crm/admin-delete";
 import { brickTintMap } from "@/components/phoenix-crm/brick-tints";
+import { whenOpenedFromCopy } from "@/components/phoenix-crm/instant-open-client";
 import { Check, ChevronRight, LoaderCircle } from "lucide-react";
 
 import { cairoStamp, countText, dayLabel, plural, weekLabel, type Tone } from "@/components/phoenix-crm/format";
@@ -308,6 +309,10 @@ export function PlanBoard({
   const planUrl = crmUrl("/api/phoenix-crm/monthly-plans", { seatId, test, month });
   const resource = useCrmGet<MonthlyPlannerView>(planUrl, "planner", PLAN_READ_LIMIT);
   const view = resource.data;
+  // 🔴 OPENED FROM THE TABLET'S SAVED COPY, THE MONTH IS READ AGAIN AT ONCE (src/lib/phoenix-crm/instant-open.ts). The
+  // copy's plan is on screen at once; the board stays locked, as on every read, until the server's plan replaces it,
+  // so nothing is ever ticked on the copy's plan.
+  useEffect(() => whenOpenedFromCopy("plan-month", resource.reload), [resource.reload]);
   const locked = busy !== null || resource.loading;
   // The read after a save of his board has come back (or failed): the next read locks as every read does.
   if (quietRead && !resource.loading) setQuietRead(false);

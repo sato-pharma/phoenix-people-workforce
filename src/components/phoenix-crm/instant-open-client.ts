@@ -1,8 +1,8 @@
 /**
- * The page's side of the instant-open Visits (src/lib/phoenix-crm/instant-open.ts says why it exists).
+ * The page's side of the instant-open Visits and Plan (src/lib/phoenix-crm/instant-open.ts says why it exists).
  *
- * When the worker answered this load with the tablet's saved copy it left a note (INSTANT_OPEN_SERVED_KEY). The
- * page reads that note ONCE per document and deletes it; while it says "from the copy", each screen that holds
+ * When the worker answered this load with the tablet's saved copy it left a note under that page's own key
+ * (`servedKeyFor`). The page reads that note ONCE per document and deletes it; while it says "from the copy", each screen that holds
  * data the copy carried reads it again at once (`whenOpenedFromCopy`), and the page timer files the load as a
  * copy open, never as a network load (`openedFromCopySoFar`).
  *
@@ -12,10 +12,10 @@
 import {
   INSTANT_OPEN_CACHES,
   INSTANT_OPEN_COPY_CACHE,
+  INSTANT_OPEN_PAGES,
   INSTANT_OPEN_SERVED_FRESH_MS,
-  INSTANT_OPEN_SERVED_KEY,
-  INSTANT_OPEN_VISITS_PATH,
   INSTANT_OPEN_VISITS_WORKER,
+  servedKeyFor,
 } from "@/lib/phoenix-crm/instant-open-paths";
 
 /** Pure: true when the worker's note is about a load that happened just now on this tablet. */
@@ -33,12 +33,14 @@ const alreadyRan = new Set<string>();
 
 async function readServedNote(): Promise<boolean> {
   try {
-    if (typeof window === "undefined" || window.location.pathname !== INSTANT_OPEN_VISITS_PATH) return false;
+    if (typeof window === "undefined") return false;
+    const key = servedKeyFor(window.location.pathname);
+    if (key === null) return false;
     if (typeof caches === "undefined" || !navigator.serviceWorker?.controller) return false;
     const cache = await caches.open(INSTANT_OPEN_COPY_CACHE);
-    const note = await cache.match(INSTANT_OPEN_SERVED_KEY);
+    const note = await cache.match(key);
     if (!note) return false;
-    await cache.delete(INSTANT_OPEN_SERVED_KEY);
+    await cache.delete(key);
     return servedJustNow(await note.json(), Date.now());
   } catch {
     return false;
@@ -89,27 +91,39 @@ function isInstantOpenRegistration(registration: ServiceWorkerRegistration | und
   return script.endsWith(INSTANT_OPEN_VISITS_WORKER);
 }
 
-/** The worker for an enrolled rep, and a copy stamped with anyone else's HR id deleted first. */
-export async function startInstantOpen(who: string): Promise<void> {
+/**
+ * The worker for an enrolled rep, on the page he is on (`path`, one of INSTANT_OPEN_PAGES), and every copy deleted
+ * first when either page's copy is stamped with anyone else's HR id.
+ */
+export async function startInstantOpen(who: string, path: string): Promise<void> {
   try {
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+    if (!INSTANT_OPEN_PAGES.includes(path)) return;
     if (typeof caches !== "undefined") {
-      const copy = await (await caches.open(INSTANT_OPEN_COPY_CACHE)).match(INSTANT_OPEN_VISITS_PATH, { ignoreVary: true });
-      const owner = copy?.headers.get("x-phx-copy-who");
-      if (owner && owner !== who) await deleteCaches();
+      const cache = await caches.open(INSTANT_OPEN_COPY_CACHE);
+      for (const page of INSTANT_OPEN_PAGES) {
+        const owner = (await cache.match(page, { ignoreVary: true }))?.headers.get("x-phx-copy-who");
+        if (owner && owner !== who) {
+          await deleteCaches();
+          break;
+        }
+      }
     }
-    await navigator.serviceWorker.register(INSTANT_OPEN_VISITS_WORKER, { scope: INSTANT_OPEN_VISITS_PATH });
+    await navigator.serviceWorker.register(INSTANT_OPEN_VISITS_WORKER, { scope: path });
   } catch {
-    // No worker: Visits loads from the server, exactly as before.
+    // No worker: the page loads from the server, exactly as before.
   }
 }
 
-/** Not enrolled (or no longer): the worker is taken away and the copy deleted. */
+/** Not enrolled (or no longer): the worker is taken away from both pages and every copy deleted. */
 export async function retireInstantOpen(): Promise<void> {
   try {
     if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
-      const registration = await navigator.serviceWorker.getRegistration(INSTANT_OPEN_VISITS_PATH);
-      if (isInstantOpenRegistration(registration)) await registration.unregister();
+      for (const page of INSTANT_OPEN_PAGES) {
+        const registration = await navigator.serviceWorker.getRegistration(page);
+        // getRegistration answers the registration that would control this page; only a scope on the page is ours.
+        if (isInstantOpenRegistration(registration) && new URL(registration.scope).pathname === page) await registration.unregister();
+      }
     }
     await deleteCaches();
   } catch {
@@ -117,7 +131,7 @@ export async function retireInstantOpen(): Promise<void> {
   }
 }
 
-/** The sign-in page: whoever signs in next, no copy of the last person's Visits survives. */
+/** The sign-in page: whoever signs in next, no copy of the last person's Visits or Plan survives. */
 export async function forgetInstantOpenCopy(): Promise<void> {
   try {
     await deleteCaches();
