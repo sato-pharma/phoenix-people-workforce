@@ -464,6 +464,23 @@ export const MODULES = [
     keywords: ["carvibradine", "saginkgo", "royafloxacin", "medizen"],
     tables: ["prodplan_"],
   },
+  // 🔴 SPLIT AGAIN 2026-12-19: `.claude/rules/production-planning.md` measured 35,052 bytes against the 40,000
+  // `MODULE_FILE_MAX_BYTES` cap. The family with its own files moves out: the English/Arabic toggle and the
+  // screen's measured fit and depth. Every rule that decides a quantity, a cost, a stock balance, access or who
+  // is emailed stays in `production-planning`, which KEEPS EVERY GLOB IT HAD, so a file of this family loads the PAIR.
+  {
+    id: "production-planning-screen",
+    title: "Production Planner — the language toggle and the screen's fit",
+    scope: "The English or Arabic toggle and what it reaches (names, the stored plan title), how the planner's fit is measured in both shells, and the shared depth tokens its surfaces wear.",
+    globs: [
+      "src/lib/production-planning/strings.ts",
+      "scripts/measure-production-planning-fit.mjs",
+      "tests/production-planning-{strings,premium-depth,fits-the-screen,fit-fixture}*",
+      "tests/fixtures/production-planning-fit.json",
+    ],
+    keywords: ["planner language toggle", "planner english arabic", "planner fit", "measure-production-planning-fit"],
+    tables: [],
+  },
   {
     id: "phoenix-crm",
     title: "Phoenix CRM (the reps' own CRM)",
