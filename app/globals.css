@@ -1955,8 +1955,85 @@ html:has(.admin-shell):not(:has(.employee-portal-shell)) {
   transform-origin: 0% 0%;
 }
 
+/* EVERY RUN OF TEXT IS SIZED TO THE WORD UNDER IT (20 Dec 2026). pdf.js 6 does
+   not set a span's font size or stretch: it writes `--font-height`, `--scale-x`
+   and `--rotate` on the span and leaves the arithmetic to these rules, verbatim
+   from pdfjs-dist 6.5.438 web/pdf_viewer.css. Without them every span fell back
+   to 16px, unstretched, so the invisible text sat shorter and narrower than the
+   printed words: a drag selected the wrong words and a copy carried them. */
+.cv-text-layer {
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+
+.cv-text-layer > :not(.markedContent),
+.cv-text-layer .markedContent span:not(.markedContent) {
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+
+.cv-text-layer .markedContent {
+  display: contents;
+}
+
+/* The block a drag lands on between lines; while the button is down it covers
+   the page, so the selection never jumps to the end of the layer. */
+.cv-text-layer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+}
+
+.cv-text-layer.selecting .endOfContent {
+  top: 0;
+}
+
 .cv-text-layer :is(span, br)::selection {
   color: transparent;
+}
+
+/* THE CV'S LINKS (cv-preview-modal.tsx): pdf.js's AnnotationLayer, links only.
+   The layer passes clicks through; only each link's own box takes them. */
+.cv-link-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform-origin: 0 0;
+  z-index: 2;
+}
+
+.cv-link-layer section {
+  position: absolute;
+  pointer-events: auto;
+  box-sizing: border-box;
+  transform-origin: 0 0;
+  user-select: none;
+}
+
+.cv-link-layer .linkAnnotation > a {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.cv-link-layer .cv-text-link {
+  position: absolute;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.cv-link-layer :is(.linkAnnotation > a, .cv-text-link):hover {
+  background-color: color-mix(in oklab, var(--phx-accent) 18%, transparent);
 }
 
 /* A line break's selection box is the full line height at the page edge. */
