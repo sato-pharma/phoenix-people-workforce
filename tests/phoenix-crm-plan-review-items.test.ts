@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { PLAN_READ_CONCURRENCY, REVIEW_ITEM_COLUMNS, REVIEW_ITEM_PLANS_PER_CALL } from "../src/lib/phoenix-crm/server/plans.ts";
+import {
+  PLAN_READ_CONCURRENCY,
+  REVIEW_ITEM_COLUMNS,
+  REVIEW_ITEM_PLANS_PER_CALL,
+  REVIEW_ITEM_TUPLE,
+  reviewItemOfTuple,
+} from "../src/lib/phoenix-crm/server/plans.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 /**
@@ -23,6 +29,10 @@ import { stripComments } from "./support/comment-strip.ts";
 // 30 Nov 2026 ("cut those four reads"): the loader now asks phoenix_crm_plan_review_items_json, the same body
 // built as json (125 plans 490 → 184 ms). The jsonb function stays in the database, uncalled.
 const MIGRATION = "supabase/migrations/20261130133020_crm_plan_review_items_and_seat_reference_lighter.sql";
+// 19 Dec 2026 ("Build it", the slimmer Team tab plan-review read): the loader asks phoenix_crm_plan_review_items_slim
+// first, the same items as short arrays without the unused id and unsorted (125 plans 165–183 → 87–93 ms, 2,654 →
+// 1,234 KB). The json function stays as its fallback.
+const SLIM_MIGRATION = "supabase/migrations/20261219040535_phoenix_crm_plan_review_items_slim.sql";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const code = (path: string) => stripComments(read(path)).replace(/\r\n/g, "\n");
@@ -88,15 +98,17 @@ export function runPhoenixCrmPlanReviewItemsTests(): void {
   {
     const plans = code("src/lib/phoenix-crm/server/plans.ts");
     const loader = functionBody(plans, "loadReviewItemRows");
+    const calls = functionBody(plans, "readReviewItemCalls");
+    assert.match(calls, /await call\(part\);/, "one call per group");
+    assert.match(calls, /if \(!isMissingCrmRpcError\(error\)\) throwIfError\(error\);/, "any other failure is thrown, never read as no items");
+    assert.match(calls, /return missing \? null : answers\.flat\(\);/, "only a missing function answers null, so the loader asks the one before it");
     assert.match(
       loader,
-      /mapWithConcurrency\(chunk\(ids, REVIEW_ITEM_PLANS_PER_CALL\), PLAN_READ_CONCURRENCY,/,
-      "a bounded group of plans per call, the groups in flight together",
+      /const slim = await readReviewItemCalls\(ids, \(part\) => getSupabaseAdmin\(\)\.rpc\("phoenix_crm_plan_review_items_slim", \{ p_plan_ids: part \}\), reviewItemOfTuple\);\s+if \(slim\) return slim;\s+const full = await readReviewItemCalls\(ids, \(part\) => getSupabaseAdmin\(\)\.rpc\("phoenix_crm_plan_review_items_json", \{ p_plan_ids: part \}\), record\);\s+if \(full\) return full;\s+return loadPlanItemRows\(ids, REVIEW_ITEM_COLUMNS\);/,
+      "the slim function first, then the json one, then the paged read - each only when the one before it is missing",
     );
-    assert.match(loader, /\.rpc\("phoenix_crm_plan_review_items_json", \{ p_plan_ids: part \}\)/, "one call per group");
-    assert.match(loader, /if \(!isMissingCrmRpcError\(error\)\) throwIfError\(error\);/, "any other failure is thrown, never read as no items");
-    assert.match(loader, /if \(missing\) return loadPlanItemRows\(ids, REVIEW_ITEM_COLUMNS\);/, "only a missing function falls back, to the same columns");
     assert.match(loader, /if \(ids\.length === 0\) return \[\];/, "no plans, no request");
+    assert.match(calls, /mapWithConcurrency\(chunk\(\[\.\.\.ids\], REVIEW_ITEM_PLANS_PER_CALL\), PLAN_READ_CONCURRENCY,/, "a bounded group of plans per call, the groups in flight together");
     assert.ok(REVIEW_ITEM_PLANS_PER_CALL >= 100 && REVIEW_ITEM_PLANS_PER_CALL <= 200, "a week's plans in one call, a call never unbounded");
     assert.ok(REVIEW_ITEM_PLANS_PER_CALL * PLAN_READ_CONCURRENCY >= 480, "a month of the whole field in one wave");
   }
@@ -113,4 +125,62 @@ export function runPhoenixCrmPlanReviewItemsTests(): void {
     assert.match(monthly, /loadReviewItemRows\(planRows\.map\(\(row\) => String\(row\.id\)\)\)/, "the month's reviews");
     assert.doesNotMatch(monthly, /loadPlanItemRows\(/, "and never the paged read");
   }
+
+  // ── 5. The slim function, and the arrays read back as the rows the lists read ──────────────────────
+  {
+    const slimSql = code(SLIM_MIGRATION);
+    const at = slimSql.indexOf("create or replace function public.phoenix_crm_plan_review_items_slim(p_plan_ids uuid[])");
+    assert.ok(at >= 0, "the slim function is created with one uuid[] argument");
+    const slim = slimSql.slice(at, slimSql.indexOf("$$;", at) + 3);
+    assert.match(slim, /returns json\s+language sql\s+stable\s+security definer\s+set search_path to 'public'/, "one json value, read-only, definer on public");
+    assert.doesNotMatch(slim, /\b(insert|update|delete|truncate)\b/i, "it writes nothing");
+    assert.match(slim, /coalesce\(\s*json_agg\([\s\S]*'\[\]'::json\s*\)/, "no plans, an empty array, never null");
+    assert.match(slim, /left join public\.phoenix_crm_customers c on c\.id = i\.customer_id/, "a customer is joined, never required");
+    assert.match(slim, /left join public\.phoenix_crm_places p on p\.id = i\.place_id/, "a place is joined, never required");
+    assert.match(slim, /where i\.plan_id = any\(p_plan_ids\)/, "every item of the plans asked, and only those");
+    assert.match(
+      slimSql,
+      /revoke execute on function public\.phoenix_crm_plan_review_items_slim\(uuid\[\]\) from public, anon, authenticated;\s*grant execute on function public\.phoenix_crm_plan_review_items_slim\(uuid\[\]\) to service_role;/,
+      "the browser roles cannot call it; the service role can",
+    );
+    // The array's positions ARE the decoder's: a column moved in one and not the other reads a status as a date.
+    const built = slim.match(/json_build_array\(([^)]*)\)/);
+    assert.ok(built, "each item is one json_build_array");
+    const columnOf: Record<string, string> = {
+      "i.plan_id": "plan_id",
+      "i.plan_date": "plan_date",
+      "i.customer_id": "customer_id",
+      "i.list_type": "list_type",
+      "i.receives": "receives",
+      "c.status": "customer_status",
+      "p.lat": "place_lat",
+      "p.lon": "place_lon",
+      "p.status": "place_status",
+    };
+    assert.deepEqual(
+      built[1].split(",").map((part) => columnOf[part.trim()] ?? part.trim()),
+      [...REVIEW_ITEM_TUPLE],
+      "the function's array order is REVIEW_ITEM_TUPLE's",
+    );
+
+    // Read back, an array is the json function's object less its id.
+    const full = reviewItemOfTuple(["P1", "2026-12-20", "C1", "PM", true, "active", 30.05, 31.23, "active"]);
+    assert.deepEqual(full, {
+      plan_id: "P1",
+      plan_date: "2026-12-20",
+      customer_id: "C1",
+      list_type: "PM",
+      receives: true,
+      customer: { status: "active" },
+      place: { lat: 30.05, lon: 31.23, status: "active" },
+    });
+    assert.deepEqual(selectShape(REVIEW_ITEM_COLUMNS).customer, ["status"], "the customer carries its status, as the object form did");
+    const expected = Object.keys(selectShape(REVIEW_ITEM_COLUMNS)).filter((key) => key !== "id").sort();
+    assert.deepEqual(Object.keys(full).sort(), expected, "every key the lists read, and only the unused id left out");
+    const placeless = reviewItemOfTuple(["P1", "2026-12-20", "C1", "AM", false, "pending", null, null, null]);
+    assert.equal(placeless.place, null, "no place, place null - as the object form answered");
+    assert.deepEqual(placeless.customer, { status: "pending" });
+    assert.equal(reviewItemOfTuple(["P1", "2026-12-20", "C1", "PM", true, null, null, null, null]).customer, null, "no customer, customer null");
+  }
+
 }

@@ -14775,6 +14775,28 @@ $$;
 ALTER FUNCTION public.phoenix_crm_plan_review_items_json(p_plan_ids uuid[]) OWNER TO postgres;
 
 --
+-- Name: phoenix_crm_plan_review_items_slim(uuid[]); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_plan_review_items_slim(p_plan_ids uuid[]) RETURNS json
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(
+    json_agg(
+      json_build_array(i.plan_id, i.plan_date, i.customer_id, i.list_type, i.receives, c.status, p.lat, p.lon, p.status)
+    ),
+    '[]'::json
+  )
+  from public.phoenix_crm_plan_items i
+  left join public.phoenix_crm_customers c on c.id = i.customer_id
+  left join public.phoenix_crm_places p on p.id = i.place_id
+  where i.plan_id = any(p_plan_ids);
+$$;
+
+ALTER FUNCTION public.phoenix_crm_plan_review_items_slim(p_plan_ids uuid[]) OWNER TO postgres;
+
+--
 -- Name: phoenix_crm_plan_transition(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -108528,6 +108550,13 @@ GRANT ALL ON FUNCTION public.phoenix_crm_plan_review_items(p_plan_ids uuid[]) TO
 
 REVOKE ALL ON FUNCTION public.phoenix_crm_plan_review_items_json(p_plan_ids uuid[]) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_plan_review_items_json(p_plan_ids uuid[]) TO service_role;
+
+--
+-- Name: FUNCTION phoenix_crm_plan_review_items_slim(p_plan_ids uuid[]); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_plan_review_items_slim(p_plan_ids uuid[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_plan_review_items_slim(p_plan_ids uuid[]) TO service_role;
 
 --
 -- Name: FUNCTION phoenix_crm_plan_transition(p jsonb); Type: ACL; Schema: public; Owner: postgres
