@@ -3,7 +3,14 @@ import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { statusLabel } from "./normalize";
-import { localPhoneOf, type SatoslimOrderExportItem, type SatoslimOrderExportRow } from "./orders-workbook";
+import {
+  countsInExportPeriod,
+  localPhoneOf,
+  replacementNumberOf,
+  SATOSLIM_REPLACEMENT_LOOKAHEAD_DAYS,
+  type SatoslimOrderExportItem,
+  type SatoslimOrderExportRow,
+} from "./orders-workbook";
 import { easyOrdersSentLabel } from "./whatsapp/easy-orders-plan";
 import { offerPickedLabel, whatsAppStateLabel } from "./whatsapp/rules";
 import { satoslimWhatsAppStateSince } from "./whatsapp/store";
@@ -54,11 +61,43 @@ function itemsOf(value: unknown): SatoslimOrderExportItem[] {
   });
 }
 
+/**
+ * Phoenix's replacement order number → the time its BUYER ordered, from the chats that made one. Few rows (a chat
+ * holds a replacement only when the buyer picked an offer of other boxes), so they are read whole.
+ */
+async function replacementBuyerTimes(supabase: ReturnType<typeof getSupabaseAdmin>): Promise<Map<number, string>> {
+  const chats = await fetchAllRows<{ id: string; easy_orders_id: string; answers: unknown }>(
+    () => supabase.from("satoslim_whatsapp_conversations").select("id, easy_orders_id, answers").not("answers->easy_orders->>replacement", "is", null),
+    "id",
+  );
+  const buyerOf = new Map<number, string>();
+  for (const chat of chats) {
+    const number = replacementNumberOf(chat.answers);
+    if (number !== null && !buyerOf.has(number)) buyerOf.set(number, String(chat.easy_orders_id));
+  }
+  const ids = [...new Set(buyerOf.values())];
+  const orderedAt = new Map<string, { order_number: number; ordered_at: string }>();
+  for (let index = 0; index < ids.length; index += 300) {
+    const { data, error } = await supabase.from("satoslim_online_orders").select("easy_orders_id, order_number, ordered_at").in("easy_orders_id", ids.slice(index, index + 300));
+    if (error) throw new Error(`The Satoslim buyers' orders could not be read: ${error.message}`);
+    for (const row of (data ?? []) as Array<{ easy_orders_id: string; order_number: number; ordered_at: string }>) orderedAt.set(String(row.easy_orders_id), row);
+  }
+  const times = new Map<number, string>();
+  for (const [number, id] of buyerOf) {
+    const buyer = orderedAt.get(id);
+    // The buyer's order is never the replacement itself (the summary's own guard).
+    if (buyer && buyer.order_number !== number) times.set(number, buyer.ordered_at);
+  }
+  return times;
+}
+
 export async function readSatoslimOrdersForExport(from: string, to: string): Promise<SatoslimOrderExportRow[]> {
   const supabase = getSupabaseAdmin();
   const start = cairoMidnightUtcIso(from, 0, "Africa/Cairo");
   const end = cairoMidnightUtcIso(to, 1, "Africa/Cairo");
-  const orders = await fetchAllRows<OrderRecord>(
+  // 🔴 A replacement counts on its buyer's day: read the days after the period too, then keep what counts in it.
+  const readEnd = cairoMidnightUtcIso(to, 1 + SATOSLIM_REPLACEMENT_LOOKAHEAD_DAYS, "Africa/Cairo");
+  const read = await fetchAllRows<OrderRecord>(
     () =>
       supabase
         .from("satoslim_online_orders")
@@ -66,9 +105,12 @@ export async function readSatoslimOrdersForExport(from: string, to: string): Pro
           "easy_orders_id, order_number, ordered_at, source_updated_at, status, governorate, district, units, products_value, shipping_value, total_value, payment_method, payment_status, traffic_source, utm_campaign, low_quality, items, customer_name, customer_address, customer_phone, customer_phone_typed, details_copied",
         )
         .gte("ordered_at", start)
-        .lt("ordered_at", end),
+        .lt("ordered_at", readEnd),
     "order_number",
   );
+  if (read.length === 0) return [];
+  const buyerTimes = await replacementBuyerTimes(supabase);
+  const orders = read.filter((order) => countsInExportPeriod(order, buyerTimes, start, end));
   if (orders.length === 0) return [];
   orders.sort((a, b) => b.order_number - a.order_number);
 

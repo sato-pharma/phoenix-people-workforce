@@ -34,6 +34,23 @@ export const EASY_ORDERS_WRITE_WINDOW_MS = SATOSLIM_ROUTE_WINDOW_MS;
 export const EASY_ORDERS_CHATS_PER_RUN = 3;
 /** Easy Orders calls the writes may take from one run (the rest stays with the order reads). */
 export const EASY_ORDERS_WRITE_CALLS_PER_RUN = 12;
+
+/**
+ * 🔴 THE LEAST RECENTLY TRIED CHAT GOES FIRST (19 Dec 2026 audit: the queue ran oldest first, 3 a run, so three chats
+ * stuck waiting — for the key's tick, or for a replacement's copy — took every run's places and held back every newer
+ * buyer's answer for up to 7 days). A chat never tried comes first, then the one whose last try (`easy_orders.at`) is
+ * oldest; a tie keeps the order it was read in (oldest message first). Pure; the input is never changed.
+ */
+export function easyOrdersQueue<Chat extends { answers: SatoslimAnswers | null }>(chats: readonly Chat[]): Chat[] {
+  const triedAt = (chat: Chat): number => {
+    const at = Date.parse(readEasyOrdersRecord(chat.answers).at ?? "");
+    return Number.isFinite(at) ? at : Number.NEGATIVE_INFINITY;
+  };
+  return chats
+    .map((chat, index) => ({ at: triedAt(chat), chat, index }))
+    .sort((a, b) => (a.at === b.at ? a.index - b.index : a.at - b.at))
+    .map((entry) => entry.chat);
+}
 /** Failed runs before a chat's waiting writes are given up (a refusal, never a missing permission). */
 export const EASY_ORDERS_MAX_TRIES = 6;
 /** Calls a replacement may take: a read of the old order, the create, the cancel, the note and the confirm. */
@@ -191,6 +208,8 @@ export const EASY_ORDERS_NOTES = {
   /** On the OLD order, once it is cancelled. */
   replaced: (newNumber: number | null, boxes: number, price: number) =>
     `الطلب ده اتلغى واتعمل بداله ${newNumber ? `الطلب رقم ${newNumber}` : "طلب جديد"}: العميل اختار على واتساب ${offerName(offerFor(boxes, price))} بـ ${formatEgp(price)} جنيه (رسالة ساتوسليم الآلية من فينكس).`,
+  /** On a cancelled order whose buyer confirmed again on WhatsApp: the status stays, a person calls (19 Dec 2026). */
+  wantsAgain: "العميل رجع أكد الطلب على واتساب بعد ما طلب إلغاءه، والطلب لسه ملغي. اتحول لفريق ساتوسليم يتواصل معاه (رسالة ساتوسليم الآلية من فينكس).",
   /** On a replacement cancelled because the agency had already moved the old order on. */
   undone: (oldNumber: number) => `الطلب ده اتلغى: كان بديل للطلب رقم ${oldNumber}، بس الطلب ده كان اتحرك قبل ما يتلغى، فهو اللي هيكمل (فينكس).`,
 } as const;
@@ -216,6 +235,8 @@ export function owedToEasyOrders(chat: SatoslimEasyOrdersChat): EasyOrdersWrite[
   if (decision === "cancel") writes.push({ key: "status:canceled", kind: "status", status: "canceled" });
   if (decision === "confirmed") writes.push({ key: "note:confirmed", kind: "note", note: EASY_ORDERS_NOTES.confirmed });
   if (decision === "cancel") writes.push({ key: "note:cancel", kind: "note", note: EASY_ORDERS_NOTES.cancel });
+  // A re-confirm after the cancel: never a status (never backwards), only this note for the agency.
+  if (decision === "cancel" && answers.wants_again === true) writes.push({ key: "note:wants_again", kind: "note", note: EASY_ORDERS_NOTES.wantsAgain });
   if (decision === "change") writes.push({ key: "note:change", kind: "note", note: EASY_ORDERS_NOTES.change });
   if (offer) writes.push({ key: `note:offer:${offer.boxes}`, kind: "note", note: EASY_ORDERS_NOTES.offer(offerName(offer), formatEgp(offer.price)) });
   const typed = typeof answers.change_request === "string" ? oneLine(answers.change_request).slice(0, NOTE_TEXT_MAX) : "";
