@@ -17,11 +17,12 @@
 // It writes one line per compaction to ~/.claude/logs/compact-summary-length.jsonl and nothing else:
 // no stdout (PostCompact stdout reaches no one), no decision, no side effect on the session.
 // PostCompact gives `trigger` (auto|manual) and `compact_summary`.
-import { appendFileSync, mkdirSync } from 'node:fs';
+import { appendFileSync, createReadStream, mkdirSync } from 'node:fs';
+import readline from 'node:readline';
 import { homedir } from 'node:os';
 import path from 'node:path';
 
-const LOG = path.join(homedir(), '.claude', 'logs', 'compact-summary-length.jsonl');
+const LOG = process.env.COMPACT_LOG_TEST_FILE || path.join(homedir(), '.claude', 'logs', 'compact-summary-length.jsonl'); // the env var: tests only
 
 const read = () =>
   new Promise((resolve) => {
@@ -56,12 +57,69 @@ const template = (whole) => {
   return text ? 'other' : null;
 };
 
+// WITHDRAWN lines (owner, 19 Dec 2026: "Add that check"). The summary format (hooks/compact-instructions.txt) asks
+// for one "- WITHDRAWN — <claim>; <what is true instead>" line per claim taken back, and every earlier one copied
+// word for word. So each compaction counts its own lines and the session's earlier ones, and names any it dropped.
+// Same match as session-recall.mjs: a line whose first letters are WITHDRAWN.
+const MARK = /^[^\p{L}\n]*WITHDRAWN\b.*$/gmu;
+// A "WITHDRAWN — none other." line is a placeholder, not a claim.
+const marks = (text) => (String(text).replace(/<analysis>[\s\S]*?<\/analysis>/i, '').match(MARK) || []).filter((m) => !/^[^\p{L}]*WITHDRAWN\W+(none|nothing|no other|n\/a)\b/iu.test(m));
+// Only the CLAIM is compared - the part before ";" or "That was wrong" - since what is true instead gets reworded most.
+const claimOf = (m) => m.replace(/^[^\p{L}]+/u, '').replace(/^WITHDRAWN\W*/i, '').split(/;|\bthat was wrong\b|\bwhat is true\b/i)[0];
+const keyOf = (m) => claimOf(m).replace(/[*`]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().slice(0, 160);
+// The same claim reworded is still kept (2026-12-19: one session's three summaries wrote "122 module rule files"
+// three different ways). A claim counts as kept when 60% of the shorter wording's words appear in the other.
+const STOPW = new Set(['the', 'and', 'was', 'were', 'that', 'this', 'with', 'for', 'already', 'taken', 'back', 'plainly', 'said', 'reply', 'him', 'his', 'not', 'are', 'but']);
+const wordsOf = (k) => [...new Set(k.split(' ').filter((w) => (w.length > 2 || /^\d+$/.test(w)) && !STOPW.has(w)))].slice(0, 20);
+// Measured against the SHORTER claim: a later summary often writes the same claim in fewer words (19 Dec scan,
+// "commit 56c8b2da12 would fix 1278" for a 17-word original). At least two words must be shared.
+const sameClaim = (a, b) => { const wa = wordsOf(a); const wb = wordsOf(b); if (!wa.length || !wb.length) return a === b; const B = new Set(wb); const shared = wa.filter((w) => B.has(w)).length; return shared >= Math.min(2, wa.length, wb.length) && shared / Math.min(wa.length, wb.length) >= 0.6; };
+const distinct = (keys) => keys.reduce((out, k) => (out.some((o) => sameClaim(o, k) || sameClaim(k, o)) ? out : [...out, k]), []);
+const textOf = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.filter((x) => x?.type === 'text').map((x) => x.text).join('\n') : '');
+
+/** WITHDRAWN keys from the session's EARLIER summaries; null when the transcript cannot be read in time. */
+export async function earlierMarks(file, current, deadline = Date.now() + 4500) {
+  if (!file) return null;
+  const now = String(current).trim();
+  // This compaction's own summary may already be in the transcript: it is the one holding a passage from the
+  // MIDDLE of it. Never the end - every stored summary ends in the same "If you need specific details…" trailer.
+  const mid = Math.floor(now.length / 2);
+  const own = now.length > 400 ? now.slice(mid, mid + 160) : now;
+  const keys = [];
+  try {
+    let n = 0;
+    for await (const l of readline.createInterface({ input: createReadStream(file, { highWaterMark: 1 << 20 }), crlfDelay: Infinity })) {
+      if ((++n & 1023) === 0 && Date.now() > deadline) return null;
+      if (!l.includes('"isCompactSummary":true')) continue;
+      let j;
+      try { j = JSON.parse(l); } catch { continue; }
+      if (j.isSidechain) continue;
+      const t = textOf(j.message?.content);
+      if (own && t.includes(own)) continue; // this compaction's own summary, if already written
+      for (const m of marks(t)) keys.push(keyOf(m));
+    }
+  } catch { return null; }
+  return distinct(keys);
+}
+
+export function withdrawnCheck(summary, prior) {
+  const mine = marks(summary).map(keyOf);
+  const dropped = prior ? prior.filter((k) => !mine.some((m) => sameClaim(k, m))) : null;
+  return {
+    withdrawnLines: mine.length,
+    priorWithdrawn: prior ? prior.length : null,
+    droppedWithdrawn: dropped ? dropped.length : null,
+    droppedSample: dropped?.length ? dropped[0].slice(0, 120) : undefined,
+  };
+}
+
 try {
   const raw = await read();
   let j = {};
   try { j = JSON.parse(raw || '{}'); } catch { /* a shape we do not know is still worth a line */ }
   const summary = typeof j.compact_summary === 'string' ? j.compact_summary : '';
   const parts = split(summary);
+  const withdrawn = withdrawnCheck(summary, await earlierMarks(j.transcript_path, summary));
   const cairo = new Date().toLocaleString('en-GB', { timeZone: 'Africa/Cairo', hour12: false });
   mkdirSync(path.dirname(LOG), { recursive: true });
   appendFileSync(
@@ -83,6 +141,7 @@ try {
       overCeiling: summary.length > 10000,
       summaryOverCeiling: parts.summaryChars > 10000,
       sawSummaryField: typeof j.compact_summary === 'string',
+      ...withdrawn,
     }) + '\n',
     'utf8',
   );

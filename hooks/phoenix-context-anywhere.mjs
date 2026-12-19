@@ -101,6 +101,8 @@ export function recentSessions({ exclude = '', now = Date.now() } = {}) {
     return rows;
   }
   for (const d of dirs) {
+    // A throwaway run in a temp folder (a headless probe, a scratchpad) is not his work: it took a line.
+    if (/AppData-Local-Temp/i.test(d.name)) continue;
     const dir = path.join(PROJECTS, d.name);
     let files = [];
     try {
@@ -162,18 +164,21 @@ export function rulesBlock() {
   ].join('\n');
 }
 
+// Shortened 2026-12-19 (owner: "Recent history"): the same 15 sessions and the same rule in ~40% fewer
+// characters. The id is its first 8 characters — enough to find the file with a glob — and the header is
+// two lines. Sent at every start and compaction (223 times in 50 sessions, ~2,700 chars each before).
+export const ID_CHARS = 8;
 export function historyBlock(sessions) {
   if (!sessions.length) return '';
   const lines = sessions.map((s) => {
     const when = cairo.format(new Date(s.mtime));
-    const last = s.prompt ? ` — last typed: "${s.prompt}"` : '';
-    return `- ${when} · ${folderLabel(s.key)} · ${s.title}${last}  [${s.id}]`;
+    const last = s.prompt ? ` — “${s.prompt}”` : '';
+    return `- ${when} · ${folderLabel(s.key)} · ${s.title}${last} [${s.id.slice(0, ID_CHARS)}]`;
   });
   return [
-    `RECENT HISTORY — the owner's latest ${sessions.length} sessions across every folder (Cairo time, newest first).`,
-    'When he refers to earlier work ("the audit", "what we did yesterday", "the plans"), find it here, then read',
-    `that session: Grep its transcript ${PROJECTS}\\<folder>\\<id>.jsonl, or use the session-management transcript`,
-    'search tool. Never tell him you have no memory of it before looking. Another session\'s next step is not yours.',
+    `RECENT HISTORY — his latest ${sessions.length} sessions, all folders (Cairo time, newest first; “…” = the last thing he typed).`,
+    `When he cites earlier work ("the audit", "yesterday"), find it here and read it — Grep ${PROJECTS}\\*\\<id>*.jsonl or use the`,
+    'session transcript search — before ever saying you have no memory of it. Another session\'s next step is not yours.',
     ...lines,
   ].join('\n');
 }

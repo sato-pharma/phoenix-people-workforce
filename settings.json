@@ -414,6 +414,20 @@
           }
         ]
       }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "C:/Users/satoh/.claude/hooks/precompact-instructions.mjs"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
     ]
   },
   "defaultShell": "powershell",

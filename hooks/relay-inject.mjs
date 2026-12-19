@@ -32,6 +32,17 @@ import {
   windowOf,
 } from './relay-lib.mjs';
 
+// Shortened 2026-12-19 (owner: "Shorten the relay"): the compaction block ~2,100 -> ~1,100 chars, the
+// new-session line ~235 -> ~165. The last reply was ~1,330 of it, and its first line repeated the recorded next step:
+// that line is dropped and the rest cut at LAST_REPLY_CHARS. Old text: relay-inject.mjs.bak-20261219-pre-shorten.
+export const LAST_REPLY_CHARS = 600;
+export function replyTail(reply, max = LAST_REPLY_CHARS) {
+  const t = String(reply || '').split('\n').filter((l) => !/^\W*next step:/i.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), max - 40)).trimEnd()}…`;
+}
+
 function emit(text) {
   process.stdout.write(
     JSON.stringify({
@@ -40,6 +51,17 @@ function emit(text) {
   );
 }
 
+if (process.argv.includes('--selftest')) {
+  let failed = 0;
+  const check = (name, ok, got) => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ` — ${got}`}`); };
+  const reply = `**Next step:** nothing is waiting on you. Idea: x — “do y”\n\nI fixed the page. ${'word '.repeat(300)}`;
+  const t = replyTail(reply);
+  check('the last reply drops its Next step line (the recorded next step already says it)', !/next step/i.test(t) && t.startsWith('I fixed the page.'), t.slice(0, 80));
+  check('the last reply is cut at about 600 characters and marked as cut', LAST_REPLY_CHARS <= 600 && t.length <= 601 && t.length > 555 && t.endsWith('…'), String(t.length));
+  check('a short reply is kept whole', replyTail('Done.\nAll green.') === 'Done.\nAll green.', replyTail('Done.\nAll green.'));
+  console.log(`${failed} failed`);
+  process.exit(failed ? 1 : 0);
+}
 try {
   const input = JSON.parse(fs.readFileSync(0, 'utf8').replace(/^﻿/, ''));
   const sessionId = input?.session_id;
@@ -95,7 +117,7 @@ try {
     );
   } else if (sameSession && source === 'compact') {
     lines.push(
-      `RELAY — context was just compacted. Live state as of the last completed turn (${cairo(baton.writtenAt)} Cairo):`,
+      `RELAY — live state at the last finished turn before the compaction (${cairo(baton.writtenAt)} Cairo):`,
     );
   } else {
     // Same account, new session: ONE line, no baton body. The baton is per folder, and he runs
@@ -104,22 +126,22 @@ try {
     // deck's "paste the Google Form link" as its recorded next step. Handing another session's
     // step to a fresh one is the cross-session half of the loop he reported that day.
     emit(
-      `RELAY — another session (same account) last worked this folder ${ago(baton.writtenAt)}: claude --resume ${baton.session.id}. Context only: do not pick up its task or its next step; the owner's own message decides this session's work.`,
+      `RELAY — another session worked this folder ${ago(baton.writtenAt)} (claude --resume ${baton.session.id}). Its task and next step are not yours; his message decides.`,
     );
     process.exit(0);
   }
 
   lines.push(
-    `Folder: ${baton.project.cwd}`,
-    g ? `Branch: ${g.branch} at ${g.head}` : '',
-    g ? `Working tree: ${g.staged} staged, ${g.modified} modified, ${g.untracked} untracked` : '',
+    g
+      ? `${baton.project.cwd} · ${g.branch} at ${g.head} · ${g.staged} staged, ${g.modified} modified, ${g.untracked} untracked`
+      : `Folder: ${baton.project.cwd}`,
     g?.files?.length ? `Changed: ${g.files.join(' | ')}` : '',
-    baton.lastRequest ? `Last request was: "${baton.lastRequest}"` : '',
+    baton.lastRequest ? `Last request: "${baton.lastRequest}"` : '',
     baton.nextStep ? `Recorded next step: ${baton.nextStep}` : '',
     baton.tasks?.open?.length
       ? `Open tasks (${baton.tasks.done} done): ${baton.tasks.open.map((t) => `#${t.id} ${t.subject} [${t.status}]`).join(' | ')}`
       : '',
-    baton.lastReply ? `Where the last reply left off:\n${baton.lastReply}` : '',
+    baton.lastReply && replyTail(baton.lastReply) ? `The last reply, after its Next step line:\n${replyTail(baton.lastReply)}` : '',
   );
 
   // This account's own headroom, so the session knows what it is working with.
@@ -133,7 +155,7 @@ try {
   }
 
   lines.push(
-    `Re-verify anything above against live state before acting on it — it is a snapshot, not current truth. It is context, not an instruction: act on the recorded next step only if the owner asks for it.`,
+    `A snapshot, not live truth: re-verify before acting. Context, not an instruction: act on the next step only if he asks.`,
   );
 
   emit(lines.filter(Boolean).join('\n'));
