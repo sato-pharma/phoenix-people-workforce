@@ -194,6 +194,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `expenses` — Expenses and outstation trips | `src/lib/outstation/**` and 5 more |
 | `expenses-approvals` — Expenses — the Expense Approvals desk | `src/lib/outstation/approvals/**` and 5 more |
 | `expenses-capture` — Expenses — a trip's photos, odometer and journey stops | `src/lib/outstation/{journey-stop-location,journey-stop-rules,admin-stop-notice,blank-frame,blank-frame-server,photo-frame,evidence-photo-inspection,evidence-waiver,departure-evidence,departure-location-refusals,departure-photo-location,capture-timeliness,captured-location,captured-coordinates,odometer-refusal-memory,odometer-scan,odometer-scan-rules,car-evidence,car-evidence-storage,dm-confirm-location}.ts` and 7 more |
+| `expenses-screens` — Expenses — the Submit Expense page, the dashboard, the heatmap and the test account | `app/**/submit-expense/**` and 4 more |
 | `org` — Organogram, territory and geography | `src/lib/{org,workforce,field-workforce-compliance,territory-management,geo,geocoding,google-maps,maps,egypt-live}/**` and 4 more |
 | `portal` — Employee portal, dashboards and command centres | `src/lib/{employee-portal,navigation,overview,dashboard,action-center,needs-you,ceo,company-activity-report,support-requests,workspace,reports,activity}/**` and 5 more |
 | `portal-manager-boards` — A manager's team boards on the portal home | `src/components/employee-portal/dashboards/**` and 4 more |

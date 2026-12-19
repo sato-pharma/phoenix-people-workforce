@@ -2215,6 +2215,24 @@ export const MODULES = [
     keywords: ["journey stop", "departure photo", "arrival photo", "odometer", "blank photo", "photo waiver"],
     tables: [],
   },
+  // 🔴 SPLIT AGAIN 2026-12-19: `.claude/rules/expenses.md` had grown back to 37,144 bytes against the 40,000
+  // `MODULE_FILE_MAX_BYTES` cap. A third family with its own files moves out: the Submit Expense page's step form,
+  // the portal dashboard's number format, the heatmap's hexagons and the test account's dry run. Every rule that
+  // decides an amount, a trip's standing, a hold or a decided claim stays in `expenses`, which KEEPS EVERY GLOB.
+  {
+    id: "expenses-screens",
+    title: "Expenses — the Submit Expense page, the dashboard, the heatmap and the test account",
+    scope: "How the Submit Expense page reads as one step form with My claims under it, the portal expense dashboard's en-US numbers and hydration, the heatmap's dots and hexagons, and a test account's claim that runs every check and saves nothing.",
+    globs: [
+      "app/**/submit-expense/**",
+      "src/lib/outstation/{submit-expense-steps,expense-hexagons}.ts",
+      "src/components/outstation/{expense-heatmap-layer,outstation-pending-actions,submit-expense-my-claims}.tsx",
+      "src/components/employee-portal/personal-expense-workload-dashboard*.tsx",
+      "tests/{outstation-submit-expense-steps,expense-dashboard-hydration,test-account-expense-dry-run,h3-hexagons}*",
+    ],
+    keywords: ["submit expense page", "expense step form", "expense heatmap", "hexagons", "expense dry run"],
+    tables: [],
+  },
   {
     id: "org",
     title: "Organogram, territory and geography",
