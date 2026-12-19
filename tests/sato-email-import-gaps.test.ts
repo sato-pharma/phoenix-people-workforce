@@ -25,6 +25,7 @@ import JSZip from "jszip";
 import { findCeoAssistViolations } from "@/lib/ceo-email/assist";
 import {
   documentHtmlText,
+  OFFICE_TEXT_STOP_CHARS,
   presentationText,
   workbookText,
 } from "@/lib/sato-email/office-text";
@@ -286,4 +287,72 @@ export async function runSatoEmailImportGapsTests() {
       `🔴 ${name} must hand the document's route to the guard, or a scanned page's link is refused again`,
     );
   }
+
+  // -- The reader runs in the bounded thread (owner, 19 December 2026: "Isolate the reader") -------
+
+  // 🔴 No library that reads the bytes is loaded by the web process. Every read above went through the
+  // thread; this pins that the reader cannot quietly import one back.
+  const readerSource = readFileSync(path.join(REPO_ROOT, "src/lib/sato-email/read-source-document.ts"), "utf8");
+  for (const library of ["pdf-parse", "mammoth", "word-extractor", "jszip"]) {
+    assert.equal(
+      new RegExp(`from "${library}"|require\\("${library}"\\)`).test(readerSource),
+      false,
+      `🔴 read-source-document.ts must not load ${library} in the web process — it runs in the bounded thread`,
+    );
+  }
+
+  // A reader that never answers is stopped at its deadline, and the sender is told the file is too
+  // much for this screen — the web process carries on.
+  const docx = await rateCardDocx();
+  await assert.rejects(
+    readSatoSourceDocument({
+      bytes: docx,
+      contentType: "",
+      fileName: "curve.docx",
+      isolation: { timeoutMs: 300, workerSource: "setInterval(() => {}, 1000);" },
+    }),
+    (error: unknown) =>
+      error instanceof SatoSourceDocumentError && error.code === "document_unreadable" && /too large or too complex/.test(error.message),
+    "🔴 a Word file that holds its reader is stopped at the deadline, never waited on",
+  );
+  // A thread that cannot start is the server's fault: try again, never "save it again".
+  const unavailable =
+    'require("node:worker_threads").parentPort.postMessage({ type: "unavailable", message: "no library" });';
+  await assert.rejects(
+    readSatoSourceDocument({ bytes: docx, contentType: "", fileName: "curve.docx", isolation: { workerSource: unavailable } }),
+    (error: unknown) => error instanceof SatoSourceDocumentError && /right now/.test(error.message),
+    "a reader that cannot start is never replaced by an unlimited read in the web process",
+  );
+  // A PDF that will not read still has a page to look at: the picture route, as before isolation.
+  const stalledPdf = await readSatoSourceDocument({
+    bytes: Buffer.from("%PDF-1.4\n%stalled"),
+    contentType: "application/pdf",
+    fileName: "policy.pdf",
+    isolation: { timeoutMs: 300, workerSource: "setInterval(() => {}, 1000);" },
+  });
+  assert.equal(stalledPdf.source.route, "picture", "a PDF whose reader is stopped goes to the model as the page itself");
+
+  // jszip is loaded in the thread as mammoth's OWN dependency, so it is on disk wherever mammoth is.
+  const isolationSource = readFileSync(path.join(REPO_ROOT, "src/lib/recruitment/cv-text-isolation.ts"), "utf8");
+  assert.equal(isolationSource.includes('require(require.resolve("jszip", { paths: [require.resolve("mammoth")] }))'), true);
+  const mammothPackage = JSON.parse(readFileSync(path.join(REPO_ROOT, "node_modules/mammoth/package.json"), "utf8")) as {
+    dependencies?: Record<string, string>;
+  };
+  assert.equal(Boolean(mammothPackage.dependencies?.jszip), true, "mammoth must keep jszip as its own dependency for the thread to load it");
+
+  // The shaping that does run here stops once it has written past what the assistant reads.
+  const long = targetWorkbookParts();
+  long.set(
+    "xl/worksheets/sheet1.xml",
+    `<worksheet><sheetData>${Array.from(
+      { length: 20_000 },
+      (_, index) => `<row r="${index + 1}"><c r="A${index + 1}" t="inlineStr"><is><t>Pharmacy number ${index + 1}</t></is></c></row>`,
+    ).join("")}</sheetData></worksheet>`,
+  );
+  const longText = workbookText(long);
+  assert.equal(
+    longText.length < OFFICE_TEXT_STOP_CHARS + 2_000,
+    true,
+    `🔴 a 20,000-row sheet stops near ${OFFICE_TEXT_STOP_CHARS} characters instead of being turned into text the assistant never reads (got ${longText.length})`,
+  );
 }

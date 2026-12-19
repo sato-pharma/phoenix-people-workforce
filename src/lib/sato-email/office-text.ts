@@ -82,7 +82,15 @@ function inlineText(html: string): string {
  * and folded into that cell as `a / b; c / d`, so the outer table still reads one row per line.
  */
 export function documentHtmlText(html: string): string {
-  let value = String(html ?? "").replace(/<img\b[^>]*>/gi, "");
+  let value = String(html ?? "");
+  if (value.length > MAX_DOCUMENT_HTML_CHARS) {
+    // Far past anything the assistant reads. Cut where a paragraph or a table ends, so no row is
+    // left half open; the sender is told the document was long by the length check downstream.
+    const head = value.slice(0, MAX_DOCUMENT_HTML_CHARS);
+    const end = Math.max(head.lastIndexOf("</p>"), head.lastIndexOf("</table>"));
+    value = end > 0 ? head.slice(0, head.indexOf(">", end) + 1) : head;
+  }
+  value = value.replace(/<img\b[^>]*>/gi, "");
 
   // Innermost tables first: a table with no <table> inside it is matched, turned into rows, and put
   // back as text, until none is left. An outer table then only ever sees text in its cells.
@@ -247,16 +255,12 @@ export function workbookSheetPaths(workbookXml: string, relsXml: string): Array<
   return sheets;
 }
 
-/** The part names `workbookText` reads — the reader unzips these and nothing else. */
-export function isWorkbookPart(name: string): boolean {
-  return (
-    name === "xl/workbook.xml" ||
-    name === "xl/_rels/workbook.xml.rels" ||
-    name === "xl/sharedStrings.xml" ||
-    name === "xl/styles.xml" ||
-    /^xl\/worksheets\/[^/]+\.xml$/.test(name)
-  );
-}
+/**
+ * The part names `workbookText` reads — the reader unzips these and nothing else. A pattern, not a
+ * function, because the unzipping happens in a bounded thread (`cv-text-isolation.ts`) that can only
+ * be handed data.
+ */
+export const WORKBOOK_PARTS = /^xl\/(?:workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|styles\.xml|worksheets\/[^/]+\.xml)$/;
 
 /**
  * An Excel workbook as words: each visible sheet under its name, each row with anything in it as
@@ -268,11 +272,13 @@ export function workbookText(parts: ReadonlyMap<string, string>): string {
   );
   const styles = readStyles(parts.get("xl/styles.xml") ?? "");
   const out: string[] = [];
+  let written = 0;
   for (const sheet of workbookSheetPaths(parts.get("xl/workbook.xml") ?? "", parts.get("xl/_rels/workbook.xml.rels") ?? "")) {
     const xml = parts.get(sheet.path);
     if (!xml) continue;
     const grid: string[][] = [];
     for (const row of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+      if (written > OFFICE_TEXT_STOP_CHARS) break;
       const cells: string[] = [];
       Array.from(row[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)).forEach((cell, index) => {
         const attrs = attributes(cell[1]);
@@ -292,7 +298,11 @@ export function workbookText(parts: ReadonlyMap<string, string>): string {
                   : formattedNumber(raw, styles[Number(attrs.s ?? 0)]);
         cells[columnIndex(attrs.r, index)] = value;
       });
-      if (cells.some((value) => value && value.trim())) grid.push(Array.from(cells, (value) => value ?? ""));
+      if (cells.some((value) => value && value.trim())) {
+        grid.push(Array.from(cells, (value) => value ?? ""));
+        // The line it becomes: "| a | b |" is each cell plus three characters, plus the row's end.
+        written += Array.from(cells, (value) => value ?? "").reduce((total, value) => total + value.length + 3, 2);
+      }
     }
     if (grid.length === 0) continue;
     const width = Math.max(...grid.map((row) => row.length));
@@ -303,6 +313,7 @@ export function workbookText(parts: ReadonlyMap<string, string>): string {
       if (line) out.push(line);
     }
     out.push("");
+    if (written > OFFICE_TEXT_STOP_CHARS) break;
   }
   return out.join("\n").trim();
 }
@@ -323,12 +334,19 @@ export function presentationSlidePaths(presentationXml: string, relsXml: string)
     .map((target) => (target.startsWith("/") ? target.slice(1) : `ppt/${target.replace(/^\.\//, "")}`));
 }
 
-/** The part names `presentationText` reads. */
-export function isPresentationPart(name: string): boolean {
-  return (
-    name === "ppt/presentation.xml" || name === "ppt/_rels/presentation.xml.rels" || /^ppt\/slides\/slide\d+\.xml$/.test(name)
-  );
-}
+/** The part names `presentationText` reads (see WORKBOOK_PARTS for why a pattern). */
+export const PRESENTATION_PARTS = /^ppt\/(?:presentation\.xml|_rels\/presentation\.xml\.rels|slides\/slide\d+\.xml)$/;
+
+/**
+ * How many characters these readers write before they stop. The assistant reads 24,000
+ * (`SATO_EMAIL_SOURCE_MAX_CHARS`); a little past that is enough for the cut to land on a whole line
+ * and for the sender to be told the file was long. Stopping here is what keeps a 60 MB sheet from
+ * holding the web process while rows nobody will read are turned into text.
+ */
+export const OFFICE_TEXT_STOP_CHARS = 30_000;
+
+/** The HTML `documentHtmlText` reads, cut at the last whole block before this many characters. */
+const MAX_DOCUMENT_HTML_CHARS = 2_000_000;
 
 /** One `<a:p>` paragraph's words; a soft line break (`<a:br/>`) is a space. */
 function slideParagraph(xml: string): string {
@@ -352,9 +370,10 @@ export function presentationText(parts: ReadonlyMap<string, string>): string {
       .sort((a, b) => Number(/(\d+)\.xml$/.exec(a)?.[1]) - Number(/(\d+)\.xml$/.exec(b)?.[1]));
   }
   const out: string[] = [];
+  let written = 0;
   paths.forEach((path, index) => {
     const xml = parts.get(path);
-    if (!xml) return;
+    if (!xml || written > OFFICE_TEXT_STOP_CHARS) return;
     const lines: string[] = [];
     // A table is matched whole where it starts, so the paragraphs inside its cells are never read
     // twice — once as cells, once as loose lines.
@@ -374,7 +393,10 @@ export function presentationText(parts: ReadonlyMap<string, string>): string {
         if (words) lines.push(words);
       }
     }
-    if (lines.length > 0) out.push(`Slide ${index + 1}`, ...lines, "");
+    if (lines.length > 0) {
+      out.push(`Slide ${index + 1}`, ...lines, "");
+      written += lines.reduce((total, line) => total + line.length + 1, 0);
+    }
   });
   return out.join("\n").trim();
 }
