@@ -23,4 +23,4 @@ session working on these files loads BOTH files — nothing that used to arrive 
 - 🔴 **THE FOCUS PANEL STARTS ITS SCHEMA PROBE, DIRECTORY, PROBATION ROSTER AND PROBATION PROGRESS READS TOGETHER, AND AWAITS THE PROGRESS ONLY AT THE WATCHLIST** (30 Nov 2026, "make the employee portal home open fast"; the panel was p50 6.3 s, max 32 s on production). None needs another's answer, yet they ran one after another, and the visit reads waited for the progress read. A "not ready" probe still answers null; every read started early carries a no-op catch so an early return leaves no unhandled rejection. Never put an `await` back between them. Pinned by `tests/portal-home-card-reads.test.ts`. Account: `docs/crm-double-visit-focus-read.md`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (0):** none filed under this module yet.
+**Memory notes (12):** `.claude/module-notes/crm-double-visit-focus.md` — open it before acting on anything this module's notes may cover.

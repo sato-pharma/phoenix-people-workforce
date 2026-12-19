@@ -20,4 +20,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔴 **CLOSING iREPORTS360 NEVER SETS A CUTOVER DATE — `vendor_sync_retired_at` STANDS ALONE SINCE `20261031150000`** (31 Oct 2026). Every team already moves on its own start date; the global `cutover_date` would also pick the month decision 18 never charges, switch the KPI rules and open vacation-day requests — the owner's money decision, never a side effect of closing the API. Never re-add `crm_cutover_retire_needs_date`, never make `parseCrmCutoverRow` drop an undated retirement, and never retire while `crm_visits_unified` still serves a recent `source = 'ireports360'` row (36 active people on 31 Oct: 9 with no Phoenix visit, 27 with days recorded only in iReports360). Order: `docs/crm-cutover-runbook.md`, "Closing iReports360 when every team started on its own date". Pinned by `tests/crm-cutover.test.ts`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (0):** none filed under this module yet.
+**Memory notes (9):** `.claude/module-notes/crm-sync.md` — open it before acting on anything this module's notes may cover.

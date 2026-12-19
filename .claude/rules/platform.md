@@ -87,4 +87,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 
 <!-- module-memory:rules:end -->
 
-**Memory notes (100):** `.claude/module-notes/platform.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (76):** `.claude/module-notes/platform.md` — open it before acting on anything this module's notes may cover.

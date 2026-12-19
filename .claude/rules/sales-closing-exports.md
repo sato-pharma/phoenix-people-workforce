@@ -54,4 +54,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔒 **THE MONTHLY CLOSING FILM SAYS ONLY WHAT WAS PUBLISHED — value only, no people, and a month is compared only while it still reads its published figure** (owner, 2026-12-16: "build the monthly closing film with HyperFrames"). `scripts/closing-film.ts --period=<yyyy-mm>` reads production, renders on the spare laptop and writes one MP4 per published line; it sends nothing. `buildClosingFilm` (`src/lib/sales/closing-film/film.ts`) owns every refusal: unpublished, moved since it was published, no target, regions or products that do not add up. Each line wears its own identity, never a fourth look. Pinned by `tests/closing-film.test.ts`; account `docs/closing-film.md`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (0):** none filed under this module yet.
+**Memory notes (7):** `.claude/module-notes/sales-closing-exports.md` — open it before acting on anything this module's notes may cover.
