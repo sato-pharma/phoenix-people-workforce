@@ -1,6 +1,6 @@
 // The hour's page timings, kept in process and handed to the page_timings table once the hour has ended.
 //
-// What is kept per (hour, page shape, kind, device class, metric): a count, the worst value, and up to
+// What is kept per (hour, page shape, kind, device class, metric, connection grade): a count, the worst value, and up to
 // MAX_SAMPLES_PER_KEY samples for the median and the 90th percentile. A sample past the cap is dropped
 // but still COUNTED and still raises the maximum, so a hot page cannot grow this between flushes. An
 // hour older than PAGE_TIMING_MAX_HOURS_HELD is dropped unwritten: a database that refuses the flush
@@ -14,6 +14,7 @@ import type {
   PageTimingDevice,
   PageTimingKind,
   PageTimingMetric,
+  PageTimingNetwork,
   PageTimingReport,
 } from "@/lib/observability/page-timing-intake";
 
@@ -32,6 +33,7 @@ export type PageTimingRow = {
   kind: PageTimingKind;
   max_ms: number;
   metric: PageTimingMetric;
+  network: PageTimingNetwork;
   p50_ms: number;
   p90_ms: number;
   path: string;
@@ -57,8 +59,8 @@ export function pageTimingHour(at: Date): string {
 
 const KEY_SEPARATOR = "\u0001";
 
-function keyOf(path: string, kind: PageTimingKind, device: PageTimingDevice, metric: PageTimingMetric): string {
-  return [path, kind, device, metric].join(KEY_SEPARATOR);
+function keyOf(path: string, kind: PageTimingKind, device: PageTimingDevice, metric: PageTimingMetric, network: PageTimingNetwork): string {
+  return [path, kind, device, metric, network].join(KEY_SEPARATOR);
 }
 
 function dropOldHours(hours: Store, at: Date): void {
@@ -79,7 +81,7 @@ export function recordPageTiming(report: PageTimingReport, at: Date = new Date()
   }
   for (const [metric, ms] of Object.entries(report.metrics) as [PageTimingMetric, number][]) {
     if (!Number.isFinite(ms) || ms < 0) continue;
-    const key = keyOf(report.path, report.kind, report.device, metric);
+    const key = keyOf(report.path, report.kind, report.device, metric, report.network);
     let bucket = buckets.get(key);
     if (!bucket) {
       bucket = { count: 0, max: 0, samples: [] };
@@ -109,7 +111,7 @@ export function pageTimingRowsBefore(at: Date = new Date()): PageTimingRow[] {
     // ISO texts of one format order chronologically.
     if (hour >= current) continue;
     for (const [key, bucket] of buckets) {
-      const [path, kind, device, metric] = key.split(KEY_SEPARATOR) as [string, PageTimingKind, PageTimingDevice, PageTimingMetric];
+      const [path, kind, device, metric, network] = key.split(KEY_SEPARATOR) as [string, PageTimingKind, PageTimingDevice, PageTimingMetric, PageTimingNetwork];
       const sorted = [...bucket.samples].sort((a, b) => a - b);
       rows.push({
         count: bucket.count,
@@ -118,6 +120,7 @@ export function pageTimingRowsBefore(at: Date = new Date()): PageTimingRow[] {
         kind,
         max_ms: Math.round(bucket.max),
         metric,
+        network,
         p50_ms: Math.round(percentile(sorted, 0.5)),
         p90_ms: Math.round(percentile(sorted, 0.9)),
         path,
