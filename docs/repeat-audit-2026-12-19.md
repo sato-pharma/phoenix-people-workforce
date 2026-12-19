@@ -27,6 +27,20 @@ a count from that table.
 | 4 | The long TypeScript runner line | 1,022 runs in 87 sessions, 190 piped through `grep -v ExperimentalWarning` | `node scripts/run-ts.mjs [--env] <file.ts>` holds the flags and the loader, silences node's two warnings and runs at the checkout root. `repeat-guard` R4 points to it once a session and never refuses. |
 | 5 | Calling the staging Supabase server | 107 of 107 calls refused since 13 Dec ("You do not have permission to perform this action") | `staging-mcp-guard` records a permission refusal and refuses staging calls for 6 hours after it, without the round trip. After 6 hours one call goes through as a probe, and a call that works lifts the gate. |
 
+## The next five
+
+The owner's word on 19 Dec 2026: "Fix the next five". Same transcripts, same period.
+
+| # | Repeat | Measured | Fix |
+| --- | --- | --- | --- |
+| 6 | Getting my bearings one git read at a time (`git status`, `git branch --show-current`, `git log -1`, `git worktree list`, `git rev-parse`) | 3,159 calls in 183 sessions | `node scripts/orient.mjs` prints the folder, branch, status, `origin/main`, the upstream and every worktree in one call (`--no-fetch` skips the fetch). `repeat-guard` R5 points to it once a session and never refuses. |
+| 7 | Waiting in the foreground (`sleep`, `Start-Sleep`, a `for`/`while` loop of them) | 681 waits; 281 inside loops, 153 of 30 s or more | `repeat-guard` R6 refuses a foreground wait of 30 s or more, a loop's total included, and names the background route. A background command passes. |
+| 8 | Hand-typing MSYS workarounds (`MSYS_NO_PATHCONV=1`, `//` prefixes) | 214 commands | `.claude/settings.json` `env` sets `MSYS2_ARG_CONV_EXCL=origin/;refs/;codex/;claude/`, so `git show origin/main:.mcp.json` and the other ref-with-a-slash shapes reach git unmangled. That one shape was the only mangling measured. |
+| 9 | Settling a merge by hand (`gh pr view <n> --json state,mergedAt,mergeCommit`) | 313 reads after a `gh pr merge` | `.claude/hooks/merge-settle.mjs`, after every `gh pr merge` call, succeeded or failed, reads the PR once and prints M1: merged or not, the time in Cairo and the merge commit. Any other command costs nothing. |
+| 10 | Running the verify chain by hand after a merge (`verify-shipped`, then `post-deploy-errors`, then `/api/healthz`) | 1,331 calls in 138 sessions | `node scripts/after-merge.mjs <pr>`, run in the background, runs `verify-shipped --wait` and, once shipped, `post-deploy-errors --wait`; one notification answers both. Exit 0 shipped and clean, 6 clean with main red, 1x not shipped (x is verify-shipped's code), 2x shipped but the error check is not clean (x is its code). |
+
+Stand-downs: `PHX_WAIT_OK=1 <command>` for R6. R5, merge-settle and the MSYS setting refuse nothing.
+
 ## Why staging is refused
 
 Read live on 19 Dec 2026: the token in `.mcp.json` (`SUPABASE_PROD_TOKEN`, used by both servers) sees one
@@ -53,6 +67,7 @@ server has no token and refuses as before, and the guard keeps those refusals ch
 - `PHX_POLL_OK=1 <command>`: R1 and R2, when the owner asks to look now.
 - `PHX_SHELL_READ_OK=1 <command>`: R3.
 - `-- live` anywhere in the query: `schema-answer`.
+- `PHX_WAIT_OK=1 <command>`: R6.
 - The staging gate has no stand-down. It lifts by itself after 6 hours, or at once when a call works.
 
 ## Not changed
