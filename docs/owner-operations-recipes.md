@@ -1262,10 +1262,12 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   17–19 Dec 2026 (no payment method). The greeter never greets an order older than 2 hours, so nothing resends on
   its own. Fix the cause first (Billing & payments in Meta Business Suite), and check that a NEW order's confirmation
   reads `delivered` in `whatsapp_inbox_messages` before you send anything.
-- **His decision, by multiple choice:** which days. On 19 Dec he picked "18–19 Dec only": a buyer from 2+ days ago
-  may already have the parcel, and a late cancel tap would reach Easy Orders. The older ones went to the agency as a
-  list of order numbers to call.
-- **How (19 Dec 2026, 77 sent, 0 refused at once):** a one-off `.ts` run with `scripts/run-ts.mjs` under
+- **His decision, by multiple choice:** which days. A buyer from 2+ days ago may already have the parcel, and a late
+  cancel tap would reach Easy Orders. On 19 Dec he first picked "18–19 Dec only" (77 sent), then, offered a list of
+  the 17 Dec orders for the agency, "Resend to them too" (24 sent; a 25th buyer was already greeted on a later
+  order). The 7 older one-off refusals (13–16 Dec) were left alone. A number Meta answers "Message Undeliverable"
+  on the resend goes to the agency as an order number to call (6 on 19 Dec).
+- **How (19 Dec 2026, 101 sent in two runs, 0 refused at once):** a one-off `.ts` run with `scripts/run-ts.mjs` under
   `railway run --service phoenix-people-workforce --environment production --` (only Railway holds
   `WHATSAPP_ACCESS_TOKEN`). It reads those `failed` chats joined to `satoslim_online_orders` for the chosen Cairo
   days, keeps those with no decision, no reply, an order not canceled and no later chat on the same number, and
@@ -1273,8 +1275,8 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   `failed`), sends `satoslimTemplateMessage(loadSatoslimSettings(), order)` through `sendWhatsAppPayload` (event
   `SATOSLIM_TEMPLATE_EVENT`), then saves `sent` with `template_sent_at`, exactly as `start.ts` does. The bot, the
   reminder and the Easy Orders writes then work as for any chat; `whatsapp/delivery.ts` marks a new refusal again.
-- **Check after:** the template's ticks in `whatsapp_inbox_messages` since the send (19 Dec: 41 delivered or read
-  within 2 minutes, 3 "Message Undeliverable", a number problem rather than payment).
+- **Check after:** the template's ticks in `whatsapp_inbox_messages` since the send (19 Dec: 41 of the first 77
+  delivered or read within 2 minutes; 6 of the 101 "Message Undeliverable", a number problem rather than payment).
 
 ## Employees
 
