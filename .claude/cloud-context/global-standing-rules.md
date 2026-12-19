@@ -120,18 +120,8 @@ confirm paths with `git worktree list` — another session can switch branches u
 
 ## Compact Instructions
 
-These REPLACE the default summary format (owner, 2026-10-09). The session is frozen while the model writes.
-
-- **Analysis block: five short lines at most. Summary: about 8,000 characters, never more than 10,000.**
-- **Only these four headings, one-line bullets:** *His words* — instructions, approvals and decisions word for
-  word with Cairo times. *Open items* — each with its real target (PR number, branch and worktree, full SHA, task
-  ID, uncommitted file). *Proven* — what is proven and the one number that proves it; 🔴 plus one line for EVERY claim
-  you gave him and later took back or revised, HOWEVER softly it was worded (a figure, date or cause that changed, advice
-  dropped, "turns out…", "طلع…"): `- WITHDRAWN — <the claim>; <what is true instead>`. Look for them on purpose; copy
-  every earlier one word for word; never drop one for space (2026-12-16). *Next step* — where the work stopped and the exact next action.
-- **Do not write** the default sections, code snippets, file contents, tool output, the exploration behind a
-  finished result, committed code (name the file and commit), or any rule already in this file, AGENTS.md/CLAUDE.md
-  or module memory.
+The summary format (four headings, WITHDRAWN lines) reaches every compaction from a PreCompact hook since 19 Dec 2026:
+edit `hooks/compact-instructions.txt`, never re-add it here.
 
 ## Never delete documents (owner, 2026-09-14)
 
