@@ -302,6 +302,21 @@ export const MODULES = [
     keywords: ["normalizer template", "distributor template", "epda bulk 2", "epda pharmacies 2", "one sheet", "EP-ALL"],
     tables: [],
   },
+  // 🔴 SPLIT 2026-12-19 — the owner: "Split sales-imports" (its notes file measured 27,003 bytes, the fullest left,
+  // against a 25k aim). Which customer a distributor's CODE names — the codes EPDA, EP-PHS and Ibn Sina reuse for
+  // two pharmacies, the `-2` code splits and what erases them, the IS / IS-S twin copies, Office vs MC — is its own
+  // family, so its fifteen notes moved VERBATIM; it has no rules yet. `sales-imports` KEEPS EVERY GLOB IT HAD.
+  {
+    id: "sales-distributor-codes",
+    title: "Source of Sales — distributor client codes, shared codes and code splits",
+    scope: "What a distributor's client or item code names: codes one distributor reuses for two pharmacies, the `-2` code splits and what erases them, a shared code's address, the IS / IS-S twin copies, EPDA's layouts and code changes, and which distributor a code like Office or MC is.",
+    globs: [
+      "src/lib/sales/{epda-owner-exception,import-epda-bonus-deduction}.ts",
+      "tests/epda-*",
+    ],
+    keywords: ["shared code", "shared codes", "code split", "client code", "item code", "ep-phs", "epda pharmacies", "ibn sina", "is-s", "marcyrl"],
+    tables: [],
+  },
   {
     id: "sales-attribution",
     title: "Attribution, achievement, targets and sales territory",
