@@ -239,6 +239,9 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `engineering-secrets` — Engineering — Actions secrets, their environments and encrypted database connections | `.github/workflows/**` and 10 more |
 | `git-worktrees` — Git, worktrees and the shared primary checkout | `scripts/{new-session,sync-worktree-env,repo-doctor}*` and 2 more |
 | `sessions` — Sessions — the Claude Code harness, this laptop and the memory system | `.claude/hooks/**` and 5 more |
+| `sessions-machine` — Sessions — the laptop, the spare laptop and Windows | `scripts/setup-spare-laptop-windows.ps1` and 1 more |
+| `sessions-dev-servers` — Sessions — dev servers, the browser pane and dev-auth | `scripts/dev-server*` and 1 more |
+| `sessions-claude-app` — Sessions — the Claude desktop app, accounts, effort and usage | `.claude/settings.json` and 0 more |
 <!-- module-memory:directory-table:end -->
 
 ## The notes file
@@ -252,8 +255,9 @@ tokens on every load, most of it one-line cues the change in hand never needed. 
 ends with one generated line, `**Memory notes (N):** .claude/module-notes/<id>.md — open it before
 acting on anything this module's notes may cover.`, and the notes file holds the same
 `module-memory:notes` block as before, with no `paths:` (so it never auto-loads). `build.mjs --check`
-refuses a missing, stale or over-cap notes file (`NOTES_FILE_MAX_BYTES`, 72,000 — so the whole list
-still opens in one Read), one left for a module with no notes, and one carrying `paths:`;
+refuses a missing, stale or over-cap notes file (`NOTES_FILE_MAX_BYTES`, 40,000 since 2026-12-19 and 72,000 before — the
+owner's "Cap module notes files at 40k too"; an over-cap list moves notes to a child module in
+`assignments.json`, never trims one), one left for a module with no notes, and one carrying `paths:`;
 `tests/module-memory.test.ts` refuses the notes markers back in a rules file. Reachability
 (`scripts/memory-index-reachability.mjs`) reads both folders at both refs. Nothing was removed: every
 note line moved byte for byte, and every Rules block is unchanged.
@@ -402,10 +406,12 @@ and never ask him to free space in `MEMORY.md`.
   4,500 characters": it had read the pointer's number and the file's label. **The remedy is always to
   SPLIT the module, never to trim a rule** — `phoenix-crm` → `phoenix-crm` + `phoenix-crm-approvals`
   took the two pointers to 2,713 and 1,930, about forty rules of headroom each.
-- 🔴 **TWO MORE SIZE LIMITS APPLY, AND THE SMALL ONE BITES FIRST.** `MODULE_FILE_MAX_BYTES` (40,000 since
+- 🔴 **THREE MORE SIZE LIMITS APPLY, AND THE SMALL ONE BITES FIRST.** `MODULE_FILE_MAX_BYTES` (40,000 since
   2026-12-19, 72,000 before — the owner's "Cap module files at 40k", so no rules file ever reaches
   Claude Code's warning about one memory file over about 40,000 characters; the 72,000 figures quoted
-  above and in `modules.mjs` are the cap of their own day) caps the whole file; `tests/agents-long-hooks-cite-docs.test.ts` caps each **rule bullet** at
+  above and in `modules.mjs` are the cap of their own day) caps the whole file, and `NOTES_FILE_MAX_BYTES` (also 40,000 since the same
+  day, the owner's "Cap module notes files at 40k too") caps its notes file — when one fills, move notes
+  to a child module in `assignments.json` and rebuild; `tests/agents-long-hooks-cite-docs.test.ts` caps each **rule bullet** at
   `LONG_HOOK_BYTES` (1,200) unless that bullet names a `docs/<file>.md`. It measures every line
   starting `- ` inside the `rules:begin`/`rules:end` block, so a module file can sit at a third of its
   own cap while one bullet turns the required `validate` job red — which is how it was found, on

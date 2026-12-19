@@ -26,4 +26,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔴 **THE TREE-REUSE SHADOW MEASURES, IT NEVER SKIPS — turning it into a skip is the owner's separate decision, never automatic and never on a date** (owner, 2026-10-26). `scripts/ci-tree-reuse.mjs` classifies each push to `main` in five classes; only `ELIGIBLE_FOR_REUSE` says the PR run covered the tree, and only when every required job AND every work step of `static`/`unit` succeeded (a green job with a skipped step is `SAFETY_CHECK_FAILED`). No `if:` may read `steps.reuse`, the script reads only a `GITHUB_*` allow-list and always exits 0 — `tests/ci-tree-reuse-dryrun.test.ts` pins all three. Count the 14-day window with a bare `--report` (every push run past the 1,000-result search cap, or `INCOMPLETE_RETRIEVAL` with the missing ranges named — never a fixed count), backtest with `--replay 50`. Account: `docs/ci-self-hosted-runner.md`, "Tree reuse".
 <!-- module-memory:rules:end -->
 
-**Memory notes (0):** none filed under this module yet.
+**Memory notes (8):** `.claude/module-notes/engineering-ci-machine.md` — open it before acting on anything this module's notes may cover.
