@@ -44,13 +44,16 @@ function time(value: string | null | undefined): number {
   return Number.isFinite(at) ? at : Number.NaN;
 }
 
+/** Meta's "Message Undeliverable": the buyer's number cannot take WhatsApp (easy-orders-plan.ts notes it for the agency). */
+export const SATOSLIM_UNDELIVERABLE_REASON = "Meta could not deliver it to this number";
+
 /** Meta's reason in a few plain words: its links and "Visit … to resolve this issue" are dropped. Pure. */
 export function undeliveredReason(detail: string | null | undefined): string {
   const text = (detail ?? "").replace(/\s+/g, " ").trim();
   if (/no payment method/i.test(text)) return "the WhatsApp Business account has no payment method, so Meta refuses every confirmation";
   // Meta's wording once a card is on the account but not yet usable (19 Dec 2026, 19:22 Cairo, minutes after it was added).
   if (/payment method/i.test(text)) return "Meta could not charge the WhatsApp Business account's payment method";
-  if (/undeliverable/i.test(text)) return "Meta could not deliver it to this number";
+  if (/undeliverable/i.test(text)) return SATOSLIM_UNDELIVERABLE_REASON;
   const plain = text
     .replace(/\bVisit\b[\s\S]*?\bto resolve this issue\.?/gi, "")
     .replace(/https?:\/\/\S+/gi, "")

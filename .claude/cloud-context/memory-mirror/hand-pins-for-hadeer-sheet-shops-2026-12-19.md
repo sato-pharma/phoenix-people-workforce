@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 2dd6fdf0-56a4-4782-b683-0335d0b0c6af
-  modified: 2026-12-19T19:06:52.760Z
+  modified: 2026-12-19T19:09:45.480Z
 ---
 
 The owner pasted nine pharmacies of Hadeer Abdelnaser (seat SEAT-PED-REP-GZ7, Pedia) and wrote "find the location of the pharmacies I sent to u and pin them so they appear in recommendations" (19 Dec 2026). Each was searched on Google Maps (his Chrome, own tab), the Maps feature id turned into the ChIJ place id (same conversion as [[landmark-pins-for-sheet-shops-esraa-2026-12-18]]), and written `located` in production `distributor_shop_locations`. Their `distributor_shop_candidates` were settled.
@@ -28,7 +28,7 @@ The owner pasted nine pharmacies of Hadeer Abdelnaser (seat SEAT-PED-REP-GZ7, Pe
 
 **Third and fourth batches, same evening (owner: "Find them" = pharmacies for the 21 doctors still without an offer).** Each pin is a sheet shop whose name matches Google's own name for a place within 1.5 km of a no-offer doctor; a weak name match was left out (مى متولى ↔ "Doctor M", هبة اللة ↔ "Dr. Heba Beverly", Zayed ساره حسين ↔ "د ساره", the two خطاب codes, the داليا جودة codes).
 - Zayed (12 rows, all B206-3): IS 464149 يعقوب · PS 1511467 ابو علي · PS 1562876 + IS 427526 احمد فؤاد فوزى (Al Fouad, Beverly mall) · PS 1531913 احمد حسن · PS 1575625 جرمين فايق · IS 444576 يوسف النحاس · PS 1511609 + IS 421996 اسامة محمود (الربوة) · PS 1560441 رحاب الدهشان · PS 1555312 سامح (Galleria 40) · PS 1561417 محمد جابر.
-- Hadayek El Ahram (12 rows): her eight Hadayek El Ahram clinics are filed in brick B206-2 (Abu Rawash), whose centre is 8 km north, and the shops sit in B54-40, B195-7 and B206-1, so the brick-based search never placed them. Pinned from a Maps search around the clinics: IS 429023 (Al Fouad, Army St) · PS 1534082 شريف مفتاح · PS 1555997 + IS 20106 امجد مجد الدين · PS 1569892 + IS 431343 سراج الدين · PS 1539324 اسامة رمضان · PS 1518261 حازم نعيم · PS 1544600 جورج شاكر · PS 1561755 داليا احمد (Gardenia branch) · PS 1559871 الشناوى · IS 420031 نورهان.
+- Hadayek El Ahram (12 rows): her eight Hadayek El Ahram clinics are filed in brick B206-2 (Abu Rawash), whose centre is 8 km north, and the shops sit in B54-40, B195-7 and B206-1, so the brick-based search never placed them. 🔴 **Corrected 19 Dec (session bcdb09bb):** live, only THREE of her clinics are in B206-2 — احمد محمد فتوح, باسم فايق مرجان, هيام محمد خيري, in Al Fardoos city (29.951, 31.050), not eight. The nearest brick centre is B54-40 حدايق الاهرام (5.3 km), but it is **Pedia Giza 4's (GZ4)**; her own nearest is B206-2 at 11.2 km (B206-1 11.7, B206-3 11.8). That is exactly `fileBrickForPoint`'s own-area rule (owner, 29 Oct). Asked whether to re-file, the owner chose **"Keep Abu Rawash"** — never move them to B54-40 or by hand to B206-1. Pinned from a Maps search around the clinics: IS 429023 (Al Fouad, Army St) · PS 1534082 شريف مفتاح · PS 1555997 + IS 20106 امجد مجد الدين · PS 1569892 + IS 431343 سراج الدين · PS 1539324 اسامة رمضان · PS 1518261 حازم نعيم · PS 1544600 جورج شاكر · PS 1561755 داليا احمد (Gardenia branch) · PS 1559871 الشناوى · IS 420031 نورهان.
 - Hadayek October (3 rows, B206-1): PS 1550926 ايمان السيد (Utopia mall) · IS 449225 حنا بشرى · PS 1574823 يحيى احمد يحيى.
 **Proof:** the re-run went 86 → 95 (Zayed) → **104 of 107**. Left: the three Beverly Hills doctors (الندي, نظيرة, هيثم غيطة), who each already have one linked pharmacy; no PS/IS sheet shop stands within 1.5 km of them.
 
