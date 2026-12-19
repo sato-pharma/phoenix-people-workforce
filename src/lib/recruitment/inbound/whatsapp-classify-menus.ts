@@ -28,7 +28,13 @@
 // This module is PURE — no I/O — so the menus can be asserted in a test without a database.
 
 import { candidateRegionCodes, candidateRegionLabels, type CandidateRegionCode } from "@/lib/recruitment/candidate-region";
-import { candidateRoleFamilies, candidateRoleFamilyLabels, type CandidateRoleFamily } from "@/lib/recruitment/candidate-role-family";
+import {
+  candidateRoleFamilies,
+  candidateRoleFamily,
+  candidateRoleFamilyLabels,
+  normalizeJobTitle,
+  type CandidateRoleFamily,
+} from "@/lib/recruitment/candidate-role-family";
 import { resolveAutoReply, type AutoReplyOverrides } from "@/lib/recruitment/inbound/whatsapp-auto-replies";
 import { areaPlaceHint, regionPlaceHint } from "@/lib/recruitment/inbound/whatsapp-classify-place-hints";
 
@@ -523,6 +529,55 @@ export function isOfferedRegion(value: string): value is CandidateRegionCode {
 /** True for a role family we offered. Same guard, for question 1. */
 export function isOfferedRoleFamily(value: string): value is CandidateRoleFamily {
   return (candidateRoleFamilies as readonly string[]).includes(value);
+}
+
+/** Longest typed reply that can still be read as an answer to the role list rather than a note. */
+export const TYPED_ROLE_ANSWER_MAX_CHARS = 60;
+/** Same ceiling in words: "Senior Personnel Specialist in Cairo" passes, a cover letter does not. */
+export const TYPED_ROLE_ANSWER_MAX_WORDS = 8;
+
+/**
+ * The role a TYPED reply to the role list names, or null when it is not plainly one of the rows the
+ * applicant was shown.
+ *
+ * WHY THIS EXISTS. Production, 19 Dec 2026: of 38 conversations parked on the role list in 30 days,
+ * seven applicants had typed their job instead of tapping it ("District Manager Giza", "Senior
+ * Personnel Specialist", "Personnel specialist" twice in three minutes) and the bot answered none of
+ * them — the list step only understood a tap, so the conversation stopped dead.
+ *
+ * NARROW ON PURPOSE, because a message read as an answer is a message that is no longer kept as CV
+ * context: only a SHORT reply (a cover note or a paragraph is never an answer), matched first to a
+ * row's own title as sent and then through the same title rule the pool uses, and only to a family
+ * that is actually ON the list (never "Other", which needs its own typed follow-up). Anything else
+ * returns null and the message is handled exactly as before.
+ */
+export function typedRoleAnswerFamily(
+  text: string | null | undefined,
+  offeredRows: readonly ClassifyRow[],
+): CandidateRoleFamily | null {
+  const raw = String(text ?? "").trim();
+  if (!raw || raw.length > TYPED_ROLE_ANSWER_MAX_CHARS) return null;
+  const folded = normalizeJobTitle(raw);
+  if (!folded || folded.split(" ").length > TYPED_ROLE_ANSWER_MAX_WORDS) return null;
+
+  const offered = new Map<string, ClassifyRow>();
+  for (const row of offeredRows) {
+    const parsed = parseClassifyRowId(row.id);
+    if (!parsed || parsed.step !== "job_title" || parsed.value === OTHER_ROW_VALUE) continue;
+    if (!isOfferedRoleFamily(parsed.value)) continue;
+    offered.set(parsed.value, row);
+  }
+  if (offered.size === 0) return null;
+
+  // The row exactly as the applicant read it (the owner may have reworded it), or the family's own
+  // full label — "Medical Representative" when the row was shortened to "Medical Rep".
+  for (const [family, row] of offered) {
+    const labels = [row.title, row.description ?? "", candidateRoleFamilyLabels[family as CandidateRoleFamily]];
+    if (labels.some((label) => label && normalizeJobTitle(label) === folded)) return family as CandidateRoleFamily;
+  }
+
+  const byRule = candidateRoleFamily(raw);
+  return byRule !== "other" && offered.has(byRule) ? byRule : null;
 }
 
 // `askAreaForRole` USED TO LIVE HERE, and it is gone rather than moved: the owner's cascade rule of
