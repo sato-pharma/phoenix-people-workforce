@@ -25,6 +25,7 @@
  */
 
 import { buildTemplateMessage, type InboxTemplate } from "@/lib/whatsapp-inbox/graph";
+import { SATOSLIM_UNDELIVERED_PREFIX } from "./delivery-shape";
 
 // ── Limits (Meta's own, so a message is refused here with a sentence rather than by Meta with a code) ──
 
@@ -1257,6 +1258,8 @@ export function whatsAppStateLabel(row: SatoslimWhatsAppStateRow | null | undefi
   if (row.buyer_decision === "change") return "Change requested";
   if (row.status === "skipped" || row.status === "failed" || row.status === "claimed") {
     const reason = clean(row.failure);
+    // Meta accepted the send and refused it seconds later (whatsapp/delivery.ts): the buyer never saw it.
+    if (row.status === "failed" && reason?.startsWith(SATOSLIM_UNDELIVERED_PREFIX)) return reason;
     return reason ? `Not sent: ${reason}` : "Not sent";
   }
   return row.last_inbound_at ? "Replied, no decision" : "No reply";

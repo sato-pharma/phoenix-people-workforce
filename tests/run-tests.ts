@@ -2927,6 +2927,7 @@ import { runSatoslimOrdersTests } from "./satoslim-orders.test.ts";
 import { runSatoslimDailyEmailTests } from "./satoslim-daily-email.test.ts";
 import { runSatoslimSmartBotTests } from "./satoslim-smart-bot.test.ts";
 import { runSatoslimWhatsAppChatsTests } from "./satoslim-whatsapp-chats.test.ts";
+import { runSatoslimUndeliveredTests } from "./satoslim-undelivered.test.ts";
 import { runSatoslimWhatsAppTests } from "./satoslim-whatsapp.test.ts";
 import { runSalesNotificationExclusionsTests } from "./sales-notification-exclusions.test.ts";
 import { runVacationAdminOverrideTests } from "./vacation-admin-override.test.ts";
@@ -11513,6 +11514,11 @@ await runTest(
 await runTest(
   "the Satoslim WhatsApp chats page shows one order's window of the chat (never a job message to the same number), rebuilds the first message, shows a tap as its words and a voice note as what the bot heard, reads its filters back from its address, and is let in only for the Super Admin and Ahmed Amin, with no reply box and no phone number",
   runSatoslimWhatsAppChatsTests,
+);
+
+await runTest(
+  "a Satoslim confirmation Meta accepted and then refused marks its own chat Not delivered (only one still waiting for the buyer, never one who answered), the export and the chats page say so apart from Not sent, and three refusals since the last alert tell the Super Admin by Telegram in production only, at most every six hours, with Meta's reason in plain words and no link",
+  runSatoslimUndeliveredTests,
 );
 
 await runTest(

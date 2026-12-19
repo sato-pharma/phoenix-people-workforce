@@ -5,6 +5,7 @@ import { withDeadMansSwitch } from "@/lib/observability/dead-mans-switch";
 import { logError } from "@/lib/observability/log";
 import { runSatoslimOrdersSync } from "@/lib/satoslim-orders/sync";
 import { SYNC_READS_PER_RUN } from "@/lib/satoslim-orders/sync-plan";
+import { flagUndeliveredSatoslimConfirmations } from "@/lib/satoslim-orders/whatsapp/delivery";
 import { writeSatoslimChatsToEasyOrders } from "@/lib/satoslim-orders/whatsapp/easy-orders-writes";
 import { remindSilentSatoslimBuyers } from "@/lib/satoslim-orders/whatsapp/reminder";
 import { startSatoslimConfirmations } from "@/lib/satoslim-orders/whatsapp/start";
@@ -61,7 +62,11 @@ export async function GET(request: Request) {
       logError("Satoslim WhatsApp reminders failed", { labels: { event: "satoslim_whatsapp_reminder_failed" }, error });
       return null;
     });
-    return NextResponse.json({ success: true, ...summary, easyOrders, freshOrders: freshOrders.length, reminders, whatsapp });
+    // 🔴 A confirmation Meta accepted and then refused (no payment method, a number off WhatsApp) is marked "Not
+    // delivered" and the Super Admin is told by Telegram (whatsapp/delivery.ts). Until 19 Dec 2026 those chats read
+    // "sent" and "No reply" for three days while 96 buyers got nothing. Never throws.
+    const undelivered = await flagUndeliveredSatoslimConfirmations();
+    return NextResponse.json({ success: true, ...summary, easyOrders, freshOrders: freshOrders.length, reminders, undelivered, whatsapp });
   } catch (error) {
     logError("Satoslim orders sync failed", { labels: { event: "cron_failed", job: "satoslim-orders-sync" }, error });
     return NextResponse.json({ success: false, error: clientSafeErrorMessage(error, "Satoslim orders sync failed.") }, { status: 500 });
