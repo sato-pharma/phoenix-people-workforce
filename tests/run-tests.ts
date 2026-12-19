@@ -3004,6 +3004,7 @@ import { runSecretScanPushGuardTests } from "./secret-scan-push-guard.test.ts";
 import { runPythonReplGuardTests } from "./python-repl-guard.test.ts";
 import { runBashGrepGuardTests } from "./bash-grep-guard.test.ts";
 import { runBatchNudgeTests } from "./batch-nudge.test.ts";
+import { runRepeatGuardsTests } from "./repeat-guards.test.ts";
 import { runHookDispatchTests } from "./hook-dispatch.test.ts";
 import { runSlowAuditTests } from "./slow-audit.test.ts";
 import { runVacationReturnedStatusTests } from "./vacation-returned-status.test.ts";
@@ -12084,6 +12085,11 @@ await runTest(
 await runTest(
   "batch-nudge reminds a session ONCE per step to batch after three single read-only look-around steps in a row (Read, Grep, Glob, a read-only grep|head, git status&&log, Get-Content|Select-Object) — 8 Oct 2026: 14 such steps per build task, only 10% of steps batched — and stays silent for two steps, a batched step, an Edit, an owner prompt or a non-look-around command in between, a redirect, sed -i, a background call, a heredoc, a non-look-around call about to run, a step batching right now, a second call of the same step, the stand-down and a missing or broken transcript; the streak restarts after a reminder and a session gets at most six",
   runBatchNudgeTests,
+);
+
+await runTest(
+  "the repeat audit's five fixes (19 Dec 2026, 224 transcripts): repeat-guard refuses a re-read of a running background task's output, the same PR's checks again within two minutes or a foreground watch, and a shell read of one source file (naming the Read range), and points once a session at scripts/run-ts.mjs; schema-answer answers a plain information_schema column lookup from supabase/schema/production.sql and lets a pattern, a join, a live read or an unknown table through; staging-mcp-guard gates the staging server for six hours after a permission refusal and lifts on a probe that works; scripts/columns.mjs and scripts/run-ts.mjs say what the refusals promise",
+  runRepeatGuardsTests,
 );
 
 await runTest(
