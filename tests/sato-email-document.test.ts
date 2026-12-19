@@ -78,11 +78,13 @@ export function runSatoEmailDocumentTests() {
     "a CSV routinely arrives labelled as Excel — it is still text, and reading it as one is right",
   );
   assert.equal(detectSatoSourceKind("image/jpeg", "policy-page-1.jpg"), "picture");
+  // Owner, 19 December 2026 ("solve those 3 gaps"): a workbook and a deck are read now, each sheet's
+  // rows and each slide's lines, tables as tables — the reader is tested in sato-email-import-gaps.
   assert.equal(
     detectSatoSourceKind("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "targets.xlsx"),
-    "unsupported",
-    "a workbook is not a document to announce — refusing it is better than mailing a cell dump",
+    "sheet",
   );
+  assert.equal(detectSatoSourceKind("", "deck.pptx"), "slides");
 
   // 🔴 The picker must never offer something the server would refuse. A sender whose first press
   // ends in "that file cannot be read" has been told the feature does not work.
@@ -92,7 +94,16 @@ export function runSatoEmailDocumentTests() {
       ? detectSatoSourceKind("", `example${offered}`)
       : detectSatoSourceKind(offered, "example");
     assert.notEqual(kind, "unsupported", `the file picker offers ${offered}, which the reader cannot read`);
+    // An iPhone photo is the one type the SERVER does not read: the composer turns it into a JPEG
+    // first. Offering it is only honest while that conversion is wired in (asserted below).
+    if (kind === "heic") continue;
   }
+  const composerSource = readFileSync(path.join(REPO_ROOT, "src/components/admin/sato-email-composer.tsx"), "utf8");
+  assert.equal(
+    /await looksLikeHeicPhoto\(chosen\)[\s\S]{0,200}heicPhotoAsJpeg\(chosen\)/.test(composerSource),
+    true,
+    "🔴 the picker offers .heic, so the composer must turn an iPhone photo into a JPEG before it is sent",
+  );
 
   // -- 2. What the words look like once the page furniture is gone -----------------------------
 
