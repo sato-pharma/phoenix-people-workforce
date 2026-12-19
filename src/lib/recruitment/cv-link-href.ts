@@ -33,7 +33,7 @@ export function safeCvLinkHref(raw: unknown): string | null {
 export type CvTextLink = { start: number; end: number; href: string };
 
 const TEXT_LINK_PATTERN =
-  /(?<email>[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})|(?<web>(?:https?:\/\/|www\.)[^\s<>"'()]+|(?:[a-z]{2,3}\.)?linkedin\.com\/[^\s<>"'()]+)/gi;
+  /([A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})|((?:https?:\/\/|www\.)[^\s<>"'()]+|(?:[a-z]{2,3}\.)?linkedin\.com\/[^\s<>"'()]+)/gi;
 const TRAILING_PUNCTUATION = /[.,;:!?|\]}>]+$/;
 
 export function findCvTextLinks(text: string): CvTextLink[] {
@@ -42,7 +42,7 @@ export function findCvTextLinks(text: string): CvTextLink[] {
     const start = match.index ?? 0;
     const shown = match[0].replace(TRAILING_PUNCTUATION, "");
     if (!shown) continue;
-    const isEmail = Boolean(match.groups?.email);
+    const isEmail = Boolean(match[1]);
     const raw = isEmail ? `mailto:${shown}` : /^https?:\/\//i.test(shown) ? shown : `https://${shown}`;
     const href = safeCvLinkHref(raw);
     if (href) found.push({ start, end: start + shown.length, href });
