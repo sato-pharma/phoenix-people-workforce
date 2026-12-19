@@ -103,10 +103,16 @@ export function foregroundWait(command, powershell = false) {
   return total >= WAIT_LIMIT_SECONDS ? { seconds: total, loop } : null;
 }
 
-/** M1: the PR a `gh pr merge` command merges — `{ pr, repo }` — or null. */
+/**
+ * M1: the PR a `gh pr merge` command merges — `{ pr, repo }` — or null.
+ *
+ * 🔴 The FIRST number that stands as a word of its own. The flags before it are skipped lazily (`??`), and
+ * the number must end at a space or the end of the command: on 19 Dec 2026 a greedy skip read
+ * `gh pr merge 1350 … 2>&1 | tail -3` as PR 2, and M1 told the session the merge had NOT landed.
+ */
 export function mergeTarget(command) {
   const code = codeOnly(command);
-  const m = code.match(/(?:^|[;&|\n]\s*)(?:[A-Z_]+=\S*\s+)*gh\s+pr\s+merge\s+(?:[^;&|\n]*?\s)?#?(\d+)\b([^;&|\n]*)/);
+  const m = code.match(/(?:^|[;&|\n]\s*)(?:[A-Z_]+=\S*\s+)*gh\s+pr\s+merge\s+(?:[^;&|\n]*?\s)??#?(\d+)(?=\s|$)([^;&|\n]*)/);
   if (!m) return null;
   const whole = m[0];
   const repo = whole.match(/(?:--repo|-R)[\s=]+([\w.-]+\/[\w.-]+)/);
