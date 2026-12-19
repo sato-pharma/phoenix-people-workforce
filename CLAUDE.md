@@ -6,10 +6,7 @@ commands, the two rules for every change and the protected-file gate. Full wordi
 
 @AGENTS.md
 
-## 🛑 The mobile app is FROZEN — the web app is the whole scope
-
-Owner rule, 2026-09-29: **do not work in the mobile app, touch it, plan it, mention it or ask him about it** until he
-lifts this in his own words. Full rule: [AGENTS.md §4](AGENTS.md), first bullet.
+🛑 **The mobile app is FROZEN** — the web app is the whole scope; the rule is [AGENTS.md §4](AGENTS.md), first bullet.
 
 ## Cloud sessions — read your Phoenix memory first
 
