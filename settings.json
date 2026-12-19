@@ -153,7 +153,7 @@
     "schedule": "name-only",
     "dataviz": "name-only",
     "init": "name-only",
-    "navy-identity": "name-only",
+    "navy-identity": "off",
     "email-signature": "name-only",
     "pharos-email-identity": "name-only",
     "direct-order-receipt-books": "name-only"

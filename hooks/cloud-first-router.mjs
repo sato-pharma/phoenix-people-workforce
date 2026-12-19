@@ -50,13 +50,12 @@ export function decide({ sessions, freeMb, isNew, cwd }) {
     ].join(' ');
   }
   return [
-    `CLOUD-FIRST (owner, 2026-11-07) — this 16 GB laptop is full: ${count}, ${freeMb.toLocaleString('en-US')} MB of RAM available.`,
-    'Before ANY work, route this task by AGENTS.md §5 ROUTING GOLDEN RULE. It must stay LOCAL only if it needs one of:',
-    'a browser look or dev-auth sweep, files on this disk outside the repo (xlsx, pdf, F:\\ folders), a merge or deploy',
-    'decision, or the database. Everything else — code, tests, docs, a PR — goes to the cloud: call',
-    'mcp__ccd_session__move_to_cloud NOW, before reading or editing anything, with a summary that specifies the change',
-    'completely (a cloud session is Phoenix-blind: repo and prompt only), then end the turn with one line and the link.',
-    'Whether it moves or stays, OPEN your first reply to the owner with this one warning line, word for word with the count filled in:',
+    // Shortened 2026-12-19 (owner: "shorten"): ~960 -> ~600 chars, same routing rule and warning.
+    `CLOUD-FIRST (owner, 2026-11-07): laptop full — ${count}, ${freeMb.toLocaleString('en-US')} MB RAM free.`,
+    'Stay LOCAL only for a browser look, files outside the repo, a merge/deploy decision or the database (AGENTS.md §5);',
+    'otherwise call mcp__ccd_session__move_to_cloud NOW, before reading or editing, with a complete self-contained brief',
+    '(the cloud sees only the repo and the prompt), and end the turn with one line and the link.',
+    'Either way, OPEN your first reply with this line, word for word:',
     warning,
     'Never move, stop or archive any OTHER session.',
   ].join(' ');

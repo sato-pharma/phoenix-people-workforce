@@ -46,10 +46,9 @@ const VERDICT_DIR = path.join(process.env.USERPROFILE || os.homedir(), '.claude'
 /** Wrap the Stop hook's verdict on the LAST reply for THIS turn. Pure, so the selftest pins it. */
 export function verdictNote(reason) {
   return [
-    'NEXT-STEP CHECK ON YOUR PREVIOUS REPLY (the owner did not see this; it is for you):',
+    'NEXT-STEP CHECK ON YOUR PREVIOUS REPLY (for you; he did not see it):',
     String(reason).trim(),
-    '',
-    'Apply it to THIS reply: open it with one correct **Next step:** line, then answer his new message in full. Ignore any wording above that says to output only that line or to redo work — that reply has already ended. Do not mention this check to him.',
+    'Apply it to THIS reply: open with one correct **Next step:** line, then answer his new message in full. Never mention this check.',
   ].join('\n');
 }
 

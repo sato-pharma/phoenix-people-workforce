@@ -547,6 +547,11 @@ async function onCompact(input) {
   return text;
 }
 
+// Shortened 2026-12-19 (owner: "shorten the mid-session note"): ~250 -> ~150 chars plus the path, same rule.
+export function midSessionNote(n, transcriptPath) {
+  return `MID-SESSION (his message ${n} here): answer from your own work above; if it is not in view, Grep ${transcriptPath} before saying you do not know or asking him to repeat it.`;
+}
+
 async function onPrompt(input) {
   const said = ownWords(input.prompt);
   const sid = cleanId(input.session_id);
@@ -571,7 +576,7 @@ async function onPrompt(input) {
   if (!parts.length && n > 1) {
     // Measured 2026-12-16: asked about its own earlier work, a resumed session holding 238,000 tokens of it
     // answered "this session opened with your question and nothing before it".
-    parts.push(`MID-SESSION: this is message ${n} from the owner in THIS session — the messages above are your own work with him. Answer from them; for anything not in view, Grep ${input.transcript_path} before you say you do not know or ask him to repeat it.`);
+    parts.push(midSessionNote(n, input.transcript_path));
   }
   const mem = memoryFor(input.cwd);
   const r = await recall(said, shown, mem);
@@ -594,6 +599,8 @@ async function selftest() {
   check('English written in Arabic letters is found', toEnglish('الكاستمر بوتنشال').includes('customer potential'));
   check('a word that is not in the glossary says nothing', toEnglish('يعني كده بقى') === '', toEnglish('يعني كده بقى'));
   check('harness text is not his words', ownWords('<task-notification>payroll</task-notification>') === '' && ownWords('[Request interrupted by user]') === '');
+  const note = midSessionNote(7, 'C:\\t\\s.jsonl');
+  check('the mid-session note names the message, the transcript to Grep, and stays short', note.startsWith('MID-SESSION') && note.includes('message 7') && note.includes('Grep C:\\t\\s.jsonl') && /do not know/.test(note) && note.length <= 200, `${note.length}: ${note}`);
   fs.writeFileSync(path.join(tmp, 'modules-abc.json'), JSON.stringify({ seen: ['payroll'], touched: ['payroll'] }));
   clearSeen('abc', tmp);
   const after = readJson(path.join(tmp, 'modules-abc.json'), {});

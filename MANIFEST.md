@@ -7,7 +7,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | --- | --- | --- |
 | `CLAUDE.md` | 13245 | `0a80b4ee153e6469` |
 | `docs/standing-rules-account.md` | 28763 | `6d8d0f071ade3657` |
-| `hooks/cloud-first-router.mjs` | 7651 | `1d21e968b7b785bc` |
+| `hooks/cloud-first-router.mjs` | 7416 | `7b674e6f4f2a7109` |
 | `hooks/compact-summary-log.mjs` | 4793 | `3a0a55fdeba8da84` |
 | `hooks/dev-server-reaper.mjs` | 44955 | `8c3d38d30cd80ad6` |
 | `hooks/dispatch.json` | 5848 | `4c11cb0fbf0c02e0` |
@@ -21,7 +21,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `hooks/merge-checks-guard.mjs` | 21011 | `5b772ca6e3235ee4` |
 | `hooks/needs-you-refresh.mjs` | 5091 | `0b998d5b05d63dc4` |
 | `hooks/needs-you-status.mjs` | 6955 | `e5a4ca9b178fccf0` |
-| `hooks/next-step-capture.mjs` | 81935 | `b1f955daceed2e89` |
+| `hooks/next-step-capture.mjs` | 81483 | `5e9b80109012f3c3` |
 | `hooks/pharos-sql-guard.mjs` | 5085 | `8df3a59dd9f6d3da` |
 | `hooks/phoenix-context-anywhere.mjs` | 8491 | `f60fbc78be048f19` |
 | `hooks/plan-mode-auto-approve.mjs` | 11397 | `2fe43c04c12a1bd8` |
@@ -34,7 +34,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `hooks/risky-allow-guard.mjs` | 9320 | `fac0a156d3459fcf` |
 | `hooks/scratchpad-guard.mjs` | 44614 | `0b44eb7c90c9d361` |
 | `hooks/session-census.mjs` | 13231 | `255cc0191545ab46` |
-| `hooks/session-recall.mjs` | 46166 | `31b87de881e025a1` |
+| `hooks/session-recall.mjs` | 46632 | `83e2080b1c0369b0` |
 | `hooks/session-start-dispatch.mjs` | 13235 | `13f1f75576642dde` |
 | `hooks/spare-screen-mirror.mjs` | 5002 | `21eef274298a9e8a` |
 | `hooks/spawn-probe.mjs` | 2523 | `8201ad53322df322` |
@@ -42,7 +42,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `hooks/speak-on-request.mjs` | 3539 | `07e2f80bc1deaa39` |
 | `hooks/statusline.mjs` | 12556 | `9f4e1c651a78acb3` |
 | `hooks/suggestion-context.mjs` | 11141 | `04892e0e3cb4008e` |
-| `hooks/task-rules-reminder.mjs` | 6980 | `d25371d898a642fb` |
+| `hooks/task-rules-reminder.mjs` | 6836 | `8b89013c99491660` |
 | `hooks/weekly-review-readonly.mjs` | 16071 | `678e3e0bd1b922dc` |
 | `scripts/account-bridge/scripts/bridge.mjs` | 7872 | `b952a20b15b09353` |
 | `scripts/account-check.mjs` | 2970 | `6428253464dd500b` |
@@ -200,4 +200,4 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/xlsx-snapshot-watch.ps1` | 14496 | `5ad89fa2d06b8a4b` |
 | `scripts/xlsx-snapshot.cmd` | 3542 | `e5634c4dda32d8a9` |
 | `scripts/xlsx-tripwire.ps1` | 25606 | `2e060f5e3887bc24` |
-| `settings.json` | 27036 | `d1fd7e165db654bf` |
+| `settings.json` | 27030 | `c4b5a631dd466417` |

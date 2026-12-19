@@ -183,15 +183,12 @@ function prune() {
  * It FAILS OPEN everywhere else — no transcript, no text, a throw, a tool-only turn: the turn
  * ends. A hook that can strand a reply is worse than a missing line.
  */
-const NUDGE = `Your reply is missing its opening line, which is required on EVERY reply. The task itself is finished: do not redo any work, do not re-run anything, do not re-verify. Output ONLY that one line, at the top. One of three forms, the FIRST that is true (owner rule, 2026-12-16 - the box always helps him):
-
-  **Next step:** <the one thing that genuinely needs him — a merge, a decision, an approval, or information only he has> — “<his words, naming the real target>”
-
-  **Next step:** still open — <something HE asked for that is unfinished or unanswered, checked live> — “<his words, naming the real target>”
-
-  **Next step:** nothing is waiting on you. Idea: <what he gains, in a few words> — “<his words, naming the real target>”
-
-Never quote a next surface for the feature that just shipped, an idea he already passed over, anything you could do yourself (commit, push, the PR, a re-check, a status read, showing or sending him something), "continue", a closing word, or a money move - paying, approving, holding, moving or re-dating money is decided on its own screen, never in chat (owner rule, 2026-09-18).`;
+// Shortened 2026-12-19 (owner: "shorten"): ~1,300 -> ~650 chars, same three forms and same bans.
+const NUDGE = `Your reply is missing its opening line (required on EVERY reply). Use the FIRST true form (owner, 2026-12-16):
+- **Next step:** <what needs him: a merge, decision, approval or fact only he has> — “<his words, real target>”
+- **Next step:** still open — <his own unfinished request, checked live> — “<his words, real target>”
+- **Next step:** nothing is waiting on you. Idea: <what he gains> — “<his words, real target>”
+Never quote: the next surface of what just shipped, an idea he passed over, work you could do yourself (commit, push, PR, re-check, status, show or send), "continue", a closing word, or a money move (decided on its own screen, owner 2026-09-18).`;
 
 /**
  * CONTENT CHECKS - added 2026-09-17, after the owner watched his input box show
@@ -457,7 +454,7 @@ function stripQuoted(text) {
 }
 
 const DO_NOT_REDO =
-  'The task itself is finished: do not redo any work, do not re-run anything, do not re-verify. Replace ONLY the opening line and output nothing else.';
+  'That reply has ended: redo none of its work.';
 
 /**
  * CLAUSE 7 - THE TURN BOX ATE THE GHOST TEXT (measured 2026-10-15, after he reported
