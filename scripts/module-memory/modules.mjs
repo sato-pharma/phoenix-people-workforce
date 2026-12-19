@@ -535,6 +535,40 @@ export const MODULES = [
     keywords: ["list admission", "off-plan", "off plan", "bring back", "bring-back", "plan review", "decision queue", "awaiting decision", "validated at the door", "refused reading", "rough location", "drop from the list", "move the customer", "another rep", "curate"],
     tables: ["phoenix_crm_refused_readings", "phoenix_crm_customer_moves"],
   },
+  // 🔴 SPLIT 2026-12-19, FOR THE FILE, NOT THE POINTER: `.claude/rules/phoenix-crm-approvals.md` measured
+  // 35,396 bytes against the 40,000 `MODULE_FILE_MAX_BYTES` cap. Three rules with their own files leave: the
+  // SFE's list sheet and its hours, the New hire accounts page (whose files this module's globs never
+  // reached, so the rule now loads where its code is), and the refused capture, which joins
+  // `phoenix-crm-refused-readings`. Every rule that decides what the door lets through, a cap, a count or a
+  // step stays in `phoenix-crm-approvals` — the venue cap and rep exception pages included, because the
+  // door reads what they write — and it KEEPS EVERY GLOB IT HAD.
+  {
+    id: "phoenix-crm-list-sheet",
+    title: "Phoenix CRM — the SFE's list sheet: loading a whole list from a template",
+    scope: "The list template SFE and the Super Admin download for one territory and upload filled: what a loaded customer carries and what he still needs at the door, the grade and potential in the sheet, and the sheet hours the loader reads.",
+    globs: [
+      "src/lib/phoenix-crm/{list-template-rules,list-sheet-hours}.ts",
+      "src/lib/phoenix-crm/server/{list-template,list-template-workbook}.ts",
+      "src/components/phoenix-crm/list-template-workspace.tsx",
+      "app/**/phoenix-crm/list-template/**",
+      "tests/phoenix-crm-{list-template,list-sheet-hours}*",
+    ],
+    keywords: ["list template", "list sheet", "load a list", "sheet hours"],
+    tables: [],
+  },
+  {
+    id: "phoenix-crm-new-hire-accounts",
+    title: "Phoenix CRM — the New hire accounts page",
+    scope: "The page the SFE Manager uses to send a new hire his account: who it can reach, which address it uses, and that it changes nobody's access.",
+    globs: [
+      "src/lib/new-hire-accounts/**",
+      "src/components/new-hire-accounts/**",
+      "app/**/new-hire-accounts/**",
+      "tests/new-hire-accounts*",
+    ],
+    keywords: ["new hire accounts", "new hire account", "send the account"],
+    tables: [],
+  },
   // 🔴 SPLIT, 2026-10-20, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: `phoenix-crm-approvals`
   // measured a 4,047-byte pointer against the 4,000 margin `tests/module-memory.test.ts` holds, the moment
   // the two-asks-a-week cap on editing a sent week taught its rule. The rep's weekly plan — the one week he
