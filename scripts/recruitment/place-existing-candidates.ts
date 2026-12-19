@@ -35,6 +35,15 @@
 // Apply (production only; N is the plan size the dry run just printed):
 //   ... scripts/recruitment/place-existing-candidates.ts --apply --confirm-production=<N>
 // Idempotent: a placement is one row per person and tab, upserted.
+//
+// --needs-placing-only (owner, 19 Dec 2026: "I have 166 needs placing — automate placing them"). The
+// whole-pool run re-stamps every filed person; this one touches ONLY the live (unarchived) CVs that
+// sit in Needs placing now, and files one ONLY when their own answers make a WHOLE placement
+// (`placementIsComplete` — a Medical Rep needs an area, a District Manager a region; "PLACED MEANS
+// POSITION, REGION AND AREA", owner 2026-11-15). A Medical Rep with no area, an area the company list
+// does not know, the retired Human Resources tap and no reply at all stay in Needs placing, with the
+// reason in the workbook. First run, 19 Dec 2026: the 66 Office Coordinator applicants of 3–5 Sep
+// whose own tap named the role but who were never filed.
 // =============================================================================
 
 import { candidateRegionLabels, type CandidateRegionCode } from "@/lib/recruitment/candidate-region";
@@ -47,7 +56,7 @@ import { resolveWebsiteApplyRole, websiteApplyRoleKeys } from "@/lib/recruitment
 import { recomputeCompleteness } from "@/lib/recruitment/workspace/completeness";
 import { placementFromReply } from "@/lib/recruitment/workspace/placement-from-reply";
 import { listPlacementsFor, placeFromAnswers, resolveAuArea } from "@/lib/recruitment/workspace/placements-db";
-import { roleTabForFamily, type WorkspaceRoleTab } from "@/lib/recruitment/workspace/role-tabs";
+import { placementIsComplete, roleTabForFamily, type WorkspaceRoleTab } from "@/lib/recruitment/workspace/role-tabs";
 
 import { refuseUnknownFlags } from "../lib/refuse-arguments.mjs";
 import { assertConfirmed, assertProductionTarget, isBlank, parseScriptOptions, writePreImage } from "./lib/script-kit.ts";
@@ -55,8 +64,10 @@ import { assertConfirmed, assertProductionTarget, isBlank, parseScriptOptions, w
 refuseUnknownFlags({
   name: "place-existing-candidates",
   entry: import.meta.url,
-  known: ["--apply", "--dry-run", "--confirm-production"],
+  known: ["--apply", "--dry-run", "--confirm-production", "--needs-placing-only"],
 });
+
+const NEEDS_PLACING_ONLY = process.argv.slice(2).includes("--needs-placing-only");
 
 const SESSIONS_TABLE = "ats_whatsapp_classification_sessions";
 
@@ -68,6 +79,7 @@ type CandidateRow = {
   applied_for_job_title: string | null;
   preferred_region_code: string | null;
   preferred_area_name: string | null;
+  archived_at: string | null;
 };
 
 type TapSession = SessionRow & { updated_at: string | null; started_at: string | null };
@@ -118,7 +130,7 @@ async function main() {
   const candidates = await readEveryPage<CandidateRow>("Candidates", (from, to) =>
     db
       .from("ats_candidates")
-      .select("id,full_name,phone_norm,declared_role_family,applied_for_job_title,preferred_region_code,preferred_area_name")
+      .select("id,full_name,phone_norm,declared_role_family,applied_for_job_title,preferred_region_code,preferred_area_name,archived_at")
       .order("id", { ascending: true })
       .range(from, to),
   );
@@ -182,6 +194,8 @@ async function main() {
   const decisions: Decision[] = [];
   for (const candidate of candidates) {
     const held = placements.get(candidate.id) ?? [];
+    // --needs-placing-only: the live CVs with no WHOLE placement, and nobody else.
+    if (NEEDS_PLACING_ONLY && (!isBlank(candidate.archived_at) || held.some((row) => placementIsComplete({ areaCode: row.areaCode, regionCode: row.regionCode, tab: row.roleTab })))) continue;
     const earlier = tapByCandidate.has(candidate.id) ? null : earlierReplyByCandidate.get(candidate.id) ?? null;
     const session = tapByCandidate.get(candidate.id) ?? earlier;
     let roleFamily: string | null = null;
@@ -230,7 +244,15 @@ async function main() {
         regionCode,
         roleFamily,
       });
-      if (placement) {
+      if (placement && NEEDS_PLACING_ONLY && !placementIsComplete({ areaCode: placement.areaCode, regionCode: placement.regionCode, tab: placement.roleTab })) {
+        // Filing it would leave the CV in Needs placing anyway: their own answers lack the place.
+        why =
+          placement.roleTab === "medical_rep"
+            ? areaName
+              ? `The area "${areaName}" matches nothing in the AU directory`
+              : "A Medical Rep who gave no area"
+            : "A District Manager who gave no region";
+      } else if (placement) {
         tab = placement.roleTab;
         why =
           earlier && roleSource === "WhatsApp reply"
