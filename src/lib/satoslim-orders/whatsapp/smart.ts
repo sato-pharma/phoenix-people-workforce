@@ -295,7 +295,7 @@ export function decideSmartStep(
     if (reading.intent === "cancel") return current === SATOSLIM_DECISION_STEP ? SATOSLIM_DECISION_PAYLOADS.cancel : null;
     if (reading.offerBoxes) return offerReplyId(reading.offerBoxes);
     if (reading.topic) return askReplyId(TOPIC_ASK[reading.topic]);
-    if (current === SATOSLIM_DECISION_STEP && (reading.intent === "confirm" || reading.intent === "change" || reading.intent === "cancel")) {
+    if (current === SATOSLIM_DECISION_STEP && (reading.intent === "confirm" || reading.intent === "change")) {
       return SATOSLIM_DECISION_PAYLOADS[reading.intent === "confirm" ? "confirmed" : reading.intent];
     }
     return null;
