@@ -147,8 +147,8 @@ export function runMyListTests() {
     const entryBody = loader.slice(entry, loader.indexOf("\n}\n", entry));
     assert.ok(
       entryBody.includes("params: { month?: string };") &&
-        entryBody.includes("assembleBoard(await buildOwnListCascade(input.scope), input.params.month)"),
-      "the board takes a month and nothing else from the page",
+        entryBody.includes('assembleBoard(await buildOwnListCascade(input.scope), input.params.month, "grade")'),
+      "the board takes a month and nothing else from the page (the grade basis is fixed in the loader, never a page parameter)",
     );
 
     const start = loader.indexOf("async function buildOwnListCascade");
