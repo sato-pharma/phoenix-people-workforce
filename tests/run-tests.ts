@@ -2931,6 +2931,7 @@ import { runSatoslimWhatsAppChatsTests } from "./satoslim-whatsapp-chats.test.ts
 import { runSatoslimUndeliveredTests } from "./satoslim-undelivered.test.ts";
 import { runSatoslimAuditFixesTests } from "./satoslim-audit-fixes.test.ts";
 import { runSatoslimFourLeftoversTests } from "./satoslim-four-leftovers.test.ts";
+import { runSatoslimUnreachableNoteTests } from "./satoslim-unreachable-note.test.ts";
 import { runSatoslimWhatsAppTests } from "./satoslim-whatsapp.test.ts";
 import { runSalesNotificationExclusionsTests } from "./sales-notification-exclusions.test.ts";
 import { runVacationAdminOverrideTests } from "./vacation-admin-override.test.ts";
@@ -11533,6 +11534,11 @@ await runTest(
 await runTest(
   "the four Satoslim items left out of the 19 Dec 2026 audit fix stay fixed: a reminder Meta refused is flagged on its chat and tells the Super Admin, a confirm after a cancel goes to the team with its number and a private Easy Orders note while the order stays cancelled, the orders export dates a replacement on its buyer's day, the 3-a-day cap holds when two runs claim the same number, and the Easy Orders writes take the least recently tried chat first so stuck chats never hold back newer buyers",
   runSatoslimFourLeftoversTests,
+);
+
+await runTest(
+  "a Satoslim buyer WhatsApp cannot reach gets a private Easy Orders note asking the agency to call: Meta could not deliver to the number, or the order has no usable mobile; a payment outage, a passing Meta error, a late order, the daily cap, a replacement, a buyer who answered and a chat later resent get none, and the store reads the failed and skipped chats of the seven-day window",
+  runSatoslimUnreachableNoteTests,
 );
 
 await runTest(

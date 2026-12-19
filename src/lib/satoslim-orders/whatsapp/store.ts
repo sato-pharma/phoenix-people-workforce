@@ -343,20 +343,33 @@ export type SatoslimChatForEasyOrders = SatoslimConversationRow & { order_number
 
 /**
  * The chats inside the Easy Orders window (template within seven days) where the buyer decided or picked an offer,
- * oldest first, with their order's number and Phoenix's copy of its status. `pendingEasyOrdersWrites` is the verdict;
+ * oldest first, then the failed and skipped chats made in that window, with their order's number and Phoenix's copy
+ * of its status. `pendingEasyOrdersWrites` is the verdict;
  * this only narrows what is read. Throws on a failed read.
  */
 export async function satoslimChatsForEasyOrders(now: Date): Promise<SatoslimChatForEasyOrders[]> {
   const supabase = getSupabaseAdmin();
+  const since = new Date(now.getTime() - SATOSLIM_ROUTE_WINDOW_MS).toISOString();
   const { data, error } = await supabase
     .from(CONVERSATIONS)
     .select(CONVERSATION_COLUMNS)
-    .gte("template_sent_at", new Date(now.getTime() - SATOSLIM_ROUTE_WINDOW_MS).toISOString())
+    .gte("template_sent_at", since)
     .or("buyer_decision.not.is.null,answers->offer_choice.not.is.null")
     .order("template_sent_at", { ascending: true })
     .limit(500);
   if (error) throw new Error(`The Satoslim chats for Easy Orders could not be read: ${error.message}`);
-  const rows = (data ?? []) as SatoslimConversationRow[];
+  // A buyer WhatsApp could not reach is noted for the agency (`unreachableOnWhatsApp`): a no-phone skip has no
+  // template time, so these are read by when the chat was made.
+  const { data: unreached, error: unreachedError } = await supabase
+    .from(CONVERSATIONS)
+    .select(CONVERSATION_COLUMNS)
+    .in("status", ["failed", "skipped"])
+    .gte("created_at", since)
+    .order("created_at", { ascending: true })
+    .limit(200);
+  if (unreachedError) throw new Error(`The Satoslim chats WhatsApp could not reach could not be read: ${unreachedError.message}`);
+  const seen = new Set<string>();
+  const rows = [...((data ?? []) as SatoslimConversationRow[]), ...((unreached ?? []) as SatoslimConversationRow[])].filter((row) => !seen.has(row.id) && Boolean(seen.add(row.id)));
   if (rows.length === 0) return [];
   const { data: orders, error: orderError } = await supabase
     .from(ORDERS)
