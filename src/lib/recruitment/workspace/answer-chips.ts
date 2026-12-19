@@ -362,13 +362,50 @@ function appliesToAny(audience: QuestionAudience, families: string[] | null): bo
   return families.some((family) => audience.includes(family));
 }
 
-function uniqueOptions(values: Iterable<string>, key: string, into: { value: string; label: string }[]) {
-  const have = new Set(into.map((option) => option.value));
+/**
+ * Two answers that read the same under this are ONE tile: lower case, runs of spaces made one,
+ * surrounding spaces and quotes dropped — so "Negotiable", "negotiable" and "\"negotiable\"" are one.
+ * The SQL twin is `public.ats_answer_norm` (migration 20261220002458), which the filter matches by, so
+ * the tile and the rows it finds can never disagree.
+ */
+export function answerFilterGroupKey(value: string): string {
+  return String(value ?? "")
+    .replace(/\s+/g, " ")
+    .replace(/^[ "'\u201c\u201d]+|[ "'\u201c\u201d]+$/g, "")
+    .toLowerCase();
+}
+
+/**
+ * A typed salary is filtered by BAND, never by its own spelling (19 Dec 2026 walk-through: about 170
+ * tiles, one per way of typing a figure). `public.ats_salary_band` reads the band from the first figure.
+ */
+export const SALARY_BAND_OPTIONS: readonly { value: string; label: string }[] = [
+  { label: "Under 10,000 EGP", value: "band:under_10000" },
+  { label: "10,000 to 14,999 EGP", value: "band:10000_14999" },
+  { label: "15,000 to 19,999 EGP", value: "band:15000_19999" },
+  { label: "20,000 to 29,999 EGP", value: "band:20000_29999" },
+  { label: "30,000 EGP and over", value: "band:30000_plus" },
+  { label: "Negotiable", value: "band:negotiable" },
+  { label: "Other wording", value: "band:other" },
+];
+
+/** A stored answer that is none of its question's own options reads as typed, so "6" is not mistaken for one. */
+const TYPED_SUFFIX = " (typed)";
+
+function uniqueOptions(
+  values: Iterable<string>,
+  key: string,
+  into: { value: string; label: string }[],
+  options: { typed?: boolean } = {},
+) {
+  const have = new Set(into.map((option) => answerFilterGroupKey(option.value)));
   for (const raw of values) {
     const value = String(raw ?? "").trim();
-    if (!value || have.has(value)) continue;
-    have.add(value);
-    into.push({ label: answerDisplayValue(key, value), value });
+    const group = answerFilterGroupKey(value);
+    if (!group || have.has(group)) continue;
+    have.add(group);
+    const label = answerDisplayValue(key, value);
+    into.push({ label: options.typed ? `${label}${TYPED_SUFFIX}` : label, value });
   }
 }
 
@@ -378,9 +415,10 @@ function uniqueOptions(values: Iterable<string>, key: string, into: { value: str
  * One per question that tab's people are asked: the filterable built-ins (background, experience,
  * salary — the three `ats_candidate_answer_value` reads) and every ACTIVE admin-defined question. The
  * values are the STORED answers (the built-ins store the label tapped; an extra stores its option's
- * title), so a ticked value matches the database exactly. Each list is the question's own options in
- * the admin's order, then any other stored value (typed "Other" answers, retired options), then
- * "Not answered". Needs placing offers only the questions asked to everyone; Folders offers them all.
+ * title), matched in the database through `ats_answer_norm`, so spellings that differ only by case,
+ * spacing or quotes are one tile. Each list is the question's own options in the admin's order, then
+ * any other stored value marked "(typed)", then "Not answered" — once. A free-typed salary offers
+ * `SALARY_BAND_OPTIONS` instead of its spellings. Needs placing offers only the questions asked to everyone; Folders offers them all.
  */
 export function buildAnswerFilters(
   tab: WorkspaceTabKey | null,
@@ -393,9 +431,13 @@ export function buildAnswerFilters(
   for (const key of FILTERABLE_BUILT_IN_KEYS) {
     if (!appliesToAny(context.builtInAudience[BUILT_IN_STEP[key]], families)) continue;
     const options: { value: string; label: string }[] = [];
-    if (key === "background") uniqueOptions(Object.values(candidateBackgroundLabels), key, options);
-    if (key === "experience") uniqueOptions(Object.values(candidateExperienceLabels), key, options);
-    uniqueOptions(stored[key] ?? [], key, options);
+    if (key === "salary") {
+      options.push(...SALARY_BAND_OPTIONS);
+    } else {
+      const own = key === "background" ? Object.values(candidateBackgroundLabels) : Object.values(candidateExperienceLabels);
+      uniqueOptions(own, key, options);
+      uniqueOptions(stored[key] ?? [], key, options, { typed: true });
+    }
     options.push({ label: NOT_ANSWERED_LABEL, value: MISSING_ANSWER });
     filters.push({ key, label: answerChipLabel(key), options });
   }
@@ -404,8 +446,13 @@ export function buildAnswerFilters(
     if (!question.isActive) continue;
     if (!appliesToAny(question.appliesToRoleFamilies, families)) continue;
     const options: { value: string; label: string }[] = [];
-    uniqueOptions(question.options.map((option) => option.title), question.key, options);
-    uniqueOptions(stored[question.key] ?? [], question.key, options);
+    if (question.options.length === 0 && isMoneyKey(question.key)) {
+      options.push(...SALARY_BAND_OPTIONS);
+    } else {
+      const fixed = question.options.length > 0;
+      uniqueOptions(question.options.map((option) => option.title), question.key, options);
+      uniqueOptions(stored[question.key] ?? [], question.key, options, { typed: fixed });
+    }
     options.push({ label: NOT_ANSWERED_LABEL, value: MISSING_ANSWER });
     filters.push({ key: question.key, label: answerChipLabel(question.key, question), options });
   }

@@ -85,6 +85,7 @@ function CvFileSection({
   candidateId,
   canRate,
   fill = false,
+  fitWidth = false,
   readOnly = false,
   starTarget = null,
   toolbarTarget = null,
@@ -93,6 +94,11 @@ function CvFileSection({
   canRate: boolean;
   /** The half-page CV: the document fills the box at "fit page"; the star and zoom live in the tab row. */
   fill?: boolean;
+  /**
+   * The full-screen sheet on a narrow page: fit the page's WIDTH. At "fit page" a phone drew page 1
+   * at 35%, too small to read (19 Dec 2026 walk-through); the half-page split keeps "fit page".
+   */
+  fitWidth?: boolean;
   readOnly?: boolean;
   starTarget?: HTMLElement | null;
   toolbarTarget?: HTMLElement | null;
@@ -126,7 +132,12 @@ function CvFileSection({
   }, [candidateId, readOnly]);
 
   if (state.phase === "loading") {
-    return <div aria-busy="true" className={cn("animate-pulse bg-slate-100", fill ? "h-full" : "h-[32rem]")} role="status" />;
+    // A word in the grey, so a slow file never reads as a blank pane (19 Dec 2026 walk-through).
+    return (
+      <div aria-busy="true" className={cn("flex items-start justify-center bg-slate-100 pt-10", fill ? "h-full" : "h-[32rem]")} role="status">
+        <span className="animate-pulse text-sm font-semibold text-slate-500">Opening the CV</span>
+      </div>
+    );
   }
   if (state.phase === "failed") {
     return (
@@ -183,7 +194,7 @@ function CvFileSection({
             className="min-h-0 flex-1 overflow-y-auto bg-slate-100"
             downloadUrl={fileUrl(file.id)}
             fileName={file.fileName}
-            fit="page"
+            fit={fitWidth ? "width" : "page"}
             mimeType={file.mimeType}
             toolbarTarget={toolbarTarget}
           />
@@ -427,6 +438,8 @@ export function OpenedCv({
               canDelete={canDelete}
               canHire={canHire}
               canWork={canWork}
+              compact={layout === "sheet"}
+              extra={<CvTakeAway candidateId={row.id} className="mt-2" key={row.id} name={row.name} />}
               folders={folders}
               managers={managers}
               onCompleteMissing={() => setSection("answers")}
@@ -440,7 +453,6 @@ export function OpenedCv({
               viewerName={viewerName}
               viewingTab={viewingTab}
             />
-            <CvTakeAway candidateId={row.id} className="mt-2" key={row.id} name={row.name} />
           </div>
         ) : null}
         {row.duplicate && hr ? (
@@ -497,6 +509,7 @@ export function OpenedCv({
               canRate={!readOnly && canWork}
               candidateId={row.id}
               fill
+              fitWidth={layout === "sheet"}
               key={readOnly ? `ceo-${row.id}` : row.id}
               readOnly={readOnly}
               starTarget={starSlot}

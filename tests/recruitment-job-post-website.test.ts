@@ -78,7 +78,11 @@ export async function runRecruitmentJobPostWebsiteTests() {
   assert.equal(careersRouteForTitle("District Manager — Alexandria & Behira")?.roleKey, "district_manager");
   assert.equal(careersRouteForTitle("Personnel Specialist / Senior Personnel Specialist")?.roleKey, "personnel");
   assert.equal(careersRouteForTitle("National Sales Manager")?.roleKey, "national_sales_manager");
-  assert.equal(careersRouteForTitle("District Sales Manager"), null, "the live title with no apply form");
+  // The two open requisitions titled this way reached no apply form until 20 Dec 2026; the website's
+  // ROLE_ROUTES carries the same widened pattern.
+  assert.equal(careersRouteForTitle("District Sales Manager")?.roleKey, "district_manager", "a District Sales Manager applies as a District Manager");
+  assert.equal(careersRouteForTitle("National Sales Manager")?.roleKey, "national_sales_manager", "the wider pattern never takes the NSM");
+  assert.equal(careersRouteForTitle("Accountant"), null, "a title with no apply form");
 
   // The live cards' shape.
   assert.equal(cardTitle("Medical Representative", "Heliopolis"), "Medical Representative — Heliopolis");
@@ -90,7 +94,7 @@ export async function runRecruitmentJobPostWebsiteTests() {
 
   // What a press refuses before anything is sent.
   assert.deepEqual(publishCardViolations(CARD), []);
-  assert.match(publishCardViolations({ ...CARD, titleEn: "District Sales Manager" })[0]!, /reaches no apply form/);
+  assert.match(publishCardViolations({ ...CARD, titleEn: "Sales Supervisor" })[0]!, /reaches no apply form/);
   assert.deepEqual(publishCardViolations({ ...CARD, titleAr: " " }), ["Type the job title in Arabic."]);
   assert.deepEqual(publishCardViolations({ ...CARD, descAr: "" }), ["Type the description in Arabic."]);
   assert.match(publishCardViolations({ ...CARD, descEn: "x".repeat(5001) })[0]!, /at most 5000/);
@@ -100,13 +104,13 @@ export async function runRecruitmentJobPostWebsiteTests() {
   const report = careersGuard({
     cards: [card("Medical Representative — Heliopolis"), card("Personnel Specialist"), card("Sales Star")],
     requisitionTitles: ["Medical Representative", "Medical Representative", "Product Manager", "Regional Wizard"],
-    titles: ["Medical Representative", "District Sales Manager"],
+    titles: ["Medical Representative", "Sales Supervisor"],
   });
   assert.equal(report.requisitions, 4);
   assert.equal(report.openCards, 3);
   assert.deepEqual(report.warnings, [
     "The open card “Sales Star” reaches no apply form, so applicants are offered email only.",
-    "The job title “District Sales Manager” reaches no apply form, so Publish will refuse it.",
+    "The job title “Sales Supervisor” reaches no apply form, so Publish will refuse it.",
     "1 active requisition for “Product Manager” with no open card for that role.",
     "1 active requisition for “Regional Wizard”: the careers page has no role for this title.",
   ]);

@@ -23,7 +23,7 @@ export const CAREERS_ROUTES: readonly CareersRoute[] = [
   { label: "Personnel", match: /personnel/i, roleKey: "personnel" },
   { label: "Product Manager", match: /product\s*manager/i, roleKey: "product_manager" },
   { label: "National Sales Manager", match: /national\s*sales\s*manager/i, roleKey: "national_sales_manager" },
-  { label: "District Manager", match: /district\s*manager/i, roleKey: "district_manager" },
+  { label: "District Manager", match: /district\s*(sales\s*)?manager/i, roleKey: "district_manager" },
   { label: "Medical Representative", match: /medical\s*rep(resentative)?/i, roleKey: "medical_representative" },
   { label: "Regulatory Affairs Specialist", match: /regulatory\s*affairs/i, roleKey: "regulatory_affairs_specialist" },
   { label: "Quality Control Analyst", match: /quality\s*control/i, roleKey: "quality_control_analyst" },

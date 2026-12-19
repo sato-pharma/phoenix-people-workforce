@@ -252,7 +252,7 @@ export function IntakeHealthView({
           the intake event, and this is the screen that reads it back. */}
       <RecruitmentPanel
         count={heldBack.length}
-        description="Files that arrived but were not turned into a candidate, newest first. The general HR mailbox holds back anything that does not read like a CV; the careers address and WhatsApp do not. Nothing is deleted — the message is still in the mailbox."
+        description="Files that arrived but were not turned into a candidate, newest first. Every channel, WhatsApp included, holds back a file the content check reads as not a CV at all, such as a photo of something else. The general HR mailbox also holds back a CV that reads too thin; the careers address and WhatsApp keep those. Nothing is deleted: the file stays in the mailbox or the WhatsApp chat."
         icon={<PauseCircle aria-hidden="true" className="h-4 w-4" />}
         title="Held back"
       >
