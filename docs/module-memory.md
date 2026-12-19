@@ -94,6 +94,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `payroll-files` — Payroll — the files that leave, and their download record | `src/lib/automated-payroll/{download-log,bank-file-downloads}.ts` and 3 more |
 | `payroll-automated` — Payroll — the automated payroll run | `src/lib/automated-payroll/**` and 3 more |
 | `sales-closing` — Monthly Closing, the Office and El Qema money rules, the Business Review | `src/lib/sales/*` and 6 more |
+| `sales-closing-sql` — Sales — how the closing's database functions are written | `supabase/migrations/*{closing,store_split,rollup,factory_price,exclude_codes,exec_customers,customer_sales}*` and 1 more |
 | `sales-closing-exports` — Monthly Closing — the exports, the premium workbook and the Performance Review pack | `src/lib/sales/{closing-consolidated-premium-export,closing-export-filename,closing-export-payload,closing-matrix-without-office,closing-performance-review,closing-performance-review-access,closing-performance-review-export,closing-performance-review-portal,closing-performance-review-regions,closing-performance-review-scope,closing-ranking-dress,closing-rep-ranking,closing-rep-ranking-export,closing-rep-ranking-filter,closing-rep-ranking-legacy-shape,closing-rep-ranking-line,closing-rep-ranking-workbook,closing-review-sheets,closing-workbook-lock,monthly-closing-consolidated-export,monthly-closing-export,rankings,rankings-page,sales-workbook-kit}.ts` and 8 more |
 | `sales-make-it-happen` — Make It Happen — the forecast planner, its team list and its Excel and PDF | `src/lib/sales/make-it-happen/**` and 3 more |
 | `sales-business-review` — The Business Review — its pages, coverage notes and portal tallies | `src/lib/business-review/**` and 3 more |
@@ -194,6 +195,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `expenses` — Expenses and outstation trips | `src/lib/outstation/**` and 5 more |
 | `expenses-approvals` — Expenses — the Expense Approvals desk | `src/lib/outstation/approvals/**` and 5 more |
 | `expenses-capture` — Expenses — a trip's photos, odometer and journey stops | `src/lib/outstation/{journey-stop-location,journey-stop-rules,admin-stop-notice,blank-frame,blank-frame-server,photo-frame,evidence-photo-inspection,evidence-waiver,departure-evidence,departure-location-refusals,departure-photo-location,capture-timeliness,captured-location,captured-coordinates,odometer-refusal-memory,odometer-scan,odometer-scan-rules,car-evidence,car-evidence-storage,dm-confirm-location}.ts` and 7 more |
+| `expenses-screens` — Expenses — the Submit Expense page, the dashboard, the heatmap and the test account | `app/**/submit-expense/**` and 4 more |
 | `org` — Organogram, territory and geography | `src/lib/{org,workforce,field-workforce-compliance,territory-management,geo,geocoding,google-maps,maps,egypt-live}/**` and 4 more |
 | `portal` — Employee portal, dashboards and command centres | `src/lib/{employee-portal,navigation,overview,dashboard,action-center,needs-you,ceo,company-activity-report,support-requests,workspace,reports,activity}/**` and 5 more |
 | `portal-manager-boards` — A manager's team boards on the portal home | `src/components/employee-portal/dashboards/**` and 4 more |
@@ -224,11 +226,12 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `platform-observability` — Platform — structured logging, the error log and the audit trail's own persistence | `src/lib/observability/**` and 17 more |
 | `platform-offsite-copy` — Platform — the off-site copy of the evidence photos (Cloudflare R2) | `src/lib/offsite-copy/**` and 3 more |
 | `platform-page-files` — Platform — a page file that does not arrive (the retry, the previous release's files, the reload) | `src/lib/error-monitor/page-file-retry.ts` and 5 more |
-| `platform-page-timings` — Platform — the page timer (how long each page took, from the browser) | `src/components/layout/page-timing-beacon.tsx` and 3 more |
+| `platform-page-timings` — Platform — the page timer (how long each page took, from the browser) | `src/components/layout/page-timing-beacon.tsx` and 4 more |
 | `database` — Database, migrations and Supabase | `supabase/**` and 2 more |
 | `database-performance` — Database — slow queries, index advice and the pgaudit log | `src/lib/observability/query-stats-snapshot.ts` and 9 more |
 | `database-migrations` — Database — migrations, their ledger and the routes that apply them | `supabase/migrations/**` and 11 more |
 | `engineering` — Engineering — CI, tests, scripts and deploys | `.github/**` and 7 more |
+| `engineering-ci-machine` — Engineering — the CI machine: runners, minutes, the build and caches | `.github/workflows/ci.yml` and 2 more |
 | `engineering-tests` — Engineering — tests, and what makes a result evidence | `tests/support/**` and 2 more |
 | `engineering-deploys` — Engineering — Railway deploys and what is actually serving | `Dockerfile` and 20 more |
 | `engineering-railway-cli` — Engineering — the railway CLI, its two keys, and each service's source and trigger | `.railway/**` and 5 more |

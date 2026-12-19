@@ -92,14 +92,8 @@ confirm paths with `git worktree list` — another session can switch branches u
 - **RAM cleaner every 5 min** (`scripts/ram-cleaner.ps1 -Apply`, log `logs/ram-cleaner.log`) trims idle processes,
   never a session, the app, a dev server or the foreground app; 🔴 never claude.exe above 500 MB free (CLAUDE
   FIRST); 🔴 never point an elevated task at a user-writable script or dll.
-- 🔴 **THE SPARE LAPTOP RUNS THE DEV SERVER AND THE TESTS** — Ubuntu Server, BASH, `ssh phoenix-spare`, checkout
-  `~/phoenix/phoenix-workforce`, systemd `phoenix-dev`; `localhost:3000` here IS its dev server. 🥇 **GOLDEN RULE:
-  LOCAL DEV ALWAYS POINTS TO PRODUCTION, NEVER STAGING** — production's database (`.env.local`) and `/api/healthz`
-  revision (`spare-follow-production.ps1`, every 10 min; never move it to a branch). Scripts in `~/.claude/scripts`.
-  Tests: `spare-test.ps1 '<command>'`,
-  one test `spare-test-one.ps1`; never `pnpm` or a second test folder there. Any command `spare.ps1`; at a glance
-  `spare-status.ps1`. Only on his word: `spare-preview.ps1 <PR>` (localhost:3001; 3000 STOPS while it runs),
-  `spare-shots.ps1`, `spare-e2e.ps1`. Off the Wi-Fi: `sudo phoenix-netfix` at its keyboard, never re-type the password.
+- 🔴 **THE SPARE LAPTOP RUNS THE DEV SERVERS AND THE TESTS** — Ubuntu Server, BASH, `ssh phoenix-spare`; Phoenix's setup
+  there is in its AGENTS.md §4 (moved 19 Dec 2026).
 - 🔴 **Never run a typecheck locally** (bash-guard C8; the PR's CI answers; `PHX_TYPECHECK_OK=1` for one watched command).
 - **Never `npx` a tool the project has** (+1.3–1.7 s a call) — `node node_modules/<pkg>/<bin>` (`next/dist/bin/next`,
   `vitest/vitest.mjs`, `eslint/bin/eslint.js`).

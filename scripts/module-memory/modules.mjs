@@ -138,6 +138,23 @@ export const MODULES = [
     keywords: ["monthly closing", "closing", "el qema", "qema", "office rule", "city rule", "business review", "factory price", "تقفيل", "مبيعات"],
     tables: ["phx_closing", "phx_monthly", "monthly_closing"],
   },
+  // 🔴 SPLIT 2026-12-19, FOR THE FILE: `.claude/rules/sales-closing.md` measured 34,247 bytes against the 40,000
+  // `MODULE_FILE_MAX_BYTES` cap. Nearly every rule there decides a figure, so the only family with its own files
+  // moves out: HOW the closing's database functions are written — the per-batch rebuild lock, a factory price
+  // resolved once per (product, period), the exclude-codes array built once. They change how fast or how safely a
+  // function runs, never what a figure means; every rule about what a number IS stays in `sales-closing`, which
+  // KEEPS EVERY GLOB, so a closing migration loads the PAIR.
+  {
+    id: "sales-closing-sql",
+    title: "Sales — how the closing's database functions are written",
+    scope: "The shapes every sales and closing database function keeps: the advisory lock before a per-batch rollup rebuild deletes, phx_factory_price hoisted into one period_price CTE, and p_exclude_codes tested against an ARRAY() built once.",
+    globs: [
+      "supabase/migrations/*{closing,store_split,rollup,factory_price,exclude_codes,exec_customers,customer_sales}*",
+      "tests/{sos-rollup-refresh-batch-lock,sales-reads-price-each-pair-once,closing-functions-price-once,sales-reads-exclude-codes-once}*",
+    ],
+    keywords: ["advisory lock", "rollup rebuild", "period_price", "phx_factory_price", "p_exclude_codes", "sublink"],
+    tables: [],
+  },
   // 🔴 SPLIT, 2026-10-12, BY THE SAME HOOK-SHORTENING PASS AS `phoenix-crm-visits` ABOVE: splitting the two
   // longest sales-closing bullets at their clause boundaries took the module from 31 rules at 3,699 bytes to
   // 36 at 4,114, over the 4,000 pointer margin. The surfaces a closing is READ from are one family — the
@@ -2215,6 +2232,24 @@ export const MODULES = [
     keywords: ["journey stop", "departure photo", "arrival photo", "odometer", "blank photo", "photo waiver"],
     tables: [],
   },
+  // 🔴 SPLIT AGAIN 2026-12-19: `.claude/rules/expenses.md` had grown back to 37,144 bytes against the 40,000
+  // `MODULE_FILE_MAX_BYTES` cap. A third family with its own files moves out: the Submit Expense page's step form,
+  // the portal dashboard's number format, the heatmap's hexagons and the test account's dry run. Every rule that
+  // decides an amount, a trip's standing, a hold or a decided claim stays in `expenses`, which KEEPS EVERY GLOB.
+  {
+    id: "expenses-screens",
+    title: "Expenses — the Submit Expense page, the dashboard, the heatmap and the test account",
+    scope: "How the Submit Expense page reads as one step form with My claims under it, the portal expense dashboard's en-US numbers and hydration, the heatmap's dots and hexagons, and a test account's claim that runs every check and saves nothing.",
+    globs: [
+      "app/**/submit-expense/**",
+      "src/lib/outstation/{submit-expense-steps,expense-hexagons}.ts",
+      "src/components/outstation/{expense-heatmap-layer,outstation-pending-actions,submit-expense-my-claims}.tsx",
+      "src/components/employee-portal/personal-expense-workload-dashboard*.tsx",
+      "tests/{outstation-submit-expense-steps,expense-dashboard-hydration,test-account-expense-dry-run,h3-hexagons}*",
+    ],
+    keywords: ["submit expense page", "expense step form", "expense heatmap", "hexagons", "expense dry run"],
+    tables: [],
+  },
   {
     id: "org",
     title: "Organogram, territory and geography",
@@ -2812,13 +2847,16 @@ export const MODULES = [
   },
   // Its own module from the start (18 Dec 2026): its rule took `platform-observability` to a 4,104-byte
   // pointer against the 4,000-byte margin, and it is read while editing the page timer, not the error log.
-  // `platform-observability` keeps every glob and rule it had.
+  // `platform-observability` keeps every glob and rule it had. 🔴 2026-12-19: that module measured 30,167 bytes
+  // against the 40,000 `MODULE_FILE_MAX_BYTES` cap, and its Server-Timing and browser-beacon rule moved HERE word
+  // for word — it is the page timer's own rule — with `src/lib/http/server-timing.ts` added so it still loads there.
   {
     id: "platform-page-timings",
     title: "Platform — the page timer (how long each page took, from the browser)",
     scope: "The browser beacon that times each page load and each tap, what it may send, which page a reading is filed under, and the hourly page_timings rows the Slowest pages tab reads.",
     globs: [
       "src/components/layout/page-timing-beacon.tsx",
+      "src/lib/http/server-timing.ts",
       "src/lib/observability/page-timing-*.ts",
       "app/api/telemetry/page-timing/**",
       "tests/page-timings.test.ts",
@@ -2905,6 +2943,24 @@ export const MODULES = [
       "infra/**",
     ],
     keywords: ["ci", "github actions", "workflow run", "required check", "required checks", "railway", "deploy", "deployed", "test runner", "roll-up", "rollup"],
+    tables: [],
+  },
+  // 🔴 SPLIT 2026-12-19, FOR THE FILE: `.claude/rules/engineering.md` measured 31,985 bytes against the 40,000
+  // `MODULE_FILE_MAX_BYTES` cap. The family with its own files moves out: the CI MACHINE — which runner a job
+  // lands on, PRs not building, the billed-minutes ledger, the two-process build, PR runs never saving a cache,
+  // the tree-reuse shadow and the two retired-box rules. None of them changes what the required checks PROVE;
+  // reading a verdict, the push guard, the contract gates and the scripts stay in `engineering`, which KEEPS
+  // EVERY GLOB, so ci.yml loads the PAIR.
+  {
+    id: "engineering-ci-machine",
+    title: "Engineering — the CI machine: runners, minutes, the build and caches",
+    scope: "Which runner a CI job lands on, why a pull request never builds, the billed-minutes ledger and its daily budget alarm, the two-process build with its swap, PR runs that restore caches and never save one, the tree-reuse shadow that measures and never skips, and the retired CI box.",
+    globs: [
+      ".github/workflows/ci.yml",
+      "scripts/{ci-tree-reuse,ci-build-risk,check-actions-cost,setup-self-hosted-runner}*",
+      "tests/ci-{runner-switch,pr-skips-build-and-smoke,build-risk,cache-main-only,tree-reuse-dryrun}*",
+    ],
+    keywords: ["ci runner", "self-hosted runner", "billed minutes", "actions cost", "ci cache", "tree reuse", "two-process build"],
     tables: [],
   },
   // 🔴 SPLIT 2026-10-23, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: `engineering` reached
