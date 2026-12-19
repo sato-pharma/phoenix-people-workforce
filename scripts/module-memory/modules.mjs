@@ -1015,6 +1015,41 @@ export const MODULES = [
     keywords: ["place checks", "same place", "same customer", "place match", "polyclinic group", "bulk answer", "reject a customer", "approve after rejection", "district manager place checks", "master list", "master profile"],
     tables: ["phoenix_crm_place_match_answers", "phoenix_crm_master_decisions"],
   },
+  // 🔴 SPLIT 2026-12-19, FOR THE FILE, NOT THE POINTER: `.claude/rules/phoenix-crm-place-checks.md` measured
+  // 32,406 bytes against the 40,000 `MODULE_FILE_MAX_BYTES` cap. Two families with their own files move out:
+  // "Review one by one" with the photo's quarter turn, and how the page loads and redraws (what the first read
+  // sends, one re-read for a run of decisions, the saved mark, the phone's top). Every rule that decides,
+  // hides a decider or a note, or sets who sees what stays in `phoenix-crm-place-checks`, which KEEPS EVERY
+  // GLOB IT HAD, so a file of either family loads the PAIR.
+  {
+    id: "phoenix-crm-place-review-deck",
+    title: "Phoenix CRM — Place checks' Review one by one and the photo's quarter turn",
+    scope: "The full-screen Review one by one on Place checks: the board's own controls on a slide, what it counts as held, what it opens on, and the quarter turn every Place checks photograph takes as a view.",
+    globs: [
+      "src/components/place-review-deck/**",
+      "src/lib/place-review-deck/**",
+      "src/components/crm-integrity/integrity-review-slide.tsx",
+      "src/components/ui/photo-rotation.ts",
+      "tests/{place-review-deck,photo-rotation}*",
+    ],
+    keywords: ["review one by one", "review deck", "rotate the photo", "quarter turn"],
+    tables: [],
+  },
+  {
+    id: "phoenix-crm-place-checks-speed",
+    title: "Phoenix CRM — how Place checks loads and redraws",
+    scope: "What the Place checks page sends first and reads after it is on screen, one re-read for a run of decisions, the saved mark every control and tab hears, and the phone's first screen.",
+    globs: [
+      "src/lib/phoenix-crm/{place-checks-on-demand,place-checks-board-sets}.ts",
+      "src/lib/phoenix-crm/server/{place-checks-handoff,place-checks-wide-read}.ts",
+      "src/components/phoenix-crm/{place-check-reread,place-check-marks}.ts",
+      "src/components/phoenix-crm/place-check-done.tsx",
+      "src/components/phoenix-crm/place-checks/section.tsx",
+      "tests/phoenix-crm-place-checks-{first-read,on-demand,audit-fixes}*",
+    ],
+    keywords: ["place checks speed", "place checks first read", "re-read", "saved mark"],
+    tables: [],
+  },
   // 🔴 SPLIT, 2026-11-19, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: `phoenix-crm-place-checks`
   // sat at about 3,990 of its 4,000-byte pointer margin, and the send-back rule ("Keep earlier distances",
   // owner, 19 Nov 2026) took it to 4,130. How a validation is DECIDED — who may approve or reject and when,
