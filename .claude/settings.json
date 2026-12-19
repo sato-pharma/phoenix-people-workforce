@@ -42,6 +42,20 @@
             "timeout": 15
           }
         ]
+      },
+      {
+        "matcher": "^mcp__supabase-staging__.*$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/staging-mcp-guard.mjs",
+              "record"
+            ],
+            "timeout": 5
+          }
+        ]
       }
     ],
     "PostToolUseFailure": [
@@ -55,6 +69,20 @@
               "${CLAUDE_PROJECT_DIR}/.claude/hooks/sql-column-hint.mjs"
             ],
             "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "^mcp__supabase-staging__.*$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/staging-mcp-guard.mjs",
+              "record"
+            ],
+            "timeout": 5
           }
         ]
       }

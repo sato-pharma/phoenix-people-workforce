@@ -105,6 +105,7 @@ const PINNED = [
   "scripts/ci-duplicates-report.mjs",
   "scripts/ci-tree-reuse.mjs",
   "scripts/ci-unit-coverage.mjs",
+  "scripts/columns.mjs",
   "scripts/closing-film.ts",
   "scripts/cloud-mirror-drift-refresh.mjs",
   "scripts/cloudflare-standby-deploy.mjs",
@@ -391,6 +392,7 @@ export function runUnknownFlagGatesSourceTests() {
     "scripts/remote-check-plan.mjs": "a pure library: its parseArgs only SORTS argv into dispatch, retired and unknown, and its one caller, remote-check.mjs, refuses every retired and unknown flag by name from that result (tests/remote-check.test.ts)",
     "scripts/office-rule-unlock.ts": "its own mode switch prints usage and exits 1 on anything but --set-password or --unlock",
     "scripts/weekly-export-design-unlock.ts": "its own mode switch prints usage and exits 1 on anything but --set-password or --unlock",
+    "scripts/run-ts.mjs": "forwards every argument after the script path to that script, so a flag it does not know is the script's to judge, never its own",
   };
   {
     const PARSES_ARGS =
