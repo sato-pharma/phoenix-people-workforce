@@ -48,7 +48,7 @@ import {
   resolveOpenAiCopilotModel,
 } from "@/lib/ai/openai-client";
 import { sanitizeEmailTemplateHtml } from "@/lib/email/email-safety";
-import type { SatoAssistSource } from "@/lib/sato-email/source-document";
+import type { SatoAssistSource, SatoSourceRoute } from "@/lib/sato-email/source-document";
 import { toolboxPromptLines } from "@/lib/email/toolbar-tools";
 
 /** The composer's own subject cap, so a rewrite can never produce a draft the send route rejects. */
@@ -171,7 +171,19 @@ export function bracketTokens(value: string): string[] {
  * invented link and reaches the reader without a click.
  */
 export function linkTargets(html: string): string[] {
-  return Array.from(String(html ?? "").matchAll(/(?:href|src)\s*=\s*["']([^"']+)["']/gi)).map((match) =>
+  return [...linkHrefs(html), ...imageSources(html)];
+}
+
+/** The addresses a body's links lead to — a reader has to click one to go anywhere. */
+export function linkHrefs(html: string): string[] {
+  return Array.from(String(html ?? "").matchAll(/\bhref\s*=\s*["']([^"']+)["']/gi)).map((match) =>
+    match[1].trim().toLowerCase(),
+  );
+}
+
+/** The addresses a body's pictures are fetched from — fetched the moment the email is opened. */
+export function imageSources(html: string): string[] {
+  return Array.from(String(html ?? "").matchAll(/\bsrc\s*=\s*["']([^"']+)["']/gi)).map((match) =>
     match[1].trim().toLowerCase(),
   );
 }
@@ -233,6 +245,12 @@ export type SatoAssistSender = {
   instruction?: string;
   /** Document mode: the words read out of the file he uploaded. His document, so his facts. */
   sourceText?: string;
+  /**
+   * Document mode: how the file reached the model. On the picture route the model read the PAGE,
+   * and nothing was read out of it in words, so an address printed on that page cannot be found in
+   * `sourceText` — see `findLinkViolations`.
+   */
+  sourceRoute?: SatoSourceRoute;
   subject: string;
 };
 
@@ -302,16 +320,59 @@ export function findPolishViolations(
     if (lost.length > 0) violations.push(`gaps it filled in by itself (${lost.join(", ")})`);
   }
 
-  const allowedLinks = new Set([
+  violations.push(...findLinkViolations(candidate, sender));
+
+  return violations;
+}
+
+/** Every address the sender handed over: his own links, his request, and the words of his document. */
+function allowedAddresses(sender: SatoAssistSender): Set<string> {
+  return new Set([
     ...linkTargets(sender.bodyHtml),
     ...writtenUrls(String(sender.instruction ?? "")),
     // An address printed in his document is an address he handed over, exactly like one he typed.
     ...writtenUrls(String(sender.sourceText ?? "")),
   ]);
-  const mintedLinks = Array.from(new Set(linkTargets(candidate.bodyHtml).filter((href) => !allowedLinks.has(href))));
-  if (mintedLinks.length > 0) violations.push(`links nobody wrote (${mintedLinks.join(", ")})`);
+}
 
-  return violations;
+/**
+ * The address rule, shared by this composer and the CEO's (`ceo-email/assist.ts`).
+ *
+ * A minted address is refused in every mode — with ONE exception, and it is narrow (owner, 19
+ * December 2026, gap 2 of the document import: "solve those 3 gaps"). On the picture route the
+ * model read a scanned page or a photograph, and nothing was read out of it in words. A link that
+ * page PRINTS — "apply at careers.satopharma.com" — is the sender's, but there is no text to find
+ * it in, so every draft that carried it was refused as one nobody wrote, and the scan gave him no
+ * email at all. There, and only there, a LINK the draft carries is handed back as a check to open
+ * and confirm (`unreadLinks`) instead of a refusal.
+ *
+ * 🔴 A PICTURE ADDRESS IS STILL REFUSED ON EVERY ROUTE. A link waits for a click; an `<img src>` is
+ * fetched the moment the email opens, from wherever the model pointed it, and no check list the
+ * sender may skim stands between it and the whole distribution list.
+ */
+export function findLinkViolations(candidate: { bodyHtml: string }, sender: SatoAssistSender): string[] {
+  const allowed = allowedAddresses(sender);
+  const scanned = sender.sourceRoute === "picture";
+  const minted = Array.from(
+    new Set([...(scanned ? [] : linkHrefs(candidate.bodyHtml)), ...imageSources(candidate.bodyHtml)].filter((address) => !allowed.has(address))),
+  );
+  return minted.length > 0 ? [`links nobody wrote (${minted.join(", ")})`] : [];
+}
+
+/**
+ * Picture route only: the links in the draft that are not in anything he wrote, so he opens each
+ * one against the page before the email goes out. Empty on every other route, where the same link
+ * is a refusal (`findLinkViolations`).
+ */
+export function unreadLinks(candidate: { bodyHtml: string }, sender: SatoAssistSender): string[] {
+  if (sender.sourceRoute !== "picture") return [];
+  const allowed = allowedAddresses(sender);
+  return Array.from(new Set(linkHrefs(candidate.bodyHtml).filter((href) => !allowed.has(href)))).slice(0, MAX_CHECKS);
+}
+
+/** The sentence the sender reads for one link `unreadLinks` found. */
+export function unreadLinkCheck(href: string): string {
+  return `${href} — this link was read off the page, not out of the file's words. Open it and confirm it is the one the document prints, or remove it.`;
 }
 
 /** At most this many checks are listed — a longer list stops being read. */
@@ -666,6 +727,7 @@ function checkList(
   if (mode === "document" && source?.route === "picture") {
     return [
       "There are no words in that file, so the figures in this draft could not be checked against it. Read every number against the document before you send.",
+      ...unreadLinks(candidate, sender).map(unreadLinkCheck),
     ];
   }
   return unverifiedFigures(candidate, sender).map(
@@ -776,7 +838,13 @@ export async function polishSatoEmailDraft(input: SatoPolishRequest): Promise<Sa
     subject: cleanPolishedSubject(parsed.subject),
   };
 
-  const sender = { bodyHtml, instruction, sourceText: source?.text ?? "", subject };
+  const sender: SatoAssistSender = {
+    bodyHtml,
+    instruction,
+    sourceRoute: source?.route,
+    sourceText: source?.text ?? "",
+    subject,
+  };
   const violations = findPolishViolations(candidate, sender, mode);
   if (violations.length > 0) {
     throw new SatoPolishError(
