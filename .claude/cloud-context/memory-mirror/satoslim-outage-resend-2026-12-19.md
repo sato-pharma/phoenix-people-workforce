@@ -15,6 +15,4 @@ Undeliverable" (number problems, not payment). 7 older one-off refusals (13–16
 
 **Why:** the greeter never greets an order older than 2 hours, so nothing resends on its own after an outage.
 
-**How to apply:** the recipe in `docs/owner-operations-recipes.md` ("Resend the confirmation after Meta refused it",
-PR 1348) still says the 17 Dec orders "went to the agency as a list"; correct that line in the next Satoslim PR — it
-is a docs-only edit, so never a PR on its own. Related: [[the-satoslim-refused-flag]].
+**How to apply:** the recipe is "Resend the confirmation after Meta refused it" in `docs/owner-operations-recipes.md` (PR 1348, corrected by PR 1351, merged 19 Dec 21:13 Cairo). The 6 "Message Undeliverable" buyers (25775, 25784, 25834, 25843, 25844, 25850) went to the agency to call. Related: [[the-satoslim-refused-flag]].
