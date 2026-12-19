@@ -24,8 +24,9 @@ is listed in AGENTS.md §4, "THE GOLDEN RULES".
   request>` · `nothing is waiting on you. Idea: <what he gains>`, ONE idea on the subject he is on, always labelled, never the next
   surface of what just shipped, never housekeeping from a start-up notice. Re-checks, status reads, "continue" and closing words are done in the turn, never offered. 🔴 The quoted words are a
   message to CLAUDE — a physical act or a message to a person goes in the prose, with the exact path.
-- **Where the words go:** ghost text; where the session's tool list has `mcp__ccd_turn__wrap_up`, verbatim as
-  `actions[0].message`. `next-step-capture.mjs` WARNS — 🔴 never restore `{decision:"block"}`.
+- **Where the words go:** ghost text; where the session's tool list has `mcp__ccd_turn__wrap_up`, its `ask` plus a
+  reply button whose `label` answers it (no `message` field: the app refuses it since 9 Dec 2026, a click sends the
+  label). `next-step-capture.mjs` WARNS — 🔴 never restore `{decision:"block"}`.
 - Track multi-step work visibly; **finish every phase**; never silently drop anything.
 - 🥇 **NEVER ANSWER HIM LIKE A NEWCOMER** (2026-12-16) — a question mid-session is about YOUR OWN work with him: answer from it;
   not in view → Grep this session's transcript, then the memory notes and the module's rules, BEFORE saying you do not know
