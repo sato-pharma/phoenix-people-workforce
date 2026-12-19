@@ -32,9 +32,6 @@
 
 
 ## Inbox — new notes land here
-- [A DM outstation trip counts above 58 km](dm-outstation-line-is-above-58-km.md) - owner 18 Dec: "ABOVE 58 KM"; GPS tolerance under the 60 km minimum when reviewing expenses; 58 or less is rejected. The app's 60 km was not changed.
-- [Minia 1 sheet shops pinned at landmarks, 18 Dec](landmark-pins-minia-1-jonia-2026-12-18.md) - 26 rows for Jonia Wageh's area pinned by hand at a school/mosque/bank/hospital; the exact undo is in the note.
-- [An Ibn Sina split is settled by its ADDRESS alone](ibn-sina-split-settle-by-address-only.md) - 18 Dec: "only selling account" moved 15 of 57 the wrong way (restored); address must name exactly ONE of its bricks, minus street/shared-name traps.
 
 
 
