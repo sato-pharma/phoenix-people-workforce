@@ -590,6 +590,25 @@ export const MODULES = [
     keywords: ["visit report", "integrity board", "behaviour integrity", "photo sweep", "duplicate customers", "refused readings", "mock-location", "mock location detection"],
     tables: ["phoenix_crm_location_integrity", "phoenix_crm_behaviour_integrity", "phoenix_crm_photo_fingerprints"],
   },
+  // 🔴 SPLIT 2026-12-19, FOR THE FILE, NOT THE POINTER: `.claude/rules/phoenix-crm-boards.md` measured 35,848
+  // bytes against the 40,000 `MODULE_FILE_MAX_BYTES` cap. The Location integrity board's SCREEN moves out — how a
+  // case reads (one headline, the story on opening it), the filters, and the one mapping the screen and its
+  // export share — because its files are its own and none of its rules decides what a detector files, what is
+  // strong, who settles or who reads. Every detector, settlement and audience rule stays in
+  // `phoenix-crm-boards`, which KEEPS EVERY GLOB IT HAD, so a screen file loads the PAIR.
+  {
+    id: "phoenix-crm-integrity-board-screen",
+    title: "Phoenix CRM — the Location integrity board's screen: the case story, the filters, the export",
+    scope: "How the Location integrity board is read and judged from: one headline per case with the story and evidence on opening it, the sixteen filter groups in the address, the one row mapping and matcher the screen and its export share, and the case panel's prose.",
+    globs: [
+      "src/lib/crm-integrity/integrity-{board-filters,board-rows,case-map,case-story}.ts",
+      "src/components/crm-integrity/integrity-board-view.tsx",
+      "app/**/phoenix-crm/integrity/**",
+      "tests/crm-integrity-board-view*",
+    ],
+    keywords: ["integrity board filters", "integrity export", "case panel", "case story"],
+    tables: [],
+  },
   // 🔴 SPLIT 2026-10-20, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: `phoenix-crm-boards`'s
   // injected pointer measured 4,098 bytes against the 4,000-byte margin the moment the Visit Report's
   // manager choice landed (owner, 2026-10-20: "when you filter by manager you find no manager"). The
