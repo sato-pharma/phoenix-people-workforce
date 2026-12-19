@@ -16,6 +16,8 @@
 //   merge-settle.mjs   M1 the merge's own result read once, straight after `gh pr merge` (313 settle reads)
 //   scripts/after-merge.mjs   verify-shipped then post-deploy-errors as one background command
 //   .claude/settings.json env.MSYS2_ARG_CONV_EXCL   `git show origin/main:.mcp.json` no longer mangled
+//   .claude/settings.json env.PYTHONUTF8 + PYTHONIOENCODING   Arabic output no longer crashes Python
+//                      (the weekly repeat audit of 19 Dec 2026: 68 "charmap codec" crashes in 27 sessions)
 //
 // And the third round (two fixes; the C12 one is pinned in tests/secret-scan-push-guard.test.ts §8c):
 //
@@ -336,6 +338,11 @@ async function nextFiveRuleTests(): Promise<void> {
   for (const prefix of ["origin/", "refs/", "codex/", "claude/"]) {
     assert.ok(excluded.includes(prefix), `.claude/settings.json env.MSYS2_ARG_CONV_EXCL must exclude ${prefix}`);
   }
+
+  // Python on Windows writes to a pipe in cp1252, so any Arabic name crashed the run with "charmap codec"
+  // (68 crashes in 27 sessions, 13-19 Dec 2026) and sessions typed PYTHONIOENCODING by hand 354 times.
+  assert.equal(settings.env?.PYTHONUTF8, "1", ".claude/settings.json env.PYTHONUTF8 must be 1");
+  assert.equal(settings.env?.PYTHONIOENCODING, "utf-8", ".claude/settings.json env.PYTHONIOENCODING must be utf-8");
 }
 
 export async function runRepeatGuardsTests(): Promise<void> {

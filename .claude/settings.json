@@ -243,7 +243,9 @@
     ]
   },
   "env": {
-    "MSYS2_ARG_CONV_EXCL": "origin/;refs/;codex/;claude/"
+    "MSYS2_ARG_CONV_EXCL": "origin/;refs/;codex/;claude/",
+    "PYTHONUTF8": "1",
+    "PYTHONIOENCODING": "utf-8"
   },
   "permissions": {
     "allow": [
