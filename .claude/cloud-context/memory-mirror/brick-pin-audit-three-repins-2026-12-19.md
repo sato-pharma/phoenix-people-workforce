@@ -63,3 +63,18 @@ On 19 Dec 2026, about 20:30 Cairo, the owner asked "Check all brick pins" after 
 - **Phoenix CRM:** the 26 Shubrakhit clinics went from الرحمانيه to B182-5, each under 1 km from the pin. The 93 B182-1 places' brick name now reads دمنهور. 6 shop locations and 67 shop candidates were re-keyed to B182-5 in place, not deleted: they had already been searched from Shubrakhit's centre.
 - `TOWNS_OF_ONE_BRICK["B182-1"]` in `distributor-shop-location.ts` is now harmless: B182-1's pin is Damanhour, and the 8 both-town rows are still split by town. It can be removed in a later PR; that is not needed.
 - Backups in `phoenix_crm_backup_20261219`: `split_map_pre`, `split_move_plan`, `split_brick_pre`, `split_aliases_pre`, `split_places_pre`, `split_place_plan`, `split_shop_locations_pre`, `split_shop_candidates_pre`, `split_import_rows_pre`.
+
+**مدينة قنا and كامولا pinned, same evening** (owner: "Pin both bricks", about 21:35 Cairo):
+- **Why:** مدينة قنا B209B-4 had no pin row. The filing rule lent it the retired B209B-1 pin, but the shop queue (`phx_distributor_shops_to_search`) needs a real `brick_centroid` row, so Qena city's ~785 sheet shops were never searched. Three bricks held `shared_fallback` copies of Qena city's point: كامولا B167-2, الزينى B218-1 and the retired B209-1. Because of the tie, Qena city clinics filed under كامولا.
+- **Done** (guarded transaction):
+  - Inserted the B209B-4 pin at Google's Qena, 26.155061, 32.7160121.
+  - Moved كامولا (geo id 3554) to Google's Al Awsat Qamoula (Naqada), 25.8091826, 32.7463686. That is where its sheet shops are (اسمنت الاوسط قمولا).
+  - Also moved الزينى (geo id 4425) to Google's Az Zayniyyah Qibli (Luxor), 25.7534589, 32.6809182. That is the one place its sheet names. It had 0 places, and without this move the 51 clinics would have filed under الزينى instead of مدينة قنا.
+  - **51 places refiled كامولا → مدينة قنا** (all UE8, so no credit moved). B209B-4 now holds 85 places.
+- **Left on purpose:** 12 Hegaza (حجازة, Qus, east bank) places on قوص or نقادة. The new Kamula point is 8–10 km away, slightly nearer than قوص, but they are across the Nile in Qus district. A future capture in Hegaza may file under كامولا (same area UE8).
+- The queue now returns 785 B209B-4 shops (679 Ibn Sina, 106 Pharma Overseas), at the head of the queue: 118 of its first 200.
+- Backups: `qena_pins_pre`, `qena_refile_places_pre` and `qena_refile_plan`. Retired B209-1 keeps its copy (the Qena 1 ruling above).
+
+**أبنود pinned, same evening** (owner: "Pin أبنود"):
+- B209B-3 أبنود had no pin row; it borrowed the retired B209-2 pin (26.05098, 32.788653), 0.4 km from the town. A pin row was inserted at Google's Abnud, 26.0472818, 32.7890856 (`google_places`, success). A dry run moved no place: it has 0 clinics.
+- Its 22 sheet shops are NOT in the shop queue yet, and that is by design. The queue ranks shops in bricks where a doctor has a clinic first. More than 10,000 such shops are waiting, and the function returns 10,000 at most. Abnud's shops come after them, or sooner once a doctor's clinic files there.

@@ -451,6 +451,7 @@ import { runRecruitmentWhatsAppIntakeTests } from "./recruitment-whatsapp-intake
 import { runWhatsAppSelfClassificationTests } from "./whatsapp-self-classification.test.ts";
 import { runWhatsAppClassifyReaskTests } from "./whatsapp-classify-reask.test.ts";
 import { runWhatsAppTypedRoleAnswerTests } from "./whatsapp-typed-role-answer.test.ts";
+import { runWhatsAppForwarderNumberTests } from "./whatsapp-forwarder-number.test.ts";
 import { runWhatsAppFinishedSweepTests } from "./whatsapp-finished-sweep.test.ts";
 import { runWhatsAppOwnerMirrorTests } from "./whatsapp-owner-mirror.test.ts";
 import { runWhatsAppCoexistenceHistoryTests } from "./recruitment-whatsapp-coexistence-history.test.ts";
@@ -4687,6 +4688,7 @@ await runTest("recruitment whatsapp intake", runRecruitmentWhatsAppIntakeTests);
 await runTest("whatsapp self-classification menus and replies", runWhatsAppSelfClassificationTests);
 await runTest("whatsapp classification re-asks a stalled conversation", runWhatsAppClassifyReaskTests);
 await runTest("whatsapp role list: a short typed role naming a row on the list is taken as the tap, a note or greeting is not", runWhatsAppTypedRoleAnswerTests);
+await runTest("whatsapp forwarder number: one applicant's own two records are not a forwarder's, two different people are", runWhatsAppForwarderNumberTests);
 await runTest("whatsapp classification sweeps conversations that finished but stayed open", runWhatsAppFinishedSweepTests);
 await runTest("whatsapp text-only applicant recovery", runWhatsAppTextOnlyApplicantTests);
 await runTest("whatsapp reply answers what they asked", runWhatsAppReplyAnswersTheQuestionTests);
