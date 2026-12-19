@@ -118,7 +118,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/ram-reclaim.ps1` | 6849 | `f1c431c19efe8d79` |
 | `scripts/refresh-whatsapp-apk.sh` | 3650 | `985d05e4b240040e` |
 | `scripts/remove-ftp-github-mcp.mjs` | 6296 | `6686a6d89b0236e7` |
-| `scripts/repeat-audit/weekly.mjs` | 7319 | `a72b9809619968bf` |
+| `scripts/repeat-audit/weekly.mjs` | 8035 | `87a3ac1511003b24` |
 | `scripts/repo-archive.mjs` | 39620 | `e3e40f96c2303058` |
 | `scripts/restore-drill/fetch.sh` | 1480 | `91583dc7334b1090` |
 | `scripts/restore-drill/run-drill.sh` | 1974 | `0972aef2b646f7fc` |

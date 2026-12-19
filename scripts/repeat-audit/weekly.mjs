@@ -22,6 +22,7 @@ const root = path.join(os.homedir(), '.claude', 'projects');
 
 const calls = []; // { sid, ts, folder, tool, key, id }
 const errors = new Map(); // tool_use_id -> text
+const charmap = new Set(); // tool_use_ids whose result shows a Python cp1252 crash, failed or not (a crash before an echo exits 0)
 let files = 0;
 for (const d of fs.readdirSync(root)) {
   const dp = path.join(root, d);
@@ -37,7 +38,7 @@ for (const d of fs.readdirSync(root)) {
       if (line.length > 400000) continue;
       const isUse = line.includes('"tool_use"') && line.includes('"type":"assistant"');
       const isErr = line.includes('"is_error":true');
-      if (!isUse && !isErr) continue;
+      if (!isUse && !isErr && !line.includes("'charmap' codec")) continue;
       let j;
       try { j = JSON.parse(line); } catch { continue; }
       if (Date.parse(j.timestamp) < since) continue;
@@ -48,7 +49,8 @@ for (const d of fs.readdirSync(root)) {
           const i = b.input || {};
           const key = String(i.command ?? i.file_path ?? i.pattern ?? i.query ?? i.prompt?.slice(0, 200) ?? i.skill ?? i.url ?? JSON.stringify(i).slice(0, 200));
           calls.push({ sid, ts: j.timestamp, folder: d, tool: b.name, key, id: b.id });
-        } else if (b.type === 'tool_result' && b.is_error) {
+        } else if (b.type === 'tool_result' && JSON.stringify(b.content ?? '').includes("'charmap' codec can't encode")) charmap.add(b.tool_use_id);
+        if (b.type === 'tool_result' && b.is_error) {
           const txt = Array.isArray(b.content) ? b.content.map((x) => x.text || '').join(' ') : String(b.content ?? '');
           errors.set(b.tool_use_id, txt.replace(/\s+/g, ' ').slice(0, 400));
         }
@@ -89,6 +91,9 @@ const rows = [
   ['C20 mirror refusals', errOf(/C20 — this push touches/)],
   ['hand-run merge settles (gh pr view … mergedAt)', calls.filter((c) => c.tool === 'Bash' && /gh pr view\b[^\n]*mergedAt/.test(c.key)).length],
   ['hand-run verify-shipped / post-deploy-errors (not after-merge)', calls.filter((c) => c.tool === 'Bash' && /verify-shipped|post-deploy-errors/.test(c.key) && !/after-merge/.test(c.key)).length],
+  ['Python \'charmap\' crashes on Arabic (fixed 19 Dec: PYTHONIOENCODING=utf-8, Windows user setting)', charmap.size],
+  ['commands typing PYTHONIOENCODING by hand', calls.filter((c) => /^(Bash|PowerShell)$/.test(c.tool) && /PYTHONIOENCODING/.test(c.key)).length],
+  ['PDF page reads refused "pdftoppm is not installed" (fixed 16 Dec 05:16 Cairo: poppler installed)', errOf(/pdftoppm is not installed/)],
   ['foreground sleeps (sleep / Start-Sleep)', calls.filter((c) => /^(Bash|PowerShell)$/.test(c.tool) && /\b(?:sleep|Start-Sleep)\s+\d/.test(c.key)).length],
 ];
 for (const [k, v] of rows) say(`${String(v).padStart(9)}  ${k}`);
