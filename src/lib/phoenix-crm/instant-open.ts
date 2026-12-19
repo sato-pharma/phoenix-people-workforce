@@ -11,6 +11,10 @@
  * answer replaces the copy for next time, and the page reads the day, the counts, the commitments and the call
  * prep again the moment it opens from a copy (`src/components/phoenix-crm/instant-open-client.ts`).
  *
+ * THE PLAN (owner, 19 Dec 2026: "give the Plan page a saved copy like Visits"): the same worker, registered a second
+ * time on the Plan page alone, keeps that page's copy beside Visits' under the same guards, with its own served
+ * note. Opened from the copy, the month's plan is read again at once and the board stays locked until it lands.
+ *
  * The guards, each on its own:
  *   - ONE DISTRICT FIRST: only `INSTANT_OPEN_VISITS_HR_IDS`, signed in as themself (never a test account or the Super
  *     Admin's View as Seat). Anyone else's Visits page takes the worker away and deletes the copy.
@@ -25,6 +29,7 @@
 
 import { hrIdsMatch } from "@/lib/hr-id";
 import { cairoBusinessDay } from "@/lib/phoenix-crm/calendar";
+import { INSTANT_OPEN_PLAN_PATH, INSTANT_OPEN_VISITS_PATH } from "@/lib/phoenix-crm/instant-open-paths";
 
 export { INSTANT_OPEN_MAX_AGE_MS, INSTANT_OPEN_VISITS_PATH } from "@/lib/phoenix-crm/instant-open-paths";
 
@@ -48,6 +53,17 @@ export function instantOpenVisitsFor(viewer: InstantOpenViewer): boolean {
   if (viewer.seatView || viewer.testPersona) return false;
   const hrId = viewer.hrId?.trim();
   return Boolean(hrId) && INSTANT_OPEN_VISITS_HR_IDS.some((enrolled) => hrIdsMatch(enrolled, hrId));
+}
+
+/**
+ * The page a module opens from the saved copy, or null. Visits first (18 Dec 2026), then the Plan (owner, 19 Dec
+ * 2026: "give the Plan page a saved copy like Visits"), for the same reps under the same guards: opened from the
+ * copy, the month's plan is read again at once (plan-board.tsx), and every save is judged by the server as today.
+ */
+export function instantOpenPathFor(moduleKey: string): string | null {
+  if (moduleKey === "visits") return INSTANT_OPEN_VISITS_PATH;
+  if (moduleKey === "plan") return INSTANT_OPEN_PLAN_PATH;
+  return null;
 }
 
 const MINUTE_MS = 60 * 1000;

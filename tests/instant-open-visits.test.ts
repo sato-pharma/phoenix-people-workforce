@@ -3,15 +3,19 @@ import { readFileSync } from "node:fs";
 import { createContext, runInContext } from "node:vm";
 
 import { servedJustNow } from "../src/components/phoenix-crm/instant-open-client.ts";
-import { INSTANT_OPEN_VISITS_HR_IDS, instantOpenVisitsFor, visitDayEndsAt } from "../src/lib/phoenix-crm/instant-open.ts";
+import { INSTANT_OPEN_VISITS_HR_IDS, instantOpenPathFor, instantOpenVisitsFor, visitDayEndsAt } from "../src/lib/phoenix-crm/instant-open.ts";
 import {
   INSTANT_OPEN_COPY_CACHE,
   INSTANT_OPEN_MAX_AGE_MS,
+  INSTANT_OPEN_PAGES,
+  INSTANT_OPEN_PLAN_PATH,
+  INSTANT_OPEN_PLAN_SERVED_KEY,
   INSTANT_OPEN_SERVED_FRESH_MS,
   INSTANT_OPEN_SERVED_KEY,
   INSTANT_OPEN_STATIC_CACHE,
   INSTANT_OPEN_VISITS_PATH,
   INSTANT_OPEN_VISITS_WORKER,
+  servedKeyFor,
 } from "../src/lib/phoenix-crm/instant-open-paths.ts";
 import { sanitizePageTimings } from "../src/lib/observability/page-timing-intake.ts";
 import { readSummaryRow } from "../src/lib/system-audit/slow-pages.ts";
@@ -26,7 +30,9 @@ import { stripComments, stripSqlComments } from "./support/comment-strip.ts";
  *   - the server's answer always becomes the next copy, and the sign-in page or a refusal deletes it;
  *   - only a fresh load of Visits itself is answered from the copy — every read and save goes to the server;
  *   - the page reads the day and the counts again when it opened from the copy;
- *   - a copy open is filed in the page timer as kind "copy", never among the network loads.
+ *   - a copy open is filed in the page timer as kind "copy", never among the network loads;
+ *   - the Plan (owner, 19 Dec 2026: "give the Plan page a saved copy like Visits") is the same worker registered
+ *     on the Plan page: its own copy, its own served note, and the month read again when it opened from the copy.
  *
  * Files are read inside the function, never at module load, so a break test sees the edited file.
  */
@@ -40,17 +46,22 @@ function code(path: string): string {
 
 const ORIGIN = "https://phoenix.test";
 const VISITS_URL = `${ORIGIN}${INSTANT_OPEN_VISITS_PATH}`;
+const PLAN_URL = `${ORIGIN}${INSTANT_OPEN_PLAN_PATH}`;
 
 type WorkerHooks = {
   CLOCK_SLACK_MS: number;
   COPY_CACHE: string;
   MAX_AGE_MS: number;
+  PAGE: string | null;
+  PLAN_PATH: string;
+  PLAN_SERVED_KEY: string;
   SERVED_KEY: string;
   STATIC_CACHE: string;
   VISITS_PATH: string;
   copyIsUsable: (meta: unknown, now: number) => boolean;
+  isPageOpen: (request: unknown, url: URL, origin: string) => boolean;
   isStaticAsset: (request: unknown, url: URL, origin: string) => boolean;
-  isVisitsOpen: (request: unknown, url: URL, origin: string) => boolean;
+  pageOf: (scope: unknown) => string | null;
   stampsOf: (html: string) => { until: number; who: string } | null;
   verdictOf: (response: unknown, pathname: string, html: string | null) => "forget" | "keep" | "save";
 };
@@ -88,10 +99,14 @@ function fakeCaches() {
   return { api, stores };
 }
 
-/** The worker file, run as a service worker would run it, against a fake network and fake caches. */
-function loadWorker(network: () => Promise<Response>) {
+/**
+ * The worker file, run as a service worker would run it, against a fake network and fake caches, registered on
+ * `scope` (Visits unless said). Pass `shared` to run a second registration over the same caches, as a tablet does.
+ */
+function loadWorker(network: () => Promise<Response>, scope = VISITS_URL, shared?: ReturnType<typeof fakeCaches>) {
   const listeners = new Map<string, (event: unknown) => void>();
-  const { api, stores } = fakeCaches();
+  const caches = shared ?? fakeCaches();
+  const { api, stores } = caches;
   let now = Date.UTC(2026, 11, 18, 19, 0); // 21:00 Cairo
   const FakeDate = class extends Date {
     static now() {
@@ -102,11 +117,13 @@ function loadWorker(network: () => Promise<Response>) {
     addEventListener: (type: string, listener: (event: unknown) => void) => listeners.set(type, listener),
     clients: { claim: async () => undefined },
     location: { origin: ORIGIN },
+    registration: { scope },
     skipWaiting: () => undefined,
   } as Record<string, unknown>;
   const context = createContext({ Date: FakeDate, Headers, JSON, Math, Number, Promise, Response, String, URL, caches: api, fetch: network, self });
   runInContext(read("public/phoenix-visits-sw.js"), context);
   return {
+    caches,
     hooks: self.__phxVisitsCopy as WorkerHooks,
     setNow: (value: number) => {
       now = value;
@@ -172,6 +189,9 @@ export async function runInstantOpenVisitsTests() {
   assert.equal(hooks.SERVED_KEY, INSTANT_OPEN_SERVED_KEY, "the same served note");
   assert.equal(hooks.MAX_AGE_MS, INSTANT_OPEN_MAX_AGE_MS, "the same age cap");
   assert.equal(INSTANT_OPEN_VISITS_WORKER, "/phoenix-visits-sw.js", "the worker is the file in public/");
+  assert.equal(hooks.PLAN_PATH, INSTANT_OPEN_PLAN_PATH, "the worker and the page name the same Plan page");
+  assert.equal(hooks.PLAN_SERVED_KEY, INSTANT_OPEN_PLAN_SERVED_KEY, "and the same Plan note");
+  assert.equal(hooks.PAGE, INSTANT_OPEN_VISITS_PATH, "a registration on Visits serves Visits");
 
   const until = Date.UTC(2026, 11, 19, 0, 0);
   const stamped = (who = "PD-0029") =>
@@ -191,12 +211,12 @@ export async function runInstantOpenVisitsTests() {
   assert.equal(hooks.copyIsUsable({ ...meta, who: "" }, saved + 60_000), false, "a copy that does not say whose it is is never served");
 
   const navigate = { method: "GET", mode: "navigate" };
-  assert.equal(hooks.isVisitsOpen(navigate, new URL(VISITS_URL), ORIGIN), true, "a fresh load of Visits");
-  assert.equal(hooks.isVisitsOpen(navigate, new URL(`${VISITS_URL}?add=visit`), ORIGIN), false, "the portal's + goes to the server");
-  assert.equal(hooks.isVisitsOpen({ method: "GET", mode: "cors" }, new URL(VISITS_URL), ORIGIN), false, "a tap inside the app (the app's own fetch) goes to the server");
-  assert.equal(hooks.isVisitsOpen({ method: "POST", mode: "navigate" }, new URL(VISITS_URL), ORIGIN), false, "a post is never answered from a copy");
-  assert.equal(hooks.isVisitsOpen(navigate, new URL(`${ORIGIN}/employee-portals/field-crm/list`), ORIGIN), false, "no other page");
-  assert.equal(hooks.isVisitsOpen(navigate, new URL(`https://elsewhere.test${INSTANT_OPEN_VISITS_PATH}`), ORIGIN), false, "no other site");
+  assert.equal(hooks.isPageOpen(navigate, new URL(VISITS_URL), ORIGIN), true, "a fresh load of Visits");
+  assert.equal(hooks.isPageOpen(navigate, new URL(`${VISITS_URL}?add=visit`), ORIGIN), false, "the portal's + goes to the server");
+  assert.equal(hooks.isPageOpen({ method: "GET", mode: "cors" }, new URL(VISITS_URL), ORIGIN), false, "a tap inside the app (the app's own fetch) goes to the server");
+  assert.equal(hooks.isPageOpen({ method: "POST", mode: "navigate" }, new URL(VISITS_URL), ORIGIN), false, "a post is never answered from a copy");
+  assert.equal(hooks.isPageOpen(navigate, new URL(`${ORIGIN}/employee-portals/field-crm/list`), ORIGIN), false, "no other page");
+  assert.equal(hooks.isPageOpen(navigate, new URL(`https://elsewhere.test${INSTANT_OPEN_VISITS_PATH}`), ORIGIN), false, "no other site");
   assert.equal(hooks.isStaticAsset({ method: "GET" }, new URL(`${ORIGIN}/_next/static/chunks/a1.js`), ORIGIN), true, "the page's own script files are kept");
   assert.equal(hooks.isStaticAsset({ method: "GET" }, new URL(`${ORIGIN}/api/phoenix-crm/visits`), ORIGIN), false, "a read is never kept");
 
@@ -250,6 +270,47 @@ export async function runInstantOpenVisitsTests() {
   await worker.message("forget");
   assert.equal(worker.stores.size, 0, "forget deletes both caches");
 
+  // ── The Plan: the same worker, registered on the Plan page ──────────────────────────────────────
+  assert.deepEqual([...INSTANT_OPEN_PAGES], [INSTANT_OPEN_VISITS_PATH, INSTANT_OPEN_PLAN_PATH], "Visits and Plan, and no other page, open from a copy");
+  assert.equal(instantOpenPathFor("visits"), INSTANT_OPEN_VISITS_PATH, "the Visits module mounts the copy on its page");
+  assert.equal(instantOpenPathFor("plan"), INSTANT_OPEN_PLAN_PATH, "the Plan module mounts it on its page");
+  assert.equal(instantOpenPathFor("list"), null, "no other module does");
+  assert.equal(servedKeyFor(INSTANT_OPEN_VISITS_PATH), INSTANT_OPEN_SERVED_KEY, "Visits keeps its served note, so a tablet's older worker still tells it");
+  assert.equal(servedKeyFor(INSTANT_OPEN_PLAN_PATH), INSTANT_OPEN_PLAN_SERVED_KEY, "the Plan has its own");
+  assert.notEqual(INSTANT_OPEN_PLAN_SERVED_KEY, INSTANT_OPEN_SERVED_KEY, "one page's copy open is never read as the other's");
+  assert.equal(servedKeyFor("/employee-portals/field-crm/list"), null, "any other page: no note is read");
+  assert.equal(hooks.pageOf(`${ORIGIN}/employee-portals/field-crm/`), null, "a scope that is neither page serves nothing");
+  assert.equal(hooks.pageOf(undefined), null, "nor does a worker with no scope");
+
+  answer = () => Promise.resolve(page(stamped().replace("Visits", "Plan")));
+  const visitsWorker = loadWorker(() => answer());
+  const planWorker = loadWorker(() => answer(), PLAN_URL, visitsWorker.caches);
+  assert.equal(planWorker.hooks.PAGE, INSTANT_OPEN_PLAN_PATH, "a registration on the Plan serves the Plan");
+  assert.equal(planWorker.hooks.isPageOpen(navigate, new URL(PLAN_URL), ORIGIN), true, "a fresh load of the Plan");
+  assert.equal(planWorker.hooks.isPageOpen(navigate, new URL(VISITS_URL), ORIGIN), false, "the Plan's registration never answers Visits");
+  assert.equal(visitsWorker.hooks.isPageOpen(navigate, new URL(PLAN_URL), ORIGIN), false, "and Visits' never answers the Plan");
+  assert.equal(planWorker.hooks.verdictOf({ ok: true, redirected: false, status: 200, type: "basic" }, INSTANT_OPEN_VISITS_PATH, stamped()), "forget", "an answer for another page is never saved as the Plan");
+
+  planWorker.setNow(saved);
+  await planWorker.request({ url: PLAN_URL });
+  const planCopy = planWorker.stores.get(INSTANT_OPEN_COPY_CACHE)?.get(INSTANT_OPEN_PLAN_PATH);
+  assert.ok((await planCopy?.clone().text())?.includes("Plan"), "the Plan's first load is saved under the Plan");
+  assert.equal(planWorker.stores.get(INSTANT_OPEN_COPY_CACHE)?.has(INSTANT_OPEN_VISITS_PATH), false, "and never as Visits");
+  planWorker.setNow(saved + 10 * 60_000);
+  answer = () => Promise.resolve(page(stamped().replace("Visits", "Plan, fresh")));
+  const planAgain = await planWorker.request({ url: PLAN_URL });
+  assert.ok((await planAgain!.text()).includes(">Plan<"), "the next fresh load of the Plan opens from its copy");
+  assert.equal(servedJustNow(await planWorker.stores.get(INSTANT_OPEN_COPY_CACHE)?.get(INSTANT_OPEN_PLAN_SERVED_KEY)?.clone().json(), saved + 10 * 60_000 + 500), true, "leaving the Plan's own note");
+  assert.equal(planWorker.stores.get(INSTANT_OPEN_COPY_CACHE)?.has(INSTANT_OPEN_SERVED_KEY), false, "never Visits' note");
+  assert.ok((await planWorker.stores.get(INSTANT_OPEN_COPY_CACHE)?.get(INSTANT_OPEN_PLAN_PATH)?.clone().text())?.includes("Plan, fresh"), "and the server's answer is the Plan's next copy");
+  planWorker.setNow(until + 1);
+  answer = () => Promise.resolve(page(stamped().replace("Visits", "Plan, new day")));
+  assert.ok((await (await planWorker.request({ url: PLAN_URL }))!.text()).includes("Plan, new day"), "after 02:00 the Plan's copy is never served either");
+  assert.equal(await planWorker.request({ mode: "cors", url: `${ORIGIN}/api/phoenix-crm/monthly-plans` }), null, "the Plan's own read always goes to the server");
+  const lost = loadWorker(() => answer(), `${ORIGIN}/employee-portals/field-crm/list`);
+  assert.equal(await lost.request({ url: `${ORIGIN}/employee-portals/field-crm/list` }), null, "a registration on any other page answers nothing");
+  assert.equal(await lost.request({ mode: "no-cors", url: `${ORIGIN}/_next/static/chunks/a1.js` }), null, "not even a script file");
+
   // ── The served note is about this load only ───────────────────────────────────────────────────
   assert.equal(servedJustNow({ servedAt: 1_000 }, 1_000 + INSTANT_OPEN_SERVED_FRESH_MS + 1), false, "an old note is not about the load on screen");
   assert.equal(servedJustNow({ servedAt: "1000" }, 1_000), false, "a note that is not a time is ignored");
@@ -269,21 +330,27 @@ export async function runInstantOpenVisitsTests() {
 
   // ── The wiring: who mounts what ───────────────────────────────────────────────────────────────
   const modulePage = code("app/employee-portals/field-crm/[module]/page.tsx");
+  assert.ok(modulePage.includes("const copyPath = instantOpenPathFor(moduleKey);"), "the module page asks which page, if any, opens from a copy");
   assert.match(
     modulePage,
-    /moduleKey === "visits" \? \(\s*<InstantOpenVisits copyUntil=\{visitDayEndsAt\(new Date\(\)\)\} enrolled=\{instantOpenVisitsFor\(access\)\} who=\{access\.hrId \?\? null\} \/>/,
-    "the Visits page stamps its visit day and its owner, and decides enrolment on the server",
+    /copyPath \? \(\s*<InstantOpenVisits copyUntil=\{visitDayEndsAt\(new Date\(\)\)\} enrolled=\{instantOpenVisitsFor\(access\)\} path=\{copyPath\} who=\{access\.hrId \?\? null\} \/>/,
+    "Visits and the Plan stamp their visit day and their owner, and enrolment is decided on the server",
   );
   const login = code("app/login/page.tsx");
   assert.ok(login.includes("<ForgetInstantOpenCopy />"), "the sign-in page deletes the copy, so no one meets the last person's Visits");
   const visitsTab = code("src/components/phoenix-crm/visits-tab.tsx");
   assert.ok(visitsTab.includes('useEffect(() => whenOpenedFromCopy("visits-day", reloadDay), [reloadDay]);'), "opened from the copy, the day is read again at once");
+  const planBoard = code("src/components/phoenix-crm/plan-board.tsx");
+  assert.ok(planBoard.includes('useEffect(() => whenOpenedFromCopy("plan-month", resource.reload), [resource.reload]);'), "opened from the copy, the Plan's month is read again at once");
   const app = code("src/components/phoenix-crm/phoenix-crm-app.tsx");
   assert.ok(app.includes('useEffect(() => whenOpenedFromCopy("overview", refreshOverviewOnWake), [refreshOverviewOnWake]);'), "and the counts, by the quiet wake-up path");
   const beacon = code("src/components/layout/page-timing-beacon.tsx");
   assert.ok(beacon.includes("...(openedFromCopySoFar() ? { copy: true } : {})"), "the page timer marks a copy open");
   const component = code("src/components/phoenix-crm/instant-open-visits.tsx");
   assert.ok(component.includes("void retireInstantOpen();"), "anyone not enrolled loses the worker and the copy");
+  assert.ok(component.includes("void startInstantOpen(who, path);"), "an enrolled rep's worker is registered on the page he is on");
   const client = code("src/components/phoenix-crm/instant-open-client.ts");
   assert.ok(client.includes("return script.endsWith(INSTANT_OPEN_VISITS_WORKER);"), "the retirement removes this worker only — never OneSignal's");
+  assert.ok(client.includes("for (const page of INSTANT_OPEN_PAGES) {"), "and removes it from both pages, Visits and Plan");
+  assert.ok(client.includes("await navigator.serviceWorker.register(INSTANT_OPEN_VISITS_WORKER, { scope: path });"), "each page's worker is scoped to that page alone");
 }
