@@ -917,17 +917,22 @@ function runVocabularyTests() {
 
   // The three words are the axis, and ONLY the axis. missed, not_due, off_plan and untouched are not
   // points on the same scale, and folding them in would say a doctor nobody reached is merely
-  // "below". Exact is the only pass — over-visiting is a deviation on the owner's rule — so emerald
-  // must never spread to a second status.
+  // "below". On the plan axis Exact is the only pass — over-visiting is a deviation on the owner's
+  // rule — so emerald never spreads to Above or any other plan status. The one other green is
+  // "At norm", the GRADE basis's pass (KPI rule 7), which only the Phoenix CRM List draws (owner,
+  // 19 Dec 2026: "Compare with the norm"); it never appears on the plan axis.
   assert.ok(repsList.includes('missed: "Missed"'), "missed keeps its own word — it is not a point on the plan axis");
   assert.ok(repsList.includes('untouched: "No activity"'), "untouched keeps its own word");
-  const emerald = repsList.split("\n").filter((line) => line.includes("emerald") && line.includes(":"));
-  assert.equal(
-    emerald.length,
-    1,
-    `exactly one status may be green, and it must be the exact match — got: ${emerald.join(" | ")}`,
+  const emerald = repsList
+    .split("\n")
+    .filter((line) => line.includes("emerald") && line.includes(":"))
+    .map((line) => line.trim().split(":")[0])
+    .sort();
+  assert.deepEqual(
+    emerald,
+    ["at_norm", "on_plan"],
+    `green belongs to the exact match on the plan axis and to At norm on the grade axis, nothing else — got: ${emerald.join(" | ")}`,
   );
-  assert.ok(emerald[0].trim().startsWith("on_plan:"), `emerald belongs to on_plan alone — got: ${emerald[0]}`);
 }
 
 /**

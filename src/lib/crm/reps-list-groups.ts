@@ -7,7 +7,7 @@
  */
 
 import type { RepsListContact } from "@/lib/crm/reps-list";
-import { ACTIVITY_FILTER_ORDER, ACTIVITY_LABEL, UNVISITED_STATUSES, type RepsListActivityStatus } from "@/lib/crm/reps-list-activity";
+import { ACTIVITY_LABEL, UNVISITED_STATUSES, activityStatusesFor, type RepsListActivity, type RepsListActivityStatus } from "@/lib/crm/reps-list-activity";
 import { regionManagerTitle } from "@/lib/phoenix-crm/region-manager-groups";
 
 /** A group's heading: "Delta (2) · Sahar El Gallad", or the region alone when the manager is not known. */
@@ -173,7 +173,7 @@ export function listMix(
 }
 
 /** One contact's month, as the table's activity chip reads it, or null when the month could not score him. */
-type ActivityStatusOf = { activity?: { status: RepsListActivityStatus } | null; listType: string };
+type ActivityStatusOf = { activity?: Pick<RepsListActivity, "norm" | "status"> | null; listType: string };
 
 /**
  * The opened list's month in one bar: how many CONTACTS sit in each activity status, in the table filter's own order
@@ -187,7 +187,11 @@ export function listMonthMix(rows: readonly ActivityStatusOf[]): { count: number
     if (row.listType === "Pharmacy" || !row.activity) continue;
     counts.set(row.activity.status, (counts.get(row.activity.status) ?? 0) + 1);
   }
-  return ACTIVITY_FILTER_ORDER.map((status) => ({ count: counts.get(status) ?? 0, label: ACTIVITY_LABEL[status], status }));
+  return activityStatusesFor(rows.map((row) => row.activity)).map((status) => ({
+    count: counts.get(status) ?? 0,
+    label: ACTIVITY_LABEL[status],
+    status,
+  }));
 }
 
 /**

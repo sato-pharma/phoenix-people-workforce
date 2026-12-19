@@ -17,12 +17,18 @@ import {
   UNVISITED_STATUSES,
   activityCountLabel,
   activityForContact,
+  activityMeaningOf,
+  activityStatusesFor,
   buildRepsListActivityIndex,
   countUnvisited,
+  gradeNormActivity,
   type RepsListActivity,
   type RepsListActivityStatus,
 } from "../src/lib/crm/reps-list-activity.ts";
 import { repKeyOfHrIdRead } from "../src/lib/crm/reps-list-activity-data.ts";
+import { frequencyNormFor } from "../src/lib/crm/phoenix-kpi-rules.ts";
+import { withGradeNorms } from "../src/lib/crm/reps-list-board.ts";
+import type { RepsListContact, RepsListForRep } from "../src/lib/crm/reps-list.ts";
 
 /**
  * Reps List — the activity column. What actually happened to each contact on a rep's own list.
@@ -323,6 +329,7 @@ export function runRepsListActivityTests() {
   // ───────────────────────────────────────────────────────────────────────────
   {
     const statuses: RepsListActivityStatus[] = [
+      "at_norm",
       "missed",
       "not_due",
       "off_plan",
@@ -361,10 +368,12 @@ export function runRepsListActivityTests() {
     assert.equal(ACTIVITY_FILTER_ORDER[0], "untouched", "the two that need action lead the list");
     assert.equal(ACTIVITY_FILTER_ORDER[1], "missed");
 
-    // ON PLAN IS THE ONLY GREEN. Owner's ruling: visiting more than the plan asked for is a
-    // deviation, not a win — it is the error the retired Doctor Coverage board made.
+    // ON THE PLAN BASIS, EXACT IS THE ONLY GREEN. Owner's ruling: visiting more than the plan asked
+    // for is a deviation, not a win — it is the error the retired Doctor Coverage board made. "At
+    // norm" is the GRADE basis's pass (KPI rule 7: at least the norm passes), drawn only on the
+    // Phoenix CRM List, where "Above" can no longer occur for a graded doctor.
     const green = statuses.filter((status) => ACTIVITY_CLASS[status].includes("emerald"));
-    assert.deepEqual(green, ["on_plan"], "over-visiting must never be coloured as success");
+    assert.deepEqual(green, ["at_norm", "on_plan"], "over-visiting must never be coloured as success");
     assert.ok(
       !ACTIVITY_CLASS.over.includes("emerald") && !ACTIVITY_CLASS.over.includes("amber"),
       "over is its own signal — neither a pass nor falling behind",
@@ -528,5 +537,94 @@ export function runRepsListActivityTests() {
       2,
       "the picker must reuse SELECT_CLASS, not a size of its own — globals.css floors every form control at 16px below 768px, and a smaller class is either inert or reintroduces the iOS Safari zoom defect that floor was written to kill",
     );
+  }
+  // ───────────────────────────────────────────────────────────────────────────
+  // THE PHOENIX CRM LIST READS A DOCTOR'S VISITS AGAINST HIS GRADE'S NORM, NOT THE PLAN (owner,
+  // 19 Dec 2026, "Compare with the norm"). Ragaa Mosaad planned grade B Ahmed Fawzy Maagouz on five
+  // December days and saw him three times; her List read "Below 3 of 5" while her frequency sheet,
+  // and the KPI, ask two visits of a B doctor. Mohamed Abu Samra: four plan days, two visits, "Below
+  // 2 of 4". Both are past the norm and must read At norm.
+  // ───────────────────────────────────────────────────────────────────────────
+  {
+    // The KPIs' own norm (rule 7): PM A 3 · B 2 · C 1, AM-only A 1, a stored 0 or no grade is none.
+    const pm = new Set(["PM"] as const);
+    const amOnly = new Set(["AM"] as const);
+    const both = new Set(["AM", "PM"] as const);
+    assert.equal(frequencyNormFor(pm, "A"), 3);
+    assert.equal(frequencyNormFor(pm, "A+"), 3);
+    assert.equal(frequencyNormFor(pm, "B"), 2);
+    assert.equal(frequencyNormFor(pm, "C"), 1);
+    assert.equal(frequencyNormFor(undefined, "B"), 2, "a contact on no list is held to the PM standard, as the KPI does");
+    assert.equal(frequencyNormFor(amOnly, "A"), 1);
+    assert.equal(frequencyNormFor(amOnly, "B"), null, "an AM account's B carries no norm");
+    assert.equal(frequencyNormFor(both, "B"), 2, "on both lists the PM standard decides");
+    assert.equal(frequencyNormFor(pm, null), null);
+    assert.equal(frequencyNormFor(pm, "D"), null);
+
+    const planned = (visits: number, plannedCalls: number, plannedCallsToDate: number, status: RepsListActivityStatus): RepsListActivity => ({
+      delta: visits - plannedCallsToDate,
+      lastVisitDate: visits > 0 ? "2026-12-19" : null,
+      plannedCalls,
+      plannedCallsToDate,
+      status,
+      visits,
+    });
+
+    const maagouz = gradeNormActivity(planned(3, 5, 5, "under"), 2);
+    assert.equal(maagouz.status, "at_norm", "three visits to a grade B doctor are at norm, whatever the plan booked");
+    assert.equal(activityCountLabel(maagouz), "3 of 2", "the count is against the norm, not the five plan days");
+    const abuSamra = gradeNormActivity(planned(2, 4, 4, "under"), 2);
+    assert.equal(abuSamra.status, "at_norm");
+    assert.equal(activityCountLabel(abuSamra), "2 of 2");
+
+    const short = gradeNormActivity(planned(1, 1, 1, "on_plan"), 2);
+    assert.equal(short.status, "under", "one visit to a B doctor is Below even when the plan asked one");
+    assert.equal(activityCountLabel(short), "1 of 2");
+    assert.match(activityMeaningOf(short), /grade/, "Below on the grade basis says it is short of the grade, not the plan");
+    assert.match(activityMeaningOf(planned(1, 2, 2, "under")), /plan/, "Below on the plan basis still says plan");
+
+    const over = gradeNormActivity(planned(4, 2, 2, "over"), 3);
+    assert.equal(over.status, "at_norm", "extra visits past the norm are fine on the grade basis (rule 7)");
+
+    // Nothing seen yet keeps the plan's own words — "Not due yet" is never turned into an accusation.
+    assert.equal(gradeNormActivity(planned(0, 2, 1, "missed"), 2).status, "missed");
+    assert.equal(gradeNormActivity(planned(0, 2, 0, "not_due"), 2).status, "not_due");
+    assert.equal(gradeNormActivity(UNTOUCHED_ACTIVITY, 2).status, "untouched");
+    // No norm (ungraded) leaves the plan reading whole, as the KPI leaves him out.
+    const ungraded = planned(3, 5, 5, "under");
+    assert.equal(gradeNormActivity(ungraded, null), ungraded);
+
+    // The board: a doctor on both lists reads one chip on both rows; a pharmacy is never judged.
+    const row = (contactCrmId: number, listType: RepsListContact["listType"], grade: string | null, activity: RepsListActivity) =>
+      ({ activity, contactCrmId, grade, listType, name: `Contact ${contactCrmId}` }) as unknown as RepsListContact;
+    const list = {
+      counts: { am: 1, contacts: 3, pharmacy: 1, pm: 2, total: 4 },
+      groups: [
+        {
+          rows: [
+            row(82431, "PM", "B", planned(3, 5, 5, "under")),
+            row(500, "AM", "B", planned(2, 3, 3, "under")),
+            row(500, "PM", null, planned(2, 3, 3, "under")),
+            row(900, "Pharmacy", "B", planned(1, 3, 3, "under")),
+          ],
+        },
+      ],
+    } as unknown as RepsListForRep;
+    const judged = withGradeNorms(list).groups[0].rows;
+    assert.equal(judged[0].activity?.status, "at_norm", "Ragaa's 3 of 5 becomes At norm 3 of 2 on her List");
+    assert.equal(judged[0].activity?.norm, 2);
+    assert.equal(judged[1].activity?.status, "at_norm", "on AM and PM, the PM standard and the first grade decide");
+    assert.equal(judged[2].activity?.status, "at_norm", "the same doctor's second row reads the same chip");
+    assert.equal(judged[3].activity?.status, "under", "a pharmacy row is left on the plan reading");
+    assert.equal(judged[3].activity?.norm, undefined);
+
+    // "At norm" is offered only where the list is judged on the norm — never an empty manager filter.
+    assert.ok(activityStatusesFor(judged.map((entry) => entry.activity)).includes("at_norm"));
+    assert.ok(!activityStatusesFor(list.groups[0].rows.map((entry) => entry.activity)).includes("at_norm"));
+
+    // Only the Phoenix CRM List switches basis; the manager Reps List stays on the plan (2 Sep 2026).
+    const board = readFileSync("src/lib/crm/reps-list-board.ts", "utf8");
+    assert.match(board, /assembleBoard\(await buildOwnListCascade\(input\.scope\), input\.params\.month, "grade"\)/);
+    assert.match(board, /assembleBoard\(await buildRepsCascade\(input\), input\.params\.month\)/);
   }
 }

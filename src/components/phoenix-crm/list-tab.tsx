@@ -1089,7 +1089,7 @@ function BoardSection({
           "Not visited 84" with no window under it reads as a collapse in coverage. */}
       <p className="px-4 pt-4 text-phx-sm font-semibold text-slate-500 sm:px-5">
         {board.activityAvailable
-          ? `Visits and plan counted from ${dayLabel(`${board.activityMonth}-01`)} to ${dayLabelWithYear(board.activityAsOf)} Cairo.`
+          ? `Visits and plan counted from ${dayLabel(`${board.activityMonth}-01`)} to ${dayLabelWithYear(board.activityAsOf)} Cairo. At norm and Below compare this month's visits with what each contact's grade asks for.`
           : "The plan and visits for this month could not be read, so no activity is shown beside the contacts. The list below is complete and unaffected by that."}
       </p>
       <RepsListTiles board={board} gutter="px-4 sm:px-5" list={board.list} />

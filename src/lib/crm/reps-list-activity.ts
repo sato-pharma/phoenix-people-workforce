@@ -45,7 +45,7 @@ import type { RepDoctorFrequencyStatus, RepDoctorListDoctorRow } from "@/lib/crm
  * The six inherited members are `RepDoctorFrequencyStatus`, unchanged. `untouched` is this board's
  * own — see the header on why it cannot come from the plan/visits join.
  */
-export type RepsListActivityStatus = RepDoctorFrequencyStatus | "untouched";
+export type RepsListActivityStatus = RepDoctorFrequencyStatus | "untouched" | "at_norm";
 
 export type RepsListActivity = {
   /** Type-0 visits to this contact inside the window, burst-duplicates already collapsed. */
@@ -62,6 +62,12 @@ export type RepsListActivity = {
   /** Last type-0 visit inside the window, or null when there was none. */
   lastVisitDate: string | null;
   status: RepsListActivityStatus;
+  /**
+   * The visits his grade asks for in the month (`frequencyNormFor`, the KPIs' rule 7) — set only on
+   * the Phoenix CRM List, which compares a doctor's visits with that norm instead of with the plan
+   * (owner, 19 Dec 2026). Absent on the manager Reps List, which stays on the plan.
+   */
+  norm?: number | null;
 };
 
 /**
@@ -140,6 +146,7 @@ export function activityForContact(
  * The four statuses outside that triad keep their own words — they are not points on the same scale.
  */
 export const ACTIVITY_LABEL: Record<RepsListActivityStatus, string> = {
+  at_norm: "At norm",
   missed: "Missed",
   not_due: "Not due yet",
   off_plan: "Off plan",
@@ -157,6 +164,7 @@ export const ACTIVITY_LABEL: Record<RepsListActivityStatus, string> = {
  * rule); it does not have to be as terse as the screen.
  */
 export const ACTIVITY_MEANING: Record<RepsListActivityStatus, string> = {
+  at_norm: "Visited at least as many times this month as the doctor's grade asks for",
   missed: "On the plan and not visited yet",
   not_due: "On the plan, and every planned day is still ahead",
   off_plan: "Visited, but never on the plan",
@@ -165,6 +173,17 @@ export const ACTIVITY_MEANING: Record<RepsListActivityStatus, string> = {
   under: "Visited, but fewer times than the plan asked for",
   untouched: "Not on the plan and not visited",
 };
+
+/**
+ * The sentence for ONE contact — `ACTIVITY_MEANING`, except that "Below" on the grade basis is short
+ * of the grade's norm, not of the plan. The chip's title and the export both read it.
+ */
+export function activityMeaningOf(activity: RepsListActivity): string {
+  if (activity.norm != null && activity.status === "under") {
+    return "Visited, but fewer times this month than the doctor's grade asks for";
+  }
+  return ACTIVITY_MEANING[activity.status];
+}
 
 /**
  * Tailwind classes for the chip.
@@ -177,6 +196,7 @@ export const ACTIVITY_MEANING: Record<RepsListActivityStatus, string> = {
  * and a chip in the same hue would read as part of that signal.
  */
 export const ACTIVITY_CLASS: Record<RepsListActivityStatus, string> = {
+  at_norm: "bg-emerald-50 text-emerald-700 ring-emerald-200",
   missed: "bg-rose-50 text-rose-700 ring-rose-200",
   not_due: "bg-slate-50 text-slate-500 ring-slate-200",
   off_plan: "bg-slate-50 text-slate-600 ring-slate-300",
@@ -197,6 +217,10 @@ export const ACTIVITY_CLASS: Record<RepsListActivityStatus, string> = {
  * everything already, and "0 of 0" beside it would be noise.
  */
 export function activityCountLabel(activity: RepsListActivity): string | null {
+  // On the grade basis the denominator is the NORM — "3 of 2" is three visits against the two a grade
+  // B doctor needs, the number the rep's frequency sheet shows. A doctor not seen yet keeps the plan's
+  // own reading below (Missed "0 of 1", Not due yet, No activity), because those describe the plan.
+  if (activity.norm != null && activity.visits > 0) return `${activity.visits} of ${activity.norm}`;
   if (activity.plannedCallsToDate > 0) return `${activity.visits} of ${activity.plannedCallsToDate}`;
   if (activity.visits > 0) return `${activity.visits} ${activity.visits === 1 ? "visit" : "visits"}`;
   return null;
@@ -207,11 +231,24 @@ export const ACTIVITY_FILTER_ORDER: readonly RepsListActivityStatus[] = [
   "untouched",
   "missed",
   "under",
+  "at_norm",
   "on_plan",
   "over",
   "off_plan",
   "not_due",
 ];
+
+/**
+ * `ACTIVITY_FILTER_ORDER` for ONE list: "At norm" only where the list is judged against the grade's
+ * norm (the Phoenix CRM List). The manager Reps List stays on the plan, where "At norm" can never
+ * occur, so offering it there would be a filter that always answers nothing.
+ */
+export function activityStatusesFor(
+  activities: readonly (Pick<RepsListActivity, "norm"> | null | undefined)[],
+): readonly RepsListActivityStatus[] {
+  const graded = activities.some((activity) => activity?.norm != null);
+  return graded ? ACTIVITY_FILTER_ORDER : ACTIVITY_FILTER_ORDER.filter((status) => status !== "at_norm");
+}
 
 /**
  * The two statuses that mean "nobody has been here this month".
@@ -228,4 +265,24 @@ export const UNVISITED_STATUSES: ReadonlySet<RepsListActivityStatus> = new Set<R
 /** How many of these contacts went unvisited in the window — the tile's number. */
 export function countUnvisited(activities: readonly (RepsListActivity | null)[]): number {
   return activities.filter((activity) => activity != null && UNVISITED_STATUSES.has(activity.status)).length;
+}
+
+/**
+ * One contact's month judged against his GRADE'S NORM instead of against the plan — the Phoenix CRM
+ * List's reading (owner, 19 Dec 2026: "Compare with the norm").
+ *
+ * WHY. The plan reading compares visits with the days the rep's own plan booked a doctor, so a grade
+ * B doctor booked five times and seen three times read "Below 3 of 5" although the KPI asks for two
+ * and he was already past it (Ragaa Mosaad, December 2026). The rep reads her frequency as the grade's
+ * norm (A 3 · B 2 · C 1 on PM, A 1 on AM), so the List now says what the KPIs' Frequency report says:
+ * at least the norm is "At norm", fewer is "Below".
+ *
+ * A doctor not seen yet keeps the plan's status (Missed, Not due yet, No activity) — those describe
+ * the plan, and "Not due yet" must never turn into an accusation. A doctor with no norm (ungraded,
+ * or a grade his list holds to none) keeps the plan reading whole, exactly as the KPI leaves him out.
+ */
+export function gradeNormActivity(activity: RepsListActivity, norm: number | null): RepsListActivity {
+  if (norm == null || norm <= 0) return activity;
+  if (activity.visits <= 0) return { ...activity, norm };
+  return { ...activity, norm, status: activity.visits >= norm ? "at_norm" : "under" };
 }

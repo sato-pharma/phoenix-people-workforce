@@ -15,11 +15,11 @@ import { useDialogA11y } from "@/components/ui/use-dialog-a11y";
 import { useHydrated } from "@/hooks/use-hydrated";
 import {
   ACTIVITY_CLASS,
-  ACTIVITY_FILTER_ORDER,
   ACTIVITY_LABEL,
-  ACTIVITY_MEANING,
   UNVISITED_STATUSES,
   activityCountLabel,
+  activityStatusesFor,
+  activityMeaningOf,
   type RepsListActivity,
 } from "@/lib/crm/reps-list-activity";
 import { TableSearchInput } from "@/components/ui/sortable-table";
@@ -966,7 +966,7 @@ function ActivityChip({ activity }: { activity: RepsListActivity | null | undefi
   return (
     <span
       className={`mt-0.5 inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 text-phx-xs font-black uppercase tracking-[0.08em] ring-1 ring-inset ${ACTIVITY_CLASS[activity.status]}`}
-      title={ACTIVITY_MEANING[activity.status]}
+      title={activityMeaningOf(activity)}
     >
       {ACTIVITY_LABEL[activity.status]}
       {/* The count is what makes the word actionable — "Behind plan" alone does not say by how
@@ -1437,6 +1437,8 @@ export function RepsListContacts({
   }, []);
 
   const allRows = useMemo(() => groups.flatMap((group) => group.rows), [groups]);
+  // "At norm" is offered only on a list judged against the grade's norm (activityStatusesFor).
+  const activityStatuses = useMemo(() => activityStatusesFor(allRows.map((row) => row.activity)), [allRows]);
   // Built from ALL the groups, never from the visible ones: a brick must keep the same hue when a
   // filter narrows the board or the tab changes, or the colour stops naming the brick and starts
   // naming its position in whatever is on screen — which is worse than no colour at all.
@@ -1498,7 +1500,7 @@ export function RepsListContacts({
       // a word — a spreadsheet cell reading "No activity" on a row nobody scored is the same false
       // accusation the screen refuses to print. The count columns are numbers so they sort.
       activity: row.activity ? ACTIVITY_LABEL[row.activity.status] : "",
-      activity_meaning: row.activity ? ACTIVITY_MEANING[row.activity.status] : "",
+      activity_meaning: row.activity ? activityMeaningOf(row.activity) : "",
       confidence: row.confidence ? row.confidence.score : "",
       confidence_verdict: row.confidence ? BAND_WORD[row.confidence.band] : "No visit yet",
       confidence_visits: row.confidence ? row.confidence.total : "",
@@ -1676,7 +1678,7 @@ export function RepsListContacts({
                     column was added to answer. The individual statuses follow it in
                     ACTIVITY_FILTER_ORDER — action first, then the rest. */}
                 <option value={UNVISITED_CHOICE}>Not visited at all</option>
-                {ACTIVITY_FILTER_ORDER.map((status) => (
+                {activityStatuses.map((status) => (
                   <option key={status} value={status}>
                     {ACTIVITY_LABEL[status]}
                   </option>
