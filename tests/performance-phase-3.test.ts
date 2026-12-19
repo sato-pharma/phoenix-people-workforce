@@ -394,7 +394,7 @@ export async function runPerformancePhase3Tests() {
   assert.equal(normalisePagePath("https://evil.example/employee-portals"), null, "an absolute URL is refused");
   assert.deepEqual(
     sanitizePageTimings({ path: "/employee-portals", fcp: 812.4, lcp: 1503, hrId: "B-10", name: "Omar" }),
-    [{ device: "unknown", kind: "hard", metrics: { fcp: 812, lcp: 1503 }, path: "/employee-portals" }],
+    [{ device: "unknown", kind: "hard", metrics: { fcp: 812, lcp: 1503 }, network: "unknown", path: "/employee-portals" }],
     "unknown fields such as an id or a name are dropped (the first beacon's shape is still read; tests/page-timings.test.ts has the rest)",
   );
   assert.deepEqual(sanitizePageTimings({ path: "/employee-portals", fcp: -5, lcp: 9_999_999 }), [], "negative and absurd numbers are dropped");

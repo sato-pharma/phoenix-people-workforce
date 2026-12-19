@@ -39048,15 +39048,17 @@ CREATE FUNCTION public.phx_page_timings_record(p_rows jsonb) RETURNS integer
 declare
   v_written integer;
 begin
-  insert into public.page_timings as t (hour, path, kind, device, metric, count, p50_ms, p90_ms, max_ms)
-  select r.hour, r.path, r.kind, r.device, r.metric, r.count, r.p50_ms, r.p90_ms, r.max_ms
+  insert into public.page_timings as t (hour, path, kind, device, metric, network, count, p50_ms, p90_ms, max_ms)
+  select r.hour, r.path, r.kind, r.device, r.metric,
+         case when r.network in ('4g', '3g', '2g', 'slow-2g') then r.network else 'unknown' end,
+         r.count, r.p50_ms, r.p90_ms, r.max_ms
   from jsonb_to_recordset(coalesce(p_rows, '[]'::jsonb)) as r(
-    hour timestamptz, path text, kind text, device text, metric text,
+    hour timestamptz, path text, kind text, device text, metric text, network text,
     count integer, p50_ms integer, p90_ms integer, max_ms integer)
   where r.hour is not null and r.path is not null and r.kind is not null and r.device is not null
     and r.metric is not null and coalesce(r.count, 0) > 0
     and r.p50_ms is not null and r.p90_ms is not null and r.max_ms is not null
-  on conflict (hour, path, kind, device, metric) do update set
+  on conflict (hour, path, kind, device, metric, network) do update set
     count = t.count + excluded.count,
     p50_ms = round((t.p50_ms::numeric * t.count + excluded.p50_ms::numeric * excluded.count) / (t.count + excluded.count))::integer,
     p90_ms = round((t.p90_ms::numeric * t.count + excluded.p90_ms::numeric * excluded.count) / (t.count + excluded.count))::integer,
@@ -69054,11 +69056,13 @@ CREATE TABLE public.page_timings (
     p90_ms integer NOT NULL,
     max_ms integer NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    network text DEFAULT 'unknown'::text NOT NULL,
     CONSTRAINT page_timings_count_check CHECK ((count > 0)),
     CONSTRAINT page_timings_device_check CHECK ((device = ANY (ARRAY['low'::text, 'high'::text, 'unknown'::text]))),
     CONSTRAINT page_timings_kind_check CHECK ((kind = ANY (ARRAY['hard'::text, 'soft'::text, 'copy'::text]))),
     CONSTRAINT page_timings_max_ms_check CHECK ((max_ms >= 0)),
     CONSTRAINT page_timings_metric_check CHECK ((metric = ANY (ARRAY['ttfb'::text, 'fcp'::text, 'lcp'::text, 'interactive'::text, 'first_data'::text, 'soft'::text, 'lookup'::text, 'connect'::text, 'wait'::text, 'download'::text]))),
+    CONSTRAINT page_timings_network_check CHECK ((network = ANY (ARRAY['4g'::text, '3g'::text, '2g'::text, 'slow-2g'::text, 'unknown'::text]))),
     CONSTRAINT page_timings_p50_ms_check CHECK ((p50_ms >= 0)),
     CONSTRAINT page_timings_p90_ms_check CHECK ((p90_ms >= 0)),
     CONSTRAINT page_timings_path_check CHECK (((char_length(path) <= 200) AND (path ~ '^/[a-z][a-z0-9-]{0,48}(/([a-z][a-z0-9-]{0,48}|:id)){0,5}$'::text)))
@@ -69071,6 +69075,12 @@ ALTER TABLE public.page_timings OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.page_timings IS 'How long each page takes, by the hour: one row per hour, page shape, kind (hard load or tap), device class and metric, holding the count, the median, the 90th percentile and the worst in milliseconds. No person, login, address or user agent is ever stored. Written by phx_page_timings_record from the web process; read by the System Audit''s Slowest pages tab; pruned at 30 days by phx_prune_retention (owner, 2026-11-01).';
+
+--
+-- Name: COLUMN page_timings.network; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.page_timings.network IS 'How good the connection was, as the browser grades it (navigator.connection.effectiveType): 4g, 3g, 2g, slow-2g, or unknown when the browser does not say. Never a person, a carrier or an address (owner, 2026-12-19).';
 
 --
 -- Name: password_reset_codes; Type: TABLE; Schema: public; Owner: postgres
@@ -82632,7 +82642,7 @@ ALTER TABLE ONLY public.outstation_policy_rules
 --
 
 ALTER TABLE ONLY public.page_timings
-    ADD CONSTRAINT page_timings_pkey PRIMARY KEY (hour, path, kind, device, metric);
+    ADD CONSTRAINT page_timings_pkey PRIMARY KEY (hour, path, kind, device, metric, network);
 
 --
 -- Name: password_reset_codes password_reset_codes_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres

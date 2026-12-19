@@ -3,7 +3,15 @@
 import { useEffect } from "react";
 
 import { openedFromCopy, openedFromCopySoFar } from "@/components/phoenix-crm/instant-open-client";
-import { PAGE_TIMING_SOFT_BATCH_LIMIT, connectionStages, deviceClassOf, hardLoadFirstData, type PageTimingDevice } from "@/lib/observability/page-timing-intake";
+import {
+  PAGE_TIMING_SOFT_BATCH_LIMIT,
+  connectionStages,
+  deviceClassOf,
+  hardLoadFirstData,
+  networkOf,
+  type PageTimingDevice,
+  type PageTimingNetwork,
+} from "@/lib/observability/page-timing-intake";
 
 // Reports how long this page took, once, when the tab is hidden or closed — and, since 1 Nov 2026, how
 // long each TAP inside the app took to reach its page. It sends page paths (no query, no hash),
@@ -21,6 +29,10 @@ import { PAGE_TIMING_SOFT_BATCH_LIMIT, connectionStages, deviceClassOf, hardLoad
 // THE TAPS: RouteTransitionProvider knows the tap and the arrival and calls reportSoftNavigation; the
 // taps are queued and sent in one beacon of up to PAGE_TIMING_SOFT_BATCH_LIMIT, or when the tab hides —
 // a tap never costs a request of its own.
+//
+// THE CONNECTION'S GRADE (owner, 19 Dec 2026, "record the connection type with each page timing"): the browser's own
+// 4g / 3g / 2g / slow-2g, read when the page loaded for the hard load and when the taps are sent for the taps;
+// unknown where the browser does not offer it.
 
 const PAGE_TIMING_ENDPOINT = "/api/telemetry/page-timing";
 
@@ -37,6 +49,11 @@ function deviceClass(): PageTimingDevice {
   return deviceClassOf(navigator as unknown as { deviceMemory?: unknown; hardwareConcurrency?: unknown });
 }
 
+/** The browser's grade of the connection right now (Chrome on Android offers it; Safari and Firefox do not). */
+function networkGrade(): PageTimingNetwork {
+  return networkOf((navigator as unknown as { connection?: { effectiveType?: unknown } }).connection?.effectiveType);
+}
+
 function send(body: Record<string, unknown>): void {
   try {
     navigator.sendBeacon(PAGE_TIMING_ENDPOINT, new Blob([JSON.stringify(body)], { type: "application/json" }));
@@ -49,7 +66,7 @@ function send(body: Record<string, unknown>): void {
 export function flushSoftNavigations(): void {
   if (softQueue.length === 0 || !canBeacon()) return;
   const soft = softQueue.splice(0, softQueue.length);
-  send({ device: deviceClass(), soft });
+  send({ device: deviceClass(), net: networkGrade(), soft });
 }
 
 /** A tap inside the app reached `path` after `ms`. Queued; sent at the batch limit or when the tab hides. */
@@ -76,6 +93,8 @@ export function PageTimingBeacon() {
     if (typeof PerformanceObserver === "undefined" || !canBeacon()) return;
     // The root layout mounts this once per document, so this is the address the hard load belongs to.
     const loadedPath = window.location.pathname;
+    // The connection as it was when the page loaded, not when the tab is hidden, maybe an hour later.
+    const loadedNetwork = networkGrade();
     // Whether the tablet answered this load from its saved copy of Visits: such a load is filed as a copy open,
     // never among the network loads it would otherwise make look fast (src/lib/phoenix-crm/instant-open.ts).
     void openedFromCopy();
@@ -117,6 +136,7 @@ export function PageTimingBeacon() {
           firstData: firstApiResponseEnd(loadedPath),
           interactive,
           lcp: largestContent,
+          net: loadedNetwork,
           path: loadedPath,
           ttfb: firstByte,
           ...(openedFromCopySoFar() ? { copy: true } : {}),

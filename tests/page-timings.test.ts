@@ -9,6 +9,7 @@ import {
   deviceClassOf,
   hardLoadFirstData,
   isPageDataRequest,
+  networkOf,
   normalisePagePath,
   sanitizePageTimings,
 } from "../src/lib/observability/page-timing-intake.ts";
@@ -58,13 +59,13 @@ export function runPageTimingsTests() {
   assert.deepEqual(rest, [], "one hard load is one report");
   assert.deepEqual(
     hard,
-    { device: "low", kind: "hard", metrics: { fcp: 812, first_data: 1650, interactive: 1100, lcp: 1503, ttfb: 412 }, path: VISITS },
+    { device: "low", kind: "hard", metrics: { fcp: 812, first_data: 1650, interactive: 1100, lcp: 1503, ttfb: 412 }, network: "unknown", path: VISITS },
     "every hard-load number is read, rounded, under the page shape; an id, a name and a user agent are dropped",
   );
-  assert.deepEqual(Object.keys(hard!).sort(), ["device", "kind", "metrics", "path"], "a report has four fields and no room for a person");
+  assert.deepEqual(Object.keys(hard!).sort(), ["device", "kind", "metrics", "network", "path"], "a report has five fields and no room for a person");
   assert.deepEqual(
     sanitizePageTimings({ path: "/employee-portals", fcp: 812.4, lcp: 1503 }),
-    [{ device: "unknown", kind: "hard", metrics: { fcp: 812, lcp: 1503 }, path: "/employee-portals" }],
+    [{ device: "unknown", kind: "hard", metrics: { fcp: 812, lcp: 1503 }, network: "unknown", path: "/employee-portals" }],
     "the first beacon's shape (path and two numbers at the top level) is still read, with the device unknown",
   );
   assert.deepEqual(sanitizePageTimings({ device: "tablet", hard: { path: "/admin", ttfb: 300 } })[0]?.device, "unknown", "a device class the intake does not know is unknown, never a guess");
@@ -121,12 +122,58 @@ export function runPageTimingsTests() {
     ],
   });
   assert.equal(taps.length, PAGE_TIMING_SOFT_BATCH_LIMIT, "a batch past the tap limit is cut at the limit");
-  assert.deepEqual(taps[0], { device: "high", kind: "soft", metrics: { soft: 100 }, path: "/employee-portals/:id" }, "a tap is a soft report with one metric, its digit-bearing segment reduced to :id like every path");
+  assert.deepEqual(taps[0], { device: "high", kind: "soft", metrics: { soft: 100 }, network: "unknown", path: "/employee-portals/:id" }, "a tap is a soft report with one metric, its digit-bearing segment reduced to :id like every path");
   assert.deepEqual(
     sanitizePageTimings({ soft: [{ path: "/login", ms: 50 }, { path: "/admin" }, { path: "/admin", ms: 70 }, "x"] }),
-    [{ device: "unknown", kind: "soft", metrics: { soft: 70 }, path: "/admin" }],
+    [{ device: "unknown", kind: "soft", metrics: { soft: 70 }, network: "unknown", path: "/admin" }],
     "a tap on a public page, without a number, or not an object is skipped; the rest are kept",
   );
+
+  // ── The connection's grade (owner, 19 Dec 2026, "record the connection type with each page timing") ──
+  // Office pages answer in about 1 s all day; field pages 1.9 s typical and 6.7 s for 1 load in 10, worst while reps
+  // are out. The browser's own grade of the connection, kept beside each timing, says whether a weak network did it.
+  {
+    assert.equal(networkOf("3g"), "3g");
+    assert.equal(networkOf("slow-2g"), "slow-2g");
+    for (const odd of [undefined, null, "5g", "wifi", "4G", 4, ""]) {
+      assert.equal(networkOf(odd), "unknown", `${String(odd)} is not a grade the browser gives: unknown, never a guess`);
+    }
+    const [loaded] = sanitizePageTimings({ device: "low", net: "4g", hard: { path: VISITS, ttfb: 6100, net: "3g" } });
+    assert.equal(loaded?.network, "3g", "HEADLINE: the hard load carries the grade the connection had when the page LOADED");
+    assert.equal(
+      sanitizePageTimings({ device: "low", net: "2g", hard: { path: VISITS, ttfb: 900 } })[0]?.network,
+      "2g",
+      "a hard load without its own grade takes the beacon's",
+    );
+    const graded = sanitizePageTimings({ device: "low", net: "3g", soft: [{ path: VISITS, ms: 4000 }, { path: "/employee-portals", ms: 800 }] });
+    assert.deepEqual(graded.map((tap) => tap.network), ["3g", "3g"], "the taps carry the grade the connection had when they were sent");
+    assert.equal(sanitizePageTimings({ device: "low", net: "wifi", soft: [{ path: VISITS, ms: 400 }] })[0]?.network, "unknown", "a grade the table does not take is unknown, so it can never lose the hour's batch");
+
+    resetPageTimingStore();
+    const noon = new Date("2026-12-19T10:20:00Z");
+    recordPageTiming({ network: "4g", device: "low", kind: "hard", metrics: { ttfb: 1200 }, path: VISITS }, noon);
+    recordPageTiming({ network: "3g", device: "low", kind: "hard", metrics: { ttfb: 7000 }, path: VISITS }, noon);
+    recordPageTiming({ network: "3g", device: "low", kind: "hard", metrics: { ttfb: 9000 }, path: VISITS }, noon);
+    const byGrade = pageTimingRowsBefore(new Date("2026-12-19T11:00:00Z"));
+    assert.deepEqual(
+      byGrade.map((row) => [row.network, row.count, row.max_ms]).sort(),
+      [["3g", 2, 9000], ["4g", 1, 1200]],
+      "an hour of one page keeps its 4g and 3g loads apart",
+    );
+    resetPageTimingStore();
+
+    const gradeMigration = stripSqlComments(read("supabase/migrations/20261219015723_page_timings_network.sql"));
+    assert.match(gradeMigration, /add column if not exists network text not null default 'unknown'/, "every stored row and every row the old code sends is unknown");
+    assert.match(gradeMigration, /check \(network in \('4g', '3g', '2g', 'slow-2g', 'unknown'\)\)/, "the table takes exactly the five grades the intake makes");
+    assert.match(gradeMigration, /primary key \(hour, path, kind, device, metric, network\)/, "the grade is part of the key");
+    assert.match(gradeMigration, /on conflict \(hour, path, kind, device, metric, network\)/, "the recording function merges on the same key");
+    assert.match(gradeMigration, /case when r\.network in \('4g', '3g', '2g', 'slow-2g'\) then r\.network else 'unknown' end/, "a row with no grade or an odd one is filed unknown, never refused");
+    assert.match(gradeMigration, /revoke execute on function public\.phx_page_timings_record\(jsonb\) from public, anon, authenticated;/, "the recording function stays the service role's alone");
+    const beaconCode = code("src/components/layout/page-timing-beacon.tsx");
+    assert.ok(beaconCode.includes("const loadedNetwork = networkGrade();") && beaconCode.includes("net: loadedNetwork,"), "the hard load sends the grade read when the page loaded");
+    assert.ok(beaconCode.includes("send({ device: deviceClass(), net: networkGrade(), soft });"), "the taps send the grade read when they are sent");
+    assert.ok(beaconCode.includes(".connection?.effectiveType"), "the grade is the browser's own effectiveType, never the user agent");
+  }
 
   // ── Every signed-in page is timed, the office pages included (enterprise audit F-PLT-015) ───────────
   // Until 19 Nov 2026 only /employee-portals and /admin were kept, three parts deep, and any part with a
@@ -196,30 +243,30 @@ export function runPageTimingsTests() {
   assert.equal(pageTimingHour(new Date("2026-11-01T10:15:30.500Z")), "2026-11-01T10:00:00.000Z", "an hour is its UTC floor");
   const tenPast = new Date("2026-11-01T10:15:00Z");
   for (const ms of [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000]) {
-    recordPageTiming({ device: "high", kind: "hard", metrics: { lcp: ms }, path: VISITS }, tenPast);
+    recordPageTiming({ network: "unknown", device: "high", kind: "hard", metrics: { lcp: ms }, path: VISITS }, tenPast);
   }
-  recordPageTiming({ device: "low", kind: "soft", metrics: { soft: 700 }, path: "/employee-portals" }, new Date("2026-11-01T11:05:00Z"));
+  recordPageTiming({ network: "unknown", device: "low", kind: "soft", metrics: { soft: 700 }, path: "/employee-portals" }, new Date("2026-11-01T11:05:00Z"));
   assert.deepEqual(pageTimingRowsBefore(new Date("2026-11-01T10:59:59Z")), [], "the hour in progress is not written");
   const rows = pageTimingRowsBefore(new Date("2026-11-01T11:05:00Z"));
   assert.deepEqual(
     rows,
-    [{ count: 10, device: "high", hour: "2026-11-01T10:00:00.000Z", kind: "hard", max_ms: 10000, metric: "lcp", p50_ms: 5000, p90_ms: 9000, path: VISITS }],
+    [{ count: 10, device: "high", hour: "2026-11-01T10:00:00.000Z", kind: "hard", max_ms: 10000, metric: "lcp", network: "unknown", p50_ms: 5000, p90_ms: 9000, path: VISITS }],
     "the ended hour is one row per page, kind, device and metric: count, median, 90th percentile, worst",
   );
-  assert.deepEqual(Object.keys(rows[0]!).sort(), ["count", "device", "hour", "kind", "max_ms", "metric", "p50_ms", "p90_ms", "path"], "a row has no column a person could be in");
+  assert.deepEqual(Object.keys(rows[0]!).sort(), ["count", "device", "hour", "kind", "max_ms", "metric", "network", "p50_ms", "p90_ms", "path"], "a row has no column a person could be in");
   assert.equal(pageTimingRowsBefore(new Date("2026-11-01T11:05:00Z")).length, 1, "reading the rows removes nothing");
   forgetPageTimingHours(["2026-11-01T10:00:00.000Z"]);
   assert.deepEqual(pageTimingRowsBefore(new Date("2026-11-01T11:05:00Z")), [], "a forgotten hour is gone");
   assert.deepEqual(
     pageTimingRowsBefore(new Date("2026-11-01T12:00:00Z")),
-    [{ count: 1, device: "low", hour: "2026-11-01T11:00:00.000Z", kind: "soft", max_ms: 700, metric: "soft", p50_ms: 700, p90_ms: 700, path: "/employee-portals" }],
+    [{ count: 1, device: "low", hour: "2026-11-01T11:00:00.000Z", kind: "soft", max_ms: 700, metric: "soft", network: "unknown", p50_ms: 700, p90_ms: 700, path: "/employee-portals" }],
     "the next hour's taps follow once it has ended",
   );
 
   resetPageTimingStore();
   const nine = new Date("2026-11-01T09:30:00Z");
-  for (let i = 0; i < 2_000; i += 1) recordPageTiming({ device: "high", kind: "hard", metrics: { ttfb: 1 }, path: "/admin" }, nine);
-  for (let i = 0; i < 300; i += 1) recordPageTiming({ device: "high", kind: "hard", metrics: { ttfb: 5000 }, path: "/admin" }, nine);
+  for (let i = 0; i < 2_000; i += 1) recordPageTiming({ network: "unknown", device: "high", kind: "hard", metrics: { ttfb: 1 }, path: "/admin" }, nine);
+  for (let i = 0; i < 300; i += 1) recordPageTiming({ network: "unknown", device: "high", kind: "hard", metrics: { ttfb: 5000 }, path: "/admin" }, nine);
   const capped = pageTimingRowsBefore(new Date("2026-11-01T10:00:00Z"))[0]!;
   assert.equal(capped.count, 2_300, "a sample past the cap is still counted");
   assert.equal(capped.max_ms, 5000, "and still raises the worst");
@@ -227,8 +274,8 @@ export function runPageTimingsTests() {
   assert.equal(capped.p90_ms, 1, "so does the 90th percentile — the samples past the cap raise only the count and the worst");
 
   resetPageTimingStore();
-  recordPageTiming({ device: "high", kind: "hard", metrics: { ttfb: 1 }, path: "/admin" }, new Date("2026-10-29T10:00:00Z"));
-  recordPageTiming({ device: "high", kind: "hard", metrics: { ttfb: 1 }, path: "/admin" }, new Date("2026-11-01T10:15:00Z"));
+  recordPageTiming({ network: "unknown", device: "high", kind: "hard", metrics: { ttfb: 1 }, path: "/admin" }, new Date("2026-10-29T10:00:00Z"));
+  recordPageTiming({ network: "unknown", device: "high", kind: "hard", metrics: { ttfb: 1 }, path: "/admin" }, new Date("2026-11-01T10:15:00Z"));
   assert.equal(pageTimingHoursHeld(), 1, "an hour older than two days is dropped unwritten — a refused flush is never a leak");
   resetPageTimingStore();
 
@@ -238,7 +285,7 @@ export function runPageTimingsTests() {
     const taking = { rpc: (fn: string, args: Record<string, unknown>) => { calls.push({ args, fn }); return Promise.resolve({ data: 1, error: null }); } } as unknown as PageTimingsRpcClient;
     const refusing = { rpc: () => Promise.resolve({ data: null, error: { message: "the database is away" } }) } as unknown as PageTimingsRpcClient;
     const later = new Date("2026-11-01T11:05:00Z");
-    recordPageTiming({ device: "high", kind: "hard", metrics: { lcp: 1200 }, path: VISITS }, tenPast);
+    recordPageTiming({ network: "unknown", device: "high", kind: "hard", metrics: { lcp: 1200 }, path: VISITS }, tenPast);
 
     assert.equal(await flushPageTimings({ client: refusing, now: later }), 0, "a refused write writes nothing");
     assert.equal(pageTimingHoursHeld(), 1, "and the hour is kept for the next tick");
@@ -247,7 +294,7 @@ export function runPageTimingsTests() {
     assert.equal(calls[0]!.fn, "phx_page_timings_record", "into the recording function");
     assert.deepEqual(
       calls[0]!.args.p_rows,
-      [{ count: 1, device: "high", hour: "2026-11-01T10:00:00.000Z", kind: "hard", max_ms: 1200, metric: "lcp", p50_ms: 1200, p90_ms: 1200, path: VISITS }],
+      [{ count: 1, device: "high", hour: "2026-11-01T10:00:00.000Z", kind: "hard", max_ms: 1200, metric: "lcp", network: "unknown", p50_ms: 1200, p90_ms: 1200, path: VISITS }],
       "with the hour's rows and nothing else",
     );
     assert.equal(pageTimingHoursHeld(), 0, "a written hour is forgotten");
@@ -259,7 +306,7 @@ export function runPageTimingsTests() {
     const timingOut = {
       rpc: () => Promise.resolve({ data: null, error: { code: "", hint: "Request was aborted (timeout or manual cancellation)", message: "AbortError: Supabase request timed out." } }),
     } as unknown as PageTimingsRpcClient;
-    recordPageTiming({ device: "high", kind: "hard", metrics: { lcp: 1200 }, path: VISITS }, tenPast);
+    recordPageTiming({ network: "unknown", device: "high", kind: "hard", metrics: { lcp: 1200 }, path: VISITS }, tenPast);
     assert.equal(await flushPageTimings({ client: timingOut, now: later }), 0, "a timed-out write reports nothing written");
     assert.equal(pageTimingHoursHeld(), 0, "and its hour is forgotten, so the next tick cannot send it a second time");
     assert.equal(await flushPageTimings({ client: taking, now: later }), 0, "the next tick has nothing to send");
