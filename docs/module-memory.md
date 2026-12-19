@@ -233,6 +233,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `database-migrations` — Database — migrations, their ledger and the routes that apply them | `supabase/migrations/**` and 11 more |
 | `engineering` — Engineering — CI, tests, scripts and deploys | `.github/**` and 7 more |
 | `engineering-ci-machine` — Engineering — the CI machine: runners, minutes, the build and caches | `.github/workflows/ci.yml` and 2 more |
+| `engineering-ci-verdicts` — Engineering — reading a pull request's CI verdict | `scripts/{remote-check,remote-check-plan,check-required-checks}.mjs` and 1 more |
 | `engineering-merges` — Engineering — roll-ups, merge approvals and the merge guards | `scripts/{rollup-,merge-checks-verdict}*` and 1 more |
 | `engineering-tests` — Engineering — tests, and what makes a result evidence | `tests/support/**` and 2 more |
 | `engineering-deploys` — Engineering — Railway deploys and what is actually serving | `Dockerfile` and 20 more |
