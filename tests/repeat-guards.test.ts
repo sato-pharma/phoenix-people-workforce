@@ -26,7 +26,7 @@ const HOOKS = resolve(".claude/hooks");
 type Out = { decision: string; reason: string; context: string };
 
 function runHook(script: string, home: string, payload: Record<string, unknown>, args: string[] = []): Out {
-  const env = { ...process.env, USERPROFILE: home, HOME: home };
+  const env: Record<string, string | undefined> = { ...process.env, USERPROFILE: home, HOME: home };
   delete env.PHX_POLL_OK;
   delete env.PHX_SHELL_READ_OK;
   const raw = execFileSync(process.execPath, [join(HOOKS, script), ...args], {
@@ -112,7 +112,7 @@ function repeatGuardTests(home: string): void {
     tool_input: { command: "Get-Content scripts\\deploy.mjs -TotalCount 25" },
   });
   assert.equal(ps.decision, "deny");
-  assert.match(ps.reason, /offset 1, limit 25\. .*\$env:PHX_SHELL_READ_OK=1;/s);
+  assert.match(ps.reason, /offset 1, limit 25\. [\s\S]*\$env:PHX_SHELL_READ_OK=1;/);
 
   // R4 — a pointer, never a refusal, once a session.
   const long = "node --experimental-strip-types --experimental-specifier-resolution=node --import ./tests/register-alias-loader.mjs scripts/x.ts";

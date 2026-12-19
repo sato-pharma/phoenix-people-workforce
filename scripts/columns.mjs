@@ -7,7 +7,10 @@
 // Reads supabase/schema/production.sql (regenerated after every production migration). A table that
 // is not in it — a view, or one created since the last refresh — is named as missing, so the caller
 // knows to ask information_schema for that one only. Account: docs/repeat-audit-2026-12-19.md.
+import { refuseUnknownFlags } from "./lib/refuse-arguments.mjs";
 import { describe, loadBaseline, lookup } from './lib/schema-columns.mjs';
+
+refuseUnknownFlags({ name: 'columns', entry: import.meta.url, known: ['--like', '--help'] });
 
 const args = process.argv.slice(2);
 if (args.length === 0 || args.includes('--help')) {
