@@ -1,6 +1,7 @@
 import type { NewEasyOrder } from "../easy-orders-client";
 import { easyOrdersPhone, egyptianMobileE164, satoslimUnits, type EasyOrdersOrder } from "../normalize";
-import { formatEgp, offerName, satoslimOfferChoice, SATOSLIM_OFFERS, SATOSLIM_ROUTE_WINDOW_MS, type SatoslimAnswers, type SatoslimOffer } from "./rules";
+import { SATOSLIM_UNDELIVERABLE_REASON, SATOSLIM_UNDELIVERED_PREFIX } from "./delivery-shape";
+import { formatEgp, offerName, satoslimOfferChoice, SATOSLIM_OFFERS, SATOSLIM_ROUTE_WINDOW_MS, SATOSLIM_SKIP_WORDS, type SatoslimAnswers, type SatoslimOffer } from "./rules";
 
 /**
  * WHAT THE WHATSAPP BOT OWES EASY ORDERS — pure, so the tests load it (owner, 8 Dec 2026: "an offer picked on WhatsApp
@@ -127,7 +128,20 @@ export type SatoslimEasyOrdersRecord = {
   create_waiting_at: string | null;
 };
 
-export type SatoslimEasyOrdersChat = { buyer_decision: string | null; answers: SatoslimAnswers | null };
+export type SatoslimEasyOrdersChat = { buyer_decision: string | null; answers: SatoslimAnswers | null; status?: string | null; failure?: string | null };
+
+/**
+ * 🔴 A BUYER WHATSAPP CANNOT REACH IS NOTED FOR THE AGENCY (owner, 19 Dec 2026: "write an Easy Orders note when
+ * WhatsApp can't reach a Satoslim buyer"). Only the buyer's NUMBER: Meta's "Message Undeliverable" on the
+ * confirmation, or an order with no usable mobile. Never Phoenix's own trouble — a payment outage, a passing Meta
+ * error, a late order, the daily cap — which Phoenix fixes and resends, so a note would tell the agency the wrong
+ * thing. A chat that later reached the buyer (a resend, "sent") is no longer one. Pure.
+ */
+export function unreachableOnWhatsApp(chat: Pick<SatoslimEasyOrdersChat, "status" | "failure">): "undeliverable" | "no_phone" | null {
+  if (chat.status === "failed" && chat.failure === `${SATOSLIM_UNDELIVERED_PREFIX}: ${SATOSLIM_UNDELIVERABLE_REASON}`) return "undeliverable";
+  if (chat.status === "skipped" && chat.failure === SATOSLIM_SKIP_WORDS.no_phone) return "no_phone";
+  return null;
+}
 
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value : null);
@@ -210,6 +224,11 @@ export const EASY_ORDERS_NOTES = {
     `الطلب ده اتلغى واتعمل بداله ${newNumber ? `الطلب رقم ${newNumber}` : "طلب جديد"}: العميل اختار على واتساب ${offerName(offerFor(boxes, price))} بـ ${formatEgp(price)} جنيه (رسالة ساتوسليم الآلية من فينكس).`,
   /** On a cancelled order whose buyer confirmed again on WhatsApp: the status stays, a person calls (19 Dec 2026). */
   wantsAgain: "العميل رجع أكد الطلب على واتساب بعد ما طلب إلغاءه، والطلب لسه ملغي. اتحول لفريق ساتوسليم يتواصل معاه (رسالة ساتوسليم الآلية من فينكس).",
+  /** On an order whose buyer WhatsApp could not reach (`unreachableOnWhatsApp`): a person calls instead. */
+  unreachable: {
+    no_phone: "رقم الموبايل اللي في الطلب مش صالح للواتساب، فرسالة التأكيد ما اتبعتتش. برجاء التأكيد مع العميل بالتليفون (رسالة ساتوسليم الآلية من فينكس).",
+    undeliverable: "رسالة تأكيد الواتساب ما وصلتش للعميل: الرقم مش بيستقبل واتساب. برجاء التأكيد معاه بالتليفون (رسالة ساتوسليم الآلية من فينكس).",
+  },
   /** On a replacement cancelled because the agency had already moved the old order on. */
   undone: (oldNumber: number) => `الطلب ده اتلغى: كان بديل للطلب رقم ${oldNumber}، بس الطلب ده كان اتحرك قبل ما يتلغى، فهو اللي هيكمل (فينكس).`,
 } as const;
@@ -242,6 +261,8 @@ export function owedToEasyOrders(chat: SatoslimEasyOrdersChat): EasyOrdersWrite[
   const typed = typeof answers.change_request === "string" ? oneLine(answers.change_request).slice(0, NOTE_TEXT_MAX) : "";
   // An offer picked while changing writes the offer's name as the change: the offer's own note already says it.
   if (typed && !(offer && typed === offerName(offer))) writes.push({ key: `note:change:${textKey(typed)}`, kind: "note", note: EASY_ORDERS_NOTES.changeText(typed) });
+  const unreachable = decision ? null : unreachableOnWhatsApp(chat);
+  if (unreachable) writes.push({ key: "note:unreachable", kind: "note", note: EASY_ORDERS_NOTES.unreachable[unreachable] });
   return writes;
 }
 
