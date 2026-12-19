@@ -1,5 +1,5 @@
 /*
- * Phoenix — Field CRM Visits and Plan open at once on the rep's tablet, from the copy of the page the tablet saved.
+ * Phoenix — Field CRM Visits, Plan and List open at once on the rep's tablet, from the copy of the page the tablet saved.
  * Why, and every guard: src/lib/phoenix-crm/instant-open.ts. Pinned by tests/instant-open-visits.test.ts.
  *
  * Each page registers this file ONCE, scoped to that page ALONE (src/components/phoenix-crm/instant-open-visits.tsx),
@@ -16,12 +16,14 @@
 
 const VISITS_PATH = "/employee-portals/field-crm/visits";
 const PLAN_PATH = "/employee-portals/field-crm/plan";
+const LIST_PATH = "/employee-portals/field-crm/list";
 const COPY_CACHE = "phx-visits-copy-v1";
 const STATIC_CACHE = "phx-visits-static-v1";
 const SERVED_KEY = "/__phx-visits-copy-served";
 const PLAN_SERVED_KEY = "/__phx-plan-copy-served";
+const LIST_SERVED_KEY = "/__phx-list-copy-served";
 /** Each page and its own served note. The copies sit side by side in COPY_CACHE, each under its own page. */
-const SERVED_KEYS = { [VISITS_PATH]: SERVED_KEY, [PLAN_PATH]: PLAN_SERVED_KEY };
+const SERVED_KEYS = { [VISITS_PATH]: SERVED_KEY, [PLAN_PATH]: PLAN_SERVED_KEY, [LIST_PATH]: LIST_SERVED_KEY };
 const MAX_AGE_MS = 12 * 60 * 60 * 1000;
 /** A copy saved "in the future" by more than this means the tablet's clock moved back: it is not trusted. */
 const CLOCK_SLACK_MS = 5 * 60 * 1000;
@@ -242,6 +244,8 @@ self.addEventListener("message", (event) => {
 self.__phxVisitsCopy = {
   CLOCK_SLACK_MS,
   COPY_CACHE,
+  LIST_PATH,
+  LIST_SERVED_KEY,
   MAX_AGE_MS,
   PAGE,
   PLAN_PATH,

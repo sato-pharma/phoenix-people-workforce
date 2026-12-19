@@ -13,25 +13,30 @@ export const INSTANT_OPEN_VISITS_PATH = "/employee-portals/field-crm/visits";
  * from its own scope.
  */
 export const INSTANT_OPEN_PLAN_PATH = "/employee-portals/field-crm/plan";
+/** The List page, the third (owner, 19 Dec 2026: "The List instead" — the reps' most-opened page after Visits). */
+export const INSTANT_OPEN_LIST_PATH = "/employee-portals/field-crm/list";
 /** Every page the worker may save and open from its copy. Nothing else is ever answered from a copy. */
-export const INSTANT_OPEN_PAGES: readonly string[] = [INSTANT_OPEN_VISITS_PATH, INSTANT_OPEN_PLAN_PATH];
+export const INSTANT_OPEN_PAGES: readonly string[] = [INSTANT_OPEN_VISITS_PATH, INSTANT_OPEN_PLAN_PATH, INSTANT_OPEN_LIST_PATH];
 /** The worker script, at the site root so its scope can be one page. */
 export const INSTANT_OPEN_VISITS_WORKER = "/phoenix-visits-sw.js";
 /** The saved page and the "served from the copy" note. */
 export const INSTANT_OPEN_COPY_CACHE = "phx-visits-copy-v1";
 /** The page's own script and style files, so a copy from before a deploy still finds the files it names. */
 export const INSTANT_OPEN_STATIC_CACHE = "phx-visits-static-v1";
-/** Both caches: the sign-in page and an un-enrolled person's Visits or Plan page delete them. */
+/** Both caches: the sign-in page and an un-enrolled person's Visits, Plan or List page delete them. */
 export const INSTANT_OPEN_CACHES: readonly string[] = [INSTANT_OPEN_COPY_CACHE, INSTANT_OPEN_STATIC_CACHE];
 /** The note the worker leaves when it answered a load with the copy; the page reads it once and deletes it. */
 export const INSTANT_OPEN_SERVED_KEY = "/__phx-visits-copy-served";
 /** The Plan's own note, so a Visits copy open never makes the Plan think it opened from its copy, or the reverse. */
 export const INSTANT_OPEN_PLAN_SERVED_KEY = "/__phx-plan-copy-served";
+/** And the List's. */
+export const INSTANT_OPEN_LIST_SERVED_KEY = "/__phx-list-copy-served";
 
 /** The served note of one page, or null for a page that is never opened from a copy. */
 export function servedKeyFor(path: string): string | null {
   if (path === INSTANT_OPEN_VISITS_PATH) return INSTANT_OPEN_SERVED_KEY;
   if (path === INSTANT_OPEN_PLAN_PATH) return INSTANT_OPEN_PLAN_SERVED_KEY;
+  if (path === INSTANT_OPEN_LIST_PATH) return INSTANT_OPEN_LIST_SERVED_KEY;
   return null;
 }
 /** A note older than this is not about the load now on screen. */

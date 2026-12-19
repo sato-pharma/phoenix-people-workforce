@@ -29,7 +29,7 @@
 
 import { hrIdsMatch } from "@/lib/hr-id";
 import { cairoBusinessDay } from "@/lib/phoenix-crm/calendar";
-import { INSTANT_OPEN_PLAN_PATH, INSTANT_OPEN_VISITS_PATH } from "@/lib/phoenix-crm/instant-open-paths";
+import { INSTANT_OPEN_LIST_PATH, INSTANT_OPEN_PLAN_PATH, INSTANT_OPEN_VISITS_PATH } from "@/lib/phoenix-crm/instant-open-paths";
 
 export { INSTANT_OPEN_MAX_AGE_MS, INSTANT_OPEN_VISITS_PATH } from "@/lib/phoenix-crm/instant-open-paths";
 
@@ -59,6 +59,8 @@ export function instantOpenVisitsFor(viewer: InstantOpenViewer): boolean {
 export function instantOpenPathFor(moduleKey: string): string | null {
   if (moduleKey === "visits") return INSTANT_OPEN_VISITS_PATH;
   if (moduleKey === "plan") return INSTANT_OPEN_PLAN_PATH;
+  // The List (owner, 19 Dec 2026: "The List instead"): its customers are read again at once (list-tab.tsx).
+  if (moduleKey === "list") return INSTANT_OPEN_LIST_PATH;
   return null;
 }
 
