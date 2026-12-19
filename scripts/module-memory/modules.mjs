@@ -478,6 +478,43 @@ export const MODULES = [
     keywords: ["phoenix crm", "phoenix-crm", "phoenix_crm", "visit app", "rep's app", "list admission", "location integrity", "mock location"],
     tables: ["phoenix_crm"],
   },
+  // 🔴 SPLIT 2026-12-19, FOR THE FILE, NOT THE POINTER: `.claude/rules/phoenix-crm.md` measured 36,883 bytes
+  // against the 40,000 `MODULE_FILE_MAX_BYTES` cap, and it is the module every Phoenix CRM file loads, so it
+  // takes most new rules. Two families with their own files move out: the rep's first-visit notice, and the
+  // one validation-review row with its admin refusal and the validate door's name fold and place cap. By the
+  // rule that a split moves the SAFE half, everything that must guard EVERY Phoenix CRM file stays in
+  // `phoenix-crm` — the golden rule and its exceptions, no email, only a live team is told, the paged read,
+  // the test accounts, a name is display only — and `phoenix-crm` KEEPS EVERY GLOB IT HAD, so a file of
+  // either family loads the PAIR and nothing that used to arrive stops arriving.
+  {
+    id: "phoenix-crm-first-visit-notice",
+    title: "Phoenix CRM — the rep's first-visit notice",
+    scope: "The notice that a rep submitted his first visit ever: who is told (every occupied manager seat above him and the SFE managers, never the rep), by which channels, once per rep, what counts as his own submission, and the customer's name isolated in the message.",
+    globs: [
+      "src/lib/phoenix-crm/server/{notifications,visits}.ts",
+      "src/components/employee-portal/dashboards/crm-first-visit-board.tsx",
+      "tests/phoenix-crm-first-visit*",
+    ],
+    keywords: ["first visit", "first-visit notice", "first visit ever"],
+    tables: [],
+  },
+  {
+    id: "phoenix-crm-validation-reviews",
+    title: "Phoenix CRM — the validation review row, the admin refusal and the validate door",
+    scope: "The one phoenix_crm_validation_reviews row a place has for all time and how a decision updates it, the AM-only Google check and the admin page's refuse and restore, the validate door's name fold and five-place cap, and the reviewer shown on the Decided tab.",
+    globs: [
+      "src/lib/phoenix-crm/google-place-rules.ts",
+      "src/lib/phoenix-crm/server/{validation-reviews,list}.ts",
+      "src/lib/phoenix-crm/server/validation-reviews/**",
+      "src/components/phoenix-crm/validation-review-queue*.tsx",
+      "app/**/validation-reviews/**",
+      "supabase/migrations/*phoenix_crm_door_name_fold_and_place_cap*",
+      "supabase/migrations/*phoenix_crm_insert_place*",
+      "tests/phoenix-crm-{refuse-validation,google-place-check,validation-review-filters}*",
+    ],
+    keywords: ["validation review", "refuse a validation", "restore a validation", "google check", "five places", "validate door"],
+    tables: ["phoenix_crm_validation_reviews"],
+  },
   // 🔴 `phoenix-crm` KEEPS EVERY GLOB IT HAD, and `phoenix-crm-approvals` ADDS its own narrower ones,
   // so an approvals file loads the PAIR and nothing that used to arrive stops arriving. The split is
   // for the POINTER, not the file: phoenix-crm had 38 rules and its injected pointer measured 4,478
