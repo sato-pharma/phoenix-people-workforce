@@ -133,10 +133,10 @@ export function runPhoenixCrmAdministratorTests(): void {
     assert.match(team, /reversibleCounts,\s+summary: \{/, "the Team payload carries the counts beside the summary - never counted in it");
     // The Team answer carries COUNTS, the list is read when he opens the section (owner, 19 Dec 2026: "Speed
     // up the reads"): the items were about 500 KB of his 657 KB Team answer, sent on every open for one note.
-    assert.match(team, /loadReversibleCounts\(viewer, isTest\)/, "the Team payload reads the counts");
+    assert.match(team, /loadReversibleCounts\(viewer, isTest, board\?\.reversible\)/, "the Team payload reads the counts (from the one Team call when it answered)");
     assert.doesNotMatch(team, /loadReversibleItems|ReversibleItem\b/, "and never the items themselves, so his Team answer stays small");
     assert.match(team, /reversibleCounts: ReversibleCount\[\] \| null;/, "the field is the counts, typed as counts");
-    assert.match(service, /export async function loadReversibleCounts\([^)]*\)[^{]*\{\s+const rows = await readReversibleRows\(viewer, isTest\);/, "the counts come from the list's own reads - one count, never two");
+    assert.match(service, /export async function loadReversibleCounts\([\s\S]*?\)[^{]*\{\s+(?:\/\/[^\n]*\n\s+)?const rows = read && canOverrideDecision\(viewer, isTest\) \? \{ \.\.\.read, untouched: untouchedReopenings\(read\.edits\) \} : await readReversibleRows\(viewer, isTest\);/, "the counts come from the list's own reads (or the same three rows from the one Team call, through the same untouched-week test) - one count, never two");
     assert.match(service, /export async function loadReversibleItems\([^)]*\)[^{]*\{\s+const rows = await readReversibleRows\(viewer, isTest\);/, "and so does the list");
     assert.match(panel, /useCrmGet<ReversibleItem\[\] \| null>\(crmUrl\("\/api\/phoenix-crm\/administrator\/reversible", \{ test \}\), "reversible"\)/, "the panel reads its own list when it opens");
     assert.match(panel, /filterByTeamRep\(repScope, list\.data,/, "narrowed to the chosen rep, as every section is");
