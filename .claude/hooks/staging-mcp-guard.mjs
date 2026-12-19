@@ -3,6 +3,9 @@
 // 107 of 107 in a week, "You do not have permission to perform this action" — because the token in
 // .mcp.json no longer reaches the staging project (production's list_projects returns only
 // Phoenix HR). Each refusal was a full round trip that taught the next session nothing.
+// Since 19 Dec 2026 the staging server has a token of its own, SUPABASE_STAGING_TOKEN (the owner's
+// choice: production's token stays production-only), so a refusal now means that one is unset or
+// lacks staging.
 //
 //   record (PostToolUse / PostToolUseFailure): a permission refusal writes its time to
 //          ~/.claude/relay/state/staging-mcp.json; a call that succeeds deletes that file.
@@ -52,7 +55,8 @@ try {
         permissionDecision: 'deny',
         permissionDecisionReason:
           `The staging Supabase server refused this machine's token again at ${when} Cairo ("You do not have ` +
-          'permission to perform this action"): the token in .mcp.json reaches production only. Staging is ' +
+          'permission to perform this action"): SUPABASE_STAGING_TOKEN, the staging token in .mcp.json, is ' +
+          'unset in this session or does not reach the staging project. Staging is ' +
           `out of reach from here until that access is restored, so this call is refused without the round ` +
           `trip. One call is let through every ${RETRY_HOURS} hours to see whether access is back. Do the work ` +
           'without staging, and tell the owner staging is unreachable if the task needs it.',

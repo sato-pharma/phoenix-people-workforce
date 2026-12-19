@@ -156,7 +156,7 @@ function stagingGuardTests(home: string): void {
   }, ["record"]);
   const gated = runHook("staging-mcp-guard.mjs", home, call);
   assert.equal(gated.decision, "deny", "a recorded refusal gates the next call");
-  assert.match(gated.reason, /reaches production only/);
+  assert.match(gated.reason, /SUPABASE_STAGING_TOKEN, the staging token in \.mcp\.json/);
   assert.equal(
     runHook("staging-mcp-guard.mjs", home, { ...call, tool_name: "mcp__supabase-production__execute_sql" }).decision,
     "allow",

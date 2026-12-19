@@ -37,6 +37,17 @@ change belongs to the owner. The guard only stops the wasted calls in the meanti
 once access returns. While this holds, the project table in `AGENTS.md` §3 describes what `list_projects`
 used to return, not what it returns now.
 
+The Management API says why: `GET /v1/profile` with that token answers "This endpoint requires a
+user-scoped access token", `GET /v1/organizations` answers "Missing required permission(s):
+organizations_read", and `GET /v1/projects/cifwmndunmlxjhyjugxa` answers 403. The token is a scoped one,
+limited to production. `.mcp.json` itself has not changed since 17 Sep 2026.
+
+**The owner's decision, 19 Dec 2026: staging gets a token of its own.** `.mcp.json`'s `supabase-staging`
+entry now reads `${SUPABASE_STAGING_TOKEN}`, and production's entry keeps `${SUPABASE_PROD_TOKEN}` unchanged.
+The owner creates the staging token in his Supabase account and saves it as the Windows user variable
+`SUPABASE_STAGING_TOKEN`. A session started after the app restarts picks it up. Until then the staging
+server has no token and refuses as before, and the guard keeps those refusals cheap.
+
 ## Stand-downs
 
 - `PHX_POLL_OK=1 <command>`: R1 and R2, when the owner asks to look now.
