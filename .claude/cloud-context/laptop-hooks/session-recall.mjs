@@ -56,9 +56,12 @@ const STATE_DIR = path.join(HOME, '.claude', 'state', 'recall');
 const SEEN_DIR = path.join(HOME, '.claude', 'relay', 'state');
 const RULES_INDEX = path.join(STATE_DIR, 'rules-index.json');
 const CAP = 9000;
-const STORY_CAP = 5200;
+// Story shortened 2026-12-19 (owner: "shorten the story-so-far block"): rows ~400 -> ~300 chars and a shorter
+// header, so 3,900 chars carry as many messages as 5,200 did. Old code: session-recall.mjs.bak-20261219-pre-story.
+const STORY_CAP = 3900;
 const LEDGER_CAP = 3200;
 const HANDED = 'YOU ARE MID-SESSION WITH THE OWNER';
+export const TOOK_BACK_HEADER = 'WHAT YOU TOOK BACK HERE — said here, checked, found WRONG (your summary may have dropped it). Never state one again, even if the same data seems to show it; only newer evidence can overturn one, and then say so openly.';
 const KEEP_MS = 14 * 864e5;
 const SCAN_MS = 9000;
 
@@ -243,7 +246,7 @@ export async function scanStory(file, deadline = Date.now() + SCAN_MS) {
 
 /** The story as text under `cap`: the first two messages, then as many of the latest as fit. */
 export function storyText(turns, cap = STORY_CAP) {
-  const row = (t) => `- ${t.at ? `${cairo.format(new Date(t.at))} — ` : ''}he: "${oneLine(t.said, 170)}"${t.did ? `\n    answered: ${t.did}` : ''}`;
+  const row = (t) => `- ${t.at ? `${cairo.format(new Date(t.at))} ` : ''}“${oneLine(t.said, 140)}”${t.did ? ` → ${oneLine(t.did, 140)}` : ''}`;
   if (!turns.length) return '';
   const head = turns.slice(0, 2).map(row);
   let used = head.join('\n').length;
@@ -256,7 +259,7 @@ export function storyText(turns, cap = STORY_CAP) {
     tail.unshift(r);
   }
   const left = i - 1;
-  return [...head, ...(left > 0 ? [`- (${left} more messages between these — in the transcript)`] : []), ...tail].join('\n');
+  return [...head, ...(left > 0 ? [`- (${left} more — in the transcript)`] : []), ...tail].join('\n');
 }
 
 // ---------------------------------------------------------------- what memory holds about a message
@@ -494,19 +497,18 @@ export function handover(turns, transcript, cap = CAP) {
   if (!turns.length) return '';
   const ledger = ledgerText(turns.withdrawn || []);
   const head = [
-    `${HANDED} — this session was compacted, so what follows is what you and he already did here (${turns.length} messages of his, Cairo time). It is YOUR work, not someone else's.`,
-    'Go on as the one who did it. If something touches earlier work that your summary does not settle, search the full transcript FIRST and answer from it:',
-    `  ${transcript}  (Grep it for his words or the file, PR or person he names)`,
-    'Never answer as if new to the project, never ask him to explain again what he already told you, never say you do not remember before you have searched.',
+    `${HANDED} — compacted; below is YOUR work with him here (${turns.length} messages, Cairo time). Go on as the one who did it.`,
+    `What your summary does not settle: Grep ${transcript} first (his words, a file, PR or person). Never answer as new, never ask him to repeat, never say you do not remember before searching.`,
   ];
   if (ledger) {
     head.push(
       '',
-      'WHAT YOU TOOK BACK HERE — each claim below was said in this session, checked, and found WRONG. Your summary may have dropped that. Never state one again, in a reply or a document, even if reading the same data again seems to show it: that reading is how the mistake was made. Only evidence newer than the check can overturn it, and then you tell him so openly.',
+      // Shortened 2026-12-19 (owner: "shorten the what-you-took-back header"): ~370 -> ~200 chars, the same four rules.
+      TOOK_BACK_HEADER,
       ledger,
     );
   }
-  head.push('', 'THE STORY SO FAR:');
+  head.push('', 'THE STORY SO FAR (“what he typed” → how you answered):');
   const top = head.join('\n');
   return `${top}\n${storyText(turns, Math.max(1200, Math.min(STORY_CAP, cap - top.length - 120)))}`;
 }
@@ -547,6 +549,11 @@ async function onCompact(input) {
   return text;
 }
 
+// Shortened 2026-12-19 (owner: "shorten the mid-session note"): ~250 -> ~150 chars plus the path, same rule.
+export function midSessionNote(n, transcriptPath) {
+  return `MID-SESSION (his message ${n} here): answer from your own work above; if it is not in view, Grep ${transcriptPath} before saying you do not know or asking him to repeat it.`;
+}
+
 async function onPrompt(input) {
   const said = ownWords(input.prompt);
   const sid = cleanId(input.session_id);
@@ -571,7 +578,7 @@ async function onPrompt(input) {
   if (!parts.length && n > 1) {
     // Measured 2026-12-16: asked about its own earlier work, a resumed session holding 238,000 tokens of it
     // answered "this session opened with your question and nothing before it".
-    parts.push(`MID-SESSION: this is message ${n} from the owner in THIS session — the messages above are your own work with him. Answer from them; for anything not in view, Grep ${input.transcript_path} before you say you do not know or ask him to repeat it.`);
+    parts.push(midSessionNote(n, input.transcript_path));
   }
   const mem = memoryFor(input.cwd);
   const r = await recall(said, shown, mem);
@@ -594,6 +601,8 @@ async function selftest() {
   check('English written in Arabic letters is found', toEnglish('الكاستمر بوتنشال').includes('customer potential'));
   check('a word that is not in the glossary says nothing', toEnglish('يعني كده بقى') === '', toEnglish('يعني كده بقى'));
   check('harness text is not his words', ownWords('<task-notification>payroll</task-notification>') === '' && ownWords('[Request interrupted by user]') === '');
+  const note = midSessionNote(7, 'C:\\t\\s.jsonl');
+  check('the mid-session note names the message, the transcript to Grep, and stays short', note.startsWith('MID-SESSION') && note.includes('message 7') && note.includes('Grep C:\\t\\s.jsonl') && /do not know/.test(note) && note.length <= 200, `${note.length}: ${note}`);
   fs.writeFileSync(path.join(tmp, 'modules-abc.json'), JSON.stringify({ seen: ['payroll'], touched: ['payroll'] }));
   clearSeen('abc', tmp);
   const after = readJson(path.join(tmp, 'modules-abc.json'), {});
@@ -670,7 +679,10 @@ async function selftest() {
   fs.appendFileSync(t2, `\n${JSON.stringify({ type: 'attachment', timestamp: later, attachment: { type: 'hook_additional_context', content: [gave] } })}`);
   check('handed over once: the transcript shows it arrived', arrived(t2, since) && !arrived(t2, { at: Date.now() + 864e5, size: since.size }));
   const long = storyText(Array.from({ length: 200 }, (_, i) => ({ at, said: `message ${i} ${'x'.repeat(150)}`, did: 'done' })));
-  check('a long story keeps the first and the latest and stays under its cap', long.length < STORY_CAP + 200 && long.includes('message 0 ') && long.includes('message 199 ') && /more messages between/.test(long), String(long.length));
+  check('the took-back header keeps its rules and stays short', TOOK_BACK_HEADER.length < 230 && gave.includes(TOOK_BACK_HEADER) && /found WRONG/.test(TOOK_BACK_HEADER) && /Never state one again/.test(TOOK_BACK_HEADER) && /newer evidence/.test(TOOK_BACK_HEADER) && /openly/.test(TOOK_BACK_HEADER), String(TOOK_BACK_HEADER.length));
+  check('a long story keeps the first and the latest and stays under its cap', long.length < STORY_CAP + 200 && long.includes('message 0 ') && long.includes('message 199 ') && /more — in the transcript/.test(long), String(long.length));
+  const oneRow = storyText([{ at, said: 'w'.repeat(400), did: 'd'.repeat(400) }]);
+  check('one message of the story stays short (his words and the answer cut at 140 each)', oneRow.length < 320 && oneRow.includes('”') && oneRow.includes(' → '), String(oneRow.length));
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(`${bad} failed`);
   process.exitCode = bad ? 1 : 0;
