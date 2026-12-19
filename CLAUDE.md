@@ -21,15 +21,13 @@ From the repo root; inside a worktree use `node scripts/…`, never pnpm (AGENTS
 | Task | Command |
 | --- | --- |
 | Dev server | `pnpm run dev` (`node scripts/dev-server.mjs --port 3000` in a worktree) |
-| Build · lint · tests | `pnpm run build` · `pnpm run lint` · `pnpm run test` |
-| Typecheck — **CI's job, denied locally** (bash-guard C8) | `pnpm run typecheck` |
 | Contract gates + changed files' lint, ~8s | `node scripts/check-contracts.mjs` |
 | CI's verdict on the pushed commit, read from GitHub | `node scripts/remote-check.mjs all` (or `typecheck`, `lint`, `test`, `build`; `--dispatch` starts a run) |
 | Whole gate by hand — **only when the owner names it** | `pnpm run ci` |
 
 🔴 **The PR's own CI is the verdict** — `ci.yml` runs `validate` and `checks` (the two required names) on GitHub-hosted
 runners. Commit, push, open the PR; run `remote-check` once with `run_in_background: true` and act on the
-notification (exit 0 PASS, 1 FAIL, 2-9 NO VERDICT — never a pass). The Hetzner CI box is retired. Account:
+notification (exit 0 PASS, 1 FAIL, 2-9 NO VERDICT — never a pass). Account:
 `docs/testing.md`.
 
 ## The two rules for every change
