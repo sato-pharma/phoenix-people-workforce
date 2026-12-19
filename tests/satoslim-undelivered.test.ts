@@ -92,9 +92,9 @@ export async function runSatoslimUndeliveredTests() {
       ],
       satoslim_whatsapp_settings: [{ id: 1, undelivered_alert_at: null }],
       whatsapp_inbox_messages: [
-        { contact_wa_id: "201000000001", direction: "outbound", failure_detail: NO_PAYMENT, sent_at: "2026-12-17T09:01:00.600Z", status: "failed", template_name: "satoslim_order_confirmation" },
-        { contact_wa_id: "201000000002", direction: "outbound", failure_detail: NO_PAYMENT, sent_at: "2026-12-17T09:02:00.400Z", status: "failed", template_name: "satoslim_order_confirmation" },
-        { contact_wa_id: "201000000003", direction: "outbound", failure_detail: NO_PAYMENT, sent_at: "2026-12-17T09:03:00.000Z", status: "failed", template_name: "recruitment_follow_up" },
+        { contact_wa_id: "201000000001", direction: "outbound", id: "m1", failure_detail: NO_PAYMENT, sent_at: "2026-12-17T09:01:00.600Z", status: "failed", template_name: "satoslim_order_confirmation" },
+        { contact_wa_id: "201000000002", direction: "outbound", id: "m2", failure_detail: NO_PAYMENT, sent_at: "2026-12-17T09:02:00.400Z", status: "failed", template_name: "satoslim_order_confirmation" },
+        { contact_wa_id: "201000000003", direction: "outbound", id: "m3", failure_detail: NO_PAYMENT, sent_at: "2026-12-17T09:03:00.000Z", status: "failed", template_name: "recruitment_follow_up" },
       ],
     },
   };

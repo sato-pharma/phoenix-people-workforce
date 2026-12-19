@@ -2,6 +2,7 @@ import { isProductionRuntime } from "@/config/system-settings";
 import { resolveAdminTelegramChatIds } from "@/lib/email/admin-telegram-mirror";
 import { sendTelegramNotification } from "@/lib/notifications/telegram";
 import { logInfo, logWarning } from "@/lib/observability/log";
+import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import {
@@ -40,17 +41,18 @@ export async function flagUndeliveredSatoslimConfirmations(now: Date = new Date(
     const supabase = getSupabaseAdmin();
     const settings = await loadSatoslimSettings();
     const since = new Date(now.getTime() - SATOSLIM_UNDELIVERED_LOOKBACK_MS).toISOString();
-    const { data: refusedRows, error: refusedError } = await supabase
-      .from(INBOX)
-      .select("contact_wa_id, sent_at, failure_detail")
-      .eq("direction", "outbound")
-      .eq("template_name", settings.templateName)
-      .eq("status", "failed")
-      .gte("sent_at", since)
-      .order("sent_at", { ascending: true })
-      .limit(1000);
-    if (refusedError) throw new Error(refusedError.message);
-    const refused = (refusedRows ?? []) as SatoslimRefusedMessage[];
+    // Every refusal of the week, paged: an outage of several days can pass any one page.
+    const refused = await fetchAllRows<SatoslimRefusedMessage>(
+      () =>
+        supabase
+          .from(INBOX)
+          .select("contact_wa_id, sent_at, failure_detail")
+          .eq("direction", "outbound")
+          .eq("template_name", settings.templateName)
+          .eq("status", "failed")
+          .gte("sent_at", since),
+      "id",
+    );
     run.refused = refused.length;
     if (refused.length === 0) return run;
 
