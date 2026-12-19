@@ -78,6 +78,16 @@ The owner creates the staging token in his Supabase account and saves it as the 
 `SUPABASE_STAGING_TOKEN`. A session started after the app restarts picks it up. Until then the staging
 server has no token and refuses as before, and the guard keeps those refusals cheap.
 
+## The first weekly audit, the same evening
+
+The weekly audit (`~/.claude/scripts/repeat-audit/weekly.mjs --days 7`, 13-19 Dec) found two new
+repeats. The owner's word: "Fix the top 2".
+
+| # | Repeat | Measured | Fix |
+| --- | --- | --- | --- |
+| 13 | Python crashing on Arabic output (`UnicodeEncodeError: 'charmap' codec`) | 68 crashes in 27 sessions, 72 of 78 in Phoenix; `PYTHONIOENCODING=utf-8` typed by hand 354 times in 28 sessions | `.claude/settings.json` `env` sets `PYTHONUTF8=1` and `PYTHONIOENCODING=utf-8`, so a new Phoenix session prints Arabic without the prefix. `PYTHONIOENCODING` is also a Windows user variable now, which reaches every folder once Claude restarts. |
+| - | "pdftoppm is not installed" when reading a PDF's pages | 20 in 16 sessions | Already fixed, nothing changed: poppler was installed through scoop on 16 Dec at 05:16 Cairo, and every real failure came before that. The 19 Dec hits were the audit's own text quoting the message. A page read of a PDF works. |
+
 ## Stand-downs
 
 - `PHX_POLL_OK=1 <command>`: R1 and R2, when the owner asks to look now.
