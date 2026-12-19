@@ -39,6 +39,7 @@ import { Plus, Search } from "lucide-react";
 import { RepsListTiles } from "@/components/crm/reps-list-board";
 import { RepsListContacts } from "@/components/crm/reps-list-tables";
 import { crmUrl, useCrmGet, type CrmResource } from "@/components/phoenix-crm/api";
+import { whenOpenedFromCopy } from "@/components/phoenix-crm/instant-open-client";
 import { CustomerListBoard, CustomerRowAction, type CustomerListVariant } from "@/components/phoenix-crm/customer-list-board";
 import { countText, dayLabel, dayLabelWithYear } from "@/components/phoenix-crm/format";
 import { placeName, territoryLine } from "@/components/phoenix-crm/labels";
@@ -173,6 +174,9 @@ export function ListTab({
   test: boolean;
 }) {
   const resource = useCrmGet<TerritoryListView>(listUrl(seatId, test), "list");
+  // 🔴 OPENED FROM THE TABLET'S SAVED COPY, THE LIST IS READ AGAIN AT ONCE (src/lib/phoenix-crm/instant-open.ts): the
+  // copy's customers are on screen at once, and the server's replace them a moment later. Every save is judged there.
+  useEffect(() => whenOpenedFromCopy("list", resource.reload), [resource.reload]);
   const [screen, setScreen] = useState<ListScreen>({ name: "home" });
   const [notice, setNotice] = useState<ListNotice | null>(null);
   const [section, setSection] = useState<HomeSection | null>(null);
