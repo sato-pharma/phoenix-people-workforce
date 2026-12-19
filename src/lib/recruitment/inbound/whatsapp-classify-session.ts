@@ -78,6 +78,7 @@ import {
   salaryTooLongText,
   shouldReaskParkedSession,
   typedAnswerTooLongText,
+  typedRoleAnswerFamily,
   type ClassifyMenu,
   type ClassifyReaskPrompt,
 } from "@/lib/recruitment/inbound/whatsapp-classify-menus";
@@ -1019,13 +1020,16 @@ export type ClassifyTextOutcome =
   | "advanced";
 
 /**
- * Takes a plain text message as the answer to "Other", then carries on to question 2.
+ * Takes a plain text message as the answer to a question we asked, then carries on.
  *
- * ONLY acts when the sender's open conversation is parked on `job_title_other`. Every other inbound
- * text — a greeting, a note attached to a CV, anything at all — returns `not_awaiting_text` and is
- * left alone for the caller to buffer as CV context, which is what it was before this existed.
- * That narrowness is the whole safety property: this must never swallow a message that was not an
- * answer to a question we asked.
+ * ONLY acts when the sender's open conversation is parked on a typed step (`job_title_other`, the
+ * other "Other" follow-ups, salary) — or on the role LIST itself when the text is a short reply that
+ * plainly names one of the rows they were shown (`typedRoleAnswerFamily`; 19 Dec 2026: seven
+ * applicants typed "District Manager Giza", "Personnel specialist" and the like and got silence).
+ * Every other inbound text — a greeting, a note attached to a CV, a paragraph — returns
+ * `not_awaiting_text` and is left alone for the caller to buffer as CV context, which is what it was
+ * before this existed. That narrowness is the whole safety property: this must never swallow a
+ * message that was not an answer to a question we asked.
  */
 export async function handleClassifyText(input: {
   waId: string;
@@ -1044,6 +1048,24 @@ export async function handleClassifyText(input: {
       .maybeSingle();
     if (!sessionRow) return "no_session";
     const session = sessionRow as SessionRow;
+
+    // The role LIST answered in words instead of a tap. Read against the list exactly as it was sent
+    // (the owner's hidden rows and reworded titles applied), and taken only when it plainly names a
+    // row on it — then it is the same answer as the tap, through the same advance.
+    if (session.step === "job_title") {
+      const sentRows = applyPromptOverride(jobTitleMenu(), await loadQuestionPromptOverrides()).rows;
+      const family = typedRoleAnswerFamily(input.text, sentRows);
+      if (!family) return "not_awaiting_text";
+      await advanceAfterBuiltIn({
+        after: "job_title",
+        nowIso: new Date().toISOString(),
+        patch: { job_title_family: family },
+        phoneNumberId: input.phoneNumberId,
+        session,
+      });
+      return "advanced";
+    }
+
     const awaitingText =
       session.step === "job_title_other" ||
       session.step === "background_other" ||
