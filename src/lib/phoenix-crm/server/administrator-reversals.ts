@@ -125,8 +125,13 @@ export async function loadReversibleItems(viewer: PhoenixCrmViewer, isTest: bool
  * the note and the list are one count, without the names and the labels the list needs. Null for anyone
  * but the Administrator, as the list is.
  */
-export async function loadReversibleCounts(viewer: PhoenixCrmViewer, isTest: boolean): Promise<ReversibleCount[] | null> {
-  const rows = await readReversibleRows(viewer, isTest);
+export async function loadReversibleCounts(
+  viewer: PhoenixCrmViewer,
+  isTest: boolean,
+  read?: { requests: Row[]; visits: Row[]; edits: Row[] } | null,
+): Promise<ReversibleCount[] | null> {
+  // The Team tab's one call (team-board-rows.ts) hands in the same three reads, in their batch order.
+  const rows = read && canOverrideDecision(viewer, isTest) ? { ...read, untouched: untouchedReopenings(read.edits) } : await readReversibleRows(viewer, isTest);
   if (!rows) return null;
   return countReversibleItems([
     ...rows.requests.map((row) => ({ repHrId: null, seatId: String(row.seat_id) })),
@@ -195,13 +200,15 @@ async function readReversibleRows(viewer: PhoenixCrmViewer, isTest: boolean): Pr
   const visits: Row[] = batches.flatMap(([, visitRows]) => visitRows);
   const edits: Row[] = batches.flatMap(([, , editRows]) => editRows);
 
-  // A reopened week still exactly as the reopening left it: a draft at the version it made.
-  const untouched = edits.filter((row) => {
+  return { requests, visits, untouched: untouchedReopenings(edits) };
+}
+
+/** A reopened week still exactly as the reopening left it: a draft at the version it made. */
+function untouchedReopenings(edits: ReadonlyArray<Row>): Row[] {
+  return edits.filter((row) => {
     const plan = (Array.isArray(row.plan) ? row.plan[0] : row.plan) as Row | null | undefined;
     return plan?.status === "draft" && Number(plan.version) === Number(row.reopened_plan_version);
   });
-
-  return { requests, visits, untouched };
 }
 
 /** Reverse one decided item. The route is POST-only and permission-checked; this checks WHO. */

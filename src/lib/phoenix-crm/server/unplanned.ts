@@ -52,7 +52,7 @@ function record(raw: unknown): Row {
 // the 31 off-plan visits that carried a companion, 27 were decided by that companion — every one the
 // named manager, and every one approved. That is a missing piece of INFORMATION, never a finding
 // against anybody, so the card states it and the decision itself is unchanged.
-const UNPLANNED_COLUMNS =
+export const UNPLANNED_COLUMNS =
   "visit_id, seat_id, rep_hr_id, entered_by_hr_id, customer_id, visit_date, clarification, status, version, created_at, " +
   "manager_decided_by_hr_id, manager_decided_at, manager_note, sfe_decided_by_hr_id, sfe_decided_at, sfe_note, " +
   "customer:phoenix_crm_customers!customer_id(name, list_type, speciality, customer_type), " +
@@ -139,6 +139,9 @@ export type UnplannedVisitView = {
   sfeDecidedByWasOnTheVisit: boolean;
 };
 
+/** The statuses of an off-plan visit still waiting for a decision — this read's and the Team tab's one call. */
+export const UNPLANNED_WAITING_STATUSES = ["manager_pending", "sfe_pending"] as const;
+
 /** One PostgREST page of this read — `max_rows` in supabase/config.toml, which it cannot exceed. */
 const UNPLANNED_PAGE = 1000;
 
@@ -159,8 +162,14 @@ const UNPLANNED_PAGE = 1000;
  * landing mid-read can shift no row across a page boundary. The caller's own `created_at` sort below
  * is what puts the longest-waiting first, so reading in key order costs nothing.
  */
-export async function loadUnplannedRows(seatIds: ReadonlyArray<string>, isTest: boolean, options: { waitingOnly?: boolean } = {}): Promise<Row[]> {
+export async function loadUnplannedRows(
+  seatIds: ReadonlyArray<string>,
+  isTest: boolean,
+  options: { waitingOnly?: boolean; rows?: ReadonlyArray<Row> } = {},
+): Promise<Row[]> {
   if (seatIds.length === 0) return [];
+  // The Team tab's one call (team-board-rows.ts) already holds the waiting rows, in this read's order.
+  if (options.rows) return [...options.rows].sort((left, right) => String(left.created_at).localeCompare(String(right.created_at)));
   // Four chunks at a time, merged in chunk order (2026-10-31, "fix the slowest five pages"): on a wide scope the chunks
   // were read one after another.
   const pages = await mapWithConcurrency(chunk([...seatIds]), 4, async (batch) => {
@@ -174,7 +183,7 @@ export async function loadUnplannedRows(seatIds: ReadonlyArray<string>, isTest: 
         .eq("is_test", isTest)
         .order("visit_id", { ascending: true })
         .limit(UNPLANNED_PAGE);
-      if (options.waitingOnly !== false) query = query.in("status", ["manager_pending", "sfe_pending"]);
+      if (options.waitingOnly !== false) query = query.in("status", [...UNPLANNED_WAITING_STATUSES]);
       if (after) query = query.gt("visit_id", after);
       const { data, error } = await query;
       throwIfError(error);

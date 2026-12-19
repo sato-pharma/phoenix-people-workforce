@@ -1285,6 +1285,9 @@ const LATER_MIGRATIONS = [
   // The plan reviews' items as short arrays (owner, 19 Dec 2026: "Build it", the slimmer Team tab plan-review read):
   // one NEW read-only function, phoenix_crm_plan_review_items_slim. It replaces nothing; the json one is its fallback.
   "supabase/migrations/20261219040535_phoenix_crm_plan_review_items_slim.sql",
+  // The Team tab's first wave in one call (owner, 19 Dec 2026: "Fold the reads"): one NEW read-only function,
+  // phoenix_crm_team_board_rows. It replaces nothing; the separate reads are its fallback.
+  "supabase/migrations/20261219045039_phoenix_crm_team_board_rows.sql",
 ];
 
 /**
