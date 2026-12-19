@@ -39,6 +39,7 @@ import {
   normaliseArabic,
   offerReplyId,
   reaskOutgoing,
+  reconfirmAfterCancel,
   replyIn,
   SATOSLIM_CHANGE_STEP,
   SATOSLIM_DECISION_PAYLOADS,
@@ -315,7 +316,12 @@ export function decideSmartStep(
     if (reading.intent === "change") {
       return { outcome: "change_requested", patch: { ...fallback.patch, answers: { ...answers, change_request: said }, buyer_decision: "change" }, send: [{ kind: "text", text: replyIn(ctx, "closing") }] };
     }
-    if (reading.intent === "confirm" && state.buyerDecision && state.buyerDecision !== "confirmed") {
+    // 🔴 After a cancel, a confirm goes to a person: the order stays cancelled, so "confirmed" would be a false promise.
+    if (reading.intent === "confirm" && state.buyerDecision === "cancel") {
+      const handed = reconfirmAfterCancel(answers, said, ctx);
+      return { ...handed, patch: { ...fallback.patch, ...handed.patch } };
+    }
+    if (reading.intent === "confirm" && state.buyerDecision === "change") {
       return { outcome: "confirmed", patch: { ...fallback.patch, answers, buyer_decision: "confirmed" }, send: [{ body: replyIn(ctx, "confirmed_ack"), kind: "faq_menu" }] };
     }
   }

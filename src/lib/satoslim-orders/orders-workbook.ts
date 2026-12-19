@@ -260,6 +260,34 @@ export function liveExportRows<Row extends Pick<SatoslimOrderExportRow, "status"
   return rows.filter((row) => row.status !== canceled);
 }
 
+/** Phoenix's replacement is made up to 7 days after its buyer's order (the bot's window), so the export reads this
+ * many days past the period's end to find the replacements that belong to it — the dashboard's summary does the same. */
+export const SATOSLIM_REPLACEMENT_LOOKAHEAD_DAYS = 8;
+
+/** The order number of the replacement a chat made, from `answers.easy_orders.replacement.order_number`. Pure. */
+export function replacementNumberOf(answers: unknown): number | null {
+  const replacement = (answers as { easy_orders?: { replacement?: { order_number?: unknown } | null } } | null)?.easy_orders?.replacement;
+  if (!replacement || typeof replacement !== "object") return null;
+  const text = String(replacement.order_number ?? "").trim();
+  return /^[0-9]+$/.test(text) ? Number(text) : null;
+}
+
+/**
+ * 🔴 THE EXPORT DATES A REPLACEMENT ON ITS BUYER'S DAY, as every Satoslim figure does (owner, 10 Dec 2026; the export
+ * was left on the replacement's own day until the 19 Dec 2026 audit). True when the order counts in [startIso, endIso):
+ * a replacement by its buyer's order time (`buyerTimes`, replacement number → that time), any other order by its own.
+ * Pure.
+ */
+export function countsInExportPeriod(
+  order: { order_number: number; ordered_at: string },
+  buyerTimes: ReadonlyMap<number, string>,
+  startIso: string,
+  endIso: string,
+): boolean {
+  const at = Date.parse(buyerTimes.get(order.order_number) ?? order.ordered_at);
+  return Number.isFinite(at) && at >= Date.parse(startIso) && at < Date.parse(endIso);
+}
+
 function groupBy(rows: readonly SatoslimOrderExportRow[], keyOf: (row: SatoslimOrderExportRow) => string): Group[] {
   const groups = new Map<string, Group>();
   for (const row of rows) {

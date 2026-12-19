@@ -25,7 +25,7 @@
  */
 
 import { buildTemplateMessage, type InboxTemplate } from "@/lib/whatsapp-inbox/graph";
-import { SATOSLIM_UNDELIVERED_PREFIX } from "./delivery-shape";
+import { SATOSLIM_REMINDER_UNDELIVERED_PREFIX, SATOSLIM_UNDELIVERED_PREFIX } from "./delivery-shape";
 
 // ── Limits (Meta's own, so a message is refused here with a sentence rather than by Meta with a code) ──
 
@@ -470,6 +470,21 @@ export function sendsTodayToNumber(rows: Array<{ status: string; created_at: str
   return rows.filter((row) => COUNTED_STATUSES.has(row.status) && cairoDay(new Date(row.created_at)) === today).length;
 }
 
+/**
+ * 🔴 THE DAILY CAP HOLDS UNDER OVERLAPPING RUNS (19 Dec 2026 audit: the cap was read before the claim, so two runs
+ * could each greet the same number past 3). Asked AFTER this run's claim, on a fresh read of the number's chats:
+ * today's counted chats are ranked by when they were made (then id), the same order for every run, and a claim
+ * ranked past SATOSLIM_TEMPLATES_PER_DAY sends nothing. A claim the read does not show (no id) is never refused. Pure.
+ */
+export function claimOverDailyCap(rows: ReadonlyArray<{ id?: string; status: string; created_at: string }>, claimId: string, now: Date): boolean {
+  const today = cairoDay(now);
+  const ranked = rows
+    .filter((row) => row.id && COUNTED_STATUSES.has(row.status) && cairoDay(new Date(row.created_at)) === today)
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || String(a.id).localeCompare(String(b.id)));
+  const rank = ranked.findIndex((row) => row.id === claimId);
+  return rank >= SATOSLIM_TEMPLATES_PER_DAY;
+}
+
 // ── Routing a reply to the bot ──
 
 export type SatoslimConversationStatus = "claimed" | "sent" | "open" | "done" | "failed" | "skipped";
@@ -863,6 +878,40 @@ export function isLateCancel(inbound: Pick<SatoslimInbound, "replyId" | "text">,
   return says("cancel") && !says("confirmed") && !says("change");
 }
 
+/** The confirm words that ask for the order itself; "تمام", "ok" and the like only acknowledge a cancel. */
+const RECONFIRM_WORDS = ["تاكيد", "اكد", "اكده", "اكدو", "اكدوه", "مؤكد", "confirm", "confirmed"];
+
+/**
+ * A confirm sent after the buyer cancelled: the template's confirm tap, its label typed, or an explicit confirm word
+ * (أكد / تأكيد / confirm) with no cancel beside it. Pure.
+ */
+export function isReconfirm(inbound: Pick<SatoslimInbound, "replyId" | "text">, labels: SatoslimButtonLabels): boolean {
+  if (inbound.replyId) return inbound.replyId === SATOSLIM_DECISION_PAYLOADS.confirmed;
+  const text = normaliseArabic(inbound.text ?? "");
+  if (!text) return false;
+  if (text === normaliseArabic(labels.confirm)) return true;
+  const words = new Set(text.split(" "));
+  // A cancel word anywhere, "ال" before it included ("اكد الالغاء" confirms the cancel), is never a re-confirm.
+  return RECONFIRM_WORDS.some((word) => words.has(word)) && !DECISION_WORDS.cancel.some((word) => text.includes(word));
+}
+
+/** What the "Needs a person" list shows for a buyer who wants a cancelled order back. */
+export const SATOSLIM_RECONFIRM_NOTE = "طلب تأكيد الطلب بعد ما اتلغى";
+
+/**
+ * 🔴 A RE-CONFIRM AFTER A CANCEL GOES TO A PERSON (owner, 19 Dec 2026, his pick "Pass to the team"). The order stays
+ * cancelled at Easy Orders — a status never moves backwards — so the bot never says "confirmed" again: it passes the
+ * buyer to the team with the team's number, the chat is marked "Needs a person", the team's line is alerted
+ * (inbound.ts, on `handed_over`), and the agency gets a private note (`wants_again`, easy-orders-plan.ts).
+ */
+export function reconfirmAfterCancel(answers: SatoslimAnswers, said: string | null, ctx: SatoslimStepContext): SatoslimStep {
+  return {
+    outcome: "handed_over",
+    patch: { answers: { ...answers, needs_human: keepLast(answers.needs_human, said ?? SATOSLIM_RECONFIRM_NOTE, 5), wants_again: true } },
+    send: [{ kind: "text", text: `${replyIn(ctx, "handoff")}\n\n${replyIn(ctx, "team_contact")}` }],
+  };
+}
+
 // ── The two choices: the offers, and a medical question (owner, 8 Dec 2026) ──
 
 /** The two buttons after confirm. */
@@ -1208,6 +1257,7 @@ export function decideInboundStep(state: SatoslimConversationState, inbound: Pic
     // 🔴 A cancel after the chat ended still cancels (19 Dec 2026: seven buyers tapped إلغاء الطلب after confirming and
     // their orders stayed "confirmed" on Easy Orders). The status write itself stays never-backwards (easy-orders-plan).
     if (state.buyerDecision !== "cancel" && isLateCancel(inbound, ctx.buttons)) return decide("cancel", answers, ctx);
+    if (state.buyerDecision === "cancel" && isReconfirm(inbound, ctx.buttons)) return reconfirmAfterCancel(answers, typed, ctx);
     const offer = parseOfferChoice(inbound, { offersShown: state.answers.offers_shown === true });
     if (offer) return { outcome: "offer_chosen", patch: { answers: withOffer(answers, offer) }, send: [menu(offerChosenText(offer, ctx))] };
     const ask = parseAsk(inbound);
@@ -1279,7 +1329,11 @@ export function whatsAppStateLabel(row: SatoslimWhatsAppStateRow | null | undefi
     if (row.status === "failed" && reason?.startsWith(SATOSLIM_UNDELIVERED_PREFIX)) return reason;
     return reason ? `Not sent: ${reason}` : "Not sent";
   }
-  return row.last_inbound_at ? "Replied, no decision" : "No reply";
+  if (row.last_inbound_at) return "Replied, no decision";
+  // The first message reached the buyer; the reminder did not (whatsapp/delivery.ts).
+  const reminder = clean(row.failure);
+  if (reminder?.startsWith(SATOSLIM_REMINDER_UNDELIVERED_PREFIX)) return `No reply (${reminder.charAt(0).toLowerCase()}${reminder.slice(1)})`;
+  return "No reply";
 }
 
 // ── What goes on the wire for each outgoing message ──
