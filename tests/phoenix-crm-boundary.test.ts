@@ -1282,6 +1282,9 @@ const LATER_MIGRATIONS = [
   // A PM customer's potential per product and up to four pharmacies near him (owner, 13 Dec 2026): two NEW tables,
   // phoenix_crm_customer_potentials and phoenix_crm_customer_pharmacy_links, and the trigger that caps the links at four.
   "supabase/migrations/20261213162819_phoenix_crm_customer_potential_and_pharmacies.sql",
+  // The plan reviews' items as short arrays (owner, 19 Dec 2026: "Build it", the slimmer Team tab plan-review read):
+  // one NEW read-only function, phoenix_crm_plan_review_items_slim. It replaces nothing; the json one is its fallback.
+  "supabase/migrations/20261219040535_phoenix_crm_plan_review_items_slim.sql",
 ];
 
 /**

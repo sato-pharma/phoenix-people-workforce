@@ -271,20 +271,78 @@ export const REVIEW_ITEM_PLANS_PER_CALL = 125;
  * all SQL time while the 2-core host sat at 98%. `phoenix_crm_plan_review_items_json` (20261130133020)
  * builds the same answer as json, not jsonb: 125 plans 490 → 184 ms, (json)::jsonb identical over 300
  * plans. PostgREST hands either back as the same array, so the parse below did not change.
+ *
+ * 19 Dec 2026 ("Build it"): it asks `phoenix_crm_plan_review_items_slim` first — the same items as short arrays
+ * (`REVIEW_ITEM_TUPLE`), half the work and half the bytes — then the json function, then the paged read, each
+ * only when the one before it is missing from the database.
  */
 export async function loadReviewItemRows(planIds: ReadonlyArray<string>): Promise<Row[]> {
   const ids = [...new Set(planIds)];
   if (ids.length === 0) return [];
+  const slim = await readReviewItemCalls(ids, (part) => getSupabaseAdmin().rpc("phoenix_crm_plan_review_items_slim", { p_plan_ids: part }), reviewItemOfTuple);
+  if (slim) return slim;
+  const full = await readReviewItemCalls(ids, (part) => getSupabaseAdmin().rpc("phoenix_crm_plan_review_items_json", { p_plan_ids: part }), record);
+  if (full) return full;
+  return loadPlanItemRows(ids, REVIEW_ITEM_COLUMNS);
+}
+
+/**
+ * The positions of `phoenix_crm_plan_review_items_slim`'s short arrays (19 Dec 2026, "Build it": the slimmer
+ * Team tab plan-review read). Each item is one array in this order, without the item's own id and unsorted:
+ * 125 plans built in 87–93 ms instead of 165–183 ms, and sent in 1,234 KB instead of 2,654 KB.
+ */
+export const REVIEW_ITEM_TUPLE = [
+  "plan_id",
+  "plan_date",
+  "customer_id",
+  "list_type",
+  "receives",
+  "customer_status",
+  "place_lat",
+  "place_lon",
+  "place_status",
+] as const;
+
+/**
+ * One slim array as the row the two review lists read — the `REVIEW_ITEM_COLUMNS` shape less its unused id.
+ * A customer's and a place's status are NOT NULL in the database, so a null status means the item has no
+ * customer or no place, exactly where the object form answered null.
+ */
+export function reviewItemOfTuple(value: unknown): Row {
+  const tuple = Array.isArray(value) ? value : [];
+  const at = (name: (typeof REVIEW_ITEM_TUPLE)[number]) => tuple[REVIEW_ITEM_TUPLE.indexOf(name)] ?? null;
+  const customerStatus = at("customer_status");
+  const placeStatus = at("place_status");
+  return {
+    plan_id: at("plan_id"),
+    plan_date: at("plan_date"),
+    customer_id: at("customer_id"),
+    list_type: at("list_type"),
+    receives: at("receives"),
+    customer: customerStatus === null ? null : { status: customerStatus },
+    place: placeStatus === null ? null : { lat: at("place_lat"), lon: at("place_lon"), status: placeStatus },
+  };
+}
+
+/**
+ * Every group of plans asked of one review-items function, all in flight together — or null when the database
+ * does not have that function yet (PGRST202), so the loader can ask the one before it. Any other failure throws,
+ * never read as no items.
+ */
+async function readReviewItemCalls(
+  ids: ReadonlyArray<string>,
+  call: (part: string[]) => PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>,
+  rowOf: (item: unknown) => Row,
+): Promise<Row[] | null> {
   let missing = false;
-  const answers = await mapWithConcurrency(chunk(ids, REVIEW_ITEM_PLANS_PER_CALL), PLAN_READ_CONCURRENCY, async (part) => {
-    const { data, error } = await getSupabaseAdmin().rpc("phoenix_crm_plan_review_items_json", { p_plan_ids: part });
-    if (!error) return Array.isArray(data) ? data.map((item) => record(item)) : [];
+  const answers = await mapWithConcurrency(chunk([...ids], REVIEW_ITEM_PLANS_PER_CALL), PLAN_READ_CONCURRENCY, async (part) => {
+    const { data, error } = await call(part);
+    if (!error) return Array.isArray(data) ? data.map((item) => rowOf(item)) : [];
     if (!isMissingCrmRpcError(error)) throwIfError(error);
     missing = true;
     return [];
   });
-  if (missing) return loadPlanItemRows(ids, REVIEW_ITEM_COLUMNS);
-  return answers.flat();
+  return missing ? null : answers.flat();
 }
 
 /**

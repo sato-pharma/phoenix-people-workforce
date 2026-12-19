@@ -13674,7 +13674,7 @@ await runTest(
   runPhoenixCrmTerritoryBundleTests,
 );
 await runTest(
-  "Phoenix CRM plan reviews in one request (23 Nov 2026, the slow Field CRM board): phoenix_crm_plan_review_items_json answers the week's and the month's review items as one json value (json, not jsonb, since 30 Nov 2026: 490 → 184 ms) with exactly REVIEW_ITEM_COLUMNS' keys, read-only and service-role only; both review loaders read through loadReviewItemRows, a bounded group of plans per call, and only a database without the function falls back to the paged read",
+  "Phoenix CRM plan reviews in one request (23 Nov 2026, the slow Field CRM board): phoenix_crm_plan_review_items_json answers the week's and the month's review items as one json value (json, not jsonb, since 30 Nov 2026: 490 → 184 ms) with exactly REVIEW_ITEM_COLUMNS' keys, read-only and service-role only; both review loaders read through loadReviewItemRows, a bounded group of plans per call, and only a database without the function falls back to the paged read; since 19 Dec 2026 phoenix_crm_plan_review_items_slim is asked first, the same items as short arrays in REVIEW_ITEM_TUPLE order without the unused id (125 plans 165-183 to 87-93 ms, 2,654 to 1,234 KB), read back by reviewItemOfTuple, with the json function as its fallback",
   runPhoenixCrmPlanReviewItemsTests,
 );
 await runTest(
