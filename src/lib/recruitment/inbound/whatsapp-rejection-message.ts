@@ -21,26 +21,43 @@
 import { writeRequiredAuditLog } from "@/lib/admin/audit";
 import { recruitmentDb } from "@/lib/recruitment/db";
 import { resolveCandidateReplyTarget, replyWindow } from "@/lib/recruitment/inbound/whatsapp-conversation";
+import { isForwarderByRecords, type ForwarderCheckRecord } from "@/lib/recruitment/inbound/whatsapp-forwarder-rules";
 import { sendWhatsAppText } from "@/lib/recruitment/inbound/whatsapp-interactive";
 import { rejectionMessageText } from "@/lib/recruitment/recruitment-settings-db";
 
 const REJECTION_MESSAGE_EVENT = "recruitment_rejection_message_send";
 const WINDOW_CLOSED_REASON = "The 24-hour WhatsApp window has closed";
 
+/** Most other records one number's CVs are read for: a forwarder is decided by the first stranger. */
+const FORWARDER_OTHER_RECORDS_MAX = 200;
+
 /**
  * True when this number sent CVs that became somebody OTHER than this candidate — a forwarder's
- * number (two forwarders carry most WhatsApp CVs). Throws on a failed read.
+ * number (two forwarders carry most WhatsApp CVs). One applicant's own two records (two files sent
+ * before anyone merged them) are NOT somebody else: the rule is `isForwarderByRecords`
+ * (whatsapp-forwarder-rules.ts). Throws on a failed read.
  */
 export async function isForwarderNumber(waId: string, candidateId: string): Promise<boolean> {
-  const { data, error } = await recruitmentDb()
+  const db = recruitmentDb();
+  const { data, error } = await db
     .from("ats_cv_intake_events")
     .select("candidate_id")
     .eq("sender_identifier", `+${waId}`)
     .not("candidate_id", "is", null)
     .neq("candidate_id", candidateId)
-    .limit(1);
+    .limit(FORWARDER_OTHER_RECORDS_MAX);
   if (error) throw error;
-  return (data ?? []).length > 0;
+  const otherIds = Array.from(new Set(((data ?? []) as Array<{ candidate_id: string }>).map((row) => row.candidate_id)));
+  if (otherIds.length === 0) return false;
+
+  const { data: records, error: recordsError } = await db
+    .from("ats_candidates")
+    .select("id,phone,whatsapp")
+    .in("id", [candidateId, ...otherIds]);
+  if (recordsError) throw recordsError;
+  const rows = (records ?? []) as Array<{ id: string } & ForwarderCheckRecord>;
+  const candidate = rows.find((row) => row.id === candidateId) ?? { phone: null, whatsapp: null };
+  return isForwarderByRecords({ candidate, others: rows.filter((row) => row.id !== candidateId), waId });
 }
 
 /** The applicant's last message in the WhatsApp Inbox on this line, or null. */
