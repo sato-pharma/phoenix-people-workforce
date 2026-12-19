@@ -2,11 +2,26 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { findCvTextLinks, safeCvLinkHref } from "../src/lib/recruitment/cv-link-href.ts";
 import { findLinkedInUrl, linkedInProfileHref } from "../src/lib/recruitment/linkedin-profile.ts";
 import { findLinkedInUrl as findLinkedInUrlForTheReader } from "../src/lib/recruitment/rule-extraction/patterns.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 const read = (relative: string) => readFileSync(join(process.cwd(), relative), "utf8");
+const servedViewerSource = () => read("public/pdfjs/pdf.min.mjs");
+
+/** The body of the `{ … }` block that opens at `opener`, braces counted. */
+function blockAfter(source: string, opener: string): string {
+  const start = source.indexOf(opener);
+  assert.ok(start >= 0, `the viewer still opens ${opener}`);
+  let depth = 0;
+  for (let index = start + opener.length - 1; index < source.length; index += 1) {
+    if (source[index] === "{") depth += 1;
+    if (source[index] === "}") depth -= 1;
+    if (depth === 0) return source.slice(start, index + 1);
+  }
+  assert.fail(`${opener} never closes`);
+}
 
 /**
  * Two things the owner asked for together on 2026-09-18.
@@ -182,6 +197,62 @@ export function runCvLinkedInAndSelectableTextTests() {
     /\.cv-text-layer :is\(span, br\)::selection \{\s*color: transparent;\s*\}/,
     "and stays invisible when selected, beating the app's ink-coloured ::selection",
   );
+
+  // ── 6 · The selectable text lands ON the printed words (owner, 20 Dec 2026) ────────────────────
+  //
+  // pdf.js 6 writes `--font-height` and `--scale-x` on every span and leaves the font size and the
+  // stretch to the stylesheet. Without these rules every span was 16px and unstretched, so a drag
+  // selected beside the words and a copy carried the wrong ones. Both halves are pinned: the
+  // served build still hands the numbers over that way, and the stylesheet still turns them into a
+  // size and a stretch.
+  assert.ok(
+    servedViewerSource().includes("--font-height") && servedViewerSource().includes("--scale-x"),
+    "the served pdf.js still sizes its text through --font-height and --scale-x — if it stopped, re-read web/pdf_viewer.css",
+  );
+  assert.match(
+    css,
+    /--text-scale-factor: calc\(var\(--total-scale-factor\) \* var\(--min-font-size\)\);/,
+    "the text's scale comes from the canvas's own scale",
+  );
+  const runRule = css.match(/\.cv-text-layer > :not\(\.markedContent\),\s*\.cv-text-layer \.markedContent span:not\(\.markedContent\) \{([^}]*)\}/);
+  assert.ok(runRule, "every run of the layer's text has a sizing rule");
+  assert.match(runRule[1], /font-size: calc\(var\(--text-scale-factor\) \* var\(--font-height\)\);/, "a run is as tall as the word under it");
+  assert.match(runRule[1], /transform: rotate\(var\(--rotate\)\) scaleX\(var\(--scale-x\)\)/, "and as wide");
+  assert.match(css, /\.cv-text-layer\.selecting \.endOfContent \{\s*top: 0;\s*\}/, "a drag across a gap never jumps to the end of the page");
+  assert.match(viewer, /endOfContent\.className = "endOfContent";/, "the viewer lays that block under the text");
+
+  // ── 7 · The links printed in a CV open — only web pages and email, only where text may be taken ─
+  assert.equal(safeCvLinkHref("https://www.linkedin.com/in/x"), "https://www.linkedin.com/in/x");
+  assert.equal(safeCvLinkHref("mailto:a.b@gmail.com"), "mailto:a.b@gmail.com");
+  for (const refused of ["javascript:alert(1)", "data:text/html,x", "file:///c:/x", "/relative", "tel:+201000000000", "", null]) {
+    assert.equal(safeCvLinkHref(refused), null, `a CV link never opens ${JSON.stringify(refused)}`);
+  }
+  assert.deepEqual(
+    findCvTextLinks("Giza • +20 120 702 7734 • ramy.samuel89@gmail.com • linkedin.com/in/ramytanas"),
+    [
+      { start: 26, end: 49, href: "mailto:ramy.samuel89@gmail.com" },
+      { start: 52, end: 77, href: "https://linkedin.com/in/ramytanas" },
+    ],
+    "an email and a LinkedIn printed as plain text each become a link over exactly their own characters",
+  );
+  assert.deepEqual(
+    findCvTextLinks("Portfolio: www.example.com/work."),
+    [{ start: 11, end: 31, href: "https://www.example.com/work" }],
+    "a trailing full stop is not part of the address",
+  );
+  assert.deepEqual(findCvTextLinks("Faculty of Pharmacy, 2011 – 2015"), [], "plain words are never a link");
+
+  // Exactly one link layer, and it is built only where the text layer is: a link can carry the
+  // phone number a redacted page paints out (tel:, wa.me), and a reader who may not take the CV
+  // away may not lift its addresses either.
+  assert.equal((viewer.match(/new pdfjsLib\.AnnotationLayer\(/g) ?? []).length, 1, "exactly one place builds the link layer");
+  const selectableBlock = blockAfter(viewer, "if (selectable) {");
+  assert.match(selectableBlock, /new pdfjsLib\.AnnotationLayer\(/, "the PDF's own links are laid only inside the `selectable` branch");
+  assert.match(selectableBlock, /layTextLinks\(pageBox, textLayer, linkLayer, annotated\);/, "and so are the addresses found in its text");
+  assert.match(selectableBlock, /stage: "link-layer"/, "a failed link layer is reported under its own stage, never the CV's");
+  assert.match(selectableBlock, /annotation\.subtype === "Link" && safeCvLinkHref\(annotation\.url\) !== null/, "only links whose address passes the guard are drawn");
+  assert.match(viewer, /link\.target = "_blank";\s*link\.rel = "noopener noreferrer nofollow";/, "a PDF link opens in a new tab");
+  assert.match(viewer, /anchor\.target = "_blank";\s*anchor\.rel = "noopener noreferrer nofollow";/, "and so does a text link");
 
   // pdf.js's measuring canvas. TextLayer appends an opaque (`alpha: false`) canvas to <body>, one
   // per language. Unhidden, preflight stacks them as 300x150 black blocks under the app shell on
