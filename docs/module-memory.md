@@ -231,6 +231,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `database-performance` — Database — slow queries, index advice and the pgaudit log | `src/lib/observability/query-stats-snapshot.ts` and 9 more |
 | `database-migrations` — Database — migrations, their ledger and the routes that apply them | `supabase/migrations/**` and 11 more |
 | `engineering` — Engineering — CI, tests, scripts and deploys | `.github/**` and 7 more |
+| `engineering-ci-machine` — Engineering — the CI machine: runners, minutes, the build and caches | `.github/workflows/ci.yml` and 2 more |
 | `engineering-tests` — Engineering — tests, and what makes a result evidence | `tests/support/**` and 2 more |
 | `engineering-deploys` — Engineering — Railway deploys and what is actually serving | `Dockerfile` and 20 more |
 | `engineering-railway-cli` — Engineering — the railway CLI, its two keys, and each service's source and trigger | `.railway/**` and 5 more |

@@ -2942,6 +2942,24 @@ export const MODULES = [
     keywords: ["ci", "github actions", "workflow run", "required check", "required checks", "railway", "deploy", "deployed", "test runner", "roll-up", "rollup"],
     tables: [],
   },
+  // 🔴 SPLIT 2026-12-19, FOR THE FILE: `.claude/rules/engineering.md` measured 31,985 bytes against the 40,000
+  // `MODULE_FILE_MAX_BYTES` cap. The family with its own files moves out: the CI MACHINE — which runner a job
+  // lands on, PRs not building, the billed-minutes ledger, the two-process build, PR runs never saving a cache,
+  // the tree-reuse shadow and the two retired-box rules. None of them changes what the required checks PROVE;
+  // reading a verdict, the push guard, the contract gates and the scripts stay in `engineering`, which KEEPS
+  // EVERY GLOB, so ci.yml loads the PAIR.
+  {
+    id: "engineering-ci-machine",
+    title: "Engineering — the CI machine: runners, minutes, the build and caches",
+    scope: "Which runner a CI job lands on, why a pull request never builds, the billed-minutes ledger and its daily budget alarm, the two-process build with its swap, PR runs that restore caches and never save one, the tree-reuse shadow that measures and never skips, and the retired CI box.",
+    globs: [
+      ".github/workflows/ci.yml",
+      "scripts/{ci-tree-reuse,ci-build-risk,check-actions-cost,setup-self-hosted-runner}*",
+      "tests/ci-{runner-switch,pr-skips-build-and-smoke,build-risk,cache-main-only,tree-reuse-dryrun}*",
+    ],
+    keywords: ["ci runner", "self-hosted runner", "billed minutes", "actions cost", "ci cache", "tree reuse", "two-process build"],
+    tables: [],
+  },
   // 🔴 SPLIT 2026-10-23, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: `engineering` reached
   // 72,540 bytes against its 72,000 cap the moment one more note was filed — and a module file at its
   // cap is SPLIT, never trimmed. The coherent half that stands alone is TESTING: what makes a test
