@@ -29,6 +29,7 @@ import {
   FolderInput,
   Loader2,
   MessageCircleQuestion,
+  MoreHorizontal,
   PenLine,
   Send,
   ShieldAlert,
@@ -549,6 +550,8 @@ export function CvActions({
   canDelete,
   canHire,
   canWork,
+  compact = false,
+  extra = null,
   folders,
   managers,
   onCompleteMissing,
@@ -566,6 +569,14 @@ export function CvActions({
   canDelete: boolean;
   canHire: boolean;
   canWork: boolean;
+  /**
+   * The full-screen sheet on a phone: the four everyday choices — the call result, Shortlist,
+   * Back-up, Reject — stay in the bar and the rest open under "More" (19 Dec 2026 walk-through: twelve
+   * buttons and the take-aways filled the phone's screen and left the CV a strip).
+   */
+  compact?: boolean;
+  /** Drawn after the buttons — and, in the compact bar, only once "More" is open. */
+  extra?: ReactNode;
   folders: readonly CvFolderNode[];
   managers: readonly ManagerPickerOption[];
   onCompleteMissing: () => void;
@@ -583,6 +594,7 @@ export function CvActions({
   viewerName?: string | null;
   viewingTab: WorkspaceTabKey | null;
 }) {
+  const [moreOpen, setMoreOpen] = useState(false);
   if (!canWork) {
     return (
       <p className={`flex items-start gap-2 border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 ${adminRecessedDepthClassName}`}>
@@ -596,6 +608,7 @@ export function CvActions({
   const tabPlacement = row.placements.find((placement) => placement.tab === viewingTab) ?? row.placements[0] ?? null;
   const offerHref = offerComposerHref(row.id, null, tabPlacement?.tab ?? null, tabPlacement?.botRoleFamily ?? null);
   const hired = row.status === "hired";
+  const showAll = !compact || moreOpen;
   const panelBody = (
     <>
       {panel === "reject" ? (
@@ -693,6 +706,14 @@ export function CvActions({
           <X aria-hidden className="h-3.5 w-3.5" />
           Reject
         </button>
+        {compact ? (
+          <button aria-expanded={moreOpen} className={cvGhostButton} onClick={() => setMoreOpen((open) => !open)} type="button">
+            <MoreHorizontal aria-hidden className="h-3.5 w-3.5" />
+            {moreOpen ? "Fewer" : "More"}
+          </button>
+        ) : null}
+        {showAll ? (
+        <>
         <span aria-hidden className="mx-0.5 h-6 w-px bg-slate-200" />
         <button aria-expanded={panel === "manager"} className={cvGhostButton} disabled={hired} onClick={() => toggle("manager")} title="Send to a manager (M)" type="button">
           <Send aria-hidden className="h-3.5 w-3.5" />
@@ -767,7 +788,10 @@ export function CvActions({
             Delete
           </button>
         ) : null}
+        </>
+        ) : null}
       </div>
+      {showAll ? extra : null}
 
       {panel && panelTarget ? createPortal(<div className="p-2">{panelBody}</div>, panelTarget) : panelBody}
     </div>

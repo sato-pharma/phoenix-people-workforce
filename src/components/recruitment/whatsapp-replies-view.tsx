@@ -1,6 +1,10 @@
 import { AlertTriangle, CheckCircle2, Inbox, ListOrdered, MessageSquareReply, SendHorizontal, XCircle } from "lucide-react";
 
-import type { OutboundMessageRow, WhatsAppOutboundReport } from "@/lib/recruitment/inbound/whatsapp-outbound-report";
+import {
+  inboundWindowDescription,
+  type OutboundMessageRow,
+  type WhatsAppOutboundReport,
+} from "@/lib/recruitment/inbound/whatsapp-outbound-report";
 import { adminChipDepthClassName, adminRecessedDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import {
   RecruitmentEmptyState,
@@ -181,7 +185,7 @@ function MessageCard({ row }: { row: OutboundMessageRow }) {
 }
 
 export function WhatsAppRepliesView({ report }: { report: WhatsAppOutboundReport }) {
-  const { failed, inboundInWindow, inboundSinceLogging, rows, total, windowDays } = report;
+  const { failed, inboundInWindow, inboundLogStartedAt, inboundSinceLogging, rows, total, windowDays } = report;
   /** Arrived in the window but before the log existed, so no row could ever exist for them. */
   const predatingLog = Math.max(0, inboundInWindow - inboundSinceLogging);
 
@@ -204,7 +208,7 @@ export function WhatsAppRepliesView({ report }: { report: WhatsAppOutboundReport
             value: <span className="tabular-nums">{String(failed)}</span>,
           },
           {
-            description: `last ${windowDays} days`,
+            description: inboundWindowDescription(windowDays, inboundLogStartedAt ?? null),
             icon: <Inbox aria-hidden="true" className="h-4 w-4" />,
             label: "Messages received",
             tone: "blue",
