@@ -2915,8 +2915,16 @@ export const NOTES_DIR = ".claude/cloud-context/memory-mirror";
 export const MODULE_NOTES_DIR = ".claude/module-notes";
 export const notesFileOf = (id) => `${MODULE_NOTES_DIR}/${id}.md`;
 
-/** Ceiling for one module file — CI refuses a bigger one; split the module instead. */
-export const MODULE_FILE_MAX_BYTES = 72_000;
+/**
+ * Ceiling for one module file — CI refuses a bigger one; split the module instead.
+ * 🔴 40,000 SINCE 2026-12-19 (owner: "Cap module files at 40k"; it was 72,000). Claude Code warns about
+ * any one memory file over about 40,000 characters — 5% of the context window, floored at 40,000 — and
+ * a rules file IS a memory file the moment its globs match. A byte is never fewer than a character,
+ * so a file under 40,000 bytes can never reach that warning. The day it changed, `expenses` (62,613)
+ * and `production-planning` (65,330) had just been split under it (#1328). Older comments in this file
+ * that say "its 72,000-byte cap" are dated history, measured against the cap of their own day.
+ */
+export const MODULE_FILE_MAX_BYTES = 40_000;
 
 /** Ceiling for one module's notes file — kept so the whole list still opens in ONE Read. Split the module instead. */
 export const NOTES_FILE_MAX_BYTES = 72_000;
