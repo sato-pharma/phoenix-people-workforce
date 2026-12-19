@@ -226,6 +226,7 @@ function ListMixCharts({ list }: { list: RepsListForRep }) {
 
 /** The tone each activity status reads in on the month bar — action in warm tones, a visit in green. */
 const MONTH_TONE: Record<RepsListActivityStatus, "amber" | "emerald" | "rose" | "sky" | "slate"> = {
+  at_norm: "emerald",
   missed: "rose",
   not_due: "slate",
   off_plan: "slate",
