@@ -183,15 +183,12 @@ function prune() {
  * It FAILS OPEN everywhere else — no transcript, no text, a throw, a tool-only turn: the turn
  * ends. A hook that can strand a reply is worse than a missing line.
  */
-const NUDGE = `Your reply is missing its opening line, which is required on EVERY reply. The task itself is finished: do not redo any work, do not re-run anything, do not re-verify. Output ONLY that one line, at the top. One of three forms, the FIRST that is true (owner rule, 2026-12-16 - the box always helps him):
-
-  **Next step:** <the one thing that genuinely needs him — a merge, a decision, an approval, or information only he has> — “<his words, naming the real target>”
-
-  **Next step:** still open — <something HE asked for that is unfinished or unanswered, checked live> — “<his words, naming the real target>”
-
-  **Next step:** nothing is waiting on you. Idea: <what he gains, in a few words> — “<his words, naming the real target>”
-
-Never quote a next surface for the feature that just shipped, an idea he already passed over, anything you could do yourself (commit, push, the PR, a re-check, a status read, showing or sending him something), "continue", a closing word, or a money move - paying, approving, holding, moving or re-dating money is decided on its own screen, never in chat (owner rule, 2026-09-18).`;
+// Shortened 2026-12-19 (owner: "shorten"): ~1,300 -> ~650 chars, same three forms and same bans.
+const NUDGE = `Your reply is missing its opening line (required on EVERY reply). Use the FIRST true form (owner, 2026-12-16):
+- **Next step:** <what needs him: a merge, decision, approval or fact only he has> — “<his words, real target>”
+- **Next step:** still open — <his own unfinished request, checked live> — “<his words, real target>”
+- **Next step:** nothing is waiting on you. Idea: <what he gains> — “<his words, real target>”
+Never quote: the next surface of what just shipped, an idea he passed over, work you could do yourself (commit, push, PR, re-check, status, show or send), "continue", a closing word, or a money move (decided on its own screen, owner 2026-09-18).`;
 
 /**
  * CONTENT CHECKS - added 2026-09-17, after the owner watched his input box show
@@ -457,7 +454,7 @@ function stripQuoted(text) {
 }
 
 const DO_NOT_REDO =
-  'The task itself is finished: do not redo any work, do not re-run anything, do not re-verify. Replace ONLY the opening line and output nothing else.';
+  'That reply has ended: redo none of its work.';
 
 /**
  * CLAUSE 7 - THE TURN BOX ATE THE GHOST TEXT (measured 2026-10-15, after he reported
@@ -562,8 +559,11 @@ function boxViolation(step, jsonl) {
   const planned = uses.some((u) => u.name.endsWith('__update_plan'));
   const edited = uses.some((u) => BOX_EDIT_TOOLS.has(u.name));
 
+  // 2026-12-19 (owner: "Fix the hook"): the app's wrap_up now REFUSES a button `message` ("A reply takes no
+  // message: a click sends its label alone") - 165 refusals and 183 false warnings in 50 sessions. A reply
+  // button (a label, no app action) is now how he answers; the quoted words stay in the Next step line.
   const WHY =
-    'Since the 2026-10-13 desktop update there is NO ghost text in his input box: when the app mounts the turn box it stops asking for a prompt suggestion for that session (zt && (Q.promptSuggestions = void 0)), whatever the five switches say. The only words he can still send with one action are the wrap_up REPLY BUTTONS - a button\'s `message` is sent verbatim, which is the click that replaced Tab+Enter.';
+    'There is no ghost text in an app session: the wrap_up box is the one place he answers with a click. A reply button sends its LABEL when clicked (1-3 words, at most 24 characters); the app refuses a `message` field, so never pass one.';
 
   if (!wrapUps.length) {
     if (!planned && !edited) return '';
@@ -574,9 +574,9 @@ function boxViolation(step, jsonl) {
       '',
       WHY,
       '',
-      'Call mcp__ccd_turn__wrap_up now - recap (2-3 sentences, what is true and what is not verified), ask (the one decision, under 100 chars), and actions[0] = { label: <1-3 words>, message: ' +
+      'Call mcp__ccd_turn__wrap_up now - recap (2-3 sentences, what is true and what is not verified), ask (the one decision the line offers, ' +
         JSON.stringify(quoted) +
-        ' } - the quoted words VERBATIM.',
+        ', as a question under 100 chars), and actions[0] = { label: <1-3 words that answer yes to it> } - no message field.',
       '',
       DO_NOT_REDO,
     ].join('\n');
@@ -585,6 +585,8 @@ function boxViolation(step, jsonl) {
   const last = wrapUps[0].input || {};
   const actions = Array.isArray(last.actions) ? last.actions : [];
   const want = sameWords(quoted);
+  // A reply button with no message field is the current app's button: its label is the answer, so it carries the offer.
+  if (actions.some((a) => a && !a.action && a.message === undefined && sameWords(a.label))) return '';
   const carried = actions.some((a) => {
     const t = sameWords(a?.message || a?.label || '');
     if (!t || !want) return false;
@@ -600,9 +602,9 @@ function boxViolation(step, jsonl) {
     '',
     WHY,
     '',
-    'Call mcp__ccd_turn__wrap_up again with the same recap and actions[0] = { label: <1-3 words>, message: ' +
+    'Call mcp__ccd_turn__wrap_up again with the same recap, ask (the one decision the line offers, ' +
       JSON.stringify(quoted) +
-      ' } - the quoted words VERBATIM, his pick first.',
+      ', as a question under 100 chars), and actions[0] = { label: <1-3 words that answer yes to it> } - no message field, his pick first.',
     '',
     DO_NOT_REDO,
   ].join('\n');
@@ -1319,6 +1321,21 @@ if (process.argv[2] === 'selftest') {
     'a button carrying the quoted words verbatim is left alone',
     !carried.blocked,
     'it warned although the words reached a button: ' + carried.reason.slice(0, 160),
+  );
+
+  const labelOnly = decide('', {
+    sessionId: 'labelonly',
+    entries: [userMsg, asst([editUse, wrapUse([{ label: 'Merge it' }])]), asst([{ type: 'text', text: GOOD }])],
+  });
+  check(
+    'a reply button with only a label (the app refuses a message field) is left alone',
+    !labelOnly.blocked,
+    'it warned a label-only reply button: ' + labelOnly.reason.slice(0, 160),
+  );
+  check(
+    'the warning never asks for the message field the app refuses',
+    recapOnly.reason.includes('no message field') && !/message: "/.test(recapOnly.reason),
+    'reason: ' + recapOnly.reason.slice(0, 400),
   );
 
   const readOnly = decide('', {

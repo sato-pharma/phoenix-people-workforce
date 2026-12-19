@@ -1122,6 +1122,51 @@ export const MODULES = [
     keywords: ["add visit", "visit form", "visit day", "call prep", "next step", "objection", "double visitor", "correct a visit", "started working", "visit retry", "waiting to send", "log it again"],
     tables: ["phoenix_crm_visits", "phoenix_crm_visit_resend_log"],
   },
+  // 🔴 SPLIT 2026-12-19, FOR THE FILE, NOT THE POINTER: `.claude/rules/phoenix-crm-visits.md` measured 38,317
+  // bytes against the 40,000 `MODULE_FILE_MAX_BYTES` cap, so the next rule would have failed the build. Two
+  // families move out, each with its own folders: who goes on a visit (the companions, the product and training
+  // managers offered, the double-visit request, the manager's chain visit) and the call prep with what comes
+  // back from it (the next steps, tomorrow's call prep, Best order). By the rule that a split moves the SAFE
+  // half, every rule that decides a count, a credit or a visit's day stays in `phoenix-crm-visits`, and
+  // `phoenix-crm-visits` KEEPS EVERY GLOB IT HAD, so a file of either family loads the PAIR and nothing that
+  // used to arrive stops arriving. The files that SAVE who was on a visit (`server/visits.ts`,
+  // `server/visit-edit.ts`, `server/manager-visit-details.ts`) are in the first child too, so its rules
+  // arrive wherever that code is edited.
+  {
+    id: "phoenix-crm-visit-company",
+    title: "Phoenix CRM — who goes on a visit: the companions, the managers offered, the double-visit request",
+    scope: "Who a rep can take on a visit and how it is saved: phoenix_crm_visit_companions as the truth about who went, the product manager's own column, the training manager offered beside the product managers, a product manager's products standing on the last good read, the manager's chain visit with managers above him, and the double-visit request that can be edited and never cancelled.",
+    globs: [
+      "src/lib/phoenix-crm/{visit-company,visit-ask-rules,double-visit-request-rules}.ts",
+      "src/lib/phoenix-crm/server/{visit-companions,visit-asks,double-visit-requests,visits,visit-edit,manager-visit-details}.ts",
+      "src/components/phoenix-crm/{visit-company-picker,visit-asks,double-visit-question,double-visit-requests}.tsx",
+      "app/api/phoenix-crm/{visit-asks,double-visit-requests}/**",
+      "app/api/phoenix-crm/day-activities/companions/**",
+      "app/**/double-visit-requests/**",
+      "supabase/migrations/*phoenix_crm_double_visit_requests*",
+      "supabase/migrations/*phoenix_crm_visit_any_companions*",
+      "tests/phoenix-crm-{visit-company,visit-any-companions,visit-asks,visit-product-manager,training-manager-plan,double-visit-requests}*",
+    ],
+    keywords: ["visit companions", "who was on the visit", "chain visit", "double visit request", "product manager on a visit", "training manager on a visit"],
+    tables: ["phoenix_crm_visit_companions"],
+  },
+  {
+    id: "phoenix-crm-call-prep",
+    title: "Phoenix CRM — the call prep, the next steps that come back, Best order",
+    scope: "What the rep reads before and after his calls: every next step he records coming back to him, tomorrow's read-only call prep and which day counts as tomorrow, and the press-only Best order suggestion on the rep's and the manager's day.",
+    globs: [
+      "src/lib/phoenix-crm/{call-prep,commitments,best-order-rules}.ts",
+      "src/lib/phoenix-crm/server/{call-prep,commitments,best-order}.ts",
+      "src/components/phoenix-crm/{call-prep-panel,commitments-panel,best-order-list,manager-best-order}.tsx",
+      "src/components/employee-portal/{rep-best-order,rep-best-order-view}.tsx",
+      "src/lib/routing/visit-order.ts",
+      "app/api/phoenix-crm/{call-prep,commitments}/**",
+      "app/api/phoenix-crm/{today,manager-day}/best-order/**",
+      "tests/{phoenix-crm-call-prep,phoenix-crm-commitments,visit-order}*",
+    ],
+    keywords: ["tomorrow's call prep", "next steps come back", "commitments", "best order"],
+    tables: [],
+  },
   // 🔴 SPLIT, 6 Dec 2026, FOR THE SAME REASON AS THE ONES ABOVE: the owner's ruling that a pharmacy's details
   // are all or nothing (its name, one Pharma Overseas or Ibn Sina code, its captured location) was this
   // module's 33rd rule and measured its injected pointer at 4,167 bytes against the 4,000 margin
