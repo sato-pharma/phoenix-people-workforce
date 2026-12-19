@@ -23,6 +23,18 @@ const BROWSER_NETWORK_FAILURE_MESSAGES = new Set([
   "NetworkError when attempting to fetch resource.",
 ]);
 
+/**
+ * Safari's own words when iOS shuts down the browser's storage process under a page that holds an IndexedDB
+ * connection. It is NOT a network failure, so it stays out of the burst rule above. On the Phoenix portal the
+ * holder is the OneSignal push SDK, which keeps its state in IndexedDB on every portal page. Phoenix's own two
+ * IndexedDB users (the vacation form and the marketing validation drafts) were not on the page either time it
+ * arrived: 14 Nov 2026, and 19 Dec 2026 18:04 Cairo on Visits, 17 minutes after the rep's iPhone opened the page.
+ * Both rows had no stack and no user impact. The match is EXACT, with no full stop, as WebKit writes it.
+ */
+const BROWSER_STORAGE_PROCESS_LOST_MESSAGES = new Set([
+  "Connection to Indexed Database server lost. Refresh the page to try again",
+]);
+
 /** One of the engines' own words for a cut-off `fetch` — the network half of the noise, without the cross-origin placeholder. */
 export function isBrowserNetworkFailureMessage(message: string | null | undefined): boolean {
   return BROWSER_NETWORK_FAILURE_MESSAGES.has(String(message ?? "").trim());
@@ -30,5 +42,9 @@ export function isBrowserNetworkFailureMessage(message: string | null | undefine
 
 export function isBrowserNoiseMessage(message: string | null | undefined): boolean {
   const text = String(message ?? "").trim();
-  return text === CROSS_ORIGIN_MASKED_DISPLAY || isBrowserNetworkFailureMessage(text);
+  return (
+    text === CROSS_ORIGIN_MASKED_DISPLAY ||
+    isBrowserNetworkFailureMessage(text) ||
+    BROWSER_STORAGE_PROCESS_LOST_MESSAGES.has(text)
+  );
 }
