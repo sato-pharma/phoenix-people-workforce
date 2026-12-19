@@ -116,6 +116,10 @@ function signatureTests() {
 function noiseTests() {
   assert.equal(noiseReason(row({ source: "client", message: "Load failed" }), classifiers), "browser network failure");
   assert.equal(noiseReason(row({ source: "server", message: "Load failed" }), classifiers), null, "the browser wording is noise only on a browser row");
+  assert.ok(
+    noiseReason(row({ source: "client", message: "Connection to Indexed Database server lost. Refresh the page to try again" }), classifiers),
+    "Safari losing its storage process never reads as a new error after a deploy",
+  );
   assert.equal(noiseReason(row({ message: "Forbidden: sales is temporarily locked by the system administrator." }), classifiers), "locked module refusal");
   assert.equal(noiseReason(row({ message: "Forbidden: Employee cannot read payroll." }), classifiers), null, "a real refusal still counts");
   assert.equal(noiseReason(row({ source: "client", message: "Load failed" }), null), null, "without the rules every row is judged");
