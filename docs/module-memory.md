@@ -247,6 +247,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `sessions-dev-servers` — Sessions — dev servers, the browser pane and dev-auth | `scripts/dev-server*` and 1 more |
 | `sessions-claude-app` — Sessions — the Claude desktop app, accounts, effort and usage | `.claude/settings.json` and 0 more |
 | `sessions-memory` — Sessions — the memory system: module memory, the index and the cloud mirror | `scripts/module-memory/**` and 3 more |
+| `sessions-parallel` — Sessions — parallel sessions sharing one checkout | `.claude/hooks/{primary-write-guard,session-lock}.mjs` and 0 more |
 <!-- module-memory:directory-table:end -->
 
 ## The notes file

@@ -3246,6 +3246,20 @@ export const MODULES = [
     keywords: ["module memory", "memory index", "cloud mirror", "memory mirror", "reachability", "orphan notes", "stale citation"],
     tables: [],
   },
+  // 🔴 NOTES SPLIT 2026-12-19, third pass (owner: "Split sessions notes", the notes file at 26,488 bytes against a
+  // 25k aim): its 11 notes about PARALLEL SESSIONS SHARING ONE CHECKOUT — two sessions fixing one bug, a peer's
+  // merge read as a refusal, a script writing the shared primary, a concurrent install — moved here VERBATIM.
+  // No rule moved; `sessions` keeps every glob.
+  {
+    id: "sessions-parallel",
+    title: "Sessions — parallel sessions sharing one checkout",
+    scope: "Several sessions at once: two sessions fixing the same bug or PR, a peer's merge that reads as a refusal, a script that writes the shared primary checkout, a concurrent install that makes node_modules look broken, the session lock, and the owner's model of one local session with cloud sessions beside it.",
+    globs: [
+      ".claude/hooks/{primary-write-guard,session-lock}.mjs",
+    ],
+    keywords: ["parallel session", "parallel sessions", "two sessions", "peer session", "session lock", "shared checkout", "swarm"],
+    tables: [],
+  },
 ];
 
 /** Notes that are true everywhere stay in the always-loaded MEMORY.md index. */
