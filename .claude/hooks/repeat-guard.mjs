@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PreToolUse(Bash|PowerShell|Read): refuses three things sessions did over and over and points out a fourth, measured from
+// PreToolUse(Bash|PowerShell|Read): refuses four things sessions did over and over and points out two more, measured from
 // 224 session transcripts, 4-19 Dec 2026 (account: docs/repeat-audit-2026-12-19.md):
 //
 //   R1 a SECOND read of a background task's output (`…/tasks/<id>.output`) before that task has
@@ -16,13 +16,20 @@
 //      task output and data files pass. PHX_SHELL_READ_OK=1 stands it down.
 //   R4 the long `--experimental-strip-types … register-alias-loader` line (1,022 runs) is never
 //      refused; once a session it adds a pointer to `node scripts/run-ts.mjs`.
+//   R5 the get-my-bearings git reads (`git status`, `git branch --show-current`, `git worktree
+//      list`, `git log -1`: 3,159 calls in 183 sessions) are never refused; once a session the first
+//      one adds a pointer to `node scripts/orient.mjs`, which answers all of them and main's distance.
+//   R6 a FOREGROUND wait of WAIT_LIMIT_SECONDS or more: a `sleep`/`Start-Sleep` that long, a `for`
+//      loop whose sleeps add up to it, or any `while`/`until` loop that sleeps (681 sleeps, 281 of
+//      them loops, 4-19 Dec). Background it and act on the notification, or use the Monitor tool.
+//      A background command passes. PHX_WAIT_OK=1 stands it down.
 //
 // Only fs: no process, no network (tests/hook-hot-path.test.ts). Fails open on every error.
 // Pinned by tests/repeat-guards.test.ts.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { CI_REPOLL_SECONDS, ciReadKey, singleFileRead } from './lib/repeat-guard-rules.mjs';
+import { CI_REPOLL_SECONDS, WAIT_LIMIT_SECONDS, bearingsCommand, ciReadKey, foregroundWait, singleFileRead } from './lib/repeat-guard-rules.mjs';
 
 const HOME = process.env.USERPROFILE || os.homedir();
 const STATE_DIR = path.join(HOME, '.claude', 'relay', 'state');
@@ -136,6 +143,24 @@ try {
     }
   }
 
+  // R6 — a foreground wait the session would sit through.
+  if ((tool === 'Bash' || ps) && !background && process.env.PHX_WAIT_OK !== '1' && !/\bPHX_WAIT_OK=1\b/.test(command)) {
+    const wait = foregroundWait(command, ps);
+    if (wait) {
+      const what = wait.loop
+        ? wait.seconds === Infinity
+          ? 'a loop that sleeps until something changes'
+          : `a loop that sleeps ${wait.seconds} s in all`
+        : `${wait.seconds} s of sleep`;
+      deny(
+        `R6 — this command waits in the foreground (${what}; the limit is ${WAIT_LIMIT_SECONDS} s), which holds this ` +
+          'session while the owner sees nothing. Run the work itself with run_in_background and act on its ' +
+          'notification, or wait on a condition with the Monitor tool (an until-loop). ' +
+          standDown('PHX_WAIT_OK'),
+      );
+    }
+  }
+
   // R3 — a shell read of one source file: the Read tool does the same and lets Edit work afterwards.
   if ((tool === 'Bash' || ps) && !background && process.env.PHX_SHELL_READ_OK !== '1' && !/\bPHX_SHELL_READ_OK=1\b/.test(command)) {
     const read = singleFileRead(command, input?.cwd);
@@ -159,23 +184,33 @@ try {
     }
   }
 
-  // R4 — the long TypeScript runner line: never refused, pointed once a session at the short one.
+  // R4 and R5 — pointers, never refusals, each once a session; printed together as ONE answer.
+  const pointers = [];
   if ((tool === 'Bash' || ps) && /--experimental-strip-types\b/.test(command) && /register-alias-loader/.test(command)) {
     const state = readState(stateFile);
     if (!state.tsHinted) {
       state.tsHinted = true;
       writeState(stateFile, state);
-      process.stdout.write(
-        JSON.stringify({
-          hookSpecificOutput: {
-            hookEventName: 'PreToolUse',
-            additionalContext:
-              'R4 — this repo has a short form of that line: `node scripts/run-ts.mjs [--env] <file.ts> [args]` ' +
-              '(the same flags and loader, --env adds .env.local, node\'s warnings already silenced, so no grep -v).',
-          },
-        }),
+      pointers.push(
+        'R4 — this repo has a short form of that line: `node scripts/run-ts.mjs [--env] <file.ts> [args]` ' +
+          '(the same flags and loader, --env adds .env.local, node\'s warnings already silenced, so no grep -v).',
       );
     }
+  }
+  if ((tool === 'Bash' || ps) && !background && bearingsCommand(command)) {
+    const state = readState(stateFile);
+    if (!state.orientHinted) {
+      state.orientHinted = true;
+      writeState(stateFile, state);
+      pointers.push(
+        'R5 — one command answers all the get-my-bearings reads: `node scripts/orient.mjs` prints this folder\'s ' +
+          'branch and last commit, its status, how far it is behind and ahead of a freshly fetched origin/main, ' +
+          'its upstream, and every worktree with its branch (`--no-fetch` skips the fetch).',
+      );
+    }
+  }
+  if (pointers.length) {
+    process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: pointers.join('\n\n') } }));
   }
   process.exit(0);
 } catch (e) {
