@@ -9,6 +9,7 @@ import {
   appendOnlyChildTables,
   childTables,
   dedupedChildTables,
+  leftToTheForeignKey,
   linkedByOwnColumn,
   MERGE_CANDIDATES_RPC,
   MERGE_RACE_MESSAGE,
@@ -269,6 +270,61 @@ export async function runCandidateMergeAtomicTests() {
     "the only insert left is the best-effort merge history line, whose note is built from the function's counts",
   );
 
+  // ── 5b. NO TABLE POINTING AT A CANDIDATE IS IN NO LIST (19 Dec 2026) ───────────────────────────
+  // ats_candidate_placements cascades with ats_candidates and sat in no list, so every merge silently
+  // deleted the duplicate's tab filing (Mohamed Helal Bakry's Talent Acquisition filing, the day the
+  // owner said "Merge the duplicates"). Every foreign key to ats_candidates in production's schema
+  // baseline must be one the merge carries across, or named in leftToTheForeignKey with what the
+  // database does to it.
+  {
+    const schema = readFileSync(new URL("../supabase/schema/production.sql", import.meta.url), "utf8");
+    const keys = [
+      ...schema.matchAll(
+        /ALTER TABLE ONLY public\.(\w+)\s+ADD CONSTRAINT \w+ FOREIGN KEY \((\w+)\) REFERENCES public\.ats_candidates\(id\)(?: ON DELETE (CASCADE|SET NULL))?/g,
+      ),
+    ].map((match) => ({ column: match[2], onDelete: (match[3] ?? "no action").toLowerCase(), table: match[1] }));
+    assert.ok(keys.length >= 20, `the schema baseline names every foreign key to ats_candidates (read ${keys.length})`);
+    const carried = new Set<string>([...childTables, ...dedupedChildTables.map((spec) => spec.table)]);
+    const left = new Map<string, (typeof leftToTheForeignKey)[number]>(
+      leftToTheForeignKey.map((entry) => [`${entry.table}.${entry.column}`, entry]),
+    );
+    for (const key of keys) {
+      if (carried.has(key.table) && key.column === "candidate_id") continue;
+      const entry = left.get(`${key.table}.${key.column}`);
+      assert.ok(
+        entry,
+        `${key.table}.${key.column} points at ats_candidates (ON DELETE ${key.onDelete}) but the merge names it nowhere — `
+          + "a merge would let the database decide its rows. Put it in a merge list (and the function), or in leftToTheForeignKey.",
+      );
+      assert.equal(entry.onDelete, key.onDelete, `${key.table}: leftToTheForeignKey must say what the database really does`);
+    }
+    for (const entry of leftToTheForeignKey) {
+      assert.ok(
+        keys.some((key) => key.table === entry.table && key.column === entry.column),
+        `${entry.table}.${entry.column} is in leftToTheForeignKey but no longer points at ats_candidates`,
+      );
+      assert.ok(!carried.has(entry.table), `${entry.table} is carried by the merge AND left to the foreign key`);
+    }
+    assert.ok(carried.has("ats_candidate_placements"), "a person's tab filing must travel with a merge");
+  }
+
+  // ── 5c. THE TAB FILING: MOVED, OR THE KEPT ONE'S BLANKS FILLED ──────────────────────────────────
+  {
+    const block = dedupedBlock(sql, "ats_candidate_placements");
+    assert.ok(block.includes("update public.ats_candidate_placements s"), "a tab both records hold fills the kept filing's blanks");
+    assert.ok(
+      block.includes("coalesce(btrim(s.region_code), '') = ''")
+        && block.includes("s.region_code = d.region_code and coalesce(btrim(s.area_code), '') = ''"),
+      "only a BLANK region, or a blank area in the same region, is ever filled — the kept record's own place wins",
+    );
+    assert.ok(block.includes("d.id = any (v_uuid_ids)"), "only a blocked filing (same tab) can fill the kept one");
+    assert.ok(
+      block.indexOf("update public.ats_candidate_placements s") < block.indexOf("set candidate_id = p_survivor_id"),
+      "the blanks are filled before the unblocked filings move, so a moved row never fills itself",
+    );
+    assert.ok(sql.includes("'filled', v_filled"), "the function reports how many kept filings were filled");
+  }
+
   // ── 6. AGAINST A FAKE CLIENT ────────────────────────────────────────────────────────────────────
   const survivorId = "11111111-1111-4111-8111-111111111111";
   const duplicateId = "22222222-2222-4222-8222-222222222222";
@@ -456,5 +512,31 @@ export async function runCandidateMergeAtomicTests() {
     assert.equal(history?.table, "ats_candidate_status_events");
     assert.equal((history?.args as { note: string }).note, result.summary, "the merge history line carries the summary");
     assert.deepEqual(sequence, ["rpc", `mirror:${survivorId}`], "the cabinet is re-filed once, after the merge function committed");
+  }
+
+  // (d) The tab filing: one moved across, one in a tab both held filled the kept one's blank area.
+  {
+    const calls: Call[] = [];
+    const result = await mergeCandidates(access, { duplicateId, survivorId }, {
+      client: fakeClient(calls, {
+        data: {
+          candidate: null,
+          copied: {},
+          deduped: { ats_candidate_placements: { blocked: 1, filled: 1, moved: 1 } },
+          reassigned: {},
+          relinked: {},
+        },
+        error: null,
+      }) as never,
+      loadCandidate: async (id: string) => (id === survivorId ? candidate({ id }) : id === duplicateId ? candidate({ id }) : null),
+      mirrorCvs: async () => undefined,
+    });
+    assert.equal(
+      result.summary,
+      "Merged the duplicate record for Ahmed Hassan. Moved 1 tab filing across. Nothing was missing here, so no details changed. "
+        + "1 tab filing could not move across — the record being kept already had its own, so it was dropped. "
+        + "The kept record's tab filing took the region and area it was missing from the duplicate's.",
+      "a moved tab filing is said, and so is the kept one taking the duplicate's region and area",
+    );
   }
 }
