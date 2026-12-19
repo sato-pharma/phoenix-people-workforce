@@ -6,6 +6,7 @@ import { stripComments } from "./support/comment-strip.ts";
 import {
   ADMINISTRATOR_REVERSAL_DAYS,
   ADMINISTRATOR_REVERSAL_KINDS,
+  countReversibleItems,
   isAdministratorReversalKind,
 } from "../src/lib/phoenix-crm/administrator-reversal-rules.ts";
 
@@ -129,7 +130,36 @@ export function runPhoenixCrmAdministratorTests(): void {
     const panel = source("src/components/phoenix-crm/administrator-reversals-panel.tsx");
     assert.doesNotMatch(panel, /\bHR\b|overrid/i, "the panel never calls him HR or an override");
     const team = source("src/lib/phoenix-crm/server/team.ts");
-    assert.match(team, /reversible,\s+summary: \{/, "the Team payload carries the list beside the summary - never counted in it");
+    assert.match(team, /reversibleCounts,\s+summary: \{/, "the Team payload carries the counts beside the summary - never counted in it");
+    // The Team answer carries COUNTS, the list is read when he opens the section (owner, 19 Dec 2026: "Speed
+    // up the reads"): the items were about 500 KB of his 657 KB Team answer, sent on every open for one note.
+    assert.match(team, /loadReversibleCounts\(viewer, isTest\)/, "the Team payload reads the counts");
+    assert.doesNotMatch(team, /loadReversibleItems|ReversibleItem\b/, "and never the items themselves, so his Team answer stays small");
+    assert.match(team, /reversibleCounts: ReversibleCount\[\] \| null;/, "the field is the counts, typed as counts");
+    assert.match(service, /export async function loadReversibleCounts\([^)]*\)[^{]*\{\s+const rows = await readReversibleRows\(viewer, isTest\);/, "the counts come from the list's own reads - one count, never two");
+    assert.match(service, /export async function loadReversibleItems\([^)]*\)[^{]*\{\s+const rows = await readReversibleRows\(viewer, isTest\);/, "and so does the list");
+    assert.match(panel, /useCrmGet<ReversibleItem\[\] \| null>\(crmUrl\("\/api\/phoenix-crm\/administrator\/reversible", \{ test \}\), "reversible"\)/, "the panel reads its own list when it opens");
+    assert.match(panel, /filterByTeamRep\(repScope, list\.data,/, "narrowed to the chosen rep, as every section is");
+    assert.match(panel, /list\.reload\(\);\s+onChanged\(/, "a reversal reads the list again as well as the tab's counts");
+    const route = source("app/api/phoenix-crm/administrator/reversible/route.ts");
+    assert.match(route, /await assertPermission\(access, "phoenix_crm", "read"\);/, "the list's route checks the permission");
+    assert.match(route, /loadReversibleList\(viewer, \{ test: searchOf\(request\)\.get\("test"\) \}\)/, "and asks the service, which answers null for anyone but him");
+    const counted = countReversibleItems([
+      { repHrId: "R1", seatId: "S1" },
+      { repHrId: null, seatId: "S1" },
+      { repHrId: "R1", seatId: "S1" },
+      { repHrId: "R2", seatId: "S2" },
+    ]);
+    assert.deepEqual(
+      counted,
+      [
+        { repHrId: "R1", seatId: "S1", count: 2 },
+        { repHrId: null, seatId: "S1", count: 1 },
+        { repHrId: "R2", seatId: "S2", count: 1 },
+      ],
+      "grouped by rep AND territory, so the Rep picker's note matches the list it opens (a list request is read by its seat)",
+    );
+    assert.equal(counted.reduce((sum, group) => sum + group.count, 0), 4, "nothing lost or counted twice");
     const notify = source("src/lib/phoenix-crm/server/notifications.ts");
     assert.ok((notify.match(/reversed the approval/g) ?? []).length >= 6, "all three kinds word a reversal as a reversal, to the rep and to the managers");
   }

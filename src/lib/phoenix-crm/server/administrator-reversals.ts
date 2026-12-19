@@ -18,12 +18,14 @@ import { formatPhoenixLongDate } from "@/lib/i18n/format";
 import {
   ADMINISTRATOR_REVERSAL_DAYS,
   ADMINISTRATOR_REVERSAL_NOTE_MAX,
+  countReversibleItems,
   isAdministratorReversalKind,
   type AdministratorReversalKind,
+  type ReversibleCount,
   type ReversibleItem,
 } from "@/lib/phoenix-crm/administrator-reversal-rules";
 import { requestKindLabel } from "@/lib/phoenix-crm/list-request-rules";
-import { canOverrideDecision, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
+import { canOverrideDecision, readWorldFor, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { callPhoenixCrm, chunk, textOrNull, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { shareAcrossLinesQuietly } from "@/lib/phoenix-crm/server/line-twins";
 import { notifyPhoenixCrm } from "@/lib/phoenix-crm/server/notifications";
@@ -54,9 +56,95 @@ function requestKindOf(value: unknown): PhoenixCrmRequestKind {
  * passed): the same test the database function applies, so he is never offered a button that must refuse.
  */
 export async function loadReversibleItems(viewer: PhoenixCrmViewer, isTest: boolean): Promise<ReversibleItem[] | null> {
+  const rows = await readReversibleRows(viewer, isTest);
+  if (!rows) return null;
+  const { requests, visits, untouched } = rows;
+  if (requests.length + visits.length + untouched.length === 0) return [];
+
+  const names = await loadPeopleNames([
+    ...requests.map((row) => textOrNull(row.requested_by_hr_id)),
+    ...visits.map((row) => textOrNull(row.rep_hr_id)),
+    ...untouched.map((row) => textOrNull(row.rep_hr_id)),
+  ]);
+  const territoryNameOf = (seatId: unknown): string => {
+    const seat = viewer.org.seats.get(String(seatId));
+    return seat ? describeTerritory(viewer.org, seat, names).name : "Territory";
+  };
+  const items: ReversibleItem[] = [
+    ...requests.map(
+      (row): ReversibleItem => ({
+        kind: "request",
+        id: String(row.id),
+        version: null,
+        label: `Approved ${requestKindLabel(requestKindOf(row.kind)).toLowerCase()}`,
+        subject: String(row.customer_name),
+        repName: nameOf(names, textOrNull(row.requested_by_hr_id)),
+        // A list request is read by its seat, as the Team tab's own request cards are: who raised it
+        // may be a manager on the rep's seat, and it is still that rep's list.
+        repHrId: null,
+        seatId: String(row.seat_id),
+        territoryName: territoryNameOf(row.seat_id),
+        decidedAt: String(row.decided_at),
+      }),
+    ),
+    ...visits.map((row): ReversibleItem => {
+      const customer = (Array.isArray(row.customer) ? row.customer[0] : row.customer) as Row | null | undefined;
+      return {
+        kind: "visit",
+        id: String(row.visit_id),
+        version: Number(row.version),
+        label: "Approved off-plan visit",
+        subject: `${textOrNull(customer?.name) ?? "A customer"} · ${formatPhoenixLongDate(String(row.visit_date))}`,
+        repName: nameOf(names, textOrNull(row.rep_hr_id)),
+        repHrId: textOrNull(row.rep_hr_id),
+        seatId: String(row.seat_id),
+        territoryName: territoryNameOf(row.seat_id),
+        decidedAt: String(row.decided_at),
+      };
+    }),
+    ...untouched.map(
+      (row): ReversibleItem => ({
+        kind: "plan_edit",
+        id: String(row.id),
+        version: Number(row.version),
+        label: "Reopened week",
+        subject: `Week starting ${formatPhoenixLongDate(String(row.week_start))}`,
+        repName: nameOf(names, textOrNull(row.rep_hr_id)),
+        repHrId: textOrNull(row.rep_hr_id),
+        seatId: String(row.seat_id),
+        territoryName: territoryNameOf(row.seat_id),
+        decidedAt: String(row.decided_at),
+      }),
+    ),
+  ];
+  return items.sort((left, right) => right.decidedAt.localeCompare(left.decidedAt));
+}
+
+/**
+ * The Team tab's counts of the same items (owner, 19 Dec 2026: "Speed up the reads") — the same reads, so
+ * the note and the list are one count, without the names and the labels the list needs. Null for anyone
+ * but the Administrator, as the list is.
+ */
+export async function loadReversibleCounts(viewer: PhoenixCrmViewer, isTest: boolean): Promise<ReversibleCount[] | null> {
+  const rows = await readReversibleRows(viewer, isTest);
+  if (!rows) return null;
+  return countReversibleItems([
+    ...rows.requests.map((row) => ({ repHrId: null, seatId: String(row.seat_id) })),
+    ...rows.visits.map((row) => ({ repHrId: textOrNull(row.rep_hr_id), seatId: String(row.seat_id) })),
+    ...rows.untouched.map((row) => ({ repHrId: textOrNull(row.rep_hr_id), seatId: String(row.seat_id) })),
+  ]);
+}
+
+/** The list for "Decided · reverse", read when he opens it, in the world the Team tab reads. */
+export async function loadReversibleList(viewer: PhoenixCrmViewer, raw: { test: unknown }): Promise<ReversibleItem[] | null> {
+  return loadReversibleItems(viewer, readWorldFor(viewer, raw.test));
+}
+
+/** The three reads behind the list and its counts — or null for anyone but the Administrator. */
+async function readReversibleRows(viewer: PhoenixCrmViewer, isTest: boolean): Promise<{ requests: Row[]; visits: Row[]; untouched: Row[] } | null> {
   if (!canOverrideDecision(viewer, isTest)) return null;
   const seatIds = viewer.scopeTerritories.map((entry) => entry.seatId);
-  if (seatIds.length === 0) return [];
+  if (seatIds.length === 0) return { requests: [], visits: [], untouched: [] };
   const since = sinceIso();
   const lastLiveWeek = addDaysIso(viewer.cairoToday, -5);
   const db = getSupabaseAdmin();
@@ -113,64 +201,7 @@ export async function loadReversibleItems(viewer: PhoenixCrmViewer, isTest: bool
     return plan?.status === "draft" && Number(plan.version) === Number(row.reopened_plan_version);
   });
 
-  const names = await loadPeopleNames([
-    ...requests.map((row) => textOrNull(row.requested_by_hr_id)),
-    ...visits.map((row) => textOrNull(row.rep_hr_id)),
-    ...untouched.map((row) => textOrNull(row.rep_hr_id)),
-  ]);
-  const territoryNameOf = (seatId: unknown): string => {
-    const seat = viewer.org.seats.get(String(seatId));
-    return seat ? describeTerritory(viewer.org, seat, names).name : "Territory";
-  };
-
-  const items: ReversibleItem[] = [
-    ...requests.map(
-      (row): ReversibleItem => ({
-        kind: "request",
-        id: String(row.id),
-        version: null,
-        label: `Approved ${requestKindLabel(requestKindOf(row.kind)).toLowerCase()}`,
-        subject: String(row.customer_name),
-        repName: nameOf(names, textOrNull(row.requested_by_hr_id)),
-        // A list request is read by its seat, as the Team tab's own request cards are: who raised it
-        // may be a manager on the rep's seat, and it is still that rep's list.
-        repHrId: null,
-        seatId: String(row.seat_id),
-        territoryName: territoryNameOf(row.seat_id),
-        decidedAt: String(row.decided_at),
-      }),
-    ),
-    ...visits.map((row): ReversibleItem => {
-      const customer = (Array.isArray(row.customer) ? row.customer[0] : row.customer) as Row | null | undefined;
-      return {
-        kind: "visit",
-        id: String(row.visit_id),
-        version: Number(row.version),
-        label: "Approved off-plan visit",
-        subject: `${textOrNull(customer?.name) ?? "A customer"} · ${formatPhoenixLongDate(String(row.visit_date))}`,
-        repName: nameOf(names, textOrNull(row.rep_hr_id)),
-        repHrId: textOrNull(row.rep_hr_id),
-        seatId: String(row.seat_id),
-        territoryName: territoryNameOf(row.seat_id),
-        decidedAt: String(row.decided_at),
-      };
-    }),
-    ...untouched.map(
-      (row): ReversibleItem => ({
-        kind: "plan_edit",
-        id: String(row.id),
-        version: Number(row.version),
-        label: "Reopened week",
-        subject: `Week starting ${formatPhoenixLongDate(String(row.week_start))}`,
-        repName: nameOf(names, textOrNull(row.rep_hr_id)),
-        repHrId: textOrNull(row.rep_hr_id),
-        seatId: String(row.seat_id),
-        territoryName: territoryNameOf(row.seat_id),
-        decidedAt: String(row.decided_at),
-      }),
-    ),
-  ];
-  return items.sort((left, right) => right.decidedAt.localeCompare(left.decidedAt));
+  return { requests, visits, untouched };
 }
 
 /** Reverse one decided item. The route is POST-only and permission-checked; this checks WHO. */
