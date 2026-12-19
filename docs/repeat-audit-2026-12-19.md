@@ -23,7 +23,7 @@ a count from that table.
 | 1 | Re-reading a background job's output before the job ended | 906 re-reads; 126 foreground waits refused by C16 | `repeat-guard` R1 refuses a second read of `…/tasks/<id>.output` until the transcript holds that task's end notification (`<task-id><id></task-id>`). The first read and every read after the notification pass. |
 | 1 | Reading the same PR's checks again and again | 1,504 repeat reads after the first, per session and PR | `repeat-guard` R2 refuses the same PR's or run's checks within 120 s, and any foreground `gh pr checks --watch` / `gh run watch`. Merges and `--log` / `--log-failed` pass. |
 | 2 | Reading one source file through the shell, then having Edit refuse | 1,043 single-file shell reads; 120 of the 124 "file has not been read yet" refusals came after one | `repeat-guard` R3 refuses `cat F`, `sed -n 'a,bp' F`, `head` / `tail`, `Get-Content F` of one source file and names the exact Read call (path, offset, limit). Several files in one command, pipelines, logs, task output and data files pass. |
-| 3 | Asking production which columns a table has | 855 lookups in 89 sessions; about 70 guessed columns that do not exist | `schema-answer` answers a plain `information_schema.columns` lookup from `supabase/schema/production.sql`, which is regenerated after every production migration. `node scripts/columns.mjs` prints the same. A pattern, a join, another filter, a table the baseline lacks, or a query carrying `-- live` goes to the database. |
+| 3 | Asking production which columns a table has | 855 lookups in 89 sessions (the first round's "about 70 guessed columns" was wrong: the third round measured about 250 failed queries on a wrong name, below) | `schema-answer` answers a plain `information_schema.columns` lookup from `supabase/schema/production.sql`, which is regenerated after every production migration. `node scripts/columns.mjs` prints the same. A pattern, a join, another filter, a table the baseline lacks, or a query carrying `-- live` goes to the database. |
 | 4 | The long TypeScript runner line | 1,022 runs in 87 sessions, 190 piped through `grep -v ExperimentalWarning` | `node scripts/run-ts.mjs [--env] <file.ts>` holds the flags and the loader, silences node's two warnings and runs at the checkout root. `repeat-guard` R4 points to it once a session and never refuses. |
 | 5 | Calling the staging Supabase server | 107 of 107 calls refused since 13 Dec ("You do not have permission to perform this action") | `staging-mcp-guard` records a permission refusal and refuses staging calls for 6 hours after it, without the round trip. After 6 hours one call goes through as a probe, and a call that works lifts the gate. |
 
@@ -40,6 +40,22 @@ The owner's word on 19 Dec 2026: "Fix the next five". Same transcripts, same per
 | 10 | Running the verify chain by hand after a merge (`verify-shipped`, then `post-deploy-errors`, then `/api/healthz`) | 1,331 calls in 138 sessions | `node scripts/after-merge.mjs <pr>`, run in the background, runs `verify-shipped --wait` and, once shipped, `post-deploy-errors --wait`; one notification answers both. Exit 0 shipped and clean, 6 clean with main red, 1x not shipped (x is verify-shipped's code), 2x shipped but the error check is not clean (x is its code). |
 
 Stand-downs: `PHX_WAIT_OK=1 <command>` for R6. R5, merge-settle and the MSYS setting refuse nothing.
+
+## The third round
+
+The owner's word on 19 Dec 2026, again: "Fix the next five". This round fixes TWO, because only two of
+the candidates measured as real repeats; the list is not padded to five.
+
+| # | Repeat | Measured | Fix |
+| --- | --- | --- | --- |
+| 11 | A production query naming a column or table that does not exist | 308 of 3,844 production `execute_sql` calls failed, 4-19 Dec; about 250 named a wrong column or table (59 of the 224 queries on `employees`, `e.status` 8 times) | `schema-answer` reads the query against `supabase/schema/production.sql` before it runs (`unknownNames` in `scripts/lib/schema-columns.mjs`) and turns it back with the table's real columns and the nearest names. It judges only what it can place for certain: `alias.column` on a baseline table, a bare column in a one-table query, a FROM/JOIN relation the baseline names nowhere. It is silent on a CTE, a subquery or function item, DDL, a `$` body and the catalogue schemas. Replayed over the 2,892 full queries: it catches 125 of 186 wrong-name failures and flags 0 of the 2,655 that worked. Production only, since staging can be ahead of the baseline. |
+| 12 | A commit-and-push refused because something under `.claude/` was pending | 58 of the 122 C12 refusals, 20 Nov - 19 Dec 2026, about ten a day by the end | C12's rewrite now takes that shape too: `scripts/check-cloud-mirror.mjs` (C20's own question: live memory against the mirror in HEAD) runs after the commit and before the scan, a drifted mirror stops the chain with the commit local, and C20 stands down for that one command. A checkout without the script is still refused. Building it found an older gap: the pending test read `git status` through a helper that trims, so a modified tracked `.claude/` file listed first was missed and the command was rewritten with no mirror check at all; it now reads the path whatever the trim left. |
+
+Looked at and left, with the reason: free-RAM reads (504, but only 26 a separate call, so seconds and not
+steps); ToolSearch loads (1,450, but there is no per-tool always-load and the server-wide one would put
+about 30 Supabase tools in every request); recursive-grep refusals (already falling on their own, 94 on
+12 Dec to 1 on 19 Dec); `TaskStop`, error-table SQL (11 of 135 failed), `remote-check` repeats (47) and
+hand-typed ssh and railway calls (too few, or no clear fix).
 
 ## Why staging is refused
 
@@ -66,7 +82,8 @@ server has no token and refuses as before, and the guard keeps those refusals ch
 
 - `PHX_POLL_OK=1 <command>`: R1 and R2, when the owner asks to look now.
 - `PHX_SHELL_READ_OK=1 <command>`: R3.
-- `-- live` anywhere in the query: `schema-answer`.
+- `-- live` anywhere in the query: `schema-answer`, both the column answer and the pre-flight.
+- `PHX_MIRROR_OK=1` in the command: the mirror check C12 puts in a commit-and-push, the same stand-down as C20.
 - `PHX_WAIT_OK=1 <command>`: R6.
 - The staging gate has no stand-down. It lifts by itself after 6 hours, or at once when a call works.
 

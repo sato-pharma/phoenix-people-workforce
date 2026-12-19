@@ -622,7 +622,7 @@ nothing could come along that the repo's own permissions do not already grant:
 | Bash: `cd`, assignments, `echo`, `git status/log/diff/show/rev-parse`, `git add`, `git commit` (a quoted-heredoc message included), then ONE `git push` to `origin` on a `claude/` or `codex/` branch | Rewritten |
 | The same with `;` or new lines instead of `&&`, `timeout N git push`, `git -C <folder>`, a pipe into `tail`/`head`/`grep`, a push from a subfolder | Rewritten |
 | `git -c k=v …`, `if`, a loop, a subshell, `||`, `git add -f`, `git rm`, `cherry-pick`, `merge`, force, another remote, two pushes, `main` | Refused, as before |
-| Anything pending under `.claude/` | Refused: C20 reads HEAD before the commit exists, so it could not check the mirror |
+| Anything pending under `.claude/` | Rewritten with `node <root>/scripts/check-cloud-mirror.mjs --root <root> &&` in front of the scan: C20's question asked after the commit, since C20 reads HEAD before the commit exists. C20 stands down for that command; a drifted mirror stops the chain with the commit local. A checkout without the script is refused, as before (since 19 Dec 2026) |
 | gitleaks not installed | Refused |
 | PowerShell | Refused: Windows PowerShell 5.1 has no `&&` |
 
@@ -632,4 +632,6 @@ run unscanned, the very hole of 3 Nov, so any error is read as "refuse as before
 **Proof.** `tests/secret-scan-push-guard.test.ts` §8 lists the rewritten and the refused shapes through
 the real hook; §8b runs the rewritten command in bash against a throwaway origin: a planted finding
 exits non-zero and the origin does not move, a clean commit is pushed. Breaking the stop block
-(`|| true` before it) makes "a finding: origin must NOT receive the new commit" fire.
+(`|| true` before it) makes "a finding: origin must NOT receive the new commit" fire. §8c does the same
+for a pending `.claude/` file with a stand-in `check-cloud-mirror.mjs`: a drifted mirror keeps the commit off
+origin and the scan never runs, a current one sends it, and a checkout without the script is refused.

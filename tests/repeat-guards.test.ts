@@ -17,6 +17,11 @@
 //   scripts/after-merge.mjs   verify-shipped then post-deploy-errors as one background command
 //   .claude/settings.json env.MSYS2_ARG_CONV_EXCL   `git show origin/main:.mcp.json` no longer mangled
 //
+// And the third round (two fixes; the C12 one is pinned in tests/secret-scan-push-guard.test.ts §8c):
+//
+//   schema-answer.mjs  the pre-flight: a production query naming a column or table the baseline lacks is
+//                      turned back with the real columns (about 250 of 308 failed queries, 4-19 Dec)
+//
 // Each hook runs as a subprocess, the way hook-dispatch runs it, with USERPROFILE pointed at a temp
 // folder so its state never touches the real ~/.claude. The allow half matters as much as the deny
 // half: a first read, a read after the end notification, several files in one command, a log file, a
@@ -151,6 +156,32 @@ function schemaAnswerTests(home: string): void {
     ["a join", "select c.column_name from information_schema.columns c join pg_class p on p.relname=c.table_name where c.table_name='employees'"],
   ]) {
     assert.equal(sql(q).decision, "allow", `${why} goes to the database`);
+  }
+
+  // The third round: a production query naming a column or table the baseline does not hold is turned
+  // back with the real columns, before it fails with 42703 / 42P01.
+  const wrong = sql("select e.hr_id, e.status from employees e where e.hr_id = 'B-10'");
+  assert.equal(wrong.decision, "deny", "a column the table does not have is caught before the call");
+  assert.match(wrong.reason, /`e\.status` is not a column of public\.employees/);
+  assert.match(wrong.reason, /public\.employees \(\d+ columns\)\n {2}hr_id {2}text {2}not null\n/, "the real columns come with it");
+  assert.match(wrong.reason, /-- live/, "the stand-down is named");
+  const bareWrong = sql("select hr_id, statuss from employees where hr_id = 'B-10'");
+  assert.match(bareWrong.reason, /`statuss` is not a column of public\.employees/, "a bare column in a one-table query");
+  assert.match(sql("select * from no_such_table_x where 1=1").reason, /`no_such_table_x` is not a table, view or function/);
+  for (const [why, q, tool] of [
+    ["a real column", "select e.hr_id from employees e where e.hr_id = 'B-10'", undefined],
+    ["the same query on staging", "select e.status from employees e", "mcp__supabase-staging__execute_sql"],
+    ["a live read asked for", "select e.status from employees e -- live", undefined],
+    ["a CTE's own column", "with x as (select hr_id as k from employees) select x.k, x.whatever from x", undefined],
+    ["a VALUES list", "with p(a, b) as (values ('x', 1)) select p.a, p.b from p", undefined],
+    ["a function in FROM", "select key from employees e, jsonb_each_text(to_jsonb(e)) where e.hr_id = 'B-10'", undefined],
+    // A Google place id holding `--` (ChIJg1cAX--XRRQR8mOrfRrEF9g, 19 Dec): read as a comment, it flipped
+    // every quote after it and hid the CTE `v`, which was then reported as an unknown table.
+    ["a `--` inside a literal", "with p(k, n) as (values ('a--b', 1),\n ('c', 2)\n), v as (select p.k, 'y' as t from p)\nselect v.k from v", undefined],
+    ["a catalogue relation", "select relname from pg_class where relname = 'employees'", undefined],
+    ["DDL", "alter table employees add column statuss text", undefined],
+  ] as const) {
+    assert.equal(sql(q, tool).decision, "allow", `${why} goes to the database`);
   }
 }
 
