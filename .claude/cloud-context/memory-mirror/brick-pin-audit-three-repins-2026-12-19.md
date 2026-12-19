@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 35a9372a-02f7-4bd8-bf17-e0e85f03e17b
-  modified: 2026-12-19T18:30:28.206Z
+  modified: 2026-12-19T19:55:46.372Z
 ---
 
 On 19 Dec 2026, about 20:30 Cairo, the owner asked "Check all brick pins" after the Menyet El Nasr fault ([[menyet-el-nasr-brick-pin-was-6km-off-2026-12-19]]). He then answered "All three (Recommended)".
@@ -78,3 +78,9 @@ On 19 Dec 2026, about 20:30 Cairo, the owner asked "Check all brick pins" after 
 **أبنود pinned, same evening** (owner: "Pin أبنود"):
 - B209B-3 أبنود had no pin row; it borrowed the retired B209-2 pin (26.05098, 32.788653), 0.4 km from the town. A pin row was inserted at Google's Abnud, 26.0472818, 32.7890856 (`google_places`, success). A dry run moved no place: it has 0 clinics.
 - Its 22 sheet shops are NOT in the shop queue yet, and that is by design. The queue ranks shops in bricks where a doctor has a clinic first. More than 10,000 such shops are waiting, and the function returns 10,000 at most. Abnud's shops come after them, or sooner once a doctor's clinic files there.
+
+**Qena city's shops searched by hand, same evening** (owner: "Search Qena city now", about 22:00 Cairo):
+- Correction to the line above: the 785 shops were spread through the queue (median rank 5,486), not all at its head.
+- A scratch run of the free id-only search (the same upsert as `searchDistributorShops`, filtered to B209B-4) searched **880 shops**: 867 got a place id, which point at only **146 distinct places**. 6 shops the sheet itself settles were left for the hourly run. 0 failures.
+- **Nothing is placed yet, and nothing can be before 1 Jan 2027:** December's free `suggestion` (8,597 of 8,500) and `listing` (4,599 of 4,500) questions are spent, and a searched shop reaches `distributor_shop_locations` only through one of them. About 40,000 searched candidates were already waiting for suggestions. Raising the cap costs money: the owner's decision only. **He decided (19 Dec, about 22:15 Cairo): "Keep the cap"**, so `FREE_LOOKUPS_A_MONTH` stays and nothing is paid for. Never offer the paid route again for this.
+- Qena 2 still has 70 doctors with a clinic and no offer (Anti Infective 43, Pedia 27; 66 of them in مدينة قنا). Re-count after the January runs.

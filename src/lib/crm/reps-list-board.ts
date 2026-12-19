@@ -53,7 +53,9 @@ import { getRepsListForAgent, type RepsListForRep } from "@/lib/crm/reps-list";
 // rep-doctor-lists.ts on why all of it is string arithmetic and never Date parsing.
 import { kpiMonthOptions, type KpiPeriodOption } from "@/lib/crm/kpis-board";
 import { monthBounds, monthLabelOf, repDoctorListRepKey, resolveRepDoctorListMonth } from "@/lib/crm/rep-doctor-lists";
-import { activityForContact, countUnvisited, type RepsListActivity } from "@/lib/crm/reps-list-activity";
+import { activityForContact, countUnvisited, gradeNormActivity, type RepsListActivity } from "@/lib/crm/reps-list-activity";
+import { frequencyNormFor } from "@/lib/crm/phoenix-kpi-rules";
+import type { CrmListType } from "@/lib/crm/list-types";
 import { loadRepsListActivity } from "@/lib/crm/reps-list-activity-data";
 import { cairoTodayIso } from "@/lib/crm/dates";
 import { withRepNamesWithheld } from "@/lib/crm/location-confidence";
@@ -466,6 +468,45 @@ export function withActivity(
 }
 
 /**
+ * The Phoenix CRM List's reading of the month: each doctor's visits against his GRADE'S NORM, not
+ * against the days the plan booked him (owner, 19 Dec 2026, "Compare with the norm").
+ *
+ * The norm is the KPIs' own (`frequencyNormFor`, rule 7): the AM standard for a doctor on the AM list
+ * alone, the PM standard otherwise — so a doctor on both lists, drawn as two rows, reads the same chip
+ * on both, exactly as the KPI counts him once. His grade is the first one his non-pharmacy rows carry,
+ * as the KPI reads the panel's. A pharmacy row is never judged on frequency and is left as it is.
+ */
+export function withGradeNorms(list: RepsListForRep): RepsListForRep {
+  const listsByContact = new Map<number, Set<CrmListType>>();
+  const gradeByContact = new Map<number, string | null>();
+  for (const row of list.groups.flatMap((group) => group.rows)) {
+    const lists = listsByContact.get(row.contactCrmId) ?? new Set<CrmListType>();
+    lists.add(row.listType);
+    listsByContact.set(row.contactCrmId, lists);
+    if (row.listType !== "Pharmacy" && (gradeByContact.get(row.contactCrmId) ?? null) == null) {
+      gradeByContact.set(row.contactCrmId, row.grade);
+    }
+  }
+  return {
+    ...list,
+    groups: list.groups.map((group) => ({
+      ...group,
+      rows: group.rows.map((row) =>
+        row.activity && row.listType !== "Pharmacy"
+          ? {
+              ...row,
+              activity: gradeNormActivity(
+                row.activity,
+                frequencyNormFor(listsByContact.get(row.contactCrmId), gradeByContact.get(row.contactCrmId)),
+              ),
+            }
+          : row,
+      ),
+    })),
+  };
+}
+
+/**
  * Tab one's body — the selected rep's contact list and its month activity, over a cascade that has
  * already decided who the viewer may see.
  *
@@ -473,7 +514,12 @@ export function withActivity(
  * reaches: a manager's cascade comes from `buildRepsCascade`, a rep's from `buildOwnListCascade`.
  * A second copy of this body for My List would be the drift this file's header exists to prevent.
  */
-async function assembleBoard(cascade: RepsCascade, month: string | undefined): Promise<RepsListBoard> {
+async function assembleBoard(
+  cascade: RepsCascade,
+  month: string | undefined,
+  /** "grade" on the Phoenix CRM List (`withGradeNorms`); the manager Reps List stays on the plan. */
+  frequencyBasis: "plan" | "grade" = "plan",
+): Promise<RepsListBoard> {
   const today = cairoTodayIso();
   // An unparseable or hand-typed month falls back to the Cairo month we are in, never throws — this
   // rides in the URL, so a stale bookmark is a user-reachable input.
@@ -516,7 +562,8 @@ async function assembleBoard(cascade: RepsCascade, month: string | undefined): P
       : null;
   const activityIndex = rawList ? await activityRead : null;
 
-  const list = rawList ? withActivity(rawList, activityIndex) : null;
+  const annotated = rawList ? withActivity(rawList, activityIndex) : null;
+  const list = annotated && frequencyBasis === "grade" ? withGradeNorms(annotated) : annotated;
   const activityUnvisited =
     list && activityIndex ? countUnvisited(list.groups.flatMap((group) => group.rows.map((row) => row.activity ?? null))) : 0;
 
@@ -551,20 +598,23 @@ export async function getRepsListBoard(input: {
  * Phoenix CRM List tab loads; the old My List sidebar board was retired 2026-09-25.
  *
  * The caller passes a scope restricted to the session's own HR id — the Phoenix CRM List route hands
- * in `{ agentHrIds: [repHrId], kind: "agents" }`. Everything below is Reps List with three
- * differences, and only three:
+ * in `{ agentHrIds: [repHrId], kind: "agents" }`. Everything below is Reps List with four
+ * differences, and only four:
  *
  *  - NO PICKER. A rep chooses nobody, so the options and the selection come back empty.
  *  - A REP THE ORGANOGRAM HAS NOT SEATED STILL GETS THEIR LIST. The cascade offers seated reps only,
  *    but a list is found by HR id, so an unseated rep is built from their list summary rather than
  *    told they hold nothing.
  *  - NO PEER IS NAMED. See `UNNAMED_REP` (location-confidence.ts) for the owner's rule this follows.
+ *  - A DOCTOR'S VISITS ARE READ AGAINST HIS GRADE'S NORM, NOT THE PLAN (`withGradeNorms`; owner,
+ *    19 Dec 2026). A rep planned a grade B doctor on five days, saw him three times, and read
+ *    "Below 3 of 5" while the KPI asked two; the List now says "At norm 3 of 2", as the KPIs do.
  */
 export async function getMyListBoard(input: {
   scope: CrmManagerScope;
   params: { month?: string };
 }): Promise<RepsListBoard> {
-  return assembleBoard(await buildOwnListCascade(input.scope), input.params.month);
+  return assembleBoard(await buildOwnListCascade(input.scope), input.params.month, "grade");
 }
 
 /**
