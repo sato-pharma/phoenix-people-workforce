@@ -82,6 +82,9 @@ export async function runRecruitmentJobPostWebsiteTests() {
   // ROLE_ROUTES carries the same widened pattern.
   assert.equal(careersRouteForTitle("District Sales Manager")?.roleKey, "district_manager", "a District Sales Manager applies as a District Manager");
   assert.equal(careersRouteForTitle("National Sales Manager")?.roleKey, "national_sales_manager", "the wider pattern never takes the NSM");
+  // The owner's choice, 20 Dec 2026: an HR Operations Specialist applies on the Personnel form.
+  assert.equal(careersRouteForTitle("HR Operations Specialist")?.roleKey, "personnel", "an HR Operations job reaches the Personnel form");
+  assert.equal(careersRouteForTitle("HR Section Head")?.roleKey, "hr_section_head", "the HR Section Head still reaches its own form");
   assert.equal(careersRouteForTitle("Accountant"), null, "a title with no apply form");
 
   // The live cards' shape.
