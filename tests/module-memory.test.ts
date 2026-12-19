@@ -22,6 +22,7 @@ import { MODULES, globToRegExp, modulesForPath, mentions, notesFileOf } from "..
 import { checkModuleMemory } from "../scripts/module-memory/build.mjs";
 import { classify, settleIndex } from "../scripts/module-memory/fold.mjs";
 import {
+  MODULE_MEMORY_HEADER,
   modulesFor,
   normalizePath,
   ruleHeadlines,
@@ -138,6 +139,13 @@ export function runModuleMemoryTests() {
   const biggest = MODULES.map((m) => renderPointer(m, readFileSync(`.claude/rules/${m.id}.md`, "utf8")));
   for (const p of biggest) assert.ok(Buffer.byteLength(p) < 4_000, `a module pointer is ${Buffer.byteLength(p)} bytes, over the 4,000 margin before the 4,500 preview cliff — SPLIT that module (see phoenix-crm-approvals), do not trim its rules:\n${p.slice(0, 200)}`);
   assert.ok(ruleHeadlines(readFileSync(".claude/rules/payroll.md", "utf8")).length > 0, "rule headlines must parse");
+  // 4a. The header rides on EVERY delivery and comes back after each compaction (1,467 deliveries in 50
+  // sessions, 13-19 Dec 2026), so it stays short — and it still carries its three instructions.
+  const header = MODULE_MEMORY_HEADER.join("\n");
+  assert.ok(header.length <= 260, `the module-memory header is ${header.length} chars; keep it at 260 or under`);
+  assert.match(header, /binds like AGENTS\.md/, "the header must say each file binds like AGENTS.md");
+  assert.match(header, /Read the file before changing or answering/, "the header must say to read the file first");
+  assert.match(header, /\.claude\/module-notes\/<id>\.md/, "the header must name the notes file");
   // The notes count now comes from the rules file's one pointer line, not from an in-file list. A
   // parser left on the old `## Memory notes (N)` heading would report 0 for every module, silently.
   assert.match(

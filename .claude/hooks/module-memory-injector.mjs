@@ -187,6 +187,15 @@ function noteCount(text) {
   return m ? Number(m[1] ?? m[2]) : 0;
 }
 
+// The two lines above every pointer. They ride on every delivery, and a session gets them again after
+// each compaction: 1,467 deliveries across 50 sessions (13-19 Dec 2026), so the old ~420 chars cost
+// ~150k tokens there. Shortened on 2026-12-19 with the same three instructions — the file binds; read
+// it before changing or answering; then open its notes file — and pinned by tests/module-memory.test.ts.
+export const MODULE_MEMORY_HEADER = [
+  'MODULE MEMORY (AGENTS.md §2.2; once per session) — each file below binds like AGENTS.md.',
+  '**Read the file before changing or answering about its module**, then its notes file (`.claude/module-notes/<id>.md`) where they may apply.',
+];
+
 export function renderPointer(mod, text) {
   const heads = ruleHeadlines(text);
   const shown = heads.slice(0, MAX_HEADLINES);
@@ -238,12 +247,7 @@ async function main() {
   process.stdout.write(JSON.stringify({
     hookSpecificOutput: {
       hookEventName: event,
-      additionalContext: [
-        'MODULE MEMORY — this work touches the module(s) below (delivered once per session; AGENTS.md §2.2).',
-        'Each file binds like AGENTS.md. **Read the file before you change anything in that module or answer about it** — the headlines are cues, the file holds the rules and names its notes file (`.claude/module-notes/<id>.md`); open that before acting on anything its notes may cover.',
-        '',
-        ...parts,
-      ].join('\n'),
+      additionalContext: [...MODULE_MEMORY_HEADER, '', ...parts].join('\n'),
     },
   }));
 }
