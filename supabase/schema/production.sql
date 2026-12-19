@@ -75489,6 +75489,7 @@ CREATE TABLE public.satoslim_whatsapp_settings (
     smart_replies boolean DEFAULT true NOT NULL,
     reminder_enabled boolean DEFAULT false NOT NULL,
     team_alerts boolean DEFAULT true NOT NULL,
+    undelivered_alert_at timestamp with time zone,
     CONSTRAINT satoslim_whatsapp_settings_id_check CHECK ((id = 1))
 );
 
@@ -75517,6 +75518,12 @@ COMMENT ON COLUMN public.satoslim_whatsapp_settings.reminder_enabled IS 'True = 
 --
 
 COMMENT ON COLUMN public.satoslim_whatsapp_settings.team_alerts IS 'True = when a buyer needs a person, the bot sends one WhatsApp to the Satoslim team''s line with the order number and the buyer''s words.';
+
+--
+-- Name: COLUMN satoslim_whatsapp_settings.undelivered_alert_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_whatsapp_settings.undelivered_alert_at IS 'When the Super Admin was last told by Telegram that Meta refused Satoslim confirmations (whatsapp/delivery.ts).';
 
 --
 -- Name: sensitive_data_access_audit; Type: TABLE; Schema: public; Owner: postgres

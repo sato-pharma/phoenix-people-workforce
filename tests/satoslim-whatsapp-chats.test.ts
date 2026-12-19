@@ -84,7 +84,7 @@ export async function runSatoslimWhatsAppChatsTests() {
   assert.equal(chatStateMatches("Not sent: the number is not on WhatsApp", "Not sent"), true, "\"Not sent\" covers every reason");
   assert.equal(chatStateMatches("Confirmed", "Cancelled"), false);
   assert.equal(chatStateMatches("No reply", null), true);
-  assert.deepEqual([...SATOSLIM_CHAT_STATES], ["Confirmed", "Cancelled", "Change requested", "Replied, no decision", "No reply", "Not sent"]);
+  assert.deepEqual([...SATOSLIM_CHAT_STATES], ["Confirmed", "Cancelled", "Change requested", "Replied, no decision", "No reply", "Not delivered", "Not sent"]);
   assert.equal(chatNeedsPerson({ needs_human: ["التواصل مع مختص"] }), true, "the buyer asked for the specialist");
   assert.equal(chatNeedsPerson({ unanswered: ["بتشحنوا للسعودية؟"] }), true);
   assert.equal(chatNeedsPerson({ needs_human: [] }), false);
