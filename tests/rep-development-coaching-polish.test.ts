@@ -374,7 +374,11 @@ function runTheScreensAndTheDoors() {
   }
   const service = read("../src/lib/coaching/rep-development/service.ts");
   assert.match(service, /if \(!canOpenFieldCoachingBoard\(access\)\) forbidden\(/, "the board refuses a District Manager in the service");
-  assert.match(service, /if \(!coach \|\| !isActive\(rep\) \|\| !canFillForRep\(access, rep\)\) \{\s+forbidden\(/, "the suggestions answer only the rep's own District Manager");
+  assert.match(
+    service,
+    /if \(!coach \|\| !isActive\(rep\) \|\| !canWriteCoachingReportForRep\(access, rep\)\) \{\s+forbidden\(/,
+    "the suggestions answer only whoever writes the rep's reports: his own District Manager, or the Training Manager",
+  );
 
   const form = read("../src/components/coaching/rep-development/field-coaching-report-form.tsx");
   assert.match(form, /coachingReportShareProblems\(\{/, "the screen shows the server's own rule before he shares");

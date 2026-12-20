@@ -243,7 +243,7 @@ function runTheScreensUseTheRule() {
 
   const finder = read("../src/components/coaching/rep-development/rep-development-finder.tsx");
   assert.match(finder, /href=\{repHref\(rep\.hrId, \{ report: rep\.next\.report, tab: rep\.next\.tab \}\)\}/, "the next-step button opens exactly that form");
-  assert.match(finder, /if \(rep\.coaching\.count > 0\) return "latest";\s+return rep\.canFill \? "new" : undefined;/, "the coaching cell opens the latest report, or a new one for whoever writes it");
+  assert.match(finder, /if \(rep\.coaching\.count > 0\) return "latest";\s+return rep\.canWriteCoaching \? "new" : undefined;/, "the coaching cell opens the latest report, or a new one for whoever writes it");
   assert.match(finder, /<CoachingCell href=\{coachingHref\(rep\)\} rep=\{rep\} \/>/);
   // The table and the cards each draw the three cells, so each link is there twice.
   const twice = (pattern: RegExp, what: string) => assert.equal((finder.match(pattern) ?? []).length, 2, what);
@@ -257,7 +257,7 @@ function runTheScreensUseTheRule() {
 
   const form = read("../src/components/coaching/rep-development/field-coaching-report-form.tsx");
   assert.equal(
-    (form.match(/repDevelopmentReportToOpen\(requested, reports, record\.viewer\.canFill\)/g) ?? []).length,
+    (form.match(/repDevelopmentReportToOpen\(requested, reports, record\.viewer\.canWriteCoaching\)/g) ?? []).length,
     2,
     "the form opens the report the address names, on arrival and when the address changes, through the pure rule",
   );

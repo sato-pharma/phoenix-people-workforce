@@ -12,6 +12,7 @@ import {
   canOpenRepDevelopment,
   canOpenRepDevelopmentTeam,
   canReadRepAsManager,
+  canWriteCoachingReportForRep,
   coachingReportLacksAScore,
   competencySummaryVisible,
   competencyVisibility,
@@ -106,6 +107,54 @@ function runWhoFills() {
     true,
     "the position title counts when the job title does not say it",
   );
+}
+
+// THE TRAINING MANAGER WRITES HER OWN FIELD COACHING REPORT FOR ANY MEDICAL REP (owner, 20 Dec 2026:
+// "make salma able to do a coaching report her self to the reps"). The coaching report only: the
+// survey and the appraisal stay the District Manager's, and nobody else gains a pen.
+function runTheTrainingManagerWritesCoaching() {
+  const tm = viewer("Training Manager", "OF-1");
+  assert.equal(canWriteCoachingReportForRep(tm, rep), true, "the Training Manager writes a coaching report for a rep");
+  assert.equal(canWriteCoachingReportForRep(tm, otherRep), true, "for any rep in the company, whichever team");
+  assert.equal(canFillForRep(tm, rep), false, "she still fills neither the survey nor the appraisal");
+  assert.equal(canWriteCoachingReportForRep(tm, dm), false, "the report is about Medical Reps only");
+  assert.equal(canWriteCoachingReportForRep(viewer("Training Manager", null), rep), false, "a Training Manager with no HR id writes nothing");
+  assert.equal(canWriteCoachingReportForRep(viewer("Training Manager", "R-1"), rep), false, "nobody writes a coaching report about himself");
+  assert.equal(canWriteCoachingReportForRep(viewer("District Manager", "D-1"), rep), true, "his own District Manager still writes them");
+  assert.equal(canWriteCoachingReportForRep(viewer("District Manager", "D-2"), rep), false, "never another team's District Manager");
+  for (const role of ["National Sales Manager", "Regional Manager", "CEO", "SFE Manager", "Super Admin", "Medical Rep"] as const) {
+    assert.equal(canWriteCoachingReportForRep(viewer(role, "X-1"), rep), false, `${role} gains no pen from the Training Manager's door`);
+  }
+
+  const service = source("../src/lib/coaching/rep-development/service.ts");
+  assert.match(
+    functionBody(service, "async function loadRep("),
+    /canWriteCoaching: isActive\(rep\) && canWriteCoachingReportForRep\(access, rep\)/,
+    "nobody writes a coaching report for a rep who has left",
+  );
+  assert.match(
+    functionBody(service, "function requireCoachingWriter("),
+    /if \(!loaded\.canWriteCoaching \|\| !loaded\.viewerPerson\) \{\s*forbidden\(/,
+    "a coaching save is refused unless the viewer writes this rep's reports",
+  );
+  const coaching = functionBody(service, "async function saveCoaching(");
+  assert.match(
+    coaching,
+    /if \(action !== "save"\) throw new RepDevelopmentError\("Unknown action\."\);\s+const coach = requireCoachingWriter\(loaded\);/,
+    "the report itself is saved by whoever writes it",
+  );
+  assert.match(coaching, /if \(action === "not-held"\) \{\s+const coach = requireFiller\(loaded\);/, "a planned day's reason stays the District Manager's");
+  assert.match(coaching, /if \(action === "off-plan-reason"\) \{\s+const coach = requireFiller\(loaded\);/, "the off-plan reason stays the District Manager's");
+  assert.match(coaching, /trainingManagerSignedByRepAcknowledgement\(/, "the rep's acknowledgement signs her step on her own report");
+  for (const name of ["saveCompetency", "saveAppraisal"]) {
+    assert.doesNotMatch(functionBody(service, `async function ${name}(`), /canWriteCoaching|requireCoachingWriter/, `${name} stays the District Manager's`);
+  }
+
+  // Her own report names her as its writer, on the form, the tracker and the paper.
+  const form = source("../src/components/coaching/rep-development/field-coaching-report-form.tsx");
+  assert.match(form, /const byTrainingManager = report \? report\.writtenByTrainingManager : record\.viewer\.role === "Training Manager";/);
+  assert.match(form, /<ChainTracker byTrainingManager=\{byTrainingManager\} points=\{chain\} \/>/, "the tracker says who shares and who acknowledges her report");
+  assert.match(form, /coachLabel: writerLabel,/, "the printed copy names her as the Training Manager");
 }
 
 function runWhoReads() {
@@ -535,6 +584,7 @@ function runWhatTheSurveyWaitsFor() {
 
 export function runRepDevelopmentAccessTests() {
   runWhoFills();
+  runTheTrainingManagerWritesCoaching();
   runWhoReads();
   runTheRepReadsHisOwn();
   runTheSavePathsAreGated();

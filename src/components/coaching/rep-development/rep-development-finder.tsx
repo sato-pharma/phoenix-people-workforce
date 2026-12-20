@@ -132,21 +132,21 @@ const cellLinkLineClassName = "underline decoration-slate-300 underline-offset-2
 /** The report a rep's coaching cell opens: the latest one, a new one for whoever writes it, or the empty tab. */
 function coachingReportRequest(rep: RepDevelopmentRepRow): string | undefined {
   if (rep.coaching.count > 0) return "latest";
-  return rep.canFill ? "new" : undefined;
+  return rep.canWriteCoaching ? "new" : undefined;
 }
 
 function CoachingCell({ rep, href }: { rep: RepDevelopmentRepRow; href: string }) {
   if (rep.coaching.count === 0) {
     return (
       <Link
-        aria-label={`${rep.name}: ${rep.canFill ? "write the first" : "open the"} ${fieldCoachingTitle}`}
+        aria-label={`${rep.name}: ${rep.canWriteCoaching ? "write the first" : "open the"} ${fieldCoachingTitle}`}
         className={cellLinkClassName}
         href={href}
       >
-        <span className={cn("block font-bold", cellLinkLineClassName, rep.canFill ? "text-orange-700" : "text-slate-500")}>
-          {rep.canFill ? "Write the first report" : "No report yet"}
+        <span className={cn("block font-bold", cellLinkLineClassName, rep.canWriteCoaching ? "text-orange-700" : "text-slate-500")}>
+          {rep.canWriteCoaching ? "Write the first report" : "No report yet"}
         </span>
-        {rep.canFill ? <span className="mt-0.5 block text-slate-500">No report yet</span> : null}
+        {rep.canWriteCoaching ? <span className="mt-0.5 block text-slate-500">No report yet</span> : null}
         <OverdueLine rep={rep} />
       </Link>
     );

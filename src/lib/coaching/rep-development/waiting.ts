@@ -48,6 +48,12 @@ export type RepDevelopmentSaveEvent = {
    * it after the Training Manager. Only on coachingTrainingManagerAcknowledged; null when that seat is vacant.
    */
   secondLineHrId?: string | null;
+  /**
+   * The Field Coaching Report is one the Training Manager wrote herself (owner, 20 Dec 2026). The rep's
+   * acknowledgement then signs her step, so coachingRepAcknowledged goes to the second line — the
+   * rep's own District Manager, in secondLineHrId — and not to the Training Managers.
+   */
+  writtenByTrainingManager?: boolean;
   /** Who pressed the button. */
   actorHrId: string | null;
   actorName: string | null;
