@@ -1,11 +1,19 @@
-# claude-boost.ps1 — Claude Code Desktop first, everything else second. Closes nothing.
+# claude-boost.ps1 — Claude Code Desktop, ChatGPT and Edge first, everything else second. Closes nothing.
 #
 # Every run (scheduled task "Claude Boost": every 3 minutes, and at logon):
 #   Claude desktop window, its GPU process and its main renderer  -> CPU priority High
 #   every other Claude process, including each Code session        -> CPU priority AboveNormal
 #   all Claude processes -> memory priority normal, and Windows efficiency mode OFF, so Windows
 #                           never slows Claude down while its window is in the background
-#   background apps (browsers, ChatGPT, mail, notes, Office, Zoom)  -> CPU BelowNormal,
+#   ChatGPT desktop (owner, 2026-12-21: "i neeed the claude code desktop app and chat gpt to be
+#                           alsways fast and always priority") -> exactly the Claude treatment:
+#                           its window, GPU process and biggest renderer High, its other helpers
+#                           AboveNormal, memory and disk priority normal, efficiency mode OFF.
+#                           Before that date ChatGPT was a background app here (BelowNormal).
+#                           Windows also starts both apps AboveNormal (registry, "PerfOptions").
+#   Edge (owner, 2026-12-21 00:30) -> browser and GPU process High, every tab AboveNormal,
+#                           memory and disk priority normal, efficiency mode OFF (block 1c).
+#   background apps (other browsers, mail, notes, Office, Zoom)     -> CPU BelowNormal,
 #                           memory priority low, disk priority low
 #   memory trim OFF by default since 2026-09-17 (owner decision): pushing background apps out to
 #                           disk every 3 minutes freed about 40 MB a run while they paged straight
@@ -102,8 +110,53 @@ foreach ($cim in (Get-CimInstance Win32_Process -Filter "Name='claude.exe'")) {
   [void](Tune $p.Id 5 $false -1 $false)
 }
 
-# 2. Background apps give way.
-$background = 'msedge','chrome','ChatGPT Classic','ChatGPT','Mailbird','Notion','Zoom','Simplenote',
+# 1b. ChatGPT beside Claude (owner, 2026-12-21). Its exe is "ChatGPT Classic.exe" today; the LIKE
+#     also covers a plain "ChatGPT.exe". Its main renderer was 289 MB when measured, under Claude's
+#     300 MB bar, so the BIGGEST renderer is the main one here. Disk priority goes back to normal (2)
+#     because the old background rule had set it low (1) on every run.
+$gptHigh = 0; $gptAbove = 0
+$gptCims = @(Get-CimInstance Win32_Process -Filter "Name LIKE 'ChatGPT%'")
+$gptMainRenderer = $gptCims | Where-Object { [string]$_.CommandLine -match '--type=renderer' } |
+  Sort-Object { [double]$_.WorkingSetSize } -Descending | Select-Object -First 1
+foreach ($cim in $gptCims) {
+  $p = Get-Process -Id $cim.ProcessId
+  if (-not $p) { continue }
+  $cmd = [string]$cim.CommandLine
+  $isTop = ($cmd -notmatch '--type=') -or ($cmd -match '--type=gpu-process') -or
+           ($gptMainRenderer -and $cim.ProcessId -eq $gptMainRenderer.ProcessId)
+  if ($isTop) {
+    if ($p.PriorityClass -ne 'High') { $p.PriorityClass = 'High' }
+    $gptHigh++
+  } else {
+    if ($p.PriorityClass -ne 'High' -and $p.PriorityClass -ne 'AboveNormal') { $p.PriorityClass = 'AboveNormal' }
+    $gptAbove++
+  }
+  [void](Tune $p.Id 5 $false 2 $false)
+}
+
+# 1c. Edge beside Claude and ChatGPT (owner, 2026-12-21 00:30: "priotrize also edge so claude code desktop
+#     app and chat gpt and edge fast and priotrized"). The browser process(es) and the GPU process High;
+#     every tab, extension and helper AboveNormal; memory and disk priority normal, efficiency mode off.
+#     No tab is singled out: the biggest one is often WhatsApp, not the page he is reading.
+#     Only msedge.exe - msedgewebview2 belongs to OTHER apps (Outlook, widgets) and stays a background app.
+#     Edge lowers its own hidden tabs; this puts them back every run.
+$edgeHigh = 0; $edgeAbove = 0
+foreach ($cim in @(Get-CimInstance Win32_Process -Filter "Name = 'msedge.exe'")) {
+  $p = Get-Process -Id $cim.ProcessId
+  if (-not $p) { continue }
+  $cmd = [string]$cim.CommandLine
+  if (($cmd -notmatch '--type=') -or ($cmd -match '--type=gpu-process')) {
+    if ($p.PriorityClass -ne 'High') { $p.PriorityClass = 'High' }
+    $edgeHigh++
+  } else {
+    if ($p.PriorityClass -ne 'High' -and $p.PriorityClass -ne 'AboveNormal') { $p.PriorityClass = 'AboveNormal' }
+    $edgeAbove++
+  }
+  [void](Tune $p.Id 5 $false 2 $false)
+}
+
+# 2. Background apps give way. ChatGPT (1b) and Edge (1c) left this list on 2026-12-21 - never put them back.
+$background = 'chrome','Mailbird','Notion','Zoom','Simplenote',
               'CefSharp.BrowserSubprocess','Photos','EXCEL','POWERPNT','WINWORD','SnippingTool','ShareX',
               'OneDrive','OneDrive.Sync.Service','Spotify','Teams','ms-teams','WhatsApp','Telegram','Discord'
 $trim = $before -lt $TrimBelowMB
@@ -131,6 +184,6 @@ foreach ($name in $background) {
 if ($trim) { Start-Sleep -Milliseconds 800 }
 $after = FreeMB
 $frontNote = if ($spared -gt 0) { '{0} ({1} processes)' -f $front, $spared } elseif ($front) { '{0} (not a listed app)' -f $front } else { 'none' }
-$line = '{0:yyyy-MM-dd HH:mm:ss}  Claude: {1} at High, {2} at AboveNormal, efficiency mode off  |  background lowered: {3}  |  memory trimmed: {4}  |  in front, spared: {7}  |  free RAM {5} -> {6} MB' -f (Get-Date), $high, $above, $lowered, $(if ($trim) { 'yes' } else { 'no' }), $before, $after, $frontNote
+$line = '{0:yyyy-MM-dd HH:mm:ss}  Claude: {1} at High, {2} at AboveNormal, efficiency mode off  |  ChatGPT: {8} at High, {9} at AboveNormal  |  Edge: {10} at High, {11} at AboveNormal  |  background lowered: {3}  |  memory trimmed: {4}  |  in front, spared: {7}  |  free RAM {5} -> {6} MB' -f (Get-Date), $high, $above, $lowered, $(if ($trim) { 'yes' } else { 'no' }), $before, $after, $frontNote, $gptHigh, $gptAbove, $edgeHigh, $edgeAbove
 Set-Content -Path (Join-Path $here 'claude-boost.last.txt') -Value $line -Encoding UTF8
 if (-not $Quiet) { $line }

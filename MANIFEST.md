@@ -5,7 +5,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 
 | file | bytes | sha256 |
 | --- | --- | --- |
-| `CLAUDE.md` | 11778 | `1aa54e003a0361c3` |
+| `CLAUDE.md` | 12134 | `ff9d654179f1d934` |
 | `docs/standing-rules-account.md` | 28763 | `6d8d0f071ade3657` |
 | `hooks/cloud-first-router.mjs` | 7416 | `7b674e6f4f2a7109` |
 | `hooks/compact-summary-log.mjs` | 10717 | `d3ce4f14a589b646` |
@@ -57,7 +57,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/archive-flatten.mjs` | 8401 | `43e5aa9dfc342d4f` |
 | `scripts/build-settings-kit.mjs` | 7443 | `2f6f8a774660031c` |
 | `scripts/check-old-openai-key.ps1` | 2069 | `195872fe1b2492b0` |
-| `scripts/claude-boost.ps1` | 7921 | `75a5ab42a91d1c16` |
+| `scripts/claude-boost.ps1` | 11247 | `50680ad96570fce1` |
 | `scripts/claude-config-review.mjs` | 88236 | `831edcc916749e9d` |
 | `scripts/claude-hygiene.mjs` | 13788 | `cfc044922652ab37` |
 | `scripts/claude-idle-shell-reaper.ps1` | 6404 | `bbc79ef6e03bc360` |
@@ -82,7 +82,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/import-account-sessions.mjs` | 18732 | `35af339a45b20e95` |
 | `scripts/install-ram-cleaner-elevated.ps1` | 3769 | `e59bf00883fc47fd` |
 | `scripts/main-build-retries-weekly.mjs` | 17561 | `1d563617fae43d91` |
-| `scripts/mem-watchdog.ps1` | 171817 | `4af8249f7b3ef74e` |
+| `scripts/mem-watchdog.ps1` | 172971 | `e9eb518d5cdb1fa3` |
 | `scripts/memory-fold-run.mjs` | 7031 | `66984146a7f0247f` |
 | `scripts/mesh-failover/mesh-dns-reconciler.mjs` | 10966 | `aa80b2720aa450d4` |
 | `scripts/office-spare-dev-server-run.ps1` | 6221 | `55c32f491fc153db` |

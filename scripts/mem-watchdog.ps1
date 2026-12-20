@@ -1298,7 +1298,7 @@ if ($env:PHX_DEPRIO_LIVETEST) {
 #   - CLAUDE FAMILY (every claude.exe, and the shells it spawned): memory priority held at NORMAL (5),
 #     and Windows power throttling switched OFF (HighQoS), so an unfocused Claude window is never put
 #     into Efficiency mode. Rule 0 no longer trims them either, except under the crash floor.
-#   - BACKGROUND APPS ($ClaudeFirstDemote - browsers, ChatGPT, sync clients, helpers): memory priority
+#   - BACKGROUND APPS ($ClaudeFirstDemote - browsers, sync clients, helpers; ChatGPT left it 2026-12-21): memory priority
 #     LOW (2). Windows trims and repurposes LOW pages FIRST, so under pressure Edge loses its pages
 #     before Claude loses one. The app in the FOREGROUND is restored to normal while you use it, and
 #     demoted again when you leave it - so the tab you are reading does not stutter.
@@ -1315,10 +1315,21 @@ if ($env:PHX_CLAUDE_FIRST -eq '0') { $ClaudeFirstEnabled = $false }
 $ClaudeFirstEverySec = 15
 $ClaudeFamilyScanSec = 60     # the parent-chain scan is a CIM query - once a minute, not every poll
 $ClaudeFirstDemote = @(
-  'msedge','msedgewebview2','chrome','firefox','brave','ChatGPT*','Notion*','slack','*Teams*',
+  'msedgewebview2','chrome','firefox','brave','Notion*','slack','*Teams*',
   'WhatsApp*','Telegram','Discord','Zoom','Spotify','OneDrive*','GoogleDriveFS','IDMan','FileJuggler*',
   'Everything','ShareX','SnippingTool','WidgetBoard','SystemSettings','Dell.*'
 )
+# OWNER PRIORITY APPS (owner, 2026-12-21: "i neeed the claude code desktop app and chat gpt to be alsways fast and
+# always priority"). Treated exactly like the Claude family in rule 10: memory priority NORMAL and power throttling
+# OFF, foreground or not. ChatGPT was on $ClaudeFirstDemote (set LOW) until that date - never put it back there.
+# Edge joined 2026-12-21 00:30 ("priotrize also edge so claude code desktop app and chat gpt and edge fast and
+# priotrized"). Only 'msedge' - msedgewebview2 is OTHER apps' web engine (Outlook, widgets) and stays demoted.
+$OwnerPriorityApps = @('ChatGPT*','msedge')
+function Test-OwnerPriorityApp {
+  param([string]$Name)
+  foreach ($pat in $OwnerPriorityApps) { if ($Name -like $pat) { return $true } }
+  return $false
+}
 $ClaudeShellNames = @('powershell.exe','pwsh.exe','bash.exe','sh.exe','conhost.exe','cmd.exe','OpenConsole.exe')
 $script:claudeFamily     = $null
 $script:claudeFamilyAt   = [datetime]::MinValue
@@ -1398,7 +1409,7 @@ function Invoke-ClaudeFirst {
   foreach ($p in $Procs) {
     if ($p.Id -le 4 -or $p.Id -eq $PID) { continue }
     $live[$p.Id] = $true
-    $isClaude = $fam.ContainsKey($p.Id)
+    $isClaude = $fam.ContainsKey($p.Id) -or (Test-OwnerPriorityApp -Name $p.ProcessName)   # ChatGPT too, 2026-12-21
     if (-not $isClaude -and -not (Test-ClaudeFirstDemotable -Name $p.ProcessName)) { continue }
     try {
       $h = $p.Handle
@@ -1434,13 +1445,13 @@ if ($env:PHX_CLAUDE_FIRST_LIVETEST) {
   $procsNow = @(Get-Process -ErrorAction SilentlyContinue)
   $before = @{}
   foreach ($p in $procsNow) {
-    if ($fam.ContainsKey($p.Id) -or (Test-ClaudeFirstDemotable -Name $p.ProcessName)) {
+    if ($fam.ContainsKey($p.Id) -or (Test-OwnerPriorityApp -Name $p.ProcessName) -or (Test-ClaudeFirstDemotable -Name $p.ProcessName)) {
       try { $before[$p.Id] = [PhxPrio]::Get($p.Handle) } catch { $before[$p.Id] = -1 }
     }
   }
   $r = Invoke-ClaudeFirst -Procs $procsNow
   Write-Output ("LIVETEST rule10 pass: raised {0} Claude, demoted {1} background, restored {2} (foreground app: '{3}')" -f $r[0], $r[1], $r[2], $script:cfForegroundName)
-  foreach ($g in ($procsNow | Where-Object { $before.ContainsKey($_.Id) } | Group-Object { if ($fam.ContainsKey($_.Id)) { 'CLAUDE ' + $_.ProcessName } else { 'app    ' + $_.ProcessName } })) {
+  foreach ($g in ($procsNow | Where-Object { $before.ContainsKey($_.Id) } | Group-Object { if ($fam.ContainsKey($_.Id)) { 'CLAUDE ' + $_.ProcessName } elseif (Test-OwnerPriorityApp -Name $_.ProcessName) { 'FIRST  ' + $_.ProcessName } else { 'app    ' + $_.ProcessName } })) {
     $b = @($g.Group | ForEach-Object { $before[$_.Id] }) | Group-Object | ForEach-Object { "{0}:{1}" -f $_.Name, $_.Count }
     $a = @($g.Group | ForEach-Object { try { [PhxPrio]::Get($_.Handle) } catch { -1 } }) | Group-Object | ForEach-Object { "{0}:{1}" -f $_.Name, $_.Count }
     Write-Output ("  {0,-34} x{1,-3} priority:count before [{2}]  after [{3}]" -f $g.Name, $g.Count, ($b -join ' '), ($a -join ' '))
@@ -1454,7 +1465,7 @@ if ($env:PHX_CLAUDE_FIRST_LIVETEST) {
 }
 
 # ---- rules 11 + 12: CLOSE an app nobody is using (owner, 2026-09-13) ----------------------------------
-# Rule 11 - ChatGPT desktop, after 30 minutes unused. The owner chose "Close after 30 min unused" (00:10 Cairo),
+# Rule 11 - OFF SINCE 2026-12-21 (LimitMin 0): ChatGPT became a priority app beside Claude. History: ChatGPT desktop, after 30 minutes unused. The owner chose "Close after 30 min unused" (00:10 Cairo),
 #   knowing chats live in the OpenAI account, a typed-but-unsent message does not survive, and reopening takes ~2s.
 #   Measured then: 1.2 GB private, 1,012 MB of it in ONE renderer, window open behind others, already LOW (rule 10).
 # Rule 12 - new Outlook, after 30 minutes unused AND ONLY WHILE free RAM is under 2,600 MB. The owner chose "Close
@@ -1484,7 +1495,7 @@ if ($env:PHX_CLAUDE_FIRST_LIVETEST) {
 #               unused past the limit with RAM low, prints what it would do, and exits. It closes nothing.
 $IdleQuitGraceSec = 30
 $IdleApps = @(
-  @{ Rule = 11; Label = 'ChatGPT'; Like = 'ChatGPT*'; Wql = "Name LIKE 'ChatGPT%'"; Children = $false; LimitMin = 30; BusyCpuSec = 3.0;  BelowMB = 0 }
+  @{ Rule = 11; Label = 'ChatGPT'; Like = 'ChatGPT*'; Wql = "Name LIKE 'ChatGPT%'"; Children = $false; LimitMin = 0;  BusyCpuSec = 3.0;  BelowMB = 0 }   # 0 = OFF since 2026-12-21: ChatGPT is a priority app now, never closed for being unused
   @{ Rule = 12; Label = 'Outlook'; Like = 'olk';      Wql = "Name = 'olk.exe'";     Children = $true;  LimitMin = 30; BusyCpuSec = 15.0; BelowMB = 2600 }
 )
 if ($env:PHX_CHATGPT_IDLE_CLOSE_MIN) { try { $IdleApps[0].LimitMin = [int]$env:PHX_CHATGPT_IDLE_CLOSE_MIN } catch {} }
