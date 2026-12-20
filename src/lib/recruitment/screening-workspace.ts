@@ -631,6 +631,7 @@ export async function loadScreeningWorkspace(
       // used to read 0 for them, because the group was empty rather than containing themselves —
       // harmless while every render guarded on `> 1`, and a trap for the first one that does not.
       duplicateCount: 1 + others.length,
+      followedUp: candidate.followedUpCv === true,
       interviewToday: interviewToday.has(candidate.id),
       redFlagged: redFlags.length > 0,
       sentToManagerAt: sentAt,
