@@ -1349,6 +1349,17 @@ async function workspaceOwed(
   }
 }
 
+/**
+ * The same owed list for a District Manager's portal home (./home-owed.ts draws it): every report and reason
+ * he still owes, with his drafts, oldest first. Empty for anyone else, and for a read that failed (logged by
+ * `workspaceOwed`): a landing card never fails the page, and the weekly plan's own gate still refuses the send.
+ */
+export async function getDistrictManagerOwedCoaching(access: AccessContext): Promise<OwedCoachingDayView[]> {
+  if (access.role !== "District Manager" || !canOpenRepDevelopment(access)) return [];
+  const directory = await getEmployeeDirectoryRows({ includeInactive: true });
+  return workspaceOwed(access, findPerson(directory, access.hrId), directory, currentCairoDateOnlyIso());
+}
+
 /** A year's three forms for every rep, keyed by rep, and each rep's last visit in an earlier year. */
 type YearForms = {
   reportsByRep: Map<string, ListReportRow[]>;
