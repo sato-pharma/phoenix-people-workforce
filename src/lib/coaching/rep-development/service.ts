@@ -1360,6 +1360,47 @@ export async function getDistrictManagerOwedCoaching(access: AccessContext): Pro
   return workspaceOwed(access, findPerson(directory, access.hrId), directory, currentCairoDateOnlyIso());
 }
 
+/**
+ * The Field Coaching Reports shared with this Medical Rep that wait for his acknowledgement, for his portal
+ * home (./home-owed.ts draws it; owner, 20 Dec 2026: "Add the rep card"): shared, not yet acknowledged, and
+ * not a planned day that did not take place — exactly the reports `saveCoaching`'s "rep-comment" lets him
+ * acknowledge. Oldest first. Empty for anyone else, while the reps' door is closed, and for a read that
+ * failed (logged): a landing card never fails the page.
+ */
+export async function getRepCoachingAwaitingAcknowledgement(
+  access: AccessContext,
+): Promise<Array<{ reportId: string; visitDate: string; coachName: string }>> {
+  if (access.role !== "Medical Rep" || !canOpenRepDevelopment(access)) return [];
+  const repHrId = hrIdForStorage(access.hrId);
+  if (!repHrId) return [];
+  try {
+    const { data, error } = await getSupabaseAdmin()
+      .from("rep_field_coaching_reports")
+      .select("id,coach_hr_id,visit_date")
+      .eq("rep_hr_id", repHrId)
+      .not("shared_at", "is", null)
+      .is("rep_acknowledged_at", null)
+      .is("not_held_reason", null)
+      .order("visit_date", { ascending: true })
+      .limit(50);
+    if (error) throw error;
+    const rows = (data ?? []) as Array<Pick<ReportDbRow, "id" | "coach_hr_id" | "visit_date">>;
+    if (rows.length === 0) return [];
+    const directory = await getEmployeeDirectoryRows({ includeInactive: true });
+    return rows.map((row) => ({
+      coachName: personName(findPerson(directory, row.coach_hr_id)) ?? "Former employee",
+      reportId: row.id,
+      visitDate: row.visit_date,
+    }));
+  } catch (error) {
+    logError("The Field Coaching Reports awaiting a rep could not be read for the rep's home", {
+      error,
+      labels: { event: "rep_development_rep_awaiting_unreadable" },
+    });
+    return [];
+  }
+}
+
 /** One District Manager under a Regional Manager and what he still owes (./home-owed.ts draws it). */
 export type RegionOwedManager = {
   managerHrId: string;
