@@ -3352,6 +3352,7 @@ import { spareSkipRefusal, spareSkips } from "./spare-skip.ts";
 import { runSpareSkipTests } from "./spare-skip.test.ts";
 import { runPathEnvTests } from "./path-env.test.ts";
 import { runLoginBridgeRepairLogsOnlyWhenItFailsTests } from "./login-bridge-repair-logs-only-when-it-fails.test.ts";
+import { runApiErrorAbandonedRequestTests } from "./api-error-abandoned-request.test.ts";
 import { runWeakPasswordBridgeTests } from "./weak-password-bridge.test.ts";
 import { runLoginSuccessAuditBeforeReplyTests } from "./login-success-audit-before-reply.test.ts";
 import { runFunctionBodiesNeedAWhereClauseTests } from "./function-bodies-need-a-where-clause.test.ts";
@@ -13607,6 +13608,10 @@ await runTest(
 await runTest(
   "the login route CLASSIFIES a failed Supabase sign-in with { report: false } and reports only where recovery fails, so a login the bridge repair then rescues leaves no 'Failed to create Supabase auth session' row — seven such rows on 23 Oct, every login successful",
   runLoginBridgeRepairLogsOnlyWhenItFailsTests,
+);
+await runTest(
+  "a phone that hung up while still sending (Node's ECONNRESET 'aborted' in request.json()) is a quiet INFO line, never an api_error_redacted error row, while an upstream reset or a database failure still writes its error line",
+  runApiErrorAbandonedRequestTests,
 );
 await runTest(
   "a password GoTrue refuses as weak no longer breaks the Supabase bridge for ever: the Supabase user gets an unguessable random secret instead, the login and the self-service change mint the session from a single-use server token that sends nothing, every other failure still surfaces, and a failed sync on a password change reaches the audit row instead of an empty catch",
