@@ -120,7 +120,8 @@ export function buildAiCallSpan(
   const latencyMs = Math.max(0, Math.round(record.latencyMs));
   const startMs = endMs - latencyMs;
   const name = `${record.component}.${record.purpose}`;
-  const level = record.status === "success" ? "DEFAULT" : record.status === "failed_over" ? "WARNING" : "ERROR";
+  // A leg the next account covered, or one its caller reads again in parts, is a warning — never an AI failure.
+  const level = record.status === "success" ? "DEFAULT" : record.status === "failed_over" || record.status === "read_again" ? "WARNING" : "ERROR";
   const attributes: OtlpAttribute[] = [
     text("langfuse.observation.type", "generation"),
     text("langfuse.trace.name", name),
@@ -142,7 +143,9 @@ export function buildAiCallSpan(
     ? undefined
     : record.status === "failed_over"
       ? `failed over to ${record.failedOverTo ?? "the next account"}: ${record.errorCode ?? "no error code"}`
-      : record.errorCode ?? "no error code";
+      : record.status === "read_again"
+        ? `ran out of room, read again in parts by its caller: ${record.errorCode ?? "no error code"}`
+        : record.errorCode ?? "no error code";
   if (statusMessage) attributes.push(text("langfuse.observation.status_message", statusMessage));
 
   return {
