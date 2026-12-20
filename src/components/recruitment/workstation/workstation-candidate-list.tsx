@@ -297,6 +297,7 @@ function CandidateBlock({
   // came to nothing", so the row has to know before it draws.
   const hasMeta =
     rating !== null ||
+    row.followedUp ||
     Boolean(decided) ||
     status !== "new" ||
     row.seen ||
@@ -416,6 +417,13 @@ function CandidateBlock({
               already sorts by, and well ahead of the reading badges. An unstarred CV draws nothing;
               see StarMark for why three empty outlines on six hundred rows is not a feature. */}
           <StarMark rating={rating} />
+          {/* FOLLOWED UP — right after the star, because it is the queue's next key: the reason this
+              row sits above CVs that look stronger (owner, 20 Dec 2026: "mark the follow-ups"). */}
+          {row.followedUp ? (
+            <Pill tone="info" title="Sent the same CV again, themselves, a day or more after the first time. Applicants who follow up are put first in the queue, under starred CVs.">
+              Followed up
+            </Pill>
+          ) : null}
           {/* A decision made in this session shows immediately and is marked as this session's, so a
               reader can tell "I just did that" from "somebody did that last week". A stored status
               only prints when it is NOT the default: "New" on a new-CV queue is forty identical

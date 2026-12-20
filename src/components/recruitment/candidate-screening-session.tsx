@@ -1031,7 +1031,17 @@ export function CandidateScreeningSession({
         ) : null}
         {/* The same CV, byte for byte, arrived more than once (owner, 20 Dec 2026: "Show the
             re-sends"). Sky, not amber: a re-send is keenness to read, never a warning to act on. */}
-        {timesSent > 1 ? (
+        {/* FOLLOWED UP (owner, 20 Dec 2026: "mark the follow-ups on the screening card") — the same CV
+            sent again a day or more later, which is why this person came up first. One chip, not two:
+            a follow-up is a re-send, so it carries the count when the profile has loaded. */}
+        {current.followedUpCv ? (
+          <span
+            className="shrink-0 bg-sky-500/15 px-1.5 py-0.5 text-phx-2xs font-black uppercase tracking-wide text-sky-300"
+            title="Sent the same CV again, themselves, a day or more after the first time. Applicants who follow up are put first in the queue, under starred CVs."
+          >
+            Followed up{timesSent > 1 ? ` · sent ${timesSent} times` : ""}
+          </span>
+        ) : timesSent > 1 ? (
           <span
             className="shrink-0 bg-sky-500/15 px-1.5 py-0.5 text-phx-2xs font-black uppercase tracking-wide text-sky-300"
             title={`This person sent this same CV file ${timesSent} times. Every copy is kept on the record; the cabinet holds one.`}

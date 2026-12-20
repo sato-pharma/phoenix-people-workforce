@@ -196,7 +196,7 @@ export function runRecruitmentCandidateRatingTests() {
     -3,
     "and a star leads by being NEGATIVE, because this key sorts lowest-first",
   );
-  assert.equal(unratedKey.length, 5, "five keys: star, band, pharma, experience, arrival");
+  assert.equal(unratedKey.length, 6, "six keys: star, follow-up, band, pharma, experience, arrival");
 
   // A tie returns 0, so the queue's existing order survives it — see byRatingDescending's note.
   assert.equal(byRatingDescending(2, 2), 0, "two equal stars keep the order the queue already decided");

@@ -49,6 +49,8 @@ export function describeForOrder(candidate: Candidate): ScreeningOrderInput {
     // merged three different applicants into one record, and this must not walk that back.
     duplicateKey: normalizePhone(candidate.phone ?? candidate.whatsapp),
     family: candidateScreeningRoleFamily(facts, candidateRowAppliedFor(candidate).text),
+    // Sent the same CV again a day or more later — the second key, under the star.
+    followedUp: candidate.followedUpCv,
     hasPharmaExperience: facts.pharmaRep?.value ?? null,
     // A file the extractor already judged not to be a CV is a settled answer, not an open question,
     // so it goes to the back rather than sitting among the ones only a person can read.
