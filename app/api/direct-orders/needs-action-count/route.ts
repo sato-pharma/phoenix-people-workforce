@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { resolveAccessContext } from "@/lib/auth/server";
+import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { countDirectOrderAwaitingFast, getDirectOrderUnbookedBadge } from "@/lib/direct-orders/service";
 import { countDirectOrderPendingValidations } from "@/lib/direct-orders/pharmacy-validation";
 import { countDirectOrderReceiptWork, countDirectOrderWithoutReceiptToDecide } from "@/lib/direct-orders/receipt-books";
@@ -58,6 +58,12 @@ export async function GET(request: Request) {
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
+    // A refusal is the caller's standing, not a failed read — most often a tab whose sign-in ended
+    // (20 Dec 2026, 10:03 Cairo: one signed-out tab logged three "count failed" errors at once). It
+    // answers a plain 0, as the batched badge read does, and is never logged.
+    if (isForbiddenError(error)) {
+      return NextResponse.json({ count: 0, overdue: false }, { headers: { "Cache-Control": "no-store" } });
+    }
     // Same shape and reasoning as both siblings: `count` stays 0 so every badge consumer keeps
     // working, `unavailable` lets a caller tell "nothing waiting" from "we could not find out".
     logError("Direct order needs-action count failed", {

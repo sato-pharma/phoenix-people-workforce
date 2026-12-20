@@ -2412,6 +2412,7 @@ import { runPhoenixCrmPharmacyCallTests } from "./phoenix-crm-pharmacy-calls.tes
 import { runPhoenixCrmPharmacyVisitLoggedTests } from "./phoenix-crm-pharmacy-visit-logged.test.ts";
 import { runPhoenixCrmRefusedReadingsTests } from "./phoenix-crm-refused-readings.test.ts";
 import { runPhoenixCrmSignedOutAnswers401Tests } from "./phoenix-crm-signed-out-answers-401.test.ts";
+import { runBadgeRoutesRefusalIsQuietTests } from "./badge-routes-refusal-is-quiet.test.ts";
 import { runPhoenixCrmClientHangupTests } from "./phoenix-crm-client-hangup.test.ts";
 import { runPhoenixCrmRefusedReadingsBoardTests } from "./phoenix-crm-refused-readings-board.test.ts";
 import { runPhoenixCrmValidationProgressTests } from "./phoenix-crm-validation-progress.test.ts";
@@ -8770,6 +8771,10 @@ await runTest(
 await runTest(
   "a Phoenix CRM save from someone whose sign-in ENDED answers 401 signed_out, never 403 (24 Oct 2026, 02:35:58 Cairo: a district manager's session reached its absolute expiry mid-plan, his next half-day save 24 seconds later was refused 403 as if he were not allowed, and he signed in again 6 seconds after. Pinned: assertPermission marks the GUEST refusal SignedOutRefusal, right after canAccess and before the module lock, keeping its Forbidden: prefix so every other route answers as before; an ordinary refusal carries no mark; phoenixCrmFailure answers the mark 401 signed_out BEFORE the 403 mapping; and the CRM client still turns a 401 into its signed-out sentence)",
   runPhoenixCrmSignedOutAnswers401Tests,
+);
+await runTest(
+  "a Direct Orders badge route answers a refusal with a plain 0 and never logs it (20 Dec 2026, 10:03 Cairo: one signed-out tab polled needs-action-count, unbooked-count and pending-count at once and each logged its guest refusal as a server failure, raising a New error message). Pinned: a guest call to each of the three answers 200 with count 0 and no unavailable flag; each catch asks isForbiddenError before logError, and a real failure still logs and answers unavailable: true)",
+  runBadgeRoutesRefusalIsQuietTests,
 );
 await runTest(
   "a phone hanging up mid-way through a Phoenix CRM save is not an error (27 Nov 2026: 23 of 25 'Phoenix CRM request failed' rows in a week were Node's own 'aborted' ECONNRESET from abortIncoming, two of them a rep's plan saves whose neighbours landed). Pinned: only that exact code AND message is matched, never an upstream socket hang up, a read ECONNRESET, an AbortError, PostgREST's timeout or 'Connection closed.'; phoenixCrmFailure answers it 499 before toApiError and the error log)",

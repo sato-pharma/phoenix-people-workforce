@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { resolveAccessContext } from "@/lib/auth/server";
+import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { getDirectOrderUnbookedBadge } from "@/lib/direct-orders/service";
 import { logError } from "@/lib/observability/log";
 
@@ -29,6 +29,11 @@ export async function GET(request: Request) {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
+    // A refusal (most often a tab whose sign-in ended) is the caller's standing, not a failed read:
+    // a plain 0, as the batched badge read answers it, and never logged.
+    if (isForbiddenError(error)) {
+      return NextResponse.json({ count: 0, overdue: false }, { headers: { "Cache-Control": "no-store" } });
+    }
     // Same shape and same reasoning as the pending-count sibling: `count` stays 0 so every badge
     // consumer keeps working, `unavailable` lets a caller tell "nothing waiting" from "we could not
     // find out", and the log makes the difference visible instead of silently reading as an empty
