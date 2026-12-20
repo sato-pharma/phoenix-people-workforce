@@ -7,6 +7,7 @@ import {
   resolveMarketingReportShareLink,
 } from "@/lib/marketing-requests/report-share-links";
 import { systemDeployment } from "@/config/system-settings";
+import { noteShareFeedServed, quietFirstShareFeedTimeout, SHARE_FEED_TIMEOUT_MESSAGE } from "@/lib/share-links/feed-timeout";
 import { assertShareLinkRate, shareLinkRateRefusal } from "@/lib/share-links/token-hash";
 
 export const runtime = "nodejs";
@@ -60,6 +61,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
       token,
     });
 
+    noteShareFeedServed("marketing_requests", token);
+
     return new NextResponse(csv, {
       headers: {
         "Cache-Control": "no-store, max-age=0",
@@ -70,6 +73,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
       status: 200,
     });
   } catch (error) {
+    // One read the database did not answer in time is a quiet line: the sheet reads again on its next tick.
+    // A second in a row is filed as before (`src/lib/share-links/feed-timeout.ts`).
+    if (quietFirstShareFeedTimeout("marketing_requests", token, error)) {
+      return new NextResponse(SHARE_FEED_TIMEOUT_MESSAGE, {
+        headers: { "Cache-Control": "no-store, max-age=0", "Content-Type": "text/plain; charset=utf-8", "Retry-After": "60", "X-Robots-Tag": "noindex, nofollow" },
+        status: 503,
+      });
+    }
     const apiError = toApiError(error, "This link is not available.");
     const status = isForbiddenError(error) ? 403 : apiError.status;
     // Deliberately terse: a probing caller learns whether a token is live, never anything about
