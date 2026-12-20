@@ -3,9 +3,11 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import {
+  FIELD_COACHING_BOARD_PORTAL_HREF,
   HOME_OWED_VISIBLE_ROWS,
   REP_DEVELOPMENT_PORTAL_PATH,
   homeOwedCoachingCard,
+  homeRegionOwedCard,
 } from "../src/lib/coaching/rep-development/home-owed.ts";
 import type { OwedCoachingDayView } from "../src/lib/coaching/rep-development/service.ts";
 import { stripComments } from "./support/comment-strip.ts";
@@ -102,4 +104,75 @@ export function runRepDevelopmentHomeOwedTests() {
     /access\.role !== "District Manager" \|\| !canOpenRepDevelopment\(access\)\) return \[\];[\s\S]*workspaceOwed\(/,
     "the home reads Rep Development's own owed list, for a District Manager who may open Rep Development, and nobody else",
   );
+}
+
+/**
+ * A Regional Manager's home: which of his District Managers owe (owner, 20 Dec 2026: "show Regional Managers
+ * which District Managers owe coaching reports"). What this pins:
+ *
+ *   1. nobody owing is no card;
+ *   2. one row per District Manager who owes, the most owed first, reports and reasons counted apart, since
+ *      his oldest day; the headline says how many of the region's District Managers owe;
+ *   3. the card opens the Field coaching board;
+ *   4. the Regional Manager's home streams it, and his District Managers are the board's own, for him only.
+ */
+export function runRepDevelopmentHomeRegionOwedTests() {
+  assert.equal(homeRegionOwedCard({ districtManagerCount: 6, owing: [] }), null, "nobody owing, no card");
+  assert.equal(
+    homeRegionOwedCard({ districtManagerCount: 6, owing: [{ days: [], managerHrId: "B-1", managerName: "Nobody Owes" }] }),
+    null,
+    "a District Manager with an empty list is not owing",
+  );
+
+  const card = homeRegionOwedCard({
+    districtManagerCount: 6,
+    owing: [
+      { days: [{ date: "2027-01-05", kind: "report" }], managerHrId: "B-2", managerName: "Ola One" },
+      {
+        days: [
+          { date: "2027-01-04", kind: "report" },
+          { date: "2027-01-02", kind: "reason" },
+          { date: "2027-01-06", kind: "report" },
+          { date: "2027-01-07", kind: "offPlanReason" },
+        ],
+        managerHrId: "B-3",
+        managerName: "Dina Four",
+      },
+    ],
+  });
+  assert.ok(card);
+  assert.equal(card.headline, "2 of 6 District Managers owe Field Coaching Reports.");
+  assert.equal(card.boardHref, FIELD_COACHING_BOARD_PORTAL_HREF);
+  assert.equal(FIELD_COACHING_BOARD_PORTAL_HREF, `${REP_DEVELOPMENT_PORTAL_PATH}#board`, "the board is Rep Development's #board tab");
+  assert.deepEqual(
+    card.rows.map((row) => [row.managerName, row.detail, row.since]),
+    [
+      ["Dina Four", "2 reports · 2 reasons", "since Sat 2 Jan"],
+      ["Ola One", "1 report", "since Tue 5 Jan"],
+    ],
+    "the most owed first; reports and reasons counted apart, never added; since the oldest day",
+  );
+
+  const one = homeRegionOwedCard({ districtManagerCount: 1, owing: [{ days: [{ date: "2027-01-02", kind: "reason" }], managerHrId: "B-4", managerName: "Sami" }] });
+  assert.equal(one?.headline, "1 of 1 District Manager owes Field Coaching Reports.");
+  assert.equal(one?.rows[0]?.detail, "1 reason");
+
+  const read = (relative: string) => stripComments(readFileSync(path.join(process.cwd(), relative), "utf8"));
+  assert.match(
+    read("src/components/employee-portal/dashboards/rm-command-center.tsx"),
+    /<Suspense fallback=\{null\}>\s*<RegionCoachingOwedCard access=\{access\} \/>\s*<\/Suspense>/,
+    "the Regional Manager's home streams the card under its own Suspense and never waits for it",
+  );
+  const cardSource = read("src/components/employee-portal/dashboards/region-coaching-owed-card.tsx");
+  assert.match(cardSource, /homeRegionOwedCard\(await timedCard\("region_coaching_owed", getRegionOwedCoachingByManager\(access\)\)\)/);
+  assert.match(cardSource, /if \(!card\) return null;/, "nobody owing, no card");
+  const service = read("src/lib/coaching/rep-development/service.ts");
+  const body = service.slice(service.indexOf("export async function getRegionOwedCoachingByManager"), service.indexOf("/** A year's three forms"));
+  assert.match(body, /access\.role !== "Regional Manager" \|\| !canOpenFieldCoachingBoard\(access\)\) return none;/, "for a Regional Manager only");
+  assert.match(
+    body,
+    /isRepDevelopmentRep\(rep\) \|\| !canReadRepAsManager\(access, rep, chainIndex\)\) continue;[\s\S]*isRepDevelopmentFiller\(manager\)/,
+    "his District Managers are the board's: the District Manager of each active rep he may read",
+  );
+  assert.match(body, /loadOwedFieldCoachingDaysByManager\(\{[\s\S]*to: currentCairoDateOnlyIso\(\)/, "the same owed list as the District Manager's own home, up to today");
 }
