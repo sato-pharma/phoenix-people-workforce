@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: f0cca0cb-636c-4408-96db-5174d89726da
-  modified: 2026-12-20T09:53:20.645Z
+  modified: 2026-12-20T09:58:48.405Z
 ---
 
 On 20 Dec 2026 the owner pasted Fatma Gharib's pharmacy form (CNS, Helwan-Maadi, seat SEAT-CNS-REP-GZ5, bricks زهراء المعادى and المعادى). The method was the same as [[hand-pins-for-ibrahim-rageb-kafr-battikh-2026-12-20]]. The seat-offers script was run with `anyDistributor: true`, because CNS is offered every distributor's sheet shops. Undo: `fatma-rollback.sql` in session f0cca0cb's scratchpad.
@@ -13,5 +13,9 @@ On 20 Dec 2026 the owner pasted Fatma Gharib's pharmacy form (CNS, Helwan-Maadi,
 - **Pinned:** صيدلية علام = سامى حسن علام. Google: 10071 ش كارفور المعراج, ChIJmXdW7So5WBQRUkRc3BwRCdE (29.972669, 31.315106). The sheets say building 10071, المجاورة العاشرة, المعراج, and the app's own Ramco search had already answered this exact place. Codes pinned: IS 429496, PS 1533551 (was `another_name`) and Ramco 1250271.
   - Left out: IS 1533551. It carries the same digits as the PS code, which looks like a PS number filed on the Ibn Sina sheet (one code per book per place).
   - It is now offered to her one doctor whose clinic is 17 m away. That doctor was her only one with no offer, so the seat went from 94 to 95 of 95.
-- **Not pinned:** صيدلية حميد. It is on Google at X8F7+6Q9, ChIJPVTAVQA5WBQRcX4_IVyjgz4 (29.97303, 31.31448), about 70 m from علام, but no distributor sheet has a حميد anywhere in her bricks. It needs its code from her.
+- **Not pinned:** صيدلية حميد. It is on Google at X8F7+6Q9, ChIJPVTAVQA5WBQRcX4_IVyjgz4 (29.97303, 31.31448), about 70 m from علام, but no distributor sheet has a حميد anywhere in her bricks. It needs its code from her. The owner then asked for a search of the sheets by its address. Every shop the sheets place in المجاورة العاشرة, المعراج turned out to be a different pharmacy on Google:
+  - ساره نبيل محمد (PS 1569995, IS 454895, building 10097) is "صيدلية د سارة نبيل" at Grand Plaza, 250 m away.
+  - فاطمة (IS 452780, building 10044) is "صيدلية د/فاطمة فرع المعراج", 118 m away.
+  - محمد عبد الهادي جبر (building 10021) is Gabr Pharmacies 5, 85 m away.
+  Google gives حميد no building number, and its listing is new (edited about 7 weeks before 20 Dec), so it is probably not on the sheets yet.
 - **Already linked:** أنيس ورمزي, PS 1526833 (94 St 9, Maadi, already `located`). She linked it to 16 doctors under the name "الحلفاوي", with IS 333906, which is on no sheet. The rep's typed code is evidence, so it was left as it is.

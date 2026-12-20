@@ -39,3 +39,35 @@ calls the same guard.
   each line into React nodes, with an address becoming a link over its own characters, through
   `docLinksAllowed` (the same gate). A masked line is shown masked and never linked.
 - 5 of the 7 `.doc` files on candidate records (read 20 Dec 2026) print an email address.
+
+## A finger-sized tap area on a phone, in all three formats
+
+- Fitted to a 375px phone, a CV shows at about 40%, so a printed address measured 6px tall in a
+  PDF and 8px in a Word page, and a tap had to land within 3px of its middle. Under
+  `@media (pointer: coarse)` every live link gets an invisible `::before` strip at least 32 screen
+  pixels tall (`32px / var(--cv-zoom)`, the zoom the viewer hands the stylesheet), centred on the
+  words and never wider than them, so side-by-side addresses stay apart. A desktop mouse gets the
+  link's own box only.
+- PDF links: `.cv-link-layer` (PR 1371). Word links: `.cv-word-view` (the .docx container, named by
+  us, never by docx-preview) and `.cv-text-page` (the .doc page). `a[href]` leaves a gated link,
+  whose href was removed, as plain words. Measured on a test page at phone width: a tap lands from
+  16px above to 15px below the link's middle, against 4px above to 1px below before.
+- Pinned by `tests/cv-linkedin-and-selectable-text.test.ts`, sections 7 and 10.
+
+## A scanned CV (a photograph, or a PDF with no real text)
+
+- A photograph has no text on the page, so there is nothing to link where it is printed. The CV
+  was read when it arrived (OCR or the vision model), and `ats_candidate_cv_extractions` keeps
+  that reading per file as `{ value, confidence }`. The viewer asks the file route for
+  `?format=scan-links`; `readScanCvLinks` (`cv-scan-links-db.ts`) takes the newest reading of that
+  file, and `scanCvLinksFromFields` (`cv-scan-links.ts`) links the email and LinkedIn only when
+  the confidence is not "low" and the value is an address from end to end, through
+  `findCvTextLinks`. A phone number is never linked.
+- The strip "Read from this scanned CV" sits above the picture, outside the zoom, with a 32px tap
+  height, on the same gate as every other CV link. A photograph always asks; a PDF asks only when
+  its text layers held fewer than `MIN_PDF_TEXT_LAYER_CHARS` (200) letters and digits, the intake's
+  own line for a scan.
+- Only the recruitment file route (`files/[id]/download`) knows the file id; every other CV route
+  answers `scan-links` with an empty list from `file-response.ts`, never the file itself.
+- Read 20 Dec 2026 on production: 9 of the 18 photographed CVs give an email link; none carried a
+  LinkedIn reading.

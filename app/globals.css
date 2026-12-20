@@ -2067,6 +2067,29 @@ html:has(.admin-shell):not(:has(.employee-portal-shell)) {
   background-color: color-mix(in oklab, var(--phx-accent) 18%, transparent);
 }
 
+/* THE SAME FINGER-SIZED TAP AREA FOR A WORD CV (owner, 20 Dec 2026). A .docx
+   (`.cv-word-view`) and a Word 97-2003 .doc (`.cv-text-page`) are real text on
+   an 816px page fitted to the phone, so a linked address measured 8px tall and a
+   tap landed only within 3px of its middle. Every link that still has an address
+   — the Word file's own hyperlinks and the printed addresses alike; a gated one
+   has lost its href and is plain words — gets the strip the PDF links have: at
+   least 32 screen pixels tall, centred, never wider than its words. */
+@media (pointer: coarse) {
+  :is(.cv-word-view, .cv-text-page) a[href] {
+    position: relative;
+  }
+
+  :is(.cv-word-view, .cv-text-page) a[href]::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: max(100%, calc(32px / var(--cv-zoom, 1)));
+    transform: translateY(-50%);
+  }
+}
+
 /* A line break's selection box is the full line height at the page edge. */
 .cv-text-layer br::selection {
   background: transparent;

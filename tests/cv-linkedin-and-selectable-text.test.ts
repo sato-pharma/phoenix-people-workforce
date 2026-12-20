@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { findCvTextLinks, safeCvLinkHref } from "../src/lib/recruitment/cv-link-href.ts";
+import { scanCvLinksFromFields } from "../src/lib/recruitment/cv-scan-links.ts";
 import { findLinkedInUrl, linkedInProfileHref } from "../src/lib/recruitment/linkedin-profile.ts";
 import { findLinkedInUrl as findLinkedInUrlForTheReader } from "../src/lib/recruitment/rule-extraction/patterns.ts";
 import { stripComments } from "./support/comment-strip.ts";
@@ -162,9 +163,11 @@ export function runCvLinkedInAndSelectableTextTests() {
   );
   // `docTextUrl` joined the list on 2026-09-27 with the legacy-.doc read — it is the same file URL
   // in the doc-text mode, so it changes together with bytesUrl and adds no extra redraw.
+  // `scanLinksUrl` and `scanLinksAllowed` joined on 2026-12-20 for the same reason: the first is the
+  // same file URL again, the second is read from the two switches already in the list.
   assert.match(
     viewer,
-    /\}, \[kind, bytesUrl, docTextUrl, fileName, mimeType, redactPhones, allowDownload\]\);/,
+    /\}, \[kind, bytesUrl, docTextUrl, scanLinksUrl, scanLinksAllowed, fileName, mimeType, redactPhones, allowDownload\]\);/,
     "a change to either switch redraws the page, with or without its layer",
   );
 
@@ -305,6 +308,76 @@ export function runCvLinkedInAndSelectableTextTests() {
   assert.match(docLinker, /findCvTextLinks\(text\)/, "it finds addresses with the same finder, which guards every one");
   assert.match(docLinker, /rel="noopener noreferrer nofollow" target="_blank"/, "a printed .doc address opens in a new tab");
   assert.match(docLinker, /className="cv-word-link"/, "and keeps the CV's own ink");
+
+  // ── 10 · A Word CV's links get the same finger-sized tap area (owner, 20 Dec 2026) ──────────
+  //
+  // An 816px Word page fitted to a phone measured a linked address 8px tall, a tap landing only
+  // within 3px of its middle. Both Word views get the PDF's strip; `a[href]` leaves a gated link
+  // (its href removed) as plain words, and the container is named by us, never by docx-preview.
+  assert.match(viewer, /<div className="cv-word-view" ref=\{docxContainerRef\} \/>/, "the .docx view is named for the stylesheet");
+  assert.match(viewer, /className=\{`cv-text-page /, "the .doc view keeps the name the stylesheet reaches it by");
+  const wordCoarse = css.match(
+    /@media \(pointer: coarse\) \{\s*:is\(\.cv-word-view, \.cv-text-page\) a\[href\] \{\s*position: relative;\s*\}\s*:is\(\.cv-word-view, \.cv-text-page\) a\[href\]::before \{([^}]*)\}/,
+  );
+  assert.ok(wordCoarse, "every live link in a .docx or .doc CV gets a tap area, and only under a coarse pointer");
+  assert.match(wordCoarse[1], /content: "";/, "the strip is drawn");
+  assert.match(wordCoarse[1], /position: absolute;/, "over the link, not in the text's flow");
+  assert.match(wordCoarse[1], /height: max\(100%, calc\(32px \/ var\(--cv-zoom, 1\)\)\);/, "at least 32 screen pixels tall at any zoom");
+  assert.match(wordCoarse[1], /left: 0;\s*right: 0;/, "never wider than the link");
+  assert.match(wordCoarse[1], /top: 50%;[\s\S]*transform: translateY\(-50%\);/, "centred on the printed words");
+
+  // ── 11 · A scanned CV's addresses, from the reading stored when it arrived (20 Dec 2026) ──────
+  //
+  // A photograph has no text on the page to link, but the CV was read on arrival and each field
+  // is stored as { value, confidence }. Only a confident reading that IS an address end to end
+  // becomes a link, through the same guard as a printed one.
+  assert.deepEqual(
+    scanCvLinksFromFields({
+      email: { confidence: "high", value: "hanaa.farouk@example.com" },
+      linkedinUrl: { confidence: "medium", value: "linkedin.com/in/hanaa-farouk" },
+      phone: { confidence: "high", value: "01000000000" },
+    }),
+    [
+      { href: "mailto:hanaa.farouk@example.com", kind: "email", label: "hanaa.farouk@example.com" },
+      { href: "https://linkedin.com/in/hanaa-farouk", kind: "linkedin", label: "linkedin.com/in/hanaa-farouk" },
+    ],
+    "a confident email and LinkedIn become links; a phone number never does",
+  );
+  assert.deepEqual(scanCvLinksFromFields({ email: { confidence: "low", value: "hanaa@example.com" } }), [], "a reading the reader was unsure of is never linked");
+  assert.deepEqual(scanCvLinksFromFields({ email: { confidence: "high", value: "hanaa at example dot com" } }), [], "a half-read email is never linked");
+  assert.deepEqual(scanCvLinksFromFields({ email: { confidence: "high", value: "mail me: hanaa@example.com" } }), [], "only a value that is an address from end to end");
+  assert.deepEqual(scanCvLinksFromFields({ linkedinUrl: { confidence: "high", value: "https://evil.example/in/x" } }), [], "a LinkedIn field opens LinkedIn or nothing");
+  assert.deepEqual(scanCvLinksFromFields({ linkedinUrl: { confidence: "high", value: "javascript:alert(1)" } }), [], "no script address");
+  assert.deepEqual(scanCvLinksFromFields(null), [], "a CV never read gives no links");
+
+  const scanRoute = read("app/api/recruitment/files/[id]/download/route.ts");
+  assert.ok(
+    scanRoute.indexOf("assertCandidateFileVisible(access, id)") < scanRoute.indexOf('=== "scan-links"'),
+    "the file route answers a scan's addresses only after its access check and fence",
+  );
+  assert.match(scanRoute, /links: await readScanCvLinks\(id\)/, "from the stored reading of that very file");
+  const fileResponse = read("src/lib/recruitment/file-response.ts");
+  assert.match(
+    fileResponse,
+    /if \(params\.get\("format"\) === "scan-links"\) \{\s*return NextResponse\.json\(\s*\{ links: \[\], success: true \}/,
+    "every other CV route answers no links, never the whole file",
+  );
+  const scanGate = viewer.match(/const scanLinksAllowed = ([^;]+);/);
+  assert.ok(scanGate, "the viewer decides once whether a scan's addresses may open");
+  assert.equal(scanGate[1].trim(), "allowDownload && !redactPhones", "on the same gate as every other CV link");
+  assert.match(viewer, /setImageUrl\(objectUrl\);\s*if \(scanLinksAllowed\) void loadScanLinks\(\);/, "a photographed CV asks for its addresses");
+  assert.match(
+    viewer,
+    /if \(selectable && scanLinksAllowed && readableText < MIN_PDF_TEXT_LAYER_CHARS\) void loadScanLinks\(\);/,
+    "a PDF asks only when its pages carry less text than the intake's own scan line",
+  );
+  assert.match(viewer, /readableText \+= countReadableCharacters\(textLayer\.textContent \?\? ""\);/, "counted from the text layers actually laid");
+  assert.match(viewer, /safeCvLinkHref\(\(link as CvScanLink\)\.href\) === \(link as CvScanLink\)\.href/, "each address is checked again in the browser");
+  const scanStrip = viewer.slice(viewer.indexOf("const scanLinkStrip ="), viewer.indexOf("const documentBody ="));
+  assert.match(scanStrip, /rel="noopener noreferrer nofollow"\s*target="_blank"/, "a scan's address opens in a new tab");
+  assert.match(scanStrip, /Read from this scanned CV/, "and says where it came from");
+  assert.match(scanStrip, /min-h-8/, "with a 32px tap height");
+  assert.equal((viewer.match(/\{scanLinkStrip\}/g) ?? []).length, 2, "shown above the CV, outside the zoom, in both layouts");
 
   // pdf.js's measuring canvas. TextLayer appends an opaque (`alpha: false`) canvas to <body>, one
   // per language. Unhidden, preflight stacks them as 300x150 black blocks under the app shell on
