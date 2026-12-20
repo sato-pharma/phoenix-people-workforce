@@ -173,6 +173,13 @@ function Place({ row }: { row: PlaceEvidence }) {
             ) : (
               <p className="text-xs text-slate-500">The signboard has not been read yet.</p>
             )}
+            {row.signboard && row.signboard.readFromMeters !== undefined ? (
+              <p className="text-xs text-slate-500">
+                {row.signboard.readFromMeters === null
+                  ? "Read on another photo of the same board; this photo was not read."
+                  : `Read on another photo of the same board, ${row.signboard.readFromMeters} m away; this photo was not read.`}
+              </p>
+            ) : null}
             {row.signboard?.signText ? (
               <p className="break-words text-xs text-slate-700" dir="auto">
                 {row.signboard.signText}

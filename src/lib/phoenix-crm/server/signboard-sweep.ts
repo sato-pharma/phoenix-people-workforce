@@ -28,7 +28,7 @@
 import { hasAiApiKey } from "@/lib/ai/openai-client";
 import { chunk, IN_ID_CHUNK, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { filePlaceSignboardFlag } from "@/lib/phoenix-crm/server/location-integrity";
-import { readStoredPlaceSignboard, recordPlaceSignboard } from "@/lib/phoenix-crm/server/signboard-check";
+import { boardReadForStoredPlace, readStoredPlaceSignboard, recordPlaceSignboard } from "@/lib/phoenix-crm/server/signboard-check";
 import {
   approveHeldSignboardBySystem,
   loadHeldSignboardPlaceIds,
@@ -288,6 +288,10 @@ export async function readPlaceSignboardNow(placeId: string): Promise<PhoenixCrm
 async function readOne(place: SweepPlace): Promise<PhoenixCrmSignboardCheck> {
   if (!signboardApplies(place.listType)) return signboardUnjudged("name_unusable");
   if (!signboardNameIsUsable(place.customerName)) return signboardUnjudged("name_unusable");
+  // One board, read once (owner, 20 Dec 2026): another photo of the same board that names him confirms
+  // him, and his own photo is never sent to the reader. Anything short of a match reads his photo.
+  const borrowed = await boardReadForStoredPlace(place.placeId, { customerName: place.customerName, listType: place.listType });
+  if (borrowed) return borrowed;
   const input = { customerName: place.customerName, listType: place.listType, photoBrick: place.photoBrick, photoPath: place.photoPath };
   const first = await readStoredPlaceSignboard(input, { startInParts: place.startInParts });
   if (first.verdict !== "unjudged" || first.reason !== "call_failed") return first;
