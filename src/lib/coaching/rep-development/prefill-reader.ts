@@ -15,6 +15,7 @@ import {
 import { addDaysIso } from "@/lib/crm/dates";
 import { hrIdLookupKeys } from "@/lib/hr-id";
 import { loadManagerPlanHalfDays } from "@/lib/phoenix-crm/server/manager-plan-readers";
+import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 /** How far ahead the next planned day with the rep is looked for: six plan weeks. */
@@ -48,7 +49,7 @@ export async function readFieldCoachingPrefill(input: {
   today: string;
 }): Promise<FieldCoachingPrefill> {
   const windowFrom = addDaysIso(input.today, -DOUBLE_VISIT_DAYS_BACK);
-  const [visitRead, planHalves, windowRead, reportRead] = await Promise.all([
+  const [visitRead, planHalves, windowRows, reportRead] = await Promise.all([
     getSupabaseAdmin()
       .from("phoenix_crm_visits")
       .select("id,list_type,manager_hr_id,senior_hr_id,product_manager_hr_id,companions:phoenix_crm_visit_companions(hr_id),customer:phoenix_crm_customers(speciality)")
@@ -69,19 +70,21 @@ export async function readFieldCoachingPrefill(input: {
       sentOnly: false,
       to: addDaysIso(input.visitDate, NEXT_VISIT_LOOKAHEAD_DAYS),
     }),
-    // THE DAYS HE WAS ON THE REP'S VISITS, the same visits as above over the window (owner, 20 Dec 2026).
-    // About a month of one rep's visits is a few hundred rows, well under the 1,000 a read returns.
-    getSupabaseAdmin()
-      .from("phoenix_crm_visits")
-      .select("visit_date,manager_hr_id,senior_hr_id,product_manager_hr_id,companions:phoenix_crm_visit_companions(hr_id)")
-      .in("rep_hr_id", hrIdLookupKeys(input.repHrId))
-      .gte("visit_date", windowFrom)
-      .lte("visit_date", input.today)
-      .eq("is_test", false)
-      .is("archived_at", null)
-      .is("imported_from_ireports360_at", null)
-      .order("visit_date", { ascending: false })
-      .limit(1000),
+    // THE DAYS HE WAS ON THE REP'S VISITS, the same visits as above over the window (owner, 20 Dec 2026),
+    // paged so a busy month is never cut short.
+    fetchAllRows<DatedVisitRow>(
+      () =>
+        getSupabaseAdmin()
+          .from("phoenix_crm_visits")
+          .select("id,visit_date,manager_hr_id,senior_hr_id,product_manager_hr_id,companions:phoenix_crm_visit_companions(hr_id)")
+          .in("rep_hr_id", hrIdLookupKeys(input.repHrId))
+          .gte("visit_date", windowFrom)
+          .lte("visit_date", input.today)
+          .eq("is_test", false)
+          .is("archived_at", null)
+          .is("imported_from_ireports360_at", null),
+      "id",
+    ),
     // The days he already holds a report for, the same test as the owed list: a "not held" one is not a report.
     getSupabaseAdmin()
       .from("rep_field_coaching_reports")
@@ -93,9 +96,8 @@ export async function readFieldCoachingPrefill(input: {
       .limit(200),
   ]);
   if (visitRead.error) throw visitRead.error;
-  if (windowRead.error) throw windowRead.error;
   if (reportRead.error) throw reportRead.error;
-  const datedVisits: DatedPrefillVisit[] = ((windowRead.data ?? []) as unknown as DatedVisitRow[]).map((row) => ({
+  const datedVisits: DatedPrefillVisit[] = windowRows.map((row) => ({
     date: row.visit_date,
     partnerHrIds: partnersOf(row),
   }));
