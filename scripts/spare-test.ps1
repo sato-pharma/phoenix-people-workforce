@@ -23,17 +23,37 @@
   & ~/.claude/scripts/spare-test.ps1 -Path 'F:\Phoenix Workforce\phoenix-workforce\_wt-foo'
 #>
 param([Parameter(Position = 0)][string]$Command, [string]$Path = (Get-Location).Path, [string]$Rev, [int]$MinFreeMb = 2048)
-# IN THE OFFICE (owner, 2026-12-06: the office PC that runs the fingerprint sync, "used as a spare in the office"): when
-# the home spare does not answer and the office spare does, the run goes there (office-spare-test.ps1, Windows) with the
-# same arguments. A custom command must then work in PowerShell; spare-test-one.ps1's bash shape is translated there.
+# WHICH MACHINE (owner, 20 Dec 2026: "make the office PC the default for Phoenix tests from 9 to 5 pm in working days
+# after 5 the home spare is the default"). Cairo working hours, Sunday to Thursday 09:00-16:59 (Phoenix's working week,
+# .claude/rules/devices.md): the OFFICE PC first (office-spare-test.ps1, Windows), the home spare if it does not answer.
+# Any other time: the HOME spare first, the office PC if it does not answer (the rule since 2026-12-06).
+# A custom command written in bash (&&, ||, VAR=value, export, $(...)) stays on the home spare first even in office
+# hours: the office PC runs PowerShell, and only spare-test-one.ps1's own bash shape is translated there.
 if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'office-spare-user.txt')) {
-  & "$PSScriptRoot\spare-address.ps1" *> $null
-  if ($LASTEXITCODE -ne 0) {
+  $cairo = [TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTime]::UtcNow, 'Egypt Standard Time')
+  $officeHours = ("$($cairo.DayOfWeek)" -notin 'Friday', 'Saturday') -and $cairo.Hour -ge 9 -and $cairo.Hour -lt 17
+  $bashOnly = $Command -and $Command -notmatch '^echo \S+ \| base64 -d > \S+ && PHX_ONE=' -and
+    $Command -match '&&|\|\||^\s*[A-Z_][A-Z0-9_]*=\S|(^|;\s*)export\s|\$\('
+  $bound = $PSBoundParameters   # captured here: inside the block below @PSBoundParameters would be the block's own (empty)
+  $toOffice = {
+    & "$PSScriptRoot\office-spare-test.ps1" @bound
+    exit $LASTEXITCODE
+  }
+  if ($officeHours -and -not $bashOnly) {
     & "$PSScriptRoot\spare-address.ps1" -HostAlias phoenix-office-spare -AddressFile office-spare-address.txt -UserFile office-spare-user.txt *> $null
     if ($LASTEXITCODE -eq 0) {
-      Write-Output 'spare laptop: the home spare is out of reach - running on the OFFICE spare'
-      & "$PSScriptRoot\office-spare-test.ps1" @PSBoundParameters
-      exit $LASTEXITCODE
+      Write-Output ("spare laptop: Cairo working hours ({0:ddd HH:mm}) - running on the OFFICE spare" -f $cairo)
+      & $toOffice
+    }
+    Write-Output 'spare laptop: the office spare is out of reach - running on the HOME spare'
+  } else {
+    & "$PSScriptRoot\spare-address.ps1" *> $null
+    if ($LASTEXITCODE -ne 0) {
+      & "$PSScriptRoot\spare-address.ps1" -HostAlias phoenix-office-spare -AddressFile office-spare-address.txt -UserFile office-spare-user.txt *> $null
+      if ($LASTEXITCODE -eq 0) {
+        Write-Output 'spare laptop: the home spare is out of reach - running on the OFFICE spare'
+        & $toOffice
+      }
     }
   }
 }

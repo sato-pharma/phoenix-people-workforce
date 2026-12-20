@@ -29,5 +29,8 @@ $b64 = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($prefix + $Co
 $key = Join-Path $env:USERPROFILE '.ssh\phoenix_spare_ed25519'
 $addr = if ($Address) { $Address } else { "$(& "$PSScriptRoot\spare-address.ps1" -HostAlias phoenix-office-spare -AddressFile office-spare-address.txt -UserFile office-spare-user.txt | Select-Object -Last 1)".Trim() }
 # Keep-alives so a silent session can never hang the caller (28 Nov 2026: one hung check held the home tunnel loop 6 h).
-& "$env:SystemRoot\System32\OpenSSH\ssh.exe" -o BatchMode=yes -o ConnectTimeout=$ConnectTimeout -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -o LogLevel=ERROR -o HostKeyAlias=phoenix-office-spare -o StrictHostKeyChecking=yes -i $key "$user@$addr" "powershell -NoProfile -NonInteractive -OutputFormat Text -ExecutionPolicy Bypass -EncodedCommand $b64"
+# The office PC's SSH login shell is PowerShell 5.1, which ends with 1 for ANY failing program unless it passes the code
+# on itself: "; exit `$LASTEXITCODE" relays the command's real code (20 Dec 2026: exit 3 came back as 1, so refusals 4,
+# 5 and 6 of the test runners read as a plain red).
+& "$env:SystemRoot\System32\OpenSSH\ssh.exe" -o BatchMode=yes -o ConnectTimeout=$ConnectTimeout -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -o LogLevel=ERROR -o HostKeyAlias=phoenix-office-spare -o StrictHostKeyChecking=yes -i $key "$user@$addr" "powershell -NoProfile -NonInteractive -OutputFormat Text -ExecutionPolicy Bypass -EncodedCommand $b64; exit `$LASTEXITCODE"
 exit $LASTEXITCODE

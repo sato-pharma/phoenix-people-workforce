@@ -49,7 +49,11 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/account-check.mjs` | 2970 | `6428253464dd500b` |
 | `scripts/account-parity-snapshot.mjs` | 10364 | `d72b3bd91eab7840` |
 | `scripts/account-session-import.ps1` | 2556 | `0256cfd0a91784da` |
+| `scripts/aegis-home-setup-tonight.ps1` | 3175 | `e9447c180abc699a` |
+| `scripts/aegis-home-test.ps1` | 11893 | `1321706daad6d882` |
 | `scripts/aegis-live.sh` | 1050 | `6e90672a03b69e67` |
+| `scripts/aegis-office-test.ps1` | 14613 | `d8869fd53b07de90` |
+| `scripts/aegis-test.ps1` | 2717 | `7ccaf85e7780744c` |
 | `scripts/archive-flatten.mjs` | 8401 | `43e5aa9dfc342d4f` |
 | `scripts/build-settings-kit.mjs` | 7443 | `2f6f8a774660031c` |
 | `scripts/check-old-openai-key.ps1` | 2069 | `195872fe1b2492b0` |
@@ -89,7 +93,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/office-spare-setup.ps1` | 15975 | `7204754d00cf2eaf` |
 | `scripts/office-spare-test.ps1` | 12288 | `c1654df9c16d6bfe` |
 | `scripts/office-spare-usb-writer.ps1` | 4460 | `f6e6a8bfa8792f46` |
-| `scripts/office-spare.ps1` | 3025 | `198d721366b56c9a` |
+| `scripts/office-spare.ps1` | 3339 | `2b7e40583ebf767b` |
 | `scripts/phoenix-dev-speed.ps1` | 6500 | `65f4b74bb9051427` |
 | `scripts/phoenix-heavy-work-tuneup.ps1` | 9609 | `85e6646d2c665b38` |
 | `scripts/phoenix-primary-follow.mjs` | 4559 | `044d733d7dfff041` |
@@ -173,7 +177,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-status.ps1` | 4829 | `42ac74eb7778bb9e` |
 | `scripts/spare-telegram.ps1` | 2762 | `6f08e84e95cf8f22` |
 | `scripts/spare-test-one.ps1` | 5526 | `ca5f2ffe5c9bcd54` |
-| `scripts/spare-test.ps1` | 11389 | `63b5d9447dbc217e` |
+| `scripts/spare-test.ps1` | 12734 | `ea21edc4a667279e` |
 | `scripts/spare-transcribe.ps1` | 3852 | `b850ce1a4b527454` |
 | `scripts/spare-tunnel.ps1` | 12184 | `011e7e3f54f88fd9` |
 | `scripts/spare-wifi-join.sh` | 4630 | `23e6b69f39ec8975` |
