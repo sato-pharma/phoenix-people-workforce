@@ -108,6 +108,8 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `weekly-sales` — Weekly sales and stock | `src/lib/sales/weekly/**` and 3 more |
 | `direct-orders` — Direct orders | `src/lib/direct-orders/**` and 5 more |
 | `direct-orders-venue-proof` — Direct orders — the venue validated from what Phoenix already holds | `src/lib/direct-orders/{venue-record-validation,pharmacy-validation,venue-validation-photos,field-evidence-gap}*` and 4 more |
+| `direct-orders-search` — Direct orders — the customer search | `src/lib/direct-orders/service.ts` and 4 more |
+| `direct-orders-look` — Direct orders — the look of its screens | `src/components/direct-orders/**` and 2 more |
 | `satoslim-orders` — Satoslim online orders | `src/lib/satoslim-orders/**` and 4 more |
 | `direct-order-receipts` — Direct orders — the delivery-receipt books | `src/lib/direct-orders/{receipt-books,receipt-rules}.ts` and 5 more |
 | `incentives` — Incentives and targets payout | `src/lib/incentives/**` and 2 more |
