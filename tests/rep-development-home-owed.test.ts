@@ -10,6 +10,7 @@ import {
   fieldCoachingStartNotice,
   homeOwedCoachingCard,
   homeRegionOwedCard,
+  homeRepAwaitingCoachingCard,
 } from "../src/lib/coaching/rep-development/home-owed.ts";
 import type { OwedCoachingDayView } from "../src/lib/coaching/rep-development/service.ts";
 import { stripComments } from "./support/comment-strip.ts";
@@ -201,4 +202,69 @@ export function runRepDevelopmentHomeRegionOwedTests() {
     "his District Managers are the board's: the District Manager of each active rep he may read",
   );
   assert.match(body, /loadOwedFieldCoachingDaysByManager\(\{[\s\S]*to: currentCairoDateOnlyIso\(\)/, "the same owed list as the District Manager's own home, up to today");
+}
+
+/**
+ * A Medical Rep's home: the Field Coaching Reports shared with him that wait for his acknowledgement
+ * (owner, 20 Dec 2026: "Add the rep card"). What this pins:
+ *
+ *   1. nothing waiting is no card;
+ *   2. the oldest five, each opening that report on his own record's Field Coaching Report tab, with who
+ *      wrote it and the day, and the rest counted;
+ *   3. the rep's home streams it under its own Suspense;
+ *   4. the read is the rep's own shared, unacknowledged reports, never a day that did not take place, for a
+ *      Medical Rep whose door to Rep Development is open, and nobody else.
+ */
+export function runRepDevelopmentHomeRepAwaitingTests() {
+  assert.equal(homeRepAwaitingCoachingCard({ repHrId: "CN-0013", reports: [] }), null, "nothing waiting, no card on the rep's home");
+
+  const one = homeRepAwaitingCoachingCard({
+    repHrId: "CN-0013",
+    reports: [{ coachName: "Salma Labib", reportId: "r-1", visitDate: "2026-12-19" }],
+  });
+  assert.ok(one, "one shared report waiting is a card");
+  assert.equal(one.headline, "1 report waits for you to read and acknowledge.");
+  assert.deepEqual(one.rows, [
+    { coachName: "Salma Labib", dayLabel: "Sat 19 Dec", href: `${REP_DEVELOPMENT_PORTAL_PATH}/CN-0013?report=r-1`, key: "r-1" },
+  ]);
+  assert.equal(one.listHref, `${REP_DEVELOPMENT_PORTAL_PATH}/CN-0013`, "the list opens his own record, on the Field Coaching Report tab");
+  assert.equal(one.moreCount, 0);
+
+  const seven = homeRepAwaitingCoachingCard({
+    repHrId: "CN-0013",
+    reports: Array.from({ length: 7 }, (_, index) => ({
+      coachName: `Coach ${7 - index}`,
+      reportId: `r-${7 - index}`,
+      visitDate: `2026-12-${String(20 - index).padStart(2, "0")}`,
+    })),
+  });
+  assert.ok(seven);
+  assert.equal(seven.headline, "7 reports wait for you to read and acknowledge.");
+  assert.deepEqual(
+    seven.rows.map((row) => row.dayLabel),
+    ["Mon 14 Dec", "Tue 15 Dec", "Wed 16 Dec", "Thu 17 Dec", "Fri 18 Dec"],
+    "the oldest five first, whatever order the read gave them in",
+  );
+  assert.equal(seven.moreCount, 2, "the two past the fifth are counted, never dropped silently");
+
+  const read = (relative: string) => stripComments(readFileSync(path.join(process.cwd(), relative), "utf8"));
+  assert.match(
+    read("src/components/employee-portal/portal-command-center.tsx"),
+    /<Suspense fallback=\{null\}>\s*<RepCoachingAwaitingCard access=\{access\} \/>\s*<\/Suspense>/,
+    "the rep's home streams the card under its own Suspense and never waits for it",
+  );
+  const cardSource = read("src/components/employee-portal/dashboards/rep-coaching-awaiting-card.tsx");
+  assert.match(cardSource, /reports: await timedCard\("rep_coaching_awaiting", getRepCoachingAwaitingAcknowledgement\(access\)\)/);
+  assert.match(cardSource, /if \(!card\) return null;/, "nothing waiting, no card");
+  const service = read("src/lib/coaching/rep-development/service.ts");
+  const body = service.slice(
+    service.indexOf("export async function getRepCoachingAwaitingAcknowledgement"),
+    service.indexOf("export async function getRegionOwedCoachingByManager"),
+  );
+  assert.match(body, /access\.role !== "Medical Rep" \|\| !canOpenRepDevelopment\(access\)\) return \[\];/, "for a Medical Rep whose door is open, and nobody else");
+  assert.match(
+    body,
+    /\.eq\("rep_hr_id", repHrId\)\s*\.not\("shared_at", "is", null\)\s*\.is\("rep_acknowledged_at", null\)\s*\.is\("not_held_reason", null\)/,
+    "his own shared reports he has not acknowledged, never a planned day that did not take place",
+  );
 }
