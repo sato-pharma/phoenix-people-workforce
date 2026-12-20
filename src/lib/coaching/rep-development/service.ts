@@ -1360,6 +1360,57 @@ export async function getDistrictManagerOwedCoaching(access: AccessContext): Pro
   return workspaceOwed(access, findPerson(directory, access.hrId), directory, currentCairoDateOnlyIso());
 }
 
+/** One District Manager under a Regional Manager and what he still owes (./home-owed.ts draws it). */
+export type RegionOwedManager = {
+  managerHrId: string;
+  managerName: string;
+  /** His owed entries, oldest first: the same list his own home and Rep Development show him. */
+  days: OwedRepDay[];
+};
+
+/**
+ * THE DISTRICT MANAGERS WHO OWE, ON A REGIONAL MANAGER'S PORTAL HOME (owner, 20 Dec 2026: "show Regional
+ * Managers which District Managers owe coaching reports"). His District Managers are the Field coaching
+ * board's: each active rep he may read in Rep Development, and that rep's own District Manager. What each
+ * owes is the list that District Manager's own home shows him, up to today. Returns how many District
+ * Managers are in his region, and only those who owe something. Empty for anyone else, and for a read that
+ * failed (logged): a landing card never fails the page.
+ */
+export async function getRegionOwedCoachingByManager(
+  access: AccessContext,
+): Promise<{ districtManagerCount: number; owing: RegionOwedManager[] }> {
+  const none = { districtManagerCount: 0, owing: [] as RegionOwedManager[] };
+  if (access.role !== "Regional Manager" || !canOpenFieldCoachingBoard(access)) return none;
+  try {
+    const directory = await getEmployeeDirectoryRows({ includeInactive: true });
+    const chainIndex = buildRepDevelopmentChainIndex(directory);
+    const managers = new Map<string, EmployeeDirectoryRow>();
+    for (const rep of directory) {
+      if (!isActive(rep) || !isRepDevelopmentRep(rep) || !canReadRepAsManager(access, rep, chainIndex)) continue;
+      const manager = findPerson(directory, rep.managerHrId);
+      if (manager && isActive(manager) && isRepDevelopmentFiller(manager)) managers.set(keyOf(manager.hrId), manager);
+    }
+    if (managers.size === 0) return none;
+    const owedByManager = await loadOwedFieldCoachingDaysByManager({
+      directory,
+      managerHrIds: [...managers.values()].map((manager) => manager.hrId),
+      to: currentCairoDateOnlyIso(),
+    });
+    const owing: RegionOwedManager[] = [];
+    for (const manager of managers.values()) {
+      const days = owedByManager.get(canonicalHrIdKey(manager.hrId) ?? "") ?? [];
+      if (days.length > 0) owing.push({ days, managerHrId: manager.hrId, managerName: personName(manager) ?? manager.hrId });
+    }
+    return { districtManagerCount: managers.size, owing };
+  } catch (error) {
+    logError("The owed Field Coaching Reports could not be read for a Regional Manager's home", {
+      error,
+      labels: { event: "rep_development_owed_unreadable" },
+    });
+    return none;
+  }
+}
+
 /** A year's three forms for every rep, keyed by rep, and each rep's last visit in an earlier year. */
 type YearForms = {
   reportsByRep: Map<string, ListReportRow[]>;

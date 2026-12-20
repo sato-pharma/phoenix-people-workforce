@@ -45,6 +45,7 @@ import { Suspense } from "react";
 
 import { CrmFirstVisitBoard } from "@/components/employee-portal/dashboards/crm-first-visit-board";
 import { ManagerCvFoldersRow } from "@/components/employee-portal/landing-later";
+import { RegionCoachingOwedCard } from "@/components/employee-portal/dashboards/region-coaching-owed-card";
 import { EarlyBirdOfTheFortnightCard } from "@/components/early-birds/early-bird-of-the-fortnight-card";
 import { StreamedDoubleVisitFocus } from "@/components/employee-portal/dashboards/double-visit-focus-stream";
 import { LineSalesPacingSection, MmSectionSkeleton } from "@/components/employee-portal/dashboards/mm-intel-sections";
@@ -300,6 +301,12 @@ export function RmCommandCenter({ snapshot, access }: { snapshot: PortalHomeSnap
       <Suspense fallback={null}>
         <AwaitCard value={snapshot.cvFolders}>{(summary) => <ManagerCvFoldersRow summary={summary} />}</AwaitCard>
       </Suspense>
+
+      {access ? (
+        <Suspense fallback={null}>
+          <RegionCoachingOwedCard access={access} />
+        </Suspense>
+      ) : null}
 
       <Suspense fallback={<MmSectionSkeleton title="Region Performance" />}>
         <AwaitRoleExtras extras={extras}>{({ rmRegional }) => <RegionKeycards rmRegional={rmRegional} />}</AwaitRoleExtras>
