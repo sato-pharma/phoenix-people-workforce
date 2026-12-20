@@ -418,6 +418,20 @@ those minutes cost nothing.
    not contain it and no build is in flight`, which is accurate but does not name the cause; read
    `railway deployment list` to tell the two apart.
 
+   🔴 **The drift alarm names it since 2026-12-20, and it used to name ITSELF instead.** The merge
+   of #1371 (`7e90f658dfa483106b7a4cfc90c22beb4f0214d7`, 09:22:28Z) started no `ci.yml` run and
+   no production deployment. The drift check that fired at 09:39 found the only check suite on
+   the commit was its own run, still in progress, so its Telegram alert gave the cause as "still
+   running — github-actions=in_progress". #1372 and #1370 merged inside its three-minute grace,
+   and production served them at 09:44:20Z and 09:45:53Z, both carrying #1371, with nobody doing
+   anything. The alarm now reads the release gate first: the `ci.yml` push run of the settled
+   commit and of `main` HEAD (re-read after the grace), and that run's `release-gate` job. It
+   says `NO ci.yml RUN … (mode 5). Do NOTHING: the next merge carries it.`, `still running`,
+   the red conclusion, or `RECORDED` (the gate let it through, so the build or the deploy did not
+   land). The old regime's suite reading follows, with every run of the drift check itself left
+   out by its `check_suite_id`. Pinned by `tests/deploy-drift-settled-ref.test.ts` §10, which
+   runs those shell functions, cut out of the workflow, against fixture answers.
+
 ### Reading it
 
 `/api/healthz` `revision` is the only answer to "did it ship?". A merged PR and a green check are now
