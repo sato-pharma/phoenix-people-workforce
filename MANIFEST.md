@@ -5,7 +5,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 
 | file | bytes | sha256 |
 | --- | --- | --- |
-| `CLAUDE.md` | 11660 | `3ef142c47f1f9f84` |
+| `CLAUDE.md` | 11778 | `1aa54e003a0361c3` |
 | `docs/standing-rules-account.md` | 28763 | `6d8d0f071ade3657` |
 | `hooks/cloud-first-router.mjs` | 7416 | `7b674e6f4f2a7109` |
 | `hooks/compact-summary-log.mjs` | 10717 | `d3ce4f14a589b646` |
@@ -82,7 +82,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/import-account-sessions.mjs` | 18732 | `35af339a45b20e95` |
 | `scripts/install-ram-cleaner-elevated.ps1` | 3769 | `e59bf00883fc47fd` |
 | `scripts/main-build-retries-weekly.mjs` | 17561 | `1d563617fae43d91` |
-| `scripts/mem-watchdog.ps1` | 170302 | `c15f70c06a460207` |
+| `scripts/mem-watchdog.ps1` | 171817 | `4af8249f7b3ef74e` |
 | `scripts/memory-fold-run.mjs` | 7031 | `66984146a7f0247f` |
 | `scripts/mesh-failover/mesh-dns-reconciler.mjs` | 10966 | `aa80b2720aa450d4` |
 | `scripts/office-spare-dev-server-run.ps1` | 6221 | `55c32f491fc153db` |
@@ -118,7 +118,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/prune-claude-json.mjs` | 4263 | `5a193870fb9b0bf3` |
 | `scripts/ram-cleaner-now.ps1` | 2922 | `cd2b657ad55c9171` |
 | `scripts/ram-cleaner-watch.ps1` | 2249 | `4d06ab3f56b17b68` |
-| `scripts/ram-cleaner.ps1` | 19238 | `6290fd64165efb71` |
+| `scripts/ram-cleaner.ps1` | 20183 | `90afb3f1bd698120` |
 | `scripts/ram-guard.ps1` | 22023 | `1a6290775e77a4bf` |
 | `scripts/ram-reclaim.ps1` | 6849 | `f1c431c19efe8d79` |
 | `scripts/refresh-whatsapp-apk.sh` | 3650 | `985d05e4b240040e` |

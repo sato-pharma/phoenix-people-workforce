@@ -319,6 +319,29 @@ $TrimWarnMB         = 3600   # RAISED 2600 -> 3600, 2026-09-25, by the owner. Th
 # PHX_TRIM_WARN_MB high (e.g. 99999) to force a pass, watch for the TRIM line, then unset it.
 # It is NOT a tuning knob for normal running - the live default is the 2600 above.
 if ($env:PHX_TRIM_WARN_MB) { try { $TrimWarnMB = [int]$env:PHX_TRIM_WARN_MB } catch {} }
+# RULE 0 TRIM OFF SINCE 2026-12-20 (owner: "Stop it too", the same evening the RAM Cleaner got -NoTrim).
+# The deep audit measured trimming as net harmful on this box: the cleaner's log for 14-20 Dec shows
+# 262,267 MB evicted for only +42,270 MB of available RAM (16%), with 2-5 GB faulting back in every
+# 5 minutes, and Telegram / Firefox / Word / Chrome left 1-7% resident so each stalled when brought to
+# the front. Trimming never lowers COMMIT, so it never protected against the commit-limit freezes;
+# the kill rules below do that and are unchanged. Every other rule (kills, job caps, priorities,
+# idle-app closes) still runs. PHX_TRIM_ON=1 re-arms rule 0 for a test only - never without his word.
+# Prove it: PHX_TRIM_GATE_SELFTEST=1 asserts the gate never fires and exits (PHX_TRIM_ON=1 makes it FAIL).
+$TrimEnabled = $false
+if ($env:PHX_TRIM_ON -eq '1') { $TrimEnabled = $true }
+function Test-TrimGate([int]$AvailMB, [bool]$BackedOff) {
+  return ($TrimEnabled -and $AvailMB -lt $TrimWarnMB -and -not $BackedOff)
+}
+if ($env:PHX_TRIM_GATE_SELFTEST -eq '1') {
+  $fail = 0
+  foreach ($a in 300, 1000, 3000, 3599) {
+    $got = Test-TrimGate $a $false
+    if ($got) { $fail++ }
+    '{0} available {1} MB -> trim={2}' -f $(if ($got) { 'FAIL' } else { 'PASS' }), $a, $got
+  }
+  'rule 0 trim is {0}: {1}' -f $(if ($TrimEnabled) { 'ON' } else { 'OFF' }), $(if ($fail) { "$fail FAILED" } else { 'never trims - all passed' })
+  exit $fail
+}
 $TrimEverySec       = 120    # do not thrash - evicted pages need time to prove they were not wanted
 $TrimMinPrivateMB   = 50     # not worth a syscall below this
 $TrimIdleCpuSec     = 0.05   # CPU-seconds across the scan interval that still counts as idle
@@ -2321,7 +2344,7 @@ while ($true) {
       $backedOff = ($null -ne $script:trimBackoffUntil) -and
                    ((Get-Date) -lt $script:trimBackoffUntil) -and
                    ($availNow -ge $LowRamMB)
-      if ($availNow -lt $TrimWarnMB -and -not $backedOff) {
+      if (Test-TrimGate $availNow $backedOff) {   # always false since 2026-12-20 (rule 0 trim OFF, see config)
         $r = Invoke-WorkingSetTrim
         $freedMB = [math]::Round($r[0])
         if ($r[1] -gt 0) {
@@ -2512,7 +2535,7 @@ while ($true) {
                   Sort-Object MB -Descending | Select-Object -First 3 |
                   ForEach-Object { "{0} x{1} {2}MB" -f $_.N, $_.C, $_.MB }) -join ', ')
               } catch { 'unavailable' }
-              Write-Log ("PRESSURE physical RAM {0}MB available (floor {1}) - no idle dev server; rule 0 has already trimmed what it safely can. Top holders: {2}" -f $availMB, $LowRamMB, $who)
+              Write-Log ("PRESSURE physical RAM {0}MB available (floor {1}) - no idle dev server; rule 0 trim is OFF (owner 2026-12-20), Windows pages out on its own. Top holders: {2}" -f $availMB, $LowRamMB, $who)
             }
           }
         }

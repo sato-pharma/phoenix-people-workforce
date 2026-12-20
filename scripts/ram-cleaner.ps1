@@ -26,13 +26,23 @@ WHAT IT NEVER DOES: close or stop a Claude session, the Claude app, a dev server
 listening on 3000-3010 is exempt from trim AND kill), the foreground window's app, explorer,
 the compositor or Defender. It never deletes a file.
 
+TRIM OFF SINCE 2026-12-20 (owner: "RAM Cleaner only", after the deep audit). The live task passes
+-NoTrim: steps 1 and 2 are skipped and only the ORPHAN SWEEP (3) runs. Measured from this log,
+14-20 Dec 2026: 220 runs that trimmed 500+ MB evicted 262,267 MB in total, yet available RAM
+rose only +42,270 MB across them (16%), and 2-5 GB faulted back in every 5 minutes. Trimming
+never lowers COMMIT, so it never guarded against the commit-limit freezes either. It left
+Telegram at 1%, Firefox 2%, Word 5% and Chrome 7% resident, so each app stalled when he
+switched to it. Do not re-enable trimming without his word.
+
 USAGE:
   powershell -NoProfile -ExecutionPolicy Bypass -File ram-cleaner.ps1           # dry run
   powershell -NoProfile -ExecutionPolicy Bypass -File ram-cleaner.ps1 -Apply    # do it
+  add -NoTrim to skip the trim steps (the live task does, since 2026-12-20)
 Log: ~\.claude\logs\ram-cleaner.log (one line per run, last 3,000 kept).
 #>
 param(
   [switch]$Apply,
+  [switch]$NoTrim,  # 2026-12-20: skip COLD/SOFT/PRESSURE trim; the orphan sweep still runs
   [int]$FloorMB        = 1800,  # under this "available", pressure mode
   [int]$MinWsMB        = 40,    # cold trim ignores working sets smaller than this
   [int]$PressureMinWsMB = 25,
@@ -207,7 +217,7 @@ function Test-Cold($p) {
 # --- pressure mode: a 2-second CPU sample for processes not yet proven cold -------------------
 $warm = @{}
 $soft = (-not $pressure) -and ($availBefore -lt $SoftFloorMB)
-if ($pressure -or $soft) {
+if (($pressure -or $soft) -and -not $NoTrim) {
   Start-Sleep -Milliseconds 2000
   $snap2 = Get-Snapshot
   foreach ($k in $snap.Keys) {
@@ -219,6 +229,7 @@ if ($pressure -or $soft) {
 # --- 1+2. trim ---------------------------------------------------------------------------------
 $trimmed = 0; $freedMB = 0.0; $denied = 0; $byName = @{}; $planned = @(); $held = 0
 $minWs = if ($pressure) { $PressureMinWsMB } else { $MinWsMB }
+if ($NoTrim) { $minWs = [double]::MaxValue }  # TRIM OFF (2026-12-20): no working set is ever large enough
 foreach ($p in ($snap.Values | Sort-Object WsMB -Descending)) {
   if ($p.Id -le 4 -or $exempt.Contains($p.Id)) { continue }
   if ($claudeSkip.Contains($p.Id)) { continue }
@@ -309,7 +320,7 @@ $quips = @(
 )
 $quip = $quips[([int][math]::Floor($now.Minute / 5) + $now.Hour) % $quips.Count]
 $top = ($byName.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 4 | ForEach-Object { '{0} {1:N0}' -f $_.Key, $_.Value }) -join ', '
-$mode = if ($pressure) { 'PRESSURE' } elseif ($soft) { 'SOFT' } elseif (-not $cycleValid) { 'FIRST-LOOK' } else { 'normal' }
+$mode = if ($NoTrim) { 'TRIM OFF' } elseif ($pressure) { 'PRESSURE' } elseif ($soft) { 'SOFT' } elseif (-not $cycleValid) { 'FIRST-LOOK' } else { 'normal' }
 $verb = if ($Apply) { 'trimmed' } else { 'WOULD trim' }
 $reloadTxt = if ($null -ne $reloadMB) { '{0:N0} MB' -f $reloadMB } else { '-' }
 # "[time] OK ..." / "[time] FAIL ..." - the shape worktree-snapshot-watch.ps1 (the Telegram alert)
