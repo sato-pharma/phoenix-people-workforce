@@ -103,6 +103,15 @@ export const FOLLOW_UP_MIN_GAP_HOURS = 24;
  * A row with no fingerprint never matches another, so it can never make a follow-up.
  */
 export function followUpCandidateIds(rows: readonly CvSendRow[]): Set<string> {
+  return new Set(followUpLastSends(rows).keys());
+}
+
+/**
+ * The same follow-ups, each with the moment of its LATEST send of a file it sent again (ISO), so the
+ * screen can say "Followed up 4 days ago" (owner, 20 Dec 2026: "show when each follow-up last sent
+ * their CV"). One rule with followUpCandidateIds, which is only this map's keys.
+ */
+export function followUpLastSends(rows: readonly CvSendRow[]): Map<string, string> {
   const span = new Map<string, { first: number; last: number }>();
   for (const row of rows) {
     const candidateId = textOrNull(row.candidate_id);
@@ -118,11 +127,13 @@ export function followUpCandidateIds(rows: readonly CvSendRow[]): Set<string> {
     if (!held) span.set(key, { first: time, last: time });
     else span.set(key, { first: Math.min(held.first, time), last: Math.max(held.last, time) });
   }
-  const followed = new Set<string>();
+  const latest = new Map<string, number>();
   for (const [key, { first, last }] of span) {
-    if (last - first >= FOLLOW_UP_MIN_GAP_HOURS * 3_600_000) followed.add(key.split("\u0000")[0]);
+    if (last - first < FOLLOW_UP_MIN_GAP_HOURS * 3_600_000) continue;
+    const candidateId = key.split("\u0000")[0];
+    latest.set(candidateId, Math.max(latest.get(candidateId) ?? last, last));
   }
-  return followed;
+  return new Map([...latest].map(([candidateId, time]) => [candidateId, new Date(time).toISOString()]));
 }
 
 /**

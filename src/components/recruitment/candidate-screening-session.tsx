@@ -80,7 +80,7 @@ import {
   partitionCandidatesByRedFlag,
   type CandidateCvTab,
 } from "@/lib/recruitment/red-flag";
-import { timesThisCvWasSent } from "@/lib/recruitment/cv-duplicate-copies";
+import { followUpLabel, followUpTitle, timesThisCvWasSent } from "@/lib/recruitment/cv-duplicate-copies";
 import { primaryCvFile } from "@/lib/recruitment/cv-file-choice";
 import type { StoredCvExtraction } from "@/lib/recruitment/cv-extraction-fields";
 import type { CandidateProfile } from "@/lib/recruitment/candidates";
@@ -1037,9 +1037,10 @@ export function CandidateScreeningSession({
         {current.followedUpCv ? (
           <span
             className="shrink-0 bg-sky-500/15 px-1.5 py-0.5 text-phx-2xs font-black uppercase tracking-wide text-sky-300"
-            title="Sent the same CV again, themselves, a day or more after the first time. Applicants who follow up are put first in the queue, under starred CVs."
+            title={followUpTitle(current.followedUpLastSentAt)}
           >
-            Followed up{timesSent > 1 ? ` · sent ${timesSent} times` : ""}
+            {followUpLabel(current.followedUpLastSentAt)}
+            {timesSent > 1 ? ` · sent ${timesSent} times` : ""}
           </span>
         ) : timesSent > 1 ? (
           <span

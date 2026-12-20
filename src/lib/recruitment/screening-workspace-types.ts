@@ -89,6 +89,8 @@ export type WorkspaceCandidateRow = {
    * 20 Dec 2026: "mark the follow-ups on the screening card".
    */
   followedUp: boolean;
+  /** When they last sent it (ISO), for "Followed up 4 days ago". Null for everyone else. */
+  followedUpLastSentAt: string | null;
   status: CandidateStatus | null;
   /** The raw column, for the handful of production rows still carrying pre-vocabulary free text. */
   statusRaw: string;
