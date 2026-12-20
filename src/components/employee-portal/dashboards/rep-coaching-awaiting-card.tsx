@@ -17,6 +17,7 @@ import { timedCard } from "@/lib/employee-portal/home-snapshot";
  * card. The same skin as the District Manager's owed card: square, one orange icon, every line wraps.
  */
 export async function RepCoachingAwaitingCard({ access }: { access: AccessContext }) {
+  if (!access.hrId) return null;
   const card = homeRepAwaitingCoachingCard({
     repHrId: access.hrId,
     reports: await timedCard("rep_coaching_awaiting", getRepCoachingAwaitingAcknowledgement(access)),
