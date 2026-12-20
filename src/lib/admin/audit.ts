@@ -250,6 +250,8 @@ export type AuditEntityType =
   | "rep_visits_export"
   // One rep's effectiveness review (customers, KPIs, sales vs target) downloaded as Excel or PDF by the Super Admin.
   | "rep_effectiveness_export"
+  // The Field coaching board (Rep Development) downloaded as a workbook: each coach's planned rep-days, reports owed and shared, for the month, line and region on screen.
+  | "rep_development_board_export"
   // District Managers' Plans downloaded as a workbook: every district manager's week under the Regional Sales Manager.
   | "crm_district_plans_export"
   // Pulling the mobile numbers behind the organogram export. The only route in the module

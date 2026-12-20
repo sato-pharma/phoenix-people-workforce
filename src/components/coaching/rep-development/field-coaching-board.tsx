@@ -31,6 +31,14 @@ import { Figure, FigureStrip, RailNote, Score, formatFormDate } from "./rep-deve
 
 const BOARD_API = "/api/coaching/rep-development/board";
 
+/** The Excel file of the month on screen (owner, 20 Dec 2026): the board's own filters, read again on the server. */
+function exportHref(view: Pick<FieldCoachingBoardView, "month" | "line" | "region">): string {
+  const params = new URLSearchParams({ month: view.month });
+  if (view.line) params.set("line", view.line);
+  if (view.region) params.set("region", view.region);
+  return `${BOARD_API}/export?${params.toString()}`;
+}
+
 type Filters = { month: string; line: string; region: string };
 type BoardRead = { view: FieldCoachingBoardView } | { problem: string };
 
@@ -331,7 +339,12 @@ export function FieldCoachingBoard() {
             </select>
           </FormField>
         </div>
-        {loading ? <p className="mt-3 text-xs font-semibold text-slate-500">Reading the month again.</p> : null}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          {loading ? <p className="text-xs font-semibold text-slate-500">Reading the month again.</p> : <span />}
+          <a className={phxButtonGhostClassName} download href={exportHref(view)}>
+            Download Excel
+          </a>
+        </div>
         <FigureStrip className="mt-4">
           <Figure label="Planned rep-days">{view.totals.planned}</Figure>
           <Figure label="Reports shared" note={view.totals.drafts ? `${view.totals.drafts} more in draft` : undefined}>
