@@ -228,11 +228,15 @@ export function signboardOf(value: unknown): ValidatedPlaceRow["signboard"] {
   const check = value as Row;
   const verdict = check.verdict;
   if (verdict !== "match" && verdict !== "other_name" && verdict !== "no_name" && verdict !== "unjudged") return null;
+  const readFrom = check.readFrom && typeof check.readFrom === "object" ? (check.readFrom as Row) : null;
+  const readFromMeters = readFrom ? Number(readFrom.meters) : Number.NaN;
   return {
     problem: parseSignboardPhotoProblem(check.problem),
     reason: text(check.reason),
     retake: signboardRetakeWaiting(check) !== null,
     signText: text(check.signText),
     verdict,
+    // Read on another photo of the same board (owner, 20 Dec 2026): how far away that photo was taken.
+    ...(readFrom ? { readFromMeters: Number.isFinite(readFromMeters) ? Math.round(readFromMeters) : null } : {}),
   };
 }

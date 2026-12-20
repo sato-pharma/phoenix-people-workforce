@@ -34,7 +34,7 @@ import type { OrgSeat } from "@/lib/phoenix-crm/scope";
 import { callPhoenixCrm, selectByIds, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { shareAcrossLinesQuietly } from "@/lib/phoenix-crm/server/line-twins";
 import { loadPhoenixCrmOrg } from "@/lib/phoenix-crm/server/org";
-import { recordPlaceSignboard, rereadHeldPlaceSignboard } from "@/lib/phoenix-crm/server/signboard-check";
+import { boardReadForStoredPlace, recordPlaceSignboard, rereadHeldPlaceSignboard } from "@/lib/phoenix-crm/server/signboard-check";
 import {
   heldReviewNeedsFullName,
   notifyValidationReviewWaiting,
@@ -153,12 +153,16 @@ export async function settleHeldSignboard(
   context: { seat: OrgSeat | undefined },
 ): Promise<HeldSignboardSettlement> {
   try {
-    const read = await rereadHeldPlaceSignboard({
-      customerName: place.customerName,
-      listType: place.listType,
-      photoBrick: place.photoBrick,
-      photoPath: place.photoPath,
-    });
+    // One board, read once (owner, 20 Dec 2026): a doctor photographed since in front of the same board
+    // may have had it read with this one's name on it — that confirms him without another read of his.
+    const read =
+      (await boardReadForStoredPlace(place.placeId, { customerName: place.customerName, listType: place.listType })) ??
+      (await rereadHeldPlaceSignboard({
+        customerName: place.customerName,
+        listType: place.listType,
+        photoBrick: place.photoBrick,
+        photoPath: place.photoPath,
+      }));
     // No key, or a reader that never answered (out of credit, down, timing out), is no read at all:
     // nothing is spent, and the place waits for the next run.
     if (!heldSignboardReadHappened(read)) return "unread";

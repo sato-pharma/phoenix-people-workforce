@@ -123,7 +123,13 @@ import { googleMismatchMessage, mismatchIsHeld, type LocationCheckState } from "
 import { checkPlaceOnGoogle, googleCheckRecord, type GooglePlaceCheck } from "@/lib/phoenix-crm/server/google-place-check";
 import { distanceMeters, isUsableFix } from "@/lib/phoenix-crm/geo";
 import { filePlaceCaptureTrust, filePlaceSignboardFlag, judgeCapture } from "@/lib/phoenix-crm/server/location-integrity";
-import { readPlaceSignboard, readStoredPlaceSignboard, recordPlaceSignboard } from "@/lib/phoenix-crm/server/signboard-check";
+import {
+  boardReadAlreadyAtTheDoor,
+  loadBoardReadingsNear,
+  readPlaceSignboard,
+  readStoredPlaceSignboard,
+  recordPlaceSignboard,
+} from "@/lib/phoenix-crm/server/signboard-check";
 import { approveHeldSignboardBySystem, settleHeldSignboard } from "@/lib/phoenix-crm/server/signboard-holds";
 import { signWinsAfterGoogleHold } from "@/lib/phoenix-crm/server/sign-wins";
 import {
@@ -2559,12 +2565,25 @@ async function signboardCheckForSave(
 ): Promise<{ check: PhoenixCrmSignboardCheck; record: Row; holds: boolean } | null> {
   if (!subject || !signboardApplies(subject.listType) || !signboardNameIsUsable(subject.name)) return null;
   const point = placePoint(place);
+  // 🔴 ONE BOARD, READ ONCE (owner, 20 Dec 2026, "Reuse board readings"): a doctor photographed in front
+  // of a board another photo already read is confirmed from that reading, and his own photo is never
+  // sent to the reader. Only the photo's own position stands in front of a board, never the pin; asked
+  // while the place row's geography resolves, so it adds no wait.
+  const photo = point.source === "photo" ? { lat: point.lat, lon: point.lon } : null;
+  const readings =
+    !heldElsewhere && !who.isTest && photo && subject.listType === "PM"
+      ? loadBoardReadingsNear({ ...photo, takenAt: new Date() })
+      : [];
   // A failed geography read is the caller's to throw (it awaits the same row to save it); here it only
   // means no brick to lend the town word.
   const photoBrick = await photoBrickOf(placeRow);
+  const borrowed = heldElsewhere
+    ? null
+    : await boardReadAlreadyAtTheDoor({ customerName: subject.name, listType: subject.listType, photo, readings });
   const check = heldElsewhere
     ? signboardUnjudged("held_elsewhere")
-    : await readPlaceSignboard({
+    : (borrowed ??
+      (await readPlaceSignboard({
         customerName: subject.name,
         isTest: who.isTest,
         listType: subject.listType,
@@ -2572,7 +2591,7 @@ async function signboardCheckForSave(
         photoPath: place.photoPath,
         repHrId: who.repHrId,
         seatId: who.seatId,
-      });
+      })));
   // 🔴 THE SIGNBOARD SCANNER (2026-10-18): a photo with no readable name is refused HERE, before anything
   // is written, with what to fix and which try this is; the third is saved and held. Tries are counted
   // only when the reading could ask for a photo — a match or a lost call never pays a count.
