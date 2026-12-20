@@ -325,6 +325,7 @@ export function mapRecruitmentFile(row: RecruitmentFileDbRow): RecruitmentFile {
     uploadedByHrId: textOrNull(row.uploaded_by_hr_id),
     createdAt: String(row.created_at ?? ""),
     updatedAt: String(row.updated_at ?? ""),
+    contentMd5: textOrNull(row.content_md5),
   };
 }
 
