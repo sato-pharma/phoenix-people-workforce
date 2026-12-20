@@ -161,6 +161,37 @@ function layTextLinks(pageBox: HTMLElement, textLayer: HTMLElement, linkLayer: H
   }
 }
 
+// A Word CV paints real text, so an address printed in it is wrapped in a link where it stands:
+// the text node is split around each match, the words and their style stay exactly as they were.
+// An address already inside a link is left to that link.
+function linkWordText(container: HTMLElement) {
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  const nodes: Text[] = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!(node.parentElement?.closest("a"))) nodes.push(node as Text);
+  }
+  for (const node of nodes) {
+    const text = node.nodeValue ?? "";
+    const links = findCvTextLinks(text);
+    if (links.length === 0) continue;
+    const fragment = document.createDocumentFragment();
+    let cursor = 0;
+    for (const link of links) {
+      if (link.start > cursor) fragment.append(text.slice(cursor, link.start));
+      const anchor = document.createElement("a");
+      anchor.className = "cv-word-link";
+      anchor.href = link.href;
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer nofollow";
+      anchor.textContent = text.slice(link.start, link.end);
+      fragment.append(anchor);
+      cursor = link.end;
+    }
+    if (cursor < text.length) fragment.append(text.slice(cursor));
+    node.replaceWith(fragment);
+  }
+}
+
 // The bytes arrive base64-encoded as plain text — src/lib/recruitment/file-response.ts explains
 // why they cannot be sent as a PDF. atob yields a binary string; copy it out into real bytes.
 // The ArrayBuffer is allocated explicitly rather than by length: `new Uint8Array(n)` is typed
@@ -714,6 +745,29 @@ export function CvDocumentView({
             if (masked !== node.nodeValue) node.nodeValue = masked;
           }
         }
+
+        // ── A WORD CV'S LINKS: GUARDED, IN A NEW TAB, AND PRINTED ADDRESSES OPEN TOO ─────────────
+        //
+        // docx-preview turns a Word hyperlink into an <a> whose href is copied straight from the
+        // applicant's file, with no target, so a click left Phoenix — and this app's script policy
+        // allows inline script, so a `javascript:` address in a CV would have run here. Every one
+        // now goes through `safeCvLinkHref` and opens in a new tab, or loses its href. And none of
+        // the seven newest Word CVs on production (20 Dec 2026) has a real hyperlink at all: they
+        // print the email and LinkedIn as text, so those are linked in place (`linkWordText`).
+        // The same gate as a PDF's links: never where the reader may not take the CV, never on a
+        // redacted page — an href is not text, so the masking above never reached it.
+        const wordLinksAllowed = allowDownload && !redactPhones;
+        for (const anchor of container.querySelectorAll("a")) {
+          const href = wordLinksAllowed ? safeCvLinkHref(anchor.getAttribute("href")) : null;
+          if (href) {
+            anchor.href = href;
+            anchor.target = "_blank";
+            anchor.rel = "noopener noreferrer nofollow";
+          } else {
+            anchor.removeAttribute("href");
+          }
+        }
+        if (wordLinksAllowed) linkWordText(container);
       } catch (caught) {
         // TELL THE ERROR MONITOR, not only the reader. A caught error never reaches the global
         // window.onerror net, so before this every manager on 2026-09-14 saw "Promise.withResolvers

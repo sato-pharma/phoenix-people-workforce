@@ -2036,6 +2036,18 @@ html:has(.admin-shell):not(:has(.employee-portal-shell)) {
   background-color: color-mix(in oklab, var(--phx-accent) 18%, transparent);
 }
 
+/* A Word CV's address keeps the applicant's own type: only the pointer and the
+   house hover tint say it opens (cv-preview-modal.tsx, linkWordText). */
+.cv-word-link {
+  color: inherit;
+  text-decoration: inherit;
+  cursor: pointer;
+}
+
+.cv-word-link:hover {
+  background-color: color-mix(in oklab, var(--phx-accent) 18%, transparent);
+}
+
 /* A line break's selection box is the full line height at the page edge. */
 .cv-text-layer br::selection {
   background: transparent;
