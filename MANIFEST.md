@@ -50,7 +50,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/account-parity-snapshot.mjs` | 10364 | `d72b3bd91eab7840` |
 | `scripts/account-session-import.ps1` | 2556 | `0256cfd0a91784da` |
 | `scripts/aegis-home-setup-tonight.ps1` | 3175 | `e9447c180abc699a` |
-| `scripts/aegis-home-test.ps1` | 11893 | `1321706daad6d882` |
+| `scripts/aegis-home-test.ps1` | 13183 | `8d9d53801feb9101` |
 | `scripts/aegis-live.sh` | 1050 | `6e90672a03b69e67` |
 | `scripts/aegis-office-test.ps1` | 15682 | `a05112f6a93e9b82` |
 | `scripts/aegis-test.ps1` | 2717 | `7ccaf85e7780744c` |
@@ -177,7 +177,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-status.ps1` | 4829 | `42ac74eb7778bb9e` |
 | `scripts/spare-telegram.ps1` | 2762 | `6f08e84e95cf8f22` |
 | `scripts/spare-test-one.ps1` | 9895 | `95db3796494314a5` |
-| `scripts/spare-test.ps1` | 13149 | `39305cc59f8f9c23` |
+| `scripts/spare-test.ps1` | 14253 | `f13eaa16df8c7993` |
 | `scripts/spare-transcribe.ps1` | 3852 | `b850ce1a4b527454` |
 | `scripts/spare-tunnel.ps1` | 12184 | `011e7e3f54f88fd9` |
 | `scripts/spare-wifi-join.sh` | 4630 | `23e6b69f39ec8975` |

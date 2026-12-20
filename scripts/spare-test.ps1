@@ -155,7 +155,26 @@ cleanup() { cd ~/phoenix; remove_run "`$run"; rm -f "`$patch"; }
 trap cleanup EXIT
 # One run at a time: an exclusive lock, released when this script ends however it ends.
 exec 9>~/phoenix/test.lock
-if ! flock -n 9; then echo 'spare laptop: another test run is going - waiting for it'; flock -w $($WaitMinutes * 60) 9 || { echo 'gave up after $WaitMinutes minutes waiting for the spare'; exit 5; }; fi
+# FIRST COME FIRST SERVED (owner, 20 Dec 2026: "Make it fair"): flock wakes every waiter at once and the fastest won, so
+# a run could lose for its whole hour. Each waiting run holds a ticket in ~/phoenix/queue named by when it arrived (made
+# under a .tmp name, locked, then renamed, so no waiter ever sees an unlocked live ticket); only the oldest live ticket
+# may take test.lock. A ticket nobody holds belongs to a run that died, and the next waiter removes it.
+mkdir -p ~/phoenix/queue; ticket=~/phoenix/queue/`$(date +%s%N)-$id
+exec 8>"`$ticket.tmp"; flock 8; mv "`$ticket.tmp" "`$ticket"
+trap 'rm -f "`$ticket" "`$ticket.tmp"; cleanup' EXIT
+said=-1; qdeadline=`$((SECONDS + $($WaitMinutes * 60)))
+while :; do
+  ahead=0
+  for t in `$(ls ~/phoenix/queue | grep -v '\.tmp`$' | sort); do
+    [ ~/phoenix/queue/`$t = "`$ticket" ] && break
+    if flock -n ~/phoenix/queue/`$t true 2>/dev/null; then rm -f ~/phoenix/queue/`$t; else ahead=`$((ahead + 1)); fi
+  done
+  [ `$ahead = 0 ] && flock -n 9 && break
+  [ `$ahead != `$said ] && { echo "spare laptop: another test run is going - waiting for it (`$ahead waiting ahead of this one)"; said=`$ahead; }
+  [ `$SECONDS -gt `$qdeadline ] && { echo 'gave up after $WaitMinutes minutes waiting for the spare'; exit 5; }
+  sleep 5
+done
+exec 8>&-; rm -f "`$ticket"
 # Wait for 2 GB available (-MinFreeMb; spare-test-one.ps1 asks 700 for one file) before starting (owner, 2026-11-20, group 1): the spare also runs the dev server. 20 minutes,
 # then nothing is tested (exit 5), never a run that starts short of memory.
 said=0; deadline=`$((SECONDS + 1200))

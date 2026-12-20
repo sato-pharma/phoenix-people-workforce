@@ -101,7 +101,26 @@ cleanup() { cd ~/aegis; remove_run "`$run"; for r in `$(git -C "`$repo" for-each
 trap cleanup EXIT
 # One test run at a time on the spare, Phoenix's or AEGIS's: Phoenix's own lock.
 mkdir -p ~/phoenix; exec 9>~/phoenix/test.lock
-if ! flock -n 9; then echo 'home spare: another test run is going - waiting for it'; flock -w 3600 9 || { echo 'gave up after 60 minutes waiting for the home spare - nothing was tested'; exit 5; }; fi
+# FIRST COME FIRST SERVED, the same block as spare-test.ps1 (owner, 20 Dec 2026: "Make it fair"): flock wakes every waiter at once and the fastest won, so
+# a run could lose for its whole hour. Each waiting run holds a ticket in ~/phoenix/queue named by when it arrived (made
+# under a .tmp name, locked, then renamed, so no waiter ever sees an unlocked live ticket); only the oldest live ticket
+# may take test.lock. A ticket nobody holds belongs to a run that died, and the next waiter removes it.
+mkdir -p ~/phoenix/queue; ticket=~/phoenix/queue/`$(date +%s%N)-$id
+exec 8>"`$ticket.tmp"; flock 8; mv "`$ticket.tmp" "`$ticket"
+trap 'rm -f "`$ticket" "`$ticket.tmp"; cleanup' EXIT
+said=-1; qdeadline=`$((SECONDS + 3600))
+while :; do
+  ahead=0
+  for t in `$(ls ~/phoenix/queue | grep -v '\.tmp`$' | sort); do
+    [ ~/phoenix/queue/`$t = "`$ticket" ] && break
+    if flock -n ~/phoenix/queue/`$t true 2>/dev/null; then rm -f ~/phoenix/queue/`$t; else ahead=`$((ahead + 1)); fi
+  done
+  [ `$ahead = 0 ] && flock -n 9 && break
+  [ `$ahead != `$said ] && { echo "home spare: another test run is going - waiting for it (`$ahead waiting ahead of this one)"; said=`$ahead; }
+  [ `$SECONDS -gt `$qdeadline ] && { echo 'gave up after 60 minutes waiting for the home spare - nothing was tested'; exit 5; }
+  sleep 5
+done
+exec 8>&-; rm -f "`$ticket"
 said=0; deadline=`$((SECONDS + 1200))
 while [ "`$(awk '/MemAvailable/ {print int(`$2/1024)}' /proc/meminfo)" -lt $MinFreeMb ]; do
   [ `$said = 0 ] && { echo 'home spare: under $MinFreeMb MB available - waiting for memory before the tests start'; said=1; }
@@ -127,7 +146,7 @@ cd "`$run"
 if [ -s "`$patch" ]; then git apply --index --whitespace=nowarn "`$patch" || { echo 'the edits did not apply on the home spare - nothing was tested'; exit 3; }; fi
 got=`$(git write-tree); git update-index -q --refresh >/dev/null 2>&1; off=`$(git diff --name-only | wc -l)
 if [ "`$got" != $wantTree ] || [ "`$off" != 0 ]; then echo "REFUSED: the home spare's files (tree `$got, `$off files off) are not the state sent (tree $wantTree) - nothing was tested"; exit 4; fi
-if [ "`$(git rev-parse :pnpm-lock.yaml)" = "`$(git -C "`$repo" rev-parse HEAD:pnpm-lock.yaml)" ] && [ -d "`$repo/node_modules/vitest" ]; then ln -s "`$repo/node_modules" node_modules; pk="the spare copy's packages"
+if [ "`$(git rev-parse :pnpm-lock.yaml)" = "`$(git -C "`$repo" rev-parse HEAD:pnpm-lock.yaml)" ] && [ -d "`$repo/node_modules/vitest" ]; then ln -s "`$repo/node_modules" node_modules; ex=`$(git rev-parse --git-path info/exclude); mkdir -p "`$(dirname "`$ex")"; grep -qx /node_modules "`$ex" 2>/dev/null || echo /node_modules >> "`$ex"; pk="the spare copy's packages"
 else echo 'home spare: this lockfile differs from its copy of main - installing the packages for this run'; pn install --frozen-lockfile --prefer-offline 2>&1 | tail -3; [ -d node_modules/vitest ] || { echo 'the packages did not install - nothing was tested'; exit 3; }; pk='packages installed for this run'; fi
 echo "home spare: testing $short$editsNote in a fresh folder, node `$(node -v), `$pk"
 nice -n 10 bash -c '$($Command -replace "'", "'\''")'
