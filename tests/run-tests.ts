@@ -411,6 +411,7 @@ import { runCvLifecycleShareLinksScreenTests } from "./cv-lifecycle-share-links-
 import { runLiveFeedRotationPausedTests } from "./live-feed-rotation-paused.test.ts";
 import { runShareLinkListsOmitTokenTests } from "./share-link-lists-omit-token.test.ts";
 import { runShareLinkTokenHashTests } from "./share-link-token-hash.test.ts";
+import { runShareFeedTimeoutQuietTests } from "./share-feed-timeout-quiet.test.ts";
 import { runMarketingShareLinksPanelTests } from "./marketing-share-links-panel.test.ts";
 import { runCvLifecycleSheetTokenRotationTests } from "./cv-lifecycle-sheet-token-rotation.test.ts";
 import { runShareLinkRotatedLabelTests } from "./share-link-rotated-label.test.ts";
@@ -4559,6 +4560,10 @@ await runTest(
 await runTest(
   "the Direct Orders, Marketing Requests, Territory preview and CV Lifecycle share links are stored only as a SHA-256 hash and an 8-character preview, found by the hash of a well-formed token, rotated and revoked by hash and id, and every public share route meters the caller per address and per link before the lookup",
   runShareLinkTokenHashTests,
+);
+await runTest(
+  "a Google Sheet feed read the database did not answer in time is a quiet warning the first time and an error only the second time in a row for the same link — a served read starts the count again, every other fault is filed as before, and all three feed routes ask before they file",
+  runShareFeedTimeoutQuietTests,
 );
 await runTest(
   "the Marketing Requests live-sheet links panel exists and carries the rotation banner — gated on expenses:export exactly as its service is, mounted on both registers, Sheets feed only (nothing serves a Marketing live link), the bare FEED_TOKEN shown once, the list read on mount, and fitted to the screen: table-fixed with a colgroup, cards on a phone, square, wrapped, Cairo time",
