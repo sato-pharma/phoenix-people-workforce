@@ -14,7 +14,9 @@
 //                   Report's acknowledgement chain (./coaching-chain.ts) tells every Training Manager
 //                   when the rep acknowledges, and the District Manager's own manager (the second
 //                   line) when the Training Manager does. The Training Manager's actions for the
-//                   next visit go to the District Manager who wrote the report and to the rep.
+//                   next visit go to the District Manager who wrote the report and to the rep. On a
+//                   report the Training Manager wrote herself (owner, 20 Dec 2026) the rep's
+//                   acknowledgement goes to the second line instead: his own District Manager.
 //
 // THREE THINGS THAT NEVER HAPPEN
 //   - a Medical Rep is told nothing while Rep Development is closed to reps: the recipient rule leaves
@@ -101,7 +103,8 @@ function uniqueHrIds(values: ReadonlyArray<string | null | undefined>): string[]
  *   surveySelfHandedIn     the District Manager (the development actions are next)
  *   coachingShared         the rep
  *   surveyManagerHandedIn  the rep
- *   coachingRepAcknowledged              every Training Manager (her acknowledgement is next)
+ *   coachingRepAcknowledged              every Training Manager (her acknowledgement is next); on a
+ *                                        report she wrote herself, the second line (the rep's DM)
  *   coachingActionsSent                  the District Manager who wrote the report, and the rep
  *   coachingTrainingManagerAcknowledged  the second line: the District Manager's own manager
  *
@@ -110,7 +113,7 @@ function uniqueHrIds(values: ReadonlyArray<string | null | undefined>): string[]
  * rep there. The person who pressed the button is never in the list.
  */
 export function repDevelopmentEventRecipients(
-  event: Pick<RepDevelopmentSaveEvent, "kind" | "repHrId" | "managerHrId" | "actorHrId" | "secondLineHrId">,
+  event: Pick<RepDevelopmentSaveEvent, "kind" | "repHrId" | "managerHrId" | "actorHrId" | "secondLineHrId" | "writtenByTrainingManager">,
   options: { openToReps: boolean; coachingOpenToReps?: boolean; trainingManagerHrIds: ReadonlyArray<string | null | undefined> },
 ): string[] {
   const repMayBeTold = repMayBeToldOf(event.kind, options);
@@ -123,7 +126,9 @@ export function repDevelopmentEventRecipients(
         : event.kind === "coachingShared" || event.kind === "surveyManagerHandedIn"
           ? rep
           : event.kind === "coachingRepAcknowledged"
-            ? [...options.trainingManagerHrIds]
+            ? event.writtenByTrainingManager
+              ? [event.secondLineHrId]
+              : [...options.trainingManagerHrIds]
             : event.kind === "coachingActionsSent"
               ? [event.managerHrId, ...rep]
               : event.kind === "coachingTrainingManagerAcknowledged"
@@ -234,6 +239,13 @@ function eventWords(event: RepDevelopmentSaveEvent, audience: RepDevelopmentNoti
         title: "A Field Coaching Report was shared with you",
       };
     case "coachingRepAcknowledged":
+      if (event.writtenByTrainingManager) {
+        return {
+          happened: "Acknowledged by the rep, waiting for you",
+          message: `${rep} acknowledged a ${formNames.coaching} from ${manager}, the Training Manager. It is waiting for your acknowledgement as the second line.`,
+          title: `A Field Coaching Report is waiting for your acknowledgement: ${rep}`,
+        };
+      }
       return {
         happened: "Acknowledged by the rep, waiting for the Training Manager",
         message: `${rep} acknowledged a ${formNames.coaching} from ${manager}. It is waiting for your acknowledgement.`,
@@ -282,6 +294,7 @@ export const repDevelopmentEventTypes: Record<RepDevelopmentSaveEventKind, strin
 
 function eventAudience(kind: RepDevelopmentSaveEventKind, recipientHrId: string, event: RepDevelopmentSaveEvent): RepDevelopmentNotice["audience"] {
   if (recipientHrId === hrKey(event.repHrId)) return "rep";
+  if (kind === "coachingRepAcknowledged" && event.writtenByTrainingManager) return "manager";
   return kind === "appraisalShared" || kind === "coachingRepAcknowledged" ? "hr" : "manager";
 }
 
@@ -576,7 +589,9 @@ export async function notifyRepDevelopmentEvent(
   if (channels.length === 0) return { reason: "all_channels_off", skipped: 0, told: 0 };
   // The Training Managers are read only for the events that are theirs.
   const trainingManagerHrIds =
-    event.kind === "appraisalShared" || event.kind === "coachingRepAcknowledged" ? await deps.trainingManagerHrIds() : [];
+    event.kind === "appraisalShared" || (event.kind === "coachingRepAcknowledged" && !event.writtenByTrainingManager)
+      ? await deps.trainingManagerHrIds()
+      : [];
   const notices = repDevelopmentEventNotices(event, {
     coachingOpenToReps: deps.coachingOpenToReps,
     openToReps: deps.openToReps,
