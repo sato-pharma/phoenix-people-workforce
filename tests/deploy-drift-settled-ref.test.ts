@@ -25,11 +25,104 @@
 // every clause after the first unreachable, which is the defect that hid a dead assertion in
 // tests/next-build-cpu-cap.test.ts on 2026-09-27.
 
+//
+// THE RELEASE-GATE READING AND THE ALARM'S OWN RUNS (2026-12-20). The merge of #1371 (7e90f658d) started
+// no ci.yml run and no production deployment at all (docs/deployment.md, "The five failure modes", mode
+// 5). The only check suite on the commit was this alarm's own run, in progress while it read them, so the
+// alert's "WHY" said "still running — github-actions=in_progress": it named itself. The step now reads
+// ci.yml's push run first (the only thing that holds a deploy since 2026-10-20) and leaves its own runs
+// out of the suite reading. Section 10 runs those shell functions themselves, cut out of the workflow,
+// against fixture answers — a grep for their names would pass on a function that answers wrongly.
+
 import { strict as assert } from "node:assert";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
 const WORKFLOW = resolve(".github/workflows/deploy-drift-check.yml");
+const REPO = "sato-pharma/phoenix-people-workforce";
+const API = `https://api.github.com/repos/${REPO}`;
+
+/** The literal block under a step's `run: |`, de-indented. CRLF is folded: a Windows checkout has it, the runner does not. */
+function runScript(stepBody: string): string {
+  const lines = stepBody.replace(/\r\n/g, "\n").split("\n");
+  const at = lines.findIndex((l) => /^ {8}run: \|\s*$/.test(l));
+  assert.ok(at >= 0, "the production comparison step has no `run: |` block");
+  const body: string[] = [];
+  for (const line of lines.slice(at + 1)) {
+    if (line.trim() === "") {
+      body.push("");
+      continue;
+    }
+    if (!/^ {10}/.test(line)) break;
+    body.push(line.slice(10));
+  }
+  return body.join("\n") + "\n";
+}
+
+/** One shell function of the step, from `name() {` to the first `}` at column 0 after it. */
+function shellFunction(script: string, name: string): string {
+  const start = script.indexOf(`\n${name}() {\n`);
+  assert.ok(start >= 0, `the production step no longer defines ${name}() — section 10 cannot run it`);
+  const end = script.indexOf("\n}\n", start + 1);
+  assert.ok(end > start, `${name}() has no closing brace at column 0`);
+  return script.slice(start + 1, end + 3);
+}
+
+/**
+ * Runs one of the step's own classifiers in bash with `set -euo pipefail`, as the runner does. `api` is the
+ * only stand-in: it answers a URL from `fixtures` and fails like `curl -f` for any URL that has none.
+ */
+function runClassifier(script: string, call: string[], fixtures: Record<string, unknown>): string {
+  const dir = mkdtempSync(join(tmpdir(), "drift-alarm-")).replace(/\\/g, "/");
+  try {
+    for (const [url, body] of Object.entries(fixtures)) {
+      writeFileSync(join(dir, url.replace(/[^A-Za-z0-9]/g, "_")), JSON.stringify(body));
+    }
+    const harness = [
+      "set -euo pipefail",
+      `REPO="${REPO}"`,
+      'api() { local key; key=$(printf "%s" "${!#}" | tr -c "A-Za-z0-9" "_"); [ -f "$FIXTURES/$key" ] || return 22; cat "$FIXTURES/$key"; }',
+      shellFunction(script, "own_suites"),
+      shellFunction(script, "classify_suites"),
+      shellFunction(script, "classify_release_gate"),
+      '"$@"',
+      "",
+    ].join("\n");
+    const file = `${dir}/harness.sh`;
+    writeFileSync(file, harness);
+    const r = spawnSync("bash", [file, ...call], { env: { ...process.env, FIXTURES: dir }, encoding: "utf8" });
+    assert.equal(r.status, 0, `${call[0]} must never fail the step; it exited ${r.status}: ${r.stderr}`);
+    return r.stdout;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const ciRuns = (sha: string) => `${API}/actions/workflows/ci.yml/runs?head_sha=${sha}&event=push&per_page=100`;
+const runJobs = (id: number) => `${API}/actions/runs/${id}/jobs?per_page=100`;
+const suitesOf = (sha: string) => `${API}/commits/${sha}/check-suites?per_page=100`;
+const ownRuns = (sha: string) => `${API}/actions/workflows/deploy-drift-check.yml/runs?head_sha=${sha}&per_page=100`;
+const run = (id: number, status: string, conclusion: string | null, created: string) => ({
+  id,
+  status,
+  conclusion,
+  created_at: created,
+  html_url: `https://github.com/${REPO}/actions/runs/${id}`,
+});
+const jobs = (gate: string | null) => ({
+  jobs: [
+    { name: "checks", conclusion: "success" },
+    ...(gate === null ? [] : [{ name: "release-gate", conclusion: gate }]),
+  ],
+});
+const suite = (id: number, slug: string, status: string, conclusion: string | null) => ({
+  id,
+  app: { slug },
+  status,
+  conclusion,
+});
 
 /** The two comparison steps, split out so neither can be fixed while the other is left behind. */
 function comparisonSteps(source: string): { label: string; body: string }[] {
@@ -160,11 +253,16 @@ export function runDeployDriftSettledRefTests() {
       "counting them would make every alert name three innocent apps and bury the real one.",
   );
 
+  // 🔴 STRENGTHENED ON 2026-12-20, NOT RELAXED. This used to require the sentence "CHECK WHETHER THIS
+  // ALARM IS ITS OWN CAUSE", which told the reader to rule the alarm out by hand. On 7e90f658d the
+  // reading itself named the alarm's own in-progress run as the cause, so the warning did not help.
+  // The step now leaves every run of this workflow out of the reading (section 10 runs it), and the
+  // alert says so where the suites are listed.
   assert.ok(
-    /CHECK WHETHER THIS ALARM IS ITS OWN CAUSE/.test(source),
-    "The production alert does not warn that this workflow's own scheduled run attaches a check " +
-      "suite to main HEAD, and so can withhold the very deploy it is measuring. That is the " +
-      "first thing to rule out at 4am, and it is not derivable from the other lines.",
+    /this alarm'"'"'s own runs left out/.test(source),
+    "The production alert no longer tells the reader that this alarm's own runs are left out of the " +
+      "suite reading. Without that line an `in_progress` github-actions suite in the alert cannot be " +
+      "told apart from this alarm's own run, which is the misreading of 2026-12-20.",
   );
 
   // 9 — ONE ALERT PER COMMIT THAT NEVER SHIPS (REC-082, 19 Nov 2026). The alarm used to page every
@@ -214,4 +312,129 @@ export function runDeployDriftSettledRefTests() {
       "marked SKIPPED within minutes of the failing conclusion — five seconds, in the incident " +
       "this test exists for. The two-hour timeout is a separate, rarer path.",
   );
+
+  // 10 — THE RELEASE GATE IS READ FIRST, AND THE ALARM NEVER NAMES ITSELF (2026-12-20).
+  const production = steps.find((s) => s.label === "production")?.body.replace(/\r\n/g, "\n") ?? "";
+  assert.match(
+    production,
+    /classify_release_gate "\$REF_SHA" "settled_ref"/,
+    "production: the settled commit's ci.yml push run is no longer read. Since 2026-10-20 it is the only thing that holds a deploy, so it is the cause the alert has to name.",
+  );
+  assert.match(
+    production,
+    /classify_release_gate "\$HEAD_SHA" "main HEAD"/,
+    "production: main HEAD's ci.yml run is no longer read. It is the merge that will carry production forward, so the alert has to say whether it is still running.",
+  );
+  assert.ok(
+    production.indexOf("commits/main", production.indexOf("sleep 180")) > 0,
+    "production: main HEAD is not re-read after the 3-minute grace. On 2026-12-20 two merges landed inside the sleep, and the alert could only speak of the commit before them.",
+  );
+  assert.match(
+    production,
+    /echo "DRIFT_GATE<<DRIFT_GATE_EOF"/,
+    "production: the release-gate reading is computed but never handed to the Telegram step.",
+  );
+  const gateAt = notify.indexOf("${DRIFT_GATE:-");
+  const suitesAt = notify.indexOf("${DRIFT_SUITES:-");
+  assert.ok(gateAt > 0, "The Telegram text no longer carries the release-gate reading. The message is what wakes somebody, so the cause has to travel in it.");
+  assert.ok(
+    suitesAt > gateAt,
+    "The Telegram text puts the old regime's suite reading before the release gate. Since 2026-10-20 only ci.yml and its release-gate job hold a deploy, so the gate reading leads.",
+  );
+
+  const jq = spawnSync("jq", ["--version"], { encoding: "utf8" });
+  if (jq.status !== 0) {
+    assert.ok(
+      !process.env.CI,
+      "jq is missing on this CI runner. deploy-drift-check.yml's own steps need it, so the alarm would fail there as well.",
+    );
+    console.log("deploy-drift-settled-ref: jq is not installed on this machine, so section 10's shell half did not run here (CI runs it).");
+    return;
+  }
+  const script = runScript(production);
+  const gate = (sha: string, fixtures: Record<string, unknown>) =>
+    runClassifier(script, ["classify_release_gate", sha, "settled_ref"], fixtures);
+  const suites = (sha: string, fixtures: Record<string, unknown>) =>
+    runClassifier(script, ["classify_suites", sha, "settled_ref"], fixtures);
+
+  // The real commit: #1371's merge started no ci.yml run at all.
+  const noRun = "7e90f658dfa483106b7a4cfc90c22beb4f0214d7";
+  const noRunReading = gate(noRun, { [ciRuns(noRun)]: { total_count: 0, workflow_runs: [] } });
+  assert.match(noRunReading, /^settled_ref 7e90f658d: NO ci\.yml RUN/, `A merge with no ci.yml run must be named as exactly that; the reading was: ${noRunReading}`);
+  assert.match(noRunReading, /\(mode 5\)\. Do NOTHING: the next merge carries it\./, `A merge with no ci.yml run must say mode 5 and that the next merge carries it; the reading was: ${noRunReading}`);
+
+  const sha = "95b985986154d48234615c86d1ea573a5f782fa4";
+  const running = gate(sha, { [ciRuns(sha)]: { workflow_runs: [run(11, "in_progress", null, "2026-12-20T09:40:19Z")] } });
+  assert.match(running, /ci\.yml still running \(in_progress\)\. .*nothing to do yet/, `An unfinished ci.yml run must read as still running; the reading was: ${running}`);
+
+  const red = gate(sha, { [ciRuns(sha)]: { workflow_runs: [run(12, "completed", "failure", "2026-12-20T09:40:19Z")] } });
+  assert.match(red, /ci\.yml failure\. The release gate is holding this commit by design/, `A red ci.yml must read as the gate holding the commit; the reading was: ${red}`);
+
+  const recorded = gate(sha, {
+    [ciRuns(sha)]: { workflow_runs: [run(13, "completed", "success", "2026-12-20T09:40:19Z")] },
+    [runJobs(13)]: jobs("success"),
+  });
+  assert.match(recorded, /ci\.yml green and release-gate RECORDED/, `A green run whose release-gate job passed must read RECORDED; the reading was: ${recorded}`);
+
+  const gateSkipped = gate(sha, {
+    [ciRuns(sha)]: { workflow_runs: [run(14, "completed", "success", "2026-12-20T09:40:19Z")] },
+    [runJobs(14)]: jobs("skipped"),
+  });
+  assert.match(gateSkipped, /release-gate job reads skipped, so no row was written/, `A green run whose release-gate job did not pass must say so; the reading was: ${gateSkipped}`);
+  const gateMissing = gate(sha, {
+    [ciRuns(sha)]: { workflow_runs: [run(15, "completed", "success", "2026-12-20T09:40:19Z")] },
+    [runJobs(15)]: jobs(null),
+  });
+  assert.match(gateMissing, /release-gate job reads absent/, `A green run with no release-gate job must never read RECORDED; the reading was: ${gateMissing}`);
+
+  const unreadable = gate(sha, {});
+  assert.match(unreadable, /ci\.yml runs unreadable, do NOT read this as clean/, `An unanswered runs query must never read as a zero; the reading was: ${unreadable}`);
+  assert.doesNotMatch(unreadable, /NO ci\.yml RUN/, "An unanswered runs query was reported as a merge with no CI run, which tells the reader to do nothing about a fault nobody has read.");
+  // A 200 with the wrong shape is the other way to read nothing (the break test of 2026-12-20 found this case uncovered).
+  const notFound = gate(sha, { [ciRuns(sha)]: { message: "Not Found" } });
+  assert.match(notFound, /unreadable, do NOT read this as clean/, `A runs answer with no workflow_runs array must read as unreadable; the reading was: ${notFound}`);
+  assert.doesNotMatch(notFound, /NO ci\.yml RUN/, "A runs answer with no workflow_runs array was reported as a merge with no CI run.");
+  const idless = gate(sha, { [ciRuns(sha)]: { workflow_runs: [{ status: "completed", conclusion: "success" }] } });
+  assert.match(idless, /ci\.yml run unreadable, do NOT read this as clean/, `A run with no id must read as unreadable, never as a verdict; the reading was: ${idless}`);
+
+  const supersededRed = gate(sha, {
+    [ciRuns(sha)]: {
+      workflow_runs: [run(17, "completed", "success", "2026-12-20T09:50:00Z"), run(16, "completed", "cancelled", "2026-12-20T09:40:19Z")],
+    },
+    [runJobs(17)]: jobs("success"),
+  });
+  assert.match(supersededRed, /RECORDED/, `The NEWEST ci.yml run is the verdict; an older cancelled one was read instead: ${supersededRed}`);
+  const rerunning = gate(sha, {
+    [ciRuns(sha)]: {
+      workflow_runs: [run(18, "completed", "failure", "2026-12-20T09:40:19Z"), run(19, "in_progress", null, "2026-12-20T09:55:00Z")],
+    },
+  });
+  assert.match(rerunning, /still running/, `A re-run in progress after a red run must read as still running; the reading was: ${rerunning}`);
+
+  // The 2026-12-20 suite reading, as it stood: this alarm's own run in progress, the deploy-failure alert's skipped ones.
+  const own = { workflow_runs: [{ check_suite_id: 9001 }] };
+  const thatMorning = [suite(9001, "github-actions", "in_progress", null), suite(9002, "github-actions", "completed", "skipped")];
+  const selfLeftOut = suites(noRun, { [suitesOf(noRun)]: { check_suites: thatMorning }, [ownRuns(noRun)]: own });
+  assert.doesNotMatch(selfLeftOut, /still running/, `The suite reading named this alarm's own run as the cause again (the 2026-12-20 misreading): ${selfLeftOut}`);
+  assert.match(selfLeftOut, /every gating suite GREEN/, `With its own run left out, that morning's suites are all finished; the reading was: ${selfLeftOut}`);
+
+  const ownUnreadable = suites(noRun, { [suitesOf(noRun)]: { check_suites: thatMorning } });
+  assert.match(
+    ownUnreadable,
+    /still running — github-actions=in_progress/,
+    `When this alarm's own runs cannot be read, nothing may be dropped — the reading can get noisier, never quieter: ${ownUnreadable}`,
+  );
+
+  const another = suites(noRun, {
+    [suitesOf(noRun)]: { check_suites: [suite(9001, "github-actions", "in_progress", null), suite(9003, "github-actions", "in_progress", null)] },
+    [ownRuns(noRun)]: own,
+  });
+  assert.equal(
+    (another.match(/github-actions=in_progress/g) ?? []).length,
+    1,
+    `Only this alarm's own run may be left out; another workflow's run still in progress must stay in the reading: ${another}`,
+  );
+
+  const onlySelf = suites(noRun, { [suitesOf(noRun)]: { check_suites: [suite(9001, "github-actions", "in_progress", null)] }, [ownRuns(noRun)]: own });
+  assert.match(onlySelf, /only this alarm and the never-gating apps reported.*do NOT read this as clean/, `A commit carrying only this alarm's run must never read as clean; the reading was: ${onlySelf}`);
 }
