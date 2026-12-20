@@ -1356,7 +1356,7 @@
   "scope-runs-downward-only-never-your-own-manager": "crm",
   "scratchpad-archive-lives-on-d-behind-a-junction": "sessions-machine",
   "script-error-is-never-app-code-65pct-of-client-errors": "platform-observability",
-  "search-direct-order-customer-code-trgm-live-on-prod-2026-08-14": "direct-orders",
+  "search-direct-order-customer-code-trgm-live-on-prod-2026-08-14": "direct-orders-search",
   "seat-continuity-resolver": "org",
   "seat-is-now-a-foreign-key-of-the-hiring-ledger": "org",
   "seat-start-follows-the-job-offer-2026-11-03": "org",

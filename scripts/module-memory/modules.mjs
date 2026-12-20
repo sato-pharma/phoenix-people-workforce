@@ -398,6 +398,39 @@ export const MODULES = [
     keywords: ["validated once", "validated everywhere", "venue on record", "location on file", "sheet address", "distributor address", "address pin"],
     tables: ["distributor_address_pins"],
   },
+  // 🔴 SPLIT 2026-12-20, FOR THE REASON `phoenix-crm-approvals` RECORDS: `direct-orders` measured a 3,890-byte
+  // pointer with 27 rules against the 4,000 margin, so its next rule would have reddened the required job. Two
+  // families with their own files move out, word for word: the CUSTOMER SEARCH (its SQL function, its migrations,
+  // its tests and its speed account) and the LOOK of the module's screens (depth tokens, the flat invoice frames).
+  // Every money, approval and month rule stays in `direct-orders`, which KEEPS EVERY GLOB IT HAD; each child also
+  // claims the parent's files its rules are about (`service.ts` holds the search, the components draw the look),
+  // so those files load the PAIR and nothing that used to arrive stops arriving.
+  {
+    id: "direct-orders-search",
+    title: "Direct orders — the customer search",
+    scope: "How a rep finds the pharmacy or customer for a direct order: phx_search_direct_order_customers, its short-probe key index, word-by-word name matching and its speed.",
+    globs: [
+      "src/lib/direct-orders/service.ts",
+      "src/components/direct-orders/{distributor-customer-picker,pharmacy-combo-box}.tsx",
+      "tests/{direct-order-search,direct-orders-arabic-search}*",
+      "supabase/migrations/*direct_order*search*",
+      "docs/direct-order-search-speed.md",
+    ],
+    keywords: ["customer search", "pharmacy search", "search keys", "short probe", "word by word", "direct order search", "direct-order search"],
+    tables: ["phx_direct_order_search_keys", "phx_search_direct_order_customers"],
+  },
+  {
+    id: "direct-orders-look",
+    title: "Direct orders — the look of its screens",
+    scope: "How the direct-order screens draw depth and their dark bands, and the invoice image frames that stay flat.",
+    globs: [
+      "src/components/direct-orders/**",
+      "app/**/{direct-orders,direct-orders-in-my-area}/**",
+      "tests/direct-orders-premium-depth*",
+    ],
+    keywords: ["direct order premium", "direct-order premium", "invoice image frame", "direct orders depth"],
+    tables: [],
+  },
   {
     id: "satoslim-orders",
     title: "Satoslim online orders",
