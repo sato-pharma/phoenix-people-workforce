@@ -191,10 +191,11 @@ export async function runLegacyDocCvPreviewTests() {
   // THE REDACTION RULE REACHES THIS PAGE TOO. A CV prints its own phone number, and on a manager's
   // portal that number is covered until he takes the call (the owner, 2026-09-09). A new way to
   // show a CV that skipped the mask would hand back exactly what every other control on that screen
-  // takes away.
+  // takes away. The mask is asked FIRST, before a line is linked (20 Dec 2026): a masked line is
+  // never handed to the linker, so no link can carry the number the mask covers.
   assert.match(
     modalCode,
-    /redactPhones \? maskPhoneLike\(line\) : line/,
+    /redactPhones \? maskPhoneLike\(line\) : docLinksAllowed \? linkDocLine\(line\) : line/,
     "every line is masked where phones must be covered — a new render path may not be the hole",
   );
   // And a manager may not lift the text out of the render either, which is the rule the PDF text

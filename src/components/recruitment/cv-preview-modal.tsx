@@ -192,6 +192,25 @@ function linkWordText(container: HTMLElement) {
   }
 }
 
+// A Word 97-2003 CV is shown as lines of text, so its printed addresses are linked the same way,
+// as React nodes: the line's words stay exactly as they were, an address becomes a link over its
+// own characters. `findCvTextLinks` already passes every address through `safeCvLinkHref`.
+function linkDocLine(text: string): ReactNode[] {
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+  for (const link of findCvTextLinks(text)) {
+    if (link.start > cursor) parts.push(text.slice(cursor, link.start));
+    parts.push(
+      <a className="cv-word-link" href={link.href} key={link.start} rel="noopener noreferrer nofollow" target="_blank">
+        {text.slice(link.start, link.end)}
+      </a>,
+    );
+    cursor = link.end;
+  }
+  if (cursor < text.length) parts.push(text.slice(cursor));
+  return parts;
+}
+
 // The bytes arrive base64-encoded as plain text — src/lib/recruitment/file-response.ts explains
 // why they cannot be sent as a PDF. atob yields a binary string; copy it out into real bytes.
 // The ArrayBuffer is allocated explicitly rather than by length: `new Uint8Array(n)` is typed
@@ -258,6 +277,9 @@ export function CvDocumentView({
   const [docText, setDocText] = useState<{ lines: string[]; truncated: boolean; url: string } | null>(null);
   const docLines = docText && docText.url === docTextUrl ? docText.lines : null;
   const docTruncated = Boolean(docText && docText.url === docTextUrl && docText.truncated);
+  // The same gate as a PDF's and a .docx's links: never where the CV may not be taken, never on a
+  // page whose phone numbers are masked — a link can carry the number the mask hides.
+  const docLinksAllowed = allowDownload && !redactPhones;
 
   // ── Fit to the width we were actually given ────────────────────────────────
   //
@@ -902,7 +924,7 @@ export function CvDocumentView({
                 // pre-wrap keeps the tab a table cell boundary became, and the indentation the
                 // writer typed, while still wrapping a long line inside the page.
                 <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-900" dir="auto" key={index}>
-                  {redactPhones ? maskPhoneLike(line) : line}
+                  {redactPhones ? maskPhoneLike(line) : docLinksAllowed ? linkDocLine(line) : line}
                 </p>
               ),
             )}

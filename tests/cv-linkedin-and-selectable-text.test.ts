@@ -276,6 +276,25 @@ export function runCvLinkedInAndSelectableTextTests() {
   assert.match(wordLinker, /anchor\.target = "_blank";\s*anchor\.rel = "noopener noreferrer nofollow";/, "a printed Word address opens in a new tab");
   assert.match(css, /\.cv-word-link \{[^}]*color: inherit;[^}]*\}/, "a linked Word address keeps the CV's own ink");
 
+  // ── 9 · A Word 97-2003 (.doc) CV's printed addresses open too (owner, 20 Dec 2026) ───────────
+  //
+  // Those files are shown as lines of text, so each line is linked as React nodes, on the same
+  // gate. A masked page shows the masked line and nothing else: never a link that could carry the
+  // number the mask hides.
+  const docGate = viewer.match(/const docLinksAllowed = ([^;]+);/);
+  assert.ok(docGate, "the .doc view decides once whether its links may open");
+  assert.equal(docGate[1].trim(), "allowDownload && !redactPhones", "on the same gate as a PDF's and a .docx's links");
+  assert.match(
+    viewer,
+    /\{redactPhones \? maskPhoneLike\(line\) : docLinksAllowed \? linkDocLine\(line\) : line\}/,
+    "a .doc line is masked, or linked where links may open, or left as plain text",
+  );
+  assert.equal((viewer.match(/linkDocLine\(line\)/g) ?? []).length, 1, "exactly one place links a .doc CV's lines");
+  const docLinker = blockAfter(viewer, "function linkDocLine(text: string): ReactNode[] {");
+  assert.match(docLinker, /findCvTextLinks\(text\)/, "it finds addresses with the same finder, which guards every one");
+  assert.match(docLinker, /rel="noopener noreferrer nofollow" target="_blank"/, "a printed .doc address opens in a new tab");
+  assert.match(docLinker, /className="cv-word-link"/, "and keeps the CV's own ink");
+
   // pdf.js's measuring canvas. TextLayer appends an opaque (`alpha: false`) canvas to <body>, one
   // per language. Unhidden, preflight stacks them as 300x150 black blocks under the app shell on
   // every page the tab visits after a CV — the black band in the bottom-left of Direct Orders,
