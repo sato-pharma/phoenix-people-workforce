@@ -71,7 +71,10 @@ for k in 1 2 3 4; do
   # A shard killed by a crash signal (exit above 128) is run ONCE more; only the attempt that finished is counted.
   for try in 1 2; do
     echo "=== spare laptop: shard $k/4$([ $try -gt 1 ] && echo ' (again: the last attempt crashed)')"
-    node --env-file-if-exists=.env.local --experimental-strip-types --experimental-specifier-resolution=node --experimental-loader ./tests/alias-loader.mjs tests/run-tests.ts 2>&1 | tee "$out" | grep -v '^PHX_TEST_'
+    # The loader as package.json runs it (20 Dec 2026: the old --experimental-loader flag left out the AsyncLocalStorage
+    # that tests/register-alias-loader.mjs gives the tests, so the sign-in crash-screen test failed on the spares only).
+    loader=(--experimental-loader ./tests/alias-loader.mjs); [ -f tests/register-alias-loader.mjs ] && loader=(--import ./tests/register-alias-loader.mjs)
+    node --env-file-if-exists=.env.local --experimental-strip-types --experimental-specifier-resolution=node "${loader[@]}" tests/run-tests.ts 2>&1 | tee "$out" | grep -v '^PHX_TEST_'
     shard_exit=${PIPESTATUS[0]}
     [ "$shard_exit" -gt 128 ] && [ $try = 1 ] && continue
     break

@@ -24,7 +24,10 @@ foreach ($k in 1..4) {
   # A shard that dies by access violation (0xC0000005) is run ONCE more; only the attempt that finished is counted.
   foreach ($try in 1..2) {
     "=== office spare: shard $k/4" + $(if ($try -gt 1) { ' (again: the last attempt crashed)' } else { '' })
-    node --env-file-if-exists=.env.local --experimental-strip-types --experimental-specifier-resolution=node --experimental-loader ./tests/alias-loader.mjs tests/run-tests.ts | ForEach-Object {
+    # The loader as package.json runs it (20 Dec 2026: the old --experimental-loader flag left out the AsyncLocalStorage
+    # that tests/register-alias-loader.mjs gives the tests, so the sign-in crash-screen test failed on the spares only).
+    $loader = if (Test-Path tests/register-alias-loader.mjs) { "--import", "./tests/register-alias-loader.mjs" } else { "--experimental-loader", "./tests/alias-loader.mjs" }
+    node --env-file-if-exists=.env.local --experimental-strip-types --experimental-specifier-resolution=node @loader tests/run-tests.ts | ForEach-Object {
       if ($_ -match 'PHX_SHARD_RESULT shard=\S+ seen=(\d+) ran=(\d+)') { $seen = [int]$Matches[1]; $ran += [int]$Matches[2] }
       if ($_ -match 'PHX_SHARD_SKIPPED shard=\S+ skipped=(\d+)') { $skipped += [int]$Matches[1] }
       if ($_ -notlike 'PHX_TEST_*') { $_ }

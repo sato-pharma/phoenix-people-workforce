@@ -91,7 +91,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/office-spare-preview.ps1` | 17297 | `ab369e95edd1a557` |
 | `scripts/office-spare-setup.cmd` | 531 | `ba2e4059d9a740db` |
 | `scripts/office-spare-setup.ps1` | 15975 | `7204754d00cf2eaf` |
-| `scripts/office-spare-test.ps1` | 12288 | `c1654df9c16d6bfe` |
+| `scripts/office-spare-test.ps1` | 12665 | `5f07f60028a07ca8` |
 | `scripts/office-spare-usb-writer.ps1` | 4460 | `f6e6a8bfa8792f46` |
 | `scripts/office-spare.ps1` | 3339 | `2b7e40583ebf767b` |
 | `scripts/phoenix-dev-speed.ps1` | 6500 | `65f4b74bb9051427` |
@@ -177,7 +177,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-status.ps1` | 4829 | `42ac74eb7778bb9e` |
 | `scripts/spare-telegram.ps1` | 2762 | `6f08e84e95cf8f22` |
 | `scripts/spare-test-one.ps1` | 5526 | `ca5f2ffe5c9bcd54` |
-| `scripts/spare-test.ps1` | 12734 | `ea21edc4a667279e` |
+| `scripts/spare-test.ps1` | 13099 | `b479e416a7cffb99` |
 | `scripts/spare-transcribe.ps1` | 3852 | `b850ce1a4b527454` |
 | `scripts/spare-tunnel.ps1` | 12184 | `011e7e3f54f88fd9` |
 | `scripts/spare-wifi-join.sh` | 4630 | `23e6b69f39ec8975` |
