@@ -53,3 +53,21 @@ calls the same guard.
   whose href was removed, as plain words. Measured on a test page at phone width: a tap lands from
   16px above to 15px below the link's middle, against 4px above to 1px below before.
 - Pinned by `tests/cv-linkedin-and-selectable-text.test.ts`, sections 7 and 10.
+
+## A scanned CV (a photograph, or a PDF with no real text)
+
+- A photograph has no text on the page, so there is nothing to link where it is printed. The CV
+  was read when it arrived (OCR or the vision model), and `ats_candidate_cv_extractions` keeps
+  that reading per file as `{ value, confidence }`. The viewer asks the file route for
+  `?format=scan-links`; `readScanCvLinks` (`cv-scan-links-db.ts`) takes the newest reading of that
+  file, and `scanCvLinksFromFields` (`cv-scan-links.ts`) links the email and LinkedIn only when
+  the confidence is not "low" and the value is an address from end to end, through
+  `findCvTextLinks`. A phone number is never linked.
+- The strip "Read from this scanned CV" sits above the picture, outside the zoom, with a 32px tap
+  height, on the same gate as every other CV link. A photograph always asks; a PDF asks only when
+  its text layers held fewer than `MIN_PDF_TEXT_LAYER_CHARS` (200) letters and digits, the intake's
+  own line for a scan.
+- Only the recruitment file route (`files/[id]/download`) knows the file id; every other CV route
+  answers `scan-links` with an empty list from `file-response.ts`, never the file itself.
+- Read 20 Dec 2026 on production: 9 of the 18 photographed CVs give an email link; none carried a
+  LinkedIn reading.

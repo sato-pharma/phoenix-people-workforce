@@ -3,7 +3,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertCircle, Download, FileText, Minus, Plus, X } from "lucide-react";
+import { AlertCircle, Download, ExternalLink, FileText, Mail, Minus, Plus, X } from "lucide-react";
 
 import {
   adminControlDepthClassName,
@@ -15,6 +15,8 @@ import { reportClientError } from "@/lib/error-monitor/report-client-error";
 import { detectCvFileKind } from "@/lib/recruitment/cv-file-kind";
 import { buildCvPreviewFailureReport, CvPreviewNotice, type CvPreviewStage } from "@/lib/recruitment/cv-preview-failure-report";
 import { findCvTextLinks, safeCvLinkHref } from "@/lib/recruitment/cv-link-href";
+import type { CvScanLink } from "@/lib/recruitment/cv-scan-links";
+import { countReadableCharacters, MIN_PDF_TEXT_LAYER_CHARS } from "@/lib/recruitment/cv-text-layer";
 import { hasPhoneLike, maskPhoneLike } from "@/lib/recruitment/cv-phone-redaction";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP, clampZoom, cvFitZoom } from "@/components/recruitment/cv-fit-zoom";
@@ -259,6 +261,10 @@ export function CvDocumentView({
   // The Word 97-2003 binary .doc, read into its own lines on the server. Nothing in a browser can
   // open that format — see the legacy branch in the loader below, and legacy-doc-text.ts.
   const docTextUrl = `${downloadUrl}${separator}format=doc-text`;
+  // A SCANNED CV's addresses, from the reading stored when it arrived (cv-scan-links.ts). Asked
+  // only for a photograph, or a PDF whose pages carry no real text — every other CV links the
+  // addresses where they are printed.
+  const scanLinksUrl = `${downloadUrl}${separator}format=scan-links`;
 
   const docxContainerRef = useRef<HTMLDivElement | null>(null);
   const pdfContainerRef = useRef<HTMLDivElement | null>(null);
@@ -280,6 +286,11 @@ export function CvDocumentView({
   // The same gate as a PDF's and a .docx's links: never where the CV may not be taken, never on a
   // page whose phone numbers are masked — a link can carry the number the mask hides.
   const docLinksAllowed = allowDownload && !redactPhones;
+  // And a scanned CV's addresses, on the same gate, for the same reason.
+  const scanLinksAllowed = allowDownload && !redactPhones;
+  // Carries the URL it came from, like `docText`, so one candidate's addresses never show under the next.
+  const [scanLinks, setScanLinks] = useState<{ links: CvScanLink[]; url: string } | null>(null);
+  const scanLinkList = scanLinks && scanLinks.url === scanLinksUrl ? scanLinks.links : [];
 
   // ── Fit to the width we were actually given ────────────────────────────────
   //
@@ -382,6 +393,24 @@ export function CvDocumentView({
     // Where the load had got to when it failed, for the error monitor only — see the catch below.
     let stage: CvPreviewStage = "fetch";
     let httpStatus: number | null = null;
+    // The scanned CV's addresses. Never in the way of the CV itself: a failed or empty answer is
+    // simply no strip, and each address is checked here again before it becomes a link.
+    const loadScanLinks = async () => {
+      try {
+        const linksRes = await fetch(scanLinksUrl);
+        if (!linksRes.ok) return;
+        const body = (await linksRes.json()) as { links?: unknown };
+        const links = (Array.isArray(body.links) ? body.links : []).filter(
+          (link): link is CvScanLink =>
+            Boolean(link)
+            && typeof (link as CvScanLink).label === "string"
+            && safeCvLinkHref((link as CvScanLink).href) === (link as CvScanLink).href,
+        );
+        if (active) setScanLinks({ links, url: scanLinksUrl });
+      } catch {
+        // No strip; the CV is unaffected.
+      }
+    };
     void (async () => {
       try {
         const res = await fetch(bytesUrl);
@@ -410,6 +439,7 @@ export function CvDocumentView({
             return;
           }
           setImageUrl(objectUrl);
+          if (scanLinksAllowed) void loadScanLinks();
           return;
         }
 
@@ -474,6 +504,10 @@ export function CvDocumentView({
           // public/pdfjs/wasm/ by `pnpm run sync:pdfjs-assets`, same-origin because the CSP allows
           // no other, and 'wasm-unsafe-eval' is already in script-src (it is there for Maps).
           const doc = await pdfjsLib.getDocument({ data: bytes, wasmUrl: "/pdfjs/wasm/" }).promise;
+          // Letters and digits in the text layers laid so far. Below the intake's own scan line
+          // (MIN_PDF_TEXT_LAYER_CHARS, cv-text-layer.ts) the PDF is a photograph wearing a .pdf,
+          // with no address on it to link, so its addresses come from the stored reading instead.
+          let readableText = 0;
           for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber += 1) {
             if (!active) return;
             const page = await doc.getPage(pageNumber);
@@ -583,6 +617,7 @@ export function CvDocumentView({
                   textContentSource: page.streamTextContent(),
                   viewport,
                 }).render();
+                readableText += countReadableCharacters(textLayer.textContent ?? "");
               } catch (layerError) {
                 // A page whose text cannot be laid out is still a page that can be READ, so this
                 // never takes the CV down with it: the layer goes, the picture stays, and the
@@ -700,6 +735,7 @@ export function CvDocumentView({
               if (!active) return;
             }
           }
+          if (selectable && scanLinksAllowed && readableText < MIN_PDF_TEXT_LAYER_CHARS) void loadScanLinks();
           return;
         }
 
@@ -826,7 +862,7 @@ export function CvDocumentView({
     // be drawn again, without the layer, the moment it is not. fileName is read only to scrub it out
     // of a failure report; it changes together with bytesUrl, and so does docTextUrl — both are the
     // same downloadUrl with a different mode on the end.
-  }, [kind, bytesUrl, docTextUrl, fileName, mimeType, redactPhones, allowDownload]);
+  }, [kind, bytesUrl, docTextUrl, scanLinksUrl, scanLinksAllowed, fileName, mimeType, redactPhones, allowDownload]);
 
 
   // A failed in-page render must never be a dead end. Whatever went wrong — a document the
@@ -862,6 +898,28 @@ export function CvDocumentView({
           )}
         </p>
       </div>
+    </div>
+  ) : null;
+
+  // ── A SCANNED CV'S ADDRESSES, ABOVE THE PICTURE (owner, 20 Dec 2026) ─────────────────────────
+  //
+  // Outside the zoom, so it stays readable and tappable however small the page is drawn, and it
+  // says in words where the addresses came from: the reading made when the CV arrived, not the ink.
+  const scanLinkStrip = scanLinkList.length > 0 ? (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-200 bg-white px-4 py-1.5">
+      <span className="text-phx-xs font-bold uppercase tracking-wide text-slate-500">Read from this scanned CV</span>
+      {scanLinkList.map((link) => (
+        <a
+          className="inline-flex min-h-8 items-center gap-1.5 break-all text-sm font-semibold text-sky-700 underline-offset-2 hover:underline"
+          href={link.href}
+          key={link.href}
+          rel="noopener noreferrer nofollow"
+          target="_blank"
+        >
+          {link.kind === "email" ? <Mail aria-hidden="true" className="h-3.5 w-3.5 shrink-0" /> : <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />}
+          {link.label}
+        </a>
+      ))}
     </div>
   ) : null;
 
@@ -949,7 +1007,14 @@ export function CvDocumentView({
     );
 
 
-  if (!canFit) return <div className={className}>{documentBody}</div>;
+  if (!canFit) {
+    return (
+      <div className={className}>
+        {scanLinkStrip}
+        {documentBody}
+      </div>
+    );
+  }
 
   const fitButton = (mode: "width" | "page", label: string, title: string) => (
     <button
@@ -1013,6 +1078,7 @@ export function CvDocumentView({
           {zoomControls}
         </div>
       ) : null}
+      {scanLinkStrip}
       {/*
         CSS `zoom`, not `transform: scale()`, and that is the whole reason this is three lines
         instead of thirty. `transform` does not affect layout: the scaled document keeps its
