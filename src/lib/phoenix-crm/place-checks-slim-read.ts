@@ -13,12 +13,12 @@ type Row = Record<string, unknown>;
  * 🔴 THE SIGNBOARD COLUMN IS READ BY THE KEYS THE BOARD SHOWS, NEVER WHOLE (owner, 16 Nov 2026: "fix the
  * place checks slowness"). The column keeps every sign the reader saw and the reader's note: 7.7 MB of
  * the 18 MB the 6,558 places in use weigh (measured 16 Nov 2026), and the board reads six small keys of
- * it — `signboardOf` (verdict, problem, reason, signText, retake) and `signboardHoldStillReading`
- * (attempts). So the database picks those keys out, one aliased column each (`signboard_check->key`),
+ * it — `signboardOf` (verdict, problem, reason, signText, retake, and since 20 Dec 2026 `readFrom`: the
+ * board read on another photo) and `signboardHoldStillReading` (attempts). So the database picks those keys out, one aliased column each (`signboard_check->key`),
  * and `signboardCheckRead` puts them back into the object both readers take. A key either reader starts
  * reading must be added HERE, or it reads as absent — the test holds this list against the readers.
  */
-export const SIGNBOARD_KEYS_THE_BOARD_READS = ["verdict", "problem", "reason", "signText", "retake", "attempts"] as const;
+export const SIGNBOARD_KEYS_THE_BOARD_READS = ["verdict", "problem", "reason", "signText", "retake", "attempts", "readFrom"] as const;
 
 const SIGNBOARD_KEY_ALIAS = "sb_";
 

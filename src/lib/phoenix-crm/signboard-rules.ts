@@ -9,6 +9,7 @@ import {
 } from "@/lib/phoenix-crm/signboard-name-spelling";
 import { jaccardSimilarity, nameTokens } from "@/lib/pharmacy-master/pharmacy-matching";
 import { distinctiveWords, editDistanceAtMostOne, wordsAreInListing } from "@/lib/phoenix-crm/google-place-rules";
+import { distanceMeters } from "@/lib/phoenix-crm/geo";
 import type { PhoenixCrmListType } from "@/lib/phoenix-crm/types";
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -224,7 +225,16 @@ export type PhoenixCrmSignboardCheck = {
    * next read of the same photo starts in quarters (`signboardStartsInParts`). Absent otherwise.
    */
   fullBoard?: boolean;
+  /**
+   * This photo was never read: the board in front of it had already been read on ANOTHER place's photo,
+   * taken this many metres away, and that reading names him (`boardReadingThatNamesHim`, owner, 20 Dec
+   * 2026, "Reuse board readings"). The signs kept are that photo's. Absent on a photo read itself.
+   */
+  readFrom?: SignboardReadFrom;
 };
+
+/** Where a borrowed reading came from: the place whose photo was read, how far away, and when it was taken. */
+export type SignboardReadFrom = { placeId: string; meters: number; takenAt: string };
 
 // ── The stamp band ──────────────────────────────────────────────────────────────────────────────
 //
@@ -1781,6 +1791,98 @@ export function signboardReadsCustomerName(
   input: { customerName: string | null; listType: PhoenixCrmListType },
 ): boolean {
   return signs.some((sign) => signNamesCustomerOnSign(sign, input).matches === true);
+}
+
+// ── One board, read once, for every doctor photographed in front of it ─────────────────────────
+//
+// 🔴 OWNER, 20 DEC 2026, "Reuse board readings": a medical centre's front can carry dozens of doctors'
+// plates, and every doctor validated there was its own photo read whole — one rep photographed five
+// doctors at the El Kot Medical Group in Al-Balyana between 13:04 and 13:10 Cairo, every whole read of
+// that board ran out of room, and Dr عصام القاضي's own photo waited until 13:49 although the 13:06 and
+// 13:07 photos had already read his name on the same front, 5 m away.
+//
+// So before a doctor's photo is read, the readings already stored for photos taken within
+// `SIGNBOARD_BOARD_REUSE_METERS` of it are asked whether they name him, by the SAME judge his own photo
+// would get. Replayed on production's 1,907 doctors' photo places of 30 days (20 Dec 2026): 465 had a
+// reading that near, it confirmed 103, every one of them a doctor his own photo also confirmed but one
+// whose own photo had been filed never readable, and it never confirmed a doctor whose own photo named
+// someone else. A random other doctor's name matched those readings 4 times in 2,573 — the matcher's
+// own allowance, measured at 25 in 11,170 on the doctors' own readings of the same boards.
+//
+// 🔴 ONLY A MATCH IS BORROWED. A reading of another photo can show he IS on the board; it can never say
+// he is not, because that photo was pointed at someone else's plate. Anything short of a match leaves
+// his own photo to be read exactly as before.
+// 🔴 A BORROWED READING NEVER LENDS AGAIN, or a chain of 30 m steps would carry one board down a street.
+// 🔴 DOCTORS ONLY: an AM photo is read for its place's own name, never a person's (the owner's ruling).
+
+/** How far apart two photos' own readings may be and still stand in front of the same board. */
+export const SIGNBOARD_BOARD_REUSE_METERS = 30;
+/** How long a board's reading stays good for the doctors photographed in front of it after (or before) it. */
+export const SIGNBOARD_BOARD_REUSE_DAYS = 30;
+
+/** A reading stored on another place, with where and when its photo was taken. */
+export type StoredBoardReading = {
+  placeId: string;
+  lat: number;
+  lon: number;
+  /** When that photo was taken (`photo_captured_at`). */
+  takenAt: string;
+  check: PhoenixCrmSignboardCheck;
+};
+
+/**
+ * The stored reading of a photo taken in front of the same board that names this doctor, judged as his
+ * own photo would be — or null, and his photo is read as before. The nearest such reading wins.
+ */
+export function boardReadingThatNamesHim(input: {
+  customerName: string;
+  listType: PhoenixCrmListType;
+  /** The doctor's own photo: where it was taken (its own reading, never the pin) and when. */
+  photo: { lat: number; lon: number; takenAt: Date };
+  readings: readonly StoredBoardReading[];
+}): PhoenixCrmSignboardCheck | null {
+  if (input.listType !== "PM" || !signboardNameIsUsable(input.customerName)) return null;
+  const { lat, lon, takenAt } = input.photo;
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Number.isNaN(takenAt.getTime())) return null;
+  const maxAgeMs = SIGNBOARD_BOARD_REUSE_DAYS * 86_400_000;
+  const subject = { customerName: input.customerName, listType: input.listType };
+  const near = input.readings
+    .map((reading) => ({ meters: distanceMeters({ lat, lon }, { lat: reading.lat, lon: reading.lon }), reading }))
+    .filter(({ meters, reading }) => {
+      const signs = reading.check?.signs;
+      const at = new Date(reading.takenAt).getTime();
+      return (
+        Array.isArray(signs) &&
+        signs.length > 0 &&
+        !reading.check.readFrom &&
+        Number.isFinite(meters) &&
+        meters <= SIGNBOARD_BOARD_REUSE_METERS &&
+        Number.isFinite(at) &&
+        Math.abs(takenAt.getTime() - at) <= maxAgeMs
+      );
+    })
+    .sort((a, b) => a.meters - b.meters || a.reading.placeId.localeCompare(b.reading.placeId));
+  for (const { meters, reading } of near) {
+    const signs = reading.check.signs;
+    const judged = judgeSignboards({
+      croppedFraction: reading.check.croppedFraction ?? 0,
+      customerName: input.customerName,
+      listType: input.listType,
+      note: reading.check.note ?? null,
+      // A name on paper (`no_plate`) proves no doorway, on that photo or on his.
+      problem: reading.check.problem ?? null,
+      signPresent: null,
+      signs,
+    });
+    if (judged.verdict !== "match" || !signboardReadsCustomerName(signs, subject)) continue;
+    return {
+      ...judged,
+      // Whole metres: the evidence line says "N m away", and GPS is no finer than that.
+      readFrom: { meters: Math.round(meters), placeId: reading.placeId, takenAt: reading.takenAt },
+      strongRead: reading.check.strongRead === true,
+    };
+  }
+  return null;
 }
 
 /**

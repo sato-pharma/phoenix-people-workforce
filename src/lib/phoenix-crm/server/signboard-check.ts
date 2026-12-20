@@ -8,6 +8,7 @@ import { parseAiJson } from "@/lib/ai/parse-ai-json";
 import { throwIfError } from "@/lib/phoenix-crm/server/db";
 import { downloadIssuedPlacePhoto, downloadPhoto } from "@/lib/phoenix-crm/server/photos";
 import {
+  boardReadingThatNamesHim,
   chooseSignToReadAgain,
   firstInListToAnswer,
   jsonbSafe,
@@ -15,6 +16,8 @@ import {
   mergeSignboardParts,
   parseSignboardPhotoProblem,
   readerRanOutOfRoom,
+  SIGNBOARD_BOARD_REUSE_DAYS,
+  SIGNBOARD_BOARD_REUSE_METERS,
   SIGNBOARD_PART_MAX_OUTPUT_TOKENS,
   signboardPartsTimeoutMs,
   signboardQuarters,
@@ -28,6 +31,7 @@ import {
   type SignboardLegibility,
   type SignboardPart,
   type SignboardPhotoProblem,
+  type StoredBoardReading,
 } from "@/lib/phoenix-crm/signboard-rules";
 import type { PhoenixCrmListType } from "@/lib/phoenix-crm/types";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -1167,5 +1171,118 @@ export async function recordPlaceSignboard(
   } catch {
     // Still silent — see the doc above. The answer is how a caller learns of it.
     return false;
+  }
+}
+
+// ── One board, read once (owner, 20 Dec 2026, "Reuse board readings") ───────────────────────────
+//
+// The rule and its replay are `boardReadingThatNamesHim` in signboard-rules.ts. This half only finds the
+// readings: every place in use, real, with its own photo and a stored signboard reading, whose photo was
+// taken within a box a little wider than `SIGNBOARD_BOARD_REUSE_METERS` and inside the reuse window. A
+// box of about 80 m across holds a handful of rows; 100 is a ceiling no building has come near (the
+// densest front of the replay held 9), and the newest are kept if one ever does.
+
+const BOARD_READINGS_ASKED = 100;
+/** The search box's half-width: wider than the reuse radius, so the exact metres are measured in code. */
+const BOARD_BOX_METERS = SIGNBOARD_BOARD_REUSE_METERS + 10;
+
+/**
+ * The stored readings of photos taken in front of the board at this point. Never throws: a read that
+ * fails is no reading to borrow, and the photo is read as before.
+ */
+export async function loadBoardReadingsNear(input: {
+  lat: number;
+  lon: number;
+  takenAt: Date;
+  /** The place being judged, when it is already stored — its own reading is not another photo's. */
+  exceptPlaceId?: string | null;
+}): Promise<StoredBoardReading[]> {
+  const { lat, lon, takenAt } = input;
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Number.isNaN(takenAt.getTime())) return [];
+  const dLat = BOARD_BOX_METERS / 111_320;
+  const dLon = BOARD_BOX_METERS / (111_320 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
+  const windowMs = SIGNBOARD_BOARD_REUSE_DAYS * 86_400_000;
+  try {
+    let query = getSupabaseAdmin()
+      .from("phoenix_crm_places")
+      .select("id, photo_lat, photo_lon, photo_captured_at, signboard_check")
+      .eq("status", "active")
+      .eq("is_test", false)
+      .is("shared_place_id", null)
+      .not("photo_path", "is", null)
+      .not("signboard_check", "is", null)
+      .gte("photo_lat", lat - dLat)
+      .lte("photo_lat", lat + dLat)
+      .gte("photo_lon", lon - dLon)
+      .lte("photo_lon", lon + dLon)
+      .gte("photo_captured_at", new Date(takenAt.getTime() - windowMs).toISOString())
+      .lte("photo_captured_at", new Date(takenAt.getTime() + windowMs).toISOString())
+      .order("photo_captured_at", { ascending: false })
+      .limit(BOARD_READINGS_ASKED);
+    if (input.exceptPlaceId) query = query.neq("id", input.exceptPlaceId);
+    const { data, error } = await query;
+    throwIfError(error);
+    return ((data ?? []) as Array<Record<string, unknown>>).flatMap((row) => {
+      const check = row.signboard_check;
+      const readingLat = Number(row.photo_lat);
+      const readingLon = Number(row.photo_lon);
+      if (!check || typeof check !== "object" || !Number.isFinite(readingLat) || !Number.isFinite(readingLon)) return [];
+      return [
+        {
+          check: check as PhoenixCrmSignboardCheck,
+          lat: readingLat,
+          lon: readingLon,
+          placeId: String(row.id),
+          takenAt: String(row.photo_captured_at ?? ""),
+        },
+      ];
+    });
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * For a doctor's photo being saved now: a reading of the same board that already names him, or null.
+ * `photo` is the photo's OWN reading — a place fixed by its pin has no photo position to stand on.
+ */
+export async function boardReadAlreadyAtTheDoor(input: {
+  customerName: string;
+  listType: PhoenixCrmListType;
+  photo: { lat: number; lon: number } | null;
+  readings: Promise<StoredBoardReading[]> | StoredBoardReading[];
+}): Promise<PhoenixCrmSignboardCheck | null> {
+  if (!input.photo) return null;
+  return boardReadingThatNamesHim({
+    customerName: input.customerName,
+    listType: input.listType,
+    photo: { ...input.photo, takenAt: new Date() },
+    readings: await input.readings,
+  });
+}
+
+/**
+ * For a place already stored (the night's pass, the held re-read): a reading of the same board, on
+ * ANOTHER place's photo, that names him — or null, and his own photo is read as before. Never throws.
+ */
+export async function boardReadForStoredPlace(
+  placeId: string,
+  subject: { customerName: string; listType: PhoenixCrmListType },
+): Promise<PhoenixCrmSignboardCheck | null> {
+  if (!placeId || subject.listType !== "PM") return null;
+  try {
+    const { data, error } = await getSupabaseAdmin()
+      .from("phoenix_crm_places")
+      .select("id, photo_lat, photo_lon, photo_captured_at, is_test")
+      .eq("id", placeId)
+      .maybeSingle();
+    throwIfError(error);
+    const row = data as Record<string, unknown> | null;
+    if (!row || row.is_test === true || row.photo_lat == null || row.photo_lon == null) return null;
+    const photo = { lat: Number(row.photo_lat), lon: Number(row.photo_lon), takenAt: new Date(String(row.photo_captured_at ?? "")) };
+    const readings = await loadBoardReadingsNear({ ...photo, exceptPlaceId: placeId });
+    return boardReadingThatNamesHim({ ...subject, photo, readings });
+  } catch {
+    return null;
   }
 }

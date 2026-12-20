@@ -2431,6 +2431,7 @@ import { runPhoenixCrmHeldSignboardTests } from "./phoenix-crm-held-signboard.te
 import { runPhoenixCrmPlaceCheckAdviceTests } from "./phoenix-crm-place-check-advice.test.ts";
 import { runPhoenixCrmBuildingSignTests } from "./phoenix-crm-building-sign.test.ts";
 import { runPhoenixCrmSignWinsTests } from "./phoenix-crm-sign-wins.test.ts";
+import { runPhoenixCrmSignboardBoardReuseTests } from "./phoenix-crm-signboard-check-board-reuse.test.ts";
 import { runPhotoRotationTests } from "./photo-rotation.test.ts";
 import { runPhoenixCrmPlaceCheckScorecardTests } from "./phoenix-crm-place-check-scorecard.test.ts";
 import { runPhoenixCrmPlaceChecksOnDemandTests } from "./phoenix-crm-place-checks-on-demand.test.ts";
@@ -8861,6 +8862,11 @@ await runTest(
 await runTest(
   "the Phoenix CRM place checks' SIGN WINS rule, the advice a decision keeps, and the 30-day agreement (the rebuild, owner 23 Nov 2026: \"REBUILD FROM SCRATCH\", then \"Yes, the sign wins\"). Pinned: the system approves a place only Google held whose sign names the customer, and never a short-named clinic customer, a place with an open integrity case, one the SFE Manager recommended on, a seating, a sign or timetable hold, a test entry or a place captured before the rule; it only ever approves, through the system's one approve path; it stops after more than 1 take-back in 20 over 30 days and a switch that cannot be read is off; both doors tell him only about a hold the rule left, and run the rule after the door's reading is recorded; the hourly pass rides the roll-up; a decision keeps the advice the page showed, read while the row waits and never overwritten by a take-back; Check it yourself is counted and never scored; a place the system approved is not his agreement until he takes it back; ready asks 19 in 20 over at least 20 decisions",
   runPhoenixCrmSignWinsTests,
+);
+
+await runTest(
+  "one board, read once, for every doctor photographed in front of it (owner, 20 Dec 2026, \"Reuse board readings\"). Pinned: a stored reading of another photo taken within 30 m and 30 days that names the doctor confirms him by the same judge and says which photo, how far; the nearest wins; a reading that names only someone else never files him as anyone; a borrowed reading never lends again; a name on paper, an AM place and a one-word name never borrow; only a real, active, unseated photo with its own reading lends, never his own place's; and the door, the night's pass and the held re-read all ask the board before reading his photo",
+  runPhoenixCrmSignboardBoardReuseTests,
 );
 
 await runTest(
