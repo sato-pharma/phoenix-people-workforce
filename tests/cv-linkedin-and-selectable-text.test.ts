@@ -254,6 +254,28 @@ export function runCvLinkedInAndSelectableTextTests() {
   assert.match(viewer, /link\.target = "_blank";\s*link\.rel = "noopener noreferrer nofollow";/, "a PDF link opens in a new tab");
   assert.match(viewer, /anchor\.target = "_blank";\s*anchor\.rel = "noopener noreferrer nofollow";/, "and so does a text link");
 
+  // ── 8 · A Word CV's links: guarded, in a new tab, and its printed addresses open (20 Dec 2026) ──
+  //
+  // docx-preview copies a Word hyperlink's address into an <a> unchecked and with no target, and
+  // this app's script policy allows inline script, so a `javascript:` link in an applicant's file
+  // would have run inside Phoenix. Every anchor the Word view holds now passes `safeCvLinkHref`
+  // or loses its href — on the same gate as a PDF's links — and the addresses the CV prints as
+  // plain text (every one of the seven newest Word CVs) are linked where they stand.
+  const wordGate = viewer.match(/const wordLinksAllowed = ([^;]+);/);
+  assert.ok(wordGate, "the Word view decides once whether its links may open");
+  assert.equal(wordGate[1].trim(), "allowDownload && !redactPhones", "on the PDF's gate: never where the CV may not be taken, never on a redacted page");
+  const anchorLoop = blockAfter(viewer, 'for (const anchor of container.querySelectorAll("a")) {');
+  assert.match(anchorLoop, /wordLinksAllowed \? safeCvLinkHref\(anchor\.getAttribute\("href"\)\) : null/, "every Word hyperlink's address goes through the guard");
+  assert.match(anchorLoop, /anchor\.target = "_blank";\s*anchor\.rel = "noopener noreferrer nofollow";/, "and opens in a new tab");
+  assert.match(anchorLoop, /anchor\.removeAttribute\("href"\);/, "a refused or gated address leaves the words without a link");
+  assert.equal((viewer.match(/linkWordText\(container\)/g) ?? []).length, 1, "exactly one place links a Word CV's printed addresses");
+  assert.match(viewer, /if \(wordLinksAllowed\) linkWordText\(container\);/, "and only where its links may open");
+  const wordLinker = blockAfter(viewer, "function linkWordText(container: HTMLElement) {");
+  assert.match(wordLinker, /closest\("a"\)/, "an address already inside a link is left to that link");
+  assert.match(wordLinker, /findCvTextLinks\(text\)/, "it finds addresses with the same finder as a PDF's text");
+  assert.match(wordLinker, /anchor\.target = "_blank";\s*anchor\.rel = "noopener noreferrer nofollow";/, "a printed Word address opens in a new tab");
+  assert.match(css, /\.cv-word-link \{[^}]*color: inherit;[^}]*\}/, "a linked Word address keeps the CV's own ink");
+
   // pdf.js's measuring canvas. TextLayer appends an opaque (`alpha: false`) canvas to <body>, one
   // per language. Unhidden, preflight stacks them as 300x150 black blocks under the app shell on
   // every page the tab visits after a CV — the black band in the bottom-left of Direct Orders,
