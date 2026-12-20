@@ -1003,7 +1003,12 @@ export function CvDocumentView({
         // Sticky, because the reason to reach for it is usually three pages down. Small and quiet:
         // this is a reading surface, and a toolbar that competes with the CV for attention has
         // already lost the point.
-        <div className="sticky top-0 z-10 flex items-center justify-end gap-1 border-b border-slate-200/70 bg-slate-100/90 px-3 py-1.5 backdrop-blur">
+        //
+        // Sticky on BOTH edges (owner, 20 Dec 2026): `top-0` alone held it while scrolling down,
+        // but a zoomed CV panned sideways carried the bar off with the page, and the buttons to
+        // zoom back out went with it. `left-0` pins it to the box's left edge; it is as wide as
+        // the box, so the whole bar stays in view however far the page is panned.
+        <div className="sticky left-0 top-0 z-10 flex items-center justify-end gap-1 border-b border-slate-200/70 bg-slate-100/90 px-3 py-1.5 backdrop-blur">
           {zoomControls}
         </div>
       ) : null}
