@@ -33,6 +33,7 @@
 
 ## Inbox — new notes land here
 - [Satoslim outage resend, 19 Dec](satoslim-outage-resend-2026-12-19.md) - 101 buyers of 17–19 Dec got the confirmation again (77 + 24); recipe corrected in PR 1351.
+- [Ibrahim Rageb's pins, 20 Dec](hand-pins-for-ibrahim-rageb-kafr-battikh-2026-12-20.md) - Pedia D26: القصبي + الوسطاني عبيد pinned; IS 350781 الملاح stays at Damietta city ON PURPOSE.
 
 
 
