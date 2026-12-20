@@ -244,7 +244,8 @@ export function runEmployee360CrmInsightsTests() {
     const root = new URL(`../${dir}/`, import.meta.url);
     for (const entry of readdirSync(root, { recursive: true, encoding: "utf8" })) {
       if (!/\.(ts|tsx)$/.test(entry)) continue;
-      if (readFileSync(new URL(entry, root), "utf8").includes("resolvePhoenixCrmViewerOfSubject")) callers.push(`${dir}/${entry}`);
+      // readdirSync names a nested file with the machine's separator: "\" on the Windows office PC (20 Dec 2026).
+      if (readFileSync(new URL(entry, root), "utf8").includes("resolvePhoenixCrmViewerOfSubject")) callers.push(`${dir}/${entry.replaceAll("\\", "/")}`);
     }
   }
   assert.deepEqual(callers.sort(), ["src/lib/employee-360/crm-insights.ts", "src/lib/phoenix-crm/server/access.ts"], "Employee 360 is the only caller of the subject-built view");
