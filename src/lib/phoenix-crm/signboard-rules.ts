@@ -219,6 +219,11 @@ export type PhoenixCrmSignboardCheck = {
    * (`heldSignboardLostReadToKeep`). Gone with the next read that answers, which replaces the check.
    */
   lostReads?: number;
+  /**
+   * The whole-photo answer ran out of room on this photo (`max_tokens`): a board of many plates. The
+   * next read of the same photo starts in quarters (`signboardStartsInParts`). Absent otherwise.
+   */
+  fullBoard?: boolean;
 };
 
 // ── The stamp band ──────────────────────────────────────────────────────────────────────────────
@@ -1219,6 +1224,15 @@ export function chooseSignToReadAgain(
 /** How far two neighbouring quarters overlap: a plate smaller than this is whole in one of them. */
 export const SIGNBOARD_PART_OVERLAP = 0.2;
 
+/**
+ * The room one quarter's answer gets — more than a whole photo's 2,400, because a quarter is read only
+ * when the board is too full for one answer. 🔴 Measured 20 Dec 2026 on the Al-Qott board in Sohag: two
+ * of its four quarters filled 2,400 tokens in 13.2 s and failed, the other two answered with 1,303 and
+ * 1,326. At Sonnet's ~180 tokens a second, 4,000 is written inside the place's 25 s; a cap is a
+ * ceiling, never a cost — only what is written is billed.
+ */
+export const SIGNBOARD_PART_MAX_OUTPUT_TOKENS = 4_000;
+
 /** One part of the photo, as fractions of the whole image. */
 export type SignboardPart = { left: number; top: number; width: number; height: number };
 
@@ -1313,6 +1327,21 @@ export function firstInListToAnswer<R, T>(
  */
 export function signboardPartsTimeoutMs(placeLeftMs: number, callCapMs: number): number {
   return Math.max(0, Math.min(placeLeftMs, callCapMs));
+}
+
+/**
+ * Does the next read of this photo skip the whole-photo answer and go straight to the four quarters?
+ *
+ * 🔴 A FULL BOARD READ WHOLE FIRST WAS LOST EVERY NIGHT, FOR EVER (20 Dec 2026). The Al-Qott Medical
+ * Group's directory board in Sohag, replayed through the night's own read: the whole-photo answer filled
+ * its 2,400 tokens in 13.1 s and failed, the quarters got the 11.9 s left of the place's 25 s, two
+ * answered in 7.8 and 8.8 s, two timed out — and one missing quarter fails the read, so the place was
+ * `call_failed`, paid for again the next night, and lost the same way. A photo whose whole answer
+ * already ran out of room will run out again: the night reads it in quarters at once, each with the
+ * place's whole time, and the place still costs at most its budget.
+ */
+export function signboardStartsInParts(stored: { fullBoard?: unknown } | null | undefined): boolean {
+  return stored?.fullBoard === true;
 }
 
 /** Did the reader fail because its answer did not fit — the one failure that reading in parts cures? */

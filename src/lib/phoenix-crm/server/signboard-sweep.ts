@@ -42,6 +42,7 @@ import {
   signboardNameIsUsable,
   signboardNextAttempt,
   signboardRejudge,
+  signboardStartsInParts,
   signboardUnjudged,
   type PhoenixCrmSignboardCheck,
   type SignboardBacklogOutcome,
@@ -140,6 +141,8 @@ type SweepPlace = {
   listType: PhoenixCrmListType;
   /** The brick the place's GPS resolved to — an AM name's town word (`signNamesCustomer`). */
   photoBrick: string | null;
+  /** Its photo ran out of room before: read it in quarters at once (`signboardStartsInParts`). */
+  startInParts: boolean;
   /** Verdicts recorded for this place so far. A row written before the field existed has had one. */
   priorAttempts: number;
 };
@@ -167,6 +170,7 @@ function toPlace(row: Row): SweepPlace | null {
     customerName: String(customer.name ?? ""),
     listType: String(customer.list_type ?? "") as PhoenixCrmListType,
     photoBrick: typeof row.brick_name === "string" && row.brick_name.trim() ? row.brick_name : null,
+    startInParts: signboardStartsInParts(stored),
   };
 }
 
@@ -285,9 +289,10 @@ async function readOne(place: SweepPlace): Promise<PhoenixCrmSignboardCheck> {
   if (!signboardApplies(place.listType)) return signboardUnjudged("name_unusable");
   if (!signboardNameIsUsable(place.customerName)) return signboardUnjudged("name_unusable");
   const input = { customerName: place.customerName, listType: place.listType, photoBrick: place.photoBrick, photoPath: place.photoPath };
-  const first = await readStoredPlaceSignboard(input);
+  const first = await readStoredPlaceSignboard(input, { startInParts: place.startInParts });
   if (first.verdict !== "unjudged" || first.reason !== "call_failed") return first;
-  return readStoredPlaceSignboard(input);
+  // A first read lost to a full board is asked again in quarters, with the place's whole time.
+  return readStoredPlaceSignboard(input, { startInParts: place.startInParts || signboardStartsInParts(first) });
 }
 
 /**
@@ -448,9 +453,9 @@ export async function loadUnreadableBacklog(placeIds?: readonly string[]): Promi
 async function readOnceForBacklog(place: SweepPlace): Promise<PhoenixCrmSignboardCheck> {
   if (!signboardApplies(place.listType) || !signboardNameIsUsable(place.customerName)) return signboardUnjudged("name_unusable");
   const input = { customerName: place.customerName, listType: place.listType, photoBrick: place.photoBrick, photoPath: place.photoPath };
-  const first = await readStoredPlaceSignboard(input, { secondLook: false });
+  const first = await readStoredPlaceSignboard(input, { secondLook: false, startInParts: place.startInParts });
   if (first.verdict !== "unjudged" || first.reason !== "call_failed") return first;
-  return readStoredPlaceSignboard(input, { secondLook: false });
+  return readStoredPlaceSignboard(input, { secondLook: false, startInParts: place.startInParts || signboardStartsInParts(first) });
 }
 
 /**
