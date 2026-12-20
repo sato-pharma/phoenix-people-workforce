@@ -659,6 +659,7 @@ export async function loadScreeningWorkspace(
       fitRoleLabel: fit.roleLabel,
       fitScore: fit.score,
       fitVerdict: roleFitVerdict(fit.score),
+      followedUp: candidate.followedUpCv === true,
       folderLabel: filedLabelFor(candidate),
       fullName: candidateDisplayName(candidate.fullName),
       id: candidate.id,
