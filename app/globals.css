@@ -2036,6 +2036,25 @@ html:has(.admin-shell):not(:has(.employee-portal-shell)) {
   background-color: color-mix(in oklab, var(--phx-accent) 18%, transparent);
 }
 
+/* A FINGER-SIZED TAP AREA ON A TOUCH SCREEN (owner, 20 Dec 2026). Fitted to a
+   phone the CV shows at ~38%, so a printed address's own box is 6px tall — too
+   small to hit. An invisible strip, centred on the link, is at least 32 SCREEN
+   pixels tall: the page is scaled by CSS `zoom`, so the height is divided by the
+   same number (`--cv-zoom`, set beside the zoom in cv-preview-modal.tsx). It
+   grows only up and down, never sideways, so two addresses printed side by side
+   ("email • LinkedIn") never cover each other. A mouse keeps the exact box. */
+@media (pointer: coarse) {
+  .cv-link-layer :is(.linkAnnotation > a, .cv-text-link)::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: max(100%, calc(32px / var(--cv-zoom, 1)));
+    transform: translateY(-50%);
+  }
+}
+
 /* A Word CV's address keeps the applicant's own type: only the pointer and the
    house hover tint say it opens (cv-preview-modal.tsx, linkWordText). */
 .cv-word-link {

@@ -811,7 +811,9 @@ export async function runRecruitmentScreeningPageTests() {
   // `zoom`, not `transform: scale()`. transform does not affect layout, so the scaled document
   // keeps its original box and the scroll container either clips the last page or leaves a screen
   // of empty grey under it. zoom reflows, so the container is simply the right size.
-  assert.match(viewer, /style=\{\{ zoom \}\}/, "the fit must be applied with CSS zoom, which reflows");
+  // (`--cv-zoom` rides beside it, 20 Dec 2026: the stylesheet needs the number to size a link's
+  // tap area in screen pixels.)
+  assert.match(viewer, /style=\{\{ zoom(?:, "--cv-zoom": zoom)? \}/, "the fit must be applied with CSS zoom, which reflows");
   // The pin must match a real STYLE, never prose. The component explains at length why it does NOT
   // use transform, and the first cut of this pin read that explanation as the violation it warns
   // against — it turned the required `validate` job red on its own head, 2026-08-27. A CSS value in
