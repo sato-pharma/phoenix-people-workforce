@@ -86,6 +86,7 @@ import {
   fieldCoachingActionLabels,
   fieldCoachingActionSkillKeys,
   fieldCoachingChainSteps,
+  fieldCoachingChainStepsByTrainingManager,
   fieldCoachingFollowUpLabels,
   fieldCoachingFollowUpOutcomes,
   fieldCoachingHeaderLabels,
@@ -330,11 +331,12 @@ function FollowUpBlock({
 
 type ChainPoint = { at: string | null; name: string };
 
-function ChainTracker({ points }: { points: readonly ChainPoint[] }) {
+function ChainTracker({ points, byTrainingManager = false }: { points: readonly ChainPoint[]; byTrainingManager?: boolean }) {
   const current = points.findIndex((point) => !point.at);
+  const steps = byTrainingManager ? fieldCoachingChainStepsByTrainingManager : fieldCoachingChainSteps;
   return (
     <ol aria-label="Who has acknowledged this report" className="grid grid-cols-1 gap-px border border-slate-200 bg-slate-200 sm:grid-cols-2 lg:grid-cols-4">
-      {fieldCoachingChainSteps.map((step, index) => {
+      {steps.map((step, index) => {
         const point = points[index];
         const done = Boolean(point?.at);
         const waiting = index === current;
@@ -996,7 +998,7 @@ function ReportEditor({
         </Figure>
         <Figure label={fieldCoachingHeaderLabels.visitDate}>{formatFormDate(visitDate) || "-"}</Figure>
       </FigureStrip>
-      <ChainTracker points={chain} />
+      <ChainTracker byTrainingManager={byTrainingManager} points={chain} />
       <FormWizard
         badge={badge}
         canJump={() => true}

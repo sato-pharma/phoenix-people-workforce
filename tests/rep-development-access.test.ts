@@ -149,6 +149,12 @@ function runTheTrainingManagerWritesCoaching() {
   for (const name of ["saveCompetency", "saveAppraisal"]) {
     assert.doesNotMatch(functionBody(service, `async function ${name}(`), /canWriteCoaching|requireCoachingWriter/, `${name} stays the District Manager's`);
   }
+
+  // Her own report names her as its writer, on the form, the tracker and the paper.
+  const form = source("../src/components/coaching/rep-development/field-coaching-report-form.tsx");
+  assert.match(form, /const byTrainingManager = report \? report\.writtenByTrainingManager : record\.viewer\.role === "Training Manager";/);
+  assert.match(form, /<ChainTracker byTrainingManager=\{byTrainingManager\} points=\{chain\} \/>/, "the tracker says who shares and who acknowledges her report");
+  assert.match(form, /coachLabel: writerLabel,/, "the printed copy names her as the Training Manager");
 }
 
 function runWhoReads() {

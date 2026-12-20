@@ -200,6 +200,17 @@ export const fieldCoachingChainSteps = [
 ] as const;
 
 /**
+ * The same four, on a report the Training Manager wrote herself (owner, 20 Dec 2026): she shares it,
+ * the rep's acknowledgement signs her step, and the rep's own District Manager is the second line.
+ */
+export const fieldCoachingChainStepsByTrainingManager = [
+  { key: "shared", label: "Training Manager shares" },
+  { key: "rep", label: "Medical Rep acknowledges" },
+  { key: "trainingManager", label: "Training Manager signs" },
+  { key: "secondLine", label: "District Manager acknowledges" },
+] as const;
+
+/**
  * Who follows a gap up. THE OWNER'S GOLDEN RULE: product and medical knowledge belongs to the line's
  * Product Manager, never the Training Manager (.claude/rules/coaching.md) — so on the board the
  * "Medical / product knowledge" skill is marked for him, and every other skill for her.
