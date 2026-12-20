@@ -99,8 +99,9 @@ jobs:
     # not a step failure, so `continue-on-error` cannot absorb it. A STEP that hits its own ceiling
     # fails only that step, which `continue-on-error` turns into a reported finding with the job
     # still green. Account and the two runs it cost: migration-drift-check.yml, above its job.
-    # Pinned by tests/github-workflow-validity.test.ts.
-    timeout-minutes: 15
+    # Pinned by tests/github-workflow-validity.test.ts. 20 = the legs (5 + 5 + 3) plus 2 for the cache
+    # save plus the 5-minute setup allowance that test uses.
+    timeout-minutes: 20
     steps:
       # 🔴 continue-on-error PLUS AN id, NOT A BARE `exit 1` — THIS ALARM'S OWN FAILURE USED TO
       # WITHHOLD THE DEPLOY IT MEASURES. A scheduled run attaches its check suite to whatever commit
@@ -117,10 +118,17 @@ jobs:
       # success so the suite stays green. Same shape as synthetic-journeys.yml and
       # staging-hr-drift-check.yml, whose header states the rule this now obeys: "NEITHER STEP MAY
       # FAIL ON A FINDING … Only a BROKEN check fails."
+      # 🔴 THE BUDGET IS THE 3-MINUTE WAIT PLUS ROOM FOR THE READINGS AFTER IT (2026-12-20). It was
+      # `timeout-minutes: 3` around a `sleep 180`, so every run that found drift hit its own ceiling.
+      # Both December pages (runs 50383754255 and 50608667848) read "has timed out after 3 minutes",
+      # and each wrote its diagnosis ~1.5 s after the wait, a few milliseconds before the cut, only
+      # because the runner stops a step a few seconds late. Cut before that point, the page loses its
+      # cause line and its once-per-commit key, so it repeats every 30 minutes. Pinned by
+      # tests/deploy-drift-settled-ref.test.ts, section 6b.
       - name: Compare production's deployed revision against a SETTLED commit
         id: production
         continue-on-error: true
-        timeout-minutes: 3
+        timeout-minutes: 5
         if: ${{ !inputs.test_alert }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -375,7 +383,7 @@ jobs:
       - name: Compare staging's deployed revision against a SETTLED commit
         id: staging
         continue-on-error: true
-        timeout-minutes: 3
+        timeout-minutes: 5
         if: ${{ !inputs.test_alert && vars.STAGING_TRACKS_BRANCH != '' }}
         env:
           GH_TOKEN: ${{ github.token }}

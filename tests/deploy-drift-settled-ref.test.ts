@@ -204,6 +204,21 @@ export function runDeployDriftSettledRefTests() {
       `${label}: the 3-minute grace period is gone. It costs nothing on a healthy run (only a ` +
         "mismatching run ever sleeps) and it absorbs a build that lands moments later.",
     );
+
+    // 6b — and the step's own budget has room for the readings AFTER that wait (2026-12-20). A
+    // `timeout-minutes: 3` around `sleep 180` cut every drifting run at its ceiling: both December
+    // pages wrote their diagnosis milliseconds before the cut, and a page cut earlier loses its cause
+    // line and its once-per-commit key.
+    const budget = /^ {8}timeout-minutes:\s*(\d+)\s*$/m.exec(body);
+    const wait = /^\s*sleep (\d+)\s*$/m.exec(body);
+    assert.ok(budget, `${label}: the comparison step declares no timeout-minutes of its own.`);
+    assert.ok(wait, `${label}: the comparison step's sleep could not be read, so its budget cannot be checked.`);
+    assert.ok(
+      Number(budget[1]) * 60 >= Number(wait[1]) + 90,
+      `${label}: timeout-minutes is ${budget[1]} around a ${wait[1]}-second wait. The budget must cover ` +
+        "the wait plus at least 90 seconds for the readings after it, or every drifting run is cut at " +
+        "its own ceiling and the page can go out without its cause line or its once-per-commit key.",
+    );
   }
 
   // 7 — the alarm must not send the reader to ci.yml alone, which was green during the incident.
