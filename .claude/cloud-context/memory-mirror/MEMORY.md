@@ -35,7 +35,11 @@
 - [Satoslim outage resend, 19 Dec](satoslim-outage-resend-2026-12-19.md) - 101 buyers of 17–19 Dec got the confirmation again (77 + 24); recipe corrected in PR 1351.
 - [Nada D13 hand pins, 20 Dec](hand-pins-for-nada-d13-sheet-shops-2026-12-20.md) - 5 sheet codes pinned + العطار الشهداء code freed (114 offered, was 109); the rest not on Google or on no sheet.
 - [Ibrahim Rageb's pins, 20 Dec](hand-pins-for-ibrahim-rageb-kafr-battikh-2026-12-20.md) - Pedia D26: القصبي + الوسطاني عبيد pinned; IS 350781 الملاح stays at Damietta city ON PURPOSE.
+- [Unmark a certificate filed as a CV](a-certificate-filed-as-a-cv-is-unmarked-by-its-file-kind.md) - set ats_files.kind='certificate'; never the extraction is_cv (per-candidate). Done for 2 files 20 Dec.
+- [Ahmed Farag's pins, 20 Dec](hand-pins-for-ahmed-farag-gharbia-1-2026-12-20.md) - AIF D14 Tanta: 11 codes at 8 places, seat 103 → 106 of 106; Tanta's catch-all point 30.78649,31.00037 is never a pin.
+- [Khaled Saied's pins, 20 Dec](hand-pins-for-khaled-saied-pedia-gharbia-1-2026-12-20.md) - Pedia D14: 14 codes at 10 places, 115 → 124 shops offered, 89 of 91 doctors; البنداري left (PS 1509023 already on its place).
 - [Fatma Gharib's pins, 20 Dec](hand-pins-for-fatma-gharib-zahraa-maadi-2026-12-20.md) - CNS GZ5: علام pinned (IS 429496, PS 1533551, RM 1250271); حميد has no sheet code; أنيس ورمزي = her "الحلفاوي" link.
+- [Mai Abdelsamea's pins, 20 Dec](hand-pins-for-mai-abdelsamea-sharkia-2-2026-12-20.md) - AIF D25 Faqous/Kafr Saqr: 7 codes at 6 places, shops offered 76 → 81; Kafr Saqr's catch-all point 30.77829,31.63687 is never a pin.
 
 
 
