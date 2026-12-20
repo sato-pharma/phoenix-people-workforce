@@ -936,8 +936,9 @@ export function CvDocumentView({
             ) : null}
           </div>
         ) : null}
-        {/* docx-preview renders its own page-styled markup into this container. */}
-        <div ref={docxContainerRef} />
+        {/* docx-preview renders its own page-styled markup into this container. `cv-word-view`
+            names it for the stylesheet: its links get the phone tap area (app/globals.css). */}
+        <div className="cv-word-view" ref={docxContainerRef} />
       </div>
     ) : (
       <p className="p-5 text-sm text-slate-500">
