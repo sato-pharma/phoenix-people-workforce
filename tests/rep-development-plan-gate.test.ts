@@ -2,10 +2,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import {
+  coachingSecondLineHrId,
   fieldCoachingChainStatus,
   isCoachingSecondLine,
+  isTrainingManagerCoachingReport,
   maySecondLineAcknowledge,
   mayTrainingManagerAcknowledge,
+  mayWriteTrainingManagerActions,
+  TRAINING_MANAGER_COACH_ROLE,
+  trainingManagerSignedByRepAcknowledgement,
   type CoachingChainFacts,
 } from "../src/lib/coaching/rep-development/coaching-chain.ts";
 import {
@@ -178,12 +183,12 @@ function runTheChain() {
   assert.equal(mayTrainingManagerAcknowledge(facts({ notHeld: true, repAcknowledged: true, shared: true }), tm), false, "never on a day that did not take place");
 
   // Step 4: the District Manager's own manager on the directory today, or the Super Admin; never the writer.
-  const report = { coachHrId: DM, coachManagerHrId: "RM-0300" };
+  const report = { coachHrId: DM, secondLineHrId: "RM-0300" };
   assert.equal(isCoachingSecondLine({ hrId: "rm-0300", role: "Regional Manager" }, report), true, "his own manager, whatever the case");
   assert.equal(isCoachingSecondLine({ hrId: "RM-0999", role: "Regional Manager" }, report), false, "another region's manager is not his second line");
-  assert.equal(isCoachingSecondLine({ hrId: DM, role: "District Manager" }, { coachHrId: DM, coachManagerHrId: DM }), false, "never the writer himself");
+  assert.equal(isCoachingSecondLine({ hrId: DM, role: "District Manager" }, { coachHrId: DM, secondLineHrId: DM }), false, "never the writer himself");
   assert.equal(isCoachingSecondLine({ hrId: "B-10", role: "Super Admin" }, report), true);
-  assert.equal(isCoachingSecondLine({ hrId: "RM-0300", role: "Regional Manager" }, { coachHrId: DM, coachManagerHrId: null }), false, "a vacant seat is nobody");
+  assert.equal(isCoachingSecondLine({ hrId: "RM-0300", role: "Regional Manager" }, { coachHrId: DM, secondLineHrId: null }), false, "a vacant seat is nobody");
   assert.equal(maySecondLineAcknowledge(facts({ repAcknowledged: true, shared: true }), true), false, "the Training Manager acknowledges first");
   assert.equal(maySecondLineAcknowledge(facts({ repAcknowledged: true, shared: true, trainingManagerAcknowledged: true }), true), true);
   assert.equal(maySecondLineAcknowledge(facts({ repAcknowledged: true, shared: true, trainingManagerAcknowledged: true }), false), false);
@@ -191,6 +196,47 @@ function runTheChain() {
     maySecondLineAcknowledge(facts({ repAcknowledged: true, secondLineAcknowledged: true, shared: true, trainingManagerAcknowledged: true }), true),
     false,
     "once",
+  );
+}
+
+// A REPORT THE TRAINING MANAGER WROTE HERSELF (owner, 20 Dec 2026): she shares it, the rep
+// acknowledges and that signs her step in her name, and the rep's own District Manager is the second
+// line. Her report never answers a day the District Manager owes.
+function runTheTrainingManagersOwnReport() {
+  const own = (overrides: Partial<CoachingChainFacts> = {}) => facts({ writtenByTrainingManager: true, ...overrides });
+  const tm = { role: "Training Manager" };
+  assert.equal(isTrainingManagerCoachingReport("Training Manager"), true);
+  assert.equal(isTrainingManagerCoachingReport("District Manager"), false);
+  assert.equal(isTrainingManagerCoachingReport(null), false, "a report with no stored role is a District Manager's");
+  assert.equal(TRAINING_MANAGER_COACH_ROLE, "Training Manager", "the stored role is the session's role name");
+
+  assert.equal(mayWriteTrainingManagerActions(own({ shared: true }), tm), false, "her own report carries her actions in its action plan");
+  assert.equal(mayWriteTrainingManagerActions(facts({ shared: true }), tm), true, "a District Manager's report still takes her actions");
+  assert.equal(mayTrainingManagerAcknowledge(own({ repAcknowledged: true, shared: true }), tm), false, "she never acknowledges her own report");
+  assert.equal(mayTrainingManagerAcknowledge(own({ repAcknowledged: true, shared: true }), { role: "Super Admin" }), false, "nor does anyone in her place");
+
+  assert.equal(trainingManagerSignedByRepAcknowledgement({ coachHrId: "OF-0006", coachRole: "Training Manager" }), "OF-0006", "the rep's acknowledgement signs her step, in her name");
+  assert.equal(trainingManagerSignedByRepAcknowledgement({ coachHrId: DM, coachRole: "District Manager" }), null, "a District Manager's report still waits for her");
+  assert.equal(fieldCoachingChainStatus(own({ repAcknowledged: true, shared: true, trainingManagerAcknowledged: true })), "waitingForSecondLine");
+
+  assert.equal(
+    coachingSecondLineHrId({ coachManagerHrId: "AA", coachRole: "Training Manager", repManagerHrId: DM }),
+    DM,
+    "her report's second line is the rep's own District Manager, never her own manager",
+  );
+  assert.equal(coachingSecondLineHrId({ coachManagerHrId: "RM-0300", coachRole: "District Manager", repManagerHrId: DM }), "RM-0300", "his report's is his own manager");
+  assert.equal(coachingSecondLineHrId({ coachManagerHrId: "AA", coachRole: "Training Manager", repManagerHrId: null }), null, "a vacant seat is nobody");
+  const report = { coachHrId: "OF-0006", secondLineHrId: DM };
+  assert.equal(isCoachingSecondLine({ hrId: DM, role: "District Manager" }, report), true, "the rep's District Manager acknowledges it");
+  assert.equal(isCoachingSecondLine({ hrId: "OF-0006", role: "Training Manager" }, report), false, "never the writer herself");
+  assert.equal(maySecondLineAcknowledge(own({ repAcknowledged: true, shared: true }), true), false, "the rep acknowledges first");
+  assert.equal(maySecondLineAcknowledge(own({ repAcknowledged: true, shared: true, trainingManagerAcknowledged: true }), true), true);
+
+  const day = { date: "2027-01-03", repHrId: REP_A };
+  assert.equal(
+    owed({ confirmed: [day], filed: [{ coachHrId: "OF-0006", repHrId: REP_A, visitDate: "2027-01-03" }], planned: [day] }).length,
+    1,
+    "her report on his day answers nothing he owes",
   );
 }
 
@@ -228,5 +274,6 @@ export function runRepDevelopmentPlanGateTests() {
   runTheReasons();
   runTheGateAndItsWords();
   runTheChain();
+  runTheTrainingManagersOwnReport();
   runTheWiring();
 }

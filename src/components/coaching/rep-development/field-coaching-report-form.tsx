@@ -535,7 +535,11 @@ function ReportEditor({
   const [touched, setTouched] = useState(false);
   const prefillRef = useRef<FieldCoachingPrefill | null>(null);
 
-  const canEdit = report ? report.canEdit : record.viewer.canFill;
+  const canEdit = report ? report.canEdit : record.viewer.canWriteCoaching;
+  // THE TRAINING MANAGER'S OWN REPORT (owner, 20 Dec 2026): she is named as its writer, and the rep's
+  // District Manager is its second line (coaching-chain.ts).
+  const byTrainingManager = report ? report.writtenByTrainingManager : record.viewer.role === "Training Manager";
+  const writerLabel = byTrainingManager ? fieldCoachingHeaderLabels.trainingManager : fieldCoachingHeaderLabels.districtManager;
   const canComment = Boolean(report?.canComment);
   const canTmAcknowledge = Boolean(report?.canTmAcknowledge);
   const canSecondLineAcknowledge = Boolean(report?.canSecondLineAcknowledge);
@@ -818,7 +822,7 @@ function ReportEditor({
 
   const printReport = () => {
     const signatureLabels = [
-      fieldCoachingLabels.managerSignature,
+      byTrainingManager ? fieldCoachingLabels.trainingManagerWriterSignature : fieldCoachingLabels.managerSignature,
       fieldCoachingLabels.repSignature,
       fieldCoachingLabels.trainingManagerSignature,
       fieldCoachingLabels.secondLineSignature,
@@ -826,6 +830,7 @@ function ReportEditor({
     const html = fieldCoachingPrintHtml({
       actionPlan,
       callsObserved,
+      coachLabel: writerLabel,
       coachName: report?.coachName ?? record.viewer.name ?? record.rep.managerName ?? "",
       followUp,
       followUpFocus,
@@ -1016,7 +1021,7 @@ function ReportEditor({
             <div className={phxFieldGridClassName}>
               <ReadOnlyField label={fieldCoachingHeaderLabels.rep} value={record.rep.name} />
               <ReadOnlyField
-                label={fieldCoachingHeaderLabels.districtManager}
+                label={writerLabel}
                 value={report?.coachName ?? record.viewer.name ?? record.rep.managerName ?? ""}
               />
               <ReadOnlyField label={fieldCoachingHeaderLabels.line} value={report?.lineName || record.rep.lineName || ""} />
@@ -1622,11 +1627,11 @@ export function FieldCoachingReportForm({ record, variant = "portal" }: { record
   const requested = searchParams.get("report");
   const requestedDate = searchParams.get("date");
   const [presetDate, setPresetDate] = useState<string | null>(() => (/^\d{4}-\d{2}-\d{2}$/.test(requestedDate ?? "") ? requestedDate : null));
-  const [open, setOpen] = useState<string | null>(() => repDevelopmentReportToOpen(requested, reports, record.viewer.canFill));
+  const [open, setOpen] = useState<string | null>(() => repDevelopmentReportToOpen(requested, reports, record.viewer.canWriteCoaching));
   const [seenRequest, setSeenRequest] = useState(requested);
   if (requested !== seenRequest) {
     setSeenRequest(requested);
-    const asked = repDevelopmentReportToOpen(requested, reports, record.viewer.canFill);
+    const asked = repDevelopmentReportToOpen(requested, reports, record.viewer.canWriteCoaching);
     if (asked) setOpen(asked);
   }
   const [notice, setNotice] = useState<string | null>(null);
@@ -1678,7 +1683,7 @@ export function FieldCoachingReportForm({ record, variant = "portal" }: { record
       </FigureStrip>
       <SurveyPanel
         action={
-          record.viewer.canFill ? (
+          record.viewer.canWriteCoaching ? (
             <button className={phxButtonAccentClassName} onClick={() => setOpen("new")} type="button">
               <FilePlus2 className="h-4 w-4" />
               New report
@@ -1692,7 +1697,7 @@ export function FieldCoachingReportForm({ record, variant = "portal" }: { record
           <p className="text-sm text-slate-600">
             {record.viewer.isRep
               ? "No Field Coaching Report has been shared with you yet."
-              : record.viewer.canFill
+              : record.viewer.canWriteCoaching
                 ? "No report yet. Start one after your next coaching visit."
                 : "No Field Coaching Report has been written yet."}
           </p>

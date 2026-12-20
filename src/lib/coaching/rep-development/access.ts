@@ -145,6 +145,19 @@ export function canFillForRep(viewer: RepDevelopmentViewer, rep: RepDevelopmentP
 }
 
 /**
+ * THE TRAINING MANAGER WRITES HER OWN FIELD COACHING REPORT FOR ANY MEDICAL REP (owner, 20 Dec 2026:
+ * "make salma able to do a coaching report her self to the reps"). The Field Coaching Report only:
+ * the Competency Survey and the appraisal stay the District Manager's (canFillForRep). Never her own,
+ * and never a report the District Manager owes — his debt counts his own reports alone (plan-gate.ts).
+ */
+export function canWriteCoachingReportForRep(viewer: RepDevelopmentViewer, rep: RepDevelopmentPerson): boolean {
+  if (canFillForRep(viewer, rep)) return true;
+  if (viewer.role !== "Training Manager" || !normalizeHrId(viewer.hrId)) return false;
+  if (isRepDevelopmentSubject(viewer, rep.hrId)) return false;
+  return isRepDevelopmentRep(rep);
+}
+
+/**
  * May this viewer read this rep's forms as a manager or company reader? `filledByViewer` is true when
  * the viewer filled the form in question — a District Manager keeps reading what he wrote after the
  * rep moves team. The rep's own reading is `isRepDevelopmentSubject`, asked separately.

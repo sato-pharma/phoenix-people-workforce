@@ -34,6 +34,8 @@ export type FieldCoachingPrintInput = {
   /** The site's own address, so the mark loads in a window opened from the page. */
   origin: string;
   repName: string;
+  /** The writer's title: "District Manager", or "Training Manager" on her own report. */
+  coachLabel?: string;
   coachName: string;
   territory: string;
   lineName: string;
@@ -131,7 +133,7 @@ export function fieldCoachingPrintHtml(input: FieldCoachingPrintInput): string {
   const averageOf = (key: string) => summary.sections.find((entry) => entry.key === key)?.average ?? null;
   const facts: Array<[string, string]> = [
     [fieldCoachingHeaderLabels.rep, input.repName],
-    [fieldCoachingHeaderLabels.districtManager, input.coachName],
+    [input.coachLabel ?? fieldCoachingHeaderLabels.districtManager, input.coachName],
     [fieldCoachingHeaderLabels.territory, input.territory],
     [fieldCoachingHeaderLabels.visitDate, day(input.visitDate)],
     [fieldCoachingHeaderLabels.line, input.lineName],

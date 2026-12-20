@@ -12,6 +12,11 @@
 // Each step waits for the one before it. The Super Admin may act in place of steps 3 and 4. A planned
 // day that did not take place (`notHeld`) carries a reason, no scores, and no acknowledgement at all.
 //
+// A REPORT THE TRAINING MANAGER WROTE HERSELF (owner, 20 Dec 2026): she shares it (step 1), the rep
+// acknowledges (step 2), and her own step 3 is signed with the rep's acknowledgement — she wrote it, so
+// she writes no actions on it and acknowledges nothing twice. Its second line (step 4) is the rep's own
+// District Manager, who works the agreed actions with the rep (`coachingSecondLineHrId`).
+//
 // PURE: no database, no session. Pinned by tests/rep-development-plan-gate.test.ts.
 
 import { priorityAreaLines } from "@/lib/coaching/rep-development/calculations";
@@ -24,7 +29,36 @@ export type CoachingChainFacts = {
   repAcknowledged: boolean;
   trainingManagerAcknowledged: boolean;
   secondLineAcknowledged: boolean;
+  /** The Training Manager wrote this report herself. */
+  writtenByTrainingManager?: boolean;
 };
+
+/** The role that writes a Field Coaching Report the Training Manager wrote herself, as `coach_role` stores it. */
+export const TRAINING_MANAGER_COACH_ROLE = "Training Manager";
+
+export function isTrainingManagerCoachingReport(coachRole: string | null | undefined): boolean {
+  return coachRole === TRAINING_MANAGER_COACH_ROLE;
+}
+
+/**
+ * The report's second line: the writer's own manager for a District Manager's report; the rep's own
+ * District Manager (his seat's manager today) for a report the Training Manager wrote herself.
+ */
+export function coachingSecondLineHrId(input: {
+  coachRole: string | null | undefined;
+  coachManagerHrId: string | null | undefined;
+  repManagerHrId: string | null | undefined;
+}): string | null {
+  return (isTrainingManagerCoachingReport(input.coachRole) ? input.repManagerHrId : input.coachManagerHrId) ?? null;
+}
+
+/**
+ * What the rep's acknowledgement also signs: on a report the Training Manager wrote, her own step 3,
+ * in her name. Null on a District Manager's report, whose step 3 is still hers to take.
+ */
+export function trainingManagerSignedByRepAcknowledgement(input: { coachRole: string | null | undefined; coachHrId: string }): string | null {
+  return isTrainingManagerCoachingReport(input.coachRole) ? input.coachHrId : null;
+}
 
 export type CoachingChainStatus = "draft" | "shared" | "waitingForTrainingManager" | "waitingForSecondLine" | "completed" | "notHeld";
 
@@ -39,6 +73,8 @@ export function fieldCoachingChainStatus(facts: CoachingChainFacts): CoachingCha
 /** Step 3: the Training Manager (or the Super Admin in her place), once the rep has acknowledged. */
 export function mayTrainingManagerAcknowledge(facts: CoachingChainFacts, viewer: { role: string }): boolean {
   if (viewer.role !== "Training Manager" && viewer.role !== "Super Admin") return false;
+  // Her own report: the rep's acknowledgement signs her step (trainingManagerSignedByRepAcknowledgement).
+  if (facts.writtenByTrainingManager) return false;
   return !facts.notHeld && facts.shared && facts.repAcknowledged && !facts.trainingManagerAcknowledged;
 }
 
@@ -50,18 +86,21 @@ export function mayTrainingManagerAcknowledge(facts: CoachingChainFacts, viewer:
  */
 export function mayWriteTrainingManagerActions(facts: CoachingChainFacts, viewer: { role: string }): boolean {
   if (viewer.role !== "Training Manager" && viewer.role !== "Super Admin") return false;
+  // Her own report carries her actions in its own action plan.
+  if (facts.writtenByTrainingManager) return false;
   return !facts.notHeld && facts.shared && !facts.trainingManagerAcknowledged;
 }
 
 /**
- * Is this viewer the report's second line? The District Manager's own manager on the directory today —
- * so a Regional Manager who takes the district over acknowledges what is waiting — or the Super Admin.
- * Never the District Manager who wrote it.
+ * Is this viewer the report's second line? `secondLineHrId` is `coachingSecondLineHrId`: the District
+ * Manager's own manager on the directory today — so a Regional Manager who takes the district over
+ * acknowledges what is waiting — or, on the Training Manager's own report, the rep's District Manager.
+ * The Super Admin may act for either. Never whoever wrote it.
  */
-export function isCoachingSecondLine(viewer: { role: string; hrId: string | null | undefined }, input: { coachHrId: string; coachManagerHrId: string | null }): boolean {
+export function isCoachingSecondLine(viewer: { role: string; hrId: string | null | undefined }, input: { coachHrId: string; secondLineHrId: string | null }): boolean {
   if (viewer.role === "Super Admin") return true;
   if (!viewer.hrId || hrIdsMatch(viewer.hrId, input.coachHrId)) return false;
-  return Boolean(input.coachManagerHrId && hrIdsMatch(viewer.hrId, input.coachManagerHrId));
+  return Boolean(input.secondLineHrId && hrIdsMatch(viewer.hrId, input.secondLineHrId));
 }
 
 /** Step 4: the second line, once the Training Manager has acknowledged. */
