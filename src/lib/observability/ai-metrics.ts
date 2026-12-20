@@ -78,8 +78,15 @@ export type AiCallComponent =
  * "AI call failed — Shared OpenAI client: account out of credit" rows for 58 CV reads Claude had answered
  * in full, and they were read as dead extractions. A leg the next provider is about to be asked for is
  * reported as `failed_over`; only the leg nothing follows is a failure.
+ *
+ * 🔴 `read_again` IS AN ANSWER THAT RAN OUT OF ROOM WHILE ITS CALLER READS THE SAME PICTURE AGAIN IN
+ * PARTS, AND IT IS NOT AN AI FAILURE EITHER (owner, 20 Dec 2026: "Stop the false errors"). The signboard
+ * reader's whole-photo read of a full doctors' board fills its answer by design and is read again in four
+ * quarters (`readInParts`); between 13:08 and 13:10 Cairo that day five photos of one medical centre
+ * wrote seven "ran out of room" errors while four of its five places matched. Only a caller that does
+ * read again asks for it (`outOfRoomIsReadAgain`), and each quarter's read reports for itself.
  */
-type AiCallStatus = "success" | "error" | "failed_over";
+type AiCallStatus = "success" | "error" | "failed_over" | "read_again";
 
 /**
  * The ACCOUNT a call was billed to, which is what the out-of-credit alarm names and where its credit is added.
@@ -260,6 +267,9 @@ function describeCode(errorCode: string | undefined): string {
  */
 export function buildAiFailureEvent(record: AiCallRecord): Parameters<typeof logAppError>[0] | null {
   if (record.status === "success") return null;
+  // Its caller is already reading the same picture again in parts, and a part that fails writes its own
+  // row. The Langfuse trace still carries this leg (dispatchAiCall sends it before asking here).
+  if (record.status === "read_again") return null;
 
   const label = COMPONENT_LABELS[record.component] ?? record.component;
   const rescued = record.status === "failed_over";

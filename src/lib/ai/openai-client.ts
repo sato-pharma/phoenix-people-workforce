@@ -7,7 +7,7 @@ import {
   resolveAnthropicModel,
 } from "@/lib/ai/anthropic-fallback";
 import { aiProviderLabel, recordAiCall, type AiCallComponent, type AiCallProvider, type AiCallRecord } from "@/lib/observability/ai-metrics";
-import { logError } from "@/lib/observability/log";
+import { logError, logInfo } from "@/lib/observability/log";
 
 type OpenAiEnv = Record<string, string | undefined>;
 type ResponseCreateInput = Parameters<OpenAI["responses"]["create"]>[0];
@@ -229,11 +229,32 @@ function rescuedBy(code: PhoenixOpenAiErrorCode, failoverTo: AiProviderName | un
   return failoverTo && shouldFailOverToNextProvider(code) ? failoverTo : undefined;
 }
 
-/** The outcome fields `recordAiCall` takes for a failed leg: a rescued one is `failed_over`, never `error`. */
-function legOutcome(
+/** Did the answer stop because it did not fit? The Claude leg's own words for it (anthropic-fallback.ts). */
+export function aiAnswerRanOutOfRoom(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return /max_tokens|max_output_tokens/i.test(message);
+}
+
+/**
+ * Whether this failed leg is one its caller reads again in parts — the one failure that is reported as
+ * `read_again`, with no failure row and no error line. Both halves are needed: the caller must have said it
+ * reads again, AND the answer must have run out of room. A timeout on the same read is still a lost read.
+ */
+export function outOfRoomReadAgain(params: Pick<CreateResponseTextParams, "outOfRoomIsReadAgain">, error: unknown): boolean {
+  return params.outOfRoomIsReadAgain === true && aiAnswerRanOutOfRoom(error);
+}
+
+/**
+ * The outcome fields `recordAiCall` takes for a failed leg: a rescued one is `failed_over`, never `error`,
+ * and one its caller reads again in parts is `read_again`. Out of room is code `failed`, which never fails
+ * over, so the two cannot meet.
+ */
+export function legOutcome(
   code: PhoenixOpenAiErrorCode,
   failoverTo: AiProviderName | undefined,
+  readAgain = false,
 ): Pick<AiCallRecord, "failedOverTo" | "status"> {
+  if (readAgain) return { status: "read_again" };
   const failedOverTo = rescuedBy(code, failoverTo);
   return failedOverTo ? { failedOverTo, status: "failed_over" } : { status: "error" };
 }
@@ -382,6 +403,14 @@ export type CreateResponseTextParams = {
    */
   signal?: AbortSignal;
   /**
+   * The caller reads the same picture again in smaller parts when this answer runs out of room — the
+   * signboard reader's whole-photo read, which hands a full board to `readInParts`. Set, an answer that ran
+   * out of room is NOT an AI failure: it writes no failure row, logs at INFO and reports `read_again`
+   * (`outOfRoomReadAgain`). Unset — every other caller, and each quarter's own read — it is a failure like
+   * any other. Only the Claude leg can run out of room here: OpenAI hands back its cut answer as an answer.
+   */
+  outOfRoomIsReadAgain?: boolean;
+  /**
    * Which provider answers FIRST when both keys are set and `AI_PROVIDER` pins neither — the other is
    * still the second resort when this one's account is dead. Unset keeps the default order.
    */
@@ -525,7 +554,8 @@ async function runAnthropicResponse(
     };
   } catch (error) {
     if (params.signal?.aborted) throw cancelledByCaller();
-    const normalized = normalizeAnthropicError(error, params.purpose, failoverTo);
+    const readAgain = outOfRoomReadAgain(params, error);
+    const normalized = normalizeAnthropicError(error, params.purpose, failoverTo, readAgain);
     recordAiCall({
       component,
       errorCode: normalized.code,
@@ -534,7 +564,7 @@ async function runAnthropicResponse(
       // The account that gave the last refusal: the second, when the first was out of credit too.
       provider: error instanceof AnthropicRequestError ? (error.account ?? "anthropic") : "anthropic",
       purpose: params.purpose,
-      ...legOutcome(normalized.code, failoverTo),
+      ...legOutcome(normalized.code, failoverTo, readAgain),
     });
     throw normalized;
   }
@@ -542,22 +572,29 @@ async function runAnthropicResponse(
 
 // The Anthropic twin of `normalizeOpenAiError`: one PhoenixOpenAiError out, the key redacted from what
 // is logged, and nothing but status / request id / code in the labels.
-function normalizeAnthropicError(error: unknown, context: string, failoverTo?: AiProviderName) {
+function normalizeAnthropicError(error: unknown, context: string, failoverTo?: AiProviderName, readAgain = false) {
   if (error instanceof PhoenixOpenAiError) return error;
   const failure = error instanceof AnthropicRequestError ? error : null;
   const detail = sanitizeOpenAiLogMessage(messageFrom(error));
   const rescued = rescuedBy(failure?.code ?? "failed", failoverTo);
-  logError(
-    rescued ? `Anthropic request failed over to ${aiProviderLabel(rescued)}: ${detail}` : `Anthropic request failed: ${detail}`,
-    {
-      labels: {
-        event: rescued ? "anthropic_failed_over" : "anthropic_request_failed",
-        context,
-        status: failure?.status ?? null,
-        requestId: failure?.requestId ?? null,
+  const where = { context, status: failure?.status ?? null, requestId: failure?.requestId ?? null };
+  if (readAgain) {
+    // INFO, never ERROR: an ERROR line is also an error-board row (log.ts persists every one), and this
+    // answer is already being read again in parts. Its own event keeps it findable in the log stream.
+    logInfo(`Anthropic answer ran out of room, and its caller reads the picture again in parts: ${detail}`, {
+      labels: { event: "anthropic_out_of_room_read_again", ...where },
+    });
+  } else {
+    logError(
+      rescued ? `Anthropic request failed over to ${aiProviderLabel(rescued)}: ${detail}` : `Anthropic request failed: ${detail}`,
+      {
+        labels: {
+          event: rescued ? "anthropic_failed_over" : "anthropic_request_failed",
+          ...where,
+        },
       },
-    },
-  );
+    );
+  }
   return new PhoenixOpenAiError(failure?.code ?? "failed", detail, {
     requestId: failure?.requestId,
     status: failure?.status,

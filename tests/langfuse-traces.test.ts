@@ -95,6 +95,13 @@ export function runLangfuseTracesTests() {
   const rescuedSpan = buildAiCallSpan(rescued, 1_700_000_000_000, "production");
   assert.deepEqual(rescuedSpan.attributes.find((entry) => entry.key === "langfuse.observation.level")?.value, { stringValue: "WARNING" }, "a leg the next account covered is a warning, never an AI failure");
   assert.match(String(rescuedSpan.status.message), /failed over to anthropic/);
+  const readAgainSpan = buildAiCallSpan({ ...answered, status: "read_again", errorCode: "failed" }, 1_700_000_000_000, "production");
+  assert.deepEqual(
+    readAgainSpan.attributes.find((entry) => entry.key === "langfuse.observation.level")?.value,
+    { stringValue: "WARNING" },
+    "an answer its caller reads again in parts is a warning, never an AI failure (20 Dec 2026)",
+  );
+  assert.match(String(readAgainSpan.status.message), /read again in parts/);
   assert.match(buildAiCallSpan(answered, 0, "production").traceId, /^[0-9a-f]{32}$/, "an OpenTelemetry trace id is 32 hex characters");
   assert.match(buildAiCallSpan(answered, 0, "production").spanId, /^[0-9a-f]{16}$/);
 

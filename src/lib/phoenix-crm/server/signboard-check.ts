@@ -517,6 +517,10 @@ async function readSigns(input: {
       // copy of it, and the rep stands at the door for the doubled wait (16.4 s against an 8 s budget).
       maxRetries: 0,
       ...readerParams(input.reader),
+      // 🔴 THE WHOLE-PHOTO READ OF A FULL BOARD IS NOT AN AI FAILURE WHEN IT RUNS OUT OF ROOM (owner, 20 Dec
+      // 2026: "Stop the false errors"): the catch below reads it again in quarters, and a quarter that fails
+      // writes its own row. Only the read that hands over says so — a quarter's own read never does.
+      outOfRoomIsReadAgain: input.partsTimeoutMs !== undefined,
       purpose: "phoenix-crm-signboard",
       reasoning: { effort: "low" },
       signal: input.signal,
