@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertCircle, Download, FileText, Minus, Plus, X } from "lucide-react";
@@ -1014,8 +1014,12 @@ export function CvDocumentView({
         either clips the bottom or leaves a screen of empty grey under it, and every fix for that
         means recomputing a height by hand on every resize. `zoom` reflows, so the container is
         simply the right size and scrolling is correct with no arithmetic at all.
+
+        `--cv-zoom` hands the same number to the stylesheet, so a link's tap area on a phone can
+        be sized in SCREEN pixels (app/globals.css, `.cv-link-layer` under `pointer: coarse`):
+        everything inside is zoomed, so 32px there is 32px ÷ zoom here.
       */}
-      <div ref={contentRef} style={{ zoom }}>
+      <div ref={contentRef} style={{ zoom, "--cv-zoom": zoom } as CSSProperties}>
         {documentBody}
       </div>
     </div>
