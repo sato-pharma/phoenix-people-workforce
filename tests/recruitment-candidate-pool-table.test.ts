@@ -391,8 +391,38 @@ export async function runRecruitmentCandidatePoolTableTests() {
   assert.ok(
     candidatesService.includes("const notACvLoad = loadNotACvCandidates();") &&
       /^\s+notACvLoad,\s*$/m.test(candidatesService) &&
-      candidatesService.includes("const [, , , , latestSends, notACv] = await Promise.all(["),
+      candidatesService.includes("const [, , , , latestSends, notACv, followedUp] = await Promise.all(["),
     "listCandidates must actually start the loader and await its result, or the flag is computed nowhere and every badge below is dead markup",
+  );
+  // The follow-up read (owner, 20 Dec 2026: "Put them first") rides the same Promise.all, and the
+  // flag it sets is what both the queue's second key and the card's "Followed up" mark read.
+  assert.ok(
+    candidatesService.includes("const followUpLoad = loadFollowUpCandidates();") &&
+      /^\s+followUpLoad,\s*$/m.test(candidatesService) &&
+      candidatesService.includes("if (followedUp.has(candidate.id)) candidate.followedUpCv = true;"),
+    "listCandidates must start the follow-up loader and set followedUpCv, or the queue never puts a follow-up first",
+  );
+  // ...and every screen that shows the queue says so (owner, 20 Dec 2026: "mark the follow-ups on the
+  // screening card"): the workstation's row carries the flag, its list row and review header print
+  // "Followed up", and the pool's screening session card does too.
+  assert.ok(
+    read("src/lib/recruitment/screening-workspace.ts").includes("followedUp: candidate.followedUpCv === true,"),
+    "the workstation row must carry the follow-up flag, or neither of its marks can ever draw",
+  );
+  const workstationList = read("src/components/recruitment/workstation/workstation-candidate-list.tsx");
+  assert.ok(
+    workstationList.includes("row.followedUp ||") && /\{row\.followedUp \? \(\s*<Pill tone="info"[^>]*>\s*Followed up/.test(workstationList),
+    "the list row prints Followed up, and a follow-up alone opens the meta line",
+  );
+  const reviewHeader = read("src/components/recruitment/workstation/workstation-review-header.tsx");
+  assert.equal(
+    (reviewHeader.match(/\{followUpPill\}/g) ?? []).length,
+    (reviewHeader.match(/\{statusPill\}/g) ?? []).length,
+    "the review header prints Followed up beside the stage in every layout that prints the stage",
+  );
+  assert.ok(
+    /\{current\.followedUpCv \? \([\s\S]{0,700}Followed up/.test(read("src/components/recruitment/candidate-screening-session.tsx")),
+    "the screening session card prints Followed up",
   );
 
   // Desktop. The badge sits in the role cell — the cell whose emptiness raises the question — and

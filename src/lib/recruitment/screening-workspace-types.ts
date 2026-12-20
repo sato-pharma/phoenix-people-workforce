@@ -83,6 +83,12 @@ export type WorkspaceCandidateRow = {
    * queue order, so a row carrying one is at the top of the list it appears in.
    */
   rating: CandidateRating | null;
+  /**
+   * Sent the same CV again, themselves, a day or more after the first time (followUpCandidateIds).
+   * The queue's second key under the star, so the row says why it sits where it does — owner,
+   * 20 Dec 2026: "mark the follow-ups on the screening card".
+   */
+  followedUp: boolean;
   status: CandidateStatus | null;
   /** The raw column, for the handful of production rows still carrying pre-vocabulary free text. */
   statusRaw: string;

@@ -129,10 +129,10 @@ export function runRecruitmentScreeningOrderTests() {
   // --- which is precisely how #2395 shipped unnoticed.
   for (const family of candidateRoleFamilies) {
     const key = screeningSortKey(row("x", { family }));
-    // `key[1]`, not `key[0]`: the star went in AHEAD of the band on 2026-09-12 and every index after
-    // it moved one along. Reading `key[0]` here would have gone on passing forever — the star is
-    // always a finite number — while quietly testing nothing about the band at all.
-    assert.ok(Number.isFinite(key[1]), `${family} produced a non-finite band rank (${String(key[1])}) — it is unmapped`);
+    // `key[2]`, not `key[0]`: the star went in AHEAD of the band on 2026-09-12 and the follow-up key
+    // behind it on 2026-12-20, and each moved every index after it one along. Reading an earlier index
+    // here would go on passing forever — both are always finite — while testing nothing about the band.
+    assert.ok(Number.isFinite(key[2]), `${family} produced a non-finite band rank (${String(key[2])}) — it is unmapped`);
   }
 
   // --- ...and countByBand must not grow an "undefined" key, which is what it did on main: every
@@ -180,7 +180,24 @@ export function runRecruitmentScreeningOrderTests() {
   // --- three-way experience filter exists to avoid.
   const unansweredKey = screeningSortKey(row("x", { family: "medical_rep", hasPharmaExperience: null }));
   const noKey = screeningSortKey(row("y", { family: "medical_rep", hasPharmaExperience: false }));
-  assert.ok(unansweredKey[2] < noKey[2], "an unanswered flag must outrank a recorded 'no', never tie with it");
+  assert.ok(unansweredKey[3] < noKey[3], "an unanswered flag must outrank a recorded 'no', never tie with it");
+
+  // --- An applicant who sent the same CV again a day later leads every unstarred row, whatever its
+  // --- band (owner, 20 Dec 2026: "Put them first") — and a star still leads them.
+  const followUps = [
+    row("rep", { family: "medical_rep", hasPharmaExperience: true }),
+    row("accountant who followed up", { family: "finance", followedUp: true }),
+    row("starred", { family: "finance", rating: 1 }),
+    row("rep who followed up", { createdAt: "2026-03-01T00:00:00Z", family: "medical_rep", followedUp: true }),
+  ];
+  assert.deepEqual(
+    orderForScreening(followUps, describe).map((r) => r.name),
+    ["starred", "rep who followed up", "accountant who followed up", "rep"],
+    "star first, then the follow-ups in their own band order, then everyone else",
+  );
+  assert.equal(screeningSortKey(row("x"))[1], 1, "no follow-up keeps the place the rest of the key gives");
+  assert.equal(screeningSortKey(row("x", { followedUp: false }))[1], 1);
+  assert.equal(screeningSortKey(row("x", { followedUp: true }))[1], 0);
 
   // --- Newest first inside everything else, which is the rule the table itself uses.
   const byDate = [

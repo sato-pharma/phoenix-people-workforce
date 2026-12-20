@@ -30,6 +30,7 @@ import type { CandidateStatus } from "@/lib/recruitment/candidate-status";
 export const screeningWorkQueues = [
   "new",
   "recommended",
+  "followed_up",
   "unsaved_findings",
   "not_a_cv",
   "manager_feedback",
@@ -45,6 +46,7 @@ export type ScreeningWorkQueue = (typeof screeningWorkQueues)[number];
 export const screeningWorkQueueLabels: Record<ScreeningWorkQueue, string> = {
   all: "Everyone",
   duplicates: "Duplicate review",
+  followed_up: "Followed up",
   interviews: "Interviews today",
   manager_feedback: "Manager feedback",
   new: "New CVs",
@@ -58,6 +60,7 @@ export const screeningWorkQueueLabels: Record<ScreeningWorkQueue, string> = {
 export const screeningWorkQueueDescriptions: Record<ScreeningWorkQueue, string> = {
   all: "Every CV in this pool",
   duplicates: "Same number or same name",
+  followed_up: "Sent the same CV again",
   interviews: "Scheduled for today",
   manager_feedback: "Pending / overdue",
   new: "First review required",
@@ -77,6 +80,7 @@ export const screeningWorkQueueDescriptions: Record<ScreeningWorkQueue, string> 
 export const screeningWorkQueueEmptyLabels: Record<ScreeningWorkQueue, string> = {
   all: "No CVs match the filters above.",
   duplicates: "No two records share a number or a name. Nothing to review.",
+  followed_up: "Nobody here has sent the same CV again a day or more later.",
   interviews: "Nobody is being interviewed today.",
   manager_feedback: "Every CV sent to a manager has been answered.",
   new: "Every CV here has been reviewed at least once.",
@@ -128,6 +132,11 @@ export type WorkQueueInput = {
    * page does.
    */
   unsavedFindings: number;
+  /**
+   * Sent the same CV again, themselves, a day or more after the first time (followUpCandidateIds).
+   * Optional so a fixture that never mentions it reads as "no follow-up", which is nearly everyone.
+   */
+  followedUp?: boolean;
 };
 
 /** How many whole days a CV has been sitting with a manager, as at `now`. */
@@ -230,6 +239,14 @@ export function workQueuesFor(input: WorkQueueInput): ScreeningWorkQueue[] {
   // hide a live applicant to tidy a queue.
   if (input.band === "no_cv") queues.push("not_a_cv");
 
+  // ── THEY CAME BACK TO ASK ────────────────────────────────────────────────────────────────────
+  //
+  // Owner, 20 Dec 2026: "add a Followed up filter to screening". The applicant sent the same CV again
+  // a day or more later — the most interested people in the pool, already first in the queue order
+  // (screening-order.ts) and now reachable as a list of their own. Red-flagged rows are left out, as
+  // from every pile that means "work": a rejected applicant asking again is not waiting on anybody.
+  if (!input.redFlagged && input.followedUp === true) queues.push("followed_up");
+
   return queues;
 }
 
@@ -240,6 +257,7 @@ export function emptyWorkQueueCounts(): WorkQueueCounts {
   return {
     all: 0,
     duplicates: 0,
+    followed_up: 0,
     interviews: 0,
     manager_feedback: 0,
     not_a_cv: 0,

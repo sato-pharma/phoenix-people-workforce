@@ -212,6 +212,13 @@ export function WorkstationReviewHeader({
       {candidateStatusLabel(status)}
     </RecruitmentPill>
   );
+  // FOLLOWED UP, beside the stage wherever the stage prints — the reason this CV came up before ones
+  // that read stronger. Nothing at all for everyone else, which is nearly the whole pool.
+  const followUpPill = row.followedUp ? (
+    <span className="shrink-0" title="Sent the same CV again, themselves, a day or more after the first time. Applicants who follow up are put first in the queue, under starred CVs.">
+      <RecruitmentPill tone="sky">Followed up</RecruitmentPill>
+    </span>
+  ) : null;
   const decisions = (
     <>
       {/* ── THE STARS COME FIRST ──────────────────────────────────────────
@@ -444,6 +451,7 @@ export function WorkstationReviewHeader({
             {row.appliedForText ?? "No job named on the application"}
           </span>
           {statusPill}
+          {followUpPill}
           {decisions}
         </div>
         {afterBands}
@@ -491,6 +499,7 @@ export function WorkstationReviewHeader({
             {row.appliedForText ?? "No job named on the application"}
           </p>
           {statusPill}
+          {followUpPill}
           {actionsToggle}
         </div>
       ) : (
@@ -579,6 +588,7 @@ export function WorkstationReviewHeader({
           <div className="flex shrink-0 flex-col items-end gap-1">
             <span className="flex items-center gap-1.5">
               {statusPill}
+              {followUpPill}
               {actionsToggle}
             </span>
             {/* The fit read, spelled out here rather than abbreviated as it is in the list — this is

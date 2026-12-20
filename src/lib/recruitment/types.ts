@@ -437,6 +437,12 @@ export type Candidate = {
   // and should not pay for the extra query. The profile panel reads the verdict straight off its
   // own StoredCvExtraction.isCv instead, which is fresher than any copy carried on the row.
   notACv?: boolean;
+  /**
+   * True when this applicant sent the same CV again, themselves, at least a day after the first time
+   * (`followUpCandidateIds`). Set by listCandidates from ats_files; absent means no follow-up was
+   * seen, or the read failed — either way the screening queue keeps its old order for them.
+   */
+  followedUpCv?: boolean;
   // What the CV reader answered but was NOT confident enough to write into the columns above —
   // 250 values across the pool, every one of them `confidence: "low"`, which is exactly why
   // selectAutoApplyFields declined them and exactly why they must never be merged into the columns

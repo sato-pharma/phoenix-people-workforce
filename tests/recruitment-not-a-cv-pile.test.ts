@@ -108,4 +108,29 @@ export function runRecruitmentNotACvPileTests() {
     assert.ok(screeningWorkQueueEmptyLabels[queue]?.length > 0, `${queue} needs its own empty sentence`);
     assert.equal(counts[queue], 0, `${queue} must be present in an empty tally`);
   }
+
+  // ── 5 · FOLLOWED UP — the applicants who sent the same CV again a day later ───────────────────
+  //
+  // Owner, 20 Dec 2026: "add a Followed up filter to screening". Its own pile on the rail, so the
+  // follow-ups can be worked as a list; every one also stays in Everyone and in its other piles.
+  assert.ok(screeningWorkQueues.includes("followed_up"), "the Followed up pile is registered");
+  assert.ok(!workQueuesFor(base).includes("followed_up"), "an applicant who never followed up is not in it");
+  assert.ok(
+    !workQueuesFor({ ...base, followedUp: false }).includes("followed_up"),
+    "an explicit false is no follow-up",
+  );
+  const followed = workQueuesFor({ ...base, followedUp: true });
+  assert.ok(followed.includes("followed_up"), "a follow-up is in the Followed up pile");
+  assert.ok(
+    followed.includes("all") && followed.includes("new"),
+    "and stays in Everyone and New CVs — a pile, never a filing",
+  );
+  assert.ok(
+    workQueuesFor({ ...base, followedUp: true, status: "shortlisted" }).includes("followed_up"),
+    "a shortlisted applicant who sent it again is still a follow-up — 10 of the 23 were past first review",
+  );
+  assert.ok(
+    !workQueuesFor({ ...base, followedUp: true, redFlagged: true, status: "rejected" }).includes("followed_up"),
+    "a rejected applicant asking again is not waiting on anybody",
+  );
 }

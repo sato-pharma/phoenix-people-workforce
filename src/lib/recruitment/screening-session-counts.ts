@@ -93,6 +93,8 @@ export function workQueueCountsAfterSession(
     if (row.queues.includes("new") && to !== "new") drop("new");
     if (row.queues.includes("recommended") && to !== "new" && to !== "shortlisted") drop("recommended");
     if (to === "rejected" && !row.queues.includes("red_flagged")) next.red_flagged += 1;
+    // A rejection red-flags the row, and a red-flagged row is in no work pile — Followed up included.
+    if (to === "rejected" && row.queues.includes("followed_up")) drop("followed_up");
   }
   return next;
 }
