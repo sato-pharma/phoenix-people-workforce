@@ -68,6 +68,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/config-review-watch.ps1` | 8974 | `16ab81c04bda987c` |
 | `scripts/deps-refresh-run.mjs` | 5016 | `efc551f19f72b885` |
 | `scripts/doctor-apply.mjs` | 2344 | `0391509ebf846c4b` |
+| `scripts/fair-queue-office-test.sh` | 2491 | `0c52878e719563ee` |
 | `scripts/ff-primary-when-free-detached.sh` | 2569 | `0ed193a11dd4fe96` |
 | `scripts/field-day-nightly.mjs` | 6525 | `0abe551cf78b101f` |
 | `scripts/firefox-user.js-backup-20260913-prememory.js` | 886 | `a2f95371f8d50e95` |
