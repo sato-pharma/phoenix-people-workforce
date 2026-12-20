@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { resolveAccessContext } from "@/lib/auth/server";
+import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { assertPermission } from "@/lib/auth/permissions";
 import { countDirectOrderAwaitingFast } from "@/lib/direct-orders/service";
 import { logError } from "@/lib/observability/log";
@@ -29,6 +29,11 @@ export async function GET(request: Request) {
     await assertPermission(access, "direct_orders", "read");
     return NextResponse.json({ count: await countDirectOrderAwaitingFast(access) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
+    // A refusal (most often a tab whose sign-in ended) is the caller's standing, not a failed read:
+    // a plain 0, as the batched badge read answers it, and never logged.
+    if (isForbiddenError(error)) {
+      return NextResponse.json({ count: 0 }, { headers: { "Cache-Control": "no-store" } });
+    }
     // This used to `catch {}` and return a bare `count: 0`. A DB outage, a statement timeout and a
     // genuinely empty queue then produced the identical answer, and the failure was never recorded
     // anywhere — so an approver with money waiting on their rung saw no badge and no reason to look.
