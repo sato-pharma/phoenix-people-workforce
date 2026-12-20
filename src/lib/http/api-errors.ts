@@ -1,4 +1,5 @@
-import { logError } from "@/lib/observability/log";
+import { isAbandonedIncomingRequest } from "@/lib/error-monitor/benign-disconnect";
+import { logError, logInfo } from "@/lib/observability/log";
 
 export class ApiError extends Error {
   code: string;
@@ -204,8 +205,20 @@ export function describeUnexpectedError(error: unknown): string {
  * happened to it, so a page or route that never logged turned a real database failure into the
  * fallback sentence and nothing else — no line, no app_error_events row (risk review of #6295,
  * 2026-10-23). A route that already logs will now log twice; one extra line is the cheap side.
+ *
+ * 🔴 EXCEPT THE PHONE THAT HUNG UP WHILE STILL SENDING (owner, 20 Dec 2026: "Fix the geocode error").
+ * Node's own `aborted` reset, thrown into a route's `request.json()` (`isAbandonedIncomingRequest`, the
+ * exact code-and-message pair), is nobody's fault and has nobody to answer: it becomes a quiet INFO line,
+ * searchable by its event, and leaves no app_error_events row. Phoenix CRM's routes have done the same since
+ * 27 Nov 2026 (src/lib/phoenix-crm/server/http.ts); every other route reaches it here. Measured: one
+ * "Unable to resolve captured location." row on 20 Dec 2026, 14:51 Cairo, a reverse-geocode request whose
+ * phone was gone, counted as a new error against the release that shipped next.
  */
 function reportRedactedError(error: unknown, fallbackMessage: string) {
+  if (isAbandonedIncomingRequest(error)) {
+    logInfo(`API request abandoned by the client: ${fallbackMessage}`, { labels: { event: "api_client_hung_up" } });
+    return;
+  }
   logError(`API error hidden from the caller: ${fallbackMessage}`, {
     labels: { event: "api_error_redacted" },
     error,
