@@ -40,6 +40,8 @@
 - [Khaled Saied's pins, 20 Dec](hand-pins-for-khaled-saied-pedia-gharbia-1-2026-12-20.md) - Pedia D14: 14 codes at 10 places, 115 → 124 shops offered, 89 of 91 doctors; البنداري left (PS 1509023 already on its place).
 - [Fatma Gharib's pins, 20 Dec](hand-pins-for-fatma-gharib-zahraa-maadi-2026-12-20.md) - CNS GZ5: علام pinned (IS 429496, PS 1533551, RM 1250271); حميد has no sheet code; أنيس ورمزي = her "الحلفاوي" link.
 - [Mai Abdelsamea's pins, 20 Dec](hand-pins-for-mai-abdelsamea-sharkia-2-2026-12-20.md) - AIF D25 Faqous/Kafr Saqr: 7 codes at 6 places, shops offered 76 → 81; Kafr Saqr's catch-all point 30.77829,31.63687 is never a pin.
+- [Ragaa Mosaad's pins, 20 Dec](hand-pins-for-ragaa-mosaad-masir-2026-12-20.md) - AIF D16 مسير: ياسر شاهين + الحسيني pinned (4 codes), doctors with an offer 92 → 98 of 100; Masir's sheet shops sit under B199-1, not B199-3.
+- [Nora Kamal's pins, 20 Dec](hand-pins-for-nora-kamal-menoufia-1-2026-12-20.md) - Pedia D12: 12 codes at 8 places + 2 street pins, shops offered 93 → 101; اميرة شبل = Google's وليد النبوي; Berket's catch-all 30.638678,31.081111 is never a pin.
 
 
 
