@@ -50,9 +50,9 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/account-parity-snapshot.mjs` | 10364 | `d72b3bd91eab7840` |
 | `scripts/account-session-import.ps1` | 2556 | `0256cfd0a91784da` |
 | `scripts/aegis-home-setup-tonight.ps1` | 3175 | `e9447c180abc699a` |
-| `scripts/aegis-home-test.ps1` | 13183 | `8d9d53801feb9101` |
+| `scripts/aegis-home-test.ps1` | 13286 | `bc280f966e590888` |
 | `scripts/aegis-live.sh` | 1050 | `6e90672a03b69e67` |
-| `scripts/aegis-office-test.ps1` | 15682 | `a05112f6a93e9b82` |
+| `scripts/aegis-office-test.ps1` | 15688 | `5939533de033f6de` |
 | `scripts/aegis-test.ps1` | 2717 | `7ccaf85e7780744c` |
 | `scripts/archive-flatten.mjs` | 8401 | `43e5aa9dfc342d4f` |
 | `scripts/build-settings-kit.mjs` | 7443 | `2f6f8a774660031c` |

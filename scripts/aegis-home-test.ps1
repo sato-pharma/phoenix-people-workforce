@@ -58,7 +58,7 @@ try {
     if (-not $base) { $refs += 'refs/remotes/origin/main' }
     elseif ($originMain -ne $base) { git -C $Path merge-base --is-ancestor $base $originMain 2>$null; if ($LASTEXITCODE -eq 0) { $refs += 'refs/remotes/origin/main' } }
   }
-  $exclude = if ($base) { @("^$base") } else { @() }
+  $exclude = if ($base) { @("--not", $base) } else { @() }   # never "^<sha>": Windows PowerShell 5.1 splits it when the sha looks like a number (199e8...)
   $new = [int](git -C $Path rev-list --count @refs @exclude 2>$null | Select-Object -First 1)
   $haveBundle = $false
   if ($new -gt 0) {

@@ -61,10 +61,10 @@ try {
     git -C $Path merge-base --is-ancestor $base $originMain 2>$null
     if ($LASTEXITCODE -eq 0) { $refs += 'refs/remotes/origin/main' }   # moves the office PC's base forward, never back
   }
-  $new = [int](git -C $Path rev-list --count @refs "^$base" 2>$null | Select-Object -First 1)
+  $new = [int](git -C $Path rev-list --count @refs --not $base 2>$null | Select-Object -First 1)
   $haveBundle = $false
   if ($new -gt 0) {
-    git -C $Path bundle create -q "$tmp\run.bundle" @refs "^$base" 2>&1 | Out-Null
+    git -C $Path bundle create -q "$tmp\run.bundle" @refs --not $base 2>&1 | Out-Null
     $haveBundle = Test-Path "$tmp\run.bundle"
     if (-not $haveBundle) { Write-Output 'aegis office test: could not bundle the commits - nothing was tested'; exit 4 }
   }
