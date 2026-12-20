@@ -565,6 +565,12 @@ export type RecruitmentFile = {
   uploadedByHrId: string | null;
   createdAt: string;
   updatedAt: string;
+  /**
+   * The md5 of the file's bytes (`ats_files.content_md5`). Optional because a file built in memory
+   * (an interview's external CV) has none; the screening card counts re-sends of the same bytes with it
+   * (`timesThisCvWasSent`).
+   */
+  contentMd5?: string | null;
 };
 
 // ---------------------------------------------------------------------------

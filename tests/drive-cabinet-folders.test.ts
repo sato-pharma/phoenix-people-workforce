@@ -4,7 +4,14 @@ import path from "node:path";
 
 import { stripComments } from "./support/comment-strip.ts";
 
-import { chooseCvCopies, copyLabelsFor, shouldMirrorCopy, withCopyLabel } from "../src/lib/recruitment/cv-duplicate-copies.ts";
+import {
+  chooseCvCopies,
+  copyLabelsFor,
+  shouldMirrorCopy,
+  timesThisCvWasSent,
+  withCopyLabel,
+} from "../src/lib/recruitment/cv-duplicate-copies.ts";
+import { mapRecruitmentFile } from "../src/lib/recruitment/db.ts";
 import {
   ATS_UPLOAD_CHANNEL_FOLDER,
   CABINET_ROOT_NAME,
@@ -446,6 +453,34 @@ export function runDriveCabinetFolderTests() {
   assert.equal(shouldMirrorCopy("first", rows), true);
   assert.equal(shouldMirrorCopy("second", rows), false);
   assert.equal(shouldMirrorCopy("different", rows), true);
+
+  // ── The re-sends, on the screening card ─────────────────────────────────────────────────────
+  // Owner, 2026-12-20: "Show the re-sends". The rows above are kept as the record of each send, so
+  // the card counts the CV on screen: the same bytes, filed as a CV, the first send included.
+  const sent = [
+    { contentMd5: "aaa", id: "newest", kind: "cv" },
+    { contentMd5: "aaa", id: "older", kind: "cv" },
+    { contentMd5: "aaa", id: "photo", kind: "certificate" },
+    { contentMd5: "bbb", id: "other", kind: "cv" },
+    { contentMd5: null, id: "unknown", kind: "cv" },
+  ];
+  assert.equal(timesThisCvWasSent(sent, "newest"), 2, "two CV copies of the same bytes; the certificate is not a send");
+  assert.equal(timesThisCvWasSent(sent, "other"), 1, "a different CV of the same person counts only itself");
+  assert.equal(timesThisCvWasSent(sent, "unknown"), 1, "no fingerprint is one send, never a guess");
+  assert.equal(timesThisCvWasSent(sent, null), 0);
+  assert.equal(timesThisCvWasSent(sent, "missing"), 0);
+  // The fingerprint has to survive the row mapper, or every card reads 1.
+  assert.equal(mapRecruitmentFile({ content_md5: "3c31afd9", id: "f", kind: "cv" }).contentMd5, "3c31afd9");
+  assert.equal(mapRecruitmentFile({ id: "g", kind: "cv" }).contentMd5, null);
+  const sessionSource = stripComments(
+    fs.readFileSync(path.join(process.cwd(), "src/components/recruitment/candidate-screening-session.tsx"), "utf8"),
+  );
+  assert.ok(
+    sessionSource.includes("timesThisCvWasSent(entry.profile.files, cvFile.id)") &&
+      sessionSource.includes("timesSent > 1 ?") &&
+      sessionSource.includes("Sent {timesSent} times"),
+    "the screening header shows the re-send count of the CV on screen, only when it was sent more than once",
+  );
 
   // ── Telling one candidate's two DIFFERENT CVs apart ───────────────────────────────────────────
   // Owner, 2026-09-07: "add the date to the duplicate names". These are not duplicates in the
