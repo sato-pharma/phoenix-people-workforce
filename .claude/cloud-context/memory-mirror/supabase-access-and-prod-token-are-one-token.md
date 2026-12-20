@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: c5012bc1-201d-45cf-b109-d24ce18cfe8e
-  modified: 2026-12-19T17:35:13.583Z
+  modified: 2026-12-20T08:41:37.055Z
 ---
 
 `SUPABASE_ACCESS_TOKEN` and `SUPABASE_PROD_TOKEN` in `HKCU:\Environment` hold the **same
@@ -29,6 +29,14 @@ staging SQL read answered 201 with 687 public tables, the advisors read 200, and
 `/v1/projects` 403. 🔴 His first attempt saved nothing: copying the clipboard command OVERWROTE the
 token in his clipboard. Use a hidden `Read-Host -AsSecureString` prompt run in his Terminal tab,
 never a clipboard read.
+
+🔴 **"JWT could not be decoded" from `supabase-staging` = the APP is older than the token** (20 Dec 2026):
+the Claude app started 19 Dec 18:28, before the 19:5x save, so every session it spawns has an EMPTY
+`SUPABASE_STAGING_TOKEN` and sends `Bearer ` with nothing after it. The saved token was fine (HTTP 201
+on a staging read the same night). Fix = he quits and reopens the app once (never Claude's act);
+meanwhile staging migrations go through `scripts/apply-sql-file.mjs <file> staging`
+(`PHOENIX_STAGING_DATABASE_URL`, needs no token). Diagnose with `${#SUPABASE_STAGING_TOKEN}` (0 =
+this case) beside the HKCU value's length — never print either.
 
 Where each name is load-bearing:
 
