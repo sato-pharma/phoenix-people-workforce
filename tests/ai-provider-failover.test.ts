@@ -28,10 +28,12 @@ import {
 } from "@/lib/ai/anthropic-fallback.ts";
 import {
   AI_FAILOVER_MIN_LEG_MS,
+  aiAnswerRanOutOfRoom,
   failoverLegTimeoutMs,
   hasAiApiKey,
   isOpenAiOutOfCredit,
   isOpenAiUnavailable,
+  legOutcome,
   noteOpenAiAvailable,
   noteOpenAiUnavailable,
   OPENAI_FAST_MODEL,
@@ -39,12 +41,16 @@ import {
   OPENAI_UNAVAILABLE_MAX_WINDOW_MS,
   OPENAI_UNAVAILABLE_WINDOW_MS,
   openAiUnavailableWindowMs,
+  outOfRoomReadAgain,
   planAiProviders,
   preferAiProvider,
   resetOpenAiAvailability,
   resolveAiProviderMode,
   shouldFailOverToNextProvider,
 } from "@/lib/ai/openai-client.ts";
+import { readerRanOutOfRoom } from "@/lib/phoenix-crm/signboard-rules.ts";
+
+import { stripComments } from "./support/comment-strip.ts";
 
 // The second AI provider (2026-10-18): the OpenAI account failed to recharge, and every AI feature calls
 // ONE function. These tests never reach the network — the adapter takes its fetch as a parameter, and the
@@ -727,8 +733,28 @@ function wiringTests() {
   assert.match(anthropicRun, /recordAiCall\(\{[\s\S]*status: "success"/, "an Anthropic success lands on the AI telemetry board");
   assert.match(
     anthropicRun,
-    /recordAiCall\(\{[\s\S]*\.\.\.legOutcome\(normalized\.code, failoverTo\)/,
+    /recordAiCall\(\{[\s\S]*\.\.\.legOutcome\(normalized\.code, failoverTo, readAgain\)/,
     "an Anthropic failure raises the same alarm as an OpenAI one — and is reported as failed-over when OpenAI is asked next",
+  );
+  // 🔴 AN ANSWER ITS CALLER READS AGAIN IN PARTS IS NOT FILED AS A FAILURE (owner, 20 Dec 2026: "Stop the
+  // false errors"). Both rows it used to write are pinned: the outcome above, and the ERROR line below,
+  // which log.ts also persists to the error board.
+  assert.match(
+    anthropicRun,
+    /const readAgain = outOfRoomReadAgain\(params, error\);\s*const normalized = normalizeAnthropicError\(error, params\.purpose, failoverTo, readAgain\);/,
+    "the Claude leg asks whether its caller reads an out-of-room answer again, before it logs anything",
+  );
+  const anthropicNormalizer = stripComments(client.slice(client.indexOf("function normalizeAnthropicError"), client.indexOf("async function runOpenAiResponse")));
+  assert.match(
+    anthropicNormalizer,
+    /if \(readAgain\) \{\s*logInfo\(/,
+    "and logs it at INFO — never logError, whose line is also an error-board row",
+  );
+  assert.match(anthropicNormalizer, /event: "anthropic_out_of_room_read_again"/, "under its own event, so the log stream can still find it");
+  assert.equal(
+    anthropicNormalizer.indexOf("logError(") > anthropicNormalizer.indexOf("} else {"),
+    true,
+    "the ERROR line is only on the other branch",
   );
 
   // 🔴 A RESCUED LEG IS LABELLED, NOT FILED AS A FAILURE (owner, 23 Oct 2026). Both halves of the
@@ -762,7 +788,7 @@ function wiringTests() {
   // A call stopped by its own caller writes no failure row, logs nothing and never fails over.
   assert.match(
     anthropicRun,
-    /\} catch \(error\) \{\s*if \(params\.signal\?\.aborted\) throw cancelledByCaller\(\);\s*const normalized = normalizeAnthropicError/,
+    /\} catch \(error\) \{\s*if \(params\.signal\?\.aborted\) throw cancelledByCaller\(\);\s*const readAgain = outOfRoomReadAgain\(params, error\);\s*const normalized = normalizeAnthropicError/,
     "a stopped Claude call is not recorded",
   );
   assert.match(anthropicRun, /signal: params\.signal,/, "and the stop reaches the Claude request");
@@ -941,7 +967,57 @@ async function secondAccountTests() {
   resetAnthropicAccountMemory();
 }
 
+// 🔴 20 Dec 2026, 13:08–13:10 Cairo (owner: "Stop the false errors"): the signboard reader's whole-photo read
+// of a full doctors' board ran out of room as designed and was read again in quarters, yet every such answer
+// wrote two failure rows. Only the caller that reads again may say so, and only out of room qualifies.
+function outOfRoomTests() {
+  const fallback = readFileSync("src/lib/ai/anthropic-fallback.ts", "utf8").match(/"(Claude ran out of room[^"]*)"/)?.[1] ?? "";
+  assert.ok(fallback.length > 0, "the Claude leg still names an answer that ran out of room");
+  const outOfRoom = new AnthropicRequestError("failed", fallback, { status: 200 });
+  const timedOut = new AnthropicRequestError("timeout", "The Anthropic request timed out.");
+
+  assert.equal(aiAnswerRanOutOfRoom(outOfRoom), true, "the Claude leg's own words for an answer that did not fit");
+  assert.equal(aiAnswerRanOutOfRoom(timedOut), false, "a timeout is not out of room");
+  for (const error of [outOfRoom, timedOut, new Error("Response incomplete: max_output_tokens"), new Error("busy")]) {
+    assert.equal(
+      aiAnswerRanOutOfRoom(error),
+      readerRanOutOfRoom(error),
+      `the door and the signboard reader agree on which answers are read again in parts: ${error.message}`,
+    );
+  }
+
+  assert.equal(outOfRoomReadAgain({ outOfRoomIsReadAgain: true }, outOfRoom), true, "🔴 the caller reads it again: not a failure");
+  assert.equal(outOfRoomReadAgain({}, outOfRoom), false, "a caller that does not read again keeps its failure row");
+  assert.equal(outOfRoomReadAgain({ outOfRoomIsReadAgain: false }, outOfRoom), false, "nor one that says no");
+  assert.equal(outOfRoomReadAgain({ outOfRoomIsReadAgain: true }, timedOut), false, "a timeout on the same read is still a lost read");
+
+  assert.deepEqual(legOutcome("failed", "openai", true), { status: "read_again" }, "reported as read again, never as an error");
+  assert.deepEqual(legOutcome("failed", "openai", false), { status: "error" }, "and without it, an error as before");
+  assert.deepEqual(legOutcome("failed", undefined), { status: "error" });
+  assert.deepEqual(legOutcome("quota_exceeded", "openai"), { failedOverTo: "openai", status: "failed_over" }, "a dead account still fails over");
+
+  const reader = stripComments(readFileSync("src/lib/phoenix-crm/server/signboard-check.ts", "utf8"));
+  const readSigns = reader.slice(reader.indexOf("async function readSigns("), reader.indexOf("async function readInParts("));
+  assert.ok(
+    readSigns.includes("outOfRoomIsReadAgain: input.partsTimeoutMs !== undefined,"),
+    "the signboard reader says so exactly when the read hands a full board to the quarters",
+  );
+  assert.ok(
+    readSigns.includes("if (input.signal?.aborted || !input.partsTimeoutMs || !readerRanOutOfRoom(error)) return null;"),
+    "and the hand-over it says so for is still there",
+  );
+  const quarters = reader.slice(reader.indexOf("async function readInParts("));
+  const quarterCallAt = quarters.indexOf("readSigns({");
+  const quarterCall = quarters.slice(quarterCallAt, quarters.indexOf("})", quarterCallAt));
+  assert.ok(quarterCallAt >= 0 && quarterCall.includes("jpeg: jpeg as Buffer"), "the quarters still read each part through readSigns");
+  assert.ok(
+    !quarterCall.includes("partsTimeoutMs") && !quarterCall.includes("outOfRoomIsReadAgain"),
+    "a quarter's own read passes no partsTimeoutMs, so a quarter that runs out of room is still a failure row",
+  );
+}
+
 export async function runAiProviderFailoverTests() {
+  outOfRoomTests();
   planningTests();
   modelTests();
   requestShapeTests();
