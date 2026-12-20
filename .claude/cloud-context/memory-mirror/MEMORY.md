@@ -33,6 +33,9 @@
 
 ## Inbox — new notes land here
 - [Satoslim outage resend, 19 Dec](satoslim-outage-resend-2026-12-19.md) - 101 buyers of 17–19 Dec got the confirmation again (77 + 24); recipe corrected in PR 1351.
+- [Nada D13 hand pins, 20 Dec](hand-pins-for-nada-d13-sheet-shops-2026-12-20.md) - 5 sheet codes pinned (113 offered, was 109); العطار left as two branches; the rest not on Google or on no sheet.
+- [Ibrahim Rageb's pins, 20 Dec](hand-pins-for-ibrahim-rageb-kafr-battikh-2026-12-20.md) - Pedia D26: القصبي + الوسطاني عبيد pinned; IS 350781 الملاح stays at Damietta city ON PURPOSE.
+- [Fatma Gharib's pins, 20 Dec](hand-pins-for-fatma-gharib-zahraa-maadi-2026-12-20.md) - CNS GZ5: علام pinned (IS 429496, PS 1533551, RM 1250271); حميد has no sheet code; أنيس ورمزي = her "الحلفاوي" link.
 
 
 
