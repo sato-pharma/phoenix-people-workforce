@@ -1007,8 +1007,11 @@ function outOfRoomTests() {
     "and the hand-over it says so for is still there",
   );
   const quarters = reader.slice(reader.indexOf("async function readInParts("));
+  const quarterCallAt = quarters.indexOf("readSigns({");
+  const quarterCall = quarters.slice(quarterCallAt, quarters.indexOf("})", quarterCallAt));
+  assert.ok(quarterCallAt >= 0 && quarterCall.includes("jpeg: jpeg as Buffer"), "the quarters still read each part through readSigns");
   assert.ok(
-    /readSigns\(\{ jpeg: jpeg as Buffer, question: input\.question, reader: input\.reader, signal: input\.signal, timeoutMs: input\.timeoutMs \}\)/.test(quarters),
+    !quarterCall.includes("partsTimeoutMs") && !quarterCall.includes("outOfRoomIsReadAgain"),
     "a quarter's own read passes no partsTimeoutMs, so a quarter that runs out of room is still a failure row",
   );
 }

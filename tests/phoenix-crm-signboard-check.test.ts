@@ -35,7 +35,9 @@ import {
   mergeSignboardParts,
   firstInListToAnswer,
   readerRanOutOfRoom,
+  SIGNBOARD_PART_MAX_OUTPUT_TOKENS,
   signboardPartsTimeoutMs,
+  signboardStartsInParts,
   spelledOneWay,
   signboardRejudge,
   SIGNBOARD_PART_OVERLAP,
@@ -719,7 +721,7 @@ function checkTwoReaders(): void {
 
   // The second look: taken only when the first found nobody, and then it decides.
   assert.ok(
-    stripped.includes("if (!input.secondLook || judged.verdict === \"match\") return judged;") &&
+    stripped.includes("if (!input.secondLook || judged.verdict === \"match\") return remember(judged);") &&
       stripped.includes("secondLook: atTheDoor ? false : input.secondLook ?? true,"),
     "one look at the door, and no second look once a sign has named him — the one-off read of the old places asks for none either",
   );
@@ -769,7 +771,7 @@ function checkTwoReaders(): void {
 
   // 1 · a lost call is retried inside the same night, and only a lost call.
   assert.ok(
-    /first\.verdict !== "unjudged" \|\| first\.reason !== "call_failed"\) return first;[\s\S]{0,120}return readStoredPlaceSignboard\(input\)/.test(
+    /first\.verdict !== "unjudged" \|\| first\.reason !== "call_failed"\) return first;[\s\S]{0,120}return readStoredPlaceSignboard\(input, \{ startInParts: /.test(
       sweep,
     ),
     "a lost model call is retried immediately — 23% of the first night was spent on calls that answered nothing",
@@ -1125,7 +1127,11 @@ function checkOneReadPerPhoto(): void {
   assert.equal(signboardRetakeIsAtThePlace(Number.NaN, null), false);
 
   const sweep = stripComments(readFileSync("src/lib/phoenix-crm/server/signboard-sweep.ts", "utf8"));
-  assert.ok(sweep.includes("readStoredPlaceSignboard(input, { secondLook: false })"), "one look per old photo");
+  assert.equal(
+    (sweep.match(/readStoredPlaceSignboard\(input, \{ secondLook: false, startInParts: /g) ?? []).length,
+    2,
+    "one look per old photo, and its retry after a lost call",
+  );
   assert.ok(
     sweep.includes("return !stored || (!stored.retake && stored.strongRead !== true);"),
     "a second run reads nothing the first already read",
@@ -1246,7 +1252,7 @@ function checkBoardTooFullForOneAnswer(): void {
     "measured off the place's own deadline when the whole read runs out of room",
   );
   assert.equal(
-    (reader.match(/readSigns\(\{ jpeg: (?:cropped\.jpeg|turned), partsTimeoutMs, question: WIDE_QUESTION,/g) ?? []).length,
+    (reader.match(/readSigns\(\{ jpeg: (?:cropped\.jpeg|turned), onOutOfRoom, partsTimeoutMs, question: WIDE_QUESTION,/g) ?? []).length,
     2,
     "both whole-photo reads, upright and turned, fall back to the quarters",
   );
@@ -1267,6 +1273,47 @@ function checkBoardTooFullForOneAnswer(): void {
   assert.equal(signboardPartsTimeoutMs(8_000 - 5_000, 8_000), 3_000, "the door is unchanged: its one call's cap IS its place budget");
   assert.equal(signboardPartsTimeoutMs(-50, heldCallCap), 0, "a place past its deadline gives the quarters nothing");
   assert.ok(reader.includes("if (answered.length !== parts.length) return null;"), "a board read three-quarters is a lost call, never a reading");
+}
+
+/**
+ * 🔴 20 DEC 2026, 13:08–13:10 CAIRO: THE AL-QOTT MEDICAL GROUP'S BOARDS IN SOHAG RAN OUT OF ROOM SEVEN
+ * TIMES, AND ONE PLACE WAS LOST EVERY NIGHT. Replayed through the night's own read, عصام القاضي مصطقي's
+ * photo: the whole-photo answer filled 2,400 tokens in 13.1 s, the quarters got the 11.9 s left, and the
+ * two densest timed out — then, read in quarters at once, those two filled 2,400 tokens in 13.2 s. With
+ * both halves of this fix: four quarters in 8.1–15.8 s, 1,316–2,919 tokens, a match with his name.
+ */
+function checkFullBoardStartsInParts(): void {
+  assert.equal(signboardStartsInParts({ fullBoard: true }), true, "a photo whose whole answer ran out of room starts in quarters");
+  assert.equal(signboardStartsInParts({ fullBoard: false }), false, "only a board that ran out of room");
+  assert.equal(signboardStartsInParts({ fullBoard: "true" }), false, "only the stored boolean, never a look-alike");
+  assert.equal(signboardStartsInParts({}), false, "a check written before the field reads the whole photo first");
+  assert.equal(signboardStartsInParts(null), false, "a place never read reads the whole photo first");
+
+  assert.ok(SIGNBOARD_PART_MAX_OUTPUT_TOKENS > 2_919, "🔴 a quarter has room for the 2,919 tokens the densest Al-Qott quarter wrote");
+  assert.ok(
+    (SIGNBOARD_PART_MAX_OUTPUT_TOKENS / 180) * 1_000 < 25_000,
+    "a quarter's room is written inside the night's 25 s per place at Sonnet's ~180 tokens a second",
+  );
+
+  const reader = stripComments(readFileSync("src/lib/phoenix-crm/server/signboard-check.ts", "utf8"));
+  assert.ok(
+    reader.includes("if (input.startInParts && input.partsTimeoutMs) return readInParts({ ...input, timeoutMs: input.partsTimeoutMs() });"),
+    "🔴 a photo known to be a full board skips the whole-photo answer and gives its quarters the place's whole time",
+  );
+  assert.ok(reader.includes("maxOutputTokens: SIGNBOARD_PART_MAX_OUTPUT_TOKENS,"), "🔴 each quarter is read with a quarter's room");
+  assert.ok(reader.includes("maxOutputTokens: input.maxOutputTokens ?? 2_400,"), "the whole photo keeps its 2,400");
+  assert.ok(reader.includes("input.onOutOfRoom?.();"), "a whole answer that ran out of room is remembered");
+  assert.ok(reader.includes("const remember = (check: PhoenixCrmSignboardCheck): PhoenixCrmSignboardCheck => (fullBoard ? { ...check, fullBoard: true } : check);"), "the check carries it");
+  assert.ok(reader.includes('if (!first) return remember(unjudged("call_failed", cropped.croppedFraction));'), "🔴 above all on the lost read, which is what is read again");
+  assert.ok(reader.includes("startInParts: !atTheDoor && input.startInParts === true,"), "never at the door: 8 s cannot hold four quarter reads");
+
+  const sweep = stripComments(readFileSync("src/lib/phoenix-crm/server/signboard-sweep.ts", "utf8"));
+  assert.ok(sweep.includes("startInParts: signboardStartsInParts(stored),"), "the night reads the flag off the stored check");
+  assert.equal(
+    (sweep.match(/startInParts: place\.startInParts \|\| signboardStartsInParts\(first\)/g) ?? []).length,
+    2,
+    "🔴 a lost read that ran out of room is asked again in quarters the same night — the nightly pass and the one-off backlog",
+  );
 }
 
 /**
@@ -1700,6 +1747,7 @@ export async function runPhoenixCrmSignboardCheckTests(): Promise<void> {
   checkOwnersSpellingRulings();
   checkStoredReadingsRejudged();
   checkBoardTooFullForOneAnswer();
+  checkFullBoardStartsInParts();
   checkStampBand();
   checkDoorScanner();
   checkOneReadPerPhoto();
