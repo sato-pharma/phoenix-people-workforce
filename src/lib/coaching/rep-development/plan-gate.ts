@@ -28,7 +28,7 @@
 import { canonicalHrIdKey } from "@/lib/hr-id";
 
 /** The Saturday that starts the first plan week of 2027: the first week whose rep days owe a report. */
-export const FIELD_COACHING_REQUIRED_FROM = "2026-12-01"; // PREVIEW ONLY (owner, 20 Dec 2026): reverted before merge; the rule is "2027-01-02".
+export const FIELD_COACHING_REQUIRED_FROM = "2027-01-02";
 
 /**
  * Why a planned day with a rep did not happen, or why he went with a rep he had not planned — the owner's
