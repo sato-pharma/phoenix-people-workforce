@@ -4,8 +4,10 @@ import path from "node:path";
 
 import {
   FIELD_COACHING_BOARD_PORTAL_HREF,
+  FIELD_COACHING_START_NOTICE_LAST_DAY,
   HOME_OWED_VISIBLE_ROWS,
   REP_DEVELOPMENT_PORTAL_PATH,
+  fieldCoachingStartNotice,
   homeOwedCoachingCard,
   homeRegionOwedCard,
 } from "../src/lib/coaching/rep-development/home-owed.ts";
@@ -21,7 +23,9 @@ import { stripComments } from "./support/comment-strip.ts";
  *   3. each row opens that rep's Field Coaching Report tab, on his draft when he has one and on his shared
  *      report when only the off-plan reason is left, in the gate's own words;
  *   4. the District Manager's home streams the card under its own Suspense, and the list is Rep
- *      Development's own owed list, for the District Manager only.
+ *      Development's own owed list, for the District Manager only;
+ *   5. the first week's notice (2 to 8 January 2027) says the reports now count, for a District Manager
+ *      only, and shows even when nothing is owed yet.
  */
 
 function owed(overrides: Partial<OwedCoachingDayView>): OwedCoachingDayView {
@@ -96,7 +100,29 @@ export function runRepDevelopmentHomeOwedTests() {
   );
   const card = read("src/components/employee-portal/dashboards/field-coaching-owed-card.tsx");
   assert.match(card, /homeOwedCoachingCard\(await timedCard\("field_coaching_owed", getDistrictManagerOwedCoaching\(access\)\)\)/);
-  assert.match(card, /if \(!card\) return null;/, "no owed entry, no card");
+  assert.match(card, /if \(!card && !notice\) return null;/, "no owed entry and no first-week notice, no card");
+  assert.match(
+    card,
+    /fieldCoachingStartNotice\(\{\s*isDistrictManager: access\.role === "District Manager" && canOpenRepDevelopment\(access\),\s*today: todayInCairo\(\),\s*\}\)/,
+    "the first-week notice is for a District Manager who may open Rep Development, on today's Cairo date",
+  );
+
+  // 5. The first week's notice (owner, 20 Dec 2026: "Add the 2 Jan notice"): Saturday 2 to Friday 8 January
+  // 2027, for a District Manager only, whether or not he owes anything yet.
+  assert.equal(FIELD_COACHING_START_NOTICE_LAST_DAY, "2027-01-08", "the notice covers the first plan week, Saturday to Friday");
+  const dm = (today: string) => fieldCoachingStartNotice({ isDistrictManager: true, today });
+  assert.equal(dm("2027-01-01"), null, "no notice before the reports start to count");
+  assert.equal(dm("2027-01-09"), null, "no notice once the first week is over: the owed card is the reminder");
+  assert.equal(fieldCoachingStartNotice({ isDistrictManager: false, today: "2027-01-02" }), null, "the notice is the District Manager's alone");
+  const first = dm("2027-01-02");
+  assert.ok(first, "the first morning carries the notice, though nothing is owed yet");
+  assert.equal(first.title, "Starting today, your Field Coaching Reports count.");
+  assert.equal(dm("2027-01-08")?.title, "Since Saturday 2 January, your Field Coaching Reports count.", "the last day of the week still carries it");
+  assert.deepEqual(first.lines, [
+    "Every day a rep records a double visit with you needs a Field Coaching Report, shared with the rep. A saved draft does not count.",
+    "A planned day with no double visit needs a reason, and so does a day with a rep you had not planned.",
+    "Your next weekly plan cannot be sent while any of these is missing.",
+  ]);
   const service = read("src/lib/coaching/rep-development/service.ts");
   const body = service.slice(service.indexOf("export async function getDistrictManagerOwedCoaching"));
   assert.match(

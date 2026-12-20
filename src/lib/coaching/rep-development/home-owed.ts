@@ -13,8 +13,42 @@
 // PURE: no database, no session. Pinned by tests/rep-development-home-owed.test.ts.
 
 import { repDevelopmentHref } from "@/lib/coaching/rep-development/links";
-import { owedDayLabel, type OwedRepDay } from "@/lib/coaching/rep-development/plan-gate";
+import { FIELD_COACHING_REQUIRED_FROM, owedDayLabel, type OwedRepDay } from "@/lib/coaching/rep-development/plan-gate";
 import type { OwedCoachingDayView } from "@/lib/coaching/rep-development/service";
+
+// ─── The first week's notice: the reports start to count ────────────────────────────────────────────────
+//
+// (owner, 20 Dec 2026: "Add the 2 Jan notice".) On the District Manager's portal home, for the whole of the
+// first plan week that owes reports (Saturday 2 to Friday 8 January 2027, Cairo days), whether or not he owes
+// anything yet: on the first morning nothing is owed, so the owed card alone would say nothing. It tells him
+// the gate's own rule (./plan-gate.ts) in three lines, and is gone from 9 January, when the owed card is the
+// reminder. Never an email (.claude/rules/coaching.md: the owed-report reminder is never email).
+
+/** The last day of the first plan week that owes reports: the notice shows FIELD_COACHING_REQUIRED_FROM to this. */
+export const FIELD_COACHING_START_NOTICE_LAST_DAY = "2027-01-08";
+
+export type FieldCoachingStartNotice = {
+  /** "Starting today, your Field Coaching Reports count." */
+  title: string;
+  lines: string[];
+};
+
+/** The notice for this Cairo day, or null outside the first week and for anyone but a District Manager. */
+export function fieldCoachingStartNotice(input: { today: string; isDistrictManager: boolean }): FieldCoachingStartNotice | null {
+  if (!input.isDistrictManager) return null;
+  if (input.today < FIELD_COACHING_REQUIRED_FROM || input.today > FIELD_COACHING_START_NOTICE_LAST_DAY) return null;
+  return {
+    title:
+      input.today === FIELD_COACHING_REQUIRED_FROM
+        ? "Starting today, your Field Coaching Reports count."
+        : "Since Saturday 2 January, your Field Coaching Reports count.",
+    lines: [
+      "Every day a rep records a double visit with you needs a Field Coaching Report, shared with the rep. A saved draft does not count.",
+      "A planned day with no double visit needs a reason, and so does a day with a rep you had not planned.",
+      "Your next weekly plan cannot be sent while any of these is missing.",
+    ],
+  };
+}
 
 /** The portal's Rep Development list; a rep's record is this path and his HR ID. */
 export const REP_DEVELOPMENT_PORTAL_PATH = "/employee-portals/rep-development";
