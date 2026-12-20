@@ -15,6 +15,7 @@ import {
   competencyDiscussionPoints,
   competencyPriorities,
   FIELD_COACHING_ACTION_MAX,
+  FIELD_COACHING_NEXT_VISIT_MAX,
   fieldCoachingActionSkillKeys,
   fieldCoachingFollowUpOutcomes,
   fieldCoachingSections,
@@ -141,6 +142,11 @@ export function normalizeNotObserved(input: unknown, scores: RatingMap): string[
 /** The Training Manager's actions as stored or sent: known skills only, never the Product Manager's, none empty. */
 export function normalizeTrainingManagerActions(input: unknown): TextMap {
   return normalizeTexts(input, fieldCoachingActionSkillKeys, FIELD_COACHING_ACTION_MAX);
+}
+
+/** The writer's action / support for the next visit as stored or sent: any of the 25 skills, none empty. */
+export function normalizeNextVisitActions(input: unknown): TextMap {
+  return normalizeTexts(input, fieldCoachingSkillKeys, FIELD_COACHING_NEXT_VISIT_MAX);
 }
 
 /** The same actions, whatever order their skills were written in. */

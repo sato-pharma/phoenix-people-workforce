@@ -794,6 +794,7 @@ import { runRepDevelopmentCoachingPolishTests } from "./rep-development-coaching
 import { runRepDevelopmentBoardWorkbookTests } from "./rep-development-board-workbook.test.ts";
 import { runRepDevelopmentHomeOwedTests, runRepDevelopmentHomeRegionOwedTests, runRepDevelopmentHomeRepAwaitingTests } from "./rep-development-home-owed.test.ts";
 import { runRepDevelopmentTrainingManagerActionsTests } from "./rep-development-training-manager-actions.test.ts";
+import { runRepDevelopmentNextVisitActionsTests } from "./rep-development-next-visit-actions.test.ts";
 import { runCoachingOldFormRetiredTests } from "./coaching-old-form-retired.test.ts";
 import { runCoachingReportsPeopleTests } from "./coaching-reports-people.test.ts";
 import { runSalesOthersBucketTests } from "./sales-others-bucket.test.ts";
@@ -5268,6 +5269,7 @@ await runTest("Rep Development: a District Manager sees the Field Coaching Repor
 await runTest("Rep Development: a Regional Manager sees which of his District Managers owe Field Coaching Reports on his portal home, the most owed first, reports and reasons counted apart, since the oldest day; nobody owing is no card", runRepDevelopmentHomeRegionOwedTests);
 await runTest("Rep Development: a Medical Rep sees the Field Coaching Reports shared with him that wait for his acknowledgement on his portal home, the oldest five each opening that report on his own record and the rest counted; nothing waiting is no card", runRepDevelopmentHomeRepAwaitingTests);
 await runTest("Rep Development: the Training Manager writes an action for the next visit under each skill from the share until the Training Manager acknowledges, never on product and medical knowledge; the rep and the District Manager read it, the next report shows it again, and nobody else may write it", runRepDevelopmentTrainingManagerActionsTests);
+await runTest("Rep Development: the Field Coaching Report has an optional action / support for the next visit under every skill, saved only when the screen sends it, printed, and shown again on the next report; a new report opens on the coach's last double visit with the rep that has no report, and a day with none offers his recent double visits", runRepDevelopmentNextVisitActionsTests);
 await runTest("the field coaching list opens on the reps who work here now (15 Dec 2026): a leaver is marked and one choice away, the filters offer only people with a report, Red Zone brings both stored red zones, the export follows the list on screen, and an archived sheet with no name never shows its area as a person", runCoachingReportsPeopleTests);
 await runTest("the old coaching form takes no new reports — create and import refuse with 410, acknowledging an old report still works", runCoachingOldFormRetiredTests);
 await runTest("rls gap closure", runRlsGapClosureTests);

@@ -191,12 +191,12 @@ function runTheSuggestions() {
   });
   assert.deepEqual(
     prefill,
-    { callsObserved: 3, nextVisitDate: "2027-01-14", specialties: "Pediatrics, Pharmacy" },
+    { callsObserved: 3, doubleVisitDays: [], nextVisitDate: "2027-01-14", specialties: "Pediatrics, Pharmacy" },
     "only the visits with him on them; most visited first; the next day with THIS rep after the visit",
   );
   assert.deepEqual(
     buildFieldCoachingPrefill({ coachHrId: "DM-0100", planHalves: [], repHrId: "CN-0901", visitDate: VISIT, visits: [] }),
-    { callsObserved: null, nextVisitDate: null, specialties: "" },
+    { callsObserved: null, doubleVisitDays: [], nextVisitDate: null, specialties: "" },
     "a day with no visit suggests nothing, never a zero",
   );
 }

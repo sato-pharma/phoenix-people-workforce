@@ -61,6 +61,7 @@ import {
   normalizeCompliance,
   normalizeDateOnly,
   normalizeFollowUpItems,
+  normalizeNextVisitActions,
   normalizeNotObserved,
   normalizePlanRows,
   normalizeRatings,
@@ -230,11 +231,13 @@ type ReportDbRow = {
   tm_actions: unknown;
   tm_actions_at: string | null;
   tm_actions_by: string | null;
+  /** The writer's own action / support for the next visit, per skill key (owner, 20 Dec 2026); optional. */
+  next_visit_actions: unknown;
   updated_at: string | null;
 };
 
 const reportColumns =
-  "id,rep_hr_id,coach_hr_id,coach_role,visit_date,visit_type,territory,line_name,calls_observed,specialties,scores,observations,key_strengths,priority_areas,action_plan,next_visit_date,follow_up_focus,shared_at,rep_comments,rep_acknowledged_at,tm_acknowledged_at,tm_acknowledged_by,second_line_acknowledged_at,second_line_acknowledged_by,not_held_reason,not_held_reason_code,off_plan_reason_code,off_plan_reason,updated_at,not_observed,previous_actions_review,tm_actions,tm_actions_at,tm_actions_by";
+  "id,rep_hr_id,coach_hr_id,coach_role,visit_date,visit_type,territory,line_name,calls_observed,specialties,scores,observations,key_strengths,priority_areas,action_plan,next_visit_date,follow_up_focus,shared_at,rep_comments,rep_acknowledged_at,tm_acknowledged_at,tm_acknowledged_by,second_line_acknowledged_at,second_line_acknowledged_by,not_held_reason,not_held_reason_code,off_plan_reason_code,off_plan_reason,updated_at,not_observed,previous_actions_review,tm_actions,tm_actions_at,tm_actions_by,next_visit_actions";
 
 type SurveyDbRow = {
   id: string;
@@ -368,6 +371,8 @@ export type FieldCoachingReportView = {
   sharedAt: string | null;
   repComments: string;
   repAcknowledgedAt: string | null;
+  /** The writer's own action / support for the next visit, per skill; optional, empty when none is written. */
+  nextVisitActions: TextMap;
   /** The Training Manager's action for the next visit, per skill; empty when none is written. */
   tmActions: TextMap;
   tmActionsAt: string | null;
@@ -766,6 +771,7 @@ function toReportView(
     id: row.id,
     keyStrengths: row.key_strengths ?? "",
     lineName: row.line_name ?? "",
+    nextVisitActions: normalizeNextVisitActions(row.next_visit_actions),
     nextVisitDate: row.next_visit_date,
     notObserved: normalizeNotObserved(row.not_observed, scores),
     observations: normalizeTexts(row.observations, sectionKeys, 1200),
@@ -1693,7 +1699,7 @@ export async function getFieldCoachingPrefill(access: AccessContext, repHrId: st
   if (!coach || !isActive(rep) || !canWriteCoachingReportForRep(access, rep)) {
     forbidden("only the Medical Representative's own District Manager or the Training Manager writes this report.");
   }
-  return readFieldCoachingPrefill({ coachHrId: coach.hrId, repHrId: rep.hrId, visitDate });
+  return readFieldCoachingPrefill({ coachHrId: coach.hrId, repHrId: rep.hrId, today: currentCairoDateOnlyIso(), visitDate });
 }
 
 // ─── The Field coaching board (part D) ────────────────────────────────────────
@@ -2226,6 +2232,8 @@ async function saveCoaching(
     key_strengths: keyStrengths || null,
     line_name: loaded.rep.lineName ?? null,
     next_visit_date: nextVisitDate,
+    // Written only when the screen sent it, so a tab opened before this box existed never erases one.
+    ...(payload.nextVisitActions !== undefined ? { next_visit_actions: normalizeNextVisitActions(payload.nextVisitActions) } : {}),
     not_observed: notObserved,
     observations,
     ...(offPlanReason ? { off_plan_reason: offPlanReason.text, off_plan_reason_code: offPlanReason.code } : {}),

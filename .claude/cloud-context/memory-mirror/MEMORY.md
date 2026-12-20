@@ -42,6 +42,9 @@
 - [Mai Abdelsamea's pins, 20 Dec](hand-pins-for-mai-abdelsamea-sharkia-2-2026-12-20.md) - AIF D25 Faqous/Kafr Saqr: 7 codes at 6 places, shops offered 76 → 81; Kafr Saqr's catch-all point 30.77829,31.63687 is never a pin.
 - [Ragaa Mosaad's pins, 20 Dec](hand-pins-for-ragaa-mosaad-masir-2026-12-20.md) - AIF D16 مسير: ياسر شاهين + الحسيني pinned (4 codes), doctors with an offer 92 → 98 of 100; Masir's sheet shops sit under B199-1, not B199-3.
 - [Nora Kamal's pins, 20 Dec](hand-pins-for-nora-kamal-menoufia-1-2026-12-20.md) - Pedia D12: 12 codes at 8 places + 2 street pins, shops offered 93 → 101; اميرة شبل = Google's وليد النبوي; Berket's catch-all 30.638678,31.081111 is never a pin.
+- [Mohamed Khaled's pins, 20 Dec](hand-pins-for-mohamed-khaled-fayoum-2026-12-20.md) - AIF GZ6 Fayoum: 20 codes at 15 places + 4 street pins + 4 sign-name codes (اسلام, المطافي, ابو الغيط), doctors with an offer 105 → 114 of 115, shops 27 → 49; the sheets name the pharmacist, the rep the sign; Ibshaway's catch-all 29.357014,30.680538 is never a pin.
+- [Hagar Abu zeid's pins, 20 Dec](hand-pins-for-hagar-abu-zeid-cairo-east-2-2026-12-20.md) - Pedia CA4: 12 codes pinned (9 by their sheet street address — his rule: a clear address is pinned on its street), doctors with an offer 103 → 104 of 104, shops 152 → 166; خالد صبحي held back by a person's record of its code — by design.
+- [Sherif Medhat's pins, 20 Dec](hand-pins-for-sherif-medhat-cairo-east-2-2026-12-20.md) - AIF Cairo East 2: 31 codes at 24 places + 6 street pins + 2 address pins (احمد السيد, الايمان), shops offered 123 → 153; القلج الجديدة, الصيني and ابو ليلة are pinned but too far from any clinic.
 
 
 
