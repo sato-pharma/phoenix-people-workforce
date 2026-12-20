@@ -791,7 +791,7 @@ import { runRepDevelopmentSettingsTests } from "./rep-development-settings.test.
 import { runRepDevelopmentPlanGateTests } from "./rep-development-plan-gate.test.ts";
 import { runRepDevelopmentCoachingPolishTests } from "./rep-development-coaching-polish.test.ts";
 import { runRepDevelopmentBoardWorkbookTests } from "./rep-development-board-workbook.test.ts";
-import { runRepDevelopmentHomeOwedTests } from "./rep-development-home-owed.test.ts";
+import { runRepDevelopmentHomeOwedTests, runRepDevelopmentHomeRegionOwedTests } from "./rep-development-home-owed.test.ts";
 import { runRepDevelopmentTrainingManagerActionsTests } from "./rep-development-training-manager-actions.test.ts";
 import { runCoachingOldFormRetiredTests } from "./coaching-old-form-retired.test.ts";
 import { runCoachingReportsPeopleTests } from "./coaching-reports-people.test.ts";
@@ -5258,6 +5258,7 @@ await runTest("Rep Development plan gate: a District Manager owes a Field Coachi
 await runTest("Rep Development Field Coaching Report polish: it cannot be shared until every skill is rated or N/O, a low score explained and the plan written; it follows up the last visit's actions; Phoenix CRM suggests the calls, specialties and next visit; the Training Manager's board counts planned, shared and owed days per District Manager; the paper prints in the house identity; each working morning a District Manager who owes a report is told which, on the bell and Telegram, never email", runRepDevelopmentCoachingPolishTests);
 await runTest("Rep Development: the Field coaching board downloads as an Excel file in the house identity, every figure the board's own; the Training Manager's own row reads Not asked for Planned and Owed, after the District Managers; every skill, knowledge the Product Manager's; named by month, line and region", runRepDevelopmentBoardWorkbookTests);
 await runTest("Rep Development: a District Manager sees the Field Coaching Reports he owes at the top of his portal home, the oldest five each opening that rep's report and the rest counted; nothing owed is no card", runRepDevelopmentHomeOwedTests);
+await runTest("Rep Development: a Regional Manager sees which of his District Managers owe Field Coaching Reports on his portal home, the most owed first, reports and reasons counted apart, since the oldest day; nobody owing is no card", runRepDevelopmentHomeRegionOwedTests);
 await runTest("Rep Development: the Training Manager writes an action for the next visit under each skill from the share until the Training Manager acknowledges, never on product and medical knowledge; the rep and the District Manager read it, the next report shows it again, and nobody else may write it", runRepDevelopmentTrainingManagerActionsTests);
 await runTest("the field coaching list opens on the reps who work here now (15 Dec 2026): a leaver is marked and one choice away, the filters offer only people with a report, Red Zone brings both stored red zones, the export follows the list on screen, and an archived sheet with no name never shows its area as a person", runCoachingReportsPeopleTests);
 await runTest("the old coaching form takes no new reports — create and import refuse with 410, acknowledging an old report still works", runCoachingOldFormRetiredTests);
