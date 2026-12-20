@@ -106,12 +106,27 @@ function Remove-Run([string]`$dir) {
   if (Test-Path `$dir) { Remove-Item -Recurse -Force `$dir -ErrorAction SilentlyContinue }
 }
 try { (Get-Process -Id `$PID).PriorityClass = 'BelowNormal' } catch { }
-# One test run at a time on this PC, Phoenix's or AEGIS's: the same lock file as office-spare-test.ps1.
-`$lock = `$null; `$waited = `$false; `$deadline = (Get-Date).AddMinutes(60)
+# One test run at a time, FIRST COME FIRST SERVED (owner, 20 Dec 2026: "Make it fair" - until then every waiting run
+# retried every 10 s and the luckiest won, so a run could lose for its whole hour). Each waiting run holds a ticket in
+# queue\ named by when it arrived; only the oldest live ticket may take the lock. A live ticket is held open without
+# delete sharing, so a waiter can delete only a ticket whose run has died. The same block is in office-spare-test.ps1.
+`$q = Join-Path `$PHX 'queue'; New-Item -ItemType Directory -Force `$q | Out-Null
+`$ticketPath = Join-Path `$q ('{0:D19}-$id.ticket' -f [DateTime]::UtcNow.Ticks)
+`$ticket = [IO.File]::Open(`$ticketPath, 'CreateNew', 'ReadWrite', 'Read')
+`$lock = `$null; `$said = -1; `$deadline = (Get-Date).AddMinutes(60)
 while (-not `$lock) {
-  try { `$lock = [IO.File]::Open((Join-Path `$PHX 'test.lock'), 'OpenOrCreate', 'ReadWrite', 'None') }
-  catch { if (-not `$waited) { 'office PC: another test run is going - waiting for it'; `$waited = `$true }; if ((Get-Date) -gt `$deadline) { 'gave up after 60 minutes waiting for the office PC - nothing was tested'; exit 5 }; Start-Sleep 10 }
+  `$ahead = 0
+  foreach (`$t in @(Get-ChildItem `$q -Filter '*.ticket' | Sort-Object Name)) {
+    if (`$t.FullName -eq `$ticketPath) { break }
+    try { [IO.File]::Delete(`$t.FullName) } catch { `$ahead++ }
+  }
+  if (-not `$ahead) { try { `$lock = [IO.File]::Open((Join-Path `$PHX 'test.lock'), 'OpenOrCreate', 'ReadWrite', 'None') } catch { } }
+  if (`$lock) { break }
+  if (`$ahead -ne `$said) { "office PC: another test run is going - waiting for it (`$ahead waiting ahead of this one)"; `$said = `$ahead }
+  if ((Get-Date) -gt `$deadline) { `$ticket.Close(); Remove-Item -LiteralPath `$ticketPath -ErrorAction SilentlyContinue; 'gave up after 60 minutes waiting for the office PC - nothing was tested'; exit 5 }
+  Start-Sleep 5
 }
+`$ticket.Close(); Remove-Item -LiteralPath `$ticketPath -ErrorAction SilentlyContinue
 `$code = 1
 # A stop inside the run keeps its code through the clean-up: an 'exit' here would report the last git command's
 # code instead (20 Dec 2026: a refusal came back as 1, not 4).

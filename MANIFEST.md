@@ -52,7 +52,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/aegis-home-setup-tonight.ps1` | 3175 | `e9447c180abc699a` |
 | `scripts/aegis-home-test.ps1` | 11893 | `1321706daad6d882` |
 | `scripts/aegis-live.sh` | 1050 | `6e90672a03b69e67` |
-| `scripts/aegis-office-test.ps1` | 14613 | `d8869fd53b07de90` |
+| `scripts/aegis-office-test.ps1` | 15682 | `a05112f6a93e9b82` |
 | `scripts/aegis-test.ps1` | 2717 | `7ccaf85e7780744c` |
 | `scripts/archive-flatten.mjs` | 8401 | `43e5aa9dfc342d4f` |
 | `scripts/build-settings-kit.mjs` | 7443 | `2f6f8a774660031c` |
@@ -91,7 +91,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/office-spare-preview.ps1` | 17297 | `ab369e95edd1a557` |
 | `scripts/office-spare-setup.cmd` | 531 | `ba2e4059d9a740db` |
 | `scripts/office-spare-setup.ps1` | 15975 | `7204754d00cf2eaf` |
-| `scripts/office-spare-test.ps1` | 12709 | `34decad4a777c4e5` |
+| `scripts/office-spare-test.ps1` | 13882 | `78bfbd348ed7ee38` |
 | `scripts/office-spare-usb-writer.ps1` | 4460 | `f6e6a8bfa8792f46` |
 | `scripts/office-spare.ps1` | 3339 | `2b7e40583ebf767b` |
 | `scripts/phoenix-dev-speed.ps1` | 6500 | `65f4b74bb9051427` |
