@@ -90,7 +90,10 @@ His words: "put it among the golden rules and load all the golden rules … neve
   `~/phoenix/phoenix-workforce`, systemd `phoenix-dev`; `localhost:3000` on the owner's laptop IS its dev server. 🥇 **GOLDEN
   RULE: LOCAL DEV ALWAYS POINTS TO PRODUCTION, NEVER STAGING** — production's database (`.env.local`) and `/api/healthz`
   revision (`spare-follow-production.ps1`, every 10 min; never move it to a branch). Scripts in `~/.claude/scripts`.
-  Tests: `spare-test.ps1 '<command>'`, one test `spare-test-one.ps1`; never `pnpm` or a second test folder there. Any
+  Tests: `spare-test.ps1 '<command>'`, one test `spare-test-one.ps1`; never `pnpm` or a second test folder there. They go
+  to the OFFICE PC Sun–Thu 09:00–16:59 Cairo, the home spare otherwise (owner, 20 Dec 2026). 🔴 **Before opening a PR:
+  `spare-test-one.ps1 -Changed`, in the background** (owner, 20 Dec 2026: "Test PRs first", changed tests only) — never a
+  guard; CI stays the verdict (`docs/testing.md`, "The changed tests before the PR"). Any
   command `spare.ps1`; at a glance `spare-status.ps1`. Only on his word: `spare-preview.ps1 <PR>` (localhost:3001; 3000
   STOPS while it runs), `spare-shots.ps1`, `spare-e2e.ps1`. Off the Wi-Fi: `sudo phoenix-netfix` at its keyboard, never
   re-type the password.
