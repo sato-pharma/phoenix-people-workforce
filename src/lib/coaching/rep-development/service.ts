@@ -1612,6 +1612,7 @@ type BoardReportRow = Pick<
   ReportDbRow,
   | "rep_hr_id"
   | "coach_hr_id"
+  | "coach_role"
   | "visit_date"
   | "shared_at"
   | "rep_acknowledged_at"
@@ -1652,13 +1653,17 @@ export async function getFieldCoachingBoard(
     () =>
       getSupabaseAdmin()
         .from("rep_field_coaching_reports")
-        .select("id,rep_hr_id,coach_hr_id,visit_date,shared_at,rep_acknowledged_at,tm_acknowledged_at,second_line_acknowledged_at,not_held_reason,off_plan_reason,scores,not_observed")
+        .select("id,rep_hr_id,coach_hr_id,coach_role,visit_date,shared_at,rep_acknowledged_at,tm_acknowledged_at,second_line_acknowledged_at,not_held_reason,off_plan_reason,scores,not_observed")
         .gte("visit_date", from)
         .lte("visit_date", to),
     "id",
   );
-  const reports: BoardReport[] = reportRows
-    .filter((row) => scopedKeys.has(keyOf(row.rep_hr_id)))
+  const scopedRows = reportRows.filter((row) => scopedKeys.has(keyOf(row.rep_hr_id)));
+  // The Training Manager's own reports (owner, 20 Dec 2026): her row, never judged on a plan.
+  const trainingManagerKeys = new Set(
+    scopedRows.filter((row) => isTrainingManagerCoachingReport(row.coach_role)).map((row) => keyOf(row.coach_hr_id)),
+  );
+  const reports: BoardReport[] = scopedRows
     .map((row) => {
       const scores = normalizeRatings(row.scores, fieldCoachingSkillKeys);
       return {
@@ -1676,7 +1681,8 @@ export async function getFieldCoachingBoard(
       };
     });
 
-  // The District Managers in scope: each active scoped rep's own District Manager, and whoever wrote a report this month.
+  // The District Managers in scope: each active scoped rep's own District Manager, and whoever wrote a report
+  // this month — the Training Manager's own reports included, as a row of her own.
   const managerByKey = new Map<string, EmployeeDirectoryRow>();
   for (const rep of scoped.filter(isActive)) {
     const manager = findPerson(directory, rep.managerHrId);
@@ -1687,12 +1693,14 @@ export async function getFieldCoachingBoard(
     if (coach) managerByKey.set(keyOf(coach.hrId), coach);
   }
   const managers = [...managerByKey.values()];
-  const managerHrIds = managers.map((manager) => manager.hrId);
+  const isTrainingManagerRow = (hrId: string) => trainingManagerKeys.has(keyOf(hrId));
+  // Only a District Manager plans rep-days and owes reports: the Training Manager is not asked for either.
+  const managerHrIds = managers.filter((manager) => !isTrainingManagerRow(manager.hrId)).map((manager) => manager.hrId);
   // The days a rep confirmed with his manager (plan-gate-reader.ts): from the first week of 2027, up to today.
   const confirmedFrom = from > FIELD_COACHING_REQUIRED_FROM ? from : FIELD_COACHING_REQUIRED_FROM;
   const confirmedTo = to < today ? to : today;
   const [halves, confirmedByManager] = await Promise.all([
-    managers.length === 0
+    managerHrIds.length === 0
       ? []
       : loadManagerPlanHalfDays({
           customerCounts: false,
@@ -1708,18 +1716,22 @@ export async function getFieldCoachingBoard(
   const planned = halves
     .filter((half) => half.kind === "with_rep" && half.repHrId && scopedKeys.has(keyOf(half.repHrId)))
     .map((half) => ({ date: half.date, managerHrId: half.managerHrId, repHrId: half.repHrId as string }));
-  const confirmed = managers.flatMap((manager) =>
+  const confirmed = managers.filter((manager) => !isTrainingManagerRow(manager.hrId)).flatMap((manager) =>
     (confirmedByManager.get(canonicalHrIdKey(manager.hrId) ?? "") ?? [])
       .filter((day) => scopedKeys.has(keyOf(day.repHrId)))
       .map((day) => ({ date: day.date, managerHrId: manager.hrId, repHrId: day.repHrId })),
   );
 
   const figures = buildFieldCoachingBoard({
-    managers: managers.map((manager) => ({
-      detail: [manager.lineName, manager.regionName?.trim() || manager.teamName?.trim()].filter(Boolean).join(" · "),
-      hrId: manager.hrId,
-      name: personName(manager) ?? "District Manager",
-    })),
+    managers: managers.map((manager) =>
+      isTrainingManagerRow(manager.hrId)
+        ? { detail: "Training Manager · her own reports", hrId: manager.hrId, name: personName(manager) ?? "Training Manager", trainingManager: true }
+        : {
+            detail: [manager.lineName, manager.regionName?.trim() || manager.teamName?.trim()].filter(Boolean).join(" · "),
+            hrId: manager.hrId,
+            name: personName(manager) ?? "District Manager",
+          },
+    ),
     mayWriteFor: (managerHrId, repHrId) => {
       const rep = findPerson(directory, repHrId);
       return Boolean(rep && isActive(rep) && isRepDevelopmentRep(rep) && canFillForRep({ hrId: managerHrId, role: "District Manager" }, rep));

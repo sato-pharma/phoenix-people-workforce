@@ -5,7 +5,8 @@
 // District Managers (access.ts, canOpenFieldCoachingBoard). One month at a time, narrowed by line and
 // by region:
 //
-//   per District Manager   rep-days planned in his sent weekly plans, reports shared, days owed, where
+//   per District Manager   (and a row for the Training Manager's own reports, Planned and Owed "Not asked")
+//                          rep-days planned in his sent weekly plans, reports shared, days owed, where
 //                          his shared reports wait (the rep, the Training Manager, the second line),
 //                          the chains completed and his reports' average
 //   per skill              the average of each of the twenty-five skills over the month's shared
@@ -61,6 +62,11 @@ function Owed({ count }: { count: number }) {
   return <span className={cn("tabular-nums", count > 0 ? "font-black text-orange-700" : "text-slate-400")}>{count}</span>;
 }
 
+/** The Training Manager's own row: she plans no rep-days and owes no report, so neither is a 0. */
+function NotAsked() {
+  return <span className="text-slate-400">Not asked</span>;
+}
+
 /** "Rep 2 · Training Manager 1 · Second line 0", only the steps that hold something. */
 function waitingText(row: Pick<FieldCoachingBoardRow, "waitingRep" | "waitingTrainingManager" | "waitingSecondLine">): string {
   const parts = [
@@ -91,7 +97,7 @@ function ManagersTable({ rows }: { rows: readonly FieldCoachingBoardRow[] }) {
         </colgroup>
         <thead>
           <tr className={surveyHeadRow}>
-            <th className={surveyHeadCell} scope="col">District Manager</th>
+            <th className={surveyHeadCell} scope="col">Written by</th>
             <th className={surveyHeadCell} scope="col">Planned rep-days</th>
             <th className={surveyHeadCell} scope="col">Reports shared</th>
             <th className={surveyHeadCell} scope="col">Owed</th>
@@ -107,11 +113,9 @@ function ManagersTable({ rows }: { rows: readonly FieldCoachingBoardRow[] }) {
                 <span className="block font-bold text-slate-900">{row.managerName}</span>
                 {row.detail ? <span className="block text-slate-500">{row.detail}</span> : null}
               </td>
-              <td className={cn(surveyBodyCell, "tabular-nums")}>{row.planned}</td>
+              <td className={cn(surveyBodyCell, "tabular-nums")}>{row.trainingManager ? <NotAsked /> : row.planned}</td>
               <td className={cn(surveyBodyCell, "tabular-nums")}>{sharedText(row)}</td>
-              <td className={surveyBodyCell}>
-                <Owed count={row.owed} />
-              </td>
+              <td className={surveyBodyCell}>{row.trainingManager ? <NotAsked /> : <Owed count={row.owed} />}</td>
               <td className={surveyBodyCell}>{waitingText(row)}</td>
               <td className={cn(surveyBodyCell, "tabular-nums")}>{row.completed}</td>
               <td className={cn(surveyBodyCell, "font-bold text-slate-900")}>
@@ -132,14 +136,12 @@ function ManagersTable({ rows }: { rows: readonly FieldCoachingBoardRow[] }) {
               </div>
               <p className="shrink-0 text-right">
                 <span className="block text-phx-2xs font-black uppercase tracking-[0.12em] text-slate-500">Owed</span>
-                <span className="text-base">
-                  <Owed count={row.owed} />
-                </span>
+                <span className="text-base">{row.trainingManager ? <NotAsked /> : <Owed count={row.owed} />}</span>
               </p>
             </div>
             <dl className="mt-3 grid grid-cols-2 gap-2 @min-[460px]:grid-cols-4">
               <CardField label="Planned rep-days">
-                <span className="tabular-nums">{row.planned}</span>
+                {row.trainingManager ? <NotAsked /> : <span className="tabular-nums">{row.planned}</span>}
               </CardField>
               <CardField label="Reports shared">
                 <span className="tabular-nums">{sharedText(row)}</span>
@@ -295,7 +297,7 @@ export function FieldCoachingBoard() {
   return (
     <div className="min-w-0 space-y-4">
       <SurveyPanel
-        lead={`Every ${fieldCoachingTitle} of the month, per District Manager: the days planned with a rep, the reports shared and still owed, and where each report waits to be acknowledged.`}
+        lead={`Every ${fieldCoachingTitle} of the month, per District Manager, and the Training Manager's own reports beside them: the days planned with a rep, the reports shared and still owed, and where each report waits to be acknowledged.`}
         title={`Field coaching · ${view.monthLabel}`}
       >
         <div className="grid gap-3 sm:grid-cols-3">
@@ -342,7 +344,7 @@ export function FieldCoachingBoard() {
         </FigureStrip>
         <div className="mt-4">
           {view.rows.length === 0 ? (
-            <p className="text-sm text-slate-600">No District Manager in this view planned a day with a rep or wrote a report in {view.monthLabel}.</p>
+            <p className="text-sm text-slate-600">No District Manager planned a day with a rep, and nobody wrote a report, in this view in {view.monthLabel}.</p>
           ) : (
             <ManagersTable rows={view.rows} />
           )}
