@@ -246,6 +246,23 @@ export const fieldCoachingActionSkillKeys: ReadonlySet<string> = new Set(
   fieldCoachingSections.flatMap((section) => section.skills.map((skill) => skill.key)).filter((key) => !fieldCoachingProductManagerSkills.has(key)),
 );
 
+/**
+ * THE WRITER'S ACTION / SUPPORT FOR THE NEXT VISIT, UNDER EVERY SKILL (owner, 20 Dec 2026: a bar after each item,
+ * "action / support for the next visit", optional). What the District Manager will work on with the rep at the next
+ * visit, or the support the rep needs from him or from the marketing team. Optional on every skill: the share never
+ * asks for it. Saved with the report, in `next_visit_actions`.
+ */
+export const fieldCoachingNextVisitLabels = {
+  write: "Action / support for the next visit",
+  hint: "Optional. What you will work on together at the next visit, or the support the rep needs from you or the marketing team.",
+  heading: "Action / support for the next visit",
+  /** Shown on the next report under the same skill, so the coach picks it up. */
+  lastVisit: "Planned at the last visit",
+} as const;
+
+/** The most one skill's action / support holds. */
+export const FIELD_COACHING_NEXT_VISIT_MAX = 600;
+
 // ─── 2. MR Competency Survey ──────────────────────────────────────────────────
 
 export const competencySurveyTitle = "MR Competency Survey";

@@ -22,7 +22,60 @@ export type FieldCoachingPrefill = {
   specialties: string;
   /** His next planned day with the rep after this visit, or null. */
   nextVisitDate: string | null;
+  /**
+   * THE DAYS HE WAS ON THE REP'S VISITS (owner, 20 Dec 2026: "the number of visits of the day of the double
+   * visit she went with him"). The last DOUBLE_VISIT_DAYS_BACK days, newest first, each with how many of the
+   * rep's visits had the coach on them and whether he already holds a report for it. A new report opens on the
+   * newest one not reported, and a day with no double visit offers them.
+   */
+  doubleVisitDays: DoubleVisitDay[];
 };
+
+export type DoubleVisitDay = { date: string; visits: number; reported: boolean };
+
+/** How far back the double-visit days are read: about a month of field work. */
+export const DOUBLE_VISIT_DAYS_BACK = 31;
+
+/** One of the rep's visits in the window, with its day. */
+export type DatedPrefillVisit = { date: string; partnerHrIds: ReadonlyArray<string | null> };
+
+/** The days the coach was on the rep's visits, newest first; a day counts only the visits with him. */
+export function buildDoubleVisitDays(input: {
+  coachHrId: string;
+  visits: readonly DatedPrefillVisit[];
+  /** The days he already holds a report for this rep on (a "not held" report excluded). */
+  reportedDates: readonly string[];
+}): DoubleVisitDay[] {
+  const counts = new Map<string, number>();
+  for (const visit of input.visits) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(visit.date)) continue;
+    if (!visit.partnerHrIds.some((hrId) => hrIdsMatch(hrId, input.coachHrId))) continue;
+    counts.set(visit.date, (counts.get(visit.date) ?? 0) + 1);
+  }
+  const reported = new Set(input.reportedDates);
+  return [...counts.entries()]
+    .sort((left, right) => right[0].localeCompare(left[0]))
+    .map(([date, visits]) => ({ date, reported: reported.has(date), visits }));
+}
+
+/** "Sun 14 Dec · 6 visits", built from the date's own digits (no clock, no time zone). */
+export function doubleVisitDayLabel(day: Pick<DoubleVisitDay, "date" | "visits">): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day.date);
+  if (!match) return "";
+  const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const weekday = weekdays[new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))).getUTCDay()];
+  return `${weekday} ${Number(match[3])} ${months[Number(match[2]) - 1]} · ${day.visits} ${day.visits === 1 ? "visit" : "visits"}`;
+}
+
+/**
+ * The day a NEW report opens on: the newest double visit he has not reported, or null to keep the day it
+ * opened on. Only for a report not yet saved, not opened from an owed day, whose date he has not touched.
+ */
+export function suggestedVisitDate(days: readonly DoubleVisitDay[], openedOn: string): string | null {
+  const day = days.find((entry) => !entry.reported && entry.date <= openedOn);
+  return day && day.date !== openedOn ? day.date : null;
+}
 
 /** One of the rep's visits that day, as the reader hands it over. */
 export type PrefillVisit = {
@@ -46,6 +99,7 @@ export function buildFieldCoachingPrefill(input: {
   visitDate: string;
   visits: readonly PrefillVisit[];
   planHalves: readonly PrefillPlanHalf[];
+  doubleVisitDays?: DoubleVisitDay[];
 }): FieldCoachingPrefill {
   const withHim = input.visits.filter((visit) => visit.partnerHrIds.some((hrId) => hrIdsMatch(hrId, input.coachHrId)));
   const counts = new Map<string, number>();
@@ -63,5 +117,10 @@ export function buildFieldCoachingPrefill(input: {
       .filter((half) => half.kind === "with_rep" && half.date > input.visitDate && hrIdsMatch(half.repHrId, input.repHrId))
       .map((half) => half.date)
       .sort()[0] ?? null;
-  return { callsObserved: withHim.length > 0 ? Math.min(withHim.length, 60) : null, nextVisitDate, specialties };
+  return {
+    callsObserved: withHim.length > 0 ? Math.min(withHim.length, 60) : null,
+    doubleVisitDays: input.doubleVisitDays ?? [],
+    nextVisitDate,
+    specialties,
+  };
 }
