@@ -254,6 +254,17 @@ export function runCvLinkedInAndSelectableTextTests() {
   assert.match(viewer, /link\.target = "_blank";\s*link\.rel = "noopener noreferrer nofollow";/, "a PDF link opens in a new tab");
   assert.match(viewer, /anchor\.target = "_blank";\s*anchor\.rel = "noopener noreferrer nofollow";/, "and so does a text link");
 
+  // A finger-sized tap area on a touch screen (owner, 20 Dec 2026). Fitted to a 375px phone the CV
+  // shows at 38% and a printed address's box measured 6px tall. The strip is sized in SCREEN pixels
+  // — 32px divided by the same zoom the page wears — grows only up and down so side-by-side
+  // addresses never cover each other, and only where the pointer is a finger.
+  assert.match(viewer, /style=\{\{ zoom, "--cv-zoom": zoom \}/, "the viewer hands its zoom to the stylesheet beside the zoom itself");
+  const coarse = css.match(/@media \(pointer: coarse\) \{\s*\.cv-link-layer :is\(\.linkAnnotation > a, \.cv-text-link\)::before \{([^}]*)\}/);
+  assert.ok(coarse, "both kinds of PDF link get a tap area, and only under a coarse pointer");
+  assert.match(coarse[1], /height: max\(100%, calc\(32px \/ var\(--cv-zoom, 1\)\)\);/, "at least 32 screen pixels tall at any zoom");
+  assert.match(coarse[1], /left: 0;\s*right: 0;/, "never wider than the link, so neighbouring addresses stay apart");
+  assert.match(coarse[1], /top: 50%;[\s\S]*transform: translateY\(-50%\);/, "centred on the printed words");
+
   // ── 8 · A Word CV's links: guarded, in a new tab, and its printed addresses open (20 Dec 2026) ──
   //
   // docx-preview copies a Word hyperlink's address into an <a> unchecked and with no target, and
