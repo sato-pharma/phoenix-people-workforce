@@ -632,7 +632,7 @@ run and runs nothing.
 | --- | --- | --- |
 | 0 | every picked test and the contract gates passed | open the PR |
 | 1 | a test or a gate failed | fix it on the branch first; the FAIL line names the test file |
-| 5 | the lock was not free within 10 minutes (a full run holds it ~43) | open the PR; CI answers |
+| 5 | the lock was not free within 10 minutes (a full run holds it ~43; `-WaitMinutes` changes the limit) | open the PR; CI answers |
 | 6 | no spare answered | open the PR; CI answers |
 | 7 | more than 300 tests affected (measured 20 Dec 2026: one line added to `src/lib/auth/permissions.ts` reaches 318) | open the PR; CI's four shards answer |
 
