@@ -804,6 +804,9 @@ export const accessRegistry = [
   // The Field coaching board (owner, 13 Dec 2026): read-only; canOpenFieldCoachingBoard and the reps
   // the viewer may read are asked in the service, so a District Manager is refused.
   sessionApi({ methods: readOnly, pattern: "/api/coaching/rep-development/board", permission: { resource: "rep_development", action: "read" } }),
+  // The board as an Excel file (owner, 20 Dec 2026): the same read and the same refusal of a District
+  // Manager, inside the service; rate-limited, and every file writes an audit row.
+  sessionApi({ audit: { classification: "export", required: true }, methods: ["GET"], pattern: "/api/coaching/rep-development/board/export", permission: { resource: "rep_development", action: "read" } }),
   // The Field Coaching Report's suggestions from Phoenix CRM (owner, 13 Dec 2026): a read, behind the
   // fill grant, because only the rep's own District Manager or the Training Manager is answered
   // (canWriteCoachingReportForRep, in the service).
