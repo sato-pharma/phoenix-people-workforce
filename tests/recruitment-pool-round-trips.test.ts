@@ -6,8 +6,10 @@ import {
   candidatePoolCountsFromTotals,
   countCandidatePoolStatuses,
   followUpCandidateIds,
+  followUpLastSends,
   notACvCandidateIds,
 } from "../src/lib/recruitment/pool-enrichment.ts";
+import { followUpLabel, followUpTitle } from "../src/lib/recruitment/cv-duplicate-copies.ts";
 
 function read(relativePath: string): string {
   return readFileSync(path.join(process.cwd(), relativePath), "utf8");
@@ -130,6 +132,30 @@ export async function runRecruitmentPoolRoundTripsTests() {
     0,
     "two people sending one file are two first sends, not a follow-up",
   );
+
+  // When each follow-up last asked (owner, 20 Dec 2026: "show when each follow-up last sent their
+  // CV"): the LATEST send of a file they sent again — never a newer file that was sent only once.
+  const lastSends = followUpLastSends([
+    send("g1", "aa", "2026-12-01T10:00:00Z"),
+    send("g1", "aa", "2026-12-09T10:00:00Z"),
+    send("g1", "aa", "2026-12-04T10:00:00Z"),
+    send("g1", "bb", "2026-12-15T10:00:00Z"),
+    send("g2", "cc", "2026-12-10T10:00:00Z"),
+  ]);
+  assert.deepEqual([...lastSends], [["g1", "2026-12-09T10:00:00.000Z"]], "the latest send of the re-sent file, and nobody else");
+  assert.deepEqual(
+    [...followUpCandidateIds([send("g1", "aa", "2026-12-01T10:00:00Z"), send("g1", "aa", "2026-12-09T10:00:00Z")])],
+    [...followUpLastSends([send("g1", "aa", "2026-12-01T10:00:00Z"), send("g1", "aa", "2026-12-09T10:00:00Z")]).keys()],
+    "one rule: the follow-up set is exactly the last-send map's keys",
+  );
+  const now = Date.parse("2026-12-20T12:00:00Z");
+  assert.equal(followUpLabel("2026-12-20T08:00:00Z", now), "Followed up today");
+  assert.equal(followUpLabel("2026-12-19T08:00:00Z", now), "Followed up yesterday");
+  assert.equal(followUpLabel("2026-12-16T08:00:00Z", now), "Followed up 4 days ago");
+  assert.equal(followUpLabel("2026-10-12T08:00:00Z", now), "Followed up 2 months ago");
+  assert.equal(followUpLabel(null, now), "Followed up", "no stamp is the plain mark, never a made-up age");
+  assert.match(followUpTitle("2026-12-15T13:28:00Z"), /Last sent 15 Dec 2026, 15:28, Cairo time\./, "the hover gives the exact send in Cairo time");
+  assert.doesNotMatch(followUpTitle(null), /Last sent/);
 
   // ── 2 · The Not-a-CV verdict, from the whole table in whatever order it arrives ──────────────────
   const row = (id: string, candidate: string, createdAt: string, isCv: boolean | null) => ({

@@ -399,7 +399,9 @@ export async function runRecruitmentCandidatePoolTableTests() {
   assert.ok(
     candidatesService.includes("const followUpLoad = loadFollowUpCandidates();") &&
       /^\s+followUpLoad,\s*$/m.test(candidatesService) &&
-      candidatesService.includes("if (followedUp.has(candidate.id)) candidate.followedUpCv = true;"),
+      candidatesService.includes("const followedUpAt = followedUp.get(candidate.id);") &&
+      candidatesService.includes("candidate.followedUpCv = true;") &&
+      candidatesService.includes("candidate.followedUpLastSentAt = followedUpAt;"),
     "listCandidates must start the follow-up loader and set followedUpCv, or the queue never puts a follow-up first",
   );
   // ...and every screen that shows the queue says so (owner, 20 Dec 2026: "mark the follow-ups on the
@@ -411,8 +413,9 @@ export async function runRecruitmentCandidatePoolTableTests() {
   );
   const workstationList = read("src/components/recruitment/workstation/workstation-candidate-list.tsx");
   assert.ok(
-    workstationList.includes("row.followedUp ||") && /\{row\.followedUp \? \(\s*<Pill tone="info"[^>]*>\s*Followed up/.test(workstationList),
-    "the list row prints Followed up, and a follow-up alone opens the meta line",
+    workstationList.includes("row.followedUp ||") &&
+      /\{row\.followedUp \? \(\s*<Pill tone="info" title=\{followUpTitle\(row\.followedUpLastSentAt\)\}>\s*\{followUpLabel\(row\.followedUpLastSentAt\)\}/.test(workstationList),
+    "the list row prints 'Followed up 4 days ago', and a follow-up alone opens the meta line",
   );
   const reviewHeader = read("src/components/recruitment/workstation/workstation-review-header.tsx");
   assert.equal(
@@ -421,7 +424,7 @@ export async function runRecruitmentCandidatePoolTableTests() {
     "the review header prints Followed up beside the stage in every layout that prints the stage",
   );
   assert.ok(
-    /\{current\.followedUpCv \? \([\s\S]{0,700}Followed up/.test(read("src/components/recruitment/candidate-screening-session.tsx")),
+    /\{current\.followedUpCv \? \([\s\S]{0,700}\{followUpLabel\(current\.followedUpLastSentAt\)\}/.test(read("src/components/recruitment/candidate-screening-session.tsx")),
     "the screening session card prints Followed up",
   );
 

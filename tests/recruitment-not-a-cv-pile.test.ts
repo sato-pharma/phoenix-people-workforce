@@ -127,7 +127,7 @@ export function runRecruitmentNotACvPileTests() {
   );
   assert.ok(
     workQueuesFor({ ...base, followedUp: true, status: "shortlisted" }).includes("followed_up"),
-    "a shortlisted applicant who sent it again is still a follow-up — 10 of the 23 were past first review",
+    "a shortlisted applicant who sent it again is still a follow-up — 17 of the 23 on 20 Dec 2026 were shortlisted or with a manager",
   );
   assert.ok(
     !workQueuesFor({ ...base, followedUp: true, redFlagged: true, status: "rejected" }).includes("followed_up"),

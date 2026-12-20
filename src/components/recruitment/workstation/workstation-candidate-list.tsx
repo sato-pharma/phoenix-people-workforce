@@ -33,6 +33,7 @@ import { adminRecessedDepthClassName, adminSoftDepthClassName } from "@/componen
 import { candidateStatusLabel, type CandidateStatus } from "@/lib/recruitment/candidate-status";
 import { candidateRedFlagLabels } from "@/lib/recruitment/red-flag";
 import { StarMark } from "@/components/recruitment/workstation/candidate-stars";
+import { followUpLabel, followUpTitle } from "@/lib/recruitment/cv-duplicate-copies";
 import { Medallion } from "@/components/recruitment/workstation/workstation-look";
 import type { CandidateRating } from "@/lib/recruitment/candidate-rating";
 import { EmptyNote, PaneHead, Pill, relativeDays } from "@/components/recruitment/workstation/workstation-ui";
@@ -420,8 +421,8 @@ function CandidateBlock({
           {/* FOLLOWED UP — right after the star, because it is the queue's next key: the reason this
               row sits above CVs that look stronger (owner, 20 Dec 2026: "mark the follow-ups"). */}
           {row.followedUp ? (
-            <Pill tone="info" title="Sent the same CV again, themselves, a day or more after the first time. Applicants who follow up are put first in the queue, under starred CVs.">
-              Followed up
+            <Pill tone="info" title={followUpTitle(row.followedUpLastSentAt)}>
+              {followUpLabel(row.followedUpLastSentAt)}
             </Pill>
           ) : null}
           {/* A decision made in this session shows immediately and is marked as this session's, so a

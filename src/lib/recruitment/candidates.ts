@@ -37,7 +37,7 @@ import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
 import { fetchAllRows, fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { managerHoldCutoffIso } from "@/lib/recruitment/manager-hold-window";
 import {
-  followUpCandidateIds,
+  followUpLastSends,
   notACvCandidateIds,
   type CvSendRow,
   type ExtractionVerdictRow,
@@ -716,14 +716,15 @@ async function loadNotACvCandidates(): Promise<Set<string>> {
 }
 
 /**
- * The candidates who sent the same CV again a day or more later (`followUpCandidateIds`), so the
- * screening queue can put them first (owner, 20 Dec 2026: "Put them first").
+ * The candidates who sent the same CV again a day or more later, each with their latest send
+ * (`followUpLastSends`), so the screening queue can put them first and say when they last asked
+ * (owner, 20 Dec 2026: "Put them first", "show when each follow-up last sent their CV").
  *
  * The whole `ats_files` table, seven narrow columns, in id order — 932 rows on 20 Dec 2026 —
  * started beside the pool like the verdict read above. Best-effort the same way: a failure leaves the
- * set empty, so nobody moves, which is the order the queue had before this read existed.
+ * map empty, so nobody moves, which is the order the queue had before this read existed.
  */
-async function loadFollowUpCandidates(): Promise<Set<string>> {
+async function loadFollowUpCandidates(): Promise<Map<string, string>> {
   try {
     const rows = await fetchAllRowsKeyset<CvSendRow & { id?: unknown }>(
       () =>
@@ -732,9 +733,9 @@ async function loadFollowUpCandidates(): Promise<Set<string>> {
           .select("id,candidate_id,content_md5,created_at,kind,uploaded_by_hr_id,upload_origin"),
       { cursorColumn: "id", cursorOf: (row) => textOrNull(row.id) },
     );
-    return followUpCandidateIds(rows);
+    return followUpLastSends(rows);
   } catch {
-    return new Set<string>();
+    return new Map<string, string>();
   }
 }
 
@@ -895,7 +896,11 @@ export async function listCandidates(
   }
   for (const candidate of candidates) {
     if (notACv.has(candidate.id)) candidate.notACv = true;
-    if (followedUp.has(candidate.id)) candidate.followedUpCv = true;
+    const followedUpAt = followedUp.get(candidate.id);
+    if (followedUpAt) {
+      candidate.followedUpCv = true;
+      candidate.followedUpLastSentAt = followedUpAt;
+    }
   }
   return candidates;
 }
