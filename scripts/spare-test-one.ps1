@@ -22,7 +22,7 @@
   Not the gate: CI's run of the whole suite still decides. A test that depends on another test's side effect can pass
   alone and fail in the suite (and the other way round) - the suite is the truth.
 #>
-param([Parameter(Position = 0)][string]$Test, [string]$Path = (Get-Location).Path, [switch]$Changed, [switch]$DryRun, [string]$Base = 'origin/main', [int]$Max = 300)
+param([Parameter(Position = 0)][string]$Test, [string]$Path = (Get-Location).Path, [switch]$Changed, [switch]$DryRun, [string]$Base = 'origin/main', [int]$Max = 300, [int]$WaitMinutes = 0)
 $ErrorActionPreference = 'Continue'
 if (-not $Test -and -not $Changed) { throw 'give a test (file, run function or words from its name), or -Changed' }
 $runner = Join-Path $Path 'tests\run-tests.ts'
@@ -122,7 +122,7 @@ $hb64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($harness -repl
 $cmd = "echo $hb64 | base64 -d > tests/.spare-one.ts && PHX_ONE=$b64 node --experimental-strip-types --experimental-specifier-resolution=node --import ./tests/register-alias-loader.mjs tests/.spare-one.ts"
 $t = [Diagnostics.Stopwatch]::StartNew()
 # 700 MB, not the suite's 2 GB: one file's imports, not a whole part - room even beside a running preview.
-& "$PSScriptRoot\spare-test.ps1" $cmd -Path $Path -MinFreeMb 700 -WaitMinutes $(if ($Changed) { 10 } else { 60 })
+& "$PSScriptRoot\spare-test.ps1" $cmd -Path $Path -MinFreeMb 700 -WaitMinutes $(if ($WaitMinutes) { $WaitMinutes } elseif ($Changed) { 10 } else { 60 })
 $code = $LASTEXITCODE
 Write-Output ("spare laptop: finished in {0:n0} s, exit {1}" -f $t.Elapsed.TotalSeconds, $code)
 exit $code
