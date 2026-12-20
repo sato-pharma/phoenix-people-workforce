@@ -196,3 +196,27 @@ export function withCopyLabel(fileName: string, label: string): string {
 export function shouldMirrorCopy<T extends DedupableCvRow>(fileId: string, siblings: readonly T[]): boolean {
   return chooseCvCopies(siblings).keep.some((row) => row.id === fileId);
 }
+
+/**
+ * The words on a follow-up mark: "Followed up 4 days ago" (owner, 20 Dec 2026: "show when each
+ * follow-up last sent their CV"). Days are whole days back from `now`; a stamp that cannot be read
+ * leaves the plain "Followed up", never a made-up age.
+ */
+export function followUpLabel(lastSentAt: string | null | undefined, now: number = Date.now()): string {
+  const at = Date.parse(String(lastSentAt ?? ""));
+  if (Number.isNaN(at)) return "Followed up";
+  const days = Math.floor((now - at) / 86_400_000);
+  if (days <= 0) return "Followed up today";
+  if (days === 1) return "Followed up yesterday";
+  if (days < 60) return `Followed up ${days} days ago`;
+  return `Followed up ${Math.floor(days / 30)} months ago`;
+}
+
+/** The hover text on that mark, with the exact last send in Cairo time. */
+export function followUpTitle(lastSentAt: string | null | undefined): string {
+  const at = Date.parse(String(lastSentAt ?? ""));
+  const when = Number.isNaN(at)
+    ? ""
+    : ` Last sent ${new Date(at).toLocaleString("en-GB", { day: "numeric", hour: "2-digit", minute: "2-digit", month: "short", timeZone: "Africa/Cairo", year: "numeric" })}, Cairo time.`;
+  return `Sent the same CV again, themselves, a day or more after the first time.${when} Applicants who follow up are put first in the queue, under starred CVs.`;
+}

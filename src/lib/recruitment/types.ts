@@ -443,6 +443,8 @@ export type Candidate = {
    * seen, or the read failed — either way the screening queue keeps its old order for them.
    */
   followedUpCv?: boolean;
+  /** When that applicant last sent the file they sent again (ISO). Set only with followedUpCv. */
+  followedUpLastSentAt?: string;
   // What the CV reader answered but was NOT confident enough to write into the columns above —
   // 250 values across the pool, every one of them `confidence: "low"`, which is exactly why
   // selectAutoApplyFields declined them and exactly why they must never be merged into the columns
