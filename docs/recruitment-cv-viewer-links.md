@@ -39,3 +39,17 @@ calls the same guard.
   each line into React nodes, with an address becoming a link over its own characters, through
   `docLinksAllowed` (the same gate). A masked line is shown masked and never linked.
 - 5 of the 7 `.doc` files on candidate records (read 20 Dec 2026) print an email address.
+
+## A finger-sized tap area on a phone, in all three formats
+
+- Fitted to a 375px phone, a CV shows at about 40%, so a printed address measured 6px tall in a
+  PDF and 8px in a Word page, and a tap had to land within 3px of its middle. Under
+  `@media (pointer: coarse)` every live link gets an invisible `::before` strip at least 32 screen
+  pixels tall (`32px / var(--cv-zoom)`, the zoom the viewer hands the stylesheet), centred on the
+  words and never wider than them, so side-by-side addresses stay apart. A desktop mouse gets the
+  link's own box only.
+- PDF links: `.cv-link-layer` (PR 1371). Word links: `.cv-word-view` (the .docx container, named by
+  us, never by docx-preview) and `.cv-text-page` (the .doc page). `a[href]` leaves a gated link,
+  whose href was removed, as plain words. Measured on a test page at phone width: a tap lands from
+  16px above to 15px below the link's middle, against 4px above to 1px below before.
+- Pinned by `tests/cv-linkedin-and-selectable-text.test.ts`, sections 7 and 10.

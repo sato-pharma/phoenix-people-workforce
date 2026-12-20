@@ -306,6 +306,23 @@ export function runCvLinkedInAndSelectableTextTests() {
   assert.match(docLinker, /rel="noopener noreferrer nofollow" target="_blank"/, "a printed .doc address opens in a new tab");
   assert.match(docLinker, /className="cv-word-link"/, "and keeps the CV's own ink");
 
+  // ── 10 · A Word CV's links get the same finger-sized tap area (owner, 20 Dec 2026) ──────────
+  //
+  // An 816px Word page fitted to a phone measured a linked address 8px tall, a tap landing only
+  // within 3px of its middle. Both Word views get the PDF's strip; `a[href]` leaves a gated link
+  // (its href removed) as plain words, and the container is named by us, never by docx-preview.
+  assert.match(viewer, /<div className="cv-word-view" ref=\{docxContainerRef\} \/>/, "the .docx view is named for the stylesheet");
+  assert.match(viewer, /className=\{`cv-text-page /, "the .doc view keeps the name the stylesheet reaches it by");
+  const wordCoarse = css.match(
+    /@media \(pointer: coarse\) \{\s*:is\(\.cv-word-view, \.cv-text-page\) a\[href\] \{\s*position: relative;\s*\}\s*:is\(\.cv-word-view, \.cv-text-page\) a\[href\]::before \{([^}]*)\}/,
+  );
+  assert.ok(wordCoarse, "every live link in a .docx or .doc CV gets a tap area, and only under a coarse pointer");
+  assert.match(wordCoarse[1], /content: "";/, "the strip is drawn");
+  assert.match(wordCoarse[1], /position: absolute;/, "over the link, not in the text's flow");
+  assert.match(wordCoarse[1], /height: max\(100%, calc\(32px \/ var\(--cv-zoom, 1\)\)\);/, "at least 32 screen pixels tall at any zoom");
+  assert.match(wordCoarse[1], /left: 0;\s*right: 0;/, "never wider than the link");
+  assert.match(wordCoarse[1], /top: 50%;[\s\S]*transform: translateY\(-50%\);/, "centred on the printed words");
+
   // pdf.js's measuring canvas. TextLayer appends an opaque (`alpha: false`) canvas to <body>, one
   // per language. Unhidden, preflight stacks them as 300x150 black blocks under the app shell on
   // every page the tab visits after a CV — the black band in the bottom-left of Direct Orders,
