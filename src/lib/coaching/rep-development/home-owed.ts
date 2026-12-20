@@ -157,3 +157,57 @@ export function homeRegionOwedCard(input: {
     rows,
   };
 }
+
+// ─── A Medical Rep's home: the reports shared with him that wait for his acknowledgement ────────────────
+//
+// (owner, 20 Dec 2026: "Add the rep card".) Step 2 of the report's chain (./coaching-chain.ts): the rep
+// reads the shared report, comments and acknowledges, and only then does the Training Manager take step 3.
+// One row per report, the oldest first: who wrote it and the day of the visit, opening that report on his
+// own record's Field Coaching Report tab, where he acknowledges it. Nothing waiting is no card. A planned
+// day that did not take place asks nothing of him and is never listed (the read leaves it out).
+
+export type RepAwaitingReport = {
+  reportId: string;
+  /** The ISO day of the visit. */
+  visitDate: string;
+  /** Who wrote it: his District Manager, or the Training Manager. */
+  coachName: string;
+};
+
+export type HomeRepAwaitingRow = {
+  key: string;
+  coachName: string;
+  /** "Sat 2 Jan" */
+  dayLabel: string;
+  href: string;
+};
+
+export type HomeRepAwaitingCard = {
+  /** "1 report waits for you to read and acknowledge." */
+  headline: string;
+  rows: HomeRepAwaitingRow[];
+  /** The reports past the visible rows; 0 when every one is listed. */
+  moreCount: number;
+  /** His own record's Field Coaching Report tab, where every report is listed. */
+  listHref: string;
+};
+
+/** The card for a rep's own reports awaiting him, or null when none waits, so the home shows no empty heading. */
+export function homeRepAwaitingCoachingCard(input: { repHrId: string; reports: readonly RepAwaitingReport[] }): HomeRepAwaitingCard | null {
+  if (input.reports.length === 0) return null;
+  const recordPath = `${REP_DEVELOPMENT_PORTAL_PATH}/${encodeURIComponent(input.repHrId)}`;
+  const ordered = [...input.reports].sort((left, right) => left.visitDate.localeCompare(right.visitDate) || left.reportId.localeCompare(right.reportId));
+  const rows = ordered.slice(0, HOME_OWED_VISIBLE_ROWS).map((report) => ({
+    coachName: report.coachName,
+    dayLabel: owedDayLabel(report.visitDate),
+    href: repDevelopmentHref(recordPath, { report: report.reportId, tab: "coaching" }),
+    key: report.reportId,
+  }));
+  const count = input.reports.length;
+  return {
+    headline: `${counted(count, "report waits", "reports wait")} for you to read and acknowledge.`,
+    listHref: repDevelopmentHref(recordPath, { tab: "coaching" }),
+    moreCount: count - rows.length,
+    rows,
+  };
+}
