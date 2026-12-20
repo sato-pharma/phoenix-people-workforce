@@ -180,6 +180,73 @@ jobs:
             exit 0
           fi
 
+          # Re-read HEAD after the grace. A merge that lands during the three-minute sleep is the commit
+          # that will carry production forward, so the readings below name ITS CI, not the HEAD seen at
+          # the start (2026-12-20: #1372 and #1370 merged inside the sleep and served two and four
+          # minutes after the alert, while the alert could only speak of the commit before them).
+          HEAD_NOW="$(api "https://api.github.com/repos/${REPO}/commits/main" 2>/dev/null | jq -r '.sha // empty' 2>/dev/null || true)"
+          if [ -n "$HEAD_NOW" ]; then
+            HEAD_SHA="$HEAD_NOW"
+          fi
+          echo "main HEAD after the grace: $HEAD_SHA"
+
+          # ── THE RELEASE GATE FIRST: SINCE 2026-10-20 IT IS THE ONLY THING THAT HOLDS A DEPLOY ──────
+          #
+          # Railway's Wait for CI is OFF on every service, so Railway builds every merge at once and the
+          # new container takes traffic only when /api/readyz finds its commit in release_gates, a row
+          # that only ci.yml's own `release-gate` job writes, after `checks` passes. So the reading that
+          # names the cause is what ci.yml's PUSH run on the commit did. The check-suite reading below
+          # describes the old regime and stays for the day Wait for CI is switched back on.
+          #
+          # 🔴 "NO ci.yml RUN" IS A CAUSE OF ITS OWN, AND THIS ALARM USED TO NAME ITSELF INSTEAD (2026-12-20).
+          # The merge of #1371 (7e90f658d, 09:22:28Z) started no ci.yml run and no production deployment
+          # at all: docs/deployment.md, "The five failure modes", mode 5. The only check suite on the
+          # commit was this alarm's own run, in progress while it read them, so the alert said "still
+          # running — github-actions=in_progress" and pointed at itself. Production moved on two minutes
+          # later inside the next merge, as mode 5 always does. ci.yml is asked BY PATH with the FULL
+          # sha (a short one answers zero silently); REF_SHA and HEAD_SHA both come from the commits API,
+          # so a zero here is a real zero. Best-effort like the suites below: every branch prints a line.
+          classify_release_gate() {
+            local sha="$1" label="$2" runs count run id status conclusion url gate
+            runs=$(api "https://api.github.com/repos/${REPO}/actions/workflows/ci.yml/runs?head_sha=${sha}&event=push&per_page=100" 2>/dev/null || true)
+            count=$(printf '%s' "$runs" | jq -r 'if (.workflow_runs | type) == "array" then (.workflow_runs | length) else "unreadable" end' 2>/dev/null || true)
+            case "$count" in
+              "" | unreadable)
+                printf '%s %s: ci.yml runs unreadable, do NOT read this as clean' "$label" "${sha:0:9}"
+                return 0
+                ;;
+              0)
+                printf '%s %s: NO ci.yml RUN. This merge started no CI, so the release gate can never record it and its own build never goes live (mode 5). Do NOTHING: the next merge carries it.' "$label" "${sha:0:9}"
+                return 0
+                ;;
+            esac
+            # The NEWEST run is the verdict: a re-run, or a dispatch after a cancelled run, supersedes it.
+            run=$(printf '%s' "$runs" | jq -r '.workflow_runs | sort_by(.created_at) | last | "\(.id) \(.status // "unknown") \(.conclusion // "none") \(.html_url // "")"' 2>/dev/null || true)
+            read -r id status conclusion url <<< "$run" || true
+            # jq renders a missing id as the word "null", so only a number is a run.
+            case "${id:-}" in
+              "" | *[!0-9]*)
+                printf '%s %s: ci.yml run unreadable, do NOT read this as clean' "$label" "${sha:0:9}"
+                return 0
+                ;;
+            esac
+            if [ "$status" != "completed" ]; then
+              printf '%s %s: ci.yml still running (%s). Production moves to it once checks pass and release-gate records it; nothing to do yet. %s' "$label" "${sha:0:9}" "$status" "$url"
+              return 0
+            fi
+            if [ "$conclusion" != "success" ]; then
+              printf '%s %s: ci.yml %s. The release gate is holding this commit by design and the old version keeps serving. Read the run: %s' "$label" "${sha:0:9}" "$conclusion" "$url"
+              return 0
+            fi
+            gate=$(api "https://api.github.com/repos/${REPO}/actions/runs/${id}/jobs?per_page=100" 2>/dev/null \
+              | jq -r '[.jobs[]? | select(.name == "release-gate")] | .[0].conclusion // "absent"' 2>/dev/null || true)
+            if [ "$gate" = "success" ]; then
+              printf '%s %s: ci.yml green and release-gate RECORDED. The gate let it through, so the build or the deploy itself did not land.' "$label" "${sha:0:9}"
+            else
+              printf '%s %s: ci.yml green but its release-gate job reads %s, so no row was written and /api/readyz holds the new container. Read the run: %s' "$label" "${sha:0:9}" "${gate:-unreadable}" "$url"
+            fi
+          }
+
           # ── NAME THE SUITE THAT REFUSED IT, rather than telling a human to go and look ──────────
           #
           # Until 2026-09-30 this step's own error text said "READ THE CHECK SUITES ON main HEAD FIRST
@@ -203,14 +270,34 @@ jobs:
           # produces a line, because an alarm must never fail because the thing describing it failed —
           # the same rule the streak line downstream is built on. `set -euo pipefail` is in force here,
           # so an unguarded curl would abort the step and lose the alert entirely.
+          #
+          # 🔴 THIS ALARM'S OWN RUNS ARE LEFT OUT (2026-12-20). A dispatched run attaches its check suite
+          # to whatever commit is main HEAD when it starts, which is often the settled ref itself, and
+          # while this step runs that suite is `in_progress` by definition. Counted, it made the alert
+          # name ITSELF ("still running — github-actions=in_progress") about a commit whose real cause
+          # was that it had no ci.yml run at all. Every run of this workflow on the commit is dropped by
+          # its check_suite_id. An unreadable list drops nothing, so the reading can only get noisier,
+          # never quieter.
+          own_suites() {
+            local ids
+            ids=$(api "https://api.github.com/repos/${REPO}/actions/workflows/deploy-drift-check.yml/runs?head_sha=${1}&per_page=100" 2>/dev/null \
+              | jq -c '[.workflow_runs[]?.check_suite_id | select(. != null)]' 2>/dev/null || true)
+            if printf '%s' "$ids" | jq -e 'type == "array"' >/dev/null 2>&1; then
+              printf '%s' "$ids"
+            else
+              printf '[]'
+            fi
+          }
+
           classify_suites() {
-            local sha="$1" label="$2" json
+            local sha="$1" label="$2" json own
             json=$(api "https://api.github.com/repos/${REPO}/commits/${sha}/check-suites?per_page=100" 2>/dev/null || true)
             if [ -z "$json" ]; then
               printf '%s %s: check suites unreadable' "$label" "${sha:0:9}"
               return 0
             fi
-            printf '%s' "$json" | jq -r --arg label "$label" --arg sha "${sha:0:9}" '
+            own="$(own_suites "$sha")"
+            printf '%s' "$json" | jq -r --arg label "$label" --arg sha "${sha:0:9}" --argjson own "$own" '
               # 🔴 AN UNREADABLE ANSWER MUST NOT READ AS A CLEAN ONE. Without this first branch a 200
               # carrying an unexpected shape — `{}`, or `{"message":"Not Found"}` — falls through every
               # filter and prints "every gating suite GREEN", i.e. it actively tells the reader the gate
@@ -219,26 +306,36 @@ jobs:
                 "\($label) \($sha): NO check suites reported — unreadable, do NOT read this as clean"
               else
               ( [ .check_suites[]
-                  | select(((.app.slug // "") | IN("claude","vercel","railway-app")) | not) ] ) as $gating
+                  | select(((.app.slug // "") | IN("claude","vercel","railway-app")) | not)
+                  | select(.id as $i | ($own | any(. == $i)) | not) ] ) as $gating
               | ( [ $gating[] | select((.conclusion // "") | IN("failure","cancelled","timed_out","action_required","startup_failure")) ] ) as $bad
               | if ($bad | length) > 0 then
                   "\($label) \($sha): REFUSED BY " + ([ $bad[] | "\(.app.slug // "?")=\(.conclusion)" ] | join(", "))
                 elif ([ $gating[] | select((.status // "") != "completed") ] | length) > 0 then
                   "\($label) \($sha): still running — " + ([ $gating[] | select((.status // "") != "completed") | "\(.app.slug // "?")=\(.status)" ] | join(", "))
                 elif ($gating | length) == 0 then
-                  "\($label) \($sha): only the never-gating apps reported — unreadable, do NOT read this as clean"
+                  "\($label) \($sha): only this alarm and the never-gating apps reported, so nothing else ran on this commit — do NOT read this as clean"
                 else
                   "\($label) \($sha): every gating suite GREEN — the gate did not refuse this one"
                 end
               end' 2>/dev/null || printf '%s %s: check suites unparseable' "$label" "${sha:0:9}"
           }
 
+          GATE_REF="$(classify_release_gate "$REF_SHA" "settled_ref" || true)"
+          GATE_HEAD=""
+          [ "$HEAD_SHA" != "$REF_SHA" ] && GATE_HEAD="$(classify_release_gate "$HEAD_SHA" "main HEAD" || true)"
+          GATE_VERDICT="$GATE_REF"
+          [ -n "$GATE_HEAD" ] && GATE_VERDICT=$(printf '%s\n%s' "$GATE_REF" "$GATE_HEAD")
+          GATE_ONE_LINE="$GATE_REF"
+          [ -n "$GATE_HEAD" ] && GATE_ONE_LINE=$(printf '%s | %s' "$GATE_REF" "$GATE_HEAD")
+          echo "release gate verdict: $GATE_ONE_LINE"
+
           SUITES_REF="$(classify_suites "$REF_SHA" "settled_ref" || true)"
           SUITES_HEAD=""
           [ "$HEAD_SHA" != "$REF_SHA" ] && SUITES_HEAD="$(classify_suites "$HEAD_SHA" "main HEAD" || true)"
           SUITE_VERDICT="$SUITES_REF"
           [ -n "$SUITES_HEAD" ] && SUITE_VERDICT=$(printf '%s | %s' "$SUITES_REF" "$SUITES_HEAD")
-          echo "suite verdict: $SUITE_VERDICT"
+          echo "suite verdict (old regime, this alarm's own runs left out): $SUITE_VERDICT"
 
           echo "DRIFT_SCOPE=PRODUCTION" >> "$GITHUB_ENV"
           # The commit this finding is ABOUT. The alert step keys "already told him" on it, so one
@@ -246,11 +343,14 @@ jobs:
           echo "DRIFT_PRODUCTION_REF=$REF_SHA" >> "$GITHUB_ENV"
           # Multiline-safe delimiter form: a bare `K=V` breaks the file if the value ever gains a newline.
           {
+            echo "DRIFT_GATE<<DRIFT_GATE_EOF"
+            printf '%s\n' "$GATE_VERDICT"
+            echo "DRIFT_GATE_EOF"
             echo "DRIFT_SUITES<<DRIFT_SUITES_EOF"
             printf '%s\n' "$SUITE_VERDICT"
             echo "DRIFT_SUITES_EOF"
           } >> "$GITHUB_ENV"
-          echo "::error::FIRST, THE REGIME CHANGED: since 2026-10-20 Railway Wait for CI is OFF on every service and a new container is held only by the release gate (ci.yml checks, then its release-gate job) — read /api/readyz and its releaseGate reason first; a red suite from any OTHER workflow no longer withholds a deploy. Production is NOT serving a main commit that is already ${SETTLE_MINUTES} minutes old. settled_ref=$REF_SHA main=$HEAD_SHA production=${LIVE_SHA:-<unreachable>}. WHY THE DEPLOY WAS WITHHELD, already read for you: ${SUITE_VERDICT}. A named REFUSED BY is the cause — fix that workflow, and note that re-running it green does NOT resurrect the skipped deploy; the next merge carries production forward. If every gating suite is GREEN, this is instead the failure mode fixed 2026-08-13 (Railway production tracking the wrong source branch): railway status --project dc218ad3-99b7-4aff-be38-953a57524a71 --environment production --json, then inspect .environments.edges[0].node.serviceInstances.edges[].node.latestDeployment.meta.branch — it must read \"main\". The raw data is gh api repos/${REPO}/commits/\$SHA/check-suites; claude, vercel and railway-app sit at queued forever and never hold the gate."
+          echo "::error::Production is NOT serving a main commit that is already ${SETTLE_MINUTES} minutes old. settled_ref=$REF_SHA main=$HEAD_SHA production=${LIVE_SHA:-<unreachable>}. THE RELEASE GATE, already read for you (since 2026-10-20 Railway Wait for CI is OFF and it is the only thing that holds a deploy): ${GATE_ONE_LINE}. NO ci.yml RUN is mode 5: do nothing, the next merge carries it. Still running: wait. A red ci.yml or a release-gate job that did not pass: the gate is holding the commit by design and the old version keeps serving. RECORDED: the build or the deploy did not land, so read Railway's production deployment for the commit; if production tracks a branch other than main that is the 2026-08-13 mode: railway status --project dc218ad3-99b7-4aff-be38-953a57524a71 --environment production --json, then .environments.edges[0].node.serviceInstances.edges[].node.latestDeployment.meta.branch must read \"main\". The other check suites, this alarm's own runs left out (they matter only if Wait for CI is switched back on; a REFUSED BY there would then be the cause): ${SUITE_VERDICT}. Never railway redeploy and never re-merge."
           exit 1
 
       # STAGING, once it has a branch of its own (added 2026-09-27, dormant until then).
@@ -536,12 +636,16 @@ jobs:
             else
               # 🔴 THE ANSWER LEADS, NOT THE COMMAND TO FIND IT. This body used to say "read every
               # suite, not the CI run: gh api …/check-suites" — correct, and still a manual step for
-              # whoever is awake. The production step above now classifies the suites itself and
-              # leaves the verdict in DRIFT_SUITES, so the alert names the workflow that refused the
-              # deploy. The raw command stays at the bottom as the way to check the classification,
-              # not as the way to do it by hand. The fallback keeps the alert intact if the
-              # classification could not be read — an alarm must never be worth less than nothing.
-              TEXT=$(printf '%s\n\nProduction is not serving main HEAD, 3 minutes after first noticing.\n\nFIRST, THE REGIME CHANGED: since 2026-10-20 Railway Wait for CI is OFF on every service, and a new container is held only by the release gate, which waits on ci.yml checks and its release-gate job. Read https://phoenix-hr.satopharma.com/api/readyz and its releaseGate reason before anything below; a red suite from any OTHER workflow no longer withholds a deploy, and the suite reading below describes the old regime.\n\nWHY — ALREADY READ FOR YOU: %s\n\nA named "REFUSED BY" IS the cause. Production deploys are GATED on the commit (Railway Wait for CI): ANY failed or cancelled check suite withholds it, not just ci.yml, and Railway marks it SKIPPED within MINUTES of that conclusion with nothing turning red. Fix that workflow — but note re-running it green does NOT resurrect the skipped deploy, and NEVER railway redeploy or re-merge: the next merge carries production forward on its own.\n\nIf it reads "every gating suite GREEN" instead, the gate did not refuse this one, and it is the failure mode fixed 2026-08-13 (Railway production tracking the wrong source branch) — check railway status for the production service source branch.\n\nAND CHECK WHETHER THIS ALARM IS ITS OWN CAUSE: a scheduled run of this workflow attaches its OWN check suite to main HEAD, so a false alarm here withholds the very deploy it is measuring. That is what happened on cd9e0be03 (2026-09-27), and it is why the reference is now a settled commit rather than HEAD.\n\nTo check the classification above: gh api repos/%s/commits/SHA/check-suites — claude, vercel and railway-app sit at queued forever and never hold the gate.\n\nAccount: docs/deployment.md, "The deploy gate".\n\n%s' "$HEADER" "${DRIFT_SUITES:-could not be classified — read the suites by hand}" "$REPO" "$RUN_URL")
+              # whoever is awake. The production step above now reads the cause itself and leaves the
+              # verdicts in DRIFT_GATE and DRIFT_SUITES, so the alert names it.
+              #
+              # 🔴 THE RELEASE GATE LEADS, THE SUITES FOLLOW (2026-12-20). Since 2026-10-20 only ci.yml's
+              # push run and its release-gate job hold a deploy, yet until today the alert's "WHY" was the
+              # old regime's suite reading, which on 7e90f658d named this alarm's own run as the cause of
+              # a merge that had started no CI at all. The suites stay below for the day Railway Wait for
+              # CI is switched back on. The fallbacks keep the alert intact if a reading could not be
+              # made — an alarm must never be worth less than nothing.
+              TEXT=$(printf '%s\n\nProduction is not serving a main commit that merged more than 15 minutes ago (checked twice, 3 minutes apart).\n\nTHE RELEASE GATE, ALREADY READ FOR YOU. Since 2026-10-20 it is the only thing that holds a deploy: a new container takes traffic only once ci.yml passes and its release-gate job records the commit.\n%s\n\nWhat each reading means:\n- NO ci.yml RUN: the merge started no CI (mode 5). Do NOTHING. The next merge carries production forward.\n- still running: production moves once checks pass and release-gate records the commit. Nothing to do yet.\n- a red ci.yml, or a release-gate job that did not pass: the gate is holding the commit by design and the old version keeps serving. Fix the red check, and never cancel a main run and walk away.\n- RECORDED: the gate let it through, so the build or the deploy did not land. Read Railway'"'"'s production deployment for the commit. If production tracks a branch other than main, that is the 2026-08-13 mode: check railway status for the production service source branch.\nNever railway redeploy and never re-merge.\n\nThe other check suites on the commit, with this alarm'"'"'s own runs left out: %s\nThey matter only if Railway Wait for CI is ever switched back on. Under it ANY failed or cancelled check suite withholds it, not just ci.yml, within minutes, and a green re-run does not bring the deploy back. Raw data: gh api repos/%s/commits/SHA/check-suites (claude, vercel and railway-app sit at queued forever and never hold anything).\n\nAccount: docs/deployment.md, "The five failure modes".\n\n%s' "$HEADER" "${DRIFT_GATE:-could not be read — open the ci.yml runs for the commit by hand}" "${DRIFT_SUITES:-could not be classified — read the suites by hand}" "$REPO" "$RUN_URL")
             fi
           fi
           HTTP=$(curl -sS --max-time 20 -X POST \
