@@ -638,6 +638,14 @@ run and runs nothing.
 
 A changed test file that `tests/run-tests.ts` never calls is named as `NOT REGISTERED`, because it would run nowhere.
 
+🔴 **EVERY RUN ON EITHER SPARE WAITS IN ARRIVAL ORDER (owner, 2026-12-20: _"Make it fair"_).** Until then each waiting run
+retried the one test lock on its own and the quickest won, so with Phoenix and AEGIS sessions queuing all afternoon a
+run could wait its whole limit and test nothing (four proof runs did, 14:30-17:28). Now each waiting run holds a ticket
+named by when it arrived (`queue\` on the office PC, `~/phoenix/queue` on the home spare) and only the oldest live one
+may take the lock; a ticket whose run died is removed by the next waiter. The wait line says how many are ahead. Same
+code in `office-spare-test.ps1`, `aegis-office-test.ps1` and `spare-test.ps1`; tested 20 Dec 2026 (the office block on a Windows laptop, the home block on the home spare) with
+five runs a second apart and one killed while waiting: the other four took the lock in arrival order, no ticket left.
+
 🔴 **IT IS NOT A GATE AND NEVER BECOMES ONE** — the 2026-10-04 ruling (_"keep the pre-push test as a rule, no guard"_)
 stands: no hook starts it or refuses a push or a PR over it, and the PR's own `validate` + `checks` remain the verdict.
 A test that depends on another test's side effect can pass alone and fail in the suite; the suite is the truth.
