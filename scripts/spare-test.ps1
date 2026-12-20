@@ -22,7 +22,7 @@
   & ~/.claude/scripts/spare-test.ps1 -Rev origin/main     # one commit exactly, no local changes
   & ~/.claude/scripts/spare-test.ps1 -Path 'F:\Phoenix Workforce\phoenix-workforce\_wt-foo'
 #>
-param([Parameter(Position = 0)][string]$Command, [string]$Path = (Get-Location).Path, [string]$Rev, [int]$MinFreeMb = 2048)
+param([Parameter(Position = 0)][string]$Command, [string]$Path = (Get-Location).Path, [string]$Rev, [int]$MinFreeMb = 2048, [int]$WaitMinutes = 60)
 # WHICH MACHINE (owner, 20 Dec 2026: "make the office PC the default for Phoenix tests from 9 to 5 pm in working days
 # after 5 the home spare is the default"). Cairo working hours, Sunday to Thursday 09:00-16:59 (Phoenix's working week,
 # .claude/rules/devices.md): the OFFICE PC first (office-spare-test.ps1, Windows), the home spare if it does not answer.
@@ -155,7 +155,7 @@ cleanup() { cd ~/phoenix; remove_run "`$run"; rm -f "`$patch"; }
 trap cleanup EXIT
 # One run at a time: an exclusive lock, released when this script ends however it ends.
 exec 9>~/phoenix/test.lock
-if ! flock -n 9; then echo 'spare laptop: another test run is going - waiting for it'; flock -w 3600 9 || { echo 'gave up after 60 minutes waiting for the spare'; exit 5; }; fi
+if ! flock -n 9; then echo 'spare laptop: another test run is going - waiting for it'; flock -w $($WaitMinutes * 60) 9 || { echo 'gave up after $WaitMinutes minutes waiting for the spare'; exit 5; }; fi
 # Wait for 2 GB available (-MinFreeMb; spare-test-one.ps1 asks 700 for one file) before starting (owner, 2026-11-20, group 1): the spare also runs the dev server. 20 minutes,
 # then nothing is tested (exit 5), never a run that starts short of memory.
 said=0; deadline=`$((SECONDS + 1200))

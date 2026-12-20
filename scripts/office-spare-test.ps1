@@ -13,7 +13,7 @@
   A custom command is POWERSHELL here (the home spare's is bash); spare-test-one.ps1's one known bash shape is translated.
   Exit code is the command's; 4 = refused, 5 = gave up waiting, 6 = the office spare is not set up or not reachable.
 #>
-param([Parameter(Position = 0)][string]$Command, [string]$Path = (Get-Location).Path, [string]$Rev, [int]$MinFreeMb = 2048)
+param([Parameter(Position = 0)][string]$Command, [string]$Path = (Get-Location).Path, [string]$Rev, [int]$MinFreeMb = 2048, [int]$WaitMinutes = 60)
 if (-not $Command) {
   $Command = @'
 $seen = 0; $ran = 0; $skipped = 0; $red = 0
@@ -122,10 +122,10 @@ function Remove-Run([string]`$dir) {
 # Below normal: the person at this PC and the fingerprint sync come first. Child node processes inherit it.
 try { (Get-Process -Id `$PID).PriorityClass = 'BelowNormal' } catch { }
 # One run at a time: an exclusive handle on the lock file, released when this session ends however it ends.
-`$lock = `$null; `$waited = `$false; `$deadline = (Get-Date).AddMinutes(60)
+`$lock = `$null; `$waited = `$false; `$deadline = (Get-Date).AddMinutes($WaitMinutes)
 while (-not `$lock) {
   try { `$lock = [IO.File]::Open((Join-Path `$PHX 'test.lock'), 'OpenOrCreate', 'ReadWrite', 'None') }
-  catch { if (-not `$waited) { 'office spare: another test run is going - waiting for it'; `$waited = `$true }; if ((Get-Date) -gt `$deadline) { 'gave up after 60 minutes waiting for the office spare'; exit 5 }; Start-Sleep 10 }
+  catch { if (-not `$waited) { 'office spare: another test run is going - waiting for it'; `$waited = `$true }; if ((Get-Date) -gt `$deadline) { 'gave up after $WaitMinutes minutes waiting for the office spare'; exit 5 }; Start-Sleep 10 }
 }
 try {
   `$ramDeadline = (Get-Date).AddMinutes(20); `$ramSaid = `$false
