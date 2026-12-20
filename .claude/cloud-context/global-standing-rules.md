@@ -89,9 +89,10 @@ confirm paths with `git worktree list` — another session can switch branches u
 - 🔴 **Cloud-first when full** — `hooks/cloud-first-router.mjs` sends a NEW session to `move_to_cloud` at 5+ local
   sessions (open the reply with its ⚠ line) or under 2.5 GB free, unless it needs a browser, local files, a
   merge/deploy or the database; 🔴 never F:\SOS work (local only). 🔴 Never close, stop or archive a session to free RAM.
-- **RAM cleaner every 5 min** (`scripts/ram-cleaner.ps1 -Apply`, log `logs/ram-cleaner.log`) trims idle processes,
-  never a session, the app, a dev server or the foreground app; 🔴 never claude.exe above 500 MB free (CLAUDE
-  FIRST); 🔴 never point an elevated task at a user-writable script or dll.
+- **RAM cleaner every 5 min** (`C:\ProgramData\PhoenixRamCleaner\ram-cleaner.ps1 -Apply -NoTrim`, log beside it):
+  🔴 **TRIMMING OFF since 20 Dec 2026, his word** (262 GB evicted in a week for 16% gain; apps stalled) — it only
+  sweeps leftover test jobs; `mem-watchdog.ps1` rule 0 trim is OFF too (`$TrimEnabled`); never re-enable either
+  unasked; 🔴 never point an elevated task at a user-writable script or dll.
 - 🔴 **THE SPARE LAPTOP RUNS THE DEV SERVERS AND THE TESTS** — Ubuntu Server, BASH, `ssh phoenix-spare`; Phoenix's setup
   there is in its AGENTS.md §4 (moved 19 Dec 2026).
 - 🔴 **Never run a typecheck locally** (bash-guard C8; the PR's CI answers; `PHX_TYPECHECK_OK=1` for one watched command).

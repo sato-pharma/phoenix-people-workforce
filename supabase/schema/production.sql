@@ -2578,6 +2578,19 @@ $$;
 ALTER FUNCTION public.approvals_whatsapp_template_contacts_since(p_since timestamp with time zone) OWNER TO postgres;
 
 --
+-- Name: ats_answer_norm(text); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.ats_answer_norm(p_text text) RETURNS text
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    SET search_path TO ''
+    AS $$
+  select lower(btrim(regexp_replace(coalesce(p_text, ''), '\s+', ' ', 'g'), ' "''“”'))
+$$;
+
+ALTER FUNCTION public.ats_answer_norm(p_text text) OWNER TO postgres;
+
+--
 -- Name: ats_bulk_set_candidate_status(uuid[], text, text, text); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -3333,6 +3346,46 @@ ALTER FUNCTION public.ats_revert_candidate_status(p_candidate_ids uuid[], p_stat
 COMMENT ON FUNCTION public.ats_revert_candidate_status(p_candidate_ids uuid[], p_statuses text[], p_notes text[], p_actor_hr_id text) IS 'Puts candidates back to their own previous status and note, atomically — the undo behind a screening decision. Positional arrays, one status and one note per id, refused on a length mismatch. Writes a history row per candidate rather than erasing the original decision, so the record shows the change of mind. Deliberately separate from ats_bulk_set_candidate_status because a revert restores a per-row status and is not bound by the bulk-decision vocabulary. Added 2026-09-05.';
 
 --
+-- Name: ats_salary_band(text); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.ats_salary_band(p_text text) RETURNS text
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    SET search_path TO ''
+    AS $_$
+  with t as (
+    select lower(translate(coalesce(p_text, ''), '٠١٢٣٤٥٦٧٨٩', '0123456789')) as s
+  ),
+  m as (
+    select s, regexp_match(s, '(\d[\d,]*(?:\.\d+)?)\s*(k)?') as g from t
+  ),
+  n as (
+    select s, g,
+      case
+        when g is null then null
+        when g[1] ~ '^\d{1,3}(\.\d{3})+$' then replace(g[1], '.', '')::numeric
+        else nullif(replace(g[1], ',', ''), '')::numeric
+      end as raw
+    from m
+  ),
+  v as (
+    select s, case when raw is null then null when raw < 1000 then raw * 1000 else raw end as amount from n
+  )
+  select case
+    when amount is null then case when s ~ '(negotiab|تفاوض|market)' then 'negotiable' else 'other' end
+    when amount <= 0 then 'other'
+    when amount < 10000 then 'under_10000'
+    when amount < 15000 then '10000_14999'
+    when amount < 20000 then '15000_19999'
+    when amount < 30000 then '20000_29999'
+    else '30000_plus'
+  end
+  from v
+$_$;
+
+ALTER FUNCTION public.ats_salary_band(p_text text) OWNER TO postgres;
+
+--
 -- Name: ats_search_candidate_cvs(text, integer); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -3625,13 +3678,20 @@ CREATE FUNCTION public.ats_workspace_filter(p jsonb) RETURNS SETOF uuid
     ) <> all(pr.exclude_sources))
     and (pr.from_at is null or c.created_at >= pr.from_at)
     and (pr.to_at is null or c.created_at < pr.to_at)
+    -- an answer matches a ticked value however it was capitalised, spaced or quoted, and a salary
+    -- matches its band ("band:15000_19999"), read by ats_salary_band (19 Dec 2026 walk-through)
     and (pr.answers is null or not exists (
       select 1 from jsonb_each(pr.answers) a
+      cross join lateral (select public.ats_candidate_answer_value(c, a.key) as v) av
       where jsonb_typeof(a.value) = 'array'
         and jsonb_array_length(a.value) > 0
         and not (
-          (public.ats_candidate_answer_value(c, a.key) is null and a.value ? '__missing__')
-          or coalesce(public.ats_candidate_answer_value(c, a.key), '') in (select jsonb_array_elements_text(a.value))
+          (av.v is null and a.value ? '__missing__')
+          or (av.v is not null and exists (
+            select 1 from jsonb_array_elements_text(a.value) w(x)
+            where public.ats_answer_norm(w.x) = public.ats_answer_norm(av.v)
+               or (w.x like 'band:%' and w.x = 'band:' || public.ats_salary_band(av.v))
+          ))
         )
     ))
     and (pr.missing is null
@@ -3675,6 +3735,8 @@ CREATE FUNCTION public.ats_workspace_filter(p jsonb) RETURNS SETOF uuid
     and (pr.search is null and pr.search_ids is null
       or (pr.search is not null and (
             c.full_name ilike '%' || pr.search || '%'
+            -- Arabic spelled either way: احمد finds أحمد, ى/ي and ة/ه alike (19 Dec 2026 walk-through)
+            or public.phx_arabic_fold(c.full_name) like '%' || public.phx_arabic_fold(pr.search) || '%'
             or c.email_norm ilike '%' || lower(pr.search) || '%'
             or (length(regexp_replace(pr.search, '\D', '', 'g')) >= 4
                 and c.phone_norm like '%' || regexp_replace(pr.search, '\D', '', 'g') || '%')
@@ -38076,6 +38138,7 @@ declare
   v_big_ids bigint[];
   v_text_ids text[];
   v_moved integer;
+  v_filled integer;
   v_count integer;
   v_deduped jsonb := '{}'::jsonb;
   v_reassigned jsonb := '{}'::jsonb;
@@ -38084,6 +38147,8 @@ declare
   v_bad text[];
   v_set text;
   v_candidate jsonb := null;
+  v_result public.ats_mr_hiring_step_results%rowtype;
+  v_new_id bigint;
 begin
   if p_survivor_id is null or p_duplicate_id is null then
     raise exception 'Both the candidate to keep and the duplicate are required.' using errcode = '22023';
@@ -38123,7 +38188,7 @@ begin
       using errcode = 'PX409';
   end if;
 
-  -- ── STEP 2 — the five tables UNIQUE on (candidate_id, key). A duplicate row whose key the
+  -- ── STEP 2 — the six tables UNIQUE on (candidate_id, key). A duplicate row whose key the
   -- survivor already holds is BLOCKED (the survivor's own row wins); every other row moves. A NULL
   -- or empty key never blocks. Mirrors dedupedChildTables / splitRowsByExistingKey exactly.
 
@@ -38218,6 +38283,39 @@ begin
   v_deduped := v_deduped || jsonb_build_object('ats_cv_folder_items',
     jsonb_build_object('moved', v_moved, 'blocked', cardinality(v_big_ids)));
 
+  -- ats_candidate_placements — unique (candidate_id, role_tab); FK cascades the blocked rows. A
+  -- blocked filing is the duplicate's in a tab the kept record already holds: the kept record's own
+  -- filing wins, and only its BLANK region and area are filled from the duplicate's — never a region
+  -- it already has. Placed means position, region and area (placementIsComplete), so this is what
+  -- keeps a merge from leaving a filed Medical Rep back in Needs placing for want of an area.
+  select coalesce(array_agg(d.id), '{}') into v_uuid_ids
+    from public.ats_candidate_placements d
+   where d.candidate_id = p_duplicate_id
+     and coalesce(d.role_tab::text, '') <> ''
+     and exists (
+       select 1 from public.ats_candidate_placements s
+        where s.candidate_id = p_survivor_id and s.role_tab = d.role_tab
+     );
+  update public.ats_candidate_placements s
+     set region_code = d.region_code, area_code = d.area_code, area_name = d.area_name, updated_at = now()
+    from public.ats_candidate_placements d
+   where s.candidate_id = p_survivor_id
+     and d.candidate_id = p_duplicate_id
+     and d.id = any (v_uuid_ids)
+     and s.role_tab = d.role_tab
+     and coalesce(btrim(d.region_code), '') <> ''
+     and (
+       coalesce(btrim(s.region_code), '') = ''
+       or (s.region_code = d.region_code and coalesce(btrim(s.area_code), '') = '' and coalesce(btrim(d.area_code), '') <> '')
+     );
+  get diagnostics v_filled = row_count;
+  update public.ats_candidate_placements
+     set candidate_id = p_survivor_id
+   where candidate_id = p_duplicate_id and id <> all (v_uuid_ids);
+  get diagnostics v_moved = row_count;
+  v_deduped := v_deduped || jsonb_build_object('ats_candidate_placements',
+    jsonb_build_object('moved', v_moved, 'blocked', cardinality(v_uuid_ids), 'filled', v_filled));
+
   -- ── STEP 3 — the plain child tables, re-pointed whole. Applications first: the only one with a
   -- unique index that can still refuse (recruitment_applications_active_uidx).
   update public.ats_applications set candidate_id = p_survivor_id where candidate_id = p_duplicate_id;
@@ -38239,6 +38337,29 @@ begin
   update public.ats_cv_intake_events set candidate_id = p_survivor_id where candidate_id = p_duplicate_id;
   get diagnostics v_count = row_count;
   v_reassigned := v_reassigned || jsonb_build_object('ats_cv_intake_events', v_count);
+
+  -- The person's own records (19 Dec 2026): any area-manager notice step 4 has not already pointed
+  -- at its result's copy, a logged call, an interview request line, a template send and the
+  -- WhatsApp chat. No unique index on candidate_id and no append-only trigger in any of them.
+  update public.ats_mr_area_manager_notices set candidate_id = p_survivor_id where candidate_id = p_duplicate_id;
+  get diagnostics v_count = row_count;
+  v_reassigned := v_reassigned || jsonb_build_object('ats_mr_area_manager_notices', v_count);
+
+  update public.ats_candidate_call_results set candidate_id = p_survivor_id where candidate_id = p_duplicate_id;
+  get diagnostics v_count = row_count;
+  v_reassigned := v_reassigned || jsonb_build_object('ats_candidate_call_results', v_count);
+
+  update public.ats_interview_request_items set candidate_id = p_survivor_id where candidate_id = p_duplicate_id;
+  get diagnostics v_count = row_count;
+  v_reassigned := v_reassigned || jsonb_build_object('ats_interview_request_items', v_count);
+
+  update public.ats_whatsapp_template_sends set candidate_id = p_survivor_id where candidate_id = p_duplicate_id;
+  get diagnostics v_count = row_count;
+  v_reassigned := v_reassigned || jsonb_build_object('ats_whatsapp_template_sends', v_count);
+
+  update public.whatsapp_inbox_conversations set candidate_id = p_survivor_id where candidate_id = p_duplicate_id;
+  get diagnostics v_count = row_count;
+  v_reassigned := v_reassigned || jsonb_build_object('whatsapp_inbox_conversations', v_count);
 
   -- ── STEP 4 — the two append-only tables, COPIED (their triggers refuse an UPDATE). Every column
   -- carried verbatim, oldest first, and the note column gains the provenance line. Status-event
@@ -38286,12 +38407,60 @@ begin
   select count(*) into v_count from ins;
   v_copied := v_copied || jsonb_build_object('ats_candidate_comments', v_count);
 
-  -- ── STEP 5 — the record that links by a column of its own naming.
+  -- Medical Rep hiring (19 Dec 2026) — append-only, so COPIED, every column verbatim, oldest first.
+  -- An area manager's notice about a result is pointed at the copy, or it would cascade away with
+  -- the original when the duplicate is deleted in step 6.
+  v_count := 0;
+  for v_result in
+    select * from public.ats_mr_hiring_step_results r
+     where r.candidate_id = p_duplicate_id
+     order by r.created_at, r.id
+  loop
+    insert into public.ats_mr_hiring_step_results
+      (candidate_id, booking_id, step, result, rating, comment, decided_without_dsm, by_hr_id, created_at,
+       confirmed_area_name, confirmed_line)
+    values
+      (p_survivor_id, v_result.booking_id, v_result.step, v_result.result, v_result.rating, v_result.comment,
+       v_result.decided_without_dsm, v_result.by_hr_id, v_result.created_at, v_result.confirmed_area_name,
+       v_result.confirmed_line)
+    returning id into v_new_id;
+    update public.ats_mr_area_manager_notices
+       set candidate_id = p_survivor_id, result_id = v_new_id
+     where result_id = v_result.id;
+    v_count := v_count + 1;
+  end loop;
+  v_copied := v_copied || jsonb_build_object('ats_mr_hiring_step_results', v_count);
+
+  with src as (
+    select r.id, r.booking_id, r.recommendation, r.proposed_salary, r.proposed_joining_date, r.note,
+           r.by_hr_id, r.created_at
+      from public.ats_mr_hiring_recommendations r
+     where r.candidate_id = p_duplicate_id
+  ), ins as (
+    insert into public.ats_mr_hiring_recommendations
+      (candidate_id, booking_id, recommendation, proposed_salary, proposed_joining_date, note, by_hr_id, created_at)
+    select p_survivor_id, src.booking_id, src.recommendation, src.proposed_salary, src.proposed_joining_date,
+           src.note, src.by_hr_id, src.created_at
+      from src
+     order by src.created_at, src.id
+    returning 1
+  )
+  select count(*) into v_count from ins;
+  v_copied := v_copied || jsonb_build_object('ats_mr_hiring_recommendations', v_count);
+
+  -- ── STEP 5 — the records that link by a column of their own naming.
   update public.ats_whatsapp_classification_sessions
      set applied_candidate_id = p_survivor_id
    where applied_candidate_id = p_duplicate_id;
   get diagnostics v_count = row_count;
   v_relinked := v_relinked || jsonb_build_object('ats_whatsapp_classification_sessions', v_count);
+
+  -- The inbox attachment's saved-to link follows its file, which moved with ats_files above.
+  update public.whatsapp_inbox_messages
+     set saved_to_candidate_id = p_survivor_id
+   where saved_to_candidate_id = p_duplicate_id;
+  get diagnostics v_count = row_count;
+  v_relinked := v_relinked || jsonb_build_object('whatsapp_inbox_messages', v_count);
 
   -- ── STEP 6 — the duplicate itself. Its email and national ID are freed here, before step 7
   -- writes them onto the survivor (both carry a partial UNIQUE index).
@@ -74432,6 +74601,7 @@ CREATE TABLE public.rep_field_coaching_reports (
     tm_actions jsonb DEFAULT '{}'::jsonb NOT NULL,
     tm_actions_at timestamp with time zone,
     tm_actions_by text,
+    next_visit_actions jsonb DEFAULT '{}'::jsonb NOT NULL,
     CONSTRAINT rep_field_coaching_reports_action_plan_array CHECK ((jsonb_typeof(action_plan) = 'array'::text)),
     CONSTRAINT rep_field_coaching_reports_calls CHECK (((calls_observed IS NULL) OR ((calls_observed >= 0) AND (calls_observed <= 60)))),
     CONSTRAINT rep_field_coaching_reports_not_held_reason_code_check CHECK (((not_held_reason_code IS NULL) OR (not_held_reason_code = ANY (ARRAY['rep_on_leave'::text, 'manager_leave_or_sick'::text, 'meeting_or_training'::text, 'changed_with_approval'::text, 'other'::text])))),
@@ -74504,6 +74674,12 @@ COMMENT ON COLUMN public.rep_field_coaching_reports.off_plan_reason IS 'The word
 --
 
 COMMENT ON COLUMN public.rep_field_coaching_reports.tm_actions IS 'The Training Manager''s action for the next visit, one text per skill key; closed by the Training Manager''s acknowledgement.';
+
+--
+-- Name: COLUMN rep_field_coaching_reports.next_visit_actions; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.rep_field_coaching_reports.next_visit_actions IS 'The coach''s optional action or support for the next visit, one text per skill key.';
 
 --
 -- Name: rep_performance_appraisals; Type: TABLE; Schema: public; Owner: postgres
@@ -107395,6 +107571,13 @@ REVOKE ALL ON FUNCTION public.approvals_whatsapp_template_contacts_since(p_since
 GRANT ALL ON FUNCTION public.approvals_whatsapp_template_contacts_since(p_since timestamp with time zone) TO service_role;
 
 --
+-- Name: FUNCTION ats_answer_norm(p_text text); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.ats_answer_norm(p_text text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.ats_answer_norm(p_text text) TO service_role;
+
+--
 -- Name: FUNCTION ats_bulk_set_candidate_status(p_candidate_ids uuid[], p_status text, p_note text, p_actor_hr_id text); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -107476,6 +107659,13 @@ GRANT ALL ON FUNCTION public.ats_placement_is_complete(p_role_tab text, p_region
 
 REVOKE ALL ON FUNCTION public.ats_revert_candidate_status(p_candidate_ids uuid[], p_statuses text[], p_notes text[], p_actor_hr_id text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.ats_revert_candidate_status(p_candidate_ids uuid[], p_statuses text[], p_notes text[], p_actor_hr_id text) TO service_role;
+
+--
+-- Name: FUNCTION ats_salary_band(p_text text); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.ats_salary_band(p_text text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.ats_salary_band(p_text text) TO service_role;
 
 --
 -- Name: FUNCTION ats_search_candidate_cvs(p_query text, p_limit integer); Type: ACL; Schema: public; Owner: postgres
