@@ -8,6 +8,9 @@
 //                          for a planned day the rep did not confirm or for a day off his plan
 //                          (plan-gate.ts's own rule); his drafts; and where his shared reports wait in
 //                          the chain (the rep, the Training Manager, the second line, or completed)
+//   the Training Manager   her own reports (owner, 20 Dec 2026): a row of her own, beside the District
+//                          Managers', with what she shared and where each waits. She plans no rep-days
+//                          and owes no report, so her Planned and Owed read "Not asked", never 0
 //   per skill              the company's average of each of the twenty-five skills over the month's
 //                          shared reports, N/O left out; "Medical / product knowledge" is marked for
 //                          the line's Product Manager (the golden rule), every other skill for her
@@ -37,13 +40,16 @@ export type BoardReport = {
 
 export type BoardPlannedDay = { managerHrId: string; repHrId: string; date: string };
 
-export type BoardManager = { hrId: string; name: string; detail: string };
+/** `trainingManager`: the Training Manager's own reports (coach_role), never judged on a plan. */
+export type BoardManager = { hrId: string; name: string; detail: string; trainingManager?: boolean };
 
 export type FieldCoachingBoardRow = {
   managerHrId: string;
   managerName: string;
   /** "Pedia · Cairo" */
   detail: string;
+  /** The Training Manager's own reports: she plans no rep-days and owes none, so both read "Not asked". */
+  trainingManager: boolean;
   planned: number;
   filed: number;
   notHeld: number;
@@ -70,7 +76,7 @@ export type FieldCoachingBoardSkill = {
 
 export type FieldCoachingBoardFigures = {
   rows: FieldCoachingBoardRow[];
-  totals: Omit<FieldCoachingBoardRow, "managerHrId" | "managerName" | "detail">;
+  totals: Omit<FieldCoachingBoardRow, "managerHrId" | "managerName" | "detail" | "trainingManager">;
   skills: FieldCoachingBoardSkill[];
   /** The shared reports the skill averages are taken over. */
   reportCount: number;
@@ -151,12 +157,13 @@ export function buildFieldCoachingBoard(input: {
   const rows: FieldCoachingBoardRow[] = [];
   for (const manager of input.managers) {
     const mine = input.reports.filter((report) => key(report.coachHrId) === key(manager.hrId));
+    const trainingManager = manager.trainingManager === true;
     const plannedDays = new Map<string, { repHrId: string; date: string }>();
     for (const day of input.planned) {
-      if (key(day.managerHrId) !== key(manager.hrId)) continue;
+      if (trainingManager || key(day.managerHrId) !== key(manager.hrId)) continue;
       plannedDays.set(`${key(day.repHrId)}|${day.date}`, { date: day.date, repHrId: day.repHrId });
     }
-    const owed = owedFieldCoachingDays({
+    const owed = trainingManager ? [] : owedFieldCoachingDays({
       confirmed: (input.confirmed ?? []).filter((day) => key(day.managerHrId) === key(manager.hrId) && day.date <= input.today),
       filed: mine.map((report) => ({
         coachHrId: report.coachHrId,
@@ -183,6 +190,7 @@ export function buildFieldCoachingBoard(input: {
       notHeld: 0,
       owed: owed.length,
       planned: plannedDays.size,
+      trainingManager,
       waitingRep: 0,
       waitingSecondLine: 0,
       waitingTrainingManager: 0,
@@ -212,7 +220,11 @@ export function buildFieldCoachingBoard(input: {
     row.average = average === null ? null : round2(average);
     if (row.planned + row.filed + row.notHeld + row.drafts + row.owed > 0) rows.push(row);
   }
-  rows.sort((left, right) => right.owed - left.owed || left.managerName.localeCompare(right.managerName));
+  // The District Managers first, most owed first; the Training Manager's own row after them.
+  rows.sort(
+    (left, right) =>
+      Number(left.trainingManager) - Number(right.trainingManager) || right.owed - left.owed || left.managerName.localeCompare(right.managerName),
+  );
 
   const counted = input.reports.filter((report) => report.shared && !report.notHeld);
   const skills: FieldCoachingBoardSkill[] = fieldCoachingSections.flatMap((section) =>
