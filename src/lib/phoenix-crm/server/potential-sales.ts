@@ -69,9 +69,11 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 type Row = Record<string, unknown>;
 
-/** How wide a reader reads. A rep reads his own territories; everybody else the board's audience. */
-export function potentialSalesAudience(viewer: Pick<PhoenixCrmViewer, "isSuperAdmin" | "isSfeManager" | "isTestPersona" | "role" | "managerSeats" | "ownTerritories">): PotentialSalesPage["audience"] | null {
-  if (viewer.isTestPersona) return null;
+/**
+ * How wide a reader reads. A rep reads his own territories; everybody else the board's audience. A test login reads
+ * as the person it mirrors (owner, 21 Dec 2026: "Show it to tests"); the page still reads real entries only.
+ */
+export function potentialSalesAudience(viewer: Pick<PhoenixCrmViewer, "isSuperAdmin" | "isSfeManager" | "role" | "managerSeats" | "ownTerritories">): PotentialSalesPage["audience"] | null {
   const board = potentialBoardAudience(viewer);
   if (board) return board;
   return viewer.ownTerritories.some((seat) => seat.tier === "REP") ? "own" : null;

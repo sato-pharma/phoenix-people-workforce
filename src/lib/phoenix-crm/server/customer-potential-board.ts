@@ -69,9 +69,14 @@ const TEAM_TIERS = new Set(["DM", "ACTING_DM", "RSM", "NSM"]);
 
 export type { PotentialBoardAudience } from "@/lib/phoenix-crm/customer-potential-rules";
 
-/** Who reads the board, and how wide. Pure, so the matrix is tested without a database. */
-export function potentialBoardAudience(viewer: Pick<PhoenixCrmViewer, "isSuperAdmin" | "isSfeManager" | "isTestPersona" | "role" | "managerSeats">): PotentialBoardAudience | null {
-  if (viewer.isTestPersona) return null;
+/**
+ * Who reads the board, and how wide. Pure, so the matrix is tested without a database.
+ *
+ * A test login reads the board exactly as the person it mirrors does (owner, 21 Dec 2026: "Show it to tests"), the
+ * same "real data everywhere" rule as every other Phoenix CRM report (`readWorldFor`, 9 Nov 2026). The board still
+ * counts real entries only (`readPotentialRows`), so nothing a test login records ever reaches its figures.
+ */
+export function potentialBoardAudience(viewer: Pick<PhoenixCrmViewer, "isSuperAdmin" | "isSfeManager" | "role" | "managerSeats">): PotentialBoardAudience | null {
   if (viewer.isSuperAdmin || viewer.isSfeManager || COMPANY_ROLES.has(viewer.role)) return "company";
   if (LINE_ROLES.has(viewer.role)) return "line";
   if (viewer.managerSeats.some((seat) => TEAM_TIERS.has(seat.tier))) return "team";
@@ -89,7 +94,6 @@ export function canReadPotentialBoard(viewer: PhoenixCrmViewer): boolean {
  */
 export function readsPotentialOnCustomerPage(viewer: PhoenixCrmViewer, seat: OrgSeat): boolean {
   if (viewer.ownTerritories.some((entry) => entry.seatId === seat.seatId)) return true;
-  if (viewer.isTestPersona) return false;
   return potentialBoardAudience(viewer) !== null;
 }
 

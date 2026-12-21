@@ -345,7 +345,9 @@ function theAudience() {
   assert.equal(potentialSalesAudience(viewer({})), null, "a rep with no territory reads nothing");
   assert.equal(potentialSalesAudience(viewer({ isSuperAdmin: true, role: "Super Admin" })), "company");
   assert.equal(potentialSalesAudience(viewer({ role: "District Manager", managerSeats: [seat("dm", "DM")] })), "team");
-  assert.equal(potentialSalesAudience(viewer({ isTestPersona: true, isSuperAdmin: true, ownTerritories: [seat("rep", "REP")] })), null, "a test persona opens nothing");
+  // A test login reads as the person it mirrors (owner, 21 Dec 2026: "Show it to tests").
+  assert.equal(potentialSalesAudience(viewer({ isTestPersona: true, ownTerritories: [seat("rep", "REP")] })), "own", "a test rep reads his own customers");
+  assert.equal(potentialSalesAudience(viewer({ isTestPersona: true, role: "District Manager", managerSeats: [seat("dm", "DM")] })), "team", "a test district manager reads his team");
 
   const query = readPotentialSalesQuery({ half: "2026-H2", page: "3", find: ["  Ahmed  "] });
   assert.equal(query.half, "2026-H2");
