@@ -41,7 +41,7 @@ export async function runCredentialEmailMirrorTests() {
   const send = readFileSync("src/lib/email/send-phoenix-email.ts", "utf8");
   assert.match(
     send,
-    /if \(shouldMirrorEmailToAdminTelegram\(\{ credentialEmail: input\.credentialEmail, testingRedirectActive: Boolean\(testingRecipients\) \}\)\) \{\s*void mirrorEmailToAdminTelegram\(/,
+    /if \(shouldMirrorEmailToAdminTelegram\(\{ adminAlreadyOnTelegram, credentialEmail: input\.credentialEmail, testingRedirectActive: Boolean\(testingRecipients\) \}\)\) \{\s*void mirrorEmailToAdminTelegram\(/,
     "the Telegram twin is gated by the decision above",
   );
   // The stamp is set where the credential is built, and it survives the queue.

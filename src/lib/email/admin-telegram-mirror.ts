@@ -1,5 +1,7 @@
+import crypto from "crypto";
+
 import { logError } from "@/lib/observability/log";
-import { sendTelegramNotification } from "@/lib/notifications/telegram";
+import { editTelegramNotification, sendTelegramNotification } from "@/lib/notifications/telegram";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 /**
@@ -12,10 +14,29 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
  */
 export const ADMIN_STANDING_EMAIL = "omar.anwar@satopharma.com";
 
+/** The bare address of `Name <a@b.com>` or `a@b.com`, lower-cased. */
+function bareAddress(value: string | null | undefined): string {
+  const text = String(value ?? "").trim();
+  const angled = /<([^<>]+)>\s*$/.exec(text);
+  return (angled ? angled[1] : text).trim().toLowerCase();
+}
+
+/** Is the standing admin's own address among these recipients (To, Cc and Bcc together)? */
+export function emailReachesStandingAdmin(addresses: ReadonlyArray<string | null | undefined>): boolean {
+  const admin = ADMIN_STANDING_EMAIL.toLowerCase();
+  return addresses.some((address) => bareAddress(address) === admin);
+}
+
 export type AdminMirrorEmail = {
   subject: string;
   to?: string[];
   cc?: string[];
+  /**
+   * Shown in the copy since 21 Dec 2026. A fan-out moves every real recipient into Bcc behind one visible
+   * To (care.phx@), so a copy that showed only To and Cc read the same for every team it went to — eight
+   * identical-looking Anti Infective target notices in four minutes that day.
+   */
+  bcc?: string[];
   text?: string | null;
   html?: string | null;
 };
@@ -67,33 +88,58 @@ function stripHtml(html: string): string {
     .trim();
 }
 
-/**
- * Pure builder for the Telegram twin of an email: a short "To: … / preview" body the admin can
- * read at a glance. No IO — unit-tested directly so the formatting is covered without ever
- * touching the network or the database.
- */
-export function buildAdminMirrorMessage(email: AdminMirrorEmail): { title: string; message: string } {
-  const recipients = [...(email.to ?? []), ...(email.cc ?? [])]
-    .map((recipient) => (recipient ?? "").trim())
-    .filter(Boolean);
-  const shown = recipients.slice(0, MAX_RECIPIENTS_SHOWN).join(", ");
-  const more =
-    recipients.length > MAX_RECIPIENTS_SHOWN ? ` (+${recipients.length - MAX_RECIPIENTS_SHOWN} more)` : "";
+function cleanRecipients(list: ReadonlyArray<string | null | undefined> | null | undefined): string[] {
+  return (list ?? []).map((recipient) => (recipient ?? "").trim()).filter(Boolean);
+}
 
-  const rawPreview =
-    email.text && email.text.trim().length > 0 ? email.text : email.html ? stripHtml(email.html) : "";
-  const normalizedPreview = rawPreview.replace(/\s+/g, " ").trim();
-  const preview =
-    normalizedPreview.length > PREVIEW_MAX ? `${normalizedPreview.slice(0, PREVIEW_MAX)}…` : normalizedPreview;
+function shownRecipients(recipients: string[]): string {
+  const shown = recipients.slice(0, MAX_RECIPIENTS_SHOWN).join(", ");
+  const more = recipients.length > MAX_RECIPIENTS_SHOWN ? ` (+${recipients.length - MAX_RECIPIENTS_SHOWN} more)` : "";
+  return `${shown}${more}`;
+}
+
+/** The email's whole readable body on one line: the text part, else the HTML stripped. */
+function mirrorBody(email: AdminMirrorEmail): string {
+  const raw = email.text && email.text.trim().length > 0 ? email.text : email.html ? stripHtml(email.html) : "";
+  return raw.replace(/\s+/g, " ").trim();
+}
+
+function mirrorTitle(email: AdminMirrorEmail): string {
+  return email.subject?.trim() || "Phoenix email";
+}
+
+/**
+ * Pure builder for the Telegram twin of an email: a short "To: … / Bcc: … / preview" body the admin
+ * can read at a glance. No IO — unit-tested directly so the formatting is covered without ever
+ * touching the network or the database.
+ *
+ * `fold.sends` above 1 is the same email sent that many times within MIRROR_FOLD_WINDOW_MS; the
+ * recipients passed are then all of theirs together, and the message opens by saying so.
+ */
+export function buildAdminMirrorMessage(email: AdminMirrorEmail, fold?: { sends: number }): { title: string; message: string } {
+  const recipients = [...cleanRecipients(email.to), ...cleanRecipients(email.cc)];
+  const hidden = cleanRecipients(email.bcc);
+
+  const body = mirrorBody(email);
+  const preview = body.length > PREVIEW_MAX ? `${body.slice(0, PREVIEW_MAX)}…` : body;
+
+  const sends = fold?.sends ?? 1;
+  const addresses = new Set([...recipients, ...hidden].map(bareAddress)).size;
+  const foldLine =
+    sends > 1
+      ? `This same email went out ${sends} times, to ${addresses} ${addresses === 1 ? "address" : "addresses"} in all.`
+      : null;
 
   const message = [
-    recipients.length > 0 ? `To: ${shown}${more}` : null,
+    foldLine,
+    recipients.length > 0 ? `To: ${shownRecipients(recipients)}` : null,
+    hidden.length > 0 ? `Bcc: ${shownRecipients(hidden)}` : null,
     preview.length > 0 ? preview : null,
   ]
     .filter(Boolean)
     .join("\n\n");
 
-  return { message, title: email.subject?.trim() || "Phoenix email" };
+  return { message, title: mirrorTitle(email) };
 }
 
 let adminChatCache: { at: number; chatIds: string[] } | null = null;
@@ -179,16 +225,24 @@ export function connectionDropReason(error: unknown): string | null {
 
 type MirrorCopy = { chatId: string; message: string; title: string };
 
+/** The Telegram message id a send came back with (sendTelegramNotification's providerMessageId), or null. */
+function sentMessageId(result: unknown): string | null {
+  if (!result || typeof result !== "object") return null;
+  const id = (result as { providerMessageId?: unknown }).providerMessageId;
+  return typeof id === "string" && id.trim() !== "" ? id.trim() : null;
+}
+
 /**
  * One chat's copy: the first send, then one more per entry in MIRROR_RETRY_DELAYS_MS while the
  * connection keeps dropping. Never throws; a copy that never got through comes back with its last error
  * for the caller to log. `send` and `sleep` are injectable so a test drives every branch without the
- * network or a real wait.
+ * network or a real wait. A copy that went out carries its Telegram message id, so a repeat can be
+ * folded into it (deliverAdminMirrorCopy below).
  */
 export async function sendMirrorCopy(
   copy: MirrorCopy,
   deps: { send?: (copy: MirrorCopy) => Promise<unknown>; sleep?: (ms: number) => Promise<void> } = {},
-): Promise<{ attempts: number; ok: true } | { attempts: number; error: unknown; ok: false }> {
+): Promise<{ attempts: number; messageId: string | null; ok: true } | { attempts: number; error: unknown; ok: false }> {
   // Called by name, never passed as a value: the notification type registry finds a Telegram send by
   // reading `sendTelegramNotification(` (tests/notification-type-registry.test.ts, UNTYPED_SENDS).
   const send = deps.send ?? ((sent: MirrorCopy) => sendTelegramNotification(sent));
@@ -197,14 +251,148 @@ export async function sendMirrorCopy(
   for (;;) {
     attempts += 1;
     try {
-      await send(copy);
-      return { attempts, ok: true };
+      const sent = await send(copy);
+      return { attempts, messageId: sentMessageId(sent), ok: true };
     } catch (error) {
       const delay = MIRROR_RETRY_DELAYS_MS[attempts - 1];
       if (delay === undefined || !isTelegramConnectionDrop(error)) return { attempts, error, ok: false };
       await sleep(delay);
     }
   }
+}
+
+/**
+ * THE SAME EMAIL SENT AGAIN WITHIN TEN MINUTES IS FOLDED INTO THE COPY ALREADY IN HIS CHAT (owner,
+ * 21 Dec 2026, "Fix the duplicates").
+ *
+ * A notice that goes once per team is one email per team: the committed targets upload sends each team
+ * the same sentence, To care.phx@ with the team in Bcc. Each email got its own copy, and every copy read
+ * the same — 8 Anti Infective and 6 CNS copies between 13:49 and 13:53 Cairo on 21 Dec, the same on
+ * 25/30 Oct and 27/28 Nov; 29 word-for-word repeats in the 30 days to 21 Dec.
+ *
+ * Same chat, same subject and the same WHOLE body (not just the preview) within MIRROR_FOLD_WINDOW_MS of
+ * the first copy: the first copy is edited instead of a new message being sent. It then names every
+ * recipient so far (the first five of each list, then a count) and opens with how many times the email
+ * went out. Nothing is lost: every recipient is still counted. A failed edit is logged and sends nothing
+ * new; a first copy that never went out leaves nothing to fold into, so the next one is sent fresh.
+ * The window is counted from the FIRST copy, so a later batch starts a new message he will see.
+ * Kept in memory: a restart, or a second server, only means one more message, never one fewer.
+ */
+export const MIRROR_FOLD_WINDOW_MS = 10 * 60_000;
+
+type FoldedCopy = { bcc: string[]; cc: string[]; firstAt: number; messageId: string; sends: number; to: string[] };
+
+export type MirrorFoldState = { chains: Map<string, Promise<void>>; copies: Map<string, FoldedCopy> };
+
+export function createMirrorFoldState(): MirrorFoldState {
+  return { chains: new Map(), copies: new Map() };
+}
+
+const mirrorFolds = createMirrorFoldState();
+
+/** One chat + one subject + one whole body. The recipients are left out: they are what differs. */
+export function mirrorFoldKey(chatId: string, email: AdminMirrorEmail): string {
+  const digest = crypto.createHash("sha256").update(`${mirrorTitle(email)}\n${mirrorBody(email)}`).digest("hex");
+  return `${chatId}:${digest}`;
+}
+
+function mergeAddresses(kept: string[], added: string[]): string[] {
+  const seen = new Set(kept.map(bareAddress));
+  const merged = [...kept];
+  for (const address of added) {
+    const bare = bareAddress(address);
+    if (seen.has(bare)) continue;
+    seen.add(bare);
+    merged.push(address);
+  }
+  return merged;
+}
+
+type MirrorEdit = { chatId: string; messageId: string; message: string; title: string };
+
+type MirrorDeliveryDeps = {
+  edit?: (edit: MirrorEdit) => Promise<{ ok: true } | { error: string; ok: false }>;
+  now?: () => number;
+  send?: (copy: MirrorCopy) => Promise<unknown>;
+  sleep?: (ms: number) => Promise<void>;
+  state?: MirrorFoldState;
+};
+
+export type MirrorDeliveryOutcome =
+  | { attempts: number; kind: "sent" }
+  | { kind: "folded"; sends: number }
+  | { error: string; kind: "fold_failed" }
+  | { attempts: number; error: unknown; kind: "failed" };
+
+/**
+ * One chat's copy of one email: folded into the earlier copy of the same email when there is one,
+ * else sent. Copies of the same email wait for each other, so two sent at once cannot both go out
+ * fresh. Never throws. Every dependency is injectable for the tests.
+ */
+export async function deliverAdminMirrorCopy(
+  chatId: string,
+  email: AdminMirrorEmail,
+  deps: MirrorDeliveryDeps = {},
+): Promise<MirrorDeliveryOutcome> {
+  const state = deps.state ?? mirrorFolds;
+  const key = mirrorFoldKey(chatId, email);
+  const previous = state.chains.get(key) ?? Promise.resolve();
+  const run = previous.then(() => foldOrSend(chatId, email, key, state, deps));
+  const settled = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  state.chains.set(key, settled);
+  try {
+    return await run;
+  } catch (error) {
+    return { attempts: 0, error, kind: "failed" };
+  } finally {
+    if (state.chains.get(key) === settled) state.chains.delete(key);
+  }
+}
+
+async function foldOrSend(
+  chatId: string,
+  email: AdminMirrorEmail,
+  key: string,
+  state: MirrorFoldState,
+  deps: MirrorDeliveryDeps,
+): Promise<MirrorDeliveryOutcome> {
+  const now = (deps.now ?? Date.now)();
+  for (const [heldKey, held] of state.copies) {
+    if (now - held.firstAt >= MIRROR_FOLD_WINDOW_MS) state.copies.delete(heldKey);
+  }
+
+  const earlier = state.copies.get(key);
+  if (earlier) {
+    earlier.sends += 1;
+    earlier.to = mergeAddresses(earlier.to, cleanRecipients(email.to));
+    earlier.cc = mergeAddresses(earlier.cc, cleanRecipients(email.cc));
+    earlier.bcc = mergeAddresses(earlier.bcc, cleanRecipients(email.bcc));
+    const folded = buildAdminMirrorMessage(
+      { bcc: earlier.bcc, cc: earlier.cc, html: email.html, subject: email.subject, text: email.text, to: earlier.to },
+      { sends: earlier.sends },
+    );
+    const edit = deps.edit ?? ((sent: MirrorEdit) => editTelegramNotification(sent));
+    const edited = await edit({ chatId, messageId: earlier.messageId, message: folded.message, title: folded.title });
+    return edited.ok ? { kind: "folded", sends: earlier.sends } : { error: edited.error, kind: "fold_failed" };
+  }
+
+  const { message, title } = buildAdminMirrorMessage(email);
+  const outcome = await sendMirrorCopy({ chatId, message, title }, { send: deps.send, sleep: deps.sleep });
+  if (!outcome.ok) return { attempts: outcome.attempts, error: outcome.error, kind: "failed" };
+  if (outcome.messageId) {
+    state.copies.set(key, {
+      bcc: cleanRecipients(email.bcc),
+      cc: cleanRecipients(email.cc),
+      firstAt: now,
+      messageId: outcome.messageId,
+      sends: 1,
+      to: cleanRecipients(email.to),
+    });
+  }
+  return { attempts: outcome.attempts, kind: "sent" };
 }
 
 /**
@@ -218,15 +406,23 @@ export async function sendMirrorCopy(
  *  • It only ever runs for a live, just-sent email — it never re-sends history.
  *  • Payslip mail never reaches the email send path at all (it is hard-blocked upstream), so no
  *    payslip content can ever be mirrored here.
+ *  • The same email sent again within ten minutes edits the copy he already has instead of adding
+ *    another (deliverAdminMirrorCopy above).
  */
 export async function mirrorEmailToAdminTelegram(email: AdminMirrorEmail): Promise<void> {
   try {
     const chatIds = await resolveAdminTelegramChatIds();
     if (chatIds.length === 0) return;
-    const { message, title } = buildAdminMirrorMessage(email);
     for (const chatId of chatIds) {
-      const outcome = await sendMirrorCopy({ chatId, message, title });
-      if (outcome.ok) continue;
+      const outcome = await deliverAdminMirrorCopy(chatId, email);
+      if (outcome.kind === "fold_failed") {
+        logError("Admin Telegram email-mirror: could not fold a repeat into the first copy", {
+          labels: { event: "admin_telegram_mirror_fold_failed" },
+          error: new Error(outcome.error),
+        });
+        continue;
+      }
+      if (outcome.kind !== "failed") continue;
       logError("Admin Telegram email-mirror: send failed", {
         labels: { event: "admin_telegram_mirror_send_failed", attempts: outcome.attempts, cause: connectionDropReason(outcome.error) },
         error: outcome.error,

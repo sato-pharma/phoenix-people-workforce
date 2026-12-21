@@ -420,8 +420,24 @@ function isHrVisibilityActor(directory: EmployeeDirectoryData, access: AccessCon
     .includes(employeeEmail);
 }
 
+/**
+ * The HR copy leaves out whoever is already told as the request's manager (owner, 21 Dec 2026, "Fix the
+ * duplicates"). A person who is both the manager and on the HR list got the same "Excuse approval
+ * required" twice, four seconds apart — three times in the 14 days to 21 Dec. The manager's copy is the
+ * one kept: it carries the email and the one-tap Approve / Reject.
+ */
+export function excuseHrCopyRecipients<T extends { hrId: string }>(
+  hrRecipients: readonly T[],
+  alreadyToldHrIds: ReadonlyArray<string | null | undefined>,
+): T[] {
+  const told = new Set(alreadyToldHrIds.map((hrId) => normalizeHrId(hrId ?? "")).filter(Boolean));
+  return hrRecipients.filter((hr) => !told.has(normalizeHrId(hr.hrId)));
+}
+
 async function notifyHrVisibilityRecipients(input: {
   actionUrl: string;
+  /** People this same notice already reached in another role; they get no HR copy. */
+  alreadyToldHrIds?: ReadonlyArray<string | null | undefined>;
   directory: EmployeeDirectoryData;
   eventType: string;
   message: string;
@@ -429,7 +445,7 @@ async function notifyHrVisibilityRecipients(input: {
   priority: "normal" | "high";
   title: string;
 }) {
-  const hrRecipients = resolveHrNotificationRecipients(input.directory);
+  const hrRecipients = excuseHrCopyRecipients(resolveHrNotificationRecipients(input.directory), input.alreadyToldHrIds ?? []);
   await Promise.allSettled(
     hrRecipients.map((hr) =>
       raiseApproval({ module: "excuse", step: "fyi" }, { via: "notice", notice: {
@@ -534,6 +550,8 @@ async function deliverManagerOfExcuseNotice(input: {
 
   await notifyHrVisibilityRecipients({
     actionUrl: managerActionUrl,
+    // The manager was told just above, with the one-tap buttons: no second, HR copy for him.
+    alreadyToldHrIds: [input.manager.hrId],
     directory: input.directory,
     eventType: input.type === "resubmitted" ? "request_resubmitted" : "request_submitted",
     message,
