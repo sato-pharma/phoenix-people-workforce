@@ -104,6 +104,9 @@ if ($has -ne '0') {
 $remote = @"
 cd ~/phoenix/phoenix-workforce || exit 1
 lock_changed=`$(git diff --name-only HEAD $rev -- pnpm-lock.yaml)
+# Files the running app never loads (owner, 2026-12-21: "Skip docs-only restarts"): docs, rules and module notes, CI config,
+# tests, the module-memory scripts and root markdown. A move that changes nothing else keeps the server up and warm.
+app_changed=`$(git diff --name-only HEAD $rev | grep -v -E '^(docs/|\.claude/|\.agents/|\.github/|tests/|scripts/module-memory/)|^[^/]+\.md`$' | head -n 1)
 git checkout -q -f --detach $rev >/dev/null 2>&1 || { echo 'checkout failed'; exit 1; }
 pkg_ok() { [ -e node_modules/.bin/next ] && cmp -s pnpm-lock.yaml node_modules/.pnpm/lock.yaml; }
 broken=0; pkg_ok || broken=1
@@ -128,7 +131,8 @@ elif systemctl is-active -q phoenix-dev; then
   # webpack dev server made it recompile on top of everything it held: on 18 Dec 18:16 that pushed it to its heap restart
   # line and 5.4 GB, and left stale chunks that answered 500 ("Cannot read properties of undefined (reading 'call')")
   # on /admin and a marketing request until a restart. A fresh start re-warms its pages itself (~1.5 minutes).
-  sudo systemctl restart phoenix-dev && echo 'dev server restarted clean on the new version (re-warming)'
+  if [ -z "`$app_changed" ]; then echo 'only docs, rules or tests changed - dev server left running, no restart'
+  else sudo systemctl restart phoenix-dev && echo 'dev server restarted clean on the new version (re-warming)'; fi
 fi
 echo "now at `$(git log -1 --format='%h %s')"
 "@

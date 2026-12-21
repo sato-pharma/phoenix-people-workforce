@@ -157,7 +157,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-e2e-run.sh` | 5323 | `d0a3a315303eec54` |
 | `scripts/spare-e2e.ps1` | 4575 | `b4152c82b18c9da6` |
 | `scripts/spare-five-minute-log.sh` | 2743 | `e9a006ddb43a098b` |
-| `scripts/spare-follow-production.ps1` | 11259 | `cc74a1b74cba1b52` |
+| `scripts/spare-follow-production.ps1` | 11779 | `f24eae1216d6750d` |
 | `scripts/spare-laptop-ssh-setup.ps1` | 3560 | `c701f0d120aa2857` |
 | `scripts/spare-netfix.sh` | 8438 | `c8e34e53595a71fb` |
 | `scripts/spare-page-check.sh` | 8045 | `46b17757436257b9` |
