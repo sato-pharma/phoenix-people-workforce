@@ -17,7 +17,9 @@
 //   2. This fold files each note that no module claims yet: it reads the note's originSessionId and
 //      the modules THAT session touched (recorded by .claude/hooks/module-memory-injector.mjs), and
 //      falls back to matching the note's own words against scripts/module-memory/modules.mjs.
-//   3. It refreshes the repo mirror of the notes, rebuilds the module files, and opens ONE PR.
+//   3. It refreshes the repo mirror of the notes, rebuilds the module files, runs the MEMORY UPKEEP
+//      (scripts/module-memory/maintain.mjs: auto-split past the split size, exact in-file duplicates)
+//      and opens ONE PR — so no session ever splits a module or files a note to make CI pass.
 //   4. SETTLE: on the next run, every inbox pointer whose note is already filed on origin/main is
 //      removed from MEMORY.md — so the inbox empties only AFTER the owner merged, never before.
 //
@@ -93,7 +95,10 @@ export async function withRetry(label, fn, { tries = 3, delaysMs = RETRY_DELAYS_
 const say = (s) => console.log(`fold: ${s}`);
 
 /** How this job's own commit subjects begin: anything else on its branch was done by hand. */
-export const OWN_SUBJECTS = ["chore(memory): memory fold — ", "chore(memory): cloud mirror refresh — "];
+export const OWN_SUBJECTS = ["chore(memory): memory fold — ", "chore(memory): cloud mirror refresh — ", "chore(memory): memory upkeep — "];
+
+/** The line a fold commit carries when it holds upkeep, so a later run can tell it is already there. */
+export const UPKEEP_MARK = "Memory-Upkeep: applied";
 
 /** Notes on the laptop, by slug -> raw text. */
 function laptopNotes() {
@@ -114,8 +119,11 @@ function touchedBy(sessionId) {
 }
 
 /** Score a note's own words against each module: keywords, paths it names, tables it names. */
+// 🔴 A CONTINUATION MODULE NEVER TAKES A NEW NOTE. It copies its parent's keywords, tables and paths,
+// so scoring it would tie EVERY note with its parent — and only the upkeep moves notes into it.
 export function scoreNote(text, lib) {
-  const { MODULES, mentions, modulesForPath } = lib;
+  const { mentions, modulesForPath } = lib;
+  const MODULES = lib.MODULES.filter((m) => !m.continues);
   const scores = Object.fromEntries(MODULES.map((m) => [m.id, 0]));
   const lower = text.toLowerCase();
   for (const m of MODULES) {
@@ -124,7 +132,7 @@ export function scoreNote(text, lib) {
   }
   for (const tok of text.split(/[\s"'`()\[\],;]+/)) {
     if (!tok.includes("/")) continue;
-    for (const id of modulesForPath(tok.replace(/^\.\//, ""))) scores[id] += 3;
+    for (const id of modulesForPath(tok.replace(/^\.\//, ""))) if (id in scores) scores[id] += 3;
   }
   return scores;
 }
@@ -142,7 +150,8 @@ export function scoreNote(text, lib) {
 export function classify(slug, text, lib) {
   const sid = /originSessionId:\s*([0-9a-f-]{36})/i.exec(text)?.[1];
   const scores = scoreNote(`${slug.replace(/-/g, " ")}\n${text}`, lib);
-  const touched = sid ? touchedBy(sid).filter((id) => id in scores) : [];
+  const rootOf = typeof lib.rootOf === "function" ? lib.rootOf : (id) => id;
+  const touched = sid ? [...new Set(touchedBy(sid).map(rootOf))].filter((id) => id in scores) : [];
   const pool = touched.length ? touched : Object.keys(scores);
   const ranked = [...pool].sort((a, b) => scores[b] - scores[a]);
   const best = ranked[0];
@@ -245,11 +254,13 @@ async function main() {
     }
     const held = JSON.parse(git(["show", `origin/${head}:scripts/module-memory/assignments.json`]));
     const missing = [...notes.keys()].filter((s) => !filedOnMain.has(s) && !(s in held));
-    if (!missing.length && !conflictsWithMain(git, head)) {
+    // Upkeep main needs (a file past its split size) that the open PR does not already carry.
+    const upkeepDue = (await upkeepOnMain()).length > 0 && !git(["log", "-1", "--format=%B", `origin/${head}`]).includes(UPKEEP_MARK);
+    if (!missing.length && !upkeepDue && !conflictsWithMain(git, head)) {
       say(`the open fold PR (#${openFold.number}) already files every new note and still merges cleanly — nothing to add`);
       return;
     }
-    say(`rebuilding the open fold PR (#${openFold.number}) on today's main — ${missing.length ? `${missing.length} note(s) it does not hold` : "it no longer merges"}`);
+    say(`rebuilding the open fold PR (#${openFold.number}) on today's main — ${missing.length ? `${missing.length} note(s) it does not hold` : upkeepDue ? "main needs memory upkeep it does not carry" : "it no longer merges"}`);
   }
 
   const lib = await import(pathToFileURL(path.join(REPO, "scripts", "module-memory", "modules.mjs")).href);
@@ -291,8 +302,12 @@ async function main() {
     fs.writeFileSync(path.join(wt, "scripts/module-memory/assignments.json"), JSON.stringify(sorted, null, 2) + "\n");
     execFileSync("node", ["scripts/sync-cloud-context.mjs"], { cwd: wt, stdio: "inherit" });
     execFileSync("node", ["scripts/module-memory/build.mjs"], { cwd: wt, stdio: "inherit" });
+    // THE UPKEEP RUNS HERE, IN THE FOLD'S OWN WORKTREE, AFTER THE NOTES ARE FILED — so a notes file the
+    // new notes pushed past its split size is split in the same PR. It never rewords or drops a rule.
+    const upkeep = runUpkeep(wt);
     execFileSync("node", ["scripts/module-memory/build.mjs", "--check"], { cwd: wt, stdio: "inherit" });
-    git(["add", "-A", "scripts/module-memory", ".claude/rules", ".claude/module-notes", ".claude/cloud-context", "docs/module-memory", "AGENTS.md"], wt);
+    const reported = healthReport(wt);
+    git(["add", "-A", "scripts/module-memory", ".claude/rules", ".claude/module-notes", ".claude/cloud-context", "docs/module-memory", "docs/module-memory.md", "AGENTS.md"], wt);
 
     // 🔴 THE MIRROR'S README IS REWRITTEN BY EVERY SYNC — it carries the generated-at stamp and the
     // counts, so it is staged on a run where nothing drifted at all. Counting it as a change would
@@ -312,7 +327,23 @@ async function main() {
       for (const f of changed) say(`  ${f}`);
       return;
     }
-    const body = mirrorOnly
+    const upkeepOnly = mirrorOnly && upkeep.length > 0 && !changed.some((f) => f.startsWith(".claude/cloud-context/"));
+    const upkeepSection = [
+      ...(upkeep.length ? ["", "## Memory upkeep (done by the fold, never by a session)", "", ...upkeep.map((a) => `- ${a}`)] : []),
+      ...(reported.length ? ["", `## Reported, not changed (${reported.length}) — never a failure`, "", ...reported.slice(0, 20).map((a) => `- ${a}`), ...(reported.length > 20 ? [`- plus ${reported.length - 20} more: node scripts/module-memory/build.mjs --health`] : [])] : []),
+    ];
+    const body = upkeepOnly
+      ? [
+          "Memory upkeep: the module files below grew past their split size, or held a rule written twice in one file. No note was filed and the mirror already matched.",
+          "",
+          "Every moved rule is moved word for word into a continuation module that loads on the same paths, so nothing a session used to receive stops arriving.",
+          ...upkeepSection,
+          "",
+          ...changed.map((f) => `- \`${f}\``),
+          "",
+          "🤖 Generated with [Claude Code](https://claude.com/claude-code)",
+        ].join("\n")
+      : mirrorOnly
       ? [
           `Refreshes ${changed.length} file(s) of the repo mirror so they match the laptop's memory notes again.`,
           "",
@@ -320,6 +351,7 @@ async function main() {
           "the fold used to skip entirely. A cloud session reads only this mirror.",
           "",
           ...changed.map((f) => `- \`${f}\``),
+          ...upkeepSection,
           "",
           "🤖 Generated with [Claude Code](https://claude.com/claude-code)",
         ].join("\n")
@@ -332,14 +364,18 @@ async function main() {
           ...gone.map((s) => `| \`${s}\` | removed | the note no longer exists on the laptop |`),
           "",
           "After this merges, the next fold removes these pointers from the MEMORY.md inbox.",
+          ...upkeepSection,
           "",
           "🤖 Generated with [Claude Code](https://claude.com/claude-code)",
         ].join("\n");
-    const subject = mirrorOnly
+    const kind = upkeepOnly ? "memory upkeep" : mirrorOnly ? "cloud mirror refresh" : "memory fold";
+    const subject = upkeepOnly
+      ? `chore(memory): memory upkeep — ${upkeep.length} step(s)`
+      : mirrorOnly
       ? `chore(memory): cloud mirror refresh — ${changed.length} file(s)`
       : `chore(memory): memory fold — ${filed.length} note(s) filed`;
-    git(["commit", "-q", "-m", `${subject}\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`], wt);
-    const title = `${mirrorOnly ? "chore(memory): cloud mirror refresh" : "chore(memory): memory fold"} — ${day} ${clock} Cairo`;
+    git(["commit", "-q", "-m", `${subject}\n\n${upkeep.length ? `${UPKEEP_MARK}\n\n` : ""}Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`], wt);
+    const title = `chore(memory): ${kind} — ${day} ${clock} Cairo`;
     if (openFold) {
       supersede((args) => git(args, wt), openFold.headRefName);
       await withRetry("git push", () => git(["push", "-q", "origin", `HEAD:refs/heads/${openFold.headRefName}`], wt));
@@ -367,6 +403,41 @@ async function main() {
   } finally {
     // The branch is pushed; the temporary folder holds nothing that is not on origin.
     try { git(["worktree", "remove", "--force", wt]); } catch { say(`could not remove ${wt} — remove it with git worktree remove`); }
+  }
+}
+
+/** Run the upkeep in `dir` and return its action lines (without the "upkeep: " prefix). */
+export function runUpkeep(dir) {
+  const out = execFileSync("node", ["scripts/module-memory/maintain.mjs", "--apply"], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+  for (const line of out.split("\n").filter(Boolean)) say(line);
+  return parseUpkeep(out);
+}
+
+/** The action lines of a maintain.mjs run — its "nothing to do", "dry run" and "applied" lines are not actions. */
+export function parseUpkeep(out) {
+  return String(out).split("\n")
+    .filter((l) => l.startsWith("upkeep: ") && !/^upkeep: (nothing to do|dry run|applied \d+)/.test(l))
+    .map((l) => l.slice("upkeep: ".length));
+}
+
+/** The items --health reports for a session (never fixed by the fold, never a failure). */
+function healthReport(dir) {
+  try {
+    const out = execFileSync("node", ["scripts/module-memory/build.mjs", "--health"], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    const at = out.indexOf("Reported for a session to settle");
+    return at === -1 ? [] : out.slice(at).split("\n").slice(1).filter((l) => /^  \[/.test(l)).map((l) => l.trim());
+  } catch {
+    return [];
+  }
+}
+
+/** The upkeep main itself needs right now, read from this checkout (the launcher's tree IS origin/main). */
+async function upkeepOnMain() {
+  try {
+    const out = execFileSync("node", ["scripts/module-memory/maintain.mjs"], { cwd: REPO, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    return parseUpkeep(out);
+  } catch {
+    return [];
   }
 }
 
