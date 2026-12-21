@@ -44,6 +44,7 @@ import {
   POTENTIAL_LOCKED,
   POTENTIAL_RX_MAX,
   firstAlreadySaved,
+  heldTwinOf,
   isPharmacyLinked,
   linkCodesFromDesk,
   linkedPharmacyCount,
@@ -715,6 +716,9 @@ export async function linkCustomerPharmacies(
     if (linkedKeys.has(row.pharmacy_key as string) || keys.has(row.pharmacy_key as string)) {
       throw conflictError(`${String(row.pharmacy_name)} is already linked to this customer.`, "phoenix_crm_pharmacy_linked");
     }
+    // The same shop under another code or as a direct order, or one chosen above: one shop is linked once.
+    const twin = heldTwinOf({ lat: Number(row.lat), lon: Number(row.lon), name: String(row.pharmacy_name) }, sightings, new Set([...linkedKeys, ...keys]));
+    if (twin) throw conflictError(`${twin.name} is already linked to this customer.`, "phoenix_crm_pharmacy_linked");
     keys.add(row.pharmacy_key as string);
     rows.push({ ...linkBase(seat, isTest, customerId, viewer), ...row });
   }

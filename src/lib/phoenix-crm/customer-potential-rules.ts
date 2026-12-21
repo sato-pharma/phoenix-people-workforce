@@ -318,13 +318,25 @@ function offerRank(sighting: PharmacySighting): number {
 /** The words every pharmacy's name carries, which say nothing about WHICH pharmacy it is. */
 const PHARMACY_WORDS = new Set(["صيدليه", "صيدليات", "اجزخانه", "pharmacy", "pharmacies", "pharma", "ph", "phcy"]);
 
+/**
+ * The words of a pharmacy's name that say WHICH pharmacy it is. 🔴 ONE SHOP IS SPELLED TWO WAYS (owner, 21 Dec 2026,
+ * "Fix the double pharmacy"): a rep's returned sheet had "السلام خيري" and "السلام الخيري", two records 2 m apart, so
+ * both were offered and one doctor could hold the same shop twice. The article "ال" is dropped from every word, and "عبد"
+ * is joined to the name after it, so "عبد الغني", "عبدالغني" and "عبد غني" are one word, as in `foldedWordsMatch`.
+ */
 function pharmacyNameWords(name: string): string[] {
   return customerNameKey(name)
+    .replace(/(^| )عبد (?=\S)/g, "$1عبد")
     .split(" ")
+    .map((word) => (word.startsWith("عبدال") && word.length > 6 ? `عبد${word.slice(5)}` : word))
+    .map((word) => (word.startsWith("ال") && word.length > 3 ? word.slice(2) : word))
     .filter((word) => word.length > 1 && !PHARMACY_WORDS.has(word));
 }
 
-/** Two names of one pharmacy: the same words once "pharmacy" is dropped, or one name's words all inside the other's. */
+/**
+ * Two names of one pharmacy: the same words once "pharmacy" and the article are dropped, or one name's words all
+ * inside the other's.
+ */
 export function pharmacyNamesAgree(left: string, right: string): boolean {
   const a = pharmacyNameWords(left);
   const b = pharmacyNameWords(right);
@@ -431,6 +443,28 @@ export function matchDirectOrderPharmacy(
   for (const sighting of sightings) {
     if (!sighting.directOrderPharmacyId || !sighting.satoCode) continue;
     if (!isUsableFix(sighting.lat, sighting.lon)) continue;
+    const meters = distanceMeters(point, sighting);
+    if (meters > SAME_SHOP_METERS || !namesAgree(point.name, sighting.name)) continue;
+    if (!best || meters < best.meters) best = { sighting, meters };
+  }
+  return best?.sighting ?? null;
+}
+
+/**
+ * The pharmacy this customer already holds that a pharmacy added by hand IS: the nearest sighting within 80 m
+ * whose name agrees and whose key the customer is linked under. 🔴 ONE SHOP IS LINKED ONCE (owner, 21 Dec 2026,
+ * "Fix the double pharmacy"): matching the key alone let a rep add الشفاء under its Ibn Sina code, then again
+ * under its Pharma Overseas code 7 m away, and one shop took two of the doctor's four places.
+ */
+export function heldTwinOf(
+  point: GeoPointLike & { name: string },
+  sightings: ReadonlyArray<PharmacySighting>,
+  heldKeys: ReadonlySet<string>,
+): PharmacySighting | null {
+  let best: { sighting: PharmacySighting; meters: number } | null = null;
+  for (const sighting of sightings) {
+    if (!isUsableFix(sighting.lat, sighting.lon)) continue;
+    if (!linkKeysOf(sighting).some((key) => heldKeys.has(key))) continue;
     const meters = distanceMeters(point, sighting);
     if (meters > SAME_SHOP_METERS || !namesAgree(point.name, sighting.name)) continue;
     if (!best || meters < best.meters) best = { sighting, meters };
