@@ -93,7 +93,9 @@ His words: "put it among the golden rules and load all the golden rules … neve
   Tests: `spare-test.ps1 '<command>'`, one test `spare-test-one.ps1`; never `pnpm` or a second test folder there. They go
   to the OFFICE PC Sun–Thu 09:00–16:59 Cairo, the home spare otherwise (owner, 20 Dec 2026). 🔴 **Before opening a PR:
   `spare-test-one.ps1 -Changed`, in the background** (owner, 20 Dec 2026: "Test PRs first", changed tests only) — never a
-  guard; CI stays the verdict (`docs/testing.md`, "The changed tests before the PR"). Any
+  guard; CI stays the verdict (`docs/testing.md`, "The changed tests before the PR"). 🔴 **Never stop `phoenix-dev` to
+  make room for tests** (owner, 21 Dec 2026: "Make tests restart it"): a run still short of memory after 30 s restarts it
+  itself, once, and its warm-up waits for `~/phoenix/test.lock`. Any
   command `spare.ps1`; at a glance `spare-status.ps1`. Only on his word: `spare-preview.ps1 <PR>` (localhost:3001; 3000
   STOPS while it runs), `spare-shots.ps1`, `spare-e2e.ps1`. Off the Wi-Fi: `sudo phoenix-netfix` at its keyboard, never
   re-type the password.
