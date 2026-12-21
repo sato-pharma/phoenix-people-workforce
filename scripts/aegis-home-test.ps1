@@ -121,9 +121,15 @@ while :; do
   sleep 5
 done
 exec 8>&-; rm -f "`$ticket"
-said=0; deadline=`$((SECONDS + 1200))
+# Still short after 30 seconds and Phoenix's dev server (the phoenix-dev service) holds 1 GB or more: restart it, ONCE per run (owner, 2026-12-21:
+# "Make tests restart it"); its warm-up waits for test.lock, so it cannot grow back under the tests. Same block as spare-test.ps1.
+said=0; kicked=0; deadline=`$((SECONDS + 1200)); kickat=`$((SECONDS + 30))
 while [ "`$(awk '/MemAvailable/ {print int(`$2/1024)}' /proc/meminfo)" -lt $MinFreeMb ]; do
   [ `$said = 0 ] && { echo 'home spare: under $MinFreeMb MB available - waiting for memory before the tests start'; said=1; }
+  if [ `$kicked = 0 ] && [ `$SECONDS -ge `$kickat ]; then
+    kicked=1; dev=`$(systemctl show phoenix-dev -p MemoryCurrent --value 2>/dev/null | awk '{print int(`$1/1048576)}')
+    if [ "`${dev:-0}" -ge 1024 ] && sudo -n systemctl restart phoenix-dev 2>/dev/null; then echo "home spare: restarted the Phoenix dev server (it held `$dev MB) to free memory for the tests - it is back in about 2 minutes"; fi
+  fi
   [ `$SECONDS -gt `$deadline ] && { echo 'gave up after 20 minutes waiting for $MinFreeMb MB on the home spare - nothing was tested'; exit 5; }
   sleep 15
 done

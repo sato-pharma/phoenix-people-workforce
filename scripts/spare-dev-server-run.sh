@@ -8,7 +8,10 @@
 #  - it re-warms whenever /api/healthz startedAt changes (Next restarted its server in place after a memory restart);
 #  - when the dev server dies this script exits with its code and systemd starts it again (Restart=always, backing off
 #    to 10 minutes after repeated deaths). A deliberate stop is `sudo systemctl stop phoenix-dev`.
-#  - priority (Nice=-5), 8 libuv threads and 4 GB heap come from here and the unit.
+#  - priority (Nice=-5), 8 libuv threads and 4 GB heap come from here and the unit. 3 GB was tried on 2026-12-21 and
+#    put back the same night (owner: "Put it back to 4 GB"): warm, the server held 4.1 GB either way (the cap limits only
+#    the V8 heap), so the spare still had 1.97 GB, under a test run's 2 GB. Tests get their memory by restarting this
+#    server instead (owner, 2026-12-21: "Make tests restart it"; the test-lock wait in warm() below).
 set -u
 REPO="$HOME/phoenix/phoenix-workforce"
 WARM_LOG="$HOME/phoenix/warm.log"
@@ -24,7 +27,16 @@ started_at() { curl -fsS -m 15 http://127.0.0.1:3000/api/healthz 2>/dev/null | s
 urlenc() { node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$1"; }
 
 warm() {
-  local why="$1" free; free=$(free_mb)
+  local why="$1" free held=$SECONDS waited=0
+  # A test run holds ~/phoenix/test.lock (spare-test.ps1, aegis-home-test.ps1) and may have restarted this server to get
+  # its memory (owner, 2026-12-21: "Make tests restart it"): warm only once it lets go, up to 60 minutes.
+  while ! flock -n "$HOME/phoenix/test.lock" true 2>/dev/null; do
+    [ $waited = 0 ] && { W "warm ($why): a test run holds the spare - warming once it finishes"; waited=1; }
+    kill -0 "$NODE" 2>/dev/null || return
+    [ $((SECONDS - held)) -gt 3600 ] && { W "warm ($why): the test run still holds the spare after 60 minutes - warming anyway"; break; }
+    sleep 30
+  done
+  free=$(free_mb)
   if [ "$free" -lt 1024 ]; then W "warm ($why): skipped, only $free MB available (a warm-up now would run the spare out of memory)"; return; fi
   local all_start=$SECONDS jars; jars=$(mktemp -d)
   # A line is "/path" (warmed as Super Admin) or "/path | <role> | <hrId>" (warmed signed in as that person,

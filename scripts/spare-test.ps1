@@ -177,9 +177,16 @@ done
 exec 8>&-; rm -f "`$ticket"
 # Wait for 2 GB available (-MinFreeMb; spare-test-one.ps1 asks 700 for one file) before starting (owner, 2026-11-20, group 1): the spare also runs the dev server. 20 minutes,
 # then nothing is tested (exit 5), never a run that starts short of memory.
-said=0; deadline=`$((SECONDS + 1200))
+# Still short after 30 seconds and the dev server (the phoenix-dev service) holds 1 GB or more: restart it, ONCE per run (owner, 2026-12-21: "Make
+# tests restart it" - an idle dev server sat on 4.2 GB and a run waited 15 minutes). systemd brings it back in ~2 minutes;
+# its warm-up waits for test.lock (dev-server-run.sh), so it cannot grow back under the tests.
+said=0; kicked=0; deadline=`$((SECONDS + 1200)); kickat=`$((SECONDS + 30))
 while [ "`$(awk '/MemAvailable/ {print int(`$2/1024)}' /proc/meminfo)" -lt $MinFreeMb ]; do
   [ `$said = 0 ] && { echo 'spare laptop: under $MinFreeMb MB available - waiting for memory before the tests start'; said=1; }
+  if [ `$kicked = 0 ] && [ `$SECONDS -ge `$kickat ]; then
+    kicked=1; dev=`$(systemctl show phoenix-dev -p MemoryCurrent --value 2>/dev/null | awk '{print int(`$1/1048576)}')
+    if [ "`${dev:-0}" -ge 1024 ] && sudo -n systemctl restart phoenix-dev 2>/dev/null; then echo "spare laptop: restarted the dev server (it held `$dev MB) to free memory for the tests - it is back in about 2 minutes"; fi
+  fi
   [ `$SECONDS -gt `$deadline ] && { echo 'gave up after 20 minutes waiting for $MinFreeMb MB available on the spare - nothing was tested'; exit 5; }
   sleep 15
 done
