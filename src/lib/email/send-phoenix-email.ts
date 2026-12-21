@@ -24,7 +24,7 @@ import {
   resolveSystemInboxes,
 } from "@/lib/email/recipient-assurance";
 import { logError } from "@/lib/observability/log";
-import { mirrorEmailToAdminTelegram } from "@/lib/email/admin-telegram-mirror";
+import { emailReachesStandingAdmin, mirrorEmailToAdminTelegram } from "@/lib/email/admin-telegram-mirror";
 
 // Re-exported for back-compat: existing callers/tests import these from this module.
 export { parseRetryAfter, RetryableEmailError } from "@/lib/email/email-errors";
@@ -110,6 +110,13 @@ export type SendPhoenixEmailInput = {
    * Unset — every other email — keeps the mirror exactly as before. See CREDENTIAL_EMAIL_KINDS.
    */
   credentialEmail?: CredentialEmailKind | null;
+  /**
+   * Set ONLY by the notification engine, on the email half of a notice addressed to the standing admin
+   * whose own Telegram half reaches him too (createSystemNotificationForRecipient). His Telegram copy of
+   * this email is then withheld — but only while his address really is among the recipients, so a copy
+   * of mail sent to other people is never lost to it (owner, 21 Dec 2026, "Fix the duplicates").
+   */
+  adminTelegramCovered?: boolean | null;
   /**
    * Per-send Reply-To override. When unset, falls back to NOTIFICATION_REPLY_TO / the
    * system default reply-to. Lets a specific email type (e.g. job offers) route replies
@@ -434,9 +441,14 @@ export async function sendPhoenixEmail(input: SendPhoenixEmailInput): Promise<Se
   // not addressed to him, so it stays on every path — the job offer's Turbify dispatch included.
   // Fire-and-forget and best-effort — never awaited into the email result and unable to throw (see
   // the module). No mirror when redirecting to test inboxes, and none for an email whose send is
-  // stamped as a credential (owner, 23 Oct 2026, "Skip credential emails").
-  if (shouldMirrorEmailToAdminTelegram({ credentialEmail: input.credentialEmail, testingRedirectActive: Boolean(testingRecipients) })) {
+  // stamped as a credential (owner, 23 Oct 2026, "Skip credential emails"). None either for a notice
+  // to the admin himself whose own Telegram half already reached him (owner, 21 Dec 2026, "Fix the
+  // duplicates") — he is among this email's recipients, so the copy would be that notice twice.
+  const adminAlreadyOnTelegram =
+    input.adminTelegramCovered === true && emailReachesStandingAdmin([...prepared.to, ...(prepared.cc ?? []), ...(prepared.bcc ?? [])]);
+  if (shouldMirrorEmailToAdminTelegram({ adminAlreadyOnTelegram, credentialEmail: input.credentialEmail, testingRedirectActive: Boolean(testingRecipients) })) {
     void mirrorEmailToAdminTelegram({
+      bcc: prepared.bcc,
       cc: prepared.cc,
       html: prepared.html,
       subject: prepared.subject,
