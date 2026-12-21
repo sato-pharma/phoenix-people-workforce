@@ -39,6 +39,8 @@ export type AdminMirrorEmail = {
   bcc?: string[];
   text?: string | null;
   html?: string | null;
+  /** The email's row in notification_send_reviews, written into its admin_telegram_mirror_copies row. */
+  reviewId?: string | null;
 };
 
 const PREVIEW_MAX = 500;
@@ -183,6 +185,11 @@ export async function resolveAdminTelegramChatIds(): Promise<string[]> {
   return chatIds;
 }
 
+/** Forgets the cached chats, so a test reads them from its own stand-in tables. */
+export function clearAdminTelegramChatCache(): void {
+  adminChatCache = null;
+}
+
 /**
  * A DROPPED CONNECTION IS RETRIED; TELEGRAM'S OWN ANSWER IS NOT (5 Dec 2026).
  *
@@ -290,10 +297,14 @@ export function createMirrorFoldState(): MirrorFoldState {
 
 const mirrorFolds = createMirrorFoldState();
 
+/** sha256 of the subject and the whole body: what makes two emails "the same email". */
+function mirrorBodyDigest(email: AdminMirrorEmail): string {
+  return crypto.createHash("sha256").update(`${mirrorTitle(email)}\n${mirrorBody(email)}`).digest("hex");
+}
+
 /** One chat + one subject + one whole body. The recipients are left out: they are what differs. */
 export function mirrorFoldKey(chatId: string, email: AdminMirrorEmail): string {
-  const digest = crypto.createHash("sha256").update(`${mirrorTitle(email)}\n${mirrorBody(email)}`).digest("hex");
-  return `${chatId}:${digest}`;
+  return `${chatId}:${mirrorBodyDigest(email)}`;
 }
 
 function mergeAddresses(kept: string[], added: string[]): string[] {
@@ -319,8 +330,8 @@ type MirrorDeliveryDeps = {
 };
 
 export type MirrorDeliveryOutcome =
-  | { attempts: number; kind: "sent" }
-  | { kind: "folded"; sends: number }
+  | { attempts: number; kind: "sent"; messageId: string | null }
+  | { kind: "folded"; messageId: string; sends: number }
   | { error: string; kind: "fold_failed" }
   | { attempts: number; error: unknown; kind: "failed" };
 
@@ -376,7 +387,7 @@ async function foldOrSend(
     );
     const edit = deps.edit ?? ((sent: MirrorEdit) => editTelegramNotification(sent));
     const edited = await edit({ chatId, messageId: earlier.messageId, message: folded.message, title: folded.title });
-    return edited.ok ? { kind: "folded", sends: earlier.sends } : { error: edited.error, kind: "fold_failed" };
+    return edited.ok ? { kind: "folded", messageId: earlier.messageId, sends: earlier.sends } : { error: edited.error, kind: "fold_failed" };
   }
 
   const { message, title } = buildAdminMirrorMessage(email);
@@ -392,7 +403,115 @@ async function foldOrSend(
       to: cleanRecipients(email.to),
     });
   }
-  return { attempts: outcome.attempts, kind: "sent" };
+  return { attempts: outcome.attempts, kind: "sent", messageId: outcome.messageId };
+}
+
+/**
+ * EVERY EMAIL THE MIRROR HANDLES LEAVES ONE ROW IN admin_telegram_mirror_copies (owner, 21 Dec 2026,
+ * "Log Telegram copies").
+ *
+ * Until then the only answer to "what reached my Telegram?" was an inference from the email log: the mirror
+ * kept no record of what it sent, folded, lost or left alone. One row per chat per email: `sent` (the new
+ * message's id), `folded` (the message that was edited, and how many emails it now stands for), `failed`,
+ * `fold_failed`, or `skipped` with its reason. `send_review_id` joins notification_send_reviews, which holds
+ * the recipients and the text; this row keeps no email text, only the subject, a recipient count and, for an
+ * email the mirror carried, the fold key's digest. A skipped credential email gets no digest: six digits
+ * inside a known template are guessable from one.
+ * The record can never cost the copy: it is written after the Telegram call, and a failed insert is logged
+ * and dropped.
+ */
+export const ADMIN_MIRROR_COPIES_TABLE = "admin_telegram_mirror_copies";
+
+export type AdminMirrorSkipReason = "credential" | "admin_already_on_telegram" | "no_connected_chat";
+
+export type AdminMirrorCopyRow = {
+  attempts: number | null;
+  body_digest: string | null;
+  error: string | null;
+  outcome: "sent" | "folded" | "failed" | "fold_failed" | "skipped";
+  recipient_count: number;
+  send_review_id: string | null;
+  sends: number | null;
+  skip_reason: AdminMirrorSkipReason | null;
+  subject: string;
+  telegram_chat_id: string | null;
+  telegram_message_id: string | null;
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ERROR_MAX = 500;
+
+/** Distinct addresses across To, Cc and Bcc. */
+function recipientCount(email: Pick<AdminMirrorEmail, "bcc" | "cc" | "to">): number {
+  return new Set([...cleanRecipients(email.to), ...cleanRecipients(email.cc), ...cleanRecipients(email.bcc)].map(bareAddress)).size;
+}
+
+/** A uuid column refuses anything else, and a refused insert would lose the row, so a malformed id is left out. */
+function reviewIdOf(email: Pick<AdminMirrorEmail, "reviewId">): string | null {
+  const id = String(email.reviewId ?? "").trim();
+  return UUID.test(id) ? id : null;
+}
+
+/** The error's words, a bot token blanked out, cut to ERROR_MAX. */
+function errorText(error: unknown): string {
+  const words = error instanceof Error ? error.message : String(error);
+  return words.replace(/bot\d+:[A-Za-z0-9_-]+/g, "bot<token>").slice(0, ERROR_MAX);
+}
+
+/** Pure: the row for one chat's copy of one email, from what deliverAdminMirrorCopy did. */
+export function adminMirrorCopyRow(email: AdminMirrorEmail, chatId: string | null, outcome: MirrorDeliveryOutcome): AdminMirrorCopyRow {
+  const row: AdminMirrorCopyRow = {
+    attempts: null,
+    body_digest: mirrorBodyDigest(email),
+    error: null,
+    outcome: outcome.kind,
+    recipient_count: recipientCount(email),
+    send_review_id: reviewIdOf(email),
+    sends: null,
+    skip_reason: null,
+    subject: mirrorTitle(email),
+    telegram_chat_id: chatId,
+    telegram_message_id: null,
+  };
+  if (outcome.kind === "sent") return { ...row, attempts: outcome.attempts, sends: 1, telegram_message_id: outcome.messageId };
+  if (outcome.kind === "folded") return { ...row, sends: outcome.sends, telegram_message_id: outcome.messageId };
+  if (outcome.kind === "fold_failed") return { ...row, error: errorText(outcome.error) };
+  return { ...row, attempts: outcome.attempts, error: errorText(outcome.error) };
+}
+
+/** Pure: the row for an email the mirror left alone on purpose. No body digest, whatever the reason. */
+export function adminMirrorSkipRow(email: AdminMirrorEmail, reason: AdminMirrorSkipReason): AdminMirrorCopyRow {
+  return {
+    attempts: null,
+    body_digest: null,
+    error: null,
+    outcome: "skipped",
+    recipient_count: recipientCount(email),
+    send_review_id: reviewIdOf(email),
+    sends: null,
+    skip_reason: reason,
+    subject: mirrorTitle(email),
+    telegram_chat_id: null,
+    telegram_message_id: null,
+  };
+}
+
+/** Writes one row. Never throws: a failed write is logged and the copy it describes stands. */
+export async function recordAdminMirrorCopy(row: AdminMirrorCopyRow): Promise<void> {
+  try {
+    const { error } = await getSupabaseAdmin().from(ADMIN_MIRROR_COPIES_TABLE).insert(row);
+    if (error) throw error;
+  } catch (error) {
+    logError("Admin Telegram email-mirror: could not record a copy", {
+      labels: { event: "admin_telegram_mirror_record_failed", outcome: row.outcome },
+      error,
+    });
+  }
+}
+
+/** The caller's half: an email that gets no copy on purpose still leaves its row. Never throws. */
+export async function recordAdminMirrorSkip(email: AdminMirrorEmail, reason: AdminMirrorSkipReason): Promise<void> {
+  await recordAdminMirrorCopy(adminMirrorSkipRow(email, reason));
 }
 
 /**
@@ -408,13 +527,34 @@ async function foldOrSend(
  *    payslip content can ever be mirrored here.
  *  • The same email sent again within ten minutes edits the copy he already has instead of adding
  *    another (deliverAdminMirrorCopy above).
+ *  • Every outcome leaves its row in admin_telegram_mirror_copies (recordAdminMirrorCopy above), a
+ *    missing Telegram connection and a chat lookup that failed included.
+ *
+ * `deps` is for the tests: the delivery's own (send, edit, clock, fold state) and the chat lookup.
  */
-export async function mirrorEmailToAdminTelegram(email: AdminMirrorEmail): Promise<void> {
+export async function mirrorEmailToAdminTelegram(
+  email: AdminMirrorEmail,
+  deps: MirrorDeliveryDeps & { resolveChatIds?: () => Promise<string[]> } = {},
+): Promise<void> {
+  let chatIds: string[];
   try {
-    const chatIds = await resolveAdminTelegramChatIds();
-    if (chatIds.length === 0) return;
+    chatIds = await (deps.resolveChatIds ?? resolveAdminTelegramChatIds)();
+  } catch (error) {
+    logError("Admin Telegram email-mirror: could not resolve or deliver", {
+      labels: { event: "admin_telegram_mirror_error" },
+      error,
+    });
+    await recordAdminMirrorCopy(adminMirrorCopyRow(email, null, { attempts: 0, error, kind: "failed" }));
+    return;
+  }
+  if (chatIds.length === 0) {
+    await recordAdminMirrorSkip(email, "no_connected_chat");
+    return;
+  }
+  try {
     for (const chatId of chatIds) {
-      const outcome = await deliverAdminMirrorCopy(chatId, email);
+      const outcome = await deliverAdminMirrorCopy(chatId, email, deps);
+      await recordAdminMirrorCopy(adminMirrorCopyRow(email, chatId, outcome));
       if (outcome.kind === "fold_failed") {
         logError("Admin Telegram email-mirror: could not fold a repeat into the first copy", {
           labels: { event: "admin_telegram_mirror_fold_failed" },

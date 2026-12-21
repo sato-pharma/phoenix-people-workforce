@@ -1,5 +1,6 @@
 
 import {
+  adminMirrorWithheldBecause,
   shouldMirrorEmailToAdminTelegram,
   type CredentialEmailKind,
 } from "@/lib/email/transactional-types";
@@ -24,7 +25,7 @@ import {
   resolveSystemInboxes,
 } from "@/lib/email/recipient-assurance";
 import { logError } from "@/lib/observability/log";
-import { emailReachesStandingAdmin, mirrorEmailToAdminTelegram } from "@/lib/email/admin-telegram-mirror";
+import { emailReachesStandingAdmin, mirrorEmailToAdminTelegram, recordAdminMirrorSkip } from "@/lib/email/admin-telegram-mirror";
 
 // Re-exported for back-compat: existing callers/tests import these from this module.
 export { parseRetryAfter, RetryableEmailError } from "@/lib/email/email-errors";
@@ -444,6 +445,9 @@ export async function sendPhoenixEmail(input: SendPhoenixEmailInput): Promise<Se
   // stamped as a credential (owner, 23 Oct 2026, "Skip credential emails"). None either for a notice
   // to the admin himself whose own Telegram half already reached him (owner, 21 Dec 2026, "Fix the
   // duplicates") — he is among this email's recipients, so the copy would be that notice twice.
+  // Either way the email leaves its row in admin_telegram_mirror_copies (owner, 21 Dec 2026, "Log Telegram
+  // copies"): the mirror writes what it did, and a withheld email is written here with its reason — the
+  // subject and recipients only, never its text. A testing redirect is not production mail and leaves none.
   const adminAlreadyOnTelegram =
     input.adminTelegramCovered === true && emailReachesStandingAdmin([...prepared.to, ...(prepared.cc ?? []), ...(prepared.bcc ?? [])]);
   if (shouldMirrorEmailToAdminTelegram({ adminAlreadyOnTelegram, credentialEmail: input.credentialEmail, testingRedirectActive: Boolean(testingRecipients) })) {
@@ -451,10 +455,16 @@ export async function sendPhoenixEmail(input: SendPhoenixEmailInput): Promise<Se
       bcc: prepared.bcc,
       cc: prepared.cc,
       html: prepared.html,
+      reviewId,
       subject: prepared.subject,
       text: prepared.text,
       to: prepared.to,
     });
+  } else {
+    const withheld = adminMirrorWithheldBecause({ adminAlreadyOnTelegram, credentialEmail: input.credentialEmail, testingRedirectActive: Boolean(testingRecipients) });
+    if (withheld === "credential" || withheld === "admin_already_on_telegram") {
+      void recordAdminMirrorSkip({ bcc: prepared.bcc, cc: prepared.cc, reviewId, subject: prepared.subject, to: prepared.to }, withheld);
+    }
   }
 
   return { id: delivered.id, skipped: false };

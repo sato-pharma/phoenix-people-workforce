@@ -53493,6 +53493,53 @@ ALTER TABLE public.admin_cleanup_events OWNER TO postgres;
 COMMENT ON TABLE public.admin_cleanup_events IS 'Super Admin cleanup history for controlled removal of test or incorrect workflow records. Server-only; never exposed directly to browser roles.';
 
 --
+-- Name: admin_telegram_mirror_copies; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.admin_telegram_mirror_copies (
+    id bigint NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    send_review_id uuid,
+    subject text NOT NULL,
+    outcome text NOT NULL,
+    skip_reason text,
+    telegram_chat_id text,
+    telegram_message_id text,
+    sends integer,
+    attempts integer,
+    recipient_count integer DEFAULT 0 NOT NULL,
+    body_digest text,
+    error text,
+    CONSTRAINT admin_telegram_mirror_copies_attempts_check CHECK ((attempts >= 0)),
+    CONSTRAINT admin_telegram_mirror_copies_outcome_check CHECK ((outcome = ANY (ARRAY['sent'::text, 'folded'::text, 'failed'::text, 'fold_failed'::text, 'skipped'::text]))),
+    CONSTRAINT admin_telegram_mirror_copies_recipient_count_check CHECK ((recipient_count >= 0)),
+    CONSTRAINT admin_telegram_mirror_copies_sends_check CHECK ((sends >= 1)),
+    CONSTRAINT admin_telegram_mirror_copies_skip_reason_check CHECK ((skip_reason = ANY (ARRAY['credential'::text, 'admin_already_on_telegram'::text, 'no_connected_chat'::text]))),
+    CONSTRAINT admin_telegram_mirror_copies_skip_reason_only_on_skip CHECK (((outcome = 'skipped'::text) = (skip_reason IS NOT NULL)))
+);
+
+ALTER TABLE public.admin_telegram_mirror_copies OWNER TO postgres;
+
+--
+-- Name: TABLE admin_telegram_mirror_copies; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.admin_telegram_mirror_copies IS 'One row per email the standing admin''s Telegram mirror handled (sent, folded into an earlier copy, failed, fold_failed) or left alone on purpose (skipped, with skip_reason). send_review_id joins notification_send_reviews for the recipients and text; no email text is kept here. service_role only.';
+
+--
+-- Name: admin_telegram_mirror_copies_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.admin_telegram_mirror_copies ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.admin_telegram_mirror_copies_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+--
 -- Name: api_rate_limit_buckets; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -79510,6 +79557,13 @@ ALTER TABLE ONLY public.admin_cleanup_events
     ADD CONSTRAINT admin_cleanup_events_pkey PRIMARY KEY (id);
 
 --
+-- Name: admin_telegram_mirror_copies admin_telegram_mirror_copies_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.admin_telegram_mirror_copies
+    ADD CONSTRAINT admin_telegram_mirror_copies_pkey PRIMARY KEY (id);
+
+--
 -- Name: api_rate_limit_buckets api_rate_limit_buckets_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -85728,6 +85782,18 @@ CREATE INDEX admin_cleanup_events_employee_created_idx ON public.admin_cleanup_e
 --
 
 CREATE INDEX admin_cleanup_events_module_record_idx ON public.admin_cleanup_events USING btree (module_key, record_id, created_at DESC);
+
+--
+-- Name: admin_telegram_mirror_copies_created_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX admin_telegram_mirror_copies_created_at_idx ON public.admin_telegram_mirror_copies USING btree (created_at DESC);
+
+--
+-- Name: admin_telegram_mirror_copies_send_review_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX admin_telegram_mirror_copies_send_review_id_idx ON public.admin_telegram_mirror_copies USING btree (send_review_id);
 
 --
 -- Name: api_rate_limit_buckets_reset_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -99868,6 +99934,12 @@ ALTER TABLE public.admin_cleanup_events ENABLE ROW LEVEL SECURITY;
 CREATE POLICY admin_cleanup_events_service_role_all ON public.admin_cleanup_events TO service_role USING (true) WITH CHECK (true);
 
 --
+-- Name: admin_telegram_mirror_copies; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.admin_telegram_mirror_copies ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: api_rate_limit_buckets; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -112550,6 +112622,18 @@ GRANT ALL ON TABLE public.activity_events TO service_role;
 --
 
 GRANT ALL ON TABLE public.admin_cleanup_events TO service_role;
+
+--
+-- Name: TABLE admin_telegram_mirror_copies; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.admin_telegram_mirror_copies TO service_role;
+
+--
+-- Name: SEQUENCE admin_telegram_mirror_copies_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.admin_telegram_mirror_copies_id_seq TO service_role;
 
 --
 -- Name: TABLE api_rate_limit_buckets; Type: ACL; Schema: public; Owner: postgres
