@@ -32,7 +32,6 @@
 
 
 ## Inbox — new notes land here
-- [Pedia location pins batch, 21 Dec](pedia-location-pins-batch-2026-12-21.md) - 94 codes / 77 pharmacies pinned from sheet addresses via Google, 221 left; Google blocked after 313 of 345 searches; pinned is not offered (1.5 km of a validated PM clinic); undo in session ba011a7c scratchpad.
 
 
 
