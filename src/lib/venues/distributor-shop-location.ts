@@ -41,7 +41,7 @@ import { SHEET_NAME_MARKS } from "@/lib/sales/territory/pharmacy-directions";
 import { sheetRowCanBePinned, type SheetPharmacy } from "@/lib/venues/distributor-address-pin";
 import { SHOP_BOOK_CODES, type ShopBook } from "@/lib/venues/shop-books";
 
-export { OTHER_SHOP_BOOKS, SHOP_BOOK_CODES, SHOP_BOOK_NAME, isEveryLinesBook, isShopBook, linksAnyDistributor, shopBookOf, type OtherShopBook, type ShopBook } from "@/lib/venues/shop-books";
+export { EVERY_LINES_NAMED_SHOPS, OTHER_SHOP_BOOKS, SHOP_BOOK_CODES, SHOP_BOOK_NAME, isEveryLinesBook, isOfferedToEveryLine, isShopBook, linksAnyDistributor, shopBookOf, type OtherShopBook, type ShopBook } from "@/lib/venues/shop-books";
 
 /** A stored point is read again before Google's 30 days are up, and one older than that is never offered. */
 export const SHOP_POINT_REFRESH_DAYS = 28;

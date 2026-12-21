@@ -31,7 +31,7 @@
  * Pure — no read and no server, React or Next import — so the rules are tested without a database.
  */
 
-import { OTHER_SHOP_BOOKS, type OtherShopBook } from "@/lib/venues/shop-books";
+import { OTHER_SHOP_BOOKS, namedShopSalesOf, type OtherShopBook } from "@/lib/venues/shop-books";
 
 /**
  * The three lines the closing tracks, as this page names them. Its own copy on purpose: Customer 360's code may not be
@@ -112,7 +112,9 @@ export function typedCodePairs(kind: keyof typeof TYPED_CODE_CHANNELS, raw: unkn
 /**
  * The pairs of a CNS link's other-distributor codes, "<book>:<code>[/<code>]" each (owner, 18 Dec 2026: "any
  * distributor. CNS only."): every channel of that company's book, as a typed code reaches both of its own. An entry
- * of no known book, or of Ibn Sina or Pharma Overseas (their own columns hold those), is read as nothing.
+ * of no known book, or of Ibn Sina or Pharma Overseas (their own columns hold those), is read as nothing. A shop the
+ * owner named with its own channel and brick (`EVERY_LINES_NAMED_SHOPS`' `sales`, an EP-PHS shop) is read from that
+ * pair alone.
  */
 export function otherBookPairs(entries: unknown): SalesPair[] {
   if (!Array.isArray(entries)) return [];
@@ -127,7 +129,12 @@ export function otherBookPairs(entries: unknown): SalesPair[] {
       .split(/[/\\,;|]+/)
       .map((part) => part.trim())
       .filter(Boolean)
-      .flatMap((code) => channels.flatMap((distributor) => salesPair(distributor, code) ?? []));
+      .flatMap((code) => {
+        // 🔴 A shop the owner named off the book's own channels (EP-PHS) is read from its channel and brick alone.
+        const named = namedShopSalesOf(book, code);
+        if (named) return [salesPair(named.distributorCode, code, named.brickId)].flatMap((pair) => pair ?? []);
+        return channels.flatMap((distributor) => salesPair(distributor, code) ?? []);
+      });
   });
 }
 
