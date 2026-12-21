@@ -329,14 +329,24 @@ export async function decideUnplannedVisit(viewer: PhoenixCrmViewer, raw: unknow
   const seat = viewer.org.seats.get(String(row.seat_id));
   if (!seat) throw notFoundError("This territory is no longer in the organogram. Reload the page.");
   const status: UnplannedVisitStatus = isUnplannedVisitStatus(row.status) ? row.status : "approved";
+  // The Administrator approves or declines at whichever step it waits at, in place of its holder, and
+  // is no step himself (owner, 2026-10-14; before that he could only decline, 2026-10-08).
+  const asAdministrator = canOverrideDecision(viewer, isTest);
   // 🔴 THE SAME PERSON'S SAME DECISION AGAIN IS THE ANSWER HE ALREADY HAS — read before any step is
   // checked, because his own approval has moved the visit to a step that is not his (production,
   // 24–30 Oct 2026: fourteen refusals, every one a second press seconds after his own decision saved).
-  // Nothing is written and nobody is told twice.
+  // Nothing is written and nobody is told twice. The Administrator's press on the visit's CURRENT
+  // version is SFE's step taken in its holder's place, never a repeat of the manager's step he took.
   const repeat = isRepeatOfOwnUnplannedDecision(
-    { status, managerDecidedByHrId: textOrNull(row.manager_decided_by_hr_id), sfeDecidedByHrId: textOrNull(row.sfe_decided_by_hr_id) },
+    {
+      status,
+      managerDecidedByHrId: textOrNull(row.manager_decided_by_hr_id),
+      sfeDecidedByHrId: textOrNull(row.sfe_decided_by_hr_id),
+      version: Number(row.version),
+    },
     viewer.hrId,
     decision,
+    { asAdministrator, expectedVersion },
   );
   if (repeat) return { visitId, status, version: Number(row.version) };
   if (!isUnplannedVisitWaiting(status)) throw forbiddenError("This visit was already decided. Reload the page.");
@@ -344,9 +354,6 @@ export async function decideUnplannedVisit(viewer: PhoenixCrmViewer, raw: unknow
   // Visit Recording page — never here, by anybody, his own override included.
   if (status === "admin_pending") throw forbiddenError("This recorded visit waits for the Administrator's approval first. Reload the page.");
   const stage = unplannedVisitStageOf(status) as UnplannedVisitStage;
-  // The Administrator approves or declines at whichever step it waits at, in place of its holder, and
-  // is no step himself (owner, 2026-10-14; before that he could only decline, 2026-10-08).
-  const asAdministrator = canOverrideDecision(viewer, isTest);
   if (!asAdministrator) {
     assertUnplannedVisitApprover(viewer, seat, isTest, stage);
     // 🔴 THE THIRD FENCE ON THE OWNER'S 2026-10-12 RULING, and the only one that reads the person

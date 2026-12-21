@@ -12,7 +12,7 @@
 // refused rather than "last one wins".
 // ---------------------------------------------------------------------------
 
-export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "approve-crm-validation", "approve-crm-building", "crm-building-no-timetable", "support-reply", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "move-crm-place", "remove-crm-pharmacy", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager", "record-resignation", "part-time", "make-film", "film-file", "finish-crm-proof"] as const;
+export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "approve-crm-validation", "approve-offplan-visit", "approve-crm-building", "crm-building-no-timetable", "support-reply", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "move-crm-place", "remove-crm-pharmacy", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager", "record-resignation", "part-time", "make-film", "film-file", "finish-crm-proof"] as const;
 export type OwnerOpsJob = (typeof OWNER_OPS_JOBS)[number];
 
 /** Every flag the runner knows, for refuseUnknownFlags. */
@@ -52,6 +52,7 @@ export const OWNER_OPS_FLAGS = [
   "--tablet",
   "--text-file",
   "--ticket",
+  "--visit",
   "--waiting",
   "-h",
 ] as const;
@@ -82,6 +83,7 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "enter-missed-visits": ["--seat", "--body"],
   "restore-crm-validation": ["--review", "--name"],
   "approve-crm-validation": ["--review"],
+  "approve-offplan-visit": ["--visit"],
   "approve-crm-building": ["--building"],
   "crm-building-no-timetable": ["--building"],
   "support-reply": ["--ticket", "--text-file"],
@@ -161,6 +163,7 @@ export type OwnerOpsPlan =
   | { job: "enter-missed-visits"; apply: boolean; seatId: string; bodyPath: string }
   | { job: "restore-crm-validation"; apply: boolean; reviewId: string; name: string | null }
   | { job: "approve-crm-validation"; apply: boolean; reviewId: string }
+  | { job: "approve-offplan-visit"; apply: boolean; visitId: string }
   | { job: "approve-crm-building"; apply: boolean; buildingId: string }
   | { job: "crm-building-no-timetable"; apply: boolean; buildingId: string }
   | { job: "support-reply"; apply: boolean; ticketNumber: number; textPath: string }
@@ -407,6 +410,10 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       Place checks' "Approve" on a validation still WAITING for the Super Admin (decideValidationReview):
       the customer is validated in the rep's name, or waits for his building if it is still being
       checked. A rejected review is refused here; that is restore-crm-validation. No note is sent.
+  approve-offplan-visit --visit <off-plan visit id>
+      The Team tab's "Approve" on an off-plan visit, pressed as the Administrator (decideUnplannedVisit) at the
+      step it waits at: the manager's step sends it to SFE, SFE's step makes it count. One step per run, so a
+      visit waiting for the manager takes two runs. The rep is told as his press tells him.
   approve-crm-building --building <building id>
       Place checks' "Approve" on a polyclinic, hospital or centre (decideSharedPlace): the building is
       approved and every customer already approved behind it is released. No note is sent.
@@ -595,6 +602,13 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     if (typeof linkId !== "string") return { ok: false, ...linkId };
     if (!UUID.test(linkId)) return { ok: false, error: `--link must be a pharmacy link id from phoenix_crm_customer_pharmacy_links (a uuid), got "${linkId}"` };
     return { ok: true, plan: { job, apply, linkId: linkId.toLowerCase() } };
+  }
+
+  if (job === "approve-offplan-visit") {
+    const visitId = need("--visit");
+    if (typeof visitId !== "string") return { ok: false, ...visitId };
+    if (!UUID.test(visitId)) return { ok: false, error: `--visit must be an off-plan visit id (a uuid), got "${visitId}"` };
+    return { ok: true, plan: { job, apply, visitId: visitId.toLowerCase() } };
   }
 
   if (job === "approve-crm-validation") {

@@ -213,11 +213,19 @@ export function reviewerWasOnTheVisit(
  * approval leaves `sfe_pending`, his refusal `refused` with no SFE decider; the SFE step's decision is
  * the final status. Anything else — another person's decision, the opposite decision, a refusal by SFE
  * of what this manager approved — is NOT his answer, and stays refused as decided.
+ *
+ * 🔴 THE ADMINISTRATOR'S PRESS ON THE CARD AS IT STANDS NOW IS THE SFE STEP, NOT A REPEAT (owner,
+ * 21 Dec 2026: *"I press approve and it is saved, and after I refresh, I find them as they are"*). He
+ * takes the step a visit is AT, in its holder's place, so approving the manager's step and then SFE's is
+ * two decisions. Answering the second as "his own approval again" wrote nothing and told him it saved,
+ * and the visit stayed waiting for SFE. A press is fresh when it carries the visit's CURRENT version — a
+ * real double tap carries the version from before his first decision saved, and is still answered.
  */
 export function isRepeatOfOwnUnplannedDecision(
-  row: { status: UnplannedVisitStatus; managerDecidedByHrId: string | null; sfeDecidedByHrId: string | null },
+  row: { status: UnplannedVisitStatus; managerDecidedByHrId: string | null; sfeDecidedByHrId: string | null; version?: number },
   viewerHrId: string,
   decision: "approve" | "refuse",
+  press: { asAdministrator?: boolean; expectedVersion?: number } = {},
 ): boolean {
   const viewer = personKey(viewerHrId);
   if (viewer === null) return false;
@@ -225,7 +233,12 @@ export function isRepeatOfOwnUnplannedDecision(
   const sfe = personKey(row.sfeDecidedByHrId);
   const bySfe = sfe === viewer;
   if (decision === "approve") {
-    if (row.status === "sfe_pending") return byManager;
+    if (row.status === "sfe_pending") {
+      if (!byManager) return false;
+      const takesTheSfeStep =
+        press.asAdministrator === true && row.version !== undefined && press.expectedVersion === row.version;
+      return !takesTheSfeStep;
+    }
     return row.status === "approved" && (bySfe || byManager);
   }
   return row.status === "refused" && (bySfe || (sfe === null && byManager));

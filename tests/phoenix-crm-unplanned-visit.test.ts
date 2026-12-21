@@ -526,6 +526,35 @@ export async function runPhoenixCrmUnplannedVisitTests(): Promise<void> {
     assert.equal(isRepeatOfOwnUnplannedDecision(row("sfe_pending", "PD-0014", null), "A-2", "approve"), false, "SFE's own step is decided, not answered");
     assert.equal(isRepeatOfOwnUnplannedDecision(row("approved", null, null), "", "approve"), false, "nobody is nobody's repeat");
 
+    // 🔴 The Administrator took the manager's step; his Approve on the card as it stands NOW is SFE's step
+    // in its holder's place (owner, 21 Dec 2026: "it is saved, and after I refresh, I find them as they are").
+    const atSfe = { ...row("sfe_pending", "B-10", null), version: 2 };
+    assert.equal(
+      isRepeatOfOwnUnplannedDecision(atSfe, "B-10", "approve", { asAdministrator: true, expectedVersion: 2 }),
+      false,
+      "the Administrator's press on the current version takes the SFE step",
+    );
+    assert.equal(
+      isRepeatOfOwnUnplannedDecision(atSfe, "B-10", "approve", { asAdministrator: true, expectedVersion: 1 }),
+      true,
+      "his real double tap, still carrying the version before his first decision, is answered",
+    );
+    assert.equal(
+      isRepeatOfOwnUnplannedDecision({ ...row("sfe_pending", "B-120", null), version: 2 }, "B-120", "approve", { expectedVersion: 2 }),
+      true,
+      "a district manager is no SFE step, so his press after his own approval is still answered, whatever version it carries",
+    );
+    assert.equal(
+      isRepeatOfOwnUnplannedDecision(row("sfe_pending", "B-10", null), "B-10", "approve", { asAdministrator: true, expectedVersion: 2 }),
+      true,
+      "with no version on the row, the press is answered rather than guessed fresh",
+    );
+    assert.equal(
+      isRepeatOfOwnUnplannedDecision({ ...row("approved", "B-10", "B-10"), version: 3 }, "B-10", "approve", { asAdministrator: true, expectedVersion: 3 }),
+      true,
+      "once he took both steps, a further press is his own answer again",
+    );
+
     // The decide path asks it BEFORE any step is checked — the manager's approval moved the visit to a
     // step that is not his, so a later check would refuse him with "only the SFE Manager decides that step".
     const decideSource = stripComments(readFileSync(new URL("../src/lib/phoenix-crm/server/unplanned.ts", import.meta.url), "utf8"));
@@ -536,6 +565,11 @@ export async function runPhoenixCrmUnplannedVisitTests(): Promise<void> {
     assert.ok(repeatAt < decideBody.indexOf("assertUnplannedVisitApprover("), "and before the step's approver is checked");
     assert.ok(repeatAt < decideBody.indexOf('"phoenix_crm_decide_unplanned_visit"'), "and nothing is written for it");
     assert.match(decideBody, /manager_decided_by_hr_id, sfe_decided_by_hr_id, version/, "the read carries who took each step");
+    assert.ok(
+      decideBody.indexOf("const asAdministrator = canOverrideDecision(") < repeatAt,
+      "whether he presses as the Administrator is known before the repeat is asked",
+    );
+    assert.match(decideBody, /\{ asAdministrator, expectedVersion \}/, "the repeat is asked with his role and the version his card carried");
   }
 
   console.log("phoenix-crm unplanned visit: OK");
