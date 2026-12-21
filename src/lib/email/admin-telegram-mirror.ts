@@ -1,5 +1,6 @@
 import crypto from "crypto";
 
+import { isUuid } from "@/lib/http/uuid";
 import { logError } from "@/lib/observability/log";
 import { editTelegramNotification, sendTelegramNotification } from "@/lib/notifications/telegram";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -438,7 +439,6 @@ export type AdminMirrorCopyRow = {
   telegram_message_id: string | null;
 };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ERROR_MAX = 500;
 
 /** Distinct addresses across To, Cc and Bcc. */
@@ -449,7 +449,7 @@ function recipientCount(email: Pick<AdminMirrorEmail, "bcc" | "cc" | "to">): num
 /** A uuid column refuses anything else, and a refused insert would lose the row, so a malformed id is left out. */
 function reviewIdOf(email: Pick<AdminMirrorEmail, "reviewId">): string | null {
   const id = String(email.reviewId ?? "").trim();
-  return UUID.test(id) ? id : null;
+  return isUuid(id) ? id : null;
 }
 
 /** The error's words, a bot token blanked out, cut to ERROR_MAX. */
