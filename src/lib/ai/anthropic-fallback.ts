@@ -34,6 +34,12 @@
 // minutes (never skipped: it is still the last resort), and asked first again once it answers. Each
 // account is billed separately, so every reply and every failure names the account it came from, and the
 // out-of-credit alarm pages for each by name.
+//
+// 🔴 A KEY ONE FEATURE ALONE MAY SPEND (owner, 21 Dec 2026: "I will give you a key to use only in Satoslim
+// replies"). ANTHROPIC_API_KEY_SATOSLIM is asked FIRST by the Satoslim WhatsApp reader (component
+// `satoslim_whatsapp`) and by nothing else: `planAnthropicAccounts` adds it only for that component, so no
+// other feature can be billed to it, whatever the shared accounts hold. When it is out of credit or refused,
+// the Satoslim call moves on to the shared accounts in their usual order.
 
 type AnthropicEnv = Record<string, string | undefined>;
 
@@ -55,13 +61,29 @@ export type AnthropicFailureCode = "auth_failed" | "failed" | "quota_exceeded" |
  * The Anthropic account a call was billed to. The names are the AI board's provider names
  * (`AiCallProvider` in ai-metrics.ts), so a caller records the account without a table.
  */
-export type AnthropicAccount = "anthropic" | "anthropic_backup";
+export type AnthropicAccount = "anthropic" | "anthropic_backup" | "anthropic_satoslim";
 
-// In the order they are asked. The first keeps the name it has always had, so nothing already set moves.
+// The SHARED accounts, in the order they are asked. The first keeps the name it has always had, so nothing
+// already set moves.
 const ANTHROPIC_ACCOUNT_KEYS: readonly { account: AnthropicAccount; envName: string }[] = [
   { account: "anthropic", envName: "ANTHROPIC_API_KEY" },
   { account: "anthropic_backup", envName: "ANTHROPIC_API_KEY_2" },
 ];
+
+/**
+ * Keys that belong to ONE feature (the AI board's component name) and are never offered to any other. Asked
+ * before the shared accounts for that feature only.
+ */
+export const ANTHROPIC_FEATURE_KEYS: Readonly<Record<string, { account: AnthropicAccount; envName: string }>> = {
+  satoslim_whatsapp: { account: "anthropic_satoslim", envName: "ANTHROPIC_API_KEY_SATOSLIM" },
+};
+
+/** The key one feature alone may spend, when it has one and it is set. */
+function featureAccountFor(component: string | undefined, env: AnthropicEnv) {
+  const entry = component ? ANTHROPIC_FEATURE_KEYS[component] : undefined;
+  const apiKey = entry ? env[entry.envName]?.trim() : undefined;
+  return entry && apiKey ? { account: entry.account, apiKey } : null;
+}
 
 // Same spellings as PhoenixOpenAiErrorCode, so openai-client.ts maps one onto the other without a table.
 export class AnthropicRequestError extends Error {
@@ -85,9 +107,12 @@ export class AnthropicRequestError extends Error {
   }
 }
 
-/** Whether ANY Anthropic account has a key — the first, the second, or both. */
-export function hasAnthropicApiKey(env: AnthropicEnv = process.env) {
-  return ANTHROPIC_ACCOUNT_KEYS.some(({ envName }) => Boolean(env[envName]?.trim()));
+/**
+ * Whether ANY Anthropic account has a key — the first, the second, or both — or, for a feature that has a key
+ * of its own (`component`), that key. Without `component` a feature's own key never counts.
+ */
+export function hasAnthropicApiKey(env: AnthropicEnv = process.env, component?: string) {
+  return ANTHROPIC_ACCOUNT_KEYS.some(({ envName }) => Boolean(env[envName]?.trim())) || featureAccountFor(component, env) !== null;
 }
 
 // The two failures that mean the ACCOUNT is dead, so the next account is asked. The same pair as
@@ -113,16 +138,22 @@ export function resetAnthropicAccountMemory() {
 }
 
 /**
- * The accounts to ask, in order: every account with a key, the first before the second, except that one
- * which refused in the last ten minutes goes to the back. The same key pasted under both names is one
- * account, asked once.
+ * The accounts to ask, in order: the feature's own key first when `component` has one, then every shared
+ * account with a key, the first before the second, except that one which refused in the last ten minutes
+ * goes to the back. The same key pasted under two names is one account, asked once.
  */
 export function planAnthropicAccounts(
   env: AnthropicEnv = process.env,
   nowMs = Date.now(),
+  component?: string,
 ): { account: AnthropicAccount; apiKey: string }[] {
   const seen = new Set<string>();
   const accounts: { account: AnthropicAccount; apiKey: string }[] = [];
+  const own = featureAccountFor(component, env);
+  if (own) {
+    seen.add(own.apiKey);
+    accounts.push(own);
+  }
   for (const { account, envName } of ANTHROPIC_ACCOUNT_KEYS) {
     const apiKey = env[envName]?.trim();
     if (!apiKey || seen.has(apiKey)) continue;
@@ -550,6 +581,8 @@ const PLAIN_RESEND_MIN_MS = 1_000;
 
 export type AnthropicCallParams = {
   apiKey?: string;
+  /** The AI board's component for this call. A feature with a key of its own is asked on that key first. */
+  component?: string;
   fetchImpl?: typeof fetch;
   format?: unknown;
   input: unknown;
@@ -581,7 +614,7 @@ export type AnthropicCallParams = {
  */
 export async function callAnthropicMessages(params: AnthropicCallParams, env: AnthropicEnv = process.env): Promise<AnthropicReply> {
   const pinned = params.apiKey?.trim();
-  const accounts = pinned ? [{ account: "anthropic" as const, apiKey: pinned }] : planAnthropicAccounts(env);
+  const accounts = pinned ? [{ account: "anthropic" as const, apiKey: pinned }] : planAnthropicAccounts(env, Date.now(), params.component);
   if (accounts.length === 0) throw new AnthropicRequestError("failed", "ANTHROPIC_API_KEY is not configured.");
 
   const startedAt = Date.now();

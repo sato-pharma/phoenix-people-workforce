@@ -97,7 +97,17 @@ type AiCallStatus = "success" | "error" | "failed_over" | "read_again";
  * OpenAI. Every call site says which leg it ran.
  */
 // `cloudflare` is Workers AI (15 Dec 2026): the second reader of CVs for meaning, behind OpenAI (src/lib/ai/cloudflare-embeddings.ts).
-export type AiCallProvider = "anthropic" | "anthropic_backup" | "cloudflare" | "generic" | "google" | "groq" | "openai" | "openrouter";
+// `anthropic_satoslim` is the Anthropic key only Satoslim's WhatsApp reader may spend (21 Dec 2026, ANTHROPIC_API_KEY_SATOSLIM).
+export type AiCallProvider =
+  | "anthropic"
+  | "anthropic_backup"
+  | "anthropic_satoslim"
+  | "cloudflare"
+  | "generic"
+  | "google"
+  | "groq"
+  | "openai"
+  | "openrouter";
 
 export type AiCallRecord = {
   component: AiCallComponent;
@@ -122,6 +132,7 @@ export type AiCallRecord = {
 const PROVIDER_LABELS: Record<AiCallProvider, string> = {
   anthropic: "Anthropic",
   anthropic_backup: "Anthropic backup",
+  anthropic_satoslim: "Anthropic Satoslim",
   cloudflare: "Cloudflare Workers AI",
   generic: "The AI provider",
   google: "Google Gemini",
