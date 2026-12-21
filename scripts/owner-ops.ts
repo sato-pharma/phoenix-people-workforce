@@ -121,6 +121,10 @@
 //                 A validation still waiting on Place checks, approved as his press does. First used 14 Dec 2026
 //                 for Ahmed Ashraf's Dr Ahmed Saeed El-Tabouly (Alexandria 3), whose door sign is his father's
 //                 clinic, on the owner's "Approve it after all" (Phoenix Support PS-1008).
+//   approve-offplan-visit decideUnplannedVisit   (POST /api/phoenix-crm/visits/unplanned, the Team tab's "Approve")
+//                 One off-plan visit approved as the Administrator at the step it waits at, one step per run.
+//                 First used 21 Dec 2026 for Mohamed Hamed Goda's four visits (Anti Infective, 20–21 Dec), whose
+//                 manager step he had approved, on the owner's "approve the 4 Mohamed Hamed visits after it ships".
 //   approve-crm-building decideSharedPlace   (POST /api/phoenix-crm/validation-reviews/shared-place, "Approve")
 //   crm-building-no-timetable setSharedPlaceNoTimetable   (POST …/shared-place/no-timetable)
 //                 A building approved, and a building declared to have no timetable (a screen marker that
@@ -1451,6 +1455,65 @@ ${describeCrmRestore(await crmRestoreRows(plan.reviewId))}`);
   } catch (error) {
     console.error(`
 PROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
+/** An off-plan visit as the database holds it: where it waits, who took each step, and its version. */
+async function offPlanVisitRow(visitId: string): Promise<Record<string, unknown> | null> {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const { data, error } = await getSupabaseAdmin()
+    .from("phoenix_crm_unplanned_visits")
+    .select(
+      "visit_id, seat_id, rep_hr_id, visit_date, status, version, is_test, manager_decided_by_hr_id, manager_decided_at, " +
+        "sfe_decided_by_hr_id, sfe_decided_at, customer:phoenix_crm_customers!customer_id(name)",
+    )
+    .eq("visit_id", visitId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as Record<string, unknown> | null) ?? null;
+}
+
+function describeOffPlanVisit(row: Record<string, unknown> | null): string {
+  if (!row) return "  (no such off-plan visit)";
+  const customer = Array.isArray(row.customer) ? row.customer[0] : row.customer;
+  const name = String((customer as Record<string, unknown> | null)?.name ?? "?");
+  return [
+    `  visit     ${name} on ${String(row.visit_date)}, ${String(row.rep_hr_id)} (${String(row.seat_id)})`,
+    `  status    ${String(row.status)}, version ${String(row.version)}`,
+    `  manager   ${String(row.manager_decided_by_hr_id ?? "—")} at ${String(row.manager_decided_at ?? "—")}`,
+    `  SFE       ${String(row.sfe_decided_by_hr_id ?? "—")} at ${String(row.sfe_decided_at ?? "—")}`,
+  ].join("\n");
+}
+
+/**
+ * The Team tab's "Approve" on one off-plan visit, pressed as the Administrator through the route's own gate and
+ * decideUnplannedVisit, at the step the visit waits at — one step per run, with the version it holds now, exactly
+ * as his card sends it. A decided visit, a test visit and a recorded visit still waiting for him are refused.
+ */
+async function runApproveOffPlanVisit(plan: Extract<OwnerOpsPlan, { job: "approve-offplan-visit" }>, owner: AccessContext) {
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "phoenix_crm", "approve");
+  const { resolvePhoenixCrmViewer } = await import("@/lib/phoenix-crm/server/access");
+  const viewer = await resolvePhoenixCrmViewer(owner);
+  const { decideUnplannedVisit } = await import("@/lib/phoenix-crm/server/unplanned");
+
+  const before = await offPlanVisitRow(plan.visitId);
+  if (!before) fail(`--visit ${plan.visitId}: no such off-plan visit`, 1);
+  console.log(`Before:\n${describeOffPlanVisit(before)}`);
+  if (before.is_test === true) fail("this is a test-account visit; decide it from the Test accounts tab", 1);
+  if (before.status !== "manager_pending" && before.status !== "sfe_pending") {
+    fail(`the visit is ${String(before.status)}, not waiting at the manager's or SFE's step — there is nothing to approve`, 1);
+  }
+
+  const decided = await decideUnplannedVisit(viewer, { visitId: plan.visitId, decision: "approve", expectedVersion: Number(before.version) });
+  console.log(`\nThe app ${plan.apply ? "approved" : "would approve"} the ${before.status === "manager_pending" ? "manager's" : "SFE"} step: now ${decided.status}`);
+
+  try {
+    console.log(`\nPROOF — as the database holds it now${plan.apply ? "" : " (the dry run changed nothing)"}:\n${describeOffPlanVisit(await offPlanVisitRow(plan.visitId))}`);
+  } catch (error) {
+    console.error(`\nPROOF NOT READ — ${errorText(error)}`);
     process.exitCode = 3;
   }
   return { employees: [] as string[], focus: {}, proofDone: true };
@@ -2904,6 +2967,7 @@ async function main() {
     else if (plan.job === "hiring-facts") outcome = await runHiringFacts(plan, owner.access);
     else if (plan.job === "restore-crm-validation") outcome = await runRestoreCrmValidation(plan, owner.access);
     else if (plan.job === "approve-crm-validation") outcome = await runApproveCrmValidation(plan, owner.access);
+    else if (plan.job === "approve-offplan-visit") outcome = await runApproveOffPlanVisit(plan, owner.access);
     else if (plan.job === "approve-crm-building") outcome = await runApproveCrmBuilding(plan, owner.access);
     else if (plan.job === "crm-building-no-timetable") outcome = await runCrmBuildingNoTimetable(plan, owner.access);
     else if (plan.job === "support-reply") outcome = await runSupportReply(plan, owner.access);

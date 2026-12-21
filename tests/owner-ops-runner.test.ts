@@ -384,6 +384,19 @@ function theDeskDecisionJobsArePlaceChecksOwnPresses() {
   assert.match(exempt, /setSharedPlaceNoTimetable\(viewer, \{ sharedPlaceId: plan\.buildingId, declared: true \}\)/, "the one database function's door");
   for (const job of [review, building, exempt]) assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
   for (const name of ["approve-crm-validation", "approve-crm-building", "crm-building-no-timetable"]) assert.ok(source.includes(`plan.job === "${name}") outcome = await`), `${name} is dispatched`);
+
+  // An off-plan visit approved as the Administrator (owner, 21 Dec 2026: "approve the 4 Mohamed Hamed visits"):
+  // the Team tab's own Approve, one step per run, with the version the visit holds now.
+  assert.deepEqual(plan(["approve-offplan-visit", "--visit", PHARMACY.toUpperCase()]), { apply: false, job: "approve-offplan-visit", visitId: PHARMACY }, "one visit, a dry run until --apply");
+  refused(["approve-offplan-visit"], "the visit is named");
+  refused(["approve-offplan-visit", "--visit", "b5dc17f3"], "a visit id is a whole uuid");
+  refused(["approve-offplan-visit", "--visit", PHARMACY, "--reason", "because"], "an approval carries no note");
+  const offPlan = jobOf("runApproveOffPlanVisit");
+  assert.match(offPlan, /await assertPermission\(owner, "phoenix_crm", "approve"\)/, "the route's own gate");
+  assert.match(offPlan, /decideUnplannedVisit\(viewer, \{ visitId: plan\.visitId, decision: "approve", expectedVersion: Number\(before\.version\) \}\)/, "the card's own Approve, on the version it holds now");
+  assert.match(offPlan, /before\.is_test === true/, "a test visit is the Test accounts tab's");
+  assert.doesNotMatch(offPlan, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+  assert.ok(source.includes('plan.job === "approve-offplan-visit") outcome = await'), "approve-offplan-visit is dispatched");
 }
 
 // A validated place moved to a map point (owner, 17 Dec 2026: Ahmed Farag's Dr Ismail El-Wakil, pinned in Basyoun
