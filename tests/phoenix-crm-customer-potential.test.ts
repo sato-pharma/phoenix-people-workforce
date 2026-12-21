@@ -21,6 +21,8 @@ import {
   pharmaciesStillNeededText,
   PHARMACIES_HINT,
   POTENTIAL_LOCKED,
+  heldTwinOf,
+  pharmacyNamesAgree,
   pharmacyTooFarText,
   potentialByPharmacy,
   potentialText,
@@ -709,6 +711,90 @@ function onlyValidatedPharmaciesAreRecommended() {
 }
 
 /**
+ * 🔴 ONE SHOP SPELLED TWO WAYS IS ONE SHOP (owner, 21 Dec 2026, "Fix the double pharmacy"). Sherif Medhat's
+ * "السلام خيري" and "السلام الخيري" were two Phoenix CRM records 2 m apart; the one was linked to three of his doctors
+ * and the other was still offered to the same three, so a doctor could hold one shop twice.
+ */
+function oneShopSpelledTwoWaysIsOneShop() {
+  // The article and the joined "عبد" are spellings, never another pharmacy.
+  assert.equal(pharmacyNamesAgree("السلام خيري", "السلام الخيري"), true, "🔴 the article is a spelling");
+  assert.equal(pharmacyNamesAgree("صيدلية الامل", "امل"), true);
+  assert.equal(pharmacyNamesAgree("اسامة عبدالغنى", "اسامة عبد الغنى"), true, "🔴 عبدالغني and عبد الغني are one word");
+  assert.equal(pharmacyNamesAgree("اسامة عبد غني", "اسامه عبد الغني"), true);
+  assert.equal(pharmacyNamesAgree("الصيدلية الكبرى", "الكبري"), true, "the pharmacy word is dropped with its article");
+  // Different pharmacies stay different.
+  assert.equal(pharmacyNamesAgree("السلام خيري", "السلام"), true, "one name's words all inside the other's, as before");
+  assert.equal(pharmacyNamesAgree("الشفاء", "الحياة"), false);
+  assert.equal(pharmacyNamesAgree("عبد الله زين", "عبد الرحمن زين"), false, "🔴 two عبد names are two names");
+  assert.equal(pharmacyNamesAgree("ماري ابو الفتوح", "مينا فارم"), false);
+
+  const clinics = [{ lat: 30.1505, lon: 31.3225 }];
+  const shop = (extra: Partial<PharmacySighting>): PharmacySighting => ({
+    kind: "crm_pharmacy",
+    id: "a",
+    name: "السلام خيري",
+    lat: 30.1520351,
+    lon: 31.3232365,
+    directOrderPharmacyId: null,
+    satoCode: null,
+    validated: true,
+    nursery: false,
+    ...extra,
+  });
+  const sightings = [
+    shop({ kind: "linked", id: "l", linkKey: "crm_pharmacy:a" }),
+    shop({}),
+    shop({ id: "b", name: "السلام الخيري", lat: 30.1520531, lon: 31.3232465 }),
+    shop({ id: "c", name: "ماري ابو الفتوح حلمي", lat: 30.151, lon: 31.3226 }),
+  ];
+  const offered = recommendPharmacies(sightings, clinics);
+  assert.deepEqual(offered.map((one) => one.name), ["ماري ابو الفتوح حلمي", "السلام خيري"], "🔴 the two spellings are offered once");
+  assert.equal(offered.find((one) => one.name === "السلام خيري")!.linkKey, "crm_pharmacy:a", "it keeps the key other doctors hold it under");
+  assert.deepEqual(
+    recommendPharmacies(sightings, clinics, new Set(["crm_pharmacy:a"])).map((one) => one.name),
+    ["ماري ابو الفتوح حلمي"],
+    "🔴 a doctor who holds the shop is never offered its other spelling",
+  );
+}
+
+/**
+ * 🔴 ONE SHOP IS LINKED ONCE (owner, 21 Dec 2026, "Fix the double pharmacy"): a pharmacy added by hand that stands
+ * within 80 m of one the doctor already holds, under an agreeing name, is that pharmacy, whatever its code.
+ */
+function aShopAddedByHandIsNotLinkedTwice() {
+  const held = (extra: Partial<PharmacySighting>): PharmacySighting => ({
+    kind: "linked",
+    id: "l1",
+    name: "الشفاء",
+    lat: 26.159667,
+    lon: 32.722683,
+    directOrderPharmacyId: null,
+    satoCode: null,
+    validated: true,
+    nursery: false,
+    linkKey: "manual:ibn_sina:374185",
+    ...extra,
+  });
+  const theSecondCode = { lat: 26.159605, lon: 32.72252, name: "صيدلية الشفاء" };
+  const sightings = [held({})];
+  assert.equal(heldTwinOf(theSecondCode, sightings, new Set(["manual:ibn_sina:374185"]))?.id, "l1", "🔴 the same shop under its other code is the one he holds");
+  assert.equal(heldTwinOf(theSecondCode, sightings, new Set(["manual:ibn_sina:999"])), null, "a shop another doctor holds is not this doctor's");
+  assert.equal(heldTwinOf({ ...theSecondCode, name: "النور" }, sightings, new Set(["manual:ibn_sina:374185"])), null, "another name is another shop");
+  assert.equal(heldTwinOf({ ...theSecondCode, lat: 26.1608 }, sightings, new Set(["manual:ibn_sina:374185"])), null, "past 80 m it is another shop");
+  // A shop he chose from the list, then added by hand as a direct order.
+  const listed = [held({ kind: "crm_pharmacy", id: "p1", name: "رافت", lat: 30.729455, lon: 31.795802, linkKey: undefined })];
+  assert.equal(heldTwinOf({ lat: 30.729456, lon: 31.79579, name: "رافت" }, listed, new Set(["crm_pharmacy:p1"]))?.id, "p1", "🔴 chosen, then added by hand, is one shop");
+  // Two direct-order records of one shop, 3 m apart: the doctor who holds one is never offered the other.
+  const clinics = [{ lat: 31.19535, lon: 29.9129 }];
+  const desk = [
+    held({ kind: "direct_order", id: "d1", name: "زمزم", lat: 31.195307, lon: 29.912865, directOrderPharmacyId: "d1", satoCode: "DOP-000131", linkKey: undefined }),
+    held({ kind: "direct_order", id: "d2", name: "صيدلية زمزم مستشفى زمزم", lat: 31.195331, lon: 29.912849, directOrderPharmacyId: "d2", satoCode: "PHX-MP-26BBFEBF0F", linkKey: undefined }),
+  ];
+  assert.equal(recommendPharmacies(desk, clinics).length, 1, "the two records are offered as one shop");
+  assert.deepEqual(recommendPharmacies(desk, clinics, new Set(["direct_order:d1"])), [], "🔴 holding one record, he is never offered the other");
+}
+
+/**
  * 🔴 THE REP'S OWN LIST SAYS WHICH DOCTORS STILL NEED A POTENTIAL (owner, 17 Dec 2026, "Potential not filled"), from
  * the dashboard's own stage, so his count is his manager's count; and it says nothing about being checked.
  */
@@ -780,6 +866,8 @@ export async function runPhoenixCrmCustomerPotentialTests(): Promise<void> {
   theScreensHoldTheirGates();
   atLeastTwoPharmaciesBeforeThePotential();
   onlyValidatedPharmaciesAreRecommended();
+  oneShopSpelledTwoWaysIsOneShop();
+  aShopAddedByHandIsNotLinkedTwice();
   theRepsListSaysWhoIsLeft();
   console.log("phoenix-crm-customer-potential: PASS");
 }
