@@ -11214,7 +11214,7 @@ await runTest(
   runAgentsLongHooksCiteDocsTests,
 );
 await runTest(
-  "Module memory (owner, 2026-10-02): every memory note is filed under a module, global or history (no orphan); every module's globs match real files and its rules file loads only on demand (paths:, never at startup); generated blocks are current and each file is under its cap; the hook brings a module's memory to a question, a SQL query, a shell read or a new file, records a Read without injecting, and stays under the 2 KB hook-preview cliff; a rule citing one business module's files cannot grow back into AGENTS.md",
+  "Module memory (owner, 2026-10-02; self-managing since 2026-12-21): the required check refuses only real damage - a note filed into no module, a module that can never load, a rules file with no paths:, doubled or broken markers, or over 100,000 bytes - while an orphan note, a stale generated file and a size past 40k or 80k are upkeep listed by build.mjs --health and never a failure; the auto-split moves the newest rules word for word into a <module>-continued file on the same paths, re-files overflow notes, removes only an exact in-file duplicate and never prose; a continuation never takes a new note; cross-file duplicates and contradictions are reported, not changed; the hook brings a module's memory to a question, a SQL query, a shell read or a new file, records a Read without injecting, and its pointer fits itself (golden rules first, one pointer for a split module); a rule citing one business module's files cannot grow back into AGENTS.md",
   runModuleMemoryTests,
 );
 await runTest(

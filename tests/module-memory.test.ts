@@ -6,11 +6,13 @@
 // `.claude/rules/<id>.md`, which Claude Code loads by itself when a session reads one of the
 // module's files (`paths:` frontmatter), plus a hook for work that opens no file.
 //
-// Every way that silently stops working is pinned here, in the required `validate` job:
-//   - a memory note filed under nothing (an orphan nobody will ever be shown)
-//   - a glob that matches no file (a module that can never load)
-//   - a rules file with no `paths:` (it would load at STARTUP — the cost this exists to end)
-//   - a generated block edited by hand, or a module file (or its notes file) over its cap
+// Every way that silently stops working is pinned here, in the required `validate` job — and since
+// 2026-12-21 ONLY real damage is (owner: "strict tests only for real problems … memory upkeep must
+// never block development"). An orphan note, a stale generated file and a size margin are UPKEEP:
+// `build.mjs --health` lists them and the memory fold fixes them in its own PR (sections 8-10).
+//   - a note filed into a bucket that is no module; a module none of whose globs matches a file
+//   - a rules file with no `paths:` (it would load at STARTUP — the cost this exists to end), or
+//     with its structure doubled or broken; a rules file over the 100,000-byte hard limit
 //   - the notes list creeping back into the auto-loaded rules file (2026-12-14: it was most of its bytes)
 //   - the glob dialect drifting from what the route groups need
 //   - the hook losing its routing (prompt, SQL, shell, file tools)
@@ -18,11 +20,16 @@
 import { strict as assert } from "node:assert";
 import { existsSync, readFileSync } from "node:fs";
 
-import { MODULES, globToRegExp, modulesForPath, mentions, notesFileOf } from "../scripts/module-memory/modules.mjs";
-import { checkModuleMemory } from "../scripts/module-memory/build.mjs";
-import { classify, settleIndex } from "../scripts/module-memory/fold.mjs";
+import {
+  MODULES, MODULE_FILE_MAX_BYTES, MODULE_FILE_SPLIT_BYTES, continuationModules, globToRegExp, modulesForPath, mentions, notesFileOf, rootOf,
+} from "../scripts/module-memory/modules.mjs";
+import { checkModuleMemory, continuationProblems, memoryHealth, memorySnapshot, renderModuleFile } from "../scripts/module-memory/build.mjs";
+import { classify, parseUpkeep, settleIndex } from "../scripts/module-memory/fold.mjs";
+import { planUpkeep } from "../scripts/module-memory/maintain.mjs";
+import { findRuleClashes, ruleBullets, takeTail } from "../scripts/module-memory/rules-text.mjs";
 import {
   MODULE_MEMORY_HEADER,
+  POINTER_MAX_BYTES,
   modulesFor,
   normalizePath,
   ruleHeadlines,
@@ -128,16 +135,39 @@ export function runModuleMemoryTests() {
     "a Grep INTO a module's folder still routes",
   );
 
-  // 4. The pointer stays small: Claude Code shows only a 2 KB preview of hook context over ~10 KB.
-  // 🔴 THE LIMIT IS 4,000, NOT THE 4,500 CLIFF, SO A MODULE IS SPLIT BEFORE A RULE IS BLOCKED. On
-  // 2026-10-03 `phoenix-crm` measured 4,478 of 4,500 with 38 rules: the next CRM ruling anyone wrote
-  // took it to 4,518 and reddened this required job, with nothing having warned beforehand. A margin
-  // means the file goes over while there is still room for the rule in front of it — the remedy is
-  // always to SPLIT the module (phoenix-crm -> + phoenix-crm-approvals), never to trim a rule.
-  // 🔴 And this is NOT the module file's 72,000-byte cap: phoenix-crm sat at 70% of that while this
-  // was 22 bytes from red. Two different limits, and the one that bites is the small one.
-  const biggest = MODULES.map((m) => renderPointer(m, readFileSync(`.claude/rules/${m.id}.md`, "utf8")));
-  for (const p of biggest) assert.ok(Buffer.byteLength(p) < 4_000, `a module pointer is ${Buffer.byteLength(p)} bytes, over the 4,000 margin before the 4,500 preview cliff — SPLIT that module (see phoenix-crm-approvals), do not trim its rules:\n${p.slice(0, 200)}`);
+  // 4. 🔴 THE POINTER FITS ITSELF; A BIG MODULE NEVER TURNS THIS JOB RED (owner, 2026-12-21: "Auto-Summary:
+  // generate a summary that fits the Hook limits automatically"). Claude Code shows only a 2,000-character
+  // preview of hook context past 10,000 characters, and this hook sends two pointers, so each gets
+  // POINTER_MAX_BYTES. Until that day a pointer past 4,000 bytes reddened this required job and the only
+  // cure was a hand split — phoenix-crm four times, time-off three, the manager plan five. Now the
+  // pointer keeps the headlines that fit, golden and locked rules FIRST, and names how many more the
+  // file holds; a session is told to open the file, which delivers every rule.
+  for (const m of MODULES) {
+    const p = renderPointer(m, readFileSync(`.claude/rules/${m.id}.md`, "utf8"));
+    assert.ok(Buffer.byteLength(p) <= POINTER_MAX_BYTES, `${m.id}: its pointer is ${Buffer.byteLength(p)} bytes, over ${POINTER_MAX_BYTES} — renderPointer must fit it by itself`);
+  }
+  const heavy = { id: "heavy", title: "Heavy" };
+  const rulesFixture = (bullets: string[], notes = 3) => [
+    "---", "paths:", '  - "src/**"', "---", "", "# Module memory — Heavy", "",
+    "<!-- module-memory:rules:begin — hand-written; add this module's rules here -->", "## Rules", "",
+    ...bullets, "<!-- module-memory:rules:end -->", "", `**Memory notes (${notes}):** x`, "",
+  ].join("\n");
+  const many = Array.from({ length: 70 }, (_, i) => `- **ORDINARY RULE ${i} ${"WORD ".repeat(12).trim()}** its body`);
+  many.splice(55, 0, "- 🥇 **THE LATE GOLDEN RULE THAT MUST STILL SHOW** its body");
+  const fitted = renderPointer(heavy, rulesFixture(many));
+  assert.ok(Buffer.byteLength(fitted) <= POINTER_MAX_BYTES, `a 71-rule module's pointer is ${Buffer.byteLength(fitted)} bytes, over ${POINTER_MAX_BYTES}`);
+  assert.match(fitted, /THE LATE GOLDEN RULE THAT MUST STILL SHOW/, "a golden rule is shown first, wherever it sits in the file");
+  assert.match(fitted, /^ {2}- plus \d+ more rule\(s\) in the file — open it before changing this module$/m, "a trimmed pointer says how many more the file holds");
+  const shownCount = (fitted.match(/^ {2}- (?!plus \d)/gm) ?? []).length;
+  assert.equal(shownCount + Number(/plus (\d+) more/.exec(fitted)?.[1]), 71, "the headlines shown plus the count left out must be every rule");
+  assert.match(fitted, /— 71 rule\(s\) and 3 note\(s\) via/, "the title still counts every rule");
+  assert.doesNotMatch(fitted, /…/, "never an ellipsis (AGENTS.md §4)");
+  const few = renderPointer(heavy, rulesFixture(many.slice(0, 5)));
+  assert.equal((few.match(/^ {2}- /gm) ?? []).length, 5, "a module that fits comes through whole");
+  assert.doesNotMatch(few, /more rule/, "and with no closing count");
+  // A module the fold split is ONE pointer that counts and names every file.
+  const joined = renderPointer(heavy, [rulesFixture(many.slice(0, 3)), rulesFixture(many.slice(3, 5))], POINTER_MAX_BYTES, ["heavy-continued"]);
+  assert.match(joined, /— 5 rule\(s\) and 6 note\(s\) via `\.claude\/rules\/heavy\.md` \+ `\.claude\/rules\/heavy-continued\.md`\./, "a split module's pointer must count and name both files");
   assert.ok(ruleHeadlines(readFileSync(".claude/rules/payroll.md", "utf8")).length > 0, "rule headlines must parse");
   // 4a. The header rides on EVERY delivery and comes back after each compaction (1,467 deliveries in 50
   // sessions, 13-19 Dec 2026), so it stays short — and it still carries its three instructions.
@@ -300,4 +330,101 @@ export function runModuleMemoryTests() {
       assert.equal(seen, 1, `${notesPath} carries ${label} ${seen} times, not once — rebuild it with node scripts/module-memory/build.mjs`);
     }
   }
+
+  // 8. 🔴 ANOTHER SESSION'S NOTES NEVER TURN A PR RED (owner, 2026-12-21: "Memory Isolation … one
+  // session's notes never break another session's PR"). Until that day an ORPHAN note — written by any
+  // of ~20 sessions and mirrored into whichever PR refreshed next — failed this required job for a PR
+  // that had not touched memory at all (PR 1399's red, 21 Dec, was a pins note from another session).
+  // Memory tests were 5 of the 77 red CI runs since 8 Dec. Upkeep is now listed by memoryHealth() and
+  // fixed by the fold; only REAL damage stays in checkModuleMemory(). Both are pure over a snapshot,
+  // so each case below is a copy changed in memory, and nothing is written into the tree.
+  const snap = memorySnapshot();
+  const PAY = ".claude/rules/payroll.md";
+  const pay = snap.rules.get(PAY)!;
+  const withRules = (rel: string, text: string) => ({ ...snap, rules: new Map([...snap.rules, [rel, text]]) });
+  const upkeepOnly = (label: string, s: typeof snap, kind: string, pattern: RegExp) => {
+    assert.deepEqual(checkModuleMemory(s), [], `${label} is upkeep — it must never fail the required check`);
+    assert.ok(memoryHealth(s).some((i: { kind: string; text: string }) => i.kind === kind && pattern.test(i.text)), `${label} must be listed by memoryHealth() as "${kind}"`);
+  };
+  upkeepOnly("an orphan note", { ...snap, notes: new Map([...snap.notes, ["a-note-no-module-claims-yet", "filed by nobody"]]) }, "inbox", /a-note-no-module-claims-yet/);
+  upkeepOnly("an assignment whose note is gone", { ...snap, assignments: { ...snap.assignments, "a-note-deleted-on-the-laptop": "payroll" } }, "dangling", /a-note-deleted-on-the-laptop/);
+  upkeepOnly("a stale generated pointer", withRules(PAY, pay.replace(/\*\*Memory notes \(\d+\):\*\*/, "**Memory notes (999):**")), "stale", /payroll\.md/);
+  // Padded to just past the split size and well under the hard limit, whatever payroll.md weighs today.
+  const toSplit = MODULE_FILE_SPLIT_BYTES - Buffer.byteLength(pay, "utf8") + 2_000;
+  assert.ok(toSplit > 0 && MODULE_FILE_SPLIT_BYTES + 2_000 < MODULE_FILE_MAX_BYTES, "the padding must land between the split size and the hard limit");
+  upkeepOnly("a rules file past the split size", withRules(PAY, pay.replace("<!-- module-memory:rules:end", `- **PADDING** ${"x".repeat(toSplit)}\n<!-- module-memory:rules:end`)), "split", /payroll\.md/);
+  // REAL DAMAGE STAYS STRICT — each one is caused by the change in front of it.
+  const strict = (label: string, s: typeof snap, pattern: RegExp) =>
+    assert.ok(checkModuleMemory(s).some((p: string) => pattern.test(p)), `${label} is real damage and must still fail the required check`);
+  strict("a rules file over the hard limit", withRules(PAY, pay.replace("<!-- module-memory:rules:end", `- **PADDING** ${"x".repeat(MODULE_FILE_MAX_BYTES)}\n<!-- module-memory:rules:end`)), /payroll\.md is \d+ bytes, over the hard limit/);
+  strict("a doubled rules marker", withRules(PAY, `${pay}\n<!-- module-memory:rules:begin -->\n`), /payroll\.md carries the rules:begin marker 2 times/);
+  strict("a rules file with no paths:", withRules(PAY, pay.replace(/^---\npaths:/, "---\nname:")), /payroll\.md has no paths:/);
+  strict("a notes file that would auto-load", { ...snap, notesFiles: new Map([...snap.notesFiles, [notesFileOf("payroll"), "---\npaths:\n  - \"src/**\"\n---\n"]]) }, /carries paths: — a notes file must never auto-load/);
+  strict("a note filed into a bucket that is no module", { ...snap, assignments: { ...snap.assignments, "x-note": "no-such-module" } }, /filed into nothing/);
+  assert.deepEqual(continuationProblems({}), [], "no continuation is healthy");
+  assert.deepEqual(continuationProblems({ "payroll-continued": "payroll", "payroll-continued-2": "payroll" }), [], "a well-named continuation is healthy");
+  assert.ok(continuationProblems({ "payroll-extra": "payroll" }).length, "a continuation must be named <parent>-continued[-n]");
+  assert.ok(continuationProblems({ "nope-continued": "nope" }).length, "a continuation must continue a hand-written module");
+
+  // 9. 🔴 THE AUTO-SPLIT MOVES RULES WORD FOR WORD AND LOSES NOTHING (owner, 2026-12-21: "Auto-Split …
+  // in an independent process"). On 19 Dec he typed 19 "split X" messages and eleven split PRs
+  // followed. The fold now runs scripts/module-memory/maintain.mjs; this pins what it may and may not do.
+  const demo = { id: "demo", title: "Demo", scope: "x", globs: ["src/**"], keywords: ["demo"], tables: [] };
+  const rule = (i: number) => `- **DEMO RULE ${i} HEADLINE** ${"word ".repeat(60).trim()}`;
+  const body = ["### First", "", ...Array.from({ length: 10 }, (_, i) => rule(i)), "", "### Second", "", ...Array.from({ length: 30 }, (_, i) => rule(100 + i)), rule(5)].join("\n");
+  const demoText = renderModuleFile(demo, {}, new Map(), null, body);
+  const limits = { rulesSplit: 8_000, rulesTarget: 6_000, notesSplit: 3_000, notesTarget: 2_400 };
+  const notes = new Map(Array.from({ length: 40 }, (_, i) => [`demo-note-${String(i).padStart(2, "0")}`, "a demo note's description, long enough to fill a notes file".repeat(2)] as [string, string]));
+  const plan = planUpkeep({ hand: [demo], continuations: {}, rules: new Map([["demo", demoText]]), assignments: Object.fromEntries([...notes.keys()].map((k) => [k, "demo"])), notes }, limits);
+  const texts = (t: string) => ruleBullets(t).map((b: { text: string }) => b.text);
+  const before = texts(demoText);
+  const after = [...plan.rules.values()].flatMap(texts);
+  assert.equal(after.length, before.length - 1, "exactly one rule goes: the exact second copy written in the same file");
+  assert.deepEqual([...new Set(after)].sort(), [...new Set(before)].sort(), "every rule survives, word for word — none is reworded, merged or dropped");
+  assert.ok(plan.actions.some((a: string) => /removed an exact second copy of "\*\*DEMO RULE 5 HEADLINE/.test(a)), "the duplicate removal is reported");
+  assert.ok(texts(plan.rules.get("demo")!).includes(rule(5)), "and the FIRST copy stays where it was");
+  for (const [id, text] of plan.rules) assert.ok(Buffer.byteLength(text) <= limits.rulesSplit, `${id} is still over the split size after the upkeep`);
+  assert.equal(plan.continuations["demo-continued"], "demo", "the first continuation is <module>-continued");
+  assert.ok(Object.keys(plan.continuations).every((c) => rootOf(c) === "demo"), "every continuation roots at its parent");
+  assert.match(plan.rules.get("demo-continued")!, /### Second\n/, "a rule moved out of a section keeps the section's heading above it");
+  const [cont] = continuationModules([demo], plan.continuations);
+  assert.deepEqual([cont.globs, cont.keywords, cont.continues], [demo.globs, demo.keywords, "demo"], "a continuation loads on exactly its parent's paths and words");
+  assert.deepEqual(Object.keys(plan.assignments).sort(), [...notes.keys()].sort(), "no note is lost — notes only change files");
+  assert.ok(Object.values(plan.assignments).some((b) => b !== "demo"), "a notes file past its split size re-files notes into a continuation");
+  // Prose is never moved: a body that ends in a paragraph is left for a session, and says so.
+  const prose = renderModuleFile(demo, {}, new Map(), null, `${Array.from({ length: 40 }, (_, i) => rule(i)).join("\n")}\n\nA closing paragraph that names a sibling file.`);
+  const stuck = planUpkeep({ hand: [demo], continuations: {}, rules: new Map([["demo", prose]]), assignments: {}, notes: new Map() }, limits);
+  assert.equal(stuck.rules.get("demo"), prose, "a file whose last block is prose is never cut");
+  assert.ok(stuck.actions.some((a: string) => /cannot be split by itself/.test(a)), "and the upkeep says a session must move its rules");
+  const tail = takeTail("- **A** one\n- **B** two\n- **C** three\n", 5);
+  assert.deepEqual([tail.count, tail.kept, tail.moved], [1, "- **A** one\n- **B** two\n", "- **C** three\n"], "takeTail moves whole bullets from the END");
+  assert.deepEqual(parseUpkeep("upkeep: moved 3 rule(s)\nupkeep: applied 1 step(s) and rebuilt\nupkeep: nothing to do — x\n"), ["moved 3 rule(s)"], "the fold carries only real actions into its PR");
+
+  // 9a. 🔴 A CONTINUATION NEVER TAKES A NEW NOTE: it copies its parent's words, so scoring it would
+  // tie EVERY note with its parent and file it as "a guess".
+  const payroll = MODULES.find((m) => m.id === "payroll")!;
+  const withCont = [...MODULES, ...continuationModules([payroll], { "payroll-continued": "payroll" })];
+  const contLib = { MODULES: withCont, mentions, modulesForPath: (p: string) => { const ids = modulesForPath(p); return ids.includes("payroll") ? [...ids, "payroll-continued"] : ids; }, rootOf };
+  const refiled = classify("a-held-payroll-row-test", "---\nname: x\n---\nThe salary batch drops a held payroll row at publish. src/lib/payroll/policy.ts", contLib);
+  assert.equal(refiled.module, "payroll", "a new note goes to the hand-written module, never its continuation");
+  assert.doesNotMatch(refiled.how, /tied/, "and a continuation never makes it a tie");
+
+  // 9b. Duplicates and contradictions ACROSS files are REPORTED, never changed: which rule is right is
+  // a judgment, and a changed rule is an edited line (AGENTS.md §2.2).
+  const clash = findRuleClashes([
+    { id: "a", text: rulesFixture(["- **THE SAME RULE IN TWO MODULES** word", "- **A HEADLINE WITH TWO TEXTS** old text"]) },
+    { id: "b", text: rulesFixture(["- **THE SAME RULE IN TWO MODULES** word", "- **A HEADLINE WITH TWO TEXTS** new text", "- **A RULE THAT NEVER BENDS** x"]) },
+    { id: "c", text: rulesFixture(["- **A RULE THAT BENDS** y"]) },
+  ]);
+  assert.equal(clash.duplicates.length, 1, "one rule written in two modules is one duplicate");
+  assert.equal(clash.conflicts.length, 1, "one headline with two texts is one conflict");
+  assert.equal(clash.polarity.length, 1, "headlines differing only by a never are a polarity candidate");
+
+  // 10. THE FOLD RUNS THE UPKEEP IN ITS OWN WORKTREE, after filing the notes and before the strict check,
+  // and stages the directory doc a new continuation changes. (Source pins: the fold runs only on the
+  // laptop's scheduled task, which no CI job can start.)
+  const foldText = readFileSync("scripts/module-memory/fold.mjs", "utf8");
+  const order = ["sync-cloud-context.mjs\"]", "const upkeep = runUpkeep(wt)", "\"build.mjs\", \"--check\"]"].map((needle) => foldText.indexOf(needle));
+  assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), `the fold must sync, then run the upkeep, then the strict check — found at ${order.join(", ")}`);
+  assert.match(foldText, /"docs\/module-memory\.md", "AGENTS\.md"\], wt\)/, "the fold must stage docs/module-memory.md, which a new continuation changes");
 }
