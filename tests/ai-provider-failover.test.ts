@@ -97,7 +97,25 @@ function planningTests() {
   );
   assert.deepEqual(planAiProviders(both, 5_000, 5_000), ["openai", "anthropic"], "the window closes by itself");
   assert.deepEqual(planAiProviders({ ...both, AI_PROVIDER: "openai" }, 0, 0), ["openai"]);
-  assert.deepEqual(planAiProviders({ ...both, AI_PROVIDER: " Anthropic " }, 0, 0), ["anthropic"]);
+  // 🔴 The Anthropic pin keeps Claude FIRST and OpenAI as its backup (owner, 21 Dec 2026, "OpenAI takes over"):
+  //    both Anthropic keys ran out of credit together and every AI feature stopped while OpenAI was never asked.
+  assert.deepEqual(
+    planAiProviders({ ...both, AI_PROVIDER: " Anthropic " }, 0, 0),
+    ["anthropic", "openai"],
+    "the Anthropic pin asks OpenAI second, when Claude's account refuses",
+  );
+  assert.deepEqual(planAiProviders({ ...anthropicOnly, AI_PROVIDER: "anthropic" }, 0, 0), ["anthropic"], "no OpenAI key, no backup leg");
+  assert.deepEqual(
+    planAiProviders({ ...openAiOnly, AI_PROVIDER: "anthropic" }, 0, 0),
+    ["anthropic"],
+    "the pin with no Anthropic key still reaches the not-configured error, never OpenAI alone",
+  );
+  assert.deepEqual(
+    planAiProviders({ ...both, AI_PROVIDER: "anthropic" }, 1_000, 5_000),
+    ["anthropic"],
+    "under the pin a dead OpenAI is left out until its window closes, never moved first",
+  );
+  assert.deepEqual(planAiProviders({ ...both, AI_PROVIDER: "anthropic" }, 5_000, 5_000), ["anthropic", "openai"]);
   assert.equal(resolveAiProviderMode({ AI_PROVIDER: "nonsense" }), "auto", "an unknown value is auto, not an error");
 
   // A caller's preference reorders the plan and never widens it (the signboard reader, 2026-10-18).
@@ -110,6 +128,12 @@ function planningTests() {
     ["openai"],
     "a pin wins over any caller's preference",
   );
+  assert.deepEqual(
+    preferAiProvider(planAiProviders({ ...both, AI_PROVIDER: "anthropic" }, 0, 0), "openai", "anthropic"),
+    ["anthropic", "openai"],
+    "under the Anthropic pin OpenAI is the backup only: a preference for it never puts it in front of Claude",
+  );
+  assert.deepEqual(preferAiProvider(["anthropic", "openai"], "openai", "auto"), ["openai", "anthropic"], "with no pin a preference still reorders");
 
   noteOpenAiUnavailable(10_000);
   try {
