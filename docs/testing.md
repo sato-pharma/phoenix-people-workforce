@@ -383,7 +383,7 @@ stopping at the first. The eleven it runs, with the failing CI jobs each caused 
 | `no source-pinning test strips comments unsafely` (the comment-strip ratchet) | 6 |
 | `hydration-safe Cairo text` | 5 |
 | `portal route skeleton` | 4 |
-| `Module memory (owner, 2026-10-02)` | 3 |
+| `Module memory (owner, 2026-10-02; self-managing since 2026-12-21)` | 3 |
 | `every runTest( call in this very file is ("a name", aRunFunction)` | 3 — in `checks/Typecheck`, not `Test` |
 | `audit entity types` | named among the 12 Oct reds |
 | `test wiring is complete` | fires on exactly the push that adds a test file |

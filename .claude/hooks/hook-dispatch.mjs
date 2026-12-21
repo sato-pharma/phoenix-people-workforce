@@ -35,7 +35,9 @@
 // copy reads the dispatch.json beside it. Edit here, then copy; never edit the copy.
 // Account: docs/hook-dispatcher.md.
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import { syncBuiltinESMExports } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -294,6 +296,48 @@ export function runAsProcess(hook, payload) {
 const RANK = { allow: 1, ask: 2, deny: 3 };
 
 /**
+ * 🔴 THE MERGED CONTEXT MUST FIT CLAUDE CODE'S 10,000-CHARACTER HOOK LIMIT, OR NEARLY ALL OF IT IS LOST.
+ * Claude Code caps a hook's additionalContext at 10,000 characters and replaces a longer one with a file
+ * path and a 2,000-character preview, and it "doesn't ask Claude to read the file"
+ * (code.claude.com/docs/en/hooks, "JSON output"). This dispatcher JOINS every hook's context into ONE
+ * string, so the limit is on the SUM: on 2026-12-21 one Bash call carried the module-memory pointer and
+ * two trap clusters, 12,400 bytes, and the session saw the first 2,000 — 42 validation trap headlines
+ * never reached it. So past HOOK_CONTEXT_BUDGET the whole text is written to a file named by its own
+ * hash (so a dispatcher run and a one-process-each run still give byte-identical answers), and the
+ * session gets every whole line that fits plus one line naming that file. Under the budget nothing
+ * changes. Owner, 2026-12-21: "Auto-Summary: generate a summary that fits the Hook limits automatically".
+ */
+export const HOOK_CONTEXT_LIMIT_CHARS = 10_000;
+export const HOOK_CONTEXT_BUDGET = 9_500;
+export const OVERFLOW_DIR = join(os.tmpdir(), 'phoenix-hook-overflow');
+
+export function fitHookContext(text, { budget = HOOK_CONTEXT_BUDGET, dir = OVERFLOW_DIR } = {}) {
+  if (typeof text !== 'string' || text.length <= budget) return text;
+  const file = join(dir, `${createHash('sha1').update(text).digest('hex').slice(0, 16)}.txt`);
+  let saved = true;
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(file, text);
+  } catch {
+    saved = false;
+  }
+  const lines = text.split('\n');
+  const note = (n) => saved
+    ? `[Hook message fitted to Claude Code's ${HOOK_CONTEXT_LIMIT_CHARS.toLocaleString('en-US')}-character limit: ${n} more line(s) are in ${file.replace(/\\/g, '/')} — Read that file before acting on anything it may cover.]`
+    : `[Hook message fitted to Claude Code's ${HOOK_CONTEXT_LIMIT_CHARS.toLocaleString('en-US')}-character limit: ${n} more line(s) could not be saved and were left out.]`;
+  const reserve = 2 + note(lines.length).length;
+  const kept = [];
+  let used = 0;
+  for (const line of lines) {
+    const add = (kept.length ? 1 : 0) + line.length;
+    if (used + add + reserve > budget) break;
+    kept.push(line);
+    used += add;
+  }
+  return `${kept.join('\n')}\n\n${note(lines.length - kept.length)}`;
+}
+
+/**
  * Merge hook results into the ONE answer Claude Code gets, as it merges parallel hooks itself.
  * Returns { code, stdout, stderr }.
  */
@@ -343,7 +387,7 @@ export function mergeHookResults(results, event = 'PreToolUse') {
     specific.permissionDecision = decision;
     if (reasons[decision].length) specific.permissionDecisionReason = reasons[decision].join('\n\n');
   }
-  if (contexts.length) specific.additionalContext = contexts.join('\n\n');
+  if (contexts.length) specific.additionalContext = fitHookContext(contexts.join('\n\n'));
   if (updatedInput !== undefined) specific.updatedInput = updatedInput;
   const merged = {};
   if (Object.keys(specific).length > 1) merged.hookSpecificOutput = specific;

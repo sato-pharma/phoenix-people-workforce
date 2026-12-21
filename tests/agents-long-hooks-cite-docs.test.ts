@@ -22,8 +22,10 @@
 import { strict as assert } from "node:assert";
 import { readdirSync, readFileSync } from "node:fs";
 
-/** A hook longer than this is carrying an account, not a cue. */
-export const LONG_HOOK_BYTES = 1_200;
+import { LONG_RULE_BYTES } from "../scripts/module-memory/build.mjs";
+
+/** A hook longer than this is carrying an account, not a cue — one constant, owned by build.mjs. */
+export const LONG_HOOK_BYTES = LONG_RULE_BYTES;
 
 /** `docs/<something>.md`, in a link or as bare prose — either is a pointer a reader can follow. */
 const DOCS_POINTER = /docs\/[A-Za-z0-9._-]+\.md/;
@@ -65,7 +67,8 @@ export function moduleRuleBullets(): Hook[] {
 
 export function runAgentsLongHooksCiteDocsTests() {
   const agents = readFileSync("AGENTS.md", "utf8");
-  const hooks = [...hookBullets(agents), ...moduleRuleBullets()];
+  const agentsHooks = hookBullets(agents);
+  const hooks = [...agentsHooks, ...moduleRuleBullets()];
 
   // The gate must be measuring something. A parser that silently matches nothing passes forever —
   // the failure mode source-reading tests here keep repeating.
@@ -75,7 +78,12 @@ export function runAgentsLongHooksCiteDocsTests() {
     "both §2 and §4 must be represented, or the parser is reading one section and calling it all of them",
   );
 
-  const offenders = hooks.filter((h) => h.bytes > LONG_HOOK_BYTES && !DOCS_POINTER.test(h.text));
+  // 🔴 AGENTS.md STAYS STRICT; A MODULE RULE IS REPORTED, NEVER A FAILURE (owner, 2026-12-21: "strict
+  // tests only for real problems … memory upkeep must never block development"). AGENTS.md is re-sent
+  // on EVERY request, so its long hook costs every session and fails here. A long module rule loads
+  // only with its module, and `node scripts/module-memory/build.mjs --health` lists it ("long-rule")
+  // for the fold's PR — it no longer stops a PR that only taught a module something.
+  const offenders = agentsHooks.filter((h) => h.bytes > LONG_HOOK_BYTES && !DOCS_POINTER.test(h.text));
   assert.deepEqual(
     offenders.map((h) => (h.section.startsWith("rules:")
       ? `.claude/rules/${h.section.slice(6)}.md rules line ${h.line} (${h.bytes} bytes)`
@@ -94,10 +102,10 @@ export function runAgentsLongHooksCiteDocsTests() {
 
   // The threshold has to leave the legitimately dense rules alone, or it becomes noise that is
   // routinely suppressed. Most hooks must sit comfortably under it.
-  const long = hooks.filter((h) => h.bytes > LONG_HOOK_BYTES);
+  const long = agentsHooks.filter((h) => h.bytes > LONG_HOOK_BYTES);
   assert.ok(
-    long.length < hooks.length / 10,
-    `${long.length} of ${hooks.length} hooks exceed ${LONG_HOOK_BYTES} bytes; the threshold is `
+    long.length < agentsHooks.length / 10,
+    `${long.length} of ${agentsHooks.length} AGENTS.md hooks exceed ${LONG_HOOK_BYTES} bytes; the threshold is `
       + "supposed to catch the exception, not the norm",
   );
 }

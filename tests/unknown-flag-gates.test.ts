@@ -159,6 +159,7 @@ const PINNED = [
   "scripts/migration-merge-gate.mjs",
   "scripts/module-memory/build.mjs",
   "scripts/module-memory/fold.mjs",
+  "scripts/module-memory/maintain.mjs",
   "scripts/module-memory/proof.mjs",
   "scripts/needs-you.mjs",
   "scripts/new-session.mjs",

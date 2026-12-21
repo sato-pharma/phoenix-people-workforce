@@ -174,7 +174,9 @@ export function runCloudMirrorRefreshTests() {
     OWN_SUBJECTS.every((own) => fold.split("`" + own).length === 2),
     "the fold must recognise its own commits: each subject it can write begins as OWN_SUBJECTS says",
   );
-  assert.match(fold, /!missing\.length && !conflictsWithMain\(git, head\)/, "an open fold PR stops a run only when it already holds every note AND still merges");
+  // Since 2026-12-21 a third condition: main needs no memory upkeep the open PR does not already carry.
+  assert.match(fold, /!missing\.length && !upkeepDue && !conflictsWithMain\(git, head\)/, "an open fold PR stops a run only when it already holds every note, carries the upkeep main needs, AND still merges");
+  assert.match(fold, /const upkeepDue = \(await upkeepOnMain\(\)\)\.length > 0 && !git\(\["log", "-1", "--format=%B", `origin\/\$\{head\}`\]\)\.includes\(UPKEEP_MARK\)/, "upkeep is due when main needs some and the open fold PR's commit lacks the upkeep mark");
   assert.ok(fold.indexOf("supersede((args)") > fold.indexOf('"commit", "-q"') && fold.indexOf("supersede((args)") < fold.indexOf("HEAD:refs/heads/"), "the fold's old head joins after the commit and before the push");
   assert.match(refresh, /git\("add", "--", \.\.\.STAGE_PATHS\)/, "it stages through STAGE_PATHS, so the three paths cannot drift apart");
   assert.match(refresh, /sync-cloud-context\.mjs/, "the refresh itself is the repo's own mirror script, never a reimplementation of it");

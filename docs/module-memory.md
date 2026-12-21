@@ -264,9 +264,10 @@ tokens on every load, most of it one-line cues the change in hand never needed. 
 ends with one generated line, `**Memory notes (N):** .claude/module-notes/<id>.md — open it before
 acting on anything this module's notes may cover.`, and the notes file holds the same
 `module-memory:notes` block as before, with no `paths:` (so it never auto-loads). `build.mjs --check`
-refuses a missing, stale or over-cap notes file (`NOTES_FILE_MAX_BYTES`, 40,000 since 2026-12-19 and 72,000 before — the
-owner's "Cap module notes files at 40k too"; an over-cap list moves notes to a child module in
-`assignments.json`, never trims one), one left for a module with no notes, and one carrying `paths:`;
+refuses a notes file carrying `paths:`; since 2026-12-21 a missing, stale or large one, and one left
+for a module with no notes, is upkeep (`build.mjs --health`, "Self-managing memory" below), and a notes
+file past 80,000 bytes has notes re-filed into a continuation by the fold, never trimmed (the cap was
+40,000 from 2026-12-19, the owner's "Cap module notes files at 40k too", and 72,000 before);
 `tests/module-memory.test.ts` refuses the notes markers back in a rules file. Reachability
 (`scripts/memory-index-reachability.mjs`) reads both folders at both refs. Nothing was removed: every
 note line moved byte for byte, and every Rules block is unchanged.
@@ -386,6 +387,96 @@ one module's code is listed, with its reason, in the test's `DELIBERATELY_GLOBAL
 | Module memory on disk | ~400 KB, none of it loaded at startup |
 | Largest module file | Monthly Closing, ~62 KB, loaded only when sales code is touched |
 
+## Self-managing memory (owner, 2026-12-21)
+
+His words, pasted in Egyptian Arabic: the trouble is memory **architecture**, not capacity — a soft
+limit at 40 KB that watches and alerts, an extended limit up to 100 KB once Claude's real limits are
+confirmed, auto-split in an independent process, a memory inbox, an auto-summary that fits the hook
+limits, deduplication, conflict detection, memory isolation (one session's notes never break another
+session's PR), a separate memory CI, and strict tests only for real problems — "memory should help
+Claude work, not become a second project Claude has to work on every day".
+
+**Why, measured that day.** Memory tests were 5 of the 77 red CI runs with a failing test since 8 Dec
+(recall-marks, admin-delay, signboard-out-of-room, potential-for-tests and offplan-admin-second-step —
+the last one PR 1399, red on a pins note ANOTHER session wrote). 89 of 655 `main` commits since 20 Nov
+touched `modules.mjs` and 77 touched `assignments.json`. On 19 Dec the owner typed 19 "split X"
+messages between 02:52 and 11:01 and eleven split PRs followed (#1328–#1342, #1368). The last fold PR
+to merge was 15 Dec.
+
+**Claude Code's real limits, read from its own docs that day:**
+
+| What | Limit | Where it is written |
+| --- | --- | --- |
+| A rules file with `paths:` (loads on demand) | cut to its START past 40,000 characters on a 200K window; 150,000 on a 1M window for models after Opus/Sonnet 4.6 (200,000 on those two) | code.claude.com/docs/en/memory, "Claude ignores the end of my subdirectory CLAUDE.md" |
+| The `/status` size warning | only files that load at SESSION START — never a `paths:` rules file | same page, "My CLAUDE.md is too large" |
+| One hook message (`additionalContext`) | 10,000 characters; past it a file and a 2,000-character preview, and Claude is not asked to read the file | code.claude.com/docs/en/hooks, "JSON output" |
+| `MEMORY.md` | the first 200 lines or 25 KB | the memory page |
+| One Read | 25,000 tokens, then it pages | the Read tool |
+
+Every model this laptop runs — Opus 5.5, Sonnet 5.5, Haiku 5.5 — has the native 1M window, and no
+`CLAUDE_CODE_DISABLE_1M_CONTEXT` is set. 🔴 If a 200K window is ever forced, lower the split size back
+under 40,000 first: a bigger file would reach that session cut.
+
+**The three sizes** (`scripts/module-memory/modules.mjs`), for a rules file and a notes file alike:
+
+- **SOFT 40,000** — watched: `build.mjs --check` counts it and `--health` names it. Never a failure.
+- **SPLIT 80,000** — the fold moves the newest rules (or notes) into a continuation until the file is
+  back under 60,000.
+- **MAX 100,000** — the one size the required check refuses, and only for a RULES file: a third under
+  the 150,000 cut. A notes file is generated and opened with Read, so its size is upkeep.
+
+**Strict and health — `scripts/module-memory/build.mjs`.** Both are pure over `memorySnapshot()`, so
+`tests/module-memory.test.ts` proves each case on a copy changed in memory.
+
+- `checkModuleMemory()` — `--check` and the required `validate` job — refuses REAL damage only: a note
+  filed into a bucket that is no module; a module none of whose globs matches a tracked file; a rules
+  file missing, with no `paths:`, with its frontmatter, heading, markers or pointer line doubled or
+  missing, or over 100,000 bytes; a notes file with `paths:`; a broken `continuations.json`; missing
+  AGENTS.md or docs markers. Each one is caused by the change in front of it.
+- `memoryHealth()` — `--health` — lists upkeep, never a failure: the INBOX (a mirrored note no module
+  claims yet — an ORPHAN, which failed CI until this day), a dangling assignment, a stale generated
+  file, one dead glob of several, a stray file, the SOFT and SPLIT sizes, a module rule over 1,200 bytes
+  that names no `docs/` file (AGENTS.md's own hooks stay strict), and duplicates and contradictions.
+  `--check` prints their count on one line and still says `module memory: healthy`.
+
+**The upkeep — `scripts/module-memory/maintain.mjs`** (bare: a dry run; `--apply`: writes, then
+rebuilds). The fold runs it in its own worktree after filing the notes, and its PR carries a "Memory
+upkeep" section and the items reported for a session:
+
+1. **Exact duplicates in one file** — the second copy of a rule written twice in the same file goes and
+   the first stays. It is the only thing the upkeep ever deletes, and it loses nothing.
+2. **Auto-split, rules** — whole bullets from the END of the Rules section move, word for word, into
+   `<module>-continued` (then `-continued-2`, …), recorded in `scripts/module-memory/continuations.json`.
+   A heading whose section is only partly moved is copied above the moved rules. Prose is never moved:
+   a file whose last block is a paragraph is reported for a session. One move never carries more than
+   an empty continuation can hold.
+3. **Auto-split, notes** — the alphabetically last notes are re-filed in `assignments.json` into the
+   first continuation with room. No note is edited.
+
+A continuation copies its parent's globs, keywords and tables, so it loads on exactly the same files and
+words — nothing a session used to receive stops arriving. The parent's generated header names it, the
+injector shows both as ONE pointer, and the fold's classifier never files a new note into one (it would
+tie every note with its parent). Duplicates ACROSS files, one headline with two texts, and headlines that
+differ only by a "never" are REPORTED, never changed: which rule is right is a judgment, and a changed
+rule is an edited line. Proved on the real tree with the split lowered to 30,000 (2026-12-21): 7 rules
+files and 9 notes files split, and the 2,066 rules came out the same multiset, word for word.
+
+**The pointer fits itself.** `renderPointer()` (`.claude/hooks/module-memory-injector.mjs`) keeps every
+headline that fits in `POINTER_MAX_BYTES` (4,000), golden and 🔒 rules first, and closes with "plus N
+more rule(s) in the file — open it before changing this module". It never fails a PR.
+
+**The hook message fits itself.** `fitHookContext()` (`.claude/hooks/hook-dispatch.mjs`): the dispatcher
+joins every PreToolUse hook's context into one, so the 10,000 limit is on the SUM — 12,236 characters on
+one Bash call that day, which reached the session as a 2,000-character preview, so 42 trap headlines
+never arrived. Past 9,500 the whole text is written to `%TEMP%/phoenix-hook-overflow/<hash>.txt` and the
+session gets every whole line that fits plus one line naming that file. The user-level copy
+(`~/.claude/hooks/hook-dispatch.mjs`) is refreshed byte for byte after the merge.
+
+**An open fold PR.** Only one is open at a time. A run that finds one rebuilds it when it lacks a new
+note, no longer merges, or `main` needs upkeep it does not carry (its commit has no `Memory-Upkeep:
+applied` line); otherwise it leaves it alone. While it waits nothing is blocked: an orphan is only an
+inbox line now.
+
 ## Limits — say these plainly
 
 🔴 **Plainly TO A SESSION, never to the owner.** Every limit below is a session's own problem to fix
@@ -404,8 +495,8 @@ and never ask him to free space in `MEMORY.md`.
 - The first sort of 1,064 notes was done by eight Sonnet passes plus review; a note can sit in the
   wrong module. Moving it is one line in `assignments.json` and a rebuild.
 - Claude Code updates can change how path-scoped rules load. `proof.mjs` is how you find out.
-- 🔴 **THERE IS A THIRD LIMIT, AND IT IS THE SMALLEST OF ALL: THE INJECTED POINTER, 4,000 BYTES.**
-  `renderPointer()` sends a module's title, its counts and the first bold span of each rule — so the
+- 🔴 **THE INJECTED POINTER FITS ITSELF SINCE 2026-12-21, SO IT NO LONGER FAILS A PR** ("Self-managing
+  memory" above). What follows is the history of the limit it was until then. `renderPointer()` sends a module's title, its counts and the first bold span of each rule — so the
   pointer grows with the NUMBER of rules, not with the file. `tests/module-memory.test.ts` caps it,
   and the cap is **4,000 with the hard cliff at 4,500**, so a module goes over while there is still
   room for the rule in front of it. **Measured 2026-10-03:** `phoenix-crm` sat at **4,478 of 4,500**
@@ -414,8 +505,12 @@ and never ask him to free space in `MEMORY.md`.
   the same moment, which is why a session reading only file sizes called the module "full at 4,478 of
   4,500 characters": it had read the pointer's number and the file's label. **The remedy is always to
   SPLIT the module, never to trim a rule** — `phoenix-crm` → `phoenix-crm` + `phoenix-crm-approvals`
-  took the two pointers to 2,713 and 1,930, about forty rules of headroom each.
-- 🔴 **THREE MORE SIZE LIMITS APPLY, AND THE SMALL ONE BITES FIRST.** `MODULE_FILE_MAX_BYTES` (40,000 since
+  took the two pointers to 2,713 and 1,930, about forty rules of headroom each. Since 2026-12-21 no
+  split is needed for the pointer: it keeps the headlines that fit, golden rules first.
+- 🔴 **THE SIZE LIMITS SINCE 2026-12-21 ARE SOFT 40,000, SPLIT 80,000 AND MAX 100,000** ("Self-managing
+  memory" above): only a rules file over 100,000 bytes fails a PR, the fold splits at 80,000, and a long
+  module rule is reported by `--health`, never a failure — AGENTS.md's own hooks stay strict. Before that
+  day: `MODULE_FILE_MAX_BYTES` (40,000 from
   2026-12-19, 72,000 before — the owner's "Cap module files at 40k", so no rules file ever reaches
   Claude Code's warning about one memory file over about 40,000 characters; the 72,000 figures quoted
   above and in `modules.mjs` are the cap of their own day) caps the whole file, and `NOTES_FILE_MAX_BYTES` (also 40,000 since the same
@@ -439,8 +534,9 @@ and never ask him to free space in `MEMORY.md`.
   clause "what a session sees in the pointer"; the pointer was in fact the bullet's opening headline
   all along, and a peer session caught it by running `ruleHeadlines()` over `origin/main`. The
   imperative it supported was right, the mechanism cited for it was not.
-- 🔴 **THE TWO GATES PULL AGAINST EACH OTHER: SPLITTING A LONG BULLET GROWS THE POINTER, BECAUSE EACH
-  NEW BULLET CONTRIBUTES ITS OWN HEADLINE.** Measured on the headroom pass of 2026-10-12, which split
+- 🔴 **THE TWO GATES PULLED AGAINST EACH OTHER UNTIL 2026-12-21: SPLITTING A LONG BULLET GREW THE POINTER,
+  BECAUSE EACH NEW BULLET CONTRIBUTES ITS OWN HEADLINE.** (The pointer now fits itself, so this tension
+  is gone; the account is kept.) Measured on the headroom pass of 2026-10-12, which split
   the ten longest rule bullets in the repo at their own clause boundaries (owner, 2026-10-12: *"raise
   the long-hook headroom by splitting the ten longest rules hooks"*): the 1,200-byte gate went from
   **52 long of 538 hooks (9.67%, one bullet of slack under its 10% ceiling) to 42 of 559 (7.51%, with

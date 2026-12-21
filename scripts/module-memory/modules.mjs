@@ -24,10 +24,17 @@
 // shell commands. Keep them SPECIFIC: a generic word ("area", "target", "report") would load a
 // module into every session for nothing.
 
-/** @typedef {{ id: string, title: string, scope: string, globs: string[], keywords: string[], tables: string[] }} MemoryModule */
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 
-/** @type {MemoryModule[]} */
-export const MODULES = [
+/** @typedef {{ id: string, title: string, scope: string, globs: string[], keywords: string[], tables: string[], continues?: string }} MemoryModule */
+
+/**
+ * The hand-written modules. The memory fold adds CONTINUATION modules after them (see
+ * `CONTINUATIONS_FILE` below) — never edit this list to make room for a big module.
+ * @type {MemoryModule[]}
+ */
+const HAND_MODULES = [
   {
     id: "payroll",
     title: "Payroll, salaries and deductions",
@@ -3284,14 +3291,14 @@ export const MODULES = [
   {
     id: "sessions-memory",
     title: "Sessions — the memory system: module memory, the index and the cloud mirror",
-    scope: "The memory system itself: module memory's build, its caps and the 1,200-byte bullet limit, orphans a lagging checkout invents, the memory index floor, reachability, the cloud mirror and its refresh, and how to sweep the store for stale claims.",
+    scope: "The memory system itself: module memory's build, the strict check and the health list, its sizes (soft, split, max) and the 1,200-byte bullet limit, the upkeep that splits a module into continuations, the inbox of unfiled notes, the memory index floor, reachability, the cloud mirror and its refresh, and how to sweep the store for stale claims.",
     globs: [
       "scripts/module-memory/**",
       "scripts/cloud-mirror/**",
       "scripts/{sync-cloud-context,memory-index-budget,memory-index-reachability}*",
       "docs/{module-memory,memory-index-budget}*",
     ],
-    keywords: ["module memory", "memory index", "cloud mirror", "memory mirror", "reachability", "orphan notes", "stale citation"],
+    keywords: ["module memory", "memory index", "cloud mirror", "memory mirror", "reachability", "orphan notes", "stale citation", "memory upkeep", "memory health"],
     tables: [],
   },
   // 🔴 NOTES SPLIT 2026-12-19, third pass (owner: "Split sessions notes", the notes file at 26,488 bytes against a
@@ -3309,6 +3316,59 @@ export const MODULES = [
     tables: [],
   },
 ];
+
+/**
+ * CONTINUATION MODULES — written by the memory fold, never by hand (owner, 2026-12-21: "Auto-Split:
+ * split big files automatically in an independent process").
+ *
+ * When a module's rules or notes pass the SPLIT size below, the fold (scripts/module-memory/maintain.mjs)
+ * moves its LAST rules — word for word — or its overflow notes into `<id>-continued` (then
+ * `-continued-2`, …) and records the pair here as `{ "<child>": "<parent>" }`. A continuation copies
+ * its parent's globs, keywords and tables, so it loads on exactly the same files and words: nothing
+ * that used to arrive stops arriving, and no session has to choose where a rule "belongs". It takes no
+ * NEW note of its own (the fold's classifier skips it); only the fold moves notes into it.
+ */
+export const CONTINUATIONS_FILE = "scripts/module-memory/continuations.json";
+const CONTINUED = /-continued(?:-\d+)?$/;
+
+/** The parent a continuation id belongs to (the id itself when it is no continuation). */
+export const rootOf = (id) => id.replace(CONTINUED, "");
+
+function readContinuations() {
+  try {
+    const file = fileURLToPath(new URL("./continuations.json", import.meta.url));
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    return {};
+  }
+}
+
+/** The continuation modules, built from their parents. An entry naming no hand module is skipped (build.mjs --check names it). */
+export function continuationModules(hand, pairs) {
+  const byId = new Map(hand.map((m) => [m.id, m]));
+  return Object.keys(pairs).sort().flatMap((child) => {
+    const parent = byId.get(pairs[child]);
+    if (!parent || byId.has(child)) return [];
+    const n = /-continued-(\d+)$/.exec(child)?.[1];
+    return [{
+      id: child,
+      title: `${parent.title} (continued${n ? `, part ${n}` : ""})`,
+      scope: `More of \`${parent.id}\`: the rules and notes the memory fold moved here word for word when \`${parent.id}\` grew past its split size. Same files, same words — it always loads together with \`${parent.id}\`.`,
+      globs: parent.globs,
+      keywords: parent.keywords,
+      tables: parent.tables,
+      continues: parent.id,
+    }];
+  });
+}
+
+export const CONTINUATIONS = readContinuations();
+
+/** @type {MemoryModule[]} */
+export const MODULES = [...HAND_MODULES, ...continuationModules(HAND_MODULES, CONTINUATIONS)];
+
+/** The ids written by hand, for a check that a continuation never shadows one. */
+export const HAND_MODULE_IDS = HAND_MODULES.map((m) => m.id);
 
 /** Notes that are true everywhere stay in the always-loaded MEMORY.md index. */
 export const GLOBAL = "global";
@@ -3332,24 +3392,49 @@ export const MODULE_NOTES_DIR = ".claude/module-notes";
 export const notesFileOf = (id) => `${MODULE_NOTES_DIR}/${id}.md`;
 
 /**
- * Ceiling for one module file — CI refuses a bigger one; split the module instead.
- * 🔴 40,000 SINCE 2026-12-19 (owner: "Cap module files at 40k"; it was 72,000). Claude Code warns about
- * any one memory file over about 40,000 characters — 5% of the context window, floored at 40,000 — and
- * a rules file IS a memory file the moment its globs match. A byte is never fewer than a character,
- * so a file under 40,000 bytes can never reach that warning. The day it changed, `expenses` (62,613)
- * and `production-planning` (65,330) had just been split under it (#1328). Older comments in this file
- * that say "its 72,000-byte cap" are dated history, measured against the cap of their own day.
+ * THREE SIZES FOR EVERY MODULE FILE, AND ONLY THE LAST ONE EVER STOPS A PR (owner, 2026-12-21:
+ * "Soft Limit 40 KB … Extended Limit up to 100 KB, after confirming Claude's real limits … Auto-Split
+ * in an independent process"; account: docs/module-memory.md, "Self-managing memory").
+ *
+ *   SOFT  40,000  watched: `build.mjs --check` prints it, `--health` lists it. Never a failure.
+ *   SPLIT 80,000  the memory fold (three times a day) moves the newest rules or notes into a
+ *                 continuation module until the file is back under SPLIT_TARGET.
+ *   MAX  100,000  the one size the required check refuses: past it a file is closing on the limit
+ *                 below, and that is real damage, not upkeep.
+ *
+ * 🔴 WHY 100,000 IS SAFE — CLAUDE CODE'S REAL LIMIT, READ FROM ITS OWN DOCS ON 2026-12-21
+ * (code.claude.com/docs/en/memory, "Claude ignores the end of my subdirectory CLAUDE.md"): a path-scoped
+ * rules file over the per-file limit reaches Claude CUT — only its start. That limit is 40,000 characters
+ * with a 200K context window, and 150,000 on a 1M window for models after Opus/Sonnet 4.6. Every model
+ * this laptop runs — Opus 5.5, Sonnet 5.5, Haiku 5.5 — has the native 1M window
+ * (code.claude.com/docs/en/model-config, "Extended context"), and a byte is never fewer than a
+ * character, so a file under 100,000 bytes is a third under the real cut. Until 2026-12-21 the cap was
+ * 40,000 (19 Dec, "Cap module files at 40k"; 72,000 before), read from the 200K figure — which is why
+ * one night needed 19 split requests. 🔴 A session forced to a 200K window (CLAUDE_CODE_DISABLE_1M_CONTEXT=1,
+ * or an Opus/Sonnet 4.6 model without [1m]) would see only the first 40,000 characters of a bigger file:
+ * none runs that way today, and turning that on is the moment to lower SPLIT again.
+ * Older comments in this file that say "its 72,000-byte cap" or "the 40,000 cap" are dated history.
  */
-export const MODULE_FILE_MAX_BYTES = 40_000;
+export const MODULE_FILE_SOFT_BYTES = 40_000;
+export const MODULE_FILE_SPLIT_BYTES = 80_000;
+/** Where an auto-split leaves the file it split: room for a lot of rules before the next one. */
+export const MODULE_FILE_SPLIT_TARGET = 60_000;
+export const MODULE_FILE_MAX_BYTES = 100_000;
 
 /**
- * Ceiling for one module's notes file — split the module's notes instead (move them to a child module in
- * assignments.json). 🔴 40,000 SINCE 2026-12-19 (owner: "Cap module notes files at 40k too"; it was 72,000),
- * the same figure as MODULE_FILE_MAX_BYTES: a notes file opened with Read lands in context whole, so it is
- * held to the size of one memory file. The day it changed, `sessions` (61,761 bytes, 173 notes) moved three
- * groups of notes to `sessions-machine`, `sessions-dev-servers` and `sessions-claude-app`.
+ * The same three sizes for a module's notes file. A notes file is never auto-loaded — a session opens it
+ * with Read, which returns up to 25,000 tokens a call and pages anything longer, so 100,000 bytes (about
+ * 25,000 tokens of these notes) still reads in one call. Until 2026-12-21 the cap was 40,000 (19 Dec,
+ * "Cap module notes files at 40k too"). The fold moves overflow notes to a continuation, by
+ * assignments.json, exactly as it moves rules.
  */
-export const NOTES_FILE_MAX_BYTES = 40_000;
+export const NOTES_FILE_SOFT_BYTES = 40_000;
+export const NOTES_FILE_SPLIT_BYTES = 80_000;
+export const NOTES_FILE_SPLIT_TARGET = 60_000;
+export const NOTES_FILE_MAX_BYTES = 100_000;
+
+/** Claude Code's own per-file cut for a path-scoped rules file on a 1M-window model, in characters. Documentation only — never a gate. */
+export const CLAUDE_CODE_RULES_FILE_CUT_CHARS = 150_000;
 
 /**
  * Glob -> RegExp. Supports `**` (any depth, including none when followed by `/`), `*` (one

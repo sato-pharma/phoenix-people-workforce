@@ -37,6 +37,9 @@ type DispatchModule = {
   parseCommand: (command: string) => { script: string; args: string[] } | null;
   selectHooks: (table: unknown, event: string, tool: string) => Array<{ command: string; run: string }>;
   mergeHookResults: (results: Result[], event?: string) => Merged;
+  fitHookContext: (text: string, options?: { budget?: number; dir?: string }) => string;
+  HOOK_CONTEXT_BUDGET: number;
+  HOOK_CONTEXT_LIMIT_CHARS: number;
 };
 
 const r = (over: Partial<Result>): Result => ({ command: 'node "x/.claude/hooks/a.mjs"', code: 0, stdout: "", stderr: "", timedOut: false, ...over });
@@ -75,6 +78,32 @@ export function mergeTests(d: DispatchModule): void {
   // A systemMessage hook (session-lock) survives beside a deny.
   const m5 = JSON.parse(d.mergeHookResults([r({ stdout: JSON.stringify({ systemMessage: "lock held" }) }), r({ stdout: decide("deny", "no") })]).stdout);
   assert.equal(m5.systemMessage, "lock held");
+
+  // 🔴 THE MERGED CONTEXT FITS CLAUDE CODE'S 10,000-CHARACTER LIMIT (owner, 2026-12-21: "Auto-Summary").
+  // Past the limit Claude Code keeps a 2,000-character preview and does not ask the session to read
+  // the rest; the dispatcher joins every hook's context, so the limit is on the SUM — 12,236 characters
+  // on one Bash call that day, and 42 trap headlines never arrived. Over the budget the whole text goes
+  // to a file and the session gets every whole line that fits plus one line naming that file.
+  assert.ok(d.HOOK_CONTEXT_BUDGET < d.HOOK_CONTEXT_LIMIT_CHARS, "the budget must leave room under Claude Code's own limit");
+  const fitDir = mkdtempSync(join(tmpdir(), "phx-hook-fit-"));
+  try {
+    assert.equal(d.fitHookContext("memory\n\ntraps", { dir: fitDir }), "memory\n\ntraps", "a message under the budget is passed through untouched");
+    const lines = Array.from({ length: 400 }, (_, i) => `- trap headline number ${i} ${"x".repeat(30)}`);
+    const big = lines.join("\n");
+    const fitted = d.fitHookContext(big, { dir: fitDir });
+    assert.ok(fitted.length <= d.HOOK_CONTEXT_BUDGET, `the fitted message is ${fitted.length} characters, over the ${d.HOOK_CONTEXT_BUDGET} budget`);
+    const file = /more line\(s\) are in (.+?\.txt) —/.exec(fitted)?.[1];
+    assert.ok(file, "a fitted message must name the file that holds the rest");
+    assert.equal(readFileSync(file, "utf8"), big, "the file holds the WHOLE message, byte for byte");
+    const kept = fitted.split("\n\n[Hook message")[0].split("\n");
+    assert.ok(kept.every((l) => lines.includes(l)), "only whole lines are kept — never a line cut in half");
+    assert.equal(kept.length + Number(/: (\d+) more line\(s\)/.exec(fitted)?.[1]), lines.length, "the lines kept plus the count named must be every line");
+    assert.equal(d.fitHookContext(big, { dir: fitDir }), fitted, "the same message fits the same way every time");
+    const split = JSON.parse(d.mergeHookResults([r({ stdout: context(lines.slice(0, 200).join("\n")) }), r({ stdout: context(lines.slice(200).join("\n")) })]).stdout);
+    assert.ok(split.hookSpecificOutput.additionalContext.length <= d.HOOK_CONTEXT_BUDGET, "the merge fits the SUM of every hook's context, not each one alone");
+  } finally {
+    rmSync(fitDir, { recursive: true, force: true });
+  }
 }
 
 export function matcherTests(d: DispatchModule): void {
