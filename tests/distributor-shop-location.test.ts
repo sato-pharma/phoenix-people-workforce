@@ -593,7 +593,14 @@ async function theCnsLineIsOfferedEveryDistributor() {
  * Hamed's Anti Infective doctors: "make an exception and put it under its EPDA code").
  */
 async function theOwnersNamedShopsAreOfferedToEveryLine() {
-  assert.deepEqual(EVERY_LINES_NAMED_SHOPS.map((named) => `${named.book}:${named.code}`), ["epda:164070", "epda:1504635"], "🔴 his two shops, by their own codes");
+  assert.deepEqual(EVERY_LINES_NAMED_SHOPS.map((named) => `${named.book}:${named.code}`), ["epda:164070", "epda:1504635", "epda:1505752"], "🔴 his three shops, by their own codes");
+  // 🔴 عبدالنبي حجازي is on EPDA's Pharmacies list (EP-PHS), whose codes repeat across bricks: its sales are read by its
+  // code AND its brick, and never from EPDA's own channels, which may give the same code to another shop.
+  const pairText = (entries: string[]) => otherBookPairs(entries).map((pair) => `${pair.distributorCode}|${pair.codeKey}|${pair.brickId ?? ""}`);
+  assert.deepEqual(pairText(["epda:1505752"]), ["EP-PHS|1505752|B11-11"], "🔴 the EP-PHS shop is read by its code and its brick alone");
+  assert.deepEqual(pairText(["epda:0001505752"]), ["EP-PHS|1505752|B11-11"], "the code's leading zeros change nothing");
+  assert.deepEqual(pairText(["epda:164070"]), ["EP|164070|", "EP-BK|164070|"], "a named shop of EPDA's own channels is read from both");
+  assert.deepEqual(pairText(["ramco:1505752"]), ["RM|1505752|", "RM-T|1505752|"], "the same code in another book is that book's shop");
   assert.deepEqual(
     [
       isOfferedToEveryLine({ book: "epda", code: "164070" }),
