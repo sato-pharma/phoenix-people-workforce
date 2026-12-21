@@ -92,13 +92,14 @@ export function resolveAiProviderMode(env: OpenAiEnv = process.env): AiProviderM
  * Whether ANY AI provider is configured — the gate every feature asks before it offers AI. This is the
  * answer to "is AI available", which `hasOpenAiApiKey` stopped being the day Anthropic became a second
  * provider (2026-10-18): a feature gated on the OpenAI key alone would have switched itself off with
- * a perfectly good Anthropic key sitting beside it.
+ * a perfectly good Anthropic key sitting beside it. A feature with an Anthropic key of its own (Satoslim's
+ * WhatsApp reader, `component` "satoslim_whatsapp") counts that key too; no other feature does.
  */
-export function hasAiApiKey(env: OpenAiEnv = process.env) {
+export function hasAiApiKey(env: OpenAiEnv = process.env, component?: string) {
   const mode = resolveAiProviderMode(env);
   if (mode === "openai") return hasOpenAiApiKey(env);
-  if (mode === "anthropic") return hasAnthropicApiKey(env);
-  return hasOpenAiApiKey(env) || hasAnthropicApiKey(env);
+  if (mode === "anthropic") return hasAnthropicApiKey(env, component);
+  return hasOpenAiApiKey(env) || hasAnthropicApiKey(env, component);
 }
 
 // OpenAI answering "out of credit" or "bad key" does not heal on its own, so once it has said so the
@@ -147,12 +148,13 @@ export function planAiProviders(
   env: OpenAiEnv = process.env,
   nowMs = Date.now(),
   unavailableUntilMs = openAiUnavailableUntilMs,
+  component?: string,
 ): AiProviderName[] {
   const mode = resolveAiProviderMode(env);
   if (mode === "openai") return ["openai"];
   if (mode === "anthropic") return ["anthropic"];
   const openAi = hasOpenAiApiKey(env);
-  const anthropic = hasAnthropicApiKey(env);
+  const anthropic = hasAnthropicApiKey(env, component);
   if (!anthropic) return ["openai"];
   if (!openAi) return ["anthropic"];
   return nowMs < unavailableUntilMs ? ["anthropic", "openai"] : ["openai", "anthropic"];
@@ -432,7 +434,7 @@ export type CreateResponseTextParams = {
  */
 export async function createOpenAiResponseText(params: CreateResponseTextParams) {
   const requestedModel = params.model?.trim() || resolveOpenAiEmailModel();
-  const plan = preferAiProvider(planAiProviders(), params.preferProvider);
+  const plan = preferAiProvider(planAiProviders(process.env, Date.now(), undefined, params.component), params.preferProvider);
   const budgetMs = params.timeoutMs ?? OPENAI_EMAIL_TIMEOUT_MS;
   const startedAt = Date.now();
   let lastFailure: PhoenixOpenAiError | null = null;
@@ -506,10 +508,12 @@ async function runAnthropicResponse(
   const startedAt = Date.now();
 
   try {
-    if (!hasAnthropicApiKey()) {
+    if (!hasAnthropicApiKey(process.env, component)) {
       throw new PhoenixOpenAiError("not_configured", "ANTHROPIC_API_KEY is not configured.");
     }
     const reply = await callAnthropicMessages({
+      // A feature with a key of its own (Satoslim's WhatsApp reader) is asked on it first; no other feature sees it.
+      component,
       format: params.text.format,
       input: params.input,
       instructions: params.instructions,

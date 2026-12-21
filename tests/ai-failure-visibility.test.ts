@@ -314,6 +314,16 @@ export async function runAiFailureVisibilityTests() {
   assert.equal(isKeyRejectedRecord(record({ errorCode: AI_QUOTA_EXHAUSTED_CODE })), false, "out of credit keeps its own alarm");
   assert.equal(aiKeyAlertTitle("openai"), "OpenAI refuses its API key");
   assert.equal(aiProviderKeyVariable("anthropic_backup"), "ANTHROPIC_API_KEY_2");
+  // Satoslim's own key (21 Dec 2026): its alarms name its variable and say no other feature is touched.
+  assert.equal(aiProviderKeyVariable("anthropic_satoslim"), "ANTHROPIC_API_KEY_SATOSLIM");
+  const satoslimDry = buildAiQuotaExhaustedMessage(record({ component: "satoslim_whatsapp", provider: "anthropic_satoslim" }));
+  assert.match(satoslimDry, /Satoslim Anthropic account/, "the empty-account alarm names Satoslim's account");
+  assert.match(satoslimDry, /no other feature is affected/, "and says nothing else stops");
+  assert.match(
+    buildAiKeyRejectedMessage(record({ component: "satoslim_whatsapp", errorCode: "401", provider: "anthropic_satoslim" })),
+    /ANTHROPIC_API_KEY_SATOSLIM/,
+    "the refused-key alarm names Satoslim's variable",
+  );
   const keyAlert = buildAiKeyRejectedMessage(record({ component: "openai_client", errorCode: "auth_failed" }));
   assert.match(keyAlert, /^🔑 OpenAI refuses the API key/, "the refused-key alarm names the account");
   assert.match(keyAlert, /put it in OPENAI_API_KEY on Railway/, "and the exact variable to replace");
