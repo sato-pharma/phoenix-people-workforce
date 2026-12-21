@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 81233732-f748-48fd-8cdf-2da2eb485686
-  modified: 2026-12-21T01:56:54.908Z
+  modified: 2026-12-21T02:00:23.368Z
 ---
 
 21 Dec 2026, 02:25 Cairo: every Anthropic call refused "Your credit balance is too low" — Anthropic's exact text for an
@@ -35,7 +35,11 @@ API credit (Ultra) 24 Oct, (Max) 4 Nov, (Ultra) 18 Nov — each expired at cycle
 renewal was DECLINED on card 6287 → subscription paused, cancelled after 15 days (~2 Jan)** → no December credit →
 Phoenix at $0. Fix = pay that invoice (his act; money never in chat). Production's key is "phoenix-production"
 ($66.39 used, no expiry); "phoenix-hub-master" (workspace phoenix-hub, expires 27 Dec) is unused — ignore.
-claude.ai Settings is blocked to Claude in Chrome by design; platform.claude.com and Gmail (u/2 = oagaweesh) are not. Langfuse v2 metrics: `GET cloud.langfuse.com/api/public/v2/metrics?query=…` with
+claude.ai Settings is blocked to Claude in Chrome by design; platform.claude.com and Gmail (u/2 = oagaweesh) are not.
+**The Outlook side (read same night, Outlook account 0 = o-gaweesh@outlook.com):** 18 Dec 03:35 + 03:53 Cairo,
+SAME card 6287 — Pro $20.00 then Ultra upgrade $180.02 (period 17 Dec–17 Jan, no VAT line). 13½ h later (17:10) the
+Gmail $228 renewal was declined on that card — the Ultra he bought went to the login that does NOT feed Phoenix.
+Phoenix's real API use is ~$30/month (Langfuse $7.34/week) — it never needed an Ultra plan to run. Langfuse v2 metrics: `GET cloud.langfuse.com/api/public/v2/metrics?query=…` with
 `Authorization: Bearer $LANGFUSE_SECRET_KEY` + `langfuse-project-id: $LANGFUSE_PROJECT_ID` (v1 daily is 410).
 
 **Why:** the alarm reads as two accounts; it is one org, and the Ultra credit lands nowhere Phoenix can use.
