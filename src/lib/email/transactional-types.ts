@@ -73,15 +73,28 @@ export function isCredentialEmailKind(value: unknown): value is CredentialEmailK
  * time — 94 times in the 30 days to 21 Dec (resignations, deduction comments, interview reminders,
  * business cards, the leave and excuse reminders). The caller works it out; this only obeys it.
  */
-export function shouldMirrorEmailToAdminTelegram(input: {
+export function shouldMirrorEmailToAdminTelegram(input: AdminMirrorDecisionInput): boolean {
+  return adminMirrorWithheldBecause(input) === null;
+}
+
+type AdminMirrorDecisionInput = {
   adminAlreadyOnTelegram?: boolean;
   credentialEmail?: CredentialEmailKind | string | null;
   testingRedirectActive: boolean;
-}): boolean {
-  if (input.testingRedirectActive) return false;
-  if (isCredentialEmailKind(input.credentialEmail)) return false;
-  if (input.adminAlreadyOnTelegram === true) return false;
-  return true;
+};
+
+/**
+ * Why the twin is withheld, or null when it goes. The one decision behind shouldMirrorEmailToAdminTelegram,
+ * so the reason recorded in admin_telegram_mirror_copies (owner, 21 Dec 2026, "Log Telegram copies") can
+ * never disagree with it. A testing redirect is not production mail and is never recorded.
+ */
+export function adminMirrorWithheldBecause(
+  input: AdminMirrorDecisionInput,
+): "testing_redirect" | "credential" | "admin_already_on_telegram" | null {
+  if (input.testingRedirectActive) return "testing_redirect";
+  if (isCredentialEmailKind(input.credentialEmail)) return "credential";
+  if (input.adminAlreadyOnTelegram === true) return "admin_already_on_telegram";
+  return null;
 }
 
 /**

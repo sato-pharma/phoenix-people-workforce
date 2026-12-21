@@ -2,20 +2,28 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import {
+  ADMIN_MIRROR_COPIES_TABLE,
   ADMIN_STANDING_EMAIL,
   MIRROR_FOLD_WINDOW_MS,
   MIRROR_RETRY_DELAYS_MS,
+  adminMirrorCopyRow,
+  adminMirrorSkipRow,
   buildAdminMirrorMessage,
+  clearAdminTelegramChatCache,
   connectionDropReason,
   createMirrorFoldState,
   deliverAdminMirrorCopy,
   emailReachesStandingAdmin,
   isTelegramConnectionDrop,
+  mirrorEmailToAdminTelegram,
   mirrorFoldKey,
+  recordAdminMirrorSkip,
   sendMirrorCopy,
 } from "@/lib/email/admin-telegram-mirror.ts";
-import { shouldMirrorEmailToAdminTelegram } from "@/lib/email/transactional-types.ts";
+import { adminMirrorWithheldBecause, shouldMirrorEmailToAdminTelegram } from "@/lib/email/transactional-types.ts";
 import { adminTelegramCoversNoticeEmail } from "@/lib/notifications/admin-telegram-covered.ts";
+
+import { withPostgrestStandIn, writesTo, writtenRow, type Row } from "./support/postgrest-stand-in.ts";
 
 /**
  * Every automated email must fire a Telegram "twin" to the standing admin — since 2026-11-06 his
@@ -96,6 +104,7 @@ export async function runAdminTelegramMirrorTests() {
   await runMirrorRetryTests();
   runAdminTelegramCoveredTests();
   await runMirrorFoldTests();
+  await runMirrorCopyLogTests();
 }
 
 /** undici's own shape for a dropped connection: a TypeError "fetch failed" with the reason in `cause`. */
@@ -178,7 +187,7 @@ async function runMirrorRetryTests() {
     /await sendMirrorCopy\(\{ chatId, message, title \}, \{ send: deps\.send, sleep: deps\.sleep \}\)/,
     "every chat's copy goes through sendMirrorCopy, not a single bare send",
   );
-  assert.match(mirrorSource, /await deliverAdminMirrorCopy\(chatId, email\)/, "every chat's copy goes through the fold first");
+  assert.match(mirrorSource, /await deliverAdminMirrorCopy\(chatId, email, deps\)/, "every chat's copy goes through the fold first");
   assert.match(mirrorSource, /cause: connectionDropReason\(outcome\.error\)/, "the failure row carries undici's reason");
 }
 
@@ -315,9 +324,9 @@ async function runMirrorFoldTests() {
   const second = await deliverAdminMirrorCopy("100", targets(["rep2@satopharma.com", "dm1@satopharma.com"]), fold.deps);
   fold.advance(60_000);
   const third = await deliverAdminMirrorCopy("100", targets(["rep3@satopharma.com"]), fold.deps);
-  assert.deepEqual(first, { attempts: 1, kind: "sent" }, "the first copy is sent");
-  assert.deepEqual(second, { kind: "folded", sends: 2 }, "the second is folded into it");
-  assert.deepEqual(third, { kind: "folded", sends: 3 }, "and the third");
+  assert.deepEqual(first, { attempts: 1, kind: "sent", messageId: "501" }, "the first copy is sent");
+  assert.deepEqual(second, { kind: "folded", messageId: "501", sends: 2 }, "the second is folded into it");
+  assert.deepEqual(third, { kind: "folded", messageId: "501", sends: 3 }, "and the third");
   assert.equal(fold.sent.length, 1, "three identical emails reach his chat as ONE message");
   assert.equal(fold.edits.length, 2, "each repeat edits that message");
   assert.equal(fold.edits[1].messageId, "501", "the message edited is the one first sent");
@@ -359,7 +368,7 @@ async function runMirrorFoldTests() {
   await deliverAdminMirrorCopy("100", targets(["rep1@satopharma.com"]), later.deps);
   later.advance(MIRROR_FOLD_WINDOW_MS);
   const fresh = await deliverAdminMirrorCopy("100", targets(["rep2@satopharma.com"]), later.deps);
-  assert.deepEqual(fresh, { attempts: 1, kind: "sent" }, "ten minutes after the first copy, a repeat is a new message he will see");
+  assert.deepEqual(fresh, { attempts: 1, kind: "sent", messageId: "802" }, "ten minutes after the first copy, a repeat is a new message he will see");
   assert.equal(later.sent.length, 2);
   assert.equal(later.deps.state.copies.size, 1, "the old copy is forgotten, so memory never grows");
 
@@ -368,7 +377,7 @@ async function runMirrorFoldTests() {
   const lostFirst = await deliverAdminMirrorCopy("100", targets(["rep1@satopharma.com"]), lost.deps);
   const lostSecond = await deliverAdminMirrorCopy("100", targets(["rep2@satopharma.com"]), lost.deps);
   assert.equal(lostFirst.kind, "failed", "the failed first copy is reported for the log");
-  assert.deepEqual(lostSecond, { attempts: 1, kind: "sent" }, "the next one is sent fresh, never edited into nothing");
+  assert.deepEqual(lostSecond, { attempts: 1, kind: "sent", messageId: "901" }, "the next one is sent fresh, never edited into nothing");
   const noId = harness([""]);
   await deliverAdminMirrorCopy("100", targets(["rep1@satopharma.com"]), noId.deps);
   await deliverAdminMirrorCopy("100", targets(["rep2@satopharma.com"]), noId.deps);
@@ -401,4 +410,158 @@ async function runMirrorFoldTests() {
     "the send path hands the Bcc to the copy",
   );
   assert.equal(mirrorFoldKey("100", targets(["a@x.com"])), mirrorFoldKey("100", targets(["b@x.com"])), "the recipients are not part of the key");
+}
+
+/**
+ * EVERY EMAIL THE MIRROR HANDLES LEAVES ONE ROW (owner, 21 Dec 2026, "Log Telegram copies"). Asked what
+ * reached his Telegram from that day's targets upload, the answer could only be inferred from the email log.
+ */
+async function runMirrorCopyLogTests() {
+  const REVIEW = "0f6b1c2e-3a4d-4e5f-8a9b-0c1d2e3f4a5b";
+  const targets = (team: string[]) => ({
+    bcc: team,
+    reviewId: REVIEW,
+    subject: "CNS — your target for Dec 2026 is now on Phoenix",
+    text: "Dear CNS Colleagues, your target for Dec 2026 is now on Phoenix.",
+    to: ["care.phx@satopharma.com"],
+  });
+  const ROW_KEYS = [
+    "attempts",
+    "body_digest",
+    "error",
+    "outcome",
+    "recipient_count",
+    "send_review_id",
+    "sends",
+    "skip_reason",
+    "subject",
+    "telegram_chat_id",
+    "telegram_message_id",
+  ];
+
+  // --- The decision and its reason are one function, so the reason can never disagree --------------
+  assert.equal(adminMirrorWithheldBecause({ testingRedirectActive: true, credentialEmail: "password_reset_code" }), "testing_redirect");
+  assert.equal(adminMirrorWithheldBecause({ credentialEmail: "password_reset_code", testingRedirectActive: false }), "credential");
+  assert.equal(adminMirrorWithheldBecause({ adminAlreadyOnTelegram: true, testingRedirectActive: false }), "admin_already_on_telegram");
+  assert.equal(adminMirrorWithheldBecause({ credentialEmail: "payslip", testingRedirectActive: false }), null, "an unknown stamp withholds nothing");
+
+  // --- The rows themselves: what happened, never the email's text -------------------------------------
+  const sentRow = adminMirrorCopyRow(targets(["a@x.com", "A@X.com", "b@x.com"]), "100", { attempts: 2, kind: "sent", messageId: "501" });
+  assert.deepEqual(Object.keys(sentRow).sort(), ROW_KEYS, "a row holds exactly these columns, and none of them is the email's text");
+  assert.equal(sentRow.outcome, "sent");
+  assert.equal(sentRow.telegram_message_id, "501", "a sent copy names the message it became");
+  assert.equal(sentRow.attempts, 2);
+  assert.equal(sentRow.recipient_count, 3, "care.phx and two team members — the same address in two cases counted once");
+  assert.equal(sentRow.send_review_id, REVIEW, "the email's own review row is named, for its recipients and text");
+  assert.match(sentRow.body_digest ?? "", /^[0-9a-f]{64}$/, "a mirrored email carries the fold key's digest");
+  assert.doesNotMatch(JSON.stringify(sentRow), /Dear CNS Colleagues/, "the body is never written");
+  const foldRow = adminMirrorCopyRow(targets(["c@x.com"]), "100", { kind: "folded", messageId: "501", sends: 4 });
+  assert.equal(foldRow.telegram_message_id, "501", "a folded copy names the message that was edited");
+  assert.equal(foldRow.sends, 4, "and how many emails that message now stands for");
+  assert.equal(foldRow.body_digest, sentRow.body_digest, "repeats of one email share a digest, so they group");
+  const lostRow = adminMirrorCopyRow(targets([]), "100", { attempts: 3, error: new Error("fetch failed for https://api.telegram.org/bot123456:AAH-secret_x/sendMessage"), kind: "failed" });
+  assert.equal(lostRow.outcome, "failed");
+  assert.equal(lostRow.attempts, 3);
+  assert.doesNotMatch(lostRow.error ?? "", /AAH-secret_x/, "a bot token in an error never reaches the table");
+  assert.equal(adminMirrorCopyRow(targets([]), "100", { error: "message to edit not found", kind: "fold_failed" }).error, "message to edit not found");
+  assert.equal(adminMirrorCopyRow({ ...targets([]), reviewId: "not-a-uuid" }, "100", { attempts: 1, kind: "sent", messageId: null }).send_review_id, null, "an id the uuid column would refuse is left out, so the row is never lost");
+  const credentialSkip = adminMirrorSkipRow({ reviewId: REVIEW, subject: "Your Phoenix password reset code", text: "Your code is 482913", to: ["rep@satopharma.com"] }, "credential");
+  assert.equal(credentialSkip.outcome, "skipped");
+  assert.equal(credentialSkip.skip_reason, "credential");
+  assert.equal(credentialSkip.body_digest, null, "a credential email leaves no digest: six digits in a known template are guessable from one");
+  assert.doesNotMatch(JSON.stringify(credentialSkip), /482913/, "and never the code itself");
+
+  // --- Against the database: a repeat is two rows, the send and the fold, naming one message -----------
+  const admin = { employees: [{ hr_id: "B-10", work_email: ADMIN_STANDING_EMAIL }], telegram_connections: [{ hr_id: "B-10", status: "connected", telegram_chat_id: "100" }] };
+  const sentCopies: string[] = [];
+  const deps = {
+    edit: async () => ({ ok: true }) as const,
+    now: () => 1_000_000,
+    send: async (copy: { chatId: string }) => {
+      sentCopies.push(copy.chatId);
+      return { providerMessageId: "501", skipped: false };
+    },
+    sleep: async () => undefined,
+    state: createMirrorFoldState(),
+  };
+  const resets = { resets: [clearAdminTelegramChatCache] };
+  const logged = await withPostgrestStandIn(
+    { tables: { ...admin, [ADMIN_MIRROR_COPIES_TABLE]: [] } },
+    async () => {
+      await mirrorEmailToAdminTelegram(targets(["rep1@satopharma.com"]), deps);
+      await mirrorEmailToAdminTelegram(targets(["rep2@satopharma.com"]), deps);
+    },
+    resets,
+  );
+  const rows = writesTo(logged, ADMIN_MIRROR_COPIES_TABLE).map(writtenRow);
+  assert.equal(sentCopies.length, 1, "the two emails reached his chat as one message");
+  assert.deepEqual(
+    rows.map((row) => [row.outcome, row.telegram_message_id, row.sends, row.telegram_chat_id]),
+    [
+      ["sent", "501", 1, "100"],
+      ["folded", "501", 2, "100"],
+    ],
+    "each email leaves its row: the first sent, the second folded into that same message",
+  );
+  assert.ok(
+    rows.every((row: Row) => row.send_review_id === REVIEW && row.subject === "CNS — your target for Dec 2026 is now on Phoenix"),
+    "every row names its email",
+  );
+
+  // --- No Telegram connected for him: the email still leaves a row ------------------------------------
+  const unconnected = await withPostgrestStandIn(
+    { tables: { employees: admin.employees, telegram_connections: [], [ADMIN_MIRROR_COPIES_TABLE]: [] } },
+    async () => {
+      await mirrorEmailToAdminTelegram(targets(["rep1@satopharma.com"]), { ...deps, state: createMirrorFoldState() });
+    },
+    resets,
+  );
+  assert.deepEqual(
+    writesTo(unconnected, ADMIN_MIRROR_COPIES_TABLE).map((entry) => [writtenRow(entry).outcome, writtenRow(entry).skip_reason]),
+    [["skipped", "no_connected_chat"]],
+    "an email that found no chat to go to is recorded as such",
+  );
+
+  // --- A chat lookup that fails is recorded as a failed copy --------------------------------------------
+  const unreadable = await withPostgrestStandIn(
+    { failReads: { employees: { body: { message: "statement timeout" }, status: 500 } }, tables: { ...admin, [ADMIN_MIRROR_COPIES_TABLE]: [] } },
+    async () => {
+      await mirrorEmailToAdminTelegram(targets(["rep1@satopharma.com"]), { ...deps, state: createMirrorFoldState() });
+    },
+    resets,
+  );
+  const unreadableRows = writesTo(unreadable, ADMIN_MIRROR_COPIES_TABLE).map(writtenRow);
+  assert.equal(unreadableRows.length, 1);
+  assert.equal(unreadableRows[0].outcome, "failed", "no copy went, and the row says so");
+  assert.equal(unreadableRows[0].telegram_chat_id, null, "with no chat to name");
+
+  // --- A failed write never costs the copy, and never throws ---------------------------------------------
+  const beforeRefusal = sentCopies.length;
+  await withPostgrestStandIn(
+    { failWrites: { [ADMIN_MIRROR_COPIES_TABLE]: { body: { message: "relation does not exist" }, status: 404 } }, tables: { ...admin, [ADMIN_MIRROR_COPIES_TABLE]: [] } },
+    async () => {
+      await mirrorEmailToAdminTelegram(targets(["rep1@satopharma.com"]), { ...deps, state: createMirrorFoldState() });
+    },
+    resets,
+  );
+  assert.equal(sentCopies.length, beforeRefusal + 1, "the copy still went although its row could not be written");
+
+  // --- A withheld email leaves its reason, without its text ------------------------------------------------
+  const withheld = await withPostgrestStandIn({ tables: { [ADMIN_MIRROR_COPIES_TABLE]: [] } }, async () => {
+    await recordAdminMirrorSkip({ reviewId: REVIEW, subject: "Your Phoenix password reset code", to: ["rep@satopharma.com"] }, "credential");
+  });
+  const withheldRows = writesTo(withheld, ADMIN_MIRROR_COPIES_TABLE).map(writtenRow);
+  assert.deepEqual(
+    withheldRows.map((row) => [row.outcome, row.skip_reason, row.body_digest, row.send_review_id]),
+    [["skipped", "credential", null, REVIEW]],
+  );
+
+  // --- Wiring: the send path records what it withholds, with the reason the decision gave -------------------
+  const send = readFileSync("src/lib/email/send-phoenix-email.ts", "utf8");
+  assert.match(
+    send,
+    /\} else \{\s*const withheld = adminMirrorWithheldBecause\(\{ adminAlreadyOnTelegram, credentialEmail: input\.credentialEmail, testingRedirectActive: Boolean\(testingRecipients\) \}\);\s*if \(withheld === "credential" \|\| withheld === "admin_already_on_telegram"\) \{\s*void recordAdminMirrorSkip\(\{ bcc: prepared\.bcc, cc: prepared\.cc, reviewId, subject: prepared\.subject, to: prepared\.to \}, withheld\);/,
+    "a withheld email is recorded with its reason, its subject and recipients only — never its text",
+  );
+  assert.match(send, /void mirrorEmailToAdminTelegram\(\{[^}]*reviewId,/, "a mirrored email carries its review row's id");
 }
