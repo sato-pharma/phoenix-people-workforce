@@ -258,7 +258,7 @@ export async function runSatoslimSmartBotTests() {
 
   // ── The handler asks only where the rules failed, only for typed words, only with the switch on ──
   const handler = readFileSync(new URL("../src/lib/satoslim-orders/whatsapp/inbound.ts", import.meta.url), "utf8");
-  assert.ok(handler.includes("settings.smartReplies && SATOSLIM_SMART_OUTCOMES.includes(byRules.outcome) && message.text && !message.replyId && smartReadsLeft(before) && hasAiApiKey()"), "the one gate on the AI call");
+  assert.ok(handler.includes("settings.smartReplies && SATOSLIM_SMART_OUTCOMES.includes(byRules.outcome) && message.text && !message.replyId && smartReadsLeft(before) && hasAiApiKey(process.env, \"satoslim_whatsapp\")"), "the one gate on the AI call, which counts Satoslim's own key");
   assert.ok(handler.includes('approved: { delivery: replyIn(ctx, "team_contact"), medical: replyIn(ctx, "faq_doctor"), offers: replyIn(ctx, "faq_offers") }'), "the model is shown the specialist, the doctor's page and the offers");
   assert.ok(handler.includes('if (heard === undefined && wasHandled(before, inbound.wamid)) return "duplicate";'), "a redelivered message is answered once");
   const turnSave = handler.indexOf("const landed = await saveSatoslimTurn(conversation.id, version, {");

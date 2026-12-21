@@ -50,6 +50,14 @@ export const KEY_SHAPES = [
     describe: 'must look like sk-ant-… — letters, digits, "_" and "-" only, with no spaces, dots or line breaks',
   },
   {
+    // Satoslim's own Anthropic key (2026-12-21, when both shared keys turned out to be one empty
+    // organization): only the Satoslim WhatsApp order bot sends it, ahead of the shared accounts. Same
+    // shape, same reason: pasted by hand.
+    name: "ANTHROPIC_API_KEY_SATOSLIM",
+    pattern: /^sk-ant-[A-Za-z0-9_-]{20,}$/,
+    describe: 'must look like sk-ant-… — letters, digits, "_" and "-" only, with no spaces, dots or line breaks',
+  },
+  {
     // Groq, for the CRM spoken visit comment on a browser with no speech engine of its own (Firefox).
     // Registered on 2026-09-25 with the feature and BEFORE any key was pasted, for one reason:
     // OPENAI_API_KEY's masked paste was found only after every AI feature had been silently dead for

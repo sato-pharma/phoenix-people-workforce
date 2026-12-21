@@ -362,7 +362,8 @@ export type SatoslimSmartDeps = { ask?: typeof createOpenAiResponseText; hasKey?
 
 /** Reads one message. Null whenever a reading cannot be made or trusted; it never throws. */
 export async function readSatoslimMessage(input: SatoslimSmartInput, deps: SatoslimSmartDeps = {}): Promise<SatoslimSmartReading | null> {
-  if (!input.message.trim() || !(deps.hasKey ?? hasAiApiKey)()) return null;
+  // Satoslim's own Anthropic key counts here (ANTHROPIC_API_KEY_SATOSLIM): the bot may read with it alone.
+  if (!input.message.trim() || !(deps.hasKey ?? (() => hasAiApiKey(process.env, "satoslim_whatsapp")))()) return null;
   try {
     const response = await (deps.ask ?? createOpenAiResponseText)(satoslimSmartRequest(input));
     return parseSatoslimSmartReading(tryParseAiJson(response.outputText));

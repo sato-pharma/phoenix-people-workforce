@@ -689,10 +689,14 @@ async function callTests() {
 function wiringTests() {
   const client = readFileSync("src/lib/ai/openai-client.ts", "utf8");
   const entry = client.slice(client.indexOf("export async function createOpenAiResponseText"));
-  assert.match(entry, /planAiProviders\(\)/, "the shared entry point asks the plan which provider answers");
   assert.match(
     entry,
-    /preferAiProvider\(planAiProviders\(\), params\.preferProvider\)/,
+    /planAiProviders\(process\.env, Date\.now\(\), undefined, params\.component\)/,
+    "the shared entry point asks the plan which provider answers, for the calling feature (Satoslim's own key counts only for it)",
+  );
+  assert.match(
+    entry,
+    /preferAiProvider\(planAiProviders\(process\.env, Date\.now\(\), undefined, params\.component\), params\.preferProvider\)/,
     "and puts the caller's preferred provider first, inside that plan",
   );
   assert.match(
@@ -849,13 +853,15 @@ function wiringTests() {
 const FIRST_KEY = "sk-ant-test-first-account-key-0001";
 const BACKUP_KEY = "sk-ant-test-backup-account-key-0002";
 const BOTH_ACCOUNTS = { ANTHROPIC_API_KEY: FIRST_KEY, ANTHROPIC_API_KEY_2: BACKUP_KEY };
+const SATOSLIM_KEY = "sk-ant-test-satoslim-account-key-0003";
+const WITH_SATOSLIM = { ...BOTH_ACCOUNTS, ANTHROPIC_API_KEY_SATOSLIM: SATOSLIM_KEY };
 const CREDIT_REFUSAL = { error: { message: "Your credit balance is too low to access the Anthropic API.", type: "invalid_request_error" }, type: "error" };
 
 function accountFetch(answers: Record<string, () => Response>) {
   const asked: string[] = [];
   const fetchImpl = (async (_url: unknown, init?: RequestInit) => {
     const key = (init?.headers as Record<string, string>)["x-api-key"];
-    asked.push(key === FIRST_KEY ? "first" : key === BACKUP_KEY ? "backup" : "other");
+    asked.push(key === FIRST_KEY ? "first" : key === BACKUP_KEY ? "backup" : key === SATOSLIM_KEY ? "satoslim" : "other");
     const answer = answers[key];
     if (!answer) throw new Error("a key the test did not configure was sent");
     return answer();
@@ -964,6 +970,61 @@ async function secondAccountTests() {
   net = accountFetch({ [FIRST_KEY]: () => jsonResponse(CREDIT_REFUSAL, 400) });
   await assert.rejects(callAnthropicMessages(accountCall(net.fetchImpl), { ANTHROPIC_API_KEY: FIRST_KEY }));
   assert.deepEqual(names(BOTH_ACCOUNTS), ["anthropic", "anthropic_backup"], "a lone account that refused is not sent to the back");
+  resetAnthropicAccountMemory();
+
+  // 🔴 SATOSLIM'S OWN KEY (owner, 21 Dec 2026: "I will give you a key to use only in Satoslim replies"). Only the
+  // Satoslim WhatsApp reader may spend it; every other feature is billed to the shared accounts and never sees it.
+  const satoslimNames = (env: Record<string, string | undefined>, component?: string) =>
+    planAnthropicAccounts(env, 0, component).map((entry) => entry.account);
+  assert.deepEqual(
+    satoslimNames(WITH_SATOSLIM, "satoslim_whatsapp"),
+    ["anthropic_satoslim", "anthropic", "anthropic_backup"],
+    "the Satoslim reader asks its own key first, then the shared accounts in their order",
+  );
+  for (const component of [undefined, "openai_client", "support_bot", "phoenix_crm_signboard", "sales_weekly_ai_verify"]) {
+    assert.deepEqual(
+      satoslimNames(WITH_SATOSLIM, component),
+      ["anthropic", "anthropic_backup"],
+      `${component ?? "no component"} never sees Satoslim's key`,
+    );
+  }
+  const satoslimOnly = { ANTHROPIC_API_KEY_SATOSLIM: SATOSLIM_KEY };
+  assert.equal(hasAnthropicApiKey(satoslimOnly), false, "Satoslim's key alone switches on no other feature");
+  assert.equal(hasAnthropicApiKey(satoslimOnly, "satoslim_whatsapp"), true, "but it is enough for the Satoslim reader");
+  assert.equal(hasAiApiKey(satoslimOnly), false);
+  assert.equal(hasAiApiKey(satoslimOnly, "satoslim_whatsapp"), true, "so the bot's gate counts it");
+  const satoslimAndOpenAi = { ...satoslimOnly, OPENAI_API_KEY: "sk-test-openai-key-0000000000" };
+  assert.deepEqual(planAiProviders(satoslimAndOpenAi, 0, 0, "satoslim_whatsapp"), ["openai", "anthropic"]);
+  assert.deepEqual(planAiProviders(satoslimAndOpenAi, 0, 0), ["openai"], "no other feature gains an Anthropic leg from it");
+  assert.deepEqual(
+    satoslimNames({ ...BOTH_ACCOUNTS, ANTHROPIC_API_KEY_SATOSLIM: ` ${FIRST_KEY} ` }, "satoslim_whatsapp"),
+    ["anthropic_satoslim", "anthropic_backup"],
+    "the shared first key pasted as Satoslim's is one account, asked once",
+  );
+
+  // The Satoslim key answers: nothing is billed to the shared accounts.
+  resetAnthropicAccountMemory();
+  net = accountFetch({ [BACKUP_KEY]: claudeAnswers, [FIRST_KEY]: claudeAnswers, [SATOSLIM_KEY]: claudeAnswers });
+  let reply = await callAnthropicMessages(accountCall(net.fetchImpl, { component: "satoslim_whatsapp" }), WITH_SATOSLIM);
+  assert.equal(reply.account, "anthropic_satoslim", "the reply is billed to Satoslim's account");
+  assert.deepEqual(net.asked, ["satoslim"]);
+
+  // Satoslim's key out of credit: the shared accounts carry the Satoslim call.
+  resetAnthropicAccountMemory();
+  net = accountFetch({ [BACKUP_KEY]: claudeAnswers, [FIRST_KEY]: claudeAnswers, [SATOSLIM_KEY]: () => jsonResponse(CREDIT_REFUSAL, 400) });
+  reply = await callAnthropicMessages(accountCall(net.fetchImpl, { component: "satoslim_whatsapp" }), WITH_SATOSLIM);
+  assert.equal(reply.account, "anthropic", "an empty Satoslim account moves the call to the first shared account");
+  assert.deepEqual(net.asked, ["satoslim", "first"]);
+
+  // Every other feature, even with both shared accounts refusing, never sends Satoslim's key.
+  resetAnthropicAccountMemory();
+  net = accountFetch({
+    [BACKUP_KEY]: () => jsonResponse(CREDIT_REFUSAL, 400),
+    [FIRST_KEY]: () => jsonResponse(CREDIT_REFUSAL, 400),
+    [SATOSLIM_KEY]: claudeAnswers,
+  });
+  await assert.rejects(callAnthropicMessages(accountCall(net.fetchImpl, { component: "openai_client" }), WITH_SATOSLIM));
+  assert.deepEqual(net.asked, ["first", "backup"], "🔴 Satoslim's key is never spent on another feature");
   resetAnthropicAccountMemory();
 }
 

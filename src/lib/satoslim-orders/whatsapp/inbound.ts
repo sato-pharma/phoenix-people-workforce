@@ -116,7 +116,7 @@ async function handleOne(inbound: SatoslimInbound, now: Date): Promise<string> {
 
     // Only what the rules could not read reaches the AI, and only typed words: never a tap, never a wordless message.
     let step = byRules;
-    if (settings.smartReplies && SATOSLIM_SMART_OUTCOMES.includes(byRules.outcome) && message.text && !message.replyId && smartReadsLeft(before) && hasAiApiKey()) {
+    if (settings.smartReplies && SATOSLIM_SMART_OUTCOMES.includes(byRules.outcome) && message.text && !message.replyId && smartReadsLeft(before) && hasAiApiKey(process.env, "satoslim_whatsapp")) {
       smartRead = true;
       const facts = ctx.replies.smart_facts;
       const reading = await readSatoslimMessage({
