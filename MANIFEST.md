@@ -13,7 +13,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `hooks/dispatch.json` | 5848 | `4c11cb0fbf0c02e0` |
 | `hooks/effort-advisor.mjs` | 5509 | `1c6149ac5f7b6e07` |
 | `hooks/hook-dispatch-worker.mjs` | 1362 | `6524ba3dcd6cb8c6` |
-| `hooks/hook-dispatch.mjs` | 19624 | `ebb6d5829dfda238` |
+| `hooks/hook-dispatch.mjs` | 22094 | `1bebb8e29c091847` |
 | `hooks/lib-readonly.mjs` | 19845 | `8d9b48b705d1fa79` |
 | `hooks/lib-speak-launch.mjs` | 1088 | `017e622cf6ce2da0` |
 | `hooks/lib/recall-glossary.mjs` | 7712 | `0198bab97e5f7350` |
