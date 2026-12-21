@@ -389,6 +389,8 @@ export type SendTemplatedEmailInput = {
    * (owner, 23 Oct 2026, "Skip credential emails"). Passed straight to sendPhoenixEmail.
    */
   credentialEmail?: CredentialEmailKind | null;
+  /** The notification engine's word that the admin's own Telegram already has this notice. Passed straight to sendPhoenixEmail. */
+  adminTelegramCovered?: boolean | null;
 };
 
 export type EmailTemplateValidationIssue = {
@@ -2983,6 +2985,8 @@ export async function sendTemplatedEmail(input: SendTemplatedEmailInput): Promis
     fanoutToBcc: true,
     // The Telegram mirror is withheld only on an explicit credential stamp from the send site.
     credentialEmail: input.credentialEmail ?? null,
+    // …or when the notification engine says the admin's own Telegram already has this notice.
+    adminTelegramCovered: input.adminTelegramCovered === true,
     // The suppression filter exempts a transactional email (a reset code, an account email, the
     // Phoenix Support identity code) from an UNSUBSCRIBE by reading this type. The notification layer
     // hands it over in `origin`; until 6 Dec 2026 nothing passed it on from here, so every templated

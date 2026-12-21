@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { accessRegistry, findAccessRegistryEntry } from "../src/lib/security/access-registry.ts";
 import {
   excuseErrorMessage,
+  excuseHrCopyRecipients,
   isExcuseExcludedRole,
   isExcusesSchemaMissing,
   isHeadOfficeExcuseEmployee,
@@ -12,6 +13,26 @@ import {
 } from "../src/lib/excuses/service.ts";
 
 export async function runExcusesTests() {
+  // --- One request, one notice: the manager is never sent the HR copy as well (owner, 21 Dec 2026) ---
+  // Someone who is both the request's manager and on the HR list got "Excuse approval required" twice,
+  // four seconds apart. The manager's copy, with the one-tap buttons, is the one kept.
+  const hrList = [{ hrId: "B-10" }, { hrId: "HR-7" }];
+  assert.deepEqual(excuseHrCopyRecipients(hrList, ["b-10"]), [{ hrId: "HR-7" }], "the manager gets no HR copy, whatever the HR ID's case");
+  assert.deepEqual(excuseHrCopyRecipients(hrList, ["CN-0008"]), hrList, "a manager who is not on the HR list changes nothing");
+  assert.deepEqual(excuseHrCopyRecipients(hrList, [null, "", undefined]), hrList, "an unknown manager leaves out nobody");
+  assert.deepEqual(excuseHrCopyRecipients(hrList, []), hrList);
+  const excuseSource = readFileSync("src/lib/excuses/service.ts", "utf8");
+  assert.match(
+    excuseSource,
+    /await notifyHrVisibilityRecipients\(\{\s*actionUrl: managerActionUrl,\s*\/\/[^\n]*\n\s*alreadyToldHrIds: \[input\.manager\.hrId\],/,
+    "the submit notice tells the HR copy who was already told as the manager",
+  );
+  assert.match(
+    excuseSource,
+    /const hrRecipients = excuseHrCopyRecipients\(resolveHrNotificationRecipients\(input\.directory\), input\.alreadyToldHrIds \?\? \[\]\);/,
+    "the HR copy is sent only to the people left after that",
+  );
+
   // --- parseExcuseType: only morning/afternoon, case-insensitive, trimmed ---------------
   assert.equal(parseExcuseType("morning"), "morning");
   assert.equal(parseExcuseType("  AFTERNOON "), "afternoon");
