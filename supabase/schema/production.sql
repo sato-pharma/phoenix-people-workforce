@@ -88802,6 +88802,12 @@ CREATE INDEX geo_locations_address_idx ON public.geo_locations USING btree (addr
 CREATE UNIQUE INDEX geo_locations_source_key_idx ON public.geo_locations USING btree (source_type, source_key);
 
 --
+-- Name: geo_locations_source_key_lookup_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX geo_locations_source_key_lookup_idx ON public.geo_locations USING btree (source_key);
+
+--
 -- Name: hire_handoff_steps_unfinished_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -93522,6 +93528,12 @@ CREATE INDEX source_of_sales_customer_map_code_idx ON public.source_of_sales_cus
 --
 
 CREATE INDEX source_of_sales_customer_map_code_trgm_idx ON public.source_of_sales_customer_map USING gin (customer_code extensions.gin_trgm_ops) WHERE active;
+
+--
+-- Name: source_of_sales_customer_map_customer_code_btree_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX source_of_sales_customer_map_customer_code_btree_idx ON public.source_of_sales_customer_map USING btree (customer_code);
 
 --
 -- Name: source_of_sales_customer_map_lookup_idx; Type: INDEX; Schema: public; Owner: postgres

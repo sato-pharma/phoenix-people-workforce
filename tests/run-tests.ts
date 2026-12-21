@@ -2927,6 +2927,7 @@ import { runOrganogramTeamLabelTests } from "./organogram-team-label.test.ts";
 import { runWorkflowFilesParseTests } from "./workflow-files-parse.test.ts";
 import { runAttributionRefreshSerializedTests } from "./attribution-refresh-serialized.test.ts";
 import { runDbLoadSweepSkipscanTests } from "./db-load-sweep-skipscan.test.ts";
+import { runDbLoadCustomerCodeIndexTests } from "./db-load-customer-code-index.test.ts";
 import { runMigrationPreimageGuardedTests } from "./migration-preimage-guarded.test.ts";
 import { runWeeklyUploadLineNotificationTests } from "./weekly-upload-line-notification.test.ts";
 import { runTargetsUploadedNotificationTests } from "./targets-uploaded-notification.test.ts";
@@ -11519,6 +11520,11 @@ await runTest(
 await runTest(
   "The attribution freshness sweep finds its months with a skip-scan and one LATERAL LIMIT 1 validated-batch probe each (the whole-rollup DISTINCT was 264 ms and 8,353 buffers a call on a 2 GB box that swaps; the skip-scan is 16 ms and 1,479, and returned the same 11 months), never a plain EXISTS because the planner flattens that into the same whole-table semi-join, with everything around the candidate list the 20260929200000 body unchanged (publications, never locks); and the four indexes behind four polled reads stay, created in the plain IF NOT EXISTS form a migration transaction can run, with no later migration dropping one or putting the DISTINCT back",
   runDbLoadSweepSkipscanTests,
+);
+
+await runTest(
+  "The two lookups behind the 21 Dec 2026 database saturation keep their indexes: source_of_sales_customer_map by customer_code (loadSheetPharmacies, 58,234 calls at 122.8 ms and 14.5% of all statement time, 85 ms to 1.5 ms with it) and geo_locations by source_key, both plain and never partial, both in the production baseline, and no later migration dropping either as a duplicate of the composite keys",
+  runDbLoadCustomerCodeIndexTests,
 );
 
 await runTest(

@@ -112,6 +112,11 @@ export function salesLegOutcome(
  * one when the path asks for it (`claudeTier`, which is how ai-suggest keeps it now that its OpenAI model is the
  * fast one) — and NOT from AI_MODEL, which is an override for the OpenAI-compatible side only.
  * Only an environment with BOTH an OpenAI-compatible key and an Anthropic key ever gets a second entry.
+ *
+ * 🔴 UNDER `AI_PROVIDER=anthropic` CLAUDE IS FIRST AND OPENAI ITS BACKUP — THE SAME RULE AS `planAiProviders`
+ * (owner, 21 Dec 2026, "OpenAI takes over"). Only OpenAI itself backs Claude up there (never Groq), it is never
+ * planned first, and it is left out while the shared memory says its account is dead too. With no Anthropic key
+ * the pin plans nothing, as before.
  */
 export function planSalesAi(
   models: AiModelDefaults = DEFAULT_AI_MODELS,
@@ -119,12 +124,16 @@ export function planSalesAi(
   nowMs = Date.now(),
 ): SalesAiLeg[] {
   const mode = resolveAiProviderMode(env);
-  const provider = mode === "anthropic" ? null : resolveAiProvider(models, env);
-  const chat: SalesAiLeg | null = provider ? { kind: "chat", provider } : null;
+  const provider = resolveAiProvider(models, env);
   const claude: SalesAiLeg | null =
     mode !== "openai" && hasAnthropicApiKey(env)
       ? { kind: "anthropic", model: resolveAnthropicModel(models.claudeTier === "strong" ? OPENAI_STRONG_MODEL : models.openai, env) }
       : null;
+  if (mode === "anthropic") {
+    if (!claude) return [];
+    return provider?.name === "openai" && !isOpenAiUnavailable(nowMs) ? [claude, { kind: "chat", provider }] : [claude];
+  }
+  const chat: SalesAiLeg | null = provider ? { kind: "chat", provider } : null;
   if (chat && claude) {
     // The shared memory is about the OpenAI ACCOUNT, so it only reorders when the chat leg IS OpenAI.
     return provider?.name === "openai" && isOpenAiUnavailable(nowMs) ? [claude, chat] : [chat, claude];
