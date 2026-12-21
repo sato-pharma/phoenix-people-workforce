@@ -57,7 +57,7 @@ export async function load() {
   const seatMap = new Map();
   for (const s of seats) {
     if (s.is_other_pseudo_dm || !open.has(s.line_code)) continue;
-    const held = seatMap.get(s.seat_id) ?? { ...s, people: [], customers: new Set(), filled: new Set(), linked: new Set(), linkCount: new Map(), bySystem: 0, byHand: 0, links: 0, waiting: 0, rx: {}, added: nothingAdded(), firstFigure: new Map(), firstLink: new Map() };
+    const held = seatMap.get(s.seat_id) ?? { ...s, people: [], customers: new Set(), filled: new Set(), linked: new Set(), linkCount: new Map(), bySystem: 0, byHand: 0, links: 0, waiting: 0, rx: {}, added: nothingAdded(), firstFigure: new Map(), firstLink: new Map(), lastDay: null };
     if (s.occupant_hr_id) held.people.push(key(s.occupant_hr_id));
     seatMap.set(s.seat_id, held);
   }
@@ -68,6 +68,7 @@ export async function load() {
     s.filled.add(p.customer_id);
     s.rx[p.product_family] = (s.rx[p.product_family] ?? 0) + Number(p.rx_per_month ?? 0);
     const day = dayOf(p.entered_at);
+    if (day && !(s.lastDay >= day)) s.lastDay = day;
     if (day && !(s.firstFigure.get(p.customer_id) <= day)) s.firstFigure.set(p.customer_id, day);
     if (day !== yesterday) continue;
     s.added.entries += 1;
@@ -78,6 +79,8 @@ export async function load() {
     const s = seatMap.get(l.seat_id);
     if (!s?.customers.has(l.customer_id)) continue;
     const day = dayOf(l.linked_at);
+    // The last day he linked a pharmacy (waiting ones too) or filled a figure: a stall is read from it.
+    if (day && !(s.lastDay >= day)) s.lastDay = day;
     // Chosen from the system's list or added by hand (the app's own isAddedByHand rule): the waiting ones are in it too.
     if (l.origin === "manual") s.byHand += 1; else s.bySystem += 1;
     if (l.direct_order && !l.sato_code?.trim()) { s.waiting += 1; if (day === yesterday) s.added.waiting += 1; continue; }
@@ -99,7 +102,7 @@ export async function load() {
   const lines = {};
   for (const s of seatMap.values()) {
     const line = (lines[s.line_code] ??= { code: s.line_code, name: s.line_name, seats: [], products: [...new Set(products.filter((p) => p.line === s.line_name).map((p) => p.family))].sort() });
-    line.seats.push({ seat: s.seat_id, dm: dmMap.get(s.parent_seat_id) ?? { seat: s.parent_seat_id ?? "none", region: s.region_name ?? "", acting: false, people: [] }, region: s.region_name, area: s.area_name, people: s.people.map((h) => ({ hr: h, ...nameOf.get(h) })), customers: s.customers.size, filled: s.filled.size, ready: s.ready, needs: s.needs, linked: s.linked.size, links: s.links, waiting: s.waiting, bySystem: s.bySystem, byHand: s.byHand, rx: s.rx, added: s.added });
+    line.seats.push({ seat: s.seat_id, dm: dmMap.get(s.parent_seat_id) ?? { seat: s.parent_seat_id ?? "none", region: s.region_name ?? "", acting: false, people: [] }, region: s.region_name, area: s.area_name, people: s.people.map((h) => ({ hr: h, ...nameOf.get(h) })), customers: s.customers.size, filled: s.filled.size, ready: s.ready, needs: s.needs, linked: s.linked.size, links: s.links, waiting: s.waiting, bySystem: s.bySystem, byHand: s.byHand, rx: s.rx, added: s.added, lastDay: s.lastDay });
   }
   return { today, yesterday, lines };
 }

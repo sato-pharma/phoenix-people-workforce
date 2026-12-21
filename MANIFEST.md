@@ -112,9 +112,9 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/phx-live.ps1` | 13199 | `ccd2f526fde22fcd` |
 | `scripts/phx-memory-health.ps1` | 9252 | `42a06c3eb1d87266` |
 | `scripts/portal-home-speed/measure.mjs` | 4373 | `839f2fbb28046402` |
-| `scripts/potential-daily/build.mjs` | 26919 | `03d332520d74ba0d` |
+| `scripts/potential-daily/build.mjs` | 30436 | `be42790745a0e7b2` |
 | `scripts/potential-daily/clean-packs.py` | 1047 | `1ff3e1074082c542` |
-| `scripts/potential-daily/data.mjs` | 7914 | `cc8491b2cd4cd82e` |
+| `scripts/potential-daily/data.mjs` | 8160 | `52e04d6636a1d536` |
 | `scripts/prune-claude-json.mjs` | 4263 | `5a193870fb9b0bf3` |
 | `scripts/ram-cleaner-now.ps1` | 2922 | `cd2b657ad55c9171` |
 | `scripts/ram-cleaner-watch.ps1` | 2249 | `4d06ab3f56b17b68` |

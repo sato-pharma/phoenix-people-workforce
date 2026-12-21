@@ -1,5 +1,5 @@
 // The daily Customer potential picture, one per line, each in its own line's identity (owner, 16 Dec 2026).
-//   node build.mjs [--out <folder>] [--today]   -> F:\Phoenix Workforce\Reports\Customer Potential Daily\<date>\
+//   node build.mjs [--out <folder>] [--today]   -> F:\Phoenix Workforce\Reports\Customer Potential Daily\<date>\ (--today: <date> 6pm\)
 // Since 21 Dec 2026 it says three things, in plain words (owner: "very complicated i want in easy words to know who
 // have finished, how many customers remaining, who filled pharmacies but not put potential ... super simple"):
 //   which reps have FINISHED, how many customers each still has REMAINING, and how many of those already have their
@@ -61,8 +61,9 @@ export function rowsOf(line) {
   for (const s of line.seats) {
     if (!s.people.length) continue;
     const k = s.people.map((p) => p.hr).sort().join("+");
-    const row = byPeople.get(k) ?? { dm: s.dm, name: s.people.map((p) => tidy(p.nick || p.full || "Unnamed employee")).join(" and "), areas: [], region: s.region ?? "", ...Object.fromEntries(KEYS.map((x) => [x, 0])), added: { links: 0, waiting: 0, linked: 0, filled: 0, entries: 0, rx: {} }, rx: {} };
+    const row = byPeople.get(k) ?? { dm: s.dm, name: s.people.map((p) => tidy(p.nick || p.full || "Unnamed employee")).join(" and "), areas: [], region: s.region ?? "", ...Object.fromEntries(KEYS.map((x) => [x, 0])), added: { links: 0, waiting: 0, linked: 0, filled: 0, entries: 0, rx: {} }, rx: {}, lastDay: null };
     row.areas.push(tidyArea(s.area));
+    if (s.lastDay && !(row.lastDay >= s.lastDay)) row.lastDay = s.lastDay;
     for (const x of KEYS) row[x] += s[x];
     for (const [f, v] of Object.entries(s.rx)) row.rx[f] = (row.rx[f] ?? 0) + v;
     for (const x of ["links", "waiting", "linked", "filled", "entries"]) row.added[x] += s.added[x];
@@ -78,7 +79,7 @@ const share = (r) => (r.customers ? r.filled / r.customers : -1);
 const byProgress = (a, b) => share(b) - share(a) || a.remaining - b.remaining || a.name.localeCompare(b.name);
 const WORD = process.argv.includes("--today") ? "today" : "yesterday";
 
-function page(line, now, yesterday) {
+function page(line, now, yesterday, today) {
   const d = DRESS[line.code];
   const rows = rowsOf(line).sort(byProgress);
   const sumOf = (list) => Object.fromEntries(["customers", "filled", "ready", "needs", "remaining"].map((x) => [x, list.reduce((t, r) => t + r[x], 0)]).concat([["addedFilled", list.reduce((t, r) => t + r.added.filled, 0)]]));
@@ -91,6 +92,13 @@ function page(line, now, yesterday) {
   const finished = rows.filter((r) => r.finished).sort((a, b) => b.customers - a.customers || a.name.localeCompare(b.name));
   const chase = rows.filter((r) => r.ready > 0).sort((a, b) => b.ready - a.ready || b.remaining - a.remaining || a.name.localeCompare(b.name)).slice(0, 5);
   const chased = chase.reduce((t, r) => t + r.ready, 0);
+  // Not started (owner, 21 Dec 2026: "flag zero-link reps"): customers, but not one pharmacy linked or waiting, nothing filled.
+  const notStarted = rows.filter((r) => r.customers > 0 && r.links === 0 && r.waiting === 0 && r.filled === 0).sort((a, b) => b.customers - a.customers || a.name.localeCompare(b.name));
+  // Stalled (owner, 21 Dec 2026: "flag 3-day stalls"): started, not finished, and no pharmacy linked and no figure
+  // filled today or in the 3 days before it — his last one is older than that.
+  const cutoff = new Date(Date.parse(`${today}T00:00:00Z`) - 3 * 86_400_000).toISOString().slice(0, 10);
+  const stalled = rows.filter((r) => r.customers > 0 && !r.finished && r.lastDay && r.lastDay < cutoff).sort((a, b) => a.lastDay.localeCompare(b.lastDay) || b.remaining - a.remaining || a.name.localeCompare(b.name));
+  const dayName = (day) => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(`${day}T00:00:00Z`)).replace(",", "");
   const closest = rows.filter((r) => !r.finished && r.customers > 0).sort((a, b) => a.remaining - b.remaining || byProgress(a, b)).slice(0, 3);
 
   const fmt = (o) => new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", ...o }).format(now);
@@ -140,6 +148,12 @@ function page(line, now, yesterday) {
 .ch ol{list-style:none;display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:20px}.ch li{padding:12px 14px 15px;border:1px solid #dfe5ea;border-top:4px solid ${d.ready}}
 .ch li b{display:block;font-size:38px;font-weight:700;line-height:1.05;color:${d.readyInk}}.ch li .cn{display:block;margin-top:6px;font-size:18px;font-weight:700;line-height:1.25}.ch li .ca{display:block;margin-top:3px;font-size:14px;font-weight:500;line-height:1.3;color:#63707a}
 .ch .none{margin-top:16px;font-size:19px;line-height:1.5;font-weight:500;color:#2c3740}
+.ns{margin:0 44px;padding:30px 12px 36px;border-top:2px solid ${d.base}}
+.ns h2{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:${d.base};white-space:nowrap}.ns h2 u{display:block;width:14px;height:14px;flex:none;background:${NEED};border:1px solid #9aa5ae}.ns h2 span{margin-left:auto;letter-spacing:.04em;text-transform:none;font-size:16px;color:#63707a}
+.ns ul{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px}
+.ns li{padding:13px 16px 14px;border:1px solid #dfe5ea;border-left:4px solid #4c5963;background:#f4f6f8}
+.ns li b{display:block;font-size:20px;font-weight:700;white-space:nowrap;overflow:hidden}.ns li span{display:block;margin-top:4px;font-size:14px;font-weight:500;color:#63707a;white-space:nowrap;overflow:hidden}
+.ns .none{margin-top:16px;font-size:19px;line-height:1.5;font-weight:500;color:#2c3740}
 .fin{margin:0 44px;padding:30px 12px 36px;border-top:2px solid ${d.base}}
 .fin h2{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:${d.base};white-space:nowrap}.fin h2 .tk{width:20px;height:20px;color:${d.done}}.fin h2 span{margin-left:auto;letter-spacing:.04em;text-transform:none;font-size:16px;color:#63707a}
 .fin ul{list-style:none;display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:20px}
@@ -168,8 +182,10 @@ tr.dm .lb{display:block;font-size:13px;font-weight:700;letter-spacing:.16em;text
 <section class="sum"><div class="top"><div class="pct"><b>${p}<span>%</span></b><div class="lead"><p class="k">Done so far</p><p class="v"><b>${n(T.filled)}</b> of <b>${n(T.customers)}</b> customers have their potential filled</p><p class="y">${T.addedFilled ? `+${n(T.addedFilled)} done ${WORD === "today" ? "today so far" : `yesterday, ${on}`}` : `Nothing new ${WORD === "today" ? "today so far" : `yesterday, ${on}`}`}</p></div></div>
 <div class="rem"><p class="k">Remaining</p><b>${n(T.remaining)}</b><p>customers still to do</p></div></div>
 <div class="big">${seg(T.filled, d.done)}${seg(T.ready, d.ready)}${seg(T.needs, NEED)}</div>
-<dl class="three"><div><dt><u style="background:${d.done}"></u>Done</dt><dd>${n(T.filled)}</dd><p>potential filled</p></div><div class="r"><dt><u style="background:${d.ready}"></u>Pharmacies done, potential missing</dt><dd>${n(T.ready)}</dd><p>can be filled today</p></div><div><dt><u style="background:${NEED}"></u>Still need pharmacies</dt><dd>${n(T.needs)}</dd><p>fewer than 2 pharmacies linked</p></div></dl></section>
+<dl class="three"><div><dt><u style="background:${d.done}"></u>Done</dt><dd>${n(T.filled)}</dd><p>potential filled</p></div><div class="r"><dt><u style="background:${d.ready}"></u>Pharmacies done, potential missing</dt><dd>${n(T.ready)}</dd><p>can be filled now</p></div><div><dt><u style="background:${NEED}"></u>Still need pharmacies</dt><dd>${n(T.needs)}</dd><p>fewer than 2 pharmacies linked</p></div></dl></section>
 <section class="ch"><h2><u></u>Chase today: pharmacies done, potential missing${chase.length ? `<span>${n(chased)} of ${n(T.ready)} are with ${chase.length === 1 ? "this rep" : `these ${chase.length} reps`}</span>` : ""}</h2>${chase.length ? `<ol>${chase.map((r) => `<li><b>${n(r.ready)}</b><span class="cn">${esc(r.name)}</span><span class="ca">${esc(r.areas.join(" and "))}</span></li>`).join("")}</ol>` : `<p class="none">Nobody to chase: every customer with 2 pharmacies has a potential.</p>`}</section>
+<section class="ns"><h2><u></u>Not started: no pharmacy linked yet<span>${n(notStarted.length)} of ${n(rows.length)} reps</span></h2>${notStarted.length ? `<ul>${notStarted.map((r) => `<li><b>${esc(r.name)}</b><span>${esc(r.areas.join(" and "))} · ${n(r.customers)} customers</span></li>`).join("")}</ul>` : `<p class="none">Everyone has started: every rep has at least one pharmacy linked.</p>`}</section>
+<section class="ns"><h2><u></u>Stalled: nothing new in 3 days<span>${n(stalled.length)} of ${n(rows.length)} reps</span></h2>${stalled.length ? `<ul>${stalled.map((r) => `<li><b>${esc(r.name)}</b><span>${esc(r.areas.join(" and "))}</span><span>Last on ${dayName(r.lastDay)} · ${n(r.remaining)} left</span></li>`).join("")}</ul>` : `<p class="none">Nobody has stalled: every rep who started added something in the last 3 days.</p>`}</section>
 <section class="fin"><h2>${TICK}Finished: every customer done<span>${n(finished.length)} of ${n(rows.length)} reps</span></h2>${finished.length ? `<ul>${finished.map((r) => `<li><b>${esc(r.name)}</b><span>${esc(r.areas.join(" and "))} · ${n(r.customers)} customers</span></li>`).join("")}</ul>` : `<p class="none">Nobody has finished yet. Closest: ${closest.map((r) => `<b>${esc(r.name)}</b>, ${n(r.remaining)} left`).join(" · ")}.</p>`}</section>
 <table><colgroup><col style="width:30%"><col style="width:24%"><col style="width:15%"><col style="width:13%"><col style="width:18%"></colgroup>
 <thead><tr><th>Medical representative</th><th>Progress</th><th>Done</th><th>Remaining</th><th>Pharmacies done,<br>potential missing</th></tr></thead>
@@ -177,15 +193,16 @@ tr.dm .lb{display:block;font-size:13px;font-weight:700;letter-spacing:.16em;text
 <div class="foot"><img class="wm" src="${u(`${CNS}/sato-arabic-navy.png`)}"><div class="note"><b>${fmt({ weekday: "long", day: "numeric", month: "long", year: "numeric" })}, ${fmt({ hour: "numeric", minute: "2-digit", hour12: true }).toUpperCase()}</b><p>Each rep's validated PM customers. <strong>Done:</strong> potential filled. <strong>Pharmacies done, potential missing:</strong> 2 or more pharmacies linked, so the potential can be filled now. <strong>Still need pharmacies:</strong> fewer than 2 linked.</p></div>
 <div class="packs">${d.packs.map(([pk, h]) => `<img src="${u(pk)}" style="height:${h}px">`).join("")}</div></div>
 <div class="base"><span>Sato Pharma &nbsp;·&nbsp; ${d.label}</span><span>www.satopharma.com</span></div>
-<script>addEventListener("load",()=>{const over=[...document.querySelectorAll(".nm,.ar,.lb,.k,.v,.y,.three dt,.three p,.fin h2,.ch h2,.fin li b,.fin li span,td i,.ok,.rem p")].filter((e)=>e.scrollWidth>e.clientWidth+1).map((e)=>e.textContent.trim());const cells=[...document.querySelectorAll("td")].filter((e)=>e.scrollHeight>e.clientHeight+1).map((e)=>e.textContent.trim());const box=(q)=>[...document.querySelectorAll(q)].map((e)=>e.getBoundingClientRect());const hit=(a,b)=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom;for(const [a,b] of [[".note p",".packs img"],[".rem b",".rem p"],[".rem b",".rem .k"],[".pct>b",".lead"],[".lead",".rem"],[".big",".pct>b"],[".big",".rem p"]])for(const x of box(a))for(const y of box(b))if(hit(x,y))over.push(a+" overlaps "+b);document.body.setAttribute("data-h",String(Math.ceil(document.documentElement.scrollHeight)));document.body.setAttribute("data-over",encodeURIComponent(JSON.stringify(over.concat(cells))));});</script>
+<script>addEventListener("load",()=>{const over=[...document.querySelectorAll(".nm,.ar,.lb,.k,.v,.y,.three dt,.three p,.fin h2,.ch h2,.ns h2,.fin li b,.fin li span,.ns li b,.ns li span,td i,.ok,.rem p")].filter((e)=>e.scrollWidth>e.clientWidth+1).map((e)=>e.textContent.trim());const cells=[...document.querySelectorAll("td")].filter((e)=>e.scrollHeight>e.clientHeight+1).map((e)=>e.textContent.trim());const box=(q)=>[...document.querySelectorAll(q)].map((e)=>e.getBoundingClientRect());const hit=(a,b)=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom;for(const [a,b] of [[".note p",".packs img"],[".rem b",".rem p"],[".rem b",".rem .k"],[".pct>b",".lead"],[".lead",".rem"],[".big",".pct>b"],[".big",".rem p"]])for(const x of box(a))for(const y of box(b))if(hit(x,y))over.push(a+" overlaps "+b);document.body.setAttribute("data-h",String(Math.ceil(document.documentElement.scrollHeight)));document.body.setAttribute("data-over",encodeURIComponent(JSON.stringify(over.concat(cells))));});</script>
 </body></html>`;
-  return { html, T, rows, finished, chase, groups, file: d.file };
+  return { html, T, rows, finished, chase, notStarted, stalled, groups, file: d.file };
 }
 
 const now = new Date();
 const { today, yesterday, lines } = await load();
 const at = process.argv.indexOf("--out");
-const out = at > 0 ? process.argv[at + 1] : `F:/Phoenix Workforce/Reports/Customer Potential Daily/${today}`;
+// The 6 pm run (--today) writes beside the morning one, never over it (owner, 21 Dec 2026: "Add 6 pm update").
+const out = at > 0 ? process.argv[at + 1] : `F:/Phoenix Workforce/Reports/Customer Potential Daily/${today}${WORD === "today" ? " 6pm" : ""}`;
 mkdirSync(out, { recursive: true });
 const totals = { readAt: now.toISOString() };
 const work = mkdtempSync(join(tmpdir(), "potential-"));
@@ -193,7 +210,7 @@ const chrome = (args) => spawnSync(CHROME, ["--headless=new", "--disable-gpu", "
 for (const code of Object.keys(DRESS)) {
   const line = lines[code];
   if (!line) { console.log(`${code}: line not open, skipped`); continue; }
-  const s = page(line, now, yesterday);
+  const s = page(line, now, yesterday, today);
   // The rows must add up to the raw seats, and every customer is in exactly one stage, or nothing is drawn.
   const raw = line.seats.filter((x) => x.people.length);
   const rawOf = (k) => raw.reduce((t, x) => t + x[k], 0);
@@ -216,10 +233,10 @@ for (const code of Object.keys(DRESS)) {
   const T = s.rows.reduce((t, r) => { for (const k of ["links", "waiting", "bySystem", "byHand", "linked", "total"]) t[k] = (t[k] ?? 0) + r[k]; for (const [f, v] of Object.entries(r.rx)) t.rx[f] = (t.rx[f] ?? 0) + v; return t; }, { rx: {} });
   totals[s.file] = {
     reps: s.rows.length, customers: s.T.customers, filled: s.T.filled, remaining: s.T.remaining, ready: s.T.ready, needs: s.T.needs,
-    finished: s.finished.map((r) => r.name), chase: s.chase.map((r) => ({ name: r.name, ready: r.ready })), ...T,
+    finished: s.finished.map((r) => r.name), notStarted: s.notStarted.map((r) => ({ name: r.name, customers: r.customers })), stalled: s.stalled.map((r) => ({ name: r.name, lastDay: r.lastDay, remaining: r.remaining })), chase: s.chase.map((r) => ({ name: r.name, ready: r.ready })), ...T,
     yesterday: { day: yesterday, filled: s.T.addedFilled, moved: s.rows.filter((r) => r.added.any).length, links: s.rows.reduce((t, r) => t + r.added.links, 0) },
     rows: s.rows.map(({ name, customers, filled, remaining, ready, needs, finished, linked, links, waiting, bySystem, byHand, total, rx, added }) => ({ name, customers, filled, remaining, ready, needs, finished, linked, links, waiting, bySystem, byHand, total, rx, added })),
   };
-  console.log(`${s.file}: ${s.rows.length} reps, ${s.T.customers} customers, ${s.T.filled} done (${pctOf(s.T.filled, s.T.customers)}%), ${s.T.remaining} remaining = ${s.T.ready} pharmacies done but potential missing + ${s.T.needs} still need pharmacies; finished ${s.finished.length}: ${s.finished.map((r) => r.name).join(", ") || "nobody"}; chase: ${s.chase.map((r) => `${r.name} ${r.ready}`).join(", ") || "nobody"}; +${s.T.addedFilled} done ${yesterday}\n  ${png} (${H * 2}px tall)`);
+  console.log(`${s.file}: ${s.rows.length} reps, ${s.T.customers} customers, ${s.T.filled} done (${pctOf(s.T.filled, s.T.customers)}%), ${s.T.remaining} remaining = ${s.T.ready} pharmacies done but potential missing + ${s.T.needs} still need pharmacies; finished ${s.finished.length}: ${s.finished.map((r) => r.name).join(", ") || "nobody"}; not started ${s.notStarted.length}: ${s.notStarted.map((r) => r.name).join(", ") || "nobody"}; stalled ${s.stalled.length}: ${s.stalled.map((r) => `${r.name} (last ${r.lastDay})`).join(", ") || "nobody"}; chase: ${s.chase.map((r) => `${r.name} ${r.ready}`).join(", ") || "nobody"}; +${s.T.addedFilled} done ${yesterday}\n  ${png} (${H * 2}px tall)`);
 }
 writeFileSync(join(out, "totals.json"), JSON.stringify(totals, null, 1));
