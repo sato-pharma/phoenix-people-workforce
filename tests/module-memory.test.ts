@@ -424,7 +424,7 @@ export function runModuleMemoryTests() {
   // and stages the directory doc a new continuation changes. (Source pins: the fold runs only on the
   // laptop's scheduled task, which no CI job can start.)
   const foldText = readFileSync("scripts/module-memory/fold.mjs", "utf8");
-  const order = ["sync-cloud-context.mjs\"]", "const upkeep = runUpkeep(wt)", "\"build.mjs\", \"--check\"]"].map((needle) => foldText.indexOf(needle));
+  const order = ["sync-cloud-context.mjs\"]", "const upkeep = runUpkeep(wt)", "module-memory/build.mjs\", \"--check\"]"].map((needle) => foldText.indexOf(needle));
   assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), `the fold must sync, then run the upkeep, then the strict check — found at ${order.join(", ")}`);
   assert.match(foldText, /"docs\/module-memory\.md", "AGENTS\.md"\], wt\)/, "the fold must stage docs/module-memory.md, which a new continuation changes");
 }
