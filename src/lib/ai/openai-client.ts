@@ -143,7 +143,15 @@ export function isOpenAiUnavailable(nowMs = Date.now()) {
   return nowMs < openAiUnavailableUntilMs;
 }
 
-/** The providers to try, in order. Only an environment with BOTH keys ever gets a second entry. */
+/**
+ * The providers to try, in order. Only an environment with BOTH keys ever gets a second entry.
+ *
+ * 🔴 `AI_PROVIDER=anthropic` KEEPS CLAUDE FIRST AND OPENAI AS ITS BACKUP (owner, 21 Dec 2026, "OpenAI takes
+ * over"). That day both Anthropic keys were one organization out of credit and every AI feature stopped from
+ * 02:25 Cairo, while the pin left OpenAI unasked. Now OpenAI is the second leg, asked only when Claude's account
+ * refuses (`shouldFailOverToNextProvider`: credit or key) — never first, and skipped while its own back-off
+ * window says it is dead too. With no Anthropic key the pin stays Claude alone, so "not configured" still says so.
+ */
 export function planAiProviders(
   env: OpenAiEnv = process.env,
   nowMs = Date.now(),
@@ -152,9 +160,11 @@ export function planAiProviders(
 ): AiProviderName[] {
   const mode = resolveAiProviderMode(env);
   if (mode === "openai") return ["openai"];
-  if (mode === "anthropic") return ["anthropic"];
   const openAi = hasOpenAiApiKey(env);
   const anthropic = hasAnthropicApiKey(env, component);
+  if (mode === "anthropic") {
+    return anthropic && openAi && nowMs >= unavailableUntilMs ? ["anthropic", "openai"] : ["anthropic"];
+  }
   if (!anthropic) return ["openai"];
   if (!openAi) return ["anthropic"];
   return nowMs < unavailableUntilMs ? ["anthropic", "openai"] : ["openai", "anthropic"];
@@ -163,10 +173,16 @@ export function planAiProviders(
 /**
  * The plan with `prefer` moved to the front — the caller that measured one provider reading its own
  * task better (the signboard reader, 2026-10-18). A pin or a missing key leaves the plan one entry
- * long, and no preference adds the provider it left out.
+ * long, and no preference adds the provider it left out. Under `AI_PROVIDER=anthropic` OpenAI is the
+ * backup only, so a preference for it never moves it in front of Claude.
  */
-export function preferAiProvider(plan: AiProviderName[], prefer?: AiProviderName): AiProviderName[] {
+export function preferAiProvider(
+  plan: AiProviderName[],
+  prefer?: AiProviderName,
+  mode: AiProviderMode = resolveAiProviderMode(),
+): AiProviderName[] {
   if (!prefer || plan[0] === prefer || !plan.includes(prefer)) return plan;
+  if (mode === "anthropic" && prefer === "openai") return plan;
   return [prefer, ...plan.filter((provider) => provider !== prefer)];
 }
 

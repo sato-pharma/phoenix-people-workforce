@@ -162,7 +162,15 @@ function planningTests() {
   );
 
   assert.deepEqual(shape(planSalesAi(DEFAULT_AI_MODELS, { ...both, AI_PROVIDER: "openai" }, 0)), ["chat"]);
-  assert.deepEqual(shape(planSalesAi(DEFAULT_AI_MODELS, { ...both, AI_PROVIDER: "anthropic" }, 0)), ["anthropic"]);
+  // 🔴 The Anthropic pin keeps Claude FIRST and OpenAI as its backup (owner, 21 Dec 2026, "OpenAI takes over").
+  const pinned = planSalesAi(DEFAULT_AI_MODELS, { ...both, AI_PROVIDER: "anthropic" }, 0);
+  assert.deepEqual(shape(pinned), ["anthropic", "chat"], "the Anthropic pin plans OpenAI second, when Claude's account refuses");
+  assert.equal(pinned[1]?.kind === "chat" && pinned[1].provider.name, "openai");
+  assert.deepEqual(
+    shape(planSalesAi(DEFAULT_AI_MODELS, { ...claude, GROQ_API_KEY: "gsk-test-groq-key-0000000000", AI_PROVIDER: "anthropic" }, 0)),
+    ["anthropic"],
+    "only OpenAI itself backs Claude up under the pin, never Groq",
+  );
   assert.deepEqual(planSalesAi(DEFAULT_AI_MODELS, { ...openAi, AI_PROVIDER: "anthropic" }, 0), [], "a pinned provider needs ITS key");
   assert.deepEqual(planSalesAi(DEFAULT_AI_MODELS, { ...claude, AI_PROVIDER: "openai" }, 0), []);
 
@@ -174,6 +182,11 @@ function planningTests() {
       shape(planSalesAi(DEFAULT_AI_MODELS, { GROQ_API_KEY: "gsk-test-groq-key-0000000000", ...claude }, 10_001)),
       ["chat", "anthropic"],
       "the memory is about the OpenAI ACCOUNT, so it never reorders another OpenAI-compatible provider",
+    );
+    assert.deepEqual(
+      shape(planSalesAi(DEFAULT_AI_MODELS, { ...both, AI_PROVIDER: "anthropic" }, 10_001)),
+      ["anthropic"],
+      "under the Anthropic pin a dead OpenAI is left out until its window closes, never moved first",
     );
   } finally {
     resetOpenAiAvailability();
