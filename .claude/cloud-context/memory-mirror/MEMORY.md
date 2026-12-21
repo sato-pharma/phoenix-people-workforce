@@ -45,6 +45,8 @@
 - [Mohamed Khaled's pins, 20 Dec](hand-pins-for-mohamed-khaled-fayoum-2026-12-20.md) - AIF GZ6 Fayoum: 20 codes at 15 places + 4 street pins + 4 sign-name codes (اسلام, المطافي, ابو الغيط), doctors with an offer 105 → 114 of 115, shops 27 → 49; the sheets name the pharmacist, the rep the sign; Ibshaway's catch-all 29.357014,30.680538 is never a pin.
 - [Hagar Abu zeid's pins, 20 Dec](hand-pins-for-hagar-abu-zeid-cairo-east-2-2026-12-20.md) - Pedia CA4: 12 codes pinned (9 by their sheet street address — his rule: a clear address is pinned on its street), doctors with an offer 103 → 104 of 104, shops 152 → 166; خالد صبحي held back by a person's record of its code — by design.
 - [Sherif Medhat's pins, 20 Dec](hand-pins-for-sherif-medhat-cairo-east-2-2026-12-20.md) - AIF Cairo East 2: 31 codes at 24 places + 6 street pins + 2 address pins (احمد السيد, الايمان), shops offered 123 → 153; القلج الجديدة, الصيني and ابو ليلة are pinned but too far from any clinic.
+- [Anthropic audit, 21 Dec](max-plan-is-not-api-credit-phoenix-keys-are-another-login.md) - both production keys are ONE Console org (e6c91471) — the "backup" is no backup; spare key = 2nd org; o-gaweesh's Ultra org is unlinked, $0, no keys.
+- [The spare no longer joins TCL, 20 Dec](the-spare-no-longer-joins-the-tcl-tablet.md) - it hid on the tablet's hotspot 23:03–23:36 while the laptop sat on the iPhone; TCL removed from netplan + live wpa_supplicant, no reconnect.
 
 
 
