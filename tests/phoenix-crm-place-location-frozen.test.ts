@@ -182,8 +182,12 @@ function runServerTests() {
   // would be decided by array order. It filed a Faisal hospital in Imbaba on 2026-10-10.
   // And past the trust radius only that own area reaches, up to OWN_AREA_REACH_KM (owner, 2026-10-29:
   // "Rep's own area"); the rule itself is pinned by behaviour in runPhoenixCrmCaptureBrickTerritoryTests.
-  const filing = geography[1].match(/fileBrickForPoint\(point\.lat, point\.lon, centroids, \{([^}]*)\}\)/);
-  assert.ok(filing, "the brick is filed by the one shared filing rule");
+  // 🔴 And the address that may pick the brick (owner, 2026-12-21, "Address picks the brick") is the
+  // one Google read for the fixed point — `located`, the resolveEvidenceLocation answer above — never
+  // anything the phone sent, so a rep still cannot say where he is.
+  const filing = geography[1].match(/fileBrickForPoint\(point\.lat, point\.lon, centroids, \{([^}]*)\}, located\?\.address \?\? null\)/);
+  assert.ok(filing, "the brick is filed by the one shared filing rule, with the address Google read for the point");
+  assert.match(geography[1], /const located = |\[centroids, located\] = await/, "and `located` is the address service's own answer");
   assert.match(filing[1], /\bareaCodes: territory\.areaCodes\b/, "and the seat's own area breaks a near tie");
   assert.match(filing[1], /\btrustKm: BRICK_TRUST_KM\b/, "inside the same trust radius the match is judged by");
   assert.match(filing[1], /\breachKm: OWN_AREA_REACH_KM\b/, "and only the own area reaches past it");
