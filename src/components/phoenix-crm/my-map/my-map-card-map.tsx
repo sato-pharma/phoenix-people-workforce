@@ -140,13 +140,21 @@ export function MyMapCardMap({
       <div aria-hidden={showMap ? true : undefined} className={showMap ? "invisible" : undefined}>
         {children}
       </div>
+      {/*
+        🔴 THE POSITION IS ON A WRAPPER, NEVER ON THE MAP'S OWN BOX. MapLibre's stylesheet gives every map box
+        `position: relative` (.maplibregl-map), which beat `absolute inset-0` on the same element: the box fell to
+        2px under the picture, so the card showed the drawn picture, or once the map was ready, a blank white box
+        (production, 21 Dec 2026). The wrapper holds the place, and the map's box fills it.
+      */}
       {!failed ? (
-        <div
-          aria-label="Map of where the validated customers are. Opens My map."
-          className={`absolute inset-0 border border-slate-200 bg-slate-100 ${showMap ? "" : "pointer-events-none opacity-0"}`}
-          ref={elementRef}
-          role="img"
-        />
+        <div className={`absolute inset-0 ${showMap ? "" : "pointer-events-none opacity-0"}`}>
+          <div
+            aria-label="Map of where the validated customers are. Opens My map."
+            className="h-full w-full border border-slate-200 bg-slate-100"
+            ref={elementRef}
+            role="img"
+          />
+        </div>
       ) : null}
     </div>
   );
