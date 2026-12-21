@@ -32,11 +32,7 @@
 
 
 ## Inbox — new notes land here
-- [Customer potential pictures are SIMPLE, 21 Dec](customer-potential-daily-pictures-are-simple.md) - finished · remaining · pharmacies done, potential missing · chase today · not started (zero links) · stalled 3 days; 09:00 and 18:00 runs; never re-add Rx or system/by-hand to the picture (totals.json keeps them).
-- [Hand pins for Farah Mossad, Nasr City, 21 Dec](hand-pins-for-farah-mossad-sheet-shops-2026-12-21.md) - 10 placed by the app's rules from Google's free reserve, then 14 codes / 9 shops hand-pinned by name + address; skips and undo file.
-- [Distributor sheet pharmacies onto a rep's list, 21 Dec](putting-distributor-sheet-pharmacies-on-a-reps-list.md) - the line's two books, the app's classifier, dedupe by Ibn Sina code, `load-crm-list` as waiting; its proof read fails over ~200 names, verify by SQL. First: Mohamed Hamed CA3, 255.
-- [Hand pins for Ahmed Shaaban, Helwan-Maadi, 21 Dec](hand-pins-for-ahmed-shaaban-helwan-maadi-2026-12-21.md) - 12 codes / 8 shops pinned, skips and why, undo file; December's free Google listing+suggestion allowance is spent, names read in the browser pane.
-- [Hand pins for Mohamed Ahmed Hafez, Beni Suef, 21 Dec](hand-pins-for-mohamed-ahmed-hafez-beni-suef-2026-12-21.md) - 7 codes at 6 Google points; shops offered 73 -> 79; undo in session ba011a7c's scratchpad.
+- [Pedia location pins batch, 21 Dec](pedia-location-pins-batch-2026-12-21.md) - 94 codes / 77 pharmacies pinned from sheet addresses via Google, 221 left; Google blocked after 313 of 345 searches; pinned is not offered (1.5 km of a validated PM clinic); undo in session ba011a7c scratchpad.
 
 
 

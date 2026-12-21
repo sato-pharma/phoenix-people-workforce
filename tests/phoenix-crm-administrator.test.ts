@@ -39,7 +39,8 @@ export function runPhoenixCrmAdministratorTests(): void {
     assert.match(list, /if \(withRep && decision === "approve" && !asAdministrator\) \{\s+throw validationError\("This request is waiting for the rep's comment/, "a request that is with the rep is approved by nobody but him (owner, 2026-11-27: any step, any status)");
 
     const unplanned = source("src/lib/phoenix-crm/server/unplanned.ts");
-    assert.match(unplanned, /const asAdministrator = canOverrideDecision\(viewer, isTest\);\s+if \(!asAdministrator\) \{\s+assertUnplannedVisitApprover/, "an off-plan visit: the approver check is skipped for him");
+    // It is read before the repeat check too (21 Dec 2026): his press on the current version takes SFE's step.
+    assert.match(unplanned, /const asAdministrator = canOverrideDecision\(viewer, isTest\);[\s\S]{0,1500}?if \(!asAdministrator\) \{\s+assertUnplannedVisitApprover/, "an off-plan visit: the approver check is skipped for him");
     assert.doesNotMatch(unplanned, /can only decline/, "an off-plan visit: nothing refuses his approval");
     assert.match(unplanned, /actor_role: asAdministrator \? "administrator" : viewer\.role/, "and the database records him as the Administrator");
 

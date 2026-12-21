@@ -771,6 +771,19 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 
 ## Phoenix CRM
 
+### Approve an off-plan visit in SFE's place ("approve the 4 Mohamed Hamed visits")
+
+- **Run:** `owner-ops.ts approve-offplan-visit --visit <off-plan visit id>`. Dry run first, then the same line with
+  `--apply`. One step per run: a visit waiting for the manager goes to SFE on the first run and counts on the second.
+- **What it calls:** `decideUnplannedVisit(viewer, { visitId, decision: "approve", expectedVersion })` in
+  `src/lib/phoenix-crm/server/unplanned.ts`, behind the route's `phoenix_crm` `approve` gate. It is the same path the
+  Team tab's Approve uses (`POST /api/phoenix-crm/visits/unplanned`), pressed as the Administrator with the version
+  the visit holds now. The rep is told exactly as he is after the owner's own press.
+- **Finding them:** `phoenix_crm_unplanned_visits` where `status` is `manager_pending` or `sfe_pending`, `is_test` is
+  false, with the rep's `rep_hr_id` and the `visit_date`.
+- First run 21 Dec 2026, after #1399 shipped: Mohamed Hamed Goda's four Anti Infective visits (20 and 21 Dec), whose
+  manager step the owner had approved. His second press had been swallowed as a repeat until that fix.
+
 ### Validate a waiting doctor from another line's place ("Same customer", "approve the 3")
 
 - **Run:** `owner-ops.ts crm-same-customer --waiting <waiting customer id> --source <validated customer id>`.
