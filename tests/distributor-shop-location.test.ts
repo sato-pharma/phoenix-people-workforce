@@ -9,6 +9,8 @@ import { linkCustomerPharmacies, loadPharmacySightings, sheetShopSightings, shee
 import { sheetRowCanBePinned, type SheetPharmacy } from "../src/lib/venues/distributor-address-pin.ts";
 import {
   bookOf,
+  EVERY_LINES_NAMED_SHOPS,
+  isOfferedToEveryLine,
   linksAnyDistributor,
   SHOP_BOOK_CODES,
   shopBookOf,
@@ -586,6 +588,57 @@ async function theCnsLineIsOfferedEveryDistributor() {
   assert.deepEqual([otherBookPairs(null), otherBookPairs("ramco:1")], [[], []]);
 }
 
+/**
+ * 🔴 The owner's named EPDA shops are offered to every line, and nothing else of the book (22 Dec 2026, of Mohamed
+ * Hamed's Anti Infective doctors: "make an exception and put it under its EPDA code").
+ */
+async function theOwnersNamedShopsAreOfferedToEveryLine() {
+  assert.deepEqual(EVERY_LINES_NAMED_SHOPS.map((named) => `${named.book}:${named.code}`), ["epda:164070", "epda:1504635", "epda:1505752"], "🔴 his three shops, by their own codes");
+  // 🔴 عبدالنبي حجازي is on EPDA's Pharmacies list (EP-PHS), whose codes repeat across bricks: its sales are read by its
+  // code AND its brick, and never from EPDA's own channels, which may give the same code to another shop.
+  const pairText = (entries: string[]) => otherBookPairs(entries).map((pair) => `${pair.distributorCode}|${pair.codeKey}|${pair.brickId ?? ""}`);
+  assert.deepEqual(pairText(["epda:1505752"]), ["EP-PHS|1505752|B11-11"], "🔴 the EP-PHS shop is read by its code and its brick alone");
+  assert.deepEqual(pairText(["epda:0001505752"]), ["EP-PHS|1505752|B11-11"], "the code's leading zeros change nothing");
+  assert.deepEqual(pairText(["epda:164070"]), ["EP|164070|", "EP-BK|164070|"], "a named shop of EPDA's own channels is read from both");
+  assert.deepEqual(pairText(["ramco:1505752"]), ["RM|1505752|", "RM-T|1505752|"], "the same code in another book is that book's shop");
+  assert.deepEqual(
+    [
+      isOfferedToEveryLine({ book: "epda", code: "164070" }),
+      isOfferedToEveryLine({ book: "epda", code: "0001504635" }),
+      isOfferedToEveryLine({ book: "epda", code: "164071" }),
+      isOfferedToEveryLine({ book: "ramco", code: "164070" }),
+      isOfferedToEveryLine({ book: "ibn_sina", code: "5" }),
+    ],
+    [true, true, false, false, true],
+    "🔴 one shop by its code in its own book, never the book's other shops and never the same code in another book",
+  );
+
+  const fresh = { located_at: new Date().toISOString() };
+  const world: StandIn = {
+    tables: {
+      [LINKS]: [],
+      [TABLE]: [
+        located("1504635", 300, { ...fresh, book: "epda", distributor_code: "EP", google_place_id: "g-tiba", sheet_name: "طيبة - عين شمس" }),
+        located("777888", 500, { ...fresh, book: "epda", distributor_code: "EP", google_place_id: "g-other", sheet_name: "ص الشفاء" }),
+      ],
+      phoenix_crm_customers: customers(),
+      phoenix_crm_places: clinics(),
+    },
+  };
+  const antiInfective = (): PhoenixCrmViewer => {
+    const viewer = theRep();
+    const seat = { ...viewer.ownTerritories[0], lineCode: "anti_infective", lineName: "Anti Infective" } as OrgSeat;
+    return { ...viewer, org: { seats: new Map([[SEAT, seat]]) }, ownTerritories: [seat] } as unknown as PhoenixCrmViewer;
+  };
+  await withPostgrestStandIn(world, async (seen) => {
+    const offered = recommendPharmacies(await loadPharmacySightings(CLINICS), CLINICS);
+    assert.deepEqual(offered.map((candidate) => candidate.linkKey), ["manual:epda:1504635"], "🔴 another line is offered the named EPDA shop, and not the book's other one");
+    await linkCustomerPharmacies(antiInfective(), { customerId: CUSTOMER, picks: [offered[0].key], seatId: SEAT, test: "0" });
+    const row = writtenRow(writesTo(seen, LINKS)[0]);
+    assert.deepEqual([row.pharmacy_key, row.ibn_sina_code, row.pharma_overseas_code, row.other_distributor_codes], ["manual:epda:1504635", null, null, ["epda:1504635"]], "🔴 the link keeps the EPDA code, so its sales are read");
+  });
+}
+
 export async function runDistributorShopLocationTests(): Promise<void> {
   theRule();
   theWordsAskedAreTheMeasuredOnes();
@@ -601,5 +654,6 @@ export async function runDistributorShopLocationTests(): Promise<void> {
   await aPlaceAPersonRecordedWins();
   await theRepLinksAShopOfTheSheet();
   await theCnsLineIsOfferedEveryDistributor();
+  await theOwnersNamedShopsAreOfferedToEveryLine();
   console.log("distributor-shop-location: PASS");
 }
