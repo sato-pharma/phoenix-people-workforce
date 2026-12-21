@@ -95,7 +95,7 @@ import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { potentialStage, type PotentialStage } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import { customerStates } from "@/lib/phoenix-crm/server/potential-territories";
 import { forgetPotentialSalesBasis } from "@/lib/phoenix-crm/server/potential-sales-basis-cache";
-import { isEveryLinesBook, isShopBook, linksAnyDistributor, sheetAddressesAgree, sheetNamesAgree, SHOP_BOOK_NAME, shopDisplayName, shopLinkKey, type ShopBook } from "@/lib/venues/distributor-shop-location";
+import { isEveryLinesBook, isOfferedToEveryLine, isShopBook, linksAnyDistributor, sheetAddressesAgree, sheetNamesAgree, SHOP_BOOK_NAME, shopDisplayName, shopLinkKey, type ShopBook } from "@/lib/venues/distributor-shop-location";
 import { readDistributorShopsInBox, type LocatedShop } from "@/lib/venues/distributor-shop-location-service";
 import { codesPlacedByAPerson } from "@/lib/venues/pharmacy-location-on-file";
 
@@ -267,9 +267,9 @@ export async function loadPharmacySightings(
   const supabase = getSupabaseAdmin();
   const [sheetShops, crm, marketingRows, validationRows, linked] = await Promise.all([
     // 🔴 Another distributor's shop is the CNS line's alone (owner, 18 Dec 2026: "CNS only"): for any other line only
-    // Ibn Sina's and Pharma Overseas' are read on.
+    // Ibn Sina's and Pharma Overseas' are read on, and the few shops he named for every line (22 Dec 2026).
     readSheetShopSightingsInBox(box, readDistributorShopsInBox, (shops) =>
-      sheetShopSightings(options.anyDistributor ? shops : shops.filter((shop) => isEveryLinesBook(shop.book))),
+      sheetShopSightings(options.anyDistributor ? shops : shops.filter((shop) => isOfferedToEveryLine(shop))),
     ),
     supabase
       .from("phoenix_crm_customers")
