@@ -136,6 +136,13 @@ export type NotificationEmailInput = {
    */
   credentialEmail?: CredentialEmailKind | null;
   /**
+   * Set by createSystemNotificationForRecipient when this email is the email half of a notice to the
+   * standing admin himself whose own Telegram half reaches him too: his Telegram copy of the email would
+   * be the same notice twice, so sendPhoenixEmail withholds it (owner, 21 Dec 2026, "Fix the duplicates").
+   * Travels in the outbox payload with the rest of this input; it is not part of the dedupe key.
+   */
+  adminTelegramCovered?: boolean | null;
+  /**
    * A credential email's `metrics` and `ctaHref` (the reset code, the set-your-password link), sealed
    * by credential-seal.ts while the row waits in the outbox. Opened in memory only to send.
    */
@@ -2073,6 +2080,7 @@ async function sendNotificationEmailDirect(input: NotificationEmailInput): Promi
       overrides,
       templateKey: migratedTemplateKey,
       credentialEmail: input.credentialEmail ?? null,
+      adminTelegramCovered: input.adminTelegramCovered === true,
     });
   }
 
@@ -2083,6 +2091,7 @@ async function sendNotificationEmailDirect(input: NotificationEmailInput): Promi
     // Assurance Guard by definition. Declare it, or every offer/recruitment email blocks.
     externalRecipients: input.candidateEmail ? [input.candidateEmail] : undefined,
     credentialEmail: input.credentialEmail ?? null,
+    adminTelegramCovered: input.adminTelegramCovered === true,
     fanoutToBcc: true,
     from,
     // No unsubscribe header: Phoenix email is work email and nothing can be unsubscribed

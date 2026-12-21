@@ -22,6 +22,7 @@ import { OUTBOX_FIRST_ATTEMPT_TIMEOUT_MS, OUTBOX_RETRY_TIMEOUT_MS } from "@/lib/
 import { renderNotificationTemplate } from "@/lib/notifications/templates";
 import { notificationHrefForViewerRole } from "@/lib/notifications/hrefs";
 import { sendTelegramNotification } from "@/lib/notifications/telegram";
+import { adminTelegramCoversNoticeEmail } from "@/lib/notifications/admin-telegram-covered";
 import { isOneTapKind, type OneTapSendTarget, type OneTapTarget } from "@/lib/notifications/telegram-one-tap/token";
 import { isPermanentTelegramDeliveryError } from "@/lib/notifications/telegram-delivery-errors";
 import { sendPushNotification } from "@/lib/notifications/push";
@@ -1980,6 +1981,7 @@ async function buildChannelEmailInput(
   input: CreateSystemNotificationInput,
   recipient: RecipientProfile,
   resolvedPriority: string,
+  adminTelegramCovered = false,
 ): Promise<NotificationEmailInput> {
   const ctaHref = notificationHrefForViewerRole({
     fallbackHref: input.actionUrl ?? input.email?.ctaHref ?? null,
@@ -1989,6 +1991,8 @@ async function buildChannelEmailInput(
   const emailContent = await renderChannelContent({ ...input, actionUrl: ctaHref || input.actionUrl }, "email");
   const identity = resolvedEmailIdentity(input, recipient);
   return {
+    // Only ever true for a notice to the standing admin whose own Telegram half reaches him too.
+    ...(adminTelegramCovered ? { adminTelegramCovered: true } : {}),
     bcc: input.email?.bcc,
     candidateEmail: input.email?.candidateEmail ?? null,
     cc: input.email?.cc,
@@ -2095,6 +2099,38 @@ async function buildDeferredPushPayload(
   };
 }
 
+/**
+ * Will this notice's own Telegram half reach the standing admin? The rule is
+ * adminTelegramCoversNoticeEmail; this only reads what it needs, and only for HIS notices (a cheap
+ * address check first). Any read that fails answers no, so the Telegram copy of the email is kept.
+ */
+async function noticeTelegramReachesStandingAdmin(
+  input: CreateSystemNotificationInput,
+  recipient: RecipientProfile,
+  preferences: LoadedPreferences,
+  channels: readonly SystemNotificationChannel[],
+): Promise<boolean> {
+  const base = {
+    channels,
+    moduleTelegramOff: modulePreferenceDisabled(preferences, input, "telegram"),
+    recipientEmail: recipient.email,
+    telegramEnabled: preferences.telegram_enabled,
+  };
+  if (!adminTelegramCoversNoticeEmail({ ...base, connected: true, genericOnly: false, telegramAllowed: true })) return false;
+  try {
+    const governance = await resolveTelegramGovernance({ eventType: input.eventType, module: input.module });
+    const connection = await loadTelegramConnection({ ...input, recipientHrId: recipient.hrId, recipientUserId: recipient.userId });
+    return adminTelegramCoversNoticeEmail({
+      ...base,
+      connected: connection?.status === "connected" && Boolean(connection.telegram_chat_id),
+      genericOnly: governance.genericOnly || isSensitivePayroll(input),
+      telegramAllowed: governance.enabled,
+    });
+  } catch {
+    return false;
+  }
+}
+
 async function createSystemNotificationForRecipient(input: CreateSystemNotificationInput): Promise<SystemNotificationResult> {
   const eventKey = eventKeyFor(input);
   const policy = resolveNotificationPolicy(input);
@@ -2127,6 +2163,9 @@ async function createSystemNotificationForRecipient(input: CreateSystemNotificat
   const deliveries: SystemNotificationDeliveryResult[] = [];
   let emailAttempted = false;
   const quietHoursActive = isWithinQuietHours(preferences);
+  // A notice to the standing admin that goes by email AND by his own Telegram: the Telegram copy of
+  // its email would be the same notice in the same chat twice (owner, 21 Dec 2026, "Fix the duplicates").
+  const adminTelegramCovered = await noticeTelegramReachesStandingAdmin(input, recipient, preferences, deliveryChannels);
 
   for (const channel of deliveryChannels) {
     const idempotencyKey = `${eventKey}:${channel}:${recipient.userId ?? recipient.hrId ?? "unknown"}`;
@@ -2151,7 +2190,7 @@ async function createSystemNotificationForRecipient(input: CreateSystemNotificat
       // drained — the notification was silently lost.
       const deferredMetadata: Record<string, unknown> = { quietHours: true };
       if (channel === "email" && preferences.email_enabled) {
-        const emailInput = await buildChannelEmailInput(input, recipient, input.priority ?? policy.priority);
+        const emailInput = await buildChannelEmailInput(input, recipient, input.priority ?? policy.priority, adminTelegramCovered);
         const identity = validateNotificationEmailIdentity(emailInput);
         Object.assign(deferredMetadata, emailDeliveryMetadata(identity, emailInput));
         if (!identity.ok) {
@@ -2272,7 +2311,7 @@ async function createSystemNotificationForRecipient(input: CreateSystemNotificat
         continue;
       }
 
-      const emailInput = await buildChannelEmailInput(input, recipient, input.priority ?? policy.priority);
+      const emailInput = await buildChannelEmailInput(input, recipient, input.priority ?? policy.priority, adminTelegramCovered);
       const identity = validateNotificationEmailIdentity(emailInput);
       if (!identity.ok) {
         await upsertDelivery({

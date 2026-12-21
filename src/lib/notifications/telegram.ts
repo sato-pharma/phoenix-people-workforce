@@ -638,6 +638,31 @@ export async function answerTelegramCallback(callbackQueryId: string, text: stri
   }).catch(() => undefined);
 }
 
+/**
+ * Rewrites the words of a notification already in the chat, in the same title-then-message layout
+ * sendTelegramNotification uses. Never throws. Its one caller is the admin's email copy, which folds
+ * the same email sent again within minutes into the message he already has (admin-telegram-mirror.ts).
+ */
+export async function editTelegramNotification(input: {
+  chatId: string;
+  messageId: string;
+  message: string;
+  title: string;
+}): Promise<{ ok: true } | { error: string; ok: false }> {
+  const messageId = Number(input.messageId);
+  if (!input.chatId.trim()) return { error: "Telegram chat id is missing.", ok: false };
+  if (!Number.isInteger(messageId) || messageId <= 0) return { error: "Telegram message id is missing.", ok: false };
+  const text = telegramNotificationText(input);
+  if (!text) return { error: "Telegram message is empty.", ok: false };
+  const result = await callTelegram("editMessageText", {
+    chat_id: input.chatId,
+    disable_web_page_preview: true,
+    message_id: messageId,
+    text,
+  });
+  return result.ok ? { ok: true } : { error: result.error, ok: false };
+}
+
 /** Replaces a sent message's buttons. Never throws: the decision is already made when this runs. */
 export async function editTelegramButtons(chatId: string, messageId: number, rows: InlineButton[][]): Promise<void> {
   await callTelegram("editMessageReplyMarkup", {
