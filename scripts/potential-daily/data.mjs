@@ -57,7 +57,7 @@ export async function load() {
   const seatMap = new Map();
   for (const s of seats) {
     if (s.is_other_pseudo_dm || !open.has(s.line_code)) continue;
-    const held = seatMap.get(s.seat_id) ?? { ...s, people: [], customers: new Set(), filled: new Set(), linked: new Set(), bySystem: 0, byHand: 0, links: 0, waiting: 0, rx: {}, added: nothingAdded(), firstFigure: new Map(), firstLink: new Map() };
+    const held = seatMap.get(s.seat_id) ?? { ...s, people: [], customers: new Set(), filled: new Set(), linked: new Set(), linkCount: new Map(), bySystem: 0, byHand: 0, links: 0, waiting: 0, rx: {}, added: nothingAdded(), firstFigure: new Map(), firstLink: new Map() };
     if (s.occupant_hr_id) held.people.push(key(s.occupant_hr_id));
     seatMap.set(s.seat_id, held);
   }
@@ -82,18 +82,24 @@ export async function load() {
     if (l.origin === "manual") s.byHand += 1; else s.bySystem += 1;
     if (l.direct_order && !l.sato_code?.trim()) { s.waiting += 1; if (day === yesterday) s.added.waiting += 1; continue; }
     s.linked.add(l.customer_id);
+    s.linkCount.set(l.customer_id, (s.linkCount.get(l.customer_id) ?? 0) + 1);
     s.links += 1;
     if (day === yesterday) s.added.links += 1;
     if (day && !(s.firstLink.get(l.customer_id) <= day)) s.firstLink.set(l.customer_id, day);
   }
+  // Each customer's stage, the app's own potentialStage (src/lib/phoenix-crm/potential-dashboard-rules.ts): filled; else
+  // "ready" with PHARMACY_LINKS_MIN (2) or more LINKED pharmacies — he can fill it now; else he still needs pharmacies.
+  const LINKS_MIN = 2;
   for (const s of seatMap.values()) {
     s.added.filled = [...s.firstFigure.values()].filter((day) => day === yesterday).length;
     s.added.linked = [...s.firstLink.values()].filter((day) => day === yesterday).length;
+    s.ready = [...s.customers].filter((c) => !s.filled.has(c) && (s.linkCount.get(c) ?? 0) >= LINKS_MIN).length;
+    s.needs = s.customers.size - s.filled.size - s.ready;
   }
   const lines = {};
   for (const s of seatMap.values()) {
     const line = (lines[s.line_code] ??= { code: s.line_code, name: s.line_name, seats: [], products: [...new Set(products.filter((p) => p.line === s.line_name).map((p) => p.family))].sort() });
-    line.seats.push({ seat: s.seat_id, dm: dmMap.get(s.parent_seat_id) ?? { seat: s.parent_seat_id ?? "none", region: s.region_name ?? "", acting: false, people: [] }, region: s.region_name, area: s.area_name, people: s.people.map((h) => ({ hr: h, ...nameOf.get(h) })), customers: s.customers.size, filled: s.filled.size, linked: s.linked.size, links: s.links, waiting: s.waiting, bySystem: s.bySystem, byHand: s.byHand, rx: s.rx, added: s.added });
+    line.seats.push({ seat: s.seat_id, dm: dmMap.get(s.parent_seat_id) ?? { seat: s.parent_seat_id ?? "none", region: s.region_name ?? "", acting: false, people: [] }, region: s.region_name, area: s.area_name, people: s.people.map((h) => ({ hr: h, ...nameOf.get(h) })), customers: s.customers.size, filled: s.filled.size, ready: s.ready, needs: s.needs, linked: s.linked.size, links: s.links, waiting: s.waiting, bySystem: s.bySystem, byHand: s.byHand, rx: s.rx, added: s.added });
   }
   return { today, yesterday, lines };
 }
