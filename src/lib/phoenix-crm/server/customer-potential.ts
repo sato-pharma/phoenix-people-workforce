@@ -174,8 +174,8 @@ function applies(customer: CustomerRow): boolean {
   return customer.listType === "PM" && customer.status === "active";
 }
 
-/** The customer's active clinics that carry a usable location. */
-async function readClinics(seat: OrgSeat, isTest: boolean, customerId: string): Promise<GeoPointLike[]> {
+/** One customer's active clinics that carry a usable location. */
+async function readClinicsOf(seat: OrgSeat, isTest: boolean, customerId: string): Promise<GeoPointLike[]> {
   const { data, error } = await getSupabaseAdmin()
     .from("phoenix_crm_places")
     .select("lat, lon, pin_lat, pin_lon")
@@ -190,6 +190,42 @@ async function readClinics(seat: OrgSeat, isTest: boolean, customerId: string): 
     else if (isUsableFix(row.pin_lat, row.pin_lon)) clinics.push({ lat: Number(row.pin_lat), lon: Number(row.pin_lon) });
   }
   return clinics;
+}
+
+/**
+ * The real customer a test customer was copied from: the same seat and the same carried-over contact. Null for a
+ * test customer added by hand, which has no twin.
+ */
+async function realTwinOf(seat: OrgSeat, testCustomerId: string): Promise<string | null> {
+  const supabase = getSupabaseAdmin();
+  const own = await supabase.from("phoenix_crm_customers").select("reference_contact_crm_id").eq("id", testCustomerId).eq("is_test", true).maybeSingle();
+  throwIfError(own.error);
+  const ref = (own.data as Row | null)?.reference_contact_crm_id;
+  if (ref === null || ref === undefined) return null;
+  const twin = await supabase
+    .from("phoenix_crm_customers")
+    .select("id")
+    .eq("seat_id", seat.seatId)
+    .eq("reference_contact_crm_id", ref)
+    .eq("list_type", "PM")
+    .eq("is_test", false)
+    .limit(1)
+    .maybeSingle();
+  throwIfError(twin.error);
+  return twin.data ? String((twin.data as Row).id) : null;
+}
+
+/**
+ * The clinics the pharmacies are looked for around. A test customer whose own clinic was never captured stands
+ * on its real twin's clinics (owner, 21 Dec 2026: the recommendations did not show on test accounts — 905 of
+ * the 1,004 test PM customers had no located clinic, while every real one had). Read only: nothing is written
+ * onto the twin, and what the test account links stays a test entry.
+ */
+async function readClinics(seat: OrgSeat, isTest: boolean, customerId: string): Promise<GeoPointLike[]> {
+  const clinics = await readClinicsOf(seat, isTest, customerId);
+  if (clinics.length > 0 || !isTest) return clinics;
+  const twin = await realTwinOf(seat, customerId);
+  return twin ? readClinicsOf(seat, false, twin) : clinics;
 }
 
 async function readActiveLinks(customerId: string): Promise<Row[]> {

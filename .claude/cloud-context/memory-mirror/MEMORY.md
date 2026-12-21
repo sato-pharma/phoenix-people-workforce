@@ -32,21 +32,11 @@
 
 
 ## Inbox — new notes land here
-- [Satoslim outage resend, 19 Dec](satoslim-outage-resend-2026-12-19.md) - 101 buyers of 17–19 Dec got the confirmation again (77 + 24); recipe corrected in PR 1351.
-- [Nada D13 hand pins, 20 Dec](hand-pins-for-nada-d13-sheet-shops-2026-12-20.md) - 5 sheet codes pinned + العطار الشهداء code freed (114 offered, was 109); the rest not on Google or on no sheet.
-- [Ibrahim Rageb's pins, 20 Dec](hand-pins-for-ibrahim-rageb-kafr-battikh-2026-12-20.md) - Pedia D26: القصبي + الوسطاني عبيد pinned; IS 350781 الملاح stays at Damietta city ON PURPOSE.
-- [Unmark a certificate filed as a CV](a-certificate-filed-as-a-cv-is-unmarked-by-its-file-kind.md) - set ats_files.kind='certificate'; never the extraction is_cv (per-candidate). Done for 2 files 20 Dec.
-- [Ahmed Farag's pins, 20 Dec](hand-pins-for-ahmed-farag-gharbia-1-2026-12-20.md) - AIF D14 Tanta: 11 codes at 8 places, seat 103 → 106 of 106; Tanta's catch-all point 30.78649,31.00037 is never a pin.
-- [Khaled Saied's pins, 20 Dec](hand-pins-for-khaled-saied-pedia-gharbia-1-2026-12-20.md) - Pedia D14: 14 codes at 10 places, 115 → 124 shops offered, 89 of 91 doctors; البنداري left (PS 1509023 already on its place).
-- [Fatma Gharib's pins, 20 Dec](hand-pins-for-fatma-gharib-zahraa-maadi-2026-12-20.md) - CNS GZ5: علام pinned (IS 429496, PS 1533551, RM 1250271); حميد has no sheet code; أنيس ورمزي = her "الحلفاوي" link.
-- [Mai Abdelsamea's pins, 20 Dec](hand-pins-for-mai-abdelsamea-sharkia-2-2026-12-20.md) - AIF D25 Faqous/Kafr Saqr: 7 codes at 6 places, shops offered 76 → 81; Kafr Saqr's catch-all point 30.77829,31.63687 is never a pin.
-- [Ragaa Mosaad's pins, 20 Dec](hand-pins-for-ragaa-mosaad-masir-2026-12-20.md) - AIF D16 مسير: ياسر شاهين + الحسيني pinned (4 codes), doctors with an offer 92 → 98 of 100; Masir's sheet shops sit under B199-1, not B199-3.
-- [Nora Kamal's pins, 20 Dec](hand-pins-for-nora-kamal-menoufia-1-2026-12-20.md) - Pedia D12: 12 codes at 8 places + 2 street pins, shops offered 93 → 101; اميرة شبل = Google's وليد النبوي; Berket's catch-all 30.638678,31.081111 is never a pin.
-- [Mohamed Khaled's pins, 20 Dec](hand-pins-for-mohamed-khaled-fayoum-2026-12-20.md) - AIF GZ6 Fayoum: 20 codes at 15 places + 4 street pins + 4 sign-name codes (اسلام, المطافي, ابو الغيط), doctors with an offer 105 → 114 of 115, shops 27 → 49; the sheets name the pharmacist, the rep the sign; Ibshaway's catch-all 29.357014,30.680538 is never a pin.
-- [Hagar Abu zeid's pins, 20 Dec](hand-pins-for-hagar-abu-zeid-cairo-east-2-2026-12-20.md) - Pedia CA4: 12 codes pinned (9 by their sheet street address — his rule: a clear address is pinned on its street), doctors with an offer 103 → 104 of 104, shops 152 → 166; خالد صبحي held back by a person's record of its code — by design.
-- [Sherif Medhat's pins, 20 Dec](hand-pins-for-sherif-medhat-cairo-east-2-2026-12-20.md) - AIF Cairo East 2: 31 codes at 24 places + 6 street pins + 2 address pins (احمد السيد, الايمان), shops offered 123 → 153; القلج الجديدة, الصيني and ابو ليلة are pinned but too far from any clinic.
-- [Anthropic audit, 21 Dec](max-plan-is-not-api-credit-phoenix-keys-are-another-login.md) - both production keys are ONE Console org (e6c91471) — the "backup" is no backup; spare key = 2nd org; o-gaweesh's Ultra org is unlinked, $0, no keys.
-- [The spare no longer joins TCL, 20 Dec](the-spare-no-longer-joins-the-tcl-tablet.md) - it hid on the tablet's hotspot 23:03–23:36 while the laptop sat on the iPhone; TCL removed from netplan + live wpa_supplicant, no reconnect.
+- [Customer potential pictures are SIMPLE, 21 Dec](customer-potential-daily-pictures-are-simple.md) - finished · remaining · pharmacies done, potential missing · chase today · not started (zero links) · stalled 3 days; 09:00 and 18:00 runs; never re-add Rx or system/by-hand to the picture (totals.json keeps them).
+- [Hand pins for Farah Mossad, Nasr City, 21 Dec](hand-pins-for-farah-mossad-sheet-shops-2026-12-21.md) - 10 placed by the app's rules from Google's free reserve, then 14 codes / 9 shops hand-pinned by name + address; skips and undo file.
+- [Distributor sheet pharmacies onto a rep's list, 21 Dec](putting-distributor-sheet-pharmacies-on-a-reps-list.md) - the line's two books, the app's classifier, dedupe by Ibn Sina code, `load-crm-list` as waiting; its proof read fails over ~200 names, verify by SQL. First: Mohamed Hamed CA3, 255.
+- [Hand pins for Ahmed Shaaban, Helwan-Maadi, 21 Dec](hand-pins-for-ahmed-shaaban-helwan-maadi-2026-12-21.md) - 12 codes / 8 shops pinned, skips and why, undo file; December's free Google listing+suggestion allowance is spent, names read in the browser pane.
+- [Hand pins for Mohamed Ahmed Hafez, Beni Suef, 21 Dec](hand-pins-for-mohamed-ahmed-hafez-beni-suef-2026-12-21.md) - 7 codes at 6 Google points; shops offered 73 -> 79; undo in session ba011a7c's scratchpad.
 
 
 

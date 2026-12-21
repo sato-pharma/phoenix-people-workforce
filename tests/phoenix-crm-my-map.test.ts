@@ -248,6 +248,12 @@ export function runPhoenixCrmMyMapTests(): void {
   assert.ok(cardMap.includes('gestureHandling: "none"'), "the card's map is a picture: no drag, no zoom");
   assert.doesNotMatch(cardMap, /\blabel:/, "no count is printed on a sampled pin");
   assert.ok(cardMap.includes("{!failed ? ("), "a failed load leaves the drawn picture in place");
+  // 🔴 MapLibre's .maplibregl-map sets position: relative on the map's own box, which beat `absolute inset-0` there:
+  // the box fell to 2px and the card showed a blank white box (production, 21 Dec 2026). The wrapper holds the place.
+  const mapBox = cardMap.slice(cardMap.lastIndexOf("<div", cardMap.indexOf("ref={elementRef}")), cardMap.indexOf("ref={elementRef}"));
+  assert.doesNotMatch(mapBox, /\babsolute\b|\binset-0\b/, "the map's own box is never positioned — MapLibre's stylesheet overrides it");
+  assert.match(mapBox, /\bh-full w-full\b/, "the map's own box fills its wrapper");
+  assert.match(cardMap, /<div className=\{`absolute inset-0 \$\{showMap/, "a wrapper holds the map over the drawn picture");
 
   // The four landing pages carry the card, each under its own Suspense.
   for (const file of [

@@ -50,4 +50,4 @@ the sales in is `sales-imports.md`.
 - 🔴 **/sales/dm-assessment READS A REP'S HISTORY BY THE REP'S AREAS AND BRICKS, NOT BY TENURE** (owner, 2026-11-28: "even if the date I choose is before the hiring date"). Achievement per month sums the closing's achievement rows for `foldAreaCodeForLine(line, area, period)` — so a Beni Suef rep's months up to Aug 2026 read "Fayoum - Beni Suef" as the closing reported them, with the rep credited THEN; a brick is the rep's when it sits in one of the rep's areas today, and its months are listed wherever the closing booked them ("Was under another district"). Growth = monthly average since the hire month ÷ before it, else the window's earlier half ÷ later half. Brick sales and customers drop direct orders (no brick before 2026-08) and El Qema. Domain: `src/lib/sales/dm-assessment/`; pinned by `tests/dm-assessment.test.ts`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (58):** `.claude/module-notes/sales-attribution.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (59):** `.claude/module-notes/sales-attribution.md` — open it before acting on anything this module's notes may cover.
