@@ -278,7 +278,10 @@ function whoReadsTheBoard() {
   assert.equal(potentialBoardAudience(viewer({ role: "National Sales Manager", managerSeats: [seat("nsm", "NSM")] })), "team");
   assert.equal(potentialBoardAudience(viewer({ role: "CEO" })), "company", "the CEO reads every line (owner, 17 Dec 2026: \"everydm and above\")");
   assert.equal(potentialBoardAudience(viewer({ role: "Medical Rep" })), null, "a rep reads his own customers on their pages, never the board");
-  assert.equal(potentialBoardAudience(viewer({ isTestPersona: true, isSuperAdmin: true })), null, "a test persona never reads real entries");
+  // A test login reads the board as the person it mirrors (owner, 21 Dec 2026: "Show it to tests").
+  assert.equal(potentialBoardAudience(viewer({ isTestPersona: true, role: "District Manager", managerSeats: [seat("dm", "DM")] })), "team", "a test district manager reads his team, as the manager he mirrors");
+  assert.equal(potentialBoardAudience(viewer({ isTestPersona: true, role: "CEO" })), "company", "a test CEO reads every line");
+  assert.equal(potentialBoardAudience(viewer({ isTestPersona: true, role: "Medical Rep" })), null, "a test rep reads the board no more than a real rep");
 }
 
 function theBoard() {
@@ -577,6 +580,11 @@ function theScreensHoldTheirGates() {
 
   const loader = stripComments(read("src/lib/phoenix-crm/server/customer-potential.ts"));
   assert.match(loader, /readsPotentialOnCustomerPage\(viewer, seat\)/, "🔴 the customer page's section is the named people's only");
+  // A test customer whose own clinic was never captured is offered pharmacies around its real twin's clinic (owner,
+  // 21 Dec 2026), on the screen and in the save alike — both read through readClinics.
+  assert.match(loader, /if \(clinics\.length > 0 \|\| !isTest\) return clinics;\s*const twin = await realTwinOf\(seat, customerId\);\s*return twin \? readClinicsOf\(seat, false, twin\) : clinics;/, "a test customer falls back to its real twin's clinics");
+  assert.match(loader, /\.eq\("reference_contact_crm_id", ref\)[\s\S]{0,80}\.eq\("is_test", false\)/, "the twin is the real customer copied from the same contact");
+  assert.equal((loader.match(/readClinicsOf\(/g) ?? []).length, 3, "only readClinics reads a customer's clinics directly");
 
   const section = stripComments(read("src/components/phoenix-crm/customer-potential.tsx"));
   assert.match(section, /if \(!view\.shown \|\| !view\.applies\) return null;/, "the section is not drawn for anybody else");
