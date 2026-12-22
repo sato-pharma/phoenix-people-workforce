@@ -515,6 +515,16 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
     credential: { kind: "env", anyOf: [["META_COMMENTS_ACCESS_TOKEN"]] },
     health: { kind: "heartbeat", slugs: ["phoenix-satoslim-comment-replies"] },
   },
+  {
+    id: "google-analytics-satoslim",
+    name: "Google Analytics (Satoslim shop)",
+    provider: "Google",
+    category: "Online orders",
+    usedFor: "Reads, read-only, how many visitors opened the Satoslim shop, saw the product, started the order form and placed an order, for the Satoslim dashboard.",
+    credential: { kind: "env", anyOf: [["ANDROID_MANAGEMENT_KEY"]] },
+    health: { kind: "none", why: "Google is asked when the dashboard opens, and a failed read is said on the dashboard itself." },
+    notes: ["It borrows the Managed Google Play key; that service account is a Viewer of the property \"Satoslim shop\" inside Google Analytics."],
+  },
   // ── Hiring ─────────────────────────────────────────────────────────────────────────────────────────────
   {
     id: "zoom",
