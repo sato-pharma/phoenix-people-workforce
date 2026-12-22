@@ -26,6 +26,7 @@
 //
 // 🔒 NOT ONE ROUNDED CORNER (AGENTS.md §4).
 
+import { printedAreaName } from "@/lib/recruitment/job-posts/area-names";
 import { antiInfective, calligraphy, cns, hrPremium, type HandMadeParts } from "@/lib/recruitment/job-posts/hand-made-designs";
 
 export type JobPostLine = { lead: string; rest: string };
@@ -192,7 +193,7 @@ export function jobPostFileStem(content: Pick<JobPostContent, "title">, area?: s
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "");
   const base = slug(content.title) || "job-post";
-  return area ? `${base}-${slug(area) || "area"}` : base;
+  return area ? `${base}-${slug(printedAreaName(area)) || "area"}` : base;
 }
 
 /** More governorates than this no longer read as a place, and the longest four still fit the facts strip. */
@@ -419,7 +420,7 @@ function parts(c: JobPostContent, a: JobPostAssets): Parts {
   const areas = (cls = "", style = "") =>
     n > 0
       ? `<div class="areas ${n === 1 ? "one " : n <= 4 ? "few " : n <= 8 ? "some " : ""}${cls}" style="${style}"><div class="ak"><s></s>Hiring in${n > 1 ? ` ${n} ${noun}s` : ""}</div><div class="al">${c.areas
-          .map((area) => `<span><i></i>${escapeHtml(area)}</span>`)
+          .map((area) => `<span><i></i>${escapeHtml(printedAreaName(area))}</span>`)
           .join("")}</div></div>`
       : "";
   const applySub = `Send your CV on WhatsApp and choose <b>${escapeHtml(c.menuName)}</b>${n > 1 ? ` and your ${noun}` : ""} &mdash; or apply at <b>${escapeHtml(c.careers)}</b>`;

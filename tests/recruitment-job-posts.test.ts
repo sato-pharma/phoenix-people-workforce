@@ -145,6 +145,18 @@ export function runRecruitmentJobPostsTests() {
     const together = renderJobPostHtml(both, key, ASSETS);
     assert.ok(together.includes("Suez &amp; Alexandria") && !together.includes("Haram-Faisal"), `${key}: the all-areas picture names both governorates`);
   }
+  // 🔴 TWO AREAS ARE PRINTED IN PLAIN WORDS (owner, 23 Dec 2026: "Fix the two names"). The post still carries
+  // the list's own spelling, because the governorates are looked up by it.
+  for (const { key } of JOB_POST_TEMPLATES) {
+    const areas = ["Down town", "Giza - Giza Centers"];
+    const both = post({ ...saved, areas, places: jobPostPlaces(areas, "area") });
+    const downtown = renderJobPostHtml(jobPostForArea(both, "Down town"), key, ASSETS);
+    assert.equal(occurrences(downtown, ">Downtown<"), 1, `${key}: the band says Downtown`);
+    assert.ok(!/down town/i.test(downtown) && downtown.includes("Cairo"), `${key}: never the list's spelling, and still placed in Cairo`);
+    const together = renderJobPostHtml(both, key, ASSETS);
+    assert.ok(together.includes(">Downtown<") && together.includes(">Giza Centers<"), `${key}: the all-areas picture prints both names`);
+    assert.ok(!together.includes("Giza - Giza"), `${key}: Giza is said once`);
+  }
   // The region list is written in reading order, and holds exactly the governorates each region holds.
   for (const code of candidateRegionCodes) {
     const held = REGION_GOVERNORATES[code];
@@ -225,6 +237,8 @@ export function runRecruitmentJobPostsTests() {
   // ── File names ─────────────────────────────────────────────────────────────────────────────────
   assert.equal(jobPostFileStem({ title: "Medical Representative" }), "medical-representative");
   assert.equal(jobPostFileStem({ title: "Medical Representative" }, "Cairo East 1"), "medical-representative-cairo-east-1");
+  assert.equal(jobPostFileStem({ title: "Medical Representative" }, "Down town"), "medical-representative-downtown");
+  assert.equal(jobPostFileStem({ title: "Medical Representative" }, "Giza - Giza Centers"), "medical-representative-giza-centers");
   assert.equal(jobPostFileStem({ title: "///" }), "job-post", "a title with nothing usable still gets a name");
 
   // ── The rules a title and a post obey ──────────────────────────────────────────────────────────
