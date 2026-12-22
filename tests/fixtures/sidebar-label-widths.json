@@ -277,7 +277,8 @@
     "Customer Potential": 117,
     "Training Passes": 87,
     "Potential vs Sales": 100,
-    "Younis": 38
+    "Younis": 38,
+    "Clinical Trials": 74
   },
   "portal": {
     "All Marketing Requests": 131,
@@ -376,7 +377,8 @@
     "Visits Report": 72,
     "Customer potential": 110,
     "Potential vs sales": 96,
-    "Younis": 37
+    "Younis": 37,
+    "Clinical Trials": 74
   },
   "bottom-bar": {
     "360": 18,
@@ -479,7 +481,8 @@
     "Satoslim chats": 41,
     "Potential": 43,
     "Vs sales": 23,
-    "Younis": 31
+    "Younis": 31,
+    "Trials": 25
   },
   "fallback": {
     "admin": {
@@ -760,7 +763,8 @@
       "Customer Potential": 117,
       "Training Passes": 98,
       "Potential vs Sales": 109,
-      "Younis": 42
+      "Younis": 42,
+      "Clinical Trials": 82
     },
     "portal": {
       "All Marketing Requests": 133,
@@ -859,7 +863,8 @@
       "Visits Report": 74,
       "Customer potential": 110,
       "Potential vs sales": 101,
-      "Younis": 40
+      "Younis": 40,
+      "Clinical Trials": 78
     },
     "bottom-bar": {
       "360": 17,
@@ -962,7 +967,8 @@
       "Satoslim chats": 42,
       "Potential": 43,
       "Vs sales": 26,
-      "Younis": 33
+      "Younis": 33,
+      "Trials": 27
     }
   }
 }
