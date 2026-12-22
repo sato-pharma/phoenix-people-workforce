@@ -2206,7 +2206,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
             </div>
             <div className="flex-1 space-y-3 overflow-y-auto p-4">
               {selectedRequest.overlapWarnings.length > 0 ? (
-                <ReportDrawerSection title="Overlap intelligence" tone="warning">
+                <ReportDrawerSection title="Leave overlap" tone="warning">
                   <div className="mt-2 space-y-1.5">
                     {selectedRequest.overlapWarnings.map((warning) => (
                       <p className="break-words text-phx-sm font-semibold text-amber-900" key={`${warning.code}-${warning.relatedRequestIds.join("-")}`}>{warning.message}</p>

@@ -848,7 +848,7 @@ const PM_GPM_DASHBOARDS: readonly DashboardLink[] = [
   { href: "/employee-portals/plans", icon: CalendarDays, label: "My Plans" },
   { href: "/employee-portals/source-of-sales", icon: ChartColumnBig, label: "Source of Sales" },
   { href: "/employee-portals/weekly-sales", icon: CalendarRange, label: "Weekly Sales" },
-  { href: "/employee-portals/roi", icon: PieChart, label: "ROI Intelligence" },
+  { href: "/employee-portals/roi", icon: PieChart, label: "ROI Dashboard" },
   { href: "/employee-portals/coaching-analytics", icon: ClipboardCheck, label: "Coaching Analytics" },
   { href: "/employee-portals/double-visit-analytics", icon: Network, label: "Double-Visit Analytics" },
   { href: "/employee-portals/organogram", icon: Building2, label: "Organogram" },

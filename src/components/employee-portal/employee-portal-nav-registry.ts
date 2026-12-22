@@ -146,7 +146,7 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   // No `permission`: the door is the QPPV's HR id (canOpenPvTrainingEvidence), carried in by the flag.
   { label: "PV training", fullLabel: "PV Training Evidence", href: "/employee-portals/pv-training-evidence", icon: FileText, flags: ["showPvTrainingEvidenceTab"] },
   { label: "Analytics", fullLabel: "Attendance Analytics", href: "/employee-portals/fingerprint-analytics", icon: Fingerprint, flags: ["showFingerprintReportTab"], permission: { resource: "attendance", action: "read" } },
-  // Sales Intelligence (Product / Group Product Managers)
+  // Sales pages (Product / Group Product Managers)
   // Sales vs Target leads the sales group: it is the field force's daily dashboard and the only
   // sales destination a Medical Rep can open, so it must be reachable from the phone bottom bar
   // rather than the desktop sidebar alone.
@@ -155,7 +155,7 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   // Daily Forecast — the CNS reps' boxes for today, a Phoenix CRM tab (owner, 2026-10-01). No
   // `permission`: the gate is the module's own answer (`forecastIsOffered`), carried in by the flag.
   { label: "Daily Forecast", fullLabel: "Daily Forecast", href: "/employee-portals/field-crm/forecast", icon: PackageCheck, flags: ["showDailyForecastTab"] },
-  { label: "ROI", fullLabel: "ROI Intelligence", href: "/employee-portals/roi", icon: Target, flags: ["showRoiIntelligenceTab"] },
+  { label: "ROI", fullLabel: "ROI Dashboard", href: "/employee-portals/roi", icon: Target, flags: ["showRoiIntelligenceTab"] },
   { label: "SoS", fullLabel: "Source of Sales", href: "/employee-portals/source-of-sales", icon: ChartColumnBig, flags: ["showSourceOfSalesTab"], permission: { resource: "sales", action: "read" } },
   // The three sales destinations below plus My Visits/Team Calendar further down were in the
   // sidebar but never in this registry, so the mobile bottom bar and the profile quick-nav grid

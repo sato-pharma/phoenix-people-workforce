@@ -26,7 +26,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-// Sales Intelligence section is Product / Group Product Managers only. Coaching reports
+// This page is Product / Group Product Managers only. Coaching reports
 // are auto-scoped to the viewer's line + department inside getCoachingReports
 // (filterSummariesForAccess), so PM/GPM see only their own line.
 const COACHING_ANALYTICS_PORTAL_ROLES = new Set(["Product Manager", "Group Product Manager", "Marketing Manager"]);
@@ -73,7 +73,7 @@ export default async function PortalCoachingAnalyticsPage() {
 
   return (
     <EmployeePortalPageShell
-      badge="Sales Intelligence"
+      badge="Coaching"
       description="Field coaching performance for your line — coverage, average scores by zone, and per-rep development trends."
       errorBoundaryTitle="Coaching Analytics unavailable"
       title="Coaching Analytics"

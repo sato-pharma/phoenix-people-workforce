@@ -264,7 +264,7 @@ export const API_PAGE_MAP: Readonly<Record<string, ApiPageTargets>> = {
   "/api/direct-orders/variances": { admin: "/admin/direct-orders/pharmacy-variances" },
 
   // ── Marketing ───────────────────────────────────────────────────────────────────────────────────
-  "/api/marketing": { admin: "/admin/sales-marketing-intelligence", portal: "/employee-portals/roi" },
+  "/api/marketing": { admin: "/admin/roi-dashboard", portal: "/employee-portals/roi" },
   "/api/market-awareness": { admin: "/admin/market-awareness", portal: "/employee-portals/market-awareness" },
   "/api/market-awareness/inbox": { admin: "/admin/market-awareness/inbox", portal: "/employee-portals/market-awareness/inbox" },
   // Product Managers only — the map checks a portal target as a Medical Rep, who never sees these, so admin only.

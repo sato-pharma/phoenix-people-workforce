@@ -87,7 +87,7 @@ The Employee Portal gives every employee a role-aware, mobile-first personal wor
 
 ### Field Operations
 
-- Field Workforce Compliance, Attendance Device Mapping, Outstation Intelligence
+- Field Workforce Compliance, Attendance Device Mapping, Outstation Expenses
 
 ### Communication & Access
 
@@ -97,7 +97,7 @@ The Employee Portal gives every employee a role-aware, mobile-first personal wor
 
 - Personal Profile, Mobile-First Dashboard, Payslips Access, Request Submission, Approval Visibility, Notifications
 
-### Reporting & Intelligence
+### Reporting
 
 - Sales and Performance Reporting, Workforce Analytics, Vacancy Reports, Coaching and Performance
 

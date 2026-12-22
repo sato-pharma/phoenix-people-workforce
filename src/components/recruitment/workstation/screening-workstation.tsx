@@ -15,7 +15,7 @@
 //   1. WORK QUEUE      what needs attention, and which seat  — narrows, never navigates
 //   2. CANDIDATE LIST  a compact vertical queue              — the CV is chosen here
 //   3. CV              the real document, always open        — the largest thing on the screen
-//   4. INTELLIGENCE    snapshot, fit, history, notes         — beside the CV, not behind it
+//   4. DETAILS         snapshot, fit, history, notes         — beside the CV, not behind it
 //
 // The header and the decision bar sit above 3 and 4, so a decision is always in the same place.
 //
@@ -1657,7 +1657,7 @@ export function ScreeningWorkstation({
               tab={tab}
             />
           </div>
-          {!showPanel && !focus ? <PaneSpine label="Intelligence" onOpen={() => setPanelOpen(true)} side="right" /> : null}
+          {!showPanel && !focus ? <PaneSpine label="Details" onOpen={() => setPanelOpen(true)} side="right" /> : null}
         </div>
       </div>
     </div>

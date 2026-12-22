@@ -1066,7 +1066,7 @@ function SalesDashboardContent({
             <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-orange-500/20 bg-orange-500/5 px-3 py-1 backdrop-blur-sm">
               <span className="h-1.5 w-1.5 rounded-full bg-orange-400 shadow-[0_0_6px_rgba(249,115,22,0.5)]" />
               <span className="text-phx-sm font-bold uppercase tracking-[0.2em] text-orange-600">
-                {portalMode ? "Employee Sales" : "Sales Intelligence"}
+                {portalMode ? "Employee Sales" : "Sales"}
               </span>
             </div>
             <h1 className="text-4xl font-black tracking-tight text-slate-950 sm:text-5xl">
@@ -1120,7 +1120,7 @@ function SalesDashboardContent({
         </div>
       </div>
 
-      {/* Executive Summary Intelligence */}
+      {/* Executive Summary */}
       {hasData && (
         <div className="relative overflow-hidden rounded-2xl border border-phx-line bg-gradient-to-r from-slate-50 to-white p-5 shadow-sm">
           <div className="pointer-events-none absolute -right-20 -top-20 h-48 w-48 rounded-full bg-orange-200/25 blur-3xl" />
@@ -1129,7 +1129,7 @@ function SalesDashboardContent({
               <Brain className="h-5 w-5" />
             </div>
             <div className="flex-1">
-              <h3 className="text-sm font-black uppercase tracking-[0.1em] text-slate-900">Executive Intelligence</h3>
+              <h3 className="text-sm font-black uppercase tracking-[0.1em] text-slate-900">Executive Summary</h3>
               <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="flex items-center gap-2 rounded-lg border border-emerald-200/60 bg-emerald-50/50 px-3 py-2">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />

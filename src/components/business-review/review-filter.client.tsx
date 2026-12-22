@@ -4,7 +4,7 @@
 //
 // A plain GET form, deliberately. Every apply is a real navigation, so the page's server-side role
 // gate re-runs on the new window instead of a client fetch quietly reusing the gate that passed for
-// the previous one. It matches the house filter pattern in Sales & Marketing Intelligence.
+// the previous one. It matches the house filter pattern in the ROI Dashboard.
 //
 // TWO MONTH SELECTS, NOT `type="month"`. The picker offers only months the data actually holds, so
 // a manager cannot pick a window that turns out to be blank, and the cache cannot be asked for an

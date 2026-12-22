@@ -693,7 +693,7 @@ export function ExpensesDashboard({
           ? "Track your outstation expense distribution across trip month, payout month, specialist, status, and transportation with refined dashboard views."
           : "Use this dashboard to review historical uploads, employee outstation requests, manual entries, status, request type, and location in one compact surface."
         }
-        eyebrow={portalMode ? "Employee Outstation Expenses" : "Outstation Expense Intelligence"}
+        eyebrow={portalMode ? "Employee Outstation Expenses" : "Outstation Expenses"}
         icon={<BarChart3 className="h-3.5 w-3.5" />}
         title={portalMode ? "My Outstation Expenses Dashboard" : "Outstation Expenses Dashboard"}
       />

@@ -47,7 +47,7 @@ export default async function CrmToolsPage() {
   return (
     <div className="space-y-6">
       <AdminPageHero
-        description="Visits, GPS check-ins, contacts, data integrity, double-visit intelligence and field workforce compliance — in one place."
+        description="Visits, GPS check-ins, contacts, data integrity, double-visit analytics and field workforce compliance — in one place."
         eyebrow="Field Operations"
         icon={<Database className="h-3.5 w-3.5" />}
         title="CRM"

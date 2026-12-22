@@ -124,7 +124,7 @@ export async function MmRoiSection({ access }: { access: AccessContext }) {
   } catch {
     return (
       <Shell title="Line ROI vs Spend" icon={TrendingUp}>
-        <Note tone="warn">Couldn&apos;t load ROI intelligence right now — refresh to try again.</Note>
+        <Note tone="warn">Couldn&apos;t load the ROI Dashboard right now — refresh to try again.</Note>
       </Shell>
     );
   }

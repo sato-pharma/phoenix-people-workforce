@@ -80,7 +80,7 @@ export function ExpenseCommandDashboard({
         setError(null);
       } catch (cause) {
         if (cancelled) return;
-        setError(cause instanceof Error ? cause.message : "Could not load expense intelligence.");
+        setError(cause instanceof Error ? cause.message : "Could not load the outstation expenses.");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -128,7 +128,7 @@ export function ExpenseCommandDashboard({
   return (
     <div className="space-y-5">
       <AdminPageHero
-        eyebrow="Outstation Intelligence"
+        eyebrow="Outstation Expenses"
         icon={<Radar className="h-3.5 w-3.5" />}
         title="Outstation Expense Command Center"
         description="Every outstation expense — historical uploads, live employee submissions, and admin manual entries — unified with a live spend heatmap, cross-filters, and one-click export."
@@ -211,7 +211,7 @@ export function ExpenseCommandDashboard({
         </>
       ) : !error ? (
         <AdminCallout tone="neutral">
-          <span>Loading outstation expense intelligence…</span>
+          <span>Loading outstation expenses…</span>
         </AdminCallout>
       ) : null}
     </div>

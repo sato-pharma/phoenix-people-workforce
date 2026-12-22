@@ -19,7 +19,7 @@ export default function PayrollError({
 
   return (
     <RouteErrorState
-      description="Payroll intelligence could not render the selected batch or dashboard state. Retry before uploading or replacing payroll files."
+      description="Payroll analysis could not render the selected batch or dashboard state. Retry before uploading or replacing payroll files."
       error={error}
       eyebrow="Payroll Error"
       reset={reset}

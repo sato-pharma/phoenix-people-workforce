@@ -988,7 +988,7 @@ export async function getCeoLandingDeferred(
   ]);
 
   const dv = dvR.status === "fulfilled" ? dvR.value : null;
-  if (!dv) dataUnavailable.push("Double-Visit Intelligence");
+  if (!dv) dataUnavailable.push("Double-Visit Analytics");
   const expense = expenseR.status === "fulfilled" ? expenseR.value : null;
   // Only a real failure is "unavailable" — a deliberately skipped fetch must not raise the
   // amber banner on a page that never shows the partition.

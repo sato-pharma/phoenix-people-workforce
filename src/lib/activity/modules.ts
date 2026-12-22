@@ -255,6 +255,8 @@ const MODULE_RULES: ModuleRule[] = [
   { prefix: "/marketing-roi-tracker", key: "marketing_roi", label: "Marketing ROI" },
   { prefix: "/roi", key: "marketing_roi", label: "Marketing ROI" },
   { prefix: "/roi-tracker", key: "marketing_roi", label: "Marketing ROI" },
+  { prefix: "/roi-dashboard", key: "marketing_roi", label: "Marketing ROI" },
+  // The same page's address until 23 Dec 2026, kept so the activity already recorded there keeps its module.
   { prefix: "/sales-marketing-intelligence", key: "marketing_roi", label: "Marketing ROI" },
 
   // ── Field force & CRM ─────────────────────────────────────────────────────

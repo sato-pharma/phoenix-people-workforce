@@ -198,7 +198,7 @@ export type EmployeePortalNavVisibility = {
   showCustomerPotentialTab?: boolean;
   /** Potential vs sales (owner, 17 Dec 2026), answered by the page's own `canReadPotentialSales`. */
   showPotentialSalesTab?: boolean;
-  // Sales Intelligence (Product / Group Product Managers): line- or product-scoped
+  // Sales pages (Product / Group Product Managers): line- or product-scoped
   // analytics surfaces that mirror the admin dashboards inside the employee portal.
   showRoiIntelligenceTab?: boolean;
   // Source of Sales — distributor sell-in dashboard, scope-aware. Shown to the field sales
@@ -825,10 +825,10 @@ export function resolveEmployeePortalNavVisibility(
   const baseShowMyPerformanceTab = !hideMyPerformanceTab;
   const baseShowIncentiveTab = !isTrainingManager && !isMarketingManager && !isPortalHrOfficeStaff;
   // Product / Group Product Managers (and their line manager, Marketing Manager) get the
-  // line/product-scoped Sales Intelligence analytics surfaces. Each page enforces its own
+  // line/product-scoped sales analytics surfaces. Each page enforces its own
   // server-side scope; the sidebar visibility just mirrors that access.
   const showSalesIntelligence = isProductManager || isGroupProductManager || isMarketingManager;
-  // National Sales Manager also gets the ROI/Marketing Intelligence dashboard (their business
+  // National Sales Manager also gets the ROI Dashboard (their business
   // scope is LINE — see getSalesScope — so the page + service already bound them to their own
   // line's data). Deliberately NOT folded into showSalesIntelligence: that flag also drives
   // Coaching Analytics and Double-Visit Analytics, which NSM was not asked to gain here.

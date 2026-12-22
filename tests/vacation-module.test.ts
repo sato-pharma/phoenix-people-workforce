@@ -508,7 +508,7 @@ export function runVacationModuleTests() {
   assert.match(vacationReportSource, /status: "pending_manager"/);
   assert.match(vacationReportSource, /Evidence review/);
   assert.match(vacationReportSource, /Approval timeline/);
-  assert.match(vacationReportSource, /Overlap intelligence/);
+  assert.match(vacationReportSource, /Leave overlap/);
   assert.match(vacationReportSource, /Daily SLA run/);
   // Owner, 2026-10-08: Approve and Reject are not on this report either — every leave decision is made on
   // the request's page in Leave Approvals, and a request waiting on the viewer links there.

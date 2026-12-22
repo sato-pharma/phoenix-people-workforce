@@ -742,7 +742,7 @@ function CustomerImpactTable({ rows }: { rows: SalesMarketingCustomerImpactRow[]
   );
 }
 
-const SMI_ADMIN_BASE_PATH = "/admin/sales-marketing-intelligence";
+const SMI_ADMIN_BASE_PATH = "/admin/roi-dashboard";
 
 export function SalesMarketingIntelligenceDashboard({
   basePath = SMI_ADMIN_BASE_PATH,
@@ -785,7 +785,7 @@ export function SalesMarketingIntelligenceDashboard({
           description="Corporate decision view for Marketing ROI, request spend, customer and pharmacy impact, and attribution trust. Source of Sales powers attribution only."
           eyebrow="Marketing ROI"
           icon={<Target className="h-4 w-4" />}
-          title="Marketing ROI & Customer Intelligence"
+          title="ROI Dashboard"
         />
       ) : (
         <div className="flex justify-end">
