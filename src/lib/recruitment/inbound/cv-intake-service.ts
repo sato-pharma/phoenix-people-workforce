@@ -649,11 +649,13 @@ export async function ingestInboundCv(input: InboundCvIntakeInput): Promise<Inbo
         // extractCvFieldsFromBytes finishes every read with finishCvRead. Before 2026-12-04 it was
         // not, and one NUL in an ordinary field threw this whole write away — the identity retry
         // below could not help, because the NUL was not in an identity column.
+        //
+        // A Facebook applicant's record was made from a form, not from another CV, and this is their first:
+        // the email or number the form did not ask for is taken from it, as it is for anybody new.
+        const firstCvOnRecord = created || matchReason === "facebook_applicant";
         const autoApply = selectAutoApplyFields({
           candidate,
-          // A Facebook applicant's record was made from a form, not from another CV, and this is their first:
-          // the email or number the form did not ask for is taken from it, as it is for anybody new.
-          candidateWasCreatedByThisIntake: created || matchReason === "facebook_applicant",
+          candidateWasCreatedByThisIntake: firstCvOnRecord,
           extractedFields: extraction.fields,
           positionKey: extraction.positionKey,
         });
