@@ -11,8 +11,9 @@ import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxFieldClassName, 
 import { useDialogA11y } from "@/components/ui/use-dialog-a11y";
 import { cn } from "@/lib/utils";
 import { OWN_PICTURE_MAX_BYTES } from "@/lib/recruitment/job-posts/own-picture-limits";
+import { postLocation, type JobPostPlaces } from "@/lib/recruitment/job-posts/templates";
 import type { JobPostTitle, JobPostTitleDraft } from "@/lib/recruitment/job-posts/titles";
-import { cardDescriptionEn, cardTitle, careersRouteForTitle, publishCardViolations } from "@/lib/recruitment/job-posts/website-cards";
+import { cardDescriptionEn, careersRouteForTitle, publishCard, publishCardViolations } from "@/lib/recruitment/job-posts/website-cards";
 
 type Props = {
   areaNoun: "area" | "region";
@@ -20,8 +21,8 @@ type Props = {
   draft: JobPostTitleDraft;
   edits: Record<string, string>;
   line: string | null;
-  /** Which recruitment region each area sits under, for the starting location. */
-  regionOf: (area: string) => string | null;
+  /** The governorates of each area, so the card's starting location is the one the picture prints. */
+  places: JobPostPlaces;
   saved: JobPostTitle;
   template: string;
   onArabicSaved: (arabic: { descriptionAr: string; titleAr: string }) => void;
@@ -30,11 +31,12 @@ type Props = {
 
 /**
  * The one way a job post reaches the careers page: a person sees the picture, both titles, the location
- * and the apply form it reaches, types the Arabic, and presses. Nothing fills the Arabic by machine.
+ * and the apply form it reaches, and presses. English alone is enough: an Arabic field left empty shows the
+ * English on the Arabic page (owner, 23 Dec 2026). Nothing fills the Arabic by machine.
  * The drawn picture can be swapped for the person's own (a hand-made PNG or JPEG, 4:5): the card then
  * carries that one, and the server checks its type and shape again.
  */
-export function JobPostPublishDialog({ areaNoun, areas, draft, edits, line, regionOf, saved, template, onArabicSaved, onClose }: Props) {
+export function JobPostPublishDialog({ areaNoun, areas, draft, edits, line, places, saved, template, onArabicSaved, onClose }: Props) {
   const router = useRouter();
   const dialogRef = useDialogA11y<HTMLDivElement>({ onClose, open: true });
   const [area, setArea] = useState<string>(areas[0] ?? "");
@@ -82,12 +84,11 @@ export function JobPostPublishDialog({ areaNoun, areas, draft, edits, line, regi
     };
   }, [post]);
 
-  const region = area ? regionOf(area) : null;
-  const location = locationOverride ?? (area ? (region ? `${area}, ${region}` : area) : draft.location);
-  const titleEn = cardTitle(draft.title, area || null);
+  const location = locationOverride ?? postLocation({ areas: area ? [area] : [], location: draft.location, places });
+  const card = publishCard({ area: area || null, areaAr, descAr, descEn, location, title: draft.title, titleAr });
+  const { titleEn } = card;
   const route = careersRouteForTitle(titleEn);
-  const card = { descAr, descEn, location, titleAr: titleAr.trim() ? cardTitle(titleAr, area ? areaAr : null) : "", titleEn };
-  const missing = [...(area && !areaAr.trim() ? ["Type the area in Arabic."] : []), ...publishCardViolations(card)];
+  const missing = publishCardViolations(card);
 
   function chooseOwn(file: File | undefined) {
     setOwnError(null);
@@ -141,7 +142,7 @@ export function JobPostPublishDialog({ areaNoun, areas, draft, edits, line, regi
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/40 p-4">
       <div aria-labelledby="job-post-publish-title" aria-modal className="mx-auto w-full max-w-4xl bg-white" ref={dialogRef} role="dialog">
-        <header className={`${adminPanelHeaderClassName} flex items-center justify-between gap-4 px-4 py-2.5`}>
+        <header className={`${adminPanelHeaderClassName} flex items-center justify-between gap-4 px-4 py-2.5 text-white`}>
           <h2 className="text-sm font-bold" id="job-post-publish-title">
             Publish to the careers page
           </h2>
@@ -220,23 +221,29 @@ export function JobPostPublishDialog({ areaNoun, areas, draft, edits, line, regi
                   {route ? `Applicants reach the ${route.label} form.` : "This title reaches no apply form, so it cannot be published."}
                 </p>
               </div>
-              <FormField label="Job title in Arabic">
-                <input className={phxFieldClassName} dir="rtl" onChange={(event) => setTitleAr(event.target.value)} value={titleAr} />
-              </FormField>
-              {area ? (
-                <FormField label={areaNoun === "region" ? "This region in Arabic" : "This area in Arabic"}>
-                  <input className={phxFieldClassName} dir="rtl" onChange={(event) => setAreaAr(event.target.value)} value={areaAr} />
-                </FormField>
-              ) : null}
               <FormField label="Location">
                 <input className={phxFieldClassName} onChange={(event) => setLocationOverride(event.target.value)} value={location} />
               </FormField>
               <FormField label="Description in English">
                 <textarea className={phxTextareaClassName} onChange={(event) => setDescEn(event.target.value)} rows={12} value={descEn} />
               </FormField>
-              <FormField hint="One line for each point, starting with •. Head the two lists ما ستقوم به: and المطلوب:" label="Description in Arabic">
-                <textarea className={phxTextareaClassName} dir="rtl" onChange={(event) => setDescAr(event.target.value)} rows={12} value={descAr} />
-              </FormField>
+              <div className="space-y-3 border-t border-slate-200 pt-3">
+                <div>
+                  <p className="text-sm font-bold text-slate-800">Arabic, optional</p>
+                  <p className="text-xs text-slate-600">Leave it empty and the Arabic page shows the English.</p>
+                </div>
+                <FormField label="Job title in Arabic">
+                  <input className={phxFieldClassName} dir="rtl" onChange={(event) => setTitleAr(event.target.value)} value={titleAr} />
+                </FormField>
+                {area ? (
+                  <FormField label={areaNoun === "region" ? "This region in Arabic" : "This area in Arabic"}>
+                    <input className={phxFieldClassName} dir="rtl" onChange={(event) => setAreaAr(event.target.value)} value={areaAr} />
+                  </FormField>
+                ) : null}
+                <FormField hint="One line for each point, starting with •. Head the two lists ما ستقوم به: and المطلوب:" label="Description in Arabic">
+                  <textarea className={phxTextareaClassName} dir="rtl" onChange={(event) => setDescAr(event.target.value)} rows={4} value={descAr} />
+                </FormField>
+              </div>
               <FormError>{error}</FormError>
               {missing.length && !error ? <p className="text-xs font-semibold text-amber-700">{missing[0]}</p> : null}
               <div className="flex flex-wrap justify-end gap-2">

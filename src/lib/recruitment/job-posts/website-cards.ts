@@ -63,13 +63,35 @@ export function cardDescriptionEn(draft: Pick<JobPostTitleDraft, "duties" | "hea
 
 export type PublishCard = { descAr: string; descEn: string; location: string; titleAr: string; titleEn: string };
 
+/**
+ * The card as it goes to the website. ENGLISH ALONE IS ENOUGH (owner, 23 Dec 2026: "the job post be in
+ * english"): the website refuses an empty Arabic field, so each one a person leaves empty carries the
+ * English, and the Arabic page shows that. It is never saved on the title as if somebody typed it there.
+ */
+export function publishCard(typed: {
+  area: string | null;
+  areaAr: string;
+  descAr: string;
+  descEn: string;
+  location: string;
+  title: string;
+  titleAr: string;
+}): PublishCard {
+  const titleEn = cardTitle(typed.title, typed.area);
+  return {
+    descAr: typed.descAr.trim() ? typed.descAr : typed.descEn,
+    descEn: typed.descEn,
+    location: typed.location,
+    titleAr: typed.titleAr.trim() ? cardTitle(typed.titleAr, typed.area ? typed.areaAr.trim() || typed.area : null) : titleEn,
+    titleEn,
+  };
+}
+
 /** What the Publish dialog and the publish route both refuse, one sentence each. */
 export function publishCardViolations(card: PublishCard): string[] {
   const out: string[] = [];
   if (!careersRouteForTitle(card.titleEn)) out.push(`“${card.titleEn}” reaches no apply form on the careers page, so it cannot be published.`);
-  if (!card.titleAr.trim()) out.push("Type the job title in Arabic.");
   if (!card.descEn.trim()) out.push("Write the English description.");
-  if (!card.descAr.trim()) out.push("Type the description in Arabic.");
   if (!card.location.trim()) out.push("Say where the job is.");
   if (card.titleEn.length > CARD_TITLE_MAX || card.titleAr.length > CARD_TITLE_MAX) out.push(`A title can be at most ${CARD_TITLE_MAX} characters.`);
   if (card.location.length > CARD_LOCATION_MAX) out.push(`The location can be at most ${CARD_LOCATION_MAX} characters.`);

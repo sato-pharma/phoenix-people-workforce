@@ -14,7 +14,7 @@ const HIRING_STATUSES = new Set(["req_open", "req_published"]);
 function Panel({ aside, children }: { aside?: string; children: React.ReactNode }) {
   return (
     <section className={panelClassName}>
-      <header className={`${adminPanelHeaderClassName} flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5`}>
+      <header className={`${adminPanelHeaderClassName} flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5 text-white`}>
         <h2 className="text-sm font-bold">The careers page against open requisitions</h2>
         {aside ? <span className="text-xs font-semibold">{aside}</span> : null}
       </header>

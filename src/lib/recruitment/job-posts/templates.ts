@@ -30,6 +30,9 @@ import { antiInfective, calligraphy, cns, hrPremium, type HandMadeParts } from "
 
 export type JobPostLine = { lead: string; rest: string };
 
+/** Each area or region of a post with the governorates it sits in (`places.ts`). */
+export type JobPostPlaces = Record<string, readonly string[]>;
+
 /** Everything one picture prints. Built from a title row plus the choices made for this post. */
 export type JobPostContent = {
   title: string;
@@ -38,7 +41,10 @@ export type JobPostContent = {
   headline: string | null;
   reportsTo: string | null;
   employment: string;
+  /** The title's own location, printed when the post names no area. */
   location: string;
+  /** Where the areas are. With it, a post that names areas prints their governorates as its Location. */
+  places?: JobPostPlaces;
   duties: JobPostLine[];
   needs: JobPostLine[];
   /** The areas this post is open in. One area means one rep — never a count. */
@@ -189,20 +195,39 @@ export function jobPostFileStem(content: Pick<JobPostContent, "title">, area?: s
   return area ? `${base}-${slug(area) || "area"}` : base;
 }
 
-type Fact = [label: string, value: string];
+/** More governorates than this no longer read as a place, and the longest four still fit the facts strip. */
+const LOCATION_MAX_PLACES = 4;
+/** What a post says when its areas are spread wide, or one of them cannot be placed. */
+const LOCATION_FIELD_BASED = "Field-based, Egypt";
 
 /**
- * The key facts, in the approved order. Location is the title's own ("Field-based, Egypt",
- * "Sheraton, Cairo") and never the area: the areas band carries those, large, and a fact repeating the
- * one area directly above that band read as a mistake on the per-area picture (owner, 2026-10-16).
+ * Where the job is, in words: the picture's Location fact and the careers card's starting location.
+ *
+ * A POST THAT NAMES AREAS SAYS THEIR GOVERNORATES, NEVER THE LOCATION SAVED ON THE TITLE (owner, 23 Dec
+ * 2026): the Medical Representative title was saved for Haram-Faisal, so a Suez post printed Haram-Faisal.
+ * It never repeats the one area alone either, because the band below carries that, large, and the repeat
+ * read as a mistake (owner, 2026-10-16): the Suez area prints "Suez, Egypt".
  */
+export function postLocation(content: Pick<JobPostContent, "areas" | "location" | "places">): string {
+  const { areas, places } = content;
+  if (!areas.length || !places) return content.location;
+  const perArea = areas.map((area) => places[area] ?? []);
+  const all = [...new Set(perArea.flat())];
+  if (perArea.some((list) => !list.length) || all.length > LOCATION_MAX_PLACES) return LOCATION_FIELD_BASED;
+  const words = all.length > 1 ? `${all.slice(0, -1).join(", ")} & ${all[all.length - 1]}` : all[0]!;
+  return areas.some((area) => area.toLowerCase() === words.toLowerCase()) ? `${words}, Egypt` : words;
+}
+
+type Fact = [label: string, value: string];
+
+/** The key facts, in the approved order. */
 function facts(content: JobPostContent): Fact[] {
   const out: Fact[] = [];
   if (content.reportsTo) out.push(["Reports to", content.reportsTo]);
   out.push(["Department", content.department]);
   if (content.line) out.push(["Line", content.line]);
   out.push(["Employment", content.employment]);
-  out.push(["Location", content.location]);
+  out.push(["Location", postLocation(content)]);
   return out;
 }
 

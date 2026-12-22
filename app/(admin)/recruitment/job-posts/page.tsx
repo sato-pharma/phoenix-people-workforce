@@ -12,6 +12,7 @@ import { loadMarketAwarenessLines } from "@/lib/market-awareness/lines";
 import { canBuildJobPosts, canPublishJobPosts } from "@/lib/recruitment/access";
 import { listCandidateFolderAreaOptions } from "@/lib/recruitment/candidate-folder-options";
 import { candidateRegionCodes, candidateRegionLabels, type CandidateRegionCode } from "@/lib/recruitment/candidate-region";
+import { jobPostPlaces } from "@/lib/recruitment/job-posts/places";
 import { listJobPostTitles } from "@/lib/recruitment/job-posts/service";
 import { JOB_POST_CAREERS, JOB_POST_TEMPLATES } from "@/lib/recruitment/job-posts/templates";
 import { NEW_CHANNEL_APPLY_WHATSAPP_NUMBER } from "@/lib/recruitment/outreach/job-post-channels";
@@ -90,6 +91,10 @@ export default async function JobPostsPage() {
           canPublish={canPublish}
           initialTitles={titles}
           lines={lines.map((line) => line.name)}
+          places={{
+            area: jobPostPlaces(areaOptions.map((option) => option.name), "area"),
+            region: jobPostPlaces(areaGroups.map((group) => group.label), "region"),
+          }}
         />
       </div>
     </div>

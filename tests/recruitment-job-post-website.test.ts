@@ -6,7 +6,7 @@ import { OwnPictureError, ownPictureFromDataUrl } from "../src/lib/recruitment/j
 import { websiteApplyCoverMessage } from "../src/lib/recruitment/inbound/website-apply.ts";
 import { extractChannelCode } from "../src/lib/recruitment/outreach/channel-code.ts";
 import { closeJobCardOnWebsite, linkedInApplyUrl, publishJobCardToWebsite, readOpenCareersCards, WebsiteCareersError } from "../src/lib/recruitment/job-posts/website.ts";
-import { CAREERS_ROUTES, cardDescriptionEn, careersGuard, careersRouteForTitle, cardTitle, publishCardViolations } from "../src/lib/recruitment/job-posts/website-cards.ts";
+import { CAREERS_ROUTES, cardDescriptionEn, careersGuard, careersRouteForTitle, cardTitle, publishCard, publishCardViolations } from "../src/lib/recruitment/job-posts/website-cards.ts";
 
 const CARD = { descAr: "وصف", descEn: "A description.", location: "Heliopolis, Cairo", titleAr: "مندوب", titleEn: "Medical Representative — Heliopolis" };
 const PICTURE = new Uint8Array([1, 2, 3]);
@@ -106,8 +106,18 @@ export async function runRecruitmentJobPostWebsiteTests() {
   // What a press refuses before anything is sent.
   assert.deepEqual(publishCardViolations(CARD), []);
   assert.match(publishCardViolations({ ...CARD, titleEn: "Sales Supervisor" })[0]!, /reaches no apply form/);
-  assert.deepEqual(publishCardViolations({ ...CARD, titleAr: " " }), ["Type the job title in Arabic."]);
-  assert.deepEqual(publishCardViolations({ ...CARD, descAr: "" }), ["Type the description in Arabic."]);
+  assert.deepEqual(publishCardViolations({ ...CARD, descEn: " " }), ["Write the English description."]);
+
+  // 🔴 ENGLISH ALONE IS ENOUGH (owner, 23 Dec 2026: "the job post be in english"). The website refuses an
+  // empty Arabic field, so each one left empty carries the English; what was typed goes up as typed.
+  const typed = { area: "Suez", areaAr: "", descAr: " ", descEn: "Do the job.", location: "Suez, Egypt", title: "Medical Representative", titleAr: "" };
+  assert.deepEqual(publishCard(typed), { descAr: "Do the job.", descEn: "Do the job.", location: "Suez, Egypt", titleAr: "Medical Representative — Suez", titleEn: "Medical Representative — Suez" });
+  assert.deepEqual(publishCardViolations(publishCard(typed)), [], "a card typed in English only is published");
+  assert.equal(publishCard({ ...typed, areaAr: "السويس", titleAr: "مندوب" }).titleAr, "مندوب — السويس");
+  assert.equal(publishCard({ ...typed, titleAr: "مندوب" }).titleAr, "مندوب — Suez", "an Arabic title without the Arabic area still names the area");
+  assert.equal(publishCard({ ...typed, area: null, title: "Product Manager" }).titleAr, "Product Manager");
+  assert.equal(publishCard({ ...typed, descAr: "وصف" }).descAr, "وصف");
+  assert.deepEqual(publishCardViolations(publishCard({ ...typed, descEn: "" })), ["Write the English description."], "with no English there is nothing to publish");
   assert.match(publishCardViolations({ ...CARD, descEn: "x".repeat(5001) })[0]!, /at most 5000/);
 
   // The guard: warnings are what someone would feel, notes are true and allowed.
