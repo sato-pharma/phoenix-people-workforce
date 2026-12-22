@@ -168,6 +168,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `marketing-pharmacy-codes` — Marketing pharmacy codes — the resolver, not-found codes and the nightly sync | `src/lib/marketing-requests/sales-code-sync*` and 7 more |
 | `marketing-customer-edit` — Editing a marketing customer on file, and find-before-create on Save Validation | `src/lib/marketing-requests/customer-edit*` and 4 more |
 | `marketing-functions` — Monthly Marketing Functions and the Marketing Field Visit Feedback | `src/lib/marketing-functions/**` and 4 more |
+| `clinical-trials` — Clinical Trials — competitor trials from ClinicalTrials.gov | `src/lib/clinical-trials/**` and 4 more |
 | `marketing-roi` — Marketing ROI — the fact rebuild, the verdict, the Tracker, the Coverage Report and the Scorecard | `src/lib/marketing-requests/{roi,coverage-report,manager-scorecard}*` and 4 more |
 | `marketing-list-check` — Marketing doctor-list check and Finance Ageing | `src/lib/marketing-requests/{crm-list-check,crm-doctor,finance-ageing,pharmacy-on-record,customer-photo,nearby-pharmacies}*` and 5 more |
 | `marketing-approval-chain` — Marketing approval chain — deciding, cancelling, reopening and resubmitting a request | `src/lib/marketing-requests/{cancel,reopen-rule}*` and 6 more |

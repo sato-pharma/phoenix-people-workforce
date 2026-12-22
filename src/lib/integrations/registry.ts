@@ -666,6 +666,15 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
 
   // ── Open data and assets ───────────────────────────────────────────────────────────────────────────────
   {
+    id: "clinicaltrials-gov",
+    name: "ClinicalTrials.gov",
+    provider: "U.S. National Library of Medicine",
+    category: "Open data and assets",
+    usedFor: "Lists the trials of our active ingredients, and of other drugs for the same diseases, on the Clinical Trials screen.",
+    credential: { kind: "none", why: "A public registry with no key." },
+    health: { kind: "heartbeat", slugs: ["phoenix-clinical-trials-refresh"] },
+  },
+  {
     id: "exchange-rates",
     name: "Exchange rates",
     provider: "ExchangeRate-API open feed",

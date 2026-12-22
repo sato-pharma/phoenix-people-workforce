@@ -482,6 +482,15 @@ const JOBS = {
     // 15 seconds, and at most one message.
     requestTimeout: 300,
   },
+  "clinical-trials-refresh": {
+    title: "Phoenix — clinical trials weekly read",
+    path: "/api/cron/clinical-trials-refresh",
+    // 08:53 Cairo on Sunday (owner, 22 Dec 2026): reads ClinicalTrials.gov, free and with no key, for every
+    // product on the Clinical Trials list. On wday 0 (Sunday — cron-job.org counts 0=Sunday, matching the
+    // `53 8 * * 0` in JOB_SCHEDULES and docs/observability.md). Two products at a time, and no message.
+    schedule: { hours: [8], minutes: [53], mdays: [-1], months: [-1], wdays: [0] },
+    requestTimeout: 300,
+  },
   "job-heartbeat-sweep": {
     title: "Phoenix — job heartbeat sweep",
     path: "/api/cron/job-heartbeat-sweep",

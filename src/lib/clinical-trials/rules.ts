@@ -1,0 +1,225 @@
+// Clinical Trials — what the screen says and which rows it shows. Pure: "today" is handed in.
+
+import type { StoredTrial, TrialMatchKind, TrialWatch } from "./types";
+import { isLiveStatus } from "./registry-api";
+
+/** A trial is marked New, or its status marked changed, for this many days. */
+export const RECENT_DAYS = 30;
+export const TRIALS_PER_PAGE = 25;
+
+const STATUS_LABELS: Record<string, string> = {
+  ACTIVE_NOT_RECRUITING: "Running, no longer recruiting",
+  COMPLETED: "Completed",
+  ENROLLING_BY_INVITATION: "Recruiting by invitation",
+  NOT_YET_RECRUITING: "Not recruiting yet",
+  RECRUITING: "Recruiting",
+  SUSPENDED: "On hold",
+  TERMINATED: "Stopped early",
+  UNKNOWN: "Not updated by its sponsor",
+  WITHDRAWN: "Withdrawn before it began",
+};
+
+const PHASE_LABELS: Record<string, string> = {
+  EARLY_PHASE1: "Early phase 1",
+  PHASE1: "Phase 1",
+  PHASE2: "Phase 2",
+  PHASE3: "Phase 3",
+  PHASE4: "Phase 4",
+};
+
+export function statusLabel(status: string): string {
+  return STATUS_LABELS[status] ?? status.toLowerCase().replaceAll("_", " ");
+}
+
+export function phaseLabel(trial: Pick<StoredTrial, "phases" | "studyType">): string {
+  const phases = trial.phases.map((phase) => PHASE_LABELS[phase]).filter(Boolean);
+  if (phases.length > 0) return phases.join(" and ").replace(/ and Phase/g, " and phase");
+  return trial.studyType === "OBSERVATIONAL" ? "Observational study" : "No phase given";
+}
+
+export function trialUrl(nctId: string): string {
+  return `https://clinicaltrials.gov/study/${nctId}`;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+
+/** "22 Dec 2026", or "Dec 2026" where the registry gives a month only. */
+export function trialDateLabel(value: string | null): string {
+  if (!value) return "Not given";
+  const [year, month, day] = value.split("-");
+  if (!month) return year;
+  const name = MONTHS[Number(month) - 1] ?? month;
+  return day ? `${Number(day)} ${name} ${year}` : `${name} ${year}`;
+}
+
+export function daysBefore(todayIso: string, days: number): string {
+  return new Date(Date.parse(`${todayIso}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** New by the registry's own date, so the first load of a product is not one wall of "New". */
+export function isNewTrial(trial: Pick<StoredTrial, "firstPosted">, todayIso: string): boolean {
+  return trial.firstPosted !== null && trial.firstPosted >= daysBefore(todayIso, RECENT_DAYS);
+}
+
+export function hasStatusChanged(trial: Pick<StoredTrial, "statusChangedAt" | "previousStatus">, todayIso: string): boolean {
+  return Boolean(trial.previousStatus) && trial.statusChangedAt !== null && trial.statusChangedAt.slice(0, 10) >= daysBefore(todayIso, RECENT_DAYS);
+}
+
+export function isInEgypt(trial: Pick<StoredTrial, "countries">): boolean {
+  return trial.countries.includes("Egypt");
+}
+
+export type TrialFilters = {
+  /** A watch id, "mine" (his own products) or "all". */
+  product: string;
+  kind: "all" | TrialMatchKind;
+  status: "live" | "ended" | "all";
+  sponsor: "all" | "company" | "other";
+  egypt: boolean;
+  recent: "" | "new" | "changed";
+  search: string;
+  page: number;
+};
+
+type Params = Record<string, string | string[] | undefined>;
+
+function one(params: Params, key: string): string {
+  const value = params[key];
+  return (Array.isArray(value) ? value[0] : value)?.trim() ?? "";
+}
+
+function oneOf<T extends string>(value: string, allowed: readonly T[], fallback: T): T {
+  return (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
+}
+
+export function readFilters(params: Params, watches: readonly Pick<TrialWatch, "id">[], hasOwnProducts: boolean): TrialFilters {
+  const asked = one(params, "product");
+  const known = asked === "all" || (asked === "mine" && hasOwnProducts) || watches.some((watch) => watch.id === asked);
+  const page = Number(one(params, "page"));
+  return {
+    egypt: one(params, "egypt") === "1",
+    kind: oneOf(one(params, "kind"), ["all", "ingredient", "disease"] as const, "all"),
+    page: Number.isInteger(page) && page > 0 && page < 1000 ? page : 1,
+    product: known ? asked : hasOwnProducts ? "mine" : "all",
+    recent: oneOf(one(params, "recent"), ["", "new", "changed"] as const, ""),
+    search: one(params, "q").slice(0, 80),
+    sponsor: oneOf(one(params, "sponsor"), ["all", "company", "other"] as const, "all"),
+    status: oneOf(one(params, "status"), ["live", "ended", "all"] as const, "live"),
+  };
+}
+
+/** The query string for a link that changes some filters; a changed filter goes back to page 1. */
+export function filterQuery(filters: TrialFilters, change: Partial<TrialFilters>): string {
+  const next = { ...filters, page: 1, ...change };
+  const query = new URLSearchParams();
+  query.set("product", next.product);
+  if (next.kind !== "all") query.set("kind", next.kind);
+  if (next.status !== "live") query.set("status", next.status);
+  if (next.sponsor !== "all") query.set("sponsor", next.sponsor);
+  if (next.egypt) query.set("egypt", "1");
+  if (next.recent) query.set("recent", next.recent);
+  if (next.search) query.set("q", next.search);
+  if (next.page > 1) query.set("page", String(next.page));
+  return query.toString();
+}
+
+export type TrialRow = StoredTrial & { isNew: boolean; statusChanged: boolean; inEgypt: boolean; products: { name: string; kind: TrialMatchKind }[] };
+
+export type TrialBoard = {
+  rows: TrialRow[];
+  total: number;
+  page: number;
+  pages: number;
+  /** For the chosen product, before the other filters: what each figure's link then lists. */
+  figures: { live: number; egypt: number; fresh: number; changed: number };
+};
+
+export function buildBoard(input: {
+  trials: readonly StoredTrial[];
+  watches: readonly TrialWatch[];
+  ownWatchIds: ReadonlySet<string>;
+  filters: TrialFilters;
+  todayIso: string;
+}): TrialBoard {
+  const { filters, todayIso } = input;
+  const watches = new Map(input.watches.filter((watch) => watch.active).map((watch) => [watch.id, watch]));
+  const inScope = (watchId: string) =>
+    watches.has(watchId) && (filters.product === "all" || (filters.product === "mine" ? input.ownWatchIds.has(watchId) : filters.product === watchId));
+
+  const scoped: TrialRow[] = [];
+  for (const trial of input.trials) {
+    const matches = trial.matches.filter((match) => inScope(match.watchId));
+    if (matches.length === 0) continue;
+    scoped.push({
+      ...trial,
+      inEgypt: isInEgypt(trial),
+      isNew: isNewTrial(trial, todayIso),
+      matches,
+      products: matches
+        .map((match) => ({ kind: match.kind, name: watches.get(match.watchId)!.productName }))
+        .sort((left, right) => left.name.localeCompare(right.name)),
+      statusChanged: hasStatusChanged(trial, todayIso),
+    });
+  }
+
+  const live = scoped.filter((row) => isLiveStatus(row.status));
+  const figures = {
+    changed: scoped.filter((row) => row.statusChanged).length,
+    egypt: live.filter((row) => row.inEgypt).length,
+    fresh: scoped.filter((row) => row.isNew).length,
+    live: live.length,
+  };
+
+  const needle = filters.search.toLowerCase();
+  const rows = scoped
+    .filter((row) => filters.status === "all" || isLiveStatus(row.status) === (filters.status === "live"))
+    .filter((row) => filters.kind === "all" || row.matches.some((match) => match.kind === filters.kind))
+    .filter((row) => filters.sponsor === "all" || (row.sponsorClass === "INDUSTRY") === (filters.sponsor === "company"))
+    .filter((row) => !filters.egypt || row.inEgypt)
+    .filter((row) => (filters.recent === "new" ? row.isNew : filters.recent === "changed" ? row.statusChanged : true))
+    .filter(
+      (row) =>
+        !needle ||
+        [row.nctId, row.title, row.sponsor ?? "", ...row.interventions, ...row.conditions, ...row.countries].some((text) => text.toLowerCase().includes(needle)),
+    )
+    .sort((left, right) => (right.lastUpdatePosted ?? "").localeCompare(left.lastUpdatePosted ?? "") || left.nctId.localeCompare(right.nctId));
+
+  const pages = Math.max(1, Math.ceil(rows.length / TRIALS_PER_PAGE));
+  const page = Math.min(filters.page, pages);
+  return { figures, page, pages, rows: rows.slice((page - 1) * TRIALS_PER_PAGE, page * TRIALS_PER_PAGE), total: rows.length };
+}
+
+export type WatchInput = {
+  id: string | null;
+  productName: string;
+  ingredientTerms: string[];
+  diseaseTerms: string[];
+  childrenOnly: boolean;
+  active: boolean;
+};
+
+const MAX_TERMS = 8;
+
+/** "Epilepsy, migraine" → ["epilepsy", "migraine"]. Letters, digits, spaces and hyphens only: the search has its own syntax. */
+export function readTerms(value: unknown): string[] {
+  const parts = Array.isArray(value) ? value : typeof value === "string" ? value.split(/[,;\n]/) : [];
+  const terms = parts.map((part) => String(part).toLowerCase().replace(/[^a-z0-9 -]+/g, " ").replace(/\s+/g, " ").trim()).filter(Boolean);
+  return [...new Set(terms)];
+}
+
+/** What a person typed, checked: the cleaned words, or the one sentence that says what to fix. */
+export function readWatchInput(body: Record<string, unknown>): { ok: true; input: WatchInput } | { ok: false; message: string } {
+  const productName = typeof body.productName === "string" ? body.productName.replace(/\s+/g, " ").trim() : "";
+  if (productName.length < 2 || productName.length > 80) return { message: "Write the product's name.", ok: false };
+  const ingredientTerms = readTerms(body.ingredientTerms);
+  const diseaseTerms = readTerms(body.diseaseTerms);
+  const all = [...ingredientTerms, ...diseaseTerms];
+  if (all.length === 0) return { message: "Write at least one active ingredient or one disease, in English.", ok: false };
+  if (ingredientTerms.length > MAX_TERMS || diseaseTerms.length > MAX_TERMS) return { message: `Use at most ${MAX_TERMS} names in each box.`, ok: false };
+  const bad = all.find((term) => term.length < 4 || term.length > 60);
+  if (bad) return { message: `"${bad}" is too ${bad.length < 4 ? "short" : "long"} to search for. Write the full name.`, ok: false };
+  return {
+    input: { active: body.active !== false, childrenOnly: body.childrenOnly === true, diseaseTerms, id: typeof body.id === "string" && body.id ? body.id : null, ingredientTerms, productName },
+    ok: true,
+  };
+}

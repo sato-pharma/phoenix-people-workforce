@@ -1,0 +1,161 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, useTransition, type FormEvent } from "react";
+
+import { FormError, FormField } from "@/components/ui/form-kit";
+import { phxButtonAccentClassName, phxButtonGhostClassName, phxCheckInputClassName, phxFieldClassName } from "@/components/ui/form-tokens";
+import type { TrialWatch } from "@/lib/clinical-trials/types";
+import { cairoDateTime } from "@/lib/format/cairo-datetime";
+
+// What Phoenix looks up for each product. Everyone who opens the page reads it; the Group Product Manager,
+// the Marketing Manager and the Super Admin change it, and a save reads the registry for that product at once.
+
+type Watch = TrialWatch & { liveTrials: number };
+
+function wordsLine(terms: readonly string[]): string {
+  const line = terms.join(", ");
+  return line ? line[0].toUpperCase() + line.slice(1) : "None";
+}
+
+type Draft = { id: string | null; productName: string; ingredientTerms: string; diseaseTerms: string; childrenOnly: boolean; active: boolean };
+
+const BLANK: Draft = { active: true, childrenOnly: false, diseaseTerms: "", id: null, ingredientTerms: "", productName: "" };
+
+function draftOf(watch: Watch): Draft {
+  return {
+    active: watch.active,
+    childrenOnly: watch.childrenOnly,
+    diseaseTerms: watch.diseaseTerms.join(", "),
+    id: watch.id,
+    ingredientTerms: watch.ingredientTerms.join(", "),
+    productName: watch.productName,
+  };
+}
+
+function Editor({ initial, onClose }: { initial: Draft; onClose: () => void }) {
+  const router = useRouter();
+  const [draft, setDraft] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [refreshing, startRefresh] = useTransition();
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/clinical-trials/watches", {
+        body: JSON.stringify(draft),
+        headers: { "content-type": "application/json" },
+        method: "POST",
+      });
+      const body = (await response.json().catch(() => ({}))) as { message?: string; problem?: string | null };
+      if (!response.ok) {
+        setError(body.message ?? "Not saved. Try again.");
+        return;
+      }
+      startRefresh(() => router.refresh());
+      if (body.problem) {
+        setError(`Saved, but the trials could not be read: ${body.problem}`);
+        return;
+      }
+      onClose();
+    } catch {
+      setError("Not saved. Check the connection and try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const busy = saving || refreshing;
+  return (
+    <form className="space-y-4 border-t border-slate-200 bg-slate-50 p-4" onSubmit={save}>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <FormField label="Product" required>
+          <input className={phxFieldClassName} maxLength={80} onChange={(event) => setDraft({ ...draft, productName: event.target.value })} value={draft.productName} />
+        </FormField>
+        <FormField hint="In English, with a comma between names." label="Active ingredient">
+          <input className={phxFieldClassName} onChange={(event) => setDraft({ ...draft, ingredientTerms: event.target.value })} value={draft.ingredientTerms} />
+        </FormField>
+        <FormField hint="In English, with a comma between names." label="Diseases it is sold for">
+          <input className={phxFieldClassName} onChange={(event) => setDraft({ ...draft, diseaseTerms: event.target.value })} value={draft.diseaseTerms} />
+        </FormField>
+      </div>
+      <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-bold text-slate-700">
+        <label className="flex items-center gap-2">
+          <input checked={draft.childrenOnly} className={phxCheckInputClassName} onChange={(event) => setDraft({ ...draft, childrenOnly: event.target.checked })} type="checkbox" />
+          Trials in children only
+        </label>
+        <label className="flex items-center gap-2">
+          <input checked={draft.active} className={phxCheckInputClassName} onChange={(event) => setDraft({ ...draft, active: event.target.checked })} type="checkbox" />
+          Follow this product
+        </label>
+      </div>
+      {error ? <FormError>{error}</FormError> : null}
+      <div className="flex flex-wrap gap-2">
+        <button className={phxButtonAccentClassName} disabled={busy} type="submit">
+          {busy ? "Saving and reading trials" : "Save"}
+        </button>
+        <button className={phxButtonGhostClassName} disabled={busy} onClick={onClose} type="button">
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export function WatchList({ watches, canEdit }: { watches: Watch[]; canEdit: boolean }) {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <section className="border border-slate-200 bg-white">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-300 p-4">
+        <div>
+          <h2 className="text-base font-black text-slate-900">What we follow</h2>
+          <p className="mt-0.5 text-sm text-slate-600">Phoenix looks up these names every Sunday morning.</p>
+        </div>
+        {canEdit ? (
+          <button className={phxButtonGhostClassName} onClick={() => setOpen(open === "new" ? null : "new")} type="button">
+            Add a product
+          </button>
+        ) : null}
+      </div>
+      {open === "new" ? <Editor initial={BLANK} onClose={() => setOpen(null)} /> : null}
+      <ul>
+        {watches.map((watch) => (
+          <li className="border-b border-slate-200 last:border-b-0" key={watch.id}>
+            <div className="grid grid-cols-1 gap-x-4 gap-y-1 p-4 text-sm lg:grid-cols-12">
+              <p className="lg:col-span-2">
+                <span className="block break-words font-black text-slate-900">{watch.productName}</span>
+                {watch.line ? <span className="block text-xs text-slate-500">{watch.line}</span> : null}
+              </p>
+              <p className="break-words text-slate-700 lg:col-span-3">
+                <span className="block text-xs font-bold text-slate-500">Active ingredient</span>
+                {wordsLine(watch.ingredientTerms)}
+              </p>
+              <p className="break-words text-slate-700 lg:col-span-4">
+                <span className="block text-xs font-bold text-slate-500">Diseases</span>
+                {wordsLine(watch.diseaseTerms)}
+                {watch.childrenOnly ? " (children only)" : ""}
+              </p>
+              <p className="text-slate-700 lg:col-span-2">
+                <span className="block font-bold tabular-nums text-slate-900">{watch.active ? `${watch.liveTrials} running` : "Not followed"}</span>
+                <span className="block text-xs text-slate-500">{watch.lastCheckedAt ? `Read ${cairoDateTime(watch.lastCheckedAt)}` : "Not read yet"}</span>
+              </p>
+              {canEdit ? (
+                <div className="lg:col-span-1 lg:text-right">
+                  <button className="text-sm font-black text-orange-700 underline underline-offset-2" onClick={() => setOpen(open === watch.id ? null : watch.id)} type="button">
+                    Edit
+                    <span className="sr-only"> {watch.productName}</span>
+                  </button>
+                </div>
+              ) : null}
+              {watch.lastError ? <p className="text-xs font-bold text-rose-700 lg:col-span-12">The last read failed: {watch.lastError}</p> : null}
+            </div>
+            {open === watch.id ? <Editor initial={draftOf(watch)} key={watch.id} onClose={() => setOpen(null)} /> : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
