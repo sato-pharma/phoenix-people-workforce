@@ -336,6 +336,10 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // hour at :57 except 09:57, which the approval nudge holds alone. Grace three hours: one missed hour only delays
   // an alert; three means the watch has stopped. In-house only. NEW declaration.
   { slug: "phoenix-satoslim-meta-health", kind: "cron", schedule: "57 0-8,10-23 * * *", graceSeconds: 3 * HOUR },
+  // Satoslim on Meta — the hourly read of what each campaign spent (owner, 22 Dec 2026), for the cost of each confirmed
+  // order on the dashboard. Each run reads the last ten days again, so a missed hour loses nothing; grace three hours,
+  // the age at which the dashboard itself calls the reading old. In-house only. NEW declaration.
+  { slug: "phoenix-satoslim-ad-spend", kind: "cron", schedule: "25 * * * *", graceSeconds: 3 * HOUR },
   // The private replies to Satoslim's Facebook and Instagram comments (owner, 22 Dec 2026): every five minutes, on
   // minutes ending 3 and 8, so never 09:57. Off by default: a run with the switch off reads nothing and is green.
   // Must match scripts/cronjob-sync.mjs exactly. In-house only. NEW declaration.

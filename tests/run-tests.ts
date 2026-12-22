@@ -2936,6 +2936,7 @@ import { runTargetsUploadedNotificationTests } from "./targets-uploaded-notifica
 import { runSatoslimBotFollowupsTests } from "./satoslim-bot-followups.test.ts";
 import { runSatoslimCommentRepliesTests } from "./satoslim-comment-replies.test.ts";
 import { runSatoslimEasyOrdersWritesTests } from "./satoslim-easy-orders-writes.test.ts";
+import { runSatoslimAdSpendTests } from "./satoslim-ad-spend.test.ts";
 import { runSatoslimMetaHealthTests } from "./satoslim-meta-health.test.ts";
 import { runSatoslimOrdersTests } from "./satoslim-orders.test.ts";
 import { runSatoslimDailyEmailTests } from "./satoslim-daily-email.test.ts";
@@ -11611,6 +11612,11 @@ await runTest(
 await runTest(
   "Satoslim's Meta account health is read-only with the token in the header alone, answers 'not connected' and touches nothing without a token, treats a first reading as a baseline and a failed read as never a value, alerts by Telegram only on a change (an account's status, a newly rejected ad, a refused token) and keeps an alert Telegram did not take, and its dashboard section never shows an unread thing as a zero",
   runSatoslimMetaHealthTests,
+);
+
+await runTest(
+  "What each Satoslim order costs in Meta ads files an ad account's hours under their Cairo day, refuses a reading that does not add up, saves nothing from a failed read, counts a cost per confirmed order only from the day buyers were asked, keeps orders with no campaign number on their own line inside Meta's total, and names a losing campaign at most once a week",
+  runSatoslimAdSpendTests,
 );
 
 await runTest(
