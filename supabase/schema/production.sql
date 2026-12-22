@@ -55595,13 +55595,14 @@ CREATE TABLE public.ats_mr_hiring_step_results (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     confirmed_area_name text,
     confirmed_line text,
-    CONSTRAINT ats_mr_hiring_step_results_comment_present CHECK (((char_length(btrim(comment)) <= 2000) AND ((step = 'hr_screening'::text) OR (char_length(btrim(comment)) >= 1)))),
+    CONSTRAINT ats_mr_hiring_step_results_absent_only_interview CHECK (((result <> 'did_not_attend'::text) OR ((step <> ALL (ARRAY['hr_screening'::text, 'final_decision'::text])) AND (rating IS NULL)))),
+    CONSTRAINT ats_mr_hiring_step_results_comment_present CHECK (((char_length(btrim(comment)) <= 2000) AND ((step = 'hr_screening'::text) OR (result = 'did_not_attend'::text) OR (char_length(btrim(comment)) >= 1)))),
     CONSTRAINT ats_mr_hiring_step_results_confirmed_area_length CHECK (((confirmed_area_name IS NULL) OR ((char_length(btrim(confirmed_area_name)) >= 1) AND (char_length(btrim(confirmed_area_name)) <= 120)))),
     CONSTRAINT ats_mr_hiring_step_results_confirmed_line_known CHECK (((confirmed_line IS NULL) OR (confirmed_line = ANY (ARRAY['pedia'::text, 'anti_infective'::text, 'cns'::text])))),
     CONSTRAINT ats_mr_hiring_step_results_confirmed_only_hr_first CHECK (((step = 'hr_first'::text) OR ((confirmed_area_name IS NULL) AND (confirmed_line IS NULL)))),
     CONSTRAINT ats_mr_hiring_step_results_no_dsm_only_on_dsm CHECK (((decided_without_dsm = false) OR (step = 'dsm'::text))),
     CONSTRAINT ats_mr_hiring_step_results_rating_range CHECK (((rating IS NULL) OR ((rating >= 1) AND (rating <= 5)))),
-    CONSTRAINT ats_mr_hiring_step_results_result_known CHECK ((result = ANY (ARRAY['pass'::text, 'backup'::text, 'not_pass'::text]))),
+    CONSTRAINT ats_mr_hiring_step_results_result_known CHECK ((result = ANY (ARRAY['pass'::text, 'backup'::text, 'not_pass'::text, 'did_not_attend'::text]))),
     CONSTRAINT ats_mr_hiring_step_results_step_known CHECK ((step = ANY (ARRAY['hr_screening'::text, 'hr_first'::text, 'dsm'::text, 'rsm'::text, 'hr_manager'::text, 'nsm_final'::text, 'joint_final'::text, 'final_decision'::text])))
 );
 

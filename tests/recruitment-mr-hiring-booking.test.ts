@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 // And the notices themselves: never email, never the candidate, and each person lands on the screen
 // where they act on it.
 
-import { interviewLocationLabel, interviewRoundValue, phoneCallRefusal } from "../src/lib/recruitment/interview-calendar.ts";
+import { interviewLocationLabel, interviewRoundValue, missedOutcomeReset, phoneCallRefusal } from "../src/lib/recruitment/interview-calendar.ts";
 import { PLATFORM_LABEL, isHrInterviewerTitle, isInterviewPlatform, isSessionPlatform, mayConductInterview } from "../src/lib/recruitment/interview-calendar-types.ts";
 import { isKnownMrArea, mrAreaChoicesFrom } from "../src/lib/recruitment/mr-hiring/areas.ts";
 import { resolveNotificationPolicy } from "../src/lib/notifications/policy.ts";
@@ -21,6 +21,7 @@ import {
   mrInterviewBookedMessage,
   mrInterviewNoticeHref,
 } from "../src/lib/recruitment/mr-hiring/notify.ts";
+import { bookingOutcomeForResult, mrResultLabel } from "../src/lib/recruitment/mr-hiring/vocabulary.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 const base = { dateKey: "2026-11-15", durationMinutes: 30, startMinutes: 11 * 60 };
@@ -95,6 +96,27 @@ export function runRecruitmentMrHiringBookingTests() {
   assert.equal(isKnownMrArea(choices, "  "), false, "and so is a blank one");
   const recordCode = codeOnly("src/lib/recruitment/mr-hiring/record.ts");
   assert.match(recordCode, /isKnownMrArea\(await loadMrAreaChoices\(\)/, "the server checks the area against the list before writing");
+
+  // "Didn't attend" (owner, 22 Dec 2026): an interview's fourth answer. No comment is demanded, nothing
+  // is rated or confirmed, and the calendar's own "Didn't come" is what stops the reminders.
+  const absent = parseMrResultInput({ comment: "", confirmedArea: "Nasr City", confirmedLine: "pedia", rating: 3, result: "did_not_attend", step: "hr_first" });
+  assert.ok(absent.result === "did_not_attend" && absent.comment === "", "it needs no comment");
+  assert.ok(absent.rating === null && absent.confirmedArea === null && absent.confirmedLine === null, "and carries no rating, area or line");
+  for (const step of ["hr_screening", "final_decision"]) {
+    assert.throws(() => parseMrResultInput({ comment: "x", result: "did_not_attend", step }), /interview only/, `never at ${step}`);
+  }
+  assert.throws(() => parseMrResultInput({ comment: "", result: "not_pass", step: "dsm" }), /short comment/, "every other interview result still carries a comment");
+  assert.equal(bookingOutcomeForResult("did_not_attend"), "did_not_come", "the calendar reads it as Didn't come");
+  assert.equal(mrResultLabel("dsm", "did_not_attend"), "Didn't attend", "in his words");
+  // A missed interview moved to a new time starts again, so it is reminded about and asked about.
+  const missedRow = { outcome: "did_not_come", starts_at: "2026-11-10T08:00:00.000Z" };
+  const at = new Date("2026-11-12T12:00:00.000Z");
+  assert.deepEqual(missedOutcomeReset(missedRow, "2026-11-15T08:00:00.000Z", at), { outcome: null, outcome_set_at: null, outcome_set_by_hr_id: null }, "moved ahead: the old answer is cleared");
+  assert.deepEqual(missedOutcomeReset(missedRow, "2026-11-10T09:00:00.000Z", at), {}, "a corrected past time keeps it");
+  assert.deepEqual(missedOutcomeReset(missedRow, undefined, at), {}, "and so does any other edit");
+  assert.deepEqual(missedOutcomeReset({ ...missedRow, outcome: "shortlisted" }, "2026-11-15T08:00:00.000Z", at), {}, "a real answer is never cleared");
+  const migration = readFileSync("supabase/migrations/20261222154141_ats_mr_hiring_did_not_attend.sql", "utf8");
+  assert.match(migration, /check \(result in \('pass', 'backup', 'not_pass', 'did_not_attend'\)\)/, "the database accepts the fourth answer");
 
   // §5 — the other rounds may be either, and always name who conducts them.
   assert.throws(() => parseMrBookingInput({ ...base, platform: "zoom", round: "dsm" }), /who conducts/, "a DSM interview names the DSM");

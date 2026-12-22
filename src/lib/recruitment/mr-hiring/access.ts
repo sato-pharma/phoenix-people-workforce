@@ -23,8 +23,10 @@ import { isCandidateSentToCaller } from "@/lib/recruitment/hiring-manager-view";
 import type { MrCandidateRecord } from "@/lib/recruitment/mr-hiring/facts-db";
 import {
   latestRoundBooking,
+  mrBookingMissed,
   mrHiringStage,
   mrInterviewEnded,
+  mrReschedulableBooking,
   type MrBookingFact,
   type MrCandidateFacts,
   type MrRecommendationFact,
@@ -109,7 +111,7 @@ export function mayRecordStep(
   viewer: MrViewer,
   facts: MrCandidateFacts,
   step: MrResultStep,
-  options: { decidedWithoutDsm?: boolean; now?: Date } = {},
+  options: { decidedWithoutDsm?: boolean; didNotAttend?: boolean; now?: Date } = {},
 ): MrRecordCheck {
   const now = options.now ?? new Date();
   const stage = mrHiringStage(facts, now);
@@ -132,6 +134,11 @@ export function mayRecordStep(
   }
   const booking = round ? latestRoundBooking(facts, round) : null;
 
+  // "Didn't attend" is said of an interview that is booked and has no answer yet, by anyone's hand.
+  if (options.didNotAttend && !mrReschedulableBooking(stage)) {
+    return { ok: false, reason: "There is no booked interview waiting for an answer, so nobody missed one." };
+  }
+
   // HR is never held by the clock, the booking or the seat (owner, 8 Nov 2026). At the DSM step a
   // result HR writes in the DSM's place is marked "Decided by HR, no DSM feedback".
   if (viewer.canWork) {
@@ -140,6 +147,8 @@ export function mayRecordStep(
   }
   if (round) {
     if (!booking) return { ok: false, reason: "Book this interview first." };
+    // Nothing is asked of an interviewer whose candidate never came — HR books it again.
+    if (mrBookingMissed(booking)) return { ok: false, reason: "The candidate didn't attend this interview — HR books a new time." };
     if (!mrInterviewEnded(booking, now)) return { ok: false, reason: "The result is recorded once the interview has ended." };
   }
 

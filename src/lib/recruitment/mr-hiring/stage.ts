@@ -13,10 +13,19 @@
 // A "Keep as backup" or "Do not pass" at any step closes the candidate there; a CV received from
 // 8 November 2026 that never reached a company WhatsApp is held (§2).
 //
+// ONCE THE OFFER HAS GONE OUT THE CANDIDATE LEAVES THE BOARD (owner, 22 Dec 2026: "they should go to
+// offer tab as others"): the Job Offers page follows it, accepted, withdrawn or updated, until the hire.
+//
+// AN INTERVIEW THE CANDIDATE DID NOT ATTEND DECIDES NOTHING (owner, 22 Dec 2026): the step goes back to
+// "to book" with the missed interview still on it. The booking's own outcome is the one record of the
+// miss, so "Didn't attend" here and "Didn't come" on the interview calendar are the same answer.
+//
 // PURE. Takes the facts and a clock, returns the answer — testable without a database, importable by
 // the client components that render it.
 
+import { interviewOutcomeGroup, readInterviewOutcome } from "@/lib/recruitment/interview-calendar-types";
 import {
+  MR_CLOSED,
   MR_STEPS,
   MR_WORKFLOW_START,
   receivedOnOrAfter,
@@ -76,7 +85,9 @@ export type MrRecommendationFact = {
 
 export type MrOfferFact = {
   id: string;
-  status: "draft" | "sent" | "accepted" | "declined" | "withdrawn";
+  status: "draft" | "pending_approval" | "sent" | "accepted" | "declined" | "withdrawn";
+  /** When it was last sent to the candidate; null when it never was. An offer being updated keeps it. */
+  sentAt: string | null;
   /** YYYY-MM-DD, already converted from the offer's free-text dates; null when unreadable. */
   issuedOn: string | null;
   validUntil: string | null;
@@ -112,11 +123,10 @@ type MrStepState =
   | "awaiting_recommendation"
   | "awaiting_decision"
   | "to_prepare_offer"
-  | "offer_draft"
-  | "offer_sent"
-  | "offer_expired"
-  | "offer_accepted"
-  | "offer_declined";
+  | "offer_draft";
+
+/** Where an offer that has left HR's hands stands — it is followed on the Job Offers page. */
+export type MrOfferOut = "awaiting_approval" | "updating" | "sent" | "expired" | "accepted" | "declined" | "withdrawn";
 
 /** The one next thing to do, as a key the screens turn into a button. */
 export type MrNextAction =
@@ -134,8 +144,7 @@ export type MrNextAction =
   | "record_recommendation"
   | "make_decision"
   | "prepare_offer"
-  | "open_offer"
-  | "mark_hired";
+  | "open_offer";
 
 /** Who the next action waits for. */
 type MrWaitingFor =
@@ -143,7 +152,6 @@ type MrWaitingFor =
   | { kind: "hr_manager" }
   | { kind: "interview" }
   | { kind: "interviewer"; hrId: string | null; name: string | null }
-  | { kind: "candidate" }
   | { kind: "nobody" };
 
 /** One step in the drawer's checklist. */
@@ -165,6 +173,8 @@ export type MrStage =
       waitingFor: MrWaitingFor;
       /** The interview the current step is about, when there is one. */
       booking: MrBookingFact | null;
+      /** The candidate did not attend `booking`, and no new interview is booked for this step yet. */
+      didNotAttend: boolean;
       /** True when the DSM interview has ended with no DSM feedback — HR may then decide (§6). */
       hrMayDecideWithoutDsm: boolean;
       /** The final round is the joint HR Manager + NSM final, so step 4 is skipped. */
@@ -176,6 +186,8 @@ export type MrStage =
       closed: MrClosed;
       /** The step it closed at; null when it was held, or closed by its status alone. */
       closedAt: MrStep | null;
+      /** Where the offer stands, for a candidate who is on Job Offers (`closed: "offered"`). */
+      offerOut: MrOfferOut | null;
       jointFinal: boolean;
       checklist: MrChecklistItem[];
     };
@@ -196,18 +208,34 @@ function compareIds(left: unknown, right: unknown): number {
   return a.localeCompare(b, "en", { numeric: true });
 }
 
-/** The latest booking of the given rounds — the one that counts if a round was rebooked. */
+/** Whether the candidate did not attend this interview — said here or on the interview calendar. */
+export function mrBookingMissed(booking: Pick<MrBookingFact, "outcome">): boolean {
+  return interviewOutcomeGroup(readInterviewOutcome(booking.outcome)) === "did_not_come";
+}
+
+/**
+ * The latest booking of the given rounds — the one that counts if a round was rebooked. One the
+ * candidate did not attend counts only when there is no other, whatever its date: a candidate who
+ * apologised for Thursday may be booked again for Wednesday.
+ */
 function latestBooking(bookings: readonly MrBookingFact[], rounds: readonly MrInterviewRound[]): MrBookingFact | null {
   let best: MrBookingFact | null = null;
   for (const booking of bookings) {
     if (!booking.round || !rounds.includes(booking.round)) continue;
-    if (!best || booking.startsAt > best.startsAt) best = booking;
+    if (!best) {
+      best = booking;
+      continue;
+    }
+    const missed = mrBookingMissed(booking);
+    const bestMissed = mrBookingMissed(best);
+    if (missed === bestMissed ? booking.startsAt > best.startsAt : bestMissed) best = booking;
   }
   return best;
 }
 
+/** The newest answer that decides something — "Didn't attend" never does, so it is passed over. */
 function latestResult(results: readonly MrStepResultFact[], steps: readonly MrResultStep[]): MrStepResultFact | null {
-  return newest(results.filter((row) => steps.includes(row.step)));
+  return newest(results.filter((row) => row.result !== "did_not_attend" && steps.includes(row.step)));
 }
 
 /** The line HR confirmed at the newest 1st-interview result, or null when none was confirmed. */
@@ -281,10 +309,47 @@ const INTERVIEW_STEPS: readonly InterviewStepSpec[] = [
 ];
 
 /**
+ * Where an offer that has gone out stands, or null while it is still HR's to prepare: no offer, a first
+ * draft, or one taken back before the candidate ever had it. Sent for the HR Manager's approval counts
+ * as gone out. Expired is SHOWN only — nothing changes the offer's own status here.
+ */
+export function mrOfferOut(offer: MrOfferFact | null, now: Date): MrOfferOut | null {
+  if (!offer) return null;
+  switch (offer.status) {
+    case "pending_approval":
+      return "awaiting_approval";
+    case "draft":
+      return offer.sentAt ? "updating" : null;
+    case "withdrawn":
+      return offer.sentAt ? "withdrawn" : null;
+    case "sent":
+      return offer.validUntil && DAY_KEY.test(offer.validUntil) && offer.validUntil < cairoDay(now) ? "expired" : "sent";
+    default:
+      return offer.status;
+  }
+}
+
+/**
  * Where the candidate is. `now` is passed in so the answer is testable and the same instant is used
  * for every candidate on one page.
+ *
+ * Once their offer has gone out the candidate leaves the board for the Job Offers page, whatever step
+ * they were on. A withdrawn offer keeps them there only when the offer was the step they were on — one
+ * taken back while the interviews still run changes nothing here.
  */
 export function mrHiringStage(facts: MrCandidateFacts, now: Date = new Date()): MrStage {
+  const stage = stepOf(facts, now);
+  const offerOut = stage.open ? mrOfferOut(facts.offer, now) : null;
+  if (!stage.open || !offerOut || (offerOut === "withdrawn" && stage.step !== "offer")) return stage;
+  const checklist = stage.checklist.map((entry): MrChecklistItem => {
+    if (entry.step === "offer") return { ...entry, status: "done" };
+    return entry.status === "current" ? { ...entry, status: "upcoming" } : entry;
+  });
+  return { checklist, closed: "offered", closedAt: "offer", jointFinal: stage.jointFinal, offerOut, open: false };
+}
+
+/** The step the candidate's own record puts them on, before asking whether their offer has gone out. */
+function stepOf(facts: MrCandidateFacts, now: Date): MrStage {
   const status = facts.status;
   const jointBooking = latestBooking(facts.bookings, ["joint_final"]);
   const jointResult = latestResult(facts.results, ["joint_final"]);
@@ -310,7 +375,7 @@ export function mrHiringStage(facts: MrCandidateFacts, now: Date = new Date()): 
   };
   const closeAt = (closed: MrClosed, step: MrStep | null): MrStage => {
     if (step) item(step).status = "closed_here";
-    return { checklist, closed, closedAt: step, jointFinal, open: false };
+    return { checklist, closed, closedAt: step, jointFinal, offerOut: null, open: false };
   };
   const openAt = (
     step: MrStep,
@@ -319,6 +384,7 @@ export function mrHiringStage(facts: MrCandidateFacts, now: Date = new Date()): 
     waitingFor: MrWaitingFor,
     booking: MrBookingFact | null = null,
     hrMayDecideWithoutDsm = false,
+    didNotAttend = false,
   ): MrStage => {
     const entry = item(step);
     entry.status = "current";
@@ -327,9 +393,9 @@ export function mrHiringStage(facts: MrCandidateFacts, now: Date = new Date()): 
     // the status was a person's decision and the workflow has nothing pending that contradicts it.
     if (status === "backup" && (state === "to_book" || state === "to_record")) {
       entry.status = "closed_here";
-      return { checklist, closed: "backup", closedAt: step, jointFinal, open: false };
+      return { checklist, closed: "backup", closedAt: step, jointFinal, offerOut: null, open: false };
     }
-    return { action, booking, checklist, hrMayDecideWithoutDsm, jointFinal, open: true, state, step, waitingFor };
+    return { action, booking, checklist, didNotAttend, hrMayDecideWithoutDsm, jointFinal, open: true, state, step, waitingFor };
   };
 
   // A hire is final whatever else the record holds, and a rejection made anywhere (the workspace's own
@@ -382,6 +448,10 @@ export function mrHiringStage(facts: MrCandidateFacts, now: Date = new Date()): 
     }
     if (status === "rejected") return closeAt("rejected", spec.step);
     if (!booking) return openAt(spec.step, "to_book", spec.book, { kind: "hr" });
+    if (mrBookingMissed(booking)) {
+      item(spec.step).result = newest(facts.results.filter((row) => row.result === "did_not_attend" && row.bookingId === booking.id));
+      return openAt(spec.step, "to_book", spec.book, { kind: "hr" }, booking, false, true);
+    }
     if (!mrInterviewEnded(booking, now)) return openAt(spec.step, "booked", null, { kind: "interview" }, booking);
     const waitingFor: MrWaitingFor =
       spec.step === "hr_first"
@@ -417,18 +487,10 @@ export function mrHiringStage(facts: MrCandidateFacts, now: Date = new Date()): 
   const closedByDecision = closedByResult(decision, "decision");
   if (closedByDecision) return closedByDecision;
 
-  // 8 — the offer.
-  const offer = facts.offer;
+  // 8 — the offer, until it goes out: `mrHiringStage` then hands the candidate to Job Offers.
   if (status === "rejected") return closeAt("rejected", "offer");
-  if (!offer || offer.status === "withdrawn") return openAt("offer", "to_prepare_offer", "prepare_offer", { kind: "hr" });
-  if (offer.status === "draft") return openAt("offer", "offer_draft", "open_offer", { kind: "hr" });
-  if (offer.status === "accepted") return openAt("offer", "offer_accepted", "mark_hired", { kind: "hr" });
-  if (offer.status === "declined") return openAt("offer", "offer_declined", "open_offer", { kind: "hr" });
-  // Sent. Expired is SHOWN only — nothing changes the offer's own status here.
-  if (offer.validUntil && DAY_KEY.test(offer.validUntil) && offer.validUntil < cairoDay(now)) {
-    return openAt("offer", "offer_expired", "open_offer", { kind: "hr" });
-  }
-  return openAt("offer", "offer_sent", "open_offer", { kind: "candidate" });
+  if (facts.offer?.status === "draft") return openAt("offer", "offer_draft", "open_offer", { kind: "hr" });
+  return openAt("offer", "to_prepare_offer", "prepare_offer", { kind: "hr" });
 }
 
 /** The latest booking of one round, for the writers that need "the" DSM or final interview. */
@@ -438,7 +500,7 @@ export function latestRoundBooking(facts: Pick<MrCandidateFacts, "bookings">, ro
 
 /** How many candidates sit at each step, and in each closed pile — for a strip of counts. */
 export function mrStageCounts(stages: readonly MrStage[]): Record<MrStep | MrClosed, number> {
-  const counts = Object.fromEntries([...MR_STEPS, "hired", "backup", "rejected", "held"].map((key) => [key, 0])) as Record<
+  const counts = Object.fromEntries([...MR_STEPS, ...MR_CLOSED].map((key) => [key, 0])) as Record<
     MrStep | MrClosed,
     number
   >;

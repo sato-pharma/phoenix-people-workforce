@@ -21,6 +21,7 @@ import { phxButtonAccentClassName, phxButtonGhostClassName } from "@/components/
 import { portalCandidatesHref } from "@/lib/recruitment/candidate-page-link";
 import { cairoWhen, mrStageHeadline, mrStageStateLine, mrStageTone, mrWhere } from "@/lib/recruitment/mr-hiring/display";
 import type { MrInterviewRow } from "@/lib/recruitment/mr-hiring/rows";
+import { mrBookingMissed } from "@/lib/recruitment/mr-hiring/stage";
 import { MR_ROUND_LABELS } from "@/lib/recruitment/mr-hiring/vocabulary";
 
 /** The journey sheet this manager has open, and the form it opens with beside the CV, if any. */
@@ -63,7 +64,9 @@ export function MrInterviewsPanel({ rows }: { rows: MrInterviewRow[] | null }) {
                         <li className="break-words text-xs text-slate-700" key={booking.id}>
                           <span className="font-bold">{booking.round ? MR_ROUND_LABELS[booking.round] : "Interview"}</span> ·{" "}
                           {cairoWhen(booking.startsAt)} Cairo ·{" "}
-                          {booking.platform === "zoom" ? (
+                          {mrBookingMissed(booking) ? (
+                            "Didn't attend"
+                          ) : booking.platform === "zoom" ? (
                             booking.zoomJoinUrl ? (
                               <a className="font-bold text-orange-700 underline" href={booking.zoomJoinUrl} rel="noreferrer" target="_blank">
                                 Join on Zoom

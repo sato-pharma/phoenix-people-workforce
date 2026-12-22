@@ -54,6 +54,7 @@ function errorText(error: unknown, fallback: string): string {
 
 export function MrResultForm({
   areaChoices = [],
+  canMarkAbsent = false,
   candidateId,
   candidateName,
   decidedWithoutDsm = false,
@@ -65,6 +66,8 @@ export function MrResultForm({
 }: {
   /** The 1st interview only: the areas HR may confirm, region by region. */
   areaChoices?: MrAreaChoice[];
+  /** An interview is booked and has no answer yet, so the candidate may have not attended it. */
+  canMarkAbsent?: boolean;
   candidateId: string;
   candidateName: string;
   decidedWithoutDsm?: boolean;
@@ -90,12 +93,17 @@ export function MrResultForm({
   // The screening comment is optional (owner, 1 Dec 2026) — screening is HR's and Talent Acquisition's alone.
   const isScreening = step === "hr_screening";
   const isInterview = !isScreening && !isDecision;
-  const commentLabel =
-    step === "dsm" && !decidedWithoutDsm ? "Your feedback" : step === "rsm" ? "Your evaluation" : isDecision ? "Reason for the decision" : "Comment";
+  // Nobody was interviewed (owner, 22 Dec 2026): no rating, no area or line, and the comment is optional.
+  const absent = result === "did_not_attend";
+  const commentOptional = isScreening || absent;
+  const answers = MR_RESULTS.filter((value) => value !== "did_not_attend" || (isInterview && canMarkAbsent));
+  const commentLabel = absent
+    ? "Reason"
+    : step === "dsm" && !decidedWithoutDsm ? "Your feedback" : step === "rsm" ? "Your evaluation" : isDecision ? "Reason for the decision" : "Comment";
 
   async function submit() {
     if (!result) return setError("Choose one answer.");
-    if (!comment.trim() && !isScreening) return setError("Write a short comment — every result carries one.");
+    if (!comment.trim() && !commentOptional) return setError("Write a short comment — every result carries one.");
     if (isFirst && result === "pass" && !area) return setError("Confirm the area the candidate is applying to.");
     if (isFirst && result === "pass" && !line) return setError("Confirm the line — Pedia, Anti Infective or CNS.");
     setBusy(true);
@@ -103,10 +111,10 @@ export function MrResultForm({
     try {
       await postJson(`/api/recruitment/mr-hiring/${encodeURIComponent(candidateId)}/result`, {
         comment,
-        confirmedArea: isFirst ? area || null : null,
-        confirmedLine: isFirst ? line : null,
+        confirmedArea: isFirst && !absent ? area || null : null,
+        confirmedLine: isFirst && !absent ? line : null,
         decidedWithoutDsm,
-        rating: isInterview ? rating : null,
+        rating: isInterview && !absent ? rating : null,
         rejectionReason: step === "hr_screening" && result === "not_pass" ? reason : null,
         result,
         step,
@@ -138,16 +146,20 @@ export function MrResultForm({
           </p>
         ) : null}
       </div>
-      <FormField label="Answer" required>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup">
-          {MR_RESULTS.map((value) => (
+      <FormField
+        hint={absent ? "No rating and no rejection. The reminders stop, and HR books a new time." : undefined}
+        label="Answer"
+        required
+      >
+        <div className={cn("grid grid-cols-1 gap-2", answers.length === 4 ? "sm:grid-cols-2" : "sm:grid-cols-3")} role="radiogroup">
+          {answers.map((value) => (
             <CheckTile checked={result === value} key={value} name="mr-result" onChange={() => setResult(value)} type="radio">
               {mrResultLabel(step, value)}
             </CheckTile>
           ))}
         </div>
       </FormField>
-      {isFirst ? (
+      {isFirst && !absent ? (
         <>
           <FormField
             error={areaChoices.length === 0 ? "The area list could not be loaded — close this and open the journey again." : null}
@@ -191,20 +203,20 @@ export function MrResultForm({
           </select>
         </FormField>
       ) : null}
-      {isInterview ? (
+      {isInterview && !absent ? (
         <FormField hint="Optional — 1 is weak, 5 is excellent." label="Rating">
           <RatingScale ariaLabel="Rating from 1 to 5" emptyLabel="No rating" onChange={setRating} options={RATING_OPTIONS} value={rating} />
         </FormField>
       ) : null}
       <FormField
         hint={
-          isScreening
+          commentOptional
             ? "Optional. Kept on the candidate's record. Everyone involved in this hire can read it."
             : "Kept on the candidate's record. Everyone involved in this hire can read it."
         }
         htmlFor="mr-comment"
         label={commentLabel}
-        required={!isScreening}
+        required={!commentOptional}
       >
         <textarea
           className={phxTextareaClassName}

@@ -490,7 +490,16 @@ export function OfferComposer({
   const [busy, setBusy] = useState<string | null>(null);
   const [previewHtml, setPreviewHtml] = useState<string>("");
   // The Offers list's search, status filter and page (owner, 2026-11-10: "ease and perfection").
-  const [listQuery, setListQuery] = useState("");
+  // `?offer=<id>` (the Medical Rep Hiring board) opens the list on that one offer, by its reference.
+  const openedOffer = searchParams?.get("offer") ?? null;
+  const [listQuery, setListQuery] = useState(() => {
+    const opened = openedOffer ? offers.find((offer) => offer.id === openedOffer) : null;
+    return opened ? opened.reference || opened.candidateName : "";
+  });
+  const offerListRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (openedOffer) offerListRef.current?.scrollIntoView({ block: "start" });
+  }, [openedOffer]);
   const [listStatus, setListStatus] = useState<OfferListFilter["status"]>("all");
   const [listLimit, setListLimit] = useState(OFFER_LIST_PAGE);
   const listCounts = useMemo(() => offerStatusCounts(offers), [offers]);
@@ -1865,7 +1874,7 @@ export function OfferComposer({
         {/* Search, a status filter with counts, and pages of 20 (owner, 2026-11-10: "ease and
             perfection") — 86 offers were one column about 21,000px tall. Narrowing only: every offer is
             still loaded. */}
-        <div className="flex flex-col gap-3 border-b border-slate-200/80 px-5 py-4 sm:px-6">
+        <div className="flex scroll-mt-24 flex-col gap-3 border-b border-slate-200/80 px-5 py-4 sm:px-6" ref={offerListRef}>
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-phx-ink-faint" />
             <input

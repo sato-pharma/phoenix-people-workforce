@@ -84,5 +84,10 @@ export function offerComposerHref(
   return `/offers?${params.toString()}`;
 }
 
+/** The Job Offers page with its list opened on this one offer. */
+export function offerListHref(offerId: string): string {
+  return `/offers?${new URLSearchParams({ offer: offerId }).toString()}`;
+}
+
 /** Add Employee with this candidate's identity pre-filled (the seat is chosen by the hire route). */
 export const FROM_CANDIDATE_PARAM = "fromCandidate";
