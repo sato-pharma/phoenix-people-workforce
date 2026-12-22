@@ -180,6 +180,14 @@ const JOBS = {
     schedule: { hours: [-1], minutes: [25], mdays: [-1], months: [-1], wdays: [-1] },
     requestTimeout: 300,
   },
+  "satoslim-comment-replies": {
+    title: "Phoenix — Satoslim comment replies",
+    path: "/api/cron/satoslim-comment-replies",
+    // Every five minutes on minutes ending 3 and 8 (owner, 22 Dec 2026), matching JOB_SCHEDULES. Off by default:
+    // with the switch off the run reads nothing on Meta and sends nothing.
+    schedule: { hours: [-1], minutes: [3, 8, 13, 18, 23, 28, 33, 38, 43, 48, 53, 58], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 300,
+  },
   "brick-move-drain": {
     title: "Phoenix — brick move rollup drain",
     path: "/api/cron/brick-move-drain",

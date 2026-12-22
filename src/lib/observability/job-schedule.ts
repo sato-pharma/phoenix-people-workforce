@@ -338,6 +338,10 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // order on the dashboard. Each run reads the last seven days again, so a missed hour loses nothing; grace three hours,
   // the age at which the dashboard itself calls the reading old. In-house only. NEW declaration.
   { slug: "phoenix-satoslim-ad-spend", kind: "cron", schedule: "25 * * * *", graceSeconds: 3 * HOUR },
+  // The private replies to Satoslim's Facebook and Instagram comments (owner, 22 Dec 2026): every five minutes, on
+  // minutes ending 3 and 8, so never 09:57. Off by default: a run with the switch off reads nothing and is green.
+  // Must match scripts/cronjob-sync.mjs exactly. In-house only. NEW declaration.
+  { slug: "phoenix-satoslim-comment-replies", kind: "cron", schedule: "3,8,13,18,23,28,33,38,43,48,53,58 * * * *", graceSeconds: 1 * HOUR },
   { slug: "phoenix-reconciliation-check", kind: "cron", schedule: "40 4 * * *", graceSeconds: 2 * HOUR },
   // The weekly attendance review's clock (REC-049, 19 Nov 2026). On cron-job.org since 10 Dec 2026
   // (scripts/cronjob-sync.mjs `attendance-weekly-digest`, Africa/Cairo, so no summer shift): until then a
