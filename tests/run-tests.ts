@@ -3561,7 +3561,9 @@ import { runRecruitmentIndexnowTests } from "./recruitment-indexnow.test.ts";
 import { runCvDoclingTests } from "./cv-docling.test.ts";
 import { runSearchConsoleIndexWatchTests } from "./search-console-index-watch.test.ts";
 import {
+  runClinicalTrialsBellTests,
   runClinicalTrialsBoardTests,
+  runClinicalTrialsNewsTests,
   runClinicalTrialsReaderTests,
   runClinicalTrialsRefreshTests,
   runClinicalTrialsSaveTests,
@@ -14007,6 +14009,8 @@ await runTest("clinical trials: every figure lists what it counts, and a Product
 await runTest("clinical trials: a status change keeps the old status, and typed words are cleaned", runClinicalTrialsSaveTests);
 await runTest("clinical trials: a weekly read drops what no longer fits, keeps what ended, and names what it could not read", runClinicalTrialsRefreshTests);
 await runTest("clinical trials: new words replace the old trials only once the registry has answered, and leave a record", runClinicalTrialsSaveWordsTests);
+await runTest("clinical trials: the bell is for news of our own ingredient, to whoever answers for that product", runClinicalTrialsNewsTests);
+await runTest("clinical trials: the bell rings once each, in Phoenix only, for the three marketing roles", runClinicalTrialsBellTests);
 await runTest("clinical trials: the pages, the save and the weekly job are gated and declared", runClinicalTrialsWiringTests);
 await runTest("five free integrations (vCard, team-leave feed without the leave type, Maps Embed CSP, Cloudflare standby tick)", runFiveFreeIntegrationsTests);
 await runTest("Photon, the free OpenStreetMap geocoder (15 Dec 2026): the outstation destination map's last backup after Google and its only caller — only a place-level answer inside Egypt is taken, a shop, an answer abroad or outside Egypt's box is refused, the search is held to Egypt's box, an empty name asks nothing, and an error or a network failure is null, never a throw", runPhotonGeocoderTests);

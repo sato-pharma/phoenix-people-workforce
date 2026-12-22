@@ -5,31 +5,73 @@ import { useState, useTransition, type FormEvent } from "react";
 
 import { FormError, FormField } from "@/components/ui/form-kit";
 import { phxButtonAccentClassName, phxButtonGhostClassName, phxCheckInputClassName, phxFieldClassName } from "@/components/ui/form-tokens";
-import type { TrialWatch } from "@/lib/clinical-trials/types";
+import type { WatchOnPage } from "@/lib/clinical-trials/service";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 
 // What Phoenix looks up for each product. Everyone who opens the page reads it; the Group Product Manager,
-// the Marketing Manager and the Super Admin change it, and a save reads the registry for that product at once.
-
-type Watch = TrialWatch & { liveTrials: number };
+// the Marketing Manager and the Super Admin change it, or confirm it as it is. A save reads the registry for that
+// product at once.
 
 function wordsLine(terms: readonly string[]): string {
   return terms.map((term) => term.charAt(0).toUpperCase() + term.slice(1)).join(", ") || "None";
 }
 
-type Draft = { id: string | null; productName: string; ingredientTerms: string; diseaseTerms: string; childrenOnly: boolean; active: boolean };
+type Draft = { id: string | null; productName: string; ingredientTerms: string; diseaseTerms: string; leaveOutTerms: string; childrenOnly: boolean; active: boolean };
 
-const BLANK: Draft = { active: true, childrenOnly: false, diseaseTerms: "", id: null, ingredientTerms: "", productName: "" };
+const BLANK: Draft = { active: true, childrenOnly: false, diseaseTerms: "", id: null, ingredientTerms: "", leaveOutTerms: "", productName: "" };
 
-function draftOf(watch: Watch): Draft {
+function draftOf(watch: WatchOnPage): Draft {
   return {
     active: watch.active,
     childrenOnly: watch.childrenOnly,
     diseaseTerms: watch.diseaseTerms.join(", "),
     id: watch.id,
     ingredientTerms: watch.ingredientTerms.join(", "),
+    leaveOutTerms: watch.leaveOutTerms.join(", "),
     productName: watch.productName,
   };
+}
+
+/** The one door for both: a save sends the names, a confirmation only says they are right. */
+async function send(body: unknown): Promise<{ ok: boolean; message?: string; problem?: string | null }> {
+  const response = await fetch("/api/clinical-trials/watches", {
+    body: JSON.stringify(body),
+    headers: { "content-type": "application/json" },
+    method: "POST",
+  });
+  const answer = (await response.json().catch(() => ({}))) as { message?: string; problem?: string | null };
+  return { ...answer, ok: response.ok };
+}
+
+function ConfirmNames({ watch }: { watch: WatchOnPage }) {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [refreshing, startRefresh] = useTransition();
+
+  async function confirm() {
+    setSaving(true);
+    setError(null);
+    try {
+      const answer = await send({ confirm: true, id: watch.id });
+      if (answer.ok) startRefresh(() => router.refresh());
+      else setError(answer.message ?? "Not saved. Try again.");
+    } catch {
+      setError("Not saved. Check the connection and try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <>
+      <button className="text-sm font-black text-orange-700 underline underline-offset-2 disabled:opacity-50" disabled={saving || refreshing} onClick={confirm} type="button">
+        Confirm
+        <span className="sr-only"> the names of {watch.productName}</span>
+      </button>
+      {error ? <span className="block text-xs font-bold text-rose-700">{error}</span> : null}
+    </>
+  );
 }
 
 function Editor({ initial, onClose }: { initial: Draft; onClose: () => void }) {
@@ -44,19 +86,14 @@ function Editor({ initial, onClose }: { initial: Draft; onClose: () => void }) {
     setSaving(true);
     setError(null);
     try {
-      const response = await fetch("/api/clinical-trials/watches", {
-        body: JSON.stringify(draft),
-        headers: { "content-type": "application/json" },
-        method: "POST",
-      });
-      const body = (await response.json().catch(() => ({}))) as { message?: string; problem?: string | null };
-      if (!response.ok) {
-        setError(body.message ?? "Not saved. Try again.");
+      const answer = await send(draft);
+      if (!answer.ok) {
+        setError(answer.message ?? "Not saved. Try again.");
         return;
       }
       startRefresh(() => router.refresh());
-      if (body.problem) {
-        setError(`Saved, but the trials could not be read: ${body.problem}`);
+      if (answer.problem) {
+        setError(`Saved, but the trials could not be read: ${answer.problem}`);
         return;
       }
       onClose();
@@ -70,7 +107,7 @@ function Editor({ initial, onClose }: { initial: Draft; onClose: () => void }) {
   const busy = saving || refreshing;
   return (
     <form className="space-y-4 border-t border-slate-200 bg-slate-50 p-4" onSubmit={save}>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <FormField label="Product" required>
           <input className={phxFieldClassName} maxLength={80} onChange={(event) => setDraft({ ...draft, productName: event.target.value })} value={draft.productName} />
         </FormField>
@@ -79,6 +116,9 @@ function Editor({ initial, onClose }: { initial: Draft; onClose: () => void }) {
         </FormField>
         <FormField hint="In English, with a comma between names." label="Diseases it is sold for">
           <input className={phxFieldClassName} onChange={(event) => setDraft({ ...draft, diseaseTerms: event.target.value })} value={draft.diseaseTerms} />
+        </FormField>
+        <FormField hint="A trial that names one of these is not shown. With a comma between names." label="Leave out trials about">
+          <input className={phxFieldClassName} onChange={(event) => setDraft({ ...draft, leaveOutTerms: event.target.value })} value={draft.leaveOutTerms} />
         </FormField>
       </div>
       <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-bold text-slate-700">
@@ -104,10 +144,10 @@ function Editor({ initial, onClose }: { initial: Draft; onClose: () => void }) {
   );
 }
 
-export function WatchList({ watches, canEdit }: { watches: Watch[]; canEdit: boolean }) {
+export function WatchList({ watches, canEdit }: { watches: WatchOnPage[]; canEdit: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   return (
-    <section className="border border-slate-200 bg-white">
+    <section className="scroll-mt-24 border border-slate-200 bg-white" id="what-we-follow">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-300 p-4">
         <div>
           <h2 className="text-base font-black text-slate-900">What we follow</h2>
@@ -132,17 +172,26 @@ export function WatchList({ watches, canEdit }: { watches: Watch[]; canEdit: boo
                 <span className="block text-xs font-bold text-slate-500">Active ingredient</span>
                 {wordsLine(watch.ingredientTerms)}
               </p>
-              <p className="break-words text-slate-700 lg:col-span-4">
+              <p className="break-words text-slate-700 lg:col-span-3">
                 <span className="block text-xs font-bold text-slate-500">Diseases</span>
                 {wordsLine(watch.diseaseTerms)}
                 {watch.childrenOnly ? " (only trials that take children)" : ""}
+                {watch.leaveOutTerms.length > 0 ? <span className="mt-1 block text-xs text-slate-600">Left out: {wordsLine(watch.leaveOutTerms)}</span> : null}
               </p>
               <p className="text-slate-700 lg:col-span-2">
                 <span className="block font-bold tabular-nums text-slate-900">{watch.active ? `${watch.liveTrials} running` : "Not followed"}</span>
                 <span className="block text-xs text-slate-500">{watch.lastCheckedAt ? `Read ${cairoDateTime(watch.lastCheckedAt)}` : "Not read yet"}</span>
+                {watch.confirmedAt ? (
+                  <span className="block text-xs text-slate-500">
+                    Names confirmed{watch.confirmedBy ? ` by ${watch.confirmedBy}` : ""}, {cairoDateTime(watch.confirmedAt)}
+                  </span>
+                ) : watch.active ? (
+                  <span className="block text-xs font-bold text-orange-700">Names not confirmed yet</span>
+                ) : null}
               </p>
               {canEdit ? (
-                <div className="lg:col-span-1 lg:text-right">
+                <div className="flex flex-wrap items-start gap-x-4 gap-y-1 lg:col-span-2 lg:justify-end">
+                  {watch.active && !watch.confirmedAt ? <ConfirmNames watch={watch} /> : null}
                   <button className="text-sm font-black text-orange-700 underline underline-offset-2" onClick={() => setOpen(open === watch.id ? null : watch.id)} type="button">
                     Edit
                     <span className="sr-only"> {watch.productName}</span>

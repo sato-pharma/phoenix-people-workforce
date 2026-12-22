@@ -6,6 +6,7 @@ import type { AccessContext } from "@/lib/auth/permissions";
 import { assertTestAccountWriteIsDryRun } from "@/lib/auth/test-dry-run";
 import { todayInCairo } from "@/lib/date-only";
 import { listPmProductOptions } from "@/lib/employee-360/pm-products";
+import { namesByHrId } from "@/lib/employees/names-by-hr-id";
 import { describeThrown } from "@/lib/error-monitor/describe-thrown";
 import { hrIdForStorage } from "@/lib/hr-id";
 import { logError, logStructured } from "@/lib/observability/log";
@@ -13,14 +14,14 @@ import { resolveSalesAccessScope } from "@/lib/sales/access-scope";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
-import { carriesTerm, findTrialsForWatch, isLiveStatus, isYardstickStudy, readTrialsById, type FoundTrials, type RegistryReader } from "./registry-api";
+import { carriesTerm, findTrialsForWatch, isLeftOut, isLiveStatus, isYardstickStudy, readTrialsById, type FoundTrials, type RegistryReader } from "./registry-api";
 import { buildBoard, ownedWatchIds, readFilters, type TrialBoard, type TrialFilters, type WatchInput } from "./rules";
-import { ClinicalTrialsError, type RegistryTrial, type StoredTrial, type TrialMatchKind, type TrialWatch } from "./types";
+import { ClinicalTrialsError, NOT_ON_THE_LIST, type RegistryTrial, type StoredTrial, type TrialMatchKind, type TrialWatch } from "./types";
 
 const WATCH_COLUMNS =
-  "id, product_name, line, product_codes, ingredient_terms, disease_terms, children_only, active, sort, last_checked_at, last_error";
+  "id, product_name, line, product_codes, ingredient_terms, disease_terms, leave_out_terms, children_only, active, sort, last_checked_at, last_error, confirmed_at, confirmed_by_hr_id";
 const TRIAL_COLUMNS =
-  "nct_id, title, status, previous_status, status_changed_at, study_type, phases, sponsor, sponsor_class, conditions, interventions, countries, start_date, completion_date, enrollment, first_posted, last_update_posted, has_results, stop_reason, clinical_trial_matches(watch_id, kind)";
+  "nct_id, title, status, previous_status, status_changed_at, study_type, phases, sponsor, sponsor_class, conditions, interventions, countries, start_date, completion_date, enrollment, first_posted, last_update_posted, has_results, results_posted, stop_reason, lead_researcher, lead_affiliation, egypt_sites, clinical_trial_matches(watch_id, kind)";
 const WRITE_CHUNK = 200;
 
 type WatchRow = {
@@ -30,10 +31,13 @@ type WatchRow = {
   product_codes: string[] | null;
   ingredient_terms: string[] | null;
   disease_terms: string[] | null;
+  leave_out_terms: string[] | null;
   children_only: boolean;
   active: boolean;
   last_checked_at: string | null;
   last_error: string | null;
+  confirmed_at: string | null;
+  confirmed_by_hr_id: string | null;
 };
 
 type TrialRowDb = {
@@ -55,7 +59,11 @@ type TrialRowDb = {
   first_posted: string | null;
   last_update_posted: string | null;
   has_results: boolean;
+  results_posted: string | null;
   stop_reason: string | null;
+  lead_researcher: string | null;
+  lead_affiliation: string | null;
+  egypt_sites: string[] | null;
   clinical_trial_matches: { watch_id: string; kind: TrialMatchKind }[] | null;
 };
 
@@ -63,11 +71,14 @@ function toWatch(row: WatchRow): TrialWatch {
   return {
     active: row.active,
     childrenOnly: row.children_only,
+    confirmedAt: row.confirmed_at,
+    confirmedByHrId: row.confirmed_by_hr_id,
     diseaseTerms: row.disease_terms ?? [],
     id: row.id,
     ingredientTerms: row.ingredient_terms ?? [],
     lastCheckedAt: row.last_checked_at,
     lastError: row.last_error,
+    leaveOutTerms: row.leave_out_terms ?? [],
     line: row.line,
     productCodes: row.product_codes ?? [],
     productName: row.product_name,
@@ -79,15 +90,19 @@ function toTrial(row: TrialRowDb): StoredTrial {
     completionDate: row.completion_date,
     conditions: row.conditions ?? [],
     countries: row.countries ?? [],
+    egyptSites: row.egypt_sites ?? [],
     enrollment: row.enrollment,
     firstPosted: row.first_posted,
     hasResults: row.has_results,
     interventions: row.interventions ?? [],
     lastUpdatePosted: row.last_update_posted,
+    leadAffiliation: row.lead_affiliation,
+    leadResearcher: row.lead_researcher,
     matches: (row.clinical_trial_matches ?? []).map((match) => ({ kind: match.kind, watchId: match.watch_id })),
     nctId: row.nct_id,
     phases: row.phases ?? [],
     previousStatus: row.previous_status,
+    resultsPosted: row.results_posted,
     sponsor: row.sponsor,
     sponsorClass: row.sponsor_class,
     startDate: row.start_date,
@@ -99,16 +114,23 @@ function toTrial(row: TrialRowDb): StoredTrial {
   };
 }
 
-async function listWatches(): Promise<TrialWatch[]> {
+export async function listWatches(): Promise<TrialWatch[]> {
   const { data, error } = await getSupabaseAdmin().from("clinical_trial_watches").select(WATCH_COLUMNS).order("sort").order("product_name");
   if (error) throw error;
   return ((data ?? []) as WatchRow[]).map(toWatch);
 }
 
+export async function listStoredTrials(): Promise<StoredTrial[]> {
+  return (await fetchAllRows<TrialRowDb>(() => getSupabaseAdmin().from("clinical_trials").select(TRIAL_COLUMNS), "nct_id")).map(toTrial);
+}
+
+/** A product as the page lists it: who confirmed its names is a person's name, never an HR id. */
+export type WatchOnPage = Omit<TrialWatch, "confirmedByHrId"> & { confirmedBy: string | null; liveTrials: number };
+
 export type ClinicalTrialsPage = {
   board: TrialBoard;
   filters: TrialFilters;
-  watches: (TrialWatch & { liveTrials: number })[];
+  watches: WatchOnPage[];
   hasOwnProducts: boolean;
   /** The oldest of the products' last checks: "everything here was read since then". */
   lastCheckedAt: string | null;
@@ -118,13 +140,13 @@ export async function loadClinicalTrialsPage(
   access: AccessContext,
   params: Record<string, string | string[] | undefined>,
 ): Promise<ClinicalTrialsPage> {
-  const [watches, rows, scope] = await Promise.all([
+  const [watches, trials, scope] = await Promise.all([
     listWatches(),
-    fetchAllRows<TrialRowDb>(() => getSupabaseAdmin().from("clinical_trials").select(TRIAL_COLUMNS), "nct_id"),
+    listStoredTrials(),
     // The products on his login (Scope & Visibility), the same list Sales Analytics and Source of Sales read.
     access.role === "Product Manager" ? resolveSalesAccessScope(access) : Promise.resolve(null),
   ]);
-  const trials = rows.map(toTrial);
+  const names = await namesByHrId(watches.map((watch) => watch.confirmedByHrId));
   const active = watches.filter((watch) => watch.active);
   const ownWatchIds = scope ? ownedWatchIds(active, scope) : new Set<string>();
   const filters = readFilters(params, active, ownWatchIds.size > 0);
@@ -140,7 +162,7 @@ export async function loadClinicalTrialsPage(
     filters,
     hasOwnProducts: ownWatchIds.size > 0,
     lastCheckedAt: checks.length > 0 ? checks.reduce((left, right) => (left < right ? left : right)) : null,
-    watches: watches.map((watch) => ({ ...watch, liveTrials: live.get(watch.id) ?? 0 })),
+    watches: watches.map(({ confirmedByHrId, ...watch }) => ({ ...watch, confirmedBy: names.get(confirmedByHrId), liveTrials: live.get(watch.id) ?? 0 })),
   };
 }
 
@@ -153,15 +175,19 @@ export function trialUpsertRow(trial: RegistryTrial, known: KnownTrial | undefin
     completion_date: trial.completionDate,
     conditions: trial.conditions,
     countries: trial.countries,
+    egypt_sites: trial.egyptSites,
     enrollment: trial.enrollment,
     first_posted: trial.firstPosted,
     has_results: trial.hasResults,
     interventions: trial.interventions,
     last_read_at: nowIso,
     last_update_posted: trial.lastUpdatePosted,
+    lead_affiliation: trial.leadAffiliation,
+    lead_researcher: trial.leadResearcher,
     nct_id: trial.nctId,
     phases: trial.phases,
     previous_status: moved ? known.status : (known?.previous_status ?? null),
+    results_posted: trial.resultsPosted,
     sponsor: trial.sponsor,
     sponsor_class: trial.sponsorClass,
     start_date: trial.startDate,
@@ -265,6 +291,7 @@ export async function refreshClinicalTrials(options: RefreshOptions = {}): Promi
     if (watch.lastCheckedAt !== null) return false;
     const conditions = row.conditions ?? [];
     const interventions = row.interventions ?? [];
+    if (isLeftOut({ conditions, interventions, title: row.title }, watch.leaveOutTerms)) return true;
     return match.kind === "ingredient"
       ? !carriesTerm([row.title, ...interventions], watch.ingredientTerms) || isYardstickStudy({ conditions, interventions, title: row.title }, watch.ingredientTerms)
       : !carriesTerm([row.title, ...conditions], watch.diseaseTerms);
@@ -321,9 +348,29 @@ async function deleteTrialsOfNoProduct(nctIds: readonly string[]): Promise<void>
 const NOT_READ = "ClinicalTrials.gov could not be read. Phoenix tries again on Sunday.";
 
 /** What the activity log keeps of a product's words, before and after. */
-function auditWords(watch: Pick<TrialWatch, "productName" | "ingredientTerms" | "diseaseTerms" | "childrenOnly" | "active">) {
-  const { active, childrenOnly, diseaseTerms, ingredientTerms, productName } = watch;
-  return { active, childrenOnly, diseaseTerms, ingredientTerms, productName };
+function auditWords(watch: Pick<TrialWatch, "productName" | "ingredientTerms" | "diseaseTerms" | "leaveOutTerms" | "childrenOnly" | "active">) {
+  const { active, childrenOnly, diseaseTerms, ingredientTerms, leaveOutTerms, productName } = watch;
+  return { active, childrenOnly, diseaseTerms, ingredientTerms, leaveOutTerms, productName };
+}
+
+/** Marketing says a product's names are right as they stand. Nothing is read again: the words did not change. */
+export async function confirmTrialWatch(access: AccessContext, id: string): Promise<void> {
+  await assertTestAccountWriteIsDryRun(access);
+  const watch = (await listWatches()).find((item) => item.id === id);
+  if (!watch) throw new ClinicalTrialsError(NOT_ON_THE_LIST, 404);
+  const { error } = await getSupabaseAdmin()
+    .from("clinical_trial_watches")
+    .update({ confirmed_at: new Date().toISOString(), confirmed_by_hr_id: hrIdForStorage(access.hrId) })
+    .eq("id", id);
+  if (error) throw error;
+  await writeAuditLog({
+    actorLoginId: access.loginId,
+    entityId: id,
+    entityType: "clinical_trial_watch",
+    newValues: { ...auditWords(watch), confirmed: true },
+    oldValues: { confirmed: watch.confirmedAt !== null },
+    summary: `Confirmed the names Phoenix looks up for ${watch.productName}`,
+  });
 }
 
 /**
@@ -336,7 +383,7 @@ export async function saveTrialWatch(access: AccessContext, input: WatchInput, r
   const supabase = getSupabaseAdmin();
   const watches = await listWatches();
   const existing = input.id ? watches.find((watch) => watch.id === input.id) : undefined;
-  if (input.id && !existing) throw new ClinicalTrialsError("That product is no longer on the list. Refresh the page.", 404);
+  if (input.id && !existing) throw new ClinicalTrialsError(NOT_ON_THE_LIST, 404);
   if (watches.some((watch) => watch.id !== input.id && watch.productName.toLowerCase() === input.productName.toLowerCase())) {
     throw new ClinicalTrialsError(`${input.productName} is already on the list.`, 409);
   }
@@ -346,6 +393,7 @@ export async function saveTrialWatch(access: AccessContext, input: WatchInput, r
     !existing ||
     !same(existing.ingredientTerms, input.ingredientTerms) ||
     !same(existing.diseaseTerms, input.diseaseTerms) ||
+    !same(existing.leaveOutTerms, input.leaveOutTerms) ||
     existing.childrenOnly !== input.childrenOnly;
   const reads = input.active && (wordsChanged || !existing.active);
   let found: FoundTrials | null = null;
@@ -359,16 +407,20 @@ export async function saveTrialWatch(access: AccessContext, input: WatchInput, r
     }
   }
 
+  const nowIso = new Date().toISOString();
+  const savedBy = hrIdForStorage(access.hrId);
   const values: Record<string, unknown> = {
     active: input.active,
     children_only: input.childrenOnly,
     disease_terms: input.diseaseTerms,
     ingredient_terms: input.ingredientTerms,
+    leave_out_terms: input.leaveOutTerms,
     product_name: input.productName,
-    updated_at: new Date().toISOString(),
-    updated_by_hr_id: hrIdForStorage(access.hrId),
+    updated_at: nowIso,
+    updated_by_hr_id: savedBy,
     // No date means "not read with these words yet": the next read then replaces the old words' trials.
-    ...(wordsChanged ? { last_checked_at: null } : {}),
+    // Whoever writes the names stands behind them, so they need no second confirmation.
+    ...(wordsChanged ? { confirmed_at: nowIso, confirmed_by_hr_id: savedBy, last_checked_at: null } : {}),
     ...(reads && !found ? { last_error: NOT_READ } : {}),
   };
   let id: string;

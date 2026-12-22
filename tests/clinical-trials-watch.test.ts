@@ -3,12 +3,14 @@ import { readFileSync } from "node:fs";
 
 import { JOBS } from "../scripts/cronjob-sync.mjs";
 import { permissionMatrix, type AccessContext, type PhoenixRole } from "../src/lib/auth/permissions.ts";
+import { tellClinicalTrialsNews, trialNoticesFor, type TrialNotice } from "../src/lib/clinical-trials/notify.ts";
 import { carriesTerm, diseaseQuery, findTrialsForWatch, ingredientQuery, isYardstickStudy, readStudy, readTrialsById, type RegistryReader } from "../src/lib/clinical-trials/registry-api.ts";
-import { buildBoard, filterQuery, ownedWatchIds, phaseLabel, readFilters, readTerms, readWatchInput, trialDateLabel, trialDates, TRIALS_PER_PAGE } from "../src/lib/clinical-trials/rules.ts";
-import { refreshClinicalTrials, saveTrialWatch, trialUpsertRow } from "../src/lib/clinical-trials/service.ts";
+import { buildBoard, filterQuery, ownedWatchIds, phaseLabel, readFilters, readTerms, readWatchInput, trialDateLabel, trialDates, trialNews, TRIALS_PER_PAGE } from "../src/lib/clinical-trials/rules.ts";
+import { confirmTrialWatch, refreshClinicalTrials, saveTrialWatch, trialUpsertRow } from "../src/lib/clinical-trials/service.ts";
 import { ClinicalTrialsError, type RegistryTrial, type StoredTrial, type TrialWatch } from "../src/lib/clinical-trials/types.ts";
 import { resolveEmployeePortalNavVisibility } from "../src/lib/employee-portal/navigation.ts";
 import { INTEGRATIONS } from "../src/lib/integrations/registry.ts";
+import { resolveNotificationPolicy } from "../src/lib/notifications/policy.ts";
 import { findJobSchedule } from "../src/lib/observability/job-schedule.ts";
 import { findAccessRegistryEntry } from "../src/lib/security/access-registry.ts";
 import { stripComments } from "./support/comment-strip.ts";
@@ -18,16 +20,31 @@ import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in
 
 const TODAY = "2026-12-22";
 
-function study(input: { id: string; title?: string; status?: string; conditions?: string[]; drugs?: string[]; mesh?: string[]; sponsorClass?: string; countries?: string[] }) {
+type Site = { country: string; facility?: string; city?: string };
+type Official = { name: string; affiliation?: string; role?: string };
+
+function study(input: {
+  id: string;
+  title?: string;
+  status?: string;
+  conditions?: string[];
+  drugs?: string[];
+  mesh?: string[];
+  sponsorClass?: string;
+  countries?: string[];
+  sites?: Site[];
+  officials?: Official[];
+  responsibleParty?: { investigatorFullName?: string; investigatorAffiliation?: string };
+}) {
   return {
     derivedSection: { conditionBrowseModule: { meshes: (input.mesh ?? []).map((term) => ({ term })) } },
     protocolSection: {
       armsInterventionsModule: { interventions: (input.drugs ?? ["Drug X"]).map((name) => ({ name })) },
       conditionsModule: { conditions: input.conditions ?? [] },
-      contactsLocationsModule: { locations: (input.countries ?? []).map((country) => ({ country })) },
+      contactsLocationsModule: { locations: input.sites ?? (input.countries ?? []).map((country) => ({ country })), overallOfficials: input.officials },
       designModule: { phases: ["PHASE2", "PHASE3"], studyType: "INTERVENTIONAL" },
       identificationModule: { briefTitle: input.title ?? "A trial", nctId: input.id },
-      sponsorCollaboratorsModule: { leadSponsor: { class: input.sponsorClass ?? "INDUSTRY", name: "Sponsor" } },
+      sponsorCollaboratorsModule: { leadSponsor: { class: input.sponsorClass ?? "INDUSTRY", name: "Sponsor" }, responsibleParty: input.responsibleParty },
       statusModule: { lastUpdatePostDateStruct: { date: "2026-12-01" }, overallStatus: input.status ?? "RECRUITING", startDateStruct: { date: "2026-05" }, studyFirstPostDateStruct: { date: "2026-12-10" } },
     },
   };
@@ -51,7 +68,8 @@ function trial(change: Partial<StoredTrial> = {}): StoredTrial {
 }
 
 function watch(id: string, change: Partial<TrialWatch> = {}): TrialWatch {
-  return { active: true, childrenOnly: false, diseaseTerms: ["epilepsy"], id, ingredientTerms: [], lastCheckedAt: null, lastError: null, line: null, productCodes: [], productName: id.toUpperCase(), ...change };
+  const read = { confirmedAt: null, confirmedByHrId: null, lastCheckedAt: null, lastError: null };
+  return { active: true, childrenOnly: false, diseaseTerms: ["epilepsy"], id, ingredientTerms: [], leaveOutTerms: [], line: null, productCodes: [], productName: id.toUpperCase(), ...read, ...change };
 }
 
 export async function runClinicalTrialsReaderTests() {
@@ -66,7 +84,7 @@ export async function runClinicalTrialsReaderTests() {
     }
     return { body: { studies: [study({ conditions: ["Parkinson Disease"], drugs: ["Rasagiline"], id: "NCT00000003" })] } };
   });
-  const found = await findTrialsForWatch({ childrenOnly: false, diseaseTerms: ["parkinson disease"], ingredientTerms: ["rasagiline"] }, TODAY, reader);
+  const found = await findTrialsForWatch(watch("a", { diseaseTerms: ["parkinson disease"], ingredientTerms: ["rasagiline"] }), TODAY, reader);
   assert.deepEqual([...found.keys()].sort(), ["NCT00000002", "NCT00000003"], "a trial is kept only when its own disease or drug carries our words");
   assert.equal(found.get("NCT00000003")?.kind, "ingredient", "the same ingredient wins over the same disease");
   assert.equal(asked.filter((url) => url.searchParams.get("pageToken") === "two").length, 1, "the second page is read");
@@ -76,6 +94,21 @@ export async function runClinicalTrialsReaderTests() {
   const disease = asked.find((url) => url.searchParams.get("query.cond"))!;
   assert.equal(disease.searchParams.get("query.cond"), "(parkinson disease)");
   assert.ok(!disease.searchParams.get("query.term")!.includes("parkinson"), "the words go to the registry's own disease search");
+
+  // Sold for the chest, not for tuberculosis: a leave-out word beats both the ingredient and the disease.
+  const chest = answering(() => ({
+    body: {
+      studies: [
+        study({ conditions: ["Pneumonia"], drugs: ["Moxifloxacin"], id: "NCT00000001" }),
+        study({ conditions: ["Pneumonia", "Pulmonary Tuberculosis"], drugs: ["Moxifloxacin"], id: "NCT00000002" }),
+        study({ conditions: ["Pneumonia"], drugs: ["Moxifloxacin eye drops"], id: "NCT00000003" }),
+      ],
+    },
+  }));
+  const chestWords = watch("a", { diseaseTerms: ["pneumonia"], ingredientTerms: ["moxifloxacin"] });
+  assert.equal((await findTrialsForWatch(chestWords, TODAY, chest.reader)).size, 3);
+  assert.deepEqual([...(await findTrialsForWatch({ ...chestWords, leaveOutTerms: ["tuberculosis", "eye"] }, TODAY, chest.reader)).keys()], ["NCT00000001"]);
+  assert.ok(chest.asked.every((url) => !/tuberculosis|eye/i.test(decodeURIComponent(url.search))), "the words to leave out are ours, never sent to the registry");
 
   const broken = answering(() => ({ body: { error: "changed" } }));
   await assert.rejects(findTrialsForWatch(watch("a"), TODAY, broken.reader), /no list of trials/, "a changed answer is never read as no trials");
@@ -117,6 +150,26 @@ export async function runClinicalTrialsReaderTests() {
   assert.equal(readStudy(study({ id: "NCT1" })), null);
   const read = readStudy(study({ countries: ["Egypt", "Egypt", "Canada"], id: "NCT00000001", title: "A &amp; B" }))!.trial;
   assert.deepEqual([read.title, read.countries, read.startDate], ["A & B", ["Canada", "Egypt"], "2026-05"]);
+
+  // Who runs it here: the Egyptian hospitals with their city written once, and the lead researcher.
+  const here = readStudy(
+    study({
+      id: "NCT00000001",
+      officials: [{ name: "The Chair", role: "STUDY_CHAIR" }, { affiliation: "Assiut University", name: "Mona Ali, MD", role: "PRINCIPAL_INVESTIGATOR" }],
+      sites: [
+        { city: "Cairo", country: "Egypt", facility: "Cairo University Hospitals" },
+        { city: "Asyut", country: "Egypt", facility: "Assiut University hospital" },
+        { city: "Asyut", country: "Egypt", facility: "Assiut University hospital" },
+        { city: "Tanta", country: "Egypt" },
+        { city: "Lyon", country: "France", facility: "Hospices Civils" },
+      ],
+    }),
+  )!.trial;
+  assert.deepEqual(here.egyptSites, ["Cairo University Hospitals", "Assiut University hospital, Asyut", "Tanta"]);
+  assert.deepEqual([here.leadResearcher, here.leadAffiliation], ["Mona Ali, MD", "Assiut University"], "the principal investigator before any other official");
+  const party = { investigatorAffiliation: "Tanta University", investigatorFullName: "Mona Ali" };
+  const lead = (officials: Official[]) => readStudy(study({ id: "NCT00000001", officials, responsibleParty: party }))!.trial.leadResearcher;
+  assert.deepEqual([lead([]), lead([{ name: "mona ali" }]), lead([{ name: "Omar Said" }])], ["Mona Ali", "Mona Ali", "Omar Said"], "a name typed in small letters is taken from where it is written properly");
 }
 
 export function runClinicalTrialsBoardTests() {
@@ -140,7 +193,7 @@ export function runClinicalTrialsBoardTests() {
   const board = (params: Record<string, string>, own: string[] = []) =>
     buildBoard({ filters: readFilters(params, watches, own.length > 0), ownWatchIds: new Set(own), todayIso: TODAY, trials, watches });
 
-  assert.deepEqual(board({}).figures, { changed: 1, egypt: 1, fresh: 1, live: 2 }, "a product no longer followed is counted nowhere");
+  assert.deepEqual(board({}).figures, { changed: 1, egypt: 1, fresh: 1, live: 2, oursInEgypt: 0 }, "a product no longer followed is counted nowhere");
   assert.equal(board({}).total, 2, "the list opens on what is running");
   // Every figure's link lists exactly the number it shows.
   assert.equal(board({ egypt: "1" }).total, 1);
@@ -151,6 +204,21 @@ export function runClinicalTrialsBoardTests() {
   assert.equal(board({ product: "mine" }).total, 2, "somebody with no products of their own is never shown an empty list");
   assert.equal(board({ sponsor: "company", status: "all" }).total, 2);
   assert.equal(board({ kind: "ingredient" }).total, 1);
+
+  // Egypt with our ingredient first, then the rest of Egypt, then our ingredient abroad, then every other trial.
+  const placed = (nctId: string, countries: string[], kind: "ingredient" | "disease", change: Partial<StoredTrial> = {}) => trial({ countries, matches: [{ kind, watchId: "a" }], nctId, ...change });
+  const ordered = [
+    placed("NCT00000011", ["France"], "disease", { lastUpdatePosted: "2026-12-21" }),
+    placed("NCT00000012", ["France"], "ingredient", { lastUpdatePosted: "2026-12-20" }),
+    placed("NCT00000013", ["Egypt"], "disease", { lastUpdatePosted: "2026-12-19" }),
+    placed("NCT00000014", ["Egypt"], "ingredient", { egyptSites: ["Assiut University hospital, Asyut"], lastUpdatePosted: "2026-12-18", leadResearcher: "Mona Ali" }),
+    placed("NCT00000015", ["Egypt"], "ingredient", { lastUpdatePosted: "2026-12-17", status: "COMPLETED" }),
+  ];
+  const list = (params: Record<string, string>) => buildBoard({ filters: readFilters(params, watches, false), ownWatchIds: new Set(), todayIso: TODAY, trials: ordered, watches });
+  assert.deepEqual(list({ status: "all" }).rows.map((row) => row.nctId.slice(-2)), ["14", "15", "13", "12", "11"], "Egypt, then our ingredient, then the latest update");
+  assert.equal(list({}).figures.oursInEgypt, 2, "a finished trial of our ingredient in Egypt still has a researcher to meet");
+  assert.equal(list({ egypt: "1", kind: "ingredient", status: "all" }).total, 2, "and its figure's link lists it");
+  assert.deepEqual([list({ q: "assiut" }).total, list({ q: "mona ali" }).total], [1, 1], "a hospital or a researcher can be searched");
 
   const many = Array.from({ length: TRIALS_PER_PAGE + 1 }, (_, index) => trial({ nctId: `NCT1${String(index).padStart(7, "0")}` }));
   const last = buildBoard({ filters: readFilters({ page: "9" }, watches, false), ownWatchIds: new Set(), todayIso: TODAY, trials: many, watches });
@@ -183,6 +251,11 @@ export function runClinicalTrialsSaveTests() {
   assert.equal(readWatchInput({ productName: "Conviban" }).ok, false);
   assert.equal(readWatchInput({ diseaseTerms: "PD", productName: "Conviban" }).ok, false, "two letters match other diseases");
   assert.equal(readWatchInput({ diseaseTerms: "epilepsy", productName: "Conviban" }).ok, true);
+  const leftOut = (leaveOutTerms: string) => readWatchInput({ diseaseTerms: "pneumonia", leaveOutTerms, productName: "Dolabactin" });
+  const kept = leftOut("Tuberculosis, TB");
+  assert.deepEqual(kept.ok && kept.input.leaveOutTerms, ["tuberculosis", "tb"], "a word to leave out is only checked here, so it may be as short as TB");
+  assert.deepEqual(leftOut("pneumonia"), { message: '"pneumonia" is both looked up and left out. Remove one of them.', ok: false });
+  assert.equal(leftOut("السل").ok, false);
 }
 
 type StoredRow = { id: string; status?: string; conditions?: string[]; drugs?: string[]; kind?: "ingredient" | "disease"; watchIds?: string[] };
@@ -201,7 +274,7 @@ function storedTrials(rows: StoredRow[]) {
 }
 
 function database(watches: Record<string, unknown>[], rows: StoredRow[]): StandIn {
-  const base = { active: true, children_only: false, ingredient_terms: [], last_checked_at: "2026-12-20T07:00:00Z", last_error: null, line: null, product_codes: [], sort: 1 };
+  const base = { active: true, children_only: false, confirmed_at: null, confirmed_by_hr_id: null, ingredient_terms: [], last_checked_at: "2026-12-20T07:00:00Z", last_error: null, leave_out_terms: [], line: null, product_codes: [], sort: 1 };
   return {
     tables: {
       audit_logs: [],
@@ -261,11 +334,21 @@ export async function runClinicalTrialsRefreshTests() {
   );
   await withPostgrestStandIn(borrowed, async () => void (await refreshClinicalTrials(answering(() => ({ body: { studies: [] } })).reader)));
   assert.deepEqual(matchIds(borrowed), ["NCT00000002"]);
+
+  // And of finished ones that carry a word to leave out; once read with those words, a finished trial stays.
+  const finished = (lastCheckedAt: string | null) =>
+    database(
+      [{ disease_terms: ["epilepsy"], id: "w1", last_checked_at: lastCheckedAt, leave_out_terms: ["tuberculosis"] }],
+      [{ conditions: ["Epilepsy", "Tuberculosis"], id: "NCT00000001", status: "COMPLETED" }, { id: "NCT00000002", status: "COMPLETED" }],
+    );
+  const [firstRead, laterRead] = [finished(null), finished("2026-12-20T07:00:00Z")];
+  for (const world of [firstRead, laterRead]) await withPostgrestStandIn(world, async () => void (await refreshClinicalTrials(answering(() => ({ body: { studies: [] } })).reader)));
+  assert.deepEqual([matchIds(firstRead), matchIds(laterRead)], [["NCT00000002"], ["NCT00000001", "NCT00000002"]]);
 }
 
 export async function runClinicalTrialsSaveWordsTests() {
   const access = { hrId: "B-10", loginId: "B-10", role: "Super Admin" } as AccessContext;
-  const words = (change: Partial<TrialWatch>) => ({ active: true, childrenOnly: false, diseaseTerms: ["migraine"], id: "w1", ingredientTerms: [], productName: "Conviban", ...change });
+  const words = (change: Partial<TrialWatch>) => ({ active: true, childrenOnly: false, diseaseTerms: ["migraine"], id: "w1", ingredientTerms: [], leaveOutTerms: [], productName: "Conviban", ...change });
   // 1 runs, 2 finished and is about migraine too, 3 finished and is not.
   const start = () =>
     database(
@@ -286,6 +369,29 @@ export async function runClinicalTrialsSaveWordsTests() {
   const audit = good.tables.audit_logs![0]!;
   assert.deepEqual([audit.entity_type, audit.entity_id], ["clinical_trial_watch", "w1"]);
   assert.match(JSON.stringify(audit), /epilepsy.*migraine|migraine.*epilepsy/, "the log keeps the words before and after");
+  const [saved] = good.tables.clinical_trial_watches!;
+  assert.ok(saved!.confirmed_at && saved!.confirmed_by_hr_id === "B-10", "whoever writes the names stands behind them");
+
+  // Confirming says the names are right as they are: nothing is read again and no trial moves.
+  const asIs = start();
+  await withPostgrestStandIn(asIs, async (seen) => {
+    await confirmTrialWatch(access, "w1");
+    await assert.rejects(confirmTrialWatch(access, "gone"), (error) => error instanceof ClinicalTrialsError && error.status === 404);
+    assert.equal(seen.filter((entry) => entry.kind === "outbound").length, 0);
+  });
+  const [confirmed] = asIs.tables.clinical_trial_watches!;
+  assert.deepEqual([confirmed!.confirmed_by_hr_id, confirmed!.last_checked_at, matchIds(asIs).length], ["B-10", "2026-12-20T07:00:00Z", 3]);
+  assert.match(String(asIs.tables.audit_logs![0]!.summary), /Confirmed the names Phoenix looks up for Conviban/);
+
+  // A save that only stops following a product is not a word on its names.
+  const stopped = start();
+  await withPostgrestStandIn(stopped, async () => void (await saveTrialWatch(access, words({ active: false, diseaseTerms: ["epilepsy"] }), migraine().reader)));
+  assert.equal(stopped.tables.clinical_trial_watches![0]!.confirmed_at, null);
+  // New words to leave out are new words: the trials are read again with them.
+  const narrower = start();
+  await withPostgrestStandIn(narrower, async () => void (await saveTrialWatch(access, words({ diseaseTerms: ["epilepsy"], leaveOutTerms: ["surgery"] }), asked.reader)));
+  assert.deepEqual(narrower.tables.clinical_trial_watches![0]!.leave_out_terms, ["surgery"]);
+  assert.equal(asked.asked.filter((url) => url.searchParams.get("query.cond")?.includes("epilepsy")).length, 1);
 
   const down = start();
   await withPostgrestStandIn(down, async () => {
@@ -303,6 +409,91 @@ export async function runClinicalTrialsSaveWordsTests() {
     await assert.rejects(saveTrialWatch(access, words({ diseaseTerms: ["cancer"] }), answering(() => ({ body: { nextPageToken: "again", studies: [] } })).reader), /narrower/);
     assert.equal(seen.filter((entry) => entry.kind === "write").length, 0, "words that find too much change nothing");
   });
+}
+
+const OURS = [{ kind: "ingredient" as const, watchId: "a" }];
+
+export function runClinicalTrialsNewsTests() {
+  const old = { firstPosted: "2020-01-01", matches: OURS };
+  const moved = (previousStatus: string, status: string, statusChangedAt = "2026-12-20T07:00:00Z") => ({ ...old, previousStatus, status, statusChangedAt });
+  const news = (change: Partial<StoredTrial>) => trialNews(trial(change), TODAY);
+  assert.deepEqual(news({ countries: ["Egypt"], matches: OURS }), ["new_in_egypt"]);
+  assert.deepEqual(news({ countries: ["Egypt"], matches: OURS, status: "COMPLETED" }), ["new_in_egypt"], "many are registered only once they have finished");
+  assert.deepEqual(news({ countries: ["Egypt"], matches: OURS, status: "WITHDRAWN" }), []);
+  assert.deepEqual(news({ countries: ["France"], matches: OURS }), [], "a new trial abroad stays on the screen");
+  assert.deepEqual(news({ countries: ["Egypt"], ...moved("NOT_YET_RECRUITING", "RECRUITING") }), ["started_in_egypt"]);
+  assert.deepEqual(news({ countries: ["France"], ...moved("NOT_YET_RECRUITING", "RECRUITING") }), []);
+  assert.deepEqual(news({ countries: ["Egypt"], ...moved("RECRUITING", "ACTIVE_NOT_RECRUITING") }), []);
+  assert.deepEqual(["TERMINATED", "SUSPENDED", "WITHDRAWN", "COMPLETED"].map((status) => news(moved("RECRUITING", status)).join()), ["stopped", "stopped", "stopped", ""]);
+  assert.deepEqual(news(moved("RECRUITING", "TERMINATED", "2026-10-01T07:00:00Z")), [], "old news is not told");
+  assert.deepEqual([news({ ...old, resultsPosted: "2026-12-10" }), news({ ...old, resultsPosted: "2026-10-10" })], [["results"], []]);
+
+  // Who hears it: the two who answer for every product, and the Product Manager of that product.
+  const listeners = [{ hrId: "GPM", watchIds: null }, { hrId: "PM-A", watchIds: new Set(["a"]) }, { hrId: "PM-B", watchIds: new Set(["b"]) }];
+  const followed = [watch("a", { confirmedAt: "2026-12-22", productName: "Dolabactin" }), watch("b", { confirmedAt: "2026-12-22" })];
+  const notices = (change: Partial<StoredTrial>, watches = followed) => trialNoticesFor({ listeners, todayIso: TODAY, trials: [trial({ matches: OURS, ...change })], watches });
+  const told = (list: TrialNotice[]) => list.map((notice) => notice.hrId);
+  const ended = notices({ egyptSites: ["One", "Two", "Three"], leadResearcher: "Mona Ali", stopReason: "No funds.", title: "Ours.", ...moved("RECRUITING", "TERMINATED") });
+  assert.deepEqual(told(ended), ["GPM", "PM-A"]);
+  assert.equal(ended[0]!.title, "A trial with our ingredient has stopped: Dolabactin");
+  assert.equal(ended[0]!.message, "Ours. Run by Sponsor. Led by Mona Ali. In Egypt: One; Two and 1 more. Status: Stopped early. Reason given: No funds.");
+  assert.equal(ended[0]!.link, "/employee-portals/clinical-trials?product=all&status=all&q=NCT00000001", "the bell opens on that trial, finished or not");
+  assert.notEqual(ended[0]!.key, notices(moved("RECRUITING", "SUSPENDED"))[0]!.key, "on hold, then ended for good, are two things to hear");
+  assert.deepEqual(notices({ countries: ["Egypt"], matches: [{ kind: "disease", watchId: "a" }] }), [], "a competitor's trial rings no bell");
+  assert.deepEqual(notices({ countries: ["Egypt"] }, [watch("a", { active: false, confirmedAt: "2026-12-22" })]), [], "nor does a product no longer followed");
+
+  const unread = trialNoticesFor({ listeners, todayIso: TODAY, trials: [], watches: [watch("a"), watch("b"), watch("c", { active: false })] });
+  assert.deepEqual(told(unread), ["GPM"], "only somebody who can change the names is asked to check them");
+  assert.match(unread[0]!.message, /2 products are not confirmed yet/);
+}
+
+export async function runClinicalTrialsBellTests() {
+  const login = (hr_id: string, role: string, change: Record<string, unknown> = {}) => ({ hr_id, is_active: true, is_test_persona: false, login_id: hr_id, product_scope_override: null, role, ...change });
+  const people = ["GP-1", "MM-1", "PM-1", "PM-2", "MR-1", "GP-9", "MM-9", "MM-8"];
+  const standIn = database([{ id: "a", ingredient_terms: ["rasagiline"], product_codes: ["RA001"], product_name: "Rasagil" }, { id: "b", product_codes: ["XX001"] }], []);
+  Object.assign(standIn.tables, {
+    app_auth_users: [
+      login("GP-1", "Group Product Manager"),
+      login("MM-1", "Marketing Manager"),
+      login("PM-1", "Product Manager", { product_scope_override: ["RA001"] }),
+      login("PM-2", "Product Manager", { product_scope_override: ["XX001"] }),
+      login("MR-1", "Medical Rep"),
+      login("GP-9", "Group Product Manager"),
+      login("MM-9", "Marketing Manager", { is_test_persona: true }),
+      login("MM-8", "Marketing Manager", { is_active: false }),
+    ],
+    clinical_trials: [
+      {
+        clinical_trial_matches: [{ kind: "ingredient", watch_id: "a" }],
+        countries: ["Egypt"],
+        first_posted: "2026-12-10",
+        nct_id: "NCT00000001",
+        status: "RECRUITING",
+        title: "Rasagiline in Assiut",
+      },
+    ],
+    employees: people.map((hr_id) => ({ employment_status: hr_id === "GP-9" ? "Terminated" : "Active", full_name: hr_id, hr_id })),
+    notification_deliveries: [],
+    notification_events: [],
+    notification_preferences: [],
+  });
+  const stored = () => standIn.tables.notification_events!;
+  const who = (eventType: string) => stored().filter((row) => row.event_type === eventType).map((row) => row.employee_hr_id).sort();
+  await withPostgrestStandIn(standIn, async (seen) => {
+    const dry = await tellClinicalTrialsNews({ dryRun: true, todayIso: TODAY });
+    assert.equal(dry.notices.length, 5);
+    assert.equal(seen.filter((entry) => entry.kind === "write").length, 0, "a dry run rings nothing");
+
+    assert.equal((await tellClinicalTrialsNews({ todayIso: TODAY })).failed, 0);
+    assert.deepEqual(who("trial_news"), ["GP-1", "MM-1", "PM-1"], "not another product's manager, a rep, a closed or test login, or somebody who left");
+    assert.deepEqual(who("confirm_names"), ["GP-1", "MM-1"]);
+    assert.deepEqual([...new Set(standIn.tables.notification_deliveries!.map((row) => row.channel))], ["in_app"], "the bell and nothing else");
+    assert.equal(seen.filter((entry) => entry.kind === "outbound").length, 0, "nothing leaves: no email, no Telegram, no push");
+
+    const again = await tellClinicalTrialsNews({ todayIso: "2026-12-27" });
+    assert.deepEqual([again.notices.length, stored().length], [0, 5], "the next week tells nobody the same thing twice");
+  });
+  assert.deepEqual(resolveNotificationPolicy({ eventType: "trial_news", module: "clinical_trials" }).channels, ["in_app"]);
 }
 
 export function runClinicalTrialsWiringTests() {

@@ -44,7 +44,15 @@ const FIELDS = [
   "StudyType",
   "EnrollmentCount",
   "LocationCountry",
+  "LocationFacility",
+  "LocationCity",
+  "OverallOfficialName",
+  "OverallOfficialAffiliation",
+  "OverallOfficialRole",
+  "ResponsiblePartyInvestigatorFullName",
+  "ResponsiblePartyInvestigatorAffiliation",
   "HasResults",
+  "ResultsFirstPostDate",
 ].join(",");
 
 const LIVE = `AREA[OverallStatus](${LIVE_STATUSES.join(" OR ")})`;
@@ -96,12 +104,19 @@ type RawStudy = {
       completionDateStruct?: { date?: string };
       studyFirstPostDateStruct?: { date?: string };
       lastUpdatePostDateStruct?: { date?: string };
+      resultsFirstPostDateStruct?: { date?: string };
     };
-    sponsorCollaboratorsModule?: { leadSponsor?: { name?: string; class?: string } };
+    sponsorCollaboratorsModule?: {
+      leadSponsor?: { name?: string; class?: string };
+      responsibleParty?: { investigatorFullName?: string; investigatorAffiliation?: string };
+    };
     conditionsModule?: { conditions?: string[] };
     designModule?: { studyType?: string; phases?: string[]; enrollmentInfo?: { count?: number } };
     armsInterventionsModule?: { interventions?: { name?: string; otherNames?: string[] }[] };
-    contactsLocationsModule?: { locations?: { country?: string }[] };
+    contactsLocationsModule?: {
+      locations?: { facility?: string; city?: string; country?: string }[];
+      overallOfficials?: { name?: string; affiliation?: string; role?: string }[];
+    };
   };
   derivedSection?: {
     interventionBrowseModule?: { meshes?: { term?: string }[] };
@@ -142,6 +157,27 @@ function fullDate(value: unknown): string | null {
   return text && text.length === 10 ? text : null;
 }
 
+type Protocol = NonNullable<RawStudy["protocolSection"]>;
+
+/** The principal investigator, else another named official, else the researcher who answers for the record. */
+function leadOf(protocol: Protocol): Pick<RegistryTrial, "leadResearcher" | "leadAffiliation"> {
+  const officials = (protocol.contactsLocationsModule?.overallOfficials ?? []).filter((official) => clean(official.name));
+  const official = officials.find((person) => person.role === "PRINCIPAL_INVESTIGATOR") ?? officials[0];
+  const party = protocol.sponsorCollaboratorsModule?.responsibleParty;
+  // Some records print the official in small letters only; the same person is then written properly beside it.
+  const properly = clean(official?.name) !== clean(official?.name).toLowerCase();
+  const name = (properly && clean(official?.name)) || clean(party?.investigatorFullName) || clean(official?.name);
+  const affiliation = (properly && clean(official?.affiliation)) || clean(party?.investigatorAffiliation) || clean(official?.affiliation);
+  return { leadAffiliation: affiliation || null, leadResearcher: name || null };
+}
+
+function egyptSitesOf(protocol: Protocol): string[] {
+  const sites = (protocol.contactsLocationsModule?.locations ?? []).filter((site) => clean(site.country) === "Egypt");
+  return unique(
+    sites.map(({ facility, city }) => (plainText(clean(facility)).includes(plainText(clean(city))) ? clean(facility) : [clean(facility), clean(city)].filter(Boolean).join(", "))),
+  );
+}
+
 /** One answer from the registry, or null when it is not a trial we can name. */
 export function readStudy(raw: unknown): ReadTrial | null {
   const study = raw as RawStudy;
@@ -149,7 +185,7 @@ export function readStudy(raw: unknown): ReadTrial | null {
   const nctId = clean(protocol?.identificationModule?.nctId);
   const title = clean(protocol?.identificationModule?.briefTitle);
   const status = clean(protocol?.statusModule?.overallStatus);
-  if (!/^NCT\d{8}$/.test(nctId) || !title || !status) return null;
+  if (!protocol || !/^NCT\d{8}$/.test(nctId) || !title || !status) return null;
   const interventions = protocol?.armsInterventionsModule?.interventions ?? [];
   const conditions = unique(protocol?.conditionsModule?.conditions ?? []);
   const names = unique(interventions.map((item) => item.name));
@@ -166,13 +202,16 @@ export function readStudy(raw: unknown): ReadTrial | null {
       completionDate: dateText(protocol?.statusModule?.completionDateStruct?.date),
       conditions,
       countries: unique((protocol?.contactsLocationsModule?.locations ?? []).map((site) => site.country)).sort(),
+      egyptSites: egyptSitesOf(protocol),
       enrollment: typeof count === "number" && Number.isInteger(count) && count >= 0 ? count : null,
       firstPosted: fullDate(protocol?.statusModule?.studyFirstPostDateStruct?.date),
       hasResults: study.hasResults === true,
       interventions: names,
       lastUpdatePosted: fullDate(protocol?.statusModule?.lastUpdatePostDateStruct?.date),
+      ...leadOf(protocol),
       nctId,
       phases: unique(protocol?.designModule?.phases ?? []),
+      resultsPosted: fullDate(protocol?.statusModule?.resultsFirstPostDateStruct?.date),
       sponsor: clean(protocol?.sponsorCollaboratorsModule?.leadSponsor?.name) || null,
       sponsorClass: clean(protocol?.sponsorCollaboratorsModule?.leadSponsor?.class) || null,
       startDate: dateText(protocol?.statusModule?.startDateStruct?.date),
@@ -210,17 +249,23 @@ export function carriesTerm(texts: readonly string[], terms: readonly string[]):
   });
 }
 
-const YARDSTICK_WORDS = ["healthy", "qt", "qtc", "tqt", "tqtc", "repolarization", "repolarisation"];
+const HEART_RHYTHM_WORDS = ["qt", "qtc", "tqt", "tqtc", "repolarization", "repolarisation", "cardiac safety", "heart electrical activity"];
 
 /**
  * A safety study of ANOTHER drug that only borrows our ingredient as its yardstick: moxifloxacin is the usual
- * check in heart-rhythm studies on healthy people, and they were a third of Dolabactin's list. A study is about
- * our ingredient, and stays, when its title names it (a generic company's equivalence study) or when nothing
- * else is given in it (a formula fed to healthy babies).
+ * check in heart-rhythm studies, mostly on healthy people, and they were a third of Dolabactin's list. A study
+ * is about our ingredient, and stays, when nothing else is given in it (a formula fed to healthy babies), or when
+ * healthy people take it and its title names it (a generic company's equivalence study).
  */
 export function isYardstickStudy(trial: Pick<RegistryTrial, "title" | "conditions" | "interventions">, ingredientTerms: readonly string[]): boolean {
-  if (!carriesTerm([trial.title, ...trial.conditions], YARDSTICK_WORDS) || carriesTerm([trial.title], ingredientTerms)) return false;
-  return trial.interventions.some((name) => !carriesTerm([name], ["placebo", ...ingredientTerms]));
+  const about = [trial.title, ...trial.conditions];
+  const borrowed = carriesTerm(about, HEART_RHYTHM_WORDS) || (carriesTerm(about, ["healthy"]) && !carriesTerm([trial.title], ingredientTerms));
+  return borrowed && trial.interventions.some((name) => !carriesTerm([name], ["placebo", ...ingredientTerms]));
+}
+
+/** True for a trial of something the product is not sold for: its title, diseases or drugs carry a word to leave out. */
+export function isLeftOut(trial: Pick<RegistryTrial, "title" | "conditions" | "interventions">, leaveOutTerms: readonly string[]): boolean {
+  return carriesTerm([trial.title, ...trial.conditions, ...trial.interventions], leaveOutTerms);
 }
 
 function wait(ms: number): Promise<void> {
@@ -279,7 +324,7 @@ export type FoundTrials = Map<string, { trial: RegistryTrial; kind: TrialMatchKi
 
 /** Every trial for one product, each with why it is there. The same ingredient wins over the same disease. */
 export async function findTrialsForWatch(
-  watch: Pick<TrialWatch, "ingredientTerms" | "diseaseTerms" | "childrenOnly">,
+  watch: Pick<TrialWatch, "ingredientTerms" | "diseaseTerms" | "leaveOutTerms" | "childrenOnly">,
   todayIso: string,
   reader: RegistryReader = {},
 ): Promise<FoundTrials> {
@@ -291,10 +336,11 @@ export async function findTrialsForWatch(
   ]);
   const found: FoundTrials = new Map();
   for (const read of disease) {
-    if (carriesTerm(read.conditionTexts, watch.diseaseTerms)) found.set(read.trial.nctId, { kind: "disease", trial: read.trial });
+    if (carriesTerm(read.conditionTexts, watch.diseaseTerms) && !isLeftOut(read.trial, watch.leaveOutTerms)) found.set(read.trial.nctId, { kind: "disease", trial: read.trial });
   }
   for (const read of ingredient) {
-    if (!carriesTerm(read.ingredientTexts, watch.ingredientTerms) || isYardstickStudy(read.trial, watch.ingredientTerms)) continue;
+    if (!carriesTerm(read.ingredientTexts, watch.ingredientTerms) || isLeftOut(read.trial, watch.leaveOutTerms)) continue;
+    if (isYardstickStudy(read.trial, watch.ingredientTerms)) continue;
     found.set(read.trial.nctId, { kind: "ingredient", trial: read.trial });
   }
   return found;

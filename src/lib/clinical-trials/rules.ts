@@ -87,6 +87,27 @@ export function isInEgypt(trial: Pick<StoredTrial, "countries">): boolean {
   return trial.countries.includes("Egypt");
 }
 
+export type TrialNews = "new_in_egypt" | "started_in_egypt" | "stopped" | "results";
+
+/**
+ * What the Product Manager, the Group Product Manager and the Marketing Manager are told about a trial of our own
+ * ingredient (owner, 2026-12-23): it is new in Egypt or has begun there, it stopped, or its results are out.
+ * Read from what is stored, for as long as it is recent, so a week that could not tell them tells them the next;
+ * the bell's own key makes it once per trial and person.
+ */
+export function trialNews(trial: StoredTrial, todayIso: string): TrialNews[] {
+  const news: TrialNews[] = [];
+  const moved = hasStatusChanged(trial, todayIso);
+  if (isInEgypt(trial)) {
+    // Half of ours in Egypt were registered only once they had finished: the researcher is worth meeting all the same.
+    if (isNewTrial(trial, todayIso) && trial.status !== "WITHDRAWN") news.push("new_in_egypt");
+    else if (moved && trial.previousStatus === "NOT_YET_RECRUITING" && isLiveStatus(trial.status)) news.push("started_in_egypt");
+  }
+  if (moved && ["SUSPENDED", "TERMINATED", "WITHDRAWN"].includes(trial.status)) news.push("stopped");
+  if (trial.resultsPosted !== null && trial.resultsPosted >= daysBefore(todayIso, RECENT_DAYS)) news.push("results");
+  return news;
+}
+
 export type TrialFilters = {
   /** A watch id, "mine" (his own products) or "all". */
   product: string;
@@ -154,7 +175,7 @@ export function filterQuery(filters: TrialFilters, change: Partial<TrialFilters>
   return query.toString();
 }
 
-export type TrialRow = StoredTrial & { isNew: boolean; statusChanged: boolean; inEgypt: boolean; dates: { start: string; end: string }; products: { name: string; kind: TrialMatchKind }[] };
+export type TrialRow = StoredTrial & { isNew: boolean; statusChanged: boolean; inEgypt: boolean; ours: boolean; dates: { start: string; end: string }; products: { name: string; kind: TrialMatchKind }[] };
 
 export type TrialBoard = {
   rows: TrialRow[];
@@ -162,8 +183,13 @@ export type TrialBoard = {
   page: number;
   pages: number;
   /** For the chosen product, before the other filters: what each figure's link then lists. */
-  figures: { live: number; egypt: number; fresh: number; changed: number };
+  figures: { live: number; egypt: number; oursInEgypt: number; fresh: number; changed: number };
 };
+
+/** Egypt with our ingredient, then the rest of Egypt, then our ingredient, then every other trial. */
+function place(row: Pick<TrialRow, "inEgypt" | "ours">): number {
+  return (row.inEgypt ? 0 : 2) + (row.ours ? 0 : 1);
+}
 
 export function buildBoard(input: {
   trials: readonly StoredTrial[];
@@ -187,6 +213,7 @@ export function buildBoard(input: {
       inEgypt: isInEgypt(trial),
       isNew: isNewTrial(trial, todayIso),
       matches,
+      ours: matches.some((match) => match.kind === "ingredient"),
       products: matches
         .map((match) => ({ kind: match.kind, name: watches.get(match.watchId)!.productName }))
         .sort((left, right) => left.name.localeCompare(right.name)),
@@ -200,6 +227,7 @@ export function buildBoard(input: {
     egypt: live.filter((row) => row.inEgypt).length,
     fresh: scoped.filter((row) => row.isNew).length,
     live: live.length,
+    oursInEgypt: scoped.filter((row) => row.inEgypt && row.ours).length,
   };
 
   const needle = filters.search.toLowerCase();
@@ -212,9 +240,12 @@ export function buildBoard(input: {
     .filter(
       (row) =>
         !needle ||
-        [row.nctId, row.title, row.sponsor ?? "", ...row.interventions, ...row.conditions, ...row.countries].some((text) => text.toLowerCase().includes(needle)),
+        [row.nctId, row.title, row.sponsor ?? "", row.leadResearcher ?? "", ...row.egyptSites, ...row.interventions, ...row.conditions, ...row.countries].some((text) => text.toLowerCase().includes(needle)),
     )
-    .sort((left, right) => (right.lastUpdatePosted ?? "").localeCompare(left.lastUpdatePosted ?? "") || left.nctId.localeCompare(right.nctId));
+    .sort(
+      (left, right) =>
+        place(left) - place(right) || (right.lastUpdatePosted ?? "").localeCompare(left.lastUpdatePosted ?? "") || left.nctId.localeCompare(right.nctId),
+    );
 
   const pages = Math.max(1, Math.ceil(rows.length / TRIALS_PER_PAGE));
   const page = Math.min(filters.page, pages);
@@ -226,11 +257,14 @@ export type WatchInput = {
   productName: string;
   ingredientTerms: string[];
   diseaseTerms: string[];
+  leaveOutTerms: string[];
   childrenOnly: boolean;
   active: boolean;
 };
 
 const MAX_TERMS = 8;
+/** These are never sent to the registry, only checked here, so they may be more and as short as "TB". */
+const MAX_LEAVE_OUT_TERMS = 16;
 
 /** "Epilepsy, Parkinson's disease" → ["epilepsy", "parkinson disease"]. Letters, digits, spaces and hyphens only: the search has its own syntax. */
 export function readTerms(value: unknown): string[] {
@@ -246,16 +280,30 @@ const OTHER_ALPHABET = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]
 export function readWatchInput(body: Record<string, unknown>): { ok: true; input: WatchInput } | { ok: false; message: string } {
   const productName = typeof body.productName === "string" ? body.productName.replace(/\s+/g, " ").trim() : "";
   if (productName.length < 2 || productName.length > 80) return { message: "Write the product's name.", ok: false };
-  if (OTHER_ALPHABET.test([body.ingredientTerms, body.diseaseTerms].flat().join(" "))) return { message: "Write the names in English letters.", ok: false };
+  if (OTHER_ALPHABET.test([body.ingredientTerms, body.diseaseTerms, body.leaveOutTerms].flat().join(" "))) return { message: "Write the names in English letters.", ok: false };
   const ingredientTerms = readTerms(body.ingredientTerms);
   const diseaseTerms = readTerms(body.diseaseTerms);
+  const leaveOutTerms = readTerms(body.leaveOutTerms);
   const all = [...ingredientTerms, ...diseaseTerms];
   if (all.length === 0) return { message: "Write at least one active ingredient or one disease, in English.", ok: false };
   if (ingredientTerms.length > MAX_TERMS || diseaseTerms.length > MAX_TERMS) return { message: `Use at most ${MAX_TERMS} names in each box.`, ok: false };
   const bad = all.find((term) => term.length < 4 || term.length > 60);
   if (bad) return { message: `"${bad}" is too ${bad.length < 4 ? "short" : "long"} to search for. Write the full name.`, ok: false };
+  if (leaveOutTerms.length > MAX_LEAVE_OUT_TERMS) return { message: `Leave out at most ${MAX_LEAVE_OUT_TERMS} words.`, ok: false };
+  const odd = leaveOutTerms.find((term) => term.length < 2 || term.length > 60);
+  if (odd) return { message: `"${odd}" is too ${odd.length < 2 ? "short" : "long"} to leave out.`, ok: false };
+  const both = leaveOutTerms.find((term) => all.includes(term));
+  if (both) return { message: `"${both}" is both looked up and left out. Remove one of them.`, ok: false };
   return {
-    input: { active: body.active !== false, childrenOnly: body.childrenOnly === true, diseaseTerms, id: typeof body.id === "string" && body.id ? body.id : null, ingredientTerms, productName },
+    input: {
+      active: body.active !== false,
+      childrenOnly: body.childrenOnly === true,
+      diseaseTerms,
+      id: typeof body.id === "string" && body.id ? body.id : null,
+      ingredientTerms,
+      leaveOutTerms,
+      productName,
+    },
     ok: true,
   };
 }
