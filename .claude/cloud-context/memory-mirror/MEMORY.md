@@ -32,7 +32,8 @@
 
 
 ## Inbox — new notes land here
-- [Linking a rep's returned pharmacy sheet](linking-a-reps-returned-pharmacy-sheet-2026-12-21.md) - as the rep through linkCustomerPharmacies, nearest first under 4, one shop under two spellings is the same shop; scripts + undo in F:\PHX backup.
+
+- [Pedia business card: four samples A-D, his pick pending](pedia-business-card.md) - 22 Dec; seven single looks rejected (invented shapes, patterns, pack rows); builder in `F:\Phoenix Workforce\Pedia Business Card\Source`.
 
 
 
