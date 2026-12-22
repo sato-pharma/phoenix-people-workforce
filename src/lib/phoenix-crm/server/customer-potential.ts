@@ -29,7 +29,6 @@
 
 import { logError } from "@/lib/observability/log";
 import { conflictError, forbiddenError, notFoundError, validationError } from "@/lib/http/api-errors";
-import { hrIdsMatch } from "@/lib/hr-id";
 import { parsePharmacyPin } from "@/lib/phoenix-crm/entry-rules";
 import { isUsableFix } from "@/lib/phoenix-crm/geo";
 import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
@@ -496,23 +495,6 @@ export async function sheetShopSightings(shops: ReadonlyArray<LocatedShop>): Pro
   });
 }
 
-/**
- * 🔴 THE REPS THE SYSTEM OFFERS NO PHARMACY TO, BY NAME (owner, 22 Dec 2026, of Ghada Mohamed, Qena 2, Anti Infective:
- * "only for ghada … the system no recomend a single pharmacy for her in customner potential", then "I want you to hide
- * them"). Her Customer potential has no list: she adds each pharmacy by hand. What she linked before stays linked. An
- * entry is one person by HR id, never a seat, an area or a line, so whoever holds the seat after her is offered the
- * list again, and it is added or removed only on his word about that person. Kept here, on the server: the screen is
- * told only that there is no list (`offersPharmacies`), never who or why.
- */
-export const REPS_OFFERED_NO_PHARMACIES: readonly string[] = ["B-189"];
-
-/** Whether the system recommends pharmacies to this person on Customer potential. */
-export function offersPharmaciesTo(hrId: string | null | undefined): boolean {
-  return !REPS_OFFERED_NO_PHARMACIES.some((named) => hrIdsMatch(named, hrId));
-}
-
-const NO_LONGER_OFFERED = "One of the pharmacies you chose is no longer offered for this customer. Reload the page.";
-
 // ── Reading the section ────────────────────────────────────────────────────────────────────────
 
 export async function loadCustomerPotential(
@@ -533,7 +515,6 @@ export async function loadCustomerPotential(
     slotsLeft: 0,
     pharmaciesNeeded: 0,
     hasClinic: false,
-    offersPharmacies: offersPharmaciesTo(viewer.hrId),
     recommended: [],
     can: { fill: false, link: false, setSatoCode: false, administer },
     cannotChangeText: CANNOT_CHANGE_LATER,
@@ -549,10 +530,9 @@ export async function loadCustomerPotential(
   const fill = canWriteAsRep(viewer, seat, isTest);
   const left = slotsLeft(links.length);
   const link = fill && left > 0 && clinics.length > 0;
-  const offers = link && base.offersPharmacies;
-  const sightings = offers ? await loadPharmacySightings(clinics, undefined, { anyDistributor: linksAnyDistributor(seat.lineCode) }) : [];
+  const sightings = link ? await loadPharmacySightings(clinics, undefined, { anyDistributor: linksAnyDistributor(seat.lineCode) }) : [];
   const linkedKeys = new Set(links.map((row) => String(row.pharmacy_key)));
-  const recommended: PharmacyCandidate[] = offers ?recommendPharmacies(sightings, clinics, linkedKeys) : [];
+  const recommended: PharmacyCandidate[] = link ? recommendPharmacies(sightings, clinics, linkedKeys) : [];
   const names = await loadPeopleNames([...potentials.map((row) => textOrNull(row.entered_by_hr_id)), ...links.map((row) => textOrNull(row.linked_by_hr_id))]);
 
   return {
@@ -684,8 +664,6 @@ export async function linkCustomerPharmacies(
   const picks = Array.isArray(raw.picks) ? [...new Set(raw.picks.map((pick) => String(pick ?? "").trim()).filter(Boolean))] : [];
   const manual = raw.manual && typeof raw.manual === "object" ? (raw.manual as ManualInput) : null;
   if (picks.length === 0 && !manual) throw validationError("Choose a pharmacy, or add one by hand.");
-  // A screen opened before the list was taken off still holds its keys: the save reads the same rule as the screen.
-  if (picks.length > 0 && !offersPharmaciesTo(viewer.hrId)) throw validationError(NO_LONGER_OFFERED);
 
   const [clinics, links] = await Promise.all([readClinics(seat, isTest, customerId), readActiveLinks(customerId)]);
   if (clinics.length === 0) throw validationError(NO_CLINIC_FOR_PHARMACIES);
@@ -704,7 +682,7 @@ export async function linkCustomerPharmacies(
     const near = new Map(recommendPharmacies(sightings, clinics, new Set(), 1000).map((candidate) => [candidate.key, candidate]));
     for (const pick of picks) {
       const candidate = near.get(pick);
-      if (!candidate) throw validationError(NO_LONGER_OFFERED);
+      if (!candidate) throw validationError("One of the pharmacies you chose is no longer offered for this customer. Reload the page.");
       const key = linkKeyOf(candidate);
       if (linkKeysOf(candidate).some((held) => linkedKeys.has(held)) || keys.has(key)) throw conflictError(`${candidate.name} is already linked to this customer.`, "phoenix_crm_pharmacy_linked");
       keys.add(key);
