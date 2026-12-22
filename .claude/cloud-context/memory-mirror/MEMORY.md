@@ -39,7 +39,6 @@
 - [No reminder for waiting hiring candidates](no-reminder-for-waiting-hiring-candidates.md) - 22 Dec; he declined it, never offer it again.
 - [Samir Saad’s returned sheet: 7 links, 83 of 84 at 2+](samir-saad-returned-sheet-links-2026-12-22.md) - 22 Dec; Dr بهاء محمد الشيخ got Bloom, Mall of Arabia (EPDA 22198299) and holds 1; no second coded shop within 1.5 km. Potential sheet back 17:10: 14 saved, 83/84 with a potential. 17:55 his ruling: بهاء needs 1 pharmacy only (PR 1419, ONE_PHARMACY_CUSTOMERS); the DB refuses any link past 1,500 m. 18:59 his potential saved: 84/84.
 - [Anti-Infective reps ranked by potential accuracy against the July–November closing](anti-infective-potential-accuracy-ranking-2026-12-22.md) - 22 Dec; accuracy × √(list size); entries are about thirty times the linked pharmacies’ sales; 324 doctors saved at zero are counted apart. His rules: bought at or above the entry = 100%, shared pharmacies stay split; CNS ranked the same way.
-- [Satoslim comment replies are built and merged but OFF](satoslim-comment-replies-wait-for-meta.md) - 22 Dec, PR 1425; waiting for Meta's access, the token he sets himself, and his yes to the Arabic wording; whether Facebook names the commenter is unproven.
 
 
 
