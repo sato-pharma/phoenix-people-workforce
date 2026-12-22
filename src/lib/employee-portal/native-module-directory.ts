@@ -171,6 +171,7 @@ const MODULE_PLACEMENT: Readonly<Record<string, { icon: string; section: NativeM
   "/employee-portals/market-awareness": { icon: "megaphone-outline", section: "Marketing & ROI" },
   "/employee-portals/marketing-functions": { icon: "calendar-outline", section: "Marketing & ROI" },
   "/employee-portals/marketing-feedback": { icon: "chatbox-ellipses-outline", section: "Marketing & ROI" },
+  "/employee-portals/clinical-trials": { icon: "flask-outline", section: "Marketing & ROI" },
   "/employee-portals/marketing-requests/validation": { icon: "shield-checkmark-outline", section: "Marketing & ROI" },
   "/employee-portals/marketing-requests": { icon: "send-outline", section: "Marketing & ROI" },
   "/employee-portals/marketing-requests/control": { icon: "options-outline", section: "Marketing & ROI" },

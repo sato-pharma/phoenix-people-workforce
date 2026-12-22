@@ -60,6 +60,7 @@ const AUDIT_ENTITY_TYPE_PRESENT: Record<AuditEntityType, true> = {
   business_review_pack: true,
   business_review_s1_export: true,
   calendar_event: true,
+  clinical_trial_watch: true,
   ceo_email_send: true,
   ceo_email_template: true,
   chatgpt_connector: true,

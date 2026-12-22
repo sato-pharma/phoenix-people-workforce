@@ -53,6 +53,9 @@ export type AuditEntityType =
   // answerable without reading the newValues of every export row ever written.
   | "business_review_pack"
   | "calendar_event"
+  // The words Phoenix looks up on ClinicalTrials.gov for one product, added or changed (2026-12-23): they
+  // decide which trials the whole Marketing department sees.
+  | "clinical_trial_watch"
   // The device register. `company_device` is the asset — registered, sent for repair, marked lost,
   // stolen or retired. `device_assignment` is one custody event against it — issued, returned, or
   // written off.
