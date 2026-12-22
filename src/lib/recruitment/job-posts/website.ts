@@ -7,6 +7,7 @@
 // The token goes in `Authorization`, because the website's logger redacts that header and cookies only.
 
 import type { OpenCareersCard, PublishCard } from "@/lib/recruitment/job-posts/website-cards";
+import { LINKEDIN_JOBS_CHANNEL_CODE } from "@/lib/recruitment/outreach/channel-code";
 
 const WEBSITE_API = "https://api.satopharma.com/api/v1";
 const WEBSITE_PUBLIC = "https://satopharma.com";
@@ -37,6 +38,14 @@ function integrationToken(): string | null {
 /** The address an applicant opens from this card. */
 export function careersApplyUrl(slug: string): string {
   return `${WEBSITE_PUBLIC}/en/careers/apply?slug=${encodeURIComponent(slug)}`;
+}
+
+/**
+ * The same address for a LinkedIn job post set to "apply on an external website". The website posts `ref`
+ * back with the application, so the CV is counted under the LinkedIn Jobs channel.
+ */
+export function linkedInApplyUrl(slug: string): string {
+  return `${careersApplyUrl(slug)}&ref=${LINKEDIN_JOBS_CHANNEL_CODE}`;
 }
 
 async function refusalOf(res: Response): Promise<WebsiteCareersError> {
