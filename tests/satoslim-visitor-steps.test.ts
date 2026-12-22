@@ -1,10 +1,11 @@
 // Satoslim — where the shop's visitors leave before ordering (owner, 23 Dec 2026). No network: Google is a stand-in here.
 
 import assert from "node:assert/strict";
-import { generateKeyPairSync } from "node:crypto";
+import { createVerify, generateKeyPairSync } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { _resetSharedReadCache } from "../src/lib/cache/shared-read.ts";
+import { mintServiceAccountToken, parseServiceAccountKey } from "../src/lib/google/service-account-token.ts";
 import { ANALYTICS_ENDPOINT, ANALYTICS_SCOPE, readSatoslimVisitorSteps } from "../src/lib/satoslim-orders/visitor-steps.ts";
 import {
   biggestLeak,
@@ -22,10 +23,9 @@ import {
 
 const NOW = new Date("2026-12-30T10:00:00.000Z");
 // Made at run time so no key-shaped text sits in the repository.
-const KEY = JSON.stringify({
-  client_email: "robot@example.test",
-  private_key: generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" }),
-});
+const PAIR = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const ROBOT = { client_email: "robot@example.test", private_key: String(PAIR.privateKey.export({ type: "pkcs8", format: "pem" })) };
+const KEY = JSON.stringify(ROBOT);
 const env = { ANDROID_MANAGEMENT_KEY: Buffer.from(KEY).toString("base64") };
 
 const row = (names: string[], value: string) => ({ dimensionValues: names.map((name) => ({ value: name })), metricValues: [{ value }] });
@@ -150,6 +150,37 @@ async function theReadIsReadOnlyAndNeverThrows() {
   _resetSharedReadCache();
 }
 
+async function theGoogleSignInIsSignedForOneScopeAndLeaksNothing() {
+  const base64 = (text: string) => Buffer.from(text).toString("base64");
+  for (const text of [KEY, `  ${KEY}\n`, base64(KEY), base64(`\uFEFF${KEY}`)]) assert.deepEqual(parseServiceAccountKey(text), ROBOT);
+  for (const text of ["", "not a key", "{", JSON.stringify({ client_email: ROBOT.client_email }), JSON.stringify({ ...ROBOT, private_key: 5 }), "null"]) {
+    assert.equal(parseServiceAccountKey(text), null, "a key that cannot be read is null, never an error that could carry it");
+  }
+
+  const asked: Array<{ url: string; body: URLSearchParams }> = [];
+  const mint = (answer: () => Response) =>
+    mintServiceAccountToken({
+      key: ROBOT,
+      scope: "scope-one",
+      nowMs: NOW.getTime(),
+      timeoutMs: 1_000,
+      fetchImpl: (async (url: string | URL | Request, init?: RequestInit) => {
+        asked.push({ url: String(url), body: new URLSearchParams(String(init?.body)) });
+        return answer();
+      }) as typeof fetch,
+    });
+  assert.equal(await mint(() => Response.json({ access_token: "made-up" })), "made-up");
+  assert.equal(asked[0].url, "https://oauth2.googleapis.com/token");
+  assert.equal(asked[0].body.get("grant_type"), "urn:ietf:params:oauth:grant-type:jwt-bearer");
+  const [header, claims, signature] = String(asked[0].body.get("assertion")).split(".");
+  const seconds = NOW.getTime() / 1000;
+  assert.deepEqual(JSON.parse(Buffer.from(claims, "base64url").toString()), { aud: asked[0].url, exp: seconds + 3600, iat: seconds, iss: ROBOT.client_email, scope: "scope-one" });
+  assert.ok(createVerify("RSA-SHA256").update(`${header}.${claims}`).verify(PAIR.publicKey, Buffer.from(signature, "base64url")), "Google can check the signature with the public half");
+
+  await assert.rejects(mint(() => Response.json({ error: "invalid_grant" }, { status: 400 })), { message: "Google refused the sign-in (400)" });
+  await assert.rejects(mint(() => Response.json({})), /returned no token/, "an answer without a token is never used as one");
+}
+
 function theWiringHolds() {
   const dashboard = readFileSync(new URL("../src/components/admin/satoslim/satoslim-dashboard.tsx", import.meta.url), "utf8").replace(/\s+/g, " ");
   assert.ok(dashboard.includes("</AdminTableShell> } > <SatoslimVisitorSteps from={from} to={to} orderDays={read.ok ? read.summary.days : null} /> </Suspense>"), "drawn after the page, so Google never holds it");
@@ -162,5 +193,6 @@ export async function runSatoslimVisitorStepsTests() {
   theDashboardSaysWhereTheyLeave();
   nothingUnreadIsAZero();
   await theReadIsReadOnlyAndNeverThrows();
+  await theGoogleSignInIsSignedForOneScopeAndLeaksNothing();
   theWiringHolds();
 }
