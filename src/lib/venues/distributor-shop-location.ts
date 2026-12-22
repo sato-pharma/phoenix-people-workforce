@@ -110,12 +110,19 @@ function pharmacyCalled(name: string): string {
  * shops were searched within 5 km of Shubrakhit and Google could answer only with a shop there: 132 refused as
  * another name, none placed, and no Damanhour doctor offered a sheet pharmacy (owner, 18 Dec 2026: "Fix Damanhour
  * first"). Never a rule over every brick whose name holds a town's: that sends دار السلام -سوهاج to Cairo.
+ *
+ * Two villages a brick's one town centre is too far from (owner, 22 Dec 2026, Ahmed Abd-Elnaim's Minia 2 sheet: "find
+ * a Google pin since they have codes"): البدرمان stands 11.3 km from the دير مواس centre and الروضة 7 km from the ملوى
+ * one, so every shop of both was refused as far from its brick and two doctors there were offered none. Each village's
+ * centre is its OpenStreetMap place point; a shop that names no village keeps its brick's centre.
  */
 const TOWNS_OF_ONE_BRICK: Readonly<Record<string, ReadonlyArray<{ town: string; named: RegExp; centre: { latitude: number; longitude: number } }>>> = {
   "B182-1": [
     { town: "دمنهور", named: /دمنه/, centre: { latitude: 31.0424566, longitude: 30.4727503 } },
     { town: "شبراخيت", named: /شبراخ/, centre: { latitude: 31.0282981, longitude: 30.7129784 } },
   ],
+  "B132-36": [{ town: "البدرمان", named: /بدرم/, centre: { latitude: 27.66577, longitude: 30.7420257 } }],
+  "B204-2": [{ town: "الروضة", named: /روض/, centre: { latitude: 27.8003229, longitude: 30.8609387 } }],
 };
 
 /** The shop as it is searched: from the one town of its brick its address (else its name) names, else from the brick. */
