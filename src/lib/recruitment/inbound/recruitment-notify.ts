@@ -45,6 +45,7 @@ export async function hrIdsForRoles(roles: readonly PhoenixRole[]): Promise<stri
 export const MATCH_REASON_LABEL: Record<CandidateMatchReason, string> = {
   cv_content: "an identical CV already on file",
   email: "email address",
+  facebook_applicant: "the number and name on their Facebook form",
   national_id: "National ID",
   phone: "phone number",
 };
@@ -139,6 +140,101 @@ export async function notifyTalentAcquisitionOfInboundCv(input: {
       module: "recruitment",
       priority: "normal",
       title: reason === "no_file" ? "Inbound CV arrived with no file" : "New CV received",
+    },
+    recipientHrIds,
+  );
+}
+
+/**
+ * Somebody filled in the form on a Facebook or Instagram hiring advert. The same event as a new CV, so it
+ * reaches the same people and wears the same switch, in words that say there is no CV yet.
+ *
+ * Sent AFTER their answers were filed, so the fence can already answer. A form that named no role leaves
+ * nobody able to say whether this person is behind the Talent Acquisition fence: the desk is told, she is
+ * not, and they wait in Needs placing.
+ */
+export async function notifyFacebookApplicant(input: {
+  candidateId: string;
+  created: boolean;
+  formName: string;
+  fullName: string;
+  jobTitle: string | null;
+  matchReason?: CandidateMatchReason;
+}): Promise<void> {
+  const hiddenFromTalentAcquisition =
+    (await candidateHiddenFrom({ role: "HR Resourcing", scope: "company" }, input.candidateId).catch(() => true)) ||
+    (await readCandidateFiling(input.candidateId).then(roleNotYetAnswered).catch(() => true));
+  const recipientHrIds = await hrIdsForRoles(
+    hiddenFromTalentAcquisition ? recruitmentDeskAlertRoles : recruitmentAlertRoles,
+  );
+  if (recipientHrIds.length === 0) return;
+
+  const role = input.jobTitle ? ` for ${input.jobTitle}` : "";
+  const known = input.matchReason ? ` They were already on file (matched by ${MATCH_REASON_LABEL[input.matchReason]}).` : "";
+  await createSystemNotificationForRecipients(
+    {
+      actionUrl: workspaceCandidateHref(input.candidateId),
+      eventType: "recruitment_inbound_cv",
+      message: `${input.fullName} applied${role} on the Facebook form "${input.formName}". Their answers are on their candidate record; no CV came with the form.${known}`,
+      metadata: {
+        alertReason: "applicant",
+        candidateId: input.candidateId,
+        channel: "facebook",
+        created: input.created,
+        fileAttached: false,
+        matchReason: input.matchReason ?? null,
+      },
+      module: "recruitment",
+      priority: "normal",
+      title: "New applicant from Facebook",
+    },
+    recipientHrIds,
+  );
+}
+
+/** The Facebook forms could not be read several times running. Once a Cairo day, never by email. */
+export async function notifyFacebookLeadsUnhealthy(
+  status: { coveredUntil: string; error: string | null },
+  now: Date = new Date(),
+): Promise<void> {
+  const recipientHrIds = await hrIdsForRoles(recruitmentDeskAlertRoles);
+  if (recipientHrIds.length === 0) return;
+  await createSystemNotificationForRecipients(
+    {
+      actionUrl: "/recruitment/intake-health",
+      channels: ["in_app", "telegram", "push"],
+      eventType: "recruitment_facebook_leads_unhealthy",
+      message: `Phoenix cannot read the Facebook hiring forms. Meta said: ${status.error ?? "no reason given"} Applicants are kept by Meta for 90 days and will come in once it is fixed.`,
+      metadata: {
+        coveredUntil: status.coveredUntil,
+        error: status.error,
+        idempotencyKey: `facebook-leads-health:${cairoDateKey(now)}`,
+      },
+      module: "recruitment",
+      priority: "high",
+      title: "Facebook hiring forms cannot be read",
+    },
+    recipientHrIds,
+  );
+}
+
+/**
+ * People are answering a form that says neither that it is for a job nor that it sells anything, so they
+ * were left out. Once per form, to the desk, who can tell which it is. Never names a person.
+ */
+export async function notifyFacebookFormUnclear(form: { id: string; name: string }): Promise<void> {
+  const recipientHrIds = await hrIdsForRoles(recruitmentDeskAlertRoles);
+  if (recipientHrIds.length === 0) return;
+  await createSystemNotificationForRecipients(
+    {
+      actionUrl: "/recruitment/intake-health",
+      channels: ["in_app", "telegram", "push"],
+      eventType: "recruitment_facebook_leads_unhealthy",
+      message: `People are answering the Facebook form "${form.name}". Nothing in it mentions a job, so Phoenix did not add them as applicants. If it is a hiring form, their answers are still at Meta for 90 days and can be brought in.`,
+      metadata: { formId: form.id, idempotencyKey: `facebook-form-unclear:${form.id}` },
+      module: "recruitment",
+      priority: "high",
+      title: "Is this Facebook form for hiring?",
     },
     recipientHrIds,
   );
@@ -380,13 +476,16 @@ export async function notifyInboundIntakeDeadLetter(input: {
   const recipientHrIds = await hrIdsForRoles(recruitmentDeskAlertRoles);
   if (recipientHrIds.length === 0) return;
 
-  const channelLabel = input.channel === "whatsapp" ? "WhatsApp" : "email";
+  const what =
+    input.channel === "facebook"
+      ? "An applicant from a Facebook hiring form"
+      : `A ${input.channel === "whatsapp" ? "WhatsApp" : "email"} CV`;
   await createSystemNotificationForRecipients(
     {
       actionUrl: "/recruitment",
       channels: ["in_app", "telegram", "push"],
       eventType: "recruitment_inbound_intake_dead_letter",
-      message: `A ${channelLabel} CV could not be processed after several automatic retries and needs manual review.`,
+      message: `${what} could not be processed after several automatic retries and needs manual review.`,
       metadata: {
         error: input.error.slice(0, 500),
         idempotencyKey: `inbound-intake-dead:${input.channel}:${input.providerMessageId}`,

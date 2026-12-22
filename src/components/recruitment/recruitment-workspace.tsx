@@ -5889,7 +5889,11 @@ function CandidatesTab({
           {profile.candidate.sourceContext && profile.candidate.sourceContext.detailLines.length > 0 ? (
             <div className={`border border-slate-200 bg-slate-50/60 p-3 ${adminRecessedDepthClassName}`}>
               <p className="text-phx-xs font-semibold uppercase tracking-wide text-slate-500">
-                {profile.candidate.sourceContext.channel === "email" ? "Email subject" : "First WhatsApp messages"}
+                {profile.candidate.sourceContext.channel === "email"
+                  ? "Email subject"
+                  : profile.candidate.sourceContext.channel === "facebook"
+                    ? "Facebook form answers"
+                    : "First WhatsApp messages"}
               </p>
               <div className="mt-1 space-y-1">
                 {profile.candidate.sourceContext.detailLines.map((line, index) => (

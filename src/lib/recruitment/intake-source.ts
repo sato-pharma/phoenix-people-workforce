@@ -17,6 +17,7 @@
  */
 const SOURCE_LABELS: Record<string, string> = {
   email: "Email",
+  facebook: "Facebook",
   interview_calendar: "Interview calendar",
   website: "Website",
   whatsapp: "WhatsApp",

@@ -33,12 +33,18 @@
 
 ## Inbox — new notes land here
 
+- [Satoslim ad advice: judge on lifetime, read the ad text first](satoslim-ad-advice-judged-on-lifetime.md) - 23 Dec; three pieces of advice taken back (Flex, Menna- Broad budget, men 35 to 54); Audience Network held.
+- [Google Analytics counts the Satoslim shop's visitors since 23 Dec](satoslim-shop-visitors-google-analytics.md) - 23 Dec, his picks; 🔴 Google's "user-provided data" on the shop's tag stays OFF; the order step is not yet proven by a real order.
+- [Customer phones: 1,175 filled from clear clinic boards; the old list is refused](customer-phones-from-clinic-boards-2026-12-23.md) - 23 Dec, his choice; a one-time fill, a phone the rep types always wins; 🔴 never offer the old iReports360 phones again (one number sits on 262 doctors).
+- [Facebook hiring forms use the Sato Pharma Page](facebook-hiring-forms-use-the-sato-pharma-page.md) - 23 Dec, his choice; off until he stores the Meta token and app secret; the Page number is read then, never asked of him.
+- [Satoslim report hours wait for Dr Anwar](satoslim-report-timing-waits-for-dr-anwar.md) - 23 Dec, his word: change, add or offer nothing on midnight against morning until Dr Anwar confirms.
 - [**"Check my email" = `node ~/.claude/tools/mailbox.mjs`**](read-the-owners-mailbox-with-mailbox-mjs.md) - 22 Dec; reads omar.anwar@satopharma.com (list, search, open one, stays unread); it works, never ask him for the server or password; it cannot send or delete.
 - [Ghada Mohamed’s returned sheet: 190 links, 102 of 103 at 2+](ghada-mohamed-returned-sheet-links-2026-12-22.md) - 22 Dec; 🔴 two shops of different names pinned at ONE Google place are offered as NEITHER: check the place id is free before pinning at a street or landmark.
 - [Royafloxacin 750 at EGPI: Sato brings the same four materials, CONFIRMED](royafloxacin-750-sato-brings-the-same-four.md) - 22 Dec, his word; the levofloxacin 768.75 mg is still derived from the 500.
 - [No reminder for waiting hiring candidates](no-reminder-for-waiting-hiring-candidates.md) - 22 Dec; he declined it, never offer it again.
 - [Samir Saad’s returned sheet: 7 links, 83 of 84 at 2+](samir-saad-returned-sheet-links-2026-12-22.md) - 22 Dec; Dr بهاء محمد الشيخ got Bloom, Mall of Arabia (EPDA 22198299) and holds 1; no second coded shop within 1.5 km. Potential sheet back 17:10: 14 saved, 83/84 with a potential. 17:55 his ruling: بهاء needs 1 pharmacy only (PR 1419, ONE_PHARMACY_CUSTOMERS); the DB refuses any link past 1,500 m. 18:59 his potential saved: 84/84.
 - [Anti-Infective reps ranked by potential accuracy against the July–November closing](anti-infective-potential-accuracy-ranking-2026-12-22.md) - 22 Dec; accuracy × √(list size); entries are about thirty times the linked pharmacies’ sales; 324 doctors saved at zero are counted apart. His rules: bought at or above the entry = 100%, shared pharmacies stay split; CNS ranked the same way.
+- [Satoslim comment replies are built and merged but OFF](satoslim-comment-replies-wait-for-meta.md) - 22 Dec, PR 1425; waiting for Meta's access, the token he sets himself, and his yes to the Arabic wording; whether Facebook names the commenter is unproven.
 
 
 

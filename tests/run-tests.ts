@@ -435,6 +435,7 @@ import { runRecruitmentHubPortalCoverageTests } from "./recruitment-hub-portal-c
 import { runRecruitmentPortalCvViewTests } from "./recruitment-portal-cv-view.test.ts";
 import { runRecruitmentInboundCvIntakeTests } from "./recruitment-inbound-cv-intake.test.ts";
 import { runRecruitmentIntakeFinalizePatchTests } from "./recruitment-intake-finalize-patch.test.ts";
+import { runRecruitmentFacebookLeadFormsTests } from "./recruitment-facebook-lead-forms.test.ts";
 import { runCandidateRoleRegionTests } from "./recruitment-candidate-role-region.test.ts";
 import { runRecruitmentDeclaredPreferencesTests } from "./recruitment-declared-preferences.test.ts";
 import { runRecruitmentRedFlagTests } from "./recruitment-red-flag.test.ts";
@@ -4661,6 +4662,7 @@ await runTest("recruitment hub -> ADMIN-shell coverage (HR Advisory reaches ever
 await runTest("recruitment portal \"View CV\" opens the viewer instead of downloading", runRecruitmentPortalCvViewTests);
 await runTest("recruitment inbound cv intake", runRecruitmentInboundCvIntakeTests);
 await runTest("recruitment intake finalize patch (a late throw must not erase the candidate it recorded)", runRecruitmentIntakeFinalizePatchTests);
+await runTest("recruitment facebook lead forms (one hiring lead is one candidate; a buyer is never one)", runRecruitmentFacebookLeadFormsTests);
 await runTest("recruitment email intake", runRecruitmentEmailIntakeTests);
 await runTest("recruitment candidate role and region filters", runCandidateRoleRegionTests);
 await runTest(
