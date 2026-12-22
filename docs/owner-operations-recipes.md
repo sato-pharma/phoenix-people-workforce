@@ -682,6 +682,31 @@ without irritating the usage."*
 - **Proof:** each customer's status, `validated_at`, his new place and the board's verdict for him.
 - First done for Nora Kamal (`SEAT-PED-REP-D12`), 26 Nov 2026: the four doctors on the Tuesday timetable of مستشفي الشروق.
 
+### Validate doctors from boards a rep sent with the Phoenix Camera ("validate those … and remove them from camera reviews")
+
+For photos of a building's timetable that carry no location. Camera reviews rightly refuses to approve those: the photo is
+nobody's place. The building must already be on the rep's own list and approved. Read its name off the board, never off
+the customer's earlier place (St. Mary and St. Mark are two hospitals).
+
+1. `owner-ops.ts load-crm-list --seat <seat> --body <file.json>`: the days and hours the board gives each doctor, as
+   `{ "hours": [{ "listType": "PM", "name": "…", "daysAndHours": "Sun 1:00 PM - 3:00 PM; Tue 8:00 PM - 12:00 AM" }] }`.
+   A customer whose earlier place was rejected takes them too, since `20261222211439`.
+2. `owner-ops.ts add-camera-boards --building <building> --items <item,item>` (`addCameraBoardsToVenue`,
+   `src/lib/phoenix-crm/server/camera-boards.ts`): each different board once, the clearer copy of two. Five photos in all.
+3. `owner-ops.ts seat-in-building …` (above). A board that is read validates the doctors it names.
+4. `owner-ops.ts confirm-seated --building <building> --customers <id,id>` (`confirmSeatedCustomers`): only for the ones the
+   board did not validate, and only when his message says to validate them. It is Place checks' Approve on each seat,
+   with no comment, so the rep is sent none.
+5. `owner-ops.ts close-camera-items --items <item,item> --reason "<why>"` (`decideCameraItem`, rejected): out of Camera
+   reviews and into its archive. Only an item still waiting; one that recorded a visit is refused, because there the
+   same press deletes the visit.
+
+- **Proof:** the customers `active` with `validated_at`, the items `archived`, and their earlier visits unchanged: a
+  seating measures only the visits that were never measured.
+- **Read the boards yourself first:** open each photo and check every name and hour. When the AI accounts are out of credit
+  the system reads nothing and step 3 validates nobody.
+- First done 22 Dec 2026: three doctors at العذراء (St. Mary), `SEAT-CNS-REP-AB1`.
+
 ### Enter visits from a rep's paper sheet ("add those visits to his records")
 
 - **Run:** `owner-ops.ts enter-missed-visits --seat <territory seat id> --body <file.json>`

@@ -385,6 +385,29 @@ function theDeskDecisionJobsArePlaceChecksOwnPresses() {
   for (const job of [review, building, exempt]) assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
   for (const name of ["approve-crm-validation", "approve-crm-building", "crm-building-no-timetable"]) assert.ok(source.includes(`plan.job === "${name}") outcome = await`), `${name} is dispatched`);
 
+  // Boards sent from the Phoenix Camera (owner, 22 Dec 2026: "validate those for Hagar Abdelmejid CNS line and
+  // remove them then from camera reviews"): onto the building's timetable, the seats confirmed, the items closed.
+  assert.deepEqual(plan(["add-camera-boards", "--building", PHARMACY, "--items", `${OTHER.toUpperCase()},${PHARMACY}`]), { apply: false, buildingId: PHARMACY, itemIds: [OTHER, PHARMACY], job: "add-camera-boards" }, "the boards, a dry run until --apply");
+  assert.deepEqual(plan(["confirm-seated", "--building", PHARMACY, "--customers", OTHER]), { apply: false, buildingId: PHARMACY, customerIds: [OTHER], job: "confirm-seated" }, "the seated customers");
+  assert.deepEqual(plan(["close-camera-items", "--items", OTHER, "--reason", "validated from these boards"]), { apply: false, itemIds: [OTHER], job: "close-camera-items", reason: "validated from these boards" }, "the items, with why");
+  refused(["add-camera-boards", "--building", PHARMACY, "--items", `${OTHER},${OTHER}`], "a board named twice");
+  refused(["add-camera-boards", "--items", OTHER], "the building is named");
+  refused(["confirm-seated", "--building", PHARMACY, "--customers", OTHER, "--reason", "his own word"], "no comment is sent to the rep");
+  refused(["close-camera-items", "--items", OTHER], "the archive says why");
+  const boards = jobOf("runAddCameraBoards");
+  assert.match(boards, /addCameraBoardsToVenue\(viewer, \{ sharedPlaceId: plan\.buildingId, itemIds: plan\.itemIds \}\)/, "the Super Admin's own door");
+  const confirm = jobOf("runConfirmSeated");
+  assert.match(confirm, /confirmSeatedCustomers\(viewer, \{ sharedPlaceId: plan\.buildingId, customerIds: plan\.customerIds \}\)/, "Place checks' Approve on each seat, with no comment");
+  assert.match(jobOf("buildingForCameraBoards"), /await assertPermission\(owner, "phoenix_crm", "approve"\)/, "both behind the module's own gate");
+  const close = jobOf("runCloseCameraItems");
+  assert.match(close, /await assertPermission\(owner, "phoenix_crm", "update"\)/, "Camera reviews' own gate");
+  assert.ok(close.indexOf("await waitingCameraItems(plan.itemIds)") > 0 && close.indexOf("await waitingCameraItems(plan.itemIds)") < close.indexOf("decideCameraItem(viewer, {"), "only an item still waiting: a recorded one's Reject deletes its visit");
+  for (const job of [boards, confirm, close]) {
+    assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+    assert.match(job, /if \(plan\.apply\) \{?/, "the dry run stops before the door");
+  }
+  for (const name of ["add-camera-boards", "confirm-seated", "close-camera-items"]) assert.ok(source.includes(`plan.job === "${name}") outcome = await`), `${name} is dispatched`);
+
   // An off-plan visit approved as the Administrator (owner, 21 Dec 2026: "approve the 4 Mohamed Hamed visits"):
   // the Team tab's own Approve, one step per run, with the version the visit holds now.
   assert.deepEqual(plan(["approve-offplan-visit", "--visit", PHARMACY.toUpperCase()]), { apply: false, job: "approve-offplan-visit", visitId: PHARMACY }, "one visit, a dry run until --apply");
