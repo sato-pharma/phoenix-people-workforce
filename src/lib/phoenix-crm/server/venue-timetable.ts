@@ -210,11 +210,27 @@ export async function addVenueTimetablePages(viewer: PhoenixCrmViewer, raw: unkn
   const parsed = parseAddedPhotoPaths(body.addedPhotoPaths, null);
   if (!parsed.ok) throw validationError(parsed.error);
   if (parsed.paths.length === 0) throw validationError(TIMETABLE_ADD_NO_PHOTO);
+  return appendVenueTimetablePhotos({ viewer, seatId: seat.seatId, isTest, sharedPlaceId, paths: parsed.paths });
+}
+
+/**
+ * The add itself, for a caller that has already gated the person and the territory: the rep's door above,
+ * and the Super Admin's boards from the Phoenix Camera (server/camera-boards.ts). Every photo is in a slot
+ * issued to `viewer`.
+ */
+export async function appendVenueTimetablePhotos(input: {
+  viewer: PhoenixCrmViewer;
+  seatId: string;
+  isTest: boolean;
+  sharedPlaceId: string;
+  paths: string[];
+}): Promise<AddedVenueTimetablePages> {
+  const { viewer, seatId, isTest, sharedPlaceId, paths } = input;
   const { data: venue, error } = await getSupabaseAdmin()
     .from("phoenix_crm_shared_places")
     .select("id, schedule_photo_path, status")
     .eq("id", sharedPlaceId)
-    .eq("seat_id", seat.seatId)
+    .eq("seat_id", seatId)
     .eq("is_test", isTest)
     .maybeSingle();
   throwIfError(error);
@@ -222,18 +238,18 @@ export async function addVenueTimetablePages(viewer: PhoenixCrmViewer, raw: unkn
   if (!venue || venue.status === "retired") throw validationError("This polyclinic or centre is no longer in your list.");
   if (!firstPhotoPath) throw validationError("This polyclinic or centre has no timetable on file yet. Photograph the timetable first.");
   const onFile = await timetableExtraPathsOf(firstPhotoPath, isTest);
-  const full = addedPagesRefusal(onFile.length, parsed.paths.length);
+  const full = addedPagesRefusal(onFile.length, paths.length);
   if (full) throw validationError(full);
   // Read BEFORE anything is written: a new photo the reader is sure shows no timetable is refused,
   // naming its number on the timetable, and nothing is added.
   const boards = await readTimetableBoards({
-    addedPhotoPaths: parsed.paths,
+    addedPhotoPaths: paths,
     extraPhotoPaths: onFile,
     isTest,
     photoPath: firstPhotoPath,
     repHrId: viewer.hrId,
     reusedTimetable: true,
-    seatId: seat.seatId,
+    seatId,
   });
   const firstNew = 1 + onFile.length;
   for (let index = firstNew; index < boards.length; index += 1) {
@@ -245,12 +261,12 @@ export async function addVenueTimetablePages(viewer: PhoenixCrmViewer, raw: unkn
   // reads them; the seating's own add never fails the seating.
   const written = await callPhoenixCrm<Row>("phoenix_crm_append_timetable_pages", {
     p: {
-      seat_id: seat.seatId,
+      seat_id: seatId,
       actor_hr_id: viewer.hrId,
       is_test: isTest,
       shared_place_id: sharedPlaceId,
       first_photo_path: firstPhotoPath,
-      pages: parsed.paths.map((path, index) => {
+      pages: paths.map((path, index) => {
         const board = boards[firstNew + index];
         return { photo_path: path, reading: board ? pageReadingToStore(board) : null };
       }),
@@ -267,7 +283,7 @@ export async function addVenueTimetablePages(viewer: PhoenixCrmViewer, raw: unkn
       .eq("status", "active")
       .neq("schedule_check->>verdict", "match");
     throwIfError(resetError);
-    settled = await settleVenueTimetable({ viewer, seatId: seat.seatId, isTest, sharedPlaceId, schedulePhotoPath: firstPhotoPath, boards });
+    settled = await settleVenueTimetable({ viewer, seatId, isTest, sharedPlaceId, schedulePhotoPath: firstPhotoPath, boards });
   } catch (settleError) {
     logError("Phoenix CRM timetable photos were added but not settled", {
       error: settleError,

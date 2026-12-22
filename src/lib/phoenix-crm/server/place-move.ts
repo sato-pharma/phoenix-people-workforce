@@ -325,13 +325,17 @@ export async function seatWaitingCustomersInVenue(viewer: PhoenixCrmViewer, raw:
     logError("Phoenix CRM waiting customers seated in a building but not settled", { error, labels: { event: "phoenix_crm_seat_waiting_settle_failed" } });
   }
   for (const entry of seated) {
+    // 🔴 ONLY THE VISITS THAT WERE NEVER MEASURED (22 Dec 2026). He had no place, so nothing moved: a visit
+    // already measured at a place since rejected keeps its distance, as a send-back keeps it (owner, 19 Nov
+    // 2026: "Keep earlier distances"). Measuring all of them turned every visit at his earlier hospital far
+    // from this building, and took the ones copied from the old CRM out of the counts.
     await restampVisitLocationsQuietly({
       seatId: seat.seatId,
       isTest,
       customerId: entry.customerId,
       actorHrId: viewer.hrId,
       settings: viewer.config.settings,
-      scope: "all",
+      scope: "unplaced",
     });
     // A validated doctor's rows on the other two lines take the validation. One still waiting holds the
     // building's place, so nothing is copied to him.
