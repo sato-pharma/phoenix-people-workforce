@@ -733,6 +733,7 @@ import { runAcceptedOfferAlertTests } from "./accepted-offer-alert.test.ts";
 import { runOfferHireBridgeTests } from "./offer-hire-bridge.test.ts";
 import { runOfferResendTests } from "./offer-resend.test.ts";
 import { runOfferExpiryTests } from "./offer-expiry.test.ts";
+import { runOfferLinkKeepInViewTests } from "./offer-link-keep-in-view.test.ts";
 import { runOfferWithdrawTests } from "./offer-withdraw.test.ts";
 import { runOfferHrManagerApprovalTests } from "./offer-hr-manager-approval.test.ts";
 import { runOfferEmailMessageAndUpdateTests } from "./offer-email-message-and-update.test.ts";
@@ -5212,6 +5213,7 @@ await runTest("hiring pack actor stamp (an unknown editor must not erase the las
 await runTest("offer bridge (an approved ATS offer pre-fills the letter, and nothing else does)", runRecruitmentOfferLetterBridgeTests);
 await runTest("resend offer (the same frozen letter, a fresh key, Send's gate, on both surfaces)", runOfferResendTests);
 await runTest("expire offer (notice to the candidate, withdraw the offer, Send's gate, on both surfaces)", runOfferExpiryTests);
+await runTest("a link to one job offer lands on that offer, and stays there while the page loads", runOfferLinkKeepInViewTests);
 await runTest("withdraw job offer (every live offer, in view on both surfaces, silent, and the route refuses the rest)", runOfferWithdrawTests);
 await runTest("job offers wait for the HR Manager's approval before any email reaches the candidate", runOfferHrManagerApprovalTests);
 await runTest("job offers: a Sent by column, HR's own message in the offer email (never the PDF), and an updated offer that keeps the sent version and goes out only through Send", runOfferEmailMessageAndUpdateTests);
