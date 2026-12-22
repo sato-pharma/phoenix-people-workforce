@@ -9,7 +9,7 @@
 // number against a live window, or a 0 against an empty one, are the same mistake.
 //
 // The committed/pending split is NOT re-invented here: it is the ROI engine's own
-// `roiValueBucket`, which the fact tables, the Sales-Marketing Intelligence dashboard and the ROI
+// `roiValueBucket`, which the fact tables, the ROI Dashboard and the ROI
 // report all already agree on. `rejected` and `archived` are in NEITHER bucket — their money is
 // not committed and nobody is waiting on it.
 //

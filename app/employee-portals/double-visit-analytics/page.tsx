@@ -13,7 +13,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-// Sales Intelligence section is Product / Group Product Managers only. The dashboard
+// This page is Product / Group Product Managers only. The dashboard
 // scope (self + reporting chain, WIDENED to the manager's whole product line) is applied
 // inside getDoubleVisitDashboardData via resolveDoubleVisitAccessScope. This portal view is
 // always read-only — there is no import/publish step anymore (the module reads the live
@@ -60,7 +60,7 @@ export default async function PortalDoubleVisitAnalyticsPage({
   if (!dashboard) {
     return (
       <EmployeePortalPageShell
-        badge="Sales Intelligence"
+        badge="Field Work"
         description="Double-visit coverage for you and the team reporting to you — visits, AM/PM split, and per-rep intensity."
         errorBoundaryTitle="Double-Visit Analytics unavailable"
         title="Double-Visit Analytics"
@@ -82,7 +82,7 @@ export default async function PortalDoubleVisitAnalyticsPage({
 
   return (
     <EmployeePortalPageShell
-      badge="Sales Intelligence"
+      badge="Field Work"
       description="Double-visit coverage for you and the team reporting to you — visits, AM/PM split, and per-rep intensity."
       errorBoundaryTitle="Double-Visit Analytics unavailable"
       title="Double-Visit Analytics"

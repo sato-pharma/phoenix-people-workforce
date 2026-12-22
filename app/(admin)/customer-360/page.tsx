@@ -43,7 +43,7 @@ export default async function Customer360Page({ searchParams }: { searchParams: 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
       <AdminPageHero
-        eyebrow="CUSTOMER INTELLIGENCE"
+        eyebrow="CUSTOMERS"
         title="Customer 360"
         description="Every validated doctor and account: the lines that visit them, the pharmacies tied to them, the marketing money spent on them and whether it came back."
         icon={<Building2 className="h-3.5 w-3.5" />}

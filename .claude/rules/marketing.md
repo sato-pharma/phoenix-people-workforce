@@ -2,7 +2,7 @@
 paths:
   - "src/lib/{marketing-requests,venues,pharmacy-master,pharmacy-search,customer-pharmacy-mapping,verified-captures,market-awareness,sales-marketing-intelligence,evidence}/**"
   - "src/components/{marketing-requests,venues,pharmacy-master,pharmacy-search,customer-pharmacy-mapping,market-awareness,sales-marketing-intelligence,validation}/**"
-  - "app/**/{marketing-requests,archived-marketing-requests,marketing,marketing-roi,marketing-roi-report,marketing-roi-tracker,roi,roi-tracker,pharmacy-master,pharmacy-search,customer-pharmacy-mapping,customer-links,verified-captures,market-awareness,sales-marketing-intelligence}/**"
+  - "app/**/{marketing-requests,archived-marketing-requests,marketing,marketing-roi,marketing-roi-report,marketing-roi-tracker,roi,roi-tracker,pharmacy-master,pharmacy-search,customer-pharmacy-mapping,customer-links,verified-captures,market-awareness,roi-dashboard}/**"
   - "tests/*{marketing,venue,pharmacy,wholesaler,customer-pharmacy,verified-capture,roi}*"
   - "supabase/migrations/*{marketing,venue,pharmacy}*"
 ---

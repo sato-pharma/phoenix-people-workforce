@@ -1615,6 +1615,7 @@ import { runSosDashboardGeographyIsLiveForEveryViewerTests } from "./sos-dashboa
 import { runSosImportDashboardHeadOfficeLockTests } from "./sos-import-dashboard-head-office-lock.test.ts";
 import { runSosDashboardFailureNotZeroTests } from "./sos-dashboard-failure-not-zero.test.ts";
 import { runSalesAnalyticsRetiredTests } from "./sales-analytics-retired.test.ts";
+import { runNoIntelligenceNamesTests } from "./no-intelligence-names.test.ts";
 import { runSupabasePaginationGuardsTests } from "./supabase-pagination-guards.test.ts";
 import { runSosUiTruthTests } from "./sos-ui-truth.test.ts";
 import { runSosDataCoverageTests } from "./sos-data-coverage.test.ts";
@@ -7003,6 +7004,10 @@ await runTest("the SoS dashboard never renders or caches a failed load as a zero
 await runTest(
   "the Sales Analytics module stays retired: its pages are gone, every old address redirects to the page the owner chose, and nothing links back in",
   runSalesAnalyticsRetiredTests,
+);
+await runTest(
+  "no name on a screen says intelligence, the ROI Dashboard answers at its old address, and a saved menu keeps the page in its place",
+  runNoIntelligenceNamesTests,
 );
 await runTest("supabase pagination guards (no unordered pages, no row ceilings, no swallowed page errors)", runSupabasePaginationGuardsTests);
 await runTest("SoS UI truth (brick coverage denominator, export matches the screen)", runSosUiTruthTests);

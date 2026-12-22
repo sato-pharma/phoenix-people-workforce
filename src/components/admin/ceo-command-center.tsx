@@ -967,7 +967,7 @@ export function CeoCommandCenter({
             itself on 2026-09-17; its old addresses redirect.
           */}
           <QuickLinkCard
-            title="Double-Visit Intelligence"
+            title="Double-Visit Analytics"
             icon={<MapPinned className="h-3.5 w-3.5" />}
             headline="Coverage, AM/PM split, per-rep intensity"
             sub="Open Double-Visit Analytics"
