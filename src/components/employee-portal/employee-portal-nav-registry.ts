@@ -263,6 +263,7 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   // Monthly Marketing Functions and Marketing Field Visit Feedback (2026-11-10)
   { label: "Functions", fullLabel: "Marketing Functions", href: "/employee-portals/marketing-functions", icon: ClipboardList, flags: ["showMarketingFunctionsTab"], permission: { resource: "marketing_functions", action: "read" } },
   { label: "Feedback", fullLabel: "Field Visit Feedback", href: "/employee-portals/marketing-feedback", icon: ClipboardCheck, flags: ["showMarketingFeedbackTab"], permission: { resource: "marketing_field_feedback", action: "read" } },
+  { label: "Trials", fullLabel: "Clinical Trials", href: "/employee-portals/clinical-trials", icon: FlaskConical, flags: ["showMarketingFunctionsTab"], permission: { resource: "marketing_functions", action: "read" } },
   // Marketing Requests
   { label: "Validation", fullLabel: "Customer Validation", href: "/employee-portals/marketing-requests/validation", icon: ShieldCheck, flags: ["showMarketingValidationTab"] },
   { label: "Marketing", fullLabel: "Marketing Requests", href: "/employee-portals/marketing-requests", icon: Send, flags: ["showMarketingRequestsTab"] },

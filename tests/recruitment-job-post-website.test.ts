@@ -3,8 +3,10 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { OwnPictureError, ownPictureFromDataUrl } from "../src/lib/recruitment/job-posts/own-picture.ts";
-import { closeJobCardOnWebsite, publishJobCardToWebsite, readOpenCareersCards, WebsiteCareersError } from "../src/lib/recruitment/job-posts/website.ts";
-import { CAREERS_ROUTES, cardDescriptionEn, careersGuard, careersRouteForTitle, cardTitle, publishCardViolations } from "../src/lib/recruitment/job-posts/website-cards.ts";
+import { websiteApplyCoverMessage } from "../src/lib/recruitment/inbound/website-apply.ts";
+import { extractChannelCode } from "../src/lib/recruitment/outreach/channel-code.ts";
+import { closeJobCardOnWebsite, linkedInApplyUrl, publishJobCardToWebsite, readOpenCareersCards, WebsiteCareersError } from "../src/lib/recruitment/job-posts/website.ts";
+import { CAREERS_ROUTES, cardDescriptionEn, careersGuard, careersRouteForTitle, cardTitle, publishCard, publishCardViolations } from "../src/lib/recruitment/job-posts/website-cards.ts";
 
 const CARD = { descAr: "وصف", descEn: "A description.", location: "Heliopolis, Cairo", titleAr: "مندوب", titleEn: "Medical Representative — Heliopolis" };
 const PICTURE = new Uint8Array([1, 2, 3]);
@@ -92,14 +94,30 @@ export async function runRecruitmentJobPostWebsiteTests() {
   assert.equal(cardTitle("Product Manager", null), "Product Manager");
   assert.equal(
     cardDescriptionEn({ duties: [{ lead: "Visit doctors", rest: "weekly." }], headline: "Join us\nnow", needs: [{ lead: "Two years", rest: "" }] }),
-    "Join us now. Visit doctors weekly. Two years.",
+    "Join us now\n\nWhat you will do:\n• Visit doctors weekly.\n\nWhat you need:\n• Two years",
+    "the website draws headings and real bullets from these lines; one paragraph was unreadable there",
+  );
+  assert.equal(
+    cardDescriptionEn({ duties: [], headline: null, needs: [{ lead: "Two years", rest: "" }] }),
+    "What you need:\n• Two years",
+    "an empty list leaves no heading behind",
   );
 
   // What a press refuses before anything is sent.
   assert.deepEqual(publishCardViolations(CARD), []);
   assert.match(publishCardViolations({ ...CARD, titleEn: "Sales Supervisor" })[0]!, /reaches no apply form/);
-  assert.deepEqual(publishCardViolations({ ...CARD, titleAr: " " }), ["Type the job title in Arabic."]);
-  assert.deepEqual(publishCardViolations({ ...CARD, descAr: "" }), ["Type the description in Arabic."]);
+  assert.deepEqual(publishCardViolations({ ...CARD, descEn: " " }), ["Write the English description."]);
+
+  // 🔴 ENGLISH ALONE IS ENOUGH (owner, 23 Dec 2026: "the job post be in english"). The website refuses an
+  // empty Arabic field, so each one left empty carries the English; what was typed goes up as typed.
+  const typed = { area: "Suez", areaAr: "", descAr: " ", descEn: "Do the job.", location: "Suez, Egypt", title: "Medical Representative", titleAr: "" };
+  assert.deepEqual(publishCard(typed), { descAr: "Do the job.", descEn: "Do the job.", location: "Suez, Egypt", titleAr: "Medical Representative — Suez", titleEn: "Medical Representative — Suez" });
+  assert.deepEqual(publishCardViolations(publishCard(typed)), [], "a card typed in English only is published");
+  assert.equal(publishCard({ ...typed, areaAr: "السويس", titleAr: "مندوب" }).titleAr, "مندوب — السويس");
+  assert.equal(publishCard({ ...typed, titleAr: "مندوب" }).titleAr, "مندوب — Suez", "an Arabic title without the Arabic area still names the area");
+  assert.equal(publishCard({ ...typed, area: null, title: "Product Manager" }).titleAr, "Product Manager");
+  assert.equal(publishCard({ ...typed, descAr: "وصف" }).descAr, "وصف");
+  assert.deepEqual(publishCardViolations(publishCard({ ...typed, descEn: "" })), ["Write the English description."], "with no English there is nothing to publish");
   assert.match(publishCardViolations({ ...CARD, descEn: "x".repeat(5001) })[0]!, /at most 5000/);
 
   // The guard: warnings are what someone would feel, notes are true and allowed.
@@ -239,6 +257,20 @@ export async function runRecruitmentJobPostWebsiteTests() {
     .filter((file) => !file.endsWith(path.join("job-posts", "website.ts")) && readFileSync(file, "utf8").includes("publishJobCardToWebsite"))
     .map((file) => file.split(path.sep).join("/"));
   assert.deepEqual(callers, ["app/api/recruitment/job-posts/publish/route.ts"]);
+
+  // The LinkedIn apply link: the card's own address, and a source the intake's one reader finds again.
+  const linkedIn = new URL(linkedInApplyUrl("district-manager-giza"));
+  assert.equal(linkedIn.origin + linkedIn.pathname, "https://satopharma.com/en/careers/apply");
+  assert.equal(linkedIn.searchParams.get("slug"), "district-manager-giza");
+  const ref = linkedIn.searchParams.get("ref");
+  assert.equal(extractChannelCode([websiteApplyCoverMessage("District Manager", ref)]), "PX-LNKD", "a LinkedIn applicant is counted under LinkedIn Jobs");
+  // A link with no source, or a mangled one, is still an application: it only carries no source.
+  for (const none of [null, "", "linkedin", "PX-", "PX-ABCDEFGHIJK", "PX-LNKD<script>"]) {
+    assert.equal(websiteApplyCoverMessage("District Manager", none), "Applied via the Sato Pharma careers website for: District Manager");
+  }
+  const applyRoute = readFileSync("app/api/public/apply/route.ts", "utf8");
+  assert.ok(applyRoute.includes('sourceRef: String(form.get("ref") ?? "") || null,'), "the public form hands the source on");
+  assert.ok(readFileSync("src/lib/recruitment/inbound/website-apply.ts", "utf8").includes("coverMessage: websiteApplyCoverMessage(input.role.jobTitle, input.sourceRef),"), "the intake gets the message that carries it");
 
   // Both routes narrow to the Super Admin, and the Talent Acquisition seat keeps building and downloading.
   for (const file of ["app/api/recruitment/job-posts/publish/route.ts", "app/api/recruitment/job-posts/close/route.ts"]) {

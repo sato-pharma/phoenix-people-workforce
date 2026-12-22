@@ -728,6 +728,7 @@ function buildEmployeePortalSections({
         // Dr. Rasha's two sheets (2026-11-10): the Product Manager fills both; his managers read them.
         ...(showMarketingFunctionsTab ? [{ href: "/employee-portals/marketing-functions", label: "Marketing Functions", icon: ClipboardList }] : []),
         ...(showMarketingFeedbackTab ? [{ href: "/employee-portals/marketing-feedback", label: "Field Visit Feedback", icon: ClipboardCheck }] : []),
+        ...(showMarketingFunctionsTab ? [{ href: "/employee-portals/clinical-trials", label: "Clinical Trials", icon: FlaskConical }] : []),
         // The Sales-Marketing-Intelligence module — distinct from ROI Tracker above.
         ...(showRoiIntelligenceTab ? [{ href: "/employee-portals/roi", label: "ROI Dashboard", icon: Target }] : []),
         ...(showMarketingControlTab ? [{ href: "/employee-portals/marketing-requests/control", label: "Marketing Control", icon: Settings2 }] : []),

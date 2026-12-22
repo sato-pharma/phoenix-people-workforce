@@ -56,6 +56,14 @@ export function canAnswerSatoslimComments(role: PhoenixRole | null | undefined, 
 }
 
 /**
+ * WHAT THE META ADS COST (built 22 Dec 2026) — the Super Admin's alone, like the Meta section beside it, until the owner
+ * names another seat: he said on 8 Dec 2026 that the Meta readings are his only. Not drawn and not read for anyone else.
+ */
+export function canSeeSatoslimAdSpend(role: PhoenixRole | null | undefined): boolean {
+  return role === "Super Admin";
+}
+
+/**
  * THE WHATSAPP CHATS PAGE (owner, 8 Dec 2026: "a page for Ahmed Amin in Phoenix with all the WhatsApp conversations so
  * he can review") — the Super Admin and Ahmed Amin, the Admin Assistant, by HR ID; never the Employee role, which every
  * employee holds, and not the dashboard's other seats (the CEO, the Finance Manager, the Marketing Manager).

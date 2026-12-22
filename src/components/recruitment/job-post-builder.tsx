@@ -53,6 +53,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 import {
+  JOB_POST_ASSET_FILES,
   JOB_POST_HEIGHT,
   JOB_POST_MAX_AREAS,
   JOB_POST_TEMPLATES,
@@ -61,6 +62,7 @@ import {
   renderJobPostHtml,
   type JobPostAssets,
   type JobPostLine,
+  type JobPostPlaces,
   type JobPostTemplateKey,
 } from "@/lib/recruitment/job-posts/templates";
 import { layerEdits, readPictureEdit, writeBack, type PictureEdit } from "@/lib/recruitment/job-posts/picture-edit";
@@ -76,6 +78,8 @@ import {
 type Props = {
   initialTitles: JobPostTitle[];
   areaGroups: Array<{ label: string; areas: string[] }>;
+  /** The governorates of every area and region in the list, for the Location a post prints. */
+  places: Record<"area" | "region", JobPostPlaces>;
   lines: string[];
   apply: { whatsapp: string; careers: string };
   canPublish: boolean;
@@ -340,7 +344,7 @@ function LinesEditor({
   );
 }
 
-export function JobPostBuilder({ initialTitles, areaGroups, lines, apply, canPublish }: Props) {
+export function JobPostBuilder({ initialTitles, areaGroups, places, lines, apply, canPublish }: Props) {
   const [titles, setTitles] = useState(initialTitles);
   const [selectedId, setSelectedId] = useState<string>(initialTitles[0]?.id ?? NEW);
   const [draft, setDraft] = useState<JobPostTitleDraft>(initialTitles[0] ? draftOf(initialTitles[0]) : emptyDraft());
@@ -375,15 +379,8 @@ export function JobPostBuilder({ initialTitles, areaGroups, lines, apply, canPub
 
   useEffect(() => {
     let live = true;
-    Promise.all([
-      toDataUri("/fonts/montserrat-regular.ttf"),
-      toDataUri("/fonts/montserrat-bold.ttf"),
-      toDataUri("/brand/sato-pharma-logo-on-light.png"),
-      toDataUri("/brand/sato-pharma-logo-on-navy-reverse.svg"),
-      toDataUri("/brand/sato-pharma-logo-on-blue.svg"),
-      toDataUri("/brand/sato-pharma-arabic-on-light.png"),
-    ])
-      .then(([fontRegular, fontBold, logo, logoOnDark, logoOnBlue, arabic]) => live && setAssets({ fontBold, fontRegular, logo, logoOnDark, logoOnBlue, arabic }))
+    Promise.all(Object.entries(JOB_POST_ASSET_FILES).map(async ([key, file]) => [key, await toDataUri(`/${file.path}`)]))
+      .then((loaded) => live && setAssets(Object.fromEntries(loaded) as JobPostAssets))
       .catch(() => live && setError("The preview could not load its fonts. Downloads still work."));
     return () => {
       live = false;
@@ -464,14 +461,14 @@ export function JobPostBuilder({ initialTitles, areaGroups, lines, apply, canPub
 
   /** The post as the picture shows it, for a given draft and set of typed edits. */
   const contentOf = (forDraft: JobPostTitleDraft, forEdits: Record<string, string>) => {
-    const made = contentFromDraft(cleaned(forDraft), { areaNoun: areaScope, areas, edits: forEdits, line: postLine }, apply);
+    const made = contentFromDraft(cleaned(forDraft), { areaNoun: areaScope, areas, edits: forEdits, line: postLine, places: places[areaScope] }, apply);
     return variant ? jobPostForArea(made, variant) : made;
   };
   const content = useMemo(
-    () => contentFromDraft(saveDraft, { areaNoun: areaScope, areas, edits, line: postLine }, apply),
+    () => contentFromDraft(saveDraft, { areaNoun: areaScope, areas, edits, line: postLine, places: places[areaScope] }, apply),
     // saveDraft is rebuilt every render; the draft it comes from is the real dependency.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [draft, areas, areaScope, edits, postLine, apply],
+    [draft, areas, areaScope, edits, postLine, places, apply],
   );
   const shown = useSettled(variant ? jobPostForArea(content, variant) : content, 250);
   // The design thumbnails show the post's words but never its typed-over labels: a thumbnail is a look.
@@ -606,7 +603,7 @@ export function JobPostBuilder({ initialTitles, areaGroups, lines, apply, canPub
           line={postLine}
           onArabicSaved={(arabic) => setTitles((current) => current.map((title) => (title.id === savedTitle.id ? { ...title, ...arabic } : title)))}
           onClose={() => setPublishing(false)}
-          regionOf={(area) => areaGroups.find((group) => group.areas.includes(area))?.label ?? null}
+          places={places[areaScope]}
           saved={savedTitle}
           template={template}
         />
@@ -755,7 +752,7 @@ export function JobPostBuilder({ initialTitles, areaGroups, lines, apply, canPub
               <FormField htmlFor="job-post-employment" label="Employment">
                 <input className={phxFieldClassName} id="job-post-employment" onChange={(e) => edit({ employment: e.target.value })} value={draft.employment} />
               </FormField>
-              <FormField hint="Shown when the post names no area." htmlFor="job-post-location" label="Location">
+              <FormField hint="Printed when the post names no area. With an area, the post prints its governorate." htmlFor="job-post-location" label="Location">
                 <input className={phxFieldClassName} id="job-post-location" onChange={(e) => edit({ location: e.target.value })} value={draft.location} />
               </FormField>
               <FormField hint="The word after “choose” on the WhatsApp line. Empty uses the job title." htmlFor="job-post-menu" label="WhatsApp choice">
@@ -782,7 +779,7 @@ export function JobPostBuilder({ initialTitles, areaGroups, lines, apply, canPub
 
         <section className={panelClassName}>
           <PanelHeader aside={templateName?.name} step={2} title="Design" />
-          <div className="grid grid-cols-3 gap-2 p-3 sm:grid-cols-6">
+          <div className="grid grid-cols-3 gap-2 p-3 sm:grid-cols-5">
             {JOB_POST_TEMPLATES.map((t, index) => (
               <CheckTile checked={template === t.key} key={t.key} name="job-post-template" onChange={() => setTemplate(t.key)} type="radio">
                 <span className="flex min-w-0 flex-1 flex-col gap-1.5">
