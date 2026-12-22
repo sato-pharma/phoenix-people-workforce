@@ -10,12 +10,16 @@
 //   · (audit, 23 Dec 2026) one run at a time; a page Meta restricts is switched off whatever code carries it; nobody Meta
 //     does not name is messaged; a trouble that lasts is told; the switch goes on only when Meta answers; the look before
 //     it sends and saves nothing;
-//   · (the second look, the same night) the reader answers only a comment whose every word it knows, pinned on some 1,200
+//   · (the second look, the same night) the reader answers only a comment whose every word it knows, pinned on some 2,800
 //     comments in ./support/satoslim-comment-corpus.ts; a refusal is a pause of half an hour and three tries at most; one
 //     comment the database will not take never costs the others their answer; Meta hiding everything is not a quiet day.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
+import { resolveEmployeePortalNavVisibility } from "../src/lib/employee-portal/navigation.ts";
+import { notificationPolicySource } from "../src/lib/notifications/policy.ts";
+import { canAnswerSatoslimComments, canManageSatoslimWhatsApp } from "../src/lib/satoslim-orders/access.ts";
 import { readSatoslimComments, sendPrivateReply, type CommentReading, type GraphFetch } from "../src/lib/satoslim-orders/comments/meta.ts";
 import { readComment } from "../src/lib/satoslim-orders/comments/reader.ts";
 import {
@@ -43,11 +47,12 @@ import {
   type SatoslimComment,
 } from "../src/lib/satoslim-orders/comments/rules.ts";
 import { commentSwitchProblem, connectionMessage, lastingMessage, previewSatoslimComments, runSatoslimCommentReplies, type CommentRunDeps } from "../src/lib/satoslim-orders/comments/run.ts";
-import { claimComment, clearCommentAlert, forgetPeople, knownComments, loadCommentOverview, loadCommentSettings, recentReplies, saveCommentRun, saveCommentSettings, settleComment } from "../src/lib/satoslim-orders/comments/store.ts";
+import { claimComment, clearCommentAlert, forgetOldComments, knownComments, loadCommentOverview, loadCommentSettings, loadCommentTeam, markCommentAnswered, markTeamTold, recentReplies, saveCommentRun, saveCommentSettings, settleComment, untoldTeamComments } from "../src/lib/satoslim-orders/comments/store.ts";
+import { ringTeamBell } from "../src/lib/satoslim-orders/comments/team-bell.ts";
 import { SATOSLIM_META_PAGE_ID } from "../src/lib/satoslim-orders/meta/health-shape.ts";
 import { SATOSLIM_OFFERS } from "../src/lib/satoslim-orders/whatsapp/rules.ts";
 import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
-import { COMPLAINT, GETS_THE_REPLY, HEALTH, LEFT_ALONE, NEVER_THE_REPLY, WHOLESALE } from "./support/satoslim-comment-corpus.ts";
+import { A_PERSON_ANSWERS, COMPLAINT, GETS_THE_REPLY, HEALTH, LEFT_ALONE, NEVER_THE_REPLY, PASSED_ON, WHOLESALE } from "./support/satoslim-comment-corpus.ts";
 
 const NOW = new Date("2026-12-23T12:00:00.000Z");
 const minutesAgo = (minutes: number): string => new Date(NOW.getTime() - minutes * 60_000).toISOString();
@@ -67,16 +72,18 @@ function testReading(): void {
     const verdict = readComment(text);
     return verdict.action === "team" ? verdict.why : verdict.action;
   };
-  const never = [...HEALTH, ...COMPLAINT, ...WHOLESALE, ...LEFT_ALONE, ...NEVER_THE_REPLY];
-  assert.ok(never.length > 700 && GETS_THE_REPLY.length > 400, "the list itself is there");
+  const never = [...HEALTH, ...COMPLAINT, ...WHOLESALE, ...LEFT_ALONE, ...NEVER_THE_REPLY, ...PASSED_ON];
+  assert.ok(never.length > 1700 && GETS_THE_REPLY.length > 760 && A_PERSON_ANSWERS.length > 120 && PASSED_ON.length > 40, "the list itself is there");
   assert.deepEqual(never.filter((text) => got(text) === "reply"), [], "none of these may ever be answered automatically");
   for (const [want, texts] of [["reply", GETS_THE_REPLY], ["health", HEALTH], ["complaint", COMPLAINT], ["wholesale", WHOLESALE], ["none", LEFT_ALONE]] as const) {
     assert.deepEqual(texts.filter((text) => got(text) !== want), [], `every one of these reads "${want}"`);
   }
+  assert.deepEqual(A_PERSON_ANSWERS.filter((text) => got(text) === "none"), [], "a buyer Phoenix does not understand whole reaches a person, never nobody");
+  assert.deepEqual(PASSED_ON.filter((text) => got(text) === "none"), [], "and so does every other real question: how much weight, how long, a side effect told in passing");
   assert.equal(got("بكام القزقزاخ"), "unclear", "a price word beside a word nobody taught it goes to a person");
   assert.equal(got("بكام 😂"), "unclear", "and so does a price word with a laugh");
   assert.equal(got("@mona_a بكام"), "reply", "a tag is a name, not a word");
-  for (const text of ["بكام", "السعر كام؟", "ممكن تفاصيل", "التفاصيل لو سمحت", "عايزه اطلب", "اطلبه ازاي", "عندكم عروض", "price?", "How much", "bkam", "كام", "عايزة علبتين", "عاوزه", "ازاي اعمل اوردر", "ممكن اوردر", "اوردر", "عايزه الطلب", "الاقيه فين", "الاوردر بكام"]) {
+  for (const text of ["بكام", "السعر كام؟", "ممكن تفاصيل", "التفاصيل لو سمحت", "عايزه اطلب", "اطلبه ازاي", "عندكم عروض", "price?", "How much", "bkam", "كام", "عايزة علبتين", "عاوزه", "ازاي اعمل اوردر", "ممكن اوردر", "اوردر", "الاقيه فين", "الاوردر بكام"]) {
     assert.deepEqual(readComment(text), { action: "reply" }, `"${text}" asks to buy`);
   }
   for (const text of ["بكام وينفع لمرضى السكر؟", "ينفع للحوامل", "ليه أعراض جانبية؟ وبكام", "آمن؟", "سعره كام وانا عندي ضغط", "price? any side effects", "بكام وعندي مشكلة في القلب", "السعر كام؟ عندي سيولة في الدم", "بنتي عندها 12 سنة السعر كام", "بكام لسن ١٦ سنة", "بكام وانا مريضة القلب", "بكام لأصحاب القلب"]) {
@@ -85,9 +92,10 @@ function testReading(): void {
   for (const text of ["طلبت من اسبوع ومجاش", "نصابين", "السعر غالي ومحدش بيرد", "عايزه فلوسي", "الاوردر اتأخر", "الاوردر فين", "ممكن اعرف الاوردر فين", "الطلب ماوصلش", "الاوردر ماوصلنيش", "عملت اوردر ومحدش كلمني", "عايز الغي الاوردر", "الاوردر جه ناقص علبة", "إلغاء الطلب", "رقم الاوردر 25531"]) {
     assert.deepEqual(readComment(text), { action: "team", why: "complaint" }, `"${text}" is for a person`);
   }
-  for (const text of ["تسلم ايديكم", "❤️❤️", "", "نزلتي كام كيلو", "مش عايزه", "السعر غالي اوي", "عايزه انام", "السلام عليكم", `بكام ${"كلام ".repeat(60)}`]) {
+  for (const text of ["تسلم ايديكم", "❤️❤️", "", "نزلتي كام كيلو", "مش عايزه", "السعر غالي اوي", "عايزه انام", "السلام عليكم", "كلام ".repeat(60), "عندكم شغل؟", "مطلوب مندوبين"]) {
     assert.deepEqual(readComment(text), { action: "none" }, `"${text.slice(0, 30)}" is left alone`);
   }
+  assert.equal(got(`بكام ${"كلام ".repeat(60)}`), "unclear", "a story that asks the price: a person reads it");
   assert.ok(!/\d{6}/.test(keptCommentText("كلموني 010 1234 5678 بكام")), "a phone number typed in public is not kept");
   assert.ok(!/[٠-٩]{6}/.test(keptCommentText("رقمي ٠١٠١٢٣٤٥٦٧٨")), "nor in Arabic digits");
 }
@@ -120,7 +128,7 @@ function testPlan(): void {
   const once = comment("بكام");
   assert.equal(plan([once], { known: new Set([`facebook:${once.id}`]) }).length, 0, "a comment already in the table is done");
   assert.deepEqual(plan([comment("بكام", { canReply: false })]).map((entry) => entry.status), ["skipped"], "Meta says it cannot be answered");
-  assert.deepEqual(plan([comment("بكام", { personId: "same" }), comment("السعر", { personId: "same" })]).map((entry) => entry.status), ["reply", "skipped"], "one person, one reply");
+  assert.deepEqual(plan([comment("بكام", { personId: "same" }), comment("السعر", { personId: "same" })]).map((entry) => entry.status), ["reply", "later"], "one person, one reply: the other comment waits to see whether that one goes");
   assert.deepEqual(plan([comment("بكام", { personId: "old" })], { people: new Set(["facebook:old"]) }).map((entry) => entry.status), ["skipped"], "answered this week already");
   assert.deepEqual(plan([comment("ينفع للحوامل", { personId: "old" })]).map((entry) => entry.status), ["team"]);
   // One person, two comments: the health question or the complaint decides, whichever came first.
@@ -138,20 +146,23 @@ function testPlan(): void {
   assert.deepEqual(namelessPlatforms([comment("بكام", { personId: null }), comment("y")]), [], "one unnamed person is only that person");
 }
 
-type World = { deps: Partial<CommentRunDeps>; leases: string[]; log: string[]; saved: Array<Parameters<CommentRunDeps["save"]>[0]>; told: string[] };
+type World = { deps: Partial<CommentRunDeps>; bells: string[]; waits: number[]; leases: string[]; log: string[]; saved: Array<Parameters<CommentRunDeps["save"]>[0]>; told: string[] };
 
 function world(comments: SatoslimComment[], answers: CommentSendResult[] = [], over: Partial<CommentRunDeps> = {}, settings: Partial<CommentSettings> = {}): World {
   const log: string[] = [];
   const saved: World["saved"] = [];
   const told: string[] = [];
   const leases: string[] = [];
-  const reading: CommentReading = { adPosts: 1, comments, failure: null, ok: true, pageToken: PAGE_TOKEN, postsAsked: 1, postsRead: 1 };
+  const bells: string[] = [];
+  const waits: number[] = [];
+  const reading: CommentReading = { adPosts: 1, busy: false, comments, failure: null, ok: true, pageToken: PAGE_TOKEN, postsAsked: 1, postsRead: 1 };
   const deps: Partial<CommentRunDeps> = {
+    bell: async () => void bells.push(`after ${log.length} steps`),
     claim: async (entry, status) => {
       log.push(`claim ${entry.id} ${status}`);
       return { id: entry.id, tries: status === "claimed" ? 1 : 0 };
     },
-    forget: async () => void log.push("forget"),
+    forget: async () => void bells.push("forget"),
     known: async () => new Set(),
     lease: async () => async () => void leases.push("given back"),
     memory: { blocked: null, toldAlert: null },
@@ -178,9 +189,10 @@ function world(comments: SatoslimComment[], answers: CommentSendResult[] = [], o
     },
     told: async () => void log.push("told"),
     token: () => TOKEN,
+    wait: async (ms) => void waits.push(ms),
     ...over,
   };
-  return { deps, leases, log, saved, told };
+  return { bells, deps, leases, log, saved, told, waits };
 }
 
 const refusal = (code: number | null, unsure = false, subcode: number | null = null): CommentSendResult => ({ code, ok: false, reason: `refused ${code}`, subcode, unsure });
@@ -282,7 +294,7 @@ async function testRun(): Promise<void> {
   const full = await runSatoslimCommentReplies(world([comment("بكام")], [], { recent: async () => ({ count: COMMENT_SENDS_PER_DAY, people: new Set(), withTeam: new Set() }) }).deps);
   assert.ok(full.ran && full.sent === 0 && full.waiting === 1 && full.connection === "trouble", "so does a day, and people left waiting by it are a trouble he sees");
 
-  const down = world([], [], { read: async () => ({ failure: { code: 190, reason: "expired", subcode: null }, ok: false }) });
+  const down = world([], [], { read: async () => ({ busy: false, failure: { code: 190, reason: "expired", subcode: null }, ok: false }) });
   const dead = await runSatoslimCommentReplies(down.deps);
   assert.ok(dead.ran && dead.connection === "refused" && down.told.length === 1);
   assert.equal(connectionMessage("refused", "refused", null, true), null, "told once, not every five minutes");
@@ -354,8 +366,8 @@ async function testAudit(): Promise<void> {
   assert.ok(healedRun.ran && healedRun.sent === 3 && healedRun.connection === "ok" && /answers the comments again/.test(healed.told[0] ?? "") && healed.saved[0]?.nextSendAt === null, "once one goes, the rest go in the same run, and he is told");
 
   // Meta short of breath, or against the page, while reading.
-  const reading = (failure: { code: number | null; reason: string; subcode: number | null }, comments: SatoslimComment[]): Partial<CommentRunDeps> => ({ read: async () => ({ adPosts: 1, comments, failure, ok: true, pageToken: PAGE_TOKEN, postsAsked: 9, postsRead: 7 }) });
-  const breathless = world(five, [], reading({ code: 80001, reason: "too many calls", subcode: null }, five));
+  const reading = (failure: { code: number | null; reason: string; subcode: number | null }, comments: SatoslimComment[], busy = false): Partial<CommentRunDeps> => ({ read: async () => ({ adPosts: 1, busy, comments, failure, ok: true, pageToken: PAGE_TOKEN, postsAsked: 9, postsRead: 7 }) });
+  const breathless = world(five, [], reading({ code: 80001, reason: "too many calls", subcode: null }, five, true));
   await runSatoslimCommentReplies(breathless.deps);
   assert.equal(sends(breathless).length, 0, "too many calls while reading: nothing is sent on top");
   assert.match(breathless.saved[0]?.detail ?? "", /2 of 9 posts/, "and what was not read is said");
@@ -383,10 +395,11 @@ async function testAudit(): Promise<void> {
   let saves = 0;
   const lostOff = world(five, [refusal(368)], { memory, save: async () => ((saves += 1), Promise.reject(new Error("save down"))) });
   await assert.rejects(runSatoslimCommentReplies(lostOff.deps), /save down/);
-  assert.deepEqual([saves, lostOff.told.length, sends(lostOff).length, memory.blocked !== null], [3, 1, 1, true], "tried three times, told all the same, and remembered");
-  const nextRun = world(five, [], { memory });
+  assert.deepEqual([saves, lostOff.waits, lostOff.told.length, sends(lostOff).length, memory.blocked !== null], [6, [500, 1000, 2000, 4000, 8000], 1, 1, true], "tried for a quarter of a minute, told all the same, and remembered");
+  assert.deepEqual(lostOff.leases, [], "and the lease stays taken, so no other server goes on where this one stopped");
+  const nextRun = world(five, [], { lease: async () => null, memory });
   assert.deepEqual(await runSatoslimCommentReplies(nextRun.deps), { ran: false, reason: "blocked" });
-  assert.deepEqual([nextRun.log, nextRun.saved[0]?.switchOff, nextRun.told.length, memory.blocked], [["save blocked"], true, 0, null], "the next run sends nothing: it saves the switch as off first, and does not tell him twice");
+  assert.deepEqual([nextRun.log, nextRun.saved[0]?.switchOff, nextRun.told.length, memory.blocked], [["save blocked"], true, 0, null], "the next run sends nothing: it saves the switch as off first, before it even asks for the lease, and does not tell him twice");
   const wantedAgain = world([comment("بكام")], [], { memory: { blocked: { at: minutesAgo(60), detail: null, told: true }, toldAlert: null } }, { enabledAt: minutesAgo(30) });
   const wantedRun = await runSatoslimCommentReplies(wantedAgain.deps);
   assert.ok(wantedRun.ran && wantedRun.sent === 1, "turned on by hand after the block: his word is the newer one");
@@ -413,17 +426,18 @@ async function testAudit(): Promise<void> {
   const words = (over: Partial<CommentSettings>, connected = true) => commentStanding({ ...commentSettingsFromRow({ comments_read: 5, connection: "ok", enabled: true, enabled_at: minutesAgo(600), last_run_at: minutesAgo(3) }), ...over }, connected, NOW);
   assert.doesNotMatch(words({}, false).words, /[A-Z]_[A-Z]/, "the page never shows a raw setting name");
   assert.ok(words({}).working && /^Connected/.test(words({}).words));
-  for (const [over, expected] of [[{ enabled: false }, /switch is off/], [{ connection: "blocked", enabled: false }, /by itself/], [{ connection: "refused" }, /Meta refuses/], [{ connection: "trouble", nextSendAt: minutesAgo(-20) }, /half an hour/], [{ facebookOn: false, instagramOn: false }, /both left out/], [{ lastRunAt: minutesAgo(50) }, /has not come/], [{ replyBody: "علاج {link}" }, /wording/]] as Array<[Partial<CommentSettings>, RegExp]>) {
+  for (const [over, expected] of [[{ enabled: false }, /switch is off/], [{ connection: "blocked", enabled: false }, /by itself/], [{ connection: "refused" }, /Nobody is answered\. Phoenix keeps trying/], [{ connection: "trouble", nextSendAt: minutesAgo(-20) }, /half an hour/], [{ facebookOn: false, instagramOn: false }, /both left out/], [{ lastRunAt: minutesAgo(50) }, /has not come/], [{ replyBody: "علاج {link}" }, /wording/]] as Array<[Partial<CommentSettings>, RegExp]>) {
     assert.ok(!words(over).working, "never shown as answering");
     assert.match(words(over).words, expected);
   }
   assert.match(words({}, false).words, /^Not connected/);
   assert.match(words({ commentsRead: 0 }).words, /no comment at all/);
-  const shownAs = (status: string, over: { commentedAt?: string; createdAt?: string; reason?: string } = {}) => commentOutcomeWords({ commentedAt: minutesAgo(5), createdAt: minutesAgo(5), reason: null, status, ...over }, NOW);
+  const shownAs = (status: string, over: { actedAt?: string; commentedAt?: string; reason?: string } = {}, answering = true) => commentOutcomeWords({ actedAt: minutesAgo(5), commentedAt: minutesAgo(5), reason: null, status, ...over }, NOW, answering);
   assert.match(shownAs("claimed"), /Being answered/);
-  assert.match(shownAs("claimed", { createdAt: minutesAgo(16) }), /Stopped in the middle/);
+  assert.match(shownAs("claimed", { actedAt: minutesAgo(16) }), /Stopped in the middle/);
   assert.match(shownAs("unsure"), /may or may not have gone/);
   assert.match(shownAs("waiting"), /tries again/);
+  assert.match(shownAs("waiting", {}, false), /replies are off now/, "nobody tries again while the replies are off");
   assert.match(shownAs("waiting", { commentedAt: minutesAgo(26 * 60) }), /too late/);
   assert.ok(["claimed", "unsure", "waiting", "failed", "skipped", "team"].every((status) => !/^Answered/.test(shownAs(status))), "nothing but a confirmed message is called answered");
   assert.equal(new Set(["health", "complaint", "wholesale", "unclear"].map(commentTeamWords)).size, 4, "the team reads why, in four different words");
@@ -437,14 +451,14 @@ async function testAudit(): Promise<void> {
   assert.equal(lasting("refused", 58, 63), null, "a refusal was told when it began");
   assert.match(lasting("refused", 2878, 2883) ?? "", /2 days/);
   assert.equal(lasting("ok", 58, 63), null);
-  const flicker = world([], [], { read: async () => ({ failure: { code: null, reason: "no answer", subcode: null }, ok: false }) }, { connection: "refused" });
+  const flicker = world([], [], { read: async () => ({ busy: false, failure: { code: null, reason: "no answer", subcode: null }, ok: false }) }, { connection: "refused" });
   await runSatoslimCommentReplies(flicker.deps);
   assert.deepEqual([flicker.saved[0]?.connection, flicker.told.length], ["refused", 0], "one silent run in the middle of a refusal does not start the alarm again");
 
   // The switch goes on only when Meta answers, and the look before it touches nothing.
   const off = commentSettingsFromRow(null);
   assert.match((await commentSwitchProblem(off, { token: () => null })) ?? "", /cannot go on yet/);
-  assert.match((await commentSwitchProblem(off, { now: () => NOW, read: async () => ({ failure: { code: 200, reason: "no permission", subcode: null }, ok: false }), token: () => TOKEN })) ?? "", /no permission/);
+  assert.match((await commentSwitchProblem(off, { now: () => NOW, read: async () => ({ busy: false, failure: { code: 200, reason: "no permission", subcode: null }, ok: false }), token: () => TOKEN })) ?? "", /no permission/);
   assert.equal(await commentSwitchProblem(off, world([]).deps), null);
   assert.match((await commentSwitchProblem(commentSettingsFromRow({ facebook_on: false, instagram_on: false }), world([]).deps)) ?? "", /both left out/);
   assert.match((await commentSwitchProblem(off, world([], [], reading({ code: 368, reason: "policy", subcode: null }, [])).deps)) ?? "", /restricts the page/);
@@ -493,6 +507,16 @@ async function testReadingPages(): Promise<void> {
   assert.ok(deleted.ok && deleted.failure === null, "a post that was taken down is no trouble while its neighbours open");
   const worst = await readSatoslimComments(TOKEN, facebook, since, meta({ first: { data: [] } }, (path) => (path.startsWith("act_2588071191546915") ? { error: { code: 1, message: "try later" } } : gone(368, 1390008)(path))));
   assert.ok(worst.ok && worst.failure?.code === 368 && worst.failure.subcode === 1390008, "the failure that matters most is the one told");
+
+  // Two accounts refuse at once: the worse one is told, and "too many calls" is remembered all the same.
+  const both = await readSatoslimComments(TOKEN, facebook, since, meta({ first: { data: [] } }, (path) => (path.startsWith("act_1374579301100593") ? { error: { code: 17, message: "too many" } } : path.startsWith("act_2588071191546915") ? { error: { code: 368, message: "restricted" } } : null)));
+  assert.deepEqual([both.busy, both.failure?.code], [true, 368], "a worse failure never hides that Meta asked for a rest");
+  const asked: string[] = [];
+  const dying = await readSatoslimComments(TOKEN, facebook, since, meta({ first: { data: [row("a", "2026-12-23T11:00:00+0000")] } }, (path) => (asked.push(path), path.startsWith("act_1374579301100593") ? { error: { code: 190, message: "expired" } } : null)));
+  assert.ok(dying.failure?.code === 190 && !asked.some((path) => path.includes("/comments")), "a dead token ends the reading there and then: no post is asked for after it");
+  const alive: string[] = [];
+  await readSatoslimComments(TOKEN, facebook, since, meta({ first: { data: [] } }, (path) => (alive.push(path), path.startsWith("act_1374579301100593") ? { error: { code: 10, message: "permission" } } : null)));
+  assert.ok(alive.some((path) => path.includes("/comments")), "one door that is shut does not close the others");
 
   const bare = await readSatoslimComments(TOKEN, facebook, since, async () => ({ json: async () => null, ok: false, status: 429 }));
   assert.ok(!bare.ok && refusalKind(bare.failure.code, bare.failure.subcode) === "busy", "a bare 429 is too many calls, never one comment's refusal");
@@ -579,7 +603,7 @@ async function testStore(): Promise<void> {
   assert.throws(() => commentSettingsWrite(on, { replyBody: "علاج {link}" }, NOW), /Take out/);
 
   const one = comment("بكام؟ 01012345678");
-  const tables: StandIn["tables"] = { satoslim_comment_replies: [], satoslim_comment_settings: [{ enabled: true, enabled_at: minutesAgo(600), id: 1, pending_alert: null }], satoslim_online_orders: [] };
+  const tables: StandIn["tables"] = { satoslim_comment_replies: [], satoslim_comment_settings: [{ enabled: true, enabled_at: minutesAgo(600), id: 1, pending_alert: null }], employees: [{ full_name: "Hossam Reda", hr_id: "A-9", nickname: null }], satoslim_online_orders: [] };
   const replies = () => tables.satoslim_comment_replies ?? [];
   const run = { alert: null, allRight: true, at, connection: "ok" as const, detail: null, nextSendAt: null, read: { comments: 7, posts: 3 }, switchOff: false };
   // The unique index on (platform, comment_id), which the stand-in does not know by itself.
@@ -600,43 +624,244 @@ async function testStore(): Promise<void> {
     assert.equal((await loadCommentSettings()).pendingAlert, null);
     assert.equal((await saveCommentSettings({ enabled: true }, "B-10", NOW)).enabled, true, "the save answers with the row it wrote");
 
-    const first = await claimComment(one, "claimed", null);
+    const yesterday = minutesAgo(23 * 60);
+    const first = await claimComment(one, "claimed", null, yesterday);
     assert.ok(first !== null && first.tries === 1);
     const row = replies()[0];
     assert.ok(row && !String(row.comment_text).includes("0101234"), "no phone number is copied");
     assert.deepEqual([...(await knownComments([one]))], [`facebook:${one.id}`]);
-    if (row) row.created_at = at;
-    const recent = async () => recentReplies(at, at);
-    assert.deepEqual([(await recent()).count, (await recent()).people.size], [1, 1]);
-    assert.equal(await claimComment(one, "claimed", null), null, "a comment being answered is never claimed twice");
+    const recent = async () => recentReplies(minutesAgo(7 * 1440), minutesAgo(60));
+    assert.deepEqual([(await recent()).count, (await recent()).people.size], [0, 1], "yesterday's try is not of this hour, and its person is of this week");
+    assert.equal(await claimComment(one, "claimed", null, at), null, "a comment being answered is never claimed twice");
     // Refused, and it waits: offered again, and only then.
     await settleComment(first.id, "waiting", "refused", at);
     assert.equal((await knownComments([one])).size, 0, "a waiting comment is offered again");
     assert.equal((await recent()).people.size, 0, "a refused try reached nobody");
-    const second = await claimComment(one, "claimed", null);
+    const second = await claimComment(one, "claimed", null, at);
     assert.deepEqual(second, { id: first.id, tries: 2 }, "the same row, the second try");
+    assert.deepEqual([replies()[0]?.acted_at, (await recent()).count], [at, 2], "and it counts from now: a comment tried again today is today's message");
     await settleComment(first.id, "waiting", "busy", at, 1);
     assert.equal(replies()[0]?.tries, 1, "Meta was busy: that try is given back");
     await settleComment(first.id, "failed", "refused", at);
     assert.deepEqual([(await recent()).count, (await recent()).people.size, (await knownComments([one])).size], [1, 0, 1], "a refused try counts toward the day, and leaves the person free under another comment");
-    assert.equal(await claimComment(one, "claimed", null), null, "and a failed comment is never taken up again");
+    assert.equal(await claimComment(one, "claimed", null, at), null, "and a failed comment is never taken up again");
 
+    const kept = (id: string, over: Record<string, unknown>) => ({ acted_at: at, answered_at: null, answered_by_hr_id: null, comment_id: id, comment_text: "بكام", commented_at: at, id, link: `https://facebook.com/${id}`, person_id: id, platform: "facebook", reason: null, status: "sent", told_at: null, tries: 0, ...over });
     replies().push(
-      { comment_id: "s1", comment_text: "بكام", commented_at: at, created_at: at, id: "s1", person_id: "own", platform: "facebook", reason: COMMENT_SKIP_WORDS.answered, status: "skipped", tries: 0 },
-      { comment_id: "s2", comment_text: "بكام", commented_at: at, created_at: at, id: "s2", person_id: "late", platform: "facebook", reason: COMMENT_SKIP_WORDS.late, status: "skipped", tries: 0 },
-      { comment_id: "t1", comment_text: "ينفع للحوامل", commented_at: at, created_at: at, id: "t1", person_id: "mother", platform: "facebook", reason: "health", status: "team", tries: 0 },
-      { comment_id: "o1", comment_text: "بكام", commented_at: minutesAgo(9 * 1440), created_at: minutesAgo(9 * 1440), id: "o1", person_id: "long ago", platform: "facebook", reason: null, status: "sent", tries: 1 },
+      kept("own", { reason: COMMENT_SKIP_WORDS.answered, status: "skipped" }),
+      kept("late", { reason: COMMENT_SKIP_WORDS.late, status: "skipped" }),
+      kept("mother", { comment_text: "ينفع للحوامل", reason: "health", status: "team" }),
+      kept("nine days", { acted_at: minutesAgo(9 * 1440), commented_at: minutesAgo(9 * 1440), tries: 1 }),
+      kept("month", { acted_at: minutesAgo(31 * 1440), commented_at: minutesAgo(31 * 1440), person_id: null }),
+      kept("month team", { acted_at: minutesAgo(31 * 1440), commented_at: minutesAgo(31 * 1440), person_id: null, reason: "complaint", status: "team" }),
+      kept("season team", { acted_at: minutesAgo(91 * 1440), commented_at: minutesAgo(91 * 1440), person_id: null, reason: "complaint", status: "team" }),
     );
     assert.deepEqual([[...(await recent()).people], [...(await recent()).withTeam]], [["facebook:own"], ["facebook:mother"]], "whoever the page answered counts as answered, whoever wrote for the team is with the team");
     assert.equal((await recent()).count, 1, "only what was offered to Meta counts toward the day, never the team's or the skipped ones");
-    await forgetPeople(minutesAgo(8 * 1440));
-    assert.deepEqual(replies().map((entry) => entry.person_id === null), [false, false, false, false, true], "Meta's id of a person is emptied once the week is over");
+    await forgetOldComments(NOW);
+    const emptied = (column: string, empty: unknown) => replies().filter((entry) => entry[column] === empty && !String(entry.id).startsWith("month") && !String(entry.id).startsWith("season")).map((entry) => entry.id);
+    assert.deepEqual(emptied("person_id", null), ["nine days"], "Meta's id of a person is emptied once the week is over");
+    const words = (id: string) => replies().filter((entry) => entry.id === id).map((entry) => [entry.comment_text, entry.link])[0];
+    assert.deepEqual([words("month"), words("season team")], [["", null], ["", null]], "a stranger's words and the way to them go after a month, and after three on the team's list");
+    assert.deepEqual([words("month team")?.[0], words("nine days")?.[0]], ["بكام", "بكام"], "and not before");
     const overview = await loadCommentOverview(NOW);
-    assert.deepEqual([overview.team.map((entry) => entry.id), overview.rows.length, overview.sent30, overview.team30], [["t1"], 4, 1, 1], "the team's comments have their own list");
+    assert.deepEqual([overview.rows.map((entry) => entry.id).includes("mother"), overview.rows.length, overview.sent30], [false, 4, 1], "the price questions, without the team's");
+
+    // The team's list, "Answered", and the bell.
+    const lists = async () => {
+      const team = await loadCommentTeam(NOW);
+      return [team.waiting.map((entry) => entry.id), team.waitingTotal, team.answered.map((entry) => entry.id)];
+    };
+    assert.deepEqual(await lists(), [["mother", "month team"], 2, []], "who still waits, newest first, for three months");
+    assert.equal(await markCommentAnswered("mother", true, "A-9", NOW), true);
+    assert.equal(await markCommentAnswered("mother", true, "B-10", NOW), true, "a second press is no error");
+    assert.deepEqual([await lists(), replies().find((entry) => entry.id === "mother")?.answered_by_hr_id], [[["month team"], 1, ["mother"]], "A-9"], "and the first person's name stays");
+    const named = (await loadCommentTeam(NOW)).answered[0];
+    assert.deepEqual([named?.answeredBy, named?.answeredAt], ["Hossam Reda", at], "the page says who answered, by name");
+    assert.equal(await markCommentAnswered("mother", false, "A-9", NOW), true);
+    assert.deepEqual(await lists(), [["mother", "month team"], 2, []], "and it can be taken back");
+    assert.deepEqual([await markCommentAnswered("own", true, "A-9", NOW), await markCommentAnswered("nobody", true, "A-9", NOW)], [false, false], "only a comment on the team's list can be answered");
+    assert.deepEqual(await untoldTeamComments(NOW), { ids: ["mother", "month team"], lastToldAt: null });
+    await markTeamTold(["mother"], at);
+    assert.deepEqual(await untoldTeamComments(NOW), { ids: ["month team"], lastToldAt: at }, "told once");
   });
   await withPostgrestStandIn({ failReads: { satoslim_comment_settings: { body: { message: "down" }, status: 500 } }, tables }, async () => {
     await assert.rejects(loadCommentSettings(), /could not be read/, "a switch that could not be read is never shown as off");
   });
+}
+
+/** The bell for the team: how many, never the words; at most once an hour; told only once the bell holds it. */
+async function testBell(): Promise<void> {
+  const notices: Array<{ newestId: string; title: string; message: string }> = [];
+  const marked: string[][] = [];
+  const ring = (ids: string[], lastToldAt: string | null, takes = true) =>
+    ringTeamBell(NOW, { notify: async (notice) => (notices.push(notice), takes), told: async (told) => void marked.push([...told]), untold: async () => ({ ids, lastToldAt }) });
+  assert.equal(await ring([], null), false, "nobody new, no notice");
+  assert.equal(await ring(["n2", "n1"], minutesAgo(59)), false, "told within the hour: these wait for the next one");
+  assert.deepEqual([notices.length, marked.length], [0, 0]);
+  assert.equal(await ring(["n2", "n1"], minutesAgo(60)), true);
+  assert.deepEqual([notices[0]?.newestId, marked], ["n2", [["n2", "n1"]]], "one notice for all of them, and all are marked told");
+  assert.match(notices[0]?.title ?? "", /^2 Satoslim comments/);
+  assert.equal(await ring(["n3"], null), true);
+  assert.match(notices[1]?.title ?? "", /^A Satoslim comment/);
+  await assert.rejects(ring(["n4"], null, false), /did not take/);
+  assert.equal(marked.length, 2, "a notice the bell did not take is told again on the next run");
+
+  // The real notice: in the bell of the one person named, and nowhere else.
+  const outside: string[] = [];
+  const tables: StandIn["tables"] = { employees: [{ full_name: "Hossam Reda", hr_id: "A-9", status: "active" }], notification_deliveries: [], notification_events: [], satoslim_comment_replies: [{ acted_at: minutesAgo(3), answered_at: null, comment_text: "انا عندي السكر ينفع", id: "bell-1", status: "team", told_at: null }] };
+  await withPostgrestStandIn({ outbound: (seen) => (outside.push(seen.target), null), tables }, async () => {
+    assert.equal(await ringTeamBell(NOW), true);
+    assert.equal(await ringTeamBell(new Date(NOW.getTime() + 5 * 60_000)), false, "five minutes later there is nothing new to say");
+  });
+  const [event] = tables.notification_events ?? [];
+  assert.deepEqual([tables.notification_events?.length, tables.notification_deliveries?.map((row) => [row.channel, row.recipient_hr_id, row.status])], [1, [["in_app", "A-9", "sent"]]]);
+  assert.ok(event && !JSON.stringify(event).includes("السكر"), "what a stranger wrote about their health never travels");
+  assert.ok(JSON.stringify(event).includes("/employee-portals/satoslim/comments"), "it opens his page");
+  assert.equal(tables.satoslim_comment_replies?.[0]?.told_at, NOW.toISOString());
+  assert.deepEqual(outside, [], "no email, no Telegram, no WhatsApp");
+}
+
+/** Who may read the team's list and press "Answered". */
+function testSeats(): void {
+  assert.ok(canAnswerSatoslimComments("Super Admin", null) && canAnswerSatoslimComments("Marketing Manager", "A-9") && canAnswerSatoslimComments("Marketing Manager", "a-9"));
+  for (const [role, hrId] of [["Marketing Manager", "B-1"], ["Marketing Manager", null], ["CEO", "AA"], ["Finance Manager", "B-185"], ["Employee", "OF-0001"], ["Medical Rep", "CN-0013"], [null, null]] as const) {
+    assert.equal(canAnswerSatoslimComments(role, hrId), false, `${role} ${hrId}: the person is named, never the role`);
+  }
+  assert.equal(canManageSatoslimWhatsApp("Marketing Manager"), false, "the switch and the message stay the Super Admin's");
+}
+
+/** The two pages, the menu row and the button's door: each asks the seat on the server before anything is read or written. */
+function testDoors(): void {
+  const his = readFileSync("app/employee-portals/satoslim/comments/page.tsx", "utf8");
+  const main = readFileSync("app/(admin)/admin/satoslim/comments/page.tsx", "utf8");
+  const gates = [[his, 'if (access.source === "guest" || !canAnswerSatoslimComments(access.role, access.hrId)) redirect("/employee-portals");'], [main, 'if (access.source === "guest" || !canManageSatoslimWhatsApp(access.role)) redirect("/admin");']] as const;
+  for (const [page, gate] of gates) {
+    assert.ok(page.includes(gate), "the page asks for its own seat");
+    for (const read of ["loadCommentTeam(", "loadCommentSettings(", "loadCommentOverview("]) assert.ok(!page.includes(read) || page.indexOf(read) > page.indexOf(gate), `${read} comes after the seat`);
+  }
+  assert.doesNotMatch(his, /SatoslimCommentRepliesPanel|loadCommentOverview|replyBody/, "his page has the team's list alone: no switch, no message, no price questions");
+  assert.match(his, /commentStanding\(settings, metaCommentsToken\(\) !== null, now\)\.working/, "and it says when no new comment is arriving, so an empty list is never taken for a quiet day");
+
+  const route = readFileSync("app/api/admin/satoslim/comments/answered/route.ts", "utf8");
+  const steps = ["assertSameOriginMutation(request)", 'if (access.source === "guest" || !canAnswerSatoslimComments(access.role, access.hrId))', "!COMMENT_ID.test(commentId)", "await markCommentAnswered(", "await writeAuditLog("].map((step) => route.indexOf(step));
+  assert.ok(steps.every((at, index) => at > (steps[index - 1] ?? 0)), "same origin, the seat, the comment's id, the write, the audit: in that order");
+
+  const button = readFileSync("src/components/admin/satoslim/satoslim-comment-answered.tsx", "utf8");
+  const lists = readFileSync("src/components/admin/satoslim/satoslim-comment-lists.tsx", "utf8");
+  assert.doesNotMatch(button, /textarea|<input|contentEditable/i, "a button, and nothing to type a reply in");
+  for (const view of [button, lists, his, main]) assert.doesNotMatch(view, /rounded|overflow-x-auto|overflow-x-scroll|min-w-\[|truncate|line-clamp/, "square edges, no sideways scroll, text wraps");
+  assert.match(lists, /could not be read just now/, "a list that could not be read is never drawn as an empty one");
+
+  const row = (role: string, hrId: string | null) => resolveEmployeePortalNavVisibility(role, null, null, null, hrId).showSatoslimCommentsTab;
+  assert.deepEqual([row("Marketing Manager", "A-9"), row("Marketing Manager", "B-1"), row("Employee", "OF-0001"), row("Medical Rep", null)], [true, false, false, false], "the menu row is drawn for exactly the person the page lets in");
+  assert.equal(notificationPolicySource({ eventType: "satoslim_comments_waiting", module: "satoslim" }), "exact", "the bell's notice has its own policy, never the default one");
+}
+
+/** The second look of 23 Dec 2026: thirteen faults, each with the bad day it would have shown on. */
+async function testSecondLook(): Promise<void> {
+  const five = Array.from({ length: 5 }, () => comment("بكام"));
+  const sends = (one: World) => one.log.filter((line) => line.startsWith("send"));
+  const from = (over: Partial<Extract<CommentReading, { ok: true }>>): Partial<CommentRunDeps> => ({ read: async () => ({ adPosts: 1, busy: false, comments: five, failure: null, ok: true, pageToken: PAGE_TOKEN, postsAsked: 9, postsRead: 7, ...over }) });
+  const halfAnHour = new Date(NOW.getTime() + COMMENT_PAUSE_MS).toISOString();
+
+  // "Too many calls" under a worse failure is still too many calls.
+  const hidden = world(five, [], from({ busy: true, failure: { code: 10, reason: "no permission", subcode: null } }));
+  await runSatoslimCommentReplies(hidden.deps);
+  assert.deepEqual([sends(hidden).length, hidden.saved[0]?.nextSendAt], [0, halfAnHour], "Meta was out of breath somewhere: nothing goes on top, whatever else went wrong");
+  const shut = world([], [], { read: async () => ({ busy: true, failure: { code: 10, reason: "no permission", subcode: null }, ok: false }) });
+  await runSatoslimCommentReplies(shut.deps);
+  assert.equal(shut.saved[0]?.nextSendAt, halfAnHour, "and when nothing at all was read");
+  // A token that dies while Phoenix reads.
+  for (const code of [190, 102]) {
+    const dying = world([...five, comment("ينفع للحوامل")], [], from({ comments: [...five, comment("ينفع للحوامل")], failure: { code, reason: "expired", subcode: null } }));
+    const dyingRun = await runSatoslimCommentReplies(dying.deps);
+    assert.ok(dyingRun.ran && dyingRun.connection === "refused" && sends(dying).length === 0 && dyingRun.team === 1 && dying.saved[0]?.nextSendAt === null && dying.told.length === 1, `${code}: nobody is messaged on a dead token, the team's list is still written, and he is told at once`);
+  }
+  const dead = world(five, [refusal(102)]);
+  await runSatoslimCommentReplies(dead.deps);
+  assert.equal(sends(dead).length, 1, "a session that ended is the same dead token when it shows on a send");
+
+  // Meta names nobody.
+  const nameless = (count: number) => Array.from({ length: count }, () => comment("بكام", { personId: null }));
+  const three = world([...nameless(3), comment("اهلا", { own: true, personId: SATOSLIM_META_PAGE_ID })]);
+  const threeRun = await runSatoslimCommentReplies(three.deps);
+  assert.ok(threeRun.ran && threeRun.connection === "refused" && threeRun.sent === 0 && three.told.length === 1 && /does not say who/.test(three.told[0] ?? ""), "three people and not one name: nobody can be answered, and he is told on that run");
+  const two = await runSatoslimCommentReplies(world(nameless(2)).deps);
+  assert.ok(two.ran && two.connection === "trouble", "two can be chance");
+  const staysSo = world(nameless(1), [], {}, { connection: "refused" });
+  const stays = await runSatoslimCommentReplies(staysSo.deps);
+  assert.ok(stays.ran && stays.connection === "refused" && staysSo.told.length === 0, "a quieter hour does not end it");
+  const ended = await runSatoslimCommentReplies(world([...nameless(3), comment("بكام")], [], {}, { connection: "refused" }).deps);
+  assert.ok(ended.ran && ended.connection === "ok" && ended.sent === 1, "one name does");
+  const off = commentSettingsFromRow(null);
+  assert.match((await commentSwitchProblem(off, world(nameless(3)).deps)) ?? "", /does not say who/, "and the switch does not go on without names");
+  assert.match((await commentSwitchProblem(off, world([], [], from({ failure: { code: 190, reason: "expired", subcode: null } })).deps)) ?? "", /access token/, "nor on a token that is dying");
+
+  // The day's limit.
+  const crowd = world(five, [], { recent: async () => ({ count: COMMENT_SENDS_PER_DAY - 2, people: new Set(), withTeam: new Set() }) });
+  const crowdRun = await runSatoslimCommentReplies(crowd.deps);
+  assert.ok(crowdRun.ran && crowdRun.sent === 2 && crowdRun.waiting === 3 && crowd.saved[0]?.nextSendAt === halfAnHour, "the day is full with people waiting: Meta is left alone for half an hour");
+  const justFull = world(five.slice(0, 2), [], { recent: async () => ({ count: COMMENT_SENDS_PER_DAY - 2, people: new Set(), withTeam: new Set() }) });
+  await runSatoslimCommentReplies(justFull.deps);
+  assert.deepEqual([justFull.saved[0]?.connection, justFull.saved[0]?.nextSendAt], ["ok", null], "nobody waiting: nothing is wrong");
+
+  // Meta shows only the page's own words.
+  const ownOnly = world([comment("شكرا ليكم", { own: true }), comment("اهلا", { own: true })]);
+  await runSatoslimCommentReplies(ownOnly.deps);
+  assert.ok(ownOnly.saved[0]?.read?.comments === 0 && /no comment at all/.test(ownOnly.told[0] ?? ""), "the page's own comments never hide that nobody else's are shown");
+
+  // Off and on again in the middle of a run.
+  let looks = 0;
+  const flipped = world([comment("بكام", { at: minutesAgo(30) }), comment("بكام", { at: minutesAgo(20) }), comment("بكام", { at: minutesAgo(5) })], [], { settings: async () => commentSettingsFromRow({ comments_read: 5, connection: "ok", enabled: true, enabled_at: (looks += 1) > 1 ? minutesAgo(10) : minutesAgo(600) }) });
+  const flippedRun = await runSatoslimCommentReplies(flipped.deps);
+  assert.ok(flippedRun.ran && flippedRun.sent === 1 && flippedRun.waiting === 0 && flipped.log.filter((line) => line.startsWith("claim")).length === 1, "it starts from the new moment: whoever wrote before it is neither messaged nor claimed nor counted");
+  const unread = world(five, [], (() => {
+    let turn = 0;
+    return { settings: async () => ((turn += 1) > 2 ? Promise.reject(new Error("down")) : commentSettingsFromRow({ comments_read: 5, connection: "ok", enabled: true, enabled_at: minutesAgo(600) })) };
+  })());
+  const unreadRun = await runSatoslimCommentReplies(unread.deps);
+  assert.ok(unreadRun.ran && unreadRun.sent === 1 && unreadRun.waiting === 4 && unreadRun.connection === "trouble", "a switch that cannot be read stops the sending, and is not called all right");
+
+  // One person under two comments.
+  const pair = [comment("بكام", { at: minutesAgo(20), personId: "same" }), comment("السعر", { personId: "same" })];
+  const both = world(pair, [refusal(100)]);
+  const bothRun = await runSatoslimCommentReplies(both.deps);
+  assert.ok(bothRun.ran && bothRun.failed === 1 && bothRun.waiting === 0 && bothRun.skipped === 0 && !both.log.some((line) => line.includes(` ${pair[1]?.id}`)), "the other comment is not written off: Meta refused the first, so it is that person's only chance");
+  const look = await previewSatoslimComments(world(pair).deps);
+  assert.ok(look.ok && look.wouldReply === 1 && look.rows.some((row) => row.outcome === "later" && row.reason === COMMENT_SKIP_WORDS.first), "and the look says so");
+
+  // Around every run: the old words go first, the bell is last, and neither can stop the other.
+  const usual = world(five);
+  await runSatoslimCommentReplies(usual.deps);
+  assert.deepEqual(usual.bells, ["forget", `after ${usual.log.length} steps`]);
+  const switchedOff = world(five, [], {}, { enabled: false });
+  await runSatoslimCommentReplies(switchedOff.deps);
+  assert.deepEqual(switchedOff.bells, ["forget", "after 0 steps"], "with the replies off too");
+  const clumsy = world(five, [], { bell: async () => Promise.reject(new Error("bell")), forget: async () => Promise.reject(new Error("forget")) });
+  const clumsyRun = await runSatoslimCommentReplies(clumsy.deps);
+  assert.ok(clumsyRun.ran && clumsyRun.sent === 5, "either one failing costs nobody an answer");
+  const dies = world(five, [], { known: async () => Promise.reject(new Error("down")) });
+  await assert.rejects(runSatoslimCommentReplies(dies.deps), /down/);
+  assert.equal(dies.bells.length, 2, "a run that dies still rings for who is already waiting");
+  const alongside = world(five, [], { lease: async () => null });
+  await runSatoslimCommentReplies(alongside.deps);
+  assert.deepEqual(alongside.bells, ["forget"], "but the run beside another leaves the bell to it");
+  const laptop = world(five, [], { production: () => false }, { pendingAlert: "switched off" });
+  await runSatoslimCommentReplies(laptop.deps);
+  assert.deepEqual([laptop.bells, laptop.told, laptop.log], [[], [], []], "a computer that is not production touches nothing at all");
+
+  // A write is tried again after a moment, not in the same breath.
+  let tries = 0;
+  const shaky = world([comment("بكام")], [], { settle: async () => ((tries += 1) < 3 ? Promise.reject(new Error("reset")) : undefined) });
+  const shakyRun = await runSatoslimCommentReplies(shaky.deps);
+  assert.ok(shakyRun.ran && shakyRun.connection === "ok" && tries === 3 && shaky.waits.length === 2 && shaky.waits.every((ms) => ms > 0));
+
+  // Nothing private is copied, however it is typed.
+  for (const typed of ["0100–123–4567", "٠١٠*١٢٣٤*٥٦٧٨", "010 , 1234 , 5678", "+20 (100) 123-4567"]) assert.equal(keptCommentText(`بكام ${typed}`).replace(/[^\p{Nd}]/gu, ""), "", `${typed} is a phone number`);
+  assert.equal(keptCommentText("@mona.ali بكام mona@example.com"), "[name] بكام [email address]");
+  assert.equal(keptCommentText(`بكام ${"😀".slice(0, 1)}`), "بكام", "half an emoji would fail the whole row");
+  assert.equal([...keptCommentText("😀".repeat(400))].length, 300, "cut between characters, never inside one");
 }
 
 export async function runSatoslimCommentRepliesTests(): Promise<void> {
@@ -645,6 +870,10 @@ export async function runSatoslimCommentRepliesTests(): Promise<void> {
   testPlan();
   await testRun();
   await testAudit();
+  await testSecondLook();
+  await testBell();
+  testSeats();
+  testDoors();
   await testReadingPages();
   await testMeta();
   await testStore();

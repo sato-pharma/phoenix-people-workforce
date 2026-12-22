@@ -14,7 +14,7 @@
 import { graphApiVersion } from "@/lib/whatsapp-inbox/graph";
 
 import { SATOSLIM_META_AD_ACCOUNTS, SATOSLIM_META_INSTAGRAM_HANDLE, SATOSLIM_META_PAGE_ID } from "../meta/health-shape";
-import { refusalKind, SATOSLIM_COMMENTS_TOKEN_ENV, type CommentPlatform, type CommentSendResult, type SatoslimComment } from "./rules";
+import { DEAD_TOKEN, refusalKind, SATOSLIM_COMMENTS_TOKEN_ENV, type CommentPlatform, type CommentSendResult, type SatoslimComment } from "./rules";
 
 const GRAPH_TIMEOUT_MS = 12_000;
 const REASON_MAX = 300;
@@ -74,7 +74,9 @@ async function graph(path: string, token: string, fetcher: GraphFetch, body?: Re
     // A bare 429 is "too many calls" with nothing else said, never one comment's own refusal.
     const code = typeof failure?.code === "number" ? failure.code : response.status === 429 ? 4 : null;
     const subcode = typeof failure?.error_subcode === "number" ? failure.error_subcode : null;
-    return { code, ok: false, reason: scrub(words(failure?.message) ?? `Meta answered ${response.status}.`), subcode, unsure: response.status >= 500 || code === 1 || code === 2 };
+    // A 5xx that names its reason ("too many calls", a permission, a policy) is a refusal: nothing went.
+    const unsure = code === 1 || code === 2 || (response.status >= 500 && refusalKind(code, subcode) === "comment");
+    return { code, ok: false, reason: scrub(words(failure?.message) ?? `Meta answered ${response.status}.`), subcode, unsure };
   }
   // A 200 that cannot be read may still have been acted on.
   if (!answer) return { code: null, ok: false, reason: "Meta answered with something Phoenix could not read.", subcode: null, unsure: true };
@@ -100,9 +102,10 @@ export type CommentFailure = { code: number | null; subcode: number | null; reas
 /** Which failure of a reading is told: the one that matters most, not the first to come back. */
 const WEIGHT = { blocked: 3, busy: 1, comment: 0, connection: 2 } as const;
 
+/** `busy`: Meta said "too many calls" somewhere in this reading, whatever else went wrong: nothing more is asked or sent. */
 export type CommentReading =
-  | { ok: false; failure: CommentFailure }
-  | { ok: true; pageToken: string; comments: SatoslimComment[]; postsRead: number; postsAsked: number; /** Posts behind running ads, of those asked. */ adPosts: number; failure: CommentFailure | null };
+  | { ok: false; busy: boolean; failure: CommentFailure }
+  | { ok: true; busy: boolean; pageToken: string; comments: SatoslimComment[]; postsRead: number; postsAsked: number; /** Posts behind running ads, of those asked. */ adPosts: number; failure: CommentFailure | null };
 
 /** Meta writes "+0000" for UTC. */
 function isoOf(value: unknown): string | null {
@@ -154,13 +157,25 @@ function nextPage(value: unknown): string | null {
  */
 export async function readSatoslimComments(token: string, on: Record<CommentPlatform, boolean>, since: Date, fetcher: GraphFetch = fetch, clock: () => number = Date.now): Promise<CommentReading> {
   const stopAt = clock() + READING_MS;
-  const ask = (path: string, key: string): Promise<GraphAnswer> =>
-    clock() > stopAt ? Promise.resolve({ code: null, ok: false, reason: "Meta was too slow, so not every post was read.", subcode: null, unsure: false }) : graph(path, key, fetcher);
+  // 🔴 "Too many calls", a block or a dead token ends the reading there and then: every further call makes it worse.
+  let ended: GraphRefusal | null = null;
+  let busy = false;
+  const ask = async (path: string, key: string): Promise<GraphAnswer> => {
+    if (ended) return ended;
+    if (clock() > stopAt) return { code: null, ok: false, reason: "Meta was too slow, so not every post was read.", subcode: null, unsure: false };
+    const answer = await graph(path, key, fetcher);
+    if (!answer.ok) {
+      const kind = refusalKind(answer.code, answer.subcode);
+      busy = busy || kind === "busy";
+      if (kind === "busy" || kind === "blocked" || DEAD_TOKEN.has(answer.code)) ended = ended ?? answer;
+    }
+    return answer;
+  };
 
   const page = await ask(`${SATOSLIM_META_PAGE_ID}?fields=${encodeURIComponent("access_token,instagram_business_account{id}")}`, token);
-  if (!page.ok) return { failure: { code: page.code, reason: page.reason, subcode: page.subcode }, ok: false };
+  if (!page.ok) return { busy, failure: { code: page.code, reason: page.reason, subcode: page.subcode }, ok: false };
   const pageToken = words(page.value.access_token);
-  if (!pageToken) return { failure: { code: 200, reason: "Meta did not give the Satoslim page's own token: this token may not manage the page.", subcode: null }, ok: false };
+  if (!pageToken) return { busy, failure: { code: 200, reason: "Meta did not give the Satoslim page's own token: this token may not manage the page.", subcode: null }, ok: false };
   const instagramId = words(record(page.value.instagram_business_account)?.id);
 
   const failures: CommentFailure[] = [];
@@ -216,12 +231,26 @@ export async function readSatoslimComments(token: string, on: Record<CommentPlat
     for (const comment of found) if (comment) comments.set(`${comment.platform}:${comment.id}`, comment);
   };
   const facebookFields = encodeURIComponent("id,message,created_time,from{id},can_reply_privately,permalink_url");
-  const instagramFields = "id,text,timestamp,username,from{id,username},replies.limit(50){id,text,timestamp,username,from{id,username}}";
+  const replyFields = "id,text,timestamp,username,from{id,username}";
+  const instagramFields = `${replyFields},replies.limit(50){${replyFields}}`;
   const sinceMs = since.getTime();
   /** Newest first, and even the newest is too old: nothing on the next pages matters. Oldest first proves nothing. */
   const allOld = (rows: ReadonlyArray<Record<string, unknown>>, field: string) => {
     const times = rows.map((row) => Date.parse(words(row[field]) ?? ""));
     return times.length > 1 && times.every((time) => time < sinceMs) && Number(times[0]) > Number(times.at(-1));
+  };
+
+  /** The replies under one Instagram comment past the first fifty, which come with it. */
+  const readReplies = async (row: Record<string, unknown>, link: string | null): Promise<GraphRefusal | null> => {
+    let after = nextPage(row.replies);
+    const id = words(row.id);
+    for (let turn = 1; after && id && turn < PAGES_MAX; turn += 1) {
+      const answer = await ask(`${id}/replies?limit=50&fields=${encodeURIComponent(replyFields)}&after=${encodeURIComponent(after)}`, pageToken);
+      if (!answer.ok) return answer;
+      keep(list(answer.value).flatMap((reply) => instagramCommentsFrom(reply, link)));
+      after = nextPage(answer.value);
+    }
+    return after ? { code: null, ok: false, reason: "One comment has more replies than Phoenix reads in one run.", subcode: null, unsure: false } : null;
   };
 
   /** One post, page after page. The first refusal is the post's; a later one leaves it half read, which is told too. */
@@ -249,6 +278,10 @@ export async function readSatoslimComments(token: string, on: Record<CommentPlat
       else {
         link = link ?? words(answer.value.permalink);
         keep(rows.flatMap((row) => instagramCommentsFrom(row, link)));
+        for (const row of rows) {
+          const missed = await readReplies(row, link);
+          if (missed) return missed;
+        }
       }
       after = nextPage(edge);
       if (!after || allOld(rows, platform === "facebook" ? "created_time" : "timestamp")) return null;
@@ -268,8 +301,8 @@ export async function readSatoslimComments(token: string, on: Record<CommentPlat
 
   const failure = failures.reduce<CommentFailure | null>((worst, next) => (worst && WEIGHT[refusalKind(worst.code, worst.subcode)] >= WEIGHT[refusalKind(next.code, next.subcode)] ? worst : next), null);
   // Nothing at all could be read: that is a failure, never "no comments".
-  if (postsRead === 0 && comments.size === 0 && failure) return { failure, ok: false };
-  return { adPosts: targets.filter((target) => adPostIds.has(target.id)).length, comments: [...comments.values()], failure, ok: true, pageToken, postsAsked: targets.length, postsRead };
+  if (postsRead === 0 && comments.size === 0 && failure) return { busy, failure, ok: false };
+  return { busy, adPosts: targets.filter((target) => adPostIds.has(target.id)).length, comments: [...comments.values()], failure, ok: true, pageToken, postsAsked: targets.length, postsRead };
 }
 
 /** The one private reply to one comment. Meta answers with a message id; anything else is a refusal. */

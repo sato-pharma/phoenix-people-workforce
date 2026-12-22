@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { Boxes, Download, MessageCircle, PackageCheck, ReceiptText, RotateCcw, ShoppingBag, TriangleAlert } from "lucide-react";
+import { Boxes, Download, MessageCircle, MessageSquareReply, PackageCheck, ReceiptText, RotateCcw, ShoppingBag, TriangleAlert } from "lucide-react";
 
 import { AdminCallout, AdminPageHero, AdminStatCard, AdminTableShell } from "@/components/admin/admin-design-system";
 import { SatoslimReturnsUpload } from "./returns-upload";
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxFieldClassName, phxLabelClassName } from "@/components/ui/form-tokens";
 import type { PhoenixRole } from "@/lib/auth/permissions";
-import { canManageSatoslimWhatsApp, canSeeSatoslimMetaHealth, canViewSatoslimChats } from "@/lib/satoslim-orders/access";
+import { canAnswerSatoslimComments, canManageSatoslimWhatsApp, canSeeSatoslimMetaHealth, canViewSatoslimChats } from "@/lib/satoslim-orders/access";
 import { readSatoslimMetaHealthView } from "@/lib/satoslim-orders/meta/health";
 import { statusLabel } from "@/lib/satoslim-orders/normalize";
 import { readSatoslimSummary } from "@/lib/satoslim-orders/summary";
@@ -280,6 +280,13 @@ export async function SatoslimDashboard({
             <Link href={`${basePath}/chats`} className={phxButtonGhostClassName}>
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
               WhatsApp chats
+            </Link>
+          ) : null}
+          {/* The Super Admin has the whole comments page in the head of this one. */}
+          {canAnswerSatoslimComments(role, hrId) && !canManageSatoslimWhatsApp(role) ? (
+            <Link href={`${basePath}/comments`} className={phxButtonGhostClassName}>
+              <MessageSquareReply className="h-4 w-4" aria-hidden="true" />
+              Comments to answer
             </Link>
           ) : null}
           <a href={`/api/admin/satoslim/orders/export?from=${from}&to=${to}`} download className={phxButtonGhostClassName}>

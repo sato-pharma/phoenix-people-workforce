@@ -58527,6 +58527,9 @@ CREATE TABLE public.clinical_trial_watches (
     updated_by_hr_id text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    leave_out_terms text[] DEFAULT '{}'::text[] NOT NULL,
+    confirmed_at timestamp with time zone,
+    confirmed_by_hr_id text,
     CONSTRAINT clinical_trial_watches_name_check CHECK (((length(btrim(product_name)) >= 2) AND (length(btrim(product_name)) <= 80))),
     CONSTRAINT clinical_trial_watches_terms_check CHECK (((cardinality(ingredient_terms) + cardinality(disease_terms)) > 0))
 );
@@ -58538,6 +58541,18 @@ ALTER TABLE public.clinical_trial_watches OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.clinical_trial_watches IS 'Clinical Trials (src/lib/clinical-trials/): per product, the ingredient and disease words looked up weekly on ClinicalTrials.gov.';
+
+--
+-- Name: COLUMN clinical_trial_watches.leave_out_terms; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.clinical_trial_watches.leave_out_terms IS 'A trial whose title, diseases or drugs carry one of these words is left out of this product.';
+
+--
+-- Name: COLUMN clinical_trial_watches.confirmed_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.clinical_trial_watches.confirmed_at IS 'When Marketing last said this product''s names are right. Null: nobody has yet.';
 
 --
 -- Name: clinical_trials; Type: TABLE; Schema: public; Owner: postgres
@@ -58565,6 +58580,10 @@ CREATE TABLE public.clinical_trials (
     stop_reason text,
     first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
     last_read_at timestamp with time zone DEFAULT now() NOT NULL,
+    lead_researcher text,
+    lead_affiliation text,
+    egypt_sites text[] DEFAULT '{}'::text[] NOT NULL,
+    results_posted date,
     CONSTRAINT clinical_trials_nct_id_check CHECK ((nct_id ~ '^NCT[0-9]{8}$'::text))
 );
 
@@ -58575,6 +58594,12 @@ ALTER TABLE public.clinical_trials OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.clinical_trials IS 'One trial read from the public ClinicalTrials.gov registry, with the status it held before the last change Phoenix saw.';
+
+--
+-- Name: COLUMN clinical_trials.egypt_sites; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.clinical_trials.egypt_sites IS 'The trial''s hospitals in Egypt as the registry prints them: facility, then city.';
 
 --
 -- Name: coaching_archived_evaluations; Type: TABLE; Schema: public; Owner: postgres
@@ -75906,6 +75931,10 @@ CREATE TABLE public.satoslim_comment_replies (
     sent_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     tries smallint DEFAULT 0 NOT NULL,
+    acted_at timestamp with time zone DEFAULT now() NOT NULL,
+    answered_at timestamp with time zone,
+    answered_by_hr_id text,
+    told_at timestamp with time zone,
     CONSTRAINT satoslim_comment_replies_platform_check CHECK ((platform = ANY (ARRAY['facebook'::text, 'instagram'::text]))),
     CONSTRAINT satoslim_comment_replies_status_check CHECK ((status = ANY (ARRAY['claimed'::text, 'sent'::text, 'unsure'::text, 'failed'::text, 'waiting'::text, 'skipped'::text, 'team'::text])))
 );
@@ -75935,6 +75964,30 @@ COMMENT ON COLUMN public.satoslim_comment_replies.status IS 'claimed = being sen
 --
 
 COMMENT ON COLUMN public.satoslim_comment_replies.tries IS 'How many times this comment was offered to Meta. After three refusals of the connection it is failed, never tried all day.';
+
+--
+-- Name: COLUMN satoslim_comment_replies.acted_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_replies.acted_at IS 'When Phoenix last took this comment up: the insert, or the latest try after a refusal. The day''s limit and the seven days are counted from it.';
+
+--
+-- Name: COLUMN satoslim_comment_replies.answered_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_replies.answered_at IS 'When a person of the team pressed "Answered" on /employee-portals/satoslim/comments or /admin/satoslim/comments. Null = still waiting.';
+
+--
+-- Name: COLUMN satoslim_comment_replies.answered_by_hr_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_replies.answered_by_hr_id IS 'Who pressed "Answered".';
+
+--
+-- Name: COLUMN satoslim_comment_replies.told_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_replies.told_at IS 'When the Phoenix bell told the team that this comment waits. Null = not told yet.';
 
 --
 -- Name: satoslim_comment_settings; Type: TABLE; Schema: public; Owner: postgres
@@ -93854,6 +93907,12 @@ CREATE INDEX sato_email_sends_created_at_idx ON public.sato_email_sends USING bt
 CREATE INDEX satoslim_ad_spend_days_day_idx ON public.satoslim_ad_spend_days USING btree (day);
 
 --
+-- Name: satoslim_comment_replies_acted_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX satoslim_comment_replies_acted_at_idx ON public.satoslim_comment_replies USING btree (acted_at DESC);
+
+--
 -- Name: satoslim_comment_replies_commented_at_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -93864,6 +93923,12 @@ CREATE INDEX satoslim_comment_replies_commented_at_idx ON public.satoslim_commen
 --
 
 CREATE INDEX satoslim_comment_replies_status_created_idx ON public.satoslim_comment_replies USING btree (status, created_at DESC);
+
+--
+-- Name: satoslim_comment_replies_team_open_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX satoslim_comment_replies_team_open_idx ON public.satoslim_comment_replies USING btree (acted_at DESC) WHERE ((status = 'team'::text) AND (answered_at IS NULL));
 
 --
 -- Name: satoslim_online_orders_details_pending_idx; Type: INDEX; Schema: public; Owner: postgres

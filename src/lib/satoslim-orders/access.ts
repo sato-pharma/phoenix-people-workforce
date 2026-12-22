@@ -43,6 +43,19 @@ export function canSeeSatoslimMetaHealth(role: PhoenixRole | null | undefined): 
 }
 
 /**
+ * WHO ANSWERS THE COMMENTS PHOENIX LEAVES FOR A PERSON (owner, 23 Dec 2026: "hossam reda") — Hossam Reda, the Marketing
+ * Manager, by HR ID, and the Super Admin. He reads the team's list and presses "Answered"; the switch, the message and
+ * the price questions stay with canManageSatoslimWhatsApp. The bell goes to these people and nobody else.
+ */
+export const SATOSLIM_COMMENT_TEAM_HR_IDS: readonly string[] = ["A-9"];
+
+export function canAnswerSatoslimComments(role: PhoenixRole | null | undefined, hrId?: string | null): boolean {
+  if (role === "Super Admin") return true;
+  const key = canonicalHrIdKey(hrId);
+  return Boolean(key && SATOSLIM_COMMENT_TEAM_HR_IDS.some((id) => canonicalHrIdKey(id) === key));
+}
+
+/**
  * THE WHATSAPP CHATS PAGE (owner, 8 Dec 2026: "a page for Ahmed Amin in Phoenix with all the WhatsApp conversations so
  * he can review") — the Super Admin and Ahmed Amin, the Admin Assistant, by HR ID; never the Employee role, which every
  * employee holds, and not the dashboard's other seats (the CEO, the Finance Manager, the Marketing Manager).

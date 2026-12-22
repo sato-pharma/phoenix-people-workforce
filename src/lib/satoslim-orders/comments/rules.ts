@@ -64,6 +64,8 @@ export const COMMENT_SENDS_PER_DAY = 200;
 export const COMMENT_TRIES = 3;
 /** After a refusal, or "too many calls", nothing is sent for this long. */
 export const COMMENT_PAUSE_MS = 30 * 60 * 1000;
+/** What ends the reading and the sending at once: the token is dead, so every further call is refused too. */
+export const DEAD_TOKEN: ReadonlySet<number | null> = new Set([102, 190]);
 /** Meta's id of a person serves only the one-message-in-seven-days rule, so it is emptied after this long. */
 export const COMMENT_PERSON_KEPT_MS = 8 * 24 * 60 * 60 * 1000;
 /** Instagram's limit on a message is 1,000 BYTES, and an Arabic letter is two. */
@@ -148,7 +150,7 @@ export function commentReplyViolations(body: string): string[] {
 export const COMMENT_TEAM_WORDS: Record<CommentTeamReason, string> = {
   complaint: "a complaint or an order already placed",
   health: "a health question",
-  unclear: "asks the price beside something Phoenix does not understand",
+  unclear: "a question Phoenix does not understand",
   wholesale: "a shop asking for a quantity",
 };
 
@@ -159,32 +161,38 @@ export function commentTeamWords(reason: string | null): string {
 /** A message still "being sent" after this long was stopped in the middle, by a deploy for one. */
 const COMMENT_STUCK_MS = 15 * 60 * 1000;
 
-/** What became of one comment, as the page says it. Never "sent" for a message Meta did not confirm. */
-export function commentOutcomeWords(row: { status: string; reason: string | null; commentedAt: string; createdAt: string }, now: Date): string {
+/** What became of one comment, as the page says it. Never "sent" for a message Meta did not confirm. `answering` = the replies are on. */
+export function commentOutcomeWords(row: { status: string; reason: string | null; commentedAt: string; /** When Phoenix last took it up. */ actedAt: string }, now: Date, answering: boolean): string {
   const because = row.reason ? ` ${row.reason}` : "";
   if (row.status === "sent") return "Answered in private";
   if (row.status === "team") return `For the team: ${commentTeamWords(row.reason)}`;
   if (row.status === "claimed") {
-    return now.getTime() - Date.parse(row.createdAt) > COMMENT_STUCK_MS ? "Stopped in the middle, so it may or may not have gone, and it is not sent again. Open the comment to check." : "Being answered now";
+    return now.getTime() - Date.parse(row.actedAt) > COMMENT_STUCK_MS ? "Stopped in the middle, so it may or may not have gone, and it is not sent again. Open the comment to check." : "Being answered now";
   }
   if (row.status === "unsure") return `Meta did not confirm the message, so it may or may not have gone, and it is not sent again.${because}`;
   if (row.status === "waiting") {
-    return now.getTime() - Date.parse(row.commentedAt) > COMMENT_READ_MS ? `Not answered: Meta refused the message, and it is too late now.${because}` : `Meta refused the message; Phoenix tries again.${because}`;
+    if (now.getTime() - Date.parse(row.commentedAt) > COMMENT_READ_MS) return `Not answered: Meta refused the message, and it is too late now.${because}`;
+    return answering ? `Meta refused the message; Phoenix tries again.${because}` : `Not answered: Meta refused the message, and the replies are off now.${because}`;
   }
   if (row.status === "failed") return `Not answered.${because}`;
   return row.reason ?? "Not answered.";
 }
 
+/** Eight digits or more, whatever is typed between them: "0100–123–4567", "٠١٠*١٢٣٤*٥٦٧٨", "010 , 1234 , 5678". */
+const TYPED_NUMBER = /\p{Nd}(?:[^\p{L}\p{Nd}]{0,4}\p{Nd}){7,}/gu;
+
 /**
- * The words kept on the team's list: no phone number a person typed in public is copied into Phoenix. Cut by whole
- * characters: half an emoji is refused by the database, and one such comment would fail every run.
+ * The words kept on the team's list: no phone number, email address or other person's @name typed in public is copied
+ * into Phoenix. Cut by whole characters: half an emoji is refused by the database, and one such comment would fail
+ * every run.
  */
 export function keptCommentText(text: string): string {
   const clean = text
     .replace(/\p{Cs}/gu, "")
     .replace(/\p{Cc}/gu, " ")
-    .replace(/[\d٠-٩۰-۹][\d٠-٩۰-۹\s().+_/-]{6,}[\d٠-٩۰-۹]/g, "[phone number]")
+    .replace(TYPED_NUMBER, "[phone number]")
     .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[email address]")
+    .replace(/@[\p{L}\p{N}_.]+/gu, "[name]")
     .replace(/\s+/g, " ")
     .trim();
   return [...clean].slice(0, COMMENT_TEXT_KEPT).join("");
@@ -207,12 +215,14 @@ export type SatoslimComment = {
   link: string | null;
 };
 
-export type CommentPlan = { comment: SatoslimComment; status: "reply" | "team" | "skipped"; reason: string | null };
+/** `later`: the same person's other comment is being answered first, so this one is written down only once that one went. */
+export type CommentPlan = { comment: SatoslimComment; status: "reply" | "team" | "skipped" | "later"; reason: string | null };
 
 export const COMMENT_SKIP_WORDS = {
   answered: "Meta says this comment cannot get another private message, most likely because the page's own automatic message already went.",
   person: "This person already got a private reply in the last seven days.",
   late: "Not answered in its first 24 hours, so it is left: a late price reads as spam.",
+  first: "This person asked under another comment too, and that one is answered first.",
   team: "This person also wrote something the team must answer, so no automatic message goes.",
   unnamed: "Meta did not say who wrote it, so Phoenix could not make sure this person is messaged only once.",
 } as const;
@@ -235,6 +245,7 @@ export function planComments(input: {
   const now = input.now.getTime();
   const seen = new Set(input.known);
   const people = new Set(input.people);
+  const answeredNow = new Set<string>();
   const verdicts = new Map(input.comments.filter((comment) => !comment.own).map((comment) => [commentKey(comment), readComment(comment.text)]));
   // 🔴 "انا عندي السكر" and then "بكام" is one person with a health question, whichever came first and however new.
   const withTeam = new Set(input.withTeam);
@@ -266,9 +277,11 @@ export function planComments(input: {
     // 🔴 Without a name "one message a week" cannot be kept, and the page's own words cannot be told apart.
     else if (!person) skip(COMMENT_SKIP_WORDS.unnamed);
     else if (people.has(person)) skip(COMMENT_SKIP_WORDS.person);
+    // Meta may still refuse the first one, and then this one is their only chance: nothing is written yet.
+    else if (answeredNow.has(person)) plans.push({ comment, reason: COMMENT_SKIP_WORDS.first, status: "later" });
     else if (now - at > COMMENT_MAX_AGE_MS) skip(COMMENT_SKIP_WORDS.late);
     else {
-      people.add(person);
+      answeredNow.add(person);
       plans.push({ comment, reason: null, status: "reply" });
     }
   }
@@ -281,6 +294,18 @@ export function commentKey(comment: { platform: string; id: string }): string {
 
 export function personKey(comment: { platform: string; personId: string | null }): string | null {
   return comment.personId ? `${comment.platform}:${comment.personId}` : null;
+}
+
+/** This many comments with not one name among them is a missing permission, never chance. */
+const NOBODY_NAMED = 3;
+
+/**
+ * Meta names nobody at all, so nobody can be answered. `refused` = the page already says so: then even one nameless
+ * comment is the same fault, and only a named one ends it.
+ */
+export function nobodyNamed(comments: readonly SatoslimComment[], refused: boolean): boolean {
+  const people = comments.filter((comment) => !comment.own);
+  return people.length >= (refused ? 1 : NOBODY_NAMED) && people.every((comment) => !comment.personId);
 }
 
 /** The platforms where Meta named nobody at all: a missing permission, so nobody there can be answered. */
@@ -298,7 +323,7 @@ export type CommentPreviewRow = {
   text: string;
   at: string;
   link: string | null;
-  outcome: "reply" | "team" | "skipped" | "none" | "done" | "early";
+  outcome: "reply" | "team" | "skipped" | "later" | "none" | "done" | "early";
   reason: string | null;
 };
 export type CommentPreview =
@@ -399,7 +424,8 @@ export function commentSettingsFromRow(row: CommentSettingsRow | null | undefine
     lastRunAt: row?.last_run_at ?? null,
     nextSendAt: row?.next_send_at ?? null,
     onAt: { facebook: row?.facebook_on_at ?? null, instagram: row?.instagram_on_at ?? null },
-    pendingAlert: row?.pending_alert?.trim() || null,
+    // As it was saved, to the last space: it is cleared by comparing the two.
+    pendingAlert: row?.pending_alert?.trim() ? row.pending_alert : null,
     postsRead: typeof row?.posts_read === "number" ? row.posts_read : null,
     replyBody: body ?? SATOSLIM_DEFAULT_COMMENT_REPLY,
   };
@@ -461,8 +487,8 @@ export function commentStanding(settings: CommentSettings, connected: boolean, n
   const last = Date.parse(settings.lastRunAt ?? "");
   const waitingSince = Math.max(Number.isFinite(last) ? last : 0, Date.parse(settings.enabledAt ?? "") || 0);
   if (now.getTime() - waitingSince > COMMENT_STALE_MS) return not("Nobody is answered: the five-minute run has not come for more than 45 minutes.");
-  if (settings.connection === "refused") return not(`Nobody is answered: Meta refuses Phoenix, which tries again every half hour at most.${detail}`);
-  if (Date.parse(settings.nextSendAt ?? "") > now.getTime()) return not(`Nobody is answered for half an hour at most: Phoenix waits after a refusal, then tries again.${detail}`);
+  if (settings.connection === "refused") return not(`Nobody is answered. Phoenix keeps trying, every half hour at most.${detail}`);
+  if (Date.parse(settings.nextSendAt ?? "") > now.getTime()) return not(`Nobody is answered for half an hour at most: Phoenix waits, then tries again.${detail}`);
   if (settings.connection === "trouble") return { words: `Not every comment was read or answered on the last run; Phoenix keeps trying.${detail}`, working: true };
   if (settings.connection === "ok" && settings.commentsRead === 0) return { words: "Connected, but no comment at all was found in the last day. If people are commenting, Meta is hiding them from Phoenix: a permission is missing.", working: true };
   if (settings.connection === "ok") return { words: "Connected: nothing was wrong on the last run.", working: true };

@@ -1,8 +1,10 @@
+import { namesByHrId } from "@/lib/employees/names-by-hr-id";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import {
   COMMENT_CAMPAIGN,
+  COMMENT_PERSON_KEPT_MS,
   COMMENT_SKIP_WORDS,
   commentKey,
   commentSettingsFromRow,
@@ -109,10 +111,13 @@ export type RecentReplies = {
   count: number;
 };
 
-/** Who was answered or passed to the team since `peopleSince`, and how many tries went to Meta since `countSince`. */
+/**
+ * Who was answered or passed to the team since `peopleSince`, and how many tries went to Meta since `countSince`. Both
+ * count from `acted_at`: a comment refused yesterday and sent today is today's message, not yesterday's.
+ */
 export async function recentReplies(peopleSince: string, countSince: string): Promise<RecentReplies> {
-  const rows = await fetchAllRows<{ platform: string; person_id: string | null; created_at: string; status: CommentRowStatus; reason: string | null; tries: number | null }>(
-    () => getSupabaseAdmin().from(REPLIES).select("id, platform, person_id, created_at, status, reason, tries").gte("created_at", peopleSince),
+  const rows = await fetchAllRows<{ platform: string; person_id: string | null; acted_at: string; status: CommentRowStatus; reason: string | null; tries: number | null }>(
+    () => getSupabaseAdmin().from(REPLIES).select("id, platform, person_id, acted_at, status, reason, tries").gte("acted_at", peopleSince),
     "id",
   );
   const recent: RecentReplies = { count: 0, people: new Set(), withTeam: new Set() };
@@ -122,7 +127,7 @@ export async function recentReplies(peopleSince: string, countSince: string): Pr
     const reached = row.status === "claimed" || row.status === "sent" || row.status === "unsure" || (row.status === "skipped" && row.reason === COMMENT_SKIP_WORDS.answered);
     if (key && reached) recent.people.add(key);
     if (key && row.status === "team") recent.withTeam.add(key);
-    if (Date.parse(row.created_at) >= Date.parse(countSince)) recent.count += row.tries ?? 0;
+    if (Date.parse(row.acted_at) >= Date.parse(countSince)) recent.count += row.tries ?? 0;
   }
   return recent;
 }
@@ -136,12 +141,12 @@ export type CommentClaim = { id: string; tries: number };
  * THE CLAIM. Unique on the comment: null means another run holds it or it is settled, and the caller sends nothing. A
  * comment that waits after a refusal is taken up again, only from "waiting" and only from the count that was read.
  */
-export async function claimComment(comment: SatoslimComment, status: "claimed" | "skipped" | "team", reason: string | null): Promise<CommentClaim | null> {
+export async function claimComment(comment: SatoslimComment, status: "claimed" | "skipped" | "team", reason: string | null, at: string): Promise<CommentClaim | null> {
   const supabase = getSupabaseAdmin();
   const sending = status === "claimed" ? 1 : 0;
   const { data, error } = await supabase
     .from(REPLIES)
-    .insert({ comment_id: comment.id, comment_text: keptCommentText(comment.text), commented_at: comment.at, link: comment.link, person_id: comment.personId, platform: comment.platform, reason, status, tries: sending })
+    .insert({ acted_at: at, comment_id: comment.id, comment_text: keptCommentText(comment.text), commented_at: comment.at, link: comment.link, person_id: comment.personId, platform: comment.platform, reason, status, tries: sending })
     .select("id")
     .single();
   if (!error) return { id: String((data as { id: string }).id), tries: sending };
@@ -152,7 +157,7 @@ export async function claimComment(comment: SatoslimComment, status: "claimed" |
   const waiting = (rows as Array<{ id: string; tries: number }> | null)?.[0];
   if (!waiting) return null;
   const tries = waiting.tries + sending;
-  const { data: taken, error: takeError } = await supabase.from(REPLIES).update({ reason, status, tries }).eq("id", waiting.id).eq("status", "waiting").eq("tries", waiting.tries).select("id");
+  const { data: taken, error: takeError } = await supabase.from(REPLIES).update({ acted_at: at, reason, status, tries }).eq("id", waiting.id).eq("status", "waiting").eq("tries", waiting.tries).select("id");
   if (takeError) throw new Error(`The waiting comment could not be claimed: ${takeError.message}`);
   return (taken ?? []).length === 1 ? { id: waiting.id, tries } : null;
 }
@@ -166,44 +171,109 @@ export async function settleComment(id: string, status: "sent" | "unsure" | "fai
   if (error) throw new Error(`The private reply could not be recorded: ${error.message}`);
 }
 
-/** Meta's id of a person is kept only as long as the one-message-in-seven-days rule needs it. */
-export async function forgetPeople(before: string): Promise<void> {
-  const { error } = await getSupabaseAdmin().from(REPLIES).update({ person_id: null }).lt("created_at", before).not("person_id", "is", null);
-  if (error) throw new Error(`The old person ids could not be emptied: ${error.message}`);
+const DAY_MS = 24 * 60 * 60 * 1000;
+const daysAgo = (now: Date, days: number): string => new Date(now.getTime() - days * DAY_MS).toISOString();
+
+/**
+ * Nothing a stranger wrote is kept longer than it is used: Meta's id of the person for the one-message-in-seven-days
+ * rule, the words and the link for the lists on the pages. The row stays, so no comment is ever answered twice.
+ */
+export async function forgetOldComments(now: Date): Promise<void> {
+  const supabase = getSupabaseAdmin();
+  const answers = await Promise.all([
+    supabase.from(REPLIES).update({ person_id: null }).lt("acted_at", new Date(now.getTime() - COMMENT_PERSON_KEPT_MS).toISOString()).not("person_id", "is", null),
+    supabase.from(REPLIES).update({ comment_text: "", link: null }).lt("acted_at", daysAgo(now, COMMENT_LISTED_DAYS)).neq("status", "team").neq("comment_text", ""),
+    supabase.from(REPLIES).update({ comment_text: "", link: null }).lt("acted_at", daysAgo(now, COMMENT_TEAM_DAYS)).eq("status", "team").neq("comment_text", ""),
+  ]);
+  for (const answer of answers) if (answer.error) throw new Error(`The old comments could not be emptied: ${answer.error.message}`);
 }
 
-export type CommentListing = { id: string; platform: CommentPlatform; text: string; status: CommentRowStatus; reason: string | null; link: string | null; commentedAt: string; createdAt: string };
-export type CommentOverview = { /** For a person, last 30 days, on its own so a busy day of answers never pushes one off. */ team: CommentListing[]; rows: CommentListing[]; sent30: number; team30: number; orders30: number };
+// ── What the two pages show ──
 
-type ListedRow = { id: string; platform: CommentPlatform; comment_text: string; status: CommentRowStatus; reason: string | null; link: string | null; commented_at: string; created_at: string };
+/** `actedAt` is when Phoenix last took it up. */
+export type CommentListing = { id: string; platform: CommentPlatform; text: string; status: CommentRowStatus; reason: string | null; link: string | null; commentedAt: string; actedAt: string };
+export type AnsweredComment = CommentListing & { answeredAt: string; /** Null when the name could not be read. */ answeredBy: string | null };
+export type CommentOverview = { rows: CommentListing[]; sent30: number; orders30: number };
+export type CommentTeamList = { /** Nobody answered these yet, newest first. */ waiting: CommentListing[]; /** All of them, also past the rows shown. */ waitingTotal: number; answered: AnsweredComment[] };
 
+type ListedRow = { id: string; platform: CommentPlatform; comment_text: string; status: CommentRowStatus; reason: string | null; link: string | null; commented_at: string; acted_at: string; answered_at?: string | null; answered_by_hr_id?: string | null };
+
+const LISTED = "id, platform, comment_text, status, reason, link, commented_at, acted_at";
 export const COMMENT_TEAM_ROWS = 200;
+export const COMMENT_ANSWERED_ROWS = 50;
 export const COMMENT_LATEST_ROWS = 100;
+export const COMMENT_LISTED_DAYS = 30;
+/** A comment nobody answered stays on the team's list this long. */
+export const COMMENT_TEAM_DAYS = 90;
 
-/** The page's two lists and its three counts, last 30 days. Throws: the page says it could not be read, never zero. */
+function listing(row: ListedRow): CommentListing {
+  return { actedAt: row.acted_at, commentedAt: row.commented_at, id: row.id, link: row.link, platform: row.platform, reason: row.reason, status: row.status, text: row.comment_text };
+}
+
+/** The price questions and the two counts, last 30 days. Throws: the page says it could not be read, never zero. */
 export async function loadCommentOverview(now = new Date()): Promise<CommentOverview> {
-  const since = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const since = daysAgo(now, COMMENT_LISTED_DAYS);
   const supabase = getSupabaseAdmin();
-  const counted = (status: CommentRowStatus) => supabase.from(REPLIES).select("id", { count: "exact", head: true }).eq("status", status).gte("created_at", since);
-  const listed = () => supabase.from(REPLIES).select("id, platform, comment_text, status, reason, link, commented_at, created_at").gte("created_at", since).order("commented_at", { ascending: false });
-  const [team, rows, sent, teamCount, orders] = await Promise.all([
-    listed().eq("status", "team").limit(COMMENT_TEAM_ROWS),
-    listed().neq("status", "team").limit(COMMENT_LATEST_ROWS),
-    counted("sent"),
-    counted("team"),
+  const [rows, sent, orders] = await Promise.all([
+    supabase.from(REPLIES).select(LISTED).gte("acted_at", since).neq("status", "team").order("commented_at", { ascending: false }).limit(COMMENT_LATEST_ROWS),
+    supabase.from(REPLIES).select("id", { count: "exact", head: true }).eq("status", "sent").gte("acted_at", since),
     supabase.from("satoslim_online_orders").select("easy_orders_id", { count: "exact", head: true }).eq("utm_campaign", COMMENT_CAMPAIGN).neq("status", "canceled").gte("ordered_at", since),
   ]);
-  for (const answer of [team, rows, sent, teamCount, orders]) if (answer.error) throw new Error(`The comments could not be read: ${answer.error.message}`);
-  const listing = (data: unknown): CommentListing[] =>
-    ((data ?? []) as ListedRow[]).map((row) => ({
-      commentedAt: row.commented_at,
-      createdAt: row.created_at,
-      id: row.id,
-      link: row.link,
-      platform: row.platform,
-      reason: row.reason,
-      status: row.status,
-      text: row.comment_text,
-    }));
-  return { orders30: orders.count ?? 0, rows: listing(rows.data), sent30: sent.count ?? 0, team: listing(team.data), team30: teamCount.count ?? 0 };
+  for (const answer of [rows, sent, orders]) if (answer.error) throw new Error(`The comments could not be read: ${answer.error.message}`);
+  return { orders30: orders.count ?? 0, rows: ((rows.data ?? []) as ListedRow[]).map(listing), sent30: sent.count ?? 0 };
+}
+
+/** The team's list, for both pages: who still waits, and what was answered and by whom. Throws, like the rest. */
+export async function loadCommentTeam(now = new Date()): Promise<CommentTeamList> {
+  const team = (columns: string, options?: { count: "exact" }) => getSupabaseAdmin().from(REPLIES).select(columns, options).eq("status", "team");
+  const [waiting, answered] = await Promise.all([
+    team(LISTED, { count: "exact" }).is("answered_at", null).gte("acted_at", daysAgo(now, COMMENT_TEAM_DAYS)).order("commented_at", { ascending: false }).limit(COMMENT_TEAM_ROWS),
+    team(`${LISTED}, answered_at, answered_by_hr_id`).gte("answered_at", daysAgo(now, COMMENT_LISTED_DAYS)).order("answered_at", { ascending: false }).limit(COMMENT_ANSWERED_ROWS),
+  ]);
+  for (const answer of [waiting, answered]) if (answer.error) throw new Error(`The team's comments could not be read: ${answer.error.message}`);
+  const waitingRows = ((waiting.data ?? []) as unknown as ListedRow[]).map(listing);
+  const answeredRows = (answered.data ?? []) as unknown as ListedRow[];
+  // A name that could not be read is left out; the list itself is never lost over it.
+  const names = await namesByHrId(answeredRows.map((row) => row.answered_by_hr_id)).catch(() => null);
+  return {
+    answered: answeredRows.map((row) => ({ ...listing(row), answeredAt: row.answered_at ?? row.acted_at, answeredBy: names?.get(row.answered_by_hr_id) ?? null })),
+    waiting: waitingRows,
+    waitingTotal: waiting.count ?? waitingRows.length,
+  };
+}
+
+/**
+ * A person answered it, or takes that back. Two people pressing at once keeps the first one's name. False = there is no
+ * such comment on the team's list. It records what a person did; it sends nothing to anyone.
+ */
+export async function markCommentAnswered(id: string, answered: boolean, byHrId: string | null, now = new Date()): Promise<boolean> {
+  const supabase = getSupabaseAdmin();
+  const row = supabase.from(REPLIES).update(answered ? { answered_at: now.toISOString(), answered_by_hr_id: byHrId } : { answered_at: null, answered_by_hr_id: null }).eq("id", id).eq("status", "team");
+  const { data, error } = await (answered ? row.is("answered_at", null) : row).select("id");
+  if (error) throw new Error(`"Answered" could not be saved: ${error.message}`);
+  if ((data ?? []).length > 0) return true;
+  const { data: there, error: readError } = await supabase.from(REPLIES).select("id").eq("id", id).eq("status", "team").limit(1);
+  if (readError) throw new Error(`The comment could not be read: ${readError.message}`);
+  return (there ?? []).length > 0;
+}
+
+// ── The bell ──
+
+/** The comments nobody was told of, newest first, and when the team was last told of any. */
+export async function untoldTeamComments(now: Date): Promise<{ ids: string[]; lastToldAt: string | null }> {
+  const team = () => getSupabaseAdmin().from(REPLIES).select("id, told_at").eq("status", "team");
+  const [untold, last] = await Promise.all([
+    team().is("answered_at", null).is("told_at", null).gte("acted_at", daysAgo(now, COMMENT_TEAM_DAYS)).order("acted_at", { ascending: false }).order("id", { ascending: false }).limit(COMMENT_TEAM_ROWS),
+    team().not("told_at", "is", null).order("told_at", { ascending: false }).limit(1),
+  ]);
+  for (const answer of [untold, last]) if (answer.error) throw new Error(`The team's new comments could not be read: ${answer.error.message}`);
+  const told = (last.data ?? []) as Array<{ told_at: string }>;
+  return { ids: ((untold.data ?? []) as Array<{ id: string }>).map((row) => row.id), lastToldAt: told[0]?.told_at ?? null };
+}
+
+export async function markTeamTold(ids: readonly string[], at: string): Promise<void> {
+  for (let start = 0; start < ids.length; start += 100) {
+    const { error } = await getSupabaseAdmin().from(REPLIES).update({ told_at: at }).in("id", ids.slice(start, start + 100)).is("told_at", null);
+    if (error) throw new Error(`The team's comments could not be marked as told: ${error.message}`);
+  }
 }

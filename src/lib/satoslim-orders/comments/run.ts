@@ -13,7 +13,6 @@ import {
   COMMENT_MIN_AGE_MS,
   COMMENT_PAUSE_MS,
   COMMENT_PERSON_EVERY_MS,
-  COMMENT_PERSON_KEPT_MS,
   COMMENT_PLATFORM_LABELS,
   COMMENT_READ_MS,
   COMMENT_SENDS_PER_DAY,
@@ -22,8 +21,10 @@ import {
   commentKey,
   commentReplyText,
   commentReplyViolations,
+  DEAD_TOKEN,
   keptCommentText,
   namelessPlatforms,
+  nobodyNamed,
   planComments,
   refusalKind,
   type CommentConnection,
@@ -34,7 +35,8 @@ import {
   type CommentSendResult,
   type CommentSettings,
 } from "./rules";
-import { claimComment, clearCommentAlert, forgetPeople, knownComments, loadCommentSettings, recentReplies, saveCommentRun, settleComment, type CommentClaim } from "./store";
+import { claimComment, clearCommentAlert, forgetOldComments, knownComments, loadCommentSettings, recentReplies, saveCommentRun, settleComment, type CommentClaim } from "./store";
+import { ringTeamBell } from "./team-bell";
 
 /**
  * One run of the private replies, every five minutes (/api/cron/satoslim-comment-replies).
@@ -47,9 +49,14 @@ import { claimComment, clearCommentAlert, forgetPeople, knownComments, loadComme
  * same person under a different comment.
  * 🔴 CLAIM BEFORE SEND, and an answer that never came back is kept as `unsure`, never sent again.
  * 🔴 META SAYING "TOO MANY" OR "AGAINST A POLICY" SWITCHES THE REPLIES OFF: the main ad account is one warning from
- * restriction, so Phoenix never pushes on. The Super Admin is told by Telegram, never by email.
+ * restriction, so Phoenix never pushes on. The Super Admin is told by Telegram, never by email. Until the database has
+ * taken the switch as off, this server sends nothing and keeps the lease, so no other server does either.
+ * 🔴 WITH NOT ONE NAME FROM META, OR A DEAD TOKEN, NOBODY IS ANSWERED and he is told on that same run.
  * 🔴 ANY OTHER REFUSAL IS A PAUSE OF HALF AN HOUR, then ONE try, and the rest only after that one goes. A comment is
  * offered to Meta three times at most. Every refusal is written down as it happens, so a run that dies loses nothing.
+ *
+ * Around every run on production, on or off: first the old words and people are emptied, and last the team's bell rings
+ * for new comments (./team-bell.ts). Neither can stop the other, or the run.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -62,6 +69,9 @@ const UNSURE_IN_A_ROW = 3;
 const FAILED_IN_A_ROW = 5;
 /** Phoenix's own database failing this many claims in a row: the run ends as an error. One alone never stops the others. */
 const CLAIMS_LOST_IN_A_ROW = 3;
+/** The waits between two tries of one write to Phoenix's own database: a short one, and one that must not be lost. */
+const RECORD_WAITS_MS = [200, 800] as const;
+const SWITCH_OFF_WAITS_MS = [500, 1000, 2000, 4000, 8000] as const;
 /** No new message starts after this long, so a run always ends well inside its lease. */
 const SENDING_MS = 8 * 60 * 1000;
 const LEASE_SECONDS = 15 * 60;
@@ -82,6 +92,7 @@ const processMemory: CommentRunMemory = { blocked: null, toldAlert: null };
 
 export type CommentRunDeps = {
   now: () => Date;
+  wait: (ms: number) => Promise<void>;
   memory: CommentRunMemory;
   /** Null when another run holds it. Throws when the database could not say, and then nothing is read or sent. */
   lease: () => Promise<(() => Promise<void>) | null>;
@@ -93,7 +104,8 @@ export type CommentRunDeps = {
   recent: typeof recentReplies;
   claim: typeof claimComment;
   settle: typeof settleComment;
-  forget: typeof forgetPeople;
+  forget: typeof forgetOldComments;
+  bell: (now: Date) => Promise<unknown>;
   send: (pageToken: string, commentId: string, text: string) => Promise<CommentSendResult>;
   save: typeof saveCommentRun;
   /** True once at least one of the Super Admin's chats took it. */
@@ -125,8 +137,9 @@ async function takeLease(): Promise<(() => Promise<void>) | null> {
 }
 
 const realDeps: CommentRunDeps = {
+  bell: (now) => ringTeamBell(now),
   claim: claimComment,
-  forget: forgetPeople,
+  forget: forgetOldComments,
   known: knownComments,
   lease: takeLease,
   memory: processMemory,
@@ -141,20 +154,21 @@ const realDeps: CommentRunDeps = {
   tell: tellSuperAdmin,
   told: clearCommentAlert,
   token: metaCommentsToken,
+  wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 };
 
-/** One write, tried three times. The last error, or null once it is written. */
-async function written(work: () => Promise<unknown>): Promise<unknown> {
-  let last: unknown = null;
-  for (let turn = 0; turn < 3; turn += 1) {
+/** One write, tried again after each wait. The last error, or null once it is written. */
+async function written(deps: Pick<CommentRunDeps, "wait">, work: () => Promise<unknown>, waits: readonly number[] = RECORD_WAITS_MS): Promise<unknown> {
+  for (let turn = 0; ; turn += 1) {
     try {
       await work();
       return null;
     } catch (error) {
-      last = error ?? new Error("unknown");
+      const wait = waits[turn];
+      if (wait === undefined) return error ?? new Error("unknown");
+      await deps.wait(wait);
     }
   }
-  return last;
 }
 
 // ── What he is told ──
@@ -223,20 +237,67 @@ function readingWords(reading: Extract<CommentReading, { ok: true }>): string | 
 /** Throws only when Phoenix's own database fails; a Meta failure is kept, shown and told. */
 export async function runSatoslimCommentReplies(overrides: Partial<CommentRunDeps> = {}): Promise<CommentRunResult> {
   const deps: CommentRunDeps = { ...realDeps, ...overrides };
+  // A local server points at production's database: only production touches it, answers the public or rings a bell.
+  if (!deps.production()) return (await deps.settings()).enabled ? { ran: false, reason: "production only" } : { ran: false, reason: "off" };
+  const aside = async (event: string, words: string, work: () => Promise<unknown>) => {
+    try {
+      await work();
+    } catch (error) {
+      logWarning(words, { error, labels: { event } });
+    }
+  };
+  // Before the switch is looked at: with the replies off, what strangers wrote still may not stay for ever.
+  await aside("satoslim_comments_kept", "The old Satoslim comments were not emptied; the next run tries again", () => deps.forget(deps.now()));
+  let result: CommentRunResult | null = null;
+  try {
+    result = await oneRun(deps);
+    return result;
+  } finally {
+    // The run that is still at it rings its own.
+    if (!(result?.ran === false && result.reason === "another run")) await aside("satoslim_comments_bell_failed", "The Phoenix bell for the Satoslim comments did not ring; the next run tries again", () => deps.bell(deps.now()));
+  }
+}
+
+/** The switch goes off, and he hears of it even when the database does not take it: then this server remembers. */
+async function switchOff(deps: CommentRunDeps, alertNow: (message: string) => Promise<void>, detail: string | null): Promise<void> {
+  const { memory } = deps;
+  const already = memory.blocked;
+  const at = already?.at ?? deps.now().toISOString();
+  const message = connectionMessage("ok", "blocked", detail, false) as string;
+  memory.blocked = already ?? { at, detail, told: false };
+  const lost = await written(deps, () => deps.save({ alert: already?.told ? null : message, allRight: false, at: deps.now().toISOString(), connection: "blocked", detail, nextSendAt: null, read: null, switchOff: true }), SWITCH_OFF_WAITS_MS);
+  if (lost === null) {
+    memory.blocked = null;
+    if (!already?.told) await alertNow(message);
+    return;
+  }
+  if (!already?.told) memory.blocked.told = await deps.tell(`${message}\nThe switch could not be saved as off, so nothing is sent for now. Turn it off on the page too.`);
+  throw lost;
+}
+
+async function oneRun(deps: CommentRunDeps): Promise<CommentRunResult> {
+  const { memory } = deps;
   const settings = await deps.settings();
   const alertNow = async (message: string) => {
-    if (deps.memory.toldAlert !== message && !(await deps.tell(message))) return;
-    deps.memory.toldAlert = message;
-    if ((await written(() => deps.told(message))) === null) deps.memory.toldAlert = null;
+    if (memory.toldAlert !== message && !(await deps.tell(message))) return;
+    memory.toldAlert = message;
+    if ((await written(deps, () => deps.told(message))) === null) memory.toldAlert = null;
   };
   // An alert Telegram did not take is tried again first, even with the switch off: "switched off by itself" ends there.
-  if (settings.pendingAlert && deps.production()) await alertNow(settings.pendingAlert);
+  if (settings.pendingAlert) await alertNow(settings.pendingAlert);
   if (!settings.enabled) {
-    deps.memory.blocked = null;
+    memory.blocked = null;
     return { ran: false, reason: "off" };
   }
-  // A local server points at production's database: only production answers the public.
-  if (!deps.production()) return { ran: false, reason: "production only" };
+  // Before the lease, which the run that was blocked may still hold.
+  if (memory.blocked) {
+    // Turned on again by hand since then: his word is the newer one.
+    if (Date.parse(settings.enabledAt ?? "") > Date.parse(memory.blocked.at)) memory.blocked = null;
+    else {
+      await switchOff(deps, alertNow, memory.blocked.detail);
+      return { ran: false, reason: "blocked" };
+    }
+  }
   // He left both out himself: nothing to read, and nothing to be told about.
   if (!settings.facebookOn && !settings.instagramOn) return { ran: false, reason: "no channel" };
 
@@ -245,47 +306,26 @@ export async function runSatoslimCommentReplies(overrides: Partial<CommentRunDep
   try {
     return await answerComments(deps, settings, alertNow);
   } finally {
-    await release().catch((error: unknown) => logWarning("The comment replies' lease was not given back; it ends by itself", { error, labels: { event: "satoslim_comment_lease_kept" } }));
+    // Blocked, and the switch still reads "on": the lease stays taken, so no other server starts where this one stopped.
+    if (!memory.blocked) await release().catch((error: unknown) => logWarning("The comment replies' lease was not given back; it ends by itself", { error, labels: { event: "satoslim_comment_lease_kept" } }));
   }
 }
 
 type Counts = { failed: number; sent: number; skipped: number; team: number; waiting: number };
 
 async function answerComments(deps: CommentRunDeps, settings: CommentSettings, alertNow: (message: string) => Promise<void>): Promise<CommentRunResult> {
-  const { memory } = deps;
   const now = deps.now();
   const at = now.toISOString();
   const pauseUntil = () => new Date(deps.now().getTime() + COMMENT_PAUSE_MS).toISOString();
 
-  /** The switch goes off, and he hears of it even when the database does not take it. */
-  const block = async (detail: string | null) => {
-    const message = connectionMessage("ok", "blocked", detail, false) as string;
-    const already = memory.blocked;
-    memory.blocked = already ?? { at, detail, told: false };
-    const lost = await written(() => deps.save({ alert: already?.told ? null : message, allRight: false, at, connection: "blocked", detail, nextSendAt: null, read: null, switchOff: true }));
-    if (lost === null) {
-      memory.blocked = null;
-      if (!already?.told) await alertNow(message);
-      return;
-    }
-    if (!already?.told) memory.blocked.told = await deps.tell(`${message}\nThe switch could not be saved as off, so nothing is sent for now. Turn it off on the page too.`);
-    throw lost;
-  };
-  if (memory.blocked) {
-    // Turned on again by hand since then: his word is the newer one.
-    if (Date.parse(settings.enabledAt ?? "") > Date.parse(memory.blocked.at)) memory.blocked = null;
-    else {
-      await block(memory.blocked.detail);
-      return { ran: false, reason: "blocked" };
-    }
-  }
+  const block = (detail: string | null) => switchOff(deps, alertNow, detail);
 
   const finish = async (found: CommentConnection, detail: string | null, more: { /** Meta let the comments be read. */ reached?: boolean; read?: { posts: number; comments: number } | null; nextSendAt?: string | null; sent?: boolean; silence?: string | null }) => {
     // One run Meta did not answer does not end a refusal, or its two messages would repeat all day.
     const connection = found === "trouble" && settings.connection === "refused" && !more.reached ? "refused" : found;
     const changed = connectionMessage(settings.connection, connection, detail, more.sent === true) ?? lastingMessage({ connection, detail, lastRunAt: settings.lastRunAt, now, since: rightSince(settings) });
     const message = [changed, more.silence].filter(Boolean).join("\n") || null;
-    const lost = await written(() => deps.save({ alert: message, allRight: connection === "ok", at, connection, detail, nextSendAt: more.nextSendAt ?? null, read: more.read ?? null, switchOff: false }));
+    const lost = await written(deps, () => deps.save({ alert: message, allRight: connection === "ok", at, connection, detail, nextSendAt: more.nextSendAt ?? null, read: more.read ?? null, switchOff: false }));
     if (lost !== null) throw lost;
     if (message) await alertNow(message);
     return connection;
@@ -316,7 +356,7 @@ async function answerComments(deps: CommentRunDeps, settings: CommentSettings, a
     return { connection: "blocked", ran: true, read: 0, ...nothing };
   }
   if (!reading.ok) {
-    const connection = await finish(readingKind === "connection" ? "refused" : "trouble", reading.failure.reason, { nextSendAt: readingKind === "busy" ? pauseUntil() : settings.nextSendAt });
+    const connection = await finish(readingKind === "connection" ? "refused" : "trouble", reading.failure.reason, { nextSendAt: reading.busy ? pauseUntil() : settings.nextSendAt });
     return { connection, ran: true, read: 0, ...nothing };
   }
 
@@ -324,29 +364,37 @@ async function answerComments(deps: CommentRunDeps, settings: CommentSettings, a
   const recent = await deps.recent(new Date(now.getTime() - COMMENT_PERSON_EVERY_MS).toISOString(), new Date(now.getTime() - DAY_MS).toISOString());
   const plans = planComments({ comments: reading.comments, known, now, people: recent.people, since: answersSince(settings), withTeam: recent.withTeam });
 
-  const sending = await sendReplies(deps, settings, { busy: readingKind === "busy", now, pageToken: reading.pageToken, plans, room: Math.max(0, COMMENT_SENDS_PER_DAY - recent.count) }, block);
-  if ((await written(() => deps.forget(new Date(now.getTime() - COMMENT_PERSON_KEPT_MS).toISOString()))) !== null) {
-    logWarning("The old person ids on the Satoslim comments were not emptied; the next run tries again", { labels: { event: "satoslim_comment_people_kept" } });
-  }
+  // Too many calls already, or a token that died while it read: whatever is sent now is refused, so nothing is.
+  const dead = reading.failure !== null && DEAD_TOKEN.has(reading.failure.code);
+  const sending = await sendReplies(deps, settings, { hold: reading.busy || dead, now, pageToken: reading.pageToken, plans, room: Math.max(0, COMMENT_SENDS_PER_DAY - recent.count) }, block);
   const { counts } = sending;
   if (sending.blocked) return { connection: "blocked", ran: true, read: reading.comments.length, ...counts };
 
   // Half a reading proves nothing about how many comments there are, so it leaves the last full figures alone.
-  const read = reading.failure ? null : { comments: reading.comments.filter((comment) => Date.parse(comment.at) >= since.getTime()).length, posts: reading.postsRead };
+  // The page's own words are not people commenting: they never hide that Meta shows nobody else's.
+  const read = reading.failure ? null : { comments: reading.comments.filter((comment) => !comment.own && Date.parse(comment.at) >= since.getTime()).length, posts: reading.postsRead };
   const sent = counts.sent > 0;
   // A pause is over only when a message really goes: until then Meta has not shown that it stopped refusing.
   const unproven = settings.connection === "refused" && settings.nextSendAt !== null && !sent;
+  const nameless = namelessWords(namelessPlatforms(reading.comments));
+  // The limit frees up one message at a time, so there is nothing to try for a while.
+  const dayFull = recent.count + sending.tried >= COMMENT_SENDS_PER_DAY && counts.waiting > 0;
   let found: CommentConnection = "ok";
   let detail: string | null = null;
-  if (sending.refused !== null || unproven) {
+  if (dead) {
+    found = "refused";
+    detail = readingWords(reading);
+  } else if (nobodyNamed(reading.comments, settings.connection === "refused")) {
+    found = "refused";
+    detail = nameless;
+  } else if (sending.refused !== null || unproven) {
     found = "refused";
     detail = sending.refused ?? sending.trouble ?? settings.connectionDetail;
   } else {
-    const dayFull = recent.count + sending.tried >= COMMENT_SENDS_PER_DAY && counts.waiting > 0 ? `The limit of ${COMMENT_SENDS_PER_DAY} private messages in 24 hours is reached, and ${counts.waiting} more people wait.` : null;
-    detail = sending.trouble ?? readingWords(reading) ?? namelessWords(namelessPlatforms(reading.comments)) ?? sending.lost ?? dayFull;
+    detail = sending.trouble ?? readingWords(reading) ?? nameless ?? sending.lost ?? (dayFull ? `The limit of ${COMMENT_SENDS_PER_DAY} private messages in 24 hours is reached, and ${counts.waiting} more people wait.` : null);
     found = detail === null ? "ok" : "trouble";
   }
-  const paused = sending.pause || readingKind === "busy";
+  const paused = sending.pause || reading.busy || dayFull;
   const connection = await finish(found, detail, { nextSendAt: paused ? pauseUntil() : unproven ? settings.nextSendAt : null, reached: true, read, sent, silence: silenceMessage(settings, read, reading.adPosts) });
   if (sending.broken !== null) throw sending.broken;
   return { connection, ran: true, read: reading.comments.length, ...counts };
@@ -371,7 +419,7 @@ type Sending = {
 async function sendReplies(
   deps: CommentRunDeps,
   settings: CommentSettings,
-  input: { plans: readonly CommentPlan[]; pageToken: string; now: Date; busy: boolean; /** What is left of the day. */ room: number },
+  input: { plans: readonly CommentPlan[]; pageToken: string; now: Date; /** Only the team's list is written; nothing is sent. */ hold: boolean; /** What is left of the day. */ room: number },
   block: (detail: string | null) => Promise<void>,
 ): Promise<Sending> {
   const counts: Counts = { failed: 0, sent: 0, skipped: 0, team: 0, waiting: 0 };
@@ -380,7 +428,7 @@ async function sendReplies(
   let claimsLost = 0;
   const claim = async (plan: CommentPlan, status: "claimed" | "skipped" | "team"): Promise<CommentClaim | null> => {
     try {
-      const held = await deps.claim(plan.comment, status, plan.reason);
+      const held = await deps.claim(plan.comment, status, plan.reason, deps.now().toISOString());
       claimsLost = 0;
       return held;
     } catch (error) {
@@ -393,7 +441,7 @@ async function sendReplies(
     }
   };
   const record = async (id: string, status: "sent" | "unsure" | "failed" | "waiting", reason: string | null, tries?: number) => {
-    const error = await written(() => deps.settle(id, status, reason, deps.now().toISOString(), tries));
+    const error = await written(deps, () => deps.settle(id, status, reason, deps.now().toISOString(), tries));
     if (error === null) return;
     // The row stays "claimed", which is never sent again and counts as answered: the safe side.
     out.lost = "Phoenix could not record what became of one message; it is listed as stopped in the middle.";
@@ -402,7 +450,7 @@ async function sendReplies(
 
   // The team's list first: it needs nothing from Meta, and a slow or refused send must not hold it back.
   for (const plan of input.plans) {
-    if (plan.status === "reply" || out.broken !== null) continue;
+    if (plan.status === "reply" || plan.status === "later" || out.broken !== null) continue;
     if (await claim(plan, plan.status)) counts[plan.status] += 1;
   }
 
@@ -412,7 +460,7 @@ async function sendReplies(
   if (probing) queue.unshift(...queue.splice(-1, 1));
   const limit = (usual: number, afterPause: number) => (probing && counts.sent === 0 ? afterPause : usual);
 
-  let stopped = input.busy || out.broken !== null;
+  let stopped = input.hold || out.broken !== null;
   const stop = (trouble: string | null) => {
     stopped = true;
     out.pause = true;
@@ -442,7 +490,10 @@ async function sendReplies(
       continue;
     }
     // He may have turned it off, left a channel out or changed the message since this run began.
-    const still = await deps.settings().catch(() => null);
+    const still = await deps.settings().catch(() => {
+      out.lost = "Phoenix could not read its own switch, so the rest wait for the next run.";
+      return null;
+    });
     if (!still?.enabled || commentReplyViolations(still.replyBody).length > 0) {
       stopped = true;
       counts.waiting += 1;
@@ -452,6 +503,8 @@ async function sendReplies(
       counts.waiting += 1;
       continue;
     }
+    // Turned off and on again while this ran: it starts from that moment, so this one is no longer anybody's to answer.
+    if (Date.parse(plan.comment.at) < Date.parse(answersSince(still)[plan.comment.platform] ?? "")) continue;
     const claimed = await claim(plan, "claimed");
     if (out.broken !== null) stopped = true;
     if (!claimed) continue;
@@ -508,7 +561,7 @@ async function sendReplies(
       held.push({ id: claimed.id, reason: result.reason });
       counts.waiting += 1;
     } else counts.failed += 1;
-    if (result.code === 190 || refusedInARow >= limit(REFUSED_IN_A_ROW, 1)) {
+    if (DEAD_TOKEN.has(result.code) || refusedInARow >= limit(REFUSED_IN_A_ROW, 1)) {
       refusalStopped = true;
       stop(null);
     }
@@ -535,6 +588,8 @@ export async function commentSwitchProblem(settings: CommentSettings, overrides:
   const reading = await deps.read(token, { facebook: settings.facebookOn, instagram: settings.instagramOn }, new Date(deps.now().getTime() - COMMENT_READ_MS));
   if (!reading.ok) return `The replies stay off, because Meta did not let Phoenix read the comments: ${reading.failure.reason}`;
   if (reading.failure && refusalKind(reading.failure.code, reading.failure.subcode) === "blocked") return `The replies stay off, because Meta restricts the page: ${reading.failure.reason}`;
+  if (reading.failure && DEAD_TOKEN.has(reading.failure.code)) return `The replies stay off, because Meta no longer takes the access token: ${reading.failure.reason}`;
+  if (nobodyNamed(reading.comments, false)) return `The replies stay off. ${namelessWords(namelessPlatforms(reading.comments)) ?? ""}`.trim();
   return null;
 }
 

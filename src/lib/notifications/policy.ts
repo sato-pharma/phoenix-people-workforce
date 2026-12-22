@@ -109,6 +109,9 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   "aegis.message_urgent": { actionUrlRequired: true, bypassQuietHours: true, channels: ["in_app", "push"], priority: "high", recipientStrategy: ["cc"] },
   "aegis.message_unreached": { actionUrlRequired: true, bypassQuietHours: true, channels: ["in_app", "push"], priority: "high", recipientStrategy: ["cc"] },
   "aegis.*": { actionUrlRequired: true, channels: ["in_app", "push"], recipientStrategy: ["cc"] },
+  // Comments under Satoslim's posts that wait for a person (owner, 23 Dec 2026: "Phoenix bell"): the bell alone, never
+  // email, Telegram or the phone. src/lib/satoslim-orders/comments/team-bell.ts names the person itself.
+  "satoslim.satoslim_comments_waiting": { actionUrlRequired: true, channels: ["in_app"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"] },
   // Weekly attendance review (owner rule 2026-09-17, replacing 2026-09-15's "never email"): once the
   // Super Admin releases a week, and when a disputed day is decided, the employee is told by email to
   // their own work address, by Telegram and in-app. Recipients are passed explicitly (the employee

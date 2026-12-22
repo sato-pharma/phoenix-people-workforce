@@ -38,6 +38,7 @@ function tryWords(text: string): string {
 const PREVIEW_WORDS: Record<CommentPreviewRow["outcome"], string> = {
   done: "Already on the list below",
   early: "Under two minutes old, so it waits",
+  later: "Not answered now: this person's other comment is answered first",
   none: "Left alone",
   reply: "Would get the private message",
   skipped: "Not answered.",

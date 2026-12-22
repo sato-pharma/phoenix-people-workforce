@@ -429,6 +429,8 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "satoslim", eventType: "satoslim_daily_report", label: "Satoslim online orders and returns: daily, weekly (Saturdays) and monthly (the 1st)", sentFrom: ["src/lib/satoslim-orders/daily-report.ts"], delivery: "direct_email" },
   // The daily 11:00 reminder to Ahmed Amin, copied to the Finance and Admin Manager (owner, 22 Dec 2026).
   { module: "satoslim", eventType: "satoslim_returns_reminder", label: "Satoslim returns: the daily 11:00 reminder to upload them", sentFrom: ["src/lib/satoslim-orders/returns-reminder.ts"], delivery: "direct_email" },
+  // In the bell of Hossam Reda alone, at most once an hour (owner, 23 Dec 2026).
+  { module: "satoslim", eventType: "satoslim_comments_waiting", label: "Comments under Satoslim's posts are waiting for a person", sentFrom: ["src/lib/satoslim-orders/comments/team-bell.ts"] },
 
   // ── System and operations ───────────────────────────────────────────────────────────────────
   { module: "system", eventType: "daily_hr_digest", label: "The daily HR digest", sentFrom: ["src/lib/notifications/telegram-operations.ts"] },
