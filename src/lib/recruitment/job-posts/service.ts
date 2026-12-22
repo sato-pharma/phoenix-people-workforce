@@ -107,7 +107,7 @@ export async function updateJobPostTitle(id: string, draft: JobPostTitleDraft, a
 export async function saveJobPostTitleArabic(id: string, arabic: { descriptionAr: string; titleAr: string }, actorHrId: string | null): Promise<void> {
   const { error } = await recruitmentDb()
     .from(TABLE)
-    .update({ description_ar: arabic.descriptionAr, title_ar: arabic.titleAr, updated_at: new Date().toISOString(), updated_by_hr_id: actorHrId })
+    .update({ description_ar: textOrNull(arabic.descriptionAr), title_ar: textOrNull(arabic.titleAr), updated_at: new Date().toISOString(), updated_by_hr_id: actorHrId })
     .eq("id", id);
   if (error) throw friendly(error);
 }

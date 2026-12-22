@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { createContext, runInContext } from "node:vm";
 
+import { candidateRegionCodes, candidateRegionForGovernorate, candidateRegionLabels } from "../src/lib/recruitment/candidate-region.ts";
+import { REGION_GOVERNORATES, jobPostPlaces } from "../src/lib/recruitment/job-posts/places.ts";
+import { placeAliases } from "../src/lib/geo/egypt-locations.ts";
 import { layerEdits, readPictureEdit, writeBack } from "../src/lib/recruitment/job-posts/picture-edit.ts";
 import {
   JOB_POST_ASSET_FILES,
@@ -11,6 +14,7 @@ import {
   applyTextEdits,
   jobPostFileStem,
   jobPostForArea,
+  postLocation,
   renderJobPostHtml,
   type JobPostAssets,
   type JobPostContent,
@@ -109,10 +113,53 @@ export function runRecruitmentJobPostsTests() {
       assert.ok(html.includes(`<div class="areas one `), `${key}: a one-area picture carries the area band`);
       assert.ok(html.includes("<s></s>Hiring in</div>") && !html.includes("Hiring in 1 area"), `${key}: the band reads "Hiring in", with no count for one area`);
       assert.equal(occurrences(html, `>${area}<`), 1, `${key}: the ${area} picture names ${area} ONCE — the band, never also the Location fact`);
-      assert.ok(html.includes(">Field-based, Egypt<") || html.includes(">Sheraton, Cairo<"), `${key}: the Location fact keeps the title's own location`);
     }
   }
   assert.deepEqual(all.areas, AREAS, "narrowing to one area leaves the source post untouched");
+
+  // 🔴 A POST THAT NAMES AREAS PRINTS THEIR GOVERNORATE, NEVER THE LOCATION SAVED ON THE TITLE (owner,
+  // 23 Dec 2026). The Medical Representative title was saved for Haram-Faisal, and every rep post said so.
+  const saved = { location: "Haram-Faisal" };
+  const at = (areas: string[], noun: "area" | "region" = "area") => postLocation({ ...saved, areas, places: jobPostPlaces(areas, noun) });
+  assert.equal(at(["Dakahlia 3"]), "Dakahlia");
+  assert.equal(at(["Down town"]), "Cairo", "his ruling of 12 Sep 2026");
+  assert.equal(at(["Giza - Giza Centers"]), "Giza");
+  assert.equal(at(["Alex West"]), "Alexandria");
+  assert.equal(at(["Kafr El-Sheikh 1"]), "Kafr El-Sheikh");
+  assert.equal(at(["Port said - Domiat"]), "Port Said & Damietta", "one area in two governorates names both");
+  assert.equal(at(["Suez"]), "Suez, Egypt", "never the area's own name alone, right above the band that carries it");
+  assert.equal(at(["Heliopolis", "Nasr City", "Haram - Faisal"]), "Cairo & Giza", "each governorate once");
+  assert.equal(at(["Cairo"], "region"), "Cairo, Egypt");
+  assert.equal(at(["Delta (2)"], "region"), "Dakahlia, Damietta & Port Said");
+  assert.equal(at(["Delta (3)"], "region"), "Qalyubia, Sharqia, Ismailia & Suez");
+  assert.equal(at(["Others"], "region"), "Field-based, Egypt", "a region nobody can place");
+  assert.equal(at(["Suez", "Alex West", "Sohag1", "Qena 1", "Fayoum"]), "Field-based, Egypt", "five governorates are not a place");
+  assert.equal(at(["Suez", "Atlantis"]), "Field-based, Egypt", "one unknown area never leaves half an answer");
+  assert.equal(at([]), "Haram-Faisal", "no area chosen -> the title's own location");
+  for (const { key } of JOB_POST_TEMPLATES) {
+    const areas = ["Suez", "Alex West"];
+    const both = post({ ...saved, areas, places: jobPostPlaces(areas, "area") });
+    const one = renderJobPostHtml(jobPostForArea(both, "Suez"), key, ASSETS);
+    assert.ok(one.includes("Suez, Egypt") && !one.includes("Haram-Faisal"), `${key}: the Suez picture says Suez, Egypt`);
+    assert.equal(occurrences(one, ">Suez<"), 1, `${key}: the area itself is still named once, in the band`);
+    const together = renderJobPostHtml(both, key, ASSETS);
+    assert.ok(together.includes("Suez &amp; Alexandria") && !together.includes("Haram-Faisal"), `${key}: the all-areas picture names both governorates`);
+  }
+  // The region list is written in reading order, and holds exactly the governorates each region holds.
+  for (const code of candidateRegionCodes) {
+    const held = REGION_GOVERNORATES[code];
+    if (!held) {
+      assert.equal(candidateRegionLabels[code], "Others", "only the scattered region has no list");
+      continue;
+    }
+    const mapped = placeAliases.map((entry) => entry.label).filter((label) => candidateRegionForGovernorate(label) === code);
+    assert.deepEqual([...held].sort(), mapped.sort(), `${candidateRegionLabels[code]}: the post's governorates are the region's`);
+  }
+  // Both routes draw with the places, so a download can never go back to the title's location.
+  for (const route of ["render", "publish"]) {
+    const source = readFileSync(new URL(`../app/api/recruitment/job-posts/${route}/route.ts`, import.meta.url), "utf8");
+    assert.ok(source.includes("places: jobPostPlaces(areas, areaNoun)"), `the ${route} route draws with the areas' governorates`);
+  }
 
   // No areas at all: the plain location fact, and no area block.
   const noAreas = renderJobPostHtml(post(), "executive", ASSETS);

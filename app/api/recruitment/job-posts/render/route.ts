@@ -9,6 +9,7 @@ import { writeAuditLog } from "@/lib/admin/audit";
 import { assertExportRateLimit } from "@/lib/http/assert-export-rate-limit";
 import { ChromiumUnavailableError } from "@/lib/pdf/chromium";
 import { canBuildJobPosts } from "@/lib/recruitment/access";
+import { jobPostPlaces } from "@/lib/recruitment/job-posts/places";
 import { JobPostTooLongError, renderJobPostBundle, renderJobPostPdf, renderJobPostPng } from "@/lib/recruitment/job-posts/render";
 import { JOB_POST_CAREERS, JOB_POST_TEMPLATES, jobPostFileStem, jobPostForArea } from "@/lib/recruitment/job-posts/templates";
 import { coerceAreaNoun, coerceAreas, coerceTextEdits, coerceTitleDraft, contentFromDraft, postRequestViolations } from "@/lib/recruitment/job-posts/titles";
@@ -56,7 +57,7 @@ export async function POST(request: Request) {
 
     await assertExportRateLimit({ actor: access.loginId ?? access.hrId, request, scope: `export:job-post:${format}` });
 
-    const content = contentFromDraft(draft, { areaNoun, areas, edits, line }, { careers: JOB_POST_CAREERS, whatsapp: NEW_CHANNEL_APPLY_WHATSAPP_NUMBER });
+    const content = contentFromDraft(draft, { areaNoun, areas, edits, line, places: jobPostPlaces(areas, areaNoun) }, { careers: JOB_POST_CAREERS, whatsapp: NEW_CHANNEL_APPLY_WHATSAPP_NUMBER });
 
     const record = (area: string | null) =>
       writeAuditLog({

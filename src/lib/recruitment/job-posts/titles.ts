@@ -15,6 +15,7 @@ import {
   isJobPostTemplateKey,
   type JobPostContent,
   type JobPostLine,
+  type JobPostPlaces,
 } from "@/lib/recruitment/job-posts/templates";
 
 export type JobPostTitle = {
@@ -191,7 +192,7 @@ export function coerceTextEdits(value: unknown): Record<string, string> {
 
 export function contentFromDraft(
   draft: JobPostTitleDraft,
-  post: { areas: string[]; line: string | null; areaNoun?: "area" | "region"; edits?: Record<string, string> },
+  post: { areas: string[]; line: string | null; areaNoun?: "area" | "region"; edits?: Record<string, string>; places?: JobPostPlaces },
   apply: { whatsapp: string; careers: string },
 ): JobPostContent {
   return {
@@ -210,5 +211,6 @@ export function contentFromDraft(
     whatsapp: apply.whatsapp,
     careers: apply.careers,
     ...(post.edits && Object.keys(post.edits).length ? { edits: post.edits } : {}),
+    ...(post.places ? { places: post.places } : {}),
   };
 }
