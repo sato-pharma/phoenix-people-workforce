@@ -13,6 +13,7 @@
 // question asking where somebody LIVES is their residence, never the region they asked to work in. A
 // person whose role is not known waits in Needs placing like any other.
 
+import { foldArabic } from "@/lib/text/arabic-fold";
 import {
   candidateRegionCodes,
   candidateRegionForGovernorate,
@@ -165,12 +166,7 @@ function westernDigits(value: string): string {
 
 /** Lower case, one spelling for each Arabic letter that has several, punctuation and "_" as spaces. */
 function plain(value: string | null | undefined): string {
-  return westernDigits(String(value ?? ""))
-    .toLowerCase()
-    .replace(/[\u064b-\u0652\u0640]/g, "")
-    .replace(/[أإآٱ]/g, "ا")
-    .replace(/ى/g, "ي")
-    .replace(/ة/g, "ه")
+  return foldArabic(westernDigits(String(value ?? "")))
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 }

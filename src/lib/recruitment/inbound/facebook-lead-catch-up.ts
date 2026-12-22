@@ -130,7 +130,7 @@ export async function runFacebookLeadCheck(now: Date = new Date()): Promise<Face
   if (status.error) {
     logWarning("The Facebook lead forms could not be checked", {
       labels: { event: "facebook_leads_check_failed", failures: status.failures },
-      reason: status.error,
+      error: status.error,
     });
     if (status.failures >= FACEBOOK_LEADS_ALERT_AFTER) await notifyFacebookLeadsUnhealthy(status, now).catch(() => {});
   }
