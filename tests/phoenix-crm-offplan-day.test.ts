@@ -23,6 +23,14 @@ import {
   type OffPlanVisitFacts,
   type PlanEventFact,
 } from "../src/lib/phoenix-crm/offplan-day.ts";
+import {
+  OFF_PLAN_RESPOND_FROM,
+  offPlanRespondNoteProblem,
+  offPlanRespondNotice,
+  offPlanRespondTargets,
+  pruneOffPlanSelection,
+  type OffPlanRespondFacts,
+} from "../src/lib/phoenix-crm/offplan-respond.ts";
 import type { PhoenixCrmPlanStatus } from "../src/lib/phoenix-crm/types.ts";
 import { parseUnplannedReason, type UnplannedVisitStatus } from "../src/lib/phoenix-crm/unplanned-rules.ts";
 
@@ -228,8 +236,82 @@ export function runPhoenixCrmOffplanDayTests(): void {
     // The Team tab draws the cards from the split, and hands a batch's result to the notice at its top.
     const tab = source("src/components/phoenix-crm/team-tab.tsx");
     assert.ok(tab.includes("const { forYou, others } = splitOffPlanDays(visits);"), "the Team tab groups through the one rule");
-    assert.ok(tab.includes("<OffPlanDayCard day={day} key={day.key} onBatchDone={onBatchDone} onChanged={onChanged} />"), "one card per rep's day");
+    assert.match(tab, /<OffPlanDayCard\s[\s\S]{0,120}?day=\{day\}\s+key=\{day\.key\}\s+onBatchDone=\{onBatchDone\}/, "one card per rep's day");
     assert.ok(tab.includes("onBatchDone={showNotice}"), "a batch's result reaches the notice the Team tab already shows");
+  }
+
+  // ── A3 · Answer several at once (owner, 2026-12-22: "make me able to multiple select and respond") ───
+  {
+    const row = (visitId: string, overrides: Partial<OffPlanRespondFacts> = {}): OffPlanRespondFacts => ({
+      visitId,
+      status: "sfe_pending",
+      canDecide: false,
+      canOverride: false,
+      ...overrides,
+    });
+    const rows = [
+      row("mine", { canDecide: true }),
+      row("as-admin-sfe", { canOverride: true }),
+      row("as-admin-manager", { canOverride: true, status: "manager_pending" }),
+      row("somebody-elses"),
+      row("recorded", { canOverride: true, status: "admin_pending" }),
+      row("settled", { canOverride: true, status: "approved" }),
+    ];
+    assert.deepEqual(
+      offPlanRespondTargets(rows).map((entry) => entry.visitId),
+      ["mine", "as-admin-sfe", "as-admin-manager"],
+      "what the viewer answers from the row, the Administrator's included; never another's step, a recorded visit (Visit Recording page) or a settled one",
+    );
+    assert.equal(OFF_PLAN_RESPOND_FROM, 2);
+    assert.deepEqual(
+      [...pruneOffPlanSelection(new Set(["mine", "somebody-elses", "gone"]), rows)],
+      ["mine"],
+      "a tick on a visit that left the list, or is not his to answer, is never acted on",
+    );
+    assert.equal(offPlanRespondNoteProblem("approve", ""), null, "Approve needs no note");
+    assert.equal(offPlanRespondNoteProblem("refuse", "  "), "Write a note for the reps explaining why.");
+    assert.equal(offPlanRespondNoteProblem("refuse", "Not needed"), null);
+
+    const person = { customerName: "Hoda Samir", repName: "Mona Adel" };
+    assert.deepEqual(
+      offPlanRespondNotice("approve", [
+        { ...person, ok: true, status: "approved" },
+        { ...person, ok: true, status: "approved" },
+        { ...person, ok: true, status: "sfe_pending" },
+      ]),
+      { tone: "info", title: "Approved 3 off-plan visits: 2 count now · 1 waiting for SFE.", failures: [] },
+      "an approval at the manager's step is never told as counting",
+    );
+    assert.equal(offPlanRespondNotice("refuse", [{ ...person, ok: true, status: "refused" }]).title, "Refused 1 off-plan visit.");
+    const some = offPlanRespondNotice("refuse", [
+      { ...person, ok: true, status: "refused" },
+      { ...person, ok: false, why: "it was already decided" },
+    ]);
+    assert.equal(some.tone, "warn");
+    assert.equal(some.title, "Refused 1 of the 2 off-plan visits.");
+    assert.deepEqual(some.failures, ["Hoda Samir (Mona Adel): it was already decided."], "the one that failed is named with its rep, because the run crosses reps");
+    assert.equal(offPlanRespondNotice("approve", [{ ...person, ok: false, why: "it was not saved" }]).tone, "bad");
+
+    // The run is the row's own decision, once per ticked visit, one at a time, and never a route of its own.
+    const bar = source("src/components/phoenix-crm/offplan-bulk-bar.tsx");
+    assert.match(bar, /for \(const visit of batch\) \{[\s\S]{0,160}?await postOffPlanDecision\(visit, response, sent\);/, "one at a time, through the one decision");
+    assert.doesNotMatch(bar, /Promise\.all|crmPost|\/api\//, "never a bulk post, never a route of its own");
+    assert.match(bar, /const batch = targets\.filter\(\(visit\) => chosen\.has\(visit\.visitId\)\);/, "only visits still on the list and his to answer");
+    assert.equal([...bar.matchAll(/bulk\.respond\(/g)].length, 1, "and only the confirm runs it");
+    assertBefore(bar, "confirming ? (", "bulk.respond(confirming)", "the run sits inside the confirm");
+    assert.doesNotMatch(bar, /\bHR\b|rounded-(?!none)|\btruncate\b|line-clamp|text-ellipsis/, "square, nothing cut short, and he is never called HR");
+
+    // Above both halves, so the Administrator reaches visits that wait at somebody else's step.
+    const tab = source("src/components/phoenix-crm/team-tab.tsx");
+    const section = tab.slice(tab.indexOf("function UnplannedSection("), tab.indexOf("function RequestsSection("));
+    assert.match(section, /const bulk = useOffPlanBulk\(visits, onBulkDone\);/, "the step filter and the search narrow what is ticked");
+    const drawn = section.lastIndexOf("<OffPlanBulkBar");
+    assert.ok(drawn > 0 && drawn < section.indexOf("Waiting for your decision ·") && drawn < section.indexOf("Waiting for somebody else ·"), "one bar above both halves");
+    assert.match(section, /selectionOf=\{bulk\.selectionOf\}/, "every answerable visit carries its tick box");
+    assert.ok(tab.includes("onBulkDone={refreshInPlace}"), "the reload keeps the page where it is");
+    const card = source("src/components/phoenix-crm/unplanned-visit-card.tsx");
+    assert.match(card, /selection=\{selectionOf\(visit\.visitId\)\}/);
+    assert.match(card, /disabled=\{running \|\| busy\}/, "a row's own buttons wait while the run goes");
   }
 
   // ── B1 · The plan as it stood at the visit's instant ─────────────────────────────────────────────
