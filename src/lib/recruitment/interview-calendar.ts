@@ -81,6 +81,7 @@ import {
   isInterviewPlatform,
   isSessionPlatform,
   isInterviewVerdict,
+  interviewOutcomeGroup,
   readInterviewOutcome,
   resolveCalendarRole,
   roleMeets,
@@ -2429,7 +2430,7 @@ export async function updateInterviewBooking(
       ...zoom,
     };
     if (fresh) {
-      const saved = await saveBooking(row.id, { ...update, ...interviewerColumn, ...panelistColumn, ...orgColumns, ...externalColumns, updated_by_hr_id: actor });
+      const saved = await saveBooking(row.id, { ...update, ...missedOutcomeReset(row, update.starts_at), ...interviewerColumn, ...panelistColumn, ...orgColumns, ...externalColumns, updated_by_hr_id: actor });
       await pushWaitingPolls(zoomConfig, { bookingId: row.id }, zoom.zoom_meeting_id);
       await logEdit(saved);
       const [booking] = await hydrate([saved], caller);
@@ -2437,10 +2438,26 @@ export async function updateInterviewBooking(
     }
   }
 
-  const saved = await saveBooking(row.id, { ...update, ...interviewerColumn, ...panelistColumn, ...orgColumns, ...externalColumns, updated_by_hr_id: actor });
+  const saved = await saveBooking(row.id, { ...update, ...missedOutcomeReset(row, update.starts_at), ...interviewerColumn, ...panelistColumn, ...orgColumns, ...externalColumns, updated_by_hr_id: actor });
   await logEdit(saved);
   const [booking] = await hydrate([saved], caller);
   return booking;
+}
+
+/**
+ * An interview the candidate didn't come to, moved to a time still ahead, is a new chance: its old
+ * "Didn't come" is cleared, or it would never be reminded about or asked about again. Correcting the
+ * time of one already past keeps the answer.
+ */
+export function missedOutcomeReset(
+  row: { outcome: string | null; starts_at: string },
+  nextStartsAt: unknown,
+  now: Date = new Date(),
+): { outcome?: null; outcome_set_at?: null; outcome_set_by_hr_id?: null } {
+  if (typeof nextStartsAt !== "string" || interviewOutcomeGroup(readInterviewOutcome(row.outcome)) !== "did_not_come") return {};
+  const next = new Date(nextStartsAt).getTime();
+  if (next === new Date(row.starts_at).getTime() || next <= now.getTime()) return {};
+  return { outcome: null, outcome_set_at: null, outcome_set_by_hr_id: null };
 }
 
 async function saveBooking(id: string, update: Record<string, unknown>): Promise<BookingRow> {
