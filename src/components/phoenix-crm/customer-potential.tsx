@@ -406,9 +406,9 @@ function AddPharmacies({ onChanged, props, view }: { onChanged: () => void; prop
             );
           })}
         </div>
-      ) : (
+      ) : view.offersPharmacies ? (
         <p className="break-words text-sm font-semibold text-slate-500">{"No validated pharmacy is within 1,500 m of this customer's clinics. Add one by hand."}</p>
-      )}
+      ) : null}
       {byHand ? (
         <div className="grid min-w-0 gap-3 border border-slate-200 bg-slate-50 px-3 py-3">
           <CrmField htmlFor="potential-manual-name" label="Pharmacy name">

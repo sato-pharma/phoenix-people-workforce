@@ -647,6 +647,8 @@ export type CustomerPotentialView = {
   /** Pharmacies still to link before the rep may fill the potential (`PHARMACY_LINKS_MIN`); 0 once enough. */
   pharmaciesNeeded: number;
   hasClinic: boolean;
+  /** False where the system recommends no pharmacy at all: the screen draws no list and says nothing about one. */
+  offersPharmacies: boolean;
   recommended: RecommendedPharmacy[];
   can: { fill: boolean; link: boolean; setSatoCode: boolean; administer: boolean };
   cannotChangeText: string;
