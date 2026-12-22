@@ -16,6 +16,7 @@ import { isCairoOrGiza } from "@/lib/recruitment/mr-hiring/inputs";
 import { firstOfficialArrival } from "@/lib/recruitment/mr-hiring/official-line";
 import {
   mrHiringStage,
+  mrMayMarkAbsent,
   mrReschedulableBooking,
   type MrBookingFact,
   type MrRecommendationFact,
@@ -159,7 +160,7 @@ export function buildMrRow(viewer: MrViewer, record: MrCandidateRecord, now: Dat
     area: record.area,
     arrivedOn: firstOfficialArrival(record.intake)?.lineLabel ?? null,
     bookings: facts.bookings.filter((booking) => booking.round !== null).sort((left, right) => left.startsAt.localeCompare(right.startsAt)),
-    can: { book, decideWithoutDsm, didNotAttend: (record_ !== null || decideWithoutDsm) && mrReschedulableBooking(stage) !== null, recommend, record: record_, reschedule },
+    can: { book, decideWithoutDsm, didNotAttend: (record_ !== null || decideWithoutDsm) && mrMayMarkAbsent(stage, viewer.canWork), recommend, record: record_, reschedule },
     candidateId: facts.candidateId,
     governorate: record.governorate,
     inCairoOrGiza: governorateKnown ? isCairoOrGiza(record.governorate) : null,

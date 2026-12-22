@@ -134,7 +134,9 @@ export async function recordMrStepResult(access: AccessContext, candidateId: str
   if (error) throw error;
 
   // A candidate turned down, or kept as backup, after not attending still did not attend.
-  const missed = check.booking ? mrBookingMissed(check.booking) : false;
+  const missed = check.booking
+    ? mrBookingMissed(check.booking)
+    : record.facts.results.some((row) => row.step === input.step && row.result === "did_not_attend");
   if (check.booking && !(missed && input.result !== "pass")) {
     const { error: outcomeError } = await recruitmentDb()
       .from("ats_interview_bookings")

@@ -18,7 +18,8 @@
 //
 // AN INTERVIEW THE CANDIDATE DID NOT ATTEND DECIDES NOTHING (owner, 22 Dec 2026): the step goes back to
 // "to book" with the missed interview still on it. The booking's own outcome is the one record of the
-// miss, so "Didn't attend" here and "Didn't come" on the interview calendar are the same answer.
+// miss, so "Didn't attend" here and "Didn't come" on the interview calendar are the same answer. An
+// interview HR arranged outside Phoenix has no booking to carry it, so there the answer itself does.
 //
 // PURE. Takes the facts and a clock, returns the answer — testable without a database, importable by
 // the client components that render it.
@@ -26,9 +27,11 @@
 import { interviewOutcomeGroup, readInterviewOutcome } from "@/lib/recruitment/interview-calendar-types";
 import {
   MR_CLOSED,
+  MR_MISSED_TAB,
   MR_STEPS,
   MR_WORKFLOW_START,
   receivedOnOrAfter,
+  type MrBoardTab,
   type MrClosed,
   type MrInterviewRound,
   type MrLine,
@@ -173,7 +176,7 @@ export type MrStage =
       waitingFor: MrWaitingFor;
       /** The interview the current step is about, when there is one. */
       booking: MrBookingFact | null;
-      /** The candidate did not attend `booking`, and no new interview is booked for this step yet. */
+      /** The candidate did not attend this step's interview, and no new one is booked. `booking` is null when Phoenix never held it. */
       didNotAttend: boolean;
       /** True when the DSM interview has ended with no DSM feedback — HR may then decide (§6). */
       hrMayDecideWithoutDsm: boolean;
@@ -447,7 +450,11 @@ function stepOf(facts: MrCandidateFacts, now: Date): MrStage {
       continue;
     }
     if (status === "rejected") return closeAt("rejected", spec.step);
-    if (!booking) return openAt(spec.step, "to_book", spec.book, { kind: "hr" });
+    if (!booking) {
+      const absence = newest(facts.results.filter((row) => row.result === "did_not_attend" && (rounds as readonly MrResultStep[]).includes(row.step)));
+      item(spec.step).result = absence;
+      return openAt(spec.step, "to_book", spec.book, { kind: "hr" }, null, false, absence !== null);
+    }
     if (mrBookingMissed(booking)) {
       item(spec.step).result = newest(facts.results.filter((row) => row.result === "did_not_attend" && row.bookingId === booking.id));
       return openAt(spec.step, "to_book", spec.book, { kind: "hr" }, booking, false, true);
@@ -498,15 +505,39 @@ export function latestRoundBooking(facts: Pick<MrCandidateFacts, "bookings">, ro
   return latestBooking(facts.bookings, [round]);
 }
 
-/** How many candidates sit at each step, and in each closed pile — for a strip of counts. */
-export function mrStageCounts(stages: readonly MrStage[]): Record<MrStep | MrClosed, number> {
-  const counts = Object.fromEntries([...MR_STEPS, ...MR_CLOSED].map((key) => [key, 0])) as Record<
-    MrStep | MrClosed,
+/**
+ * The one tab of the board a candidate is on: their step, the pile they closed in, or "Didn't attend"
+ * while the interview they missed has no new time — booking one puts them back on their step.
+ */
+export function mrBoardTab(stage: MrStage): MrBoardTab {
+  if (!stage.open) return stage.closed;
+  return stage.didNotAttend ? MR_MISSED_TAB : stage.step;
+}
+
+/**
+ * Whether "Didn't attend" can be said now: of a booked interview with no answer yet, by whoever records
+ * it; and by HR alone of one Phoenix holds no booking for, since HR also arranges interviews by phone
+ * (owner, 22 Dec 2026: "the didnt attend is what disappeared", on candidates with nothing booked).
+ */
+export function mrMayMarkAbsent(stage: MrStage, isHr: boolean): boolean {
+  if (mrReschedulableBooking(stage)) return true;
+  return isHr && stage.open && stage.state === "to_book" && !stage.didNotAttend;
+}
+
+/** Whether "In progress" lists the candidate: on a step, with no missed interview waiting for a new time. */
+export function mrInProgress(stage: MrStage): boolean {
+  return stage.open && !stage.didNotAttend;
+}
+
+/** How many candidates sit on each tab, everyone counted once. "In progress" is the steps together. */
+export function mrStageCounts(stages: readonly MrStage[]): Record<MrBoardTab | "in_progress", number> {
+  const counts = Object.fromEntries(["in_progress", ...MR_STEPS, MR_MISSED_TAB, ...MR_CLOSED].map((key) => [key, 0])) as Record<
+    MrBoardTab | "in_progress",
     number
   >;
   for (const stage of stages) {
-    if (stage.open) counts[stage.step] += 1;
-    else counts[stage.closed] += 1;
+    counts[mrBoardTab(stage)] += 1;
+    if (mrInProgress(stage)) counts.in_progress += 1;
   }
   return counts;
 }

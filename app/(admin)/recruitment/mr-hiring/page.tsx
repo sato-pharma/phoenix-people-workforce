@@ -62,7 +62,7 @@ export default async function MrHiringPage({ searchParams }: { searchParams: Pro
       <RecruitmentKpiStrip
         className="mt-4"
         items={[
-          { description: "Screening, booking or the 1st interview result", icon: <ClipboardCheck className="h-4 w-4" />, label: "Waiting for HR", value: waitingForHr },
+          { description: "Screening, booking (a missed interview too) or the 1st interview result", icon: <ClipboardCheck className="h-4 w-4" />, label: "Waiting for HR", value: waitingForHr },
           { description: "A DSM's feedback, an RSM's evaluation, or an NSM's result or recommendation", icon: <Hourglass className="h-4 w-4" />, label: "Waiting for managers", tone: "violet", value: waitingForManagers },
           { description: "The HR Manager's interview result or final decision", icon: <UserRoundCheck className="h-4 w-4" />, label: "Waiting for the HR Manager", tone: "rose", value: waitingForDecision },
           { description: "Interviews booked and not held yet", icon: <CalendarClock className="h-4 w-4" />, label: "Interviews booked", tone: "blue", value: booked },

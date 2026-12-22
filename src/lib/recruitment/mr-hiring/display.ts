@@ -82,7 +82,8 @@ export function mrStageStateLine(stage: MrStage): string {
     case "to_record":
       return "Waiting for HR to screen the CV";
     case "to_book":
-      return stage.didNotAttend && booking ? `Didn't attend · ${cairoWhen(booking.startsAt)} — HR books a new time` : "To book";
+      if (!stage.didNotAttend) return "To book";
+      return `Didn't attend${booking ? ` · ${cairoWhen(booking.startsAt)}` : ""} — HR books a new time`;
     case "booked":
       return booking ? `Booked · ${cairoWhen(booking.startsAt)} · ${where}` : "Booked";
     case "awaiting_result": {
