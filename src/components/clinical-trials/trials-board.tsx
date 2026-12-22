@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxFieldClassName, phxLabelClassName, phxSelectClassName } from "@/components/ui/form-tokens";
-import { filterQuery, phaseLabel, RECENT_DAYS, statusLabel, trialDateLabel, trialUrl, type TrialFilters, type TrialRow } from "@/lib/clinical-trials/rules";
+import { filterQuery, phaseLabel, RECENT_DAYS, statusLabel, trialDateLabel, trialUrl, whoRunsItHere, type TrialFilters, type TrialRow } from "@/lib/clinical-trials/rules";
 import type { ClinicalTrialsPage } from "@/lib/clinical-trials/service";
 import { cn } from "@/lib/utils";
 
@@ -103,7 +103,7 @@ function Filters({ data, basePath }: Props) {
       </label>
       <label className="block">
         <span className={phxLabelClassName}>Search</span>
-        <input className={phxFieldClassName} defaultValue={filters.search} maxLength={80} name="q" placeholder="Drug, company or hospital" type="search" />
+        <input className={phxFieldClassName} defaultValue={filters.search} maxLength={80} name="q" placeholder="Drug or hospital" type="search" />
       </label>
       {filters.recent ? <input name="recent" type="hidden" value={filters.recent} /> : null}
       <div className="flex flex-wrap gap-2 @lg:col-span-3 @4xl:col-span-6">
@@ -176,27 +176,26 @@ function Products({ row }: { row: TrialRow }) {
 
 /** Who runs it here: a Product Manager can visit the hospital, and knows who to ask for. */
 function InEgypt({ row }: { row: TrialRow }) {
-  const rest = row.egyptSites.length - MAX_SITES;
+  const { lead, sites } = whoRunsItHere(row);
+  const rest = sites.length - MAX_SITES;
   return (
     <>
-      {row.egyptSites.length > 0 ? (
-        <span className="block break-words">
-          <span className="font-black text-slate-900">Hospitals in Egypt: </span>
-          {row.egyptSites.slice(0, MAX_SITES).join("; ")}
+      {sites.length > 0 ? (
+        <span className="mt-1 block break-words text-xs text-slate-700">
+          <span className="font-black text-slate-900">Hospitals: </span>
+          {sites.slice(0, MAX_SITES).join("; ")}
           {rest > 0 ? ` and ${rest} more` : ""}
         </span>
       ) : null}
-      {row.leadResearcher ? (
-        <span className="block break-words">
+      {lead ? (
+        <span className="mt-1 block break-words text-xs text-slate-700">
           <span className="font-black text-slate-900">Led by: </span>
-          {[row.leadResearcher, row.leadAffiliation].filter(Boolean).join(", ")}
+          {lead}
         </span>
       ) : null}
     </>
   );
 }
-
-const namesEgypt = (row: TrialRow) => row.inEgypt && (row.egyptSites.length > 0 || row.leadResearcher !== null);
 
 function tested(row: TrialRow): string {
   return row.interventions.length > 0 ? row.interventions.join(", ") : "Not given";
@@ -208,11 +207,11 @@ function TrialsTable({ rows }: { rows: TrialRow[] }) {
       <table className="w-full table-fixed border-collapse text-sm">
         <colgroup>
           <col className="w-[12%]" />
-          <col className="w-[25%]" />
-          <col className="w-[18%]" />
-          <col className="w-[14%]" />
-          <col className="w-[14%]" />
+          <col className="w-[22%]" />
           <col className="w-[17%]" />
+          <col className="w-[22%]" />
+          <col className="w-[13%]" />
+          <col className="w-[14%]" />
         </colgroup>
         <thead>
           <tr className="border-b border-slate-300 text-left text-phx-xs font-black uppercase tracking-wide text-slate-500">
@@ -226,39 +225,30 @@ function TrialsTable({ rows }: { rows: TrialRow[] }) {
         </thead>
         <tbody>
           {rows.map((row) => (
-            <Fragment key={row.nctId}>
-              <tr className="border-t border-slate-200 align-top first:border-t-0">
-                <td className="px-3 py-3">
-                  <Products row={row} />
-                </td>
-                <td className="px-3 py-3">
-                  <TrialTitle row={row} />
-                </td>
-                <td className="break-words px-3 py-3 text-slate-700">{tested(row)}</td>
-                <td className="break-words px-3 py-3">
-                  <span className="block font-bold text-slate-900">{row.sponsor ?? "Not given"}</span>
-                  <span className="mt-0.5 block text-xs text-slate-600">
-                    <Countries row={row} />
-                  </span>
-                </td>
-                <td className="px-3 py-3">
-                  <StatusCell row={row} />
-                </td>
-                <td className="px-3 py-3 text-xs text-slate-600">
-                  <span className="block">{row.dates.start}</span>
-                  <span className="block">{row.dates.end}</span>
-                  <span className="block">Updated {trialDateLabel(row.lastUpdatePosted)}</span>
-                </td>
-              </tr>
-              {namesEgypt(row) ? (
-                <tr>
-                  <td />
-                  <td className="px-3 pb-3 text-xs text-slate-700" colSpan={5}>
-                    <InEgypt row={row} />
-                  </td>
-                </tr>
-              ) : null}
-            </Fragment>
+            <tr className="border-b border-slate-200 align-top last:border-b-0 hover:bg-slate-50" key={row.nctId}>
+              <td className="px-3 py-3">
+                <Products row={row} />
+              </td>
+              <td className="px-3 py-3">
+                <TrialTitle row={row} />
+              </td>
+              <td className="break-words px-3 py-3 text-slate-700">{tested(row)}</td>
+              <td className="break-words px-3 py-3">
+                <span className="block font-bold text-slate-900">{row.sponsor ?? "Not given"}</span>
+                <span className="mt-0.5 block text-xs text-slate-600">
+                  <Countries row={row} />
+                </span>
+                <InEgypt row={row} />
+              </td>
+              <td className="px-3 py-3">
+                <StatusCell row={row} />
+              </td>
+              <td className="px-3 py-3 text-xs text-slate-600">
+                <span className="block">{row.dates.start}</span>
+                <span className="block">{row.dates.end}</span>
+                <span className="block">Updated {trialDateLabel(row.lastUpdatePosted)}</span>
+              </td>
+            </tr>
           ))}
         </tbody>
       </table>
@@ -287,11 +277,7 @@ function TrialsCards({ rows }: { rows: TrialRow[] }) {
           <p className="break-words text-xs text-slate-700">
             <span className="font-black text-slate-900">{row.sponsor ?? "Sponsor not given"}</span> · <Countries row={row} />
           </p>
-          {namesEgypt(row) ? (
-            <p className="text-xs text-slate-700">
-              <InEgypt row={row} />
-            </p>
-          ) : null}
+          <InEgypt row={row} />
           <div className="border-t border-slate-200 pt-2">
             <StatusCell row={row} />
             <p className="mt-1 text-xs text-slate-600">
@@ -306,7 +292,8 @@ function TrialsCards({ rows }: { rows: TrialRow[] }) {
 
 export function TrialsBoard({ data, basePath }: Props) {
   const { board, filters } = data;
-  const recent = filters.recent === "new" ? "new " : filters.recent === "changed" ? "with a changed status" : "";
+  const noun = board.total === 1 ? "trial" : "trials";
+  const what = filters.recent === "new" ? `new ${noun}` : filters.recent === "changed" ? `${noun} with a changed status` : noun;
   return (
     <div className="@container space-y-4">
       <Figures basePath={basePath} data={data} />
@@ -314,7 +301,7 @@ export function TrialsBoard({ data, basePath }: Props) {
       <Filters basePath={basePath} data={data} key={filterQuery(filters, {})} />
       <p className="text-sm text-slate-600">
         <span className="font-bold text-slate-700">
-          {filters.recent === "changed" ? `${board.total} ${board.total === 1 ? "trial" : "trials"} ${recent}` : `${board.total} ${recent}${board.total === 1 ? "trial" : "trials"}`}
+          {board.total.toLocaleString("en-US")} {what}
         </span>
         {board.total > 1 ? ". Trials in Egypt come first, starting with our own ingredients, then the latest updates." : null}
       </p>

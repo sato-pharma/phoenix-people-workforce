@@ -5,7 +5,7 @@ import { JOBS } from "../scripts/cronjob-sync.mjs";
 import { permissionMatrix, type AccessContext, type PhoenixRole } from "../src/lib/auth/permissions.ts";
 import { tellClinicalTrialsNews, trialNoticesFor, type TrialNotice } from "../src/lib/clinical-trials/notify.ts";
 import { carriesTerm, diseaseQuery, findTrialsForWatch, ingredientQuery, isYardstickStudy, readStudy, readTrialsById, type RegistryReader } from "../src/lib/clinical-trials/registry-api.ts";
-import { buildBoard, filterQuery, ownedWatchIds, phaseLabel, readFilters, readTerms, readWatchInput, trialDateLabel, trialDates, trialNews, TRIALS_PER_PAGE } from "../src/lib/clinical-trials/rules.ts";
+import { buildBoard, filterQuery, ownedWatchIds, phaseLabel, readFilters, readTerms, readWatchInput, trialDateLabel, trialDates, trialNews, TRIALS_PER_PAGE, whoRunsItHere } from "../src/lib/clinical-trials/rules.ts";
 import { confirmTrialWatch, refreshClinicalTrials, saveTrialWatch, trialUpsertRow } from "../src/lib/clinical-trials/service.ts";
 import { ClinicalTrialsError, type RegistryTrial, type StoredTrial, type TrialWatch } from "../src/lib/clinical-trials/types.ts";
 import { resolveEmployeePortalNavVisibility } from "../src/lib/employee-portal/navigation.ts";
@@ -219,6 +219,11 @@ export function runClinicalTrialsBoardTests() {
   assert.equal(list({}).figures.oursInEgypt, 2, "a finished trial of our ingredient in Egypt still has a researcher to meet");
   assert.equal(list({ egypt: "1", kind: "ingredient", status: "all" }).total, 2, "and its figure's link lists it");
   assert.deepEqual([list({ q: "assiut" }).total, list({ q: "mona ali" }).total], [1, 1], "a hospital or a researcher can be searched");
+
+  const here = (change: Partial<StoredTrial>) => whoRunsItHere(trial({ countries: ["Egypt"], egyptSites: ["Sohag university"], leadAffiliation: "Sohag University", leadResearcher: "Mona Ali", sponsor: "Sohag University", ...change }));
+  assert.deepEqual(here({}), { lead: "Mona Ali", sites: [] }, "a university that sponsors, hosts and employs is named once");
+  assert.deepEqual(here({ egyptSites: ["Sohag Heart Center"], sponsor: "A company" }), { lead: "Mona Ali, Sohag University", sites: ["Sohag Heart Center"] });
+  assert.deepEqual(here({ countries: ["France"] }), { lead: null, sites: [] }, "a researcher abroad is nobody a Product Manager here can visit");
 
   const many = Array.from({ length: TRIALS_PER_PAGE + 1 }, (_, index) => trial({ nctId: `NCT1${String(index).padStart(7, "0")}` }));
   const last = buildBoard({ filters: readFilters({ page: "9" }, watches, false), ownWatchIds: new Set(), todayIso: TODAY, trials: many, watches });

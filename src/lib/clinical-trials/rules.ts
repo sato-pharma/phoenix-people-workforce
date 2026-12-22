@@ -87,6 +87,17 @@ export function isInEgypt(trial: Pick<StoredTrial, "countries">): boolean {
   return trial.countries.includes("Egypt");
 }
 
+/** The hospitals in Egypt and who leads the trial, each place named once: a university often sponsors, hosts and employs. */
+export function whoRunsItHere(trial: Pick<StoredTrial, "countries" | "sponsor" | "egyptSites" | "leadResearcher" | "leadAffiliation">): { sites: string[]; lead: string | null } {
+  if (!isInEgypt(trial)) return { lead: null, sites: [] };
+  const said = (place: string, places: readonly (string | null)[]) => places.some((other) => other !== null && plainText(other).includes(plainText(place)));
+  const affiliation = trial.leadAffiliation !== null && !said(trial.leadAffiliation, [trial.sponsor, trial.leadResearcher, ...trial.egyptSites]) ? trial.leadAffiliation : null;
+  return {
+    lead: trial.leadResearcher === null ? null : [trial.leadResearcher, affiliation].filter(Boolean).join(", "),
+    sites: trial.egyptSites.filter((site) => !said(site, [trial.sponsor])),
+  };
+}
+
 export type TrialNews = "new_in_egypt" | "started_in_egypt" | "stopped" | "results";
 
 /**
