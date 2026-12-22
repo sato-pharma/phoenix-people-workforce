@@ -72,6 +72,22 @@ export const EVERY_LINES_NAMED_SHOPS: ReadonlyArray<{ book: OtherShopBook; code:
   { book: "epda", code: "1505752", shop: "عبد النبى عبد المنعم حجازى - عين شمس, ش بكر العطار متفرع من ش العشرين", sales: { distributorCode: "EP-PHS", brickId: "B11-11" } },
 ];
 
+/**
+ * 🔴 CODES OF ONE BOOK THE OWNER SAID ARE ONE SHOP (owner, 22 Dec 2026, of الشيماء عادل in نزلة البدرمان, chosen by
+ * Ahmed Abd-Elnaim for Dr منصور سعودي امين: "Yes, one shop"). Two codes of one book at one place under two names are
+ * held back as unknown (`eachBookIsOneShop`): Pharma Overseas files this shop as "ن.م الشيماء عادل البدرمان" and as
+ * "الشيماء عادل الجديدة ـ البدرم". An entry is his word about THOSE codes alone, never a book, a name or a looser match.
+ */
+export const OWNER_ONE_SHOP_CODES: ReadonlyArray<{ book: ShopBook; codes: readonly string[]; shop: string }> = [
+  { book: "pharma_overseas", codes: ["1581383", "1572095"], shop: "الشيماء عادل, نزلة البدرمان، ديرمواس" },
+];
+
+/** Whether the owner said these codes of one book are one shop: every one of them is in one of his entries. */
+export function ownerSaidOneShop(book: ShopBook, codes: readonly string[]): boolean {
+  const keys = codes.map((code) => pharmacyCodeKey(code));
+  return OWNER_ONE_SHOP_CODES.some((entry) => entry.book === book && keys.every((key) => entry.codes.some((code) => pharmacyCodeKey(code) === key)));
+}
+
 /** The sales channel and brick of a named shop off EPDA's own channels (EP-PHS), or null. */
 export function namedShopSalesOf(book: string, code: string): { distributorCode: string; brickId: string } | null {
   const key = pharmacyCodeKey(code);

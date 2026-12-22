@@ -8,6 +8,7 @@ import { otherBookPairs } from "../src/lib/phoenix-crm/potential-sales-rules.ts"
 import { linkCustomerPharmacies, loadPharmacySightings, sheetShopSightings, sheetSourceText } from "../src/lib/phoenix-crm/server/customer-potential.ts";
 import { sheetRowCanBePinned, type SheetPharmacy } from "../src/lib/venues/distributor-address-pin.ts";
 import {
+  ownerSaidOneShop,
   bookOf,
   EVERY_LINES_NAMED_SHOPS,
   isOfferedToEveryLine,
@@ -432,6 +433,16 @@ async function aCustomerOfBothDistributorsIsOneShop() {
     assert.deepEqual(long[0].codes, { ibnSina: null, pharmaOverseas: "0001556095/1512197" }, "a link holds 30 characters: the codes that fit are kept, and a code too short for a link is not one of them");
     const two = await sheetShopSightings([shop("ibn_sina", "111", 400, { placeId: "g1" }), shop("ibn_sina", "222", 400, { placeId: "g1", name: "ص الشفاء" })]);
     assert.deepEqual(recommendPharmacies(two, CLINICS), [], "🔴 two codes of one book at one place under two names: which shop stands there is unknown, so neither is offered");
+    // 🔴 الشيماء عادل (owner, 22 Dec 2026: "Yes, one shop"): his word about these two codes, and no other.
+    const shaimaa = (first: string, second: string) => sheetShopSightings([
+      shop("pharma_overseas", first, 200, { placeId: "g-shaimaa", name: "الشيماء عادل الجديدة ـ البدرم", address: "البدرمان ـ مركز ديرمواس ـ المن" }),
+      shop("pharma_overseas", second, 200, { placeId: "g-shaimaa", name: "ن.م الشيماء عادل البدرمان", address: "نزلة البدرمان ديرمواس المنيا" }),
+    ]);
+    const said = await shaimaa("1581383", "0001572095");
+    assert.equal(recommendPharmacies(said, CLINICS).length, 1, "🔴 two codes the owner said are one shop are offered, once");
+    assert.deepEqual(said[0].codes, { ibnSina: null, pharmaOverseas: "1581383/0001572095" }, "and the link carries both, so the sales of both count");
+    assert.deepEqual(recommendPharmacies(await shaimaa("1581383", "1572096"), CLINICS), [], "🔴 the same names under a code he did not name stay held back");
+    assert.equal(ownerSaidOneShop("ibn_sina", ["1581383", "1572095"]), false, "🔴 his word is about the Pharma Overseas codes, never the same codes in another book");
   });
 }
 
