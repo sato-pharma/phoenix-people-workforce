@@ -455,7 +455,7 @@ export type Candidate = {
 };
 
 export type CandidateSourceContext = {
-  channel: "email" | "whatsapp" | null;
+  channel: "email" | "whatsapp" | "facebook" | null;
   shortLabel: string | null;
   detailLines: string[];
 };

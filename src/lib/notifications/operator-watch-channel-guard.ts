@@ -57,6 +57,7 @@ const OPERATOR_WATCH_EVENTS: ReadonlySet<string> = new Set([
   "background_jobs_run_failed",
 
   // Recruitment alarms and nudges, each written as never email in its own file.
+  "recruitment_facebook_leads_unhealthy",
   "recruitment_inbound_intake_dead_letter",
   "recruitment_inbound_intake_spike",
   "recruitment_stale_send_nudge",

@@ -15,6 +15,7 @@
 //
 // Pure, so every gate is assertable with no database and no Meta.
 
+import type { CandidateMatchReason } from "@/lib/recruitment/candidate-matching";
 import type { InboundCvIntakeOutcome } from "@/lib/recruitment/inbound/cv-intake-service";
 
 export type WhatsAppCvFollowUps = {
@@ -36,12 +37,16 @@ export function decideWhatsAppCvFollowUps(input: {
   /** A coexistence history replay. */
   historical: boolean;
   outcome: InboundCvIntakeOutcome;
+  /** Never optional: a caller that forgets it would leave a Facebook applicant's CV unanswered. */
+  matchReason: CandidateMatchReason | undefined;
 }): WhatsAppCvFollowUps {
   const direct = !input.isImport;
   const onCandidate = input.outcome === "candidate_created" || input.outcome === "candidate_matched";
   // A genuinely new, live applicant. A match already applied, and a replay would reach months of past
-  // senders at once the moment the handset is linked.
-  const newLiveApplicant = direct && !input.historical && input.outcome === "candidate_created";
+  // senders at once the moment the handset is linked. A Facebook applicant's CV matches their form, and it
+  // is still the first CV they ever sent us, so they are thanked like anybody else.
+  const firstCv = input.outcome === "candidate_created" || (onCandidate && input.matchReason === "facebook_applicant");
+  const newLiveApplicant = direct && !input.historical && firstCv;
 
   return {
     acknowledge: newLiveApplicant && input.hasPhone,

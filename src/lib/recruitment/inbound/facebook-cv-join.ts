@@ -1,0 +1,167 @@
+// Recruitment / ATS — the CV a Facebook applicant sends on WhatsApp joins the record their form made.
+//
+// Owner, 23 Dec 2026, "proceed with all ur recommendations": a person who fills in a Facebook hiring form
+// and then sends their CV on WhatsApp was two people until somebody merged them.
+//
+// 🔴 A PHONE NUMBER STILL NEVER DECIDES WHO SOMEBODY IS (candidate-matching.ts). One handset forwards other
+// people's CVs, and matching on it once put three applicants in one record. So this asks for all of it: the
+// CV came from the person's own live chat, a Facebook applicant gave that very number, the name on the CV is
+// theirs, their record is still open, and it holds no CV yet. One person must answer that, not two.
+//
+// 🔴 AND THE CV ITSELF HAS THE LAST WORD. Printing their number or their email settles it. Printing any other,
+// even one the reader was unsure of, keeps the two apart, and so does a name that is only alike ("عمار" and "Omar", "Samer" and "Sameer")
+// or a message forwarded from another chat, unless their number or email is on the page.
+// Anything short of it, or a read that fails, leaves the CV as a record of its own, as before.
+
+import { logError } from "@/lib/observability/log";
+import { latinNameWords, samePersonNameWord } from "@/lib/phoenix-crm/signboard-name-spelling";
+import { personNameWords } from "@/lib/phoenix-crm/signboard-rules";
+import { normalizeEmail, normalizePhone } from "@/lib/recruitment/candidate-matching";
+import { resolveCandidateFullNameFromCv } from "@/lib/recruitment/candidate-name-from-cv";
+import type { ExtractedCandidateFields } from "@/lib/recruitment/cv-extraction-fields";
+import { recruitmentDb, textOrNull } from "@/lib/recruitment/db";
+import { listCandidateFilesByCandidate } from "@/lib/recruitment/files";
+import type { InboundCvIntakeInput } from "@/lib/recruitment/inbound/cv-intake-service";
+import { containsArabicLetter } from "@/lib/text/arabic-fold";
+
+function nameWords(name: string): string[] {
+  return containsArabicLetter(name) ? personNameWords(name).map((part) => part.word) : latinNameWords(name);
+}
+
+/**
+ * Do two full names, each in Arabic or English, belong to one person? The same given name first, then every
+ * other word of the shorter name inside the longer one, in order: "Mohamed Hassan" is "محمد أحمد علي حسن".
+ * A father, a brother or a wife on the same handset has another given name. One word is never enough.
+ */
+export function sameApplicantName(left: string, right: string): boolean {
+  const [short, long] = [nameWords(left), nameWords(right)].sort((a, b) => a.length - b.length);
+  if (short.length < 2 || !samePersonNameWord(short[0], long[0])) return false;
+  let at = 1;
+  for (const word of short.slice(1)) {
+    while (at < long.length && !samePersonNameWord(word, long[at])) at += 1;
+    if (at >= long.length) return false;
+    at += 1;
+  }
+  return true;
+}
+
+/** The given name as it was typed. Two that differ in a letter or a script may be two brothers. */
+function givenNameAsTyped(name: string): string | undefined {
+  if (containsArabicLetter(name)) return nameWords(name)[0];
+  return name.toLowerCase().split(/[^\p{L}]+/u).find((word) => latinNameWords(word).length > 0);
+}
+
+type ReadCv = { fields: ExtractedCandidateFields } | null;
+
+type PrintedContact = { email: string | null; phone: string | null; sure: boolean };
+
+/**
+ * What the document says by itself: whose name, and which numbers and email are printed on it.
+ *
+ * 🔴 The CV reader fills two gaps from the CHAT, both marked unsure: a header it cannot read gets the sender's
+ * profile name, and a CV with no email gets the sender's number as one (rule-extraction/identity.ts). Neither is
+ * on the page, so a name that is only the chat's is no name here, and an email is one only with its "@".
+ */
+function printedOnTheCv(read: ReadCv, fileName: string | null | undefined, chatName: string | null | undefined) {
+  const field = (key: string) => {
+    const found = read?.fields?.[key];
+    return { sure: found?.confidence === "high", text: typeof found?.value === "string" ? found.value.trim() : "" };
+  };
+  const letters = (value: string | null | undefined) => String(value ?? "").toLowerCase().replace(/[^\p{L}]/gu, "");
+  const name = field("fullName");
+  const isTheChats = !name.sure && letters(name.text) === letters(chatName);
+  const email = field("email");
+  const contacts: PrintedContact[] = [
+    { email: email.text.includes("@") ? normalizeEmail(email.text) : null, phone: null, sure: email.sure },
+    ...["phone", "whatsapp"].map((key) => ({ email: null, phone: normalizePhone(field(key).text), sure: field(key).sure })),
+  ];
+  return {
+    contacts: contacts.filter((contact) => contact.email || contact.phone),
+    name: resolveCandidateFullNameFromCv({
+      extractedConfidence: name.sure ? "high" : "low",
+      extractedName: isTheChats ? null : name.text,
+      fileName,
+      senderFullName: "",
+    }),
+  };
+}
+
+type FacebookApplicantRow = {
+  archived_at: string | null;
+  cv_external_url: string | null;
+  email: string | null;
+  full_name: string | null;
+  id: string;
+  phone_norm: string | null;
+  status: string | null;
+  whatsapp: string | null;
+};
+
+const COLUMNS = "id,full_name,status,archived_at,cv_external_url,email,phone_norm,whatsapp";
+
+/** Everybody a Facebook form brought in who gave this number, as their phone or as their WhatsApp. */
+async function facebookApplicantsOnNumber(phoneNorm: string): Promise<FacebookApplicantRow[]> {
+  const onFacebook = () => recruitmentDb().from("ats_candidates").select(COLUMNS).eq("source", "facebook");
+  // The WhatsApp answer is kept as typed, spaces and all, so it is found by its digits and then compared whole.
+  const typed = `%${phoneNorm.slice(-10).split("").join("%")}%`;
+  const [byPhone, byWhatsApp] = await Promise.all([
+    onFacebook().eq("phone_norm", phoneNorm),
+    onFacebook().ilike("whatsapp", typed),
+  ]);
+  if (byPhone.error) throw byPhone.error;
+  if (byWhatsApp.error) throw byWhatsApp.error;
+  const rows = [
+    ...((byPhone.data ?? []) as FacebookApplicantRow[]),
+    ...((byWhatsApp.data ?? []) as FacebookApplicantRow[]).filter((row) => normalizePhone(row.whatsapp) === phoneNorm),
+  ];
+  return [...new Map(rows.map((row) => [row.id, row])).values()];
+}
+
+/** Is this CV the applicant's own? Their number or email, read for sure, is proof; without it, nothing may speak against. */
+function isTheirCv(row: FacebookApplicantRow, cv: ReturnType<typeof printedOnTheCv>, forwarded: boolean): boolean {
+  const name = row.full_name ?? "";
+  if (!sameApplicantName(name, cv.name)) return false;
+  const theirEmail = normalizeEmail(row.email);
+  // By their last ten digits: a CV's contact line can run two numbers together.
+  const theirNumbers = [row.phone_norm, normalizePhone(row.whatsapp)].flatMap((phone) =>
+    phone && phone.length >= 10 ? [phone.slice(-10)] : [],
+  );
+  const isTheirs = ({ email, phone }: PrintedContact) =>
+    email ? email === theirEmail : theirNumbers.some((number) => phone?.includes(number));
+  if (cv.contacts.some((contact) => contact.sure && isTheirs(contact))) return true;
+  return cv.contacts.every(isTheirs) && !forwarded && givenNameAsTyped(name) === givenNameAsTyped(cv.name);
+}
+
+/** The Facebook applicant this WhatsApp CV belongs to, or null. Never throws: a doubt is a separate record. */
+export async function facebookApplicantForCv(
+  input: Pick<
+    InboundCvIntakeInput,
+    "attachment" | "bulkArrival" | "candidate" | "channel" | "identitySource" | "rawMetadata" | "senderDisplayName"
+  >,
+  read: ReadCv,
+): Promise<string | null> {
+  if (input.channel !== "whatsapp" || input.identitySource === "cv" || input.bulkArrival) return null;
+  const phoneNorm = normalizePhone(input.candidate.phone);
+  const cv = printedOnTheCv(read, input.attachment?.fileName, input.senderDisplayName);
+  if (!phoneNorm || phoneNorm.length < 10 || !cv.name) return null;
+  try {
+    const theirs = (await facebookApplicantsOnNumber(phoneNorm)).filter(
+      (row) =>
+        !row.archived_at &&
+        row.status !== "rejected" &&
+        row.status !== "hired" &&
+        !textOrNull(row.cv_external_url) &&
+        isTheirCv(row, cv, input.rawMetadata?.forwarded === true),
+    );
+    if (theirs.length === 0) return null;
+    const files = await listCandidateFilesByCandidate(theirs.map((row) => row.id));
+    const waiting = theirs.filter((row) => !(files.get(row.id) ?? []).some((file) => (file.kind || "cv") === "cv"));
+    return waiting.length === 1 ? waiting[0].id : null;
+  } catch (error) {
+    logError("The Facebook applicant lookup failed; the WhatsApp CV was filed as its own record", {
+      error,
+      labels: { event: "facebook_cv_join_lookup_failed" },
+    });
+    return null;
+  }
+}

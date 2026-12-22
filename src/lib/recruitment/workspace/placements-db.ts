@@ -27,10 +27,10 @@ const PLACEMENTS_TABLE = "ats_candidate_placements";
 const AREA_CACHE_TTL_MS = 10 * 60_000;
 const ID_BATCH = 100;
 
-export type PlacedBy = "whatsapp" | "website" | "hr" | "migration";
+export type PlacedBy = "whatsapp" | "website" | "facebook" | "hr" | "migration";
 
 /** The sources that file a person from their own answers. `hr` is the one that is not. */
-export const ANSWER_PLACEMENT_SOURCES: readonly PlacedBy[] = ["whatsapp", "website", "migration"];
+export const ANSWER_PLACEMENT_SOURCES: readonly PlacedBy[] = ["whatsapp", "website", "facebook", "migration"];
 
 export type PlacementRecord = {
   id: string;

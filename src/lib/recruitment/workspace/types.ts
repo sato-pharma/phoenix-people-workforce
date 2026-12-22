@@ -30,7 +30,7 @@ export type WorkspacePlacement = {
   regionName: string | null;
   areaCode: string | null;
   areaName: string | null;
-  placedBy: "whatsapp" | "website" | "hr" | "migration";
+  placedBy: "whatsapp" | "website" | "facebook" | "hr" | "migration";
   placedByName: string | null;
   placedAt: string;
 };

@@ -165,6 +165,8 @@ export function placedByLabel(placement: WorkspacePlacement): string {
       return "from the WhatsApp reply";
     case "website":
       return "from the careers form";
+    case "facebook":
+      return "from the Facebook form";
     case "migration":
       return "carried over";
     default:

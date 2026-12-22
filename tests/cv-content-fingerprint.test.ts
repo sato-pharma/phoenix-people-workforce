@@ -127,7 +127,7 @@ export async function runCvContentFingerprintTests() {
   //    for this repo's build, so an exhaustive Record does NOT gate a deploy: a missing key compiles,
   //    ships, and renders "(matched by cv_content)" into a recruiter's notification — a raw code in a
   //    human's message, which the owner's rules forbid outright. Only a runtime check catches it.
-  const reasons = ["national_id", "email", "phone", "cv_content"] as const;
+  const reasons = ["national_id", "email", "phone", "cv_content", "facebook_applicant"] as const;
   for (const reason of reasons) {
     const label = MATCH_REASON_LABEL[reason];
     assert.ok(label, `match reason "${reason}" has no human label`);

@@ -145,7 +145,8 @@ export type SourceContextRow = {
  * shows nothing.
  */
 export function describeCandidateSource(row: SourceContextRow | null | undefined): CandidateSourceContext {
-  const channel = row?.channel === "email" || row?.channel === "whatsapp" ? row.channel : null;
+  const channel =
+    row?.channel === "email" || row?.channel === "whatsapp" || row?.channel === "facebook" ? row.channel : null;
 
   if (channel === "email") {
     const subject = cleanLine(row?.subject);
@@ -157,6 +158,17 @@ export function describeCandidateSource(row: SourceContextRow | null | undefined
     if (!context) return { channel, detailLines: [], shortLabel: null };
     const detailLines = [...(context.caption ? [context.caption] : []), ...context.firstMessages];
     return { channel, detailLines, shortLabel: detailLines[0] ?? null };
+  }
+
+  if (channel === "facebook") {
+    const context = (row?.raw_metadata as { sourceContext?: { answers?: unknown } } | null | undefined)?.sourceContext;
+    const detailLines = (Array.isArray(context?.answers) ? context.answers : []).flatMap((item: unknown) => {
+      const answer = item as { label?: unknown; value?: unknown } | null;
+      const value = cleanLine(typeof answer?.value === "string" ? answer.value : null);
+      const label = cleanLine(typeof answer?.label === "string" ? answer.label : null);
+      return value ? [label ? `${label}: ${value}` : value] : [];
+    });
+    return { channel, detailLines, shortLabel: cleanLine(row?.subject) };
   }
 
   return { channel: null, detailLines: [], shortLabel: null };
@@ -195,7 +207,7 @@ export type CandidateSourceChannelBadge = {
 
 export function candidateSourceChannel(
   source: string | null | undefined,
-  context?: { channel: "email" | "whatsapp" | null } | null,
+  context?: { channel: "email" | "whatsapp" | "facebook" | null } | null,
 ): CandidateSourceChannelBadge {
   const resolved = cleanLine(source)?.toLowerCase() ?? context?.channel ?? null;
 
@@ -204,6 +216,9 @@ export function candidateSourceChannel(
   }
   if (resolved === "email") {
     return { key: "email", label: "Email", title: "Arrived as an email to the careers inbox" };
+  }
+  if (resolved === "facebook") {
+    return { key: "other", label: "Facebook", title: "Filled in the form on a Facebook or Instagram hiring advert" };
   }
   if (!resolved) {
     return { key: "manual", label: "Manual", title: "Added directly in Phoenix — it did not arrive by email or WhatsApp" };

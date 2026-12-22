@@ -137,6 +137,10 @@ const STAGE_TONE: Record<CandidateDecisionTab, RecruitmentPillTone> = {
 };
 
 /** The mark beside the channel a CV came in by. */
+/** What the arrival's title and lines are called, by the channel they came on. */
+const SOURCE_TITLE_LABEL = { email: "Subject", facebook: "Form", whatsapp: "Message" } as const;
+const SOURCE_LINES_LABEL = { email: "Message", facebook: "Form answers", whatsapp: "First messages" } as const;
+
 const CHANNEL_ICON: Record<CandidateSourceChannelKey, React.ReactNode> = {
   email: <Mail aria-hidden className="h-3 w-3" />,
   manual: <UserPlus aria-hidden className="h-3 w-3" />,
@@ -695,14 +699,14 @@ export function CandidateRecordPage({ record }: { record: CandidateRecord }) {
               {appliedFor.text ?? <span className="text-phx-ink-soft">Not stated</span>}
             </KeyValue>
             {sourceSubject ? (
-              <KeyValue label={candidate.sourceContext?.channel === "email" ? "Subject" : "Message"}>
+              <KeyValue label={SOURCE_TITLE_LABEL[candidate.sourceContext?.channel ?? "whatsapp"]}>
                 <span className="block" dir="auto">
                   {sourceSubject}
                 </span>
               </KeyValue>
             ) : null}
             {sourceLines.length > 0 ? (
-              <KeyValue label={candidate.sourceContext?.channel === "whatsapp" ? "First messages" : "Message"}>
+              <KeyValue label={SOURCE_LINES_LABEL[candidate.sourceContext?.channel ?? "email"]}>
                 {/* One line per message, each with its own direction: an Arabic line and an English
                     one in the same block must each read from their own side. */}
                 {sourceLines.map((line, index) => (

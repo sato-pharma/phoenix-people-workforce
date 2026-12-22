@@ -195,7 +195,7 @@ export async function runWhatsAppUsernameSenderTests() {
   // What happens after the CV is read. The owner's thank-you rule is unchanged: nothing is sent to a
   // sender with no phone number, and the answers and buffer keyed on a number are left alone.
   const followUpsModule = await import("../src/lib/recruitment/inbound/whatsapp-cv-follow-ups.ts");
-  const created = { historical: false, isImport: false, outcome: "candidate_created" as const };
+  const created = { historical: false, isImport: false, matchReason: undefined, outcome: "candidate_created" as const };
   const noPhoneFollowUps = followUpsModule.decideWhatsAppCvFollowUps({ ...created, hasPhone: false });
   assert.equal(noPhoneFollowUps.acknowledge, false, "a username sender is never sent the CV acknowledgement");
   assert.equal(noPhoneFollowUps.applyAnswers, false, "no classification answers exist for a sender we never asked");

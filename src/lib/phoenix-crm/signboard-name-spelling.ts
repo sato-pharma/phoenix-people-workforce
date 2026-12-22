@@ -222,7 +222,7 @@ const LATIN_HEADS = /^(?:abd|abdel|abdal|abdul|abdol|abo|abu|abou|el|al)$/;
 const LATIN_TAILS = /^(?:[ea]ldin|[ea]lde?n|alah)$/;
 
 /** A Latin name's words: doubled letters one, "Abd El Aty" one word, a name typed twice counted once. */
-function latinNameWords(text: string): string[] {
+export function latinNameWords(text: string): string[] {
   const words: string[] = [];
   let open = false;
   for (const raw of text.normalize("NFD").replace(/[̀-ͯ'’`]/g, "").toLowerCase().split(/[^a-z]+/)) {
@@ -234,6 +234,28 @@ function latinNameWords(text: string): string[] {
     open = isHead;
   }
   return withoutSpecialityWords(words, (word) => word);
+}
+
+const IS_ARABIC = /\p{Script=Arabic}/u;
+const withoutAl = (word: string) => word.replace(/^(?:ال(?=.{3})|[ea]l(?=.{3}))/u, "");
+
+/**
+ * Is one word of a person's name the same word in the other's, each in either script? For comparing two whole
+ * names (a CV and a form); the sign check does not use it. Two English spellings are one only when they are
+ * equal, or both spell exactly the same written-out name: "Sayed" and "Saeed" share a pattern and stay two.
+ */
+export function samePersonNameWord(left: string, right: string): boolean {
+  const [a, b] = [withoutAl(left), withoutAl(right)];
+  const leftIsArabic = IS_ARABIC.test(left);
+  if (leftIsArabic !== IS_ARABIC.test(right)) {
+    const pattern = personPattern(leftIsArabic ? left : right);
+    return pattern !== null && (leftIsArabic ? [right, b] : [left, a]).some((word) => pattern.test(word));
+  }
+  if (leftIsArabic) return oneGivenNameSpelling(a) === oneGivenNameSpelling(b);
+  if (a === b) return true;
+  const spells = (word: string) =>
+    [...WRITTEN_OUT].filter(([, source]) => new RegExp(`^(?:${source})$`).test(word)).map(([name]) => name).join();
+  return spells(a) !== "" && spells(a) === spells(b);
 }
 
 /**
