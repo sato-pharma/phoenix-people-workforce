@@ -48,6 +48,7 @@ export type NotificationTypeEntry = {
   sentFrom: readonly string[];
 };
 
+const AEGIS_MESSAGES = "src/lib/aegis/messages.ts";
 const ATTENDANCE_DIGEST = "src/lib/attendance/digest-notify.ts";
 const AUTOMATED_PAYROLL = "src/lib/automated-payroll/notify.ts";
 const DIRECT_ORDERS = "src/lib/direct-orders/service.ts";
@@ -72,6 +73,13 @@ const VACATION_EMAIL = "src/lib/vacation/email.ts";
 const WEEKLY_PLANS = "src/lib/weekly-planning/service.ts";
 
 export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
+  // ── AEGIS, the separate quality system ──────────────────────────────────────────────────────
+  { module: "aegis", eventType: "message", label: "What waits for you in AEGIS this morning", sentFrom: [AEGIS_MESSAGES] },
+  { module: "aegis", eventType: "message_urgent", label: "Something in AEGIS that cannot wait for the morning", sentFrom: [AEGIS_MESSAGES] },
+  { module: "aegis", eventType: "message_unreached", label: "AEGIS had something that cannot wait for somebody Phoenix could not reach", sentFrom: [AEGIS_MESSAGES] },
+  { module: "aegis", eventType: "link_down", label: "AEGIS has stopped answering Phoenix", sentFrom: [AEGIS_MESSAGES] },
+  { module: "aegis", eventType: "link_back", label: "AEGIS answers Phoenix again", sentFrom: [AEGIS_MESSAGES] },
+
   // ── Attendance ──────────────────────────────────────────────────────────────────────────────
   { module: "attendance", eventType: "attendance_agent_ingestion_stalled", label: "The attendance machines have stopped sending punches", sentFrom: ["src/lib/attendance/ingestion-health.ts"] },
   { module: "attendance_digest", eventType: "week_released", label: "Your attendance week has been released for review", sentFrom: [ATTENDANCE_DIGEST] },
@@ -419,6 +427,8 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   // ── Satoslim online orders ──────────────────────────────────────────────────────────────────
   // The 09:00 daily email to the CEO, copied to the Finance and Admin Manager and the Marketing Manager (owner, 6 Dec 2026).
   { module: "satoslim", eventType: "satoslim_daily_report", label: "Satoslim online orders and returns: daily, weekly (Saturdays) and monthly (the 1st)", sentFrom: ["src/lib/satoslim-orders/daily-report.ts"], delivery: "direct_email" },
+  // The daily 11:00 reminder to Ahmed Amin, copied to the Finance and Admin Manager (owner, 22 Dec 2026).
+  { module: "satoslim", eventType: "satoslim_returns_reminder", label: "Satoslim returns: the daily 11:00 reminder to upload them", sentFrom: ["src/lib/satoslim-orders/returns-reminder.ts"], delivery: "direct_email" },
 
   // ── System and operations ───────────────────────────────────────────────────────────────────
   { module: "system", eventType: "daily_hr_digest", label: "The daily HR digest", sentFrom: ["src/lib/notifications/telegram-operations.ts"] },
@@ -496,6 +506,7 @@ export const UNTYPED_SENDS: ReadonlyArray<{ channel: "email" | "telegram"; file:
   { channel: "telegram", file: "src/lib/auth/password-setup.ts", label: "A temporary password sent to the person's own Telegram" },
   { channel: "telegram", file: "src/lib/email/admin-telegram-mirror.ts", label: "The Super Admin's Telegram copy of every automated email" },
   { channel: "telegram", file: "src/lib/recruitment/inbound/whatsapp-conversation-mirror.ts", label: "A copy of a candidate's WhatsApp conversation" },
+  { channel: "telegram", file: "src/lib/satoslim-orders/comments/run.ts", label: "The Super Admin's alert when Meta refuses the private replies to Satoslim's comments" },
   { channel: "telegram", file: "src/lib/satoslim-orders/meta/health.ts", label: "The Super Admin's alert when Meta changes a Satoslim ad account or rejects an ad" },
   { channel: "telegram", file: "src/lib/satoslim-orders/whatsapp/delivery.ts", label: "The Super Admin's alert when Meta refuses Satoslim order confirmations (no payment method, numbers off WhatsApp)" },
 ];
@@ -503,6 +514,7 @@ export const UNTYPED_SENDS: ReadonlyArray<{ channel: "email" | "telegram"; file:
 // ── Readable names ────────────────────────────────────────────────────────────────────────────
 
 const NOTIFICATION_MODULE_LABELS: Readonly<Record<string, string>> = {
+  aegis: "AEGIS (quality system)",
   attendance: "Attendance",
   attendance_digest: "Weekly attendance review",
   birthday: "Birthdays",

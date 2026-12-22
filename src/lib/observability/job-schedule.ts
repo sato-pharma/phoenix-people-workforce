@@ -329,11 +329,17 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   { slug: "phoenix-satoslim-orders-sync", kind: "cron", schedule: "*/2 * * * *", graceSeconds: 30 * 60 },
   // The Satoslim daily email (owner, 6 Dec 2026: "09:00, yesterday's orders"; 10 Dec 2026: "sent at 8:30 a.m.").
   { slug: "phoenix-satoslim-daily-report", kind: "cron", schedule: "30 8 * * *", graceSeconds: 2 * HOUR },
+  // The daily reminder to upload the Satoslim returns (owner, 22 Dec 2026: every day at 11 AM). In-house only. NEW declaration.
+  { slug: "phoenix-satoslim-returns-reminder", kind: "cron", schedule: "0 11 * * *", graceSeconds: 2 * HOUR },
   // Satoslim on Meta — the hourly "Meta account health" read (owner, 7 Dec 2026): each ad account's status, the ads
   // Meta rejected and the follower counts, with a Telegram to the Super Admin only when something changed. Every
   // hour at :57 except 09:57, which the approval nudge holds alone. Grace three hours: one missed hour only delays
   // an alert; three means the watch has stopped. In-house only. NEW declaration.
   { slug: "phoenix-satoslim-meta-health", kind: "cron", schedule: "57 0-8,10-23 * * *", graceSeconds: 3 * HOUR },
+  // The private replies to Satoslim's Facebook and Instagram comments (owner, 22 Dec 2026): every five minutes, on
+  // minutes ending 3 and 8, so never 09:57. Off by default: a run with the switch off reads nothing and is green.
+  // Must match scripts/cronjob-sync.mjs exactly. In-house only. NEW declaration.
+  { slug: "phoenix-satoslim-comment-replies", kind: "cron", schedule: "3,8,13,18,23,28,33,38,43,48,53,58 * * * *", graceSeconds: 1 * HOUR },
   { slug: "phoenix-reconciliation-check", kind: "cron", schedule: "40 4 * * *", graceSeconds: 2 * HOUR },
   // The weekly attendance review's clock (REC-049, 19 Nov 2026). On cron-job.org since 10 Dec 2026
   // (scripts/cronjob-sync.mjs `attendance-weekly-digest`, Africa/Cairo, so no summer shift): until then a

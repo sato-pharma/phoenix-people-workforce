@@ -103,6 +103,12 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   // step so a future caller relying on policy resolution cannot reintroduce the email.
   "attendance.attendance_agent_ingestion_stalled": { channels: ["in_app", "push"], permissionResource: "admin", priority: "high", recipientStrategy: ["permission_based"] },
   "attendance.*": { channels: ["in_app", "email", "push"], recipientStrategy: ["employee"] },
+  // AEGIS, the separate quality system (owner, 22 Dec 2026: its messages are read inside Phoenix). The bell and
+  // the phone, never email or Telegram: src/lib/aegis/messages.ts names the person and passes the two channels
+  // itself. Harm to a patient, a recall and the last day of a report to the Authority do not wait for the morning, and neither does the news that one of them reached nobody.
+  "aegis.message_urgent": { actionUrlRequired: true, bypassQuietHours: true, channels: ["in_app", "push"], priority: "high", recipientStrategy: ["cc"] },
+  "aegis.message_unreached": { actionUrlRequired: true, bypassQuietHours: true, channels: ["in_app", "push"], priority: "high", recipientStrategy: ["cc"] },
+  "aegis.*": { actionUrlRequired: true, channels: ["in_app", "push"], recipientStrategy: ["cc"] },
   // Weekly attendance review (owner rule 2026-09-17, replacing 2026-09-15's "never email"): once the
   // Super Admin releases a week, and when a disputed day is decided, the employee is told by email to
   // their own work address, by Telegram and in-app. Recipients are passed explicitly (the employee
@@ -467,7 +473,7 @@ export const DEFAULT_POLICY_ACKNOWLEDGED: Readonly<Record<string, { eventTypes: 
   "telegram": { eventTypes: ["telegram_onboarding_link"], why: "a direct email; the engine's policy is never read" },
   "production_planning": { eventTypes: ["production_expiry_alarm", "production_reorder_alarm"], why: "direct emails to the recipients named on the production planning screen; no policy is read" },
   "recruitment.website-apply": { eventTypes: ["careers_application_confirmation"], why: "a direct email to the applicant; no policy is read" },
-  "satoslim": { eventTypes: ["satoslim_daily_report"], why: "a direct email to the three people the owner named (6 Dec 2026), addressed by the sender; no policy is read" },
+  "satoslim": { eventTypes: ["satoslim_daily_report", "satoslim_returns_reminder"], why: "direct emails to the people the owner named (6, 10 and 22 Dec 2026), addressed by the sender; no policy is read" },
   "sales": { eventTypes: ["weekly_sales_uploaded", "targets_uploaded", "sos_monthly_closing_report"], why: "direct emails built and addressed by the sales module; no policy is read" },
   // ── Engine notices that name their own recipients and channels and take the default row for the rest ──
   "report_it": { eventTypes: ["report_it_new_report"], why: "in-app to the report's owners, who are named by the sender; its email is a durable direct email" },
