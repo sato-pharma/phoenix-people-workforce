@@ -30,3 +30,20 @@ submitting the drop request."*
   selection before anything is sent (`pruneSelection`).
 
 Logic: `src/lib/phoenix-crm/bulk-drop.ts`. Pinned by `tests/phoenix-crm-bulk-drop.test.ts`.
+
+## The off-plan visits, the same way
+
+Owner, 2026-12-22: *"in Phoenix CRM, in off-plan visits, make me able to multiple select and respond"*.
+
+- Team tab, Off-plan visits. "Approve all" on a card (2026-10-02) covered one rep's one day and only the
+  person holding the step, so the Administrator, who holds none, had to press every visit by itself.
+- Every visit the viewer can answer now has a tick box, with **Select all** in one bar above the cards,
+  then **Approve** or **Refuse** behind a confirm. The step filter, the search and the Rep picker narrow
+  what is ticked. A refusal carries one note that every chosen rep reads.
+- No new route and no migration: each visit is posted to `/api/phoenix-crm/visits/unplanned` in turn,
+  with its own version, so the step, the approver check and the rep's notice are the single-visit ones.
+- An approval takes the step the visit is at. One at the manager's step goes on to SFE and the notice
+  says so; one at SFE's step counts from then. One that cannot be saved is named with its rep.
+
+Logic: `src/lib/phoenix-crm/offplan-respond.ts`; screen: `offplan-bulk-bar.tsx`. Pinned by
+`tests/phoenix-crm-offplan-day.test.ts` (A3).

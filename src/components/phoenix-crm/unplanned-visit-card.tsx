@@ -29,10 +29,12 @@ import { crmPost, errorCodeOf, messageOf } from "@/components/phoenix-crm/api";
 import { cairoStamp, countText, dayLabelLong } from "@/components/phoenix-crm/format";
 import { listText } from "@/components/phoenix-crm/labels";
 import { OffPlanStandingStrip } from "@/components/phoenix-crm/offplan-allowance";
+import type { OffPlanSelection } from "@/components/phoenix-crm/offplan-bulk-bar";
 import { CrmPhotoThumb } from "@/components/phoenix-crm/photo";
 import {
   CrmButton,
   CrmCard,
+  CrmCheck,
   CrmField,
   CrmNote,
   CrmPill,
@@ -89,9 +91,14 @@ function approveAllStep(visits: ReadonlyArray<TeamUnplannedVisit>): "manager" | 
 /**
  * THE one decision of one off-plan visit — the route its own Approve and Refuse post to, and the route
  * "Approve all" posts to once per visit. The route reads the step from the row and checks this person
- * against it every time (server/unplanned.ts `decideUnplannedVisit`), and notifies the rep of each.
+ * against it every time (server/unplanned.ts `decideUnplannedVisit`), and notifies the rep of each. The
+ * section's "Answer several at once" (offplan-bulk-bar.tsx) posts through it too, once per ticked visit.
  */
-function postOffPlanDecision(visit: TeamUnplannedVisit, decision: "approve" | "refuse", note: string | null): Promise<unknown> {
+export function postOffPlanDecision(
+  visit: TeamUnplannedVisit,
+  decision: "approve" | "refuse",
+  note: string | null,
+): Promise<{ status: UnplannedVisitStatus }> {
   return crmPost("/api/phoenix-crm/visits/unplanned", offPlanDecisionBody(visit, decision, note), "visit");
 }
 
@@ -101,13 +108,16 @@ export type OffPlanDayNotice = { tone: NoteTone; title: string; message: ReactNo
 function OffPlanVisitRow({
   disabled,
   onChanged,
+  selection,
   showStatus,
   visit,
 }: {
-  /** "Approve all" is running on this card. */
+  /** "Approve all" is running on this card, or the section's bulk answer is. */
   disabled: boolean;
   /** A decision saved; the Team tab reads its counts again. */
   onChanged: (message: string) => void;
+  /** The tick box of "Answer several at once", on a visit this viewer can answer. */
+  selection?: OffPlanSelection;
   /** The card's own pill does not already say which step this visit waits on. */
   showStatus: boolean;
   visit: TeamUnplannedVisit;
@@ -161,6 +171,11 @@ function OffPlanVisitRow({
 
   return (
     <div className="grid min-w-0 gap-3 py-3 first:pt-0 last:pb-0">
+      {selection && savedHere === null ? (
+        <CrmCheck checked={selection.checked} disabled={locked} onChange={selection.onChange}>
+          Select to answer with the others
+        </CrmCheck>
+      ) : null}
       <div className="flex min-w-0 items-start gap-3">
         {visit.photoPath ? (
           <CrmPhotoThumb
@@ -274,15 +289,20 @@ function OffPlanVisitRow({
  * only, and each visit says whose step it is waiting on.
  */
 export function OffPlanDayCard({
+  busy,
   day,
   onBatchDone,
   onChanged,
+  selectionOf,
 }: {
+  /** The section's bulk answer is running: nothing on the card can be pressed until it is over. */
+  busy: boolean;
   day: OffPlanDay<TeamUnplannedVisit>;
   /** "Approve all" has run: what went through, and by name what did not. */
   onBatchDone: (notice: OffPlanDayNotice) => void;
   /** One visit's own decision saved; the Team tab reads its counts again. */
   onChanged: (message: string) => void;
+  selectionOf: (visitId: string) => OffPlanSelection | undefined;
 }) {
   const targets = approveAllTargets(day);
   const [confirming, setConfirming] = useState(false);
@@ -354,7 +374,7 @@ export function OffPlanDayCard({
               be approved is named, and the others stand.
             </p>
             <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-              <CrmButton onClick={() => void approveAll()} variant="primary">
+              <CrmButton disabled={busy} onClick={() => void approveAll()} variant="primary">
                 {`Approve all ${count}`}
               </CrmButton>
               <CrmButton onClick={() => setConfirming(false)}>Not yet</CrmButton>
@@ -362,7 +382,7 @@ export function OffPlanDayCard({
           </div>
         ) : (
           <div className="mb-3 flex min-w-0 flex-wrap items-center gap-2">
-            <CrmButton busy={running} onClick={() => setConfirming(true)} variant="primary">
+            <CrmButton busy={running} disabled={busy} onClick={() => setConfirming(true)} variant="primary">
               {running
                 ? `Approving ${countText(Math.min((done ?? 0) + 1, targets.length))} of ${count}…`
                 : `Approve all ${count}${step === "manager" ? " · they go to SFE" : step === "sfe" ? " · they count" : ""}`}
@@ -382,9 +402,10 @@ export function OffPlanDayCard({
       <div className="grid min-w-0 divide-y divide-slate-100">
         {day.visits.map((visit) => (
           <OffPlanVisitRow
-            disabled={running}
+            disabled={running || busy}
             key={visit.visitId}
             onChanged={onChanged}
+            selection={selectionOf(visit.visitId)}
             showStatus={!visit.canDecide && !onlyStatus}
             visit={visit}
           />
