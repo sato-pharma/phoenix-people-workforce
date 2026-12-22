@@ -32,7 +32,6 @@
 
 
 ## Inbox — new notes land here
-- [Linking a rep's returned pharmacy sheet](linking-a-reps-returned-pharmacy-sheet-2026-12-21.md) - as the rep through linkCustomerPharmacies, nearest first under 4, one shop under two spellings is the same shop; scripts + undo in F:\PHX backup.
 
 
 
