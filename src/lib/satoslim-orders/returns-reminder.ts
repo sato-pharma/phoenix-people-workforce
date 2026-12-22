@@ -2,7 +2,6 @@ import { systemDeployment } from "@/config/system-settings";
 import { sendTemplatedEmail } from "@/lib/email-templates/service";
 
 import { workEmailsOf } from "./daily-report";
-import { longDate } from "./daily-report-content";
 import { cairoToday } from "./summary-shape";
 
 /**
@@ -12,7 +11,7 @@ import { cairoToday } from "./summary-shape";
  *
  * Easy Orders records no returns, so the sheet loaded on the Satoslim page is their only way into Phoenix, and by
  * 22 Dec 2026 none had ever been loaded. It goes every day, Fridays included, whatever was loaded before, and carries
- * no figure. Both people are held by HR ID and their work emails are read live. The wording is editable in
+ * no figure. It is written in Arabic, right to left ("make it arabic"). Both people are held by HR ID and their work emails are read live. The wording is editable in
  * /admin/email-templates under "Satoslim Returns Reminder".
  */
 
@@ -24,6 +23,14 @@ export const SATOSLIM_RETURNS_UPLOAD_PATH = "/employee-portals/satoslim#returns-
 
 export type SatoslimReturnsReminderResult = { sent: true; day: string } | { sent: false; day: string; reason: string };
 
+/** "الأربعاء، 23 ديسمبر 2026" for a Cairo day (YYYY-MM-DD), with the digits 0 to 9. */
+function arabicLongDate(day: string): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Intl.DateTimeFormat("ar-EG-u-nu-latn", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(
+    new Date(Date.UTC(y, m - 1, d)),
+  );
+}
+
 export async function sendSatoslimReturnsReminder(now: Date = new Date()): Promise<SatoslimReturnsReminderResult> {
   const day = cairoToday(now);
   const [to, cc] = await Promise.all([
@@ -34,10 +41,10 @@ export async function sendSatoslimReturnsReminder(now: Date = new Date()): Promi
 
   const result = await sendTemplatedEmail({
     context: {
-      ctaLabel: "Upload the returns",
+      ctaLabel: "رفع المرتجعات",
       ctaUrl: `${systemDeployment.productionUrl}${SATOSLIM_RETURNS_UPLOAD_PATH}`,
-      periodLabel: longDate(day),
-      reportName: "Daily returns reminder",
+      periodLabel: arabicLongDate(day),
+      reportName: "التذكير اليومي بالمرتجعات",
     },
     fallbackTo: to,
     // One reminder a day, whatever the scheduler retries.

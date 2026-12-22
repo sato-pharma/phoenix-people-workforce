@@ -76,16 +76,27 @@ export async function runSatoslimReturnsReminderTests() {
   assert.deepEqual([mail.to, mail.cc, mail.bcc], [[TO], [CC], []], "to Ahmed Amin, copied to the Finance and Admin Manager, and to nobody else");
 
   // ── What it says ───────────────────────────────────────────────────────────────────────────────────
-  assert.equal(mail.subject, "Reminder: upload the Satoslim returns to Phoenix · Wednesday, 23 December 2026");
+  assert.equal(mail.subject, "تذكير: رفع مرتجعات Satoslim على فينيكس · الأربعاء، 23 ديسمبر 2026");
   for (const part of [mail.html, mail.text]) {
-    assert.match(part, /If there are any Satoslim returns, please don(?:'|&#39;|&apos;)t forget to upload them to Phoenix today\./);
+    assert.ok(part.includes("إذا كانت هناك أي مرتجعات لـ Satoslim، يرجى عدم نسيان رفعها على فينيكس اليوم."));
     assert.ok(!part.includes("{{"), "no token is left unfilled");
   }
-  // The test loader stubs the shared plain-text layout, so the closing line and the button are read on the HTML.
-  assert.ok(mail.html.includes("If there are no returns, there is nothing to do."));
+  // The test loader stubs the shared plain-text layout, so the rest is read on the HTML.
+  assert.ok(mail.html.includes(">الأستاذ أحمد، تحية طيبة،</p>"), "it greets Mr Ahmed");
+  assert.ok(mail.html.includes("إذا لم توجد مرتجعات، فلا يلزم أي إجراء."));
   assert.ok(mail.html.includes(`href="https://phoenix-hr.satopharma.com${SATOSLIM_RETURNS_UPLOAD_PATH}"`), "the button opens the upload box");
-  assert.ok(mail.html.includes(">Satoslim</p>") && mail.html.includes(">Daily returns reminder</p>"), "Satoslim's own dress, under its own name");
-  assert.ok(mail.html.includes(">RETURNS TO UPLOAD</p>") && !mail.html.includes("THE ORDERS OF"), "the band never says the email reports orders");
+  assert.ok(mail.html.includes(">Satoslim</p>") && mail.html.includes(">التذكير اليومي بالمرتجعات</p>"), "Satoslim's own dress, under its own name");
+
+  // Owner, 22 Dec 2026: "make it arabic": the whole sheet, right to left, with no English sentence left from the report's dress.
+  assert.match(mail.html, /<html lang="ar" dir="rtl">/);
+  assert.match(mail.html, /<table class="ss-shell" role="presentation" dir="rtl"/, "the direction is on the table too: Gmail drops it from <html>");
+  for (const english of ["THE ORDERS OF", "Best regards", "Confidential", "Easy Orders", "Dear "]) {
+    assert.ok(!mail.html.includes(english), `no "${english}" in the Arabic email`);
+  }
+  // Arabic letters are joined: a spaced-out Arabic label falls apart.
+  for (const [, style, words] of mail.html.matchAll(/style="([^"]*)"[^>]*>([^<]+)</g)) {
+    if (/[\u0600-\u06FF]/.test(words)) assert.ok(!/letter-spacing:[1-9]/.test(style), `no letter-spacing on "${words.trim()}"`);
+  }
 
   // ── Once a day: the key is the Cairo day, not the UTC one ──────────────────────────────────────────
   const again = await run(staff, new Date("2026-12-23T09:40:00Z"));

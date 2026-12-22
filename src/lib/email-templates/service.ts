@@ -858,16 +858,16 @@ const templateDefaults: Record<EmailTemplateKey, EmailTemplateDefinition> = {
     templateKey: "satoslim_daily_report",
     templateName: "Satoslim Daily Report",
   },
-  // The daily 11:00 reminder (owner, 22 Dec 2026). English like every other email here, in Satoslim's own dress.
+  // The daily 11:00 reminder, in Satoslim's own dress. ARABIC on his word (owner, 22 Dec 2026: "make it arabic").
   satoslim_returns_reminder: {
-    bodyHtml: "<p>If there are any Satoslim returns, please don't forget to upload them to Phoenix today.</p><p>On the Satoslim page, under <strong>Load the agency's returns sheet</strong>, choose the Excel or CSV file and press <strong>Load returns</strong>. The sheet needs one row per returned order, with its order number.</p>",
-    bodyText: "If there are any Satoslim returns, please don't forget to upload them to Phoenix today.\n\nOn the Satoslim page, under Load the agency's returns sheet, choose the Excel or CSV file and press Load returns. The sheet needs one row per returned order, with its order number.",
-    closingText: "If there are no returns, there is nothing to do.",
-    description: "The 11:00 daily reminder to Ahmed Amin, copied to the Finance and Admin Manager, to upload the Satoslim returns to Phoenix. It carries no figures.",
-    greeting: "Dear Ahmed,",
+    bodyHtml: "<p>تذكير: إذا كانت هناك أي مرتجعات لـ Satoslim، يرجى عدم نسيان رفعها على فينيكس اليوم.</p><p>من صفحة Satoslim، في خانة <strong>Load the agency's returns sheet</strong>، يرجى اختيار ملف Excel أو CSV ثم الضغط على <strong>Load returns</strong>. يحتوي الملف على سطر لكل طلب مرتجع، ومعه رقم الطلب.</p>",
+    bodyText: "تذكير: إذا كانت هناك أي مرتجعات لـ Satoslim، يرجى عدم نسيان رفعها على فينيكس اليوم.\n\nمن صفحة Satoslim، في خانة Load the agency's returns sheet، يرجى اختيار ملف Excel أو CSV ثم الضغط على Load returns. يحتوي الملف على سطر لكل طلب مرتجع، ومعه رقم الطلب.",
+    closingText: "إذا لم توجد مرتجعات، فلا يلزم أي إجراء.",
+    description: "The 11:00 daily reminder to Ahmed Amin, copied to the Finance and Admin Manager, to upload the Satoslim returns to Phoenix. In Arabic; it carries no figures.",
+    greeting: "الأستاذ أحمد، تحية طيبة،",
     isActive: true,
-    previewText: "If there are any returns, please upload them to Phoenix today.",
-    subject: "Reminder: upload the Satoslim returns to Phoenix · {{periodLabel}}",
+    previewText: "إذا كانت هناك أي مرتجعات، يرجى رفعها على فينيكس اليوم.",
+    subject: "تذكير: رفع مرتجعات Satoslim على فينيكس · {{periodLabel}}",
     templateKey: "satoslim_returns_reminder",
     templateName: "Satoslim Returns Reminder",
   },
@@ -2760,7 +2760,7 @@ export async function previewTemplate(templateKey: string, input: {
     context = { ...input.context, ...sampleClosingPublishedContext() };  } else if (templateKey === EMAIL_TEMPLATE_KEYS.SATOSLIM_DAILY_REPORT && !text(input.context?.detailsTable).includes("<table")) {
     context = { ...sampleSatoslimDailyContext(), ...input.context, detailsTable: sampleSatoslimDailyContext().detailsTable };
   } else if (templateKey === EMAIL_TEMPLATE_KEYS.SATOSLIM_RETURNS_REMINDER) {
-    context = { periodLabel: "Wednesday, 23 December 2026", reportName: "Daily returns reminder", ...input.context };
+    context = { periodLabel: "الأربعاء، 23 ديسمبر 2026", reportName: "التذكير اليومي بالمرتجعات", ...input.context };
   }
   // Use the real employee's values when the admin supplied a sample HR ID, otherwise show
   // representative samples so a custom token never previews as a blank gap.
