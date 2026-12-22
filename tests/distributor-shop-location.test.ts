@@ -242,6 +242,37 @@ function twoVillagesAreSearchedFromTheirOwnCentre() {
   assert.equal(searchedFromItsTown(mallawi("ش الجلاء ملوى", "هاني شوقي")).brickName, "ملاوى", "a ملوى shop keeps its brick's centre");
 }
 
+/**
+ * Seven villages from the Pedia sheets (owner, 22 Dec 2026: "FIND THE PEDIA NOW", then "deep audit, find an accurate
+ * location"). The rows, the brick centres and Google's points are the real ones of that day; each point stands in the
+ * village OpenStreetMap names, and العباسية's beside Google's own العباسية post office.
+ */
+function sevenPediaVillagesAreSearchedFromTheirOwnCentre() {
+  const cases: Array<{ address: string; brick: [string, string, number, number]; google: [number, number]; name: string; village: string }> = [
+    { address: "دمياط الجديدة . الحي الخامس .", brick: ["B207-1", "دمياط", 31.41754, 31.81444], google: [31.43312, 31.65256], name: "رشا ايوب دمياط الجديدة", village: "دمياط الجديدة" },
+    { address: "العباسية مركز كفر سعد", brick: ["B207-6", "كفر سعد", 31.35397, 31.68491], google: [31.39097, 31.63981], name: "الطبلاوي كفر سعد", village: "العباسية" },
+    { address: "دفش - سمالوط", brick: ["B130-38", "سمالوط", 28.31395, 30.71034], google: [28.36095, 30.71391], name: "ميرفت نصحى-دفش", village: "دفش" },
+    { address: "بنى محمد المراونه- مركز ابنوب", brick: ["B161-M1", "أبنوب", 27.26498, 31.15409], google: [27.28331, 31.07231], name: "احمد عبد الباسط- بنى محمد", village: "بني محمديات" },
+    { address: "ش الفداء ابشنا بم", brick: ["B191-2", "مدينة بنى سويف", 29.06613, 31.09939], google: [29.14654, 31.05171], name: "احمد محمد شعبان", village: "إبشنا" },
+    { address: "قرية كوم الفرج مركز ابو المطام", brick: ["B155-1", "أبو المطامير", 30.91176, 30.17185], google: [30.97631, 30.05538], name: "فؤاد عبد الهادى سلام كوم الفرج", village: "كوم الفرج" },
+    { address: "منيه شنتنا عياش المحله", brick: ["B192-1", "المحله الكبرى", 30.96967, 31.16808], google: [30.92937, 31.13659], name: "الاء محمد عصام الدين الباز", village: "منية شنتنا عياش" },
+  ];
+  for (const c of cases) {
+    const shop = sheet({ address: c.address, brickCentre: { latitude: c.brick[2], longitude: c.brick[3] }, brickId: c.brick[0], brickName: c.brick[1], name: c.name });
+    const point = { lat: c.google[0], lng: c.google[1] };
+    assert.equal(verdictFromThePoint(shop, "g", point).verdict, "far_from_brick", `from the ${c.brick[1]} centre, the ${c.village} shop is refused`);
+    assert.equal(searchedFromItsTown(shop).brickName, c.village, `🔴 a ${c.village} shop is searched around ${c.village}`);
+    assert.equal(verdictFromThePoint(searchedFromItsTown(shop), "g", point).verdict, "located", `🔴 and Google's listing in ${c.village} is placed`);
+  }
+  const damietta = (address: string, name = "محمد") => searchedFromItsTown(sheet({ address, brickCentre: { latitude: 31.41754, longitude: 31.81444 }, brickId: "B207-1", brickName: "دمياط", name })).brickName;
+  assert.equal(damietta("32840الحى الخامس مج28قطعه", "محمد جمال بحيرى"), "دمياط الجديدة", "the Ibn Sina row names only its district, and the fifth district is New Damietta's");
+  assert.equal(damietta("دمياط – شارع الكوبري الجديد"), "دمياط", "🔴 old Damietta's new bridge is not New Damietta");
+  assert.equal(damietta("كفر سعددمياط ش المستشفى الجديدة"), "دمياط", "nor is a new hospital");
+  assert.equal(damietta("0 دمياط", "وليد دمياط الجديدة"), "دمياط الجديدة", "an address naming no district: the name says New Damietta");
+  const kafrSaad = (name: string) => searchedFromItsTown(sheet({ address: "ش الجيش كفر سعد", brickCentre: { latitude: 31.35397, longitude: 31.68491 }, brickId: "B207-6", brickName: "كفر سعد", name })).brickName;
+  assert.equal(kafrSaad("محمد العباسي"), "كفر سعد", "a pharmacist called العباسي is not the village العباسية");
+}
+
 async function theSearchAsksForTheIdAlone() {
   const key = process.env.GOOGLE_MAPS_SERVER_KEY;
   process.env.GOOGLE_MAPS_SERVER_KEY = "test-key";
@@ -684,6 +715,7 @@ export async function runDistributorShopLocationTests(): Promise<void> {
   await theSearchAsksForTheIdAlone();
   await aDamanhourShopIsSearchedFromDamanhour();
   twoVillagesAreSearchedFromTheirOwnCentre();
+  sevenPediaVillagesAreSearchedFromTheirOwnCentre();
   await everyShopIsSearchedAndItsPlaceChecked();
   await theMonthsFreeAllowanceIsNeverPassed();
   await aFailedLookupIsKeptNowhere();

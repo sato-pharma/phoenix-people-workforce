@@ -115,6 +115,16 @@ function pharmacyCalled(name: string): string {
  * a Google pin since they have codes"): البدرمان stands 11.3 km from the دير مواس centre and الروضة 7 km from the ملوى
  * one, so every shop of both was refused as far from its brick and two doctors there were offered none. Each village's
  * centre is its OpenStreetMap place point; a shop that names no village keeps its brick's centre.
+ *
+ * Seven more, from the Pedia sheets' doctors still short of two pharmacies (owner, 22 Dec 2026: "FIND THE PEDIA NOW",
+ * then, when asked whether to pin shops past the 5 km check, "deep audit, find an accurate location, use Yellow
+ * Pages"). Sixteen Google listings bore the sheet shop's own name in the village its address names, and the app
+ * refused every one as far from its brick: the brick's one centre stands in the markaz town, or, for New Damietta,
+ * in old Damietta 16 km away. Each point was checked against the village before it was trusted: OpenStreetMap
+ * places it in that village, and for العباسية (no OpenStreetMap point) Google's own العباسية post office and prep
+ * school stand 140 m and 70 m from the shop. Yellow Pages lists none of these village shops. New Damietta takes a
+ * narrow pattern, because "الجديد" alone is old Damietta's new bridge; a shop whose name alone says دمياط الجديدة
+ * stands in one of its districts.
  */
 const TOWNS_OF_ONE_BRICK: Readonly<Record<string, ReadonlyArray<{ town: string; named: RegExp; centre: { latitude: number; longitude: number } }>>> = {
   "B182-1": [
@@ -123,6 +133,13 @@ const TOWNS_OF_ONE_BRICK: Readonly<Record<string, ReadonlyArray<{ town: string; 
   ],
   "B132-36": [{ town: "البدرمان", named: /بدرم/, centre: { latitude: 27.66577, longitude: 30.7420257 } }],
   "B204-2": [{ town: "الروضة", named: /روض/, centre: { latitude: 27.8003229, longitude: 30.8609387 } }],
+  "B207-1": [{ town: "دمياط الجديدة", named: /دمياط ?ال?جديد|(?:^|\s)د ?\. ?ال?جديد|الح[ىي] ?ال?خامس/, centre: { latitude: 31.43645, longitude: 31.67814 } }],
+  "B207-6": [{ town: "العباسية", named: /عباسي[ةه]/, centre: { latitude: 31.39023, longitude: 31.63865 } }],
+  "B130-38": [{ town: "دفش", named: /دفش/, centre: { latitude: 28.36211, longitude: 30.71395 } }],
+  "B161-M1": [{ town: "بني محمديات", named: /بن[ىي] ?محمد/, centre: { latitude: 27.28152, longitude: 31.07689 } }],
+  "B191-2": [{ town: "إبشنا", named: /[اإأ]بشنا/, centre: { latitude: 29.145, longitude: 31.05008 } }],
+  "B155-1": [{ town: "كوم الفرج", named: /كوم ?الفرج/, centre: { latitude: 30.97778, longitude: 30.05278 } }],
+  "B192-1": [{ town: "منية شنتنا عياش", named: /شنتنا/, centre: { latitude: 30.93042, longitude: 31.13342 } }],
 };
 
 /** The shop as it is searched: from the one town of its brick its address (else its name) names, else from the brick. */
