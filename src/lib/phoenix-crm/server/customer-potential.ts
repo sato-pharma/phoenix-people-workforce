@@ -95,7 +95,7 @@ import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { potentialStage, type PotentialStage } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import { customerStates } from "@/lib/phoenix-crm/server/potential-territories";
 import { forgetPotentialSalesBasis } from "@/lib/phoenix-crm/server/potential-sales-basis-cache";
-import { isEveryLinesBook, isOfferedToEveryLine, isShopBook, linksAnyDistributor, sheetAddressesAgree, sheetNamesAgree, SHOP_BOOK_NAME, shopDisplayName, shopLinkKey, type ShopBook } from "@/lib/venues/distributor-shop-location";
+import { isEveryLinesBook, isOfferedToEveryLine, isShopBook, linksAnyDistributor, ownerSaidOneShop, sheetAddressesAgree, sheetNamesAgree, SHOP_BOOK_NAME, shopDisplayName, shopLinkKey, type ShopBook } from "@/lib/venues/distributor-shop-location";
 import { readDistributorShopsInBox, type LocatedShop } from "@/lib/venues/distributor-shop-location-service";
 import { codesPlacedByAPerson } from "@/lib/venues/pharmacy-location-on-file";
 
@@ -404,11 +404,14 @@ function sheetShopCodes(rows: ReadonlyArray<LocatedShop>): SheetShopCodes {
   };
 }
 
-/** Each book's codes at one place are one shop: one code, or one name at one address (`sheetNamesAgree`, `sheetAddressesAgree`). */
+/**
+ * Each book's codes at one place are one shop: one code, one name at one address (`sheetNamesAgree`, `sheetAddressesAgree`),
+ * or codes the owner said are one shop (`ownerSaidOneShop`).
+ */
 function eachBookIsOneShop(rows: ReadonlyArray<LocatedShop>): boolean {
   return [...new Set(rows.map((row) => row.book))].every((book) => {
     const codes = rows.filter((row) => row.book === book);
-    return codes.length < 2 || (sheetNamesAgree(codes.map((row) => row.name)) && sheetAddressesAgree(codes.map((row) => row.address)));
+    return codes.length < 2 || ownerSaidOneShop(book, codes.map((row) => row.code)) || (sheetNamesAgree(codes.map((row) => row.name)) && sheetAddressesAgree(codes.map((row) => row.address)));
   });
 }
 
