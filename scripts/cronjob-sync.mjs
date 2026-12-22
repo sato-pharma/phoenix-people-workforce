@@ -171,6 +171,15 @@ const JOBS = {
     schedule: { hours: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23], minutes: [57], mdays: [-1], months: [-1], wdays: [-1] },
     requestTimeout: 300,
   },
+  "satoslim-ad-spend": {
+    title: "Phoenix — Satoslim Meta ad spend",
+    path: "/api/cron/satoslim-ad-spend",
+    // Every hour at :25 (owner, 22 Dec 2026), matching JOB_SCHEDULES. Read-only: what each Meta campaign spent over the
+    // last seven Cairo days, about a dozen GETs answered in under ten seconds. With no META_MARKETING_ACCESS_TOKEN the
+    // run answers { ran: false } and reads nothing.
+    schedule: { hours: [-1], minutes: [25], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 300,
+  },
   "brick-move-drain": {
     title: "Phoenix — brick move rollup drain",
     path: "/api/cron/brick-move-drain",

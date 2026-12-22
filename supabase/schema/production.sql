@@ -44901,6 +44901,167 @@ CREATE FUNCTION public.phx_sales_vs_target_range(p_from text, p_to text) RETURNS
 ALTER FUNCTION public.phx_sales_vs_target_range(p_from text, p_to text) OWNER TO postgres;
 
 --
+-- Name: phx_satoslim_ad_costs(date, date, text[], date); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_satoslim_ad_costs(p_from date, p_to date, p_accounts text[], p_confirmed_from date) RETURNS jsonb
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $_$
+  with held as (
+    -- The days EVERY account ads run from is held for. An account never read leaves nothing to compare.
+    select
+      case when count(*) = cardinality(p_accounts) then max(held_from) end as held_from,
+      case when count(*) = cardinality(p_accounts) then min(held_to) end as held_to
+    from public.satoslim_ad_spend_accounts
+    where account_id = any (p_accounts) and held_from is not null
+  ),
+  period as (
+    -- greatest() and least() pass over a null, so days not held are asked for by name: nothing held is no period.
+    select
+      case when held_from is not null then greatest(p_from, held_from) end as day_from,
+      case when held_to is not null then least(p_to, held_to) end as day_to,
+      held_from, held_to
+    from held
+  ),
+  campaigns as (
+    -- Every campaign ever held, by its newest name.
+    select distinct on (campaign_id) campaign_id, account_id, campaign_name, objective
+    from public.satoslim_ad_spend_days
+    order by campaign_id, day desc
+  ),
+  spend as (
+    select s.campaign_id,
+      sum(s.spend) as spend,
+      coalesce(sum(s.spend) filter (where s.day >= p_confirmed_from), 0) as spend_asked,
+      min(s.day) as first_day,
+      max(s.day) as last_day
+    from public.satoslim_ad_spend_days s, period
+    where s.day between period.day_from and period.day_to and s.spend > 0
+    group by s.campaign_id
+  ),
+  replaced as (
+    -- Phoenix's replacement order → the buyer's own order, from the chat that made it.
+    select distinct on ((c.answers->'easy_orders'->'replacement'->>'order_number')::int)
+      (c.answers->'easy_orders'->'replacement'->>'order_number')::int as replacement_number,
+      c.easy_orders_id as buyer_order_id
+    from public.satoslim_whatsapp_conversations c
+    where jsonb_typeof(c.answers->'easy_orders'->'replacement') = 'object'
+      and (c.answers->'easy_orders'->'replacement'->>'order_number') ~ '^[0-9]+$'
+  ),
+  every_order as (
+    select
+      coalesce((buyer.ordered_at at time zone 'Africa/Cairo')::date, (so.ordered_at at time zone 'Africa/Cairo')::date) as day,
+      lower(trim(coalesce(so.status, ''))) as order_status,
+      nullif(trim(so.utm_campaign), '') as tag,
+      so.traffic_source
+    from period
+    join public.satoslim_online_orders so
+      on so.ordered_at >= (period.day_from::timestamp at time zone 'Africa/Cairo')
+      and so.ordered_at < ((period.day_to + 9)::timestamp at time zone 'Africa/Cairo')
+    left join replaced rep on rep.replacement_number = so.order_number
+    left join public.satoslim_online_orders buyer on buyer.easy_orders_id = rep.buyer_order_id and buyer.order_number <> so.order_number
+  ),
+  live as (
+    select o.*,
+      c.campaign_id,
+      o.day >= p_confirmed_from as asked,
+      o.day >= p_confirmed_from and o.order_status in (
+        'confirmed', 'paid', 'processing', 'waiting_for_pickup', 'in_delivery', 'delivered',
+        'returning_from_delivery', 'request_refund', 'refund_in_progress', 'refunded') as is_confirmed
+    from every_order o
+    cross join period
+    left join campaigns c on c.campaign_id = o.tag
+    where o.day between period.day_from and period.day_to
+      and o.order_status not in ('canceled', 'cancelled')
+  ),
+  brought as (
+    select campaign_id, count(*) as orders, count(*) filter (where asked) as orders_asked, count(*) filter (where is_confirmed) as confirmed
+    from live where campaign_id is not null group by campaign_id
+  ),
+  per_campaign as (
+    select c.campaign_id, c.account_id, c.campaign_name, c.objective, s.first_day, s.last_day, s.spend, s.spend_asked,
+      coalesce(b.orders, 0) as orders, coalesce(b.orders_asked, 0) as orders_asked, coalesce(b.confirmed, 0) as confirmed
+    from spend s
+    join campaigns c using (campaign_id)
+    left join brought b using (campaign_id)
+  ),
+  -- Orders Meta brought that no spend of these days stands beside. Shown apart: never spread over the campaigns.
+  apart as (
+    select
+      case when l.campaign_id is not null or l.tag ~ '^[0-9]{12,}$' then 'no_spend' else 'no_number' end as kind,
+      l.asked, l.is_confirmed
+    from live l
+    where (l.campaign_id is not null or l.traffic_source in ('Facebook', 'Instagram'))
+      and not exists (select 1 from spend s where s.campaign_id = l.campaign_id)
+  )
+  select jsonb_build_object(
+    'held_from', (select held_from from period),
+    'held_to', (select held_to from period),
+    'from', (select day_from from period),
+    'to', (select day_to from period),
+    'campaigns', coalesce((select jsonb_agg(to_jsonb(p) order by p.spend desc, p.campaign_id) from per_campaign p), '[]'::jsonb),
+    'no_spend', (select jsonb_build_object('orders', count(*), 'orders_asked', count(*) filter (where asked), 'confirmed', count(*) filter (where is_confirmed)) from apart where kind = 'no_spend'),
+    'no_number', (select jsonb_build_object('orders', count(*), 'orders_asked', count(*) filter (where asked), 'confirmed', count(*) filter (where is_confirmed)) from apart where kind = 'no_number'),
+    'other_orders', (select count(*) from live) - (select coalesce(sum(orders), 0) from per_campaign) - (select count(*) from apart)
+  );
+$_$;
+
+ALTER FUNCTION public.phx_satoslim_ad_costs(p_from date, p_to date, p_accounts text[], p_confirmed_from date) OWNER TO postgres;
+
+--
+-- Name: phx_satoslim_ad_spend_save(text, text, text, text, date, date, timestamp with time zone, jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_satoslim_ad_spend_save(p_account_id text, p_name text, p_currency text, p_time_zone text, p_from date, p_to date, p_read_at timestamp with time zone, p_rows jsonb) RETURNS integer
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_held_from date;
+  v_held_to date;
+  v_saved integer;
+begin
+  if p_from is null or p_to is null or p_from > p_to then
+    raise exception 'The days to save are not a range: % to %', p_from, p_to;
+  end if;
+
+  insert into public.satoslim_ad_spend_accounts (account_id) values (p_account_id) on conflict (account_id) do nothing;
+  select held_from, held_to into v_held_from, v_held_to
+  from public.satoslim_ad_spend_accounts where account_id = p_account_id for update;
+
+  -- The held days have no hole in them: a day nobody read must never look like a day with no spend.
+  if v_held_from is not null and (p_from > v_held_to + 1 or p_to < v_held_from - 1) then
+    raise exception 'Saving % to % would leave a gap beside the days held (% to %)', p_from, p_to, v_held_from, v_held_to;
+  end if;
+
+  delete from public.satoslim_ad_spend_days where account_id = p_account_id and day between p_from and p_to;
+
+  insert into public.satoslim_ad_spend_days (account_id, campaign_id, day, campaign_name, objective, spend, updated_at)
+  select p_account_id, r.campaign_id, r.day, r.campaign_name, r.objective, r.spend, p_read_at
+  from jsonb_to_recordset(coalesce(p_rows, '[]'::jsonb))
+    as r(campaign_id text, day date, campaign_name text, objective text, spend numeric)
+  where r.day between p_from and p_to;
+  get diagnostics v_saved = row_count;
+
+  update public.satoslim_ad_spend_accounts
+  set name = coalesce(p_name, name),
+      currency = p_currency,
+      time_zone = p_time_zone,
+      held_from = least(coalesce(held_from, p_from), p_from),
+      held_to = greatest(coalesce(held_to, p_to), p_to),
+      last_run_at = p_read_at,
+      last_read_at = p_read_at,
+      last_error = null
+  where account_id = p_account_id;
+
+  return v_saved;
+end;
+$$;
+
+ALTER FUNCTION public.phx_satoslim_ad_spend_save(p_account_id text, p_name text, p_currency text, p_time_zone text, p_from date, p_to date, p_read_at timestamp with time zone, p_rows jsonb) OWNER TO postgres;
+
+--
 -- Name: phx_satoslim_orders_summary(date, date); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -53568,6 +53729,33 @@ ALTER TABLE public.admin_telegram_mirror_copies ALTER COLUMN id ADD GENERATED AL
     NO MAXVALUE
     CACHE 1
 );
+
+--
+-- Name: aegis_link; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.aegis_link (
+    id smallint DEFAULT 1 NOT NULL,
+    last_answer_at timestamp with time zone,
+    down_since timestamp with time zone,
+    down_why text,
+    told jsonb DEFAULT '[]'::jsonb NOT NULL,
+    people jsonb DEFAULT '[]'::jsonb NOT NULL,
+    admins jsonb DEFAULT '[]'::jsonb NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT aegis_link_admins_check CHECK ((jsonb_typeof(admins) = 'array'::text)),
+    CONSTRAINT aegis_link_id_check CHECK ((id = 1)),
+    CONSTRAINT aegis_link_people_check CHECK ((jsonb_typeof(people) = 'array'::text)),
+    CONSTRAINT aegis_link_told_check CHECK ((jsonb_typeof(told) = 'array'::text))
+);
+
+ALTER TABLE public.aegis_link OWNER TO postgres;
+
+--
+-- Name: TABLE aegis_link; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.aegis_link IS 'One row: how the link to AEGIS (the separate quality system) is doing. Last answer, down since and who was told, whom AEGIS is open to from Phoenix, and its administrators. No message and no record of AEGIS is kept here.';
 
 --
 -- Name: api_rate_limit_buckets; Type: TABLE; Schema: public; Owner: postgres
@@ -75467,6 +75655,154 @@ ALTER TABLE public.sato_email_templates OWNER TO postgres;
 COMMENT ON TABLE public.sato_email_templates IS 'Fixed templates for the Sato Email Composer. Manual email only: no system event sends one of these.';
 
 --
+-- Name: satoslim_ad_spend_accounts; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_ad_spend_accounts (
+    account_id text NOT NULL,
+    name text,
+    currency text,
+    time_zone text,
+    held_from date,
+    held_to date,
+    last_run_at timestamp with time zone,
+    last_read_at timestamp with time zone,
+    last_error text,
+    CONSTRAINT satoslim_ad_spend_accounts_check CHECK (((held_from IS NULL) = (held_to IS NULL))),
+    CONSTRAINT satoslim_ad_spend_accounts_check1 CHECK (((held_from IS NULL) OR (held_from <= held_to)))
+);
+
+ALTER TABLE public.satoslim_ad_spend_accounts OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_ad_spend_accounts; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_ad_spend_accounts IS 'One row per Satoslim ad account: the Cairo days of spend held without a gap, when Meta last answered, and why a newer read failed.';
+
+--
+-- Name: COLUMN satoslim_ad_spend_accounts.last_error; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_ad_spend_accounts.last_error IS 'Why the newest read was not saved. Null once Meta answers again. The days already held stay as they were.';
+
+--
+-- Name: satoslim_ad_spend_alerts; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_ad_spend_alerts (
+    campaign_id text NOT NULL,
+    alerted_on date NOT NULL,
+    alerted_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE public.satoslim_ad_spend_alerts OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_ad_spend_alerts; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_ad_spend_alerts IS 'The last day the Super Admin was told, by Telegram, that a campaign spends with no confirmed order behind it.';
+
+--
+-- Name: satoslim_ad_spend_days; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_ad_spend_days (
+    account_id text NOT NULL,
+    campaign_id text NOT NULL,
+    day date NOT NULL,
+    campaign_name text NOT NULL,
+    objective text,
+    spend numeric(14,2) NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT satoslim_ad_spend_days_spend_check CHECK ((spend >= (0)::numeric))
+);
+
+ALTER TABLE public.satoslim_ad_spend_days OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_ad_spend_days; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_ad_spend_days IS 'What each Meta campaign of Satoslim spent on each Cairo day, read-only from Meta by /api/cron/satoslim-ad-spend. Meta reports by the ad account''s own hours; Phoenix files each hour under its Cairo day.';
+
+--
+-- Name: satoslim_comment_replies; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_comment_replies (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    platform text NOT NULL,
+    comment_id text NOT NULL,
+    person_id text,
+    comment_text text DEFAULT ''::text NOT NULL,
+    link text,
+    status text NOT NULL,
+    reason text,
+    commented_at timestamp with time zone NOT NULL,
+    sent_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT satoslim_comment_replies_platform_check CHECK ((platform = ANY (ARRAY['facebook'::text, 'instagram'::text]))),
+    CONSTRAINT satoslim_comment_replies_status_check CHECK ((status = ANY (ARRAY['claimed'::text, 'sent'::text, 'unsure'::text, 'failed'::text, 'skipped'::text, 'team'::text])))
+);
+
+ALTER TABLE public.satoslim_comment_replies OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_comment_replies; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_comment_replies IS 'One row per comment Phoenix answered in private, passed to the team or could not answer. Unique on the comment: the row is the claim, written before the send.';
+
+--
+-- Name: COLUMN satoslim_comment_replies.status; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_replies.status IS 'claimed = being sent; sent = Meta confirmed; unsure = no answer came back, never sent again; failed = Meta refused this comment; skipped = already answered; team = health or a complaint, for a person.';
+
+--
+-- Name: satoslim_comment_settings; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_comment_settings (
+    id smallint DEFAULT 1 NOT NULL,
+    enabled boolean DEFAULT false NOT NULL,
+    enabled_at timestamp with time zone,
+    facebook_on boolean DEFAULT true NOT NULL,
+    instagram_on boolean DEFAULT true NOT NULL,
+    reply_body text,
+    connection text DEFAULT 'never'::text NOT NULL,
+    connection_detail text,
+    last_run_at timestamp with time zone,
+    last_read_at timestamp with time zone,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_by_hr_id text,
+    CONSTRAINT satoslim_comment_settings_connection_check CHECK ((connection = ANY (ARRAY['never'::text, 'ok'::text, 'trouble'::text, 'refused'::text, 'blocked'::text]))),
+    CONSTRAINT satoslim_comment_settings_id_check CHECK ((id = 1))
+);
+
+ALTER TABLE public.satoslim_comment_settings OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_comment_settings; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_comment_settings IS 'One row: the switch, channels and wording of the private replies to Satoslim''s Facebook and Instagram comments, and what Meta answered on the last run. Holds no token.';
+
+--
+-- Name: COLUMN satoslim_comment_settings.enabled_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_settings.enabled_at IS 'When the switch was last turned on. A comment written before it is never answered.';
+
+--
+-- Name: COLUMN satoslim_comment_settings.reply_body; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_settings.reply_body IS 'His wording, or null for the code default (src/lib/satoslim-orders/comments/rules.ts). {offers} and {link} are filled at send time.';
+
+--
 -- Name: satoslim_meta_health; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -79593,6 +79929,13 @@ ALTER TABLE ONLY public.admin_cleanup_events
 
 ALTER TABLE ONLY public.admin_telegram_mirror_copies
     ADD CONSTRAINT admin_telegram_mirror_copies_pkey PRIMARY KEY (id);
+
+--
+-- Name: aegis_link aegis_link_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.aegis_link
+    ADD CONSTRAINT aegis_link_pkey PRIMARY KEY (id);
 
 --
 -- Name: api_rate_limit_buckets api_rate_limit_buckets_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -84653,6 +84996,48 @@ ALTER TABLE ONLY public.sato_email_sends
 
 ALTER TABLE ONLY public.sato_email_templates
     ADD CONSTRAINT sato_email_templates_pkey PRIMARY KEY (template_key);
+
+--
+-- Name: satoslim_ad_spend_accounts satoslim_ad_spend_accounts_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_ad_spend_accounts
+    ADD CONSTRAINT satoslim_ad_spend_accounts_pkey PRIMARY KEY (account_id);
+
+--
+-- Name: satoslim_ad_spend_alerts satoslim_ad_spend_alerts_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_ad_spend_alerts
+    ADD CONSTRAINT satoslim_ad_spend_alerts_pkey PRIMARY KEY (campaign_id);
+
+--
+-- Name: satoslim_ad_spend_days satoslim_ad_spend_days_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_ad_spend_days
+    ADD CONSTRAINT satoslim_ad_spend_days_pkey PRIMARY KEY (account_id, campaign_id, day);
+
+--
+-- Name: satoslim_comment_replies satoslim_comment_replies_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_comment_replies
+    ADD CONSTRAINT satoslim_comment_replies_pkey PRIMARY KEY (id);
+
+--
+-- Name: satoslim_comment_replies satoslim_comment_replies_platform_comment_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_comment_replies
+    ADD CONSTRAINT satoslim_comment_replies_platform_comment_id_key UNIQUE (platform, comment_id);
+
+--
+-- Name: satoslim_comment_settings satoslim_comment_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_comment_settings
+    ADD CONSTRAINT satoslim_comment_settings_pkey PRIMARY KEY (id);
 
 --
 -- Name: satoslim_meta_health satoslim_meta_health_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -93213,6 +93598,24 @@ CREATE INDEX sato_email_media_created_at_idx ON public.sato_email_media USING bt
 CREATE INDEX sato_email_sends_created_at_idx ON public.sato_email_sends USING btree (created_at DESC);
 
 --
+-- Name: satoslim_ad_spend_days_day_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX satoslim_ad_spend_days_day_idx ON public.satoslim_ad_spend_days USING btree (day);
+
+--
+-- Name: satoslim_comment_replies_commented_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX satoslim_comment_replies_commented_at_idx ON public.satoslim_comment_replies USING btree (commented_at DESC);
+
+--
+-- Name: satoslim_comment_replies_status_created_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX satoslim_comment_replies_status_created_idx ON public.satoslim_comment_replies USING btree (status, created_at DESC);
+
+--
 -- Name: satoslim_online_orders_details_pending_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -99989,6 +100392,12 @@ CREATE POLICY admin_cleanup_events_service_role_all ON public.admin_cleanup_even
 ALTER TABLE public.admin_telegram_mirror_copies ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: aegis_link; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.aegis_link ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: api_rate_limit_buckets; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -104891,6 +105300,12 @@ CREATE POLICY phoenix_crm_voice_uploads_service_role ON public.phoenix_crm_voice
 CREATE POLICY phx_access_scopes_service_role ON public.access_scopes TO service_role USING ((( SELECT auth.role() AS role) = 'service_role'::text)) WITH CHECK ((( SELECT auth.role() AS role) = 'service_role'::text));
 
 --
+-- Name: aegis_link phx_aegis_link_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_aegis_link_service_role ON public.aegis_link TO service_role USING (true) WITH CHECK (true);
+
+--
 -- Name: app_auth_users phx_app_auth_users_service_role; Type: POLICY; Schema: public; Owner: postgres
 --
 
@@ -106229,6 +106644,36 @@ ALTER TABLE public.sato_email_sends ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.sato_email_templates ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: satoslim_ad_spend_accounts; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_ad_spend_accounts ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: satoslim_ad_spend_alerts; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_ad_spend_alerts ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: satoslim_ad_spend_days; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_ad_spend_days ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: satoslim_comment_replies; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_comment_replies ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: satoslim_comment_settings; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_comment_settings ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: satoslim_meta_health; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -111599,6 +112044,20 @@ REVOKE ALL ON FUNCTION public.phx_sales_vs_target_range(p_from text, p_to text) 
 GRANT ALL ON FUNCTION public.phx_sales_vs_target_range(p_from text, p_to text) TO service_role;
 
 --
+-- Name: FUNCTION phx_satoslim_ad_costs(p_from date, p_to date, p_accounts text[], p_confirmed_from date); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_satoslim_ad_costs(p_from date, p_to date, p_accounts text[], p_confirmed_from date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_satoslim_ad_costs(p_from date, p_to date, p_accounts text[], p_confirmed_from date) TO service_role;
+
+--
+-- Name: FUNCTION phx_satoslim_ad_spend_save(p_account_id text, p_name text, p_currency text, p_time_zone text, p_from date, p_to date, p_read_at timestamp with time zone, p_rows jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_satoslim_ad_spend_save(p_account_id text, p_name text, p_currency text, p_time_zone text, p_from date, p_to date, p_read_at timestamp with time zone, p_rows jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_satoslim_ad_spend_save(p_account_id text, p_name text, p_currency text, p_time_zone text, p_from date, p_to date, p_read_at timestamp with time zone, p_rows jsonb) TO service_role;
+
+--
 -- Name: FUNCTION phx_satoslim_orders_summary(p_from date, p_to date); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -112690,6 +113149,12 @@ GRANT ALL ON TABLE public.admin_telegram_mirror_copies TO service_role;
 --
 
 GRANT ALL ON SEQUENCE public.admin_telegram_mirror_copies_id_seq TO service_role;
+
+--
+-- Name: TABLE aegis_link; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.aegis_link TO service_role;
 
 --
 -- Name: TABLE api_rate_limit_buckets; Type: ACL; Schema: public; Owner: postgres
@@ -116716,6 +117181,36 @@ GRANT ALL ON TABLE public.sato_email_sends TO service_role;
 --
 
 GRANT ALL ON TABLE public.sato_email_templates TO service_role;
+
+--
+-- Name: TABLE satoslim_ad_spend_accounts; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_ad_spend_accounts TO service_role;
+
+--
+-- Name: TABLE satoslim_ad_spend_alerts; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_ad_spend_alerts TO service_role;
+
+--
+-- Name: TABLE satoslim_ad_spend_days; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_ad_spend_days TO service_role;
+
+--
+-- Name: TABLE satoslim_comment_replies; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_comment_replies TO service_role;
+
+--
+-- Name: TABLE satoslim_comment_settings; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_comment_settings TO service_role;
 
 --
 -- Name: TABLE satoslim_meta_health; Type: ACL; Schema: public; Owner: postgres

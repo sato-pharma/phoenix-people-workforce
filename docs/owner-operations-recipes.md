@@ -1242,6 +1242,25 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   workflow on merge; its heartbeat is `phoenix-satoslim-meta-health` (red only when Phoenix cannot save the reading).
 - Built 7 Dec 2026 (PR 992). The token was first saved on 8 Dec 2026, about 01:45 Cairo.
 
+### What each Satoslim order costs in Meta ads ("which campaign is losing", "load the ad spend again")
+
+- **Where:** "What the Meta ads cost" on `/admin/satoslim`, for the period chosen at the top. The Super Admin's alone
+  (`canSeeSatoslimAdSpend`); another seat is one line there, on his word.
+- **How it works:** `/api/cron/satoslim-ad-spend`, hourly at :25, runs `runSatoslimAdSpend`
+  (`src/lib/satoslim-orders/meta/ad-spend.ts`): GETs only, with the token of the recipe above. Each run reads the last
+  seven Cairo days again and replaces them (`phx_satoslim_ad_spend_save`); `phx_satoslim_ad_costs(from, to, accounts,
+  confirmed_from)` puts the spend beside the live orders by Meta's campaign number in `utm_campaign`.
+- **To load past days again** (`runSatoslimAdSpend({ days: { from, to } })`, at most 14 days at a time, newest first,
+  touching the days already held): from the PRIMARY checkout, which is the one linked to Railway,
+  `railway run --service phoenix-people-workforce --environment production -- node <checkout>/scripts/run-ts.mjs <script.ts>`.
+  Loaded back to 1 Dec 2025 on 22 Dec 2026. Meta keeps hourly spend about 13 months and answers an EMPTY list, not an
+  error, for older days: `hoursAddUp` refuses to save those.
+- **Proof:** `select account_id, held_from, held_to, last_read_at, last_error from satoslim_ad_spend_accounts`, and a
+  month's `sum(spend)` against Ads Manager. The main account keeps its hours 12 behind UTC, so its months differ from
+  Ads Manager by the last half day; "Satoslim new" matches to the piastre.
+- **An order with no campaign number** came through a link with a fixed word (`conv_broad`, `msg_sales`). The cure is in
+  the ad's link, on the agency's side: `utm_campaign={{campaign.id}}`.
+
 ### Change one of the Satoslim bot's automatic replies ("change the bot's answer about X to …")
 
 - **Not a runner job yet.** Call `saveSatoslimReply(key, body, defaultBody)`

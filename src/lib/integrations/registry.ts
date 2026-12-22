@@ -482,9 +482,9 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
     name: "Meta ad accounts (Satoslim)",
     provider: "Meta",
     category: "Online orders",
-    usedFor: "Reads, read-only, the status of Satoslim's ad accounts, the ads Meta rejected and the follower counts every hour, for the Satoslim dashboard's Meta account health section.",
+    usedFor: "Reads, read-only, the status of Satoslim's ad accounts, the ads Meta rejected, the follower counts and what each campaign spent every hour, for the Satoslim dashboard.",
     credential: { kind: "env", anyOf: [["META_MARKETING_ACCESS_TOKEN"]] },
-    health: { kind: "heartbeat", slugs: ["phoenix-satoslim-meta-health"] },
+    health: { kind: "heartbeat", slugs: ["phoenix-satoslim-meta-health", "phoenix-satoslim-ad-spend"] },
   },
   // ── Hiring ─────────────────────────────────────────────────────────────────────────────────────────────
   {

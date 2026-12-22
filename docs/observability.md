@@ -891,6 +891,7 @@ policy):
    | `phoenix-satoslim-orders-sync` | `*/2 * * * *` | 30m | cron-job.org (armed by the auto-arm workflow on merge) · **in-house only** |
    | `phoenix-satoslim-daily-report` | `30 8 * * *` | 2h | cron-job.org (armed by the auto-arm workflow on merge) · **in-house only** |
    | `phoenix-satoslim-meta-health` | `57 0-8,10-23 * * *` | 3h | cron-job.org (armed by the auto-arm workflow on merge) · **in-house only** |
+   | `phoenix-satoslim-ad-spend` | `25 * * * *` | 3h | cron-job.org (armed by the auto-arm workflow on merge) · **in-house only** |
    | `phoenix-direct-orders-expire-held` | `17 2 * * *` | 2h | cron-job.org job `8313165` |
    | `phoenix-direct-orders-probation` | `27 2 * * *` | 2h | cron-job.org job `8313177` |
    | `phoenix-db-health-snapshot` | `17 */6 * * *` | 2h | cron-job.org job `8242721` |
@@ -1042,6 +1043,7 @@ policy):
    | `phoenix-satoslim-orders-sync` | `sales in-house-only` | Copies the Satoslim online orders from the agency's Easy Orders store every two minutes (at most 30 reads a run: new orders, then the history backwards) and starts the buyer's WhatsApp confirmation when that bot is switched on. A red means new orders are not reaching the Satoslim dashboard or the daily email. |
    | `phoenix-satoslim-daily-report` | `sales in-house-only` | Sends the 08:30 email of yesterday's Satoslim online orders and returns to the CEO, copied to the Finance and Admin Manager, the Marketing Manager, Ahmed Amin and the HR Manager. A red means the read failed and no email went (a failed read is never mailed as "no orders"). |
    | `phoenix-satoslim-meta-health` | `sales in-house-only` | Reads, read-only, what Meta says about Satoslim's three ad accounts (status and disable reason), its rejected ads and its page and Instagram followers, hourly at :57 except 09:57, and sends the Super Admin one Telegram only when something changed. A Meta failure is a reading, not a red; a red means Phoenix could not save the reading, so the Satoslim dashboard's Meta section is going stale. |
+   | `phoenix-satoslim-ad-spend` | `sales in-house-only` | Reads, read-only, what each of Satoslim's Meta campaigns spent over the last seven Cairo days, hourly at :25, for the cost of each confirmed order on the Satoslim dashboard, and names to the Super Admin a campaign that spent for three days with no confirmed order. A Meta failure is recorded and shown on the dashboard, not a red; a red means Phoenix could not save the spend. |
    | `phoenix-direct-orders-expire-held` | `direct-orders` | The held-order 14-day clock: it expires any direct order still held 14 days after it was parked and tells the requester. A red means the held lane is filling with orders nothing will drain. |
    | `phoenix-direct-orders-probation` | `direct-orders` | The 90-day probation sweep: it promotes every provisional pharmacy that has earned a footprint and reports the ones whose window closed in silence, to the owner and the CEO. A red means neither happened. |
    | `phoenix-db-health-snapshot` | `platform` | Takes the query-statistics snapshot every six hours. A red means there is no recent baseline to compare a slow page against. |

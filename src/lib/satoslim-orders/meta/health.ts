@@ -78,7 +78,7 @@ export function scrubMetaToken(message: string, token: string): string {
 }
 
 /** One GET on the Graph API. Never throws: a failure is a reading that says why. */
-async function graphGet(path: string, token: string, fetcher: MetaFetch): Promise<MetaReading<Record<string, unknown>>> {
+export async function graphGet(path: string, token: string, fetcher: MetaFetch): Promise<MetaReading<Record<string, unknown>>> {
   let response: Awaited<ReturnType<MetaFetch>>;
   try {
     response = await fetcher(`https://graph.facebook.com/${graphApiVersion()}/${path}`, {

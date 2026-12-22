@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { Boxes, Download, MessageCircle, PackageCheck, ReceiptText, RotateCcw, ShoppingBag, TriangleAlert } from "lucide-react";
+import { BadgeCheck, Banknote, Boxes, Download, MessageCircle, PackageCheck, ReceiptText, RotateCcw, ShoppingBag, TriangleAlert } from "lucide-react";
 
 import { AdminCallout, AdminPageHero, AdminStatCard, AdminTableShell } from "@/components/admin/admin-design-system";
 import { SatoslimReturnsUpload } from "./returns-upload";
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxFieldClassName, phxLabelClassName } from "@/components/ui/form-tokens";
 import type { PhoenixRole } from "@/lib/auth/permissions";
-import { canManageSatoslimWhatsApp, canSeeSatoslimMetaHealth, canViewSatoslimChats } from "@/lib/satoslim-orders/access";
+import { canManageSatoslimWhatsApp, canSeeSatoslimAdSpend, canSeeSatoslimMetaHealth, canViewSatoslimChats } from "@/lib/satoslim-orders/access";
+import { readSatoslimAdSpendView } from "@/lib/satoslim-orders/meta/ad-spend";
 import { readSatoslimMetaHealthView } from "@/lib/satoslim-orders/meta/health";
 import { statusLabel } from "@/lib/satoslim-orders/normalize";
 import { readSatoslimSummary } from "@/lib/satoslim-orders/summary";
@@ -116,6 +117,72 @@ function FitTable({ columns, rows, empty }: { columns: Column[]; rows: Array<Arr
         ))}
       </ul>
     </>
+  );
+}
+
+const AD_COST_CARDS = [
+  { icon: Banknote, tone: "blue" },
+  { icon: ShoppingBag, tone: "violet" },
+  { icon: ReceiptText, tone: "orange" },
+  { icon: BadgeCheck, tone: "emerald" },
+] as const;
+
+/**
+ * "What the Meta ads cost" (owner, 22 Dec 2026): each campaign's spend beside the live orders it brought, for the period
+ * chosen above. Read from the days the hourly job saved; every word and figure is built in
+ * src/lib/satoslim-orders/meta/ad-spend-shape.ts (adSpendView), and nothing unread is a zero.
+ */
+async function SatoslimAdCosts({ from, to }: { from: string; to: string }) {
+  const view = await readSatoslimAdSpendView(from, to);
+
+  return (
+    <section aria-label="What the Meta ads cost" className="space-y-5">
+      <AdminTableShell
+        title="What the Meta ads cost"
+        description="Facebook and Instagram spend as Meta reports it, before any tax, read every hour, beside the live orders each campaign brought. Confirmed means the buyer confirmed the order, not that it was delivered and paid. TikTok's spend is not here."
+      >
+        {view.notices.length > 0 ? (
+          <div className="space-y-3 p-4">
+            {view.notices.map((notice) => (
+              <AdminCallout key={notice.text} tone={notice.tone}>
+                <span>{notice.text}</span>
+              </AdminCallout>
+            ))}
+          </div>
+        ) : null}
+        {view.cards.length > 0 ? (
+          <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
+            {view.cards.map((card, index) => {
+              const { icon: Icon, tone } = AD_COST_CARDS[index % AD_COST_CARDS.length];
+              return <AdminStatCard key={card.label} icon={<Icon className="h-5 w-5" />} label={card.label} value={card.value} description={card.description} tone={tone} size="compact" />;
+            })}
+          </div>
+        ) : null}
+        {view.verdicts.length > 0 ? (
+          <ul className="space-y-1 px-4 pb-4 text-sm text-slate-800">
+            {view.verdicts.map((verdict) => (
+              <li key={verdict} className="break-words">
+                {verdict}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {view.cards.length > 0 ? (
+          <FitTable
+            columns={[
+              { label: "Campaign and ad account", width: "34%" },
+              { label: "Spent", width: "14%", align: "right" },
+              { label: "Orders", width: "10%", align: "right" },
+              { label: "Confirmed", width: "12%", align: "right" },
+              { label: "Cost per order", width: "14%", align: "right" },
+              { label: "Cost per confirmed", width: "16%", align: "right" },
+            ]}
+            rows={view.rows}
+            empty="Meta reports no spend in this period."
+          />
+        ) : null}
+      </AdminTableShell>
+    </section>
   );
 }
 
@@ -443,6 +510,9 @@ export async function SatoslimDashboard({
           ) : null}
         </>
       )}
+
+      {/* What the ads cost is the Super Admin's alone too: not drawn, and not read, for any other seat. */}
+      {canSeeSatoslimAdSpend(role) ? <SatoslimAdCosts from={from} to={to} /> : null}
 
       {/* Meta account health is the Super Admin's alone (owner, 8 Dec 2026): not drawn, and not read, for any other seat. */}
       {canSeeSatoslimMetaHealth(role) ? <SatoslimMetaHealth role={role} /> : null}
