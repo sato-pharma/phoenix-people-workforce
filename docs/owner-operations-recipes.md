@@ -1255,7 +1255,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 - **To load past days again** (`runSatoslimAdSpend({ days: { from, to } })`, a month at a time, newest first,
   touching the days already held): from the PRIMARY checkout, which is the one linked to Railway,
   `railway run --service phoenix-people-workforce --environment production -- node <checkout>/scripts/run-ts.mjs <script.ts>`.
-  Loaded back to 1 Dec 2025 on 22 Dec 2026, and again on 23 Dec with Meta's own count of orders. Meta keeps hourly spend
+  Loaded back to 1 Dec 2025 on 22 Dec 2026, and again on 23 Dec with Meta's count of orders after a click. Meta keeps hourly spend
   about 13 months and answers an EMPTY list, not an error, for older days: `dayThatDoesNotAddUp` refuses to save those.
 - **Proof:** `select account_id, held_from, held_to, last_read_at, last_error from satoslim_ad_spend_accounts`, and a
   month's `sum(spend)` against Ads Manager. The main account keeps its hours 12 behind UTC, so its months differ from
@@ -1264,7 +1264,9 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   runs both against made-up orders of every kind and keeps nothing; it stops at the first figure that is wrong.
 - **An order with no campaign number** came through the link the page sends in messages (`msg_sales`), through Phoenix's own
   private replies, or with nothing on the link (the page, the profile). Those are not ads' links and need no cure.
-- **"Meta counts more orders: check its ads' links"** beside a campaign: some of its ads carry a fixed word (`conv_broad`) or
+- **"Meta counts more orders: check its ads' links"** beside a campaign: Meta counts
+  clearly more orders after a CLICK than the store holds with its number (buyers who only saw the ad are never in that
+  count, because no link could carry them). Some of its ads carry a fixed word (`conv_broad`) or
   nothing where the number should be. The cure is in the ad's link, on the agency's side: `utm_campaign={{campaign.id}}`.
 
 ### Satoslim — connect the private replies to Facebook and Instagram comments ("the comments token is in Railway")

@@ -40,7 +40,7 @@ const asMoney = (line: Line): AdMoney => ({ ...line.part, metaOrders: line.part.
 const FIGURES: readonly Column[] = [
   { header: "Spent (EGP)", width: 13, numFmt: EGP, sum: true, value: (l) => money(l.part.spend) },
   { header: "Orders", width: 9, numFmt: WHOLE, sum: true, value: (l) => l.part.orders },
-  { header: "Meta's own count", width: 10, numFmt: WHOLE, sum: true, value: (l) => l.part.metaOrders ?? null },
+  { header: "Meta's count after a click", width: 13, numFmt: WHOLE, sum: true, value: (l) => l.part.metaOrders ?? null },
   { header: "Products value (EGP)", width: 14, numFmt: EGP, sum: true, value: (l) => money(l.part.value) },
   { header: "Cost per order (EGP)", width: 12, numFmt: EGP, ratio: ["Spent (EGP)", "Orders"], value: (l) => money(costPerOrder(asMoney(l))) },
   { header: "Sales per EGP spent", width: 11, numFmt: EGP, ratio: ["Products value (EGP)", "Spent (EGP)"], value: (l) => money(salesPerEgp(asMoney(l))) },

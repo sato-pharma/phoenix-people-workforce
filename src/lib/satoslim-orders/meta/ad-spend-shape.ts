@@ -76,7 +76,7 @@ export function cairoDayOfAccountHour(day: string, hour: number, timeZone: strin
 
 // ── One account's reading ────────────────────────────────────────────────────────────────────────
 
-/** One row of Meta's insights: a campaign's spend, and the orders Meta counts for it, in one hour of the account's own day. */
+/** One row of Meta's insights: a campaign's spend, and the orders Meta counts for it after a click, in one hour of the account's own day. */
 export type MetaSpendHour = { campaignId: string; campaignName: string; objective: string | null; day: string; hour: number; spend: number; orders: number };
 export type AdSpendDayRow = { campaign_id: string; campaign_name: string; objective: string | null; day: string; spend: number; meta_orders: number };
 
@@ -134,7 +134,7 @@ type AdSpent = {
   spend: number;
   /** The part of the spend on days buyers were asked to confirm. */
   spendAsked: number;
-  /** The orders META says the ads brought. Null = not read for all of these days, never zero. */
+  /** The orders META says the ads brought after a click on one. Null = not read for all of these days, never zero. */
   metaOrders: number | null;
 };
 export type AdMoney = AdOrders & AdSpent;
@@ -327,7 +327,7 @@ export function adCampaignState(campaign: AdCampaign, heldTo: string): string {
   return campaign.lastSpentOn >= shiftDay(heldTo, -1) ? "Still spending" : `Last spent on ${adDayLabel(campaign.lastSpentOn)}`;
 }
 
-/** Meta counts clearly more orders for the campaign than the store holds with its number. */
+/** Meta counts clearly more orders after a click on the campaign's ads than the store holds with its number. */
 export function metaCountsMore(campaign: AdCampaign): boolean {
   return campaign.metaOrders !== null && campaign.metaOrders >= campaign.orders + 3 && campaign.metaOrders >= campaign.orders * 1.25;
 }
@@ -448,7 +448,7 @@ export function adSpendView(input: {
     {
       label: "Orders from Meta",
       value: formatCount(totals.orders),
-      description: `Of ${formatCount(totals.orders + costs.otherOrders + notRead)} live orders in the store.${totals.metaOrders === null ? "" : ` Meta itself counts ${formatCount(totals.metaOrders)}.`}`,
+      description: `Of ${formatCount(totals.orders + costs.otherOrders + notRead)} live orders in the store.${totals.metaOrders === null ? "" : ` Meta counts ${formatCount(totals.metaOrders)} after a click on an ad.`}`,
     },
     {
       label: "Cost per order",
@@ -494,7 +494,7 @@ export function adSpendView(input: {
     .sort((a, b) => a.cost - b.cost);
   if (ranked.length >= 2) {
     const [best, worst] = [ranked[0], ranked[ranked.length - 1]];
-    const doubt = metaCountsMore(worst.campaign) ? ` Meta counts ${formatCount(worst.campaign.metaOrders ?? 0)} orders for it and the store ${formatCount(worst.campaign.orders)}, so it may cost less than this: check its ads' links.` : "";
+    const doubt = metaCountsMore(worst.campaign) ? ` Meta counts ${formatCount(worst.campaign.metaOrders ?? 0)} orders after a click on it and the store ${formatCount(worst.campaign.orders)}, so it may cost less than this: check its ads' links.` : "";
     verdicts.push(`Cheapest, of those with ${AD_RANK_MIN_CONFIRMED} or more confirmed: ${adCampaignLabel(best.campaign, costs.campaigns)}, ${formatEgp(best.cost)} for each confirmed order.`);
     verdicts.push(`Dearest, of those with ${AD_RANK_MIN_CONFIRMED} or more confirmed: ${adCampaignLabel(worst.campaign, costs.campaigns)}, ${formatEgp(worst.cost)} for each confirmed order.${doubt}`);
   }
@@ -571,7 +571,7 @@ export function adSpendAlerts(input: {
       const got = cost === null ? "with no confirmed order" : `for ${some(campaign.confirmed, "confirmed order", "confirmed orders")}${campaign.confirmed > 1 ? `, ${formatEgp(cost)} each` : ""}`;
       const orders = campaign.orders === 0 ? "No live order in the store carries its number." : `${some(campaign.orders, "live order carries", "live orders carry")} its number.`;
       const canceled = campaign.canceled > 0 ? ` ${some(campaign.canceled, "more was", "more were")} canceled.` : "";
-      const meta = metaCountsMore(campaign) ? ` Meta counts ${formatCount(campaign.metaOrders ?? 0)}, so check its ads' links before stopping it.` : "";
+      const meta = metaCountsMore(campaign) ? ` Meta counts ${formatCount(campaign.metaOrders ?? 0)} after a click, so check its ads' links before stopping it.` : "";
       return {
         key: campaign.id,
         text: `${adCampaignLabel(campaign, recent.campaigns)} spent ${formatEgp(campaign.spend)} from ${adDayLabel(from)} to ${adDayLabel(to)} ${got}. ${orders}${canceled}${meta} A confirmed order usually costs ${formatEgp(usualCost)} in ads.`,

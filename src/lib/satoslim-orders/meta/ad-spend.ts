@@ -59,10 +59,20 @@ const failed = (reason: string): { ok: false; reason: string; refused: boolean }
 const recordOf = (value: unknown) => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 const textOf = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);
 
-/** The orders Meta counts on one line: its "purchase" action. A line that lists none brought none. */
+/** How Meta can tie an order to an ad: a click in the last 7 days, or only having seen or watched it in the last day. */
+const META_WINDOWS = ["7d_click", "1d_view", "1d_ev"] as const;
+
+/**
+ * The orders Meta counts on one line that came AFTER A CLICK: the only ones whose link the store can hold. Meta's plain
+ * count adds buyers who saw the ad and never clicked it, and beside the store's that reads as a broken link. A line that
+ * lists no purchase brought none; a purchase Meta ties to the ad in no way it was asked about is not understood.
+ */
 function metaOrdersOf(actions: unknown): number {
   if (!Array.isArray(actions)) return 0;
-  const count = Number(actions.map(recordOf).find((action) => action.action_type === "purchase")?.value ?? 0);
+  const bought = actions.map(recordOf).find((action) => action.action_type === "purchase");
+  if (!bought) return 0;
+  if (!META_WINDOWS.some((window) => window in bought)) return Number.NaN;
+  const count = Number(bought["7d_click"] ?? 0);
   return Number.isInteger(count) && count >= 0 ? count : Number.NaN;
 }
 
@@ -90,7 +100,8 @@ export async function readAccountAdSpend(accountId: string, from: string, to: st
   const range = encodeURIComponent(JSON.stringify({ since: shiftDay(from, -1), until: shiftDay(to, 1) }));
   const fields = "campaign_id,campaign_name,objective,spend,actions";
   const every = encodeURIComponent(JSON.stringify([{ field: "campaign.effective_status", operator: "IN", value: SPENT_STATUSES }]));
-  const base = `act_${accountId}/insights?level=campaign&fields=${fields}&time_increment=1&breakdowns=hourly_stats_aggregated_by_advertiser_time_zone&filtering=${every}&time_range=${range}&limit=${PAGE_SIZE}`;
+  const windows = encodeURIComponent(JSON.stringify(META_WINDOWS));
+  const base = `act_${accountId}/insights?level=campaign&fields=${fields}&action_attribution_windows=${windows}&time_increment=1&breakdowns=hourly_stats_aggregated_by_advertiser_time_zone&filtering=${every}&time_range=${range}&limit=${PAGE_SIZE}`;
   const hours: MetaSpendHour[] = [];
   let after: string | null = null;
   for (let page = 0; ; page += 1) {

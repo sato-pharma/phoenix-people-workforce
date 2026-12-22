@@ -95,7 +95,7 @@ const metaRow = (day: string, hour: string, spend: string, over: Record<string, 
   spend,
   ...over,
 });
-const bought = (value: string) => ({ actions: [{ action_type: "link_click", value: "40" }, { action_type: "omni_purchase", value: "99" }, { action_type: "purchase", value }] });
+const bought = (value: string) => ({ actions: [{ action_type: "link_click", value: "40" }, { action_type: "omni_purchase", value: "99" }, { action_type: "purchase", value: String(Number(value) + 7), "1d_view": "5", "1d_ev": "2", "7d_click": value }] });
 const readDays = (from: string, to: string, meta: ReturnType<typeof metaAnswering>) => readAccountAdSpend(MAIN, from, to, TOKEN, meta.fetcher);
 
 async function theReadIsReadOnlyWholeAndRefusedWhenItDoesNotAddUp() {
@@ -109,7 +109,7 @@ async function theReadIsReadOnlyWholeAndRefusedWhenItDoesNotAddUp() {
   assert.deepEqual(
     reading.value.rows.map((row) => [row.day, row.spend, row.meta_orders]),
     [["2026-12-15", 60, 3], ["2026-12-16", 40, 0]],
-    "both pages are read, each hour on its Cairo day, with Meta's own `purchase` count and no other",
+    "both pages are read, each hour on its Cairo day, with Meta's own `purchase` count after a click: never the buyers who only saw the ad, never another action",
   );
   assert.ok(good.calls.some((call) => call.url.includes("after=NEXT")), "the second page is asked for");
   for (const call of good.calls) {
@@ -119,7 +119,16 @@ async function theReadIsReadOnlyWholeAndRefusedWhenItDoesNotAddUp() {
   }
   const asked = decodeURIComponent(good.calls.find((call) => call.url.includes("level=campaign"))?.url ?? "");
   assert.ok(asked.includes('{"since":"2026-12-14","until":"2026-12-17"}'), "a day further each side, so both Cairo days are whole");
+  assert.ok(asked.includes('action_attribution_windows=["7d_click","1d_view","1d_ev"]'), "🔒 Meta is asked how it ties each order to the ad");
   assert.ok(asked.includes("DELETED") && asked.includes("ARCHIVED"), "🔒 Meta leaves a deleted campaign out unless it is asked for, and its money was still spent");
+
+  const oneLine = async (purchase: Record<string, unknown>) => {
+    const answer = metaAnswering([{ data: [metaRow("2026-12-15", "08", "60", { actions: [{ action_type: "purchase", ...purchase }] })] }], [{ date_start: "2026-12-15", spend: "60" }]);
+    const line = await readDays("2026-12-15", "2026-12-15", answer);
+    return line.ok ? line.value.rows[0].meta_orders : line.reason;
+  };
+  assert.equal(await oneLine({ value: "4", "1d_view": "4" }), 0, "🔒 a buyer who only saw the ad is no broken link");
+  assert.match(String(await oneLine({ value: "4" })), /could not read/, "🔒 a count Meta does not explain is refused, never a zero");
 
   // Meta answers an EMPTY hourly list, with no error, for days it no longer keeps by the hour.
   const refused = async (rows: unknown[], days: MetaDay[], account?: Record<string, unknown>) => {
@@ -270,7 +279,7 @@ function theFiguresAreHonest() {
     ["Canceled", "1"],
   ]);
   assert.equal(seen.cards[1].description, "24,000 EGP of products ordered, returns not taken out. Confirmed orders alone: 2.11 EGP.");
-  assert.equal(seen.cards[2].description, "Of 100 live orders in the store. Meta itself counts 39.");
+  assert.equal(seen.cards[2].description, "Of 100 live orders in the store. Meta counts 39 after a click on an ad.");
   assert.equal(seen.cards[3].description, "Confirmed or not. 190 EGP counting only orders with a campaign number.");
   assert.equal(seen.cards[4].description, "20 confirmed of 40 orders. 2 buyers never got the WhatsApp message.");
   assert.deepEqual(seen.rows, [
@@ -285,7 +294,7 @@ function theFiguresAreHonest() {
   ], "🔒 what has no campaign is never spread over the campaigns");
   assert.deepEqual(seen.verdicts, [
     "Cheapest, of those with 5 or more confirmed: Ola · Satoslim new, 200 EGP for each confirmed order.",
-    "Dearest, of those with 5 or more confirmed: Menna · Satoslim, 600 EGP for each confirmed order. Meta counts 16 orders for it and the store 10, so it may cost less than this: check its ads' links.",
+    "Dearest, of those with 5 or more confirmed: Menna · Satoslim, 600 EGP for each confirmed order. Meta counts 16 orders after a click on it and the store 10, so it may cost less than this: check its ads' links.",
     "Sales campaigns with no confirmed order: Noor · Satoslim new. Together 700 EGP.",
   ]);
   assert.ok(says(seen, /^8 Facebook and Instagram orders carry no campaign number: 4 came through the link sent in messages, 1 came through Phoenix's private replies to comments, 1 came through a link with a fixed word \(conv_broad\), 2 came with nothing on the link\./));
@@ -295,7 +304,7 @@ function theFiguresAreHonest() {
   // Meta's count is unread, not low, when one day of it is missing.
   const unread = view(costsOf([campaign({ meta_orders: null, orders: 4, spend: 100 })], { days: [DAYS[0], { ...DAYS[1], meta_orders: null }] }));
   assert.equal(unread.rows[0][3], "Not read", "🔒 never a zero");
-  assert.ok(!unread.cards[2].description.includes("Meta itself counts"), "🔒 never a sum of the days that were read");
+  assert.ok(!unread.cards[2].description.includes("Meta counts"), "🔒 never a sum of the days that were read");
   const more = (metaOrders: number | null, orders: number) => metaCountsMore({ ...costsOf([campaign()]).campaigns[0], metaOrders, orders });
   assert.deepEqual([more(36, 22), more(4, 1), more(3, 1), more(60, 55), more(null, 0)], [true, true, false, false, false]);
 
@@ -387,7 +396,7 @@ function onlyAProvenLoserIsNamed() {
   assert.match(ask({ confirmed: 1 })[0]?.text ?? "", /900 EGP .* for 1 confirmed order\./, "🔒 one order does not hide a campaign that costs three times the usual");
   assert.equal(ask({ confirmed: 2, spend: 1799, spend_asked: 1799 }).length, 0);
   assert.match(ask({ confirmed: 2, spend: 1800, spend_asked: 1800 })[0].text, /for 2 confirmed orders, 900 EGP each\./);
-  assert.match(ask({ canceled: 2, meta_orders: 7, orders: 0, orders_asked: 0 })[0].text, /No live order in the store carries its number\. 2 more were canceled\. Meta counts 7, so check its ads' links before stopping it\./);
+  assert.match(ask({ canceled: 2, meta_orders: 7, orders: 0, orders_asked: 0 })[0].text, /No live order in the store carries its number\. 2 more were canceled\. Meta counts 7 after a click, so check its ads' links before stopping it\./);
   assert.equal(ask({ objective: "OUTCOME_ENGAGEMENT" }).length, 0, "a messages campaign brings no numbered order");
 
   assert.equal(ask({}, { alertedOn: new Map([["120000000000000001", "2026-12-16"]]) }).length, 0, "🔒 not named again within the week");
@@ -480,8 +489,8 @@ async function theExcelReadsBack() {
   };
   const campaigns = table("Campaigns", "Campaign");
   assert.equal(campaigns.rows, 8, "🔒 every campaign and every group, none folded away");
-  assert.deepEqual(["Campaign", "Ad account", "Made for", "Spent (EGP)", "Orders", "Meta's own count", "Cost per confirmed order (EGP)", "Meta's campaign number"].map((title) => campaigns.cell(2, title)), ["Menna", "Satoslim", "Sales", 3000, 10, 16, 600, "120000000000000002"]);
-  assert.deepEqual(["Spent (EGP)", "Meta's own count", "Cost per order (EGP)", "Sales per EGP spent"].map((title) => campaigns.cell(4, title)), [null, null, null, null], "🔒 what cannot be known is an empty cell, never a zero");
+  assert.deepEqual(["Campaign", "Ad account", "Made for", "Spent (EGP)", "Orders", "Meta's count after a click", "Cost per confirmed order (EGP)", "Meta's campaign number"].map((title) => campaigns.cell(2, title)), ["Menna", "Satoslim", "Sales", 3000, 10, 16, 600, "120000000000000002"]);
+  assert.deepEqual(["Spent (EGP)", "Meta's count after a click", "Cost per order (EGP)", "Sales per EGP spent"].map((title) => campaigns.cell(4, title)), [null, null, null, null], "🔒 what cannot be known is an empty cell, never a zero");
   const total = (title: string) => campaigns.cell(-1, title) as { formula: string; result: number };
   assert.match(total("Spent (EGP)").formula, /^SUBTOTAL\(109,/, "🔒 a filter leaves only the rows shown in the total");
   assert.deepEqual([total("Spent (EGP)").result, total("Orders").result, total("Cost per order (EGP)").result, total("Cost per confirmed order (EGP)").result], [5700, 40, 142.5, 285]);
@@ -490,7 +499,7 @@ async function theExcelReadsBack() {
 
   const days = table("By day", "Day (Cairo)");
   assert.equal(days.rows, 3);
-  assert.deepEqual([(days.cell(1, "Day (Cairo)") as Date).toISOString().slice(0, 10), days.cell(1, "Spent (EGP)"), days.cell(2, "Meta's own count")], ["2026-12-21", 2000, null]);
+  assert.deepEqual([(days.cell(1, "Day (Cairo)") as Date).toISOString().slice(0, 10), days.cell(1, "Spent (EGP)"), days.cell(2, "Meta's count after a click")], ["2026-12-21", 2000, null]);
 
   for (const { sheet } of [campaigns, days]) {
     const label = "Totals of the rows shown";
