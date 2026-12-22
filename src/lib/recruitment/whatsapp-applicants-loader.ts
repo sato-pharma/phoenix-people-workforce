@@ -67,6 +67,7 @@ const SESSION_COLUMNS = [
   "experience",
   "expected_salary",
   "extra_current_question_key",
+  "form_waiting",
   "extra_answers",
   "started_at",
   "completed_at",

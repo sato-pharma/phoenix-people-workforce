@@ -222,6 +222,17 @@ export type DraftScreeningQuestionOption = {
 };
 
 /**
+ * The code of an answer whose title holds no Latin letter. Made from the title and never from its place
+ * in the list: an answer added where another was taken away must not be given that one's code, or a tap
+ * on a menu or a form still on somebody's phone would be saved as the new answer.
+ */
+function titleCode(title: string): string {
+  let hash = 7;
+  for (const character of title) hash = (hash * 31 + (character.codePointAt(0) ?? 0)) % 2_147_483_647;
+  return hash.toString(36);
+}
+
+/**
  * Resolve a draft question's answers to their real codes: a SAVED answer keeps the code it already
  * has, whatever its title now says, and only a NEW answer gets one derived from its title.
  *
@@ -246,14 +257,14 @@ export function withStableOptionValues(
   const used = new Set<string>(
     options.map((option) => option.value).filter((value): value is string => Boolean(value)),
   );
-  return options.map((option, index) => {
+  return options.map((option) => {
     const title = option.title.trim();
     const description = option.description.trim() || null;
     if (option.value) return { description, title, value: option.value };
 
     const base =
       option.title.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")
-      || `option_${index + 1}`;
+      || `option_${titleCode(title)}`;
     let value = base;
     let suffix = 2;
     while (used.has(value)) {

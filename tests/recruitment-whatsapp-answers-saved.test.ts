@@ -86,7 +86,7 @@ export function runRecruitmentWhatsAppAnswersSavedTests() {
   const advance = classify.slice(classify.indexOf("async function advanceAfterBuiltIn("), classify.indexOf("async function askBuiltInQuestion("));
   assert.ok(advance.length > 0, "advanceAfterBuiltIn and askBuiltInQuestion are still there");
   assert.ok(
-    /const write = async[\s\S]*?\.update\(\{ \.\.\.patch, \.\.\.extra, updated_at: nowIso \}\)[\s\S]*?await applyBuiltInAnswerToCandidate\(answered, after\);/.test(advance),
+    /await claimStep\(session, \{\s*\.\.\.patch,[\s\S]*?if \(!claimed\) return "out_of_step";[\s\S]*?await applyBuiltInAnswerToCandidate\(answered, after\);[\s\S]*?sendScreeningForm\(/.test(advance),
     "every one of the six is written onto the candidate in the same step that records it on the conversation — saved as given",
   );
   const extraSession = read("../src/lib/recruitment/inbound/whatsapp-screening-questions-session.ts");
