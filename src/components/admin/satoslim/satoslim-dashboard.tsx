@@ -522,9 +522,12 @@ export async function SatoslimDashboard({
       {/* Meta account health is the Super Admin's alone (owner, 8 Dec 2026): not drawn, and not read, for any other seat. */}
       {canSeeSatoslimMetaHealth(role) ? <SatoslimMetaHealth role={role} /> : null}
 
-      <AdminTableShell title="Load the agency's returns sheet" description="The daily returns sheet (المرتجعات): one row per returned order, with its order number. Start from the blank template; loading the same sheet twice changes nothing. The export holds the returns of the period chosen above.">
-        <SatoslimReturnsUpload today={today} from={from} to={to} />
-      </AdminTableShell>
+      {/* The 11:00 returns reminder's button lands here (src/lib/satoslim-orders/returns-reminder.ts). */}
+      <div id="returns-sheet" className="scroll-mt-24">
+        <AdminTableShell title="Load the agency's returns sheet" description="The daily returns sheet (المرتجعات): one row per returned order, with its order number. Start from the blank template; loading the same sheet twice changes nothing. The export holds the returns of the period chosen above.">
+          <SatoslimReturnsUpload today={today} from={from} to={to} />
+        </AdminTableShell>
+      </div>
     </div>
   );
 }
