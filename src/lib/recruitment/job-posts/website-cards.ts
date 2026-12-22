@@ -5,6 +5,7 @@
 // all read the same rules from here, so the screen and the server can never disagree about which apply
 // form a card reaches. The network half is website.ts.
 
+import { printedAreaName } from "@/lib/recruitment/job-posts/area-names";
 import type { JobPostTitleDraft } from "@/lib/recruitment/job-posts/titles";
 
 export type CareersRoute = { label: string; match: RegExp; roleKey: string };
@@ -42,7 +43,7 @@ const CARD_DESCRIPTION_MAX = 5000;
 export function cardTitle(title: string, area: string | null): string {
   const base = title.trim();
   const place = area?.trim();
-  return place ? `${base} — ${place}` : base;
+  return place ? `${base} — ${printedAreaName(place)}` : base;
 }
 
 /**
