@@ -213,6 +213,34 @@ async function aDamanhourShopIsSearchedFromDamanhour() {
   assert.deepEqual(asked, [{ centre: DAMANHOUR, words: "صيدلية احمد يحيى دمنهور، دمنهور" }], "🔴 and the search itself is asked around Damanhour");
 }
 
+/**
+ * Two villages too far from their brick's one town centre (owner, 22 Dec 2026, Ahmed Abd-Elnaim's Minia 2 sheet:
+ * "find a Google pin since they have codes"). The rows and Google's point are the real ones of that day.
+ */
+const BADRAMAN = { latitude: 27.66577, longitude: 30.7420257 };
+const RAWDA = { latitude: 27.8003229, longitude: 30.8609387 };
+
+function twoVillagesAreSearchedFromTheirOwnCentre() {
+  const deirMawas = (address: string, name: string) => sheet({ address, brickCentre: { latitude: 27.6403156, longitude: 30.8517334 }, brickId: "B132-36", brickName: "دير مواس", name });
+  const mallawi = (address: string, name: string) => sheet({ address, brickCentre: { latitude: 27.735907, longitude: 30.844808 }, brickId: "B204-2", brickName: "ملاوى", name });
+
+  const shaimaa = deirMawas("البدرمان ـ مركز ديرمواس ـ المن", "الشيماء عادل الجديدة ـ البدرم");
+  const googles = { lat: 27.6659002, lng: 30.7402678 };
+  assert.equal(verdictFromThePoint(shaimaa, "g1", googles).verdict, "far_from_brick", "from the دير مواس centre, 11.3 km away, the village's shop is refused");
+  assert.deepEqual([searchedFromItsTown(shaimaa).brickCentre, searchedFromItsTown(shaimaa).brickName], [BADRAMAN, "البدرمان"], "🔴 an البدرمان shop is searched around البدرمان");
+  assert.equal(verdictFromThePoint(searchedFromItsTown(shaimaa), "g1", googles).verdict, "located", "🔴 and Google's صيدلية الشيماء عادل, 351 m from Dr منصور's clinic, is placed");
+  assert.equal(verdictFromTheListing(searchedFromItsTown(shaimaa), "g1", { closed: false, name: "صيدلية الشيماء عادل", status: "found", ...googles }).verdict, "located", "the listing bears its name");
+  assert.equal(shopSearchWords(searchedFromItsTown(shaimaa)), "صيدلية الشيماء عادل الجديدة ـ البدرم، البدرمان", "the search names the village");
+  assert.deepEqual(searchedFromItsTown(deirMawas("ش المرسى بو العباس", "مصطفى سيد البدرمان ن.م")).brickCentre, BADRAMAN, "an address naming no village: the name says which");
+  assert.equal(searchedFromItsTown(deirMawas("ش الجيش ديرمواس", "حمادة محمود")).brickName, "دير مواس", "a دير مواس shop keeps its brick's centre");
+
+  const nadia = mallawi("قرية الروضة ملوىمايكل عادل", "ناديه محمد");
+  assert.deepEqual([searchedFromItsTown(nadia).brickCentre, searchedFromItsTown(nadia).brickName], [RAWDA, "الروضة"], "🔴 a الروضة shop is searched around الروضة, 7 km from the ملوى centre");
+  assert.equal(verdictFromThePoint(searchedFromItsTown(nadia), "g2", { lat: 27.7978548, lng: 30.8584311 }).verdict, "located", "a point by Dr زين's clinic is placed");
+  assert.deepEqual(searchedFromItsTown(mallawi("الروضه البلد", "")).brickCentre, RAWDA, "the sheet's الروضه, with ه, is the village too");
+  assert.equal(searchedFromItsTown(mallawi("ش الجلاء ملوى", "هاني شوقي")).brickName, "ملاوى", "a ملوى shop keeps its brick's centre");
+}
+
 async function theSearchAsksForTheIdAlone() {
   const key = process.env.GOOGLE_MAPS_SERVER_KEY;
   process.env.GOOGLE_MAPS_SERVER_KEY = "test-key";
@@ -644,6 +672,7 @@ export async function runDistributorShopLocationTests(): Promise<void> {
   theWordsAskedAreTheMeasuredOnes();
   await theSearchAsksForTheIdAlone();
   await aDamanhourShopIsSearchedFromDamanhour();
+  twoVillagesAreSearchedFromTheirOwnCentre();
   await everyShopIsSearchedAndItsPlaceChecked();
   await theMonthsFreeAllowanceIsNeverPassed();
   await aFailedLookupIsKeptNowhere();
