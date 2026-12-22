@@ -130,7 +130,7 @@ type RecommendationRow = {
   created_at: string;
 };
 
-type OfferRow = { id: string; status: string | null; date_of_issue: string | null; valid_until: string | null; start_date: string | null };
+type OfferRow = { id: string; status: string | null; date_of_issue: string | null; valid_until: string | null; start_date: string | null; sent_at: string | null };
 
 type IntakeRow = { candidate_id: string | null; channel: string | null; delivered: string | null; created_at: string };
 
@@ -151,7 +151,7 @@ function offerDay(value: string | null): string | null {
 
 function offerStatus(value: string | null): MrOfferFact["status"] {
   const text = String(value ?? "").toLowerCase();
-  return text === "sent" || text === "accepted" || text === "declined" || text === "withdrawn" ? text : "draft";
+  return text === "pending_approval" || text === "sent" || text === "accepted" || text === "declined" || text === "withdrawn" ? text : "draft";
 }
 
 /** The ids of every Medical Rep candidate, or of the given ones that are Medical Rep candidates. */
@@ -221,7 +221,7 @@ export async function loadMrCandidates(options: { candidateIds?: readonly string
   const offerIds = Array.from(new Set(live.map((row) => row.offer_id).filter((id): id is string => Boolean(id))));
   const offers = offerIds.length
     ? await fetchRowsInBatches<OfferRow>(offerIds, (batch) =>
-        recruitmentDb().from("offers").select("id,status,date_of_issue,valid_until,start_date").in("id", batch),
+        recruitmentDb().from("offers").select("id,status,date_of_issue,valid_until,start_date,sent_at").in("id", batch),
       )
     : [];
   const offerById = new Map(offers.map((row) => [row.id, row]));
@@ -278,6 +278,7 @@ export async function loadMrCandidates(options: { candidateIds?: readonly string
         ? {
             id: offerRow.id,
             issuedOn: offerDay(offerRow.date_of_issue),
+            sentAt: offerRow.sent_at,
             startDate: offerDay(offerRow.start_date),
             status: offerStatus(offerRow.status),
             validUntil: offerDay(offerRow.valid_until),

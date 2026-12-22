@@ -36,6 +36,8 @@ function filterOf(row: MrRow): MrStep | MrClosed {
 
 /** The one button a row offers — the next thing THIS viewer can do, or null. */
 function nextActionLabel(row: MrRow): string | null {
+  // The candidate didn't attend: what is next is a new time, not a result.
+  if (row.stage.open && row.stage.didNotAttend && row.stage.action && row.can.book.length > 0) return MR_ACTION_LABELS[row.stage.action];
   if (row.can.record === "final_decision") return "Make the decision";
   if (row.can.record === "hr_screening") return "Screen the CV";
   if (row.can.decideWithoutDsm && !row.can.record) return "Decide without DSM feedback";
@@ -45,7 +47,7 @@ function nextActionLabel(row: MrRow): string | null {
   if (row.can.recommend) return "Write the recommendation";
   if (row.can.book.length > 0) return row.stage.open && row.stage.action ? MR_ACTION_LABELS[row.stage.action] : "Book the interview";
   if (row.offerHref) return "Prepare offer";
-  if (row.stage.open && (row.stage.action === "open_offer" || row.stage.action === "mark_hired")) return MR_ACTION_LABELS[row.stage.action];
+  if (row.stage.open && row.stage.action === "open_offer") return MR_ACTION_LABELS.open_offer;
   return null;
 }
 

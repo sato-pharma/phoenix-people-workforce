@@ -12,6 +12,7 @@ import {
   mrStageCounts,
   type MrBookingFact,
   type MrCandidateFacts,
+  type MrOfferFact,
   type MrRecommendationFact,
   type MrStepResultFact,
 } from "../src/lib/recruitment/mr-hiring/stage.ts";
@@ -302,15 +303,50 @@ export function runRecruitmentMrHiringStageTests() {
   const kept = mrHiringStage(facts({ ...withRec, results: [...withRec.results, result("final_decision", "backup", "2026-11-11T13:00:00.000Z")] }), NOW);
   assert.ok(!kept.open && kept.closed === "backup" && kept.closedAt === "decision", "Keep as backup at the decision closes as backup");
 
-  const offer = (status: "draft" | "sent" | "accepted" | "declined" | "withdrawn", validUntil: string | null = null) =>
-    mrHiringStage(facts({ ...decided, offer: { id: "o-1", issuedOn: "2026-11-11", startDate: "2026-12-01", status, validUntil } }), NOW);
-  assert.ok(offer("draft").open && (offer("draft") as { state: string }).state === "offer_draft", "a drafted offer is not sent yet");
-  assert.equal((offer("sent", "2026-11-20") as { state: string }).state, "offer_sent", "a sent offer within its validity waits for the candidate");
-  assert.equal((offer("sent", "2026-11-11") as { state: string }).state, "offer_expired", "a sent offer past its last valid day reads as expired — shown only");
-  assert.equal((offer("accepted") as { action: string }).action, "mark_hired", "an accepted offer is marked hired through the existing door");
-  assert.equal((offer("withdrawn") as { state: string }).state, "to_prepare_offer", "a withdrawn offer is prepared again");
+  // A first draft is still HR's to finish, on the board; one taken back before the candidate ever had it
+  // is prepared again.
+  const SENT = "2026-11-11T10:00:00.000Z";
+  const withOffer = (status: MrOfferFact["status"], sentAt: string | null, validUntil: string | null = null, from: Partial<MrCandidateFacts> = decided) =>
+    mrHiringStage(facts({ ...from, offer: { id: "o-1", issuedOn: "2026-11-11", sentAt, startDate: "2026-12-01", status, validUntil } }), NOW);
+  const drafted = withOffer("draft", null);
+  assert.ok(drafted.open && drafted.state === "offer_draft", "a drafted offer is not sent yet, so it stays on the board");
+  const takenBackUnsent = withOffer("withdrawn", null);
+  assert.ok(takenBackUnsent.open && takenBackUnsent.action === "prepare_offer", "an offer withdrawn before it was ever sent is prepared again");
+
+  // Once the offer has gone out the candidate leaves the board for Job Offers, like every other
+  // candidate (owner, 22 Dec 2026: "they should go to offer tab as others") — withdrawn included, which
+  // used to read "Prepare offer" as if nothing had ever been sent.
+  for (const [status, sentAt, validUntil, out, line] of [
+    ["sent", SENT, "2026-11-20", "sent", "Offer sent — waiting for the candidate"],
+    ["sent", SENT, "2026-11-11", "expired", "Offer expired — the candidate did not answer in time"],
+    ["accepted", SENT, null, "accepted", "Offer accepted — not hired yet"],
+    ["declined", SENT, null, "declined", "Offer declined"],
+    ["withdrawn", SENT, null, "withdrawn", "Offer withdrawn"],
+    ["draft", SENT, null, "updating", "Offer sent before, now being updated"],
+    ["pending_approval", null, null, "awaiting_approval", "Offer waiting for the HR Manager's approval"],
+  ] as const) {
+    const gone = withOffer(status, sentAt, validUntil);
+    assert.ok(!gone.open && gone.closed === "offered" && gone.offerOut === out, `an offer that is ${out} has left the board for Job Offers`);
+    assert.equal(mrStageHeadline(gone), "On Job Offers", "and the journey says where the candidate is");
+    assert.equal(mrStageStateLine(gone), line, "in plain words");
+    assert.equal(gone.checklist.find((item) => item.step === "offer")?.status, "done", "with the offer step done");
+  }
+  // Whatever step they were on: an offer the candidate holds is followed in one place only. One taken
+  // back while the interviews still run changes nothing.
+  const early = withOffer("sent", SENT, "2026-11-20", throughDsm());
+  assert.ok(!early.open && early.closed === "offered", "an offer sent before the last steps were recorded leaves the board too");
+  assert.ok(!early.checklist.some((item) => item.status === "current"), "with no step still marked as the current one");
+  const earlyBack = withOffer("withdrawn", SENT, null, throughDsm());
+  assert.ok(earlyBack.open && earlyBack.step === "hr_manager", "a withdrawn offer never takes a candidate out of the interviews");
+  assert.match(factsDb, /"id,status,date_of_issue,valid_until,start_date,sent_at"/, "the offer is read with the time it was sent");
+  assert.match(factsDb, /return text === "pending_approval" \|\|/, "and one waiting for approval is never read as a draft");
   const hired = mrHiringStage(facts({ ...decided, status: "hired" }), NOW);
   assert.ok(!hired.open && hired.closed === "hired", "a hire is final");
+
+  const hiredWithOffer = withOffer("accepted", SENT, null, { ...decided, status: "hired" });
+  assert.ok(!hiredWithOffer.open && hiredWithOffer.closed === "hired", "the hire outranks the offer it came from");
+  const turnedDown = withOffer("declined", SENT, null, { ...decided, status: "rejected" });
+  assert.ok(!turnedDown.open && turnedDown.closed === "rejected", "and so does a rejection");
 
   // The workspace's own reject closes the candidate wherever they were.
   const rejectedInWorkspace = mrHiringStage(facts({ ...throughDsm(), status: "rejected" }), NOW);
@@ -322,9 +358,34 @@ export function runRecruitmentMrHiringStageTests() {
   assert.equal(mrWhere({ location: " Maadi office ", platform: "in_office" }), "In person · Maadi office");
   assert.equal(mrWhere({ location: null, platform: "in_office" }), "In person · Head office");
 
+  // "Didn't attend" (owner, 22 Dec 2026) decides nothing: the step goes back to HR to book again, and
+  // the interviewer is no longer waited for. "Didn't come" on the calendar is the same answer.
+  const before = throughDsm();
+  const missedDsm: MrBookingFact = { ...before.bookings![1], outcome: "did_not_come" };
+  const missedFacts: Partial<MrCandidateFacts> = { bookings: [before.bookings![0], missedDsm], results: before.results!.slice(0, 2) };
+  const missed = mrHiringStage(facts(missedFacts), NOW);
+  assert.ok(missed.open && missed.step === "dsm" && missed.state === "to_book" && missed.didNotAttend, "a missed interview is booked again");
+  assert.deepEqual(missed.open && missed.waitingFor, { kind: "hr" }, "and waits for HR, never for the interviewer");
+  assert.match(mrStageStateLine(missed), /^Didn't attend · .* — HR books a new time$/, "the board says so");
+  assert.equal(mrBookingRefusal(missed, "dsm"), null, "the same round may be booked again");
+  const answered = mrHiringStage(
+    facts({ ...missedFacts, results: [...missedFacts.results!, result("dsm", "did_not_attend", "2026-11-10T09:00:00.000Z", { bookingId: missedDsm.id, comment: "", rating: null })] }),
+    NOW,
+  );
+  assert.ok(answered.open && answered.step === "dsm" && answered.state === "to_book", "the answer itself passes and fails nobody");
+  assert.equal(answered.checklist.find((item) => item.step === "dsm")?.result?.result, "did_not_attend", "and is shown on its step");
+  const rebooked = mrHiringStage(facts({ ...missedFacts, bookings: [...missedFacts.bookings!, booking("dsm", "2026-11-15T08:00:00.000Z")] }), NOW);
+  assert.ok(rebooked.open && rebooked.state === "booked" && !rebooked.didNotAttend, "a new time puts the step back to booked");
+  const earlierRebook = mrHiringStage(
+    facts({ ...missedFacts, bookings: [before.bookings![0], { ...missedDsm, startsAt: "2026-11-20T08:00:00.000Z" }, booking("dsm", "2026-11-15T08:00:00.000Z")] }),
+    NOW,
+  );
+  assert.ok(earlierRebook.open && earlierRebook.state === "booked", "even one before the missed date, when they said in advance they could not come");
+
   // The counts strip adds every candidate exactly once.
   const counts = mrStageCounts([fresh, held, screened, hired, kept]);
   assert.equal(counts.screening, 1, "one at screening");
   assert.equal(counts.hr_first, 1, "one at the 1st interview");
+  assert.equal(mrStageCounts([withOffer("sent", SENT)]).offered, 1, "a sent offer is counted with Job Offers, never at the offer step");
   assert.equal(counts.held + counts.hired + counts.backup, 3, "the closed piles count the rest");
 }
