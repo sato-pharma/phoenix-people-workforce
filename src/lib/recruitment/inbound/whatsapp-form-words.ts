@@ -26,7 +26,7 @@ export type ScreeningFormWordRule = {
 export const SCREENING_FORM_WORDS: readonly ScreeningFormWordRule[] = [
   {
     fallback:
-      "Thank you. Please answer a few questions about yourself on this short form, then send it. It takes about two minutes.",
+      "Thank you. Please answer a few questions about yourself on this short form, then send it. It takes about two minutes.\n\nIf the form does not open on your phone, write to me here and I will ask you the questions in the chat.",
     key: "invite",
     label: "The message that carries the form",
     long: true,

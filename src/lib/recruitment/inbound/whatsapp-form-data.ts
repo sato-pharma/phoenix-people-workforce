@@ -39,6 +39,7 @@ import {
 } from "@/lib/recruitment/inbound/whatsapp-question-audience";
 import {
   cleanExtraAnswerText,
+  questionAppliesToRole,
   questionIsVisible,
   type ScreeningQuestion,
 } from "@/lib/recruitment/inbound/whatsapp-screening-questions";
@@ -97,7 +98,10 @@ export function openBuiltInQuestions(
   return open;
 }
 
-/** His goodbye, when one of these answers ended the application. The stored answer is its title. */
+/**
+ * His goodbye, when one of these answers ended the application. The stored answer is its title. Pass the
+ * questions this role is asked NOW: a rule he has taken away ends nobody's application any more.
+ */
 export function endingMessage(
   questions: readonly ScreeningQuestion[],
   held: Readonly<Record<string, string>>,
@@ -298,8 +302,9 @@ export function parseSubmittedForm(responseJson: string | null | undefined): Sub
     const single = Array.isArray(value) && value.length === 1 ? value[0] : value;
     if (typeof single !== "string") continue;
     const trimmed = single.trim();
-    // A place nobody filled comes back empty, or as the form's own reference to it.
-    if (!trimmed || trimmed === UNUSED || trimmed.startsWith("${")) continue;
+    // A place nobody filled comes back empty, or as the form's own reference to it. A "-" is kept: it is
+    // how somebody with no salary answers, and an unused place names no question and no answer of ours.
+    if (!trimmed || trimmed.startsWith("${")) continue;
     values[key] = trimmed;
   }
   return { sessionId: token.slice(TOKEN_PREFIX.length), values };
@@ -330,6 +335,8 @@ export function readFormAnswers(input: {
   areasByRegion: ReadonlyMap<string, readonly string[]>;
   /** Every question, retired ones included: it may have been retired while they typed. */
   questions: readonly ScreeningQuestion[];
+  /** The role they apply for: only a question it is asked today can end the application. */
+  roleFamily: string | null;
 }): FormAnswers {
   const { values } = input;
   const patch: Record<string, string | null> = {};
@@ -383,7 +390,8 @@ export function readFormAnswers(input: {
     if (!option) continue;
     extras[question.questionKey] = option.title;
     // The first one says goodbye; the answers after it are still read, because they gave them.
-    if (question.endOn?.values.includes(option.value)) endedWith ??= question.endOn.message.trim() ? question.endOn.message : null;
+    const endsIt = question.isActive && questionAppliesToRole(question, input.roleFamily) && question.endOn?.values.includes(option.value);
+    if (endsIt) endedWith ??= question.endOn?.message.trim() ? question.endOn.message : null;
   }
 
   return { answeredBuiltIns, endedWith, extras, patch };

@@ -12,12 +12,19 @@ export type FormTiming = {
   updated_at?: string | null;
 };
 
-/** A message this soon after the form went out was written before it was seen. */
-export const FORM_UNSEEN_MS = 10_000;
+/**
+ * A message this soon after the form went out was written before it was seen. Short on purpose: taking
+ * "it does not open" for one of these leaves them with nothing, and the other mistake is one extra question.
+ */
+export const FORM_UNSEEN_MS = 4_000;
 /** Nobody reads a chat question and answers it this fast: the message was already on its way. */
 export const QUESTION_UNSEEN_MS = 2_000;
 /** A form still being sent after this long never went out. */
 export const FORM_SENDING_MS = 60_000;
+/** An answer saved this long ago with nothing after it was cut short, not still being handled. */
+export const INTERRUPTED_AFTER_MS = 2 * 60_000;
+/** A form taken and one changed and sent again cannot be this close together: that is a repeat delivery. */
+export const FORM_REPEAT_MS = 3_000;
 
 const PLEASANTRIES = new Set(
   ("ok okay okey oky oki k thanks thank thx ty you so much very sir noted "
@@ -48,6 +55,14 @@ export function writtenBeforeTheForm(session: FormTiming, sentAt: string | null 
   if (!Number.isFinite(formSent)) return nowMs - at(session.updated_at) < FORM_SENDING_MS;
   const written = at(sentAt);
   return (Number.isFinite(written) ? written : nowMs) < formSent + FORM_UNSEEN_MS;
+}
+
+/**
+ * A form that comes back when one was already taken: whether they opened it again, changed something and
+ * sent it once more, or WhatsApp is only delivering the first one twice.
+ */
+export function sentAgain(answeredAt: string, sentAt: string | null | undefined): boolean {
+  return at(sentAt) > at(answeredAt) + FORM_REPEAT_MS;
 }
 
 /**

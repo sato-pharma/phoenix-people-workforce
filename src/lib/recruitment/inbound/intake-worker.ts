@@ -301,14 +301,17 @@ export async function drainInboundIntake(maxItems: number = maxItemsPerRun()): P
   // webhook hot path — best-effort, never blocks the drain.
   await sweepOldWhatsAppMessages().catch(() => {});
 
+  // An answer that was saved while the server restarted, so nothing followed it: the conversation is
+  // carried on. First, because the sweep below closes the same conversation without a word. Same contract
+  // as the sweep above: once per tick, best-effort, never blocks the drain.
+  await resumeInterruptedConversations().catch(() => {});
+
   // Conversations that answered every question but never reached finishSession. Nothing else in the
   // system closes one, and an open row swallowed every later CV from that number until the re-ask
-  // landed. Same contract as the sweep above: once per tick, best-effort, never blocks the drain.
+  // landed. Same contract.
   await sweepFinishedClassifications().catch(() => {});
 
-  // An answer that was saved while the server restarted, so nothing followed it. And the one-page form:
-  // after a design change it is published here, so that no applicant waits for it. Same contract.
-  await resumeInterruptedConversations().catch(() => {});
+  // The one-page form: after a design change it is published here, so that no applicant waits for it.
   await isScreeningFormEnabled()
     .then((enabled) => (enabled ? keepScreeningFormReady() : undefined))
     .catch(() => {});

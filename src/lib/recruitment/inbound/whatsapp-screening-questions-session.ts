@@ -475,7 +475,7 @@ export async function applyPendingExtraAnswers(input: { waId: string; candidateI
     const supabase = recruitmentDb();
     const { data } = await supabase
       .from(SESSIONS_TABLE)
-      .select(`${EXTRA_SESSION_COLUMNS},started_at`)
+      .select(EXTRA_SESSION_COLUMNS)
       .eq("wa_id", input.waId)
       .or(`applied_at.is.null,applied_candidate_id.eq.${input.candidateId}`)
       .order("started_at", { ascending: false })

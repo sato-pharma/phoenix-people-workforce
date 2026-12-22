@@ -15,7 +15,8 @@
 // nobody who is rejected, hired or in a conversation with HR (whatsapp-conversation-hold.ts).
 //
 // NOTHING IS TAKEN ON TRUST. The form names its conversation in a token; it must have come from that
-// conversation's own number, each answer is checked against what was offered, and it is taken once.
+// conversation's own number, each answer is checked against what was offered, and one delivery is taken
+// once. WhatsApp lets them open the form again, change an answer and send it: the last one sent counts.
 //
 // NOTHING SENT IS LOST. A form that arrives late, after the chat finished, or while the applicant has
 // started again, still counts, and one interrupted half-way is finished by the intake tick.
@@ -60,7 +61,7 @@ import {
 } from "@/lib/recruitment/inbound/whatsapp-form-data";
 import { FORM_PAGE_ONE } from "@/lib/recruitment/inbound/whatsapp-form-definition";
 import { publishedScreeningFormId } from "@/lib/recruitment/inbound/whatsapp-form-publish";
-import { writtenBeforeTheForm } from "@/lib/recruitment/inbound/whatsapp-form-waiting";
+import { INTERRUPTED_AFTER_MS, sentAgain, writtenBeforeTheForm } from "@/lib/recruitment/inbound/whatsapp-form-waiting";
 import { sendWhatsAppPayload } from "@/lib/recruitment/inbound/whatsapp-interactive";
 import type { BuiltInQuestionKey } from "@/lib/recruitment/inbound/whatsapp-question-audience";
 import { applyPromptOverride, resolvePromptBody } from "@/lib/recruitment/inbound/whatsapp-question-prompts";
@@ -407,7 +408,7 @@ export type ScreeningFormReplyOutcome =
   | "advanced"
   | "completed";
 
-/** Tries at saving a submitted form before giving up: the applicant cannot send it a second time. */
+/** Tries at saving a submitted form before giving up: they pressed Send and believe it went. */
 const SAVE_ATTEMPTS = 3;
 const SAVE_RETRY_MS = 300;
 
@@ -424,12 +425,14 @@ type SavedForm = {
  * finishes the conversation or asks in the chat whatever the form did not cover.
  *
  * `senderKeys` are the sender's phone number and WhatsApp user id: a conversation is keyed on either.
+ * `sentAt` is when they pressed Send, by Meta's clock: it tells a corrected form from a repeat delivery.
  * `failed` means the answers are NOT saved, and WhatsApp should deliver the form again.
  */
 export async function handleScreeningFormReply(input: {
   responseJson: string;
   senderKeys: readonly string[];
   phoneNumberId: string | null;
+  sentAt?: string | null;
 }): Promise<ScreeningFormReplyOutcome> {
   if (!isWhatsAppClassifyEnabled()) return "disabled";
   const submitted = parseSubmittedForm(input.responseJson);
@@ -438,7 +441,7 @@ export async function handleScreeningFormReply(input: {
   let saved: SavedForm | ScreeningFormReplyOutcome | null = null;
   for (let attempt = 1; saved === null; attempt += 1) {
     try {
-      saved = await saveSubmittedForm(submitted, input.senderKeys);
+      saved = await saveSubmittedForm(submitted, input.senderKeys, input.sentAt);
     } catch (error) {
       if (attempt < SAVE_ATTEMPTS) {
         await new Promise((resolve) => setTimeout(resolve, attempt * SAVE_RETRY_MS));
@@ -476,6 +479,7 @@ export async function handleScreeningFormReply(input: {
 async function saveSubmittedForm(
   submitted: SubmittedForm,
   senderKeys: readonly string[],
+  sentAt: string | null | undefined,
 ): Promise<SavedForm | ScreeningFormReplyOutcome> {
   const supabase = recruitmentDb();
   const { data, error } = await supabase
@@ -492,14 +496,26 @@ async function saveSubmittedForm(
     });
     return "wrong_sender";
   }
-  if (row.form_answered_at) return "already_answered";
+  const corrected = Boolean(row.form_answered_at);
+  if (row.form_answered_at && !sentAgain(row.form_answered_at, sentAt)) return "already_answered";
 
   const held = row.extra_answers ?? {};
-  const [areasByRegion, questions] = await Promise.all([loadAreasByRegion(), loadAllQuestions()]);
-  const answers = readFormAnswers({ areasByRegion, questions, regionCode: row.region_code, values: submitted.values });
-  // An answer in the chat already ended this application and they were told why. The form does not undo
-  // it: the rest of its answers are kept and they are told the same again.
-  const endedBefore = row.completed_at ? endingMessage(questions, held) : null;
+  const [areasByRegion, questions, asked] = await Promise.all([
+    loadAreasByRegion(),
+    loadAllQuestions(),
+    listActiveScreeningQuestions(row.job_title_family),
+  ]);
+  const answers = readFormAnswers({
+    areasByRegion,
+    questions,
+    regionCode: row.region_code,
+    roleFamily: row.job_title_family,
+    values: submitted.values,
+  });
+  // An answer in the CHAT already ended this application and they were told why. The form does not undo
+  // it: the rest of its answers are kept and they are told the same again. An ending that came from the
+  // form itself is theirs to correct: a wrong tap on it is put right by sending the form again.
+  const endedBefore = row.completed_at && !corrected ? endingMessage(asked, held) : null;
   const extras = endedBefore ? { ...answers.extras, ...held } : { ...held, ...answers.extras };
 
   const nowIso = new Date().toISOString();
@@ -513,13 +529,13 @@ async function saveSubmittedForm(
   };
   // Taken once: WhatsApp repeats a delivery, and a form can be sent twice. A conversation that closed
   // meanwhile (24 hours passed, or the chat asked everything) opens again for these answers.
-  const claim = (extra: Record<string, unknown>) =>
-    supabase
+  const claim = (extra: Record<string, unknown>) => {
+    const update = supabase
       .from(SESSIONS_TABLE)
       .update({ ...columns, ...extra })
-      .eq("id", row.id)
-      .is("form_answered_at", null)
-      .select("id");
+      .eq("id", row.id);
+    return (row.form_answered_at ? update.eq("form_answered_at", row.form_answered_at) : update.is("form_answered_at", null)).select("id");
+  };
   let claimed = await claim({ completed_at: null, step: "extra" });
   const startedAgain = Boolean(row.completed_at) && (claimed.error as { code?: string } | null)?.code === "23505";
   if (startedAgain) claimed = await claim({});
@@ -575,13 +591,15 @@ async function moveIntoOpenConversation(old: ExtraSessionRow, answers: FormAnswe
 
 // ── Finishing what was cut short ─────────────────────────────────────────────────────────────────
 
-const INTERRUPTED_AFTER_MS = 2 * 60 * 1000;
 const INTERRUPTED_UNTIL_MS = 24 * 60 * 60 * 1000;
 const INTERRUPTED_PER_TICK = 10;
 
-/** Answers saved and no question named; or a form on its way out that never went. */
-const INTERRUPTED =
-  "and(step.eq.extra,extra_current_question_key.is.null,form_waiting.eq.false),and(form_waiting.eq.true,form_sent_at.is.null)";
+/** Answers saved and no question named; the last salary in and nothing after it; or a form on its way out that never went. */
+const INTERRUPTED = [
+  "and(step.eq.extra,extra_current_question_key.is.null,form_waiting.eq.false)",
+  "and(step.eq.salary,expected_salary.not.is.null,form_waiting.eq.false)",
+  "and(form_waiting.eq.true,form_sent_at.is.null)",
+].join(",");
 
 /**
  * Carries on conversations cut short because the server restarted in the middle of answering: the
@@ -619,7 +637,8 @@ export async function resumeInterruptedConversations(): Promise<number> {
       const hold = await conversationHold(session);
       if (hold === "closed") await closeSession(session.id, "candidate_closed");
       if (hold) continue;
-      await askNextOrFinish(session, null, endingMessage(await loadAllQuestions(), session.extra_answers ?? {}));
+      const asked = await listActiveScreeningQuestions(session.job_title_family);
+      await askNextOrFinish(session, null, endingMessage(asked, session.extra_answers ?? {}));
       resumed += 1;
     }
     if (resumed > 0) {

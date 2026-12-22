@@ -101,6 +101,7 @@ import {
 // safe the same way: only `function` declarations cross it.
 import { askInChatInstead, sendScreeningForm } from "@/lib/recruitment/inbound/whatsapp-form-session";
 import {
+  INTERRUPTED_AFTER_MS,
   isPlainAcknowledgement,
   writtenBeforeTheForm,
   writtenBeforeTheQuestion,
@@ -384,8 +385,8 @@ async function advanceAfterBuiltIn(input: {
   /** The question just answered. Pass the plain key for a typed "Other" answer too — `region_other`
    *  finishes the region question exactly as a tapped region does. */
   after: BuiltInQuestionKey;
-  /** The answer columns this transition writes. */
-  patch: Record<string, string>;
+  /** The answer columns this transition writes. Null clears what another role had there. */
+  patch: Record<string, string | null>;
   phoneNumberId: string | null;
 }): Promise<"advanced" | "asked_other" | "out_of_step"> {
   const { after, patch, session } = input;
@@ -415,6 +416,9 @@ async function advanceAfterBuiltIn(input: {
 
   // The role is known, so everything else can go on one form (owner, 22 Dec 2026).
   const byForm = after === "job_title" && (await isScreeningFormEnabled());
+  // Read before the conversation moves. Were it to fail afterwards, the region would be taken, no area
+  // asked, and tapping it again would do nothing; read here, tapping again works. Kept in memory.
+  if (next === "area" && answered.region_code) await areaNamesForRegion(answered.region_code);
   const claimed = await claimStep(session, {
     ...patch,
     // On its way: a message typed in the seconds before it arrives answers no question.
@@ -469,8 +473,16 @@ async function claimStep(session: SessionRow, columns: Record<string, unknown> &
     .eq("id", session.id)
     .eq("step", session.step)
     .is("completed_at", null);
-  // The last salary keeps its step, so there it is the empty answer that only one caller can fill.
-  if (columns.step === session.step) update = update.is("expected_salary", null);
+  // The last salary keeps its step, so there it is the empty answer that only one caller can fill. One
+  // saved long ago with nothing after it was cut short, and typing it again carries the conversation on.
+  if (session.step === "salary" && columns.step === "salary") {
+    const cutShortBefore = new Date(Date.now() - INTERRUPTED_AFTER_MS).toISOString();
+    update = update.or(`expected_salary.is.null,updated_at.lt."${cutShortBefore}"`);
+  }
+  // Another role chosen while the form waits can keep the step too: there only one caller changes the role.
+  if ("job_title_family" in columns && session.job_title_family) {
+    update = update.eq("job_title_family", session.job_title_family);
+  }
   const { data, error } = await update.select("id");
   if (error) throw error;
   return (data ?? []).length > 0;
@@ -967,8 +979,12 @@ export async function handleClassifyReply(input: {
     const session = sessionRow as SessionRow;
 
     // A tap on an OLD menu (the applicant scrolled up and answered question 1 again). Ignored rather
-    // than replayed: rewinding would re-ask questions they have already answered.
-    if (parsed.step !== session.step) return "out_of_step";
+    // than replayed: rewinding would re-ask questions they have already answered. The one exception is
+    // ANOTHER ROLE while the form is still out: they have answered nothing yet, the form in front of them
+    // is the wrong role's, and saying nothing would leave them with it. They get the right one.
+    const anotherRole =
+      parsed.step === "job_title" && Boolean(session.form_waiting) && parsed.value !== session.job_title_family;
+    if (parsed.step !== session.step && !anotherRole) return "out_of_step";
 
     if (parsed.step === "job_title") {
       if (!isOfferedRoleFamily(parsed.value)) return "unknown_value";
@@ -977,7 +993,7 @@ export async function handleClassifyReply(input: {
       // type it. The conversation parks on `job_title_other` and the NEXT plain text message this
       // sender writes becomes their job title — see handleClassifyText.
       if (parsed.value === "other") {
-        if (!(await claimStep(session, { job_title_family: "other", step: "job_title_other" }))) return "out_of_step";
+        if (!(await claimStep(session, { form_waiting: false, job_title_family: "other", step: "job_title_other" }))) return "out_of_step";
         await sendPromptText(
           { ...session, phone_number_id: session.phone_number_id ?? input.phoneNumberId },
           jobTitleOtherPromptText(),
@@ -985,9 +1001,9 @@ export async function handleClassifyReply(input: {
         return "asked_other";
       }
 
-      return advanceAfterBuiltIn({
+      return await advanceAfterBuiltIn({
         after: "job_title",
-        patch: { job_title_family: parsed.value },
+        patch: { job_title_family: parsed.value, ...(session.job_title_other_text ? { job_title_other_text: null } : {}) },
         phoneNumberId: input.phoneNumberId,
         session,
       });
@@ -1005,7 +1021,7 @@ export async function handleClassifyReply(input: {
         return "asked_other";
       }
       if (!isOfferedBackground(parsed.value)) return "unknown_value";
-      return advanceAfterBuiltIn({
+      return await advanceAfterBuiltIn({
         after: "background",
         patch: { background: parsed.value },
         phoneNumberId: input.phoneNumberId,
@@ -1026,7 +1042,7 @@ export async function handleClassifyReply(input: {
       }
       if (!isOfferedRegion(parsed.value)) return "unknown_value";
 
-      return advanceAfterBuiltIn({
+      return await advanceAfterBuiltIn({
         after: "region",
         patch: { region_code: parsed.value },
         phoneNumberId: input.phoneNumberId,
@@ -1048,7 +1064,7 @@ export async function handleClassifyReply(input: {
       }
       const validAreas = session.region_code ? await areaNamesForRegion(session.region_code) : [];
       if (validAreas.length > 0 && !validAreas.includes(parsed.value)) return "unknown_value";
-      return advanceAfterBuiltIn({
+      return await advanceAfterBuiltIn({
         after: "area",
         patch: { area_name: parsed.value },
         phoneNumberId: input.phoneNumberId,
@@ -1063,7 +1079,7 @@ export async function handleClassifyReply(input: {
     // TYPED, so park on `salary` and let handleClassifyText take the figure. No "Other" branch: the
     // bands are exhaustive, so isOfferedExperience is the only guard needed.
     if (!isOfferedExperience(parsed.value)) return "unknown_value";
-    return advanceAfterBuiltIn({
+    return await advanceAfterBuiltIn({
       after: "experience",
       patch: { experience: parsed.value },
       phoneNumberId: input.phoneNumberId,
@@ -1229,6 +1245,25 @@ export async function handleClassifyText(input: {
 
 // ── Finishing: confirm to the applicant, then write to the candidate ─────────────────────────────
 
+const CLOSING_RETRY_MS = 1_000;
+
+/**
+ * The last message of the conversation, tried twice. After the one-page form it is the ONLY answer they
+ * get, and nothing comes back later to send it: the conversation is already closed.
+ */
+async function sendClosingText(session: SessionRow, fallbackPhoneNumberId: string | null, text: string): Promise<void> {
+  const send = () =>
+    sendWhatsAppText({
+      phoneNumberId: session.phone_number_id ?? fallbackPhoneNumberId,
+      text,
+      toWaId: session.wa_id,
+    });
+  const first = await send();
+  if (first.ok || first.reason !== "failed") return;
+  await new Promise((resolve) => setTimeout(resolve, CLOSING_RETRY_MS));
+  await send();
+}
+
 // Exported so the extra-question loop can call it directly once IT finishes — same thank-you text,
 // same six-column write, same owner Telegram mirror, same closeSession, for every session whether or
 // not it ever saw an admin-defined question.
@@ -1271,15 +1306,12 @@ export async function finishSession(
   // narrowing the region question simply moved it one question up. Every other line was already
   // shown-when-present, so the summary reads correctly with any subset missing.
   if (options?.closingText) {
-    await sendWhatsAppText({
-      phoneNumberId: session.phone_number_id ?? fallbackPhoneNumberId,
-      text: options.closingText,
-      toWaId: session.wa_id,
-    });
+    await sendClosingText(session, fallbackPhoneNumberId, options.closingText);
   } else if (roleLabel) {
-    await sendWhatsAppText({
-      phoneNumberId: session.phone_number_id ?? fallbackPhoneNumberId,
-      text: classifyThankYouText({
+    await sendClosingText(
+      session,
+      fallbackPhoneNumberId,
+      classifyThankYouText({
         areaName: areaLabel,
         backgroundLabel,
         expectedSalary,
@@ -1290,8 +1322,7 @@ export async function finishSession(
         regionLabel,
         roleLabel,
       }),
-      toWaId: session.wa_id,
-    });
+    );
   }
 
   // Resolve the person the same way applyClassificationToCandidate just did. Reading only
@@ -1515,7 +1546,7 @@ export async function applyPendingClassification(input: { waId: string; candidat
     const supabase = recruitmentDb();
     const { data } = await supabase
       .from(SESSIONS_TABLE)
-      .select(`${SESSION_COLUMNS},completed_at,started_at`)
+      .select(`${SESSION_COLUMNS},completed_at`)
       .eq("wa_id", input.waId)
       .or(`applied_at.is.null,applied_candidate_id.eq.${input.candidateId}`)
       .not("job_title_family", "is", null)

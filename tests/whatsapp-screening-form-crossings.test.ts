@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 
 import { handleClassifyReply, handleClassifyText, reaskQuietSession, startClassification, type OpenSessionRow } from "../src/lib/recruitment/inbound/whatsapp-classify-session.ts";
+import { SESSION_COLUMNS } from "../src/lib/recruitment/inbound/whatsapp-classify-session-row.ts";
 import { buildScreeningFormData, type ScreeningFormInput } from "../src/lib/recruitment/inbound/whatsapp-form-data.ts";
 import { screeningFormName } from "../src/lib/recruitment/inbound/whatsapp-form-definition.ts";
+import { drainInboundIntake } from "../src/lib/recruitment/inbound/intake-worker.ts";
 import { keepScreeningFormReady, publishScreeningFormOnEveryLine } from "../src/lib/recruitment/inbound/whatsapp-form-publish.ts";
 import { resumeInterruptedConversations } from "../src/lib/recruitment/inbound/whatsapp-form-session.ts";
 import { SCREENING_FORM_WORDS, screeningFormWordProblem } from "../src/lib/recruitment/inbound/whatsapp-form-words.ts";
 import { FOLLOWUP_TEMPLATE_NAME } from "../src/lib/recruitment/inbound/whatsapp-followup-template-rules.ts";
+import { withStableOptionValues } from "../src/lib/recruitment/inbound/whatsapp-screening-questions.ts";
 import { handleExtraQuestionReply } from "../src/lib/recruitment/inbound/whatsapp-screening-questions-session.ts";
 import type { Row, StandIn } from "./support/postgrest-stand-in.ts";
 import {
@@ -82,7 +85,7 @@ async function writingInsteadOfTheForm(): Promise<void> {
   const polite = scene({ session: WAITING });
   await run(polite, async (seen) => {
     for (const text of ["Ok", "Thank you so much", "تمام شكراً", "👍"]) assert.equal(await write(text), "waiting_on_form", text);
-    assert.equal(await write("I have applied before", "2026-12-22T10:01:04Z"), "waiting_on_form", "typed before the form reached them");
+    assert.equal(await write("I have applied before", "2026-12-22T10:01:03Z"), "waiting_on_form", "typed before the form reached them");
     assert.deepEqual(kinds(seen), [], "the form is in front of them, so nothing is sent beside it");
   });
   assert.equal(row(polite).form_waiting, true);
@@ -92,6 +95,11 @@ async function writingInsteadOfTheForm(): Promise<void> {
     const outcomes = await Promise.all([write("It does not open"), write("What do I do?")]);
     assert.deepEqual(outcomes, ["asked_in_chat", "asked_in_chat"]);
     assert.deepEqual(kinds(seen), ["list"], "two messages in one second bring one question");
+  });
+
+  const quick = scene({ session: WAITING });
+  await run(quick, async () => {
+    assert.equal(await write("It does not open", "2026-12-22T10:01:06Z"), "asked_in_chat", "six seconds is enough to try it and say so");
   });
 
   const salaryLeft = { ...WAITING, area_name: "Nasr City", background: "pharmacy", experience: "1_3", region_code: "CA" };
@@ -152,7 +160,7 @@ async function formNeverArrived(): Promise<void> {
 }
 
 async function nobodyIsAskedWhoShouldNotBe(): Promise<void> {
-  for (const candidate of [{ status: "rejected" }, { status: "hired" }, { archived_at: "2026-12-22T09:00:00Z" }]) {
+  for (const candidate of [{ status: "rejected" }, { status: "hired" }, { archived_at: "2026-12-22T11:00:00Z" }, { status: "rejected", status_changed_at: "2026-12-22T11:00:00Z" }]) {
     const closed = scene({ candidate, session: { ...WAITING, ...LINKED } });
     await run(closed, async (seen) => {
       await write("Any news?");
@@ -166,13 +174,16 @@ async function nobodyIsAskedWhoShouldNotBe(): Promise<void> {
     assert.deepEqual(kinds(seen), [], "nor asked again hours later");
   });
 
+  const recent = minutesAgo(23 * 60);
   for (const [message, asked] of [
-    [outbound({ sent_by_hr_id: "CN-0001" }), false],
-    [outbound({ origin: "handset" }), false],
-    [outbound({}), true],
-    [outbound({ sent_by_hr_id: "CN-0001", template_name: FOLLOWUP_TEMPLATE_NAME }), true],
+    [outbound({ sent_at: recent, sent_by_hr_id: "CN-0001" }), false],
+    [outbound({ origin: "handset", sent_at: recent }), false],
+    [outbound({ sent_at: recent }), true],
+    [outbound({ sent_at: recent, sent_by_hr_id: "CN-0001", template_name: FOLLOWUP_TEMPLATE_NAME }), true],
+    // HR's word a day ago does not silence the bot for ever.
+    [outbound({ sent_at: minutesAgo(25 * 60), sent_by_hr_id: "CN-0001" }), true],
   ] as Array<[Row, boolean]>) {
-    const person = scene({ session: WAITING });
+    const person = scene({ session: { ...WAITING, updated_at: minutesAgo(3 * 24 * 60) } });
     person.tables.whatsapp_inbox_messages = [message];
     await run(person, async (seen) => {
       assert.equal(await quiet(person), asked ? "reasked" : "nothing_to_ask");
@@ -188,6 +199,134 @@ async function nobodyIsAskedWhoShouldNotBe(): Promise<void> {
   });
   assert.ok(row(newCv).completed_at);
   assert.equal(newCv.tables[SESSIONS].length, 2);
+
+  // HR wrote, and then the bot asked: the conversation is the bot's again.
+  const botSince = scene({ session: { ...WAITING, updated_at: minutesAgo(60) } });
+  botSince.tables.whatsapp_inbox_messages = [outbound({ sent_at: minutesAgo(5 * 60), sent_by_hr_id: "CN-0001" })];
+  await run(botSince, async () => assert.equal(await quiet(botSince), "reasked"));
+
+  assert.ok(SESSION_COLUMNS.split(",").includes("started_at"), "the time a decision is measured against is read with every conversation");
+  // Rejected in June, applying again now: the old decision is not about this conversation, whatever they send.
+  for (const before of [{ status: "rejected", status_changed_at: "2026-06-01T09:00:00Z" }, { archived_at: "2026-06-01T09:00:00Z" }]) {
+    const again = scene({ candidate: before, enabled: false, session: { ...LINKED, job_title_family: "medical_rep", step: "background", updated_at: new Date().toISOString() } });
+    await run(again, async (seen) => {
+      for (const cvWamid of ["wamid.certificate", "wamid.photo", "wamid.letter"]) {
+        assert.equal(await startClassification({ cvWamid, historical: false, isImportSender: false, phoneNumberId: LINE, waId: WA_ID }), "already_open");
+      }
+      assert.deepEqual(kinds(seen), [], "three more files bring no three role lists");
+      await handleClassifyReply({ phoneNumberId: LINE, rowId: "phx:background:pharmacy", waId: WA_ID });
+      assert.deepEqual(kinds(seen), ["list"], "and the question they were on still takes its answer");
+    });
+    assert.equal(again.tables[SESSIONS].length, 1);
+  }
+}
+
+/** The wrong role tapped, and the right one after it, while the form is still out. */
+async function anotherRole(): Promise<void> {
+  const tap = (role: string) => handleClassifyReply({ phoneNumberId: LINE, rowId: `phx:job_title:${role}`, waId: WA_ID });
+  const wrong = scene({ session: WAITING });
+  await run(wrong, async (seen) => {
+    assert.equal(await tap("medical_rep"), "out_of_step");
+    assert.deepEqual(kinds(seen), [], "the same role again changes nothing");
+    assert.deepEqual((await Promise.all([tap("district_manager"), tap("district_manager")])).sort(), ["advanced", "out_of_step"]);
+    assert.deepEqual(kinds(seen), ["flow"], "another role brings that role's form, once");
+  });
+  assert.deepEqual([row(wrong).job_title_family, row(wrong).form_waiting], ["district_manager", true]);
+
+  const typed = scene({ session: { ...WAITING, job_title_family: "other", job_title_other_text: "Driver" } });
+  await run(typed, async () => void (await tap("medical_rep")));
+  assert.equal(row(typed).job_title_other_text, null, "what they typed for the other role is gone with it");
+
+  const other = scene({ session: WAITING });
+  await run(other, async (seen) => {
+    assert.equal(await tap("other"), "asked_other");
+    assert.equal(await write("Warehouse keeper", new Date(Date.now() + 5_000).toISOString()), "advanced");
+    assert.deepEqual(kinds(seen), ["text", "flow"], "a role not on the list is typed, and brings a form too");
+  });
+  assert.equal(row(other).job_title_other_text, "Warehouse keeper");
+
+  const unsent = scene({ metaRefuses: "all", session: WAITING });
+  await run(unsent, async () => void (await tap("other")));
+  assert.equal(row(unsent).form_waiting, false, "what they type next is their role, even when our question did not reach them");
+
+  const inTheChat = scene({ session: { ...WAITING, form_waiting: false } });
+  await run(inTheChat, async () => assert.equal(await tap("district_manager"), "out_of_step", "once the chat asks, an old list is ignored as before"));
+  assert.equal(row(inTheChat).job_title_family, "medical_rep");
+}
+
+/** WhatsApp lets them open the form again: the last one they sent is the one that counts. */
+async function formSentAgain(): Promise<void> {
+  const later = new Date(Date.now() + 60_000).toISOString();
+  const wrongTap = scene({ session: WAITING });
+  await run(wrongTap, async (seen) => {
+    const texts = () => sentToApplicant(seen).map((message) => message.text?.body ?? "");
+    await deliver({ messages: [formMessage({ ...ANSWERS, gate_choice: "no" }, "wamid.first")] });
+    assert.deepEqual(texts(), [GOODBYE]);
+    await deliver({ messages: [formMessage({ ...ANSWERS, gate_choice: "no" }, "wamid.first")] });
+    assert.equal(texts().length, 1, "the first one delivered twice is taken once");
+    const corrected = formMessage({ ...ANSWERS, gate_choice: "yes", salary: "14000" }, "wamid.second", later);
+    const both = await Promise.all([deliver({ messages: [corrected] }), deliver({ messages: [corrected] })]);
+    assert.deepEqual(both.flatMap((delivery) => delivery.outcomes).sort(), ["form_already_answered", "form_completed"]);
+    assert.equal(texts().length, 2, "a corrected form is answered, once");
+    assert.match(texts()[1], /14000/, "with what they sent last");
+  });
+  assert.deepEqual([(row(wrongTap).extra_answers as Row).cairo, row(wrongTap).expected_salary], ["Yes", "14000"]);
+  assert.ok(row(wrongTap).completed_at);
+}
+
+async function whatTheFormSays(): Promise<void> {
+  const noSalary = scene({ session: WAITING });
+  await run(noSalary, async () => assert.equal(await sendBack({ ...ANSWERS, q2_text: "-", salary: "-" }), "completed"));
+  assert.deepEqual([row(noSalary).expected_salary, (row(noSalary).extra_answers as Row).notice], ["-", "-"], "a dash is their answer, not an empty box");
+
+  // He retired the Cairo question, or took it off this role, while the form was on somebody's phone.
+  const ending = { end_on: { message: GOODBYE, values: ["no"] } };
+  for (const change of [{ is_active: false }, { applies_to_role_families: ["personnel"] }]) {
+    const lifted = scene({ questions: [question("car", 1), question("cairo", 2, { ...ending, ...change }), QUESTIONS[2]], session: WAITING });
+    await run(lifted, async (seen) => {
+      assert.equal(await sendBack({ ...ANSWERS, gate_choice: "no" }), "completed");
+      assert.ok(!sentToApplicant(seen).some((message) => message.text?.body === GOODBYE), "a rule he took away turns nobody away");
+    });
+    assert.equal((row(lifted).extra_answers as Row).cairo, "No", "their answer is kept");
+  }
+
+  // Meta fails on the closing message, the only answer they get.
+  const hiccup = scene({ session: WAITING });
+  const answers = hiccup.outbound!;
+  let failed = false;
+  hiccup.outbound = (seen, standIn) => {
+    if (failed || (seen.body as Row | null)?.type !== "text") return answers(seen, standIn);
+    failed = true;
+    return { body: { error: { code: 131000, message: "Something went wrong" } }, status: 500 };
+  };
+  await run(hiccup, async (seen) => {
+    await sendBack(ANSWERS);
+    assert.deepEqual(kinds(seen), ["text", "text"], "it is sent again");
+  });
+
+  const invite = SCREENING_FORM_WORDS.find((word) => word.key === "invite")!;
+  assert.match(invite.fallback, /does not open.*write to me here/s, "somebody whose phone cannot open it is told what to do");
+
+  const saved = withStableOptionValues([{ description: "", title: "نعم" }, { description: "", title: "لا" }]);
+  const replaced = withStableOptionValues([{ ...saved[0], description: "" }, { description: "", title: "ربما" }]);
+  assert.equal(replaced[0].value, saved[0].value);
+  assert.notEqual(replaced[1].value, saved[1].value, "an answer added where another was removed never takes its code");
+}
+
+/** The region is taken only when its areas could be read, so tapping it again works. */
+async function areasCannotBeRead(): Promise<void> {
+  const standIn = scene({ enabled: false, session: { background: "pharmacy", job_title_family: "medical_rep", step: "region" } });
+  let broken = true;
+  standIn.failReads = { au_v_canonical_areas: () => (broken ? { body: { code: "57014", message: "timeout" }, status: 500 } : null) };
+  await run(standIn, async (seen) => {
+    const tap = () => handleClassifyReply({ phoneNumberId: LINE, rowId: "phx:region:CA", waId: WA_ID });
+    await tap();
+    assert.deepEqual([row(standIn).step, row(standIn).region_code], ["region", null], "nothing is taken half-way");
+    broken = false;
+    assert.equal(await tap(), "advanced");
+    assert.deepEqual(kinds(seen), ["list"]);
+  });
+  assert.equal(row(standIn).step, "area");
 }
 
 async function formComesBack(): Promise<void> {
@@ -281,6 +420,9 @@ async function restartInTheMiddle(): Promise<void> {
     ["past WhatsApp's 24 hours", { ...answered, updated_at: minutesAgo(25 * 60) }, []],
     ["waiting for the applicant", { ...answered, extra_current_question_key: "car", updated_at: minutesAgo(5) }, []],
     ["a form in front of the applicant", { ...WAITING, updated_at: minutesAgo(5) }, []],
+    ["the last salary in, and nothing after it", { ...answered, step: "salary", updated_at: minutesAgo(5) }, ["text"]],
+    ["the last salary only just in", { ...answered, step: "salary", updated_at: minutesAgo(1) }, []],
+    ["asked for a salary and not answering", { ...answered, expected_salary: null, step: "salary", updated_at: minutesAgo(5) }, []],
   ];
   for (const [name, session, expected] of cases) {
     const standIn = scene({ session });
@@ -294,6 +436,20 @@ async function restartInTheMiddle(): Promise<void> {
   await run(goodbye, async (seen) => {
     await resumeInterruptedConversations();
     assert.deepEqual(sentToApplicant(seen).map((message) => message.text?.body), [GOODBYE], "an application that ended still ends");
+  });
+
+  // They type the salary again because nobody answered.
+  for (const [minutes, outcome] of [[3, "advanced"], [1, "out_of_step"]] as Array<[number, string]>) {
+    const retyped = scene({ enabled: false, session: { ...answered, step: "salary", updated_at: minutesAgo(minutes) } });
+    await run(retyped, async () => assert.equal(await write("9500"), outcome, `${minutes} minutes after`));
+    assert.equal(row(retyped).expected_salary, outcome === "advanced" ? "9500" : "9000");
+  }
+
+  // The intake tick after a long stop: carried on, not closed without a word.
+  const longStop = scene({ session: { ...answered, step: "salary", updated_at: minutesAgo(45) } });
+  await run(longStop, async (seen) => {
+    await drainInboundIntake(0);
+    assert.deepEqual(kinds(seen), ["text"], "thanked, late");
   });
 }
 
@@ -366,6 +522,10 @@ export async function runWhatsAppScreeningFormCrossingTests(): Promise<void> {
   await formNeverArrived();
   await nobodyIsAskedWhoShouldNotBe();
   await formComesBack();
+  await anotherRole();
+  await formSentAgain();
+  await whatTheFormSays();
+  await areasCannotBeRead();
   await restartInTheMiddle();
   await theFormOnMeta();
   whatTheFormShows();

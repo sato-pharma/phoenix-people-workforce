@@ -263,6 +263,7 @@ export async function POST(request: Request) {
           phoneNumberId: message.deliveredToPhoneNumberId,
           responseJson: message.formResponseJson,
           senderKeys: [message.from, message.userId].filter((key): key is string => Boolean(key)),
+          sentAt: message.sentAt,
         });
         if (formOutcome === "failed") formNotSaved = true;
         outcomes.push({ outcome: `form_${formOutcome}`, wamid: message.wamid });

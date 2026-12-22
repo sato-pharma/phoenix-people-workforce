@@ -44,7 +44,9 @@ export type SessionRow = {
    * have NOT been asked yet. False again as soon as the chat asks one. Optional for the same reason.
    */
   form_waiting?: boolean | null;
+  /** When the conversation began. A decision older than this is not about it (whatsapp-conversation-hold.ts). */
+  started_at?: string | null;
 };
 
 export const SESSION_COLUMNS =
-  "id,wa_id,phone_number_id,step,job_title_family,job_title_other_text,background,background_other_text,region_code,region_other_text,area_name,area_other_text,experience,expected_salary,last_prompt_wamid,applied_candidate_id,cv_wamid,form_waiting";
+  "id,wa_id,phone_number_id,step,job_title_family,job_title_other_text,background,background_other_text,region_code,region_other_text,area_name,area_other_text,experience,expected_salary,last_prompt_wamid,applied_candidate_id,cv_wamid,form_waiting,started_at";

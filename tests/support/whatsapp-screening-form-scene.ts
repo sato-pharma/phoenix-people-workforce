@@ -134,8 +134,8 @@ export const ANSWERS = {
   region: "CA", salary: "12000 to 15000",
 };
 export const WAITING = { extra_current_question_key: null, form_sent_at: "2026-12-22T10:01:00Z", form_waiting: true, job_title_family: "medical_rep", step: "background" };
-export const sendBack = (values: Record<string, unknown>, senderKeys = [WA_ID]) =>
-  handleScreeningFormReply({ phoneNumberId: LINE, responseJson: JSON.stringify(values), senderKeys });
+export const sendBack = (values: Record<string, unknown>, senderKeys = [WA_ID], sentAt?: string) =>
+  handleScreeningFormReply({ phoneNumberId: LINE, responseJson: JSON.stringify(values), senderKeys, sentAt });
 
 
 /** One delivery from Meta, signed, through the webhook itself. */
@@ -152,10 +152,10 @@ export async function deliver(value: Row): Promise<{ status: number; outcomes: s
 }
 
 /** A filled-in form as Meta delivers it. */
-export const formMessage = (values: Row, id = "wamid.form"): Row => ({
+export const formMessage = (values: Row, id = "wamid.form", sentAt = "2025-12-22T10:40:00Z"): Row => ({
   from: WA_ID,
   id,
   interactive: { nfm_reply: { body: "Sent", name: "flow", response_json: JSON.stringify(values) }, type: "nfm_reply" },
-  timestamp: "1766400000",
+  timestamp: String(Date.parse(sentAt) / 1000),
   type: "interactive",
 });
