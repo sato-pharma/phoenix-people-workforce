@@ -26,6 +26,7 @@ import { PlanEditCard } from "@/components/phoenix-crm/plan-edit-card";
 import { createReloadRun } from "@/components/phoenix-crm/reload-run";
 import { preloadTeamFlowScreens, useTeamFlowScreens, type TeamFlowScreens } from "@/components/phoenix-crm/team-flow-load";
 import { RequestCard } from "@/components/phoenix-crm/request-card";
+import { OffPlanBulkBar, useOffPlanBulk } from "@/components/phoenix-crm/offplan-bulk-bar";
 import { OffPlanDayCard, type OffPlanDayNotice } from "@/components/phoenix-crm/unplanned-visit-card";
 import {
   CrmBlock,
@@ -781,7 +782,14 @@ export function TeamTab({
           ) : null}
 
           {current === "unplanned" && teamShown ? (
-            <UnplannedSection idPrefix={idPrefix} onBatchDone={showNotice} onChanged={requestDecided} team={teamShown} test={test} />
+            <UnplannedSection
+              idPrefix={idPrefix}
+              onBatchDone={showNotice}
+              onBulkDone={refreshInPlace}
+              onChanged={requestDecided}
+              team={teamShown}
+              test={test}
+            />
           ) : null}
 
           {current === "requests" && teamShown ? (
@@ -1352,6 +1360,7 @@ function StepKey({ step }: { step: WaitingStep }) {
 function UnplannedSection({
   idPrefix,
   onBatchDone,
+  onBulkDone,
   onChanged,
   team,
   test,
@@ -1359,6 +1368,8 @@ function UnplannedSection({
   idPrefix: string;
   /** "Approve all" ran on a card: what went through, and by name what did not. */
   onBatchDone: (notice: OffPlanDayNotice) => void;
+  /** "Answer several at once" ran: reload, in place. Its result is told inside the section. */
+  onBulkDone: () => void;
   onChanged: (message: string) => void;
   team: TeamView;
   test: boolean;
@@ -1369,33 +1380,49 @@ function UnplannedSection({
   const [limit, setLimit] = useState(PAGE);
   const [othersLimit, setOthersLimit] = useState(PAGE);
 
-  if (team.unplannedVisits.length === 0) {
-    return (
-      <div className="border-t border-slate-100">
-        <CrmEmpty
-          message={
-            test
-              ? "Test off-plan visits show here while they wait for a decision."
-              : "A visit to a customer who was not on the rep’s sent plan for that day shows here, with what they wrote, until it is decided. Until then it counts in nothing."
-          }
-          title="No off-plan visit waiting"
-        />
-      </div>
-    );
-  }
-
   const searchable = team.unplannedVisits.length > SEARCH_FROM;
   const searched = searchable
     ? team.unplannedVisits.filter((visit) => matchesWords(query, [visit.customerName, visit.territoryName, visit.repName, visit.clarification]))
     : team.unplannedVisits;
   const stepCounts = waitingStepCounts(searched, (visit) => offPlanWaitingStep(visit.status));
   const visits = searched.filter((visit) => matchesWaitingStep(offPlanWaitingStep(visit.status), step));
+  // The step filter and the search narrow what can be ticked too, so "Waiting for SFE" then "Select all"
+  // answers SFE's step only.
+  const bulk = useOffPlanBulk(visits, onBulkDone);
+
+  if (team.unplannedVisits.length === 0) {
+    return (
+      <>
+        <OffPlanBulkBar bulk={bulk} idPrefix={idPrefix} />
+        <div className="border-t border-slate-100">
+          <CrmEmpty
+            message={
+              test
+                ? "Test off-plan visits show here while they wait for a decision."
+                : "A visit to a customer who was not on the rep’s sent plan for that day shows here, with what they wrote, until it is decided. Until then it counts in nothing."
+            }
+            title="No off-plan visit waiting"
+          />
+        </div>
+      </>
+    );
+  }
+
   const { forYou, others } = splitOffPlanDays(visits);
   const forYouVisits = visits.filter((visit) => visit.canDecide).length;
   const othersVisits = visits.length - forYouVisits;
 
   function card(day: OffPlanDay<TeamUnplannedVisit>) {
-    return <OffPlanDayCard day={day} key={day.key} onBatchDone={onBatchDone} onChanged={onChanged} />;
+    return (
+      <OffPlanDayCard
+        busy={bulk.run !== null}
+        day={day}
+        key={day.key}
+        onBatchDone={onBatchDone}
+        onChanged={onChanged}
+        selectionOf={bulk.selectionOf}
+      />
+    );
   }
 
   return (
@@ -1435,6 +1462,8 @@ function UnplannedSection({
           />
         </div>
       ) : null}
+
+      <OffPlanBulkBar bulk={bulk} idPrefix={idPrefix} />
 
       {forYou.length > 0 ? (
         <>
