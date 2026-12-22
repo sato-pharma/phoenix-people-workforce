@@ -5,7 +5,9 @@ import type { AccessContext } from "@/lib/auth/permissions";
 
 /** What the page /aegis shows one person. `open` is where "Open AEGIS" leads. */
 export type AegisDoor =
-  | { kind: "not_connected" | "not_the_person" | "signed_out" }
+  | { kind: "not_connected" }
+  | { kind: "not_the_person" }
+  | { kind: "signed_out" }
   /** They sign in there already and came for one message: nothing to show, straight on. */
   | { kind: "go"; open: string }
   | { kind: "door"; mayChoose: boolean; open: string; signsIn: boolean | null };

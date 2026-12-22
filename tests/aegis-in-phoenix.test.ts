@@ -80,7 +80,7 @@ function asAegisReads(ticket: string, key: KeyObject, now: number): { by: string
   return t.exp - t.iat > 120 || t.exp <= t.iat || t.exp + 30 < seconds || t.iat - 30 > seconds ? null : t;
 }
 
-const REP: AccessContext = { hrId: "mr-77", loginId: "mr.seventy.seven", role: "Medical Rep", scope: "own", source: "session" } as AccessContext;
+const REP: AccessContext = { hrId: "mr-77", loginId: "mr.seventy.seven", role: "Medical Rep", scope: "self", source: "session" };
 const link = (over: Partial<AegisLink> = {}): AegisLink => ({ ...EMPTY_AEGIS_LINK, admins: ["Q-1", "Q-2", "Q-3"], people: [{ hrId: "MR-77", mayChoose: true, signsIn: false }], ...over });
 const sent = (channel: "in_app" | "push" = "in_app"): SystemNotificationResult => ({ deliveries: [{ channel, idempotencyKey: "k", status: "sent" }], eventId: "1", eventKey: "k" });
 
@@ -294,8 +294,9 @@ export async function runAegisInPhoenixTests(): Promise<void> {
     const endless: typeof fetch = async (_url, init) =>
       new Response(new ReadableStream({ start: (controller) => void init?.signal?.addEventListener("abort", () => controller.error(new DOMException("aborted", "TimeoutError"))) }));
     // Node does not stay awake for a time limit alone, and here nothing else is running.
-    const awake = setTimeout(() => undefined, 5_000);
-    assert.equal(await why(endless, 40), "has not answered", "HEADLINE: an answer that starts and never ends is no answer");
+    let awake: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<string>((done) => void (awake = setTimeout(() => done("still waiting"), 5_000)));
+    assert.equal(await Promise.race([why(endless, 40), late]), "has not answered", "HEADLINE: an answer that starts and never ends is no answer");
     clearTimeout(awake);
   });
 
