@@ -12,13 +12,32 @@ for (const line of readFileSync(`${PRIMARY}/.env.local`, "utf8").split(/\r?\n/))
 const BASE = env.NEXT_PUBLIC_SUPABASE_URL, KEY = env.SUPABASE_SERVICE_ROLE_KEY;
 if (!BASE?.includes(PROD_REF) || !KEY) throw new Error(".env.local does not name production");
 
+// One page, asked again when the connection drops or the server is briefly unavailable (22 Dec 2026: one drop used to
+// stop the whole run). Reads only, so asking twice changes nothing. A real refusal (bad key, bad query) is never retried.
+const WAITS = [2, 5, 10, 20];
+async function readPage(path, from) {
+  const table = path.split("?")[0];
+  for (let attempt = 0; ; attempt++) {
+    let why;
+    try {
+      const res = await fetch(`${BASE}/rest/v1/${path}`, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, Range: `${from}-${from + 999}` }, signal: AbortSignal.timeout(30_000) });
+      if (res.ok) return await res.json();
+      why = `${res.status} ${(await res.text()).slice(0, 300)}`;
+      if (res.status < 500 && res.status !== 408 && res.status !== 429) attempt = Infinity;
+    } catch (e) {
+      why = e.cause?.code ?? e.cause?.message ?? e.message;
+    }
+    if (attempt >= WAITS.length) throw new Error(attempt === Infinity ? `${table}: ${why}` : `${table}: production could not be read after ${WAITS.length + 1} tries (${why})`);
+    console.error(`${table}: ${why}; trying again in ${WAITS[attempt]}s`);
+    await new Promise((r) => setTimeout(r, WAITS[attempt] * 1000));
+  }
+}
+
 // Paged to the last row: production answers at most 1,000 rows at a time.
 async function all(path) {
   const rows = [];
   for (let from = 0; ; from += 1000) {
-    const res = await fetch(`${BASE}/rest/v1/${path}`, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, Range: `${from}-${from + 999}` } });
-    if (!res.ok) throw new Error(`${path.split("?")[0]}: ${res.status} ${await res.text()}`);
-    const page = await res.json();
+    const page = await readPage(path, from);
     rows.push(...page);
     if (page.length < 1000) return rows;
   }

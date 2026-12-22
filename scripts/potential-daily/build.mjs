@@ -8,11 +8,14 @@
 // The old detailed sheet (Rx per product, system / by hand) is build.mjs.bak-20261221-detailed; Rx and the split
 // still go to totals.json. Every figure comes from data.mjs (live production). A rep with nothing shows 0.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { createRequire } from "node:module";
 import { load } from "./data.mjs";
+
+const sharp = createRequire("F:/Phoenix Workforce/phoenix-workforce/package.json")("sharp");
 
 const SKILLS = "F:/Phoenix Workforce/phoenix-workforce/.claude/skills";
 const AI = ["C:/Users/satoh/.claude/skills/anti-infective-identity/assets", `${SKILLS}/anti-infective-identity/assets`].find(existsSync);
@@ -29,7 +32,7 @@ const TICK = `<svg class="tk" viewBox="0 0 20 20" fill="none" stroke="currentCol
 const arc = (cx, c) => [150, 230, 310, 390, 470].map((r) => `<circle cx="${cx}" cy="560" r="${r}" fill="none" stroke="${c}" stroke-width="1"/>`).join("");
 
 // done = potential filled; ready = pharmacies done, potential missing (the one to chase); NEED = still needs pharmacies.
-const NEED = "#d3dae1";
+const NEED = "#d3dae1", RED = "#c00014";
 const DRESS = {
   anti_infective: {
     file: "Anti-Infective", label: "Anti-Infective", stops: "#0b3685 0%,#052462 36%,#001641 70%,#000a26 100%", base: "#000a26", tint: "#eef2f8",
@@ -91,7 +94,6 @@ function page(line, now, yesterday, today) {
   const T = sumOf(rows);
   const finished = rows.filter((r) => r.finished).sort((a, b) => b.customers - a.customers || a.name.localeCompare(b.name));
   const chase = rows.filter((r) => r.ready > 0).sort((a, b) => b.ready - a.ready || b.remaining - a.remaining || a.name.localeCompare(b.name)).slice(0, 5);
-  const chased = chase.reduce((t, r) => t + r.ready, 0);
   // Not started (owner, 21 Dec 2026: "flag zero-link reps"): customers, but not one pharmacy linked or waiting, nothing filled.
   const notStarted = rows.filter((r) => r.customers > 0 && r.links === 0 && r.waiting === 0 && r.filled === 0).sort((a, b) => b.customers - a.customers || a.name.localeCompare(b.name));
   // Stalled (owner, 21 Dec 2026: "flag 3-day stalls"): started, not finished, and no pharmacy linked and no figure
@@ -99,7 +101,10 @@ function page(line, now, yesterday, today) {
   const cutoff = new Date(Date.parse(`${today}T00:00:00Z`) - 3 * 86_400_000).toISOString().slice(0, 10);
   const stalled = rows.filter((r) => r.customers > 0 && !r.finished && r.lastDay && r.lastDay < cutoff).sort((a, b) => a.lastDay.localeCompare(b.lastDay) || b.remaining - a.remaining || a.name.localeCompare(b.name));
   const dayName = (day) => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(`${day}T00:00:00Z`)).replace(",", "");
-  const closest = rows.filter((r) => !r.finished && r.customers > 0).sort((a, b) => a.remaining - b.remaining || byProgress(a, b)).slice(0, 3);
+  // No names above the table (owner, 22 Dec 2026: "don't put any name above ... highlight in place the one who is not done"):
+  // an unfinished rep's own row is red, and a stalled or not-started rep says so under his area. The lists still go to totals.json.
+  const open = rows.filter((r) => r.customers > 0 && !r.finished);
+  const flag = (r) => (notStarted.includes(r) ? `<span class="fl">Not started: no pharmacy yet</span>` : stalled.includes(r) ? `<span class="fl">Nothing new since ${dayName(r.lastDay)}</span>` : "");
 
   const fmt = (o) => new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", ...o }).format(now);
   const on = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${yesterday}T00:00:00Z`)).replace(",", "");
@@ -109,7 +114,7 @@ function page(line, now, yesterday, today) {
     const p = pctOf(x.filled, x.customers);
     return `<td><div class="pg">${bar(x)}<b>${p === null ? "&ndash;" : `${p}%`}</b></div></td>`
       + `<td class="dn"><b>${n(x.filled)}</b><small> of ${n(x.customers)}</small>${x.addedFilled ? `<i>+${n(x.addedFilled)} ${WORD}</i>` : ""}</td>`
-      + `<td>${x.customers === 0 ? `<span class="z">No customers</span>` : x.remaining === 0 ? `<span class="ok">${TICK}Finished</span>` : `<b>${n(x.remaining)}</b>`}</td>`
+      + `<td>${x.customers === 0 ? `<span class="z">No customers</span>` : x.remaining === 0 ? `<span class="ok">${TICK}Finished</span>` : `<b class="left">${n(x.remaining)}</b>`}</td>`
       + `<td>${x.ready ? `<b class="rd">${n(x.ready)}</b>` : `<span class="z">0</span>`}</td>`;
   };
   const repRow = (r) => cells({ ...r, addedFilled: r.added.filled });
@@ -143,23 +148,9 @@ function page(line, now, yesterday, today) {
 .three dt{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700;color:#2c3740;white-space:nowrap}.three dt u{display:block;width:14px;height:14px;flex:none}
 .three dd{margin-top:8px;font-size:40px;font-weight:700;line-height:1}.three p{margin-top:7px;font-size:15px;font-weight:500;color:#63707a;white-space:nowrap}
 .three .r dd{color:${d.readyInk}}
-.ch{margin:0 44px;padding:30px 12px 36px;border-top:2px solid ${d.base}}
-.ch h2{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:${d.base};white-space:nowrap}.ch h2 u{display:block;width:14px;height:14px;flex:none;background:${d.ready}}.ch h2 span{margin-left:auto;letter-spacing:.04em;text-transform:none;font-size:16px;color:#63707a}
-.ch ol{list-style:none;display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:20px}.ch li{padding:12px 14px 15px;border:1px solid #dfe5ea;border-top:4px solid ${d.ready}}
-.ch li b{display:block;font-size:38px;font-weight:700;line-height:1.05;color:${d.readyInk}}.ch li .cn{display:block;margin-top:6px;font-size:18px;font-weight:700;line-height:1.25}.ch li .ca{display:block;margin-top:3px;font-size:14px;font-weight:500;line-height:1.3;color:#63707a}
-.ch .none{margin-top:16px;font-size:19px;line-height:1.5;font-weight:500;color:#2c3740}
-.ns{margin:0 44px;padding:30px 12px 36px;border-top:2px solid ${d.base}}
-.ns h2{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:${d.base};white-space:nowrap}.ns h2 u{display:block;width:14px;height:14px;flex:none;background:${NEED};border:1px solid #9aa5ae}.ns h2 span{margin-left:auto;letter-spacing:.04em;text-transform:none;font-size:16px;color:#63707a}
-.ns ul{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px}
-.ns li{padding:13px 16px 14px;border:1px solid #dfe5ea;border-left:4px solid #4c5963;background:#f4f6f8}
-.ns li b{display:block;font-size:20px;font-weight:700;white-space:nowrap;overflow:hidden}.ns li span{display:block;margin-top:4px;font-size:14px;font-weight:500;color:#63707a;white-space:nowrap;overflow:hidden}
-.ns .none{margin-top:16px;font-size:19px;line-height:1.5;font-weight:500;color:#2c3740}
-.fin{margin:0 44px;padding:30px 12px 36px;border-top:2px solid ${d.base}}
-.fin h2{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:${d.base};white-space:nowrap}.fin h2 .tk{width:20px;height:20px;color:${d.done}}.fin h2 span{margin-left:auto;letter-spacing:.04em;text-transform:none;font-size:16px;color:#63707a}
-.fin ul{list-style:none;display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:20px}
-.fin li{padding:13px 16px 14px;border:1px solid #dfe5ea;border-left:4px solid ${d.done};background:${d.tint}}
-.fin li b{display:block;font-size:20px;font-weight:700;white-space:nowrap;overflow:hidden}.fin li span{display:block;margin-top:4px;font-size:14px;font-weight:500;color:#63707a;white-space:nowrap;overflow:hidden}
-.fin .none{margin-top:16px;font-size:19px;line-height:1.5;font-weight:500;color:#2c3740}.fin .none b{font-weight:700}
+.open{margin:0 44px;padding:22px 12px 0;border-top:2px solid ${d.base};display:flex;align-items:center;justify-content:space-between;font-size:18px;font-weight:600;color:#2c3740;white-space:nowrap}.open span{display:flex;align-items:center;gap:12px}.open u{display:block;width:16px;height:16px;flex:none;background:${RED}}.open b{font-weight:700;color:${RED}}
+tr.no td{background:#fdecec;border-bottom-color:#f3cccc}tr.no td:first-child{box-shadow:inset 6px 0 0 ${RED};padding-left:20px}tr.no .nm,tr.no td>b.left{color:${RED}}tr.no .nm{font-weight:700}tr.no .ar{color:#5c4a4d}
+.fl{display:block;margin-top:3px;font-size:15px;font-weight:700;color:${RED};white-space:nowrap;overflow:hidden}
 table{margin:0 44px;width:1112px;table-layout:fixed;border-collapse:collapse}
 th{height:70px;vertical-align:bottom;padding:0 12px 13px;font-size:14px;font-weight:700;line-height:1.3;letter-spacing:.08em;text-transform:uppercase;color:#4c5963;text-align:right;border-bottom:2px solid ${d.base}}
 td{height:96px;padding:0 12px;text-align:right;border-bottom:1px solid #e4e9ee}
@@ -183,17 +174,14 @@ tr.dm .lb{display:block;font-size:13px;font-weight:700;letter-spacing:.16em;text
 <div class="rem"><p class="k">Remaining</p><b>${n(T.remaining)}</b><p>customers still to do</p></div></div>
 <div class="big">${seg(T.filled, d.done)}${seg(T.ready, d.ready)}${seg(T.needs, NEED)}</div>
 <dl class="three"><div><dt><u style="background:${d.done}"></u>Done</dt><dd>${n(T.filled)}</dd><p>potential filled</p></div><div class="r"><dt><u style="background:${d.ready}"></u>Pharmacies done, potential missing</dt><dd>${n(T.ready)}</dd><p>can be filled now</p></div><div><dt><u style="background:${NEED}"></u>Still need pharmacies</dt><dd>${n(T.needs)}</dd><p>fewer than 2 pharmacies linked</p></div></dl></section>
-<section class="ch"><h2><u></u>Chase today: pharmacies done, potential missing${chase.length ? `<span>${n(chased)} of ${n(T.ready)} are with ${chase.length === 1 ? "this rep" : `these ${chase.length} reps`}</span>` : ""}</h2>${chase.length ? `<ol>${chase.map((r) => `<li><b>${n(r.ready)}</b><span class="cn">${esc(r.name)}</span><span class="ca">${esc(r.areas.join(" and "))}</span></li>`).join("")}</ol>` : `<p class="none">Nobody to chase: every customer with 2 pharmacies has a potential.</p>`}</section>
-<section class="ns"><h2><u></u>Not started: no pharmacy linked yet<span>${n(notStarted.length)} of ${n(rows.length)} reps</span></h2>${notStarted.length ? `<ul>${notStarted.map((r) => `<li><b>${esc(r.name)}</b><span>${esc(r.areas.join(" and "))} · ${n(r.customers)} customers</span></li>`).join("")}</ul>` : `<p class="none">Everyone has started: every rep has at least one pharmacy linked.</p>`}</section>
-<section class="ns"><h2><u></u>Stalled: nothing new in 3 days<span>${n(stalled.length)} of ${n(rows.length)} reps</span></h2>${stalled.length ? `<ul>${stalled.map((r) => `<li><b>${esc(r.name)}</b><span>${esc(r.areas.join(" and "))}</span><span>Last on ${dayName(r.lastDay)} · ${n(r.remaining)} left</span></li>`).join("")}</ul>` : `<p class="none">Nobody has stalled: every rep who started added something in the last 3 days.</p>`}</section>
-<section class="fin"><h2>${TICK}Finished: every customer done<span>${n(finished.length)} of ${n(rows.length)} reps</span></h2>${finished.length ? `<ul>${finished.map((r) => `<li><b>${esc(r.name)}</b><span>${esc(r.areas.join(" and "))} · ${n(r.customers)} customers</span></li>`).join("")}</ul>` : `<p class="none">Nobody has finished yet. Closest: ${closest.map((r) => `<b>${esc(r.name)}</b>, ${n(r.remaining)} left`).join(" · ")}.</p>`}</section>
+${open.length ? `<div class="open"><span><u></u>Red: not finished yet</span><b>${n(open.length)} of ${n(rows.length)} reps</b></div>` : `<div class="open"><span>Every rep has finished</span></div>`}
 <table><colgroup><col style="width:30%"><col style="width:24%"><col style="width:15%"><col style="width:13%"><col style="width:18%"></colgroup>
 <thead><tr><th>Medical representative</th><th>Progress</th><th>Done</th><th>Remaining</th><th>Pharmacies done,<br>potential missing</th></tr></thead>
-<tbody>${groups.map((g) => `<tr class="dm"><td><span class="lb">DM · ${esc(g.dm.region)} · ${n(g.rows.length)} ${g.rows.length === 1 ? "rep" : "reps"}</span><span class="nm">${dmName(g.dm)}</span></td>${cells(g.S)}</tr>` + g.rows.map((r) => `<tr><td><span class="nm">${esc(r.name)}</span><span class="ar">${esc(r.areas.join(" and "))}</span></td>${repRow(r)}</tr>`).join("")).join("")}</tbody></table>
+<tbody>${groups.map((g) => `<tr class="dm"><td><span class="lb">DM · ${esc(g.dm.region)} · ${n(g.rows.length)} ${g.rows.length === 1 ? "rep" : "reps"}</span><span class="nm">${dmName(g.dm)}</span></td>${cells(g.S)}</tr>` + g.rows.map((r) => `<tr${open.includes(r) ? ` class="no"` : ""}><td><span class="nm">${esc(r.name)}</span><span class="ar">${esc(r.areas.join(" and "))}</span>${flag(r)}</td>${repRow(r)}</tr>`).join("")).join("")}</tbody></table>
 <div class="foot"><img class="wm" src="${u(`${CNS}/sato-arabic-navy.png`)}"><div class="note"><b>${fmt({ weekday: "long", day: "numeric", month: "long", year: "numeric" })}, ${fmt({ hour: "numeric", minute: "2-digit", hour12: true }).toUpperCase()}</b><p>Each rep's validated PM customers. <strong>Done:</strong> potential filled. <strong>Pharmacies done, potential missing:</strong> 2 or more pharmacies linked, so the potential can be filled now. <strong>Still need pharmacies:</strong> fewer than 2 linked.</p></div>
 <div class="packs">${d.packs.map(([pk, h]) => `<img src="${u(pk)}" style="height:${h}px">`).join("")}</div></div>
 <div class="base"><span>Sato Pharma &nbsp;·&nbsp; ${d.label}</span><span>www.satopharma.com</span></div>
-<script>addEventListener("load",()=>{const over=[...document.querySelectorAll(".nm,.ar,.lb,.k,.v,.y,.three dt,.three p,.fin h2,.ch h2,.ns h2,.fin li b,.fin li span,.ns li b,.ns li span,td i,.ok,.rem p")].filter((e)=>e.scrollWidth>e.clientWidth+1).map((e)=>e.textContent.trim());const cells=[...document.querySelectorAll("td")].filter((e)=>e.scrollHeight>e.clientHeight+1).map((e)=>e.textContent.trim());const box=(q)=>[...document.querySelectorAll(q)].map((e)=>e.getBoundingClientRect());const hit=(a,b)=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom;for(const [a,b] of [[".note p",".packs img"],[".rem b",".rem p"],[".rem b",".rem .k"],[".pct>b",".lead"],[".lead",".rem"],[".big",".pct>b"],[".big",".rem p"]])for(const x of box(a))for(const y of box(b))if(hit(x,y))over.push(a+" overlaps "+b);document.body.setAttribute("data-h",String(Math.ceil(document.documentElement.scrollHeight)));document.body.setAttribute("data-over",encodeURIComponent(JSON.stringify(over.concat(cells))));});</script>
+<script>addEventListener("load",async()=>{document.documentElement.scrollHeight;await document.fonts.ready;const over=[...document.querySelectorAll(".nm,.ar,.lb,.k,.v,.y,.three dt,.three p,.open,.fl,td i,.ok,.rem p")].filter((e)=>e.scrollWidth>e.clientWidth+1).map((e)=>e.textContent.trim());for(const f of ["Inter","Playfair Display"])if(![...document.fonts].some((x)=>x.family.includes(f)&&x.status==="loaded"))over.push("font not loaded: "+f);const cells=[...document.querySelectorAll("td")].filter((e)=>e.scrollHeight>e.clientHeight+1).map((e)=>e.textContent.trim());const box=(q)=>[...document.querySelectorAll(q)].map((e)=>e.getBoundingClientRect());const hit=(a,b)=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom;for(const [a,b] of [[".note p",".packs img"],[".rem b",".rem p"],[".rem b",".rem .k"],[".pct>b",".lead"],[".lead",".rem"],[".big",".pct>b"],[".big",".rem p"]])for(const x of box(a))for(const y of box(b))if(hit(x,y))over.push(a+" overlaps "+b);document.body.setAttribute("data-h",String(Math.ceil(document.documentElement.scrollHeight)));document.body.setAttribute("data-over",encodeURIComponent(JSON.stringify(over.concat(cells))));});</script>
 </body></html>`;
   return { html, T, rows, finished, chase, notStarted, stalled, groups, file: d.file };
 }
@@ -207,6 +195,15 @@ mkdirSync(out, { recursive: true });
 const totals = { readAt: now.toISOString() };
 const work = mkdtempSync(join(tmpdir(), "potential-"));
 const chrome = (args) => spawnSync(CHROME, ["--headless=new", "--disable-gpu", "--hide-scrollbars", `--user-data-dir=${join(work, "chrome")}`, "--virtual-time-budget=9000", ...args], { timeout: 90000, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+// Reads the empty left edge up from the bottom: the white rows under the footer strip, then the strip's own rows.
+const footStrip = async (file, height, base) => {
+  const { data, info } = await sharp(file).extract({ left: 8, top: height - 400, width: 1, height: 400 }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const is = (y, want) => y >= 0 && want.every((c, i) => Math.abs(data[y * info.channels + i] - c) <= 3);
+  let y = 399, gap = 0, rows = 0;
+  while (is(y, [255, 255, 255])) { y--; gap++; }
+  while (is(y, [1, 3, 5].map((i) => parseInt(base.slice(i, i + 2), 16)))) { y--; rows++; }
+  return { gap, rows };
+};
 for (const code of Object.keys(DRESS)) {
   const line = lines[code];
   if (!line) { console.log(`${code}: line not open, skipped`); continue; }
@@ -219,17 +216,21 @@ for (const code of Object.keys(DRESS)) {
   if (s.rows.some((r) => r.ready + r.needs !== r.remaining || r.ready < 0 || r.needs < 0)) throw new Error(`${code}: a rep's stages do not add up`);
   const html = join(work, `${code}.html`), shot = join(work, `${code}.png`), png = join(out, `${s.file} - Customer Potential - ${today}.png`);
   writeFileSync(html, s.html);
-  // Pass 1 measures the page's real height and anything cut; pass 2 draws it at exactly that height.
+  // Pass 1 measures the page's real height and anything cut; pass 2 draws it 60px taller, and it is trimmed at the footer's own end.
   const dom = chrome(["--window-size=1200,2000", "--dump-dom", pathToFileURL(html).href]).stdout ?? "";
   const H = Number(dom.match(/data-h="(\d+)"/)?.[1]);
   const over = JSON.parse(decodeURIComponent(dom.match(/data-over="([^"]*)"/)?.[1] ?? "null"));
   if (!H || !over) throw new Error(`${code}: the page could not be measured`);
   if (over.length) throw new Error(`${code}: text cut or overflowing: ${over.join(" | ")}`);
-  const run = chrome(["--force-device-scale-factor=2", `--window-size=1200,${H}`, `--screenshot=${shot}`, pathToFileURL(html).href]);
+  const run = chrome(["--force-device-scale-factor=2", `--window-size=1200,${H + 60}`, `--screenshot=${shot}`, pathToFileURL(html).href]);
   if (!existsSync(shot)) throw new Error(`${code}: no picture written. ${run.stderr}`);
   const b = readFileSync(shot); // PNG header: width at 16, height at 20
-  if (b.readUInt32BE(16) !== 2400 || b.readUInt32BE(20) !== H * 2) throw new Error(`${code}: wrong size`);
-  copyFileSync(shot, png); // only a picture made by THIS run ever reaches the folder
+  if (b.readUInt32BE(16) !== 2400 || b.readUInt32BE(20) !== (H + 60) * 2) throw new Error(`${code}: wrong size`);
+  // The picture must END with the whole footer strip (50px, drawn at 2x). Measured before the fonts were in, the page came
+  // out 32px short and the strip was cut (22 Dec 2026); the measuring now waits for the fonts, and this reads the result.
+  const tall = (H + 60) * 2, { gap, rows: strip } = await footStrip(shot, tall, DRESS[code].base);
+  if (Math.abs(strip - 100) > 1) throw new Error(`${code}: the footer is cut (${strip} of 100 rows)`);
+  await sharp(shot).extract({ left: 0, top: 0, width: 2400, height: tall - gap }).png().toFile(png); // only a picture made by THIS run ever reaches the folder
   const T = s.rows.reduce((t, r) => { for (const k of ["links", "waiting", "bySystem", "byHand", "linked", "total"]) t[k] = (t[k] ?? 0) + r[k]; for (const [f, v] of Object.entries(r.rx)) t.rx[f] = (t.rx[f] ?? 0) + v; return t; }, { rx: {} });
   totals[s.file] = {
     reps: s.rows.length, customers: s.T.customers, filled: s.T.filled, remaining: s.T.remaining, ready: s.T.ready, needs: s.T.needs,
@@ -237,6 +238,6 @@ for (const code of Object.keys(DRESS)) {
     yesterday: { day: yesterday, filled: s.T.addedFilled, moved: s.rows.filter((r) => r.added.any).length, links: s.rows.reduce((t, r) => t + r.added.links, 0) },
     rows: s.rows.map(({ name, customers, filled, remaining, ready, needs, finished, linked, links, waiting, bySystem, byHand, total, rx, added }) => ({ name, customers, filled, remaining, ready, needs, finished, linked, links, waiting, bySystem, byHand, total, rx, added })),
   };
-  console.log(`${s.file}: ${s.rows.length} reps, ${s.T.customers} customers, ${s.T.filled} done (${pctOf(s.T.filled, s.T.customers)}%), ${s.T.remaining} remaining = ${s.T.ready} pharmacies done but potential missing + ${s.T.needs} still need pharmacies; finished ${s.finished.length}: ${s.finished.map((r) => r.name).join(", ") || "nobody"}; not started ${s.notStarted.length}: ${s.notStarted.map((r) => r.name).join(", ") || "nobody"}; stalled ${s.stalled.length}: ${s.stalled.map((r) => `${r.name} (last ${r.lastDay})`).join(", ") || "nobody"}; chase: ${s.chase.map((r) => `${r.name} ${r.ready}`).join(", ") || "nobody"}; +${s.T.addedFilled} done ${yesterday}\n  ${png} (${H * 2}px tall)`);
+  console.log(`${s.file}: ${s.rows.length} reps, ${s.T.customers} customers, ${s.T.filled} done (${pctOf(s.T.filled, s.T.customers)}%), ${s.T.remaining} remaining = ${s.T.ready} pharmacies done but potential missing + ${s.T.needs} still need pharmacies; finished ${s.finished.length}: ${s.finished.map((r) => r.name).join(", ") || "nobody"}; not started ${s.notStarted.length}: ${s.notStarted.map((r) => r.name).join(", ") || "nobody"}; stalled ${s.stalled.length}: ${s.stalled.map((r) => `${r.name} (last ${r.lastDay})`).join(", ") || "nobody"}; chase: ${s.chase.map((r) => `${r.name} ${r.ready}`).join(", ") || "nobody"}; +${s.T.addedFilled} done ${yesterday}\n  ${png} (${tall - gap}px tall)`);
 }
 writeFileSync(join(out, "totals.json"), JSON.stringify(totals, null, 1));
