@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 // The words Phoenix looks up for one product (Clinical Trials). A save reads the registry for that product
-// before it answers, so the person sees the trials his words found.
+// before it answers, so the person sees the trials those words found.
 export async function POST(request: NextRequest) {
   try {
     const csrf = assertSameOriginMutation(request);

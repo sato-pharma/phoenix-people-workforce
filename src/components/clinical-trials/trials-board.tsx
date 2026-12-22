@@ -80,7 +80,7 @@ function Filters({ data, basePath }: Props) {
         <span className={phxLabelClassName}>Status</span>
         <select className={phxSelectClassName} defaultValue={filters.status} name="status">
           <option value="live">Running now</option>
-          <option value="ended">Finished or stopped</option>
+          <option value="ended">Not running now</option>
           <option value="all">All</option>
         </select>
       </label>
@@ -89,7 +89,7 @@ function Filters({ data, basePath }: Props) {
         <select className={phxSelectClassName} defaultValue={filters.sponsor} name="sponsor">
           <option value="all">Anyone</option>
           <option value="company">Companies</option>
-          <option value="other">Universities and hospitals</option>
+          <option value="other">Universities, hospitals and others</option>
         </select>
       </label>
       <label className="block">
@@ -218,8 +218,8 @@ function TrialsTable({ rows }: { rows: TrialRow[] }) {
                 <StatusCell row={row} />
               </td>
               <td className="px-3 py-3 text-xs text-slate-600">
-                <span className="block">Started {trialDateLabel(row.startDate)}</span>
-                <span className="block">Ends {trialDateLabel(row.completionDate)}</span>
+                <span className="block">{row.dates.start}</span>
+                <span className="block">{row.dates.end}</span>
                 <span className="block">Updated {trialDateLabel(row.lastUpdatePosted)}</span>
               </td>
             </tr>
@@ -238,10 +238,12 @@ function TrialsCards({ rows }: { rows: TrialRow[] }) {
           <div>
             <TrialTitle row={row} />
           </div>
-          <p className="break-words text-xs text-slate-700">
-            <span className="font-black text-slate-900">For {row.products.map((product) => product.name).join(", ")}: </span>
-            {row.products.some((product) => product.kind === "ingredient") ? "same active ingredient" : "another treatment for the same disease"}
-          </p>
+          {row.products.map((product) => (
+            <p className="break-words text-xs text-slate-700" key={product.name}>
+              <span className="font-black text-slate-900">For {product.name}: </span>
+              {product.kind === "ingredient" ? "same active ingredient" : "another treatment for the same disease"}
+            </p>
+          ))}
           <p className="break-words text-xs text-slate-700">
             <span className="font-black text-slate-900">Tests: </span>
             {tested(row)}
@@ -252,7 +254,7 @@ function TrialsCards({ rows }: { rows: TrialRow[] }) {
           <div className="border-t border-slate-200 pt-2">
             <StatusCell row={row} />
             <p className="mt-1 text-xs text-slate-600">
-              Started {trialDateLabel(row.startDate)} · Ends {trialDateLabel(row.completionDate)} · Updated {trialDateLabel(row.lastUpdatePosted)}
+              {row.dates.start} · {row.dates.end} · Updated {trialDateLabel(row.lastUpdatePosted)}
             </p>
           </div>
         </li>

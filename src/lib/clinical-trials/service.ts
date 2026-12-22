@@ -1,18 +1,19 @@
 // Clinical Trials — every read and write of the three tables. Service role only: each caller is a page or a
 // route that has already asserted `marketing_functions`, or the weekly job behind the cron secret.
 
+import { writeAuditLog } from "@/lib/admin/audit";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { assertTestAccountWriteIsDryRun } from "@/lib/auth/test-dry-run";
 import { todayInCairo } from "@/lib/date-only";
 import { listPmProductOptions } from "@/lib/employee-360/pm-products";
 import { describeThrown } from "@/lib/error-monitor/describe-thrown";
 import { hrIdForStorage } from "@/lib/hr-id";
-import { logError } from "@/lib/observability/log";
+import { logError, logStructured } from "@/lib/observability/log";
 import { resolveSalesAccessScope } from "@/lib/sales/access-scope";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
-import { findTrialsForWatch, isLiveStatus, readTrialsById } from "./registry-api";
+import { carriesTerm, findTrialsForWatch, isLiveStatus, isYardstickStudy, readTrialsById, type FoundTrials, type RegistryReader } from "./registry-api";
 import { buildBoard, ownedWatchIds, readFilters, type TrialBoard, type TrialFilters, type WatchInput } from "./rules";
 import { ClinicalTrialsError, type RegistryTrial, type StoredTrial, type TrialMatchKind, type TrialWatch } from "./types";
 
@@ -181,11 +182,26 @@ async function inChunks<T>(rows: readonly T[], write: (chunk: T[]) => PromiseLik
 
 export type RefreshResult = { checked: number; failed: { product: string; reason: string }[]; trials: number; changed: number; removed: number };
 
+type StoredForRefresh = KnownTrial & {
+  nct_id: string;
+  title: string;
+  conditions: string[] | null;
+  interventions: string[] | null;
+  clinical_trial_matches: { watch_id: string; kind: TrialMatchKind }[] | null;
+};
+
+type RefreshOptions = RegistryReader & {
+  watchIds?: readonly string[];
+  dryRun?: boolean;
+  /** Trials already read for a product a moment ago, so a save asks the registry once. */
+  found?: ReadonlyMap<string, FoundTrials>;
+};
+
 /**
  * Reads ClinicalTrials.gov for every active product (or the named ones) and stores what it says.
  * A product whose read fails keeps the trials it had and carries the reason; the others go on.
  */
-export async function refreshClinicalTrials(options: { watchIds?: readonly string[]; dryRun?: boolean; fetchImpl?: typeof fetch } = {}): Promise<RefreshResult> {
+export async function refreshClinicalTrials(options: RefreshOptions = {}): Promise<RefreshResult> {
   const supabase = getSupabaseAdmin();
   const nowIso = new Date().toISOString();
   const today = todayInCairo();
@@ -194,58 +210,81 @@ export async function refreshClinicalTrials(options: { watchIds?: readonly strin
 
   const trials = new Map<string, RegistryTrial>();
   const matches: { watch_id: string; nct_id: string; kind: TrialMatchKind }[] = [];
-  const failed: { watch: TrialWatch; reason: string }[] = [];
-  const read: TrialWatch[] = [];
+  const failed: { watch: TrialWatch | null; product: string; reason: string }[] = [];
+  const read = new Map<string, TrialWatch>();
   // Two products at a time, at most four requests: a public service, asked gently.
   for (let at = 0; at < watches.length; at += 2) {
     await Promise.all(
       watches.slice(at, at + 2).map(async (watch) => {
         try {
-          const found = await findTrialsForWatch(watch, today, options.fetchImpl);
+          const found = options.found?.get(watch.id) ?? (await findTrialsForWatch(watch, today, options));
           for (const [nctId, { trial, kind }] of found) {
             trials.set(nctId, trial);
             matches.push({ kind, nct_id: nctId, watch_id: watch.id });
           }
-          read.push(watch);
+          read.set(watch.id, watch);
         } catch (error) {
-          failed.push({ reason: describeThrown(error).slice(0, 300), watch });
+          failed.push({ product: watch.productName, reason: describeThrown(error).slice(0, 300), watch });
         }
       }),
     );
   }
 
-  const stored = await fetchAllRows<KnownTrial & { nct_id: string; clinical_trial_matches: { watch_id: string }[] | null }>(
-    () => supabase.from("clinical_trials").select("nct_id, status, previous_status, status_changed_at, clinical_trial_matches(watch_id)"),
+  const stored = await fetchAllRows<StoredForRefresh>(
+    () =>
+      supabase
+        .from("clinical_trials")
+        .select("nct_id, title, conditions, interventions, status, previous_status, status_changed_at, clinical_trial_matches(watch_id, kind)"),
     "nct_id",
   );
   const known = new Map(stored.map((row) => [row.nct_id, row]));
   // A trial that was running and is no longer in the answer has finished, stopped or gone on hold: ask it by name.
-  const readIds = new Set(read.map((watch) => watch.id));
   const gone = stored
-    .filter((row) => !trials.has(row.nct_id) && isLiveStatus(row.status) && (row.clinical_trial_matches ?? []).some((match) => readIds.has(match.watch_id)))
+    .filter((row) => !trials.has(row.nct_id) && isLiveStatus(row.status) && (row.clinical_trial_matches ?? []).some((match) => read.has(match.watch_id)))
     .map((row) => row.nct_id);
-  for (const trial of await readTrialsById(gone, options.fetchImpl)) trials.set(trial.nctId, trial);
+  let takenDown = new Set<string>();
+  try {
+    const named = await readTrialsById(gone, options);
+    for (const trial of named.trials) trials.set(trial.nctId, trial);
+    takenDown = new Set(named.missing);
+  } catch (error) {
+    // Everything that was found is still worth storing; these keep what they had and are asked again next time.
+    failed.push({ product: "Trials that left the list", reason: describeThrown(error).slice(0, 300), watch: null });
+  }
 
-  // A trial still running that this read no longer finds for a product does not belong to it any more. One that
-  // has finished stays: the search asks for running trials only, and how it ended is worth reading.
+  // Which of a product's stored trials leave it: one still running that this read no longer finds; one the
+  // registry took down; and, on the first read after its words changed, a finished one the new words do not
+  // fit. Any other finished trial stays, because how it ended is worth reading.
   const foundNow = new Set(matches.map((match) => `${match.watch_id} ${match.nct_id}`));
-  const stale = new Map<string, string[]>();
-  for (const row of stored) {
+  const leaves = (row: StoredForRefresh, match: { watch_id: string; kind: TrialMatchKind }): boolean => {
+    const watch = read.get(match.watch_id);
+    if (!watch || foundNow.has(`${match.watch_id} ${row.nct_id}`)) return false;
+    if (takenDown.has(row.nct_id)) return true;
     const now = trials.get(row.nct_id);
-    if (!now || !isLiveStatus(now.status)) continue;
+    if (now ? isLiveStatus(now.status) : isLiveStatus(row.status)) return now !== undefined;
+    if (watch.lastCheckedAt !== null) return false;
+    const conditions = row.conditions ?? [];
+    const interventions = row.interventions ?? [];
+    return match.kind === "ingredient"
+      ? !carriesTerm([row.title, ...interventions], watch.ingredientTerms) || isYardstickStudy({ conditions, interventions, title: row.title }, watch.ingredientTerms)
+      : !carriesTerm([row.title, ...conditions], watch.diseaseTerms);
+  };
+  const stale = new Map<string, string[]>();
+  const held = new Set(matches.map((match) => match.nct_id));
+  for (const row of stored) {
     for (const match of row.clinical_trial_matches ?? []) {
-      if (!readIds.has(match.watch_id) || foundNow.has(`${match.watch_id} ${row.nct_id}`)) continue;
-      stale.set(match.watch_id, [...(stale.get(match.watch_id) ?? []), row.nct_id]);
+      if (leaves(row, match)) stale.set(match.watch_id, [...(stale.get(match.watch_id) ?? []), row.nct_id]);
+      else held.add(row.nct_id);
     }
   }
 
-  const rows = [...trials.values()].map((trial) => trialUpsertRow(trial, known.get(trial.nctId), nowIso));
+  const rows = [...trials.values()].filter((trial) => held.has(trial.nctId)).map((trial) => trialUpsertRow(trial, known.get(trial.nctId), nowIso));
   const result: RefreshResult = {
     changed: rows.filter((row) => row.status_changed_at === nowIso).length,
-    checked: read.length,
-    failed: failed.map((item) => ({ product: item.watch.productName, reason: item.reason })),
+    checked: read.size,
+    failed: failed.map(({ product, reason }) => ({ product, reason })),
     removed: [...stale.values()].reduce((sum, ids) => sum + ids.length, 0),
-    trials: trials.size,
+    trials: rows.length,
   };
   if (options.dryRun) return result;
 
@@ -254,22 +293,45 @@ export async function refreshClinicalTrials(options: { watchIds?: readonly strin
   for (const [watchId, ids] of stale) {
     await inChunks(ids, (chunk) => supabase.from("clinical_trial_matches").delete().eq("watch_id", watchId).in("nct_id", chunk));
   }
-  if (read.length > 0) {
-    const { error } = await supabase
-      .from("clinical_trial_watches")
-      .update({ last_checked_at: nowIso, last_error: null })
-      .in("id", read.map((watch) => watch.id));
+  await deleteTrialsOfNoProduct(stored.map((row) => row.nct_id).filter((nctId) => !held.has(nctId)));
+  if (read.size > 0) {
+    const { error } = await supabase.from("clinical_trial_watches").update({ last_checked_at: nowIso, last_error: null }).in("id", [...read.keys()]);
     if (error) throw error;
   }
   for (const item of failed) {
+    if (!item.watch) continue;
     const { error } = await supabase.from("clinical_trial_watches").update({ last_error: item.reason }).eq("id", item.watch.id);
     if (error) throw error;
   }
   return result;
 }
 
-/** Saves one product's words, then reads the registry for it at once, so the screen answers with real trials. */
-export async function saveTrialWatch(access: AccessContext, input: WatchInput): Promise<{ id: string; trials: number; problem: string | null }> {
+/** Asks the matches once more first: a save made while this ran may have just given one of them a product. */
+async function deleteTrialsOfNoProduct(nctIds: readonly string[]): Promise<void> {
+  const supabase = getSupabaseAdmin();
+  await inChunks(nctIds, async (chunk) => {
+    const { data, error } = await supabase.from("clinical_trial_matches").select("nct_id").in("nct_id", chunk);
+    if (error) return { error };
+    const taken = new Set((data as { nct_id: string }[]).map((row) => row.nct_id));
+    const free = chunk.filter((nctId) => !taken.has(nctId));
+    return free.length > 0 ? supabase.from("clinical_trials").delete().in("nct_id", free) : { error: null };
+  });
+}
+
+const NOT_READ = "ClinicalTrials.gov could not be read. Phoenix tries again on Sunday.";
+
+/** What the activity log keeps of a product's words, before and after. */
+function auditWords(watch: Pick<TrialWatch, "productName" | "ingredientTerms" | "diseaseTerms" | "childrenOnly" | "active">) {
+  const { active, childrenOnly, diseaseTerms, ingredientTerms, productName } = watch;
+  return { active, childrenOnly, diseaseTerms, ingredientTerms, productName };
+}
+
+/**
+ * Saves one product's words with the trials they find, so the screen answers with real trials. The registry is
+ * read FIRST: words that find too much are refused with nothing changed, and when the registry does not answer
+ * the words are saved and the product keeps the trials it had until the next read.
+ */
+export async function saveTrialWatch(access: AccessContext, input: WatchInput, reader: RegistryReader = {}): Promise<{ id: string; trials: number; problem: string | null }> {
   await assertTestAccountWriteIsDryRun(access);
   const supabase = getSupabaseAdmin();
   const watches = await listWatches();
@@ -277,6 +339,24 @@ export async function saveTrialWatch(access: AccessContext, input: WatchInput): 
   if (input.id && !existing) throw new ClinicalTrialsError("That product is no longer on the list. Refresh the page.", 404);
   if (watches.some((watch) => watch.id !== input.id && watch.productName.toLowerCase() === input.productName.toLowerCase())) {
     throw new ClinicalTrialsError(`${input.productName} is already on the list.`, 409);
+  }
+
+  const same = (left: string[], right: string[]) => left.join("|") === right.join("|");
+  const wordsChanged =
+    !existing ||
+    !same(existing.ingredientTerms, input.ingredientTerms) ||
+    !same(existing.diseaseTerms, input.diseaseTerms) ||
+    existing.childrenOnly !== input.childrenOnly;
+  const reads = input.active && (wordsChanged || !existing.active);
+  let found: FoundTrials | null = null;
+  if (reads) {
+    try {
+      found = await findTrialsForWatch(input, todayInCairo(), reader);
+    } catch (error) {
+      if (error instanceof ClinicalTrialsError) throw error;
+      // Their service, not ours, and the person is told on the screen: a warning, never an alarm.
+      logStructured("WARNING", "Clinical trials read during a save failed", { error, labels: { event: "clinical_trials_save_read_failed" } });
+    }
   }
 
   const values: Record<string, unknown> = {
@@ -287,15 +367,19 @@ export async function saveTrialWatch(access: AccessContext, input: WatchInput): 
     product_name: input.productName,
     updated_at: new Date().toISOString(),
     updated_by_hr_id: hrIdForStorage(access.hrId),
+    // No date means "not read with these words yet": the next read then replaces the old words' trials.
+    ...(wordsChanged ? { last_checked_at: null } : {}),
+    ...(reads && !found ? { last_error: NOT_READ } : {}),
   };
-  let id = input.id;
+  let id: string;
   if (existing) {
-    const { error } = await supabase.from("clinical_trial_watches").update(values).eq("id", existing.id);
+    id = existing.id;
+    const { error } = await supabase.from("clinical_trial_watches").update(values).eq("id", id);
     if (error) throw error;
   } else {
     // A new product takes its codes and line from the product list, so its Product Manager opens on it.
     const name = input.productName.toLowerCase();
-    const products = (await listPmProductOptions()).filter((product) => product.name?.toLowerCase().startsWith(name));
+    const products = (await listPmProductOptions()).filter((product) => `${product.name?.toLowerCase()} `.startsWith(`${name} `));
     const { data, error } = await supabase
       .from("clinical_trial_watches")
       .insert({ ...values, line: products[0]?.line ?? null, product_codes: products.map((product) => product.code), sort: 1000 })
@@ -304,25 +388,23 @@ export async function saveTrialWatch(access: AccessContext, input: WatchInput): 
     if (error) throw error;
     id = (data as { id: string }).id;
   }
+  await writeAuditLog({
+    actorLoginId: access.loginId,
+    entityId: id,
+    entityType: "clinical_trial_watch",
+    newValues: auditWords(input),
+    oldValues: existing ? auditWords(existing) : null,
+    summary: `${existing ? "Changed" : "Added"} ${input.productName} on the Clinical Trials list`,
+  });
 
-  const same = (left: string[], right: string[]) => left.join("|") === right.join("|");
-  const wordsChanged =
-    !existing ||
-    !same(existing.ingredientTerms, input.ingredientTerms) ||
-    !same(existing.diseaseTerms, input.diseaseTerms) ||
-    existing.childrenOnly !== input.childrenOnly;
-  if (existing && wordsChanged) {
-    // The old words' trials leave this product; the trials themselves stay for any other product they match.
-    const { error } = await supabase.from("clinical_trial_matches").delete().eq("watch_id", existing.id);
-    if (error) throw error;
-  }
-  if (!input.active || (!wordsChanged && existing.active)) return { id: id!, problem: null, trials: 0 };
+  if (!reads) return { id, problem: null, trials: 0 };
+  if (!found) return { id, problem: NOT_READ, trials: 0 };
   try {
-    const result = await refreshClinicalTrials({ watchIds: [id!] });
-    return { id: id!, problem: result.failed[0]?.reason ?? null, trials: result.trials };
+    const result = await refreshClinicalTrials({ ...reader, found: new Map([[id, found]]), watchIds: [id] });
+    return { id, problem: result.failed[0]?.reason ?? null, trials: result.trials };
   } catch (error) {
     // The words are saved by now, so the answer must not read as "not saved".
-    logError("Clinical trials read after a save failed", { error, labels: { event: "clinical_trials_save_read_failed" } });
-    return { id: id!, problem: "ClinicalTrials.gov could not be read. Phoenix tries again on Sunday.", trials: 0 };
+    logError("Clinical trials could not be stored after a save", { error, labels: { event: "clinical_trials_save_store_failed" } });
+    return { id, problem: "Phoenix could not store the trials. It tries again on Sunday.", trials: 0 };
   }
 }

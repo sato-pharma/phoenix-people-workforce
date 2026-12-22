@@ -1,7 +1,7 @@
 // Clinical Trials — what the screen says and which rows it shows. Pure: "today" is handed in.
 
 import type { StoredTrial, TrialMatchKind, TrialWatch } from "./types";
-import { isLiveStatus } from "./registry-api";
+import { isLiveStatus, plainText } from "./registry-api";
 
 /** A trial is marked New, or its status marked changed, for this many days. */
 export const RECENT_DAYS = 30;
@@ -50,6 +50,24 @@ export function trialDateLabel(value: string | null): string {
   if (!month) return year;
   const name = MONTHS[Number(month) - 1] ?? month;
   return day ? `${Number(day)} ${name} ${year}` : `${name} ${year}`;
+}
+
+/** Is this date, which may be a month or a year only, still ahead of today? */
+function isAhead(value: string, todayIso: string): boolean {
+  return value > todayIso.slice(0, value.length);
+}
+
+/** "Started May 2026", but "Starts" and "Ends" only while that is true: sponsors plan, and plans pass. */
+export function trialDates(trial: Pick<StoredTrial, "status" | "startDate" | "completionDate">, todayIso: string): { start: string; end: string } {
+  const { status, startDate, completionDate } = trial;
+  const notBegun = status === "NOT_YET_RECRUITING" || status === "WITHDRAWN";
+  const start = startDate === null ? "Start date" : isAhead(startDate, todayIso) ? "Starts" : notBegun ? "Planned to start" : "Started";
+  const over = status === "COMPLETED" || status === "TERMINATED";
+  const end = completionDate === null ? "End date" : isAhead(completionDate, todayIso) ? "Ends" : over ? "Ended" : "Planned to end";
+  return {
+    end: `${end} ${completionDate === null ? "not given" : trialDateLabel(completionDate)}`,
+    start: `${start} ${startDate === null ? "not given" : trialDateLabel(startDate)}`,
+  };
 }
 
 export function daysBefore(todayIso: string, days: number): string {
@@ -136,7 +154,7 @@ export function filterQuery(filters: TrialFilters, change: Partial<TrialFilters>
   return query.toString();
 }
 
-export type TrialRow = StoredTrial & { isNew: boolean; statusChanged: boolean; inEgypt: boolean; products: { name: string; kind: TrialMatchKind }[] };
+export type TrialRow = StoredTrial & { isNew: boolean; statusChanged: boolean; inEgypt: boolean; dates: { start: string; end: string }; products: { name: string; kind: TrialMatchKind }[] };
 
 export type TrialBoard = {
   rows: TrialRow[];
@@ -165,6 +183,7 @@ export function buildBoard(input: {
     if (matches.length === 0) continue;
     scoped.push({
       ...trial,
+      dates: trialDates(trial, todayIso),
       inEgypt: isInEgypt(trial),
       isNew: isNewTrial(trial, todayIso),
       matches,
@@ -213,17 +232,21 @@ export type WatchInput = {
 
 const MAX_TERMS = 8;
 
-/** "Epilepsy, migraine" → ["epilepsy", "migraine"]. Letters, digits, spaces and hyphens only: the search has its own syntax. */
+/** "Epilepsy, Parkinson's disease" → ["epilepsy", "parkinson disease"]. Letters, digits, spaces and hyphens only: the search has its own syntax. */
 export function readTerms(value: unknown): string[] {
   const parts = Array.isArray(value) ? value : typeof value === "string" ? value.split(/[,;\n]/) : [];
-  const terms = parts.map((part) => String(part).toLowerCase().replace(/[^a-z0-9 -]+/g, " ").replace(/\s+/g, " ").trim()).filter(Boolean);
+  const terms = parts.map((part) => plainText(String(part)).replace(/[^a-z0-9 -]+/g, " ").replace(/\s+/g, " ").trim()).filter(Boolean);
   return [...new Set(terms)];
 }
+
+/** Arabic (or any other alphabet) finds nothing in an English registry, so it is refused, never dropped quietly. */
+const OTHER_ALPHABET = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u;
 
 /** What a person typed, checked: the cleaned words, or the one sentence that says what to fix. */
 export function readWatchInput(body: Record<string, unknown>): { ok: true; input: WatchInput } | { ok: false; message: string } {
   const productName = typeof body.productName === "string" ? body.productName.replace(/\s+/g, " ").trim() : "";
   if (productName.length < 2 || productName.length > 80) return { message: "Write the product's name.", ok: false };
+  if (OTHER_ALPHABET.test([body.ingredientTerms, body.diseaseTerms].flat().join(" "))) return { message: "Write the names in English letters.", ok: false };
   const ingredientTerms = readTerms(body.ingredientTerms);
   const diseaseTerms = readTerms(body.diseaseTerms);
   const all = [...ingredientTerms, ...diseaseTerms];

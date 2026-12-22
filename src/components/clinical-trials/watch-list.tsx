@@ -14,8 +14,7 @@ import { cairoDateTime } from "@/lib/format/cairo-datetime";
 type Watch = TrialWatch & { liveTrials: number };
 
 function wordsLine(terms: readonly string[]): string {
-  const line = terms.join(", ");
-  return line ? line[0].toUpperCase() + line.slice(1) : "None";
+  return terms.map((term) => term.charAt(0).toUpperCase() + term.slice(1)).join(", ") || "None";
 }
 
 type Draft = { id: string | null; productName: string; ingredientTerms: string; diseaseTerms: string; childrenOnly: boolean; active: boolean };
@@ -85,7 +84,7 @@ function Editor({ initial, onClose }: { initial: Draft; onClose: () => void }) {
       <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-bold text-slate-700">
         <label className="flex items-center gap-2">
           <input checked={draft.childrenOnly} className={phxCheckInputClassName} onChange={(event) => setDraft({ ...draft, childrenOnly: event.target.checked })} type="checkbox" />
-          Trials in children only
+          Only trials that take children
         </label>
         <label className="flex items-center gap-2">
           <input checked={draft.active} className={phxCheckInputClassName} onChange={(event) => setDraft({ ...draft, active: event.target.checked })} type="checkbox" />
@@ -136,7 +135,7 @@ export function WatchList({ watches, canEdit }: { watches: Watch[]; canEdit: boo
               <p className="break-words text-slate-700 lg:col-span-4">
                 <span className="block text-xs font-bold text-slate-500">Diseases</span>
                 {wordsLine(watch.diseaseTerms)}
-                {watch.childrenOnly ? " (children only)" : ""}
+                {watch.childrenOnly ? " (only trials that take children)" : ""}
               </p>
               <p className="text-slate-700 lg:col-span-2">
                 <span className="block font-bold tabular-nums text-slate-900">{watch.active ? `${watch.liveTrials} running` : "Not followed"}</span>

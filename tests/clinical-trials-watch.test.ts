@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { JOBS } from "../scripts/cronjob-sync.mjs";
-import { permissionMatrix, type PhoenixRole } from "../src/lib/auth/permissions.ts";
-import { carriesTerm, diseaseQuery, findTrialsForWatch, ingredientQuery, readStudy, readTrialsById } from "../src/lib/clinical-trials/registry-api.ts";
-import { buildBoard, filterQuery, ownedWatchIds, phaseLabel, readFilters, readTerms, readWatchInput, trialDateLabel, TRIALS_PER_PAGE } from "../src/lib/clinical-trials/rules.ts";
-import { refreshClinicalTrials, trialUpsertRow } from "../src/lib/clinical-trials/service.ts";
-import type { RegistryTrial, StoredTrial, TrialWatch } from "../src/lib/clinical-trials/types.ts";
+import { permissionMatrix, type AccessContext, type PhoenixRole } from "../src/lib/auth/permissions.ts";
+import { carriesTerm, diseaseQuery, findTrialsForWatch, ingredientQuery, isYardstickStudy, readStudy, readTrialsById, type RegistryReader } from "../src/lib/clinical-trials/registry-api.ts";
+import { buildBoard, filterQuery, ownedWatchIds, phaseLabel, readFilters, readTerms, readWatchInput, trialDateLabel, trialDates, TRIALS_PER_PAGE } from "../src/lib/clinical-trials/rules.ts";
+import { refreshClinicalTrials, saveTrialWatch, trialUpsertRow } from "../src/lib/clinical-trials/service.ts";
+import { ClinicalTrialsError, type RegistryTrial, type StoredTrial, type TrialWatch } from "../src/lib/clinical-trials/types.ts";
 import { resolveEmployeePortalNavVisibility } from "../src/lib/employee-portal/navigation.ts";
 import { INTEGRATIONS } from "../src/lib/integrations/registry.ts";
 import { findJobSchedule } from "../src/lib/observability/job-schedule.ts";
@@ -33,7 +33,8 @@ function study(input: { id: string; title?: string; status?: string; conditions?
   };
 }
 
-function answering(answer: (url: URL) => { status?: number; body: unknown }): { fetchImpl: typeof fetch; asked: URL[] } {
+/** A registry that answers from memory, and is asked again at once instead of after its real waits. */
+function answering(answer: (url: URL) => { status?: number; body: unknown }): { reader: RegistryReader; asked: URL[] } {
   const asked: URL[] = [];
   const fetchImpl = (async (input: unknown) => {
     const url = new URL(String(input));
@@ -41,7 +42,7 @@ function answering(answer: (url: URL) => { status?: number; body: unknown }): { 
     const { body, status } = answer(url);
     return new Response(JSON.stringify(body), { status: status ?? 200 });
   }) as typeof fetch;
-  return { asked, fetchImpl };
+  return { asked, reader: { fetchImpl, waitsMs: [0, 0] } };
 }
 
 function trial(change: Partial<StoredTrial> = {}): StoredTrial {
@@ -55,39 +56,64 @@ function watch(id: string, change: Partial<TrialWatch> = {}): TrialWatch {
 
 export async function runClinicalTrialsReaderTests() {
   // The registry reads "Parkinson disease" as "PD" and answers with PD-1 cancer trials: those are dropped here.
-  const { asked, fetchImpl } = answering((url) => {
-    const term = url.searchParams.get("query.term") ?? "";
-    if (term.includes("InterventionName")) {
-      return { body: { studies: [study({ conditions: ["Parkinson's Disease"], drugs: ["Rasagiline 1 mg"], id: "NCT00000003" })] } };
+  const { asked, reader } = answering((url) => {
+    if (url.searchParams.get("query.intr")) {
+      const yardstick = study({ conditions: ["Healthy"], drugs: ["Drug X", "Rasagiline"], id: "NCT00000004", title: "Drug X in healthy adults" });
+      return { body: { studies: [study({ conditions: ["Parkinson's Disease"], drugs: ["Rasagiline 1 mg"], id: "NCT00000003" }), yardstick] } };
     }
     if (!url.searchParams.get("pageToken")) {
       return { body: { nextPageToken: "two", studies: [study({ conditions: ["Lung Cancer"], id: "NCT00000001", mesh: ["Parkinson Disease"], title: "PD-1 antibody" }), study({ conditions: ["Parkinson's Disease"], id: "NCT00000002" })] } };
     }
     return { body: { studies: [study({ conditions: ["Parkinson Disease"], drugs: ["Rasagiline"], id: "NCT00000003" })] } };
   });
-  const found = await findTrialsForWatch({ childrenOnly: false, diseaseTerms: ["parkinson disease"], ingredientTerms: ["rasagiline"] }, TODAY, fetchImpl);
+  const found = await findTrialsForWatch({ childrenOnly: false, diseaseTerms: ["parkinson disease"], ingredientTerms: ["rasagiline"] }, TODAY, reader);
   assert.deepEqual([...found.keys()].sort(), ["NCT00000002", "NCT00000003"], "a trial is kept only when its own disease or drug carries our words");
   assert.equal(found.get("NCT00000003")?.kind, "ingredient", "the same ingredient wins over the same disease");
   assert.equal(asked.filter((url) => url.searchParams.get("pageToken") === "two").length, 1, "the second page is read");
   for (const url of asked) assert.equal(url.origin + url.pathname, "https://clinicaltrials.gov/api/v2/studies");
 
+  // Asked in the registry's own way, never word for word: the exact-word search lost 35 of 96 Parkinson's trials.
+  const disease = asked.find((url) => url.searchParams.get("query.cond"))!;
+  assert.equal(disease.searchParams.get("query.cond"), "(parkinson disease)");
+  assert.ok(!disease.searchParams.get("query.term")!.includes("parkinson"), "the words go to the registry's own disease search");
+
   const broken = answering(() => ({ body: { error: "changed" } }));
-  await assert.rejects(findTrialsForWatch(watch("a"), TODAY, broken.fetchImpl), /no list of trials/, "a changed answer is never read as no trials");
+  await assert.rejects(findTrialsForWatch(watch("a"), TODAY, broken.reader), /no list of trials/, "a changed answer is never read as no trials");
   const down = answering(() => ({ body: {}, status: 503 }));
-  await assert.rejects(findTrialsForWatch(watch("a"), TODAY, down.fetchImpl), /503/);
+  await assert.rejects(findTrialsForWatch(watch("a"), TODAY, down.reader), /503/);
+  assert.equal(down.asked.length, 3, "a busy registry is asked three times in all");
+  const refused = answering(() => ({ body: {}, status: 400 }));
+  await assert.rejects(findTrialsForWatch(watch("a"), TODAY, refused.reader), /400/);
+  assert.equal(refused.asked.length, 1, "a question it refuses is not repeated");
+  let calls = 0;
+  const blinking = answering(() => ((calls += 1) === 1 ? { body: {}, status: 502 } : { body: { studies: [study({ conditions: ["Epilepsy"], id: "NCT00000001" })] } }));
+  assert.equal((await findTrialsForWatch(watch("a"), TODAY, blinking.reader)).size, 1, "one bad answer does not cost the read");
   const endless = answering(() => ({ body: { nextPageToken: "again", studies: [] } }));
-  await assert.rejects(findTrialsForWatch(watch("a"), TODAY, endless.fetchImpl), /narrower/, "words that are too broad are refused, never cut short");
+  await assert.rejects(findTrialsForWatch(watch("a"), TODAY, endless.reader), (error) => error instanceof ClinicalTrialsError && /1,000 trials.*narrower/.test(error.message), "words that are too broad are refused, never cut short");
 
   const byId = answering(() => ({ body: { studies: [study({ id: "NCT00000009", status: "TERMINATED" })] } }));
-  assert.equal((await readTrialsById(["NCT00000009"], byId.fetchImpl))[0]?.status, "TERMINATED");
-  assert.equal(byId.asked[0]?.searchParams.get("filter.ids"), "NCT00000009");
+  const named = await readTrialsById(["NCT00000009", "NCT00000008"], byId.reader);
+  assert.deepEqual([named.trials.map((item) => item.status), named.missing], [["TERMINATED"], ["NCT00000008"]], "a trial taken down is told apart");
+  assert.equal(byId.asked[0]?.searchParams.get("filter.ids"), "NCT00000009,NCT00000008");
+  await assert.rejects(readTrialsById(["1", "2", "3", "4"].map((last) => `NCT0000000${last}`), answering(() => ({ body: { studies: [] } })).reader), /0 of 4/, "an empty answer is never four trials taken down");
 
+  for (const text of ["Parkinson's Disease", "Parkinson’s Disease", "Parkinson´s disease", "Parkinsons Disease", "Disease, Parkinson"]) {
+    assert.ok(carriesTerm([text], ["parkinson disease"]), text);
+  }
+  assert.ok(carriesTerm(["Ménière's Disease"], ["meniere disease"]) && carriesTerm(["Bipolar I Disorder"], ["bipolar disorder"]));
+  // Moxifloxacin is the yardstick of heart-rhythm studies on healthy people: those say nothing about ours.
+  const yardstick = (title: string, conditions: string[] = [], interventions = ["Drug X", "Moxifloxacin", "Placebo"]) => isYardstickStudy({ conditions, interventions, title }, ["moxifloxacin"]);
+  assert.deepEqual(
+    [yardstick("A Study of Drug X on Cardiac Repolarization"), yardstick("Drug X in Adults", ["Healthy Volunteers"]), yardstick("Moxifloxacin in Healthy Adults"), yardstick("Shorter Treatment of Tuberculosis", ["Tuberculosis"])],
+    [true, true, false, false],
+  );
+  assert.equal(yardstick("One Dose in Healthy Adults", [], ["Moxifloxacin 400 mg", "Placebo"]), false, "a study that gives nothing but our ingredient is about it");
   assert.ok(carriesTerm(["Impairment, Cognitive"], ["cognitive impairment"]));
   assert.ok(carriesTerm(["Seizures"], ["seizure"]) && carriesTerm(["Partial Seizure"], ["seizures"]));
   assert.ok(!carriesTerm(["Urinary retention", "Tract infection"], ["urinary tract infection"]), "the words must sit in one text");
   assert.equal(ingredientQuery(watch("a"), TODAY), null);
-  assert.match(ingredientQuery(watch("a", { ingredientTerms: ["topiramate"] }), TODAY)!, /RANGE\[2025-12-22,MAX\]/);
-  assert.match(diseaseQuery(watch("a", { childrenOnly: true }))!, /AREA\[LocationCountry\]Egypt.*AREA\[StdAge\]CHILD/);
+  assert.match(ingredientQuery(watch("a", { ingredientTerms: ["topiramate"] }), TODAY)!["query.term"], /RANGE\[2025-12-22,MAX\]/);
+  assert.match(diseaseQuery(watch("a", { childrenOnly: true }))!["query.term"], /AREA\[LocationCountry\]Egypt.*AREA\[StdAge\]CHILD/);
   assert.equal(readStudy(study({ id: "NCT1" })), null);
   const read = readStudy(study({ countries: ["Egypt", "Egypt", "Canada"], id: "NCT00000001", title: "A &amp; B" }))!.trial;
   assert.deepEqual([read.title, read.countries, read.startDate], ["A & B", ["Canada", "Egypt"], "2026-05"]);
@@ -132,6 +158,12 @@ export function runClinicalTrialsBoardTests() {
   assert.equal(filterQuery(readFilters({ page: "3", q: "topiramate" }, watches, false), { egypt: true }), "product=all&egypt=1&q=topiramate");
 
   assert.equal(phaseLabel(trials[0]!), "Phase 2 and phase 3");
+  const dates = (status: string, startDate: string | null, completionDate: string | null) => Object.values(trialDates({ completionDate, startDate, status }, TODAY)).sort();
+  assert.deepEqual(dates("RECRUITING", "2026-05", "2027-01-10"), ["Ends 10 Jan 2027", "Started May 2026"]);
+  assert.deepEqual(dates("COMPLETED", "2024-01", "2026-12-20"), ["Ended 20 Dec 2026", "Started Jan 2024"], "a finished trial does not still end");
+  assert.deepEqual(dates("NOT_YET_RECRUITING", "2027-02", "2028"), ["Ends 2028", "Starts Feb 2027"], "a trial that has not begun has not started");
+  assert.deepEqual(dates("NOT_YET_RECRUITING", "2026-10-01", null), ["End date not given", "Planned to start 1 Oct 2026"]);
+  assert.deepEqual(dates("RECRUITING", null, "2026-11"), ["Planned to end Nov 2026", "Start date not given"]);
   assert.deepEqual([trialDateLabel("2026-12-02"), trialDateLabel("2026-05"), trialDateLabel(null)], ["2 Dec 2026", "May 2026", "Not given"]);
 }
 
@@ -146,45 +178,131 @@ export function runClinicalTrialsSaveTests() {
   assert.deepEqual([same.previous_status, same.status_changed_at], ["RECRUITING", "2026-12-01"], "a second read keeps the change it saw");
 
   assert.deepEqual(readTerms('Epilepsy, "migraine" OR x;epilepsy'), ["epilepsy", "migraine or x"], "nobody can type search syntax into the registry");
+  assert.deepEqual(readTerms("Parkinson's disease, Ménière’s disease"), ["parkinson disease", "meniere disease"], "an apostrophe or an accent does not break the word");
+  assert.deepEqual(readWatchInput({ diseaseTerms: "epilepsy, الصرع", productName: "Conviban" }), { message: "Write the names in English letters.", ok: false }, "Arabic is refused, never dropped quietly");
   assert.equal(readWatchInput({ productName: "Conviban" }).ok, false);
   assert.equal(readWatchInput({ diseaseTerms: "PD", productName: "Conviban" }).ok, false, "two letters match other diseases");
   assert.equal(readWatchInput({ diseaseTerms: "epilepsy", productName: "Conviban" }).ok, true);
 }
 
-export async function runClinicalTrialsRefreshTests() {
-  const match = (nctId: string) => ({ clinical_trial_matches: [{ watch_id: "w1" }], nct_id: nctId, previous_status: null, status: "RECRUITING", status_changed_at: null });
-  const watchRow = (id: string, words: string) => ({ active: true, children_only: false, disease_terms: [words], id, ingredient_terms: [], last_checked_at: null, last_error: null, line: null, product_codes: [], product_name: id, sort: 1 });
-  const standIn: StandIn = {
+type StoredRow = { id: string; status?: string; conditions?: string[]; drugs?: string[]; kind?: "ingredient" | "disease"; watchIds?: string[] };
+
+function storedTrials(rows: StoredRow[]) {
+  return rows.map(({ conditions, drugs, id, kind, status, watchIds }) => ({
+    clinical_trial_matches: (watchIds ?? ["w1"]).map((watch_id) => ({ kind: kind ?? "disease", watch_id })),
+    conditions: conditions ?? ["Epilepsy"],
+    interventions: drugs ?? [],
+    nct_id: id,
+    previous_status: null,
+    status: status ?? "RECRUITING",
+    status_changed_at: null,
+    title: "A trial",
+  }));
+}
+
+function database(watches: Record<string, unknown>[], rows: StoredRow[]): StandIn {
+  const base = { active: true, children_only: false, ingredient_terms: [], last_checked_at: "2026-12-20T07:00:00Z", last_error: null, line: null, product_codes: [], sort: 1 };
+  return {
     tables: {
-      clinical_trial_matches: ["NCT00000001", "NCT00000002", "NCT00000003"].map((nct_id) => ({ kind: "disease", nct_id, watch_id: "w1" })),
-      clinical_trial_watches: [watchRow("w1", "epilepsy"), watchRow("w2", "migraine")],
-      clinical_trials: ["NCT00000001", "NCT00000002", "NCT00000003"].map(match),
+      audit_logs: [],
+      clinical_trial_matches: rows.flatMap((row) => (row.watchIds ?? ["w1"]).map((watch_id) => ({ kind: row.kind ?? "disease", nct_id: row.id, watch_id }))),
+      clinical_trial_watches: watches.map((row) => ({ ...base, product_name: row.id, ...row })),
+      clinical_trials: storedTrials(rows),
+      source_of_sales_products: [],
     },
   };
-  // 1 is still found. 2 is still running but is not about epilepsy. 3 has finished. Migraine cannot be read.
-  const { fetchImpl } = answering((url) => {
+}
+
+const matchIds = (standIn: StandIn) => standIn.tables.clinical_trial_matches!.map((row) => row.nct_id).sort();
+const trialIds = (standIn: StandIn) => standIn.tables.clinical_trials!.map((row) => row.nct_id).sort();
+
+export async function runClinicalTrialsRefreshTests() {
+  // 1 is still found. 2 is still running but is not about epilepsy. 3 has finished. 4 was taken down. 5 belongs
+  // to no product. 6 finished long ago. Migraine cannot be read.
+  const standIn = database(
+    [{ disease_terms: ["epilepsy"], id: "w1" }, { disease_terms: ["migraine"], id: "w2", last_checked_at: null }],
+    [{ id: "NCT00000001" }, { id: "NCT00000002" }, { id: "NCT00000003" }, { id: "NCT00000004" }, { id: "NCT00000005", watchIds: [] }, { id: "NCT00000006", status: "COMPLETED" }],
+  );
+  const registry = answering((url) => {
     if (url.searchParams.get("filter.ids")) {
       return { body: { studies: [study({ conditions: ["Lung Cancer"], id: "NCT00000002" }), study({ conditions: ["Epilepsy"], id: "NCT00000003", status: "COMPLETED" })] } };
     }
-    if (url.searchParams.get("query.term")?.includes("migraine")) return { body: {}, status: 500 };
+    if (url.searchParams.get("query.cond")?.includes("migraine")) return { body: {}, status: 500 };
     return { body: { studies: [study({ conditions: ["Epilepsy"], id: "NCT00000001" })] } };
   });
   await withPostgrestStandIn(standIn, async (seen) => {
-    const dry = await refreshClinicalTrials({ dryRun: true, fetchImpl });
-    assert.deepEqual([dry.checked, dry.changed, dry.removed, dry.failed.map((item) => item.product)], [1, 1, 1, ["w2"]]);
+    const dry = await refreshClinicalTrials({ ...registry.reader, dryRun: true });
+    assert.deepEqual([dry.checked, dry.changed, dry.removed, dry.failed.map((item) => item.product)], [1, 1, 2, ["w2"]]);
     assert.equal(seen.filter((entry) => entry.kind === "write").length, 0, "a dry run writes nothing");
-    await refreshClinicalTrials({ fetchImpl });
+    await refreshClinicalTrials(registry.reader);
   });
-  assert.deepEqual(
-    standIn.tables.clinical_trial_matches!.map((row) => row.nct_id).sort(),
-    ["NCT00000001", "NCT00000003"],
-    "a running trial that no longer fits leaves the product; one that finished stays",
-  );
+  const left = ["NCT00000001", "NCT00000003", "NCT00000006"];
+  assert.deepEqual(matchIds(standIn), left, "a running trial that no longer fits, or was taken down, leaves the product; a finished one stays");
+  assert.deepEqual(trialIds(standIn), left, "a trial no product holds is not kept");
   const ended = standIn.tables.clinical_trials!.find((row) => row.nct_id === "NCT00000003")!;
   assert.deepEqual([ended.status, ended.previous_status], ["COMPLETED", "RECRUITING"]);
   const [read, unread] = standIn.tables.clinical_trial_watches!;
-  assert.ok(read!.last_checked_at && !read!.last_error);
+  assert.ok(read!.last_checked_at !== "2026-12-20T07:00:00Z" && !read!.last_error);
   assert.ok(!unread!.last_checked_at && String(unread!.last_error).includes("500"), "a product that could not be read says so and keeps its old date");
+
+  // The second question (what became of the ones that left) fails: the first answer is stored all the same.
+  const half = database([{ disease_terms: ["epilepsy"], id: "w1" }], [{ id: "NCT00000002" }]);
+  const halfAnswered = answering((url) => (url.searchParams.get("filter.ids") ? { body: {}, status: 500 } : { body: { studies: [study({ conditions: ["Epilepsy"], id: "NCT00000001" })] } }));
+  await withPostgrestStandIn(half, async () => {
+    const result = await refreshClinicalTrials(halfAnswered.reader);
+    assert.deepEqual(result.failed.map((item) => item.product), ["Trials that left the list"], "and the weekly job says so");
+  });
+  assert.deepEqual(matchIds(half), ["NCT00000001", "NCT00000002"], "one failed question never costs the week's read");
+
+  // The first read after a change of words also lets go of finished studies that only borrowed the ingredient.
+  const borrowed = database(
+    [{ disease_terms: [], id: "w1", ingredient_terms: ["rasagiline"], last_checked_at: null }],
+    [{ conditions: ["Healthy"], drugs: ["Drug X", "Rasagiline"], id: "NCT00000001", kind: "ingredient", status: "COMPLETED" }, { conditions: ["Healthy"], drugs: ["Rasagiline"], id: "NCT00000002", kind: "ingredient", status: "COMPLETED" }],
+  );
+  await withPostgrestStandIn(borrowed, async () => void (await refreshClinicalTrials(answering(() => ({ body: { studies: [] } })).reader)));
+  assert.deepEqual(matchIds(borrowed), ["NCT00000002"]);
+}
+
+export async function runClinicalTrialsSaveWordsTests() {
+  const access = { hrId: "B-10", loginId: "B-10", role: "Super Admin" } as AccessContext;
+  const words = (change: Partial<TrialWatch>) => ({ active: true, childrenOnly: false, diseaseTerms: ["migraine"], id: "w1", ingredientTerms: [], productName: "Conviban", ...change });
+  // 1 runs, 2 finished and is about migraine too, 3 finished and is not.
+  const start = () =>
+    database(
+      [{ disease_terms: ["epilepsy"], id: "w1", product_name: "Conviban" }],
+      [{ id: "NCT00000001" }, { conditions: ["Migraine"], id: "NCT00000002", status: "COMPLETED" }, { id: "NCT00000003", status: "COMPLETED" }],
+    );
+  const migraine = () =>
+    answering((url) => ({ body: { studies: [url.searchParams.get("filter.ids") ? study({ conditions: ["Epilepsy"], id: "NCT00000001" }) : study({ conditions: ["Migraine"], id: "NCT00000009" })] } }));
+
+  const good = start();
+  const asked = migraine();
+  await withPostgrestStandIn(good, async () => {
+    assert.deepEqual(await saveTrialWatch(access, words({}), asked.reader), { id: "w1", problem: null, trials: 1 });
+  });
+  assert.deepEqual(matchIds(good), ["NCT00000002", "NCT00000009"], "new words replace the old words' trials, and keep a finished one they still fit");
+  assert.equal(asked.asked.filter((url) => url.searchParams.get("query.cond")).length, 1, "a save asks the registry once");
+  assert.ok(good.tables.clinical_trial_watches![0]!.last_checked_at);
+  const audit = good.tables.audit_logs![0]!;
+  assert.deepEqual([audit.entity_type, audit.entity_id], ["clinical_trial_watch", "w1"]);
+  assert.match(JSON.stringify(audit), /epilepsy.*migraine|migraine.*epilepsy/, "the log keeps the words before and after");
+
+  const down = start();
+  await withPostgrestStandIn(down, async () => {
+    const saved = await saveTrialWatch(access, words({}), answering(() => ({ body: {}, status: 503 })).reader);
+    assert.match(saved.problem ?? "", /could not be read/);
+  });
+  assert.equal(matchIds(down).length, 3, "a registry that is down never empties the product");
+  const [kept] = down.tables.clinical_trial_watches!;
+  assert.deepEqual([kept!.disease_terms, kept!.last_checked_at], [["migraine"], null], "the words are saved, and the next read replaces the old words' trials");
+  await withPostgrestStandIn(down, async () => void (await refreshClinicalTrials(migraine().reader)));
+  assert.deepEqual(matchIds(down), ["NCT00000002", "NCT00000009"], "which is what the weekly read then does");
+
+  const broad = start();
+  await withPostgrestStandIn(broad, async (seen) => {
+    await assert.rejects(saveTrialWatch(access, words({ diseaseTerms: ["cancer"] }), answering(() => ({ body: { nextPageToken: "again", studies: [] } })).reader), /narrower/);
+    assert.equal(seen.filter((entry) => entry.kind === "write").length, 0, "words that find too much change nothing");
+  });
 }
 
 export function runClinicalTrialsWiringTests() {

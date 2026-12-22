@@ -1,15 +1,15 @@
 // ClinicalTrials.gov — the public registry of the U.S. National Library of Medicine. Free, no key.
 //
-// WHY THE SEARCH IS STRICT AND THEN CHECKED AGAIN. The registry's ordinary disease search follows synonyms:
-// "Parkinson disease" is also "PD", so it answers with cancer trials of PD-1 drugs (measured 2026-12-22). So
-// each word list is asked of the named fields only, with word-level matching, and every trial that comes back
-// is kept only when its title or one of its OWN conditions (or its own drugs) carries our words. The
-// registry's own disease tags are never the reason: it reads "PD-1" as Parkinson's and "CHB" (hepatitis B) as
-// chronic bronchitis, so 50 cancer trials stood under Parkinson's disease on the first read.
+// WHY THE SEARCH IS WIDE AND THEN CHECKED. The registry's own search follows synonyms and spellings, so it finds
+// "Parkinson's Disease" from "parkinson disease"; asked for the exact words instead, it lost 35 of 96 running
+// trials (measured 2026-12-23). But it also reads "Parkinson disease" as "PD" and answers with cancer trials of
+// PD-1 drugs, and "CHB" (hepatitis B) as chronic bronchitis. So the registry is asked in its own way, and a
+// trial is kept only when its title or one of its OWN conditions (or its own drugs) carries our words. The
+// registry's own disease tags are never the reason.
 //
 // Nothing about Phoenix, the company or a person is ever sent: a request holds public medical words only.
 
-import type { RegistryTrial, TrialMatchKind, TrialWatch } from "./types";
+import { ClinicalTrialsError, type RegistryTrial, type TrialMatchKind, type TrialWatch } from "./types";
 
 export const TRIALS_ENDPOINT = "https://clinicaltrials.gov/api/v2/studies";
 const PAGE_SIZE = 200;
@@ -17,6 +17,11 @@ const PAGE_SIZE = 200;
 export const MAX_PAGES = 5;
 const TIMEOUT_MS = 20_000;
 const ID_CHUNK = 80;
+/** A public service has bad minutes: a busy, broken or silent answer is asked again after these waits. */
+const RETRY_WAITS_MS: readonly number[] = [1_000, 4_000];
+
+/** How the registry is reached; a test hands in its own answers and no waits. */
+export type RegistryReader = { fetchImpl?: typeof fetch; waitsMs?: readonly number[] };
 
 export const LIVE_STATUSES = ["RECRUITING", "NOT_YET_RECRUITING", "ACTIVE_NOT_RECRUITING", "ENROLLING_BY_INVITATION"] as const;
 
@@ -50,24 +55,30 @@ export function isLiveStatus(status: string): boolean {
   return (LIVE_STATUSES as readonly string[]).includes(status);
 }
 
-function anyOf(areas: readonly string[], terms: readonly string[]): string {
-  const parts = terms.flatMap((term) => areas.map((area) => `AREA[${area}]EXPANSION[Term]"${term}"`));
-  return `(${parts.join(" OR ")})`;
+/** One question to the registry: its own disease or treatment search, and the limits every answer must meet. */
+export type RegistrySearch = { "query.cond"?: string; "query.intr"?: string; "query.term": string };
+
+function anyOf(terms: readonly string[]): string {
+  return terms.map((term) => `(${term})`).join(" OR ");
 }
 
 /** Trials of the product's own ingredient: running now, or touched in the last year. */
-export function ingredientQuery(watch: Pick<TrialWatch, "ingredientTerms" | "childrenOnly">, todayIso: string): string | null {
+export function ingredientQuery(watch: Pick<TrialWatch, "ingredientTerms" | "childrenOnly">, todayIso: string): RegistrySearch | null {
   if (watch.ingredientTerms.length === 0) return null;
   const yearAgo = `${Number(todayIso.slice(0, 4)) - 1}${todayIso.slice(4) === "-02-29" ? "-02-28" : todayIso.slice(4)}`;
-  const words = anyOf(["InterventionName", "InterventionOtherName", "InterventionMeshTerm", "BriefTitle"], watch.ingredientTerms);
-  return `${words} AND (${LIVE} OR AREA[LastUpdatePostDate]RANGE[${yearAgo},MAX])${children(watch)}`;
+  return {
+    "query.intr": anyOf(watch.ingredientTerms),
+    "query.term": `(${LIVE} OR AREA[LastUpdatePostDate]RANGE[${yearAgo},MAX])${children(watch)}`,
+  };
 }
 
 /** Other drugs running now for the product's diseases: every company's, and anyone's with a site in Egypt. */
-export function diseaseQuery(watch: Pick<TrialWatch, "diseaseTerms" | "childrenOnly">): string | null {
+export function diseaseQuery(watch: Pick<TrialWatch, "diseaseTerms" | "childrenOnly">): RegistrySearch | null {
   if (watch.diseaseTerms.length === 0) return null;
-  const words = anyOf(["Condition", "BriefTitle"], watch.diseaseTerms);
-  return `${words} AND ${LIVE} AND ${TESTS_A_PRODUCT} AND (AREA[LeadSponsorClass]INDUSTRY OR AREA[LocationCountry]Egypt)${children(watch)}`;
+  return {
+    "query.cond": anyOf(watch.diseaseTerms),
+    "query.term": `${LIVE} AND ${TESTS_A_PRODUCT} AND (AREA[LeadSponsorClass]INDUSTRY OR AREA[LocationCountry]Egypt)${children(watch)}`,
+  };
 }
 
 function children(watch: Pick<TrialWatch, "childrenOnly">): string {
@@ -173,11 +184,18 @@ export function readStudy(raw: unknown): ReadTrial | null {
   };
 }
 
-/** Plain words: lower case, no possessive, no punctuation, and a plural is its singular. */
-function words(text: string): string[] {
+/** Lower case, "Ménière's" as "meniere": the registry's sponsors write one name in many ways. */
+export function plainText(text: string): string {
   return text
+    .normalize("NFD")
+    .replace(/\p{M}+/gu, "")
     .toLowerCase()
-    .replace(/['’]s\b/g, "")
+    .replace(/['’‘ʼ`´]s\b/g, "");
+}
+
+/** Plain words: no punctuation, and a plural is its singular. */
+function words(text: string): string[] {
+  return plainText(text)
     .split(/[^a-z0-9]+/)
     .filter(Boolean)
     .map((word) => (word.length > 4 && word.endsWith("ies") ? `${word.slice(0, -3)}y` : word.length > 4 && word.endsWith("s") && !word.endsWith("ss") && !word.endsWith("is") ? word.slice(0, -1) : word));
@@ -192,25 +210,60 @@ export function carriesTerm(texts: readonly string[], terms: readonly string[]):
   });
 }
 
-async function getJson(params: Record<string, string>, fetchImpl: typeof fetch): Promise<{ studies: unknown[]; nextPageToken: string | null }> {
-  const url = new URL(TRIALS_ENDPOINT);
-  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
-  const response = await fetchImpl(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
-  if (!response.ok) throw new Error(`ClinicalTrials.gov answered ${response.status}`);
-  const body = (await response.json()) as { nextPageToken?: unknown; studies?: unknown };
+const YARDSTICK_WORDS = ["healthy", "qt", "qtc", "tqt", "tqtc", "repolarization", "repolarisation"];
+
+/**
+ * A safety study of ANOTHER drug that only borrows our ingredient as its yardstick: moxifloxacin is the usual
+ * check in heart-rhythm studies on healthy people, and they were a third of Dolabactin's list. A study is about
+ * our ingredient, and stays, when its title names it (a generic company's equivalence study) or when nothing
+ * else is given in it (a formula fed to healthy babies).
+ */
+export function isYardstickStudy(trial: Pick<RegistryTrial, "title" | "conditions" | "interventions">, ingredientTerms: readonly string[]): boolean {
+  if (!carriesTerm([trial.title, ...trial.conditions], YARDSTICK_WORDS) || carriesTerm([trial.title], ingredientTerms)) return false;
+  return trial.interventions.some((name) => !carriesTerm([name], ["placebo", ...ingredientTerms]));
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+type Answer = { studies: unknown[]; nextPageToken: string | null };
+
+/** One request. An Error that is RETURNED is worth asking again; one that is thrown is not. */
+async function askOnce(url: URL, fetchImpl: typeof fetch): Promise<Answer | Error> {
+  let body: { nextPageToken?: unknown; studies?: unknown };
+  let status: number;
+  try {
+    const response = await fetchImpl(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    status = response.status;
+    body = response.ok ? ((await response.json()) as typeof body) : {};
+  } catch (error) {
+    return new Error("ClinicalTrials.gov did not answer", { cause: error });
+  }
+  if (status === 429 || status >= 500) return new Error(`ClinicalTrials.gov answered ${status}`);
+  if (status !== 200) throw new Error(`ClinicalTrials.gov answered ${status}`);
   // An answer with no list is a changed service, never "no trials".
   if (!Array.isArray(body.studies)) throw new Error("ClinicalTrials.gov's answer had no list of trials");
   return { nextPageToken: typeof body.nextPageToken === "string" ? body.nextPageToken : null, studies: body.studies };
 }
 
-async function searchAll(term: string, fetchImpl: typeof fetch): Promise<ReadTrial[]> {
+async function getJson(params: Record<string, string>, reader: RegistryReader): Promise<Answer> {
+  const url = new URL(TRIALS_ENDPOINT);
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+  const waits = reader.waitsMs ?? RETRY_WAITS_MS;
+  for (let attempt = 0; ; attempt += 1) {
+    const answer = await askOnce(url, reader.fetchImpl ?? fetch);
+    if (!(answer instanceof Error)) return answer;
+    if (attempt >= waits.length) throw answer;
+    await wait(waits[attempt]!);
+  }
+}
+
+async function searchAll(search: RegistrySearch, reader: RegistryReader): Promise<ReadTrial[]> {
   const found: ReadTrial[] = [];
   let pageToken: string | null = null;
   for (let page = 0; page < MAX_PAGES; page += 1) {
-    const body: { studies: unknown[]; nextPageToken: string | null } = await getJson(
-      { fields: FIELDS, pageSize: String(PAGE_SIZE), "query.term": term, ...(pageToken ? { pageToken } : {}) },
-      fetchImpl,
-    );
+    const body: Answer = await getJson({ fields: FIELDS, pageSize: String(PAGE_SIZE), ...search, ...(pageToken ? { pageToken } : {}) }, reader);
     for (const raw of body.studies) {
       const study = readStudy(raw);
       if (study) found.push(study);
@@ -218,41 +271,52 @@ async function searchAll(term: string, fetchImpl: typeof fetch): Promise<ReadTri
     pageToken = body.nextPageToken;
     if (!pageToken) return found;
   }
-  throw new Error(`These words find more than ${PAGE_SIZE * MAX_PAGES} trials. Use narrower ones.`);
+  // A person can put this right, so it is told apart from a service that did not answer.
+  throw new ClinicalTrialsError(`These words find more than ${(PAGE_SIZE * MAX_PAGES).toLocaleString("en-US")} trials. Use narrower ones.`);
 }
+
+export type FoundTrials = Map<string, { trial: RegistryTrial; kind: TrialMatchKind }>;
 
 /** Every trial for one product, each with why it is there. The same ingredient wins over the same disease. */
 export async function findTrialsForWatch(
   watch: Pick<TrialWatch, "ingredientTerms" | "diseaseTerms" | "childrenOnly">,
   todayIso: string,
-  fetchImpl: typeof fetch = fetch,
-): Promise<Map<string, { trial: RegistryTrial; kind: TrialMatchKind }>> {
+  reader: RegistryReader = {},
+): Promise<FoundTrials> {
   const byIngredient = ingredientQuery(watch, todayIso);
   const byDisease = diseaseQuery(watch);
   const [ingredient, disease] = await Promise.all([
-    byIngredient ? searchAll(byIngredient, fetchImpl) : [],
-    byDisease ? searchAll(byDisease, fetchImpl) : [],
+    byIngredient ? searchAll(byIngredient, reader) : [],
+    byDisease ? searchAll(byDisease, reader) : [],
   ]);
-  const found = new Map<string, { trial: RegistryTrial; kind: TrialMatchKind }>();
+  const found: FoundTrials = new Map();
   for (const read of disease) {
     if (carriesTerm(read.conditionTexts, watch.diseaseTerms)) found.set(read.trial.nctId, { kind: "disease", trial: read.trial });
   }
   for (const read of ingredient) {
-    if (carriesTerm(read.ingredientTexts, watch.ingredientTerms)) found.set(read.trial.nctId, { kind: "ingredient", trial: read.trial });
+    if (!carriesTerm(read.ingredientTexts, watch.ingredientTerms) || isYardstickStudy(read.trial, watch.ingredientTerms)) continue;
+    found.set(read.trial.nctId, { kind: "ingredient", trial: read.trial });
   }
   return found;
 }
 
-/** Named trials, wherever they stand now: how a trial that left the running list is told apart as finished or stopped. */
-export async function readTrialsById(nctIds: readonly string[], fetchImpl: typeof fetch = fetch): Promise<RegistryTrial[]> {
+/**
+ * Named trials, wherever they stand now: how a trial that left the running list is told apart as finished or
+ * stopped. `missing` are the ones the registry no longer has under that number.
+ */
+export async function readTrialsById(nctIds: readonly string[], reader: RegistryReader = {}): Promise<{ trials: RegistryTrial[]; missing: string[] }> {
   const trials: RegistryTrial[] = [];
   for (let at = 0; at < nctIds.length; at += ID_CHUNK) {
     const chunk = nctIds.slice(at, at + ID_CHUNK);
-    const body = await getJson({ fields: FIELDS, "filter.ids": chunk.join(","), pageSize: String(ID_CHUNK) }, fetchImpl);
+    const body = await getJson({ fields: FIELDS, "filter.ids": chunk.join(","), pageSize: String(ID_CHUNK) }, reader);
     for (const raw of body.studies) {
       const study = readStudy(raw);
       if (study) trials.push(study.trial);
     }
   }
-  return trials;
+  const answered = new Set(trials.map((trial) => trial.nctId));
+  const missing = nctIds.filter((nctId) => !answered.has(nctId));
+  // The registry almost never takes a trial down. Most of a list missing is a bad answer, not that many removals.
+  if (missing.length > 2 && missing.length * 2 > nctIds.length) throw new Error(`ClinicalTrials.gov answered for ${answered.size} of ${nctIds.length} trials asked by number`);
+  return { missing, trials };
 }
