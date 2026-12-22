@@ -604,6 +604,8 @@ export function splitSatoslimDelivery(payload: unknown, lineId: string | null, b
       const kept = value.messages.filter((rawMessage) => {
         const from = asText(asRecord(rawMessage)?.from);
         if (!from || !buyerWaIds.has(from)) return true;
+        // A form filled in is never the buyer's: Satoslim sends none, and a job applicant can also be a buyer.
+        if (asRecord(asRecord(asRecord(rawMessage)?.interactive)?.nfm_reply)) return true;
         const inbound = readSatoslimInbound(rawMessage, id);
         if (!inbound) return true;
         taken.push(inbound);

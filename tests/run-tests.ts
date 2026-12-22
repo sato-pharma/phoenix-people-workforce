@@ -3590,6 +3590,8 @@ import { runPhoenixCrmTeamLightOpenTests } from "./phoenix-crm-team-light-open.t
 import { runPhoenixCrmPlanLightOpenTests } from "./phoenix-crm-plan-light-open.test.ts";
 import { runPhoenixCrmPlanReadLimitTests } from "./phoenix-crm-plan-read-limit.test.ts";
 import { runPortalLandingLightOpenTests } from "./portal-landing-light-open.test.ts";
+import { runWhatsAppScreeningFormTests } from "./whatsapp-screening-form.test.ts";
+import { runWhatsAppScreeningFormCrossingTests } from "./whatsapp-screening-form-crossings.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -14044,6 +14046,8 @@ await runTest("the Plan opens without the rule files it never runs (19 Dec 2026,
 await runTest("the Plan's opening read may not hang for ever (19 Dec 2026, owner: \"Add the time limit\"): a try silent for 20 s is dropped and asked once more with 40 s, two silences fail as no signal with Try again, and an answer, a refusal or the screen moving on is never asked again", runPhoenixCrmPlanReadLimitTests);
 await runTest("the portal landing, where a rep's day lives, opens without other people's code (19 Dec 2026, owner: \"shrink the Today tab for weak signal\"): the map, the interview card, the Marketing Manager's inbox and the CV folders row are each their own download placed from landing-later.tsx, Best order carries one button and downloads its view on the press, and the CRM button is a leaf ui.tsx re-exports", runPortalLandingLightOpenTests);
 await runTest("the Team tab's first wave is one call (19 Dec 2026, owner: \"Fold the reads\"): phoenix_crm_team_board_rows answers the waiting requests, off-plan visits and week edits, the day's starts, plans, visits and far holds, and the Administrator's reversible decisions together, read-only and service-role only; every section selects every column of the read it replaces, the rows come back in the chunked reads' order, each section goes to the loader that read it, and a failed call reads each one separately as before", runPhoenixCrmTeamBoardRowsTests);
+await runTest("the one-page WhatsApp screening form (sent once, taken once, the chat underneath)", runWhatsAppScreeningFormTests);
+await runTest("what an applicant can do that crosses the one-page form (a double tap, words or a voice note instead, a form never delivered, late or twice, a restart in the middle)", runWhatsAppScreeningFormCrossingTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

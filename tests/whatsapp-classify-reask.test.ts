@@ -123,7 +123,7 @@ export function runWhatsAppClassifyReaskTests() {
     "startClassification answers an open conversation with silence again — a CV from a stalled sender gets no reply, permanently",
   );
   assert.ok(
-    /if\s*\(existing\)\s*return\s*reaskOpenSession\(/.test(sessionSource),
+    /if\s*\(existing\)\s*\{[\s\S]{0,200}?if \(!\(await candidateIsClosed\(open\)\)\) return reaskOpenSession\(open, input\);/.test(sessionSource),
     "startClassification no longer routes an already-open conversation through reaskOpenSession",
   );
 

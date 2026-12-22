@@ -8,6 +8,12 @@
 
 import { recruitmentDb } from "@/lib/recruitment/db";
 import {
+  resolveScreeningFormWords,
+  WHATSAPP_FORM_ENABLED_KEY,
+  WHATSAPP_FORM_WORDS_KEY,
+  type ScreeningFormWords,
+} from "@/lib/recruitment/inbound/whatsapp-form-words";
+import {
   DEFAULT_REJECTION_MESSAGE_TEXT,
   REJECTION_MESSAGE_TEXT_KEY,
   WHATSAPP_REASK_ENABLED_KEY,
@@ -60,6 +66,19 @@ export async function isWhatsAppReaskEnabled(): Promise<boolean> {
   return (await getRecruitmentSetting<unknown>(WHATSAPP_REASK_ENABLED_KEY, false)) === true;
 }
 
+/**
+ * Whether the bot sends its questions as one form (owner, 22 Dec 2026). It starts OFF, and any doubt
+ * reads as off: the chat then asks one question at a time, as it always has.
+ */
+export async function isScreeningFormEnabled(): Promise<boolean> {
+  return (await getRecruitmentSetting<unknown>(WHATSAPP_FORM_ENABLED_KEY, false)) === true;
+}
+
+/** The words around the questions on the form: his where he saved one, the default otherwise. */
+export async function screeningFormWords(): Promise<ScreeningFormWords> {
+  return resolveScreeningFormWords(await getRecruitmentSetting<unknown>(WHATSAPP_FORM_WORDS_KEY, null));
+}
+
 /** The rejection message's text: HR's edited copy, or the default above. */
 export async function rejectionMessageText(): Promise<string> {
   const stored = await getRecruitmentSetting<unknown>(REJECTION_MESSAGE_TEXT_KEY, null);
@@ -69,14 +88,18 @@ export async function rejectionMessageText(): Promise<string> {
 
 /** Everything the Screening Questions screen's settings panel shows. */
 export async function loadRecruitmentSettingsView(): Promise<RecruitmentSettingsView> {
-  const [enabled, stored] = await Promise.all([
+  const [enabled, stored, formEnabled, formWords] = await Promise.all([
     isWhatsAppReaskEnabled(),
     getRecruitmentSetting<unknown>(REJECTION_MESSAGE_TEXT_KEY, null),
+    isScreeningFormEnabled(),
+    screeningFormWords(),
   ]);
   const custom = typeof stored === "string" ? stored.trim() : "";
   return {
     rejectionMessageIsDefault: custom.length === 0,
     rejectionMessageText: custom.length > 0 ? custom : DEFAULT_REJECTION_MESSAGE_TEXT,
+    whatsAppFormEnabled: formEnabled,
+    whatsAppFormWords: formWords,
     whatsAppReaskEnabled: enabled,
   };
 }

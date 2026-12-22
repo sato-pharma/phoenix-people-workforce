@@ -56,6 +56,8 @@ export type InboxOutboundStatus = "accepted" | "sent" | "delivered" | "read" | "
 
 export type InboxStatusUpdate = {
   wamid: string;
+  /** Who the message was for: their number, or their WhatsApp user id when they use a username. */
+  recipient: string | null;
   status: "sent" | "delivered" | "read" | "failed";
   at: string | null;
   failureDetail: string | null;
@@ -155,7 +157,11 @@ function describeMessageNode(node: Record<string, unknown>): {
     const interactive = asRecord(node.interactive);
     const reply = asRecord(interactive?.list_reply) ?? asRecord(interactive?.button_reply);
     const nfm = asRecord(interactive?.nfm_reply);
-    body = asString(reply?.title) ?? asString(nfm?.body) ?? asString(asRecord(interactive?.body)?.text);
+    // Meta's own words for a form sent back are just "Sent".
+    body =
+      asString(reply?.title)
+      ?? (nfm ? "Filled in the form and sent it" : null)
+      ?? asString(asRecord(interactive?.body)?.text);
   } else if (messageType === "button") {
     body = asString(asRecord(node.button)?.text);
   } else if (messageType === "reaction") {
@@ -316,7 +322,8 @@ export function parseInboxDelivery(payload: unknown, options?: { fallbackPhoneNu
               asString(firstError?.title) ??
               "WhatsApp could not deliver this message")
             : null;
-        statuses.push({ at: unixSecondsToIso(node.timestamp), failureDetail, status, wamid });
+        const recipient = asString(node.recipient_id) ?? asString(node.recipient_user_id);
+        statuses.push({ at: unixSecondsToIso(node.timestamp), failureDetail, recipient, status, wamid });
       }
     }
   }

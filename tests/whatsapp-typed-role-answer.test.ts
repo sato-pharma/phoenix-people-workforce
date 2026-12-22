@@ -114,8 +114,13 @@ export function runWhatsAppTypedRoleAnswerTests() {
   const handler = session.slice(handlerStart, session.indexOf("\nexport ", handlerStart + 10));
   assert.match(
     handler,
-    /session\.step === "job_title"\)[\s\S]*?typedRoleAnswerFamily\(input\.text, sentRows\)[\s\S]*?advanceAfterBuiltIn\(\{[\s\S]*?after: "job_title"/,
+    /session\.step === "job_title"\)[\s\S]*?typedRoleAnswerFamily\(input\.text, sentRows\)[\s\S]*?return answered\(\{ after: "job_title", patch: \{ job_title_family: family \} \}\)/,
     "handleClassifyText must read a typed reply on the role list through typedRoleAnswerFamily and advance it exactly as a tap",
+  );
+  assert.match(
+    handler,
+    /const answered = async[\s\S]*?advanceAfterBuiltIn\(\{ \.\.\.answer,/,
+    "a typed answer must move the conversation on through the same door as a tap",
   );
   assert.match(
     handler,

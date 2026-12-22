@@ -98,6 +98,8 @@ export type ParsedWhatsAppMessage = {
   // answers: WhatsApp returns only the id we set, never the applicant's own words, so a tapped
   // answer is unambiguous by construction. Null for every other message type.
   interactiveReplyId: string | null;
+  /** What a filled-in form carried back (`interactive.nfm_reply.response_json`), unread. Null otherwise. */
+  formResponseJson: string | null;
   // Meta sets context.forwarded on a forwarded message. Captured for the audit trail only —
   // import routing keys off the configured sender allowlist below, which does not depend on
   // Meta populating this field.
@@ -255,6 +257,8 @@ function parseMessageNode(raw: unknown, ctx: MessageContext): ParsedNode | null 
   const interactiveReplyId = interactive
     ? (asString(asRecord(interactive.list_reply)?.id) ?? asString(asRecord(interactive.button_reply)?.id))
     : null;
+  // A form filled in inside WhatsApp comes back as a JSON text, read by whoever sent the form.
+  const formResponseJson = asString(asRecord(interactive?.nfm_reply)?.response_json);
 
   return {
     kind: "message",
@@ -263,6 +267,7 @@ function parseMessageNode(raw: unknown, ctx: MessageContext): ParsedNode | null 
       deliveredToDisplayNumber: ctx.deliveredToDisplayNumber,
       deliveredToPhoneNumberId: ctx.deliveredToPhoneNumberId,
       document,
+      formResponseJson,
       forwarded: asRecord(message?.context)?.forwarded === true,
       from,
       historical: ctx.historical,

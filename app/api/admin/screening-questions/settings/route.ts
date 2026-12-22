@@ -2,6 +2,12 @@ import { NextResponse } from "next/server";
 
 import { writeAuditLog } from "@/lib/admin/audit";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { publishScreeningFormOnEveryLine } from "@/lib/recruitment/inbound/whatsapp-form-publish";
+import {
+  screeningFormWordsToStore,
+  WHATSAPP_FORM_ENABLED_KEY,
+  WHATSAPP_FORM_WORDS_KEY,
+} from "@/lib/recruitment/inbound/whatsapp-form-words";
 import { assertScreeningQuestionsAccess } from "@/lib/recruitment/inbound/whatsapp-screening-questions-admin";
 import {
   loadRecruitmentSettingsView,
@@ -19,8 +25,11 @@ export const dynamic = "force-dynamic";
 const MAX_REJECTION_MESSAGE_LENGTH = 1000;
 
 /**
- * The two recruitment settings on the Screening Questions screen (owner, 2026-10-20):
+ * The recruitment settings on the Screening Questions screen (owner, 2026-10-20; the form 22 Dec 2026):
  *
+ *   * `whatsAppFormEnabled` — the questions on one form inside WhatsApp. OFF until he switches it on;
+ *     switching it on publishes the form on Meta first, and stays off when no line could take it.
+ *   * `whatsAppFormWords` — the words around the questions on that form. A blank one is the default.
  *   * `whatsAppReaskEnabled` — the half-hourly re-ask of an applicant who went quiet mid-conversation.
  *     OFF until he switches it on.
  *   * `rejectionMessageText` — the words of the "sorry" message HR can send a rejected applicant.
@@ -56,6 +65,8 @@ export async function POST(request: Request) {
     await assertScreeningQuestionsAccess(access);
 
     const body = (await request.json().catch(() => null)) as {
+      whatsAppFormEnabled?: unknown;
+      whatsAppFormWords?: unknown;
       whatsAppReaskEnabled?: unknown;
       rejectionMessageText?: unknown;
     } | null;
@@ -66,6 +77,32 @@ export async function POST(request: Request) {
     const hrId = access.hrId?.trim() || null;
     const before = await loadRecruitmentSettingsView();
     const changed: Record<string, unknown> = {};
+    let formProblems: string[] = [];
+
+    if (body.whatsAppFormWords !== undefined) {
+      const { problems, words } = screeningFormWordsToStore(body.whatsAppFormWords);
+      if (problems.length > 0) return NextResponse.json({ error: problems.join(" ") }, { status: 400 });
+      await setRecruitmentSetting(WHATSAPP_FORM_WORDS_KEY, words, hrId);
+      changed.whatsAppFormWords = words;
+    }
+
+    if (body.whatsAppFormEnabled !== undefined) {
+      if (typeof body.whatsAppFormEnabled !== "boolean") {
+        return NextResponse.json({ error: "The form switch is on or off." }, { status: 400 });
+      }
+      if (body.whatsAppFormEnabled) {
+        const published = await publishScreeningFormOnEveryLine();
+        formProblems = published.problems;
+        if (published.ready === 0) {
+          return NextResponse.json(
+            { error: `The form is still off: WhatsApp did not accept it. ${formProblems.join(" ")}` },
+            { status: 502 },
+          );
+        }
+      }
+      await setRecruitmentSetting(WHATSAPP_FORM_ENABLED_KEY, body.whatsAppFormEnabled, hrId);
+      changed.whatsAppFormEnabled = body.whatsAppFormEnabled;
+    }
 
     if (body.whatsAppReaskEnabled !== undefined) {
       if (typeof body.whatsAppReaskEnabled !== "boolean") {
@@ -103,12 +140,14 @@ export async function POST(request: Request) {
       newValues: changed,
       oldValues: {
         rejectionMessageText: before.rejectionMessageIsDefault ? null : before.rejectionMessageText,
+        whatsAppFormEnabled: before.whatsAppFormEnabled,
+        whatsAppFormWords: before.whatsAppFormWords,
         whatsAppReaskEnabled: before.whatsAppReaskEnabled,
       },
-      summary: "Recruitment: changed the WhatsApp re-ask switch or the rejection message",
+      summary: "Recruitment: changed the WhatsApp form, the re-ask switch or the rejection message",
     });
 
-    return NextResponse.json({ settings: await loadRecruitmentSettingsView() });
+    return NextResponse.json({ formProblems, settings: await loadRecruitmentSettingsView() });
   } catch (error) {
     return failure(error, "recruitment_settings_save_failed");
   }

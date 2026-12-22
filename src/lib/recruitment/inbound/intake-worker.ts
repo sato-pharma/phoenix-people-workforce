@@ -15,6 +15,9 @@ import { formatCoveringMessage } from "@/lib/recruitment/candidate-source-contex
 import { clearWhatsAppMessages, sweepOldWhatsAppMessages } from "@/lib/recruitment/inbound/whatsapp-message-buffer";
 import { downloadWhatsAppMedia, WhatsAppMediaTooLargeError } from "@/lib/recruitment/inbound/whatsapp-media";
 import { applyPendingClassification, sweepFinishedClassifications } from "@/lib/recruitment/inbound/whatsapp-classify-session";
+import { resumeInterruptedConversations } from "@/lib/recruitment/inbound/whatsapp-form-session";
+import { keepScreeningFormReady } from "@/lib/recruitment/inbound/whatsapp-form-publish";
+import { isScreeningFormEnabled } from "@/lib/recruitment/recruitment-settings-db";
 import { decideWhatsAppCvFollowUps } from "@/lib/recruitment/inbound/whatsapp-cv-follow-ups";
 import { applyPendingExtraAnswers } from "@/lib/recruitment/inbound/whatsapp-screening-questions-session";
 import {
@@ -99,6 +102,7 @@ async function processWhatsAppRow(payload: WhatsAppQueuePayload): Promise<Inboun
     deliveredToDisplayNumber: payload.deliveredToDisplayNumber,
     deliveredToPhoneNumberId: payload.deliveredToPhoneNumberId,
     document: { caption: payload.caption, filename: payload.filename, mediaId: payload.mediaId, mimeType: downloaded.mimeType },
+    formResponseJson: null,
     forwarded: payload.forwarded,
     from: payload.from,
     historical: payload.historical === true,
@@ -303,10 +307,20 @@ export async function drainInboundIntake(maxItems: number = maxItemsPerRun()): P
   // webhook hot path — best-effort, never blocks the drain.
   await sweepOldWhatsAppMessages().catch(() => {});
 
+  // An answer that was saved while the server restarted, so nothing followed it: the conversation is
+  // carried on. First, because the sweep below closes the same conversation without a word. Same contract
+  // as the sweep above: once per tick, best-effort, never blocks the drain.
+  await resumeInterruptedConversations().catch(() => {});
+
   // Conversations that answered every question but never reached finishSession. Nothing else in the
   // system closes one, and an open row swallowed every later CV from that number until the re-ask
-  // landed. Same contract as the sweep above: once per tick, best-effort, never blocks the drain.
+  // landed. Same contract.
   await sweepFinishedClassifications().catch(() => {});
+
+  // The one-page form: after a design change it is published here, so that no applicant waits for it.
+  await isScreeningFormEnabled()
+    .then((enabled) => (enabled ? keepScreeningFormReady() : undefined))
+    .catch(() => {});
 
   const facebookFetch = metaFetchWithin(FACEBOOK_BUDGET_MS);
   for (let i = 0; i < maxItems; i += 1) {
