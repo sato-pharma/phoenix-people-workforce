@@ -78,4 +78,26 @@ export function runOpenVacancyManagerFollowsSeatTests() {
       `${fn} revokes EXECUTE from public, anon and authenticated`,
     );
   }
+
+  // 5. An open vacancy on a seat never has a blank area (owner, 2026-12-22: Anti Infective Behira 1
+  //    read "Unknown Area" in Job Offers, because saving the leaver's record copied her blank area over it).
+  const areaFiles = readdirSync(dir).filter((f) => f.endsWith("_vacancy_area_from_its_seat.sql"));
+  assert.equal(areaFiles.length, 1, "exactly one migration carries the vacancy-area-from-seat rule");
+  const areaSql = stripSqlComments(readFileSync(`${dir}/${areaFiles[0]}`, "utf8"));
+  assert.match(areaSql, /or\s+new\.area_id\s+is\s+not\s+null\s+then\s+return\s+new/i, "a stored area is never changed, only a blank one filled");
+  assert.match(areaSql, /join\s+public\.areas\s+a\s+on\s+a\.code\s*=\s*s\.area_code/i, "the area is the one the organogram seat names");
+  assert.match(
+    areaSql,
+    /create\s+trigger\s+trg_position_vacancies_sync_area_from_seat\s+before\s+insert\s+or\s+update\s+on\s+public\.position_vacancies\s+for\s+each\s+row/i,
+    "every insert and update runs it, so no writer can blank the area",
+  );
+  assert.ok(
+    "trg_position_vacancies_sync_area_from_seat" > "trg_position_vacancies_stamp_seat",
+    "the area trigger sorts AFTER the seat-stamping trigger, so an inserted vacancy has its seat by then",
+  );
+  assert.match(
+    areaSql,
+    /revoke\s+execute\s+on\s+function\s+public\.phx_vacancy_area_from_seat\(\)\s+from\s+public,\s*anon,\s*authenticated/i,
+    "phx_vacancy_area_from_seat is closed to the browser roles",
+  );
 }

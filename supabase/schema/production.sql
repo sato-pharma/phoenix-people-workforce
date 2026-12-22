@@ -47319,6 +47319,35 @@ $$;
 ALTER FUNCTION public.phx_upsert_monthly_targets(p_rows jsonb, p_actor text, p_source text) OWNER TO postgres;
 
 --
+-- Name: phx_vacancy_area_from_seat(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_vacancy_area_from_seat() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  if lower(coalesce(new.status, 'open')) <> 'open'
+     or new.seat_id is null
+     or new.area_id is not null then
+    return new;
+  end if;
+
+  -- areas.code holds the organogram's own code ("AB4") on exactly one row; the retired line-scoped
+  -- rows carry slug codes ("behira_1") and never match.
+  select a.id into new.area_id
+    from au.seats s
+    join public.areas a on a.code = s.area_code
+   where s.seat_id = new.seat_id
+     and a.is_active;
+
+  return new;
+end;
+$$;
+
+ALTER FUNCTION public.phx_vacancy_area_from_seat() OWNER TO postgres;
+
+--
 -- Name: phx_vacancy_manager_from_seat(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -95462,6 +95491,12 @@ CREATE TRIGGER trg_position_vacancies_single_open_rep BEFORE INSERT OR UPDATE ON
 CREATE TRIGGER trg_position_vacancies_stamp_seat BEFORE INSERT ON public.position_vacancies FOR EACH ROW EXECUTE FUNCTION public.phx_stamp_vacancy_seat_from_predecessor();
 
 --
+-- Name: position_vacancies trg_position_vacancies_sync_area_from_seat; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER trg_position_vacancies_sync_area_from_seat BEFORE INSERT OR UPDATE ON public.position_vacancies FOR EACH ROW EXECUTE FUNCTION public.phx_vacancy_area_from_seat();
+
+--
 -- Name: position_vacancies trg_position_vacancies_sync_manager_from_seat; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
@@ -111848,6 +111883,13 @@ GRANT ALL ON FUNCTION public.phx_update_retention_conversation(p_conversation_id
 
 REVOKE ALL ON FUNCTION public.phx_upsert_monthly_targets(p_rows jsonb, p_actor text, p_source text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_upsert_monthly_targets(p_rows jsonb, p_actor text, p_source text) TO service_role;
+
+--
+-- Name: FUNCTION phx_vacancy_area_from_seat(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_vacancy_area_from_seat() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_vacancy_area_from_seat() TO service_role;
 
 --
 -- Name: FUNCTION phx_vacancy_manager_from_seat(); Type: ACL; Schema: public; Owner: postgres
