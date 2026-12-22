@@ -2121,6 +2121,14 @@ const employeePortalNavigationSectionSeeds = [
         permissions: [{ resource: "marketing_field_feedback", action: "read" }],
         roles: ["Product Manager", "Group Product Manager", "Marketing Manager", "National Sales Manager", "CEO", "Super Admin"],
       },
+      {
+        // Competitor trials from ClinicalTrials.gov (owner, 2026-12-22), for the same seats as the sheet above.
+        href: "/employee-portals/clinical-trials",
+        icon: FlaskConical,
+        label: "Clinical Trials",
+        permissions: [{ resource: "marketing_functions", action: "read" }],
+        roles: ["Product Manager", "Group Product Manager", "Marketing Manager", "CEO", "Super Admin"],
+      },
     ],
     label: "Marketing Functions",
   },
@@ -4076,6 +4084,14 @@ export const marketingRoiPageItems: readonly AdminToolsPageItem[] = [
     roles: ["Super Admin", "CEO"],
   },
   {
+    href: "/admin/clinical-trials",
+    icon: FlaskConical,
+    label: "Clinical Trials",
+    description: "Trials around the world of our active ingredients, and of other treatments for the diseases our products are sold for, from ClinicalTrials.gov.",
+    permissions: [{ resource: "marketing_functions", action: "read" }],
+    roles: ["Super Admin", "CEO"],
+  },
+  {
     href: "/admin/marketing-feedback",
     icon: ClipboardCheck,
     label: "Field Visit Feedback",
@@ -5966,6 +5982,7 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
           // Dr. Rasha's two sheets: a Product Manager's month and his field visit forms (2026-11-10).
           "/admin/marketing-functions",
           "/admin/marketing-feedback",
+          "/admin/clinical-trials",
           // Visual Aids is marketing MATERIAL the field uses, managed like a request's artwork, so it
           // sits beside Market Awareness rather than being appended silently to the first band.
           "/admin/visual-aids",
