@@ -24,11 +24,14 @@ import { isPreviewSession } from "@/lib/auth/preview-session-guard";
 import { accountPasswordMatches } from "@/lib/auth/second-step-management";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { logError } from "@/lib/observability/log";
-import { ApiRateLimitError, assertApiRateLimit } from "@/lib/security/api-rate-limit";
+import { ApiRateLimitError, assertApiRateLimit, rateLimitIdentity } from "@/lib/security/api-rate-limit";
 import { rejectUntrustedForwardedOrigin } from "@/lib/security/origins";
 
-/** Typing a password again is asked for a few times at most: a person who forgot it resets it at sign-in. */
-export const AEGIS_ENTRY_LIMIT = { limit: 5, scope: "aegis:entry", windowMs: 15 * 60_000 } as const;
+/**
+ * Typing a password again is asked for a few times at most: a person who forgot it resets it at sign-in. The tries are the
+ * ones of "change my password" (app/api/auth/change-password), in the same bucket: this page is no second set of guesses.
+ */
+export const AEGIS_ENTRY_LIMIT = { limit: 5, scope: "auth:change-password", windowMs: 15 * 60_000 } as const;
 const LONGEST_PASSWORD = 200;
 const NOT_THE_PERSON = "Only the person themself can do this, from their own account.";
 
@@ -43,7 +46,7 @@ export type AegisEntryDeps = {
   audit: typeof writeRequiredAuditLog;
   auditRefusal: typeof writeAuthAudit;
   env: Record<string, string | undefined>;
-  limit: (loginId: string) => Promise<void>;
+  limit: (loginId: string, request: Request) => Promise<void>;
   link: () => Promise<AegisLink | null>;
   now: () => number;
   passwordMatches: (loginId: string, password: string) => Promise<boolean>;
@@ -54,7 +57,7 @@ const REAL: AegisEntryDeps = {
   audit: writeRequiredAuditLog,
   auditRefusal: writeAuthAudit,
   env: process.env,
-  limit: (loginId) => assertApiRateLimit({ ...AEGIS_ENTRY_LIMIT, identifier: `actor:${loginId.toLowerCase()}` }),
+  limit: (loginId, request) => assertApiRateLimit({ ...AEGIS_ENTRY_LIMIT, identifier: rateLimitIdentity({ actor: loginId, request }) }),
   link: loadAegisLink,
   now: Date.now,
   passwordMatches: accountPasswordMatches,
@@ -83,7 +86,7 @@ export async function handleAegisEntryRequest(request: Request, given: Partial<A
     if (!person?.mayChoose) return refuse(403, "not_open", "AEGIS does not take your password from here. Ask Quality how you sign in.");
 
     try {
-      await deps.limit(loginId);
+      await deps.limit(loginId, request);
     } catch (error) {
       if (!(error instanceof ApiRateLimitError)) throw error;
       return refuse(429, "rate_limited", "Too many attempts. Wait 15 minutes, then try again.", { "Retry-After": String(error.retryAfterSeconds) });

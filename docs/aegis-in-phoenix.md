@@ -19,17 +19,27 @@ step `aegis-messages` (`src/lib/aegis/messages.ts`):
 
 - It asks `GET <AEGIS_URL>/api/phoenix/messages` with `AEGIS_MESSAGES_TOKEN`: 8 seconds, no redirect
   followed, 1 MB at most. AEGIS answers whom it is open to, the messages of the last two days nobody has
-  opened, and its administrators.
+  opened (and up to two weeks back, what could not wait and Phoenix never took), its administrators, and
+  `lookedAt`, when it last looked at what waits for people.
 - `src/lib/aegis/feed.ts` keeps a line only in the exact shape agreed. A text with a link, an e-mail
-  address or markup is refused, because it goes to people's phones under Phoenix's name.
+  address, markup, or any two words with a dot between them (a phone makes a link of those) is refused,
+  because it goes to people's phones under Phoenix's name. Lines left out are told to AEGIS's
+  administrators once a day, as `aegis.message_unreached`.
 - Each message goes by **in-app and push only**, never e-mail, never Telegram. Its key is
-  `aegis:message:<number>:<its moment in AEGIS>`, so it is told once.
+  `aegis:message:<number>:<its moment in AEGIS>`, so it is told once. A channel that was claimed and never
+  filled in (a restart in the middle of a send) is not told: after five minutes the claim is freed and the
+  message is sent again. In that one case a phone may ring twice, which is better than never.
 - `aegis.message_urgent` (harm to a patient, a recall, the last day of a report to the Authority) does not
   wait for quiet hours. Everything else does.
-- Only somebody with an open Phoenix login is told, and never a test login.
+- Only somebody with an open Phoenix login is told, and never a test login. Something that cannot wait, for
+  somebody without one, is told to AEGIS's administrators at once, by the person's name
+  (`aegis.message_unreached`, which does not wait for quiet hours either).
+- One person is shown 20 messages of one answer at most: what cannot wait first, then the oldest.
 
 **When AEGIS does not answer** for 15 minutes, its first administrator is told; an hour later the others;
-and whoever was told is told when it is back. What is down cannot say so itself. `public.aegis_link` (one
+and whoever was told is told when it is back. What is down cannot say so itself. An AEGIS that answers and
+has not looked at what waits for people for 15 minutes counts as down, in words of its own; the messages it
+did prepare still go. `public.aegis_link` (one
 row, service role only) remembers since when, who was told, and whom AEGIS is open to.
 
 ## Choosing a password
@@ -41,8 +51,9 @@ row, service role only) remembers since when, who was told, and whom AEGIS is op
   (`src/lib/aegis/ticket.ts`). The ticket signs nobody in. AEGIS holds only the public half of the key.
 - **The password, never a passkey.** Whoever holds an open Phoenix session can add a passkey of their own
   to most accounts, so a passkey would prove nothing about who is at the keyboard.
-- Refused for a View as Seat, a test account and a developer's preview; five tries in 15 minutes; a
-  required audit row is written before the ticket exists.
+- Refused for a View as Seat, a test account and a developer's preview; five tries in 15 minutes, shared with
+  "change my password" (one bucket, so this page is no second set of guesses); a required audit row is
+  written before the ticket exists.
 - AEGIS decides again when the ticket arrives. Whoever controls documents, approves, or administers AEGIS
   never sets a password this way. AEGIS tells the person and their line manager at once, in both systems.
 

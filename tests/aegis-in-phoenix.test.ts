@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { generateKeyPairSync, verify, type KeyObject } from "node:crypto";
+import { createHash, generateKeyPairSync, verify, type KeyObject } from "node:crypto";
 import { readFileSync } from "node:fs";
 import bcrypt from "bcryptjs";
 
@@ -8,13 +8,14 @@ import { aegisDoorOf, aegisMessageNumber } from "@/lib/aegis/door.ts";
 import { AEGIS_ENTRY_LIMIT, handleAegisEntryRequest, whyNotThisSession } from "@/lib/aegis/entry.ts";
 import { AegisFeedError, parseAegisFeed, readAegisFeed, type AegisFeed, type AegisMessage } from "@/lib/aegis/feed.ts";
 import { EMPTY_AEGIS_LINK, aegisLinkOf, aegisPersonOf, type AegisLink } from "@/lib/aegis/link.ts";
-import { AEGIS_TELL_FIRST_MS, AEGIS_TELL_OTHERS_MS, runAegisMessages, type AegisMessagesDeps } from "@/lib/aegis/messages.ts";
+import { AEGIS_LOOKS_WITHIN_MS, AEGIS_MOST_A_PERSON, AEGIS_TELL_FIRST_MS, AEGIS_TELL_OTHERS_MS, runAegisMessages, type AegisMessagesDeps } from "@/lib/aegis/messages.ts";
 import { AEGIS_TICKET_SECONDS, aegisEntryAddress, signAegisTicket } from "@/lib/aegis/ticket.ts";
 import type { AccessContext } from "@/lib/auth/permissions.ts";
 import { forbiddenError } from "@/lib/http/api-errors.ts";
 import { NOTIFICATION_TYPES } from "@/lib/notifications/notification-types.ts";
 import { resolveNotificationPolicy } from "@/lib/notifications/policy.ts";
-import type { SystemNotificationResult } from "@/lib/notifications/system.ts";
+import { ORPHANED_DELIVERY_CLAIM_REASON, type SystemNotificationResult } from "@/lib/notifications/system.ts";
+import { rateLimitIdentity } from "@/lib/security/api-rate-limit.ts";
 
 import { stripComments } from "./support/comment-strip.ts";
 import { RATE_LIMIT_ALLOWS, outboundCalls, withPostgrestStandIn, writesTo, writtenRow, type Row, type Seen, type StandIn } from "./support/postgrest-stand-in.ts";
@@ -32,9 +33,11 @@ import { quietHoursAroundNow } from "./support/quiet-hours-window.ts";
  *  3. the ticket is what AEGIS accepts: read here by the rules AEGIS reads it with;
  *  4. the way in refuses everything but the person themself, their own Phoenix password, five tries, and
  *     leaves a trace before the ticket exists;
- *  5. a message is told once whatever happens, urgent first, by the bell and push only, and never to
- *     somebody without an open login. Section 6 runs the REAL notification engine in memory for this;
- *  7. an AEGIS that is down is told to its administrators, one by one, each once, and so is its return.
+ *  5. a message is told once, urgent first, by the bell and push only, and never to somebody without an
+ *     open login: something that cannot wait for such a person is told to AEGIS's administrators. Section
+ *     6 runs the REAL notification engine in memory for this;
+ *  7. an AEGIS that is down, or answers and looks at nothing, is told to its administrators, one by one,
+ *     each once, and so is its return.
  *
  * Everyone here is invented.
  */
@@ -62,6 +65,7 @@ const line = (over: Record<string, unknown> = {}) => ({
 const frame = (over: Record<string, unknown> = {}) => ({
   admins: ["Q-1", "Q-2"],
   at: "2026-12-22T07:00:00.000Z",
+  lookedAt: "2026-12-22T06:59:00.000Z",
   messages: [line()],
   people: [{ hrId: "MR-77", mayChoose: true, signsIn: false }],
   ...over,
@@ -94,6 +98,7 @@ function step(over: Partial<AegisMessagesDeps> & { feed?: AegisFeed; startLink?:
     activeLogins: async (hrIds) => new Map(hrIds.map((hrId) => [hrId.toLowerCase(), hrId.toUpperCase()])),
     alreadyTold: async () => new Set(),
     load: async () => (state.link ? structuredClone(state.link) : null),
+    names: async (hrIds) => new Map(hrIds.map((hrId) => [hrId.toLowerCase(), `Stand-in ${hrId}`])),
     now: () => state.now,
     read: async () => over.feed ?? parseAegisFeed(frame()),
     save: async (next) => {
@@ -217,14 +222,21 @@ export async function runAegisInPhoenixTests(): Promise<void> {
     assert.deepEqual(feed.people, [{ hrId: "MR-77", mayChoose: true, signsIn: false }]);
     assert.deepEqual(feed.messages.map((m) => [m.id, m.hrId, m.urgent]), [[41, "MR-77", false], [42, "MR-77", true]]);
     assert.equal(feed.messages[1].text, isolated, "the marks that keep a date the right way round inside Arabic are kept");
+    assert.equal(feed.lookedAt, "2026-12-22T06:59:00.000Z");
+    assert.equal(parseAegisFeed(frame({ lookedAt: null })).lookedAt, null, "an AEGIS that never looked says so");
     // "e.g." and a version number are words, not addresses.
     assert.equal(parseAegisFeed(frame({ messages: [line({ text: "SOP QAS012 version 2.0, e.g. its form, is due on 24 Dec." })] })).messages.length, 1);
   });
   await check("answer: a line that is not in the shape is left out and counted, and the others go on", () => {
     const bad: Array<[string, Record<string, unknown>]> = [
       ["a link", { text: "Open https://evil.invalid now" }],
+      ["a link to a machine with no dot in its name", { text: "Open http://aegis/m now" }],
       ["a bare address of a site", { text: "Sign in at aegis-login.com today" }],
       ["www", { text: "See www.evil.invalid" }],
+      ["two words with a dot between them, whatever the second is", { text: "Sign in at aegis-login.shop today" }],
+      ["a short link", { text: "Read bit.ly/3xAegis" }],
+      ["an Arabic address", { text: "ادخل على ايجيس.مصر الآن" }],
+      ["a bare number address", { text: "Open 10.20.30.40 now" }],
       ["an e-mail address", { text: "Write to help@evil.invalid" }],
       ["markup", { text: "<b>Now</b>" }],
       ["a link in the title", { title: "Go to evil.net" }],
@@ -254,7 +266,7 @@ export async function runAegisInPhoenixTests(): Promise<void> {
   });
   await check("answer: a frame that is not the one agreed is no answer", () => {
     const many = (n: number, one: unknown) => Array.from({ length: n }, () => one);
-    for (const body of [null, [], "x", {}, frame({ at: null }), frame({ people: null }), frame({ messages: {} }), frame({ admins: undefined }), frame({ messages: many(1_001, line()) }), frame({ people: many(2_001, {}) }), frame({ admins: many(51, "Q-1") })]) {
+    for (const body of [null, [], "x", {}, frame({ at: null }), frame({ people: null }), frame({ messages: {} }), frame({ admins: undefined }), frame({ lookedAt: undefined }), frame({ lookedAt: "a while ago" }), frame({ messages: many(1_001, line()) }), frame({ people: many(2_001, {}) }), frame({ admins: many(51, "Q-1") })]) {
       assert.throws(() => parseAegisFeed(body), (error: unknown) => error instanceof AegisFeedError && error.why === "has answered something Phoenix cannot read");
     }
   });
@@ -380,6 +392,10 @@ export async function runAegisInPhoenixTests(): Promise<void> {
     assert.equal(sixth.history.length, 0);
     assert.equal(used.size, 1, "one bucket: the account's, whatever address it comes from");
     assert.deepEqual([AEGIS_ENTRY_LIMIT.limit, AEGIS_ENTRY_LIMIT.windowMs], [5, 15 * MINUTE]);
+    const route = stripComments(readFileSync(new URL("../app/api/auth/change-password/route.ts", import.meta.url), "utf8"));
+    assert.ok(route.includes(`scope: "${AEGIS_ENTRY_LIMIT.scope}"`) && route.includes("rateLimitIdentity({ actor: loginId, request })"), "HEADLINE: the tries are those of \"change my password\", not five more");
+    const actor = rateLimitIdentity({ actor: "MR.Seventy.Seven", request: post() });
+    assert.equal([...used.keys()][0], `auth:change-password:${createHash("sha256").update(actor).digest("hex")}`, "the bucket that page fills for the same login");
     const down = await enter({ limit: { api_rate_limit_consume: () => ({ body: { code: "57P03", message: "the database is starting up" }, status: 503 }) } });
     assert.deepEqual([down.response.status, down.body.url], [500, undefined], "a limit that cannot be counted is not a limit that passed");
   });
@@ -457,7 +473,7 @@ export async function runAegisInPhoenixTests(): Promise<void> {
 
   // ── 5. The step, on a clock of its own ────────────────────────────────────────────────────────────
   const message = (id: number, over: Partial<AegisMessage> = {}): AegisMessage => ({ at: "2026-12-22T07:00:00.000Z", hrId: `MR-${id}`, id, text: "One thing waits.", title: "AEGIS", urgent: false, ...over });
-  const feedOf = (messages: AegisMessage[]): AegisFeed => ({ admins: ["Q-1", "Q-2", "Q-3"], at: new Date(NOW).toISOString(), messages, people: [], refused: 0 });
+  const feedOf = (messages: AegisMessage[]): AegisFeed => ({ admins: ["Q-1", "Q-2", "Q-3"], at: new Date(NOW).toISOString(), lookedAt: new Date(NOW - MINUTE).toISOString(), messages, people: [], refused: 0 });
 
   await check("step: what cannot wait goes first, then the oldest", async () => {
     const { deps, notices } = step({ feed: feedOf([message(9), message(3), message(12, { urgent: true }), message(11, { urgent: true })]) });
@@ -489,6 +505,42 @@ export async function runAegisInPhoenixTests(): Promise<void> {
       return sent();
     };
     assert.deepEqual(await quietly(() => runAegisMessages(seat.deps)), { failed: 1, noLogin: 0, sent: 2, status: "ok", waiting: 0 });
+  });
+
+  await check("step: one person is shown twenty at most, what cannot wait among them", async () => {
+    const many = Array.from({ length: 30 }, (_, i) => message(i + 1, { hrId: "MR-77" }));
+    const { deps, notices } = step({ feed: feedOf([...many, message(31, { hrId: "mr-77", urgent: true }), message(32, { hrId: "MR-78" })]) });
+    assert.equal((await quietly(() => runAegisMessages(deps))).sent, AEGIS_MOST_A_PERSON + 1);
+    const ids = notices.map((n) => Number(n.metadata?.aegisMessage)).sort((a, b) => a - b);
+    assert.deepEqual(ids, [...Array.from({ length: 19 }, (_, i) => i + 1), 31, 32], "HEADLINE: a flood for one person stops at twenty, and costs nobody else theirs");
+    // The twenty are the same twenty next time: the ones already told are counted in them.
+    const again = step({ alreadyTold: async (keys) => new Set(keys), feed: feedOf([...many, message(31, { hrId: "MR-77", urgent: true })]) });
+    assert.equal((await quietly(() => runAegisMessages(again.deps))).sent, 0);
+  });
+  await check("step: what cannot wait, for somebody with no login, is told to the administrators, each once, by name", async () => {
+    const told = new Set<string>();
+    const seat = step({
+      activeLogins: async (hrIds) => new Map(hrIds.filter((hrId) => ["MR-1", "Q-1", "Q-3"].includes(hrId)).map((hrId) => [hrId.toLowerCase(), hrId])),
+      alreadyTold: async (keys) => new Set(keys.filter((key) => told.has(key))),
+      feed: feedOf([message(1), message(2), message(3, { urgent: true })]),
+    });
+    const { send } = seat.deps;
+    seat.deps.send = async (notice) => (told.add(keyOf(notice)), send(notice));
+    assert.deepEqual(await quietly(() => runAegisMessages(seat.deps)), { failed: 0, noLogin: 2, sent: 1, status: "ok", waiting: 0 });
+    assert.deepEqual(seat.notices.map((n) => [n.eventType, n.recipientHrId]), [["message", "MR-1"], ["message_unreached", "Q-1"], ["message_unreached", "Q-3"]], "HEADLINE: harm to a patient that rang nobody's phone is not left in silence; what waits for the morning is");
+    assert.match(seat.notices[1].message, /^Stand-in MR-3 has something in AEGIS that cannot wait/);
+    assert.equal(seat.notices[1].actionUrl, "/aegis");
+    await quietly(() => runAegisMessages(seat.deps));
+    assert.equal(seat.notices.length, 3, "five minutes later nobody is told again");
+    const nameless = step({ activeLogins: async () => new Map([["q-1", "Q-1"]]), feed: feedOf([message(3, { urgent: true })]), names: async () => Promise.reject(new Error("away")) });
+    await quietly(() => runAegisMessages(nameless.deps));
+    assert.match(nameless.notices[0].message, /^Somebody Phoenix does not know has something/, "a name that cannot be read holds nothing back");
+  });
+  await check("step: lines that were left out are told to the administrators once a day", async () => {
+    const seat = step({ feed: { ...feedOf([message(1)]), refused: 2 } });
+    await quietly(() => runAegisMessages(seat.deps));
+    assert.deepEqual(seat.notices.map((n) => [n.eventType, n.recipientHrId]), [["message_unreached", "Q-1"], ["message_unreached", "Q-2"], ["message_unreached", "Q-3"], ["message", "MR-1"]]);
+    assert.equal(keyOf(seat.notices[0]), "aegis:unreached:refused:2026-12-22:Q-1", "HEADLINE: one a day, not one every five minutes");
   });
 
   // ── 6. The real engine ────────────────────────────────────────────────────────────────────────────
@@ -526,6 +578,45 @@ export async function runAegisInPhoenixTests(): Promise<void> {
       assert.equal((await runAegisMessages()).sent, 0);
     });
   });
+  await check("engine: a channel that was claimed and never filled in is not told, once nobody can still be sending it", async () => {
+    const urgent = world(frame({ messages: [line({ urgent: true })] }));
+    await inTheEngine(urgent, async (seen) => {
+      await runAegisMessages();
+      const push = () => deliveries(urgent).find((row) => row.channel === "push")!;
+      const cut = (minutesAgo: number, over: Row = {}) => Object.assign(push(), { last_error: null, metadata: {}, provider_message_id: null, status: "pending", updated_at: new Date(Date.now() - minutesAgo * MINUTE).toISOString(), ...over });
+      cut(1);
+      assert.equal((await runAegisMessages()).sent, 0, "a minute ago: it may still be on its way");
+      assert.equal(pushes(seen).length, 1);
+      cut(6);
+      assert.equal((await runAegisMessages()).sent, 1);
+      assert.deepEqual([pushes(seen).length, push().status], [2, "sent"], "HEADLINE: a restart between the claim and the phone does not lose harm to a patient");
+      // The drain of the phone closes such a claim first, and says so.
+      cut(6, { last_error: ORPHANED_DELIVERY_CLAIM_REASON, status: "skipped" });
+      assert.equal((await runAegisMessages()).sent, 1);
+      assert.deepEqual([pushes(seen).length, push().status, deliveries(urgent).length, events(urgent).length], [3, "sent", 2, 1], "the bell's half and the event are the same ones");
+      cut(600, { last_error: "Push disabled by preference.", status: "skipped" });
+      assert.equal((await runAegisMessages()).sent, 0, "somebody who turned the phone off was told in the bell");
+    });
+  });
+  await check("engine: somebody whose login has an older spelling of the HR id is told", async () => {
+    const standIn = world(frame({ messages: [line({ hrId: "AA" })] }));
+    standIn.tables.app_auth_users.push({ ...standIn.tables.app_auth_users[0], hr_id: "AAA", login_id: "old.spelling" });
+    standIn.tables.employees.push({ ...standIn.tables.employees[0], hr_id: "AAA" });
+    await inTheEngine(standIn, async () => {
+      assert.deepEqual(await runAegisMessages(), { failed: 0, noLogin: 0, sent: 1, status: "ok", waiting: 0 });
+      assert.deepEqual(deliveries(standIn).map((row) => row.recipient_hr_id), ["AAA", "AAA"]);
+    });
+  });
+  await check("engine: an urgent message for whoever has left rings an administrator of AEGIS, by the person's name", async () => {
+    const standIn = world(frame({ messages: [line({ hrId: "MR-79", urgent: true })] }));
+    await inTheEngine(standIn, async (seen) => {
+      await runAegisMessages();
+      await runAegisMessages();
+      assert.deepEqual(events(standIn).map((row) => [row.event_type, row.employee_hr_id]), [["message_unreached", "Q-1"], ["message_unreached", "Q-2"]]);
+      assert.match(JSON.stringify(events(standIn)[0]), /"Stand-in MR-79 has something in AEGIS that cannot wait/);
+      assert.equal(pushes(seen).length, 2, "each phone once");
+    });
+  });
   await check("engine: quiet hours hold an ordinary message on the phone, and never one that cannot wait", async () => {
     const quiet = quietHoursAroundNow();
     const standIn = world(frame({ messages: [line(), line({ id: 42, path: "/m/42", urgent: true })] }));
@@ -540,6 +631,10 @@ export async function runAegisInPhoenixTests(): Promise<void> {
       );
       assert.equal(pushes(seen).length, 1);
       assert.equal((await runAegisMessages()).sent, 0, "one that waits for the morning is told already: the push drain sends it");
+      const held = deliveries(standIn).find((row) => row.status === "pending")!;
+      held.updated_at = new Date(Date.now() - 300 * MINUTE).toISOString();
+      assert.equal((await runAegisMessages()).sent, 0, "HEADLINE: a whole night held is not a send that was cut");
+      assert.equal(deliveries(standIn).filter((row) => row.status === "pending").length, 1);
     });
   });
   await check("engine: a row that is missing or cannot be written costs nobody a message", async () => {
@@ -617,6 +712,34 @@ export async function runAegisInPhoenixTests(): Promise<void> {
     await quietly(() => runAegisMessages(seat.deps));
     assert.deepEqual(order, ["save", "send", "save"], "the notice's key carries that moment, so a run that dies here tells nobody twice");
   });
+  await check("down: an AEGIS that answers and looks at nothing is told the same way, in its own words", async () => {
+    const seat = step();
+    const answering = (lookedAt: string | null) => async () => ({ ...feedOf([message(1)]), at: new Date(seat.state.now).toISOString(), lookedAt });
+    seat.deps.read = answering(new Date(NOW - AEGIS_LOOKS_WITHIN_MS).toISOString());
+    assert.equal((await runAegisMessages(seat.deps)).status, "ok");
+    assert.equal(seat.state.link?.downSince, null, "fifteen minutes is not yet too long");
+    seat.state.now = NOW + MINUTE;
+    const since = new Date(NOW - AEGIS_LOOKS_WITHIN_MS).toISOString();
+    seat.deps.read = answering(since);
+    await quietly(() => runAegisMessages(seat.deps));
+    assert.equal(seat.state.link?.downSince, since, "HEADLINE: since it last looked, not since Phoenix noticed");
+    const notice = seat.notices.find((n) => n.eventType === "link_down")!;
+    assert.deepEqual([notice.recipientHrId, notice.title], ["Q-1", "AEGIS tells nobody what waits"]);
+    assert.match(notice.message, /answers, but does not look at what waits for people\. Nobody is told anything, harm to a patient included/);
+    assert.equal(seat.notices.filter((n) => n.eventType === "message").length, 2, "what it did prepare still goes");
+    assert.deepEqual(seat.state.link?.people, [], "whom it is open to is still kept");
+    seat.deps.read = answering(new Date(seat.state.now).toISOString());
+    await runAegisMessages(seat.deps);
+    assert.deepEqual([seat.notices.filter((n) => n.eventType === "link_back").map((n) => n.recipientHrId), seat.state.link?.downSince], [["Q-1"], null]);
+    // One that has never looked: a minute after a new version that is ordinary, and fifteen are not.
+    const never = step();
+    never.deps.read = async () => ({ ...feedOf([]), at: new Date(never.state.now).toISOString(), lookedAt: null });
+    await quietly(() => runAegisMessages(never.deps));
+    assert.equal(never.notices.length, 0);
+    never.state.now = NOW + 15 * MINUTE;
+    await quietly(() => runAegisMessages(never.deps));
+    assert.deepEqual(never.notices.map((n) => n.recipientHrId), ["Q-1"]);
+  });
   await check("down: with nothing known, nothing is said and nothing is written", async () => {
     const seat = step({ read: silent, startLink: null });
     await quietly(() => runAegisMessages(seat.deps));
@@ -644,13 +767,13 @@ export async function runAegisInPhoenixTests(): Promise<void> {
   });
 
   // ── 8. Where it is plugged in ─────────────────────────────────────────────────────────────────────
-  await check("policy: two channels, named to one person, and only the urgent one rings in quiet hours", () => {
+  await check("policy: two channels, named to one person, and only the urgent one, or the news that it reached nobody, rings in quiet hours", () => {
     const types = NOTIFICATION_TYPES.filter((entry) => entry.module === "aegis").map((entry) => entry.eventType);
-    assert.deepEqual([...types].sort(), ["link_back", "link_down", "message", "message_urgent"]);
+    assert.deepEqual([...types].sort(), ["link_back", "link_down", "message", "message_unreached", "message_urgent"]);
     for (const eventType of types) {
       const policy = resolveNotificationPolicy({ eventType, module: "aegis" });
       assert.deepEqual(policy.channels, ["in_app", "push"], `${eventType} goes by the bell and the phone`);
-      assert.equal(Boolean(policy.bypassQuietHours), eventType === "message_urgent", `${eventType} in quiet hours`);
+      assert.equal(Boolean(policy.bypassQuietHours), ["message_unreached", "message_urgent"].includes(eventType), `${eventType} in quiet hours`);
     }
   });
   await check("drain: the last of its sends, and a fault of its own stays its own", () => {

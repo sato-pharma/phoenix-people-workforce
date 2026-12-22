@@ -17,7 +17,8 @@ const MAX_MESSAGES = 1_000;
 export type AegisMessage = { at: string; hrId: string; id: number; text: string; title: string; urgent: boolean };
 /** `signsIn`: has a way to sign in to AEGIS. `mayChoose`: may choose the password from here. */
 export type AegisPerson = { hrId: string; mayChoose: boolean; signsIn: boolean };
-export type AegisFeed = { admins: string[]; at: string; messages: AegisMessage[]; people: AegisPerson[]; refused: number };
+/** `lookedAt`: when AEGIS last looked at what waits for people; null when it never has. `refused`: how many lines were left out. */
+export type AegisFeed = { admins: string[]; at: string; lookedAt: string | null; messages: AegisMessage[]; people: AegisPerson[]; refused: number };
 
 export class AegisFeedError extends Error {
   /** One plain word group for the notice to the administrators; never the answer itself. */
@@ -38,6 +39,9 @@ const hrIdOf = (value: unknown): string | null =>
 /**
  * One line of plain words, or null: no control character, no markup, no address of any kind. The marks that keep a date
  * the right way round inside an Arabic sentence (U+2066 to U+2069) are words too; the ones that turn text around are not.
+ *
+ * A phone makes a link of any two words with a dot between them (aegis-login.shop, bit.ly, an Arabic domain), so any such
+ * pair is refused, whatever comes after the dot. "e.g." and "version 2.0" are not pairs of words.
  */
 function wordsOf(value: unknown, longest: number): string | null {
   if (typeof value !== "string") return null;
@@ -45,7 +49,7 @@ function wordsOf(value: unknown, longest: number): string | null {
   if (!text || text.length > longest) return null;
   // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f-\u009f\u202a-\u202e<>@]/.test(text)) return null;
-  return /:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|io|app|info|me|link|xyz)\b/i.test(text) ? null : text;
+  return /:\/\/|[\p{L}\p{M}\d-]\.[\p{L}\p{M}]{2,}|\d+\.\d+\.\d+\.\d+/iu.test(text) ? null : text;
 }
 
 const instantOf = (value: unknown): string | null =>
@@ -68,7 +72,8 @@ function messageOf(value: unknown): AegisMessage | null {
 export function parseAegisFeed(body: unknown): AegisFeed {
   const root = record(body);
   const at = instantOf(root?.at);
-  if (!root || !at || !Array.isArray(root.people) || !Array.isArray(root.messages) || !Array.isArray(root.admins)) {
+  const lookedAt = root?.lookedAt === null ? null : (instantOf(root?.lookedAt) ?? undefined);
+  if (!root || !at || lookedAt === undefined || !Array.isArray(root.people) || !Array.isArray(root.messages) || !Array.isArray(root.admins)) {
     throw new AegisFeedError("has answered something Phoenix cannot read", "the frame of the answer is not the one agreed");
   }
   if (root.people.length > MAX_PEOPLE || root.messages.length > MAX_MESSAGES || root.admins.length > 50) {
@@ -90,7 +95,7 @@ export function parseAegisFeed(body: unknown): AegisFeed {
   });
   const admins = root.admins.flatMap((value) => hrIdOf(value) ?? []);
   const refused = root.people.length - people.length + (root.messages.length - messages.length) + (root.admins.length - admins.length);
-  return { admins, at, messages, people, refused };
+  return { admins, at, lookedAt, messages, people, refused };
 }
 
 async function readBounded(response: Response): Promise<string> {

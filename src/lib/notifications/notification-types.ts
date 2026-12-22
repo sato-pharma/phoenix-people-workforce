@@ -76,6 +76,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   // ── AEGIS, the separate quality system ──────────────────────────────────────────────────────
   { module: "aegis", eventType: "message", label: "What waits for you in AEGIS this morning", sentFrom: [AEGIS_MESSAGES] },
   { module: "aegis", eventType: "message_urgent", label: "Something in AEGIS that cannot wait for the morning", sentFrom: [AEGIS_MESSAGES] },
+  { module: "aegis", eventType: "message_unreached", label: "AEGIS had something that cannot wait for somebody Phoenix could not reach", sentFrom: [AEGIS_MESSAGES] },
   { module: "aegis", eventType: "link_down", label: "AEGIS has stopped answering Phoenix", sentFrom: [AEGIS_MESSAGES] },
   { module: "aegis", eventType: "link_back", label: "AEGIS answers Phoenix again", sentFrom: [AEGIS_MESSAGES] },
 
