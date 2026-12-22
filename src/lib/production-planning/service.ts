@@ -298,8 +298,9 @@ export type LoadedProduct = {
   readonly factoryLocationId: string | null;
   /**
    * The free-sample count the planner's Samples field opens on for THIS product
-   * (`prodplan_products.default_sample_units`). Ivyronc and Guamusin keep the 10,000 the screen
-   * always opened on; Royanoxicam is a tablet with no free samples, so it is 0. Before this column the
+   * (`prodplan_products.default_sample_units`). Guamusin keeps the 10,000 the screen always opened
+   * on; Ivyronc is 0 since 2026-12-22 ("شيل العينات دي نحطها وقت ما نعوزها") and Royanoxicam, a
+   * tablet with no free samples, always was. Before this column the
    * screen sent Ivyronc's 10,000 for every product, and 3 Royanoxicam runs read "590,000 tablets and
    * 10,000 samples" (owner, 2026-10-24). Optional only so a test can build a product without it —
    * an absent figure means no samples.
