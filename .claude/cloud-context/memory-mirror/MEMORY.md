@@ -33,7 +33,13 @@
 
 ## Inbox — new notes land here
 
-- [Pedia business card: four samples A-D, his pick pending](pedia-business-card.md) - 22 Dec; seven single looks rejected (invented shapes, patterns, pack rows); builder in `F:\Phoenix Workforce\Pedia Business Card\Source`.
+- [A shop Google lacks is found in its neighbour's address](a-shop-missing-from-google-is-found-in-its-neighbours-address.md) - 22 Dec; صيدلية عادل placed via the eye centre "اعلي صيدلية د/ عادل"; a rep's contradicting description is never placed.
+- [Hanan Safwat's returned sheet: 21 links, 7 codes pinned, 76 of 104 at 2+](hanan-safwat-returned-sheet-links-2026-12-22.md) - 22 Dec; الواسطى shops filed in مدينة بنى سويف fail the 5 km check; الشروق and شكرى placed on his "Place both".
+- [Ahmed Farag's three shops: لمياء and الشناوي pinned, البديوي waits for a landmark](ahmed-farag-three-shops-pinned-2026-12-22.md) - 22 Dec; PS 1573905 is on no map; the 7 short doctors now hold 2 each (second = nearest offered); ايمن امين مشعل PS 1509267 pinned at a neighbour, linked to 4.
+- [Pedia business card: his ChatGPT card (3/10) polished into a lit 3D pack scene, awaiting his approval](pedia-business-card.md) - 22 Dec; every flat layout before it was rejected; print files for all 37 and the builder in `F:\Phoenix Workforce\Pedia Business Card`.
+- [Yara Youssef’s returned sheet: 78 links, 4 shops placed, 61 of 68 at 2+](yara-returned-sheet-links-2026-12-22.md) - 22 Dec; "موقف مصر" = the Cairo taxi stand, a landmark pin; رخا pinned by street; التعاون linked after PR 1412.
+- [Aya Mohamed's returned sheet: 17 links, 3 shops pinned, one swap](aya-mohamed-returned-sheet-links-2026-12-22.md) - 22 Dec; all 80 at 2+; محمد الشيخ احمد got الصفوة in place of جمعية الشيخ بدوى; potential sheet sent, not back yet.
+- [Snagik Ayman's shops pinned and coded by hand](hand-pins-for-snagik-ayman-cns-qena-2026-12-22.md) - 22 Dec; 19 coded shops pinned (31 codes), then 22 of the 32 no-code ones linked (59 links, 55 pins); Ramco 2302 = Farshut, 2303 = Nag Hammadi; two احمد ووليد and two منصور shops; 15:17 the three Snagik named linked — الإسراء = IS 407183 (ش الميناء, not Dr Israa), عزت = PS 1550619, نشأت = the ش العقاد branch; 15:32 the 7 replacements added (16 codes linked, old 7 still listed); 15:39 all 7 pinned (3 shop-level, 4 approximate), offered to 89 of 102 doctors; 15:46 IS 371785 → عزت, IS 403573 → المرهف (= عادل عبد الواحد, NOT صيدلية عادل); 16:08 the 19 short doctors linked to their nearest (23 links, ≤385 m, منار دسوقى pinned at الأحوال المدنية for Dr فتوح) — 102/102 at 2+.
 
 
 
