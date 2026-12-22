@@ -2938,6 +2938,7 @@ import { runSatoslimEasyOrdersWritesTests } from "./satoslim-easy-orders-writes.
 import { runSatoslimMetaHealthTests } from "./satoslim-meta-health.test.ts";
 import { runSatoslimOrdersTests } from "./satoslim-orders.test.ts";
 import { runSatoslimDailyEmailTests } from "./satoslim-daily-email.test.ts";
+import { runSatoslimReturnsReminderTests } from "./satoslim-returns-reminder.test.ts";
 import { runSatoslimSmartBotTests } from "./satoslim-smart-bot.test.ts";
 import { runSatoslimWhatsAppChatsTests } from "./satoslim-whatsapp-chats.test.ts";
 import { runSatoslimUndeliveredTests } from "./satoslim-undelivered.test.ts";
@@ -11549,6 +11550,11 @@ await runTest(
 await runTest(
   "the Satoslim daily email wears Satoslim's own identity: four headline figures and zebra tables that come through the real sanitizer with every stripe, rule and colour, the box in the masthead, flat colour and square edges, and no buyer's details",
   runSatoslimDailyEmailTests,
+);
+
+await runTest(
+  "every day at 11:00 Cairo one email reminds Ahmed Amin, copied to the Finance and Admin Manager and nobody else, to upload the Satoslim returns to Phoenix",
+  runSatoslimReturnsReminderTests,
 );
 
 await runTest(

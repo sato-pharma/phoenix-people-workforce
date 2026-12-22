@@ -165,7 +165,25 @@ export function renderSatoslimReportBlocks(input: { figures: DailyReportFigure[]
   );
 }
 
+/** The words around the date in the forest band, and what the foot calls the email. */
+export type SatoslimEmailBand = { eyebrow: string; note: string; noun: string };
+
+const SATOSLIM_REPORT_BAND: SatoslimEmailBand = {
+  eyebrow: "THE ORDERS OF",
+  note: "Through the agency's Easy Orders store, with the returns from its daily sheet.",
+  noun: "report",
+};
+
+/** The 11:00 returns reminder (owner, 22 Dec 2026) reports no orders, so its band says what it asks for. */
+export const SATOSLIM_RETURNS_REMINDER_BAND: SatoslimEmailBand = {
+  eyebrow: "RETURNS TO UPLOAD",
+  note: "Phoenix gets the returns only from the sheet you upload.",
+  noun: "reminder",
+};
+
 export type SatoslimDailyEmailInput = {
+  /** The date band's words; the report's own when not given. */
+  band?: SatoslimEmailBand;
   /** "Wednesday, 9 December 2026" — the headline of the date band. */
   periodLabel: string;
   /** The line under the wordmark; "Daily online orders report" when not given (the weekly and monthly emails name theirs). */
@@ -184,6 +202,7 @@ export type SatoslimDailyEmailInput = {
 export function renderSatoslimDailyEmailHtml(input: SatoslimDailyEmailInput): string {
   const signature = input.signatureName?.trim() || systemIdentity.hrSignatureName;
   const autoNote = `This message was automatically generated from ${systemIdentity.brandName} HR System.`;
+  const band = input.band ?? SATOSLIM_REPORT_BAND;
   const pad = "padding-left:40px;padding-right:40px";
   const text = `${ink(C.ink)};font-family:${SANS};font-size:15px;line-height:1.7`;
 
@@ -261,9 +280,9 @@ export function renderSatoslimDailyEmailHtml(input: SatoslimDailyEmailInput): st
             ${seam(4)}
             <tr>
               <td class="ss-pad" bgcolor="${C.forest}" style="padding-top:26px;padding-bottom:28px;${pad};background-color:${C.forest}">
-                <p style="margin:0;${ink(C.lime)};font-family:${SANS};font-size:10px;font-weight:700;letter-spacing:2.6px;line-height:1.4">THE ORDERS OF</p>
+                <p style="margin:0;${ink(C.lime)};font-family:${SANS};font-size:10px;font-weight:700;letter-spacing:2.6px;line-height:1.4">${escapeHtml(band.eyebrow)}</p>
                 <h1 class="ss-date" style="margin:10px 0 0;${ink("#ffffff")};font-family:${SERIF};font-size:32px;font-weight:400;letter-spacing:0;line-height:1.15">${escapeHtml(input.periodLabel)}</h1>
-                <p style="margin:10px 0 0;${ink(C.onForest)};font-family:${SANS};font-size:12px;line-height:1.6">Through the agency's Easy Orders store, with the returns from its daily sheet.</p>
+                <p style="margin:10px 0 0;${ink(C.onForest)};font-family:${SANS};font-size:12px;line-height:1.6">${escapeHtml(band.note)}</p>
               </td>
             </tr>
             <tr>
@@ -291,7 +310,7 @@ export function renderSatoslimDailyEmailHtml(input: SatoslimDailyEmailInput): st
             <tr>
               <td class="ss-pad" bgcolor="${C.forestDeep}" style="padding-top:22px;padding-bottom:24px;${pad};background-color:${C.forestDeep}">
                 <p style="margin:0;${ink("#ffffff")};font-family:${SANS};font-size:10px;font-weight:700;letter-spacing:2.4px;line-height:1.6">SATOSLIM &nbsp;&middot;&nbsp; SATO PHARMA &nbsp;&middot;&nbsp; ${escapeHtml(systemIdentity.appName.toUpperCase())}</p>
-                <p style="margin:6px 0 0;${ink(C.onForest)};font-family:${SANS};font-size:12px;line-height:1.6">Confidential: for the people this report is addressed to. ${escapeHtml(autoNote)}</p>
+                <p style="margin:6px 0 0;${ink(C.onForest)};font-family:${SANS};font-size:12px;line-height:1.6">Confidential: for the people this ${escapeHtml(band.noun)} is addressed to. ${escapeHtml(autoNote)}</p>
               </td>
             </tr>
           </table>
