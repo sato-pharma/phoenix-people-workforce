@@ -10,3 +10,11 @@ The hiring adverts run, or will run, on the **Sato Pharma** Facebook Page. He pi
 **Why:** Phoenix connects its hiring lead forms to one Page only, and none was recorded anywhere.
 
 **How to apply:** `FACEBOOK_LEADS_PAGE_ID` is that Page's number. It was not known on 23 Dec: read it once his token is stored, never ask him for it before that. The token and the app secret are his to make in Meta; the steps are in `docs/owner-operations-recipes.md`, "Facebook hiring forms". Until then the feature is off and the panel says "Not connected".
+
+**The Meta side, read on 23 Dec 2026 (after PR 1429 merged at 01:36 Cairo):**
+
+- The Page "SATO PHARMA" (about 5.4 thousand followers) had NO company account behind it when read on 8 Dec 2026 ([[satoslim-meta-ad-accounts-and-fix-plan]]). A system user can use only a Page and an app of its own business, so the Page must first be ADDED to a business: Settings, Accounts, Pages, Add, "Add an existing Facebook Page". It needs full control of the Page, and the ownership moves to that business. Read again before acting: this may have changed.
+- Best home for it: "Sato Pharma HR Recruitment" (`4584343518461302`), which Meta VERIFIED on 13 Dec 2026 ([[sos-whatsapp-meta-app-on-the-recruiter-number]]). Not "Satoslim", not "Phoenix HR Workforce".
+- The app: a NEW one in that business with the use case "Capture & manage ad leads with Marketing API" (the only one that offers `leads_retrieval`); `pages_manage_metadata` is an optional extra added under Use cases, Customize. Never reuse "The Source of Sales" app. The app must be Published to receive real people's leads; its privacy address is `https://phoenix-hr.satopharma.com/privacy` (answers 200).
+- UNSETTLED: whether Meta wants an App Review for `leads_retrieval` when a business reads its OWN Page. Meta's own pages do not say and outside guides disagree. The first real lead settles it; never promise either way.
+- A session may prepare all of this in his Chrome only on his word, and stops before "Generate token".
