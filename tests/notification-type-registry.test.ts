@@ -31,6 +31,8 @@ import { scanNotificationSendSites, scanUnkeyedSendFiles, type NotificationSendS
  */
 const ACKNOWLEDGED: ReadonlyArray<{ file: string; text: string } & ({ forwards: true } | { values: readonly string[] })> = [
   { file: "src/lib/automated-payroll/notify.ts", text: "input.eventType", forwards: true },
+  // Clinical Trials: one loop sends both kinds of notice trialNoticesFor writes.
+  { file: "src/lib/clinical-trials/notify.ts", text: "notice.eventType", values: ["trial_news", "confirm_names"] },
   // Rep Development: one sender for the save events (repDevelopmentEventTypes), the weekly list and the
   // morning reminder of the owed Field Coaching Reports.
   {

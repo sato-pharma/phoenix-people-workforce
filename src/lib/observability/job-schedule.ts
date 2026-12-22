@@ -276,6 +276,10 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // Google key set, tells nobody and still reports, so a stopped job and a quiet week never read alike.
   // Must match scripts/cronjob-sync.mjs exactly, in the SAME sitting. NO watchingSince: a new declaration.
   { slug: "phoenix-search-console-index-watch", kind: "cron", schedule: "41 9 * * 0", graceSeconds: 2 * HOUR },
+  // 08:53 Cairo on Sunday (owner, 22 Dec 2026): the week's read of ClinicalTrials.gov for the Clinical Trials
+  // screen. A red means a product could not be read, so its trials are a week old. Matches
+  // scripts/cronjob-sync.mjs exactly.
+  { slug: "phoenix-clinical-trials-refresh", kind: "cron", schedule: "53 8 * * 0", graceSeconds: 2 * HOUR },
   { slug: "phoenix-retention-risk-sweep", kind: "cron", schedule: "40 7 * * *", graceSeconds: 1 * HOUR },
   // Day 25 only. The pre-payroll half of the same feature: Part 1 pays at the start of the month,
   // so the 25th leaves several working days to check on someone before any money moves. The other
