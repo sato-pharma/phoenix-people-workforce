@@ -5,8 +5,8 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 
 | file | bytes | sha256 |
 | --- | --- | --- |
-| `CLAUDE.md` | 12134 | `ff9d654179f1d934` |
-| `docs/standing-rules-account.md` | 28763 | `6d8d0f071ade3657` |
+| `CLAUDE.md` | 12458 | `37c1c6806c49413c` |
+| `docs/standing-rules-account.md` | 29324 | `65dabdd4c3b73a26` |
 | `hooks/cloud-first-router.mjs` | 7416 | `7b674e6f4f2a7109` |
 | `hooks/compact-summary-log.mjs` | 10717 | `d3ce4f14a589b646` |
 | `hooks/dev-server-reaper.mjs` | 44955 | `8c3d38d30cd80ad6` |
