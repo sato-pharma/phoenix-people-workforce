@@ -103,4 +103,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 
 <!-- module-memory:rules:end -->
 
-**Memory notes (4):** `.claude/module-notes/production-planning.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (5):** `.claude/module-notes/production-planning.md` — open it before acting on anything this module's notes may cover.
