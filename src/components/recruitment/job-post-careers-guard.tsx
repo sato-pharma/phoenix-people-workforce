@@ -72,7 +72,7 @@ export async function JobPostCareersGuard({ access, canClose, titles }: { access
       {report.notes.length || cards.length ? (
         <details>
           <summary className="cursor-pointer text-xs font-bold text-slate-600">
-            {cards.length} open {cards.length === 1 ? "card" : "cards"} and {report.notes.length} {report.notes.length === 1 ? "note" : "notes"}
+            {cards.length} open {cards.length === 1 ? "card with its LinkedIn link" : "cards with their LinkedIn links"}, and {report.notes.length} {report.notes.length === 1 ? "note" : "notes"}
           </summary>
           <div className="space-y-3 pt-3">
             {report.notes.length ? (

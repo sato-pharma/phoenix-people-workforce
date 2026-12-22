@@ -1,6 +1,5 @@
 "use client";
 
-import { Check, ClipboardCopy } from "lucide-react";
 import { useState } from "react";
 
 import { phxButtonGhostClassName } from "@/components/ui/form-tokens";
@@ -26,8 +25,7 @@ export function JobPostLinkedInLinkButton({ url }: { url: string }) {
     <span className="flex min-w-0 flex-wrap items-center justify-end gap-2">
       {state === "shown" ? <span className="min-w-0 select-all break-all text-xs text-slate-700">{url}</span> : null}
       <button className={phxButtonGhostClassName} onClick={copy} title={url} type="button">
-        {state === "copied" ? <Check aria-hidden className="h-4 w-4" /> : <ClipboardCopy aria-hidden className="h-4 w-4" />}
-        <span aria-live="polite">{state === "copied" ? "LinkedIn link copied" : "Copy LinkedIn apply link"}</span>
+        <span aria-live="polite">{state === "copied" ? "Link copied" : "Copy LinkedIn link"}</span>
       </button>
     </span>
   );
