@@ -17,6 +17,7 @@ is listed in AGENTS.md §4, "THE GOLDEN RULES".
 
 ## How to answer
 
+- 🥇 **كلمة ورد غطاها — THE ANSWER AND NOTHING ELSE** (22 Dec 2026: *"never reply with all this irrelevant talk"*): after the Next step line, only what he asked — the result in a line or a short list; no background, no how, no what-I-checked, no side notes, no repeats. Anything else only if it needs him.
 - **Open every reply with one `**Next step:**` line** — one action, never a menu, never repeated at the bottom.
   🥇 **THE BOX ALWAYS HELPS HIM** (2026-12-16; replaces the empty box of 15 Dec): end in the exact words he would type,
   with a real target read LIVE this turn (never a bare “yes” or a placeholder), for the FIRST that is true: a merge,

@@ -33,6 +33,8 @@ import { stripSqlComments } from "./support/comment-strip.ts";
 const MIGRATION = "supabase/migrations/20261103223424_production_planning_royafloxacin.sql";
 const EGPI_MIGRATION = "supabase/migrations/20261111133401_production_planning_royafloxacin_egpi.sql";
 const EGPI_BATCH_MIGRATION = "supabase/migrations/20261111143317_production_planning_royafloxacin_egpi_batch.sql";
+const EGPI_750_MIGRATION =
+  "supabase/migrations/20261222161633_production_planning_ivyronc_samples_and_royafloxacin_750.sql";
 
 const MEDIZEN = "loc-medizen";
 const EGYPHAR = "loc-egyphar";
@@ -474,4 +476,76 @@ export async function runProductionPlanningRoyafloxacinTests() {
   assert.equal(rowOf(egpiPlan, "LEVOFLOXACIN_HEMIHYDRATE").needed, "84.46", "82 kg of levofloxacin a batch plus 3%");
   assert.equal(rowOf(egpiPlan, "BOX_ROYAFLOXACIN_10").needed, "16480", "16,000 boxes plus 3%");
   assert.equal(egpiPlan.runVolumeLitres, "80", "the batch reads 80 kg");
+
+  // ══ 2026-12-22 — Royafloxacin 750 at EGPI, and Ivyronc opens on no samples ════════════════════
+  // Owner: "1135.11 mg is Royafloxacin 750 tablet wt, total batch size is 100 kg", 5 tablets a box.
+  const sql750 = sqlOf(EGPI_750_MIGRATION);
+  assert.match(
+    block(sql750, "update public.prodplan_products", "where code = 'IVYRONC';"),
+    /set default_sample_units = 0,/,
+    "Ivyronc opens on no samples, so one batch reads 12,500 bottles",
+  );
+  const note500 = block(sql750, "set notes = 'Film-coated tablet, levofloxacin 500 mg", "where code = 'ROYAFLOXACIN_EGPI';");
+  assert.doesNotMatch(note500, /run_volume_ml|dose_ml|_display =/, "🔴 the EGPI 500 keeps its 160,000 tablets: only its note moves");
+
+  const product750 = block(sql750, "'ROYAFLOXACIN_750_EGPI',", "on conflict (code) do nothing;");
+  assert.match(product750, /66071250, 750, 750, 750, true, 5,\s*null, 0, false, 100, 1135\.11,/, "88,095 × 750 mg, 5 a box, shown as 100 kg and 1,135.11 mg");
+  assert.match(sql750, /where l\.code = 'EGPI'\s+and p\.code = 'ROYAFLOXACIN_750_EGPI'/, "made at EGPI");
+
+  const GEOMETRY_750: RunGeometry = {
+    doseMl: BigInt(750),
+    goodUnitMl: BigInt(750),
+    runVolumeMl: BigInt(66_071_250),
+    sampleUnitMl: BigInt(750),
+    stripsPerBox: null,
+    unitsPerBox: BigInt(5),
+    wholeRunsOnly: true,
+  };
+  const batch750 = yieldForRuns(GEOMETRY_750, BigInt(1), BigInt(0));
+  assert.equal(batch750.goodUnits, BigInt(88_095), "88,095 tablets a batch");
+  assert.equal(batch750.totalBoxes, BigInt(17_619), "= 17,619 whole boxes of 5");
+  assert.equal(batch750.leftoverMl, BigInt(0), "nothing left over");
+  const whole750 = Math.floor(100_000_000 / 1135.11);
+  assert.equal(whole750 - (whole750 % 5), 88_095, "🔴 100 kg over the COATED tablet, in whole boxes — never the 1,100 mg core");
+
+  const lines750 = compositionRows(sql750);
+  assert.deepEqual(
+    lines750.map((row) => [row.code, row.basis, row.qty, row.supplier]),
+    [
+      ["LEVOFLOXACIN_HEMIHYDRATE", "per_dose", "0.768750", "sato"],
+      ["BOX_ROYAFLOXACIN_750_5", "per_box", "1.000000", "sato"],
+      ["LEAFLET_ROYAFLOXACIN_750", "per_box", "1.000000", "sato"],
+    ],
+    "Sato's three lines with an amount",
+  );
+  assert.equal((512_500 * 750) / 500, 768_750, "the active keeps the 500 mg paper's salt factor");
+  assert.deepEqual(
+    linkedMaterials(sql750).filter((row) => row.supplier !== null).map((row) => [row.code, row.supplier]),
+    [["BLISTER_ALU_ROYAFLOXACIN_750", "sato"]],
+    "the foil is Sato's with no amount",
+  );
+  assert.deepEqual(
+    insertedMaterialCodes(sql750).sort(),
+    ["BLISTER_ALU_ROYAFLOXACIN_750", "BOX_ROYAFLOXACIN_750_5", "LEAFLET_ROYAFLOXACIN_750"],
+    "its own foil, box and leaflet; the levofloxacin is the shared row",
+  );
+  const linked750 = linkedMaterials(sql750).map(({ code, sortOrder }) => material(code, sortOrder));
+  const plan750 = computePlan(
+    {
+      ...planningData(sql, []),
+      compositionsByProductId: new Map([
+        [PRODUCT.id, lines750.map((row) => ({ ...egpiLineOf(row.code, row.basis, row.qty), effectiveFrom: "2026-12-22" }))],
+      ]),
+      linkSupplierByProductId: new Map([[PRODUCT.id, new Map([["mat-BLISTER_ALU_ROYAFLOXACIN_750", "sato" as const]])]]),
+      materialIdsByProductId: new Map([[PRODUCT.id, new Set(linked750.map((item) => item.id))]]),
+      materials: linked750,
+      products: [{ ...PRODUCT, geometry: GEOMETRY_750, batchWeightDisplay: "100", unitWeightDisplay: "1135.11" }],
+    },
+    { mode: "runs", productId: PRODUCT.id, requestedQty: "1", sampleUnits: "0" },
+  );
+  assert.equal(plan750.totalBoxes, "17619", "17,619 boxes through the engine");
+  assert.equal(plan750.runVolumeLitres, "100", "the batch reads 100 kg");
+  assert.equal(rowOf(plan750, "LEVOFLOXACIN_HEMIHYDRATE").rawNeeded, "67.723031", "768.75 mg × 88,095 tablets, in kg");
+  assert.equal(rowOf(plan750, "BOX_ROYAFLOXACIN_750_5").basisCount, "17619", "one box a box");
+  assert.equal(rowOf(plan750, "BLISTER_ALU_ROYAFLOXACIN_750").excludedReason, "no_composition", "the foil has no amount, never a zero");
 }
