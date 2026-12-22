@@ -2,20 +2,25 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, Loader2, RotateCcw } from "lucide-react";
+import { AlertCircle, CheckCircle2, Eye, Loader2, RotateCcw } from "lucide-react";
 
 import { AdminCallout } from "@/components/admin/admin-design-system";
 import { SatoslimPanel } from "@/components/admin/satoslim/satoslim-panel";
 import { CheckTile, FormField } from "@/components/ui/form-kit";
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxFieldClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
+import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
+import { readComment } from "@/lib/satoslim-orders/comments/reader";
 import {
+  COMMENT_PLATFORM_LABELS,
   COMMENT_REPLY_MAX_BYTES,
-  commentConnectionWords,
   commentReplyBytes,
   commentReplyText,
   commentReplyViolations,
-  readComment,
+  commentStanding,
+  commentTeamWords,
   SATOSLIM_DEFAULT_COMMENT_REPLY,
+  type CommentPreview,
+  type CommentPreviewRow,
   type CommentSettings,
 } from "@/lib/satoslim-orders/comments/rules";
 
@@ -27,18 +32,43 @@ function tryWords(text: string): string {
   const verdict = readComment(text);
   if (verdict.action === "reply") return "Gets the private reply.";
   if (verdict.action === "none") return "Left alone: it does not ask for the price or how to order.";
-  return verdict.why === "health" ? "Goes to the team's list, never answered automatically: it is about health." : "Goes to the team's list, never answered automatically: a complaint or an order already placed.";
+  return `Goes to the team's list, never answered automatically: ${commentTeamWords(verdict.why)}.`;
 }
 
-/** The switch, the two channels, the wording, and a box to try a comment on. */
-export function SatoslimCommentRepliesPanel({ connected, initialSettings }: { connected: boolean; initialSettings: CommentSettings }) {
+const PREVIEW_WORDS: Record<CommentPreviewRow["outcome"], string> = {
+  done: "Already on the list below",
+  early: "Under two minutes old, so it waits",
+  none: "Left alone",
+  reply: "Would get the private message",
+  skipped: "Not answered.",
+  team: "For the team, never answered",
+};
+
+function previewWords(row: CommentPreviewRow): string {
+  if (row.outcome === "team") return `${PREVIEW_WORDS.team}: ${commentTeamWords(row.reason)}`;
+  return row.outcome === "skipped" ? `${PREVIEW_WORDS.skipped} ${row.reason ?? ""}`.trim() : PREVIEW_WORDS[row.outcome];
+}
+
+/** The switch, the two channels, the wording, a look at the real comments, and a box to try one on. */
+export function SatoslimCommentRepliesPanel({ connected, initialSettings, readAt }: { connected: boolean; initialSettings: CommentSettings; /** When the server read the settings, so the words are the same here and there. */ readAt: string }) {
   const router = useRouter();
   const [settings, setSettings] = React.useState(initialSettings);
   const [draft, setDraft] = React.useState(initialSettings.replyBody);
+  // Phoenix can switch itself off between two looks at this page: a refresh brings what is saved now, never the old switch.
+  const [seen, setSeen] = React.useState(initialSettings);
+  if (seen !== initialSettings) {
+    setSeen(initialSettings);
+    setSettings(initialSettings);
+    if (draft.trim() === settings.replyBody.trim()) setDraft(initialSettings.replyBody);
+  }
+  const standing = commentStanding(settings, connected, new Date(readAt));
   const [sample, setSample] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
+
+  const [preview, setPreview] = React.useState<CommentPreview | null>(null);
+  const [looking, setLooking] = React.useState(false);
 
   const problems = commentReplyViolations(draft);
   const dirty = draft.trim() !== settings.replyBody.trim();
@@ -62,7 +92,35 @@ export function SatoslimCommentRepliesPanel({ connected, initialSettings }: { co
     }
   }
 
+  async function look() {
+    setLooking(true);
+    setError(null);
+    setNotice(null);
+    setPreview(null);
+    try {
+      const response = await fetch("/api/admin/satoslim/comments", { body: JSON.stringify({ check: true }), headers: { "Content-Type": "application/json" }, method: "POST" });
+      const json = (await response.json().catch(() => ({}))) as { preview?: CommentPreview; message?: string };
+      if (!response.ok || !json.preview) throw new Error(json.message ?? `The server answered ${response.status}.`);
+      setPreview(json.preview);
+    } catch (caught) {
+      setError(errorText(caught));
+    } finally {
+      setLooking(false);
+    }
+  }
+
   function toggle(next: boolean) {
+    if (busy) return;
+    if (next && !connected) {
+      setNotice(null);
+      setError("The replies cannot go on yet: Meta has not given Phoenix leave to read and answer comments.");
+      return;
+    }
+    if (next && dirty) {
+      setNotice(null);
+      setError("Save the message or put it back first, so the wording on this page is the one people get.");
+      return;
+    }
     if (next && !window.confirm("Turn the comment replies ON? From now on, everyone who asks the price under a Satoslim post or ad gets one private message with the wording on this page.")) return;
     void save({ enabled: next }, next ? "The replies are ON, for comments written from now on." : "The replies are OFF. Nothing is read and nobody is messaged.");
   }
@@ -88,17 +146,23 @@ export function SatoslimCommentRepliesPanel({ connected, initialSettings }: { co
 
         <CheckTile checked={settings.enabled} onChange={toggle}>
           <span className="min-w-0 text-sm">
-            <span className="block font-bold text-slate-900">{settings.enabled ? "ON: price questions are answered" : "OFF: nobody is messaged"}</span>
-            <span className="block break-words text-slate-600">{commentConnectionWords(settings, connected)}</span>
+            <span className="block font-bold text-slate-900">{!settings.enabled ? "OFF: nobody is messaged" : standing.working ? "ON: price questions are answered" : "ON, but nobody is answered now"}</span>
+            <span className="block break-words text-slate-600">{standing.words}</span>
+            {settings.enabled && settings.lastRunAt ? (
+              <span className="block break-words text-slate-600">
+                Last run {cairoDateTime12h(settings.lastRunAt)}.
+                {settings.postsRead !== null && settings.commentsRead !== null ? ` Last full read: ${settings.postsRead} posts and ads, ${settings.commentsRead} comments in the last day.` : ""}
+              </span>
+            ) : null}
           </span>
           {busy ? <Loader2 className="ml-auto h-4 w-4 shrink-0 animate-spin" /> : null}
         </CheckTile>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <CheckTile checked={settings.facebookOn} onChange={(next) => void save({ facebookOn: next }, next ? "Facebook comments are included." : "Facebook comments are left out.")}>
+          <CheckTile checked={settings.facebookOn} onChange={(next) => void (busy ? undefined : save({ facebookOn: next }, next ? "Facebook comments are included, from now on." : "Facebook comments are left out."))}>
             <span className="min-w-0 text-sm font-bold text-slate-900">Facebook comments</span>
           </CheckTile>
-          <CheckTile checked={settings.instagramOn} onChange={(next) => void save({ instagramOn: next }, next ? "Instagram comments are included." : "Instagram comments are left out.")}>
+          <CheckTile checked={settings.instagramOn} onChange={(next) => void (busy ? undefined : save({ instagramOn: next }, next ? "Instagram comments are included, from now on." : "Instagram comments are left out."))}>
             <span className="min-w-0 text-sm font-bold text-slate-900">Instagram comments</span>
           </CheckTile>
         </div>
@@ -136,6 +200,43 @@ export function SatoslimCommentRepliesPanel({ connected, initialSettings }: { co
               {commentReplyText(draft, "facebook")}
             </p>
           </div>
+        </div>
+
+        <div className="border border-slate-200">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-slate-900">Look before you turn it on</p>
+              <p className="break-words text-sm text-slate-600">Reads the comments of the last 24 hours on Meta and shows what Phoenix would do with each. Nothing is sent and nothing is saved.</p>
+            </div>
+            <button className={phxButtonGhostClassName} disabled={looking || !connected} onClick={() => void look()} type="button">
+              {looking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Eye className="h-3.5 w-3.5" />}
+              {looking ? "Reading Meta" : "Show me"}
+            </button>
+          </div>
+          {!connected ? <p className="border-t border-slate-200 px-4 py-3 text-sm text-slate-600">Available once the comments access is on the server.</p> : null}
+          {preview?.problem ? <p className="break-words border-t border-slate-200 px-4 py-3 text-sm text-rose-700">{preview.problem}</p> : null}
+          {preview?.ok ? (
+            <>
+              <p className="border-t border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900">
+                {preview.postsRead} of {preview.postsAsked} posts and ads read. {preview.total} comments in 24 hours, {preview.wouldReply} would get the private message.
+                {preview.total > preview.rows.length ? ` The newest ${preview.rows.length} are shown.` : ""}
+              </p>
+              <ul className="divide-y divide-slate-200 border-t border-slate-200">
+                {preview.rows.map((row) => (
+                  <li className="grid grid-cols-1 gap-1 px-4 py-3 text-sm md:grid-cols-[11rem_minmax(0,1fr)_minmax(0,1fr)] md:gap-4" key={row.key}>
+                    <div className="text-slate-600">
+                      <p className="font-semibold text-slate-900">{COMMENT_PLATFORM_LABELS[row.platform]}</p>
+                      <p>{cairoDateTime12h(row.at)}</p>
+                    </div>
+                    <p className="break-words text-slate-900" dir="auto">
+                      {row.text || "No words, only a picture or a sticker"}
+                    </p>
+                    <p className={`break-words ${row.outcome === "reply" ? "font-semibold text-emerald-800" : row.outcome === "team" ? "font-semibold text-amber-800" : "text-slate-600"}`}>{previewWords(row)}</p>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
         </div>
 
         <FormField hint={sample.trim() ? tryWords(sample) : "Nothing is sent. It shows what Phoenix would do with that comment."} htmlFor="satoslim-comment-try" label="Try a comment">

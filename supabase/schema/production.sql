@@ -44930,15 +44930,26 @@ CREATE FUNCTION public.phx_satoslim_ad_costs(p_from date, p_to date, p_accounts 
     from public.satoslim_ad_spend_days
     order by campaign_id, day desc
   ),
-  spend as (
-    select s.campaign_id,
-      sum(s.spend) as spend,
-      coalesce(sum(s.spend) filter (where s.day >= p_confirmed_from), 0) as spend_asked,
-      min(s.day) as first_day,
-      max(s.day) as last_day
+  last_spent as (
+    -- The newest day each campaign spent anything, in or out of the period: whether it is still running.
+    select campaign_id, max(day) as last_spent_on from public.satoslim_ad_spend_days where spend > 0 group by campaign_id
+  ),
+  spend_days as (
+    select s.campaign_id, s.day, s.spend, s.meta_orders
     from public.satoslim_ad_spend_days s, period
-    where s.day between period.day_from and period.day_to and s.spend > 0
-    group by s.campaign_id
+    where s.day between period.day_from and period.day_to
+  ),
+  spend as (
+    -- A sum of Meta's own count is null when any of its days was saved without one: unread, never too few.
+    select campaign_id,
+      sum(spend) as spend,
+      coalesce(sum(spend) filter (where day >= p_confirmed_from), 0) as spend_asked,
+      case when count(meta_orders) = count(*) then sum(meta_orders) end as meta_orders,
+      min(day) filter (where spend > 0) as first_day,
+      max(day) filter (where spend > 0) as last_day
+    from spend_days
+    group by campaign_id
+    having sum(spend) > 0
   ),
   replaced as (
     -- Phoenix's replacement order → the buyer's own order, from the chat that made it.
@@ -44954,7 +44965,15 @@ CREATE FUNCTION public.phx_satoslim_ad_costs(p_from date, p_to date, p_accounts 
       coalesce((buyer.ordered_at at time zone 'Africa/Cairo')::date, (so.ordered_at at time zone 'Africa/Cairo')::date) as day,
       lower(trim(coalesce(so.status, ''))) as order_status,
       nullif(trim(so.utm_campaign), '') as tag,
-      so.traffic_source
+      so.traffic_source,
+      so.products_value as value,
+      exists (select 1 from replaced r where r.buyer_order_id = so.easy_orders_id and r.replacement_number <> so.order_number) as was_replaced,
+      -- The buyer got the WhatsApp message that asks them to confirm. A replacement has its buyer's chat.
+      exists (
+        select 1 from public.satoslim_whatsapp_conversations w
+        where w.easy_orders_id = coalesce(buyer.easy_orders_id, so.easy_orders_id)
+          and w.template_sent_at is not null and w.status not in ('failed', 'skipped')
+      ) as was_reached
     from period
     join public.satoslim_online_orders so
       on so.ordered_at >= (period.day_from::timestamp at time zone 'Africa/Cairo')
@@ -44962,9 +44981,19 @@ CREATE FUNCTION public.phx_satoslim_ad_costs(p_from date, p_to date, p_accounts 
     left join replaced rep on rep.replacement_number = so.order_number
     left join public.satoslim_online_orders buyer on buyer.easy_orders_id = rep.buyer_order_id and buyer.order_number <> so.order_number
   ),
-  live as (
-    select o.*,
-      c.campaign_id,
+  sorted as (
+    -- Where each order stands: beside a campaign's spend, or apart from it, and never spread over the campaigns.
+    select o.day, o.value,
+      case
+        when c.campaign_id is null and coalesce(o.traffic_source, '') not in ('Facebook', 'Instagram') then 'other'
+        when s.campaign_id is not null then 'campaign'
+        when c.campaign_id is not null then 'no_spend'
+        when o.tag ~ '^[0-9]{12,}$' then 'unknown'
+        else 'no_number'
+      end as kind,
+      o.tag,
+      o.order_status in ('canceled', 'cancelled') as is_canceled,
+      o.was_replaced, o.was_reached,
       o.day >= p_confirmed_from as asked,
       o.day >= p_confirmed_from and o.order_status in (
         'confirmed', 'paid', 'processing', 'waiting_for_pickup', 'in_delivery', 'delivered',
@@ -44972,28 +45001,56 @@ CREATE FUNCTION public.phx_satoslim_ad_costs(p_from date, p_to date, p_accounts 
     from every_order o
     cross join period
     left join campaigns c on c.campaign_id = o.tag
+    left join spend s on s.campaign_id = o.tag
     where o.day between period.day_from and period.day_to
-      and o.order_status not in ('canceled', 'cancelled')
   ),
-  brought as (
-    select campaign_id, count(*) as orders, count(*) filter (where asked) as orders_asked, count(*) filter (where is_confirmed) as confirmed
-    from live where campaign_id is not null group by campaign_id
+  counted as (
+    -- One row per day, place and link word; every figure below is a sum of these.
+    select day, kind, tag,
+      count(*) filter (where not is_canceled) as orders,
+      count(*) filter (where asked and not is_canceled) as orders_asked,
+      count(*) filter (where is_confirmed) as confirmed,
+      count(*) filter (where asked and not is_canceled and not is_confirmed and not was_reached) as unreached,
+      count(*) filter (where is_canceled and not was_replaced) as canceled,
+      coalesce(sum(value) filter (where not is_canceled), 0) as value,
+      coalesce(sum(value) filter (where is_confirmed), 0) as confirmed_value
+    from sorted
+    group by day, kind, tag
+  ),
+  by_tag as (
+    select kind, tag, sum(orders) as orders, sum(orders_asked) as orders_asked, sum(confirmed) as confirmed,
+      sum(unreached) as unreached, sum(canceled) as canceled, sum(value) as value, sum(confirmed_value) as confirmed_value
+    from counted where kind <> 'other' group by kind, tag
   ),
   per_campaign as (
-    select c.campaign_id, c.account_id, c.campaign_name, c.objective, s.first_day, s.last_day, s.spend, s.spend_asked,
-      coalesce(b.orders, 0) as orders, coalesce(b.orders_asked, 0) as orders_asked, coalesce(b.confirmed, 0) as confirmed
+    select c.campaign_id, c.account_id, c.campaign_name, c.objective, s.first_day, s.last_day, l.last_spent_on,
+      s.spend, s.spend_asked, s.meta_orders,
+      coalesce(b.orders, 0) as orders, coalesce(b.orders_asked, 0) as orders_asked, coalesce(b.confirmed, 0) as confirmed,
+      coalesce(b.unreached, 0) as unreached, coalesce(b.canceled, 0) as canceled,
+      coalesce(b.value, 0) as value, coalesce(b.confirmed_value, 0) as confirmed_value
     from spend s
     join campaigns c using (campaign_id)
-    left join brought b using (campaign_id)
+    join last_spent l using (campaign_id)
+    left join by_tag b on b.kind = 'campaign' and b.tag = s.campaign_id
   ),
-  -- Orders Meta brought that no spend of these days stands beside. Shown apart: never spread over the campaigns.
-  apart as (
-    select
-      case when l.campaign_id is not null or l.tag ~ '^[0-9]{12,}$' then 'no_spend' else 'no_number' end as kind,
-      l.asked, l.is_confirmed
-    from live l
-    where (l.campaign_id is not null or l.traffic_source in ('Facebook', 'Instagram'))
-      and not exists (select 1 from spend s where s.campaign_id = l.campaign_id)
+  per_day as (
+    select d.day::date as day,
+      coalesce(m.spend, 0) as spend,
+      case when m.day is null then 0 else m.meta_orders end as meta_orders,
+      coalesce(o.orders, 0) as orders, coalesce(o.orders_asked, 0) as orders_asked, coalesce(o.confirmed, 0) as confirmed,
+      coalesce(o.unreached, 0) as unreached, coalesce(o.canceled, 0) as canceled,
+      coalesce(o.value, 0) as value, coalesce(o.confirmed_value, 0) as confirmed_value
+    from period
+    cross join lateral generate_series(period.day_from::timestamp, period.day_to::timestamp, interval '1 day') as d(day)
+    left join (
+      select day, sum(spend) as spend, case when count(meta_orders) = count(*) then sum(meta_orders) end as meta_orders
+      from spend_days group by day
+    ) m on m.day = d.day::date
+    left join (
+      select day, sum(orders) as orders, sum(orders_asked) as orders_asked, sum(confirmed) as confirmed,
+        sum(unreached) as unreached, sum(canceled) as canceled, sum(value) as value, sum(confirmed_value) as confirmed_value
+      from counted where kind not in ('other', 'unknown') group by day
+    ) o on o.day = d.day::date
   )
   select jsonb_build_object(
     'held_from', (select held_from from period),
@@ -45001,9 +45058,9 @@ CREATE FUNCTION public.phx_satoslim_ad_costs(p_from date, p_to date, p_accounts 
     'from', (select day_from from period),
     'to', (select day_to from period),
     'campaigns', coalesce((select jsonb_agg(to_jsonb(p) order by p.spend desc, p.campaign_id) from per_campaign p), '[]'::jsonb),
-    'no_spend', (select jsonb_build_object('orders', count(*), 'orders_asked', count(*) filter (where asked), 'confirmed', count(*) filter (where is_confirmed)) from apart where kind = 'no_spend'),
-    'no_number', (select jsonb_build_object('orders', count(*), 'orders_asked', count(*) filter (where asked), 'confirmed', count(*) filter (where is_confirmed)) from apart where kind = 'no_number'),
-    'other_orders', (select count(*) from live) - (select coalesce(sum(orders), 0) from per_campaign) - (select count(*) from apart)
+    'apart', coalesce((select jsonb_agg(to_jsonb(b) order by b.orders desc, b.tag) from by_tag b where b.kind <> 'campaign'), '[]'::jsonb),
+    'days', coalesce((select jsonb_agg(to_jsonb(p) order by p.day) from per_day p), '[]'::jsonb),
+    'other_orders', (select coalesce(sum(orders), 0) from counted where kind = 'other')
   );
 $_$;
 
@@ -45037,10 +45094,10 @@ begin
 
   delete from public.satoslim_ad_spend_days where account_id = p_account_id and day between p_from and p_to;
 
-  insert into public.satoslim_ad_spend_days (account_id, campaign_id, day, campaign_name, objective, spend, updated_at)
-  select p_account_id, r.campaign_id, r.day, r.campaign_name, r.objective, r.spend, p_read_at
+  insert into public.satoslim_ad_spend_days (account_id, campaign_id, day, campaign_name, objective, spend, meta_orders, updated_at)
+  select p_account_id, r.campaign_id, r.day, r.campaign_name, r.objective, r.spend, r.meta_orders, p_read_at
   from jsonb_to_recordset(coalesce(p_rows, '[]'::jsonb))
-    as r(campaign_id text, day date, campaign_name text, objective text, spend numeric)
+    as r(campaign_id text, day date, campaign_name text, objective text, spend numeric, meta_orders integer)
   where r.day between p_from and p_to;
   get diagnostics v_saved = row_count;
 
@@ -75813,6 +75870,8 @@ CREATE TABLE public.satoslim_ad_spend_days (
     objective text,
     spend numeric(14,2) NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    meta_orders integer,
+    CONSTRAINT satoslim_ad_spend_days_meta_orders_check CHECK ((meta_orders >= 0)),
     CONSTRAINT satoslim_ad_spend_days_spend_check CHECK ((spend >= (0)::numeric))
 );
 
@@ -75823,6 +75882,12 @@ ALTER TABLE public.satoslim_ad_spend_days OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.satoslim_ad_spend_days IS 'What each Meta campaign of Satoslim spent on each Cairo day, read-only from Meta by /api/cron/satoslim-ad-spend. Meta reports by the ad account''s own hours; Phoenix files each hour under its Cairo day.';
+
+--
+-- Name: COLUMN satoslim_ad_spend_days.meta_orders; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_ad_spend_days.meta_orders IS 'The orders META says this campaign brought on this Cairo day (its own "purchase" count: an order up to seven days after a click, one day after a view). Null = not read yet, never zero.';
 
 --
 -- Name: satoslim_comment_replies; Type: TABLE; Schema: public; Owner: postgres
@@ -75840,8 +75905,9 @@ CREATE TABLE public.satoslim_comment_replies (
     commented_at timestamp with time zone NOT NULL,
     sent_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    tries smallint DEFAULT 0 NOT NULL,
     CONSTRAINT satoslim_comment_replies_platform_check CHECK ((platform = ANY (ARRAY['facebook'::text, 'instagram'::text]))),
-    CONSTRAINT satoslim_comment_replies_status_check CHECK ((status = ANY (ARRAY['claimed'::text, 'sent'::text, 'unsure'::text, 'failed'::text, 'skipped'::text, 'team'::text])))
+    CONSTRAINT satoslim_comment_replies_status_check CHECK ((status = ANY (ARRAY['claimed'::text, 'sent'::text, 'unsure'::text, 'failed'::text, 'waiting'::text, 'skipped'::text, 'team'::text])))
 );
 
 ALTER TABLE public.satoslim_comment_replies OWNER TO postgres;
@@ -75853,10 +75919,22 @@ ALTER TABLE public.satoslim_comment_replies OWNER TO postgres;
 COMMENT ON TABLE public.satoslim_comment_replies IS 'One row per comment Phoenix answered in private, passed to the team or could not answer. Unique on the comment: the row is the claim, written before the send.';
 
 --
+-- Name: COLUMN satoslim_comment_replies.person_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_replies.person_id IS 'Meta''s id of the person for this page, or the public Instagram username. Emptied after eight days: it serves only the one-message-in-seven-days rule.';
+
+--
 -- Name: COLUMN satoslim_comment_replies.status; Type: COMMENT; Schema: public; Owner: postgres
 --
 
-COMMENT ON COLUMN public.satoslim_comment_replies.status IS 'claimed = being sent; sent = Meta confirmed; unsure = no answer came back, never sent again; failed = Meta refused this comment; skipped = already answered; team = health or a complaint, for a person.';
+COMMENT ON COLUMN public.satoslim_comment_replies.status IS 'claimed = being sent; sent = Meta confirmed; unsure = no answer came back, never sent again; failed = Meta refused this comment; waiting = Meta refused the connection, tried again later; skipped = not answered, the reason says why; team = for a person.';
+
+--
+-- Name: COLUMN satoslim_comment_replies.tries; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_replies.tries IS 'How many times this comment was offered to Meta. After three refusals of the connection it is failed, never tried all day.';
 
 --
 -- Name: satoslim_comment_settings; Type: TABLE; Schema: public; Owner: postgres
@@ -75876,6 +75954,11 @@ CREATE TABLE public.satoslim_comment_settings (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_by_hr_id text,
     pending_alert text,
+    next_send_at timestamp with time zone,
+    facebook_on_at timestamp with time zone,
+    instagram_on_at timestamp with time zone,
+    posts_read integer,
+    comments_read integer,
     CONSTRAINT satoslim_comment_settings_connection_check CHECK ((connection = ANY (ARRAY['never'::text, 'ok'::text, 'trouble'::text, 'refused'::text, 'blocked'::text]))),
     CONSTRAINT satoslim_comment_settings_id_check CHECK ((id = 1))
 );
@@ -75905,6 +75988,36 @@ COMMENT ON COLUMN public.satoslim_comment_settings.reply_body IS 'His wording, o
 --
 
 COMMENT ON COLUMN public.satoslim_comment_settings.pending_alert IS 'A Telegram the Super Admin has not received yet. Every run tries it again, with the switch off too; null once Telegram took it.';
+
+--
+-- Name: COLUMN satoslim_comment_settings.next_send_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_settings.next_send_at IS 'Meta refused a message or asked for fewer calls: nothing is sent before this time. Null when the last message went.';
+
+--
+-- Name: COLUMN satoslim_comment_settings.facebook_on_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_settings.facebook_on_at IS 'When Facebook comments were last turned back on. A Facebook comment written before it is never answered.';
+
+--
+-- Name: COLUMN satoslim_comment_settings.instagram_on_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_settings.instagram_on_at IS 'When Instagram comments were last turned back on. An Instagram comment written before it is never answered.';
+
+--
+-- Name: COLUMN satoslim_comment_settings.posts_read; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_settings.posts_read IS 'Posts and running ads the last run read.';
+
+--
+-- Name: COLUMN satoslim_comment_settings.comments_read; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_settings.comments_read IS 'Comments the last run read under them.';
 
 --
 -- Name: satoslim_meta_health; Type: TABLE; Schema: public; Owner: postgres

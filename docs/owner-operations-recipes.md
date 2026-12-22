@@ -1246,8 +1246,9 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 
 - **What it is:** every five minutes `/api/cron/satoslim-comment-replies` runs `runSatoslimCommentReplies`
   (`src/lib/satoslim-orders/comments/run.ts`): one private message, with the offers and a link to order, to whoever
-  asks the price under a Satoslim post or running ad. Health questions and complaints are only listed on
-  `/admin/satoslim/comments`. It is OFF until he turns the switch on there.
+  asks the price under a Satoslim post or running ad. Health questions, complaints, shops asking for a quantity and a
+  price word beside something Phoenix does not understand are only listed on `/admin/satoslim/comments`, "For the
+  team". It is OFF until he turns the switch on there.
 - **What only he can do, in the business account "Satoslim" (`1042841721095801`):**
   1. The Meta app "Phoenix Marketing" (`1883602616322220`) needs the ten permissions of
      `SATOSLIM_COMMENTS_PERMISSIONS` (`comments/rules.ts`). Meta gives a standard-access app only the people with a
@@ -1257,17 +1258,27 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   3. He presses "Generate token" with those permissions, then "Copy", then runs
      `& ~/.claude/scripts/satoslim-meta-token-to-railway.ps1 -Name META_COMMENTS_ACCESS_TOKEN`. No session ever types,
      reads or prints the token, and the read-only health token is left as it is.
-  4. He reads the message on `/admin/satoslim/comments` and turns the switch on. Only comments written after that
-     moment are answered.
+  4. In the Instagram app, as satoslim.eg: Settings → Messages and story replies → Message controls → Connected
+     tools → "Allow access to messages" ON. Without it Meta refuses every Instagram reply (200, detail 2534041).
+  5. On `/admin/satoslim/comments` he presses "Show me": it reads the real comments of the last 24 hours and shows what
+     Phoenix would do with each, and sends nothing. Then he reads the message and turns the switch on. Phoenix asks Meta
+     first and refuses the switch when Meta does not answer. Only comments written after that moment are answered.
+- **Meta's detail codes met here** (the page shows Meta's words; the code is in `refusalKind`, `comments/rules.ts`):
+  200/2534041 = Instagram's "Allow access to messages" is off · 10/2534077 = two-step verification is asked of the
+  page or the Instagram account · 100/2534013 = Instagram is not linked to the page · 10/2018300 = another app holds
+  that chat (that person only) · 10/1893063, 2022 and 368 = Meta restricted the page, and Phoenix switches itself off.
 - **What Claude does after his word:** read, never flip. After the next run:
-  `select enabled, enabled_at, connection, connection_detail, last_run_at, last_read_at from satoslim_comment_settings`
+  `select enabled, enabled_at, connection, connection_detail, last_run_at, last_read_at, next_send_at, posts_read, comments_read from satoslim_comment_settings`
   and `select status, count(*) from satoslim_comment_replies group by 1`. `ok` with a fresh `last_read_at` is the
-  proof of reading; only a row `sent` is the proof of answering. `refused` carries Meta's own words; `blocked` means
-  Meta called it too many or against a policy and Phoenix turned the switch off by itself.
+  proof of reading; only a row `sent` is the proof of answering. `refused` carries Meta's own words, and
+  Phoenix waits half an hour (`next_send_at`), then tries ONE comment; `blocked` means Meta called it too many or
+  against a policy and Phoenix turned the switch off by itself. `comments_read` 0 while ads run = Meta is hiding them.
+- **A comment was read wrongly:** the words are in `comments/reader.ts`, a closed list. Add the word there and the whole
+  comment to `tests/support/satoslim-comment-corpus.ts` under what it should get, then run the test.
 - **Change the message:** `saveCommentSettings({ replyBody }, "B-10")` (`comments/store.ts`), then `writeAuditLog`
   with entity type `satoslim_comment_replies`. Only on his yes to the exact words; the guard refuses a health claim, a
   promise, a delivery time or more than 1,000 bytes. The prices come from `SATOSLIM_OFFERS`, never from the message.
-- Built 22 Dec 2026.
+- Built 22 Dec 2026; audited and largely rewritten 23 Dec 2026, before it was ever switched on.
 
 ### Change one of the Satoslim bot's automatic replies ("change the bot's answer about X to …")
 

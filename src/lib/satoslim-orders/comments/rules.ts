@@ -5,8 +5,10 @@
  *
  *   1. Every five minutes, while the switch on /admin/satoslim/comments is ON (it starts OFF), Phoenix reads the comments
  *      of the last 24 hours under Satoslim's posts and running ads, on Facebook and Instagram.
- *   2. A comment that asks the price, the details or how to order gets ONE private message: the offers and a link to order.
- *   3. A comment about health, or a complaint, is NEVER answered. It is listed for the team with a link to it.
+ *   2. A comment that asks the price, the details or how to order, AND NOTHING ELSE (./reader.ts), gets ONE private
+ *      message: the offers and a link to order.
+ *   3. A comment about health, a complaint, a shop asking for a quantity, or a price word beside something Phoenix does
+ *      not understand is NEVER answered. It is listed for the team, and that person gets no automatic message at all.
  *   4. Anything else (thanks, a tag, a joke) is left alone and not kept.
  *
  * 🔴 ONE PRIVATE REPLY PER COMMENT IS META'S RULE, and one per PERSON in seven days is ours. The row in
@@ -20,8 +22,9 @@
  * Pure so tests/satoslim-comment-replies.test.ts and the screen can load it.
  */
 
-import { mentionsHealth } from "../whatsapp/health-words";
-import { normaliseArabic, SATOSLIM_OFFERS } from "../whatsapp/rules";
+import { normaliseArabic, SATOSLIM_OFFERS, SATOSLIM_TEAM_PHONE } from "../whatsapp/rules";
+
+import { readComment, type CommentTeamReason } from "./reader";
 
 export type CommentPlatform = "facebook" | "instagram";
 
@@ -50,15 +53,21 @@ export const SATOSLIM_COMMENTS_PERMISSIONS = [
 export const COMMENT_MIN_AGE_MS = 2 * 60 * 1000;
 /** Older than a day is not answered: Meta allows seven days, but a late price reads as spam. */
 export const COMMENT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+/** What each run reads: an hour more than it answers, so a comment that came too late is still written down. */
+export const COMMENT_READ_MS = 25 * 60 * 60 * 1000;
 /** One person gets at most one private reply in this long, whatever they comment on. */
 export const COMMENT_PERSON_EVERY_MS = 7 * 24 * 60 * 60 * 1000;
 export const COMMENT_SENDS_PER_RUN = 20;
 /** In any 24 hours. */
 export const COMMENT_SENDS_PER_DAY = 200;
+/** One comment is offered to Meta at most this many times when Meta refuses the connection; then it is failed. */
+export const COMMENT_TRIES = 3;
+/** After a refusal, or "too many calls", nothing is sent for this long. */
+export const COMMENT_PAUSE_MS = 30 * 60 * 1000;
+/** Meta's id of a person serves only the one-message-in-seven-days rule, so it is emptied after this long. */
+export const COMMENT_PERSON_KEPT_MS = 8 * 24 * 60 * 60 * 1000;
 /** Instagram's limit on a message is 1,000 BYTES, and an Arabic letter is two. */
 export const COMMENT_REPLY_MAX_BYTES = 1000;
-/** A longer comment is a story, not a question about the price: a person reads it. */
-export const COMMENT_LONG = 220;
 export const COMMENT_TEXT_KEPT = 300;
 
 // ── The reply ──
@@ -96,10 +105,15 @@ export function commentReplyBytes(body: string): number {
 
 /** Words the reply may never carry: a claim, a promise or a delivery time. Stems, after normaliseArabic. */
 const FORBIDDEN_IN_REPLY = [
-  "علاج", "دواء", "طبيعي", "فعال", "حرق", "شهيه", "تخسيس", "رجيم", "مضمون", "كيلو", "وزن", "دهون", "سكر", "انسولين", "دكتور", "طبيب",
-  "محدوده", "ايام عمل", "ساعه", "امتي",
+  // Health, and what it does to a body.
+  "علاج", "دواء", "طبيعي", "فعال", "حرق", "شهيه", "تخسيس", "رجيم", "كيلو", "وزن", "دهون", "سكر", "انسولين", "دكتور", "طبيب", "خسي", "خسس", "يخس", "تخس", "نخس",
+  "نحف", "نحيف", "رشاق", "رشيق", "كرش", "مقاس", "مثالي", "قوام", "جسم", "يسد", "سعرات", "ينزل", "تنزل", "اعشاب", "صحه", "الصحه", "كيميا", "كيماو", "اضرار", "ضرر",
+  // A promise, a result or a licence.
+  "مضمون", "ضمان", "نتيج", "نتائج", "مذهل", "مجرب", "سريع", "بسرعه", "وزاره", "مرخص", "ترخيص", "معتمد", "في الميه", "بالميه", "محدوده",
+  // A delivery time.
+  "ايام", "ساعه", "ساعات", "امتي", "خلال", "بكره", "بكرا", "يومين",
 ];
-const FORBIDDEN_WHOLE_WORDS = ["امن", "امنه", "دوا", "يخس", "خسي"];
+const FORBIDDEN_WHOLE_WORDS = ["امن", "امنه", "دوا", "يوم", "صحي", "عشبي"];
 
 /** Every reason this wording cannot be sent, in plain words. Empty = it can. */
 export function commentReplyViolations(body: string): string[] {
@@ -107,90 +121,73 @@ export function commentReplyViolations(body: string): string[] {
   if (!text) return ["Write the reply."];
   const problems: string[] = [];
   if (!text.includes("{link}")) problems.push("Keep {link} in the reply: it becomes the link to order.");
-  for (const match of text.matchAll(/\{([^}]*)\}/g)) {
+  if (/\S\{link\}|\{link\}\S/.test(text)) problems.push("Leave a space or a new line on both sides of {link}, or the words stick to the address.");
+  for (const match of text.matchAll(/\{([^{}]*)\}/g)) {
     if (match[1] !== "link" && match[1] !== "offers") problems.push(`{${match[1]}} is not a blank this reply knows. Use {offers} and {link}.`);
   }
+  const own = text.replace(/\{[^{}]*\}/g, " ");
+  if (/[{}]/.test(own)) problems.push("There is a { or } on its own. Take it out.");
   const bytes = commentReplyBytes(text);
   if (bytes > COMMENT_REPLY_MAX_BYTES) problems.push(`The reply is too long for Instagram: ${bytes} of ${COMMENT_REPLY_MAX_BYTES}. An Arabic letter counts as two.`);
-  const own = text.replace(/\{[^}]*\}/g, " ");
   if (/[a-z]{2,}/i.test(own)) problems.push("Write the reply in Arabic only.");
   const flat = normaliseArabic(own);
   const words = flat.split(" ");
   const found = [...FORBIDDEN_IN_REPLY.filter((word) => flat.includes(word)), ...FORBIDDEN_WHOLE_WORDS.filter((word) => words.includes(word))];
-  if (/100\s*%|١٠٠\s*٪|١٠٠\s*%/.test(own)) found.push("100%");
-  if (found.length > 0) problems.push(`Take out: ${found.join("، ")}. Meta may count it as a health claim, a promise or a delivery time.`);
+  if (/[%٪]/.test(own)) found.push("%");
+  if (found.length > 0) problems.push(`Take out: ${[...new Set(found)].join("، ")}. Meta may count it as a health claim, a promise or a delivery time.`);
+  // The prices come from the store's own offers, so a typed one can only be wrong the day they change.
+  const digits = own.replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+  const typed = digits.replace(SATOSLIM_TEAM_PHONE, " ").replace(/(?<!\d)75 جنيه/, " ");
+  if (/\d{2,}|جنيه/.test(typed)) problems.push("Leave the prices to {offers}. The one amount you may type is the shipping, 75 جنيه.");
   return problems;
 }
 
-// ── Reading a comment ──
+// ── What the team's list keeps ──
 
-export type CommentVerdict =
-  /** Asks the price, the details or how to order. */
-  | { action: "reply" }
-  /** A person reads it: never an automatic answer. */
-  | { action: "team"; why: "health" | "complaint" }
-  /** Nothing to answer. */
-  | { action: "none" };
+/** Why a person must read it, as the page says it. */
+export const COMMENT_TEAM_WORDS: Record<CommentTeamReason, string> = {
+  complaint: "a complaint or an order already placed",
+  health: "a health question",
+  unclear: "asks the price beside something Phoenix does not understand",
+  wholesale: "a shop asking for a quantity",
+};
 
-/** Parts of words that make a comment a health matter, beyond the WhatsApp bot's whole words ("للحوامل", "لمرضى الضغط"). */
-const HEALTH_PARTS = /(سكر|(?<!ا)ضغط|حامل|حوامل|رضع|رضاع|كبد|غده|قولون|جرعه|اعراض|اضرار|ضرر|مضر|خطر|دواء|ادويه|علاج|مريض|مرضي|كلوي|القلب|امراض قلب|عندي قلب|سيوله|صرع|روماتيزم|تكميم|كوليسترول|(?:مشكله|مشاكل|تعبان[ه]?) في|بنتي|ابني|طفل|اطفال|مراهق|عمر(?:ي|ها|ه)(?= |$)|\d+ ?(?:سنه|سنين)|ينفع ل(?!و ))/;
-const HEALTH_WHOLE = ["امن", "امان", "ربو", "الربو", "السن", "safe"];
-
-/** Somebody unhappy, or asking after an order already placed. A price sent to them makes it worse. */
-const COMPLAINT_PARTS = /(نصاب|نصب|حرامي|غشاش|مغشوش|مقلب|زباله|محدش رد|محدش بيرد|محدش كلم|محدش اتصل|محدش تواصل|مبتردوش|مش بتردو|مجاش|مجتش|ماجاش|وصلش|وصلنيش|وصلناش|مش وصل|لسه مستني|ناقص|لسه موصل|اتاخر|متاخر|مرتجع|استرجاع|ارجعه|فلوسي|شكوي|حمايه المستهلك|مفيش نتيجه|مش شغال|ملوش لازمه|كدب|كذب|scam|fake|refund)/;
-/** "I ordered", "my order", "cancel it": the order exists already. */
-const PLACED_ORDER_WORDS = new Set(["طلبت", "طلبته", "طلبتها", "طلبتو", "طلبي", "اوردري", "وصلني", "وصلتني", "استلمت", "استلمته", "الغي", "الغيه", "الغيت", "الغاء", "نلغي", "يلغي", "تلغي", "تلغو"]);
-
-const PRICE_WORDS = new Set([
-  "بكام", "بكم", "بكا", "سعر", "السعر", "سعره", "سعرها", "سعرو", "بسعر", "الاسعار", "اسعار", "اسعاركم", "تمن", "التمن", "تمنه", "ثمن", "الثمن", "ثمنه",
-  "تفاصيل", "التفاصيل", "تفصيل", "عرض", "العرض", "عروض", "العروض", "خصم", "الخصم",
-  "price", "prices", "cost", "details", "offer", "offers", "bkam", "bekam", "bikam", "b7am", "se3r", "el3r", "tafasel",
-]);
-const ORDER_WORDS = new Set([
-  "اطلب", "اطلبه", "اطلبها", "اطلبو", "نطلب", "اشتري", "اشتريه", "اشتريها", "الشراء", "شراء", "احجز", "احجزه", "اجيبه", "اجيبو", "الاقيه", "الاقي",
-  "buy", "purchase", "atlob", "atlobo",
-]);
-/**
- * The order as a thing: "الاوردر فين" is a buyer chasing an order, "ازاي اعمل اوردر" is somebody who wants one. So it is
- * answered only beside a word that asks for one, or alone; anything else about an order is for a person.
- */
-const ORDER_NOUNS = new Set(["الطلب", "طلب", "اوردر", "الاوردر", "order", "orders"]);
-const ORDER_ASKING = new Set(["عايز", "عايزه", "عاوز", "عاوزه", "ازاي", "ممكن", "اعمل", "نعمل", "حابه", "حابب", "how", "want"]);
-/** Asking for it: "عايزه", with a word that is the product or nothing else. */
-const WANT_WORDS = new Set(["عايز", "عايزه", "عاوز", "عاوزه", "محتاج", "محتاجه", "ابغي", "اريد", "3ayza", "3ayz", "3awza"]);
-const PRODUCT_WORDS = new Set(["ساتوسليم", "ساتو", "سليم", "علبه", "علبتين", "علب", "العلبه", "المنتج", "منتج", "satoslim", "واحده", "واحد"]);
-/** "مش عايز", "غالي": the word is there but nobody is asking. */
-const NOT_ASKING = /(مش عايز|مش عاوز|مش محتاج|مش هطلب|مش هشتري|محدش يشتري|متشتروش|بلاش تشترو|غالي|مبالغ)/;
-/** "How much" alone also means "how many": how many kilos, how many pills. */
-const COUNTED_THINGS = /(كيلو|وزن|قرص|حبه|يوم|شهر|مره|سنه)/;
-
-const latinDigits = (text: string): string => text.replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
-
-/** What one comment asks for. Health first, then a complaint, then the price: the safe answer always wins. */
-export function readComment(text: string): CommentVerdict {
-  const flat = normaliseArabic(latinDigits(text));
-  if (!flat) return { action: "none" };
-  const words = flat.split(" ");
-  if (mentionsHealth(text) || HEALTH_PARTS.test(flat) || HEALTH_WHOLE.some((word) => words.includes(word))) return { action: "team", why: "health" };
-  if (COMPLAINT_PARTS.test(flat) || words.some((word) => PLACED_ORDER_WORDS.has(word))) return { action: "team", why: "complaint" };
-  const order = words.some((word) => ORDER_NOUNS.has(word));
-  if (order && words.includes("فين")) return { action: "team", why: "complaint" };
-  if (text.trim().length > COMMENT_LONG || NOT_ASKING.test(flat)) return { action: "none" };
-  if (words.some((word) => PRICE_WORDS.has(word) || ORDER_WORDS.has(word))) return { action: "reply" };
-  if (/how much|b\s?kam/.test(flat)) return { action: "reply" };
-  if (order) return words.length === 1 || words.some((word) => ORDER_ASKING.has(word) || PRODUCT_WORDS.has(word)) ? { action: "reply" } : { action: "team", why: "complaint" };
-  if (words.includes("كام") && !COUNTED_THINGS.test(flat)) return { action: "reply" };
-  if (words.some((word) => WANT_WORDS.has(word)) && (words.length === 1 || words.some((word) => PRODUCT_WORDS.has(word)))) return { action: "reply" };
-  return { action: "none" };
+export function commentTeamWords(reason: string | null): string {
+  return COMMENT_TEAM_WORDS[reason as CommentTeamReason] ?? "for a person to read";
 }
 
-/** The words kept on the team's list: no phone number a person typed in public is copied into Phoenix. */
+/** A message still "being sent" after this long was stopped in the middle, by a deploy for one. */
+const COMMENT_STUCK_MS = 15 * 60 * 1000;
+
+/** What became of one comment, as the page says it. Never "sent" for a message Meta did not confirm. */
+export function commentOutcomeWords(row: { status: string; reason: string | null; commentedAt: string; createdAt: string }, now: Date): string {
+  const because = row.reason ? ` ${row.reason}` : "";
+  if (row.status === "sent") return "Answered in private";
+  if (row.status === "team") return `For the team: ${commentTeamWords(row.reason)}`;
+  if (row.status === "claimed") {
+    return now.getTime() - Date.parse(row.createdAt) > COMMENT_STUCK_MS ? "Stopped in the middle, so it may or may not have gone, and it is not sent again. Open the comment to check." : "Being answered now";
+  }
+  if (row.status === "unsure") return `Meta did not confirm the message, so it may or may not have gone, and it is not sent again.${because}`;
+  if (row.status === "waiting") {
+    return now.getTime() - Date.parse(row.commentedAt) > COMMENT_READ_MS ? `Not answered: Meta refused the message, and it is too late now.${because}` : `Meta refused the message; Phoenix tries again.${because}`;
+  }
+  if (row.status === "failed") return `Not answered.${because}`;
+  return row.reason ?? "Not answered.";
+}
+
+/**
+ * The words kept on the team's list: no phone number a person typed in public is copied into Phoenix. Cut by whole
+ * characters: half an emoji is refused by the database, and one such comment would fail every run.
+ */
 export function keptCommentText(text: string): string {
-  return text
-    .replace(/[\d٠-٩][\d٠-٩\s().+-]{6,}[\d٠-٩]/g, "[phone number]")
+  const clean = text
+    .replace(/\p{Cs}/gu, "")
+    .replace(/\p{Cc}/gu, " ")
+    .replace(/[\d٠-٩۰-۹][\d٠-٩۰-۹\s().+_/-]{6,}[\d٠-٩۰-۹]/g, "[phone number]")
+    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[email address]")
     .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, COMMENT_TEXT_KEPT);
+    .trim();
+  return [...clean].slice(0, COMMENT_TEXT_KEPT).join("");
 }
 
 // ── Which comments this run acts on ──
@@ -215,43 +212,63 @@ export type CommentPlan = { comment: SatoslimComment; status: "reply" | "team" |
 export const COMMENT_SKIP_WORDS = {
   answered: "Meta says this comment cannot get another private message, most likely because the page's own automatic message already went.",
   person: "This person already got a private reply in the last seven days.",
+  late: "Not answered in its first 24 hours, so it is left: a late price reads as spam.",
+  team: "This person also wrote something the team must answer, so no automatic message goes.",
+  unnamed: "Meta did not say who wrote it, so Phoenix could not make sure this person is messaged only once.",
 } as const;
 
 /**
- * What to do with what was read, oldest first. `since` is when the switch was turned on: nothing older is ever answered,
- * so turning it on never messages yesterday's people. `known` holds every comment already in the table.
+ * What to do with what was read, oldest first. `since` is when the switch, or that channel, was turned on: nothing
+ * older is ever answered, so turning it on never messages yesterday's people. `known` holds every comment already
+ * settled in the table.
  */
 export function planComments(input: {
   comments: readonly SatoslimComment[];
   known: ReadonlySet<string>;
-  /** personKey of everyone privately answered in the last seven days. */
+  /** personKey of everyone privately answered in the last seven days, by Phoenix or by the page's own message. */
   people: ReadonlySet<string>;
-  since: string | null;
+  /** personKey of everyone on the team's list in the last seven days. */
+  withTeam: ReadonlySet<string>;
+  since: Record<CommentPlatform, string | null>;
   now: Date;
 }): CommentPlan[] {
-  const since = input.since ? Date.parse(input.since) : Number.NaN;
-  if (!Number.isFinite(since)) return [];
   const now = input.now.getTime();
   const seen = new Set(input.known);
   const people = new Set(input.people);
+  const verdicts = new Map(input.comments.filter((comment) => !comment.own).map((comment) => [commentKey(comment), readComment(comment.text)]));
+  // 🔴 "انا عندي السكر" and then "بكام" is one person with a health question, whichever came first and however new.
+  const withTeam = new Set(input.withTeam);
+  for (const comment of input.comments) {
+    const person = personKey(comment);
+    if (person && verdicts.get(commentKey(comment))?.action === "team") withTeam.add(person);
+  }
   const plans: CommentPlan[] = [];
   for (const comment of [...input.comments].sort((a, b) => a.at.localeCompare(b.at))) {
     const at = Date.parse(comment.at);
+    const since = Date.parse(input.since[comment.platform] ?? "");
     const key = commentKey(comment);
-    if (comment.own || seen.has(key) || !Number.isFinite(at) || at < since) continue;
-    if (now - at < COMMENT_MIN_AGE_MS || now - at > COMMENT_MAX_AGE_MS) continue;
-    const verdict = readComment(comment.text);
-    if (verdict.action === "none") continue;
+    const verdict = verdicts.get(key);
+    if (!verdict || verdict.action === "none" || seen.has(key)) continue;
+    if (!Number.isFinite(since) || !Number.isFinite(at) || at < since || now - at < COMMENT_MIN_AGE_MS) continue;
     seen.add(key);
     if (verdict.action === "team") {
       plans.push({ comment, reason: verdict.why, status: "team" });
       continue;
     }
     const person = personKey(comment);
-    if (comment.canReply === false) plans.push({ comment, reason: COMMENT_SKIP_WORDS.answered, status: "skipped" });
-    else if (person && people.has(person)) plans.push({ comment, reason: COMMENT_SKIP_WORDS.person, status: "skipped" });
-    else {
+    const skip = (reason: string) => void plans.push({ comment, reason, status: "skipped" });
+    if (person && withTeam.has(person)) skip(COMMENT_SKIP_WORDS.team);
+    else if (comment.canReply === false) {
+      // The page's own message went to them: it counts as this week's.
       if (person) people.add(person);
+      skip(COMMENT_SKIP_WORDS.answered);
+    }
+    // 🔴 Without a name "one message a week" cannot be kept, and the page's own words cannot be told apart.
+    else if (!person) skip(COMMENT_SKIP_WORDS.unnamed);
+    else if (people.has(person)) skip(COMMENT_SKIP_WORDS.person);
+    else if (now - at > COMMENT_MAX_AGE_MS) skip(COMMENT_SKIP_WORDS.late);
+    else {
+      people.add(person);
       plans.push({ comment, reason: null, status: "reply" });
     }
   }
@@ -266,9 +283,41 @@ export function personKey(comment: { platform: string; personId: string | null }
   return comment.personId ? `${comment.platform}:${comment.personId}` : null;
 }
 
+/** The platforms where Meta named nobody at all: a missing permission, so nobody there can be answered. */
+export function namelessPlatforms(comments: readonly SatoslimComment[]): CommentPlatform[] {
+  return (["facebook", "instagram"] as const).filter((platform) => {
+    const there = comments.filter((comment) => comment.platform === platform && !comment.own);
+    return there.length > 0 && there.every((comment) => !comment.personId);
+  });
+}
+
+/** One line of "what Phoenix would do", for the page. `none` = left alone; `early` = under two minutes old. */
+export type CommentPreviewRow = {
+  key: string;
+  platform: CommentPlatform;
+  text: string;
+  at: string;
+  link: string | null;
+  outcome: "reply" | "team" | "skipped" | "none" | "done" | "early";
+  reason: string | null;
+};
+export type CommentPreview =
+  | { ok: false; problem: string }
+  | { ok: true; /** Something was left unread, in words. */ problem: string | null; postsRead: number; postsAsked: number; total: number; wouldReply: number; rows: CommentPreviewRow[] };
+
 // ── What a refusal from Meta means ──
 
-export type CommentSendResult = { ok: true } | { ok: false; code: number | null; reason: string; /** No answer came back, so it may have been sent. */ unsure: boolean };
+export type CommentSendResult = { ok: true } | { ok: false; code: number | null; subcode: number | null; reason: string; /** No answer came back, so it may have been sent. */ unsure: boolean };
+
+/**
+ * Meta's detail codes that stop everything, whatever the main code says (Messenger Platform error codes, read 23 Dec
+ * 2026): the page is restricted from sending, blocked from Instagram messages, "bothersome or abusive", or limited.
+ */
+const BLOCKED_SUBCODES = new Set([1893063, 2534029, 2018338, 1390008]);
+/** Detail codes about ONE person or one chat, under main codes (10, 100, 200) that otherwise mean a permission. */
+const ONE_PERSON_SUBCODES = new Set([1545041, 1893015, 2018001, 2018065, 2018108, 2018278, 2018300, 2018336, 2534014, 2534022, 2534025, 2534037]);
+/** The Instagram account is not linked to the page, or not allowed to use messages. */
+const LINK_SUBCODES = new Set([2534013, 2534041, 2534077]);
 
 /**
  * `comment`: this one comment cannot be answered; go on to the next.
@@ -276,12 +325,14 @@ export type CommentSendResult = { ok: true } | { ok: false; code: number | null;
  * `busy`: too many calls for now: the run stops and the comment waits for the next one.
  * `blocked`: Meta says the page is sending too much or broke a policy: Phoenix switches the replies OFF by itself.
  */
-export function refusalKind(code: number | null): "comment" | "connection" | "busy" | "blocked" {
-  if (code === 368 || code === 1390008) return "blocked";
+export function refusalKind(code: number | null, subcode: number | null = null): "comment" | "connection" | "busy" | "blocked" {
+  if (code === 368 || code === 1390008 || code === 2022 || (subcode !== null && BLOCKED_SUBCODES.has(subcode))) return "blocked";
+  if (subcode !== null && ONE_PERSON_SUBCODES.has(subcode)) return "comment";
+  if (code === 36103 || (subcode !== null && LINK_SUBCODES.has(subcode))) return "connection";
   if (code === null) return "comment";
   if (code === 190 || code === 102 || code === 3 || code === 10 || (code >= 200 && code <= 299)) return "connection";
   // 80000 to 80014 are Meta's limits per page, Instagram account and Messenger.
-  if (code === 4 || code === 17 || code === 32 || code === 613 || (code >= 80000 && code <= 80014)) return "busy";
+  if (code === 4 || code === 9 || code === 17 || code === 32 || code === 341 || code === 613 || (code >= 80000 && code <= 80014)) return "busy";
   return "comment";
 }
 
@@ -298,6 +349,11 @@ export type CommentSettingsRow = {
   last_run_at?: string | null;
   last_read_at?: string | null;
   pending_alert?: string | null;
+  next_send_at?: string | null;
+  facebook_on_at?: string | null;
+  instagram_on_at?: string | null;
+  posts_read?: number | null;
+  comments_read?: number | null;
   updated_at?: string | null;
 };
 
@@ -316,6 +372,13 @@ export type CommentSettings = {
   lastReadAt: string | null;
   /** A Telegram the Super Admin has not received yet; every run tries it again. */
   pendingAlert: string | null;
+  /** Meta refused, so nothing is sent before this. Null when the last message went. */
+  nextSendAt: string | null;
+  /** When that channel was last turned back on. */
+  onAt: Record<CommentPlatform, string | null>;
+  /** What the last run read, or null before the first. */
+  postsRead: number | null;
+  commentsRead: number | null;
 };
 
 const CONNECTIONS: readonly CommentConnection[] = ["never", "ok", "trouble", "refused", "blocked"];
@@ -324,6 +387,7 @@ const CONNECTIONS: readonly CommentConnection[] = ["never", "ok", "trouble", "re
 export function commentSettingsFromRow(row: CommentSettingsRow | null | undefined): CommentSettings {
   const body = typeof row?.reply_body === "string" && row.reply_body.trim() ? row.reply_body.trim() : null;
   return {
+    commentsRead: typeof row?.comments_read === "number" ? row.comments_read : null,
     connection: CONNECTIONS.find((known) => known === row?.connection) ?? "never",
     connectionDetail: row?.connection_detail?.trim() || null,
     customised: body !== null,
@@ -333,9 +397,21 @@ export function commentSettingsFromRow(row: CommentSettingsRow | null | undefine
     instagramOn: row?.instagram_on !== false,
     lastReadAt: row?.last_read_at ?? null,
     lastRunAt: row?.last_run_at ?? null,
+    nextSendAt: row?.next_send_at ?? null,
+    onAt: { facebook: row?.facebook_on_at ?? null, instagram: row?.instagram_on_at ?? null },
     pendingAlert: row?.pending_alert?.trim() || null,
+    postsRead: typeof row?.posts_read === "number" ? row.posts_read : null,
     replyBody: body ?? SATOSLIM_DEFAULT_COMMENT_REPLY,
   };
+}
+
+/** Nothing on that channel written before this is answered: the later of the switch and the channel going on. */
+export function answersSince(settings: Pick<CommentSettings, "enabledAt" | "onAt">): Record<CommentPlatform, string | null> {
+  const since = (platform: CommentPlatform): string | null => {
+    const channel = settings.onAt[platform];
+    return settings.enabledAt && channel && Date.parse(channel) > Date.parse(settings.enabledAt) ? channel : settings.enabledAt;
+  };
+  return { facebook: since("facebook"), instagram: since("instagram") };
 }
 
 export type CommentSettingsPatch = { enabled?: boolean; facebookOn?: boolean; instagramOn?: boolean; /** Blank = back to the default. */ replyBody?: string };
@@ -349,11 +425,15 @@ export function commentSettingsWrite(current: CommentSettings, patch: CommentSet
   if (patch.enabled !== undefined) row.enabled = patch.enabled;
   if (patch.facebookOn !== undefined) row.facebook_on = patch.facebookOn;
   if (patch.instagramOn !== undefined) row.instagram_on = patch.instagramOn;
-  const starts = (patch.enabled === true && !current.enabled) || (patch.facebookOn === true && !current.facebookOn) || (patch.instagramOn === true && !current.instagramOn);
-  if (starts) row.enabled_at = now.toISOString();
-  if (patch.enabled === true && current.connection === "blocked") {
+  // Each channel starts from its own moment, so turning Instagram back on never drops whoever waits on Facebook.
+  if (patch.facebookOn === true && !current.facebookOn) row.facebook_on_at = now.toISOString();
+  if (patch.instagramOn === true && !current.instagramOn) row.instagram_on_at = now.toISOString();
+  if (patch.enabled === true && !current.enabled) {
+    row.enabled_at = now.toISOString();
+    // A fresh start: what Meta said before he turned it on is not what it says now.
     row.connection = "never";
     row.connection_detail = null;
+    row.next_send_at = null;
   }
   if (patch.replyBody !== undefined) {
     const body = patch.replyBody.trim() || SATOSLIM_DEFAULT_COMMENT_REPLY;
@@ -364,13 +444,27 @@ export function commentSettingsWrite(current: CommentSettings, patch: CommentSet
   return row;
 }
 
-/** One sentence on where the connection with Meta stands. `connected` = the token is on this server. */
-export function commentConnectionWords(settings: Pick<CommentSettings, "connection" | "connectionDetail" | "enabled">, connected: boolean): string {
-  if (!connected) return `Not connected: Meta has not given Phoenix leave to read and answer comments yet (${SATOSLIM_COMMENTS_TOKEN_ENV} is missing).`;
-  const detail = settings.connectionDetail ? ` Meta's words: ${settings.connectionDetail}` : "";
-  if (settings.connection === "blocked") return `Phoenix switched the replies off by itself, because Meta refused them as too many or against a policy.${detail}`;
-  if (settings.connection === "refused") return `Meta refused.${detail}`;
-  if (settings.connection === "trouble") return `Meta did not answer everything on the last read; Phoenix asks again every five minutes.${detail}`;
-  if (settings.connection === "ok") return "Connected: Meta answered the last read.";
-  return settings.enabled ? "Connected. The first read is within five minutes." : "Connected. Nothing is read while the switch is off.";
+/** With no run for this long while the switch is on, the page says so instead of "Connected". */
+const COMMENT_STALE_MS = 45 * 60 * 1000;
+
+export type CommentStanding = { /** Price questions are being answered now. */ working: boolean; words: string };
+
+/** Where the replies stand, in one sentence, and whether anybody is really answered. `connected` = the token is on this server. */
+export function commentStanding(settings: CommentSettings, connected: boolean, now: Date): CommentStanding {
+  const not = (words: string): CommentStanding => ({ words, working: false });
+  if (!connected) return not("Not connected: Meta has not given Phoenix leave to read and answer comments yet.");
+  if (commentReplyViolations(settings.replyBody).length > 0) return not("Nobody is answered: the saved message no longer passes the check on its wording. Correct it below.");
+  const detail = settings.connectionDetail ? ` Why: ${settings.connectionDetail}` : "";
+  if (settings.connection === "blocked") return not(`Phoenix switched the replies off by itself, because Meta refused them as too many or against a policy.${detail}`);
+  if (!settings.enabled) return not("Nothing is read while the switch is off.");
+  if (!settings.facebookOn && !settings.instagramOn) return not("Nobody is answered: Facebook and Instagram are both left out below.");
+  const last = Date.parse(settings.lastRunAt ?? "");
+  const waitingSince = Math.max(Number.isFinite(last) ? last : 0, Date.parse(settings.enabledAt ?? "") || 0);
+  if (now.getTime() - waitingSince > COMMENT_STALE_MS) return not("Nobody is answered: the five-minute run has not come for more than 45 minutes.");
+  if (settings.connection === "refused") return not(`Nobody is answered: Meta refuses Phoenix, which tries again every half hour at most.${detail}`);
+  if (Date.parse(settings.nextSendAt ?? "") > now.getTime()) return not(`Nobody is answered for half an hour at most: Phoenix waits after a refusal, then tries again.${detail}`);
+  if (settings.connection === "trouble") return { words: `Not every comment was read or answered on the last run; Phoenix keeps trying.${detail}`, working: true };
+  if (settings.connection === "ok" && settings.commentsRead === 0) return { words: "Connected, but no comment at all was found in the last day. If people are commenting, Meta is hiding them from Phoenix: a permission is missing.", working: true };
+  if (settings.connection === "ok") return { words: "Connected: nothing was wrong on the last run.", working: true };
+  return not("Connected. The first read is within five minutes.");
 }
