@@ -50,6 +50,21 @@ export const PHARMACY_LINKS_MAX = 4;
  */
 export const PHARMACY_LINKS_MIN = 2;
 
+/**
+ * The customers the owner named as needing ONE linked pharmacy, not two: no second pharmacy with a code and a known
+ * location stands within 1,500 m of the clinic. Dr بهاء محمد الشيخ (Samir Saad, CNS October-Zayed), who holds Bloom,
+ * Mall of Arabia — owner, 22 Dec 2026: "make exception for him for this dr to be 1 ph only". 🔴 One customer at a
+ * time, only on his word about that customer; never a rep, a seat, an area or a line.
+ */
+export const ONE_PHARMACY_CUSTOMERS: ReadonlySet<string> = new Set([
+  "e4f751f9-442e-467d-a581-754669a48efe", // Dr بهاء محمد الشيخ — Samir Saad, CNS October-Zayed
+]);
+
+/** The fewest linked pharmacies this customer needs before its potential can be filled. */
+export function pharmacyLinksMinFor(customerId: string | null | undefined): number {
+  return customerId && ONE_PHARMACY_CUSTOMERS.has(customerId) ? 1 : PHARMACY_LINKS_MIN;
+}
+
 /** The farthest a linked pharmacy may stand from one of the customer's active clinics. */
 export const PHARMACY_LINK_RADIUS_METERS = 1500;
 
@@ -478,8 +493,8 @@ export function linkedPharmacyCount(links: ReadonlyArray<{ directOrder: boolean;
 }
 
 /** How many more linked pharmacies the customer needs before its potential can be filled; 0 once it has enough. */
-export function pharmaciesStillNeeded(linked: number): number {
-  return Math.max(0, PHARMACY_LINKS_MIN - linked);
+export function pharmaciesStillNeeded(linked: number, customerId?: string | null): number {
+  return Math.max(0, pharmacyLinksMinFor(customerId) - linked);
 }
 
 /** At the foot of the pharmacies, while the customer has fewer linked than the minimum. */
