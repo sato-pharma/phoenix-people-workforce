@@ -45,6 +45,7 @@ import {
 } from "@/lib/offers/dates";
 import { OFFER_COPY_MAX, appendOfferCopyAddress, planOfferCopies } from "@/lib/offers/copy-recipients";
 import type { OfferCopyDirectory, OfferCopyLevel } from "@/lib/offers/copy-directory";
+import { keepInView } from "@/components/offers/keep-in-view";
 import { OfferCopyPicker } from "@/components/offers/offer-copy-picker";
 import { offerDraftWarnings, offerWarningsFor, type OfferDraftWarning } from "@/lib/offers/draft-checks";
 import { deriveOfferPay } from "@/lib/offers/pay";
@@ -497,8 +498,11 @@ export function OfferComposer({
     return opened ? opened.reference || opened.candidateName : "";
   });
   const offerListRef = useRef<HTMLDivElement | null>(null);
+  const composerRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    if (openedOffer) offerListRef.current?.scrollIntoView({ block: "start" });
+    const list = offerListRef.current;
+    if (!openedOffer || !list) return;
+    return keepInView(list, [composerRef.current ?? list, document.body]);
   }, [openedOffer]);
   const [listStatus, setListStatus] = useState<OfferListFilter["status"]>("all");
   const [listLimit, setListLimit] = useState(OFFER_LIST_PAGE);
@@ -1467,7 +1471,7 @@ export function OfferComposer({
   );
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5" ref={composerRef}>
       {canApprove && awaitingApproval.length > 0 ? (
         <AdminTableShell
           description="Talent Acquisition sent these for your approval. Nothing has reached the candidate. Open one to edit anything, then approve and send it, or reject it back to draft."
