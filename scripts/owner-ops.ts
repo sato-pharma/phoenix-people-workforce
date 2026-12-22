@@ -1692,8 +1692,8 @@ function describeCrmSameCustomer(read: Awaited<ReturnType<typeof crmSameCustomer
 
 /**
  * The "Same customer, other line" card's "Same customer", through its own answerLineLookalike (the route's gate
- * first): the waiting row is validated from the other line's places after every guard is asked again. The runner
- * writes no row itself.
+ * first): the waiting row is validated from the other line's places after every guard is asked again; two rows both
+ * validated are joined on one point instead. The runner writes no row itself.
  */
 async function runCrmSameCustomer(plan: Extract<OwnerOpsPlan, { job: "crm-same-customer" }>, owner: AccessContext) {
   const { assertPermission } = await import("@/lib/auth/permissions");
@@ -1703,11 +1703,15 @@ async function runCrmSameCustomer(plan: Extract<OwnerOpsPlan, { job: "crm-same-c
   const { answerLineLookalike } = await import("@/lib/phoenix-crm/server/line-lookalikes");
 
   const ids = [plan.waitingCustomerId, plan.sourceCustomerId];
+  const before = await crmSameCustomerRows(ids);
   console.log(`Before:
-${describeCrmSameCustomer(await crmSameCustomerRows(ids), ids)}`);
-  const saved = await answerLineLookalike(viewer, { answer: "same", waitingCustomerId: plan.waitingCustomerId, sourceCustomerId: plan.sourceCustomerId });
+${describeCrmSameCustomer(before, ids)}`);
+  // Two rows BOTH validated are the card's other mode, "Same customer — join them": nobody is validated, and the
+  // weaker row's place moves onto the other's point.
+  const join = ids.every((id) => before.customers.some((customer) => String(customer.id) === id && Boolean(customer.validated_at)));
+  const saved = await answerLineLookalike(viewer, { answer: "same", waitingCustomerId: plan.waitingCustomerId, sourceCustomerId: plan.sourceCustomerId, ...(join ? { mode: "join" } : {}) });
   console.log(`
-The app ${plan.apply ? "saved" : "would save"} "Same customer": validated ${saved.validated}`);
+The app ${plan.apply ? "saved" : "would save"} "Same customer": ${join ? "two validated rows joined" : `validated ${saved.validated}`}`);
 
   try {
     console.log(`

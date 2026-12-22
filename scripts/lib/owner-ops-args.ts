@@ -429,8 +429,10 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
   crm-same-customer --waiting <customer id> --source <customer id>
       The Super Admin's "Same customer" on the "Same customer, other line" card (answerLineLookalike):
       the waiting row on one line is validated from the photographed place another line's rep already
-      validated for the same doctor. Every guard of the card is asked again on the area as it stands; a
-      pair he once answered "Not the same" is refused. One pair a run. No note is sent.
+      validated for the same doctor. When both are already validated it is "Same customer — join them":
+      their two places become one point, and each rep keeps the doctor. Every guard of the card is asked
+      again on the area as it stands; a pair he once answered "Not the same" is refused. One pair a run.
+      No note is sent.
   approve-crm-full-name --customer <customer id>
       The Super Admin's "Approve" on a held full name (decideHeldFullName): a doctor whose three names
       matched the board's reading under 60% keeps his old name until this, then takes the held one as the
