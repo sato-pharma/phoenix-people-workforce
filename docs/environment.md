@@ -154,6 +154,18 @@ Set it in Railway only — never in a committed file. How to make the token: `do
 |---|---|
 | META_MARKETING_ACCESS_TOKEN | The token of the read-only system user "Phoenix Marketing" in Meta Business settings, with `ads_read`, `pages_read_engagement`, `pages_show_list`, `instagram_basic` and `business_management`, and the three Satoslim ad accounts, the page and the Instagram account assigned to it. It is sent in the `Authorization` header only, never in an address, and is never logged |
 
+## Satoslim comment replies — Facebook and Instagram (Optional)
+
+Read by `src/lib/satoslim-orders/comments/meta.ts` (owner, 22 Dec 2026). Every five minutes
+(`/api/cron/satoslim-comment-replies`) Phoenix reads the comments under Satoslim's posts and running ads and sends
+one private message to whoever asks the price or how to order. The switch on `/admin/satoslim/comments` starts OFF;
+with it off, without the variable, or on a server that is not production, nothing is read and nothing is sent. Set it
+in Railway only. How to make the token: `docs/owner-operations-recipes.md`, "Satoslim — connect the private replies".
+
+| Variable | Description |
+|---|---|
+| META_COMMENTS_ACCESS_TOKEN | A token of the system user "Phoenix Marketing" with the ten permissions of `SATOSLIM_COMMENTS_PERMISSIONS` (`src/lib/satoslim-orders/comments/rules.ts`). Apart from `META_MARKETING_ACCESS_TOKEN` on purpose: this one can send, that one stays read-only. It is sent in the `Authorization` header only, never in an address, and is never logged |
+
 ## Facebook hiring forms (Optional)
 
 Read by `facebookLeadsConfig` in `src/lib/recruitment/inbound/facebook-lead-parse.ts` (owner, 22 Dec 2026). Somebody
@@ -168,6 +180,7 @@ two may be absent: applicants then arrive up to ten minutes later. How to connec
 | FACEBOOK_LEADS_PAGE_ID | The number of the one Facebook Page that runs the hiring adverts. A lead from any other Page is ignored |
 | FACEBOOK_LEADS_APP_SECRET | The Meta app's secret. It proves a webhook call came from Meta; without it the webhook answers 503 |
 | FACEBOOK_LEADS_VERIFY_TOKEN | Any long random word. Meta repeats it back once, when the webhook address is set |
+
 
 ## Attendance Agent (Optional)
 

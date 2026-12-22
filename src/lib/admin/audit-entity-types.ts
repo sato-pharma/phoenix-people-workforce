@@ -241,6 +241,7 @@ const AUDIT_ENTITY_TYPE_PRESENT: Record<AuditEntityType, true> = {
   satoslim_orders_export: true,
   satoslim_whatsapp_bot: true,
   satoslim_whatsapp_chat: true,
+  satoslim_comment_replies: true,
   support_bot_settings: true,
   support_bot_ticket: true,
   visits_list_export: true,

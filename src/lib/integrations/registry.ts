@@ -486,6 +486,15 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
     credential: { kind: "env", anyOf: [["META_MARKETING_ACCESS_TOKEN"]] },
     health: { kind: "heartbeat", slugs: ["phoenix-satoslim-meta-health"] },
   },
+  {
+    id: "meta-comments",
+    name: "Facebook and Instagram comments (Satoslim)",
+    provider: "Meta",
+    category: "Online orders",
+    usedFor: "Reads the comments under Satoslim's posts and ads and sends one private reply to whoever asks the price, when the switch on the Satoslim comments page is on.",
+    credential: { kind: "env", anyOf: [["META_COMMENTS_ACCESS_TOKEN"]] },
+    health: { kind: "heartbeat", slugs: ["phoenix-satoslim-comment-replies"] },
+  },
   // ── Hiring ─────────────────────────────────────────────────────────────────────────────────────────────
   {
     id: "zoom",
