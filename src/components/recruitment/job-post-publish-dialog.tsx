@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { adminPanelHeaderClassName } from "@/components/admin/admin-design-tokens";
+import { JobPostLinkedInLinkButton } from "@/components/recruitment/job-post-linkedin-link-button";
 import { FormError, FormField } from "@/components/ui/form-kit";
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxFieldClassName, phxSelectClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
 import { useDialogA11y } from "@/components/ui/use-dialog-a11y";
@@ -48,7 +49,7 @@ export function JobPostPublishDialog({ areaNoun, areas, draft, edits, line, regi
   const [ownError, setOwnError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ applyUrl: string; title: string } | null>(null);
+  const [done, setDone] = useState<{ applyUrl: string; linkedInUrl: string | null; title: string } | null>(null);
 
   // Frozen when the dialog opens: the builder rebuilds these on every render, and the picture on show must
   // be the picture the press sends.
@@ -125,10 +126,10 @@ export function JobPostPublishDialog({ areaNoun, areas, draft, edits, line, regi
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
-      const data = (await res.json().catch(() => ({}))) as { applyUrl?: string; message?: string; title?: string };
+      const data = (await res.json().catch(() => ({}))) as { applyUrl?: string; linkedInUrl?: string; message?: string; title?: string };
       if (!res.ok || !data.applyUrl) throw new Error(data.message ?? "The job post could not be published.");
       onArabicSaved({ descriptionAr: descAr.trim(), titleAr: titleAr.trim() });
-      setDone({ applyUrl: data.applyUrl, title: data.title ?? titleEn });
+      setDone({ applyUrl: data.applyUrl, linkedInUrl: data.linkedInUrl ?? null, title: data.title ?? titleEn });
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "The job post could not be published.");
@@ -156,9 +157,12 @@ export function JobPostPublishDialog({ areaNoun, areas, draft, edits, line, regi
                 Open its apply form
               </a>
             </p>
-            <button className={phxButtonGhostClassName} onClick={onClose} type="button">
-              Done
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {done.linkedInUrl ? <JobPostLinkedInLinkButton url={done.linkedInUrl} /> : null}
+              <button className={phxButtonGhostClassName} onClick={onClose} type="button">
+                Done
+              </button>
+            </div>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">

@@ -2,9 +2,10 @@ import { AlertTriangle } from "lucide-react";
 
 import { adminPanelDepthClassName, adminPanelHeaderClassName } from "@/components/admin/admin-design-tokens";
 import { JobPostCloseCardButton } from "@/components/recruitment/job-post-close-card-button";
+import { JobPostLinkedInLinkButton } from "@/components/recruitment/job-post-linkedin-link-button";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { listRequisitions } from "@/lib/recruitment/requisitions";
-import { readOpenCareersCards } from "@/lib/recruitment/job-posts/website";
+import { linkedInApplyUrl, readOpenCareersCards } from "@/lib/recruitment/job-posts/website";
 import { careersGuard, type CareersGuardReport, type OpenCareersCard } from "@/lib/recruitment/job-posts/website-cards";
 
 const panelClassName = `border border-slate-200 bg-white ${adminPanelDepthClassName}`;
@@ -88,7 +89,10 @@ export async function JobPostCareersGuard({ access, canClose, titles }: { access
                     <span className="block font-semibold text-slate-800">{card.title}</span>
                     {card.location ? <span className="block text-xs text-slate-600">{card.location}</span> : null}
                   </span>
-                  {canClose ? <JobPostCloseCardButton cardId={card.id} title={card.title} /> : null}
+                  <span className="flex flex-wrap items-center justify-end gap-2">
+                    <JobPostLinkedInLinkButton url={linkedInApplyUrl(card.slug)} />
+                    {canClose ? <JobPostCloseCardButton cardId={card.id} title={card.title} /> : null}
+                  </span>
                 </li>
               ))}
             </ul>
