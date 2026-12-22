@@ -502,6 +502,8 @@ function theSameCustomerJobIsTheCardsOwnAnswer() {
   const job = source.slice(jobAt, source.indexOf("async function ", jobAt + 1));
   assert.match(job, /await assertPermission\(owner, "phoenix_crm", "approve"\)/, "the route's own gate");
   assert.match(job, /answerLineLookalike\(viewer, \{ answer: "same"/, "the card's own function");
+  // Owner, 22 Dec 2026, "Same doctors": two rows both validated are joined, never sent as a waiting row.
+  assert.match(job, /const join = ids\.every\(.*validated_at.*\);[\s\S]*\.\.\.\(join \? \{ mode: "join" \} : \{\}\)/, "both validated is the card's join mode");
   assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
 }
 

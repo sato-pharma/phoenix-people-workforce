@@ -796,6 +796,11 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 - **Finding the pairs:** the rep's waiting rows (`status pending`, no active place) against the other two lines'
   active, validated rows in the same area code with `similarity(name, name)` (pg_trgm) and the same speciality.
   Read `phoenix_crm_line_lookalike_answers` first: a pair he answered `not_same` stays out.
+- **Both already validated** ("same doctors", two reps, two places within 150 m): the same command. The runner sees
+  both rows validated and sends `mode: "join"` (`joinLineLookalike`): the weaker row's place moves onto the other's
+  point, the visits are measured again and the pair is saved as `same`. Copy both rows' `phoenix_crm_places` and
+  `phoenix_crm_visits` to a dated backup schema first. First used 22 Dec 2026 for four doctors that Ahmed El Sayed
+  (CNS) and Hagar Abu Zeid (Pedia) both validated in Cairo East 2.
 - First run 5 Dec 2026 23:14 Cairo, on the owner's "Approve the 3": Ibrahim Hawas (Pedia, Port Said - Domiat,
   `SEAT-PED-REP-D26`). سلوى أبو النجا and هشام أبو العطا from Ahmed Helal's CNS places, سلام السيد رمضان from Mirna
   Al-Nazmi's Anti Infective place.
