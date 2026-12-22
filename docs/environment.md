@@ -154,6 +154,18 @@ Set it in Railway only — never in a committed file. How to make the token: `do
 |---|---|
 | META_MARKETING_ACCESS_TOKEN | The token of the read-only system user "Phoenix Marketing" in Meta Business settings, with `ads_read`, `pages_read_engagement`, `pages_show_list`, `instagram_basic` and `business_management`, and the three Satoslim ad accounts, the page and the Instagram account assigned to it. It is sent in the `Authorization` header only, never in an address, and is never logged |
 
+## Satoslim comment replies — Facebook and Instagram (Optional)
+
+Read by `src/lib/satoslim-orders/comments/meta.ts` (owner, 22 Dec 2026). Every five minutes
+(`/api/cron/satoslim-comment-replies`) Phoenix reads the comments under Satoslim's posts and running ads and sends
+one private message to whoever asks the price or how to order. The switch on `/admin/satoslim/comments` starts OFF;
+with it off, without the variable, or on a server that is not production, nothing is read and nothing is sent. Set it
+in Railway only. How to make the token: `docs/owner-operations-recipes.md`, "Satoslim — connect the private replies".
+
+| Variable | Description |
+|---|---|
+| META_COMMENTS_ACCESS_TOKEN | A token of the system user "Phoenix Marketing" with the ten permissions of `SATOSLIM_COMMENTS_PERMISSIONS` (`src/lib/satoslim-orders/comments/rules.ts`). Apart from `META_MARKETING_ACCESS_TOKEN` on purpose: this one can send, that one stays read-only. It is sent in the `Authorization` header only, never in an address, and is never logged |
+
 ## Attendance Agent (Optional)
 
 | Variable | Description | Default |
@@ -639,6 +651,9 @@ copies directly with no variable fallback, so deleting the secret copies would s
 | CNS_LINE_MEMBERS_TOKEN | Bearer token the CNS Line detailing app's server sends to `GET /api/integrations/cns-line/members` to learn who may sign in. The answer is `{line, generatedAt, count, hash: "hmac-sha256", emailHashes}`: HMAC-SHA256 under `CNS_LINE_MEMBERS_HASH_KEY` of the work and personal email (trimmed, lower-cased) of every active employee who is on the CNS line (`lines.code = 'cns'`), anywhere up the `manager_hr_id` chain of an active CNS-line employee (their District Manager, National Sales Manager and above), or on Head Office (`lines.code = 'head_office'`, which includes the Marketing Manager), never an address, name or HR id. Its own token, never `CRON_SECRET`, compared in constant time; unset means the route answers 503 to every call (no development bypass), a missing or wrong bearer 401. The CNS Line server holds the same value |
 | CNS_LINE_MEMBERS_HASH_KEY | The HMAC key for the CNS Line members feed's email hashes, kept apart from `CNS_LINE_MEMBERS_TOKEN` so the token can be rotated without changing a single hash (rotating THIS key changes every hash, so the CNS Line server must take the new value at the same time). A plain SHA-256 would not do: work addresses follow first.second@satopharma.com, so an unkeyed list can be reversed in seconds by guessing names. A leaked list cannot be reversed without this key; someone holding both the token and this key can still confirm addresses they guess. Unset or blank means the route answers 503, before any read. The CNS Line server holds the same value |
 | AEGIS_STAFF_FEED_TOKEN | Bearer token AEGIS, the company's separate quality system, sends to `GET /api/integrations/aegis/staff` each night to read the staff list (nine fields per person; active staff and leavers of the last 12 months) and raise joiner, mover and leaver training events. One-way: AEGIS only reads. Its own token, never `CRON_SECRET`; the SHA-256 of the presented token is compared in constant time with the SHA-256 of this value. Unset, a missing bearer and a wrong one all answer a bare 401. Setting it in production is the owner's decision. Account: `docs/aegis-staff-feed.md` |
+| AEGIS_URL | The https address of AEGIS, the company's separate quality system. Unset, everything of AEGIS inside Phoenix is off: no messages, no `/aegis` page, no way in. Set on the page server, and on the worker as a reference to it (`${{phoenix-people-workforce.AEGIS_URL}}`). Account: `docs/aegis-in-phoenix.md` |
+| AEGIS_MESSAGES_TOKEN | Bearer token Phoenix sends to `GET <AEGIS_URL>/api/phoenix/messages` every five minutes to read the short messages AEGIS prepared for people. 32 characters or more; AEGIS holds the same value. Set on the worker, which runs the notification drain. Unset, no message is asked for |
+| AEGIS_ENTRY_PRIVATE_KEY | The private half of the Ed25519 key that signs the ticket a person chooses an AEGIS password with: its 32 bytes, base64url, 43 characters. Only the page server needs it, and AEGIS holds only the public half (`AEGIS_PHOENIX_KEY` there). Unset, no password is chosen from Phoenix |
 
 ### Maps & geo
 | Secret | Purpose |
