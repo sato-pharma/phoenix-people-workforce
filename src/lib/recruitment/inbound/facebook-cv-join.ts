@@ -8,8 +8,8 @@
 // CV came from the person's own live chat, a Facebook applicant gave that very number, the name on the CV is
 // theirs, their record is still open, and it holds no CV yet. One person must answer that, not two.
 //
-// 🔴 AND THE CV ITSELF HAS THE LAST WORD. Printing their number or their email settles it. Printing somebody
-// else's keeps the two apart, and so does a name that is only alike ("عمار" and "Omar", "Samer" and "Sameer")
+// 🔴 AND THE CV ITSELF HAS THE LAST WORD. Printing their number or their email settles it. Printing any other,
+// even one the reader was unsure of, keeps the two apart, and so does a name that is only alike ("عمار" and "Omar", "Samer" and "Sameer")
 // or a message forwarded from another chat, unless their number or email is on the page.
 // Anything short of it, or a read that fails, leaves the CV as a record of its own, as before.
 
@@ -53,12 +53,14 @@ function givenNameAsTyped(name: string): string | undefined {
 
 type ReadCv = { fields: ExtractedCandidateFields } | null;
 
+type PrintedContact = { email: string | null; phone: string | null; sure: boolean };
+
 /**
- * What the document says by itself: whose name, and which number and email are printed on it.
+ * What the document says by itself: whose name, and which numbers and email are printed on it.
  *
  * 🔴 The CV reader fills two gaps from the CHAT, both marked unsure: a header it cannot read gets the sender's
- * profile name, and a CV with no email gets the sender's identifier (rule-extraction/identity.ts). Neither is
- * on the page, so a name that is only the chat's is no name here, and only a sure contact is a contact.
+ * profile name, and a CV with no email gets the sender's number as one (rule-extraction/identity.ts). Neither is
+ * on the page, so a name that is only the chat's is no name here, and an email is one only with its "@".
  */
 function printedOnTheCv(read: ReadCv, fileName: string | null | undefined, chatName: string | null | undefined) {
   const field = (key: string) => {
@@ -68,16 +70,19 @@ function printedOnTheCv(read: ReadCv, fileName: string | null | undefined, chatN
   const letters = (value: string | null | undefined) => String(value ?? "").toLowerCase().replace(/[^\p{L}]/gu, "");
   const name = field("fullName");
   const isTheChats = !name.sure && letters(name.text) === letters(chatName);
-  const sure = (key: string) => (field(key).sure ? field(key).text : "");
+  const email = field("email");
+  const contacts: PrintedContact[] = [
+    { email: email.text.includes("@") ? normalizeEmail(email.text) : null, phone: null, sure: email.sure },
+    ...["phone", "whatsapp"].map((key) => ({ email: null, phone: normalizePhone(field(key).text), sure: field(key).sure })),
+  ];
   return {
-    email: normalizeEmail(sure("email")),
+    contacts: contacts.filter((contact) => contact.email || contact.phone),
     name: resolveCandidateFullNameFromCv({
       extractedConfidence: name.sure ? "high" : "low",
       extractedName: isTheChats ? null : name.text,
       fileName,
       senderFullName: "",
     }),
-    phones: [normalizePhone(sure("phone")), normalizePhone(sure("whatsapp"))].filter((phone) => phone !== null),
   };
 }
 
@@ -112,7 +117,7 @@ async function facebookApplicantsOnNumber(phoneNorm: string): Promise<FacebookAp
   return [...new Map(rows.map((row) => [row.id, row])).values()];
 }
 
-/** Is this CV the applicant's own? Their number or email on it is proof; without one, nothing may speak against it. */
+/** Is this CV the applicant's own? Their number or email, read for sure, is proof; without it, nothing may speak against. */
 function isTheirCv(row: FacebookApplicantRow, cv: ReturnType<typeof printedOnTheCv>, forwarded: boolean): boolean {
   const name = row.full_name ?? "";
   if (!sameApplicantName(name, cv.name)) return false;
@@ -121,10 +126,10 @@ function isTheirCv(row: FacebookApplicantRow, cv: ReturnType<typeof printedOnThe
   const theirNumbers = [row.phone_norm, normalizePhone(row.whatsapp)].flatMap((phone) =>
     phone && phone.length >= 10 ? [phone.slice(-10)] : [],
   );
-  if (theirEmail && cv.email === theirEmail) return true;
-  if (cv.phones.some((printed) => theirNumbers.some((number) => printed.includes(number)))) return true;
-  const saysSomebodyElse = cv.phones.length > 0 || Boolean(theirEmail && cv.email);
-  return !saysSomebodyElse && !forwarded && givenNameAsTyped(name) === givenNameAsTyped(cv.name);
+  const isTheirs = ({ email, phone }: PrintedContact) =>
+    email ? email === theirEmail : theirNumbers.some((number) => phone?.includes(number));
+  if (cv.contacts.some((contact) => contact.sure && isTheirs(contact))) return true;
+  return cv.contacts.every(isTheirs) && !forwarded && givenNameAsTyped(name) === givenNameAsTyped(cv.name);
 }
 
 /** The Facebook applicant this WhatsApp CV belongs to, or null. Never throws: a doubt is a separate record. */

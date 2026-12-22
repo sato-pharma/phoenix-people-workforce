@@ -5,7 +5,7 @@ import JSZip from "jszip";
 
 import { GET as webhookHandshake, POST as webhookPost } from "../app/api/webhooks/facebook/route.ts";
 import { ingestInboundCv, type InboundCvIntakeInput } from "../src/lib/recruitment/inbound/cv-intake-service.ts";
-import { sameApplicantName } from "../src/lib/recruitment/inbound/facebook-cv-join.ts";
+import { facebookApplicantForCv, sameApplicantName } from "../src/lib/recruitment/inbound/facebook-cv-join.ts";
 import { checkFacebookLeads, FACEBOOK_LEADS_CALLBACK_URL } from "../src/lib/recruitment/inbound/facebook-lead-catch-up.ts";
 import {
   ensureInstantFacebookLeads,
@@ -629,6 +629,15 @@ async function joinsTheirWhatsAppCv() {
     });
   }
 
+  // A photo the reader was unsure of: a number that is not theirs still speaks against, and theirs is not yet proof.
+  await afterTheForm(async ({ tables }) => {
+    const ask = (value: string, forwarded = false) =>
+      facebookApplicantForCv(whatsAppCv({ rawMetadata: { forwarded } }), { fields: { phone: { confidence: "low", value } } });
+    assert.equal(await ask("01155555555"), null, "somebody else's number, however faint, keeps the two apart");
+    assert.equal(await ask("01000000001"), tables.ats_candidates[0].id);
+    assert.equal(await ask("01000000001", true), null, "a forwarded CV needs their number read for sure");
+  });
+
   const theirChat = { senderDisplayName: "Stand In Applicant" };
   const called = (name: string) => ({ tables }: StandIn) => void (tables.ats_candidates[0].full_name = name);
   const twin = (standIn: StandIn, over: Row = {}) => standIn.tables.ats_candidates.push({ ...standIn.tables.ats_candidates[0], id: "second-record", ...over });
@@ -657,6 +666,10 @@ async function joinsTheirWhatsAppCv() {
     },
     "a namesake whose CV prints another number": { input: await wordCv("CV.docx", "Stand In Applicant", "Mobile: 01200000009") },
     "a namesake whose CV prints another email": { input: await wordCv("CV.docx", "Stand In Applicant", "somebody.else@example.test") },
+    "a namesake whose CV prints an email, when the form asked for none": {
+      before: ({ tables }) => (tables.ats_candidates[0].email = null),
+      input: await wordCv("CV.docx", "Stand In Applicant", "somebody.else@example.test"),
+    },
     "a brother whose name is only alike in the other script": {
       before: called("عمار محمد حسن"),
       input: await wordCv("CV.docx", "Omar Mohamed Hassan"),
