@@ -56185,6 +56185,9 @@ CREATE TABLE public.ats_whatsapp_classification_sessions (
     extra_current_question_key text,
     extra_answers jsonb DEFAULT '{}'::jsonb NOT NULL,
     reasked_at timestamp with time zone,
+    form_sent_at timestamp with time zone,
+    form_waiting boolean DEFAULT false NOT NULL,
+    form_answered_at timestamp with time zone,
     CONSTRAINT ats_whatsapp_classification_sessions_step_check CHECK ((step = ANY (ARRAY['job_title'::text, 'job_title_other'::text, 'background'::text, 'background_other'::text, 'region'::text, 'region_other'::text, 'area'::text, 'area_other'::text, 'experience'::text, 'salary'::text, 'extra'::text, 'done'::text])))
 );
 
@@ -56267,6 +56270,12 @@ COMMENT ON COLUMN public.ats_whatsapp_classification_sessions.extra_answers IS '
 --
 
 COMMENT ON COLUMN public.ats_whatsapp_classification_sessions.reasked_at IS 'When the in-window re-ask cron re-sent the current question (once per session). Null = never re-asked.';
+
+--
+-- Name: COLUMN ats_whatsapp_classification_sessions.form_waiting; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.ats_whatsapp_classification_sessions.form_waiting IS 'The one-page screening form was the last thing sent; typed text is not an answer to the parked question.';
 
 --
 -- Name: ats_whatsapp_cv_archive; Type: TABLE; Schema: public; Owner: postgres
