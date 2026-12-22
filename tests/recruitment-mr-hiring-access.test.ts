@@ -120,6 +120,7 @@ export function runRecruitmentMrHiringAccessTests() {
   assert.equal(hrRunningRow.can.decideWithoutDsm, true, "HR's row offers the DSM-step decision before the interview has even ended");
   assert.equal(hrRunningRow.can.record, null, "and never as if HR were the DSM giving feedback");
   const firstUnbooked = facts({ results: [result("hr_screening", "pass", "2026-11-08T09:00:00.000Z")] });
+  const dsmUnbooked = facts({ results: screenedAndFirst });
   const unbooked = mayRecordStep(talent, firstUnbooked, "hr_first", { now: NOW });
   assert.ok(unbooked.ok && unbooked.booking === null, "HR records the 1st interview with no booking at all — one held before it was booked");
 
@@ -236,7 +237,14 @@ export function runRecruitmentMrHiringAccessTests() {
   // by the interviewer; after it, nothing more is asked of the interviewer.
   assert.equal(mayRecordStep(dsm, dsmEnded, "dsm", { didNotAttend: true, now: NOW }).ok, true, "the DSM says his candidate didn't attend");
   assert.equal(mayRecordStep(talent, dsmRunning, "dsm", { didNotAttend: true, now: NOW }).ok, true, "HR says it as soon as the candidate apologises");
-  assert.equal(mayRecordStep(talent, firstUnbooked, "hr_first", { didNotAttend: true, now: NOW }).ok, false, "nobody misses an interview that was never booked");
+  // Omnia, 22 Dec 2026: at the 1st interview with nothing booked in Phoenix, HR found no "Didn't attend".
+  assert.equal(mayRecordStep(talent, firstUnbooked, "hr_first", { didNotAttend: true, now: NOW }).ok, true, "HR says it with no booking in Phoenix");
+  assert.equal(buildMrRow(talent, record(firstUnbooked), NOW).can.didNotAttend, true, "and the form offers it");
+  assert.equal(mayRecordStep(dsm, dsmUnbooked, "dsm", { didNotAttend: true, now: NOW }).ok, false, "a manager never does without a booking");
+  assert.equal(buildMrRow(talent, record(dsmUnbooked), NOW).can.didNotAttend, true, "HR does at the DSM's interview too");
+  const firstMissed = facts({ ...firstUnbooked, results: [...firstUnbooked.results, result("hr_first", "did_not_attend", "2026-11-10T09:00:00.000Z")] });
+  assert.equal(mayRecordStep(talent, firstMissed, "hr_first", { didNotAttend: true, now: NOW }).ok, false, "and never twice for the same miss");
+  assert.deepEqual(buildMrRow(talent, record(firstMissed), NOW).can.book, ["hr_first"], "what is next is a new time");
   assert.equal(mayRecordStep(talent, dsmAnswered, "dsm", { didNotAttend: true, now: NOW }).ok, false, "nor one already answered");
   assert.equal(buildMrRow(dsm, record(dsmEnded), NOW).can.didNotAttend, true, "the DSM's form offers it");
   assert.equal(buildMrRow(talent, record(fresh), NOW).can.didNotAttend, false, "the screening never does");

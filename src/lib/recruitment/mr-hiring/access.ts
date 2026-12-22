@@ -26,7 +26,7 @@ import {
   mrBookingMissed,
   mrHiringStage,
   mrInterviewEnded,
-  mrReschedulableBooking,
+  mrMayMarkAbsent,
   type MrBookingFact,
   type MrCandidateFacts,
   type MrRecommendationFact,
@@ -134,9 +134,9 @@ export function mayRecordStep(
   }
   const booking = round ? latestRoundBooking(facts, round) : null;
 
-  // "Didn't attend" is said of an interview that is booked and has no answer yet, by anyone's hand.
-  if (options.didNotAttend && !mrReschedulableBooking(stage)) {
-    return { ok: false, reason: "There is no booked interview waiting for an answer, so nobody missed one." };
+  // "Didn't attend" is said of a booked interview with no answer yet, or by HR of one never booked here.
+  if (options.didNotAttend && !mrMayMarkAbsent(stage, viewer.canWork)) {
+    return { ok: false, reason: "There is no interview waiting for an answer, so nobody missed one." };
   }
 
   // HR is never held by the clock, the booking or the seat (owner, 8 Nov 2026). At the DSM step a
