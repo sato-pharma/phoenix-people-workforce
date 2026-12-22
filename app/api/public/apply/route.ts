@@ -133,7 +133,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   // Everything that is not the file or the bot-check token, keyed exactly as the schema posts it.
   const answers: Record<string, string> = {};
   for (const [key, value] of form.entries()) {
-    if (key === "cv" || key === "recaptchaToken" || key === "captchaToken" || key === "captchaProvider" || key === "role") continue;
+    if (key === "cv" || key === "recaptchaToken" || key === "captchaToken" || key === "captchaProvider" || key === "role" || key === "ref") continue;
     if (typeof value === "string") answers[key] = value;
   }
 
@@ -166,6 +166,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     fullName: raw.fullName.trim(),
     phone: raw.phone.trim(),
     role,
+    sourceRef: String(form.get("ref") ?? "") || null,
   });
 
   if (outcome.ok) {

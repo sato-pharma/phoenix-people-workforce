@@ -25,6 +25,7 @@ import { consumePublicApplyAiRead } from "@/lib/recruitment/inbound/public-apply
 import { candidateRegionCodes, candidateRegionLabels } from "@/lib/recruitment/candidate-region";
 import type { CandidateRoleFamily } from "@/lib/recruitment/candidate-role-family";
 import { recruitmentDb } from "@/lib/recruitment/db";
+import { isValidChannelCode, normalizeChannelCode } from "@/lib/recruitment/outreach/channel-code";
 import {
   ingestInboundCv,
   maxInboundCvBytes,
@@ -750,7 +751,19 @@ export type WebsiteApplySubmission = {
   phone: string;
   classification: WebsiteApplyClassification;
   attachment: InboundCvAttachment;
+  /** The `ref` of the apply link the person opened (a channel code such as PX-LNKD), as the website posted it. */
+  sourceRef: string | null;
 };
+
+/**
+ * The covering message the intake reads, with the apply link's channel code on the end in the same
+ * "Ref: PX-…" words a WhatsApp applicant sends, so ingestInboundCv stamps the channel by its one reader.
+ * Anything that is not a well-formed code is left out: a mangled link never costs an application.
+ */
+export function websiteApplyCoverMessage(jobTitle: string, sourceRef: string | null | undefined): string {
+  const message = `Applied via the Sato Pharma careers website for: ${jobTitle}`;
+  return isValidChannelCode(sourceRef) ? `${message}. Ref: ${normalizeChannelCode(sourceRef)}` : message;
+}
 
 export type WebsiteApplyOutcome =
   /** `endedMessage` is set when an answer ended the application early: the CV and answers are
@@ -839,7 +852,7 @@ export async function submitWebsiteApplication(input: WebsiteApplySubmission): P
       aiBudget: consumePublicApplyAiRead,
       // What the applicant applied for is known here, not guessed from the CV — but the covering
       // message still helps extraction answer the other fields, exactly as an email subject does.
-      coverMessage: `Applied via the Sato Pharma careers website for: ${input.role.jobTitle}`,
+      coverMessage: websiteApplyCoverMessage(input.role.jobTitle, input.sourceRef),
       // The role is known now and written to the record only after this call, so the new-CV alert is
       // told it directly — an HR applicant is never named to the Talent Acquisition seat.
       declaredRoleFamily: input.role.roleFamily,

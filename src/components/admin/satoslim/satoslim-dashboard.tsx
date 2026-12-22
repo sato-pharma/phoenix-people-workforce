@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { Boxes, Download, MessageCircle, PackageCheck, ReceiptText, RotateCcw, ShoppingBag, TriangleAlert } from "lucide-react";
+import { BadgeCheck, Banknote, Boxes, Download, MessageCircle, PackageCheck, ReceiptText, RotateCcw, ShoppingBag, TrendingUp, TriangleAlert } from "lucide-react";
 
 import { AdminCallout, AdminPageHero, AdminStatCard, AdminTableShell } from "@/components/admin/admin-design-system";
 import { SatoslimReturnsUpload } from "./returns-upload";
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxFieldClassName, phxLabelClassName } from "@/components/ui/form-tokens";
 import type { PhoenixRole } from "@/lib/auth/permissions";
-import { canManageSatoslimWhatsApp, canSeeSatoslimMetaHealth, canViewSatoslimChats } from "@/lib/satoslim-orders/access";
+import { canManageSatoslimWhatsApp, canSeeSatoslimAdSpend, canSeeSatoslimMetaHealth, canViewSatoslimChats } from "@/lib/satoslim-orders/access";
+import { readSatoslimAdSpendView } from "@/lib/satoslim-orders/meta/ad-spend";
 import { readSatoslimMetaHealthView } from "@/lib/satoslim-orders/meta/health";
 import { statusLabel } from "@/lib/satoslim-orders/normalize";
 import { readSatoslimSummary } from "@/lib/satoslim-orders/summary";
@@ -62,12 +63,30 @@ export function satoslimPeriodFromParams(params: Record<string, string | string[
 
 type Column = { label: string; width: string; align?: "right" };
 
-/** A table on desktop, stacked cards on a phone — never a sideways scroll. */
-function FitTable({ columns, rows, empty }: { columns: Column[]; rows: Array<Array<string>>; empty: string }) {
+/** A cell's first line, and anything after a line break under it, smaller. Each line takes its own direction. */
+function CellLines({ text }: { text: string }) {
+  const [first, ...rest] = text.split("\n");
+  if (rest.length === 0) return first;
+  return (
+    <>
+      <span className="block" dir="auto">
+        {first}
+      </span>
+      {rest.map((line) => (
+        <span key={line} className="block text-xs font-normal text-slate-500" dir="auto">
+          {line}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** A table on desktop, stacked cards on a phone — never a sideways scroll. `wide`: many columns, so a tablet gets the cards too. */
+function FitTable({ columns, rows, empty, wide = false }: { columns: Column[]; rows: Array<Array<string>>; empty: string; wide?: boolean }) {
   if (rows.length === 0) return <p className="p-4 text-sm text-slate-600">{empty}</p>;
   return (
     <>
-      <table className="hidden w-full table-fixed text-sm md:table">
+      <table className={`hidden w-full table-fixed text-sm ${wide ? "xl:table" : "md:table"}`}>
         <colgroup>
           {columns.map((column) => (
             <col key={column.label} style={{ width: column.width }} />
@@ -91,18 +110,18 @@ function FitTable({ columns, rows, empty }: { columns: Column[]; rows: Array<Arr
                   className={`break-words px-3 py-2 text-slate-800 ${columns[cellIndex]?.align === "right" ? "text-right tabular-nums" : ""}`}
                   dir="auto"
                 >
-                  {cell}
+                  <CellLines text={cell} />
                 </td>
               ))}
             </tr>
           ))}
         </tbody>
       </table>
-      <ul className="divide-y divide-slate-200 md:hidden">
+      <ul className={`divide-y divide-slate-200 ${wide ? "xl:hidden" : "md:hidden"}`}>
         {rows.map((row, index) => (
           <li key={index} className="space-y-1 px-4 py-3">
             <p className="break-words font-semibold text-slate-900" dir="auto">
-              {row[0]}
+              <CellLines text={row[0]} />
             </p>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
               {row.slice(1).map((cell, cellIndex) => (
@@ -116,6 +135,90 @@ function FitTable({ columns, rows, empty }: { columns: Column[]; rows: Array<Arr
         ))}
       </ul>
     </>
+  );
+}
+
+const AD_COST_CARDS = [
+  { icon: Banknote, tone: "blue" },
+  { icon: TrendingUp, tone: "emerald" },
+  { icon: ShoppingBag, tone: "violet" },
+  { icon: ReceiptText, tone: "orange" },
+  { icon: BadgeCheck, tone: "emerald" },
+  { icon: TriangleAlert, tone: "rose" },
+] as const;
+
+const adCostColumns = (first: string): Column[] => [
+  { label: first, width: "27%" },
+  { label: "Spent", width: "11%", align: "right" },
+  { label: "Orders", width: "8%", align: "right" },
+  { label: "Meta's count", width: "9%", align: "right" },
+  { label: "Confirmed", width: "11%", align: "right" },
+  { label: "Cost per order", width: "11%", align: "right" },
+  { label: "Cost per confirmed", width: "12%", align: "right" },
+  { label: "Sales per EGP", width: "11%", align: "right" },
+];
+
+/**
+ * "What the Meta ads cost" (owner, 22 Dec 2026): each campaign's spend beside the live orders it brought, for the period
+ * chosen above. Read from the days the hourly job saved; every word and figure is built in
+ * src/lib/satoslim-orders/meta/ad-spend-shape.ts (adSpendView), and nothing unread is a zero.
+ */
+async function SatoslimAdCosts({ from, to }: { from: string; to: string }) {
+  const view = await readSatoslimAdSpendView(from, to);
+
+  return (
+    <section aria-label="What the Meta ads cost" className="space-y-5">
+      <AdminTableShell
+        title="What the Meta ads cost"
+        description="Facebook and Instagram spend as Meta reports it, before any tax, read every hour, beside the live orders each campaign brought. Confirmed means the buyer confirmed the order, not that it was delivered and paid; the newest buyers may not have answered yet. TikTok's spend is not here."
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4">
+          <p className="text-sm text-slate-600">{view.readAt ? `Last read from Meta on ${view.readAt} (Cairo).` : null}</p>
+          {view.cards.length > 0 ? (
+            <a href={`/api/admin/satoslim/ad-costs/export?from=${from}&to=${to}`} download className={phxButtonGhostClassName}>
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Export what the ads cost (Excel)
+            </a>
+          ) : null}
+        </div>
+        {view.notices.length > 0 ? (
+          <div className="space-y-3 p-4">
+            {view.notices.map((notice) => (
+              <AdminCallout key={notice.text} tone={notice.tone}>
+                <span>{notice.text}</span>
+              </AdminCallout>
+            ))}
+          </div>
+        ) : null}
+        {view.cards.length > 0 ? (
+          <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
+            {view.cards.map((card, index) => {
+              const { icon: Icon, tone } = AD_COST_CARDS[index % AD_COST_CARDS.length];
+              return <AdminStatCard key={card.label} icon={<Icon className="h-5 w-5" />} label={card.label} value={card.value} description={card.description} tone={tone} size="compact" />;
+            })}
+          </div>
+        ) : null}
+        {view.verdicts.length > 0 ? (
+          <ul className="space-y-1 px-4 pb-4 text-sm text-slate-800">
+            {view.verdicts.map((verdict) => (
+              <li key={verdict} className="break-words">
+                {verdict}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {view.cards.length > 0 ? <FitTable wide columns={adCostColumns("Campaign")} rows={view.rows} empty="Meta reports no spend in this period." /> : null}
+      </AdminTableShell>
+
+      {view.daily.rows.length > 1 ? (
+        <AdminTableShell
+          title={view.daily.by === "month" ? "What the Meta ads cost, by month" : "What the Meta ads cost, by day"}
+          description="Newest first, in Cairo days: the spend, and every order Facebook and Instagram brought, with a campaign number or without."
+        >
+          <FitTable wide columns={adCostColumns(view.daily.by === "month" ? "Month" : "Day")} rows={view.daily.rows} empty="Meta reports no spend in this period." />
+        </AdminTableShell>
+      ) : null}
+    </section>
   );
 }
 
@@ -449,12 +552,18 @@ export async function SatoslimDashboard({
         </>
       )}
 
+      {/* What the ads cost is the Super Admin's alone too: not drawn, and not read, for any other seat. */}
+      {canSeeSatoslimAdSpend(role) ? <SatoslimAdCosts from={from} to={to} /> : null}
+
       {/* Meta account health is the Super Admin's alone (owner, 8 Dec 2026): not drawn, and not read, for any other seat. */}
       {canSeeSatoslimMetaHealth(role) ? <SatoslimMetaHealth role={role} /> : null}
 
-      <AdminTableShell title="Load the agency's returns sheet" description="The daily returns sheet (المرتجعات): one row per returned order, with its order number. Start from the blank template; loading the same sheet twice changes nothing. The export holds the returns of the period chosen above.">
-        <SatoslimReturnsUpload today={today} from={from} to={to} />
-      </AdminTableShell>
+      {/* The 11:00 returns reminder's button lands here (src/lib/satoslim-orders/returns-reminder.ts). */}
+      <div id="returns-sheet" className="scroll-mt-24">
+        <AdminTableShell title="Load the agency's returns sheet" description="The daily returns sheet (المرتجعات): one row per returned order, with its order number. Start from the blank template; loading the same sheet twice changes nothing. The export holds the returns of the period chosen above.">
+          <SatoslimReturnsUpload today={today} from={from} to={to} />
+        </AdminTableShell>
+      </div>
     </div>
   );
 }

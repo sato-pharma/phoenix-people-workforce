@@ -428,6 +428,8 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   // ── Satoslim online orders ──────────────────────────────────────────────────────────────────
   // The 09:00 daily email to the CEO, copied to the Finance and Admin Manager and the Marketing Manager (owner, 6 Dec 2026).
   { module: "satoslim", eventType: "satoslim_daily_report", label: "Satoslim online orders and returns: daily, weekly (Saturdays) and monthly (the 1st)", sentFrom: ["src/lib/satoslim-orders/daily-report.ts"], delivery: "direct_email" },
+  // The daily 11:00 reminder to Ahmed Amin, copied to the Finance and Admin Manager (owner, 22 Dec 2026).
+  { module: "satoslim", eventType: "satoslim_returns_reminder", label: "Satoslim returns: the daily 11:00 reminder to upload them", sentFrom: ["src/lib/satoslim-orders/returns-reminder.ts"], delivery: "direct_email" },
 
   // ── System and operations ───────────────────────────────────────────────────────────────────
   { module: "system", eventType: "daily_hr_digest", label: "The daily HR digest", sentFrom: ["src/lib/notifications/telegram-operations.ts"] },
@@ -507,6 +509,7 @@ export const UNTYPED_SENDS: ReadonlyArray<{ channel: "email" | "telegram"; file:
   { channel: "telegram", file: "src/lib/recruitment/inbound/whatsapp-conversation-mirror.ts", label: "A copy of a candidate's WhatsApp conversation" },
   { channel: "telegram", file: "src/lib/satoslim-orders/comments/run.ts", label: "The Super Admin's alert when Meta refuses the private replies to Satoslim's comments" },
   { channel: "telegram", file: "src/lib/satoslim-orders/meta/health.ts", label: "The Super Admin's alert when Meta changes a Satoslim ad account or rejects an ad" },
+  { channel: "telegram", file: "src/lib/satoslim-orders/meta/ad-spend.ts", label: "The Super Admin's alert when a Satoslim campaign costs far more than usual for each confirmed order, or Meta stops saying what an ad account spent" },
   { channel: "telegram", file: "src/lib/satoslim-orders/whatsapp/delivery.ts", label: "The Super Admin's alert when Meta refuses Satoslim order confirmations (no payment method, numbers off WhatsApp)" },
 ];
 

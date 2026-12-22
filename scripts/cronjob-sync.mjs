@@ -161,6 +161,13 @@ const JOBS = {
     schedule: { hours: [8], minutes: [30], mdays: [-1], months: [-1], wdays: [-1] },
     requestTimeout: 300,
   },
+  "satoslim-returns-reminder": {
+    title: "Phoenix — Satoslim returns reminder",
+    path: "/api/cron/satoslim-returns-reminder",
+    // 11:00 Cairo every day, Fridays included (owner, 22 Dec 2026), matching JOB_SCHEDULES. One short email.
+    schedule: { hours: [11], minutes: [0], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 300,
+  },
   "satoslim-meta-health": {
     title: "Phoenix — Satoslim Meta account health",
     path: "/api/cron/satoslim-meta-health",
@@ -169,6 +176,15 @@ const JOBS = {
     // the page and its Instagram account), answered in a few seconds. With no META_MARKETING_ACCESS_TOKEN the
     // run answers { ran: false } and reads nothing.
     schedule: { hours: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23], minutes: [57], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 300,
+  },
+  "satoslim-ad-spend": {
+    title: "Phoenix — Satoslim Meta ad spend",
+    path: "/api/cron/satoslim-ad-spend",
+    // Every hour at :25 (owner, 22 Dec 2026), matching JOB_SCHEDULES. Read-only: what each Meta campaign spent over the
+    // last ten Cairo days, about a dozen GETs answered in some four seconds. With no META_MARKETING_ACCESS_TOKEN the
+    // run answers { ran: false } and reads nothing.
+    schedule: { hours: [-1], minutes: [25], mdays: [-1], months: [-1], wdays: [-1] },
     requestTimeout: 300,
   },
   "satoslim-comment-replies": {
