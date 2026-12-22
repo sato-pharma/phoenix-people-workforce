@@ -3592,6 +3592,7 @@ import { runPhoenixCrmPlanReadLimitTests } from "./phoenix-crm-plan-read-limit.t
 import { runPortalLandingLightOpenTests } from "./portal-landing-light-open.test.ts";
 import { runWhatsAppScreeningFormTests } from "./whatsapp-screening-form.test.ts";
 import { runWhatsAppScreeningFormCrossingTests } from "./whatsapp-screening-form-crossings.test.ts";
+import { runWhatsAppLiveChatTests } from "./whatsapp-live-chat.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -14048,6 +14049,7 @@ await runTest("the portal landing, where a rep's day lives, opens without other 
 await runTest("the Team tab's first wave is one call (19 Dec 2026, owner: \"Fold the reads\"): phoenix_crm_team_board_rows answers the waiting requests, off-plan visits and week edits, the day's starts, plans, visits and far holds, and the Administrator's reversible decisions together, read-only and service-role only; every section selects every column of the read it replaces, the rows come back in the chunked reads' order, each section goes to the loader that read it, and a failed call reads each one separately as before", runPhoenixCrmTeamBoardRowsTests);
 await runTest("the one-page WhatsApp screening form (sent once, taken once, the chat underneath)", runWhatsAppScreeningFormTests);
 await runTest("what an applicant can do that crosses the one-page form (a double tap, words or a voice note instead, a form never delivered, late or twice, a restart in the middle)", runWhatsAppScreeningFormCrossingTests);
+await runTest("the live WhatsApp chat (23 Dec 2026, owner: \"fix the four old faults in the live chat\"): a second CV a minute after the question brings it again once, somebody hired and still here is asked nothing while somebody who left is, \"Almost done\" is said only when it is true, and an ending rule he took away turns nobody away", runWhatsAppLiveChatTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

@@ -119,7 +119,7 @@ async function writingInsteadOfTheForm(): Promise<void> {
   assert.equal(row(down).form_waiting, true);
 
   const wordless = async (message: Row) => {
-    // Minutes after the form, when a CV by itself brings no question again.
+    // Minutes after the form, when a CV by itself would bring a question too: still only one goes out.
     const justNow = { form_sent_at: minutesAgo(5), started_at: minutesAgo(6), updated_at: minutesAgo(5) };
     const standIn = scene({ session: { ...WAITING, ...justNow } });
     let outcomes: string[] = [];

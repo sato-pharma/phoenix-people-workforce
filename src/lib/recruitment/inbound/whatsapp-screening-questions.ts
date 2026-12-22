@@ -425,11 +425,17 @@ export function nextActiveQuestion(
   answeredKeys: ReadonlySet<string>,
   answers: Readonly<Record<string, string>> = {},
 ): ScreeningQuestion | null {
-  return (
-    activeQuestions.find(
-      (question) =>
-        !answeredKeys.has(question.questionKey) && questionIsVisible(question, answers, activeQuestions),
-    ) ?? null
+  return questionsStillToAsk(activeQuestions, answeredKeys, answers)[0] ?? null;
+}
+
+/** Every question they would be asked from here, as things stand: the next one first. */
+export function questionsStillToAsk(
+  activeQuestions: readonly ScreeningQuestion[],
+  answeredKeys: ReadonlySet<string>,
+  answers: Readonly<Record<string, string>>,
+): ScreeningQuestion[] {
+  return activeQuestions.filter(
+    (question) => !answeredKeys.has(question.questionKey) && questionIsVisible(question, answers, activeQuestions),
   );
 }
 
@@ -454,7 +460,10 @@ export function decideNextExtraStep(input: {
     const option = (currentQuestion.options ?? []).find((candidate) => candidate.value === answer.value);
     if (!option) return { outcome: "unknown_value" };
     answerValue = option.title;
-    const endOn = currentQuestion.endOn;
+    // The question may have been retired, or taken off this role, while it was on their phone. Their
+    // answer is still kept, but a rule the owner took away turns nobody away.
+    const stillAsked = activeQuestions.some((question) => question.questionKey === currentQuestion.questionKey);
+    const endOn = stillAsked ? currentQuestion.endOn : null;
     if (endOn && endOn.values.includes(option.value) && endOn.message.trim()) {
       return { answerValue, message: endOn.message, outcome: "ended" };
     }
