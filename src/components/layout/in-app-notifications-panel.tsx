@@ -270,21 +270,22 @@ export function InAppNotificationsPanel({
                         <div className="min-w-0">
                           {/* Wraps, never truncates — the owner's standing no-ellipsis rule.
                               Vertical space is free here; the panel already scrolls. */}
-                          <p className={cn("break-words text-sm font-black", panelText.title)}>
+                          {/* dir="auto": a notice written in Arabic (AEGIS writes them so) reads from the right. */}
+                          <p className={cn("break-words text-sm font-black", panelText.title)} dir="auto">
                             {notification.primaryText}
                           </p>
-                          <p className={cn("mt-0.5 text-xs font-bold leading-5", panelText.body)}>
+                          <p className={cn("mt-0.5 text-xs font-bold leading-5", panelText.body)} dir="auto">
                             {notification.title}
                           </p>
                         </div>
                       ) : (
-                        <p className={cn("text-sm font-black", panelText.title)}>{notification.title}</p>
+                        <p className={cn("text-sm font-black", panelText.title)} dir="auto">{notification.title}</p>
                       )}
                       {notification.href ? (
                         <ChevronRight className={cn("mt-0.5 h-4 w-4 shrink-0", panelText.muted)} />
                       ) : null}
                     </div>
-                    <p className={cn("mt-0.5 text-xs leading-5", panelText.body)}>{notification.message}</p>
+                    <p className={cn("mt-0.5 text-xs leading-5", panelText.body)} dir="auto">{notification.message}</p>
                     {notification.details?.length ? (
                       <div className="mt-2 grid gap-1">
                         {notification.details.slice(0, 6).map((detail) => (

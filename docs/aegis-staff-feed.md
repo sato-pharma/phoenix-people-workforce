@@ -10,8 +10,9 @@ turns each difference into a **joiner**, **mover** or **leaver** event, which as
 training. EDA's inspection found that HR did not tell pharmacovigilance about staff changes, and this
 feed is part of the fix.
 
-**The link runs one way.** Phoenix publishes the list and AEGIS reads it. Nothing ever comes back:
-the route is GET only, writes nothing, and Phoenix takes no input from AEGIS.
+**This link runs one way.** Phoenix publishes the list and AEGIS reads it. Nothing comes back through it:
+the route is GET only and writes nothing. What Phoenix reads from AEGIS (its messages to people) is another
+link, asked for by Phoenix, with its own token: `docs/aegis-in-phoenix.md`.
 
 ## Who is in
 

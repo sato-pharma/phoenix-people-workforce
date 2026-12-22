@@ -71,6 +71,7 @@ export const PAGE_TIMING_SECTIONS: readonly string[] = [
   "spotlight",
   "workspace",
   // Signed-in pages at the top of app/.
+  "aegis",
   "employee",
   "marketing-requests",
   "overview",

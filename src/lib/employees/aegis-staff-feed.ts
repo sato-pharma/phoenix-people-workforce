@@ -21,7 +21,8 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
  * AEGIS is Sato Pharma's quality management system: its own code, database, sign-in and hosting. It
  * pulls this list once a night and turns the differences into joiner, mover and leaver events that
  * assign SOP training (EDA's inspection found HR did not tell pharmacovigilance about staff changes).
- * The link is ONE-WAY: Phoenix publishes, AEGIS reads, and nothing ever comes back.
+ * The link is ONE-WAY: Phoenix publishes, AEGIS reads, and nothing comes back through it. (What Phoenix
+ * reads from AEGIS is another link, with its own token: src/lib/aegis/.)
  *
  *  - MINIMAL BY DESIGN (data protection). Each person carries exactly nine fields — `AegisStaffMember`
  *    below — and the database read itself selects no salary, phone, national id or address column.

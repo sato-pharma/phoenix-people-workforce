@@ -190,6 +190,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `employees-history` — Employees — the change history: the two logs and the panel that reads them | `src/lib/employees/change-history*.ts` and 4 more |
 | `resignations` — Resignations — completing an exit and the seat it frees | `src/lib/resignations/**` and 4 more |
 | `trusted-timestamps` — Trusted timestamps — accepted offers and resignations sealed by FreeTSA or DigiCert | `src/lib/documents/**` and 4 more |
+| `aegis-in-phoenix` — AEGIS inside Phoenix — the quality system's messages and the way to an AEGIS password | `src/lib/aegis/**` and 7 more |
 | `open-badges` — Open Badges — the signed badges a field coaching and a training earn | `src/lib/badges/**` and 10 more |
 | `probation` — Probation and employee milestones | `src/lib/{probation,milestones}/**` and 4 more |
 | `time-off` — Vacations, attendance and calendars | `src/lib/{vacation,attendance,excuses,early-birds,hr-calendar,private-calendar,calendar}/**` and 7 more |
