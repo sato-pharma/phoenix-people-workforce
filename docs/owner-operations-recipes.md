@@ -379,6 +379,51 @@ both CVs. Find them in Needs placing by a `phone_norm` that another live record 
   `ats_workspace_counts(...)` → `by_tab.needs_placing`.
 - **First run:** 19 Dec 2026, Omar Fathy Ali, then six more pairs. Needs placing went from 64 to 54.
 
+### Facebook hiring forms — connect the Page ("connect the Facebook forms", "the Facebook token is in Railway")
+
+- **What it is (22 Dec 2026):** somebody who fills in the form on a Facebook or Instagram hiring advert becomes a
+  candidate, with their answers, and Talent Acquisition gets the usual new-applicant notice. Meta calls
+  `/api/webhooks/facebook` at once; every ten minutes `runFacebookLeadCheck`
+  (`src/lib/recruitment/inbound/facebook-lead-catch-up.ts`) asks Meta for anything missed. The state is the "Facebook
+  hiring forms" panel on Inbound CV Intake Health. Phoenix sends nothing to the applicant and changes no advert.
+- **His hand, and only his:** a Meta app and a system user in the business that OWNS the hiring Page (a system user
+  can use only an app of its own business), with the Page assigned to the system user including its adverts and leads,
+  and the token generated with `leads_retrieval`, `pages_manage_metadata`, `pages_show_list`, `pages_read_engagement`
+  and `ads_management`. If the business limits who may read leads (Business settings → Integrations → Leads access),
+  the system user and the app are added there. A session never generates, reads or pastes the token or the app secret.
+- **Storing them:** he presses Copy in Meta, then runs one line for each:
+  `& ~/.claude/scripts/satoslim-meta-token-to-railway.ps1 -Name FACEBOOK_LEADS_ACCESS_TOKEN`, and the same with
+  `-Name FACEBOOK_LEADS_APP_SECRET`. The session sets `FACEBOOK_LEADS_PAGE_ID` and a random
+  `FACEBOOK_LEADS_VERIFY_TOKEN` on the app, and all four on the worker as references to the app's.
+- **Nothing is clicked for the webhook:** once the four keys are live the next check sets the address and switches on
+  the Page's `leadgen` notice itself. If the Meta app already sends its Page events elsewhere it changes nothing,
+  and the panel says so; applicants still arrive, up to ten minutes later.
+- **Proof:** the token is in use only once `/api/healthz` `startedAt` is later than the save. Then
+  `select value from ats_recruitment_settings where key = 'facebook_leads_status'`: `error` null, `instant` true, and
+  the hiring forms listed by name. A form listed under `otherForms` is not read: its name or a question must mention
+  the job. When people answer a form that mentions neither a job nor a sale, the desk gets one notice asking which it
+  is. If it IS for hiring, teach `isHiringForm` its wording, ship that, then queue its leads again from Meta (kept
+  90 days): the first pass closed them as "ignored", so their queue rows go back to `queued` by hand. Meta's own test lead (Lead Ads Testing Tool) proves the road and is never made a candidate.
+- **A Medical Rep** from Facebook waits as held in Medical Rep Hiring until their CV reaches a company WhatsApp line
+  (his rule of 7 Nov 2026); every other role is ready at once.
+- **Their CV on WhatsApp joins the same record** (owner, 23 Dec 2026) when it comes from their own chat, on the number
+  the form gave, with their name on the CV, onto an open record that has no CV yet (`facebook-cv-join.ts`). A CV that prints
+  another person's number or email stays apart. Anything less, or WhatsApp first and the form afterwards, makes two records that the duplicate check pairs.
+- **The form he builds on Meta** (his hand; a session never makes or edits one):
+  - One form per job, named `Hiring - <job title>`, for example `Hiring - Medical Representative`. The name is how
+    Phoenix knows the form is for hiring and which job it is.
+  - Meta's own questions: Full name, Phone number, Email, City. Email is always asked: it is the surest match later.
+  - His own questions, multiple choice: "Which governorate do you want to work in?" with the governorates by name, and
+    "Years of experience" with Fresh graduate, Less than 1 year, 1 - 3 years, 3 - 5 years, More than 5 years. Short
+    answer: "Expected salary". All of these were read into the right fields on 23 Dec 2026.
+  - The last screen's button is "Visit website" to the hiring WhatsApp line with a message ready to send, the job's
+    name in it: `https://wa.me/<hiring line>?text=Hello%2C%20I%20applied%20on%20Facebook%20for%20Medical%20Representative.%20This%20is%20my%20CV.`
+    The line is read live from the recruitment settings, never from memory.
+  - Its words, in Arabic: "شكرًا لك. باقي خطوة واحدة: السيرة الذاتية" · "اضغط الزر لفتح واتساب، ثم أرفق سيرتك الذاتية (PDF أو Word)
+    وأرسلها من نفس الرقم الذي كتبته في النموذج." · button "إرسال السيرة الذاتية". In English: "Thank you. One step left: your CV" ·
+    "Press the button to open WhatsApp, then attach your CV (PDF or Word) and send it from the same number you wrote
+    in this form." · button "Send my CV". Somebody who sends the message without a CV is asked for the file by the bot.
+
 ## Medical insurance
 
 ### Fill the Employee Master from the medical insurance register ("sync insurance to the master")
@@ -1268,6 +1313,26 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   clearly more orders after a CLICK than the store holds with its number (buyers who only saw the ad are never in that
   count, because no link could carry them). Some of its ads carry a fixed word (`conv_broad`) or
   nothing where the number should be. The cure is in the ad's link, on the agency's side: `utm_campaign={{campaign.id}}`.
+
+### Satoslim shop visitors ("where do the shop's visitors leave", "Google Analytics on the Satoslim shop")
+
+- **Where:** "Where the shop's visitors leave" on the Satoslim dashboard, for the period chosen at the top, for every seat
+  of that page. Google is asked when the page opens (`readSatoslimVisitorSteps`, `src/lib/satoslim-orders/visitor-steps.ts`);
+  nothing is stored in Phoenix. Counting began 23 Dec 2026, 00:59 Cairo; there is nothing from before it.
+- **How it is built (23 Dec 2026, on his word):** Google Analytics account "Satoslim" (`421804970`), property "Satoslim
+  shop" (`571376733`), web number `G-4RPGW2HE32`, under the login phoenixx.oag@gmail.com. One tag, "Google Analytics -
+  Satoslim shop", in the Tag Manager container `GTM-WVTTK3G5` the shop already loaded, published as version 4. The shop's
+  own page sends the steps (`view_item`, `begin_checkout`, `purchase`); nothing in the shop was edited.
+- **🔴 Google's "user-provided data" stays OFF.** Google switched it on by itself when the tag was made; it reads buyers'
+  emails, phones, names and addresses. It was turned off before publishing. Look at it again after any change to that tag.
+- **To undo:** Tag Manager → Versions → version 3 → Publish. Every edit of the live shop's tags needs his yes first.
+- **Access:** the service account `phoenix-amapi@phoenix-hr-2026.iam.gserviceaccount.com` is a **Viewer** (Admin → Property
+  access management). The Google Analytics Data API is on in `phoenix-hr-2026`, a project the login above cannot see: use
+  `gcloud services enable analyticsdata.googleapis.com --project phoenix-hr-2026` on this laptop.
+- **Proof:** through `railway run --service phoenix-people-workforce --environment production --`, call
+  `readSatoslimVisitorSteps(from, to)`. Google needs up to two days to prepare a day; `runRealtimeReport` with
+  `eventName` and `eventCount` shows the last 30 minutes at once. Check visits carry `utm_source=phoenix_check`, which
+  the dashboard leaves out. Never place a test order.
 
 ### Satoslim — connect the private replies to Facebook and Instagram comments ("the comments token is in Railway")
 

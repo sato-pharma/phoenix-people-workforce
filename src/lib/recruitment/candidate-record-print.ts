@@ -363,6 +363,7 @@ function howTheyReachedUs(record: CandidateRecord): PrintSection {
   const sourceSubject = candidate.sourceContext?.shortLabel?.trim() || null;
   const isEmail = candidate.sourceContext?.channel === "email";
   const isWhatsApp = candidate.sourceContext?.channel === "whatsapp";
+  const isFacebook = candidate.sourceContext?.channel === "facebook";
 
   const fields: PrintField[] = [makeField("Came in by", channel.label, { note: channel.title })];
   if (candidate.createdAt) fields.push(makeField("Arrived", recordStamp(candidate.createdAt)));
@@ -377,11 +378,11 @@ function howTheyReachedUs(record: CandidateRecord): PrintSection {
         .join("\n")
     : null;
   if (appliedFor.text) fields.push(makeField("Applying for", appliedFor.text, { note: appliedNote }));
-  if (sourceSubject) fields.push(makeField(isEmail ? "Subject" : "Message", sourceSubject));
+  if (sourceSubject) fields.push(makeField(isEmail ? "Subject" : isFacebook ? "Form" : "Message", sourceSubject));
   if (sourceLines.length > 0) {
     fields.push(
       makeListField(
-        isWhatsApp ? "First messages" : "Message",
+        isWhatsApp ? "First messages" : isFacebook ? "Form answers" : "Message",
         sourceLines.map((line) => ({ note: null, text: line })),
       ),
     );

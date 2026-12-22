@@ -28,9 +28,12 @@ import { isWhatsAppAutoReplyEnabled, sendWhatsAppCvAcknowledgement } from "@/lib
 import { handleUnreadableWhatsAppCv } from "@/lib/recruitment/inbound/whatsapp-unreadable-cv";
 import { fetchAndParseEmailMessagesByUid } from "@/lib/recruitment/inbound/email-poller";
 import { fetchCvFromUrl } from "@/lib/recruitment/inbound/cv-link";
+import { metaFetchWithin } from "@/lib/recruitment/inbound/facebook-lead-graph";
+import { ingestFacebookLead } from "@/lib/recruitment/inbound/facebook-lead-intake";
 import { mirrorCandidateCvsToDrive } from "@/lib/recruitment/drive-cv-mirror";
 import { ingestInboundCv, maxInboundCvBytes, type InboundCvIntakeResult } from "@/lib/recruitment/inbound/cv-intake-service";
 import { notifyInboundIntakeDeadLetter } from "@/lib/recruitment/inbound/recruitment-notify";
+import type { MetaFetch } from "@/lib/satoslim-orders/meta/health";
 import {
   buildWhatsAppIntakeInput,
   isWhatsAppImportSender,
@@ -47,6 +50,8 @@ import {
 } from "@/lib/recruitment/inbound/intake-queue";
 
 const DEFAULT_MAX_ITEMS_PER_RUN = 10;
+/** All the time one drain may spend waiting for Meta's leads, so a slow Meta never holds up a CV. */
+const FACEBOOK_BUDGET_MS = 45_000;
 
 function maxItemsPerRun(): number {
   const raw = Number(process.env.RECRUITMENT_INBOUND_QUEUE_MAX_PER_RUN);
@@ -154,6 +159,7 @@ async function processWhatsAppRow(payload: WhatsAppQueuePayload): Promise<Inboun
     hasPhone: payload.from !== null,
     historical: payload.historical === true,
     isImport,
+    matchReason: result.matchReason,
     outcome: result.outcome,
   });
 
@@ -316,12 +322,13 @@ export async function drainInboundIntake(maxItems: number = maxItemsPerRun()): P
     .then((enabled) => (enabled ? keepScreeningFormReady() : undefined))
     .catch(() => {});
 
+  const facebookFetch = metaFetchWithin(FACEBOOK_BUDGET_MS);
   for (let i = 0; i < maxItems; i += 1) {
     const [row] = await claimNextInbound(1);
     if (!row) break;
 
     try {
-      const result = await processRow(row);
+      const result = await processRow(row, facebookFetch);
       await markInboundDone(row.id);
       results.push({ channel: row.channel, id: row.id, outcome: result.outcome, status: "done" });
     } catch (error) {
@@ -350,6 +357,13 @@ export async function drainInboundIntake(maxItems: number = maxItemsPerRun()): P
   return { processed: results.length, results };
 }
 
-function processRow(row: InboundQueueRow): Promise<InboundCvIntakeResult> {
-  return row.payload.kind === "whatsapp" ? processWhatsAppRow(row.payload) : processEmailRow(row.payload);
+function processRow(row: InboundQueueRow, facebookFetch: MetaFetch): Promise<InboundCvIntakeResult> {
+  switch (row.payload.kind) {
+    case "whatsapp":
+      return processWhatsAppRow(row.payload);
+    case "facebook":
+      return ingestFacebookLead(row.payload, facebookFetch);
+    default:
+      return processEmailRow(row.payload);
+  }
 }

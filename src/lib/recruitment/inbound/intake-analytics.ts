@@ -45,7 +45,7 @@ export type InboundIntakeAnalytics = {
 };
 
 function normalizeChannel(value: string | null): string {
-  return value === "whatsapp" || value === "email" ? value : "other";
+  return value === "whatsapp" || value === "email" || value === "facebook" ? value : "other";
 }
 
 export function summarizeInboundIntake(

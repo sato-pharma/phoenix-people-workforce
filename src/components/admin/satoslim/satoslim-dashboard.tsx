@@ -1,5 +1,6 @@
+import { Suspense } from "react";
 import Link from "next/link";
-import { BadgeCheck, Banknote, Boxes, Download, MessageCircle, PackageCheck, ReceiptText, RotateCcw, ShoppingBag, TrendingUp, TriangleAlert } from "lucide-react";
+import { BadgeCheck, Banknote, Boxes, ClipboardList, Download, Eye, MessageCircle, PackageCheck, ReceiptText, RotateCcw, ShoppingBag, TrendingUp, TriangleAlert, Users } from "lucide-react";
 
 import { AdminCallout, AdminPageHero, AdminStatCard, AdminTableShell } from "@/components/admin/admin-design-system";
 import { SatoslimReturnsUpload } from "./returns-upload";
@@ -22,6 +23,8 @@ import {
   satoslimPeriodOf,
   type SatoslimPeriod,
 } from "@/lib/satoslim-orders/summary-shape";
+import { readSatoslimVisitorSteps } from "@/lib/satoslim-orders/visitor-steps";
+import { visitorStepsView } from "@/lib/satoslim-orders/visitor-steps-shape";
 
 /**
  * Satoslim online sales dashboard (owner, 6 Dec 2026): the orders placed on the agency's Easy Orders store, copied every
@@ -135,6 +138,74 @@ function FitTable({ columns, rows, empty, wide = false }: { columns: Column[]; r
         ))}
       </ul>
     </>
+  );
+}
+
+const VISITOR_CARDS = [
+  { icon: Users, tone: "blue" },
+  { icon: Eye, tone: "violet" },
+  { icon: ClipboardList, tone: "orange" },
+  { icon: BadgeCheck, tone: "emerald" },
+] as const;
+
+const visitorColumns = (first: string): Column[] => [
+  { label: first, width: "25%" },
+  { label: "Visitors", width: "14%", align: "right" },
+  { label: "Saw the product", width: "15%", align: "right" },
+  { label: "Started the form", width: "15%", align: "right" },
+  { label: "Placed the order", width: "15%", align: "right" },
+  { label: "Orders per 100 visitors", width: "16%", align: "right" },
+];
+
+const VISITOR_TITLE = "Where the shop's visitors leave";
+const VISITOR_DESCRIPTION =
+  "Counted by Google Analytics on the shop itself, whatever brought the visitor. A visitor whose browser blocks counting is missed, so the store's own orders stay the true count.";
+
+/**
+ * "Where the shop's visitors leave" (owner, 23 Dec 2026): the four steps to an order, for the period chosen above. Asked
+ * of Google when the page opens, so it is drawn after the rest and never holds the page; every word and figure is built
+ * in src/lib/satoslim-orders/visitor-steps-shape.ts, and nothing unread is a zero.
+ */
+async function SatoslimVisitorSteps({ from, to, orderDays }: { from: string; to: string; orderDays: Array<{ day: string; orders: number }> | null }) {
+  const view = visitorStepsView({ read: await readSatoslimVisitorSteps(from, to), from, to, orderDays, now: new Date() });
+
+  return (
+    <section aria-label={VISITOR_TITLE} className="space-y-5">
+      <AdminTableShell title={VISITOR_TITLE} description={VISITOR_DESCRIPTION}>
+        {view.notices.length > 0 ? (
+          <div className="space-y-3 p-4">
+            {view.notices.map((notice) => (
+              <AdminCallout key={notice.text} tone={notice.tone}>
+                <span>{notice.text}</span>
+              </AdminCallout>
+            ))}
+          </div>
+        ) : null}
+        {view.cards.length > 0 ? (
+          <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
+            {view.cards.map((card, index) => {
+              const { icon: Icon, tone } = VISITOR_CARDS[index % VISITOR_CARDS.length];
+              return <AdminStatCard key={card.label} icon={<Icon className="h-5 w-5" />} label={card.label} value={card.value} description={card.description} tone={tone} size="compact" />;
+            })}
+          </div>
+        ) : null}
+        {view.verdict ? <p className="break-words px-4 pb-4 text-sm font-semibold text-slate-900">{view.verdict}</p> : null}
+      </AdminTableShell>
+
+      {view.cards.length > 0 ? (
+        <>
+          <AdminTableShell title="Visitors by source" description="What brought each visitor to the shop. Someone who came from two places is counted in both.">
+            <FitTable columns={visitorColumns("Source")} rows={view.sources} empty="Google has not named the sources of these days yet." />
+          </AdminTableShell>
+          <AdminTableShell
+            title={view.spans.by === "month" ? "Visitors by month" : "Visitors by day"}
+            description={`Newest first, in Cairo days. Someone who came ${view.spans.by === "month" ? "in two months is counted in both" : "on two days is counted on both"}, so these add up to more than the total above.`}
+          >
+            <FitTable columns={visitorColumns(view.spans.by === "month" ? "Month" : "Day")} rows={view.spans.rows} empty="Google has no figures for these days yet." />
+          </AdminTableShell>
+        </>
+      ) : null}
+    </section>
   );
 }
 
@@ -551,6 +622,18 @@ export async function SatoslimDashboard({
           ) : null}
         </>
       )}
+
+      {/* Every seat of this page sees the visitors. Google is asked after the page is drawn, so it never holds the figures above. */}
+      <Suspense
+        key={`visitors-${from}-${to}`}
+        fallback={
+          <AdminTableShell title={VISITOR_TITLE} description={VISITOR_DESCRIPTION}>
+            <p className="p-4 text-sm text-slate-600">Reading the visitors from Google.</p>
+          </AdminTableShell>
+        }
+      >
+        <SatoslimVisitorSteps from={from} to={to} orderDays={read.ok ? read.summary.days : null} />
+      </Suspense>
 
       {/* What the ads cost is the Super Admin's alone too: not drawn, and not read, for any other seat. */}
       {canSeeSatoslimAdSpend(role) ? <SatoslimAdCosts from={from} to={to} /> : null}
