@@ -541,7 +541,7 @@ export async function signCameraFile(path: string, seconds: number): Promise<str
   return signed.error || !signed.data?.signedUrl ? null : signed.data.signedUrl;
 }
 
-async function loadItemBytes(path: string): Promise<Uint8Array> {
+export async function loadItemBytes(path: string): Promise<Uint8Array> {
   const { data, error } = await getSupabaseAdmin().storage.from(CAMERA_BUCKET).download(path);
   if (error || !data) throw new ApiError(503, "storage_unavailable", "The photo could not be read. Try again in a minute.");
   return new Uint8Array(await data.arrayBuffer());

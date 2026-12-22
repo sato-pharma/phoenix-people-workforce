@@ -172,6 +172,7 @@ export async function runPhoenixCrmTimetablePagesTests(): Promise<void> {
   assert.ok(venue.includes(`callPhoenixCrm<Row>("phoenix_crm_append_timetable_pages"`), "the building's own door adds photos too, and answers its refusals");
   assert.ok(venue.includes(`.neq("schedule_check->>verdict", "match")`), "🔴 a doctor already matched keeps his verdict; every other one is read again");
   assert.ok(!venue.slice(venue.indexOf("export async function addVenueTimetablePages")).includes("phoenix_crm_set_venue_timetable"), "and it never replaces the board");
+  assert.ok(venue.slice(venue.indexOf("export async function addVenueTimetablePages"), venue.indexOf("export async function appendVenueTimetablePhotos")).includes("return appendVenueTimetablePhotos("), "the rep's door and the Super Admin's camera boards share one add");
   assert.ok(code("app/api/phoenix-crm/shared-places/route.ts").includes(`body?.action === "timetable_pages"`));
   for (const screen of [
     "src/components/phoenix-crm/shared-place-screens.tsx",

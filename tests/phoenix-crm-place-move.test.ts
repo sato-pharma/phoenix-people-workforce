@@ -181,6 +181,24 @@ function checkSeatWaitingInVenue(): void {
   assert.ok(gate > -1 && call > gate, "the Super Admin is checked before anything is written");
   assert.ok(seat.indexOf("venue.schedulePhotoPath") > -1 && seat.indexOf("venue.schedulePhotoPath") < call, "and a building with no board is refused first");
   assert.ok(settle > call, "the board is read after the seating commits");
+  // 🔴 He had no place, so nothing moved: his earlier visits keep their distances (22 Dec 2026). "all" would mark
+  // every visit at his earlier hospital far from this building.
+  assert.match(seat, /restampVisitLocationsQuietly\(\{[\s\S]*?scope: "unplaced",/, "🔴 only the visits never measured are measured");
+  assert.doesNotMatch(seat, /scope: "all"/, "never the ones already measured at an earlier place");
+  assert.match(functionBody(service, "seatPlacesInVenue"), /scope: "all"/, "a real move still measures every visit again");
+
+  // The Super Admin's boards from the Phoenix Camera (server/camera-boards.ts).
+  const camera = read("src/lib/phoenix-crm/server/camera-boards.ts");
+  for (const name of ["addCameraBoardsToVenue", "confirmSeatedCustomers"]) {
+    const door = functionBody(camera, name);
+    const first = door.indexOf("if (!canDecideSharedPlaces(viewer)) throw");
+    assert.ok(first > -1 && first < door.indexOf("approvedBuilding("), `${name}: the Super Admin alone, before anything is read`);
+  }
+  const boards = functionBody(camera, "addCameraBoardsToVenue");
+  assert.ok(boards.indexOf('item.outcome !== "waiting"') > -1 && boards.indexOf("String(item.seat_id) !== building.seatId") > -1, "a waiting photo of the building's own territory");
+  assert.ok(boards.indexOf("uploadPhotoBytesForSlot(") > boards.indexOf("photos.push("), "every photo is checked and read before the first is uploaded");
+  const confirm = functionBody(camera, "confirmSeatedCustomers");
+  assert.ok(confirm.indexOf("customerIds.some((id) => !placeOf.has(id))") > -1 && confirm.indexOf("customerIds.some((id) => !placeOf.has(id))") < confirm.indexOf("approveValidatedPlace(viewer, { placeId })"), "every seat is found before the first is approved, and no comment reaches the rep");
 }
 
 export function runPhoenixCrmPlaceMoveTests(): void {

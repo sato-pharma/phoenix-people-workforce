@@ -44,7 +44,7 @@ function read(path: string): string {
 const MIGRATION = "supabase/migrations/20261003000753_phoenix_crm_list_template_bulk_add.sql";
 const MIGRATION_HOURS = "supabase/migrations/20261005221500_phoenix_crm_list_sheet_days_and_hours.sql";
 /** The LAST definer of phoenix_crm_load_list_customers — the body production runs. */
-const MIGRATION_NAME_FOLD = "supabase/migrations/20261006002000_phoenix_crm_customer_name_fold.sql";
+const MIGRATION_LIVE_LOADER = "supabase/migrations/20261222211439_phoenix_crm_sheet_hours_for_a_sent_back_customer.sql";
 
 function cells(overrides: Partial<Record<TemplateColumnKey, unknown>> = {}): Partial<Record<TemplateColumnKey, unknown>> {
   return { grade: "A", listType: "PM", name: "Dr Ahmed Shalaby", potentialGrade: "AB", ...overrides };
@@ -629,7 +629,11 @@ function checkDaysAndHours(): void {
   const payload = service.slice(service.indexOf("function toPayload("), service.indexOf("function toPayload(") + 900);
   const hoursKey = /(\w+): customer\.timings/.exec(payload)?.[1];
   assert.ok(hoursKey, "the first sheet's hours travel on the customer");
-  const liveLoader = read(MIGRATION_NAME_FOLD);
+  const liveLoader = read(MIGRATION_LIVE_LOADER);
+  // 🔴 A PLACE TAKEN BACK IS NOT A PLACE (22 Dec 2026). The sheet offers hours to a waiting customer with no place
+  // in use; the loader refused anyone who had EVER had one, so a rejected customer's hours were skipped.
+  assert.match(liveLoader, /where pl\.customer_id = c\.id and pl\.status = 'active'\)/, "🔴 the hours pass asks for a place in use, as the sheet does");
+  assert.doesNotMatch(liveLoader, /where pl\.customer_id = c\.id\)/, "never for any place he ever had");
   const customerLoop = liveLoader.slice(
     liveLoader.indexOf("create or replace function public.phoenix_crm_load_list_customers"),
     liveLoader.indexOf("if jsonb_typeof(p -> 'hours') = 'array' then"),

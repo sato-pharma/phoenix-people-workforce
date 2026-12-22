@@ -13206,6 +13206,7 @@ begin
         continue;
       end if;
 
+      -- A place taken back (retired) is not a place: he is waiting again, and the sheet offers his hours.
       -- 🔴 PENDING AND PLACELESS, which is the window in which the draft has been read by nobody. Once
       -- the rep has validated him the hours are HIS, on his place, and a re-upload must not reach back
       -- and disagree with what he confirmed at the door.
@@ -13216,7 +13217,7 @@ begin
         and c.status = 'pending'
         and c.list_type = v_list_type
         and public.phoenix_crm_fold_name(c.name) = public.phoenix_crm_fold_name(v_name)
-        and not exists (select 1 from public.phoenix_crm_places pl where pl.customer_id = c.id)
+        and not exists (select 1 from public.phoenix_crm_places pl where pl.customer_id = c.id and pl.status = 'active')
       order by c.created_at
       limit 1;
 
