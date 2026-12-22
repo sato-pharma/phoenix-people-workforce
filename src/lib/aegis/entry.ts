@@ -71,15 +71,17 @@ export async function handleAegisEntryRequest(request: Request, given: Partial<A
   const deps = { ...REAL, ...given };
   try {
     if (rejectUntrustedForwardedOrigin(request)) return refuse(400, "invalid_origin", "Request origin is not trusted.");
-    const origin = aegisOrigin(deps.env);
-    const key = aegisEntryKey(deps.env);
-    if (!origin || !key) return refuse(503, "not_connected", "AEGIS is not connected to Phoenix yet.");
 
     const access = await deps.access(request);
     const why = whyNotThisSession(access);
     if (why === "signed_out") return refuse(401, "unauthenticated", "Sign in to Phoenix first.");
     const loginId = access.loginId;
     if (why || !loginId) return refuse(403, "forbidden", NOT_THE_PERSON);
+
+    // After who is asking, never before: somebody signed out is told nothing about what Phoenix is connected to.
+    const origin = aegisOrigin(deps.env);
+    const key = aegisEntryKey(deps.env);
+    if (!origin || !key) return refuse(503, "not_connected", "AEGIS is not connected to Phoenix yet.");
 
     // AEGIS's own spelling of the HR id goes on the ticket, so it finds the same person.
     const person = aegisPersonOf(await deps.link(), access.hrId);

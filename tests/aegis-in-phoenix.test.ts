@@ -438,6 +438,8 @@ export async function runAegisInPhoenixTests(): Promise<void> {
     for (const missing of ["AEGIS_URL", "AEGIS_ENTRY_PRIVATE_KEY"]) {
       const { body, response, seen } = await enter({ env: { ...LINKED, [missing]: "" } });
       assert.deepEqual([response.status, body.error, seen.length], [503, "not_connected", 0], `without ${missing} there is no way in`);
+      const stranger = await enter({ access: async () => ({ ...REP, hrId: null, loginId: null, source: "guest" }), env: { ...LINKED, [missing]: "" } });
+      assert.deepEqual([stranger.response.status, stranger.body.error], [401, "unauthenticated"], "HEADLINE: somebody signed out is refused first, and told nothing about what is connected");
     }
   });
   await check("way in: one that cannot be written down is not given", async () => {
