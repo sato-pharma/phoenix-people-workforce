@@ -83,6 +83,9 @@ export const EVERY_LINES_NAMED_SHOPS: ReadonlyArray<{ book: OtherShopBook; code:
  */
 export const OWNER_ONE_SHOP_CODES: ReadonlyArray<{ book: ShopBook; codes: readonly string[]; shop: string }> = [
   { book: "pharma_overseas", codes: ["1581383", "1572095"], shop: "الشيماء عادل, نزلة البدرمان، ديرمواس" },
+  // Owner, 22 Dec 2026, of Jonia Wageh's sheet for Dr منصور حسين احمد: "مكان ميرا ملاك هي نفس الصيدليه" — Ibn Sina
+  // files Dr Mina Gorgy's shop on شارع بورسعيد, العدوة as "مينا جورجى" and as "ميرا ملاك".
+  { book: "ibn_sina", codes: ["406104", "445691"], shop: "مينا جورجى / ميرا ملاك, ش بورسعيد، العدوة" },
 ];
 
 /** Whether the owner said these codes of one book are one shop: every one of them is in one of his entries. */

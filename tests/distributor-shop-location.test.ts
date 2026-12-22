@@ -474,6 +474,15 @@ async function aCustomerOfBothDistributorsIsOneShop() {
     assert.deepEqual(said[0].codes, { ibnSina: null, pharmaOverseas: "1581383/0001572095" }, "and the link carries both, so the sales of both count");
     assert.deepEqual(recommendPharmacies(await shaimaa("1581383", "1572096"), CLINICS), [], "🔴 the same names under a code he did not name stay held back");
     assert.equal(ownerSaidOneShop("ibn_sina", ["1581383", "1572095"]), false, "🔴 his word is about the Pharma Overseas codes, never the same codes in another book");
+    // 🔴 مينا جورجى / ميرا ملاك (owner, 22 Dec 2026: "مكان ميرا ملاك هي نفس الصيدليه"), Ibn Sina 406104 and 445691.
+    const mina = await sheetShopSightings([
+      shop("ibn_sina", "406104", 300, { placeId: "g-mina", name: "مينا جورجى", address: "ش بورسعيد العدوه بم" }),
+      shop("ibn_sina", "445691", 300, { placeId: "g-mina", name: "ميرا ملاك", address: "ش الشئون الاجتماعيةالعدوهبم" }),
+      shop("pharma_overseas", "0001552198", 300, { placeId: "g-mina", name: "ميرا ملاك-العدوه", address: "ش الشئون الاجتماعيه-العدوه-الم" }),
+    ]);
+    assert.equal(recommendPharmacies(mina, CLINICS).length, 1, "🔴 Ibn Sina 406104 and 445691 are one shop on his word, offered once");
+    assert.deepEqual(mina[0].codes, { ibnSina: "406104/445691", pharmaOverseas: "0001552198" }, "and the link carries both Ibn Sina codes, so the sales of both count");
+    assert.equal(ownerSaidOneShop("pharma_overseas", ["406104", "445691"]), false, "🔴 his word is about the Ibn Sina codes alone");
   });
 }
 
