@@ -10,7 +10,7 @@ import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
 import { logError } from "@/lib/observability/log";
 import { canManageSatoslimWhatsApp } from "@/lib/satoslim-orders/access";
 import { metaCommentsToken } from "@/lib/satoslim-orders/comments/meta";
-import { COMMENT_PLATFORM_LABELS } from "@/lib/satoslim-orders/comments/rules";
+import { COMMENT_PLATFORM_LABELS, type CommentSettings } from "@/lib/satoslim-orders/comments/rules";
 import { loadCommentOverview, loadCommentSettings, type CommentListing, type CommentOverview } from "@/lib/satoslim-orders/comments/store";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +30,12 @@ export default async function SatoslimCommentsPage() {
   const access = await resolveAccessContextFromPage();
   if (access.source === "guest" || !canManageSatoslimWhatsApp(access.role)) redirect("/admin");
 
-  const settings = await loadCommentSettings();
+  let settings: CommentSettings | null = null;
+  try {
+    settings = await loadCommentSettings();
+  } catch (error) {
+    logError("Satoslim comments page could not read the switch", { error, labels: { event: "satoslim_comments_page_settings_failed" } });
+  }
   let overview: CommentOverview | null = null;
   try {
     overview = await loadCommentOverview();
@@ -54,13 +59,17 @@ export default async function SatoslimCommentsPage() {
       />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <AdminStatCard description={settings.enabled ? "Price questions are answered" : "Nobody is messaged"} icon={<Power className="h-5 w-5" />} label="Switch" size="compact" tone={settings.enabled ? "emerald" : "rose"} value={settings.enabled ? "On" : "Off"} />
+        <AdminStatCard description={!settings ? "Refresh to try again" : settings.enabled ? "Price questions are answered" : "Nobody is messaged"} icon={<Power className="h-5 w-5" />} label="Switch" size="compact" tone={settings?.enabled ? "emerald" : "rose"} value={!settings ? "Not read" : settings.enabled ? "On" : "Off"} />
         <AdminStatCard description="Last 30 days" icon={<MessageSquareReply className="h-5 w-5" />} label="Answered in private" size="compact" tone="blue" value={count(overview?.sent30)} />
         <AdminStatCard description="Last 30 days, not canceled" icon={<ShoppingBag className="h-5 w-5" />} label="Orders from the replies" size="compact" tone="emerald" value={count(overview?.orders30)} />
         <AdminStatCard description="Last 30 days" icon={<Users className="h-5 w-5" />} label="For the team" size="compact" tone="orange" value={count(overview?.team30)} />
       </div>
 
-      <SatoslimCommentRepliesPanel connected={metaCommentsToken() !== null} initialSettings={settings} />
+      {settings ? (
+        <SatoslimCommentRepliesPanel connected={metaCommentsToken() !== null} initialSettings={settings} />
+      ) : (
+        <p className="border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">The switch and the message could not be read just now, so they are not shown. Refresh to try again.</p>
+      )}
 
       <SatoslimPanel title="The latest comments" description="The last 100 comments Phoenix answered or passed to the team. Thanks, tags and jokes are not kept.">
         {overview === null ? (

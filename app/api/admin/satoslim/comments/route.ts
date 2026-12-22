@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { readJsonBody, satoslimActor, satoslimApiError, satoslimWhatsAppForbidden } from "@/app/api/admin/satoslim/whatsapp/_lib/http";
 import { writeAuditLog } from "@/lib/admin/audit";
 import { resolveAccessContext } from "@/lib/auth/server";
-import { loadCommentSettings, saveCommentSettings, type CommentSettingsPatch } from "@/lib/satoslim-orders/comments/store";
+import type { CommentSettingsPatch } from "@/lib/satoslim-orders/comments/rules";
+import { loadCommentSettings, saveCommentSettings } from "@/lib/satoslim-orders/comments/store";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 
 export const runtime = "nodejs";

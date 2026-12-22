@@ -20,6 +20,7 @@ import {
   commentReplyText,
   commentReplyViolations,
   commentSettingsFromRow,
+  commentSettingsWrite,
   keptCommentText,
   planComments,
   readComment,
@@ -30,8 +31,10 @@ import {
   type SatoslimComment,
 } from "../src/lib/satoslim-orders/comments/rules.ts";
 import { connectionMessage, runSatoslimCommentReplies, type CommentRunDeps } from "../src/lib/satoslim-orders/comments/run.ts";
+import { claimComment, clearCommentAlert, knownComments, loadCommentSettings, saveCommentRun } from "../src/lib/satoslim-orders/comments/store.ts";
 import { SATOSLIM_META_PAGE_ID } from "../src/lib/satoslim-orders/meta/health-shape.ts";
 import { SATOSLIM_OFFERS } from "../src/lib/satoslim-orders/whatsapp/rules.ts";
+import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
 
 const NOW = new Date("2026-12-23T12:00:00.000Z");
 const minutesAgo = (minutes: number): string => new Date(NOW.getTime() - minutes * 60_000).toISOString();
@@ -46,16 +49,16 @@ function comment(text: string, over: Partial<SatoslimComment> = {}): SatoslimCom
 }
 
 function testReading(): void {
-  for (const text of ["بكام", "السعر كام؟", "ممكن تفاصيل", "التفاصيل لو سمحت", "عايزه اطلب", "اطلبه ازاي", "عندكم عروض", "price?", "How much", "bkam", "كام", "عايزة علبتين", "عاوزه"]) {
+  for (const text of ["بكام", "السعر كام؟", "ممكن تفاصيل", "التفاصيل لو سمحت", "عايزه اطلب", "اطلبه ازاي", "عندكم عروض", "price?", "How much", "bkam", "كام", "عايزة علبتين", "عاوزه", "ازاي اعمل اوردر", "ممكن اوردر", "اوردر", "عايزه الطلب", "الاقيه فين", "الاوردر بكام"]) {
     assert.deepEqual(readComment(text), { action: "reply" }, `"${text}" asks to buy`);
   }
-  for (const text of ["بكام وينفع لمرضى السكر؟", "ينفع للحوامل", "ليه أعراض جانبية؟ وبكام", "آمن؟", "سعره كام وانا عندي ضغط", "price? any side effects"]) {
+  for (const text of ["بكام وينفع لمرضى السكر؟", "ينفع للحوامل", "ليه أعراض جانبية؟ وبكام", "آمن؟", "سعره كام وانا عندي ضغط", "price? any side effects", "بكام وعندي مشكلة في القلب", "السعر كام؟ عندي سيولة في الدم", "بنتي عندها 12 سنة السعر كام", "بكام لسن ١٦ سنة", "بكام وانا مريضة القلب", "بكام لأصحاب القلب"]) {
     assert.deepEqual(readComment(text), { action: "team", why: "health" }, `"${text}" is health, whatever else it asks`);
   }
-  for (const text of ["طلبت من اسبوع ومجاش", "نصابين", "السعر غالي ومحدش بيرد", "عايزه فلوسي", "الاوردر اتأخر"]) {
+  for (const text of ["طلبت من اسبوع ومجاش", "نصابين", "السعر غالي ومحدش بيرد", "عايزه فلوسي", "الاوردر اتأخر", "الاوردر فين", "ممكن اعرف الاوردر فين", "الطلب ماوصلش", "الاوردر ماوصلنيش", "عملت اوردر ومحدش كلمني", "عايز الغي الاوردر", "الاوردر جه ناقص علبة", "إلغاء الطلب", "رقم الاوردر 25531"]) {
     assert.deepEqual(readComment(text), { action: "team", why: "complaint" }, `"${text}" is for a person`);
   }
-  for (const text of ["تسلم ايديكم", "❤️❤️", "", "نزلتي كام كيلو", "مش عايزه", "عايزه انام", "السلام عليكم", `بكام ${"كلام ".repeat(60)}`]) {
+  for (const text of ["تسلم ايديكم", "❤️❤️", "", "نزلتي كام كيلو", "مش عايزه", "السعر غالي اوي", "عايزه انام", "السلام عليكم", `بكام ${"كلام ".repeat(60)}`]) {
     assert.deepEqual(readComment(text), { action: "none" }, `"${text.slice(0, 30)}" is left alone`);
   }
   assert.ok(!/\d{6}/.test(keptCommentText("كلموني 010 1234 5678 بكام")), "a phone number typed in public is not kept");
@@ -93,7 +96,7 @@ function testPlan(): void {
   assert.deepEqual(plan([comment("ينفع للحوامل", { personId: "old" })]).map((entry) => entry.status), ["team"]);
 }
 
-type World = { deps: Partial<CommentRunDeps>; log: string[]; saved: Array<{ connection: string; switchOff?: boolean }>; told: string[] };
+type World = { deps: Partial<CommentRunDeps>; log: string[]; saved: Array<{ alert: string | null; connection: string; switchOff: boolean }>; told: string[] };
 
 function world(comments: SatoslimComment[], answers: CommentSendResult[] = [], over: Partial<CommentRunDeps> = {}, settings: Partial<CommentSettings> = {}): World {
   const log: string[] = [];
@@ -114,14 +117,21 @@ function world(comments: SatoslimComment[], answers: CommentSendResult[] = [], o
     },
     recent: async () => ({ count: 0, people: new Set() }),
     release: async (id) => void log.push(`release ${id}`),
-    save: async (patch) => void saved.push(patch),
+    save: async (patch) => {
+      saved.push(patch);
+      log.push(`save ${patch.connection}`);
+    },
     send: async (_token, id) => {
       log.push(`send ${id}`);
       return answers.shift() ?? { ok: true };
     },
     settings: async () => ({ ...commentSettingsFromRow({ connection: "ok", enabled: true, enabled_at: minutesAgo(600) }), ...settings }),
     settle: async (id, status) => void log.push(`${status} ${id}`),
-    tell: async (message) => void told.push(message),
+    tell: async (message) => {
+      told.push(message);
+      return true;
+    },
+    told: async () => void log.push("told"),
     token: () => TOKEN,
     ...over,
   };
@@ -176,7 +186,42 @@ async function testRun(): Promise<void> {
   await runSatoslimCommentReplies(blocked.deps);
   assert.equal(blocked.log.filter((line) => line.startsWith("send")).length, 1, "a policy refusal stops at once");
   assert.deepEqual(blocked.saved.map((patch) => [patch.connection, patch.switchOff]), [["blocked", true]], "and switches the replies off");
-  assert.equal(refusalKind(613), "busy");
+  assert.ok(blocked.log.indexOf("save blocked") < blocked.log.findIndex((line) => line.startsWith("release")), "the switch goes off before anything else that could fail");
+  for (const code of [4, 613, 80001, 80002, 80006]) assert.equal(refusalKind(code), "busy", `${code} is Meta's "too many calls", never one comment's own refusal`);
+
+  const [first, odd] = [comment("بكام", { at: minutesAgo(20) }), comment("بكام")];
+  const late = world([first, odd], [{ ok: true }, refusal(10)]);
+  const lateRun = await runSatoslimCommentReplies(late.deps);
+  assert.ok(lateRun.ran && lateRun.connection === "ok" && late.log.includes(`failed ${odd.id}`) && late.told.length === 0, "a refusal after a message that went is no alarm, and is not tried all day");
+  const expired = world([comment("بكام", { at: minutesAgo(20) }), comment("بكام")], [{ ok: true }, refusal(190)]);
+  const expiredRun = await runSatoslimCommentReplies(expired.deps);
+  assert.ok(expiredRun.ran && expiredRun.connection === "refused" && expiredRun.waiting === 1, "but a token that died half way is the connection");
+
+  const mute = world(many, many.map(() => refusal(null, true)));
+  const muteRun = await runSatoslimCommentReplies(mute.deps);
+  assert.ok(muteRun.ran && muteRun.failed === 3 && muteRun.waiting === 2 && muteRun.connection === "trouble", "Meta silent three times: the rest wait");
+
+  const refusedCrowd = Array.from({ length: COMMENT_SENDS_PER_RUN + 4 }, () => comment("بكام"));
+  const picky = world(refusedCrowd, refusedCrowd.map(() => refusal(100)));
+  await runSatoslimCommentReplies(picky.deps);
+  assert.equal(picky.log.filter((line) => line.startsWith("send")).length, COMMENT_SENDS_PER_RUN, "a refused try counts toward the run's limit");
+
+  let reads = 0;
+  const pressedOff = world(many, [], {
+    settings: async () => {
+      reads += 1;
+      return commentSettingsFromRow({ connection: "ok", enabled: reads < 3, enabled_at: minutesAgo(600) });
+    },
+  });
+  const halted = await runSatoslimCommentReplies(pressedOff.deps);
+  assert.ok(halted.ran && halted.sent === 1 && halted.waiting === 4, "turned off while it runs: the next person is not messaged");
+
+  const waitingAlert = world([], [], {}, { enabled: false, pendingAlert: "switched off" });
+  assert.deepEqual(await runSatoslimCommentReplies(waitingAlert.deps), { ran: false, reason: "off" });
+  assert.deepEqual([waitingAlert.told, waitingAlert.log], [["switched off"], ["told"]], "an alert Telegram did not take is tried again, with the switch off too");
+  const deaf = world(many, [refusal(368)], { tell: async () => false });
+  await runSatoslimCommentReplies(deaf.deps);
+  assert.ok(deaf.saved[0]?.alert && !deaf.log.includes("told"), "and stays waiting until it is taken");
 
   const crowd = Array.from({ length: COMMENT_SENDS_PER_RUN + 4 }, () => comment("بكام"));
   const capped = await runSatoslimCommentReplies(world(crowd).deps);
@@ -228,6 +273,13 @@ async function testMeta(): Promise<void> {
   const reset = await sendPrivateReply(PAGE_TOKEN, "f1", "x", () => Promise.reject(new Error("reset")));
   assert.ok(!reset.ok && reset.unsure, "a dropped connection may have been sent");
 
+  for (const [code, status] of [[1, 400], [2, 400], [100, 503]] as const) {
+    const lost = await sendPrivateReply(PAGE_TOKEN, "f1", "x", async () => ({ json: async () => ({ error: { code, message: "try later" } }), ok: false, status }));
+    assert.ok(!lost.ok && lost.unsure, "Meta's own trouble may come after the message went, so the person is remembered");
+  }
+  const plain = await sendPrivateReply(PAGE_TOKEN, "f1", "x", () => answer({ error: { code: 100, message: "no" } }, false));
+  assert.ok(!plain.ok && !plain.unsure, "a plain refusal is a refusal");
+
   const none = await readSatoslimComments(TOKEN, { facebook: true, instagram: true }, NOW, () => answer({ error: { code: 190, message: "expired" } }, false));
   assert.ok(!none.ok && none.failure.code === 190, "nothing readable is a failure, never \"no comments\"");
   const unreadable: GraphFetch = (url) =>
@@ -240,10 +292,43 @@ async function testMeta(): Promise<void> {
   assert.ok(!shut.ok && shut.failure.code === 10, "the page opens but no post does: still a failure");
 }
 
+async function testStore(): Promise<void> {
+  const on = commentSettingsFromRow({ enabled: true, enabled_at: minutesAgo(600), instagram_on: false });
+  assert.equal(commentSettingsWrite(on, { instagramOn: true }, NOW).enabled_at, NOW.toISOString(), "a channel turned back on never answers whoever asked while it was off");
+  assert.equal(commentSettingsWrite(commentSettingsFromRow(null), { enabled: true }, NOW).enabled_at, NOW.toISOString(), "nor does the switch");
+  assert.equal(commentSettingsWrite(on, { enabled: true, facebookOn: true }, NOW).enabled_at, undefined, "saving what is already on moves nothing");
+  assert.throws(() => commentSettingsWrite(on, { replyBody: "علاج {link}" }, NOW), /Take out/);
+
+  const one = comment("بكام؟ 01012345678");
+  const at = NOW.toISOString();
+  const tables: StandIn["tables"] = { satoslim_comment_replies: [], satoslim_comment_settings: [{ enabled: true, enabled_at: minutesAgo(600), id: 1, pending_alert: null }] };
+  const run = { alert: null, at, connection: "ok" as const, detail: null, read: true, switchOff: false };
+  await withPostgrestStandIn({ tables }, async () => {
+    await saveCommentRun({ ...run, alert: "off", connection: "blocked", switchOff: true });
+    await saveCommentRun(run);
+    const settings = await loadCommentSettings();
+    assert.deepEqual([settings.enabled, settings.connection, settings.pendingAlert], [false, "blocked", "off"], "a run that ends after another was blocked never writes over it");
+    await clearCommentAlert("an older one");
+    assert.equal((await loadCommentSettings()).pendingAlert, "off", "only the message that was taken is cleared");
+    await clearCommentAlert("off");
+    assert.equal((await loadCommentSettings()).pendingAlert, null);
+
+    const id = await claimComment(one, "claimed", null);
+    assert.ok(id !== null);
+    const row = tables.satoslim_comment_replies?.[0];
+    assert.ok(row && !String(row.comment_text).includes("0101234"), "no phone number is copied");
+    assert.deepEqual([...(await knownComments([one]))], [`facebook:${one.id}`]);
+  });
+  await withPostgrestStandIn({ failReads: { satoslim_comment_settings: { body: { message: "down" }, status: 500 } }, tables }, async () => {
+    await assert.rejects(loadCommentSettings(), /could not be read/, "a switch that could not be read is never shown as off");
+  });
+}
+
 export async function runSatoslimCommentRepliesTests(): Promise<void> {
   testReading();
   testWording();
   testPlan();
   await testRun();
   await testMeta();
+  await testStore();
 }

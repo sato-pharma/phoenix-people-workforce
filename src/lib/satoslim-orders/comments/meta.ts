@@ -64,8 +64,9 @@ async function graph(path: string, token: string, fetcher: GraphFetch, body?: Re
   const answer = record(await response.json().catch(() => null));
   const failure = record(answer?.error);
   if (!response.ok || failure) {
+    // Meta's own trouble (a 5xx, or its codes 1 and 2) may come after the message went, so it is never "not sent".
     const code = typeof failure?.code === "number" ? failure.code : null;
-    return { code, ok: false, reason: scrub(words(failure?.message) ?? `Meta answered ${response.status}.`), unsure: !failure && response.status >= 500 };
+    return { code, ok: false, reason: scrub(words(failure?.message) ?? `Meta answered ${response.status}.`), unsure: response.status >= 500 || code === 1 || code === 2 };
   }
   // A 200 that cannot be read may still have been acted on.
   if (!answer) return { code: null, ok: false, reason: "Meta answered with something Phoenix could not read.", unsure: true };

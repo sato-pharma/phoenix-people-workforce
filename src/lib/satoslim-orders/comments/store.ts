@@ -1,17 +1,17 @@
-import { logError } from "@/lib/observability/log";
+import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import {
   COMMENT_CAMPAIGN,
   commentKey,
-  commentReplyViolations,
   commentSettingsFromRow,
+  commentSettingsWrite,
   keptCommentText,
   personKey,
-  SATOSLIM_DEFAULT_COMMENT_REPLY,
   type CommentConnection,
   type CommentPlatform,
   type CommentSettings,
+  type CommentSettingsPatch,
   type CommentSettingsRow,
   type SatoslimComment,
 } from "./rules";
@@ -19,57 +19,52 @@ import {
 /**
  * The private replies' database half. Rules: ./rules.ts.
  *
- * A failed read of the SETTINGS answers the switch OFF, the safe direction for something that writes to the public.
- * Every other read and write THROWS: the run must not guess who was already answered.
+ * Every read and write THROWS: the run must not guess who was already answered, and the screen must not show "Off" for a
+ * switch it could not read.
  */
 
 const SETTINGS = "satoslim_comment_settings";
 const REPLIES = "satoslim_comment_replies";
 
 export async function loadCommentSettings(): Promise<CommentSettings> {
-  try {
-    const { data, error } = await getSupabaseAdmin().from(SETTINGS).select("*").eq("id", 1).maybeSingle();
-    if (error) throw error;
-    return commentSettingsFromRow((data ?? null) as CommentSettingsRow | null);
-  } catch (error) {
-    logError("Satoslim comment settings could not be read; the replies stay off", { error, labels: { event: "satoslim_comment_settings_read_failed" } });
-    return commentSettingsFromRow(null);
-  }
+  const { data, error } = await getSupabaseAdmin().from(SETTINGS).select("*").eq("id", 1).maybeSingle();
+  if (error) throw new Error(`The comment reply settings could not be read: ${error.message}`);
+  return commentSettingsFromRow((data ?? null) as CommentSettingsRow | null);
 }
 
-export type CommentSettingsPatch = { enabled?: boolean; facebookOn?: boolean; instagramOn?: boolean; /** Blank = back to the default. */ replyBody?: string };
-
 export async function saveCommentSettings(patch: CommentSettingsPatch, actorHrId: string | null, now = new Date()): Promise<CommentSettings> {
-  const current = await loadCommentSettings();
-  const row: Record<string, unknown> = { id: 1, updated_at: now.toISOString(), updated_by_hr_id: actorHrId };
-  if (patch.enabled !== undefined) {
-    row.enabled = patch.enabled;
-    // Turning it on starts from this moment: nobody who commented before is messaged.
-    if (patch.enabled && !current.enabled) row.enabled_at = now.toISOString();
-    if (patch.enabled && current.connection === "blocked") {
-      row.connection = "never";
-      row.connection_detail = null;
-    }
-  }
-  if (patch.facebookOn !== undefined) row.facebook_on = patch.facebookOn;
-  if (patch.instagramOn !== undefined) row.instagram_on = patch.instagramOn;
-  if (patch.replyBody !== undefined) {
-    const body = patch.replyBody.trim() || SATOSLIM_DEFAULT_COMMENT_REPLY;
-    const problems = commentReplyViolations(body);
-    if (problems.length > 0) throw new Error(problems.join(" "));
-    row.reply_body = body === SATOSLIM_DEFAULT_COMMENT_REPLY ? null : body;
-  }
-  const { error } = await getSupabaseAdmin().from(SETTINGS).upsert(row, { onConflict: "id" });
+  const row = commentSettingsWrite(await loadCommentSettings(), patch, now);
+  const { error } = await getSupabaseAdmin()
+    .from(SETTINGS)
+    .upsert({ ...row, id: 1, updated_at: now.toISOString(), updated_by_hr_id: actorHrId }, { onConflict: "id" });
   if (error) throw new Error(`The comment reply settings could not be saved: ${error.message}`);
   return loadCommentSettings();
 }
 
-export async function saveCommentRun(patch: { connection: CommentConnection; detail: string | null; at: string; read: boolean; switchOff?: boolean }): Promise<void> {
+/**
+ * What the run found. Written only while the switch is still on, so a run that ends after another one was blocked, or
+ * after he turned it off, never writes over that. `alert` waits in the row until Telegram takes it.
+ */
+export async function saveCommentRun(patch: { connection: CommentConnection; detail: string | null; at: string; read: boolean; switchOff: boolean; alert: string | null }): Promise<void> {
   const { error } = await getSupabaseAdmin()
     .from(SETTINGS)
-    .update({ connection: patch.connection, connection_detail: patch.detail, last_run_at: patch.at, ...(patch.read ? { last_read_at: patch.at } : {}), ...(patch.switchOff ? { enabled: false } : {}) })
-    .eq("id", 1);
+    .update({
+      connection: patch.connection,
+      connection_detail: patch.detail,
+      last_run_at: patch.at,
+      ...(patch.read ? { last_read_at: patch.at } : {}),
+      ...(patch.alert ? { pending_alert: patch.alert } : {}),
+      ...(patch.switchOff ? { enabled: false } : {}),
+    })
+    .eq("id", 1)
+    .eq("enabled", true);
   if (error) throw new Error(`The comment run could not be saved: ${error.message}`);
+}
+
+/** Telegram took it. Only that same message is cleared, never a newer one. */
+export async function clearCommentAlert(message: string): Promise<void> {
+  const { error } = await getSupabaseAdmin().from(SETTINGS).update({ pending_alert: null }).eq("id", 1).eq("pending_alert", message);
+  if (error) throw new Error(`The comment alert could not be cleared: ${error.message}`);
 }
 
 /** Which of these comments are already in the table. Asked in small groups: the ids travel in the address. */
@@ -86,11 +81,13 @@ export async function knownComments(comments: readonly SatoslimComment[]): Promi
 
 /** Everyone privately answered since then, and how many went out since the second time. */
 export async function recentReplies(peopleSince: string, countSince: string): Promise<{ people: Set<string>; count: number }> {
-  const { data, error } = await getSupabaseAdmin().from(REPLIES).select("platform, person_id, created_at").in("status", ["claimed", "sent", "unsure"]).gte("created_at", peopleSince);
-  if (error) throw new Error(`The recent private replies could not be read: ${error.message}`);
+  const rows = await fetchAllRows<{ platform: string; person_id: string | null; created_at: string }>(
+    () => getSupabaseAdmin().from(REPLIES).select("id, platform, person_id, created_at").in("status", ["claimed", "sent", "unsure"]).gte("created_at", peopleSince),
+    "id",
+  );
   const people = new Set<string>();
   let count = 0;
-  for (const row of (data ?? []) as Array<{ platform: string; person_id: string | null; created_at: string }>) {
+  for (const row of rows) {
     const key = personKey({ personId: row.person_id, platform: row.platform });
     if (key) people.add(key);
     if (Date.parse(row.created_at) >= Date.parse(countSince)) count += 1;

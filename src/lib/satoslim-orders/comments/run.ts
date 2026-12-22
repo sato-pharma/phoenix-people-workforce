@@ -18,7 +18,7 @@ import {
   type CommentSendResult,
   type CommentSettings,
 } from "./rules";
-import { claimComment, knownComments, loadCommentSettings, recentReplies, releaseComment, saveCommentRun, settleComment } from "./store";
+import { claimComment, clearCommentAlert, knownComments, loadCommentSettings, recentReplies, releaseComment, saveCommentRun, settleComment } from "./store";
 
 /**
  * One run of the private replies, every five minutes (/api/cron/satoslim-comment-replies).
@@ -34,6 +34,8 @@ import { claimComment, knownComments, loadCommentSettings, recentReplies, releas
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Meta refusing this many comments in a row for a permission is the connection, not the comments. */
 const REFUSED_IN_A_ROW = 3;
+/** Meta not answering this many sends in a row: the rest wait for the next run. */
+const UNSURE_IN_A_ROW = 3;
 
 export type CommentRunResult =
   | { ran: false; reason: "off" | "production only" | "not connected" | "wording" }
@@ -52,17 +54,22 @@ export type CommentRunDeps = {
   release: typeof releaseComment;
   send: (pageToken: string, commentId: string, text: string) => Promise<CommentSendResult>;
   save: typeof saveCommentRun;
-  tell: (message: string) => Promise<void>;
+  /** True once at least one of the Super Admin's chats took it. */
+  tell: (message: string) => Promise<boolean>;
+  told: typeof clearCommentAlert;
 };
 
-async function tellSuperAdmin(message: string): Promise<void> {
+async function tellSuperAdmin(message: string): Promise<boolean> {
+  let reached = false;
   try {
     for (const chatId of await resolveAdminTelegramChatIds()) {
-      await sendTelegramNotification({ actionUrl: "/admin/satoslim/comments", chatId, keepParagraphs: true, message, title: "Satoslim comment replies" });
+      const sent = await sendTelegramNotification({ actionUrl: "/admin/satoslim/comments", chatId, keepParagraphs: true, message, title: "Satoslim comment replies" });
+      if (!sent.skipped) reached = true;
     }
   } catch (error) {
     logWarning("The Satoslim comment alert was not sent", { error, labels: { event: "satoslim_comment_alert_failed" } });
   }
+  return reached;
 }
 
 const realDeps: CommentRunDeps = {
@@ -78,6 +85,7 @@ const realDeps: CommentRunDeps = {
   settings: loadCommentSettings,
   settle: settleComment,
   tell: tellSuperAdmin,
+  told: clearCommentAlert,
   token: metaCommentsToken,
 };
 
@@ -95,6 +103,11 @@ export function connectionMessage(before: CommentConnection, after: CommentConne
 export async function runSatoslimCommentReplies(overrides: Partial<CommentRunDeps> = {}): Promise<CommentRunResult> {
   const deps: CommentRunDeps = { ...realDeps, ...overrides };
   const settings = await deps.settings();
+  const alertNow = async (message: string) => {
+    if (await deps.tell(message)) await deps.told(message);
+  };
+  // An alert Telegram did not take is tried again first, even with the switch off: "switched off by itself" ends there.
+  if (settings.pendingAlert && deps.production()) await alertNow(settings.pendingAlert);
   if (!settings.enabled) return { ran: false, reason: "off" };
   // A local server points at production's database: only production answers the public.
   if (!deps.production()) return { ran: false, reason: "production only" };
@@ -105,9 +118,9 @@ export async function runSatoslimCommentReplies(overrides: Partial<CommentRunDep
   const now = deps.now();
   const at = now.toISOString();
   const finish = async (connection: CommentConnection, detail: string | null, read: boolean) => {
-    await deps.save({ at, connection, detail, read, switchOff: connection === "blocked" });
     const message = connectionMessage(settings.connection, connection, detail);
-    if (message) await deps.tell(message);
+    await deps.save({ alert: message, at, connection, detail, read, switchOff: connection === "blocked" });
+    if (message) await alertNow(message);
   };
 
   const reading = await deps.read(token, { facebook: settings.facebookOn, instagram: settings.instagramOn }, new Date(now.getTime() - COMMENT_MAX_AGE_MS));
@@ -126,6 +139,8 @@ export async function runSatoslimCommentReplies(overrides: Partial<CommentRunDep
   let detail = reading.failure?.reason ?? null;
   let room = Math.min(COMMENT_SENDS_PER_RUN, Math.max(0, COMMENT_SENDS_PER_DAY - recent.count));
   let stopped = false;
+  let tokenRefused = false;
+  let unsureInARow = 0;
   // Claims Meta refused for a permission: the comments' own fault once another goes through, else the connection's.
   let held: Array<{ id: string; reason: string }> = [];
 
@@ -138,11 +153,20 @@ export async function runSatoslimCommentReplies(overrides: Partial<CommentRunDep
       counts.waiting += 1;
       continue;
     }
+    // He may have turned it off, or another run may have been blocked, since this run began.
+    const still = await deps.settings().catch(() => null);
+    if (!still?.enabled) {
+      stopped = true;
+      counts.waiting += 1;
+      continue;
+    }
     const id = await deps.claim(plan.comment, "claimed", null);
     if (!id) continue;
+    // Every try counts, refused or not: a refusal is a call to Meta too.
+    room -= 1;
     const result = await deps.send(reading.pageToken, plan.comment.id, commentReplyText(settings.replyBody, plan.comment.platform));
     if (result.ok) {
-      room -= 1;
+      unsureInARow = 0;
       counts.sent += 1;
       await deps.settle(id, "sent", null, at);
       for (const earlier of held) {
@@ -153,7 +177,12 @@ export async function runSatoslimCommentReplies(overrides: Partial<CommentRunDep
       continue;
     }
     if (result.unsure) {
-      room -= 1;
+      unsureInARow += 1;
+      if (unsureInARow >= UNSURE_IN_A_ROW) {
+        stopped = true;
+        connection = "trouble";
+        detail = result.reason;
+      }
       counts.failed += 1;
       await deps.settle(id, "unsure", result.reason, at);
       continue;
@@ -164,16 +193,25 @@ export async function runSatoslimCommentReplies(overrides: Partial<CommentRunDep
       await deps.settle(id, "failed", result.reason, at);
     } else if (kind === "connection") {
       held.push({ id, reason: result.reason });
-      stopped = result.code === 190 || held.length >= REFUSED_IN_A_ROW;
+      tokenRefused = result.code === 190;
+      stopped = tokenRefused || held.length >= REFUSED_IN_A_ROW;
     } else {
-      await deps.release(id);
-      counts.waiting += 1;
       stopped = true;
       connection = kind === "blocked" ? "blocked" : "trouble";
       detail = result.reason;
+      // The switch goes off before anything else that could fail.
+      if (kind === "blocked") await finish(connection, detail, true);
+      await deps.release(id);
+      counts.waiting += 1;
     }
   }
 
+  // One or two refusals after a message that went are those comments' own, not the connection's.
+  if (held.length > 0 && counts.sent > 0 && !tokenRefused && held.length < REFUSED_IN_A_ROW) {
+    for (const refused of held) await deps.settle(refused.id, "failed", refused.reason, at);
+    counts.failed += held.length;
+    held = [];
+  }
   if (held.length > 0) {
     for (const waiting of held) await deps.release(waiting.id);
     counts.waiting += held.length;
@@ -182,6 +220,6 @@ export async function runSatoslimCommentReplies(overrides: Partial<CommentRunDep
       detail = held[0]?.reason ?? null;
     }
   }
-  await finish(connection, detail, true);
+  if (connection !== "blocked") await finish(connection, detail, true);
   return { connection, ran: true, read: reading.comments.length, ...counts };
 }

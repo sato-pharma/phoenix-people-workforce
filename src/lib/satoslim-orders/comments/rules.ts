@@ -133,13 +133,13 @@ export type CommentVerdict =
   | { action: "none" };
 
 /** Parts of words that make a comment a health matter, beyond the WhatsApp bot's whole words ("للحوامل", "لمرضى الضغط"). */
-const HEALTH_PARTS = /(سكر|(?<!ا)ضغط|حامل|حوامل|رضع|رضاع|كبد|غده|قولون|جرعه|اعراض|اضرار|ضرر|مضر|خطر|دواء|ادويه|علاج|مريض|مرضي|كلوي|ينفع ل(?!و ))/;
-const HEALTH_WHOLE = ["امن", "امان", "safe"];
+const HEALTH_PARTS = /(سكر|(?<!ا)ضغط|حامل|حوامل|رضع|رضاع|كبد|غده|قولون|جرعه|اعراض|اضرار|ضرر|مضر|خطر|دواء|ادويه|علاج|مريض|مرضي|كلوي|القلب|امراض قلب|عندي قلب|سيوله|صرع|روماتيزم|تكميم|كوليسترول|(?:مشكله|مشاكل|تعبان[ه]?) في|بنتي|ابني|طفل|اطفال|مراهق|عمر(?:ي|ها|ه)(?= |$)|\d+ ?(?:سنه|سنين)|ينفع ل(?!و ))/;
+const HEALTH_WHOLE = ["امن", "امان", "ربو", "الربو", "السن", "safe"];
 
 /** Somebody unhappy, or asking after an order already placed. A price sent to them makes it worse. */
-const COMPLAINT_PARTS = /(نصاب|نصب|حرامي|غشاش|مغشوش|مقلب|زباله|محدش رد|محدش بيرد|مبتردوش|مش بتردو|مجاش|مجتش|ماجاش|موصلش|مش وصل|لسه موصل|اتاخر|متاخر|مرتجع|استرجاع|ارجعه|فلوسي|شكوي|حمايه المستهلك|مفيش نتيجه|مش شغال|ملوش لازمه|كدب|كذب|scam|fake|refund)/;
-/** "I ordered", "my order": the order exists already. */
-const PLACED_ORDER_WORDS = new Set(["طلبت", "طلبته", "طلبتها", "طلبتو", "طلبي", "اوردري", "وصلني", "وصلتني", "استلمت", "استلمته"]);
+const COMPLAINT_PARTS = /(نصاب|نصب|حرامي|غشاش|مغشوش|مقلب|زباله|محدش رد|محدش بيرد|محدش كلم|محدش اتصل|محدش تواصل|مبتردوش|مش بتردو|مجاش|مجتش|ماجاش|وصلش|وصلنيش|وصلناش|مش وصل|لسه مستني|ناقص|لسه موصل|اتاخر|متاخر|مرتجع|استرجاع|ارجعه|فلوسي|شكوي|حمايه المستهلك|مفيش نتيجه|مش شغال|ملوش لازمه|كدب|كذب|scam|fake|refund)/;
+/** "I ordered", "my order", "cancel it": the order exists already. */
+const PLACED_ORDER_WORDS = new Set(["طلبت", "طلبته", "طلبتها", "طلبتو", "طلبي", "اوردري", "وصلني", "وصلتني", "استلمت", "استلمته", "الغي", "الغيه", "الغيت", "الغاء", "نلغي", "يلغي", "تلغي", "تلغو"]);
 
 const PRICE_WORDS = new Set([
   "بكام", "بكم", "بكا", "سعر", "السعر", "سعره", "سعرها", "سعرو", "بسعر", "الاسعار", "اسعار", "اسعاركم", "تمن", "التمن", "تمنه", "ثمن", "الثمن", "ثمنه",
@@ -147,14 +147,20 @@ const PRICE_WORDS = new Set([
   "price", "prices", "cost", "details", "offer", "offers", "bkam", "bekam", "bikam", "b7am", "se3r", "el3r", "tafasel",
 ]);
 const ORDER_WORDS = new Set([
-  "اطلب", "اطلبه", "اطلبها", "اطلبو", "نطلب", "الطلب", "طلب", "اوردر", "الاوردر", "اشتري", "اشتريه", "اشتريها", "الشراء", "شراء", "احجز", "احجزه", "اجيبه", "اجيبو", "الاقيه", "الاقي",
-  "order", "buy", "purchase", "atlob", "atlobo",
+  "اطلب", "اطلبه", "اطلبها", "اطلبو", "نطلب", "اشتري", "اشتريه", "اشتريها", "الشراء", "شراء", "احجز", "احجزه", "اجيبه", "اجيبو", "الاقيه", "الاقي",
+  "buy", "purchase", "atlob", "atlobo",
 ]);
+/**
+ * The order as a thing: "الاوردر فين" is a buyer chasing an order, "ازاي اعمل اوردر" is somebody who wants one. So it is
+ * answered only beside a word that asks for one, or alone; anything else about an order is for a person.
+ */
+const ORDER_NOUNS = new Set(["الطلب", "طلب", "اوردر", "الاوردر", "order", "orders"]);
+const ORDER_ASKING = new Set(["عايز", "عايزه", "عاوز", "عاوزه", "ازاي", "ممكن", "اعمل", "نعمل", "حابه", "حابب", "how", "want"]);
 /** Asking for it: "عايزه", with a word that is the product or nothing else. */
 const WANT_WORDS = new Set(["عايز", "عايزه", "عاوز", "عاوزه", "محتاج", "محتاجه", "ابغي", "اريد", "3ayza", "3ayz", "3awza"]);
 const PRODUCT_WORDS = new Set(["ساتوسليم", "ساتو", "سليم", "علبه", "علبتين", "علب", "العلبه", "المنتج", "منتج", "satoslim", "واحده", "واحد"]);
 /** "مش عايز", "غالي": the word is there but nobody is asking. */
-const NOT_ASKING = /(مش عايز|مش عاوز|مش محتاج|مش هطلب|مش هشتري|محدش يشتري|متشتروش|بلاش تشترو)/;
+const NOT_ASKING = /(مش عايز|مش عاوز|مش محتاج|مش هطلب|مش هشتري|محدش يشتري|متشتروش|بلاش تشترو|غالي|مبالغ)/;
 /** "How much" alone also means "how many": how many kilos, how many pills. */
 const COUNTED_THINGS = /(كيلو|وزن|قرص|حبه|يوم|شهر|مره|سنه)/;
 
@@ -167,9 +173,12 @@ export function readComment(text: string): CommentVerdict {
   const words = flat.split(" ");
   if (mentionsHealth(text) || HEALTH_PARTS.test(flat) || HEALTH_WHOLE.some((word) => words.includes(word))) return { action: "team", why: "health" };
   if (COMPLAINT_PARTS.test(flat) || words.some((word) => PLACED_ORDER_WORDS.has(word))) return { action: "team", why: "complaint" };
+  const order = words.some((word) => ORDER_NOUNS.has(word));
+  if (order && words.includes("فين")) return { action: "team", why: "complaint" };
   if (text.trim().length > COMMENT_LONG || NOT_ASKING.test(flat)) return { action: "none" };
   if (words.some((word) => PRICE_WORDS.has(word) || ORDER_WORDS.has(word))) return { action: "reply" };
   if (/how much|b\s?kam/.test(flat)) return { action: "reply" };
+  if (order) return words.length === 1 || words.some((word) => ORDER_ASKING.has(word) || PRODUCT_WORDS.has(word)) ? { action: "reply" } : { action: "team", why: "complaint" };
   if (words.includes("كام") && !COUNTED_THINGS.test(flat)) return { action: "reply" };
   if (words.some((word) => WANT_WORDS.has(word)) && (words.length === 1 || words.some((word) => PRODUCT_WORDS.has(word)))) return { action: "reply" };
   return { action: "none" };
@@ -271,7 +280,8 @@ export function refusalKind(code: number | null): "comment" | "connection" | "bu
   if (code === 368 || code === 1390008) return "blocked";
   if (code === null) return "comment";
   if (code === 190 || code === 102 || code === 3 || code === 10 || (code >= 200 && code <= 299)) return "connection";
-  if (code === 4 || code === 17 || code === 32 || code === 613) return "busy";
+  // 80000 to 80014 are Meta's limits per page, Instagram account and Messenger.
+  if (code === 4 || code === 17 || code === 32 || code === 613 || (code >= 80000 && code <= 80014)) return "busy";
   return "comment";
 }
 
@@ -287,6 +297,7 @@ export type CommentSettingsRow = {
   connection_detail?: string | null;
   last_run_at?: string | null;
   last_read_at?: string | null;
+  pending_alert?: string | null;
   updated_at?: string | null;
 };
 
@@ -303,6 +314,8 @@ export type CommentSettings = {
   connectionDetail: string | null;
   lastRunAt: string | null;
   lastReadAt: string | null;
+  /** A Telegram the Super Admin has not received yet; every run tries it again. */
+  pendingAlert: string | null;
 };
 
 const CONNECTIONS: readonly CommentConnection[] = ["never", "ok", "trouble", "refused", "blocked"];
@@ -320,8 +333,35 @@ export function commentSettingsFromRow(row: CommentSettingsRow | null | undefine
     instagramOn: row?.instagram_on !== false,
     lastReadAt: row?.last_read_at ?? null,
     lastRunAt: row?.last_run_at ?? null,
+    pendingAlert: row?.pending_alert?.trim() || null,
     replyBody: body ?? SATOSLIM_DEFAULT_COMMENT_REPLY,
   };
+}
+
+export type CommentSettingsPatch = { enabled?: boolean; facebookOn?: boolean; instagramOn?: boolean; /** Blank = back to the default. */ replyBody?: string };
+
+/**
+ * The row a save writes. Turning the switch on, or a channel back on, starts from this moment: nobody who commented while
+ * it was off is ever messaged. Throws on a wording the guard refuses.
+ */
+export function commentSettingsWrite(current: CommentSettings, patch: CommentSettingsPatch, now: Date): CommentSettingsRow {
+  const row: CommentSettingsRow = {};
+  if (patch.enabled !== undefined) row.enabled = patch.enabled;
+  if (patch.facebookOn !== undefined) row.facebook_on = patch.facebookOn;
+  if (patch.instagramOn !== undefined) row.instagram_on = patch.instagramOn;
+  const starts = (patch.enabled === true && !current.enabled) || (patch.facebookOn === true && !current.facebookOn) || (patch.instagramOn === true && !current.instagramOn);
+  if (starts) row.enabled_at = now.toISOString();
+  if (patch.enabled === true && current.connection === "blocked") {
+    row.connection = "never";
+    row.connection_detail = null;
+  }
+  if (patch.replyBody !== undefined) {
+    const body = patch.replyBody.trim() || SATOSLIM_DEFAULT_COMMENT_REPLY;
+    const problems = commentReplyViolations(body);
+    if (problems.length > 0) throw new Error(problems.join(" "));
+    row.reply_body = body === SATOSLIM_DEFAULT_COMMENT_REPLY ? null : body;
+  }
+  return row;
 }
 
 /** One sentence on where the connection with Meta stands. `connected` = the token is on this server. */
