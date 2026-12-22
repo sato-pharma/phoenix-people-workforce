@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 
+import JSZip from "jszip";
+
 import { GET as webhookHandshake, POST as webhookPost } from "../app/api/webhooks/facebook/route.ts";
+import { ingestInboundCv, type InboundCvIntakeInput } from "../src/lib/recruitment/inbound/cv-intake-service.ts";
+import { sameApplicantName } from "../src/lib/recruitment/inbound/facebook-cv-join.ts";
 import { checkFacebookLeads, FACEBOOK_LEADS_CALLBACK_URL } from "../src/lib/recruitment/inbound/facebook-lead-catch-up.ts";
 import {
   ensureInstantFacebookLeads,
@@ -26,6 +30,8 @@ import {
   readFacebookLeadsStatus,
   type FacebookLeadsConfig,
 } from "../src/lib/recruitment/inbound/facebook-lead-parse.ts";
+import { MATCH_REASON_LABEL } from "../src/lib/recruitment/inbound/recruitment-notify.ts";
+import { decideWhatsAppCvFollowUps } from "../src/lib/recruitment/inbound/whatsapp-cv-follow-ups.ts";
 import { resetPlacementAreaCache } from "../src/lib/recruitment/workspace/placements-db.ts";
 import { withPostgrestStandIn, type Row, type StandIn } from "./support/postgrest-stand-in.ts";
 
@@ -44,7 +50,10 @@ import { withPostgrestStandIn, type Row, type StandIn } from "./support/postgres
  *      take the record for that number's own;
  *   6. a long outage, a slow Meta or one unreadable form costs time, never an applicant, and never holds up
  *      the emailed and WhatsApp CVs;
- *   7. the key never appears in an address or in a message, and another system's callback is left alone.
+ *   7. the key never appears in an address or in a message, and another system's callback is left alone;
+ *   8. the CV they then send on WhatsApp joins their form's record only when the number, the name and an open
+ *      record with no CV all agree. A number alone never joins two people (owner, 30 Aug and 23 Dec 2026).
+ *      The name is the CV's own, never the chat's, and a CV that prints somebody else's contacts is theirs.
  */
 
 const PAGE = "111000111000";
@@ -497,6 +506,207 @@ async function leavesTheRestAlone() {
   });
 }
 
+function knowsOneName() {
+  for (const [form, cv] of [
+    ["Mohamed Hassan", "MUHAMMAD AHMED ALI HASSAN"],
+    ["محمد حسن", "Mohamed Ahmed Hassan"],
+    ["Youssef Abd El Rahman", "يوسف عبدالرحمن محمود"],
+    ["أحمد السيد", "احمد محمد سيد"],
+    ["Dr. Sara Ibrahim", "Sara Ibrahim Fathy"],
+  ]) {
+    assert.ok(sameApplicantName(form, cv) && sameApplicantName(cv, form), `${form} is ${cv}`);
+  }
+  for (const [form, cv] of [
+    ["Ahmed Mohamed Ali", "Mahmoud Mohamed Ali"], // brothers on one handset
+    ["Mohamed Ali", "Ahmed Mohamed Ali"], // a father and his son
+    ["محمد علي", "Mahmoud Ali"],
+    ["Sayed Mohamed", "Saeed Mohamed"],
+    ["Mohamed Hassan Ali", "Mohamed Ali Hassan"],
+    ["Mohamed Hassan", "Mohamed Ibrahim"],
+    ["Mohamed", "Mohamed Hassan"], // one word is no name
+    ["", "Mohamed Hassan"],
+  ]) {
+    assert.ok(!sameApplicantName(form, cv) && !sameApplicantName(cv, form), `${form} is not ${cv}`);
+  }
+}
+
+const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+/** A CV nobody can read, so the name is the file's own: no reader, no model, no waiting. */
+const whatsAppCv = (over: Partial<InboundCvIntakeInput> = {}): InboundCvIntakeInput => ({
+  attachment: { bytes: Buffer.from("not a readable document"), fileName: "Stand In Applicant CV.docx", mimeType: DOCX },
+  candidate: { email: null, fullName: "Somebody's handset", phone: "+201000000001" },
+  channel: "whatsapp",
+  identitySource: "sender",
+  providerMessageId: "wamid.stand-in",
+  senderIdentifier: "+201000000001",
+  ...over,
+});
+
+/** A real Word file, so the real reader says whose name, number and email are on it. */
+async function wordCv(fileName: string, ...lines: string[]): Promise<Partial<InboundCvIntakeInput>> {
+  const zip = new JSZip();
+  const part = (name: string, type: string) => `<Override PartName="/${name}" ContentType="application/vnd.openxmlformats-officedocument.${type}+xml"/>`;
+  zip.file("[Content_Types].xml", `<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>${part("word/document.xml", "wordprocessingml.document.main")}</Types>`);
+  zip.file("_rels/.rels", `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
+  const text = [...lines, "Education", "Bachelor of Pharmacy, Cairo University, 2019", "Work Experience", "Medical Representative, Stand In Pharma, 2020 - 2024", "Skills", "Communication and planning"];
+  zip.file("word/document.xml", `<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${text.map((line) => `<w:p><w:r><w:t>${line}</w:t></w:r></w:p>`).join("")}</w:body></w:document>`);
+  return { attachment: { bytes: await zip.generateAsync({ type: "nodebuffer" }), fileName, mimeType: DOCX } };
+}
+
+async function joinsTheirWhatsAppCv() {
+  type Case = { input?: Partial<InboundCvIntakeInput>; before?: (standIn: StandIn) => void };
+  const afterTheForm = (body: (standIn: StandIn) => Promise<void>, before?: Case["before"], answers: unknown = HIRING_LEAD) =>
+    inWorld(async (standIn) => {
+      Object.assign(standIn.tables, { ats_cv_extractions: [], ats_files: [] });
+      standIn.storage = () => ({ body: { Id: "stand-in", Key: "stand-in" }, status: 200 });
+      await ingestFacebookLead(payload, metaWith(HIRING_FORM, answers).fetcher);
+      before?.(standIn);
+      await body(standIn);
+    });
+
+  await afterTheForm(async ({ tables }) => {
+    const joined = await ingestInboundCv(whatsAppCv());
+    assert.equal(joined.outcome, "candidate_matched");
+    assert.equal(joined.matchReason, "facebook_applicant");
+    assert.equal(tables.ats_candidates.length, 1, "one person, not two");
+    const [person] = tables.ats_candidates;
+    assert.equal(joined.candidateId, person.id);
+    assert.equal(tables.ats_files[0].candidate_id, person.id, "their CV is on the record their form made");
+    assert.equal(person.full_name, "Stand In Applicant");
+    assert.equal(person.source, "facebook");
+    assert.equal(tables.ats_cv_intake_events.find((event) => event.channel === "whatsapp")?.match_reason, "facebook_applicant");
+
+    // The record holds a CV now, so a different document from that number is nobody's by itself.
+    const other = { ...whatsAppCv().attachment!, bytes: Buffer.from("another document") };
+    const second = await ingestInboundCv(whatsAppCv({ attachment: other, providerMessageId: "wamid.second" }));
+    assert.equal(second.outcome, "candidate_created", "a record with a CV is never joined on a number");
+  });
+
+  // The file could not be stored the first time. The retry carries on with the same person, for the same reason.
+  await afterTheForm(async (standIn) => {
+    const stored = standIn.storage;
+    standIn.storage = () => ({ body: { message: "down" }, status: 500 });
+    assert.equal((await ingestInboundCv(whatsAppCv({ reclaim: true }))).outcome, "error");
+    standIn.storage = stored;
+    const retried = await ingestInboundCv(whatsAppCv({ reclaim: true }));
+    assert.equal(retried.outcome, "candidate_matched");
+    assert.equal(retried.matchReason, "facebook_applicant");
+    assert.equal(standIn.tables.ats_candidates.length, 1);
+  });
+
+  // The number they gave as their WhatsApp, typed with spaces, while their phone is another one.
+  const twoNumbers = {
+    ...HIRING_LEAD,
+    field_data: [
+      { name: "full_name", values: ["ستاند ان"] },
+      { name: "phone_number", values: ["01200000002"] },
+      { name: "whatsapp_number", values: ["٠١٠٠ ٠٠٠ ٠٠٠١"] },
+    ],
+  };
+  await afterTheForm(
+    async ({ tables }) => {
+      // An Arabic form and an English CV are only alike, and the number printed on the CV settles it.
+      tables.ats_candidates[0].full_name = "محمد حسن";
+      const cv = await wordCv("CV.docx", "Mohamed Ahmed Hassan", "Mobile: 01000000001", "stand.in@example.test");
+      assert.equal((await ingestInboundCv(whatsAppCv(cv))).matchReason, "facebook_applicant");
+      assert.equal(tables.ats_candidates.length, 1);
+      assert.equal(tables.ats_candidates[0].email, "stand.in@example.test", "the email the form never asked for is read off their CV");
+      assert.equal(tables.ats_candidates[0].full_name, "محمد حسن", "their name stays as they typed it");
+    },
+    undefined,
+    twoNumbers,
+  );
+
+  for (const [why, lines, forwarded] of [
+    ["forwarded from another chat, their own number on the page", ["Mobile: +20 100 000 0001"], true],
+    ["a second number, their own email on the page", ["Mobile: 01200000009", "applicant@example.test"], false],
+    ["no number and no email on the page at all", [], false],
+  ] as const) {
+    await afterTheForm(async () => {
+      const cv = await wordCv("CV.docx", "Stand In Applicant", ...lines);
+      assert.equal((await ingestInboundCv(whatsAppCv({ ...cv, rawMetadata: { forwarded } }))).matchReason, "facebook_applicant", why);
+    });
+  }
+
+  const theirChat = { senderDisplayName: "Stand In Applicant" };
+  const called = (name: string) => ({ tables }: StandIn) => void (tables.ats_candidates[0].full_name = name);
+  const twin = (standIn: StandIn, over: Row = {}) => standIn.tables.ats_candidates.push({ ...standIn.tables.ats_candidates[0], id: "second-record", ...over });
+  const apart: Record<string, Case> = {
+    "a CV with another name: a handset that sends other people's CVs": {
+      input: { attachment: { ...whatsAppCv().attachment!, fileName: "Mona Samir Fathy CV.docx" } },
+    },
+    "a CV with no name on it, whatever the chat is called": {
+      input: {
+        attachment: { ...whatsAppCv().attachment!, fileName: "scan0001.docx" },
+        candidate: { fullName: "Stand In Applicant", phone: "+201000000001" },
+      },
+    },
+    // The reader cannot tell these headers are names, and offers the chat's name in their place.
+    "somebody else's CV, her job beside her name, from the applicant's own chat": {
+      input: { ...theirChat, ...(await wordCv("DOC-20261223-WA0001.docx", "Mona Samir Fathy - Medical Representative")) },
+    },
+    "somebody else's CV, her degree beside her name, from the applicant's own chat": {
+      input: { ...theirChat, ...(await wordCv("resume.docx", "Mona Samir Fathy, B.Sc. Pharmacy")) },
+    },
+    "his wife's CV, with his number printed on it": {
+      input: await wordCv("CV.docx", "Mona Samir Fathy", "Mobile: 01000000001"),
+    },
+    "a namesake whose CV prints another number and another email": {
+      input: await wordCv("CV.docx", "Stand In Applicant", "Mobile: 01200000009", "somebody.else@example.test"),
+    },
+    "a namesake whose CV prints another number": { input: await wordCv("CV.docx", "Stand In Applicant", "Mobile: 01200000009") },
+    "a namesake whose CV prints another email": { input: await wordCv("CV.docx", "Stand In Applicant", "somebody.else@example.test") },
+    "a brother whose name is only alike in the other script": {
+      before: called("عمار محمد حسن"),
+      input: await wordCv("CV.docx", "Omar Mohamed Hassan"),
+    },
+    "a brother whose name is one letter away": {
+      before: called("Samer Mohamed Hassan"),
+      input: await wordCv("CV.docx", "Sameer Mohamed Hassan"),
+    },
+    "a namesake's CV forwarded from another chat, with no number or email on it": { input: { rawMetadata: { forwarded: true } } },
+    "a number in another country that ends in the same digits": {
+      before: ({ tables }) => Object.assign(tables.ats_candidates[0], { phone: "01200000002", phone_norm: "201200000002", whatsapp: "+966 100 000 0001" }),
+    },
+    "another number": { input: { candidate: { fullName: "Stand In Applicant", phone: "+201000000009" } } },
+    "a forwarding handset or a replayed history": { input: { bulkArrival: true } },
+    "an arrival whose sender is not the applicant": { input: { identitySource: "cv" } },
+    "an emailed CV": { input: { channel: "email" } },
+    "a rejected record": { before: ({ tables }) => (tables.ats_candidates[0].status = "rejected") },
+    "a hired record": { before: ({ tables }) => (tables.ats_candidates[0].status = "hired") },
+    "an archived record": { before: ({ tables }) => (tables.ats_candidates[0].archived_at = "2026-12-01T00:00:00Z") },
+    "a record that did not come from a form": { before: ({ tables }) => (tables.ats_candidates[0].source = "whatsapp") },
+    "a record with a CV link": { before: ({ tables }) => (tables.ats_candidates[0].cv_external_url = "https://example.test/cv") },
+    "two records that could both be theirs": { before: (standIn) => twin(standIn) },
+    "a lookup that failed": { before: (standIn) => (standIn.failReads = { ats_files: (seen) => (seen.params.get("candidate_id")?.startsWith("in.") ? { body: { message: "down" }, status: 500 } : null) }) },
+  };
+  for (const [why, { before, input }] of Object.entries(apart)) {
+    await afterTheForm(async ({ tables }) => {
+      const had = tables.ats_candidates.length;
+      const result = await ingestInboundCv(whatsAppCv(input));
+      assert.equal(result.outcome, "candidate_created", `stays its own record: ${why}`);
+      assert.equal(tables.ats_candidates.length, had + 1, why);
+    }, before);
+  }
+
+  // Their form's record under somebody else's number too is still theirs alone when only one name agrees.
+  await afterTheForm(
+    async ({ tables }) => {
+      assert.equal((await ingestInboundCv(whatsAppCv())).candidateId, tables.ats_candidates[0].id);
+    },
+    (standIn) => twin(standIn, { full_name: "Mona Samir Fathy" }),
+  );
+
+  // It is the first CV they ever sent, so they are thanked and shown to the owner like anybody new.
+  const matched = { hasPhone: true, historical: false, isImport: false, outcome: "candidate_matched" as const };
+  const everything = { acknowledge: true, applyAnswers: true, clearBuffer: true, mirrorToOwner: true };
+  assert.deepEqual(decideWhatsAppCvFollowUps({ ...matched, matchReason: "facebook_applicant" }), everything);
+  assert.equal(decideWhatsAppCvFollowUps({ ...matched, matchReason: "cv_content" }).acknowledge, false);
+  assert.equal(decideWhatsAppCvFollowUps({ ...matched, historical: true, matchReason: "facebook_applicant" }).acknowledge, false);
+  assert.doesNotMatch(MATCH_REASON_LABEL.facebook_applicant, /_/, "a person reads words, never the stored code");
+}
+
 async function guardsTheDoor() {
   const body = JSON.stringify({ entry: [{ changes: [{ field: "leadgen", value: { form_id: FORM, leadgen_id: LEAD, page_id: PAGE } }], id: PAGE }], object: "page" });
   const url = "http://localhost/api/webhooks/facebook";
@@ -540,5 +750,7 @@ export async function runRecruitmentFacebookLeadFormsTests() {
   await checksRegularly();
   await makesOneCandidate();
   await leavesTheRestAlone();
+  knowsOneName();
+  await joinsTheirWhatsAppCv();
   await guardsTheDoor();
 }

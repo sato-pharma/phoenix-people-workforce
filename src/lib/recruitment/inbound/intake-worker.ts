@@ -155,6 +155,7 @@ async function processWhatsAppRow(payload: WhatsAppQueuePayload): Promise<Inboun
     hasPhone: payload.from !== null,
     historical: payload.historical === true,
     isImport,
+    matchReason: result.matchReason,
     outcome: result.outcome,
   });
 

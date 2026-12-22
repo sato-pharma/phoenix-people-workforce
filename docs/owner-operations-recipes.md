@@ -406,6 +406,23 @@ both CVs. Find them in Needs placing by a `phone_norm` that another live record 
   90 days): the first pass closed them as "ignored", so their queue rows go back to `queued` by hand. Meta's own test lead (Lead Ads Testing Tool) proves the road and is never made a candidate.
 - **A Medical Rep** from Facebook waits as held in Medical Rep Hiring until their CV reaches a company WhatsApp line
   (his rule of 7 Nov 2026); every other role is ready at once.
+- **Their CV on WhatsApp joins the same record** (owner, 23 Dec 2026) when it comes from their own chat, on the number
+  the form gave, with their name on the CV, onto an open record that has no CV yet (`facebook-cv-join.ts`). A CV that prints
+  another person's number or email stays apart. Anything less, or WhatsApp first and the form afterwards, makes two records that the duplicate check pairs.
+- **The form he builds on Meta** (his hand; a session never makes or edits one):
+  - One form per job, named `Hiring - <job title>`, for example `Hiring - Medical Representative`. The name is how
+    Phoenix knows the form is for hiring and which job it is.
+  - Meta's own questions: Full name, Phone number, Email, City. Email is always asked: it is the surest match later.
+  - His own questions, multiple choice: "Which governorate do you want to work in?" with the governorates by name, and
+    "Years of experience" with Fresh graduate, Less than 1 year, 1 - 3 years, 3 - 5 years, More than 5 years. Short
+    answer: "Expected salary". All of these were read into the right fields on 23 Dec 2026.
+  - The last screen's button is "Visit website" to the hiring WhatsApp line with a message ready to send, the job's
+    name in it: `https://wa.me/<hiring line>?text=Hello%2C%20I%20applied%20on%20Facebook%20for%20Medical%20Representative.%20This%20is%20my%20CV.`
+    The line is read live from the recruitment settings, never from memory.
+  - Its words, in Arabic: "شكرًا لك. باقي خطوة واحدة: السيرة الذاتية" · "اضغط الزر لفتح واتساب، ثم أرفق سيرتك الذاتية (PDF أو Word)
+    وأرسلها من نفس الرقم الذي كتبته في النموذج." · button "إرسال السيرة الذاتية". In English: "Thank you. One step left: your CV" ·
+    "Press the button to open WhatsApp, then attach your CV (PDF or Word) and send it from the same number you wrote
+    in this form." · button "Send my CV". Somebody who sends the message without a CV is asked for the file by the bot.
 
 ## Medical insurance
 

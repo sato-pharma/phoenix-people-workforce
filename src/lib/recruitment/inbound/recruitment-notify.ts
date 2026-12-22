@@ -45,6 +45,7 @@ export async function hrIdsForRoles(roles: readonly PhoenixRole[]): Promise<stri
 export const MATCH_REASON_LABEL: Record<CandidateMatchReason, string> = {
   cv_content: "an identical CV already on file",
   email: "email address",
+  facebook_applicant: "the number and name on their Facebook form",
   national_id: "National ID",
   phone: "phone number",
 };

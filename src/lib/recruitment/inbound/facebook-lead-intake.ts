@@ -1,10 +1,9 @@
 // Recruitment / ATS — one Facebook lead becomes one candidate.
 //
 // The person has no CV yet, which is the whole difference from the other channels: they are a candidate
-// from their ANSWERS. A CV they email later joins the record by its address; one sent on WhatsApp carries
-// no address, so it makes a second record that the duplicate check pairs with this one. Run by the durable intake worker, so
-// a Meta hiccup is retried and a lead is never lost or doubled: the intake event's unique key is the
-// lead's own id.
+// from their ANSWERS. A CV they email later joins the record by its address, and one they send on WhatsApp by
+// their number and name together (facebook-cv-join.ts). Run by the durable intake worker, so a Meta hiccup is
+// retried and a lead is never lost or doubled: the intake event's unique key is the lead's own id.
 //
 // 🔴 NOTHING IS SENT TO THE APPLICANT FROM HERE. No WhatsApp, no email.
 
