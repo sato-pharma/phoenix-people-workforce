@@ -16,6 +16,8 @@ import {
   PHARMACY_LINK_RADIUS_METERS,
   PHARMACY_LINKS_MAX,
   PHARMACY_LINKS_MIN,
+  ONE_PHARMACY_CUSTOMERS,
+  pharmacyLinksMinFor,
   linkedPharmacyCount,
   pharmaciesStillNeeded,
   pharmaciesStillNeededText,
@@ -612,6 +614,24 @@ function theScreensHoldTheirGates() {
 
 // 🔴 THE PHARMACIES COME FIRST (owner, 13 Dec 2026, from the manager's briefing: "minimum 2, maximum 4", and "make him
 // blocked to pass next step"): the rep fills no potential while the customer has fewer than two pharmacies.
+// 🔴 ONE CUSTOMER THE OWNER NAMED NEEDS ONE PHARMACY, NOT TWO (owner, 22 Dec 2026, of Dr بهاء محمد الشيخ, Samir Saad's
+// CNS October-Zayed doctor, who holds Bloom and has no second coded shop within 1,500 m: "make exception for him for
+// this dr to be 1 ph only"). Only that customer; every other customer still needs two.
+function oneNamedCustomerNeedsOnePharmacy() {
+  const bahaa = "e4f751f9-442e-467d-a581-754669a48efe";
+  assert.deepEqual([...ONE_PHARMACY_CUSTOMERS], [bahaa], "one customer, by his word");
+  assert.equal(pharmacyLinksMinFor(bahaa), 1);
+  assert.equal(pharmacyLinksMinFor("00000000-0000-4000-8000-000000000000"), 2, "every other customer still needs two");
+  assert.equal(pharmacyLinksMinFor(null), 2);
+  assert.equal(pharmaciesStillNeeded(1, bahaa), 0, "his one pharmacy opens the potential");
+  assert.equal(pharmaciesStillNeeded(0, bahaa), 1);
+  assert.equal(pharmaciesStillNeeded(1, "00000000-0000-4000-8000-000000000000"), 1);
+  assert.equal(potentialStage({ customerId: bahaa, filled: false, linked: 1, pharmacies: 1 }), "ready", "he reads Ready to fill");
+  assert.equal(potentialStage({ customerId: "x", filled: false, linked: 1, pharmacies: 1 }), "started");
+  const states = customerStates({ customers: [{ id: bahaa, seat_id: "SEAT-CNS-REP-GZ7" }], potentials: [], links: [{ id: "l1", customer_id: bahaa, direct_order: false, sato_code: null, origin: "recommended", linked_at: "2026-12-22T15:03:07Z" }] });
+  assert.equal(potentialStage(states.get(bahaa)!), "ready", "the board and the rep's list read him ready too");
+}
+
 function atLeastTwoPharmaciesBeforeThePotential() {
   assert.equal(PHARMACY_LINKS_MIN, 2, "at least two pharmacies a customer");
   assert.equal(pharmaciesStillNeeded(0), 2);
@@ -644,11 +664,11 @@ function atLeastTwoPharmaciesBeforeThePotential() {
   const server = stripComments(read("src/lib/phoenix-crm/server/customer-potential.ts"));
   const save = server.slice(server.indexOf("export async function saveCustomerPotential"), server.indexOf("export async function linkCustomerPharmacies"));
   assert.ok(save.length > 0, "saveCustomerPotential is found");
-  const refusal = save.search(/if \(pharmaciesStillNeeded\(linkedCountOf\(links\)\) > 0\) throw validationError\(POTENTIAL_LOCKED\);/);
+  const refusal = save.search(/if \(pharmaciesStillNeeded\(linkedCountOf\(links\), customerId\) > 0\) throw validationError\(POTENTIAL_LOCKED\);/);
   assert.ok(refusal > 0, "the rep's save refuses a customer with fewer than two pharmacies");
   assert.ok(refusal < save.indexOf(".insert("), "the refusal comes before anything is written");
   assert.match(save, /readActiveLinks\(customerId\)/, "the count is the customer's active links");
-  assert.match(server, /pharmaciesNeeded: pharmaciesStillNeeded\(linkedCountOf\(links\)\)/, "the section is told how many are still needed");
+  assert.match(server, /pharmaciesNeeded: pharmaciesStillNeeded\(linkedCountOf\(links\), customerId\)/, "the section is told how many are still needed");
 
   // The screen: the rep's boxes stay shut, and the foot of the pharmacies says how many he has.
   const section = stripComments(read("src/components/phoenix-crm/customer-potential.tsx"));
@@ -865,6 +885,7 @@ export async function runPhoenixCrmCustomerPotentialTests(): Promise<void> {
   await theWorkbookCarriesTheSummary();
   theScreensHoldTheirGates();
   atLeastTwoPharmaciesBeforeThePotential();
+  oneNamedCustomerNeedsOnePharmacy();
   onlyValidatedPharmaciesAreRecommended();
   oneShopSpelledTwoWaysIsOneShop();
   aShopAddedByHandIsNotLinkedTwice();

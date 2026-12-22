@@ -562,7 +562,7 @@ export async function loadCustomerPotential(
     boxes: buildBoxes(families, potentials, names),
     pharmacies: links.map((row) => linkedPharmacyOf(row, names)),
     slotsLeft: left,
-    pharmaciesNeeded: pharmaciesStillNeeded(linkedCountOf(links)),
+    pharmaciesNeeded: pharmaciesStillNeeded(linkedCountOf(links), customerId),
     hasClinic: clinics.length > 0,
     recommended: recommended.map((candidate) => ({
       key: candidate.key,
@@ -641,7 +641,7 @@ export async function saveCustomerPotential(
   if (!applies(customer)) throw validationError(ONLY_PM_VALIDATED);
   const [families, potentials, links] = await Promise.all([lineProductsByFamily(seat.lineName), readPotentials(customerId), readActiveLinks(customerId)]);
   // The minimum is the rep's door only: the System Administrator's own door (`administerCustomerPotential`) is apart.
-  if (pharmaciesStillNeeded(linkedCountOf(links)) > 0) throw validationError(POTENTIAL_LOCKED);
+  if (pharmaciesStillNeeded(linkedCountOf(links), customerId) > 0) throw validationError(POTENTIAL_LOCKED);
   const parsed = parsePotentialEntries(raw.entries, families.map((entry) => entry.family));
   if (!parsed.ok) throw validationError(parsed.error);
   const already = firstAlreadySaved(parsed.value, new Set(potentials.map((row) => String(row.product_family))));

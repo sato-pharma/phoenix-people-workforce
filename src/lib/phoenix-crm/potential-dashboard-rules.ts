@@ -14,7 +14,7 @@
  * Pure — no read and no server import — because the screen's own component reads it.
  */
 
-import { PHARMACY_LINKS_MIN, PHARMACY_SOURCES, type PharmacySource, type PotentialBoardAudience, type PotentialBoardPharmacy, type PotentialBoardPharmacyRow, type PotentialEntry } from "@/lib/phoenix-crm/customer-potential-rules";
+import { PHARMACY_LINKS_MIN, PHARMACY_SOURCES, pharmacyLinksMinFor, type PharmacySource, type PotentialBoardAudience, type PotentialBoardPharmacy, type PotentialBoardPharmacyRow, type PotentialEntry } from "@/lib/phoenix-crm/customer-potential-rules";
 import { addDays, everyDay, readPeriodChoice, type PotentialDays, type PotentialPeriod, type PotentialPeriodChoice } from "@/lib/phoenix-crm/potential-progress-rules";
 
 /** How far a customer has come. One stage each, so the four counts always add up to the customers. */
@@ -27,9 +27,9 @@ export const POTENTIAL_STAGES: ReadonlyArray<{ value: PotentialStage; label: str
   { value: "untouched", label: "Nothing yet", note: "no pharmacy and no potential" },
 ];
 
-export function potentialStage(customer: { filled: boolean; linked: number; pharmacies: number }): PotentialStage {
+export function potentialStage(customer: { filled: boolean; linked: number; pharmacies: number; customerId?: string }): PotentialStage {
   if (customer.filled) return "filled";
-  if (customer.linked >= PHARMACY_LINKS_MIN) return "ready";
+  if (customer.linked >= pharmacyLinksMinFor(customer.customerId)) return "ready";
   return customer.pharmacies > 0 ? "started" : "untouched";
 }
 

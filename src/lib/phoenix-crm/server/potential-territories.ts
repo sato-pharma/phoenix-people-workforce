@@ -52,7 +52,7 @@ export function placesOf(org: Pick<OrgIndex, "seats">, seats: ReadonlyArray<OrgS
   });
 }
 
-export type CustomerState = { seatId: string; filled: boolean; linked: number; pharmacies: number; filledOn: string | null; potential: Record<string, number>; days: PotentialDays };
+export type CustomerState = { customerId: string; seatId: string; filled: boolean; linked: number; pharmacies: number; filledOn: string | null; potential: Record<string, number>; days: PotentialDays };
 
 /** The Cairo day a row was saved. */
 export function cairoDay(value: unknown): string | null {
@@ -64,7 +64,7 @@ export function cairoDay(value: unknown): string | null {
 export function customerStates(rows: { customers: ReadonlyArray<Row>; potentials: ReadonlyArray<Row>; links: ReadonlyArray<Row> }): Map<string, CustomerState> {
   const states = new Map<string, CustomerState>();
   const on = (state: CustomerState, day: string): PotentialProgress => (state.days[day] ??= emptyProgress());
-  for (const row of rows.customers) states.set(String(row.id), { seatId: String(row.seat_id), filled: false, linked: 0, pharmacies: 0, filledOn: null, potential: {}, days: {} });
+  for (const row of rows.customers) states.set(String(row.id), { customerId: String(row.id), seatId: String(row.seat_id), filled: false, linked: 0, pharmacies: 0, filledOn: null, potential: {}, days: {} });
   for (const row of rows.potentials) {
     const state = states.get(String(row.customer_id));
     if (!state) continue;
