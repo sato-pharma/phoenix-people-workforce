@@ -56,7 +56,7 @@ export async function addCameraBoardsToVenue(viewer: PhoenixCrmViewer, raw: unkn
   if (itemIds.length > CAMERA_BOARDS_MAX) throw validationError("A timetable holds five photos in all.");
   const building = await approvedBuilding(body.sharedPlaceId);
   const { seat, isTest } = territoryForRead(viewer, building.seatId, building.isTest);
-  if (isTest !== building.isTest) throw conflictError("This building belongs to a test account.");
+  if (isTest !== building.isTest) throw conflictError("This building belongs to a test login.");
 
   const { data, error } = await getSupabaseAdmin()
     .from("phoenix_crm_camera_items")
