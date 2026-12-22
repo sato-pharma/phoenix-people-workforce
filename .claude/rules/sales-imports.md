@@ -63,4 +63,4 @@ Office / El Qema / city splits, the per-period prices) govern what an import is 
 - 🔴 **THE UNMAPPED LIST DROPS MAPPED CUSTOMERS BEFORE IT GROUPS THE IMPORT ROWS** (12 Dec 2026, after "Place the 10" the SoS Magic tab timed out on every open). `sos_unmapped_customers()` grouped all 468,000 rows first and scanned the whole map once per switched-off row: 14 to 18 s. `20261212133000` filters first, reads the sister-feed check as one join and carries `work_mem` 64MB and `enable_mergejoin` off: 4.6 s, the same 14 rows. A change to this function is timed on production before it ships. Pinned by `tests/normalizer-unmapped-and-ignored-lists.test.ts`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (76):** `.claude/module-notes/sales-imports.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (77):** `.claude/module-notes/sales-imports.md` — open it before acting on anything this module's notes may cover.

@@ -39,6 +39,21 @@ On 22 Dec 2026 he asked for a premium Pedia business card. SIX looks were reject
 - Asked and not answered: the breast-milk notice the Lacto flyer carries is not on this card.
 - The silk round before it is in `Superseded 22 Dec - silk with a flat block`.
 
+**The gold foil version (22 Dec 2026, about 19:30; "Make the foil version"), NOT YET APPROVED for print.** I first scored the card before it 9.3, he asked "is this an honest score ?", and the honest figure was about 8.5: score strictly, once.
+- Four files named `Pedia business card - GOLD FOIL - ...` sit beside the ink version, which stays: picture, Ali's print file, all 37, and the foil plates (page 1 front, page 2 back).
+- Real metal: the lit folds of the gold lining, the line beside the contacts, the back frame. Spot colour named "Gold Foil", overprinting; frame and line are 0.28 mm there because thinner foil can break. The podium and can lids stay ink.
+- The picture is a simulation; no paper proof exists. The printer should make one foil proof before the full run.
+- Scripts in `Source\polished card\foil\`: `foil.py` (shapes), `foilbuild.py <front> <back>`, `foilcheck.py`, `foilview.py`. They expect the scratch layout (`final` beside `pol`, plus the `print` folder's inputs).
+
+**The LACTO card (22 Dec 2026, about 21:00) is the live version, NOT YET APPROVED for print.** Over the four-pack foil card he said the card is "very nice" but wants the focus on Lacto Advanced, because doctors do not notice the word "Advanced" on the can.
+- Front: the SATO logo only, with the silk and gold lining. Back: the Lacto Advanced logo from the drop card, large on the left, and the two cans on the gold podium on the right, inside the thin gold frame.
+- 🔴 **Never put the Lacto logo on the front.** Tried floating on the white (he called it awful) and inside the silk; his last word: the Lacto logo at the front is very bad, keep it on the back, Sato logo on the front. The cans-only back went with it.
+- Lacto is the only product in this first wave. Guamusin will probably leave the Pedia line, his words. A second wave is Lacto plus TigoGrow when TigoGrow launches, with the Tigo character (`F:\TigoGrow\character\`).
+- Four files named `Pedia business card - LACTO - ...`: picture, Ali's print file, all 37, foil plates. Checked: every name and email is at least 3.45 mm clear of the silk; gold foil on both sides; no RGB; heaviest ink 292%.
+- Sources: `Source\polished card\lacto card\`; build `python foilbuild.py ../pol/fU.png ../pol/bL.png` in the scratch layout (`final` beside `pol`). The dropped front is `fS2.png`, `s2.sh`.
+- When a layout changes, measure `gannatallah.ameralnabawy@satopharma.com` and "Dr. Mohamed Ahmed Salem" against the artwork: the longest email and the longest name.
+- The breast-milk notice was put to him three times and never answered; this card does not carry it.
+
 **Why:** every rejected version added something invented or busy. Going the other way, to empty flat colour, was rejected too as plain and template-like.
 
 **How to apply:** for any new Sato piece start from the pieces he already approved (the pedia-identity examples, the LinkedIn identity, his own card in `src/lib/business-cards/`), never from an invented mark or pattern. Files: `F:\Phoenix Workforce\Pedia Business Card\`; builder in `Source\`: `python dirs.py <hrId>` draws A to D for one person, then `samples.py` adds the press profile and the pictures. The official logo SVG is a rough trace (bumps and spurs show from about 10 mm high in print); `cleanlogo.py` writes a smoothed copy, `img/logo-clean.svg`, for this card only - the repo file is untouched. True CMYK, profile read from his approved card. All 37 active Pedia people fit. The standard Phoenix card is separate and is not replaced. Related: [[product-flyers-start-from-a-chatgpt-hero-photo]].
