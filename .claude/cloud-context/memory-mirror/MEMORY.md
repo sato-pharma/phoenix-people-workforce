@@ -34,6 +34,8 @@
 ## Inbox — new notes land here
 
 - [Pedia business card: four samples A-D, his pick pending](pedia-business-card.md) - 22 Dec; seven single looks rejected (invented shapes, patterns, pack rows); builder in `F:\Phoenix Workforce\Pedia Business Card\Source`.
+- [Yara Youssef’s returned sheet: 78 links, 4 shops placed, 61 of 68 at 2+](yara-returned-sheet-links-2026-12-22.md) - 22 Dec; "موقف مصر" = the Cairo taxi stand, a landmark pin; رخا pinned by street; التعاون linked after PR 1412.
+- [Snagik Ayman's shops pinned and coded by hand](hand-pins-for-snagik-ayman-cns-qena-2026-12-22.md) - 22 Dec; 19 coded shops pinned (31 codes), then 22 of the 32 no-code ones linked (59 links, 55 pins); Ramco 2302 = Farshut, 2303 = Nag Hammadi; two احمد ووليد and two منصور shops.
 
 
 

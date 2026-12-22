@@ -10,7 +10,7 @@ On 22 Dec 2026 he asked for a premium Pedia business card. SIX looks were reject
 **His brief, in his words:** Sato Pharma, line Pedia - merge the Sato identity and the Pedia identity, no strange shapes, corporate and professional, with Pedia's colours and products.
 
 **The seventh rejection (22 Dec 2026, "FUCKEN FUCKIEN AWFUL"):** a white person side with a faint calligraphy watermark, and a green side with all four packs spaced in a row plus a two-part warning line. After it I stopped sending one design at a time and drew four real directions; asked to choose, he wrote "GIVE ME 4 SAMPLES", so each went to him as its own picture and print file:
-- A: his approved Sato card layout in Pedia green and gold, product names only (my recommendation)
+- A: his approved Sato card layout in Pedia green and gold, product names only. REJECTED the same day ("the first is awful"), though I had recommended it: do not offer the standard card recoloured, with its contact icons and side stripe, as the Pedia card
 - B: person side deep green, white logo side, product names only
 - C: white front with an aqua panel, all four packs GROUPED on flat aqua on the back
 - D: upright 50 x 90 card, product names only

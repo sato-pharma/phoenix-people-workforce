@@ -773,6 +773,7 @@
   "hand-pins-for-ragaa-mosaad-masir-2026-12-20": "sales-imports",
   "hand-pins-for-salma-sheet-shops-2026-12-19": "marketing",
   "hand-pins-for-sherif-medhat-cairo-east-2-2026-12-20": "phoenix-crm-visit-pharmacy",
+  "hand-pins-for-snagik-ayman-cns-qena-2026-12-22": "recruitment",
   "hand-pins-for-yara-menyet-el-nasr-2026-12-19": "recruitment",
   "hand-pins-for-yassin-khalifa-sheet-shops-2026-12-18": "recruitment",
   "harden-can-false-green-on-a-warm-incremental-cache": "sessions",
@@ -1111,6 +1112,7 @@
   "pdfjs-worker-tracing-gap-fix": "recruitment",
   "ped-line-closing-workbook-s1-quarter-bug": "sales-closing-exports",
   "pedia-and-anti-infective-july-are-correct-do-not-restamp": "sales-closing",
+  "pedia-business-card": "hiring-documents",
   "pedia-location-pins-batch-2026-12-21": "marketing",
   "people-with-no-salary-figure-are-priced-at-nothing": "payroll",
   "perf-audit-2026-07-04-root-causes": "database-performance",
@@ -1754,6 +1756,7 @@
   "worktree-remove-permission-denied-still-deregisters": "git-worktrees-retire",
   "worktree-session-can-silently-write-to-primary-checkout": "git-worktrees",
   "wrong-brick-customers-fixed-2026-10-27": "sales-bricks",
+  "yara-returned-sheet-links-2026-12-22": "phoenix-crm",
   "zero-deployment-rows-means-a-railway-build-outage-not-a-withheld-deploy": "engineering-deploys",
   "zeroing-is-bonus-turns-free-goods-into-sales": "sales-closing",
   "zoom-account-settings-override-the-interview-meeting": "recruitment"
