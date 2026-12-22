@@ -125,6 +125,23 @@ export const WHATSAPP_GRAPH_API_VERSION_FILES: readonly string[] = [
   "app/api/whatsapp/embedded-signup/exchange/route.ts",
 ];
 
+/**
+ * THE ADS API VERSION, apart from WhatsApp's: Meta retires an ads (Marketing API) version about a year after it comes out,
+ * against more than two for the messaging one. Asked for a retired one, Meta answers as its newest, without an error.
+ *
+ * Read from Meta's own table on 23 Dec 2026 (developers.facebook.com/docs/marketing-api/marketing-api-changelog/versions):
+ * v27.0 was released on 4 November 2026 and has no retirement date yet. Every version released since 2022
+ * lived at least eleven months, so it is read again on the review day. The version and these dates change in the same commit.
+ */
+export const META_ADS_API = {
+  version: "v27.0",
+  releasedOn: "2026-11-04",
+  reviewBy: "2027-07-08",
+} as const;
+
+/** The files that carry the ads version. The test reads each one. */
+export const META_ADS_API_VERSION_FILES: readonly string[] = ["src/lib/satoslim-orders/meta/health.ts"];
+
 function plainDate(isoDay: string): string {
   const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const [year, month, day] = isoDay.split("-").map(Number);
@@ -485,6 +502,9 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
     usedFor: "Reads, read-only, the status of Satoslim's ad accounts, the ads Meta rejected, the follower counts and what each campaign spent every hour, for the Satoslim dashboard.",
     credential: { kind: "env", anyOf: [["META_MARKETING_ACCESS_TOKEN"]] },
     health: { kind: "heartbeat", slugs: ["phoenix-satoslim-meta-health", "phoenix-satoslim-ad-spend"] },
+    notes: [
+      `The ads figures are read with version ${META_ADS_API.version} of Meta's ads service, released on ${plainDate(META_ADS_API.releasedOn)}. Meta has given no retirement date and usually retires one after about a year, so the version is reviewed by ${plainDate(META_ADS_API.reviewBy)}.`,
+    ],
   },
   {
     id: "meta-comments",

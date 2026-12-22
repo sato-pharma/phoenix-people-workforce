@@ -46,7 +46,7 @@ const GRAPH_TIMEOUT_MS = 12_000;
 /**
  * The Marketing API's own version, apart from WhatsApp's (graphApiVersion): Meta retires a marketing version within a year
  * or so, and v23.0 is already gone. Asked for a retired one, Meta answers as its newest, without a word: naming it keeps
- * the answer the one this code was read against.
+ * the answer the one this code was read against. Its review day is META_ADS_API in src/lib/integrations/registry.ts.
  */
 const MARKETING_API_VERSION = "v27.0";
 const REASON_MAX = 300;
