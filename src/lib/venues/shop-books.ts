@@ -70,6 +70,9 @@ export const EVERY_LINES_NAMED_SHOPS: ReadonlyArray<{ book: OtherShopBook; code:
   { book: "epda", code: "164070", shop: "الصيدلى ايه بلس الزيتون (ميديتك), 17/25 ش العزيز بالله، الزيتون" },
   { book: "epda", code: "1504635", shop: "طيبة - عين شمس, 19 ش كامل البحيرى من ش العشرين" },
   { book: "epda", code: "1505752", shop: "عبد النبى عبد المنعم حجازى - عين شمس, ش بكر العطار متفرع من ش العشرين", sales: { distributorCode: "EP-PHS", brickId: "B11-11" } },
+  // Owner, 22 Dec 2026, of Yara Youssef's Pedia doctors محمد الشريف and منصور المحلاوي in El Manzala: "Offer it to every
+  // line". Their التعاون is 40-60 m from their clinics and has no Ibn Sina or Pharma Overseas code.
+  { book: "ramco", code: "8070110", shop: "التعاون - المنزله, المنزله - ش. الانصاري" },
 ];
 
 /**

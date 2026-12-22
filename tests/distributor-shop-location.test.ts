@@ -663,7 +663,7 @@ async function theCnsLineIsOfferedEveryDistributor() {
  * Hamed's Anti Infective doctors: "make an exception and put it under its EPDA code").
  */
 async function theOwnersNamedShopsAreOfferedToEveryLine() {
-  assert.deepEqual(EVERY_LINES_NAMED_SHOPS.map((named) => `${named.book}:${named.code}`), ["epda:164070", "epda:1504635", "epda:1505752"], "🔴 his three shops, by their own codes");
+  assert.deepEqual(EVERY_LINES_NAMED_SHOPS.map((named) => `${named.book}:${named.code}`), ["epda:164070", "epda:1504635", "epda:1505752", "ramco:8070110"], "🔴 his four shops, by their own codes");
   // 🔴 عبدالنبي حجازي is on EPDA's Pharmacies list (EP-PHS), whose codes repeat across bricks: its sales are read by its
   // code AND its brick, and never from EPDA's own channels, which may give the same code to another shop.
   const pairText = (entries: string[]) => otherBookPairs(entries).map((pair) => `${pair.distributorCode}|${pair.codeKey}|${pair.brickId ?? ""}`);
@@ -678,8 +678,12 @@ async function theOwnersNamedShopsAreOfferedToEveryLine() {
       isOfferedToEveryLine({ book: "epda", code: "164071" }),
       isOfferedToEveryLine({ book: "ramco", code: "164070" }),
       isOfferedToEveryLine({ book: "ibn_sina", code: "5" }),
+      // Owner, 22 Dec 2026, of Yara Youssef's Pedia doctors in El Manzala: "Offer it to every line" (Ramco's التعاون).
+      isOfferedToEveryLine({ book: "ramco", code: "8070110" }),
+      isOfferedToEveryLine({ book: "ramco", code: "8070111" }),
+      isOfferedToEveryLine({ book: "epda", code: "8070110" }),
     ],
-    [true, true, false, false, true],
+    [true, true, false, false, true, true, false, false],
     "🔴 one shop by its code in its own book, never the book's other shops and never the same code in another book",
   );
 
