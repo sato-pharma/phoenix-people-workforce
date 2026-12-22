@@ -61,7 +61,7 @@ const CAMPAIGN_COLUMNS: readonly Column[] = [
   ...FIGURES,
   { header: "Meta's campaign number", width: 22, value: (l) => l.number },
 ];
-const DAY_COLUMNS: readonly Column[] = [{ header: "Day (Cairo)", width: 16, numFmt: DATE, value: (l) => (l.day ? new Date(`${l.day}T00:00:00Z`) : null) }, ...FIGURES];
+const DAY_COLUMNS: readonly Column[] = [{ header: "Day (Cairo)", width: 27, numFmt: DATE, value: (l) => (l.day ? new Date(`${l.day}T00:00:00Z`) : null) }, ...FIGURES];
 
 /** "OUTCOME_SALES" → "Sales". */
 const objectiveWords = (objective: string | null) => {
@@ -90,6 +90,12 @@ function writeSheet(workbook: ExcelJS.Workbook, name: string, columns: readonly 
     sheet.getColumn(index + 1).width = column.width;
   });
   const totalsRow = writeHouseMasthead(workbook, sheet, { ...input, columns: columns.length });
+  // The note under the title is longer than the day sheet is wide, and Excel never grows a merged row by itself: it is
+  // wrapped, and the row is given the lines it needs (a 9pt letter takes about 0.85 of a column-width unit).
+  const wide = columns.reduce((sum, column) => sum + column.width, 0);
+  const note = sheet.getCell(2, 1);
+  note.alignment = { ...note.alignment, wrapText: true };
+  sheet.getRow(2).height = 3 + 12 * Math.ceil((input.subtitle.length * 0.85) / wide);
   const headerRow = totalsRow + 1;
   const first = headerRow + 1;
   const last = Math.max(first, headerRow + lines.length);

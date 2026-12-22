@@ -491,6 +491,16 @@ async function theExcelReadsBack() {
   const days = table("By day", "Day (Cairo)");
   assert.equal(days.rows, 3);
   assert.deepEqual([(days.cell(1, "Day (Cairo)") as Date).toISOString().slice(0, 10), days.cell(1, "Spent (EGP)"), days.cell(2, "Meta's own count")], ["2026-12-21", 2000, null]);
+
+  for (const { sheet } of [campaigns, days]) {
+    const label = "Totals of the rows shown";
+    assert.ok((sheet.getColumn(1).width ?? 0) > label.length, `🔒 "${label}" is never cut on ${sheet.name}`);
+    const note = String(sheet.getCell(2, 1).value);
+    let wide = 0;
+    for (let column = 1; column <= sheet.columnCount; column += 1) wide += sheet.getColumn(column).width ?? 0;
+    assert.equal(sheet.getCell(2, 1).alignment?.wrapText, true, `🔒 the note is never cut on ${sheet.name}`);
+    assert.ok(((sheet.getRow(2).height ?? 0) / 12) * wide >= note.length * 0.85, `🔒 the note has the lines it needs on ${sheet.name}`);
+  }
 }
 
 const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
