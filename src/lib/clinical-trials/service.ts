@@ -4,15 +4,16 @@
 import type { AccessContext } from "@/lib/auth/permissions";
 import { assertTestAccountWriteIsDryRun } from "@/lib/auth/test-dry-run";
 import { todayInCairo } from "@/lib/date-only";
-import { getPmProductCodes, listPmProductOptions } from "@/lib/employee-360/pm-products";
+import { listPmProductOptions } from "@/lib/employee-360/pm-products";
 import { describeThrown } from "@/lib/error-monitor/describe-thrown";
 import { hrIdForStorage } from "@/lib/hr-id";
 import { logError } from "@/lib/observability/log";
+import { resolveSalesAccessScope } from "@/lib/sales/access-scope";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { findTrialsForWatch, isLiveStatus, readTrialsById } from "./registry-api";
-import { buildBoard, readFilters, type TrialBoard, type TrialFilters, type WatchInput } from "./rules";
+import { buildBoard, ownedWatchIds, readFilters, type TrialBoard, type TrialFilters, type WatchInput } from "./rules";
 import { ClinicalTrialsError, type RegistryTrial, type StoredTrial, type TrialMatchKind, type TrialWatch } from "./types";
 
 const WATCH_COLUMNS =
@@ -116,15 +117,15 @@ export async function loadClinicalTrialsPage(
   access: AccessContext,
   params: Record<string, string | string[] | undefined>,
 ): Promise<ClinicalTrialsPage> {
-  const [watches, rows, ownCodes] = await Promise.all([
+  const [watches, rows, scope] = await Promise.all([
     listWatches(),
     fetchAllRows<TrialRowDb>(() => getSupabaseAdmin().from("clinical_trials").select(TRIAL_COLUMNS), "nct_id"),
-    access.role === "Product Manager" && access.hrId ? getPmProductCodes(access.hrId) : Promise.resolve([]),
+    // The products on his login (Scope & Visibility), the same list Sales Analytics and Source of Sales read.
+    access.role === "Product Manager" ? resolveSalesAccessScope(access) : Promise.resolve(null),
   ]);
   const trials = rows.map(toTrial);
   const active = watches.filter((watch) => watch.active);
-  const own = new Set(ownCodes.map((code) => code.toUpperCase()));
-  const ownWatchIds = new Set(active.filter((watch) => watch.productCodes.some((code) => own.has(code.toUpperCase()))).map((watch) => watch.id));
+  const ownWatchIds = scope ? ownedWatchIds(active, scope) : new Set<string>();
   const filters = readFilters(params, active, ownWatchIds.size > 0);
 
   const live = new Map<string, number>();

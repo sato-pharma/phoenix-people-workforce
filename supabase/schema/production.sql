@@ -3666,13 +3666,13 @@ CREATE FUNCTION public.ats_workspace_filter(p jsonb) RETURNS SETOF uuid
     and (pr.exclude_statuses is null or coalesce(c.status, 'new') <> all(pr.exclude_statuses))
     and (pr.sources is null or (
       case
-        when lower(coalesce(c.source, '')) in ('whatsapp', 'email', 'website', 'interview_calendar') then lower(c.source)
+        when lower(coalesce(c.source, '')) in ('whatsapp', 'email', 'website', 'facebook', 'interview_calendar') then lower(c.source)
         else 'other'
       end
     ) = any(pr.sources))
     and (pr.exclude_sources is null or (
       case
-        when lower(coalesce(c.source, '')) in ('whatsapp', 'email', 'website', 'interview_calendar') then lower(c.source)
+        when lower(coalesce(c.source, '')) in ('whatsapp', 'email', 'website', 'facebook', 'interview_calendar') then lower(c.source)
         else 'other'
       end
     ) <> all(pr.exclude_sources))
@@ -4038,7 +4038,7 @@ CREATE TABLE public.ats_inbound_intake_queue (
     finished_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT ats_inbound_intake_queue_channel_check CHECK ((channel = ANY (ARRAY['whatsapp'::text, 'email'::text]))),
+    CONSTRAINT ats_inbound_intake_queue_channel_check CHECK ((channel = ANY (ARRAY['whatsapp'::text, 'email'::text, 'facebook'::text]))),
     CONSTRAINT ats_inbound_intake_queue_status_check CHECK ((status = ANY (ARRAY['queued'::text, 'processing'::text, 'done'::text, 'dead'::text])))
 );
 
@@ -54749,7 +54749,7 @@ CREATE TABLE public.ats_candidate_placements (
     placed_by_hr_id text,
     placed_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT ats_candidate_placements_placed_by_check CHECK ((placed_by = ANY (ARRAY['whatsapp'::text, 'website'::text, 'hr'::text, 'migration'::text]))),
+    CONSTRAINT ats_candidate_placements_placed_by_check CHECK ((placed_by = ANY (ARRAY['whatsapp'::text, 'website'::text, 'facebook'::text, 'hr'::text, 'migration'::text]))),
     CONSTRAINT ats_candidate_placements_role_tab_check CHECK ((role_tab = ANY (ARRAY['medical_rep'::text, 'district_manager'::text, 'product_manager'::text, 'rm_am_nsm'::text, 'hr_section_head'::text, 'talent_acquisition'::text, 'office_coordinator'::text, 'personnel'::text, 'other'::text])))
 );
 
@@ -54783,7 +54783,7 @@ CREATE TABLE public.ats_cv_intake_events (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     source_channel_code text,
-    CONSTRAINT ats_cv_intake_events_channel_check CHECK ((channel = ANY (ARRAY['email'::text, 'whatsapp'::text, 'website'::text]))),
+    CONSTRAINT ats_cv_intake_events_channel_check CHECK ((channel = ANY (ARRAY['email'::text, 'whatsapp'::text, 'website'::text, 'facebook'::text]))),
     CONSTRAINT ats_cv_intake_events_outcome_check CHECK ((outcome = ANY (ARRAY['processing'::text, 'candidate_created'::text, 'candidate_matched'::text, 'ignored_no_attachment'::text, 'ignored_unsupported_attachment'::text, 'ignored_duplicate'::text, 'error'::text])))
 );
 
@@ -75875,6 +75875,7 @@ CREATE TABLE public.satoslim_comment_settings (
     last_read_at timestamp with time zone,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_by_hr_id text,
+    pending_alert text,
     CONSTRAINT satoslim_comment_settings_connection_check CHECK ((connection = ANY (ARRAY['never'::text, 'ok'::text, 'trouble'::text, 'refused'::text, 'blocked'::text]))),
     CONSTRAINT satoslim_comment_settings_id_check CHECK ((id = 1))
 );
@@ -75898,6 +75899,12 @@ COMMENT ON COLUMN public.satoslim_comment_settings.enabled_at IS 'When the switc
 --
 
 COMMENT ON COLUMN public.satoslim_comment_settings.reply_body IS 'His wording, or null for the code default (src/lib/satoslim-orders/comments/rules.ts). {offers} and {link} are filled at send time.';
+
+--
+-- Name: COLUMN satoslim_comment_settings.pending_alert; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_settings.pending_alert IS 'A Telegram the Super Admin has not received yet. Every run tries it again, with the switch off too; null once Telegram took it.';
 
 --
 -- Name: satoslim_meta_health; Type: TABLE; Schema: public; Owner: postgres

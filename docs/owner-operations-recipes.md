@@ -1242,6 +1242,33 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   workflow on merge; its heartbeat is `phoenix-satoslim-meta-health` (red only when Phoenix cannot save the reading).
 - Built 7 Dec 2026 (PR 992). The token was first saved on 8 Dec 2026, about 01:45 Cairo.
 
+### Satoslim — connect the private replies to Facebook and Instagram comments ("the comments token is in Railway")
+
+- **What it is:** every five minutes `/api/cron/satoslim-comment-replies` runs `runSatoslimCommentReplies`
+  (`src/lib/satoslim-orders/comments/run.ts`): one private message, with the offers and a link to order, to whoever
+  asks the price under a Satoslim post or running ad. Health questions and complaints are only listed on
+  `/admin/satoslim/comments`. It is OFF until he turns the switch on there.
+- **What only he can do, in the business account "Satoslim" (`1042841721095801`):**
+  1. The Meta app "Phoenix Marketing" (`1883602616322220`) needs the ten permissions of
+     `SATOSLIM_COMMENTS_PERMISSIONS` (`comments/rules.ts`). Meta gives a standard-access app only the people with a
+     role on it, so answering the public needs Advanced Access, which Meta grants by App Review.
+  2. The system user "Phoenix Marketing" needs the message and community tasks on the Satoslim page and on Instagram
+     satoslim.eg, beside Insights.
+  3. He presses "Generate token" with those permissions, then "Copy", then runs
+     `& ~/.claude/scripts/satoslim-meta-token-to-railway.ps1 -Name META_COMMENTS_ACCESS_TOKEN`. No session ever types,
+     reads or prints the token, and the read-only health token is left as it is.
+  4. He reads the message on `/admin/satoslim/comments` and turns the switch on. Only comments written after that
+     moment are answered.
+- **What Claude does after his word:** read, never flip. After the next run:
+  `select enabled, enabled_at, connection, connection_detail, last_run_at, last_read_at from satoslim_comment_settings`
+  and `select status, count(*) from satoslim_comment_replies group by 1`. `ok` with a fresh `last_read_at` is the
+  proof of reading; only a row `sent` is the proof of answering. `refused` carries Meta's own words; `blocked` means
+  Meta called it too many or against a policy and Phoenix turned the switch off by itself.
+- **Change the message:** `saveCommentSettings({ replyBody }, "B-10")` (`comments/store.ts`), then `writeAuditLog`
+  with entity type `satoslim_comment_replies`. Only on his yes to the exact words; the guard refuses a health claim, a
+  promise, a delivery time or more than 1,000 bytes. The prices come from `SATOSLIM_OFFERS`, never from the message.
+- Built 22 Dec 2026.
+
 ### Change one of the Satoslim bot's automatic replies ("change the bot's answer about X to …")
 
 - **Not a runner job yet.** Call `saveSatoslimReply(key, body, defaultBody)`

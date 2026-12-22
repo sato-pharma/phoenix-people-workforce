@@ -92,6 +92,19 @@ function oneOf<T extends string>(value: string, allowed: readonly T[], fallback:
   return (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
 }
 
+/** The products a Product Manager answers for: the ones named on his login, else every product of his lines. */
+export function ownedWatchIds(
+  watches: readonly Pick<TrialWatch, "id" | "line" | "productCodes">[],
+  scope: { allowedProductCodes: ReadonlySet<string> | null; allowedLineNames: ReadonlySet<string> | null },
+): Set<string> {
+  const lines = new Set([...(scope.allowedLineNames ?? [])].map((line) => line.toLowerCase()));
+  const owns = (watch: Pick<TrialWatch, "line" | "productCodes">) =>
+    scope.allowedProductCodes
+      ? watch.productCodes.some((code) => scope.allowedProductCodes!.has(code.toUpperCase()))
+      : watch.line !== null && lines.has(watch.line.toLowerCase());
+  return new Set(watches.filter(owns).map((watch) => watch.id));
+}
+
 export function readFilters(params: Params, watches: readonly Pick<TrialWatch, "id">[], hasOwnProducts: boolean): TrialFilters {
   const asked = one(params, "product");
   const known = asked === "all" || (asked === "mine" && hasOwnProducts) || watches.some((watch) => watch.id === asked);

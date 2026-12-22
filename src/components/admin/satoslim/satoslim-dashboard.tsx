@@ -221,9 +221,14 @@ export async function SatoslimDashboard({
         icon={<ShoppingBag className="h-3.5 w-3.5" />}
         actions={
           canManageSatoslimWhatsApp(role) ? (
-            <Link href="/admin/satoslim/whatsapp" className="text-sm font-semibold text-blue-700 underline underline-offset-2">
-              WhatsApp confirmations
-            </Link>
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              <Link href="/admin/satoslim/whatsapp" className="text-sm font-semibold text-blue-700 underline underline-offset-2">
+                WhatsApp confirmations
+              </Link>
+              <Link href="/admin/satoslim/comments" className="text-sm font-semibold text-blue-700 underline underline-offset-2">
+                Facebook and Instagram comments
+              </Link>
+            </div>
           ) : null
         }
       /> : null}

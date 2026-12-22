@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { JOBS } from "../scripts/cronjob-sync.mjs";
+import { permissionMatrix, type PhoenixRole } from "../src/lib/auth/permissions.ts";
 import { carriesTerm, diseaseQuery, findTrialsForWatch, ingredientQuery, readStudy, readTrialsById } from "../src/lib/clinical-trials/registry-api.ts";
-import { buildBoard, filterQuery, phaseLabel, readFilters, readTerms, readWatchInput, trialDateLabel, TRIALS_PER_PAGE } from "../src/lib/clinical-trials/rules.ts";
+import { buildBoard, filterQuery, ownedWatchIds, phaseLabel, readFilters, readTerms, readWatchInput, trialDateLabel, TRIALS_PER_PAGE } from "../src/lib/clinical-trials/rules.ts";
 import { refreshClinicalTrials, trialUpsertRow } from "../src/lib/clinical-trials/service.ts";
 import type { RegistryTrial, StoredTrial, TrialWatch } from "../src/lib/clinical-trials/types.ts";
+import { resolveEmployeePortalNavVisibility } from "../src/lib/employee-portal/navigation.ts";
 import { INTEGRATIONS } from "../src/lib/integrations/registry.ts";
 import { findJobSchedule } from "../src/lib/observability/job-schedule.ts";
 import { findAccessRegistryEntry } from "../src/lib/security/access-registry.ts";
@@ -92,6 +94,16 @@ export async function runClinicalTrialsReaderTests() {
 }
 
 export function runClinicalTrialsBoardTests() {
+  const products = [
+    { id: "ivyronc", line: "Pedia", productCodes: ["IV001"] },
+    { id: "saginko", line: "Anti Infective", productCodes: ["SA001"] },
+    { id: "osteosat", line: "Anti Infective", productCodes: ["OS001"] },
+  ];
+  const owned = (codes: string[] | null, lines: string[]) =>
+    [...ownedWatchIds(products, { allowedLineNames: new Set(lines), allowedProductCodes: codes && new Set(codes) })];
+  assert.deepEqual(owned(["IV001", "OS001"], ["Pedia", "Anti infective"]), ["ivyronc", "osteosat"], "the products on the login win over its lines");
+  assert.deepEqual(owned(null, ["Anti infective"]), ["saginko", "osteosat"], "a login with no product list owns its line, however the line is spelt");
+  assert.deepEqual(owned([], ["Pedia"]), []);
   const trials = [
     trial({ countries: ["Egypt"], nctId: "NCT00000001" }),
     trial({ firstPosted: "2020-01-01", matches: [{ kind: "ingredient", watchId: "b" }], nctId: "NCT00000002", sponsorClass: "OTHER" }),
@@ -176,6 +188,23 @@ export async function runClinicalTrialsRefreshTests() {
 }
 
 export function runClinicalTrialsWiringTests() {
+  // The whole Marketing department sees it (owner, 2026-12-22): the page opens AND the sidebar offers it.
+  const seats: Array<[PhoenixRole, boolean, boolean]> = [
+    ["Product Manager", true, false],
+    ["Group Product Manager", true, true],
+    ["Marketing Manager", true, true],
+    ["Medical Rep", false, false],
+    ["District Manager", false, false],
+  ];
+  for (const [role, opens, edits] of seats) {
+    const held: readonly string[] = permissionMatrix[role].marketing_functions ?? [];
+    assert.deepEqual(
+      [held.includes("read"), held.includes("approve")],
+      [opens, edits],
+      `${role}: opens the page, changes the words`,
+    );
+    assert.equal(resolveEmployeePortalNavVisibility(role, role, null, "Marketing").showMarketingFunctionsTab, opens, `${role}: sidebar`);
+  }
   const source = (path: string) => stripComments(readFileSync(path, "utf8"));
   assert.match(source("app/api/clinical-trials/watches/route.ts"), /assertPermission\(access, "marketing_functions", "approve"\)/);
   for (const page of ["app/(admin)/admin/clinical-trials/page.tsx", "app/employee-portals/clinical-trials/page.tsx"]) {
