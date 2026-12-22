@@ -18,6 +18,25 @@ const PAGE_SIZE = 100;
 /** A list longer than this is refused rather than cut: a cut list would lose applicants in silence. */
 const MAX_PAGES = 20;
 
+/**
+ * One allowance of time for a whole run of requests. The leads share a tick with the emailed and WhatsApp
+ * CVs, so a Meta that answers slowly may cost that tick this long and no longer: what is left over is
+ * retried on a later one.
+ */
+export function metaFetchWithin(
+  totalMs: number,
+  fetcher: MetaFetch = fetch as unknown as MetaFetch,
+  clock: () => number = Date.now,
+): MetaFetch {
+  const deadline = clock() + totalMs;
+  return async (url, init) => {
+    const left = deadline - clock();
+    if (left <= 0) throw new Error("this run's time for Meta is used up");
+    const signals = [init.signal, AbortSignal.timeout(left)].filter((signal): signal is AbortSignal => Boolean(signal));
+    return fetcher(url, { ...init, signal: AbortSignal.any(signals) });
+  };
+}
+
 export class FacebookGraphError extends Error {
   readonly code: number | null;
   constructor(message: string, code: number | null) {

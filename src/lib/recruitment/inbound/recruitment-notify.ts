@@ -218,6 +218,28 @@ export async function notifyFacebookLeadsUnhealthy(
 }
 
 /**
+ * People are answering a form that says neither that it is for a job nor that it sells anything, so they
+ * were left out. Once per form, to the desk, who can tell which it is. Never names a person.
+ */
+export async function notifyFacebookFormUnclear(form: { id: string; name: string }): Promise<void> {
+  const recipientHrIds = await hrIdsForRoles(recruitmentDeskAlertRoles);
+  if (recipientHrIds.length === 0) return;
+  await createSystemNotificationForRecipients(
+    {
+      actionUrl: "/recruitment/intake-health",
+      channels: ["in_app", "telegram", "push"],
+      eventType: "recruitment_facebook_leads_unhealthy",
+      message: `People are answering the Facebook form "${form.name}". Nothing in it mentions a job, so Phoenix did not add them as applicants. If it is a hiring form, their answers are still at Meta for 90 days and can be brought in.`,
+      metadata: { formId: form.id, idempotencyKey: `facebook-form-unclear:${form.id}` },
+      module: "recruitment",
+      priority: "high",
+      title: "Is this Facebook form for hiring?",
+    },
+    recipientHrIds,
+  );
+}
+
+/**
  * True when her copy of a WhatsApp CV's alert must wait: the CV arrives BEFORE the bot asks the role,
  * so nobody can yet say whether this person is behind her fence (15 Nov 2026: 14 WhatsApp HR applicants
  * were named to her this way). The desk is told now; releaseHeldWhatsAppCvAlert tells her once the bot
@@ -453,13 +475,16 @@ export async function notifyInboundIntakeDeadLetter(input: {
   const recipientHrIds = await hrIdsForRoles(recruitmentDeskAlertRoles);
   if (recipientHrIds.length === 0) return;
 
-  const channelLabel = input.channel === "whatsapp" ? "WhatsApp" : "email";
+  const what =
+    input.channel === "facebook"
+      ? "An applicant from a Facebook hiring form"
+      : `A ${input.channel === "whatsapp" ? "WhatsApp" : "email"} CV`;
   await createSystemNotificationForRecipients(
     {
       actionUrl: "/recruitment",
       channels: ["in_app", "telegram", "push"],
       eventType: "recruitment_inbound_intake_dead_letter",
-      message: `A ${channelLabel} CV could not be processed after several automatic retries and needs manual review.`,
+      message: `${what} could not be processed after several automatic retries and needs manual review.`,
       metadata: {
         error: input.error.slice(0, 500),
         idempotencyKey: `inbound-intake-dead:${input.channel}:${input.providerMessageId}`,

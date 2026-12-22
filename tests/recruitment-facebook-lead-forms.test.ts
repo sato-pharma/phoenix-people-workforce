@@ -7,6 +7,7 @@ import {
   ensureInstantFacebookLeads,
   FacebookGraphError,
   listFacebookForms,
+  metaFetchWithin,
   readFacebookLead,
 } from "../src/lib/recruitment/inbound/facebook-lead-graph.ts";
 import { ingestFacebookLead } from "../src/lib/recruitment/inbound/facebook-lead-intake.ts";
@@ -14,6 +15,8 @@ import {
   experienceBand,
   facebookFormRole,
   facebookLeadsConfig,
+  facebookRoleFamily,
+  formPurposeUnclear,
   isHiringForm,
   isMetaTestLead,
   parseFacebookForm,
@@ -36,7 +39,12 @@ import { withPostgrestStandIn, type Row, type StandIn } from "./support/postgres
  *   3. nobody's place is guessed: two jobs in a form's name file nobody, and where a person LIVES is
  *      never the region they asked to work in;
  *   4. the check's mark moves only after every form was read, so an outage never skips an applicant;
- *   5. the key never appears in an address or in a message, and another system's callback is left alone.
+ *   5. an applicant for an HR seat is read as one however the title is written, because Talent Acquisition
+ *      is never shown them; and a phone number is never the arrival's sender, because the WhatsApp bot would
+ *      take the record for that number's own;
+ *   6. a long outage, a slow Meta or one unreadable form costs time, never an applicant, and never holds up
+ *      the emailed and WhatsApp CVs;
+ *   7. the key never appears in an address or in a message, and another system's callback is left alone.
  */
 
 const PAGE = "111000111000";
@@ -162,12 +170,41 @@ const metaWith = (rawForm: unknown, rawLead: unknown) => meta({ [`${PAGE}?`]: PA
 
 function readsAForm() {
   // Hiring or selling. A buyer is never a candidate, so a form that says neither is not hiring.
-  for (const name of ["We are hiring", "Medical Representative", "مطلوب مندوب دعاية طبية", "وظائف ساتو", "District Manager Cairo"]) {
+  for (const name of ["We are hiring", "Medical Representative", "مطلوب مندوب دعاية طبية", "وظائف ساتو", "District Manager Cairo", "رئيس قسم الموارد البشرية", "Satoslim jobs"]) {
     assert.equal(isHiringForm({ name, questions: [] }), true, `"${name}" is a hiring form`);
   }
-  for (const name of ["Satoslim offer", "Order now", "عرض ساتوسليم", "Free consultation", "Untitled form 22/12"]) {
+  for (const name of ["Satoslim offer", "Order now", "عرض ساتوسليم", "Free consultation", "Untitled form 22/12", "Satoslim application form", "Pharmacy registration", "تسجيل الصيدليات", "استشر أخصائي التغذية", "استشارة طبيب", "عرض للصيدليات", "المنتج المطلوب"]) {
     assert.equal(isHiringForm({ name, questions: [] }), false, `"${name}" is not a hiring form`);
   }
+  // What a buyer is asked, and what only an applicant is asked.
+  const asks = (label: string) => isHiringForm(form({ id: FORM, name: "Untitled", questions: [custom("q", label)] }));
+  for (const label of ["الكمية المطلوبة", "العنوان (مطلوب)", "What is your job?", "ما هي وظيفتك؟", "What position do you hold?", "Which offer do you want to apply for?"]) {
+    assert.equal(asks(label), false, `"${label}" is asked of buyers`);
+  }
+  for (const label of ["ما الوظيفة المتقدم لها؟", "الراتب المتوقع", "عدد سنوات الخبرة", "Expected salary", "Which role are you interested in?"]) {
+    assert.equal(asks(label), true, `"${label}" is asked of applicants`);
+  }
+  // A doubtful form is somebody's question; a form that plainly sells is nobody's.
+  assert.equal(formPurposeUnclear({ name: "Untitled form 22/12", questions: [] }), true);
+  assert.equal(formPurposeUnclear({ name: "عرض ساتوسليم", questions: [] }), false);
+  assert.equal(formPurposeUnclear({ name: "We are hiring", questions: [] }), false);
+
+  for (const [title, family] of [
+    ["مدير الموارد البشرية", "human_resources"],
+    ["أخصائي الموارد البشرية", "human_resources"],
+    ["الموارد البشرية", "human_resources"],
+    ["منسق موارد بشرية", "human_resources"],
+    ["رئيس قسم الموارد البشرية", "hr_section_head"],
+    ["اخصائي مرتبات", "personnel"],
+    ["محاسب الرواتب", "personnel"],
+    ["مسئول شئون العاملين", "personnel"],
+    ["أخصائي التوظيف", "talent_acquisition"],
+    ["محاسب", "finance"],
+    ["مندوب دعاية طبية برواتب مجزية", "medical_rep"],
+  ] as const) {
+    assert.equal(facebookRoleFamily(title), family, `"${title}" is ${family}`);
+  }
+
   const askedAJob = form({ id: FORM, name: "Untitled", questions: [custom("q", "Which position are you applying for?")] });
   assert.equal(isHiringForm(askedAJob), true, "a form that asks which job is a hiring form whatever its name");
   const standardTitle = form({ id: FORM, name: "Satoslim offer", questions: [{ key: "job_title", label: "Job title", type: "JOB_TITLE" }] });
@@ -208,7 +245,7 @@ function readsAnApplicant() {
   assert.equal(wantsArea.areaName, "Nasr City", "an area is filed in the company's own spelling");
 
   const heldNow = readFacebookApplicant({
-    form: form({ id: FORM, name: "We are hiring", questions: [custom("now", "Current position"), custom("pay", "Current salary")] }),
+    form: form({ id: FORM, name: "We are hiring", questions: [custom("now", "What is your job?"), custom("pay", "Current salary")] }),
     lead: lead({ field_data: [{ name: "now", values: ["Medical Representative"] }, { name: "pay", values: ["9000"] }], id: LEAD }),
   });
   assert.equal(heldNow.roleFamily, null, "the job they hold now is not the job they asked for");
@@ -289,6 +326,52 @@ async function asksMeta() {
   assert.ok(sent.every((body) => body.includes("feed%2Cleadgen")), "what was already switched on stays on");
 }
 
+async function neverWaitsForEver() {
+  let time = 0;
+  const seen: RequestInit[] = [];
+  const within = metaFetchWithin(
+    1_000,
+    async (_url, init) => {
+      seen.push(init);
+      time += 600;
+      return { json: async () => ({}), ok: true, status: 200 };
+    },
+    () => time,
+  );
+  await within("https://meta.test/1", {});
+  await within("https://meta.test/2", {});
+  assert.ok(seen.every((init) => init.signal instanceof AbortSignal), "every request carries what is left of the time");
+  await assert.rejects(within("https://meta.test/3", {}), /time for Meta is used up/);
+  assert.equal(seen.length, 2, "and nothing is asked once it is used up");
+}
+
+async function survivesAnOutage() {
+  await inWorld(async (standIn) => {
+    const now = new Date("2026-12-22T22:00:00.000Z");
+    const broken = { id: "777000777000", name: "Hiring in Giza", questions: [] };
+    const answers = {
+      [`${PAGE}?`]: PAGE_ANSWER,
+      [`${PAGE}/leadgen_forms`]: { data: [broken, HIRING_FORM] },
+      [`${FORM}/leads`]: { data: [{ created_time: "2026-12-22T21:00:00+0000", id: LEAD }] },
+      [`${broken.id}/leads`]: { body: { error: { code: 100, message: "no such form" } }, status: 400 },
+    };
+    const first = await checkFacebookLeads(config, null, now, meta(answers).fetcher);
+    assert.equal(first.queued, 1, "one form that cannot be read never holds up the next one");
+    assert.match(String(first.status.error), /"Hiring in Giza" could not be read: no such form/);
+    assert.equal(first.status.coveredUntil, "2026-12-21T22:00:00.000Z", "and the mark still waits for it");
+
+    const [row] = standIn.tables.ats_inbound_intake_queue;
+    assert.equal(row.max_attempts, 12, "a lead outlasts an outage a CV would not");
+    Object.assign(row, { attempts: 12, last_error: "down", status: "done" });
+    assert.equal((await checkFacebookLeads(config, null, now, meta(answers).fetcher)).queued, 0, "a lead already brought in stays as it is");
+    assert.equal(row.status, "done");
+    Object.assign(row, { status: "dead" });
+    assert.equal((await checkFacebookLeads(config, null, now, meta(answers).fetcher)).queued, 1);
+    const [again] = standIn.tables.ats_inbound_intake_queue;
+    assert.deepEqual([again.status, again.attempts, again.last_error], ["queued", 0, null], "a lead that ran out of attempts starts again");
+  });
+}
+
 async function checksRegularly() {
   await inWorld(async (standIn) => {
     const now = new Date("2026-12-22T22:00:00.000Z");
@@ -358,6 +441,27 @@ async function makesOneCandidate() {
     await ingestFacebookLead(payload, facebook.fetcher);
     assert.equal(tables.ats_candidates.length, 1, "a retry never makes a second person, even with no email to match on");
     assert.equal(tables.ats_candidates[0].declared_role_family, "medical_rep");
+    assert.equal(tables.ats_cv_intake_events[0].sender_identifier, "facebook", "a phone number is never the sender: the bot reads that as a WhatsApp conversation");
+    assert.equal(tables.ats_candidates[0].phone, "+20 100 000 0001", "their number is on their own record");
+  });
+
+  // Somebody already on file, whose first attempt failed half way, is still somebody already on file.
+  await inWorld(async (standIn) => {
+    const { tables } = standIn;
+    await ingestFacebookLead(payload, metaWith(HIRING_FORM, HIRING_LEAD).fetcher);
+    const second = "888000888000";
+    const again = meta({ [`${PAGE}?`]: PAGE_ANSWER, [`${FORM}?`]: HIRING_FORM, [`${second}?`]: { ...HIRING_LEAD, id: second } });
+    standIn.failWrites = {
+      ...standIn.failWrites,
+      ats_candidates: (seen) => (seen.method === "PATCH" ? { body: { code: "57014", message: "timed out" }, status: 500 } : null),
+    };
+    tables.ats_candidates[0].preferred_region_code = null;
+    await assert.rejects(ingestFacebookLead({ ...payload, leadId: second }, again.fetcher));
+    delete standIn.failWrites.ats_candidates;
+    const retried = await ingestFacebookLead({ ...payload, leadId: second }, again.fetcher);
+    assert.equal(retried.outcome, "candidate_matched", "the retry remembers they were already on file");
+    assert.equal(retried.matchReason, "email");
+    assert.equal(tables.ats_candidates.length, 1);
   });
 }
 
@@ -431,6 +535,8 @@ export async function runRecruitmentFacebookLeadFormsTests() {
   readsAnApplicant();
   readsADelivery();
   await asksMeta();
+  await neverWaitsForEver();
+  await survivesAnOutage();
   await checksRegularly();
   await makesOneCandidate();
   await leavesTheRestAlone();

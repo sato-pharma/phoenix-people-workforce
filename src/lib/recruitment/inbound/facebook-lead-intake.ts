@@ -1,7 +1,8 @@
 // Recruitment / ATS — one Facebook lead becomes one candidate.
 //
 // The person has no CV yet, which is the whole difference from the other channels: they are a candidate
-// from their ANSWERS, and the CV joins the record when they send it. Run by the durable intake worker, so
+// from their ANSWERS. A CV they email later joins the record by its address; one sent on WhatsApp carries
+// no address, so it makes a second record that the duplicate check pairs with this one. Run by the durable intake worker, so
 // a Meta hiccup is retried and a lead is never lost or doubled: the intake event's unique key is the
 // lead's own id.
 //
@@ -19,6 +20,7 @@ import {
 import { readFacebookForm, readFacebookLead, readFacebookPage } from "@/lib/recruitment/inbound/facebook-lead-graph";
 import {
   facebookLeadsConfig,
+  formPurposeUnclear,
   isHiringForm,
   isMetaTestLead,
   readFacebookApplicant,
@@ -27,7 +29,7 @@ import {
   type FacebookLead,
 } from "@/lib/recruitment/inbound/facebook-lead-parse";
 import type { FacebookQueuePayload } from "@/lib/recruitment/inbound/intake-queue";
-import { notifyFacebookApplicant } from "@/lib/recruitment/inbound/recruitment-notify";
+import { notifyFacebookApplicant, notifyFacebookFormUnclear } from "@/lib/recruitment/inbound/recruitment-notify";
 import { applyFormAnswers } from "@/lib/recruitment/inbound/website-apply";
 import { areaNamesForRegion } from "@/lib/recruitment/inbound/whatsapp-classify-session";
 import { listActiveScreeningQuestions } from "@/lib/recruitment/inbound/whatsapp-screening-questions-session";
@@ -106,7 +108,18 @@ export async function ingestFacebookLead(payload: FacebookQueuePayload, fetcher?
   const form = await readFacebookForm(formId, page, fetcher);
 
   if (isMetaTestLead(lead)) return recordIgnored(lead, `Test lead: ${form.name}`);
-  if (!isHiringForm(form)) return recordIgnored(lead, `Not a hiring form: ${form.name}`);
+  if (!isHiringForm(form)) {
+    const ignored = await recordIgnored(lead, `Not a hiring form: ${form.name}`);
+    if (formPurposeUnclear(form)) {
+      await notifyFacebookFormUnclear(form).catch((error) => {
+        logWarning("The notice about an unclear Facebook form could not be sent", {
+          error,
+          labels: { event: "facebook_form_unclear_notice_failed", form_id: form.id },
+        });
+      });
+    }
+    return ignored;
+  }
 
   const applicant = await readApplicant(lead, form);
   const reachable = Boolean(applicant.phone || applicant.whatsapp || applicant.email);
@@ -121,7 +134,9 @@ export async function ingestFacebookLead(payload: FacebookQueuePayload, fetcher?
     rawMetadata: facebookArrivalMetadata(lead, form, applicant),
     reclaim: true,
     senderDisplayName: applicant.fullName,
-    senderIdentifier: applicant.email ?? applicant.phone ?? applicant.whatsapp ?? "facebook",
+    // 🔴 Never their phone number: a sender that is a number IS a WhatsApp sender to everything that reads
+    // this column, and the bot would hold that person's conversation to this record.
+    senderIdentifier: applicant.email ?? "facebook",
     subject: form.name,
   });
   if (!claim) return { outcome: "ignored_duplicate" };
@@ -135,11 +150,12 @@ export async function ingestFacebookLead(payload: FacebookQueuePayload, fetcher?
   }
 
   let candidateId: string | null = claim.claimedCandidateId;
+  let matchReason = claim.claimedMatchReason;
   try {
     // A retry carries on with the candidate the first attempt made; it never makes a second one.
     const prior = candidateId ? await getCandidate(candidateId) : null;
-    const { candidate, created, matchReason } = prior
-      ? { candidate: prior, created: !claim.claimedMatchReason, matchReason: claim.claimedMatchReason }
+    const saved = prior
+      ? { candidate: prior, created: !matchReason, matchReason }
       : await createCandidate(
           {
             address: applicant.residence,
@@ -154,7 +170,9 @@ export async function ingestFacebookLead(payload: FacebookQueuePayload, fetcher?
           },
           systemAccessContext,
         );
+    const { candidate, created } = saved;
     candidateId = candidate.id;
+    matchReason = saved.matchReason;
     if (!created) {
       const patch = facebookGapFill(candidate, applicant);
       if (Object.keys(patch).length > 0) await updateCandidate(candidate.id, patch);
@@ -187,6 +205,8 @@ export async function ingestFacebookLead(payload: FacebookQueuePayload, fetcher?
   } catch (error) {
     await finalizeIntakeEvent(claim.eventId, {
       ...(candidateId ? { candidateId } : {}),
+      // Kept for the retry, which otherwise takes a person already on file for a new one.
+      ...(matchReason ? { matchReason } : {}),
       errorMessage: error instanceof Error ? error.message : "The Facebook applicant could not be saved.",
       outcome: "error",
     }).catch(() => {});

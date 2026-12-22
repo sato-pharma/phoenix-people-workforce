@@ -3,10 +3,11 @@
 // Meta tells Phoenix about a lead the moment it is made. This is the net under that: every ten minutes it
 // asks each hiring form for the leads made since the last good check and queues them, so a notice Meta
 // never sent, or one Phoenix was down for, costs ten minutes and never an applicant. A lead already here
-// is a no-op (the queue is unique on the lead's id).
+// is a no-op (the queue is unique on the lead's id), unless every attempt at it failed: then the check that
+// reads it again gives it a fresh start, so a long outage at Meta needs nobody to press Retry.
 //
 // 🔴 THE MARK MOVES ONLY WHEN EVERY FORM WAS READ. A check that failed half way is repeated from where the
-// last good one ended, however long ago that was. Meta itself keeps a lead for 90 days.
+// last good one ended, however long ago that was. One form that cannot be read never holds up the others. Meta itself keeps a lead for 90 days.
 
 import { isProductionRuntime, systemDeployment } from "@/config/system-settings";
 import { logWarning } from "@/lib/observability/log";
@@ -15,6 +16,7 @@ import {
   ensureInstantFacebookLeads,
   listFacebookForms,
   listFacebookLeadsSince,
+  metaFetchWithin,
   readFacebookPage,
 } from "@/lib/recruitment/inbound/facebook-lead-graph";
 import {
@@ -25,7 +27,7 @@ import {
   type FacebookLeadsConfig,
   type FacebookLeadsStatus,
 } from "@/lib/recruitment/inbound/facebook-lead-parse";
-import { enqueueInbound } from "@/lib/recruitment/inbound/intake-queue";
+import { enqueueInbound, requeueDeadFacebookLeads } from "@/lib/recruitment/inbound/intake-queue";
 import { notifyFacebookLeadsUnhealthy } from "@/lib/recruitment/inbound/recruitment-notify";
 import { setRecruitmentSetting } from "@/lib/recruitment/recruitment-settings-db";
 import type { MetaFetch } from "@/lib/satoslim-orders/meta/health";
@@ -35,6 +37,8 @@ const HOUR_MS = 60 * 60 * 1000;
 const CHECK_EVERY_MS = 9.5 * 60 * 1000;
 /** Read again before the mark: a lead can reach Meta's list later than the time it carries. */
 const OVERLAP_MS = HOUR_MS;
+/** All the time one check may spend on Meta, inside a tick the emailed and WhatsApp CVs share. */
+const CHECK_BUDGET_MS = 45_000;
 const FIRST_LOOK_BACK_MS = 24 * HOUR_MS;
 /** Checks in a row that must fail before anybody is told. About half an hour. */
 export const FACEBOOK_LEADS_ALERT_AFTER = 3;
@@ -96,8 +100,14 @@ export async function checkFacebookLeads(
     status.otherForms = forms.filter((form) => !hiring.includes(form)).map((form) => form.name);
 
     const since = new Date(Date.parse(coveredUntil) - OVERLAP_MS);
+    const unread: string[] = [];
     for (const form of hiring) {
-      for (const lead of await listFacebookLeadsSince(form.id, since, page, fetcher)) {
+      const leads = await listFacebookLeadsSince(form.id, since, page, fetcher).catch((error: unknown) => {
+        unread.push(`The form "${form.name}" could not be read: ${error instanceof Error ? error.message : "no reason given"}`);
+        return [];
+      });
+      const known: string[] = [];
+      for (const lead of leads) {
         const { enqueued } = await enqueueInbound({
           channel: "facebook",
           payload: { createdAt: lead.createdAt, formId: form.id, kind: "facebook", leadId: lead.id, pageId: config.pageId },
@@ -105,8 +115,11 @@ export async function checkFacebookLeads(
           source: "facebook-check",
         });
         if (enqueued) queued += 1;
+        else known.push(lead.id);
       }
+      queued += await requeueDeadFacebookLeads(known);
     }
+    if (unread.length > 0) throw new Error(unread.join(" "));
     status.coveredUntil = now.toISOString();
   } catch (error) {
     status.error = error instanceof Error ? error.message : "The Facebook lead forms could not be read.";
@@ -125,7 +138,7 @@ export async function runFacebookLeadCheck(now: Date = new Date()): Promise<Face
   const previous = await storedStatus();
   if (previous && now.getTime() - Date.parse(previous.checkedAt) < CHECK_EVERY_MS) return { queued: 0, skipped: "not_due" };
 
-  const { queued, status } = await checkFacebookLeads(config, previous, now);
+  const { queued, status } = await checkFacebookLeads(config, previous, now, metaFetchWithin(CHECK_BUDGET_MS));
   await setRecruitmentSetting(FACEBOOK_LEADS_STATUS_KEY, status, null);
   if (status.error) {
     logWarning("The Facebook lead forms could not be checked", {

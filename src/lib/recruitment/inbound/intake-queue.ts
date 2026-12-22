@@ -90,6 +90,12 @@ export function backoffMs(attempts: number): number {
   return Math.min(BACKOFF_BASE_MS * 2 ** (n - 1), BACKOFF_MAX_MS);
 }
 
+/**
+ * A Facebook lead waits longer than a CV: everything about it is still at Meta, and an outage or an expired
+ * key there fails every lead at once. Twelve attempts is about five hours of the backoff above.
+ */
+const FACEBOOK_MAX_ATTEMPTS = 12;
+
 // A message is dead-lettered once it has used up its attempts. Pure so the boundary is testable.
 export function shouldDeadLetter(attempts: number, maxAttempts: number): boolean {
   return attempts >= maxAttempts;
@@ -112,6 +118,7 @@ export async function enqueueInbound(input: {
     .upsert(
       {
         channel: input.channel,
+        ...(input.channel === "facebook" ? { max_attempts: FACEBOOK_MAX_ATTEMPTS } : {}),
         payload: input.payload,
         provider_message_id: input.providerMessageId,
         source: input.source,
@@ -139,6 +146,24 @@ export async function requeueInbound(id: string): Promise<boolean> {
     .select("id");
   if (error) throw error;
   return Array.isArray(data) && data.length > 0;
+}
+
+/** The same fresh start for the Facebook leads among these that ran out of attempts. Returns how many. */
+export async function requeueDeadFacebookLeads(leadIds: readonly string[]): Promise<number> {
+  const now = new Date().toISOString();
+  let requeued = 0;
+  for (let at = 0; at < leadIds.length; at += 100) {
+    const { data, error } = await recruitmentDb()
+      .from("ats_inbound_intake_queue")
+      .update({ attempts: 0, finished_at: null, last_error: null, next_attempt_at: now, status: "queued", updated_at: now })
+      .eq("channel", "facebook")
+      .eq("status", "dead")
+      .in("provider_message_id", leadIds.slice(at, at + 100))
+      .select("id");
+    if (error) throw error;
+    requeued += Array.isArray(data) ? data.length : 0;
+  }
+  return requeued;
 }
 
 export type DeadLetteredInboundRow = {

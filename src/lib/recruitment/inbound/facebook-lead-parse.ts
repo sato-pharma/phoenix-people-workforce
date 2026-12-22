@@ -171,26 +171,72 @@ function plain(value: string | null | undefined): string {
     .trim();
 }
 
-const HIRING_WORDS_EN = /\b(hiring|hire|jobs?|vacanc(y|ies)|careers?|recruit(ing|ment|er)?|apply|applying|applicants?|applications?|cv|resume|candidates?|join (us|our team))\b/;
-const HIRING_WORDS_AR = /(وظيف|وظائف|توظيف|مطلوب|تعيين|سيره ذاتيه|السيره الذاتيه|تقديم علي|متقدم|انضم)/;
+/** Words in a form's NAME that say it is for a job, whatever else the name says. */
+const HIRING_NAME =
+  /\b(hiring|hire|jobs?|vacanc(y|ies)|careers?|recruit(ing|ment|er)?|employment|applicants?|cvs?|resume|candidates?|join our team|work with us)\b|(وظيفه|وظائف|وظايف|توظيف|تعيين|فرصه عمل|فرص عمل|عرض عمل|عرض وظيفي|للعمل|سيره ذاتيه|السيره الذاتيه|المتقدمين|انضم.*فريق)/;
+/** Words that say a form sells, or answers the public. A job title beside one of them is its AUDIENCE. */
+const SELLING =
+  /\b(offers?|prices?|orders?|discounts?|buy|sale|webinar|satoslim|consult\w*|ask|talk to|speak to|book|booking)\b|(عرض|عروض|سعر|اسعار|خصم|اطلب|للطلب|للشراء|الكميه|استشار|استشر|احجز|ساتوسليم|ندوه|مؤتمر)/;
+/** The people a pharmaceutical company sells to. Their title alone is never taken for a vacancy. */
+const CUSTOMER_TITLES = /\b(pharmac\w*|doctors?|physicians?|nurses?)\b|(ال|لل)?(صيدل|طبيب|اطباء|ممرض)[\p{L}]*/gu;
+/** A question only an applicant is asked. "What is your job?" is asked of buyers too, so it is not one. */
+const APPLICANT_QUESTION = new RegExp(
+  [
+    /\b(apply|applying|applied) (for|to)\b/,
+    /\b(which job|(which|what|preferred|desired) (role|position|vacancy))\b(?!.*\b(hold|have|current|currently)\b)/,
+    /\b(job|role|position)\b.*\b(interested|want|looking for|prefer)\b/,
+    /\b(vacancy|cv|resume|expected salary|salary expectations?|notice period|years of experience|work experience)\b/,
+    /(متقدم|تتقدم|التقدم|التقديم) (ل|الي|علي)/,
+    /(الوظيفه|وظيفه|المنصب).*(المطلوب|المرغوب|ترغب|تريد|متقدم|تتقدم|التقدم|التقديم)/,
+    /(الراتب|المرتب|راتب|مرتب) (المتوقع|المطلوب|متوقع|مطلوب)/,
+    /سيره ذاتيه|السيره الذاتيه|سنوات (ال)?خبره/,
+  ]
+    .map((pattern) => pattern.source)
+    .join("|"),
+);
 const ROLE_QUESTION = /\b(role|position|job title|vacancy|which job|job)\b|(الوظيفه|وظيفه|المنصب|المسمي الوظيفي)/;
-const HELD_NOW = /\b(current|currently|present|previous|last|latest|past)\b|(الحالي|الحاليه|حاليا|السابق|السابقه)/;
+const HELD_NOW = /\b(current|currently|present|previous|last|latest|past|your (job|role|position|occupation))\b|(وظيفتك|الحالي|الحاليه|حاليا|السابق|السابقه)/;
 
 /**
- * Whether a form collects applicants. Read from its NAME, then from a question that asks about a job.
+ * Whether a form collects applicants. Read from its NAME, then from a question only an applicant is asked.
  * A form that says neither is not read as hiring: nobody on it is stored, and the screen names the form.
+ *
+ * Both mistakes cost something: a buyer taken for an applicant is a stranger on the hiring lists, and an
+ * applicant taken for a buyer is lost. So a doubtful form is not guessed: see formPurposeUnclear.
  */
 export function isHiringForm(form: Pick<FacebookForm, "name" | "questions">): boolean {
   const name = plain(form.name);
-  if (HIRING_WORDS_EN.test(name) || HIRING_WORDS_AR.test(name) || namesAnOccupation(form.name) || facebookRoleFamily(form.name)) return true;
+  if (HIRING_NAME.test(name)) return true;
+  if (!SELLING.test(name)) {
+    const jobNamed = name.replace(CUSTOMER_TITLES, " ").trim();
+    if (/^مطلوب /.test(name) || namesAnOccupation(jobNamed) || facebookRoleFamily(jobNamed)) return true;
+  }
   return form.questions.some((question) => {
     if (question.type !== "CUSTOM") return false;
     const text = plain(`${question.label} ${question.key}`);
-    return ROLE_QUESTION.test(text) || HIRING_WORDS_EN.test(text) || HIRING_WORDS_AR.test(text);
+    return APPLICANT_QUESTION.test(text) && !SELLING.test(text);
   });
 }
 
+/** Neither hiring nor plainly selling. Its people are left out, so somebody is told once and can say. */
+export function formPurposeUnclear(form: Pick<FacebookForm, "name" | "questions">): boolean {
+  return !isHiringForm(form) && !SELLING.test(plain(form.name));
+}
+
 // ── The role ─────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * The HR seats, read before anything else. 🔴 Talent Acquisition is never shown somebody applying for one,
+ * and a title that falls through to "other" WOULD be shown to her, so each is read with and without "ال".
+ */
+const ARABIC_HR_ROLES: ReadonlyArray<[RegExp, CandidateRoleFamily]> = [
+  [/رئيس (ال)?قسم.*موارد (ال)?بشريه/, "hr_section_head"],
+  [/(اخصائي|اخصائيه|مسئول|مسئوله|مسؤول|مسؤوله|مدير|مديره|منسق|منسقه|موظف|موظفه|مشرف) (ال)?(توظيف|استقطاب|تعيينات)/, "talent_acquisition"],
+  [/استقطاب (ال)?(مواهب|كفاءات)/, "talent_acquisition"],
+  [/ش(ئ|ؤ)ون (ال)?(عاملين|موظفين)/, "personnel"],
+  [/(اخصائي|اخصائيه|مسئول|مسئوله|مسؤول|مسؤوله|مدير|محاسب|محاسبه|موظف|موظفه|مشرف) (ال)?(مرتبات|رواتب|اجور|تامينات)/, "personnel"],
+  [/موارد (ال)?بشريه|اتش ار/, "human_resources"],
+];
 
 const ARABIC_ROLES: ReadonlyArray<[RegExp, CandidateRoleFamily]> = [
   [/مدير (عام )?(ال)?مبيعات (ال)?(جمهوريه|قومي)/, "national_sales_manager"],
@@ -198,15 +244,14 @@ const ARABIC_ROLES: ReadonlyArray<[RegExp, CandidateRoleFamily]> = [
   [/مدير (ال)?منتج/, "product_manager"],
   [/(مندوب|ممثل|مندوبين|ممثلين).*(طبي|دعايه|علمي|ادويه)|دعايه طبيه/, "medical_rep"],
   [/(منسق|سكرتير).*(مكتب|اداري)?/, "office_coordinator"],
-  [/شئون (ال)?عاملين|شؤون (ال)?عاملين|شئون (ال)?موظفين|شؤون (ال)?موظفين/, "personnel"],
-  [/(اخصائي|مسئول|مسؤول).*(توظيف|استقطاب)/, "talent_acquisition"],
-  [/موارد بشريه/, "human_resources"],
 ];
 
 /** The role family some words name, in English or Arabic, or null when they name none. */
 export function facebookRoleFamily(text: string | null | undefined): CandidateRoleFamily | null {
   const words = plain(text);
   if (!words) return null;
+  const seat = ARABIC_HR_ROLES.find(([pattern]) => pattern.test(words));
+  if (seat) return seat[1];
   const english = candidateRoleFamily(words);
   if (english !== "other") return english;
   const arabic = ARABIC_ROLES.find(([pattern]) => pattern.test(words));

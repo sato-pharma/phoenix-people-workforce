@@ -401,7 +401,9 @@ both CVs. Find them in Needs placing by a `phone_norm` that another live record 
 - **Proof:** the token is in use only once `/api/healthz` `startedAt` is later than the save. Then
   `select value from ats_recruitment_settings where key = 'facebook_leads_status'`: `error` null, `instant` true, and
   the hiring forms listed by name. A form listed under `otherForms` is not read: its name or a question must mention
-  the job. Meta's own test lead (Lead Ads Testing Tool) proves the road and is never made a candidate.
+  the job. When people answer a form that mentions neither a job nor a sale, the desk gets one notice asking which it
+  is. If it IS for hiring, teach `isHiringForm` its wording, ship that, then queue its leads again from Meta (kept
+  90 days): the first pass closed them as "ignored", so their queue rows go back to `queued` by hand. Meta's own test lead (Lead Ads Testing Tool) proves the road and is never made a candidate.
 - **A Medical Rep** from Facebook waits as held in Medical Rep Hiring until their CV reaches a company WhatsApp line
   (his rule of 7 Nov 2026); every other role is ready at once.
 
