@@ -1,5 +1,5 @@
 <#
-Saves the Meta token that is on the clipboard as META_MARKETING_ACCESS_TOKEN on Railway
+Saves the Meta token that is on the clipboard as META_MARKETING_ACCESS_TOKEN (or the -Name given) on Railway
 (project Phoenix-HR-Workforce, service phoenix-people-workforce, environment production).
 
 Why a script and not a session: the token is a live credential, so moving it is the owner's own act.
@@ -18,10 +18,14 @@ Exit codes: 0 saved and read back whole - 1 the clipboard holds no Meta token - 
 - 3 saved but the read-back differs - 4 the Railway command line is missing.
 Written 8 Dec 2026 for the Satoslim "Meta account health" section (PR 992).
 #>
-param([switch]$SelfTest)
+param(
+  [switch]$SelfTest,
+  # META_COMMENTS_ACCESS_TOKEN (22 Dec 2026) is the token of the private replies to comments.
+  [ValidateSet('META_MARKETING_ACCESS_TOKEN', 'META_COMMENTS_ACCESS_TOKEN')]
+  [string]$Name = 'META_MARKETING_ACCESS_TOKEN'
+)
 
 $ErrorActionPreference = 'Stop'
-$Name        = 'META_MARKETING_ACCESS_TOKEN'
 $Project     = 'dc218ad3-99b7-4aff-be38-953a57524a71'
 $Service     = 'phoenix-people-workforce'
 $Environment = 'production'
@@ -194,7 +198,7 @@ try {
   try { Set-Clipboard -Value ' ' } catch { }
 }
 
-Write-Host "SAVED: the Meta token is on Railway, production, and reads back whole ($($token.Length) characters)." -ForegroundColor Green
+Write-Host "SAVED: the Meta token is on Railway as $Name, production, and reads back whole ($($token.Length) characters)." -ForegroundColor Green
 Write-Host 'Railway is restarting production with it now. The clipboard is cleared.'
 Write-Host 'Tell Claude: Token in Railway'
 exit 0
