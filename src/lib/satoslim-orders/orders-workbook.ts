@@ -156,7 +156,7 @@ function columnOf(header: string): number {
 }
 
 /** The column letter of a 1-based column number (A … Z, AA …). */
-function columnLetter(column: number): string {
+export function columnLetter(column: number): string {
   let out = "";
   for (let n = column; n > 0; n = Math.floor((n - 1) / 26)) out = String.fromCharCode(65 + ((n - 1) % 26)) + out;
   return out;

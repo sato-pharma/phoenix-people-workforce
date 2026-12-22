@@ -1,0 +1,108 @@
+-- WHAT THE META ADS COST, checked by running it: phx_satoslim_ad_spend_save and phx_satoslim_ad_costs against made-up
+-- campaigns and orders of every kind, in December 2031, where nothing real can stand. RUN IT ON STAGING, whole, after any
+-- change to either function. It keeps nothing: the last line rolls everything back. It answers "every figure is right", or
+-- stops at the first figure that is not. The rules in TypeScript are pinned by tests/satoslim-ad-spend.test.ts.
+--
+-- The made-up days: buyers are asked from 8 Dec. Account check-A is held 1 to 12 Dec and check-B 1 to 11 Dec, so the
+-- period asked for (5 to 12 Dec) is covered to 11 Dec only.
+
+begin;
+
+create function pg_temp.must_be(what text, answered jsonb, expected jsonb) returns void language plpgsql as $$
+begin
+  if answered is distinct from expected then
+    raise exception '% is %, and should be %', what, answered, expected;
+  end if;
+end $$;
+
+-- ── Saving ───────────────────────────────────────────────────────────────────────────────────────
+
+select public.phx_satoslim_ad_spend_save('check-A', 'Check A', 'EGP', 'Egypt', '2031-12-01', '2031-12-10', '2031-12-10 10:00Z', '[
+  {"campaign_id":"999000000000000001","day":"2031-12-06","campaign_name":"Old name","objective":"OUTCOME_SALES","spend":100,"meta_orders":2},
+  {"campaign_id":"999000000000000001","day":"2031-12-09","campaign_name":"Old name","objective":"OUTCOME_SALES","spend":999,"meta_orders":9},
+  {"campaign_id":"999000000000000003","day":"2031-12-02","campaign_name":"Ended","objective":"OUTCOME_SALES","spend":40,"meta_orders":0},
+  {"campaign_id":"999000000000000001","day":"2031-12-20","campaign_name":"Outside","objective":"OUTCOME_SALES","spend":7,"meta_orders":0}]');
+-- The newest days again: what was held for them is replaced, and the earlier ones stay.
+select public.phx_satoslim_ad_spend_save('check-A', 'Check A', 'EGP', 'Egypt', '2031-12-08', '2031-12-12', '2031-12-12 10:00Z', '[
+  {"campaign_id":"999000000000000001","day":"2031-12-09","campaign_name":"Old name","objective":"OUTCOME_SALES","spend":200,"meta_orders":3},
+  {"campaign_id":"999000000000000004","day":"2031-12-10","campaign_name":"Late count","objective":"OUTCOME_SALES","spend":0,"meta_orders":1},
+  {"campaign_id":"999000000000000001","day":"2031-12-12","campaign_name":"New name","objective":"OUTCOME_SALES","spend":10,"meta_orders":0}]');
+-- One day read without Meta's own count: null, and so is the sum of it and a day that has one.
+select public.phx_satoslim_ad_spend_save('check-B', 'Check B', 'EGP', 'Egypt', '2031-12-01', '2031-12-11', '2031-12-12 10:00Z', '[
+  {"campaign_id":"999000000000000002","day":"2031-12-06","campaign_name":"Second","objective":"OUTCOME_SALES","spend":50},
+  {"campaign_id":"999000000000000002","day":"2031-12-07","campaign_name":"Second","objective":"OUTCOME_SALES","spend":0,"meta_orders":4}]');
+
+do $$
+begin
+  perform public.phx_satoslim_ad_spend_save('check-A', 'Check A', 'EGP', 'Egypt', '2031-12-14', '2031-12-15', now(), '[]');
+  raise exception 'A save that leaves a day unread was taken';
+exception when others then
+  if sqlerrm not like '%would leave a gap beside the days held%' then raise; end if;
+end $$;
+
+select pg_temp.must_be('The days held of check-A',
+  (select jsonb_build_array(a.held_from, a.held_to, (select count(*) from public.satoslim_ad_spend_days d where d.account_id = 'check-A'))
+   from public.satoslim_ad_spend_accounts a where a.account_id = 'check-A'),
+  '["2031-12-01", "2031-12-12", 5]');
+
+-- ── The orders ───────────────────────────────────────────────────────────────────────────────────
+
+create temp table made (order_number int, id uuid default gen_random_uuid(), ordered_at timestamptz, status text, source text, tag text, value int, chat text) on commit drop;
+insert into made (order_number, ordered_at, status, source, tag, value, chat) values
+  (2147000001, '2031-12-06 10:00Z', 'confirmed', 'Facebook',  '999000000000000001', 100, null),       -- before buyers were asked
+  (2147000002, '2031-12-09 10:00Z', 'confirmed', 'Facebook',  '999000000000000001', 200, 'done'),     -- asked and confirmed
+  (2147000003, '2031-12-09 10:00Z', 'pending',   'Instagram', '999000000000000001', 300, null),       -- never got the WhatsApp
+  (2147000004, '2031-12-09 10:00Z', 'canceled',  'Facebook',  '999000000000000001', 9000, 'done'),    -- canceled
+  (2147000005, '2031-12-09 10:00Z', 'canceled',  'Facebook',  '999000000000000001', 9000, 'done'),    -- canceled because Phoenix replaced it…
+  (2147000006, '2031-12-13 10:00Z', 'confirmed', 'Facebook',  '999000000000000001', 400, null),       -- …by this one, on its buyer's day
+  (2147000013, '2031-12-10 10:00Z', 'pending',   'Facebook',  '999000000000000001', 500, 'failed'),   -- WhatsApp refused the message
+  (2147000011, '2031-12-04 22:30Z', 'pending',   'Facebook',  '999000000000000002', 70, null),        -- 00:30 on 5 Dec in Cairo
+  (2147000012, '2031-12-11 22:30Z', 'pending',   'Facebook',  '999000000000000002', 9000, null),      -- 00:30 on 12 Dec: outside
+  (2147000007, '2031-12-10 10:00Z', 'pending',   'Facebook',  'msg_sales',          60, 'sent'),      -- the link sent in messages
+  (2147000009, '2031-12-10 10:00Z', 'pending',   'Facebook',  '999000000000000003', 80, 'sent'),      -- its campaign spent nothing in these days
+  (2147000008, '2031-12-10 10:00Z', 'confirmed', 'Facebook',  '999999999999999999', 9000, 'done'),    -- an ad account Phoenix does not read
+  (2147000010, '2031-12-10 10:00Z', 'pending',   'Direct',    null,                 9000, null);      -- not from Meta
+insert into public.satoslim_online_orders (easy_orders_id, order_number, ordered_at, status, traffic_source, utm_campaign, products_value)
+  select id, order_number, ordered_at, status, source, tag, value from made;
+insert into public.satoslim_whatsapp_conversations (easy_orders_id, status, template_sent_at, answers)
+  select id, chat, ordered_at, case when order_number = 2147000005 then '{"easy_orders":{"replacement":{"order_number":2147000006}}}'::jsonb else '{}'::jsonb end
+  from made where chat is not null;
+
+-- ── What it answers ──────────────────────────────────────────────────────────────────────────────
+
+create temp table answer on commit drop as
+  select public.phx_satoslim_ad_costs('2031-12-05', '2031-12-12', array['check-A', 'check-B'], '2031-12-08') as costs;
+
+select pg_temp.must_be('The period', (select costs - 'campaigns' - 'apart' - 'days' from answer),
+  '{"held_from":"2031-12-01","held_to":"2031-12-11","from":"2031-12-05","to":"2031-12-11","other_orders":1}');
+select pg_temp.must_be('The campaigns', (select costs->'campaigns' from answer), '[
+  {"campaign_id":"999000000000000001","account_id":"check-A","campaign_name":"New name","objective":"OUTCOME_SALES",
+   "first_day":"2031-12-06","last_day":"2031-12-09","last_spent_on":"2031-12-12","spend":300,"spend_asked":200,"meta_orders":5,
+   "orders":5,"orders_asked":4,"confirmed":2,"unreached":2,"canceled":1,"value":1500,"confirmed_value":600},
+  {"campaign_id":"999000000000000002","account_id":"check-B","campaign_name":"Second","objective":"OUTCOME_SALES",
+   "first_day":"2031-12-06","last_day":"2031-12-06","last_spent_on":"2031-12-06","spend":50,"spend_asked":0,"meta_orders":null,
+   "orders":1,"orders_asked":0,"confirmed":0,"unreached":0,"canceled":0,"value":70,"confirmed_value":0}]');
+select pg_temp.must_be('What stands apart', (select jsonb_object_agg(a->>'kind', a - 'kind') from answer, jsonb_array_elements(costs->'apart') a), '{
+  "no_number":{"tag":"msg_sales","orders":1,"orders_asked":1,"confirmed":0,"unreached":0,"canceled":0,"value":60,"confirmed_value":0},
+  "no_spend":{"tag":"999000000000000003","orders":1,"orders_asked":1,"confirmed":0,"unreached":0,"canceled":0,"value":80,"confirmed_value":0},
+  "unknown":{"tag":"999999999999999999","orders":1,"orders_asked":1,"confirmed":1,"unreached":0,"canceled":0,"value":9000,"confirmed_value":9000}}');
+-- Every day of the period is there. Each: spend, Meta's count, orders, confirmed, value.
+select pg_temp.must_be('The days',
+  (select jsonb_object_agg(d->>'day', jsonb_build_array(d->'spend', d->'meta_orders', d->'orders', d->'confirmed', d->'value')) from answer, jsonb_array_elements(costs->'days') d), '{
+  "2031-12-05":[0,0,1,0,70], "2031-12-06":[150,null,1,0,100], "2031-12-07":[0,4,0,0,0], "2031-12-08":[0,0,0,0,0],
+  "2031-12-09":[200,3,3,2,900], "2031-12-10":[0,1,3,0,640], "2031-12-11":[0,0,0,0,0]}');
+select pg_temp.must_be('An account never read',
+  public.phx_satoslim_ad_costs('2031-12-05', '2031-12-12', array['check-A', 'check-C'], '2031-12-08') - 'other_orders',
+  '{"held_from":null,"held_to":null,"from":null,"to":null,"campaigns":[],"apart":[],"days":[]}');
+
+-- ── Who may run them ─────────────────────────────────────────────────────────────────────────────
+
+select pg_temp.must_be('Who may run ' || f.oid::regprocedure::text,
+  (select jsonb_object_agg(r, has_function_privilege(r, f.oid, 'execute')) from unnest(array['anon', 'authenticated', 'service_role']) r),
+  '{"anon":false,"authenticated":false,"service_role":true}')
+from pg_proc f where f.proname in ('phx_satoslim_ad_costs', 'phx_satoslim_ad_spend_save');
+
+rollback;
+
+select 'every figure is right' as result,
+  (select count(*) from public.satoslim_ad_spend_accounts where account_id like 'check-%') + (select count(*) from public.satoslim_online_orders where order_number > 2147000000) as left_behind;

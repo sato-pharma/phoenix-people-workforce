@@ -18,7 +18,6 @@ import { resolveAdminTelegramChatIds } from "@/lib/email/admin-telegram-mirror";
 import { sendTelegramNotification } from "@/lib/notifications/telegram";
 import { logWarning } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { graphApiVersion } from "@/lib/whatsapp-inbox/graph";
 
 import {
   applyMetaHealthReadings,
@@ -44,6 +43,12 @@ import {
 } from "./health-shape";
 
 const GRAPH_TIMEOUT_MS = 12_000;
+/**
+ * The Marketing API's own version, apart from WhatsApp's (graphApiVersion): Meta retires a marketing version within a year
+ * or so, and v23.0 is already gone. Asked for a retired one, Meta answers as its newest, without a word: naming it keeps
+ * the answer the one this code was read against. Its review day is META_ADS_API in src/lib/integrations/registry.ts.
+ */
+const MARKETING_API_VERSION = "v27.0";
 const REASON_MAX = 300;
 const TABLE = "satoslim_meta_health";
 
@@ -78,10 +83,10 @@ export function scrubMetaToken(message: string, token: string): string {
 }
 
 /** One GET on the Graph API. Never throws: a failure is a reading that says why. */
-async function graphGet(path: string, token: string, fetcher: MetaFetch): Promise<MetaReading<Record<string, unknown>>> {
+export async function graphGet(path: string, token: string, fetcher: MetaFetch): Promise<MetaReading<Record<string, unknown>>> {
   let response: Awaited<ReturnType<MetaFetch>>;
   try {
-    response = await fetcher(`https://graph.facebook.com/${graphApiVersion()}/${path}`, {
+    response = await fetcher(`https://graph.facebook.com/${MARKETING_API_VERSION}/${path}`, {
       cache: "no-store",
       headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(GRAPH_TIMEOUT_MS),
