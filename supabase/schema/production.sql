@@ -3666,13 +3666,13 @@ CREATE FUNCTION public.ats_workspace_filter(p jsonb) RETURNS SETOF uuid
     and (pr.exclude_statuses is null or coalesce(c.status, 'new') <> all(pr.exclude_statuses))
     and (pr.sources is null or (
       case
-        when lower(coalesce(c.source, '')) in ('whatsapp', 'email', 'website', 'interview_calendar') then lower(c.source)
+        when lower(coalesce(c.source, '')) in ('whatsapp', 'email', 'website', 'facebook', 'interview_calendar') then lower(c.source)
         else 'other'
       end
     ) = any(pr.sources))
     and (pr.exclude_sources is null or (
       case
-        when lower(coalesce(c.source, '')) in ('whatsapp', 'email', 'website', 'interview_calendar') then lower(c.source)
+        when lower(coalesce(c.source, '')) in ('whatsapp', 'email', 'website', 'facebook', 'interview_calendar') then lower(c.source)
         else 'other'
       end
     ) <> all(pr.exclude_sources))
@@ -4038,7 +4038,7 @@ CREATE TABLE public.ats_inbound_intake_queue (
     finished_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT ats_inbound_intake_queue_channel_check CHECK ((channel = ANY (ARRAY['whatsapp'::text, 'email'::text]))),
+    CONSTRAINT ats_inbound_intake_queue_channel_check CHECK ((channel = ANY (ARRAY['whatsapp'::text, 'email'::text, 'facebook'::text]))),
     CONSTRAINT ats_inbound_intake_queue_status_check CHECK ((status = ANY (ARRAY['queued'::text, 'processing'::text, 'done'::text, 'dead'::text])))
 );
 
@@ -54749,7 +54749,7 @@ CREATE TABLE public.ats_candidate_placements (
     placed_by_hr_id text,
     placed_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT ats_candidate_placements_placed_by_check CHECK ((placed_by = ANY (ARRAY['whatsapp'::text, 'website'::text, 'hr'::text, 'migration'::text]))),
+    CONSTRAINT ats_candidate_placements_placed_by_check CHECK ((placed_by = ANY (ARRAY['whatsapp'::text, 'website'::text, 'facebook'::text, 'hr'::text, 'migration'::text]))),
     CONSTRAINT ats_candidate_placements_role_tab_check CHECK ((role_tab = ANY (ARRAY['medical_rep'::text, 'district_manager'::text, 'product_manager'::text, 'rm_am_nsm'::text, 'hr_section_head'::text, 'talent_acquisition'::text, 'office_coordinator'::text, 'personnel'::text, 'other'::text])))
 );
 
@@ -54783,7 +54783,7 @@ CREATE TABLE public.ats_cv_intake_events (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     source_channel_code text,
-    CONSTRAINT ats_cv_intake_events_channel_check CHECK ((channel = ANY (ARRAY['email'::text, 'whatsapp'::text, 'website'::text]))),
+    CONSTRAINT ats_cv_intake_events_channel_check CHECK ((channel = ANY (ARRAY['email'::text, 'whatsapp'::text, 'website'::text, 'facebook'::text]))),
     CONSTRAINT ats_cv_intake_events_outcome_check CHECK ((outcome = ANY (ARRAY['processing'::text, 'candidate_created'::text, 'candidate_matched'::text, 'ignored_no_attachment'::text, 'ignored_unsupported_attachment'::text, 'ignored_duplicate'::text, 'error'::text])))
 );
 
@@ -56185,6 +56185,9 @@ CREATE TABLE public.ats_whatsapp_classification_sessions (
     extra_current_question_key text,
     extra_answers jsonb DEFAULT '{}'::jsonb NOT NULL,
     reasked_at timestamp with time zone,
+    form_sent_at timestamp with time zone,
+    form_waiting boolean DEFAULT false NOT NULL,
+    form_answered_at timestamp with time zone,
     CONSTRAINT ats_whatsapp_classification_sessions_step_check CHECK ((step = ANY (ARRAY['job_title'::text, 'job_title_other'::text, 'background'::text, 'background_other'::text, 'region'::text, 'region_other'::text, 'area'::text, 'area_other'::text, 'experience'::text, 'salary'::text, 'extra'::text, 'done'::text])))
 );
 
@@ -56267,6 +56270,12 @@ COMMENT ON COLUMN public.ats_whatsapp_classification_sessions.extra_answers IS '
 --
 
 COMMENT ON COLUMN public.ats_whatsapp_classification_sessions.reasked_at IS 'When the in-window re-ask cron re-sent the current question (once per session). Null = never re-asked.';
+
+--
+-- Name: COLUMN ats_whatsapp_classification_sessions.form_waiting; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.ats_whatsapp_classification_sessions.form_waiting IS 'The one-page screening form was the last thing sent; typed text is not an answer to the parked question.';
 
 --
 -- Name: ats_whatsapp_cv_archive; Type: TABLE; Schema: public; Owner: postgres
@@ -58421,6 +58430,94 @@ ALTER TABLE public.ceo_email_templates OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.ceo_email_templates IS 'Fixed letter templates for the CEO Email Composer. Manual mail only: no system event ever sends one of these, and they are not the admin email-template catalogue automated notifications render from.';
+
+--
+-- Name: clinical_trial_matches; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.clinical_trial_matches (
+    watch_id uuid NOT NULL,
+    nct_id text NOT NULL,
+    kind text NOT NULL,
+    first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT clinical_trial_matches_kind_check CHECK ((kind = ANY (ARRAY['ingredient'::text, 'disease'::text])))
+);
+
+ALTER TABLE public.clinical_trial_matches OWNER TO postgres;
+
+--
+-- Name: TABLE clinical_trial_matches; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.clinical_trial_matches IS 'Which watched product a trial was found for: ingredient (same active ingredient) or disease (another drug, same disease).';
+
+--
+-- Name: clinical_trial_watches; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.clinical_trial_watches (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    product_name text NOT NULL,
+    line text,
+    product_codes text[] DEFAULT '{}'::text[] NOT NULL,
+    ingredient_terms text[] DEFAULT '{}'::text[] NOT NULL,
+    disease_terms text[] DEFAULT '{}'::text[] NOT NULL,
+    children_only boolean DEFAULT false NOT NULL,
+    active boolean DEFAULT true NOT NULL,
+    sort integer DEFAULT 0 NOT NULL,
+    last_checked_at timestamp with time zone,
+    last_error text,
+    updated_by_hr_id text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT clinical_trial_watches_name_check CHECK (((length(btrim(product_name)) >= 2) AND (length(btrim(product_name)) <= 80))),
+    CONSTRAINT clinical_trial_watches_terms_check CHECK (((cardinality(ingredient_terms) + cardinality(disease_terms)) > 0))
+);
+
+ALTER TABLE public.clinical_trial_watches OWNER TO postgres;
+
+--
+-- Name: TABLE clinical_trial_watches; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.clinical_trial_watches IS 'Clinical Trials (src/lib/clinical-trials/): per product, the ingredient and disease words looked up weekly on ClinicalTrials.gov.';
+
+--
+-- Name: clinical_trials; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.clinical_trials (
+    nct_id text NOT NULL,
+    title text NOT NULL,
+    status text NOT NULL,
+    previous_status text,
+    status_changed_at timestamp with time zone,
+    study_type text,
+    phases text[] DEFAULT '{}'::text[] NOT NULL,
+    sponsor text,
+    sponsor_class text,
+    conditions text[] DEFAULT '{}'::text[] NOT NULL,
+    interventions text[] DEFAULT '{}'::text[] NOT NULL,
+    countries text[] DEFAULT '{}'::text[] NOT NULL,
+    start_date text,
+    completion_date text,
+    enrollment integer,
+    first_posted date,
+    last_update_posted date,
+    has_results boolean DEFAULT false NOT NULL,
+    stop_reason text,
+    first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_read_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT clinical_trials_nct_id_check CHECK ((nct_id ~ '^NCT[0-9]{8}$'::text))
+);
+
+ALTER TABLE public.clinical_trials OWNER TO postgres;
+
+--
+-- Name: TABLE clinical_trials; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.clinical_trials IS 'One trial read from the public ClinicalTrials.gov registry, with the status it held before the last change Phoenix saw.';
 
 --
 -- Name: coaching_archived_evaluations; Type: TABLE; Schema: public; Owner: postgres
@@ -75728,6 +75825,88 @@ ALTER TABLE public.satoslim_ad_spend_days OWNER TO postgres;
 COMMENT ON TABLE public.satoslim_ad_spend_days IS 'What each Meta campaign of Satoslim spent on each Cairo day, read-only from Meta by /api/cron/satoslim-ad-spend. Meta reports by the ad account''s own hours; Phoenix files each hour under its Cairo day.';
 
 --
+-- Name: satoslim_comment_replies; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_comment_replies (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    platform text NOT NULL,
+    comment_id text NOT NULL,
+    person_id text,
+    comment_text text DEFAULT ''::text NOT NULL,
+    link text,
+    status text NOT NULL,
+    reason text,
+    commented_at timestamp with time zone NOT NULL,
+    sent_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT satoslim_comment_replies_platform_check CHECK ((platform = ANY (ARRAY['facebook'::text, 'instagram'::text]))),
+    CONSTRAINT satoslim_comment_replies_status_check CHECK ((status = ANY (ARRAY['claimed'::text, 'sent'::text, 'unsure'::text, 'failed'::text, 'skipped'::text, 'team'::text])))
+);
+
+ALTER TABLE public.satoslim_comment_replies OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_comment_replies; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_comment_replies IS 'One row per comment Phoenix answered in private, passed to the team or could not answer. Unique on the comment: the row is the claim, written before the send.';
+
+--
+-- Name: COLUMN satoslim_comment_replies.status; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_replies.status IS 'claimed = being sent; sent = Meta confirmed; unsure = no answer came back, never sent again; failed = Meta refused this comment; skipped = already answered; team = health or a complaint, for a person.';
+
+--
+-- Name: satoslim_comment_settings; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_comment_settings (
+    id smallint DEFAULT 1 NOT NULL,
+    enabled boolean DEFAULT false NOT NULL,
+    enabled_at timestamp with time zone,
+    facebook_on boolean DEFAULT true NOT NULL,
+    instagram_on boolean DEFAULT true NOT NULL,
+    reply_body text,
+    connection text DEFAULT 'never'::text NOT NULL,
+    connection_detail text,
+    last_run_at timestamp with time zone,
+    last_read_at timestamp with time zone,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_by_hr_id text,
+    pending_alert text,
+    CONSTRAINT satoslim_comment_settings_connection_check CHECK ((connection = ANY (ARRAY['never'::text, 'ok'::text, 'trouble'::text, 'refused'::text, 'blocked'::text]))),
+    CONSTRAINT satoslim_comment_settings_id_check CHECK ((id = 1))
+);
+
+ALTER TABLE public.satoslim_comment_settings OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_comment_settings; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_comment_settings IS 'One row: the switch, channels and wording of the private replies to Satoslim''s Facebook and Instagram comments, and what Meta answered on the last run. Holds no token.';
+
+--
+-- Name: COLUMN satoslim_comment_settings.enabled_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_settings.enabled_at IS 'When the switch was last turned on. A comment written before it is never answered.';
+
+--
+-- Name: COLUMN satoslim_comment_settings.reply_body; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_settings.reply_body IS 'His wording, or null for the code default (src/lib/satoslim-orders/comments/rules.ts). {offers} and {link} are filled at send time.';
+
+--
+-- Name: COLUMN satoslim_comment_settings.pending_alert; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_settings.pending_alert IS 'A Telegram the Super Admin has not received yet. Every run tries it again, with the switch off too; null once Telegram took it.';
+
+--
 -- Name: satoslim_meta_health; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -80836,6 +81015,27 @@ ALTER TABLE ONLY public.ceo_email_templates
     ADD CONSTRAINT ceo_email_templates_pkey PRIMARY KEY (template_key);
 
 --
+-- Name: clinical_trial_matches clinical_trial_matches_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.clinical_trial_matches
+    ADD CONSTRAINT clinical_trial_matches_pkey PRIMARY KEY (watch_id, nct_id);
+
+--
+-- Name: clinical_trial_watches clinical_trial_watches_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.clinical_trial_watches
+    ADD CONSTRAINT clinical_trial_watches_pkey PRIMARY KEY (id);
+
+--
+-- Name: clinical_trials clinical_trials_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.clinical_trials
+    ADD CONSTRAINT clinical_trials_pkey PRIMARY KEY (nct_id);
+
+--
 -- Name: coaching_archived_evaluations coaching_archived_evaluations_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -84944,6 +85144,27 @@ ALTER TABLE ONLY public.satoslim_ad_spend_days
     ADD CONSTRAINT satoslim_ad_spend_days_pkey PRIMARY KEY (account_id, campaign_id, day);
 
 --
+-- Name: satoslim_comment_replies satoslim_comment_replies_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_comment_replies
+    ADD CONSTRAINT satoslim_comment_replies_pkey PRIMARY KEY (id);
+
+--
+-- Name: satoslim_comment_replies satoslim_comment_replies_platform_comment_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_comment_replies
+    ADD CONSTRAINT satoslim_comment_replies_platform_comment_id_key UNIQUE (platform, comment_id);
+
+--
+-- Name: satoslim_comment_settings satoslim_comment_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_comment_settings
+    ADD CONSTRAINT satoslim_comment_settings_pkey PRIMARY KEY (id);
+
+--
 -- Name: satoslim_meta_health satoslim_meta_health_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -87422,6 +87643,18 @@ CREATE INDEX business_card_requests_status_idx ON public.business_card_requests 
 --
 
 CREATE INDEX ceo_email_sends_created_at_idx ON public.ceo_email_sends USING btree (created_at DESC);
+
+--
+-- Name: clinical_trial_matches_nct_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX clinical_trial_matches_nct_id_idx ON public.clinical_trial_matches USING btree (nct_id);
+
+--
+-- Name: clinical_trial_watches_product_name_key; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX clinical_trial_watches_product_name_key ON public.clinical_trial_watches USING btree (lower(product_name));
 
 --
 -- Name: coaching_archived_evaluations_batch_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -93508,6 +93741,18 @@ CREATE INDEX sato_email_sends_created_at_idx ON public.sato_email_sends USING bt
 CREATE INDEX satoslim_ad_spend_days_day_idx ON public.satoslim_ad_spend_days USING btree (day);
 
 --
+-- Name: satoslim_comment_replies_commented_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX satoslim_comment_replies_commented_at_idx ON public.satoslim_comment_replies USING btree (commented_at DESC);
+
+--
+-- Name: satoslim_comment_replies_status_created_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX satoslim_comment_replies_status_created_idx ON public.satoslim_comment_replies USING btree (status, created_at DESC);
+
+--
 -- Name: satoslim_online_orders_details_pending_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -96745,6 +96990,20 @@ ALTER TABLE ONLY public.automated_payroll_step_state
 
 ALTER TABLE ONLY public.brick_reference_rows
     ADD CONSTRAINT brick_reference_rows_import_id_fkey FOREIGN KEY (import_id) REFERENCES public.brick_reference_imports(id) ON DELETE CASCADE;
+
+--
+-- Name: clinical_trial_matches clinical_trial_matches_nct_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.clinical_trial_matches
+    ADD CONSTRAINT clinical_trial_matches_nct_id_fkey FOREIGN KEY (nct_id) REFERENCES public.clinical_trials(nct_id) ON DELETE CASCADE;
+
+--
+-- Name: clinical_trial_matches clinical_trial_matches_watch_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.clinical_trial_matches
+    ADD CONSTRAINT clinical_trial_matches_watch_id_fkey FOREIGN KEY (watch_id) REFERENCES public.clinical_trial_watches(id) ON DELETE CASCADE;
 
 --
 -- Name: coaching_report_acknowledgments coaching_report_acknowledgments_employee_hr_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
@@ -101448,6 +101707,24 @@ ALTER TABLE public.ceo_email_sends ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ceo_email_templates ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: clinical_trial_matches; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.clinical_trial_matches ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: clinical_trial_watches; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.clinical_trial_watches ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: clinical_trials; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.clinical_trials ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: coaching_archived_evaluations; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -105390,6 +105667,24 @@ CREATE POLICY phx_ceo_email_sends_service_role ON public.ceo_email_sends TO serv
 CREATE POLICY phx_ceo_email_templates_service_role ON public.ceo_email_templates TO service_role USING (true) WITH CHECK (true);
 
 --
+-- Name: clinical_trial_matches phx_clinical_trial_matches_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_clinical_trial_matches_service_role ON public.clinical_trial_matches TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: clinical_trial_watches phx_clinical_trial_watches_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_clinical_trial_watches_service_role ON public.clinical_trial_watches TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: clinical_trials phx_clinical_trials_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_clinical_trials_service_role ON public.clinical_trials TO service_role USING (true) WITH CHECK (true);
+
+--
 -- Name: coaching_archived_evaluations phx_coaching_archived_service_role; Type: POLICY; Schema: public; Owner: postgres
 --
 
@@ -106554,6 +106849,18 @@ ALTER TABLE public.satoslim_ad_spend_alerts ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.satoslim_ad_spend_days ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: satoslim_comment_replies; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_comment_replies ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: satoslim_comment_settings; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_comment_settings ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: satoslim_meta_health; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -113952,6 +114259,24 @@ GRANT ALL ON TABLE public.ceo_email_sends TO service_role;
 GRANT ALL ON TABLE public.ceo_email_templates TO service_role;
 
 --
+-- Name: TABLE clinical_trial_matches; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.clinical_trial_matches TO service_role;
+
+--
+-- Name: TABLE clinical_trial_watches; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.clinical_trial_watches TO service_role;
+
+--
+-- Name: TABLE clinical_trials; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.clinical_trials TO service_role;
+
+--
 -- Name: TABLE coaching_archived_evaluations; Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -117079,6 +117404,18 @@ GRANT ALL ON TABLE public.satoslim_ad_spend_alerts TO service_role;
 --
 
 GRANT ALL ON TABLE public.satoslim_ad_spend_days TO service_role;
+
+--
+-- Name: TABLE satoslim_comment_replies; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_comment_replies TO service_role;
+
+--
+-- Name: TABLE satoslim_comment_settings; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_comment_settings TO service_role;
 
 --
 -- Name: TABLE satoslim_meta_health; Type: ACL; Schema: public; Owner: postgres
