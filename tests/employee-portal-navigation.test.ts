@@ -126,7 +126,7 @@ export function runEmployeePortalNavigationTests() {
   assert.match(
     roiPageSource,
     /ROI_PORTAL_ROLES = new Set\(\[[^\]]*"National Sales Manager"[^\]]*\]\)/,
-    "ROI Intelligence page-level role gate must include National Sales Manager to match the sidebar tab",
+    "ROI Dashboard page-level role gate must include National Sales Manager to match the sidebar tab",
   );
   assert.match(launchSmokeSource, /employeePortalStaticRoutes/);
   assert.match(launchSmokeSource, /employeePortalReachableRoutes/);
@@ -535,17 +535,17 @@ export function runEmployeePortalNavigationTests() {
   assert.equal(
     nationalSalesManager.showRoiIntelligenceTab,
     true,
-    "NSM should see the ROI/Sales Marketing Intelligence dashboard (scoped to their own line server-side)",
+    "NSM should see the ROI Dashboard (scoped to their own line server-side)",
   );
   assert.equal(
     nationalSalesManager.showCoachingAnalyticsTab,
     false,
-    "NSM gaining ROI Intelligence must not also grant Coaching Analytics (that stays PM/GPM/MM only)",
+    "NSM gaining ROI Dashboard must not also grant Coaching Analytics (that stays PM/GPM/MM only)",
   );
   assert.equal(
     nationalSalesManager.showDoubleVisitAnalyticsTab,
     false,
-    "NSM gaining ROI Intelligence must not also grant Double-Visit Analytics (that stays PM/GPM/MM only)",
+    "NSM gaining ROI Dashboard must not also grant Double-Visit Analytics (that stays PM/GPM/MM only)",
   );
 
   const nsmAlias = resolveEmployeePortalNavVisibility("NSM");

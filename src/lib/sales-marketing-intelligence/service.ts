@@ -350,7 +350,7 @@ export function canAccessSalesMarketingIntelligence(access: Pick<AccessContext, 
 
 function assertSalesMarketingIntelligenceAccess(access: AccessContext) {
   if (!canAccessSalesMarketingIntelligence(access)) {
-    throw forbiddenError(`Forbidden: ${access.role} cannot view Marketing ROI & Customer Intelligence.`);
+    throw forbiddenError(`Forbidden: ${access.role} cannot view the ROI Dashboard.`);
   }
 }
 

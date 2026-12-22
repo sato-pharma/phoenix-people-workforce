@@ -586,6 +586,10 @@ const nextConfig: NextConfig = {
       // measured in production 2026-08-28, every one of which 404'd when tapped.
       { source: "/contracts/renewals", destination: "/contracts", permanent: true },
       { source: "/admin/attendance/holiday-calendar", destination: "/attendance/holiday-calendar", permanent: true },
+      // The ROI Dashboard's address until 23 Dec 2026 (owner: "rename anything that name have the word
+      // intelligence"). Bookmarks and sent links keep opening, with their filters. Pinned by
+      // tests/no-intelligence-names.test.ts.
+      { source: "/admin/sales-marketing-intelligence", destination: "/admin/roi-dashboard", permanent: true },
       // Sales Analytics retirement (owner, 2026-09-17: "drop and retire the sales analytics module").
       // An old address lands on the nearest page that stays: the weekly dashboards on Weekly Sales,
       // everything else on Monthly Closing, in each shell. ONE page survives inside the admin module,

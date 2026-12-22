@@ -47,7 +47,7 @@ function ageInDays(iso: string | null, now: number): number | null {
 }
 
 const INTEL_TILES: Array<{ href: string; icon: typeof Activity; label: string; description: string }> = [
-  { href: "/employee-portals/roi", icon: TrendingUp, label: "ROI Intelligence", description: "Coverage, spend at risk, gap" },
+  { href: "/employee-portals/roi", icon: TrendingUp, label: "ROI Dashboard", description: "Coverage, spend at risk, gap" },
   { href: "/employee-portals/coaching-analytics", icon: Stethoscope, label: "Coaching Analytics", description: "Scores and coverage" },
   { href: "/employee-portals/double-visit-analytics", icon: Activity, label: "Double-Visit Analytics", description: "Field execution health" },
   { href: "/employee-portals/source-of-sales", icon: BarChart3, label: "Source of Sales", description: "Distributor sell-in by line, region, product" },
@@ -235,7 +235,7 @@ export function MarketingManagerCommandCenter({ snapshot, access }: { snapshot: 
 
       <div className="overflow-hidden border border-slate-200">
         <div className="flex items-center justify-between bg-slate-900 px-5 py-3">
-          <h2 className="text-phx-sm font-bold uppercase tracking-widest text-slate-300">Commercial &amp; Field Intelligence</h2>
+          <h2 className="text-phx-sm font-bold uppercase tracking-widest text-slate-300">Commercial &amp; Field Reports</h2>
           <div className="h-1.5 w-12 bg-orange-500" />
         </div>
         <div className="grid grid-cols-1 gap-px bg-slate-200 sm:grid-cols-2 lg:grid-cols-3">

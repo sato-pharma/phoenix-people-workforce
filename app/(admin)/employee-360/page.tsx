@@ -34,7 +34,7 @@ export default async function Employee360IndexPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
       <AdminPageHero
-        eyebrow="PEOPLE INTELLIGENCE"
+        eyebrow="PEOPLE"
         title="Employee 360"
         description="One consolidated profile per person, tailored to their role. Pick a tab for the field-force family you want, then open a person — each role's report shows the metrics that matter for what they actually do."
         icon={<Users className="h-3.5 w-3.5" />}
