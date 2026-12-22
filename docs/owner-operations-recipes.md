@@ -1269,6 +1269,26 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   count, because no link could carry them). Some of its ads carry a fixed word (`conv_broad`) or
   nothing where the number should be. The cure is in the ad's link, on the agency's side: `utm_campaign={{campaign.id}}`.
 
+### Satoslim shop visitors ("where do the shop's visitors leave", "Google Analytics on the Satoslim shop")
+
+- **Where:** "Where the shop's visitors leave" on the Satoslim dashboard, for the period chosen at the top, for every seat
+  of that page. Google is asked when the page opens (`readSatoslimVisitorSteps`, `src/lib/satoslim-orders/visitor-steps.ts`);
+  nothing is stored in Phoenix. Counting began 23 Dec 2026, 00:59 Cairo; there is nothing from before it.
+- **How it is built (23 Dec 2026, on his word):** Google Analytics account "Satoslim" (`421804970`), property "Satoslim
+  shop" (`571376733`), web number `G-4RPGW2HE32`, under the login phoenixx.oag@gmail.com. One tag, "Google Analytics -
+  Satoslim shop", in the Tag Manager container `GTM-WVTTK3G5` the shop already loaded, published as version 4. The shop's
+  own page sends the steps (`view_item`, `begin_checkout`, `purchase`); nothing in the shop was edited.
+- **🔴 Google's "user-provided data" stays OFF.** Google switched it on by itself when the tag was made; it reads buyers'
+  emails, phones, names and addresses. It was turned off before publishing. Look at it again after any change to that tag.
+- **To undo:** Tag Manager → Versions → version 3 → Publish. Every edit of the live shop's tags needs his yes first.
+- **Access:** the service account `phoenix-amapi@phoenix-hr-2026.iam.gserviceaccount.com` is a **Viewer** (Admin → Property
+  access management). The Google Analytics Data API is on in `phoenix-hr-2026`, a project the login above cannot see: use
+  `gcloud services enable analyticsdata.googleapis.com --project phoenix-hr-2026` on this laptop.
+- **Proof:** through `railway run --service phoenix-people-workforce --environment production --`, call
+  `readSatoslimVisitorSteps(from, to)`. Google needs up to two days to prepare a day; `runRealtimeReport` with
+  `eventName` and `eventCount` shows the last 30 minutes at once. Check visits carry `utm_source=phoenix_check`, which
+  the dashboard leaves out. Never place a test order.
+
 ### Satoslim — connect the private replies to Facebook and Instagram comments ("the comments token is in Railway")
 
 - **What it is:** every five minutes `/api/cron/satoslim-comment-replies` runs `runSatoslimCommentReplies`

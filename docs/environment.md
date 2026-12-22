@@ -167,6 +167,15 @@ in Railway only. How to make the token: `docs/owner-operations-recipes.md`, "Sat
 |---|---|
 | META_COMMENTS_ACCESS_TOKEN | A token of the system user "Phoenix Marketing" with the ten permissions of `SATOSLIM_COMMENTS_PERMISSIONS` (`src/lib/satoslim-orders/comments/rules.ts`). Apart from `META_MARKETING_ACCESS_TOKEN` on purpose: this one can send, that one stays read-only. It is sent in the `Authorization` header only, never in an address, and is never logged |
 
+## Satoslim shop visitors — Google Analytics
+
+Read by `src/lib/satoslim-orders/visitor-steps.ts` (owner, 23 Dec 2026) when the Satoslim dashboard opens: how many
+visitors opened the shop, saw the product, started the order form and placed an order. No variable of its own: it signs
+with `ANDROID_MANAGEMENT_KEY` (scope `analytics.readonly`), whose service account is a **Viewer** of the Google
+Analytics property "Satoslim shop" (`571376733`), and the Google Analytics Data API is on in the Cloud project
+`phoenix-hr-2026`. A server without that key says "Not connected". Recipe: `docs/owner-operations-recipes.md`,
+"Satoslim shop visitors".
+
 ## Attendance Agent (Optional)
 
 | Variable | Description | Default |
