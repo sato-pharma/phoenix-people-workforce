@@ -2131,6 +2131,24 @@ const HAND_MODULES = [
     keywords: ["trusted timestamp", "freetsa", "digicert", "rfc 3161", "timestamp token", "openssl ts"],
     tables: ["document_trusted_timestamps"],
   },
+  // AEGIS inside Phoenix (owner, 22 Dec 2026): its messages in the bell, and choosing an AEGIS password from here.
+  {
+    id: "aegis-in-phoenix",
+    title: "AEGIS inside Phoenix — the quality system's messages and the way to an AEGIS password",
+    scope: "What Phoenix does for AEGIS, the separate quality system: its messages in the bell and on the phone, telling its administrators when it is down, the page /aegis, the signed ticket a person chooses an AEGIS password with, and the nightly staff list AEGIS reads.",
+    globs: [
+      "src/lib/aegis/**",
+      "app/aegis/**",
+      "app/api/aegis/**",
+      "app/api/integrations/aegis/**",
+      "src/lib/employees/aegis-staff-feed.ts",
+      "tests/aegis-*",
+      "docs/aegis-*",
+      "supabase/migrations/*aegis*",
+    ],
+    keywords: ["aegis", "aegis_link", "quality system", "AEGIS_URL", "AEGIS_MESSAGES_TOKEN", "AEGIS_ENTRY_PRIVATE_KEY"],
+    tables: ["aegis_link"],
+  },
   // Open Badges 3.0 (owner, 15 Dec 2026): the signed badges a field coaching and a training earn, their public
   // check page and the issuer key the owner sets himself.
   {
