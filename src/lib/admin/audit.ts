@@ -561,6 +561,7 @@ export type AuditEntityType =
   // Added 7 Dec 2026: an Excel export of the Satoslim returns held for a period (the dashboard's range).
   | "satoslim_returns_export"
   | "satoslim_orders_export"
+  | "satoslim_ad_costs_export"
   // The Satoslim WhatsApp bot's settings, template, questions and replies (/admin/satoslim/whatsapp, Super Admin only).
   | "satoslim_whatsapp_bot"
   // Added 15 Dec 2026: a Satoslim chat marked answered by the team, or put back on the waiting list.

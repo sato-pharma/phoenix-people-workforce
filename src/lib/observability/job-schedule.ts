@@ -337,7 +337,7 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // an alert; three means the watch has stopped. In-house only. NEW declaration.
   { slug: "phoenix-satoslim-meta-health", kind: "cron", schedule: "57 0-8,10-23 * * *", graceSeconds: 3 * HOUR },
   // Satoslim on Meta — the hourly read of what each campaign spent (owner, 22 Dec 2026), for the cost of each confirmed
-  // order on the dashboard. Each run reads the last seven days again, so a missed hour loses nothing; grace three hours,
+  // order on the dashboard. Each run reads the last ten days again, so a missed hour loses nothing; grace three hours,
   // the age at which the dashboard itself calls the reading old. In-house only. NEW declaration.
   { slug: "phoenix-satoslim-ad-spend", kind: "cron", schedule: "25 * * * *", graceSeconds: 3 * HOUR },
   // The private replies to Satoslim's Facebook and Instagram comments (owner, 22 Dec 2026): every five minutes, on

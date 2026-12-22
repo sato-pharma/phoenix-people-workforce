@@ -12,8 +12,9 @@ export const maxDuration = 60;
 
 /**
  * Satoslim on Meta — the hourly read of what each campaign spent (owner, 22 Dec 2026), READ-ONLY, for the cost of each
- * confirmed order on the Satoslim dashboard. From 11:00 Cairo it also names to the Super Admin, by Telegram, a campaign
- * that spent for three days with no confirmed order. Never email. See src/lib/satoslim-orders/meta/ad-spend.ts.
+ * confirmed order on the Satoslim dashboard. From 11:00 Cairo it also tells the Super Admin, by Telegram, of a campaign
+ * that costs far more than usual for each confirmed order, and of an ad account Meta has not answered for in a day. Never
+ * email. See src/lib/satoslim-orders/meta/ad-spend.ts.
  *
  * With no META_MARKETING_ACCESS_TOKEN the run answers { ran: false, reason: "not connected" } and reads nothing.
  * A Meta failure is recorded and shown, not an error: the heartbeat goes red only when Phoenix's own database fails.

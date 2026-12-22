@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BadgeCheck, Banknote, Boxes, Download, MessageCircle, PackageCheck, ReceiptText, RotateCcw, ShoppingBag, TriangleAlert } from "lucide-react";
+import { BadgeCheck, Banknote, Boxes, Download, MessageCircle, PackageCheck, ReceiptText, RotateCcw, ShoppingBag, TrendingUp, TriangleAlert } from "lucide-react";
 
 import { AdminCallout, AdminPageHero, AdminStatCard, AdminTableShell } from "@/components/admin/admin-design-system";
 import { SatoslimReturnsUpload } from "./returns-upload";
@@ -63,12 +63,30 @@ export function satoslimPeriodFromParams(params: Record<string, string | string[
 
 type Column = { label: string; width: string; align?: "right" };
 
-/** A table on desktop, stacked cards on a phone — never a sideways scroll. */
-function FitTable({ columns, rows, empty }: { columns: Column[]; rows: Array<Array<string>>; empty: string }) {
+/** A cell's first line, and anything after a line break under it, smaller. Each line takes its own direction. */
+function CellLines({ text }: { text: string }) {
+  const [first, ...rest] = text.split("\n");
+  if (rest.length === 0) return first;
+  return (
+    <>
+      <span className="block" dir="auto">
+        {first}
+      </span>
+      {rest.map((line) => (
+        <span key={line} className="block text-xs font-normal text-slate-500" dir="auto">
+          {line}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** A table on desktop, stacked cards on a phone — never a sideways scroll. `wide`: many columns, so a tablet gets the cards too. */
+function FitTable({ columns, rows, empty, wide = false }: { columns: Column[]; rows: Array<Array<string>>; empty: string; wide?: boolean }) {
   if (rows.length === 0) return <p className="p-4 text-sm text-slate-600">{empty}</p>;
   return (
     <>
-      <table className="hidden w-full table-fixed text-sm md:table">
+      <table className={`hidden w-full table-fixed text-sm ${wide ? "xl:table" : "md:table"}`}>
         <colgroup>
           {columns.map((column) => (
             <col key={column.label} style={{ width: column.width }} />
@@ -92,18 +110,18 @@ function FitTable({ columns, rows, empty }: { columns: Column[]; rows: Array<Arr
                   className={`break-words px-3 py-2 text-slate-800 ${columns[cellIndex]?.align === "right" ? "text-right tabular-nums" : ""}`}
                   dir="auto"
                 >
-                  {cell}
+                  <CellLines text={cell} />
                 </td>
               ))}
             </tr>
           ))}
         </tbody>
       </table>
-      <ul className="divide-y divide-slate-200 md:hidden">
+      <ul className={`divide-y divide-slate-200 ${wide ? "xl:hidden" : "md:hidden"}`}>
         {rows.map((row, index) => (
           <li key={index} className="space-y-1 px-4 py-3">
             <p className="break-words font-semibold text-slate-900" dir="auto">
-              {row[0]}
+              <CellLines text={row[0]} />
             </p>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
               {row.slice(1).map((cell, cellIndex) => (
@@ -122,10 +140,23 @@ function FitTable({ columns, rows, empty }: { columns: Column[]; rows: Array<Arr
 
 const AD_COST_CARDS = [
   { icon: Banknote, tone: "blue" },
+  { icon: TrendingUp, tone: "emerald" },
   { icon: ShoppingBag, tone: "violet" },
   { icon: ReceiptText, tone: "orange" },
   { icon: BadgeCheck, tone: "emerald" },
+  { icon: TriangleAlert, tone: "rose" },
 ] as const;
+
+const adCostColumns = (first: string): Column[] => [
+  { label: first, width: "27%" },
+  { label: "Spent", width: "11%", align: "right" },
+  { label: "Orders", width: "8%", align: "right" },
+  { label: "Meta's count", width: "9%", align: "right" },
+  { label: "Confirmed", width: "11%", align: "right" },
+  { label: "Cost per order", width: "11%", align: "right" },
+  { label: "Cost per confirmed", width: "12%", align: "right" },
+  { label: "Sales per EGP", width: "11%", align: "right" },
+];
 
 /**
  * "What the Meta ads cost" (owner, 22 Dec 2026): each campaign's spend beside the live orders it brought, for the period
@@ -139,8 +170,17 @@ async function SatoslimAdCosts({ from, to }: { from: string; to: string }) {
     <section aria-label="What the Meta ads cost" className="space-y-5">
       <AdminTableShell
         title="What the Meta ads cost"
-        description="Facebook and Instagram spend as Meta reports it, before any tax, read every hour, beside the live orders each campaign brought. Confirmed means the buyer confirmed the order, not that it was delivered and paid. TikTok's spend is not here."
+        description="Facebook and Instagram spend as Meta reports it, before any tax, read every hour, beside the live orders each campaign brought. Confirmed means the buyer confirmed the order, not that it was delivered and paid; the newest buyers may not have answered yet. TikTok's spend is not here."
       >
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4">
+          <p className="text-sm text-slate-600">{view.readAt ? `Last read from Meta on ${view.readAt} (Cairo).` : null}</p>
+          {view.cards.length > 0 ? (
+            <a href={`/api/admin/satoslim/ad-costs/export?from=${from}&to=${to}`} download className={phxButtonGhostClassName}>
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Export what the ads cost (Excel)
+            </a>
+          ) : null}
+        </div>
         {view.notices.length > 0 ? (
           <div className="space-y-3 p-4">
             {view.notices.map((notice) => (
@@ -151,7 +191,7 @@ async function SatoslimAdCosts({ from, to }: { from: string; to: string }) {
           </div>
         ) : null}
         {view.cards.length > 0 ? (
-          <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
             {view.cards.map((card, index) => {
               const { icon: Icon, tone } = AD_COST_CARDS[index % AD_COST_CARDS.length];
               return <AdminStatCard key={card.label} icon={<Icon className="h-5 w-5" />} label={card.label} value={card.value} description={card.description} tone={tone} size="compact" />;
@@ -167,21 +207,17 @@ async function SatoslimAdCosts({ from, to }: { from: string; to: string }) {
             ))}
           </ul>
         ) : null}
-        {view.cards.length > 0 ? (
-          <FitTable
-            columns={[
-              { label: "Campaign and ad account", width: "34%" },
-              { label: "Spent", width: "14%", align: "right" },
-              { label: "Orders", width: "10%", align: "right" },
-              { label: "Confirmed", width: "12%", align: "right" },
-              { label: "Cost per order", width: "14%", align: "right" },
-              { label: "Cost per confirmed", width: "16%", align: "right" },
-            ]}
-            rows={view.rows}
-            empty="Meta reports no spend in this period."
-          />
-        ) : null}
+        {view.cards.length > 0 ? <FitTable wide columns={adCostColumns("Campaign")} rows={view.rows} empty="Meta reports no spend in this period." /> : null}
       </AdminTableShell>
+
+      {view.daily.rows.length > 1 ? (
+        <AdminTableShell
+          title={view.daily.by === "month" ? "What the Meta ads cost, by month" : "What the Meta ads cost, by day"}
+          description="Newest first, in Cairo days: the spend, and every order Facebook and Instagram brought, with a campaign number or without."
+        >
+          <FitTable wide columns={adCostColumns(view.daily.by === "month" ? "Month" : "Day")} rows={view.daily.rows} empty="Meta reports no spend in this period." />
+        </AdminTableShell>
+      ) : null}
     </section>
   );
 }

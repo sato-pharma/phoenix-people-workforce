@@ -1245,21 +1245,27 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 ### What each Satoslim order costs in Meta ads ("which campaign is losing", "load the ad spend again")
 
 - **Where:** "What the Meta ads cost" on `/admin/satoslim`, for the period chosen at the top. The Super Admin's alone
-  (`canSeeSatoslimAdSpend`); another seat is one line there, on his word.
+  (`canSeeSatoslimAdSpend`); another seat is one line there, on his word. "Excel" beside it gives every campaign and every
+  day of the period.
 - **How it works:** `/api/cron/satoslim-ad-spend`, hourly at :25, runs `runSatoslimAdSpend`
   (`src/lib/satoslim-orders/meta/ad-spend.ts`): GETs only, with the token of the recipe above. Each run reads the last
-  seven Cairo days again and replaces them (`phx_satoslim_ad_spend_save`); `phx_satoslim_ad_costs(from, to, accounts,
-  confirmed_from)` puts the spend beside the live orders by Meta's campaign number in `utm_campaign`.
-- **To load past days again** (`runSatoslimAdSpend({ days: { from, to } })`, at most 14 days at a time, newest first,
+  ten Cairo days again and replaces them (`phx_satoslim_ad_spend_save`), with the orders Meta itself counts;
+  `phx_satoslim_ad_costs(from, to, accounts, confirmed_from)` puts the spend beside the live orders by Meta's campaign
+  number in `utm_campaign`.
+- **To load past days again** (`runSatoslimAdSpend({ days: { from, to } })`, a month at a time, newest first,
   touching the days already held): from the PRIMARY checkout, which is the one linked to Railway,
   `railway run --service phoenix-people-workforce --environment production -- node <checkout>/scripts/run-ts.mjs <script.ts>`.
-  Loaded back to 1 Dec 2025 on 22 Dec 2026. Meta keeps hourly spend about 13 months and answers an EMPTY list, not an
-  error, for older days: `hoursAddUp` refuses to save those.
+  Loaded back to 1 Dec 2025 on 22 Dec 2026, and again on 23 Dec with Meta's own count of orders. Meta keeps hourly spend
+  about 13 months and answers an EMPTY list, not an error, for older days: `dayThatDoesNotAddUp` refuses to save those.
 - **Proof:** `select account_id, held_from, held_to, last_read_at, last_error from satoslim_ad_spend_accounts`, and a
   month's `sum(spend)` against Ads Manager. The main account keeps its hours 12 behind UTC, so its months differ from
   Ads Manager by the last half day; "Satoslim new" matches to the piastre.
-- **An order with no campaign number** came through a link with a fixed word (`conv_broad`, `msg_sales`). The cure is in
-  the ad's link, on the agency's side: `utm_campaign={{campaign.id}}`.
+- **After any change to either function:** `node scripts/apply-sql-file.mjs supabase/scripts/20261223_satoslim_ad_costs_check.sql staging`
+  runs both against made-up orders of every kind and keeps nothing; it stops at the first figure that is wrong.
+- **An order with no campaign number** came through the link the page sends in messages (`msg_sales`), through Phoenix's own
+  private replies, or with nothing on the link (the page, the profile). Those are not ads' links and need no cure.
+- **"Meta counts more orders: check its ads' links"** beside a campaign: some of its ads carry a fixed word (`conv_broad`) or
+  nothing where the number should be. The cure is in the ad's link, on the agency's side: `utm_campaign={{campaign.id}}`.
 
 ### Satoslim — connect the private replies to Facebook and Instagram comments ("the comments token is in Railway")
 

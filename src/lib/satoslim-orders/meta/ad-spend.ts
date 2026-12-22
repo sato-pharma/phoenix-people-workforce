@@ -19,12 +19,16 @@ import {
   AD_ALERT_DAYS,
   AD_ALERT_HOURS,
   AD_ALERT_TITLE,
+  adAccountAlerts,
+  adAlertMessages,
+  adDayLabel,
   adSpendAlerts,
   adSpendView,
   cairoSpendDays,
+  dayThatDoesNotAddUp,
   hourOfMetaBucket,
-  hoursAddUp,
   parseAdCosts,
+  periodBefore,
   SATOSLIM_AD_SPEND_ACCOUNT_IDS,
   SATOSLIM_CONFIRMED_FROM,
   spendWindow,
@@ -41,6 +45,11 @@ import { SATOSLIM_META_AD_ACCOUNTS, type MetaReading } from "./health-shape";
 const PAGE_SIZE = 500;
 /** 31 days of 24 hours over some 15 campaigns is about 25 pages; past this something is wrong, and nothing is saved. */
 const MAX_PAGES = 60;
+/**
+ * Every campaign that can have spent, by name: Meta leaves a DELETED campaign out of a list by campaign unless it is asked
+ * for, while the account's own total still counts what it spent.
+ */
+const SPENT_STATUSES = ["ACTIVE", "PAUSED", "DELETED", "ARCHIVED", "IN_PROCESS", "WITH_ISSUES"];
 
 // ── Reading Meta ─────────────────────────────────────────────────────────────────────────────────
 
@@ -50,14 +59,22 @@ const failed = (reason: string): { ok: false; reason: string; refused: boolean }
 const recordOf = (value: unknown) => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 const textOf = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);
 
+/** The orders Meta counts on one line: its "purchase" action. A line that lists none brought none. */
+function metaOrdersOf(actions: unknown): number {
+  if (!Array.isArray(actions)) return 0;
+  const count = Number(actions.map(recordOf).find((action) => action.action_type === "purchase")?.value ?? 0);
+  return Number.isInteger(count) && count >= 0 ? count : Number.NaN;
+}
+
 function spendHourOf(entry: unknown): MetaSpendHour | null {
   const row = recordOf(entry);
   const campaignId = textOf(row.campaign_id);
   const day = textOf(row.date_start);
   const hour = hourOfMetaBucket(row.hourly_stats_aggregated_by_advertiser_time_zone);
   const spend = Number(row.spend);
-  if (!campaignId || !day || !/^\d{4}-\d{2}-\d{2}$/.test(day) || hour === null || !Number.isFinite(spend) || spend < 0) return null;
-  return { campaignId, campaignName: textOf(row.campaign_name) ?? "A campaign with no name", objective: textOf(row.objective), day, hour, spend };
+  const orders = metaOrdersOf(row.actions);
+  if (!campaignId || !day || !/^\d{4}-\d{2}-\d{2}$/.test(day) || hour === null || !Number.isFinite(spend) || spend < 0 || Number.isNaN(orders)) return null;
+  return { campaignId, campaignName: textOf(row.campaign_name) ?? "A campaign with no name", objective: textOf(row.objective), day, hour, orders, spend };
 }
 
 /** One account's spend per campaign for whole Cairo days. Any part that cannot be trusted fails the whole reading. */
@@ -71,8 +88,9 @@ export async function readAccountAdSpend(accountId: string, from: string, to: st
 
   // A day further each side: the account's own days and Cairo's do not start together.
   const range = encodeURIComponent(JSON.stringify({ since: shiftDay(from, -1), until: shiftDay(to, 1) }));
-  const fields = "campaign_id,campaign_name,objective,spend";
-  const base = `act_${accountId}/insights?level=campaign&fields=${fields}&time_increment=1&breakdowns=hourly_stats_aggregated_by_advertiser_time_zone&time_range=${range}&limit=${PAGE_SIZE}`;
+  const fields = "campaign_id,campaign_name,objective,spend,actions";
+  const every = encodeURIComponent(JSON.stringify([{ field: "campaign.effective_status", operator: "IN", value: SPENT_STATUSES }]));
+  const base = `act_${accountId}/insights?level=campaign&fields=${fields}&time_increment=1&breakdowns=hourly_stats_aggregated_by_advertiser_time_zone&filtering=${every}&time_range=${range}&limit=${PAGE_SIZE}`;
   const hours: MetaSpendHour[] = [];
   let after: string | null = null;
   for (let page = 0; ; page += 1) {
@@ -90,12 +108,18 @@ export async function readAccountAdSpend(accountId: string, from: string, to: st
     if (!after) break;
   }
 
-  const whole = await graphGet(`act_${accountId}/insights?fields=spend&time_range=${range}`, token, fetcher);
+  const whole = await graphGet(`act_${accountId}/insights?fields=spend&time_increment=1&time_range=${range}&limit=100`, token, fetcher);
   if (!whole.ok) return whole;
-  if (!Array.isArray(whole.value.data)) return failed("Meta answered without the total spend.");
-  const total = whole.value.data.reduce((sum: number, entry) => sum + Number(recordOf(entry).spend ?? 0), 0);
-  const added = hours.reduce((sum, row) => sum + row.spend, 0);
-  if (!Number.isFinite(total) || !hoursAddUp(added, total)) return failed("Meta's hours do not add up to its total spend for these days.");
+  if (!Array.isArray(whole.value.data) || textOf(recordOf(whole.value.paging).next)) return failed("Meta answered without the whole spend of each day.");
+  const metaDays = new Map<string, number>();
+  for (const entry of whole.value.data.map(recordOf)) {
+    const day = textOf(entry.date_start);
+    const spend = Number(entry.spend);
+    if (!day || !Number.isFinite(spend)) return failed("Meta answered with a day's spend Phoenix could not read.");
+    metaDays.set(day, spend);
+  }
+  const wrong = dayThatDoesNotAddUp(hours, metaDays);
+  if (wrong) return failed(`Meta's hours do not add up to what it says was spent on ${adDayLabel(wrong)}.`);
 
   return { ok: true, value: { name: textOf(account.value.name), currency, timeZone, rows: cairoSpendDays(hours, timeZone, from, to) } };
 }
@@ -143,13 +167,21 @@ export async function loadAdCosts(from: string, to: string): Promise<AdCosts> {
 /** For the dashboard, from the SAVED days. It never calls Meta and never throws. */
 export async function readSatoslimAdSpendView(from: string, to: string): Promise<AdSpendView> {
   const now = Date.now();
+  const earlier = periodBefore(from, to);
   try {
-    const [costs, accounts] = await Promise.all([loadAdCosts(from, to), loadAdSpendAccounts()]);
-    return adSpendView({ accounts, askedFrom: from, askedTo: to, costs, now });
+    const [costs, before, accounts] = await Promise.all([loadAdCosts(from, to), earlier ? loadAdCosts(earlier.from, earlier.to) : null, loadAdSpendAccounts()]);
+    return adSpendView({ accounts, askedFrom: from, askedTo: to, before, costs, now });
   } catch (error) {
     logWarning("The Satoslim ad costs could not be read for the dashboard", { error, labels: { event: "satoslim_ad_spend_read_failed" } });
-    return adSpendView({ accounts: null, askedFrom: from, askedTo: to, costs: null, now });
+    return adSpendView({ accounts: null, askedFrom: from, askedTo: to, before: null, costs: null, now });
   }
+}
+
+/** When the store's orders were last copied into Phoenix, or null when they never were. */
+async function loadOrdersCopiedAt(): Promise<string | null> {
+  const { data, error } = await getSupabaseAdmin().from("satoslim_order_sync_state").select("last_success_at").eq("id", 1).maybeSingle();
+  if (error) throw new Error(`The Satoslim order copy could not be read: ${error.message}`);
+  return textOf(data?.last_success_at);
 }
 
 // ── Telling the Super Admin (Telegram only — never email) ────────────────────────────────────────
@@ -160,26 +192,42 @@ async function loadAlertedOn(): Promise<Map<string, string>> {
   return new Map((data ?? []).map((row) => [row.campaign_id as string, row.alerted_on as string]));
 }
 
-async function saveAlertedOn(campaignIds: string[], today: string, at: string): Promise<void> {
+/** `campaign_id` holds the alert's key: a campaign's Meta number, or "account:" and an ad account's. */
+async function saveAlertedOn(keys: string[], today: string, at: string): Promise<void> {
   const { error } = await getSupabaseAdmin()
     .from("satoslim_ad_spend_alerts")
-    .upsert(campaignIds.map((id) => ({ alerted_at: at, alerted_on: today, campaign_id: id })), { onConflict: "campaign_id" });
+    .upsert(keys.map((key) => ({ alerted_at: at, alerted_on: today, campaign_id: key })), { onConflict: "campaign_id" });
   if (error) throw new Error(`The ad spend alerts could not be recorded: ${error.message}`);
 }
 
-/** One message naming every campaign. True once at least one of the Super Admin's chats took it. Never throws. */
-async function deliverByTelegram(alerts: AdSpendAlert[]): Promise<boolean> {
-  let reached = false;
+const telegram = {
+  chats: resolveAdminTelegramChatIds,
+  /** True when the chat took the message. */
+  send: async (chatId: string, message: string) =>
+    !(await sendTelegramNotification({ actionUrl: "/admin/satoslim", chatId, keepParagraphs: true, message, title: AD_ALERT_TITLE })).skipped,
+};
+
+/** Sends the alerts and answers the keys of those that reached at least one of the Super Admin's chats. Never throws. */
+export async function deliverAdAlerts(alerts: AdSpendAlert[], door: typeof telegram = telegram): Promise<string[]> {
+  const sent: string[] = [];
+  const lost = (error: unknown) => logWarning("A Satoslim ad spend alert could not be delivered", { error, labels: { event: "satoslim_ad_spend_alert_failed" } });
   try {
-    const message = [...alerts.map((alert) => alert.text), "Phoenix only reads Meta: switching an ad off is done in Ads Manager."].join("\n\n");
-    for (const chatId of await resolveAdminTelegramChatIds()) {
-      const sent = await sendTelegramNotification({ actionUrl: "/admin/satoslim", chatId, keepParagraphs: true, message, title: AD_ALERT_TITLE });
-      if (!sent.skipped) reached = true;
+    const chatIds = await door.chats();
+    for (const { keys, text } of adAlertMessages(alerts)) {
+      let reached = false;
+      for (const chatId of chatIds) {
+        try {
+          if (await door.send(chatId, text)) reached = true;
+        } catch (error) {
+          lost(error);
+        }
+      }
+      if (reached) sent.push(...keys);
     }
   } catch (error) {
-    logWarning("The Satoslim ad spend alert could not be delivered", { error, labels: { event: "satoslim_ad_spend_alert_failed" } });
+    lost(error);
   }
-  return reached;
+  return sent;
 }
 
 // ── The hourly run ───────────────────────────────────────────────────────────────────────────────
@@ -188,22 +236,25 @@ export type AdSpendDeps = {
   token: () => string | null;
   production: () => boolean;
   now: () => Date;
-  accounts: () => Promise<Array<{ accountId: string; heldTo: string | null }>>;
+  accounts: () => Promise<Array<AdSpendAccountRow & { heldTo: string | null }>>;
   read: (accountId: string, from: string, to: string, token: string) => Promise<MetaReading<AdSpendReading>>;
   save: (accountId: string, from: string, to: string, at: string, reading: AdSpendReading) => Promise<number>;
   saveFailure: (accountId: string, at: string, reason: string) => Promise<void>;
   costs: (from: string, to: string) => Promise<AdCosts>;
+  ordersCopiedAt: () => Promise<string | null>;
   alertedOn: () => Promise<Map<string, string>>;
-  saveAlerted: (campaignIds: string[], today: string, at: string) => Promise<void>;
-  deliver: (alerts: AdSpendAlert[]) => Promise<boolean>;
+  saveAlerted: (keys: string[], today: string, at: string) => Promise<void>;
+  /** The keys of the alerts that were really sent. */
+  deliver: (alerts: AdSpendAlert[]) => Promise<string[]>;
 };
 
 const realDeps: AdSpendDeps = {
   accounts: loadAdSpendAccounts,
   alertedOn: loadAlertedOn,
   costs: loadAdCosts,
-  deliver: deliverByTelegram,
+  deliver: (alerts) => deliverAdAlerts(alerts),
   now: () => new Date(),
+  ordersCopiedAt: loadOrdersCopiedAt,
   production: isProductionRuntime,
   read: (accountId, from, to, token) => readAccountAdSpend(accountId, from, to, token),
   save: saveAdSpend,
@@ -217,8 +268,9 @@ export type AdSpendResult = { ran: false; reason: "not connected" | "production 
 const cairoHour = (now: Date) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", hourCycle: "h23" }).format(now));
 
 /**
- * One hourly run. `days` reads one chosen range instead of the last week (the first load of the past, by hand), and says
- * nothing on Telegram. It THROWS only when Phoenix's own database fails: a Meta failure is recorded and shown.
+ * One hourly run. `days` reads one chosen range instead of the last ten days (loading the past, by hand), and says
+ * nothing on Telegram. It THROWS only when Phoenix's own database fails, and only after every account had its turn: a Meta
+ * failure is recorded and shown.
  */
 export async function runSatoslimAdSpend(options: { days?: { from: string; to: string } } = {}, overrides: Partial<AdSpendDeps> = {}): Promise<AdSpendResult> {
   const deps: AdSpendDeps = { ...realDeps, ...overrides };
@@ -229,22 +281,35 @@ export async function runSatoslimAdSpend(options: { days?: { from: string; to: s
   const now = deps.now();
   const at = now.toISOString();
   const today = cairoToday(now);
-  const held = new Map((await deps.accounts()).map((account) => [account.accountId, account.heldTo]));
+  const accounts = await deps.accounts();
+  const held = new Map(accounts.map((account) => [account.accountId, account.heldTo]));
 
   const readings = await Promise.all(
     SATOSLIM_META_AD_ACCOUNTS.map(async ({ id }) => {
       const window = options.days ?? spendWindow(held.get(id) ?? null, today);
-      return { id, window, reading: await deps.read(id, window.from, window.to, token) };
+      const reading = await deps.read(id, window.from, window.to, token).catch((error: unknown) => {
+        logWarning("A Satoslim ad account's spend could not be worked out", { error, labels: { event: "satoslim_ad_spend_unreadable" } });
+        return failed("Phoenix could not work out Meta's answer.");
+      });
+      return { id, window, reading };
     }),
   );
   let accountsRead = 0;
   let daysSaved = 0;
+  const notSaved: unknown[] = [];
   for (const { id, window, reading } of readings) {
-    if (reading.ok) {
-      daysSaved += await deps.save(id, window.from, window.to, at, reading.value);
-      accountsRead += 1;
-    } else {
-      await deps.saveFailure(id, at, reading.reason);
+    const account = accounts.find((row) => row.accountId === id);
+    try {
+      if (reading.ok) {
+        daysSaved += await deps.save(id, window.from, window.to, at, reading.value);
+        accountsRead += 1;
+        if (account) Object.assign(account, { lastError: null, lastReadAt: at });
+      } else {
+        if (account) account.lastError = reading.reason;
+        await deps.saveFailure(id, at, reading.reason);
+      }
+    } catch (error) {
+      notSaved.push(error);
     }
   }
 
@@ -253,12 +318,15 @@ export async function runSatoslimAdSpend(options: { days?: { from: string; to: s
   if (!options.days && hour >= AD_ALERT_HOURS.from && hour <= AD_ALERT_HOURS.to) {
     const to = shiftDay(today, -1);
     const from = shiftDay(today, -AD_ALERT_DAYS);
-    const [recent, base, alertedOn] = await Promise.all([deps.costs(from, to), deps.costs(shiftDay(today, -AD_ALERT_BASE_DAYS), to), deps.alertedOn()]);
-    const alerts = adSpendAlerts({ alertedOn, base, from, recent, to, today });
-    if (alerts.length > 0 && (await deps.deliver(alerts))) {
-      await deps.saveAlerted(alerts.map((alert) => alert.campaignId), today, at);
-      alertsSent = alerts.length;
-    }
+    const [recent, base, alertedOn, ordersCopiedAt] = await Promise.all([deps.costs(from, to), deps.costs(shiftDay(today, -AD_ALERT_BASE_DAYS), to), deps.alertedOn(), deps.ordersCopiedAt()]);
+    const alerts = [
+      ...adAccountAlerts({ accounts, alertedOn, now: now.getTime(), today }),
+      ...adSpendAlerts({ alertedOn, base, from, now: now.getTime(), ordersCopiedAt, recent, to, today }),
+    ];
+    const sent = alerts.length > 0 ? await deps.deliver(alerts) : [];
+    if (sent.length > 0) await deps.saveAlerted(sent, today, at);
+    alertsSent = sent.length;
   }
+  if (notSaved.length > 0) throw notSaved[0];
   return { accountsFailed: readings.length - accountsRead, accountsRead, alertsSent, daysSaved, ran: true };
 }
