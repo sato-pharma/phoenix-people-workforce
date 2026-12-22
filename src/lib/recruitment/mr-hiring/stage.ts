@@ -26,9 +26,11 @@
 import { interviewOutcomeGroup, readInterviewOutcome } from "@/lib/recruitment/interview-calendar-types";
 import {
   MR_CLOSED,
+  MR_MISSED_TAB,
   MR_STEPS,
   MR_WORKFLOW_START,
   receivedOnOrAfter,
+  type MrBoardTab,
   type MrClosed,
   type MrInterviewRound,
   type MrLine,
@@ -498,15 +500,29 @@ export function latestRoundBooking(facts: Pick<MrCandidateFacts, "bookings">, ro
   return latestBooking(facts.bookings, [round]);
 }
 
-/** How many candidates sit at each step, and in each closed pile — for a strip of counts. */
-export function mrStageCounts(stages: readonly MrStage[]): Record<MrStep | MrClosed, number> {
-  const counts = Object.fromEntries([...MR_STEPS, ...MR_CLOSED].map((key) => [key, 0])) as Record<
-    MrStep | MrClosed,
+/**
+ * The one tab of the board a candidate is on: their step, the pile they closed in, or "Didn't attend"
+ * while the interview they missed has no new time — booking one puts them back on their step.
+ */
+export function mrBoardTab(stage: MrStage): MrBoardTab {
+  if (!stage.open) return stage.closed;
+  return stage.didNotAttend ? MR_MISSED_TAB : stage.step;
+}
+
+/** Whether "In progress" lists the candidate: on a step, with no missed interview waiting for a new time. */
+export function mrInProgress(stage: MrStage): boolean {
+  return stage.open && !stage.didNotAttend;
+}
+
+/** How many candidates sit on each tab, everyone counted once. "In progress" is the steps together. */
+export function mrStageCounts(stages: readonly MrStage[]): Record<MrBoardTab | "in_progress", number> {
+  const counts = Object.fromEntries(["in_progress", ...MR_STEPS, MR_MISSED_TAB, ...MR_CLOSED].map((key) => [key, 0])) as Record<
+    MrBoardTab | "in_progress",
     number
   >;
   for (const stage of stages) {
-    if (stage.open) counts[stage.step] += 1;
-    else counts[stage.closed] += 1;
+    counts[mrBoardTab(stage)] += 1;
+    if (mrInProgress(stage)) counts.in_progress += 1;
   }
   return counts;
 }

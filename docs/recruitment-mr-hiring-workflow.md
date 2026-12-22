@@ -40,6 +40,11 @@ calendar does exactly the same. HR may still turn the candidate down or keep the
 recorded as a failed interview. Moving a missed interview to a time still ahead clears the old answer
 (`missedOutcomeReset`).
 
+**They have a tab of their own** (owner, 22 Dec 2026: "make a tab for the didnt attend to move to"). Until a new time
+is booked the candidate is on the board's "Didn't attend" tab, off their step and off "In progress", with "Book …"
+still the button on the row; the new time puts them back on their step (`mrBoardTab`). They are still in the
+process, so "Waiting for HR" counts them.
+
 **The offer moves the candidate to Job Offers** (owner, 22 Dec 2026: "they should go to offer tab as others").
 From the moment an offer goes out — sent, waiting for the HR Manager's approval, accepted, declined, expired,
 withdrawn after sending, or being updated — the candidate is off the board's steps and in the "On Job Offers"

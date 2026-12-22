@@ -9,6 +9,8 @@ import { mrBookingRefusal } from "../src/lib/recruitment/mr-hiring/rows.ts";
 import {
   isHeldOffChannel,
   mrHiringStage,
+  mrBoardTab,
+  mrInProgress,
   mrStageCounts,
   type MrBookingFact,
   type MrCandidateFacts,
@@ -381,6 +383,21 @@ export function runRecruitmentMrHiringStageTests() {
     NOW,
   );
   assert.ok(earlierRebook.open && earlierRebook.state === "booked", "even one before the missed date, when they said in advance they could not come");
+
+  // "Didn't attend" is a tab of its own (owner, 22 Dec 2026): the candidate moves there from their step
+  // and from "In progress", and a new time moves them back.
+  assert.equal(mrBoardTab(missed), "did_not_attend", "a missed interview moves the candidate to Didn't attend");
+  assert.equal(mrInProgress(missed), false, "and off In progress");
+  assert.equal(mrBoardTab(rebooked), "dsm", "a new time puts them back on their step");
+  assert.equal(mrInProgress(rebooked), true, "and back in progress");
+  const missedCounts = mrStageCounts([missed, answered, rebooked, fresh, hired]);
+  assert.deepEqual(
+    [missedCounts.did_not_attend, missedCounts.dsm, missedCounts.screening, missedCounts.hired, missedCounts.in_progress],
+    [2, 1, 1, 1, 2],
+    "each candidate is counted on one tab only",
+  );
+  const turnedDownAfter = mrHiringStage(facts({ ...missedFacts, status: "rejected" }), NOW);
+  assert.equal(mrBoardTab(turnedDownAfter), "rejected", "turning them down afterwards moves them to Rejected");
 
   // The counts strip adds every candidate exactly once.
   const counts = mrStageCounts([fresh, held, screened, hired, kept]);
