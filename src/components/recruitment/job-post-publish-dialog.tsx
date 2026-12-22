@@ -232,10 +232,10 @@ export function JobPostPublishDialog({ areaNoun, areas, draft, edits, line, regi
                 <input className={phxFieldClassName} onChange={(event) => setLocationOverride(event.target.value)} value={location} />
               </FormField>
               <FormField label="Description in English">
-                <textarea className={phxTextareaClassName} onChange={(event) => setDescEn(event.target.value)} rows={5} value={descEn} />
+                <textarea className={phxTextareaClassName} onChange={(event) => setDescEn(event.target.value)} rows={12} value={descEn} />
               </FormField>
-              <FormField label="Description in Arabic">
-                <textarea className={phxTextareaClassName} dir="rtl" onChange={(event) => setDescAr(event.target.value)} rows={5} value={descAr} />
+              <FormField hint="One line for each point, starting with •. Head the two lists ما ستقوم به: and المطلوب:" label="Description in Arabic">
+                <textarea className={phxTextareaClassName} dir="rtl" onChange={(event) => setDescAr(event.target.value)} rows={12} value={descAr} />
               </FormField>
               <FormError>{error}</FormError>
               {missing.length && !error ? <p className="text-xs font-semibold text-amber-700">{missing[0]}</p> : null}

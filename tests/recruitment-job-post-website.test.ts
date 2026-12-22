@@ -94,7 +94,13 @@ export async function runRecruitmentJobPostWebsiteTests() {
   assert.equal(cardTitle("Product Manager", null), "Product Manager");
   assert.equal(
     cardDescriptionEn({ duties: [{ lead: "Visit doctors", rest: "weekly." }], headline: "Join us\nnow", needs: [{ lead: "Two years", rest: "" }] }),
-    "Join us now. Visit doctors weekly. Two years.",
+    "Join us now\n\nWhat you will do:\n• Visit doctors weekly.\n\nWhat you need:\n• Two years",
+    "the website draws headings and real bullets from these lines; one paragraph was unreadable there",
+  );
+  assert.equal(
+    cardDescriptionEn({ duties: [], headline: null, needs: [{ lead: "Two years", rest: "" }] }),
+    "What you need:\n• Two years",
+    "an empty list leaves no heading behind",
   );
 
   // What a press refuses before anything is sent.

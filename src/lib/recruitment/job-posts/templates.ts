@@ -1,11 +1,12 @@
-// Recruitment — the job-post pictures. Six looks, one set of fields.
+// Recruitment — the job-post pictures. Ten looks, one set of fields.
 //
 // 🔒 THE FIRST FIVE LOOKS ARE THE OWNER'S APPROVED RENDERS, PORTED ONE TO ONE. He saw them on 2026-10-15 as
 // PNGs (F:\Hiring Posts\2026-10-15 Job Post Templates\, built by build-templates.mjs there) and
 // answered "build the job post module with all rendered templates". Executive is the v7 look he
 // approved on 2026-10-06; Split, Editorial, Bold Blue and Night Blueprint are its four siblings. A
 // change of colour, spacing or type here is a change to a design he signed off — fix defects, never
-// restyle. The sixth, Brand Brief, is the design he asked for on 2026-10-16 for product managers.
+// restyle. The sixth, Brand Brief, is the design he asked for on 2026-10-16 for product managers. The last
+// four are his hand-made posts, in hand-made-designs.ts (2026-12-22).
 //
 // 🔒 A TEMPLATE IS A LOOK, NEVER A SOURCE OF WORDS. Every word on a post comes from the job title's
 // row (ats_job_post_titles) or the post's own choices (areas, line). Nothing here invents copy: no
@@ -24,6 +25,8 @@
 // case that proved it), then steps the list type down until the page holds everything.
 //
 // 🔒 NOT ONE ROUNDED CORNER (AGENTS.md §4).
+
+import { antiInfective, calligraphy, cns, hrPremium, type HandMadeParts } from "@/lib/recruitment/job-posts/hand-made-designs";
 
 export type JobPostLine = { lead: string; rest: string };
 
@@ -70,9 +73,40 @@ export type JobPostContent = {
  * for navy grounds, `logoOnBlue` the reverse mark (white SATO and PHARMA, the waves in graded light blues)
  * for the brand-blue ground, and `arabic` the Arabic wordmark, drawn only as a one-ink watermark.
  */
-export type JobPostAssets = { fontRegular: string; fontBold: string; logo: string; logoOnDark: string; logoOnBlue: string; arabic: string };
+export type JobPostAssets = {
+  fontRegular: string;
+  fontBold: string;
+  logo: string;
+  logoOnDark: string;
+  logoOnBlue: string;
+  arabic: string;
+  /** Inter and Playfair Display (upright, italic), for the designs that began as hand-made posts. */
+  inter: string;
+  serif: string;
+  serifItalic: string;
+  /** The CNS design's network drawing and its two Tebofortin cartons. */
+  connectome: string;
+  packForte: string;
+  packIntens: string;
+};
 
-const JOB_POST_TEMPLATE_KEYS = ["executive", "split", "editorial", "bold-blue", "night-blueprint", "brand-brief"] as const;
+/** Where each asset lives under public/ — one list, so the preview and the download load the same files. */
+export const JOB_POST_ASSET_FILES: Record<keyof JobPostAssets, { mime: string; path: string }> = {
+  fontRegular: { mime: "font/ttf", path: "fonts/montserrat-regular.ttf" },
+  fontBold: { mime: "font/ttf", path: "fonts/montserrat-bold.ttf" },
+  logo: { mime: "image/png", path: "brand/sato-pharma-logo-on-light.png" },
+  logoOnDark: { mime: "image/svg+xml", path: "brand/sato-pharma-logo-on-navy-reverse.svg" },
+  logoOnBlue: { mime: "image/svg+xml", path: "brand/sato-pharma-logo-on-blue.svg" },
+  arabic: { mime: "image/png", path: "brand/sato-pharma-arabic-on-light.png" },
+  inter: { mime: "font/woff2", path: "fonts/inter-latin.woff2" },
+  serif: { mime: "font/woff2", path: "fonts/playfair-display-latin.woff2" },
+  serifItalic: { mime: "font/woff2", path: "fonts/playfair-display-italic-latin.woff2" },
+  connectome: { mime: "image/svg+xml", path: "brand/job-posts/connectome.svg" },
+  packForte: { mime: "image/webp", path: "brand/job-posts/tebofortin-forte-80.webp" },
+  packIntens: { mime: "image/webp", path: "brand/job-posts/tebofortin-intens-120.webp" },
+};
+
+const JOB_POST_TEMPLATE_KEYS = ["executive", "split", "editorial", "bold-blue", "night-blueprint", "brand-brief", "anti-infective", "cns", "hr-premium", "calligraphy"] as const;
 export type JobPostTemplateKey = (typeof JOB_POST_TEMPLATE_KEYS)[number];
 
 export const JOB_POST_TEMPLATES: ReadonlyArray<{ key: JobPostTemplateKey; name: string; description: string }> = [
@@ -82,6 +116,10 @@ export const JOB_POST_TEMPLATES: ReadonlyArray<{ key: JobPostTemplateKey; name: 
   { key: "bold-blue", name: "Bold Blue", description: "The whole post in brand blue, white card, ink shadow" },
   { key: "night-blueprint", name: "Night Blueprint", description: "Dark page on a blueprint grid, light-blue glow" },
   { key: "brand-brief", name: "Brand Brief", description: "For product managers: a brand artboard at proof stage, key message and call to action" },
+  { key: "anti-infective", name: "Anti-Infective", description: "Navy field, serif title, the areas on one red and blue rail" },
+  { key: "cns", name: "CNS", description: "Green field, the areas as a network, the Tebofortin packs" },
+  { key: "hr-premium", name: "HR Premium", description: "Night navy and gold, diamond seal, security frame" },
+  { key: "calligraphy", name: "Calligraphy", description: "The Arabic Sato mark large on a navy hero" },
 ];
 
 export function isJobPostTemplateKey(value: unknown): value is JobPostTemplateKey {
@@ -297,8 +335,12 @@ const JOB_POST_TITLE_FLOOR_PX = 24;
  * anything still overflowing — so the picture is clipped or too small to read. The server refuses to
  * draw a limited post; the preview shows the same verdict (posted to the parent page, the only way
  * out of its sandboxed frame).
+ * 🔴 It is wrapped in a function because Download all draws every area on ONE browser page, whose global
+ * names survive the next document: a bare `const fit` was "already declared" on the second picture, so its
+ * layout pass never ran and the download failed (22 Dec 2026).
  */
 const FIT_SCRIPT = `<script>
+(() => {
 const fit = async () => {
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
   const report = { titles: 0, k: 1, limited: false };
@@ -317,15 +359,17 @@ const fit = async () => {
   while (overflowing() && k > ${JOB_POST_TEXT_FLOOR}) { k = Math.round((k - 0.03) * 100) / 100; document.documentElement.style.setProperty("--k", String(k)); }
   report.k = k;
   if (k <= ${JOB_POST_TEXT_FLOOR} || overflowing()) report.limited = true;
+  if (window.__jobPostDraw) window.__jobPostDraw();
   try { if (window.parent !== window) window.parent.postMessage({ jobPostFit: report }, "*"); } catch (e) {}
   return report;
 };
 window.__jobPostFit = fit();
 window.__jobPostRefit = fit;
+})();
 </script>`;
 
-function doc(name: string, assets: JobPostAssets, css: string, body: string): string {
-  const fonts = `
+function doc(name: string, assets: JobPostAssets, css: string, body: string, ownFonts?: string): string {
+  const fonts = ownFonts ?? `
   @font-face { font-family: "Montserrat"; src: url("${assets.fontRegular}") format("truetype"); font-weight: 400; font-display: block; }
   @font-face { font-family: "Montserrat"; src: url("${assets.fontBold}") format("truetype"); font-weight: 700; font-display: block; }`;
   return `<!doctype html>
@@ -337,18 +381,7 @@ ${FIT_SCRIPT}</body></html>`;
 
 /* ───────────── the five looks ───────────── */
 
-type Parts = {
-  c: JobPostContent;
-  a: JobPostAssets;
-  t: string[];
-  h: string[];
-  f: Fact[];
-  duties: string;
-  needs: string;
-  areas: (cls?: string, style?: string) => string;
-  applySub: string;
-  num: string;
-};
+type Parts = HandMadeParts;
 
 function parts(c: JobPostContent, a: JobPostAssets): Parts {
   const li = (items: JobPostLine[], kind: "d" | "n") => items.map((line, i) => `<li><s></s><p data-f="${kind}${i}">${lineHtml(line)}</p></li>`).join("");
@@ -376,6 +409,12 @@ function parts(c: JobPostContent, a: JobPostAssets): Parts {
     areas,
     applySub,
     num: escapeHtml(formatPostNumber(c.whatsapp)),
+    doc,
+    esc: escapeHtml,
+    line: lineHtml,
+    watermark,
+    foot: FOOT,
+    footCss: FOOT_CSS,
   };
 }
 
@@ -902,6 +941,10 @@ const BUILDERS: Record<JobPostTemplateKey, (p: Parts) => string> = {
   "bold-blue": boldBlue,
   "night-blueprint": nightBlueprint,
   "brand-brief": brandBrief,
+  "anti-infective": antiInfective,
+  cns,
+  "hr-premium": hrPremium,
+  calligraphy,
 };
 
 /* ───────────── typing on the picture ───────────── */
@@ -975,7 +1018,7 @@ export function applyTextEdits(html: string, edits: Record<string, string> | und
  * its lists. The layout pass runs again first, so the "Text 85%" and "Too long" verdicts stay true.
  */
 const EDIT_CSS = `
-  *::before, *::after, .tick, .ghost, .wm, .rail, .blocks, .blocks u { pointer-events: none !important; }
+  *::before, *::after, svg, .deco, .tick, .ghost, .monogram, .wm, .rail, .blocks, .blocks u { pointer-events: none !important; }
   [contenteditable] { outline: none; cursor: text; caret-color: #f97316; }
   [contenteditable]:hover { outline: 2px dashed rgba(249,115,22,.9); outline-offset: 3px; }
   [contenteditable]:focus { outline: 2px solid #f97316; outline-offset: 3px; }
@@ -985,7 +1028,7 @@ const EDIT_CSS = `
 // browser will read it.
 const EDIT_SCRIPT = String.raw`<script>
 (() => {
-  const SKIP = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1 };
+  const SKIP = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, text: 1, textPath: 1 };
   const norm = (s) => s.replace(/\s+/g, " ").trim();
   const nodes = () => { const out = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { if (!SKIP[n.parentNode.nodeName]) out.push(n); } return out; };
   const keyed = [];
