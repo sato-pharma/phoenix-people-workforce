@@ -67,4 +67,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔒 **POTENTIAL VS SALES' COMPANY-WIDE READ IS HELD FIVE MINUTES IN THE SERVER'S MEMORY AND CLEARED BY EVERY POTENTIAL OR LINK WRITE** (owner, 18 Dec 2026: *"Speed it up"*). The saved potentials, links, their customers and codes (~2.7 MB, over `unstable_cache`'s 2 MB an entry; one replica) — about four of the approval box's five seconds. `heldPotentialSalesBasis` shares one read, never keeps a failed one; 🔴 every write in `customer-potential.ts` calls `forgetPotentialSalesBasis()` (7 today); 🔴 each reader gets its own customers (`oneReadersBasis`), because both loaders fill them in place. A distributor code edited elsewhere may lag up to five minutes. Pinned by `tests/phoenix-crm-potential-sales.test.ts` (`theHeldCopy`).
 <!-- module-memory:rules:end -->
 
-**Memory notes (7):** `.claude/module-notes/phoenix-crm-visit-pharmacy.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (8):** `.claude/module-notes/phoenix-crm-visit-pharmacy.md` — open it before acting on anything this module's notes may cover.

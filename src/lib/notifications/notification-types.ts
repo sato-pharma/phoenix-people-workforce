@@ -51,6 +51,7 @@ export type NotificationTypeEntry = {
 const AEGIS_MESSAGES = "src/lib/aegis/messages.ts";
 const ATTENDANCE_DIGEST = "src/lib/attendance/digest-notify.ts";
 const AUTOMATED_PAYROLL = "src/lib/automated-payroll/notify.ts";
+const CLINICAL_TRIALS = "src/lib/clinical-trials/notify.ts";
 const DIRECT_ORDERS = "src/lib/direct-orders/service.ts";
 const DISPUTE_CENTER = "src/lib/dispute-center/notify.ts";
 const DISPUTE_EXPLANATIONS = "src/lib/dispute-center/explanations.ts";
@@ -236,6 +237,8 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "market_awareness", eventType: "market_awareness_comment", label: "A new comment on a Market Awareness activity", sentFrom: ["src/lib/market-awareness/service.ts"] },
 
   // ── Marketing ───────────────────────────────────────────────────────────────────────────────
+  { module: "clinical_trials", eventType: "trial_news", label: "A trial of our own ingredient is new or has begun in Egypt, has stopped, or has published results", sentFrom: [CLINICAL_TRIALS] },
+  { module: "clinical_trials", eventType: "confirm_names", label: "Check the names Phoenix looks up on ClinicalTrials.gov for our products", sentFrom: [CLINICAL_TRIALS] },
   { module: "marketing_functions", eventType: "marketing_functions.month_submitted", label: "A monthly Marketing Functions sheet is waiting for your review", sentFrom: [MARKETING_FUNCTIONS] },
   { module: "marketing_functions", eventType: "marketing_functions.month_reviewed", label: "Your monthly Marketing Functions sheet was reviewed", sentFrom: [MARKETING_FUNCTIONS] },
   { module: "marketing_functions", eventType: "marketing_functions.month_reopened", label: "Your monthly Marketing Functions sheet was reopened", sentFrom: [MARKETING_FUNCTIONS] },
@@ -508,6 +511,7 @@ export const UNTYPED_SENDS: ReadonlyArray<{ channel: "email" | "telegram"; file:
   { channel: "telegram", file: "src/lib/recruitment/inbound/whatsapp-conversation-mirror.ts", label: "A copy of a candidate's WhatsApp conversation" },
   { channel: "telegram", file: "src/lib/satoslim-orders/comments/run.ts", label: "The Super Admin's alert when Meta refuses the private replies to Satoslim's comments" },
   { channel: "telegram", file: "src/lib/satoslim-orders/meta/health.ts", label: "The Super Admin's alert when Meta changes a Satoslim ad account or rejects an ad" },
+  { channel: "telegram", file: "src/lib/satoslim-orders/meta/ad-spend.ts", label: "The Super Admin's alert when a Satoslim campaign costs far more than usual for each confirmed order, or Meta stops saying what an ad account spent" },
   { channel: "telegram", file: "src/lib/satoslim-orders/whatsapp/delivery.ts", label: "The Super Admin's alert when Meta refuses Satoslim order confirmations (no payment method, numbers off WhatsApp)" },
 ];
 
@@ -519,6 +523,7 @@ const NOTIFICATION_MODULE_LABELS: Readonly<Record<string, string>> = {
   attendance_digest: "Weekly attendance review",
   birthday: "Birthdays",
   business_card_requests: "Business cards",
+  clinical_trials: "Clinical trials",
   coaching: "Coaching",
   contract_renewal: "Contract renewals",
   deductions: "Deductions",

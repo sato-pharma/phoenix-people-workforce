@@ -15,6 +15,7 @@ import {
   isJobPostTemplateKey,
   type JobPostContent,
   type JobPostLine,
+  type JobPostPlaces,
 } from "@/lib/recruitment/job-posts/templates";
 
 export type JobPostTitle = {
@@ -158,7 +159,7 @@ export function coerceAreas(value: unknown): string[] {
 /** Everything wrong with a post about to be drawn — the title's rules plus the post's own. */
 export function postRequestViolations(input: { draft: JobPostTitleDraft; areas: string[]; line: string | null; template: unknown }): string[] {
   const out = titleDraftViolations(input.draft);
-  if (!isJobPostTemplateKey(input.template)) out.push("Choose one of the six templates.");
+  if (!isJobPostTemplateKey(input.template)) out.push("Choose one of the ten templates.");
   if (input.areas.length > JOB_POST_MAX_AREAS) out.push(`A post can list at most ${JOB_POST_MAX_AREAS} areas.`);
   if (input.areas.some((area) => area.length > AREA_MAX)) out.push(`An area name is longer than ${AREA_MAX} characters.`);
   if (input.line && input.line.length > FACT_MAX) out.push(`The line name is longer than ${FACT_MAX} characters.`);
@@ -191,7 +192,7 @@ export function coerceTextEdits(value: unknown): Record<string, string> {
 
 export function contentFromDraft(
   draft: JobPostTitleDraft,
-  post: { areas: string[]; line: string | null; areaNoun?: "area" | "region"; edits?: Record<string, string> },
+  post: { areas: string[]; line: string | null; areaNoun?: "area" | "region"; edits?: Record<string, string>; places?: JobPostPlaces },
   apply: { whatsapp: string; careers: string },
 ): JobPostContent {
   return {
@@ -210,5 +211,6 @@ export function contentFromDraft(
     whatsapp: apply.whatsapp,
     careers: apply.careers,
     ...(post.edits && Object.keys(post.edits).length ? { edits: post.edits } : {}),
+    ...(post.places ? { places: post.places } : {}),
   };
 }

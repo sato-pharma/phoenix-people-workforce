@@ -1729,6 +1729,20 @@ const HAND_MODULES = [
     keywords: ["marketing functions", "monthly marketing functions", "field visit feedback", "marketing feedback", "call remarks", "rep tracking"],
     tables: ["marketing_function_months", "marketing_function_items", "marketing_field_feedback"],
   },
+  {
+    id: "clinical-trials",
+    title: "Clinical Trials — competitor trials from ClinicalTrials.gov",
+    scope: "The weekly read of the public ClinicalTrials.gov registry for each product's active ingredient and diseases, the words list, and the Clinical Trials screen in both shells.",
+    globs: [
+      "src/lib/clinical-trials/**",
+      "src/components/clinical-trials/**",
+      "app/**/{clinical-trials,clinical-trials-refresh}/**",
+      "tests/clinical-trials*",
+      "supabase/migrations/*clinical_trials*",
+    ],
+    keywords: ["clinical trials", "clinicaltrials.gov", "competitor trials", "trial registry"],
+    tables: ["clinical_trial_watches", "clinical_trials", "clinical_trial_matches"],
+  },
   // 🔴 SPLIT 2026-10-16, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: `marketing` had 85 bytes
   // of pointer left under the 4,000-byte margin `tests/module-memory.test.ts` holds (3,915), and the
   // hourly fact rebuild's period-read rule took it to 4,085. The ROI half is the clean cut — the verdict

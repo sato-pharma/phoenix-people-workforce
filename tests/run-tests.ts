@@ -2936,6 +2936,7 @@ import { runTargetsUploadedNotificationTests } from "./targets-uploaded-notifica
 import { runSatoslimBotFollowupsTests } from "./satoslim-bot-followups.test.ts";
 import { runSatoslimCommentRepliesTests } from "./satoslim-comment-replies.test.ts";
 import { runSatoslimEasyOrdersWritesTests } from "./satoslim-easy-orders-writes.test.ts";
+import { runSatoslimAdSpendTests } from "./satoslim-ad-spend.test.ts";
 import { runSatoslimMetaHealthTests } from "./satoslim-meta-health.test.ts";
 import { runSatoslimOrdersTests } from "./satoslim-orders.test.ts";
 import { runSatoslimDailyEmailTests } from "./satoslim-daily-email.test.ts";
@@ -3560,6 +3561,16 @@ import { runTelegramMiniAppTests } from "./telegram-mini-app.test.ts";
 import { runRecruitmentIndexnowTests } from "./recruitment-indexnow.test.ts";
 import { runCvDoclingTests } from "./cv-docling.test.ts";
 import { runSearchConsoleIndexWatchTests } from "./search-console-index-watch.test.ts";
+import {
+  runClinicalTrialsBellTests,
+  runClinicalTrialsBoardTests,
+  runClinicalTrialsNewsTests,
+  runClinicalTrialsReaderTests,
+  runClinicalTrialsRefreshTests,
+  runClinicalTrialsSaveTests,
+  runClinicalTrialsSaveWordsTests,
+  runClinicalTrialsWiringTests,
+} from "./clinical-trials-watch.test.ts";
 import { runFiveFreeIntegrationsTests } from "./five-free-integrations.test.ts";
 import { runPhotonGeocoderTests } from "./photon-geocoder.test.ts";
 import { runMapArabicTextTests } from "./map-arabic-text.test.ts";
@@ -11616,6 +11627,11 @@ await runTest(
 );
 
 await runTest(
+  "What each Satoslim order costs in Meta ads files an ad account's hours under their Cairo day, refuses a reading that does not add up, saves nothing from a failed read, counts a cost per confirmed order only from the day buyers were asked, keeps orders with no campaign number on their own line inside Meta's total, and names a losing campaign at most once a week",
+  runSatoslimAdSpendTests,
+);
+
+await runTest(
   "one shared list decides who is left out of a sales announcement, read by both senders, matched case-insensitively",
   runSalesNotificationExclusionsTests,
 );
@@ -13996,6 +14012,14 @@ await runTest("Telegram Mini App (signed init data, freshness, linked approver, 
 await runTest("IndexNow ping after a careers card is published or closed (satopharma.com addresses only, after the website answered, never fails the press)", runRecruitmentIndexnowTests);
 await runTest("Docling CV reader (dormant until DOCLING_URL; https only off this machine; any failure falls back to the local reader)", runCvDoclingTests);
 await runTest("Search Console: every open careers page is checked on Google weekly, never by email", runSearchConsoleIndexWatchTests);
+await runTest("clinical trials: only trials of our own drugs and diseases are kept, and a broken answer is never no trials", runClinicalTrialsReaderTests);
+await runTest("clinical trials: every figure lists what it counts, and a Product Manager opens on their own products", runClinicalTrialsBoardTests);
+await runTest("clinical trials: a status change keeps the old status, and typed words are cleaned", runClinicalTrialsSaveTests);
+await runTest("clinical trials: a weekly read drops what no longer fits, keeps what ended, and names what it could not read", runClinicalTrialsRefreshTests);
+await runTest("clinical trials: new words replace the old trials only once the registry has answered, and leave a record", runClinicalTrialsSaveWordsTests);
+await runTest("clinical trials: the bell is for news of our own ingredient, to whoever answers for that product", runClinicalTrialsNewsTests);
+await runTest("clinical trials: the bell rings once each, in Phoenix only, for the three marketing roles", runClinicalTrialsBellTests);
+await runTest("clinical trials: the pages, the save and the weekly job are gated and declared", runClinicalTrialsWiringTests);
 await runTest("five free integrations (vCard, team-leave feed without the leave type, Maps Embed CSP, Cloudflare standby tick)", runFiveFreeIntegrationsTests);
 await runTest("Photon, the free OpenStreetMap geocoder (15 Dec 2026): the outstation destination map's last backup after Google and its only caller — only a place-level answer inside Egypt is taken, a shop, an answer abroad or outside Egypt's box is refused, the search is held to Egypt's box, an empty name asks nothing, and an error or a network failure is null, never a throw", runPhotonGeocoderTests);
 await runTest("Arabic on the maps reads the right way round (15 Dec 2026): the map engine loads the same-origin right-to-left shaper once and lazily, and every brick name inside an English sentence on Territory Management and in the residence reasons is isolated, so its brackets and kilometres stay put", runMapArabicTextTests);

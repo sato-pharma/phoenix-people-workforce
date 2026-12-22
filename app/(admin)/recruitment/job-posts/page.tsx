@@ -12,13 +12,14 @@ import { loadMarketAwarenessLines } from "@/lib/market-awareness/lines";
 import { canBuildJobPosts, canPublishJobPosts } from "@/lib/recruitment/access";
 import { listCandidateFolderAreaOptions } from "@/lib/recruitment/candidate-folder-options";
 import { candidateRegionCodes, candidateRegionLabels, type CandidateRegionCode } from "@/lib/recruitment/candidate-region";
+import { jobPostPlaces } from "@/lib/recruitment/job-posts/places";
 import { listJobPostTitles } from "@/lib/recruitment/job-posts/service";
 import { JOB_POST_CAREERS, JOB_POST_TEMPLATES } from "@/lib/recruitment/job-posts/templates";
 import { NEW_CHANNEL_APPLY_WHATSAPP_NUMBER } from "@/lib/recruitment/outreach/job-post-channels";
 
 export const dynamic = "force-dynamic";
 
-// Job Posts — pick or add a job title, write what the job is, choose one of the six post templates
+// Job Posts — pick or add a job title, write what the job is, choose one of the ten post templates
 // and download the picture (owner, 2026-10-15: "I choose the job title … I write the requirements
 // and the needs … I choose the template I want to use and then download").
 //
@@ -73,7 +74,7 @@ export default async function JobPostsPage() {
             <AdminInsightChip tone="slate">{JOB_POST_TEMPLATES.length} designs</AdminInsightChip>
           </>
         }
-        description="Choose a job title and its wording is ready — what you will do and what you need. Adjust it, pick one of six designs, and download the post. Changes you save stay with the title."
+        description="Choose a job title and its wording is ready — what you will do and what you need. Adjust it, pick one of ten designs, and download the post. Changes you save stay with the title."
         icon={<Megaphone aria-hidden="true" className="h-3.5 w-3.5" />}
         title="Job Posts"
       />
@@ -90,6 +91,10 @@ export default async function JobPostsPage() {
           canPublish={canPublish}
           initialTitles={titles}
           lines={lines.map((line) => line.name)}
+          places={{
+            area: jobPostPlaces(areaOptions.map((option) => option.name), "area"),
+            region: jobPostPlaces(areaGroups.map((group) => group.label), "region"),
+          }}
         />
       </div>
     </div>

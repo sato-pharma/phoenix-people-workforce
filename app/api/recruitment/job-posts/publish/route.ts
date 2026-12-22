@@ -11,13 +11,14 @@ import { assertExportRateLimit } from "@/lib/http/assert-export-rate-limit";
 import { ChromiumUnavailableError } from "@/lib/pdf/chromium";
 import { canPublishJobPosts } from "@/lib/recruitment/access";
 import { OwnPictureError, ownPictureFromDataUrl } from "@/lib/recruitment/job-posts/own-picture";
+import { jobPostPlaces } from "@/lib/recruitment/job-posts/places";
 import { JobPostTooLongError, renderJobPostPng } from "@/lib/recruitment/job-posts/render";
 import { getJobPostTitle, saveJobPostTitleArabic } from "@/lib/recruitment/job-posts/service";
 import { JOB_POST_CAREERS, jobPostFileStem, jobPostForArea } from "@/lib/recruitment/job-posts/templates";
 import { coerceAreaNoun, coerceAreas, coerceTextEdits, coerceTitleDraft, contentFromDraft, postRequestViolations } from "@/lib/recruitment/job-posts/titles";
 import { indexNowUrlsFor, pingIndexNow } from "@/lib/recruitment/job-posts/indexnow";
-import { careersApplyUrl, publishJobCardToWebsite, WebsiteCareersError } from "@/lib/recruitment/job-posts/website";
-import { cardTitle, publishCardViolations } from "@/lib/recruitment/job-posts/website-cards";
+import { careersApplyUrl, linkedInApplyUrl, publishJobCardToWebsite, WebsiteCareersError } from "@/lib/recruitment/job-posts/website";
+import { publishCard, publishCardViolations } from "@/lib/recruitment/job-posts/website-cards";
 import { NEW_CHANNEL_APPLY_WHATSAPP_NUMBER } from "@/lib/recruitment/outreach/job-post-channels";
 
 export const runtime = "nodejs";
@@ -36,8 +37,9 @@ function text(value: unknown): string {
  * unless the person chose their own picture in the dialog (`ownPicture`, a PNG or JPEG data URL, 4:5),
  * which then goes on the card instead (owner, 2026-11-24, the hand-made Delta 2 post).
  *
- * THE ARABIC IS SAVED FIRST, so a refusal from the website never costs the person their typing. It is
- * saved on the title, so a whole-row save from the editor can never wipe it. The press is safe to repeat:
+ * ENGLISH ALONE IS ENOUGH: an Arabic field left empty goes up in English (`publishCard`). Arabic that was
+ * typed IS SAVED FIRST, so a refusal from the website never costs the person their typing. It is saved on
+ * the title, so a whole-row save from the editor can never wipe it, and only as typed, never the English. The press is safe to repeat:
  * the website refuses a second open card with the same exact title.
  */
 export async function POST(request: Request) {
@@ -66,7 +68,7 @@ export async function POST(request: Request) {
 
     await assertExportRateLimit({ actor: access.loginId ?? access.hrId, request, scope: "export:job-post:publish" });
 
-    const content = contentFromDraft(draft, { areaNoun, areas, edits, line }, { careers: JOB_POST_CAREERS, whatsapp: NEW_CHANNEL_APPLY_WHATSAPP_NUMBER });
+    const content = contentFromDraft(draft, { areaNoun, areas, edits, line, places: jobPostPlaces(areas, areaNoun) }, { careers: JOB_POST_CAREERS, whatsapp: NEW_CHANNEL_APPLY_WHATSAPP_NUMBER });
     const one = area ? jobPostForArea(content, area) : content;
 
     if (body.mode === "preview") {
@@ -79,16 +81,16 @@ export async function POST(request: Request) {
     if (!saved || saved.title !== draft.title) return recruitmentProblem("Save the job title first, then publish it.", 409);
 
     const titleAr = text(body.titleAr);
-    const areaAr = text(body.areaAr);
-    if (area && !areaAr) return recruitmentProblem("Type the area in Arabic.", 400);
     const descAr = text(body.descAr);
-    const card = {
+    const card = publishCard({
+      area,
+      areaAr: text(body.areaAr),
       descAr,
       descEn: text(body.descEn),
       location: text(body.location),
-      titleAr: titleAr ? cardTitle(titleAr, area ? areaAr : null) : "",
-      titleEn: cardTitle(draft.title, area),
-    };
+      title: draft.title,
+      titleAr,
+    });
     const violations = publishCardViolations(card);
     if (violations.length) return recruitmentProblem(violations.join(" "), 400);
 
@@ -113,7 +115,7 @@ export async function POST(request: Request) {
     // The card is up: tell the search engines (IndexNow). Never throws, never fails the press.
     await pingIndexNow(indexNowUrlsFor(published.slug));
 
-    return Response.json({ applyUrl: careersApplyUrl(published.slug), id: published.id, slug: published.slug, success: true, title: card.titleEn });
+    return Response.json({ applyUrl: careersApplyUrl(published.slug), id: published.id, linkedInUrl: linkedInApplyUrl(published.slug), slug: published.slug, success: true, title: card.titleEn });
   } catch (error) {
     if (error instanceof WebsiteCareersError) return recruitmentProblem(error.message, error.status);
     if (error instanceof JobPostTooLongError) return recruitmentProblem(error.message, 422);
