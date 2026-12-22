@@ -5,7 +5,7 @@ import { PHARMACY_LINK_RADIUS_METERS, recommendPharmacies, type PharmacySighting
 import type { OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
 import type { PhoenixCrmViewer } from "../src/lib/phoenix-crm/server/access.ts";
 import { otherBookPairs } from "../src/lib/phoenix-crm/potential-sales-rules.ts";
-import { linkCustomerPharmacies, loadPharmacySightings, sheetShopSightings, sheetSourceText } from "../src/lib/phoenix-crm/server/customer-potential.ts";
+import { linkCustomerPharmacies, loadCustomerPotential, loadPharmacySightings, offersPharmaciesTo, REPS_OFFERED_NO_PHARMACIES, sheetShopSightings, sheetSourceText } from "../src/lib/phoenix-crm/server/customer-potential.ts";
 import { sheetRowCanBePinned, type SheetPharmacy } from "../src/lib/venues/distributor-address-pin.ts";
 import {
   ownerSaidOneShop,
@@ -591,6 +591,57 @@ async function theRepLinksAShopOfTheSheet() {
   });
 }
 
+/**
+ * 🔴 The system recommends no pharmacy to the reps the owner named, and to nobody else (owner, 22 Dec 2026, of Ghada
+ * Mohamed, Qena 2: "the system no recomend a single pharmacy for her", "I want you to hide them"). The real screen
+ * read and the real save, for her and for another rep on the very same seat, customer and shops.
+ */
+async function theSystemRecommendsNothingToTheRepsHeNamed() {
+  assert.deepEqual(REPS_OFFERED_NO_PHARMACIES, ["B-189"], "🔴 Ghada Mohamed alone: another name needs his word");
+  assert.deepEqual([offersPharmaciesTo("b-189"), offersPharmaciesTo("B-18"), offersPharmaciesTo("B-1890"), offersPharmaciesTo(null)], [false, true, true, true]);
+
+  const fresh = { located_at: new Date().toISOString() };
+  const held = { customer_id: CUSTOMER, direct_order: false, distance_meters: 300, id: "l1", is_test: false, lat: null, linked_at: "2026-12-22T15:00:00Z", lon: null, origin: "recommended", pharmacy_key: "manual:ibn_sina:555", pharmacy_name: "ص الامل", removed_at: null, seat_id: SEAT, source_kind: "distributor_address" };
+  const world = (): StandIn => ({
+    tables: {
+      [LINKS]: [{ ...held }],
+      [TABLE]: [located("12345", 400, { ...fresh, google_place_id: "g1" })],
+      phoenix_crm_customers: customers(),
+      phoenix_crm_places: clinics(),
+    },
+  });
+  const as = (hrId: string): PhoenixCrmViewer => {
+    const viewer = theRep();
+    const seat = { ...viewer.ownTerritories[0], lineCode: "anti_infective", lineName: null, occupantHrId: hrId } as OrgSeat;
+    return { ...viewer, hrId, org: { seats: new Map([[SEAT, seat]]) }, ownTerritories: [seat], scopeTerritories: [seat] } as unknown as PhoenixCrmViewer;
+  };
+  const at = { customerId: CUSTOMER, seatId: SEAT, test: "0" };
+
+  let key = "";
+  await withPostgrestStandIn(world(), async () => {
+    const other = await loadCustomerPotential(as("AI-1"), at);
+    assert.equal(other.offersPharmacies, true);
+    assert.deepEqual(other.recommended.map((shop) => shop.name), ["ص يوسف سمير"], "every other rep keeps the list");
+    key = other.recommended[0].key;
+  });
+  await withPostgrestStandIn(world(), async (seen) => {
+    const hers = await loadCustomerPotential(as("b-189"), at);
+    assert.deepEqual([hers.offersPharmacies, hers.recommended], [false, []], "🔴 not one pharmacy is recommended to her");
+    assert.deepEqual([hers.can.link, hers.slotsLeft, hers.pharmaciesNeeded], [true, 3, 1], "she still links pharmacies, by hand");
+    assert.deepEqual(hers.pharmacies.map((shop) => shop.name), ["ص الامل"], "🔴 what she linked before stays linked");
+
+    await assert.rejects(linkCustomerPharmacies(as("b-189"), { ...at, picks: [key] }), /no longer offered/, "🔴 a screen opened before cannot link one from the list");
+    assert.equal(writesTo(seen, LINKS).length, 0);
+    const manual = { codes: { ibnSina: "777" }, name: "صيدلية النور", pin: { accuracyMeters: 10, lat: north(500), lon: BRICK.longitude } };
+    assert.deepEqual(await linkCustomerPharmacies(as("b-189"), { ...at, manual }), { linked: 1, waitingForSatoCode: 0 }, "adding one by hand is unchanged");
+    assert.equal(writtenRow(writesTo(seen, LINKS)[0]).origin, "manual");
+  });
+
+  // The screen: with no list it says nothing about one, never "No validated pharmacy is within 1,500 m".
+  const section = readFileSync(new URL("../src/components/phoenix-crm/customer-potential.tsx", import.meta.url), "utf8");
+  assert.match(section, /\) : view\.offersPharmacies \? \(\s*<p [^>]*>\{"No validated pharmacy is within 1,500 m/, "🔴 the sentence is only for a rep the list is offered to");
+}
+
 /** Owner, 18 Dec 2026: "in CNS line only line CNS, any distributor pharmacy can be linked … CNS only", then "no el qema no". */
 async function theCnsLineIsOfferedEveryDistributor() {
   const migration = readFileSync(new URL("../supabase/migrations/20261218152443_distributor_shop_books_for_cns.sql", import.meta.url), "utf8");
@@ -738,6 +789,7 @@ export async function runDistributorShopLocationTests(): Promise<void> {
   oneShopIsOneName();
   await aPlaceAPersonRecordedWins();
   await theRepLinksAShopOfTheSheet();
+  await theSystemRecommendsNothingToTheRepsHeNamed();
   await theCnsLineIsOfferedEveryDistributor();
   await theOwnersNamedShopsAreOfferedToEveryLine();
   console.log("distributor-shop-location: PASS");
