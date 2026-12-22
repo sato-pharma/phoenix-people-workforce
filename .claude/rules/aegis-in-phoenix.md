@@ -1,0 +1,29 @@
+---
+paths:
+  - "src/lib/aegis/**"
+  - "app/aegis/**"
+  - "app/api/aegis/**"
+  - "app/api/integrations/aegis/**"
+  - "src/lib/employees/aegis-staff-feed.ts"
+  - "tests/aegis-*"
+  - "docs/aegis-*"
+  - "supabase/migrations/*aegis*"
+---
+
+# Module memory — AEGIS inside Phoenix — the quality system's messages and the way to an AEGIS password
+
+**Scope:** What Phoenix does for AEGIS, the separate quality system: its messages in the bell and on the phone, telling its administrators when it is down, the page /aegis, the signed ticket a person chooses an AEGIS password with, and the nightly staff list AEGIS reads.
+
+Loaded because this session opened a file of this module (or the module-memory hook matched the work). **It binds exactly like AGENTS.md.** A rule or fact learned here goes into **Rules** below, in the same PR as the work; if a rule changed, EDIT its line — never add a second one that contradicts it. How it all works — the 1,200-byte bullet limit, the first-bold-span rule, the notes and the fold: `docs/module-memory.md`.
+
+<!-- module-memory:rules:begin — hand-written; add this module's rules here -->
+## Rules
+
+- 🔴 **AEGIS'S ANSWER IS SOMEBODY ELSE'S WORDS, AND THE SHAPE IS A CONTRACT** (owner, 22 Dec 2026, "من جوه Phoenix"). `src/lib/aegis/feed.ts` asks once every five minutes with its own token, follows no redirect, and keeps a line only in the exact shape agreed; a text with a link, an e-mail address or markup is refused, because it reaches phones under Phoenix's name. The shape of the answer and of the ticket is matched in AEGIS (`src/lib/messages.ts`, `src/lib/phoenix-entry.ts` there): change both sides or neither. Account: `docs/aegis-in-phoenix.md`.
+- 🔴 **THE MESSAGES GO BY THE BELL AND PUSH ONLY, ONCE EACH** — never e-mail, never Telegram. The key is `aegis:message:<number>:<its moment in AEGIS>`; the step runs last among the drain's sends, so an AEGIS that is down holds nobody else's notice. After 15 minutes of silence its first administrator is told, an hour later the others, and all of them when it is back (`aegis_link`).
+- 🔒 **CHOOSING AN AEGIS PASSWORD ASKS THE PHOENIX PASSWORD, NEVER A PASSKEY** — whoever holds an open session can add a passkey of their own to most accounts, so it proves nothing. `src/lib/aegis/entry.ts`: the person's own session only (no View as Seat, test account or preview), five tries in 15 minutes, a required audit row BEFORE the ticket is signed, and only for whom AEGIS last said it is open. The ticket signs nobody in; Phoenix keeps the private key and AEGIS the public half only.
+- **Unset is off** — `AEGIS_URL`, `AEGIS_MESSAGES_TOKEN`, `AEGIS_ENTRY_PRIVATE_KEY`: without one, that part answers nothing, and a missing `aegis_link` means the code does less, never more.
+- Pinned by `tests/aegis-in-phoenix.test.ts`; the nightly staff list by `tests/aegis-staff-feed.test.ts`.
+<!-- module-memory:rules:end -->
+
+**Memory notes (0):** none filed under this module yet.

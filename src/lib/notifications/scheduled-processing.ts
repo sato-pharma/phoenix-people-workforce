@@ -1,4 +1,5 @@
 
+import { runAegisMessages, type AegisMessagesResult } from "@/lib/aegis/messages";
 import { runAttendanceIngestionAlert } from "@/lib/attendance/ingestion-health";
 import {
   processNotificationOutbox,
@@ -160,6 +161,21 @@ async function runNotificationProcessingSteps(limit: number) {
       budget,
       { fallback: { attempted: 0, failed: 0, sent: 0, error: "step timed out" } },
     );
+    // AEGIS's messages (src/lib/aegis/messages.ts). After every send that was already due, and before the
+    // health check: another system's trouble costs nobody's waiting notice anything.
+    const aegis = await runStep<AegisMessagesResult | null>(
+      "aegis-messages",
+      () =>
+        runAegisMessages().catch((e: unknown) => {
+          logError("AEGIS messages step failed", {
+            labels: { event: "cron_step_failed", cron: "notification-process-aegis" },
+            error: e,
+          });
+          return null;
+        }),
+      budget,
+      { fallback: null },
+    );
     // Compute users inactive for 7+ days — logged for now; full alert notifications are a follow-up.
     // Every drain has now run. A drain that does nothing and a drain with nothing to do report
     // the identical `attempted: 0`, which is why the 2026-08-14 freeze stayed invisible for 13
@@ -202,6 +218,7 @@ async function runNotificationProcessingSteps(limit: number) {
 
     return {
       skipped: false as const,
+      aegis,
       attendanceAgent,
       deferred,
       drainHealth,

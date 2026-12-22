@@ -103,6 +103,11 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   // step so a future caller relying on policy resolution cannot reintroduce the email.
   "attendance.attendance_agent_ingestion_stalled": { channels: ["in_app", "push"], permissionResource: "admin", priority: "high", recipientStrategy: ["permission_based"] },
   "attendance.*": { channels: ["in_app", "email", "push"], recipientStrategy: ["employee"] },
+  // AEGIS, the separate quality system (owner, 22 Dec 2026: its messages are read inside Phoenix). The bell and
+  // the phone, never email or Telegram: src/lib/aegis/messages.ts names the person and passes the two channels
+  // itself. Harm to a patient, a recall and the last day of a report to the Authority do not wait for the morning.
+  "aegis.message_urgent": { actionUrlRequired: true, bypassQuietHours: true, channels: ["in_app", "push"], priority: "high", recipientStrategy: ["cc"] },
+  "aegis.*": { actionUrlRequired: true, channels: ["in_app", "push"], recipientStrategy: ["cc"] },
   // Weekly attendance review (owner rule 2026-09-17, replacing 2026-09-15's "never email"): once the
   // Super Admin releases a week, and when a disputed day is decided, the employee is told by email to
   // their own work address, by Telegram and in-app. Recipients are passed explicitly (the employee
