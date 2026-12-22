@@ -21,7 +21,8 @@ Written 8 Dec 2026 for the Satoslim "Meta account health" section (PR 992).
 param(
   [switch]$SelfTest,
   # META_COMMENTS_ACCESS_TOKEN (22 Dec 2026) is the token of the private replies to comments.
-  [ValidateSet('META_MARKETING_ACCESS_TOKEN', 'META_COMMENTS_ACCESS_TOKEN')]
+  # FACEBOOK_LEADS_* (22 Dec 2026) are the hiring forms' token and their Meta app's secret.
+  [ValidateSet('META_MARKETING_ACCESS_TOKEN', 'META_COMMENTS_ACCESS_TOKEN', 'FACEBOOK_LEADS_ACCESS_TOKEN', 'FACEBOOK_LEADS_APP_SECRET')]
   [string]$Name = 'META_MARKETING_ACCESS_TOKEN'
 )
 
@@ -55,6 +56,8 @@ function Find-Railway {
 $Railway = Find-Railway
 
 function Test-MetaToken([string]$Value) {
+  # An app secret is 32 hexadecimal characters.
+  if ($Name -like '*_APP_SECRET') { return ($Value -cmatch '^[0-9a-f]{32}$') }
   # Every Meta access token starts with EAA and is letters and digits only.
   return ($Value -cmatch '^EAA[A-Za-z0-9_\-]{60,1000}$')
 }

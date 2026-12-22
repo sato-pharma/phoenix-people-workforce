@@ -133,7 +133,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/rotate-openai-key.ps1` | 4222 | `9126a3202ed90ad8` |
 | `scripts/rotate-phoenix-db-password.mjs` | 8892 | `71f3392166c6c37f` |
 | `scripts/satoslim-easyorders-key-to-railway.ps1` | 10006 | `84692b153675a956` |
-| `scripts/satoslim-meta-token-to-railway.ps1` | 10209 | `1a1b83c0aa2ba98c` |
+| `scripts/satoslim-meta-token-to-railway.ps1` | 10488 | `34e266a53fcaf64c` |
 | `scripts/scratchpad-archive.mjs` | 13149 | `8fc3e42440f69ba0` |
 | `scripts/scratchpad-find-elsewhere.mjs` | 3746 | `45405003f8407295` |
 | `scripts/scratchpad-recover.mjs` | 10255 | `e32cd288556c8af2` |
