@@ -305,10 +305,10 @@ async function whatTheFormSays(): Promise<void> {
   });
 
   const invite = SCREENING_FORM_WORDS.find((word) => word.key === "invite")!;
-  assert.match(invite.fallback, /does not open.*write to me here/s, "somebody whose phone cannot open it is told what to do");
+  assert.match(invite.fallback, /does not open[^]*write to me here/, "somebody whose phone cannot open it is told what to do");
 
-  const saved = withStableOptionValues([{ description: "", title: "نعم" }, { description: "", title: "لا" }]);
-  const replaced = withStableOptionValues([{ ...saved[0], description: "" }, { description: "", title: "ربما" }]);
+  const saved = withStableOptionValues([{ description: "", title: "نعم", value: null }, { description: "", title: "لا", value: null }]);
+  const replaced = withStableOptionValues([{ ...saved[0], description: "" }, { description: "", title: "ربما", value: null }]);
   assert.equal(replaced[0].value, saved[0].value);
   assert.notEqual(replaced[1].value, saved[1].value, "an answer added where another was removed never takes its code");
 }
