@@ -161,6 +161,13 @@ const JOBS = {
     schedule: { hours: [8], minutes: [30], mdays: [-1], months: [-1], wdays: [-1] },
     requestTimeout: 300,
   },
+  "satoslim-returns-reminder": {
+    title: "Phoenix — Satoslim returns reminder",
+    path: "/api/cron/satoslim-returns-reminder",
+    // 11:00 Cairo every day, Fridays included (owner, 22 Dec 2026), matching JOB_SCHEDULES. One short email.
+    schedule: { hours: [11], minutes: [0], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 300,
+  },
   "satoslim-meta-health": {
     title: "Phoenix — Satoslim Meta account health",
     path: "/api/cron/satoslim-meta-health",
