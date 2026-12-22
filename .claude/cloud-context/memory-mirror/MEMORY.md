@@ -33,6 +33,7 @@
 
 ## Inbox — new notes land here
 
+- [Satoslim ad advice: judge on lifetime, read the ad text first](satoslim-ad-advice-judged-on-lifetime.md) - 23 Dec; three pieces of advice taken back (Flex, Menna- Broad budget, men 35 to 54); Audience Network held.
 - [Google Analytics counts the Satoslim shop's visitors since 23 Dec](satoslim-shop-visitors-google-analytics.md) - 23 Dec, his picks; 🔴 Google's "user-provided data" on the shop's tag stays OFF; the order step is not yet proven by a real order.
 - [Customer phones: 1,175 filled from clear clinic boards; the old list is refused](customer-phones-from-clinic-boards-2026-12-23.md) - 23 Dec, his choice; a one-time fill, a phone the rep types always wins; 🔴 never offer the old iReports360 phones again (one number sits on 262 doctors).
 - [Facebook hiring forms use the Sato Pharma Page](facebook-hiring-forms-use-the-sato-pharma-page.md) - 23 Dec, his choice; off until he stores the Meta token and app secret; the Page number is read then, never asked of him.
