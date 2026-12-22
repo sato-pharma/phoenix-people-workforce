@@ -506,7 +506,7 @@ export type AppliedForCandidateRow = {
   appliedFor?: CandidateAppliedFor | null;
   appliedForJobTitle?: string | null;
   fullName?: string | null;
-  sourceContext?: { channel: "email" | "whatsapp" | null; shortLabel: string | null; detailLines: string[] } | null;
+  sourceContext?: { channel: "email" | "whatsapp" | "facebook" | null; shortLabel: string | null; detailLines: string[] } | null;
 };
 
 /**

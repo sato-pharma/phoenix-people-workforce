@@ -1874,11 +1874,12 @@ const HAND_MODULES = [
     globs: [
       "src/lib/recruitment/inbound/**",
       "app/api/public/apply/**",
+      "app/api/webhooks/facebook/**",
       "app/**/screening-questions/**",
-      "tests/*{whatsapp,screening,website-apply}*",
-      "supabase/migrations/*{whatsapp,screening}*",
+      "tests/*{whatsapp,screening,website-apply,facebook-lead}*",
+      "supabase/migrations/*{whatsapp,screening,facebook_lead}*",
     ],
-    keywords: ["whatsapp bot", "screening question", "screening questions", "auto reply", "auto-replies", "careers form", "careers page", "apply form", "role menu", "show_if", "end_on"],
+    keywords: ["whatsapp bot", "screening question", "screening questions", "auto reply", "auto-replies", "careers form", "careers page", "apply form", "role menu", "show_if", "end_on", "facebook lead", "facebook form", "lead form"],
     tables: ["ats_whatsapp_"],
   },
   // 🔴 SPLIT AGAIN 2026-10-18, for the same reason: the WhatsApp CV Archive rule took `recruitment`'s

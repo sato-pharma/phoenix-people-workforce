@@ -8,6 +8,7 @@ import { IntakeHealthView } from "@/components/recruitment/intake-health-view";
 import { resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { canViewInboundIntakeHealth } from "@/lib/recruitment/access";
+import { loadFacebookLeadsView } from "@/lib/recruitment/inbound/facebook-lead-catch-up";
 import {
   getInboundIntakeAnalytics,
   listHeldBackIntakeAttachments,
@@ -44,11 +45,13 @@ export default async function EmployeePortalIntakeHealthPage() {
   let analytics;
   let deadLetters;
   let heldBack;
+  let facebookLeads;
   try {
-    [analytics, deadLetters, heldBack] = await Promise.all([
+    [analytics, deadLetters, heldBack, facebookLeads] = await Promise.all([
       getInboundIntakeAnalytics(30),
       listDeadLetteredInbound(50),
       listHeldBackIntakeAttachments(30),
+      loadFacebookLeadsView().catch(() => null),
     ]);
   } catch (error) {
     const message = String((error as { message?: unknown })?.message ?? error);
@@ -58,11 +61,11 @@ export default async function EmployeePortalIntakeHealthPage() {
   return (
     <EmployeePortalPageShell
       badge="CV Pipeline"
-      description="How WhatsApp and email CVs are flowing into the pipeline over the last 30 days, and any that could not be processed automatically — retry re-queues them for the worker."
+      description="How WhatsApp and email CVs and Facebook applicants are flowing into the pipeline over the last 30 days, and any that could not be processed automatically — retry re-queues them for the worker."
       errorBoundaryTitle="Intake health unavailable"
       title="Inbound CV Intake Health"
     >
-      <IntakeHealthView analytics={analytics} deadLetters={deadLetters} heldBack={heldBack} />
+      <IntakeHealthView analytics={analytics} deadLetters={deadLetters} facebookLeads={facebookLeads} heldBack={heldBack} />
     </EmployeePortalPageShell>
   );
 }

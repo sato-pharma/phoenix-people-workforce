@@ -376,6 +376,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "recruitment", eventType: "recruitment_cv_intake_digest_6h", label: "The CVs received in the last six hours", sentFrom: ["src/lib/recruitment/inbound/cv-intake-digest-6h.ts"], delivery: "direct_email" },
   { module: "recruitment", eventType: "recruitment_inbound_intake_dead_letter", label: "An incoming CV needs manual review", sentFrom: [RECRUITMENT_INBOUND] },
   { module: "recruitment", eventType: "recruitment_inbound_intake_spike", label: "Incoming CVs are failing more than usual", sentFrom: [RECRUITMENT_INBOUND] },
+  { module: "recruitment", eventType: "recruitment_facebook_leads_unhealthy", label: "The Facebook hiring forms cannot be read", sentFrom: [RECRUITMENT_INBOUND] },
   { module: "recruitment", eventType: "recruitment_whatsapp_intake_unhealthy", label: "The WhatsApp CV line is not receiving", sentFrom: [RECRUITMENT_INBOUND] },
   { module: "recruitment", eventType: "recruitment_whatsapp_text_only", label: "A WhatsApp applicant sent text but no CV", sentFrom: [RECRUITMENT_INBOUND] },
   { module: "recruitment", eventType: "recruitment_whatsapp_unreadable_cv", label: "A WhatsApp CV could not be read", sentFrom: [RECRUITMENT_INBOUND] },

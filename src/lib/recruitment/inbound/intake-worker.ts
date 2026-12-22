@@ -25,6 +25,7 @@ import { isWhatsAppAutoReplyEnabled, sendWhatsAppCvAcknowledgement } from "@/lib
 import { handleUnreadableWhatsAppCv } from "@/lib/recruitment/inbound/whatsapp-unreadable-cv";
 import { fetchAndParseEmailMessagesByUid } from "@/lib/recruitment/inbound/email-poller";
 import { fetchCvFromUrl } from "@/lib/recruitment/inbound/cv-link";
+import { ingestFacebookLead } from "@/lib/recruitment/inbound/facebook-lead-intake";
 import { mirrorCandidateCvsToDrive } from "@/lib/recruitment/drive-cv-mirror";
 import { ingestInboundCv, maxInboundCvBytes, type InboundCvIntakeResult } from "@/lib/recruitment/inbound/cv-intake-service";
 import { notifyInboundIntakeDeadLetter } from "@/lib/recruitment/inbound/recruitment-notify";
@@ -337,5 +338,12 @@ export async function drainInboundIntake(maxItems: number = maxItemsPerRun()): P
 }
 
 function processRow(row: InboundQueueRow): Promise<InboundCvIntakeResult> {
-  return row.payload.kind === "whatsapp" ? processWhatsAppRow(row.payload) : processEmailRow(row.payload);
+  switch (row.payload.kind) {
+    case "whatsapp":
+      return processWhatsAppRow(row.payload);
+    case "facebook":
+      return ingestFacebookLead(row.payload);
+    default:
+      return processEmailRow(row.payload);
+  }
 }

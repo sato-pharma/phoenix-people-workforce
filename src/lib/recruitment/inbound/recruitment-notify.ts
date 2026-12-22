@@ -145,6 +145,79 @@ export async function notifyTalentAcquisitionOfInboundCv(input: {
 }
 
 /**
+ * Somebody filled in the form on a Facebook or Instagram hiring advert. The same event as a new CV, so it
+ * reaches the same people and wears the same switch, in words that say there is no CV yet.
+ *
+ * Sent AFTER their answers were filed, so the fence can already answer. A form that named no role leaves
+ * nobody able to say whether this person is behind the Talent Acquisition fence: the desk is told, she is
+ * not, and they wait in Needs placing.
+ */
+export async function notifyFacebookApplicant(input: {
+  candidateId: string;
+  created: boolean;
+  formName: string;
+  fullName: string;
+  jobTitle: string | null;
+  matchReason?: CandidateMatchReason;
+}): Promise<void> {
+  const hiddenFromTalentAcquisition =
+    (await candidateHiddenFrom({ role: "HR Resourcing", scope: "company" }, input.candidateId).catch(() => true)) ||
+    (await readCandidateFiling(input.candidateId).then(roleNotYetAnswered).catch(() => true));
+  const recipientHrIds = await hrIdsForRoles(
+    hiddenFromTalentAcquisition ? recruitmentDeskAlertRoles : recruitmentAlertRoles,
+  );
+  if (recipientHrIds.length === 0) return;
+
+  const role = input.jobTitle ? ` for ${input.jobTitle}` : "";
+  const known = input.matchReason ? ` They were already on file (matched by ${MATCH_REASON_LABEL[input.matchReason]}).` : "";
+  await createSystemNotificationForRecipients(
+    {
+      actionUrl: workspaceCandidateHref(input.candidateId),
+      eventType: "recruitment_inbound_cv",
+      message: `${input.fullName} applied${role} on the Facebook form "${input.formName}". Their answers are on their candidate record; no CV came with the form.${known}`,
+      metadata: {
+        alertReason: "applicant",
+        candidateId: input.candidateId,
+        channel: "facebook",
+        created: input.created,
+        fileAttached: false,
+        matchReason: input.matchReason ?? null,
+      },
+      module: "recruitment",
+      priority: "normal",
+      title: "New applicant from Facebook",
+    },
+    recipientHrIds,
+  );
+}
+
+/** The Facebook forms could not be read several times running. Once a Cairo day, never by email. */
+export async function notifyFacebookLeadsUnhealthy(
+  status: { coveredUntil: string; error: string | null },
+  now: Date = new Date(),
+): Promise<void> {
+  const recipientHrIds = await hrIdsForRoles(recruitmentDeskAlertRoles);
+  if (recipientHrIds.length === 0) return;
+  await createSystemNotificationForRecipients(
+    {
+      actionUrl: "/recruitment/intake-health",
+      channels: ["in_app", "telegram", "push"],
+      eventType: "recruitment_facebook_leads_unhealthy",
+      message: `Phoenix cannot read the Facebook hiring forms. Meta said: ${status.error ?? "no reason given"} Applicants are kept by Meta for 90 days and will come in once it is fixed.`,
+      metadata: {
+        coveredUntil: status.coveredUntil,
+        error: status.error,
+        idempotencyKey: `facebook-leads-health:${cairoDateKey(now)}`,
+      },
+      module: "recruitment",
+      priority: "high",
+      title: "Facebook hiring forms cannot be read",
+    },
+    recipientHrIds,
+  );
+}
+
+/**
  * True when her copy of a WhatsApp CV's alert must wait: the CV arrives BEFORE the bot asks the role,
  * so nobody can yet say whether this person is behind her fence (15 Nov 2026: 14 WhatsApp HR applicants
  * were named to her this way). The desk is told now; releaseHeldWhatsAppCvAlert tells her once the bot

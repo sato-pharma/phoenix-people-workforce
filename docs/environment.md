@@ -154,6 +154,21 @@ Set it in Railway only — never in a committed file. How to make the token: `do
 |---|---|
 | META_MARKETING_ACCESS_TOKEN | The token of the read-only system user "Phoenix Marketing" in Meta Business settings, with `ads_read`, `pages_read_engagement`, `pages_show_list`, `instagram_basic` and `business_management`, and the three Satoslim ad accounts, the page and the Instagram account assigned to it. It is sent in the `Authorization` header only, never in an address, and is never logged |
 
+## Facebook hiring forms (Optional)
+
+Read by `facebookLeadsConfig` in `src/lib/recruitment/inbound/facebook-lead-parse.ts` (owner, 22 Dec 2026). Somebody
+who fills in the form on a Facebook or Instagram hiring advert becomes a candidate. Production only for the regular
+check. Set all four on the app AND the worker (`phoenix-workforce-worker`, as references), in Railway only. The last
+two may be absent: applicants then arrive up to ten minutes later. How to connect the Page:
+`docs/owner-operations-recipes.md`, "Facebook hiring forms".
+
+| Variable | Description |
+|---|---|
+| FACEBOOK_LEADS_ACCESS_TOKEN | A Meta system user's token that may read the Page's leads: `leads_retrieval`, `pages_manage_metadata`, `pages_show_list`, `pages_read_engagement`, `ads_management`. Sent in the `Authorization` header only and scrubbed from every message Meta sends back. Never the Satoslim token, which stays read-only |
+| FACEBOOK_LEADS_PAGE_ID | The number of the one Facebook Page that runs the hiring adverts. A lead from any other Page is ignored |
+| FACEBOOK_LEADS_APP_SECRET | The Meta app's secret. It proves a webhook call came from Meta; without it the webhook answers 503 |
+| FACEBOOK_LEADS_VERIFY_TOKEN | Any long random word. Meta repeats it back once, when the webhook address is set |
+
 ## Attendance Agent (Optional)
 
 | Variable | Description | Default |

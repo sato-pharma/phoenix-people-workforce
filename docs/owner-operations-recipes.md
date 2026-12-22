@@ -379,6 +379,32 @@ both CVs. Find them in Needs placing by a `phone_norm` that another live record 
   `ats_workspace_counts(...)` → `by_tab.needs_placing`.
 - **First run:** 19 Dec 2026, Omar Fathy Ali, then six more pairs. Needs placing went from 64 to 54.
 
+### Facebook hiring forms — connect the Page ("connect the Facebook forms", "the Facebook token is in Railway")
+
+- **What it is (22 Dec 2026):** somebody who fills in the form on a Facebook or Instagram hiring advert becomes a
+  candidate, with their answers, and Talent Acquisition gets the usual new-applicant notice. Meta calls
+  `/api/webhooks/facebook` at once; every ten minutes `runFacebookLeadCheck`
+  (`src/lib/recruitment/inbound/facebook-lead-catch-up.ts`) asks Meta for anything missed. The state is the "Facebook
+  hiring forms" panel on Inbound CV Intake Health. Phoenix sends nothing to the applicant and changes no advert.
+- **His hand, and only his:** a Meta app and a system user in the business that OWNS the hiring Page (a system user
+  can use only an app of its own business), with the Page assigned to the system user including its adverts and leads,
+  and the token generated with `leads_retrieval`, `pages_manage_metadata`, `pages_show_list`, `pages_read_engagement`
+  and `ads_management`. If the business limits who may read leads (Business settings → Integrations → Leads access),
+  the system user and the app are added there. A session never generates, reads or pastes the token or the app secret.
+- **Storing them:** he presses Copy in Meta, then runs one line for each:
+  `& ~/.claude/scripts/satoslim-meta-token-to-railway.ps1 -Name FACEBOOK_LEADS_ACCESS_TOKEN`, and the same with
+  `-Name FACEBOOK_LEADS_APP_SECRET`. The session sets `FACEBOOK_LEADS_PAGE_ID` and a random
+  `FACEBOOK_LEADS_VERIFY_TOKEN` on the app, and all four on the worker as references to the app's.
+- **Nothing is clicked for the webhook:** once the four keys are live the next check sets the address and switches on
+  the Page's `leadgen` notice itself. If the Meta app already sends its Page events elsewhere it changes nothing,
+  and the panel says so; applicants still arrive, up to ten minutes later.
+- **Proof:** the token is in use only once `/api/healthz` `startedAt` is later than the save. Then
+  `select value from ats_recruitment_settings where key = 'facebook_leads_status'`: `error` null, `instant` true, and
+  the hiring forms listed by name. A form listed under `otherForms` is not read: its name or a question must mention
+  the job. Meta's own test lead (Lead Ads Testing Tool) proves the road and is never made a candidate.
+- **A Medical Rep** from Facebook waits as held in Medical Rep Hiring until their CV reaches a company WhatsApp line
+  (his rule of 7 Nov 2026); every other role is ready at once.
+
 ## Medical insurance
 
 ### Fill the Employee Master from the medical insurance register ("sync insurance to the master")

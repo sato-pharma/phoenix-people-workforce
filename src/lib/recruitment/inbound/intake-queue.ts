@@ -11,7 +11,7 @@
 import { recruitmentDb } from "@/lib/recruitment/db";
 import type { WhatsAppSourceContext } from "@/lib/recruitment/candidate-source-context";
 
-export type InboundQueueChannel = "whatsapp" | "email";
+export type InboundQueueChannel = "whatsapp" | "email" | "facebook";
 type InboundQueueStatus = "queued" | "processing" | "done" | "dead";
 
 // Payloads carry REFERENCES only — the worker downloads WhatsApp media by id and re-fetches the
@@ -55,7 +55,16 @@ export type EmailQueuePayload = {
   attachmentIndex?: number | null;
 };
 
-export type InboundQueuePayload = WhatsAppQueuePayload | EmailQueuePayload;
+// One Facebook lead, by its ids: the worker reads the answers from Meta, so no applicant's details sit here.
+export type FacebookQueuePayload = {
+  kind: "facebook";
+  leadId: string;
+  formId: string | null;
+  pageId: string;
+  createdAt: string | null;
+};
+
+export type InboundQueuePayload = WhatsAppQueuePayload | EmailQueuePayload | FacebookQueuePayload;
 
 export type InboundQueueRow = {
   id: string;

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { logError, logInfo } from "@/lib/observability/log";
 import { withDeadMansSwitch } from "@/lib/observability/dead-mans-switch";
+import { runFacebookLeadCheck } from "@/lib/recruitment/inbound/facebook-lead-catch-up";
 import { drainInboundIntake } from "@/lib/recruitment/inbound/intake-worker";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { assertCronAuthorized } from "@/lib/security/cron-auth";
@@ -84,7 +85,17 @@ export async function GET(request: Request) {
       return null;
     });
 
-    return NextResponse.json({ success: true, ...result, inboxLinks, inboxMedia, thanks, videos });
+    // The Facebook lead forms: Meta names each lead at once, and this picks up any it did not (about every
+    // ten minutes, production only). Same terms: outside the switch, never fatal.
+    const facebookLeads = await runFacebookLeadCheck().catch((facebookError) => {
+      logError("Facebook lead check failed", {
+        error: facebookError,
+        labels: { event: "facebook_leads_check_threw", job: "inbound-intake" },
+      });
+      return null;
+    });
+
+    return NextResponse.json({ success: true, ...result, facebookLeads, inboxLinks, inboxMedia, thanks, videos });
   } catch (error) {
     logError("Inbound intake worker failed", {
       error,

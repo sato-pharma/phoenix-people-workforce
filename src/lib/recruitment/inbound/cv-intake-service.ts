@@ -54,7 +54,7 @@ import { extractChannelCode } from "@/lib/recruitment/outreach/channel-code";
 import { resolveForwarderChannelCode } from "@/lib/recruitment/outreach/job-post-channels";
 import type { Candidate } from "@/lib/recruitment/types";
 
-export type InboundCvChannel = "email" | "whatsapp" | "website";
+export type InboundCvChannel = "email" | "whatsapp" | "website" | "facebook";
 
 export type InboundCvAttachment = {
   fileName: string;
@@ -186,7 +186,8 @@ function asMatchReason(value: unknown): CandidateUpsertResult["matchReason"] {
 // treat a crashed or timed-out attempt as "already handled" forever, so Meta's redelivery would
 // return ignored_duplicate and the CV would vanish without ever becoming a candidate. That is a
 // real risk during a bulk import, where a burst of AI extractions can outrun the request budget.
-async function claimIntakeEvent(input: InboundCvIntakeInput): Promise<IntakeEventClaim | null> {
+// Exported for facebook-lead-intake.ts, whose applicants arrive with answers and no CV.
+export async function claimIntakeEvent(input: InboundCvIntakeInput): Promise<IntakeEventClaim | null> {
   const supabase = recruitmentDb();
 
   // Which advert brought this person in.
@@ -306,7 +307,7 @@ export function intakeEventUpdateColumns(patch: IntakeEventPatch): {
   };
 }
 
-async function finalizeIntakeEvent(eventId: string, patch: IntakeEventPatch): Promise<void> {
+export async function finalizeIntakeEvent(eventId: string, patch: IntakeEventPatch): Promise<void> {
   const supabase = recruitmentDb();
   const { error } = await supabase
     .from("ats_cv_intake_events")
