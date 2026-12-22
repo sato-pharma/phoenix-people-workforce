@@ -161,7 +161,7 @@ async function sendQuestion(
   const supabase = recruitmentDb();
   await supabase
     .from(SESSIONS_TABLE)
-    .update({ last_prompt_wamid: result.wamid, updated_at: new Date().toISOString() })
+    .update({ form_waiting: false, last_prompt_wamid: result.wamid, updated_at: new Date().toISOString() })
     .eq("id", session.id);
   return true;
 }
@@ -195,13 +195,13 @@ async function loadOpenExtraSession(waId: string): Promise<ExtraSessionRow | nul
 /**
  * Called from whatsapp-classify-session.ts's salary branch instead of finishSession, exactly when
  * at least one active question exists at that moment. Parks the session on `extra` and asks the
- * first one.
+ * first one. True when the question reached them, or there was none and they were thanked.
  */
 export async function startExtraQuestionLoop(
   session: SessionRow,
   fallbackPhoneNumberId: string | null,
   activeQuestions: readonly ScreeningQuestion[],
-): Promise<void> {
+): Promise<boolean> {
   // The first question this applicant is actually asked: a conditional one cannot be first, since it
   // depends on an answer nobody has given yet. A conversation RESUMED after "Ask again" starts with
   // the answers already on the candidate (whatsapp-classify-resume-plan.ts), so those are stepped
@@ -216,13 +216,18 @@ export async function startExtraQuestionLoop(
   const withPhone = { ...session, phone_number_id: session.phone_number_id ?? fallbackPhoneNumberId };
   if (!first) {
     await finishSession(withPhone, fallbackPhoneNumberId);
-    return;
+    return true;
   }
   await supabase
     .from(SESSIONS_TABLE)
-    .update({ extra_current_question_key: first.questionKey, step: "extra", updated_at: new Date().toISOString() })
+    .update({
+      extra_current_question_key: first.questionKey,
+      form_waiting: false,
+      step: "extra",
+      updated_at: new Date().toISOString(),
+    })
     .eq("id", session.id);
-  await sendQuestion(withPhone, first);
+  return sendQuestion(withPhone, first);
 }
 
 /**
@@ -252,7 +257,7 @@ async function applyExtraDecision(input: {
   currentQuestionKey: string;
   session: ExtraSessionRow;
   phoneNumberId: string | null;
-}): Promise<"advanced" | "completed" | "unknown_value"> {
+}): Promise<"advanced" | "completed" | "unknown_value" | "already_answered"> {
   const { decision, currentQuestionKey, session, phoneNumberId } = input;
   if (decision.outcome === "unknown_value" || decision.outcome === "unusable_text") return "unknown_value";
 
@@ -260,16 +265,22 @@ async function applyExtraDecision(input: {
   const supabase = recruitmentDb();
   const nowIso = new Date().toISOString();
   const answers = { ...session.extra_answers, [currentQuestionKey]: decision.answerValue };
+  // Only while this is still the question they are on: a double tap, or a message WhatsApp delivers
+  // twice, must not bring the next question twice.
+  const claim = async (nextKey: string | null): Promise<boolean> => {
+    const { data, error } = await supabase
+      .from(SESSIONS_TABLE)
+      .update({ extra_answers: answers, extra_current_question_key: nextKey, updated_at: nowIso })
+      .eq("id", session.id)
+      .eq("extra_current_question_key", currentQuestionKey)
+      .is("completed_at", null)
+      .select("id");
+    if (error) throw error;
+    return (data ?? []).length > 0;
+  };
 
   if (decision.outcome === "advance") {
-    await supabase
-      .from(SESSIONS_TABLE)
-      .update({
-        extra_answers: answers,
-        extra_current_question_key: decision.nextQuestion.questionKey,
-        updated_at: nowIso,
-      })
-      .eq("id", session.id);
+    if (!(await claim(decision.nextQuestion.questionKey))) return "already_answered";
     // Saved onto the candidate as given, not only when the loop finishes (owner, 2026-10-20).
     await applyExtraAnswerToCandidate(session, currentQuestionKey, decision.answerValue);
     await sendQuestion(withPhone, decision.nextQuestion);
@@ -278,10 +289,7 @@ async function applyExtraDecision(input: {
 
   // outcome === "finished" or "ended". An ended conversation is recorded and mirrored exactly like a
   // finished one — the owner still learns who applied — but sends its own message, not the summary.
-  await supabase
-    .from(SESSIONS_TABLE)
-    .update({ extra_answers: answers, extra_current_question_key: null, updated_at: nowIso })
-    .eq("id", session.id);
+  if (!(await claim(null))) return "already_answered";
   await finishExtraQuestionLoop(
     { ...session, extra_answers: answers },
     phoneNumberId,
@@ -297,6 +305,7 @@ export type ExtraQuestionReplyOutcome =
   | "not_ours"
   | "no_session"
   | "not_awaiting_this"
+  | "already_answered"
   | "unknown_value"
   | "advanced"
   | "completed";
@@ -356,6 +365,7 @@ export type ExtraQuestionTextOutcome =
   | "disabled"
   | "no_session"
   | "not_awaiting_text"
+  | "already_answered"
   | "unusable_text"
   | "advanced"
   | "completed";
@@ -374,6 +384,8 @@ export async function handleExtraQuestionText(input: {
     const session = await loadOpenExtraSession(input.waId);
     if (!session) return "no_session";
     if (session.step !== "extra" || !session.extra_current_question_key) return "not_awaiting_text";
+    // The one-page form is what they were last sent; this question has not been asked yet.
+    if (session.form_waiting) return "not_awaiting_text";
 
     const currentQuestion = await getQuestionByKey(session.extra_current_question_key);
     if (!currentQuestion || currentQuestion.kind !== "free_text") return "not_awaiting_text";
@@ -414,7 +426,7 @@ export async function handleExtraQuestionText(input: {
 
 // ── Finishing: write the answers, then hand off to the unmodified finish flow ──────────────────
 
-async function finishExtraQuestionLoop(
+export async function finishExtraQuestionLoop(
   session: ExtraSessionRow,
   fallbackPhoneNumberId: string | null,
   closingText?: string,

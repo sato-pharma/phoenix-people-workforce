@@ -15,6 +15,9 @@ import { formatCoveringMessage } from "@/lib/recruitment/candidate-source-contex
 import { clearWhatsAppMessages, sweepOldWhatsAppMessages } from "@/lib/recruitment/inbound/whatsapp-message-buffer";
 import { downloadWhatsAppMedia, WhatsAppMediaTooLargeError } from "@/lib/recruitment/inbound/whatsapp-media";
 import { applyPendingClassification, sweepFinishedClassifications } from "@/lib/recruitment/inbound/whatsapp-classify-session";
+import { resumeInterruptedConversations } from "@/lib/recruitment/inbound/whatsapp-form-session";
+import { keepScreeningFormReady } from "@/lib/recruitment/inbound/whatsapp-form-publish";
+import { isScreeningFormEnabled } from "@/lib/recruitment/recruitment-settings-db";
 import { decideWhatsAppCvFollowUps } from "@/lib/recruitment/inbound/whatsapp-cv-follow-ups";
 import { applyPendingExtraAnswers } from "@/lib/recruitment/inbound/whatsapp-screening-questions-session";
 import {
@@ -94,6 +97,7 @@ async function processWhatsAppRow(payload: WhatsAppQueuePayload): Promise<Inboun
     deliveredToDisplayNumber: payload.deliveredToDisplayNumber,
     deliveredToPhoneNumberId: payload.deliveredToPhoneNumberId,
     document: { caption: payload.caption, filename: payload.filename, mediaId: payload.mediaId, mimeType: downloaded.mimeType },
+    formResponseJson: null,
     forwarded: payload.forwarded,
     from: payload.from,
     historical: payload.historical === true,
@@ -301,6 +305,13 @@ export async function drainInboundIntake(maxItems: number = maxItemsPerRun()): P
   // system closes one, and an open row swallowed every later CV from that number until the re-ask
   // landed. Same contract as the sweep above: once per tick, best-effort, never blocks the drain.
   await sweepFinishedClassifications().catch(() => {});
+
+  // An answer that was saved while the server restarted, so nothing followed it. And the one-page form:
+  // after a design change it is published here, so that no applicant waits for it. Same contract.
+  await resumeInterruptedConversations().catch(() => {});
+  await isScreeningFormEnabled()
+    .then((enabled) => (enabled ? keepScreeningFormReady() : undefined))
+    .catch(() => {});
 
   for (let i = 0; i < maxItems; i += 1) {
     const [row] = await claimNextInbound(1);

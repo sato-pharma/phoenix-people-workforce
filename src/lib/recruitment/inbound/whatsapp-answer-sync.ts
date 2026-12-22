@@ -182,6 +182,48 @@ export async function applyExtraAnswerToCandidate(
 }
 
 /**
+ * Every answer of a submitted form, onto the candidate, now: the built-in ones in ONE write, then his
+ * own questions key by key, one placement and one completeness. The applicant has just answered, so
+ * these win over HR's own entries, exactly as an answer in the chat does.
+ */
+export async function applyFormAnswersToCandidate(
+  session: SessionRow,
+  builtIns: readonly BuiltInQuestionKey[],
+  extras: Readonly<Record<string, string>>,
+): Promise<string | null> {
+  try {
+    const candidateId = await candidateForSessionAnswers(session);
+    if (!candidateId) return null;
+    if (builtIns.length > 0) {
+      const payload = classificationPayload(session, builtIns);
+      // The form can change an answer the chat already took. A region is a code OR typed words, so the
+      // way it was given before is cleared, and an area goes with the region it belonged to.
+      if (builtIns.includes("region")) {
+        payload.preferred_region_code = session.region_code;
+        payload.preferred_region_name = session.region_other_text;
+      }
+      if (builtIns.includes("area")) payload.preferred_area_name = sessionAreaLabel(session);
+      const { error } = await recruitmentDb().from("ats_candidates").update(payload).eq("id", candidateId);
+      if (error) throw error;
+      await clearAnswerMarks(candidateId, builtIns.map((key) => BUILT_IN_ANSWER_KEYS[key]));
+    }
+    await mergeExtraAnswers(candidateId, extras);
+    await afterSessionAnswersWritten({
+      candidateId,
+      placing: builtIns.some((key) => PLACING_KEYS.includes(key)),
+      session,
+    });
+    return candidateId;
+  } catch (error) {
+    logError("A submitted WhatsApp form could not be saved onto the candidate", {
+      error,
+      labels: { event: "whatsapp_form_answer_sync_failed" },
+    });
+    return null;
+  }
+}
+
+/**
  * Merges these extra answers onto the candidate one key at a time, as the applicant's own (no HR
  * mark). Never replaces the whole map: an answer HR added to a question the applicant never reached
  * survives. Throws on a failed write.
