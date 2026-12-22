@@ -3,7 +3,9 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { OwnPictureError, ownPictureFromDataUrl } from "../src/lib/recruitment/job-posts/own-picture.ts";
-import { closeJobCardOnWebsite, publishJobCardToWebsite, readOpenCareersCards, WebsiteCareersError } from "../src/lib/recruitment/job-posts/website.ts";
+import { websiteApplyCoverMessage } from "../src/lib/recruitment/inbound/website-apply.ts";
+import { extractChannelCode } from "../src/lib/recruitment/outreach/channel-code.ts";
+import { closeJobCardOnWebsite, linkedInApplyUrl, publishJobCardToWebsite, readOpenCareersCards, WebsiteCareersError } from "../src/lib/recruitment/job-posts/website.ts";
 import { CAREERS_ROUTES, cardDescriptionEn, careersGuard, careersRouteForTitle, cardTitle, publishCardViolations } from "../src/lib/recruitment/job-posts/website-cards.ts";
 
 const CARD = { descAr: "وصف", descEn: "A description.", location: "Heliopolis, Cairo", titleAr: "مندوب", titleEn: "Medical Representative — Heliopolis" };
@@ -92,7 +94,13 @@ export async function runRecruitmentJobPostWebsiteTests() {
   assert.equal(cardTitle("Product Manager", null), "Product Manager");
   assert.equal(
     cardDescriptionEn({ duties: [{ lead: "Visit doctors", rest: "weekly." }], headline: "Join us\nnow", needs: [{ lead: "Two years", rest: "" }] }),
-    "Join us now. Visit doctors weekly. Two years.",
+    "Join us now\n\nWhat you will do:\n• Visit doctors weekly.\n\nWhat you need:\n• Two years",
+    "the website draws headings and real bullets from these lines; one paragraph was unreadable there",
+  );
+  assert.equal(
+    cardDescriptionEn({ duties: [], headline: null, needs: [{ lead: "Two years", rest: "" }] }),
+    "What you need:\n• Two years",
+    "an empty list leaves no heading behind",
   );
 
   // What a press refuses before anything is sent.
@@ -239,6 +247,20 @@ export async function runRecruitmentJobPostWebsiteTests() {
     .filter((file) => !file.endsWith(path.join("job-posts", "website.ts")) && readFileSync(file, "utf8").includes("publishJobCardToWebsite"))
     .map((file) => file.split(path.sep).join("/"));
   assert.deepEqual(callers, ["app/api/recruitment/job-posts/publish/route.ts"]);
+
+  // The LinkedIn apply link: the card's own address, and a source the intake's one reader finds again.
+  const linkedIn = new URL(linkedInApplyUrl("district-manager-giza"));
+  assert.equal(linkedIn.origin + linkedIn.pathname, "https://satopharma.com/en/careers/apply");
+  assert.equal(linkedIn.searchParams.get("slug"), "district-manager-giza");
+  const ref = linkedIn.searchParams.get("ref");
+  assert.equal(extractChannelCode([websiteApplyCoverMessage("District Manager", ref)]), "PX-LNKD", "a LinkedIn applicant is counted under LinkedIn Jobs");
+  // A link with no source, or a mangled one, is still an application: it only carries no source.
+  for (const none of [null, "", "linkedin", "PX-", "PX-ABCDEFGHIJK", "PX-LNKD<script>"]) {
+    assert.equal(websiteApplyCoverMessage("District Manager", none), "Applied via the Sato Pharma careers website for: District Manager");
+  }
+  const applyRoute = readFileSync("app/api/public/apply/route.ts", "utf8");
+  assert.ok(applyRoute.includes('sourceRef: String(form.get("ref") ?? "") || null,'), "the public form hands the source on");
+  assert.ok(readFileSync("src/lib/recruitment/inbound/website-apply.ts", "utf8").includes("coverMessage: websiteApplyCoverMessage(input.role.jobTitle, input.sourceRef),"), "the intake gets the message that carries it");
 
   // Both routes narrow to the Super Admin, and the Talent Acquisition seat keeps building and downloading.
   for (const file of ["app/api/recruitment/job-posts/publish/route.ts", "app/api/recruitment/job-posts/close/route.ts"]) {

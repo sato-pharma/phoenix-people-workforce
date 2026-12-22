@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { createContext, runInContext } from "node:vm";
 
 import { layerEdits, readPictureEdit, writeBack } from "../src/lib/recruitment/job-posts/picture-edit.ts";
 import {
+  JOB_POST_ASSET_FILES,
   JOB_POST_MAX_AREAS,
   JOB_POST_MAX_EDITS,
   JOB_POST_TEMPLATES,
@@ -24,7 +26,7 @@ import {
 } from "../src/lib/recruitment/job-posts/titles.ts";
 
 /**
- * JOB POSTS — the five templates and the rules a post obeys (owner, 2026-10-15).
+ * JOB POSTS — the templates and the rules a post obeys (owner, 2026-10-15).
  *
  * The pictures are drawn from one pure function, so what is pinned here is the HTML every template
  * emits: that every word the person typed reaches the page, that nothing they typed can become
@@ -32,7 +34,7 @@ import {
  * when it was chosen.
  */
 
-const ASSETS: JobPostAssets = { fontRegular: "data:font/ttf;base64,AA==", fontBold: "data:font/ttf;base64,AA==", logo: "data:image/png;base64,LIGHT", logoOnDark: "data:image/svg+xml;base64,DARK", logoOnBlue: "data:image/svg+xml;base64,BLUE", arabic: "data:image/png;base64,ARABIC" };
+const ASSETS: JobPostAssets = { fontRegular: "data:font/ttf;base64,AA==", fontBold: "data:font/ttf;base64,AA==", logo: "data:image/png;base64,LIGHT", logoOnDark: "data:image/svg+xml;base64,DARK", logoOnBlue: "data:image/svg+xml;base64,BLUE", arabic: "data:image/png;base64,ARABIC", inter: "data:font/woff2;base64,AA==", serif: "data:font/woff2;base64,AA==", serifItalic: "data:font/woff2;base64,AA==", connectome: "data:image/svg+xml;base64,NETWORK", packForte: "data:image/webp;base64,FORTE", packIntens: "data:image/webp;base64,INTENS" };
 
 const AREAS = ["Heliopolis", "Nasr City", "Cairo East 1"];
 
@@ -68,7 +70,7 @@ function applyBands(html: string): number {
 export function runRecruitmentJobPostsTests() {
   const occurrences = (haystack: string, needle: string) => haystack.split(needle).length - 1;
   // ── Every template carries every word ──────────────────────────────────────────────────────────
-  assert.equal(JOB_POST_TEMPLATES.length, 6, "the owner's five approved templates, plus Brand Brief for product managers (2026-10-16)");
+  assert.equal(JOB_POST_TEMPLATES.length, 10, "the five approved templates, Brand Brief (2026-10-16), and his four hand-made hiring posts (2026-12-22)");
 
   // Brand Brief prints the title row's headline as its KEY MESSAGE — and nothing at all when there is none.
   const brief = renderJobPostHtml(post({ headline: "Own the brand.\nLead the launch." }), "brand-brief", ASSETS);
@@ -357,20 +359,43 @@ export function runRecruitmentJobPostsTests() {
 
   // ── The mark never sits on a white box, and the Arabic wordmark is a faint watermark (owner 2026-10-16) ──
   // Every design takes the logo variant its ground needs: on-light on white paper, on-dark on the two
-  // dark grounds. The white "plate" behind the mark is gone, and the Arabic wordmark is one flat ink
-  // through a mask — never a masthead, and only on Executive and Split.
+  // darker grounds. The white "plate" behind the mark is gone, and the Arabic wordmark is one flat ink
+  // through a mask — never a masthead, on Executive, Split and the four designs that began as his own posts.
+  const darkGround = new Set(["night-blueprint", "anti-infective", "cns", "hr-premium"]);
+  const watermarked = new Set(["executive", "split", "anti-infective", "cns", "hr-premium", "calligraphy"]);
   for (const { key } of JOB_POST_TEMPLATES) {
     const html = renderJobPostHtml(post({ areas: AREAS }), key, ASSETS);
     assert.ok(!html.includes('class="plate"') && !html.includes(".plate {"), `${key}: no white plate behind the logo`);
-    assert.equal(occurrences(html, `<img src="${ASSETS.logoOnDark}"`), key === "night-blueprint" ? 1 : 0, `${key}: the on-dark mark is used on the navy ground only`);
-    assert.equal(occurrences(html, `<img src="${ASSETS.logoOnBlue}"`), key === "bold-blue" ? 1 : 0, `${key}: the reverse mark is used on the brand-blue ground only`);
-    assert.equal(occurrences(html, `<img src="${ASSETS.logo}"`), key === "bold-blue" || key === "night-blueprint" ? 0 : 1, `${key}: the on-light mark is used on white paper only`);
-    assert.equal(occurrences(html, 'class="wm"'), key === "executive" || key === "split" ? 1 : 0, `${key}: the Arabic watermark is drawn once on Executive and Split only`);
+    assert.equal(occurrences(html, ` src="${ASSETS.logoOnDark}"`), darkGround.has(key) ? 1 : 0, `${key}: the on-dark mark is used on the dark grounds only`);
+    assert.equal(occurrences(html, ` src="${ASSETS.logoOnBlue}"`), key === "bold-blue" ? 1 : 0, `${key}: the reverse mark is used on the brand-blue ground only`);
+    assert.equal(occurrences(html, ` src="${ASSETS.logo}"`), key === "bold-blue" || darkGround.has(key) ? 0 : 1, `${key}: the on-light mark is used on white paper only`);
+    assert.equal(occurrences(html, 'class="wm"'), watermarked.has(key) ? 1 : 0, `${key}: the Arabic watermark is drawn once, on the designs that carry it`);
     assert.ok(html.includes(`mask-image: url("${ASSETS.arabic}")`), `${key}: the Arabic wordmark is a mask, so it prints in one flat ink`);
   }
   assert.ok(!renderJobPostHtml(post(), "bold-blue", ASSETS).includes("<img src=\"" + ASSETS.arabic), "the Arabic wordmark is never an <img> — never a masthead");
-  assert.ok(render.includes('"brand/sato-pharma-logo-on-navy-reverse.svg"') && render.includes('"brand/sato-pharma-logo-on-blue.svg"') && render.includes('"brand/sato-pharma-arabic-on-light.png"'), "the server draws with the on-dark mark and the Arabic wordmark");
-  assert.ok(builder.includes("/brand/sato-pharma-logo-on-navy-reverse.svg") && builder.includes("/brand/sato-pharma-logo-on-blue.svg") && builder.includes("/brand/sato-pharma-arabic-on-light.png"), "the preview loads the same two files, so it matches the download");
+  assert.ok(render.includes("Object.entries(JOB_POST_ASSET_FILES)") && builder.includes("Object.entries(JOB_POST_ASSET_FILES)"), "the download and the preview load ONE list of files, so they cannot disagree");
+  for (const file of Object.values(JOB_POST_ASSET_FILES)) assert.ok(existsSync(`public/${file.path}`), `public/${file.path} is in the repo`);
+
+  // ── Download all draws every area on ONE browser page (22 Dec 2026) ──
+  // Global names survive the next document there, so a bare `const` in any script failed the second
+  // picture; and Chromium never reports "networkidle0" for a second inlined document, so it timed out.
+  for (const { key } of JOB_POST_TEMPLATES) {
+    const scripts = [...renderJobPostHtml(post({ areas: AREAS }), key, ASSETS).matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]!);
+    assert.ok(scripts.length, `${key}: the layout pass is in the page`);
+    // No DOM here on purpose: a name declared twice is refused before the script's first line runs, so any
+    // other error is only the missing page.
+    const browser = createContext({});
+    const names: string[] = [];
+    for (const script of [...scripts, ...scripts]) {
+      try {
+        runInContext(script, browser);
+      } catch (error) {
+        names.push((error as Error).name);
+      }
+    }
+    assert.ok(!names.includes("SyntaxError"), `${key}: its scripts can run a second time on the same page, or Download all fails`);
+  }
+  assert.ok(render.includes('waitUntil: "load"') && !render.includes('waitUntil: "networkidle0"'), "a second picture on one page never waits for a network that is not there");
 
   // ── The post stays on screen while the words are edited (owner 2026-10-16: "scrolling in job post page is frustrating") ──
   // The picture is 4:5, so taking its size from the COLUMN'S WIDTH made the right-hand column about
@@ -381,11 +406,11 @@ export function runRecruitmentJobPostsTests() {
     /boxClassName="[^"]*xl:h-\[clamp\([^"]*100vh[^"]*\)\][^"]*xl:w-auto/.test(page),
     "the preview takes its size from the SCREEN's height, not the column's width, so the sticky column fits one screen",
   );
-  assert.ok(page.includes("sm:grid-cols-6"), "the six designs sit on one row from the small breakpoint up");
+  assert.ok(page.includes("sm:grid-cols-5"), "the ten designs sit on two rows from the small breakpoint up");
   assert.ok(page.includes("xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]"), "the picture is the first and larger column; the controls sit beside it");
   assert.ok(page.indexOf("The post — click any word and type") < page.indexOf('title="Job title"'), "the picture comes before the controls in the page");
 
-  // ── Bold Blue polish (owner 2026-10-16: "enhance this") — scoped to Bold Blue, the other five untouched ──
+  // ── Bold Blue polish (owner 2026-10-16: "enhance this") — scoped to Bold Blue, the others untouched ──
   // Two to four areas share the whole band instead of huddling at its left; a single area keeps its own
   // big chip; the two columns end on one line; and the smallest type grew, because a 1080px picture is
   // read at about a third of its width on a phone.

@@ -53,6 +53,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 import {
+  JOB_POST_ASSET_FILES,
   JOB_POST_HEIGHT,
   JOB_POST_MAX_AREAS,
   JOB_POST_TEMPLATES,
@@ -375,15 +376,8 @@ export function JobPostBuilder({ initialTitles, areaGroups, lines, apply, canPub
 
   useEffect(() => {
     let live = true;
-    Promise.all([
-      toDataUri("/fonts/montserrat-regular.ttf"),
-      toDataUri("/fonts/montserrat-bold.ttf"),
-      toDataUri("/brand/sato-pharma-logo-on-light.png"),
-      toDataUri("/brand/sato-pharma-logo-on-navy-reverse.svg"),
-      toDataUri("/brand/sato-pharma-logo-on-blue.svg"),
-      toDataUri("/brand/sato-pharma-arabic-on-light.png"),
-    ])
-      .then(([fontRegular, fontBold, logo, logoOnDark, logoOnBlue, arabic]) => live && setAssets({ fontBold, fontRegular, logo, logoOnDark, logoOnBlue, arabic }))
+    Promise.all(Object.entries(JOB_POST_ASSET_FILES).map(async ([key, file]) => [key, await toDataUri(`/${file.path}`)]))
+      .then((loaded) => live && setAssets(Object.fromEntries(loaded) as JobPostAssets))
       .catch(() => live && setError("The preview could not load its fonts. Downloads still work."));
     return () => {
       live = false;
@@ -782,7 +776,7 @@ export function JobPostBuilder({ initialTitles, areaGroups, lines, apply, canPub
 
         <section className={panelClassName}>
           <PanelHeader aside={templateName?.name} step={2} title="Design" />
-          <div className="grid grid-cols-3 gap-2 p-3 sm:grid-cols-6">
+          <div className="grid grid-cols-3 gap-2 p-3 sm:grid-cols-5">
             {JOB_POST_TEMPLATES.map((t, index) => (
               <CheckTile checked={template === t.key} key={t.key} name="job-post-template" onChange={() => setTemplate(t.key)} type="radio">
                 <span className="flex min-w-0 flex-1 flex-col gap-1.5">

@@ -45,15 +45,19 @@ export function cardTitle(title: string, area: string | null): string {
   return place ? `${base} — ${place}` : base;
 }
 
-/** The starting English description, in one paragraph as the live cards read. A person can change it. */
+/**
+ * The starting English description, laid out in lines: the headline, then what the person will do and what
+ * they need, one bullet a line. The website draws a heading and a real list from exactly this shape
+ * (its `role-brief.ts`); one run-on paragraph was unreadable there (owner, 22 Dec 2026). A person can change it.
+ */
 export function cardDescriptionEn(draft: Pick<JobPostTitleDraft, "duties" | "headline" | "needs">): string {
-  const sentence = (lines: JobPostTitleDraft["duties"]) => lines.map((line) => [line.lead, line.rest].filter(Boolean).join(" ")).join(". ");
-  const parts = [draft.headline?.replace(/\n/g, " ") ?? "", sentence(draft.duties), sentence(draft.needs)];
-  return parts
-    .map((part) => part.trim().replace(/[.\s]+$/, ""))
+  const list = (heading: string, lines: JobPostTitleDraft["duties"]) => {
+    const bullets = lines.map((line) => [line.lead, line.rest].map((part) => part.trim()).filter(Boolean).join(" ")).filter(Boolean);
+    return bullets.length ? [heading, ...bullets.map((bullet) => `• ${bullet}`)].join("\n") : "";
+  };
+  return [draft.headline?.replace(/\s*\n\s*/g, " ").trim() ?? "", list("What you will do:", draft.duties), list("What you need:", draft.needs)]
     .filter(Boolean)
-    .map((part) => `${part}.`)
-    .join(" ")
+    .join("\n\n")
     .slice(0, CARD_DESCRIPTION_MAX);
 }
 
