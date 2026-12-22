@@ -33,7 +33,9 @@ answer, **Didn't attend**, which judges nobody and needs no comment (below).
 
 **Didn't attend** (owner, 22 Dec 2026): a candidate who apologised or never came is not rated 0, and nobody is
 reminded for a result that cannot exist. It is offered beside the three words while a booked interview has no
-answer, to HR and to the interviewer. It writes the calendar's own "Didn't come", which stops every reminder;
+answer, to HR and to the interviewer; and to HR at every interview step with nothing booked in Phoenix, because
+HR also arranges interviews outside it (owner, same day: "the didnt attend is what disappeared"). With no booking
+the recorded answer itself carries the miss until a time is booked. It writes the calendar's own "Didn't come", which stops every reminder;
 the candidate's status does not move; the step goes back to "to book" and reads "Didn't attend · <when> — HR
 books a new time". The booking's outcome is the one record of the miss, so "Didn't come" chosen on the interview
 calendar does exactly the same. HR may still turn the candidate down or keep them as backup instead — that is not

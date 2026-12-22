@@ -18,7 +18,8 @@
 //
 // AN INTERVIEW THE CANDIDATE DID NOT ATTEND DECIDES NOTHING (owner, 22 Dec 2026): the step goes back to
 // "to book" with the missed interview still on it. The booking's own outcome is the one record of the
-// miss, so "Didn't attend" here and "Didn't come" on the interview calendar are the same answer.
+// miss, so "Didn't attend" here and "Didn't come" on the interview calendar are the same answer. An
+// interview HR arranged outside Phoenix has no booking to carry it, so there the answer itself does.
 //
 // PURE. Takes the facts and a clock, returns the answer — testable without a database, importable by
 // the client components that render it.
@@ -175,7 +176,7 @@ export type MrStage =
       waitingFor: MrWaitingFor;
       /** The interview the current step is about, when there is one. */
       booking: MrBookingFact | null;
-      /** The candidate did not attend `booking`, and no new interview is booked for this step yet. */
+      /** The candidate did not attend this step's interview, and no new one is booked. `booking` is null when Phoenix never held it. */
       didNotAttend: boolean;
       /** True when the DSM interview has ended with no DSM feedback — HR may then decide (§6). */
       hrMayDecideWithoutDsm: boolean;
@@ -449,7 +450,11 @@ function stepOf(facts: MrCandidateFacts, now: Date): MrStage {
       continue;
     }
     if (status === "rejected") return closeAt("rejected", spec.step);
-    if (!booking) return openAt(spec.step, "to_book", spec.book, { kind: "hr" });
+    if (!booking) {
+      const absence = newest(facts.results.filter((row) => row.result === "did_not_attend" && (rounds as readonly MrResultStep[]).includes(row.step)));
+      item(spec.step).result = absence;
+      return openAt(spec.step, "to_book", spec.book, { kind: "hr" }, null, false, absence !== null);
+    }
     if (mrBookingMissed(booking)) {
       item(spec.step).result = newest(facts.results.filter((row) => row.result === "did_not_attend" && row.bookingId === booking.id));
       return openAt(spec.step, "to_book", spec.book, { kind: "hr" }, booking, false, true);
@@ -507,6 +512,16 @@ export function latestRoundBooking(facts: Pick<MrCandidateFacts, "bookings">, ro
 export function mrBoardTab(stage: MrStage): MrBoardTab {
   if (!stage.open) return stage.closed;
   return stage.didNotAttend ? MR_MISSED_TAB : stage.step;
+}
+
+/**
+ * Whether "Didn't attend" can be said now: of a booked interview with no answer yet, by whoever records
+ * it; and by HR alone of one Phoenix holds no booking for, since HR also arranges interviews by phone
+ * (owner, 22 Dec 2026: "the didnt attend is what disappeared", on candidates with nothing booked).
+ */
+export function mrMayMarkAbsent(stage: MrStage, isHr: boolean): boolean {
+  if (mrReschedulableBooking(stage)) return true;
+  return isHr && stage.open && stage.state === "to_book" && !stage.didNotAttend;
 }
 
 /** Whether "In progress" lists the candidate: on a step, with no missed interview waiting for a new time. */

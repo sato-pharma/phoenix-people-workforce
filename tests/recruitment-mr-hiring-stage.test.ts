@@ -396,6 +396,17 @@ export function runRecruitmentMrHiringStageTests() {
     [2, 1, 1, 1, 2],
     "each candidate is counted on one tab only",
   );
+  // An interview arranged outside Phoenix has no booking: the answer itself moves the candidate, and a
+  // booking made afterwards brings them back.
+  const unbookedMiss: Partial<MrCandidateFacts> = {
+    bookings: [before.bookings![0]],
+    results: [...before.results!.slice(0, 2), result("dsm", "did_not_attend", "2026-11-10T09:00:00.000Z", { bookingId: null, comment: "", rating: null })],
+  };
+  const missedUnbooked = mrHiringStage(facts(unbookedMiss), NOW);
+  assert.equal(mrBoardTab(missedUnbooked), "did_not_attend", "a miss with no booking is on Didn't attend too");
+  assert.equal(mrStageStateLine(missedUnbooked), "Didn't attend — HR books a new time", "and says so without a date");
+  const bookedAfter = mrHiringStage(facts({ ...unbookedMiss, bookings: [before.bookings![0], booking("dsm", "2026-11-15T08:00:00.000Z")] }), NOW);
+  assert.equal(mrBoardTab(bookedAfter), "dsm", "a time booked afterwards puts them back on their step");
   const turnedDownAfter = mrHiringStage(facts({ ...missedFacts, status: "rejected" }), NOW);
   assert.equal(mrBoardTab(turnedDownAfter), "rejected", "turning them down afterwards moves them to Rejected");
 
