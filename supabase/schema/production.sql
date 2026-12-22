@@ -58527,6 +58527,9 @@ CREATE TABLE public.clinical_trial_watches (
     updated_by_hr_id text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    leave_out_terms text[] DEFAULT '{}'::text[] NOT NULL,
+    confirmed_at timestamp with time zone,
+    confirmed_by_hr_id text,
     CONSTRAINT clinical_trial_watches_name_check CHECK (((length(btrim(product_name)) >= 2) AND (length(btrim(product_name)) <= 80))),
     CONSTRAINT clinical_trial_watches_terms_check CHECK (((cardinality(ingredient_terms) + cardinality(disease_terms)) > 0))
 );
@@ -58538,6 +58541,18 @@ ALTER TABLE public.clinical_trial_watches OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.clinical_trial_watches IS 'Clinical Trials (src/lib/clinical-trials/): per product, the ingredient and disease words looked up weekly on ClinicalTrials.gov.';
+
+--
+-- Name: COLUMN clinical_trial_watches.leave_out_terms; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.clinical_trial_watches.leave_out_terms IS 'A trial whose title, diseases or drugs carry one of these words is left out of this product.';
+
+--
+-- Name: COLUMN clinical_trial_watches.confirmed_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.clinical_trial_watches.confirmed_at IS 'When Marketing last said this product''s names are right. Null: nobody has yet.';
 
 --
 -- Name: clinical_trials; Type: TABLE; Schema: public; Owner: postgres
@@ -58565,6 +58580,10 @@ CREATE TABLE public.clinical_trials (
     stop_reason text,
     first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
     last_read_at timestamp with time zone DEFAULT now() NOT NULL,
+    lead_researcher text,
+    lead_affiliation text,
+    egypt_sites text[] DEFAULT '{}'::text[] NOT NULL,
+    results_posted date,
     CONSTRAINT clinical_trials_nct_id_check CHECK ((nct_id ~ '^NCT[0-9]{8}$'::text))
 );
 
@@ -58575,6 +58594,12 @@ ALTER TABLE public.clinical_trials OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.clinical_trials IS 'One trial read from the public ClinicalTrials.gov registry, with the status it held before the last change Phoenix saw.';
+
+--
+-- Name: COLUMN clinical_trials.egypt_sites; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.clinical_trials.egypt_sites IS 'The trial''s hospitals in Egypt as the registry prints them: facility, then city.';
 
 --
 -- Name: coaching_archived_evaluations; Type: TABLE; Schema: public; Owner: postgres
@@ -75905,8 +75930,9 @@ CREATE TABLE public.satoslim_comment_replies (
     commented_at timestamp with time zone NOT NULL,
     sent_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    tries smallint DEFAULT 0 NOT NULL,
     CONSTRAINT satoslim_comment_replies_platform_check CHECK ((platform = ANY (ARRAY['facebook'::text, 'instagram'::text]))),
-    CONSTRAINT satoslim_comment_replies_status_check CHECK ((status = ANY (ARRAY['claimed'::text, 'sent'::text, 'unsure'::text, 'failed'::text, 'skipped'::text, 'team'::text])))
+    CONSTRAINT satoslim_comment_replies_status_check CHECK ((status = ANY (ARRAY['claimed'::text, 'sent'::text, 'unsure'::text, 'failed'::text, 'waiting'::text, 'skipped'::text, 'team'::text])))
 );
 
 ALTER TABLE public.satoslim_comment_replies OWNER TO postgres;
@@ -75918,10 +75944,22 @@ ALTER TABLE public.satoslim_comment_replies OWNER TO postgres;
 COMMENT ON TABLE public.satoslim_comment_replies IS 'One row per comment Phoenix answered in private, passed to the team or could not answer. Unique on the comment: the row is the claim, written before the send.';
 
 --
+-- Name: COLUMN satoslim_comment_replies.person_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_replies.person_id IS 'Meta''s id of the person for this page, or the public Instagram username. Emptied after eight days: it serves only the one-message-in-seven-days rule.';
+
+--
 -- Name: COLUMN satoslim_comment_replies.status; Type: COMMENT; Schema: public; Owner: postgres
 --
 
-COMMENT ON COLUMN public.satoslim_comment_replies.status IS 'claimed = being sent; sent = Meta confirmed; unsure = no answer came back, never sent again; failed = Meta refused this comment; skipped = already answered; team = health or a complaint, for a person.';
+COMMENT ON COLUMN public.satoslim_comment_replies.status IS 'claimed = being sent; sent = Meta confirmed; unsure = no answer came back, never sent again; failed = Meta refused this comment; waiting = Meta refused the connection, tried again later; skipped = not answered, the reason says why; team = for a person.';
+
+--
+-- Name: COLUMN satoslim_comment_replies.tries; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_replies.tries IS 'How many times this comment was offered to Meta. After three refusals of the connection it is failed, never tried all day.';
 
 --
 -- Name: satoslim_comment_settings; Type: TABLE; Schema: public; Owner: postgres
@@ -75941,6 +75979,11 @@ CREATE TABLE public.satoslim_comment_settings (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_by_hr_id text,
     pending_alert text,
+    next_send_at timestamp with time zone,
+    facebook_on_at timestamp with time zone,
+    instagram_on_at timestamp with time zone,
+    posts_read integer,
+    comments_read integer,
     CONSTRAINT satoslim_comment_settings_connection_check CHECK ((connection = ANY (ARRAY['never'::text, 'ok'::text, 'trouble'::text, 'refused'::text, 'blocked'::text]))),
     CONSTRAINT satoslim_comment_settings_id_check CHECK ((id = 1))
 );
@@ -75970,6 +76013,36 @@ COMMENT ON COLUMN public.satoslim_comment_settings.reply_body IS 'His wording, o
 --
 
 COMMENT ON COLUMN public.satoslim_comment_settings.pending_alert IS 'A Telegram the Super Admin has not received yet. Every run tries it again, with the switch off too; null once Telegram took it.';
+
+--
+-- Name: COLUMN satoslim_comment_settings.next_send_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_settings.next_send_at IS 'Meta refused a message or asked for fewer calls: nothing is sent before this time. Null when the last message went.';
+
+--
+-- Name: COLUMN satoslim_comment_settings.facebook_on_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_settings.facebook_on_at IS 'When Facebook comments were last turned back on. A Facebook comment written before it is never answered.';
+
+--
+-- Name: COLUMN satoslim_comment_settings.instagram_on_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_settings.instagram_on_at IS 'When Instagram comments were last turned back on. An Instagram comment written before it is never answered.';
+
+--
+-- Name: COLUMN satoslim_comment_settings.posts_read; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_settings.posts_read IS 'Posts and running ads the last run read.';
+
+--
+-- Name: COLUMN satoslim_comment_settings.comments_read; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_settings.comments_read IS 'Comments the last run read under them.';
 
 --
 -- Name: satoslim_meta_health; Type: TABLE; Schema: public; Owner: postgres
