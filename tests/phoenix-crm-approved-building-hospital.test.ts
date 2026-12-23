@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 
+import { placeOf } from "@/lib/phoenix-crm/server/places-to-recheck";
+
 import { stripComments, stripSqlComments } from "./support/comment-strip.ts";
 import { lastDefinerSql } from "./support/sql-definer.ts";
 
@@ -84,6 +86,14 @@ function checkDoors(): void {
   assert.ok(restore.includes(`pl.customer_id = c.id and (pl.shared_place_id = v_id or (${OWN})) and pl.status = 'active'`), "and clears its wait");
 }
 
+/** It stands on the rep's own two readings, so "Places to recheck" compares them; a trusted point has none to compare. */
+function checkRecheck(): void {
+  const row = { id: "p", customer_id: "c", seat_id: "s", lat: 26, lon: 32.7 };
+  assert.equal(placeOf({ ...row, trusted_basis: { kind: "approved_building", shared_place_id: "b" } }).trusted, false, "the hospital a building is keeps its readings check");
+  assert.equal(placeOf({ ...row, trusted_basis: { kind: "trusted_point" } }).trusted, true, "a trusted point is trusted, as before");
+  assert.equal(placeOf({ ...row, trusted_basis: null }).trusted, false, "an ordinary capture is not");
+}
+
 function checkService(): void {
   const source = fs.readFileSync(path.join(process.cwd(), "src/lib/phoenix-crm/server/shared-places.ts"), "utf8").replace(/\r\n/g, "\n");
   const bodyOf = (name: string) => {
@@ -92,10 +102,15 @@ function checkService(): void {
     return stripComments(source.slice(start, source.indexOf("\n}\n", start))).replace(/\s+/g, " ");
   };
   const decide = bodyOf("decideSharedPlace");
-  assert.match(decide, /row\.own_building === true/, "the service knows which validated customer is the hospital itself");
-  const measured = decide.indexOf("await restampVisitLocationsQuietly({");
-  assert.ok(measured > 0 && measured < decide.indexOf("await shareAcrossLinesQuietly(customerId)"), "its earlier visits are measured, then it is shared across the lines");
-  assert.match(decide.slice(measured), /customerId, actorHrId: viewer\.hrId, settings: viewer\.config\.settings, scope: "unplaced"/, "only visits that had no place to be measured from");
+  const measured = decide.indexOf('if (decision === "approve") await measureBuildingsOwnHospitalQuietly(viewer, result);');
+  assert.ok(measured > 0 && measured < decide.indexOf("await shareAcrossLinesQuietly(customerId)"), "its earlier visits are measured on an approval, then it is shared across the lines");
+  const measure = bodyOf("measureBuildingsOwnHospitalQuietly");
+  assert.match(measure, /if \(row\.own_building !== true\) continue;/, "only the hospital itself, never a customer seated in it");
+  assert.match(
+    measure,
+    /customerId: String\(row\.customer_id\), actorHrId: viewer\.hrId, settings: viewer\.config\.settings, scope: "unplaced"/,
+    "only visits that had no place to be measured from",
+  );
 
   assert.match(bodyOf("restampSeatedCustomersQuietly"), /"trusted_basis->>shared_place_id", \[sharedPlaceId\]/, "a building taken back measures the hospital's visits too");
   assert.match(
@@ -109,4 +124,5 @@ export function runPhoenixCrmApprovedBuildingHospitalTests(): void {
   checkHospital();
   checkDoors();
   checkService();
+  checkRecheck();
 }

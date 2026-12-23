@@ -178,7 +178,8 @@ function matchesCondition(row: Row, condition: string): boolean {
   }
   const dot = trimmed.indexOf(".");
   if (dot === -1) throw new UnsupportedFilter(trimmed);
-  return matchesOperator(row[trimmed.slice(0, dot)], trimmed.slice(dot + 1));
+  // Through matchesParam, so `column->>key` is read inside a group as it is outside one.
+  return matchesParam(row, trimmed.slice(0, dot), trimmed.slice(dot + 1));
 }
 
 function matchesParam(row: Row, key: string, raw: string): boolean {

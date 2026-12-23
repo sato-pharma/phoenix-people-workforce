@@ -190,6 +190,9 @@ export async function runPhoenixCrmValidationAuditReviewsTests(): Promise<void> 
     // with a clinic of his own "far" from it at every visit in the building. Only the take-back measures now.
     const decide = fn(venues, "export async function decideSharedPlace(");
     assert.doesNotMatch(decide, /restampSeatedCustomersQuietly|restampVisitLocations/, "🔴 a rejected building measures none of its customers' visits again");
+    // Since 23 Dec 2026 an APPROVAL measures the hospital the building is, and nothing else in here measures.
+    assert.equal(decide.split("measureBuildingsOwnHospitalQuietly(").length, 2, "one call");
+    assert.ok(decide.includes('if (decision === "approve") await measureBuildingsOwnHospitalQuietly(viewer, result);'), "🔴 and only on an approval");
 
     const restamp = fn(venues, "async function restampSeatedCustomersQuietly(");
     assert.ok(restamp.includes('"shared_place_id", [sharedPlaceId], (query) =>') && restamp.includes('query.eq("status", seated)'), "the seated places are read here: the decision returns only whose status changed");

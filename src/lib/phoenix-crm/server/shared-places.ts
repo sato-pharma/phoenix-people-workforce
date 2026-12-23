@@ -76,6 +76,7 @@ import {
   type SeatedPlaceDraft,
   type SharedPlaceKind,
   type SharedPlaceNamed,
+  APPROVED_BUILDING_BASIS,
 } from "@/lib/phoenix-crm/shared-place-rules";
 import { placePoint } from "@/lib/phoenix-crm/entry-rules";
 import { approvalLockFor } from "@/lib/phoenix-crm/server/super-admin-approval";
@@ -876,13 +877,6 @@ export async function loadSharedPlaceBoard(viewer: PhoenixCrmViewer): Promise<{ 
   };
 }
 
-/**
- * `trusted_basis.kind` of the place a hospital is given when the building photographed as that hospital is
- * approved (`phoenix_crm_validate_building_own_customer`, 23 Dec 2026). Not a seat: `shared_place_id` is null
- * and the building is named in the basis, because a seat's photograph is a timetable and this one is the door.
- */
-const APPROVED_BUILDING_BASIS = "approved_building";
-
 export type SharedPlaceDecision = {
   sharedPlaceId: string;
   name: string;
@@ -968,23 +962,9 @@ export async function decideSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
   // Phoenix CRM validation audit, 14 Nov 2026: a customer an approval validates no longer needs a new
   // photo, so the "validate again" notice an earlier refusal left in his rep's bell is answered.
   for (const customerId of validatedNow) await withdrawValidateAgainNoticeQuietly(customerId);
-  // The hospital the building IS (owner, 23 Dec 2026: "Make it automatic") was validated with it and had no place
-  // until now, so its earlier visits are measured, as after any validation. A seated customer's were at his seating.
-  const ownHospitals = Array.isArray(result.validated)
-    ? (result.validated as Row[]).filter((row) => row.own_building === true).map((row) => String(row.customer_id))
-    : [];
   if (validatedNow.length > 0) {
     await afterResponse("phoenix-crm: share venue validations across the lines", async () => {
-      for (const customerId of ownHospitals) {
-        await restampVisitLocationsQuietly({
-          seatId: String(result.seat_id),
-          isTest: result.is_test === true,
-          customerId,
-          actorHrId: viewer.hrId,
-          settings: viewer.config.settings,
-          scope: "unplaced",
-        });
-      }
+      if (decision === "approve") await measureBuildingsOwnHospitalQuietly(viewer, result);
       for (const customerId of validatedNow) await shareAcrossLinesQuietly(customerId);
     });
   }
@@ -1004,6 +984,26 @@ export async function decideSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
       repHrId: text(row.rep_hr_id),
     })),
   };
+}
+
+/**
+ * The hospital the building IS (owner, 23 Dec 2026: "Make it automatic") was validated with it and had no place
+ * until now, so its visits never measured are measured, as after any validation. 🔴 On an APPROVAL only: a rejected
+ * building measures no visit again (owner, 19 Nov 2026). A seated customer is not here: his were at his seating.
+ */
+async function measureBuildingsOwnHospitalQuietly(viewer: PhoenixCrmViewer, approved: Row): Promise<void> {
+  const validated = Array.isArray(approved.validated) ? (approved.validated as Row[]) : [];
+  for (const row of validated) {
+    if (row.own_building !== true) continue;
+    await restampVisitLocationsQuietly({
+      seatId: String(approved.seat_id),
+      isTest: approved.is_test === true,
+      customerId: String(row.customer_id),
+      actorHrId: viewer.hrId,
+      settings: viewer.config.settings,
+      scope: "unplaced",
+    });
+  }
 }
 
 /**

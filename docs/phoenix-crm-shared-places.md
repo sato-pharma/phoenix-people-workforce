@@ -841,7 +841,10 @@ seats. The one waiting AM customer whose folded name is the building's, on the s
 Then, after the reply, its earlier visits are measured and it is shared with the other lines, as after any validation.
 
 **A rejection** of the building retires that place with the seats, sends the hospital back to To validate and tells the
-rep in the building's own words. **Taking it back** returns the place and validates the hospital again.
+rep in the building's own words. **Taking it back** returns the place and validates the hospital again, dated with the
+take-back, which is the building's new decision, as for its seats. While it stays rejected, no other line validates the
+hospital: `loadBuildingRejections` (`server/line-twins.ts`) reads this place too, because its review still says approved.
+"Places to recheck" compares its two readings, as for any capture; the basis here is not a trusted point.
 
 **Left alone:** a building nobody has approved, a name two rows on the list share, a hospital with a place in use, one
 whose own capture is waiting or was rejected, one with a drop request open, and every PM customer. On 23 Dec 2026 no
