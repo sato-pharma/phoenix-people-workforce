@@ -2952,6 +2952,7 @@ import { runSatoslimReturnsReminderTests } from "./satoslim-returns-reminder.tes
 import { runSatoslimSmartBotTests } from "./satoslim-smart-bot.test.ts";
 import { runSatoslimWhatsAppChatsTests } from "./satoslim-whatsapp-chats.test.ts";
 import { runSatoslimUndeliveredTests } from "./satoslim-undelivered.test.ts";
+import { runSatoslimSecondPhoneTests } from "./satoslim-second-phone.test.ts";
 import { runSatoslimAuditFixesTests } from "./satoslim-audit-fixes.test.ts";
 import { runSatoslimFourLeftoversTests } from "./satoslim-four-leftovers.test.ts";
 import { runSatoslimUnreachableNoteTests } from "./satoslim-unreachable-note.test.ts";
@@ -11604,8 +11605,13 @@ await runTest(
 );
 
 await runTest(
-  "a Satoslim confirmation Meta accepted and then refused marks its own chat Not delivered (only one still waiting for the buyer, never one who answered), the export and the chats page say so apart from Not sent, and three refusals since the last alert tell the Super Admin by Telegram in production only, at most every six hours, with Meta's reason in plain words and no link",
+  "a Satoslim confirmation Meta accepted and then refused marks its own chat Not delivered (only one still waiting for the buyer, never one who answered), the export and the chats page say so apart from Not sent, and three refusals of the account since the last alert tell the Super Admin by Telegram in production only, at most every six hours, with Meta's reason in plain words and no link, while buyers' numbers that cannot take WhatsApp are told only when they outnumber the confirmations that went through",
   runSatoslimUndeliveredTests,
+);
+
+await runTest(
+  "a Satoslim buyer whose first number cannot take WhatsApp is sent the same confirmation once on the second phone typed at checkout: only for Meta's refusal of the number (never a payment outage), only inside two hours, behind every lock the first message has, claimed before it is sent, never to the same number twice, never past the second number's daily cap, and never tried again",
+  runSatoslimSecondPhoneTests,
 );
 
 await runTest(
