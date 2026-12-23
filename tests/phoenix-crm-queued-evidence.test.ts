@@ -399,7 +399,16 @@ function checkTheWiring(): void {
   assert.ok(integrity.includes("sentByHrId: input.sentByHrId ?? null,"), "🔴 whose phone held this save reaches the check");
   assert.ok(integrity.includes("arrivalsBySender,"), "🔴 and the arrivals of a manager's own phone with it");
   assert.ok(integrity.includes("const heldSender = input.queuedSeconds ? heldSenderOf(input.sentByHrId, repHrId) : null;"), "only a held save sends for another phone's arrivals");
-  assert.ok(integrity.includes("for (const row of (ownVisits.data ?? []) as Row[]) {"), "🔴 a contact is this rep's own visit, never a place or somebody else's row");
+  // A manager's own single visit is his own visit too (review, 23 Dec 2026): it stores the manager and no rep, so
+  // it is read apart and joins this walk. The `entered_by_hr_id` test below it is unchanged.
+  assert.ok(
+    integrity.includes("for (const row of [...((ownVisits.data ?? []) as Row[]), ...((ownManagerVisits.data ?? []) as Row[])]) {"),
+    "🔴 a contact is this person's own visit, never a place or somebody else's row",
+  );
+  assert.ok(
+    integrity.includes('if (String(row.entered_by_hr_id ?? "").toUpperCase() === repHrId && !Number.isNaN(arrivedAt.getTime())) ownArrivals.push(arrivedAt);'),
+    "🔴 and only one that person's own phone sent",
+  );
   assert.ok(integrity.includes('String(row.entered_by_hr_id ?? "").toUpperCase() === repHrId'), "🔴 a save by a manager or an admin is not this phone online");
   assert.ok(integrity.includes("captured_at: input.fix.capturedAt.toISOString()"), "what is FILED keeps the arrival, so it agrees with the visit");
   assert.ok(integrity.includes("prior.capturedAt.getTime() !== input.fix.capturedAt.getTime()"), "the capture itself is still left out of its own history");
