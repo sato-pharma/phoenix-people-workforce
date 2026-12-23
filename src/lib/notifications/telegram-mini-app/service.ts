@@ -133,7 +133,13 @@ export async function decideMiniAppItem(
     return { message: "Write the reason first. The employee reads it.", ok: false, status: 400 };
   }
   if (decision === "approve" && kind === "leave") {
-    const earlier = await deps.earlierWaiting(id).catch(() => null);
+    let earlier: string | null;
+    try {
+      earlier = await deps.earlierWaiting(id);
+    } catch {
+      // A check that could not be read is never "nothing earlier is waiting": the approval takes the paid balance.
+      return { message: "This could not be checked just now. Decide it in Phoenix.", ok: false, status: 503 };
+    }
     if (earlier) return { message: earlier, ok: false, status: 409 };
   }
   try {

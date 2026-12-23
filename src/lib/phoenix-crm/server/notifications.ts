@@ -930,7 +930,7 @@ async function describePlanEdit(notice: Extract<PhoenixCrmNotice, { kind: "plan_
   const deciders = pending ? managers.filter((hrId) => nextKeys.has(personKey(hrId) ?? "")) : [];
   const others = managers.filter((hrId) => !deciders.includes(hrId));
   if (deciders.length > 0) {
-    deliveries.push({ ...base, recipients: deciders, title, message, tab: "team", idempotencyKey: key, oneTap: { id: notice.requestId, kind: "plan_edit" } });
+    deliveries.push({ ...base, recipients: deciders, title, message, tab: "team", idempotencyKey: key, oneTap: { id: notice.requestId, kind: "plan_edit", version: notice.version } });
   }
   if (others.length > 0) {
     deliveries.push({ ...base, recipients: others, title, message, tab: "team", idempotencyKey: deciders.length > 0 ? `${key}:fyi` : key });
@@ -1798,7 +1798,7 @@ async function describe(notice: PhoenixCrmNotice): Promise<Delivery | Delivery[]
           subjectHrId: notice.repHrId,
           // The bell clears it the same way the manager's copy is cleared: once the visit is decided.
           metadata: { visitId: notice.visitId },
-          oneTap: { id: notice.visitId, kind: "off_plan_visit" },
+          oneTap: { id: notice.visitId, kind: "off_plan_visit", version: notice.version },
         });
       }
     }
