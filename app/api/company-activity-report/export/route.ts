@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { writeAuditLog } from "@/lib/admin/audit";
 import { assertCompanyActivityReportReadAccess, resolveEmployeeIdentityId } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { todayInCairo } from "@/lib/date-only";
 import { getEmployeeDirectoryRows } from "@/lib/employees/employee-directory";
 import { generateCompanyActivityReportWorkbook } from "@/lib/company-activity-report/export";
 import { describeCompanyActivityFilters, filterCompanyActivityEmployees, parseCompanyActivityFilters } from "@/lib/company-activity-report/filters";
@@ -73,7 +74,8 @@ export async function GET(request: Request) {
     // a date the picker could never have produced.
     const { endDate, startDate } = resolveCompanyActivityReportRange(
       { endDate: url.searchParams.get("endDate"), startDate: url.searchParams.get("startDate") },
-      new Date().toISOString().slice(0, 10),
+      // Cairo's today, as the page reads it — never the server's UTC date.
+      todayInCairo(),
     );
 
     // The link carries the reader's on-screen filters — their slice, never their permissions (the

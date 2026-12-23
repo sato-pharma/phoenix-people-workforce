@@ -49,6 +49,17 @@ export function isDayAfterEmployeeExit(
   );
 }
 
+/**
+ * True when `dateIso` falls strictly before the employee's own hire date — the mirror of
+ * isDayAfterEmployeeExit, so a new joiner's days before they started get their own "before_hire"
+ * classification instead of reading as working days with nothing recorded. No hire date on file
+ * means no boundary.
+ */
+export function isDayBeforeEmployeeHire(employee: Pick<EmployeeDirectoryRow, "hireDate">, dateIso: string): boolean {
+  const hireDate = employee.hireDate ? String(employee.hireDate).slice(0, 10) : "";
+  return /^\d{4}-\d{2}-\d{2}$/.test(hireDate) && dateIso < hireDate;
+}
+
 export async function getCompanyActivityReport(input: {
   employees: EmployeeDirectoryRow[];
   startDate: string;
@@ -112,6 +123,7 @@ export async function getCompanyActivityReport(input: {
         hasAttendanceChannel,
         hasCrmChannel,
         isAfterExit: isDayAfterEmployeeExit(employee, dateIso),
+        isBeforeHire: isDayBeforeEmployeeHire(employee, dateIso),
       });
     });
 

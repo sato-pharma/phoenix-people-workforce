@@ -73,7 +73,13 @@ function dateOnlyOrNull(value: string | null | undefined) {
 function addMonthsToDateOnly(value: string | null | undefined, months: number) {
   const date = dateOnlyOrNull(value);
   if (!date) return null;
+  // Clamped to the target month's last day, the rule completedMonthsBetween already keeps (31 Jan
+  // completes on 28 Feb). setMonth alone rolls a day the month does not have into the NEXT month:
+  // 31 Aug + 6 months read 3 Mar, so a joiner's first six months ran three days long.
+  const day = date.getDate();
+  date.setDate(1);
   date.setMonth(date.getMonth() + months);
+  date.setDate(Math.min(day, new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()));
   return toDateOnlyString(date);
 }
 
@@ -295,7 +301,10 @@ export function getCompletedVacationPeriodEntitlementDays(input: {
   period: { entitlementDays: number; periodStart: string };
 }) {
   if (usesCalendarYearVacationReset(input.employeeHrId)) return input.period.entitlementDays;
-  return input.period.periodStart === input.hireDate ? firstYearAnnualEntitlementDays : input.period.entitlementDays;
+  // The first period starts at the person's unbroken service (continuous-service.ts), the date
+  // getVacationBalancePeriod itself counts from — never the re-hire date on the new record.
+  const serviceStart = toDateOnlyString(continuousServiceStartDate(input.employeeHrId, input.hireDate)) ?? input.hireDate;
+  return input.period.periodStart === serviceStart ? firstYearAnnualEntitlementDays : input.period.entitlementDays;
 }
 
 /** One balance period, as getVacationBalancePeriod answers it. */
@@ -311,10 +320,14 @@ export function pastVacationBalancePeriods(input: {
   employeeHrId: string;
   hireDate: string;
 }): VacationBalancePeriod[] {
-  if (compareDateOnly(input.currentPeriodStart, input.hireDate) <= 0) return [];
+  // Walked from the person's unbroken service, the date the periods themselves are counted from: a
+  // re-hired person's current period starts BEFORE the new record's hire date, so walking from that
+  // date found no earlier period and carried no debt.
+  const serviceStart = toDateOnlyString(continuousServiceStartDate(input.employeeHrId, input.hireDate)) ?? input.hireDate;
+  if (compareDateOnly(input.currentPeriodStart, serviceStart) <= 0) return [];
 
   const periods: VacationBalancePeriod[] = [];
-  let periodStart = input.hireDate;
+  let periodStart = serviceStart;
   let iterations = 0;
   while (compareDateOnly(periodStart, input.currentPeriodStart) < 0 && iterations < 50) {
     iterations++;

@@ -127,7 +127,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       );
     }
     return NextResponse.json(
-      { error: "vacation_attachment_add_failed", message: clientSafeErrorMessage(error, message), success: false },
+      { error: "vacation_attachment_add_failed", message: clientSafeErrorMessage(error, "Unable to add documents to this request."), success: false },
       { status: 400 },
     );
   } finally {

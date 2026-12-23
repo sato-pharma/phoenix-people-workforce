@@ -766,7 +766,12 @@ function summarizeEmployee(employee: EmployeeDirectoryRow): VacationEmployeeSumm
 function addMonthsToDateOnly(value: string | null | undefined, months: number) {
   const date = parseDateOnly(value);
   if (!date) return null;
+  // Clamped to the target month's last day, as in calculations.ts: 31 Aug + 6 months is 28 Feb, never
+  // 3 Mar, so the report's eligibility date and the pricing rule agree.
+  const day = date.getDate();
+  date.setDate(1);
   date.setMonth(date.getMonth() + months);
+  date.setDate(Math.min(day, new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()));
   return toDateOnlyString(date);
 }
 
@@ -2882,14 +2887,20 @@ export async function balanceSettledDaysInPeriod(input: {
   /** Injected only by the test — production always uses the admin client. */
   client: Pick<ReturnType<typeof getSupabaseAdmin>, "from"> = getSupabaseAdmin(),
 ): Promise<number> {
-  const compactHrId = input.employeeHrId.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const compactOf = (hrId: string) => hrId.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const compactHrId = compactOf(input.employeeHrId);
   if (!compactHrId) return 0;
+  // The person's own settlements and an earlier record's (continuous-service.ts), as the request
+  // read in approvedPaidDaysInPeriod already does. A plain eq for everyone without one.
+  const compactHrIds = [...new Set(ownAndEarlierRecordHrIds(input.employeeHrId).map(compactOf).filter(Boolean))];
 
   try {
-    let query = client
+    const settlementsForPerson = client
       .from("payroll_copilot_vacation_settlements")
-      .select("balance_days_consumed")
-      .eq("employee_hr_id_compact", compactHrId)
+      .select("balance_days_consumed");
+    let query = (compactHrIds.length > 1
+      ? settlementsForPerson.in("employee_hr_id_compact", compactHrIds)
+      : settlementsForPerson.eq("employee_hr_id_compact", compactHrId))
       .in("settlement_method", ["balance", "partial_balance", "defer_to_balance"])
       .is("superseded_at", null)
       .gte("start_date", input.periodStart)
@@ -3186,19 +3197,30 @@ export async function attendanceChargedDaysInPeriod(
 ): Promise<number> {
   const hrId = input.employeeHrId.trim();
   if (!hrId) return 0;
-  const { data, error } = await client
-    .from("attendance_annual_balance_charges")
-    .select("days")
-    .ilike("employee_hr_id", hrId.replace(/[\\%_]/g, (char) => `\\${char}`))
-    .gte("work_date", input.periodStart)
-    .lt("work_date", input.periodEnd);
-  if (error) {
-    const code = String((error as { code?: unknown }).code ?? "");
-    const message = String((error as { message?: unknown }).message ?? "").toLowerCase();
-    if (code === "PGRST205" || code === "42P01" || message.includes("could not find the table")) return 0;
-    throw new Error(typeof (error as { message?: unknown }).message === "string" ? (error as { message: string }).message : String(error));
+  // The person's own charges and an earlier record's (continuous-service.ts), as the request read in
+  // approvedPaidDaysInPeriod already does: one case-insensitive read per id, started together. Everyone
+  // without a link is still the single read it always was.
+  const reads = await Promise.all(
+    ownAndEarlierRecordHrIds(hrId).map((recordHrId) =>
+      client
+        .from("attendance_annual_balance_charges")
+        .select("days")
+        .ilike("employee_hr_id", recordHrId.replace(/[\\%_]/g, (char) => `\\${char}`))
+        .gte("work_date", input.periodStart)
+        .lt("work_date", input.periodEnd),
+    ),
+  );
+  let chargedDays = 0;
+  for (const { data, error } of reads) {
+    if (error) {
+      const code = String((error as { code?: unknown }).code ?? "");
+      const message = String((error as { message?: unknown }).message ?? "").toLowerCase();
+      if (code === "PGRST205" || code === "42P01" || message.includes("could not find the table")) return 0;
+      throw new Error(typeof (error as { message?: unknown }).message === "string" ? (error as { message: string }).message : String(error));
+    }
+    chargedDays += (data ?? []).reduce((sum, row) => sum + numberValue((row as { days?: unknown }).days), 0);
   }
-  return (data ?? []).reduce((sum, row) => sum + numberValue((row as { days?: unknown }).days), 0);
+  return chargedDays;
 }
 
 /**
@@ -4133,8 +4155,12 @@ async function buildAdminVacationMutationPayload(input: {
       period_start: balance.periodStart,
       start_date: startDate,
       status,
-      submitted_by_hr_id: actorHrId ?? employee.hrId,
-      submitted_by_login_id: input.access.loginId ?? null,
+      // Who SUBMITTED a request is written once, when an admin creates it. An admin edit of an
+      // existing request leaves the two columns alone, or the employee who filed it is replaced by
+      // the admin who corrected a date.
+      ...(input.existing
+        ? {}
+        : { submitted_by_hr_id: actorHrId ?? employee.hrId, submitted_by_login_id: input.access.loginId ?? null }),
       unpaid_duration_days: balance.unpaidDurationDays,
       unpaid_reason: balance.unpaidReason,
       updated_at: new Date().toISOString(),
@@ -4205,7 +4231,9 @@ export async function updateVacationRequestAsAdmin(access: AccessContext, input:
     .eq("id", existing.id)
     .eq("status", existing.status)
     .select("*")
-    .single();
+    // maybeSingle, never single: a lost race updates no row, and single() answers that with its own
+    // PGRST116 error, so the clear conflict message below was never reached.
+    .maybeSingle();
 
   if (error) throw new Error(typeof (error as { message?: unknown }).message === "string" ? (error as { message: string }).message : String(error));
   if (!data) throw new Error("Vacation request was updated by another user. Refresh and try again.");

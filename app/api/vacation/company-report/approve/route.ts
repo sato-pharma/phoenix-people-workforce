@@ -47,6 +47,12 @@ export async function POST(request: Request) {
     if (!hrId || !startDate || !endDate) {
       return NextResponse.json({ error: "invalid_request", message: "hrId, startDate, and endDate are required.", success: false }, { status: 400 });
     }
+    // One CRM Signal row is one date, and the report always sends the two dates equal. The overlap
+    // guard below reads startDate alone, so a wider range would be written with only its first day
+    // checked against the leave already on file.
+    if (endDate !== startDate) {
+      return NextResponse.json({ error: "invalid_request", message: "A CRM Signal row covers one date: startDate and endDate must be the same day.", success: false }, { status: 400 });
+    }
     if (![0.5, 1].includes(workingDays)) {
       return NextResponse.json({ error: "invalid_request", message: "workingDays must be 0.5 or 1 for a single CRM Signal row.", success: false }, { status: 400 });
     }
@@ -92,11 +98,14 @@ export async function POST(request: Request) {
     // ranges and only after the cache refreshes, so enforce it here at write time too.
     // Match the same uppercased employee_hr_id convention approvedPaidDaysInPeriod uses, so this
     // catches exactly the rows that would otherwise be double-counted.
+    // Only a LIVE request blocks: waiting for a decision, or approved. A `returned` request is back
+    // with the employee and holds no day (LIVE_VACATION_STATUSES in src/lib/vacation/service.ts), so
+    // it must not stop the reviewer recording the leave the CRM shows was taken.
     const { data: overlapping, error: overlapError } = await getSupabaseAdmin()
       .from("v2_vacation_requests")
       .select("id,start_date,end_date,status")
       .eq("employee_hr_id", hrId.toUpperCase())
-      .not("status", "in", "(rejected,cancelled)")
+      .in("status", ["needs_assignment", "pending_manager", "pending_hr", "approved"])
       .lte("start_date", startDate)
       .gte("end_date", startDate)
       .limit(1);

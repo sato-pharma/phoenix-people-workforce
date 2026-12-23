@@ -18,12 +18,14 @@ import {
   resolveCompanyActivityReportRange,
 } from "@/lib/company-activity-report/range";
 import { getCompanyActivityReport } from "@/lib/company-activity-report/service";
+import { todayInCairo } from "@/lib/date-only";
 import { getEmployeeDirectoryRows } from "@/lib/employees/employee-directory";
 
 export const dynamic = "force-dynamic";
 
+// Today in CAIRO, never the server's UTC date — the same day the summary page counts to.
 function todayIso() {
-  return new Date().toISOString().slice(0, 10);
+  return todayInCairo();
 }
 
 /** Same collapsing rule as the summary page — a repeated query key must resolve identically on

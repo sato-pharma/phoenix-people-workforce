@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
 import {
   getVacationRequestTimeline,
@@ -42,6 +43,9 @@ export async function GET(
         { headers: { "Retry-After": String(error.retryAfterSeconds) }, status: 429 },
       );
     }
-    return NextResponse.json({ error: "vacation_timeline_failed", message, success: false }, { status: 400 });
+    return NextResponse.json(
+      { error: "vacation_timeline_failed", message: clientSafeErrorMessage(error, "Unable to load vacation timeline."), success: false },
+      { status: 400 },
+    );
   }
 }

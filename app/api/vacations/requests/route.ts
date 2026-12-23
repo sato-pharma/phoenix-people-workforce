@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 import { assertPermission } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import {
@@ -24,6 +25,9 @@ import {
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/** The most sick documents one request may reference by storage path — the form's own limit (MAX_SICK_DOCUMENTS). */
+const maxSickAttachmentsPerRequest = 10;
 
 function formText(formData: FormData, key: string) {
   return String(formData.get(key) ?? "").trim();
@@ -121,6 +125,18 @@ export async function POST(request: Request) {
       const compensatoryAttachmentStoragePath = compensatoryAttachment
         ? ""
         : formText(body, "compensatoryAttachmentStoragePath");
+      // Bounded before any storage call: every referenced upload is downloaded into this function's
+      // memory below, and a list of paths costs the caller nothing to make long.
+      if (sickAttachmentStoragePaths.length > maxSickAttachmentsPerRequest) {
+        return NextResponse.json(
+          {
+            error: "too_many_files",
+            message: `Up to ${maxSickAttachmentsPerRequest} documents can be attached to one request. You can upload more after submitting.`,
+            success: false,
+          },
+          { status: 400 },
+        );
+      }
       if (
         sickAttachmentStoragePaths.some(
           (path) => !isOwnPendingVacationAttachmentPath({ hrId: access.hrId, kind: "sick", storagePath: path }),
@@ -208,7 +224,16 @@ export async function POST(request: Request) {
         { headers: { "Retry-After": String(error.retryAfterSeconds) }, status: 429 },
       );
     }
-    return NextResponse.json({ error: "vacation_request_failed", message, success: false }, { status: 400 });
+    // Database text never reaches the screen: a rule's own sentence passes through, anything the
+    // database or storage wrote is replaced by the fixed one and goes to the log.
+    return NextResponse.json(
+      {
+        error: "vacation_request_failed",
+        message: clientSafeErrorMessage(error, "Unable to submit vacation request."),
+        success: false,
+      },
+      { status: 400 },
+    );
   } finally {
     await Promise.all(pendingAttachmentPaths.map((path) => removePendingVacationAttachment(path)));
   }

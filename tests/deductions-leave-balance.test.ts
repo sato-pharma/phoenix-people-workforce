@@ -337,6 +337,13 @@ export async function runDeductionsLeaveBalanceTests() {
     assert.ok(isWithinFirstSixMonths({ hireDate: "2026-08-02", referenceDate: "2026-09-26" }));
     assert.ok(!isWithinFirstSixMonths({ hireDate: "2026-08-02", referenceDate: "2027-03-01" }));
     assert.ok(!isWithinFirstSixMonths({ hireDate: null, referenceDate: "2026-09-26" }));
+    // Six months from the 31st end on the LAST day of a shorter month, never three days into the next:
+    // hired 31 Aug 2026, the six months are complete on 28 Feb 2027.
+    assert.ok(isWithinFirstSixMonths({ hireDate: "2026-08-31", referenceDate: "2027-02-27" }));
+    assert.ok(
+      !isWithinFirstSixMonths({ hireDate: "2026-08-31", referenceDate: "2027-02-28" }),
+      "HEADLINE: 31 Aug + 6 months is 28 Feb, not 3 Mar",
+    );
 
     // A LEAVE REQUEST is unchanged: a man 8 weeks in still cannot take paid annual leave.
     const asRequested = calculateVacationPayment({
