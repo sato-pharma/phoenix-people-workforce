@@ -231,7 +231,7 @@ export function runPhoenixCrmFieldReachTests() {
 
     // The server says whether he is connected — the very row the Notification Settings panel reads.
     const settings = source("src/lib/notifications/settings.ts");
-    const connected = settings.slice(settings.indexOf("export async function isTelegramConnected("), settings.indexOf("export async function saveNotificationPreferences("));
+    const connected = settings.slice(settings.indexOf("export async function isTelegramConnected("), settings.indexOf("export async function telegramReachedHrIds("));
     assert.ok(connected.includes('.from("telegram_connections")'), "it reads the connection row");
     assert.ok(connected.includes('.eq("user_id", userId)') && connected.includes('.order("updated_at", { ascending: false })'), "keyed and ordered exactly as getNotificationSettings reads it");
     assert.ok(connected.includes('.status === "connected"'), "connected means connected — a pending link is not");
@@ -322,8 +322,11 @@ export function runPhoenixCrmFieldReachTests() {
     assert.equal(title(1, 1), "Your rep does not get Phoenix CRM messages on Telegram");
 
     const read = source("src/lib/phoenix-crm/server/team-telegram.ts");
-    assertBefore(read, "return null;", '.from("telegram_connections")', "a viewer it is not for costs no read and receives nothing");
-    assert.ok(read.includes(".filter(isLiveTelegramConnection)"), "pressed Connect and never START is still missing");
+    const settingsSource = source("src/lib/notifications/settings.ts");
+    assertBefore(read, "return null;", "telegramReachedHrIds(hrIds)", "a viewer it is not for costs no read and receives nothing");
+    const reachedRead = settingsSource.slice(settingsSource.indexOf("export async function telegramReachedHrIds("), settingsSource.indexOf("export async function saveNotificationPreferences("));
+    assert.ok(reachedRead.includes("if (isLiveTelegramConnection(row)) reached.add("), "pressed Connect and never START is still missing");
+    assert.ok(reachedRead.includes("if (error) throw error;"), "an unreadable table throws, never 'nobody is connected'");
     assert.match(read, /catch \(error\) \{[\s\S]*return null;/, "an unreadable status is never 'not connected'");
     assert.doesNotMatch(read, /createSystemNotification|notifyPhoenixCrm|sendPhoenixEmail|\.(insert|update|upsert|delete)\(/, "it tells nobody and writes nothing");
     assert.ok(source("src/lib/phoenix-crm/server/overview.ts").includes("loadTeamTelegramOrNull(viewer),"), "read beside the counts, never before the page answers");

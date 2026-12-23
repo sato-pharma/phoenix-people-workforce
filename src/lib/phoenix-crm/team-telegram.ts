@@ -56,7 +56,7 @@ export function teamTelegramPeople(
 /** The list itself: everybody under him, less the ones whose connection delivers, by name. */
 export function teamTelegramOf(
   people: ReadonlyArray<{ hrId: string; area: string | null }>,
-  connected: ReadonlySet<string | null>,
+  connected: ReadonlySet<string>,
   nameFor: (hrId: string) => string,
 ): TeamTelegram | null {
   if (people.length === 0) return null;
