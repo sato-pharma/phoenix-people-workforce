@@ -235,6 +235,15 @@ export function isSingleVisitDayAskLive(status: unknown, visitDate: string, cair
   return (status === "pending" || status === "first_approved") && visitDate >= cairoToday;
 }
 
+/**
+ * Does this ask still hold its date against a new ask? An approved one always; one asked or passed on only while
+ * its day has not passed — the daily pass closes it a day late, and until then it must not take one of the week's
+ * two extra dates. The database counts the same way (`phoenix_crm_raise_manager_single_visit_day`).
+ */
+export function askHoldsItsDate(status: SingleVisitDayAskStatus, visitDate: string, cairoToday: string): boolean {
+  return status === "approved" || isSingleVisitDayAskLive(status, visitDate, cairoToday);
+}
+
 /** What his screen says about one ask, given who it waits on. */
 export function singleVisitDayAskStatusLabel(status: SingleVisitDayAskStatus, waitingOnName: string | null, live: boolean): string {
   if ((status === "pending" || status === "first_approved") && !live) return "Closed when the day passed";
@@ -1567,6 +1576,12 @@ export function managerSeniorPeople(visit: Pick<ManagerSeniorVisit, "seniorHrId"
   return out;
 }
 
+/** Every rep who holds a territory of an area, by name, or null when nobody does. Two lines can each hold one. */
+export function areaRepNames(seats: ReadonlyArray<{ occupantHrId?: string | null }>, nameFor: (hrId: string) => string): string | null {
+  const reps = [...new Set(seats.map((seat) => personKey(seat.occupantHrId)).filter((key): key is string => Boolean(key)))];
+  return reps.length > 0 ? joinPeopleNames(reps.map(nameFor)) : null;
+}
+
 /** "Hany Saad", "Hany Saad and Ali Mohamed", "A, B and C" — names said as a sentence says them. */
 export function joinPeopleNames(names: ReadonlyArray<string>): string {
   const list = names.filter((name) => name.trim().length > 0);
@@ -1673,6 +1688,11 @@ export function managerEvidenceKey(input: {
   areaSeatId?: string | null;
   /** A With a rep row that names no customer: the Training Manager's, or one whose customers were optional. */
   repAlone?: boolean;
+  /**
+   * With my manager: everyone he planned to go with. One visit answers an area on both halves of a day only when
+   * both halves name the SAME people; a morning with one manager and an afternoon with another are two visits to make.
+   */
+  seniorHrIds?: ReadonlyArray<string>;
 }): string | null {
   if (input.kind === "with_rep") {
     if (input.repSeatId && input.customerId) return `rep|${input.repSeatId}|${input.date}|${input.customerId}`;
@@ -1681,7 +1701,11 @@ export function managerEvidenceKey(input: {
   }
   if (input.kind === "with_area") return input.areaSeatId ? `area|${input.date}|${input.areaSeatId}` : null;
   if (input.kind === "with_dm") return input.areaSeatId ? `dm|${input.date}|${input.areaSeatId}` : null;
-  if (input.kind === "with_senior") return input.areaSeatId ? `sr|${input.date}|${input.areaSeatId}` : null;
+  if (input.kind === "with_senior") {
+    if (!input.areaSeatId) return null;
+    const people = [...new Set(input.seniorHrIds ?? [])].sort().join("+");
+    return people ? `sr|${input.date}|${input.areaSeatId}|${people}` : `sr|${input.date}|${input.areaSeatId}`;
+  }
   if (input.kind === "single_visit") {
     if (input.customerId) return `own|${input.date}|c:${input.customerId}`;
     if (input.managerCustomerId) return `own|${input.date}|m:${input.managerCustomerId}`;
@@ -1689,6 +1713,101 @@ export function managerEvidenceKey(input: {
     return input.areaSeatId ? `ownarea|${input.date}|${input.areaSeatId}` : null;
   }
   return null;
+}
+
+/**
+ * 🔴 A rep's week on ONE day — never the week's status column (`.claude/rules/phoenix-crm-week-plan.md`): a week
+ * returned for one day is still sent on its other days, and only that day is back with the rep (`notSentDays`).
+ */
+export function repDayState<S extends "sent" | "not_sent" | "old_crm" | "no_plan">(
+  week: { state: S; notSentDays?: ReadonlyArray<string> } | null | undefined,
+  date: string,
+): S | "not_sent" | "no_plan" {
+  if (!week) return "no_plan";
+  return week.state === "sent" && week.notSentDays?.includes(date) ? "not_sent" : week.state;
+}
+
+/** A duplicate-key refusal that names the client-ref index: the ref is already on a visit, which may be somebody else's. */
+export function isClientRefCollision(error: unknown): boolean {
+  const text = `${String((error as { message?: unknown } | null)?.message ?? "")} ${String((error as { details?: unknown } | null)?.details ?? "")}`;
+  return text.includes("phoenix_crm_manager_visits_client_ref_uniq") || text.includes("(client_ref)");
+}
+
+/**
+ * 🔴 A HALF-DAY PLANNED WITH SEVERAL PEOPLE IS DONE ONLY WHEN ONE VISIT NAMES THEM ALL (owner, 2026-11-17: "the
+ * half-day he planned, not part of it"). `keys` holds one `srv|<seat>|<date>|<visit>|<person>` per person a chain
+ * visit names, so two separate visits that each name one of two planned managers never add up to a visit with both.
+ */
+export function oneVisitNamesEveryone(keys: ReadonlySet<string> | undefined, seatId: string, date: string, people: ReadonlyArray<string>): boolean {
+  if (!keys || people.length === 0) return false;
+  const prefix = `srv|${seatId}|${date}|`;
+  const first = `|${people[0]}`;
+  for (const key of keys) {
+    if (!key.startsWith(prefix) || !key.endsWith(first)) continue;
+    const visitId = key.slice(prefix.length, key.length - first.length);
+    if (visitId && !visitId.includes("|") && people.every((person) => keys.has(`${prefix}${visitId}|${person}`))) return true;
+  }
+  return false;
+}
+
+/** A visit he logged from his plan: the half it was made on, and what that half was planned as when he logged it. */
+export type LoggedPlannedVisit = {
+  id: string;
+  /** `c:<customer>` / `m:<own customer>`. */
+  customerKey: string | null;
+  half: ManagerHalf | null;
+  /** The half-day it stands on now; null once a save rewrote that half. */
+  slotId: string | null;
+  isUnplanned: boolean;
+  plannedKind: string | null;
+  plannedWithHrIds: ReadonlyArray<string>;
+};
+
+/** A half-day of the day as the plan holds it now. */
+export type PlannedHalfNow = {
+  slotId: string;
+  half: ManagerHalf;
+  kind: ManagerSlotKind;
+  withHrIds: ReadonlyArray<string>;
+  customerKeys: ReadonlyArray<string>;
+};
+
+/**
+ * 🔴 WHERE THE VISITS HE LOGGED FROM HIS PLAN STAND ONCE A HALF-DAY IS SAVED AGAIN. The save writes the half afresh, so
+ * its visits lose their half-day. Each goes to the half of that day that lists its customer, is the kind it was logged
+ * on and names the same people — its own half first, the other when the doctor was moved — and is planned again. One
+ * that fits no half is unplanned until a later save lists it, because the board saves every tick on its own: an untick
+ * put back must bring the visit back. A visit made alone never turns into one made with a manager, nor one made with
+ * one manager into one made with another. A visit still on a half-day is left as it is.
+ */
+export function plannedVisitsAfterResave(input: { visits: ReadonlyArray<LoggedPlannedVisit>; halves: ReadonlyArray<PlannedHalfNow> }): {
+  link: Array<{ slotId: string; half: ManagerHalf; visitIds: string[] }>;
+  unplanned: string[];
+} {
+  const peopleKey = (hrIds: ReadonlyArray<string>) => [...new Set(hrIds.map((hrId) => personKey(hrId)).filter(Boolean))].sort().join("+");
+  const link = new Map<string, { slotId: string; half: ManagerHalf; visitIds: string[] }>();
+  const unplanned: string[] = [];
+  for (const visit of input.visits) {
+    if (visit.slotId) continue;
+    const { customerKey } = visit;
+    const fits = input.halves.filter(
+      (half) =>
+        holdsPlannedDoctors(half.kind) &&
+        half.kind === visit.plannedKind &&
+        customerKey !== null &&
+        half.customerKeys.includes(customerKey) &&
+        peopleKey(half.withHrIds) === peopleKey(visit.plannedWithHrIds),
+    );
+    const target = fits.find((half) => half.half === visit.half) ?? fits[0];
+    if (target) {
+      const entry = link.get(target.slotId) ?? { slotId: target.slotId, half: target.half, visitIds: [] };
+      entry.visitIds.push(visit.id);
+      link.set(target.slotId, entry);
+    } else if (!visit.isUnplanned) {
+      unplanned.push(visit.id);
+    }
+  }
+  return { link: [...link.values()], unplanned };
 }
 
 /** One planned customer of a sent week, as the report's counts read it. */

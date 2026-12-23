@@ -640,15 +640,19 @@ export async function loadManagerPhoneArrivals(input: {
   const arrivals = new Map<string, Date[]>();
   const wanted = new Set(input.hrIds.map((hrId) => hrId.trim().toUpperCase()).filter(Boolean));
   if (wanted.size === 0) return arrivals;
-  const { data, error } = await getSupabaseAdmin()
-    .from("phoenix_crm_manager_visits")
-    .select("created_at, entered_by_hr_id")
-    .in("entered_by_hr_id", [...wanted])
-    .eq("is_test", input.isTest)
-    .gte("created_at", input.sinceIso)
-    .limit(500);
-  if (error) throw new Error(`Could not read when the managers' phones reached Phoenix: ${error.message}`);
-  for (const row of (data ?? []) as Array<{ created_at: string | null; entered_by_hr_id: string | null }>) {
+  // Paged, never cut: a hard limit with no order dropped arbitrary arrivals once more than 500 matched, and a
+  // claimed wait was then tested against an incomplete list.
+  const rows = await fetchAllRowsKeyset<Row>(
+    () =>
+      getSupabaseAdmin()
+        .from("phoenix_crm_manager_visits")
+        .select("id, created_at, entered_by_hr_id")
+        .in("entered_by_hr_id", [...wanted])
+        .eq("is_test", input.isTest)
+        .gte("created_at", input.sinceIso),
+    { cursorColumn: "id", cursorOf: (row) => String(row.id) },
+  );
+  for (const row of rows) {
     const sender = String(row.entered_by_hr_id ?? "").toUpperCase();
     const arrivedAt = new Date(String(row.created_at));
     if (!wanted.has(sender) || Number.isNaN(arrivedAt.getTime())) continue;

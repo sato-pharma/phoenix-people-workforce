@@ -148,8 +148,10 @@ it; an unreadable switch keeps it open too, because a refused save loses a real 
 with no rep the visit form does not pre-pick Double visit — it says where his visit goes instead. The
 25 visits already logged stay as they were.
 
-Re-saving a single-visit half-day writes it afresh, so the visits he already logged against it are
-handed to the new half-day (`relinkPlannedVisits`) — planned ones of that day and half only. With a
+Re-saving a half-day writes it afresh, so the visits he already logged on it lose their half-day. Each
+visit remembers what it was planned on (`planned_kind`, `planned_with_hr_ids`), and after every save
+`settlePlannedVisitsOfDay` puts it back on the half of that day that lists its customer, is the same
+kind and names the same people; one that fits none reads unplanned until a later save lists it. With a
 rep, a new tick must be on that rep's own half-day (`assertOnTheRepsHalf`); a customer he ticked
 before the rep dropped him stays, flagged, and the board keeps that rep selectable so the tick can be
 seen and taken off.
@@ -951,7 +953,7 @@ send is refused. Pinned by `tests/phoenix-crm-manager-admin-work.test.ts`.
 
 **What it shows.** Every planner of the circle with an APPROVED week, the viewer first, then the sales managers, then by name; the viewer's own week in whatever state it is. Each day's morning and afternoon with the half-day's kind edge, as on District Managers' Plans. Where two managers are with the same person — the same rep, the same district manager or an area in common — on the same DATE (either half), each half-day carries a sky line naming the other: never red, never a warning (the 2026-10-24 rule for chain visits).
 
-**The Conflict Request.** A planner sends one from another manager's approved half-day that is with a person and not yet passed, with an optional message (500 characters); one open request per half-day per sender. The recipient answers I will change my plan, We go together, or My plan stays, with an optional note; the sender may withdraw it while it is open. Each step tells the other side in-app, by Telegram and on the phone — never email, as every Phoenix CRM notice. Nothing in it changes either plan: the plan changes only through the plan's own edit flow.
+**The Conflict Request.** A planner sends one from another manager's approved half-day that is with a person and not yet passed, with an optional message (500 characters); one open request per half-day per sender, and once that half-day is about somebody else his new request takes the old one's place. The recipient answers I will change my plan, We go together, or My plan stays, with an optional note; the sender may withdraw it while it is open. Each step tells the other side in-app, by Telegram and on the phone — never email, as every Phoenix CRM notice. Nothing in it changes either plan: the plan changes only through the plan's own edit flow.
 
 **The sales manager first.** When the sender is a regional or national sales manager and the recipient a product manager or the Training Manager, "My plan stays" is not offered and the server refuses it; when the sender is the product manager or Training Manager, the sales manager may answer "My plan stays". Two sales managers, or two of the other side: all three answers. Both sides read one line saying whose plan comes first.
 

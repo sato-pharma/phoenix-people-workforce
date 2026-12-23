@@ -46,6 +46,7 @@ import {
   districtPlanWeekPositionLine,
   districtRepLeaveLine,
   districtRepManagersLine,
+  districtRepWeekLine,
   isDistrictPlanSentState,
 } from "@/lib/phoenix-crm/server/district-plans-summary";
 
@@ -274,7 +275,7 @@ export async function buildDistrictPlansWorkbook(report: DistrictManagersPlans, 
             week.managerName,
             rep.name,
             rep.territory,
-            DISTRICT_PLAN_REP_WEEK_LABEL[rep.weekState],
+            districtRepWeekLine(rep),
             districtRepLeaveLine(rep, report.weekStart) ?? "",
             districtRepManagersLine(rep),
             rep.managerHalves,

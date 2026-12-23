@@ -18,7 +18,7 @@ import { conflictError, forbiddenError, notFoundError, validationError } from "@
 import { formatPhoenixLongDate } from "@/lib/i18n/format";
 import { logWarning } from "@/lib/observability/log";
 import {
-  holdsAnExtraDay,
+  askHoldsItsDate,
   isSingleVisitDayAskLive,
   isSingleVisitDayAskStatus,
   managerAskStage,
@@ -88,9 +88,17 @@ function waitingOnOf(ask: Pick<SingleVisitDayAskRow, "status" | "approverHrId" |
   return null;
 }
 
-/** The dates an ask already holds — asked, passed on or approved — which no second ask may take. */
-function heldDatesOf(asks: ReadonlyArray<SingleVisitDayAskRow>): Set<string> {
-  return new Set(asks.filter((ask) => holdsAnExtraDay(ask.status)).map((ask) => ask.visitDate));
+/**
+ * The dates an ask already holds — asked, passed on or approved — which no second ask may take. An ask nobody
+ * decided before its day passed holds nothing, even before the daily pass closes it (`askHoldsItsDate`);
+ * the database counts the same way (migration 20261223).
+ */
+function heldDatesOf(asks: ReadonlyArray<SingleVisitDayAskRow>, cairoToday: string): Set<string> {
+  return new Set(
+    asks
+      .filter((ask) => askHoldsItsDate(ask.status, ask.visitDate, cairoToday))
+      .map((ask) => ask.visitDate),
+  );
 }
 
 /** GET: his asks for this week and the coming one, and the days he may still ask for. */
@@ -106,7 +114,7 @@ export async function loadSingleVisitDaysView(viewer: PhoenixCrmViewer, isTest: 
     days.length > 0 ? loadPlanHolidays(days[0], days[days.length - 1]) : Promise.resolve(new Map<string, string>()),
   ]);
   const names = await loadPeopleNames(asks.map(waitingOnOf));
-  const held = heldDatesOf(asks);
+  const held = heldDatesOf(asks, viewer.cairoToday);
   const canAsk = viewer.canCreate && !(viewer.isSuperAdmin && !viewer.isTestPersona);
   return {
     canAsk,
@@ -195,7 +203,7 @@ export async function askSingleVisitDay(viewer: PhoenixCrmViewer, raw: unknown):
   const reason = noteOf(body.reason);
   const asks = await loadSingleVisitDayAsks({ managerHrId: writer.hrId, weekStarts: managerPlanWeeks(viewer.cairoToday), isTest });
   const holidays = await loadPlanHolidays(date, date);
-  const refusal = singleVisitDayAskError({ date, cairoToday: viewer.cairoToday, holiday: holidays.get(date) ?? null, heldDates: heldDatesOf(asks) });
+  const refusal = singleVisitDayAskError({ date, cairoToday: viewer.cairoToday, holiday: holidays.get(date) ?? null, heldDates: heldDatesOf(asks, viewer.cairoToday) });
   if (refusal) throw validationError(refusal);
 
   const approvers = await managerApproversFor(viewer.org, writer);

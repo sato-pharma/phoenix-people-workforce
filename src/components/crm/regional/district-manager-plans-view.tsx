@@ -20,7 +20,6 @@ import type { DistrictManagersPlans, DistrictManagerWeek, DistrictPlanHalf, Dist
 import { regionGroupCaption, regionManagerTitle } from "@/lib/phoenix-crm/region-manager-groups";
 import {
   DISTRICT_PLAN_KIND_EDGE,
-  DISTRICT_PLAN_REP_WEEK_LABEL,
   DISTRICT_PLAN_STATE_EDGE,
   customersWord,
   districtPlanAnchor,
@@ -32,6 +31,7 @@ import {
   districtPlanWeekFigures,
   districtRepLeaveLine,
   districtRepManagersLine,
+  districtRepWeekLine,
   districtRepsWord,
   filterDistrictPlanWeeks,
   halfDaysWord,
@@ -125,7 +125,7 @@ function TeamReps({ week, weekStart }: { week: DistrictManagerWeek; weekStart: s
                     <span className="block text-phx-sm font-black text-slate-900">{rep.name}</span>
                     <span className="block text-phx-xs text-slate-500">{rep.territory}</span>
                   </th>
-                  <td className={`px-4 py-2 text-phx-sm font-semibold ${REP_WEEK_TONE[rep.weekState]}`}>{DISTRICT_PLAN_REP_WEEK_LABEL[rep.weekState]}</td>
+                  <td className={`px-4 py-2 text-phx-sm font-semibold ${REP_WEEK_TONE[rep.weekState]}`}>{districtRepWeekLine(rep)}</td>
                   <td className="break-words px-4 py-2 text-phx-sm text-slate-600">{districtRepLeaveLine(rep, weekStart) ?? "None"}</td>
                   <td className={`break-words px-4 py-2 text-phx-sm ${rep.managers.length ? "text-slate-700" : "font-semibold text-slate-500"}`}>{districtRepManagersLine(rep)}</td>
                   <td className="px-4 py-2 text-right text-phx-sm font-semibold tabular-nums text-slate-900">{rep.managerHalves}</td>
@@ -139,7 +139,7 @@ function TeamReps({ week, weekStart }: { week: DistrictManagerWeek; weekStart: s
                 <p className="break-words text-phx-sm font-black text-slate-900">{rep.name}</p>
                 <p className="break-words text-phx-xs text-slate-500">{rep.territory}</p>
                 <p className="break-words text-phx-sm">
-                  <span className={`font-semibold ${REP_WEEK_TONE[rep.weekState]}`}>Own week: {DISTRICT_PLAN_REP_WEEK_LABEL[rep.weekState]}</span>
+                  <span className={`font-semibold ${REP_WEEK_TONE[rep.weekState]}`}>Own week: {districtRepWeekLine(rep)}</span>
                   {districtRepLeaveLine(rep, weekStart) ? <span className="text-slate-600"> · {districtRepLeaveLine(rep, weekStart)}</span> : null}
                 </p>
                 <p className="break-words text-phx-sm text-slate-700">
