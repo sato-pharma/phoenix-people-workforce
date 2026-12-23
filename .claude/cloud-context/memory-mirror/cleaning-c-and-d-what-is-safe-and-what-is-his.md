@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 453ea57a-dd73-4add-b162-dfd4bcdd8216
-  modified: 2026-12-13T22:35:04.066Z
+  modified: 2026-12-23T03:18:45.133Z
 ---
 
 Owner, 4 Dec and 14 Dec 2026: "clean local drive c and d". C: is 293 GB, D: ~91 GB, one physical disk.
@@ -25,3 +25,38 @@ Owner, 4 Dec and 14 Dec 2026: "clean local drive c and d". C: is 293 GB, D: ~91 
   disk; Clipchamp and WhatsApp data; OneDrive; Downloads; `D:\C-Offload\Local\npm-cache\_npx` (tools live
   sessions run). Windows update leftovers (WinSxS 14.7 GB, `$WinREAgent`) need his admin Yes.
 - 14 Dec result: C: 14.8 → 25.6 GB free, D: 15.1 → 16.4 GB.
+- **23 Dec 2026 run ("CLEAN DRIVE C AS MUCH AS U CAN"):** he approved, by multiple choice, deleting 10 named Downloads
+  files, uninstalling Trae, Trae Solo, Void and both Google Cloud tools copies, and moving three old folders
+  (Downloads archive of 7 Nov, Recovered External Drive, Recovered-C-Offload, 17.7 GB, 19,161 files) to
+  `D:\Moved from C - 23 Dec 2026`, with a link left at each old path. 🔴 Never put new moves in `D:\C-Offload`: part of
+  it was lost on 14 Dec. The 21 dead C: links into it were repaired the same night (below).
+- **How to do it fast:** `du` times out here; use a .NET enumerator (4 threads, skip links). Write the clean-up script
+  with the Write tool, dry run first, never touching a document extension even inside a cache. In idle scratch folders the
+  weight is test-browser profiles, `.npz` arrays and `sym` folders. Docker he chose to keep.
+- 23 Dec result: C: 11.9 → 45.8 GB free, D: 37.6 → 20.6 GB (every moved file matched its fingerprint). Admin steps
+  (Void, Google Cloud, Windows update clean-up) went through ONE Windows prompt he pressed Yes on.
+- 🔴 **AppData has TWO views.** A folder link this app makes under AppData lives in its private view
+  (`AppData\Local\Packages\Claude_pzs8sxrjxfjjc\LocalCache\{Local,Roaming}`); his own Windows never sees it. 15 of the 21
+  dead links were only there, while his Mailbird, Brave, Vivaldi, Telegram and Zoom folders were real and healthy. Judge an
+  AppData folder, and any HKCU uninstall entry, from HIS terminal (`run_in_terminal`), never from Bash.
+- An uninstaller started from this app leaves the program in his installed-apps list (its HKCU delete is private): run it
+  from his terminal. Saved entries and shortcuts: `~/.claude/backups/uninstall-entries-20261223`.
+- LibreOffice, HitPaw and Miniforge were lost on 14 Dec; he chose to clear them, not reinstall. VS Code (damaged since
+  11 Oct 2026) was reinstalled on 23 Dec, version 1.151.1, from his terminal with winget. Its extensions folder was also
+  lost on 14 Dec; the seven names came back from `AppData\Roaming\Code\logs` ("_doActivateExtension"). Settings backup:
+  `~/.claude/backups/vscode-user-20261223`. MarsCode (Trae's helper) he had removed again the same night.
+- 23 Dec, his word: the nine clean Codex worktrees in `C:\Users\satoh\.codex\worktrees` were removed with `git worktree
+  remove`, every branch kept. 🔴 Their "2.9 GB" was mostly pnpm hard links counted once per copy: the disk gave back well
+  under 1 GB, and only after `pnpm store prune`. Never quote a worktree's folder size as the space it will free. 🔴 A Phoenix copy there holds a `node_modules` junction into the PRIMARY: `rmdir` the
+  junction first, and scan every copy for links that point outside it, before removing any.
+- **23 Dec 2026, drive D ("Clean drive D too"), all by multiple choice:** cleared the npm cache, the `phoenix-agents`
+  Linux disk (`wsl --unregister` from HIS terminal; its commit was on GitHub first), Google Drive's local copies (7.8 GB),
+  the June project copies, old installers, and the website and film-kit packages. D: 7.7 → 25.9 GB free before the archive
+  join. Every html/pdf/xlsx/docx/svg stayed (164 in the June copies). The film kit had no lock file: its installed
+  versions were saved as `D:\SOS\screens\film-kit\sosfilm\pnpm-lock.yaml` first.
+- **How the Google Drive cache was proven safe:** app closed, no pending operations, and every cached file matched a live,
+  untrashed cloud item by size in the app's own database. A cache file with no such match is his only copy: leave it.
+- **The archive's hard links broke in its 14 Dec move to D:** (a day-folder file is meant to be a hard link to its
+  `_by-source` twin), so it held two full copies. Joining needs a full SHA-256 match and `_repo-sweep.lock` clear.
+- Left alone on D: Docker (his choice), `Design Tools`, the two encrypted November database copies, `_npx`,
+  `SatoPharma-Deploy`.
