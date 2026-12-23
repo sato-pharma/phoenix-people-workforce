@@ -401,6 +401,22 @@ export function runModuleMemoryTests() {
     const rulesIn = (text: string) => [...new Set(ruleBullets(text).map((b: { text: string }) => b.text))].sort();
     assert.deepEqual(rulesIn(rebuild(unmarked)), rulesIn(demoText), "🔒 with the markers lost, every rule is still kept, word for word");
     assert.doesNotMatch(rebuild(unmarked), /No module rules yet/, "and the empty-section line is not printed above real rules");
+    // Not only bullets (23 Dec 2026): a heading, a paragraph and a table outside the markers were still dropped.
+    const byHand = ["### A HEADING BY HAND", "A paragraph written by hand,\non two lines.", "- **A BULLET BY HAND** after it", "| a table | by hand |\n| --- | --- |"];
+    const mixed = demoText.replace(END, () => `${END}\n\n${byHand.join("\n\n")}\n`);
+    assert.deepEqual(misplacedRules(mixed), byHand, "every block written by hand is found, whole and in order");
+    const mended = rebuild(mixed);
+    for (const block of byHand) assert.ok(insideOf(mended).includes(`\n${block}\n`), `🔒 kept inside the markers: ${block.split("\n")[0]}`);
+    assert.equal(rebuild(mended), mended, "and a second build changes nothing");
+    for (const [rel, text] of snap.rules) {
+      assert.deepEqual(misplacedRules(text), [], `${rel}: no generated line may read as one written by hand`);
+    }
+    const eng = snap.rules.get(".claude/rules/engineering.md")!;
+    const engMod = { id: "engineering", title: "Another title", scope: "another scope", globs: ["x/**"], keywords: ["x"], tables: [] };
+    const engRebuilt = renderModuleFile(engMod, {}, new Map(), eng.replace(END, ""), null);
+    const engRules = eng.slice(eng.indexOf("## Rules"), eng.indexOf(END)).split("\n").filter((l: string) => l.trim());
+    assert.deepEqual(engRules.filter((l: string) => !engRebuilt.includes(l)), [], "🔒 a lost end marker loses no line of a real file");
+    assert.doesNotMatch(engRebuilt, /\*\*Scope:\*\* CI and the required checks/, "and the old generated header is not carried in as a rule");
     upkeepOnly("a rule written outside the markers", withRules(PAY, pay.replace(END, () => `${END}\n${stray}`)), "misplaced", /payroll\.md: "A STRAY RULE"/);
   }
   const limits = { rulesSplit: 8_000, rulesTarget: 6_000, notesSplit: 3_000, notesTarget: 2_400 };

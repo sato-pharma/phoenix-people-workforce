@@ -163,6 +163,26 @@ export function runWorktreeProvisionAllTests() {
   }
 
   // ── 5. sweepWorktrees provisions all OTHERS, skips primary + skip list, is idempotent ──
+  // (first, that one folder which cannot be provisioned never stops the ones after it)
+  {
+    const primary = makePrimary();
+    const broken = mkTmp("prov-broken-");
+    const next = mkTmp("prov-next-");
+    try {
+      // Only the second worktree has the folder this file goes in, so in the first neither the link nor the
+      // copy can be made: the shape of an unwritable worktree, on every platform.
+      const nested = path.join("sub", ".env.local");
+      for (const d of [primary, next]) fs.mkdirSync(path.join(d, "sub"));
+      fs.writeFileSync(path.join(primary, nested), "x");
+      const [bad, good] = sweepWorktrees(primary, [broken, next], [nested]);
+      assert.ok(bad.error, "the folder that failed carries its reason");
+      assert.equal(good.error, undefined);
+      assert.deepEqual(good.linked, [nested], "🔒 and the worktree after it is still provisioned");
+    } finally {
+      for (const d of [broken, next, primary]) fs.rmSync(d, { recursive: true, force: true });
+    }
+  }
+
   {
     const primary = makePrimary();
     const wtA = mkTmp("prov-A-");

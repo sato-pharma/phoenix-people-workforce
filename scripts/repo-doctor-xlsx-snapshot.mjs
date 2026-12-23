@@ -332,7 +332,23 @@ export function takeXlsxSnapshot({ repoRoot, snapshotRoot, now = Date.now() }) {
   // predicate is the point: a write path with its own idea of "already backed up" would drift from
   // the report, and the report is what tells anyone whether to trust the backup.
   const existing = (readSnapshots(snapshotRoot) ?? []).flatMap((snap) => snap.entries);
-  const files = all.filter((f) => !isCovered(f, existing));
+  // 🔴 THE SNAPSHOT FOLDER IS FLAT AND KEYED BY BASENAME, so two sources sharing one basename would
+  // mean the second copy silently overwrote the first while the manifest named only one of them — a
+  // file believed backed up that is not, which is the single outcome this module exists to prevent.
+  // It cannot happen with what is there today: every archive carries `-superseded-<sha>`, which no
+  // live paper's name does. If it ever does, the nested file is NOT copied and the run ends LOUD.
+  // Asked of EVERY source, covered or not: asked only of the uncovered ones, the clash vanished once the
+  // first file was held, and the next run that day copied the second over it and reported success.
+  const owners = new Map();
+  const files = [];
+  const collided = [];
+  for (const f of all) {
+    const owner = owners.get(f.name) ?? f;
+    owners.set(f.name, owner);
+    if (isCovered(f, existing)) continue;
+    if (owner === f) files.push(f);
+    else collided.push(f.rel ?? f.name);
+  }
 
   // Africa/Cairo, not UTC — this names the snapshot folder the owner reads to see when the
   // backup was taken, and dates the "same day" key the quiet-run manifest reconcile keys on.
@@ -346,29 +362,14 @@ export function takeXlsxSnapshot({ repoRoot, snapshotRoot, now = Date.now() }) {
     // file happens to appear. Reconcile it here so the record self-heals on the next quiet run.
     // Creates nothing: a day with no snapshot folder stays a day with no snapshot folder.
     const manifestHolds = fs.existsSync(dir) ? writeManifest({ dir, repoRoot, now, added: 0 }) : 0;
-    return { dir: null, copied: 0, skipped: all.length, verified: 0, mismatched: [], collided: [], manifestHolds };
+    return { dir: null, copied: 0, skipped: all.length - collided.length, verified: 0, mismatched: [], collided, manifestHolds };
   }
 
   fs.mkdirSync(dir, { recursive: true });
 
-  // 🔴 THE SNAPSHOT FOLDER IS FLAT AND KEYED BY BASENAME, so two sources sharing one basename would
-  // mean the second copy silently overwrote the first while the manifest named only one of them — a
-  // file believed backed up that is not, which is the single outcome this module exists to prevent.
-  // It cannot happen with what is there today: every archive carries `-superseded-<sha>`, which no
-  // live paper's name does. If it ever does, the nested file is NOT copied and the run ends LOUD.
-  const byName = new Map();
-  const collided = [];
-  for (const f of files) {
-    if (byName.has(f.name)) {
-      collided.push(f.rel ?? f.name);
-      continue;
-    }
-    byName.set(f.name, f);
-  }
-
   const rows = [];
   const mismatched = [];
-  for (const f of byName.values()) {
+  for (const f of files) {
     const src = path.join(repoRoot, "xlsx", f.rel ?? f.name);
     const dst = path.join(dir, f.name);
     fs.copyFileSync(src, dst);
@@ -385,7 +386,7 @@ export function takeXlsxSnapshot({ repoRoot, snapshotRoot, now = Date.now() }) {
   return {
     dir,
     copied: rows.length,
-    skipped: all.length - files.length,
+    skipped: all.length - files.length - collided.length,
     verified: rows.length - mismatched.length,
     mismatched,
     collided,
@@ -451,7 +452,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   }
 
   const result = takeXlsxSnapshot({ repoRoot, snapshotRoot });
-  if (result.dir === null) {
+  if (result.dir === null && result.collided.length === 0) {
     const also = result.manifestHolds
       ? ` Manifest reconciled: ${result.manifestHolds} file(s) in today's folder.`
       : "";
@@ -460,10 +461,12 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     );
     process.exit(0);
   }
-  console.log(
-    `${stamp} OK — copied ${result.copied}, skipped ${result.skipped} already held, ` +
-      `verified ${result.verified} by SHA256 -> ${result.dir}`,
-  );
+  if (result.dir !== null) {
+    console.log(
+      `${stamp} OK — copied ${result.copied}, skipped ${result.skipped} already held, ` +
+        `verified ${result.verified} by SHA256 -> ${result.dir}`,
+    );
+  }
   if (result.mismatched.length) {
     console.error(`${stamp} FAILED — ${result.mismatched.length} copy/copies did not verify:`);
     for (const m of result.mismatched) console.error(`  ${m}`);

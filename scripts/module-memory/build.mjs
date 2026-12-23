@@ -189,27 +189,30 @@ function preservedRules(existing) {
 }
 
 /**
- * The rule bullets written OUTSIDE the preserved part, whole and in order.
+ * The blocks written by hand OUTSIDE the preserved part — a rule bullet, a heading, a paragraph, a table —
+ * whole and in order.
  *
  * 🔴 THE BUILD MUST NEVER DELETE A RULE. Everything outside the markers is generated again, so a rule added
  * one line below the end marker was gone at the next build, with nothing said: two recruitment rules merged
- * that way on 23 Dec 2026 (#1482), and a mirror refresh in another branch dropped both within the hour. No
- * generated line of a rules file is a bullet at the margin (the globs are indented, and the notes list an old
- * file may still carry is cut out first), so any such bullet was written by hand.
+ * that way on 23 Dec 2026 (#1482), and a mirror refresh in another branch dropped both within the hour. Until
+ * later that day only bullets were kept, so a file with a lost marker still lost its headings and paragraphs.
+ * A generated line is known by its opening words (GENERATED_LINE), never by its whole text: the module map can
+ * change a title or a scope, and the old line must not then read as something a person wrote.
  */
+const GENERATED_LINE = /^(?:# Module memory — |\*\*Scope:\*\* |\*\*Continued in:\*\* |Loaded because this session opened a file of this module |## Rules$|_No module rules yet\. |\*\*Memory notes \(\d+\):\*\*|<!-- module-memory:)/;
+
 export function misplacedRules(existing) {
   if (!existing) return [];
   const kept = preservedRules(existing);
   const outside = kept ? `${existing.slice(0, kept.a)}\n\n${existing.slice(kept.end)}` : existing;
   // A bullet takes in the lines right under it, so the generated lines go first or one would end a rule.
-  const bullets = (text) => blocksOf(
-    text.split("\n").filter((line) => !/^(?:\*\*Memory notes \(\d+\):\*\*|<!-- module-memory:)/.test(line)).join("\n"),
-  ).filter((block) => block.type === "bullet").map(blockText);
+  const written = (text) => blocksOf(text.split("\n").filter((line) => !GENERATED_LINE.test(line)).join("\n"))
+    .filter((block) => block.type !== "blank").map(blockText);
   const byHand = outside
-    .replace(/^---\n[\s\S]*?\n---\n/, "")
+    .replace(/^---\npaths:\n[\s\S]*?\n---\n/gm, "")
     .replace(/<!-- module-memory:notes:begin[\s\S]*?<!-- module-memory:notes:end -->/g, "");
-  const inside = new Set(kept ? bullets(kept.text) : []);
-  return [...new Set(bullets(byHand))].filter((rule) => !inside.has(rule));
+  const inside = new Set(kept ? written(kept.text) : []);
+  return [...new Set(written(byHand))].filter((rule) => !inside.has(rule));
 }
 
 /** The hand-written rules section of an existing file, or a seed, or an empty one; a misplaced rule joins it. */
@@ -219,12 +222,19 @@ function rulesSection(existing, seed) {
   const section = kept ? kept.text : [RULES_BEGIN, "## Rules", "", body, RULES_END].join("\n");
   const misplaced = misplacedRules(existing);
   if (!misplaced.length) return section;
-  const before = section.slice(0, -RULES_END.length).replace(`${NO_RULES_YET}\n`, "");
-  return [before + misplaced.join("\n"), RULES_END].join("\n");
+  let text = section.slice(0, -RULES_END.length).replace(`${NO_RULES_YET}\n`, "").trimEnd();
+  // Two bullets sit on touching lines; anything else needs a blank line, or it reads as part of the block above.
+  let afterBullet = blocksOf(text).at(-1)?.type === "bullet";
+  for (const block of misplaced) {
+    const bullet = block.startsWith("- ");
+    text += (bullet && afterBullet ? "\n" : "\n\n") + block;
+    afterBullet = bullet;
+  }
+  return [text, RULES_END].join("\n");
 }
 
 /** A rule's opening words, to name it in a report. */
-const ruleName = (rule) => (/\*\*(.+?)\*\*/.exec(rule)?.[1] ?? rule.split("\n")[0].slice(2)).slice(0, 90);
+const ruleName = (rule) => (/\*\*(.+?)\*\*/.exec(rule)?.[1] ?? rule.split("\n")[0].replace(/^(?:- |#{1,6} )/, "")).slice(0, 90);
 
 export function renderModuleFile(mod, assignments, notes, existing, seed) {
   return [frontmatter(mod), "", header(mod), "", rulesSection(existing, seed), "", notesPointer(mod, assignments), ""].join("\n");

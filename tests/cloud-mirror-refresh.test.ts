@@ -216,7 +216,7 @@ export function runCloudMirrorRefreshTests() {
   const installer = read("scripts/cloud-mirror/install-task.ps1");
   const installerCode = stripHashComments(installer);
   assert.match(installerCode, /Register-ScheduledTask/, "the comment-free installer must still hold its real commands");
-  assert.match(installer, /New-ScheduledTaskAction -Execute \$node\b/, "node runs directly");
+  assert.match(installer, /New-ScheduledTaskAction -Execute "conhost\.exe" -Argument "--headless ."\$node." ."\$launcher.""/, "node runs through conhost --headless, so no window opens");
   assert.doesNotMatch(installerCode, /cmd\s*\/c|>>|Out-File/i, "no cmd wrapper and no redirection — it returns 0x1 and writes no log");
   assert.match(installer, /Copy-Item -Path \(Join-Path \$scriptRoot "run-refresh\.mjs"\)/, "the launcher is copied out of the repo — the task may not name a file in a working tree");
   assert.match(installerCode, /New-ScheduledTaskTrigger -Daily -At \$At/, "one daily trigger: nightly means every night, Sunday included");

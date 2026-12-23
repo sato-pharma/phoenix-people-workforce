@@ -169,6 +169,14 @@ export async function runRepoDoctorXlsxSnapshotTests() {
 
   assert.match(doctor, /args\.includes\("--snapshot-xlsx"\)/, "the flag is opt-in and spelled --snapshot-xlsx");
 
+  // An unreadable xlsx/ is an EMPTY list by the time the copy runs, so it must be answered before "nothing new".
+  const block = doctor.slice(guard, end);
+  assert.ok(
+    block.indexOf("sourceFiles === null") > 0 && block.indexOf("sourceFiles === null") < block.indexOf("nothing new to copy"),
+    "an unreadable xlsx/ must never print as 'every sheet is already in a snapshot'",
+  );
+  assert.match(block, /result\.collided\.length > 0/, "a file skipped for sharing a name must be printed here too");
+
   // --- 5. The module may never delete ----------------------------------------------------------
 
   const mod = stripComments(readFileSync(MODULE, "utf8"));
@@ -312,6 +320,19 @@ export async function runRepoDoctorXlsxSnapshotTests() {
       "the top-level one",
       "the copy that landed is the first source, intact",
     );
+    // 🔴 The SAME day again: the first file is held by now, so a clash looked for only among the files still
+    // to copy has vanished, and the nested file went over the good copy with a success line (23 Dec 2026).
+    const again = takeXlsxSnapshot({ repoRoot: archiveRepo, snapshotRoot: archiveRoot, now: Date.UTC(2026, 9, 10) });
+    assert.deepEqual(again.collided, [join(SUPERSEDED_DIR, "collides.bin")], "the clash is still reported on the next run");
+    assert.equal(again.dir, null, "and with nothing else to copy, nothing is written");
+    assert.equal(
+      readFileSync(join(clash.dir!, "collides.bin"), "utf8"),
+      "the top-level one",
+      "the first file's copy is never overwritten by the second's",
+    );
+    const againJob = spawnSync(process.execPath, [MODULE, "--repo", archiveRepo, "--root", archiveRoot], { encoding: "utf8" });
+    assert.equal(againJob.status, 4, "and the scheduled job stays loud about it on every run");
+    assert.doesNotMatch(againJob.stdout, /OK/, "never an OK line for a file that is not backed up");
     // Against a FRESH root, so both files sharing the name are uncovered and the clash is live again:
     // against `archiveRoot` the top-level one is already held and only the nested one would be left.
     const freshRoot = mkdtempSync(join(tmpdir(), "phx-xlsx-arch-loud-"));
