@@ -2020,6 +2020,6 @@ Not a job of the runner above: a one-off `.ts` run with `node scripts/run-ts.mjs
   tab's own save. It closes the line in force and opens a new one from today; never an update by hand.
 - **Body:** `{ productId, materialId, basis, qtyPerBasis, supplier, overagePct: null, compositionNotes }`. `qtyPerBasis` is a
   string in the BASE unit (grams, not kilograms): 5 kg per 10,000 strips is `basis: "per_strip"`, `qtyPerBasis: "0.5"`.
-  `overagePct: null` keeps the module's own loss. Never send an `active` key.
+  `overagePct: null` keeps the module's own 3% loss; both EGPI Royafloxacins take `"0"` until a batch is produced. Never send an `active` key.
 - The same medicine at two factories is two products (`ROYAFLOXACIN`, `ROYAFLOXACIN_EGPI`): take the factory he names.
 - **Proof:** `computePlan` on fresh `loadProductionPlanningData` for one batch: the material's `rawNeeded` and `needed`.

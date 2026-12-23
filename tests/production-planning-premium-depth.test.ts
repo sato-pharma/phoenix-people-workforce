@@ -111,9 +111,10 @@ export function runProductionPlanningPremiumDepthTests() {
   assert.equal(
     tableTags.length,
     // 6 since 2026-11-24: the execution's preview and factory-balance tables replaced the run entry;
-    // 7 the same day: the Stock tab's entry list, with its own colgroup and card list.
-    7,
-    `${WORKSPACE}: found ${tableTags.length} tables, expected 7. A new one needs the TABLE constant ` +
+    // 7 the same day: the Stock tab's entry list, with its own colgroup and card list;
+    // 8 since 2026-12-23: the Planner tab's use per box and per batch.
+    8,
+    `${WORKSPACE}: found ${tableTags.length} tables, expected 8. A new one needs the TABLE constant ` +
       `(and its own colgroup and card list — see production-planning-fits-the-screen.test.ts).`,
   );
   for (const [index, tag] of tableTags.entries()) {

@@ -151,6 +151,8 @@ export function basisCountFor(basis: CompositionBasis, run: RunGeometryResult): 
       return run.perBoxCount;
     case "per_strip":
       return run.stripCount;
+    case "per_any_box":
+      return run.totalBoxes;
   }
 }
 
@@ -172,6 +174,8 @@ function basisCountForOneRun(basis: CompositionBasis, run: RunGeometryResult): b
       return ceilDiv(run.perBoxCount, run.runs);
     case "per_strip":
       return ceilDiv(run.stripCount, run.runs);
+    case "per_any_box":
+      return ceilDiv(run.totalBoxes, run.runs);
   }
 }
 

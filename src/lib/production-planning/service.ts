@@ -46,6 +46,7 @@ import {
   type ExpiryLot,
   type ExpiryVerdict,
 } from "./expiry";
+import { consumptionFor, type ConsumptionInput } from "./consumption";
 import { type DisplayWeightSource, shownBatchWeight, shownTotalWeight, shownUnitWeights } from "./display-weights";
 import { formatExactRuns, resolveRunGeometry, type RunGeometry } from "./geometry";
 import {
@@ -1082,6 +1083,8 @@ type PlanResultRow = {
   readonly costUsd: string | null;
   readonly costEgp: string | null;
   readonly costDerivedMissing: boolean;
+  /** One box and one batch of it, net and with no samples. Null when there is no amount. */
+  readonly consumption: WireConsumption | null;
 };
 
 export type PlanResult = {
@@ -1142,6 +1145,31 @@ export type PlanResult = {
 function display(micro: bigint, basePerDisplay: bigint): string {
   if (basePerDisplay <= BigInt(0)) return formatQty(micro);
   return toDisplayQty(micro, basePerDisplay).text;
+}
+
+/**
+ * What one box and one batch use of a material. The box is in the BASE unit (grams, pieces) — a box of
+ * tablets holds a few grams, and "0.00384335 kg" is a figure nobody can check against a paper — and
+ * the batch in the unit he buys in.
+ */
+function wireConsumption(
+  product: LoadedProduct,
+  material: LoadedMaterial,
+  line: Pick<ConsumptionInput, "basis" | "qtyPerBasis" | "measuredPerRunQty"> | null,
+): WireConsumption | null {
+  if (!line) return null;
+  const consumption = consumptionFor(product.geometry, {
+    basis: line.basis,
+    measuredPerRunQty: line.measuredPerRunQty,
+    qtyPerBasis: line.qtyPerBasis,
+    unitKind: material.unitKind,
+  });
+  if (!consumption) return null;
+  return {
+    baseUnit: material.baseUnit,
+    perBatch: display(consumption.perBatchQty, material.basePerDisplay),
+    perBox: formatQty(consumption.perBoxQty),
+  };
 }
 
 /** The inverse, for a figure the engine produced in display units and the database stores in base. */
@@ -1259,6 +1287,7 @@ export function computePlan(data: ProductionPlanningData, body: PlanRequestInput
       costUsd: cost?.usdScaled === null || cost === null ? null : formatMoney(cost.usdScaled),
       costEgp: cost?.egpScaled === null || cost === null ? null : formatMoney(cost.egpScaled),
       costDerivedMissing: cost?.derivedMissing ?? false,
+      consumption: wireConsumption(product, material, inputsByMaterialId.get(row.materialId) ?? null),
     };
   });
 
@@ -1711,6 +1740,13 @@ export async function getProductionPlanningWorkspace(
               }
             : null;
         })(),
+        consumption: selectedProduct
+          ? wireConsumption(selectedProduct, material, {
+              basis: composition?.basis ?? null,
+              measuredPerRunQty: measuredFor(data, selectedProduct.id, material.id)?.perRunQty ?? null,
+              qtyPerBasis: composition?.qtyPerBasis ?? null,
+            })
+          : null,
         learning: learned
           ? {
               runsCounted: learned.runsCounted.toString(),
