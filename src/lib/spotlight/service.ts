@@ -10,13 +10,14 @@
 // 2026-09-05 is that the closing's arithmetic is the arithmetic.
 
 import { loadMonthlyAchievement } from "@/lib/sales/monthly-targets";
+import { loadSeatTenure, seatHolderOn, type SeatTenure } from "@/lib/sales/seat-tenure-credit";
 import { isSalesPeriodReleasedForLines, loadSalesReleaseKeys } from "@/lib/sales/unpublished-sales-access";
 import { currentCairoDateParts } from "@/lib/i18n/format";
 
 import { buildHeadline, buildSubheadline } from "./headline";
 import { spotlightLines } from "./line-windows";
 import { loadSpotlightOrg, type SpotlightOrgIndex } from "./org";
-import { gateWindow } from "./period";
+import { gateWindow, lastDayOfPeriod } from "./period";
 import {
   TRACKED_LINES,
   bucketRows,
@@ -61,6 +62,7 @@ export type LoadOptions = {
   /** Injected by the tests so the whole service can run without a database. */
   loadPeriod?: (period: string) => Promise<Awaited<ReturnType<typeof loadMonthlyAchievement>>>;
   loadOrg?: () => Promise<SpotlightOrgIndex>;
+  loadTenure?: () => Promise<SeatTenure>;
   today?: { year: number; month: number };
 };
 
@@ -99,6 +101,10 @@ export async function loadSpotlight(
     bucketRows(rows, selection.subject, org, selection.filters, buckets);
   }
 
+  // A seat subject is named by who held the seat in the window, never today's holder (rank.ts,
+  // `describe`). A failed read throws: a sheet that cannot tell who held a seat is not printed.
+  const namesASeat = !["line", "region", "area"].includes(selection.subject);
+  const tenure = namesASeat ? await (options.loadTenure ?? loadSeatTenure)() : null;
   const buildOptions = {
     kind: selection.subject,
     org,
@@ -106,6 +112,7 @@ export async function loadSpotlight(
     lineNames: org.lineNames,
     regionNames: org.regionNames,
     areaNames: org.areaNames,
+    ...(tenure ? { seatHolderFor: (seatId: string, period: string) => seatHolderOn(tenure, seatId, lastDayOfPeriod(period)) } : {}),
   };
   const all = rowsFromBuckets(buckets, buildOptions);
   const { ranked, considered, untargeted } = rankRows(

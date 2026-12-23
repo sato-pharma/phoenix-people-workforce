@@ -40,7 +40,7 @@ export type OneTapAction = "a" | "r" | "x";
 export type OneTapTarget = {
   kind: OneTapKind;
   id: string;
-  /** The plan version the approver is shown (weekly and monthly plans); 0 = read the live one. */
+  /** The version the approver is shown (plans, plan edits, off-plan visits); 0 = read the live one. */
   version?: number;
 };
 

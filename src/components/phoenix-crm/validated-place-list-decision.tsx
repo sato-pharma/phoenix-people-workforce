@@ -16,7 +16,7 @@ import { useId, useState } from "react";
 
 import { crmPost, messageOf } from "@/components/phoenix-crm/api";
 import { usePlaceCheckDecides } from "@/components/phoenix-crm/place-check-decides";
-import { isAlreadyDecided, PlaceCheckSaved, usePlaceCheckDone, useSavedOutcome } from "@/components/phoenix-crm/place-check-done";
+import { approvalOutcome, isAlreadyDecided, PlaceCheckSaved, usePlaceCheckDone, useSavedOutcome } from "@/components/phoenix-crm/place-check-done";
 import { PlaceCheckNotes, type PlaceCheckNotesMode } from "@/components/phoenix-crm/place-check-notes";
 import { useCanRestoreValidation } from "@/components/phoenix-crm/place-check-restore";
 import { DecisionComment, RefusalReasonField } from "@/components/phoenix-crm/refusal-reason-field";
@@ -177,8 +177,9 @@ function Approve({ row }: { row: ValidatedPlaceRow }) {
     setSaving(true);
     setProblem(null);
     try {
-      await crmPost<unknown>("/api/phoenix-crm/validation-reviews/approve", { placeId: row.placeId, note }, "approved");
-      markSaved(done("approved"));
+      const answer = await crmPost<unknown>("/api/phoenix-crm/validation-reviews/approve", { placeId: row.placeId, note }, "approved");
+      // A customer behind a building still being checked reads "Approved, waits for the building" here too.
+      markSaved(done(approvalOutcome(answer, "approved")));
       setSaving(false);
     } catch (error) {
       if (isAlreadyDecided(error)) {

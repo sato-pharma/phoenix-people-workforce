@@ -1,5 +1,5 @@
 import type { CvDatabaseRow } from "@/lib/cv/cv-database";
-import { hiringDocumentsFor } from "@/lib/hiring-documents/readiness-signal";
+import { hiringDocumentsFor, startOfToday } from "@/lib/hiring-documents/readiness-signal";
 import type { HiringDocumentDefinition, HiringDocumentEmployeeRow } from "@/lib/hiring-documents/types";
 
 export type OnboardingDocumentMetrics = {
@@ -72,8 +72,8 @@ export function summarizeHiringDocumentReadiness(
   // a slot for them at all — it has to leave the denominator as well as the numerator, or the
   // readiness rate can never reach 1 for anybody who has not resigned.
   let totalDocumentSlots = 0;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  // The Cairo calendar day, the same "today" every other hiring-document count uses.
+  const today = startOfToday();
 
   for (const employee of employees) {
     for (const document of hiringDocumentsFor(documents, employee)) {

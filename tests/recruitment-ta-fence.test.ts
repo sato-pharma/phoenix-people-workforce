@@ -458,6 +458,8 @@ const BOUNDARIES: Array<[file: string, calls: Record<string, number>]> = [
   ["app/api/recruitment/interview-calendar/bookings/[id]/zoom/route.ts", { assertInterviewBookingVisible: 1 }],
   ["app/api/recruitment/interview-calendar/sessions/[id]/route.ts", { fenceInterviewBookings: 1 }],
   ["app/api/recruitment/interview-calendar/zoom-due/route.ts", { fenceRowsByInterviewBooking: 1 }],
+  // "Share interviews with a manager": the list, the save and the list the save answers with.
+  ["app/api/recruitment/interview-calendar/interview-shares/route.ts", { fenceRowsByInterviewBooking: 3 }],
   // Interview requests: her CVs leave every request, and a request only about HR applicants leaves.
   ["app/api/recruitment/interview-calendar/requests/route.ts", { assertCandidatesVisible: 1, fenceInterviewRequests: 2 }],
   ["app/api/recruitment/interview-calendar/requests/[id]/route.ts", { assertInterviewRequestVisible: 1, fenceInterviewRequest: 2 }],
