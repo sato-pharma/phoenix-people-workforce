@@ -109,7 +109,7 @@ export function runFieldDayReportTests() {
         // held to dropping it rather than passing because no fixture name matched.
         reps: group.reps.map((rep, index) => ({
           ...rep,
-          name: index === 0 ? "Yasmeena Shandalati Selim Mirna" : rep.name,
+          name: index === 0 ? "Yasmeen Samy Shawky Mahdy" : rep.name,
           quiet: true,
           am: 0,
           pm: 0,
@@ -273,7 +273,7 @@ export function runFieldDayReportTests() {
   // morning" — written about 3 October — directly beside "Nothing was recorded", under one name.
   const authored = /approximate location all morning/;
   const workedThatDay = fixture();
-  workedThatDay.groups[0].reps[0].name = "Yasmeena Shandalati Selim Mirna";
+  workedThatDay.groups[0].reps[0].name = "Yasmeen Samy Shawky Mahdy";
   assert.match(
     renderLinePage(workedThatDay.groups[0] as never, workedThatDay as never),
     authored,
@@ -288,10 +288,10 @@ export function runFieldDayReportTests() {
   // 7 October, and on every working day after it, to a district manager and in summary to the Chief
   // Executive. Keyed by Cairo day first, a note prints on the day it was written about and no other.
   const laterWorkingDay = { ...fixture(), day: "2026-10-07" };
-  laterWorkingDay.groups[0].reps[0].name = "Yasmeena Shandalati Selim Mirna";
+  laterWorkingDay.groups[0].reps[0].name = "Yasmeen Samy Shawky Mahdy";
   const laterLine = renderLinePage(laterWorkingDay.groups[0] as never, laterWorkingDay as never);
   assert.doesNotMatch(laterLine, authored, "🔴 a 3 October judgement never prints on a 7 October paper");
-  assert.match(laterLine, /Yasmeena Shandalati Selim Mirna/, "the rep is still on that paper, named");
+  assert.match(laterLine, /Yasmeen Samy Shawky Mahdy/, "the rep is still on that paper, named");
   assert.match(laterLine, /waiting: the system measures it/, "and still carries what the data itself says about THAT day");
 
   // 🔴 The CEO's page drops the sections whose figures are empty rather than printing them as zeroes.
