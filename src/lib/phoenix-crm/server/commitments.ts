@@ -90,7 +90,7 @@ export async function loadRepCommitments(
   // a manager's own single visit sits on it too: read seat-wide, a new rep was shown the last rep's promise
   // under "You set today", and somebody else's later visit to the same customer closed his own.
   const ownRows = ownVisitsOf(
-    rows.map((row) => ({ ...row, repHrId: textOrNull(row.rep_hr_id) })),
+    rows.map((row): Row & { repHrId: string | null } => ({ ...row, repHrId: textOrNull(row.rep_hr_id) })),
     viewer.hrId,
   );
   const visits: CommitmentVisitRow[] = ownRows.map((row) => ({
