@@ -8,7 +8,7 @@ export default function PrivacyPolicyPage() {
   return (
     <main className="mx-auto max-w-2xl px-6 py-16">
       <h1 className="text-2xl font-semibold text-text">Privacy Policy — Sato Pharma / Phoenix HR Workforce</h1>
-      <p className="mt-1 text-sm text-muted">Last updated: December 2026</p>
+      <p className="mt-1 text-sm text-muted-foreground">Last updated: December 2026</p>
 
       <p className="mt-6 text-text">
         This policy explains how Sato Pharma Egyptian Pharmaceutical Company (&quot;Sato Pharma,&quot; &quot;we,&quot;
