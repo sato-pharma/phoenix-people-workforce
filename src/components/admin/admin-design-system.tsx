@@ -163,11 +163,14 @@ export function AdminInsightChip({
 }: {
   children: ReactNode;
   tone?: "neutral" | "orange" | "slate" | "emerald";
-  /** Override auto-detection. Defaults to dark inside AdminPageHero, light elsewhere. */
-  surface?: "light" | "dark";
+  /**
+   * "light" keeps the chip ink on light whatever is around it. There is no "dark": a chip told so kept
+   * white text after the page header turned light (ROI Dashboard, 23 Dec 2026). The ground decides that.
+   */
+  surface?: "light";
 }) {
-  const heroDark = useDarkSurface();
-  const dark = surface ? surface === "dark" : heroDark;
+  const onDark = useDarkSurface();
+  const dark = onDark && surface !== "light";
 
   const lightTone = {
     neutral: "border-slate-200/80 bg-slate-50 text-slate-600",
