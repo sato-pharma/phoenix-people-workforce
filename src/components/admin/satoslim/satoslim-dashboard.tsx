@@ -1,12 +1,12 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { BadgeCheck, Banknote, Boxes, ClipboardList, Download, Eye, MessageCircle, PackageCheck, ReceiptText, RotateCcw, ShoppingBag, TrendingUp, TriangleAlert, Users } from "lucide-react";
+import { BadgeCheck, Banknote, Boxes, ClipboardList, Download, Eye, MessageCircle, MessageSquareReply, PackageCheck, ReceiptText, RotateCcw, ShoppingBag, TrendingUp, TriangleAlert, Users } from "lucide-react";
 
 import { AdminCallout, AdminPageHero, AdminStatCard, AdminTableShell } from "@/components/admin/admin-design-system";
 import { SatoslimReturnsUpload } from "./returns-upload";
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxFieldClassName, phxLabelClassName } from "@/components/ui/form-tokens";
 import type { PhoenixRole } from "@/lib/auth/permissions";
-import { canManageSatoslimWhatsApp, canSeeSatoslimAdSpend, canSeeSatoslimMetaHealth, canViewSatoslimChats } from "@/lib/satoslim-orders/access";
+import { canAnswerSatoslimComments, canManageSatoslimWhatsApp, canSeeSatoslimAdSpend, canSeeSatoslimMetaHealth, canViewSatoslimChats } from "@/lib/satoslim-orders/access";
 import { readSatoslimAdSpendView } from "@/lib/satoslim-orders/meta/ad-spend";
 import { readSatoslimMetaHealthView } from "@/lib/satoslim-orders/meta/health";
 import { statusLabel } from "@/lib/satoslim-orders/normalize";
@@ -454,6 +454,13 @@ export async function SatoslimDashboard({
             <Link href={`${basePath}/chats`} className={phxButtonGhostClassName}>
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
               WhatsApp chats
+            </Link>
+          ) : null}
+          {/* The Super Admin has the whole comments page in the head of this one. */}
+          {canAnswerSatoslimComments(role, hrId) && !canManageSatoslimWhatsApp(role) ? (
+            <Link href={`${basePath}/comments`} className={phxButtonGhostClassName}>
+              <MessageSquareReply className="h-4 w-4" aria-hidden="true" />
+              Comments to answer
             </Link>
           ) : null}
           <a href={`/api/admin/satoslim/orders/export?from=${from}&to=${to}`} download className={phxButtonGhostClassName}>
