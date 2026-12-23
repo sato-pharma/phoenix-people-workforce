@@ -2937,6 +2937,7 @@ import { runMigrationPreimageGuardedTests } from "./migration-preimage-guarded.t
 import { runWeeklyUploadLineNotificationTests } from "./weekly-upload-line-notification.test.ts";
 import { runTargetsUploadedNotificationTests } from "./targets-uploaded-notification.test.ts";
 import { runSatoslimBotFollowupsTests } from "./satoslim-bot-followups.test.ts";
+import { runSatoslimCommentReadingsTests } from "./satoslim-comment-readings.test.ts";
 import { runSatoslimCommentRepliesTests } from "./satoslim-comment-replies.test.ts";
 import { runSatoslimEasyOrdersWritesTests } from "./satoslim-easy-orders-writes.test.ts";
 import { runSatoslimAdCompareTests } from "./satoslim-ad-compare.test.ts";
@@ -3596,6 +3597,7 @@ import { runPortalLandingLightOpenTests } from "./portal-landing-light-open.test
 import { runWhatsAppScreeningFormTests } from "./whatsapp-screening-form.test.ts";
 import { runWhatsAppScreeningFormCrossingTests } from "./whatsapp-screening-form-crossings.test.ts";
 import { runWhatsAppLiveChatTests } from "./whatsapp-live-chat.test.ts";
+import { runFuelPriceCardTests, runFuelPricePagesTests, runFuelPriceWatchTests, runFuelPriceWiringTests, runFuelRateSumsTests } from "./outstation-fuel-price-watch.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -11634,6 +11636,11 @@ await runTest(
 );
 
 await runTest(
+  "a Satoslim comment the rules do not understand is read twice more and gets the price only when both models say it is a price question: what the rules know for health, a complaint or a shop is never read, a reading only ever adds a reply, an understood comment Meta refuses goes back to the team, an empty account is asked once, nothing is read when no message could go, and no phone number, @name or email address goes out",
+  runSatoslimCommentReadingsTests,
+);
+
+await runTest(
   "Satoslim's Meta account health is read-only with the token in the header alone, answers 'not connected' and touches nothing without a token, treats a first reading as a baseline and a failed read as never a value, alerts by Telegram only on a change (an account's status, a newly rejected ad, a refused token) and keeps an alert Telegram did not take, and its dashboard section never shows an unread thing as a zero",
   runSatoslimMetaHealthTests,
 );
@@ -14063,6 +14070,11 @@ await runTest("the Team tab's first wave is one call (19 Dec 2026, owner: \"Fold
 await runTest("the one-page WhatsApp screening form (sent once, taken once, the chat underneath)", runWhatsAppScreeningFormTests);
 await runTest("what an applicant can do that crosses the one-page form (a double tap, words or a voice note instead, a form never delivered, late or twice, a restart in the middle)", runWhatsAppScreeningFormCrossingTests);
 await runTest("the live WhatsApp chat (23 Dec 2026, owner: \"fix the four old faults in the live chat\"): a second CV a minute after the question brings it again once, somebody hired and still here is asked nothing while somebody who left is, \"Almost done\" is said only when it is true, and an ending rule he took away turns nobody away", runWhatsAppLiveChatTests);
+await runTest("petrol prices (23 Dec 2026): a price counts only when both pages show it, and a later day's price is not today's", runFuelPricePagesTests);
+await runTest("petrol prices: the per-km rate that matches petrol 92, from the day each rate was set, and what it would cost a month", runFuelRateSumsTests);
+await runTest("petrol prices: a new price is told once, to the Super Admin, never by email; the rate is never written; a missed notice goes out the next morning", runFuelPriceWatchTests);
+await runTest("petrol prices: the card on Outstation Policy counts three finished months of fuel really paid, and says when its price is old", runFuelPriceCardTests);
+await runTest("petrol prices: the daily job is guarded, scheduled and declared", runFuelPriceWiringTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

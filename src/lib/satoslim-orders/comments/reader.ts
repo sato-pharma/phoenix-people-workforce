@@ -51,9 +51,9 @@ const COMPLAINT_WHOLE = new Set(wordsOf(`
   وهم زفت طلبت طلبته طلبتها طلبتو طلبي اوردري وصل وصلت وصلني وصلتني جالي جاني بعتولي بعتلي بعتوه بعتوها بعتلكم استلمت استلمته الغي الغيه الغيت الغاء الغو نلغي يلغي تلغي تلغو اكنسل اتابع تتابعو
 `));
 /** "قالولي 330 والمندوب طلب 420". */
-const TWO_PRICES = /\d{3,}\D+\d{3,}/;
+const TWO_PRICES = /\d{3}\D+\d{3}/;
 /** A shop that wants a quantity: the prices of one box are the wrong answer. */
-const WHOLESALE = /(جمله|gomla|موزع|توزيع|نوزع|اوزعه|(?:^| )ب?بيع (?:اون|علي)|دروب|عموله|سلسله صيدلي|خصم صيدلي|\d{2,} (?:علبه|units|boxes)|dropship|وكيل|وكاله|كميات|كميه|عندي صيدلي|(?:احنا|انا|صاحب|دكتور) صيدلي|(?:^| )ل(?:ل)?صيدلي|صيدلي\p{L}* (?:عايز|عاوز|محتاج)|خصم الصيدلي|اتاجر|التجار|(?:^| )(?:ال)?تاجر|الكرتونه|كرتونه|الدسته|دسته|\d{2,} قطعه|(?:^| )محل (?!\p{L}*كم)|(?:احنا|انا|عندي|عندنا|صاحب\p{L}*) (?:ال)?(?:محل|سنتر|جيم|مركز)|(?:^| )لمحل|لل(?:محلات|مراكز)|wholesale|distribut|we are a|pharmacy chain)/u;
+const WHOLESALE = /(جمله|gomla|موزع|توزيع|نوزع|اوزعه|(?:^| )ب?بيع (?:اون|علي)|دروب|عموله|سلسله صيدلي|خصم صيدلي|\d{2} (?:علبه|units|boxes)|dropship|وكيل|وكاله|كميات|كميه|عندي صيدلي|(?:احنا|انا|صاحب|دكتور) صيدلي|(?:^| )ل(?:ل)?صيدلي|صيدلي\p{L}* (?:عايز|عاوز|محتاج)|خصم الصيدلي|اتاجر|التجار|(?:^| )(?:ال)?تاجر|الكرتونه|كرتونه|الدسته|دسته|\d{2} قطعه|(?:^| )محل (?!\p{L}*كم)|(?:احنا|انا|عندي|عندنا|صاحب\p{L}*) (?:ال)?(?:محل|سنتر|جيم|مركز)|(?:^| )لمحل|لل(?:محلات|مراكز)|wholesale|distribut|we are a|pharmacy chain)/u;
 
 // ── Nobody is asking ──
 
@@ -165,4 +165,21 @@ export function readComment(text: string): CommentVerdict {
   // 🔴 LEFT ALONE ONLY WHEN EVERY WORD IS KNOWN TO BE TALK. Whatever Phoenix does not know, a person reads.
   if (!/[؟?]/.test(raw) && !ANGRY_PICTURES.test(raw) && forms.some((form) => isOnlyTalk(form, raw))) return { action: "none" };
   return team(found?.why ?? "unclear");
+}
+
+/**
+ * A comment the rules did not understand, which the two readings (./readings.ts) may look at. A long story and a picture
+ * Phoenix does not know (a joke, an insult, a child) stay a person's to read, and so does whatever has no word in it.
+ * 🔴 So does a word typed in English letters that Phoenix does not know: "a3rad" is side effects (أعراض), and both models read
+ * "se3ro kam w fe a3rad?" as a question about offers (measured 23 Dec 2026).
+ */
+export function worthReadingAgain(text: string): boolean {
+  const verdict = readComment(text);
+  return verdict.action === "team" && verdict.why === "unclear" && text.trim().length <= COMMENT_LONG && /\p{L}{2}/u.test(text) && picturesOf(text).every((picture) => FRIENDLY.has(picture)) && englishLettersKnown(text);
+}
+
+/** Every word typed in English letters ("bkam", "satoslim") is one of the words the reply answers. A tag is a name. */
+function englishLettersKnown(text: string): boolean {
+  const words = oneAlphabet(text).toLowerCase().replace(/@[\p{L}\p{N}_.]+/gu, " ").match(/[a-z0-9']*[a-z][a-z0-9']*/g) ?? [];
+  return words.every(known);
 }

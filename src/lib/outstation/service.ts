@@ -285,6 +285,7 @@ import { backupRouteReason } from "@/lib/outstation/backup-route-reason";
 import { selectStrandedAcceptedClaims } from "@/lib/outstation/stranded-release";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { activePolicyForRole } from "@/lib/outstation/policy-for-role";
 import { assertOwnerDeletesRequest } from "@/lib/outstation/request-delete-guard";
 import type {
   EmployeeResidenceLocation,
@@ -1326,6 +1327,7 @@ export async function getOutstationPolicies() {
     active: Boolean(row.active),
     createdAt: isoString(row.created_at),
     fuelRatePerKm: numberValue(row.fuel_rate_per_km),
+    fuelRateSetAt: isoString(row.fuel_rate_set_at) || null,
     gpsAccuracyThresholdMeters: numberValue(row.gps_accuracy_threshold_meters || 100),
     id: Number(row.id),
     maxOfflineSyncDelayHours: numberValue(row.max_offline_sync_delay_hours || 8),
@@ -1343,24 +1345,11 @@ export async function getOutstationPolicies() {
 }
 
 export async function getActivePolicyForRole(roleName: string) {
-  const policies = await getOutstationPolicies();
-  const exact = policies.find(
-    (policy) => policy.active && policy.roleName.toLowerCase() === roleName.toLowerCase(),
-  );
-  if (exact) return exact;
-
-  const fallback = policies.find(
-    (policy) =>
-      policy.active &&
-      (policy.roleName.toLowerCase() === "employee" ||
-        policy.roleName.toLowerCase() === "medical rep"),
-  );
-
-  if (!fallback) {
+  const policy = activePolicyForRole(await getOutstationPolicies(), roleName);
+  if (!policy) {
     throw new Error(`No active outstation policy was found for role ${roleName}.`);
   }
-
-  return fallback;
+  return policy;
 }
 
 async function getCachedRoute(params: {

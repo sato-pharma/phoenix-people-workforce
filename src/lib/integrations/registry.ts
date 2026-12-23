@@ -723,6 +723,15 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
     health: { kind: "heartbeat", slugs: ["phoenix-production-planning-fx"] },
   },
   {
+    id: "petrol-prices",
+    name: "Petrol prices",
+    provider: "Masrawy and Banklive",
+    category: "Open data and assets",
+    usedFor: "Reads Egypt's petrol prices every morning, for the per-km rate on Outstation Policy. A price counts only when both pages show it.",
+    credential: { kind: "none", why: "Two public web pages with no key." },
+    health: { kind: "heartbeat", slugs: ["phoenix-fuel-price-watch"] },
+  },
+  {
     id: "leaked-passwords",
     name: "Leaked password check",
     provider: "Have I Been Pwned range service",
