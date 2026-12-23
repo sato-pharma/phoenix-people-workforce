@@ -92,6 +92,7 @@ import {
 import { isUuid } from "@/lib/phoenix-crm/plan-rules";
 import {
   judgeLaterSignboardReading,
+  judgeLaterSweepReading,
   PHOENIX_CRM_INTEGRITY_LABELS,
   readStoredSignboardVerdict,
   type IntegrityLaterReading,
@@ -1026,7 +1027,7 @@ export async function loadIntegrityBoard(viewer: PhoenixCrmViewer, options: { in
       flags: (Array.isArray(row.flags) ? row.flags : []).map((flag) => String(flag)),
       filedAt: row.created_at ? String(row.created_at) : null,
       stored: placeSignboards.get(String(row.subject_id)) ?? null,
-    });
+    }) ?? judgeLaterSweepReading(row.signals);
 
   const visitEvidence = new Map<string, Row>();
   for (const found of visitEvidenceRows) visitEvidence.set(String(found.id), found);
@@ -1420,13 +1421,14 @@ export async function reopenIntegrityCase(
 }
 
 /**
- * The cases a later reading of the same signboard has answered — the weekly scan's half of the rule the board
- * and Phoenix Ranks already ask (`judgeLaterSignboardReading`, which answers null for every other source).
+ * The cases whose own evidence gave way — the weekly scan's half of the two rules the board asks: a later
+ * reading of the same signboard (`judgeLaterSignboardReading`, Phoenix Ranks' rule too), and a nightly pass's
+ * second look at its own subject (`judgeLaterSweepReading`, a note on the row itself).
  *
  * 🔴 IT FAILS TOWARDS KEEPING THE CASE: a place whose current verdict could not be read stays counted, which is
  * where the board leaves it. Chunked at 50, as every `.in()` in this file is.
  */
-async function withdrawnSignboardCaseIds(rows: ReadonlyArray<Row>): Promise<Set<string>> {
+async function withdrawnCaseIds(rows: ReadonlyArray<Row>): Promise<Set<string>> {
   const signboardRows = rows.filter((row) => row.source === "signboard" && row.subject_id);
   const placeIds = [...new Set(signboardRows.map((row) => String(row.subject_id)))];
   const verdicts = new Map<string, StoredSignboardVerdict>();
@@ -1450,6 +1452,9 @@ async function withdrawnSignboardCaseIds(rows: ReadonlyArray<Row>): Promise<Set<
       stored: verdicts.get(String(row.subject_id)) ?? null,
     });
     if (later !== null && later.withdrawsFlag) withdrawn.add(String(row.id));
+  }
+  for (const row of rows) {
+    if (judgeLaterSweepReading(row.signals)?.withdrawsFlag) withdrawn.add(String(row.id));
   }
   return withdrawn;
 }
@@ -1494,7 +1499,7 @@ export async function loadIntegrityCasesForWindow(options: {
     () => {
       let query = getSupabaseAdmin()
         .from("phoenix_crm_location_integrity")
-        .select("id, subject_kind, subject_id, rep_hr_id, source, flags, strong, created_at, settled_at, settled_by, settled_note, settled_flags")
+        .select("id, subject_kind, subject_id, rep_hr_id, source, flags, strong, created_at, signals, settled_at, settled_by, settled_note, settled_flags")
         .eq("is_test", false)
         .gte("visit_date", options.fromIso)
         .lte("visit_date", options.toIso);
@@ -1518,7 +1523,7 @@ export async function loadIntegrityCasesForWindow(options: {
   // sits under "the evidence gave way" on the board, with no settle button, and Phoenix Ranks drops it too
   // (`dropWithdrawnPlaceCases`); this reader was the one left counting it, so Thursday's scan listed a finding
   // nobody could close.
-  const withdrawn = await withdrawnSignboardCaseIds(open);
+  const withdrawn = await withdrawnCaseIds(open);
   const rows = open.filter((row) => !withdrawn.has(String(row.id)));
   if (rows.length === 0) return [];
 

@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { judgeLaterSignboardReading } from "@/lib/phoenix-crm/location-integrity";
+import { judgeLaterSignboardReading, judgeLaterSweepReading, SWEEP_RECHECK_SIGNAL } from "@/lib/phoenix-crm/location-integrity";
 import { INTEGRITY_SOURCES } from "@/lib/phoenix-crm/server/integrity-board";
+import { filePlaceCoverageFlag, noteCleanRechecks } from "@/lib/phoenix-crm/server/location-integrity";
 
 import { stripComments } from "./support/comment-strip.ts";
+import { withPostgrestStandIn, writesTo, writtenRow, type Row, type StandIn } from "./support/postgrest-stand-in.ts";
 
 // THE SIGNBOARD DETECTOR ON THE SUPER ADMIN'S INTEGRITY BOARD (2026-10-09).
 //
@@ -298,7 +300,8 @@ function runLoaderTests() {
   // 🔴 THE WEEKLY SCAN IS THE FOURTH READER OF A WITHDRAWN CASE (review, 23 Dec 2026). It dropped settled cases
   // only, so a signboard case the board had already moved to "the evidence gave way" was still listed on
   // Thursday as an open finding nobody could close. It asks the same rule, from the place's own verdict.
-  const scan = stripComments(board).slice(stripComments(board).indexOf("async function withdrawnSignboardCaseIds"));
+  const scan = stripComments(board).slice(stripComments(board).indexOf("async function withdrawnCaseIds"));
+  assert.ok(scan.startsWith("async function withdrawnCaseIds"), "the weekly scan's own test of a withdrawn case is still in the loader");
   assert.ok(scan.includes("judgeLaterSignboardReading("), "the weekly scan asks the board's own later-reading rule");
   assert.ok(/later !== null && later\.withdrawsFlag/.test(scan), "and drops a case only when that reading ANSWERED it — never on !supportsFlag");
   assert.ok(/if \(error\) break;/.test(scan), "a verdict that could not be read keeps its case counted, as the board leaves it standing");
@@ -440,8 +443,234 @@ function runRenderTests() {
   );
 }
 
-export function runCrmIntegritySignboardCaseTests() {
+// ── THE NIGHTLY CHECKS' SECOND LOOK (review, 23 Dec 2026) ──────────────────────────────────────────
+//
+// The roster, cadence, coverage, visit-against-photograph and shared-venue passes only ever FILED: a later
+// night that found nothing left the old case standing, waiting for a hand settle on a finding the same check
+// no longer makes. Measured on production the day this was written: 196 of the 249 coverage cases sat on
+// places the pass now judges correctly filed. A pass now notes its second look on the standing case, and the
+// case gives way exactly as a signboard case does. The behaviour below CALLS the real writer and the real
+// filer against the shared in-memory PostgREST; only the wiring of the five passes is read as source.
+
+const CASES = "phoenix_crm_location_integrity";
+const caseId = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+function standingCase(n: number, patch: Row = {}): Row {
+  return {
+    id: caseId(n),
+    subject_kind: "place",
+    subject_id: caseId(100 + n),
+    source: "coverage",
+    seat_id: "SEAT-PED-1",
+    rep_hr_id: "B-7",
+    customer_id: null,
+    captured_at: "2026-10-20T09:00:00.000Z",
+    created_at: "2026-10-21T01:00:00.000Z",
+    visit_date: "2026-10-20",
+    flags: ["place_brick_far"],
+    strong: false,
+    signals: { brickDistanceKm: 7.2, brickLookup: "nearest" },
+    is_test: false,
+    settled_at: null,
+    settled_by: null,
+    settled_note: null,
+    settled_flags: null,
+    ...patch,
+  };
+}
+
+async function runSweepRecheckTests(): Promise<void> {
+  // ── The rule a reader asks: a note that parses withdraws, anything else leaves the case standing ──
+  const notedAt = "2026-12-24T01:10:00.000Z";
+  const later = judgeLaterSweepReading({ brickDistanceKm: 7.2, [SWEEP_RECHECK_SIGNAL]: notedAt });
+  assert.ok(later, "a case its own check looked at again and no longer finds has a later reading");
+  assert.deepEqual(
+    [later.checkedAt, later.withdrawsFlag, later.supportsFlag, later.sameFinding, later.signText],
+    [notedAt, true, false, false, null],
+    "🔴 it WITHDRAWS the flag, dated by the second look — the board's split reads withdrawsFlag and nothing else",
+  );
+  assert.ok(later.words.trim().length > 0, "and it has words to print after 'Checked again on <date> and'");
+  for (const none of [null, undefined, "noted", [], {}, { [SWEEP_RECHECK_SIGNAL]: "soon" }, { [SWEEP_RECHECK_SIGNAL]: 5 }, { [SWEEP_RECHECK_SIGNAL]: null }]) {
+    assert.equal(judgeLaterSweepReading(none), null, `🔴 ${JSON.stringify(none)} is no note: the case stands, with its settle button`);
+  }
+  assert.equal(SWEEP_RECHECK_SIGNAL, "recheckedCleanAt", "the key is stored on production rows: renaming it orphans every note already written");
+
+  // ── The writer: only a standing case of this check, among the subjects it found clean ─────────────
+  {
+    const clean = standingCase(1);
+    const stillFlagged = standingCase(2);
+    const settled = standingCase(3, { settled_at: "2026-11-01T10:00:00.000Z", settled_by: "B-10", settled_note: "seen", settled_flags: ["place_brick_far"] });
+    const alreadyNoted = standingCase(4, { signals: { brickDistanceKm: 5, [SWEEP_RECHECK_SIGNAL]: "2026-12-01T01:00:00.000Z" } });
+    const otherCheck = standingCase(5, { source: "capture_trust" });
+    const testRow = standingCase(6, { is_test: true });
+    const standIn: StandIn = { tables: { [CASES]: [clean, stillFlagged, settled, alreadyNoted, otherCheck, testRow] } };
+    const before = Date.now();
+    const seen = await withPostgrestStandIn(standIn, async () => {
+      await noteCleanRechecks({
+        source: "coverage",
+        subjectKind: "place",
+        // Every one of them but the case still flagged: five of the six were found clean tonight.
+        cleanSubjectIds: new Set([clean, settled, alreadyNoted, otherCheck, testRow].map((row) => String(row.subject_id))),
+      });
+    });
+    const writes = writesTo(seen, CASES);
+    assert.equal(writes.length, 1, "🔴 one case is noted: not the one still flagged, the settled one, the one already noted, another check's or a test row");
+    assert.equal(writes[0].method, "PATCH", "an update of that row, never an upsert and never a delete");
+    assert.equal(writes[0].params.get("id"), `eq.${caseId(1)}`, "named by its own id");
+    assert.deepEqual(Object.keys(writtenRow(writes[0])), ["signals"], "🔴 `signals` alone is written: the flags, the strength and the settlement are never touched");
+    const rowOf = (n: number) => standIn.tables[CASES].find((row) => row.id === caseId(n))!;
+    const signals = rowOf(1).signals as Record<string, unknown>;
+    assert.equal(signals.brickDistanceKm, 7.2, "what the case was filed on stays beside the note");
+    assert.equal(signals.brickLookup, "nearest");
+    assert.ok(Date.parse(String(signals[SWEEP_RECHECK_SIGNAL])) >= before, "the note is dated when the second look was taken");
+    assert.deepEqual(rowOf(1).flags, ["place_brick_far"], "nothing is deleted: the finding it was filed on is still there to read");
+    assert.equal(judgeLaterSweepReading(rowOf(1).signals)?.withdrawsFlag, true, "and the readers now see it give way");
+    assert.equal(judgeLaterSweepReading(rowOf(2).signals), null, "the case still flagged stands");
+    assert.equal(rowOf(3).settled_note, "seen", "the Super Admin's settlement is his, and is left exactly as he wrote it");
+    assert.equal(judgeLaterSweepReading(rowOf(3).signals), null, "and a settled case takes no note");
+    assert.equal(
+      (rowOf(4).signals as Record<string, unknown>)[SWEEP_RECHECK_SIGNAL],
+      "2026-12-01T01:00:00.000Z",
+      "a case noted on an earlier night keeps its first date",
+    );
+
+    // 🔴 FOUND AGAIN, IT STANDS AGAIN — through the pass's own filer, which was taught nothing: it replaces
+    // `signals` whole, so the note goes with it.
+    await withPostgrestStandIn(standIn, async () => {
+      await filePlaceCoverageFlag({
+        placeId: String(clean.subject_id),
+        seatId: "SEAT-PED-1",
+        repHrId: "B-7",
+        customerId: null,
+        isTest: false,
+        flags: ["place_brick_far"],
+        signals: { brickDistanceKm: 9.9, brickLookup: "nearest", businessDay: "2026-10-20" },
+        fixed: { lat: 30.05, lon: 31.24, accuracyMeters: 10, capturedAt: new Date("2026-10-20T09:00:00.000Z") },
+      });
+    });
+    assert.equal(judgeLaterSweepReading(rowOf(1).signals), null, "🔴 a night that finds it again re-files the case, and the note is gone by itself");
+    assert.equal((rowOf(1).signals as Record<string, unknown>).brickDistanceKm, 9.9, "with tonight's measurement on it");
+    assert.equal(standIn.tables[CASES].length, 6, "re-filed in place, never a second row");
+  }
+
+  // ── A pass may ask one thing more of the case's own measurements (the cadence does) ───────────────
+  {
+    const inWindow = standingCase(1, { source: "cadence", subject_kind: "customer", signals: { visitDays: ["2026-12-10", "2026-12-12", "2026-12-14"] } });
+    const movedOut = standingCase(2, { source: "cadence", subject_kind: "customer", signals: { visitDays: ["2026-11-28", "2026-12-10", "2026-12-12"] } });
+    const standIn: StandIn = { tables: { [CASES]: [inWindow, movedOut] } };
+    const seen = await withPostgrestStandIn(standIn, async () => {
+      await noteCleanRechecks({
+        source: "cadence",
+        subjectKind: "customer",
+        cleanSubjectIds: new Set([String(inWindow.subject_id), String(movedOut.subject_id)]),
+        restsOnTonight: (signals) => (Array.isArray(signals.visitDays) ? signals.visitDays : []).every((day) => String(day) >= "2026-12-03"),
+      });
+    });
+    assert.deepEqual(
+      writesTo(seen, CASES).map((write) => write.params.get("id")),
+      [`eq.${caseId(1)}`],
+      "🔴 a finding whose days have left the window is not disproved by the window moving: only the one read again in full gives way",
+    );
+  }
+
+  // ── It asks nothing when there is nothing clean, and a failure leaves every case standing ─────────
+  {
+    const standIn: StandIn = { tables: { [CASES]: [standingCase(1)] } };
+    const cleanIds = new Set([String(standingCase(1).subject_id)]);
+    const nothing = await withPostgrestStandIn(standIn, async () => {
+      await noteCleanRechecks({ source: "coverage", subjectKind: "place", cleanSubjectIds: new Set() });
+    });
+    assert.equal(nothing.filter((entry) => entry.table === CASES).length, 0, "no clean subject, no request at all");
+
+    const down = { status: 500, body: { code: "57014", message: "canceling statement due to statement timeout (expected by this test)" } };
+    const unread = await withPostgrestStandIn({ ...standIn, failReads: { [CASES]: down } }, async () => {
+      await noteCleanRechecks({ source: "coverage", subjectKind: "place", cleanSubjectIds: cleanIds });
+    });
+    assert.equal(writesTo(unread, CASES).length, 0, "a read that failed notes nothing, and never throws");
+    await withPostgrestStandIn({ ...standIn, failWrites: { [CASES]: down } }, async () => {
+      await noteCleanRechecks({ source: "coverage", subjectKind: "place", cleanSubjectIds: cleanIds });
+    });
+    assert.equal(judgeLaterSweepReading(standIn.tables[CASES][0].signals), null, "🔴 a note that was not written leaves the case standing, and never throws");
+  }
+
+  // ── The five passes: each notes what it judged TO A VERDICT, never from a read cut at its ceiling ──
+  const silent = stripComments(read("../src/lib/phoenix-crm/server/silent-detectors.ts"));
+  assert.equal(silent.split("await noteCleanRechecks({").length - 1, 5, "all five passes take the second look");
+  assert.match(silent, /\} else \{\s*rosterClean\.add\(String\(visit\.id\)\);\s*\}/, "the roster: a visit judged tonight with nothing against it");
+  assert.match(
+    silent,
+    /if \(!activityRead\.capped\) await noteCleanRechecks\(\{ source: "roster", subjectKind: "visit", cleanSubjectIds: rosterClean \}\);/,
+    "🔴 and never when the day activities were cut at the ceiling: a visit could read clean on what was not read",
+  );
+  assert.match(
+    silent,
+    /if \(!read\.capped\) \{\s*const cadenceClean = new Set<string>\(\);\s*for \(const entry of cadence\.values\(\)\) if \(!cadenceByCustomer\.has\(entry\.customerId\)\) cadenceClean\.add\(entry\.customerId\);/,
+    "the cadence: a customer called in the window whom the rule no longer names, from a window read whole",
+  );
+  assert.match(
+    silent,
+    /source: "cadence",\s*subjectKind: "customer",\s*cleanSubjectIds: cadenceClean,\s*restsOnTonight: \(signals\) => \{\s*const days = Array\.isArray\(signals\.visitDays\) \? signals\.visitDays : \[\];\s*return days\.length > 0 && days\.every\(\(day\) => typeof day === "string" && day >= fromIso\);/,
+    "🔴 and only a case whose every filed day is still inside tonight's window",
+  );
+  assert.match(
+    silent,
+    /if \(flags\.length === 0\) \{\s*if \(matched \|\| measured\) coverageClean\.add\(String\(place\.id\)\);\s*continue;\s*\}/,
+    "🔴 the coverage: clean only on a verdict — a place nobody measured answers nothing, and its case stands",
+  );
+  assert.match(silent, /if \(!read\.capped\) await noteCleanRechecks\(\{ source: "coverage", subjectKind: "place", cleanSubjectIds: coverageClean \}\);/);
+  assert.match(
+    silent,
+    /if \(!assessment\.measured\) continue;\s*if \(captureTrustFlags\(assessment, pinFix, photoFix\)\.length === 0\) venueClean\.add\(String\(venue\.id\)\);/,
+    "the shared venues: measured, and the filer's own rule finds nothing to file",
+  );
+  assert.match(silent, /if \(!read\.capped\) await noteCleanRechecks\(\{ source: "capture_trust", subjectKind: "shared_place", cleanSubjectIds: venueClean \}\);/);
+  assert.match(
+    silent,
+    /if \(nearest\.flags\.length === 0\) \{\s*if \(nearest\.metres <= farMeters\) photoClean\.add\(String\(visit\.id\)\);\s*continue;\s*\}/,
+    "🔴 the photograph: clean only inside the far line — past it with a reading too rough to say so was never measured",
+  );
+  assert.match(
+    silent,
+    /if \(!visitRead\.capped && !placeRead\.capped\) await noteCleanRechecks\(\{ source: "visit_photo", subjectKind: "visit", cleanSubjectIds: photoClean \}\);/,
+  );
+  assert.equal(/\.update\(|\.delete\(/.test(silent), false, "🔴 the pass itself still writes nothing but evidence: the note is the filers' file's to write");
+
+  const filers = stripComments(read("../src/lib/phoenix-crm/server/location-integrity.ts"));
+  assert.ok(
+    filers.includes("const flags = captureTrustFlags(assessment, input.pinFix, input.photoFix);"),
+    "the venue's second look and the filer ask ONE rule what there is to file",
+  );
+
+  // ── The readers: the board and the weekly scan. Ranks and the behaviour gate read none of these cases ──
+  const boardCode = stripComments(read("../src/lib/phoenix-crm/server/integrity-board.ts"));
+  assert.match(
+    boardCode,
+    /stored: placeSignboards\.get\(String\(row\.subject_id\)\) \?\? null,\s*\}\) \?\? judgeLaterSweepReading\(row\.signals\);/,
+    "the board: a signboard's later reading, else the check's own second look — one split for both",
+  );
+  const scanCode = boardCode.slice(boardCode.indexOf("async function withdrawnCaseIds"));
+  assert.match(
+    scanCode,
+    /for \(const row of rows\) \{\s*if \(judgeLaterSweepReading\(row\.signals\)\?\.withdrawsFlag\) withdrawn\.add\(String\(row\.id\)\);\s*\}/,
+    "the weekly scan drops it too, or Thursday lists a finding the board has already let go",
+  );
+  assert.match(scanCode, /strong, created_at, signals, settled_at/, "and it reads the column the note is on, or it compares against undefined and withdraws nothing");
+
+  const view = read("../src/components/crm-integrity/integrity-board-view.tsx");
+  assert.ok(
+    view.includes("Checked again on {cairo(entry.laterReading.checkedAt)} and {entry.laterReading.words}."),
+    "the case says when its own check looked again, in Cairo time",
+  );
+  assert.ok(
+    view.includes('if (entry.source === "signboard" || !entry.laterReading) return null;'),
+    "a signboard keeps its own two readings; every other case prints the one line",
+  );
+  assert.equal(/Flagged by the signboard pass/.test(view), false, "the withdrawn section no longer claims every row in it is a signboard's");
+}
+
+export async function runCrmIntegritySignboardCaseTests() {
   runJudgeTests();
   runLoaderTests();
   runRenderTests();
+  await runSweepRecheckTests();
 }

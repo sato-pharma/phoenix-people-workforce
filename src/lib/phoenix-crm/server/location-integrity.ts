@@ -19,11 +19,14 @@
 import { assessCaptureTrust, fixesAreBitIdentical, type CaptureFix } from "@/lib/evidence/capture-trust";
 import { logError } from "@/lib/observability/log";
 import { cairoBusinessDay } from "@/lib/phoenix-crm/calendar";
+import { isSettledIntegrityRow } from "@/lib/phoenix-crm/integrity-settlement";
 import {
   checkHeldLocationIntegrity,
   heldSenderOf,
+  judgeLaterSweepReading,
   PHOENIX_CRM_STRONG_INTEGRITY_FLAGS,
   REPLAY_DECIMALS,
+  SWEEP_RECHECK_SIGNAL,
   type PhoenixCrmHeldPriorFix,
   type PhoenixCrmIntegrityFlag,
   type PhoenixCrmPriorFix,
@@ -37,6 +40,8 @@ import {
   type JudgeCaptureInput,
 } from "@/lib/phoenix-crm/server/integrity-rejudge-rules";
 import { loadManagerPhoneArrivals } from "@/lib/phoenix-crm/server/manager-plan-readers";
+import { readEveryPage } from "@/lib/phoenix-crm/server/paged-read";
+import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 type Row = Record<string, unknown>;
@@ -398,6 +403,25 @@ export async function runIntegrityRejudge(): Promise<IntegrityRejudgeRun> {
 }
 
 /**
+ * The flags a MEASURED pair of readings earns; none when the two agree.
+ *
+ * One rule for the filer below and for the nightly sweep's second look at a shared venue
+ * (`noteCleanRechecks`), so the two can never disagree about what "nothing to file" means.
+ */
+export function captureTrustFlags(
+  assessment: ReturnType<typeof assessCaptureTrust>,
+  pinFix: CaptureFix | null,
+  photoFix: CaptureFix | null,
+): PhoenixCrmIntegrityFlag[] {
+  const flags: PhoenixCrmIntegrityFlag[] = [];
+  if (assessment.verdict === "disagrees") flags.push("photo_pin_disagrees");
+  else if (assessment.verdict === "drifted") flags.push("photo_pin_drifted");
+  if (assessment.gapIsLong) flags.push("photo_pin_gap_long");
+  if (fixesAreBitIdentical(pinFix, photoFix)) flags.push("photo_pin_identical");
+  return flags;
+}
+
+/**
  * Compare a place's TWO readings with each other and file what the comparison says.
  *
  * A place stores the photo's own shutter fix and the separate Capture-location pin, and until
@@ -448,11 +472,7 @@ export async function filePlaceCaptureTrust(input: {
     // place captured before the shutter fix shipped.
     if (!assessment.measured) return;
 
-    const flags: PhoenixCrmIntegrityFlag[] = [];
-    if (assessment.verdict === "disagrees") flags.push("photo_pin_disagrees");
-    else if (assessment.verdict === "drifted") flags.push("photo_pin_drifted");
-    if (assessment.gapIsLong) flags.push("photo_pin_gap_long");
-    if (fixesAreBitIdentical(input.pinFix, input.photoFix)) flags.push("photo_pin_identical");
+    const flags = captureTrustFlags(assessment, input.pinFix, input.photoFix);
     if (flags.length === 0) return;
 
     const strong = flags.some((flag) => PHOENIX_CRM_STRONG_INTEGRITY_FLAGS.includes(flag));
@@ -774,5 +794,73 @@ export async function filePlaceCoverageFlag(input: {
     if (error) console.error("[phoenix-crm] coverage flag not recorded", { placeId: input.placeId, message: error.message });
   } catch (error) {
     console.error("[phoenix-crm] coverage check failed", { placeId: input.placeId, error });
+  }
+}
+
+// ── The nightly passes' second look (review, 23 Dec 2026) ───────────────────────────────────────
+
+/** The ceiling on the cases one pass's second look reads. A bound on memory, never a bound on the field. */
+const RECHECK_READ_MAX = 20_000;
+
+/** How many notes are written at once; each is its own update on its own row. */
+const RECHECK_NOTES_AT_ONCE = 4;
+
+/**
+ * Note, on the case itself, that the pass which filed it judged the same subject again tonight and found nothing.
+ *
+ * `cleanSubjectIds` is what the pass judged TO A VERDICT and did not flag — never a subject it could not
+ * measure, and never anything from a read that stopped at its ceiling; each pass decides both before it
+ * calls. `judgeLaterSweepReading` is the readers' half, and says why the case then gives way, like a
+ * signboard case, instead of being deleted.
+ *
+ * 🔴 ONLY A STANDING CASE IS NOTED. One the Super Admin has settled is his decision already, and one that
+ * carries the note keeps its first date. The flags, the measurements and the settlement are never touched:
+ * the update names `signals` alone, with every key it held. A night that finds the subject AGAIN re-files
+ * the case through its own filer, which replaces `signals` whole — so the note goes by itself.
+ *
+ * Void and never throws, by rule 2 of this file's header: a note that was not written leaves the case standing.
+ */
+export async function noteCleanRechecks(input: {
+  source: string;
+  subjectKind: "visit" | "customer" | "place" | "shared_place";
+  cleanSubjectIds: ReadonlySet<string>;
+  /** A further test on the case's own measurements, for a pass whose finding rests on days that leave its window. */
+  restsOnTonight?: (signals: Record<string, unknown>) => boolean;
+}): Promise<void> {
+  if (input.cleanSubjectIds.size === 0) return;
+  try {
+    const supabase = getSupabaseAdmin();
+    const read = await readEveryPage<Row>(
+      () =>
+        supabase
+          .from("phoenix_crm_location_integrity")
+          .select("id, subject_id, flags, signals, settled_at, settled_by, settled_note, settled_flags")
+          .eq("is_test", false)
+          .eq("source", input.source)
+          .eq("subject_kind", input.subjectKind)
+          .order("id", { ascending: true }),
+      { maxRows: RECHECK_READ_MAX, whenFull: "stop", what: `Phoenix CRM ${input.source} cases for the second look`, uniqueBy: (row) => String(row.id) },
+    );
+    if (read.error) {
+      console.error("[phoenix-crm] cases not read for the second look", { source: input.source, error: read.error });
+      return;
+    }
+    const signalsOf = (row: Row): Record<string, unknown> =>
+      row.signals && typeof row.signals === "object" && !Array.isArray(row.signals) ? (row.signals as Record<string, unknown>) : {};
+    const due = read.rows.filter((row) => {
+      if (!input.cleanSubjectIds.has(String(row.subject_id))) return false;
+      if (isSettledIntegrityRow(row) || judgeLaterSweepReading(row.signals) !== null) return false;
+      return input.restsOnTonight ? input.restsOnTonight(signalsOf(row)) : true;
+    });
+    const at = new Date().toISOString();
+    await mapWithConcurrency(due, RECHECK_NOTES_AT_ONCE, async (row) => {
+      const { error } = await supabase
+        .from("phoenix_crm_location_integrity")
+        .update({ signals: { ...signalsOf(row), [SWEEP_RECHECK_SIGNAL]: at } })
+        .eq("id", String(row.id));
+      if (error) console.error("[phoenix-crm] second look not noted", { caseId: String(row.id), message: error.message });
+    });
+  } catch (error) {
+    console.error("[phoenix-crm] second look failed", { source: input.source, error });
   }
 }
