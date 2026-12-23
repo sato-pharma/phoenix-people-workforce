@@ -85,6 +85,8 @@ const READ: Array<[string, Asked, Record<string, string | null>]> = [
   ["a word in two answers", extra("What did you do?", ["Sales - retail", "Sales manager"]), { sales: null, retail: "Sales - retail" }],
   ["how many people", extra("How many people have you led?", ["None yet", "1 to 5", "6 to 10", "11 to 20", "More than 20"]), {
     "5": "1 to 5", "25": "More than 20", "4 years": null, "20+": null,
+    // How old they are, and the start of a phone number.
+    "age 25": null, "my age is 30": null, "عمري 25": null, "010": null,
   }],
   ["when", extra("When could you start?", ["Immediately", "Within 2 weeks", "About 1 month", "2 months or more"]), {
     immediately: "Immediately", "within 2 weeks": "Within 2 weeks", "42": null, "Within one week": null, "2 weeks": null,
