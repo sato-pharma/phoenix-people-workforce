@@ -23,7 +23,7 @@ import { existsSync, readFileSync } from "node:fs";
 import {
   MODULES, MODULE_FILE_MAX_BYTES, MODULE_FILE_SPLIT_BYTES, continuationModules, globToRegExp, modulesForPath, mentions, notesFileOf, rootOf,
 } from "../scripts/module-memory/modules.mjs";
-import { checkModuleMemory, continuationProblems, memoryHealth, memorySnapshot, renderModuleFile } from "../scripts/module-memory/build.mjs";
+import { checkModuleMemory, continuationProblems, memoryHealth, memorySnapshot, misplacedRules, renderModuleFile } from "../scripts/module-memory/build.mjs";
 import { classify, parseUpkeep, settleIndex } from "../scripts/module-memory/fold.mjs";
 import { planUpkeep } from "../scripts/module-memory/maintain.mjs";
 import { findRuleClashes, ruleBullets, takeTail } from "../scripts/module-memory/rules-text.mjs";
@@ -373,6 +373,36 @@ export function runModuleMemoryTests() {
   const rule = (i: number) => `- **DEMO RULE ${i} HEADLINE** ${"word ".repeat(60).trim()}`;
   const body = ["### First", "", ...Array.from({ length: 10 }, (_, i) => rule(i)), "", "### Second", "", ...Array.from({ length: 30 }, (_, i) => rule(100 + i)), rule(5)].join("\n");
   const demoText = renderModuleFile(demo, {}, new Map(), null, body);
+
+  // 🔴 A RULE WRITTEN OUTSIDE THE MARKERS IS MOVED BACK IN, NEVER DELETED (owner, 23 Dec 2026: "Protect
+  // misplaced rules"). Two rules merged one line below the end marker, and the next build dropped both in silence.
+  {
+    const END = "<!-- module-memory:rules:end -->";
+    const stray = "- 🔴 **A STRAY RULE** written below the marker\n  with a wrapped second line";
+    const rebuild = (text: string) => renderModuleFile(demo, {}, new Map(), text, null);
+    const insideOf = (text: string) => text.slice(text.indexOf("<!-- module-memory:rules:begin"), text.indexOf(END));
+    assert.deepEqual(misplacedRules(demoText), [], "a healthy file has none, and its generated lines are never read as rules");
+    assert.equal(rebuild(demoText), demoText, "and a healthy file is rebuilt byte for byte");
+    const places: Array<[string, string]> = [
+      ["right below the end marker", demoText.replace(END, () => `${END}\n${stray}`)],
+      ["at the foot of the file, with no blank line after the notes pointer", `${demoText.trimEnd()}\n${stray}\n`],
+      ["above the begin marker", demoText.replace("<!-- module-memory:rules:begin", () => `${stray}\n\n<!-- module-memory:rules:begin`)],
+    ];
+    for (const [where, text] of places) {
+      assert.deepEqual(misplacedRules(text), [stray], `${where}: found whole`);
+      const fixed = rebuild(text);
+      assert.ok(insideOf(fixed).includes(stray), `🔒 ${where}: the build keeps the rule, inside the markers`);
+      assert.equal(fixed.split(stray).length, 2, `${where}: once, not twice`);
+      assert.equal(ruleBullets(fixed).length, ruleBullets(demoText).length + 1, `${where}: and every rule already there is still there`);
+      assert.equal(rebuild(fixed), fixed, `${where}: a second build changes nothing`);
+    }
+    // A file whose markers are gone used to be rebuilt as "No module rules yet": all of them lost.
+    const unmarked = demoText.replace(/^<!-- module-memory:rules:.*\n/gm, "");
+    const rulesIn = (text: string) => [...new Set(ruleBullets(text).map((b: { text: string }) => b.text))].sort();
+    assert.deepEqual(rulesIn(rebuild(unmarked)), rulesIn(demoText), "🔒 with the markers lost, every rule is still kept, word for word");
+    assert.doesNotMatch(rebuild(unmarked), /No module rules yet/, "and the empty-section line is not printed above real rules");
+    upkeepOnly("a rule written outside the markers", withRules(PAY, pay.replace(END, () => `${END}\n${stray}`)), "misplaced", /payroll\.md: "A STRAY RULE"/);
+  }
   const limits = { rulesSplit: 8_000, rulesTarget: 6_000, notesSplit: 3_000, notesTarget: 2_400 };
   const notes = new Map(Array.from({ length: 40 }, (_, i) => [`demo-note-${String(i).padStart(2, "0")}`, "a demo note's description, long enough to fill a notes file".repeat(2)] as [string, string]));
   const plan = planUpkeep({ hand: [demo], continuations: {}, rules: new Map([["demo", demoText]]), assignments: Object.fromEntries([...notes.keys()].map((k) => [k, "demo"])), notes }, limits);

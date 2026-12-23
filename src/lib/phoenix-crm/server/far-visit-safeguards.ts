@@ -58,7 +58,7 @@ import {
 import { seatIsInLiveTeam } from "@/lib/phoenix-crm/live-team-rules";
 import { personKey, territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import { type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
-import { numberOrNull, throwIfError } from "@/lib/phoenix-crm/server/db";
+import { numberOrNull, selectByIds, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { loadLiveTeamSeatIds } from "@/lib/phoenix-crm/server/live-teams";
 import { PHOENIX_CRM_NOTIFICATION_CATEGORY, PHOENIX_CRM_NOTIFICATION_MODULE, sfeManagerHrIds } from "@/lib/phoenix-crm/server/notifications";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
@@ -533,6 +533,54 @@ export async function stampFarVisitHoldDay(visitId: string, visitDate: string): 
   }
 }
 
+/**
+ * An off-plan visit kept as a refused far attempt files an approval row like any other, and nobody may approve a far
+ * visit (owner, 9 Dec 2026). So the row is closed as refused with the visit, by the rule and by no person, and it never
+ * waits in the manager's queue, his badge or the reminder. Answers whether it is closed; never throws — the visit is saved.
+ */
+export async function closeOffPlanApprovalOfRefusedFarVisit(visitId: string): Promise<boolean> {
+  try {
+    const admin = getSupabaseAdmin();
+    const now = new Date().toISOString();
+    const { data, error } = await admin
+      .from("phoenix_crm_unplanned_visits")
+      .update({ status: "refused", decided_at: now, updated_at: now })
+      .eq("visit_id", visitId)
+      .in("status", ["admin_pending", "manager_pending", "sfe_pending"])
+      .select("visit_id");
+    if (error) {
+      console.error("[phoenix-crm] off-plan approval of a refused far visit not closed", { visitId, message: error.message });
+      return false;
+    }
+    // Nothing waiting: a save sent twice finds it closed already.
+    if ((data ?? []).length === 0) return true;
+    const logged = await admin
+      .from("phoenix_crm_unplanned_visit_events")
+      .insert({ visit_id: visitId, event_type: "refused", actor_hr_id: FAR_VISIT_REFUSED_BY_RULE_ACTOR, to_status: "refused", note: "Kept as a refused far visit, by rule." });
+    if (logged.error) console.error("[phoenix-crm] off-plan approval closed, its event not logged", { visitId, message: logged.error.message });
+    return true;
+  } catch (error) {
+    console.error("[phoenix-crm] off-plan approval of a refused far visit not closed", { visitId, error });
+    return false;
+  }
+}
+
+/** Which of these few visits a hold keeps out of every count. Null when it cannot be read. */
+export async function loadHeldVisitIdsAmong(visitIds: readonly string[]): Promise<Set<string> | null> {
+  if (visitIds.length === 0) return new Set();
+  try {
+    const { data, error } = await getSupabaseAdmin()
+      .from("phoenix_crm_far_visit_holds")
+      .select("visit_id")
+      .in("visit_id", [...visitIds])
+      .neq("status", "approved");
+    if (error) return null;
+    return new Set(((data ?? []) as Row[]).map((row) => String(row.visit_id)));
+  } catch {
+    return null;
+  }
+}
+
 export type FarVisitHoldRow = {
   visitId: string;
   status: FarVisitHoldStatus;
@@ -586,21 +634,22 @@ export async function loadFarVisitHolds(viewer: PhoenixCrmViewer): Promise<FarVi
   const visitIds = holds.map((row) => String(row.visit_id));
   const customerIds = [...new Set(holds.map((row) => String(row.customer_id)))];
   const placeIds = [...new Set(holds.map((row) => (row.place_id ? String(row.place_id) : null)).filter((id): id is string => id !== null))];
-  const [visits, customers, places, people] = await Promise.all([
-    supabase.from("phoenix_crm_visits").select("id").in("id", visitIds).is("imported_from_ireports360_at", null),
-    supabase.from("phoenix_crm_customers").select("id, name").in("id", customerIds),
-    placeIds.length > 0 ? supabase.from("phoenix_crm_places").select("id, lat, lon, address").in("id", placeIds) : Promise.resolve({ data: [], error: null }),
+  // 🔴 CHUNKED, NEVER ONE `.in()` (review, 23 Dec 2026). Up to 300 holds are read above, and three hundred ids in
+  // one request pass the size at which the read comes back empty or fails as a network fault. An empty answer made
+  // every hold read as "its visit never saved", each row below was skipped, and the page read as no held visits.
+  // `selectByIds` keeps each ask small, pages it, and throws on a read that failed.
+  const [visitRows, customerRows, placeRows, people] = await Promise.all([
+    selectByIds<Row>("phoenix_crm_visits", "id", "id", visitIds, (query) => query.is("imported_from_ireports360_at", null)),
+    selectByIds<Row>("phoenix_crm_customers", "id, name", "id", customerIds),
+    selectByIds<Row>("phoenix_crm_places", "id, lat, lon, address", "id", placeIds),
     loadPeopleNames([
       ...holds.map((row) => String(row.rep_hr_id)),
       ...holds.map((row) => (row.decided_by_hr_id ? String(row.decided_by_hr_id) : "")).filter((hrId) => hrId !== "" && hrId !== FAR_VISIT_REFUSED_BY_RULE_ACTOR),
     ]),
   ]);
-  throwIfError(visits.error);
-  throwIfError(customers.error);
-  throwIfError(places.error);
-  const saved = new Set(((visits.data ?? []) as Row[]).map((row) => String(row.id)));
-  const customerName = new Map(((customers.data ?? []) as Row[]).map((row) => [String(row.id), String(row.name ?? "")]));
-  const placeById = new Map(((places.data ?? []) as Row[]).map((row) => [String(row.id), row]));
+  const saved = new Set(visitRows.map((row) => String(row.id)));
+  const customerName = new Map(customerRows.map((row) => [String(row.id), String(row.name ?? "")]));
+  const placeById = new Map(placeRows.map((row) => [String(row.id), row]));
   const out: FarVisitHoldRow[] = [];
   for (const row of holds) {
     const visitId = String(row.visit_id);

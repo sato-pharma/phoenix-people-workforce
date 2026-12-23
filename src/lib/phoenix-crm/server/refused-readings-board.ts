@@ -141,7 +141,7 @@ async function loadLaterSaves(attempts: readonly RefusedAttempt[]): Promise<Late
     return Promise.all([
       supabase
         .from("phoenix_crm_visits")
-        .select("customer_id, entered_by_hr_id, captured_at")
+        .select("id, customer_id, entered_by_hr_id, captured_at")
         .in("customer_id", slice)
         .gte("captured_at", since)
         .eq("is_test", false),
@@ -151,15 +151,28 @@ async function loadLaterSaves(attempts: readonly RefusedAttempt[]): Promise<Late
         .in("customer_id", slice)
         .gte("created_at", since)
         .eq("is_test", false),
+      // 🔴 A FAR VISIT KEPT AS REFUSED, OR LEFT WAITING, IS NOT A SAVE (review, 23 Dec 2026). Its row is in
+      // `phoenix_crm_visits` like any other, so a rep still blocked at that customer read "got through
+      // afterwards" and left the stuck count. Only a hold that was approved (before 9 Dec 2026) counts.
+      supabase
+        .from("phoenix_crm_far_visit_holds")
+        .select("visit_id")
+        .in("customer_id", slice)
+        .neq("status", "approved")
+        .eq("is_test", false),
     ]);
   });
   const saves: LaterSave[] = [];
-  for (const [visits, places] of pages) {
+  for (const [visits, places, holds] of pages) {
     // Non-fatal by design: a failed read here must leave the refusals visible, with the outcome
     // unproven rather than the whole board blank. The outcome is then read as "not through yet",
     // which is the safe direction — a rep is never reported as having got through on a read that failed.
     if (visits.error || places.error) continue;
+    // The same direction for the holds: with them unread, none of this chunk's visits is believed.
+    if (holds.error) continue;
+    const held = new Set(((holds.data ?? []) as Row[]).map((row) => String(row.visit_id)));
     for (const row of (visits.data ?? []) as Row[]) {
+      if (held.has(String(row.id))) continue;
       saves.push({
         subjectKind: "visit",
         repHrId: String(row.entered_by_hr_id ?? ""),

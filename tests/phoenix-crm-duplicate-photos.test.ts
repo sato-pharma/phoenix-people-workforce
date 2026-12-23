@@ -227,6 +227,28 @@ export function runPhoenixCrmDuplicatePhotosTests(): void {
     assert.deepEqual(unread.flags, [], "two photos nobody could read are not two copies of one photo");
   }
 
+  // ── 5b. 🔴 The ORIGINAL is never the duplicate (review, 23 Dec 2026) ───────────────────────────
+  //
+  // The sweep reads the corpus after inserting the night's whole batch, so a photo was compared with pictures
+  // taken AFTER it: the honest rep's original was filed against its own later copy (10 of the 91 near-identical
+  // cases on production). Only what was on record when the photo was taken may match it.
+  {
+    const shared = "9".repeat(64);
+    const original = photo({ subjectId: "VISIT-A", photoPath: "a.jpg", repHrId: "B-200", sha256: shared, capturedAt: new Date("2026-09-20T07:00:00Z") });
+    const copy = photo({ subjectId: "VISIT-B", photoPath: "b.jpg", repHrId: "B-300", customerId: "CUST-2", sha256: shared, capturedAt: new Date("2026-09-20T12:00:00Z") });
+    const corpus = [copy, original];
+    const first = judgePhotoDuplicate(original, corpus);
+    assert.deepEqual(first.flags, [], "🔴 the photo taken FIRST is not a duplicate of the one that copied it");
+    assert.equal(first.signals.comparedWith, 0, "and nothing taken later was compared with it at all");
+    assert.deepEqual(judgePhotoDuplicate(copy, corpus).flags, ["photo_exact_duplicate"], "the later copy still matches the original");
+
+    const near = "f0f0f0f0f0f0f0f1";
+    const earlier = photo({ subjectId: "VISIT-C", photoPath: "c.jpg", dhash: "f0f0f0f0f0f0f0f0", sha256: "1".repeat(64), capturedAt: new Date("2026-09-20T07:00:00Z") });
+    const later = photo({ subjectId: "VISIT-D", photoPath: "d.jpg", repHrId: "B-999", dhash: near, sha256: "2".repeat(64), capturedAt: new Date("2026-09-20T12:00:00Z") });
+    assert.deepEqual(judgePhotoDuplicate(earlier, [earlier, later]).flags, [], "🔴 nor is the earlier of two near-identical photographs");
+    assert.deepEqual(judgePhotoDuplicate(later, [earlier, later]).flags, ["photo_near_identical"], "the later one is");
+  }
+
   // ── 6. A retried upload of the same capture is not a duplicate ─────────────────────────────────
   {
     const shared = "e".repeat(64);
@@ -414,7 +436,8 @@ export function runPhoenixCrmDuplicatePhotosTests(): void {
 
     // The per-object memo must not answer from a stale parse when a fingerprint's dhash changes.
     const mutable = corpus.map((entry) => ({ ...entry }));
-    const subject = mutable[0];
+    // The LAST photo: only what was taken before the subject is compared, so the first would compare with nothing.
+    const subject = mutable[mutable.length - 1];
     judgePhotoDuplicate(subject, mutable);
     for (const entry of mutable) entry.dhash = entry.dhash === null ? null : flipBits(subject.dhash ?? randomHash(), 1, random);
     assert.deepEqual(
@@ -483,7 +506,12 @@ function referenceDescribe(prior: PhotoFingerprint): Record<string, unknown> {
 
 function referenceJudge(subject: PhotoFingerprint, priors: ReadonlyArray<PhotoFingerprint>): ReturnType<typeof judgePhotoDuplicate> {
   const sameCustomer = (left: string | null, right: string | null) => left !== null && right !== null && left === right;
-  const others = priors.filter((prior) => prior.subjectId !== subject.subjectId && prior.photoPath !== subject.photoPath);
+  const others = priors.filter(
+    (prior) =>
+      prior.subjectId !== subject.subjectId &&
+      prior.photoPath !== subject.photoPath &&
+      prior.capturedAt.getTime() <= subject.capturedAt.getTime(),
+  );
   if (others.length === 0) return { flags: [], strong: false, signals: { comparedWith: 0 } };
   const flags: Array<"photo_exact_duplicate" | "photo_near_identical"> = [];
   const signals: Record<string, unknown> = { comparedWith: others.length };

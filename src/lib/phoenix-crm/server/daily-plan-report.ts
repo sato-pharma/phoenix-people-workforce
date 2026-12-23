@@ -158,7 +158,23 @@ async function loadVisits(seatId: string, period: DailyPlanPeriod, includeTest: 
     throwIfError(error);
     for (const row of (data ?? []) as Row[]) decisions.set(String(row.visit_id), row.status);
   }
+  // 🔴 A FAR VISIT KEPT AS REFUSED, OR LEFT WAITING, IS NOT "VISITED" (review, 23 Dec 2026). He was not at the
+  // place: the rep's own day shows it "Rejected" and no figure counts it, yet this report printed "Visited" with
+  // a time beside the planned customer. One small read by the seat and the days, matched to the visits by id.
+  const heldIds = new Set<string>();
+  if (rows.length > 0) {
+    const { data, error } = await getSupabaseAdmin()
+      .from("phoenix_crm_far_visit_holds")
+      .select("visit_id")
+      .eq("seat_id", seatId)
+      .gte("visit_date", period.from)
+      .lte("visit_date", period.to)
+      .neq("status", "approved");
+    throwIfError(error);
+    for (const row of (data ?? []) as Row[]) heldIds.add(String(row.visit_id));
+  }
   return rows.flatMap((row): DailyPlanSourceVisit[] => {
+    if (heldIds.has(String(row.id))) return [];
     const date = textOrNull(row.visit_date);
     const capturedAt = textOrNull(row.captured_at);
     if (!date || !capturedAt) return [];

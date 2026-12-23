@@ -94,6 +94,18 @@ export function runPhoenixCrmCallPrepTests(): void {
       assert.ok(next > day, `${day} resolves forward`);
       assert.notEqual(new Date(`${next}T12:00:00Z`).getUTCDay(), 5, `${day} never resolves onto a Friday`);
     }
+    // 🔴 A PUBLIC HOLIDAY OR HIS OWN FULL DAY OF LEAVE HOLDS NO PLAN EITHER. The evening before one must
+    // prepare the next WORKING day, never read "Nobody is planned for that day" over a day the plan board
+    // greys. (2026-10-07 is a Wednesday, 2026-10-08 a Thursday.)
+    assert.equal(nextFieldDayAfter("2026-10-07", new Set(["2026-10-08"])), "2026-10-10", "a holiday Thursday and the Friday are both stepped over");
+    assert.equal(nextFieldDayAfter("2026-10-05", new Set(["2026-10-06", "2026-10-07"])), "2026-10-08", "two closed days in a row");
+    assert.equal(nextFieldDayAfter("2026-10-05", new Set(["2026-10-09"])), "2026-10-06", "a closed day that is not next changes nothing");
+    assert.equal(nextFieldDayAfter("2026-10-05", new Map([["2026-10-06", "Armed Forces Day"]])), "2026-10-07", "the holiday map itself can be handed in");
+    assert.equal(nextFieldDayAfter("2026-10-05", null), "2026-10-06", "nothing closed is the plain next field day");
+    // A long leave closes every field day of the week ahead: the plain next field day, which then reads as
+    // nobody planned — never a day further than a week out, and never a throw.
+    const wholeWeek = new Set(["2026-10-06", "2026-10-07", "2026-10-08", "2026-10-10", "2026-10-11", "2026-10-12"]);
+    assert.equal(nextFieldDayAfter("2026-10-05", wholeWeek), "2026-10-06", "a week with every day closed falls back to the next field day");
   }
 
   // ── 2. The objection is the NEWEST visit's answer ─────────────────────────────────────────────
@@ -213,9 +225,19 @@ export function runPhoenixCrmCallPrepTests(): void {
     assert.equal(server.split('.from("phoenix_crm_visits")').length - 1, 1, "the screen reads the visits table once");
     assert.match(
       server,
-      /\.select\("id, customer_id, visit_date, captured_at, products, next_step, next_step_on, objection, imported_from_ireports360_at"\)/,
-      "with both reads' columns",
+      /\.select\("id, customer_id, visit_date, captured_at, products, next_step, next_step_on, objection, imported_from_ireports360_at, rep_hr_id"\)/,
+      "with both reads' columns, and who the rep on each visit was",
     );
+    // 🔴 HIS OWN next step: picked from the visits he is the rep on. The products and the objection are the
+    // customer's and stay seat-wide.
+    assert.match(server, /const nextStepRows: LastNextStepRow\[\] = ownVisitsOf\(/, "what he said he would do is read from his own visits");
+    assert.match(server, /loadLastSaid\(today, visitsRead, lineProductsRead, viewer\.hrId\)/, "and the reader is the viewer");
+    // 🔴 "Tomorrow" steps over a public holiday and his own approved leave, read through the planner's own
+    // two readers for the week ahead.
+    assert.match(server, /nextFieldDayAfter\(today, new Set\(\[\.\.\.holidays\.keys\(\), \.\.\.daysOff\.keys\(\)\]\)\)/, "the day skips the holidays and his days off");
+    assert.match(server, /const plainDayRead = loadPlannedDay\(seat\.seatId, isTest, plainDay\);/, "the plain next field day is read beside those two, never after them");
+    assert.match(server, /dateRead\.then\(\(day\) => \(day === plainDay \? plainDayRead : loadPlannedDay\(seat\.seatId, isTest, day\)\)\)/, "and a second read is asked only when that day is closed");
+    assert.ok(server.includes("loadPlanHolidays(ahead.from, ahead.to)") && server.includes("loadSeatDaysOff("), "both read through the planner's own readers");
     assert.match(
       server,
       /\.gte\("visit_date", lastSaidSince < lastSeenSince \? lastSaidSince : lastSeenSince\),/,

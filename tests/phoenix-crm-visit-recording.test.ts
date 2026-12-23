@@ -235,7 +235,7 @@ export function runPhoenixCrmVisitRecordingTests(): void {
   assert.equal(recordingReviewRepLabel("refused"), "Not approved — it does not count");
 
   // It shows on his OWN visit list, for every reader, and an out-of-plan visit says it once, in its step pill.
-  assert.match(visits, /const reviewed = \{ \.\.\.visit, countsInKpi, recordingReview: recording\.reviewStatus \};/, "the day carries the approval to every reader, the rep included");
+  assert.match(visits, /const reviewed = \{ \.\.\.visit, countsInKpi, countsAsVisit: visit\.countsAsVisit && approved, recordingReview: recording\.reviewStatus \};/, "the day carries the approval to every reader, the rep included");
   assert.match(tab, /if \(!visit\.recordingReview \|\| visit\.unplanned\) return null;/, "an out-of-plan visit is not told twice");
   assert.match(tab, /\{recording \? <CrmPill tone=\{recording\.tone\}>\{recording\.label\}<\/CrmPill> : null\}/, "the pill is drawn on the visit's own row");
   assert.equal(unplannedVisitStatusLabel("admin_pending"), "Pending admin approval");
@@ -262,7 +262,7 @@ export function runPhoenixCrmVisitRecordingTests(): void {
   );
 
   // The save holds back the manager's notice for a recorded visit; the Administrator's yes sends it.
-  assert.match(save, /if \(unplannedKind === "out_of_plan" && result\.duplicate !== true && !recorded\) \{/, "no notice to the manager before the Administrator decides");
+  assert.match(save, /if \(unplannedKind === "out_of_plan" && result\.duplicate !== true && !recorded && !approvalClosed\) \{/, "no notice to the manager before the Administrator decides");
   assert.match(save, /recordingNote: recorded \? RECORDED_VISIT_REP_NOTE : null/, "the rep is told it counts once approved");
   const review = service.slice(service.indexOf("export async function reviewRecordedVisit("));
   assert.match(

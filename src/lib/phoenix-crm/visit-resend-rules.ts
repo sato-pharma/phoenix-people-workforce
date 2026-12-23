@@ -28,6 +28,12 @@ export const VISIT_RESEND_TICK_MS = 60_000;
 /** A request this long in flight is still somebody's; past it, the runner may take the entry. */
 export const VISIT_RESEND_IN_FLIGHT_MS = VISIT_SAVE_TIMEOUT_MS + 5_000;
 
+/**
+ * How many times in a row the server may fail on one visit before it is shown as not sent, with Log it again. A waiting
+ * visit hides its customer from Add visit, so one the server can never take must not wait until the day closes.
+ */
+export const VISIT_SERVER_FAULTS_MAX = 10;
+
 /** The most a phone holds for one person. A rep's whole day fits; past it the press behaves as before. */
 export const VISIT_OUTBOX_MAX_ENTRIES = 40;
 
@@ -93,7 +99,10 @@ export type QueuedVisit = {
   sendingUntilMs: number;
   attempts: number;
   status: QueuedVisitStatus;
+  /** Why it was refused; on a visit still waiting, the server fault that last stopped it. */
   refusalCode: string | null;
+  /** Server faults in a row. Absent is none. */
+  serverFaults?: number;
   /** The server's own sentence, shown as it came. */
   refusalMessage: string | null;
   /** The very body the first press sent. */

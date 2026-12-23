@@ -120,6 +120,8 @@ export function buildPlannerInsights(input: {
   customers: ReadonlyArray<InsightCustomer>;
   /** `imported`: an iReports360 copy, which has a day and no clock. */
   visits: ReadonlyArray<LastNextStepRow & { imported?: boolean }>;
+  /** The reader's OWN visits, for the follow-up alone (`ownVisitsOf`); "last seen" stays the whole seat's. */
+  ownVisits?: ReadonlyArray<LastNextStepRow>;
   history: ReadonlyMap<number, InsightHistory>;
 }): Map<string, PlannerInsight> {
   // The newest visit per customer: the day first, then its capture time.
@@ -132,7 +134,7 @@ export function buildPlannerInsights(input: {
       lastVisit.set(visit.customerId, { day: visit.visitDate, at });
     }
   }
-  const nextSteps = pickLastNextStep(input.visits);
+  const nextSteps = pickLastNextStep(input.ownVisits ?? input.visits);
   const insights = new Map<string, PlannerInsight>();
   for (const customer of input.customers) {
     const reference = customer.referenceContactCrmId === null ? null : (input.history.get(customer.referenceContactCrmId) ?? null);
