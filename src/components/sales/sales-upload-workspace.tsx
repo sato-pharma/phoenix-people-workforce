@@ -3,8 +3,9 @@
 import type { EpdaDeductionLine } from "@/lib/sales/import-epda-bonus-deduction";
 import Link from "next/link";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Download, FileText, FileUp, Grid3x3, Info, Loader2, Lock, ShieldCheck, Sparkles, Store, Upload, UploadCloud, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, FileText, Files, FileUp, Grid3x3, Info, Loader2, Lock, ShieldCheck, Sparkles, Store, Upload, UploadCloud, XCircle } from "lucide-react";
 
+import { AllFilesTogetherWorkspace } from "@/components/sales/all-files-together-workspace";
 import { BulkImportWorkspace } from "@/components/sales/bulk-import-workspace";
 
 import { AdminCallout } from "@/components/admin/admin-design-system";
@@ -37,7 +38,7 @@ type Props = {
 
 export type Reconciliation = { rowsRead: number; rowsCoded: number; rowsIgnored: number; rowsBlankCustomer: number; rowsBlocked: number; totalQty: number; totalValue: number; freeGoodsQty?: number; rowsFreeGoods?: number };
 type UnknownItem = { count: number; raw: string; rawName: string; rawAddress?: string; rawTerritory?: string; suggestionCode: string | null; suggestionLabel: string | null };
-type IgnoredItem = { raw: string; displayName: string; count: number; totalQty: number };
+export type IgnoredItem = { raw: string; displayName: string; count: number; totalQty: number };
 type Preview = { summary: { totalRows: number; fullyCoded: number }; unknownProducts: UnknownItem[]; unknownTerritories: UnknownItem[]; unknownCustomers: UnknownItem[]; ignoredItems?: IgnoredItem[]; period: string | null; periods?: { period: string; rows: number }[] };
 type Severity = "error" | "warning" | "info";
 // sampleRowLabels: with several files, each cited row named by its file ("branch-2.xlsx row 14").
@@ -54,19 +55,34 @@ export type Breakdowns = { byProduct: BreakdownRow[]; byRegion: BreakdownRow[]; 
 export type { BulkSlotStage };
 export type BulkSlotStatus = {
   stage: BulkSlotStage;
+  /** True while Validate is running ("working" also covers a file nobody has checked yet). */
+  checking: boolean;
   canImport: boolean;
   fileName: string | null;
   reconciliation: Reconciliation | null;
   breakdowns: Breakdowns | null;
   error: string | null;
+  /** The strict report of the last check, and how many rows each chosen file holds (several files only). */
+  validation: ValidationReport | null;
+  fileRows: number[] | null;
+  /** Products an earlier month left out, and whether they still wait for the person's word. */
+  ignored: IgnoredItem[];
+  needsReview: boolean;
 };
-export type MonthlyUploadHandle = { commit: () => Promise<void> };
+export type MonthlyUploadHandle = {
+  /** Confirm & Upload. True when the file went in. */
+  commit: () => Promise<boolean>;
+  /** Validate. */
+  check: () => Promise<void>;
+  /** "Leave them out as before", for every ignored product at once; false takes it back. */
+  keepIgnored: (kept: boolean) => void;
+};
 type AiExplanation = { aiUsed: boolean; summary: string; suggestions: { expected: string; suggestedHeader: string | null; note?: string }[] };
 type AnalyzeResponse = { success: boolean; data?: Preview; reconciliation?: Reconciliation; breakdowns?: Breakdowns; bonusDeduction?: EpdaDeductionLine[]; needsPeriod?: boolean; validation?: ValidationReport; error?: string; code?: string; missingGroups?: { label: string; expected: string[] }[]; fingerprintWarning?: { likelyCode: string; likelyName: string } | null; aiExplanation?: AiExplanation | null; isRegionOnly?: boolean; files?: UploadFileSummary[] | null; batches?: { period: string | null; fileNames: string[] }[] | null };
 // Several sheets of one distributor: what each file holds, and the batch each month lands in.
 type UploadFileSummary = { fileName: string; months: string[]; rows: number };
 type CommitResponse = { success: boolean; message?: string; error?: string; importedRows?: number; period?: string | null; reconciliation?: Reconciliation; validation?: ValidationReport; data?: Preview; code?: string; batches?: { batchId: string; period: string; importedRows: number; fileNames: string[] }[] | null };
-type DetectResponse = { success?: boolean; data?: { best?: { distributorCode: string; distributorName: string }; confidence: string }; error?: string };
+export type DetectResponse = { success?: boolean; data?: { best?: { distributorCode: string; distributorName: string }; confidence: string; matches?: { distributorCode: string }[]; epdaBooks?: { bulk: number; pharmacies: number } | null }; error?: string };
 
 const panel = "rounded-2xl border border-phx-line bg-white/95 shadow-[0_8px_22px_rgba(15,23,42,0.06)]";
 // Weekly-style step UI tokens (match /sales/weekly exactly).
@@ -75,15 +91,15 @@ const darkHead = "bg-[#020617] px-3 py-2 text-xs font-black uppercase tracking-w
 // Tables that carry a live picker fit the screen without a second copy of every row: on `md` and up a
 // fixed-layout table over a percentage <colgroup>; below `md` the SAME rows stack as cards, each value
 // under its own label (the pattern normalizer-workspace.tsx uses for its unknown-value tables).
-const stackTable = "block w-full text-left text-sm md:table md:table-fixed";
-const stackCols = "hidden md:table-column-group";
-const stackHead = "hidden text-left text-phx-xs font-bold uppercase text-phx-ink-faint md:table-header-group";
-const stackBody = "block md:table-row-group";
-const stackRow = "block border-t border-slate-100 px-2 py-2 md:table-row md:p-0";
-const stackCell = "block break-words px-1 py-1 align-top md:table-cell md:px-3 md:py-1.5";
+export const stackTable = "block w-full text-left text-sm md:table md:table-fixed";
+export const stackCols = "hidden md:table-column-group";
+export const stackHead = "hidden text-left text-phx-xs font-bold uppercase text-phx-ink-faint md:table-header-group";
+export const stackBody = "block md:table-row-group";
+export const stackRow = "block border-t border-slate-100 px-2 py-2 md:table-row md:p-0";
+export const stackCell = "block break-words px-1 py-1 align-top md:table-cell md:px-3 md:py-1.5";
 
 /** A card's field name on a phone; the column header says it on a desktop. */
-function StackLabel({ children }: { children: React.ReactNode }) {
+export function StackLabel({ children }: { children: React.ReactNode }) {
   return <span className="mb-0.5 block text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-400 md:hidden">{children}</span>;
 }
 
@@ -225,7 +241,7 @@ function BonusDeductionTable({ lines }: { lines: EpdaDeductionLine[] }) {
   );
 }
 
-async function readJson<T>(res: Response): Promise<T> {
+export async function readJson<T>(res: Response): Promise<T> {
   const text = await res.text();
   try { return JSON.parse(text) as T; } catch { return { success: false, error: text } as unknown as T; }
 }
@@ -237,7 +253,7 @@ async function readJson<T>(res: Response): Promise<T> {
 // server resolves both shapes via resolveUploadedSpreadsheet and deletes the temp object afterwards.
 // Several sheets of one distributor go together: one multipart form repeating "file" while they fit
 // under the cap together, otherwise each goes to the bucket and the endpoint gets storagePaths[].
-const LARGE_FILE_THRESHOLD = 4 * 1024 * 1024;
+export const LARGE_FILE_THRESHOLD = 4 * 1024 * 1024;
 // The most sheets one upload takes (MAX_UPLOAD_FILES in sales-upload-files.ts refuses more).
 const MAX_SHEETS_PER_UPLOAD = 12;
 
@@ -869,13 +885,21 @@ type MonthlyUploadProps = {
   initialPeriod?: string;
   /** Bulk mode only: reports this slot's stage upward so the distributor grid can color its card. */
   onStatusChange?: (status: BulkSlotStatus) => void;
+  /**
+   * "All files together" only: the files are already chosen and placed, and the month is picked once for
+   * all of them. The file picker, the month, the first step and this slot's own Confirm button step aside
+   * for that screen's; the check, its answers and the import are exactly the ones below. Read once: other
+   * files or another month are another slot (its key changes).
+   */
+  givenFiles?: File[];
 };
 
-export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>(function MonthlyUpload({ distributorCode, distributorName, hasProfile, hasDateColumn, onUploaded, productOptions, brickOptions, aiEnabled, initialPeriod, onStatusChange }, ref) {
+export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>(function MonthlyUpload({ distributorCode, distributorName, hasProfile, hasDateColumn, onUploaded, productOptions, brickOptions, aiEnabled, initialPeriod, onStatusChange, givenFiles }, ref) {
+  const given = givenFiles !== undefined;
   const fileRef = useRef<HTMLInputElement>(null);
   const analyzingRef = useRef(false);
   // One raw sheet, or several sheets of this same distributor validated and uploaded as one.
-  const [files, setFiles] = useState<File[]>([]);
+  const [files, setFiles] = useState<File[]>(givenFiles ?? []);
   const file = files[0] ?? null;
   const initialParts = initialPeriod && /^\d{4}-\d{2}$/.test(initialPeriod) ? initialPeriod.split("-") : null;
   const [period, setPeriod] = useState(initialPeriod && initialParts ? initialPeriod : "");
@@ -886,7 +910,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
   const [committed, setCommitted] = useState<CommitResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [detected, setDetected] = useState<{ code: string; name: string; confidence: string } | null>(null);
-  const [verified, setVerified] = useState(false);
+  const [verified, setVerified] = useState(given);
   const [periodAutoDetected, setPeriodAutoDetected] = useState(false);
   // True once an auto-detection attempt has finished — even when it found nothing. Lets the UI always
   // show a result (and a way to continue) instead of silently leaving the operator with a locked step.
@@ -994,8 +1018,8 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
   // ── Step 3 — Confirm & upload (persist) ── wrapped in useCallback so the imperative handle below
   // (bulk mode's "Confirm & Import All") only gets a new commit reference when something it actually
   // closes over changes, instead of on every render.
-  const commit = useCallback(async () => {
-    if (files.length === 0) return;
+  const commit = useCallback(async (): Promise<boolean> => {
+    if (files.length === 0) return false;
     setBusy("commit"); setError(null);
     try {
       const res = await postSalesUpload("/api/sales/sales-upload/commit", files, { distributorCode, period });
@@ -1003,7 +1027,8 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
       setCommitted(payload);
       if (!payload.success) setError(payload.error ?? "Import failed.");
       else onUploaded?.();
-    } catch (e) { setError(e instanceof Error ? e.message : "Import failed."); }
+      return payload.success;
+    } catch (e) { setError(e instanceof Error ? e.message : "Import failed."); return false; }
     finally { setBusy(null); }
   }, [files, distributorCode, period, onUploaded]);
 
@@ -1011,7 +1036,12 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
 
   // Bulk mode: expose the SAME commit() this component's own "Confirm & Upload" button calls, so the
   // bulk grid's "Confirm & Import All" can trigger it externally without duplicating commit logic.
-  useImperativeHandle(ref, () => ({ commit }), [commit]);
+  // "All files together" also starts the check from outside, and answers the ignored products there.
+  useImperativeHandle(ref, () => ({
+    check: analyze,
+    commit,
+    keepIgnored: (kept: boolean) => setConfirmedIgnoreRaws(new Set(kept ? ignoredItems.map((item) => item.raw) : [])),
+  }));
 
   // Bulk mode: report this slot's stage upward for the distributor grid's card coloring. No-op when
   // onStatusChange isn't passed (the single-distributor page never passes it, so its behavior is
@@ -1027,17 +1057,22 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
     onStatusChange({
       breakdowns,
       canImport,
+      checking: busy === "analyze",
       error,
       fileName: files.length > 0 ? files.map((f) => f.name).join(" + ") : null,
+      fileRows: analysis?.files?.map((f) => f.rows) ?? null,
+      ignored: analysis?.data?.ignoredItems ?? [],
+      needsReview: Boolean(analysis?.success) && blockerUnknowns === 0 && !validationBlocks && ignoredUnreviewed,
       reconciliation: rec,
       stage,
+      validation,
     });
-  }, [committed, analysis, canImport, blockerUnknowns, validationBlocks, file, files, rec, breakdowns, error, onStatusChange]);
+  }, [committed, analysis, busy, canImport, blockerUnknowns, validationBlocks, ignoredUnreviewed, validation, file, files, rec, breakdowns, error, onStatusChange]);
 
   return (
     <div className="space-y-4">
       {/* File + period selectors */}
-      <div className="flex flex-wrap items-end gap-2">
+      {given ? null : <div className="flex flex-wrap items-end gap-2">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
             <span className="text-phx-sm font-black uppercase tracking-[0.12em] text-phx-ink-faint">Period{hasDateColumn ? " (optional)" : " (required)"}</span>
@@ -1065,8 +1100,8 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
           ref={fileRef}
           type="file"
         />
-      </div>
-      {files.length > 1 ? (
+      </div>}
+      {files.length > 1 && !given ? (
         <div className="rounded-[6px] border border-phx-line bg-[#FCFDFE] px-3 py-2">
           <p className="text-phx-sm font-black uppercase tracking-[0.12em] text-phx-ink-faint">{files.length} {distributorName} sheets — validated and uploaded together</p>
           <ul className="mt-1 space-y-0.5">
@@ -1087,7 +1122,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
       {error ? <AdminCallout tone="danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>{error}</span></AdminCallout> : null}
 
       {/* ── Step 1: AI verification ── */}
-      <div className="border-t border-dashed border-phx-line pt-4">
+      {given ? null : <div className="border-t border-dashed border-phx-line pt-4">
         <StepBadge active={!verified} done={verified} label="AI verification" n={1} />
         <p className="mt-1 text-xs font-medium text-phx-ink-soft">
           Reads the file&apos;s headers and confirms which distributor it is and which column feeds product, quantity, date, customer and territory (shown above). Nothing is stored.
@@ -1127,10 +1162,10 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
             ) : null}
           </div>
         )}
-      </div>
+      </div>}
 
       {/* ── Step 2: Strict validation ── */}
-      <div className={cn("border-t border-dashed border-phx-line pt-4", !verified && "opacity-60")}>
+      {given ? null : <div className={cn("border-t border-dashed border-phx-line pt-4", !verified && "opacity-60")}>
         <StepBadge active={verified && !analysis?.success} done={Boolean(analysis?.success)} label="Strict validation" n={2} />
         <p className="mt-1 text-xs font-medium text-phx-ink-soft">
           Parses the sheet, maps every product / territory / customer, runs the strict rules, and shows totals per product, per region and per brick. Nothing is stored yet.
@@ -1142,7 +1177,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
           </button>
           {!verified && <span className="inline-flex items-center gap-1 text-xs font-semibold text-phx-ink-faint"><Lock className="h-3.5 w-3.5" /> Complete AI verification above to unlock.</span>}
         </div>
-      </div>
+      </div>}
 
       {/* Header-template error */}
       {analysis?.code === "header_validation_error" ? (
@@ -1202,7 +1237,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
                 <p className="text-xs">The sheet flags these rows as free goods, and no distributor&apos;s bonus is ever counted as sales. They are listed in the <b>Bonus</b> column of <b>By product</b> below, so Qty + Bonus there equals the quantity in your file.</p>
               </div></AdminCallout>
             ) : null}
-            {ignoredItems.length > 0 ? (
+            {ignoredItems.length > 0 && !(given && !ignoredUnreviewed) ? (
               <IgnoredItemsReview
                 aiEnabled={aiEnabled}
                 distributorCode={distributorCode}
@@ -1248,8 +1283,8 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
             </div>
           ) : null}
 
-          {/* Step 3 — Confirm & Upload */}
-          <div className="border-t border-phx-line px-4 py-4">
+          {/* Step 3 — Confirm & Upload (one button for every distributor on "All files together") */}
+          {given ? null : <div className="border-t border-phx-line px-4 py-4">
             <div className="mb-3"><StepBadge active label="Confirm & Upload" n={3} /></div>
             {committed?.success ? (
               <div className="flex items-center gap-2 rounded-[6px] border border-emerald-200 bg-emerald-50 px-4 py-3">
@@ -1270,7 +1305,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
             ) : (
               <p className="text-xs font-semibold text-amber-700">Fix unmapped customers / territories above, then re-validate before uploading.</p>
             )}
-          </div>
+          </div>}
         </div>
       ) : null}
     </div>
@@ -1372,7 +1407,12 @@ function DistributorUpload({ selected, templateCode, summary, productOptions, br
 
 export function SalesUploadWorkspace({ distributors, summaries, batches, products, bricks, aiEnabled }: Props) {
   const brickOptions: MapOption[] = bricks.map((b) => ({ code: b.id, name: b.name }));
-  const [mode, setMode] = useState<"single" | "bulk">("single");
+  const [mode, setMode] = useState<"single" | "bulk" | "together">("single");
+  // Once opened, "All files together" stays mounted (hidden), so looking at another way never loses the
+  // files dropped there.
+  const [togetherOpened, setTogetherOpened] = useState(false);
+  // Its imports refresh the Uploaded Sheets list above; a new key makes the panel read the newer list.
+  const [uploaded, setUploaded] = useState<{ batches: SourceOfSalesUploadBatch[]; version: number }>({ batches, version: 0 });
   return (
     <div className="space-y-5 p-4 sm:p-6">
       {/* Header styled to match /sales/weekly exactly — same content as before, just re-skinned. */}
@@ -1387,20 +1427,25 @@ export function SalesUploadWorkspace({ distributors, summaries, batches, product
             <p className="mt-1 text-sm font-medium text-phx-ink-soft">
               {mode === "single"
                 ? "Pick a distributor, analyze its raw sheet, then import — the analyzer and the importer use the exact same engine, so what's recognized always imports."
+                : mode === "together"
+                  ? "Drop every distributor's file at once. Each one is placed and checked for you, and nothing is stored until you confirm."
                 : "Pick the month, then upload each distributor's sheet from the grid below — same analyzer, same importer, one screen."}
             </p>
           </div>
-          <div className="inline-flex shrink-0 items-center gap-1 rounded-[6px] border border-phx-line bg-white p-1">
+          <div className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-[6px] border border-phx-line bg-white p-1">
             <button className={cn("inline-flex h-8 items-center gap-1.5 rounded-[4px] px-3 text-xs font-black transition", mode === "single" ? "bg-phx-ink text-white" : "text-phx-ink-soft hover:text-phx-ink")} onClick={() => setMode("single")} type="button">
               <Store className="h-3.5 w-3.5" /> Single distributor
             </button>
             <button className={cn("inline-flex h-8 items-center gap-1.5 rounded-[4px] px-3 text-xs font-black transition", mode === "bulk" ? "bg-phx-ink text-white" : "text-phx-ink-soft hover:text-phx-ink")} onClick={() => setMode("bulk")} type="button">
               <Grid3x3 className="h-3.5 w-3.5" /> Bulk import
             </button>
+            <button className={cn("inline-flex h-8 items-center gap-1.5 rounded-[4px] px-3 text-xs font-black transition", mode === "together" ? "bg-phx-ink text-white" : "text-phx-ink-soft hover:text-phx-ink")} onClick={() => { setMode("together"); setTogetherOpened(true); }} type="button">
+              <Files className="h-3.5 w-3.5" /> All files together
+            </button>
           </div>
         </div>
       </header>
-      <UploadedSheetsPanel batches={batches} distributors={distributors} />
+      <UploadedSheetsPanel batches={uploaded.batches} distributors={distributors} key={uploaded.version} />
       {mode === "single" ? (
         <DistributorWorkspaceShell distributors={withSecondTemplates(distributors)}>
           {(picked) => {
@@ -1409,9 +1454,22 @@ export function SalesUploadWorkspace({ distributors, summaries, batches, product
             return <DistributorUpload aiEnabled={aiEnabled} brickOptions={brickOptions} key={picked.code} productOptions={products} selected={selected} summary={summaries[selected.code]} templateCode={picked.code} />;
           }}
         </DistributorWorkspaceShell>
-      ) : (
+      ) : mode === "bulk" ? (
         <BulkImportWorkspace aiEnabled={aiEnabled} brickOptions={brickOptions} distributors={distributors} productOptions={products} summaries={summaries} />
-      )}
+      ) : null}
+      {togetherOpened ? (
+        <div className={cn(mode !== "together" && "hidden")}>
+          <AllFilesTogetherWorkspace
+            aiEnabled={aiEnabled}
+            batches={uploaded.batches}
+            brickOptions={brickOptions}
+            distributors={distributors}
+            onImported={(latest) => setUploaded((prev) => ({ batches: latest, version: prev.version + 1 }))}
+            productOptions={products}
+            summaries={summaries}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
