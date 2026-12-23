@@ -86,7 +86,7 @@ import {
   detectPayrollDayCollisions,
   type PayrollDayCollision,
 } from "./day-collisions.ts";
-import { loadConfirmedDeductions, loadConfirmedDeductionsOrThrow } from "./deductions-source.ts";
+import { loadConfirmedDeductionsOrThrow } from "./deductions-source.ts";
 import { notifyPayslipAvailable } from "@/lib/payroll/notify-payslip-available";
 import {
   assertMatchesPart2Confirm,
@@ -1718,7 +1718,9 @@ export async function getModuleDrift(access: AccessContext, runId: string): Prom
     if (!state) continue;
     const snapshot = snapshotFromSummary(state.summary);
     if (!snapshot) continue;
-    const rows = await recommendStep({ access, period, stepKey, members, sources, draftRows });
+    // A failed read must not read as "the module proposes nothing": it would hide a stale charge, or call a
+    // right one stale and send HR to re-confirm it at zero.
+    const rows = await recommendStep({ access, period, stepKey, members, sources, draftRows, failOnUnreadDeductions: true });
     reports.push(
       detectModuleDrift({ stepKey, rows, snapshot, chargedByCompact, part1Confirmed: run.part1ConfirmedAt != null }),
     );
@@ -1780,7 +1782,8 @@ export async function getPayrollDayCollisions(
   const period: PayrollPeriod = { month: run.month, year: run.year };
   const [{ members }, deductions] = await Promise.all([
     loadRunContext(period, runId),
-    loadConfirmedDeductions(period),
+    // The throwing loader: a failed read is "could not be checked" on the banner, never a clean month.
+    loadConfirmedDeductionsOrThrow(period),
   ]);
   return detectPayrollDayCollisions({ members, deductions });
 }

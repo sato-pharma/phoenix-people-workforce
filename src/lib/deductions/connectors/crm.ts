@@ -173,10 +173,13 @@ export async function getSuspectDatesForMonth(month: number, year: number): Prom
     dateTo: end,
   });
 
+  // Ended Cairo days only, in the counts as in the seeding below: today's visits so far are a part of a
+  // day, and a part-day count pulls its weekday's median down far enough to hide a real gap.
+  const todayIso = cairoTodayIso();
   const countByDate = new Map<string, number>();
   for (const row of rows) {
     const date = (row.visit_date ?? "").slice(0, 10);
-    if (!date) continue;
+    if (!date || date >= todayIso) continue;
     countByDate.set(date, (countByDate.get(date) ?? 0) + 1);
   }
 
@@ -195,7 +198,6 @@ export async function getSuspectDatesForMonth(month: number, year: number): Prom
   // until 02:00 or 03:00 Cairo, and today itself is a day in progress: seeded at zero before its
   // visits are saved, it drags its weekday's median down exactly as a future day would.
   const lastDay = lastDayOfMonth(year, month);
-  const todayIso = cairoTodayIso();
   for (let day = 1; day <= lastDay; day += 1) {
     const date = `${year}-${monthStr}-${String(day).padStart(2, "0")}`;
     if (date >= todayIso) break;

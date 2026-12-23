@@ -3,7 +3,16 @@ import { cache } from "react";
 import { canonicalHrIdForDisplay, hrIdsMatch } from "@/lib/hr-id";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { currentCairoDateParts } from "@/lib/i18n/format";
-import { describeIncompleteWindow, resolveIncentiveWindow } from "@/lib/incentives/semester";
+import {
+  describeIncompleteWindow,
+  isSemesterFinished,
+  periodMonthLabel,
+  resolveIncentiveWindow,
+  resolveSemesterKey,
+  semesterPayPeriod,
+} from "@/lib/incentives/semester";
+import { resolveIncentiveSalary } from "@/lib/incentives/salary-month";
+import { getIncentiveSalaryMonths } from "@/lib/incentives/salary-month-store";
 import { measurePediaAchievement } from "@/lib/incentives/pedia-achievement";
 import { calculatePediaSplitIncentive, pediaSplitApplies } from "@/lib/incentives/pedia-split";
 import {
@@ -2158,7 +2167,11 @@ export type MedicalRepPortalData = {
       deductionsVsLastMonth: number | null;
       bonus: number;
       incentive: number;
+      /** The incentive's basic: 70% of `incentiveBaseSalary`. */
       basicSalary: number;
+      /** The base salary the incentive is worked out on: today's, or the chosen month's once a semester
+       * has ended (src/lib/incentives/salary-month.ts). */
+      incentiveBaseSalary?: number;
       incentiveTarget: number;
       allPeriodsIncentive: number;
       allPeriodsIncentiveTarget: number;
@@ -2188,6 +2201,24 @@ export type MedicalRepPortalData = {
     currentMonthTarget: number;
     /** The semester the incentive figures are computed over, e.g. "Semester 2 2026". */
     incentiveSemesterLabel: string | null;
+    /** Set while that semester has ENDED and waits for its pay month. `closed`: every month is in. */
+    finishedSemester?: { closed: boolean; paidIn: string } | null;
+    /** Which salary a finished semester uses, in words. */
+    incentiveSalaryNote?: string | null;
+    /** The line the incentive was worked out on, when a finished semester reads it from a payslip. */
+    incentiveLine?: string | null;
+    /** The semester now running, shown apart while the finished one above is still on the tab. */
+    runningSemester?: {
+      label: string;
+      /** The published months counted, by name. */
+      months: string[];
+      sales: number;
+      target: number;
+      achievementPercent: number;
+      /** Pedia only: the Sato half's own achievement. */
+      sato: { achievementPercent: number; target: number } | null;
+      notice: string | null;
+    } | null;
     /**
      * The Pedia split incentive, or NULL on every other line and before Semester 2 2026.
      *
@@ -3810,10 +3841,11 @@ export async function getMedicalRepPortalData(
     closingIncentive && (closingIncentive.boundKind === "line" || closingIncentive.boundKind === "areas")
       ? closingIncentive.rows
       : null;
-  const incentiveWindow = resolveIncentiveWindow({
-    periods: closingRows ? closingPeriodsOf(closingRows) : allTimeTrend.map((point) => point.period),
-    todayPeriod,
-  });
+  const incentivePeriods = closingRows ? closingPeriodsOf(closingRows) : allTimeTrend.map((point) => point.period);
+  // A month before the person joined is not a gap, and a semester that ended before they joined is not theirs.
+  const serviceStart = continuousServiceStartDate(employee.hrId, employee.hireDate);
+  const incentiveWindow = resolveIncentiveWindow({ periods: incentivePeriods, serviceStart, todayPeriod });
+  const incentiveSemesterFinished = incentiveWindow ? isSemesterFinished(incentiveWindow.semester, todayPeriod) : false;
   // A manager whose closing could not be read, or whose seat resolves no reach (the 2026-10-26 closed
   // bound), must NOT fall back to the per-person view this change calls wrong: that would print the
   // very figure the closing contradicts, as a pay number, with no notice. He gets "No target yet".
@@ -3825,6 +3857,37 @@ export async function getMedicalRepPortalData(
     : closingUnavailable
       ? measureClosingSemesterAchievement({ rows: [], windowPeriods: [] })
       : null;
+  // While a finished semester waits for its pay month, the running one is shown apart (owner, 23 Dec 2026).
+  const runningWindow =
+    incentiveSemesterFinished && !closingUnavailable
+      ? resolveIncentiveWindow({ periods: incentivePeriods, semester: resolveSemesterKey(todayPeriod), serviceStart, todayPeriod })
+      : null;
+  const runningClosing =
+    closingRows && runningWindow
+      ? measureClosingSemesterAchievement({ rows: closingRows, windowPeriods: runningWindow.present })
+      : null;
+  const runningTrend = runningWindow ? allTimeTrend.filter((point) => runningWindow.present.includes(point.period)) : [];
+  const runningSales = runningClosing ? runningClosing.totalSales : runningTrend.reduce((sum, p) => sum + p.sales, 0);
+  const runningTarget = runningClosing ? runningClosing.totalTarget : runningTrend.reduce((sum, p) => sum + p.target, 0);
+  const runningPedia =
+    runningWindow && pediaSplitApplies({ line: employee.lineName, semester: runningWindow.semester })
+      ? (runningClosing ?? measurePediaAchievement({ rows: portalSalesRecords, windowPeriods: runningWindow.present }))
+      : null;
+  const runningSemester = runningWindow
+    ? {
+        achievementPercent: runningClosing
+          ? runningClosing.totalAchievementPercent
+          : runningTarget > 0
+            ? (runningSales / runningTarget) * 100
+            : 0,
+        label: runningWindow.semesterLabel,
+        months: runningWindow.present.map(periodMonthLabel),
+        notice: describeIncompleteWindow(runningWindow),
+        sales: runningSales,
+        sato: runningPedia ? { achievementPercent: runningPedia.satoAchievementPercent, target: runningPedia.satoTarget } : null,
+        target: runningTarget,
+      }
+    : null;
   // The semester window governs the INCENTIVE figures and nothing else. Every other sales surface
   // on this payload — the trend chart, the team-comparison period picker, the latest-month ring,
   // the "no sales data" empty state — describes what the rep actually HAS, and must keep seeing
@@ -4155,8 +4218,22 @@ export async function getMedicalRepPortalData(
     workingDays: latestRecord?.workingDays ?? 0,
   };
 
+  // A finished semester is worked out on the month the Super Admin chose for everyone, never on a raise or a
+  // line move that came after it (owner, 23 Dec 2026). The choice is read only when it applies.
+  const incentiveSalary = resolveIncentiveSalary({
+    months: incentiveSemesterFinished
+      ? await getIncentiveSalaryMonths().catch((error) => {
+          logPortalFailure("the incentive salary month could not be read", { error });
+          return null;
+        })
+      : {},
+    payslips: payrollDashboard?.records ?? [],
+    semester: incentiveWindow?.semester,
+    today: { baseSalary: fixedSalary.baseSalary, line: employee.lineName },
+    todayPeriod,
+  });
   const fixedIncentiveSalary = {
-    baseSalary: fixedSalary.baseSalary,
+    baseSalary: incentiveSalary.baseSalary,
     basicSalary: fixedSalary.basicSalary,
     extraCostOfLiving: fixedSalary.extraCostOfLiving,
     fuelAllowance: fixedSalary.fuelAllowance,
@@ -4190,7 +4267,7 @@ export async function getMedicalRepPortalData(
   // Everything below stays null for every other line and for a closed semester, and the payload
   // keeps `incentive` as the single figure in that case — this is additive, not a replacement.
   const pediaSplitEligible = pediaSplitApplies({
-    line: employee.lineName,
+    line: incentiveSalary.line,
     semester: incentiveWindow?.semester,
   });
   const pediaAchievement = pediaSplitEligible
@@ -4277,6 +4354,7 @@ export async function getMedicalRepPortalData(
       bonus: latestRecord?.bonus ?? 0,
       incentive: effectiveIncentiveAmount,
       basicSalary: incentiveCalc.basicSalary,
+      incentiveBaseSalary: incentiveSalary.baseSalary,
       allPeriodsIncentive: effectiveIncentiveAmount,
       allPeriodsIncentiveTarget: incentiveCalc.semesterTargetIncentive,
       allPeriodsAchievementPercent: allPeriodsAchievementPercent,
@@ -4297,6 +4375,13 @@ export async function getMedicalRepPortalData(
       currentMonthSales,
       currentMonthTarget,
       incentiveSemesterLabel: incentiveWindow?.semesterLabel ?? null,
+      finishedSemester:
+        incentiveWindow && incentiveSemesterFinished
+          ? { closed: incentiveWindow.complete, paidIn: periodMonthLabel(semesterPayPeriod(incentiveWindow.semester)) }
+          : null,
+      incentiveLine: incentiveSalary.line,
+      incentiveSalaryNote: incentiveSalary.note,
+      runningSemester,
       incentiveSemesterSales: semesterSales,
       incentiveSemesterTarget: semesterTarget,
       incentiveSemesterPeriods: [...(incentiveWindow?.present ?? [])],

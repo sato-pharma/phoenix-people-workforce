@@ -108,6 +108,8 @@ export async function runDailyDisputeRefundTests() {
   assert.equal(cleared.owed, 0, "a cleared day selection is not read as the full detected days");
   assert.equal(cleared.byHand.length, 1, "money charged with no day listed is settled by hand");
   assert.match(cleared.byHand[0]!, /500\.00 EGP/, "and the sentence names what the decision charged");
+  assert.match(cleared.byHand[0]!, /lists no day/, "and says no day is listed");
+  assert.doesNotMatch(cleared.byHand[0]!, /with others/, "never that it holds the disputed days with others");
 
   // A share that cannot be priced honestly is never guessed — it is handed back by hand.
   const amountUnit = plan(

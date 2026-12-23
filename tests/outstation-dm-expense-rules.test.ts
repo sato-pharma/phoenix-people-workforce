@@ -490,6 +490,7 @@ function roughConfirmation() {
     /const \{ data, error \} = await getSupabaseAdmin\(\)\s*\.from\("employees"\)[\s\S]{0,400}?if \(error\) throw new Error\(/,
     "a failed title read is thrown to the catch that logs it, never read as a role answer",
   );
+  assert.match(notice, /await getResidenceLocationForEmployee\(manager\);/, "a failed home read is thrown too, never read as 'he is at home'");
   assert.match(notice, /event: "outstation_dm_double_visit_notice_failed"/, "and that catch logs it under its own event");
   assert.match(fs.readFileSync("app/api/outstation/dm-visit-confirmations/route.ts", "utf8"), /message: error\.message, reason: error\.reason/);
   const card = fs.readFileSync("src/components/outstation/dm-visit-confirm-card.tsx", "utf8");

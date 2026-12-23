@@ -572,7 +572,8 @@ export async function notifyDmDoubleVisitToConfirm(input: {
     let arrivalDue = false;
     if (!onTrip && input.lat !== null && input.lon !== null) {
       const { getResidenceLocationForEmployee } = await import("@/lib/outstation/service");
-      const home = await getResidenceLocationForEmployee(manager).catch(() => null);
+      // Not caught here: a failed read is not "he is at home". The catch below logs it.
+      const home = await getResidenceLocationForEmployee(manager);
       if (home?.residenceLatitude != null && home.residenceLongitude != null) {
         const km = distanceKm(
           { latitude: home.residenceLatitude, longitude: home.residenceLongitude },

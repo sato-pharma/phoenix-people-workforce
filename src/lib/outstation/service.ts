@@ -6212,20 +6212,16 @@ export async function runOutstationSlaDaily(): Promise<{ processed: number; erro
   // or 03:00 Cairo, so two runs inside one Cairo day got two keys and reminded twice.
   const today = cairoTodayIso();
   const supabase = getSupabaseAdmin();
-  // Every waiting request, page by page: a read cut at 1,000 rows would never remind about the rest.
-  let data: Array<Record<string, unknown>>;
-  try {
-    data = await fetchAllRows<Record<string, unknown>>(
-      () =>
-        supabase
-          .from("outstation_expense_requests")
-          .select("id, employee_name, employee_hr_id, trip_start_date, created_at")
-          .eq("status", "submitted"),
-      "id",
-    );
-  } catch {
-    return { processed: 0, errors: 1 };
-  }
+  // Every waiting request, page by page. A failed read THROWS to the daily job's own handler, which
+  // records the cause; answering "1 error" here left nobody able to say which read had failed.
+  const data = await fetchAllRows<Record<string, unknown>>(
+    () =>
+      supabase
+        .from("outstation_expense_requests")
+        .select("id, employee_name, employee_hr_id, trip_start_date, created_at")
+        .eq("status", "submitted"),
+    "id",
+  );
 
   // Find HR-level approver HR IDs — resolved, filtered and deduped by person in one place.
   // This carried the identical `String(a.hr_id)` hole as the resignation reminder and was quiet only
@@ -7777,9 +7773,9 @@ export async function getOwnOutstationRequestsAwaitingDeparturePhoto(
     .neq("evidence_gate_status", "grandfathered")
     .order("created_at", { ascending: false });
 
-  // Best-effort: the portal must still render its other cards if this read fails, and before the
-  // gate migration has applied the column does not exist at all.
-  if (error || !data) return [];
+  // Thrown, never an empty list: "nothing is owed" on a failed read lets the trip's window close with
+  // the photo untaken. getOwnOutstationPendingActions keeps the page's other cards on screen.
+  if (error) throw new Error(`The trips waiting on a departure photo could not be read: ${error.message}`);
 
   return (data as Array<Record<string, unknown>>)
     .map(mapOutstationRequestRow)
@@ -7829,7 +7825,8 @@ export type OutstationMissingTicketDue = OutstationDeparturePhotoDue & {
 
 /** Everything the caller himself must still do on his own claims — what Submit Expense opens with. */
 export type OwnOutstationPendingActions = {
-  departurePhotoDue: OutstationDeparturePhotoDue[];
+  /** null = this read failed: the page says so, never "nothing is owed". */
+  departurePhotoDue: OutstationDeparturePhotoDue[] | null;
   /** A District Manager on a trip today: today's double visits to confirm (owner, 28 Nov 2026). */
   doubleVisitsToConfirm: Array<{
     capturedAt: string;
@@ -7839,7 +7836,8 @@ export type OwnOutstationPendingActions = {
     repName: string;
     visitId: string;
   }>;
-  missingTicket: OutstationMissingTicketDue[];
+  /** null = this read failed, as above. */
+  missingTicket: OutstationMissingTicketDue[] | null;
 };
 
 /**
@@ -7847,7 +7845,7 @@ export type OwnOutstationPendingActions = {
  * card offers to fix (owner, 2026-10-22: "fix the offline ticket gap in outstation"). Decided by
  * canAttachMissingOutstationTicket, the same rule the attach route enforces, so the card is offered
  * exactly where the write would be accepted. Read narrow with hrIdLookupKeys and filtered by the
- * comparison key, like listOwnOutstationSubmissions. Best effort: the page renders without it.
+ * comparison key, like listOwnOutstationSubmissions. A failed read throws.
  */
 export async function getOwnOutstationRequestsMissingTicket(
   access: AccessContext,
@@ -7862,7 +7860,7 @@ export async function getOwnOutstationRequestsMissingTicket(
     .in("status", [...OUTSTATION_UNDECIDED_STATUSES])
     .in("transportation_type", ["train", "bus"])
     .order("created_at", { ascending: false });
-  if (error || !data) return [];
+  if (error) throw new Error(`The claims missing a ticket could not be read: ${error.message}`);
 
   const today = currentCairoDateOnlyIso();
   return (data as Array<Record<string, unknown>>)
@@ -7904,18 +7902,28 @@ export async function getOwnOutstationRequestsMissingTicket(
     });
 }
 
+/** Logs why one of the caller's own to-do reads failed, and answers null: "could not be read". */
+function unreadPendingAction(item: "departure_photo" | "missing_ticket", error: unknown): null {
+  logError("Outstation: what an employee still owes on their claims could not be read", {
+    error,
+    labels: { event: "outstation_pending_action_read_failed", item },
+  });
+  return null;
+}
+
 /**
  * Everything the caller must still do on his own claims, for the top of Submit Expense and the
  * Expense Dashboard (owner, 2026-10-22: Osama took his arrival photo on Submit Expense and never
  * learned a departure photo was owed — its card lived only on the dashboard and inside a collapsed
- * row of Expense Submissions). Two readers, each the module's own rule; neither failing hides the other.
+ * row of Expense Submissions). Two readers, each the module's own rule; neither failing hides the other,
+ * and the one that failed answers null, with its cause in the log.
  */
 export async function getOwnOutstationPendingActions(
   access: AccessContext,
 ): Promise<OwnOutstationPendingActions> {
   const [departurePhotoDue, missingTicket, toConfirm] = await Promise.all([
-    getOwnOutstationRequestsAwaitingDeparturePhoto(access).catch(() => []),
-    getOwnOutstationRequestsMissingTicket(access).catch(() => []),
+    getOwnOutstationRequestsAwaitingDeparturePhoto(access).catch((error: unknown) => unreadPendingAction("departure_photo", error)),
+    getOwnOutstationRequestsMissingTicket(access).catch((error: unknown) => unreadPendingAction("missing_ticket", error)),
     // Loaded on demand: the confirmations module reads the CRM and this module's claims.
     import("@/lib/outstation/dm-work-allowance-server")
       .then(({ getOwnDoubleVisitsToConfirm }) => getOwnDoubleVisitsToConfirm(access))

@@ -363,6 +363,11 @@ export async function runDeductionsModuleSafetyTests(): Promise<void> {
       "and 'today' is Cairo's date: the UTC date is still yesterday for the first hours of every Cairo day",
     );
     assert.doesNotMatch(suspectBody, /toISOString\(\)\.slice\(0, 10\)/, "never the UTC date");
+    assert.match(
+      suspectBody,
+      /if \(!date \|\| date >= todayIso\) continue;/,
+      "and today's visits so far are not counted either: a part-day count drags its weekday's median down like a zero does",
+    );
     // The job-title read at the end of collectCrmCandidates must raise its failure. Dropping the
     // error left an empty roster, every draft filtered out, and a scan that looked clean and empty.
     const lastTitleRead = crm.lastIndexOf('await getSupabaseAdmin().from("employees").select("hr_id,job_title");');

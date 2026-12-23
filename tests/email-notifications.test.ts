@@ -181,6 +181,13 @@ export function runEmailNotificationTests() {
     assert.match(body, /const today = cairoTodayIso\(\);/, "the outstation SLA reminder keys its day on Cairo's date");
     assert.doesNotMatch(body, /toISOString\(\)\.slice\(0, 10\)/, "never on the UTC date");
     assert.match(body, /fetchAllRows<Record<string, unknown>>\(\s*\(\) =>\s*supabase\s*\.from\("outstation_expense_requests"\)/, "and it reads every waiting request, page by page");
+    assert.doesNotMatch(body.slice(0, body.indexOf("page by page") + 700), /catch \{/, "a failed read reaches the job's own handler, which records why");
+    const excuses = readFileSync("src/lib/excuses/service.ts", "utf8");
+    const excuseStart = excuses.indexOf("export async function runExcuseSlaDaily");
+    assert.ok(excuseStart > -1, "runExcuseSlaDaily not found — has it been renamed?");
+    const excuseBody = excuses.slice(excuseStart, excuses.indexOf("\n}\n", excuseStart));
+    assert.match(excuseBody, /const today = currentCairoDateOnlyIso\(\);/, "the excuse reminder keys its day on Cairo's date too");
+    assert.doesNotMatch(excuseBody, /new Date\(\)\.toISOString\(\)\.slice\(0, 10\)/);
   }
   assert.match(dailyCronRoute, /runResignationSlaDaily\(\)\.catch\(/, "daily resignation SLA must have catch boundary");
   assert.match(dailyCronRoute, /runWeeklyPlansDriftCheck\(\)\.catch\(/, "daily weekly plans drift check must have catch boundary");

@@ -219,6 +219,19 @@ export function runAutomatedPayrollDayCollisionTests() {
     /deductions: await loadConfirmedDeductionsOrThrow\(/,
     "the gate must read through the loader that throws on a failed read",
   );
+  // The early banner and the stale-deduction gate read the same way: a failed read is never a clean month.
+  const bodyOf = (name: string) => {
+    const start = runService.indexOf(`export async function ${name}`);
+    assert.ok(start > -1, `${name} not found — has it been renamed?`);
+    return runService.slice(start, runService.indexOf("\n}\n", start));
+  };
+  assert.match(bodyOf("getPayrollDayCollisions"), /loadConfirmedDeductionsOrThrow\(period\)/, "the early collision banner throws on a failed read");
+  assert.match(bodyOf("getModuleDrift"), /failOnUnreadDeductions: true/, "and so does the stale-deduction check");
+  assert.match(
+    readFileSync("src/lib/automated-payroll/recommend.ts", "utf8"),
+    /const loadConfirmedDeductions = input\.failOnUnreadDeductions \? loadConfirmedDeductionsOrThrow : loadConfirmedDeductionsOrNobody;/,
+    "which picks the throwing loader for every step it rebuilds",
+  );
   const throwing = readFileSync("src/lib/automated-payroll/deductions-source.ts", "utf8");
   const throwingStart = throwing.indexOf("export async function loadConfirmedDeductionsOrThrow");
   assert.ok(throwingStart > -1, "loadConfirmedDeductionsOrThrow not found — has it been renamed?");

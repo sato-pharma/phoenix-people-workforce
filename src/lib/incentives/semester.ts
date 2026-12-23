@@ -114,13 +114,43 @@ export const SEMESTER_2_PAY_MONTH = 2;
  * that, and the finished semester's final figure was never shown to anybody — not while it was being
  * paid, and not in the stored "shown figure" either. Returns null for a malformed period.
  */
-export function resolveIncentiveSemesterKey(todayPeriod: PeriodKey | null | undefined): SemesterKey | null {
+export function resolveIncentiveSemesterKey(
+  todayPeriod: PeriodKey | null | undefined,
+  serviceStart?: string | null,
+): SemesterKey | null {
   if (!isPeriodKey(todayPeriod)) return null;
   const [yearText, monthText] = todayPeriod.split("-");
   const year = Number(yearText);
   const month = Number(monthText);
-  if (month <= SEMESTER_2_PAY_MONTH) return `${year - 1}-S2`;
-  return `${year}-S${month <= SEMESTER_1_PAY_MONTH ? 1 : 2}`;
+  const shown = month <= SEMESTER_2_PAY_MONTH ? `${year - 1}-S2` : `${year}-S${month <= SEMESTER_1_PAY_MONTH ? 1 : 2}`;
+  // Someone who joined after that semester ended has no part in it: they read the running one.
+  const startPeriod = serviceStartPeriod(serviceStart);
+  const lastPeriod = semesterPeriods(shown)[SEMESTER_MONTH_COUNT - 1];
+  return startPeriod && startPeriod > lastPeriod ? resolveSemesterKey(todayPeriod) : shown;
+}
+
+/** The month a person's service starts in, from a date or a period. Null when unknown. */
+function serviceStartPeriod(serviceStart: string | null | undefined): PeriodKey | null {
+  const period = String(serviceStart ?? "").slice(0, 7);
+  return isPeriodKey(period) ? period : null;
+}
+
+/** The month a semester is paid in: August for Semester 1, February of the next year for Semester 2. */
+export function semesterPayPeriod(semester: SemesterKey): PeriodKey {
+  const [yearText, half] = semester.split("-S");
+  return half === "2"
+    ? `${Number(yearText) + 1}-${String(SEMESTER_2_PAY_MONTH).padStart(2, "0")}`
+    : `${yearText}-${String(SEMESTER_1_PAY_MONTH).padStart(2, "0")}`;
+}
+
+/** True once the semester's last month is over. */
+export function isSemesterFinished(semester: SemesterKey, todayPeriod: PeriodKey): boolean {
+  return isPeriodKey(todayPeriod) && semesterPeriods(semester)[SEMESTER_MONTH_COUNT - 1] < todayPeriod;
+}
+
+/** "February 2027" from "2027-02". */
+export function periodMonthLabel(period: PeriodKey): string {
+  return new Date(`${period}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC", year: "numeric" });
 }
 
 /**
@@ -144,13 +174,19 @@ export function resolveIncentiveSemesterKey(todayPeriod: PeriodKey | null | unde
  *
  * `todayPeriod` also separates a gap from a month that has not happened yet, and is passed in rather
  * than read from a clock so the boundary is testable.
+ *
+ * `serviceStart` is the day the person's service began: a month before it is not a gap, they were not
+ * here. `semester` asks for one semester by name, for the running one shown beside a finished one.
  */
 export function resolveIncentiveWindow(input: {
   periods: readonly (PeriodKey | null | undefined)[];
+  semester?: SemesterKey | null;
+  serviceStart?: string | null;
   todayPeriod: PeriodKey;
 }): IncentiveWindow | null {
-  const semester = resolveIncentiveSemesterKey(input.todayPeriod);
+  const semester = input.semester ?? resolveIncentiveSemesterKey(input.todayPeriod, input.serviceStart);
   if (!semester) return null;
+  const startPeriod = serviceStartPeriod(input.serviceStart);
 
   // Periods outside the semester are not "extra data" — they belong to a closed payout and are
   // simply not part of this window. They drop out because `all` only contains the semester's months.
@@ -162,7 +198,9 @@ export function resolveIncentiveWindow(input: {
   // A period is only "missing" once it is over. `todayPeriod` itself counts as elapsed for this
   // purpose only when it already carries data; an in-flight month with nothing uploaded yet is
   // reported as remaining, because calling it a gap would flag every rep for most of every month.
-  const missing = all.filter((period) => !presentSet.has(period) && period < input.todayPeriod);
+  const missing = all.filter(
+    (period) => !presentSet.has(period) && period < input.todayPeriod && !(startPeriod && period < startPeriod),
+  );
   const remaining = all.filter((period) => !presentSet.has(period) && period >= input.todayPeriod);
 
   return {

@@ -4,9 +4,11 @@ import { fileURLToPath } from "node:url";
 
 import {
   describeIncompleteWindow,
+  isSemesterFinished,
   resolveIncentiveSemesterKey,
   resolveIncentiveWindow,
   resolveSemesterKey,
+  semesterPayPeriod,
   semesterPeriods,
 } from "../src/lib/incentives/semester.ts";
 
@@ -115,6 +117,31 @@ export function runIncentiveSemesterWindowTests() {
   });
   assert.equal(februaryComplete?.complete, true, "once December is published the semester being paid is a settled figure");
   assert.equal(describeIncompleteWindow(februaryComplete), null, "and it carries no provisional notice");
+
+  // ── A PERSON WHO WAS NOT HERE HAS NO GAP ─────────────────────────────────────────────────────
+  // Hired on 5 January 2027: the semester that ended in December is not theirs, and naming its six
+  // months "no published sales yet" was false. They read the running semester from their first day.
+  const january = resolveIncentiveWindow({ periods: [], serviceStart: "2027-01-05", todayPeriod: "2027-01" });
+  assert.equal(january?.semester, "2027-S1", "someone hired after the finished semester ended reads the running one");
+  assert.deepEqual(january?.missing, []);
+  const october = resolveIncentiveWindow({ periods: ["2026-10", "2026-11"], serviceStart: "2026-10-01", todayPeriod: "2027-01" });
+  assert.equal(october?.semester, "2026-S2", "someone hired inside it still reads it");
+  assert.deepEqual(october?.missing, ["2026-12"], "and only the months they were here can be missing");
+  assert.equal(
+    resolveIncentiveWindow({ periods: ["2026-10", "2026-11", "2026-12"], serviceStart: "2026-10-01", todayPeriod: "2027-02" })?.complete,
+    true,
+    "so their semester closes once their own months are in",
+  );
+  assert.equal(resolveIncentiveSemesterKey("2027-01", "2026-12-31"), "2026-S2", "hired on its last day is inside it");
+  assert.equal(resolveIncentiveSemesterKey("2027-01", null), "2026-S2", "an unknown start date changes nothing");
+
+  // ── THE RUNNING SEMESTER, BESIDE THE FINISHED ONE ────────────────────────────────────────────
+  const running = resolveIncentiveWindow({ periods: ["2026-12", "2027-01"], semester: "2027-S1", todayPeriod: "2027-02" });
+  assert.deepEqual(running?.present, ["2027-01"], "January's closing, published in February, shows in its own semester at once");
+  assert.equal(semesterPayPeriod("2026-S2"), "2027-02");
+  assert.equal(semesterPayPeriod("2027-S1"), "2027-08");
+  assert.equal(isSemesterFinished("2026-S2", "2026-12"), false, "December is still inside Semester 2");
+  assert.equal(isSemesterFinished("2026-S2", "2027-01"), true);
 
   // ── A rep with no data at all still has a semester ───────────────────────────────────────────
   // The data anchor returned null here, which left the incentive tab with no semester label and no

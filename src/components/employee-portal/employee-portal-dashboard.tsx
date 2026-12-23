@@ -54,6 +54,7 @@ import {
 } from "@/components/employee-portal/dashboard/payroll-payslips-section";
 import { PortalEmptyState } from "@/components/employee-portal/portal-primitives";
 import { SalesPerformanceSection } from "@/components/employee-portal/dashboard/sales-performance-section";
+import { FinishedSemesterHeading, RunningSemesterCard } from "@/components/employee-portal/incentive-semesters";
 import { PediaIncentivePolicyExamplesCard } from "@/components/employee-portal/pedia-incentive-policy-examples";
 import { formatDateOnly } from "@/lib/date-only";
 import { PEDIA_SATO_HALF_MIN_TOTAL_PERCENT, calculatePediaSplitIncentive } from "@/lib/incentives/pedia-split";
@@ -1035,7 +1036,7 @@ function IncentiveSimulatorCard({
   const salaryReference = calculateIncentive2026({
     achievementPercent: 100,
     basicSalary: data.payroll.basicSalary,
-    baseSalary: data.payroll.baseSalary,
+    baseSalary: data.payroll.incentiveBaseSalary ?? data.payroll.baseSalary,
     extraCostOfLiving: data.payroll.extraCostOfLiving,
     fuelAllowance: data.payroll.fuelAllowance,
     grossSalary: data.payroll.grossSalary,
@@ -1049,7 +1050,7 @@ function IncentiveSimulatorCard({
 
   const calc = calculateIncentive2026({
     basicSalary: calculatedBasicSalary,
-    baseSalary: data.payroll.baseSalary,
+    baseSalary: data.payroll.incentiveBaseSalary ?? data.payroll.baseSalary,
     extraCostOfLiving: data.payroll.extraCostOfLiving,
     fuelAllowance: data.payroll.fuelAllowance,
     netSalary: simNetSalary,
@@ -1505,7 +1506,7 @@ function PediaSplitIncentiveCard({
 function incentiveSalaryBasis(data: MedicalRepPortalData) {
   return {
     basicSalary: data.payroll.basicSalary,
-    baseSalary: data.payroll.baseSalary,
+    baseSalary: data.payroll.incentiveBaseSalary ?? data.payroll.baseSalary,
     extraCostOfLiving: data.payroll.extraCostOfLiving,
     fuelAllowance: data.payroll.fuelAllowance,
     grossSalary: data.payroll.grossSalary,
@@ -1890,6 +1891,7 @@ function PediaIncentiveTab({ data }: { data: MedicalRepPortalData }) {
 
   return (
     <div className="space-y-5">
+      <FinishedSemesterHeading data={data} />
       {data.sales.incentiveWindowNotice ? (
         <div className="rounded border border-amber-300 bg-amber-50 px-4 py-3 text-phx-md font-semibold text-amber-900">
           {data.sales.incentiveWindowNotice}
@@ -1899,6 +1901,8 @@ function PediaIncentiveTab({ data }: { data: MedicalRepPortalData }) {
       <PediaIncentiveKpiCards data={data} isSalaryVisible={isSalaryVisible} />
 
       <PediaSplitIncentiveCard data={data} isSalaryVisible={isSalaryVisible} />
+
+      <RunningSemesterCard data={data} />
 
       <div className="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
         <PediaIncentivePolicyCard />
@@ -1931,7 +1935,7 @@ function IncentiveKpiCards({ data, isSalaryVisible }: { data: MedicalRepPortalDa
   const salaryRef = calculateIncentive2026({
     achievementPercent: 100,
     basicSalary: data.payroll.basicSalary,
-    baseSalary: data.payroll.baseSalary,
+    baseSalary: data.payroll.incentiveBaseSalary ?? data.payroll.baseSalary,
     extraCostOfLiving: data.payroll.extraCostOfLiving,
     fuelAllowance: data.payroll.fuelAllowance,
     grossSalary: data.payroll.grossSalary,
@@ -1951,7 +1955,7 @@ function IncentiveKpiCards({ data, isSalaryVisible }: { data: MedicalRepPortalDa
     },
     {
       label: "Base Salary",
-      value: isSalaryVisible ? egp(data.payroll.baseSalary) : maskedMoneyValue,
+      value: isSalaryVisible ? egp(data.payroll.incentiveBaseSalary ?? data.payroll.baseSalary) : maskedMoneyValue,
       note: "Fixed compensation",
       accent: "blue",
     },
@@ -2005,6 +2009,7 @@ export function EmployeePortalIncentivePage({ data }: { data: MedicalRepPortalDa
 
   return (
     <div className="space-y-5">
+      <FinishedSemesterHeading data={data} />
       {/* An incentive is a SEMESTER figure. When the semester is not fully loaded the number below
           is arithmetically real but not settled — a rep whose June sheet has not arrived is being
           scored on five months while a colleague is scored on six. Saying so, with the month named,
@@ -2017,6 +2022,8 @@ export function EmployeePortalIncentivePage({ data }: { data: MedicalRepPortalDa
 
       {/* KPI strip - Achievement + Base Salary + Basic Salary */}
       <IncentiveKpiCards data={data} isSalaryVisible={isIncentiveSalaryVisible} />
+
+      <RunningSemesterCard data={data} />
 
       {/* The Pedia split card is NOT rendered here: a Pedia seat returns above, into a tab built
           around its two achievements. Reaching this point means one achievement decides this
