@@ -2937,7 +2937,7 @@ function IntelligenceSkeleton() {
         ))}
       </div>
       <p className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-phx-accent">
-        Analyzing payroll intelligence...
+        Analyzing payroll...
       </p>
     </Card>
   );
@@ -2965,7 +2965,7 @@ function AiPayrollInsights({
                 AI Payroll Insights
               </h2>
               <p className="text-sm text-text-secondary">
-                Data-driven intelligence recalculated from the current filtered payroll scope.
+                Data-driven analysis recalculated from the current filtered payroll scope.
               </p>
             </div>
           </div>
@@ -3139,7 +3139,7 @@ function ExecutiveActionPanel({
   const topAlert = alerts.find((alert) => alert.risk !== "Low");
   const nextAction =
     topAlert?.action ??
-    (readiness >= 85 ? "Approve payroll when governance review is complete." : "Review payroll intelligence signals before approval.");
+    (readiness >= 85 ? "Approve payroll when governance review is complete." : "Review payroll analysis signals before approval.");
 
   return (
     <Card className="overflow-hidden border-orange-200 bg-gradient-to-br from-white via-white to-orange-50/55">

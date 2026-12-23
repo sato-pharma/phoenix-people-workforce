@@ -367,7 +367,7 @@ export function ExpenseHeatmapLayer({
         <div className="relative z-10 flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="inline-flex rounded-full border border-phx-accent/35 bg-phx-accent/12 px-3 py-1 text-xs font-black uppercase tracking-[0.16em] text-phx-accent">
-              Geographic Intelligence
+              Spend Map
             </p>
             <h2 className="mt-3 text-xl font-black tracking-[-0.03em] text-white">{title}</h2>
             <p className="mt-1 text-sm text-phx-line-strong">{subtitle}</p>

@@ -72,9 +72,9 @@ export function CeoDvTable({
         <div className="flex items-center gap-2">
           <span className="text-phx-sm text-slate-400">{dateFrom} → {dateTo}</span>
           <ExportXlsxButton
-            title="Double-Visit Intelligence"
+            title="Double-Visit Analytics"
             subtitle={`${dateFrom} to ${dateTo}`}
-            sheetName="DV Intelligence"
+            sheetName="DV Analytics"
             columns={[
               { key: "manager",       label: "Manager" },
               { key: "role",          label: "Role" },

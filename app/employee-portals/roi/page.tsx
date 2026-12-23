@@ -21,7 +21,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-// Sales Intelligence section is Product / Group Product Managers, Marketing Manager,
+// This page is Product / Group Product Managers, Marketing Manager,
 // and National Sales Manager. Line scope is applied inside getSalesMarketingDashboard
 // (resolveDashboardLineScope) — NSM's business scope is LINE (see getSalesScope), so
 // they only ever see their own line's ROI/customer data; the service also strips
@@ -41,7 +41,7 @@ async function RoiDashboardContent({
   try {
     snapshot = await getSalesMarketingDashboard(access, filters);
   } catch (error) {
-    loadError = error instanceof Error ? error.message : "Failed to load ROI intelligence.";
+    loadError = error instanceof Error ? error.message : "Failed to load the ROI Dashboard.";
   }
 
   if (snapshot) {
@@ -79,10 +79,10 @@ export default async function PortalRoiIntelligencePage({
 
   return (
     <EmployeePortalPageShell
-      badge="Sales Intelligence"
+      badge="Marketing"
       description="Your line's marketing ROI — spend, required vs actual return, coverage gaps, and customer impact."
-      errorBoundaryTitle="ROI Intelligence unavailable"
-      title="ROI Intelligence"
+      errorBoundaryTitle="ROI Dashboard unavailable"
+      title="ROI Dashboard"
     >
       <Suspense fallback={<DashboardSkeleton kpiCount={4} chartCount={2} />}>
         <RoiDashboardContent access={access} filters={filters} />

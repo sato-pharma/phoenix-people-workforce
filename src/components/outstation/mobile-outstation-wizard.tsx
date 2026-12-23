@@ -1210,7 +1210,7 @@ export function MobileOutstationWizard({
           distanceFromResidenceKm: null,
           durationMinutes: null,
           eligibilityReason:
-            "Location was captured offline. Distance, fraud checks, and approval intelligence will run when the request syncs to the server.",
+            "Location was captured offline. Distance, fraud checks, and approval checks will run when the request syncs to the server.",
           eligibilityStatus: "needs_review",
           employeeArea: null,
           employeeHrId: "",

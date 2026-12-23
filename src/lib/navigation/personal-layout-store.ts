@@ -6,6 +6,7 @@ import {
   layoutKeyFor,
   type LayoutSource,
   type PersonalNavigationLayout,
+  withMovedPages,
 } from "./personal-layout";
 
 export { layoutKeyFor };
@@ -104,7 +105,7 @@ export async function loadPersonalLayout(
     const layout = (data as { layout?: unknown } | null)?.layout;
     // Validate rather than trust. A layout written by an older version of this code, or edited by
     // hand in the dashboard, must fall back to the default sidebar instead of rendering as junk.
-    return isPersonalNavigationLayout(layout) ? layout : null;
+    return isPersonalNavigationLayout(layout) ? withMovedPages(layout) : null;
   } catch (cause) {
     console.warn(`[nav] personal layout read failed for ${key}`, cause);
     return null;
@@ -149,7 +150,7 @@ export async function loadEffectiveLayout(
     const rows = (data ?? []) as { hr_id?: string | null; layout?: unknown }[];
     const pick = (wanted: string): PersonalNavigationLayout | null => {
       const found = rows.find((row) => row.hr_id === wanted)?.layout;
-      return isPersonalNavigationLayout(found) ? found : null;
+      return isPersonalNavigationLayout(found) ? withMovedPages(found) : null;
     };
 
     const personal = personalKey ? pick(personalKey) : null;

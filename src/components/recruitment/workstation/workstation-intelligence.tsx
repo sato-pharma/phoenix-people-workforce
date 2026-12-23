@@ -124,7 +124,7 @@ export function WorkstationIntelligencePanel({
   return (
     // A CARD ON THE COCKPIT'S TRAY (2026-10-19): the soft depth, a full hairline, the dark pane band.
     <div className={`flex h-full min-h-0 w-full flex-col overflow-hidden border border-phx-line bg-white ${adminSoftDepthClassName}`}>
-      <PaneHead collapseTo="right" foldLabel="intelligence" onCollapse={onCollapse} title="Candidate intelligence" />
+      <PaneHead collapseTo="right" foldLabel="details" onCollapse={onCollapse} title="Candidate details" />
       {/* THE HOUSE TAB BAR, at a pane's size — the same object as the recruitment kit's
           `RecruitmentTabBar`: a recessed tray of square segments, the chosen one lifted onto white
           with the accent rule under it. Kept as pressed buttons rather than the kit's tablist,

@@ -108,7 +108,7 @@ export default async function CoachingAnalyticsPage() {
           }
           badges={
             <div className="flex flex-wrap gap-2">
-              <AdminInsightChip>Quarterly intelligence</AdminInsightChip>
+              <AdminInsightChip>Quarterly results</AdminInsightChip>
               <AdminInsightChip tone="orange">Field Excellence</AdminInsightChip>
               <AdminInsightChip tone="slate">Development progress</AdminInsightChip>
             </div>
