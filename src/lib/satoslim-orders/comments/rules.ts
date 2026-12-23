@@ -15,6 +15,11 @@
  * 🔴 ONE PRIVATE REPLY PER COMMENT IS META'S RULE, and one per PERSON in seven days is ours. The row in
  * satoslim_comment_replies is the claim, written before the send, so two runs can never both answer.
  *
+ * 🔴 WHERE META HIDES THE WRITER, IT IS ONE PER COMMENT (owner, 23 Dec 2026: "Yes, one per comment"). Facebook names
+ * almost nobody, yet says of each comment whether a private reply may go (`can_reply_privately`), and that answer is
+ * enough. He took the two costs knowing them: whoever asks under two posts gets it twice, and somebody whose health
+ * question stands in another comment still gets the price (2 and 1 of 82 people on Instagram, where the names show).
+ *
  * 🔴 THE PAGE'S OWN AUTOMATIC MESSAGE GOES FIRST: Meta Business Suite already answers "ممكن تفاصيل" on Facebook. Phoenix
  * waits two minutes, then asks Meta whether the comment can still be answered (`can_reply_privately`).
  *
@@ -210,7 +215,7 @@ export type SatoslimComment = {
   text: string;
   /** ISO time. */
   at: string;
-  /** Meta's id of the person for this page, or the Instagram username; null when Meta did not say who. */
+  /** Meta's id of the person for this page, or the Instagram username; null when Meta did not say who, as it does for almost every Facebook comment. */
   personId: string | null;
   /** The page or the Instagram account itself wrote it. */
   own: boolean;
@@ -219,7 +224,7 @@ export type SatoslimComment = {
   link: string | null;
 };
 
-/** `later`: the same person's other comment is answered first, or Meta did not name them yet. Nothing is written, so the next run looks again. */
+/** `later`: the same person's other comment is answered first, or Meta neither named them nor allowed a reply yet. Nothing is written, so the next run looks again. */
 export type CommentPlan = { comment: SatoslimComment; status: "reply" | "team" | "skipped" | "later"; reason: string | null };
 
 export const COMMENT_SKIP_WORDS = {
@@ -228,7 +233,7 @@ export const COMMENT_SKIP_WORDS = {
   late: "Not answered in its first 24 hours, so it is left: a late price reads as spam.",
   first: "This person asked under another comment too, and that one is answered first.",
   team: "This person also wrote something the team must answer, so no automatic message goes.",
-  unnamed: "Meta did not say who wrote it, so Phoenix could not make sure this person is messaged only once.",
+  unnamed: "Meta did not say who wrote it, or that a private reply may go, so nobody was messaged.",
 } as const;
 
 /** Beside a message the two readings (./readings.ts) decided, so he can always tell which ones those were. */
@@ -291,18 +296,19 @@ export function planComments(input: {
       if (person) people.add(person);
       skip(COMMENT_SKIP_WORDS.answered);
     }
-    // 🔴 Without a name "one message a week" cannot be kept, and the page's own words cannot be told apart. Meta may name
-    // them on the next run, or once a permission is put right, so a buyer is given up only when the day is over.
-    else if (!person) {
+    // 🔴 A hidden writer is answered only on Meta's own "yes" for that comment. The page's own words never get one, so
+    // they cannot be taken for a buyer's. With neither a name nor a yes, the next run may bring one, or a permission put
+    // right, so a buyer is given up only when the day is over.
+    else if (!person && comment.canReply !== true) {
       if (twice || now - at > COMMENT_MAX_AGE_MS) skip(COMMENT_SKIP_WORDS.unnamed);
       else plans.push({ comment, reason: COMMENT_SKIP_WORDS.unnamed, status: "later" });
     }
-    else if (people.has(person)) skip(COMMENT_SKIP_WORDS.person);
+    else if (person && people.has(person)) skip(COMMENT_SKIP_WORDS.person);
     // Meta may still refuse the first one, and then this one is their only chance: nothing is written yet.
-    else if (answeredNow.has(person)) plans.push({ comment, reason: COMMENT_SKIP_WORDS.first, status: "later" });
+    else if (person && answeredNow.has(person)) plans.push({ comment, reason: COMMENT_SKIP_WORDS.first, status: "later" });
     else if (now - at > COMMENT_MAX_AGE_MS) skip(COMMENT_SKIP_WORDS.late);
     else {
-      answeredNow.add(person);
+      if (person) answeredNow.add(person);
       plans.push({ comment, reason: twice ? COMMENT_READ_TWICE : null, status: "reply" });
     }
   }
@@ -330,23 +336,29 @@ export function personKey(comment: { platform: string; personId: string | null }
   return comment.personId ? `${comment.platform}:${comment.personId}` : null;
 }
 
-/** This many comments with not one name among them is a missing permission, never chance. */
-const NOBODY_NAMED = 3;
+/** This many comments that nobody could be answered under is a missing permission, never chance. */
+const NOBODY_OPEN = 3;
+
+/** Meta neither says who wrote it nor lets a private reply go. */
+const closed = (comment: SatoslimComment): boolean => !comment.personId && comment.canReply !== true;
 
 /**
- * Meta names nobody at all, so nobody can be answered. `refused` = the page already says so: then even one nameless
- * comment is the same fault, and only a named one ends it.
+ * Meta names nobody and allows no reply at all, so nobody can be answered. `refused` = the page already says so: then
+ * even one such comment is the same fault, and only one that can be answered ends it.
  */
-export function nobodyNamed(comments: readonly SatoslimComment[], refused: boolean): boolean {
+export function nobodyOpen(comments: readonly SatoslimComment[], refused: boolean): boolean {
   const people = comments.filter((comment) => !comment.own);
-  return people.length >= (refused ? 1 : NOBODY_NAMED) && people.every((comment) => !comment.personId);
+  return people.length >= (refused ? 1 : NOBODY_OPEN) && people.every(closed);
 }
 
-/** The platforms where Meta named nobody at all: a missing permission, so nobody there can be answered. */
-export function namelessPlatforms(comments: readonly SatoslimComment[]): CommentPlatform[] {
+/**
+ * The platforms where that is so. One or two hidden comments with a plain "no" from Meta are most likely the page's own
+ * automatic message, which went first: that is an ordinary day, never a fault to tell him about.
+ */
+export function closedPlatforms(comments: readonly SatoslimComment[]): CommentPlatform[] {
   return (["facebook", "instagram"] as const).filter((platform) => {
     const there = comments.filter((comment) => comment.platform === platform && !comment.own);
-    return there.length > 0 && there.every((comment) => !comment.personId);
+    return there.length > 0 && there.every(closed) && (there.length >= NOBODY_OPEN || there.some((comment) => comment.canReply === null));
   });
 }
 

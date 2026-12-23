@@ -1419,16 +1419,16 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   price message meanwhile. The row stays, so nobody is answered twice.
 - **What only he can do, in the business account "Satoslim" (`1042841721095801`):**
   1. The Meta app "Phoenix Marketing" (`1883602616322220`) needs the ten permissions of
-     `SATOSLIM_COMMENTS_PERMISSIONS` (`comments/rules.ts`). 🔴 **Whether they need App Review is NOT settled** (read 23
-     Dec 2026): Meta's Messenger overview says review is "Not required if you only send and receive messages for your own
-     Facebook Page", and its Instagram overview says the same of an account you manage; its private-replies page says a
-     standard-access app sees only people with a role on it. Only step 5 answers it: no names there = the review is
-     needed; names there = the first row `sent` settles the rest. Steps 1 to 5 come first either way, because Meta takes a request only after one successful call with each
-     permission in the last 30 days. The request, ready to paste, is
-     `F:\Satoslim Management\03 Facebook and Instagram replies\meta-request-comment-replies-2026-12-23.html`: nine
-     permissions, not ten, because `ads_read` already works. Never give Meta a login to Phoenix: its guide for a
-     business's own app says to leave the credentials blank. 🔴 A window named "become a Tech Provider" cannot be
-     undone: that is his decision.
+     `SATOSLIM_COMMENTS_PERMISSIONS` (`comments/rules.ts`), all added by 23 Dec 2026, and the app is PUBLISHED since that
+     morning on his word (its Publish page has "Unpublish"). **No App Review is asked for**: Meta's own table says "Not
+     required" for an app that serves only a business you own. Publishing did not bring the names: Facebook still hides
+     who writes, and Instagram shows it. The names are not needed: read that morning, Meta answered
+     `can_reply_privately: true` for 10 of the 12 Facebook comments of the week, 7 of the 8 price questions among them,
+     and Phoenix goes by that. 🔴 **What is still unproven is one real message**: the first row `sent` proves it, and a
+     refusal is written on the page in Meta's words. Only then does the request matter
+     (`F:\Satoslim Management\03 Facebook and Instagram replies\meta-request-comment-replies-2026-12-23.html`), and it
+     opens with "become a Tech Provider", which cannot be undone and is meant for firms that handle other companies'
+     data: his decision alone. Never give Meta a login to Phoenix.
   2. The system user "Phoenix Marketing" needs the message and community tasks on the Satoslim page and on Instagram
      satoslim.eg, beside Insights.
   3. He presses "Generate token" with those permissions, then "Copy", then runs
@@ -1448,8 +1448,8 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   `select enabled, enabled_at, connection, connection_detail, last_run_at, last_read_at, next_send_at, posts_read, comments_read from satoslim_comment_settings`
   and `select status, count(*) from satoslim_comment_replies group by 1`. `ok` with a fresh `last_read_at` is the
   proof of reading; only a row `sent` is the proof of answering. `refused` carries Meta's own words, and
-  Phoenix waits half an hour (`next_send_at`), then tries ONE comment; `refused` with "does not say who writes" means the
-  token lacks Advanced Access to people's names; `blocked` means Meta called it too many or
+  Phoenix waits half an hour (`next_send_at`), then tries ONE comment; `refused` with "does not say who writes" means Meta
+  gave neither a name nor one "a private reply may go", so a permission is missing; `blocked` means Meta called it too many or
   against a policy and Phoenix turned the switch off by itself. `comments_read` 0 while ads run = Meta is hiding them.
 - **A comment was read wrongly:** a reply goes only to a sentence listed in `comments/sentences.ts`, and a comment is
   left alone only when every word of it is in `comments/talk.ts`; `comments/reader.ts` names why a person reads the rest. Change the one that was wrong, add the whole comment to

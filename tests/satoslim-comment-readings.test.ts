@@ -165,6 +165,10 @@ function testPlan(): void {
     assert.deepEqual(commentsToReadAgain(input([entry], over)), [], `${why}: so it is not even read`);
   }
 
+  const hidden = comment(UNCLEAR, { canReply: true, personId: null });
+  assert.deepEqual(commentsToReadAgain(input([hidden])), [hidden], "a hidden writer Meta lets Phoenix answer is worth the two readings");
+  assert.deepEqual(planComments(input([hidden], { understood: keys([hidden]) })).map((plan) => [plan.status, plan.reason]), [["reply", COMMENT_READ_TWICE]], "and is answered once both understood");
+
   // One person, a clear question and an unclear one.
   const clear = comment("بكام", { at: minutesAgo(20), personId: "x" });
   const second = comment(UNCLEAR, { personId: "x" });
