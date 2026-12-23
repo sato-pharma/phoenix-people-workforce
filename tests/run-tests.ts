@@ -2356,6 +2356,7 @@ import { runPhoenixCrmListCurationTests } from "./phoenix-crm-list-curation.test
 import { runPhoenixCrmPlanBoardTests } from "./phoenix-crm-plan-board.test.ts";
 import { runPhoenixCrmRefuseValidationTests } from "./phoenix-crm-refuse-validation.test.ts";
 import { runPhoenixCrmSuperAdminApprovalIsFinalTests } from "./phoenix-crm-super-admin-approval-is-final.test.ts";
+import { runPhoenixCrmApprovedBuildingHospitalTests } from "./phoenix-crm-approved-building-hospital.test.ts";
 import { runPhoenixCrmBuildingRejectClosesReviewsTests } from "./phoenix-crm-building-reject-closes-reviews.test.ts";
 import { runPhoenixCrmPlaceNotesTests } from "./phoenix-crm-place-notes.test.ts";
 import { runPhoenixCrmPlaceChecksSpeedTests } from "./phoenix-crm-place-checks-speed.test.ts";
@@ -9396,6 +9397,10 @@ await runTest(
 await runTest(
   "Phoenix CRM closes the reviews a rejected building strands (Place checks, the pass to 9.5, 23 Nov 2026: two real reviews sat pending on retired places, counted in \"over 72 hours\" with nothing left to decide): the reject loop closes a review still pending on the place it just retired — that place only, never by customer — as the building's own decision with one validation_review_rejected event and no notice of its own; taking the rejection back reopens exactly those reviews, stamped at the building's retired_at by its decider with no stored advice, before the holds are read; both functions stay SECURITY DEFINER and service-role only",
   runPhoenixCrmBuildingRejectClosesReviewsTests,
+);
+await runTest(
+  "Phoenix CRM: approving a hospital's building validates the hospital on the rep's list, dated with that approval",
+  runPhoenixCrmApprovedBuildingHospitalTests,
 );
 
 await runTest(

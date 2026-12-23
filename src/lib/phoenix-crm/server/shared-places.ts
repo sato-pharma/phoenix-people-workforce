@@ -876,6 +876,13 @@ export async function loadSharedPlaceBoard(viewer: PhoenixCrmViewer): Promise<{ 
   };
 }
 
+/**
+ * `trusted_basis.kind` of the place a hospital is given when the building photographed as that hospital is
+ * approved (`phoenix_crm_validate_building_own_customer`, 23 Dec 2026). Not a seat: `shared_place_id` is null
+ * and the building is named in the basis, because a seat's photograph is a timetable and this one is the door.
+ */
+const APPROVED_BUILDING_BASIS = "approved_building";
+
 export type SharedPlaceDecision = {
   sharedPlaceId: string;
   name: string;
@@ -961,8 +968,23 @@ export async function decideSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
   // Phoenix CRM validation audit, 14 Nov 2026: a customer an approval validates no longer needs a new
   // photo, so the "validate again" notice an earlier refusal left in his rep's bell is answered.
   for (const customerId of validatedNow) await withdrawValidateAgainNoticeQuietly(customerId);
+  // The hospital the building IS (owner, 23 Dec 2026: "Make it automatic") was validated with it and had no place
+  // until now, so its earlier visits are measured, as after any validation. A seated customer's were at his seating.
+  const ownHospitals = Array.isArray(result.validated)
+    ? (result.validated as Row[]).filter((row) => row.own_building === true).map((row) => String(row.customer_id))
+    : [];
   if (validatedNow.length > 0) {
     await afterResponse("phoenix-crm: share venue validations across the lines", async () => {
+      for (const customerId of ownHospitals) {
+        await restampVisitLocationsQuietly({
+          seatId: String(result.seat_id),
+          isTest: result.is_test === true,
+          customerId,
+          actorHrId: viewer.hrId,
+          settings: viewer.config.settings,
+          scope: "unplaced",
+        });
+      }
       for (const customerId of validatedNow) await shareAcrossLinesQuietly(customerId);
     });
   }
@@ -996,9 +1018,14 @@ export async function decideSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
  */
 async function restampSeatedCustomersQuietly(viewer: PhoenixCrmViewer, sharedPlaceId: string, seated: "active" | "retired"): Promise<void> {
   try {
-    const places = await selectByIds<Row>("phoenix_crm_places", "id, customer_id, seat_id, is_test", "shared_place_id", [sharedPlaceId], (query) =>
-      query.eq("status", seated),
-    );
+    // The building's seats, and the hospital the building is: its place is its own, so it is found by its basis.
+    const [seats, own] = await Promise.all([
+      selectByIds<Row>("phoenix_crm_places", "id, customer_id, seat_id, is_test", "shared_place_id", [sharedPlaceId], (query) => query.eq("status", seated)),
+      selectByIds<Row>("phoenix_crm_places", "id, customer_id, seat_id, is_test", "trusted_basis->>shared_place_id", [sharedPlaceId], (query) =>
+        query.eq("status", seated).eq("trusted_basis->>kind", APPROVED_BUILDING_BASIS),
+      ),
+    ]);
+    const places = [...seats, ...own];
     const measured = new Set<string>();
     for (const place of places) {
       const customerId = text(place.customer_id);
@@ -1104,13 +1131,15 @@ export async function loadSharedPlaceRefusalsForCustomers(
   customerIds: ReadonlyArray<string | null | undefined>,
 ): Promise<Map<string, SharedPlaceRefusalForCustomer>> {
   const byCustomer = new Map<string, SharedPlaceRefusalForCustomer>();
-  const places = await selectByIds<Row>(
-    "phoenix_crm_places",
-    "id, customer_id, shared_place_id, created_by_hr_id, retired_at",
-    "customer_id",
-    customerIds,
-    (query) => query.eq("status", "retired").not("shared_place_id", "is", null),
-  );
+  const places = (
+    await selectByIds<Row>(
+      "phoenix_crm_places",
+      "id, customer_id, shared_place_id, trusted_basis, created_by_hr_id, retired_at",
+      "customer_id",
+      customerIds,
+      (query) => query.eq("status", "retired").or("shared_place_id.not.is.null,trusted_basis->>kind.eq.approved_building"),
+    )
+  ).map((place): Row => ({ ...place, shared_place_id: text(place.shared_place_id) ?? text(record(place.trusted_basis).shared_place_id) }));
   if (places.length === 0) return byCustomer;
   // The LATEST retired seating is the one he is waiting on, exactly as the latest refusal is.
   const latest = new Map<string, Row>();

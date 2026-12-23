@@ -1288,6 +1288,11 @@ const LATER_MIGRATIONS = [
   // The Team tab's first wave in one call (owner, 19 Dec 2026: "Fold the reads"): one NEW read-only function,
   // phoenix_crm_team_board_rows. It replaces nothing; the separate reads are its fallback.
   "supabase/migrations/20261219045039_phoenix_crm_team_board_rows.sql",
+  // An approved building validates the hospital it is (owner, 23 Dec 2026: "Make it automatic"): one NEW function,
+  // phoenix_crm_validate_building_own_customer, called only inside phoenix_crm_decide_shared_place; that function and
+  // phoenix_crm_restore_shared_place are REPLACED, each from the body production held that day, and this is the last
+  // replacer of both. It replaces nothing save_visit depends on.
+  "supabase/migrations/20261223214024_phoenix_crm_approved_building_validates_its_hospital.sql",
 ];
 
 /**
