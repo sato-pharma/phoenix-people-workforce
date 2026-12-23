@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+import { stripComments } from "./support/comment-strip.ts";
 
 import type { AchievementRow } from "../src/lib/sales/monthly-targets.ts";
 import type { SpotlightOrgIndex } from "../src/lib/spotlight/org.ts";
 import type { OrgPerson, OrgSeat } from "../src/lib/spotlight/rank.ts";
 import { hrKey } from "../src/lib/spotlight/rank.ts";
+import { spotlightAchievementText } from "../src/lib/spotlight/achievement-text.ts";
 import { repSpotlightDocumentHtml } from "../src/lib/spotlight/pdf.ts";
 import { repSpotlightPresets } from "../src/lib/spotlight/rep-period-presets.ts";
 import {
@@ -172,6 +176,33 @@ export async function runSpotlightRepSelfTests(): Promise<void> {
     assert.equal(spotlight.eligible, false);
     assert.ok(spotlight.achievement !== null && Math.abs(spotlight.achievement - 80) < 1e-9);
     assert.match(spotlight.reason ?? "", /90%/);
+  }
+
+  // 4b. Just under the line (code review, 23 Dec 2026): 89.97% rounds to "90.0", and the refusal read
+  //     "Your achievement is 90.0%. The spotlight sheet is available at 90% and above." The figure is
+  //     printed under the line it is under; a figure well below it is printed as it always was.
+  {
+    const spotlight = await loadRepSpotlight(
+      REP,
+      { from: "2026-08", to: "2026-08" },
+      deps(["cns|2026-08"], { "2026-08": periodRows("2026-08", 8997, 10000) }),
+    );
+    assert.equal(spotlight.eligible, false, "89.97% is still refused");
+    assert.match(spotlight.reason ?? "", /is 89\.9%\./, "and the sentence says 89.9%, never 90.0%");
+    assert.doesNotMatch(spotlight.reason ?? "", /is 90\.0%/);
+    const wellBelow = await loadRepSpotlight(
+      REP,
+      { from: "2026-08", to: "2026-08" },
+      deps(["cns|2026-08"], { "2026-08": periodRows("2026-08", 573, 1000) }),
+    );
+    assert.match(wellBelow.reason ?? "", /is 57\.3%\./, "a figure nowhere near the line is unchanged");
+    // The big figure above that sentence is the same text: it read 90.0% while the sentence said 89.9%.
+    assert.equal(spotlightAchievementText(89.97, 90), "89.9%");
+    assert.equal(spotlightAchievementText(90, 90), "90.0%");
+    assert.equal(spotlightAchievementText(104.26, 90), "104.3%");
+    const page = stripComments(readFileSync(new URL("../src/components/spotlight/rep-spotlight-workspace.tsx", import.meta.url), "utf8"));
+    assert.ok(page.includes("spotlightAchievementText(preview.achievement, preview.threshold)"), "the page prints it through the same function");
+    assert.ok(!/achievement\.toFixed/.test(page), "and never rounds it itself");
   }
 
   // 5. Unpublished months are left out, and measured over what remains. Requesting Jun–Aug with only

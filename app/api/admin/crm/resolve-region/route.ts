@@ -4,6 +4,7 @@ import { resolveAccessContext } from "@/lib/auth/server";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import { canUseAdminCrmWorkspace } from "@/lib/crm/admin-access";
 import { setCrmRegionBrickResolution, type CrmRegionResolutionAction } from "@/lib/crm/region-brick";
+import { hrIdForStorage } from "@/lib/hr-id";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 
 export const runtime = "nodejs";
@@ -50,7 +51,8 @@ export async function POST(request: Request) {
       brickId: typeof body.brickId === "string" ? body.brickId : null,
       crmRegionId,
       crmRegionName: typeof body.crmRegionName === "string" ? body.crmRegionName : null,
-      resolvedByHrId: access.hrId ?? null,
+      // The stored form of the id, never the lowercase key the session compares with.
+      resolvedByHrId: hrIdForStorage(access.hrId),
     });
     return NextResponse.json({ success: true, ...result });
   } catch (error) {

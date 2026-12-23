@@ -37,6 +37,7 @@ import { loadMonthlyAchievement } from "@/lib/sales/monthly-targets";
 import { loadSeatTenure, seatHolderOn, type SeatTenure } from "@/lib/sales/seat-tenure-credit";
 import { loadPublishedPeriodKeys } from "@/lib/sales/vs-target";
 
+import { spotlightAchievementText } from "./achievement-text";
 import { loadSpotlightOrg, type SpotlightOrgIndex } from "./org";
 import { isRegionalManagerHeldDistrict } from "@/lib/org/sales-only-seats";
 import { SPOTLIGHT_FLOOR, lastDayOfPeriod } from "./period";
@@ -314,7 +315,7 @@ export async function loadRepSpotlight(
       eligible: false,
       result,
       reason:
-        `Your achievement over ${spanLabel(publishedPeriods)} is ${achievement.toFixed(1)}%.`
+        `Your achievement over ${spanLabel(publishedPeriods)} is ${spotlightAchievementText(achievement, threshold)}.`
         + ` The spotlight sheet is available at ${threshold}% and above.`,
     };
   }

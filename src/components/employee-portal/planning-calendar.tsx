@@ -17,6 +17,7 @@ import {
   PortalRecordCard,
   PortalRecordFields,
 } from "@/components/employee-portal/portal-primitives";
+import { downloadRefusalMessage } from "@/lib/http/download-refusal";
 import { currentCairoDateOnlyIso, currentCairoDateParts } from "@/lib/i18n/format";
 import {
   groupPlanItemsByRegion,
@@ -214,6 +215,7 @@ export function PlanningCalendar({
   const [viewMode, setViewModeState] = useState<"month" | "week" | "list">("month");
   const [message, setMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const [exporting, setExporting] = useState(false);
 
   // Track whether the user has manually chosen a view. Once they have, the
   // mobile-default effect must never override their choice.
@@ -394,6 +396,32 @@ export function PlanningCalendar({
     });
   }
 
+  // Fetched, never a plain link: a refusal (too many exports, a failed build) would replace the whole
+  // calendar with the server's raw answer.
+  async function exportMonth() {
+    if (exporting) return;
+    setExporting(true);
+    setMessage(null);
+    try {
+      const response = await fetch(`/api/weekly-plans/calendar/export?year=${year}&month=${month}`);
+      if (!response.ok) throw new Error(await downloadRefusalMessage(response, "Unable to export the planning calendar."));
+      const blob = await response.blob();
+      const match = /filename="(.+?)"/.exec(response.headers.get("Content-Disposition") ?? "");
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = match?.[1] ?? `Phoenix Planning Calendar ${year}-${String(month).padStart(2, "0")}.xlsx`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to export the planning calendar.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   function resetFilters() {
     setActivityFilter(allValue);
     setRegionFilter(allValue);
@@ -444,14 +472,16 @@ export function PlanningCalendar({
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {canExport ? (
-                <a
-                  className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-sm bg-white/10 px-3.5 text-xs font-black uppercase tracking-[0.1em] text-white/80 ring-1 ring-white/20 transition hover:bg-white/20"
-                  href={`/api/weekly-plans/calendar/export?year=${year}&month=${month}`}
+                <button
+                  className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-sm bg-white/10 px-3.5 text-xs font-black uppercase tracking-[0.1em] text-white/80 ring-1 ring-white/20 transition hover:bg-white/20 disabled:opacity-40"
+                  disabled={exporting}
+                  onClick={exportMonth}
                   title="Download the detailed plans per user for this month as a styled Excel workbook"
+                  type="button"
                 >
                   <Download className="h-3.5 w-3.5" />
                   Export XLSX
-                </a>
+                </button>
               ) : null}
               <div className="inline-flex rounded-sm border border-white/20 bg-white/10 p-0.5">
                 {(["month", "week", "list"] as const).map((mode) => (

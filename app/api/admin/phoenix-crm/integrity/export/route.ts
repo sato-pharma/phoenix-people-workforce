@@ -152,11 +152,13 @@ export async function GET(request: NextRequest) {
 
     // By rep, counted from the FILTERED rows rather than the board's own roll-up: a sheet beside a
     // narrowed Cases sheet that counted the whole board would be read as the narrowed total.
+    // Keyed by the PERSON, never the printed name: two reps who share a name are two rows, each with
+    // its own line and area, exactly as the board's own roll-up counts them.
     const perRep = new Map<string, ExportRow>();
     for (const row of rows) {
-      const key = row.entry.repName;
+      const key = row.entry.repHrId || row.entry.repName;
       const held = perRep.get(key) ?? {
-        rep: words(key),
+        rep: words(row.entry.repName),
         line: words(row.entry.repLine),
         area: words(row.entry.repArea),
         region: words(row.entry.repRegion),

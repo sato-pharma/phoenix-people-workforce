@@ -5,6 +5,7 @@ import { resolveAccessContext } from "@/lib/auth/server";
 import { getActiveBricksForTemplateReference } from "@/lib/crm/region-brick";
 import { canUseAdminCrmWorkspace } from "@/lib/crm/admin-access";
 import { getAllCrmCustomersForTemplate } from "@/lib/crm/customer-brick";
+import { cairoTodayIso } from "@/lib/crm/dates";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 
 export const runtime = "nodejs";
@@ -21,7 +22,7 @@ export const dynamic = "force-dynamic";
 // target); Brick Name, Block, Area and Region auto-fill beside it via in-sheet VLOOKUP formulas
 // against the embedded "Bricks" reference sheet.
 function fileName() {
-  return `phoenix-crm-customer-brick-mapping-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  return `phoenix-crm-customer-brick-mapping-${cairoTodayIso()}.xlsx`;
 }
 
 export async function GET(request: Request) {

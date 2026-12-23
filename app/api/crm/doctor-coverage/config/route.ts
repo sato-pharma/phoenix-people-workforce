@@ -58,6 +58,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: error.message, issues: error.issues }, { status: 400 });
     }
     if (isForbiddenError(error)) return NextResponse.json({ error: clientSafeErrorMessage(error, "Forbidden.") }, { status: 403 });
-    return NextResponse.json({ error: String((error as { message?: unknown })?.message ?? error) }, { status: 500 });
+    // Never the raw text: a failed save's message names the table, the column and the constraint.
+    return NextResponse.json({ error: clientSafeErrorMessage(error, "The doctor coverage settings could not be saved.") }, { status: 500 });
   }
 }

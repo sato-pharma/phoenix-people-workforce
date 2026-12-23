@@ -6,6 +6,7 @@ import { Check, ChevronLeft, Download, FileText, ShieldCheck } from "lucide-reac
 import { ShareCardBar } from "@/components/employee-portal/share-card";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { spotlightShareCaption } from "@/lib/share/social-share";
+import { spotlightAchievementText } from "@/lib/spotlight/achievement-text";
 import { repSpotlightPresets } from "@/lib/spotlight/rep-period-presets";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 
@@ -429,7 +430,7 @@ export function RepSpotlightWorkspace({ months, defaultFrom, defaultTo, latestPu
                         preview.achievement === null ? "text-slate-300" : beat ? "text-emerald-600" : "text-slate-900",
                       ].join(" ")}
                     >
-                      {preview.achievement === null ? "—" : `${preview.achievement.toFixed(1)}%`}
+                      {preview.achievement === null ? "—" : spotlightAchievementText(preview.achievement, preview.threshold)}
                     </span>
                     <span className="text-phx-xs font-black uppercase tracking-wide text-slate-500">
                       of your published target
