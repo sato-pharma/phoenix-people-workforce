@@ -31,6 +31,8 @@ export type PendingCard = {
   title: string;
   statusLabel: string;
   ageDays?: number | null;
+  /** One sentence whoever decides should read first. It blocks nothing. */
+  warning?: string | null;
 };
 
 export type WorkspaceSection = {
@@ -95,9 +97,9 @@ function Card({ card, readOnly, slaModule }: { card: PendingCard; readOnly?: boo
   return (
     <Link
       href={card.href}
-      className={`flex items-center justify-between gap-3 ${adminSoftPanelClassName} px-4 py-3 transition-colors hover:border-orange-400 hover:bg-orange-50/40`}
+      className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 ${adminSoftPanelClassName} px-4 py-3 transition-colors hover:border-orange-400 hover:bg-orange-50/40`}
     >
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         {/* Wraps, never ellipsises. The name is now the employee RECORD name, which runs to four
             and five parts here, and the owner's rule puts wrapping ahead of a truncation. The row
             grows taller, never wider: this column is min-w-0 beside a shrink-0 one. */}
@@ -112,6 +114,10 @@ function Card({ card, readOnly, slaModule }: { card: PendingCard; readOnly?: boo
           {readOnly ? "View" : card.statusLabel}
         </span>
       </div>
+      {/* Under the row and as wide as it, so a sentence is readable on a phone. */}
+      {card.warning ? (
+        <p className="basis-full break-words border-l-4 border-amber-500 pl-2 text-xs font-semibold text-amber-900">{card.warning}</p>
+      ) : null}
     </Link>
   );
 }

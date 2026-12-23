@@ -22,6 +22,8 @@ import {
 } from "@/lib/vacation/service";
 import { vacationTypeLabel } from "@/lib/vacation/calculations";
 import { loadWhoElseIsOff, shouldShowWhoElseIsOff, type WhoElseIsOff } from "@/lib/vacation/who-else-is-off";
+import { readAegisHr } from "@/lib/aegis/hr";
+import { aegisDaysNoteFrom, loadAegisDaysNote } from "@/lib/vacation/aegis-days";
 import { earlierWaitingMessage, loadEarlierWaitingRequest } from "@/lib/vacation/earlier-waiting";
 import { currentCairoDateOnlyIso, formatPhoenixLongDate } from "@/lib/i18n/format";
 import { addDaysIso } from "@/lib/crm/dates";
@@ -854,6 +856,20 @@ export async function getEarlierWaitingMessageForApprovalDetail(
   return earlier ? earlierWaitingMessage(earlier) : null;
 }
 
+/**
+ * "Quality needs this person during this leave" (owner, 24 Dec 2026), for the same people as the warning
+ * above: whoever decides the request now, never the one who asked. Never throws, and never blocks.
+ */
+export async function getAegisDaysNoteForApprovalDetail(
+  access: AccessContext,
+  detail: VacationApprovalDetail,
+): Promise<string | null> {
+  const record = detail.record;
+  if (!record || detail.readOnly) return null;
+  if (isViewer(record.employeeHrId, access.hrId?.trim() ?? "")) return null;
+  return loadAegisDaysNote(record);
+}
+
 export type ExcuseApprovalDetail = {
   notFound: boolean;
   request: EmployeeExcuseRequest | null;
@@ -893,6 +909,8 @@ export type ApprovalPendingCard = {
   title: string;
   statusLabel: string;
   ageDays?: number | null;
+  /** Leave only: Quality needs this person during it. */
+  warning?: string | null;
 };
 
 function humanizeStatus(status: string): string {
@@ -923,8 +941,10 @@ export type VacationWorkspaceData = {
 export async function getVacationWorkspaceData(access: AccessContext): Promise<VacationWorkspaceData> {
   const showCompanyWide = isAllVacationVisibility(access);
   const showCeoTabs = canSeeCeoApprovalTabs(access);
-  const [buckets, myRequests, history, companyWide, approvalScope, companyRequests] = await Promise.all([
+  const [buckets, aegis, myRequests, history, companyWide, approvalScope, companyRequests] = await Promise.all([
     getVacationApprovalsForResponder(access),
+    // Leave can be approved from this list by ticking it, so what the request's own page warns of is said here too.
+    readAegisHr(),
     getMyVacationRequestItems(access),
     getResponderVacationHistory(access),
     showCompanyWide ? getAllVacationDecisionsCompanyWide(access).catch(() => []) : Promise.resolve(null),
@@ -940,7 +960,7 @@ export async function getVacationWorkspaceData(access: AccessContext): Promise<V
     ageDays: row.slaAgeDays ?? row.slaStatus?.businessDaysPending ?? null,
   });
   return {
-    awaiting: buckets.awaiting.map(toCard),
+    awaiting: buckets.awaiting.map((row) => ({ ...toCard(row), warning: aegisDaysNoteFrom(aegis, row) })),
     upcoming: buckets.upcoming.map(toCard),
     myRequests,
     history,

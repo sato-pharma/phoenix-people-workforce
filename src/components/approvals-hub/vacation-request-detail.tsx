@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 
 import { adminPanelClassName, adminPanelHeaderClassName, adminSoftPanelClassName } from "@/components/admin/admin-design-tokens";
@@ -21,6 +22,8 @@ type Props = {
   whoElseIsOff?: WhoElseIsOff | null;
   /** "Approve the earlier request first" (owner, 2026-11-17). Null when there is none. */
   earlierWaitingMessage?: string | null;
+  /** `<AegisDaysNotice>`: this leave falls on an audit or training day (owner, 24 Dec 2026). */
+  aegisDaysNotice?: ReactNode;
 };
 
 function Row({ label, value }: { label: string; value: string | number | null | undefined }) {
@@ -32,7 +35,7 @@ function Row({ label, value }: { label: string; value: string | number | null | 
   );
 }
 
-export function VacationRequestDetail({ detail, backHref, whoElseIsOff, earlierWaitingMessage }: Props) {
+export function VacationRequestDetail({ detail, backHref, whoElseIsOff, earlierWaitingMessage, aegisDaysNotice }: Props) {
   const r = detail.record;
   if (detail.notFound || !r) {
     return (
@@ -132,6 +135,7 @@ export function VacationRequestDetail({ detail, backHref, whoElseIsOff, earlierW
             fallbackStatusLabel={`Status: ${requestStatusLabel(r.status)}`}
           />
           <EarlierWaitingNotice message={earlierWaitingMessage} />
+          {aegisDaysNotice}
           {whoElseIsOff ? <WhoElseIsOffPanel data={whoElseIsOff} /> : null}
           {!detail.readOnly ? (
             <DecisionActions

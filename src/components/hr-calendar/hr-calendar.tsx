@@ -36,7 +36,14 @@ import {
   buildHrCalendarEvents,
   labelHrCalendarEvent,
 } from "@/lib/hr-calendar/calendar-logic";
-import type { HrCalendarEmployee, HrCalendarEvent, HrCalendarEventType } from "@/lib/hr-calendar/types";
+import { AEGIS_DAYS_BACK, buildHrCalendarQualityEvents } from "@/lib/hr-calendar/quality-days";
+import type {
+  HrCalendarEmployee,
+  HrCalendarEvent,
+  HrCalendarEventType,
+  HrCalendarQuality,
+  HrCalendarQualityEvent,
+} from "@/lib/hr-calendar/types";
 import { cn, formatEmployeeDisplayName } from "@/lib/utils";
 import type { ReactNode } from "react";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -48,7 +55,13 @@ type Props = {
   initialError: string | null;
   /** Whether the viewer may print milestone cards — Super Admin only, gated server-side. */
   canPrintCards: boolean;
+  /** AEGIS's audit and training days (owner, 24 Dec 2026), or why they are not here. */
+  quality: HrCalendarQuality;
 };
+
+type EventTypeFilter = HrCalendarEventType | HrCalendarQualityEvent["eventType"] | "all";
+/** One line of the list: somebody's own day, or a day of AEGIS with the people it needs. */
+type CalendarRow = { event: HrCalendarEvent; kind: "person" } | { event: HrCalendarQualityEvent; kind: "quality" };
 
 /**
  * The milestones deep link for one event, or null when the row has no card. The workspace opens on
@@ -164,7 +177,37 @@ function eventDayLabel(eventType: HrCalendarEventType) {
   return "Anniversary";
 }
 
-export function HrCalendar({ canPrintCards, initialData, initialError }: Props) {
+function qualityClass(eventType: HrCalendarQualityEvent["eventType"]) {
+  return eventType === "audit" ? "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]" : "border-[#C7D2FE] bg-[#EEF2FF] text-[#3730A3]";
+}
+
+function qualityDates(event: HrCalendarQualityEvent) {
+  return event.from === event.to ? formatDate(event.from) : `${formatDate(event.from)} to ${formatDate(event.to)}`;
+}
+
+/** More names than this open under a press: a training for everyone is the whole company. */
+const NAMES_SHOWN = 6;
+
+function QualityPeople({ people }: { people: HrCalendarEmployee[] }) {
+  if (people.length === 0) return <span>Nobody on this calendar</span>;
+  const names = people.map((person) => formatEmployeeDisplayName(person.fullName)).join(", ");
+  if (people.length <= NAMES_SHOWN) return <span className="break-words">{names}</span>;
+  return (
+    <details>
+      <summary className="cursor-pointer font-semibold text-phx-accent-press">{people.length} people</summary>
+      <p className="mt-1 break-words">{names}</p>
+    </details>
+  );
+}
+
+/** What the badge does not already say: an inspection by the Authority is no audit of ours. */
+const qualityExtra = (event: HrCalendarQualityEvent) => (event.what === "Audit" || event.what === "Training" ? null : event.what);
+
+const rowKey = (row: CalendarRow) =>
+  row.kind === "quality" ? row.event.key : `${row.event.eventType}-${row.event.employee.hrId}-${row.event.date}`;
+const rowDay = (row: CalendarRow) => (row.kind === "quality" ? (row.event.daysInMonth[0] ?? 0) : dayOfMonth(row.event.date));
+
+export function HrCalendar({ canPrintCards, initialData, initialError, quality }: Props) {
   const today = new Date();
 
   // A "Print card" link, shown only to someone who may print and only for a row that has a card.
@@ -189,9 +232,7 @@ export function HrCalendar({ canPrintCards, initialData, initialError }: Props) 
   const currentYear = today.getFullYear();
 
   const [areaFilter, setAreaFilter] = useState(allValue);
-  const [eventTypeFilter, setEventTypeFilter] = useState<
-    HrCalendarEventType | "all"
-  >("all");
+  const [eventTypeFilter, setEventTypeFilter] = useState<EventTypeFilter>("all");
   const [lineFilter, setLineFilter] = useState(allValue);
   const [query, setQuery] = useState("");
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
@@ -201,6 +242,12 @@ export function HrCalendar({ canPrintCards, initialData, initialError }: Props) 
   const allEvents = useMemo(
     () => buildHrCalendarEvents(rows, selectedMonth, selectedYear),
     [rows, selectedMonth, selectedYear],
+  );
+
+  const qualityDays = quality.state === "ready" ? quality.days : null;
+  const allQuality = useMemo(
+    () => (qualityDays ? buildHrCalendarQualityEvents(qualityDays, rows, selectedMonth, selectedYear) : []),
+    [qualityDays, rows, selectedMonth, selectedYear],
   );
 
   const filterOptions = useMemo(
@@ -233,16 +280,48 @@ export function HrCalendar({ canPrintCards, initialData, initialError }: Props) 
     });
   }, [allEvents, areaFilter, eventTypeFilter, lineFilter, query]);
 
-  const eventsByDay = useMemo(() => {
-    const map = new Map<number, HrCalendarEvent[]>();
+  // A day of AEGIS is in scope when its own words match, or when somebody it needs does.
+  const filteredQuality = useMemo(() => {
+    const search = query.trim().toLowerCase();
+    const inScope = (person: HrCalendarEmployee) =>
+      (lineFilter === allValue || person.lineName === lineFilter) && (areaFilter === allValue || person.areaName === areaFilter);
+    return allQuality.filter((event) => {
+      if (eventTypeFilter !== "all" && event.eventType !== eventTypeFilter) return false;
+      const people = event.people.filter(inScope);
+      if ((lineFilter !== allValue || areaFilter !== allValue) && people.length === 0) return false;
+      return (
+        !search ||
+        `${event.what} ${event.about}`.toLowerCase().includes(search) ||
+        people.some((person) => [person.fullName, person.hrId, person.jobTitle, person.managerName].join(" ").toLowerCase().includes(search))
+      );
+    });
+  }, [allQuality, areaFilter, eventTypeFilter, lineFilter, query]);
 
-    for (const event of filteredEvents) {
-      const day = dayOfMonth(event.date);
-      map.set(day, [...(map.get(day) ?? []), event]);
+  const rowsInScope = useMemo<CalendarRow[]>(
+    () =>
+      [
+        ...filteredQuality.map((event): CalendarRow => ({ event, kind: "quality" })),
+        ...filteredEvents.map((event): CalendarRow => ({ event, kind: "person" })),
+      ].sort((left, right) => rowDay(left) - rowDay(right)),
+    [filteredEvents, filteredQuality],
+  );
+
+  const eventsByDay = useMemo(() => {
+    const map = new Map<number, CalendarRow[]>();
+
+    for (const row of rowsInScope) {
+      for (const day of row.kind === "quality" ? row.event.daysInMonth : [rowDay(row)]) {
+        map.set(day, [...(map.get(day) ?? []), row]);
+      }
+    }
+
+    // An audit or a training is on its square before the birthdays, so "+3 more" never hides it.
+    for (const [day, list] of map) {
+      map.set(day, [...list.filter((row) => row.kind === "quality"), ...list.filter((row) => row.kind === "person")]);
     }
 
     return map;
-  }, [filteredEvents]);
+  }, [rowsInScope]);
 
   const calendarCells = useMemo(
     () => buildHrCalendarDays(selectedMonth, selectedYear),
@@ -329,27 +408,47 @@ export function HrCalendar({ canPrintCards, initialData, initialError }: Props) 
         }
         badges={
           <div className="flex flex-wrap gap-2">
-            <AdminInsightChip>{allEvents.length} events</AdminInsightChip>
+            <AdminInsightChip>{allEvents.length + allQuality.length} events</AdminInsightChip>
             <AdminInsightChip tone="orange">
               {selectedMonthLabel} {selectedYear}
             </AdminInsightChip>
             <AdminInsightChip tone="slate">
-              {filteredEvents.length} in scope
+              {rowsInScope.length} in scope
             </AdminInsightChip>
           </div>
         }
-        description="Anniversaries, birthdays, and new hires in a monthly calendar."
+        description={
+          quality.state === "off"
+            ? "Anniversaries, birthdays, and new hires in a monthly calendar."
+            : "Anniversaries, birthdays, new hires, audits and training days in a monthly calendar."
+        }
         eyebrow="People Operations"
         icon={<CalendarDays className="h-3.5 w-3.5" />}
         title="HR Calendar"
       />
+
+      {quality.state === "unavailable" ? (
+        <AdminCallout tone="warning">
+          <CalendarDays className="mt-0.5 h-4 w-4 shrink-0" />
+          <p className="text-sm font-semibold">
+            AEGIS did not answer just now, so its audit and training days are missing from this calendar. Everything else is here.
+          </p>
+        </AdminCallout>
+      ) : null}
+
+      {quality.state === "ready" && today.getTime() - new Date(selectedYear, selectedMonth - 1, 1).getTime() > AEGIS_DAYS_BACK * 86_400_000 ? (
+        <AdminCallout>
+          <CalendarDays className="mt-0.5 h-4 w-4 shrink-0" />
+          <p className="text-sm font-semibold">Audit and training days show here for three months. Older ones are in AEGIS.</p>
+        </AdminCallout>
+      ) : null}
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <AdminStatCard
           description="Calendar items in scope"
           icon={<CalendarDays className="h-5 w-5" />}
           label="Total Events"
-          value={filteredEvents.length}
+          value={rowsInScope.length}
         />
         <AdminStatCard
           description="First month on the team"
@@ -439,7 +538,7 @@ export function HrCalendar({ canPrintCards, initialData, initialError }: Props) 
               className={selectClassName}
               onChange={(event) =>
                 setEventTypeFilter(
-                  event.target.value as HrCalendarEventType | "all",
+                  event.target.value as EventTypeFilter,
                 )
               }
               value={eventTypeFilter}
@@ -449,6 +548,8 @@ export function HrCalendar({ canPrintCards, initialData, initialError }: Props) 
               <option value="first_month">First month</option>
               <option value="anniversary">Anniversaries</option>
               <option value="birthday">Birthdays</option>
+              {quality.state === "off" ? null : <option value="audit">Audits</option>}
+              {quality.state === "off" ? null : <option value="training">Training days</option>}
             </SearchableSelect>
           </label>
 
@@ -544,14 +645,29 @@ export function HrCalendar({ canPrintCards, initialData, initialError }: Props) 
                           {day}
                         </div>
                         <div className="space-y-1.5">
-                          {dayEvents.slice(0, 4).map((event) => {
+                          {dayEvents.slice(0, 4).map((row) => {
+                            if (row.kind === "quality") {
+                              return (
+                                <div
+                                  className={cn(
+                                    "block rounded-xl border px-2 py-1.5 text-xs shadow-[0_8px_18px_rgba(15,23,42,0.04)]",
+                                    qualityClass(row.event.eventType),
+                                  )}
+                                  key={rowKey(row)}
+                                >
+                                  <p className="break-words font-semibold">{row.event.what}</p>
+                                  <p className="break-words text-phx-xs font-medium opacity-80">{row.event.about}</p>
+                                </div>
+                              );
+                            }
+                            const { event } = row;
                             // Identical classes whether it is a link or not — the plan's rule, so a
                             // printable chip and a plain one read exactly alike but one is clickable.
                             const chipClass = cn(
                               "block rounded-xl border px-2 py-1.5 text-xs shadow-[0_8px_18px_rgba(15,23,42,0.04)]",
                               eventClass(event.eventType),
                             );
-                            const key = `${event.eventType}-${event.employee.hrId}-${event.date}`;
+                            const key = rowKey(row);
                             const chipTitle = `${formatEmployeeDisplayName(event.employee.fullName)} - ${eventLabel(event)}`;
                             const body = (
                               <>
@@ -594,11 +710,11 @@ export function HrCalendar({ canPrintCards, initialData, initialError }: Props) 
         <AdminSectionHeader
           action={
             <Badge variant="neutral">
-              {filteredEvents.length} visible
+              {rowsInScope.length} visible
             </Badge>
           }
           description="Compact list for review and filtering."
-          title={`Event Details (${filteredEvents.length})`}
+          title={`Event Details (${rowsInScope.length})`}
         />
         {/* This list is what a phone gets in place of the month grid above — same events,
             one card each. The desktop half is a fixed-column table; neither has a width floor
@@ -610,9 +726,27 @@ export function HrCalendar({ canPrintCards, initialData, initialError }: Props) 
               title="No HR calendar events found."
             />
           }
-          getKey={(event) => `${event.eventType}-${event.employee.hrId}-${event.date}`}
-          items={filteredEvents}
-          renderCard={(event) => (
+          getKey={rowKey}
+          items={rowsInScope}
+          renderCard={(row) => {
+            if (row.kind === "quality") {
+              return (
+                <PortalRecordCard
+                  meta={<span>{qualityDates(row.event)}</span>}
+                  status={<Badge tone={row.event.eventType === "audit" ? "danger" : "info"}>{row.event.eventType === "audit" ? "Audit" : "Training"}</Badge>}
+                  title={row.event.about || row.event.what}
+                >
+                  <PortalRecordFields
+                    fields={[
+                      ...(qualityExtra(row.event) ? [{ label: "Kind", value: qualityExtra(row.event) }] : []),
+                      { label: "Needs", value: <QualityPeople people={row.event.people} /> },
+                    ]}
+                  />
+                </PortalRecordCard>
+              );
+            }
+            const { event } = row;
+            return (
             <PortalRecordCard
               meta={
                 <span>
@@ -637,7 +771,8 @@ export function HrCalendar({ canPrintCards, initialData, initialError }: Props) 
                 ]}
               />
             </PortalRecordCard>
-          )}
+            );
+          }}
           renderTable={() => (
             <div className="hidden bg-white/80 md:block">
               {/*
@@ -669,10 +804,31 @@ export function HrCalendar({ canPrintCards, initialData, initialError }: Props) 
               </tr>
             </thead>
             <tbody className="divide-y divide-phx-line">
-              {filteredEvents.map((event) => (
+              {rowsInScope.map((row) => {
+                if (row.kind === "quality") {
+                  return (
+                    <tr className="transition-colors hover:bg-phx-accent-soft/55" key={`${rowKey(row)}-row`}>
+                      <td className="break-words px-3 py-3 font-medium text-phx-ink">{qualityDates(row.event)}</td>
+                      <td className="px-3 py-3">
+                        <Badge tone={row.event.eventType === "audit" ? "danger" : "info"}>
+                          {row.event.eventType === "audit" ? "Audit" : "Training"}
+                        </Badge>
+                      </td>
+                      <td className="break-words px-3 py-3" colSpan={4}>
+                        <p className="break-words font-semibold text-phx-ink">{row.event.about || row.event.what}</p>
+                        {qualityExtra(row.event) ? <p className="mt-0.5 break-words text-xs font-semibold text-phx-ink-soft">{qualityExtra(row.event)}</p> : null}
+                        <div className="mt-0.5 break-words text-xs text-phx-ink-soft">
+                          <QualityPeople people={row.event.people} />
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                }
+                const { event } = row;
+                return (
                   <tr
                     className="transition-colors hover:bg-phx-accent-soft/55"
-                    key={`${event.eventType}-${event.employee.hrId}-${event.date}-row`}
+                    key={`${rowKey(row)}-row`}
                   >
                     <td className="break-words px-3 py-3 font-medium text-phx-ink">
                       {formatDate(event.date)}
@@ -709,7 +865,8 @@ export function HrCalendar({ canPrintCards, initialData, initialError }: Props) 
                       {event.employee.managerName}
                     </td>
                   </tr>
-                ))}
+                );
+              })}
             </tbody>
           </table>
             </div>

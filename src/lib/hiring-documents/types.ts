@@ -1,3 +1,4 @@
+import type { AegisHeld } from "@/lib/aegis/hr";
 import type { ExitRoute } from "@/lib/hiring-pack/types";
 
 export type HiringDocumentStatus = "pending" | "submitted" | "missing";
@@ -257,6 +258,8 @@ export type HiringLeaverMailbox = "in_progress" | "none" | "not_needed" | "pendi
  * read as "no device" or "no task". Count and status only, and no money.
  */
 export type HiringLeaver = HiringDocumentEmployeeRow & {
+  /** What still stands in their name in AEGIS (owner, 24 Dec 2026). "not_in_aegis": AEGIS answered and does not know them. */
+  aegis: AegisHeld | "not_in_aegis" | null;
   devicesOutstanding: number | null;
   /** What HR Forms recorded, null when nobody has, or when that read failed. Greys the other labour paper. */
   exitRoute: ExitRoute | null;
@@ -266,6 +269,8 @@ export type HiringLeaver = HiringDocumentEmployeeRow & {
 };
 
 export type HiringLeaversData = {
+  /** False while Phoenix is not linked to AEGIS: the screen then says nothing of it at all. */
+  aegisLinked: boolean;
   leavers: HiringLeaver[];
   todayKey: string;
 };
