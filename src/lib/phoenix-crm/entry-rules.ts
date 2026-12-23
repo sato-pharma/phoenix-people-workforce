@@ -1009,6 +1009,11 @@ export type VisitDraft = CapturedFix & {
   managerHrId: string | null;
   seniorHrId: string | null;
   /**
+   * A manager's double or chain visit on a seat two people hold: the rep he says he went with. Null from
+   * every other form. Whether that person holds the seat is the server's check (scope.ts).
+   */
+  repHrId: string | null;
+  /**
    * The line's product manager who came along — on a `product_manager` visit, or as the second person
    * of a chain. Whether he IS one of the line's is not decided here — he holds no seat, so only the
    * server's own list can say (scope.ts `resolveVisitParticipants`).
@@ -1282,6 +1287,7 @@ export function parseVisitDraft(raw: unknown, options: { anyAccuracy?: boolean }
       // visit; a single visit carries nobody.
       managerHrId: kind === "single" || kind === "product_manager" ? null : managerHrId,
       seniorHrId: kind === "chain" ? seniorHrId : null,
+      repHrId: kind === "double" || kind === "chain" ? cleanText(body.repHrId, 40) : null,
       productManagerHrId: kind === "product_manager" || kind === "chain" ? productManagerHrId : null,
       companions: kind === "single" ? [] : companions,
       products,

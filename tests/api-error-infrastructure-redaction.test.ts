@@ -5,6 +5,8 @@ import {
   isInfrastructureError,
   toApiError,
 } from "../src/lib/http/api-errors.ts";
+import { parseOutsideJson, readOutsideJson } from "../src/lib/http/outside-reply.ts";
+import { fetchPlacePredictions } from "../src/lib/outstation/places-autocomplete.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Postgres must never write the sentence the user reads.
@@ -27,7 +29,17 @@ function postgrestError(message: string, code: string, details = "", hint = "") 
   return Object.assign(error, { code, details, hint });
 }
 
-export function runApiErrorInfrastructureRedactionTests() {
+/** What a call throws, or a failure when it throws nothing. */
+async function thrownBy(call: () => unknown): Promise<unknown> {
+  try {
+    await call();
+  } catch (error) {
+    return error;
+  }
+  return assert.fail("the call was expected to throw");
+}
+
+export async function runApiErrorInfrastructureRedactionTests() {
   const FALLBACK = "Could not load the payroll batch.";
 
   // ── the two message patterns that used to smuggle schema out ──────────────
@@ -136,4 +148,31 @@ export function runApiErrorInfrastructureRedactionTests() {
     400,
     "a domain rule's own sentence is still the 400 it always was",
   );
+
+  // ── a broken reply from an outside service is not the person's bad request ──
+  const HTML = "<html>502 Bad Gateway</html>";
+  const GOOGLE_SENTENCE = "Google Maps sent a reply Phoenix could not read. Try again in a few minutes.";
+  const realFetch = globalThis.fetch;
+  const realKey = process.env.GOOGLE_MAPS_SERVER_KEY;
+  try {
+    process.env.GOOGLE_MAPS_SERVER_KEY = "test-key";
+    globalThis.fetch = (async () => new Response(HTML, { status: 200 })) as typeof fetch;
+    const fromGoogle = await thrownBy(() => fetchPlacePredictions("Tanta"));
+    const answered = toApiError(fromGoogle, FALLBACK);
+    assert.equal(answered.status, 503, "HEADLINE: Google's broken reply is never a 400 about the person's own request");
+    assert.equal(answered.message, GOOGLE_SENTENCE, "and the person is told which service failed");
+    assert.equal(clientSafeErrorMessage(fromGoogle, FALLBACK, { report: false }), GOOGLE_SENTENCE);
+  } finally {
+    globalThis.fetch = realFetch;
+    if (realKey === undefined) delete process.env.GOOGLE_MAPS_SERVER_KEY;
+    else process.env.GOOGLE_MAPS_SERVER_KEY = realKey;
+  }
+  assert.equal(toApiError(await thrownBy(() => parseOutsideJson("Sure! Here it is", "The AI service")), FALLBACK).status, 503);
+
+  const badBody = await thrownBy(() => new Request("https://phoenix.test/", { body: "{oops", method: "POST" }).json());
+  assert.equal(toApiError(badBody, FALLBACK).status, 400, "a malformed REQUEST is still the caller's own mistake");
+
+  const timedOut = new DOMException("The operation timed out.", "TimeoutError");
+  const stalled = await thrownBy(() => readOutsideJson({ json: () => Promise.reject(timedOut) }, "Google Maps"));
+  assert.equal(stalled, timedOut, "a timeout while reading passes through as itself, so its own handling still sees it");
 }

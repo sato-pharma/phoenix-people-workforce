@@ -32,8 +32,10 @@ import {
 import { distanceMeters } from "../src/lib/phoenix-crm/geo.ts";
 import { placesToRecheck, recheckSentence, type RecheckPlace } from "../src/lib/phoenix-crm/places-to-recheck-rules.ts";
 import { parseRefusedReason, refusalSentence } from "../src/lib/phoenix-crm/refused-readings-rules.ts";
+import { closeOffPlanApprovalOfRefusedFarVisit, loadHeldVisitIdsAmong } from "../src/lib/phoenix-crm/server/far-visit-safeguards.ts";
 import { kpiHoldBackOf, visitCountsInKpi } from "../src/lib/phoenix-crm/unplanned-rules.ts";
 import { stripComments, stripSqlComments } from "./support/comment-strip.ts";
+import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // The four safeguards around a customer's place (owner, 2026-11-10: "how to avoid these issues so they
@@ -81,7 +83,7 @@ function functionBody(source: string, signature: RegExp): string {
   return source.slice(start, end);
 }
 
-export function runPhoenixCrmFarVisitSafeguardsTests() {
+export async function runPhoenixCrmFarVisitSafeguardsTests(): Promise<void> {
   // ── A · an impossible location ─────────────────────────────────────────────────────────────────
   {
     const metres = distanceMeters(EL_RAML, MOHARAM_BEK);
@@ -260,9 +262,23 @@ export function runPhoenixCrmFarVisitSafeguardsTests() {
     assert.ok(saveVisit.indexOf('"phoenix_crm_save_visit"') > outcomeAt, "🔴 and the hold row is written BEFORE the visit — it is never counted for an instant");
     assert.match(saveVisit, /farHoldNote: keptAsRefused \? FAR_VISIT_REJECTED_NOTE : null,/, "🔴 the rep reads that the visit was rejected, never that an approval is coming");
     assert.match(saveVisit, /if \(keptAsRefused\) await stampFarVisitHoldDay\(visitId, String\(result\.visit_date\)\);/, "and the hold carries the visit's own day");
+    // Its off-plan approval is closed with it, so nobody is asked to decide it; were it not closed, he is told as before.
+    assert.match(saveVisit, /const approvalClosed = keptAsRefused && unplannedKind === "out_of_plan" \? await closeOffPlanApprovalOfRefusedFarVisit\(visitId\) : false;/, "🔴 a refused far visit never waits in the manager's queue");
+    assert.match(saveVisit, /unplannedKind === "out_of_plan" && result\.duplicate !== true && !recorded && !approvalClosed/, "and it raises no off-plan approval");
+    assert.match(saveVisit, /: unplannedKind === "out_of_plan" && !keptAsRefused\s+\?/, "the rep never reads both rejected and waiting for approval");
+    assert.match(
+      saveVisit,
+      /if \(enteredAs === "rep" && result\.duplicate !== true && !isTest && \(visit\.kind === "double" \|\| visit\.kind === "chain"\)\)/,
+      "🔴 the district manager is still told: his allowance reads every double visit logged with him",
+    );
 
     const day = functionBody(visits, /export async function loadVisitDay\(/);
-    assert.match(day, /farHolds\.has\(mapped\.visitId\) \? \{ \.\.\.mapped, countsInKpi: false \} : mapped/, "the visit list says a held visit counts in nothing, as the views do");
+    assert.match(
+      day,
+      /farHolds\.has\(mapped\.visitId\) \? \{ \.\.\.mapped, countsInKpi: false, countsAsVisit: false \} : mapped/,
+      "🔴 the visit list says a held visit counts in nothing, as the views do: in no KPI, and as no visit in the day's own headline",
+    );
+    assert.match(day, /countsAsVisit: visit\.countsAsVisit && approved/, "and a recorded visit not approved yet is no visit in that headline either");
 
     const list = stripComments(read("src/lib/phoenix-crm/server/list.ts"));
     const validate = functionBody(list, /export async function validateCustomer\(/);
@@ -379,6 +395,17 @@ export function runPhoenixCrmFarVisitSafeguardsTests() {
     assert.match(hold, /\{ onConflict: "visit_id", ignoreDuplicates: true \}/, "🔴 a visit already held or already decided is never written over");
     assert.match(hold, /throwIfError\(error\);/, "🔴 and a hold that cannot be written stops the re-stamp");
     assert.match(functionBody(server, /async function writeHold\(/), /basis: "stuck",/, "the first rule's holds keep their own basis");
+
+    // 🔴 The held-visits page reads up to 300 holds, and three hundred ids in ONE `.in()` come back empty or fail
+    // (review, 23 Dec 2026): every hold then read as "its visit never saved" and the page as no held visits.
+    const heldPage = functionBody(server, /export async function loadFarVisitHolds\(/);
+    assert.ok(
+      heldPage.includes('selectByIds<Row>("phoenix_crm_visits", "id", "id", visitIds, (query) => query.is("imported_from_ireports360_at", null))'),
+      "the holds' visits are read in small asks, and never a copied old-system visit",
+    );
+    assert.ok(heldPage.includes('selectByIds<Row>("phoenix_crm_customers", "id, name", "id", customerIds)'), "so are their customers");
+    assert.ok(heldPage.includes('selectByIds<Row>("phoenix_crm_places", "id, lat, lon, address", "id", placeIds)'), "and their places");
+    assert.doesNotMatch(heldPage, /\.in\("id", (?:visitIds|customerIds|placeIds)\)/, "🔴 never one request carrying every id");
 
     const page = read("app/(admin)/admin/phoenix-crm/far-visit-holds/page.tsx");
     assert.match(page, /entry\.basis === "before_place"\s+\? "Logged before this customer had a place\./, "the page says why this visit was kept");
@@ -572,6 +599,37 @@ export function runPhoenixCrmFarVisitSafeguardsTests() {
     assert.match(route, /!canDecideFarVisitHolds\(viewer\) && !canReadFarVisitWeekReport\(viewer\) && !\(await hasOwnFarVisitRejection\(viewer\)\)/, "the streets are drawn for a rep with a rejected visit of his own");
     const own = functionBody(server, /export async function hasOwnFarVisitRejection\(/);
     assert.match(own, /\.eq\("status", "refused"\)\s*\.eq\("rep_hr_id", viewer\.hrId\.toUpperCase\(\)\)/, "and only for his own refused visit");
+  }
+
+  // ── A refused far visit's off-plan approval is closed with it ───────────────────────────────────
+  {
+    const world: StandIn = {
+      tables: {
+        phoenix_crm_unplanned_visits: [
+          { visit_id: "far", status: "manager_pending", decided_at: null },
+          { visit_id: "other", status: "manager_pending", decided_at: null },
+          { visit_id: "decided", status: "approved", decided_at: "2026-12-01T10:00:00.000Z" },
+        ],
+        phoenix_crm_unplanned_visit_events: [],
+        phoenix_crm_far_visit_holds: [
+          { visit_id: "far", rep_hr_id: "CN-1", status: "refused" },
+          { visit_id: "let-through", rep_hr_id: "CN-1", status: "approved" },
+          { visit_id: "someone-else", rep_hr_id: "CN-2", status: "refused" },
+        ],
+      },
+    };
+    const statusOf = (visitId: string) => world.tables.phoenix_crm_unplanned_visits!.find((row) => row.visit_id === visitId)?.status;
+    await withPostgrestStandIn(world, async () => {
+      assert.equal(await closeOffPlanApprovalOfRefusedFarVisit("far"), true);
+      assert.equal(statusOf("far"), "refused", "🔴 it leaves the manager's queue as it is saved");
+      assert.ok(world.tables.phoenix_crm_unplanned_visits!.find((row) => row.visit_id === "far")?.decided_at, "a refused row carries when, as the table asks");
+      assert.equal(statusOf("other"), "manager_pending", "another visit still waits for its manager");
+      assert.equal(await closeOffPlanApprovalOfRefusedFarVisit("far"), true, "a save sent twice finds it closed");
+      assert.equal(world.tables.phoenix_crm_unplanned_visit_events!.length, 1, "and says so once");
+      assert.equal(await closeOffPlanApprovalOfRefusedFarVisit("decided"), true);
+      assert.equal(statusOf("decided"), "approved", "a decision already taken is never rewritten");
+      assert.deepEqual([...((await loadHeldVisitIdsAmong(["far", "let-through", "no-hold"])) ?? [])], ["far"], "of the visits asked about, the ones that count in nothing");
+    });
   }
 
   console.log("phoenix-crm-far-visit-safeguards: PASS");

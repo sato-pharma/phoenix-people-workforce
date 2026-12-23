@@ -27,6 +27,7 @@
 import crypto from "node:crypto";
 
 import { fetchWithTimeout, isOutboundTimeoutError } from "@/lib/http/fetch-with-timeout";
+import { readOutsideJson } from "@/lib/http/outside-reply";
 import type {
   DownloadedFile,
   RecruitmentFileStorageAdapter,
@@ -135,7 +136,7 @@ async function exchangeForAccessToken(mode: string, body: URLSearchParams): Prom
     }
     throw new Error("Google Drive authentication failed.");
   }
-  const data = (await res.json()) as { access_token?: string; expires_in?: number };
+  const data = (await readOutsideJson(res, "Google Drive")) as { access_token?: string; expires_in?: number };
   if (!data.access_token) throw new Error("Google Drive token response was invalid.");
   cachedToken = { expiresAt: now + (data.expires_in ?? 3600), mode, token: data.access_token };
   return data.access_token;
@@ -226,7 +227,7 @@ export async function driveMultipartUpload(input: {
     }
     throw new Error("Google Drive upload failed.");
   }
-  const data = (await res.json()) as { id?: string };
+  const data = (await readOutsideJson(res, "Google Drive")) as { id?: string };
   if (!data.id) throw new Error("Google Drive upload returned no file id.");
   return data.id;
 }
@@ -267,7 +268,7 @@ export const googleDriveFileStorage: RecruitmentFileStorageAdapter = {
       timeoutMs: 15_000,
     }).catch(asDriveFailure("Google Drive metadata fetch failed."));
     if (!metaRes.ok) throw new Error("Google Drive metadata fetch failed.");
-    const meta = (await metaRes.json()) as { name?: string; mimeType?: string };
+    const meta = (await readOutsideJson(metaRes, "Google Drive")) as { name?: string; mimeType?: string };
 
     const mediaRes = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`, {
       headers: { Authorization: `Bearer ${token}` },

@@ -46,6 +46,7 @@ import {
   ANDROID_MANAGEMENT_API,
   AndroidManagementRequestError,
 } from "@/lib/devices/android-web-app";
+import { parseOutsideJson } from "@/lib/http/outside-reply";
 
 /** Google's loader for the `gapi.iframes` context. The iframe cannot be opened with a plain tag. */
 export const GAPI_LOADER_URL = "https://apis.google.com/js/api.js";
@@ -234,7 +235,7 @@ export async function createManagedPlayWebToken(
     );
   }
 
-  const payload = (body ? JSON.parse(body) : {}) as { name?: string; value?: string };
+  const payload = (body ? parseOutsideJson(body, "Google") : {}) as { name?: string; value?: string };
   const value = payload.value?.trim();
   if (!value) {
     // A 200 with no value is the one shape that would otherwise reach the browser as a URL with

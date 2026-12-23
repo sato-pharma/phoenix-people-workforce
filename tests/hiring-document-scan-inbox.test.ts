@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 
 import { PDFDocument } from "pdf-lib";
 
-import { scanFileKey, settledScanKeys } from "../src/lib/hiring-documents/scan-folder.ts";
+import { scanFileKey, settledScanKeys, startScanWatch } from "../src/lib/hiring-documents/scan-folder.ts";
 import {
   arabicNameParts,
   compareNames,
@@ -178,6 +178,16 @@ function testTheFolder() {
   const whole = scanFileKey({ lastModified: 2, name: "Scan0001.pdf", size: 900 });
   assert.deepEqual(settledScanKeys(new Set([half]), [whole]), [], "still being written: not taken");
   assert.deepEqual(settledScanKeys(new Set([whole]), [whole]), [whole], "the same on two looks: taken");
+
+  const lying = scanFileKey({ lastModified: 1, name: "Scan0000.pdf", size: 500 });
+  const handled = scanFileKey({ lastModified: 1, name: "Old.pdf", size: 500 });
+  const next = scanFileKey({ lastModified: 9, name: "Scan0002.pdf", size: 700 });
+  const isNew = (key: string) => key !== handled;
+  const look = startScanWatch();
+  assert.deepEqual(look([lying, half, handled], isNew), { arrived: [], pile: null }, "one look cannot tell a finished scan from half of one");
+  assert.deepEqual(look([lying, whole, handled], isNew), { arrived: [], pile: [lying] }, "a scan still being written as the page opened is not in the pile half-made");
+  assert.deepEqual(look([lying, whole, handled, next], isNew), { arrived: [whole], pile: null }, "it arrives by itself once the scanner has finished it, and the pile still waits for a press");
+  assert.deepEqual(look([lying, whole, handled, next], (key) => isNew(key) && key !== whole), { arrived: [next], pile: null }, "and so does the next scan");
   const folder = stripComments(readFileSync("src/lib/hiring-documents/scan-folder.ts", "utf8"));
   assert.ok(!/readwrite"\s*}|createWritable|removeEntry|\.move\(/.test(folder), "the scanner's folder is only ever read");
 }
@@ -198,6 +208,7 @@ function testTheDoor() {
 function testTheLook() {
   const screen = stripComments(readFileSync("src/components/hiring-documents/hiring-scan-inbox.tsx", "utf8"));
   const view = stripComments(readFileSync("src/components/hiring-documents/scan-paper-view.tsx", "utf8"));
+  assert.ok(screen.includes("startScanWatch()") && !screen.includes("settledScanKeys"), "the screen watches by the tested steps, not by its own copy of them");
   assert.ok(screen.includes("<ScanPaperView file={row.file}") && !screen.includes("window.open("), "a paper asked about is drawn beside its question: a browser set to download PDFs shows nothing in a new tab");
   assert.ok(view.includes('wasmUrl: "/pdfjs/wasm/"') && existsSync("public/pdfjs/wasm/jbig2.wasm"), "without the decoder a scan stored as JBIG2 is drawn blank");
 }

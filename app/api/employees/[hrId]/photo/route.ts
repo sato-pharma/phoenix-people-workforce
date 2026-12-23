@@ -12,6 +12,7 @@ import {
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
+import { hrIdLookupKeys } from "@/lib/hr-id";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,7 +35,9 @@ async function loadTargetForScopeCheck(hrId: string) {
   const { data: target } = await getSupabaseAdmin()
     .from("employees")
     .select("hr_id, manager_hr_id")
-    .eq("hr_id", hrId.toUpperCase())
+    // Every spelling the id may be stored in: not every hr_id is uppercase, and an exact uppercase
+    // match answered "not found" for a person who is on file.
+    .in("hr_id", hrIdLookupKeys(hrId))
     .limit(1)
     .maybeSingle();
   if (!target) throw new Error(`Employee ${hrId} was not found.`);

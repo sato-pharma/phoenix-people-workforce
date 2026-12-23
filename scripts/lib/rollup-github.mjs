@@ -171,6 +171,10 @@ export function readOpenPrs({ run = gh } = {}) {
  * The paths a PR touches and its head commit's own date (the committer date, what GraphQL calls
  * `committedDate`). Neither may fail quietly: a PR read as touching no files is disjoint from everything.
  *
+ * 🔴 A RENAME OR A MOVE COUNTS AT BOTH NAMES. GitHub lists it once, under the NEW `filename`, with the old
+ * path in `previous_filename`. Read by the new name alone, a PR that moved a protected file or a migration
+ * was not recognised as touching one, and a PR renaming `x` beside a PR editing `x` read as disjoint.
+ *
  * @param {number} number
  * @param {string} headSha
  * @param {{ run?: typeof gh }} [options]
@@ -178,7 +182,8 @@ export function readOpenPrs({ run = gh } = {}) {
 export function readPrPathsAndHeadDate(number, headSha, { run = gh } = {}) {
   const files = /** @type {any[]} */ (readAllPages(run, `repos/${REPO}/pulls/${number}/files`));
   const commit = readJson(run, `repos/${REPO}/commits/${headSha}`, false);
-  return { paths: files.map((file) => file.filename), headCommittedAt: commit?.commit?.committer?.date ?? null };
+  const paths = files.flatMap((file) => (file.previous_filename ? [file.filename, file.previous_filename] : [file.filename]));
+  return { paths: [...new Set(paths)], headCommittedAt: commit?.commit?.committer?.date ?? null };
 }
 
 /**
