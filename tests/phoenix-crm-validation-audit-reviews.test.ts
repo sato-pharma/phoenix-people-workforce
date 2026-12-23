@@ -264,8 +264,11 @@ export async function runPhoenixCrmValidationAuditReviewsTests(): Promise<void> 
     assert.ok(!load.includes("status.eq.pending"), "and the recent window no longer lets a waiting row in through its filter");
     const ceilings = [...load.matchAll(/readEveryPage<Row>\(reviewsOf\((true|false)\), \{ maxRows: ([\d_]+),/g)].map((match) => [match[1], Number(match[2].replace(/_/g, ""))] as const);
     assert.deepEqual(ceilings.map(([waiting]) => waiting), ["true", "false"], "each read is found");
-    assert.equal(ceilings[1][1], 5_000, "the decided rows keep the page's ceiling");
-    assert.ok(ceilings[0][1] >= 10 * ceilings[1][1], "🔴 and the waiting rows are far outside it: no number of decisions can cut one");
+    // The two reads apart are what keeps a waiting row from being cut by the decided ones, never how far one
+    // ceiling stands above the other: the decided one was 5,000 until 23 Dec 2026, with 3,185 decided that day.
+    for (const [waiting, ceiling] of ceilings) {
+      assert.ok(ceiling >= 50_000, `🔴 the ${waiting === "true" ? "waiting" : "decided"} rows' ceiling (${ceiling}) stands far above the reviews there are`);
+    }
     assert.ok(load.includes("const capped = waitingRead.capped || decidedRead.capped;"), "a ceiling met on either read is still said out loud");
     assert.ok(load.includes("for (const row of [...waitingRead.rows, ...decidedRead.rows]) reviewById.set(String(row.id), row);"), "a review decided between the two reads is kept once, as decided");
     assert.ok(load.includes("const reviews = [...reviewById.values()].sort(newestValidatedFirst);"), "and the page's order is made here");

@@ -44,7 +44,7 @@ export async function readPlaceChecksWide(viewer: PhoenixCrmViewer): Promise<Pla
   const decides = canDecideValidationReviews(viewer);
   const subjectReads = Promise.all([
     // Every decision, so "Decided by" can answer for all of them (owner, 2026-10-26); the board shows the
-    // ones outside the 14-day window only while a decider is chosen (`recent`).
+    // ones outside the 14-day window only while `needsOlderDecisions` says so (`recent`).
     loadValidationReviews(viewer, { everyDecision: true }),
     loadValidatedPlaces(viewer),
     loadSharedPlaceBoard(viewer),
