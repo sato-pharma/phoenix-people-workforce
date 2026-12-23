@@ -2266,6 +2266,7 @@ import { runPhoenixCrmCustomerPhoneTests } from "./phoenix-crm-customer-phone.te
 import { runPhoenixCrmBrickCoverageReportTests } from "./phoenix-crm-brick-coverage-report.test.ts";
 import { runPhoenixCrmMobileManagerTests } from "./phoenix-crm-mobile-manager.test.ts";
 import { runPhoenixCrmMobileMirrorsTests } from "./phoenix-crm-mobile-mirrors.test.ts";
+import { runPhoenixCrmIntegrityRejudgeTests } from "./phoenix-crm-integrity-rejudge.test.ts";
 import { runPhoenixCrmLocationIntegrityTests } from "./phoenix-crm-location-integrity.test.ts";
 import { runPhoenixCrmCustomerNameFoldTests } from "./phoenix-crm-customer-name-fold.test.ts";
 import { runPhoenixCrmDoctorOnceTests } from "./phoenix-crm-doctor-once.test.ts";
@@ -8446,6 +8447,11 @@ await runTest(
 await runTest(
   "Phoenix CRM catches a mock location app silently (owner, 2026-09-25: \"close this hole without reps knowing\" — Android's own mock-provider flag plus server-side replay, physics, jitter and precision checks; an honest rep in one building all morning is never flagged, a confessed mock location still SAVES with no message of any kind, and no rep-facing screen reads the verdict)",
   runPhoenixCrmLocationIntegrityTests,
+);
+
+await runTest(
+  "Phoenix CRM judges a capture again when its history could not be read (owner, 23 Dec 2026: the stored queue — a capture still short after every ask is stored, the hourly pass judges it against nothing later than itself and removes it, and a short read stays counted)",
+  runPhoenixCrmIntegrityRejudgeTests,
 );
 
 await runTest(
