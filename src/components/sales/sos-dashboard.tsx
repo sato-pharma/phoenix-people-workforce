@@ -5,7 +5,9 @@
 // sos-dashboard-impl.tsx and is only fetched once this component actually mounts.
 import dynamic from "next/dynamic";
 
+import { DashboardLoading } from "@/components/ui/dashboard-loading";
+
 export const SosDashboard = dynamic(
   () => import("./sos-dashboard-impl").then((mod) => mod.SosDashboard),
-  { ssr: false },
+  { loading: () => <DashboardLoading />, ssr: false },
 );

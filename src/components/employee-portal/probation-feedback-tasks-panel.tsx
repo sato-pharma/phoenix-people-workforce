@@ -124,9 +124,11 @@ export function ProbationFeedbackTasksPanel({ tasks }: { tasks: FeedbackTaskView
     <section className={`rounded-lg border border-slate-200 bg-white ${adminSoftDepthClassName}`}>
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between px-4 py-3 text-left"
+        aria-expanded={open}
+        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+        type="button"
       >
-        <span className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+        <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-semibold text-slate-800">
           My feedback tasks
           <span className="rounded-full bg-phx-ink px-2 py-0.5 text-xs font-medium text-white">
             {groups.length} {groups.length === 1 ? "rep" : "reps"} · {tasks.length} pending
@@ -135,7 +137,7 @@ export function ProbationFeedbackTasksPanel({ tasks }: { tasks: FeedbackTaskView
             <span className="rounded-full bg-phx-danger px-2 py-0.5 text-xs font-medium text-white">{overdue} overdue</span>
           )}
         </span>
-        <span className="text-xs text-slate-500">{open ? "Hide" : "Show"}</span>
+        <span className="shrink-0 text-xs font-semibold text-slate-600">{open ? "Hide" : "Show"}</span>
       </button>
 
       {open && (
@@ -163,7 +165,7 @@ export function ProbationFeedbackTasksPanel({ tasks }: { tasks: FeedbackTaskView
                       className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-100 bg-slate-50/60 px-3 py-2"
                     >
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <span className="text-sm font-medium text-slate-700">
                             Feedback {index + 1} — {optional ? "optional" : "missing"}
                           </span>
@@ -175,7 +177,7 @@ export function ProbationFeedbackTasksPanel({ tasks }: { tasks: FeedbackTaskView
                             <span
                               className={`inline-flex items-center rounded border px-1.5 py-0.5 text-phx-sm font-medium ${SLA_STYLE[t.slaState]}`}
                             >
-                              {SLA_LABEL[t.slaState]} · {timing(t)}
+                              {t.slaState === "overdue" ? timing(t) : `${SLA_LABEL[t.slaState]} · ${timing(t)}`}
                             </span>
                           )}
                         </div>
