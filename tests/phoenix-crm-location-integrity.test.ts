@@ -899,7 +899,7 @@ export async function runPhoenixCrmLocationIntegrityTests(): Promise<void> {
     assert.ok(never.unread > 0, "and it reads as unread, never as whole");
 
     const judge = stripComments(readFileSync(new URL("../src/lib/phoenix-crm/server/location-integrity.ts", import.meta.url), "utf8"));
-    assert.ok(judge.includes("await readUntilWhole(() => loadHistory(repHrId, input.fix, input.isTest, heldSender))"), "the judgement asks through it");
+    assert.ok(judge.includes("await readUntilWhole(() => loadHistory(repHrId, input.fix, input.isTest, heldSender), waitsMs)"), "the judgement asks through it");
     assert.ok(judge.includes("if (result.error) unread += 1;"), "a failed history read is counted, never read as empty");
     assert.ok(judge.includes('event: "phoenix_crm_location_integrity_unjudged"'), "and a capture still short is logged as unjudged");
   }
