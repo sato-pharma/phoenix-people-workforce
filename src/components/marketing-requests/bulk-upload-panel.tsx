@@ -408,7 +408,7 @@ export function MarketingBulkUploadPanel() {
                 </p>
                 {preview.summary.hasErrors > 0 && (
                   <p className="text-xs text-amber-700 mt-0.5">
-                    {preview.summary.hasErrors} {plural(preview.summary.hasErrors, "row")} have errors and will be skipped.
+                    {preview.summary.hasErrors} {plural(preview.summary.hasErrors, "row has", "rows have")} errors and will be skipped.
                   </p>
                 )}
               </div>

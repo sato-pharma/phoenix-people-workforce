@@ -622,7 +622,7 @@ function RunWorkspace(props: {
         {highRecommendationCount > 0 ? (
           <div className="flex flex-wrap items-center justify-between gap-3 border border-emerald-300 bg-emerald-50 px-4 py-3">
             <p className="text-sm text-emerald-900">
-              <span className="font-semibold">{highRecommendationCount}</span> flagged {plural(highRecommendationCount, "employee")} have a
+              <span className="font-semibold">{highRecommendationCount}</span> flagged {plural(highRecommendationCount, "employee has", "employees have")} a
               safe, ready-to-apply recommendation (partial-month settlements, org-only changes, pending-governance
               items). Review below, or accept them all at once.
             </p>

@@ -1043,7 +1043,7 @@ export function ExpenseReport({
       workbook.created = new Date();
       sheet.properties.defaultRowHeight = 22;
       sheet.views = [{ state: "frozen", ySplit: 2 }];
-      const title = `Outstation expenses - ${records.length} ${plural(records.length, "trip")}`;
+      const title = `Outstation expenses - ${records.length} ${records.length === 1 ? "trip" : "trips"}`;
 
       sheet.mergeCells(1, 1, 1, expenseTemplateHeaders.length);
       sheet.getCell("A1").value = title;
@@ -1531,7 +1531,7 @@ export function ExpenseReport({
             {unjustifiedAmountRows > 0 ? (
               <div className="flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
-                {formatNumber(unjustifiedAmountRows)} {plural(unjustifiedAmountRows, "row")} have an adjusted amount without a reason — add a reason so the change is auditable.
+                {formatNumber(unjustifiedAmountRows)} {plural(unjustifiedAmountRows, "row has", "rows have")} an adjusted amount without a reason — add a reason so the change is auditable.
               </div>
             ) : null}
 

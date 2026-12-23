@@ -34,7 +34,7 @@ import { CheckTile } from "@/components/ui/form-kit";
 import { phxFieldClassName, phxHintClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 import { LoadingLine } from "@/components/ui/loading-line";
-import { plural } from "@/lib/format/plural";
+import { plural as pluralWord } from "@/lib/format/plural";
 
 // The tally line the compute route returns (DailyDeductionTallyLine). Sent back
 // verbatim to the release route as the reviewed lines — no reshaping in between.
@@ -537,7 +537,7 @@ export function DailyDeductionsWorkspace({
         notices.length > 0
           ? told === notices.length
             ? " Each employee has been told."
-            : ` ${told} of ${notices.length} employee ${plural(notices.length, "notice")} went out${failedNotices > 0 ? ` — ${failedNotices} could not be sent` : ""}.`
+            : ` ${told} of ${notices.length} employee ${pluralWord(notices.length, "notice")} went out${failedNotices > 0 ? ` — ${failedNotices} could not be sent` : ""}.`
           : "";
       setMessage({
         tone: failedNotices > 0 ? "error" : "success",

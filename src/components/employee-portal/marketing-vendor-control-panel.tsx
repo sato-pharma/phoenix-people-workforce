@@ -32,7 +32,7 @@ function confirmationFor(vendor: MarketingVendorControlRow, active: boolean): st
     );
   }
   return (
-    `Hide ${vendor.name}?\n\nIt leaves the Vendor picker. Its ${vendor.codesLoaded.toLocaleString("en-US")} ${plural(vendor.codesLoaded, "code")} are kept.`
+    `Hide ${vendor.name}?\n\nIt leaves the Vendor picker. Its ${vendor.codesLoaded.toLocaleString("en-US")} ${plural(vendor.codesLoaded, "code is", "codes are")} kept.`
   );
 }
 

@@ -816,7 +816,7 @@ export function TargetsAuthoring(props: {
           {preview ? (
             <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-3 text-xs">
               <p className="font-bold text-slate-900">
-                {preview.validRows.toLocaleString("en-US")} of {preview.totalRows.toLocaleString("en-US")} {plural(preview.totalRows, "row")} are valid.
+                {preview.validRows.toLocaleString("en-US")} of {preview.totalRows.toLocaleString("en-US")} {plural(preview.totalRows, "row is", "rows are")} valid.
               </p>
 
               {/* The months the FILE holds — not the month on screen. Shown before the save, and
