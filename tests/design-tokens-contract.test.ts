@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { cachedIsDirectory, cachedReadFile, cachedReaddir } from "./support/source-corpus.ts";
 
 // The design-token contract.
 //
@@ -14,13 +17,16 @@ import { fileURLToPath } from "node:url";
 // discarded by the cascade every single build. Removing them (#2527) changed no pixel, which is
 // exactly what made it invisible for so long.
 //
-// Two rules keep it from happening again, and a third keeps the dark theme honest:
+// Two rules keep it from happening again, a third keeps the dark theme honest, and a fourth keeps words visible:
 //
 //   1. Every token tokens.css declares is either a known legacy name or carries the --phx-
 //      prefix. The prefix is what makes a collision impossible.
 //   2. No name tokens.css declares is one that globals.css's own :root already owns.
 //   3. Every --phx- token whose value is a COLOUR is redefined in .dark. A colour defined only
 //      in :root renders the light value on the dark ground — the classic unreadable-theme bug.
+//   4. No screen writes its words in `text-muted`. --muted is a pale GROUND (#f1efea); the ink that
+//      goes with it is `text-muted-foreground`. The "Last updated" line of the public privacy and
+//      terms pages was printed in it, on a page of #f7f6f3, and nobody could see it (23 Dec 2026).
 
 const TOKENS_SOURCE = readFileSync(
   fileURLToPath(new URL("../src/styles/tokens.css", import.meta.url)),
@@ -70,6 +76,17 @@ function globalsOwnRootNames(): Set<string> {
 
 function looksLikeColour(value: string): boolean {
   return /#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(|\boklch\(|\blab\(|color-mix\(/i.test(value);
+}
+
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const GROUND_AS_INK = /(?<![\w-])text-muted(?![\w-])/;
+
+function sources(directory: string): string[] {
+  return cachedReaddir(path.join(ROOT, directory)).flatMap((name) => {
+    const relative = `${directory}/${name}`;
+    if (cachedIsDirectory(path.join(ROOT, relative))) return sources(relative);
+    return /\.tsx?$/.test(name) ? [relative] : [];
+  });
 }
 
 export function runDesignTokensContractTests() {
@@ -126,5 +143,14 @@ export function runDesignTokensContractTests() {
     [],
     `--phx- colour token(s) defined in :root but not in .dark: ${missingFromDark.join(", ")}. ` +
       `A colour defined only in :root renders its light value on the dark ground.`,
+  );
+
+  // --- 4. no words in the pale ground colour ---------------------------------
+  const files = [...sources("app"), ...sources("src")];
+  assert.ok(files.length > 1000, `the sweep read only ${files.length} files, so it proves nothing`);
+  assert.deepEqual(
+    files.filter((file) => GROUND_AS_INK.test(cachedReadFile(path.join(ROOT, file)))),
+    [],
+    "these files write words in `text-muted`, a pale ground nobody can read on the page. Use `text-muted-foreground`.",
   );
 }
