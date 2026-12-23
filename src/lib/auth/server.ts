@@ -792,6 +792,22 @@ export async function resolveAccessContext(request: Request): Promise<AccessCont
   return access;
 }
 
+/**
+ * THE CRASH-REPORT ROUTE'S OWN RESOLVER (app/api/errors/client), and only its: the same caller and the
+ * same test-account guard as resolveAccessContext, WITHOUT the seat-view write guard.
+ *
+ * A crash report is a POST, so during a View as Seat it was refused before the error log was written:
+ * a crash the Super Admin met while looking at a seat left no row, no alert and no picture, and a server
+ * error forwarded with his cookie (instrumentation.ts) was refused the same way. The report writes the
+ * error log and nothing else, and the route files it under the OWNER's login, never under the person
+ * whose seat he was looking at. Never call this from a route that writes anything else.
+ */
+export async function resolveAccessContextForErrorReport(request: Request): Promise<AccessContext> {
+  const access = await resolveAccessContextInner(request);
+  if (!(access.testPersona && (await grantTestDryRun(request.headers)))) assertTestAccountMayRun(access, request);
+  return access;
+}
+
 // Per-request memoized: the admin/portal layout, the page it renders, and AppShell all resolve the
 // access context on the same request. React cache() dedupes them to ONE session validation + one
 // set of employees/app_auth_users reads per request (was re-run per call → the bulk of the ~154k
