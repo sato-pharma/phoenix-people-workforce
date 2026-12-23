@@ -3610,6 +3610,7 @@ import { runFuelPriceCardTests, runFuelPricePagesTests, runFuelPriceWatchTests, 
 import { runHiringScanInboxTests } from "./hiring-document-scan-inbox.test.ts";
 import { runSosWeeklyReviewFixesTests } from "./sos-weekly-review-fixes.test.ts";
 import { runHeadOfficeAttendanceCellLinkTests, runStoredSupportNoticeRemapTests, runSupportNoticeReviewLinkTests } from "./dead-links-attendance-cell-and-support-notice.test.ts";
+import { runWeeklyVanishedDepotSalesTests } from "./weekly-vanished-depot-sales.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -14123,6 +14124,7 @@ await runTest("Source of Sales and weekly sales, the 23 Dec 2026 review: a delet
 await runTest("dead links: a Head Office attendance day cell opens that person's day on the Fingerprint Report, a real page, and only for a viewer who can open it", runHeadOfficeAttendanceCellLinkTests);
 await runTest("dead links: the button on a new HR support request notice opens the HR review screen, a real page", runSupportNoticeReviewLinkTests);
 await runTest("dead links: a stored support notice carrying the retired /admin/notifications address opens the HR review screen when read", runStoredSupportNoticeRemapTests);
+await runTest("weekly sales on an earlier sheet that the distributor's last sheet of the month no longer holds are named on the Weekly Sales Dashboard, in the viewer's own scope and selection, and no figure changes", runWeeklyVanishedDepotSalesTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

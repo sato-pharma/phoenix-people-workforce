@@ -595,6 +595,12 @@ export type WeeklyDashboard = {
    */
   factRowDepotWeekGaps?: import("./decumulate").DepotWeekGap[];
   /**
+   * Sales this selection counts that are gone from the distributor's later sheets of the same month, largest
+   * first (vanished-depot-sales.ts). In the viewer's own scope. Named, never taken out of a figure (owner,
+   * 23 Dec 2026). Only present when `includeVanishedDepotSales` is requested.
+   */
+  vanishedDepotSales?: import("./vanished-depot-sales").VanishedDepotSale[];
+  /**
    * ONE product's units, for every unit figure above that would add products (owner, 2026-09-19): units of
    * different products are never added, so a selection holding several products shows its tiles, its
    * region, distributor and branch units and its week comparison for one product at a time — the one
