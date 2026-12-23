@@ -72,7 +72,12 @@ export type CompositionBasis =
    */
   | "per_box"
   /** One blister strip. Saginkgo's foil: 3 strips a box and 1 a sample (owner, 2026-11-03). */
-  | "per_strip";
+  | "per_strip"
+  /**
+   * Every box, the free sample's own box included: Royafloxacin's leaflet goes in both (2026-12-23).
+   * `per_box` leaves the sample boxes out, and one material holds one line on a product.
+   */
+  | "per_any_box";
 
 /**
  * Who brings a material. `shared_unsettled` is not an oversight — it is the honest answer for the
@@ -93,6 +98,7 @@ export const COMPOSITION_BASES: readonly CompositionBasis[] = [
   "per_sample_unit",
   "per_box",
   "per_strip",
+  "per_any_box",
 ] as const;
 
 /**

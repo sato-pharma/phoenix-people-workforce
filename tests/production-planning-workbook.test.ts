@@ -501,6 +501,16 @@ export async function runProductionPlanningWorkbookTests() {
     if (planRow.coverRuns !== null) {
       close(evaluateCell(sheet, `N${excelRow}`), Number(planRow.coverRuns), `${planRow.nameAr} cover`, 0.01);
     }
+    // One box and one batch on their own: formulas over the yellow cells, never pasted figures.
+    if (planRow.consumption) {
+      for (const [column, expected] of [["O", planRow.consumption.perBox], ["P", planRow.consumption.perBatch]] as const) {
+        const { value } = sheet.getCell(`${column}${excelRow}`);
+        assert.ok(typeof value === "object" && value !== null && "formula" in value, `${planRow.nameAr} ${column} is a formula`);
+        close(evaluateCell(sheet, `${column}${excelRow}`), Number(expected), `${planRow.nameAr} use, column ${column}`);
+      }
+    } else {
+      assert.equal(sheet.getCell(`O${excelRow}`).value, "—", `${planRow.nameAr} has no amount, so no use to show`);
+    }
     if (planRow.contributesToBuyList) {
       close(evaluateCell(sheet, `K${excelRow}`), Number(planRow.toBuy), `${planRow.nameAr} to buy`);
     } else {

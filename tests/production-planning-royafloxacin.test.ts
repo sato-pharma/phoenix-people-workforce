@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { consumptionFor } from "../src/lib/production-planning/consumption.ts";
 import { dosesPerRun, type RunGeometry, yieldForRuns } from "../src/lib/production-planning/geometry.ts";
-import { type MaterialSupplier, parsePct, parseQty, QTY_SCALE } from "../src/lib/production-planning/rules.ts";
+import { formatQty, type MaterialSupplier, parsePct, parseQty, QTY_SCALE } from "../src/lib/production-planning/rules.ts";
 import {
   computePlan,
   type LoadedComposition,
@@ -35,6 +36,11 @@ const EGPI_MIGRATION = "supabase/migrations/20261111133401_production_planning_r
 const EGPI_BATCH_MIGRATION = "supabase/migrations/20261111143317_production_planning_royafloxacin_egpi_batch.sql";
 const EGPI_750_MIGRATION =
   "supabase/migrations/20261222161633_production_planning_ivyronc_samples_and_royafloxacin_750.sql";
+
+const EGPI_500_BATCH_MIGRATION =
+  "supabase/migrations/20261223113943_production_planning_royafloxacin_500_egpi_batch_80kg.sql";
+const EGPI_750_FORMULA_MIGRATION =
+  "supabase/migrations/20261223113404_production_planning_royafloxacin_750_formula.sql";
 
 const MEDIZEN = "loc-medizen";
 const EGYPHAR = "loc-egyphar";
@@ -548,4 +554,114 @@ export async function runProductionPlanningRoyafloxacinTests() {
   assert.equal(rowOf(plan750, "LEVOFLOXACIN_HEMIHYDRATE").rawNeeded, "67.723031", "768.75 mg × 88,095 tablets, in kg");
   assert.equal(rowOf(plan750, "BOX_ROYAFLOXACIN_750_5").basisCount, "17619", "one box a box");
   assert.equal(rowOf(plan750, "BLISTER_ALU_ROYAFLOXACIN_750").excludedReason, "no_composition", "the foil has no amount, never a zero");
+
+  // ══ 2026-12-23 — EGPI's own paper for the 750, no loss, and one box's and one batch's use ══════
+  const sqlPaper = sqlOf(EGPI_750_FORMULA_MIGRATION);
+  const paper = compositionRows(sqlPaper);
+  const weighed = paper.filter((row) => row.basis === "per_dose");
+  assert.equal(weighed.length, 13, "fourteen weighed lines on the paper, HPMC E15 twice, so thirteen materials");
+  assert.equal(
+    weighed.reduce((sum, row) => sum + microgramsOf(row.qty), 0),
+    1_135_112,
+    "🔴 the lines add to the paper's own total, 1,135.112 mg a tablet",
+  );
+  assert.equal(microgramsOf(weighed.find((row) => row.code === "HPMC_E15")!.qty), 18_000 + 11_132, "E15: binder plus coat, one line");
+  assert.deepEqual(
+    paper.filter((row) => row.supplier === "sato").map((row) => [row.code, row.basis, row.qty]),
+    [
+      ["LEVOFLOXACIN_HEMIHYDRATE", "per_dose", "0.768670"],
+      ["BLISTER_ALU_ROYAFLOXACIN_750", "per_box", "0.500000"],
+      ["BOX_ROYAFLOXACIN_750_5", "per_box", "1.000000"],
+      ["LEAFLET_ROYAFLOXACIN_750", "per_box", "1.000000"],
+    ],
+    "Sato brings the active, the foil, the box and the leaflet, and nothing else",
+  );
+  assert.match(sqlPaper, /v\.basis, v\.qty, v\.supplier, 0, date '2026-12-23'/, "🔴 no loss on any line until a batch is produced");
+  const linkedPaper = [...linked750, ...linkedMaterials(sqlPaper).map(({ code, sortOrder }) => material(code, sortOrder))];
+  const planPaper = computePlan(
+    {
+      ...planningData(sql, []),
+      compositionsByProductId: new Map([
+        [
+          PRODUCT.id,
+          paper.map((row) => ({
+            ...egpiLineOf(row.code, row.basis, row.qty),
+            effectiveFrom: "2026-12-23",
+            overagePct: BigInt(0),
+            supplier: row.supplier,
+          })),
+        ],
+      ]),
+      linkSupplierByProductId: new Map([[PRODUCT.id, new Map([["mat-PURIFIED_WATER", "factory" as const]])]]),
+      materialIdsByProductId: new Map([[PRODUCT.id, new Set(linkedPaper.map((item) => item.id))]]),
+      materials: linkedPaper,
+      products: [{ ...PRODUCT, geometry: GEOMETRY_750, batchWeightDisplay: "100", unitWeightDisplay: "1135.112" }],
+    },
+    // Two batches WITH free samples, so a figure read off the order instead of the product shows.
+    { mode: "runs", productId: PRODUCT.id, requestedQty: "2", sampleUnits: "500" },
+  );
+  const consumptionOf = (code: string) => planPaper.rows.find((row) => row.code === code)!.consumption;
+  assert.deepEqual(
+    consumptionOf("LEVOFLOXACIN_HEMIHYDRATE"),
+    { baseUnit: "g", perBatch: "67.715984", perBox: "3.84335" },
+    "five tablets of 768.67 mg a box, 88,095 a batch, whatever is ordered",
+  );
+  assert.deepEqual(consumptionOf("BLISTER_ALU_ROYAFLOXACIN_750"), { baseUnit: "g", perBatch: "8.8095", perBox: "0.5" }, "the temporary foil");
+  assert.deepEqual(consumptionOf("BOX_ROYAFLOXACIN_750_5"), { baseUnit: "piece", perBatch: "17619", perBox: "1" }, "one box a box");
+  assert.equal(consumptionOf("PURIFIED_WATER"), null, "🔴 a Q.S. solvent has no use to show: a dash, never a zero");
+  assert.equal(rowOf(planPaper, "LEVOFLOXACIN_HEMIHYDRATE").loss, "0", "nothing added for loss");
+
+  // The strip and the sample box, on the 500 at EGPI, and an amount read from a recorded batch.
+  const consumption500 = (basis: LoadedComposition["basis"] | null, qty: string | null, measured: string | null = null) => {
+    const use = consumptionFor(EGPI_GEOMETRY, {
+      basis,
+      measuredPerRunQty: measured === null ? null : parseQty(measured),
+      qtyPerBasis: qty === null ? null : parseQty(qty),
+      unitKind: "mass",
+    });
+    return use && [formatQty(use.perBoxQty), formatQty(use.perBatchQty)];
+  };
+  assert.deepEqual(consumption500("per_strip", "0.5"), ["1", "16000"], "two strips a box, 16 kg a batch");
+  assert.equal(consumption500("per_sample_unit", "1"), null, "a material only a free sample uses is no part of a saleable box");
+  assert.deepEqual(consumption500(null, null, "20000"), ["1.25", "20000"], "no line: what one recorded batch really used, over its boxes");
+  assert.equal(consumption500(null, null), null, "nothing entered and nothing recorded: nothing to show");
+
+  // ══ 2026-12-23 — the EGPI 500: 80 kg is the WHOLE batch, and the sample box has its own leaflet ═
+  const sqlBatch = sqlOf(EGPI_500_BATCH_MIGRATION);
+  assert.match(sqlBatch, /set run_volume_ml = 59790000,\s+batch_weight_display = 80,\s+unit_weight_display = 669,/, "119,580 × 500 mg, shown as 80 kg and 669 mg");
+  const whole500 = Math.floor(80_000_000 / 669);
+  assert.equal((whole500 - (whole500 % 10)) * 500, 59_790_000, "🔴 80 kg over the 669 mg TABLET, in whole boxes: never over the 500 mg it carries");
+  const planBatch = computePlan(
+    {
+      ...planningData(sql, []),
+      compositionsByProductId: new Map([
+        [
+          PRODUCT.id,
+          [
+            egpiLineOf("LEVOFLOXACIN_HEMIHYDRATE", "per_dose", "0.5125"),
+            egpiLineOf("BLISTER_ALU_ROYAFLOXACIN", "per_strip", "0.5"),
+            egpiLineOf("BOX_ROYAFLOXACIN_10", "per_box", "1"),
+            egpiLineOf("LEAFLET_ROYAFLOXACIN", "per_any_box", "1"),
+          ].map((line) => ({ ...line, overagePct: BigInt(0) })),
+        ],
+      ]),
+      products: [
+        {
+          ...PRODUCT,
+          batchWeightDisplay: "80",
+          geometry: { ...EGPI_GEOMETRY, runVolumeMl: BigInt(59_790_000) },
+          unitWeightDisplay: "669",
+        },
+      ],
+    },
+    { mode: "runs", productId: PRODUCT.id, requestedQty: "1", sampleUnits: "1000" },
+  );
+  const levofloxacin500 = rowOf(planBatch, "LEVOFLOXACIN_HEMIHYDRATE");
+  assert.equal(levofloxacin500.needed, "61.28475", "119,580 tablets × 512.5 mg, no loss");
+  assert.ok(Number(levofloxacin500.needed) < 80, "🔴 the active never weighs more than the batch it is in");
+  // 1,000 samples are 2,000 tablets, so 117,580 are left for 11,758 saleable boxes.
+  assert.equal(planBatch.totalBoxes, "12758", "11,758 saleable boxes and 1,000 sample boxes");
+  assert.equal(rowOf(planBatch, "BOX_ROYAFLOXACIN_10").needed, "11758", "the saleable box is not the sample's");
+  assert.equal(rowOf(planBatch, "LEAFLET_ROYAFLOXACIN").needed, "12758", "🔴 a leaflet in every box, the sample's included");
+  assert.equal(rowOf(planBatch, "BLISTER_ALU_ROYAFLOXACIN").needed, "12.258", "23,516 strips and one a sample, 0.5 g each");
 }

@@ -163,13 +163,14 @@ export function runProductionPlanningFitsTheScreenTests() {
   ].map((match) => match[1]);
   assert.equal(
     tables.length,
-    7,
-    `${WORKSPACE}: found ${tables.length} tables, expected 7 (planner result, stock, cost, the ` +
+    8,
+    `${WORKSPACE}: found ${tables.length} tables, expected 8 (use per box and batch, planner result, stock, cost, the ` +
       `execution preview, the factory balance, composition, the stock entry list). A new table needs its own colgroup and ` +
       `its own card list, so this count is pinned. It went from 4 to 5 on 2026-10-09, when the ` +
       `Settings tab's formula list became a table with an editor under it, and from 5 to 6 on ` +
       `2026-11-24, when the run entry became the execution's preview and factory-balance tables, and from 6 to 7 the same day, when the Stock tab ` +
-      `gained its entry list with a reverse button (the audit for Dr. Sahar) — each ` +
+      `gained its entry list with a reverse button (the audit for Dr. Sahar), and to 8 on 2026-12-23, when the ` +
+      `Planner tab gained its use-per-box-and-batch table — each ` +
       `raised deliberately, with the colgroup and the card list in the same change, never to quiet a failure.`,
   );
   for (const [index, table] of tables.entries()) {
@@ -221,10 +222,11 @@ export function runProductionPlanningFitsTheScreenTests() {
 
   // 6. The planner's own table is the one with the widest first column, because that column carries
   //    a wrapping Arabic material name, a Latin code and up to two chips.
-  assert.deepEqual(
-    colgroups[0],
-    [31, 23, 23, 23],
-    `${WORKSPACE}: the planner table's colgroup is ${JSON.stringify(colgroups[0])}, not ` +
+  const plannerResult = source.slice(source.indexOf("function PlannerResult("), source.indexOf("function ConsumptionQty("));
+  assert.match(
+    plannerResult,
+    /<colgroup>\s*<col className="w-\[31%\]" \/>\s*(?:<col className="w-\[23%\]" \/>\s*){3}<\/colgroup>/,
+    `${WORKSPACE}: the planner table's colgroup is not ` +
       `[31,23,23,23]. The material column needs the largest share — it holds a wrapping Arabic ` +
       `name, the code and the owner chip — and the other three each hold stacked figures.`,
   );
@@ -237,7 +239,7 @@ export function runProductionPlanningFitsTheScreenTests() {
     [37, 21, 21, 21],
     `${WORKSPACE}: the composition table's colgroup is ${JSON.stringify(colgroups[colgroups.length - 1])}, not ` +
       `[37,21,21,21]. Its material column holds the name, the code and the shared-product warning, ` +
-      `and the two row actions are MERGED under the supplier rather than given a fifth column — a ` +
+      `and the supplier and the two row actions are MERGED under the name rather than given a fifth column — a ` +
       `fifth takes the table under its natural width in the admin shell's 669px box.`,
   );
 
