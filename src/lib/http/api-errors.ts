@@ -123,6 +123,21 @@ export function isInfrastructureError(error: unknown): boolean {
 }
 
 /**
+ * True for the errors the JavaScript engine itself raises for a programming fault. SyntaxError is
+ * left out on purpose: `request.json()` raises it for a malformed body, which is the caller's own
+ * mistake and stays a 400 (it cannot be told apart from a malformed reply an outside service sent).
+ */
+export function isRuntimeFault(error: unknown): boolean {
+  return (
+    error instanceof TypeError ||
+    error instanceof RangeError ||
+    error instanceof ReferenceError ||
+    error instanceof URIError ||
+    error instanceof EvalError
+  );
+}
+
+/**
  * The message that may safely be shown to an API caller.
  *
  * Drop-in replacement for the `error instanceof Error ? error.message : fallback` idiom. Behaviour
@@ -147,7 +162,8 @@ export function clientSafeErrorMessage(
   fallbackMessage: string,
   options?: { report?: boolean },
 ): string {
-  if (isInfrastructureError(error)) {
+  // A runtime fault's text is the engine's, never a sentence for the person (see toApiError).
+  if (isInfrastructureError(error) || isRuntimeFault(error)) {
     if (options?.report !== false) reportRedactedError(error, fallbackMessage);
     return fallbackMessage;
   }
@@ -249,6 +265,18 @@ export function toApiError(error: unknown, fallbackMessage: string) {
         STATEMENT_TIMEOUT_API_ERROR.message,
       );
     }
+    return new ApiError(500, "internal_error", fallbackMessage);
+  }
+
+  // A JAVASCRIPT RUNTIME FAULT IS A BUG, NEVER A SENTENCE WRITTEN FOR THE PERSON. A TypeError or a
+  // RangeError is thrown by the engine or a library, not by a domain rule, and both things below
+  // were wrong for one: its text was matched by keyword ("Invalid time value", "Invalid URL" hold
+  // "invalid ", so a server fault was answered 400 as the person's own bad input and logged nowhere),
+  // and otherwise it was sent whole as the 500 message ("Cannot read properties of undefined
+  // (reading 'manager_hr_id')"). It is answered with the caller's fallback and logged, like an
+  // infrastructure error. A domain rule throws a plain Error or its own class, and is untouched.
+  if (isRuntimeFault(error)) {
+    reportRedactedError(error, fallbackMessage);
     return new ApiError(500, "internal_error", fallbackMessage);
   }
 

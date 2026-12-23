@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import {
   createVacationAttachmentFileReviewUrl,
   isVacationSchemaMissing,
@@ -35,6 +36,9 @@ export async function GET(
     if (isVacationSchemaMissing(error)) {
       return NextResponse.json({ error: "vacation_schema_missing", message, success: false }, { status: 409 });
     }
-    return NextResponse.json({ error: "vacation_attachment_failed", message, success: false }, { status: 400 });
+    return NextResponse.json(
+      { error: "vacation_attachment_failed", message: clientSafeErrorMessage(error, "Unable to open vacation attachment."), success: false },
+      { status: 400 },
+    );
   }
 }

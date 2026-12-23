@@ -20,12 +20,15 @@ import {
   resolveCompanyActivityReportRange,
 } from "@/lib/company-activity-report/range";
 import { getCompanyActivityReport } from "@/lib/company-activity-report/service";
+import { todayInCairo } from "@/lib/date-only";
 import { getEmployeeDirectoryRows } from "@/lib/employees/employee-directory";
 
 export const dynamic = "force-dynamic";
 
+// Today in CAIRO, never the server's UTC date: between midnight and 02:00 (03:00 in summer) Cairo
+// time the UTC date is still yesterday, and the report then stops one day short.
 function todayIso() {
-  return new Date().toISOString().slice(0, 10);
+  return todayInCairo();
 }
 
 /** Next hands multi-valued params as arrays. Collapsing to the first entry gives the same answer a

@@ -55,9 +55,11 @@ import {
   type TimedReading,
   type TwoReadings,
 } from "@/lib/phoenix-crm/far-visit-safeguards";
+import { seatIsInLiveTeam } from "@/lib/phoenix-crm/live-team-rules";
 import { personKey, territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import { type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { numberOrNull, throwIfError } from "@/lib/phoenix-crm/server/db";
+import { loadLiveTeamSeatIds } from "@/lib/phoenix-crm/server/live-teams";
 import { PHOENIX_CRM_NOTIFICATION_CATEGORY, PHOENIX_CRM_NOTIFICATION_MODULE, sfeManagerHrIds } from "@/lib/phoenix-crm/server/notifications";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import {
@@ -384,6 +386,9 @@ async function notifyStuckRep(input: {
   visitDate: string;
 }): Promise<void> {
   try {
+    // Only a LIVE team is told anything (owner, 2026-10-08), asked fresh; an unreadable gate fails open.
+    const live = await loadLiveTeamSeatIds();
+    if (live && !seatIsInLiveTeam(input.seat, live)) return;
     const supabase = getSupabaseAdmin();
     const [admins, sfe, names, customer] = await Promise.all([
       resolveHrIdsForRole("Super Admin", "Phoenix CRM — a rep stuck at one spot"),
