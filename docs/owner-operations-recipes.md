@@ -213,6 +213,21 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
 
 ## Expenses
 
+### Petrol went up: what should the per-km rate be ("did petrol change", "what does the fuel rate become")
+
+- **Where:** Admin → Outstation Policy (`/admin/outstation/policy`), the card "Petrol price and the fuel rate": petrol 92
+  on the day the rate was set and now, the rate that matches, and what matching costs a month. The three rules are under
+  it; "Everyone else" is the rule named `Medical Rep` in the database.
+- **Read it from the code:** `loadFuelPriceView(await getOutstationPolicies())` (`src/lib/outstation/fuel-price-watch.ts`)
+  in a one-off `.ts` run with `node scripts/run-ts.mjs --env`. Ask the two pages now, writing and telling nothing:
+  `checkFuelPrice({ dryRun: true })`.
+- **The rate is his decision.** On his word, with the figure, save it through `updateOutstationPolicies` (`src/lib/outstation/service.ts`), every rule he
+  named; the date it was set moves by itself. It applies to claims calculated after the save.
+- **The job is red (`phoenix-fuel-price-watch`):** its detail names the page. A page that changed its layout is a fix in
+  `src/lib/outstation/fuel-price.ts` against a saved copy; never let one page count alone, and never answer a refusal by
+  pretending to be a browser.
+- **A decision the pages dated late or wrongly:** correct the row in `fuel_price_decisions` (`effective_on` is its key).
+
 ### Reject an expense claim ("reject it", "ارفضها")
 
 - **Run:** `owner-ops.ts reject-expense --claim <claim number> --reason "<what the employee reads>"`, dry run

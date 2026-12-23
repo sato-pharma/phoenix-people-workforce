@@ -39265,6 +39265,26 @@ $$;
 ALTER FUNCTION public.phx_office_region_share(p_period text) OWNER TO postgres;
 
 --
+-- Name: phx_outstation_fuel_rate_set_at(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_outstation_fuel_rate_set_at() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $$
+begin
+  if new.fuel_rate_per_km is distinct from old.fuel_rate_per_km then
+    new.fuel_rate_set_at := now();
+  else
+    new.fuel_rate_set_at := old.fuel_rate_set_at;
+  end if;
+  return new;
+end;
+$$;
+
+ALTER FUNCTION public.phx_outstation_fuel_rate_set_at() OWNER TO postgres;
+
+--
 -- Name: phx_outstation_medical_trip_hr_id_canonical(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -64914,6 +64934,29 @@ COMMENT ON TABLE public.field_workforce_compliance_monthly_summary IS 'Monthly e
 COMMENT ON COLUMN public.field_workforce_compliance_monthly_summary.no_activity_pattern IS 'Deterministic no-activity pattern signals for HR review prioritization only.';
 
 --
+-- Name: fuel_price_decisions; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.fuel_price_decisions (
+    effective_on date NOT NULL,
+    petrol_80 numeric(6,2) NOT NULL,
+    petrol_92 numeric(6,2) NOT NULL,
+    petrol_95 numeric(6,2) NOT NULL,
+    confirmed_at timestamp with time zone,
+    told_at timestamp with time zone,
+    first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT fuel_price_decisions_prices_check CHECK (((petrol_80 > (0)::numeric) AND (petrol_92 > (0)::numeric) AND (petrol_95 > (0)::numeric)))
+);
+
+ALTER TABLE public.fuel_price_decisions OWNER TO postgres;
+
+--
+-- Name: TABLE fuel_price_decisions; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.fuel_price_decisions IS 'Egypt''s petrol price decisions, EGP a litre, read daily from two public price pages that must agree (src/lib/outstation/fuel-price-watch.ts).';
+
+--
 -- Name: geo_locations; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -69894,10 +69937,17 @@ CREATE TABLE public.outstation_policy_rules (
     requires_ticket_attachment boolean DEFAULT false NOT NULL,
     active boolean DEFAULT true NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    fuel_rate_set_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 ALTER TABLE public.outstation_policy_rules OWNER TO postgres;
+
+--
+-- Name: COLUMN outstation_policy_rules.fuel_rate_set_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.outstation_policy_rules.fuel_rate_set_at IS 'When fuel_rate_per_km last changed. Kept by the trigger phx_outstation_fuel_rate_set_at, never by the app.';
 
 --
 -- Name: outstation_policy_rules_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
@@ -82507,6 +82557,13 @@ ALTER TABLE ONLY public.field_workforce_compliance_live_snapshots
 
 ALTER TABLE ONLY public.field_workforce_compliance_monthly_summary
     ADD CONSTRAINT field_workforce_compliance_monthly_summary_pkey PRIMARY KEY (id);
+
+--
+-- Name: fuel_price_decisions fuel_price_decisions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.fuel_price_decisions
+    ADD CONSTRAINT fuel_price_decisions_pkey PRIMARY KEY (effective_on);
 
 --
 -- Name: geo_locations geo_locations_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -96132,6 +96189,12 @@ CREATE TRIGGER phx_employees_prevent_hr_id_update BEFORE UPDATE OF hr_id ON publ
 CREATE TRIGGER phx_employees_salary_change_log AFTER INSERT OR UPDATE OF base_salary, basic_salary, gross_salary, net_salary, fuel_allowance, extra_cost_of_living, medical_insurance, social_insurance, taxes, social_insurance_wage ON public.employees FOR EACH ROW EXECUTE FUNCTION public.phx_log_employee_salary_change();
 
 --
+-- Name: outstation_policy_rules phx_outstation_fuel_rate_set_at; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER phx_outstation_fuel_rate_set_at BEFORE UPDATE ON public.outstation_policy_rules FOR EACH ROW EXECUTE FUNCTION public.phx_outstation_fuel_rate_set_at();
+
+--
 -- Name: outstation_expense_requests phx_outstation_medical_trip_hr_id_canonical; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
@@ -103406,6 +103469,12 @@ CREATE POLICY field_workforce_imports_service_role_all ON public.field_workforce
 CREATE POLICY field_workforce_summary_service_role_all ON public.field_workforce_compliance_monthly_summary TO service_role USING (true) WITH CHECK (true);
 
 --
+-- Name: fuel_price_decisions; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.fuel_price_decisions ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: geo_locations; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -106160,6 +106229,12 @@ CREATE POLICY phx_employee_probation_service_role ON public.employee_probation T
 --
 
 CREATE POLICY phx_employee_resignations_service_role ON public.employee_resignations TO service_role USING ((( SELECT auth.role() AS role) = 'service_role'::text)) WITH CHECK ((( SELECT auth.role() AS role) = 'service_role'::text));
+
+--
+-- Name: fuel_price_decisions phx_fuel_price_decisions_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_fuel_price_decisions_service_role ON public.fuel_price_decisions TO service_role USING (true) WITH CHECK (true);
 
 --
 -- Name: hire_handoff_steps phx_hire_handoff_steps_service_role; Type: POLICY; Schema: public; Owner: postgres
@@ -112024,6 +112099,13 @@ REVOKE ALL ON FUNCTION public.phx_office_region_share(p_period text) FROM PUBLIC
 GRANT ALL ON FUNCTION public.phx_office_region_share(p_period text) TO service_role;
 
 --
+-- Name: FUNCTION phx_outstation_fuel_rate_set_at(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_outstation_fuel_rate_set_at() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_outstation_fuel_rate_set_at() TO service_role;
+
+--
 -- Name: FUNCTION phx_outstation_medical_trip_hr_id_canonical(); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -115674,6 +115756,12 @@ GRANT ALL ON TABLE public.field_workforce_compliance_live_snapshots TO service_r
 --
 
 GRANT ALL ON TABLE public.field_workforce_compliance_monthly_summary TO service_role;
+
+--
+-- Name: TABLE fuel_price_decisions; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.fuel_price_decisions TO service_role;
 
 --
 -- Name: TABLE geo_locations; Type: ACL; Schema: public; Owner: postgres

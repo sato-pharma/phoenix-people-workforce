@@ -515,6 +515,14 @@ const JOBS = {
     schedule: { hours: [8], minutes: [53], mdays: [-1], months: [-1], wdays: [0] },
     requestTimeout: 300,
   },
+  "fuel-price-watch": {
+    title: "Phoenix — fuel price watch",
+    path: "/api/cron/fuel-price-watch",
+    // 09:13 Cairo daily (owner, 23 Dec 2026): two public pages read, 20 seconds each at most, and one notice
+    // to the Super Admin when petrol changes. Matches JOB_SCHEDULES exactly.
+    schedule: { hours: [9], minutes: [13], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 60,
+  },
   "job-heartbeat-sweep": {
     title: "Phoenix — job heartbeat sweep",
     path: "/api/cron/job-heartbeat-sweep",

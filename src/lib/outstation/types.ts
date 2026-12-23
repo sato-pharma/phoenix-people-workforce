@@ -176,6 +176,8 @@ export type OutstationPolicyRule = {
   active: boolean;
   createdAt: string;
   fuelRatePerKm: number;
+  /** When the rate itself last changed; a save that leaves it alone does not move it (a database trigger). */
+  fuelRateSetAt?: string | null;
   gpsAccuracyThresholdMeters: number;
   id: number;
   maxOfflineSyncDelayHours: number;

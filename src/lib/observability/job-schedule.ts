@@ -280,6 +280,10 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // screen. A red means a product could not be read, so its trials are a week old. Matches
   // scripts/cronjob-sync.mjs exactly.
   { slug: "phoenix-clinical-trials-refresh", kind: "cron", schedule: "53 8 * * 0", graceSeconds: 2 * HOUR },
+  // 09:13 Cairo daily (owner, 23 Dec 2026): what petrol costs, for the per-km rate on Outstation Policy. A red
+  // means no price both pages agree on for three days, or a new price nobody was told of. Matches
+  // scripts/cronjob-sync.mjs exactly.
+  { slug: "phoenix-fuel-price-watch", kind: "cron", schedule: "13 9 * * *", graceSeconds: 2 * HOUR },
   { slug: "phoenix-retention-risk-sweep", kind: "cron", schedule: "40 7 * * *", graceSeconds: 1 * HOUR },
   // Day 25 only. The pre-payroll half of the same feature: Part 1 pays at the start of the month,
   // so the 25th leaves several working days to check on someone before any money moves. The other
