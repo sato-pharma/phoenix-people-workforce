@@ -366,7 +366,7 @@ async function isWorkbook(): Promise<ExcelJS.Buffer> {
 }
 
 // ── PS (Overseas) two matrix files ──────────────────────────────────────────────────────────────
-async function psSalesWorkbook(opts?: { driftTotal?: boolean }): Promise<ExcelJS.Buffer> {
+async function psSalesWorkbook(opts?: { driftTotal?: boolean; total?: number | "" }): Promise<ExcelJS.Buffer> {
   return bufferOf((wb) => {
     const sheet = wb.addWorksheet("Data");
     const header = new Array(121).fill("");
@@ -383,7 +383,7 @@ async function psSalesWorkbook(opts?: { driftTotal?: boolean }): Promise<ExcelJS
     r[3] = "SAGINKGO";
     r[4] = 5; // Retail Cairo net
     r[5] = 3; // Super KA Delta net
-    r[118] = opts?.driftTotal ? 10 : 8; // Total Qty: 10 → +2 unallocated; 8 → reconciled exactly
+    r[118] = opts?.total ?? (opts?.driftTotal ? 10 : 8); // Total Qty: 10 → +2 unallocated; 8 → reconciled exactly
     r[119] = 99; // bonus (ignored)
     r[120] = 99999; // total val (ignored)
     sheet.addRow(r);
@@ -899,6 +899,32 @@ export async function runWeeklySalesImportTests() {
     });
     assert.equal(missing.ok, true, "PS parses with missing stock file");
     if (missing.ok) assert.equal(missing.result.status, "blocked", "PS blocks when one file is missing");
+
+    // A zero or blank total over outlets that sold cancels nothing: the outlets stand and the uploader is
+    // told (Lacto Advanced 1 and 2, week 4 of November 2026: 648 and 460 units read as zero).
+    for (const total of [0, ""] as const) {
+      const zeroTotal = await parseWeeklyWorkbookBuffer({
+        salesBuffer: await psSalesWorkbook({ total }),
+        stockBuffer: await psStockWorkbook(),
+        distributorCode: "PS",
+        distributorName: "Overseas",
+        fileName: "PS.xlsx",
+        references: references(),
+        aliasIndex: aliases,
+        branchMapIndex: branch,
+        periodDate: "2026-06-06",
+      });
+      const what = total === "" ? "blank" : "zero";
+      assert.equal(zeroTotal.ok, true);
+      if (!zeroTotal.ok) continue;
+      assert.equal(zeroTotal.result.status, "validated", `PS: a ${what} total is reported, never blocks the upload`);
+      assert.equal(zeroTotal.rows.reduce((sum, row) => sum + row.netQty, 0), 8, `PS: a ${what} total keeps what the outlets sold`);
+      assert.ok(!zeroTotal.rows.some((row) => row.branchCode === "UNALLOCATED_POS"), `PS: a ${what} total writes no cancelling line`);
+      assert.ok(
+        (zeroTotal.result.advisories ?? []).some((line) => line.includes('"Total Qty" for SAGINKGO') && line.includes("says 0") && line.includes("read 8")),
+        `PS: the uploader is told the ${what} total disagrees with the outlets`,
+      );
+    }
 
     // Both files, Total Qty matches outlet sum exactly (no unallocated row).
     const exact = await parseWeeklyWorkbookBuffer({
