@@ -29,6 +29,7 @@ import {
   type ValidationReviewOutcome,
 } from "@/lib/phoenix-crm/validation-review-filters";
 import type { EarlierDecision } from "@/lib/phoenix-crm/earlier-decision";
+import { compareNamesInArabicOrder } from "@/lib/phoenix-crm/name-order";
 import type { ScheduleHeldBecause, ScheduleLegibility, ScheduleProblem } from "@/lib/phoenix-crm/schedule-rules";
 import type { ReopenedCustomerRow, SharedPlaceBoardRow, ValidatedPlaceRow, ValidationReviewRow } from "@/lib/phoenix-crm/view-types";
 import { compareOldestFirst } from "@/lib/phoenix-crm/waiting-rules";
@@ -251,13 +252,14 @@ const STATE_ORDER: Record<SeatedState, number> = { waiting: 0, in_use: 1, reject
  * 🔴 THE CUSTOMERS WAITING INSIDE ONE BUILDING ARE LISTED OLDEST FIRST TOO (owner, 14 Nov 2026: "order
  * them by wait"). Live that day one held building listed its seven waiting customers by name, their
  * waits reading 5, 3, 5, 3, 5, 5, 3 days. A waiting customer's `at` is the instant his review was
- * opened, the same instant his "Waiting N days" is counted from. Everybody else keeps his name order.
+ * opened, the same instant his "Waiting N days" is counted from. Everybody else keeps his name order,
+ * which is the same on the server and on every phone (`name-order.ts`; a bare `localeCompare` is not).
  */
 function byStateThenWaitThenName(left: SeatedCustomer, right: SeatedCustomer): number {
   const state = STATE_ORDER[left.state] - STATE_ORDER[right.state];
   if (state !== 0) return state;
   if (left.state === "waiting") return compareOldestFirst({ at: left.at, id: left.key }, { at: right.at, id: right.key });
-  return left.customerName.localeCompare(right.customerName);
+  return compareNamesInArabicOrder(left.customerName, right.customerName);
 }
 
 /**

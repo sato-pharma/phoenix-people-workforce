@@ -145,9 +145,13 @@ function sources(): DeckSources {
   };
 }
 
-function venue(status: "active" | "held" | "retired", customers: Array<{ key: string; state: string }>): Pick<VenueGroup, "venue" | "customers"> {
+function venue(
+  status: "active" | "held" | "retired",
+  customers: Array<{ key: string; state: string }>,
+  decidedAtText: string | null = null,
+): Pick<VenueGroup, "venue" | "customers"> {
   return {
-    venue: { sharedPlaceId: "v1", status } as unknown as VenueGroup["venue"],
+    venue: { sharedPlaceId: "v1", status, decidedAtText } as unknown as VenueGroup["venue"],
     customers: customers as unknown as VenueGroup["customers"],
   };
 }
@@ -311,6 +315,12 @@ export function runPlaceReviewDeckTests(): void {
     [deckSeatItem("a")],
     "a rejected building is not itself waiting; a customer still being checked in it is",
   );
+  // An approved building draws no Approve since 30 Nov 2026, so as an item it could never be answered and
+  // its slide never slid on (code review, 23 Dec 2026).
+  const approvedBuilding = venue("active", [{ key: "a", state: "waiting" }, { key: "b", state: "in_use" }], "23 Dec 2026, 10:00");
+  assert.deepEqual(venueLiveItems(approvedBuilding), [deckSeatItem("a")], "🔴 an approved building is not waiting: only the customer still being checked in it is");
+  assert.equal(slideIsSettled({ live: venueLiveItems(approvedBuilding), decided: [deckSeatItem("a")] }), true, "🔴 so its slide slides on once that customer is answered");
+  assert.deepEqual(venueLiveItems(venue("active", [])), [deckSlideKey("venue", "v1")], "a building in use that nobody has decided still waits on itself");
 
   // ── 3 · The arrows, and no key that decides ─────────────────────────────────────────────────────
   const arrow = (key: string, overrides: Partial<Parameters<typeof deckArrowStep>[0]> = {}) =>
@@ -593,6 +603,8 @@ export function runPlaceReviewDeckTests(): void {
     assert.match(route, /canSettle: canSettleIntegrityCases\(viewer\)/, "the review never offers a button the settle route would refuse");
     const cases = stripComments(read("src/components/place-review-deck/deck-cases.ts"));
     assert.match(cases, /first: current\.first \?\? board\.cases/, "the tab keeps the cases as first read, so a settled case keeps its slide");
+    assert.match(cases, /if \(base\.status === "loading"\) \{\s*owedSession = session;\s*return;\s*\}/, "🔴 a read asked for while one is out is owed, never dropped");
+    assert.match(cases, /if \(owedSession === session\) loadDeckCases\(session\);/, "and it is asked the moment the read in flight comes back");
   }
 
   // ── 7 · The by-eye advice: a tag by the buttons, and the "approve" ones first ────────────────────

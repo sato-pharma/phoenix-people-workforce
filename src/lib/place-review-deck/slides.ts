@@ -317,13 +317,19 @@ export function deckStartOfBoardView(view: string): { tab: DeckTab; kind: DeckKi
 }
 
 /**
- * The items on a polyclinic's slide that are still waiting for him: the building itself while it is in
- * use or held (approving it, or keeping it, is the look he came for), and every seated customer the
+ * The items on a polyclinic's slide that are still waiting for him: the building itself while it is held
+ * or in use and never decided (approving it is the look he came for), and every seated customer the
  * system is still checking. A customer already in use is optional — he MAY reject one, and nothing
  * waits on it — so he is not an item.
+ *
+ * 🔴 AN APPROVED BUILDING IS NOT WAITING (code review, 23 Dec 2026). Since 30 Nov 2026 it draws no Approve
+ * (`buildingDecisionControls`: in use with a decision on it), so as an item it could never be answered and
+ * its slide never slid on, however many of its customers he answered. The same test, written here because
+ * this file stays free of the board's own modules.
  */
 export function venueLiveItems(group: Pick<VenueGroup, "venue" | "customers">): string[] {
-  const items = group.venue.status === "retired" ? [] : [deckSlideKey("venue", group.venue.sharedPlaceId)];
+  const approved = group.venue.status === "active" && Boolean(group.venue.decidedAtText);
+  const items = group.venue.status === "retired" || approved ? [] : [deckSlideKey("venue", group.venue.sharedPlaceId)];
   for (const customer of group.customers) {
     if (customer.state === "waiting") items.push(deckSeatItem(customer.key));
   }

@@ -135,7 +135,9 @@ export function usePlaceCheckRows({
         if (filters.outcome === "approved" && row.status !== "approved") return false;
         if (filters.outcome === "rejected" && row.status !== "rejected") return false;
         if (!decidedByMatches(row.decidedByName, filters.decider)) return false;
-        return matchesValidationReviewFilters(row, filters) && withinValidationReviewPeriod(row.createdAt, cutoff);
+        // A decided row's own date is the day it was decided (code review, 23 Dec 2026): read by its capture
+        // day, a place captured last week and rejected today was missing from History under Today.
+        return matchesValidationReviewFilters(row, filters) && withinValidationReviewPeriod(row.decidedAt ?? row.createdAt, cutoff);
       }),
     [clinicDecided, filters, cutoff],
   );

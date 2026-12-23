@@ -106,11 +106,13 @@ export function ValidationReviewsBoard(props: PlaceCheckBoardProps) {
           {/* Their re-read after a decision failed: the numbers on screen are the ones from before it. */}
           {summaryStale !== null && !complete ? <FiguresNotCounted error={summaryStale} onRetry={reloadSummary} stale /> : null}
 
+          {/* The filters run here, on the rows the read returned: they cannot reach a row it left out, and
+              the places in use are cut by id, not by age (code review, 23 Dec 2026). */}
           {capped.reviews || capped.validated || capped.reopened || capped.sharedPlaces ? (
             <AdminCallout tone="warning">
               <span>
-                This page is showing the newest rows only: there are more than it can hold in one read. Narrow the period or the
-                filters to reach the older ones.
+                Some rows are missing from this page: there are more than it can read at once. Narrowing the period or the
+                filters does not bring them back.
               </span>
             </AdminCallout>
           ) : null}

@@ -7,6 +7,8 @@
  * rows carry every field a filter reads, so one set of functions narrows all three sections.
  */
 
+import { compareNamesInArabicOrder } from "@/lib/phoenix-crm/name-order";
+
 /**
  * Which sections are shown. "all" is everything; the rest narrow to one outcome.
  *
@@ -75,13 +77,16 @@ export type ValidationReviewFilterable = {
   photoDistrict?: string | null;
 };
 
-/** The distinct, non-empty values of a column across every row, sorted for a dropdown. */
+/**
+ * The distinct, non-empty values of a column across every row, sorted for a dropdown: the same order on the
+ * server and on every phone (`name-order.ts`), never the engine's own language.
+ */
 export function distinctValues(values: ReadonlyArray<string | null | undefined>): string[] {
   const seen = new Set<string>();
   for (const value of values) {
     if (typeof value === "string" && value.trim().length > 0) seen.add(value);
   }
-  return [...seen].sort((left, right) => left.localeCompare(right));
+  return [...seen].sort(compareNamesInArabicOrder);
 }
 
 /** The oldest timestamp a period allows, or null for "any time". `now` is injectable so a test is deterministic. */

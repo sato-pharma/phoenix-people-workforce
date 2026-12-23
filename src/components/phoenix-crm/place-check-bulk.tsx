@@ -154,6 +154,14 @@ export function BulkDecideBar<Row>({
     // that failed stay where they are with their reason beside them. A re-read already waiting for the
     // decisions to pause is dropped first: this one reads the same page now.
     if (failed.length < targets.length) picks.clear();
+    // 🔴 A COMMENT BELONGS TO THE RUN IT WAS WRITTEN FOR (code review, 23 Dec 2026). The comment and the
+    // reason stayed in the box after a run, so the next bulk answer on other rows sent the same comment to
+    // their reps and managers. A run that left nothing to retry empties both; one with rows still to
+    // answer keeps them for the retry.
+    if (failed.length === 0) {
+      setNote("");
+      setReason("");
+    }
     placeCheckReread.refreshNow(() => router.refresh());
   }
 

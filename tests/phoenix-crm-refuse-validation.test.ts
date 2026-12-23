@@ -287,6 +287,10 @@ function checkRejectAfterApproval(): void {
 function checkBulkDecide(): void {
   const bulk = placeCheckSplitSource("place-check-bulk", read);
 
+  // A comment belongs to the run it was written for (code review, 23 Dec 2026): left in the box, the next
+  // bulk answer sent it to other reps and their managers.
+  assert.match(bulk, /if \(failed\.length === 0\) \{\s*setNote\(""\);\s*setReason\(""\);\s*\}/, "🔴 a run that left nothing to retry empties the comment and the reason");
+
   // No route of its own, and no decision of its own: each action is handed in by the screen.
   assert.doesNotMatch(bulk, /\/api\//, "the bulk bar names no route — each action is the screen's own request");
   assert.match(bulk, /run: \(row: Row, answer: BulkAnswer\) => Promise<unknown>/, "an action IS the one row request the page already makes — `crmPost` hands back a value");

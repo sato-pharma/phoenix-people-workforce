@@ -95,7 +95,10 @@ export async function loadValidationReviews(
     readEveryPage<Row>(reviewsOf(true), { maxRows: 50_000, whenFull: "stop", what: "The place checks waiting", uniqueBy: (row) => String(row.id) }),
     // Every decision is three pages today (2,021 decided, 16 Nov 2026): asked for together, not one after
     // another. The recent ones are a single page, so that read stays one page at a time.
-    readEveryPage<Row>(reviewsOf(false), { maxRows: 5_000, whenFull: "stop", what: "The place checks decided", uniqueBy: (row) => String(row.id), concurrentPages: options.everyDecision ? 3 : 1 }),
+    // 🔴 Its ceiling is the waiting read's (code review, 23 Dec 2026): it was 5,000 with 3,185 decided on
+    // production that day, about 31 more a day. Past it the rows captured first leave the page, and a place
+    // has one review row for all time, so an old place rejected yesterday would lose its "Approve after all".
+    readEveryPage<Row>(reviewsOf(false), { maxRows: 50_000, whenFull: "stop", what: "The place checks decided", uniqueBy: (row) => String(row.id), concurrentPages: options.everyDecision ? 3 : 1 }),
   ]);
   throwIfError(waitingRead.error);
   throwIfError(decidedRead.error);
