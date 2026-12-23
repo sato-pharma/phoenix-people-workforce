@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 
+import { withoutNamedHost } from "@/lib/error-monitor/browser-noise";
 import { isCrossOriginMaskedMessage } from "@/lib/error-monitor/cross-origin-masked";
 import { extractTopComponent } from "@/lib/error-monitor/message-decode";
 import { describeThirdPartyStack } from "@/lib/error-monitor/third-party-stack";
@@ -254,7 +255,7 @@ export function messageTemplate(rawMessage: string | null | undefined, options: 
   const react = message.match(/react\.dev\/errors\/(\d+)/) ?? message.match(/Minified React error #(\d+)/);
   if (react) return `react:${react[1]}`;
   if (isCrossOriginMaskedMessage(message)) return "masked-script-error";
-  if (NETWORK_FAILURE_MESSAGES.has(message.toLowerCase())) return "network:fetch-failed";
+  if (NETWORK_FAILURE_MESSAGES.has(withoutNamedHost(message).toLowerCase())) return "network:fetch-failed";
   if (isStaleDeployChunkError(new Error(message))) return "stale-chunk";
 
   // Reading a property of null/undefined — the three engines' spellings, old and new V8.

@@ -81,6 +81,7 @@ export function runSystemAuditSignatureTests() {
   assert.equal(messageTemplate('Unknown customer "Dr Ahmed" at a.b@sato.com'), "Unknown customer <str> at <email>");
   assert.equal(messageTemplate("Script error."), "masked-script-error");
   assert.equal(messageTemplate("TypeError: Failed to fetch"), "network:fetch-failed");
+  assert.equal(messageTemplate("TypeError: Failed to fetch (phoenix-hr.satopharma.com)"), "network:fetch-failed", "Chrome naming the host is the same failure");
   assert.equal(messageTemplate("Loading chunk 812 failed."), "stale-chunk");
   assert.equal(messageTemplate("t.items.map is not a function"), "not-a-function:map");
   assert.equal(messageTemplate("e.items.map is not a function"), "not-a-function:map", "minified local names must not split one failure");
