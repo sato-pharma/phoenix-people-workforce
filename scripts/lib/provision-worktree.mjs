@@ -103,7 +103,7 @@ export function provisionDir(dir, primaryRoot, candidates, { force = false, dryR
  * @param {string[]} worktreeDirs absolute worktree paths (e.g. from `git worktree list`)
  * @param {string[]} candidates  env filenames found gitignored in the primary root
  * @param {{ force?: boolean, dryRun?: boolean, skip?: string[] }} [options]
- * @returns {ReturnType<typeof provisionDir>[]}
+ * @returns {(ReturnType<typeof provisionDir> & { error?: string })[]} `error` when that folder could not be provisioned
  */
 export function sweepWorktrees(
   primaryRoot,
@@ -115,7 +115,15 @@ export function sweepWorktrees(
   const results = [];
   for (const dir of worktreeDirs) {
     if (skipSet.has(path.resolve(dir))) continue;
-    results.push(provisionDir(dir, primaryRoot, candidates, { force, dryRun }));
+    try {
+      results.push(provisionDir(dir, primaryRoot, candidates, { force, dryRun }));
+    } catch (e) {
+      // One locked or unwritable folder must not leave every later one unprovisioned.
+      results.push({
+        dir, present: true, linked: [], skipped: [], removed: [], setAside: [], modulesStatus: "skipped",
+        error: String(e?.message ?? e),
+      });
+    }
   }
   return results;
 }

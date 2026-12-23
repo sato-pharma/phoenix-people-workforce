@@ -551,8 +551,9 @@ under 40,000 first: a bigger file would reach that session cut.
   between those two markers is preserved, so a rule added one line below the end marker was erased by the
   next build with nothing said: two recruitment rules merged that way (#1482) and another branch's mirror
   refresh dropped both within the hour. `build.mjs` now moves such a bullet inside the markers, word for
-  word, and prints a `NOTE` naming it. Prose outside the markers that is not a `- ` bullet is still
-  rewritten.
+  word, and prints a `NOTE` naming it. Since later that day it does
+  the same for every block written by hand, a heading, a paragraph or a table as well as a bullet: a file
+  whose end marker was lost still came back without its headings and its "moved to" notes.
 
 **The upkeep — `scripts/module-memory/maintain.mjs`** (bare: a dry run; `--apply`: writes, then
 rebuilds). The fold runs it in its own worktree after filing the notes, and its PR carries a "Memory

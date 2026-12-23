@@ -16,7 +16,8 @@
  *   - `phoenix_crm_unplanned_visits`, `manager_pending` / `sfe_pending`;
  *   - `phoenix_crm_plan_edit_requests`, `manager_pending` / `sfe_pending`, on a week that still has a
  *     day ahead — the same window the Team tab lists them in (`loadPlanEditRows`); a request whose week
- *     is over has nothing left to change and is not anyone's to be chased for.
+ *     is over has nothing left to change and is not anyone's to be chased for;
+ *   - a manager's own sent week (owner, 2026-12-23), through the Approvals Hub queue's own read.
  */
 
 import { addDaysIso } from "@/lib/crm/dates";
@@ -28,17 +29,25 @@ import {
   APPROVAL_NUDGE_AFTER_MS,
   composeApprovalNudges,
   listRequestStage,
+  managerWeekWaiting,
   pendingStage,
   waitingSinceOf,
   type ApprovalNudgeNotice,
   type WaitingApproval,
+  type WaitingManagerWeek,
 } from "@/lib/phoenix-crm/approval-nudge-rules";
 import { plannableWeeks } from "@/lib/phoenix-crm/calendar";
 import { isWithRep } from "@/lib/phoenix-crm/list-request-rules";
 import { seatIdIsInLiveTeam } from "@/lib/phoenix-crm/live-team-rules";
+import { isSeatlessPlannerKind } from "@/lib/phoenix-crm/manager-plan-rules";
+import { personKey, type OrgIndex } from "@/lib/phoenix-crm/scope";
 import { textOrNull } from "@/lib/phoenix-crm/server/db";
+import { departedBy } from "@/lib/phoenix-crm/server/departures";
 import { loadLiveTeamSeatIds } from "@/lib/phoenix-crm/server/live-teams";
+import { loadOpenManagerWeeks } from "@/lib/phoenix-crm/server/manager-plan-queue";
+import type { ManagerPlanRow } from "@/lib/phoenix-crm/server/manager-plan-rows";
 import {
+  managerWeekIsForALiveTeam,
   PHOENIX_CRM_NOTIFICATION_CATEGORY,
   PHOENIX_CRM_NOTIFICATION_MODULE,
   PHOENIX_CRM_PORTAL_PATH,
@@ -51,6 +60,9 @@ import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 type Row = Record<string, unknown>;
+
+/** The Approvals Hub's plan page, where a manager's week is decided. */
+const MANAGER_WEEKS_PATH = "/employee-portals/approvals/plan";
 
 /** How many approvers are being sent their nudge at once. */
 const DELIVERIES_AT_ONCE = 4;
@@ -148,9 +160,42 @@ async function loadWaitingApprovals(raisedBefore: string, cairoToday: string): P
   return items;
 }
 
+/**
+ * The managers' weeks waiting on somebody, held to the gates their first notice passed: a live team, a
+ * seat still in the organogram, and an approver who has not left (one who has is told nothing, and the
+ * week counts as unaddressed). An unreadable leaver record fails open, as it does for that notice.
+ */
+export async function managerWeeksToChase(
+  plans: readonly ManagerPlanRow[],
+  org: OrgIndex,
+  live: ReadonlySet<string> | null,
+  cairoToday: string,
+  leftBy: typeof departedBy = departedBy,
+): Promise<WaitingManagerWeek[]> {
+  const weeks: WaitingManagerWeek[] = [];
+  for (const plan of plans) {
+    const waiting = managerWeekWaiting(plan, cairoToday);
+    if (!waiting) continue;
+    const seatless = isSeatlessPlannerKind(plan.plannerKind);
+    const seat = seatless || !plan.managerSeatId ? null : (org.seats.get(plan.managerSeatId) ?? null);
+    if (!seat && !seatless) continue;
+    if (live && !(await managerWeekIsForALiveTeam(seat, live))) continue;
+    weeks.push(waiting);
+  }
+  if (weeks.length === 0) return weeks;
+  try {
+    const left = await leftBy(weeks.map((week) => week.approverHrId), cairoToday);
+    return weeks.map((week) => (left.has(personKey(week.approverHrId) ?? "") ? { ...week, approverHrId: null } : week));
+  } catch (error) {
+    logError("Phoenix CRM could not read who has left", { error, labels: { event: "phoenix_crm_leavers_unread" } });
+    return weeks;
+  }
+}
+
 async function deliver(notice: ApprovalNudgeNotice): Promise<void> {
-  // The Team module's own page, where every one of these is decided.
-  const actionUrl = `${PHOENIX_CRM_PORTAL_PATH}/team`;
+  // The page where these are decided: the Team module's own, or the Approvals Hub for a manager's week.
+  const toHub = notice.opens === "hub";
+  const actionUrl = toHub ? MANAGER_WEEKS_PATH : `${PHOENIX_CRM_PORTAL_PATH}/team`;
   await createSystemNotificationForRecipients(
     {
       actionUrl,
@@ -163,7 +208,7 @@ async function deliver(notice: ApprovalNudgeNotice): Promise<void> {
       module: PHOENIX_CRM_NOTIFICATION_MODULE,
       priority: "normal",
       subjectHrId: notice.hrId,
-      telegram: { ctaLabel: "Open Team", ctaUrl: actionUrl },
+      telegram: { ctaLabel: toHub ? "Open Approvals Hub" : "Open Team", ctaUrl: actionUrl },
       title: notice.title,
     },
     [notice.hrId],
@@ -181,17 +226,19 @@ export async function runPhoenixCrmApprovalNudge(
 ): Promise<ApprovalNudgeRun> {
   const cairoToday = currentCairoDateOnlyIso(now);
   const raisedBefore = new Date(now.getTime() - APPROVAL_NUDGE_AFTER_MS).toISOString();
-  const [org, config, allItems, live] = await Promise.all([
+  const [org, config, allItems, live, managerPlans] = await Promise.all([
     loadPhoenixCrmOrg(),
     loadPhoenixCrmConfig(),
     loadWaitingApprovals(raisedBefore, cairoToday),
     loadLiveTeamSeatIds(cairoToday),
+    loadOpenManagerWeeks(),
   ]);
   // Only a LIVE team's approvals are chased (owner, 2026-10-08); an unreadable gate fails open.
   const items = live ? allItems.filter((item) => seatIdIsInLiveTeam(org.seats, item.seatId, live)) : allItems;
+  const managerWeeks = await managerWeeksToChase(managerPlans, org, live, cairoToday);
   // The SFE Managers are read only when an item is waiting at their step — most mornings none is.
   const sfeHrIds = items.some((item) => item.stage === "sfe") ? await sfeManagerHrIds() : [];
-  const plan = composeApprovalNudges({ org, items, sfeHrIds, openLines: openLineCodes(config.lineRollout, cairoToday), now, cairoToday });
+  const plan = composeApprovalNudges({ org, items, managerWeeks, sfeHrIds, openLines: openLineCodes(config.lineRollout, cairoToday), now, cairoToday });
 
   // Several approvers at once rather than one after another (Phoenix CRM performance audit,
   // 2026-10-16); anyone sent more than one still gets his in their order. Every send is still

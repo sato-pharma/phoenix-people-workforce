@@ -17,11 +17,14 @@ import {
   composeApprovalNudges,
   isOverdue,
   listRequestStage,
+  managerWeekWaiting,
   pendingStage,
   waitingSinceOf,
   type WaitingApproval,
 } from "../src/lib/phoenix-crm/approval-nudge-rules.ts";
 import { buildOrgIndex, type OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
+import { managerWeeksToChase } from "../src/lib/phoenix-crm/server/approval-nudge.ts";
+import { managerPlanRowOf, type ManagerPlanRow } from "../src/lib/phoenix-crm/server/manager-plan-rows.ts";
 import { findAccessRegistryEntry } from "../src/lib/security/access-registry.ts";
 
 /**
@@ -77,7 +80,27 @@ function cronField(field: string, max: number): Set<number> {
   return values;
 }
 
-export function runPhoenixCrmApprovalNudgeTests() {
+/** A manager's sent week, through the app's own row reader. 3 October 2026 is a Saturday, its Thursday the 8th. */
+function managerWeek(overrides: Record<string, unknown> = {}): ManagerPlanRow {
+  const row = managerPlanRowOf({
+    id: "week-1",
+    manager_hr_id: "D-A",
+    manager_seat_id: "DM-A",
+    planner_kind: "dm",
+    week_start: "2026-10-03",
+    status: "submitted",
+    version: 1,
+    submitted_at: hoursAgo(30),
+    first_approver_hr_id: "N-1",
+    second_approver_hr_id: null,
+    is_test: false,
+    ...overrides,
+  });
+  assert.ok(row, "the fixture reads as a week");
+  return row;
+}
+
+export async function runPhoenixCrmApprovalNudgeTests() {
   // ── Which step, and since when ─────────────────────────────────────────────────────────────────
   {
     assert.equal(listRequestStage(null), "manager", "a grade change has no stage: it is the territory's reviewer's alone");
@@ -105,15 +128,15 @@ export function runPhoenixCrmApprovalNudgeTests() {
   // ── The words: counts by kind, in his own sentence ─────────────────────────────────────────────
   {
     assert.equal(
-      approvalCountsText({ list_request: 3, unplanned_visit: 1, plan_edit: 1, weekly_plan: 0 }),
+      approvalCountsText({ list_request: 3, unplanned_visit: 1, plan_edit: 1, weekly_plan: 0, manager_week: 0 }),
       "3 list requests, 1 off-plan visit and 1 request to edit a week",
       "the owner's own sentence",
     );
-    assert.equal(approvalCountsText({ list_request: 1, unplanned_visit: 0, plan_edit: 0, weekly_plan: 0 }), "1 list request");
-    assert.equal(approvalCountsText({ list_request: 0, unplanned_visit: 2, plan_edit: 0, weekly_plan: 0 }), "2 off-plan visits");
-    assert.equal(approvalCountsText({ list_request: 1, unplanned_visit: 0, plan_edit: 2, weekly_plan: 0 }), "1 list request and 2 requests to edit a week", "a kind with nothing waiting is not named");
+    assert.equal(approvalCountsText({ list_request: 1, unplanned_visit: 0, plan_edit: 0, weekly_plan: 0, manager_week: 0 }), "1 list request");
+    assert.equal(approvalCountsText({ list_request: 0, unplanned_visit: 2, plan_edit: 0, weekly_plan: 0, manager_week: 0 }), "2 off-plan visits");
+    assert.equal(approvalCountsText({ list_request: 1, unplanned_visit: 0, plan_edit: 2, weekly_plan: 0, manager_week: 0 }), "1 list request and 2 requests to edit a week", "a kind with nothing waiting is not named");
 
-    const many = approvalNudgeNotice({ hrId: "D-1", counts: { list_request: 3, unplanned_visit: 1, plan_edit: 1, weekly_plan: 0 }, cairoToday: "2026-10-02" });
+    const many = approvalNudgeNotice({ hrId: "D-1", counts: { list_request: 3, unplanned_visit: 1, plan_edit: 1, weekly_plan: 0, manager_week: 0 }, cairoToday: "2026-10-02" });
     assert.equal(many?.title, APPROVAL_NUDGE_TITLE);
     assert.equal(APPROVAL_NUDGE_TITLE, "Waiting on you for more than a day");
     assert.equal(
@@ -121,25 +144,25 @@ export function runPhoenixCrmApprovalNudgeTests() {
       "3 list requests, 1 off-plan visit and 1 request to edit a week have waited more than a day. Open Team in Phoenix CRM to decide them.",
     );
     assert.equal(many?.idempotencyKey, "phoenix_crm:approval_nudge:D-1:2026-10-02", "one per approver per Cairo day");
-    const one = approvalNudgeNotice({ hrId: "D-1", counts: { list_request: 0, unplanned_visit: 1, plan_edit: 0, weekly_plan: 0 }, cairoToday: "2026-10-03" });
+    const one = approvalNudgeNotice({ hrId: "D-1", counts: { list_request: 0, unplanned_visit: 1, plan_edit: 0, weekly_plan: 0, manager_week: 0 }, cairoToday: "2026-10-03" });
     assert.equal(one?.message, "1 off-plan visit has waited more than a day. Open Team in Phoenix CRM to decide it.", "one item, said as one");
     assert.notEqual(one?.idempotencyKey, many?.idempotencyKey, "a new day is a new key");
-    assert.equal(approvalNudgeNotice({ hrId: "D-1", counts: { list_request: 0, unplanned_visit: 0, plan_edit: 0, weekly_plan: 0 }, cairoToday: "2026-10-02" }), null, "nothing overdue, no message");
+    assert.equal(approvalNudgeNotice({ hrId: "D-1", counts: { list_request: 0, unplanned_visit: 0, plan_edit: 0, weekly_plan: 0, manager_week: 0 }, cairoToday: "2026-10-02" }), null, "nothing overdue, no message");
 
     // ── The sent weekly plan (2026-10-08) — the thing the module sends most and nudged least ──────
     //
     // It was missing from the run entirely: a week could sit `submitted` for days on the one notice
     // sent the evening it arrived, while the rep who sent it could not change a day of it.
     assert.ok(APPROVAL_KINDS.includes("weekly_plan"), "a sent week is one of the things that waits on a person");
-    assert.equal(APPROVAL_KINDS[0], "weekly_plan", "named FIRST: it is the one that holds a rep's whole week");
+    assert.deepEqual(APPROVAL_KINDS.slice(0, 2), ["manager_week", "weekly_plan"], "the whole weeks are named FIRST: a manager's own, then a rep's");
     assert.equal(
-      approvalCountsText({ list_request: 1, unplanned_visit: 0, plan_edit: 0, weekly_plan: 2 }),
+      approvalCountsText({ list_request: 1, unplanned_visit: 0, plan_edit: 0, weekly_plan: 2, manager_week: 0 }),
       "2 weekly plans and 1 list request",
       "the weeks lead the sentence",
     );
-    assert.equal(approvalCountsText({ list_request: 0, unplanned_visit: 0, plan_edit: 0, weekly_plan: 1 }), "1 weekly plan");
+    assert.equal(approvalCountsText({ list_request: 0, unplanned_visit: 0, plan_edit: 0, weekly_plan: 1, manager_week: 0 }), "1 weekly plan");
     assert.equal(
-      approvalNudgeNotice({ hrId: "D-1", counts: { list_request: 0, unplanned_visit: 0, plan_edit: 0, weekly_plan: 1 }, cairoToday: "2026-10-08" })?.message,
+      approvalNudgeNotice({ hrId: "D-1", counts: { list_request: 0, unplanned_visit: 0, plan_edit: 0, weekly_plan: 1, manager_week: 0 }, cairoToday: "2026-10-08" })?.message,
       "1 weekly plan has waited more than a day. Open Team in Phoenix CRM to decide it.",
     );
 
@@ -195,7 +218,7 @@ export function runPhoenixCrmApprovalNudgeTests() {
       item("unplanned_visit", "A2", "sfe", 26),
       item("plan_edit", "V1", "manager", 40), // a chain with nobody in it
     ];
-    const plan = composeApprovalNudges({ org, items, sfeHrIds: sfe, openLines, now: NOW, cairoToday: "2026-10-02" });
+    const plan = composeApprovalNudges({ org, items, sfeHrIds: sfe, managerWeeks: [], openLines, now: NOW, cairoToday: "2026-10-02" });
     assert.equal(plan.overdue, 8, "everything raised more than a day ago, whoever it waits on");
     assert.equal(plan.unaddressed, 3, "a closed line, a territory gone, and a chain with nobody in it are told to nobody");
     assert.deepEqual(
@@ -212,17 +235,79 @@ export function runPhoenixCrmApprovalNudgeTests() {
     assert.ok(!plan.notices.some((notice) => notice.hrId.startsWith("R-")), "and a rep is never told about his own request here");
 
     // No SFE Manager on file: the SFE step's items are told to nobody — never handed to a manager instead.
-    const noSfe = composeApprovalNudges({ org, items, sfeHrIds: [], openLines, now: NOW, cairoToday: "2026-10-02" });
+    const noSfe = composeApprovalNudges({ org, items, sfeHrIds: [], managerWeeks: [], openLines, now: NOW, cairoToday: "2026-10-02" });
     assert.equal(noSfe.unaddressed, 5);
     assert.deepEqual(noSfe.notices.map((notice) => notice.hrId), ["D-A", "N-1"]);
 
     // The same person twice in the SFE list (two spellings of one id) is still one message.
-    const twice = composeApprovalNudges({ org, items: [item("plan_edit", "A1", "sfe", 30)], sfeHrIds: ["S-1", "s-1"], openLines, now: NOW, cairoToday: "2026-10-02" });
+    const twice = composeApprovalNudges({ org, items: [item("plan_edit", "A1", "sfe", 30)], sfeHrIds: ["S-1", "s-1"], managerWeeks: [], openLines, now: NOW, cairoToday: "2026-10-02" });
     assert.equal(twice.notices.length, 1, "one person, one message");
     assert.equal(twice.notices[0].counts.plan_edit, 1, "and the item counted once for him");
 
     // Nothing overdue, nothing sent.
-    assert.deepEqual(composeApprovalNudges({ org, items: [item("list_request", "A1", "manager", 3)], sfeHrIds: sfe, openLines, now: NOW, cairoToday: "2026-10-02" }).notices, []);
+    assert.deepEqual(composeApprovalNudges({ org, items: [item("list_request", "A1", "manager", 3)], sfeHrIds: sfe, managerWeeks: [], openLines, now: NOW, cairoToday: "2026-10-02" }).notices, []);
+  }
+
+  // ── A manager's own sent week (owner, 2026-12-23: "Add them") ───────────────────────────────────
+  {
+    const today = "2026-10-02";
+    // Whose turn, and since when.
+    assert.deepEqual(managerWeekWaiting(managerWeek(), today), { approverHrId: "N-1", waitingSince: hoursAgo(30) }, "a sent week waits on the approver stored on it, from the send");
+    const second = managerWeek({ status: "first_approved", second_approver_hr_id: "C-1", submitted_at: hoursAgo(90), first_decided_at: hoursAgo(5) });
+    assert.deepEqual(managerWeekWaiting(second, today), { approverHrId: "C-1", waitingSince: hoursAgo(5) }, "the second approver waits from the first one's yes, never from the send");
+    for (const status of ["draft", "returned", "approved"]) {
+      assert.equal(managerWeekWaiting(managerWeek({ status }), today), null, `a ${status} week waits on no approver`);
+    }
+    assert.ok(managerWeekWaiting(managerWeek(), "2026-10-08"), "on its own Thursday it can still be decided");
+    assert.equal(managerWeekWaiting(managerWeek(), "2026-10-09"), null, "after its Thursday nobody can decide it, so nobody is chased for it");
+    assert.equal(managerWeekWaiting(managerWeek({ first_approver_hr_id: "D-A" }), today)?.approverHrId, null, "nobody is chased to decide his own week");
+
+    // The gates its first notice passed.
+    const org = buildOrgIndex([
+      seat({ seatId: "NSM", tier: "NSM", path: ["NSM"], occupantHrId: "N-1" }),
+      seat({ seatId: "DM-A", tier: "DM", parentSeatId: "NSM", path: ["NSM", "DM-A"], occupantHrId: "D-A" }),
+      seat({ seatId: "DM-B", tier: "DM", parentSeatId: "NSM", path: ["NSM", "DM-B"], occupantHrId: "D-B" }),
+    ]);
+    const live = new Set(["DM-A"]);
+    const nobodyLeft = async () => new Set<string>();
+    const chase = (plans: ManagerPlanRow[], left: () => Promise<Set<string>> = nobodyLeft) => managerWeeksToChase(plans, org, live, today, left);
+    assert.equal((await chase([managerWeek()])).length, 1, "a live team's manager");
+    assert.deepEqual(await chase([managerWeek({ manager_hr_id: "D-B", manager_seat_id: "DM-B" })]), [], "a team that has not started tells nobody");
+    assert.deepEqual(await chase([managerWeek({ manager_seat_id: "GONE" })]), [], "nor does a seat no longer in the organogram");
+    assert.equal((await chase([managerWeek({ manager_hr_id: "P-1", manager_seat_id: null, planner_kind: "pm" })])).length, 1, "a product manager sits on no seat and is chased for all the same");
+    assert.equal((await chase([managerWeek()], async () => new Set(["N-1"])))[0].approverHrId, null, "an approver who has left is told nothing");
+    const logged = console.error;
+    console.error = () => undefined;
+    try {
+      const unread = await chase([managerWeek()], async () => { throw new Error("unreadable"); });
+      assert.equal(unread[0].approverHrId, "N-1", "an unreadable leaver record never silences the reminder");
+    } finally {
+      console.error = logged;
+    }
+
+    // One message a person, whatever waits on him, opening the page where it is decided.
+    const territories = buildOrgIndex([
+      seat({ seatId: "NSM", tier: "NSM", path: ["NSM"], occupantHrId: "N-1" }),
+      seat({ seatId: "DM-B", tier: "DM", parentSeatId: "NSM", path: ["NSM", "DM-B"] }),
+      seat({ seatId: "B1", tier: "REP", parentSeatId: "DM-B", path: ["NSM", "DM-B", "B1"], occupantHrId: "R-B1" }),
+    ]);
+    const compose = (managerWeeks: Array<{ approverHrId: string | null; waitingSince: string }>, items: WaitingApproval[] = []) =>
+      composeApprovalNudges({ org: territories, items, managerWeeks, sfeHrIds: [], openLines: new Set(["pedia"]), now: NOW, cairoToday: today });
+    const listRequest: WaitingApproval = { kind: "list_request", seatId: "B1", stage: "manager", waitingSince: hoursAgo(30) };
+    const waits = (approverHrId: string | null, hours: number) => ({ approverHrId, waitingSince: hoursAgo(hours) });
+
+    const one = compose([waits("C-1", 30)]).notices;
+    assert.deepEqual(one.map((n) => [n.hrId, n.opens, n.message]), [["C-1", "hub", "1 manager's weekly plan has waited more than a day. Open the Approvals Hub to decide it."]]);
+    assert.equal(compose([waits("C-1", 30), waits("c-1", 40)]).notices[0].message, "2 managers' weekly plans have waited more than a day. Open the Approvals Hub to decide them.");
+    const both = compose([waits("N-1", 30)], [listRequest]).notices;
+    assert.deepEqual(
+      both.map((n) => [n.hrId, n.opens, n.message]),
+      [["N-1", "hub", "1 manager's weekly plan and 1 list request have waited more than a day. Decide the manager's weekly plan in the Approvals Hub, and the rest in Team in Phoenix CRM."]],
+      "both kinds are still ONE message, and it says where each is decided",
+    );
+    assert.equal(compose([], [listRequest]).notices[0].opens, "team", "with no manager's week it opens Team, as before");
+    assert.deepEqual(compose([waits("C-1", 20)]), { notices: [], overdue: 0, unaddressed: 0 }, "a day has to pass first");
+    assert.deepEqual(compose([waits(null, 30)]), { notices: [], overdue: 1, unaddressed: 1 }, "nobody to tell is counted, never dropped in silence");
   }
 
   // ── The sender: real entries, the four queues, never email ─────────────────────────────────────
@@ -240,7 +325,13 @@ export function runPhoenixCrmApprovalNudgeTests() {
     assert.ok(runner.includes('.eq("status", "pending")'), "a list request still waiting");
     assert.equal((runner.match(/\.in\("status", \["manager_pending", "sfe_pending"\]\)/g) ?? []).length, 2, "an off-plan visit or a week-edit at the manager's or SFE's step — never HR's");
     assert.ok(runner.includes('.gte("week_start", addDaysIso(cairoToday, -5))'), "a week-edit only while its week has a day ahead — the Team tab's own window");
-    assert.ok(runner.includes("const actionUrl = `${PHOENIX_CRM_PORTAL_PATH}/team`;"), "it opens Team, where every one of these is decided");
+    assert.ok(runner.includes("const actionUrl = toHub ? MANAGER_WEEKS_PATH : `${PHOENIX_CRM_PORTAL_PATH}/team`;"), "it opens Team, or the Hub when a manager's week is among them");
+    assert.ok(runner.includes('const toHub = notice.opens === "hub";'), "as the rules say, never decided here");
+    assert.ok(runner.includes('const MANAGER_WEEKS_PATH = "/employee-portals/approvals/plan";'));
+    assert.ok(existsSync("app/employee-portals/approvals/plan/page.tsx"), "and that page exists");
+    assert.ok(runner.includes("loadOpenManagerWeeks(),"), "the managers' weeks come from the Hub queue's own read");
+    assert.ok(runner.includes("managerWeeks, sfeHrIds,"), "and reach the composer");
+    assert.match(source("src/lib/phoenix-crm/server/manager-plan-queue.ts"), /export async function loadOpenManagerWeeks\(\)[^{]*\{\s*return loadOpenPlans\(false\);/, "real weeks only");
     assert.ok(runner.includes("composeApprovalNudges("), "who is told is the rules' answer, never a second copy");
     assert.ok(runner.includes("await sfeManagerHrIds()"), "and the SFE step is the plan-edit notices' own resolver");
 

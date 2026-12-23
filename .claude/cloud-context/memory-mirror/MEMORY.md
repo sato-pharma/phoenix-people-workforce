@@ -33,6 +33,10 @@
 
 ## Inbox — new notes land here
 
+- [Weekly sales against the monthly files, May to November 2026](weekly-against-monthly-files-may-to-november-2026.md) - 23 Dec; September's cancelled 7,500-can Lacto sale (EGP 2,025,000) taken out on his word, how to undo it; July direct orders matched to the closing; before July the monthly file puts Rispadex Syp under Conviban 100.
+- 🔴 [Phoenix CRM: merging two cards of one hospital under two names](merging-two-phoenix-crm-cards-with-different-names.md) - 23 Dec, his "Merge the doubles", four done; both on one plan day = ask him, never work around it; afternoon-only reps (`work_half`) owe no hospital visit.
+- 🔴 [A local Phoenix cuts reps off Telegram](local-runs-cut-reps-off-telegram.md) - 23 Dec; "chat not found" = our test bot, never the rep; read the connection today before calling anybody unreachable.
+- [Weekly sales, October and November 2026: two Overseas corrections](weekly-october-2026-moved-depot-sales-corrected.md) - 23 Dec; October counted twice, November Lacto cancelled by a zero total; both corrected on his choice, how to undo them; December (EGP 20,916) waits for the final Overseas file, his word; 🔴 never correct another month without the same proof against the monthly file.
 - 🔴 [Phoenix CRM: approving a building now validates its hospital by itself](approved-building-does-not-validate-the-hospital-row.md) - 23 Dec, PR 1492; an old one is dated by hand with the ORIGINAL approval date, his word: never today's date.
 - 🔴 [Satoslim materials folder: only finished work we made](satoslim-materials-folder-only-finished-work.md) - 23 Dec, his word; no screenshots, references, Noor or Fatma videos, old product papers, rejects or order sheets; when he points at two files he means the whole kind, in every subfolder.
 - [Satoslim: the twelve motion clips and the two-box post](satoslim-motion-clips-verdict-2026-12-23.md) - 23 Dec; which clips may be used and why; 🔴 the two-box offer video is WITHDRAWN (ordinary, about 6 of 10); never offer a flat box-and-price card as a post.

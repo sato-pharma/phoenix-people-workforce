@@ -174,8 +174,8 @@ export function runMemoryIndexReachabilityTests() {
   assert.match(withRelocated, /over budget/, "it must name the cost: MEMORY.md goes back over budget");
   assert.match(
     withRelocated,
-    /relocate it into AGENTS\.md/,
-    "a real orphan's remedy must offer relocation as a third destination, not just the two indexes",
+    /under .## Inbox. in[^]*\.claude\/rules\/<module>\.md, never in AGENTS\.md/,
+    "a real orphan goes to the inbox and its rule to the module, never into AGENTS.md (AGENTS.md 2.2)",
   );
   assert.match(withRelocated, /1 orphan\(s\)/, "the genuine orphan must still be reported");
 
@@ -351,6 +351,10 @@ export function runMemoryIndexReachabilityTests() {
     "--all must print every one",
   );
   assert.doesNotMatch(uncapped, /more not listed/, "nothing was withheld, so nothing may claim it was");
+  assert.match(uncapped, /## Inbox/, "a stranded note goes to the inbox, where the fold files it (AGENTS.md 2.2)");
+  const cli = readFileSync("scripts/memory-index-reachability.mjs", "utf8");
+  assert.doesNotMatch(cli, /relocate it into AGENTS\.md/, "the retired advice must not come back: module facts never go to AGENTS.md");
+  assert.match(cli, /if \(agentsFile === ""\)/, "the unreadable-AGENTS.md warning tests that file alone, or it can never fire");
 
   // The healthy path carries no alarm and offers no remedy nobody needs — the same discipline
   // section 6 pins on the advice lines.

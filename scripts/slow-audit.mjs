@@ -54,8 +54,8 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
-import { appendFileSync, createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { appendFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { pathToFileURL } from 'node:url';
@@ -273,6 +273,9 @@ function transcripts() {
  * dev-server-reaper.mjs and scratchpad-guard's `sweep` are deliberately ABSENT: they stop
  * processes and archive files. An audit must not act.
  *
+ * The project's own PreToolUse hooks are ONE probe: hook-dispatch.mjs runs them all in one process, so
+ * timing each as its own process measured a cost no call has paid since 2026-10-08.
+ *
  * @typedef {[label: string, script: string, args: string[], fires: string[]]} HookProbe
  *
  * @param {string} projectDir
@@ -284,15 +287,7 @@ export const HOOK_PROBES = (projectDir) => {
   return [
     ['weekly-review-readonly', path.join(g, 'weekly-review-readonly.mjs'), [], ['bash', 'edit']],
     ['scratchpad-guard pre', path.join(g, 'scratchpad-guard.mjs'), ['pre'], ['bash']],
-    ['bash-guard', path.join(p, 'bash-guard.mjs'), [], ['bash']],
-    ['push-typecheck-guard', path.join(p, 'push-typecheck-guard.mjs'), [], ['bash']],
-    ['module-memory-injector', path.join(p, 'module-memory-injector.mjs'), [], ['bash', 'edit', 'grep', 'read']],
-    ['trap-injector', path.join(p, 'trap-injector.mjs'), [], ['bash', 'edit', 'grep']],
-    ['session-lock beat', path.join(p, 'session-lock.mjs'), ['beat'], ['bash', 'edit']],
-    ['mobile-freeze-guard', path.join(p, 'mobile-freeze-guard.mjs'), [], ['bash', 'edit']],
-    ['protected-file-guard', path.join(p, 'protected-file-guard.mjs'), [], ['bash', 'edit']],
-    ['primary-write-guard', path.join(p, 'primary-write-guard.mjs'), [], ['edit']],
-    ['risky-allow-guard', path.join(p, 'risky-allow-guard.mjs'), [], ['edit']],
+    ['hook-dispatch', path.join(p, 'hook-dispatch.mjs'), ['PreToolUse'], ['bash', 'edit', 'grep', 'read']],
   ];
 };
 
@@ -332,31 +327,51 @@ export function hookCost(rows) {
   };
 }
 
-async function hooks(projectDir) {
-  const payload = JSON.stringify({
-    session_id: 'slow-audit-probe',
-    transcript_path: '',
-    cwd: projectDir,
-    hook_event_name: 'PreToolUse',
-    tool_name: 'Bash',
-    tool_input: { command: 'git status --porcelain', description: 'slow-audit read-only probe' },
-  });
-  const env = { ...process.env, CLAUDE_PROJECT_DIR: projectDir };
+/**
+ * The four calls the hooks are timed on. `dir` is a THROWAWAY folder, never the project: the dispatcher
+ * runs the session-lock beat, which takes the lock of whatever folder it is given.
+ */
+export const probePayloads = (dir) => {
+  const file = path.join(dir, 'probe.txt');
+  const call = (tool_name, tool_input) =>
+    JSON.stringify({ session_id: 'slow-audit-probe', transcript_path: '', cwd: dir, hook_event_name: 'PreToolUse', tool_name, tool_input });
+  return {
+    bash: call('Bash', { command: 'git status --porcelain', description: 'slow-audit read-only probe' }),
+    edit: call('Edit', { file_path: file, old_string: 'a', new_string: 'b' }),
+    grep: call('Grep', { pattern: 'probe', path: dir }),
+    read: call('Read', { file_path: file }),
+  };
+};
+
+export async function hooks(projectDir) {
+  const probeDir = mkdtempSync(path.join(tmpdir(), 'slow-audit-'));
+  try {
+    return await timeHooks(projectDir, probeDir);
+  } finally {
+    rmSync(probeDir, { recursive: true, force: true });
+  }
+}
+
+async function timeHooks(projectDir, probeDir) {
+  const payloads = probePayloads(probeDir);
+  const env = { ...process.env, CLAUDE_PROJECT_DIR: probeDir };
 
   // Bare node startup is the floor every hook pays; without it the per-hook figures
   // read as if the script were slow when the cost is process creation.
   const base = [];
-  for (let i = 0; i < 3; i++) base.push((await run(process.execPath, ['-e', '0'], { cwd: projectDir, env, timeout: 20_000 })).ms);
+  for (let i = 0; i < 3; i++) base.push((await run(process.execPath, ['-e', '0'], { cwd: probeDir, env, timeout: 20_000 })).ms);
   const baseline = num(Math.min(...base), 0);
 
   const rows = [];
   for (const [label, script, args, fires] of HOOKS(projectDir)) {
-    const times = [];
-    for (let i = 0; i < 3; i++) {
-      const r = await run(process.execPath, [script, ...args], { stdin: payload, cwd: projectDir, env, timeout: 30_000 });
-      times.push(r.ms);
+    for (const kind of fires) {
+      const times = [];
+      for (let i = 0; i < 3; i++) {
+        const r = await run(process.execPath, [script, ...args], { stdin: payloads[kind], cwd: probeDir, env, timeout: 30_000 });
+        times.push(r.ms);
+      }
+      rows.push({ label: `${label} (${kind})`, ms: num(Math.min(...times), 0), fires: [kind] });
     }
-    rows.push({ label, ms: num(Math.min(...times), 0), fires });
   }
   return { baselineMs: baseline, ...hookCost(rows) };
 }
@@ -1072,8 +1087,8 @@ function verdict(m, a, h) {
     found.push({
       rank: found.length + 1, layer: 'settings', severity: 'note',
       what: `PreToolUse hooks hold each Bash call at least ${h.waitPerBashCallMs}ms (the slowest, ${h.slowestBashHook}) and each Edit ${h.waitPerEditCallMs}ms; together the ${h.spawnsPerBashCall} processes per Bash call cost ${h.cpuPerBashCallMs}ms of CPU, against a ${h.baselineMs}ms floor for one.`,
-      why: 'Matching hooks start together, so the call waits for the slowest one; the rest is CPU, and on a starved box ten spawns at once contend and stretch that wait. The guards themselves are cheap; process creation is the cost.',
-      lever: 'One dispatcher process instead of N would return most of it. Do not simply delete guards — each was built after a real incident.',
+      why: 'Matching hooks start together, so the call waits for the slowest one; the rest is CPU, and on a starved box spawns at once contend and stretch that wait.',
+      lever: 'The project guards already share one process (hook-dispatch.mjs), so look for the one guard inside it that grew. Do not simply delete guards — each was built after a real incident.',
     });
   }
   if (a.engines && a.engines > 3) {

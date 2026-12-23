@@ -5,14 +5,20 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 8612f11d-d22f-4f5f-9dd8-270a771e4629
-  modified: 2026-12-23T20:58:13.845Z
+  modified: 2026-12-23T21:33:46.257Z
 ---
 
 **Automatic since 23 Dec 2026** ("Make it automatic"; PR 1492, merged 22:57 Cairo): approving the building validates the one
 waiting AM row of the same name on the same list, dated with that approval; rejecting it takes it back and no other line
 validates it again. Rule: `.claude/rules/phoenix-crm-polyclinic.md`. A row still waiting behind an approved building is
 therefore one of the cases left alone on purpose (two rows of one name, a photo he rejected or has not decided, a drop
-request open). Two were left on 23 Dec because he rejected their photos himself. The by-hand recipe below is for old dates only.
+request open). The by-hand recipe below is for old dates only.
+
+🔴 **"He rejected its photo" can mean only the TIMETABLE.** A hospital seated in its own building has the timetable as its photo;
+the door photo sits on the building. مستشفى المنيا العام (Nosiba Salah) was held that way from 24 Nov: door clear and approved
+17 Nov, timetable a blur. Validated on 23 Dec on his "Validate Minya", dated 17 Nov 17:04. Still held the same way that day, not
+validated because he chose Minya alone: مستشفى الحميات (Nosiba Salah), مستشفى الأزهر اسيوط (Rana Adel), تعاقد المطاحن (Marian
+Samir), عيادات ايفر جرين (Ahmed Shaaban). Look at BOTH photos before saying which one was refused.
 
 What it was before: a rep can photograph a hospital as a **building** (`phoenix_crm_shared_places`). The owner approves the building, but the
 hospital's own AM row in `phoenix_crm_customers` stays `pending` until somebody is seated or validated there. To him that reads

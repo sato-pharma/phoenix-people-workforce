@@ -11,6 +11,7 @@ import { findAccessRegistryEntry } from "../src/lib/security/access-registry.ts"
 import {
   MAX_FAILURE_REASON_LENGTH,
   describeImapError,
+  describeRefusedAppPassword,
   failureDetail,
   failureReason,
   normalizeAppPassword,
@@ -161,6 +162,26 @@ export function runMailboxComplianceMonitorTests() {
   assert.equal(normalizeAppPassword("  padded  "), "padded", "leading/trailing whitespace must be stripped too");
   assert.equal(normalizeAppPassword("\tno\nline\r\n breaks "), "nolinebreaks", "tabs and newlines count as whitespace");
   assert.equal(normalizeAppPassword("nospaces"), "nospaces", "a clean password is unchanged");
+  assert.equal(
+    normalizeAppPassword("\u200eabcd\u200befgh\u2060ijkl\u00admnop\u200d"), "abcdefghijklmnop",
+    "an invisible character copied off a web page must not reach the mail server",
+  );
+
+  // A refusal says what arrived, by length and kind, and never repeats any of it.
+  const refusal = (password: string) =>
+    describeRefusedAppPassword({ address: "inbox@example.com", error: "refused.", password });
+  assert.match(refusal("abcdefghijklmnop"), /^refused\. Phoenix received 16 small letters, which is the right form/);
+  assert.match(refusal("abcdefghijklmnop"), /inbox@example\.com: it was made inside another mailbox, or it has been removed/);
+  assert.match(refusal("Qz7!Qz7!Qz7"), /received 11 characters \(small letters, capital letters, digits, other characters\)/);
+  assert.match(refusal("abcdefghijklmno"), /received 15 characters .* so this is not the one Generate showed/);
+  for (const password of ["abcdefghijklmnop", "Qz7!Qz7!Qz7"]) {
+    assert.equal(refusal(password).includes(password), false, "the refusal must never carry the password");
+  }
+  const monitorService = readFileSync(new URL("../src/lib/mailbox-monitor/service.ts", import.meta.url), "utf8");
+  assert.equal(
+    monitorService.match(/test\.passwordRefused\s*\?\s*describeRefusedAppPassword\(/g)?.length, 2,
+    "adding a mailbox and replacing its password must both explain a refused password",
+  );
 
   // A rejected LOGIN (imapflow's generic "Command failed") must surface as an auth problem, and
   // carry the server's own text when present — never the opaque "Command failed".
