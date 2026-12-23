@@ -7,6 +7,8 @@ import { excelCellText, loadExcelWorkbook } from "../src/lib/uploads/exceljs-row
 
 import {
   foldHeader,
+  HOURS_CLOSED_VALIDATED,
+  hoursClosedNote,
   isTemplateHintRow,
   locateTemplateColumns,
   parseTemplateRow,
@@ -44,7 +46,7 @@ function read(path: string): string {
 const MIGRATION = "supabase/migrations/20261003000753_phoenix_crm_list_template_bulk_add.sql";
 const MIGRATION_HOURS = "supabase/migrations/20261005221500_phoenix_crm_list_sheet_days_and_hours.sql";
 /** The LAST definer of phoenix_crm_load_list_customers — the body production runs. */
-const MIGRATION_LIVE_LOADER = "supabase/migrations/20261222211439_phoenix_crm_sheet_hours_for_a_sent_back_customer.sql";
+const MIGRATION_LIVE_LOADER = "supabase/migrations/20261223211646_phoenix_crm_sheet_hours_skip_unchanged.sql";
 
 function cells(overrides: Partial<Record<TemplateColumnKey, unknown>> = {}): Partial<Record<TemplateColumnKey, unknown>> {
   return { grade: "A", listType: "PM", name: "Dr Ahmed Shalaby", potentialGrade: "AB", ...overrides };
@@ -167,6 +169,26 @@ function checkSheet(): void {
     "only the second PM Dr One is refused — the ungraded doctor now loads, not refused",
   );
   assert.match(refused[0]!.reason, /row 7/, "and a duplicate names the row it duplicates, so the SFE can see both");
+
+  // 🔴 THE SHEET KNOWS A CUSTOMER BY THE LOADER'S OWN NAME FOLD (code review, 23 Dec 2026). Keyed on lower case
+  // alone, two spellings of one doctor both passed the sheet; the loader folded them to one, loaded the first
+  // and answered the second "already on this territory's list", sending the SFE to a list he was never on.
+  const twoSpellings = readTemplateRows([
+    { cells: cells({ name: "د. أحمد علي" }), row: 7 },
+    { cells: cells({ name: "احمد على" }), row: 8 },
+  ]);
+  assert.deepEqual(twoSpellings.customers.map((customer) => customer.row), [7], "one doctor written two ways is one row of the sheet");
+  assert.match(twoSpellings.refused[0]?.reason ?? "", /row 7/, "and the second spelling is pointed at the sheet's own earlier row");
+
+  // 🔴 A CLOSED HOURS CELL SAYS WHERE THE CUSTOMER REALLY STANDS. Every closed row read "Already validated",
+  // which told the SFE that a customer waiting to be added, or one in the Archive, was validated.
+  assert.equal(hoursClosedNote("active", true), HOURS_CLOSED_VALIDATED, "only a customer on the list is already validated");
+  assert.match(hoursClosedNote("pending", true), /^Place already captured/, "one waiting with a place in use says so");
+  assert.match(hoursClosedNote("outside", true), /^Waiting to be added/, "one waiting to be added is never called validated");
+  assert.match(hoursClosedNote("dropped", false), /^In the Archive/, "nor is one in the Archive");
+  for (const status of ["pending", "outside", "dropped"]) {
+    assert.equal(readTemplateHoursRows([{ cells: { daysAndHours: hoursClosedNote(status, true), listType: "PM", name: "Dr Closed Cell" }, row: 3 }]).length, 0, `and the ${status} sentence is never read back as hours`);
+  }
 }
 
 // ── The sheet names its own territory ────────────────────────────────────────────────────────────
@@ -634,6 +656,15 @@ function checkDaysAndHours(): void {
   // in use; the loader refused anyone who had EVER had one, so a rejected customer's hours were skipped.
   assert.match(liveLoader, /where pl\.customer_id = c\.id and pl\.status = 'active'\)/, "🔴 the hours pass asks for a place in use, as the sheet does");
   assert.doesNotMatch(liveLoader, /where pl\.customer_id = c\.id\)/, "never for any place he ever had");
+  // 🔴 THE HOURS HE ALREADY HOLDS ARE NOT A LOAD (23 Dec 2026). The sheet prints a waiting customer's draft
+  // hours, so an untouched cell came back on every upload and was written, logged and counted as "filled in".
+  const hoursPass = liveLoader.slice(liveLoader.indexOf("if jsonb_typeof(p -> 'hours') = 'array' then"));
+  assert.match(hoursPass, /select c\.id, c\.intake_timings into v_target, v_held/, "the hours pass reads the hours the customer already holds");
+  const unchanged = hoursPass.indexOf("if v_held is not distinct from v_timings then");
+  assert.ok(
+    unchanged > 0 && unchanged < hoursPass.indexOf("update public.phoenix_crm_customers"),
+    "🔴 and passes an unchanged row over BEFORE the write, the event and the count",
+  );
   const customerLoop = liveLoader.slice(
     liveLoader.indexOf("create or replace function public.phoenix_crm_load_list_customers"),
     liveLoader.indexOf("if jsonb_typeof(p -> 'hours') = 'array' then"),

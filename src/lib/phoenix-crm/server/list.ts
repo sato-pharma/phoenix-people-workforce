@@ -3859,11 +3859,34 @@ export async function sfeBringBack(viewer: PhoenixCrmViewer, raw: unknown): Prom
     },
   });
   const requestId = String(created.request_id);
-  await callPhoenixCrm<Row>("phoenix_crm_decide_request", {
-    p: { request_id: requestId, actor_hr_id: viewer.hrId, is_test: isTest, decision: "approve", note, stage: "sfe" },
-  });
+  await decideOwnFiling({ seatId: seat.seatId, actorHrId: viewer.hrId, isTest, requestId }, () =>
+    callPhoenixCrm<Row>("phoenix_crm_decide_request", {
+      p: { request_id: requestId, actor_hr_id: viewer.hrId, is_test: isTest, decision: "approve", note, stage: "sfe" },
+    }),
+  );
   await afterResponse("phoenix-crm: share a customer brought back across the lines", () => shareAcrossLinesQuietly(customerId));
   return { requestId, customerId };
+}
+
+/**
+ * The SFE's own drop or bring-back is a request filed and decided in the same breath, in two database calls.
+ * When the second fails, the request just filed is withdrawn, so nothing is left waiting at the SFE step that
+ * nobody asked anybody to review, and his next press is not met by "a request is already waiting". The failure
+ * he reads is the decision's own. A decision that did land (its answer was only lost) is already decided, so
+ * the withdrawal is refused by the database and changes nothing.
+ */
+async function decideOwnFiling(
+  filed: { seatId: string; actorHrId: string; isTest: boolean; requestId: string },
+  decide: () => Promise<unknown>,
+): Promise<void> {
+  try {
+    await decide();
+  } catch (error) {
+    await callPhoenixCrm<Row>("phoenix_crm_withdraw_request", {
+      p: { seat_id: filed.seatId, actor_hr_id: filed.actorHrId, is_test: filed.isTest, request_id: filed.requestId },
+    }).catch(() => undefined);
+    throw error;
+  }
 }
 
 /**
@@ -3912,16 +3935,18 @@ export async function sfeDropFromList(
     },
   });
   const requestId = String(created.request_id);
-  await callPhoenixCrm<Row>("phoenix_crm_decide_request", {
-    p: {
-      request_id: requestId,
-      actor_hr_id: viewer.hrId,
-      is_test: isTest,
-      decision: "approve",
-      note: drop.value.note,
-      stage: "sfe",
-    },
-  });
+  await decideOwnFiling({ seatId: seat.seatId, actorHrId: viewer.hrId, isTest, requestId }, () =>
+    callPhoenixCrm<Row>("phoenix_crm_decide_request", {
+      p: {
+        request_id: requestId,
+        actor_hr_id: viewer.hrId,
+        is_test: isTest,
+        decision: "approve",
+        note: drop.value.note,
+        stage: "sfe",
+      },
+    }),
+  );
   return { requestId, customerId, customerName: String(created.customer_name) };
 }
 
@@ -4170,6 +4195,14 @@ export async function decideListRequest(
     throw validationError("This request is waiting for the rep's comment. It can be approved once the rep has answered.");
   }
   const rowStage = isRequestStage(request.stage) ? request.stage : withRep ? stageAfterReturn(kind, request.returned_from_stage) : null;
+  // 🔴 THE FIRST STEP, ANSWERED AGAIN BY WHOEVER TOOK IT. His approval moved the request on to SFE, so it is
+  // still pending and the settled check above never sees it: a second press, or a Try again whose first answer
+  // was lost, read "waiting for SFE" about a step that had saved. The phone still names his step and the row
+  // holds his name, so he gets the answer he already has. SFE's own press names the SFE step and is not this.
+  const tookFirstStep = personKey(text(request.manager_decided_by_hr_id));
+  if (decision === "approve" && body.stage === "manager" && request.stage === "sfe" && tookFirstStep !== null && tookFirstStep === personKey(viewer.hrId)) {
+    return { requestId, status: "pending", stage: "sfe", final: false };
+  }
   // The Administrator approves or declines at whichever step it waits at, in place of its holder, and is
   // no step himself (owner, 2026-10-14; before that he could only decline, 2026-10-08).
   if (!asAdministrator) assertListRequestApprover(viewer, seat, isTest, rowStage);

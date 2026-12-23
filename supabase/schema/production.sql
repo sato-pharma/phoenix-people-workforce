@@ -13067,6 +13067,7 @@ declare
   v_grade text;
   v_potential text;
   v_timings jsonb;
+  v_held jsonb;
   v_customer public.phoenix_crm_customers%rowtype;
   v_loaded jsonb := '[]'::jsonb;
   v_skipped jsonb := '[]'::jsonb;
@@ -13210,7 +13211,9 @@ begin
       -- 🔴 PENDING AND PLACELESS, which is the window in which the draft has been read by nobody. Once
       -- the rep has validated him the hours are HIS, on his place, and a re-upload must not reach back
       -- and disagree with what he confirmed at the door.
-      select c.id into v_target
+      v_target := null;
+      v_held := null;
+      select c.id, c.intake_timings into v_target, v_held
       from public.phoenix_crm_customers c
       where c.seat_id = v_seat
         and c.is_test = v_is_test
@@ -13224,6 +13227,13 @@ begin
       if v_target is null then
         v_hours_skipped := v_hours_skipped || jsonb_build_array(jsonb_build_object(
           'row', v_row -> 'row', 'name', v_row -> 'name', 'reason', 'not_waiting_to_be_validated'));
+        continue;
+      end if;
+
+      -- 🔴 THE HOURS HE ALREADY HOLDS ARE NOT A LOAD. The sheet prints a waiting customer's draft hours,
+      -- so an untouched cell arrives here on every upload. Written again it moved updated_at, logged an
+      -- event and was counted as "filled in" with nothing changed; it is passed over in silence instead.
+      if v_held is not distinct from v_timings then
         continue;
       end if;
 

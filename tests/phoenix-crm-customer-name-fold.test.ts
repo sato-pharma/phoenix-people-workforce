@@ -224,7 +224,7 @@ export function runPhoenixCrmCustomerNameFoldTests(): void {
   checkTheSqlCarriesEveryFoldStep(sql);
   checkBothGuardsFold(sql);
   // The loader production runs is the later replacement: it folds the same way.
-  checkBothGuardsFold(readFileSync("supabase/migrations/20261222211439_phoenix_crm_sheet_hours_for_a_sent_back_customer.sql", "utf8"));
+  checkBothGuardsFold(readFileSync("supabase/migrations/20261223211646_phoenix_crm_sheet_hours_skip_unchanged.sql", "utf8"));
   checkTheDoorAndTheRenameFold();
   checkTheValidatePathChecksTheCap();
   checkTheRealProductionPairs();

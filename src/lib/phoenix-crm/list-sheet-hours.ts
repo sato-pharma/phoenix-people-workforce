@@ -246,10 +246,24 @@ function windowsIn(segment: string): Window[] {
   const consumed: Array<[number, number]> = [];
 
   const rangePattern = /(\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.|ص|م|صباحا|مساء)?)\s*(?:-|to|الي|حتي|لـ|ل)\s*(\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.|ص|م|صباحا|مساء)?)/g;
-  for (let found = rangePattern.exec(folded); found; found = rangePattern.exec(folded)) {
-    const start = parseHourToken(found[1]!, marker);
+  const ranges: RegExpExecArray[] = [];
+  for (let found = rangePattern.exec(folded); found; found = rangePattern.exec(folded)) ranges.push(found);
+  for (const found of ranges) {
+    let start = parseHourToken(found[1]!, marker);
     if (start === null) continue;
-    const end = endAfterStart(found[2]!, start, marker);
+    let end = endAfterStart(found[2]!, start, marker);
+    // 🔴 A MARKER WRITTEN ON ANOTHER SITTING NEVER TURNS THIS ONE INTO A NIGHT. "Sat 10-12 and 5-8 PM" is a
+    // morning and an evening; marked PM alike, the morning read 22:00 to noon, `parseTimings` refused it and
+    // the whole cell became no hours at all. So where the segment holds several ranges and this one carries no
+    // marker of its own, a borrowed marker that puts its end before its start is dropped and the range is
+    // read as written. A range the marker reads in order ("8-9 and 10-11 PM") keeps it, as it always did.
+    if (ranges.length > 1 && marker !== null && markerIn(found[0]!) === null && end !== null && end <= start) {
+      const unmarked = parseHourToken(found[1]!, null);
+      if (unmarked !== null) {
+        start = unmarked;
+        end = endAfterStart(found[2]!, start, null);
+      }
+    }
     if (end === null) continue;
     windows.push({ end: clock(end), start: clock(start) });
     consumed.push([found.index, found.index + found[0]!.length]);
@@ -272,15 +286,57 @@ function clock(minute: number): string {
   return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
 }
 
-/** The weekdays named in one segment, in the order written, each once. */
+/** What joins two days into a run, folded: "Sat - Thu", "Sat to Thu", "السبت الى الخميس", "السبت حتى الخميس". */
+const DAY_RUN_JOINERS: ReadonlySet<string> = new Set(["-", "to", "الي", "حتي"]);
+
+/**
+ * The weekdays named in one segment, in the order written, each once.
+ *
+ * 🔴 TWO DAYS WITH A JOINER BETWEEN THEM ARE A RUN, NOT TWO DAYS. "Sat - Thu 5-8" is how a six-day clinic is
+ * written, and read day by day it loaded Saturday and Thursday and dropped the four between them in silence.
+ * The run is read forward through the week from its first day to its last, so Sat - Thu is Sat, Sun, Mon,
+ * Tue, Wed, Thu. Three or more days joined ("Sat - Mon - Wed") are a list written with dashes, each day as
+ * named. A joiner beside an hour ("Sat 5 - 8", "Sat 10 to 12") joins no days, because the hour ends the days.
+ */
 function daysIn(segment: string): number[] {
   const days: number[] = [];
-  for (const token of foldHoursCell(segment).split(/[\s/&]+|\band\b|\bو/)) {
+  const add = (weekday: number): void => {
+    if (!days.includes(weekday)) days.push(weekday);
+  };
+  // The days written one after another with a joiner between each pair.
+  let chain: number[] = [];
+  let joined = false;
+  const close = (): void => {
+    if (chain.length === 2) {
+      for (let day = chain[0]!; ; day = (day + 1) % 7) {
+        add(day);
+        if (day === chain[1]) break;
+      }
+    } else {
+      for (const day of chain) add(day);
+    }
+    chain = [];
+    joined = false;
+  };
+  // "sat-thu" with no spaces is the same run: a hyphen between two words stands alone as a token.
+  const spaced = foldHoursCell(segment).replace(/(\p{L})\s*-\s*(?=\p{L})/gu, "$1 - ");
+  for (const token of spaced.split(/[\s/&]+|\band\b|\bو/)) {
+    if (!token) continue;
+    if (DAY_RUN_JOINERS.has(token)) {
+      joined = chain.length > 0;
+      continue;
+    }
     const cleaned = token.replace(/[^\p{L}.]/gu, "");
-    if (!cleaned) continue;
-    const weekday = weekdayOfToken(cleaned);
-    if (weekday !== null && !days.includes(weekday)) days.push(weekday);
+    const weekday = cleaned ? weekdayOfToken(cleaned) : null;
+    if (weekday === null) {
+      close();
+      continue;
+    }
+    if (!joined) close();
+    chain.push(weekday);
+    joined = false;
   }
+  close();
   return days;
 }
 

@@ -38,6 +38,7 @@ import { forbiddenError, validationError } from "@/lib/http/api-errors";
 import { territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import {
   foldHeader,
+  hoursClosedNote,
   locateExistingColumns,
   locateTemplateColumns,
   readTemplateHoursRows,
@@ -118,6 +119,7 @@ export async function buildListTemplateFor(viewer: PhoenixCrmViewer, seatId: unk
         // would have read as closed to hours. Caught before the first upload, 2026-10-05.
         acceptsHours: row.status === "pending" && places.length === 0,
         daysAndHours: hours.length > 0 ? weekTimingsText(hours, false) : null,
+        hoursClosedNote: hoursClosedNote(row.status, places.length > 0),
         grade: typeof row.grade === "string" ? row.grade : null,
         listType: String(row.list_type ?? ""),
         name: String(row.name ?? ""),

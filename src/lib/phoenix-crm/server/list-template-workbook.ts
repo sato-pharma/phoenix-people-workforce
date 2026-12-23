@@ -29,6 +29,7 @@ import { buildHouseCoverSheet, writeHouseTable, type CellValue, type TableColumn
 import { houseBodyStyle, houseCalloutStyle, houseGeneratedRow } from "@/lib/export/house-xlsx-identity";
 import { POTENTIAL_GRADES } from "@/lib/phoenix-crm/entry-rules";
 import {
+  HOURS_CLOSED_VALIDATED,
   TEMPLATE_BLANK_ROWS,
   TEMPLATE_COLUMNS,
   TEMPLATE_EXISTING_COLUMNS,
@@ -57,6 +58,11 @@ export type ListTemplateCustomer = {
   daysAndHours: string | null;
   /** True while his hours can still be written on this sheet: waiting to be validated, no place yet. */
   acceptsHours: boolean;
+  /**
+   * What a closed hours cell says when no hours are printed in it, by where the customer really stands: a
+   * customer waiting to be added or in the Archive is not "already validated". Absent, the validated wording.
+   */
+  hoursClosedNote?: string | null;
 };
 
 export type ListTemplateInput = {
@@ -260,7 +266,7 @@ function writeExistingSheet(workbook: ExcelJS.Workbook, input: ListTemplateInput
       customer.speciality,
       customer.grade,
       customer.status,
-      customer.daysAndHours ?? (customer.acceptsHours ? null : "Already validated — hours are the rep's now"),
+      customer.daysAndHours ?? (customer.acceptsHours ? null : (customer.hoursClosedNote ?? HOURS_CLOSED_VALIDATED)),
     ]),
     title: `Already on the list · ${input.territoryName}`,
   });

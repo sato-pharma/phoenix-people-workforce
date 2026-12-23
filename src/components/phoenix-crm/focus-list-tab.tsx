@@ -15,7 +15,7 @@
 
 import { useMemo, useState } from "react";
 
-import { crmPost, crmUrl, messageOf, useCrmGet } from "@/components/phoenix-crm/api";
+import { crmPost, crmUrl, useCrmAction, useCrmGet } from "@/components/phoenix-crm/api";
 import { dayLabel, plural, visitMomentText } from "@/components/phoenix-crm/format";
 import {
   CrmButton,
@@ -29,6 +29,7 @@ import {
   CrmNote,
   CrmPanel,
   CrmPill,
+  CrmSaveError,
   CrmSearchField,
   CrmSelect,
   CrmTable,
@@ -51,28 +52,31 @@ const FOCUS_API = "/api/phoenix-crm/focus";
 
 type Filters = { seatId: string; from: string; to: string };
 
-export function FocusListTab({ test }: { test: boolean }) {
-  const [filters, setFilters] = useState<Filters>({ seatId: "", from: "", to: "" });
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+export function FocusListTab({
+  ownSeatId = null,
+  test,
+}: {
+  /**
+   * The rep's own territory as his List has it open, so a rep who holds two opens the Focus list of the one he
+   * is working on. Null for a manager, who opens on all his reps and picks from there.
+   */
+  ownSeatId?: string | null;
+  test: boolean;
+}) {
+  const [filters, setFilters] = useState<Filters>({ seatId: ownSeatId ?? "", from: "", to: "" });
+  const action = useCrmAction();
   const [adding, setAdding] = useState(false);
   const resource = useCrmGet<FocusListView>(
     crmUrl(FOCUS_API, { seatId: filters.seatId || null, test, from: filters.from || null, to: filters.to || null }),
     "focus",
   );
   const view = resource.data;
+  // The row whose save is running: each press is labelled by its own entry.
+  const busyId = action.busy;
 
-  async function act(entry: FocusEntry, action: "keep" | "return") {
-    setBusyId(entry.id);
-    setActionError(null);
-    try {
-      await crmPost<string>(FOCUS_API, { action, focusId: entry.id, test }, "focusId");
-      resource.reload();
-    } catch (cause) {
-      setActionError(messageOf(cause));
-    } finally {
-      setBusyId(null);
-    }
+  // Through `useCrmAction`, so a press the connection dropped keeps its Try again; a refusal never grows one.
+  function act(entry: FocusEntry, decision: "keep" | "return") {
+    void action.run(entry.id, () => crmPost<string>(FOCUS_API, { action: decision, focusId: entry.id, test }, "focusId"), () => resource.reload());
   }
 
   if (!view) {
@@ -106,6 +110,11 @@ export function FocusListTab({ test }: { test: boolean }) {
         title={manager ? "Focus list tracking" : "Your Focus list"}
       >
         {manager ? <ManagerFilters filters={filters} key={`${view.period?.from}|${view.period?.to}`} onChange={setFilters} view={view} /> : null}
+        {!manager && (view.territories.length > 1 || view.canPickAll) ? (
+          <div className="grid min-w-0 gap-3 border-b border-slate-100 px-4 py-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-4">
+            <TerritoryField filters={filters} onChange={setFilters} view={view} />
+          </div>
+        ) : null}
         {adding && view.canPush ? (
           <AddFocusCustomer
             onAdded={() => {
@@ -116,9 +125,9 @@ export function FocusListTab({ test }: { test: boolean }) {
             test={test}
           />
         ) : null}
-        {actionError ? (
+        {action.error ? (
           <div className="px-4 pb-3 sm:px-5">
-            <CrmNote tone="bad">{actionError}</CrmNote>
+            <CrmSaveError message={action.error} onRetry={action.retry} />
           </div>
         ) : null}
         {resource.error ? <CrmLoadError message={resource.error} onRetry={resource.reload} /> : null}
@@ -158,22 +167,36 @@ export function FocusListTab({ test }: { test: boolean }) {
   );
 }
 
+/**
+ * The territory the list is of. A manager picks one rep or all of them, and her own territory when she holds
+ * one; a rep with two territories picks between his own, by the territory's name alone.
+ */
+function TerritoryField({ filters, onChange, view }: { filters: Filters; onChange: (next: Filters) => void; view: FocusListView }) {
+  return (
+    <CrmField htmlFor="focus-rep" label={view.canPickAll ? "Rep" : "Territory"}>
+      <CrmSelect id="focus-rep" onChange={(event) => onChange({ ...filters, seatId: event.target.value })} value={view.selected}>
+        {view.canPickAll ? <option value="all">All my reps</option> : null}
+        {view.territories.map((territory) => (
+          <option key={territory.seatId} value={territory.seatId}>
+            {!view.canPickAll
+              ? territory.name
+              : territory.repNames.length > 0
+                ? `${territory.repNames.join(" and ")} · ${territory.name}`
+                : `Vacant · ${territory.name}`}
+          </option>
+        ))}
+      </CrmSelect>
+    </CrmField>
+  );
+}
+
 function ManagerFilters({ filters, onChange, view }: { filters: Filters; onChange: (next: Filters) => void; view: FocusListView }) {
   // Started from the period the server answered; the parent's `key` starts it afresh when that period moves.
   const [from, setFrom] = useState(view.period?.from ?? "");
   const [to, setTo] = useState(view.period?.to ?? "");
   return (
     <div className="grid min-w-0 gap-3 border-b border-slate-100 px-4 py-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-4">
-      <CrmField htmlFor="focus-rep" label="Rep">
-        <CrmSelect id="focus-rep" onChange={(event) => onChange({ ...filters, seatId: event.target.value })} value={view.selected}>
-          <option value="all">All my reps</option>
-          {view.territories.map((territory) => (
-            <option key={territory.seatId} value={territory.seatId}>
-              {territory.repNames.length > 0 ? `${territory.repNames.join(" and ")} · ${territory.name}` : `Vacant · ${territory.name}`}
-            </option>
-          ))}
-        </CrmSelect>
-      </CrmField>
+      <TerritoryField filters={filters} onChange={onChange} view={view} />
       <CrmField htmlFor="focus-from" label="From">
         <input className={`${crmInputClassName} appearance-none`} id="focus-from" max={view.today} onChange={(event) => setFrom(event.target.value)} type="date" value={from} />
       </CrmField>
@@ -411,8 +434,7 @@ function AddFocusCustomer({ onAdded, seatId, test }: { onAdded: () => void; seat
   const [customerId, setCustomerId] = useState("");
   const [reason, setReason] = useState("");
   const [pick, setPick] = useState<FocusReasonPick | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const action = useCrmAction();
 
   const shown = useMemo(() => {
     const words = search.trim().toLowerCase();
@@ -420,17 +442,9 @@ function AddFocusCustomer({ onAdded, seatId, test }: { onAdded: () => void; seat
     return words ? list.filter((candidate) => `${candidate.name} ${candidate.speciality ?? ""} ${candidate.brick ?? ""}`.toLowerCase().includes(words)) : list;
   }, [candidates, search]);
 
-  async function save() {
-    setSaving(true);
-    setSaveError(null);
-    try {
-      await crmPost<string>(FOCUS_API, { action: "push", seatId, customerId, reason, reasonPick: pick, test }, "focusId");
-      onAdded();
-    } catch (cause) {
-      setSaveError(messageOf(cause));
-    } finally {
-      setSaving(false);
-    }
+  // The completion rides inside `run`, so a Try again that works still closes the form.
+  function save() {
+    void action.run("push", () => crmPost<string>(FOCUS_API, { action: "push", seatId, customerId, reason, reasonPick: pick, test }, "focusId"), onAdded);
   }
 
   if (read.error) return <CrmLoadError message={read.error} onRetry={read.reload} />;
@@ -469,9 +483,9 @@ function AddFocusCustomer({ onAdded, seatId, test }: { onAdded: () => void; seat
             options={FOCUS_REASON_PICKS.map((option) => ({ value: option.value, label: option.label }))}
             value={pick}
           />
-          {saveError ? <CrmNote tone="bad">{saveError}</CrmNote> : null}
+          {action.error ? <CrmSaveError message={action.error} onRetry={action.retry} /> : null}
           <div className="flex flex-wrap gap-2">
-            <CrmButton busy={saving} disabled={!customerId || reason.trim().length < 3} onClick={() => void save()} variant="primary">
+            <CrmButton busy={action.busy !== null} disabled={!customerId || reason.trim().length < 3} onClick={save} variant="primary">
               Put on the Focus list
             </CrmButton>
           </div>

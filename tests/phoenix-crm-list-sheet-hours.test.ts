@@ -147,6 +147,23 @@ function checkCells(): void {
   // Two sittings in a day, written as the second segment with no day of its own.
   assert.deepEqual(windows("Sat 10-12, 5-8"), ["6:600-720", "6:1020-1200"], "hours with no day belong to the day last named");
 
+  // 🔴 A RUN OF DAYS IS EVERY DAY IN IT (code review, 23 Dec 2026). "Sat - Thu 5-8" is how a six-day clinic
+  // is written; read day by day it loaded Saturday and Thursday and dropped the four between them.
+  const satToThu = ["0:1020-1200", "1:1020-1200", "2:1020-1200", "3:1020-1200", "4:1020-1200", "6:1020-1200"];
+  assert.deepEqual(windows("Sat - Thu 5-8"), satToThu, "two days joined by a dash are the whole run between them");
+  assert.deepEqual(windows("Sat-Thu 5-8"), satToThu, "with no space round the dash too");
+  assert.deepEqual(windows("Sat to Thu 17:00-20:00"), satToThu, "and joined by the word");
+  assert.deepEqual(windows("من السبت الى الخميس 5-8 م"), satToThu, "and in Arabic, the way a rep writes it");
+  assert.deepEqual(windows("Thu - Sat 5-8"), ["4:1020-1200", "5:1020-1200", "6:1020-1200"], "a run is read forward through the week");
+  assert.deepEqual(windows("Sat - Mon - Wed 5-8"), ["1:1020-1200", "3:1020-1200", "6:1020-1200"], "three days joined are a list, each day as named");
+  assert.deepEqual(windows("Sat 10 to 12"), ["6:600-720"], "and a joiner between two hours still joins no days");
+
+  // 🔴 ONE AM/PM MARK NEVER TURNS ANOTHER SITTING INTO A NIGHT. The morning of "10-12 and 5-8 PM" read 22:00
+  // to noon, `parseTimings` refused it and the whole cell loaded no hours at all.
+  assert.deepEqual(windows("Sat 10-12 and 5-8 PM"), ["6:600-720", "6:1020-1200"], "a morning beside a marked evening stays a morning");
+  assert.deepEqual(windows("Sat 9-12 and 5-8 م"), ["6:540-720", "6:1020-1200"], "with the Arabic mark too");
+  assert.deepEqual(windows("Sat 8-9 and 10-11 PM"), ["6:1200-1260", "6:1320-1380"], "while a mark that reads both sittings in order still reaches both");
+
   // A slip, not an overlap the SFE should be told about — and `parseTimings` would refuse the whole
   // cell for "the same time twice", which would cost the row its hours over a double paste.
   assert.deepEqual(windows("Sat 5-8, Saturday 5-8"), ["6:1020-1200"], "the same day and window twice is one window");
