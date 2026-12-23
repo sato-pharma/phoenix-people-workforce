@@ -20,6 +20,7 @@ The memory notes filed under `sales-imports`; its rules are in `.claude/rules/sa
 - `an-overseas-address-is-a-30-character-window-cut-at-both-ends`
 - `an-owner-ruling-only-binds-at-confidence-100`
 - `brick-pins-hand-corrected-2026-10-27`
+- `cns-october-zayed-returned-sheet-links-2026-12-22`
 - `continue-verifying-resumes-sos-audit`
 - `customer-area-code-is-inherited-and-unreliable`
 - `customer-mapping-file-audit-and-fix`
@@ -27,7 +28,7 @@ The memory notes filed under `sales-imports`; its rules are in `.claude/rules/sa
 - `direct-company-is-never-a-coverage-hole`
 - `direct-sales-area-code-is-empty-string-not-null`
 - `field-sales-3way-report-spec`
-- `hand-pins-for-ragaa-mosaad-masir-2026-12-20`
+- `hand-pins-ai-kafr-el-sheikh-2-masir-2026-12-20`
 - `identical-distributor-rows-are-normal-not-duplicates`
 - `ignore-alias-deletes-and-the-manual-closing-decides`
 - `july-direct-overlay-and-rollup-must-move-together`
@@ -48,7 +49,6 @@ The memory notes filed under `sales-imports`; its rules are in `.claude/rules/sa
 - `sales-queue-upload-template-pr816`
 - `sales-sheet-rep-mapping-join-paths`
 - `sales-upload-two-pages-weekly-wizard`
-- `samir-saad-returned-sheet-links-2026-12-22`
 - `sofico-upload-template-recognition`
 - `sos-ambiguous-place-name-rule`
 - `sos-area-alias-must-not-beat-customer-brick`
