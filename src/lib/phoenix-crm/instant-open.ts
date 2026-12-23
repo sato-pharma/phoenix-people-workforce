@@ -16,7 +16,7 @@
  * note. Opened from the copy, the month's plan is read again at once and the board stays locked until it lands.
  *
  * The guards, each on its own:
- *   - ONE REP FIRST: only `INSTANT_OPEN_VISITS_HR_IDS`, signed in as themself (never a test account or the Super
+ *   - ONE DISTRICT FIRST: only `INSTANT_OPEN_VISITS_HR_IDS`, signed in as themself (never a test account or the Super
  *     Admin's View as Seat). Anyone else's Visits page takes the worker away and deletes the copy.
  *   - NEVER YESTERDAY AS TODAY: the server stamps every copy with the instant its visit day ends (02:00 Cairo,
  *     `cairoBusinessDay`), and the worker never serves it after that, or after `INSTANT_OPEN_MAX_AGE_MS`.
@@ -33,8 +33,12 @@ import { INSTANT_OPEN_LIST_PATH, INSTANT_OPEN_PLAN_PATH, INSTANT_OPEN_VISITS_PAT
 
 export { INSTANT_OPEN_MAX_AGE_MS, INSTANT_OPEN_VISITS_PATH } from "@/lib/phoenix-crm/instant-open-paths";
 
-/** The reps whose tablets open Visits from the saved copy. One rep first (owner, 18 Dec 2026). */
-export const INSTANT_OPEN_VISITS_HR_IDS: readonly string[] = ["PD-0029"];
+/**
+ * The reps whose tablets open Visits from the saved copy. One rep first (owner, 18 Dec 2026: "Build it for one
+ * rep"), then that rep's own district, its four active reps, once her first day on it was read (owner, 19 Dec 2026:
+ * "Widen saved copy", after her first day).
+ */
+export const INSTANT_OPEN_VISITS_HR_IDS: readonly string[] = ["PD-0029", "B-59", "B-95", "PD-0008"];
 
 type InstantOpenViewer = {
   hrId?: string | null;
