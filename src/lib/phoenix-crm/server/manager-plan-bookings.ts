@@ -5,6 +5,7 @@ import { leaveDayKey } from "@/lib/phoenix-crm/plan-leave";
 import {
   isManagerPlanSent,
   isManagerWeekEndedUndecided,
+  repDayState,
   managerAdminActivityLabel,
   managerPlanStatusLabel,
   managerPlannerTitle,
@@ -369,7 +370,7 @@ export async function loadDistrictManagersPlans(viewer: PhoenixCrmViewer, anyDay
           const chainVisits: string[] = [];
           if (slot.kind === "with_rep" && slot.repSeatId) {
             repOnLeave = !leave.unread && leave.days.has(leaveDayKey(slot.repSeatId, date));
-            repWeekState = repWeeks.get(slot.repSeatId)?.state ?? "no_plan";
+            repWeekState = repDayState(repWeeks.get(slot.repSeatId), date);
             repDay = repOnLeave ? "On leave" : REP_DAY_LABEL[repWeekState];
             for (const other of otherManagersOnRepDay(bookings, slot.repSeatId, date, managerHrId)) {
               chainVisits.push(chainVisitLine({ name: nameOf(names, other.managerHrId), title: managerPlannerTitle(other.plannerKind) }, repName ?? "the rep"));

@@ -310,14 +310,18 @@ export type ManagerAreaChoice = { seatId: string; areaName: string; repName: str
 
 /** The areas of these territories, one per area, by name — a vacant one marked, never dropped. */
 export function managerAreaChoices(seats: ReadonlyArray<OrgSeat>, names: ReadonlyMap<string, string>): ManagerAreaChoice[] {
-  const seen = new Set<string>();
-  const out: ManagerAreaChoice[] = [];
+  const areas = new Map<string, OrgSeat[]>();
   for (const seat of seats) {
     const key = seat.areaCode ?? seat.areaName ?? seat.seatId;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const occupant = personKey(seat.occupantHrId);
-    out.push({ seatId: seat.seatId, areaName: seat.areaName ?? territoryName(seat), repName: occupant ? nameOf(names, occupant) : null, vacant: !occupant });
+    areas.set(key, [...(areas.get(key) ?? []), seat]);
+  }
+  const out: ManagerAreaChoice[] = [];
+  for (const group of areas.values()) {
+    // The area stands under its first territory, but it is vacant only when EVERY territory of it is: a region
+    // or line scope can hold a vacant one beside a held one, and the held one names the rep.
+    const first = group[0]!;
+    const occupant = group.map((seat) => personKey(seat.occupantHrId)).find(Boolean) ?? null;
+    out.push({ seatId: first.seatId, areaName: first.areaName ?? territoryName(first), repName: occupant ? nameOf(names, occupant) : null, vacant: !occupant });
   }
   return out.sort((left, right) => left.areaName.localeCompare(right.areaName));
 }
@@ -447,7 +451,7 @@ export async function loadAreaCustomers(viewer: PhoenixCrmViewer, raw: { area: u
     })
     .sort((left, right) => compareFoldedNames(left.name, right.name));
   return {
-    area: { seatId: chosen.seatId, areaName: chosen.areaName ?? territoryName(chosen), vacant: isVacantTerritory(chosen) },
+    area: { seatId: chosen.seatId, areaName: chosen.areaName ?? territoryName(chosen), vacant: seats.every((seat) => isVacantTerritory(seat)) },
     repList,
     ownList: ownList.filter((customer) => customer.status === "active"),
   };

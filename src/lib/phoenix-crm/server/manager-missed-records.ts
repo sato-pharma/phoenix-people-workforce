@@ -29,7 +29,7 @@
 import { conflictError, forbiddenError, notFoundError, validationError } from "@/lib/http/api-errors";
 import { fieldWeekStart } from "@/lib/phoenix-crm/calendar";
 import { cairoOffsetMinutes } from "@/lib/format/cairo-zone";
-import { singleVisitHalfOfHour, vacantVisitPlaceError } from "@/lib/phoenix-crm/manager-plan-rules";
+import { isClientRefCollision, singleVisitHalfOfHour, vacantVisitPlaceError } from "@/lib/phoenix-crm/manager-plan-rules";
 import { isMissedRecordDay, missedVisitInstant, parseMissedActivity, parseMissedManagerVisit } from "@/lib/phoenix-crm/missed-records";
 import { isPharmacyListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { personKey, territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
@@ -348,9 +348,11 @@ export async function enterManagerMissedVisit(viewer: PhoenixCrmViewer, raw: unk
   if (error) {
     if ((error as { code?: unknown }).code !== "23505") throw error;
     const again = await fetchAllRowsKeyset<Row>(
-      () => getSupabaseAdmin().from("phoenix_crm_manager_visits").select("id").eq("client_ref", entry.clientRef),
+      // THIS manager's row only: the same client ref on another person's visit is not this record already saved.
+      () => getSupabaseAdmin().from("phoenix_crm_manager_visits").select("id").eq("client_ref", entry.clientRef).eq("manager_hr_id", subject.hrId).eq("is_test", false),
       { cursorColumn: "id", cursorOf: (row) => String(row.id) },
     );
+    if (again.length === 0 && isClientRefCollision(error)) throw conflictError("This record could not be saved. Reload the page and enter it again.");
     if (again.length === 0) throw conflictError("This manager already has a visit to this customer on that day.", "already_visited");
     await writeCompanionsLeftOut(String(again[0]!.id ?? ""), companions);
     return { customerName, planned: slot !== null, duplicate: true };

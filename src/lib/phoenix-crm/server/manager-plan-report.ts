@@ -39,6 +39,7 @@ import {
   managerDmVisitTitle,
   managerSeniorPeopleTitle,
   managerSeniorPeople,
+  oneVisitNamesEveryone,
   countsAsDmsVisitWithSenior,
   countsAsPlannersVisitWithPeer,
   isSeatlessPlannerKind,
@@ -205,14 +206,14 @@ async function loadWithRepDone(
         // visit naming him as its manager AND the person he picked (`countsAsDmsVisitWithSenior`).
         for (const picked of [row.senior_hr_id, row.product_manager_hr_id, ...companionHrIds]) {
           const pickedKey = personKey(textOrNull(picked));
-          if (pickedKey && countsAsDmsVisitWithSenior(visit, manager, pickedKey)) keys.add(`sr|${seatId}|${date}|${pickedKey}`);
+          if (pickedKey && countsAsDmsVisitWithSenior(visit, manager, pickedKey)) keys.add(`srv|${seatId}|${date}|${String(row.id)}|${pickedKey}`);
         }
         // A regional, national or product manager's With a manager or product manager (owner, 2026-10-25): a chain
         // visit naming him AND the person he picked, whichever column each sits in (`countsAsPlannersVisitWithPeer`).
         if (peerPlanners.has(manager)) {
           for (const named of [row.manager_hr_id, row.senior_hr_id, row.product_manager_hr_id, ...companionHrIds]) {
             const peerKey = personKey(textOrNull(named));
-            if (peerKey && countsAsPlannersVisitWithPeer(visit, manager, peerKey)) keys.add(`sr|${seatId}|${date}|${peerKey}`);
+            if (peerKey && countsAsPlannersVisitWithPeer(visit, manager, peerKey)) keys.add(`srv|${seatId}|${date}|${String(row.id)}|${peerKey}`);
           }
         }
         done.set(manager, keys);
@@ -345,8 +346,8 @@ async function buildManagerReports(
   const personName = (hrId: string) => (deciderNames.has(hrId) ? nameOf(deciderNames, hrId) : nameOf(names, hrId));
 
   // The customer names of his unplanned visits (none for the counts alone: a name is never a count).
-  const unplannedRep = options.countsOnly ? [] : visits.filter((visit) => visit.isUnplanned && visit.customerId).map((visit) => String(visit.customerId));
-  const unplannedOwn = options.countsOnly ? [] : visits.filter((visit) => visit.isUnplanned && visit.managerCustomerId).map((visit) => String(visit.managerCustomerId));
+  const unplannedRep = options.countsOnly ? [] : visits.filter((visit) => (visit.isUnplanned || !visit.planSlotId) && visit.customerId).map((visit) => String(visit.customerId));
+  const unplannedOwn = options.countsOnly ? [] : visits.filter((visit) => (visit.isUnplanned || !visit.planSlotId) && visit.managerCustomerId).map((visit) => String(visit.managerCustomerId));
   const [repCustomerRows, ownCustomerRows] = await Promise.all([
     unplannedRep.length === 0
       ? Promise.resolve([] as Row[])
@@ -446,6 +447,7 @@ async function buildManagerReports(
         // Everyone he planned to go with (owner, 2026-11-17: one or more). A rep's chain visit answers the area only
         // when it names him AND every one of them — the half-day he planned, not part of it.
         const seniorPeople = managerSeniorPeople(slot.seniorVisit);
+        const seniorHrIds = seniorPeople.map((person) => person.hrId);
         const keys = withRepDone.get(managerHrId);
         // The doctors he named on it are optional (owner, 2026-10-27); a visit he logged to one of them answers
         // the area that doctor is in, and is a planned visit, never an unplanned one.
@@ -459,9 +461,9 @@ async function buildManagerReports(
           const done =
             area.seatIds.some((seatId) => visitedSeats.has(seatId)) ||
             (seniorPeople.length > 0 &&
-              area.seatIds.some((seatId) => seniorPeople.every((person) => keys?.has(`sr|${seatId}|${slot.date}|${person.hrId}`) ?? false)));
+              area.seatIds.some((seatId) => oneVisitNamesEveryone(keys, seatId, slot.date, seniorHrIds)));
           const outcome = managerOutcome({ kind: slot.kind, date: slot.date, done, cairoToday: viewer.cairoToday, visitDay: viewer.visitDay });
-          countRows.push({ outcome, gone: false, evidenceKey: managerEvidenceKey({ kind: slot.kind, repSeatId: null, date: slot.date, customerId: null, managerCustomerId: null, areaSeatId: area.seatId }) });
+          countRows.push({ outcome, gone: false, evidenceKey: managerEvidenceKey({ kind: slot.kind, repSeatId: null, date: slot.date, customerId: null, managerCustomerId: null, areaSeatId: area.seatId, seniorHrIds }) });
           return { key: null, name: area.areaName, own: false, flagLabel: null, outcome, outcomeLabel: managerOutcomeLabel(outcome), place: null };
         });
         const halves = daysByDate.get(slot.date) ?? [];
@@ -528,7 +530,8 @@ async function buildManagerReports(
     }
     const weekSent = isManagerPlanSent(plan?.status ?? null);
     const unplanned = visits
-      .filter((visit) => visit.managerHrId === managerHrId && (visit.isUnplanned || !weekSent))
+      // A visit marked planned whose half-day is gone (re-saved without it) is on no plan: listed here, never dropped.
+      .filter((visit) => visit.managerHrId === managerHrId && (visit.isUnplanned || !weekSent || !visit.planSlotId))
       .filter((visit) => !plannedKeys.has(`${visit.visitDate}|${visit.customerId ? `c:${visit.customerId}` : `m:${visit.managerCustomerId}`}`))
       .map((visit): ManagerReportUnplanned => ({
         date: visit.visitDate,

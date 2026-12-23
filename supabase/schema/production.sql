@@ -13067,6 +13067,7 @@ declare
   v_grade text;
   v_potential text;
   v_timings jsonb;
+  v_held jsonb;
   v_customer public.phoenix_crm_customers%rowtype;
   v_loaded jsonb := '[]'::jsonb;
   v_skipped jsonb := '[]'::jsonb;
@@ -13210,7 +13211,9 @@ begin
       -- 🔴 PENDING AND PLACELESS, which is the window in which the draft has been read by nobody. Once
       -- the rep has validated him the hours are HIS, on his place, and a re-upload must not reach back
       -- and disagree with what he confirmed at the door.
-      select c.id into v_target
+      v_target := null;
+      v_held := null;
+      select c.id, c.intake_timings into v_target, v_held
       from public.phoenix_crm_customers c
       where c.seat_id = v_seat
         and c.is_test = v_is_test
@@ -13224,6 +13227,13 @@ begin
       if v_target is null then
         v_hours_skipped := v_hours_skipped || jsonb_build_array(jsonb_build_object(
           'row', v_row -> 'row', 'name', v_row -> 'name', 'reason', 'not_waiting_to_be_validated'));
+        continue;
+      end if;
+
+      -- 🔴 THE HOURS HE ALREADY HOLDS ARE NOT A LOAD. The sheet prints a waiting customer's draft hours,
+      -- so an untouched cell arrives here on every upload. Written again it moved updated_at, logged an
+      -- event and was counted as "filled in" with nothing changed; it is passed over in silence instead.
+      if v_held is not distinct from v_timings then
         continue;
       end if;
 
@@ -13344,7 +13354,7 @@ begin
     raise exception 'phoenix_crm:version_conflict';
   end if;
   v_from := v_plan.status;
-  if v_action <> 'approve' and v_plan.week_start + 5 < v_today then
+  if v_plan.week_start + 5 < v_today then
     raise exception 'phoenix_crm:week_passed';
   end if;
 
@@ -15546,7 +15556,7 @@ begin
   if (
     select count(*) from public.phoenix_crm_manager_single_visit_days d
     where d.manager_hr_id = v_manager and d.week_start = v_week and d.is_test = v_is_test
-      and d.status in ('pending', 'first_approved', 'approved')
+      and (d.status = 'approved' or (d.status in ('pending', 'first_approved') and d.visit_date >= v_today))
   ) >= 2 then
     raise exception 'phoenix_crm:single_visit_days_full';
   end if;
@@ -52363,6 +52373,7 @@ CREATE TABLE public.source_of_sales_import_batches (
     rows_blank integer,
     recognition_engine_version text,
     file_sha256 text,
+    file_sha256_members text[],
     CONSTRAINT source_of_sales_import_batches_failed_rows_non_negative CHECK ((failed_rows >= 0)),
     CONSTRAINT source_of_sales_import_batches_importable_rows_non_negative CHECK ((importable_rows >= 0)),
     CONSTRAINT source_of_sales_import_batches_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'blocked'::text, 'validated'::text]))),
@@ -52395,6 +52406,12 @@ COMMENT ON COLUMN public.source_of_sales_import_batches.recognition_engine_versi
 --
 
 COMMENT ON COLUMN public.source_of_sales_import_batches.file_sha256 IS 'SHA-256 (hex) of the bytes this batch was read from; several sheets in one batch hash their sorted digests. Null before 14 Nov 2026. Read by the duplicate-upload guard.';
+
+--
+-- Name: COLUMN source_of_sales_import_batches.file_sha256_members; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.source_of_sales_import_batches.file_sha256_members IS 'Each file''s own SHA-256 fingerprint, for a batch read from several files; null for a batch read from one file or stored before 23 Dec 2026. Read by the duplicate-upload guard beside file_sha256.';
 
 --
 -- Name: CONSTRAINT source_of_sales_import_batches_status_check ON source_of_sales_import_batches; Type: COMMENT; Schema: public; Owner: postgres
@@ -71298,6 +71315,30 @@ ALTER TABLE public.phoenix_crm_focus_customers OWNER TO postgres;
 COMMENT ON TABLE public.phoenix_crm_focus_customers IS 'Phoenix CRM Focus list (owner, 2026-11-28): a PM customer a rep or a manager of his territory put on the territory''s Focus list, with the written reason. Open while returned_at is null; a return closes the row and keeps it as history.';
 
 --
+-- Name: phoenix_crm_integrity_rejudge; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.phoenix_crm_integrity_rejudge (
+    subject_kind text NOT NULL,
+    subject_id uuid NOT NULL,
+    capture jsonb NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    is_test boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_tried_at timestamp with time zone,
+    CONSTRAINT phoenix_crm_integrity_rejudge_attempts CHECK ((attempts >= 0)),
+    CONSTRAINT phoenix_crm_integrity_rejudge_kind CHECK ((subject_kind = ANY (ARRAY['visit'::text, 'place'::text])))
+);
+
+ALTER TABLE public.phoenix_crm_integrity_rejudge OWNER TO postgres;
+
+--
+-- Name: TABLE phoenix_crm_integrity_rejudge; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.phoenix_crm_integrity_rejudge IS 'A Phoenix CRM capture whose location-integrity judgement ran on a history that could not be read in full (owner, 23 Dec 2026). The hourly pass judges it again and deletes the row. Written by the service role only; never shown.';
+
+--
 -- Name: phoenix_crm_late_visits; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -84491,6 +84532,13 @@ ALTER TABLE ONLY public.phoenix_crm_imported_visit_sources
     ADD CONSTRAINT phoenix_crm_imported_visit_sources_pkey PRIMARY KEY (crm_visit_id);
 
 --
+-- Name: phoenix_crm_integrity_rejudge phoenix_crm_integrity_rejudge_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_integrity_rejudge
+    ADD CONSTRAINT phoenix_crm_integrity_rejudge_pkey PRIMARY KEY (subject_kind, subject_id);
+
+--
 -- Name: phoenix_crm_ireports360_checkin_matches phoenix_crm_ireports360_checkin_matches_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -92831,6 +92879,12 @@ CREATE INDEX phoenix_crm_focus_customers_open_seat_idx ON public.phoenix_crm_foc
 CREATE INDEX phoenix_crm_imported_visit_sources_visit_idx ON public.phoenix_crm_imported_visit_sources USING btree (visit_id);
 
 --
+-- Name: phoenix_crm_integrity_rejudge_waiting_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX phoenix_crm_integrity_rejudge_waiting_idx ON public.phoenix_crm_integrity_rejudge USING btree (attempts, created_at);
+
+--
 -- Name: phoenix_crm_ireports360_checkin_matches_checkin_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -92925,6 +92979,12 @@ CREATE INDEX phoenix_crm_manager_customers_second_removal_idx ON public.phoenix_
 --
 
 CREATE INDEX phoenix_crm_manager_plan_conflicts_from_idx ON public.phoenix_crm_manager_plan_conflicts USING btree (from_hr_id, week_start);
+
+--
+-- Name: phoenix_crm_manager_plan_conflicts_one_open_uniq; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX phoenix_crm_manager_plan_conflicts_one_open_uniq ON public.phoenix_crm_manager_plan_conflicts USING btree (plan_id, plan_date, half, from_hr_id) WHERE (status = 'open'::text);
 
 --
 -- Name: phoenix_crm_manager_plan_conflicts_plan_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -105441,6 +105501,18 @@ CREATE POLICY phoenix_crm_focus_customers_service_role ON public.phoenix_crm_foc
 ALTER TABLE public.phoenix_crm_imported_visit_sources ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: phoenix_crm_integrity_rejudge; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.phoenix_crm_integrity_rejudge ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: phoenix_crm_integrity_rejudge phoenix_crm_integrity_rejudge_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phoenix_crm_integrity_rejudge_service_role ON public.phoenix_crm_integrity_rejudge TO service_role USING (true) WITH CHECK (true);
+
+--
 -- Name: phoenix_crm_ireports360_checkin_matches; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -117301,6 +117373,12 @@ GRANT ALL ON TABLE public.phoenix_crm_field_camera_releases TO service_role;
 --
 
 GRANT ALL ON TABLE public.phoenix_crm_focus_customers TO service_role;
+
+--
+-- Name: TABLE phoenix_crm_integrity_rejudge; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.phoenix_crm_integrity_rejudge TO service_role;
 
 --
 -- Name: TABLE phoenix_crm_late_visits; Type: ACL; Schema: public; Owner: postgres

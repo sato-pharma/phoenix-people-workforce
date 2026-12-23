@@ -37,7 +37,7 @@ import { personKey } from "@/lib/phoenix-crm/scope";
 import { testModeFor, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { dedupeIds, textOrNull } from "@/lib/phoenix-crm/server/db";
 import { customerKindText } from "@/lib/phoenix-crm/speciality-list";
-import { holdsPlannedDoctors, joinPeopleNames, MANAGER_CUSTOMER_ADDRESS_MAX, managerSeniorPeople, vacantVisitPlaceError, visitPlaceText, type ManagerPlanWriter } from "@/lib/phoenix-crm/manager-plan-rules";
+import { holdsPlannedDoctors, isClientRefCollision, joinPeopleNames, MANAGER_CUSTOMER_ADDRESS_MAX, managerSeniorPeople, vacantVisitPlaceError, visitPlaceText, type ManagerPlanWriter } from "@/lib/phoenix-crm/manager-plan-rules";
 import { managerVisitDetailEditable, parseManagerVisitDetail } from "@/lib/phoenix-crm/manager-visit-detail-rules";
 import { assertManagerPlanWriter } from "@/lib/phoenix-crm/server/manager-plan-reach";
 import { managerWriterReach } from "@/lib/phoenix-crm/server/manager-plan-writers";
@@ -638,9 +638,11 @@ export async function logManagerVisit(viewer: PhoenixCrmViewer, raw: unknown): P
     if ((error as { code?: unknown }).code === "23505") {
       // The same save sent twice (its client ref) answers as saved; a second visit to the customer today is refused.
       const again = await fetchAllRowsKeyset<Row>(
-        () => getSupabaseAdmin().from("phoenix_crm_manager_visits").select("id").eq("client_ref", clientRef),
+        // HIS row only: another person's visit under the same client ref (a restored or copied install) is not his save.
+        () => getSupabaseAdmin().from("phoenix_crm_manager_visits").select("id").eq("client_ref", clientRef).eq("manager_hr_id", viewer.hrId).eq("is_test", isTest),
         { cursorColumn: "id", cursorOf: (row) => String(row.id) },
       );
+      if (again.length === 0 && isClientRefCollision(error)) throw conflictError("This visit could not be saved. Reload the page and log it again.");
       if (again.length === 0) throw conflictError("You already logged a visit to this customer today.");
     } else {
       throw error;
