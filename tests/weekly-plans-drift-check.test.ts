@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { planStatusWords } from "../src/lib/weekly-planning/plan-labels.ts";
+
 export function runWeeklyPlansDriftCheckTests() {
   const driftSrc = readFileSync("src/lib/weekly-planning/drift-check.ts", "utf8");
   const migrationSrc = readFileSync(
@@ -89,4 +91,15 @@ export function runWeeklyPlansDriftCheckTests() {
     /weeklyPlansDrift/,
     "daily cron must include weeklyPlansDrift in response JSON",
   );
+
+  // ── The stuck-plan lines are names and words: never an HR id, a stored status or an ellipsis ────
+  const stuckLines = /for \(const record of gapRecords\.slice\(0, 25\)\) \{[\s\S]*?if \(gapRecords\.length > 25\) \{[\s\S]*?\}/.exec(driftSrc)?.[0] ?? "";
+  assert.ok(stuckLines.length > 0, "the stuck-plan lines are found");
+  assert.doesNotMatch(stuckLines, /\(\$\{record\.employeeHrId\}\)|\?\? record\.managerHrId|\$\{record\.status\}/, "no HR id and no stored status in a line");
+  assert.doesNotMatch(stuckLines, /…|\.\.\./, "and the overflow line carries no ellipsis");
+  assert.match(stuckLines, /planStatusWords\(record\.status\)/, "the status is said in words");
+  assert.equal(planStatusWords("manager_returned"), "Manager returned");
+  assert.equal(planStatusWords("ceo_returned"), "CEO returned");
+  assert.equal(planStatusWords("submitted"), "Submitted");
+  assert.equal(planStatusWords("some_new_state"), "Some new state", "a status with no label yet is still words, never the stored value");
 }

@@ -172,7 +172,9 @@ function kindLine(visit: YounisVisitDetail): string | null {
 }
 
 function voiceText(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
+  // Round the whole length first, so 59.6 seconds is 1:00 and never 0:60.
+  const total = Math.round(seconds);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }
 
 /**

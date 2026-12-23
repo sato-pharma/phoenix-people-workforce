@@ -74,4 +74,4 @@ The queue, stored-notice and delivery rules moved to `.claude/rules/notification
 - 🔒 **THE TELEGRAM MINI APP (`/telegram-app`) SIGNS IN ONLY BY TELEGRAM'S OWN SIGNED `initData`, AND MONEY NEVER DECIDES THERE** (owner, 15 Dec 2026, the eight integrations). `verifyTelegramInitData` (`src/lib/notifications/telegram-mini-app/init-data.ts`) checks the HMAC against the bot token and refuses data older than an hour; the Telegram user must be linked to an active approver. It lists and decides the person's own pending LEAVE and EXCUSE approvals only (`MINI_APP_KINDS`), with full details; expenses, outstation and direct orders never appear there and stay on their own screens. Its CSP allows framing by web.telegram.org only. The menu button is set only when the webhook is this server's own. Pinned by `tests/telegram-mini-app.test.ts`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (66):** `.claude/module-notes/notifications.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (68):** `.claude/module-notes/notifications.md` — open it before acting on anything this module's notes may cover.

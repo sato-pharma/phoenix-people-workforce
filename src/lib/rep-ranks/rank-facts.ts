@@ -40,6 +40,8 @@ export type RankRawCustomer = {
   active: boolean;
   /** The Cairo day the status last changed, or null. */
   statusChangedDay: string | null;
+  /** The Cairo day the customer joined the list (validated). Absent or null = on the list from the start. */
+  validatedDay?: string | null;
 };
 
 export type RankPlanDay = { seatId: string; day: string; planned: number; kept: number };
@@ -94,8 +96,13 @@ function monthWorkingDays(month: string, holidays: ReadonlySet<string>): number 
   return daysBetween(`${month}-01`, `${month}-${String(last).padStart(2, "0")}`).filter((day) => isCallRateWorkingDay(day, holidays)).length;
 }
 
-/** Phoenix CRM's list rule for a month (phoenix_crm_report_coverage): active, or changed status inside it. */
-function listedInMonth(customer: RankRawCustomer, month: string): boolean {
+/**
+ * Phoenix CRM's list rule for a month (phoenix_crm_report_coverage): active, or changed status inside it.
+ * A customer validated after the slice's last day was not on the list yet, so a list that grew during a
+ * quarter never marks the earlier months down.
+ */
+function listedInMonth(customer: RankRawCustomer, month: string, sliceTo: string): boolean {
+  if (customer.validatedDay && customer.validatedDay > sliceTo) return false;
   return customer.active || (customer.statusChangedDay !== null && customer.statusChangedDay >= `${month}-01`);
 }
 
@@ -182,8 +189,9 @@ export function repFactsForWindow(
   let frequencyWeighted = 0;
   let frequencyWeight = 0;
   let weight = 0;
-  let listedLast = 0;
-  let coveredTotal = 0;
+  // One basis for the pair the board prints: distinct customers listed, and distinct customers seen, in the window.
+  const listedIds = new Set<string>();
+  const coveredIds = new Set<string>();
   let required = 0;
   let met = 0;
   for (const segment of from > window.to ? [] : monthSegments(from, window.to)) {
@@ -191,18 +199,22 @@ export function repFactsForWindow(
     if (owedHere === 0) continue;
     const monthDays = monthWorkingDays(segment.month, data.holidays);
     const pace = monthDays > 0 ? Math.min(1, owedHere / monthDays) : 1;
-    const listed = customers.filter((customer) => listedInMonth(customer, segment.month));
+    const listed = customers.filter((customer) => listedInMonth(customer, segment.month, segment.to));
     const counts = new Map<string, number>();
     for (const visit of seatVisits) {
       if (visit.day < segment.from || visit.day > segment.to || !seats.has(visit.seatId)) continue;
       counts.set(visit.customerId, (counts.get(visit.customerId) ?? 0) + 1);
     }
-    const covered = listed.filter((customer) => (counts.get(customer.id) ?? 0) > 0).length;
+    let covered = 0;
+    for (const customer of listed) {
+      listedIds.add(customer.id);
+      if ((counts.get(customer.id) ?? 0) === 0) continue;
+      covered += 1;
+      coveredIds.add(customer.id);
+    }
     const coverageShare = listed.length > 0 ? Math.min(1, covered / listed.length / pace) : 0;
     coverageWeighted += coverageShare * owedHere;
     weight += owedHere;
-    listedLast = listed.length;
-    coveredTotal += covered;
 
     let segmentRequired = 0;
     let segmentMet = 0;
@@ -247,7 +259,7 @@ export function repFactsForWindow(
     amVisits,
     pmVisits,
     fieldDays: fieldDays.size,
-    coverage: weight > 0 ? { pct: round2((coverageWeighted / weight) * 100), listed: listedLast, covered: coveredTotal } : null,
+    coverage: weight > 0 ? { pct: round2((coverageWeighted / weight) * 100), listed: listedIds.size, covered: coveredIds.size } : null,
     frequency: frequencyWeight > 0 ? { pct: round2((frequencyWeighted / frequencyWeight) * 100), required: round2(required), met: round2(met) } : null,
     plan: { planned, kept },
     start: {

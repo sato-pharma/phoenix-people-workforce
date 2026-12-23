@@ -34,11 +34,12 @@
 
 import { currentCairoDateParts } from "@/lib/i18n/format";
 import { loadMonthlyAchievement } from "@/lib/sales/monthly-targets";
+import { loadSeatTenure, seatHolderOn, type SeatTenure } from "@/lib/sales/seat-tenure-credit";
 import { loadPublishedPeriodKeys } from "@/lib/sales/vs-target";
 
 import { loadSpotlightOrg, type SpotlightOrgIndex } from "./org";
 import { isRegionalManagerHeldDistrict } from "@/lib/org/sales-only-seats";
-import { SPOTLIGHT_FLOOR } from "./period";
+import { SPOTLIGHT_FLOOR, lastDayOfPeriod } from "./period";
 import { bucketRows, hrKey, rowsFromBuckets, type Bucket } from "./rank";
 import type { PeriodKey, SpotlightResult, SpotlightRow, SpotlightSelection } from "./types";
 
@@ -187,6 +188,8 @@ export type RepSpotlightOptions = {
   loadOrg?: () => Promise<SpotlightOrgIndex>;
   loadPeriod?: (period: string) => Promise<Awaited<ReturnType<typeof loadMonthlyAchievement>>>;
   loadPublished?: (from: string, to: string) => Promise<Set<string>>;
+  /** Who held which seat when. Null (a test fixture) measures every published month, as before. */
+  loadTenure?: () => Promise<SeatTenure | null>;
 };
 
 /**
@@ -221,8 +224,15 @@ export async function loadRepSpotlight(
   // Keys are `${lineCode}|${period}`; compare lower-cased on both sides so a casing difference between
   // the org tree and the closing ledger never silently reads a published month as pending.
   const publishedLower = new Set([...publishedKeys].map((entry) => entry.toLowerCase()));
-  const publishedPeriods = requestedPeriods.filter((period) => publishedLower.has(`${lineCode}|${period}`));
-  const pendingPeriods = requestedPeriods.filter((period) => !publishedPeriods.includes(period));
+  const releasedPeriods = requestedPeriods.filter((period) => publishedLower.has(`${lineCode}|${period}`));
+  const pendingPeriods = requestedPeriods.filter((period) => !releasedPeriods.includes(period));
+  // ONLY THE MONTHS HE HELD THE SEAT ARE HIS (code review, 23 Dec 2026; the leaderboards' rule of
+  // 2026-10-26, seat-tenure-credit.ts): the seat is found by TODAY's occupant, so a range reaching
+  // back before he took it counted his predecessor's sales as his own.
+  const tenure = await (options.loadTenure ?? loadSeatTenure)();
+  const publishedPeriods = tenure
+    ? releasedPeriods.filter((period) => hrKey(seatHolderOn(tenure, seat.seatId, lastDayOfPeriod(period))) === hrKey(hrId))
+    : releasedPeriods;
 
   const base = {
     hrId,
@@ -242,8 +252,10 @@ export async function loadRepSpotlight(
       eligible: false,
       result: null,
       reason:
-        "None of these months has a published closing yet, so there is nothing to measure."
-        + " Choose a period whose months are already closed and published.",
+        releasedPeriods.length > 0
+          ? "You did not hold this seat in the published months of this period, so there is nothing of yours to measure."
+          : "None of these months has a published closing yet, so there is nothing to measure."
+            + " Choose a period whose months are already closed and published.",
     };
   }
 

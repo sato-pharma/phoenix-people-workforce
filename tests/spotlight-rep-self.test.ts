@@ -121,6 +121,8 @@ function deps(published: string[], byPeriod: Record<string, AchievementRow[]>): 
     loadOrg: async () => org(),
     loadPublished: async () => new Set(published),
     loadPeriod: async (period: string) => byPeriod[period] ?? [],
+    // No occupancy history in these fixtures: every published month is measured.
+    loadTenure: async () => null,
   };
 }
 

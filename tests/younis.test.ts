@@ -241,6 +241,8 @@ export async function runYounisTests() {
     { body: "Double visit with Mona Adel\nProducts: Ivyronc · Guamusin\nAsked for the data\nObjection: Price — too dear\nNext step: Send the data\nVoice note 0:42 — listen to it in Phoenix", title: "3 Nov · 11:05 AM" },
   ]);
   assert.deepEqual(younisVisitNote([COPIED_VISIT]), [{ body: "No comment written.", title: "2 Nov · time not recorded (copied from iReports360)" }], "a copied visit has no clock, and says so");
+  assert.match(younisVisitNote([{ ...DOUBLE_VISIT, voiceSeconds: 59.6 }])[0].body, /Voice note 1:00 /, "a length with a fraction is rounded whole first: 1:00, never 0:60");
+  assert.match(younisVisitNote([{ ...DOUBLE_VISIT, voiceSeconds: 119.5 }])[0].body, /Voice note 2:00 /, "and the same at every minute: never 1:60");
   const twoOnADay = shapeYounisRow(doctor({ visitDays: ["2026-11-05", "2026-11-05"], visitDetails: [{ ...BLANK_VISIT, day: "2026-11-05" }, { ...DOUBLE_VISIT, day: "2026-11-05", kind: "chain" }] }), CLOSED);
   assert.equal(twoOnADay.dayKinds["2026-11-05"], "chain", "two on one day wear the stronger kind");
   assert.deepEqual(younisVisitNote(twoOnADay.dayVisits["2026-11-05"] ?? []).map((block) => block.title), ["Visit 1 of 2 · 5 Nov · time not recorded", "Visit 2 of 2 · 5 Nov · 11:05 AM"]);

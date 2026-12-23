@@ -7,14 +7,16 @@
 
 import { unstable_cache } from "next/cache";
 
+import { isCallRateWorkingDay } from "@/lib/crm/call-rate";
+import { loadCallRateHolidays } from "@/lib/crm/call-rate-holidays";
 import { REP_RANKS_CACHE_TAG } from "@/lib/dashboard/invalidation";
 import { normalizeHrIdForAccess } from "@/lib/hr-id";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { EMPTY_QUALITY_FACTS } from "@/lib/rep-ranks/field-quality";
 import { rankForScore, rollingScore, RANK_ROLLING_MONTHS, starCount, type MilitaryRank, type RankTitle } from "@/lib/rep-ranks/ladder";
-import type { RankPillarScores, RankStanding, RankUnrankedReason } from "@/lib/rep-ranks/scoring";
-import { isWindowClosed, windowLabelOf, type RankWindowKind } from "@/lib/rep-ranks/windows";
+import { RANK_MIN_ACTIVE_DAYS, type RankPillarScores, type RankStanding, type RankUnrankedReason } from "@/lib/rep-ranks/scoring";
+import { daysBetween, isWindowClosed, windowLabelOf, type RankWindowKind } from "@/lib/rep-ranks/windows";
 
 export type RankAudience = "portal" | "admin";
 
@@ -153,6 +155,39 @@ async function windowOptions(kind: RankWindowKind): Promise<RankWindowOption[]> 
   return [...seen.values()].slice(0, kind === "day" ? 30 : 24);
 }
 
+/** The shape of each kind's window key (windows.ts) — anything else can name no stored window. */
+const WINDOW_KEY_SHAPES: Record<RankWindowKind, RegExp> = {
+  day: /^\d{4}-\d{2}-\d{2}$/,
+  week: /^wk-\d{4}-\d{2}-\d{2}$/,
+  month: /^\d{4}-\d{2}$/,
+  quarter: /^\d{4}-Q[1-4]$/,
+  semester: /^\d{4}-S[12]$/,
+};
+
+/** Every value that is not a window key of the kind, as one word — so they share one remembered answer. */
+const UNKNOWN_WINDOW_KEY = "unknown";
+
+/** A stored window older than the newest ones `windowOptions` offers, read by its own key. Null = not stored. */
+async function storedWindowOption(kind: RankWindowKind, key: string): Promise<RankWindowOption | null> {
+  if (!WINDOW_KEY_SHAPES[kind].test(key)) return null;
+  const { data, error } = await db()
+    .from("rep_rank_standings")
+    .select("window_key, window_from, window_to")
+    .eq("window_kind", kind)
+    .eq("window_key", key)
+    .limit(1);
+  if (error) throw error;
+  const row = ((data ?? []) as { window_key: string; window_from: string; window_to: string }[])[0];
+  if (!row) return null;
+  return {
+    key: row.window_key,
+    label: windowLabelOf(kind, row.window_from),
+    from: row.window_from,
+    to: row.window_to,
+    closed: isWindowClosed(kind, row.window_from, row.window_to),
+  };
+}
+
 /** Every #1 in a CLOSED window, per rep — the stars and the medals. */
 export async function loadTitles(): Promise<Map<string, RankTitle[]>> {
   const titles = new Map<string, RankTitle[]>();
@@ -189,7 +224,19 @@ export async function loadTitles(): Promise<Map<string, RankTitle[]>> {
 
 /** Each rep's rolling score from the newest three month windows. */
 async function loadRollingScores(): Promise<Map<string, number | null>> {
-  const months = (await windowOptions("month")).slice(0, RANK_ROLLING_MONTHS).map((option) => option.key);
+  // A month still running joins the average only once it holds the month's own minimum of working days.
+  // Before that it is a day or two of work counted as a full third of the score, and the second of every
+  // month would demote people on one day (ladder.ts: one bad day never demotes anyone).
+  const options: RankWindowOption[] = [];
+  for (const option of await windowOptions("month")) {
+    if (!option.closed) {
+      const holidays = await loadCallRateHolidays(option.from, option.to);
+      const scored = daysBetween(option.from, option.to).filter((day) => isCallRateWorkingDay(day, holidays.dates)).length;
+      if (scored < RANK_MIN_ACTIVE_DAYS.month) continue;
+    }
+    options.push(option);
+  }
+  const months = options.slice(0, RANK_ROLLING_MONTHS).map((option) => option.key);
   const byRep = new Map<string, { from: string; total: number | null }[]>();
   if (months.length > 0) {
     for (let offset = 0; ; offset += PAGE) {
@@ -256,13 +303,18 @@ const RANK_READ_TTL_SECONDS = 3600;
 /**
  * One window's board. `windowKey` absent → the newest computed window of that kind. Remembered per kind,
  * window and AUDIENCE — the admin twin's rows carry the metrics and the portal's never do, so the two
- * never share an entry.
+ * never share an entry. A value that is not a window key of the kind is remembered once, as one word,
+ * never once per value typed into the address.
  */
-export async function loadRankBoard(input: {
+export async function loadRankBoard(asked: {
   kind: RankWindowKind;
   windowKey?: string | null;
   audience: RankAudience;
 }): Promise<RankBoard> {
+  const input = {
+    ...asked,
+    windowKey: !asked.windowKey ? null : WINDOW_KEY_SHAPES[asked.kind].test(asked.windowKey) ? asked.windowKey : UNKNOWN_WINDOW_KEY,
+  };
   return unstable_cache(() => readRankBoard(input), ["rep-ranks-board", input.kind, input.windowKey ?? "-", input.audience], {
     revalidate: RANK_READ_TTL_SECONDS,
     tags: [REP_RANKS_CACHE_TAG],
@@ -271,7 +323,11 @@ export async function loadRankBoard(input: {
 
 async function readRankBoard(input: { kind: RankWindowKind; windowKey?: string | null; audience: RankAudience }): Promise<RankBoard> {
   const windows = await windowOptions(input.kind);
-  const window = windows.find((option) => option.key === input.windowKey) ?? windows[0] ?? null;
+  // An asked key names ITS window or nothing: one older than the newest offered is read by its key, and
+  // an unknown one answers no window — never the newest board under the old address.
+  const window = input.windowKey
+    ? windows.find((option) => option.key === input.windowKey) ?? (await storedWindowOption(input.kind, input.windowKey))
+    : windows[0] ?? null;
   if (!window) return { kind: input.kind, window: null, windows, rows: [], lines: [], computedAt: null };
 
   const [records, rolling, titles] = await Promise.all([
@@ -427,6 +483,6 @@ async function readRankProfile(key: string): Promise<RankProfile | null> {
     titles: repTitles,
     stars: starCount(repTitles),
     timeline,
-    monthTrail: timeline.month.map((entry) => ({ label: entry.label, total: entry.total, rank: rankForScore(entry.total) })),
+    monthTrail: timeline.month.filter((entry) => entry.closed).map((entry) => ({ label: entry.label, total: entry.total, rank: rankForScore(entry.total) })),
   };
 }
