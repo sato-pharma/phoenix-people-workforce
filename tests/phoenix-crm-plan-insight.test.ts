@@ -515,7 +515,7 @@ export function runPhoenixCrmPlanInsightTests(): void {
     );
     assert.match(loader, /logError\([\s\S]*?return new Map\(\);/, "🔴 a failed read is logged and answers NO insight — never a half-read one");
     assert.match(read("src/lib/phoenix-crm/plan-insight.ts"), /import \{ planWeekdays \} from "@\/lib\/phoenix-crm\/plan-pattern";/, "the usual days are planWeekdays's rule, not a second one");
-    assert.match(read("src/lib/phoenix-crm/plan-insight.ts"), /pickLastNextStep\(input\.visits\)/, "the follow-up is pickLastNextStep's rule, not a second one");
+    assert.match(read("src/lib/phoenix-crm/plan-insight.ts"), /pickLastNextStep\(input\.ownVisits \?\? input\.visits\)/, "the follow-up is pickLastNextStep's rule, not a second one");
 
     const door = functionBody(read("src/lib/crm/reads.ts"), "export async function readContactVisitHistory(");
     assert.match(door, /options: \{ daysSince\?: string \} = \{\}/, "the read door takes the window as an option");
