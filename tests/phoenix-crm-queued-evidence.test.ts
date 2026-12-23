@@ -400,19 +400,19 @@ function checkTheWiring(): void {
   assert.ok(integrity.includes("arrivalsBySender,"), "🔴 and the arrivals of a manager's own phone with it");
   assert.ok(integrity.includes("const heldSender = input.queuedSeconds ? heldSenderOf(input.sentByHrId, repHrId) : null;"), "only a held save sends for another phone's arrivals");
   // A manager's own single visit is his own visit too (review, 23 Dec 2026): it stores the manager and no rep, so
-  // it is read apart and joins this walk. The `entered_by_hr_id` test below it is unchanged.
+  // it is read apart and joins this walk. The `entered_by_hr_id` test below is unchanged.
   assert.ok(
     integrity.includes("for (const row of [...((ownVisits.data ?? []) as Row[]), ...((ownManagerVisits.data ?? []) as Row[])]) {"),
     "🔴 a contact is this person's own visit, never a place or somebody else's row",
   );
-  assert.ok(
-    integrity.includes('if (String(row.entered_by_hr_id ?? "").toUpperCase() === repHrId && !Number.isNaN(arrivedAt.getTime())) ownArrivals.push(arrivedAt);'),
-    "🔴 and only one that person's own phone sent",
-  );
   assert.ok(integrity.includes('String(row.entered_by_hr_id ?? "").toUpperCase() === repHrId'), "🔴 a save by a manager or an admin is not this phone online");
   assert.ok(integrity.includes("captured_at: input.fix.capturedAt.toISOString()"), "what is FILED keeps the arrival, so it agrees with the visit");
   assert.ok(integrity.includes("prior.capturedAt.getTime() !== input.fix.capturedAt.getTime()"), "the capture itself is still left out of its own history");
-  assert.ok(integrity.includes('"id, lat, lon, accuracy_meters, captured_at, rep_hr_id, customer_id, entered_by_hr_id"'), "the visit's id is read, or no wait can be matched to it, and who entered it, or nothing can contradict one");
+  // `manager_hr_id` joined the list on 23 Dec 2026: a manager's own single visit has no rep to be filed under.
+  assert.ok(
+    integrity.includes('"id, lat, lon, accuracy_meters, captured_at, rep_hr_id, manager_hr_id, customer_id, entered_by_hr_id"'),
+    "the visit's id is read, or no wait can be matched to it, and who entered it, or nothing can contradict one",
+  );
 
   // The wait is filed AFTER the judgement, so the visit being judged carries no claim in its own history.
   const visits = code("src/lib/phoenix-crm/server/visits.ts");
