@@ -147,7 +147,7 @@ export function runContinuousServiceTests() {
 
   // ---- Her portal reads through the link ----------------------------------------------------------
   const portal = readFileSync("src/lib/employee-portal/service.ts", "utf8");
-  assert.match(portal, /async function fetchPortalPayslips\(hrId: string\)[\s\S]*?ownAndEarlierRecordHrIds\(hrId\)/, "the payslip list reads her earlier record too");
+  assert.match(portal, /async function fetchPortalPayslips\(hrId: string\b[^)]*\)[\s\S]*?ownAndEarlierRecordHrIds\(hrId\)/, "the payslip list reads her earlier record too");
   assert.match(portal, /hireDate: continuousServiceStartDate\(employee\.hrId, employee\.hireDate\)/, "the portal's Hire date is her service start");
   // Her overview read "Employment duration 0 months" beside a Hire date of 17 Aug (6 Nov 2026): the
   // duration was counted from the new record's 7 Nov. It counts from her service start now; probation
