@@ -4,7 +4,7 @@ import { assertPermission } from "@/lib/auth/permissions";
 import { resolveAccessContext } from "@/lib/auth/server";
 import { resolvePhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { phoenixCrmFailure, searchOf } from "@/lib/phoenix-crm/server/http";
-import { loadManagerPlanBoard, saveManagerPlanSlot } from "@/lib/phoenix-crm/server/manager-plans";
+import { loadManagerPlanBoard, saveManagerPlanHalves, saveManagerPlanSlot } from "@/lib/phoenix-crm/server/manager-plans";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 
 export const runtime = "nodejs";
@@ -34,7 +34,7 @@ export async function GET(request: Request) {
   }
 }
 
-// POST = one half-day set, changed or cleared. `read`, narrowed in the service to the manager's OWN week
+// POST = one half-day set, changed or cleared, or every waiting one in one request as the page closes (`halves`). `read`, narrowed in the service to the manager's OWN week
 // (`assertManagerPlanWriter`, which also asks a district manager for `create`): a regional, national or
 // product manager plans his week with `read` alone (owner, 2026-10-17). The Super Admin plans nobody's week.
 export async function POST(request: Request) {
@@ -44,8 +44,8 @@ export async function POST(request: Request) {
     const access = await resolveAccessContext(request);
     await assertPermission(access, "phoenix_crm", "read");
     const viewer = await resolvePhoenixCrmViewer(access);
-    const body = (await request.json()) as unknown;
-    const board = await saveManagerPlanSlot(viewer, body);
+    const body = (await request.json()) as { halves?: unknown } | null;
+    const board = body?.halves === undefined ? await saveManagerPlanSlot(viewer, body) : await saveManagerPlanHalves(viewer, body);
     return NextResponse.json({ board, success: true });
   } catch (error) {
     return phoenixCrmFailure(error, "Could not save the half-day.");
