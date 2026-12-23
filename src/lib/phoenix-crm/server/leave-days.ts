@@ -38,6 +38,8 @@ export async function loadSeatLeaveDays(seats: readonly OrgSeat[], range: { from
     const away = await loadApprovedLeaveDays(seatsByHrId.keys(), range);
     const days = new Set<string>();
     for (const row of away) {
+      // A half-day leave is not a day away from the field: the other half's plan is still his to keep.
+      if (!row.fullDay) continue;
       // `personKey` is the one canonicalisation the org index already applied to `occupantHrId`.
       for (const seatId of seatsByHrId.get(personKey(row.hrId) ?? "") ?? []) days.add(leaveDayKey(seatId, row.day));
     }

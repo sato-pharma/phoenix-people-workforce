@@ -2266,6 +2266,7 @@ import { runPhoenixCrmCustomerPhoneTests } from "./phoenix-crm-customer-phone.te
 import { runPhoenixCrmBrickCoverageReportTests } from "./phoenix-crm-brick-coverage-report.test.ts";
 import { runPhoenixCrmMobileManagerTests } from "./phoenix-crm-mobile-manager.test.ts";
 import { runPhoenixCrmMobileMirrorsTests } from "./phoenix-crm-mobile-mirrors.test.ts";
+import { runPhoenixCrmIntegrityRejudgeTests } from "./phoenix-crm-integrity-rejudge.test.ts";
 import { runPhoenixCrmLocationIntegrityTests } from "./phoenix-crm-location-integrity.test.ts";
 import { runPhoenixCrmCustomerNameFoldTests } from "./phoenix-crm-customer-name-fold.test.ts";
 import { runPhoenixCrmDoctorOnceTests } from "./phoenix-crm-doctor-once.test.ts";
@@ -3605,6 +3606,7 @@ import { runWhatsAppLiveChatGapsTests } from "./whatsapp-live-chat-gaps.test.ts"
 import { runWhatsAppTypedListAnswerTests } from "./whatsapp-typed-list-answer.test.ts";
 import { runFuelPriceCardTests, runFuelPricePagesTests, runFuelPriceWatchTests, runFuelPriceWiringTests, runFuelRateSumsTests } from "./outstation-fuel-price-watch.test.ts";
 import { runHiringScanInboxTests } from "./hiring-document-scan-inbox.test.ts";
+import { runHeadOfficeAttendanceCellLinkTests, runStoredSupportNoticeRemapTests, runSupportNoticeReviewLinkTests } from "./dead-links-attendance-cell-and-support-notice.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -8446,6 +8448,11 @@ await runTest(
 await runTest(
   "Phoenix CRM catches a mock location app silently (owner, 2026-09-25: \"close this hole without reps knowing\" — Android's own mock-provider flag plus server-side replay, physics, jitter and precision checks; an honest rep in one building all morning is never flagged, a confessed mock location still SAVES with no message of any kind, and no rep-facing screen reads the verdict)",
   runPhoenixCrmLocationIntegrityTests,
+);
+
+await runTest(
+  "Phoenix CRM judges a capture again when its history could not be read (owner, 23 Dec 2026: the stored queue — a capture still short after every ask is stored, the hourly pass judges it against nothing later than itself and removes it, and a short read stays counted)",
+  runPhoenixCrmIntegrityRejudgeTests,
 );
 
 await runTest(
@@ -14098,6 +14105,9 @@ await runTest("petrol prices: a new price is told once, to the Super Admin, neve
 await runTest("petrol prices: the card on Outstation Policy counts three finished months of fuel really paid, and says when its price is old", runFuelPriceCardTests);
 await runTest("petrol prices: the daily job is guarded, scheduled and declared", runFuelPriceWiringTests);
 await runTest("the office scanner (23 Dec 2026): a scanned paper files itself only when the person and the paper are both certain, and every doubt is a question", runHiringScanInboxTests);
+await runTest("dead links: a Head Office attendance day cell opens that person's day on the Fingerprint Report, a real page, and only for a viewer who can open it", runHeadOfficeAttendanceCellLinkTests);
+await runTest("dead links: the button on a new HR support request notice opens the HR review screen, a real page", runSupportNoticeReviewLinkTests);
+await runTest("dead links: a stored support notice carrying the retired /admin/notifications address opens the HR review screen when read", runStoredSupportNoticeRemapTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

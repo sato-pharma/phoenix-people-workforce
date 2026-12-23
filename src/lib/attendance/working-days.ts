@@ -1,4 +1,5 @@
 import { getConfirmedNationalHolidays } from "@/lib/vacation/national-holidays";
+import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { normalizeAttendanceHrId } from "@/lib/attendance/metrics";
 import { isAttendanceScheduledWorkingDay } from "@/lib/attendance/work-schedule";
@@ -254,32 +255,46 @@ export async function getLeaveDayMap(input: {
   // the query, not the result, or a caller asking for full days alone still pays for every half day
   // in the window and a batch could fill up on rows it then throws away.
   const dayParts = input.dayParts ? [...input.dayParts] : null;
+  // Every read is paged to its last row on a stable order (src/lib/supabase/paginated.ts): an
+  // unpaged read is cut at the API's row ceiling wherever one is set, and a dropped leave row turns a
+  // day on leave into an absence that is then deducted.
+  const readEveryRow = async (buildQuery: () => unknown): Promise<LeaveRequestRow[]> => {
+    try {
+      return await fetchAllRows<LeaveRequestRow>(buildQuery, "id");
+    } catch (error) {
+      throw new Error(`${failure}: ${(error as { message?: string } | null)?.message ?? String(error)}`);
+    }
+  };
   if (normalizedFilter.length > 0) {
     for (let i = 0; i < normalizedFilter.length; i += 100) {
       const batch = normalizedFilter.slice(i, i + 100);
-      let query = supabase
-        .from("v2_vacation_requests")
-        .select("employee_hr_id,start_date,end_date")
-        .in("status", statuses)
-        .lte("start_date", input.dateToIso)
-        .gte("end_date", input.dateFromIso)
-        .in("employee_hr_id", batch);
-      if (dayParts) query = query.in("day_part", dayParts);
-      const { data, error } = await query;
-      if (error) throw new Error(`${failure}: ${error.message}`);
-      rows.push(...((data ?? []) as LeaveRequestRow[]));
+      rows.push(
+        ...(await readEveryRow(() => {
+          let query = supabase
+            .from("v2_vacation_requests")
+            .select("employee_hr_id,start_date,end_date")
+            .in("status", statuses)
+            .lte("start_date", input.dateToIso)
+            .gte("end_date", input.dateFromIso)
+            .in("employee_hr_id", batch);
+          if (dayParts) query = query.in("day_part", dayParts);
+          return query;
+        })),
+      );
     }
   } else {
-    let query = supabase
-      .from("v2_vacation_requests")
-      .select("employee_hr_id,start_date,end_date")
-      .in("status", statuses)
-      .lte("start_date", input.dateToIso)
-      .gte("end_date", input.dateFromIso);
-    if (dayParts) query = query.in("day_part", dayParts);
-    const { data, error } = await query;
-    if (error) throw new Error(`${failure}: ${error.message}`);
-    rows.push(...((data ?? []) as LeaveRequestRow[]));
+    rows.push(
+      ...(await readEveryRow(() => {
+        let query = supabase
+          .from("v2_vacation_requests")
+          .select("employee_hr_id,start_date,end_date")
+          .in("status", statuses)
+          .lte("start_date", input.dateToIso)
+          .gte("end_date", input.dateFromIso);
+        if (dayParts) query = query.in("day_part", dayParts);
+        return query;
+      })),
+    );
   }
 
   for (const row of rows) {

@@ -8,8 +8,10 @@ import {
 } from "../src/lib/employees/continuous-service.ts";
 import {
   calculateVacationPayment,
+  getCompletedVacationPeriodEntitlementDays,
   getVacationBalancePeriod,
   isWithinFirstSixMonths,
+  pastVacationBalancePeriods,
 } from "../src/lib/vacation/calculations.ts";
 import { resolveEmployeeLifecycleJourney } from "../src/lib/lifecycle-risk/metrics.ts";
 
@@ -45,6 +47,26 @@ export function runContinuousServiceTests() {
     isWithinFirstSixMonths({ employeeHrId: "CN-0013", hireDate: "2026-11-01", referenceDate: "2026-11-12" }),
     false,
     "he is not a first-six-months joiner",
+  );
+
+  // The carried-debt walk counts from the same unbroken service. Walked from the new record's 1 Nov it
+  // found no earlier period at all (his current period starts 4 Mar 2026, before that date), so a debt
+  // was never carried; and a first period that starts at the service start earns the first-year 15.
+  assert.deepEqual(
+    pastVacationBalancePeriods({ currentPeriodStart: "2026-03-04", employeeHrId: "CN-0013", hireDate: "2026-11-01" }).map(
+      (past) => past.periodStart,
+    ),
+    ["2023-03-04", "2024-03-04", "2025-03-04"],
+    "HEADLINE: his earlier leave years are walked from 4 Mar 2023, not skipped because the new record starts 1 Nov 2026",
+  );
+  assert.equal(
+    getCompletedVacationPeriodEntitlementDays({
+      employeeHrId: "PD-0039",
+      hireDate: "2026-11-07",
+      period: { entitlementDays: 0, periodStart: "2026-08-17" },
+    }),
+    15,
+    "HEADLINE: her first leave year is the one that starts at her service start, and it earns the first-year 15 days",
   );
 
   // ---- Her balance, as the vacation module computes it (hire date read off the record: 7 Nov) ------

@@ -17,6 +17,7 @@
  */
 
 import { assessCaptureTrust, fixesAreBitIdentical, type CaptureFix } from "@/lib/evidence/capture-trust";
+import { logError } from "@/lib/observability/log";
 import { cairoBusinessDay } from "@/lib/phoenix-crm/calendar";
 import {
   checkHeldLocationIntegrity,
@@ -27,6 +28,14 @@ import {
   type PhoenixCrmIntegrityFlag,
   type PhoenixCrmPriorFix,
 } from "@/lib/phoenix-crm/location-integrity";
+import { HISTORY_RETRY_WAITS_MS, readUntilWhole, type ReadAttempt } from "@/lib/phoenix-crm/server/history-retry";
+import {
+  captureFromQueueRow,
+  captureToQueueRow,
+  REJUDGE_BATCH,
+  REJUDGE_MAX_ATTEMPTS,
+  type JudgeCaptureInput,
+} from "@/lib/phoenix-crm/server/integrity-rejudge-rules";
 import { loadManagerPhoneArrivals } from "@/lib/phoenix-crm/server/manager-plan-readers";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -117,7 +126,7 @@ async function loadSenderArrivals(senders: ReadonlySet<string>, isTest: boolean,
  * ANYONE that sits on the same coordinate. Visits and validated places both count as fixes — a rep
  * who spoofs a place and then visits it honestly is still a rep who spoofed a place.
  */
-async function loadHistory(repHrId: string, fix: { lat: number; lon: number }, isTest: boolean, heldSender: string | null): Promise<LoadedHistory> {
+async function loadHistory(repHrId: string, fix: { lat: number; lon: number }, isTest: boolean, heldSender: string | null): Promise<ReadAttempt<LoadedHistory>> {
   const supabase = getSupabaseAdmin();
   const ownSince = new Date(Date.now() - OWN_HISTORY_DAYS * 86_400_000).toISOString();
   const replaySince = new Date(Date.now() - REPLAY_HISTORY_DAYS * 86_400_000).toISOString();
@@ -182,7 +191,10 @@ async function loadHistory(repHrId: string, fix: { lat: number; lon: number }, i
   // claims nothing: the check runs as it did before the queue.
   const heldSeconds = new Map(((held.data ?? []) as Row[]).map((row) => [String(row.visit_id), Number(row.queued_seconds)]));
   const history: PhoenixCrmHeldPriorFix[] = [];
+  // A failed read is an empty history to the detectors, so it is COUNTED: the caller asks again before it judges.
+  let unread = 0;
   for (const result of [ownVisits, ownPlaces, replayVisits, replayPlaces]) {
+    if (result.error) unread += 1;
     for (const row of (result.data ?? []) as Row[]) {
       const prior = toPriorFix(row, "customer_id");
       if (prior) history.push({ ...prior, queuedSeconds: heldSeconds.get(String(row.id)) ?? null, sentByHrId: row.entered_by_hr_id ? String(row.entered_by_hr_id) : null });
@@ -207,42 +219,49 @@ async function loadHistory(repHrId: string, fix: { lat: number; lon: number }, i
     const arrivedAt = new Date(String(row.captured_at));
     if (String(row.entered_by_hr_id ?? "").toUpperCase() === repHrId && !Number.isNaN(arrivedAt.getTime())) ownArrivals.push(arrivedAt);
   }
-  return { history, ownArrivals, arrivalsBySender };
+  return { value: { history, ownArrivals, arrivalsBySender }, unread };
 }
 
-export type JudgeCaptureInput = {
-  subjectKind: "visit" | "place";
-  subjectId: string;
-  seatId: string;
-  repHrId: string;
-  customerId: string | null;
-  isTest: boolean;
-  fix: { lat: number; lon: number; accuracyMeters: number | null; capturedAt: Date };
-  /** How long the phone held this save before it arrived (visit-resend-rules.ts). Places never carry one. */
-  queuedSeconds?: number | null;
-  /** Whose phone sent this save — the signed-in person. A manager entering on the rep's territory is not the rep. */
-  sentByHrId?: string | null;
-  /** Android's mock-provider flag as the phone reported it; null where it cannot be asked. */
-  deviceMocked: boolean | null;
-  /** Whether the browser's own location reader was replaced (location-reader-probe.ts); null when not asked. */
-  readerReplaced?: boolean | null;
-  readerFindings?: readonly string[];
-};
+export type { JudgeCaptureInput };
 
 /**
  * Judge one capture and file the evidence if anything fired. Clean captures write nothing — the
  * denominator is the visits table itself, and an evidence log that records "nothing happened"
  * hundreds of times a day is a log nobody reads.
  *
- * Returns nothing and throws nothing, by design: see the header.
+ * Throws nothing, by design: see the header. It answers whether the judgement ran on the WHOLE history
+ * ("whole") or could not ("short"); the two saving doors ignore the answer, the hourly pass acts on it.
+ *
+ * 🔴 A CAPTURE STILL SHORT AFTER EVERY ASK IS QUEUED (integrity-rejudge-rules.ts) and judged again by the
+ * hourly pass. `rejudge` is that pass: it asks once, files nothing on a short read (the first judgement
+ * already filed what could be read), and judges against the captures up to this one only — the later ones
+ * were each judged against it when they arrived, and judging it against them would file the same finding twice.
  */
-export async function judgeCapture(input: JudgeCaptureInput): Promise<void> {
+export async function judgeCapture(
+  input: JudgeCaptureInput,
+  options: { rejudge?: boolean; waitsMs?: readonly number[] } = {},
+): Promise<"whole" | "short"> {
+  const rejudge = options.rejudge === true;
   try {
     const repHrId = input.repHrId.toUpperCase();
     const heldSender = input.queuedSeconds ? heldSenderOf(input.sentByHrId, repHrId) : null;
-    const { history, ownArrivals, arrivalsBySender } = await loadHistory(repHrId, input.fix, input.isTest, heldSender).catch(
-      (): LoadedHistory => ({ history: [], ownArrivals: [], arrivalsBySender: new Map() }),
-    );
+    // Asked again when a history read failed (history-retry.ts): this runs after the reply, so nobody waits.
+    const waitsMs = rejudge ? [] : (options.waitsMs ?? HISTORY_RETRY_WAITS_MS);
+    const read = await readUntilWhole(() => loadHistory(repHrId, input.fix, input.isTest, heldSender), waitsMs);
+    if (rejudge && read.unread > 0) return "short";
+    // 🔴 STILL SHORT AFTER EVERY ASK = UNJUDGED, AND IT IS SAID. The capture is judged on what was read, which
+    // can only miss a flag, never invent one — and the error log names it, so "passed clean" is never the story.
+    if (read.unread > 0) {
+      logError("Phoenix CRM location integrity unjudged: the capture's history could not be read", {
+        labels: { event: "phoenix_crm_location_integrity_unjudged", subjectKind: input.subjectKind },
+        context: { subjectId: input.subjectId, asks: read.asks, readsMissing: Number.isFinite(read.unread) ? read.unread : "all" },
+      });
+      await queueForRejudge(input);
+    }
+    const whole = read.unread === 0;
+    // The pass judges against the captures BEFORE this one only (see above); the door reads them all.
+    const before = (prior: { capturedAt: Date }) => !rejudge || prior.capturedAt.getTime() < input.fix.capturedAt.getTime();
+    const { history, ownArrivals, arrivalsBySender } = read.value ?? { history: [], ownArrivals: [], arrivalsBySender: new Map<string, Date[]>() };
     // The capture being judged is already on file by now, so it would otherwise match itself.
     // Judged at arrival and again at the door. What is FILED below keeps the arrival: it must agree with the visit.
     const verdict = checkHeldLocationIntegrity({
@@ -256,9 +275,9 @@ export async function judgeCapture(input: JudgeCaptureInput): Promise<void> {
       deviceMocked: input.deviceMocked,
       readerReplaced: input.readerReplaced ?? null,
       readerFindings: input.readerFindings ?? [],
-      history: history.filter((prior) => prior.capturedAt.getTime() !== input.fix.capturedAt.getTime()),
+      history: history.filter((prior) => prior.capturedAt.getTime() !== input.fix.capturedAt.getTime() && before(prior)),
     });
-    if (verdict.flags.length === 0) return;
+    if (verdict.flags.length === 0) return whole ? "whole" : "short";
 
     const supabase = getSupabaseAdmin();
     const { error } = await supabase.from("phoenix_crm_location_integrity").upsert(
@@ -294,10 +313,68 @@ export async function judgeCapture(input: JudgeCaptureInput): Promise<void> {
     if (error) {
       // Logged, never surfaced: the rep's save has already returned successfully by this point.
       console.error("[phoenix-crm] location integrity not recorded", { subjectId: input.subjectId, message: error.message });
+      // Evidence that was not filed is a judgement that has not finished: the pass keeps its row.
+      return "short";
     }
+    return whole ? "whole" : "short";
   } catch (error) {
     console.error("[phoenix-crm] location integrity check failed", { subjectId: input.subjectId, error });
+    return "short";
   }
+}
+
+/** Store a capture the judgement could not finish. One row per capture; a second ask changes nothing. */
+async function queueForRejudge(input: JudgeCaptureInput): Promise<void> {
+  try {
+    const { error } = await getSupabaseAdmin()
+      .from("phoenix_crm_integrity_rejudge")
+      .upsert(captureToQueueRow(input), { onConflict: "subject_kind,subject_id", ignoreDuplicates: true });
+    if (error) console.error("[phoenix-crm] unjudged capture not queued", { subjectId: input.subjectId, message: error.message });
+  } catch (error) {
+    console.error("[phoenix-crm] unjudged capture not queued", { subjectId: input.subjectId, error });
+  }
+}
+
+export type IntegrityRejudgeRun = { taken: number; judged: number; stillShort: number; dropped: number };
+
+/**
+ * The hourly pass over the captures waiting to be judged again. Oldest first, a batch at a time: a
+ * capture judged on its whole history leaves the queue, one still short is counted and waits for the
+ * next hour, and one whose row cannot be read back is dropped. Never throws for one capture.
+ */
+export async function runIntegrityRejudge(): Promise<IntegrityRejudgeRun> {
+  const run: IntegrityRejudgeRun = { taken: 0, judged: 0, stillShort: 0, dropped: 0 };
+  const supabase = getSupabaseAdmin();
+  // A batch of work, not a figure anybody reads: what is past the batch is next hour's.
+  const { data, error } = await supabase
+    .from("phoenix_crm_integrity_rejudge")
+    .select("subject_kind, subject_id, capture, attempts, is_test")
+    .lt("attempts", REJUDGE_MAX_ATTEMPTS)
+    .order("created_at", { ascending: true })
+    .limit(REJUDGE_BATCH);
+  if (error) throw new Error(`Could not read the captures waiting to be judged again: ${error.message}`);
+
+  for (const row of (data ?? []) as Row[]) {
+    run.taken += 1;
+    const mine = () => supabase.from("phoenix_crm_integrity_rejudge");
+    const key = { subject_kind: String(row.subject_kind), subject_id: String(row.subject_id) };
+    const input = captureFromQueueRow(row);
+    const outcome = input ? await judgeCapture(input, { rejudge: true }) : "unreadable";
+    if (outcome === "short") {
+      run.stillShort += 1;
+      const bumped = await mine().update({ attempts: Number(row.attempts ?? 0) + 1, last_tried_at: new Date().toISOString() }).match(key);
+      if (bumped.error) console.error("[phoenix-crm] waiting capture not counted", { subjectId: key.subject_id, message: bumped.error.message });
+      continue;
+    }
+    const removed = await mine().delete().match(key);
+    if (removed.error) {
+      console.error("[phoenix-crm] judged capture not removed from the queue", { subjectId: key.subject_id, message: removed.error.message });
+      continue;
+    }
+    if (outcome === "whole") run.judged += 1;
+    else run.dropped += 1;
+  }
+  return run;
 }
 
 /**
