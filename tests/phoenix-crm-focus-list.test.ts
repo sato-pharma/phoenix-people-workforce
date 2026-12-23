@@ -114,7 +114,14 @@ export function runPhoenixCrmFocusListTests(): void {
     assert.equal(counts.length, weeks.length, "every week is listed, a zero included");
     assert.equal(counts.reduce((sum, week) => sum + week.visits, 0), 3, "a visit outside the period is not counted");
     assert.equal(counts.find((week) => week.weekStart === fieldWeekStart("2026-11-02"))?.visits, 2);
-    assert.equal(focusWeeklyAverage(3, period), Math.round((3 / weeks.length) * 10) / 10);
+    const opensOn = readFocusPeriod(null, null, "2026-12-23");
+    assert.deepEqual(opensOn, { from: "2026-11-26", to: "2026-12-23" });
+    assert.equal(focusPeriodWeeks(opensOn).length, 5, "four weeks up to a Wednesday touch five field weeks");
+    assert.equal(focusWeeklyAverage(1, opensOn), 0.3, "one visit in four weeks");
+    assert.equal(focusWeeklyAverage(4, opensOn), 1, "four visits in four weeks are one a week, not 0.8");
+    assert.equal(focusWeeklyAverage(3, { from: "2026-12-10", to: "2026-12-23" }), 1.5, "three visits in two weeks");
+    assert.equal(focusWeeklyAverage(1, { from: "2026-12-23", to: "2026-12-23" }), 1, "a period under a week is one week");
+    assert.equal(focusWeeklyAverage(2, { from: "2026-12-18", to: "2026-12-19" }), 2, "two days across two field weeks are one week");
     assert.equal(focusWeeklyAverage(0, period), 0);
     assert.equal(focusVisitKindLabel("double"), "Double visit");
     assert.equal(focusVisitKindLabel("something new"), "Visit", "an unknown kind is a visit, never a code");

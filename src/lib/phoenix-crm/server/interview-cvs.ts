@@ -112,7 +112,8 @@ async function bookedOn(hrId: string | null | undefined, date: string): Promise<
   return listInterviewsConductedBy(hrId, cairoLocalToUtc(date, 0), cairoLocalToUtc(addDays(date, 1), 0));
 }
 
-async function storedOn(seatId: string, isTest: boolean, date: string, source?: "calendar" | "added"): Promise<DayInterview[]> {
+/** What a seat's day holds. With `person`, only that person's: two people can hold one seat. */
+async function storedOn(seatId: string, isTest: boolean, date: string, source?: "calendar" | "added", person?: string | null): Promise<DayInterview[]> {
   let query = getSupabaseAdmin()
     .from("phoenix_crm_day_interviews")
     .select(COLUMNS)
@@ -120,6 +121,7 @@ async function storedOn(seatId: string, isTest: boolean, date: string, source?: 
     .eq("is_test", isTest)
     .eq("activity_date", date);
   if (source) query = query.eq("source", source);
+  if (person) query = query.eq("person_hr_id", person);
   const { data, error } = await query;
   throwIfError(error);
   return ((data ?? []) as Row[]).flatMap((row) => mapRow(row) ?? []).sort(byTime);
@@ -143,7 +145,7 @@ export async function loadDayInterviews(
   }
   const { seat, isTest } = territoryForDayWrite(viewer, raw.seatId, readTestFlag(raw.test));
   const date = viewer.visitDay;
-  const [booked, added] = await Promise.all([bookedOn(seat.occupantHrId, date), storedOn(seat.seatId, isTest, date, "added")]);
+  const [booked, added] = await Promise.all([bookedOn(seat.occupantHrId, date), storedOn(seat.seatId, isTest, date, "added", seat.occupantHrId)]);
   return { date, booked: booked.map(fromCalendar).sort(byTime), added, saved: [] };
 }
 
@@ -275,7 +277,7 @@ export async function interviewsForDaySave(
   isTest: boolean,
   date: string,
 ): Promise<ConductedInterview[]> {
-  const [booked, added] = await Promise.all([bookedOn(seat.occupantHrId, date), storedOn(seat.seatId, isTest, date, "added")]);
+  const [booked, added] = await Promise.all([bookedOn(seat.occupantHrId, date), storedOn(seat.seatId, isTest, date, "added", seat.occupantHrId)]);
   if (booked.length + added.length === 0) {
     throw validationError(
       "An Interviews day lists its interviews, and none is booked for you in the hiring calendar today. Open Add visit, choose Interviews, and add each one with its time and CV.",
@@ -294,13 +296,15 @@ export async function snapshotBookedInterviews(
   actorHrId: string,
 ): Promise<void> {
   const supabase = getSupabaseAdmin();
-  const { error: clearError } = await supabase
+  let clear = supabase
     .from("phoenix_crm_day_interviews")
     .delete()
     .eq("seat_id", seat.seatId)
     .eq("is_test", isTest)
     .eq("activity_date", date)
     .eq("source", "calendar");
+  if (seat.occupantHrId) clear = clear.eq("person_hr_id", seat.occupantHrId);
+  const { error: clearError } = await clear;
   throwIfError(clearError);
   if (booked.length === 0) return;
   const { error } = await supabase.from("phoenix_crm_day_interviews").insert(
@@ -322,23 +326,23 @@ export async function snapshotBookedInterviews(
 }
 
 /** The day is cleared or recorded as something else: its interviews go, and the CVs added by hand with them. */
-export async function dropDayInterviews(seatId: string, isTest: boolean, date: string): Promise<void> {
+export async function dropDayInterviews(seat: { seatId: string; occupantHrId?: string | null }, isTest: boolean, date: string): Promise<void> {
   const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase
+  let held = supabase
     .from("phoenix_crm_day_interviews")
     .select("id, cv_path")
-    .eq("seat_id", seatId)
+    .eq("seat_id", seat.seatId)
     .eq("is_test", isTest)
     .eq("activity_date", date);
+  if (seat.occupantHrId) held = held.eq("person_hr_id", seat.occupantHrId);
+  const { data, error } = await held;
   throwIfError(error);
   const rows = (data ?? []) as Row[];
   if (rows.length === 0) return;
   const { error: deleteError } = await supabase
     .from("phoenix_crm_day_interviews")
     .delete()
-    .eq("seat_id", seatId)
-    .eq("is_test", isTest)
-    .eq("activity_date", date);
+    .in("id", rows.map((row) => String(row.id)));
   throwIfError(deleteError);
   const paths = rows.flatMap((row) => textOrNull(row.cv_path) ?? []);
   if (paths.length > 0) await supabase.storage.from(PHOENIX_CRM_INTERVIEW_CV_BUCKET).remove(paths);
