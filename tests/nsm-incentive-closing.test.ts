@@ -128,7 +128,8 @@ export function runNsmIncentiveClosingTests() {
     /closingIncentive\.boundKind === "line" \|\| closingIncentive\.boundKind === "areas"/,
     "only a line or area bound (NSM, DM, RM) takes the closing; a rep's own bound and a closed bound keep the portal view",
   );
-  assert.match(service, /periods: closingRows \? closingPeriodsOf\(closingRows\)/, "the window is the closing's months for a manager");
+  assert.match(service, /const incentivePeriods = closingRows \? closingPeriodsOf\(closingRows\)/, "the window is the closing's months for a manager");
+  assert.equal((service.match(/resolveIncentiveWindow\(\{ periods: incentivePeriods,/g) ?? []).length, 2, "the finished semester's window and the running one's alike");
   assert.match(service, /const semesterSales = closingSemester \? closingSemester\.totalSales/, "semester sales come from the closing");
   assert.match(service, /const semesterTarget = closingSemester \? closingSemester\.totalTarget/, "semester target comes from the closing");
   assert.match(service, /\? closingSemester\.totalAchievementPercent/, "the achievement the payout curve scores is the closing's");

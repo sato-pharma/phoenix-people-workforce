@@ -164,6 +164,58 @@ export function runPortalFailedReadStatesTests() {
     );
   }
 
+  // ── The held-requests card on the same page ────────────────────────────────
+  // Its loader answered [] on a failed read and the page caught a throw into [] as well, so the card
+  // that exists "so a held request is not silently lost" drew nothing at all — and with nothing else
+  // on the page the employee was shown "No outstation expense records".
+  assert.match(
+    expenses,
+    /getOwnPendingOutstationReviewRequests\(access\)\.catch\(\(error: unknown\) => \{\s*logPortalFailure\([\s\S]{0,200}?return null;/,
+    "a failed read of the held requests is logged and null, never an empty list",
+  );
+  assert.match(
+    expenses,
+    /pendingReviewRequests !== null &&\s*pendingReviewRequests\.length === 0/,
+    "and a failed read keeps the page open instead of the 'no records' empty state",
+  );
+  const heldCard = stripComments(readFileSync("src/components/outstation/pending-review-requests-card.tsx", "utf8"));
+  {
+    const failedAt = heldCard.indexOf("if (requests === null)");
+    const emptyAt = heldCard.indexOf("if (requests.length === 0) return null;");
+    assert.ok(
+      failedAt > -1 && emptyAt > -1 && failedAt < emptyAt,
+      "the card must answer a failed read BEFORE it hides itself for an empty list",
+    );
+    assert.match(
+      heldCard.slice(failedAt, emptyAt),
+      /could not be loaded just now/,
+      "and it says so in words, with nothing lost",
+    );
+  }
+  {
+    const service = readFileSync("src/lib/outstation/service.ts", "utf8");
+    const start = service.indexOf("export async function getOwnPendingOutstationReviewRequests");
+    assert.ok(start > -1, "getOwnPendingOutstationReviewRequests not found — has it been renamed?");
+    const body = service.slice(start, service.indexOf("\n}\n", start));
+    assert.match(body, /if \(error\) throw new Error\(/, "the loader must throw on a failed read");
+    assert.doesNotMatch(body, /if \(error \|\| !data\) return \[\];/, "and never answer it with an empty list again");
+
+    // What the employee still owes (a departure photo, a ticket) is read the same way.
+    for (const name of ["getOwnOutstationRequestsAwaitingDeparturePhoto", "getOwnOutstationRequestsMissingTicket"]) {
+      const from = service.indexOf(`export async function ${name}`);
+      assert.ok(from > -1, `${name} not found — has it been renamed?`);
+      const reader = service.slice(from, service.indexOf("\n}\n", from));
+      assert.match(reader, /if \(error\) throw new Error\(/, `${name} throws on a failed read`);
+      assert.doesNotMatch(reader, /if \(error \|\| !data\) return \[\];/);
+    }
+    assert.match(service, /\.catch\(\(error: unknown\) => unreadPendingAction\("departure_photo", error\)\)/, "its cause is logged and the answer is null");
+    assert.match(service, /\.catch\(\(error: unknown\) => unreadPendingAction\("missing_ticket", error\)\)/);
+  }
+  assert.match(expenses, /departurePhotoDue !== null &&[\s\S]{0,120}?missingTicket !== null &&/, "a failed read keeps the page open");
+  const owed = readFileSync("src/components/outstation/outstation-pending-actions.tsx", "utf8");
+  assert.match(owed, /could not be checked just now/, "and the section says so");
+  assert.match(owed, /if \(count === 0\) return unread;/, "even when nothing else is owed");
+
   // ── The HR support queue (off-sidebar, cleared by the tail PR) ─────────────
   // `catch { initialItems = [] }` handed the workspace an empty ticket board, and an empty board
   // reads to HR Advisory as "no employee is waiting on us" — on the one screen whose entire job is

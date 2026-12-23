@@ -175,4 +175,19 @@ export async function runDisputeCenterAssistAccuracyTests() {
     runBody.includes("statements: verified.statements") && !runBody.includes("statements: asked.statements"),
     "the screen is given the VERIFIED statements, never the model's own list",
   );
+
+  // Saving is best-effort, but a failed save is SAID. The database client returns its error and does
+  // not throw it, so a bare try/catch never fired: the briefing came back with no id, was gone on
+  // the next visit, and nothing was logged.
+  assert.match(
+    runBody,
+    /const \{ data, error \} = await getSupabaseAdmin\(\)\s*\.from\("dispute_assist_entries"\)[\s\S]*?if \(error\) throw error;/,
+    "the save reads the error the client returns and raises it to its own catch",
+  );
+  assert.match(runBody, /event: "dispute_assist_entry_save_failed"/, "and that catch logs it");
+  assert.match(
+    readFileSync("src/components/disputes/case-briefing-panel.tsx", "utf8"),
+    /answer\.id === null \? \([\s\S]{0,300}?could not be saved/,
+    "and the screen says an unsaved briefing will not be there next time",
+  );
 }
