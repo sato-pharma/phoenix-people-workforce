@@ -51,7 +51,8 @@ export function decideWhatsAppCvFollowUps(input: {
 
   return {
     acknowledge: newLiveApplicant && input.hasPhone,
-    applyAnswers: direct && onCandidate,
+    // A duplicate here is this same file, filed by an attempt that stopped before its answers were settled.
+    applyAnswers: direct && (onCandidate || input.outcome === "ignored_duplicate"),
     clearBuffer: direct && onCandidate && input.hasPhone,
     mirrorToOwner: newLiveApplicant,
   };

@@ -86,23 +86,48 @@ function printedOnTheCv(read: ReadCv, fileName: string | null | undefined, chatN
   };
 }
 
-/**
- * Two CVs sent from one phone, by what each prints: one person's, two people's, or not to be told. Two people
- * only when both print a full name and a number or email, the given names differ, and nothing printed is
- * shared: a brother prints his own number, and one person's two spellings print the same one.
- */
-export function onePersonsCvs(left: ReadCv, right: ReadCv, chatName: string | null): "same" | "other" | "unsure" {
-  const [a, b] = [printedOnTheCv(left, null, chatName), printedOnTheCv(right, null, chatName)];
-  // By the last ten digits of either: a CV's contact line can run two numbers together.
-  const oneNumber = (x: string, y: string) => x.includes(y.slice(-10)) || y.includes(x.slice(-10));
-  const shared = a.contacts.some((x) =>
+type Page = Pick<ReturnType<typeof printedOnTheCv>, "contacts" | "name">;
+
+/** Is a number or an email printed on both? By the last ten digits: a contact line can run two numbers together. */
+function shareAContact(a: Page, b: Page): boolean {
+  const oneNumber = (x: string, y: string) =>
+    Math.min(x.length, y.length) >= 10 && (x.includes(y.slice(-10)) || y.includes(x.slice(-10)));
+  return a.contacts.some((x) =>
     b.contacts.some((y) => (x.email && x.email === y.email) || (x.phone && y.phone && oneNumber(x.phone, y.phone))),
   );
+}
+
+/**
+ * Do two pages belong to one person, with nothing left to doubt?
+ *   * The same number or email, unless the given names differ: a sister prints the family's number too.
+ *   * Or the same name, when nothing printed speaks against it. When both print a number, or both an email, and
+ *     they are not the same, the name has to be three words long with the given name spelled alike: "Ahmed
+ *     Mohamed" is half of Egypt.
+ */
+function clearlyOnePerson(a: Page, b: Page): boolean {
   const [aWords, bWords] = [nameWords(a.name), nameWords(b.name)];
-  if (aWords.length < 2 || bWords.length < 2) return shared ? "same" : "unsure";
-  if (sameApplicantName(a.name, b.name)) return "same";
-  if (samePersonNameWord(aWords[0], bWords[0])) return shared ? "same" : "unsure";
-  return !shared && a.contacts.length > 0 && b.contacts.length > 0 ? "other" : "unsure";
+  if (shareAContact(a, b)) return !aWords[0] || !bWords[0] || samePersonNameWord(aWords[0], bWords[0]);
+  if (!sameApplicantName(a.name, b.name)) return false;
+  const bothPrint = (kind: "email" | "phone") => [a, b].every((page) => page.contacts.some((contact) => contact[kind]));
+  if (!bothPrint("email") && !bothPrint("phone")) return true;
+  return Math.min(aWords.length, bWords.length) >= 3 && givenNameAsTyped(a.name) === givenNameAsTyped(b.name);
+}
+
+/** Two CVs sent from one phone. False is a doubt as much as a no. */
+export function clearlyOnePersonsCvs(left: ReadCv, right: ReadCv, chatName: string | null): boolean {
+  return clearlyOnePerson(printedOnTheCv(left, null, chatName), printedOnTheCv(right, null, chatName));
+}
+
+/**
+ * Is this the CV of whoever sent it? For somebody who had sent us none until now, so theirs is the one we are
+ * waiting for: it prints the number they write from, or their given name on WhatsApp is the one on it.
+ */
+export function clearlyTheSendersCv(read: ReadCv, sender: { chatName: string | null; phone: string | null }): boolean {
+  const cv = printedOnTheCv(read, null, sender.chatName);
+  const [theirs, printed] = [sender.chatName ?? "", cv.name].map((name) => nameWords(name)[0]);
+  if (theirs && printed && samePersonNameWord(theirs, printed)) return true;
+  const phone = normalizePhone(sender.phone);
+  return Boolean(phone) && shareAContact({ contacts: [{ email: null, phone, sure: true }], name: "" }, cv);
 }
 
 type FacebookApplicantRow = {

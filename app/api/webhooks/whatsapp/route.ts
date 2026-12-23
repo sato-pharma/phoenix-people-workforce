@@ -95,6 +95,7 @@ function cvQueuePayload(
     mediaId: document.mediaId,
     messageType: message.messageType,
     mimeType: document.mimeType,
+    sentAt: message.sentAt,
     sourceContext,
     userId: message.userId,
     username: message.username,

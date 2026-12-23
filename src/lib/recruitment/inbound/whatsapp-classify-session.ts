@@ -724,7 +724,14 @@ export async function startClassification(input: StartClassificationInput): Prom
     if (await isHiredAndHere(input.waId)) return "skipped_hired";
 
     const sentMs = sentAtMs(input);
-    const answered = await chatJustAnswered(input.waId, sentMs);
+    const answered = await chatJustAnswered(input.waId, sentMs).catch((error: unknown) => {
+      // One question too many is better than an applicant who hears nothing.
+      logError("Whether a WhatsApp sender has just answered everything could not be read, so they are asked", {
+        error,
+        labels: { event: "whatsapp_answered_chat_check_failed", wamid: input.cvWamid },
+      });
+      return null;
+    });
     if (answered) return (await repeatTheClosingLine(answered, sentMs, input.phoneNumberId)) ? "closing_repeated" : "already_answered";
 
     return await openConversation(input);
