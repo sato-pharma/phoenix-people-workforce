@@ -87617,6 +87617,12 @@ CREATE INDEX ats_interview_bookings_requested_by_idx ON public.ats_interview_boo
 CREATE INDEX ats_interview_bookings_session_idx ON public.ats_interview_bookings USING btree (session_id) WHERE (session_id IS NOT NULL);
 
 --
+-- Name: ats_interview_bookings_session_slot_key; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX ats_interview_bookings_session_slot_key ON public.ats_interview_bookings USING btree (session_id, starts_at) WHERE (session_id IS NOT NULL);
+
+--
 -- Name: ats_interview_bookings_starts_at_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 

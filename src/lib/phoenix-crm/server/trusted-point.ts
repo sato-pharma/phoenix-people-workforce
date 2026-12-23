@@ -201,13 +201,20 @@ export async function blockedReasonFor(customer: Pick<CustomerRow, "id" | "statu
   if (customer.listType !== "AM" && customer.listType !== "PM") return "A pharmacy is never validated.";
   const supabase = getSupabaseAdmin();
   const [places, reviews] = await Promise.all([
-    supabase.from("phoenix_crm_places").select("id").eq("customer_id", customer.id).eq("status", "active").limit(1),
-    supabase.from("phoenix_crm_validation_reviews").select("id").eq("customer_id", customer.id).eq("status", "pending").limit(1),
+    supabase.from("phoenix_crm_places").select("id").eq("customer_id", customer.id).eq("status", "active"),
+    supabase.from("phoenix_crm_validation_reviews").select("id, place_id").eq("customer_id", customer.id).eq("status", "pending"),
   ]);
   throwIfError(places.error);
   throwIfError(reviews.error);
-  if ((places.data ?? []).length > 0) return "This customer already has a validated place. Move that place instead.";
-  if ((reviews.data ?? []).length > 0) return "This customer's place is waiting on Place checks. Decide it there first.";
+  // 🔴 A PENDING REVIEW COUNTS ONLY WHILE ITS PLACE IS ACTIVE, AND IT IS ASKED FIRST (23 Dec 2026, the code
+  // review; the rule is 14 Nov 2026). The active place answered first, so the waiting sentence could only
+  // be reached by a review left on a place NO LONGER in use: one Place checks does not list
+  // (`reviewStillToDecide`), so the sentence sent him to a page with nothing to decide. A place the door is
+  // really holding read "already has a validated place" instead.
+  const activePlaceIds = new Set(((places.data ?? []) as Row[]).map((place) => String(place.id)));
+  const waitingOnPlaceChecks = ((reviews.data ?? []) as Row[]).some((review) => activePlaceIds.has(String(review.place_id)));
+  if (waitingOnPlaceChecks) return "This customer's place is waiting on Place checks. Decide it there first.";
+  if (activePlaceIds.size > 0) return "This customer already has a validated place. Move that place instead.";
   return null;
 }
 

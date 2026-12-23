@@ -2,14 +2,13 @@ import { NextResponse } from "next/server";
 
 import { assertSignedIn } from "@/lib/auth/require-signed-in";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
-import { ApiError } from "@/lib/http/api-errors";
+import { ApiError, clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import {
   assertVacationAdminManagement,
   assignVacationManagementApprover,
   isVacationSchemaMissing,
-  vacationErrorMessage,
 } from "@/lib/vacation/service";
 import { assertVacationRouteRateLimit } from "@/lib/vacation/route-guards";
 
@@ -51,7 +50,7 @@ export async function POST(
     const result = await assignVacationManagementApprover(access, { approverHrId, requestId: id });
     return NextResponse.json({ request: result, success: true });
   } catch (error) {
-    const message = vacationErrorMessage(error) || "Unable to assign approver.";
+    const message = clientSafeErrorMessage(error, "Unable to assign approver.");
     if (isForbiddenError(error) || message.toLowerCase().startsWith("forbidden:")) {
       return NextResponse.json({ error: "forbidden", message, success: false }, { status: 403 });
     }

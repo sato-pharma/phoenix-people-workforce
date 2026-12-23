@@ -400,6 +400,14 @@ export function runCompanyActivityReportTests() {
   const byQuery = filterCompanyActivityEmployees(roster, { ...NO_COMPANY_ACTIVITY_REPORT_FILTERS, query: "cherine" });
   assert.deepEqual(byQuery.map((row) => row.hrId), ["A-3"], "search is case-insensitive against the display name");
 
+  // Someone hired after the range ends gets no row; hired on its last day, or with no hire date, stays.
+  const joiners = ["2026-10-31", "2026-11-01", null].map((hireDate, index) => ({ ...employee, hireDate, hrId: `J-${index}` }) as EmployeeDirectoryRow);
+  assert.deepEqual(
+    filterCompanyActivityEmployees(joiners, NO_COMPANY_ACTIVITY_REPORT_FILTERS, "2026-10-01", "2026-10-31").map((row) => row.hrId),
+    ["J-0", "J-2"],
+    "a report for October leaves out whoever joined in November",
+  );
+
   // ── (9) Filter chips / active-count / URL round-trip ──
   assert.equal(countActiveCompanyActivityFilters(NO_COMPANY_ACTIVITY_REPORT_FILTERS), 0);
   const busyFilters: CompanyActivityFilters = {

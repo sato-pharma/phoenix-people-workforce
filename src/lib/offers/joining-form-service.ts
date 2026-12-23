@@ -69,6 +69,7 @@ import {
   stampOfferAwaitingJoiningDocuments,
 } from "@/lib/offers/service";
 import { pickReportsToManager, reportsToChoicesForTitle } from "@/lib/offers/reports-to-choices";
+import { pendingJoiningStandsFor } from "@/lib/offers/revision-rules";
 import type { OfferRecord, OfferVacancyOption } from "@/lib/offers/types";
 import { checkOfferVacancy } from "@/lib/offers/vacancies";
 import { resolveStandardSalaryAllowances } from "@/lib/payroll/allowance-policy";
@@ -243,6 +244,9 @@ async function loadSeat(vacancy: OfferVacancyOption | null): Promise<JoiningForm
       ? db.from("departments").select("name").eq("id", vacancy.departmentId).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
   ]);
+  // A failed read throws: "no department" would work the joiner's pay out with the wrong allowances.
+  if (area.error) throw new Error(`The seat's area could not be read: ${area.error.message}`);
+  if (department.error) throw new Error(`The seat's department could not be read: ${department.error.message}`);
   const areaRow = (area.data ?? null) as { code?: string | null; name?: string | null } | null;
   const departmentRow = (department.data ?? null) as { name?: string | null } | null;
   return {
@@ -328,6 +332,7 @@ type PendingJoining = {
   completedAt: string | null;
   postponeDays: number;
   postponedUntil: string;
+  submittedAt: string | null;
 };
 
 type Loaded = {
@@ -353,7 +358,10 @@ async function loadOffer(token: string): Promise<Loaded | null> {
   // Three answers, not two (REC-034): a seat that could not be READ is never a seat that was filled.
   const seatCheck = offer.employeeHrId ? null : await checkOfferVacancy(offer.vacancyId);
   const vacancy = seatCheck?.status === "open" ? seatCheck.vacancy : null;
-  const pending = offer.employeeHrId ? null : await readPendingJoining(offer.id);
+  const kept = offer.employeeHrId ? null : await readPendingJoining(offer.id);
+  // A form kept before the offer's latest send answered an earlier version of the letter (an update
+  // was sent since). It is ignored, so the form opens and he accepts the new terms by submitting again.
+  const pending = kept && pendingJoiningStandsFor(kept.submittedAt, offer.sentAt) ? kept : null;
   const state = joiningFormState({
     awaitingDocuments: Boolean(pending && !pending.completedAt),
     employeeHrId: offer.employeeHrId ?? null,
@@ -371,17 +379,18 @@ async function loadOffer(token: string): Promise<Loaded | null> {
 async function readPendingJoining(offerId: string): Promise<PendingJoining | null> {
   const { data, error } = await getSupabaseAdmin()
     .from("offer_joining_pending")
-    .select("answers,completed_at,postpone_days,postponed_until")
+    .select("answers,completed_at,postpone_days,postponed_until,submitted_at")
     .eq("offer_id", offerId)
     .maybeSingle();
   if (error) throw new Error(`The pending joining form could not be read: ${error.message}`);
   if (!data) return null;
-  const row = data as { answers: PendingJoining["answers"]; completed_at: string | null; postpone_days: number; postponed_until: string };
+  const row = data as { answers: PendingJoining["answers"]; completed_at: string | null; postpone_days: number; postponed_until: string; submitted_at: string | null };
   return {
     answers: row.answers,
     completedAt: row.completed_at,
     postponeDays: Number(row.postpone_days),
     postponedUntil: String(row.postponed_until).slice(0, 10),
+    submittedAt: row.submitted_at,
   };
 }
 
@@ -1353,6 +1362,19 @@ async function hireFromJoiningForm(input: {
   const { draft, facePhoto, hireDate, idPhotos, meta, offer, seat, staged, value, workRecordDue } = input;
   const db = getSupabaseAdmin();
   const pay = payFor(offer, draft.jobTitle, seat, hireDate);
+  // No pay can be worked out from the offer's total (it is zero or not a number): never write a record
+  // with no salary on it for payroll to find weeks later. No record, the claim given back, HR told —
+  // the same way a missing start date stops the hire.
+  if (!pay) {
+    await releaseOfferJoiningClaim(offer.id);
+    logError("The joining form could not work out pay from the offer's total, so no record was made", {
+      context: { offerId: offer.id },
+      error: new Error("deriveSalaryFromNet returned no figures for the offer's total package"),
+      labels: { event: "offer_joining_form_pay_unreadable" },
+    });
+    await announceJoiningFormBlocked(offer, "no salary could be worked out from the offer's total package, so no record was made.");
+    return { message: `We could not complete your joining form right now. ${HR_WILL_CONTACT}`, ok: false, status: 500 };
+  }
 
   let satoEmail: string | null = null;
   let satoEmailReason: string | null = null;
@@ -1389,19 +1411,15 @@ async function hireFromJoiningForm(input: {
     residenceCity: value.residenceCity,
     salaryPaymentMode: joiningFormPaymentMode(draft.jobTitle),
     workEmail: satoEmail,
-    ...(pay
-      ? {
-          baseSalary: pay.baseSalary,
-          basicSalary: pay.basicSalary,
-          extraCostOfLiving: pay.extraCostOfLiving,
-          fuelAllowance: pay.fuelAllowance,
-          grossSalary: pay.grossSalary,
-          netSalary: pay.netSalary,
-          socialInsurance: pay.socialInsurance,
-          socialInsuranceWage: pay.insuranceWage,
-          taxes: pay.taxes,
-        }
-      : {}),
+    baseSalary: pay.baseSalary,
+    basicSalary: pay.basicSalary,
+    extraCostOfLiving: pay.extraCostOfLiving,
+    fuelAllowance: pay.fuelAllowance,
+    grossSalary: pay.grossSalary,
+    netSalary: pay.netSalary,
+    socialInsurance: pay.socialInsurance,
+    socialInsuranceWage: pay.insuranceWage,
+    taxes: pay.taxes,
   };
 
   let hrId = "";

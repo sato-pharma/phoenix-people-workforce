@@ -24,14 +24,16 @@
 //   - It does not cover office-allocation.ts — that one has its own CI lock, which is stronger.
 //   - It does not stall an AUTORUN plan. AGENTS.md §6.1 rules that under AUTORUN these files are
 //     "announced, not awaited", so when this session is armed (autorun-guard.mjs's state file, which
-//     only the owner's own typed word creates) the edit proceeds and the session is told to announce
-//     it. An unreadable or expired state file reads as NOT armed, so the prompt is the default.
+//     only the owner's own typed word creates) this hook raises no prompt and tells the session to
+//     announce it. It gives NO decision then: "allow" approved the whole tool call, so a shell command
+//     that only named a locked file beside `rm` ran with no permission review at all (23 Dec 2026).
+//     An unreadable or expired state file reads as NOT armed, so the prompt is the default.
 //
 // No stand-down variable, on purpose: a Bash prefix cannot reach this process anyway, and the
 // owner's click IS the way through. Fails open on any error, like every hook here.
 
 import { readFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** The three behavioral locks, in the words the owner sees on the prompt. */
@@ -148,7 +150,8 @@ function main() {
   let file = null;
   if (tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit' || tool === 'NotebookEdit') {
     const raw = toolInput.file_path || toolInput.notebook_path || toolInput.path || '';
-    const target = raw && !isAbsolute(raw) ? resolve(input.cwd || process.cwd(), raw) : raw;
+    // Resolved even when absolute: `…/payroll/./policy.ts` and `…/x/../policy.ts` name the locked file too.
+    const target = raw ? resolve(input.cwd || process.cwd(), raw) : raw;
     file = protectedFileFor(target);
   } else if (tool === 'Bash' || tool === 'PowerShell') {
     file = shellTarget(toolInput.command);
@@ -160,14 +163,20 @@ function main() {
     join(dirname(fileURLToPath(import.meta.url)), '..', '.autorun');
 
   if (autorunArmed(input.session_id, stateDir)) {
-    return emit(
-      'allow',
-      `AUTORUN is armed: owner-locked file ${file.path} is announced, not awaited (AGENTS.md §6.1).`,
-      `${file.path} is an OWNER-LOCKED file (${file.what}). AUTORUN is armed for this session, so ` +
-        'AGENTS.md §6.1 lets the edit proceed — but you MUST announce it in plain words first: the ' +
-        'exact change and why it is necessary. If you did not announce it before this call, say it ' +
-        'now, before anything else.',
+    // Context only, no permissionDecision: the usual permission review still judges the whole call.
+    process.stdout.write(
+      `${JSON.stringify({
+        hookSpecificOutput: {
+          hookEventName: 'PreToolUse',
+          additionalContext:
+            `${file.path} is an OWNER-LOCKED file (${file.what}). AUTORUN is armed for this session, so ` +
+            'AGENTS.md §6.1 lets the edit proceed — but you MUST announce it in plain words first: the ' +
+            'exact change and why it is necessary. If you did not announce it before this call, say it ' +
+            'now, before anything else.',
+        },
+      })}\n`,
     );
+    return;
   }
 
   return emit(

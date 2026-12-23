@@ -214,6 +214,11 @@ export function runWebsiteApplyFormTests() {
   assert.equal(validated.classification.regionCode, null);
   assert.equal(validated.classification.areaName, null);
 
+  // What the route stores is what was measured: a name padded with spaces is stored collapsed, never whole.
+  const padded = validateWebsiteApplication(role, form, { ...good, fullName: `Mona${" ".repeat(5000)}Adel` });
+  assert.ok(padded.ok);
+  assert.equal(padded.applicant.fullName, "Mona Adel");
+
   // A verbatim, non-numeric salary is kept as words and never coerced to a number.
   const negotiable = validateWebsiteApplication(role, form, { ...good, answers: { ...good.answers, salary: "negotiable" } });
   assert.ok(negotiable.ok);
