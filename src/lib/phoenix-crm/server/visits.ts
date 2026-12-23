@@ -141,7 +141,14 @@ import { loadPeopleNames, nameOf, type PeopleNames } from "@/lib/phoenix-crm/ser
 import { loadPlanDayFacts, PLAN_DAY_COLUMNS } from "@/lib/phoenix-crm/server/plan-day-status";
 import { photoSlotIssuedAt } from "@/lib/phoenix-crm/server/photos";
 import { recordRefusedReading } from "@/lib/phoenix-crm/server/refused-readings";
-import { farVisitOutcome, loadFarVisitRejections, loadUncountedFarVisitHolds, stampFarVisitHoldDay, type FarVisitRejection } from "@/lib/phoenix-crm/server/far-visit-safeguards";
+import {
+  dropFarVisitHoldWithNoVisit,
+  farVisitOutcome,
+  loadFarVisitRejections,
+  loadUncountedFarVisitHolds,
+  stampFarVisitHoldDay,
+  type FarVisitRejection,
+} from "@/lib/phoenix-crm/server/far-visit-safeguards";
 import { readTimeAnchor } from "@/lib/phoenix-crm/server/time-anchor";
 import {
   claimRequiredRecording,
@@ -723,13 +730,16 @@ export async function loadVisitDay(viewer: PhoenixCrmViewer, raw: { seatId: unkn
     date,
     visits: rows.map((row) => {
       const mapped = mapVisitRow(row, names, { sight, org: viewer.org, productManagerRoles, actorHrId: viewer.hrId });
-      const held = farHolds.has(mapped.visitId) ? { ...mapped, countsInKpi: false } : mapped;
+      // A far visit kept as a refused attempt counts in nothing, so it is no visit in the day's own headline either.
+      const held = farHolds.has(mapped.visitId) ? { ...mapped, countsInKpi: false, countsAsVisit: false } : mapped;
       const rejection = rejections.get(mapped.visitId);
       const visit = rejection ? { ...held, farVisitRejection: rejection } : held;
       const recording = recordings.get(visit.visitId);
       if (!recording) return visit;
-      const countsInKpi = visit.countsInKpi && recording.reviewStatus === "approved";
-      const reviewed = { ...visit, countsInKpi, recordingReview: recording.reviewStatus };
+      // A recorded visit the Administrator has not approved counts in nothing: not in a KPI, and not as a visit.
+      const approved = recording.reviewStatus === "approved";
+      const countsInKpi = visit.countsInKpi && approved;
+      const reviewed = { ...visit, countsInKpi, countsAsVisit: visit.countsAsVisit && approved, recordingReview: recording.reviewStatus };
       return hears && recording.seconds !== null ? { ...reviewed, recordingSeconds: recording.seconds } : reviewed;
     }),
     canAdd: date === today && canEnterVisits(viewer, seat.seatId, isTest),
@@ -1976,7 +1986,14 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   // 🔴 AND A RECORDED VISIT WAITS FOR THE ADMINISTRATOR FIRST, WHATEVER ITS TYPE (owner, 2026-10-16).
   // The database does the waiting — the countable view leaves it out and an off-plan one starts at
   // `admin_pending` — so here it only holds back the manager's notice and tells the rep it waits.
-  const recorded = enteredAs === "rep" ? await claimRequiredRecording({ viewer, seat, isTest, visitId, raw: body }) : false;
+  //
+  // 🔴 A HOLD WRITTEN ABOVE FOR A VISIT THAT IS THEN NOT SAVED GOES WITH IT. The far-visit hold is on file before
+  // these two run; when either refuses, no visit exists, and the hold would show an attempt nobody made.
+  const dropHoldUnlessSaved = async (error: unknown): Promise<never> => {
+    if (keptAsRefused) await dropFarVisitHoldWithNoVisit(visitId);
+    throw error;
+  };
+  const recorded = enteredAs === "rep" ? await claimRequiredRecording({ viewer, seat, isTest, visitId, raw: body }).catch(dropHoldUnlessSaved) : false;
   const result = await callPhoenixCrm<Row>("phoenix_crm_save_visit", {
     p: {
       id: visitId,
@@ -2053,7 +2070,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
       offline_captured_at: offlineCapturedAt,
       time_anchor_id: offlineAnchorId,
     },
-  });
+  }).catch(dropHoldUnlessSaved);
   // A dashboard may show the company's CRM window from a copy up to a minute old (owner, 2026-10-16);
   // a visit saved here is shown at once, so the copy is dropped. Never throws, never costs the visit.
   if (result.duplicate !== true) refreshSharedCrmWindows("phoenix-crm visit saved");
@@ -2147,7 +2164,8 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   // the second anyway.
   // A RECORDED off-plan visit tells nobody yet: it reaches its manager only once the Administrator has
   // approved it, and that approval sends this same notice (`reviewRecordedVisit`).
-  if (unplannedKind === "out_of_plan" && result.duplicate !== true && !recorded) {
+  // A far visit kept as a refused attempt tells nobody at all: it is rejected as it is saved, and nobody decides it.
+  if (unplannedKind === "out_of_plan" && result.duplicate !== true && !recorded && !keptAsRefused) {
     await notifyPhoenixCrm(
       {
         kind: "unplanned_visit_raised",
@@ -2187,8 +2205,9 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   }
   // A double visit with a District Manager: he is told to confirm it (owner, 28 Nov 2026) — his trip
   // allowance needs the first and the last of each trip day confirmed. In the app and by push, never by
-  // email; the rep is told nothing (Golden Rule #1). After the reply, and it never throws.
-  if (enteredAs === "rep" && result.duplicate !== true && !isTest && (visit.kind === "double" || visit.kind === "chain")) {
+  // email; the rep is told nothing (Golden Rule #1). After the reply, and it never throws. Never for a far visit
+  // kept as a refused attempt: a rejected visit is no double visit of his to confirm.
+  if (enteredAs === "rep" && result.duplicate !== true && !isTest && !keptAsRefused && (visit.kind === "double" || visit.kind === "chain")) {
     await afterResponse("phoenix-crm save visit: district manager confirm notice", async () => {
       const { notifyDmDoubleVisitToConfirm } = await import("@/lib/outstation/dm-work-allowance-server");
       await notifyDmDoubleVisitToConfirm({

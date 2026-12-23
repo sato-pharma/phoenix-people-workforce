@@ -528,6 +528,24 @@ export async function stampFarVisitHoldDay(visitId: string, visitDate: string): 
   }
 }
 
+/**
+ * The save a hold was written for did not happen — the recording claim or the save itself refused after the hold
+ * was already on file — so the hold goes, or the far-visits page would show an attempt for a visit that does not
+ * exist. 🔴 ONLY A HOLD WHOSE VISIT IS NOT ON FILE: a save sent twice finds the first one's visit and keeps its
+ * hold. Only the hold this path writes (`stuck`). Never throws: the caller is about to hand the rep his refusal.
+ */
+export async function dropFarVisitHoldWithNoVisit(visitId: string): Promise<void> {
+  try {
+    const admin = getSupabaseAdmin();
+    const { data, error } = await admin.from("phoenix_crm_visits").select("id").eq("id", visitId).limit(1);
+    if (error || (data ?? []).length > 0) return;
+    const removed = await admin.from("phoenix_crm_far_visit_holds").delete().eq("visit_id", visitId).eq("basis", "stuck");
+    if (removed.error) console.error("[phoenix-crm] far visit hold with no visit not removed", { visitId, message: removed.error.message });
+  } catch (error) {
+    console.error("[phoenix-crm] far visit hold with no visit not removed", { visitId, error });
+  }
+}
+
 export type FarVisitHoldRow = {
   visitId: string;
   status: FarVisitHoldStatus;

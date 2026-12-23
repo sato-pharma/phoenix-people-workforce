@@ -113,6 +113,23 @@ export function resolveDoubleVisitDays(input: {
   return { ok: true, days: [...seen].sort() };
 }
 
+/**
+ * The days a visit's last question named, less any that passed while the visit was on its way to the server.
+ *
+ * The visit day runs to 02:00 and a held visit is sent later, so a day the form offered (from the day the form
+ * was opened on) can be yesterday on the calendar by the time the save arrives. Such a day can no longer be
+ * asked for, and it is dropped rather than refused: the question is optional, and it never costs the rep his
+ * visit. Only a day from the visit day up to yesterday is dropped; anything else is left for
+ * `resolveDoubleVisitDays` to judge as before.
+ */
+export function withoutDoubleVisitDaysPassedSince(days: unknown, visitDay: string, cairoToday: string): unknown {
+  if (!Array.isArray(days)) return days;
+  return days.filter((entry) => {
+    const day = typeof entry === "string" ? entry.trim() : "";
+    return !(isIsoDay(day) && day >= visitDay && day < cairoToday);
+  });
+}
+
 /** The days after one is ticked or un-ticked: at most three, in the order picked; a fourth changes nothing. */
 export function toggleDoubleVisitDay(picked: ReadonlyArray<string>, day: string): string[] {
   if (picked.includes(day)) return picked.filter((entry) => entry !== day);

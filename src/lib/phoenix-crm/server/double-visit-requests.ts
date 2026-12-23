@@ -43,6 +43,7 @@ import {
   parseDoubleVisitAnswer,
   resolveDoubleVisitDays,
   resolveDoubleVisitPeople,
+  withoutDoubleVisitDaysPassedSince,
   type DoubleVisitPerson,
   type DoubleVisitPersonStatus,
   type DoubleVisitRole,
@@ -139,8 +140,13 @@ export async function prepareDoubleVisitRequest(
   const people = resolveDoubleVisitPeople({ picked: answer.hrIds, offers });
   if (!people.ok) throw validationError(people.error);
   const today = viewer.cairoToday;
+  // 🔴 A DAY THAT PASSED ON THE WAY IS DROPPED, NEVER A REASON TO REFUSE THE VISIT. The visit day runs to 02:00
+  // and a held visit is sent later, so "today" on a form opened before midnight is yesterday on the calendar
+  // here. With every day gone there is nothing left to ask, and the visit saves without the request.
+  const named = withoutDoubleVisitDaysPassedSince(answer.days, viewer.visitDay, today);
+  if (Array.isArray(answer.days) && answer.days.length > 0 && Array.isArray(named) && named.length === 0) return null;
   const holidays = await loadPlanHolidays(today, visitAskLastDay(today));
-  const days = resolveDoubleVisitDays({ days: answer.days, cairoToday: today, holidays });
+  const days = resolveDoubleVisitDays({ days: named, cairoToday: today, holidays });
   if (!days.ok) throw validationError(days.error);
   return { people: people.people, days: days.days };
 }

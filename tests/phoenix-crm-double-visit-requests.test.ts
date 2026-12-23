@@ -19,6 +19,7 @@ import {
   resolveDoubleVisitPeople,
   toggleDoubleVisitDay,
   toggleDoubleVisitPerson,
+  withoutDoubleVisitDaysPassedSince,
 } from "../src/lib/phoenix-crm/double-visit-request-rules.ts";
 import { resolveNotificationPolicy } from "../src/lib/notifications/policy.ts";
 import type { OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
@@ -128,6 +129,32 @@ export function runPhoenixCrmDoubleVisitRequestsTests(): void {
     resolveDoubleVisitDays({ days: ["2026-10-19"], cairoToday: TODAY, holidays: new Map([["2026-10-19", "A public holiday"]]) }),
     { ok: false, error: DAY_NOT_OFFERED },
     "a confirmed public holiday is never a day",
+  );
+
+  // A day that passed on the way is dropped at the visit's save, never a reason to refuse the visit: the visit
+  // day runs to 02:00 and a held visit is sent later, so the form's "today" can be yesterday on the calendar.
+  assert.deepEqual(
+    withoutDoubleVisitDaysPassedSince(["2026-10-17", "2026-10-19"], "2026-10-17", "2026-10-18"),
+    ["2026-10-19"],
+    "🔴 saved after midnight, the day the form opened on is dropped and the rest are kept",
+  );
+  assert.deepEqual(withoutDoubleVisitDaysPassedSince(["2026-10-17"], "2026-10-17", "2026-10-18"), [], "with every day gone nothing is left to ask");
+  assert.deepEqual(
+    withoutDoubleVisitDaysPassedSince(["2026-10-17", "2026-10-19"], "2026-10-17", "2026-10-17"),
+    ["2026-10-17", "2026-10-19"],
+    "in ordinary hours the visit day is today, and nothing is dropped",
+  );
+  assert.deepEqual(
+    withoutDoubleVisitDaysPassedSince(["2026-10-10", "not a day", 5], "2026-10-17", "2026-10-18"),
+    ["2026-10-10", "not a day", 5],
+    "a day before the visit day, and anything that is no day, is left for the rule to refuse",
+  );
+  assert.equal(withoutDoubleVisitDaysPassedSince("2026-10-17", "2026-10-17", "2026-10-18"), "2026-10-17", "what is no list is handed on as it came");
+  const requests = read("src/lib/phoenix-crm/server/double-visit-requests.ts");
+  assert.match(
+    requests,
+    /const named = withoutDoubleVisitDaysPassedSince\(answer\.days, viewer\.visitDay, today\);\s+if \(Array\.isArray\(answer\.days\) && answer\.days\.length > 0 && Array\.isArray\(named\) && named\.length === 0\) return null;\s+const holidays = [^\n]+\s+const days = resolveDoubleVisitDays\(\{ days: named, cairoToday: today, holidays \}\);/,
+    "🔴 the visit's save drops a passed day before the rule reads the days, and saves the visit when none is left",
   );
 
   assert.deepEqual(toggleDoubleVisitDay([], "2026-10-18"), ["2026-10-18"]);

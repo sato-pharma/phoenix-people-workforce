@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { stripSqlComments } from "./support/comment-strip.ts";
+import { isStaleItem } from "../src/lib/phoenix-crm/server/plans.ts";
+import { stripComments, stripSqlComments } from "./support/comment-strip.ts";
 
 /**
  * Phoenix CRM — a moved doctor leaves the old rep's future plan days (owner, 17 Dec 2026: "clear moved
@@ -48,4 +49,22 @@ export function runPhoenixCrmMoveClearsOldSeatPlanDaysTests(): void {
   );
   // The old rep's open screen cannot put the day back: the save takes only his own seat's customers.
   assert.ok(baseline.includes("phoenix_crm:customer_not_on_list"), "phoenix_crm_save_plan refuses a customer off the list");
+
+  // TODAY's plan day stays on the seat he left, and a save naming him is refused. So the old rep's board marks
+  // him as having left the list, like a dropped customer, and he can see whom to take off before he saves.
+  const onSeat = (seatId: string | undefined, status = "active") => ({ customer: seatId ? { status, seat_id: seatId } : { status }, place: null });
+  assert.equal(isStaleItem(onSeat("seat-new"), "seat-old"), true, "🔴 a customer now on another seat has left the plan's list");
+  assert.equal(isStaleItem(onSeat("seat-old"), "seat-old"), false, "a customer still on the plan's seat has not");
+  assert.equal(isStaleItem(onSeat("seat-old", "pending"), "seat-old"), false, "one not validated yet is planned on purpose");
+  assert.equal(isStaleItem(onSeat("seat-old", "dropped"), "seat-old"), true, "a dropped customer left it as before");
+  assert.equal(isStaleItem(onSeat("seat-new")), false, "a caller with no seat judges as before");
+  assert.equal(isStaleItem(onSeat(undefined), "seat-old"), false, "🔴 a row read without the customer's seat (the review lists) is never marked by it");
+  const plans = stripComments(readFileSync("src/lib/phoenix-crm/server/plans.ts", "utf8"));
+  assert.match(plans, /customer:phoenix_crm_customers!customer_id\(name, grade, speciality, customer_type, status, seat_id\)/, "the planner's items carry the customer's seat");
+  assert.match(plans, /customer:phoenix_crm_customers!customer_id\(status, seat_id\), place:phoenix_crm_places!place_id\(status, shared_place_id\)/, "and so do the rows a send re-reads");
+  assert.match(plans, /stale: isStaleItem\(row, input\.seatId\),/, "the day builder asks with the plan's own seat");
+  assert.match(plans, /pendingLeave, seatId: seat\.seatId \}\);/, "🔴 the rep's planner hands it over");
+  assert.match(plans, /openRows\.some\(\(row\) => isStaleItem\(row, seat\.seatId\)\)/, "🔴 and the send refuses a week that still names him on a day the rep can change");
+  const monthly = stripComments(readFileSync("src/lib/phoenix-crm/server/monthly-plans.ts", "utf8"));
+  assert.match(monthly, /seatId: planRow \? textOrNull\(planRow\.seat_id\) : null,/, "the month board marks him too");
 }

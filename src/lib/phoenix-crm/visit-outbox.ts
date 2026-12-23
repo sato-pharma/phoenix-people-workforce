@@ -111,8 +111,8 @@ export function waitingCustomerIds(entries: readonly QueuedVisit[], seatId: stri
   return new Set(entries.filter((entry) => !isManagerSingleVisit(entry) && entry.seatId === seatId && entry.status === "waiting").map((entry) => entry.customerId));
 }
 
-/** A failed send, as the network layer reports it. */
-type SendFailure = { code: string | null; message: string };
+/** A failed send, as the network layer reports it. `status` is the HTTP status, null when the failure carries none. */
+type SendFailure = { code: string | null; message: string; status: number | null };
 
 export type OutboxDeps = {
   storage: OutboxStorage | null;
@@ -135,12 +135,28 @@ export type OutboxDeps = {
 
 function failureOf(error: unknown): SendFailure {
   const failure = error as Partial<SendFailure> | null;
-  return { code: typeof failure?.code === "string" ? failure.code : null, message: typeof failure?.message === "string" ? failure.message : "" };
+  return {
+    code: typeof failure?.code === "string" ? failure.code : null,
+    message: typeof failure?.message === "string" ? failure.message : "",
+    status: typeof failure?.status === "number" ? failure.status : null,
+  };
 }
 
 /** Is the signal, or the sign-in, what stopped it? Then nothing is decided: it simply waits for the next pass. */
 function isStopper(code: string | null): boolean {
   return code === "offline" || code === "signed_out";
+}
+
+/**
+ * Did the server fail to answer at all, rather than refuse the visit?
+ *
+ * 🔴 A SERVER FAULT REFUSES NOTHING. A 5xx (a timeout in the save, a deploy, the proxy's own error page) and an
+ * answer that carries no refusal of its own (`failed` is what the network layer writes when the body names none)
+ * say nothing about the visit, so it is never marked refused: it waits and is sent again on the next pass, until
+ * it lands or is too late to send. A real refusal always carries the server's own code and a 4xx.
+ */
+function isServerFault(failure: SendFailure): boolean {
+  return (failure.status !== null && failure.status >= 500) || failure.code === null || failure.code === "failed";
 }
 
 /**
@@ -225,6 +241,12 @@ async function sendOne(deps: OutboxDeps, first: QueuedVisit): Promise<boolean> {
       if (isStopper(failure.code)) {
         keepQueuedVisit(storage, ownerHrId, { ...entry, sendingUntilMs: 0 });
         return true;
+      }
+      // Nothing was refused: it waits. The pass goes on, so one visit the server cannot take never holds the others
+      // back; if it did land, the next pass's own read finds its id on file and settles it.
+      if (isServerFault(failure)) {
+        keepQueuedVisit(storage, ownerHrId, { ...entry, sendingUntilMs: 0 });
+        return false;
       }
       // A refusal does not prove the visit is unsaved, so the id is read again before anything is said.
       let idIsOnFile = false;
