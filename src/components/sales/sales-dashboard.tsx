@@ -165,7 +165,7 @@ function MetricCard({
             {trend === "up" && <span className="text-emerald-500 text-xs font-semibold">↑</span>}
             {trend === "down" && <span className="text-rose-500 text-xs font-semibold">↓</span>}
           </div>
-          <p className="mt-2 truncate text-2xl font-semibold text-slate-900">{value}</p>
+          <p className="mt-2 min-w-0 break-words text-2xl font-semibold text-slate-900">{value}</p>
           {sub && <p className="mt-1.5 text-xs text-slate-500">{sub}</p>}
         </div>
         <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 shadow-sm transition-all duration-160 ease-out hover:scale-105 ${toneClasses[tone]}`}>
@@ -358,10 +358,10 @@ function TopList({ labelKey, rows, title }: { labelKey: string; rows: AnyRow[]; 
               <span className="flex h-5 w-5 items-center justify-center rounded-md bg-phx-paper text-phx-sm font-black text-phx-ink-soft">{index + 1}</span>
               <div className="min-w-0">
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <p className="truncate font-bold text-phx-ink">{valueAsText(row[labelKey])}</p>
+                  <p className="min-w-0 break-words font-bold text-phx-ink">{valueAsText(row[labelKey])}</p>
                   <p className="shrink-0 text-phx-sm font-bold text-phx-ink-soft">{shortCurrency(sales).replace("EGP ", "")}</p>
                 </div>
-                {valueAsText(row.area) && <p className="mt-0.5 truncate text-phx-sm font-semibold text-phx-ink-soft">{valueAsText(row.area)}</p>}
+                {valueAsText(row.area) && <p className="mt-0.5 min-w-0 break-words text-phx-sm font-semibold text-phx-ink-soft">{valueAsText(row.area)}</p>}
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-phx-paper-2">
                   <div className="h-full rounded-full bg-[linear-gradient(90deg,#F59E0B_0%,#F97316_100%)]" style={{ width: `${Math.min((sales / max) * 100, 100)}%` }} />
                 </div>
@@ -639,7 +639,7 @@ function ComparativeLineSales({ rows }: { rows: AnyRow[] }) {
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <p className={cn("truncate text-xs font-black", isTopPerformer ? "text-orange-700" : "text-slate-900")}>{valueAsText(row.line)}</p>
+                      <p className={cn("min-w-0 break-words text-xs font-black", isTopPerformer ? "text-orange-700" : "text-slate-900")}>{valueAsText(row.line)}</p>
                       {isTopPerformer && <span className="h-1 w-1 rounded-full bg-orange-500 animate-pulse" style={{ animationDuration: '1.5s' }} />}
                     </div>
                     <p className="text-phx-sm font-semibold text-slate-500">{formatNumber(valueAsNumber(row.rows))} rows</p>
@@ -697,7 +697,7 @@ function AchievementBars({ rows }: { rows: AnyRow[] }) {
               />
             </div>
             <p className={cn("text-xs font-black text-slate-900 transition-all duration-160 ease-out", isActive ? "scale-110" : "")}>{achievement.toFixed(0)}%</p>
-            <p className="truncate text-phx-xs font-semibold text-slate-500">{compactPeriod(period).replace(" 2026", "")}</p>
+            <p className="min-w-0 break-words text-phx-xs font-semibold text-slate-500">{compactPeriod(period).replace(" 2026", "")}</p>
             {isActive && (
               <div className="absolute bottom-24 z-10 w-44 rounded-2xl border border-phx-line bg-white/95 p-3 text-center text-xs shadow-[0_18px_40px_rgba(15,23,42,0.18)] backdrop-blur">
                 <p className="font-bold text-phx-ink">{compactPeriod(period)}</p>

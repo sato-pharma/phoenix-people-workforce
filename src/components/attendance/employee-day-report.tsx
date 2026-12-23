@@ -266,7 +266,7 @@ export function EmployeeDayReport({
               <option value="">Select an employee…</option>
               {employees.map((employee) => (
                 <option key={employee.hrId} value={employee.hrId}>
-                  {employee.employeeName} ({employee.hrId}) — {employee.jobTitle}
+                  {employee.employeeName} · {employee.jobTitle}
                 </option>
               ))}
             </SearchableSelect>

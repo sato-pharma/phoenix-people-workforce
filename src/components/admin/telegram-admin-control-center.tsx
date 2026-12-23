@@ -489,7 +489,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="text-sm font-black text-slate-900">{moduleLabel(policy.module)}</p>
-                    <p className="mt-1 line-clamp-2 text-xs text-slate-500">{policy.notes ?? "Default Telegram policy."}</p>
+                    <p className="mt-1 text-xs text-slate-500">{policy.notes ?? "Default Telegram policy."}</p>
                   </div>
                   <input
                     checked={policy.enabled}

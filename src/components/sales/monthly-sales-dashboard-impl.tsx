@@ -787,7 +787,7 @@ export function MonthlySalesDashboard({
                 <div className="space-y-3">
                   {[...familyMatrix].sort((a, b) => b.sales - a.sales).slice(0, 8).map((row) => (
                     <div key={row.name} className="flex items-center gap-3">
-                      <span className="w-32 shrink-0 truncate text-xs font-bold text-slate-700" title={row.name}>
+                      <span className="w-32 shrink-0 min-w-0 break-words text-xs font-bold text-slate-700" title={row.name}>
                         {row.name}
                       </span>
                       <div className="flex-1">
@@ -831,7 +831,7 @@ export function MonthlySalesDashboard({
                 <div className="space-y-3">
                   {[...territories].sort((a, b) => b.sales - a.sales).slice(0, 10).map((row) => (
                     <div key={row.name} className="flex items-center gap-3">
-                      <span className="w-28 shrink-0 truncate text-xs font-bold text-slate-700" title={row.name}>
+                      <span className="w-28 shrink-0 min-w-0 break-words text-xs font-bold text-slate-700" title={row.name}>
                         {row.name}
                       </span>
                       <div className="flex-1">

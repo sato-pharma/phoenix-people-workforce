@@ -1236,7 +1236,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
             <ul className="mt-2 flex flex-col gap-0.5 text-xs">
               {populationDiff.disappeared.map((person) => (
                 <li key={person.hrId}>
-                  <span className="font-semibold">{person.fullName}</span> ({person.hrId})
+                  <span className="font-semibold">{person.fullName}</span>
                 </li>
               ))}
             </ul>
@@ -1280,9 +1280,9 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
               {excludedPeople.map((person) => (
                 <li key={person.hrId} className="flex items-center justify-between gap-2">
                   <span>
-                    {/* The person, then the code — never the code alone (audit finding 54). This
+                    {/* The person by name, never a code (audit finding 54). This
                         panel asks HR to decide about someone, and a bare B-7 is not someone. */}
-                    <span className="font-semibold">{person.fullName}</span> ({person.hrId})
+                    <span className="font-semibold">{person.fullName}</span>
                     {person.reason ? ` — ${person.reason}` : ""}
                   </span>
                   <button
@@ -1335,7 +1335,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
                       {group.people.map((person) => (
                         <li key={person.hrId} className="flex items-center justify-between gap-2 opacity-80">
                           <span>
-                            {person.fullName} ({person.hrId})
+                            {person.fullName}
                           </span>
                           <button
                             type="button"
@@ -1459,7 +1459,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
         <AdminCallout tone="warning">
           <div>
             <div className="font-black">
-              Exclude {excludePrompt.fullName} ({excludePrompt.hrId}) from this run?
+              Exclude {excludePrompt.fullName} from this run?
             </div>
             <p className="mt-1 text-xs">
               They will be dropped from every step, the pre-flight check, and the final sheet for this month only —
@@ -1831,7 +1831,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
                       <ul className="mt-0.5 flex flex-col gap-0.5 text-slate-600">
                         {populationDiff.joined.map((person) => (
                           <li key={person.hrId}>
-                            {person.fullName} ({person.hrId})
+                            {person.fullName}
                           </li>
                         ))}
                       </ul>
@@ -1843,7 +1843,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
                       <ul className="mt-0.5 flex flex-col gap-0.5 text-slate-600">
                         {populationDiff.left.map((person) => (
                           <li key={person.hrId}>
-                            {person.fullName} ({person.hrId})
+                            {person.fullName}
                           </li>
                         ))}
                       </ul>

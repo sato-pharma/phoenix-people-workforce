@@ -69,7 +69,7 @@ export function DistributorWorkspaceShell({ distributors, children, weeklyOnly =
                   type="button"
                 >
                   <span className="min-w-0">
-                    <span className="block truncate font-bold">{d.name}</span>
+                    <span className="block min-w-0 break-words font-bold">{d.name}</span>
                     <span className={cn("block font-mono text-phx-xs", active ? "text-slate-300" : "text-phx-ink-faint")}>{d.code}</span>
                   </span>
                   {d.weeklySupported ? (

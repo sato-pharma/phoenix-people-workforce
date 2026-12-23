@@ -358,7 +358,7 @@ function MetricBlock({
   return (
     <Card className={`${panelClassName} p-4 transition-transform duration-200 hover:-translate-y-0.5`}>
       <p className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-ink-soft">{label}</p>
-      <p className="mt-2 truncate text-2xl font-black text-phx-ink">{value}</p>
+      <p className="mt-2 min-w-0 break-words text-2xl font-black text-phx-ink">{value}</p>
       <p className="mt-2 text-xs text-phx-ink-soft">{description}</p>
     </Card>
   );

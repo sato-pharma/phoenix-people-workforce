@@ -178,7 +178,7 @@ function ResultCard({ row }: { row: ImportResultRow }) {
       )}
       <span className="font-medium text-slate-800">{row.requestCode}</span>
       <span className="text-slate-500 text-xs">{row.requesterHrId}</span>
-      {row.error && <span className="ml-auto text-xs text-red-700 truncate max-w-xs">{row.error}</span>}
+      {row.error && <span className="ml-auto text-xs text-red-700 min-w-0 break-words max-w-xs">{row.error}</span>}
       {row.success && <span className="ml-auto text-xs text-emerald-700">Imported</span>}
     </div>
   );
@@ -339,7 +339,7 @@ export function MarketingBulkUploadPanel() {
 
               {selectedFile && (
                 <div className="flex items-center gap-2 text-sm text-slate-700">
-                  <span className="truncate max-w-xs">{selectedFile.name}</span>
+                  <span className="min-w-0 break-words max-w-xs">{selectedFile.name}</span>
                   <button
                     aria-label="Remove this file"
                     title="Remove this file"

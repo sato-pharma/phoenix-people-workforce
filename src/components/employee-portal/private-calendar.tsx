@@ -1253,7 +1253,7 @@ export function PrivateCalendar({
                       <option value={allValue}>All visible</option>
                       {visibleEmployees.map((employee) => (
                         <option key={employee.hrId} value={employee.hrId}>
-                          {employee.fullName} ({employee.hrId})
+                          {employee.fullName}
                         </option>
                       ))}
                     </SearchableSelect>

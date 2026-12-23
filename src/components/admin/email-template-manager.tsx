@@ -1247,8 +1247,8 @@ function RecipientList({ label, recipients }: { label: string; recipients: Simul
       <div className="mt-2 space-y-2">
         {recipients.length > 0 ? recipients.map((recipient) => (
           <div className="min-w-0 rounded-lg bg-phx-paper px-2.5 py-2" key={`${label}-${recipient.email}`}>
-            <p className="truncate text-sm font-bold text-phx-ink">{recipient.email}</p>
-            {recipient.name ? <p className="truncate text-xs font-semibold text-phx-ink-soft">{recipient.name}</p> : null}
+            <p className="min-w-0 break-words text-sm font-bold text-phx-ink">{recipient.email}</p>
+            {recipient.name ? <p className="min-w-0 break-words text-xs font-semibold text-phx-ink-soft">{recipient.name}</p> : null}
           </div>
         )) : <p className="text-sm font-semibold text-phx-ink-faint">No recipients resolved.</p>}
       </div>

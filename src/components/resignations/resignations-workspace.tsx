@@ -901,7 +901,7 @@ export function ResignationsWorkspace({
             </>
           }
           onClose={() => setRejecting(null)}
-          subtitle={`${rejecting.employeeName} · ${rejecting.employeeHrId}`}
+          subtitle={rejecting.employeeName}
           title="Reject resignation"
         >
           <RgField label="Reason (required — stored on the record)">
@@ -925,7 +925,7 @@ export function ResignationsWorkspace({
             </>
           }
           onClose={() => setEditing(null)}
-          subtitle={`${editing.employeeName} · ${editing.employeeHrId}`}
+          subtitle={editing.employeeName}
           title="Edit dates"
         >
           <div className="grid gap-3 sm:grid-cols-2">

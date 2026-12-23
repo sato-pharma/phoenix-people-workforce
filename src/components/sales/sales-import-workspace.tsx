@@ -1049,7 +1049,7 @@ function UploadStatusPanel({
                     ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
                     : <Clock className="h-4 w-4 shrink-0 text-phx-ink-faint" />}
                   <div className="min-w-0">
-                    <p className={cn("truncate text-xs font-black", done ? "text-emerald-800" : "text-phx-ink")}>{d.name}</p>
+                    <p className={cn("min-w-0 break-words text-xs font-black", done ? "text-emerald-800" : "text-phx-ink")}>{d.name}</p>
                     <p className={cn("text-phx-xs font-semibold", done ? "text-emerald-600" : "text-phx-ink-soft")}>{d.code} · {done ? "Validated ✓" : "Pending"}</p>
                   </div>
                 </button>
@@ -1633,7 +1633,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
                           {selectedFile ? <CheckCircle2 className="h-5 w-5" /> : <FileSpreadsheet className="h-5 w-5" />}
                         </span>
                         <span className="min-w-0">
-                          <span className="block truncate text-sm font-semibold text-phx-ink">
+                          <span className="block min-w-0 break-words text-sm font-semibold text-phx-ink">
                             {selectedFile?.name ?? "Choose monthly distributor sheet"}
                           </span>
                           <span className="mt-1 block text-xs leading-5 text-phx-ink-soft">

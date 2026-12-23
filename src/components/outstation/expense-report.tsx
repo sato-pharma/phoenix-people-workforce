@@ -1275,7 +1275,7 @@ export function ExpenseReport({
                 key={report.id}
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-text">{report.fileName}</p>
+                  <p className="min-w-0 break-words text-sm font-medium text-text">{report.fileName}</p>
                   <p className="text-xs text-text-secondary">
                     {formatNumber(report.rowCount)} rows - {formatPayrollDate(report.tripDateFrom)} to {formatPayrollDate(report.tripDateTo)} - uploaded {formatPayrollDate(report.createdAt)}
                   </p>
@@ -1338,7 +1338,7 @@ export function ExpenseReport({
             ].map((metric) => (
               <div className={cn("rounded-2xl border border-phx-line p-4", metric.tone)} key={metric.label}>
                 <p className="text-phx-sm font-bold uppercase tracking-[0.16em] opacity-70">{metric.label}</p>
-                <p className="mt-2 truncate font-mono text-lg font-bold">{metric.value}</p>
+                <p className="mt-2 min-w-0 break-words font-mono text-lg font-bold">{metric.value}</p>
               </div>
             ))}
           </div>

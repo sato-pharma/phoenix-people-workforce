@@ -1650,7 +1650,7 @@ function BarRows({
           onMouseLeave={() => setHoveredRow(null)}
         >
           <div className="mb-1 flex items-center justify-between gap-3 text-sm">
-            <span className="min-w-0 truncate font-medium text-text">{row.label}</span>
+            <span className="min-w-0 break-words font-medium text-text">{row.label}</span>
             <span className="shrink-0 font-mono text-xs text-text-secondary">
               {valueFormatter(row.value)}
             </span>
@@ -2160,7 +2160,7 @@ function ComparePayrollChart({
             <p className="mb-2 text-sm font-semibold text-text">{periods[hoverIndex]} comparison</p>
             <div className="rounded-xl bg-phx-accent/10 px-2 py-1.5 text-phx-accent">
               <div className="flex items-center justify-between gap-3">
-                <span className="flex min-w-0 items-center gap-2 truncate">
+                <span className="flex min-w-0 items-center gap-2 break-words">
                   <span className="h-2 w-2 rounded-full" style={{ backgroundColor: activeCompareSeries.color }} />
                   {activeCompareSeries.label}
                 </span>
@@ -2586,7 +2586,7 @@ function PayrollOverviewChart({
             >
               <p className="mb-2 text-sm font-semibold text-text">{visibleLabels[hover.index]}</p>
               <div className="flex items-center justify-between gap-3 rounded-xl bg-orange-50 px-2 py-1.5">
-                <span className="flex min-w-0 items-center gap-2 truncate text-text-secondary">
+                <span className="flex min-w-0 items-center gap-2 break-words text-text-secondary">
                   <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: activeValue.color }} />
                   {activeValue.label}
                 </span>
@@ -2664,7 +2664,7 @@ function KpiCard({
     <Card className={cn(interactiveCardClass, "phoenix-kpi-card min-h-[116px] rounded-2xl p-4")}>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="truncate text-xs font-bold uppercase tracking-[0.12em] text-text-secondary">
+          <p className="min-w-0 break-words text-xs font-bold uppercase tracking-[0.12em] text-text-secondary">
             {label}
           </p>
           <p className="mt-2 text-xl font-semibold tracking-tight text-text 2xl:text-2xl">
@@ -3082,8 +3082,8 @@ function PayrollScoringPanel({
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-text">{row.label}</p>
-                      <p className="truncate text-xs text-text-secondary">{row.meta}</p>
+                      <p className="min-w-0 break-words text-sm font-semibold text-text">{row.label}</p>
+                      <p className="min-w-0 break-words text-xs text-text-secondary">{row.meta}</p>
                     </div>
                     <span
                       className={cn(
@@ -3997,7 +3997,7 @@ export function PayrollDashboard({
               ].map((metric) => (
                 <div className={cn("rounded-[22px] border border-phx-line p-4 shadow-[0_12px_30px_rgba(15,23,42,0.05)]", metric.tone)} key={metric.label}>
                   <p className="text-phx-2xs font-bold uppercase tracking-[0.16em] opacity-70">{metric.label}</p>
-                  <p className="mt-2 truncate font-mono text-lg font-bold">{metric.value}</p>
+                  <p className="mt-2 min-w-0 break-words font-mono text-lg font-bold">{metric.value}</p>
                 </div>
               ))}
             </div>

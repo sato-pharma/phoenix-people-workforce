@@ -555,7 +555,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
                       <FileSpreadsheet className="h-5 w-5" />
                     </span>
                     <span className="min-w-0">
-                      <span className="block truncate text-base font-semibold text-phx-ink">
+                      <span className="block min-w-0 break-words text-base font-semibold text-phx-ink">
                         {selectedFile?.name ?? "Choose .xlsx closing sheet"}
                       </span>
                       <span className="mt-1 block text-xs leading-5 text-phx-ink-soft">
@@ -811,7 +811,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
                         <FileText className="h-5 w-5" />
                       </div>
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-black text-phx-ink">{batch.fileName}</p>
+                        <p className="min-w-0 break-words text-sm font-black text-phx-ink">{batch.fileName}</p>
                         <p className="text-sm font-medium text-phx-ink-soft">{batch.line} - {batch.period}</p>
                         <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
                           <span className="rounded-lg border border-phx-line bg-phx-paper px-3 py-2 text-xs font-semibold text-text-secondary">

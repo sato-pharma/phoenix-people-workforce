@@ -54,7 +54,7 @@ export function ManagerOutstationReview({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-phx-sm font-bold uppercase tracking-wider text-slate-500">
-              {submission.employeeName} · {submission.employeeHrId}
+              {submission.employeeName}
             </p>
             <h2 className="mt-1 text-lg font-black text-slate-900">{submission.destination}</h2>
           </div>

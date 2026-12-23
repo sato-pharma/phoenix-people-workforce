@@ -203,7 +203,7 @@ export function BulkImportWorkspace({ distributors, summaries, productOptions, b
               >
                 <div className="flex items-center gap-1.5">
                   <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", style.dot)} />
-                  <span className="truncate text-xs font-black text-phx-ink">{d.name}</span>
+                  <span className="min-w-0 break-words text-xs font-black text-phx-ink">{d.name}</span>
                 </div>
                 <span className="font-mono text-phx-sm text-phx-ink-faint">{d.code}</span>
                 <span className={cn("text-phx-sm font-bold", style.text)}>{style.label}</span>

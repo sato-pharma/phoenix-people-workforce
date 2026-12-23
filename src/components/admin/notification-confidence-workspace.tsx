@@ -211,7 +211,7 @@ function RecentRow({ review }: { review: AdminNotificationSendReview }) {
         <span className="whitespace-nowrap bg-slate-100 px-2 py-0.5 text-phx-xs font-semibold text-slate-700">
           {review.module ?? "unknown"} / {review.eventType ?? "unknown"}
         </span>
-        <span className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-800">{review.subject}</span>
+        <span className="min-w-0 flex-1 break-words text-xs font-semibold text-slate-800">{review.subject}</span>
         <span className="whitespace-nowrap font-mono text-phx-xs text-slate-500">{formatWhen(review.createdAt)}</span>
         <button aria-label={expanded ? "Hide the details" : "Show the details"} title={expanded ? "Hide the details" : "Show the details"} className="text-slate-400 hover:text-slate-700" onClick={() => setExpanded((value) => !value)} type="button">
           {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}

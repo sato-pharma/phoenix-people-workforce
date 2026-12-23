@@ -95,7 +95,7 @@ function PmRow({
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="text-sm font-bold text-slate-900">{pm.name}</div>
-          <div className="truncate text-xs text-slate-400">
+          <div className="min-w-0 break-words text-xs text-slate-400">
             {pm.jobTitle || "Product Manager"}
             {pm.line ? ` · ${pm.line}` : ""} · {pm.hrId.toUpperCase()}
           </div>
@@ -145,7 +145,7 @@ function PmRow({
                   {opts.map((o) => (
                     <label key={o.code} className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-sm text-slate-600 hover:bg-slate-50">
                       <input type="checkbox" checked={selected.has(o.code)} onChange={() => toggle(o.code)} className="h-4 w-4 rounded border-slate-300" />
-                      <span className="truncate">
+                      <span className="min-w-0 break-words">
                         {o.name} <span className="text-slate-400">({o.code})</span>
                       </span>
                     </label>

@@ -1123,7 +1123,7 @@ function DeliveryAnalyticsPanel({ analytics }: { analytics: ComposerOptions["ana
         <div className="mt-4 grid gap-2 lg:grid-cols-4">
           {analytics.recentManualSends.length > 0 ? analytics.recentManualSends.slice(0, 4).map((send, index) => (
             <div className="rounded-xl border border-phx-line bg-phx-paper p-3" key={`${send.createdAt ?? index}-${send.subject}`}>
-              <p className="truncate text-sm font-black text-phx-ink">{send.subject}</p>
+              <p className="min-w-0 break-words text-sm font-black text-phx-ink">{send.subject}</p>
               <p className="mt-1 text-xs font-bold text-phx-ink-soft">{send.status} - {send.totalRecipients} recipient(s)</p>
             </div>
           )) : <p className="text-sm font-semibold text-phx-ink-soft">No manual sends recorded in the last 30 days.</p>}
@@ -1141,8 +1141,8 @@ function RecipientBucket({ label, recipients }: { label: string; recipients: Arr
       <div className="mt-2 space-y-2">
         {recipients.map((recipient) => (
           <div className="rounded-lg bg-phx-paper px-2.5 py-2" key={`${label}-${recipient.email}`}>
-            <p className="truncate text-sm font-bold text-phx-ink">{recipient.email}</p>
-            <p className="truncate text-xs font-semibold text-phx-ink-soft">{recipient.source}</p>
+            <p className="min-w-0 break-words text-sm font-bold text-phx-ink">{recipient.email}</p>
+            <p className="min-w-0 break-words text-xs font-semibold text-phx-ink-soft">{recipient.source}</p>
           </div>
         ))}
       </div>

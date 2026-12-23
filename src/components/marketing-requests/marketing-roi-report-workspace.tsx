@@ -368,7 +368,7 @@ function SummaryStat({ label, value, hint }: { label: string; value: string; hin
     <div className={`${adminSoftPanelClassName} rounded-[6px] px-3 py-2.5`}>
       <p className="text-phx-sm font-black uppercase tracking-[0.12em] text-phx-ink-faint">{label}</p>
       <p className="mt-1 text-phx-base font-black leading-none text-phx-ink">{value}</p>
-      {hint ? <p className="mt-1 truncate text-phx-xs font-semibold text-phx-ink-faint" title={hint}>{hint}</p> : null}
+      {hint ? <p className="mt-1 min-w-0 break-words text-phx-xs font-semibold text-phx-ink-faint" title={hint}>{hint}</p> : null}
     </div>
   );
 }

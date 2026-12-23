@@ -144,7 +144,7 @@ export function SupportRequestsWorkspace({
                     <Badge variant={STATUS_VARIANT[item.status]}>{item.status}</Badge>
                   </div>
                   <p className="mt-0.5 text-phx-sm text-slate-500">
-                    {item.employeeName} ({item.hrId}) · {item.category}
+                    {item.employeeName} · {item.category}
                     {item.subcategory ? ` / ${item.subcategory}` : ""} · {formatDate(item.createdAt)}
                   </p>
                 </div>

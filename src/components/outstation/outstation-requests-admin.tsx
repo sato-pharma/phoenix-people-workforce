@@ -186,7 +186,7 @@ function Metric({
   return (
     <Card className={`${panelClassName} p-4 transition-transform duration-200 hover:-translate-y-0.5`}>
       <p className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-ink-soft">{label}</p>
-      <p className="mt-2 truncate text-lg font-black text-phx-ink">{value}</p>
+      <p className="mt-2 min-w-0 break-words text-lg font-black text-phx-ink">{value}</p>
     </Card>
   );
 }
@@ -532,7 +532,7 @@ function RequestDetailsModal({
                       const body = (
                         <>
                           <div className="min-w-0">
-                            <p className="truncate font-bold text-phx-ink">{attachment.name}</p>
+                            <p className="min-w-0 break-words font-bold text-phx-ink">{attachment.name}</p>
                             <p className="text-xs text-phx-ink-soft">{attachment.contentType} - {(attachment.size / 1024).toFixed(1)} KB</p>
                           </div>
                           {url ? (

@@ -192,7 +192,7 @@ function DetailPill({ label, value }: { label: string; value: React.ReactNode })
   return (
     <div className={cn(adminInsetPanelClassName, "px-3 py-2.5")}>
       <p className="text-phx-2xs font-black uppercase tracking-[0.15em] text-phx-ink-faint">{label}</p>
-      <p className="mt-1 truncate text-sm font-bold text-phx-ink">{value || "-"}</p>
+      <p className="mt-1 min-w-0 break-words text-sm font-bold text-phx-ink">{value || "-"}</p>
     </div>
   );
 }

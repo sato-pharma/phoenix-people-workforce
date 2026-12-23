@@ -192,7 +192,7 @@ function StatCard({
         </span>
         <div className="min-w-0">
           <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">{label}</p>
-          <p className="mt-1 truncate text-2xl font-black text-phx-ink">{value}</p>
+          <p className="mt-1 min-w-0 break-words text-2xl font-black text-phx-ink">{value}</p>
           <p className="mt-1 text-xs font-medium text-phx-ink-soft">{sub}</p>
         </div>
       </div>
@@ -244,7 +244,7 @@ function BarRows({ rows, title }: { rows: GroupRow[]; title: string }) {
             </span>
             <div className="min-w-0">
               <div className="flex items-center justify-between gap-3">
-                <p className="truncate text-sm font-bold text-phx-ink">{row.key}</p>
+                <p className="min-w-0 break-words text-sm font-bold text-phx-ink">{row.key}</p>
                 <p className="shrink-0 text-phx-xs font-semibold text-phx-ink-soft">{formatNumber(row.count)} rows</p>
               </div>
               <div className="mt-1.5 h-2 bg-phx-paper-2">
@@ -467,7 +467,7 @@ function DestinationChart({ rows }: { rows: GroupRow[] }) {
                     {index + 1}
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-black text-phx-ink">{row.key}</p>
+                    <p className="min-w-0 break-words text-sm font-black text-phx-ink">{row.key}</p>
                     <p className="text-phx-xs font-semibold text-phx-ink-soft">
                       {formatNumber(row.count)} visits - {formatNumber(row.km)} KM
                     </p>

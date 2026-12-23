@@ -96,7 +96,7 @@ function MultiSelect({
                 onChange={() => onToggle(option.code)}
                 type="checkbox"
               />
-              <span className="truncate">{option.label}</span>
+              <span className="min-w-0 break-words">{option.label}</span>
             </label>
           ))
         )}

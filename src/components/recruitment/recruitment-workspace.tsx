@@ -2318,7 +2318,7 @@ function RequisitionsTab({
                 <option value="">Recruitment owner…</option>
                 {managers.map((manager) => (
                   <option key={manager.hrId} value={manager.hrId}>
-                    {manager.fullName} ({manager.hrId})
+                    {manager.fullName}
                   </option>
                 ))}
               </SearchableSelect>
@@ -6349,7 +6349,7 @@ function InterviewsSection({
             <option value="">Interviewer…</option>
             {managers.map((manager) => (
               <option key={manager.hrId} value={manager.hrId}>
-                {manager.fullName} ({manager.hrId})
+                {manager.fullName}
               </option>
             ))}
           </SearchableSelect>
