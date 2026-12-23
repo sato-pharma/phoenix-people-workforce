@@ -238,4 +238,18 @@ export function runPhoenixCrmFocusListTests(): void {
     assert.match(native, /h-auto min-h-10[^"]*peer-focus:ring-2/, "the drawn field grows with its words and shows the focus");
     assert.match(native, /<span className="min-w-0 break-words">\{wrapped\}<\/span>/, "and draws them whole");
   }
+
+  // ── 9. A list with no PM customer is never told they are all in focus (owner, 2026-12-24) ───────
+  {
+    const tab = stripComments(readFileSync("src/components/phoenix-crm/focus-list-tab.tsx", "utf8"));
+    assert.match(tab, /hasEntries=\{view\.entries\.length > 0\}/, "the Add form knows whether anybody is in focus");
+    assert.match(
+      tab,
+      /\{hasEntries \? "Every PM customer on this list is on the Focus list already\." : "There are no PM customers on this list yet\."\}/,
+      "nobody to add and nobody in focus means the list has no PM customer",
+    );
+    for (const field of ["focus-from", "focus-to"]) {
+      assert.match(tab, new RegExp(`<CrmField className="content-end" htmlFor="${field}"`), `${field} keeps its box level with a rep name on two lines`);
+    }
+  }
 }
