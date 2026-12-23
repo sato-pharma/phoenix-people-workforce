@@ -1965,8 +1965,8 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   );
   assert.match(
     logBody,
-    /vacant = customerSeatId !== null && isVacantTerritory\(viewer\.org\.seats\.get\(customerSeatId\)\);/,
-    "a customer of Manager's own list answers the vacancy question off his own area, the way a rep customer's seat does",
+    /vacant = isVacantOwnListArea\(reach, viewer\.org\.seats\.get\(customerSeatId \?\? ""\)\);/,
+    "a customer of Manager's own list answers the vacancy question off his whole area (saved for real in phoenix-crm-manager-plan-review-fixes.test.ts)",
   );
   assert.match(
     logBody,
