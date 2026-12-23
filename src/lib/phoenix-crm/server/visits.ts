@@ -101,7 +101,7 @@ import { managerOwnVisitClosedNow } from "@/lib/phoenix-crm/server/manager-plan-
 import { isVacantTerritory } from "@/lib/phoenix-crm/server/manager-customers";
 import { logManagerVisit, plannedSingleVisitSlotFor } from "@/lib/phoenix-crm/server/manager-visits";
 import { describeDayWindows, isPlanSentForReview, isUuid, planDayStatus } from "@/lib/phoenix-crm/plan-rules";
-import { managerChain, personKey, resolveVisitParticipants, territoryReviewer, type OrgIndex } from "@/lib/phoenix-crm/scope";
+import { managerChain, personKey, resolveVisitParticipants, seatOccupants, territoryReviewer, type OrgIndex } from "@/lib/phoenix-crm/scope";
 import {
   canWriteAsRep,
   locationSight,
@@ -1583,6 +1583,13 @@ async function isFirstVisitSubmittedBy(actorHrId: string, visitId: string, isTes
  * in the comment, which IS carried; the rest start folded, and the form says in one line what this
  * record keeps (`MANAGER_OWN_VISIT_ON_VACANT_LINE`) before he fills any of it in.
  */
+/** Whether EVERYONE on a seat has left by a day: a handover seat with one rep still working it is not left. */
+async function everyOccupantLeft(occupants: ReadonlyArray<string>, day: string): Promise<boolean> {
+  if (occupants.length === 0) return false;
+  const departed = await departedBy(occupants, day);
+  return occupants.every((hrId) => departed.has(personKey(hrId) ?? ""));
+}
+
 async function fileAsOwnSingleVisit(viewer: PhoenixCrmViewer, visitId: string, visit: VisitDraft, isTest: boolean): Promise<SavedVisit> {
   const slotId = await plannedSingleVisitSlotFor(viewer, visit.customerId, isTest);
   await logManagerVisit(viewer, {
@@ -1683,7 +1690,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   // with Omayma and highlight that she resigned") — the Visit Report marks her "Resigned on <date>".
   const occupantLeft =
     enteredAs === "manager" && visit.kind === "single" && !isVacantTerritory(seat) && !isTest
-      ? (await departedBy([seat.occupantHrId], viewer.visitDay)).has(personKey(seat.occupantHrId) ?? "")
+      ? await everyOccupantLeft(seatOccupants(seat), viewer.visitDay)
       : false;
   if (enteredAs === "manager" && visit.kind === "single" && (await managerOwnVisitClosedNow(viewer))) {
     // 🔴 EXCEPT WHERE NOBODY HOLDS THE SEAT (owner, 2026-10-19). Double and Chain need a rep, so on a
