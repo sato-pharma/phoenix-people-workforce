@@ -1023,7 +1023,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
             </div>
 
             {/* Module filter tabs */}
-            <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-[#E5EAF1] bg-white px-2.5 py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="flex shrink-0 flex-wrap gap-1 border-b border-[#E5EAF1] bg-white px-2.5 py-2.5">
               {modules.map((mod) => {
                 const count = moduleCounts[mod] ?? 0;
                 if (mod !== "all" && count === 0) return null;

@@ -1125,14 +1125,14 @@ export function DoubleVisitAnalyticsWorkspace({
       )}
 
       {/* ── Tabs ───────────────────────────────────────────────────────── */}
-      <div className="flex gap-0 overflow-x-auto rounded border border-slate-200 bg-white shadow-sm">
+      <div className="flex flex-wrap gap-0 rounded border border-slate-200 bg-white shadow-sm">
         {TABS.map(({ id, icon: Icon, label }) => (
           <button
             key={id}
             type="button"
             onClick={() => setActiveTab(id)}
             className={[
-              "flex items-center gap-2 whitespace-nowrap px-5 py-3 text-sm font-bold transition-colors",
+              "flex grow items-center justify-center gap-2 whitespace-nowrap px-3 py-3 text-sm font-bold transition-colors sm:grow-0 sm:justify-start sm:px-5",
               activeTab === id ? "border-b-2 border-phx-accent bg-orange-50 text-slate-950" : "text-slate-500 hover:bg-slate-50 hover:text-slate-700",
             ].join(" ")}
           >

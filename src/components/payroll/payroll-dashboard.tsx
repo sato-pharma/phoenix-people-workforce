@@ -2055,7 +2055,7 @@ function ComparePayrollChart({
         )}
       >
         <svg
-          className="h-[240px] min-w-[720px] w-full"
+          className="h-[240px] w-full"
           onMouseLeave={() => {
             setHoverIndex(null);
             setHoverSeriesKey(null);
@@ -3045,7 +3045,7 @@ function PayrollScoringPanel({
       </div>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <ScoreGauge label="Overall payroll health" score={score.score} />
-        <div className="grid min-w-[360px] flex-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid min-w-[min(100%,360px)] flex-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {score.components.map((component) => (
             <div className="rounded-2xl border border-border bg-bg-soft p-3" key={component.label}>
               <div className="mb-2 flex items-center justify-between text-xs">

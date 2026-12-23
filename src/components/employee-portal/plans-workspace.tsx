@@ -3259,7 +3259,7 @@ function WorkflowTimeline({ status }: { status: EmployeePlanStatus }) {
 
   return (
     <div className="border border-slate-200 bg-white p-3 shadow-sm">
-      <div className="flex items-center gap-1 overflow-x-auto">
+      <div className="flex flex-wrap items-center gap-1">
         {TIMELINE_STEPS.map((step, index) => {
           const done = index <= reached && !alt;
           const current = index === reached && !alt;
@@ -3296,7 +3296,7 @@ function InfoChip({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 rounded-sm border border-slate-200 bg-white px-3 py-2 shadow-[0_12px_28px_rgba(15,23,42,0.07)]">
       <span className="block text-phx-sm font-bold uppercase tracking-[0.1em] text-slate-400">{label}</span>
-      <span className="mt-0.5 block whitespace-nowrap text-xs font-black text-slate-700">{value}</span>
+      <span className="mt-0.5 block break-words text-xs font-black text-slate-700">{value}</span>
     </div>
   );
 }

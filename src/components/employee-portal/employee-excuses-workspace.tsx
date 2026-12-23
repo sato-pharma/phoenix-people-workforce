@@ -730,7 +730,7 @@ function EmployeeExcusesWorkspaceInner({ initialData }: EmployeeExcusesWorkspace
 
       {/* ── Tab Bar ────────────────────────────────────────────── */}
       <div
-        className={`flex w-full gap-0.5 overflow-x-auto border border-slate-200 bg-slate-50 p-0.5 ${adminSoftDepthClassName}`}
+        className={`flex w-full flex-wrap gap-0.5 border border-slate-200 bg-slate-50 p-0.5 ${adminSoftDepthClassName}`}
         role="tablist"
         aria-label="Excuse workspace tabs"
       >
@@ -739,7 +739,7 @@ function EmployeeExcusesWorkspaceInner({ initialData }: EmployeeExcusesWorkspace
           return (
             <button
               aria-selected={active}
-              className={`flex h-9 shrink-0 items-center gap-2 whitespace-nowrap px-3 text-phx-md font-bold transition ${
+              className={`flex h-9 shrink-0 grow items-center justify-center gap-2 whitespace-nowrap px-3 text-phx-md font-bold transition sm:grow-0 ${
                 active ? "bg-white text-orange-600 shadow-sm" : "text-slate-500 hover:bg-white/70 hover:text-slate-700"
               }`}
               key={tab.value}

@@ -682,9 +682,9 @@ export function TemplateStudio({
 
               {pages.length > 0 ? (
                 <>
-                  {/* The pages, as they will print. Scrolls INSIDE its own strip — the page itself
-                      never scrolls sideways (the fits-the-screen rule). */}
-                  <div className="mt-4 flex gap-3 overflow-x-auto pb-2">
+                  {/* The pages, as they will print. A long paper WRAPS onto a second row: nothing here
+                      scrolls sideways (the fits-the-screen rule). */}
+                  <div className="mt-4 flex flex-wrap gap-3 pb-2">
                     {pages.map((page, index) => (
                       <figure className="shrink-0" key={page.previewUrl}>
                         {/* eslint-disable-next-line @next/next/no-img-element -- a blob: URL from

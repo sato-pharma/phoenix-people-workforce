@@ -683,7 +683,7 @@ function MarketingRequestInboxInner({ decisionBasePath }: { decisionBasePath: st
       {/* ------ Queue navigator ------------------------------------------------------------------- */}
       {!isLoading && segments.length > 1 ? (
         <div
-          className="flex w-full gap-1 overflow-x-auto rounded-sm border border-slate-200 bg-white p-1 shadow-[0_8px_24px_rgba(15,23,42,0.05)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex w-full flex-wrap gap-1 rounded-sm border border-slate-200 bg-white p-1 shadow-[0_8px_24px_rgba(15,23,42,0.05)]"
           role="tablist"
         >
           {segments.map((segment) => {
