@@ -167,6 +167,7 @@ import { runEmailAdminControlCenterTests } from "./email-admin-control-center.te
 import { runTelegramTemplateManagementTests } from "./telegram-template-management.test.ts";
 import { runTelegramHardeningTests } from "./telegram-hardening.test.ts";
 import { runTelegramDeliveryErrorsTests } from "./telegram-delivery-errors.test.ts";
+import { runTelegramLocalCopyNeverDisconnectsTests } from "./telegram-local-copy-never-disconnects.test.ts";
 import { runConfigDriftTests } from "./config-drift.test.ts";
 import { runPushEnableHangTests } from "./push-enable-hang.test.ts";
 import { runPushRegisterHrIdGuardTests } from "./push-register-hr-id-guard.test.ts";
@@ -4022,6 +4023,7 @@ await runTest("email admin control center", runEmailAdminControlCenterTests);
 await runTest("telegram template management", runTelegramTemplateManagementTests);
 await runTest("telegram hardening", runTelegramHardeningTests);
 await runTest("telegram permanent-delivery-error classification", runTelegramDeliveryErrorsTests);
+await runTest("a local copy of Phoenix never disconnects anybody's Telegram: the message waits for the live server", runTelegramLocalCopyNeverDisconnectsTests);
 await runTest("notification config drift guard", runConfigDriftTests);
 await runTest("residence geocode policy (a failed geocode must never null a stored coordinate)", runResidenceGeocodePolicyTests);
 await runTest("hiring pack address block feeds the residence record (and a half-filled block never overwrites a specific address)", runHiringPackResidenceAddressTests);
