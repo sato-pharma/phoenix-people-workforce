@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 
+import { clearlyOneGivenName, GIVEN_NAME_LINES } from "../src/lib/recruitment/given-names.ts";
 import { clearlyOnePersonsCvs, clearlyTheSendersCv } from "../src/lib/recruitment/inbound/facebook-cv-join.ts";
 import { drainInboundIntake } from "../src/lib/recruitment/inbound/intake-worker.ts";
 import { chatJustAnswered, settleFileAfterAnsweredChat } from "../src/lib/recruitment/inbound/whatsapp-answered-chat.ts";
@@ -363,9 +364,9 @@ async function aFacebookApplicant(): Promise<void> {
   // WhatsApp shows another name: a brother can have answered on this phone. She is asked, and nothing is written.
   assert.deepEqual(await joinsHerForm("Om Youssef"), { answers: {}, owner: null, said: ["list"], salary: null });
 
-  // The same for somebody on file some other way: asking again is better than losing the answers.
+  // The same for somebody on file some other way, who has answered before: asking again is better than losing the answers.
   const email = "sara@example.test";
-  const known = { ...form, email, email_norm: email, source: "careers", phone_norm: null };
+  const known = { ...form, declared_expected_salary: "9000", email, email_norm: email, source: "careers", phone_norm: null };
   const again = await reads({ before: ({ tables }) => void tables.ats_candidates.push(known), first: null, page: ["Sara Adel Mahmoud", email], payload: { ...USERNAME.payload, contactName: "Om Youssef" }, session: { ...session, wa_id: USER_ID } });
   assert.equal(again.second, undefined);
   assert.deepEqual([said(again.read), row(again.standIn).applied_candidate_id], [["list"], null]);
@@ -486,7 +487,7 @@ async function aFailureIsTriedAgain(): Promise<void> {
   const karim = { first: HER, page: ["Karim Fathy Nabil", "Mobile: 01222222222"] };
   const itsRecord = (seen: Seen) => seen.params.get("select") === "extracted_fields";
   const laterChats = (seen: Seen) => seen.params.get("limit") === "20";
-  const itsRole = (seen: Seen) => Boolean(seen.params.get("select")?.startsWith("archived_at,declared_expected_salary,"));
+  const itsRole = (seen: Seen) => Boolean(seen.params.get("select")?.endsWith(",archived_at,status"));
   for (const failing of [{ reads: "ats_candidate_cv_extractions", when: itsRecord }, { reads: SESSIONS, when: laterChats }, { reads: "ats_whatsapp_screening_questions" }, { reads: "ats_candidates", when: itsRole }, { writes: SESSIONS }] as Failing[]) {
     const asked = await reads({ ...karim, failing });
     assert.deepEqual([said(asked.read), asked.standIn.tables[SESSIONS].length, asked.standIn.tables.ats_candidates.length], [["list"], 2, 2], JSON.stringify(failing));
@@ -542,6 +543,18 @@ async function onlyWhatTheHourIsFor(): Promise<void> {
   for (const over of [{ status: "rejected" }, { archived_at: minutesAgo(9000) }, { declared_expected_salary: null }]) {
     const before = ({ tables }: StandIn) => void tables.ats_candidates.push({ ...known, ...over });
     assert.deepEqual(said((await reads({ before, first: HER, page, ...USERNAME })).read), ["list"], JSON.stringify(over));
+  }
+
+  // An HR Section Head is never asked the salary, so having answered is every question of that role, the owner's own too.
+  const HR_HEAD = { ...known, declared_expected_salary: null, declared_role_family: "hr_section_head" };
+  const others = { applies_to_role_families: ["medical_rep"], body_text: null, hidden_options: null, option_labels: null };
+  for (const [answers, expected] of [[{ hrsh: "Yes" }, []], [{ hrsh: "No" }, ["list"]], [{}, ["list"]]] as Array<[Row, string[]]>) {
+    const before = ({ tables }: StandIn) => {
+      tables.ats_candidates.push({ ...HR_HEAD, screening_extra_answers: answers });
+      tables.ats_whatsapp_question_prompts = ["background", "region", "area", "experience", "salary"].map((question_key) => ({ ...others, question_key }));
+      tables.ats_whatsapp_screening_questions.push(question("hrsh", 1, { applies_to_role_families: ["hr_section_head"], end_on: { message: "Thank you.", values: ["no"] } }));
+    };
+    assert.deepEqual(said((await reads({ before, first: HER, page, ...USERNAME })).read), expected, `HR Section Head, ${JSON.stringify(answers)}`);
   }
 
   // The same file again joins her own record.
@@ -647,12 +660,15 @@ function tellsOnePersonsCvs(): void {
       ["Samer", "Sameer"], ["Amer", "Ameer"], ["Salem", "Saleem"], ["سامر", "Sameer"], ["عامر", "Ameer"], ["عمار", "Omar"], ["عامر", "Amr"],
       ["سامر", "Samar"], ["سمر", "Samer"], ["ساهر", "Sahar"], ["سحر", "Saher"], ["سامح", "Samah"], ["صالح", "Salah"], ["كارم", "Karem"], ["راشد", "Rashid"], ["رفعت", "Raafat"], ["Menna", "Mena"],
       ["Osama", "أسماء"], ["Eman", "أيمن"], ["Mona", "منة"], ["كارم", "Kareem"], ["كامل", "Kamal"], ["Alaa", "علا"], ["نصر", "Nasser"], ["Sayed", "سعيد"], ["سالمة", "Salma"],
+      ["أكرم", "Ekram"], ["محسن", "Mahasen"], ["أنس", "Ines"], ["حسن", "Hassaan"], ["Amal", "Amaal"], ["Hamad", "Hammad"], ["Ismat", "Esmat"], ["يسرى", "يسري"], ["يسرى", "Yousry"], ["بشرى", "بشري"],
+      ["Nour", "Nour El Din"], ["نور", "Nour El-Deen"], ["Alaa", "علاء الدين"], ["Abdel Rahman", "Abdel Rahim"], ["M.", "K."], ["M.", "M."], ["ك.", "م."], ["نبراس", "Nebras"],
     ].flatMap(([one, another]) =>
       inCommon.map((shared) => [
         false, { ...shared, fullName: `${one} Adel Mahmoud` }, { ...shared, fullName: `${another} Adel Mahmoud` }, `${one} and ${another}, with ${Object.keys(shared)[0] ?? "nothing"} in common`,
       ] as [boolean, Page, Page, string]),
     ),
-    ...[["Omar", "عمر"], ["Amr", "عمرو"], ["Kareem", "Karim"], ["Samir", "سمير"], ["Amer", "عامر"], ["إيمان", "Iman"], ["A'laa", "علاء"], ["منى", "Mona"], ["Said", "سعيد"], ["سمر", "Samar"], ["عمرو", "Amrou"], ["مريم", "Mariam"], ["آية", "Aya"], ["Alaa Eldin", "علاء الدين"], ["Kamal Eldin", "كمال الدين"], ["Alaa Eldin", "Alaaeldin"], ["نبراس", "Nebras"]].map(
+    ...[["Omar", "عمر"], ["Amr", "عمرو"], ["Kareem", "Karim"], ["Samir", "سمير"], ["Amer", "عامر"], ["إيمان", "Iman"], ["A'laa", "علاء"], ["منى", "Mona"], ["Said", "سعيد"], ["سمر", "Samar"], ["عمرو", "Amrou"], ["مريم", "Mariam"], ["آية", "Aya"], ["Alaa Eldin", "علاء الدين"], ["Kamal Eldin", "كمال الدين"], ["Alaa Eldin", "Alaaeldin"], ["Nour El Din", "نور الدين"], ["Nour El-Deen", "Noureddin"], ["Abd El Rahman", "عبد الرحمن"], ["Abdel Rahman", "Abdulrahman"], ["Menna Allah", "منة الله"], ["El Sayed", "سيد"],
+      ["Ekram", "إكرام"], ["Akram", "أكرم"], ["Enas", "إيناس"], ["Yousry", "يسري"], ["Nebras", "Nebras"], ["م. سارة", "Sara"], ["D/ Sara", "سارة"]].map(
       ([one, another]) => [true, { fullName: `${one} Adel Mahmoud` }, { fullName: `${another} Adel Mahmoud` }, `${one} is ${another}`] as [boolean, Page, Page, string],
     ),
     ...[["Mohamed Ali Hassan", "Mohammed Aly Hassan"], ["Ahmed Mostafa Kamel", "Ahmed Moustafa Kamil"], ["Youssef Gamal Tarek", "Yousef Jamal Tareq"]].flatMap(([one, another]) => [
@@ -684,6 +700,10 @@ function tellsOnePersonsCvs(): void {
     assert.equal(clearlyOnePersonsCvs(read(left), read(right), null), expected, why);
     assert.equal(clearlyOnePersonsCvs(read(right), read(left), null), expected, `${why}, the other way round`);
   }
+  // No spelling may stand for two names: a brother's CV would take his sister's answers.
+  const spellings = GIVEN_NAME_LINES.flat();
+  assert.deepEqual(spellings.filter((spelling, at) => spellings.indexOf(spelling) !== at), []);
+  assert.equal(clearlyOneGivenName("", ""), false, "no name is nobody's");
   const unsure = (fullName: string) => ({ fields: { fullName: { confidence: "low" as const, value: fullName } } });
   assert.equal(clearlyOnePersonsCvs(read(HER), unsure("Sara Adel"), "Sara Adel"), false, "the chat's name is not on the page");
 
@@ -706,6 +726,7 @@ function tellsOnePersonsCvs(): void {
     [false, him, "Sara Adel", "+201000000001", "his CV, from her phone"],
     [false, { fullName: "Sameer Adel Mahmoud", phone: "01000000001" }, "Samer", "+201000000001", "his brother's CV, with the family's number"],
     [false, { fullName: "Sameer Adel Mahmoud" }, "Samer Adel", null, "and with his father's name too"],
+    [false, { fullName: "أكرم عادل محمود", phone: "01000000001" }, "Ekram", "+201000000001", "his sister's phone: her name is his but for a vowel"],
     [true, { fullName: "Kareem Adel Mahmoud" }, "كريم", null, "one name, in either script"],
     [false, HER, "🌸", "+201555555555", "nothing to go by"],
     [false, HER, null, null, "nor here"],

@@ -44,16 +44,29 @@ const TITLES = new RegExp(
 /** One alphabet for a name in a fancy font, and nothing in front of it. */
 const untitled = (name: string) => name.normalize("NFKC").replace(TITLES, "");
 
+/** "Nour El Din", "Nour Eldeen" and "Noureddin" all end in one word, the way the shared rules expect it. */
+const withOneElDin = (latin: string) => latin.replace(/(?:[ea]l|[eu]d)[\s-]*d(?:i|ee|ie)n(?![a-z])/gi, "eldin");
+
 function nameWords(name: string): string[] {
   const own = untitled(name);
-  return containsArabicLetter(own) ? personNameWords(own).map((part) => part.word) : latinNameWords(own);
+  return containsArabicLetter(own) ? personNameWords(own).map((part) => part.word) : latinNameWords(withOneElDin(own));
 }
 
-/** The given name as it was typed. Two that differ in a letter or a script may be two brothers. */
-function givenNameAsTyped(name: string): string | undefined {
-  if (containsArabicLetter(name)) return nameWords(name)[0];
-  return untitled(name).toLowerCase().replace(/['’`]/g, "").split(/[^\p{L}]+/u).find((word) => latinNameWords(word).length > 0);
+/** The given name as it was typed, "Abd El Rahman" and "Nour El Din" one word. Two that differ in a letter may be two brothers. */
+function givenNameAsTyped(name: string): string {
+  if (containsArabicLetter(name)) return nameWords(name)[0] ?? "";
+  const bare = withOneElDin(untitled(name).normalize("NFD").replace(/[\u0300-\u036f'’`]/g, "").toLowerCase());
+  const words = bare.split(/[^a-z]+/).filter((word) => latinNameWords(word).length > 0);
+  let given = words.shift() ?? "";
+  while (words.length > 0 && /^(?:(?:abd|ab[ou]u?)(?:[aeou]l)?|[ea]l)$/.test(given)) given += words.shift();
+  return /^(?:eldin|[au]l+ah)$/.test(words[0] ?? "") ? given + words[0] : given;
 }
+
+/**
+ * Nothing in front but a letter ("M. Adel" is Mohamed or Mona, and Adel their father), or يسرى without its dots, which
+ * is Yousry as often as Yousra. A letter Egypt writes for a title ("م. سارة", "D/ Sara") is no part of the name.
+ */
+const GIVEN_NAME_UNSAID = /^[^\p{L}]*(?:(?![دمأاص])\p{L}(?![\p{L}\p{M}'’`]|\s*[/\\])|(?:يسر|بشر)ى(?!\p{L}))/u;
 
 type SameName = (left: string, right: string) => boolean;
 
@@ -62,11 +75,10 @@ const sameGivenName: SameName = (left, right) => {
   return Boolean(a && b) && samePersonNameWord(a, b);
 };
 
-/** With nothing left to doubt: a spelling that could be two names is neither (given-names.ts). */
-const surelySameGivenName: SameName = (left, right) => {
-  const [a, b] = [left, right].map((name) => ({ typed: givenNameAsTyped(name) ?? "", word: nameWords(name)[0] ?? "" }));
-  return Boolean(a.word && b.word) && clearlyOneGivenName(a, b);
-};
+/** With nothing left to doubt: typed alike, or two spellings on one line of the list (given-names.ts). */
+const surelySameGivenName: SameName = (left, right) =>
+  ![left, right].some((name) => GIVEN_NAME_UNSAID.test(name.normalize("NFKC"))) &&
+  clearlyOneGivenName(givenNameAsTyped(left), givenNameAsTyped(right));
 
 /** "Aly" is Ali, "Moustafa" Mostafa, "Jamal" Gamal: their consonants are the same. For a father's name, never the person's own. */
 function sameFamilyWord(left: string, right: string): boolean {

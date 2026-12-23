@@ -1,62 +1,87 @@
 // Recruitment / ATS — is one person's given name the other's, with nothing left to doubt? Pure.
 //
 // A family shares a phone, a father's name and often a number on the CV, so the given name is all that tells a
-// brother from a sister. In one alphabet that is easy. Across two it is not: Arabic leaves the short vowels out, so
-// "Samar" can be سمر or سامر, "Kareem" كريم or كارم, "Osama" أسامة or أسماء.
+// brother from a sister. Arabic leaves the short vowels out, so no rule about letters can: "Ekram" is his sister's
+// إكرام or his own أكرم, "Samar" سمر or سامر, "Osama" أسامة or أسماء.
 //
-// 🔴 A SPELLING THAT COULD BE TWO NAMES IS A DOUBT. The names people have are listed below and every English spelling
-// is read against all of them, so a pair nobody thought of is caught too. A name to add goes in the list; the usual
-// spelling of one that would be a doubt goes in USUALLY.
+// 🔴 A CLOSED LIST, NEVER A RULE ABOUT LETTERS. Two given names are one when they are typed exactly alike, or when both
+// stand on ONE line below. Everything else is a doubt, and a doubt is asked: it costs a minute. A spelling that
+// could be two names (Mena, Karem, Rashid) is on no line, and none is on two.
+//
+// Read on production, 23 Dec 2026: 12 of 757 CVs print the name in Arabic, so the list is rarely needed at all.
 
-import { latinNameWords, samePersonNameWord } from "@/lib/phoenix-crm/signboard-name-spelling";
-import { containsArabicLetter } from "@/lib/text/arabic-fold";
+const ONE_NAME_EACH = `
+محمد mohamed mohammed mohamad mohammad muhammad muhammed muhamed muhamad mohmed
+محمود mahmoud mahmud mahmood | احمد ahmed ahmad | مصطفي mostafa moustafa mustafa mustapha | عمرو amr amro amrou
+عمر omar omer umar | عمار ammar | عامر amer aamer | امير amir ameer | اميره amira ameera | امين amin ameen | امينه amina ameena
+ايمن ayman aiman | ايمان eman iman emaan | مؤمن moamen momen moemen | حسام hossam hosam husam hussam
+حسن hassan hasan | حسين hussein hussien husein hossein hussain | حسني hosny hosni | حازم hazem hazim | هاشم hashem hashim
+هشام hesham hisham | هيثم haitham haytham | خالد khaled khalid | خلود kholoud khouloud khlood | وليد waleed walid | وائل wael wail
+ولاء walaa | عادل adel | عماد emad | عصام essam esam | عاصم assem asem | عاطف atef | علي ali aly | علاء alaa | علا ola
+ابراهيم ابرهيم ibrahim ebrahim ebraheem ibraheem | اسلام islam eslam | اسامه osama usama ossama | ادهم adham | اكرم akram | اكرام ekram ikram
+كريم karim kareem kariem | كريمه karima kareema | كرم karam | كامل kamel kamil | كمال kamal | نور nour noor | نورا نوره noura nora
+نورهان nourhan norhan nurhan | نوران nouran noran | نادر nader | ناديه nadia nadya | نادين nadine nadeen nadin | ندي nada | نهي noha nouha
+نهال nehal nihal | نهله nahla | ناهد nahed | نجلاء naglaa nagla | نجوي nagwa | ناصر nasser naser | نصر nasr | نبيل nabil nabeel | نبيله nabila
+نشوي نشوه nashwa | نسرين nesreen nisreen nesrine | نرمين نيرمين nermin nermeen nermine nerman | ناريمان nariman | نسمه nesma nesmaa
+نانسي nancy | نيره nayera nayra | نيفين نفين neveen nevine nevin niveen | سامر samer | سمر samar | سمير samir sameer | سميره samira sameera
+سامح sameh | سماح samah | ساهر saher | سحر sahar | سهير soheir sohair | سهام seham siham | سهيله sohaila soheila suhaila
+سهي soha | سعد saad | سعيد saeed said saied saeid | سعاد soad souad | سيد السيد sayed elsayed alsayed | سليم selim saleem | سالم salem
+سلمي salma | سلوي salwa | ساميه samia samya | سامي samy sami | ساره سارا sara sarah | ساندي sandy | سالي sally | سوزان suzan suzanne
+سميه somaya sumaya somaia | سما sama | صلاح salah | صالح saleh | صابر saber sabir | صبري sabry sabri | صابرين sabrin sabreen
+صفاء safaa | طارق tarek tariq tareq tarik | طه taha | طلعت talaat talat | تامر tamer | تقي toka tuqa toqa | رامي ramy rami | ريم reem rim
+ريهام رهام reham riham rehaam | رحاب rehab rihab | رانيا رنيا rania ranya | رنا rana | راندا randa | روان rawan rowan | رويدا rowaida rwaida
+رشا rasha | رشاد rashad | رضوي radwa | رافت raafat | رفعت refaat | رباب rabab | رحمه rahma | رقيه rokaya ruqaya rokaia | روضه rawda
+رمضان ramadan | رنين raneen | زكريا zakaria zakarya | زياد ziad zeyad zeiad ziyad | زينب zeinab zainab zaynab zienab | زهراء zahraa
+ياسر yasser yaser | يسرا yousra yosra yusra | يسري yousry yosry | ياسمين yasmin yasmine yasmeen yassmin yasmen | ياسين yassin yasseen yaseen yassen
+يوسف youssef yousef yousif yusuf youssif yosef | يحيي yehia yahia yahya yehya | يمني yomna yumna youmna | يارا yara | يونس younis younes
+هاني hany hani | هنا hana | هناء hanaa | هاله hala | هبه هبهالله هبتالله heba hiba hebaallah hebatallah hebatullah hebaalla | هدي hoda huda | هدير hadeer
+هادي hady hadi | هايدي هيدي heidi haidy haidi haydi | هاجر hager hajar hagar | هند hend hind | هيام hayam | منال manal | مني mona muna
+منه منهالله منتالله menna mennaallah mennatallah mennatullah mennallah mennahallah mennatalla | منار manar | ميرنا mirna merna myrna | مينا mina
+مي mai may | مياده mayada | مايا maya | ماهر maher | مها maha | مهاب mohab muhab | مهند mohanad mohaned muhannad mohannad | ميار mayar
+مريم mariam maryam mariem | مرام maram | مروه marwa | مروان marwan | مراد mourad morad murad | ماجد maged majed | مجدي magdy magdi
+مدحت medhat | مارينا marina | ماريان مريان marian mariane marianne | ماريا maria | مارك mark marc | ماري mary | معتز moataz motaz moutaz
+معاذ moaz moaaz muaz | منصور mansour mansoor | منير mounir monir mouneer | ملك malak | مالك malek | مايكل michael micheal maikel | مرفت ميرفت mervat
+امل amal aml | امال amaal | اماني amany amani | امنيه omnia omnya omneya | اميمه omaima omayma | امنه amna | امجد amgad amjad
+اشرف ashraf | اسراء esraa israa | اسماء asmaa asma | انس anas | انجي engy ingy | ايناس enas inas ines | ايه aya | ايات ayat | اروي arwa
+ايهاب ehab ihab | اندرو andrew | ايريني ereny irene irini | باسم basem bassem basim | بسام bassam | بسمه basma | بسمله basmala
+بسنت bassant basant pasant | باسل basel basil bassel | بلال belal bilal | بهاء bahaa | بدر badr | بيتر peter | بيشوي بشوي bishoy beshoy bishoi
+جمال gamal jamal | جميل gamil jamil | جميله gamila jamila | جلال galal jalal | جهاد gehad jihad gihad | جرجس gerges girgis | جورج george
+جيهان gihan jihan gehan jehan | حاتم hatem | حامد hamed | حمد hamad | حماده hamada | حمدي hamdy hamdi | حمزه hamza | حنان hanan
+حنين haneen hanin | حبيبه habiba | حسناء hasnaa | حسان hassaan | دعاء doaa duaa | ضياء diaa | دينا dina deena | دنيا donia dunia donya
+داليا dalia dalya | دانا dana | شادي shady shadi | شاديه shadia | شريف sherif shereef sharif | شيرين شرين sherine shereen sherin | شهد shahd
+شيماء الشيماء shaimaa shaymaa shimaa elshaimaa alshaimaa | شروق shorouk shrouk shorok shourouk | شعبان shaaban shaban | غاده ghada
+فادي fady fadi | فاديه fadia | فؤاد fouad foad | فاتن faten | فتحي fathy fathi | فاطمه fatma fatima fatema | فاروق farouk farouq | فارس fares faris
+فرح farah | فريد farid fareed | فريده farida fareeda | فايز fayez | فوزي fawzy fawzi | لبني lobna loubna lubna | لمياء lamiaa lamia
+ليلي laila layla leila | لينا lina | لؤي loay louay | وفاء wafaa | وسام wessam wesam wisam | عزه azza | عزت ezzat | عبير abeer abir | عائشه aisha aysha
+عفاف afaf | مارتينا martina | مادونا madonna | ابانوب abanoub | كيرلس kirolos kerolos kirollos kyrillos | يوستينا youstina | توفيق tawfik tawfeek
+تغريد taghreed | تسنيم tasneem tasnim | ثروت tharwat | محسن mohsen | محاسن mahasen | اسماعيل ismail ismael esmail | رضا reda | خديجه khadiga khadija
+عبدالله abdallah abdullah abdalla abdulla`;
 
-const GIVEN_NAMES: readonly string[] = (
-  "احمد محمد محمود مصطفي عمرو عمر عمار عامر امير امين ايمن ايمان مؤمن حسام حسن حسين حسني حازم هاشم هشام هيثم خالد خلود وليد وائل ولاء "
-  + "عادل عدلي عماد عصام عاصم عاطف علي عليا علاء علا عمران ابراهيم اسلام سلام اسامه ادهم اكرم كارم كريم كرم كامل كمال انور نور نورا نورهان نوران "
-  + "نادر نادي ناديه نادين ندي نهي نهال نهله ناهد نهاد ناجي نجلاء نجوي نجاه ناصر نصر نصار نبيل نبيله نشوي نسرين نرمين نانسي نيره نيفين "
-  + "سامر سمر سمير سميره سامح سماح ساهر سحر سهر سهير سهام سهيله سهي سعد سعيد سعاد سيد سيف سليم سالم سلامه سلمان سليمان سلمي سلوي سما سماء "
-  + "ساميه سامي سميه ساره ساندي سالي سوزان صلاح صالح صابر صبري صابرين صفاء صفوت صفيه طارق طه طلعت تامر تمارا تقي "
-  + "رامي ريم ريما راميه رانيا رنا راندا روان رويدا رشا راشد رشاد رشيد رشدي رضا رضوي راضي رافت رفعت رؤوف رباب ربيع رحاب رحمه ريهام رغده رقيه روضه "
-  + "زكريا زياد زيد زينب زهراء زاهر زهير ياسر يسري يسرا ياسمين ياسين يوسف يحيي يمني يارا يونس "
-  + "هاني هنا هناء هاله هبه هدي هادي هدير هايدي هاجر هند هيام هويدا منال مني منه منار ميرنا مينا مي ميار مياده مايا ماهر مهره مها مهاب مهند "
-  + "مريم مرام مروه مروان مراد ماجد مجدي ماجده مجيد مدحت مديحه مارينا ماريان ماريا مارك ماري معتز معاذ منصور منير منيره ملك مالك مايكل ميخائيل "
-  + "امل امال اماني امنيه اميمه اميره امينه امنه امجد اشرف اسراء اسماء انس انجي ايناس ايه ايات الاء اروي اريج "
-  + "باسم بسام بسمه بسنت بلال بهاء بدر بيتر بيشوي بطرس جمال جميل جميله جلال جهاد جرجس جورج جنا جنه جنات جيهان "
-  + "حاتم حامد حمد حماده حمدي حمزه حنان حنين حبيبه حلمي حسناء دعاء ضياء دينا دنيا داليا دلال دانا شادي شاديه شريف شرف شيرين شهد شهيره شيماء شروق شهاب "
-  + "غاده فادي فاديه فؤاد فاتن فتحي فتحيه فاطمه فاروق فارس فراس فرح فريد فريده فايز فوزي فوزيه قاسم كيرلس لبني لميس لمياء ليلي لينا "
-  + "وفاء وسام وسيم وداد وجدي وجيه عزه عزت عزيز عبير عائشه عواطف عفاف مارتينا ابانوب توفيق تغريد تيسير تسنيم ثروت ثريا"
-).split(" ");
+/** What stands after عبد, and the names that carry الدين. Each is a name of its own: "Nour" is not "Nour El Din". */
+const AFTER_ABD = `الرحمن rahman rhman | الرحيم rahim raheem | العزيز aziz azeez | الحميد hamid hameed | الحليم halim haleem | الكريم karim kareem
+المنعم moneim monem moniem | الفتاح fattah fatah | القادر kader qader | اللطيف latif lateef | الناصر nasser naser | الغني ghany ghani | الوهاب wahab`;
+const BEFORE_ELDIN = `نور nour noor | علاء alaa | سيف seif saif | صلاح salah | عز ezz | حسام hossam hosam | عماد emad | جمال gamal | كمال kamal | شمس shams
+بهاء bahaa | ضياء diaa | بدر badr | سعد saad | محي mohy mohey | شرف sharaf | زين zain zein | تاج tag`;
 
-/** Which name each of these is when an Egyptian types it: it could be read as two, or as none. */
-const USUALLY: ReadonlyMap<string, string> = new Map(
-  Object.entries({
-    اسامه: "osama", اسماء: "asmaa asma", امير: "amir ameer", امين: "amin", امينه: "amina", ايمان: "eman iman emaan", ايمن: "ayman",
-    باسم: "basem bassem", بسام: "bassam", رافت: "raafat", رشاد: "rashad", سالم: "salem", سامر: "samer", ساميه: "samia", ساهر: "saher",
-    سحر: "sahar", سعد: "saad", سعيد: "saeed said saied saeid", سلمي: "salma", سليم: "selim saleem", سماح: "samah", سمر: "samar",
-    سمير: "samir sameer", سيد: "sayed", صلاح: "salah", عامر: "amer", علا: "ola", علاء: "alaa", عمار: "ammar", عمر: "omar omer umar",
-    عمرو: "amr amro", ايه: "aya", تقي: "toka", رضوي: "radwa", سهي: "soha", طلعت: "talaat", مريم: "mariam maryam", مي: "mai may",
-    مياده: "mayada", نادين: "nadine", نهي: "noha", يسرا: "yousra yosra", يمني: "yomna", كرم: "karam", كريم: "karim kareem kariem", كمال: "kamal", ماجد: "maged", مايكل: "michael", منه: "menna", مني: "mona muna",
-    مينا: "mina", ناصر: "nasser naser", نصر: "nasr", نصار: "nassar", هنا: "hana", هناء: "hanaa",
-  }).flatMap(([name, typed]) => typed.split(" ").map((spelling): [string, string] => [spelling, name])),
+const linesOf = (list: string) =>
+  list.split(/[|\n]/).map((line) => line.trim().split(/\s+/).filter(Boolean)).filter((words) => words.length > 0);
+const isArabic = (word: string) => /\p{Script=Arabic}/u.test(word);
+
+/** Every line, one name in all its spellings. */
+export const GIVEN_NAME_LINES: readonly (readonly string[])[] = [
+  ...linesOf(ONE_NAME_EACH),
+  ...linesOf(AFTER_ABD).map((line) =>
+    line.flatMap((word) => (isArabic(word) ? [`عبد${word}`] : ["abd", "abdel", "abdal", "abdul", "abdol"].map((head) => head + word))),
+  ),
+  ...linesOf(BEFORE_ELDIN).map((line) => line.map((word) => (isArabic(word) ? `${word}الدين` : `${word}eldin`))),
+];
+
+const LINE_OF: ReadonlyMap<string, number> = new Map(
+  GIVEN_NAME_LINES.flatMap((line, at) => line.map((spelling): [string, number] => [spelling, at])),
 );
 
-/** A given name both ways: as it was typed, and as one word ("Alaa Eldin" is one name, and not Alaa's). */
-export type GivenName = { typed: string; word: string };
-
-const usually = ({ typed, word }: GivenName) => (latinNameWords(typed)[0] === word ? USUALLY.get(typed) : undefined);
-
-function latinIs(arabic: string, latin: GivenName): boolean {
-  const usual = usually(latin);
-  if (usual) return samePersonNameWord(usual, arabic);
-  return samePersonNameWord(arabic, latin.word) && GIVEN_NAMES.every((name) => samePersonNameWord(name, arabic) || !samePersonNameWord(name, latin.word));
-}
-
-/** False is a doubt as much as a no. */
-export function clearlyOneGivenName(left: GivenName, right: GivenName): boolean {
-  const [leftIsArabic, rightIsArabic] = [left, right].map((name) => containsArabicLetter(name.word));
-  if (leftIsArabic !== rightIsArabic) return leftIsArabic ? latinIs(left.word, right) : latinIs(right.word, left);
-  if (leftIsArabic || (left.typed === right.typed && left.word === right.word)) return samePersonNameWord(left.word, right.word);
-  const [ofLeft, ofRight] = [left, right].map(usually);
-  return ofLeft || ofRight ? ofLeft === ofRight : samePersonNameWord(left.word, right.word);
+/** Both as `givenNameAsTyped` writes them. False is a doubt as much as a no. */
+export function clearlyOneGivenName(left: string, right: string): boolean {
+  if (!left || !right) return false;
+  return left === right || (LINE_OF.has(left) && LINE_OF.get(left) === LINE_OF.get(right));
 }

@@ -24,7 +24,13 @@ import { mergeExtraAnswers } from "@/lib/recruitment/inbound/whatsapp-answer-syn
 import { resolveAutoReply } from "@/lib/recruitment/inbound/whatsapp-auto-replies";
 import { loadAutoReplyOverrides } from "@/lib/recruitment/inbound/whatsapp-auto-replies-store";
 import { CLOSING_OUTRO_DEFAULT, shouldReaskParkedSession } from "@/lib/recruitment/inbound/whatsapp-classify-menus";
-import { firstUnansweredBuiltIn } from "@/lib/recruitment/inbound/whatsapp-classify-resume-plan";
+import {
+  firstUnansweredBuiltIn,
+  RESUME_CANDIDATE_COLUMNS,
+  sessionPrefillFromCandidate,
+  type ResumeCandidateRow,
+  type ResumePrefill,
+} from "@/lib/recruitment/inbound/whatsapp-classify-resume-plan";
 import {
   isWhatsAppClassifyEnabled,
   loadSavedAudiences,
@@ -60,15 +66,17 @@ function endedOn(question: ScreeningQuestion, answer: string | undefined): boole
   return Boolean(given && question.endOn?.values.includes(given.value));
 }
 
-/** Whether a finished conversation holds an answer to every question they are asked, and nobody has decided on them since. */
-async function answeredEverything(chat: Chat): Promise<boolean> {
-  const answers = chat.extra_answers;
-  if (firstUnansweredBuiltIn(chat, await loadSavedAudiences())) return false;
-  const active = await listActiveScreeningQuestions(chat.job_title_family);
+/** An answer to every question their role is asked, and none of them the kind that ends an application. */
+async function holdsEveryAnswer(held: ResumePrefill): Promise<boolean> {
+  const answers = held.extra_answers;
+  if (firstUnansweredBuiltIn(held, await loadSavedAudiences())) return false;
+  const active = await listActiveScreeningQuestions(held.job_title_family);
   if (nextActiveQuestion(active, new Set(Object.keys(answers)), answers)) return false;
-  if (active.some((question) => endedOn(question, answers[question.questionKey]))) return false;
-  return !(await candidateIsClosed(chat));
+  return !active.some((question) => endedOn(question, answers[question.questionKey]));
 }
+
+/** Whether a finished conversation holds an answer to every question they are asked, and nobody has decided on them since. */
+const answeredEverything = async (chat: Chat): Promise<boolean> => (await holdsEveryAnswer(chat)) && !(await candidateIsClosed(chat));
 
 /** The last conversation this sender finished within the hour before `atMs`, not after `finishedBy`. Throws on a failed read. */
 async function lastFinishedChat(waId: string, atMs: number, finishedBy?: string): Promise<AnsweredChat | null> {
@@ -177,31 +185,27 @@ export async function answersAreForTheNewFile(chat: OpenedBy): Promise<boolean> 
   return Boolean(first) && Date.now() - Date.parse(first.created_at) >= ANSWERED_CHAT_MS;
 }
 
-type OnFile = {
-  archived_at: string | null;
-  declared_expected_salary: string | null;
-  declared_role_family: string | null;
-  status: string | null;
-};
+type OnFile = ResumeCandidateRow & { archived_at: string | null; status: string | null };
 
 async function recordOf(candidateId: string): Promise<OnFile | null> {
   const { data, error } = await recruitmentDb()
     .from("ats_candidates")
-    .select("archived_at,declared_expected_salary,declared_role_family,status")
+    .select(`${RESUME_CANDIDATE_COLUMNS},archived_at,status`)
     .eq("id", candidateId)
     .maybeSingle();
   if (error) throw error;
-  return data as OnFile | null;
+  return data as unknown as OnFile | null;
 }
 
 /**
  * Somebody whose role and salary we have, the first question and the last of the six, and who was not turned down
- * since, has answered before, on this phone or another. A role alone is a chat left half-way, or a Facebook form.
+ * since, has answered before, on this phone or another. A role alone is a chat left half-way, or a Facebook form,
+ * unless the record answers all that role is asked: an HR Section Head is never asked the salary.
  */
-const hasAnsweredBefore = (record: OnFile | null) =>
-  Boolean(textOrNull(record?.declared_role_family) && textOrNull(record?.declared_expected_salary)) &&
-  record?.status !== "rejected" &&
-  !record?.archived_at;
+async function hasAnsweredBefore(record: OnFile | null): Promise<boolean> {
+  if (!record || record.status === "rejected" || record.archived_at || !textOrNull(record.declared_role_family)) return false;
+  return Boolean(textOrNull(record.declared_expected_salary)) || holdsEveryAnswer(sessionPrefillFromCandidate(record));
+}
 
 type FileAfterAnswers = {
   candidateId: string;
@@ -279,7 +283,7 @@ async function settle(input: FileAfterAnswers, sentMs: number): Promise<boolean>
   // Nobody is asked while this phone is still answering for somebody, or while HR is writing to it. Nor is somebody
   // who has answered before, unless answers are left here that may be theirs: asking again is better than losing them.
   const leftWithNobody = chats.some((chat) => chat.completed_at && !owners.has(chat.id));
-  if (chats.some((chat) => !chat.completed_at) || (hasAnsweredBefore(record) && !leftWithNobody)) return true;
+  if (chats.some((chat) => !chat.completed_at) || (!leftWithNobody && (await hasAnsweredBefore(record)))) return true;
   if ((await conversationHold(thatHour[0])) === "person") return true;
   // Nor a phone whose owner has the job since: what comes from it now is a paper for that.
   const holders = await Promise.all([...(await ownersOf(thatHour)).values()].map(recordOf));
