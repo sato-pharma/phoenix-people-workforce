@@ -177,8 +177,13 @@ function checkCells(): void {
   assert.deepEqual(windows("Sat 9-11 AM and 5-8 PM"), ["6:540-660", "6:1020-1200"], "each sitting reads its own mark");
   assert.deepEqual(windows("Sat 10 and 5-8 PM"), ["6:600-open", "6:1020-1200"], "a lone time borrows by the same rule");
 
-  // 🔴 A DAY TO A LINE, OR NO COMMA, IS STILL TWO DAYS. Each day took the hours of both.
-  assert.equal(foldHoursCell("Sat 10-12\nMon 5-8"), "sat 10-12;mon 5-8", "a line break separates");
+  // 🔴 A DAY TO A LINE, OR NO COMMA, IS STILL TWO DAYS. Each day took the hours of both. The break itself is only a
+  // space, because the day and its hours may stand on two lines, either way round.
+  assert.equal(foldHoursCell("Sat 10-12\r\nMon 5-8"), "sat 10-12 mon 5-8", "a line break is a space");
+  for (const cell of ["5-8 م\nالسبت والاثنين", "Sat, Mon\n5-8", "Sat 5-8\nMon"]) {
+    assert.deepEqual(windows(cell), ["1:1020-1200", "6:1020-1200"], `days and hours on two lines: ${JSON.stringify(cell)}`);
+  }
+  assert.deepEqual(windows("Sat 9-11\nPM"), ["6:1260-1380"], "and a mark on the next line still marks the hours");
   for (const cell of ["Sat 10-12\nMon 5-8", "Sat 10-12 Mon 5-8", "Sat 10-12 and Mon 5-8", "10-12 Sat 5-8 Mon"]) {
     assert.deepEqual(windows(cell), ["1:1020-1200", "6:600-720"], `one hour each: ${JSON.stringify(cell)}`);
   }
@@ -195,6 +200,50 @@ function checkCells(): void {
   for (const cell of ["Daily except 5-8", "except Fri 5-8", "Daily except Fri, Sat 5-8", "Daily 5-8 except Fri 10-12"]) {
     assert.equal(parseListSheetHours(cell), null, `an exception that cannot be read is no hours, never a guess: ${cell}`);
   }
+
+  // 🔴 "DAILY" MEANS WHAT THE REST OF THE CELL ALLOWS (code review, 23 Dec 2026). It opened the closed Friday.
+  for (const cell of ["يوميا من السبت الى الخميس 5-8 م", "Daily, Sat - Thu 5-8", "Sat to Thu daily 5-8", "Daily 5-8, Sat to Thu"]) {
+    assert.deepEqual(windows(cell), satToThu, `daily beside a run is the run: ${cell}`);
+  }
+  assert.deepEqual(windows("Sat, Mon, Wed daily 5-8"), ["1:1020-1200", "3:1020-1200", "6:1020-1200"], "and beside a list, the list");
+  for (const cell of ["كل يوم 5-8 م", "كل الأيام 5-8 م", "Every day 5-8"]) assert.deepEqual(windows(cell), everyDay, `two words for daily: ${cell}`);
+  assert.deepEqual(windows("كل يوم سبت 5-8 م"), ["6:1020-1200"], "but every Saturday is Saturday");
+
+  // 🔴 A CLOSED DAY, HOWEVER IT IS SAID, IS NEVER OPEN.
+  for (const cell of [
+    "Daily 5-8, Fri off", "Daily 5-8 Fri closed", "Daily, Fri closed 5-8", "Fri off, Sat to Thu 5-8", "Sat to Thu 5-8 Fri off", "Daily but Fri 5-8", "Daily without Fri 5-8",
+    "يوميا 5-8 م والجمعة اجازة", "يوميا واجازة الجمعة 5-8 م", "يوميا معدا الجمعة 5-8 م", "يوميا غير الجمعة 5-8 م", "يوميا بدون الجمعة 5-8 م", "كل يوم ما عدا الجمعة 5-8 م",
+  ]) assert.deepEqual(windows(cell), satToThu, `the closed Friday stays closed: ${cell}`);
+  for (const cell of ["Daily minus Fri 5-8", "Daily 5-8, Fri"]) assert.equal(parseListSheetHours(cell), null, `daily beside one day with no hours of its own is nothing: ${cell}`);
+  const sunToThu = satToThu.filter((window) => !window.startsWith("6:"));
+  for (const cell of ["Daily 5-8 except Fri, Sat", "Daily 5-8, except Fri, Sat", "Daily 5-8, Fri and Sat off"]) assert.deepEqual(windows(cell), sunToThu, `both closed days: ${cell}`);
+  assert.deepEqual(windows("Sat - Thu 5-8 except Mon, Wed"), ["0:1020-1200", "2:1020-1200", "4:1020-1200", "6:1020-1200"], "the day after the comma too");
+
+  // 🔴 A DAY WITH ITS OWN HOURS KEEPS ONLY THOSE, when "daily" or a run had filled it.
+  assert.deepEqual(windows("Daily 5-8, Fri 10-12"), [...satToThu.slice(0, 5), "5:600-720", "6:1020-1200"], "Friday's own hours alone");
+  assert.deepEqual(windows("Sat to Thu 5-8, Mon 10-12"), satToThu.map((window) => (window.startsWith("1:") ? "1:600-720" : window)), "and Monday's inside a run");
+  assert.deepEqual(windows("Sat to Thu 10-12, Sat to Thu 5-8").length, 12, "while a run written twice is two sittings a day");
+
+  // 🔴 AN EVENING THAT CLOSES AFTER MIDNIGHT STAYS AN EVENING.
+  assert.deepEqual(windows("Sat 8-10 PM and 11-1"), ["6:1200-1320", "6:1380-1500"], "11-1 after an evening is the night");
+  assert.deepEqual(windows("السبت 7-9 م و 10-1"), ["6:1140-1260", "6:1320-1500"], "in Arabic too");
+  assert.deepEqual(windows("Sat 5-8 PM and 10-12 AM"), ["6:1020-1200", "6:1320-1440"], "and a midnight written as 12 AM after an evening");
+  assert.deepEqual(windows("Sat 9-12 and 10-11 PM"), ["6:540-720", "6:1320-1380"], "while an end at noon still turns the mark away");
+
+  // 🔴 ONE MARK ON THE 12 SAYS WHICH HALF OF THE DAY THE RANGE IS IN.
+  for (const cell of ["Sat 9-12 AM", "السبت 9-12 ص"]) assert.deepEqual(windows(cell), ["6:540-720"], `a morning ends at noon: ${cell}`);
+  for (const cell of ["Sat 8-12 PM", "السبت 8-12 م"]) assert.deepEqual(windows(cell), ["6:1200-1440"], `an evening ends at midnight: ${cell}`);
+  assert.deepEqual(windows("Sat 8:00 PM - 12:00 AM"), ["6:1200-1440"], "and a start with its own mark is read as written");
+
+  // Every word that joins two days joins two hours.
+  for (const word of ["to", "until", "till", "til", "through", "thru", "الى", "حتى", "لغاية", "لحد", "ل"]) {
+    assert.deepEqual(windows(`Sat 5 ${word} 8`), ["6:1020-1200"], `hours joined by ${word}`);
+    assert.deepEqual(windows(`Sat ${word} Thu 5-8`), satToThu, `days joined by ${word}`);
+  }
+  // The other spellings of a day.
+  assert.deepEqual(windows("من السبت للخميس 5-8 م"), satToThu, "to and Thursday in one word");
+  assert.deepEqual(windows("Sat - Thurs 5-8"), satToThu, "Thurs");
+  assert.deepEqual(windows("Tues, Weds, Thur 5-8"), ["2:1020-1200", "3:1020-1200", "4:1020-1200"], "Tues, Weds and Thur");
 
   // A slip, not an overlap the SFE should be told about — and `parseTimings` would refuse the whole
   // cell for "the same time twice", which would cost the row its hours over a double paste.

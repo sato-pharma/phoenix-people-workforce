@@ -50,6 +50,7 @@ import {
   parsePotentialGrade,
   type PotentialGrade,
 } from "@/lib/phoenix-crm/entry-rules";
+import { isUuid } from "@/lib/http/uuid";
 import { parseListSheetHours } from "@/lib/phoenix-crm/list-sheet-hours";
 import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
 import { parseListType, type PhoenixListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
@@ -418,7 +419,7 @@ export function readTemplateRows(
  * columns before the hours are printed so the person filling it knows WHICH customer each line is, and
  * the upload never reads them back as an instruction to change anything.
  */
-export type TemplateExistingColumnKey = "listType" | "name" | "speciality" | "grade" | "standing" | "daysAndHours";
+export type TemplateExistingColumnKey = "listType" | "name" | "speciality" | "grade" | "standing" | "daysAndHours" | "customerId";
 
 export const TEMPLATE_EXISTING_COLUMNS: readonly { key: TemplateExistingColumnKey; label: string; width: number; aliases: readonly string[] }[] = [
   { aliases: ["list", "list type"], key: "listType", label: "List", width: 14 },
@@ -432,6 +433,9 @@ export const TEMPLATE_EXISTING_COLUMNS: readonly { key: TemplateExistingColumnKe
     label: "Days and hours",
     width: 34,
   },
+  // Which customer the line is, in a HIDDEN column: two customers waiting on one list can share a name, and a name
+  // alone then gives one of them the other's hours.
+  { aliases: ["phoenix id"], key: "customerId", label: "Phoenix id", width: 38 },
 ];
 
 /** The two tokens the "Already on the list" sheet must carry for the upload to read its hours. */
@@ -477,7 +481,14 @@ export function locateExistingColumns(headers: readonly unknown[]): Map<Template
 }
 
 /** One hours-only row of the existing sheet: who it is, and the hours written beside him. */
-export type TemplateHoursRow = { row: number; listType: PhoenixListType; name: string; timings: PhoenixCrmTiming[] };
+export type TemplateHoursRow = {
+  row: number;
+  listType: PhoenixListType;
+  name: string;
+  /** The customer the sheet printed the line for; null on a sheet from before the hidden column, or a line typed in. */
+  customerId: string | null;
+  timings: PhoenixCrmTiming[];
+};
 
 /**
  * The hours written on the "Already on the list" sheet, for the rows that carry readable ones.
@@ -488,7 +499,7 @@ export type TemplateHoursRow = { row: number; listType: PhoenixListType; name: s
  * can do is ADD hours; it can never refuse an upload, and it can never change anything else.
  *
  * 🔴 ONLY A ROW THAT SAYS "WAITING TO BE VALIDATED" IS READ. The sheet prints the Archive too, with the hours kept
- * there, and the loader knows a customer by his name alone: an archived "Dr Ahmed Ali" was sent as the hours of the
+ * there, and a line with no id is known by its name alone: an archived "Dr Ahmed Ali" was sent as the hours of the
  * "Ahmed Ali" waiting under him. A row with nothing in that column is read as before.
  */
 export function readTemplateHoursRows(
@@ -506,11 +517,13 @@ export function readTemplateHoursRows(
     if (standing && standing !== foldHeader(STANDING_WAITING)) continue;
     const timings = parseListSheetHours(entry.cells.daysAndHours);
     if (!timings) continue;
-    const key = sheetCustomerKey(listType, name);
+    const printedId = String(entry.cells.customerId ?? "").trim().toLowerCase();
+    const customerId = isUuid(printedId) ? printedId : null;
+    const key = customerId ?? sheetCustomerKey(listType, name);
     // The sheet prints each customer once, so a repeat is a paste slip: the first reading stands.
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ listType, name, row: entry.row, timings });
+    out.push({ customerId, listType, name, row: entry.row, timings });
   }
   return out;
 }

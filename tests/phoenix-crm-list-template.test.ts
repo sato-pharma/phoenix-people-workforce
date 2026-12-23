@@ -46,7 +46,7 @@ function read(path: string): string {
 const MIGRATION = "supabase/migrations/20261003000753_phoenix_crm_list_template_bulk_add.sql";
 const MIGRATION_HOURS = "supabase/migrations/20261005221500_phoenix_crm_list_sheet_days_and_hours.sql";
 /** The LAST definer of phoenix_crm_load_list_customers — the body production runs. */
-const MIGRATION_LIVE_LOADER = "supabase/migrations/20261223211646_phoenix_crm_sheet_hours_skip_unchanged.sql";
+const MIGRATION_LIVE_LOADER = "supabase/migrations/20261223225134_phoenix_crm_sheet_hours_by_customer_id.sql";
 
 function cells(overrides: Partial<Record<TemplateColumnKey, unknown>> = {}): Partial<Record<TemplateColumnKey, unknown>> {
   return { grade: "A", listType: "PM", name: "Dr Ahmed Shalaby", potentialGrade: "AB", ...overrides };
@@ -674,6 +674,8 @@ function checkDaysAndHours(): void {
     unchanged > 0 && unchanged < hoursPass.indexOf("update public.phoenix_crm_customers"),
     "🔴 and passes an unchanged row over BEFORE the write, the event and the count",
   );
+  // Two waiting customers can share a folded name, so a line that carries an id is given to that customer alone.
+  assert.match(hoursPass, /and \(v_customer_id is null or c\.id = v_customer_id\)\s+and c\.list_type = v_list_type\s+and public\.phoenix_crm_fold_name\(c\.name\) =/, "🔴 the id picks between namesakes, and the name still has to agree");
   const customerLoop = liveLoader.slice(
     liveLoader.indexOf("create or replace function public.phoenix_crm_load_list_customers"),
     liveLoader.indexOf("if jsonb_typeof(p -> 'hours') = 'array' then"),

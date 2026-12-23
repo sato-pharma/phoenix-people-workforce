@@ -63,6 +63,8 @@ export type ListTemplateCustomer = {
    * customer waiting to be added or in the Archive is not "already validated". Absent, the validated wording.
    */
   hoursClosedNote?: string | null;
+  /** The customer's own id, printed in the hidden column the upload matches his hours by. */
+  customerId?: string | null;
 };
 
 export type ListTemplateInput = {
@@ -268,12 +270,14 @@ function writeExistingSheet(workbook: ExcelJS.Workbook, input: ListTemplateInput
       customer.grade,
       customer.status,
       customer.daysAndHours ?? (customer.acceptsHours ? null : (customer.hoursClosedNote ?? HOURS_CLOSED_VALIDATED)),
+      customer.customerId ?? null,
     ]),
     title: `Already on the list · ${input.territoryName}`,
   });
 
   // The hours cell as TEXT on every printed row, or Excel turns "5:00 PM - 8:00 PM" into a date and the
   // upload reads back a serial number instead of a clinic's evening.
+  sheet.getColumn(TEMPLATE_EXISTING_COLUMNS.findIndex((entry) => entry.key === "customerId") + 1).hidden = true;
   const hoursColumn = TEMPLATE_EXISTING_COLUMNS.findIndex((entry) => entry.key === "daysAndHours") + 1;
   for (let row = headerRow + 1; row <= headerRow + input.existing.length; row += 1) {
     sheet.getCell(row, hoursColumn).numFmt = "@";

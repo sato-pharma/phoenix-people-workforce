@@ -67,7 +67,7 @@ import { shareAcrossLinesQuietly } from "@/lib/phoenix-crm/server/line-twins";
 import { loadTerritoryCustomers, mapTimings } from "@/lib/phoenix-crm/server/list";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { buildPhoenixCrmListTemplate, type ListTemplateCustomer } from "@/lib/phoenix-crm/server/list-template-workbook";
-import { excelCellText, loadExcelWorkbook, readableExcelCellValue } from "@/lib/uploads/exceljs-rows";
+import { excelCellText, loadExcelWorkbook } from "@/lib/uploads/exceljs-rows";
 import { validateSpreadsheetFile, xlsxSpreadsheetValidation } from "@/lib/uploads/spreadsheets";
 
 type Row = Record<string, unknown>;
@@ -121,6 +121,7 @@ export async function buildListTemplateFor(viewer: PhoenixCrmViewer, seatId: unk
         acceptsHours: row.status === "pending" && places.length === 0,
         daysAndHours: hours.length > 0 ? weekTimingsText(hours, false) : null,
         hoursClosedNote: hoursClosedNote(row.status, places.length > 0),
+        customerId: String(row.id),
         grade: typeof row.grade === "string" ? row.grade : null,
         listType: String(row.list_type ?? ""),
         name: String(row.name ?? ""),
@@ -270,7 +271,7 @@ export async function importListTemplate(viewer: PhoenixCrmViewer, form: FormDat
   for (let rowNumber = header.rowNumber + 1; rowNumber <= sheet.rowCount; rowNumber += 1) {
     const row = sheet.getRow(rowNumber);
     const cells: Partial<Record<TemplateColumnKey, unknown>> = {};
-    for (const [key, index] of header.columns) cells[key] = sheetCellText(key, row.getCell(index + 1).value);
+    for (const [key, index] of header.columns) cells[key] = excelCellText(row.getCell(index + 1).value);
     rows.push({ row: rowNumber, cells });
   }
 
@@ -337,20 +338,14 @@ function readExistingHours(workbook: ExcelJS.Workbook): TemplateHoursRow[] {
   for (let rowNumber = header.rowNumber + 1; rowNumber <= sheet.rowCount; rowNumber += 1) {
     const row = sheet.getRow(rowNumber);
     const cells: Partial<Record<TemplateExistingColumnKey, unknown>> = {};
-    for (const [key, index] of header.columns) cells[key] = sheetCellText(key, row.getCell(index + 1).value);
+    for (const [key, index] of header.columns) cells[key] = excelCellText(row.getCell(index + 1).value);
     rows.push({ row: rowNumber, cells });
   }
   return readTemplateHoursRows(rows);
 }
 
-/** One cell's text. The hours keep their line breaks: a day to a line is two days, and one space would join them. */
-function sheetCellText(key: TemplateColumnKey | TemplateExistingColumnKey, value: ExcelJS.CellValue): string {
-  const readable = key === "daysAndHours" ? readableExcelCellValue(value) : null;
-  return typeof readable === "string" ? readable.trim() : excelCellText(value);
-}
-
 function hoursPayload(row: TemplateHoursRow): Row {
-  return { list_type: row.listType, name: row.name, row: row.row, timings: row.timings };
+  return { customer_id: row.customerId, list_type: row.listType, name: row.name, row: row.row, timings: row.timings };
 }
 
 function toPayload(customer: TemplateCustomerRow): Row {

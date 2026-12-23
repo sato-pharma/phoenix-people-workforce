@@ -3872,8 +3872,9 @@ export async function sfeBringBack(viewer: PhoenixCrmViewer, raw: unknown): Prom
  *
  * Filed as a `drop` request at the SFE step and decided in the same breath — exactly as `sfeBringBack`
  * does, and for the same reason: the Archive then reads the same whoever took the customer off the
- * list, with a reason, a decider and a time, rather than a customer who silently disappeared. So this
- * needed no database function of its own, and no new way for a customer to leave a list.
+ * list, with a reason, a decider and a time, rather than a customer who silently disappeared. Both halves
+ * are ONE call, `phoenix_crm_file_and_decide_request`: as two calls, a second that failed left the request waiting at
+ * the SFE step, and his next press was refused as already pending.
  *
  * 🔴 IT DOES NOT SHORTEN THE REP'S OWN PATH. A rep asking to drop a customer still goes to his
  * district manager and then to SFE (`createListRequest`): that ask is about the rep's own work, and the
@@ -4125,7 +4126,7 @@ export async function decideListRequest(
   const requestId = String(body.requestId).toLowerCase();
   const { data, error } = await getSupabaseAdmin()
     .from("phoenix_crm_list_requests")
-    .select("id, seat_id, is_test, kind, status, stage, manager_decided_at, customer_id, returned_from_stage, approved_grade, potential_grade, decided_by_hr_id, manager_decided_by_hr_id, admin_decided_by_hr_id")
+    .select("id, seat_id, is_test, kind, status, stage, manager_decided_at, manager_note, customer_id, returned_from_stage, approved_grade, potential_grade, decided_by_hr_id, manager_decided_by_hr_id, admin_decided_by_hr_id")
     .eq("id", requestId)
     .maybeSingle();
   throwIfError(error);
@@ -4160,6 +4161,10 @@ export async function decideListRequest(
     const saved = [text(request.approved_grade), text(request.potential_grade)];
     if (grades.some((grade, index) => grade !== null && grade !== saved[index])) {
       throw conflictError(`Your approval was already saved with grade ${saved[0] ?? "none"} and potential ${saved[1] ?? "none"}, and the request is waiting for SFE. Reload the page.`);
+    }
+    // And only for the same note: SFE reads the first one. A press with no note, a Telegram tap, changes nothing.
+    if (note !== null && note !== text(request.manager_note)) {
+      throw conflictError("Your approval was already saved with your first note, and the request is waiting for SFE. The new note was not saved. Reload the page.");
     }
     return { requestId, status: "pending", stage: "sfe", final: false };
   }

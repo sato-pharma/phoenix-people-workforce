@@ -20,14 +20,14 @@ import { rpcCalls, withPostgrestStandIn, writesTo, type Row, type Seen, type Sta
  *   2. The SFE's own drop or bring-back is filed and decided in one database call.
  *   3. The Focus list's picker holds the viewer's own territories: a rep with two, a manager who holds one.
  *   4. A "Campaign visit" holder is not pushed onto the Focus list by its id, and a push sent again is the row he has.
- *   5. The "Already on the list" sheet gives a waiting customer his own hours, never an archived namesake's, and a day
- *      to a line stays two days.
+ *   5. The "Already on the list" sheet gives a waiting customer his own hours, never a namesake's, archived or waiting beside him,
+ *      and a day to a line stays two days.
  *
  * Break direction: take the first-step answer out of `decideListRequest` and case 1 is refused, its grade check and
- * the changed grade is answered as saved; go back to two calls in `sfeDropFromList` and case 2 fails; build
+ * the changed grade is answered as saved, its note check and so is the changed note; go back to two calls in `sfeDropFromList` and case 2 fails; build
  * `territories` from the seats read or the managed ones alone and case 3 fails; drop the holder check or the 23505
- * read from `pushFocusCustomer` and case 4 fails; drop the standing check from `readTemplateHoursRows`, or read the
- * hours cell through `excelCellText`, and case 5 fails.
+ * read from `pushFocusCustomer` and case 4 fails; drop the standing check or the printed id from
+ * `readTemplateHoursRows`, or the hidden column from the sheet, and case 5 fails.
  */
 
 const NASR = "SEAT-LA-NASR";
@@ -94,6 +94,13 @@ async function aSecondPressOfTheFirstStep(): Promise<void> {
       "his own second press reads the answer he already has: approved by him, waiting for SFE",
     );
     assert.equal(rpcCalls(seen, "phoenix_crm_decide_request").length, 0, "and decides nothing a second time");
+  });
+  // The note he sent the first time is the one SFE reads: another one is not saved, and he is told so.
+  await run(world({ phoenix_crm_customers: [customer(1)], phoenix_crm_list_requests: [{ ...waitingForSfe, manager_note: "Moved to Alexandria" }] }, { phoenix_crm_decide_request: decide }), async (seen) => {
+    assert.equal((await decideListRequest(await manager(), { ...press, note: " Moved to  Alexandria" })).stage, "sfe", "the same note is the same answer");
+    assert.equal((await decideListRequest(await manager(), press)).stage, "sfe", "and no note at all changes nothing");
+    await assert.rejects(decideListRequest(await manager(), { ...press, note: "Retired" }), /saved with your first note/, "a new note is not saved");
+    assert.equal(rpcCalls(seen, "phoenix_crm_decide_request").length, 0);
   });
   const refused = async (who: () => Promise<PhoenixCrmViewer>, over: Row, why: string) =>
     run(standIn(), async (seen) => {
@@ -224,15 +231,18 @@ async function aRepeatedPushIsTheRowHeHas(): Promise<void> {
 
 /** 5. The upload reads back a waiting customer's own hours, through the real workbook and the real door. */
 async function theSheetGivesTheWaitingCustomerHisOwnHours(): Promise<void> {
-  const line = (name: string, status: string, daysAndHours: string | null, acceptsHours: boolean): ListTemplateCustomer => ({
-    acceptsHours, daysAndHours, grade: "A", listType: "PM", name, speciality: null, status,
+  const line = (name: string, status: string, daysAndHours: string | null, acceptsHours: boolean, customerId: string | null = null): ListTemplateCustomer => ({
+    acceptsHours, customerId, daysAndHours, grade: "A", listType: "PM", name, speciality: null, status,
   });
   const existing = [
     line("Dr Ahmed Ali", "In the Archive", "Sat 10:00 AM – 12:00 PM", false),
     line("Ahmed Ali", "Waiting to be validated", null, true),
     line("Mona Samy", "Waiting to be validated", null, true),
+    // Two people, one folded name, both waiting: only the id printed beside each tells the upload whose hours are whose.
+    line("Hany Adel", "Waiting to be validated", null, true, id(31)),
+    line("Dr Hany Adel", "Waiting to be validated", null, true, id(32)),
   ];
-  const typed: Record<string, string> = { "Ahmed Ali": "Mon 5:00 PM - 8:00 PM", "Mona Samy": "Sat 10-12\nMon 5-8" };
+  const typed: Record<string, string> = { "Ahmed Ali": "Mon 5:00 PM - 8:00 PM", "Mona Samy": "Sat 10-12\nMon 5-8", "Hany Adel": "Sat 5-8", "Dr Hany Adel": "Mon 5-8" };
   await run(world({}, { phoenix_crm_load_list_customers: () => ({ loaded: [], skipped: [], hours_set: [] }) }), async (seen) => {
     const { default: ExcelJS } = await import("exceljs");
     const blank = await buildPhoenixCrmListTemplate({ existing, generatedAtIso: "2026-12-23T08:00:00Z", lineName: "Pedia", preparedFor: "SFE", repName: null, seatId: NASR, territoryName: "Nasr City" });
@@ -246,15 +256,22 @@ async function theSheetGivesTheWaitingCustomerHisOwnHours(): Promise<void> {
       const hours = typed[String(row.getCell(2).value ?? "")];
       if (hours && hoursColumn > 0) row.getCell(hoursColumn).value = hours;
     });
+    const idColumn = sheet.getColumn(hoursColumn + 1);
+    assert.equal(idColumn.hidden, true, "the id is on the sheet and out of sight");
     const form = new FormData();
     form.set("seatId", NASR);
     form.set("file", new File([new Uint8Array(await workbook.xlsx.writeBuffer())], "list.xlsx", { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
     await importListTemplate(await sfe(), form);
-    const sent = ((rpcCalls(seen, "phoenix_crm_load_list_customers")[0]?.body as Row).p as { hours: Array<{ name: string; timings: Array<Row> }> }).hours;
+    const sent = ((rpcCalls(seen, "phoenix_crm_load_list_customers")[0]?.body as Row).p as { hours: Array<{ customer_id: string | null; name: string; timings: Array<Row> }> }).hours;
     assert.deepEqual(
-      sent.map((row) => [row.name, ...row.timings.map((timing) => `${timing.weekday}:${timing.startMinute}-${timing.endMinute}`)]),
-      [["Ahmed Ali", "1:1020-1200"], ["Mona Samy", "6:600-720", "1:1020-1200"]],
-      "his own Monday evening, never the archived namesake's Saturday; and a day to a line is two days with an hour each",
+      sent.map((row) => [row.customer_id, row.name, ...row.timings.map((timing) => `${timing.weekday}:${timing.startMinute}-${timing.endMinute}`)]),
+      [
+        [null, "Ahmed Ali", "1:1020-1200"],
+        [null, "Mona Samy", "6:600-720", "1:1020-1200"],
+        [id(31), "Hany Adel", "6:1020-1200"],
+        [id(32), "Dr Hany Adel", "1:1020-1200"],
+      ],
+      "his own Monday evening, never the archived namesake's Saturday; a day to a line is two days; and each waiting namesake's hours go with his own id",
     );
   });
 }

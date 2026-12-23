@@ -210,8 +210,9 @@ export function runPhoenixCrmFocusListTests(): void {
   // ── 7. A failed save belongs to the list it was pressed on ─────────────────────────────────────
   {
     const tab = stripComments(readFileSync("src/components/phoenix-crm/focus-list-tab.tsx", "utf8"));
-    assert.match(tab, /function changeFilters\(next: Filters\) \{\s+action\.clearError\(\);\s+setFilters\(next\);/, "another territory clears the failed save, and its Try again with it");
-    assert.equal(tab.match(/onChange=\{changeFilters\}/g)?.length, 2, "from the manager's filters and the rep's picker");
-    assert.doesNotMatch(tab, /onChange=\{setFilters\}/, "and nothing changes the list around it");
+    const [outer, list] = tab.split("function FocusListOf(");
+    assert.match(outer!, /<FocusListOf filters=\{filters\} key=\{`\$\{filters\.seatId\}\|\$\{filters\.from\}\|\$\{filters\.to\}`\}/, "another territory is another screen, so a save still running answers nobody");
+    assert.doesNotMatch(outer!, /useCrmAction\(\)|setAdding/, "and nothing a save touches outlives the list it was pressed on");
+    assert.match(list!, /const action = useCrmAction\(\);\s+const \[adding, setAdding\] = useState\(false\);/, "the save and the Add form both belong to one list");
   }
 }
