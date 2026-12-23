@@ -1454,7 +1454,8 @@ async function relinkPlannedVisits(input: {
   date: string;
   half: ManagerHalf;
   slotId: string | null;
-  kind: ManagerSlotKind;
+  /** Null when he cleared the half-day. */
+  kind: ManagerSlotKind | null;
   customerKeys: ReadonlyArray<string>;
   visits: ReadonlyArray<LoggedPlannedVisit>;
 }): Promise<void> {

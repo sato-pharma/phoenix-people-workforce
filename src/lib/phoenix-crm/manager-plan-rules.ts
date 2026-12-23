@@ -1752,8 +1752,8 @@ export function oneVisitNamesEveryone(keys: ReadonlySet<string> | undefined, sea
  * with a manager because the half was re-saved as With my manager.
  */
 export function plannedVisitsAfterResave(input: {
-  /** The half-day as saved now. */
-  kind: ManagerSlotKind;
+  /** The half-day as saved now; null when it was cleared, so it holds no visit. */
+  kind: ManagerSlotKind | null;
   /** `c:<customer>` / `m:<own customer>` for each customer the saved half lists. */
   customerKeys: ReadonlyArray<string>;
   /** The planned visits of that day and half, with the kind of half each was logged on. */

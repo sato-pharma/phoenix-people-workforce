@@ -87,6 +87,11 @@ export function runPhoenixCrmManagerPlanReviewFixTests(): void {
     "a half re-saved as Office holds no visit: both become unplanned, neither is lost",
   );
   assert.deepEqual(
+    plannedVisitsAfterResave({ kind: null, customerKeys: [], visits: logged }),
+    { keep: [], unplanned: ["v-kept", "v-dropped"] },
+    "a half-day he cleared holds no visit either",
+  );
+  assert.deepEqual(
     plannedVisitsAfterResave({ kind: "with_senior", customerKeys: ["c:1", "c:2"], visits: logged }),
     { keep: [], unplanned: ["v-kept", "v-dropped"] },
     "a visit made alone never becomes a visit with a manager, even when the new half ticks the same doctor",
