@@ -12,6 +12,9 @@ import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+/** Facebook's own limit. Instagram's is shorter. */
+const LONGEST_COMMENT = 8000;
+
 /**
  * The private replies to Facebook and Instagram comments: the switch, the two channels and the wording. Super Admin
  * only, the same gate as the WhatsApp bot, because it changes what the public is sent. Sends nothing itself.
@@ -30,7 +33,10 @@ export async function POST(request: Request) {
 
     const body = await readJsonBody(request);
     if (body.check === true) return NextResponse.json({ preview: await previewSatoslimComments() });
-    if (typeof body.try === "string") return NextResponse.json({ trial: await tryComment(body.try) });
+    if (typeof body.try === "string") {
+      if (body.try.length > LONGEST_COMMENT) return satoslimProblem(`That is longer than any comment Facebook takes (${LONGEST_COMMENT} letters).`, 400);
+      return NextResponse.json({ trial: await tryComment(body.try) });
+    }
 
     const patch: CommentSettingsPatch = {
       enabled: typeof body.enabled === "boolean" ? body.enabled : undefined,

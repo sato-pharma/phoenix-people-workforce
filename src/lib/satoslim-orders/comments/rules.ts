@@ -262,7 +262,10 @@ export function planComments(input: {
   const withTeam = new Set(input.withTeam);
   for (const comment of input.comments) {
     const person = personKey(comment);
-    if (person && verdicts.get(commentKey(comment))?.action === "team") withTeam.add(person);
+    const verdict = verdicts.get(commentKey(comment));
+    // One the rules do not understand and that is settled already was answered (`people`) or waits with the team
+    // (`input.withTeam`), and those two say which. Health and a complaint count whatever became of them.
+    if (person && verdict?.action === "team" && !(verdict.why === "unclear" && input.known.has(commentKey(comment)))) withTeam.add(person);
   }
   const plans: CommentPlan[] = [];
   for (const comment of [...input.comments].sort((a, b) => a.at.localeCompare(b.at))) {
@@ -279,6 +282,7 @@ export function planComments(input: {
     }
     const person = personKey(comment);
     // 🔴 The readings never take a comment off the team's list for nothing: it is answered now, or a person reads it.
+    // `sendReplies` (./run.ts) keeps the same promise when Meta refuses it.
     const twice = readTwice.has(key);
     const skip = (reason: string) => void plans.push(twice ? { comment, reason: "unclear", status: "team" } : { comment, reason, status: "skipped" });
     if (person && withTeam.has(person)) skip(COMMENT_SKIP_WORDS.team);

@@ -11633,7 +11633,7 @@ await runTest(
 );
 
 await runTest(
-  "a Satoslim comment the rules do not understand is read twice more and gets the price only when both models say it is a price question: health, complaints and shops are never read, a reading only ever adds a reply, an empty account is asked once, nothing is read when no message could go, and no phone number, name or address goes out",
+  "a Satoslim comment the rules do not understand is read twice more and gets the price only when both models say it is a price question: what the rules know for health, a complaint or a shop is never read, a reading only ever adds a reply, an understood comment Meta refuses goes back to the team, an empty account is asked once, nothing is read when no message could go, and no phone number, @name or email address goes out",
   runSatoslimCommentReadingsTests,
 );
 

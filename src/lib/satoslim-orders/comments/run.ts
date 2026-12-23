@@ -16,6 +16,7 @@ import {
   COMMENT_PERSON_EVERY_MS,
   COMMENT_PLATFORM_LABELS,
   COMMENT_READ_MS,
+  COMMENT_READ_TWICE,
   COMMENT_SENDS_PER_DAY,
   COMMENT_SENDS_PER_RUN,
   COMMENT_SKIP_WORDS,
@@ -456,12 +457,27 @@ async function sendReplies(
       return null;
     }
   };
-  const record = async (id: string, status: "sent" | "unsure" | "failed" | "waiting" | "skipped", reason: string | null, tries?: number) => {
+  const record = async (id: string, status: "sent" | "unsure" | "failed" | "waiting" | "skipped" | "team", reason: string | null, tries?: number) => {
     const error = await written(deps, () => deps.settle(id, status, reason, deps.now().toISOString(), tries));
     if (error === null) return;
     // The row stays "claimed", which is never sent again and counts as answered: the safe side.
     out.lost = "Phoenix could not record what became of one message; it is listed as stopped in the middle.";
     logWarning("A Satoslim private reply could not be recorded", { error, labels: { event: "satoslim_comment_record_failed" } });
+  };
+
+  // 🔴 A comment the two readings decided ends this very run answered or on the team's list, where the rules had put it.
+  // Left "waiting" or "failed", or with no row, nobody would look at it again once the switch is off or its day is over.
+  const decidedTwice = (plan: CommentPlan): boolean => plan.reason === COMMENT_READ_TWICE;
+  /** It was tried, and no message is confirmed. */
+  const notSent = async (plan: CommentPlan, tried: CommentClaim, status: "unsure" | "failed" | "waiting" | "skipped", reason: string, tries?: number) => {
+    const toTeam = decidedTwice(plan);
+    counts[toTeam ? "team" : status === "unsure" ? "failed" : status] += 1;
+    await record(tried.id, toTeam ? "team" : status, toTeam ? "unclear" : reason, tries);
+  };
+  /** It was not tried in this run. */
+  const notTried = async (plan: CommentPlan) => {
+    if (!decidedTwice(plan) || out.broken !== null) counts.waiting += 1;
+    else if (await claim({ ...plan, reason: "unclear" }, "team")) counts.team += 1;
   };
 
   // The team's list first: it needs nothing from Meta, and a slow or refused send must not hold it back.
@@ -502,7 +518,7 @@ async function sendReplies(
   for (const plan of queue) {
     if (!stopped && deps.now().getTime() - input.now.getTime() > SENDING_MS) stopped = true;
     if (stopped || room <= 0) {
-      counts.waiting += 1;
+      await notTried(plan);
       continue;
     }
     // He may have turned it off, left a channel out or changed the message since this run began.
@@ -512,15 +528,18 @@ async function sendReplies(
     });
     if (!still?.enabled || commentReplyViolations(still.replyBody).length > 0) {
       stopped = true;
-      counts.waiting += 1;
+      await notTried(plan);
       continue;
     }
     if (!(plan.comment.platform === "facebook" ? still.facebookOn : still.instagramOn)) {
-      counts.waiting += 1;
+      await notTried(plan);
       continue;
     }
     // Turned off and on again while this ran: it starts from that moment, so this one is no longer anybody's to answer.
-    if (Date.parse(plan.comment.at) < Date.parse(answersSince(still)[plan.comment.platform] ?? "")) continue;
+    if (Date.parse(plan.comment.at) < Date.parse(answersSince(still)[plan.comment.platform] ?? "")) {
+      if (decidedTwice(plan)) await notTried(plan);
+      continue;
+    }
     const claimed = await claim(plan, "claimed");
     if (out.broken !== null) stopped = true;
     if (!claimed) continue;
@@ -541,55 +560,46 @@ async function sendReplies(
     if (kind === "blocked") {
       stopped = true;
       out.blocked = true;
-      counts.waiting += 1;
       // The row first and then the switch, each on its own: neither can keep the other from being written.
-      await record(claimed.id, result.unsure ? "unsure" : "waiting", result.reason, claimed.tries - 1);
+      await notSent(plan, claimed, result.unsure ? "unsure" : "waiting", result.reason, claimed.tries - 1);
       await block(result.reason);
       continue;
     }
     if (result.unsure) {
       unsureInARow += 1;
-      counts.failed += 1;
-      await record(claimed.id, "unsure", result.reason);
+      await notSent(plan, claimed, "unsure", result.reason);
       if (unsureInARow >= limit(UNSURE_IN_A_ROW, 1)) stop(result.reason);
       continue;
     }
     const again = claimed.tries < COMMENT_TRIES;
     if (kind === "passing") {
       unsureInARow += 1;
-      counts[again ? "waiting" : "failed"] += 1;
-      await record(claimed.id, again ? "waiting" : "failed", result.reason);
+      await notSent(plan, claimed, again ? "waiting" : "failed", result.reason);
       if (unsureInARow >= limit(UNSURE_IN_A_ROW, 1)) stop(result.reason);
       continue;
     }
     unsureInARow = 0;
     if (kind === "answered") {
       // This person has their one message, so they count as answered this week.
-      counts.skipped += 1;
-      await record(claimed.id, "skipped", COMMENT_SKIP_WORDS.answered);
+      await notSent(plan, claimed, "skipped", COMMENT_SKIP_WORDS.answered);
       continue;
     }
     if (kind === "busy") {
-      counts.waiting += 1;
       // Meta was busy, which is not this comment's fault: the try is given back.
-      await record(claimed.id, "waiting", result.reason, claimed.tries - 1);
+      await notSent(plan, claimed, "waiting", result.reason, claimed.tries - 1);
       stop(result.reason);
       continue;
     }
     if (kind === "comment") {
       failedInARow += 1;
-      counts.failed += 1;
-      await record(claimed.id, "failed", result.reason);
+      await notSent(plan, claimed, "failed", result.reason);
       if (failedInARow >= limit(FAILED_IN_A_ROW, 2)) stop(`Meta refused ${failedInARow} replies in a row. ${result.reason}`);
       continue;
     }
     refusedInARow += 1;
     lastRefusal = result.reason;
-    await record(claimed.id, again ? "waiting" : "failed", result.reason);
-    if (again) {
-      held.push({ id: claimed.id, reason: result.reason });
-      counts.waiting += 1;
-    } else counts.failed += 1;
+    await notSent(plan, claimed, again ? "waiting" : "failed", result.reason);
+    if (again && !decidedTwice(plan)) held.push({ id: claimed.id, reason: result.reason });
     if (DEAD_TOKEN.has(result.code) || refusedInARow >= limit(REFUSED_IN_A_ROW, 1)) {
       refusalStopped = true;
       stop(null);

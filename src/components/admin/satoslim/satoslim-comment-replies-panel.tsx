@@ -32,7 +32,7 @@ type Patch = { enabled?: boolean; facebookOn?: boolean; instagramOn?: boolean; r
 /** What becomes of the comment in the box: by the rules at once, and by the two readings once they were asked. */
 function tryWords(text: string, toRead: boolean, trial: CommentTrial | null): string {
   if (trial?.twice) {
-    return trial.action === "reply" ? "Gets the private reply: read twice more, and both readings found a price question." : "Goes to the team's list: read twice more, and the two readings did not both find a price question.";
+    return trial.action === "reply" ? "Gets the private reply: read twice more, and both readings found a price question." : "Goes to the team's list: it was read again, and not both readings found a price question.";
   }
   if (trial?.action === "team") return "It could not be read twice just now, so it would go to the team's list.";
   if (toRead) return "Phoenix's rules do not understand it, so it is read twice more. Press Read it twice to see what comes of it.";

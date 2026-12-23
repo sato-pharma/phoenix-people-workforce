@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 import { PhoenixOpenAiError, type CreateResponseTextParams } from "../src/lib/ai/openai-client.ts";
 import { worthReadingAgain } from "../src/lib/satoslim-orders/comments/reader.ts";
 import { COMMENT_READERS, commentReadingRequest, readCommentsTwice, readingSaysReply, tryComment, type CommentReadingDeps } from "../src/lib/satoslim-orders/comments/readings.ts";
-import { COMMENT_READ_TWICE, COMMENT_SENDS_PER_DAY, COMMENT_SKIP_WORDS, commentOutcomeWords, commentsToReadAgain, planComments, type SatoslimComment } from "../src/lib/satoslim-orders/comments/rules.ts";
+import { COMMENT_READ_TWICE, COMMENT_SENDS_PER_DAY, COMMENT_SKIP_WORDS, commentOutcomeWords, commentSettingsFromRow, commentsToReadAgain, planComments, type SatoslimComment } from "../src/lib/satoslim-orders/comments/rules.ts";
 import { previewSatoslimComments, runSatoslimCommentReplies, type CommentRunDeps } from "../src/lib/satoslim-orders/comments/run.ts";
 import { comment, minutesAgo, NOW, world } from "./satoslim-comment-replies.test.ts";
 import { COMPLAINT, GETS_THE_REPLY, HEALTH, LEFT_ALONE, WHOLESALE } from "./support/satoslim-comment-corpus.ts";
@@ -65,7 +65,7 @@ function testTheRequest(): void {
   assert.deepEqual(requests.map((request) => request.anthropicModel), ["claude-haiku-5-5", "claude-sonnet-5-6"], "two different models, the two that were measured");
   for (const request of requests) {
     assert.equal(request.component, "satoslim_comments", "🔴 the feature only Satoslim's key pays for");
-    assert.doesNotMatch(JSON.stringify(request.input), /01012345678|ahmed|example\.com/, "🔴 no phone number, name or address leaves Phoenix");
+    assert.doesNotMatch(JSON.stringify(request.input), /01012345678|ahmed|example\.com/, "🔴 no phone number, @name or email address leaves Phoenix");
     assert.ok((request.timeoutMs ?? 0) <= 15_000 && request.maxRetries === 1, "one slow reading never holds the run");
   }
   assert.equal(requests[0]?.instructions, requests[1]?.instructions, "both are asked the same question");
@@ -134,6 +134,13 @@ async function testWhenItCannotRead(): Promise<void> {
   const late = readers(() => "person", { now: () => (clock += 400) });
   const cut = await readCommentsTwice(many(9), { most: 9, ms: 1000 }, late.deps);
   assert.ok(late.asked.length <= 2 && cut.unread >= 7, "no new one is started once the time is up");
+
+  // What one run is given when nobody says: thirty comments and a minute, so it always ends inside its lease.
+  assert.equal((await readCommentsTwice(many(33), undefined, readers(() => "person").deps)).unread, 3, "a run reads thirty at most");
+  let minute = 0;
+  const long = readers(() => "person", { now: () => (minute += 25_000) });
+  await readCommentsTwice(many(20), undefined, long.deps);
+  assert.ok(long.asked.length > 0 && long.asked.length <= 3, `and starts no new one after a minute (${long.asked.length})`);
 }
 
 function testPlan(): void {
@@ -165,6 +172,13 @@ function testPlan(): void {
   assert.deepEqual(commentsToReadAgain(input(pair)), [second], "the unclear one is read, because it is what holds the clear one back");
   assert.deepEqual(planComments(input(pair, { understood: keys([second]) })).map((plan) => plan.status), ["reply", "later"], "both understood: one message");
   assert.deepEqual(planComments(input(pair)).map((plan) => [plan.status, plan.reason]), [["skipped", COMMENT_SKIP_WORDS.team], ["team", "unclear"]], "not understood: no message at all");
+  // The unclear one was answered in an earlier run; now the same person asks plainly.
+  const settled = keys([second]);
+  const later = [second, comment("بكام", { at: minutesAgo(5), personId: "x" })];
+  assert.deepEqual(planComments(input(later, { known: settled, people: new Set(["facebook:x"]) })).map((plan) => plan.reason), [COMMENT_SKIP_WORDS.person], "answered already: the row says that, and never that the team has them");
+  assert.deepEqual(planComments(input(later, { known: settled, withTeam: new Set(["facebook:x"]) })).map((plan) => plan.reason), [COMMENT_SKIP_WORDS.team], "with the team: it says so");
+  const ill = comment(HEALTH[0] ?? "", { at: minutesAgo(30), personId: "x" });
+  assert.deepEqual(planComments(input([ill, later[1]!], { known: keys([ill]) })).map((plan) => plan.reason), [COMMENT_SKIP_WORDS.team], "🔴 a health question counts whatever became of it");
   const health = [comment(HEALTH[0] ?? "", { at: minutesAgo(20), personId: "x" }), second];
   assert.deepEqual(commentsToReadAgain(input(health)), [], "🔴 beside a health question nothing is read");
   assert.deepEqual(planComments(input(health, { understood: keys([second]) })).map((plan) => plan.status), ["team", "team"], "🔴 and nothing is sent");
@@ -210,6 +224,78 @@ async function testRun(): Promise<void> {
   assert.deepEqual([look.saved.length, look.log.filter((line) => /^(claim|send)/.test(line)).length], [0, 0], "🔴 and it sends and saves nothing");
 }
 
+/** 🔴 The rules had it on the team's list. Whatever Meta says, that is where it is when the run ends. */
+async function testRefused(): Promise<void> {
+  const refused = (code: number | null, subcode: number | null = null, unsure = false) => ({ code, ok: false as const, reason: `refused ${code}`, subcode, unsure });
+  const understandsAll: Partial<CommentRunDeps> = { readTwice: async (comments) => ({ understood: new Set(comments.map((entry) => `facebook:${entry.id}`)), unread: 0 }) };
+  /** What the table holds for each comment at the end. */
+  const ends = async (comments: SatoslimComment[], answers: Parameters<typeof world>[1], over: Partial<CommentRunDeps> = {}) => {
+    const table = new Map<string, string>();
+    const run = world(comments, answers, {
+      ...understandsAll,
+      claim: async (entry, status, reason) => {
+        table.set(entry.id, `${status} ${reason}`);
+        return { id: entry.id, tries: status === "claimed" ? 1 : 0 };
+      },
+      settle: async (id, status, reason) => void table.set(id, `${status} ${reason}`),
+      ...over,
+    });
+    const result = await runSatoslimCommentReplies(run.deps);
+    return { result, sent: run.log.filter((line) => line.startsWith("send")).length, table: comments.map((entry) => table.get(entry.id)) };
+  };
+
+  for (const [why, answer] of [
+    ["the page's own message already went", refused(10900)],
+    ["Meta refuses this one comment", refused(10903)],
+    ["Meta refuses this one person", refused(10, 2018278)],
+    ["no answer came back", refused(null, null, true)],
+    ["Meta's own fault for a moment", refused(1)],
+    ["a permission is missing", refused(10)],
+    ["too many calls", refused(4)],
+    ["Meta restricts the page", refused(368)],
+  ] as const) {
+    const end = await ends([comment(UNCLEAR)], [answer]);
+    assert.deepEqual(end.table, ["team unclear"], `🔴 ${why}: it goes back to the team's list`);
+    assert.ok(end.sent === 1 && end.result.ran && end.result.team === 1 && end.result.failed + end.result.waiting + end.result.skipped === 0, `${why}: tried once, and counted as the team's`);
+  }
+
+  const five = Array.from({ length: 5 }, () => comment(UNCLEAR));
+  const blocked = await ends(five, [refused(368)]);
+  assert.deepEqual([blocked.sent, blocked.table], [1, five.map(() => "team unclear")], "🔴 the switch goes off by itself: all five are the team's, not the first alone");
+  let asked = 0;
+  const on = { ...commentSettingsFromRow({ comments_read: 5, connection: "ok", enabled: true, enabled_at: minutesAgo(600) }) };
+  const off = await ends(five, [], { settings: async () => ({ ...on, enabled: (asked += 1) === 1 }) });
+  assert.deepEqual([off.sent, off.table], [0, five.map(() => "team unclear")], "🔴 he turned it off meanwhile: nothing is sent and nobody is lost");
+  asked = 0;
+  const restarted = await ends(five, [], { settings: async () => ({ ...on, enabledAt: (asked += 1) === 1 ? on.enabledAt : NOW.toISOString() }) });
+  assert.deepEqual([restarted.sent, restarted.table], [0, five.map(() => "team unclear")], "off and on again: the same");
+  asked = 0;
+  const channel = await ends(five, [], { settings: async () => ({ ...on, facebookOn: (asked += 1) === 1 }) });
+  assert.deepEqual([channel.sent, channel.table], [0, five.map(() => "team unclear")], "Facebook alone was turned off: the same");
+  const lastOne = await ends(five, [], { recent: async () => ({ count: COMMENT_SENDS_PER_DAY - 1, people: new Set<string>(), withTeam: new Set<string>() }) });
+  assert.deepEqual([lastOne.sent, lastOne.table.filter((row) => row === "team unclear").length], [1, 4], "one message left today: the rest are the team's, and are not paid for again in five minutes");
+
+  // What the rules understood keeps its own ways: it waits for Meta, or says why it was not answered.
+  const plain = await ends([comment("بكام")], [refused(10903)]);
+  assert.deepEqual(plain.table, ["failed refused 10903"]);
+}
+
+/** 🔴 The run asks the two real readers: with no key they understand nothing, so nothing goes. */
+async function testTheRealReaders(): Promise<void> {
+  const key = process.env.ANTHROPIC_API_KEY_SATOSLIM;
+  delete process.env.ANTHROPIC_API_KEY_SATOSLIM;
+  try {
+    const buyer = comment(UNCLEAR);
+    const { deps, log } = world([buyer]);
+    delete deps.readTwice;
+    const result = await runSatoslimCommentReplies(deps);
+    assert.ok(result.ran && result.sent === 0 && result.unread === 1, "the run says it could not be read");
+    assert.deepEqual(log.filter((line) => /^(claim|send)/.test(line)), [`claim ${buyer.id} team`], "🔴 and a person reads it");
+  } finally {
+    if (key !== undefined) process.env.ANTHROPIC_API_KEY_SATOSLIM = key;
+  }
+}
+
 async function testTryIt(): Promise<void> {
   const yes = readers(() => "reply");
   assert.deepEqual(await tryComment(UNCLEAR, yes.deps), { action: "reply", twice: true });
@@ -220,8 +306,8 @@ async function testTryIt(): Promise<void> {
   assert.equal(yes.asked.length, 2, "only the unclear one was read");
 
   const route = readFileSync("app/api/admin/satoslim/comments/route.ts", "utf8");
-  const steps = ["assertSameOriginMutation(request)", "satoslimWhatsAppForbidden(access)", "await tryComment(body.try)"].map((step) => route.indexOf(step));
-  assert.ok(steps[0]! > 0 && steps[1]! > steps[0]! && steps[2]! > steps[1]!, "the same origin and the Super Admin's seat come before a reading he pays for");
+  const steps = ["if (csrf) return csrf;", "if (forbidden) return forbidden;", "if (body.try.length > LONGEST_COMMENT) return", "await tryComment(body.try)"].map((step) => route.indexOf(step));
+  assert.ok(steps[0]! > 0 && steps[1]! > steps[0]! && steps[2]! > steps[1]! && steps[3]! > steps[2]!, "the same origin, the Super Admin's seat and the length come before a reading he pays for");
   const page = readFileSync("app/(admin)/admin/satoslim/comments/page.tsx", "utf8");
   const panel = readFileSync("src/components/admin/satoslim/satoslim-comment-replies-panel.tsx", "utf8");
   assert.match(page, /readsTwice=\{commentReadingsReady\(\)\}/, "the page says so when this server cannot read twice");
@@ -237,5 +323,7 @@ export async function runSatoslimCommentReadingsTests(): Promise<void> {
   await testWhenItCannotRead();
   testPlan();
   await testRun();
+  await testRefused();
+  await testTheRealReaders();
   await testTryIt();
 }

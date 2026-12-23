@@ -14,12 +14,14 @@ import { commentKey, keptCommentText } from "./rules";
  * asking about side effects. Neither is told what the other said, and an answer counts only when the very model that was
  * asked gave it, so one model can never vote twice (ANTHROPIC_MODEL forces one model on every call).
  *
- * 🔴 THEY CAN ONLY ADD A REPLY. Health, complaints and shops are settled by ./reader.ts and never come here, and neither
- * does a long story or a picture Phoenix does not know (`worthReadingAgain`). A "no", a doubt, a timeout, an empty account
+ * 🔴 THEY CAN ONLY ADD A REPLY. What ./reader.ts knows for health, a complaint or a shop never comes here, and neither does
+ * a long story or a picture Phoenix does not know (`worthReadingAgain`). But a health matter in words it does not know
+ * ("عايشه بكليه واحده") does come, and then these two are the only guard: that is what is measured before any change. A "no", a doubt, a timeout, an empty account
  * or a missing key all leave the comment where it was: with a person.
  *
  * 🔒 ONLY SATOSLIM'S OWN KEY PAYS (component `satoslim_comments`): with no credit there, nobody else's account is asked.
- * What is sent is the comment as the list keeps it, with no phone number, email address or @name, and never who wrote it.
+ * What is sent is the comment as the list keeps it (`keptCommentText`): no phone number, email address or @name, and never
+ * who wrote it. A name or a street somebody typed in plain words does go.
  */
 
 /** The cheap one first: the second is asked only about what the first would answer, so a "no" costs one reading. */

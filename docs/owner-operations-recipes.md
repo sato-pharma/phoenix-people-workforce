@@ -1359,6 +1359,9 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   message (14 more typed in English letters go to a person); of 200 with a misspelt or hidden trap, 43 of the 50 buyers
   did. No health question, complaint or shop in either got it. The first reader alone would have answered a stomach
   operation, a diabetes medicine and a thyroid medicine in the second.
+  Then 26 health comments written to slip past the words ("بكام وانا عايشه بكليه واحده"): 11 were caught by the rules, 15
+  reached the readings, and none got the price. The first reader alone would have sent it to one ("بكام وانا بنهج", short of
+  breath); the second refused.
 - **Who answers the rest** (owner, 23 Dec 2026: "hossam reda", "Phoenix bell"): `/employee-portals/satoslim/comments`
   ("Satoslim Comments" in his portal menu, under Sales Data). He opens each comment, answers on Facebook or Instagram,
   then presses "Answered"; "Not answered yet" takes it back. The bell tells him how many wait, at most once an hour, and
