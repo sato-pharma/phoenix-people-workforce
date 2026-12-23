@@ -411,6 +411,7 @@ export const CUSTOMER_360_PHOENIX_WRITERS: ReadonlySet<string> = new Set([
   "phoenix_crm_admin_edit_visit",
   "phoenix_crm_archive_outside",
   "phoenix_crm_change_list_type",
+  "phoenix_crm_copy_line_clinics",
   "phoenix_crm_decide_manager_customer_removal",
   "phoenix_crm_decide_request",
   "phoenix_crm_decide_shared_place",

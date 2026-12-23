@@ -48,6 +48,7 @@ const place = (n: number, customerNo: number, seat: string, over: Row = {}): Row
 const world = (tables: Record<string, Row[]>, rpc: StandIn["rpc"] = {}): StandIn => ({
   rpc: {
     phoenix_crm_share_line_validation: (args) => ({ customer_id: (args.p as Row).customer_id }),
+    phoenix_crm_copy_line_clinics: (args) => ({ customer_id: (args.p as Row).customer_id, place_ids: (args.p as Row).source_place_ids, skipped_places: {} }),
     phoenix_crm_restamp_visit_locations: () => ({ visits: 0 }),
     ...rpc,
   },
@@ -244,6 +245,29 @@ async function aWithdrawnDropIsOffered(): Promise<void> {
   });
 }
 
+/** 6b. A clinic one line added after both were validated is copied to the other, and no visit is measured again (owner, 24 Dec 2026: "Fix it"). */
+async function aSecondClinicFollows(): Promise<void> {
+  const tables = (over: { review?: boolean } = {}) => ({
+    phoenix_crm_customers: [validated(141, SEATS.cns), validated(142, SEATS.pedia), customer(143, SEATS.aif, { name: "سامي كمال درويش" })],
+    phoenix_crm_places: [place(151, 141, SEATS.cns), place(152, 142, SEATS.pedia), place(153, 141, SEATS.cns, { lat: 30.07 })],
+    phoenix_crm_validation_reviews: over.review ? [{ id: id(96), customer_id: id(141), place_id: id(153), kind: "validation", status: "pending", decided_at: null, refusal_reason: null, is_test: false, seat_id: SEATS.cns }] : [],
+  });
+  const copies = (seen: Seen[]) => rpcCalls(seen, "phoenix_crm_copy_line_clinics").map((call) => (call.body as Row).p as Row);
+  await run(world(tables()), async (seen) => {
+    await shareAcrossLinesQuietly(id(141));
+    assert.deepEqual(
+      copies(seen),
+      [{ seat_id: SEATS.pedia, customer_id: id(142), is_test: false, actor_hr_id: "SYSTEM", source_place_ids: [id(153)] }],
+      "the second clinic goes to the Pedia list, by the system",
+    );
+    assert.equal(rpcCalls(seen, "phoenix_crm_restamp_visit_locations").length, 0, "🔴 and no visit already logged is measured again");
+  });
+  await run(world(tables({ review: true })), async (seen) => {
+    await shareAcrossLinesQuietly(id(141));
+    assert.deepEqual(copies(seen), [], "a clinic still waiting for the Super Admin is copied to nobody");
+  });
+}
+
 /** 7. Every other door that puts a customer on a list, or completes his name, asks too (comments stripped). */
 function everyDoorAsks(): void {
   const code = (path: string) => stripComments(readFileSync(new URL(`../src/lib/phoenix-crm/server/${path}`, import.meta.url), "utf8").replace(/\r\n/g, "\n"));
@@ -255,6 +279,7 @@ function everyDoorAsks(): void {
     return source.slice(start, next < 0 ? undefined : next);
   };
   for (const [path, name] of [
+    ["list.ts", "addPlace"],
     ["list.ts", "sfeBringBack"],
     ["list.ts", "moveCustomerToSeat"],
     ["list.ts", "renameCustomer"],
@@ -274,5 +299,6 @@ export async function runPhoenixCrmLineTwinArrivalTests(): Promise<void> {
   await aRejectedBuildingHolds();
   await aRemovedSourceOffersItsCopies();
   await aWithdrawnDropIsOffered();
+  await aSecondClinicFollows();
   everyDoorAsks();
 }

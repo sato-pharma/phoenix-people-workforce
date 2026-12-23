@@ -13,6 +13,9 @@
  *   2. VALIDATED TWINS SHARE ONE POINT — where two or three lines validated him separately and their points
  *      agree (within `AGREE_METERS`), the photo and pin places move onto the best of them, so every line's
  *      visits are measured from one door. Points further apart are two clinics and are left alone.
+ *   3. A CLINIC ADDED LATER FOLLOWS (owner, 2026-12-24) — validated twins who already stand on one door take the
+ *      other clinics of each other's lines, as copies. A waiting row takes them all when it joins; a row validated
+ *      before the clinic was added never did, and its rep was refused at that door.
  *
  * Pure and screen-free: the server, the ops script and the test share ONE rule. Account:
  * docs/phoenix-crm-line-twins.md.
@@ -101,6 +104,8 @@ export type TwinPlace = {
   lon: number;
   accuracyMeters: number | null;
   capturedAt: string;
+  /** Its validation still waits for the Super Admin: saved, and nobody's clinic yet. */
+  inReview?: boolean;
 };
 
 export type LineTwinInput = { customers: ReadonlyArray<TwinCustomer>; places: ReadonlyArray<TwinPlace> };
@@ -291,6 +296,8 @@ type Indexed = {
   customers: TwinCustomer[];
   words: Map<string, string[]>;
   ownPlaces: Map<string, TwinPlace[]>;
+  /** Every active place, a copy included. */
+  allPlaces: Map<string, TwinPlace[]>;
   activePlaces: Map<string, number>;
   buckets: Map<string, TwinCustomer[]>;
 };
@@ -307,6 +314,7 @@ function indexInput(input: LineTwinInput): Indexed {
   const known = new Set(customers.map((customer) => customer.id));
   const words = new Map(customers.map((customer) => [customer.id, twinNameWords(customer.name)]));
   const ownPlaces = new Map<string, TwinPlace[]>();
+  const allPlaces = new Map<string, TwinPlace[]>();
   const activePlaces = new Map<string, number>();
   const placeSeen = new Set<string>();
   for (const place of input.places) {
@@ -314,6 +322,7 @@ function indexInput(input: LineTwinInput): Indexed {
     placeSeen.add(place.id);
     if (!Number.isFinite(place.lat) || !Number.isFinite(place.lon)) continue;
     activePlaces.set(place.customerId, (activePlaces.get(place.customerId) ?? 0) + 1);
+    allPlaces.set(place.customerId, [...(allPlaces.get(place.customerId) ?? []), place]);
     if (!isOwnPlace(place)) continue;
     const held = ownPlaces.get(place.customerId);
     if (held) held.push(place);
@@ -327,7 +336,7 @@ function indexInput(input: LineTwinInput): Indexed {
     if (held) held.push(customer);
     else buckets.set(key, [customer]);
   }
-  return { customers, words, ownPlaces, activePlaces, buckets };
+  return { customers, words, ownPlaces, allPlaces, activePlaces, buckets };
 }
 
 /** A Phoenix validation another line may take: active, validated, with a place of his own. */
@@ -541,6 +550,63 @@ export function planLineTwinShares(input: LineTwinInput): LineTwinSharePlan {
   const order = (left: { seatId: string; customerId: string }, right: { seatId: string; customerId: string }) =>
     left.seatId.localeCompare(right.seatId) || left.customerId.localeCompare(right.customerId);
   return { shares: shares.sort(order), skipped: skipped.sort(order) };
+}
+
+// ── 3. A clinic added later follows ──────────────────────────────────────────────────────────────
+
+export type LineTwinClinicCopy = {
+  customerId: string;
+  seatId: string;
+  isTest: boolean;
+  name: string;
+  /** The clinics copied, never within `AGREE_METERS` of one he has or of each other, never past five in all. */
+  sourcePlaceIds: string[];
+};
+
+/**
+ * The clinics of a validated twin that a validated row still lacks (owner, 2026-12-24).
+ *
+ * 🔴 ONLY BETWEEN ROWS THAT ALREADY STAND ON ONE DOOR. One name on two lines with no place in common may be two
+ * doctors, so nothing is copied; one place in common says he is one man, and his other clinics are his on every line.
+ * A clinic whose own validation still waits is not copied, and neither side may be ambiguous, as for a waiting row.
+ *
+ * With `subjects`, only the pairs one of them is in: what just happened to him changes nobody else's list.
+ */
+export function planLineTwinClinics(input: LineTwinInput, subjects: ReadonlyArray<Pick<TwinSubject, "id">> | null = null): LineTwinClinicCopy[] {
+  const index = indexInput(input);
+  const ids = subjects ? new Set(subjects.map((subject) => subject.id)) : null;
+  const near = (place: TwinPlace, among: ReadonlyArray<TwinPlace>) => among.some((other) => distanceMeters(place, other) <= AGREE_METERS);
+  const candidates: Array<{ customer: TwinCustomer; held: TwinPlace[]; sources: TwinCustomer[] }> = [];
+  for (const customer of index.customers) {
+    if (customer.status !== "active" || customer.validatedAt === null) continue;
+    const held = index.allPlaces.get(customer.id) ?? [];
+    if (held.length === 0) continue;
+    const sources = twinsOf(index, customer).filter((twin) => isSource(index, twin) && (index.ownPlaces.get(twin.id) ?? []).some((place) => near(place, held)));
+    if (sources.length > 0) candidates.push({ customer, held, sources });
+  }
+  const perSeatSource = new Map<string, number>();
+  for (const { customer, sources } of candidates) {
+    for (const source of sources) {
+      const key = `${customer.seatId}|${source.id}`;
+      perSeatSource.set(key, (perSeatSource.get(key) ?? 0) + 1);
+    }
+  }
+
+  const copies: LineTwinClinicCopy[] = [];
+  for (const { customer, held, sources } of candidates) {
+    if (ids && !ids.has(customer.id) && !sources.some((source) => ids.has(source.id))) continue;
+    if (customer.pendingDrop) continue;
+    if (new Set(sources.map((source) => source.lineCode)).size < sources.length) continue;
+    const oneDoctor = sources.every((left, at) =>
+      sources.slice(at + 1).every((right) => areLineTwins(left, right, index.words.get(left.id) ?? [], index.words.get(right.id) ?? [])),
+    );
+    if (!oneDoctor || sources.some((source) => (perSeatSource.get(`${customer.seatId}|${source.id}`) ?? 0) > 1)) continue;
+    const missing = sources.flatMap((source) => index.ownPlaces.get(source.id) ?? []).filter((place) => !place.inReview && !near(place, held));
+    const kept = pickSharePlaces(missing).slice(0, Math.max(0, LINE_TWIN_MAX_PLACES - held.length));
+    if (kept.length === 0) continue;
+    copies.push({ customerId: customer.id, seatId: customer.seatId, isTest: customer.isTest, name: customer.name, sourcePlaceIds: kept.map((place) => place.id) });
+  }
+  return copies.sort((left, right) => left.seatId.localeCompare(right.seatId) || left.customerId.localeCompare(right.customerId));
 }
 
 // ── Around the customers something just happened to ──────────────────────────────────────────────

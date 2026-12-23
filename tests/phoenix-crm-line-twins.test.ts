@@ -7,6 +7,7 @@ import {
   LINE_TWIN_MAX_PLACES,
   LINE_TWIN_MOVE_REASON,
   lineTwinSummary,
+  planLineTwinClinics,
   planLineTwinMerges,
   planLineTwinShares,
   sameFacilityKind,
@@ -30,6 +31,8 @@ import { placeCheckSplitSource, placeCheckSplitSourceAt } from "./support/place-
  *    on his own list twice. A row validated only through copies is never a source.
  * 3. Validated twins share one point: photo and pin places that agree move onto the best one; a point
  *    somebody chose is never moved; points 400 m apart are two clinics and stay; only a direct twin's anchor.
+ * 3b. A clinic added later follows (owner, 2026-12-24): validated twins who already stand on one door take each
+ *    other's other clinics — never without that shared door, never one still in review, never past five.
  * 4. By source: the migration's guards, lock, grants and trigger; the RPC is a Customer 360 writer; copies
  *    are kept out of every piece of evidence; every validation path calls the share.
  *
@@ -286,6 +289,59 @@ function runMergeTests(): void {
   assert.ok(LINE_TWIN_MOVE_REASON.length >= 10 && LINE_TWIN_MOVE_REASON.length <= 500, "the move reason fits the database's 10-500");
 }
 
+// ── 3b. A clinic added later follows ─────────────────────────────────────────────────────────────
+
+function runClinicTests(): void {
+  const twins = () => ({ cns: validated({}), pedia: validated({ seatId: "pedia-ca1", lineCode: "pedia" }) });
+  const copied = (customers: TwinCustomer[], places: TwinPlace[], subjects: TwinCustomer[] | null = null) =>
+    planLineTwinClinics({ customers, places }, subjects).map((copy) => [copy.customerId, ...copy.sourcePlaceIds]);
+  {
+    // The real case (Alexandria, 6 Dec 2026): one door in common, and a second clinic on one line only.
+    const { cns, pedia } = twins();
+    const second = place(cns, { at: north(2000) });
+    const rows: TwinPlace[] = [place(cns, {}), second, place(pedia, { at: north(60) })];
+    assert.deepEqual(copied([cns, pedia], rows), [[pedia.id, second.id]], "the second clinic goes to the line that lacks it, and nothing comes back");
+    assert.deepEqual(copied([cns, pedia], rows, [cns]), [[pedia.id, second.id]], "asked about the line that added it");
+    assert.deepEqual(copied([cns, pedia], rows, [pedia]), [[pedia.id, second.id]], "or about the line that lacks it");
+    assert.deepEqual(copied([cns, pedia], rows, [validated({})]), [], "somebody else's validation changes neither");
+    assert.deepEqual(copied([cns, pedia], [...rows, place(pedia, { pointSource: "line_twin", at: north(2000) })]), [], "once copied it is never copied again");
+    assert.deepEqual(copied([cns, { ...pedia, status: "pending", validatedAt: null }], rows), [], "a row still waiting joins by the validation, not by this");
+    assert.deepEqual(copied([cns, { ...pedia, pendingDrop: true }], rows), [], "a customer asked off the list takes nothing");
+  }
+  {
+    // 🔴 No door in common: one name on two lines may be two doctors, so nothing is copied.
+    const { cns, pedia } = twins();
+    assert.deepEqual(copied([cns, pedia], [place(cns, {}), place(cns, { at: north(2000) }), place(pedia, { at: north(900) })]), []);
+  }
+  {
+    // A door held only as a copy still says he is one man.
+    const { cns, pedia } = twins();
+    const second = place(cns, { at: north(2000) });
+    assert.deepEqual(copied([cns, pedia], [place(cns, {}), second, place(pedia, { pointSource: "line_twin" })]), [[pedia.id, second.id]]);
+  }
+  {
+    const { cns, pedia } = twins();
+    assert.deepEqual(copied([cns, pedia], [place(cns, {}), place(cns, { at: north(2000), inReview: true }), place(pedia, {})]), [], "a clinic waiting for the Super Admin is nobody's yet");
+  }
+  {
+    // Four held, three missing: one fits.
+    const { cns, pedia } = twins();
+    const held = [0, 500, 1000, 1500].map((meters) => place(pedia, { at: north(meters) }));
+    const missing = [3000, 4000, 5000].map((meters) => place(cns, { at: north(meters) }));
+    // Pedia's three other clinics go to CNS too, which has room for one.
+    const plan = planLineTwinClinics({ customers: [cns, pedia], places: [...held, place(cns, {}), ...missing] });
+    assert.deepEqual(plan.map((copy) => [copy.customerId, copy.sourcePlaceIds.length]).sort(), [[cns.id, 1], [pedia.id, 1]].sort(), `never past ${LINE_TWIN_MAX_PLACES} places`);
+  }
+  {
+    // Two rows of the name on one line, or on his own list: nobody can say which.
+    const { cns, pedia } = twins();
+    const cnsAgain = validated({ seatId: "cns-ca1b" });
+    assert.deepEqual(copied([cns, cnsAgain, pedia], [place(cns, {}), place(cnsAgain, {}), place(cns, { at: north(2000) }), place(pedia, {})], [cns]).filter(([id]) => id === pedia.id), [], "two on one line");
+    const pediaAgain = validated({ seatId: "pedia-ca1", lineCode: "pedia" });
+    assert.deepEqual(copied([cns, pedia, pediaAgain], [place(cns, {}), place(cns, { at: north(2000) }), place(pedia, {}), place(pediaAgain, {})]), [], "twice on his own list");
+  }
+}
+
 // ── 4. By source ─────────────────────────────────────────────────────────────────────────────────
 
 function runSourceTests(): void {
@@ -305,6 +361,18 @@ function runSourceTests(): void {
   }
   assert.match(sql, /revoke execute on function public\.phoenix_crm_share_line_validation\(jsonb\) from public, anon, authenticated;/);
   assert.match(sql, /grant execute on function public\.phoenix_crm_share_line_validation\(jsonb\) to service_role;/);
+  {
+    // The clinic copy asks every guard again under the seat's lock (owner, 2026-12-24).
+    const clinics = read("supabase/migrations/20261224002343_phoenix_crm_copy_line_clinics.sql").replace(/--.*$/gm, "");
+    assert.match(clinics, /perform pg_advisory_xact_lock\(hashtext\('phoenix_crm:seat:' \|\| v_seat\)\);/);
+    for (const why of ["source_gone", "source_in_review", "no_shared_door", "has_clinic", "taken_off", "too_many_places"]) {
+      assert.ok(clinics.includes(`then '${why}'`), `the RPC leaves a clinic out on ${why}`);
+    }
+    assert.match(clinics, /gone\.status = 'retired' and upper\(coalesce\(gone\.retired_by_hr_id, ''\)\) <> 'SYSTEM'/, "a clinic a person took off this list never comes back by itself");
+    assert.match(clinics, /revoke execute on function public\.phoenix_crm_copy_line_clinics\(jsonb\) from public, anon, authenticated;/);
+    assert.match(clinics, /grant execute on function public\.phoenix_crm_copy_line_clinics\(jsonb\) to service_role;/);
+    assert.match(read("src/lib/phoenix-crm/server/db.ts"), /"phoenix_crm_copy_line_clinics"/, "and it is a known Customer 360 writer");
+  }
   assert.match(sql, /create or replace trigger phoenix_crm_places_line_twin_follow/, "a copy follows its source");
   assert.match(read("src/lib/phoenix-crm/server/db.ts"), /"phoenix_crm_share_line_validation"/, "the RPC is a known Customer 360 writer");
 
@@ -362,5 +430,6 @@ export function runPhoenixCrmLineTwinsTests(): void {
   runMatchTests();
   runShareTests();
   runMergeTests();
+  runClinicTests();
   runSourceTests();
 }

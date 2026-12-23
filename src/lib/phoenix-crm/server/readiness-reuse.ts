@@ -54,6 +54,7 @@ export const READINESS_WRITERS: ReadonlySet<string> = new Set([
   "phoenix_crm_add_place",
   "phoenix_crm_archive_outside",
   "phoenix_crm_change_list_type",
+  "phoenix_crm_copy_line_clinics",
   "phoenix_crm_create_request",
   "phoenix_crm_decide_manager_customer_removal",
   "phoenix_crm_decide_request",
