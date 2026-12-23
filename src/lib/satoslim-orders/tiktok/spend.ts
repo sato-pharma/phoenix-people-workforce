@@ -327,7 +327,7 @@ export async function runSatoslimTikTokSpend(overrides: Partial<TikTokSpendDeps>
   if (older && Date.now() - startedAt < HISTORY_IF_WITHIN_MS) {
     const past = await read(older.from, older.to);
     if (past.ok) daysSaved += await deps.save(older.from, older.to, at, past.value);
-    else logWarning("Older days of Satoslim's TikTok ad spend could not be read", { labels: { event: "satoslim_tiktok_spend_history_failed" }, reason: past.reason });
+    else logWarning("Older days of Satoslim's TikTok ad spend could not be read", { labels: { event: "satoslim_tiktok_spend_history_failed" }, context: { reason: past.reason } });
   }
   return { daysSaved, ran: true, read: true };
 }

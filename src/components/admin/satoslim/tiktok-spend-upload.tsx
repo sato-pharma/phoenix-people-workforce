@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { phxButtonPrimaryClassName, phxFieldClassName, phxLabelClassName } from "@/components/ui/form-tokens";
+import { cn } from "@/lib/utils";
 
 /** `message` is written on the server (tiktokReportSavedWords): a browser's own month names differ from one another. */
 type UploadAnswer = { success: boolean; error?: string; message?: string };
@@ -44,7 +45,7 @@ export function SatoslimTikTokSpendUpload() {
       </p>
       <label className="min-w-0">
         <span className={phxLabelClassName}>TikTok report (.xlsx or .csv)</span>
-        <input name="file" type="file" accept=".xlsx,.csv" required className={`${phxFieldClassName} py-1.5`} />
+        <input name="file" type="file" accept=".xlsx,.csv" required className={cn(phxFieldClassName, "py-1.5")} />
       </label>
       <label className="flex min-w-0 items-center gap-2 text-sm text-slate-800 md:pb-3">
         <input name="pounds" type="checkbox" value="yes" className="h-4 w-4 shrink-0" />
