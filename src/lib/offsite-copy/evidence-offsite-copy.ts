@@ -10,8 +10,8 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
  * already holds, and copies the files R2 lacks — oldest first, until the run's time is spent. The copy is
  * keyed `<bucket>/<path>`, exactly as stored, so a restore is a straight copy back.
  *
- * 🔴 It NEVER deletes in R2. A photo deleted, overwritten or lost in Supabase stays off-site: that is what
- * an off-site copy is for. It stores the files as they are (the R2 bucket is private; its key lives only
+ * 🔴 It NEVER deletes in R2, and never writes a key R2 already holds (`offsiteTargetKey`). A photo deleted,
+ * overwritten or lost in Supabase stays off-site: that is what an off-site copy is for. It stores the files as they are (the R2 bucket is private; its key lives only
  * on the worker), and it copies only the buckets below — evidence, not WhatsApp media, CVs or error shots.
  */
 
@@ -57,16 +57,28 @@ export type EvidenceCopyVerdict = { outcome: "success" | "fail"; detail: string 
 export const offsiteKey = (file: Pick<SourceFile, "bucket" | "name">) => `${file.bucket}/${file.name}`;
 
 /**
- * The files R2 does not hold yet, oldest first. A file R2 holds at a different size is copied again
- * (a size of 0 or less is unknown on either side and is never compared).
+ * Where a file goes off-site, or null when R2 already holds it.
+ *
+ * 🔴 A KEY R2 HOLDS IS NEVER WRITTEN AGAIN. A file whose size differs from the copy R2 holds has been
+ * REPLACED in Supabase since it was copied, and it used to be uploaded to the same key, which
+ * overwrote the first copy: the original of a re-uploaded, tampered or truncated photo then existed
+ * nowhere, which is the one thing this copy is for. The replacement now goes BESIDE the first copy,
+ * under `<key>.replaced-<its size>`, and the first copy stays as it was. A size of 0 or less is
+ * unknown on either side and is never compared.
  */
+export function offsiteTargetKey(file: SourceFile, offsite: ReadonlyMap<string, number>): string | null {
+  const key = offsiteKey(file);
+  const held = offsite.get(key);
+  if (held === undefined) return key;
+  if (!(held > 0 && file.size > 0 && held !== file.size)) return null;
+  const replacedKey = `${key}.replaced-${file.size}`;
+  return offsite.has(replacedKey) ? null : replacedKey;
+}
+
+/** The files R2 does not hold yet (a replaced file counts until its own copy is there), oldest first. */
 export function filesToCopy(source: readonly SourceFile[], offsite: ReadonlyMap<string, number>): SourceFile[] {
   return source
-    .filter((file) => {
-      const held = offsite.get(offsiteKey(file));
-      if (held === undefined) return true;
-      return held > 0 && file.size > 0 && held !== file.size;
-    })
+    .filter((file) => offsiteTargetKey(file, offsite) !== null)
     .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : offsiteKey(a) < offsiteKey(b) ? -1 : 1));
 }
 
@@ -123,11 +135,11 @@ async function listSourceFiles(): Promise<SourceFile[]> {
   throw new Error("Supabase Storage listing did not end after 1,000 pages");
 }
 
-async function copyOne(config: R2Config, file: SourceFile): Promise<number> {
+async function copyOne(config: R2Config, file: SourceFile, targetKey: string): Promise<number> {
   const { data, error } = await getSupabaseAdmin().storage.from(file.bucket).download(file.name);
   if (error || !data) throw new Error(`Supabase could not hand the file back (${error?.message ?? "no data"})`);
   const body = new Uint8Array(await data.arrayBuffer());
-  await putR2Object(config, offsiteKey(file), body, file.mimetype ?? (data.type || null));
+  await putR2Object(config, targetKey, body, file.mimetype ?? (data.type || null));
   return body.byteLength;
 }
 
@@ -180,7 +192,7 @@ export async function runEvidenceOffsiteCopy(options: { budgetMs?: number; concu
 
   const run = options.dryRun
     ? { copied: 0, copiedBytes: 0, failed: [] as CopyFailure[], done: new Set<string>() }
-    : await copyPending(pending, (file) => copyOne(config, file), {
+    : await copyPending(pending, (file) => copyOne(config, file, offsiteTargetKey(file, offsite) ?? offsiteKey(file)), {
         budgetMs,
         concurrency: options.concurrency ?? COPY_CONCURRENCY,
         started,
