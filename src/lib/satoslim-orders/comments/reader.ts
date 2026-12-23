@@ -14,13 +14,13 @@
 
 import { mentionsHealth } from "../whatsapp/health-words";
 import { normaliseArabic } from "../whatsapp/rules";
-import { asksForThePrice } from "./sentences";
+import { asksAboutPharmacies, asksForThePrice } from "./sentences";
 import { isOnlyTalk } from "./talk";
 
 export type CommentTeamReason = "health" | "complaint" | "wholesale" | "unclear";
 export type CommentVerdict =
   /** Asks the price, the details, or how and where to order, and nothing else. */
-  | { action: "reply" }
+  | { action: "reply"; /** It asks whether it is in pharmacies and names no price, so that reply goes instead of the prices. */ about?: "pharmacies" }
   /** A person reads it: never an automatic answer. */
   | { action: "team"; why: CommentTeamReason }
   /** Nothing to answer. */
@@ -124,8 +124,11 @@ function readWords(flat: string, raw: string): Reading {
   // "عايزه اعرف طريقة استخدامه": how to take it, with no price beside it.
   if (!strong && !order && USAGE.test(flat)) return team("health");
   if (raw.trim().length > COMMENT_LONG) return { action: "not sure", why: "unclear" };
-  if (asksForThePrice(flat, IS_A_QUESTION.test(raw) || IS_A_QUESTION.test(flat))) {
-    return picturesOf(raw).every((picture) => FRIENDLY.has(picture)) ? { action: "reply" } : team("unclear");
+  const question = IS_A_QUESTION.test(raw) || IS_A_QUESTION.test(flat);
+  const pharmacies = asksAboutPharmacies(flat, question);
+  if (pharmacies || asksForThePrice(flat, question)) {
+    if (!picturesOf(raw).every((picture) => FRIENDLY.has(picture))) return team("unclear");
+    return pharmacies ? { about: "pharmacies", action: "reply" } : { action: "reply" };
   }
 
   // Not understood whole, so nobody is answered. An order chased with no price asked is most likely a late one.

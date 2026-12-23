@@ -45,7 +45,7 @@ export default async function SatoslimCommentsPage() {
       <AdminPageHero
         eyebrow="Satoslim"
         title="Facebook and Instagram comments"
-        description="Whoever asks the price under a Satoslim post or ad gets one private message with the offers and a link to order. Health questions and complaints are never answered automatically: Hossam Reda answers them, from Satoslim Comments in the portal."
+        description="Whoever asks the price under a Satoslim post or ad gets one private message with the offers and a link to order, and whoever asks only about pharmacies gets the pharmacy reply. Health questions and complaints are never answered automatically: Hossam Reda answers them, from Satoslim Comments in the portal."
         icon={<MessageSquareReply className="h-3.5 w-3.5" />}
         actions={
           <Link className="text-sm font-semibold text-blue-700 underline underline-offset-2" href="/admin/satoslim">
@@ -69,7 +69,7 @@ export default async function SatoslimCommentsPage() {
 
       <SatoslimCommentTeam team={team} />
 
-      <SatoslimPanel title="Price questions" description={`What became of each one. Last ${COMMENT_LISTED_DAYS} days, the newest ${COMMENT_LATEST_ROWS}. Thanks, tags and jokes are not kept.`}>
+      <SatoslimPanel title="Price and pharmacy questions" description={`What became of each one. Last ${COMMENT_LISTED_DAYS} days, the newest ${COMMENT_LATEST_ROWS}. Thanks, tags and jokes are not kept.`}>
         <CommentRows empty="No price question yet." rows={overview?.rows ?? null}>
           {(row) => <p className="break-words text-slate-700">{commentOutcomeWords(row, now, settings?.enabled === true)}</p>}
         </CommentRows>
