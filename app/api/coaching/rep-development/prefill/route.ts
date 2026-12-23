@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 // What Phoenix CRM already knows about one coaching visit (owner, 13 Dec 2026, part B): the calls the
 // District Manager observed with the rep that day, the specialties visited, and his next planned day
 // with the rep. `?rep=<hr id>&date=YYYY-MM-DD`. Read with the `update` grant, because only the District
-// Manager who writes the rep's reports is answered — the service asks canFillForRep again.
+// Manager who writes the rep's reports is answered — the service asks canWriteCoachingReportForRep again (his District Manager, or the Training Manager).
 
 export async function GET(request: Request) {
   try {

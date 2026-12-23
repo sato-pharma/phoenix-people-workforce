@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: a508021d-327c-4abf-84c3-8e7f542eb230
-  modified: 2026-09-21T02:15:01.639Z
+  modified: 2026-12-23T06:45:23.020Z
 ---
 
 **There are TWO stores, pruned by TWO different keys.** Never conclude that session
@@ -46,5 +46,11 @@ history, where deleting it later would not remove it. The readable record IS
 committed, as `docs/recovery-2026-09-21.md` (PR #4161), so it reaches every session
 and worktree without depending on one folder on one disk.
 
-**Changing either key is a `settings.json` edit - always the owner's own paste,
-never via sed or node.** See [[automode-allow-cannot-authorize-editing-the-permission-config]].
+**Both keys are 14 since 23 Dec 2026** (his "Apply both"; they were 7, so nothing before
+17 Dec could be read back that day). One week of chats weighed about 6 GB. Backup:
+`~/.claude/settings.json.bak-20261223-pre-600k`. The master copy
+`F:\Claude Recovery 2026-09-21\` was not found on F: on 23 Dec.
+
+**Changing either key is a `settings.json` edit on his word only, never via sed or
+node.** The Edit tool did it on 23 Dec after his yes in chat; if it is refused, he
+pastes it. See [[automode-allow-cannot-authorize-editing-the-permission-config]].

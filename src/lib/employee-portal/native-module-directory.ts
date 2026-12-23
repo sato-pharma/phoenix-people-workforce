@@ -120,6 +120,7 @@ const MODULE_PLACEMENT: Readonly<Record<string, { icon: string; section: NativeM
   "/employee-portals/direct-orders-in-my-area": { icon: "search-outline", section: "Sales Data" },
   "/employee-portals/satoslim": { icon: "bag-handle-outline", section: "Sales Data" },
   "/employee-portals/satoslim/chats": { icon: "chatbubbles-outline", section: "Sales Data" },
+  "/employee-portals/satoslim/comments": { icon: "chatbox-ellipses-outline", section: "Sales Data" },
   // ── Performance ───────────────────────────────────────────────────────────────────────────────
   "/employee-portals/sales-vs-target": { icon: "speedometer-outline", section: "Performance" },
   "/employee-portals/monthly-closing": { icon: "checkmark-done-outline", section: "Performance" },
@@ -171,6 +172,7 @@ const MODULE_PLACEMENT: Readonly<Record<string, { icon: string; section: NativeM
   "/employee-portals/market-awareness": { icon: "megaphone-outline", section: "Marketing & ROI" },
   "/employee-portals/marketing-functions": { icon: "calendar-outline", section: "Marketing & ROI" },
   "/employee-portals/marketing-feedback": { icon: "chatbox-ellipses-outline", section: "Marketing & ROI" },
+  "/employee-portals/clinical-trials": { icon: "flask-outline", section: "Marketing & ROI" },
   "/employee-portals/marketing-requests/validation": { icon: "shield-checkmark-outline", section: "Marketing & ROI" },
   "/employee-portals/marketing-requests": { icon: "send-outline", section: "Marketing & ROI" },
   "/employee-portals/marketing-requests/control": { icon: "options-outline", section: "Marketing & ROI" },

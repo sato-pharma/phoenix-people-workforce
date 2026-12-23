@@ -4,10 +4,11 @@ import {
   AnthropicRequestError,
   callAnthropicMessages,
   hasAnthropicApiKey,
+  paidByItsOwnKeyAlone,
   resolveAnthropicModel,
 } from "@/lib/ai/anthropic-fallback";
 import { aiProviderLabel, recordAiCall, type AiCallComponent, type AiCallProvider, type AiCallRecord } from "@/lib/observability/ai-metrics";
-import { logError } from "@/lib/observability/log";
+import { logError, logInfo } from "@/lib/observability/log";
 
 type OpenAiEnv = Record<string, string | undefined>;
 type ResponseCreateInput = Parameters<OpenAI["responses"]["create"]>[0];
@@ -92,13 +93,16 @@ export function resolveAiProviderMode(env: OpenAiEnv = process.env): AiProviderM
  * Whether ANY AI provider is configured — the gate every feature asks before it offers AI. This is the
  * answer to "is AI available", which `hasOpenAiApiKey` stopped being the day Anthropic became a second
  * provider (2026-10-18): a feature gated on the OpenAI key alone would have switched itself off with
- * a perfectly good Anthropic key sitting beside it.
+ * a perfectly good Anthropic key sitting beside it. A feature with an Anthropic key of its own (Satoslim's
+ * WhatsApp reader, `component` "satoslim_whatsapp") counts that key too; no other feature does. One that only its
+ * own key may pay for ("satoslim_comments") counts nothing else, so `AI_PROVIDER=openai` leaves it without any.
  */
-export function hasAiApiKey(env: OpenAiEnv = process.env) {
+export function hasAiApiKey(env: OpenAiEnv = process.env, component?: string) {
   const mode = resolveAiProviderMode(env);
+  if (paidByItsOwnKeyAlone(component)) return mode !== "openai" && hasAnthropicApiKey(env, component);
   if (mode === "openai") return hasOpenAiApiKey(env);
-  if (mode === "anthropic") return hasAnthropicApiKey(env);
-  return hasOpenAiApiKey(env) || hasAnthropicApiKey(env);
+  if (mode === "anthropic") return hasAnthropicApiKey(env, component);
+  return hasOpenAiApiKey(env) || hasAnthropicApiKey(env, component);
 }
 
 // OpenAI answering "out of credit" or "bad key" does not heal on its own, so once it has said so the
@@ -142,17 +146,31 @@ export function isOpenAiUnavailable(nowMs = Date.now()) {
   return nowMs < openAiUnavailableUntilMs;
 }
 
-/** The providers to try, in order. Only an environment with BOTH keys ever gets a second entry. */
+/**
+ * The providers to try, in order. Only an environment with BOTH keys ever gets a second entry.
+ *
+ * 🔴 `AI_PROVIDER=anthropic` KEEPS CLAUDE FIRST AND OPENAI AS ITS BACKUP (owner, 21 Dec 2026, "OpenAI takes
+ * over"). That day both Anthropic keys were one organization out of credit and every AI feature stopped from
+ * 02:25 Cairo, while the pin left OpenAI unasked. Now OpenAI is the second leg, asked only when Claude's account
+ * refuses (`shouldFailOverToNextProvider`: credit or key) — never first, and skipped while its own back-off
+ * window says it is dead too. With no Anthropic key the pin stays Claude alone, so "not configured" still says so.
+ *
+ * 🔴 A FEATURE ITS OWN ANTHROPIC KEY ALONE PAYS FOR IS NEVER OFFERED TO OPENAI, whatever the pin or the back-off says.
+ */
 export function planAiProviders(
   env: OpenAiEnv = process.env,
   nowMs = Date.now(),
   unavailableUntilMs = openAiUnavailableUntilMs,
+  component?: string,
 ): AiProviderName[] {
+  if (paidByItsOwnKeyAlone(component)) return ["anthropic"];
   const mode = resolveAiProviderMode(env);
   if (mode === "openai") return ["openai"];
-  if (mode === "anthropic") return ["anthropic"];
   const openAi = hasOpenAiApiKey(env);
-  const anthropic = hasAnthropicApiKey(env);
+  const anthropic = hasAnthropicApiKey(env, component);
+  if (mode === "anthropic") {
+    return anthropic && openAi && nowMs >= unavailableUntilMs ? ["anthropic", "openai"] : ["anthropic"];
+  }
   if (!anthropic) return ["openai"];
   if (!openAi) return ["anthropic"];
   return nowMs < unavailableUntilMs ? ["anthropic", "openai"] : ["openai", "anthropic"];
@@ -161,10 +179,16 @@ export function planAiProviders(
 /**
  * The plan with `prefer` moved to the front — the caller that measured one provider reading its own
  * task better (the signboard reader, 2026-10-18). A pin or a missing key leaves the plan one entry
- * long, and no preference adds the provider it left out.
+ * long, and no preference adds the provider it left out. Under `AI_PROVIDER=anthropic` OpenAI is the
+ * backup only, so a preference for it never moves it in front of Claude.
  */
-export function preferAiProvider(plan: AiProviderName[], prefer?: AiProviderName): AiProviderName[] {
+export function preferAiProvider(
+  plan: AiProviderName[],
+  prefer?: AiProviderName,
+  mode: AiProviderMode = resolveAiProviderMode(),
+): AiProviderName[] {
   if (!prefer || plan[0] === prefer || !plan.includes(prefer)) return plan;
+  if (mode === "anthropic" && prefer === "openai") return plan;
   return [prefer, ...plan.filter((provider) => provider !== prefer)];
 }
 
@@ -229,11 +253,32 @@ function rescuedBy(code: PhoenixOpenAiErrorCode, failoverTo: AiProviderName | un
   return failoverTo && shouldFailOverToNextProvider(code) ? failoverTo : undefined;
 }
 
-/** The outcome fields `recordAiCall` takes for a failed leg: a rescued one is `failed_over`, never `error`. */
-function legOutcome(
+/** Did the answer stop because it did not fit? The Claude leg's own words for it (anthropic-fallback.ts). */
+export function aiAnswerRanOutOfRoom(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return /max_tokens|max_output_tokens/i.test(message);
+}
+
+/**
+ * Whether this failed leg is one its caller reads again in parts — the one failure that is reported as
+ * `read_again`, with no failure row and no error line. Both halves are needed: the caller must have said it
+ * reads again, AND the answer must have run out of room. A timeout on the same read is still a lost read.
+ */
+export function outOfRoomReadAgain(params: Pick<CreateResponseTextParams, "outOfRoomIsReadAgain">, error: unknown): boolean {
+  return params.outOfRoomIsReadAgain === true && aiAnswerRanOutOfRoom(error);
+}
+
+/**
+ * The outcome fields `recordAiCall` takes for a failed leg: a rescued one is `failed_over`, never `error`,
+ * and one its caller reads again in parts is `read_again`. Out of room is code `failed`, which never fails
+ * over, so the two cannot meet.
+ */
+export function legOutcome(
   code: PhoenixOpenAiErrorCode,
   failoverTo: AiProviderName | undefined,
+  readAgain = false,
 ): Pick<AiCallRecord, "failedOverTo" | "status"> {
+  if (readAgain) return { status: "read_again" };
   const failedOverTo = rescuedBy(code, failoverTo);
   return failedOverTo ? { failedOverTo, status: "failed_over" } : { status: "error" };
 }
@@ -382,6 +427,14 @@ export type CreateResponseTextParams = {
    */
   signal?: AbortSignal;
   /**
+   * The caller reads the same picture again in smaller parts when this answer runs out of room — the
+   * signboard reader's whole-photo read, which hands a full board to `readInParts`. Set, an answer that ran
+   * out of room is NOT an AI failure: it writes no failure row, logs at INFO and reports `read_again`
+   * (`outOfRoomReadAgain`). Unset — every other caller, and each quarter's own read — it is a failure like
+   * any other. Only the Claude leg can run out of room here: OpenAI hands back its cut answer as an answer.
+   */
+  outOfRoomIsReadAgain?: boolean;
+  /**
    * Which provider answers FIRST when both keys are set and `AI_PROVIDER` pins neither — the other is
    * still the second resort when this one's account is dead. Unset keeps the default order.
    */
@@ -403,7 +456,7 @@ export type CreateResponseTextParams = {
  */
 export async function createOpenAiResponseText(params: CreateResponseTextParams) {
   const requestedModel = params.model?.trim() || resolveOpenAiEmailModel();
-  const plan = preferAiProvider(planAiProviders(), params.preferProvider);
+  const plan = preferAiProvider(planAiProviders(process.env, Date.now(), undefined, params.component), params.preferProvider);
   const budgetMs = params.timeoutMs ?? OPENAI_EMAIL_TIMEOUT_MS;
   const startedAt = Date.now();
   let lastFailure: PhoenixOpenAiError | null = null;
@@ -477,10 +530,12 @@ async function runAnthropicResponse(
   const startedAt = Date.now();
 
   try {
-    if (!hasAnthropicApiKey()) {
+    if (!hasAnthropicApiKey(process.env, component)) {
       throw new PhoenixOpenAiError("not_configured", "ANTHROPIC_API_KEY is not configured.");
     }
     const reply = await callAnthropicMessages({
+      // A feature with a key of its own (Satoslim's WhatsApp reader) is asked on it first; no other feature sees it.
+      component,
       format: params.text.format,
       input: params.input,
       instructions: params.instructions,
@@ -525,7 +580,8 @@ async function runAnthropicResponse(
     };
   } catch (error) {
     if (params.signal?.aborted) throw cancelledByCaller();
-    const normalized = normalizeAnthropicError(error, params.purpose, failoverTo);
+    const readAgain = outOfRoomReadAgain(params, error);
+    const normalized = normalizeAnthropicError(error, params.purpose, failoverTo, readAgain);
     recordAiCall({
       component,
       errorCode: normalized.code,
@@ -534,7 +590,7 @@ async function runAnthropicResponse(
       // The account that gave the last refusal: the second, when the first was out of credit too.
       provider: error instanceof AnthropicRequestError ? (error.account ?? "anthropic") : "anthropic",
       purpose: params.purpose,
-      ...legOutcome(normalized.code, failoverTo),
+      ...legOutcome(normalized.code, failoverTo, readAgain),
     });
     throw normalized;
   }
@@ -542,22 +598,29 @@ async function runAnthropicResponse(
 
 // The Anthropic twin of `normalizeOpenAiError`: one PhoenixOpenAiError out, the key redacted from what
 // is logged, and nothing but status / request id / code in the labels.
-function normalizeAnthropicError(error: unknown, context: string, failoverTo?: AiProviderName) {
+function normalizeAnthropicError(error: unknown, context: string, failoverTo?: AiProviderName, readAgain = false) {
   if (error instanceof PhoenixOpenAiError) return error;
   const failure = error instanceof AnthropicRequestError ? error : null;
   const detail = sanitizeOpenAiLogMessage(messageFrom(error));
   const rescued = rescuedBy(failure?.code ?? "failed", failoverTo);
-  logError(
-    rescued ? `Anthropic request failed over to ${aiProviderLabel(rescued)}: ${detail}` : `Anthropic request failed: ${detail}`,
-    {
-      labels: {
-        event: rescued ? "anthropic_failed_over" : "anthropic_request_failed",
-        context,
-        status: failure?.status ?? null,
-        requestId: failure?.requestId ?? null,
+  const where = { context, status: failure?.status ?? null, requestId: failure?.requestId ?? null };
+  if (readAgain) {
+    // INFO, never ERROR: an ERROR line is also an error-board row (log.ts persists every one), and this
+    // answer is already being read again in parts. Its own event keeps it findable in the log stream.
+    logInfo(`Anthropic answer ran out of room, and its caller reads the picture again in parts: ${detail}`, {
+      labels: { event: "anthropic_out_of_room_read_again", ...where },
+    });
+  } else {
+    logError(
+      rescued ? `Anthropic request failed over to ${aiProviderLabel(rescued)}: ${detail}` : `Anthropic request failed: ${detail}`,
+      {
+        labels: {
+          event: rescued ? "anthropic_failed_over" : "anthropic_request_failed",
+          ...where,
+        },
       },
-    },
-  );
+    );
+  }
   return new PhoenixOpenAiError(failure?.code ?? "failed", detail, {
     requestId: failure?.requestId,
     status: failure?.status,

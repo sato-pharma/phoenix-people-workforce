@@ -410,6 +410,26 @@ export function computePhoenixCoverageDoctors(input: PhoenixRepInput): PhoenixCo
   });
 }
 
+/**
+ * Rule 7's norm for one doctor: the visits his grade asks for in a month, on the AM standard when he
+ * sits on the AM list alone and the PM standard otherwise (PM A 3 · B 2 · C 1, AM A 1). Null when he
+ * is ungraded or his grade carries no norm, and a stored 0 means no norm too.
+ *
+ * THE ONE PLACE THE NORM IS DECIDED — the KPIs' frequency and the Phoenix CRM List's chip both ask
+ * it, so a doctor's "Below" on his rep's list and on the Frequency report can never disagree (owner,
+ * 19 Dec 2026: the List compares visits with the norm, not with the plan).
+ */
+export function frequencyNormFor(
+  lists: ReadonlySet<CrmListType> | undefined,
+  grade: string | null | undefined,
+  standards: RepKpiStandards = DEFAULT_REP_KPI_STANDARDS,
+): number | null {
+  const standard = lists?.has("AM") && !lists.has("PM") ? standards.AM : standards.PM;
+  const tier = kpiGradeTierOf(grade);
+  const rawNorm = tier ? standard.frequencyNorms[tier] : null;
+  return rawNorm != null && rawNorm > 0 ? rawNorm : null;
+}
+
 /** Rule 7 for one doctor: at least the norm passes, an ungraded doctor is left out. */
 function gradeFrequency(required: number | null, actual: number): DoctorFrequency {
   const status: DoctorFrequencyStatus =
@@ -559,13 +579,8 @@ function scorePhoenixRep(input: PhoenixRepInput): {
   // Frequency (rule 7) — the month's planned doctors against their grade norm. ONE function decides a
   // doctor's norm for the KPI count below and for the Frequency report's per-doctor list, so the list
   // can never disagree with the percentage beside it.
-  const normFor = (contact: number, planGrade: string | null): number | null => {
-    const lists = listsByContact.get(contact);
-    const standard = lists?.has("AM") && !lists.has("PM") ? standards.AM : standards.PM;
-    const tier = kpiGradeTierOf(panelGrade.get(contact) ?? planGrade);
-    const rawNorm = tier ? standard.frequencyNorms[tier] : null;
-    return rawNorm != null && rawNorm > 0 ? rawNorm : null;
-  };
+  const normFor = (contact: number, planGrade: string | null): number | null =>
+    frequencyNormFor(listsByContact.get(contact), panelGrade.get(contact) ?? planGrade, standards);
   let met = 0;
   let below = 0;
   let ungraded = 0;

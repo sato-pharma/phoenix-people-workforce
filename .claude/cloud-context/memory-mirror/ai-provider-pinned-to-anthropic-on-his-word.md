@@ -1,14 +1,16 @@
 ---
 name: ai-provider-pinned-to-anthropic-on-his-word
-description: "Since 26 Oct 2026 ~00:00 Cairo production runs AI_PROVIDER=anthropic on BOTH Railway services (owner's pick) — OpenAI is never asked until he says to remove it, even after its key is fixed."
+description: "Production runs AI_PROVIDER=anthropic on BOTH Railway services (his pick, 26 Oct 2026). Since 21 Dec 2026 (his word, \"OpenAI takes over\") the pin keeps Claude FIRST and OpenAI as the backup when every Anthropic key refuses."
 metadata:
   node_type: memory
   type: project
-  originSessionId: 6c55ac05-7a8e-4bd0-b489-b353be8a0999
-  modified: 2026-10-25T21:00:57.945Z
+  originSessionId: a898f449-a54d-447a-86d5-7ce7f549cd63
+  modified: 2026-12-21T21:26:51.124Z
 ---
 
-Owner chose "Anthropic first" on 25 Oct 2026 ~23:59 Cairo, after OpenAI had refused its key (401) on every call since 24 Oct 20:48 and every call had already been rescued by Anthropic account 1. Set `AI_PROVIDER=anthropic` on `phoenix-people-workforce` and `phoenix-workforce-worker` (production). The pin keeps both Anthropic accounts in order (key 1 → key 2); Groq speech-to-text is unaffected.
+Owner chose "Anthropic first" on 25 Oct 2026 ~23:59 Cairo, after OpenAI had refused its key (401) on every call since 24 Oct 20:48. Set `AI_PROVIDER=anthropic` on `phoenix-people-workforce` and `phoenix-workforce-worker` (production). The pin keeps the Anthropic accounts in order (key 1 → key 2); Groq speech-to-text is unaffected.
 
-**Why:** he asked why Anthropic was not used instead of OpenAI; he chose the pin over the automatic order.
-**How to apply:** a fixed or replaced OpenAI key does NOTHING while this pin is set — remove `AI_PROVIDER` from both services when he says to bring OpenAI back. Never remove it on your own reading. Rule: `.claude/rules/platform.md`, "AI providers".
+**Changed 21 Dec 2026 ~23:40 Cairo, his answer "OpenAI takes over (Recommended)":** both shared Anthropic keys (`ANTHROPIC_API_KEY`, `ANTHROPIC_API_KEY_2`) turned out to be ONE organization, out of credit from 02:25, and every AI feature stopped while the pin left OpenAI unasked. Now, under the same pin, Claude stays first and OpenAI answers only when every Anthropic key refuses for credit or key (`planAiProviders`, `planSalesAi`). OpenAI was out of credit that night too, so the backup needs his top-up to work.
+
+**Why:** he wants Claude as the writer but never again a whole day with no AI because one account ran dry.
+**How to apply:** keep the pin; never move OpenAI first, never remove `AI_PROVIDER` on your own reading. A fallback only helps if it is a different, funded account — two keys of one organization are one account. Rule: `.claude/rules/platform-ai.md`, first bullet.

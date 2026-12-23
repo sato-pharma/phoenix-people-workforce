@@ -20,6 +20,8 @@ const OPERATOR_WATCH_EVENTS: ReadonlySet<string> = new Set([
   "marketing_pharmacy_code_sync_notice",
   // Built for him on 15 Dec 2026: the weekly careers-page index check.
   "search_console_not_indexed",
+  // Built for him on 23 Dec 2026: petrol changed.
+  "fuel_price_changed",
   "tablet_fleet_watch",
   "whatsapp_handset_echoes_off",
   "whatsapp_handset_open_reminder",
@@ -57,6 +59,7 @@ const OPERATOR_WATCH_EVENTS: ReadonlySet<string> = new Set([
   "background_jobs_run_failed",
 
   // Recruitment alarms and nudges, each written as never email in its own file.
+  "recruitment_facebook_leads_unhealthy",
   "recruitment_inbound_intake_dead_letter",
   "recruitment_inbound_intake_spike",
   "recruitment_stale_send_nudge",

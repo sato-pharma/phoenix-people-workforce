@@ -2121,6 +2121,14 @@ const employeePortalNavigationSectionSeeds = [
         permissions: [{ resource: "marketing_field_feedback", action: "read" }],
         roles: ["Product Manager", "Group Product Manager", "Marketing Manager", "National Sales Manager", "CEO", "Super Admin"],
       },
+      {
+        // Competitor trials from ClinicalTrials.gov (owner, 2026-12-22), for the same seats as the sheet above.
+        href: "/employee-portals/clinical-trials",
+        icon: FlaskConical,
+        label: "Clinical Trials",
+        permissions: [{ resource: "marketing_functions", action: "read" }],
+        roles: ["Product Manager", "Group Product Manager", "Marketing Manager", "CEO", "Super Admin"],
+      },
     ],
     label: "Marketing Functions",
   },
@@ -3907,7 +3915,7 @@ export const payrollManagementPageItems: readonly AdminToolsPageItem[] = [
     href: "/admin/payroll-copilot",
     icon: Sparkles,
     label: "Payroll Copilot",
-    description: "AI-assisted payroll assembly, review, and deduction recommendations.",
+    description: "Payroll assembly, review, and deduction recommendations.",
     permissions: [{ resource: "payroll" }],
     roles: ["CEO", "Super Admin"],
     excludedRoles: ["CEO"],
@@ -4043,10 +4051,10 @@ export const marketingRoiPageItems: readonly AdminToolsPageItem[] = [
     ],
   },
   {
-    href: "/admin/sales-marketing-intelligence",
+    href: "/admin/roi-dashboard",
     icon: ChartColumnBig,
     label: "ROI Dashboard",
-    description: "Marketing ROI & Customer Intelligence BI dashboard — spend vs. realized sales, coverage gaps, customer impact.",
+    description: "Marketing ROI at a glance — spend vs. realized sales, coverage gaps, customer impact.",
     roles: ["Super Admin", "CEO", "SFE Manager"],
   },
   {
@@ -4072,6 +4080,14 @@ export const marketingRoiPageItems: readonly AdminToolsPageItem[] = [
     icon: ClipboardList,
     label: "Marketing Functions",
     description: "Each Product Manager's Monthly Marketing Functions sheet: planned, actual, and where each item stands.",
+    permissions: [{ resource: "marketing_functions", action: "read" }],
+    roles: ["Super Admin", "CEO"],
+  },
+  {
+    href: "/admin/clinical-trials",
+    icon: FlaskConical,
+    label: "Clinical Trials",
+    description: "Trials around the world of our active ingredients, and of other treatments for the diseases our products are sold for, from ClinicalTrials.gov.",
     permissions: [{ resource: "marketing_functions", action: "read" }],
     roles: ["Super Admin", "CEO"],
   },
@@ -4741,7 +4757,7 @@ export const crmPageItems: readonly AdminToolsPageItem[] = [
     roles: ["Super Admin", "SFE Manager"],
   },
   {
-    // Cut from Field Coaching (2026-08-02): double-visit intelligence is CRM visit data.
+    // Cut from Field Coaching (2026-08-02): double-visit analytics is CRM visit data.
     href: "/admin/double-visit-analytics",
     icon: UsersRound,
     label: "Double Visit Analytics",
@@ -5938,7 +5954,7 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
         sectionId: "hub-marketing-roi",
         hrefs: [
           "/admin/marketing-roi-tracker",
-          "/admin/sales-marketing-intelligence",
+          "/admin/roi-dashboard",
           "/admin/marketing-requests/roi-tracking",
           "/admin/marketing-requests/manager-scorecard",
           "/admin/marketing-roi-report",
@@ -5966,6 +5982,7 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
           // Dr. Rasha's two sheets: a Product Manager's month and his field visit forms (2026-11-10).
           "/admin/marketing-functions",
           "/admin/marketing-feedback",
+          "/admin/clinical-trials",
           // Visual Aids is marketing MATERIAL the field uses, managed like a request's artwork, so it
           // sits beside Market Awareness rather than being appended silently to the first band.
           "/admin/visual-aids",

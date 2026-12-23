@@ -18,6 +18,8 @@ import type { PhoenixRole } from "@/lib/auth/permissions";
 export const TALENT_ACQUISITION_HIDDEN_EVENT_TYPES: readonly string[] = [
   "recruitment_whatsapp_text_only",
   "recruitment_whatsapp_unreadable_cv",
+  "recruitment_whatsapp_buyer",
+  "recruitment_facebook_leads_unhealthy",
   "recruitment_whatsapp_intake_unhealthy",
   "recruitment_inbound_intake_dead_letter",
   "recruitment_inbound_intake_spike",

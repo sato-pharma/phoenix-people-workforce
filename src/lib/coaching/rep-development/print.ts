@@ -20,6 +20,7 @@ import {
   fieldCoachingFollowUpOutcomes,
   fieldCoachingHeaderLabels,
   fieldCoachingLabels,
+  fieldCoachingNextVisitLabels,
   fieldCoachingNotObserved,
   fieldCoachingScale,
   fieldCoachingSections,
@@ -34,6 +35,8 @@ export type FieldCoachingPrintInput = {
   /** The site's own address, so the mark loads in a window opened from the page. */
   origin: string;
   repName: string;
+  /** The writer's title: "District Manager", or "Training Manager" on her own report. */
+  coachLabel?: string;
   coachName: string;
   territory: string;
   lineName: string;
@@ -44,6 +47,8 @@ export type FieldCoachingPrintInput = {
   scores: Readonly<Record<string, number>>;
   notObserved: readonly string[];
   observations: Readonly<Record<string, string>>;
+  /** The writer's own action / support for the next visit, per skill (optional on every skill). */
+  nextVisitActions?: Readonly<Record<string, string>>;
   /** The Training Manager's action for the next visit, per skill. */
   tmActions: Readonly<Record<string, string>>;
   followUp: readonly FieldCoachingFollowUpItem[];
@@ -131,7 +136,7 @@ export function fieldCoachingPrintHtml(input: FieldCoachingPrintInput): string {
   const averageOf = (key: string) => summary.sections.find((entry) => entry.key === key)?.average ?? null;
   const facts: Array<[string, string]> = [
     [fieldCoachingHeaderLabels.rep, input.repName],
-    [fieldCoachingHeaderLabels.districtManager, input.coachName],
+    [input.coachLabel ?? fieldCoachingHeaderLabels.districtManager, input.coachName],
     [fieldCoachingHeaderLabels.territory, input.territory],
     [fieldCoachingHeaderLabels.visitDate, day(input.visitDate)],
     [fieldCoachingHeaderLabels.line, input.lineName],
@@ -158,7 +163,9 @@ export function fieldCoachingPrintHtml(input: FieldCoachingPrintInput): string {
   const firstHalf = fieldCoachingSections.filter((section) => section.number <= 4);
   const secondHalf = fieldCoachingSections.filter((section) => section.number > 4);
   const tmActions = listTrainingManagerActions({ ...input.tmActions });
-  const actions = input.actionPlan.filter((row) => Object.values(row).some((value) => String(value ?? "").trim()));
+  // The writer's own action / support per skill, in the paper's order (the same lister: it reads any skill's text).
+  const nextVisitActions = listTrainingManagerActions({ ...(input.nextVisitActions ?? {}) });
+  const actions =input.actionPlan.filter((row) => Object.values(row).some((value) => String(value ?? "").trim()));
 
   return `<!DOCTYPE html>
 <html lang="en" dir="ltr">
@@ -219,6 +226,16 @@ export function fieldCoachingPrintHtml(input: FieldCoachingPrintInput): string {
     <tr><td class="k">${fieldCoachingLabels.nextVisit}</td><td class="v">${text(day(input.nextVisitDate))}</td></tr>
     <tr><td class="k">${fieldCoachingLabels.followUpFocus}</td><td class="v">${text(input.followUpFocus)}</td></tr>
   </tbody></table>
+  ${
+    nextVisitActions.length === 0
+      ? ""
+      : `<h3>${escapeHtml(fieldCoachingNextVisitLabels.heading)}</h3>
+  <table>
+    <colgroup><col style="width:34%"><col></colgroup>
+    <thead><tr><th>${fieldCoachingLabels.skill}</th><th>${escapeHtml(fieldCoachingNextVisitLabels.write)}</th></tr></thead>
+    <tbody>${nextVisitActions.map((entry) => `<tr><td>${text(entry.name)}</td><td>${text(entry.text)}</td></tr>`).join("")}</tbody>
+  </table>`
+  }
   ${
     tmActions.length === 0
       ? ""

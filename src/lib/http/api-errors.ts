@@ -1,4 +1,6 @@
-import { logError } from "@/lib/observability/log";
+import { isAbandonedIncomingRequest } from "@/lib/error-monitor/benign-disconnect";
+import { OutsideReplyError } from "@/lib/http/outside-reply";
+import { logError, logInfo } from "@/lib/observability/log";
 
 export class ApiError extends Error {
   code: string;
@@ -122,6 +124,22 @@ export function isInfrastructureError(error: unknown): boolean {
 }
 
 /**
+ * True for the errors the JavaScript engine itself raises for a programming fault. SyntaxError is
+ * left out on purpose: `request.json()` raises it for a malformed body, which is the caller's own
+ * mistake and stays a 400. An outside service's malformed reply is named where it is read
+ * (`readOutsideJson`, outside-reply.ts), because once thrown the two look the same.
+ */
+export function isRuntimeFault(error: unknown): boolean {
+  return (
+    error instanceof TypeError ||
+    error instanceof RangeError ||
+    error instanceof ReferenceError ||
+    error instanceof URIError ||
+    error instanceof EvalError
+  );
+}
+
+/**
  * The message that may safely be shown to an API caller.
  *
  * Drop-in replacement for the `error instanceof Error ? error.message : fallback` idiom. Behaviour
@@ -146,10 +164,13 @@ export function clientSafeErrorMessage(
   fallbackMessage: string,
   options?: { report?: boolean },
 ): string {
-  if (isInfrastructureError(error)) {
+  // A runtime fault's text is the engine's, never a sentence for the person (see toApiError).
+  if (isInfrastructureError(error) || isRuntimeFault(error)) {
     if (options?.report !== false) reportRedactedError(error, fallbackMessage);
     return fallbackMessage;
   }
+  // Its sentence is ours and is shown; the broken reply behind it is still a fault somebody must see.
+  if (error instanceof OutsideReplyError && options?.report !== false) reportOutsideReply(error);
   if (error instanceof Error) return error.message || fallbackMessage;
   return fallbackMessage;
 }
@@ -204,8 +225,20 @@ export function describeUnexpectedError(error: unknown): string {
  * happened to it, so a page or route that never logged turned a real database failure into the
  * fallback sentence and nothing else — no line, no app_error_events row (risk review of #6295,
  * 2026-10-23). A route that already logs will now log twice; one extra line is the cheap side.
+ *
+ * 🔴 EXCEPT THE PHONE THAT HUNG UP WHILE STILL SENDING (owner, 20 Dec 2026: "Fix the geocode error").
+ * Node's own `aborted` reset, thrown into a route's `request.json()` (`isAbandonedIncomingRequest`, the
+ * exact code-and-message pair), is nobody's fault and has nobody to answer: it becomes a quiet INFO line,
+ * searchable by its event, and leaves no app_error_events row. Phoenix CRM's routes have done the same since
+ * 27 Nov 2026 (src/lib/phoenix-crm/server/http.ts); every other route reaches it here. Measured: one
+ * "Unable to resolve captured location." row on 20 Dec 2026, 14:51 Cairo, a reverse-geocode request whose
+ * phone was gone, counted as a new error against the release that shipped next.
  */
 function reportRedactedError(error: unknown, fallbackMessage: string) {
+  if (isAbandonedIncomingRequest(error)) {
+    logInfo(`API request abandoned by the client: ${fallbackMessage}`, { labels: { event: "api_client_hung_up" } });
+    return;
+  }
   logError(`API error hidden from the caller: ${fallbackMessage}`, {
     labels: { event: "api_error_redacted" },
     error,
@@ -213,9 +246,19 @@ function reportRedactedError(error: unknown, fallbackMessage: string) {
   });
 }
 
+function reportOutsideReply(error: OutsideReplyError) {
+  logError(error.message, { labels: { event: "outside_reply_unreadable" }, error });
+}
+
 export function toApiError(error: unknown, fallbackMessage: string) {
   if (error instanceof ApiError) {
     return error;
+  }
+
+  // 503 and not 502: Cloudflare replaces an origin's 502 with its own page, and the sentence is lost.
+  if (error instanceof OutsideReplyError) {
+    reportOutsideReply(error);
+    return new ApiError(503, "outside_reply_unreadable", error.message);
   }
 
   if (error instanceof SyntaxError) {
@@ -236,6 +279,18 @@ export function toApiError(error: unknown, fallbackMessage: string) {
         STATEMENT_TIMEOUT_API_ERROR.message,
       );
     }
+    return new ApiError(500, "internal_error", fallbackMessage);
+  }
+
+  // A JAVASCRIPT RUNTIME FAULT IS A BUG, NEVER A SENTENCE WRITTEN FOR THE PERSON. A TypeError or a
+  // RangeError is thrown by the engine or a library, not by a domain rule, and both things below
+  // were wrong for one: its text was matched by keyword ("Invalid time value", "Invalid URL" hold
+  // "invalid ", so a server fault was answered 400 as the person's own bad input and logged nowhere),
+  // and otherwise it was sent whole as the 500 message ("Cannot read properties of undefined
+  // (reading 'manager_hr_id')"). It is answered with the caller's fallback and logged, like an
+  // infrastructure error. A domain rule throws a plain Error or its own class, and is untouched.
+  if (isRuntimeFault(error)) {
+    reportRedactedError(error, fallbackMessage);
     return new ApiError(500, "internal_error", fallbackMessage);
   }
 

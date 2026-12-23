@@ -193,12 +193,13 @@ export async function runWhatsAppUsernameSenderTests() {
   assert.equal((intake.rawMetadata as { bulkImport?: boolean }).bulkImport, undefined, "a username applicant is not a forwarder, so the arrival still alerts a human");
 
   // What happens after the CV is read. The owner's thank-you rule is unchanged: nothing is sent to a
-  // sender with no phone number, and the answers and buffer keyed on a number are left alone.
+  // sender with no phone number, and the buffer keyed on a number is left alone. Their answers are kept
+  // on their user id, and reach the record like anybody's.
   const followUpsModule = await import("../src/lib/recruitment/inbound/whatsapp-cv-follow-ups.ts");
-  const created = { historical: false, isImport: false, outcome: "candidate_created" as const };
+  const created = { historical: false, isImport: false, matchReason: undefined, outcome: "candidate_created" as const };
   const noPhoneFollowUps = followUpsModule.decideWhatsAppCvFollowUps({ ...created, hasPhone: false });
   assert.equal(noPhoneFollowUps.acknowledge, false, "a username sender is never sent the CV acknowledgement");
-  assert.equal(noPhoneFollowUps.applyAnswers, false, "no classification answers exist for a sender we never asked");
+  assert.equal(noPhoneFollowUps.applyAnswers, true, "what they answered before the CV was read reaches their record");
   assert.equal(noPhoneFollowUps.clearBuffer, false, "the text buffer is keyed on a phone number");
   assert.equal(noPhoneFollowUps.mirrorToOwner, true, "the owner still sees the new applicant on Telegram");
   const phoneFollowUps = followUpsModule.decideWhatsAppCvFollowUps({ ...created, hasPhone: true });
@@ -287,7 +288,7 @@ export async function runWhatsAppUsernameSenderTests() {
   const noPhoneAt = webhook.indexOf("if (!message.from) {");
   assert.ok(noPhoneAt > 0, "the webhook still has a branch for a sender with no phone number");
   const noPhoneBlock = webhook.slice(noPhoneAt, webhook.indexOf("recordUnattributedWhatsAppMessage(", noPhoneAt));
-  assert.match(noPhoneBlock, /if \(message\.document\)[\s\S]*enqueueInbound\(/, "a username sender's CV is queued for intake, not only recorded");
+  assert.match(noPhoneBlock, /if \(message\.document\)[\s\S]*enqueueCv\(/, "a username sender's CV is queued for intake, not only recorded");
   assert.doesNotMatch(
     noPhoneBlock,
     /bufferWhatsAppMessage|takeRecentWhatsAppMessages|handleTextOnlyMessage|sendWhatsApp/,

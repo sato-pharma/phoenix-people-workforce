@@ -1044,3 +1044,34 @@ go, one of them approved by a person. **Refusing every plate with
 another name on it was measured and dropped:** it would lose 388 confirms, and a person had approved 38 of the 50 reviewed,
 because the list often carries the wrong middle name. Of what is left, most cannot be told apart by the plate: one doctor
 listed twice, two-word names shared by two people, and hospitals with a general name such as المركز الطبي.
+
+## One board, read once (2026-12-20)
+
+On 20 December one rep photographed five doctors at the El Kot Medical Group in Al-Balyana between 13:04 and 13:10
+Cairo, all within about 20 m of each other on one front. The front carries every doctor's plate, so each whole reading
+ran out of room. Dr عصام القاضي's own photo at 13:09 waited until 13:49, although the 13:06 and 13:07 photos had already
+read his name on that same front. The owner asked for it to stop ("Reuse board readings").
+
+Before a doctor's photo is read, `boardReadingThatNamesHim` (`signboard-rules.ts`) now asks the stored readings of
+photos taken within 30 m and 30 days of his whether they name him, nearest first. It uses the same judge his own photo
+gets. The door, the night's pass and the held re-read all ask this first (`server/signboard-check.ts`). A confirmation
+keeps `readFrom` (which photo, how far away, when it was taken) and that photo's signs. The Place checks evidence says
+"Read on another photo of the same board, N m away; this photo was not read."
+
+What it never does:
+
+- **It never files a doctor as someone else.** That photo was pointed at another doctor's plate, so it can show he is
+  on the board but never that he is not. Anything short of a match leaves his own photo to be read as before.
+- **A borrowed reading never lends again.** Otherwise one board would walk down a street 30 m at a time.
+- **It never lends to the wrong places.** An AM place, a one-word name or a name on paper (`no_plate`) is never confirmed
+  this way. A test, seated, retired or photo-less place never lends, and neither does a place's own earlier reading. The
+  distance is measured from the photo's own position, never from the pin.
+
+Replayed on production's 1,907 doctors' photo places of the last 30 days: 465 had another reading that near. It
+confirmed 103 of them. 102 were doctors whose own photo had also confirmed them; one had been filed never readable. It
+confirmed no doctor whose own photo named someone else. To test it, the names of random other doctors were matched
+against the same readings: 4 matched in 2,573 tries (0.16%). The matcher's own rate on doctors' own photos of the same
+boards is 25 in 11,170 (0.22%). Matching only the names the reader split out was worse (8 in 2,574), so the whole text is
+used, as at the door.
+
+Not changed: the rep's own signboard retake, which is a new photo, and the building read.

@@ -298,7 +298,7 @@ export function runPhoenixCrmDayStartTests(): void {
 
     const team = source("src/lib/phoenix-crm/server/team.ts");
     assert.ok(
-      team.includes("loadDayStartsBySeat(seatIds, isTest, viewer.visitDay)"),
+      team.includes("loadDayStartsBySeat(seatIds, isTest, viewer.visitDay, { rows: board?.dayStarts })"),
       "the Team tab asks for the VISIT day — the same day its own figures are for, not the calendar date",
     );
   }

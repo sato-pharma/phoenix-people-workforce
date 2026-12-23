@@ -30,6 +30,7 @@ import {
   canChangeRepDevelopmentSettings,
   canFillForRep,
   canGiveHrSignOff,
+  canWriteCoachingReportForRep,
   canOpenFieldCoachingBoard,
   coachingReportLacksAScore,
   canOpenRepDevelopment,
@@ -60,6 +61,7 @@ import {
   normalizeCompliance,
   normalizeDateOnly,
   normalizeFollowUpItems,
+  normalizeNextVisitActions,
   normalizeNotObserved,
   normalizePlanRows,
   normalizeRatings,
@@ -96,11 +98,14 @@ import {
 } from "@/lib/coaching/rep-development/next-step";
 import {
   coachingReportShareProblems,
+  coachingSecondLineHrId,
   fieldCoachingChainStatus,
   isCoachingSecondLine,
+  isTrainingManagerCoachingReport,
   maySecondLineAcknowledge,
   mayTrainingManagerAcknowledge,
   mayWriteTrainingManagerActions,
+  trainingManagerSignedByRepAcknowledgement,
   type CoachingChainFacts,
 } from "@/lib/coaching/rep-development/coaching-chain";
 import {
@@ -189,6 +194,8 @@ type ReportDbRow = {
   id: string;
   rep_hr_id: string;
   coach_hr_id: string;
+  /** The writer's role when it was written: "District Manager", or "Training Manager" for her own report. */
+  coach_role: string | null;
   visit_date: string;
   visit_type: string;
   territory: string | null;
@@ -224,11 +231,13 @@ type ReportDbRow = {
   tm_actions: unknown;
   tm_actions_at: string | null;
   tm_actions_by: string | null;
+  /** The writer's own action / support for the next visit, per skill key (owner, 20 Dec 2026); optional. */
+  next_visit_actions: unknown;
   updated_at: string | null;
 };
 
 const reportColumns =
-  "id,rep_hr_id,coach_hr_id,visit_date,visit_type,territory,line_name,calls_observed,specialties,scores,observations,key_strengths,priority_areas,action_plan,next_visit_date,follow_up_focus,shared_at,rep_comments,rep_acknowledged_at,tm_acknowledged_at,tm_acknowledged_by,second_line_acknowledged_at,second_line_acknowledged_by,not_held_reason,not_held_reason_code,off_plan_reason_code,off_plan_reason,updated_at,not_observed,previous_actions_review,tm_actions,tm_actions_at,tm_actions_by";
+  "id,rep_hr_id,coach_hr_id,coach_role,visit_date,visit_type,territory,line_name,calls_observed,specialties,scores,observations,key_strengths,priority_areas,action_plan,next_visit_date,follow_up_focus,shared_at,rep_comments,rep_acknowledged_at,tm_acknowledged_at,tm_acknowledged_by,second_line_acknowledged_at,second_line_acknowledged_by,not_held_reason,not_held_reason_code,off_plan_reason_code,off_plan_reason,updated_at,not_observed,previous_actions_review,tm_actions,tm_actions_at,tm_actions_by,next_visit_actions";
 
 type SurveyDbRow = {
   id: string;
@@ -293,6 +302,8 @@ export type RepDevelopmentViewer = {
   isRep: boolean;
   /** The viewer fills the District Manager's side for this rep. */
   canFill: boolean;
+  /** The viewer writes a Field Coaching Report for this rep: his District Manager, or the Training Manager. */
+  canWriteCoaching: boolean;
   canHrSignOff: boolean;
   /** False while Rep Development is closed to Medical Reps (rollout.ts): what is shared waits for them. */
   repsCanOpen: boolean;
@@ -338,6 +349,8 @@ export type CoachingAwaitingView = {
 export type FieldCoachingReportView = {
   id: string;
   coachName: string;
+  /** The Training Manager wrote it herself: its writer is named as the Training Manager, its second line is the rep's District Manager. */
+  writtenByTrainingManager: boolean;
   visitDate: string;
   visitType: FieldCoachingVisitType;
   territory: string;
@@ -358,6 +371,8 @@ export type FieldCoachingReportView = {
   sharedAt: string | null;
   repComments: string;
   repAcknowledgedAt: string | null;
+  /** The writer's own action / support for the next visit, per skill; optional, empty when none is written. */
+  nextVisitActions: TextMap;
   /** The Training Manager's action for the next visit, per skill; empty when none is written. */
   tmActions: TextMap;
   tmActionsAt: string | null;
@@ -503,6 +518,8 @@ export type RepDevelopmentRepRow = {
   districtName: string | null;
   managerName: string | null;
   canFill: boolean;
+  /** The viewer writes a Field Coaching Report for him (canWriteCoachingReportForRep). */
+  canWriteCoaching: boolean;
   coaching: {
     count: number;
     lastVisitDate: string | null;
@@ -532,6 +549,7 @@ export type RepDevelopmentWorkspace = {
     role: string;
     isRep: boolean;
     canFill: boolean;
+    canWriteCoaching: boolean;
     ownHrId: string | null;
     /** The Training Manager and the Super Admin: they are shown the Settings tab. */
     canChangeSettings: boolean;
@@ -581,7 +599,11 @@ export function parseRepDevelopmentYear(value: unknown, todayIso: string = curre
 
 // ─── Status ───────────────────────────────────────────────────────────────────
 
-type ChainRow = Pick<ReportDbRow, "shared_at" | "rep_acknowledged_at" | "tm_acknowledged_at" | "second_line_acknowledged_at" | "not_held_reason">;
+type ChainRow = Pick<
+  ReportDbRow,
+  "shared_at" | "rep_acknowledged_at" | "tm_acknowledged_at" | "second_line_acknowledged_at" | "not_held_reason"
+> &
+  Partial<Pick<ReportDbRow, "coach_role">>;
 
 function chainFacts(row: ChainRow): CoachingChainFacts {
   return {
@@ -590,6 +612,7 @@ function chainFacts(row: ChainRow): CoachingChainFacts {
     secondLineAcknowledged: Boolean(row.second_line_acknowledged_at),
     shared: Boolean(row.shared_at),
     trainingManagerAcknowledged: Boolean(row.tm_acknowledged_at),
+    writtenByTrainingManager: isTrainingManagerCoachingReport(row.coach_role),
   };
 }
 
@@ -597,9 +620,19 @@ function reportStatus(row: ChainRow): RepDevelopmentStatusKey {
   return fieldCoachingChainStatus(chainFacts(row));
 }
 
-/** The coach's own manager on the directory today: the report's second line. */
-function coachManagerHrId(directory: readonly EmployeeDirectoryRow[], coachHrId: string): string | null {
-  return findPerson(directory, coachHrId)?.managerHrId ?? null;
+/**
+ * The report's second line on the directory today (coaching-chain.ts): the writer's own manager, or the
+ * rep's own District Manager on a report the Training Manager wrote herself.
+ */
+function secondLineHrIdOf(
+  directory: readonly EmployeeDirectoryRow[],
+  row: Pick<ReportDbRow, "coach_hr_id" | "rep_hr_id"> & Partial<Pick<ReportDbRow, "coach_role">>,
+): string | null {
+  return coachingSecondLineHrId({
+    coachManagerHrId: findPerson(directory, row.coach_hr_id)?.managerHrId ?? null,
+    coachRole: row.coach_role,
+    repManagerHrId: findPerson(directory, row.rep_hr_id)?.managerHrId ?? null,
+  });
 }
 
 function surveyStatus(row: SurveyDbRow | null): RepDevelopmentStatusKey {
@@ -704,21 +737,22 @@ function toVisitType(value: string | null | undefined): FieldCoachingVisitType {
 function toReportView(
   row: ReportDbRow,
   directory: readonly EmployeeDirectoryRow[],
-  viewer: { hrId: string | null | undefined; role: string; isRep: boolean; canFill: boolean },
+  viewer: { hrId: string | null | undefined; role: string; isRep: boolean; canWriteCoaching: boolean },
 ): FieldCoachingReportView {
   const scores = normalizeRatings(row.scores, fieldCoachingSkillKeys);
   const acknowledged = Boolean(row.rep_acknowledged_at);
   const facts = chainFacts(row);
   const secondLine = isCoachingSecondLine(viewer, {
     coachHrId: row.coach_hr_id,
-    coachManagerHrId: coachManagerHrId(directory, row.coach_hr_id),
+    secondLineHrId: secondLineHrIdOf(directory, row),
   });
   const nameOf = (hrId: string | null) => (hrId ? (personName(findPerson(directory, hrId)) ?? "Former employee") : null);
   return {
     actionPlan: normalizePlanRows(row.action_plan, actionPlanFields, 6),
     callsObserved: row.calls_observed,
     canComment: viewer.isRep && facts.shared && !facts.notHeld && !acknowledged,
-    canEdit: viewer.canFill && !facts.notHeld && !acknowledged && hrIdsMatch(row.coach_hr_id, viewer.hrId),
+    canEdit: viewer.canWriteCoaching && !facts.notHeld && !acknowledged && hrIdsMatch(row.coach_hr_id, viewer.hrId),
+    writtenByTrainingManager: facts.writtenByTrainingManager === true,
     canSecondLineAcknowledge: !viewer.isRep && maySecondLineAcknowledge(facts, secondLine),
     canTmAcknowledge: !viewer.isRep && mayTrainingManagerAcknowledge(facts, viewer),
     canWriteTmActions: !viewer.isRep && mayWriteTrainingManagerActions(facts, viewer),
@@ -737,6 +771,7 @@ function toReportView(
     id: row.id,
     keyStrengths: row.key_strengths ?? "",
     lineName: row.line_name ?? "",
+    nextVisitActions: normalizeNextVisitActions(row.next_visit_actions),
     nextVisitDate: row.next_visit_date,
     notObserved: normalizeNotObserved(row.not_observed, scores),
     observations: normalizeTexts(row.observations, sectionKeys, 1200),
@@ -927,6 +962,7 @@ type LoadedRep = {
   viewerPerson: EmployeeDirectoryRow | null;
   isRep: boolean;
   canFill: boolean;
+  canWriteCoaching: boolean;
   reports: ReportDbRow[];
   survey: SurveyDbRow | null;
   appraisal: AppraisalDbRow | null;
@@ -961,6 +997,7 @@ async function loadRep(access: AccessContext, repHrId: string, yearInput: unknow
   return {
     appraisal,
     canFill: isActive(rep) && canFillForRep(access, rep),
+    canWriteCoaching: isActive(rep) && canWriteCoachingReportForRep(access, rep),
     directory,
     isRep,
     rep,
@@ -1011,9 +1048,9 @@ export async function getRepDevelopmentModuleLinks(
 }
 
 function toRecord(access: AccessContext, loaded: LoadedRep, owedDays: OwedCoachingDayView[] = []): RepDevelopmentRecord {
-  const { rep, directory, isRep, canFill, year, today } = loaded;
+  const { rep, directory, isRep, canFill, canWriteCoaching, year, today } = loaded;
   const manager = findPerson(directory, rep.managerHrId);
-  const viewer = { canFill, canHrSignOff: canGiveHrSignOff(access), hrId: access.hrId, isRep, role: access.role };
+  const viewer = { canFill, canHrSignOff: canGiveHrSignOff(access), canWriteCoaching, hrId: access.hrId, isRep, role: access.role };
   // The rep reads only the reports shared with him, and never a planned day that did not take place.
   const readable = loaded.reports.filter((row) => !isRep || (Boolean(row.shared_at) && !row.not_held_reason));
   const reports = readable.map((row) => toReportView(row, directory, viewer));
@@ -1072,6 +1109,7 @@ function toRecord(access: AccessContext, loaded: LoadedRep, owedDays: OwedCoachi
     viewer: {
       canFill,
       canHrSignOff: viewer.canHrSignOff,
+      canWriteCoaching,
       isRep,
       name: personName(loaded.viewerPerson),
       repsCanOpen: REP_DEVELOPMENT_OPEN_TO_REPS,
@@ -1137,13 +1175,13 @@ function toOwedViews(owed: readonly OwedRepDay[], reports: readonly DraftLookupR
   });
 }
 
-type AwaitingRow = ChainRow & Pick<ReportDbRow, "id" | "rep_hr_id" | "coach_hr_id" | "visit_date">;
+type AwaitingRow = ChainRow & Pick<ReportDbRow, "id" | "rep_hr_id" | "coach_hr_id" | "coach_role" | "visit_date">;
 
 /** The Field Coaching Reports waiting for this viewer's acknowledgement: the Training Manager's step, then the second line's. */
 async function coachingAwaitingFor(access: AccessContext, directory: readonly EmployeeDirectoryRow[]): Promise<CoachingAwaitingView[]> {
   const { data, error } = await getSupabaseAdmin()
     .from("rep_field_coaching_reports")
-    .select("id,rep_hr_id,coach_hr_id,visit_date,shared_at,rep_acknowledged_at,tm_acknowledged_at,second_line_acknowledged_at,not_held_reason")
+    .select("id,rep_hr_id,coach_hr_id,coach_role,visit_date,shared_at,rep_acknowledged_at,tm_acknowledged_at,second_line_acknowledged_at,not_held_reason")
     .not("rep_acknowledged_at", "is", null)
     .is("second_line_acknowledged_at", null)
     .is("not_held_reason", null)
@@ -1163,7 +1201,7 @@ async function coachingAwaitingFor(access: AccessContext, directory: readonly Em
     };
     const secondLine = isCoachingSecondLine(access, {
       coachHrId: row.coach_hr_id,
-      coachManagerHrId: coachManagerHrId(directory, row.coach_hr_id),
+      secondLineHrId: secondLineHrIdOf(directory, row),
     });
     if (mayTrainingManagerAcknowledge(facts, access)) awaiting.push({ ...view, waitingFor: "trainingManager" });
     else if (maySecondLineAcknowledge(facts, secondLine)) awaiting.push({ ...view, waitingFor: "secondLine" });
@@ -1189,6 +1227,7 @@ export async function getRepDevelopmentWorkspace(
     viewer: {
       canChangeSettings: canChangeRepDevelopmentSettings(access),
       canFill: false,
+      canWriteCoaching: false,
       canOpenBoard: canOpenFieldCoachingBoard(access),
       isRep: false,
       name: personName(viewerPerson),
@@ -1236,6 +1275,7 @@ export async function getRepDevelopmentWorkspace(
       const appraisal = appraisalByRep.get(key) ?? null;
       const survey = surveyByRep.get(key) ?? null;
       const canFill = canFillForRep(access, rep);
+      const canWriteCoaching = canWriteCoachingReportForRep(access, rep);
       const overall = appraisal
         ? toAppraisalView(appraisal, {
             directory,
@@ -1254,6 +1294,7 @@ export async function getRepDevelopmentWorkspace(
           status: appraisalStatus(appraisal),
         },
         canFill,
+        canWriteCoaching,
         coaching: {
           average: average.overallAverage,
           count: repReports.length,
@@ -1283,7 +1324,7 @@ export async function getRepDevelopmentWorkspace(
     overdueDays: String(year) === today.slice(0, 4) ? settings.coachingOverdueDays : null,
     owed,
     reps: rows,
-    viewer: { ...base.viewer, canFill: rows.some((row) => row.canFill) },
+    viewer: { ...base.viewer, canFill: rows.some((row) => row.canFill), canWriteCoaching: rows.some((row) => row.canWriteCoaching) },
   };
 }
 
@@ -1311,6 +1352,109 @@ async function workspaceOwed(
       labels: { event: "rep_development_owed_unreadable" },
     });
     return [];
+  }
+}
+
+/**
+ * The same owed list for a District Manager's portal home (./home-owed.ts draws it): every report and reason
+ * he still owes, with his drafts, oldest first. Empty for anyone else, and for a read that failed (logged by
+ * `workspaceOwed`): a landing card never fails the page, and the weekly plan's own gate still refuses the send.
+ */
+export async function getDistrictManagerOwedCoaching(access: AccessContext): Promise<OwedCoachingDayView[]> {
+  if (access.role !== "District Manager" || !canOpenRepDevelopment(access)) return [];
+  const directory = await getEmployeeDirectoryRows({ includeInactive: true });
+  return workspaceOwed(access, findPerson(directory, access.hrId), directory, currentCairoDateOnlyIso());
+}
+
+/**
+ * The Field Coaching Reports shared with this Medical Rep that wait for his acknowledgement, for his portal
+ * home (./home-owed.ts draws it; owner, 20 Dec 2026: "Add the rep card"): shared, not yet acknowledged, and
+ * not a planned day that did not take place — exactly the reports `saveCoaching`'s "rep-comment" lets him
+ * acknowledge. Oldest first. Empty for anyone else, while the reps' door is closed, and for a read that
+ * failed (logged): a landing card never fails the page.
+ */
+export async function getRepCoachingAwaitingAcknowledgement(
+  access: AccessContext,
+): Promise<Array<{ reportId: string; visitDate: string; coachName: string }>> {
+  if (access.role !== "Medical Rep" || !canOpenRepDevelopment(access)) return [];
+  const repHrId = hrIdForStorage(access.hrId);
+  if (!repHrId) return [];
+  try {
+    const { data, error } = await getSupabaseAdmin()
+      .from("rep_field_coaching_reports")
+      .select("id,coach_hr_id,visit_date")
+      .eq("rep_hr_id", repHrId)
+      .not("shared_at", "is", null)
+      .is("rep_acknowledged_at", null)
+      .is("not_held_reason", null)
+      .order("visit_date", { ascending: true })
+      .limit(50);
+    if (error) throw error;
+    const rows = (data ?? []) as Array<Pick<ReportDbRow, "id" | "coach_hr_id" | "visit_date">>;
+    if (rows.length === 0) return [];
+    const directory = await getEmployeeDirectoryRows({ includeInactive: true });
+    return rows.map((row) => ({
+      coachName: personName(findPerson(directory, row.coach_hr_id)) ?? "Former employee",
+      reportId: row.id,
+      visitDate: row.visit_date,
+    }));
+  } catch (error) {
+    logError("The Field Coaching Reports awaiting a rep could not be read for the rep's home", {
+      error,
+      labels: { event: "rep_development_rep_awaiting_unreadable" },
+    });
+    return [];
+  }
+}
+
+/** One District Manager under a Regional Manager and what he still owes (./home-owed.ts draws it). */
+export type RegionOwedManager = {
+  managerHrId: string;
+  managerName: string;
+  /** His owed entries, oldest first: the same list his own home and Rep Development show him. */
+  days: OwedRepDay[];
+};
+
+/**
+ * THE DISTRICT MANAGERS WHO OWE, ON A REGIONAL MANAGER'S PORTAL HOME (owner, 20 Dec 2026: "show Regional
+ * Managers which District Managers owe coaching reports"). His District Managers are the Field coaching
+ * board's: each active rep he may read in Rep Development, and that rep's own District Manager. What each
+ * owes is the list that District Manager's own home shows him, up to today. Returns how many District
+ * Managers are in his region, and only those who owe something. Empty for anyone else, and for a read that
+ * failed (logged): a landing card never fails the page.
+ */
+export async function getRegionOwedCoachingByManager(
+  access: AccessContext,
+): Promise<{ districtManagerCount: number; owing: RegionOwedManager[] }> {
+  const none = { districtManagerCount: 0, owing: [] as RegionOwedManager[] };
+  if (access.role !== "Regional Manager" || !canOpenFieldCoachingBoard(access)) return none;
+  try {
+    const directory = await getEmployeeDirectoryRows({ includeInactive: true });
+    const chainIndex = buildRepDevelopmentChainIndex(directory);
+    const managers = new Map<string, EmployeeDirectoryRow>();
+    for (const rep of directory) {
+      if (!isActive(rep) || !isRepDevelopmentRep(rep) || !canReadRepAsManager(access, rep, chainIndex)) continue;
+      const manager = findPerson(directory, rep.managerHrId);
+      if (manager && isActive(manager) && isRepDevelopmentFiller(manager)) managers.set(keyOf(manager.hrId), manager);
+    }
+    if (managers.size === 0) return none;
+    const owedByManager = await loadOwedFieldCoachingDaysByManager({
+      directory,
+      managerHrIds: [...managers.values()].map((manager) => manager.hrId),
+      to: currentCairoDateOnlyIso(),
+    });
+    const owing: RegionOwedManager[] = [];
+    for (const manager of managers.values()) {
+      const days = owedByManager.get(canonicalHrIdKey(manager.hrId) ?? "") ?? [];
+      if (days.length > 0) owing.push({ days, managerHrId: manager.hrId, managerName: personName(manager) ?? manager.hrId });
+    }
+    return { districtManagerCount: managers.size, owing };
+  } catch (error) {
+    logError("The owed Field Coaching Reports could not be read for a Regional Manager's home", {
+      error,
+      labels: { event: "rep_development_owed_unreadable" },
+    });
+    return none;
   }
 }
 
@@ -1552,10 +1696,10 @@ export async function getFieldCoachingPrefill(access: AccessContext, repHrId: st
   const rep = findPerson(directory, repHrId);
   if (!rep || !isRepDevelopmentRep(rep)) throw new RepDevelopmentError("This Medical Representative was not found.", 404);
   const coach = findPerson(directory, access.hrId);
-  if (!coach || !isActive(rep) || !canFillForRep(access, rep)) {
-    forbidden("only the Medical Representative's own District Manager fills this.");
+  if (!coach || !isActive(rep) || !canWriteCoachingReportForRep(access, rep)) {
+    forbidden("only the Medical Representative's own District Manager or the Training Manager writes this report.");
   }
-  return readFieldCoachingPrefill({ coachHrId: coach.hrId, repHrId: rep.hrId, visitDate });
+  return readFieldCoachingPrefill({ coachHrId: coach.hrId, repHrId: rep.hrId, today: currentCairoDateOnlyIso(), visitDate });
 }
 
 // ─── The Field coaching board (part D) ────────────────────────────────────────
@@ -1577,6 +1721,7 @@ type BoardReportRow = Pick<
   ReportDbRow,
   | "rep_hr_id"
   | "coach_hr_id"
+  | "coach_role"
   | "visit_date"
   | "shared_at"
   | "rep_acknowledged_at"
@@ -1617,13 +1762,17 @@ export async function getFieldCoachingBoard(
     () =>
       getSupabaseAdmin()
         .from("rep_field_coaching_reports")
-        .select("id,rep_hr_id,coach_hr_id,visit_date,shared_at,rep_acknowledged_at,tm_acknowledged_at,second_line_acknowledged_at,not_held_reason,off_plan_reason,scores,not_observed")
+        .select("id,rep_hr_id,coach_hr_id,coach_role,visit_date,shared_at,rep_acknowledged_at,tm_acknowledged_at,second_line_acknowledged_at,not_held_reason,off_plan_reason,scores,not_observed")
         .gte("visit_date", from)
         .lte("visit_date", to),
     "id",
   );
-  const reports: BoardReport[] = reportRows
-    .filter((row) => scopedKeys.has(keyOf(row.rep_hr_id)))
+  const scopedRows = reportRows.filter((row) => scopedKeys.has(keyOf(row.rep_hr_id)));
+  // The Training Manager's own reports (owner, 20 Dec 2026): her row, never judged on a plan.
+  const trainingManagerKeys = new Set(
+    scopedRows.filter((row) => isTrainingManagerCoachingReport(row.coach_role)).map((row) => keyOf(row.coach_hr_id)),
+  );
+  const reports: BoardReport[] = scopedRows
     .map((row) => {
       const scores = normalizeRatings(row.scores, fieldCoachingSkillKeys);
       return {
@@ -1641,7 +1790,8 @@ export async function getFieldCoachingBoard(
       };
     });
 
-  // The District Managers in scope: each active scoped rep's own District Manager, and whoever wrote a report this month.
+  // The District Managers in scope: each active scoped rep's own District Manager, and whoever wrote a report
+  // this month — the Training Manager's own reports included, as a row of her own.
   const managerByKey = new Map<string, EmployeeDirectoryRow>();
   for (const rep of scoped.filter(isActive)) {
     const manager = findPerson(directory, rep.managerHrId);
@@ -1652,12 +1802,14 @@ export async function getFieldCoachingBoard(
     if (coach) managerByKey.set(keyOf(coach.hrId), coach);
   }
   const managers = [...managerByKey.values()];
-  const managerHrIds = managers.map((manager) => manager.hrId);
+  const isTrainingManagerRow = (hrId: string) => trainingManagerKeys.has(keyOf(hrId));
+  // Only a District Manager plans rep-days and owes reports: the Training Manager is not asked for either.
+  const managerHrIds = managers.filter((manager) => !isTrainingManagerRow(manager.hrId)).map((manager) => manager.hrId);
   // The days a rep confirmed with his manager (plan-gate-reader.ts): from the first week of 2027, up to today.
   const confirmedFrom = from > FIELD_COACHING_REQUIRED_FROM ? from : FIELD_COACHING_REQUIRED_FROM;
   const confirmedTo = to < today ? to : today;
   const [halves, confirmedByManager] = await Promise.all([
-    managers.length === 0
+    managerHrIds.length === 0
       ? []
       : loadManagerPlanHalfDays({
           customerCounts: false,
@@ -1673,18 +1825,22 @@ export async function getFieldCoachingBoard(
   const planned = halves
     .filter((half) => half.kind === "with_rep" && half.repHrId && scopedKeys.has(keyOf(half.repHrId)))
     .map((half) => ({ date: half.date, managerHrId: half.managerHrId, repHrId: half.repHrId as string }));
-  const confirmed = managers.flatMap((manager) =>
+  const confirmed = managers.filter((manager) => !isTrainingManagerRow(manager.hrId)).flatMap((manager) =>
     (confirmedByManager.get(canonicalHrIdKey(manager.hrId) ?? "") ?? [])
       .filter((day) => scopedKeys.has(keyOf(day.repHrId)))
       .map((day) => ({ date: day.date, managerHrId: manager.hrId, repHrId: day.repHrId })),
   );
 
   const figures = buildFieldCoachingBoard({
-    managers: managers.map((manager) => ({
-      detail: [manager.lineName, manager.regionName?.trim() || manager.teamName?.trim()].filter(Boolean).join(" · "),
-      hrId: manager.hrId,
-      name: personName(manager) ?? "District Manager",
-    })),
+    managers: managers.map((manager) =>
+      isTrainingManagerRow(manager.hrId)
+        ? { detail: "Training Manager · her own reports", hrId: manager.hrId, name: personName(manager) ?? "Training Manager", trainingManager: true }
+        : {
+            detail: [manager.lineName, manager.regionName?.trim() || manager.teamName?.trim()].filter(Boolean).join(" · "),
+            hrId: manager.hrId,
+            name: personName(manager) ?? "District Manager",
+          },
+    ),
     mayWriteFor: (managerHrId, repHrId) => {
       const rep = findPerson(directory, repHrId);
       return Boolean(rep && isActive(rep) && isRepDevelopmentRep(rep) && canFillForRep({ hrId: managerHrId, role: "District Manager" }, rep));
@@ -1792,6 +1948,14 @@ function requireFiller(loaded: LoadedRep): EmployeeDirectoryRow {
   return loaded.viewerPerson;
 }
 
+/** The Field Coaching Report's writer: the rep's own District Manager, or the Training Manager (canWriteCoachingReportForRep). */
+function requireCoachingWriter(loaded: LoadedRep): EmployeeDirectoryRow {
+  if (!loaded.canWriteCoaching || !loaded.viewerPerson) {
+    forbidden("only the Medical Representative's own District Manager or the Training Manager writes this report.");
+  }
+  return loaded.viewerPerson;
+}
+
 function requireRep(loaded: LoadedRep) {
   if (!loaded.isRep) forbidden("only the Medical Representative fills this.");
   if (!isActive(loaded.rep)) forbidden("this record is closed.");
@@ -1818,11 +1982,19 @@ async function saveCoaching(
     if (!existing?.shared_at) forbidden("this report has not been shared with you.");
     if (existing.rep_acknowledged_at) throw new RepDevelopmentError("You have already acknowledged this report.", 409);
     const acknowledge = payload.acknowledge === true;
+    // On a report the Training Manager wrote herself, his acknowledgement also signs her step 3 in her
+    // name: she wrote it, so the second line — his own District Manager — is next (coaching-chain.ts).
+    const signedForTrainingManager = acknowledge
+      ? trainingManagerSignedByRepAcknowledgement({ coachHrId: existing.coach_hr_id, coachRole: existing.coach_role })
+      : null;
     const { error } = await supabase
       .from("rep_field_coaching_reports")
       .update({
         rep_acknowledged_at: acknowledge ? now : null,
         rep_comments: normalizeText(payload.repComments, 2000) || null,
+        ...(signedForTrainingManager && !existing.tm_acknowledged_at
+          ? { tm_acknowledged_at: now, tm_acknowledged_by: hrIdForStorage(signedForTrainingManager) }
+          : {}),
         updated_at: now,
         updated_by: actor,
       })
@@ -1836,6 +2008,9 @@ async function saveCoaching(
   if (action === "tm-actions") {
     if (!existing) throw new RepDevelopmentError("Choose the report to write on.");
     if (access.role !== "Training Manager" && access.role !== "Super Admin") forbidden("only the Training Manager writes the actions for the next visit.");
+    if (isTrainingManagerCoachingReport(existing.coach_role)) {
+      throw new RepDevelopmentError("The Training Manager wrote this report. Its agreed actions are in its action plan.", 409);
+    }
     if (!mayWriteTrainingManagerActions(chainFacts(existing), access)) {
       throw new RepDevelopmentError(
         existing.tm_acknowledged_at
@@ -1867,6 +2042,9 @@ async function saveCoaching(
   if (action === "tm-acknowledge") {
     if (!existing) throw new RepDevelopmentError("Choose the report to acknowledge.");
     if (access.role !== "Training Manager" && access.role !== "Super Admin") forbidden("only the Training Manager acknowledges here.");
+    if (isTrainingManagerCoachingReport(existing.coach_role)) {
+      throw new RepDevelopmentError("The Training Manager wrote this report. The rep's acknowledgement signs her step.", 409);
+    }
     if (!mayTrainingManagerAcknowledge(chainFacts(existing), access)) {
       throw new RepDevelopmentError(
         existing.tm_acknowledged_at
@@ -1889,9 +2067,15 @@ async function saveCoaching(
     if (!existing) throw new RepDevelopmentError("Choose the report to acknowledge.");
     const secondLine = isCoachingSecondLine(access, {
       coachHrId: existing.coach_hr_id,
-      coachManagerHrId: coachManagerHrId(loaded.directory, existing.coach_hr_id),
+      secondLineHrId: secondLineHrIdOf(loaded.directory, existing),
     });
-    if (!secondLine) forbidden("only the District Manager's own manager acknowledges as the second line.");
+    if (!secondLine) {
+      forbidden(
+        isTrainingManagerCoachingReport(existing.coach_role)
+          ? "only the Medical Representative's own District Manager acknowledges this report as the second line."
+          : "only the District Manager's own manager acknowledges as the second line.",
+      );
+    }
     if (!maySecondLineAcknowledge(chainFacts(existing), true)) {
       throw new RepDevelopmentError(
         existing.second_line_acknowledged_at
@@ -1979,9 +2163,9 @@ async function saveCoaching(
   }
 
   if (action !== "save") throw new RepDevelopmentError("Unknown action.");
-  const coach = requireFiller(loaded);
+  const coach = requireCoachingWriter(loaded);
   if (existing) {
-    if (!hrIdsMatch(existing.coach_hr_id, coach.hrId)) forbidden("another District Manager wrote this report.");
+    if (!hrIdsMatch(existing.coach_hr_id, coach.hrId)) forbidden("someone else wrote this report.");
     if (existing.rep_acknowledged_at) {
       throw new RepDevelopmentError("The Medical Representative has acknowledged this report. It can no longer be changed.", 409);
     }
@@ -2048,6 +2232,8 @@ async function saveCoaching(
     key_strengths: keyStrengths || null,
     line_name: loaded.rep.lineName ?? null,
     next_visit_date: nextVisitDate,
+    // Written only when the screen sent it, so a tab opened before this box existed never erases one.
+    ...(payload.nextVisitActions !== undefined ? { next_visit_actions: normalizeNextVisitActions(payload.nextVisitActions) } : {}),
     not_observed: notObserved,
     observations,
     ...(offPlanReason ? { off_plan_reason: offPlanReason.text, off_plan_reason_code: offPlanReason.code } : {}),
@@ -2079,7 +2265,7 @@ async function saveCoaching(
   // Told once: on the save that shares it, never on a later save of a report already shared. The
   // notice opens that very report, not whichever is newest.
   const savedId = String((result.data as { id?: string | null } | null)?.id ?? existing?.id ?? "");
-  return share && !alreadyShared && savedId ? { kind: "coachingShared", report: savedId } : null;
+  return share && !alreadyShared && savedId ? { coachHrId: coach.hrId, kind: "coachingShared", report: savedId } : null;
 }
 
 async function saveCompetency(
@@ -2356,10 +2542,19 @@ function saveEvent(
   const manager =
     findPerson(loaded.directory, kind === "appraisalSigned" ? loaded.appraisal?.manager_hr_id : coachHrId) ??
     findPerson(loaded.directory, loaded.rep.managerHrId);
+  // A report the Training Manager wrote herself: the rep's acknowledgement signs her step, so the
+  // second line — the rep's own District Manager — is told then (coaching-chain.ts).
+  const reportRow = kind.startsWith("coaching") && report ? (loaded.reports.find((row) => row.id === report) ?? null) : null;
+  const writtenByTrainingManager = isTrainingManagerCoachingReport(reportRow?.coach_role);
   // The second line is that District Manager's own manager on the directory today.
   const secondLine =
-    kind === "coachingTrainingManagerAcknowledged" && manager ? findPerson(loaded.directory, manager.managerHrId) : null;
+    kind === "coachingTrainingManagerAcknowledged" && manager
+      ? findPerson(loaded.directory, manager.managerHrId)
+      : kind === "coachingRepAcknowledged" && writtenByTrainingManager
+        ? findPerson(loaded.directory, loaded.rep.managerHrId)
+        : null;
   return {
+    ...(writtenByTrainingManager ? { writtenByTrainingManager: true } : {}),
     secondLineHrId: secondLine?.hrId ?? null,
     actorHrId: loaded.viewerPerson?.hrId ?? access.hrId ?? null,
     actorName: personName(loaded.viewerPerson),

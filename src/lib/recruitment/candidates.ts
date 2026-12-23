@@ -36,7 +36,12 @@ import { managerHoldsFolders } from "@/lib/recruitment/folder-holders";
 import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
 import { fetchAllRows, fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { managerHoldCutoffIso } from "@/lib/recruitment/manager-hold-window";
-import { notACvCandidateIds, type ExtractionVerdictRow } from "@/lib/recruitment/pool-enrichment";
+import {
+  followUpLastSends,
+  notACvCandidateIds,
+  type CvSendRow,
+  type ExtractionVerdictRow,
+} from "@/lib/recruitment/pool-enrichment";
 import {
   isAfter,
   listLatestSendByCandidate,
@@ -711,6 +716,30 @@ async function loadNotACvCandidates(): Promise<Set<string>> {
 }
 
 /**
+ * The candidates who sent the same CV again a day or more later, each with their latest send
+ * (`followUpLastSends`), so the screening queue can put them first and say when they last asked
+ * (owner, 20 Dec 2026: "Put them first", "show when each follow-up last sent their CV").
+ *
+ * The whole `ats_files` table, seven narrow columns, in id order — 932 rows on 20 Dec 2026 —
+ * started beside the pool like the verdict read above. Best-effort the same way: a failure leaves the
+ * map empty, so nobody moves, which is the order the queue had before this read existed.
+ */
+async function loadFollowUpCandidates(): Promise<Map<string, string>> {
+  try {
+    const rows = await fetchAllRowsKeyset<CvSendRow & { id?: unknown }>(
+      () =>
+        recruitmentDb()
+          .from("ats_files")
+          .select("id,candidate_id,content_md5,created_at,kind,uploaded_by_hr_id,upload_origin"),
+      { cursorColumn: "id", cursorOf: (row) => textOrNull(row.id) },
+    );
+    return followUpLastSends(rows);
+  } catch {
+    return new Map<string, string>();
+  }
+}
+
+/**
  * The latest intake context of EVERY candidate, in one walk of the view.
  *
  * `ats_candidate_source_context` is one row per candidate (the newest intake event), 1,412 rows on
@@ -799,13 +828,14 @@ export async function listCandidates(
   // promise can reject (both catch inside), so one left unawaited by a failed pool read is harmless.
   const sourceContextLoad = loadSourceContextForWholePool();
   const notACvLoad = loadNotACvCandidates();
+  const followUpLoad = loadFollowUpCandidates();
   const rows = await selectEveryCandidateRow((table) =>
     table.select(columns).order("created_at", { ascending: false }),
   );
   const candidates = rows.map(mapCandidate);
   // Concurrently: the reads touch different fields on the same objects and none reads another's
   // output, so serialising them would only add Atlantic round trips to a page that already waits on one.
-  const [, , , , latestSends, notACv] = await Promise.all([
+  const [, , , , latestSends, notACv, followedUp] = await Promise.all([
     attachAppliedFor(candidates, { sourceContext: sourceContextLoad }),
     attachUnconfirmedCvFacts(candidates),
     attachFolderFilerNames(candidates),
@@ -817,6 +847,8 @@ export async function listCandidates(
     // The "Not a CV" verdicts: the whole-table walk started above, awaited here. Applied at the end,
     // where they always were.
     notACvLoad,
+    // Who sent the same CV again a day later — the screening queue's follow-up key.
+    followUpLoad,
   ]);
 
   // ── WHO HAS THIS CV, RESOLVED ONCE FOR EVERY SCREEN ─────────────────────────────────────────────
@@ -864,6 +896,11 @@ export async function listCandidates(
   }
   for (const candidate of candidates) {
     if (notACv.has(candidate.id)) candidate.notACv = true;
+    const followedUpAt = followedUp.get(candidate.id);
+    if (followedUpAt) {
+      candidate.followedUpCv = true;
+      candidate.followedUpLastSentAt = followedUpAt;
+    }
   }
   return candidates;
 }
@@ -2086,7 +2123,14 @@ export async function deleteCandidate(access: AccessContext, id: string): Promis
   // Only now, with the record gone: take its bytes out of storage. Never throws, never undoes the delete.
   await removeCandidateStorageObjects(id, storagePaths);
   const { error: commentError } = await supabase.from("ats_candidate_comments").delete().eq("candidate_id", id);
-  if (commentError) throw commentError;
+  // The candidate is already gone, so this must not be reported as a failed delete: a retry would stop
+  // at "Candidate not found" and the comments could never be removed that way. Logged, never raised.
+  if (commentError) {
+    logError("A deleted candidate's comments could not be removed and are left behind", {
+      error: commentError,
+      labels: { candidate_id: id, event: "recruitment_candidate_comments_delete_failed" },
+    });
+  }
 }
 
 // Create-or-attach: dedupes on National ID, else email, else phone.

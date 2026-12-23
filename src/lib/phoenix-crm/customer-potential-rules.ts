@@ -50,6 +50,21 @@ export const PHARMACY_LINKS_MAX = 4;
  */
 export const PHARMACY_LINKS_MIN = 2;
 
+/**
+ * The customers the owner named as needing ONE linked pharmacy, not two: no second pharmacy with a code and a known
+ * location stands within 1,500 m of the clinic. Dr بهاء محمد الشيخ (Samir Saad, CNS October-Zayed), who holds Bloom,
+ * Mall of Arabia — owner, 22 Dec 2026: "make exception for him for this dr to be 1 ph only". 🔴 One customer at a
+ * time, only on his word about that customer; never a rep, a seat, an area or a line.
+ */
+export const ONE_PHARMACY_CUSTOMERS: ReadonlySet<string> = new Set([
+  "e4f751f9-442e-467d-a581-754669a48efe", // Dr بهاء محمد الشيخ — Samir Saad, CNS October-Zayed
+]);
+
+/** The fewest linked pharmacies this customer needs before its potential can be filled. */
+export function pharmacyLinksMinFor(customerId: string | null | undefined): number {
+  return customerId && ONE_PHARMACY_CUSTOMERS.has(customerId) ? 1 : PHARMACY_LINKS_MIN;
+}
+
 /** The farthest a linked pharmacy may stand from one of the customer's active clinics. */
 export const PHARMACY_LINK_RADIUS_METERS = 1500;
 
@@ -318,13 +333,25 @@ function offerRank(sighting: PharmacySighting): number {
 /** The words every pharmacy's name carries, which say nothing about WHICH pharmacy it is. */
 const PHARMACY_WORDS = new Set(["صيدليه", "صيدليات", "اجزخانه", "pharmacy", "pharmacies", "pharma", "ph", "phcy"]);
 
+/**
+ * The words of a pharmacy's name that say WHICH pharmacy it is. 🔴 ONE SHOP IS SPELLED TWO WAYS (owner, 21 Dec 2026,
+ * "Fix the double pharmacy"): a rep's returned sheet had "السلام خيري" and "السلام الخيري", two records 2 m apart, so
+ * both were offered and one doctor could hold the same shop twice. The article "ال" is dropped from every word, and "عبد"
+ * is joined to the name after it, so "عبد الغني", "عبدالغني" and "عبد غني" are one word, as in `foldedWordsMatch`.
+ */
 function pharmacyNameWords(name: string): string[] {
   return customerNameKey(name)
+    .replace(/(^| )عبد (?=\S)/g, "$1عبد")
     .split(" ")
+    .map((word) => (word.startsWith("عبدال") && word.length > 6 ? `عبد${word.slice(5)}` : word))
+    .map((word) => (word.startsWith("ال") && word.length > 3 ? word.slice(2) : word))
     .filter((word) => word.length > 1 && !PHARMACY_WORDS.has(word));
 }
 
-/** Two names of one pharmacy: the same words once "pharmacy" is dropped, or one name's words all inside the other's. */
+/**
+ * Two names of one pharmacy: the same words once "pharmacy" and the article are dropped, or one name's words all
+ * inside the other's.
+ */
 export function pharmacyNamesAgree(left: string, right: string): boolean {
   const a = pharmacyNameWords(left);
   const b = pharmacyNameWords(right);
@@ -438,14 +465,36 @@ export function matchDirectOrderPharmacy(
   return best?.sighting ?? null;
 }
 
+/**
+ * The pharmacy this customer already holds that a pharmacy added by hand IS: the nearest sighting within 80 m
+ * whose name agrees and whose key the customer is linked under. 🔴 ONE SHOP IS LINKED ONCE (owner, 21 Dec 2026,
+ * "Fix the double pharmacy"): matching the key alone let a rep add الشفاء under its Ibn Sina code, then again
+ * under its Pharma Overseas code 7 m away, and one shop took two of the doctor's four places.
+ */
+export function heldTwinOf(
+  point: GeoPointLike & { name: string },
+  sightings: ReadonlyArray<PharmacySighting>,
+  heldKeys: ReadonlySet<string>,
+): PharmacySighting | null {
+  let best: { sighting: PharmacySighting; meters: number } | null = null;
+  for (const sighting of sightings) {
+    if (!isUsableFix(sighting.lat, sighting.lon)) continue;
+    if (!linkKeysOf(sighting).some((key) => heldKeys.has(key))) continue;
+    const meters = distanceMeters(point, sighting);
+    if (meters > SAME_SHOP_METERS || !namesAgree(point.name, sighting.name)) continue;
+    if (!best || meters < best.meters) best = { sighting, meters };
+  }
+  return best?.sighting ?? null;
+}
+
 /** The customer's pharmacies that are linked — a direct-order one waiting for its Sato code is not. */
 export function linkedPharmacyCount(links: ReadonlyArray<{ directOrder: boolean; satoCode: string | null | undefined }>): number {
   return links.filter(isPharmacyLinked).length;
 }
 
 /** How many more linked pharmacies the customer needs before its potential can be filled; 0 once it has enough. */
-export function pharmaciesStillNeeded(linked: number): number {
-  return Math.max(0, PHARMACY_LINKS_MIN - linked);
+export function pharmaciesStillNeeded(linked: number, customerId?: string | null): number {
+  return Math.max(0, pharmacyLinksMinFor(customerId) - linked);
 }
 
 /** At the foot of the pharmacies, while the customer has fewer linked than the minimum. */

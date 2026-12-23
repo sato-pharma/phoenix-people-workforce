@@ -5,6 +5,7 @@
 // all read the same rules from here, so the screen and the server can never disagree about which apply
 // form a card reaches. The network half is website.ts.
 
+import { printedAreaName } from "@/lib/recruitment/job-posts/area-names";
 import type { JobPostTitleDraft } from "@/lib/recruitment/job-posts/titles";
 
 export type CareersRoute = { label: string; match: RegExp; roleKey: string };
@@ -20,10 +21,10 @@ export const CAREERS_ROUTES: readonly CareersRoute[] = [
   { label: "HR Section Head", match: /hr\s*section\s*head/i, roleKey: "hr_section_head" },
   { label: "Office Coordinator", match: /office\s*coordinator/i, roleKey: "office_coordinator" },
   { label: "Talent Acquisition Specialist", match: /talent\s*acquisition/i, roleKey: "talent_acquisition_specialist" },
-  { label: "Personnel", match: /personnel/i, roleKey: "personnel" },
+  { label: "Personnel", match: /personnel|\bhr\s*operations\b/i, roleKey: "personnel" },
   { label: "Product Manager", match: /product\s*manager/i, roleKey: "product_manager" },
   { label: "National Sales Manager", match: /national\s*sales\s*manager/i, roleKey: "national_sales_manager" },
-  { label: "District Manager", match: /district\s*manager/i, roleKey: "district_manager" },
+  { label: "District Manager", match: /district\s*(sales\s*)?manager/i, roleKey: "district_manager" },
   { label: "Medical Representative", match: /medical\s*rep(resentative)?/i, roleKey: "medical_representative" },
   { label: "Regulatory Affairs Specialist", match: /regulatory\s*affairs/i, roleKey: "regulatory_affairs_specialist" },
   { label: "Quality Control Analyst", match: /quality\s*control/i, roleKey: "quality_control_analyst" },
@@ -42,30 +43,56 @@ const CARD_DESCRIPTION_MAX = 5000;
 export function cardTitle(title: string, area: string | null): string {
   const base = title.trim();
   const place = area?.trim();
-  return place ? `${base} — ${place}` : base;
+  return place ? `${base} — ${printedAreaName(place)}` : base;
 }
 
-/** The starting English description, in one paragraph as the live cards read. A person can change it. */
+/**
+ * The starting English description, laid out in lines: the headline, then what the person will do and what
+ * they need, one bullet a line. The website draws a heading and a real list from exactly this shape
+ * (its `role-brief.ts`); one run-on paragraph was unreadable there (owner, 22 Dec 2026). A person can change it.
+ */
 export function cardDescriptionEn(draft: Pick<JobPostTitleDraft, "duties" | "headline" | "needs">): string {
-  const sentence = (lines: JobPostTitleDraft["duties"]) => lines.map((line) => [line.lead, line.rest].filter(Boolean).join(" ")).join(". ");
-  const parts = [draft.headline?.replace(/\n/g, " ") ?? "", sentence(draft.duties), sentence(draft.needs)];
-  return parts
-    .map((part) => part.trim().replace(/[.\s]+$/, ""))
+  const list = (heading: string, lines: JobPostTitleDraft["duties"]) => {
+    const bullets = lines.map((line) => [line.lead, line.rest].map((part) => part.trim()).filter(Boolean).join(" ")).filter(Boolean);
+    return bullets.length ? [heading, ...bullets.map((bullet) => `• ${bullet}`)].join("\n") : "";
+  };
+  return [draft.headline?.replace(/\s*\n\s*/g, " ").trim() ?? "", list("What you will do:", draft.duties), list("What you need:", draft.needs)]
     .filter(Boolean)
-    .map((part) => `${part}.`)
-    .join(" ")
+    .join("\n\n")
     .slice(0, CARD_DESCRIPTION_MAX);
 }
 
 export type PublishCard = { descAr: string; descEn: string; location: string; titleAr: string; titleEn: string };
 
+/**
+ * The card as it goes to the website. ENGLISH ALONE IS ENOUGH (owner, 23 Dec 2026: "the job post be in
+ * english"): the website refuses an empty Arabic field, so each one a person leaves empty carries the
+ * English, and the Arabic page shows that. It is never saved on the title as if somebody typed it there.
+ */
+export function publishCard(typed: {
+  area: string | null;
+  areaAr: string;
+  descAr: string;
+  descEn: string;
+  location: string;
+  title: string;
+  titleAr: string;
+}): PublishCard {
+  const titleEn = cardTitle(typed.title, typed.area);
+  return {
+    descAr: typed.descAr.trim() ? typed.descAr : typed.descEn,
+    descEn: typed.descEn,
+    location: typed.location,
+    titleAr: typed.titleAr.trim() ? cardTitle(typed.titleAr, typed.area ? typed.areaAr.trim() || typed.area : null) : titleEn,
+    titleEn,
+  };
+}
+
 /** What the Publish dialog and the publish route both refuse, one sentence each. */
 export function publishCardViolations(card: PublishCard): string[] {
   const out: string[] = [];
   if (!careersRouteForTitle(card.titleEn)) out.push(`“${card.titleEn}” reaches no apply form on the careers page, so it cannot be published.`);
-  if (!card.titleAr.trim()) out.push("Type the job title in Arabic.");
   if (!card.descEn.trim()) out.push("Write the English description.");
-  if (!card.descAr.trim()) out.push("Type the description in Arabic.");
   if (!card.location.trim()) out.push("Say where the job is.");
   if (card.titleEn.length > CARD_TITLE_MAX || card.titleAr.length > CARD_TITLE_MAX) out.push(`A title can be at most ${CARD_TITLE_MAX} characters.`);
   if (card.location.length > CARD_LOCATION_MAX) out.push(`The location can be at most ${CARD_LOCATION_MAX} characters.`);

@@ -22,6 +22,7 @@ import { OUTBOX_FIRST_ATTEMPT_TIMEOUT_MS, OUTBOX_RETRY_TIMEOUT_MS } from "@/lib/
 import { renderNotificationTemplate } from "@/lib/notifications/templates";
 import { notificationHrefForViewerRole } from "@/lib/notifications/hrefs";
 import { sendTelegramNotification } from "@/lib/notifications/telegram";
+import { adminTelegramCoversNoticeEmail } from "@/lib/notifications/admin-telegram-covered";
 import { isOneTapKind, type OneTapSendTarget, type OneTapTarget } from "@/lib/notifications/telegram-one-tap/token";
 import { isPermanentTelegramDeliveryError } from "@/lib/notifications/telegram-delivery-errors";
 import { sendPushNotification } from "@/lib/notifications/push";
@@ -1191,7 +1192,7 @@ function timeMinutes(value: string | null | undefined) {
   return hours * 60 + minutes;
 }
 
-function isWithinQuietHours(preferences: LoadedPreferences, now = new Date()) {
+function isWithinQuietHours(preferences: Pick<LoadedPreferences, "quiet_hours_end" | "quiet_hours_start">, now = new Date()) {
   const start = timeMinutes(preferences.quiet_hours_start);
   const end = timeMinutes(preferences.quiet_hours_end);
   if (start === null || end === null || start === end) return false;
@@ -1288,6 +1289,89 @@ async function createGovernanceSkippedNotification(
   return { deliveries, eventId, eventKey };
 }
 
+/** What a retry drain reads of a row so that a refused `sent` write can be replayed whole (recordRetrySent). */
+type RetryDeliveryRow = {
+  id: string;
+  idempotency_key?: string | null;
+  metadata?: Record<string, unknown> | null;
+  notification_event_id?: string | null;
+  provider?: string | null;
+  recipient_address?: string | null;
+  recipient_hr_id?: string | null;
+  recipient_user_id?: string | null;
+};
+
+/**
+ * Records that a retry send went out. Until 23 Dec 2026 the result of this write was discarded, so a
+ * write the database refused left the row open behind the claim's lease and the next drain sent the
+ * same message again. The error is read now, and a refused outcome goes through the notification
+ * outbox, as upsertDelivery's does: the row with its required columns, because an upsert checks NOT
+ * NULL before it resolves the conflict. Never throws: the message has gone, and a throw here would
+ * land in the drain's failure branch and schedule the very re-send this exists to prevent.
+ */
+async function recordRetrySent(
+  supabase: ReturnType<typeof getSupabaseAdmin>,
+  channel: SystemNotificationChannel,
+  row: RetryDeliveryRow,
+  patch: Record<string, unknown>,
+): Promise<void> {
+  let lost: unknown = null;
+  try {
+    const { error } = await supabase.from("notification_deliveries").update(patch).eq("id", row.id);
+    if (!error) return;
+    lost =
+      row.idempotency_key && row.notification_event_id
+        ? await persistNotificationWrite({
+            idempotencyKey: row.idempotency_key,
+            kind: "notification_delivery",
+            row: {
+              channel,
+              idempotency_key: row.idempotency_key,
+              metadata: row.metadata ?? {},
+              notification_event_id: row.notification_event_id,
+              provider: row.provider ?? channel,
+              recipient_address: row.recipient_address ?? null,
+              recipient_hr_id: row.recipient_hr_id ?? null,
+              recipient_user_id: row.recipient_user_id ?? null,
+              ...patch,
+            },
+          })
+        : error;
+  } catch (thrown) {
+    lost = thrown;
+  }
+  if (lost) {
+    logError("A retry was sent but its sent status could not be written", {
+      labels: { event: "notification_retry_sent_write_failed", channel },
+      error: lost,
+    });
+  }
+}
+
+/** How far a held delivery moves on while its recipient is still inside quiet hours. */
+const QUIET_HOURS_RECHECK_MS = 60 * 60 * 1000;
+
+/**
+ * A Telegram message or phone alert that quiet hours held (`metadata.quietHours`) waits again while the
+ * window is still open, without spending an attempt: the hold stamps one hour, and a window is longer.
+ * Only a held row is asked, so a notice allowed through quiet hours still retries inside them.
+ * Returns whether the row was moved on.
+ */
+async function reholdForQuietHours(
+  supabase: ReturnType<typeof getSupabaseAdmin>,
+  row: { id: string; metadata?: Record<string, unknown> | null },
+  preferences: Pick<LoadedPreferences, "quiet_hours_end" | "quiet_hours_start">,
+  now = new Date(),
+): Promise<boolean> {
+  if (row.metadata?.quietHours !== true || !isWithinQuietHours(preferences, now)) return false;
+  await supabase
+    .from("notification_deliveries")
+    .update({ next_attempt_at: new Date(now.getTime() + QUIET_HOURS_RECHECK_MS).toISOString(), updated_at: now.toISOString() })
+    .eq("id", row.id)
+    .in("status", [...DELIVERY_RETRY_OPEN_STATUSES]);
+  return true;
+}
+
 function telegramRetryDelayMinutes(attempt: number) {
   const delays = [5, 15, 60, 240];
   return delays[Math.min(Math.max(attempt - 1, 0), delays.length - 1)];
@@ -1324,7 +1408,7 @@ export async function processDeferredDeliveryRetries(limit = 10) {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from("notification_deliveries")
-    .select("id,metadata,recipient_hr_id,recipient_user_id")
+    .select("id,attempts,metadata,recipient_hr_id,recipient_user_id,idempotency_key,notification_event_id,provider,recipient_address,created_at,updated_at")
     .eq("channel", "email")
     .eq("status", "pending")
     .or(`next_attempt_at.is.null,next_attempt_at.lte.${nowIso}`)
@@ -1340,29 +1424,25 @@ export async function processDeferredDeliveryRetries(limit = 10) {
   let sent = 0;
   let skipped = 0;
   let deferred = 0;
+  const nowMs = Date.now();
 
-  for (const row of (data ?? []) as Array<{
-    id: string;
-    metadata?: Record<string, unknown> | null;
-    recipient_hr_id?: string | null;
-    recipient_user_id?: string | null;
-  }>) {
+  for (const row of (data ?? []) as Array<RetryDeliveryRow & { attempts?: number | null; created_at?: string | null; updated_at?: string | null }>) {
     const storedEmailInput = row.metadata?.emailInput as NotificationEmailInput | undefined;
     const emailInput = storedEmailInput
       ? { ...storedEmailInput, recipientHrId: storedEmailInput.recipientHrId ?? row.recipient_hr_id ?? null }
       : undefined;
     if (!emailInput) {
-      // No stored payload (legacy deferred row) — close it terminally so it never loops.
-      await supabase
-        .from("notification_deliveries")
-        .update({ last_error: "Deferred email had no stored payload to re-dispatch.", next_attempt_at: null, status: "skipped", updated_at: new Date().toISOString() })
-        .eq("id", row.id);
-      console.log("Deferred email delivery had no stored payload", {
-        level: "warning",
-        tags: { component: "email", cron: "deferred-drain" },
-        extra: { id: row.id },
-      });
-      skipped += 1;
+      // No stored payload. It may be the bare claim of an email being sent this very moment, so it gets
+      // the Telegram drain's rule: left alone inside the grace, then closed only while still open and
+      // untouched — an email that went out is never rewritten as skipped (see DELIVERY_CLAIM_GRACE_MS).
+      if (await closeOrphanedDeliveryClaim(supabase, row, nowMs)) {
+        console.log("Deferred email delivery had no stored payload", {
+          level: "warning",
+          tags: { component: "email", cron: "deferred-drain" },
+          extra: { id: row.id },
+        });
+        skipped += 1;
+      }
       continue;
     }
 
@@ -1407,18 +1487,12 @@ export async function processDeferredDeliveryRetries(limit = 10) {
     }
     const result = await safeSendNotificationEmail(emailInput);
     if (!result.skipped) {
-      await supabase
-        .from("notification_deliveries")
-        .update({ last_error: null, next_attempt_at: null, provider_message_id: result.id ?? null, sent_at: new Date().toISOString(), status: "sent", updated_at: new Date().toISOString() })
-        .eq("id", row.id);
+      await recordRetrySent(supabase, "email", row, { last_error: null, next_attempt_at: null, provider_message_id: result.id ?? null, sent_at: new Date().toISOString(), status: "sent", updated_at: new Date().toISOString() });
       sent += 1;
     } else if (result.reason.startsWith("Queued for retry:")) {
       // Handed off to the email outbox, which now owns retry + delivery (it tracks the
       // real outcome and emits its own terminal-failure alert). Mark this row done.
-      await supabase
-        .from("notification_deliveries")
-        .update({ last_error: null, metadata: { ...(row.metadata ?? {}), handedOffToOutbox: true }, next_attempt_at: null, sent_at: new Date().toISOString(), status: "sent", updated_at: new Date().toISOString() })
-        .eq("id", row.id);
+      await recordRetrySent(supabase, "email", row, { last_error: null, metadata: { ...(row.metadata ?? {}), handedOffToOutbox: true }, next_attempt_at: null, sent_at: new Date().toISOString(), status: "sent", updated_at: new Date().toISOString() });
       sent += 1;
     } else {
       // Deterministic skip (policy disabled, no recipients, …) — will not send.
@@ -1438,7 +1512,7 @@ export async function processTelegramDeliveryRetries(limit = 10) {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from("notification_deliveries")
-    .select("id,attempts,max_attempts,metadata,status,provider_message_id,recipient_hr_id,recipient_user_id,created_at,updated_at")
+    .select("id,attempts,max_attempts,metadata,status,provider_message_id,recipient_hr_id,recipient_user_id,idempotency_key,notification_event_id,provider,recipient_address,created_at,updated_at")
     .eq("channel", "telegram")
     .in("status", ["failed", "pending", "retrying"])
     .or(`next_attempt_at.is.null,next_attempt_at.lte.${now}`)
@@ -1466,7 +1540,7 @@ export async function processTelegramDeliveryRetries(limit = 10) {
   let sent = 0;
   const nowMs = Date.now();
 
-  for (const row of (data ?? []) as Array<{ attempts?: number | null; created_at?: string | null; id: string; max_attempts?: number | null; metadata?: Record<string, unknown> | null; recipient_hr_id?: string | null; recipient_user_id?: string | null; updated_at?: string | null }>) {
+  for (const row of (data ?? []) as Array<RetryDeliveryRow & { attempts?: number | null; created_at?: string | null; max_attempts?: number | null; updated_at?: string | null }>) {
     const attempts = Number(row.attempts ?? 0);
     const maxAttempts = Number(row.max_attempts ?? notificationDeliveryMaxAttempts);
     if (attempts >= maxAttempts) continue;
@@ -1519,6 +1593,8 @@ export async function processTelegramDeliveryRetries(limit = 10) {
           .eq("id", row.id);
         continue;
       }
+      // Still inside the quiet hours that held it: it waits again, with no attempt spent.
+      if (await reholdForQuietHours(supabase, row, preferences)) continue;
       const connection = await loadTelegramConnection(recipientContext);
       if (connection?.status !== "connected" || !connection.telegram_chat_id) {
         await supabase
@@ -1546,18 +1622,15 @@ export async function processTelegramDeliveryRetries(limit = 10) {
         title: governance.genericOnly ? GENERIC_NOTIFICATION_TITLE : String(telegram.title),
       });
       if (result.skipped) throw new Error(result.reason);
-      await supabase
-        .from("notification_deliveries")
-        .update({
-          attempts: attempts + 1,
-          last_error: null,
-          next_attempt_at: null,
-          provider_message_id: result.providerMessageId ?? null,
-          sent_at: new Date().toISOString(),
-          status: "sent",
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", row.id);
+      await recordRetrySent(supabase, "telegram", row, {
+        attempts: attempts + 1,
+        last_error: null,
+        next_attempt_at: null,
+        provider_message_id: result.providerMessageId ?? null,
+        sent_at: new Date().toISOString(),
+        status: "sent",
+        updated_at: new Date().toISOString(),
+      });
       sent += 1;
     } catch (retryError) {
       const nextAttempts = attempts + 1;
@@ -1599,7 +1672,7 @@ export async function processPushDeliveryRetries(limit = 10) {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from("notification_deliveries")
-    .select("id,attempts,max_attempts,metadata,recipient_hr_id,recipient_user_id,created_at,updated_at")
+    .select("id,attempts,max_attempts,metadata,recipient_hr_id,recipient_user_id,idempotency_key,notification_event_id,provider,recipient_address,created_at,updated_at")
     .eq("channel", "push")
     .in("status", ["failed", "pending", "retrying"])
     .or(`next_attempt_at.is.null,next_attempt_at.lte.${now}`)
@@ -1622,7 +1695,7 @@ export async function processPushDeliveryRetries(limit = 10) {
   let sent = 0;
   const nowMs = Date.now();
 
-  for (const row of (data ?? []) as Array<{ attempts?: number | null; created_at?: string | null; id: string; max_attempts?: number | null; metadata?: Record<string, unknown> | null; recipient_hr_id?: string | null; recipient_user_id?: string | null; updated_at?: string | null }>) {
+  for (const row of (data ?? []) as Array<RetryDeliveryRow & { attempts?: number | null; created_at?: string | null; max_attempts?: number | null; updated_at?: string | null }>) {
     const attempts = Number(row.attempts ?? 0);
     const maxAttempts = Number(row.max_attempts ?? notificationDeliveryMaxAttempts);
     if (attempts >= maxAttempts) continue;
@@ -1652,6 +1725,8 @@ export async function processPushDeliveryRetries(limit = 10) {
           .eq("id", row.id);
         continue;
       }
+      // Still inside the quiet hours that held it: it waits again, with no attempt spent.
+      if (await reholdForQuietHours(supabase, row, preferences)) continue;
 
       // Claim BEFORE the send - see claimDeliveryRetry.
       if (!(await claimDeliveryRetry(supabase, row))) {
@@ -1675,18 +1750,15 @@ export async function processPushDeliveryRetries(limit = 10) {
           .eq("id", row.id);
         continue;
       }
-      await supabase
-        .from("notification_deliveries")
-        .update({
-          attempts: attempts + 1,
-          last_error: null,
-          next_attempt_at: null,
-          provider_message_id: result.providerMessageId ?? null,
-          sent_at: new Date().toISOString(),
-          status: "sent",
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", row.id);
+      await recordRetrySent(supabase, "push", row, {
+        attempts: attempts + 1,
+        last_error: null,
+        next_attempt_at: null,
+        provider_message_id: result.providerMessageId ?? null,
+        sent_at: new Date().toISOString(),
+        status: "sent",
+        updated_at: new Date().toISOString(),
+      });
       sent += 1;
     } catch (retryError) {
       const nextAttempts = attempts + 1;
@@ -1712,21 +1784,16 @@ export async function retryTelegramDeliveryById(id: string): Promise<SystemNotif
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from("notification_deliveries")
-    .select("id,attempts,channel,idempotency_key,max_attempts,metadata,recipient_hr_id,recipient_user_id,status")
+    .select("id,attempts,channel,idempotency_key,max_attempts,metadata,recipient_hr_id,recipient_user_id,status,notification_event_id,provider,recipient_address")
     .eq("id", id)
     .eq("channel", "telegram")
     .maybeSingle();
   if (error) throw error;
-  const row = data as {
+  const row = data as (RetryDeliveryRow & {
     attempts?: number | null;
-    id: string;
-    idempotency_key?: string | null;
     max_attempts?: number | null;
-    metadata?: Record<string, unknown> | null;
-    recipient_hr_id?: string | null;
-    recipient_user_id?: string | null;
     status?: string | null;
-  } | null;
+  }) | null;
   const idempotencyKey = row?.idempotency_key ?? `telegram-retry:${id}`;
   if (!row) return { channel: "telegram", idempotencyKey, reason: "Delivery was not found.", status: "skipped" };
   if (row.status === "sent") return { channel: "telegram", idempotencyKey, reason: "Delivery already sent.", status: "skipped" };
@@ -1817,18 +1884,15 @@ export async function retryTelegramDeliveryById(id: string): Promise<SystemNotif
       title: governance.genericOnly ? GENERIC_NOTIFICATION_TITLE : String(telegram.title),
     });
     if (result.skipped) throw new Error(result.reason);
-    await supabase
-      .from("notification_deliveries")
-      .update({
-        attempts: attempts + 1,
-        last_error: null,
-        next_attempt_at: null,
-        provider_message_id: result.providerMessageId ?? null,
-        sent_at: new Date().toISOString(),
-        status: "sent",
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", row.id);
+    await recordRetrySent(supabase, "telegram", row, {
+      attempts: attempts + 1,
+      last_error: null,
+      next_attempt_at: null,
+      provider_message_id: result.providerMessageId ?? null,
+      sent_at: new Date().toISOString(),
+      status: "sent",
+      updated_at: new Date().toISOString(),
+    });
     return { channel: "telegram", idempotencyKey, status: "sent" };
   } catch (retryError) {
     const nextAttempts = attempts + 1;
@@ -1980,6 +2044,7 @@ async function buildChannelEmailInput(
   input: CreateSystemNotificationInput,
   recipient: RecipientProfile,
   resolvedPriority: string,
+  adminTelegramCovered = false,
 ): Promise<NotificationEmailInput> {
   const ctaHref = notificationHrefForViewerRole({
     fallbackHref: input.actionUrl ?? input.email?.ctaHref ?? null,
@@ -1989,6 +2054,8 @@ async function buildChannelEmailInput(
   const emailContent = await renderChannelContent({ ...input, actionUrl: ctaHref || input.actionUrl }, "email");
   const identity = resolvedEmailIdentity(input, recipient);
   return {
+    // Only ever true for a notice to the standing admin whose own Telegram half reaches him too.
+    ...(adminTelegramCovered ? { adminTelegramCovered: true } : {}),
     bcc: input.email?.bcc,
     candidateEmail: input.email?.candidateEmail ?? null,
     cc: input.email?.cc,
@@ -2095,6 +2162,38 @@ async function buildDeferredPushPayload(
   };
 }
 
+/**
+ * Will this notice's own Telegram half reach the standing admin? The rule is
+ * adminTelegramCoversNoticeEmail; this only reads what it needs, and only for HIS notices (a cheap
+ * address check first). Any read that fails answers no, so the Telegram copy of the email is kept.
+ */
+async function noticeTelegramReachesStandingAdmin(
+  input: CreateSystemNotificationInput,
+  recipient: RecipientProfile,
+  preferences: LoadedPreferences,
+  channels: readonly SystemNotificationChannel[],
+): Promise<boolean> {
+  const base = {
+    channels,
+    moduleTelegramOff: modulePreferenceDisabled(preferences, input, "telegram"),
+    recipientEmail: recipient.email,
+    telegramEnabled: preferences.telegram_enabled,
+  };
+  if (!adminTelegramCoversNoticeEmail({ ...base, connected: true, genericOnly: false, telegramAllowed: true })) return false;
+  try {
+    const governance = await resolveTelegramGovernance({ eventType: input.eventType, module: input.module });
+    const connection = await loadTelegramConnection({ ...input, recipientHrId: recipient.hrId, recipientUserId: recipient.userId });
+    return adminTelegramCoversNoticeEmail({
+      ...base,
+      connected: connection?.status === "connected" && Boolean(connection.telegram_chat_id),
+      genericOnly: governance.genericOnly || isSensitivePayroll(input),
+      telegramAllowed: governance.enabled,
+    });
+  } catch {
+    return false;
+  }
+}
+
 async function createSystemNotificationForRecipient(input: CreateSystemNotificationInput): Promise<SystemNotificationResult> {
   const eventKey = eventKeyFor(input);
   const policy = resolveNotificationPolicy(input);
@@ -2127,6 +2226,9 @@ async function createSystemNotificationForRecipient(input: CreateSystemNotificat
   const deliveries: SystemNotificationDeliveryResult[] = [];
   let emailAttempted = false;
   const quietHoursActive = isWithinQuietHours(preferences);
+  // A notice to the standing admin that goes by email AND by his own Telegram: the Telegram copy of
+  // its email would be the same notice in the same chat twice (owner, 21 Dec 2026, "Fix the duplicates").
+  const adminTelegramCovered = await noticeTelegramReachesStandingAdmin(input, recipient, preferences, deliveryChannels);
 
   for (const channel of deliveryChannels) {
     const idempotencyKey = `${eventKey}:${channel}:${recipient.userId ?? recipient.hrId ?? "unknown"}`;
@@ -2151,7 +2253,7 @@ async function createSystemNotificationForRecipient(input: CreateSystemNotificat
       // drained — the notification was silently lost.
       const deferredMetadata: Record<string, unknown> = { quietHours: true };
       if (channel === "email" && preferences.email_enabled) {
-        const emailInput = await buildChannelEmailInput(input, recipient, input.priority ?? policy.priority);
+        const emailInput = await buildChannelEmailInput(input, recipient, input.priority ?? policy.priority, adminTelegramCovered);
         const identity = validateNotificationEmailIdentity(emailInput);
         Object.assign(deferredMetadata, emailDeliveryMetadata(identity, emailInput));
         if (!identity.ok) {
@@ -2272,7 +2374,7 @@ async function createSystemNotificationForRecipient(input: CreateSystemNotificat
         continue;
       }
 
-      const emailInput = await buildChannelEmailInput(input, recipient, input.priority ?? policy.priority);
+      const emailInput = await buildChannelEmailInput(input, recipient, input.priority ?? policy.priority, adminTelegramCovered);
       const identity = validateNotificationEmailIdentity(emailInput);
       if (!identity.ok) {
         await upsertDelivery({
@@ -2444,6 +2546,11 @@ async function createSystemNotificationForRecipient(input: CreateSystemNotificat
           }
           continue;
         }
+        // Whether this failure sends the email, bell and phone fallback at once (same skip as the
+        // permanent-failure branch above). Worked out ONCE, because the retry payload stored here must
+        // say what the send below does: stored as "not attempted", the retries running out sent the
+        // same fallback a second time under another key.
+        const fallsBackNow = !emailAttempted && preferences.email_enabled && !phoenixCrmBlocksTelegramFallback(input.module, input.eventType) && !closingPublishBlocksTelegramFallback(input.module, input.eventType) && !approvedRequestsBlocksTelegramFallback(input.module, input.eventType) && !operatorWatchBlocksTelegramFallback(input.eventType) && !repDevelopmentOwedBlocksTelegramFallback(input.module, input.eventType);
         await upsertDelivery({
           channel,
           eventId,
@@ -2459,8 +2566,9 @@ async function createSystemNotificationForRecipient(input: CreateSystemNotificat
               ctaLabel: input.telegram?.ctaLabel ?? telegramContent?.ctaLabel ?? null,
               ctaUrl: input.telegram?.ctaUrl ?? telegramContent?.ctaUrl ?? null,
               // Whether email was already attempted in the original send, so the retry
-              // worker's exhaustion-fallback doesn't double-email this recipient.
-              emailAttempted,
+              // worker's exhaustion-fallback doesn't double-email this recipient. The fallback sent
+              // right below counts as attempted.
+              emailAttempted: emailAttempted || fallsBackNow,
               eventType: input.eventType,
               message: isSensitivePayroll(input) || telegramGovernance.genericOnly ? GENERIC_PAYSLIP_MESSAGE : telegramContent?.message ?? telegramMessageFor(input),
               module: input.module,
@@ -2477,8 +2585,7 @@ async function createSystemNotificationForRecipient(input: CreateSystemNotificat
         await audit("delivery failed", input, eventId, { channel, error: message, fallback: "email_or_in_app" });
         deliveries.push({ channel, error: message, idempotencyKey, status: "failed" });
 
-        // Same skip as the permanent-failure branch above: nothing for this re-send to add.
-        if (!emailAttempted && preferences.email_enabled && !phoenixCrmBlocksTelegramFallback(input.module, input.eventType) && !closingPublishBlocksTelegramFallback(input.module, input.eventType) && !approvedRequestsBlocksTelegramFallback(input.module, input.eventType) && !operatorWatchBlocksTelegramFallback(input.eventType) && !repDevelopmentOwedBlocksTelegramFallback(input.module, input.eventType)) {
+        if (fallsBackNow) {
           const fallback = await createSystemNotification({
             ...input,
             channels: ["email", "in_app", "push"],

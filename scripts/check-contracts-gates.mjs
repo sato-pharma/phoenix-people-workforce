@@ -216,7 +216,7 @@ export const CONTRACT_GATES = [
     slug: 'module-memory',
     file: 'tests/module-memory.test.ts',
     export: 'runModuleMemoryTests',
-    namePrefix: 'Module memory (owner, 2026-10-02)',
+    namePrefix: 'Module memory (owner, 2026-10-02; self-managing since 2026-12-21)',
     redJobs: 3,
     costMs: 866,
   },

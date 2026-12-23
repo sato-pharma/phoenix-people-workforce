@@ -16,11 +16,15 @@ import {
   PHARMACY_LINK_RADIUS_METERS,
   PHARMACY_LINKS_MAX,
   PHARMACY_LINKS_MIN,
+  ONE_PHARMACY_CUSTOMERS,
+  pharmacyLinksMinFor,
   linkedPharmacyCount,
   pharmaciesStillNeeded,
   pharmaciesStillNeededText,
   PHARMACIES_HINT,
   POTENTIAL_LOCKED,
+  heldTwinOf,
+  pharmacyNamesAgree,
   pharmacyTooFarText,
   potentialByPharmacy,
   potentialText,
@@ -278,7 +282,10 @@ function whoReadsTheBoard() {
   assert.equal(potentialBoardAudience(viewer({ role: "National Sales Manager", managerSeats: [seat("nsm", "NSM")] })), "team");
   assert.equal(potentialBoardAudience(viewer({ role: "CEO" })), "company", "the CEO reads every line (owner, 17 Dec 2026: \"everydm and above\")");
   assert.equal(potentialBoardAudience(viewer({ role: "Medical Rep" })), null, "a rep reads his own customers on their pages, never the board");
-  assert.equal(potentialBoardAudience(viewer({ isTestPersona: true, isSuperAdmin: true })), null, "a test persona never reads real entries");
+  // A test login reads the board as the person it mirrors (owner, 21 Dec 2026: "Show it to tests").
+  assert.equal(potentialBoardAudience(viewer({ isTestPersona: true, role: "District Manager", managerSeats: [seat("dm", "DM")] })), "team", "a test district manager reads his team, as the manager he mirrors");
+  assert.equal(potentialBoardAudience(viewer({ isTestPersona: true, role: "CEO" })), "company", "a test CEO reads every line");
+  assert.equal(potentialBoardAudience(viewer({ isTestPersona: true, role: "Medical Rep" })), null, "a test rep reads the board no more than a real rep");
 }
 
 function theBoard() {
@@ -577,6 +584,11 @@ function theScreensHoldTheirGates() {
 
   const loader = stripComments(read("src/lib/phoenix-crm/server/customer-potential.ts"));
   assert.match(loader, /readsPotentialOnCustomerPage\(viewer, seat\)/, "🔴 the customer page's section is the named people's only");
+  // A test customer whose own clinic was never captured is offered pharmacies around its real twin's clinic (owner,
+  // 21 Dec 2026), on the screen and in the save alike — both read through readClinics.
+  assert.match(loader, /if \(clinics\.length > 0 \|\| !isTest\) return clinics;\s*const twin = await realTwinOf\(seat, customerId\);\s*return twin \? readClinicsOf\(seat, false, twin\) : clinics;/, "a test customer falls back to its real twin's clinics");
+  assert.match(loader, /\.eq\("reference_contact_crm_id", ref\)[\s\S]{0,80}\.eq\("is_test", false\)/, "the twin is the real customer copied from the same contact");
+  assert.equal((loader.match(/readClinicsOf\(/g) ?? []).length, 3, "only readClinics reads a customer's clinics directly");
 
   const section = stripComments(read("src/components/phoenix-crm/customer-potential.tsx"));
   assert.match(section, /if \(!view\.shown \|\| !view\.applies\) return null;/, "the section is not drawn for anybody else");
@@ -602,6 +614,24 @@ function theScreensHoldTheirGates() {
 
 // 🔴 THE PHARMACIES COME FIRST (owner, 13 Dec 2026, from the manager's briefing: "minimum 2, maximum 4", and "make him
 // blocked to pass next step"): the rep fills no potential while the customer has fewer than two pharmacies.
+// 🔴 ONE CUSTOMER THE OWNER NAMED NEEDS ONE PHARMACY, NOT TWO (owner, 22 Dec 2026, of Dr بهاء محمد الشيخ, Samir Saad's
+// CNS October-Zayed doctor, who holds Bloom and has no second coded shop within 1,500 m: "make exception for him for
+// this dr to be 1 ph only"). Only that customer; every other customer still needs two.
+function oneNamedCustomerNeedsOnePharmacy() {
+  const bahaa = "e4f751f9-442e-467d-a581-754669a48efe";
+  assert.deepEqual([...ONE_PHARMACY_CUSTOMERS], [bahaa], "one customer, by his word");
+  assert.equal(pharmacyLinksMinFor(bahaa), 1);
+  assert.equal(pharmacyLinksMinFor("00000000-0000-4000-8000-000000000000"), 2, "every other customer still needs two");
+  assert.equal(pharmacyLinksMinFor(null), 2);
+  assert.equal(pharmaciesStillNeeded(1, bahaa), 0, "his one pharmacy opens the potential");
+  assert.equal(pharmaciesStillNeeded(0, bahaa), 1);
+  assert.equal(pharmaciesStillNeeded(1, "00000000-0000-4000-8000-000000000000"), 1);
+  assert.equal(potentialStage({ customerId: bahaa, filled: false, linked: 1, pharmacies: 1 }), "ready", "he reads Ready to fill");
+  assert.equal(potentialStage({ customerId: "x", filled: false, linked: 1, pharmacies: 1 }), "started");
+  const states = customerStates({ customers: [{ id: bahaa, seat_id: "SEAT-CNS-REP-GZ7" }], potentials: [], links: [{ id: "l1", customer_id: bahaa, direct_order: false, sato_code: null, origin: "recommended", linked_at: "2026-12-22T15:03:07Z" }] });
+  assert.equal(potentialStage(states.get(bahaa)!), "ready", "the board and the rep's list read him ready too");
+}
+
 function atLeastTwoPharmaciesBeforeThePotential() {
   assert.equal(PHARMACY_LINKS_MIN, 2, "at least two pharmacies a customer");
   assert.equal(pharmaciesStillNeeded(0), 2);
@@ -634,11 +664,11 @@ function atLeastTwoPharmaciesBeforeThePotential() {
   const server = stripComments(read("src/lib/phoenix-crm/server/customer-potential.ts"));
   const save = server.slice(server.indexOf("export async function saveCustomerPotential"), server.indexOf("export async function linkCustomerPharmacies"));
   assert.ok(save.length > 0, "saveCustomerPotential is found");
-  const refusal = save.search(/if \(pharmaciesStillNeeded\(linkedCountOf\(links\)\) > 0\) throw validationError\(POTENTIAL_LOCKED\);/);
+  const refusal = save.search(/if \(pharmaciesStillNeeded\(linkedCountOf\(links\), customerId\) > 0\) throw validationError\(POTENTIAL_LOCKED\);/);
   assert.ok(refusal > 0, "the rep's save refuses a customer with fewer than two pharmacies");
   assert.ok(refusal < save.indexOf(".insert("), "the refusal comes before anything is written");
   assert.match(save, /readActiveLinks\(customerId\)/, "the count is the customer's active links");
-  assert.match(server, /pharmaciesNeeded: pharmaciesStillNeeded\(linkedCountOf\(links\)\)/, "the section is told how many are still needed");
+  assert.match(server, /pharmaciesNeeded: pharmaciesStillNeeded\(linkedCountOf\(links\), customerId\)/, "the section is told how many are still needed");
 
   // The screen: the rep's boxes stay shut, and the foot of the pharmacies says how many he has.
   const section = stripComments(read("src/components/phoenix-crm/customer-potential.tsx"));
@@ -698,6 +728,90 @@ function onlyValidatedPharmaciesAreRecommended() {
   assert.match(server, /nursery: row\.nursery \|\| linkedPharmacy\?\.nursery === true/, "a nursery on either side is a nursery");
   assert.match(server, /validated: pharmacy\.verified/, "a direct-order pharmacy is verified by its desk");
   assert.match(server, /new Map\(recommendPharmacies\(sightings, clinics/, "the save finds a pick in the same validated list");
+}
+
+/**
+ * 🔴 ONE SHOP SPELLED TWO WAYS IS ONE SHOP (owner, 21 Dec 2026, "Fix the double pharmacy"). Sherif Medhat's
+ * "السلام خيري" and "السلام الخيري" were two Phoenix CRM records 2 m apart; the one was linked to three of his doctors
+ * and the other was still offered to the same three, so a doctor could hold one shop twice.
+ */
+function oneShopSpelledTwoWaysIsOneShop() {
+  // The article and the joined "عبد" are spellings, never another pharmacy.
+  assert.equal(pharmacyNamesAgree("السلام خيري", "السلام الخيري"), true, "🔴 the article is a spelling");
+  assert.equal(pharmacyNamesAgree("صيدلية الامل", "امل"), true);
+  assert.equal(pharmacyNamesAgree("اسامة عبدالغنى", "اسامة عبد الغنى"), true, "🔴 عبدالغني and عبد الغني are one word");
+  assert.equal(pharmacyNamesAgree("اسامة عبد غني", "اسامه عبد الغني"), true);
+  assert.equal(pharmacyNamesAgree("الصيدلية الكبرى", "الكبري"), true, "the pharmacy word is dropped with its article");
+  // Different pharmacies stay different.
+  assert.equal(pharmacyNamesAgree("السلام خيري", "السلام"), true, "one name's words all inside the other's, as before");
+  assert.equal(pharmacyNamesAgree("الشفاء", "الحياة"), false);
+  assert.equal(pharmacyNamesAgree("عبد الله زين", "عبد الرحمن زين"), false, "🔴 two عبد names are two names");
+  assert.equal(pharmacyNamesAgree("ماري ابو الفتوح", "مينا فارم"), false);
+
+  const clinics = [{ lat: 30.1505, lon: 31.3225 }];
+  const shop = (extra: Partial<PharmacySighting>): PharmacySighting => ({
+    kind: "crm_pharmacy",
+    id: "a",
+    name: "السلام خيري",
+    lat: 30.1520351,
+    lon: 31.3232365,
+    directOrderPharmacyId: null,
+    satoCode: null,
+    validated: true,
+    nursery: false,
+    ...extra,
+  });
+  const sightings = [
+    shop({ kind: "linked", id: "l", linkKey: "crm_pharmacy:a" }),
+    shop({}),
+    shop({ id: "b", name: "السلام الخيري", lat: 30.1520531, lon: 31.3232465 }),
+    shop({ id: "c", name: "ماري ابو الفتوح حلمي", lat: 30.151, lon: 31.3226 }),
+  ];
+  const offered = recommendPharmacies(sightings, clinics);
+  assert.deepEqual(offered.map((one) => one.name), ["ماري ابو الفتوح حلمي", "السلام خيري"], "🔴 the two spellings are offered once");
+  assert.equal(offered.find((one) => one.name === "السلام خيري")!.linkKey, "crm_pharmacy:a", "it keeps the key other doctors hold it under");
+  assert.deepEqual(
+    recommendPharmacies(sightings, clinics, new Set(["crm_pharmacy:a"])).map((one) => one.name),
+    ["ماري ابو الفتوح حلمي"],
+    "🔴 a doctor who holds the shop is never offered its other spelling",
+  );
+}
+
+/**
+ * 🔴 ONE SHOP IS LINKED ONCE (owner, 21 Dec 2026, "Fix the double pharmacy"): a pharmacy added by hand that stands
+ * within 80 m of one the doctor already holds, under an agreeing name, is that pharmacy, whatever its code.
+ */
+function aShopAddedByHandIsNotLinkedTwice() {
+  const held = (extra: Partial<PharmacySighting>): PharmacySighting => ({
+    kind: "linked",
+    id: "l1",
+    name: "الشفاء",
+    lat: 26.159667,
+    lon: 32.722683,
+    directOrderPharmacyId: null,
+    satoCode: null,
+    validated: true,
+    nursery: false,
+    linkKey: "manual:ibn_sina:374185",
+    ...extra,
+  });
+  const theSecondCode = { lat: 26.159605, lon: 32.72252, name: "صيدلية الشفاء" };
+  const sightings = [held({})];
+  assert.equal(heldTwinOf(theSecondCode, sightings, new Set(["manual:ibn_sina:374185"]))?.id, "l1", "🔴 the same shop under its other code is the one he holds");
+  assert.equal(heldTwinOf(theSecondCode, sightings, new Set(["manual:ibn_sina:999"])), null, "a shop another doctor holds is not this doctor's");
+  assert.equal(heldTwinOf({ ...theSecondCode, name: "النور" }, sightings, new Set(["manual:ibn_sina:374185"])), null, "another name is another shop");
+  assert.equal(heldTwinOf({ ...theSecondCode, lat: 26.1608 }, sightings, new Set(["manual:ibn_sina:374185"])), null, "past 80 m it is another shop");
+  // A shop he chose from the list, then added by hand as a direct order.
+  const listed = [held({ kind: "crm_pharmacy", id: "p1", name: "رافت", lat: 30.729455, lon: 31.795802, linkKey: undefined })];
+  assert.equal(heldTwinOf({ lat: 30.729456, lon: 31.79579, name: "رافت" }, listed, new Set(["crm_pharmacy:p1"]))?.id, "p1", "🔴 chosen, then added by hand, is one shop");
+  // Two direct-order records of one shop, 3 m apart: the doctor who holds one is never offered the other.
+  const clinics = [{ lat: 31.19535, lon: 29.9129 }];
+  const desk = [
+    held({ kind: "direct_order", id: "d1", name: "زمزم", lat: 31.195307, lon: 29.912865, directOrderPharmacyId: "d1", satoCode: "DOP-000131", linkKey: undefined }),
+    held({ kind: "direct_order", id: "d2", name: "صيدلية زمزم مستشفى زمزم", lat: 31.195331, lon: 29.912849, directOrderPharmacyId: "d2", satoCode: "PHX-MP-26BBFEBF0F", linkKey: undefined }),
+  ];
+  assert.equal(recommendPharmacies(desk, clinics).length, 1, "the two records are offered as one shop");
+  assert.deepEqual(recommendPharmacies(desk, clinics, new Set(["direct_order:d1"])), [], "🔴 holding one record, he is never offered the other");
 }
 
 /**
@@ -771,7 +885,10 @@ export async function runPhoenixCrmCustomerPotentialTests(): Promise<void> {
   await theWorkbookCarriesTheSummary();
   theScreensHoldTheirGates();
   atLeastTwoPharmaciesBeforeThePotential();
+  oneNamedCustomerNeedsOnePharmacy();
   onlyValidatedPharmaciesAreRecommended();
+  oneShopSpelledTwoWaysIsOneShop();
+  aShopAddedByHandIsNotLinkedTwice();
   theRepsListSaysWhoIsLeft();
   console.log("phoenix-crm-customer-potential: PASS");
 }

@@ -78,18 +78,21 @@ import {
   parseFieldCoachingReason,
 } from "@/lib/coaching/rep-development/plan-gate";
 import { repDevelopmentReportToOpen } from "@/lib/coaching/rep-development/next-step";
-import type { FieldCoachingPrefill } from "@/lib/coaching/rep-development/prefill";
+import { doubleVisitDayLabel, suggestedVisitDate, type DoubleVisitDay, type FieldCoachingPrefill } from "@/lib/coaching/rep-development/prefill";
 import { fieldCoachingPrintHtml } from "@/lib/coaching/rep-development/print";
 import type { FieldCoachingReportView, RepDevelopmentRecord } from "@/lib/coaching/rep-development/service";
 import {
   FIELD_COACHING_ACTION_MAX,
+  FIELD_COACHING_NEXT_VISIT_MAX,
   fieldCoachingActionLabels,
   fieldCoachingActionSkillKeys,
   fieldCoachingChainSteps,
+  fieldCoachingChainStepsByTrainingManager,
   fieldCoachingFollowUpLabels,
   fieldCoachingFollowUpOutcomes,
   fieldCoachingHeaderLabels,
   fieldCoachingLabels,
+  fieldCoachingNextVisitLabels,
   fieldCoachingNotObserved,
   fieldCoachingScale,
   fieldCoachingSections,
@@ -231,6 +234,41 @@ function ActionNote({ label, text }: { label: string; text: string }) {
   );
 }
 
+/**
+ * THE DAY HAS NO DOUBLE VISIT WITH HIM (owner, 20 Dec 2026): the calls and specialties come from the visits he
+ * was on, so a day without one fills nothing. Say so, and offer his recent double visits with the rep.
+ */
+function DoubleVisitDays({
+  days,
+  onChoose,
+  repName,
+}: {
+  days: readonly DoubleVisitDay[];
+  onChoose: (date: string) => void;
+  repName: string;
+}) {
+  return (
+    <div className="space-y-3 border border-l-4 border-slate-200 border-l-slate-400 bg-white p-4">
+      <p className="text-sm font-black text-slate-900">No double visit with you on this day in Phoenix CRM</p>
+      <p className="text-xs leading-relaxed text-slate-600">
+        {days.length > 0
+          ? `The calls and specialties fill in from the visits you were on with ${repName}. Your recent double visits together that have no report yet:`
+          : `The calls and specialties fill in from the visits you were on with ${repName}. You have no other double visit together without a report in the last month.`}
+      </p>
+      {days.length > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          {days.map((day) => (
+            <button key={day.date} className={phxButtonGhostClassName} onClick={() => onChoose(day.date)} type="button">
+              <CalendarClock className="h-4 w-4" />
+              {doubleVisitDayLabel(day)}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 // ─── Against the last visit ────────────────────────────────────────────────────
 
 function TrendMark({ current, previous }: { current: number | null | undefined; previous: number | null | undefined }) {
@@ -330,11 +368,12 @@ function FollowUpBlock({
 
 type ChainPoint = { at: string | null; name: string };
 
-function ChainTracker({ points }: { points: readonly ChainPoint[] }) {
+function ChainTracker({ points, byTrainingManager = false }: { points: readonly ChainPoint[]; byTrainingManager?: boolean }) {
   const current = points.findIndex((point) => !point.at);
+  const steps = byTrainingManager ? fieldCoachingChainStepsByTrainingManager : fieldCoachingChainSteps;
   return (
     <ol aria-label="Who has acknowledged this report" className="grid grid-cols-1 gap-px border border-slate-200 bg-slate-200 sm:grid-cols-2 lg:grid-cols-4">
-      {fieldCoachingChainSteps.map((step, index) => {
+      {steps.map((step, index) => {
         const point = points[index];
         const done = Boolean(point?.at);
         const waiting = index === current;
@@ -403,6 +442,7 @@ type DraftState = {
   scores: RatingMap;
   notObserved: string[];
   observations: TextMap;
+  nextVisitActions: TextMap;
   followUp: FieldCoachingFollowUpItem[];
   keyStrengths: string;
   priorityAreas: string;
@@ -461,6 +501,7 @@ function readDraft(raw: string | null): { savedAt: string; state: DraftState } |
         followUp: Array.isArray(state.followUp) ? state.followUp : [],
         followUpFocus: text(state.followUpFocus),
         keyStrengths: text(state.keyStrengths),
+        nextVisitActions: state.nextVisitActions && typeof state.nextVisitActions === "object" ? state.nextVisitActions : {},
         nextVisitDate: text(state.nextVisitDate),
         notObserved: Array.isArray(state.notObserved) ? state.notObserved.filter((key) => typeof key === "string") : [],
         observations: state.observations && typeof state.observations === "object" ? state.observations : {},
@@ -520,6 +561,7 @@ function ReportEditor({
   const [scores, setScores] = useState<RatingMap>(() => ({ ...(report?.scores ?? {}) }));
   const [notObserved, setNotObserved] = useState<string[]>(() => [...(report?.notObserved ?? [])]);
   const [observations, setObservations] = useState<TextMap>(() => ({ ...(report?.observations ?? {}) }));
+  const [nextVisitActions, setNextVisitActions] = useState<TextMap>(() => ({ ...(report?.nextVisitActions ?? {}) }));
   const [followUpMarks, setFollowUpMarks] = useState<FieldCoachingFollowUpItem[]>(() => report?.followUp.map((item) => ({ ...item })) ?? []);
   const [keyStrengths, setKeyStrengths] = useState(report?.keyStrengths ?? "");
   const [priorityAreas, setPriorityAreas] = useState(report?.priorityAreas ?? "");
@@ -534,8 +576,21 @@ function ReportEditor({
   const [prefill, setPrefill] = useState<FieldCoachingPrefill | null>(null);
   const [touched, setTouched] = useState(false);
   const prefillRef = useRef<FieldCoachingPrefill | null>(null);
+  // A NEW REPORT OPENS ON HIS LAST DOUBLE VISIT WITH THE REP (owner, 20 Dec 2026) — once, and only while he
+  // has not chosen the day himself and the report was not opened from an owed day.
+  const dateChosenRef = useRef(Boolean(report) || Boolean(presetDate));
+  const [dateNote, setDateNote] = useState<string | null>(null);
+  const chooseVisitDate = (next: string) => {
+    dateChosenRef.current = true;
+    setDateNote(null);
+    setVisitDate(next);
+  };
 
-  const canEdit = report ? report.canEdit : record.viewer.canFill;
+  const canEdit = report ? report.canEdit : record.viewer.canWriteCoaching;
+  // THE TRAINING MANAGER'S OWN REPORT (owner, 20 Dec 2026): she is named as its writer, and the rep's
+  // District Manager is its second line (coaching-chain.ts).
+  const byTrainingManager = report ? report.writtenByTrainingManager : record.viewer.role === "Training Manager";
+  const writerLabel = byTrainingManager ? fieldCoachingHeaderLabels.trainingManager : fieldCoachingHeaderLabels.districtManager;
   const canComment = Boolean(report?.canComment);
   const canTmAcknowledge = Boolean(report?.canTmAcknowledge);
   const canSecondLineAcknowledge = Boolean(report?.canSecondLineAcknowledge);
@@ -614,6 +669,16 @@ function ReportEditor({
         const last = prefillRef.current;
         prefillRef.current = data;
         setPrefill(data);
+        if (!dateChosenRef.current) {
+          dateChosenRef.current = true;
+          const opened = suggestedVisitDate(data.doubleVisitDays ?? [], visitDate);
+          const day = opened ? data.doubleVisitDays.find((entry) => entry.date === opened) : undefined;
+          if (opened && day) {
+            setDateNote(`Opened on ${doubleVisitDayLabel(day)}: your last double visit with ${record.rep.name} in Phoenix CRM. Change the date if this report is for another day.`);
+            setVisitDate(opened);
+            return;
+          }
+        }
         const lastCalls = last?.callsObserved === null || last === null ? "" : String(last.callsObserved);
         setCallsObserved((current) =>
           current.trim() === "" || current === lastCalls ? (data.callsObserved === null ? "" : String(data.callsObserved)) : current,
@@ -623,7 +688,7 @@ function ReportEditor({
       })
       .catch(() => undefined);
     return () => controller.abort();
-  }, [firstShare, record.rep.hrId, visitDate]);
+  }, [firstShare, record.rep.hrId, record.rep.name, visitDate]);
 
   // ─── The draft in this browser ───
   const draftKey = canEdit ? `phx:fcr-draft:${record.rep.hrId}:${report?.id ?? `new:${presetDate ?? "any"}`}` : null;
@@ -635,6 +700,7 @@ function ReportEditor({
         followUp: followUpMarks,
         followUpFocus,
         keyStrengths,
+        nextVisitActions,
         nextVisitDate,
         notObserved,
         observations,
@@ -645,7 +711,23 @@ function ReportEditor({
         visitDate,
         visitType,
       } satisfies DraftState),
-    [actionPlan, callsObserved, followUpFocus, followUpMarks, keyStrengths, nextVisitDate, notObserved, observations, priorityAreas, scores, specialties, territory, visitDate, visitType],
+    [
+      actionPlan,
+      callsObserved,
+      followUpFocus,
+      followUpMarks,
+      keyStrengths,
+      nextVisitActions,
+      nextVisitDate,
+      notObserved,
+      observations,
+      priorityAreas,
+      scores,
+      specialties,
+      territory,
+      visitDate,
+      visitType,
+    ],
   );
   const [openedJson] = useState(draftJson);
   const storedDraft = readDraft(useStoredDraft(draftKey));
@@ -686,6 +768,7 @@ function ReportEditor({
     setFollowUpMarks(state.followUp);
     setFollowUpFocus(state.followUpFocus);
     setKeyStrengths(state.keyStrengths);
+    setNextVisitActions(state.nextVisitActions);
     setNextVisitDate(state.nextVisitDate);
     setNotObserved(state.notObserved);
     setObservations(state.observations);
@@ -693,7 +776,7 @@ function ReportEditor({
     setScores(state.scores);
     setSpecialties(state.specialties);
     setTerritory(state.territory);
-    if (state.visitDate) setVisitDate(state.visitDate);
+    if (state.visitDate) chooseVisitDate(state.visitDate);
     setVisitType(state.visitType);
   };
 
@@ -755,6 +838,7 @@ function ReportEditor({
       followUp,
       followUpFocus,
       keyStrengths,
+      nextVisitActions,
       nextVisitDate: nextVisitDate || null,
       notObserved,
       observations,
@@ -818,7 +902,7 @@ function ReportEditor({
 
   const printReport = () => {
     const signatureLabels = [
-      fieldCoachingLabels.managerSignature,
+      byTrainingManager ? fieldCoachingLabels.trainingManagerWriterSignature : fieldCoachingLabels.managerSignature,
       fieldCoachingLabels.repSignature,
       fieldCoachingLabels.trainingManagerSignature,
       fieldCoachingLabels.secondLineSignature,
@@ -826,11 +910,13 @@ function ReportEditor({
     const html = fieldCoachingPrintHtml({
       actionPlan,
       callsObserved,
+      coachLabel: writerLabel,
       coachName: report?.coachName ?? record.viewer.name ?? record.rep.managerName ?? "",
       followUp,
       followUpFocus,
       keyStrengths,
       lineName: report?.lineName || record.rep.lineName || "",
+      nextVisitActions,
       nextVisitDate,
       notObserved,
       observations,
@@ -991,7 +1077,7 @@ function ReportEditor({
         </Figure>
         <Figure label={fieldCoachingHeaderLabels.visitDate}>{formatFormDate(visitDate) || "-"}</Figure>
       </FigureStrip>
-      <ChainTracker points={chain} />
+      <ChainTracker byTrainingManager={byTrainingManager} points={chain} />
       <FormWizard
         badge={badge}
         canJump={() => true}
@@ -1016,7 +1102,7 @@ function ReportEditor({
             <div className={phxFieldGridClassName}>
               <ReadOnlyField label={fieldCoachingHeaderLabels.rep} value={record.rep.name} />
               <ReadOnlyField
-                label={fieldCoachingHeaderLabels.districtManager}
+                label={writerLabel}
                 value={report?.coachName ?? record.viewer.name ?? record.rep.managerName ?? ""}
               />
               <ReadOnlyField label={fieldCoachingHeaderLabels.line} value={report?.lineName || record.rep.lineName || ""} />
@@ -1044,7 +1130,7 @@ function ReportEditor({
                       className={phxFieldClassName}
                       id="fcr-date"
                       max={record.today}
-                      onChange={(event) => setVisitDate(event.target.value)}
+                      onChange={(event) => chooseVisitDate(event.target.value)}
                       type="date"
                       value={visitDate}
                     />
@@ -1088,6 +1174,14 @@ function ReportEditor({
                 </>
               )}
             </div>
+            {dateNote && firstShare ? <RailNote tone="orange">{dateNote}</RailNote> : null}
+            {firstShare && prefill && prefill.callsObserved === null ? (
+              <DoubleVisitDays
+                days={(prefill.doubleVisitDays ?? []).filter((day) => !day.reported && day.date !== visitDate).slice(0, 6)}
+                onChoose={chooseVisitDate}
+                repName={record.rep.name}
+              />
+            ) : null}
             {offPlanDay ? (
               <div className="space-y-3 border border-l-4 border-slate-200 border-l-orange-500 bg-white p-4">
                 <p className="text-sm font-black text-slate-900">Not in your plan</p>
@@ -1140,7 +1234,9 @@ function ReportEditor({
                     {section.skills.map((skill) => {
                       const score = typeof scores[skill.key] === "number" ? scores[skill.key] : null;
                       const lastAction = shownPrevious?.tmActions[skill.key];
+                      const lastPlanned = shownPrevious?.nextVisitActions[skill.key];
                       const sentAction = sentTmActions[skill.key];
+                      const nextVisitText = nextVisitActions[skill.key] ?? "";
                       return (
                         <div key={skill.key} className="space-y-3 px-4 py-3">
                           <div className="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
@@ -1154,7 +1250,32 @@ function ReportEditor({
                               score={score}
                             />
                           </div>
+                          {lastPlanned ? <ActionNote label={fieldCoachingNextVisitLabels.lastVisit} text={lastPlanned} /> : null}
                           {lastAction ? <ActionNote label={fieldCoachingActionLabels.lastVisit} text={lastAction} /> : null}
+                          {/* THE WRITER'S ACTION / SUPPORT FOR THE NEXT VISIT (owner, 20 Dec 2026): optional, under every skill. */}
+                          {canEdit ? (
+                            <FormField
+                              hint={fieldCoachingNextVisitLabels.hint}
+                              htmlFor={`fcr-next-visit-${skill.key}`}
+                              label={fieldCoachingNextVisitLabels.write}
+                            >
+                              <textarea
+                                aria-label={`${skill.name}: ${fieldCoachingNextVisitLabels.write}`}
+                                className={phxTextareaClassName}
+                                dir="auto"
+                                id={`fcr-next-visit-${skill.key}`}
+                                maxLength={FIELD_COACHING_NEXT_VISIT_MAX}
+                                onChange={(event) => {
+                                  touch();
+                                  setNextVisitActions((current) => ({ ...current, [skill.key]: event.target.value }));
+                                }}
+                                rows={2}
+                                value={nextVisitText}
+                              />
+                            </FormField>
+                          ) : nextVisitText.trim() ? (
+                            <ActionNote label={fieldCoachingNextVisitLabels.heading} text={nextVisitText} />
+                          ) : null}
                           {canWriteTmActions ? (
                             fieldCoachingActionSkillKeys.has(skill.key) ? (
                               <FormField htmlFor={`fcr-tm-action-${skill.key}`} label={fieldCoachingActionLabels.write}>
@@ -1622,11 +1743,11 @@ export function FieldCoachingReportForm({ record, variant = "portal" }: { record
   const requested = searchParams.get("report");
   const requestedDate = searchParams.get("date");
   const [presetDate, setPresetDate] = useState<string | null>(() => (/^\d{4}-\d{2}-\d{2}$/.test(requestedDate ?? "") ? requestedDate : null));
-  const [open, setOpen] = useState<string | null>(() => repDevelopmentReportToOpen(requested, reports, record.viewer.canFill));
+  const [open, setOpen] = useState<string | null>(() => repDevelopmentReportToOpen(requested, reports, record.viewer.canWriteCoaching));
   const [seenRequest, setSeenRequest] = useState(requested);
   if (requested !== seenRequest) {
     setSeenRequest(requested);
-    const asked = repDevelopmentReportToOpen(requested, reports, record.viewer.canFill);
+    const asked = repDevelopmentReportToOpen(requested, reports, record.viewer.canWriteCoaching);
     if (asked) setOpen(asked);
   }
   const [notice, setNotice] = useState<string | null>(null);
@@ -1678,7 +1799,7 @@ export function FieldCoachingReportForm({ record, variant = "portal" }: { record
       </FigureStrip>
       <SurveyPanel
         action={
-          record.viewer.canFill ? (
+          record.viewer.canWriteCoaching ? (
             <button className={phxButtonAccentClassName} onClick={() => setOpen("new")} type="button">
               <FilePlus2 className="h-4 w-4" />
               New report
@@ -1692,7 +1813,7 @@ export function FieldCoachingReportForm({ record, variant = "portal" }: { record
           <p className="text-sm text-slate-600">
             {record.viewer.isRep
               ? "No Field Coaching Report has been shared with you yet."
-              : record.viewer.canFill
+              : record.viewer.canWriteCoaching
                 ? "No report yet. Start one after your next coaching visit."
                 : "No Field Coaching Report has been written yet."}
           </p>

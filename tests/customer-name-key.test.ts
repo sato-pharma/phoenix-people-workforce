@@ -123,6 +123,7 @@ function alefFoldingFiles(): string[] {
 const NOT_A_CUSTOMER_NAME: Readonly<Record<string, string>> = {
   "src/lib/chatgpt-connector/films/page-script.ts": "a person's name on screen, swapped for a made-up one in a film",
   "src/lib/crm/account-doctor-notes.ts": "a doctor's note text",
+  "src/lib/crm/address-brick-name.ts": "a governorate's name in a Google address, never a customer's",
   "src/lib/crm/campaign-contact-match.ts": "a contact PERSON's name (identityNameKey builds on it)",
   "src/lib/crm/campaign-note.ts": "a campaign note's words",
   "src/lib/geo/egypt-locations.ts": "a governorate or city",
@@ -130,11 +131,14 @@ const NOT_A_CUSTOMER_NAME: Readonly<Record<string, string>> = {
   "src/lib/phoenix-crm/dictation-correct.ts": "dictated words",
   "src/lib/phoenix-crm/list-sheet-hours.ts": "a weekday in an opening-hours cell",
   "src/lib/phoenix-crm/speciality-list.ts": "a customer's speciality",
+  "src/lib/recruitment/inbound/whatsapp-buyer.ts": "a customer's WhatsApp message",
+  "src/lib/recruitment/inbound/whatsapp-form-waiting.ts": "an applicant's \"ok\" or \"thank you\"",
   "src/lib/recruitment/inbound/whatsapp-text-only-applicant.ts": "an applicant's message",
   "src/lib/recruitment/my-candidates-find.ts": "a candidate's name",
   "src/lib/sales/closing-organogram-regions.ts": "a region of the organogram",
   "src/lib/sales/normalizer/address-brick.ts": "an address",
   "src/lib/sales/weekly/governorates.ts": "a governorate",
+  "src/lib/satoslim-orders/comments/talk.ts": "a comment's words under a Satoslim post",
   "src/lib/satoslim-orders/whatsapp/rules.ts": "a WhatsApp buyer's reply, matched to an answer's words",
   "src/lib/venues/pharmacy-code-suggestions.ts": "a town",
 };

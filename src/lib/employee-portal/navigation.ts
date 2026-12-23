@@ -10,7 +10,7 @@ import { isMarketingProductWatcher } from "@/lib/marketing-requests/product-watc
 import { isDirectOrderRequesterRole } from "@/lib/direct-orders/types";
 import { isNamedProductionPlanningPerson } from "@/lib/production-planning/access";
 import { canOpenPvTrainingEvidence } from "@/lib/pv-training/access";
-import { canViewSatoslimChats, canViewSatoslimDashboard } from "@/lib/satoslim-orders/access";
+import { canAnswerSatoslimComments, canViewSatoslimChats, canViewSatoslimDashboard } from "@/lib/satoslim-orders/access";
 import { isFullOrganogramPinnedHrId } from "@/lib/reports/organogram-pinned-accounts";
 import { VISUAL_AIDS_PORTAL_ROLES } from "@/lib/visual-aids/rules";
 import { FIELD_FEEDBACK_PORTAL_ROLES, MARKETING_FUNCTIONS_PORTAL_ROLES } from "@/lib/marketing-functions/scope";
@@ -198,7 +198,7 @@ export type EmployeePortalNavVisibility = {
   showCustomerPotentialTab?: boolean;
   /** Potential vs sales (owner, 17 Dec 2026), answered by the page's own `canReadPotentialSales`. */
   showPotentialSalesTab?: boolean;
-  // Sales Intelligence (Product / Group Product Managers): line- or product-scoped
+  // Sales pages (Product / Group Product Managers): line- or product-scoped
   // analytics surfaces that mirror the admin dashboards inside the employee portal.
   showRoiIntelligenceTab?: boolean;
   // Source of Sales — distributor sell-in dashboard, scope-aware. Shown to the field sales
@@ -344,6 +344,9 @@ export type EmployeePortalNavVisibility = {
   // "a page for Ahmed Amin with all the WhatsApp conversations"). Never by role: his app role is the plain Employee.
   // The page re-asks canViewSatoslimChats (src/lib/satoslim-orders/access.ts), so this row is UX only.
   showSatoslimChatsTab?: boolean;
+  // Satoslim comments — the comments a person must answer, for Hossam Reda by HR id (owner, 23 Dec 2026). The page
+  // re-asks canAnswerSatoslimComments (src/lib/satoslim-orders/access.ts), so this row is UX only.
+  showSatoslimCommentsTab?: boolean;
   showVacationApprovalsTab?: boolean;
   // Excuse has its own flag (distinct from vacation) so a module can be hidden for one role
   // without touching the other — e.g. National Sales Manager sees Vacation but not Excuse.
@@ -825,10 +828,10 @@ export function resolveEmployeePortalNavVisibility(
   const baseShowMyPerformanceTab = !hideMyPerformanceTab;
   const baseShowIncentiveTab = !isTrainingManager && !isMarketingManager && !isPortalHrOfficeStaff;
   // Product / Group Product Managers (and their line manager, Marketing Manager) get the
-  // line/product-scoped Sales Intelligence analytics surfaces. Each page enforces its own
+  // line/product-scoped sales analytics surfaces. Each page enforces its own
   // server-side scope; the sidebar visibility just mirrors that access.
   const showSalesIntelligence = isProductManager || isGroupProductManager || isMarketingManager;
-  // National Sales Manager also gets the ROI/Marketing Intelligence dashboard (their business
+  // National Sales Manager also gets the ROI Dashboard (their business
   // scope is LINE — see getSalesScope — so the page + service already bound them to their own
   // line's data). Deliberately NOT folded into showSalesIntelligence: that flag also drives
   // Coaching Analytics and Double-Visit Analytics, which NSM was not asked to gain here.
@@ -850,6 +853,8 @@ export function resolveEmployeePortalNavVisibility(
   const showSatoslimTab = canViewSatoslimDashboard(resolvedRole, viewerHrId);
   // Satoslim WhatsApp chats — Ahmed Amin by HR id (see the field's comment above).
   const showSatoslimChatsTab = canViewSatoslimChats(resolvedRole, viewerHrId);
+  // Satoslim comments — Hossam Reda by HR id (see the field's comment above).
+  const showSatoslimCommentsTab = canAnswerSatoslimComments(resolvedRole, viewerHrId);
 
   return {
     showDashboardTab: !isTrainingManager,
@@ -1327,6 +1332,7 @@ export function resolveEmployeePortalNavVisibility(
     showPvTrainingEvidenceTab,
     showSatoslimTab,
     showSatoslimChatsTab,
+    showSatoslimCommentsTab,
     // Vacation Approvals — confirmed portal-shell approver roles.
     showVacationApprovalsTab:
       resolvedRole === "District Manager" ||

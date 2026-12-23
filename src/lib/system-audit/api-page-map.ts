@@ -65,6 +65,7 @@ export const API_PAGE_MAP: Readonly<Record<string, ApiPageTargets>> = {
   "/api/admin/salary-flags": { admin: "/admin/system-audit" },
   "/api/admin/sato-email": { admin: "/admin/sato-email" },
   "/api/admin/satoslim": { admin: "/admin/satoslim" },
+  "/api/admin/satoslim/comments": { admin: "/admin/satoslim/comments", portal: "/employee-portals/satoslim/comments" },
   "/api/admin/satoslim/whatsapp": { admin: "/admin/satoslim/whatsapp" },
   "/api/admin/scope-visibility": { admin: "/admin/scope-visibility" },
   "/api/admin/screening-questions": { admin: "/admin/screening-questions", hr: "/hr/admin/screening-questions" },
@@ -263,12 +264,13 @@ export const API_PAGE_MAP: Readonly<Record<string, ApiPageTargets>> = {
   "/api/direct-orders/variances": { admin: "/admin/direct-orders/pharmacy-variances" },
 
   // ── Marketing ───────────────────────────────────────────────────────────────────────────────────
-  "/api/marketing": { admin: "/admin/sales-marketing-intelligence", portal: "/employee-portals/roi" },
+  "/api/marketing": { admin: "/admin/roi-dashboard", portal: "/employee-portals/roi" },
   "/api/market-awareness": { admin: "/admin/market-awareness", portal: "/employee-portals/market-awareness" },
   "/api/market-awareness/inbox": { admin: "/admin/market-awareness/inbox", portal: "/employee-portals/market-awareness/inbox" },
   // Product Managers only — the map checks a portal target as a Medical Rep, who never sees these, so admin only.
   "/api/marketing-functions": { admin: "/admin/marketing-functions" },
   "/api/marketing-field-feedback": { admin: "/admin/marketing-feedback" },
+  "/api/clinical-trials": { admin: "/admin/clinical-trials" },
   "/api/marketing-requests": { admin: "/admin/marketing-requests", portal: "/employee-portals/marketing-requests" },
   "/api/marketing-requests/all": { admin: "/admin/marketing-requests/all", portal: "/employee-portals/marketing-requests/all" },
   "/api/marketing-requests/bulk-upload": { admin: "/admin/marketing-requests/bulk-upload" },
@@ -343,6 +345,7 @@ export const API_NO_UI: Readonly<Record<string, string>> = {
   "/api/internal/mailbox-robot": "Robot service (called by the website, never by a page)",
   "/api/mcp-source": "Outside connector",
   "/api/mcp": "ChatGPT data connector (called by ChatGPT, never by a page)",
+  "/api/aegis": "Choosing an AEGIS password (/aegis, opened from a message of AEGIS or its sign-in page, never from the sidebar)",
   "/api/connector": "ChatGPT data connector sign-in and the files it built (reached from ChatGPT)",
   "/api/public": "Public page (no sign-in)",
   "/api/share": "Share link",

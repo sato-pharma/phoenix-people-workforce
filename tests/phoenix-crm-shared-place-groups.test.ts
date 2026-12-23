@@ -455,6 +455,31 @@ export function runPhoenixCrmSharedPlaceGroupsTests(): void {
   const recent = narrowVenueGroups({ venues, seated: all, filters: EMPTY_VALIDATION_REVIEW_FILTERS, cutoff: Date.parse("2026-10-15T00:00:00.000Z") });
   assert.ok(byName2(recent).includes("Quiet Centre"), "a building captured inside the period stays");
   assert.ok(!byName2(recent).includes("Maadi Hospital"), "one captured before it, with nobody inside it newer, goes");
+  // 🔴 A DECIDED BUILDING AND A DECIDED CUSTOMER ARE READ BY THE DAY OF THE DECISION, as History reads a clinic
+  // (code review, 23 Dec 2026): a building rejected today and captured last week was missing under Today.
+  {
+    const since = Date.parse("2026-10-20T00:00:00.000Z");
+    const today = "2026-10-20T09:00:00.000Z";
+    const inPeriod = (list: SharedPlaceBoardRow[], seated: Map<string, SeatedCustomer[]>) => narrowVenueGroups({ venues: list, seated, filters: EMPTY_VALIDATION_REVIEW_FILTERS, cutoff: since });
+    assert.deepEqual(byName2(inPeriod([{ ...delta, decidedAt: today }], new Map())), ["Delta Medical Centre"], "🔴 a building captured before the period and rejected inside it is there");
+    assert.deepEqual(inPeriod([{ ...delta, decidedAt: "2026-10-09T09:00:00.000Z" }], new Map()), [], "and one decided before it is not");
+    const seatedOnDay = (decidedAt: string | null) =>
+      seatedCustomersByVenue({
+        pending: [waiting],
+        decided: [{ ...approved, decidedAt }, { ...rejected, decidedAt }],
+        validated: [inUseApproved],
+        reopened: [],
+        venueIds,
+      });
+    const decidedToday = inPeriod([nile, delta], seatedOnDay(today));
+    assert.deepEqual(
+      decidedToday.flatMap((group) => names(group.customers)).sort(),
+      ["Bassem Nabil", "Rania Hosny"],
+      "🔴 the customer approved and the customer rejected inside the period are there, and the one still waiting since before it is not",
+    );
+    assert.deepEqual(inPeriod([nile, delta], seatedOnDay("2026-10-13T07:00:00.000Z")), [], "decided before it, neither is");
+    assert.equal(seatedOnDay(today).get("venue-nile")?.find((customer) => customer.state === "waiting")?.decidedAt, null, "a waiting customer has no decision day");
+  }
 
   // ── sharedPlacePassesOutcome: a rejected building is on the board again ───────────────────────
   const retired = { status: "retired" as const, decidedAtText: "9 Oct 2026, 14:00" };

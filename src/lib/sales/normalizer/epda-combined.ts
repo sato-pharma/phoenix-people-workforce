@@ -24,12 +24,11 @@
 import type ExcelJS from "exceljs";
 
 import { buildHeaderMap, cellText } from "@/lib/sales/normalizer/engine";
+import { EPDA_BULK_CODE, EPDA_PHARMACIES_CODE, type EpdaSectorCode } from "@/lib/sales/normalizer/epda-codes";
 import { normalizeHeaderKey } from "@/lib/sales/normalizer/header-normalize";
 import type { DistributorProfile } from "@/lib/sales/normalizer/types";
 
-export const EPDA_BULK_CODE = "EP-BK";
-export const EPDA_PHARMACIES_CODE = "EP-PHS";
-export type EpdaSectorCode = typeof EPDA_BULK_CODE | typeof EPDA_PHARMACIES_CODE;
+export { EPDA_BULK_CODE, EPDA_PHARMACIES_CODE, type EpdaSectorCode };
 
 /** The two headed columns EPDA's own sector formula reads. */
 export const EPDA_SECTOR_COLUMNS = { customerType: "customer_type", whoMe: "who_me" } as const;

@@ -3,9 +3,9 @@
 // Recruitment workspace — the shell (owner, 19–20 Oct 2026: "retire and destroy the Recruitment
 // workspace … rebuild from scratch", then the full phased plan).
 //
-// WHAT IT HOLDS. A pinned header — the role tabs, the place tabs with their counts and vacant seats,
-// the filter bar — over the funnel and the candidates' bordered table; the bulk bar while rows are
-// ticked; the 10-second Undo; the "N new CVs" bar; the "?" sheet.
+// WHAT IT HOLDS. The role tabs, pinned; the place tabs with their counts and vacant seats and the
+// filter bar, which scroll with the page; the funnel and the candidates' bordered table; the bulk bar
+// while rows are ticked; the 10-second Undo; the "N new CVs" bar; the "?" sheet.
 //
 // THE OPENED CV HALVES THE PAGE (owner, 20 Oct 2026: "i want the full page to be halfed and the cv 1
 // page is fully appearing with no need to scroll … add the action buttons"). On a wide page the whole
@@ -513,7 +513,18 @@ export function RoleWorkspace(props: RoleWorkspaceProps) {
   }, []);
 
   // ── What the screen shows ────────────────────────────────────────────────────────────────────────
-  const tabCounts = counts.counts?.byTab ?? null;
+  // On the Folders tab every count is read inside the folders, so the role tabs read "Medical Rep 17"
+  // and the header "6 need placing" where the pool held 197 and 53 (19 Dec 2026 walk-through) — a
+  // number the tab's own press then contradicted. The role tabs and the header keep the pool's last
+  // reading there instead; a visit that starts on Folders shows none until a role tab is read.
+  const [poolTabCounts, setPoolTabCounts] = useState<WorkspaceCounts["byTab"] | null>(
+    tab === FOLDERS_TAB ? null : (props.initialCounts?.byTab ?? null),
+  );
+  // Kept while rendering (React's "adjust state when a prop changes"), not in an effect: the guard
+  // makes it settle in one extra render, and the role tabs never draw a frame of stale numbers.
+  const liveByTab = counts.counts?.byTab ?? null;
+  if (tab !== FOLDERS_TAB && liveByTab && liveByTab !== poolTabCounts) setPoolTabCounts(liveByTab);
+  const tabCounts = tab === FOLDERS_TAB ? poolTabCounts : (counts.counts?.byTab ?? null);
   const answerOptions = useMemo(() => {
     const out: Record<string, { value: string; label: string }[]> = {};
     for (const filter of meta.answerFilters ?? []) out[filter.key] = filter.options;
@@ -735,8 +746,12 @@ export function RoleWorkspace(props: RoleWorkspaceProps) {
             <WorkspaceNotice key={`${index}-${message}`} message={message} onClose={() => setProblems((current) => current.filter((_, at) => at !== index))} />
           ))}
 
+          {/* Only the role tabs pin (19 Dec 2026 walk-through). The place tabs and the filter bar used to pin
+              with them: 420 of a 900-pixel window stayed put, and with More filters open the pinned block was
+              2,658 pixels tall, so the lower filters and the whole table could never be scrolled to. They now
+              scroll away with the page; "/" still finds the search, because focusing it scrolls it into view. */}
           <div
-            className={cn("space-y-3 bg-[#F3F6FA] pb-3", pinned ? "sticky z-30 pt-1" : null)}
+            className={cn("bg-[#F3F6FA] pb-1", pinned ? "sticky z-30 pt-1" : null)}
             ref={headerRef}
             style={pinned ? { top: stickyTop } : undefined}
           >
@@ -747,6 +762,8 @@ export function RoleWorkspace(props: RoleWorkspaceProps) {
               seesNeedsPlacing={viewer.seesNeedsPlacing}
               value={tab}
             />
+          </div>
+          <div className="space-y-3">
             {roleTab && !searching && tabsWithRegions.includes(roleTab) ? (
               <PlaceTabStrip
                 area={filters.area}

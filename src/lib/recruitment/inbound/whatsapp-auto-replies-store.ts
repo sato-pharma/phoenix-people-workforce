@@ -27,7 +27,7 @@ const CACHE_TTL_MS = 30_000;
 let replyCache: { at: number; byKey: Map<string, string> } | null = null;
 
 /** Called after any write so the next send picks the new wording up immediately. */
-function invalidateAutoReplyCache(): void {
+export function invalidateAutoReplyCache(): void {
   replyCache = null;
 }
 

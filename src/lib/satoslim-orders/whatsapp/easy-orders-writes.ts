@@ -21,6 +21,7 @@ import {
   EASY_ORDERS_NOTES,
   EASY_ORDERS_REPLACE_CALLS,
   EASY_ORDERS_WRITE_CALLS_PER_RUN,
+  easyOrdersQueue,
   lostCreateSince,
   orderBoxes,
   pendingEasyOrdersWrites,
@@ -166,7 +167,7 @@ export async function writeSatoslimChatsToEasyOrders(now = new Date(), deps: Sat
   let createRefusedThisRun = false;
   const at = now.toISOString();
 
-  for (const chat of await deps.chats(now)) {
+  for (const chat of easyOrdersQueue(await deps.chats(now))) {
     const before = readEasyOrdersRecord(chat.answers);
     const unfinished = before.replacement && !replacementFinished(before.replacement, chat.buyer_decision) ? before.replacement : null;
     const createWaiting = Boolean(before.create_waiting_at && now.getTime() - Date.parse(before.create_waiting_at) < EASY_ORDERS_CREATE_RETRY_MS);

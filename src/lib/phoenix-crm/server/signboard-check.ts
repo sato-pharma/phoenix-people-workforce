@@ -8,6 +8,7 @@ import { parseAiJson } from "@/lib/ai/parse-ai-json";
 import { throwIfError } from "@/lib/phoenix-crm/server/db";
 import { downloadIssuedPlacePhoto, downloadPhoto } from "@/lib/phoenix-crm/server/photos";
 import {
+  boardReadingThatNamesHim,
   chooseSignToReadAgain,
   firstInListToAnswer,
   jsonbSafe,
@@ -15,6 +16,9 @@ import {
   mergeSignboardParts,
   parseSignboardPhotoProblem,
   readerRanOutOfRoom,
+  SIGNBOARD_BOARD_REUSE_DAYS,
+  SIGNBOARD_BOARD_REUSE_METERS,
+  SIGNBOARD_PART_MAX_OUTPUT_TOKENS,
   signboardPartsTimeoutMs,
   signboardQuarters,
   signboardReadsCustomerName,
@@ -27,6 +31,7 @@ import {
   type SignboardLegibility,
   type SignboardPart,
   type SignboardPhotoProblem,
+  type StoredBoardReading,
 } from "@/lib/phoenix-crm/signboard-rules";
 import type { PhoenixCrmListType } from "@/lib/phoenix-crm/types";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -475,10 +480,20 @@ async function readSigns(input: {
    * long (`signboardPartsTimeoutMs` — the place's time left, capped like one call).
    */
   partsTimeoutMs?: () => number;
+  /**
+   * The photo already ran out of room once (`fullBoard`): skip the whole-photo answer that cannot fit
+   * and read the quarters at once, each with the place's whole time (`signboardStartsInParts`).
+   */
+  startInParts?: boolean;
+  /** Told when the whole-photo answer ran out of room, so the check can remember it (`fullBoard`). */
+  onOutOfRoom?: () => void;
+  /** The answer's room; a quarter of a full board gets `SIGNBOARD_PART_MAX_OUTPUT_TOKENS`. */
+  maxOutputTokens?: number;
   /** Stops the read once the door has the answer it needs (`firstInListToAnswer`). */
   signal?: AbortSignal;
 }): Promise<SignboardReading | null> {
   if (input.timeoutMs <= 0) return null;
+  if (input.startInParts && input.partsTimeoutMs) return readInParts({ ...input, timeoutMs: input.partsTimeoutMs() });
   try {
     const response = await createOpenAiResponseText({
       component: "phoenix_crm_signboard",
@@ -501,11 +516,15 @@ async function readSigns(input: {
       // Several signs, each with a box, do not fit in the 400 one sign needed — and Claude spends more
       // tokens on Arabic than OpenAI did: at 1,400, 2 of 81 replayed street photos came back cut off
       // mid-answer (2026-10-18). A cap is a ceiling, never a cost; only what is written is billed.
-      maxOutputTokens: 2_400,
+      maxOutputTokens: input.maxOutputTokens ?? 2_400,
       // `timeoutMs` is the time LEFT on this check's deadline. The SDK would retry a timeout with a fresh
       // copy of it, and the rep stands at the door for the doubled wait (16.4 s against an 8 s budget).
       maxRetries: 0,
       ...readerParams(input.reader),
+      // 🔴 THE WHOLE-PHOTO READ OF A FULL BOARD IS NOT AN AI FAILURE WHEN IT RUNS OUT OF ROOM (owner, 20 Dec
+      // 2026: "Stop the false errors"): the catch below reads it again in quarters, and a quarter that fails
+      // writes its own row. Only the read that hands over says so — a quarter's own read never does.
+      outOfRoomIsReadAgain: input.partsTimeoutMs !== undefined,
       purpose: "phoenix-crm-signboard",
       reasoning: { effort: "low" },
       signal: input.signal,
@@ -525,6 +544,7 @@ async function readSigns(input: {
     };
   } catch (error) {
     if (input.signal?.aborted || !input.partsTimeoutMs || !readerRanOutOfRoom(error)) return null;
+    input.onOutOfRoom?.();
     return readInParts({ ...input, timeoutMs: input.partsTimeoutMs() });
   }
 }
@@ -548,7 +568,14 @@ async function readInParts(input: {
   if (images.some((image) => image === null)) return null;
   const readings = await Promise.all(
     images.map((jpeg) =>
-      readSigns({ jpeg: jpeg as Buffer, question: input.question, reader: input.reader, signal: input.signal, timeoutMs: input.timeoutMs }),
+      readSigns({
+        jpeg: jpeg as Buffer,
+        maxOutputTokens: SIGNBOARD_PART_MAX_OUTPUT_TOKENS,
+        question: input.question,
+        reader: input.reader,
+        signal: input.signal,
+        timeoutMs: input.timeoutMs,
+      }),
     ),
   );
   const answered = readings.filter((reading): reading is SignboardReading => reading !== null);
@@ -760,6 +787,8 @@ async function judgeBytes(input: {
   secondLook?: boolean;
   /** The brick the photo's GPS resolved to: an AM name's town word (`signNamesCustomer`). */
   photoBrick?: string | null;
+  /** The night's read of a photo that ran out of room before (`signboardStartsInParts`). */
+  startInParts?: boolean;
 }): Promise<PhoenixCrmSignboardCheck> {
   const cropped = await cropStampBand(input.bytes);
   if (!cropped) return unjudged("call_failed");
@@ -778,6 +807,8 @@ async function judgeBytes(input: {
     callCapMs: atTheDoor ? PHOENIX_CRM_SIGNBOARD_TIMEOUT_MS : PHOENIX_CRM_SIGNBOARD_SWEEP_BUDGET_MS,
     remaining: () => deadline - Date.now(),
     secondLook: atTheDoor ? false : input.secondLook ?? true,
+    // Never at the door: its 8 s cannot hold four quarter reads, and the night picks the place up.
+    startInParts: !atTheDoor && input.startInParts === true,
     turnUpright: !atTheDoor,
     // The door asks both readers side by side (`hedgedAnswer`); the night asks one, with time to spare.
     sideBySide: atTheDoor,
@@ -802,15 +833,24 @@ async function blindRead(input: {
   /** Ask the readers for the first look at once rather than in turn — the door only. */
   sideBySide?: boolean;
   photoBrick?: string | null;
+  /** The stored check says this photo ran out of room before (`fullBoard`): read it in quarters at once. */
+  startInParts?: boolean;
 }): Promise<PhoenixCrmSignboardCheck> {
   const { cropped } = input;
   const partsTimeoutMs = (): number => signboardPartsTimeoutMs(input.remaining(), input.callCapMs);
+  // Set the moment any whole-photo answer runs out of room, and kept on the check whatever it says, so
+  // the next read of this photo starts in quarters (`signboardStartsInParts`).
+  let fullBoard = input.startInParts === true;
+  const onOutOfRoom = () => {
+    fullBoard = true;
+  };
+  const remember = (check: PhoenixCrmSignboardCheck): PhoenixCrmSignboardCheck => (fullBoard ? { ...check, fullBoard: true } : check);
   const readWhole = (reader: SignboardReader, timeoutMs: number, signal?: AbortSignal) =>
-    readSigns({ jpeg: cropped.jpeg, partsTimeoutMs, question: WIDE_QUESTION, reader, signal, timeoutMs });
+    readSigns({ jpeg: cropped.jpeg, onOutOfRoom, partsTimeoutMs, question: WIDE_QUESTION, reader, signal, startInParts: input.startInParts, timeoutMs });
   const first = input.sideBySide
     ? await hedgedAnswer(input.readers, input.remaining, input.callCapMs, readWhole)
     : await firstAnswer(input.readers, input.remaining, input.callCapMs, readWhole);
-  if (!first) return unjudged("call_failed", cropped.croppedFraction);
+  if (!first) return remember(unjudged("call_failed", cropped.croppedFraction));
   const judge = (reading: SignboardReading): PhoenixCrmSignboardCheck =>
     judgeSignboards({
       croppedFraction: cropped.croppedFraction,
@@ -839,7 +879,7 @@ async function blindRead(input: {
       const turned = await turnJpeg(cropped.jpeg, turn);
       if (!turned) break;
       const again = await firstAnswer(input.readers, input.remaining, input.callCapMs, (reader, timeoutMs) =>
-        readSigns({ jpeg: turned, partsTimeoutMs, question: WIDE_QUESTION, reader, timeoutMs }),
+        readSigns({ jpeg: turned, onOutOfRoom, partsTimeoutMs, question: WIDE_QUESTION, reader, startInParts: input.startInParts, timeoutMs }),
       );
       if (!again) break;
       if (again.turn !== null) continue;
@@ -859,18 +899,18 @@ async function blindRead(input: {
     problem: onItsSide && read.verdict !== "match" && read.verdict !== "other_name" ? "sideways" : read.problem,
     strongRead,
   };
-  if (!input.secondLook || judged.verdict === "match") return judged;
+  if (!input.secondLook || judged.verdict === "match") return remember(judged);
 
   const chosen = chooseSignToReadAgain(wide.signs, input.listType);
   // Under two seconds left is not a read, it is a timeout with a model call attached to it.
-  if (!chosen?.box || input.remaining() < 2_000) return judged;
+  if (!chosen?.box || input.remaining() < 2_000) return remember(judged);
   const tight = await cropToBox(image, chosen.box);
-  if (!tight) return judged;
+  if (!tight) return remember(judged);
 
   const close = await firstAnswer(input.readers, input.remaining, input.callCapMs, (reader, timeoutMs) =>
     readSigns({ jpeg: tight, question: CLOSE_QUESTION, reader, timeoutMs }),
   );
-  if (!close || close.signs.length === 0) return judged;
+  if (!close || close.signs.length === 0) return remember(judged);
 
   // 🔴 THE CLOSER READING IS JUDGED WITH THE REST OF THE FRAME, NEVER ON ITS OWN. Judging the crop
   // alone held رضوان محمد a second time: the crop was one clear sign, so every rule that depends on
@@ -889,12 +929,12 @@ async function blindRead(input: {
     signPresent: close.signPresent ?? wide.signPresent,
     signs: evidence,
   });
-  return {
+  return remember({
     ...closer,
     problem: onItsSide && closer.verdict !== "match" && closer.verdict !== "other_name" ? "sideways" : closer.problem,
     signs: evidence,
     strongRead,
-  };
+  });
 }
 
 /**
@@ -964,7 +1004,7 @@ export async function readStoredPlaceSignboard(
    * `secondLook: false` is the one-off read of the old "Not readable" places (2026-10-18): one look per
    * photo, because on 81 replayed photos the second, cropped look confirmed nothing the first had not.
    */
-  options: { secondLook?: boolean } = {},
+  options: { secondLook?: boolean; startInParts?: boolean } = {},
 ): Promise<PhoenixCrmSignboardCheck> {
   if (!hasAiApiKey()) return unjudged("no_api_key");
   const bytes = await downloadPhoto(input.photoPath).catch(() => null);
@@ -976,6 +1016,7 @@ export async function readStoredPlaceSignboard(
     mode: "sweep",
     photoBrick: input.photoBrick ?? null,
     secondLook: options.secondLook ?? true,
+    startInParts: options.startInParts === true,
   });
 }
 
@@ -1130,5 +1171,118 @@ export async function recordPlaceSignboard(
   } catch {
     // Still silent — see the doc above. The answer is how a caller learns of it.
     return false;
+  }
+}
+
+// ── One board, read once (owner, 20 Dec 2026, "Reuse board readings") ───────────────────────────
+//
+// The rule and its replay are `boardReadingThatNamesHim` in signboard-rules.ts. This half only finds the
+// readings: every place in use, real, with its own photo and a stored signboard reading, whose photo was
+// taken within a box a little wider than `SIGNBOARD_BOARD_REUSE_METERS` and inside the reuse window. A
+// box of about 80 m across holds a handful of rows; 100 is a ceiling no building has come near (the
+// densest front of the replay held 9), and the newest are kept if one ever does.
+
+const BOARD_READINGS_ASKED = 100;
+/** The search box's half-width: wider than the reuse radius, so the exact metres are measured in code. */
+const BOARD_BOX_METERS = SIGNBOARD_BOARD_REUSE_METERS + 10;
+
+/**
+ * The stored readings of photos taken in front of the board at this point. Never throws: a read that
+ * fails is no reading to borrow, and the photo is read as before.
+ */
+export async function loadBoardReadingsNear(input: {
+  lat: number;
+  lon: number;
+  takenAt: Date;
+  /** The place being judged, when it is already stored — its own reading is not another photo's. */
+  exceptPlaceId?: string | null;
+}): Promise<StoredBoardReading[]> {
+  const { lat, lon, takenAt } = input;
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Number.isNaN(takenAt.getTime())) return [];
+  const dLat = BOARD_BOX_METERS / 111_320;
+  const dLon = BOARD_BOX_METERS / (111_320 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
+  const windowMs = SIGNBOARD_BOARD_REUSE_DAYS * 86_400_000;
+  try {
+    let query = getSupabaseAdmin()
+      .from("phoenix_crm_places")
+      .select("id, photo_lat, photo_lon, photo_captured_at, signboard_check")
+      .eq("status", "active")
+      .eq("is_test", false)
+      .is("shared_place_id", null)
+      .not("photo_path", "is", null)
+      .not("signboard_check", "is", null)
+      .gte("photo_lat", lat - dLat)
+      .lte("photo_lat", lat + dLat)
+      .gte("photo_lon", lon - dLon)
+      .lte("photo_lon", lon + dLon)
+      .gte("photo_captured_at", new Date(takenAt.getTime() - windowMs).toISOString())
+      .lte("photo_captured_at", new Date(takenAt.getTime() + windowMs).toISOString())
+      .order("photo_captured_at", { ascending: false })
+      .limit(BOARD_READINGS_ASKED);
+    if (input.exceptPlaceId) query = query.neq("id", input.exceptPlaceId);
+    const { data, error } = await query;
+    throwIfError(error);
+    return ((data ?? []) as Array<Record<string, unknown>>).flatMap((row) => {
+      const check = row.signboard_check;
+      const readingLat = Number(row.photo_lat);
+      const readingLon = Number(row.photo_lon);
+      if (!check || typeof check !== "object" || !Number.isFinite(readingLat) || !Number.isFinite(readingLon)) return [];
+      return [
+        {
+          check: check as PhoenixCrmSignboardCheck,
+          lat: readingLat,
+          lon: readingLon,
+          placeId: String(row.id),
+          takenAt: String(row.photo_captured_at ?? ""),
+        },
+      ];
+    });
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * For a doctor's photo being saved now: a reading of the same board that already names him, or null.
+ * `photo` is the photo's OWN reading — a place fixed by its pin has no photo position to stand on.
+ */
+export async function boardReadAlreadyAtTheDoor(input: {
+  customerName: string;
+  listType: PhoenixCrmListType;
+  photo: { lat: number; lon: number } | null;
+  readings: Promise<StoredBoardReading[]> | StoredBoardReading[];
+}): Promise<PhoenixCrmSignboardCheck | null> {
+  if (!input.photo) return null;
+  return boardReadingThatNamesHim({
+    customerName: input.customerName,
+    listType: input.listType,
+    photo: { ...input.photo, takenAt: new Date() },
+    readings: await input.readings,
+  });
+}
+
+/**
+ * For a place already stored (the night's pass, the held re-read): a reading of the same board, on
+ * ANOTHER place's photo, that names him — or null, and his own photo is read as before. Never throws.
+ */
+export async function boardReadForStoredPlace(
+  placeId: string,
+  subject: { customerName: string; listType: PhoenixCrmListType },
+): Promise<PhoenixCrmSignboardCheck | null> {
+  if (!placeId || subject.listType !== "PM") return null;
+  try {
+    const { data, error } = await getSupabaseAdmin()
+      .from("phoenix_crm_places")
+      .select("id, photo_lat, photo_lon, photo_captured_at, is_test")
+      .eq("id", placeId)
+      .maybeSingle();
+    throwIfError(error);
+    const row = data as Record<string, unknown> | null;
+    if (!row || row.is_test === true || row.photo_lat == null || row.photo_lon == null) return null;
+    const photo = { lat: Number(row.photo_lat), lon: Number(row.photo_lon), takenAt: new Date(String(row.photo_captured_at ?? "")) };
+    const readings = await loadBoardReadingsNear({ ...photo, exceptPlaceId: placeId });
+    return boardReadingThatNamesHim({ ...subject, photo, readings });
+  } catch {
+    return null;
   }
 }

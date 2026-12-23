@@ -143,7 +143,12 @@
         }
       ],
       "price": null,
-      "learning": null
+      "learning": null,
+      "consumption": {
+        "baseUnit": "g",
+        "perBatch": "0.2",
+        "perBox": "0.12"
+      }
     },
     {
       "id": "f9534fdc-ad2b-43fa-b150-717be1e1963c",
@@ -208,7 +213,12 @@
         }
       ],
       "price": null,
-      "learning": null
+      "learning": null,
+      "consumption": {
+        "baseUnit": "g",
+        "perBatch": "4",
+        "perBox": "2.4"
+      }
     },
     {
       "id": "71975d63-173c-45be-bf82-0aab6731ceba",
@@ -271,7 +281,12 @@
         }
       ],
       "price": null,
-      "learning": null
+      "learning": null,
+      "consumption": {
+        "baseUnit": "g",
+        "perBatch": "20",
+        "perBox": "12"
+      }
     },
     {
       "id": "adf8be37-f856-4a5c-85e4-cc8ac9ff94cd",
@@ -334,7 +349,12 @@
         }
       ],
       "price": null,
-      "learning": null
+      "learning": null,
+      "consumption": {
+        "baseUnit": "g",
+        "perBatch": "4",
+        "perBox": "2.4"
+      }
     },
     {
       "id": "4e6c795a-4ad3-4e1e-94f2-6fb7850570c7",
@@ -397,7 +417,12 @@
         }
       ],
       "price": null,
-      "learning": null
+      "learning": null,
+      "consumption": {
+        "baseUnit": "g",
+        "perBatch": "0.244",
+        "perBox": "0.1464"
+      }
     },
     {
       "id": "b9b5d5a2-bc38-46e7-87f5-685bbbc07812",
@@ -460,7 +485,12 @@
         }
       ],
       "price": null,
-      "learning": null
+      "learning": null,
+      "consumption": {
+        "baseUnit": "g",
+        "perBatch": "64.836",
+        "perBox": "38.9016"
+      }
     },
     {
       "id": "0317c6e0-388f-4eea-a33f-f2a16ededf7b",
@@ -523,7 +553,12 @@
         }
       ],
       "price": null,
-      "learning": null
+      "learning": null,
+      "consumption": {
+        "baseUnit": "g",
+        "perBatch": "1",
+        "perBox": "0.6"
+      }
     },
     {
       "id": "25d089a7-1465-4a52-8b9b-4e05043f3dbf",
@@ -595,7 +630,12 @@
         }
       ],
       "price": null,
-      "learning": null
+      "learning": null,
+      "consumption": {
+        "baseUnit": "g",
+        "perBatch": "4",
+        "perBox": "2.4"
+      }
     },
     {
       "id": "1ca778c9-538d-49e6-a893-30083c952f7e",
@@ -658,7 +698,12 @@
         }
       ],
       "price": null,
-      "learning": null
+      "learning": null,
+      "consumption": {
+        "baseUnit": "g",
+        "perBatch": "1.7",
+        "perBox": "1.02"
+      }
     },
     {
       "id": "4d18eabb-373b-4ca7-ad84-3481a66db756",
@@ -721,7 +766,12 @@
         }
       ],
       "price": null,
-      "learning": null
+      "learning": null,
+      "consumption": {
+        "baseUnit": "g",
+        "perBatch": "0.02",
+        "perBox": "0.012"
+      }
     },
     {
       "id": "54d30817-fe5f-409e-ae74-fe488f6c6dd6",
@@ -784,7 +834,12 @@
         }
       ],
       "price": null,
-      "learning": null
+      "learning": null,
+      "consumption": {
+        "baseUnit": "g",
+        "perBatch": "30.006",
+        "perBox": "18"
+      }
     },
     {
       "id": "d7b7e4f5-79d7-43a9-901b-2455e9702adf",
@@ -847,7 +902,12 @@
         }
       ],
       "price": null,
-      "learning": null
+      "learning": null,
+      "consumption": {
+        "baseUnit": "piece",
+        "perBatch": "1667",
+        "perBox": "1"
+      }
     }
   ],
   "settings": {
@@ -934,7 +994,12 @@
         "pricePerDisplayUnit": null,
         "costUsd": null,
         "costEgp": null,
-        "costDerivedMissing": false
+        "costDerivedMissing": false,
+        "consumption": {
+          "baseUnit": "g",
+          "perBatch": "4",
+          "perBox": "2.4"
+        }
       },
       {
         "materialId": "d7b7e4f5-79d7-43a9-901b-2455e9702adf",
@@ -968,7 +1033,12 @@
         "pricePerDisplayUnit": null,
         "costUsd": null,
         "costEgp": null,
-        "costDerivedMissing": false
+        "costDerivedMissing": false,
+        "consumption": {
+          "baseUnit": "piece",
+          "perBatch": "1667",
+          "perBox": "1"
+        }
       },
       {
         "materialId": "11adf41e-3568-406f-a33a-7478157d2e26",
@@ -1002,7 +1072,12 @@
         "pricePerDisplayUnit": null,
         "costUsd": null,
         "costEgp": null,
-        "costDerivedMissing": false
+        "costDerivedMissing": false,
+        "consumption": {
+          "baseUnit": "g",
+          "perBatch": "0.2",
+          "perBox": "0.12"
+        }
       },
       {
         "materialId": "f9534fdc-ad2b-43fa-b150-717be1e1963c",
@@ -1036,7 +1111,12 @@
         "pricePerDisplayUnit": null,
         "costUsd": null,
         "costEgp": null,
-        "costDerivedMissing": false
+        "costDerivedMissing": false,
+        "consumption": {
+          "baseUnit": "g",
+          "perBatch": "4",
+          "perBox": "2.4"
+        }
       },
       {
         "materialId": "71975d63-173c-45be-bf82-0aab6731ceba",
@@ -1070,7 +1150,12 @@
         "pricePerDisplayUnit": null,
         "costUsd": null,
         "costEgp": null,
-        "costDerivedMissing": false
+        "costDerivedMissing": false,
+        "consumption": {
+          "baseUnit": "g",
+          "perBatch": "20",
+          "perBox": "12"
+        }
       },
       {
         "materialId": "4d18eabb-373b-4ca7-ad84-3481a66db756",
@@ -1104,7 +1189,12 @@
         "pricePerDisplayUnit": null,
         "costUsd": null,
         "costEgp": null,
-        "costDerivedMissing": false
+        "costDerivedMissing": false,
+        "consumption": {
+          "baseUnit": "g",
+          "perBatch": "0.02",
+          "perBox": "0.012"
+        }
       },
       {
         "materialId": "1ca778c9-538d-49e6-a893-30083c952f7e",
@@ -1138,7 +1228,12 @@
         "pricePerDisplayUnit": null,
         "costUsd": null,
         "costEgp": null,
-        "costDerivedMissing": false
+        "costDerivedMissing": false,
+        "consumption": {
+          "baseUnit": "g",
+          "perBatch": "1.7",
+          "perBox": "1.02"
+        }
       },
       {
         "materialId": "54d30817-fe5f-409e-ae74-fe488f6c6dd6",
@@ -1172,7 +1267,12 @@
         "pricePerDisplayUnit": null,
         "costUsd": null,
         "costEgp": null,
-        "costDerivedMissing": false
+        "costDerivedMissing": false,
+        "consumption": {
+          "baseUnit": "g",
+          "perBatch": "30.006",
+          "perBox": "18"
+        }
       },
       {
         "materialId": "0317c6e0-388f-4eea-a33f-f2a16ededf7b",
@@ -1206,7 +1306,12 @@
         "pricePerDisplayUnit": null,
         "costUsd": null,
         "costEgp": null,
-        "costDerivedMissing": false
+        "costDerivedMissing": false,
+        "consumption": {
+          "baseUnit": "g",
+          "perBatch": "1",
+          "perBox": "0.6"
+        }
       },
       {
         "materialId": "b9b5d5a2-bc38-46e7-87f5-685bbbc07812",
@@ -1240,7 +1345,12 @@
         "pricePerDisplayUnit": null,
         "costUsd": null,
         "costEgp": null,
-        "costDerivedMissing": false
+        "costDerivedMissing": false,
+        "consumption": {
+          "baseUnit": "g",
+          "perBatch": "64.836",
+          "perBox": "38.9016"
+        }
       },
       {
         "materialId": "adf8be37-f856-4a5c-85e4-cc8ac9ff94cd",
@@ -1274,7 +1384,12 @@
         "pricePerDisplayUnit": null,
         "costUsd": null,
         "costEgp": null,
-        "costDerivedMissing": false
+        "costDerivedMissing": false,
+        "consumption": {
+          "baseUnit": "g",
+          "perBatch": "4",
+          "perBox": "2.4"
+        }
       },
       {
         "materialId": "4e6c795a-4ad3-4e1e-94f2-6fb7850570c7",
@@ -1308,7 +1423,12 @@
         "pricePerDisplayUnit": null,
         "costUsd": null,
         "costEgp": null,
-        "costDerivedMissing": false
+        "costDerivedMissing": false,
+        "consumption": {
+          "baseUnit": "g",
+          "perBatch": "0.244",
+          "perBox": "0.1464"
+        }
       }
     ],
     "totals": {

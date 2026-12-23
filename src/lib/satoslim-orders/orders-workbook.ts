@@ -9,6 +9,8 @@ import {
 } from "@/lib/export/house-xlsx-identity";
 import { HOUSE_XLSX_FONT } from "@/lib/export/house-xlsx-palette";
 
+import { statusLabel } from "./normalize";
+
 /**
  * THE SATOSLIM ORDERS EXPORT (owner, 7 Dec 2026): "export premium polished filterable xlsx sheet of the orders to
  * the chosen duration … with full details address and number and everything related to the order".
@@ -154,7 +156,7 @@ function columnOf(header: string): number {
 }
 
 /** The column letter of a 1-based column number (A … Z, AA …). */
-function columnLetter(column: number): string {
+export function columnLetter(column: number): string {
   let out = "";
   for (let n = column; n > 0; n = Math.floor((n - 1) / 26)) out = String.fromCharCode(65 + ((n - 1) % 26)) + out;
   return out;
@@ -252,6 +254,40 @@ export function buildSatoslimOrdersExport(
 
 type Group = { label: string; orders: number; units: number; value: number; returns: number };
 
+/** The orders the summary counts: every one but those canceled on Easy Orders. Pure. */
+export function liveExportRows<Row extends Pick<SatoslimOrderExportRow, "status">>(rows: readonly Row[]): Row[] {
+  const canceled = statusLabel("canceled");
+  return rows.filter((row) => row.status !== canceled);
+}
+
+/** Phoenix's replacement is made up to 7 days after its buyer's order (the bot's window), so the export reads this
+ * many days past the period's end to find the replacements that belong to it — the dashboard's summary does the same. */
+export const SATOSLIM_REPLACEMENT_LOOKAHEAD_DAYS = 8;
+
+/** The order number of the replacement a chat made, from `answers.easy_orders.replacement.order_number`. Pure. */
+export function replacementNumberOf(answers: unknown): number | null {
+  const replacement = (answers as { easy_orders?: { replacement?: { order_number?: unknown } | null } } | null)?.easy_orders?.replacement;
+  if (!replacement || typeof replacement !== "object") return null;
+  const text = String(replacement.order_number ?? "").trim();
+  return /^[0-9]+$/.test(text) ? Number(text) : null;
+}
+
+/**
+ * 🔴 THE EXPORT DATES A REPLACEMENT ON ITS BUYER'S DAY, as every Satoslim figure does (owner, 10 Dec 2026; the export
+ * was left on the replacement's own day until the 19 Dec 2026 audit). True when the order counts in [startIso, endIso):
+ * a replacement by its buyer's order time (`buyerTimes`, replacement number → that time), any other order by its own.
+ * Pure.
+ */
+export function countsInExportPeriod(
+  order: { order_number: number; ordered_at: string },
+  buyerTimes: ReadonlyMap<number, string>,
+  startIso: string,
+  endIso: string,
+): boolean {
+  const at = Date.parse(buyerTimes.get(order.order_number) ?? order.ordered_at);
+  return Number.isFinite(at) && at >= Date.parse(startIso) && at < Date.parse(endIso);
+}
+
 function groupBy(rows: readonly SatoslimOrderExportRow[], keyOf: (row: SatoslimOrderExportRow) => string): Group[] {
   const groups = new Map<string, Group>();
   for (const row of rows) {
@@ -273,7 +309,7 @@ function writeSummarySheet(workbook: ExcelJS.Workbook, rows: readonly SatoslimOr
   });
   let rowNumber = writeHouseMasthead(workbook, sheet, {
     title: "Satoslim orders — summary",
-    subtitle: `The period ${period} by WhatsApp status, Easy Orders status, governorate and source. Value is the products' value, without shipping.`,
+    subtitle: `The period ${period} by WhatsApp status, Easy Orders status, governorate and source. Value is the products' value, without shipping. Canceled orders are left out of every block but Easy Orders status, as on the dashboard and in the emails.`,
     provenance: [`Generated ${houseGeneratedAt(generatedAtIso)}`],
     columns: 5,
   });
@@ -303,8 +339,12 @@ function writeSummarySheet(workbook: ExcelJS.Workbook, rows: readonly SatoslimOr
     rowNumber += 1;
   };
 
-  block("WhatsApp status", groupBy(rows, (row) => row.whatsAppStatus));
+  // 🔴 Every Satoslim figure counts the LIVE orders (19 Dec 2026 audit: this sheet said 232 orders for 12–18 Dec where
+  // the dashboard and the weekly email said 219, the 13 canceled ones apart). Only the Easy Orders status block lists
+  // every order, canceled included.
+  const live = liveExportRows(rows);
+  block("WhatsApp status", groupBy(live, (row) => row.whatsAppStatus));
   block("Easy Orders status", groupBy(rows, (row) => row.status));
-  block("Governorate", groupBy(rows, (row) => row.governorate ?? ""));
-  block("Source", groupBy(rows, (row) => row.trafficSource));
+  block("Governorate", groupBy(live, (row) => row.governorate ?? ""));
+  block("Source", groupBy(live, (row) => row.trafficSource));
 }

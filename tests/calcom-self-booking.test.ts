@@ -4,14 +4,18 @@ import { readFileSync } from "node:fs";
 
 import {
   buildCalcomBookingLink,
+  calcomNoteAfterMove,
   isCalcomConfigured,
   issueCalcomItemToken,
+  parseCalcomBookingChange,
   parseCalcomBookingCreated,
   platformFromCalcomLocation,
   readCalcomItemToken,
   recordCalcomBooking,
+  recordCalcomBookingChange,
   verifyCalcomSignature,
 } from "../src/lib/recruitment/calcom.ts";
+import { withPostgrestStandIn, writesTo } from "./support/postgrest-stand-in.ts";
 
 /**
  * Cal.com self-booking (owner, 14 Dec 2026: "Candidates pick a time"). HR copies a link for one CV on an
@@ -111,6 +115,57 @@ export async function runCalcomSelfBookingTests() {
     assert.equal(platformFromCalcomLocation("Zoom Video"), "zoom");
     assert.equal(platformFromCalcomLocation("Sato Pharma, Cairo"), "in_office");
     assert.equal(platformFromCalcomLocation(null), "in_office");
+
+    // --- a time the candidate moved or cancelled on Cal.com ---------------------------------------
+    assert.equal(parseCalcomBookingChange({ payload: {}, triggerEvent: "PING" }), null);
+    assert.equal(parseCalcomBookingChange({ payload: { uid: "cal-uid-1" }, triggerEvent: "BOOKING_CREATED" }), null, "a first pick is not a change");
+    const moved = parseCalcomBookingChange({
+      payload: {
+        endTime: "2026-12-24T12:20:00.000Z",
+        rescheduleUid: "cal-uid-1",
+        startTime: "2026-12-24T12:00:00.000Z",
+        uid: "cal-uid-2",
+      },
+      triggerEvent: "BOOKING_RESCHEDULED",
+    });
+    assert.ok(moved);
+    assert.equal(moved.kind, "rescheduled");
+    assert.equal(moved.previousUid, "cal-uid-1", "the interview is found by the booking the candidate first made");
+    assert.equal(moved.uid, "cal-uid-2");
+    assert.equal(moved.startsAt?.toISOString(), "2026-12-24T12:00:00.000Z");
+    assert.equal(moved.durationMinutes, 30, "the same 15-minute steps as a first pick");
+    const unreadable = parseCalcomBookingChange({ payload: { rescheduleUid: "cal-uid-1", startTime: "nope" }, triggerEvent: "BOOKING_RESCHEDULED" });
+    assert.equal(unreadable?.startsAt, null, "an unreadable time is still a change HR must hear about, never a silent drop");
+    const cancelled = parseCalcomBookingChange({ payload: { cancellationReason: "busy", uid: "cal-uid-2" }, triggerEvent: "BOOKING_CANCELLED" });
+    assert.deepEqual(cancelled, { durationMinutes: null, kind: "cancelled", previousUid: "cal-uid-2", startsAt: null, token: null, uid: "cal-uid-2" });
+    assert.equal(
+      calcomNoteAfterMove("The candidate picked this time on Cal.com (booking cal-uid-1).", "cal-uid-1", "cal-uid-2"),
+      "The candidate picked this time on Cal.com (booking cal-uid-2).",
+      "the note names the booking as it stands now, so a second change still finds the interview",
+    );
+    assert.equal(calcomNoteAfterMove("HR's own note", "cal-uid-1", "cal-uid-2"), "HR's own note The candidate moved this time on Cal.com (booking cal-uid-2).");
+    assert.deepEqual(await recordCalcomBookingChange(null), { kind: "ignored", why: "not_a_booking" });
+
+    // The real functions against the in-memory database: a reschedule that matches no interview moves
+    // nothing, and a cancellation never removes the interview it names.
+    const calendar = {
+      tables: {
+        ats_interview_bookings: [
+          { id: "booking-1", notes: "The candidate picked this time on Cal.com (booking cal-uid-2).", starts_at: "2026-12-24T12:00:00.000Z" },
+        ] as Array<Record<string, unknown>>,
+      },
+    };
+    await withPostgrestStandIn(calendar, async (seen) => {
+      assert.deepEqual(
+        await recordCalcomBookingChange({ ...moved, previousUid: "cal-uid-unknown" }),
+        { kind: "ignored", why: "no_phoenix_link" },
+        "a booking Phoenix never placed is not Phoenix's to move",
+      );
+      const flagged = await recordCalcomBookingChange(cancelled);
+      assert.equal(flagged.kind, "flagged", "a cancellation is put in front of HR");
+      assert.equal(writesTo(seen, "ats_interview_bookings").length, 0, "and neither path wrote to the calendar");
+      assert.equal(calendar.tables.ats_interview_bookings.length, 1, "the interview is still there for HR to decide");
+    });
 
     // --- nothing is placed for a booking that is not ours -----------------------------------------
     assert.deepEqual(await recordCalcomBooking(null), { kind: "ignored", why: "not_a_booking" });

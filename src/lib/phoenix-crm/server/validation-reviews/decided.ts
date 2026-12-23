@@ -37,8 +37,8 @@ import type { ValidatedPlaceRow, ValidationBoardRead } from "@/lib/phoenix-crm/s
  * each) to return 1,000 of them — 1,440 calls, 116 s over 25–28 Oct. `id` alone is still a total order,
  * which is all the pager needs, and the primary key serves it with no sort. The rows are then put back
  * in `created_at desc, id desc` by `newestValidatedFirst`, so the board shows exactly the order it did.
- * At the ceiling the read keeps the first 10,000 by id rather than the newest — with the whole table
- * under half of that, today's answer is the same, and `capped` still says when it happens.
+ * At the ceiling (`PLACES_IN_USE_CEILING`) the read keeps the first rows by id rather than the newest,
+ * an arbitrary set, so the ceiling is kept far above the table; `capped` still says when it happens.
  *
  * 🔴 `seatedOnly` IS THE SUPER ADMIN'S PAGE OPENING (owner, 23 Nov 2026: "Fix speed next"). The page draws
  * only the places seated in a building — a building's card shows everybody in it — and used to read every
@@ -47,6 +47,9 @@ import type { ValidatedPlaceRow, ValidationBoardRead } from "@/lib/phoenix-crm/s
  * alone, one page; every place in use is the read behind the click (`server/place-checks-wide-read.ts`).
  */
 export type ValidatedPlacesRead = { seatedOnly?: boolean };
+
+/** The most places in use one read holds: far above the table (9,099 on 23 Dec 2026), never near it. */
+const PLACES_IN_USE_CEILING = 50_000;
 
 export async function loadValidatedPlaces(viewer: PhoenixCrmViewer, options?: ValidatedPlacesRead): Promise<ValidationBoardRead<ValidatedPlaceRow>> {
   const seats = placeChecksSeatScope(viewer);
@@ -83,16 +86,22 @@ export async function loadValidatedPlaces(viewer: PhoenixCrmViewer, options?: Va
   // customers (33,379 buffers) to return 708 — 826 ms a call under load, 52 minutes of database time since
   // 1 Nov, the biggest Place checks read. `readEveryRowByIdRanges` reads eight id ranges at once, each by
   // its own id, so each page reads only its own rows: still one wave of pages and one of empty ones.
+  //
+  // 🔴 THE CEILING STANDS FAR ABOVE THE PLACES, SO ONLY A RUNAWAY READ MEETS IT (code review, 23 Dec 2026).
+  // It was 10,000 with 9,099 places in use on production that day (7,840 on 30 Nov, about 55 more a day).
+  // Past it this read keeps the highest ids, an arbitrary set: from early January places would have gone
+  // missing from In use, Not confirmed and the scorecard, and no filter reaches a row the read dropped.
+  // The Same place and Same customer tabs make their own reads, each with this same ceiling.
   const read = seats || seatedOnly
     ? await readEveryPage<Row>(placesQuery, {
-        maxRows: 10_000,
+        maxRows: PLACES_IN_USE_CEILING,
         whenFull: "stop",
         what: "The validated places in use",
         uniqueBy: (row) => String(row.id),
         concurrentPages: 1,
       })
     : await readEveryRowByIdRanges<Row>(placesQuery, {
-        maxRows: 10_000,
+        maxRows: PLACES_IN_USE_CEILING,
         whenFull: "stop",
         what: "The validated places in use",
         idOf: (row) => String(row.id),
@@ -228,11 +237,15 @@ export function signboardOf(value: unknown): ValidatedPlaceRow["signboard"] {
   const check = value as Row;
   const verdict = check.verdict;
   if (verdict !== "match" && verdict !== "other_name" && verdict !== "no_name" && verdict !== "unjudged") return null;
+  const readFrom = check.readFrom && typeof check.readFrom === "object" ? (check.readFrom as Row) : null;
+  const readFromMeters = readFrom ? Number(readFrom.meters) : Number.NaN;
   return {
     problem: parseSignboardPhotoProblem(check.problem),
     reason: text(check.reason),
     retake: signboardRetakeWaiting(check) !== null,
     signText: text(check.signText),
     verdict,
+    // Read on another photo of the same board (owner, 20 Dec 2026): how far away that photo was taken.
+    ...(readFrom ? { readFromMeters: Number.isFinite(readFromMeters) ? Math.round(readFromMeters) : null } : {}),
   };
 }

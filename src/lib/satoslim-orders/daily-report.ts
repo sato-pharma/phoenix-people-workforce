@@ -35,12 +35,13 @@ import { cairoToday, monthStart, shiftDay } from "./summary-shape";
 export const SATOSLIM_DAILY_REPORT_TO_HR_IDS = ["AA"] as const;
 export const SATOSLIM_DAILY_REPORT_CC_HR_IDS = ["B-185", "A-9", "OF-0001", "B-10"] as const;
 
-async function workEmailsOf(hrIds: readonly string[]): Promise<string[]> {
+/** The live work emails of these HR IDs, leavers left out. Shared with the returns reminder (returns-reminder.ts). */
+export async function workEmailsOf(hrIds: readonly string[]): Promise<string[]> {
   const { data, error } = await getSupabaseAdmin()
     .from("employees")
     .select("hr_id, work_email, employment_status")
     .in("hr_id", [...hrIds]);
-  if (error) throw new Error(`The Satoslim report's recipients could not be read: ${error.message}`);
+  if (error) throw new Error(`The Satoslim email's recipients could not be read: ${error.message}`);
   const emails: string[] = [];
   for (const row of (data ?? []) as Array<{ work_email: string | null; employment_status: string | null }>) {
     if (isTerminalEmploymentStatus(row.employment_status)) continue;
@@ -71,6 +72,7 @@ export async function sendSatoslimDailyReport(now: Date = new Date()): Promise<S
     yesterday: yesterday.summary,
     monthToDate: monthToDate.summary,
     staleForHours: staleHours(yesterday.sync.lastSuccessAt, now),
+    syncError: yesterday.sync.lastError,
   });
 
   // One email per day, whatever the scheduler retries.
@@ -130,6 +132,7 @@ export async function sendSatoslimPeriodReport(kind: SatoslimPeriodKind, now: Da
     current: current.summary,
     previous: previous.summary,
     staleForHours: staleHours(current.sync.lastSuccessAt, now),
+    syncError: current.sync.lastError,
   });
   await sendSatoslimReportEmail(content, {
     to,

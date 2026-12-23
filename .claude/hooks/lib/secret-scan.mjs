@@ -299,8 +299,10 @@ export function pushRefusalReason({ refuse, word }) {
 // part of the command a `cd`, an assignment, an `echo`, a read-only git command, `git add`,
 // `git commit` or the ONE push, which goes to `origin` on a `claude/` or `codex/` branch with no force.
 // No `||`, no `if`, no loop, no subshell, no substitution but a quoted-heredoc commit message. And it
-// keeps refusing when anything under `.claude/` is pending (C20 reads HEAD before the commit exists,
-// so the mirror check could not see it) or when gitleaks is not installed. Every refusal is unchanged.
+// keeps refusing when gitleaks is not installed. Anything pending under `.claude/` gets C20's own
+// question asked after the commit (scripts/check-cloud-mirror.mjs, before the scan), since C20 reads
+// HEAD before the commit exists; a checkout without that script is still refused. Every other refusal
+// is unchanged.
 
 const QUOTED_HEREDOC = /<<-?\s*(['"])[A-Za-z_]\w*\1/;
 
@@ -398,6 +400,19 @@ const OUR_BRANCH = /^(?:claude|codex)\/[\w./-]+$/;
 const PUSH_AT_COMMAND_POSITION =
   /(^|&&|;|\n)([ \t]*)((?:PHX_\w+=\S*[ \t]+)*(?:timeout[ \t]+\d+[ \t]+)?git(?:[ \t]+-C[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\S+))?[ \t]+push\b)/g;
 
+/**
+ * An assignment that changes what the `git` after it IS (23 Dec 2026): PATH picks the program, HOME
+ * and XDG_CONFIG_HOME its config, GIT_* its hooks, pager and ssh command, LD_* what it loads. So does
+ * any name already in the environment, because the shell hands an exported name on to git with its new
+ * value. A fresh folder variable (`WT=…`, `MSG=…`) reaches nothing but the command's own `$WT`.
+ */
+const LOADED_NAME = /^(?:PATH|HOME|USERPROFILE|XDG_CONFIG_HOME|IFS|ENV|BASH_ENV|SHELL|PS4|PROMPT_COMMAND|GIT_\w*|LD_\w*|DYLD_\w*)$/i;
+function assignsLoadedName(word) {
+  const name = word.slice(0, word.indexOf('='));
+  const lower = name.toLowerCase();
+  return LOADED_NAME.test(name) || Object.keys(process.env).some((key) => key.toLowerCase() === lower);
+}
+
 /** One piece read as `{ kind, git? }`, or null when the rewrite will not vouch for it. */
 function classify(piece) {
   const text = piece.text.trim();
@@ -405,7 +420,7 @@ function classify(piece) {
   if (writesAFile(text)) return null;
   let words = withoutRedirects(argvTokens(text));
   if (piece.sep === '|') return PIPE_READERS.has(words[0]) && !words.some((w) => /^-[A-Za-z]*[rR]/.test(w)) ? { kind: 'reader' } : null;
-  if (words.length === 1 && /^[A-Za-z_]\w*=/.test(words[0])) return { kind: 'assign' };
+  if (words.length === 1 && /^[A-Za-z_]\w*=/.test(words[0])) return assignsLoadedName(words[0]) ? null : { kind: 'assign' };
   if (/^(?:cd|echo|pwd|true)$/.test(words[0])) return { kind: 'plain' };
   while (words.length && /^PHX_\w+=/.test(words[0])) words = words.slice(1);
   if (words[0] === 'timeout' && /^\d+$/.test(words[1] ?? '')) words = words.slice(2);
@@ -487,10 +502,20 @@ function rewriteOrNull({ command, tool, baseCwd }) {
   }
   if (!OUR_BRANCH.test(branch)) return null;
 
-  // Anything pending under `.claude/` goes as two commands, so C20 reads the mirror it would ship.
+  // Anything pending under `.claude/`: C20 reads HEAD before the commit exists, so the command itself
+  // asks C20's question after the commit — scripts/check-cloud-mirror.mjs goes in front of the scan,
+  // a drifted mirror stops the chain, and C20 stands down for this one command (`mirror: true`).
+  // A checkout without that script keeps the old refusal. 58 of 122 C12 refusals, 20 Nov - 19 Dec 2026,
+  // were this case (docs/repeat-audit-2026-12-19.md, "The third round").
+  let mirror = false;
   try {
+    // 🔴 gitOut TRIMS, so the first entry's ` M ` arrives as `M `: a fixed `slice(3)` then read
+    // `claude/…` and missed a modified tracked file listed first (found 19 Dec 2026, §8c).
     const pending = gitOut(root, ['status', '--porcelain=v1', '-z', '--untracked-files=all']).split('\0');
-    if (pending.some((entry) => entry.slice(3).startsWith('.claude/') || entry.startsWith('.claude/'))) return null;
+    if (pending.some((entry) => entry.replace(/^[ MTADRCU?!]{1,2} /, '').startsWith('.claude/'))) {
+      if (!existsSync(join(root, 'scripts', 'check-cloud-mirror.mjs'))) return null;
+      mirror = true;
+    }
   } catch {
     return null;
   }
@@ -506,7 +531,9 @@ function rewriteOrNull({ command, tool, baseCwd }) {
     `echo "C12 - the secret scan stopped this push (gitleaks exit $s) after the commit was made. ` +
     `The commit is LOCAL only: read the finding above, then fix it with git reset --soft HEAD~1, ` +
     `or, only for a finding you judged a fixture, push again with the PHX_SECRETS_OK stand-down" >&2; false; }; } && `;
-  return { command: command.slice(0, at) + scan + command.slice(at), root, branch };
+  // `PHX_MIRROR_OK=1` anywhere in the command is C20's own stand-down, so the check stands down with it.
+  const check = mirror && !/(?:^|[\s;&|])PHX_MIRROR_OK=['"]?1(?![\w.])/.test(command) ? `node "${root}/scripts/check-cloud-mirror.mjs" --root "${root}" && ` : '';
+  return { command: command.slice(0, at) + check + scan + command.slice(at), root, branch, mirror };
 }
 
 /** How many commits `range` holds; null when git cannot say. */

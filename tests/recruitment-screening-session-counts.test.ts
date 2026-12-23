@@ -75,6 +75,12 @@ export async function runScreeningSessionCountsTests() {
   const rejectedOnAll = workQueueCountsAfterSession(rail, [fresh], { a: "rejected" }, "all");
   assert.equal(rejectedOnAll.recommended, 0, "a rejected CV leaves Recommended");
   assert.equal(rejectedOnAll.red_flagged, 1, "…and a rejection is red-flagged");
+  // A follow-up rejected on All leaves Followed up (a red-flagged row is in no work pile); one
+  // shortlisted stays in it, because a shortlisted applicant who sent it again is still a follow-up.
+  const followUp: SessionCountRow = { id: "f", queues: ["all", "new", "followed_up"], status: "new" };
+  const followRail = { ...emptyWorkQueueCounts(), all: 1, followed_up: 1, new: 1 };
+  assert.equal(workQueueCountsAfterSession(followRail, [followUp], { f: "rejected" }, "all").followed_up, 0);
+  assert.equal(workQueueCountsAfterSession(followRail, [followUp], { f: "shortlisted" }, "all").followed_up, 1);
 
   // ── 4 · THE PAGE DRAWS THESE, NOT THE SNAPSHOT ──────────────────────────────────────────────
   //

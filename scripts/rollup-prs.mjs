@@ -812,7 +812,18 @@ if (openRollupPrs.length > 0) {
 // wearing a later timestamp. Measured the same day: #4907's head moved TWICE inside fifteen minutes
 // while its checks ran. So every poll carries the sha it expects, and a member whose head moved — or
 // which is no longer open — goes STALE and is never built from.
-const memberState = new Map(group.map((p) => [
+//
+// 🔴 A MEMBER GITHUB READS AS DIRTY IS LEFT OUT BEFORE THE WAIT. GitHub starts no pull-request run on a PR
+// that conflicts with its base, so its checks never report and the wait ran its whole length for nothing.
+/** Members git would not merge, each with the reason the verdict and the report give. */
+const leftOut = group
+  .filter((p) => p.mergeStateStatus === 'DIRTY')
+  .map((p) => ({ number: p.number, why: 'conflicts with main' }));
+for (const { number } of leftOut) {
+  console.log(`[rollup] #${number} left out — GitHub reads it as conflicting with main (DIRTY), so no checks will run on it. `
+    + 'It needs main merged into it before anything can carry it.');
+}
+const memberState = new Map(group.filter((p) => p.mergeStateStatus !== 'DIRTY').map((p) => [
   p.number,
   { number: p.number, red: p.redChecks, pending: p.pendingChecks, stale: null, sha: p.headRefOid, headCommittedAt: p.headCommittedAt ?? null },
 ]));
@@ -871,7 +882,9 @@ if (stillRunning().length === 0) {
         : '[rollup] all members\' required checks have finished.');
     },
   });
-  for (const member of settled) memberState.set(member.number, member);
+  // Merged over the entry, never put in its place: the wait hands back number, red, pending and stale
+  // only, and the build-time evidence line below printed `sha=undefined` for every member after a wait.
+  for (const member of settled) memberState.set(member.number, { ...memberState.get(member.number), ...member });
 }
 
 const readiness = membersReadyToBuild([...memberState.values()]);
@@ -927,6 +940,11 @@ const branch = rollupBranchName({
 // on. Only `abandon()` restored it at first, so the runs that WORKED were the ones that stranded a
 // folder; the success path now restores it too, right after the push.
 const startedOn = git(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: root, allowFail: true });
+// 🔴 A DETACHED FOLDER ANSWERS THE WORD `HEAD`, WHICH NAMES NOTHING TO GO BACK TO. Both restores skipped
+// it, so a run that worked left the folder on the roll-up branch in silence, and `abandon()` printed
+// "Back on HEAD, and <branch> removed" with the branch still checked out and its delete refused. The
+// commit itself is kept instead, and each restore says what really happened.
+const startedAt = startedOn === 'HEAD' ? git(['rev-parse', 'HEAD'], { cwd: root, allowFail: true }) : null;
 
 git(['fetch', '--quiet', 'origin', 'main'], { cwd: root });
 git(['switch', '--quiet', '--create', branch, 'origin/main'], { cwd: root });
@@ -934,10 +952,16 @@ git(['switch', '--quiet', '--create', branch, 'origin/main'], { cwd: root });
 /** Stop without pushing, back where we started, taking the half-built branch with us. */
 function abandon(lines) {
   git(['merge', '--abort'], { cwd: root, allowFail: true });
-  if (startedOn && startedOn !== 'HEAD') git(['switch', '--quiet', startedOn], { cwd: root, allowFail: true });
-  git(['branch', '-D', branch], { cwd: root, allowFail: true });
+  let back = false;
+  if (startedOn && startedOn !== 'HEAD') back = git(['switch', '--quiet', startedOn], { cwd: root, allowFail: true }) !== null;
+  else if (startedAt) back = git(['switch', '--quiet', '--detach', startedAt], { cwd: root, allowFail: true }) !== null;
+  const removed = git(['branch', '-D', branch], { cwd: root, allowFail: true }) !== null;
   for (const line of lines) console.error(`[rollup] ${line}`);
-  console.error(`[rollup] nothing pushed. Back on ${startedOn ?? 'the previous branch'}, and ${branch} removed.`);
+  const where = startedOn === 'HEAD' ? `the commit it started on (${String(startedAt).slice(0, 9)})` : startedOn;
+  console.error(back && removed
+    ? `[rollup] nothing pushed. Back on ${where}, and ${branch} removed.`
+    : `[rollup] nothing pushed. ${back ? `Back on ${where}` : `${root} could NOT be switched back and is left on ${branch}`}; `
+      + `${removed ? `${branch} is removed` : `${branch} was NOT removed`}. Put it right before running anything else there.`);
   process.exit(1);
 }
 
@@ -970,22 +994,50 @@ for (const pr of buildGroup) {
     console.log(`[rollup] #${pr.number} skipped — its branch and its commit are both gone, which is what merging mid-build looks like.`);
     continue;
   }
-  const merged = git(['merge', '--no-edit', '-m', `rollup: #${pr.number} — ${pr.title}`, pr.headRefOid], { cwd: root, allowFail: true });
+  let mergeSaid = '';
+  const merged = git(['merge', '--no-edit', '-m', `rollup: #${pr.number} — ${pr.title}`, pr.headRefOid], {
+    cwd: root,
+    allowFail: true,
+    onFail: (reason) => { mergeSaid = reason; },
+  });
   if (merged === null) {
-    // Disjoint file sets should make this impossible; if it happens, the measurement was wrong and
-    // the safe move is to stop with the tree clean rather than resolve a conflict nobody asked for.
-    abandon([
-      `#${pr.number} would not merge cleanly despite disjoint files.`,
-      'Merge that one on its own and re-run.',
-    ]);
+    // 🔴 THAT ONE MEMBER IS LEFT OUT, AND THE BUILD CARRIES ON. Members are disjoint from EACH OTHER, so
+    // a merge that fails here is a member that conflicts with `main` — it is behind a change `main` made
+    // since. Until 23 Dec 2026 this abandoned the whole group, on every run, with the advice to merge
+    // that PR alone, which a conflicted PR cannot do; GitHub's own reading of it (`mergeStateStatus`) was
+    // printed in the report and never used. Nothing is resolved here: the half-made merge is aborted,
+    // so the tree is clean for the next member, and the PR waits for its own repair.
+    // Unmerged paths are what a conflict leaves. A failure without them (a lock, a timeout) is not one, and
+    // calling it a conflict sent the reader to resolve something that does not exist: git's words are printed.
+    const conflicts = git(['diff', '--name-only', '--diff-filter=U'], { cwd: root, allowFail: true });
+    git(['merge', '--abort'], { cwd: root, allowFail: true });
+    leftOut.push({ number: pr.number, why: conflicts ? 'conflicts with main' : 'could not be merged by git' });
+    console.log(conflicts
+      ? `[rollup] #${pr.number} left out — it conflicts with main in ${conflicts.split(/\r?\n/).join(', ')}. `
+        + 'It needs main merged into it before anything can carry it.'
+      : `[rollup] #${pr.number} left out — git could not merge it, and not for a conflict: ${mergeSaid}`);
+    continue;
   }
   carried.push(pr);
 }
 
-const verdict = rollupBuildVerdict({ carried: carried.length, skipped });
+const verdict = rollupBuildVerdict({ carried: carried.length, skipped, leftOut });
 if (verdict.kind === 'abandon') abandon([verdict.why]);
 
-git(['push', '--quiet', '--set-upstream', 'origin', branch], { cwd: root });
+// 🔴 A PUSH THAT FAILS PUTS THE FOLDER BACK TOO. It used to throw from here with the folder still on the
+// roll-up branch, the restore below never reached: the 2026-09-30 stranding, by way of a timeout.
+let pushSaid = '';
+const pushed = git(['push', '--quiet', '--set-upstream', 'origin', branch], {
+  cwd: root,
+  allowFail: true,
+  onFail: (reason) => { pushSaid = reason; },
+});
+if (pushed === null) {
+  abandon([
+    `the push of ${branch} did not go through: ${pushSaid}`,
+    'If the branch does show on GitHub, delete it there before the next run.',
+  ]);
+}
 
 // 🔴 BACK WHERE WE STARTED, ON THE SUCCESS PATH TOO. `abandon()` restored `startedOn` and the happy
 // path did not, so every run that WORKED left its folder parked on the roll-up branch — the same
@@ -1010,6 +1062,9 @@ if (startedOn && startedOn !== 'HEAD') {
     console.warn(`[rollup] could not switch ${root} back to ${startedOn} — it is left on ${branch}. `
       + `Switch it yourself before running anything else there.`);
   }
+} else if (!startedAt || git(['switch', '--quiet', '--detach', startedAt], { cwd: root, allowFail: true }) === null) {
+  console.warn(`[rollup] could not switch ${root} back to the commit it started on — it is left on ${branch}. `
+    + `Switch it yourself before running anything else there.`);
 }
 
 const body = [

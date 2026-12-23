@@ -9,13 +9,14 @@
 // only where the route will accept it. The route still checks again: the button is a convenience,
 // the route is the gate.
 
-import { offerComposerHref } from "@/lib/recruitment/workspace/links";
+import { offerComposerHref, offerListHref } from "@/lib/recruitment/workspace/links";
 import type { MrCandidateRecord } from "@/lib/recruitment/mr-hiring/facts-db";
 import { isOnBooking, mayBookMrInterview, mayRecommend, mayRecordStep, redactFactsFor, type MrViewer } from "@/lib/recruitment/mr-hiring/access";
 import { isCairoOrGiza } from "@/lib/recruitment/mr-hiring/inputs";
 import { firstOfficialArrival } from "@/lib/recruitment/mr-hiring/official-line";
 import {
   mrHiringStage,
+  mrMayMarkAbsent,
   mrReschedulableBooking,
   type MrBookingFact,
   type MrRecommendationFact,
@@ -31,6 +32,8 @@ type MrRowActions = {
   record: MrResultStep | null;
   /** HR may decide the DSM step without the DSM's feedback (§6). */
   decideWithoutDsm: boolean;
+  /** The result this viewer records may be "Didn't attend": an interview is booked and has no answer. */
+  didNotAttend: boolean;
   /** This viewer may write the NSM's recommendation (§8). */
   recommend: boolean;
   /** The interview rounds this viewer may book now. */
@@ -63,6 +66,8 @@ export type MrRow = {
   offerId: string | null;
   /** The offer composer for this candidate, carrying the proposed joining date — when an offer is next. */
   offerHref: string | null;
+  /** Their own offer on the Job Offers page — a draft, or one that has gone out — for HR alone. */
+  jobOffersHref: string | null;
   can: MrRowActions;
 };
 
@@ -96,7 +101,9 @@ export function mrBookingRefusal(stage: MrStage, round: MrInterviewRound): strin
   if (!stage.open) {
     return stage.closed === "held"
       ? "This CV did not come through a company WhatsApp, so it is held and not considered."
-      : "This candidate is out of the process — nothing more to book.";
+      : stage.closed === "offered"
+        ? "This candidate's offer has gone out — follow it on the Job Offers page."
+        : "This candidate is out of the process — nothing more to book.";
   }
   const toBook = stage.state === "to_book";
   const allowed =
@@ -153,10 +160,12 @@ export function buildMrRow(viewer: MrViewer, record: MrCandidateRecord, now: Dat
     area: record.area,
     arrivedOn: firstOfficialArrival(record.intake)?.lineLabel ?? null,
     bookings: facts.bookings.filter((booking) => booking.round !== null).sort((left, right) => left.startsAt.localeCompare(right.startsAt)),
-    can: { book, decideWithoutDsm, recommend, record: record_, reschedule },
+    can: { book, decideWithoutDsm, didNotAttend: (record_ !== null || decideWithoutDsm) && mrMayMarkAbsent(stage, viewer.canWork), recommend, record: record_, reschedule },
     candidateId: facts.candidateId,
     governorate: record.governorate,
     inCairoOrGiza: governorateKnown ? isCairoOrGiza(record.governorate) : null,
+    jobOffersHref:
+      viewer.canWork && facts.offer && (stage.open ? stage.state === "offer_draft" : stage.closed === "offered") ? offerListHref(facts.offer.id) : null,
     lastResult: newestResult(facts.results),
     line: record.line,
     name: record.name,

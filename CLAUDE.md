@@ -6,10 +6,7 @@ commands, the two rules for every change and the protected-file gate. Full wordi
 
 @AGENTS.md
 
-## 🛑 The mobile app is FROZEN — the web app is the whole scope
-
-Owner rule, 2026-09-29: **do not work in the mobile app, touch it, plan it, mention it or ask him about it** until he
-lifts this in his own words. Full rule: [AGENTS.md §4](AGENTS.md), first bullet.
+🛑 **The mobile app is FROZEN** — the web app is the whole scope; the rule is [AGENTS.md §4](AGENTS.md), first bullet.
 
 ## Cloud sessions — read your Phoenix memory first
 
@@ -24,15 +21,17 @@ From the repo root; inside a worktree use `node scripts/…`, never pnpm (AGENTS
 | Task | Command |
 | --- | --- |
 | Dev server | `pnpm run dev` (`node scripts/dev-server.mjs --port 3000` in a worktree) |
-| Build · lint · tests | `pnpm run build` · `pnpm run lint` · `pnpm run test` |
-| Typecheck — **CI's job, denied locally** (bash-guard C8) | `pnpm run typecheck` |
 | Contract gates + changed files' lint, ~8s | `node scripts/check-contracts.mjs` |
 | CI's verdict on the pushed commit, read from GitHub | `node scripts/remote-check.mjs all` (or `typecheck`, `lint`, `test`, `build`; `--dispatch` starts a run) |
 | Whole gate by hand — **only when the owner names it** | `pnpm run ci` |
+| Where am I: folder, branch, status, `origin/main`, upstream, worktrees — one call | `node scripts/orient.mjs` (`--no-fetch` skips the fetch) |
+| After a merge: shipped, then no new error — one background command | `node scripts/after-merge.mjs <pr>` |
+| A production table's real columns, no database call | `node scripts/columns.mjs <table> [table …]` (`--like <word>` lists tables) |
+| Run a `.ts` file (alias loader, no warning noise; `--env` adds `.env.local` = PRODUCTION) | `node scripts/run-ts.mjs [--env] <file.ts> [args]` |
 
 🔴 **The PR's own CI is the verdict** — `ci.yml` runs `validate` and `checks` (the two required names) on GitHub-hosted
 runners. Commit, push, open the PR; run `remote-check` once with `run_in_background: true` and act on the
-notification (exit 0 PASS, 1 FAIL, 2-9 NO VERDICT — never a pass). The Hetzner CI box is retired. Account:
+notification (exit 0 PASS, 1 FAIL, 2-9 NO VERDICT — never a pass). Account:
 `docs/testing.md`.
 
 ## The two rules for every change

@@ -20,8 +20,8 @@ export type Row = Record<string, unknown>;
 /** Where the Super Admin decides them (the SFE Manager reads the page and recommends). */
 export const VALIDATION_REVIEWS_PATH = "/admin/field-crm/validation-reviews";
 
-/** How long a decided review stays on the page beside the waiting ones. */
-export const DECIDED_SHOWN_DAYS = 14;
+/** How long a decided review stays on the page beside the waiting ones: the board's own number. */
+export { DECIDED_SHOWN_DAYS } from "@/lib/phoenix-crm/validation-review-filters";
 
 /**
  * How long a REJECTED review stays, which is longer — because it still carries an action.
@@ -135,6 +135,18 @@ export function reviewNoticeKey(reviewId: string): string {
  * imported back, and `tests/phoenix-crm-held-signboard.test.ts` holds the two equal).
  */
 const SYSTEM_DECIDER = "SYSTEM";
+
+/**
+ * Whether the system is the decider on a review as it stands now.
+ *
+ * 🔴 THE RULE'S MARK ALONE DOES NOT SAY SO (23 Dec 2026, the code review). `system_approved_rule` stays on
+ * a review for good, so that a take-back of it can be counted; a place the system approved, which he
+ * rejected and then approved after all, still carries it. That approval is his: the decider on the row is
+ * him. Every reader that calls an approval "the system's" asks this beside the mark.
+ */
+export function decidedBySystem(hrId: unknown): boolean {
+  return hrId === SYSTEM_DECIDER;
+}
 
 /** Who decided a review, as a word the screen can print: the system's own word, a person's name, or nothing. */
 export function deciderLabel(names: Awaited<ReturnType<typeof loadPeopleNames>>, hrId: string | null): string | null {

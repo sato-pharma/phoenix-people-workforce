@@ -87,13 +87,16 @@ export async function resolvePinGeography(
       { reuseNearbyAddress: true },
     ).catch(() => null),
   ]);
-  // The seat's own area breaks a near tie inside the trust radius; past it, only the seat's OWN area
-  // reaches further (`OWN_AREA_REACH_KM`), so a capture is never filed in a neighbouring territory.
+  // The address Google read for the point picks the brick when its neighbourhood is one of the seat's
+  // own bricks (owner, 2026-12-21, "Address picks the brick"). Otherwise the seat's own area breaks a
+  // near tie inside the trust radius; past it, only the seat's OWN area reaches further
+  // (`OWN_AREA_REACH_KM`), so a capture is never filed in a neighbouring territory.
+  // The address is Google's, read from the fixed point above — never anything the phone sent.
   const { filed: trusted, measured: brick } = fileBrickForPoint(point.lat, point.lon, centroids, {
     areaCodes: territory.areaCodes,
     trustKm: BRICK_TRUST_KM,
     reachKm: OWN_AREA_REACH_KM,
-  });
+  }, located?.address ?? null);
   // 🔴 DID ANYBODY ACTUALLY LOOK? `centroids.length === 0` is READ, never inferred from a null brick:
   // `loadBrickCentroids` degrades to an empty list on any error, deliberately outside its cache, so an
   // empty list is the ONLY tell that the brick master could not be read. Without this, "the pin is

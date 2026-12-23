@@ -1,3 +1,4 @@
+import { readOutsideJson } from "@/lib/http/outside-reply";
 import type { EasyOrdersOrder } from "./normalize";
 
 /**
@@ -55,7 +56,7 @@ export async function fetchOrderByNumber(apiKey: string, orderNumber: number): P
     if (response.status === 400 && /record\s+not\s+found/i.test(body)) return { kind: "missing" };
     return { kind: "failed", status: response.status, message: body.slice(0, 200) };
   }
-  const order = (await response.json()) as EasyOrdersOrder;
+  const order = (await readOutsideJson(response, "Easy Orders")) as EasyOrdersOrder;
   if (!order || typeof order.id !== "string" || typeof order.short_id !== "number") {
     return { kind: "failed", status: response.status, message: "unexpected response shape" };
   }

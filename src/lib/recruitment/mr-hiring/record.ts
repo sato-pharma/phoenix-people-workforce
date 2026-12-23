@@ -18,6 +18,8 @@
 //     back-up, and a pass brings a new, backed-up or rejected candidate to shortlisted. A move the
 //     status rules refuse (a CV already sent to a manager is never walked back to shortlisted) is
 //     simply not made — the result still stands, and the step is read from the result.
+//   * "Didn't attend" (owner, 22 Dec 2026) writes the calendar's own "Didn't come" and moves nobody:
+//     every reminder about that interview stops, and the step waits for HR to book it again.
 // NOTHING IS EVER SENT TO THE CANDIDATE. A rejection never notifies the applicant from here.
 //
 // A PASS AT THE 1ST INTERVIEW TELLS THE AREA'S MANAGER (owner, 7 Nov 2026) — the DSM of the area HR
@@ -44,19 +46,26 @@ import {
 } from "@/lib/recruitment/mr-hiring/inputs";
 import { tellMrAreaManagers } from "@/lib/recruitment/mr-hiring/area-notices";
 import { notifyMrRecommendationReady } from "@/lib/recruitment/mr-hiring/notify";
-import { mrHiringStage, type MrStage } from "@/lib/recruitment/mr-hiring/stage";
+import { mrBookingMissed, mrHiringStage, type MrStage } from "@/lib/recruitment/mr-hiring/stage";
 import { bookingOutcomeForResult, MR_RESULT_STEP_LABELS, mrResultLabel } from "@/lib/recruitment/mr-hiring/vocabulary";
 
 export type MrWriteResult = { stage: MrStage };
 
 /** The status a result moves the candidate to, or null when it leaves the status as it is. */
 function statusForResult(currentStatus: string, input: Pick<MrResultInput, "result">): "rejected" | "backup" | "shortlisted" | null {
+  if (input.result === "did_not_attend") return null;
   if (input.result === "not_pass") return currentStatus === "rejected" ? null : "rejected";
   if (input.result === "backup") return currentStatus === "backup" ? null : "backup";
   return currentStatus === "new" || currentStatus === "backup" || currentStatus === "rejected" ? "shortlisted" : null;
 }
 
-async function moveCandidateStatus(access: AccessContext, candidateId: string, currentStatus: string, input: MrResultInput): Promise<void> {
+async function moveCandidateStatus(
+  access: AccessContext,
+  candidateId: string,
+  currentStatus: string,
+  input: MrResultInput,
+  missed: boolean,
+): Promise<void> {
   const next = statusForResult(currentStatus, input);
   if (!next || statusChangeRefusal(currentStatus, next)) return;
   const note = `${MR_RESULT_STEP_LABELS[input.step]}: ${mrResultLabel(input.step, input.result)}${input.decidedWithoutDsm ? " (decided by HR, no DSM feedback)" : ""}`;
@@ -64,7 +73,8 @@ async function moveCandidateStatus(access: AccessContext, candidateId: string, c
     await updateCandidateStatus(access, candidateId, next, note.slice(0, 300));
     if (next === "rejected") {
       // The workspace's own reason vocabulary, written where the workspace reads it.
-      const reason = input.step === "hr_screening" ? (input.rejectionReason ?? "other") : "failed_interview";
+      // Someone turned down after not attending did not fail an interview; the comment says why.
+      const reason = input.step === "hr_screening" ? (input.rejectionReason ?? "other") : missed ? "other" : "failed_interview";
       const { error } = await recruitmentDb()
         .from("ats_candidates")
         .update({ rejection_reason: reason, rejection_reason_note: input.comment.slice(0, 300) || null })
@@ -92,7 +102,10 @@ export async function recordMrStepResult(access: AccessContext, candidateId: str
   const record = await loadMrCandidate(candidateId);
   if (!record) throw notFoundError("This candidate is not in the Medical Rep hiring list.");
   const viewer = mrViewer(access);
-  const check = mayRecordStep(viewer, record.facts, input.step, { decidedWithoutDsm: input.decidedWithoutDsm });
+  const check = mayRecordStep(viewer, record.facts, input.step, {
+    decidedWithoutDsm: input.decidedWithoutDsm,
+    didNotAttend: input.result === "did_not_attend",
+  });
   if (!check.ok) throw forbiddenError(check.reason);
 
   // The confirmed area is one of the areas the WhatsApp bot offers, by its own name — never free text.
@@ -111,7 +124,7 @@ export async function recordMrStepResult(access: AccessContext, candidateId: str
       comment: input.comment,
       confirmed_area_name: input.confirmedArea,
       confirmed_line: input.confirmedLine,
-      decided_without_dsm: check.decidedWithoutDsm,
+      decided_without_dsm: check.decidedWithoutDsm && input.result !== "did_not_attend",
       rating: input.rating,
       result: input.result,
       step: input.step,
@@ -120,11 +133,17 @@ export async function recordMrStepResult(access: AccessContext, candidateId: str
     .single();
   if (error) throw error;
 
-  if (check.booking) {
+  // A candidate turned down, or kept as backup, after not attending still did not attend.
+  const missed = check.booking
+    ? mrBookingMissed(check.booking)
+    : record.facts.results.some((row) => row.step === input.step && row.result === "did_not_attend");
+  if (check.booking && !(missed && input.result !== "pass")) {
     const { error: outcomeError } = await recruitmentDb()
       .from("ats_interview_bookings")
       .update({ outcome: bookingOutcomeForResult(input.result), outcome_set_at: new Date().toISOString(), outcome_set_by_hr_id: actor })
       .eq("id", check.booking.id);
+    // The missed interview is read from the booking itself (stage.ts), so this one has to land.
+    if (outcomeError && input.result === "did_not_attend") throw outcomeError;
     if (outcomeError) {
       logError("Medical Rep hiring: the interview outcome could not follow a recorded result", {
         error: outcomeError,
@@ -132,7 +151,7 @@ export async function recordMrStepResult(access: AccessContext, candidateId: str
       });
     }
   }
-  await moveCandidateStatus(access, candidateId, record.facts.status, input);
+  await moveCandidateStatus(access, candidateId, record.facts.status, input, missed);
 
   if (input.step === "hr_first" && input.result === "pass" && input.confirmedArea && input.confirmedLine) {
     const notice = {

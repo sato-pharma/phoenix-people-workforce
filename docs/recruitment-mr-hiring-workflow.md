@@ -24,11 +24,35 @@ One vocabulary everywhere — the page, the drawer, the portal panel, the worksp
 | 6 | Final interview · NSM (or Joint final · HR Manager + NSM) | 7 | Book → result |
 | 7 | NSM recommendation | 8 | The NSM: Make an offer / Keep as backup, with the salary and the joining date |
 | 8 | Final decision | 9 | The HR Manager: Make an offer / Keep as backup / Do not pass |
-| 9 | Offer | 9 | Offer drafted → sent → accepted / declined / expired → Mark as hired |
-| — | Closed: Hired · Kept as backup · Rejected · Held (not on a company WhatsApp) | 2 | |
+| 9 | Offer | 9 | HR prepares the offer. Once it goes out the candidate leaves the board for **Job Offers** |
+| — | Closed: On Job Offers · Hired · Kept as backup · Rejected · Held (not on a company WhatsApp) | 2 | |
 
 Every result uses the same three words — **Pass · Keep as backup · Do not pass** — and every result carries a
-comment, because the email says the evaluation is written on the candidate's CV.
+comment, because the email says the evaluation is written on the candidate's CV. An interview has a fourth
+answer, **Didn't attend**, which judges nobody and needs no comment (below).
+
+**Didn't attend** (owner, 22 Dec 2026): a candidate who apologised or never came is not rated 0, and nobody is
+reminded for a result that cannot exist. It is offered beside the three words while a booked interview has no
+answer, to HR and to the interviewer; and to HR at every interview step with nothing booked in Phoenix, because
+HR also arranges interviews outside it (owner, same day: "the didnt attend is what disappeared"). With no booking
+the recorded answer itself carries the miss until a time is booked. It writes the calendar's own "Didn't come", which stops every reminder;
+the candidate's status does not move; the step goes back to "to book" and reads "Didn't attend · <when> — HR
+books a new time". The booking's outcome is the one record of the miss, so "Didn't come" chosen on the interview
+calendar does exactly the same. HR may still turn the candidate down or keep them as backup instead — that is not
+recorded as a failed interview. Moving a missed interview to a time still ahead clears the old answer
+(`missedOutcomeReset`).
+
+**They have a tab of their own** (owner, 22 Dec 2026: "make a tab for the didnt attend to move to"). Until a new time
+is booked the candidate is on the board's "Didn't attend" tab, off their step and off "In progress", with "Book …"
+still the button on the row; the new time puts them back on their step (`mrBoardTab`). They are still in the
+process, so "Waiting for HR" counts them.
+
+**The offer moves the candidate to Job Offers** (owner, 22 Dec 2026: "they should go to offer tab as others").
+From the moment an offer goes out — sent, waiting for the HR Manager's approval, accepted, declined, expired,
+withdrawn after sending, or being updated — the candidate is off the board's steps and in the "On Job Offers"
+pile, whatever step they were on; the journey says where the offer stands and opens it there
+(`/offers?offer=<id>`). Only a first draft, or an offer taken back before it was ever sent, stays at the Offer
+step. `mrOfferOut` in `stage.ts` is the one rule.
 
 **The stage is derived, never stored** (`stage.ts`, `mrHiringStage`): it is read from the candidate's status,
 bookings, step results, recommendation and linked offer each time. The workspace's own reject, the offer
@@ -90,7 +114,7 @@ outcome sync and Mark as hired therefore move it without any second write that c
 - **§9 The decision and the offer.** **The final decision is HR's — the HR Manager or Talent Acquisition**
   (owner, 8 Nov 2026, replacing 7 Nov's "the HR Manager's alone"; see "Everything is open to HR" below). "Prepare offer" opens the offer composer with the proposed joining date as the start date;
   money is never pre-filled, because pay stays fixed by title. An offer still "sent" past its last valid day
-  reads as expired — shown only, nothing changes.
+  reads as expired — shown only, nothing changes. A sent offer is followed on Job Offers (above).
 - **§10 One timeline, salary hidden.** Everyone involved reads the candidate's hiring journey. **The proposed
   salary leaves the server only for the HR Manager, Talent Acquisition and the NSM who wrote it** (owner,
   7 Nov 2026); everyone else, the CEO included, receives the recommendation without it.
@@ -129,7 +153,7 @@ outcome sync and Mark as hired therefore move it without any second write that c
 - **No round is chosen on the interview calendar.** The calendar takes a location, but rounds are booked only
   from the Medical Rep Hiring page, so the step checks, the DSM's CV send and the notices cannot be skipped.
 - **A result writes the calendar's outcome too** (pass → shortlisted, backup → backup, do not pass →
-  rejected), so the amber "Outcome?" flag, the daily nag and the automatic outcome settling agree with it.
+  rejected, didn't attend → didn't come), so the amber "Outcome?" flag, the daily nag and the automatic outcome settling agree with it.
   Nothing is ever sent to the candidate automatically.
 - **The interview notices never email anyone**, each has its own `recruitment.<event>` policy row so the
   recruitment email default never applies, and the idempotency key carries the seat so two groups of one never

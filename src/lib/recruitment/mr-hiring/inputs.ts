@@ -73,10 +73,15 @@ export function parseMrResultInput(raw: unknown): MrResultInput {
   const body = object(raw);
   if (!isMrResultStep(body.step)) throw new Error("Choose which step this result is for.");
   if (!isMrResult(body.result)) throw new Error("Choose Pass, Keep as backup or Do not pass.");
+  const didNotAttend = body.result === "did_not_attend";
+  if (didNotAttend && (body.step === "hr_screening" || body.step === "final_decision")) {
+    throw new Error("Didn't attend is for an interview only.");
+  }
   const comment = text(body.comment);
   // The screening comment is optional (owner, 1 Dec 2026) — screening is HR's and Talent
-  // Acquisition's alone. Every interview and the final decision still carry one.
-  if (!comment && body.step !== "hr_screening") throw new Error("Write a short comment — every result carries one.");
+  // Acquisition's alone. Every interview and the final decision still carry one, except where the
+  // candidate didn't attend: there was no interview to write about (owner, 22 Dec 2026).
+  if (!comment && body.step !== "hr_screening" && !didNotAttend) throw new Error("Write a short comment — every result carries one.");
   if (comment.length > MR_COMMENT_LIMIT) throw new Error(`Keep the comment under ${MR_COMMENT_LIMIT} characters.`);
   let rating: number | null = null;
   if (body.rating !== undefined && body.rating !== null && body.rating !== "") {
@@ -95,6 +100,10 @@ export function parseMrResultInput(raw: unknown): MrResultInput {
   // backup or a "do not pass" may carry them. No other step carries either.
   let confirmedArea: string | null = null;
   let confirmedLine: MrLine | null = null;
+  // Nobody was interviewed, so nothing is rated, confirmed, or decided in the DSM's place.
+  if (didNotAttend) {
+    return { comment, confirmedArea: null, confirmedLine: null, decidedWithoutDsm: false, rating: null, rejectionReason: null, result: "did_not_attend", step: body.step };
+  }
   if (body.step === "hr_first") {
     confirmedArea = text(body.confirmedArea).replace(/\s+/g, " ") || null;
     if (confirmedArea && confirmedArea.length > MR_AREA_LIMIT) throw new Error("Choose the area from the list.");

@@ -83,6 +83,27 @@ export type CandidateMergeResult = {
  *
  * Safe as a plain reassign: the only UNIQUE index on the table is its primary key on `id`, so
  * moving `candidate_id` cannot collide, and two interviews for one person is an ordinary state.
+ *
+ * ── THE PERSON'S OWN RECORDS LEFT TO THE FOREIGN KEY, ADDED 19 DEC 2026 ─────────────────────────
+ *
+ * The last five were reviewed on 19 Dec 2026 (owner: "Move the 8 tables") after the tab filing was
+ * found cascading away. Each is something a person did about THIS applicant, so each belongs to
+ * whichever record is kept (the Medical Rep interview results and recommendations, the other two of
+ * the eight's CASCADE half, are append-only and COPIED — see `copiedVerbatimTables`):
+ *
+ *  - `ats_mr_area_manager_notices` — the notice an area manager got about a Medical Rep interview
+ *    result. It also cascades from its result, so the merge function first points it at the result's
+ *    copy, then this plain move carries any left over. Its unique index is (result_id, manager_hr_id),
+ *    which neither move can collide on.
+ *  - `ats_candidate_call_results` — HR's logged calls; the newest shows on the workspace row. CASCADE
+ *    until now.
+ *  - `ats_interview_request_items`, `ats_whatsapp_template_sends`, `whatsapp_inbox_conversations` —
+ *    SET NULL until now, so a merge left them pointing at nobody: the chat fell off the kept record.
+ *    A chat HR unlinked by hand already has no candidate and is never touched.
+ *
+ * None has a unique index on `candidate_id` or an append-only trigger, so the plain move cannot be
+ * refused, and the app reads every one of them as a list per person, so the kept record holding both
+ * records' rows is an ordinary state.
  */
 export const childTables = [
   "ats_applications",
@@ -90,7 +111,18 @@ export const childTables = [
   "ats_files",
   "ats_candidate_cv_extractions",
   "ats_cv_intake_events",
+  "ats_mr_area_manager_notices",
+  "ats_candidate_call_results",
+  "ats_interview_request_items",
+  "ats_whatsapp_template_sends",
+  "whatsapp_inbox_conversations",
 ] as const;
+
+/** How the merge summary names the plain moves it reports beyond interviews, files and applications. */
+const childTableNouns: Partial<Record<(typeof childTables)[number], { plural: string; singular: string }>> = {
+  ats_candidate_call_results: { plural: "logged calls", singular: "logged call" },
+  whatsapp_inbox_conversations: { plural: "WhatsApp chats", singular: "WhatsApp chat" },
+};
 
 /** One unique-constrained child table, and how to move its rows safely. */
 type DedupedChildTable = {
@@ -198,6 +230,22 @@ export const dedupedChildTables: readonly DedupedChildTable[] = [
     singular: "folder filing",
     table: "ats_cv_folder_items",
   },
+  {
+    identityColumn: "id",
+    keyColumn: "role_tab",
+    onlyWhen: null,
+    // The workspace tab a person is filed in (Needs placing is having none). Unique on
+    // (candidate_id, role_tab) with ON DELETE CASCADE, and it sat in none of these lists until
+    // 19 Dec 2026, so every merge silently DELETED the duplicate's filing — Mohamed Helal Bakry's
+    // Talent Acquisition filing went that way the day the owner said "Merge the duplicates". A tab
+    // both records are filed in keeps the survivor's row; the function then fills only that row's
+    // BLANK region and area from the duplicate's (reported as `filled`), so a merge never leaves a
+    // filed Medical Rep back in Needs placing for want of an area.
+    orphansOnDelete: false,
+    plural: "tab filings",
+    singular: "tab filing",
+    table: "ats_candidate_placements",
+  },
 ];
 
 /** One table whose rows may only be copied, never re-pointed. */
@@ -277,11 +325,82 @@ export const appendOnlyChildTables: readonly AppendOnlyChildTable[] = [
  * "this applicant never applied", not as a broken link. Two sessions were found in exactly that
  * state in production on 2026-09-02, both stranded by a merge run minutes earlier.
  *
+ * `whatsapp_inbox_messages.saved_to_candidate_id` (19 Dec 2026) is the note saying which applicant
+ * an inbox attachment was saved to. The file itself moves with `ats_files`; this column was SET NULL
+ * by the delete, so the inbox stopped saying where the attachment went.
+ *
  * Keep this list BELOW childTables: recruitment-candidate-merge.test.ts slices childTables to the
  * first `] as const` in the file, so a second one above it silently empties what that test reads.
  */
 export const linkedByOwnColumn = [
   { column: "applied_candidate_id", table: "ats_whatsapp_classification_sessions" },
+  { column: "saved_to_candidate_id", table: "whatsapp_inbox_messages" },
+] as const;
+
+/**
+ * Every OTHER table with a foreign key to `ats_candidates`: the merge moves none of their rows, so
+ * the database decides what becomes of the duplicate's — `cascade` deletes them with it, `set null`
+ * keeps them pointing at nobody.
+ *
+ * WHY THIS LIST EXISTS: `ats_candidate_placements` sat in no list at all until 19 Dec 2026, and its
+ * cascade silently deleted the duplicate's tab filing on every merge — nothing anywhere could notice,
+ * because a cascade is not a refusal. `tests/candidate-merge-atomic.test.ts` now reads every foreign
+ * key to `ats_candidates` in `supabase/schema/production.sql` and fails on one that is in neither a
+ * merge list nor here, so the next table like it is a decision, never an accident.
+ *
+ * Every entry is a decision (reviewed 19 Dec 2026; the eight that belong to the person now travel —
+ * see childTables and linkedByOwnColumn):
+ *
+ *  - `ats_candidate_call_actions` — see `dedupedChildTables`' header.
+ *  - The two CV meaning-search tables — derived from the CV text, ONE row per candidate (primary key
+ *    candidate_id), so the duplicate's row could not move onto a kept record that has its own. The
+ *    meaning-search refresh (cv-meaning-vectors.ts) rebuilds the kept record's row from its newest CV
+ *    reading — the duplicate's readings moved across with ats_candidate_cv_extractions — so deleting
+ *    the duplicate's row loses nothing.
+ *
+ * A new entry here is a reviewed decision with its reason written above, never a parking place.
+ * Moving one into a merge list needs the same table in a new migration of the function.
+ */
+export const leftToTheForeignKey = [
+  { column: "candidate_id", onDelete: "cascade", table: "ats_candidate_call_actions" },
+  { column: "candidate_id", onDelete: "cascade", table: "ats_candidate_cv_embeddings" },
+  { column: "candidate_id", onDelete: "cascade", table: "ats_candidate_cv_embeddings_bge_m3" },
+] as const;
+
+/**
+ * Medical Rep hiring's two append-only tables, COPIED onto the kept record with every column verbatim
+ * (19 Dec 2026, owner: "Move the 8 tables").
+ *
+ * Both carry `phx_ats_mr_hiring_append_only`, a BEFORE UPDATE OR DELETE row trigger that refuses an
+ * UPDATE outright and lets a DELETE through only when it is a cascade. So a re-point can never work —
+ * the staging rehearsal of the first draft failed on exactly that, 23001 — and until this date the
+ * cascade was what happened: deleting the duplicate deleted its interview results, with the rating,
+ * the comment and the area HR confirmed at the 1st interview (which outranks the tab filing), and its
+ * proposed salary and joining date.
+ *
+ * A copy keeps who decided, what and when (`created_at` and `by_hr_id` carried verbatim), and the
+ * original still goes with the duplicate by the cascade the trigger allows. No provenance line is
+ * written into the comment, unlike `appendOnlyChildTables`: the comment is the interviewer's own words
+ * that a manager reads, and the merge's own history line on the kept record already says what came
+ * across. An area manager's notice about a result is pointed at the result's copy first, or it would
+ * cascade away with the original.
+ */
+export const copiedVerbatimTables = [
+  {
+    columns: [
+      "booking_id", "step", "result", "rating", "comment", "decided_without_dsm", "by_hr_id", "created_at",
+      "confirmed_area_name", "confirmed_line",
+    ],
+    plural: "Medical Rep interview results",
+    singular: "Medical Rep interview result",
+    table: "ats_mr_hiring_step_results",
+  },
+  {
+    columns: ["booking_id", "recommendation", "proposed_salary", "proposed_joining_date", "note", "by_hr_id", "created_at"],
+    plural: "hiring recommendations",
+    singular: "hiring recommendation",
+    table: "ats_mr_hiring_recommendations",
+  },
 ] as const;
 
 type ApplicationScopeRow = {
@@ -396,7 +515,8 @@ function cairoToday(): string {
  *     second click, or a second recruiter merging the same pair, loses cleanly instead of racing;
  *  2. move the deduped tables (`dedupedChildTables`), dropping a row whose key the survivor holds;
  *  3. move every plain child row (`childTables`) — applications first;
- *  4. copy the append-only history (`appendOnlyChildTables`);
+ *  4. copy the append-only history (`appendOnlyChildTables`) and the Medical Rep interview results
+ *     and recommendations (`copiedVerbatimTables`), pointing each area-manager notice at its copy;
  *  5. repoint the records that link by a column of their own naming (`linkedByOwnColumn`);
  *  6. delete the duplicate;
  *  7. only THEN fill the survivor's blanks from `p_borrow` — whitelisted column by column in SQL.
@@ -493,10 +613,14 @@ export async function mergeCandidates(
   const blockedDeduped: { count: number; plural: string; singular: string }[] = [];
   const leftBehind: string[] = [];
   const movedDeduped: { count: number; plural: string; singular: string }[] = [];
+  let filledFilings = 0;
   for (const spec of dedupedChildTables) {
     const counts = objectOrEmpty(outcome.deduped[spec.table]);
     const moved = countIn(counts, "moved");
     const blocked = countIn(counts, "blocked");
+    // Only ats_candidate_placements reports it: a blocked tab filing whose region and area went onto
+    // the kept record's blank one in the same tab.
+    filledFilings += countIn(counts, "filled");
     if (moved > 0) movedDeduped.push({ count: moved, plural: spec.plural, singular: spec.singular });
     if (blocked > 0) {
       blockedDeduped.push({ count: blocked, plural: spec.plural, singular: spec.singular });
@@ -511,8 +635,11 @@ export async function mergeCandidates(
   let movedApplications = 0;
   let movedFiles = 0;
   let movedInterviews = 0;
+  const movedRecords: { count: number; plural: string; singular: string }[] = [];
   for (const table of childTables) {
     const moved = countIn(outcome.reassigned, table);
+    const noun = childTableNouns[table];
+    if (noun && moved > 0) movedRecords.push({ count: moved, ...noun });
     if (table === "ats_applications") movedApplications = moved;
     if (table === "ats_files") movedFiles = moved;
     // Counted and reported, not merely moved. An interview is the one thing on a merged record that
@@ -525,7 +652,8 @@ export async function mergeCandidates(
   // moved — and the summary says "copied" for exactly that reason.
   const copied: { count: number; plural: string; singular: string }[] = [];
   let copiedAppendOnlyRows = 0;
-  for (const spec of appendOnlyChildTables) {
+  // The interview results lead: of what is copied, they are what a manager decides on.
+  for (const spec of [...copiedVerbatimTables, ...appendOnlyChildTables]) {
     const count = countIn(outcome.copied, spec.table);
     copiedAppendOnlyRows += count;
     if (count > 0) copied.push({ count, plural: spec.plural, singular: spec.singular });
@@ -543,10 +671,12 @@ export async function mergeCandidates(
     copied,
     duplicateName,
     extraAnswersChanged,
+    filledFilings,
     movedApplications,
     movedDeduped,
     movedFiles,
     movedInterviews,
+    movedRecords,
     strandedOffer,
   });
   // Outside the transaction on purpose: its note IS the summary, which is built from the counts the
@@ -634,10 +764,14 @@ function buildSummary(input: {
   copied: readonly { count: number; plural: string; singular: string }[];
   duplicateName: string;
   extraAnswersChanged: boolean;
+  /** Kept tab filings whose blank region and area were filled from the duplicate's filing in the same tab. */
+  filledFilings: number;
   movedApplications: number;
   movedDeduped: readonly { count: number; plural: string; singular: string }[];
   movedFiles: number;
   movedInterviews: number;
+  /** The person's other records the merge moved: interview results, recommendations, calls, chats. */
+  movedRecords: readonly { count: number; plural: string; singular: string }[];
   strandedOffer: boolean;
 }): string {
   const parts: string[] = [`Merged the duplicate record for ${input.duplicateName}.`];
@@ -652,6 +786,7 @@ function buildSummary(input: {
     moved.push(countedNoun(input.movedApplications, "application", "applications"));
   }
   for (const entry of input.movedDeduped) moved.push(countedNoun(entry.count, entry.singular, entry.plural));
+  for (const entry of input.movedRecords) moved.push(countedNoun(entry.count, entry.singular, entry.plural));
   if (moved.length > 0) parts.push(`Moved ${listPhrase(moved)} across.`);
   if (input.copied.length > 0) {
     const copied = input.copied.map((entry) => countedNoun(entry.count, entry.singular, entry.plural));
@@ -674,6 +809,15 @@ function buildSummary(input: {
     parts.push(
       `${listPhrase(dropped)} could not move across — the record being kept already had its own, so `
       + `${total === 1 ? "it was" : "they were"} dropped.`,
+    );
+  }
+  // A tab filing both records held kept the survivor's — but where the survivor's lacked its region or
+  // area, it took the duplicate's. Said, because it moves the person out of Needs placing.
+  if (input.filledFilings > 0) {
+    parts.push(
+      input.filledFilings === 1
+        ? "The kept record's tab filing took the region and area it was missing from the duplicate's."
+        : `${input.filledFilings} of the kept record's tab filings took the region and area they were missing from the duplicate's.`,
     );
   }
   // Said in full rather than counted, because it is one fact about one person and the recruiter has

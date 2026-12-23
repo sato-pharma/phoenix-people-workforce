@@ -314,6 +314,18 @@ export async function runAiFailureVisibilityTests() {
   assert.equal(isKeyRejectedRecord(record({ errorCode: AI_QUOTA_EXHAUSTED_CODE })), false, "out of credit keeps its own alarm");
   assert.equal(aiKeyAlertTitle("openai"), "OpenAI refuses its API key");
   assert.equal(aiProviderKeyVariable("anthropic_backup"), "ANTHROPIC_API_KEY_2");
+  // Satoslim's own key (21 Dec 2026): its alarms name its variable and say no other feature is touched.
+  assert.equal(aiProviderKeyVariable("anthropic_satoslim"), "ANTHROPIC_API_KEY_SATOSLIM");
+  const satoslimDry = buildAiQuotaExhaustedMessage(record({ component: "satoslim_whatsapp", provider: "anthropic_satoslim" }));
+  assert.match(satoslimDry, /Satoslim Anthropic account/, "the empty-account alarm names Satoslim's account");
+  assert.match(satoslimDry, /no other feature is affected/, "and says nothing else stops");
+  const satoslimRefused = buildAiKeyRejectedMessage(record({ component: "satoslim_comments", errorCode: "401", provider: "anthropic_satoslim" }));
+  for (const words of [satoslimDry, satoslimRefused]) assert.match(words, /comments Phoenix cannot understand by its own rules all go to Hossam Reda's list/, "and where the comments go meanwhile (23 Dec 2026)");
+  assert.match(
+    buildAiKeyRejectedMessage(record({ component: "satoslim_whatsapp", errorCode: "401", provider: "anthropic_satoslim" })),
+    /ANTHROPIC_API_KEY_SATOSLIM/,
+    "the refused-key alarm names Satoslim's variable",
+  );
   const keyAlert = buildAiKeyRejectedMessage(record({ component: "openai_client", errorCode: "auth_failed" }));
   assert.match(keyAlert, /^🔑 OpenAI refuses the API key/, "the refused-key alarm names the account");
   assert.match(keyAlert, /put it in OPENAI_API_KEY on Railway/, "and the exact variable to replace");
@@ -505,6 +517,35 @@ async function runAiAccountAnsweringTests() {
   );
   dispatchAiCall(answered("anthropic"), sinks, state, 4_000);
   assert.equal(calls.at(-1), "ask:anthropic", "the answer after that refusal asks whether the outage is still open");
+
+  // --- an answer that ran out of room while its caller reads again in parts is NOT an AI failure ---------
+  // 🔴 20 Dec 2026, 13:08–13:10 Cairo (owner: "Stop the false errors"): five photos of one medical centre's
+  // full doctors' boards wrote seven "Claude ran out of room" errors, while the reader read each board again
+  // in quarters as designed and four of the five places matched.
+  const readAgain = record({
+    component: "phoenix_crm_signboard",
+    errorCode: "failed",
+    model: "claude-sonnet-5-5",
+    provider: "anthropic",
+    purpose: "phoenix-crm-signboard",
+    status: "read_again",
+  });
+  assert.equal(buildAiFailureEvent(readAgain), null, "🔴 an answer its caller reads again in parts writes no failure row");
+  assert.ok(
+    buildAiFailureEvent({ ...readAgain, status: "error" }),
+    "the same answer with no reading again is still a failure row — the quarters' own failures stay on the board",
+  );
+  const traced: string[] = [];
+  const readAgainCalls: string[] = [];
+  dispatchAiCall(
+    readAgain,
+    { ...sinks, pageAlarm: (r) => readAgainCalls.push(`page:${r.provider}`), traceCall: (r) => traced.push(r.status), writeRow: (e) => readAgainCalls.push(`row:${e.route}`) },
+    { answeringChecked: new Set(), lastReportedAt: new Map(), refusedSinceCheck: new Set() },
+    5_000,
+  );
+  assert.deepEqual(readAgainCalls, [], "it neither pages nor writes a row");
+  assert.deepEqual(traced, ["read_again"], "but the trace still carries the leg, so its time and cost are seen");
+  assert.equal(isQuotaExhaustedRecord(readAgain) || isKeyRejectedRecord(readAgain), false, "and it is never an account alarm");
 
   const metrics = stripComments(readFileSync("src/lib/observability/ai-metrics.ts", "utf8"));
   const recorder = metrics.slice(metrics.indexOf("export function recordAiCall("));

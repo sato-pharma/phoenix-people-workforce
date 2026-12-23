@@ -45,6 +45,16 @@ export async function recruitmentFileResponse(
 ): Promise<NextResponse> {
   const params = new URL(request.url).searchParams;
 
+  // A scanned CV's addresses are answered only by the recruitment file route, which knows the
+  // file's id (files/[id]/download). Every other route that serves a CV answers "none" here, so
+  // the viewer asking it never receives the whole file in place of a list.
+  if (params.get("format") === "scan-links") {
+    return NextResponse.json(
+      { links: [], success: true },
+      { headers: { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } },
+    );
+  }
+
   if (params.get("format") === "doc-text") {
     const bytes = Buffer.from(download.bytes);
     if (!isLegacyDocBytes(bytes)) {

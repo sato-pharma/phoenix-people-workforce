@@ -2578,6 +2578,19 @@ $$;
 ALTER FUNCTION public.approvals_whatsapp_template_contacts_since(p_since timestamp with time zone) OWNER TO postgres;
 
 --
+-- Name: ats_answer_norm(text); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.ats_answer_norm(p_text text) RETURNS text
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    SET search_path TO ''
+    AS $$
+  select lower(btrim(regexp_replace(coalesce(p_text, ''), '\s+', ' ', 'g'), ' "''“”'))
+$$;
+
+ALTER FUNCTION public.ats_answer_norm(p_text text) OWNER TO postgres;
+
+--
 -- Name: ats_bulk_set_candidate_status(uuid[], text, text, text); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -3333,6 +3346,46 @@ ALTER FUNCTION public.ats_revert_candidate_status(p_candidate_ids uuid[], p_stat
 COMMENT ON FUNCTION public.ats_revert_candidate_status(p_candidate_ids uuid[], p_statuses text[], p_notes text[], p_actor_hr_id text) IS 'Puts candidates back to their own previous status and note, atomically — the undo behind a screening decision. Positional arrays, one status and one note per id, refused on a length mismatch. Writes a history row per candidate rather than erasing the original decision, so the record shows the change of mind. Deliberately separate from ats_bulk_set_candidate_status because a revert restores a per-row status and is not bound by the bulk-decision vocabulary. Added 2026-09-05.';
 
 --
+-- Name: ats_salary_band(text); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.ats_salary_band(p_text text) RETURNS text
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    SET search_path TO ''
+    AS $_$
+  with t as (
+    select lower(translate(coalesce(p_text, ''), '٠١٢٣٤٥٦٧٨٩', '0123456789')) as s
+  ),
+  m as (
+    select s, regexp_match(s, '(\d[\d,]*(?:\.\d+)?)\s*(k)?') as g from t
+  ),
+  n as (
+    select s, g,
+      case
+        when g is null then null
+        when g[1] ~ '^\d{1,3}(\.\d{3})+$' then replace(g[1], '.', '')::numeric
+        else nullif(replace(g[1], ',', ''), '')::numeric
+      end as raw
+    from m
+  ),
+  v as (
+    select s, case when raw is null then null when raw < 1000 then raw * 1000 else raw end as amount from n
+  )
+  select case
+    when amount is null then case when s ~ '(negotiab|تفاوض|market)' then 'negotiable' else 'other' end
+    when amount <= 0 then 'other'
+    when amount < 10000 then 'under_10000'
+    when amount < 15000 then '10000_14999'
+    when amount < 20000 then '15000_19999'
+    when amount < 30000 then '20000_29999'
+    else '30000_plus'
+  end
+  from v
+$_$;
+
+ALTER FUNCTION public.ats_salary_band(p_text text) OWNER TO postgres;
+
+--
 -- Name: ats_search_candidate_cvs(text, integer); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -3613,25 +3666,32 @@ CREATE FUNCTION public.ats_workspace_filter(p jsonb) RETURNS SETOF uuid
     and (pr.exclude_statuses is null or coalesce(c.status, 'new') <> all(pr.exclude_statuses))
     and (pr.sources is null or (
       case
-        when lower(coalesce(c.source, '')) in ('whatsapp', 'email', 'website', 'interview_calendar') then lower(c.source)
+        when lower(coalesce(c.source, '')) in ('whatsapp', 'email', 'website', 'facebook', 'interview_calendar') then lower(c.source)
         else 'other'
       end
     ) = any(pr.sources))
     and (pr.exclude_sources is null or (
       case
-        when lower(coalesce(c.source, '')) in ('whatsapp', 'email', 'website', 'interview_calendar') then lower(c.source)
+        when lower(coalesce(c.source, '')) in ('whatsapp', 'email', 'website', 'facebook', 'interview_calendar') then lower(c.source)
         else 'other'
       end
     ) <> all(pr.exclude_sources))
     and (pr.from_at is null or c.created_at >= pr.from_at)
     and (pr.to_at is null or c.created_at < pr.to_at)
+    -- an answer matches a ticked value however it was capitalised, spaced or quoted, and a salary
+    -- matches its band ("band:15000_19999"), read by ats_salary_band (19 Dec 2026 walk-through)
     and (pr.answers is null or not exists (
       select 1 from jsonb_each(pr.answers) a
+      cross join lateral (select public.ats_candidate_answer_value(c, a.key) as v) av
       where jsonb_typeof(a.value) = 'array'
         and jsonb_array_length(a.value) > 0
         and not (
-          (public.ats_candidate_answer_value(c, a.key) is null and a.value ? '__missing__')
-          or coalesce(public.ats_candidate_answer_value(c, a.key), '') in (select jsonb_array_elements_text(a.value))
+          (av.v is null and a.value ? '__missing__')
+          or (av.v is not null and exists (
+            select 1 from jsonb_array_elements_text(a.value) w(x)
+            where public.ats_answer_norm(w.x) = public.ats_answer_norm(av.v)
+               or (w.x like 'band:%' and w.x = 'band:' || public.ats_salary_band(av.v))
+          ))
         )
     ))
     and (pr.missing is null
@@ -3675,6 +3735,8 @@ CREATE FUNCTION public.ats_workspace_filter(p jsonb) RETURNS SETOF uuid
     and (pr.search is null and pr.search_ids is null
       or (pr.search is not null and (
             c.full_name ilike '%' || pr.search || '%'
+            -- Arabic spelled either way: احمد finds أحمد, ى/ي and ة/ه alike (19 Dec 2026 walk-through)
+            or public.phx_arabic_fold(c.full_name) like '%' || public.phx_arabic_fold(pr.search) || '%'
             or c.email_norm ilike '%' || lower(pr.search) || '%'
             or (length(regexp_replace(pr.search, '\D', '', 'g')) >= 4
                 and c.phone_norm like '%' || regexp_replace(pr.search, '\D', '', 'g') || '%')
@@ -3976,7 +4038,7 @@ CREATE TABLE public.ats_inbound_intake_queue (
     finished_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT ats_inbound_intake_queue_channel_check CHECK ((channel = ANY (ARRAY['whatsapp'::text, 'email'::text]))),
+    CONSTRAINT ats_inbound_intake_queue_channel_check CHECK ((channel = ANY (ARRAY['whatsapp'::text, 'email'::text, 'facebook'::text]))),
     CONSTRAINT ats_inbound_intake_queue_status_check CHECK ((status = ANY (ARRAY['queued'::text, 'processing'::text, 'done'::text, 'dead'::text])))
 );
 
@@ -10762,6 +10824,8 @@ declare
   -- 2026-11-23: the review a rejection closes, and how many it closed.
   v_review_id uuid;
   v_reviews_closed integer := 0;
+  -- 2026-12-23: the hospital this building IS, when the approval validated it.
+  v_own jsonb;
 begin
   if v_id is null or v_actor is null or v_decision not in ('approve', 'reject')
     or (v_note is not null and char_length(v_note) > 500) then
@@ -10793,7 +10857,7 @@ begin
     select 1
     from public.phoenix_crm_places pl
     join public.phoenix_crm_customers c on c.id = pl.customer_id
-    where pl.shared_place_id = v_id and pl.status = 'active' and c.status = 'active'
+    where (pl.shared_place_id = v_id or (pl.trusted_basis ->> 'kind' = 'approved_building' and pl.trusted_basis ->> 'shared_place_id' = v_id::text)) and pl.status = 'active' and c.status = 'active'
       and (
         public.phoenix_crm_is_super_admin(pl.created_by_hr_id)
         or exists (
@@ -10877,6 +10941,13 @@ begin
         ));
       end if;
     end loop;
+
+    -- 🔴 2026-12-23 (owner: "Make it automatic"): THE HOSPITAL THIS BUILDING IS, is validated with it. A rep can
+    -- photograph a hospital as a building; approving it left the hospital's own row on her list under To validate.
+    v_own := public.phoenix_crm_validate_building_own_customer(v_id);
+    if v_own is not null then
+      v_validated := v_validated || jsonb_build_array(v_own);
+    end if;
   else
     update public.phoenix_crm_shared_places
     set status = 'retired', decided_at = now(), decided_by_hr_id = v_actor, decision_note = v_note,
@@ -10890,7 +10961,8 @@ begin
       select pl.id as place_id, pl.customer_id, pl.label, pl.lat, pl.lon, pl.is_test, pl.created_by_hr_id, c.name as customer_name
       from public.phoenix_crm_places pl
       join public.phoenix_crm_customers c on c.id = pl.customer_id
-      where pl.shared_place_id = v_id and pl.status = 'active'
+      -- 2026-12-23: and the hospital this building is, validated by the building's own approval.
+      where (pl.shared_place_id = v_id or (pl.trusted_basis ->> 'kind' = 'approved_building' and pl.trusted_basis ->> 'shared_place_id' = v_id::text)) and pl.status = 'active'
       order by pl.created_at
       -- NO `for update` row lock on the cursor, by choice: each row is locked by the `update` that
       -- retires it two lines below, the whole function runs in one transaction behind an advisory
@@ -11875,6 +11947,33 @@ end;
 $$;
 
 ALTER FUNCTION public.phoenix_crm_expire_plan_edit_requests(p jsonb) OWNER TO postgres;
+
+--
+-- Name: phoenix_crm_file_and_decide_request(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_file_and_decide_request(p jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_filed jsonb;
+  v_decided jsonb;
+begin
+  v_filed := public.phoenix_crm_create_request(p);
+  v_decided := public.phoenix_crm_decide_request(jsonb_build_object(
+    'request_id', v_filed ->> 'request_id',
+    'actor_hr_id', p ->> 'actor_hr_id',
+    'is_test', coalesce((p ->> 'is_test')::boolean, false),
+    'decision', p ->> 'decision',
+    'note', p ->> 'note',
+    'stage', p ->> 'stage'
+  ));
+  return v_filed || jsonb_build_object('status', v_decided -> 'status', 'final', v_decided -> 'final');
+end;
+$$;
+
+ALTER FUNCTION public.phoenix_crm_file_and_decide_request(p jsonb) OWNER TO postgres;
 
 --
 -- Name: phoenix_crm_file_pharmacy_details(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
@@ -13005,12 +13104,14 @@ declare
   v_grade text;
   v_potential text;
   v_timings jsonb;
+  v_held jsonb;
   v_customer public.phoenix_crm_customers%rowtype;
   v_loaded jsonb := '[]'::jsonb;
   v_skipped jsonb := '[]'::jsonb;
   v_hours_set jsonb := '[]'::jsonb;
   v_hours_skipped jsonb := '[]'::jsonb;
   v_target uuid;
+  v_customer_id uuid;
   v_load_id uuid := gen_random_uuid();
 begin
   if v_seat is null or v_line is null or v_actor is null or jsonb_typeof(p -> 'customers') is distinct from 'array' then
@@ -13144,23 +13245,38 @@ begin
         continue;
       end if;
 
+      -- A place taken back (retired) is not a place: he is waiting again, and the sheet offers his hours.
       -- 🔴 PENDING AND PLACELESS, which is the window in which the draft has been read by nobody. Once
       -- the rep has validated him the hours are HIS, on his place, and a re-upload must not reach back
       -- and disagree with what he confirmed at the door.
-      select c.id into v_target
+      -- 🔴 THE SHEET'S OWN ID, WHERE THE LINE CARRIES ONE (23 Dec 2026). Two customers waiting on one list can fold to
+      -- one name, and the name alone gave the hours of both to whichever was created first. The name still has to
+      -- agree, so a line whose name was typed over is not given to the customer it was printed for.
+      v_customer_id := nullif(v_row ->> 'customer_id', '')::uuid;
+      v_target := null;
+      v_held := null;
+      select c.id, c.intake_timings into v_target, v_held
       from public.phoenix_crm_customers c
       where c.seat_id = v_seat
         and c.is_test = v_is_test
         and c.status = 'pending'
+        and (v_customer_id is null or c.id = v_customer_id)
         and c.list_type = v_list_type
         and public.phoenix_crm_fold_name(c.name) = public.phoenix_crm_fold_name(v_name)
-        and not exists (select 1 from public.phoenix_crm_places pl where pl.customer_id = c.id)
+        and not exists (select 1 from public.phoenix_crm_places pl where pl.customer_id = c.id and pl.status = 'active')
       order by c.created_at
       limit 1;
 
       if v_target is null then
         v_hours_skipped := v_hours_skipped || jsonb_build_array(jsonb_build_object(
           'row', v_row -> 'row', 'name', v_row -> 'name', 'reason', 'not_waiting_to_be_validated'));
+        continue;
+      end if;
+
+      -- 🔴 THE HOURS HE ALREADY HOLDS ARE NOT A LOAD. The sheet prints a waiting customer's draft hours,
+      -- so an untouched cell arrives here on every upload. Written again it moved updated_at, logged an
+      -- event and was counted as "filled in" with nothing changed; it is passed over in silence instead.
+      if v_held is not distinct from v_timings then
         continue;
       end if;
 
@@ -13281,7 +13397,7 @@ begin
     raise exception 'phoenix_crm:version_conflict';
   end if;
   v_from := v_plan.status;
-  if v_action <> 'approve' and v_plan.week_start + 5 < v_today then
+  if v_plan.week_start + 5 < v_today then
     raise exception 'phoenix_crm:week_passed';
   end if;
 
@@ -14775,6 +14891,28 @@ $$;
 ALTER FUNCTION public.phoenix_crm_plan_review_items_json(p_plan_ids uuid[]) OWNER TO postgres;
 
 --
+-- Name: phoenix_crm_plan_review_items_slim(uuid[]); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_plan_review_items_slim(p_plan_ids uuid[]) RETURNS json
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(
+    json_agg(
+      json_build_array(i.plan_id, i.plan_date, i.customer_id, i.list_type, i.receives, c.status, p.lat, p.lon, p.status)
+    ),
+    '[]'::json
+  )
+  from public.phoenix_crm_plan_items i
+  left join public.phoenix_crm_customers c on c.id = i.customer_id
+  left join public.phoenix_crm_places p on p.id = i.place_id
+  where i.plan_id = any(p_plan_ids);
+$$;
+
+ALTER FUNCTION public.phoenix_crm_plan_review_items_slim(p_plan_ids uuid[]) OWNER TO postgres;
+
+--
 -- Name: phoenix_crm_plan_transition(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -15461,7 +15599,7 @@ begin
   if (
     select count(*) from public.phoenix_crm_manager_single_visit_days d
     where d.manager_hr_id = v_manager and d.week_start = v_week and d.is_test = v_is_test
-      and d.status in ('pending', 'first_approved', 'approved')
+      and (d.status = 'approved' or (d.status in ('pending', 'first_approved') and d.visit_date >= v_today))
   ) >= 2 then
     raise exception 'phoenix_crm:single_visit_days_full';
   end if;
@@ -16804,7 +16942,8 @@ begin
            c.name as customer_name, c.status as customer_status
     from public.phoenix_crm_places pl
     join public.phoenix_crm_customers c on c.id = pl.customer_id
-    where pl.shared_place_id = v_id
+    -- 2026-12-23: and the hospital this building is, retired with it by the same rejection.
+    where (pl.shared_place_id = v_id or (pl.trusted_basis ->> 'kind' = 'approved_building' and pl.trusted_basis ->> 'shared_place_id' = v_id::text))
       and pl.status = 'retired'
       and pl.retired_at = v_retired_at
     order by pl.created_at
@@ -16895,7 +17034,7 @@ begin
     and c.reopened_at is not null
     and exists (
       select 1 from public.phoenix_crm_places pl
-      where pl.customer_id = c.id and pl.shared_place_id = v_id and pl.status = 'active'
+      where pl.customer_id = c.id and (pl.shared_place_id = v_id or (pl.trusted_basis ->> 'kind' = 'approved_building' and pl.trusted_basis ->> 'shared_place_id' = v_id::text)) and pl.status = 'active'
     );
 
   return jsonb_build_object(
@@ -21111,6 +21250,130 @@ $$;
 ALTER FUNCTION public.phoenix_crm_take_voice(p_path text, p_hr_id text, p_seat_id text, p_is_test boolean) OWNER TO postgres;
 
 --
+-- Name: phoenix_crm_team_board_rows(text[], boolean, date, date, text[], text[], text[], date, text[], timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_team_board_rows(p_seat_ids text[], p_is_test boolean, p_visit_day date, p_week_start date, p_plan_statuses text[], p_unplanned_statuses text[], p_plan_edit_statuses text[], p_last_live_week date, p_reversible_seat_ids text[], p_reversible_since timestamp with time zone) RETURNS json
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select json_build_object(
+    'requests', (
+      select coalesce(json_agg(to_json(r)), '[]'::json)
+      from (
+        select lr.id, lr.seat_id, lr.kind, lr.status, lr.stage, lr.customer_id, lr.reference_contact_crm_id, lr.customer_name,
+               lr.list_type, lr.current_grade, lr.proposed_grade, lr.approved_grade, lr.potential_grade, lr.drop_reason, lr.note,
+               lr.requested_by_hr_id, lr.requested_at, lr.manager_decided_by_hr_id, lr.manager_decided_at, lr.manager_note,
+               lr.decided_by_hr_id, lr.decided_at, lr.decision_note, lr.is_test, lr.return_note, lr.returned_by_hr_id, lr.returned_at,
+               lr.returned_from_stage, lr.rep_reply, lr.replied_at
+        from public.phoenix_crm_list_requests lr
+        where lr.seat_id = any(p_seat_ids) and lr.is_test = p_is_test and lr.status = 'pending'
+      ) r
+    ),
+    'unplanned', (
+      select coalesce(json_agg(to_json(u)), '[]'::json)
+      from (
+        select uv.visit_id, uv.seat_id, uv.rep_hr_id, uv.entered_by_hr_id, uv.customer_id, uv.visit_date, uv.clarification,
+               uv.status, uv.version, uv.created_at, uv.manager_decided_by_hr_id, uv.manager_decided_at, uv.manager_note,
+               uv.sfe_decided_by_hr_id, uv.sfe_decided_at, uv.sfe_note,
+               (select to_json(c) from (
+                  select cu.name, cu.list_type, cu.speciality, cu.customer_type
+                  from public.phoenix_crm_customers cu where cu.id = uv.customer_id
+                ) c) as customer,
+               (select to_json(v) from (
+                  select vi.photo_path, vi.location_flag, vi.distance_meters, vi.products, vi.comment, vi.captured_at,
+                         vi.manager_hr_id, vi.senior_hr_id, vi.product_manager_hr_id,
+                         (select coalesce(json_agg(to_json(k)), '[]'::json) from (
+                            select co.hr_id, co.position from public.phoenix_crm_visit_companions co where co.visit_id = vi.id
+                          ) k) as companions
+                  from public.phoenix_crm_visits vi where vi.id = uv.visit_id
+                ) v) as visit
+        from public.phoenix_crm_unplanned_visits uv
+        where uv.seat_id = any(p_seat_ids) and uv.is_test = p_is_test and uv.status = any(p_unplanned_statuses)
+      ) u
+    ),
+    'plan_edits', (
+      select coalesce(json_agg(to_json(e)), '[]'::json)
+      from (
+        select pe.id, pe.plan_id, pe.seat_id, pe.week_start, pe.rep_hr_id, pe.status, pe.version, pe.created_at, pe.decided_at,
+               pe.manager_decided_by_hr_id, pe.manager_decided_at, pe.manager_note, pe.sfe_decided_by_hr_id, pe.sfe_decided_at,
+               pe.sfe_note, pe.hr_acknowledged_by_hr_id, pe.hr_acknowledged_at, pe.admin_decided_by_hr_id, pe.admin_decided_at,
+               pe.admin_note, pe.is_test,
+               (select to_json(p) from (
+                  select pl.status, pl.version from public.phoenix_crm_plans pl where pl.id = pe.plan_id
+                ) p) as plan
+        from public.phoenix_crm_plan_edit_requests pe
+        where pe.seat_id = any(p_seat_ids) and pe.is_test = p_is_test and pe.status = any(p_plan_edit_statuses)
+          and pe.week_start >= p_last_live_week
+      ) e
+    ),
+    'day_starts', (
+      select coalesce(json_agg(to_json(d)), '[]'::json)
+      from (
+        select ds.seat_id, ds.started_at from public.phoenix_crm_day_starts ds
+        where ds.seat_id = any(p_seat_ids) and ds.is_test = p_is_test and ds.started_on = p_visit_day
+      ) d
+    ),
+    'plans', (
+      select coalesce(json_agg(to_json(pp)), '[]'::json)
+      from (
+        select pl.id, pl.seat_id, pl.status, pl.returned_day, pl.decided_at from public.phoenix_crm_plans pl
+        where pl.seat_id = any(p_seat_ids) and pl.is_test = p_is_test and pl.week_start = p_week_start
+          and pl.status = any(p_plan_statuses)
+      ) pp
+    ),
+    'visits', (
+      select coalesce(json_agg(to_json(dv)), '[]'::json)
+      from (
+        select vi.id, vi.seat_id, vi.customer_id, vi.list_type, vi.captured_at, vi.is_unplanned, vi.unplanned_kind,
+               vi.imported_from_ireports360_at, vi.ireports360_kpi_counted,
+               (select to_json(c) from (select cu.validated_at from public.phoenix_crm_customers cu where cu.id = vi.customer_id) c) as customer,
+               (select to_json(x) from (select uv.status from public.phoenix_crm_unplanned_visits uv where uv.visit_id = vi.id) x) as unplanned
+        from public.phoenix_crm_visits vi
+        where vi.seat_id = any(p_seat_ids) and vi.is_test = p_is_test and vi.visit_date = p_visit_day and vi.archived_at is null
+      ) dv
+    ),
+    'far_holds', (
+      select coalesce(json_agg(to_json(fh)), '[]'::json)
+      from (
+        select h.visit_id, h.status from public.phoenix_crm_far_visit_holds h
+        where h.status <> 'approved' and h.visit_date >= p_visit_day and h.visit_date <= p_visit_day
+      ) fh
+    ),
+    'reversible', case when p_reversible_seat_ids is null then null else json_build_object(
+      'requests', (
+        select coalesce(json_agg(to_json(r)), '[]'::json)
+        from (
+          select lr.id, lr.seat_id from public.phoenix_crm_list_requests lr
+          where lr.seat_id = any(p_reversible_seat_ids) and lr.is_test = false and lr.status = 'approved'
+            and lr.customer_id is not null and lr.decided_at >= p_reversible_since
+        ) r
+      ),
+      'visits', (
+        select coalesce(json_agg(to_json(v)), '[]'::json)
+        from (
+          select uv.visit_id, uv.seat_id, uv.rep_hr_id from public.phoenix_crm_unplanned_visits uv
+          where uv.seat_id = any(p_reversible_seat_ids) and uv.is_test = false and uv.status = 'approved'
+            and uv.decided_at >= p_reversible_since
+        ) v
+      ),
+      'edits', (
+        select coalesce(json_agg(to_json(e)), '[]'::json)
+        from (
+          select pe.id, pe.seat_id, pe.rep_hr_id, pe.reopened_plan_version,
+                 (select to_json(p) from (select pl.status, pl.version from public.phoenix_crm_plans pl where pl.id = pe.plan_id) p) as plan
+          from public.phoenix_crm_plan_edit_requests pe
+          where pe.seat_id = any(p_reversible_seat_ids) and pe.is_test = false and pe.status = 'reopened'
+            and pe.week_start >= p_last_live_week and pe.decided_at >= p_reversible_since
+        ) e
+      )
+    ) end
+  );
+$$;
+
+ALTER FUNCTION public.phoenix_crm_team_board_rows(p_seat_ids text[], p_is_test boolean, p_visit_day date, p_week_start date, p_plan_statuses text[], p_unplanned_statuses text[], p_plan_edit_statuses text[], p_last_live_week date, p_reversible_seat_ids text[], p_reversible_since timestamp with time zone) OWNER TO postgres;
+
+--
 -- Name: phoenix_crm_territory_customers(text, boolean, text[], uuid[]); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -21343,6 +21606,134 @@ end;
 $$;
 
 ALTER FUNCTION public.phoenix_crm_update_place(p jsonb) OWNER TO postgres;
+
+--
+-- Name: phoenix_crm_validate_building_own_customer(uuid); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_validate_building_own_customer(p_shared_place_id uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_venue public.phoenix_crm_shared_places%rowtype;
+  v_customer public.phoenix_crm_customers%rowtype;
+  v_key text;
+  v_matches integer;
+  v_place_id uuid;
+  v_review_id uuid;
+begin
+  -- The caller holds the seat's lock and the building's row.
+  select s.* into v_venue from public.phoenix_crm_shared_places s where s.id = p_shared_place_id;
+  if not found or v_venue.status <> 'active' or v_venue.decided_at is null or v_venue.decided_by_hr_id is null
+    or v_venue.photo_path is null then
+    return null;
+  end if;
+  v_key := public.phoenix_crm_fold_name(v_venue.name);
+  if coalesce(v_key, '') = '' then
+    return null;
+  end if;
+
+  -- The AM row of the same name on the same rep's list. Two of them: nobody guesses which.
+  select count(*) into v_matches
+  from public.phoenix_crm_customers c
+  where c.seat_id = v_venue.seat_id and c.is_test = v_venue.is_test and c.list_type = 'AM'
+    and c.status in ('active', 'pending') and public.phoenix_crm_fold_name(c.name) = v_key;
+  if v_matches <> 1 then
+    return null;
+  end if;
+  select c.* into v_customer
+  from public.phoenix_crm_customers c
+  where c.seat_id = v_venue.seat_id and c.is_test = v_venue.is_test and c.list_type = 'AM'
+    and c.status = 'pending' and public.phoenix_crm_fold_name(c.name) = v_key
+  for update;
+  if not found then
+    return null;
+  end if;
+
+  -- What another line's validation is refused for (phoenix_crm_share_line_validation) is refused here too: a
+  -- place already in use, a capture of its own waiting or REJECTED, a drop request still open.
+  if exists (select 1 from public.phoenix_crm_places pl where pl.customer_id = v_customer.id and pl.status = 'active')
+    or exists (
+      select 1 from public.phoenix_crm_validation_reviews r
+      where r.customer_id = v_customer.id and r.status in ('pending', 'rejected')
+    )
+    or exists (
+      select 1 from public.phoenix_crm_list_requests q
+      where q.seat_id = v_venue.seat_id and q.is_test = v_venue.is_test and q.kind = 'drop' and q.status = 'pending'
+        and (
+          q.customer_id = v_customer.id
+          or (q.customer_id is null and v_customer.reference_contact_crm_id is not null and q.reference_contact_crm_id = v_customer.reference_contact_crm_id)
+        )
+    )
+    -- One place of its own per photo (phoenix_crm_places_photo_uidx): a second would refuse the approval itself.
+    or exists (select 1 from public.phoenix_crm_places pl where pl.photo_path = v_venue.photo_path and pl.shared_place_id is null) then
+    return null;
+  end if;
+
+  -- A place of its OWN, never a seat: a seat's photograph is the building's timetable, and this one is its door.
+  -- The hours stay empty, because nobody has said them.
+  insert into public.phoenix_crm_places (
+    customer_id, seat_id, address, zone, brick_id, brick_name, brick_distance_km, brick_lookup,
+    area_code, area_name, region_code, region_name, lat, lon, accuracy_meters,
+    pin_lat, pin_lon, pin_accuracy_meters, photo_lat, photo_lon, photo_accuracy_meters, photo_captured_at,
+    point_source, moved_at, moved_by_hr_id, move_reason, photo_path, captured_at, device_skew_minutes,
+    signboard_check, timings, created_by_hr_id, is_test, trusted_basis
+  )
+  values (
+    v_customer.id, v_venue.seat_id, v_venue.address, v_venue.zone, v_venue.brick_id, v_venue.brick_name,
+    v_venue.brick_distance_km, v_venue.brick_lookup, v_venue.area_code, v_venue.area_name, v_venue.region_code,
+    v_venue.region_name, v_venue.lat, v_venue.lon, v_venue.accuracy_meters,
+    v_venue.pin_lat, v_venue.pin_lon, v_venue.pin_accuracy_meters, v_venue.photo_lat, v_venue.photo_lon,
+    v_venue.photo_accuracy_meters, v_venue.photo_captured_at,
+    v_venue.point_source, v_venue.moved_at, v_venue.moved_by_hr_id, v_venue.move_reason, v_venue.photo_path,
+    v_venue.captured_at, v_venue.device_skew_minutes, v_venue.signboard_check, '[]'::jsonb,
+    v_venue.created_by_hr_id, v_venue.is_test,
+    jsonb_build_object(
+      'kind', 'approved_building', 'shared_place_id', v_venue.id,
+      'approved_by_hr_id', v_venue.decided_by_hr_id, 'approved_at', v_venue.decided_at
+    )
+  )
+  returning id into v_place_id;
+
+  -- The building's approval is this place's approval: same person, same moment. Without its row Place checks would
+  -- ask for the same photograph a second time.
+  insert into public.phoenix_crm_validation_reviews (
+    seat_id, customer_id, place_id, is_test, kind, status, google, created_by_hr_id, decided_by_hr_id, decided_at,
+    system_advice_at_decision, system_advice_code_at_decision
+  )
+  values (
+    v_venue.seat_id, v_customer.id, v_place_id, v_venue.is_test, 'validation', 'approved',
+    jsonb_build_object('reason', 'confirmed_by_admin', 'confirmed_by_hr_id', v_venue.decided_by_hr_id, 'shared_place_id', v_venue.id),
+    v_venue.created_by_hr_id, v_venue.decided_by_hr_id, v_venue.decided_at,
+    v_venue.system_advice_at_decision, v_venue.system_advice_code_at_decision
+  )
+  returning id into v_review_id;
+
+  -- 🔴 DATED WITH THE APPROVAL, never with the day the row is written (owner, 23 Dec 2026: "Show with the date it was
+  -- validated and approved in it"). Validated by the rep who took the photograph, as an approved place of its own is.
+  update public.phoenix_crm_customers c
+  set status = 'active', validated_at = v_venue.decided_at, validated_by_hr_id = v_venue.created_by_hr_id,
+      reopened_at = null, status_changed_at = v_venue.decided_at, updated_at = now()
+  where c.id = v_customer.id;
+
+  insert into public.phoenix_crm_list_events (seat_id, customer_id, place_id, event_type, actor_hr_id, details, is_test)
+  values (
+    v_venue.seat_id, v_customer.id, v_place_id, 'validation_review_approved', v_venue.decided_by_hr_id,
+    jsonb_build_object(
+      'review_id', v_review_id, 'validated', true, 'why', 'shared_place_approved',
+      'shared_place_id', v_venue.id, 'shared_place_name', v_venue.name
+    ),
+    v_venue.is_test
+  );
+
+  return jsonb_build_object(
+    'customer_id', v_customer.id, 'customer_name', v_customer.name, 'place_id', v_place_id, 'own_building', true
+  );
+end;
+$$;
+
+ALTER FUNCTION public.phoenix_crm_validate_building_own_customer(p_shared_place_id uuid) OWNER TO postgres;
 
 --
 -- Name: phoenix_crm_validate_customer(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
@@ -37930,6 +38321,7 @@ declare
   v_big_ids bigint[];
   v_text_ids text[];
   v_moved integer;
+  v_filled integer;
   v_count integer;
   v_deduped jsonb := '{}'::jsonb;
   v_reassigned jsonb := '{}'::jsonb;
@@ -37938,6 +38330,8 @@ declare
   v_bad text[];
   v_set text;
   v_candidate jsonb := null;
+  v_result public.ats_mr_hiring_step_results%rowtype;
+  v_new_id bigint;
 begin
   if p_survivor_id is null or p_duplicate_id is null then
     raise exception 'Both the candidate to keep and the duplicate are required.' using errcode = '22023';
@@ -37977,7 +38371,7 @@ begin
       using errcode = 'PX409';
   end if;
 
-  -- ── STEP 2 — the five tables UNIQUE on (candidate_id, key). A duplicate row whose key the
+  -- ── STEP 2 — the six tables UNIQUE on (candidate_id, key). A duplicate row whose key the
   -- survivor already holds is BLOCKED (the survivor's own row wins); every other row moves. A NULL
   -- or empty key never blocks. Mirrors dedupedChildTables / splitRowsByExistingKey exactly.
 
@@ -38072,6 +38466,39 @@ begin
   v_deduped := v_deduped || jsonb_build_object('ats_cv_folder_items',
     jsonb_build_object('moved', v_moved, 'blocked', cardinality(v_big_ids)));
 
+  -- ats_candidate_placements — unique (candidate_id, role_tab); FK cascades the blocked rows. A
+  -- blocked filing is the duplicate's in a tab the kept record already holds: the kept record's own
+  -- filing wins, and only its BLANK region and area are filled from the duplicate's — never a region
+  -- it already has. Placed means position, region and area (placementIsComplete), so this is what
+  -- keeps a merge from leaving a filed Medical Rep back in Needs placing for want of an area.
+  select coalesce(array_agg(d.id), '{}') into v_uuid_ids
+    from public.ats_candidate_placements d
+   where d.candidate_id = p_duplicate_id
+     and coalesce(d.role_tab::text, '') <> ''
+     and exists (
+       select 1 from public.ats_candidate_placements s
+        where s.candidate_id = p_survivor_id and s.role_tab = d.role_tab
+     );
+  update public.ats_candidate_placements s
+     set region_code = d.region_code, area_code = d.area_code, area_name = d.area_name, updated_at = now()
+    from public.ats_candidate_placements d
+   where s.candidate_id = p_survivor_id
+     and d.candidate_id = p_duplicate_id
+     and d.id = any (v_uuid_ids)
+     and s.role_tab = d.role_tab
+     and coalesce(btrim(d.region_code), '') <> ''
+     and (
+       coalesce(btrim(s.region_code), '') = ''
+       or (s.region_code = d.region_code and coalesce(btrim(s.area_code), '') = '' and coalesce(btrim(d.area_code), '') <> '')
+     );
+  get diagnostics v_filled = row_count;
+  update public.ats_candidate_placements
+     set candidate_id = p_survivor_id
+   where candidate_id = p_duplicate_id and id <> all (v_uuid_ids);
+  get diagnostics v_moved = row_count;
+  v_deduped := v_deduped || jsonb_build_object('ats_candidate_placements',
+    jsonb_build_object('moved', v_moved, 'blocked', cardinality(v_uuid_ids), 'filled', v_filled));
+
   -- ── STEP 3 — the plain child tables, re-pointed whole. Applications first: the only one with a
   -- unique index that can still refuse (recruitment_applications_active_uidx).
   update public.ats_applications set candidate_id = p_survivor_id where candidate_id = p_duplicate_id;
@@ -38093,6 +38520,29 @@ begin
   update public.ats_cv_intake_events set candidate_id = p_survivor_id where candidate_id = p_duplicate_id;
   get diagnostics v_count = row_count;
   v_reassigned := v_reassigned || jsonb_build_object('ats_cv_intake_events', v_count);
+
+  -- The person's own records (19 Dec 2026): any area-manager notice step 4 has not already pointed
+  -- at its result's copy, a logged call, an interview request line, a template send and the
+  -- WhatsApp chat. No unique index on candidate_id and no append-only trigger in any of them.
+  update public.ats_mr_area_manager_notices set candidate_id = p_survivor_id where candidate_id = p_duplicate_id;
+  get diagnostics v_count = row_count;
+  v_reassigned := v_reassigned || jsonb_build_object('ats_mr_area_manager_notices', v_count);
+
+  update public.ats_candidate_call_results set candidate_id = p_survivor_id where candidate_id = p_duplicate_id;
+  get diagnostics v_count = row_count;
+  v_reassigned := v_reassigned || jsonb_build_object('ats_candidate_call_results', v_count);
+
+  update public.ats_interview_request_items set candidate_id = p_survivor_id where candidate_id = p_duplicate_id;
+  get diagnostics v_count = row_count;
+  v_reassigned := v_reassigned || jsonb_build_object('ats_interview_request_items', v_count);
+
+  update public.ats_whatsapp_template_sends set candidate_id = p_survivor_id where candidate_id = p_duplicate_id;
+  get diagnostics v_count = row_count;
+  v_reassigned := v_reassigned || jsonb_build_object('ats_whatsapp_template_sends', v_count);
+
+  update public.whatsapp_inbox_conversations set candidate_id = p_survivor_id where candidate_id = p_duplicate_id;
+  get diagnostics v_count = row_count;
+  v_reassigned := v_reassigned || jsonb_build_object('whatsapp_inbox_conversations', v_count);
 
   -- ── STEP 4 — the two append-only tables, COPIED (their triggers refuse an UPDATE). Every column
   -- carried verbatim, oldest first, and the note column gains the provenance line. Status-event
@@ -38140,12 +38590,60 @@ begin
   select count(*) into v_count from ins;
   v_copied := v_copied || jsonb_build_object('ats_candidate_comments', v_count);
 
-  -- ── STEP 5 — the record that links by a column of its own naming.
+  -- Medical Rep hiring (19 Dec 2026) — append-only, so COPIED, every column verbatim, oldest first.
+  -- An area manager's notice about a result is pointed at the copy, or it would cascade away with
+  -- the original when the duplicate is deleted in step 6.
+  v_count := 0;
+  for v_result in
+    select * from public.ats_mr_hiring_step_results r
+     where r.candidate_id = p_duplicate_id
+     order by r.created_at, r.id
+  loop
+    insert into public.ats_mr_hiring_step_results
+      (candidate_id, booking_id, step, result, rating, comment, decided_without_dsm, by_hr_id, created_at,
+       confirmed_area_name, confirmed_line)
+    values
+      (p_survivor_id, v_result.booking_id, v_result.step, v_result.result, v_result.rating, v_result.comment,
+       v_result.decided_without_dsm, v_result.by_hr_id, v_result.created_at, v_result.confirmed_area_name,
+       v_result.confirmed_line)
+    returning id into v_new_id;
+    update public.ats_mr_area_manager_notices
+       set candidate_id = p_survivor_id, result_id = v_new_id
+     where result_id = v_result.id;
+    v_count := v_count + 1;
+  end loop;
+  v_copied := v_copied || jsonb_build_object('ats_mr_hiring_step_results', v_count);
+
+  with src as (
+    select r.id, r.booking_id, r.recommendation, r.proposed_salary, r.proposed_joining_date, r.note,
+           r.by_hr_id, r.created_at
+      from public.ats_mr_hiring_recommendations r
+     where r.candidate_id = p_duplicate_id
+  ), ins as (
+    insert into public.ats_mr_hiring_recommendations
+      (candidate_id, booking_id, recommendation, proposed_salary, proposed_joining_date, note, by_hr_id, created_at)
+    select p_survivor_id, src.booking_id, src.recommendation, src.proposed_salary, src.proposed_joining_date,
+           src.note, src.by_hr_id, src.created_at
+      from src
+     order by src.created_at, src.id
+    returning 1
+  )
+  select count(*) into v_count from ins;
+  v_copied := v_copied || jsonb_build_object('ats_mr_hiring_recommendations', v_count);
+
+  -- ── STEP 5 — the records that link by a column of their own naming.
   update public.ats_whatsapp_classification_sessions
      set applied_candidate_id = p_survivor_id
    where applied_candidate_id = p_duplicate_id;
   get diagnostics v_count = row_count;
   v_relinked := v_relinked || jsonb_build_object('ats_whatsapp_classification_sessions', v_count);
+
+  -- The inbox attachment's saved-to link follows its file, which moved with ats_files above.
+  update public.whatsapp_inbox_messages
+     set saved_to_candidate_id = p_survivor_id
+   where saved_to_candidate_id = p_duplicate_id;
+  get diagnostics v_count = row_count;
+  v_relinked := v_relinked || jsonb_build_object('whatsapp_inbox_messages', v_count);
 
   -- ── STEP 6 — the duplicate itself. Its email and national ID are freed here, before step 7
   -- writes them onto the survivor (both carry a partial UNIQUE index).
@@ -38947,6 +39445,26 @@ CREATE FUNCTION public.phx_office_region_share(p_period text) RETURNS TABLE(prod
 $$;
 
 ALTER FUNCTION public.phx_office_region_share(p_period text) OWNER TO postgres;
+
+--
+-- Name: phx_outstation_fuel_rate_set_at(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_outstation_fuel_rate_set_at() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $$
+begin
+  if new.fuel_rate_per_km is distinct from old.fuel_rate_per_km then
+    new.fuel_rate_set_at := now();
+  else
+    new.fuel_rate_set_at := old.fuel_rate_set_at;
+  end if;
+  return new;
+end;
+$$;
+
+ALTER FUNCTION public.phx_outstation_fuel_rate_set_at() OWNER TO postgres;
 
 --
 -- Name: phx_outstation_medical_trip_hr_id_canonical(); Type: FUNCTION; Schema: public; Owner: postgres
@@ -40922,6 +41440,77 @@ $$;
 ALTER FUNCTION public.phx_recovery_take_snapshots_run() OWNER TO postgres;
 
 --
+-- Name: phx_redate_au_seat_end(text, date, date); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_redate_au_seat_end(p_employee_hr_id text, p_previous_last_working_date date, p_last_working_date date) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  v_hr text := lower(btrim(coalesce(p_employee_hr_id, '')));
+  v_span record;
+  v_moved jsonb := '[]'::jsonb;
+begin
+  if v_hr = '' then
+    raise exception 'phx_redate_au_seat_end: employee hr_id is required';
+  end if;
+  if p_previous_last_working_date is null or p_last_working_date is null then
+    raise exception 'phx_redate_au_seat_end: both last working dates are required';
+  end if;
+
+  if p_previous_last_working_date = p_last_working_date
+     or exists (
+       select 1 from au.occupancy_history o
+        where o.occupant_canonical_hr_id = v_hr and o.node_type = 'person' and o.effective_to is null
+     )
+  then
+    return jsonb_build_object('employee_hr_id', p_employee_hr_id, 'seats_moved', v_moved);
+  end if;
+
+  for v_span in
+    select p.occupancy_id as span_id,
+           ph.occupancy_id as placeholder_id,
+           p.seat_id,
+           p.effective_to as old_end,
+           -- Last working day + 1 is the first day NOT in the seat (spans are read half-open).
+           greatest(p.effective_from,
+                    least(p_last_working_date + 1, coalesce(ph.effective_to, 'infinity'::date))) as new_end
+      from au.occupancy_history ph
+      join au.occupancy_history p on p.occupancy_id = ph.prev_occupancy_id
+     where ph.event_type = 'resign'
+       and ph.occupant_hr_id is null
+       and p.node_type = 'person'
+       and p.occupant_canonical_hr_id = v_hr
+       and ph.effective_from = p.effective_to
+       and p.effective_to = greatest(p.effective_from,
+                                     least(p_previous_last_working_date + 1, coalesce(ph.effective_to, 'infinity'::date)))
+       and not exists (
+         select 1 from au.occupancy_history later
+          where later.occupant_canonical_hr_id = v_hr
+            and later.node_type = 'person'
+            and later.occupancy_id > p.occupancy_id
+            and later.effective_from >= p.effective_to
+       )
+     order by p.seat_id
+       for update of p, ph
+  loop
+    continue when v_span.new_end = v_span.old_end;
+    update au.occupancy_history
+       set effective_to = case when occupancy_id = v_span.span_id then v_span.new_end else effective_to end,
+           effective_from = case when occupancy_id = v_span.placeholder_id then v_span.new_end else effective_from end
+     where occupancy_id in (v_span.span_id, v_span.placeholder_id);
+    v_moved := v_moved || jsonb_build_object(
+      'seat_id', v_span.seat_id, 'vacant_from_before', v_span.old_end, 'vacant_from', v_span.new_end);
+  end loop;
+
+  return jsonb_build_object('employee_hr_id', p_employee_hr_id, 'seats_moved', v_moved);
+end;
+$$;
+
+ALTER FUNCTION public.phx_redate_au_seat_end(p_employee_hr_id text, p_previous_last_working_date date, p_last_working_date date) OWNER TO postgres;
+
+--
 -- Name: phx_refresh_attribution_for_period(text); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -42062,6 +42651,39 @@ end;
 $$;
 
 ALTER FUNCTION public.phx_refuse_publication_delete() OWNER TO postgres;
+
+--
+-- Name: phx_register_failed_login(text, integer, integer, integer); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_register_failed_login(p_login_id text, p_window_minutes integer, p_max_failures integer, p_lock_minutes integer) RETURNS integer
+    LANGUAGE sql
+    SET search_path TO ''
+    AS $$
+  update public.app_auth_users as u
+  set
+    failed_login_attempts = case
+      when u.last_failed_login_at >= now() - make_interval(mins => p_window_minutes)
+        then u.failed_login_attempts + 1
+      else 1
+    end,
+    last_failed_login_at = now(),
+    locked_until = case
+      when (
+        case
+          when u.last_failed_login_at >= now() - make_interval(mins => p_window_minutes)
+            then u.failed_login_attempts + 1
+          else 1
+        end
+      ) >= p_max_failures
+        then now() + make_interval(mins => p_lock_minutes)
+      else u.locked_until
+    end
+  where lower(u.login_id) = lower(p_login_id)
+  returning u.failed_login_attempts;
+$$;
+
+ALTER FUNCTION public.phx_register_failed_login(p_login_id text, p_window_minutes integer, p_max_failures integer, p_lock_minutes integer) OWNER TO postgres;
 
 --
 -- Name: phx_reject_write_to_locked_closing(); Type: FUNCTION; Schema: public; Owner: postgres
@@ -44585,6 +45207,356 @@ CREATE FUNCTION public.phx_sales_vs_target_range(p_from text, p_to text) RETURNS
 ALTER FUNCTION public.phx_sales_vs_target_range(p_from text, p_to text) OWNER TO postgres;
 
 --
+-- Name: phx_satoslim_ad_compare(text[]); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_satoslim_ad_compare(p_accounts text[]) RETURNS jsonb
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  with weeks as (
+    -- The weeks EVERY account is held for: a week with one account missing is no whole to compare with.
+    select
+      case when count(*) = cardinality(p_accounts) then max(splits_from) end as week_from,
+      case when count(*) = cardinality(p_accounts) then min(splits_to) end as week_to
+    from public.satoslim_ad_spend_accounts
+    where account_id = any (p_accounts) and splits_from is not null
+  ),
+  held as (
+    select
+      case when count(*) = cardinality(p_accounts) then max(held_from) end as day_from,
+      case when count(*) = cardinality(p_accounts) then min(held_to) end as day_to
+    from public.satoslim_ad_spend_accounts
+    where account_id = any (p_accounts) and held_from is not null
+  ),
+  parts as (
+    -- Each account apart: one account can be dearer than the other, and that is no place's or age's doing.
+    select s.account_id, s.split, s.part, s.week, s.spend, s.meta_orders as orders
+    from public.satoslim_ad_spend_splits s, weeks
+    where s.account_id = any (p_accounts) and s.week between weeks.week_from and weeks.week_to
+  ),
+  names as (
+    select distinct on (campaign_id) campaign_id, account_id, campaign_name, objective
+    from public.satoslim_ad_spend_days
+    where account_id = any (p_accounts)
+    order by campaign_id, day desc
+  ),
+  last_spent as (
+    select campaign_id, max(day) as day from public.satoslim_ad_spend_days where account_id = any (p_accounts) and spend > 0 group by campaign_id
+  ),
+  campaigns as (
+    -- A week with a day whose orders were never read has no count: null, never too few.
+    select d.campaign_id, date_trunc('week', d.day)::date as week, sum(d.spend) as spend,
+      case when count(d.meta_orders) = count(*) then sum(d.meta_orders) end as orders
+    from public.satoslim_ad_spend_days d, held
+    where d.account_id = any (p_accounts) and d.day between held.day_from and held.day_to
+    group by d.campaign_id, date_trunc('week', d.day)
+  )
+  select jsonb_build_object(
+    'week_from', (select week_from from weeks),
+    'week_to', (select week_to from weeks),
+    'days_from', (select day_from from held),
+    'days_to', (select day_to from held),
+    'accounts', coalesce((
+      select jsonb_agg(jsonb_build_object('account_id', a.account_id, 'read_at', a.splits_read_at, 'error', a.splits_error) order by a.account_id)
+      from public.satoslim_ad_spend_accounts a where a.account_id = any (p_accounts)), '[]'::jsonb),
+    'parts', coalesce((select jsonb_agg(to_jsonb(p) order by p.split, p.part, p.account_id, p.week) from parts p), '[]'::jsonb),
+    'campaigns', coalesce((
+      select jsonb_agg(jsonb_build_object('campaign_id', c.campaign_id, 'account_id', n.account_id, 'name', n.campaign_name,
+        'objective', n.objective, 'last_spent_on', l.day, 'week', c.week, 'spend', c.spend, 'orders', c.orders) order by c.campaign_id, c.week)
+      from campaigns c join names n using (campaign_id) join last_spent l using (campaign_id)), '[]'::jsonb)
+  );
+$$;
+
+ALTER FUNCTION public.phx_satoslim_ad_compare(p_accounts text[]) OWNER TO postgres;
+
+--
+-- Name: phx_satoslim_ad_costs(date, date, text[], date); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_satoslim_ad_costs(p_from date, p_to date, p_accounts text[], p_confirmed_from date) RETURNS jsonb
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $_$
+  with held as (
+    -- The days EVERY account ads run from is held for. An account never read leaves nothing to compare.
+    select
+      case when count(*) = cardinality(p_accounts) then max(held_from) end as held_from,
+      case when count(*) = cardinality(p_accounts) then min(held_to) end as held_to
+    from public.satoslim_ad_spend_accounts
+    where account_id = any (p_accounts) and held_from is not null
+  ),
+  period as (
+    -- greatest() and least() pass over a null, so days not held are asked for by name: nothing held is no period.
+    select
+      case when held_from is not null then greatest(p_from, held_from) end as day_from,
+      case when held_to is not null then least(p_to, held_to) end as day_to,
+      held_from, held_to
+    from held
+  ),
+  campaigns as (
+    -- Every campaign ever held, by its newest name.
+    select distinct on (campaign_id) campaign_id, account_id, campaign_name, objective
+    from public.satoslim_ad_spend_days
+    order by campaign_id, day desc
+  ),
+  last_spent as (
+    -- The newest day each campaign spent anything, in or out of the period: whether it is still running.
+    select campaign_id, max(day) as last_spent_on from public.satoslim_ad_spend_days where spend > 0 group by campaign_id
+  ),
+  spend_days as (
+    select s.campaign_id, s.day, s.spend, s.meta_orders
+    from public.satoslim_ad_spend_days s, period
+    where s.day between period.day_from and period.day_to
+  ),
+  spend as (
+    -- A sum of Meta's own count is null when any of its days was saved without one: unread, never too few.
+    select campaign_id,
+      sum(spend) as spend,
+      coalesce(sum(spend) filter (where day >= p_confirmed_from), 0) as spend_asked,
+      case when count(meta_orders) = count(*) then sum(meta_orders) end as meta_orders,
+      min(day) filter (where spend > 0) as first_day,
+      max(day) filter (where spend > 0) as last_day
+    from spend_days
+    group by campaign_id
+    having sum(spend) > 0
+  ),
+  sorted as (
+    -- Where each order stands: beside a campaign's spend, or apart from it, and never spread over the campaigns.
+    select o.day, o.value,
+      case
+        when c.campaign_id is null and coalesce(o.traffic_source, '') not in ('Facebook', 'Instagram') then 'other'
+        when s.campaign_id is not null then 'campaign'
+        when c.campaign_id is not null then 'no_spend'
+        when o.tag ~ '^[0-9]{12,}$' then 'unknown'
+        else 'no_number'
+      end as kind,
+      o.tag, o.is_canceled, o.was_replaced, o.was_reached, o.asked, o.is_confirmed
+    from period
+    cross join lateral public.phx_satoslim_ad_orders(period.day_from, period.day_to, p_confirmed_from) o
+    left join campaigns c on c.campaign_id = o.tag
+    left join spend s on s.campaign_id = o.tag
+  ),
+  counted as (
+    -- One row per day, place and link word; every figure below is a sum of these.
+    select day, kind, tag,
+      count(*) filter (where not is_canceled) as orders,
+      count(*) filter (where asked and not is_canceled) as orders_asked,
+      count(*) filter (where is_confirmed) as confirmed,
+      count(*) filter (where asked and not is_canceled and not is_confirmed and not was_reached) as unreached,
+      count(*) filter (where is_canceled and not was_replaced) as canceled,
+      coalesce(sum(value) filter (where not is_canceled), 0) as value,
+      coalesce(sum(value) filter (where is_confirmed), 0) as confirmed_value
+    from sorted
+    group by day, kind, tag
+  ),
+  by_tag as (
+    select kind, tag, sum(orders) as orders, sum(orders_asked) as orders_asked, sum(confirmed) as confirmed,
+      sum(unreached) as unreached, sum(canceled) as canceled, sum(value) as value, sum(confirmed_value) as confirmed_value
+    from counted where kind <> 'other' group by kind, tag
+  ),
+  per_campaign as (
+    select c.campaign_id, c.account_id, c.campaign_name, c.objective, s.first_day, s.last_day, l.last_spent_on,
+      s.spend, s.spend_asked, s.meta_orders,
+      coalesce(b.orders, 0) as orders, coalesce(b.orders_asked, 0) as orders_asked, coalesce(b.confirmed, 0) as confirmed,
+      coalesce(b.unreached, 0) as unreached, coalesce(b.canceled, 0) as canceled,
+      coalesce(b.value, 0) as value, coalesce(b.confirmed_value, 0) as confirmed_value
+    from spend s
+    join campaigns c using (campaign_id)
+    join last_spent l using (campaign_id)
+    left join by_tag b on b.kind = 'campaign' and b.tag = s.campaign_id
+  ),
+  per_day as (
+    select d.day::date as day,
+      coalesce(m.spend, 0) as spend,
+      case when m.day is null then 0 else m.meta_orders end as meta_orders,
+      coalesce(o.orders, 0) as orders, coalesce(o.orders_asked, 0) as orders_asked, coalesce(o.confirmed, 0) as confirmed,
+      coalesce(o.unreached, 0) as unreached, coalesce(o.canceled, 0) as canceled,
+      coalesce(o.value, 0) as value, coalesce(o.confirmed_value, 0) as confirmed_value
+    from period
+    cross join lateral generate_series(period.day_from::timestamp, period.day_to::timestamp, interval '1 day') as d(day)
+    left join (
+      select day, sum(spend) as spend, case when count(meta_orders) = count(*) then sum(meta_orders) end as meta_orders
+      from spend_days group by day
+    ) m on m.day = d.day::date
+    left join (
+      select day, sum(orders) as orders, sum(orders_asked) as orders_asked, sum(confirmed) as confirmed,
+        sum(unreached) as unreached, sum(canceled) as canceled, sum(value) as value, sum(confirmed_value) as confirmed_value
+      from counted where kind not in ('other', 'unknown') group by day
+    ) o on o.day = d.day::date
+  )
+  select jsonb_build_object(
+    'held_from', (select held_from from period),
+    'held_to', (select held_to from period),
+    'from', (select day_from from period),
+    'to', (select day_to from period),
+    'campaigns', coalesce((select jsonb_agg(to_jsonb(p) order by p.spend desc, p.campaign_id) from per_campaign p), '[]'::jsonb),
+    'apart', coalesce((select jsonb_agg(to_jsonb(b) order by b.orders desc, b.tag) from by_tag b where b.kind <> 'campaign'), '[]'::jsonb),
+    'days', coalesce((select jsonb_agg(to_jsonb(p) order by p.day) from per_day p), '[]'::jsonb),
+    'other_orders', (select coalesce(sum(orders), 0) from counted where kind = 'other')
+  );
+$_$;
+
+ALTER FUNCTION public.phx_satoslim_ad_costs(p_from date, p_to date, p_accounts text[], p_confirmed_from date) OWNER TO postgres;
+
+--
+-- Name: phx_satoslim_ad_orders(date, date, date); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_satoslim_ad_orders(p_from date, p_to date, p_confirmed_from date) RETURNS TABLE(day date, tag text, traffic_source text, value numeric, is_canceled boolean, was_replaced boolean, was_reached boolean, asked boolean, is_confirmed boolean)
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $_$
+  with replaced as (
+    -- Phoenix's replacement order → the buyer's own order, from the chat that made it.
+    select distinct on ((c.answers->'easy_orders'->'replacement'->>'order_number')::int)
+      (c.answers->'easy_orders'->'replacement'->>'order_number')::int as replacement_number,
+      c.easy_orders_id as buyer_order_id
+    from public.satoslim_whatsapp_conversations c
+    where jsonb_typeof(c.answers->'easy_orders'->'replacement') = 'object'
+      and (c.answers->'easy_orders'->'replacement'->>'order_number') ~ '^[0-9]+$'
+  ),
+  every_order as (
+    select
+      coalesce((buyer.ordered_at at time zone 'Africa/Cairo')::date, (so.ordered_at at time zone 'Africa/Cairo')::date) as order_day,
+      lower(trim(coalesce(so.status, ''))) as order_status,
+      nullif(trim(so.utm_campaign), '') as order_tag,
+      so.traffic_source as order_source,
+      so.products_value as order_value,
+      exists (select 1 from replaced r where r.buyer_order_id = so.easy_orders_id and r.replacement_number <> so.order_number) as replaced_by_phoenix,
+      -- The buyer got the WhatsApp message that asks them to confirm. A replacement has its buyer's chat.
+      exists (
+        select 1 from public.satoslim_whatsapp_conversations w
+        where w.easy_orders_id = coalesce(buyer.easy_orders_id, so.easy_orders_id)
+          and w.template_sent_at is not null and w.status not in ('failed', 'skipped')
+      ) as reached
+    from public.satoslim_online_orders so
+    left join replaced rep on rep.replacement_number = so.order_number
+    left join public.satoslim_online_orders buyer on buyer.easy_orders_id = rep.buyer_order_id and buyer.order_number <> so.order_number
+    -- A replacement is made up to days after its buyer's order and counts on the buyer's own day.
+    where so.ordered_at >= (p_from::timestamp at time zone 'Africa/Cairo')
+      and so.ordered_at < ((p_to + 9)::timestamp at time zone 'Africa/Cairo')
+  )
+  select o.order_day, o.order_tag, o.order_source, o.order_value,
+    o.order_status in ('canceled', 'cancelled'),
+    o.replaced_by_phoenix,
+    o.reached,
+    o.order_day >= p_confirmed_from,
+    o.order_day >= p_confirmed_from and o.order_status in (
+      'confirmed', 'paid', 'processing', 'waiting_for_pickup', 'in_delivery', 'delivered',
+      'returning_from_delivery', 'request_refund', 'refund_in_progress', 'refunded')
+  from every_order o
+  where o.order_day between p_from and p_to;
+$_$;
+
+ALTER FUNCTION public.phx_satoslim_ad_orders(p_from date, p_to date, p_confirmed_from date) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_satoslim_ad_orders(p_from date, p_to date, p_confirmed_from date); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_satoslim_ad_orders(p_from date, p_to date, p_confirmed_from date) IS 'The store''s orders of some Cairo days and what became of each: the one count that "what the ads cost" uses for Meta and for TikTok, so confirmed means the same on both.';
+
+--
+-- Name: phx_satoslim_ad_spend_save(text, text, text, text, date, date, timestamp with time zone, jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_satoslim_ad_spend_save(p_account_id text, p_name text, p_currency text, p_time_zone text, p_from date, p_to date, p_read_at timestamp with time zone, p_rows jsonb) RETURNS integer
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_held_from date;
+  v_held_to date;
+  v_saved integer;
+begin
+  if p_from is null or p_to is null or p_from > p_to then
+    raise exception 'The days to save are not a range: % to %', p_from, p_to;
+  end if;
+
+  insert into public.satoslim_ad_spend_accounts (account_id) values (p_account_id) on conflict (account_id) do nothing;
+  select held_from, held_to into v_held_from, v_held_to
+  from public.satoslim_ad_spend_accounts where account_id = p_account_id for update;
+
+  -- The held days have no hole in them: a day nobody read must never look like a day with no spend.
+  if v_held_from is not null and (p_from > v_held_to + 1 or p_to < v_held_from - 1) then
+    raise exception 'Saving % to % would leave a gap beside the days held (% to %)', p_from, p_to, v_held_from, v_held_to;
+  end if;
+
+  delete from public.satoslim_ad_spend_days where account_id = p_account_id and day between p_from and p_to;
+
+  insert into public.satoslim_ad_spend_days (account_id, campaign_id, day, campaign_name, objective, spend, meta_orders, updated_at)
+  select p_account_id, r.campaign_id, r.day, r.campaign_name, r.objective, r.spend, r.meta_orders, p_read_at
+  from jsonb_to_recordset(coalesce(p_rows, '[]'::jsonb))
+    as r(campaign_id text, day date, campaign_name text, objective text, spend numeric, meta_orders integer)
+  where r.day between p_from and p_to;
+  get diagnostics v_saved = row_count;
+
+  update public.satoslim_ad_spend_accounts
+  set name = coalesce(p_name, name),
+      currency = p_currency,
+      time_zone = p_time_zone,
+      held_from = least(coalesce(held_from, p_from), p_from),
+      held_to = greatest(coalesce(held_to, p_to), p_to),
+      last_run_at = p_read_at,
+      last_read_at = p_read_at,
+      last_error = null
+  where account_id = p_account_id;
+
+  return v_saved;
+end;
+$$;
+
+ALTER FUNCTION public.phx_satoslim_ad_spend_save(p_account_id text, p_name text, p_currency text, p_time_zone text, p_from date, p_to date, p_read_at timestamp with time zone, p_rows jsonb) OWNER TO postgres;
+
+--
+-- Name: phx_satoslim_ad_splits_save(text, date, date, timestamp with time zone, jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_satoslim_ad_splits_save(p_account_id text, p_from date, p_to date, p_read_at timestamp with time zone, p_rows jsonb) RETURNS integer
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_from date;
+  v_to date;
+  v_saved integer;
+begin
+  if p_from is null or p_to is null or p_from > p_to or extract(isodow from p_from) <> 1 or extract(isodow from p_to) <> 1 then
+    raise exception 'The weeks to save are not a range of Mondays: % to %', p_from, p_to;
+  end if;
+
+  insert into public.satoslim_ad_spend_accounts (account_id) values (p_account_id) on conflict (account_id) do nothing;
+  select splits_from, splits_to into v_from, v_to
+  from public.satoslim_ad_spend_accounts where account_id = p_account_id for update;
+
+  -- A week nobody read must never look like a week with no spend.
+  if v_from is not null and (p_from > v_to + 7 or p_to < v_from - 7) then
+    raise exception 'Saving the weeks % to % would leave a gap beside the weeks held (% to %)', p_from, p_to, v_from, v_to;
+  end if;
+
+  delete from public.satoslim_ad_spend_splits where account_id = p_account_id and week between p_from and p_to;
+
+  insert into public.satoslim_ad_spend_splits (account_id, split, part, week, spend, meta_orders, updated_at)
+  select p_account_id, r.split, r.part, r.week, r.spend, r.meta_orders, p_read_at
+  from jsonb_to_recordset(coalesce(p_rows, '[]'::jsonb)) as r(split text, part text, week date, spend numeric, meta_orders integer)
+  where r.week between p_from and p_to;
+  get diagnostics v_saved = row_count;
+
+  update public.satoslim_ad_spend_accounts
+  set splits_from = least(coalesce(splits_from, p_from), p_from),
+      splits_to = greatest(coalesce(splits_to, p_to), p_to),
+      splits_read_at = p_read_at,
+      splits_error = null
+  where account_id = p_account_id;
+
+  return v_saved;
+end;
+$$;
+
+ALTER FUNCTION public.phx_satoslim_ad_splits_save(p_account_id text, p_from date, p_to date, p_read_at timestamp with time zone, p_rows jsonb) OWNER TO postgres;
+
+--
 -- Name: phx_satoslim_orders_summary(date, date); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -44660,6 +45632,175 @@ CREATE FUNCTION public.phx_satoslim_orders_summary(p_from date, p_to date) RETUR
 $_$;
 
 ALTER FUNCTION public.phx_satoslim_orders_summary(p_from date, p_to date) OWNER TO postgres;
+
+--
+-- Name: phx_satoslim_tiktok_costs(date, date, date); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_satoslim_tiktok_costs(p_from date, p_to date, p_confirmed_from date) RETURNS jsonb
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  with period as (
+    -- greatest() and least() pass over a null, so days not held are asked for by name: nothing held is no period.
+    select
+      case when held_from is not null then greatest(p_from, held_from) end as day_from,
+      case when held_to is not null then least(p_to, held_to) end as day_to,
+      held_from, held_to
+    from public.satoslim_tiktok_spend_state where id = 1
+  ),
+  named as (
+    -- Spend and orders meet on the campaign's NAME, whatever its spaces and capitals: the only thing a TikTok order carries.
+    select campaign_id, day, spend, campaign_name, lower(btrim(regexp_replace(campaign_name, '\s+', ' ', 'g'))) as name_key
+    from public.satoslim_tiktok_spend_days
+  ),
+  campaigns as (
+    -- Every name ever held, as TikTok last wrote it, and the newest day it spent anything.
+    select distinct on (name_key) name_key, campaign_name,
+      max(day) filter (where spend > 0) over (partition by name_key) as last_spent_on
+    from named
+    order by name_key, day desc, campaign_id
+  ),
+  spend as (
+    select n.name_key,
+      sum(n.spend) as spend,
+      coalesce(sum(n.spend) filter (where n.day >= p_confirmed_from), 0) as spend_asked,
+      min(n.day) filter (where n.spend > 0) as first_day,
+      max(n.day) filter (where n.spend > 0) as last_day,
+      -- A day from a report file has no number: it is one of the numbered campaigns, never another.
+      greatest(1, count(distinct n.campaign_id) filter (where n.spend > 0 and n.campaign_id not like 'name:%')) as campaigns_of_name
+    from named n, period
+    where n.day between period.day_from and period.day_to
+    group by n.name_key
+    having sum(n.spend) > 0
+  ),
+  sorted as (
+    -- Where each order stands: beside a campaign's spend, or apart from it, and never spread over the campaigns.
+    select o.day, o.value,
+      case
+        when o.traffic_source is distinct from 'TikTok' then 'other'
+        when o.tag is null then 'no_number'
+        when s.name_key is not null then 'campaign'
+        when c.name_key is not null then 'no_spend'
+        else 'unknown'
+      end as kind,
+      case when s.name_key is not null then s.name_key else o.tag end as tag,
+      o.is_canceled, o.was_replaced, o.was_reached, o.asked, o.is_confirmed
+    from period
+    cross join lateral public.phx_satoslim_ad_orders(period.day_from, period.day_to, p_confirmed_from) o
+    left join campaigns c on c.name_key = lower(btrim(regexp_replace(o.tag, '\s+', ' ', 'g')))
+    left join spend s on s.name_key = c.name_key
+  ),
+  counted as (
+    -- One row per day, place and link word; every figure below is a sum of these.
+    select day, kind, tag,
+      count(*) filter (where not is_canceled) as orders,
+      count(*) filter (where asked and not is_canceled) as orders_asked,
+      count(*) filter (where is_confirmed) as confirmed,
+      count(*) filter (where asked and not is_canceled and not is_confirmed and not was_reached) as unreached,
+      count(*) filter (where is_canceled and not was_replaced) as canceled,
+      coalesce(sum(value) filter (where not is_canceled), 0) as value,
+      coalesce(sum(value) filter (where is_confirmed), 0) as confirmed_value
+    from sorted
+    group by day, kind, tag
+  ),
+  by_tag as (
+    select kind, tag, sum(orders) as orders, sum(orders_asked) as orders_asked, sum(confirmed) as confirmed,
+      sum(unreached) as unreached, sum(canceled) as canceled, sum(value) as value, sum(confirmed_value) as confirmed_value
+    from counted where kind <> 'other' group by kind, tag
+  ),
+  per_campaign as (
+    select s.name_key as campaign_id, c.campaign_name, s.first_day, s.last_day, c.last_spent_on, s.campaigns_of_name,
+      s.spend, s.spend_asked,
+      coalesce(b.orders, 0) as orders, coalesce(b.orders_asked, 0) as orders_asked, coalesce(b.confirmed, 0) as confirmed,
+      coalesce(b.unreached, 0) as unreached, coalesce(b.canceled, 0) as canceled,
+      coalesce(b.value, 0) as value, coalesce(b.confirmed_value, 0) as confirmed_value
+    from spend s
+    join campaigns c using (name_key)
+    left join by_tag b on b.kind = 'campaign' and b.tag = s.name_key
+  ),
+  per_day as (
+    select d.day::date as day, coalesce(m.spend, 0) as spend,
+      coalesce(o.orders, 0) as orders, coalesce(o.orders_asked, 0) as orders_asked, coalesce(o.confirmed, 0) as confirmed,
+      coalesce(o.unreached, 0) as unreached, coalesce(o.canceled, 0) as canceled,
+      coalesce(o.value, 0) as value, coalesce(o.confirmed_value, 0) as confirmed_value
+    from period
+    cross join lateral generate_series(period.day_from::timestamp, period.day_to::timestamp, interval '1 day') as d(day)
+    left join (select day, sum(spend) as spend from named group by day) m on m.day = d.day::date
+    left join (
+      select day, sum(orders) as orders, sum(orders_asked) as orders_asked, sum(confirmed) as confirmed,
+        sum(unreached) as unreached, sum(canceled) as canceled, sum(value) as value, sum(confirmed_value) as confirmed_value
+      from counted where kind not in ('other', 'unknown') group by day
+    ) o on o.day = d.day::date
+  )
+  select jsonb_build_object(
+    'held_from', (select held_from from period),
+    'held_to', (select held_to from period),
+    'from', (select day_from from period),
+    'to', (select day_to from period),
+    'campaigns', coalesce((select jsonb_agg(to_jsonb(p) order by p.spend desc, p.campaign_id) from per_campaign p), '[]'::jsonb),
+    'apart', coalesce((select jsonb_agg(to_jsonb(b) order by b.orders desc, b.tag) from by_tag b where b.kind <> 'campaign'), '[]'::jsonb),
+    'days', coalesce((select jsonb_agg(to_jsonb(p) order by p.day) from per_day p), '[]'::jsonb),
+    'other_orders', (select coalesce(sum(orders), 0) from counted where kind = 'other')
+  );
+$$;
+
+ALTER FUNCTION public.phx_satoslim_tiktok_costs(p_from date, p_to date, p_confirmed_from date) OWNER TO postgres;
+
+--
+-- Name: phx_satoslim_tiktok_spend_save(date, date, text, timestamp with time zone, text, text, jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_satoslim_tiktok_spend_save(p_from date, p_to date, p_source text, p_at timestamp with time zone, p_time_zone text, p_report_name text, p_rows jsonb) RETURNS integer
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_held_from date;
+  v_held_to date;
+  v_names jsonb;
+  v_saved integer;
+begin
+  if p_from is null or p_to is null or p_from > p_to then
+    raise exception 'The days to save are not a range: % to %', p_from, p_to;
+  end if;
+
+  insert into public.satoslim_tiktok_spend_state (id) values (1) on conflict (id) do nothing;
+  select held_from, held_to into v_held_from, v_held_to from public.satoslim_tiktok_spend_state where id = 1 for update;
+
+  -- The held days have no hole in them: a day nobody read must never look like a day with no spend.
+  if v_held_from is not null and (p_from > v_held_to + 1 or p_to < v_held_from - 1) then
+    raise exception 'Saving % to % would leave a gap beside the days held (% to %)', p_from, p_to, v_held_from, v_held_to;
+  end if;
+
+  -- TikTok answers with today's name for every day: a day keeps the name its orders carry.
+  select jsonb_object_agg(campaign_id || '|' || day, campaign_name) into v_names
+  from public.satoslim_tiktok_spend_days where day between p_from and p_to;
+
+  delete from public.satoslim_tiktok_spend_days where day between p_from and p_to;
+
+  insert into public.satoslim_tiktok_spend_days (campaign_id, day, campaign_name, spend, source, updated_at)
+  select r.campaign_id, r.day, coalesce(v_names ->> (r.campaign_id || '|' || r.day), r.campaign_name), r.spend, p_source, p_at
+  from jsonb_to_recordset(coalesce(p_rows, '[]'::jsonb)) as r(campaign_id text, day date, campaign_name text, spend numeric)
+  where r.day between p_from and p_to;
+  get diagnostics v_saved = row_count;
+
+  update public.satoslim_tiktok_spend_state
+  set held_from = least(coalesce(held_from, p_from), p_from),
+      held_to = greatest(coalesce(held_to, p_to), p_to),
+      time_zone = coalesce(p_time_zone, time_zone),
+      last_run_at = case when p_source = 'tiktok' then p_at else last_run_at end,
+      last_read_at = case when p_source = 'tiktok' then p_at else last_read_at end,
+      last_error = case when p_source = 'tiktok' then null else last_error end,
+      report_name = case when p_source = 'report' then p_report_name else report_name end,
+      report_loaded_at = case when p_source = 'report' then p_at else report_loaded_at end
+  where id = 1;
+
+  return v_saved;
+end;
+$$;
+
+ALTER FUNCTION public.phx_satoslim_tiktok_spend_save(p_from date, p_to date, p_source text, p_at timestamp with time zone, p_time_zone text, p_report_name text, p_rows jsonb) OWNER TO postgres;
 
 --
 -- Name: phx_save_attendance_policy(bigint, text, text, text, text, text, integer, date, date, boolean, smallint[], jsonb, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
@@ -47002,6 +48143,35 @@ end;
 $$;
 
 ALTER FUNCTION public.phx_upsert_monthly_targets(p_rows jsonb, p_actor text, p_source text) OWNER TO postgres;
+
+--
+-- Name: phx_vacancy_area_from_seat(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_vacancy_area_from_seat() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  if lower(coalesce(new.status, 'open')) <> 'open'
+     or new.seat_id is null
+     or new.area_id is not null then
+    return new;
+  end if;
+
+  -- areas.code holds the organogram's own code ("AB4") on exactly one row; the retired line-scoped
+  -- rows carry slug codes ("behira_1") and never match.
+  select a.id into new.area_id
+    from au.seats s
+    join public.areas a on a.code = s.area_code
+   where s.seat_id = new.seat_id
+     and a.is_active;
+
+  return new;
+end;
+$$;
+
+ALTER FUNCTION public.phx_vacancy_area_from_seat() OWNER TO postgres;
 
 --
 -- Name: phx_vacancy_manager_from_seat(); Type: FUNCTION; Schema: public; Owner: postgres
@@ -51479,6 +52649,7 @@ CREATE TABLE public.source_of_sales_import_batches (
     rows_blank integer,
     recognition_engine_version text,
     file_sha256 text,
+    file_sha256_members text[],
     CONSTRAINT source_of_sales_import_batches_failed_rows_non_negative CHECK ((failed_rows >= 0)),
     CONSTRAINT source_of_sales_import_batches_importable_rows_non_negative CHECK ((importable_rows >= 0)),
     CONSTRAINT source_of_sales_import_batches_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'blocked'::text, 'validated'::text]))),
@@ -51511,6 +52682,12 @@ COMMENT ON COLUMN public.source_of_sales_import_batches.recognition_engine_versi
 --
 
 COMMENT ON COLUMN public.source_of_sales_import_batches.file_sha256 IS 'SHA-256 (hex) of the bytes this batch was read from; several sheets in one batch hash their sorted digests. Null before 14 Nov 2026. Read by the duplicate-upload guard.';
+
+--
+-- Name: COLUMN source_of_sales_import_batches.file_sha256_members; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.source_of_sales_import_batches.file_sha256_members IS 'Each file''s own SHA-256 fingerprint, for a batch read from several files; null for a batch read from one file or stored before 23 Dec 2026. Read by the duplicate-upload guard beside file_sha256.';
 
 --
 -- Name: CONSTRAINT source_of_sales_import_batches_status_check ON source_of_sales_import_batches; Type: COMMENT; Schema: public; Owner: postgres
@@ -53178,6 +54355,80 @@ ALTER TABLE public.admin_cleanup_events OWNER TO postgres;
 COMMENT ON TABLE public.admin_cleanup_events IS 'Super Admin cleanup history for controlled removal of test or incorrect workflow records. Server-only; never exposed directly to browser roles.';
 
 --
+-- Name: admin_telegram_mirror_copies; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.admin_telegram_mirror_copies (
+    id bigint NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    send_review_id uuid,
+    subject text NOT NULL,
+    outcome text NOT NULL,
+    skip_reason text,
+    telegram_chat_id text,
+    telegram_message_id text,
+    sends integer,
+    attempts integer,
+    recipient_count integer DEFAULT 0 NOT NULL,
+    body_digest text,
+    error text,
+    CONSTRAINT admin_telegram_mirror_copies_attempts_check CHECK ((attempts >= 0)),
+    CONSTRAINT admin_telegram_mirror_copies_outcome_check CHECK ((outcome = ANY (ARRAY['sent'::text, 'folded'::text, 'failed'::text, 'fold_failed'::text, 'skipped'::text]))),
+    CONSTRAINT admin_telegram_mirror_copies_recipient_count_check CHECK ((recipient_count >= 0)),
+    CONSTRAINT admin_telegram_mirror_copies_sends_check CHECK ((sends >= 1)),
+    CONSTRAINT admin_telegram_mirror_copies_skip_reason_check CHECK ((skip_reason = ANY (ARRAY['credential'::text, 'admin_already_on_telegram'::text, 'no_connected_chat'::text]))),
+    CONSTRAINT admin_telegram_mirror_copies_skip_reason_only_on_skip CHECK (((outcome = 'skipped'::text) = (skip_reason IS NOT NULL)))
+);
+
+ALTER TABLE public.admin_telegram_mirror_copies OWNER TO postgres;
+
+--
+-- Name: TABLE admin_telegram_mirror_copies; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.admin_telegram_mirror_copies IS 'One row per email the standing admin''s Telegram mirror handled (sent, folded into an earlier copy, failed, fold_failed) or left alone on purpose (skipped, with skip_reason). send_review_id joins notification_send_reviews for the recipients and text; no email text is kept here. service_role only.';
+
+--
+-- Name: admin_telegram_mirror_copies_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.admin_telegram_mirror_copies ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.admin_telegram_mirror_copies_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+--
+-- Name: aegis_link; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.aegis_link (
+    id smallint DEFAULT 1 NOT NULL,
+    last_answer_at timestamp with time zone,
+    down_since timestamp with time zone,
+    down_why text,
+    told jsonb DEFAULT '[]'::jsonb NOT NULL,
+    people jsonb DEFAULT '[]'::jsonb NOT NULL,
+    admins jsonb DEFAULT '[]'::jsonb NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT aegis_link_admins_check CHECK ((jsonb_typeof(admins) = 'array'::text)),
+    CONSTRAINT aegis_link_id_check CHECK ((id = 1)),
+    CONSTRAINT aegis_link_people_check CHECK ((jsonb_typeof(people) = 'array'::text)),
+    CONSTRAINT aegis_link_told_check CHECK ((jsonb_typeof(told) = 'array'::text))
+);
+
+ALTER TABLE public.aegis_link OWNER TO postgres;
+
+--
+-- Name: TABLE aegis_link; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.aegis_link IS 'One row: how the link to AEGIS (the separate quality system) is doing. Last answer, down since and who was told, whom AEGIS is open to from Phoenix, and its administrators. No message and no record of AEGIS is kept here.';
+
+--
 -- Name: api_rate_limit_buckets; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -54169,7 +55420,7 @@ CREATE TABLE public.ats_candidate_placements (
     placed_by_hr_id text,
     placed_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT ats_candidate_placements_placed_by_check CHECK ((placed_by = ANY (ARRAY['whatsapp'::text, 'website'::text, 'hr'::text, 'migration'::text]))),
+    CONSTRAINT ats_candidate_placements_placed_by_check CHECK ((placed_by = ANY (ARRAY['whatsapp'::text, 'website'::text, 'facebook'::text, 'hr'::text, 'migration'::text]))),
     CONSTRAINT ats_candidate_placements_role_tab_check CHECK ((role_tab = ANY (ARRAY['medical_rep'::text, 'district_manager'::text, 'product_manager'::text, 'rm_am_nsm'::text, 'hr_section_head'::text, 'talent_acquisition'::text, 'office_coordinator'::text, 'personnel'::text, 'other'::text])))
 );
 
@@ -54203,7 +55454,7 @@ CREATE TABLE public.ats_cv_intake_events (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     source_channel_code text,
-    CONSTRAINT ats_cv_intake_events_channel_check CHECK ((channel = ANY (ARRAY['email'::text, 'whatsapp'::text, 'website'::text]))),
+    CONSTRAINT ats_cv_intake_events_channel_check CHECK ((channel = ANY (ARRAY['email'::text, 'whatsapp'::text, 'website'::text, 'facebook'::text]))),
     CONSTRAINT ats_cv_intake_events_outcome_check CHECK ((outcome = ANY (ARRAY['processing'::text, 'candidate_created'::text, 'candidate_matched'::text, 'ignored_no_attachment'::text, 'ignored_unsupported_attachment'::text, 'ignored_duplicate'::text, 'error'::text])))
 );
 
@@ -55204,13 +56455,14 @@ CREATE TABLE public.ats_mr_hiring_step_results (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     confirmed_area_name text,
     confirmed_line text,
-    CONSTRAINT ats_mr_hiring_step_results_comment_present CHECK (((char_length(btrim(comment)) <= 2000) AND ((step = 'hr_screening'::text) OR (char_length(btrim(comment)) >= 1)))),
+    CONSTRAINT ats_mr_hiring_step_results_absent_only_interview CHECK (((result <> 'did_not_attend'::text) OR ((step <> ALL (ARRAY['hr_screening'::text, 'final_decision'::text])) AND (rating IS NULL)))),
+    CONSTRAINT ats_mr_hiring_step_results_comment_present CHECK (((char_length(btrim(comment)) <= 2000) AND ((step = 'hr_screening'::text) OR (result = 'did_not_attend'::text) OR (char_length(btrim(comment)) >= 1)))),
     CONSTRAINT ats_mr_hiring_step_results_confirmed_area_length CHECK (((confirmed_area_name IS NULL) OR ((char_length(btrim(confirmed_area_name)) >= 1) AND (char_length(btrim(confirmed_area_name)) <= 120)))),
     CONSTRAINT ats_mr_hiring_step_results_confirmed_line_known CHECK (((confirmed_line IS NULL) OR (confirmed_line = ANY (ARRAY['pedia'::text, 'anti_infective'::text, 'cns'::text])))),
     CONSTRAINT ats_mr_hiring_step_results_confirmed_only_hr_first CHECK (((step = 'hr_first'::text) OR ((confirmed_area_name IS NULL) AND (confirmed_line IS NULL)))),
     CONSTRAINT ats_mr_hiring_step_results_no_dsm_only_on_dsm CHECK (((decided_without_dsm = false) OR (step = 'dsm'::text))),
     CONSTRAINT ats_mr_hiring_step_results_rating_range CHECK (((rating IS NULL) OR ((rating >= 1) AND (rating <= 5)))),
-    CONSTRAINT ats_mr_hiring_step_results_result_known CHECK ((result = ANY (ARRAY['pass'::text, 'backup'::text, 'not_pass'::text]))),
+    CONSTRAINT ats_mr_hiring_step_results_result_known CHECK ((result = ANY (ARRAY['pass'::text, 'backup'::text, 'not_pass'::text, 'did_not_attend'::text]))),
     CONSTRAINT ats_mr_hiring_step_results_step_known CHECK ((step = ANY (ARRAY['hr_screening'::text, 'hr_first'::text, 'dsm'::text, 'rsm'::text, 'hr_manager'::text, 'nsm_final'::text, 'joint_final'::text, 'final_decision'::text])))
 );
 
@@ -55604,6 +56856,9 @@ CREATE TABLE public.ats_whatsapp_classification_sessions (
     extra_current_question_key text,
     extra_answers jsonb DEFAULT '{}'::jsonb NOT NULL,
     reasked_at timestamp with time zone,
+    form_sent_at timestamp with time zone,
+    form_waiting boolean DEFAULT false NOT NULL,
+    form_answered_at timestamp with time zone,
     CONSTRAINT ats_whatsapp_classification_sessions_step_check CHECK ((step = ANY (ARRAY['job_title'::text, 'job_title_other'::text, 'background'::text, 'background_other'::text, 'region'::text, 'region_other'::text, 'area'::text, 'area_other'::text, 'experience'::text, 'salary'::text, 'extra'::text, 'done'::text])))
 );
 
@@ -55686,6 +56941,12 @@ COMMENT ON COLUMN public.ats_whatsapp_classification_sessions.extra_answers IS '
 --
 
 COMMENT ON COLUMN public.ats_whatsapp_classification_sessions.reasked_at IS 'When the in-window re-ask cron re-sent the current question (once per session). Null = never re-asked.';
+
+--
+-- Name: COLUMN ats_whatsapp_classification_sessions.form_waiting; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.ats_whatsapp_classification_sessions.form_waiting IS 'The one-page screening form was the last thing sent; typed text is not an answer to the parked question.';
 
 --
 -- Name: ats_whatsapp_cv_archive; Type: TABLE; Schema: public; Owner: postgres
@@ -57549,7 +58810,9 @@ CREATE TABLE public.automated_payroll_settings (
     carry_late_expenses boolean DEFAULT false NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_by_hr_id text,
-    CONSTRAINT automated_payroll_settings_id_check CHECK ((id = 1))
+    incentive_salary_months jsonb DEFAULT '{}'::jsonb NOT NULL,
+    CONSTRAINT automated_payroll_settings_id_check CHECK ((id = 1)),
+    CONSTRAINT automated_payroll_settings_incentive_salary_months_object CHECK ((jsonb_typeof(incentive_salary_months) = 'object'::text))
 );
 
 ALTER TABLE public.automated_payroll_settings OWNER TO postgres;
@@ -57565,6 +58828,12 @@ COMMENT ON TABLE public.automated_payroll_settings IS 'Automated Payroll switche
 --
 
 COMMENT ON COLUMN public.automated_payroll_settings.carry_late_expenses IS 'OFF lists late-approved trips only; ON adds them to the next open run''s Expenses step. Changed only while no run is in Part 2 or ready.';
+
+--
+-- Name: COLUMN automated_payroll_settings.incentive_salary_months; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.automated_payroll_settings.incentive_salary_months IS 'The salary month each finished semester''s incentive is worked out on, for everyone: {"2026-S2": "2026-12"}. A semester not named here is worked out on today''s salary. Set by the Super Admin on /workspace/incentive.';
 
 --
 -- Name: automated_payroll_standing_additions; Type: TABLE; Schema: public; Owner: postgres
@@ -57840,6 +59109,119 @@ ALTER TABLE public.ceo_email_templates OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.ceo_email_templates IS 'Fixed letter templates for the CEO Email Composer. Manual mail only: no system event ever sends one of these, and they are not the admin email-template catalogue automated notifications render from.';
+
+--
+-- Name: clinical_trial_matches; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.clinical_trial_matches (
+    watch_id uuid NOT NULL,
+    nct_id text NOT NULL,
+    kind text NOT NULL,
+    first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT clinical_trial_matches_kind_check CHECK ((kind = ANY (ARRAY['ingredient'::text, 'disease'::text])))
+);
+
+ALTER TABLE public.clinical_trial_matches OWNER TO postgres;
+
+--
+-- Name: TABLE clinical_trial_matches; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.clinical_trial_matches IS 'Which watched product a trial was found for: ingredient (same active ingredient) or disease (another drug, same disease).';
+
+--
+-- Name: clinical_trial_watches; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.clinical_trial_watches (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    product_name text NOT NULL,
+    line text,
+    product_codes text[] DEFAULT '{}'::text[] NOT NULL,
+    ingredient_terms text[] DEFAULT '{}'::text[] NOT NULL,
+    disease_terms text[] DEFAULT '{}'::text[] NOT NULL,
+    children_only boolean DEFAULT false NOT NULL,
+    active boolean DEFAULT true NOT NULL,
+    sort integer DEFAULT 0 NOT NULL,
+    last_checked_at timestamp with time zone,
+    last_error text,
+    updated_by_hr_id text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    leave_out_terms text[] DEFAULT '{}'::text[] NOT NULL,
+    confirmed_at timestamp with time zone,
+    confirmed_by_hr_id text,
+    CONSTRAINT clinical_trial_watches_name_check CHECK (((length(btrim(product_name)) >= 2) AND (length(btrim(product_name)) <= 80))),
+    CONSTRAINT clinical_trial_watches_terms_check CHECK (((cardinality(ingredient_terms) + cardinality(disease_terms)) > 0))
+);
+
+ALTER TABLE public.clinical_trial_watches OWNER TO postgres;
+
+--
+-- Name: TABLE clinical_trial_watches; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.clinical_trial_watches IS 'Clinical Trials (src/lib/clinical-trials/): per product, the ingredient and disease words looked up weekly on ClinicalTrials.gov.';
+
+--
+-- Name: COLUMN clinical_trial_watches.leave_out_terms; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.clinical_trial_watches.leave_out_terms IS 'A trial whose title, diseases or drugs carry one of these words is left out of this product.';
+
+--
+-- Name: COLUMN clinical_trial_watches.confirmed_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.clinical_trial_watches.confirmed_at IS 'When Marketing last said this product''s names are right. Null: nobody has yet.';
+
+--
+-- Name: clinical_trials; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.clinical_trials (
+    nct_id text NOT NULL,
+    title text NOT NULL,
+    status text NOT NULL,
+    previous_status text,
+    status_changed_at timestamp with time zone,
+    study_type text,
+    phases text[] DEFAULT '{}'::text[] NOT NULL,
+    sponsor text,
+    sponsor_class text,
+    conditions text[] DEFAULT '{}'::text[] NOT NULL,
+    interventions text[] DEFAULT '{}'::text[] NOT NULL,
+    countries text[] DEFAULT '{}'::text[] NOT NULL,
+    start_date text,
+    completion_date text,
+    enrollment integer,
+    first_posted date,
+    last_update_posted date,
+    has_results boolean DEFAULT false NOT NULL,
+    stop_reason text,
+    first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_read_at timestamp with time zone DEFAULT now() NOT NULL,
+    lead_researcher text,
+    lead_affiliation text,
+    egypt_sites text[] DEFAULT '{}'::text[] NOT NULL,
+    results_posted date,
+    CONSTRAINT clinical_trials_nct_id_check CHECK ((nct_id ~ '^NCT[0-9]{8}$'::text))
+);
+
+ALTER TABLE public.clinical_trials OWNER TO postgres;
+
+--
+-- Name: TABLE clinical_trials; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.clinical_trials IS 'One trial read from the public ClinicalTrials.gov registry, with the status it held before the last change Phoenix saw.';
+
+--
+-- Name: COLUMN clinical_trials.egypt_sites; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.clinical_trials.egypt_sites IS 'The trial''s hospitals in Egypt as the registry prints them: facility, then city.';
 
 --
 -- Name: coaching_archived_evaluations; Type: TABLE; Schema: public; Owner: postgres
@@ -64043,6 +65425,29 @@ COMMENT ON TABLE public.field_workforce_compliance_monthly_summary IS 'Monthly e
 COMMENT ON COLUMN public.field_workforce_compliance_monthly_summary.no_activity_pattern IS 'Deterministic no-activity pattern signals for HR review prioritization only.';
 
 --
+-- Name: fuel_price_decisions; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.fuel_price_decisions (
+    effective_on date NOT NULL,
+    petrol_80 numeric(6,2) NOT NULL,
+    petrol_92 numeric(6,2) NOT NULL,
+    petrol_95 numeric(6,2) NOT NULL,
+    confirmed_at timestamp with time zone,
+    told_at timestamp with time zone,
+    first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT fuel_price_decisions_prices_check CHECK (((petrol_80 > (0)::numeric) AND (petrol_92 > (0)::numeric) AND (petrol_95 > (0)::numeric)))
+);
+
+ALTER TABLE public.fuel_price_decisions OWNER TO postgres;
+
+--
+-- Name: TABLE fuel_price_decisions; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.fuel_price_decisions IS 'Egypt''s petrol price decisions, EGP a litre, read daily from two public price pages that must agree (src/lib/outstation/fuel-price-watch.ts).';
+
+--
 -- Name: geo_locations; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -69023,10 +70428,17 @@ CREATE TABLE public.outstation_policy_rules (
     requires_ticket_attachment boolean DEFAULT false NOT NULL,
     active boolean DEFAULT true NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    fuel_rate_set_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 ALTER TABLE public.outstation_policy_rules OWNER TO postgres;
+
+--
+-- Name: COLUMN outstation_policy_rules.fuel_rate_set_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.outstation_policy_rules.fuel_rate_set_at IS 'When fuel_rate_per_km last changed. Kept by the trigger phx_outstation_fuel_rate_set_at, never by the app.';
 
 --
 -- Name: outstation_policy_rules_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
@@ -70187,6 +71599,30 @@ ALTER TABLE public.phoenix_crm_focus_customers OWNER TO postgres;
 COMMENT ON TABLE public.phoenix_crm_focus_customers IS 'Phoenix CRM Focus list (owner, 2026-11-28): a PM customer a rep or a manager of his territory put on the territory''s Focus list, with the written reason. Open while returned_at is null; a return closes the row and keeps it as history.';
 
 --
+-- Name: phoenix_crm_integrity_rejudge; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.phoenix_crm_integrity_rejudge (
+    subject_kind text NOT NULL,
+    subject_id uuid NOT NULL,
+    capture jsonb NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    is_test boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_tried_at timestamp with time zone,
+    CONSTRAINT phoenix_crm_integrity_rejudge_attempts CHECK ((attempts >= 0)),
+    CONSTRAINT phoenix_crm_integrity_rejudge_kind CHECK ((subject_kind = ANY (ARRAY['visit'::text, 'place'::text])))
+);
+
+ALTER TABLE public.phoenix_crm_integrity_rejudge OWNER TO postgres;
+
+--
+-- Name: TABLE phoenix_crm_integrity_rejudge; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.phoenix_crm_integrity_rejudge IS 'A Phoenix CRM capture whose location-integrity judgement ran on a history that could not be read in full (owner, 23 Dec 2026). The hourly pass judges it again and deletes the row. Written by the service role only; never shown.';
+
+--
 -- Name: phoenix_crm_late_visits; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -70899,6 +72335,7 @@ CREATE TABLE public.phoenix_crm_manager_visits (
     brick_name text,
     detail_comment text,
     detail_edited_at timestamp with time zone,
+    companions_answered boolean DEFAULT false NOT NULL,
     CONSTRAINT phoenix_crm_manager_visits_address CHECK (((address IS NULL) OR ((char_length(address) >= 1) AND (char_length(address) <= 300)))),
     CONSTRAINT phoenix_crm_manager_visits_client_ref CHECK (((char_length(client_ref) >= 8) AND (char_length(client_ref) <= 100))),
     CONSTRAINT phoenix_crm_manager_visits_comment CHECK (((comment IS NULL) OR (char_length(comment) <= 1000))),
@@ -70955,6 +72392,12 @@ COMMENT ON COLUMN public.phoenix_crm_manager_visits.detail_comment IS 'The longe
 --
 
 COMMENT ON COLUMN public.phoenix_crm_manager_visits.detail_edited_at IS 'When the write-up was last saved, for the "Edited" line on his own card. Null until he writes one.';
+
+--
+-- Name: COLUMN phoenix_crm_manager_visits.companions_answered; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_manager_visits.companions_answered IS 'True when the save carried an answer to "Who went with you", even nobody. False on a visit logged before this was recorded, or saved without an answer.';
 
 --
 -- Name: phoenix_crm_master_decisions; Type: TABLE; Schema: public; Owner: postgres
@@ -73329,7 +74772,7 @@ CREATE TABLE public.prodplan_compositions (
     created_by_login text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT prodplan_compositions_basis_check CHECK ((basis = ANY (ARRAY['per_dose'::text, 'per_packaging_set'::text, 'per_good_unit'::text, 'per_sample_unit'::text, 'per_box'::text, 'per_strip'::text]))),
+    CONSTRAINT prodplan_compositions_basis_check CHECK ((basis = ANY (ARRAY['per_dose'::text, 'per_packaging_set'::text, 'per_good_unit'::text, 'per_sample_unit'::text, 'per_box'::text, 'per_strip'::text, 'per_any_box'::text]))),
     CONSTRAINT prodplan_compositions_count_whole_check CHECK (((unit_kind <> 'count'::text) OR (qty_per_basis = trunc(qty_per_basis)))),
     CONSTRAINT prodplan_compositions_overage_check CHECK (((overage_pct IS NULL) OR ((overage_pct >= (0)::numeric) AND (overage_pct <= (100)::numeric)))),
     CONSTRAINT prodplan_compositions_qty_check CHECK ((qty_per_basis > (0)::numeric)),
@@ -73573,7 +75016,7 @@ CREATE TABLE public.prodplan_plan_lines (
     snap_cost_usd numeric(18,4),
     snap_cost_egp numeric(18,4),
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT prodplan_plan_lines_basis_check CHECK ((snap_basis = ANY (ARRAY['per_dose'::text, 'per_packaging_set'::text, 'per_good_unit'::text, 'per_sample_unit'::text, 'per_box'::text, 'per_strip'::text, 'per_run_measured'::text]))),
+    CONSTRAINT prodplan_plan_lines_basis_check CHECK ((snap_basis = ANY (ARRAY['per_dose'::text, 'per_packaging_set'::text, 'per_good_unit'::text, 'per_sample_unit'::text, 'per_box'::text, 'per_strip'::text, 'per_any_box'::text, 'per_run_measured'::text]))),
     CONSTRAINT prodplan_plan_lines_count_whole_check CHECK (((unit_kind <> 'count'::text) OR ((needed_qty = trunc(needed_qty)) AND (held_qty = trunc(held_qty)) AND (to_buy_qty = trunc(to_buy_qty)) AND (to_deliver_qty = trunc(to_deliver_qty))))),
     CONSTRAINT prodplan_plan_lines_currency_check CHECK (((snap_price_currency IS NULL) OR (snap_price_currency = ANY (ARRAY['USD'::text, 'EGP'::text])))),
     CONSTRAINT prodplan_plan_lines_held_check CHECK ((held_qty >= (0)::numeric)),
@@ -74286,6 +75729,7 @@ CREATE TABLE public.rep_field_coaching_reports (
     tm_actions jsonb DEFAULT '{}'::jsonb NOT NULL,
     tm_actions_at timestamp with time zone,
     tm_actions_by text,
+    next_visit_actions jsonb DEFAULT '{}'::jsonb NOT NULL,
     CONSTRAINT rep_field_coaching_reports_action_plan_array CHECK ((jsonb_typeof(action_plan) = 'array'::text)),
     CONSTRAINT rep_field_coaching_reports_calls CHECK (((calls_observed IS NULL) OR ((calls_observed >= 0) AND (calls_observed <= 60)))),
     CONSTRAINT rep_field_coaching_reports_not_held_reason_code_check CHECK (((not_held_reason_code IS NULL) OR (not_held_reason_code = ANY (ARRAY['rep_on_leave'::text, 'manager_leave_or_sick'::text, 'meeting_or_training'::text, 'changed_with_approval'::text, 'other'::text])))),
@@ -74358,6 +75802,12 @@ COMMENT ON COLUMN public.rep_field_coaching_reports.off_plan_reason IS 'The word
 --
 
 COMMENT ON COLUMN public.rep_field_coaching_reports.tm_actions IS 'The Training Manager''s action for the next visit, one text per skill key; closed by the Training Manager''s acknowledgement.';
+
+--
+-- Name: COLUMN rep_field_coaching_reports.next_visit_actions; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.rep_field_coaching_reports.next_visit_actions IS 'The coach''s optional action or support for the next visit, one text per skill key.';
 
 --
 -- Name: rep_performance_appraisals; Type: TABLE; Schema: public; Owner: postgres
@@ -75067,6 +76517,300 @@ ALTER TABLE public.sato_email_templates OWNER TO postgres;
 COMMENT ON TABLE public.sato_email_templates IS 'Fixed templates for the Sato Email Composer. Manual email only: no system event sends one of these.';
 
 --
+-- Name: satoslim_ad_spend_accounts; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_ad_spend_accounts (
+    account_id text NOT NULL,
+    name text,
+    currency text,
+    time_zone text,
+    held_from date,
+    held_to date,
+    last_run_at timestamp with time zone,
+    last_read_at timestamp with time zone,
+    last_error text,
+    splits_from date,
+    splits_to date,
+    splits_read_at timestamp with time zone,
+    splits_error text,
+    CONSTRAINT satoslim_ad_spend_accounts_check CHECK (((held_from IS NULL) = (held_to IS NULL))),
+    CONSTRAINT satoslim_ad_spend_accounts_check1 CHECK (((held_from IS NULL) OR (held_from <= held_to)))
+);
+
+ALTER TABLE public.satoslim_ad_spend_accounts OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_ad_spend_accounts; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_ad_spend_accounts IS 'One row per Satoslim ad account: the Cairo days of spend held without a gap, when Meta last answered, and why a newer read failed.';
+
+--
+-- Name: COLUMN satoslim_ad_spend_accounts.last_error; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_ad_spend_accounts.last_error IS 'Why the newest read was not saved. Null once Meta answers again. The days already held stay as they were.';
+
+--
+-- Name: COLUMN satoslim_ad_spend_accounts.splits_from; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_ad_spend_accounts.splits_from IS 'The Monday of the first week held in satoslim_ad_spend_splits. No week is missing between it and splits_to.';
+
+--
+-- Name: COLUMN satoslim_ad_spend_accounts.splits_to; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_ad_spend_accounts.splits_to IS 'The Monday of the last week held in satoslim_ad_spend_splits.';
+
+--
+-- Name: COLUMN satoslim_ad_spend_accounts.splits_error; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_ad_spend_accounts.splits_error IS 'Why the newest read of the weeks was not saved. Null once Meta answers again. The weeks already held stay as they were.';
+
+--
+-- Name: satoslim_ad_spend_alerts; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_ad_spend_alerts (
+    campaign_id text NOT NULL,
+    alerted_on date NOT NULL,
+    alerted_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE public.satoslim_ad_spend_alerts OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_ad_spend_alerts; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_ad_spend_alerts IS 'The last day the Super Admin was told, by Telegram, that a campaign spends with no confirmed order behind it.';
+
+--
+-- Name: satoslim_ad_spend_days; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_ad_spend_days (
+    account_id text NOT NULL,
+    campaign_id text NOT NULL,
+    day date NOT NULL,
+    campaign_name text NOT NULL,
+    objective text,
+    spend numeric(14,2) NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    meta_orders integer,
+    CONSTRAINT satoslim_ad_spend_days_meta_orders_check CHECK ((meta_orders >= 0)),
+    CONSTRAINT satoslim_ad_spend_days_spend_check CHECK ((spend >= (0)::numeric))
+);
+
+ALTER TABLE public.satoslim_ad_spend_days OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_ad_spend_days; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_ad_spend_days IS 'What each Meta campaign of Satoslim spent on each Cairo day, read-only from Meta by /api/cron/satoslim-ad-spend. Meta reports by the ad account''s own hours; Phoenix files each hour under its Cairo day.';
+
+--
+-- Name: COLUMN satoslim_ad_spend_days.meta_orders; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_ad_spend_days.meta_orders IS 'The orders META says this campaign brought on this Cairo day (its own "purchase" count: an order up to seven days after a click, one day after a view). Null = not read yet, never zero.';
+
+--
+-- Name: satoslim_ad_spend_splits; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_ad_spend_splits (
+    account_id text NOT NULL,
+    split text NOT NULL,
+    part text NOT NULL,
+    week date NOT NULL,
+    spend numeric(14,2) NOT NULL,
+    meta_orders integer NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT satoslim_ad_spend_splits_meta_orders_check CHECK ((meta_orders >= 0)),
+    CONSTRAINT satoslim_ad_spend_splits_part_check CHECK ((part <> ''::text)),
+    CONSTRAINT satoslim_ad_spend_splits_spend_check CHECK ((spend >= (0)::numeric)),
+    CONSTRAINT satoslim_ad_spend_splits_split_check CHECK ((split = ANY (ARRAY['place'::text, 'people'::text]))),
+    CONSTRAINT satoslim_ad_spend_splits_week_check CHECK ((EXTRACT(isodow FROM week) = (1)::numeric))
+);
+
+ALTER TABLE public.satoslim_ad_spend_splits OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_ad_spend_splits; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_ad_spend_splits IS 'What Satoslim''s Meta ads spent and brought each week, by place shown (split = place) and by age and gender (split = people, part = gender|age), read-only from Meta by /api/cron/satoslim-ad-spend. Week = its Monday, by the ad account''s own clock.';
+
+--
+-- Name: COLUMN satoslim_ad_spend_splits.meta_orders; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_ad_spend_splits.meta_orders IS 'Meta''s own count of orders placed within seven days of a click on the ad. The store cannot tell the place or the age.';
+
+--
+-- Name: satoslim_comment_replies; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_comment_replies (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    platform text NOT NULL,
+    comment_id text NOT NULL,
+    person_id text,
+    comment_text text DEFAULT ''::text NOT NULL,
+    link text,
+    status text NOT NULL,
+    reason text,
+    commented_at timestamp with time zone NOT NULL,
+    sent_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    tries smallint DEFAULT 0 NOT NULL,
+    acted_at timestamp with time zone DEFAULT now() NOT NULL,
+    answered_at timestamp with time zone,
+    answered_by_hr_id text,
+    told_at timestamp with time zone,
+    CONSTRAINT satoslim_comment_replies_platform_check CHECK ((platform = ANY (ARRAY['facebook'::text, 'instagram'::text]))),
+    CONSTRAINT satoslim_comment_replies_status_check CHECK ((status = ANY (ARRAY['claimed'::text, 'sent'::text, 'unsure'::text, 'failed'::text, 'waiting'::text, 'skipped'::text, 'team'::text])))
+);
+
+ALTER TABLE public.satoslim_comment_replies OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_comment_replies; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_comment_replies IS 'One row per comment Phoenix answered in private, passed to the team or could not answer. Unique on the comment: the row is the claim, written before the send.';
+
+--
+-- Name: COLUMN satoslim_comment_replies.person_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_replies.person_id IS 'Meta''s id of the person for this page, or the public Instagram username. Emptied after eight days: it serves only the one-message-in-seven-days rule.';
+
+--
+-- Name: COLUMN satoslim_comment_replies.status; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_replies.status IS 'claimed = being sent; sent = Meta confirmed; unsure = no answer came back, never sent again; failed = Meta refused this comment; waiting = Meta refused the connection, tried again later; skipped = not answered, the reason says why; team = for a person.';
+
+--
+-- Name: COLUMN satoslim_comment_replies.tries; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_replies.tries IS 'How many times this comment was offered to Meta. After three refusals of the connection it is failed, never tried all day.';
+
+--
+-- Name: COLUMN satoslim_comment_replies.acted_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_replies.acted_at IS 'When Phoenix last took this comment up: the insert, or the latest try after a refusal. The day''s limit and the seven days are counted from it.';
+
+--
+-- Name: COLUMN satoslim_comment_replies.answered_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_replies.answered_at IS 'When a person of the team pressed "Answered" on /employee-portals/satoslim/comments or /admin/satoslim/comments. Null = still waiting.';
+
+--
+-- Name: COLUMN satoslim_comment_replies.answered_by_hr_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_replies.answered_by_hr_id IS 'Who pressed "Answered".';
+
+--
+-- Name: COLUMN satoslim_comment_replies.told_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_replies.told_at IS 'When the Phoenix bell told the team that this comment waits. Null = not told yet.';
+
+--
+-- Name: satoslim_comment_settings; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_comment_settings (
+    id smallint DEFAULT 1 NOT NULL,
+    enabled boolean DEFAULT false NOT NULL,
+    enabled_at timestamp with time zone,
+    facebook_on boolean DEFAULT true NOT NULL,
+    instagram_on boolean DEFAULT true NOT NULL,
+    reply_body text,
+    connection text DEFAULT 'never'::text NOT NULL,
+    connection_detail text,
+    last_run_at timestamp with time zone,
+    last_read_at timestamp with time zone,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_by_hr_id text,
+    pending_alert text,
+    next_send_at timestamp with time zone,
+    facebook_on_at timestamp with time zone,
+    instagram_on_at timestamp with time zone,
+    posts_read integer,
+    comments_read integer,
+    CONSTRAINT satoslim_comment_settings_connection_check CHECK ((connection = ANY (ARRAY['never'::text, 'ok'::text, 'trouble'::text, 'refused'::text, 'blocked'::text]))),
+    CONSTRAINT satoslim_comment_settings_id_check CHECK ((id = 1))
+);
+
+ALTER TABLE public.satoslim_comment_settings OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_comment_settings; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_comment_settings IS 'One row: the switch, channels and wording of the private replies to Satoslim''s Facebook and Instagram comments, and what Meta answered on the last run. Holds no token.';
+
+--
+-- Name: COLUMN satoslim_comment_settings.enabled_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_settings.enabled_at IS 'When the switch was last turned on. A comment written before it is never answered.';
+
+--
+-- Name: COLUMN satoslim_comment_settings.reply_body; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_settings.reply_body IS 'His wording, or null for the code default (src/lib/satoslim-orders/comments/rules.ts). {offers} and {link} are filled at send time.';
+
+--
+-- Name: COLUMN satoslim_comment_settings.pending_alert; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_settings.pending_alert IS 'A Telegram the Super Admin has not received yet. Every run tries it again, with the switch off too; null once Telegram took it.';
+
+--
+-- Name: COLUMN satoslim_comment_settings.next_send_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_settings.next_send_at IS 'Meta refused a message or asked for fewer calls: nothing is sent before this time. Null when the last message went.';
+
+--
+-- Name: COLUMN satoslim_comment_settings.facebook_on_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_settings.facebook_on_at IS 'When Facebook comments were last turned back on. A Facebook comment written before it is never answered.';
+
+--
+-- Name: COLUMN satoslim_comment_settings.instagram_on_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_settings.instagram_on_at IS 'When Instagram comments were last turned back on. An Instagram comment written before it is never answered.';
+
+--
+-- Name: COLUMN satoslim_comment_settings.posts_read; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_settings.posts_read IS 'Posts and running ads the last run read.';
+
+--
+-- Name: COLUMN satoslim_comment_settings.comments_read; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_comment_settings.comments_read IS 'Comments the last run read under them.';
+
+--
 -- Name: satoslim_meta_health; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -75220,6 +76964,62 @@ CREATE TABLE public.satoslim_order_sync_state (
 ALTER TABLE public.satoslim_order_sync_state OWNER TO postgres;
 
 --
+-- Name: satoslim_tiktok_spend_days; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_tiktok_spend_days (
+    campaign_id text NOT NULL,
+    day date NOT NULL,
+    campaign_name text NOT NULL,
+    spend numeric(14,2) NOT NULL,
+    source text NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT satoslim_tiktok_spend_days_source_check CHECK ((source = ANY (ARRAY['tiktok'::text, 'report'::text]))),
+    CONSTRAINT satoslim_tiktok_spend_days_spend_check CHECK ((spend >= (0)::numeric))
+);
+
+ALTER TABLE public.satoslim_tiktok_spend_days OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_tiktok_spend_days; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_tiktok_spend_days IS 'What each TikTok campaign of Satoslim spent on each day: read from TikTok by the hour and filed by Cairo day (source tiktok), or from a report file exported in TikTok Ads Manager, by the ad account''s own days (source report).';
+
+--
+-- Name: COLUMN satoslim_tiktok_spend_days.campaign_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_tiktok_spend_days.campaign_id IS 'TikTok''s campaign number, or "name:" and the campaign''s name when a report file does not carry the number.';
+
+--
+-- Name: satoslim_tiktok_spend_state; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_tiktok_spend_state (
+    id smallint DEFAULT 1 NOT NULL,
+    held_from date,
+    held_to date,
+    time_zone text,
+    last_run_at timestamp with time zone,
+    last_read_at timestamp with time zone,
+    last_error text,
+    report_name text,
+    report_loaded_at timestamp with time zone,
+    CONSTRAINT satoslim_tiktok_spend_state_check CHECK (((held_from IS NULL) = (held_to IS NULL))),
+    CONSTRAINT satoslim_tiktok_spend_state_check1 CHECK (((held_from IS NULL) OR (held_from <= held_to))),
+    CONSTRAINT satoslim_tiktok_spend_state_id_check CHECK ((id = 1))
+);
+
+ALTER TABLE public.satoslim_tiktok_spend_state OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_tiktok_spend_state; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_tiktok_spend_state IS 'One row: the days of TikTok spend held without a gap, when TikTok last answered, why a newer read failed, and the last report file loaded by hand.';
+
+--
 -- Name: satoslim_whatsapp_auto_replies; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -75343,6 +77143,7 @@ CREATE TABLE public.satoslim_whatsapp_settings (
     smart_replies boolean DEFAULT true NOT NULL,
     reminder_enabled boolean DEFAULT false NOT NULL,
     team_alerts boolean DEFAULT true NOT NULL,
+    undelivered_alert_at timestamp with time zone,
     CONSTRAINT satoslim_whatsapp_settings_id_check CHECK ((id = 1))
 );
 
@@ -75371,6 +77172,12 @@ COMMENT ON COLUMN public.satoslim_whatsapp_settings.reminder_enabled IS 'True = 
 --
 
 COMMENT ON COLUMN public.satoslim_whatsapp_settings.team_alerts IS 'True = when a buyer needs a person, the bot sends one WhatsApp to the Satoslim team''s line with the order number and the buyer''s words.';
+
+--
+-- Name: COLUMN satoslim_whatsapp_settings.undelivered_alert_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_whatsapp_settings.undelivered_alert_at IS 'When the Super Admin was last told by Telegram that Meta refused Satoslim confirmations (whatsapp/delivery.ts).';
 
 --
 -- Name: sensitive_data_access_audit; Type: TABLE; Schema: public; Owner: postgres
@@ -79181,6 +80988,20 @@ ALTER TABLE ONLY public.admin_cleanup_events
     ADD CONSTRAINT admin_cleanup_events_pkey PRIMARY KEY (id);
 
 --
+-- Name: admin_telegram_mirror_copies admin_telegram_mirror_copies_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.admin_telegram_mirror_copies
+    ADD CONSTRAINT admin_telegram_mirror_copies_pkey PRIMARY KEY (id);
+
+--
+-- Name: aegis_link aegis_link_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.aegis_link
+    ADD CONSTRAINT aegis_link_pkey PRIMARY KEY (id);
+
+--
 -- Name: api_rate_limit_buckets api_rate_limit_buckets_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -80152,6 +81973,27 @@ ALTER TABLE ONLY public.ceo_email_sends
 
 ALTER TABLE ONLY public.ceo_email_templates
     ADD CONSTRAINT ceo_email_templates_pkey PRIMARY KEY (template_key);
+
+--
+-- Name: clinical_trial_matches clinical_trial_matches_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.clinical_trial_matches
+    ADD CONSTRAINT clinical_trial_matches_pkey PRIMARY KEY (watch_id, nct_id);
+
+--
+-- Name: clinical_trial_watches clinical_trial_watches_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.clinical_trial_watches
+    ADD CONSTRAINT clinical_trial_watches_pkey PRIMARY KEY (id);
+
+--
+-- Name: clinical_trials clinical_trials_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.clinical_trials
+    ADD CONSTRAINT clinical_trials_pkey PRIMARY KEY (nct_id);
 
 --
 -- Name: coaching_archived_evaluations coaching_archived_evaluations_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -81293,6 +83135,13 @@ ALTER TABLE ONLY public.field_workforce_compliance_live_snapshots
 
 ALTER TABLE ONLY public.field_workforce_compliance_monthly_summary
     ADD CONSTRAINT field_workforce_compliance_monthly_summary_pkey PRIMARY KEY (id);
+
+--
+-- Name: fuel_price_decisions fuel_price_decisions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.fuel_price_decisions
+    ADD CONSTRAINT fuel_price_decisions_pkey PRIMARY KEY (effective_on);
 
 --
 -- Name: geo_locations geo_locations_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -82974,6 +84823,13 @@ ALTER TABLE ONLY public.phoenix_crm_imported_visit_sources
     ADD CONSTRAINT phoenix_crm_imported_visit_sources_pkey PRIMARY KEY (crm_visit_id);
 
 --
+-- Name: phoenix_crm_integrity_rejudge phoenix_crm_integrity_rejudge_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_integrity_rejudge
+    ADD CONSTRAINT phoenix_crm_integrity_rejudge_pkey PRIMARY KEY (subject_kind, subject_id);
+
+--
 -- Name: phoenix_crm_ireports360_checkin_matches phoenix_crm_ireports360_checkin_matches_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -84241,6 +86097,55 @@ ALTER TABLE ONLY public.sato_email_templates
     ADD CONSTRAINT sato_email_templates_pkey PRIMARY KEY (template_key);
 
 --
+-- Name: satoslim_ad_spend_accounts satoslim_ad_spend_accounts_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_ad_spend_accounts
+    ADD CONSTRAINT satoslim_ad_spend_accounts_pkey PRIMARY KEY (account_id);
+
+--
+-- Name: satoslim_ad_spend_alerts satoslim_ad_spend_alerts_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_ad_spend_alerts
+    ADD CONSTRAINT satoslim_ad_spend_alerts_pkey PRIMARY KEY (campaign_id);
+
+--
+-- Name: satoslim_ad_spend_days satoslim_ad_spend_days_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_ad_spend_days
+    ADD CONSTRAINT satoslim_ad_spend_days_pkey PRIMARY KEY (account_id, campaign_id, day);
+
+--
+-- Name: satoslim_ad_spend_splits satoslim_ad_spend_splits_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_ad_spend_splits
+    ADD CONSTRAINT satoslim_ad_spend_splits_pkey PRIMARY KEY (account_id, split, part, week);
+
+--
+-- Name: satoslim_comment_replies satoslim_comment_replies_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_comment_replies
+    ADD CONSTRAINT satoslim_comment_replies_pkey PRIMARY KEY (id);
+
+--
+-- Name: satoslim_comment_replies satoslim_comment_replies_platform_comment_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_comment_replies
+    ADD CONSTRAINT satoslim_comment_replies_platform_comment_id_key UNIQUE (platform, comment_id);
+
+--
+-- Name: satoslim_comment_settings satoslim_comment_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_comment_settings
+    ADD CONSTRAINT satoslim_comment_settings_pkey PRIMARY KEY (id);
+
+--
 -- Name: satoslim_meta_health satoslim_meta_health_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -84274,6 +86179,20 @@ ALTER TABLE ONLY public.satoslim_order_returns
 
 ALTER TABLE ONLY public.satoslim_order_sync_state
     ADD CONSTRAINT satoslim_order_sync_state_pkey PRIMARY KEY (id);
+
+--
+-- Name: satoslim_tiktok_spend_days satoslim_tiktok_spend_days_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_tiktok_spend_days
+    ADD CONSTRAINT satoslim_tiktok_spend_days_pkey PRIMARY KEY (campaign_id, day);
+
+--
+-- Name: satoslim_tiktok_spend_state satoslim_tiktok_spend_state_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_tiktok_spend_state
+    ADD CONSTRAINT satoslim_tiktok_spend_state_pkey PRIMARY KEY (id);
 
 --
 -- Name: satoslim_whatsapp_auto_replies satoslim_whatsapp_auto_replies_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -85401,6 +87320,18 @@ CREATE INDEX admin_cleanup_events_employee_created_idx ON public.admin_cleanup_e
 CREATE INDEX admin_cleanup_events_module_record_idx ON public.admin_cleanup_events USING btree (module_key, record_id, created_at DESC);
 
 --
+-- Name: admin_telegram_mirror_copies_created_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX admin_telegram_mirror_copies_created_at_idx ON public.admin_telegram_mirror_copies USING btree (created_at DESC);
+
+--
+-- Name: admin_telegram_mirror_copies_send_review_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX admin_telegram_mirror_copies_send_review_id_idx ON public.admin_telegram_mirror_copies USING btree (send_review_id);
+
+--
 -- Name: api_rate_limit_buckets_reset_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -85975,6 +87906,12 @@ CREATE INDEX ats_interview_bookings_requested_by_idx ON public.ats_interview_boo
 --
 
 CREATE INDEX ats_interview_bookings_session_idx ON public.ats_interview_bookings USING btree (session_id) WHERE (session_id IS NOT NULL);
+
+--
+-- Name: ats_interview_bookings_session_slot_key; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX ats_interview_bookings_session_slot_key ON public.ats_interview_bookings USING btree (session_id, starts_at) WHERE (session_id IS NOT NULL);
 
 --
 -- Name: ats_interview_bookings_starts_at_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -86707,6 +88644,18 @@ CREATE INDEX business_card_requests_status_idx ON public.business_card_requests 
 --
 
 CREATE INDEX ceo_email_sends_created_at_idx ON public.ceo_email_sends USING btree (created_at DESC);
+
+--
+-- Name: clinical_trial_matches_nct_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX clinical_trial_matches_nct_id_idx ON public.clinical_trial_matches USING btree (nct_id);
+
+--
+-- Name: clinical_trial_watches_product_name_key; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX clinical_trial_watches_product_name_key ON public.clinical_trial_watches USING btree (lower(product_name));
 
 --
 -- Name: coaching_archived_evaluations_batch_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -88405,6 +90354,12 @@ CREATE INDEX geo_locations_address_idx ON public.geo_locations USING btree (addr
 --
 
 CREATE UNIQUE INDEX geo_locations_source_key_idx ON public.geo_locations USING btree (source_type, source_key);
+
+--
+-- Name: geo_locations_source_key_lookup_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX geo_locations_source_key_lookup_idx ON public.geo_locations USING btree (source_key);
 
 --
 -- Name: hire_handoff_steps_unfinished_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -91221,6 +93176,12 @@ CREATE INDEX phoenix_crm_focus_customers_open_seat_idx ON public.phoenix_crm_foc
 CREATE INDEX phoenix_crm_imported_visit_sources_visit_idx ON public.phoenix_crm_imported_visit_sources USING btree (visit_id);
 
 --
+-- Name: phoenix_crm_integrity_rejudge_waiting_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX phoenix_crm_integrity_rejudge_waiting_idx ON public.phoenix_crm_integrity_rejudge USING btree (attempts, created_at);
+
+--
 -- Name: phoenix_crm_ireports360_checkin_matches_checkin_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -91315,6 +93276,12 @@ CREATE INDEX phoenix_crm_manager_customers_second_removal_idx ON public.phoenix_
 --
 
 CREATE INDEX phoenix_crm_manager_plan_conflicts_from_idx ON public.phoenix_crm_manager_plan_conflicts USING btree (from_hr_id, week_start);
+
+--
+-- Name: phoenix_crm_manager_plan_conflicts_one_open_uniq; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX phoenix_crm_manager_plan_conflicts_one_open_uniq ON public.phoenix_crm_manager_plan_conflicts USING btree (plan_id, plan_date, half, from_hr_id) WHERE (status = 'open'::text);
 
 --
 -- Name: phoenix_crm_manager_plan_conflicts_plan_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -91615,6 +93582,12 @@ CREATE UNIQUE INDEX phoenix_crm_place_recs_place_uidx ON public.phoenix_crm_plac
 --
 
 CREATE UNIQUE INDEX phoenix_crm_place_recs_venue_uidx ON public.phoenix_crm_place_recommendations USING btree (shared_place_id, manager_hr_id);
+
+--
+-- Name: phoenix_crm_places_approved_building_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX phoenix_crm_places_approved_building_idx ON public.phoenix_crm_places USING btree (((trusted_basis ->> 'shared_place_id'::text))) WHERE ((trusted_basis ->> 'kind'::text) = 'approved_building'::text);
 
 --
 -- Name: phoenix_crm_places_creator_captured_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -92781,6 +94754,36 @@ CREATE INDEX sato_email_media_created_at_idx ON public.sato_email_media USING bt
 CREATE INDEX sato_email_sends_created_at_idx ON public.sato_email_sends USING btree (created_at DESC);
 
 --
+-- Name: satoslim_ad_spend_days_day_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX satoslim_ad_spend_days_day_idx ON public.satoslim_ad_spend_days USING btree (day);
+
+--
+-- Name: satoslim_comment_replies_acted_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX satoslim_comment_replies_acted_at_idx ON public.satoslim_comment_replies USING btree (acted_at DESC);
+
+--
+-- Name: satoslim_comment_replies_commented_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX satoslim_comment_replies_commented_at_idx ON public.satoslim_comment_replies USING btree (commented_at DESC);
+
+--
+-- Name: satoslim_comment_replies_status_created_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX satoslim_comment_replies_status_created_idx ON public.satoslim_comment_replies USING btree (status, created_at DESC);
+
+--
+-- Name: satoslim_comment_replies_team_open_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX satoslim_comment_replies_team_open_idx ON public.satoslim_comment_replies USING btree (acted_at DESC) WHERE ((status = 'team'::text) AND (answered_at IS NULL));
+
+--
 -- Name: satoslim_online_orders_details_pending_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -92803,6 +94806,12 @@ CREATE INDEX satoslim_online_orders_status_idx ON public.satoslim_online_orders 
 --
 
 CREATE INDEX satoslim_order_returns_returned_on_idx ON public.satoslim_order_returns USING btree (returned_on);
+
+--
+-- Name: satoslim_tiktok_spend_days_day_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX satoslim_tiktok_spend_days_day_idx ON public.satoslim_tiktok_spend_days USING btree (day);
 
 --
 -- Name: satoslim_whatsapp_conversations_created_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -93127,6 +95136,12 @@ CREATE INDEX source_of_sales_customer_map_code_idx ON public.source_of_sales_cus
 --
 
 CREATE INDEX source_of_sales_customer_map_code_trgm_idx ON public.source_of_sales_customer_map USING gin (customer_code extensions.gin_trgm_ops) WHERE active;
+
+--
+-- Name: source_of_sales_customer_map_customer_code_btree_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX source_of_sales_customer_map_customer_code_btree_idx ON public.source_of_sales_customer_map USING btree (customer_code);
 
 --
 -- Name: source_of_sales_customer_map_lookup_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -93834,7 +95849,7 @@ CREATE INDEX v2_vacation_requests_manager_of_manager_idx ON public.v2_vacation_r
 -- Name: v2_vacation_requests_no_duplicate_active; Type: INDEX; Schema: public; Owner: postgres
 --
 
-CREATE UNIQUE INDEX v2_vacation_requests_no_duplicate_active ON public.v2_vacation_requests USING btree (employee_hr_id, start_date, end_date) WHERE (status <> ALL (ARRAY['rejected'::text, 'cancelled'::text]));
+CREATE UNIQUE INDEX v2_vacation_requests_no_duplicate_active ON public.v2_vacation_requests USING btree (employee_hr_id, start_date, end_date, day_part) WHERE (status <> ALL (ARRAY['rejected'::text, 'cancelled'::text]));
 
 --
 -- Name: v2_vacation_requests_report_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -94803,6 +96818,12 @@ CREATE TRIGGER phx_employees_prevent_hr_id_update BEFORE UPDATE OF hr_id ON publ
 CREATE TRIGGER phx_employees_salary_change_log AFTER INSERT OR UPDATE OF base_salary, basic_salary, gross_salary, net_salary, fuel_allowance, extra_cost_of_living, medical_insurance, social_insurance, taxes, social_insurance_wage ON public.employees FOR EACH ROW EXECUTE FUNCTION public.phx_log_employee_salary_change();
 
 --
+-- Name: outstation_policy_rules phx_outstation_fuel_rate_set_at; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER phx_outstation_fuel_rate_set_at BEFORE UPDATE ON public.outstation_policy_rules FOR EACH ROW EXECUTE FUNCTION public.phx_outstation_fuel_rate_set_at();
+
+--
 -- Name: outstation_expense_requests phx_outstation_medical_trip_hr_id_canonical; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
@@ -95053,6 +97074,12 @@ CREATE TRIGGER trg_position_vacancies_single_open_rep BEFORE INSERT OR UPDATE ON
 --
 
 CREATE TRIGGER trg_position_vacancies_stamp_seat BEFORE INSERT ON public.position_vacancies FOR EACH ROW EXECUTE FUNCTION public.phx_stamp_vacancy_seat_from_predecessor();
+
+--
+-- Name: position_vacancies trg_position_vacancies_sync_area_from_seat; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER trg_position_vacancies_sync_area_from_seat BEFORE INSERT OR UPDATE ON public.position_vacancies FOR EACH ROW EXECUTE FUNCTION public.phx_vacancy_area_from_seat();
 
 --
 -- Name: position_vacancies trg_position_vacancies_sync_manager_from_seat; Type: TRIGGER; Schema: public; Owner: postgres
@@ -96006,6 +98033,20 @@ ALTER TABLE ONLY public.automated_payroll_step_state
 
 ALTER TABLE ONLY public.brick_reference_rows
     ADD CONSTRAINT brick_reference_rows_import_id_fkey FOREIGN KEY (import_id) REFERENCES public.brick_reference_imports(id) ON DELETE CASCADE;
+
+--
+-- Name: clinical_trial_matches clinical_trial_matches_nct_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.clinical_trial_matches
+    ADD CONSTRAINT clinical_trial_matches_nct_id_fkey FOREIGN KEY (nct_id) REFERENCES public.clinical_trials(nct_id) ON DELETE CASCADE;
+
+--
+-- Name: clinical_trial_matches clinical_trial_matches_watch_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.clinical_trial_matches
+    ADD CONSTRAINT clinical_trial_matches_watch_id_fkey FOREIGN KEY (watch_id) REFERENCES public.clinical_trial_watches(id) ON DELETE CASCADE;
 
 --
 -- Name: coaching_report_acknowledgments coaching_report_acknowledgments_employee_hr_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
@@ -99539,6 +101580,18 @@ ALTER TABLE public.admin_cleanup_events ENABLE ROW LEVEL SECURITY;
 CREATE POLICY admin_cleanup_events_service_role_all ON public.admin_cleanup_events TO service_role USING (true) WITH CHECK (true);
 
 --
+-- Name: admin_telegram_mirror_copies; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.admin_telegram_mirror_copies ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: aegis_link; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.aegis_link ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: api_rate_limit_buckets; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -100695,6 +102748,24 @@ ALTER TABLE public.ceo_email_sends ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.ceo_email_templates ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: clinical_trial_matches; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.clinical_trial_matches ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: clinical_trial_watches; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.clinical_trial_watches ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: clinical_trials; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.clinical_trials ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: coaching_archived_evaluations; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -102025,6 +104096,12 @@ CREATE POLICY field_workforce_imports_service_role_all ON public.field_workforce
 --
 
 CREATE POLICY field_workforce_summary_service_role_all ON public.field_workforce_compliance_monthly_summary TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: fuel_price_decisions; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.fuel_price_decisions ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: geo_locations; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -103727,6 +105804,18 @@ CREATE POLICY phoenix_crm_focus_customers_service_role ON public.phoenix_crm_foc
 ALTER TABLE public.phoenix_crm_imported_visit_sources ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: phoenix_crm_integrity_rejudge; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.phoenix_crm_integrity_rejudge ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: phoenix_crm_integrity_rejudge phoenix_crm_integrity_rejudge_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phoenix_crm_integrity_rejudge_service_role ON public.phoenix_crm_integrity_rejudge TO service_role USING (true) WITH CHECK (true);
+
+--
 -- Name: phoenix_crm_ireports360_checkin_matches; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -104441,6 +106530,12 @@ CREATE POLICY phoenix_crm_voice_uploads_service_role ON public.phoenix_crm_voice
 CREATE POLICY phx_access_scopes_service_role ON public.access_scopes TO service_role USING ((( SELECT auth.role() AS role) = 'service_role'::text)) WITH CHECK ((( SELECT auth.role() AS role) = 'service_role'::text));
 
 --
+-- Name: aegis_link phx_aegis_link_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_aegis_link_service_role ON public.aegis_link TO service_role USING (true) WITH CHECK (true);
+
+--
 -- Name: app_auth_users phx_app_auth_users_service_role; Type: POLICY; Schema: public; Owner: postgres
 --
 
@@ -104633,6 +106728,24 @@ CREATE POLICY phx_ceo_email_sends_service_role ON public.ceo_email_sends TO serv
 CREATE POLICY phx_ceo_email_templates_service_role ON public.ceo_email_templates TO service_role USING (true) WITH CHECK (true);
 
 --
+-- Name: clinical_trial_matches phx_clinical_trial_matches_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_clinical_trial_matches_service_role ON public.clinical_trial_matches TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: clinical_trial_watches phx_clinical_trial_watches_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_clinical_trial_watches_service_role ON public.clinical_trial_watches TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: clinical_trials phx_clinical_trials_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_clinical_trials_service_role ON public.clinical_trials TO service_role USING (true) WITH CHECK (true);
+
+--
 -- Name: coaching_archived_evaluations phx_coaching_archived_service_role; Type: POLICY; Schema: public; Owner: postgres
 --
 
@@ -104757,6 +106870,12 @@ CREATE POLICY phx_employee_probation_service_role ON public.employee_probation T
 --
 
 CREATE POLICY phx_employee_resignations_service_role ON public.employee_resignations TO service_role USING ((( SELECT auth.role() AS role) = 'service_role'::text)) WITH CHECK ((( SELECT auth.role() AS role) = 'service_role'::text));
+
+--
+-- Name: fuel_price_decisions phx_fuel_price_decisions_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_fuel_price_decisions_service_role ON public.fuel_price_decisions TO service_role USING (true) WITH CHECK (true);
 
 --
 -- Name: hire_handoff_steps phx_hire_handoff_steps_service_role; Type: POLICY; Schema: public; Owner: postgres
@@ -105781,6 +107900,42 @@ ALTER TABLE public.sato_email_sends ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sato_email_templates ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: satoslim_ad_spend_accounts; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_ad_spend_accounts ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: satoslim_ad_spend_alerts; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_ad_spend_alerts ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: satoslim_ad_spend_days; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_ad_spend_days ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: satoslim_ad_spend_splits; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_ad_spend_splits ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: satoslim_comment_replies; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_comment_replies ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: satoslim_comment_settings; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_comment_settings ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: satoslim_meta_health; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -105803,6 +107958,18 @@ ALTER TABLE public.satoslim_order_returns ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.satoslim_order_sync_state ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: satoslim_tiktok_spend_days; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_tiktok_spend_days ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: satoslim_tiktok_spend_state; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_tiktok_spend_state ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: satoslim_whatsapp_auto_replies; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -107242,6 +109409,13 @@ REVOKE ALL ON FUNCTION public.approvals_whatsapp_template_contacts_since(p_since
 GRANT ALL ON FUNCTION public.approvals_whatsapp_template_contacts_since(p_since timestamp with time zone) TO service_role;
 
 --
+-- Name: FUNCTION ats_answer_norm(p_text text); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.ats_answer_norm(p_text text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.ats_answer_norm(p_text text) TO service_role;
+
+--
 -- Name: FUNCTION ats_bulk_set_candidate_status(p_candidate_ids uuid[], p_status text, p_note text, p_actor_hr_id text); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -107323,6 +109497,13 @@ GRANT ALL ON FUNCTION public.ats_placement_is_complete(p_role_tab text, p_region
 
 REVOKE ALL ON FUNCTION public.ats_revert_candidate_status(p_candidate_ids uuid[], p_statuses text[], p_notes text[], p_actor_hr_id text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.ats_revert_candidate_status(p_candidate_ids uuid[], p_statuses text[], p_notes text[], p_actor_hr_id text) TO service_role;
+
+--
+-- Name: FUNCTION ats_salary_band(p_text text); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.ats_salary_band(p_text text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.ats_salary_band(p_text text) TO service_role;
 
 --
 -- Name: FUNCTION ats_search_candidate_cvs(p_query text, p_limit integer); Type: ACL; Schema: public; Owner: postgres
@@ -108327,6 +110508,13 @@ REVOKE ALL ON FUNCTION public.phoenix_crm_expire_plan_edit_requests(p jsonb) FRO
 GRANT ALL ON FUNCTION public.phoenix_crm_expire_plan_edit_requests(p jsonb) TO service_role;
 
 --
+-- Name: FUNCTION phoenix_crm_file_and_decide_request(p jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_file_and_decide_request(p jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_file_and_decide_request(p jsonb) TO service_role;
+
+--
 -- Name: FUNCTION phoenix_crm_file_pharmacy_details(p jsonb); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -108528,6 +110716,13 @@ GRANT ALL ON FUNCTION public.phoenix_crm_plan_review_items(p_plan_ids uuid[]) TO
 
 REVOKE ALL ON FUNCTION public.phoenix_crm_plan_review_items_json(p_plan_ids uuid[]) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_plan_review_items_json(p_plan_ids uuid[]) TO service_role;
+
+--
+-- Name: FUNCTION phoenix_crm_plan_review_items_slim(p_plan_ids uuid[]); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_plan_review_items_slim(p_plan_ids uuid[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_plan_review_items_slim(p_plan_ids uuid[]) TO service_role;
 
 --
 -- Name: FUNCTION phoenix_crm_plan_transition(p jsonb); Type: ACL; Schema: public; Owner: postgres
@@ -108992,6 +111187,13 @@ REVOKE ALL ON FUNCTION public.phoenix_crm_take_voice(p_path text, p_hr_id text, 
 GRANT ALL ON FUNCTION public.phoenix_crm_take_voice(p_path text, p_hr_id text, p_seat_id text, p_is_test boolean) TO service_role;
 
 --
+-- Name: FUNCTION phoenix_crm_team_board_rows(p_seat_ids text[], p_is_test boolean, p_visit_day date, p_week_start date, p_plan_statuses text[], p_unplanned_statuses text[], p_plan_edit_statuses text[], p_last_live_week date, p_reversible_seat_ids text[], p_reversible_since timestamp with time zone); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_team_board_rows(p_seat_ids text[], p_is_test boolean, p_visit_day date, p_week_start date, p_plan_statuses text[], p_unplanned_statuses text[], p_plan_edit_statuses text[], p_last_live_week date, p_reversible_seat_ids text[], p_reversible_since timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_team_board_rows(p_seat_ids text[], p_is_test boolean, p_visit_day date, p_week_start date, p_plan_statuses text[], p_unplanned_statuses text[], p_plan_edit_statuses text[], p_last_live_week date, p_reversible_seat_ids text[], p_reversible_since timestamp with time zone) TO service_role;
+
+--
 -- Name: FUNCTION phoenix_crm_territory_customers(p_seat_id text, p_is_test boolean, p_statuses text[], p_customer_ids uuid[]); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -109025,6 +111227,13 @@ GRANT ALL ON FUNCTION public.phoenix_crm_unplanned_waits_for_the_administrator()
 
 REVOKE ALL ON FUNCTION public.phoenix_crm_update_place(p jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_update_place(p jsonb) TO service_role;
+
+--
+-- Name: FUNCTION phoenix_crm_validate_building_own_customer(p_shared_place_id uuid); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_validate_building_own_customer(p_shared_place_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_validate_building_own_customer(p_shared_place_id uuid) TO service_role;
 
 --
 -- Name: FUNCTION phoenix_crm_validate_customer(p jsonb); Type: ACL; Schema: public; Owner: postgres
@@ -110557,6 +112766,13 @@ REVOKE ALL ON FUNCTION public.phx_office_region_share(p_period text) FROM PUBLIC
 GRANT ALL ON FUNCTION public.phx_office_region_share(p_period text) TO service_role;
 
 --
+-- Name: FUNCTION phx_outstation_fuel_rate_set_at(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_outstation_fuel_rate_set_at() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_outstation_fuel_rate_set_at() TO service_role;
+
+--
 -- Name: FUNCTION phx_outstation_medical_trip_hr_id_canonical(); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -110791,6 +113007,13 @@ REVOKE ALL ON FUNCTION public.phx_recovery_take_snapshots_run() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_recovery_take_snapshots_run() TO service_role;
 
 --
+-- Name: FUNCTION phx_redate_au_seat_end(p_employee_hr_id text, p_previous_last_working_date date, p_last_working_date date); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_redate_au_seat_end(p_employee_hr_id text, p_previous_last_working_date date, p_last_working_date date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_redate_au_seat_end(p_employee_hr_id text, p_previous_last_working_date date, p_last_working_date date) TO service_role;
+
+--
 -- Name: FUNCTION phx_refresh_attribution_for_period(p_period text); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -110881,6 +113104,13 @@ GRANT ALL ON FUNCTION public.phx_refuse_audit_trail_change() TO authenticated;
 
 REVOKE ALL ON FUNCTION public.phx_refuse_publication_delete() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_refuse_publication_delete() TO service_role;
+
+--
+-- Name: FUNCTION phx_register_failed_login(p_login_id text, p_window_minutes integer, p_max_failures integer, p_lock_minutes integer); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_register_failed_login(p_login_id text, p_window_minutes integer, p_max_failures integer, p_lock_minutes integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_register_failed_login(p_login_id text, p_window_minutes integer, p_max_failures integer, p_lock_minutes integer) TO service_role;
 
 --
 -- Name: FUNCTION phx_reject_write_to_locked_closing(); Type: ACL; Schema: public; Owner: postgres
@@ -111121,11 +113351,60 @@ REVOKE ALL ON FUNCTION public.phx_sales_vs_target_range(p_from text, p_to text) 
 GRANT ALL ON FUNCTION public.phx_sales_vs_target_range(p_from text, p_to text) TO service_role;
 
 --
+-- Name: FUNCTION phx_satoslim_ad_compare(p_accounts text[]); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_satoslim_ad_compare(p_accounts text[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_satoslim_ad_compare(p_accounts text[]) TO service_role;
+
+--
+-- Name: FUNCTION phx_satoslim_ad_costs(p_from date, p_to date, p_accounts text[], p_confirmed_from date); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_satoslim_ad_costs(p_from date, p_to date, p_accounts text[], p_confirmed_from date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_satoslim_ad_costs(p_from date, p_to date, p_accounts text[], p_confirmed_from date) TO service_role;
+
+--
+-- Name: FUNCTION phx_satoslim_ad_orders(p_from date, p_to date, p_confirmed_from date); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_satoslim_ad_orders(p_from date, p_to date, p_confirmed_from date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_satoslim_ad_orders(p_from date, p_to date, p_confirmed_from date) TO service_role;
+
+--
+-- Name: FUNCTION phx_satoslim_ad_spend_save(p_account_id text, p_name text, p_currency text, p_time_zone text, p_from date, p_to date, p_read_at timestamp with time zone, p_rows jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_satoslim_ad_spend_save(p_account_id text, p_name text, p_currency text, p_time_zone text, p_from date, p_to date, p_read_at timestamp with time zone, p_rows jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_satoslim_ad_spend_save(p_account_id text, p_name text, p_currency text, p_time_zone text, p_from date, p_to date, p_read_at timestamp with time zone, p_rows jsonb) TO service_role;
+
+--
+-- Name: FUNCTION phx_satoslim_ad_splits_save(p_account_id text, p_from date, p_to date, p_read_at timestamp with time zone, p_rows jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_satoslim_ad_splits_save(p_account_id text, p_from date, p_to date, p_read_at timestamp with time zone, p_rows jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_satoslim_ad_splits_save(p_account_id text, p_from date, p_to date, p_read_at timestamp with time zone, p_rows jsonb) TO service_role;
+
+--
 -- Name: FUNCTION phx_satoslim_orders_summary(p_from date, p_to date); Type: ACL; Schema: public; Owner: postgres
 --
 
 REVOKE ALL ON FUNCTION public.phx_satoslim_orders_summary(p_from date, p_to date) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_satoslim_orders_summary(p_from date, p_to date) TO service_role;
+
+--
+-- Name: FUNCTION phx_satoslim_tiktok_costs(p_from date, p_to date, p_confirmed_from date); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_satoslim_tiktok_costs(p_from date, p_to date, p_confirmed_from date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_satoslim_tiktok_costs(p_from date, p_to date, p_confirmed_from date) TO service_role;
+
+--
+-- Name: FUNCTION phx_satoslim_tiktok_spend_save(p_from date, p_to date, p_source text, p_at timestamp with time zone, p_time_zone text, p_report_name text, p_rows jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_satoslim_tiktok_spend_save(p_from date, p_to date, p_source text, p_at timestamp with time zone, p_time_zone text, p_report_name text, p_rows jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_satoslim_tiktok_spend_save(p_from date, p_to date, p_source text, p_at timestamp with time zone, p_time_zone text, p_report_name text, p_rows jsonb) TO service_role;
 
 --
 -- Name: FUNCTION phx_save_attendance_policy(p_id bigint, p_policy_name text, p_target_type text, p_target_value text, p_sched_start text, p_sched_end text, p_grace_minutes integer, p_effective_from date, p_effective_to date, p_is_active boolean, p_weekdays smallint[], p_rules jsonb, p_now timestamp with time zone); Type: ACL; Schema: public; Owner: postgres
@@ -111407,6 +113686,13 @@ GRANT ALL ON FUNCTION public.phx_update_retention_conversation(p_conversation_id
 
 REVOKE ALL ON FUNCTION public.phx_upsert_monthly_targets(p_rows jsonb, p_actor text, p_source text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_upsert_monthly_targets(p_rows jsonb, p_actor text, p_source text) TO service_role;
+
+--
+-- Name: FUNCTION phx_vacancy_area_from_seat(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_vacancy_area_from_seat() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_vacancy_area_from_seat() TO service_role;
 
 --
 -- Name: FUNCTION phx_vacancy_manager_from_seat(); Type: ACL; Schema: public; Owner: postgres
@@ -112193,6 +114479,24 @@ GRANT ALL ON TABLE public.activity_events TO service_role;
 --
 
 GRANT ALL ON TABLE public.admin_cleanup_events TO service_role;
+
+--
+-- Name: TABLE admin_telegram_mirror_copies; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.admin_telegram_mirror_copies TO service_role;
+
+--
+-- Name: SEQUENCE admin_telegram_mirror_copies_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.admin_telegram_mirror_copies_id_seq TO service_role;
+
+--
+-- Name: TABLE aegis_link; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.aegis_link TO service_role;
 
 --
 -- Name: TABLE api_rate_limit_buckets; Type: ACL; Schema: public; Owner: postgres
@@ -113108,6 +115412,24 @@ GRANT ALL ON TABLE public.ceo_email_sends TO service_role;
 --
 
 GRANT ALL ON TABLE public.ceo_email_templates TO service_role;
+
+--
+-- Name: TABLE clinical_trial_matches; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.clinical_trial_matches TO service_role;
+
+--
+-- Name: TABLE clinical_trial_watches; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.clinical_trial_watches TO service_role;
+
+--
+-- Name: TABLE clinical_trials; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.clinical_trials TO service_role;
 
 --
 -- Name: TABLE coaching_archived_evaluations; Type: ACL; Schema: public; Owner: postgres
@@ -114136,6 +116458,12 @@ GRANT ALL ON TABLE public.field_workforce_compliance_live_snapshots TO service_r
 --
 
 GRANT ALL ON TABLE public.field_workforce_compliance_monthly_summary TO service_role;
+
+--
+-- Name: TABLE fuel_price_decisions; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.fuel_price_decisions TO service_role;
 
 --
 -- Name: TABLE geo_locations; Type: ACL; Schema: public; Owner: postgres
@@ -115378,6 +117706,12 @@ GRANT ALL ON TABLE public.phoenix_crm_field_camera_releases TO service_role;
 GRANT ALL ON TABLE public.phoenix_crm_focus_customers TO service_role;
 
 --
+-- Name: TABLE phoenix_crm_integrity_rejudge; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.phoenix_crm_integrity_rejudge TO service_role;
+
+--
 -- Name: TABLE phoenix_crm_late_visits; Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -116221,6 +118555,42 @@ GRANT ALL ON TABLE public.sato_email_sends TO service_role;
 GRANT ALL ON TABLE public.sato_email_templates TO service_role;
 
 --
+-- Name: TABLE satoslim_ad_spend_accounts; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_ad_spend_accounts TO service_role;
+
+--
+-- Name: TABLE satoslim_ad_spend_alerts; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_ad_spend_alerts TO service_role;
+
+--
+-- Name: TABLE satoslim_ad_spend_days; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_ad_spend_days TO service_role;
+
+--
+-- Name: TABLE satoslim_ad_spend_splits; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_ad_spend_splits TO service_role;
+
+--
+-- Name: TABLE satoslim_comment_replies; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_comment_replies TO service_role;
+
+--
+-- Name: TABLE satoslim_comment_settings; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_comment_settings TO service_role;
+
+--
 -- Name: TABLE satoslim_meta_health; Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -116243,6 +118613,18 @@ GRANT ALL ON TABLE public.satoslim_order_returns TO service_role;
 --
 
 GRANT ALL ON TABLE public.satoslim_order_sync_state TO service_role;
+
+--
+-- Name: TABLE satoslim_tiktok_spend_days; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_tiktok_spend_days TO service_role;
+
+--
+-- Name: TABLE satoslim_tiktok_spend_state; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_tiktok_spend_state TO service_role;
 
 --
 -- Name: TABLE satoslim_whatsapp_auto_replies; Type: ACL; Schema: public; Owner: postgres

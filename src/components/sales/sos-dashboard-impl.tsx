@@ -488,7 +488,7 @@ export function SosDashboard({
   return (
     <div className={`space-y-6 pb-12 ${loading ? "pointer-events-none opacity-60" : ""}`}>
       <AdminPageHero
-        eyebrow="Sales Intelligence"
+        eyebrow="Sales"
         icon={<Network className="h-4 w-4" />}
         title="Source of Sales Dashboard"
         description="Actual sales performance from distributor uploads — month-over-month momentum, channel mix, regional breakdown, Pareto product rankings, top customers, and value trends over time."

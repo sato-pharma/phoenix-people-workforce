@@ -103,6 +103,9 @@ async function byOpeningCv(sessions: readonly LinkableSession[]): Promise<Map<st
   return proposed;
 }
 
+/** How the intake writes a sender down: a number with its "+", a WhatsApp username's id as it is. */
+const senderIdentifier = (waId: string) => (/^\d+$/.test(waId) ? `+${waId}` : waId);
+
 /**
  * Rule 3: the sender's candidate, only when every CV the number sent became that one candidate. A
  * number whose CVs became two or more people is a forwarder, and its conversation stays unjoined.
@@ -118,7 +121,7 @@ export async function bySendersOnlyCandidate(sessions: readonly LinkableSession[
         supabase
           .from(INTAKE_TABLE)
           .select("id,sender_identifier,candidate_id")
-          .in("sender_identifier", batch.map((waId) => `+${waId}`))
+          .in("sender_identifier", batch.map(senderIdentifier))
           .not("candidate_id", "is", null)
           .order("id", { ascending: true })
           .range(from, to),
@@ -135,7 +138,7 @@ export async function bySendersOnlyCandidate(sessions: readonly LinkableSession[
 
   const proposed = new Map<string, string>();
   for (const session of sessions) {
-    const found = candidatesBySender.get(`+${session.wa_id}`);
+    const found = candidatesBySender.get(senderIdentifier(session.wa_id ?? ""));
     if (found && found.size === 1) proposed.set(session.id, [...found][0]);
   }
   return proposed;
@@ -143,6 +146,9 @@ export async function bySendersOnlyCandidate(sessions: readonly LinkableSession[
 
 /** The three rules, surest first. One list, so the page and the bot walk them in the same order. */
 export const SESSION_LINK_RULES = [byBotLink, byOpeningCv, bySendersOnlyCandidate] as const;
+
+/** The first two. The third says only that nobody else is known: a friend's CV can be the first a number sends. */
+export const SURE_SESSION_LINK_RULES = [byBotLink, byOpeningCv] as const;
 
 /** Which of these candidate ids exist. A merge can leave rule 1 pointing at a deleted row. */
 async function existingCandidateIds(ids: readonly string[]): Promise<Set<string>> {
@@ -161,9 +167,12 @@ async function existingCandidateIds(ids: readonly string[]): Promise<Set<string>
  * rule reaches — a forwarder's, or one whose CV is not a candidate yet — is absent. Throws on a failed
  * read; the bot's callers catch it and simply wait for the next answer or the intake backfill.
  */
-export async function linkSessionsToCandidates(sessions: readonly LinkableSession[]): Promise<Map<string, string>> {
+export async function linkSessionsToCandidates(
+  sessions: readonly LinkableSession[],
+  rules: ReadonlyArray<(typeof SESSION_LINK_RULES)[number]> = SESSION_LINK_RULES,
+): Promise<Map<string, string>> {
   const joined = new Map<string, string>();
-  for (const rule of SESSION_LINK_RULES) {
+  for (const rule of rules) {
     const open = sessions.filter((session) => !joined.has(session.id));
     if (open.length === 0) break;
     const proposed = await rule(open);

@@ -161,6 +161,13 @@ const JOBS = {
     schedule: { hours: [8], minutes: [30], mdays: [-1], months: [-1], wdays: [-1] },
     requestTimeout: 300,
   },
+  "satoslim-returns-reminder": {
+    title: "Phoenix — Satoslim returns reminder",
+    path: "/api/cron/satoslim-returns-reminder",
+    // 11:00 Cairo every day, Fridays included (owner, 22 Dec 2026), matching JOB_SCHEDULES. One short email.
+    schedule: { hours: [11], minutes: [0], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 300,
+  },
   "satoslim-meta-health": {
     title: "Phoenix — Satoslim Meta account health",
     path: "/api/cron/satoslim-meta-health",
@@ -169,6 +176,23 @@ const JOBS = {
     // the page and its Instagram account), answered in a few seconds. With no META_MARKETING_ACCESS_TOKEN the
     // run answers { ran: false } and reads nothing.
     schedule: { hours: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23], minutes: [57], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 300,
+  },
+  "satoslim-ad-spend": {
+    title: "Phoenix — Satoslim Meta ad spend",
+    path: "/api/cron/satoslim-ad-spend",
+    // Every hour at :25 (owner, 22 Dec 2026), matching JOB_SCHEDULES. Read-only: what each Meta campaign spent over the
+    // last ten Cairo days, about a dozen GETs answered in some four seconds. With no META_MARKETING_ACCESS_TOKEN the
+    // run answers { ran: false } and reads nothing. The same run reads TikTok's campaigns once their key is set.
+    schedule: { hours: [-1], minutes: [25], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 300,
+  },
+  "satoslim-comment-replies": {
+    title: "Phoenix — Satoslim comment replies",
+    path: "/api/cron/satoslim-comment-replies",
+    // Every five minutes on minutes ending 3 and 8 (owner, 22 Dec 2026), matching JOB_SCHEDULES. Off by default:
+    // with the switch off the run reads nothing on Meta and sends nothing.
+    schedule: { hours: [-1], minutes: [3, 8, 13, 18, 23, 28, 33, 38, 43, 48, 53, 58], mdays: [-1], months: [-1], wdays: [-1] },
     requestTimeout: 300,
   },
   "brick-move-drain": {
@@ -481,6 +505,23 @@ const JOBS = {
     // One careers-list read, one Google sign-in, then at most 40 inspections four at a time, each cut at
     // 15 seconds, and at most one message.
     requestTimeout: 300,
+  },
+  "clinical-trials-refresh": {
+    title: "Phoenix — clinical trials weekly read",
+    path: "/api/cron/clinical-trials-refresh",
+    // 08:53 Cairo on Sunday (owner, 22 Dec 2026): reads ClinicalTrials.gov, free and with no key, for every
+    // product on the Clinical Trials list. On wday 0 (Sunday — cron-job.org counts 0=Sunday, matching the
+    // `53 8 * * 0` in JOB_SCHEDULES and docs/observability.md). Two products at a time, and no message.
+    schedule: { hours: [8], minutes: [53], mdays: [-1], months: [-1], wdays: [0] },
+    requestTimeout: 300,
+  },
+  "fuel-price-watch": {
+    title: "Phoenix — fuel price watch",
+    path: "/api/cron/fuel-price-watch",
+    // 09:13 Cairo daily (owner, 23 Dec 2026): two public pages read, 20 seconds each at most, and one notice
+    // to the Super Admin when petrol changes. Matches JOB_SCHEDULES exactly.
+    schedule: { hours: [9], minutes: [13], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 60,
   },
   "job-heartbeat-sweep": {
     title: "Phoenix — job heartbeat sweep",

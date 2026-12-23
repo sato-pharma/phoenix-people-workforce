@@ -2786,7 +2786,7 @@ export function EmployeeManagement({
           </div>
         }
         description=""
-        eyebrow="Workforce Intelligence"
+        eyebrow="Workforce"
         icon={<Building2 className="h-3.5 w-3.5" />}
         title="Employee Master Data"
       />

@@ -32,6 +32,7 @@ import {
   MapPinCheck,
   MapPinned,
   MessageCircle,
+  MessageSquareReply,
   Package,
   PackageCheck,
   PackageSearch,
@@ -146,7 +147,7 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   // No `permission`: the door is the QPPV's HR id (canOpenPvTrainingEvidence), carried in by the flag.
   { label: "PV training", fullLabel: "PV Training Evidence", href: "/employee-portals/pv-training-evidence", icon: FileText, flags: ["showPvTrainingEvidenceTab"] },
   { label: "Analytics", fullLabel: "Attendance Analytics", href: "/employee-portals/fingerprint-analytics", icon: Fingerprint, flags: ["showFingerprintReportTab"], permission: { resource: "attendance", action: "read" } },
-  // Sales Intelligence (Product / Group Product Managers)
+  // Sales pages (Product / Group Product Managers)
   // Sales vs Target leads the sales group: it is the field force's daily dashboard and the only
   // sales destination a Medical Rep can open, so it must be reachable from the phone bottom bar
   // rather than the desktop sidebar alone.
@@ -155,7 +156,7 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   // Daily Forecast — the CNS reps' boxes for today, a Phoenix CRM tab (owner, 2026-10-01). No
   // `permission`: the gate is the module's own answer (`forecastIsOffered`), carried in by the flag.
   { label: "Daily Forecast", fullLabel: "Daily Forecast", href: "/employee-portals/field-crm/forecast", icon: PackageCheck, flags: ["showDailyForecastTab"] },
-  { label: "ROI", fullLabel: "ROI Intelligence", href: "/employee-portals/roi", icon: Target, flags: ["showRoiIntelligenceTab"] },
+  { label: "ROI", fullLabel: "ROI Dashboard", href: "/employee-portals/roi", icon: Target, flags: ["showRoiIntelligenceTab"] },
   { label: "SoS", fullLabel: "Source of Sales", href: "/employee-portals/source-of-sales", icon: ChartColumnBig, flags: ["showSourceOfSalesTab"], permission: { resource: "sales", action: "read" } },
   // The three sales destinations below plus My Visits/Team Calendar further down were in the
   // sidebar but never in this registry, so the mobile bottom bar and the profile quick-nav grid
@@ -224,6 +225,9 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   // Satoslim WhatsApp chats — Ahmed Amin by HR id (owner, 8 Dec 2026). No `permission`: the door is
   // canViewSatoslimChats, carried in by the flag.
   { label: "Satoslim chats", fullLabel: "Satoslim WhatsApp Chats", href: "/employee-portals/satoslim/chats", icon: MessageCircle, flags: ["showSatoslimChatsTab"] },
+  // Satoslim comments — Hossam Reda by HR id (owner, 23 Dec 2026). No `permission`: the door is
+  // canAnswerSatoslimComments, carried in by the flag.
+  { label: "Comments", fullLabel: "Satoslim Comments", href: "/employee-portals/satoslim/comments", icon: MessageSquareReply, flags: ["showSatoslimCommentsTab"] },
   { label: "Visits", fullLabel: "My Visits", href: "/employee-portals/visits", icon: MapPinned, flags: ["showMyVisitsTab"], permission: { resource: "crm_visits", action: "read" } },
   // Phoenix CRM — the rep's own customer list, weekly plan, visits and reports. Beside My Visits
   // because the button inside that page was its only door until 2026-09-23. No `permission`: the
@@ -259,6 +263,7 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   // Monthly Marketing Functions and Marketing Field Visit Feedback (2026-11-10)
   { label: "Functions", fullLabel: "Marketing Functions", href: "/employee-portals/marketing-functions", icon: ClipboardList, flags: ["showMarketingFunctionsTab"], permission: { resource: "marketing_functions", action: "read" } },
   { label: "Feedback", fullLabel: "Field Visit Feedback", href: "/employee-portals/marketing-feedback", icon: ClipboardCheck, flags: ["showMarketingFeedbackTab"], permission: { resource: "marketing_field_feedback", action: "read" } },
+  { label: "Trials", fullLabel: "Clinical Trials", href: "/employee-portals/clinical-trials", icon: FlaskConical, flags: ["showMarketingFunctionsTab"], permission: { resource: "marketing_functions", action: "read" } },
   // Marketing Requests
   { label: "Validation", fullLabel: "Customer Validation", href: "/employee-portals/marketing-requests/validation", icon: ShieldCheck, flags: ["showMarketingValidationTab"] },
   { label: "Marketing", fullLabel: "Marketing Requests", href: "/employee-portals/marketing-requests", icon: Send, flags: ["showMarketingRequestsTab"] },

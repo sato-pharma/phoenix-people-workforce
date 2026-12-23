@@ -34,7 +34,7 @@ import type { OrgSeat } from "@/lib/phoenix-crm/scope";
 import { callPhoenixCrm, selectByIds, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { shareAcrossLinesQuietly } from "@/lib/phoenix-crm/server/line-twins";
 import { loadPhoenixCrmOrg } from "@/lib/phoenix-crm/server/org";
-import { recordPlaceSignboard, rereadHeldPlaceSignboard } from "@/lib/phoenix-crm/server/signboard-check";
+import { boardReadForStoredPlace, recordPlaceSignboard, rereadHeldPlaceSignboard } from "@/lib/phoenix-crm/server/signboard-check";
 import {
   heldReviewNeedsFullName,
   notifyValidationReviewWaiting,
@@ -140,6 +140,16 @@ export async function approveHeldSignboardBySystem(reviewId: string, note: strin
   return true;
 }
 
+/** Whether a held review still waits, asked after the system's approve did not land: no means somebody decided it first, or it could not be read. Never throws. */
+async function heldReviewStillWaits(reviewId: string): Promise<boolean> {
+  try {
+    const { data, error } = await getSupabaseAdmin().from("phoenix_crm_validation_reviews").select("status").eq("id", reviewId).maybeSingle();
+    return !error && (data as Row | null)?.status === "pending";
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Read one held place once more and act on what the read says. Never throws: it runs after a rep's
  * reply and inside a cron, and the place is already saved and held whatever happens here.
@@ -153,12 +163,16 @@ export async function settleHeldSignboard(
   context: { seat: OrgSeat | undefined },
 ): Promise<HeldSignboardSettlement> {
   try {
-    const read = await rereadHeldPlaceSignboard({
-      customerName: place.customerName,
-      listType: place.listType,
-      photoBrick: place.photoBrick,
-      photoPath: place.photoPath,
-    });
+    // One board, read once (owner, 20 Dec 2026): a doctor photographed since in front of the same board
+    // may have had it read with this one's name on it — that confirms him without another read of his.
+    const read =
+      (await boardReadForStoredPlace(place.placeId, { customerName: place.customerName, listType: place.listType })) ??
+      (await rereadHeldPlaceSignboard({
+        customerName: place.customerName,
+        listType: place.listType,
+        photoBrick: place.photoBrick,
+        photoPath: place.photoPath,
+      }));
     // No key, or a reader that never answered (out of credit, down, timing out), is no read at all:
     // nothing is spent, and the place waits for the next run.
     if (!heldSignboardReadHappened(read)) return "unread";
@@ -183,7 +197,19 @@ export async function settleHeldSignboard(
     }
     await recordPlaceSignboard(place.placeId, heldSignboardCheckToKeep(read, reads, outcome));
 
-    if (outcome === "approve") return (await approveHeldSignboardBySystem(place.reviewId)) ? "approved" : "lost";
+    if (outcome === "approve") {
+      if (await approveHeldSignboardBySystem(place.reviewId)) return "approved";
+      // 🔴 A CONFIRMED SIGN WHOSE APPROVAL DID NOT LAND IS HANDED TO HIM, NEVER LEFT IN SILENCE (23 Dec 2026,
+      // the code review). The read above is spent, so the hourly queue never meets this place again, and
+      // `lost` told nobody. `lost` is only a review he decided first; one still waiting is one the approve
+      // call failed on, and he is told now, as for any hold the system gives up on.
+      if (!(await heldReviewStillWaits(place.reviewId))) return "lost";
+      await recordPlaceSignboard(place.placeId, heldSignboardCheckToKeep(read, SIGNBOARD_HELD_MAX_READS, "done"));
+      if (!place.isTest && context.seat) {
+        await notifyValidationReviewWaiting({ customerName: place.customerName, repHrId: place.repHrId, reviewId: place.reviewId, seat: context.seat });
+      }
+      return "done";
+    }
     if (outcome === "done" && !place.isTest && context.seat) {
       await notifyValidationReviewWaiting({
         customerName: place.customerName,

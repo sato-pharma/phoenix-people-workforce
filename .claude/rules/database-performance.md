@@ -30,4 +30,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔴 **`phx_auth_session_bundle` KEYS A TEST ACCOUNT ON THE EMPLOYEE IT MIRRORS — A KEY, NEVER A DECISION** (15 Dec 2026, `20261215174808`). It used to key on the test account's own blank `hr_id`, so the app read that employee in a second call on every request (265 in an hour for one test login). The mirrored person is still read fresh each time, so a test account stops the day that person leaves; every refusal stays in `resolveSessionState`, and its second read stays when the key differs AND when the ten-minute copy stands in for a failed login call: a test account is never let in on the copy alone. A change to this function is rehearsed over every account in a rolled-back block first: each sign-in runs it. Pinned by `tests/auth-session-bundle.test.ts` and `tests/fewer-employees-reads.test.ts`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (0):** none filed under this module yet.
+**Memory notes (8):** `.claude/module-notes/database-performance.md` — open it before acting on anything this module's notes may cover.

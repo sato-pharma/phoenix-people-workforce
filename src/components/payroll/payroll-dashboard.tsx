@@ -5,12 +5,12 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
+  ChartColumnBig,
   CheckCircle,
   Download,
   FileCheck2,
   FileSpreadsheet,
   Gauge,
-  Sparkles,
   Upload,
 } from "lucide-react";
 import Link from "next/link";
@@ -2937,7 +2937,7 @@ function IntelligenceSkeleton() {
         ))}
       </div>
       <p className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-phx-accent">
-        Analyzing payroll intelligence...
+        Analyzing payroll...
       </p>
     </Card>
   );
@@ -2958,14 +2958,14 @@ function AiPayrollInsights({
         <div>
           <div className="flex items-center gap-2">
             <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-phx-accent/10 text-phx-accent shadow-[0_0_18px_rgba(249,115,22,0.18)]">
-              <Sparkles className="h-4 w-4" />
+              <ChartColumnBig className="h-4 w-4" />
             </span>
             <div>
               <h2 className="text-base font-semibold uppercase tracking-[0.08em] text-text">
-                AI Payroll Insights
+                Payroll Insights
               </h2>
               <p className="text-sm text-text-secondary">
-                Data-driven intelligence recalculated from the current filtered payroll scope.
+                Data-driven analysis recalculated from the current filtered payroll scope.
               </p>
             </div>
           </div>
@@ -3139,7 +3139,7 @@ function ExecutiveActionPanel({
   const topAlert = alerts.find((alert) => alert.risk !== "Low");
   const nextAction =
     topAlert?.action ??
-    (readiness >= 85 ? "Approve payroll when governance review is complete." : "Review payroll intelligence signals before approval.");
+    (readiness >= 85 ? "Approve payroll when governance review is complete." : "Review payroll analysis signals before approval.");
 
   return (
     <Card className="overflow-hidden border-orange-200 bg-gradient-to-br from-white via-white to-orange-50/55">

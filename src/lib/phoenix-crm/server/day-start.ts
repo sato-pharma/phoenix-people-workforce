@@ -69,9 +69,17 @@ export async function loadDayStartsBySeat(
   seatIds: ReadonlyArray<string>,
   isTest: boolean,
   date: string,
+  options: { rows?: ReadonlyArray<Row> } = {},
 ): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   if (seatIds.length === 0) return out;
+  // The Team tab's one call (team-board-rows.ts) already holds the day's starts for these seats.
+  if (options.rows) {
+    for (const row of options.rows) {
+      if (typeof row.started_at === "string") out.set(String(row.seat_id), row.started_at);
+    }
+    return out;
+  }
   const supabase = getSupabaseAdmin();
   // Four chunks at a time, merged in chunk order (2026-10-31, "fix the slowest five pages"): on a wide scope the chunks
   // were read one after another.

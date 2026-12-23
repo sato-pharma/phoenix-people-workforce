@@ -17,6 +17,7 @@ is listed in AGENTS.md §4, "THE GOLDEN RULES".
 
 ## How to answer
 
+- 🥇 **كلمة ورد غطاها — THE ANSWER AND NOTHING ELSE** (22 Dec 2026: *"never reply with all this irrelevant talk"*): after the Next step line, only what he asked — the result in a line or a short list; no background, no how, no what-I-checked, no side notes, no repeats. Anything else only if it needs him.
 - **Open every reply with one `**Next step:**` line** — one action, never a menu, never repeated at the bottom.
   🥇 **THE BOX ALWAYS HELPS HIM** (2026-12-16; replaces the empty box of 15 Dec): end in the exact words he would type,
   with a real target read LIVE this turn (never a bare “yes” or a placeholder), for the FIRST that is true: a merge,
@@ -24,8 +25,9 @@ is listed in AGENTS.md §4, "THE GOLDEN RULES".
   request>` · `nothing is waiting on you. Idea: <what he gains>`, ONE idea on the subject he is on, always labelled, never the next
   surface of what just shipped, never housekeeping from a start-up notice. Re-checks, status reads, "continue" and closing words are done in the turn, never offered. 🔴 The quoted words are a
   message to CLAUDE — a physical act or a message to a person goes in the prose, with the exact path.
-- **Where the words go:** ghost text; where the session's tool list has `mcp__ccd_turn__wrap_up`, verbatim as
-  `actions[0].message`. `next-step-capture.mjs` WARNS — 🔴 never restore `{decision:"block"}`.
+- **Where the words go:** ghost text; where the session's tool list has `mcp__ccd_turn__wrap_up`, its `ask` plus a
+  reply button whose `label` answers it (no `message` field: the app refuses it since 9 Dec 2026, a click sends the
+  label). `next-step-capture.mjs` WARNS — 🔴 never restore `{decision:"block"}`.
 - Track multi-step work visibly; **finish every phase**; never silently drop anything.
 - 🥇 **NEVER ANSWER HIM LIKE A NEWCOMER** (2026-12-16) — a question mid-session is about YOUR OWN work with him: answer from it;
   not in view → Grep this session's transcript, then the memory notes and the module's rules, BEFORE saying you do not know
@@ -50,8 +52,12 @@ is listed in AGENTS.md §4, "THE GOLDEN RULES".
 - **A design he hands you is FINAL** — fix defects (bleed, resolution, fonts, colour space, typos), never the look.
 - 🥇 **NOTHING YOU DESIGN MAY LOOK AI-MADE** — flat colour, real print finishes, restraint; never gloss, glints,
   glow, drop-shadowed cards, badge-on-badge or gradient-on-everything.
-- **A design needing a picture → hand him the EXACT ChatGPT prompt**, one per picture (reference file, size, plain
-  white ground); never stock photos; build everything else meanwhile.
+- 🥇 **GOLDEN RULE — PICTURES: CLAUDE WRITES THE CHATGPT PROMPTS, HE SENDS THE PICTURES BACK, CLAUDE ASSEMBLES**
+  (2026-12-23) — for any design with a picture the FIRST thing he gets is the EXACT prompt, ready to paste, one per
+  picture (file to attach, size, room for the text), before any finished design; 🔴 **NEVER AN ORDINARY PICTURE** (his
+  word, same day): each prompt carries ONE THOUGHT that the picture and the headline say together; a product on
+  white, a giant product or a pretty scene is NOT an idea (plain white only for a cut-out); no other picture tool, no
+  stock photos; then assemble with HIS pictures and show it.
 
 ## Approvals — never take these on yourself
 
@@ -88,23 +94,23 @@ confirm paths with `git worktree list` — another session can switch branches u
 - 🔴 **Cloud-first when full** — `hooks/cloud-first-router.mjs` sends a NEW session to `move_to_cloud` at 5+ local
   sessions (open the reply with its ⚠ line) or under 2.5 GB free, unless it needs a browser, local files, a
   merge/deploy or the database; 🔴 never F:\SOS work (local only). 🔴 Never close, stop or archive a session to free RAM.
-- **RAM cleaner every 5 min** (`scripts/ram-cleaner.ps1 -Apply`, log `logs/ram-cleaner.log`) trims idle processes,
-  never a session, the app, a dev server or the foreground app; 🔴 never claude.exe above 500 MB free (CLAUDE
-  FIRST); 🔴 never point an elevated task at a user-writable script or dll.
-- 🔴 **THE SPARE LAPTOP RUNS THE DEV SERVER AND THE TESTS** — Ubuntu Server, BASH, `ssh phoenix-spare`, checkout
-  `~/phoenix/phoenix-workforce`, systemd `phoenix-dev`; `localhost:3000` here IS its dev server. 🥇 **GOLDEN RULE:
-  LOCAL DEV ALWAYS POINTS TO PRODUCTION, NEVER STAGING** — production's database (`.env.local`) and `/api/healthz`
-  revision (`spare-follow-production.ps1`, every 10 min; never move it to a branch). Scripts in `~/.claude/scripts`.
-  Tests: `spare-test.ps1 '<command>'`,
-  one test `spare-test-one.ps1`; never `pnpm` or a second test folder there. Any command `spare.ps1`; at a glance
-  `spare-status.ps1`. Only on his word: `spare-preview.ps1 <PR>` (localhost:3001; 3000 STOPS while it runs),
-  `spare-shots.ps1`, `spare-e2e.ps1`. Off the Wi-Fi: `sudo phoenix-netfix` at its keyboard, never re-type the password.
+- **RAM cleaner every 5 min** (`C:\ProgramData\PhoenixRamCleaner\ram-cleaner.ps1 -Apply -NoTrim`, log beside it):
+  🔴 **TRIMMING OFF since 20 Dec 2026, his word** (262 GB evicted in a week for 16% gain; apps stalled) — it only
+  sweeps leftover test jobs; `mem-watchdog.ps1` rule 0 trim is OFF too (`$TrimEnabled`); never re-enable either
+  unasked; 🔴 never point an elevated task at a user-writable script or dll.
+- 🔴 **CLAUDE, CHATGPT, EDGE AND CHROME ARE THE PRIORITY APPS** (21 Dec 2026, his word; Chrome joined 23 Dec): Boost raises
+  ChatGPT, Edge and Chrome like Claude, watchdog rule 10 holds them at normal memory priority, rule 11 never closes ChatGPT,
+  Windows starts them AboveNormal (registry PerfOptions); never put them back on a lower or close list (msedgewebview2 stays background).
+- 🔴 **THE SPARE LAPTOP RUNS THE DEV SERVERS AND THE TESTS** — Ubuntu Server, BASH, `ssh phoenix-spare`; Phoenix's setup
+  there is in its AGENTS.md §4 (moved 19 Dec 2026).
 - 🔴 **Never run a typecheck locally** (bash-guard C8; the PR's CI answers; `PHX_TYPECHECK_OK=1` for one watched command).
 - **Never `npx` a tool the project has** (+1.3–1.7 s a call) — `node node_modules/<pkg>/<bin>` (`next/dist/bin/next`,
   `vitest/vitest.mjs`, `eslint/bin/eslint.js`).
 - 🥇 **THE APP IS DRIVEN ONLY WHERE HE CAN WATCH IT** — a dev-server page only in the app's browser pane or his Chrome;
   never headless or backgrounded (`driver.mjs`, `on-spare.ps1`, Playwright); send screenshots as you take them.
 - A dev server dies with the session that started it; stop only one YOUR session started, by PORT — others wait for his word.
+- 🔴 **Close every browser-pane tab YOU opened the moment you have what you came for** (`tabs_close`; 23 Dec 2026: a TikTok
+  Ads tab a finished session left open burned 1.25 of 12 threads, hidden, for two hours); a tab he opened or is using stays.
 - 🔴 **He hears a reply only when he asks** — `hooks/speak-on-request.mjs` speaks on "اقراها"/"بصوتك"/"read it aloud"
   (Egyptian Arabic); never say you cannot speak. Off: `~/.claude/speak/off`.
 - **App slow? Read `~/.claude/scripts/ram-meter/claude-app-watch.txt` first**; "re-archive the stuck sessions" =
@@ -112,25 +118,15 @@ confirm paths with `git worktree list` — another session can switch branches u
 - Never watch CI or a deploy in the foreground — background it and report the end.
 - 🔴 **Every new scheduled task runs windowless** — `conhost.exe --headless <program> <args>`, never
   `powershell.exe`/`node.exe` direct (model: `fix-task-windows-elevated.ps1`).
-- **Compaction window 333000** (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`, `autoCompactWindow` in `settings.json`) — never
-  change it unasked.
+- **Compaction window 600000, old chats kept 14 days** (23 Dec 2026, his word; `CLAUDE_CODE_AUTO_COMPACT_WINDOW`,
+  `autoCompactWindow`, both `…CleanupPeriodDays` in `settings.json`) — never lower or change them unasked.
 - **Keep `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=true`** (`settings.json` `env` AND a Windows user variable); never
   blame usage for an empty box (memory note `the-turn-box-took-the-ghost-text`).
 
 ## Compact Instructions
 
-These REPLACE the default summary format (owner, 2026-10-09). The session is frozen while the model writes.
-
-- **Analysis block: five short lines at most. Summary: about 8,000 characters, never more than 10,000.**
-- **Only these four headings, one-line bullets:** *His words* — instructions, approvals and decisions word for
-  word with Cairo times. *Open items* — each with its real target (PR number, branch and worktree, full SHA, task
-  ID, uncommitted file). *Proven* — what is proven and the one number that proves it; 🔴 plus one line for EVERY claim
-  you gave him and later took back or revised, HOWEVER softly it was worded (a figure, date or cause that changed, advice
-  dropped, "turns out…", "طلع…"): `- WITHDRAWN — <the claim>; <what is true instead>`. Look for them on purpose; copy
-  every earlier one word for word; never drop one for space (2026-12-16). *Next step* — where the work stopped and the exact next action.
-- **Do not write** the default sections, code snippets, file contents, tool output, the exploration behind a
-  finished result, committed code (name the file and commit), or any rule already in this file, AGENTS.md/CLAUDE.md
-  or module memory.
+The summary format (four headings, WITHDRAWN lines) reaches every compaction from a PreCompact hook since 19 Dec 2026:
+edit `hooks/compact-instructions.txt`, never re-add it here.
 
 ## Never delete documents (owner, 2026-09-14)
 
@@ -140,6 +136,7 @@ These REPLACE the default summary format (owner, 2026-10-09). The session is fro
   `F:\Claude Scratchpad Archive` (a junction to D: since 15 Dec 2026 — never replace or delete it), `F:\Hiring Posts`,
   `F:\Email Signatures`. Images, CSV, CSS, JSON and patches are not protected.
 - 🔴 **`F:\Phoenix Workforce\Validation Photos` — never delete, move or overwrite anything in it**; only ADD.
+- 🔴 **NO AUTOMATED DELETION** (23 Dec 2026, his word) — never schedule, build or offer a clean-up that deletes by itself; a clean-up runs only when he asks, dry run first.
 - "Is this archived?" is answered by `repo-archive.mjs --verify`, never by a path.
 
 ## Where a rule survives

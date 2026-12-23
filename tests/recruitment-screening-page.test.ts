@@ -811,7 +811,18 @@ export async function runRecruitmentScreeningPageTests() {
   // `zoom`, not `transform: scale()`. transform does not affect layout, so the scaled document
   // keeps its original box and the scroll container either clips the last page or leaves a screen
   // of empty grey under it. zoom reflows, so the container is simply the right size.
-  assert.match(viewer, /style=\{\{ zoom \}\}/, "the fit must be applied with CSS zoom, which reflows");
+  // (`--cv-zoom` rides beside it, 20 Dec 2026: the stylesheet needs the number to size a link's
+  // tap area in screen pixels.)
+  assert.match(viewer, /style=\{\{ zoom(?:, "--cv-zoom": zoom)? \}/, "the fit must be applied with CSS zoom, which reflows");
+  // The zoom bar inside the CV stays in view when a zoomed CV is panned sideways (owner, 20 Dec
+  // 2026: "keep the zoom buttons in view when a CV is panned"). `top-0` alone held it scrolling
+  // down; panned 300px on a 375px phone the bar slid off with the page and 0 of its 3 buttons
+  // stayed on screen. `left-0` pins it to the box's left edge: 3 of 3, measured in a browser.
+  const insideBar = viewer.match(/<div className="(sticky [^"]*)">\s*\{zoomControls\}/);
+  assert.ok(insideBar, "the viewer still draws its own sticky zoom bar around the controls");
+  const barClasses = insideBar[1].split(/\s+/);
+  assert.ok(barClasses.includes("top-0"), "the zoom bar holds its place scrolling down");
+  assert.ok(barClasses.includes("left-0"), "and scrolling sideways, so the buttons never leave the screen with a panned page");
   // The pin must match a real STYLE, never prose. The component explains at length why it does NOT
   // use transform, and the first cut of this pin read that explanation as the violation it warns
   // against — it turned the required `validate` job red on its own head, 2026-08-27. A CSS value in

@@ -185,7 +185,7 @@ export type ValidationReviewRow = {
    */
   systemStillReading: boolean;
   /**
-   * Whether the board shows this row with no decider chosen: waiting, decided in the last 14 days, or a
+   * Whether the board shows this row whatever is chosen (`needsOlderDecisions`): waiting, decided in the last 14 days, or a
    * rejection still taken back within 90. Always true unless the read asked for `everyDecision`.
    */
   recent: boolean;
@@ -289,6 +289,12 @@ export type ValidatedPlaceRow = {
     retake?: boolean;
     /** What the reader said stops the name being read; `none` is a legible sign that did not confirm. */
     problem?: SignboardPhotoProblem | null;
+    /**
+     * Set when this photo was never read because ANOTHER photo of the same board, taken this many metres
+     * away, had already been read with his name on it (owner, 20 Dec 2026). Null when the distance is
+     * unknown; absent on a photo read itself.
+     */
+    readFromMeters?: number | null;
   } | null;
   /**
    * Which photo this place's evidence IS — the sign on a building, or the timetable of a polyclinic —

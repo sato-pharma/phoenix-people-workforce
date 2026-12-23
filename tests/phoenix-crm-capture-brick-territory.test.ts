@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 
+import { addressNeighbourhood, brickNamedByAddress, GOOGLE_NAME_WIDER_THAN_BRICK, placeNameKey } from "@/lib/crm/address-brick-name";
 import { fileBrickForPoint, resolveBrickForPoint } from "@/lib/crm/brick-geo";
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -192,5 +193,247 @@ export function runPhoenixCrmCaptureBrickTerritoryTests() {
     // Nothing is invented where there is nothing to file.
     assert.deepEqual(fileBrickForPoint(GIRGA_CLINIC.lat, GIRGA_CLINIC.lon, [], { areaCodes: ["UE6"], ...FILING }), { filed: null, measured: null }, "no centroids, no brick");
     assert.deepEqual(fileBrickForPoint(null, null, SOHAG_BRICKS, { areaCodes: ["UE6"], ...FILING }), { filed: null, measured: null }, "no point, no brick");
+  }
+
+  runAddressPicksTheBrickTests();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────────
+// 8. THE CLINIC'S ADDRESS PICKS THE BRICK WHEN IT NAMES ONE OF THE REP'S OWN BRICKS (owner,
+// 2026-12-21: "Address picks the brick").
+//
+// Measured on Mohamed Hamed's Cairo East 1 list (SEAT-AIF-REP-CA3) that evening: three clinics whose
+// Google address named one of his bricks were filed in another, because that brick's centre was a
+// little nearer. The coordinates and centres below are production's, to six and five decimals.
+// ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+const cairoEast = (brickId: string, brickName: string, lat: number, lon: number) => ({
+  areaCode: "CA3",
+  areaName: "Cairo East 1",
+  brickId,
+  brickName,
+  lat,
+  lon,
+  regionCode: "CA",
+  regionName: "Cairo",
+});
+const MATAREYA = cairoEast("B11-10", "المطريه", 30.1254, 31.31813);
+const AIN_SHAMS_EAST = cairoEast("B11-11", "عين شمس الشرقيه", 30.1301, 31.327);
+const AIN_SHAMS_WEST = cairoEast("B11-12", "عين شمس الغربيه", 30.12869, 31.3127);
+const ARAB_EL_HESN = cairoEast("B10-8", "عرب الحصن", 30.13095, 31.30412);
+const TOMAN_BAY = cairoEast("B10-14", "طومان باى", 30.0999, 31.31178);
+const HADAYEK_EL_ZEITOUN = cairoEast("B10-12", "حدائق الزيتون", 30.10589, 31.31048);
+const SALIM_EL_AWAL = cairoEast("B10-13", "سليم الأول", 30.11151, 31.31603);
+const ZEITOUN = cairoEast("B10-5", "الزيتون", 30.10315, 31.30142);
+const AMIRIYA = cairoEast("B184-4", "الأميريه", 30.08406, 31.24861);
+const CAIRO_EAST_1 = [MATAREYA, AIN_SHAMS_EAST, AIN_SHAMS_WEST, ARAB_EL_HESN, TOMAN_BAY, HADAYEK_EL_ZEITOUN, SALIM_EL_AWAL, ZEITOUN, AMIRIYA];
+
+function runAddressPicksTheBrickTests() {
+  const own = { areaCodes: ["CA3"], ...FILING };
+  const file = (at: { lat: number; lon: number }, address: string | null, rule = own) =>
+    fileBrickForPoint(at.lat, at.lon, CAIRO_EAST_1, rule, address);
+
+  // ── 8a. The one key: Google's English or Arabic spelling and the brick master's Arabic agree ─────
+  for (const [spoken, brickName] of [
+    ["Ain Shams Sharkeya", "عين شمس الشرقيه"],
+    ["Ein Shams Al Gharbeyah", "عين شمس الغربيه"],
+    ["Arab Al Hoson", "عرب الحصن"],
+    ["Arab El Hesn", "عرب الحصن"],
+    ["tomanbay", "طومان باى"],
+    ["Toman Bay", "طومان باى"],
+    ["Hadayek El Zeitoun", "حدائق الزيتون"],
+    ["Salim Al Awal", "سليم الأول"],
+    ["El Matareya", "المطريه"],
+    ["عين شمس الشرقية", "عين شمس الشرقيه"],
+  ] as const) {
+    assert.equal(placeNameKey(spoken), placeNameKey(brickName), `"${spoken}" names ${brickName}`);
+  }
+  // A part of a place is not the place: North Matareya is not المطريه, East Zeitoun is not الزيتون.
+  for (const [spoken, brickName] of [
+    ["Al Matareyah Al Bahreyah", "المطريه"],
+    ["Al Matareyah Al Gharbeyah", "المطريه"],
+    ["El-Zaytoun Sharkeya", "الزيتون"],
+    ["الزيتون الشرقية", "الزيتون"],
+    ["Al Amireyah Ash Shamaleyah", "الأميريه"],
+  ] as const) {
+    assert.notEqual(placeNameKey(spoken), placeNameKey(brickName), `"${spoken}" does not name ${brickName}`);
+  }
+
+  // ── 8b. Only the neighbourhood is read — never the district, the street, the building or a code ─
+  assert.equal(addressNeighbourhood("8 El-Shaheed Ahmed Esmat, Ain Shams Sharkeya, Ain Shams, Cairo Governorate 4540083, Egypt"), "Ain Shams Sharkeya");
+  assert.equal(addressNeighbourhood("27a Nasouh, st. , tomanbay, el zaitoon, محافظة القاهرة\u202c 4521157, Egypt"), "tomanbay", "Google's Arabic governorate and its direction marks are read too");
+  assert.equal(
+    addressNeighbourhood("4836+WQF, Salim Al Awal, الزيتون الشرقية، قسم الزيتون، محافظة القاهرة\u202c 4521151, Egypt"),
+    "الزيتون الشرقية",
+    "an Arabic comma separates parts, and the street before the neighbourhood is never read",
+  );
+  assert.equal(
+    addressNeighbourhood("Mohamedan Light Hospital (Ain Shams), Shagret Mariem, El Matareya, Cairo Governorate 4533225, Egypt"),
+    "Shagret Mariem",
+    "a building's name is never read, whatever place it mentions",
+  );
+  assert.equal(addressNeighbourhood("595J+RP El Marg, Egypt"), null, "no governorate part, no reading: the last part may be a district");
+  assert.equal(addressNeighbourhood("Ain Shams, Cairo Governorate, Egypt"), null, "a district alone has no neighbourhood");
+  assert.equal(addressNeighbourhood("12 Street, 6th of October, Giza Governorate, Egypt"), null, "a part with a number is never a neighbourhood");
+  assert.equal(addressNeighbourhood(null), null);
+
+  // ── 8c. The three clinics, filed where their address says ───────────────────────────────────────
+  {
+    // Dr. محمود ربيع عصمت: المطريه's centre 514 m, عين شمس الشرقيه's 596 m.
+    const at = { lat: 30.129368, lon: 31.32086 };
+    const address = "8 El-Shaheed Ahmed Esmat, Ain Shams Sharkeya, Ain Shams, Cairo Governorate 4540083, Egypt";
+    assert.equal(file(at, null).filed?.brickName, "المطريه", "the defect: without the address the nearer centre wins");
+    const named = file(at, address);
+    assert.equal(named.filed?.brickName, "عين شمس الشرقيه", "the address names Ain Shams East, so he is filed there");
+    assert.equal(named.filed?.areaCode, "CA3", "in his own area");
+    assert.equal(named.measured?.brickId, named.filed?.brickId, "and the distance recorded is the filed brick's own");
+    assert.equal(km(named.filed?.distanceKm), 0.6, "596 m, never the nearer centre's 514 m");
+  }
+  {
+    const at = { lat: 30.13364, lon: 31.310889 };
+    const address = "48M6+G7G, Arab Al Hoson, El Matareya, Cairo Governorate, Egypt";
+    assert.equal(file(at, null).filed?.brickName, "عين شمس الغربيه");
+    assert.equal(file(at, address).filed?.brickName, "عرب الحصن", "Arab Al Hoson is عرب الحصن, 716 m away, over Ain Shams West's 577 m");
+  }
+  {
+    const at = { lat: 30.104226, lon: 31.314492 };
+    const address = "27a Nasouh, st. , tomanbay, el zaitoon, محافظة القاهرة\u202c 4521157, Egypt";
+    assert.equal(file(at, null).filed?.brickName, "حدائق الزيتون");
+    assert.equal(file(at, address).filed?.brickName, "طومان باى", "a typed-together \"tomanbay\" still names طومان باى");
+  }
+
+  // ── 8d. What the address does NOT settle stays with the nearest centre ──────────────────────────
+  {
+    // Toman Bay's own clinics: the neighbourhood is East Zeitoun, a part of town no brick is named.
+    const tomanBayClinic = { lat: 30.101902, lon: 31.311482 };
+    assert.equal(
+      file(tomanBayClinic, "20 El-Aziz Bellah, El-Zaytoun Sharkeya, Zeitoun, Cairo Governorate 4521152, Egypt").filed?.brickName,
+      "طومان باى",
+      "the district \"Zeitoun\" is never read, so 21 Toman Bay clinics are not pulled into الزيتون",
+    );
+    // The building on Salim Al Awal street: the street shares سليم الأول's name and is never read.
+    const salimBuilding = { lat: 30.104826, lon: 31.31181 };
+    assert.equal(
+      file(salimBuilding, "4836+WQF, Salim Al Awal, الزيتون الشرقية، قسم الزيتون، محافظة القاهرة\u202c 4521151, Egypt").filed?.brickName,
+      "حدائق الزيتون",
+      "a street is not a neighbourhood",
+    );
+    // North Matareya is not المطريه; the church clinic keeps the nearer centre.
+    const church = { lat: 30.121523, lon: 31.31075 };
+    assert.equal(
+      file(church, "48C6+M8F, Al Kanisa Al Qebtiah, Al Matareyah Al Bahreyah, El Matareya, Cairo Governorate 4533190, Egypt").filed?.brickName,
+      "عين شمس الغربيه",
+      "a part of Matareya does not name المطريه",
+    );
+    // The hospital whose own name says "(Ain Shams)".
+    const hospital = { lat: 30.126824, lon: 31.307975 };
+    assert.equal(
+      file(hospital, "Mohamedan Light Hospital (Ain Shams), Shagret Mariem, El Matareya, Cairo Governorate 4533225, Egypt").filed?.brickName,
+      "عين شمس الغربيه",
+    );
+    // The address agrees with the nearest centre: nothing changes.
+    const agrees = { lat: 30.132296, lon: 31.31399 };
+    assert.equal(file(agrees, "48J7+WJJ, Ezzat Basha, Ein Shams Al Gharbeyah, من، Cairo Governorate, Egypt").filed?.brickName, "عين شمس الغربيه");
+  }
+
+  // ── 8e. Only the seat's OWN area is named into, and only within its reach ───────────────────────
+  {
+    const at = { lat: 30.129368, lon: 31.32086 };
+    const address = "8 El-Shaheed Ahmed Esmat, Ain Shams Sharkeya, Ain Shams, Cairo Governorate 4540083, Egypt";
+    // A rep of another area at the same door: the address names a CA3 brick, which is not his.
+    const neighbour = fileBrickForPoint(at.lat, at.lon, CAIRO_EAST_1, { areaCodes: ["CA2"], ...FILING }, address);
+    assert.equal(neighbour.filed?.brickName, "المطريه", "a neighbouring area's brick is never named into — the nearest centre stands");
+    const vacant = fileBrickForPoint(at.lat, at.lon, CAIRO_EAST_1, { areaCodes: [], ...FILING }, address);
+    assert.equal(vacant.filed?.brickName, "المطريه", "a seat with no area names nothing");
+    // The same name 30 km away is a namesake, past the reach.
+    const farNamesake = cairoEast("FAR-1", "عين شمس الشرقيه", 30.4, 31.32);
+    const far = fileBrickForPoint(at.lat, at.lon, [MATAREYA, farNamesake], own, address);
+    assert.equal(far.filed?.brickName, "المطريه", "a brick named by the address but past the reach is not filed");
+    // Two of the seat's bricks with one spoken name are never told apart by a guess.
+    const twin = cairoEast("B11-11-B", "عين شمس الشرقيه - القاهرة شرق 1", 30.131, 31.328);
+    const twins = fileBrickForPoint(at.lat, at.lon, [MATAREYA, AIN_SHAMS_EAST, twin], own, address);
+    assert.equal(twins.filed?.brickName, "المطريه", "two bricks the address could mean: the nearest centre decides, as before");
+    assert.equal(brickNamedByAddress(address, [AIN_SHAMS_EAST, twin]), null);
+    assert.equal(brickNamedByAddress(address, [AIN_SHAMS_EAST])?.brickId, "B11-11");
+  }
+
+  runTheRefileGuardTests();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────────
+// 9. THE THREE GUARDS THE 21 DEC 2026 RE-FILE FOUND. Its dry run planned 265 places and 8 venues; the
+// company's own pharmacy filing contradicted four groups, and every move past 3 km was a namesake or
+// a misplaced dot. Real production points, addresses and centres.
+// ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+const brickOf = (areaCode: string, brickId: string, brickName: string, lat: number, lon: number) => ({
+  areaCode,
+  areaName: areaCode,
+  brickId,
+  brickName,
+  lat,
+  lon,
+  regionCode: areaCode.slice(0, 2),
+  regionName: areaCode.slice(0, 2),
+});
+
+function runTheRefileGuardTests() {
+  // ── 9a. A governorate Google writes twice is taken off with the governorate part ────────────────
+  {
+    const address = "92 Ahmed Oraby, Shubra Al Kheimah, القليوبية، Al-Qalyubia Governorate 6215255, Egypt";
+    assert.equal(addressNeighbourhood(address), null, "the district is Shubra Al Kheimah and the part before it a house number");
+    const SHUBRA = brickOf("CA6", "B38-56", "شبرا الخيمه", 30.123385, 31.260929);
+    const BIGAM = brickOf("CA6", "B38-59", "بيجام", 30.133225, 31.246965);
+    const filed = fileBrickForPoint(30.1285320568664, 31.2509893732049, [SHUBRA, BIGAM], { areaCodes: ["CA6"], ...FILING }, address).filed;
+    assert.equal(filed?.brickName, "بيجام", "the بيجام clinic stays where its nearer centre puts it, never read into شبرا الخيمه");
+    // A governorate named after its capital is never taken off: there the bare name IS the district.
+    assert.equal(addressNeighbourhood("55 ش Al Nadi, فيصل, Al Giza, Giza Governorate 3546350, Egypt"), "فيصل");
+    // "Menouf" is a district of Monufia and shares the governorate's consonants: spelling decides
+    // (a made-up address of the real shape).
+    assert.equal(addressNeighbourhood("Al Bajour Road, Kafr El Sheikh Shehata, Menouf, Monufia Governorate, Egypt"), "Kafr El Sheikh Shehata");
+  }
+
+  // ── 9b. A brick whose Google name covers more than the brick is never named ─────────────────────
+  {
+    // Google calls Tima's own El-Geish street "Salamoun"; the company files that street in طما.
+    const TIMA = brickOf("UE5", "B137-18", "طما", 26.9080249, 31.4337748);
+    const SALAMOUN = brickOf("UE5", "B164-4", "سلامون", 26.9063627, 31.4284756);
+    const address = "WC3P+V5C, El-Geish St, Salamoun, Tima, Sohag Governorate 1767102, Egypt";
+    assert.equal(addressNeighbourhood(address), "Salamoun", "the address does name سلامون");
+    assert.equal(placeNameKey("Salamoun"), placeNameKey("سلامون"));
+    const tima = fileBrickForPoint(26.9048713, 31.4353859, [TIMA, SALAMOUN], { areaCodes: ["UE5"], ...FILING }, address).filed;
+    assert.equal(tima?.brickName, "طما", "the Tima doctor stays in طما, 390 m off, never moved to سلامون");
+    assert.equal(brickNamedByAddress(address, [TIMA, SALAMOUN]), null);
+    // بيجام and ميت يزيد: the company files most pharmacies carrying their name in the other brick.
+    const SHUBRA = brickOf("CA6", "B38-56", "شبرا الخيمه", 30.123385, 31.260929);
+    const BIGAM = brickOf("CA6", "B38-59", "بيجام", 30.133225, 31.246965);
+    const begam = "4 El-Sherbiny, Begam, Shubra El Kheima 1, Al-Qalyubia Governorate, Egypt";
+    assert.equal(fileBrickForPoint(30.1235858, 31.2508798, [SHUBRA, BIGAM], { areaCodes: ["CA6"], ...FILING }, begam).filed?.brickName, "شبرا الخيمه");
+    for (const id of ["B164-4", "B38-59", "B211-11"]) assert.ok(GOOGLE_NAME_WIDER_THAN_BRICK.has(id), `${id} is on the list`);
+    assert.equal(GOOGLE_NAME_WIDER_THAN_BRICK.size, 3, "a brick joins the list only on the company's own filing, measured");
+  }
+
+  // ── 9c. Where a brick is trusted at the point, the named brick must be within the trust radius ──
+  {
+    // "Al Munib, Abu El Numrus" is a village, not Giza's المنيب, whose centre is 8.1 km off.
+    const MANAWAT = brickOf("GZ1", "B43-24", "المنوات", 29.921189, 31.236882);
+    const MONEEB = brickOf("GZ1", "B40-18", "المنيب", 29.986506, 31.201102);
+    const munib = "W6GW+4WV, Al Munib, Abu El Numrus, Giza Governorate 3376701, Egypt";
+    const filed = fileBrickForPoint(29.9255049, 31.247353, [MANAWAT, MONEEB], { areaCodes: ["GZ1"], ...FILING }, munib).filed;
+    assert.equal(filed?.brickName, "المنوات", "the clinic 1.1 km from المنوات is never pulled 8 km to a namesake");
+    assert.equal(brickNamedByAddress(munib, [MANAWAT, MONEEB])?.brickId, "B40-18", "the name alone would have moved it — the distance is what holds it");
+    // "Senbo, El Qusiya" for clinics 90 m from القوصيه's centre, 6.2 km from صنبوة's.
+    const QUSIYA = brickOf("UE3", "B133-12", "القوصيه", 27.4393423, 30.8172156);
+    const SANABU = brickOf("UE3", "B133-13", "صنبوة", 27.489752, 30.792256);
+    const senbo = "CRQ8+QCG، العصاره، Senbo, El Qusiya, Assiut Governorate 2135625, Egypt";
+    assert.equal(fileBrickForPoint(27.4387636, 30.8165814, [QUSIYA, SANABU], { areaCodes: ["UE3"], ...FILING }, senbo).filed?.brickName, "القوصيه");
+    // With no brick trusted at the point, the rural reach still lets the address choose.
+    const ruralNearest = brickOf("UE3", "R-1", "القوصيه", 27.4, 30.7);
+    const ruralNamed = brickOf("UE3", "R-2", "صنبوة", 27.3, 30.7);
+    const ruralRule = { areaCodes: ["UE3"], ...FILING };
+    assert.equal(fileBrickForPoint(27.42, 30.75, [ruralNearest, ruralNamed], ruralRule).filed?.brickName, "القوصيه", "without the address the nearer own-area brick, 5.4 km");
+    const rural = fileBrickForPoint(27.42, 30.75, [ruralNearest, ruralNamed], ruralRule, senbo);
+    assert.ok((rural.filed?.distanceKm ?? 0) > 3, "no brick within 3 km here");
+    assert.equal(rural.filed?.brickName, "صنبوة", "past the trust radius the address names within the own-area reach, as before");
   }
 }

@@ -15,7 +15,7 @@ import {
   renderClosingLedger,
   renderClosingPublishedEmailHtml,
 } from "@/emails/closing-published-email";
-import { renderSatoslimDailyEmailHtml, renderSatoslimReportBlocks } from "@/emails/satoslim-daily-email";
+import { renderSatoslimDailyEmailHtml, renderSatoslimReportBlocks, SATOSLIM_RETURNS_REMINDER_BAND } from "@/emails/satoslim-daily-email";
 import { summarizeEmailTemplateReadiness } from "@/lib/communication/metrics";
 import { sanitizeEmailTemplateHtml } from "@/lib/email/email-safety";
 import { listEmailCustomVariables, resolveEmailCustomVariables, sampleEmailCustomVariables } from "./custom-variables";
@@ -89,6 +89,7 @@ export const EMAIL_TEMPLATE_KEYS = {
   WEEKLY_SALES_UPLOADED: "weekly_sales_uploaded",
   TARGETS_UPLOADED: "targets_uploaded",
   SATOSLIM_DAILY_REPORT: "satoslim_daily_report",
+  SATOSLIM_RETURNS_REMINDER: "satoslim_returns_reminder",
   PRODUCTION_PLANNING_REORDER: "production_planning_reorder",
   PRODUCTION_PLANNING_EXPIRY: "production_planning_expiry",
   REP_DEVELOPMENT_REMINDER: "rep_development_reminder",
@@ -389,6 +390,8 @@ export type SendTemplatedEmailInput = {
    * (owner, 23 Oct 2026, "Skip credential emails"). Passed straight to sendPhoenixEmail.
    */
   credentialEmail?: CredentialEmailKind | null;
+  /** The notification engine's word that the admin's own Telegram already has this notice. Passed straight to sendPhoenixEmail. */
+  adminTelegramCovered?: boolean | null;
 };
 
 export type EmailTemplateValidationIssue = {
@@ -495,6 +498,9 @@ const defaultRules: Record<EmailTemplateKey, EmailTemplateRecipientRules> = {
   // Addressed by the sender (src/lib/satoslim-orders/daily-report.ts): the CEO, copied to the Finance and Admin
   // Manager and the Marketing Manager, read live by HR ID (owner, 6 Dec 2026). These rules are not read.
   satoslim_daily_report: emptyRules(["ceo"], []),
+  // Addressed by the sender (src/lib/satoslim-orders/returns-reminder.ts): Ahmed Amin, copied to the Finance and Admin
+  // Manager, read live by HR ID (owner, 22 Dec 2026). The template adds nobody.
+  satoslim_returns_reminder: emptyRules([], []),
   // The ONLY routing in this file written as explicit ADDRESSES rather than roles (owner,
   // 2026-10-05, naming each person): the Ivyronc reorder alarm goes to Dr. Sahar Khalil, who runs
   // the module, with the CEO and the Finance and Admin Manager copied and the owner blind-copied.
@@ -851,6 +857,19 @@ const templateDefaults: Record<EmailTemplateKey, EmailTemplateDefinition> = {
     subject: "{{subject}}",
     templateKey: "satoslim_daily_report",
     templateName: "Satoslim Daily Report",
+  },
+  // The daily 11:00 reminder, in Satoslim's own dress. ARABIC on his word (owner, 22 Dec 2026: "make it arabic").
+  satoslim_returns_reminder: {
+    bodyHtml: "<p>تذكير: إذا كانت هناك أي مرتجعات لـ Satoslim، يرجى عدم نسيان رفعها على فينيكس اليوم.</p><p>من صفحة Satoslim، في خانة <strong>Load the agency's returns sheet</strong>، يرجى اختيار ملف Excel أو CSV ثم الضغط على <strong>Load returns</strong>. يحتوي الملف على سطر لكل طلب مرتجع، ومعه رقم الطلب.</p>",
+    bodyText: "تذكير: إذا كانت هناك أي مرتجعات لـ Satoslim، يرجى عدم نسيان رفعها على فينيكس اليوم.\n\nمن صفحة Satoslim، في خانة Load the agency's returns sheet، يرجى اختيار ملف Excel أو CSV ثم الضغط على Load returns. يحتوي الملف على سطر لكل طلب مرتجع، ومعه رقم الطلب.",
+    closingText: "إذا لم توجد مرتجعات، فلا يلزم أي إجراء.",
+    description: "The 11:00 daily reminder to Ahmed Amin, copied to the Finance and Admin Manager, to upload the Satoslim returns to Phoenix. In Arabic; it carries no figures.",
+    greeting: "الأستاذ أحمد، تحية طيبة،",
+    isActive: true,
+    previewText: "إذا كانت هناك أي مرتجعات، يرجى رفعها على فينيكس اليوم.",
+    subject: "تذكير: رفع مرتجعات Satoslim على فينيكس · {{periodLabel}}",
+    templateKey: "satoslim_returns_reminder",
+    templateName: "Satoslim Returns Reminder",
   },
   production_planning_reorder: {
     bodyHtml: "<p>{{summary}}</p>{{detailsTable}}<p>{{status}}</p>",
@@ -1364,6 +1383,7 @@ const templateCategories: Record<EmailTemplateKey, EmailTemplateCategory> = {
   weekly_sales_uploaded: "Sales",
   targets_uploaded: "Sales",
   satoslim_daily_report: "Sales",
+  satoslim_returns_reminder: "Sales",
   production_planning_reorder: "Production",
   production_planning_expiry: "Production",
   rep_development_reminder: "Coaching",
@@ -2528,9 +2548,12 @@ export function renderEmailTemplate(
   // The Satoslim daily email wears Satoslim's own identity (owner, 10 Dec 2026: "a new identity for the
   // Satoslim … very premium polished, and of course any table is a zebra table"). Same wording and tokens;
   // its figures and zebra tables come in {{detailsTable}} from src/emails/satoslim-daily-email.ts.
-  const satoslimHtml = !html && template.templateKey === EMAIL_TEMPLATE_KEYS.SATOSLIM_DAILY_REPORT
+  // The returns reminder wears the same dress with its own words in the date band.
+  const isSatoslimReminder = template.templateKey === EMAIL_TEMPLATE_KEYS.SATOSLIM_RETURNS_REMINDER;
+  const satoslimHtml = !html && (isSatoslimReminder || template.templateKey === EMAIL_TEMPLATE_KEYS.SATOSLIM_DAILY_REPORT)
     ? renderSatoslimDailyEmailHtml({
       action,
+      band: isSatoslimReminder ? SATOSLIM_RETURNS_REMINDER_BAND : undefined,
       bodyHtml: bodyHtml.trim() ? bodyHtml : renderEmailParagraphs(bodyText),
       closingText,
       greeting,
@@ -2736,6 +2759,8 @@ export async function previewTemplate(templateKey: string, input: {
   } else if (templateKey === EMAIL_TEMPLATE_KEYS.MONTHLY_CLOSING_PUBLISHED && !closingEmailDressFor(input.context?.line)) {
     context = { ...input.context, ...sampleClosingPublishedContext() };  } else if (templateKey === EMAIL_TEMPLATE_KEYS.SATOSLIM_DAILY_REPORT && !text(input.context?.detailsTable).includes("<table")) {
     context = { ...sampleSatoslimDailyContext(), ...input.context, detailsTable: sampleSatoslimDailyContext().detailsTable };
+  } else if (templateKey === EMAIL_TEMPLATE_KEYS.SATOSLIM_RETURNS_REMINDER) {
+    context = { periodLabel: "الأربعاء، 23 ديسمبر 2026", reportName: "التذكير اليومي بالمرتجعات", ...input.context };
   }
   // Use the real employee's values when the admin supplied a sample HR ID, otherwise show
   // representative samples so a custom token never previews as a blank gap.
@@ -2983,6 +3008,8 @@ export async function sendTemplatedEmail(input: SendTemplatedEmailInput): Promis
     fanoutToBcc: true,
     // The Telegram mirror is withheld only on an explicit credential stamp from the send site.
     credentialEmail: input.credentialEmail ?? null,
+    // …or when the notification engine says the admin's own Telegram already has this notice.
+    adminTelegramCovered: input.adminTelegramCovered === true,
     // The suppression filter exempts a transactional email (a reset code, an account email, the
     // Phoenix Support identity code) from an UNSUBSCRIBE by reading this type. The notification layer
     // hands it over in `origin`; until 6 Dec 2026 nothing passed it on from here, so every templated

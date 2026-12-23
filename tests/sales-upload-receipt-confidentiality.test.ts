@@ -70,14 +70,11 @@ export function runSalesUploadReceiptConfidentialityTests() {
   // 5. An unrelated code hides nothing — the filter must not be a blanket.
   assert.equal(buildReconciliation(rows, ["ZZZ999"]).totalValue, 9200, "an unmatched code changes nothing");
 
-  // 6. The wiring: BOTH receipts go to the same viewer, so both must pass the list. A correct
-  //    filter that neither call site uses changes nothing.
-  assert.ok(
-    SRC.includes("buildReconciliation(rec.result, excludeProductCodes)"),
-    "the analyze receipt must be built with the viewer's exclusion list",
-  );
-  assert.ok(
-    SRC.includes("buildReconciliation(result, excludeProductCodes)"),
-    "and so must the commit receipt — it is returned to the same viewer",
-  );
+  // 6. The wiring: every receipt goes back to the viewer who uploaded, so every one must pass the list:
+  //    the check and the import, for one file and for several. A filter no call site uses changes nothing.
+  const receipts = SRC.match(/= buildReconciliation\([^;]*\);/g) ?? [];
+  assert.ok(receipts.length >= 4, "control: the check's and the import's receipts are found, for one file and for several");
+  for (const receipt of receipts) {
+    assert.match(receipt, /, excludeProductCodes\);$/, `a receipt must be built with the viewer's exclusion list: ${receipt}`);
+  }
 }

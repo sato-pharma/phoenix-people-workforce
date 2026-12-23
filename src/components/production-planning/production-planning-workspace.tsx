@@ -1321,6 +1321,8 @@ function PlannerResult({
         </ul>
       </section>
 
+      <PlannerConsumption rows={satoRows} />
+
       <section className="min-w-0">
         <FactoryHiddenNote count={planFactoryHidden} />
         {/* 31/23/23/23. Four columns, because the fifth would take the delivery input below its
@@ -1463,6 +1465,96 @@ function PlannerResult({
         </ul>
       </section>
     </>
+  );
+}
+
+/** One consumption figure, or a dash when there is no amount: never a zero that reads as "none". */
+function ConsumptionQty({ value, unit }: { value: string | undefined; unit: string | undefined }) {
+  if (value === undefined) return <span className="text-slate-500">—</span>;
+  return <Qty unit={unit} value={value} />;
+}
+
+/**
+ * What one box and one batch use of each material, in columns of their own (owner, 2026-12-23:
+ * "عايزه يبقى باين استهلاك العلبه يطلع لي في كولم لكل ايتم، واستهلاك الباتش قد ايه").
+ *
+ * A table of its own rather than a fifth column on the one below, which has no room for it (the
+ * fits-the-screen rule). Sato's materials only, like every list on this tab; the Settings tab shows
+ * the same two columns for EVERY line of the formula, the factory's included.
+ */
+function PlannerConsumption({ rows }: { rows: readonly WirePlanRow[] }) {
+  const S = useProductionPlanningStrings();
+  const t = S.t;
+  // A payload from before this field says nothing rather than a column of dashes.
+  if (rows.every((row) => row.consumption === undefined)) return null;
+  const net = (row: WirePlanRow) => (row.basis === null && row.amountSource !== "measured" ? undefined : row.rawNeeded);
+  return (
+    <section className="min-w-0">
+      <SectionTitle subtitle={t.consumptionHint} title={t.consumptionTitle} />
+      <table className={TABLE}>
+        <colgroup>
+          <col className="w-[31%]" />
+          <col className="w-[23%]" />
+          <col className="w-[23%]" />
+          <col className="w-[23%]" />
+        </colgroup>
+        <thead>
+          <tr className="border-b border-slate-300 bg-slate-50">
+            {[t.colMaterial, t.consumptionPerBox, t.consumptionPerBatch, t.consumptionPerPlan].map((heading) => (
+              <th className={TH} key={heading} scope="col">
+                {heading}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr className="border-b border-slate-200 last:border-b-0" key={row.materialId}>
+              <td className={TD}>
+                <p className="font-bold text-slate-900 break-words">{S.name(row)}</p>
+              </td>
+              <td className={cn(TD, "font-bold text-slate-900")}>
+                <ConsumptionQty unit={row.consumption?.baseUnit} value={row.consumption?.perBox} />
+              </td>
+              <td className={cn(TD, "font-bold text-slate-900")}>
+                <ConsumptionQty unit={row.displayUnit} value={row.consumption?.perBatch} />
+              </td>
+              <td className={TD}>
+                <ConsumptionQty unit={row.displayUnit} value={net(row)} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <div className="space-y-2 lg:hidden">
+        {rows.map((row) => (
+          <article className={CARD} key={row.materialId}>
+            <p className="font-bold text-slate-900 break-words">{S.name(row)}</p>
+            <dl className="mt-2 space-y-1 text-[12px] text-slate-700">
+              <div className="flex flex-wrap justify-between gap-2">
+                <dt>{t.consumptionPerBox}</dt>
+                <dd className="min-w-0 font-bold text-slate-900">
+                  <ConsumptionQty unit={row.consumption?.baseUnit} value={row.consumption?.perBox} />
+                </dd>
+              </div>
+              <div className="flex flex-wrap justify-between gap-2">
+                <dt>{t.consumptionPerBatch}</dt>
+                <dd className="min-w-0 font-bold text-slate-900">
+                  <ConsumptionQty unit={row.displayUnit} value={row.consumption?.perBatch} />
+                </dd>
+              </div>
+              <div className="flex flex-wrap justify-between gap-2">
+                <dt>{t.consumptionPerPlan}</dt>
+                <dd className="min-w-0">
+                  <ConsumptionQty unit={row.displayUnit} value={net(row)} />
+                </dd>
+              </div>
+            </dl>
+          </article>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -3898,11 +3990,11 @@ export function SettingsTab({
       <section className={PANEL}>
         <SectionTitle subtitle={t.settingsCompositionHint} title={t.settingsComposition} />
 
-        {/* 37/21/21/21 — the material column carries a wrapping Arabic name, a Latin code and the
-            shared-product line, so it takes the largest share. FOUR columns, with the two row
-            actions MERGED under the supplier rather than given a fifth: a fifth column takes this
-            table below its natural width in the admin shell's 669px box, which is the
-            fits-the-screen rule's own named remedy (AGENTS.md §4). */}
+        {/* 37/21/21/21 — the material column carries a wrapping Arabic name, who supplies it, the
+            shared-product line and the two row actions, so it takes the largest share. FOUR columns:
+            one box and one batch have a column each (owner, 2026-12-23), so the basis is MERGED under
+            the quantity it belongs to and the supplier under the name — a fifth column takes this
+            table below its natural width, and merging is the fits-the-screen rule's own remedy. */}
         <table className={TABLE}>
           <colgroup>
             <col className="w-[37%]" />
@@ -3912,7 +4004,7 @@ export function SettingsTab({
           </colgroup>
           <thead>
             <tr className="border-b border-slate-300 bg-slate-50">
-              {[t.compositionColMaterial, t.compositionColQty, t.compositionColBasis, t.compositionColSupplier].map((heading) => (
+              {[t.compositionColMaterial, t.compositionColQty, t.consumptionPerBox, t.consumptionPerBatch].map((heading) => (
                 <th className={TH} key={heading} scope="col">
                   {heading}
                 </th>
@@ -3924,6 +4016,11 @@ export function SettingsTab({
               <tr className="border-b border-slate-200 last:border-b-0" key={material.id}>
                 <td className={TD}>
                   <p className="font-bold break-words text-slate-900">{S.name(material)}</p>
+                  {material.supplier ? (
+                    <p className="mt-0.5 break-words text-[11px] text-slate-600">
+                      {t.compositionColSupplier}: {S.supplierLabels[material.supplier]}
+                    </p>
+                  ) : null}
                   {/* 🔴 Named BEFORE the retire click, never after it. Retiring is a MATERIAL-level
                       switch, so a material both products use leaves the other product's buy list
                       short — and the citric acid anhydrous and the lemon flavour genuinely are
@@ -3940,33 +4037,6 @@ export function SettingsTab({
                         .join(" · ")}
                     </p>
                   ) : null}
-                </td>
-                <td className={TD}>
-                  {material.composition ? (
-                    <Qty unit={material.baseUnit} value={material.composition.qtyPerBasis} />
-                  ) : material.measured ? (
-                    // No line in force: the amount is what one batch really consumed, from the runs.
-                    <span className="break-words text-[11px] text-slate-700">
-                      <Qty unit={material.displayUnit} value={material.measured.perRun} /> {t.amountMeasuredRuns} (
-                      <Num>{formatNumberLatin(material.measured.runsCounted)}</Num>)
-                    </span>
-                  ) : (
-                    <span className="text-[11px] text-slate-500">{t.excludedNoComposition}</span>
-                  )}
-                </td>
-                <td className={TD}>
-                  {material.composition ? (
-                    <span className="break-words">{basisLabels[material.composition.basis]}</span>
-                  ) : (
-                    <span className="text-slate-400">—</span>
-                  )}
-                </td>
-                <td className={TD}>
-                  {material.composition ? (
-                    <span className="break-words">{S.supplierLabels[material.composition.supplier]}</span>
-                  ) : (
-                    <span className="text-slate-400">—</span>
-                  )}
                   {canWrite ? (
                     <span className="mt-1.5 flex flex-wrap gap-1.5">
                       {data.productId ? (
@@ -3989,6 +4059,30 @@ export function SettingsTab({
                       </button>
                     </span>
                   ) : null}
+                </td>
+                <td className={TD}>
+                  {material.composition ? (
+                    <>
+                      <Qty unit={material.baseUnit} value={material.composition.qtyPerBasis} />
+                      <span className="mt-0.5 block break-words text-[11px] text-slate-500">
+                        {basisLabels[material.composition.basis]}
+                      </span>
+                    </>
+                  ) : material.measured ? (
+                    // No line in force: the amount is what one batch really consumed, from the runs.
+                    <span className="break-words text-[11px] text-slate-700">
+                      <Qty unit={material.displayUnit} value={material.measured.perRun} /> {t.amountMeasuredRuns} (
+                      <Num>{formatNumberLatin(material.measured.runsCounted)}</Num>)
+                    </span>
+                  ) : (
+                    <span className="text-[11px] text-slate-500">{t.excludedNoComposition}</span>
+                  )}
+                </td>
+                <td className={cn(TD, "font-bold text-slate-900")}>
+                  <ConsumptionQty unit={material.consumption?.baseUnit} value={material.consumption?.perBox} />
+                </td>
+                <td className={cn(TD, "font-bold text-slate-900")}>
+                  <ConsumptionQty unit={material.displayUnit} value={material.consumption?.perBatch} />
                 </td>
               </tr>
             ))}
@@ -4017,6 +4111,22 @@ export function SettingsTab({
                   <span className="text-slate-500">{t.excludedNoComposition}</span>
                 )}
               </p>
+              {material.consumption ? (
+                <dl className="mt-1.5 space-y-1 text-[12px] text-slate-700">
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <dt>{t.consumptionPerBox}</dt>
+                    <dd className="min-w-0 font-bold text-slate-900">
+                      <ConsumptionQty unit={material.consumption.baseUnit} value={material.consumption.perBox} />
+                    </dd>
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <dt>{t.consumptionPerBatch}</dt>
+                    <dd className="min-w-0 font-bold text-slate-900">
+                      <ConsumptionQty unit={material.displayUnit} value={material.consumption.perBatch} />
+                    </dd>
+                  </div>
+                </dl>
+              ) : null}
               {material.alsoUsedByProductIds.length > 0 ? (
                 <p className="mt-1 break-words text-[11px] font-bold text-slate-900">
                   {t.settingsRetireAlsoUsedBy}:{" "}

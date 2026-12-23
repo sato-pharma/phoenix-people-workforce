@@ -53,3 +53,14 @@ WE05FB65_EXT. Three things that run taught:
 **How to apply:** he did not answer which route to take when asked (he answered "dr anwar", the network's name), so
 the hop was my choice — say in one line that the internet drops for a minute before running it. Related:
 [[when-he-says-do-it-claude-does-it-from-the-code]].
+
+State on 21 Dec 2026 01:48 Cairo: he said "make spare back to home wifi" after moving the LAPTOP by hand from Omar's
+iPhone to WE05FB65_EXT at 01:42 (WLAN event 8003, manual). The spare had already gone back to WE05FB65_EXT by itself
+(192.168.1.48, -26 dBm) but still PREFERRED the iPhone (set 18 Dec). `spare-address.ps1` first printed the stale
+172.20.10.2; on a second run it found .48 and rewrote ssh config. Fixed over ssh: /etc/phoenix-wifi-prefer =
+WE05FB65_EXT (old copy `.bak-20261221-iphone`), wpa_cli priority 10 for it, 0 for 605 / iPhone / toka_EXT / Orange.
+Spare internet 200, localhost:3000 healthz 200 in 0.22 s. The laptop's own Wi-Fi order (netsh wlan show profiles) read at 01:49:
+WE05FB65_EXT first, then the iPhone. So both machines prefer home now. The iPhone's saved name has a curly apostrophe (Omar’s iPhone):
+pass it to spare-wifi-switch.ps1 from a UTF-8-BOM wrapper, never through bash arguments.
+
+State on 23 Dec 2026 04:07: both laptops moved to `WE05FB65_5G_EXT` (5 GHz, same box, same addresses .48 and .50) on his pick; the spare prefers it. See [[localhost-slow-was-the-wifi-band-and-the-tunnel-priority]].

@@ -69,6 +69,7 @@ export const EMPLOYEE_PORTAL_SIDEBAR_ROWS: readonly EmployeePortalSidebarRow[] =
   { href: "/employee-portals/direct-orders-in-my-area", label: "Area Direct Orders", section: "Sales Data" },
   { href: "/employee-portals/satoslim", label: "Satoslim Online Sales", section: "Sales Data" },
   { href: "/employee-portals/satoslim/chats", label: "Satoslim WhatsApp Chats", section: "Sales Data" },
+  { href: "/employee-portals/satoslim/comments", label: "Satoslim Comments", section: "Sales Data" },
 
   { href: "/employee-portals/sales-vs-target", label: "Sales vs Target", section: "Performance" },
   { href: "/employee-portals/monthly-closing", label: "Monthly Closing", section: "Performance" },
@@ -117,6 +118,7 @@ export const EMPLOYEE_PORTAL_SIDEBAR_ROWS: readonly EmployeePortalSidebarRow[] =
   { href: "/employee-portals/market-awareness", label: "Market Awareness", section: "Marketing & ROI" },
   { href: "/employee-portals/marketing-functions", label: "Marketing Functions", section: "Marketing & ROI" },
   { href: "/employee-portals/marketing-feedback", label: "Field Visit Feedback", section: "Marketing & ROI" },
+  { href: "/employee-portals/clinical-trials", label: "Clinical Trials", section: "Marketing & ROI" },
   { href: "/employee-portals/roi", label: "ROI Dashboard", section: "Marketing & ROI" },
   { href: "/employee-portals/marketing-requests/control", label: "Marketing Control", section: "Marketing & ROI" },
   { href: "/employee-portals/marketing-requests/all", label: "All Marketing Requests", section: "Marketing & ROI" },

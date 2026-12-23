@@ -95,7 +95,11 @@ export async function POST(request: Request): Promise<NextResponse> {
   try {
     await assertApiRateLimit({
       identifier: rateLimitIdentity({ request }),
-      limit: 10,
+      // Per caller address, counted before the captcha and before validation. A mobile carrier puts many
+      // phones behind one address, so a hiring ad's burst shares this allowance: at 10 an hour the
+      // eleventh real applicant was refused and the CV never arrived. 60 keeps a flood off the form while
+      // staying above that burst; the captcha and the daily AI ceiling are the real gates.
+      limit: 60,
       scope: "public_apply",
       windowMs: 60 * 60 * 1000,
     });
@@ -133,7 +137,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   // Everything that is not the file or the bot-check token, keyed exactly as the schema posts it.
   const answers: Record<string, string> = {};
   for (const [key, value] of form.entries()) {
-    if (key === "cv" || key === "recaptchaToken" || key === "captchaToken" || key === "captchaProvider" || key === "role") continue;
+    if (key === "cv" || key === "recaptchaToken" || key === "captchaToken" || key === "captchaProvider" || key === "role" || key === "ref") continue;
     if (typeof value === "string") answers[key] = value;
   }
 
@@ -162,10 +166,12 @@ export async function POST(request: Request): Promise<NextResponse> {
   const outcome = await submitWebsiteApplication({
     attachment: { bytes, fileName: attachmentMeta.fileName, mimeType: attachmentMeta.mimeType },
     classification: validation.classification,
-    email: raw.email.trim(),
-    fullName: raw.fullName.trim(),
-    phone: raw.phone.trim(),
+    // As validated: a name padded with megabytes of spaces passed the length check and was stored whole.
+    email: validation.applicant.email,
+    fullName: validation.applicant.fullName,
+    phone: validation.applicant.phone,
     role,
+    sourceRef: String(form.get("ref") ?? "") || null,
   });
 
   if (outcome.ok) {

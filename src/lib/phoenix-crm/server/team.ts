@@ -24,7 +24,7 @@
 
 import { loadVendorLeftoversBySeat } from "@/lib/crm/phoenix-vendor-leftovers";
 import { logError } from "@/lib/observability/log";
-import type { ReversibleItem } from "@/lib/phoenix-crm/administrator-reversal-rules";
+import type { ReversibleCount } from "@/lib/phoenix-crm/administrator-reversal-rules";
 import { fieldWeekStart } from "@/lib/phoenix-crm/calendar";
 import { isPlanDaySent } from "@/lib/phoenix-crm/plan-rules";
 import type { OrgSeat } from "@/lib/phoenix-crm/scope";
@@ -37,7 +37,7 @@ import {
   testReadSeats,
   type PhoenixCrmViewer,
 } from "@/lib/phoenix-crm/server/access";
-import { loadReversibleItems } from "@/lib/phoenix-crm/server/administrator-reversals";
+import { loadReversibleCounts } from "@/lib/phoenix-crm/server/administrator-reversals";
 import { offPlanLocationFlag } from "@/lib/phoenix-crm/server/blind-payloads";
 import { loadDayStartsBySeat } from "@/lib/phoenix-crm/server/day-start";
 import { throwIfError } from "@/lib/phoenix-crm/server/db";
@@ -65,6 +65,7 @@ import {
 import { loadPeopleNames, type PeopleNames } from "@/lib/phoenix-crm/server/people";
 import { loadPlanDayFacts, PLAN_DAY_COLUMNS, PLAN_STATUSES_WITH_SENT_DAYS } from "@/lib/phoenix-crm/server/plan-day-status";
 import { canDecidePlanEditRow, loadPlanEditRows, mapPlanEditRow, planEditPeople, type PlanEditRequestView } from "@/lib/phoenix-crm/server/plan-edits";
+import { readTeamBoardRows, type TeamBoardRows } from "@/lib/phoenix-crm/server/team-board-rows";
 import { describeTerritory, territoryPeople, type TerritorySummary } from "@/lib/phoenix-crm/server/territory";
 import {
   canDecideUnplannedRow,
@@ -85,7 +86,7 @@ import {
   type TeamTodayVisit,
 } from "@/lib/phoenix-crm/team-today";
 import { isUnplannedKind, isUnplannedVisitStatus, kpiHoldBackOf, type KpiHoldBack } from "@/lib/phoenix-crm/unplanned-rules";
-import { type FarVisitHoldStatus } from "@/lib/phoenix-crm/far-visit-safeguards";
+import { parseFarVisitHoldStatus, type FarVisitHoldStatus } from "@/lib/phoenix-crm/far-visit-safeguards";
 import { loadUncountedFarVisitHolds } from "@/lib/phoenix-crm/server/far-visit-safeguards";
 import { sortVendorLeftovers, type VendorLeftoverRep } from "@/lib/phoenix-crm/vendor-leftovers";
 import { teamCountsOf } from "@/lib/phoenix-crm/team-rep-filter";
@@ -155,7 +156,7 @@ function withClock(
  * THIS DAY (plan-rules.ts `isPlanDaySent`): a week returned for ONE other day still stands as sent on
  * this one (owner, 2026-10-02, "Still planned"), and only the returned day reads as not sent.
  */
-const TEAM_TODAY_VISIT_COLUMNS =
+export const TEAM_TODAY_VISIT_COLUMNS =
   "id, seat_id, customer_id, list_type, captured_at, is_unplanned, unplanned_kind, imported_from_ireports360_at, ireports360_kpi_counted, " +
   "customer:phoenix_crm_customers!customer_id(validated_at), unplanned:phoenix_crm_unplanned_visits!visit_id(status)";
 
@@ -179,12 +180,27 @@ export function teamTodayHoldBack(row: Row, farHoldStatus: FarVisitHoldStatus | 
   });
 }
 
-async function loadTeamToday(seatIds: ReadonlyArray<string>, isTest: boolean, date: string): Promise<Map<string, TeamTodayFigures>> {
+async function loadTeamToday(
+  seatIds: ReadonlyArray<string>,
+  isTest: boolean,
+  date: string,
+  board: Pick<TeamBoardRows, "plans" | "visits" | "farHolds"> | null = null,
+): Promise<Map<string, TeamTodayFigures>> {
   const supabase = getSupabaseAdmin();
   // A far visit kept on the board (owner, 2026-11-10; refused by default since 9 Dec 2026) counts in nothing: one read for the day.
   // It is needed only once the visits are in, so it runs BESIDE the first batch's reads, not before them
-  // (23 Nov 2026: it was a whole round of the Team read on its own, ~450 ms).
-  const farHoldsRead = loadUncountedFarVisitHolds({ from: date, to: date });
+  // (23 Nov 2026: it was a whole round of the Team read on its own, ~450 ms). The Team tab's one call
+  // (team-board-rows.ts) already holds it, and the week's plans and the day's visits, for every seat.
+  const farHoldsRead = board
+    ? Promise.resolve(
+        new Map(
+          board.farHolds.flatMap((row): Array<[string, FarVisitHoldStatus]> => {
+            const status = parseFarVisitHoldStatus(row.status);
+            return status ? [[String(row.visit_id), status]] : [];
+          }),
+        ),
+      )
+    : loadUncountedFarVisitHolds({ from: date, to: date });
   // The batches run four at a time rather than one after another — an SFE Manager's whole company is
   // four batches of three steps each — and are folded back in batch order below, so the figures are
   // summed from the same rows in the same order as before.
@@ -192,8 +208,12 @@ async function loadTeamToday(seatIds: ReadonlyArray<string>, isTest: boolean, da
     const seatsWithPlan: string[] = [];
     const planned: TeamTodayPlanned[] = [];
     const visits: TeamTodayVisit[] = [];
+    const inPart = new Set(part);
+    const fromBoard = (rows: Row[]) => Promise.resolve({ data: rows.filter((row) => inPart.has(String(row.seat_id))), error: null });
     const [plans, dayVisits, farHolds] = await Promise.all([
-      supabase
+      board
+        ? fromBoard(board.plans)
+        : supabase
         .from("phoenix_crm_plans")
         .select(`id, seat_id, ${PLAN_DAY_COLUMNS}`)
         .in("seat_id", part)
@@ -202,7 +222,9 @@ async function loadTeamToday(seatIds: ReadonlyArray<string>, isTest: boolean, da
         .in("status", [...PLAN_STATUSES_WITH_SENT_DAYS]),
       // The raw table, so every visit he saved is on the line — and with it the two halves of "does it
       // count" (`visitCountsInKpi`): the off-plan approval and the customer's validation.
-      supabase
+      board
+        ? fromBoard(board.visits)
+        : supabase
         .from("phoenix_crm_visits")
         .select(TEAM_TODAY_VISIT_COLUMNS)
         .in("seat_id", part)
@@ -358,8 +380,11 @@ export type TeamView = {
    * The decided items the Administrator can still take back (owner, 2026-10-08): a reopened week, an
    * approved off-plan visit, an approved list request, fourteen days back. Null for everyone else, so no
    * other viewer's payload carries it, and null too when it could not be read — the tab still opens.
+   * 🔴 COUNTS ONLY, BY REP AND TERRITORY (owner, 19 Dec 2026: "Speed up the reads"): the items themselves were
+   * about 500 KB of his 657 KB Team answer, sent on every open for one note. The list is read when he opens
+   * "Decided · reverse" (GET /api/phoenix-crm/administrator/reversible).
    */
-  reversible: ReversibleItem[] | null;
+  reversibleCounts: ReversibleCount[] | null;
   summary: {
     territories: number;
     vacant: number;
@@ -454,9 +479,15 @@ export async function loadTeamView(viewer: PhoenixCrmViewer, raw: { test: unknow
   const seats: OrgSeat[] = testReadSeats(viewer, isTest, viewer.scopeTerritories);
   const seatIds = seats.map((seat) => seat.seatId);
 
+  // 🔴 THE FIRST WAVE IS ONE CALL (owner, 19 Dec 2026: "Fold the reads"). The waiting requests, off-plan visits
+  // and week edits, the day's plans, visits, far holds and starts, and the Administrator's reversible decisions
+  // were 19 separate reads for the Super Admin, each once per 40 or 100 territories. They come back together,
+  // each section in its old read's order (team-board-rows.ts); a failed call reads each one separately, as before.
+  const boardRead = readTeamBoardRows({ viewer, isTest, seatIds });
+
   // The Administrator's list of decisions he can still take back depends on nothing below, so it
   // starts first and is collected last. Its failure was already caught into null — the tab still opens.
-  const reversibleRead = loadReversibleItems(viewer, isTest).catch((error: unknown) => {
+  const reversibleRead = boardRead.then((board) => loadReversibleCounts(viewer, isTest, board?.reversible)).catch((error: unknown) => {
     logError("Phoenix CRM could not read the reversible decisions for the Team tab", {
       error,
       labels: { event: "phoenix_crm_reversible_items_failed" },
@@ -470,8 +501,9 @@ export async function loadTeamView(viewer: PhoenixCrmViewer, raw: { test: unknow
   // matches need only the request rows; they used to wait for every read below and then for each other,
   // eight rounds of the edge one after another for the Super Admin. They now ride beside today's figures.
   // Every figure is computed from the same rows by the same functions as before.
-  const requestRowsRead: Promise<Row[]> = seatIds.length === 0 ? Promise.resolve([]) : loadRequestRows(seatIds, isTest, { pendingOnly: true });
-  const unplannedRowsRead = loadUnplannedRows(seatIds, isTest);
+  const requestRowsRead: Promise<Row[]> =
+    seatIds.length === 0 ? Promise.resolve([]) : boardRead.then((board) => loadRequestRows(seatIds, isTest, { pendingOnly: true, rows: board?.requests }));
+  const unplannedRowsRead = boardRead.then((board) => loadUnplannedRows(seatIds, isTest, { rows: board?.unplanned }));
 
   const [
     readiness,
@@ -489,12 +521,14 @@ export async function loadTeamView(viewer: PhoenixCrmViewer, raw: { test: unknow
       isTest || seatIds.length === 0 ? Promise.resolve(new Map<string, SeatReadiness>()) : loadReadinessShared(seatIds),
       requestRowsRead,
       unplannedRowsRead,
-      loadPlanEditRows(seatIds, isTest, viewer.cairoToday),
+      boardRead.then((board) => loadPlanEditRows(seatIds, isTest, viewer.cairoToday, { rows: board?.planEdits })),
       // The VISIT day (until 02:00 the day that just ended), the same day the rep's own Today shows.
-      seatIds.length === 0 ? Promise.resolve(new Map<string, TeamTodayFigures>()) : loadTeamToday(seatIds, isTest, viewer.visitDay),
+      seatIds.length === 0
+        ? Promise.resolve(new Map<string, TeamTodayFigures>())
+        : boardRead.then((board) => loadTeamToday(seatIds, isTest, viewer.visitDay, board)),
       // The same day again: when each rep said he started it (owner, 2026-10-03). One batched read for
       // the whole scope, beside the figures rather than inside them — it is a different table.
-      loadDayStartsBySeat(seatIds, isTest, viewer.visitDay),
+      boardRead.then((board) => loadDayStartsBySeat(seatIds, isTest, viewer.visitDay, { rows: board?.dayStarts })),
       visitAskSummaryOrNull(viewer, isTest),
       // The vendor mirror knows nothing of test entries, so test mode asks it nothing. Asked for THIS
       // scope's territories: only their rows are ever read off the answer.
@@ -618,7 +652,7 @@ export async function loadTeamView(viewer: PhoenixCrmViewer, raw: { test: unknow
     })
     .sort((left, right) => Number(right.canDecide) - Number(left.canDecide) || left.raisedAt.localeCompare(right.raisedAt));
 
-  const reversible = await reversibleRead;
+  const reversibleCounts = await reversibleRead;
   return {
     isTest,
     viewerHrId: viewer.hrId,
@@ -631,7 +665,7 @@ export async function loadTeamView(viewer: PhoenixCrmViewer, raw: { test: unknow
       return reach ? { mode: reach.mode } : null;
     })(),
     visitAsks,
-    reversible,
+    reversibleCounts,
     // One function counts here and on the screen with a rep chosen (`team-rep-filter.ts`).
     summary: {
       ...teamCountsOf({ territories, requests, unplannedVisits, planEdits }),

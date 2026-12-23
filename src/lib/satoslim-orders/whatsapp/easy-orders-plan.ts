@@ -1,6 +1,7 @@
 import type { NewEasyOrder } from "../easy-orders-client";
 import { easyOrdersPhone, egyptianMobileE164, satoslimUnits, type EasyOrdersOrder } from "../normalize";
-import { formatEgp, offerName, satoslimOfferChoice, SATOSLIM_OFFERS, SATOSLIM_ROUTE_WINDOW_MS, type SatoslimAnswers, type SatoslimOffer } from "./rules";
+import { SATOSLIM_UNDELIVERABLE_REASON, SATOSLIM_UNDELIVERED_PREFIX } from "./delivery-shape";
+import { formatEgp, offerName, satoslimOfferChoice, SATOSLIM_OFFERS, SATOSLIM_ROUTE_WINDOW_MS, SATOSLIM_SKIP_WORDS, type SatoslimAnswers, type SatoslimOffer } from "./rules";
 
 /**
  * WHAT THE WHATSAPP BOT OWES EASY ORDERS — pure, so the tests load it (owner, 8 Dec 2026: "an offer picked on WhatsApp
@@ -34,6 +35,23 @@ export const EASY_ORDERS_WRITE_WINDOW_MS = SATOSLIM_ROUTE_WINDOW_MS;
 export const EASY_ORDERS_CHATS_PER_RUN = 3;
 /** Easy Orders calls the writes may take from one run (the rest stays with the order reads). */
 export const EASY_ORDERS_WRITE_CALLS_PER_RUN = 12;
+
+/**
+ * 🔴 THE LEAST RECENTLY TRIED CHAT GOES FIRST (19 Dec 2026 audit: the queue ran oldest first, 3 a run, so three chats
+ * stuck waiting — for the key's tick, or for a replacement's copy — took every run's places and held back every newer
+ * buyer's answer for up to 7 days). A chat never tried comes first, then the one whose last try (`easy_orders.at`) is
+ * oldest; a tie keeps the order it was read in (oldest message first). Pure; the input is never changed.
+ */
+export function easyOrdersQueue<Chat extends { answers: SatoslimAnswers | null }>(chats: readonly Chat[]): Chat[] {
+  const triedAt = (chat: Chat): number => {
+    const at = Date.parse(readEasyOrdersRecord(chat.answers).at ?? "");
+    return Number.isFinite(at) ? at : Number.NEGATIVE_INFINITY;
+  };
+  return chats
+    .map((chat, index) => ({ at: triedAt(chat), chat, index }))
+    .sort((a, b) => (a.at === b.at ? a.index - b.index : a.at - b.at))
+    .map((entry) => entry.chat);
+}
 /** Failed runs before a chat's waiting writes are given up (a refusal, never a missing permission). */
 export const EASY_ORDERS_MAX_TRIES = 6;
 /** Calls a replacement may take: a read of the old order, the create, the cancel, the note and the confirm. */
@@ -110,7 +128,20 @@ export type SatoslimEasyOrdersRecord = {
   create_waiting_at: string | null;
 };
 
-export type SatoslimEasyOrdersChat = { buyer_decision: string | null; answers: SatoslimAnswers | null };
+export type SatoslimEasyOrdersChat = { buyer_decision: string | null; answers: SatoslimAnswers | null; status?: string | null; failure?: string | null };
+
+/**
+ * 🔴 A BUYER WHATSAPP CANNOT REACH IS NOTED FOR THE AGENCY (owner, 19 Dec 2026: "write an Easy Orders note when
+ * WhatsApp can't reach a Satoslim buyer"). Only the buyer's NUMBER: Meta's "Message Undeliverable" on the
+ * confirmation, or an order with no usable mobile. Never Phoenix's own trouble — a payment outage, a passing Meta
+ * error, a late order, the daily cap — which Phoenix fixes and resends, so a note would tell the agency the wrong
+ * thing. A chat that later reached the buyer (a resend, "sent") is no longer one. Pure.
+ */
+export function unreachableOnWhatsApp(chat: Pick<SatoslimEasyOrdersChat, "status" | "failure">): "undeliverable" | "no_phone" | null {
+  if (chat.status === "failed" && chat.failure === `${SATOSLIM_UNDELIVERED_PREFIX}: ${SATOSLIM_UNDELIVERABLE_REASON}`) return "undeliverable";
+  if (chat.status === "skipped" && chat.failure === SATOSLIM_SKIP_WORDS.no_phone) return "no_phone";
+  return null;
+}
 
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value : null);
@@ -191,6 +222,13 @@ export const EASY_ORDERS_NOTES = {
   /** On the OLD order, once it is cancelled. */
   replaced: (newNumber: number | null, boxes: number, price: number) =>
     `الطلب ده اتلغى واتعمل بداله ${newNumber ? `الطلب رقم ${newNumber}` : "طلب جديد"}: العميل اختار على واتساب ${offerName(offerFor(boxes, price))} بـ ${formatEgp(price)} جنيه (رسالة ساتوسليم الآلية من فينكس).`,
+  /** On a cancelled order whose buyer confirmed again on WhatsApp: the status stays, a person calls (19 Dec 2026). */
+  wantsAgain: "العميل رجع أكد الطلب على واتساب بعد ما طلب إلغاءه، والطلب لسه ملغي. اتحول لفريق ساتوسليم يتواصل معاه (رسالة ساتوسليم الآلية من فينكس).",
+  /** On an order whose buyer WhatsApp could not reach (`unreachableOnWhatsApp`): a person calls instead. */
+  unreachable: {
+    no_phone: "رقم الموبايل اللي في الطلب مش صالح للواتساب، فرسالة التأكيد ما اتبعتتش. برجاء التأكيد مع العميل بالتليفون (رسالة ساتوسليم الآلية من فينكس).",
+    undeliverable: "رسالة تأكيد الواتساب ما وصلتش للعميل: الرقم مش بيستقبل واتساب. برجاء التأكيد معاه بالتليفون (رسالة ساتوسليم الآلية من فينكس).",
+  },
   /** On a replacement cancelled because the agency had already moved the old order on. */
   undone: (oldNumber: number) => `الطلب ده اتلغى: كان بديل للطلب رقم ${oldNumber}، بس الطلب ده كان اتحرك قبل ما يتلغى، فهو اللي هيكمل (فينكس).`,
 } as const;
@@ -216,11 +254,15 @@ export function owedToEasyOrders(chat: SatoslimEasyOrdersChat): EasyOrdersWrite[
   if (decision === "cancel") writes.push({ key: "status:canceled", kind: "status", status: "canceled" });
   if (decision === "confirmed") writes.push({ key: "note:confirmed", kind: "note", note: EASY_ORDERS_NOTES.confirmed });
   if (decision === "cancel") writes.push({ key: "note:cancel", kind: "note", note: EASY_ORDERS_NOTES.cancel });
+  // A re-confirm after the cancel: never a status (never backwards), only this note for the agency.
+  if (decision === "cancel" && answers.wants_again === true) writes.push({ key: "note:wants_again", kind: "note", note: EASY_ORDERS_NOTES.wantsAgain });
   if (decision === "change") writes.push({ key: "note:change", kind: "note", note: EASY_ORDERS_NOTES.change });
   if (offer) writes.push({ key: `note:offer:${offer.boxes}`, kind: "note", note: EASY_ORDERS_NOTES.offer(offerName(offer), formatEgp(offer.price)) });
   const typed = typeof answers.change_request === "string" ? oneLine(answers.change_request).slice(0, NOTE_TEXT_MAX) : "";
   // An offer picked while changing writes the offer's name as the change: the offer's own note already says it.
   if (typed && !(offer && typed === offerName(offer))) writes.push({ key: `note:change:${textKey(typed)}`, kind: "note", note: EASY_ORDERS_NOTES.changeText(typed) });
+  const unreachable = decision ? null : unreachableOnWhatsApp(chat);
+  if (unreachable) writes.push({ key: "note:unreachable", kind: "note", note: EASY_ORDERS_NOTES.unreachable[unreachable] });
   return writes;
 }
 

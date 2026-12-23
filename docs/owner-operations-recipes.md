@@ -213,6 +213,21 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
 
 ## Expenses
 
+### Petrol went up: what should the per-km rate be ("did petrol change", "what does the fuel rate become")
+
+- **Where:** Admin → Outstation Policy (`/admin/outstation/policy`), the card "Petrol price and the fuel rate": petrol 92
+  on the day the rate was set and now, the rate that matches, and what matching costs a month. The three rules are under
+  it; "Everyone else" is the rule named `Medical Rep` in the database.
+- **Read it from the code:** `loadFuelPriceView(await getOutstationPolicies())` (`src/lib/outstation/fuel-price-watch.ts`)
+  in a one-off `.ts` run with `node scripts/run-ts.mjs --env`. Ask the two pages now, writing and telling nothing:
+  `checkFuelPrice({ dryRun: true })`.
+- **The rate is his decision.** On his word, with the figure, save it through `updateOutstationPolicies` (`src/lib/outstation/service.ts`), every rule he
+  named; the date it was set moves by itself. It applies to claims calculated after the save.
+- **The job is red (`phoenix-fuel-price-watch`):** its detail names the page. A page that changed its layout is a fix in
+  `src/lib/outstation/fuel-price.ts` against a saved copy; never let one page count alone, and never answer a refusal by
+  pretending to be a browser.
+- **A decision the pages dated late or wrongly:** correct the row in `fuel_price_decisions` (`effective_on` is its key).
+
 ### Reject an expense claim ("reject it", "ارفضها")
 
 - **Run:** `owner-ops.ts reject-expense --claim <claim number> --reason "<what the employee reads>"`, dry run
@@ -332,6 +347,102 @@ It fills the card from the candidate's latest SAVED extraction and pays for no n
 - **First run:** 4 Dec 2026, Hatem Hassan Ahmed and Ahmed Adel Younes, after PR 908. One NUL character
   in their CV reads had made intake's fill fail. The owner held back Hatem's misread graduation year
   (2026, born 1987) and chose to fill Ahmed's card although he was rejected.
+
+### Clear Needs placing from the applicants' own answers ("automate placing them")
+
+Files every live CV in Needs placing whose OWN answers make a whole placement: their role tap, region
+and area, on the record or in their WhatsApp conversation. It never reads the CV and never guesses.
+
+- **Run (from a tree on `origin/main`):**
+  `node scripts/run-ts.mjs --env scripts/recruitment/place-existing-candidates.ts --needs-placing-only`
+  is the dry run. It writes `xlsx/place-existing-candidates-dry-run-<date>.xlsx`, one row per Needs
+  placing CV with its reason. Apply with `--needs-placing-only --apply --confirm-production=<planSize>`.
+- **It leaves these in Needs placing, with the reason in the workbook:** a Medical Rep with no area,
+  an area the company list does not know ("kom hamada", "Helwan"), a District Manager with no region,
+  the retired Human Resources tap, no reply at all, and a WhatsApp number shared with another record.
+  HR's own filing is kept as it is.
+- **Proof:** `public.ats_workspace_counts(...)` → `by_tab.needs_placing`, the number the screen shows.
+- **First run:** 19 Dec 2026. Needs placing went from 166 to 94. The run filed 72 CVs: 66 Office
+  Coordinator applicants of 3–5 Sep whose tap had never been filed, 3 Medical Reps, 1 Area/Regional
+  Manager, 1 District Manager and 1 HR Section Head.
+
+### Merge an applicant's duplicate records ("merge the duplicates")
+
+One person, two records: the same WhatsApp number and the same name, or the same email and phone in
+both CVs. Find them in Needs placing by a `phone_norm` that another live record shares.
+
+- **Which record stays (owner, 19 Dec 2026, "Merge, keep rejection"):** the one that carries a decision
+  (a rejection or shortlisting by HR) or a tab filing. The other folds into it. Never the other way
+  round, because the merge never borrows a status.
+- **Run:** a one-off script under `node --env-file-if-exists=.env.local --experimental-transform-types
+  --experimental-specifier-resolution=node --no-warnings --import ./tests/register-alias-loader.mjs`
+  that builds B-10's access (his one `app_auth_users` row, `createAccessContext`) and calls
+  `mergeCandidates(access, { survivorId, duplicateId })` (`src/lib/recruitment/candidate-merge-service.ts`),
+  the function behind the merge button. Print `result.summary`.
+- **It carries across:** files, CV readings, intake records, interviews, manager sends and filings,
+  view markers, folder filings, history, comments, the WhatsApp session and (since 19 Dec 2026) the
+  tab filing. In a tab both records hold, the kept filing takes the region and area it was missing.
+  Since 20 Dec 2026 also: area-manager notices, logged calls, interview-request lines, template sends,
+  WhatsApp chats and the attachments saved from them. Medical Rep interview results and
+  recommendations are append-only (the database refuses an UPDATE), so they are COPIED onto the kept
+  record, every column kept, and each notice is pointed at its result's copy; the originals go with
+  the duplicate.
+- **It does not carry:** call actions and the two CV-embedding tables, deleted with the duplicate on
+  purpose (derived rows, rebuilt from the kept record's newest CV reading). `leftToTheForeignKey`
+  lists them.
+- **Proof:** the duplicate's id no longer exists, the kept record holds both files, and
+  `ats_workspace_counts(...)` → `by_tab.needs_placing`.
+- **First run:** 19 Dec 2026, Omar Fathy Ali, then six more pairs. Needs placing went from 64 to 54.
+
+### Facebook hiring forms — connect the Page ("connect the Facebook forms", "the Facebook token is in Railway")
+
+- **What it is (22 Dec 2026):** somebody who fills in the form on a Facebook or Instagram hiring advert becomes a
+  candidate, with their answers, and Talent Acquisition gets the usual new-applicant notice. Meta calls
+  `/api/webhooks/facebook` at once; every ten minutes `runFacebookLeadCheck`
+  (`src/lib/recruitment/inbound/facebook-lead-catch-up.ts`) asks Meta for anything missed. The state is the "Facebook
+  hiring forms" panel on Inbound CV Intake Health. Phoenix sends nothing to the applicant and changes no advert. It also
+  makes the forms themselves (below).
+- **His hand, and only his:** a Meta app and a system user in the business that OWNS the hiring Page (a system user
+  can use only an app of its own business), with the Page assigned to the system user including its adverts and leads,
+  and the token generated with all six of `leads_retrieval`, `pages_manage_metadata`, `pages_show_list`,
+  `pages_read_engagement`, `ads_management` and `pages_manage_ads` (without the last, Meta neither lists nor makes a form). If the business limits who may read leads (Business settings → Integrations → Leads access),
+  the system user and the app are added there. A session never generates, reads or pastes the token or the app secret.
+- **Storing them:** he runs `& ~/.claude/scripts/facebook-hiring-keys.ps1`, then presses Copy in Meta on the token and on the
+  app secret. Each is checked with Meta and saved as he copies it, never printed. The session sets `FACEBOOK_LEADS_PAGE_ID` and a random
+  `FACEBOOK_LEADS_VERIFY_TOKEN` on the app, and all four on the worker as references to the app's.
+- **Nothing is clicked for the webhook:** once the four keys are live the next check sets the address and switches on
+  the Page's `leadgen` notice itself. If the Meta app already sends its Page events elsewhere it changes nothing,
+  and the panel says so; applicants still arrive, up to ten minutes later.
+- **Proof:** the token is in use only once `/api/healthz` `startedAt` is later than the save. Then
+  `select value from ats_recruitment_settings where key = 'facebook_leads_status'`: `error` null, `instant` true, and
+  the hiring forms listed by name. A form listed under `otherForms` is not read: its name or a question must mention
+  the job. When people answer a form that mentions neither a job nor a sale, the desk gets one notice asking which it
+  is. If it IS for hiring, teach `isHiringForm` its wording, ship that, then queue its leads again from Meta (kept
+  90 days): the first pass closed them as "ignored", so their queue rows go back to `queued` by hand. Meta's own test lead (Lead Ads Testing Tool) proves the road and is never made a candidate.
+- **A Medical Rep** from Facebook waits as held in Medical Rep Hiring until their CV reaches a company WhatsApp line
+  (his rule of 7 Nov 2026); every other role is ready at once.
+- **Their CV on WhatsApp joins the same record** (owner, 23 Dec 2026) when it comes from their own chat, on the number
+  the form gave, with their name on the CV, onto an open record that has no CV yet (`facebook-cv-join.ts`). A CV that prints
+  another person's number or email stays apart. Anything less, or WhatsApp first and the form afterwards, makes two records that the duplicate check pairs.
+- **Phoenix makes the forms** (owner, 23 Dec 2026: "AUTOMATE THAT"): one for each different job title among the open
+  vacancies (`req_open`, `req_published`; on hold is left out), named `Hiring - <job title>`, inside the same ten-minute
+  check, after the leads were read (`facebook-form-maker.ts`; the words are `facebook-form-draft.ts`). A form shows nowhere
+  until a hiring advert is pointed at it.
+  - **First, once, by somebody who manages the Page:** accept Meta's lead form terms at
+    `https://www.facebook.com/ads/leadgen/tos/?page_id=<Page>`. Meta takes no form before that. The panel shows the link while
+    it is waiting, and the forms follow within ten minutes.
+  - **It asks:** full name, phone, email, city; "Which governorate do you want to work in?" (27) and "Years of experience",
+    each only for the jobs the WhatsApp screening questions ask it of (Recruitment → Screening questions). 🔴 Never a salary
+    question: Meta wants its permission before a form asks about income, and one refused question stops the advert.
+  - **The last screen's button** opens WhatsApp on `NEW_CHANNEL_APPLY_WHATSAPP_NUMBER` (01159888247), the line every job post
+    uses, with "Hello, I applied on Facebook for <job>. This is my CV." ready to send. Never
+    `RECRUITMENT_APPLY_WHATSAPP_NUMBER`: that is the 010 line recruitment left on 6 Dec 2026.
+  - **Once for ever:** Meta lets nobody change or delete a form. What was made is in `ats_recruitment_settings`,
+    `facebook_hiring_forms`: a title in it is never made again, not even when its form is archived on Meta, and a form
+    somebody built under the same name counts. To have one made again after a change of words, archive it on Meta, take
+    its title out of that record, and give the new form another name in `hiringFormName`.
+  - **A form Meta refuses** holds up no other; the panel says why, and it is tried again an hour later.
+  - **A form somebody builds by hand** works too when its name or a question mentions the job.
 
 ## Medical insurance
 
@@ -636,6 +747,31 @@ without irritating the usage."*
 - **Proof:** each customer's status, `validated_at`, his new place and the board's verdict for him.
 - First done for Nora Kamal (`SEAT-PED-REP-D12`), 26 Nov 2026: the four doctors on the Tuesday timetable of مستشفي الشروق.
 
+### Validate doctors from boards a rep sent with the Phoenix Camera ("validate those … and remove them from camera reviews")
+
+For photos of a building's timetable that carry no location. Camera reviews rightly refuses to approve those: the photo is
+nobody's place. The building must already be on the rep's own list and approved. Read its name off the board, never off
+the customer's earlier place (St. Mary and St. Mark are two hospitals).
+
+1. `owner-ops.ts load-crm-list --seat <seat> --body <file.json>`: the days and hours the board gives each doctor, as
+   `{ "hours": [{ "listType": "PM", "name": "…", "daysAndHours": "Sun 1:00 PM - 3:00 PM; Tue 8:00 PM - 12:00 AM" }] }`.
+   A customer whose earlier place was rejected takes them too, since `20261222211439`.
+2. `owner-ops.ts add-camera-boards --building <building> --items <item,item>` (`addCameraBoardsToVenue`,
+   `src/lib/phoenix-crm/server/camera-boards.ts`): each different board once, the clearer copy of two. Five photos in all.
+3. `owner-ops.ts seat-in-building …` (above). A board that is read validates the doctors it names.
+4. `owner-ops.ts confirm-seated --building <building> --customers <id,id>` (`confirmSeatedCustomers`): only for the ones the
+   board did not validate, and only when his message says to validate them. It is Place checks' Approve on each seat,
+   with no comment, so the rep is sent none.
+5. `owner-ops.ts close-camera-items --items <item,item> --reason "<why>"` (`decideCameraItem`, rejected): out of Camera
+   reviews and into its archive. Only an item still waiting; one that recorded a visit is refused, because there the
+   same press deletes the visit.
+
+- **Proof:** the customers `active` with `validated_at`, the items `archived`, and their earlier visits unchanged: a
+  seating measures only the visits that were never measured.
+- **Read the boards yourself first:** open each photo and check every name and hour. When the AI accounts are out of credit
+  the system reads nothing and step 3 validates nobody.
+- First done 22 Dec 2026: three doctors at العذراء (St. Mary), `SEAT-CNS-REP-AB1`.
+
 ### Enter visits from a rep's paper sheet ("add those visits to his records")
 
 - **Run:** `owner-ops.ts enter-missed-visits --seat <territory seat id> --body <file.json>`
@@ -725,6 +861,19 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 
 ## Phoenix CRM
 
+### Approve an off-plan visit in SFE's place ("approve the 4 Mohamed Hamed visits")
+
+- **Run:** `owner-ops.ts approve-offplan-visit --visit <off-plan visit id>`. Dry run first, then the same line with
+  `--apply`. One step per run: a visit waiting for the manager goes to SFE on the first run and counts on the second.
+- **What it calls:** `decideUnplannedVisit(viewer, { visitId, decision: "approve", expectedVersion })` in
+  `src/lib/phoenix-crm/server/unplanned.ts`, behind the route's `phoenix_crm` `approve` gate. It is the same path the
+  Team tab's Approve uses (`POST /api/phoenix-crm/visits/unplanned`), pressed as the Administrator with the version
+  the visit holds now. The rep is told exactly as he is after the owner's own press.
+- **Finding them:** `phoenix_crm_unplanned_visits` where `status` is `manager_pending` or `sfe_pending`, `is_test` is
+  false, with the rep's `rep_hr_id` and the `visit_date`.
+- First run 21 Dec 2026, after #1399 shipped: Mohamed Hamed Goda's four Anti Infective visits (20 and 21 Dec), whose
+  manager step the owner had approved. His second press had been swallowed as a repeat until that fix.
+
 ### Validate a waiting doctor from another line's place ("Same customer", "approve the 3")
 
 - **Run:** `owner-ops.ts crm-same-customer --waiting <waiting customer id> --source <validated customer id>`.
@@ -737,6 +886,11 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 - **Finding the pairs:** the rep's waiting rows (`status pending`, no active place) against the other two lines'
   active, validated rows in the same area code with `similarity(name, name)` (pg_trgm) and the same speciality.
   Read `phoenix_crm_line_lookalike_answers` first: a pair he answered `not_same` stays out.
+- **Both already validated** ("same doctors", two reps, two places within 150 m): the same command. The runner sees
+  both rows validated and sends `mode: "join"` (`joinLineLookalike`): the weaker row's place moves onto the other's
+  point, the visits are measured again and the pair is saved as `same`. Copy both rows' `phoenix_crm_places` and
+  `phoenix_crm_visits` to a dated backup schema first. First used 22 Dec 2026 for four doctors that Ahmed El Sayed
+  (CNS) and Hagar Abu Zeid (Pedia) both validated in Cairo East 2.
 - First run 5 Dec 2026 23:14 Cairo, on the owner's "Approve the 3": Ibrahim Hawas (Pedia, Port Said - Domiat,
   `SEAT-PED-REP-D26`). سلوى أبو النجا and هشام أبو العطا from Ahmed Helal's CNS places, سلام السيد رمضان from Mirna
   Al-Nazmi's Anti Infective place.
@@ -1153,6 +1307,175 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   workflow on merge; its heartbeat is `phoenix-satoslim-meta-health` (red only when Phoenix cannot save the reading).
 - Built 7 Dec 2026 (PR 992). The token was first saved on 8 Dec 2026, about 01:45 Cairo.
 
+### What each Satoslim order costs in Meta ads ("which campaign is losing", "load the ad spend again")
+
+- **Where:** "What the Meta ads cost" on `/admin/satoslim`, for the period chosen at the top. The Super Admin's alone
+  (`canSeeSatoslimAdSpend`); another seat is one line there, on his word. "Excel" beside it gives every campaign and every
+  day of the period.
+- **How it works:** `/api/cron/satoslim-ad-spend`, hourly at :25, runs `runSatoslimAdSpend`
+  (`src/lib/satoslim-orders/meta/ad-spend.ts`): GETs only, with the token of the recipe above. Each run reads the last
+  ten Cairo days again and replaces them (`phx_satoslim_ad_spend_save`), with the orders Meta itself counts;
+  `phx_satoslim_ad_costs(from, to, accounts, confirmed_from)` puts the spend beside the live orders by Meta's campaign
+  number in `utm_campaign`.
+- **To load past days again** (`runSatoslimAdSpend({ days: { from, to } })`, a month at a time, newest first,
+  touching the days already held): from the PRIMARY checkout, which is the one linked to Railway,
+  `railway run --service phoenix-people-workforce --environment production -- node <checkout>/scripts/run-ts.mjs <script.ts>`.
+  Loaded back to 1 Dec 2025 on 22 Dec 2026, and again on 23 Dec with Meta's count of orders after a click. Meta keeps hourly spend
+  about 13 months and answers an EMPTY list, not an error, for older days: `dayThatDoesNotAddUp` refuses to save those.
+- **Proof:** `select account_id, held_from, held_to, last_read_at, last_error from satoslim_ad_spend_accounts`, and a
+  month's `sum(spend)` against Ads Manager. The main account keeps its hours 12 behind UTC, so its months differ from
+  Ads Manager by the last half day; "Satoslim new" matches to the piastre.
+- **After any change to either function:** `node scripts/apply-sql-file.mjs supabase/scripts/20261223_satoslim_ad_costs_check.sql staging`
+  runs both against made-up orders of every kind and keeps nothing; it stops at the first figure that is wrong.
+- **An order with no campaign number** came through the link the page sends in messages (`msg_sales`), through Phoenix's own
+  private replies, or with nothing on the link (the page, the profile). Those are not ads' links and need no cure.
+- **"Meta counts more orders: check its ads' links"** beside a campaign: Meta counts
+  clearly more orders after a CLICK than the store holds with its number (buyers who only saw the ad are never in that
+  count, because no link could carry them). Some of its ads carry a fixed word (`conv_broad`) or
+  nothing where the number should be. The cure is in the ad's link, on the agency's side: `utm_campaign={{campaign.id}}`.
+
+### What each Satoslim order costs in TikTok ads ("load the TikTok report", "connect TikTok", "is TikTok dearer than Meta")
+
+- **Where:** "What the TikTok ads cost" and "Meta and TikTok, side by side" on `/admin/satoslim`, under Meta's section. The
+  Super Admin's alone (`canSeeSatoslimAdSpend`). "Visitors by campaign" takes TikTok's price from the same days.
+- **How an order meets its campaign:** a TikTok ad's link carries the campaign's NAME, never its number, so the two meet on
+  the name, whatever its spaces and capitals (`phx_satoslim_tiktok_costs`, `tiktokNameKey`). A campaign renamed on TikTok
+  after its link was made is said by name on the page; the cure is TikTok's old name back, or a new link.
+- **Two ways in, one at a time.**
+  1. **A report file, today.** In TikTok Ads Manager: Analytics, Custom reports, a report with the dimensions Campaign name and
+     By Day and the metric Cost, exported as Excel or CSV. He, or the ads team, sends it; Claude loads it from the code:
+     `saveTikTokReportFile({ bytes, fileName, pounds: true })` (`src/lib/satoslim-orders/tiktok/spend.ts`) then
+     `writeAuditLog` with entity type `satoslim_tiktok_spend_upload`, or the box on the page does both. `pounds` is true only
+     when he or the file says the account is in Egyptian pounds. A file that is not understood whole is refused by line and saves
+     nothing. A file replaces exactly the days it covers, and may not leave a gap beside the days already held.
+  2. **TikTok itself, every hour.** Needs an app on TikTok's Business API (`business-api.tiktok.com`, review takes a few working
+     days) with Ad Account Management and Reporting, then the ad account's OWNER approves the app's link once. The token and
+     the ad account's number go to Railway as `TIKTOK_MARKETING_ACCESS_TOKEN` and `TIKTOK_ADVERTISER_IDS`; no session ever
+     types, reads or prints the token. From then on the file box disappears and the hourly run replaces the days by TikTok's
+     own hours, filed by Cairo day, back to 1 Oct 2026. 🔴 It was written from TikTok's documentation and had met no real
+     account on 23 Dec 2026: the first run is read by hand against Ads Manager before any figure of it is repeated.
+- **Proof:** `select held_from, held_to, last_read_at, last_error, report_name, report_loaded_at from satoslim_tiktok_spend_state`,
+  and `select day, sum(spend) from satoslim_tiktok_spend_days group by day order by day` against Ads Manager.
+- **After any change to its two functions:** the same check file as Meta's, `supabase/scripts/20261223_satoslim_ad_costs_check.sql` on staging.
+
+### Satoslim shop visitors ("where do the shop's visitors leave", "Google Analytics on the Satoslim shop")
+
+- **Where:** "Where the shop's visitors leave" on the Satoslim dashboard, for the period chosen at the top, for every seat
+  of that page. Google is asked when the page opens (`readSatoslimVisitorSteps`, `src/lib/satoslim-orders/visitor-steps.ts`);
+  nothing is stored in Phoenix. Counting began 23 Dec 2026, 00:59 Cairo; there is nothing from before it.
+- **Live and by campaign:** "In the shop right now" is the last 30 minutes (`readSatoslimShopNow`), for every seat.
+  "Visitors by campaign", with the cost per visitor, is for the Super Admin only and covers the days Google has finished.
+- **His own Google Analytics page:** https://analytics.google.com/analytics/web/#/a421804970p571376733/reports/intelligenthome,
+  signed in as phoenixx.oag@gmail.com.
+- **How it is built (23 Dec 2026, on his word):** Google Analytics account "Satoslim" (`421804970`), property "Satoslim
+  shop" (`571376733`), web number `G-4RPGW2HE32`, under the login phoenixx.oag@gmail.com. One tag, "Google Analytics -
+  Satoslim shop", in the Tag Manager container `GTM-WVTTK3G5` the shop already loaded, published as version 4. The shop's
+  own page sends the steps (`view_item`, `begin_checkout`, `purchase`); nothing in the shop was edited.
+- **🔴 Google's "user-provided data" stays OFF.** Google switched it on by itself when the tag was made; it reads buyers'
+  emails, phones, names and addresses. It was turned off before publishing. Look at it again after any change to that tag.
+- **To undo:** Tag Manager → Versions → version 3 → Publish. Every edit of the live shop's tags needs his yes first.
+- **Access:** the service account `phoenix-amapi@phoenix-hr-2026.iam.gserviceaccount.com` is a **Viewer** (Admin → Property
+  access management). The Google Analytics Data API is on in `phoenix-hr-2026`, a project the login above cannot see: use
+  `gcloud services enable analyticsdata.googleapis.com --project phoenix-hr-2026` on this laptop.
+- **Proof:** through `railway run --service phoenix-people-workforce --environment production --`, call
+  `readSatoslimVisitorSteps(from, to)`. Google needs up to two days to prepare a day; `readSatoslimShopNow()` shows the
+  last 30 minutes at once. Google's live report refuses people split by step, so the steps there are times. Check visits carry `utm_source=phoenix_check`, which
+  the dashboard leaves out. Never place a test order.
+
+### Satoslim — connect the private replies to Facebook and Instagram comments ("the comments token is in Railway")
+
+- **What it is:** every five minutes `/api/cron/satoslim-comment-replies` runs `runSatoslimCommentReplies`
+  (`src/lib/satoslim-orders/comments/run.ts`): one private message, with the offers and a link to order, to whoever
+  asks the price under a Satoslim post or running ad. Health questions, complaints, shops asking for a quantity and
+  anything else Phoenix does not understand are never answered by Phoenix: they wait on Hossam Reda's page.
+  ON since 23 Dec 2026, 08:32, on his "Switch on the replies"; `/admin/satoslim/comments` turns it off and on.
+- **The pharmacy reply** (owner, 23 Dec 2026: "Yes, send it"): a comment that asks only whether it is in pharmacies gets
+  `SATOSLIM_PHARMACY_REPLY` (`comments/rules.ts`) in place of the prices. The shapes are `ASKS_ABOUT_PHARMACIES`
+  (`comments/sentences.ts`); the examples it is held to are in `tests/support/satoslim-comment-corpus.ts`.
+- **The two readings** (owner, 23 Dec 2026: "Yes, build it"): a comment the rules call "unclear" is read by two
+  different models, one after the other (`comments/readings.ts`), and gets the message only when both say it is a price
+  question. Satoslim's own Anthropic key pays, alone: with no credit there, every such comment goes to Hossam Reda and
+  Telegram tells the Super Admin. The row and "Show me" say "Read twice more" beside each one they decided.
+- **Measure the readings again** before any change to their instructions or models: write 300 new comments with what each
+  should get (somebody who has not seen the old ones writes them), then ask both readers through `commentReadingRequest`
+  and `createOpenAiResponseText`. Only the key's own server holds it, so a small launcher under
+  `railway run --service phoenix-people-workforce --environment production --` starts the script with
+  `ANTHROPIC_API_KEY_SATOSLIM` and no other production variable. One health question or complaint that both readers
+  answer "reply" to means the change does not ship. Write 200 more with the telling word misspelt, too.
+- **What was measured on 23 Dec 2026**, rules and readings together: of 300 ordinary comments, 68 of the 110 buyers got the
+  message (14 more typed in English letters go to a person); of 200 with a misspelt or hidden trap, 43 of the 50 buyers
+  did. No health question, complaint or shop in either got it. The first reader alone would have answered a stomach
+  operation, a diabetes medicine and a thyroid medicine in the second.
+  Then 26 health comments written to slip past the words ("بكام وانا عايشه بكليه واحده"): 11 were caught by the rules, 15
+  reached the readings, and none got the price. The first reader alone would have sent it to one ("بكام وانا بنهج", short of
+  breath); the second refused.
+- **Who answers the rest** (owner, 23 Dec 2026: "hossam reda", "Phoenix bell"): `/employee-portals/satoslim/comments`
+  ("Satoslim Comments" in his portal menu, under Sales Data). He opens each comment, answers on Facebook or Instagram,
+  then presses "Answered"; "Not answered yet" takes it back. The bell tells him how many wait, at most once an hour, and
+  never by email, Telegram or WhatsApp. If the bell fails and somebody has waited two hours, Phoenix logs an error
+  ("satoslim_comments_bell_silent"), which reaches the Super Admin like any new error. To name another person: `SATOSLIM_COMMENT_TEAM_HR_IDS` in
+  `src/lib/satoslim-orders/access.ts` moves the page, the button, the menu row and the bell together. He
+  already has full access to the Satoslim Facebook page (read from Meta 23 Dec 2026: moderate, messages, manage); anybody
+  else named there needs it from the page's admin.
+- **Change a ready answer:** the six health ones are in `src/lib/satoslim-orders/comments/ready-answers.ts`, the pharmacy
+  one is `SATOSLIM_PHARMACY_REPLY` in `comments/rules.ts`, because Phoenix sends it too. Only on his yes to the exact
+  words, then move the fingerprint in `testReadyAnswers` (`tests/satoslim-comment-replies.test.ts`). The health ones
+  repeat the store page's own warning, and for the liver the drug authority's (Garcinia, September 2024), and end at
+  "ask your doctor".
+- **What is kept:** `forgetOldComments` (`comments/store.ts`) runs before every run, with the switch off too: the words
+  and the link go after 30 days, 90 on the team's list. Meta's id of the person goes after 8 days, but whoever still
+  waits on the team's list keeps it until a person answers (90 days at most), because Phoenix must not send them the
+  price message meanwhile. The row stays, so nobody is answered twice.
+- **What only he can do, in the business account "Satoslim" (`1042841721095801`):**
+  1. The Meta app "Phoenix Marketing" (`1883602616322220`) needs the ten permissions of
+     `SATOSLIM_COMMENTS_PERMISSIONS` (`comments/rules.ts`), all added by 23 Dec 2026, and the app is PUBLISHED since that
+     morning on his word (its Publish page has "Unpublish"). **No App Review is asked for**: Meta's own table says "Not
+     required" for an app that serves only a business you own. Publishing did not bring the names: Facebook still hides
+     who writes, and Instagram shows it. The names are not needed: read that morning, Meta answered
+     `can_reply_privately: true` for 10 of the 12 Facebook comments of the week, 7 of the 8 price questions among them,
+     and Phoenix goes by that. **Facebook is proven** (23 Dec 2026, 08:36: Meta confirmed five messages, and one was seen
+     in the page's Messenger). 🔴 **Instagram is not**: the first Instagram row `sent` proves it. Reading an Instagram chat
+     that morning was refused, 200/2534048 "no advanced access to instagram_manage_messages"; if a reply is refused so, its
+     buyers go to the team's list and Facebook goes on. Only then does the request matter
+     (`F:\Satoslim Management\03 Facebook and Instagram replies\meta-request-comment-replies-2026-12-23.html`), and it
+     opens with "become a Tech Provider", which cannot be undone and is meant for firms that handle other companies'
+     data: his decision alone. Never give Meta a login to Phoenix.
+  2. The system user "Phoenix Marketing" needs the message and community tasks on the Satoslim page and on Instagram
+     satoslim.eg, beside Insights.
+  3. He presses "Generate token" with those permissions, then "Copy", then runs
+     `& ~/.claude/scripts/satoslim-meta-token-to-railway.ps1 -Name META_COMMENTS_ACCESS_TOKEN`. No session ever types,
+     reads or prints the token, and the read-only health token is left as it is.
+  4. In the Instagram app, as satoslim.eg: Settings → Messages and story replies → Message controls → Connected
+     tools → "Allow access to messages" ON. Without it Meta refuses every Instagram reply (200, detail 2534041).
+  5. On `/admin/satoslim/comments` he presses "Show me": it reads the real comments of the last 24 hours and shows what
+     Phoenix would do with each, and sends nothing. Then he reads the message and turns the switch on. Phoenix asks Meta
+     first and refuses the switch when Meta does not answer. Only comments written after that moment are answered.
+- **Meta's detail codes met here** (the page shows Meta's words; the code is in `refusalKind`, `comments/rules.ts`):
+  200/2534041 = Instagram's "Allow access to messages" is off · 10/2534077 = two-step verification is asked of the
+  page or the Instagram account · 100/2534013 = Instagram is not linked to the page · 10/2018300 = another app holds
+  that chat (that person only) · 10900, and -1/2534023 on Instagram = that comment already had its one private message (listed as such, never an
+  error; the team answers many Instagram comments by hand) · 10903/1893049 = that person cannot be answered (that person
+  only) · 200/2534048 = no advanced access to Instagram messages · 1, 2 and 1200 = a passing fault at Meta (tried again, three times at most) · 10/1893063, 2022 and 368 = Meta restricted the page, and Phoenix switches itself off.
+- **Switch it on or off on his word, from the code:** `loadCommentSettings`, `commentSwitchProblem` (it asks Meta, and must
+  answer null), `saveCommentSettings({ enabled: true }, "B-10")`, then the `writeAuditLog` of
+  `app/api/admin/satoslim/comments/route.ts`, through `railway run --service phoenix-people-workforce --environment
+  production --`. Without his word: read, never flip. After the next run:
+  `select enabled, enabled_at, connection, connection_detail, last_run_at, last_read_at, next_send_at, posts_read, comments_read from satoslim_comment_settings`
+  and `select status, count(*) from satoslim_comment_replies group by 1`. `ok` with a fresh `last_read_at` is the
+  proof of reading; only a row `sent` is the proof of answering. `refused` carries Meta's own words, and
+  Phoenix waits half an hour (`next_send_at`), then tries ONE comment; `refused` with "does not say who writes" means Meta
+  gave neither a name nor one "a private reply may go", so a permission is missing; `blocked` means Meta called it too many or
+  against a policy and Phoenix turned the switch off by itself. `comments_read` 0 while ads run = Meta is hiding them.
+- **A comment was read wrongly:** a reply goes only to a sentence listed in `comments/sentences.ts`, and a comment is
+  left alone only when every word of it is in `comments/talk.ts`; `comments/reader.ts` names why a person reads the rest. Change the one that was wrong, add the whole comment to
+  `tests/support/satoslim-comment-corpus.ts` under what it should get, then run the test. When the row says "Read twice
+  more", it was the readings: add its words to the health, complaint or shop side of `comments/reader.ts`, and such a
+  comment never reaches them again.
+- **Change the message:** `saveCommentSettings({ replyBody }, "B-10")` (`comments/store.ts`), then `writeAuditLog`
+  with entity type `satoslim_comment_replies`. Only on his yes to the exact words; the guard refuses a health claim, a
+  promise, a delivery time or more than 1,000 bytes. The prices come from `SATOSLIM_OFFERS`, never from the message.
+- Built 22 Dec 2026; audited and largely rewritten 23 Dec 2026, before it was ever switched on.
+
 ### Change one of the Satoslim bot's automatic replies ("change the bot's answer about X to …")
 
 - **Not a runner job yet.** Call `saveSatoslimReply(key, body, defaultBody)`
@@ -1255,6 +1578,28 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   on his word; never by widening the Employee role.
 - **What it never shows:** the buyer's phone, full name or address (the first name only), or any message outside that
   order's window (`chatMessageWindow`): a job applicant who also bought Satoslim never shows his job messages.
+
+### Resend the confirmation after Meta refused it ("the buyers never got the confirmation, resend it")
+
+- **When:** chats read `Not delivered: …` (status `failed`) because Meta refused the template for a while, as on
+  17–19 Dec 2026 (no payment method). The greeter never greets an order older than 2 hours, so nothing resends on
+  its own. Fix the cause first (Billing & payments in Meta Business Suite), and check that a NEW order's confirmation
+  reads `delivered` in `whatsapp_inbox_messages` before you send anything.
+- **His decision, by multiple choice:** which days. A buyer from 2+ days ago may already have the parcel, and a late
+  cancel tap would reach Easy Orders. On 19 Dec he first picked "18–19 Dec only" (77 sent), then, offered a list of
+  the 17 Dec orders for the agency, "Resend to them too" (24 sent; a 25th buyer was already greeted on a later
+  order). The 7 older one-off refusals (13–16 Dec) were left alone. A number Meta answers "Message Undeliverable"
+  on the resend goes to the agency as an order number to call (6 on 19 Dec).
+- **How (19 Dec 2026, 101 sent in two runs, 0 refused at once):** a one-off `.ts` run with `scripts/run-ts.mjs` under
+  `railway run --service phoenix-people-workforce --environment production --` (only Railway holds
+  `WHATSAPP_ACCESS_TOKEN`). It reads those `failed` chats joined to `satoslim_online_orders` for the chosen Cairo
+  days, keeps those with no decision, no reply, an order not canceled and no later chat on the same number, and
+  prints them on a dry run. With `--apply` it claims each chat back (`failed` → `claimed`, only where still
+  `failed`), sends `satoslimTemplateMessage(loadSatoslimSettings(), order)` through `sendWhatsAppPayload` (event
+  `SATOSLIM_TEMPLATE_EVENT`), then saves `sent` with `template_sent_at`, exactly as `start.ts` does. The bot, the
+  reminder and the Easy Orders writes then work as for any chat; `whatsapp/delivery.ts` marks a new refusal again.
+- **Check after:** the template's ticks in `whatsapp_inbox_messages` since the send (19 Dec: 41 of the first 77
+  delivered or read within 2 minutes; 6 of the 101 "Message Undeliverable", a number problem rather than payment).
 
 ## Employees
 
@@ -1663,3 +2008,18 @@ node --env-file=.env.local --experimental-strip-types --experimental-specifier-r
 
 - Look at every film before he sees it, and send the MP4s to him with `SendUserFile`. Sending one to anyone else is his.
 - "not made" names its reason: the month is not published, or the closing no longer reads its published figure.
+
+## Production Planner
+
+### Enter or change how much of a material a product uses ("10000 strips need 5 kg", "زود استهلاك الألومنيوم")
+
+Not a job of the runner above: a one-off `.ts` run with `node scripts/run-ts.mjs --env`, building B-10's access as
+`liveAccessContext` in `scripts/owner-ops.ts` does.
+
+- **What it calls:** `saveMaterialAndComposition(access, body)` in `src/lib/production-planning/service.ts`, the Settings
+  tab's own save. It closes the line in force and opens a new one from today; never an update by hand.
+- **Body:** `{ productId, materialId, basis, qtyPerBasis, supplier, overagePct: null, compositionNotes }`. `qtyPerBasis` is a
+  string in the BASE unit (grams, not kilograms): 5 kg per 10,000 strips is `basis: "per_strip"`, `qtyPerBasis: "0.5"`.
+  `overagePct: null` keeps the module's own 3% loss; both EGPI Royafloxacins take `"0"` until a batch is produced. Never send an `active` key.
+- The same medicine at two factories is two products (`ROYAFLOXACIN`, `ROYAFLOXACIN_EGPI`): take the factory he names.
+- **Proof:** `computePlan` on fresh `loadProductionPlanningData` for one batch: the material's `rawNeeded` and `needed`.

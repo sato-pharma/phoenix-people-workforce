@@ -164,6 +164,16 @@ export type ScreeningOrderInput = {
    */
   duplicateKey?: string | null;
   /**
+   * True when this person sent the same CV again, themselves, a day or more after the first time
+   * (`followUpCandidateIds` in pool-enrichment.ts). The second key of the order, right under the star
+   * (owner, 20 Dec 2026: "Put them first") — a person who comes back to ask is the most interested
+   * applicant in the pile, and leaving them in arrival order buried them behind every newer CV.
+   *
+   * Below the star, never above it: a star is a person who READ the CV saying "this one", and a
+   * follow-up is a signal about interest, not about fit. Absent or false sorts exactly where it always did.
+   */
+  followedUp?: boolean;
+  /**
    * Years of experience, or `null` when nobody has read one off the CV — 296 of 534 undecided rows.
    * Bucketed, never used as a raw number: see `experienceRank`.
    */
@@ -207,7 +217,7 @@ export function screeningBand(input: ScreeningOrderInput): ScreeningBand {
  */
 export function screeningSortKey(
   input: ScreeningOrderInput,
-): [number, number, number, number, number] {
+): [number, number, number, number, number, number] {
   const band = screeningBand(input);
   // Confirmed pharma experience lifts a candidate within their band; an unanswered one sits in the
   // middle rather than at the bottom, so a data gap never costs somebody their place.
@@ -225,8 +235,12 @@ export function screeningSortKey(
   // an unstarred CV scores exactly 0 would fail against a key that is behaving perfectly. A number
   // nobody can compare by equality is a trap left for the next person, not a clever saving.
   const star = input.rating ? -input.rating : 0;
+  // 0 for an applicant who followed up, 1 for everyone else — so the feature only ever LIFTS the
+  // followed-up few and never pushes anybody below the place they had before it existed.
+  const followUp = input.followedUp === true ? 0 : 1;
   return [
     star,
+    followUp,
     bandRank[band],
     pharma,
     experienceRank(input.yearsExperience),
@@ -235,8 +249,9 @@ export function screeningSortKey(
 }
 
 /**
- * Reorders a screening queue: best band first, pharma experience first inside it, then the more
- * experienced, then newest — and finally any near-duplicate pulled up beside its best-ranked twin.
+ * Reorders a screening queue: starred first, then the applicants who followed up, then best band,
+ * pharma experience first inside it, then the more experienced, then newest — and finally any
+ * near-duplicate pulled up beside its best-ranked twin.
  *
  * Returns a NEW array. The caller's list is the visible table's own order and reordering it in
  * place would silently rearrange the page behind the reader.

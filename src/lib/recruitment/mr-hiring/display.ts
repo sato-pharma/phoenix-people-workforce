@@ -3,7 +3,7 @@
 //
 // PURE and client-safe: no database, no process.env. Times are printed in Cairo.
 
-import type { MrBookingFact, MrChecklistItem, MrNextAction, MrStage } from "@/lib/recruitment/mr-hiring/stage";
+import type { MrBookingFact, MrChecklistItem, MrNextAction, MrOfferOut, MrStage } from "@/lib/recruitment/mr-hiring/stage";
 import { MR_CLOSED_LABELS, MR_STEP_LABELS } from "@/lib/recruitment/mr-hiring/vocabulary";
 
 /** "Sun 9 Nov, 11:00" in Cairo. */
@@ -54,10 +54,22 @@ export function mrStageHeadline(stage: MrStage): string {
   return `Step ${visible.findIndex((item) => item.step === stage.step) + 1} of ${visible.length} · ${label}`;
 }
 
+/** Where an offer that has gone out stands, in words. */
+const MR_OFFER_OUT_LINES: Record<MrOfferOut, string> = {
+  accepted: "Offer accepted — not hired yet",
+  awaiting_approval: "Offer waiting for the HR Manager's approval",
+  declined: "Offer declined",
+  expired: "Offer expired — the candidate did not answer in time",
+  sent: "Offer sent — waiting for the candidate",
+  updating: "Offer sent before, now being updated",
+  withdrawn: "Offer withdrawn",
+};
+
 /** The second line — what the step is waiting for, in plain words. */
 export function mrStageStateLine(stage: MrStage): string {
   if (!stage.open) {
     if (stage.closed === "held") return "The CV did not come through a company WhatsApp, so it is not considered.";
+    if (stage.offerOut) return MR_OFFER_OUT_LINES[stage.offerOut];
     if (stage.closedAt) {
       const at = stage.closedAt === "final" && stage.jointFinal ? "Joint final · HR Manager + NSM" : MR_STEP_LABELS[stage.closedAt];
       return `At ${at}`;
@@ -70,7 +82,8 @@ export function mrStageStateLine(stage: MrStage): string {
     case "to_record":
       return "Waiting for HR to screen the CV";
     case "to_book":
-      return "To book";
+      if (!stage.didNotAttend) return "To book";
+      return `Didn't attend${booking ? ` · ${cairoWhen(booking.startsAt)}` : ""} — HR books a new time`;
     case "booked":
       return booking ? `Booked · ${cairoWhen(booking.startsAt)} · ${where}` : "Booked";
     case "awaiting_result": {
@@ -94,14 +107,6 @@ export function mrStageStateLine(stage: MrStage): string {
       return "The HR Manager decided to make an offer — prepare it";
     case "offer_draft":
       return "Offer drafted — not sent yet";
-    case "offer_sent":
-      return "Offer sent — waiting for the candidate";
-    case "offer_expired":
-      return "Offer expired — the candidate did not answer in time";
-    case "offer_accepted":
-      return "Offer accepted — mark as hired";
-    case "offer_declined":
-      return "Offer declined";
     default:
       return "";
   }
@@ -115,7 +120,6 @@ export const MR_ACTION_LABELS: Record<MrNextAction, string> = {
   book_hr_manager: "Book 3rd interview",
   book_rsm: "Book RSM interview",
   make_decision: "Make the decision",
-  mark_hired: "Mark as hired",
   open_offer: "Open the offer",
   prepare_offer: "Prepare offer",
   record_dsm: "Record DSM feedback",
@@ -130,13 +134,12 @@ export const MR_ACTION_LABELS: Record<MrNextAction, string> = {
 /** The tone of a stage's marker: done, in progress, waiting on someone, or out. */
 export function mrStageTone(stage: MrStage): "orange" | "emerald" | "amber" | "rose" | "sky" | "slate" {
   if (!stage.open) {
-    if (stage.closed === "hired") return "emerald";
+    if (stage.closed === "hired" || stage.offerOut === "accepted") return "emerald";
+    if (stage.offerOut === "expired" || stage.offerOut === "declined" || stage.offerOut === "withdrawn") return "rose";
     if (stage.closed === "rejected") return "rose";
     if (stage.closed === "held") return "slate";
     return "sky";
   }
   if (stage.state === "awaiting_result" || stage.state === "awaiting_recommendation" || stage.state === "awaiting_decision") return "amber";
-  if (stage.state === "offer_accepted") return "emerald";
-  if (stage.state === "offer_expired" || stage.state === "offer_declined") return "rose";
   return "orange";
 }

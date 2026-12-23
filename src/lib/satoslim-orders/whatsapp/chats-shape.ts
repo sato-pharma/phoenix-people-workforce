@@ -15,7 +15,7 @@ import { SATOSLIM_NAME_FALLBACK, SATOSLIM_REMINDER_TEMPLATE, SATOSLIM_ROUTE_WIND
 
 export const SATOSLIM_CHATS_LIST_MAX = 200;
 
-export const SATOSLIM_CHAT_STATES = ["Confirmed", "Cancelled", "Change requested", "Replied, no decision", "No reply", "Not sent"] as const;
+export const SATOSLIM_CHAT_STATES = ["Confirmed", "Cancelled", "Change requested", "Replied, no decision", "No reply", "Not delivered", "Not sent"] as const;
 export type SatoslimChatStateFilter = (typeof SATOSLIM_CHAT_STATES)[number];
 
 export type SatoslimChatFilter = {
@@ -71,7 +71,10 @@ export function chatNeedsPerson(answers: SatoslimAnswers | null | undefined, ans
 /** True when the chat's WhatsApp status matches the filter's ("Not sent" covers every "Not sent: …"). Pure. */
 export function chatStateMatches(label: string, state: SatoslimChatStateFilter | null): boolean {
   if (!state) return true;
-  return state === "Not sent" ? label.startsWith("Not sent") : label === state;
+  // Both carry their reason after the words ("Not delivered: Meta could not deliver it to this number").
+  if (state === "Not sent" || state === "Not delivered") return label.startsWith(state);
+  // "No reply (reminder not delivered: …)" is still a buyer who has not answered.
+  return state === "No reply" ? label === state || label.startsWith(`${state} (`) : label === state;
 }
 
 /**

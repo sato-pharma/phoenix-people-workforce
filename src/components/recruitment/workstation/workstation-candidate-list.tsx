@@ -33,6 +33,7 @@ import { adminRecessedDepthClassName, adminSoftDepthClassName } from "@/componen
 import { candidateStatusLabel, type CandidateStatus } from "@/lib/recruitment/candidate-status";
 import { candidateRedFlagLabels } from "@/lib/recruitment/red-flag";
 import { StarMark } from "@/components/recruitment/workstation/candidate-stars";
+import { followUpLabel, followUpTitle } from "@/lib/recruitment/cv-duplicate-copies";
 import { Medallion } from "@/components/recruitment/workstation/workstation-look";
 import type { CandidateRating } from "@/lib/recruitment/candidate-rating";
 import { EmptyNote, PaneHead, Pill, relativeDays } from "@/components/recruitment/workstation/workstation-ui";
@@ -297,6 +298,7 @@ function CandidateBlock({
   // came to nothing", so the row has to know before it draws.
   const hasMeta =
     rating !== null ||
+    row.followedUp ||
     Boolean(decided) ||
     status !== "new" ||
     row.seen ||
@@ -416,6 +418,13 @@ function CandidateBlock({
               already sorts by, and well ahead of the reading badges. An unstarred CV draws nothing;
               see StarMark for why three empty outlines on six hundred rows is not a feature. */}
           <StarMark rating={rating} />
+          {/* FOLLOWED UP — right after the star, because it is the queue's next key: the reason this
+              row sits above CVs that look stronger (owner, 20 Dec 2026: "mark the follow-ups"). */}
+          {row.followedUp ? (
+            <Pill tone="info" title={followUpTitle(row.followedUpLastSentAt)}>
+              {followUpLabel(row.followedUpLastSentAt)}
+            </Pill>
+          ) : null}
           {/* A decision made in this session shows immediately and is marked as this session's, so a
               reader can tell "I just did that" from "somebody did that last week". A stored status
               only prints when it is NOT the default: "New" on a new-CV queue is forty identical

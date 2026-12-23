@@ -6,6 +6,7 @@ import {
   decisionFiguresSince,
   isReal,
   mergeDecided,
+  newestDecisionFirst,
   pageRowsThenClick,
   PLACE_CHECKS_EVERYTHING_ROUTE,
   placeCheckOptions,
@@ -186,6 +187,21 @@ function checkTheMergedDecisions() {
   assert.equal(merged.length, 1, "🔴 a row in both reads is drawn once");
   assert.equal(merged[0].status, "rejected", "and it is the page's copy, the newer read");
 
+  // 🔴 HISTORY OPENS ON THE LATEST DECISION (code review, 23 Dec 2026): a place captured three weeks ago and
+  // rejected today sat pages down, below places decided days earlier.
+  const oldRejectedToday = review("old", "2026-10-20T08:00:00.000Z", { decidedAt: "2026-11-12T09:00:00.000Z", status: "rejected" });
+  const newDecidedBefore = review("new", "2026-11-10T08:00:00.000Z", { decidedAt: "2026-11-11T09:00:00.000Z" });
+  const together = ["x", "y"].map((id) => review(id, "2026-11-01T08:00:00.000Z", { decidedAt: "2026-11-09T09:00:00.000Z" }));
+  const undated = review("undated", "2026-11-11T20:00:00.000Z", { decidedAt: null });
+  const arrived = [undated, newDecidedBefore, ...together, oldRejectedToday];
+  assert.deepEqual(
+    newestDecisionFirst(arrived).map((row) => row.reviewId),
+    ["old", "undated", "new", "x", "y"],
+    "🔴 by the day of the decision, a row that carries none by its capture, and rows decided together in the order they came",
+  );
+  assert.equal(arrived[0], undated, "and the list it was handed is left as it was");
+  assert.ok(read("src/components/phoenix-crm/place-checks/use-board-rows.ts").includes("newestDecisionFirst(clinicDecided).filter("), "🔴 and that is the order History draws");
+
   // A comment written with the decision is drawn once, under the comments — on the older rows too.
   const notes = { "place:place-n": [{ body: "The sign is hidden." }] } as unknown as PlaceNoteIndex["notes"];
   const noted = withoutDecisionNotesThatAreComments([review("n", "2026-09-01T00:00:00.000Z", { decisionNote: " The sign is hidden. " })], notes);
@@ -263,6 +279,16 @@ function checkTheWiring() {
   // Since 23 Nov 2026 the figures are counted by the read behind the page (`place-checks-wide-read.ts`),
   // from every row THAT read made; `tests/phoenix-crm-place-checks-first-read.test.ts` pins the rest of it.
   const wide = read("src/lib/phoenix-crm/server/place-checks-wide-read.ts");
+  // All four reads say when they stopped at their ceiling (23 Dec 2026): the buildings' and the sent-back
+  // customers' flags were read and dropped, so a cut-off Polyclinics tab said nothing.
+  assert.ok(
+    wide.includes("const capped = { reviews: reviews.capped, validated: validatedRead.capped, reopened: reopenedRead.capped, sharedPlaces: sharedRead.capped };"),
+    "the wide read carries every read's own flag",
+  );
+  const boardHook = read("src/components/phoenix-crm/place-checks/use-place-check-board.tsx");
+  for (const flag of ["reviews", "validated", "reopened", "sharedPlaces"]) {
+    assert.ok(boardHook.includes(flag + ": props.capped." + flag + " || Boolean(summary?.capped." + flag + ") || Boolean(everything?.capped." + flag + "),"), "the board's warning hears " + flag + " from the page, the figures and the click");
+  }
   assert.match(
     wide,
     /const summary = placeChecksSummary\(\{ team: false, lanes: decides, pending: sets\.waiting, decided: sets\.decided, validated, reopened: reopenedRead\.rows, sharedPlaces: sets\.sharedPlaces, capped, decidedSince \}\);/,

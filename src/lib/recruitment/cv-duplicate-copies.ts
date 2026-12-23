@@ -75,6 +75,32 @@ export function chooseCvCopies<T extends DedupableCvRow>(rows: readonly T[]): { 
 }
 
 /**
+ * How many times the person sent THIS CV — the same bytes, filed as a CV — counting the first time.
+ *
+ * WHY THE SCREENER SEES IT (owner, 20 Dec 2026, "Show the re-sends"). The re-send rows are kept on
+ * purpose (above: "the re-send is real information about how keen an applicant is"), yet nothing on
+ * screen ever said so. Measured on production that day: 124 candidates held 144 byte-identical
+ * re-sends among 930 CV files, five copies at most, 28 of them inside ten minutes of the first.
+ *
+ * It counts the file on screen, not the whole record: a person who sent an old CV once and an updated
+ * one twice has sent THIS one twice. Only `kind` "cv" counts — the same photo filed as a certificate
+ * was never a CV send. A file with no fingerprint answers 1, never a guess: absence means "never
+ * computed", the same reading `chooseCvCopies` gives it. No file answers 0.
+ */
+export function timesThisCvWasSent(
+  files: ReadonlyArray<{ contentMd5?: string | null; id: string; kind: string }>,
+  cvFileId: string | null | undefined,
+): number {
+  const shown = cvFileId ? files.find((file) => file.id === cvFileId) : undefined;
+  if (!shown) return 0;
+  const fingerprint = String(shown.contentMd5 ?? "").trim();
+  if (!fingerprint) return 1;
+  return files.filter(
+    (file) => String(file.kind ?? "").trim().toLowerCase() === "cv" && String(file.contentMd5 ?? "").trim() === fingerprint,
+  ).length;
+}
+
+/**
  * Africa/Cairo, as `YYYY-MM-DD`.
  *
  * `en-CA` yields exactly that shape, which is the pattern the attendance modules already use for a
@@ -169,4 +195,28 @@ export function withCopyLabel(fileName: string, label: string): string {
  */
 export function shouldMirrorCopy<T extends DedupableCvRow>(fileId: string, siblings: readonly T[]): boolean {
   return chooseCvCopies(siblings).keep.some((row) => row.id === fileId);
+}
+
+/**
+ * The words on a follow-up mark: "Followed up 4 days ago" (owner, 20 Dec 2026: "show when each
+ * follow-up last sent their CV"). Days are whole days back from `now`; a stamp that cannot be read
+ * leaves the plain "Followed up", never a made-up age.
+ */
+export function followUpLabel(lastSentAt: string | null | undefined, now: number = Date.now()): string {
+  const at = Date.parse(String(lastSentAt ?? ""));
+  if (Number.isNaN(at)) return "Followed up";
+  const days = Math.floor((now - at) / 86_400_000);
+  if (days <= 0) return "Followed up today";
+  if (days === 1) return "Followed up yesterday";
+  if (days < 60) return `Followed up ${days} days ago`;
+  return `Followed up ${Math.floor(days / 30)} months ago`;
+}
+
+/** The hover text on that mark, with the exact last send in Cairo time. */
+export function followUpTitle(lastSentAt: string | null | undefined): string {
+  const at = Date.parse(String(lastSentAt ?? ""));
+  const when = Number.isNaN(at)
+    ? ""
+    : ` Last sent ${new Date(at).toLocaleString("en-GB", { day: "numeric", hour: "2-digit", minute: "2-digit", month: "short", timeZone: "Africa/Cairo", year: "numeric" })}, Cairo time.`;
+  return `Sent the same CV again, themselves, a day or more after the first time.${when} Applicants who follow up are put first in the queue, under starred CVs.`;
 }

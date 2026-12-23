@@ -80,6 +80,7 @@ import {
   partitionCandidatesByRedFlag,
   type CandidateCvTab,
 } from "@/lib/recruitment/red-flag";
+import { followUpLabel, followUpTitle, timesThisCvWasSent } from "@/lib/recruitment/cv-duplicate-copies";
 import { primaryCvFile } from "@/lib/recruitment/cv-file-choice";
 import type { StoredCvExtraction } from "@/lib/recruitment/cv-extraction-fields";
 import type { CandidateProfile } from "@/lib/recruitment/candidates";
@@ -502,6 +503,12 @@ export function CandidateScreeningSession({
 
   const entry = current ? loaded[current.id] : undefined;
   const cvFile = useMemo(() => (entry ? primaryCvFile(entry.profile.files) : null), [entry]);
+  // How many times this person sent the CV on screen, byte for byte. The re-send rows are kept on
+  // purpose as a sign of how keen the applicant is (cv-duplicate-copies.ts); this is where it shows.
+  const timesSent = useMemo(
+    () => (entry && cvFile ? timesThisCvWasSent(entry.profile.files, cvFile.id) : 0),
+    [entry, cvFile],
+  );
 
   // "I have now read this one."
   //
@@ -1020,6 +1027,27 @@ export function CandidateScreeningSession({
             title={`Same phone number as: ${currentTwins.map((twin) => candidateDisplayName(twin.fullName)).join(", ")}. They are next in the queue — read them together and decide once, or treat them as different people if the names say so.`}
           >
             Same number · {currentTwins.length + 1}
+          </span>
+        ) : null}
+        {/* The same CV, byte for byte, arrived more than once (owner, 20 Dec 2026: "Show the
+            re-sends"). Sky, not amber: a re-send is keenness to read, never a warning to act on. */}
+        {/* FOLLOWED UP (owner, 20 Dec 2026: "mark the follow-ups on the screening card") — the same CV
+            sent again a day or more later, which is why this person came up first. One chip, not two:
+            a follow-up is a re-send, so it carries the count when the profile has loaded. */}
+        {current.followedUpCv ? (
+          <span
+            className="shrink-0 bg-sky-500/15 px-1.5 py-0.5 text-phx-2xs font-black uppercase tracking-wide text-sky-300"
+            title={followUpTitle(current.followedUpLastSentAt)}
+          >
+            {followUpLabel(current.followedUpLastSentAt)}
+            {timesSent > 1 ? ` · sent ${timesSent} times` : ""}
+          </span>
+        ) : timesSent > 1 ? (
+          <span
+            className="shrink-0 bg-sky-500/15 px-1.5 py-0.5 text-phx-2xs font-black uppercase tracking-wide text-sky-300"
+            title={`This person sent this same CV file ${timesSent} times. Every copy is kept on the record; the cabinet holds one.`}
+          >
+            Sent {timesSent} times
           </span>
         ) : null}
         {/* The running totals, and they are the REAL ones — every shortlist and rejection this

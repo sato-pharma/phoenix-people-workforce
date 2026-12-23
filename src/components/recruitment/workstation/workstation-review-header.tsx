@@ -77,6 +77,7 @@ import { roleFitVerdictLabels } from "@/lib/recruitment/role-fit";
 import type { WorkspaceCandidateRow, WorkspaceVacancy } from "@/lib/recruitment/screening-workspace-types";
 import { FREE_POSITION, NO_POSITION, VacancyPicker } from "@/components/recruitment/vacancy-picker";
 import { CandidateStars } from "@/components/recruitment/workstation/candidate-stars";
+import { followUpLabel, followUpTitle } from "@/lib/recruitment/cv-duplicate-copies";
 import { RequisitionRecommendationBand } from "@/components/recruitment/workstation/requisition-recommendation-band";
 import type { CandidateRating } from "@/lib/recruitment/candidate-rating";
 import { cn } from "@/lib/utils";
@@ -212,6 +213,13 @@ export function WorkstationReviewHeader({
       {candidateStatusLabel(status)}
     </RecruitmentPill>
   );
+  // FOLLOWED UP, beside the stage wherever the stage prints — the reason this CV came up before ones
+  // that read stronger. Nothing at all for everyone else, which is nearly the whole pool.
+  const followUpPill = row.followedUp ? (
+    <span className="shrink-0" title={followUpTitle(row.followedUpLastSentAt)}>
+      <RecruitmentPill tone="sky">{followUpLabel(row.followedUpLastSentAt)}</RecruitmentPill>
+    </span>
+  ) : null;
   const decisions = (
     <>
       {/* ── THE STARS COME FIRST ──────────────────────────────────────────
@@ -444,6 +452,7 @@ export function WorkstationReviewHeader({
             {row.appliedForText ?? "No job named on the application"}
           </span>
           {statusPill}
+          {followUpPill}
           {decisions}
         </div>
         {afterBands}
@@ -491,6 +500,7 @@ export function WorkstationReviewHeader({
             {row.appliedForText ?? "No job named on the application"}
           </p>
           {statusPill}
+          {followUpPill}
           {actionsToggle}
         </div>
       ) : (
@@ -579,6 +589,7 @@ export function WorkstationReviewHeader({
           <div className="flex shrink-0 flex-col items-end gap-1">
             <span className="flex items-center gap-1.5">
               {statusPill}
+              {followUpPill}
               {actionsToggle}
             </span>
             {/* The fit read, spelled out here rather than abbreviated as it is in the list — this is

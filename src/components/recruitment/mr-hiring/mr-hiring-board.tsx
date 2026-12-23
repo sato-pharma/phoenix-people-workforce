@@ -15,27 +15,27 @@ import { phxCheckTileClassName, phxFieldClassName } from "@/components/ui/form-t
 import { candidatePageHref } from "@/lib/recruitment/candidate-page-link";
 import { cairoDayShort, cairoWhen, MR_ACTION_LABELS, mrStageHeadline, mrStageStateLine, mrStageTone, mrWhere } from "@/lib/recruitment/mr-hiring/display";
 import type { MrRow } from "@/lib/recruitment/mr-hiring/rows";
+import { mrBoardTab, mrInProgress, mrStageCounts } from "@/lib/recruitment/mr-hiring/stage";
 import {
   MR_CLOSED,
   MR_CLOSED_LABELS,
   MR_LINE_LABELS,
+  MR_MISSED_TAB,
+  MR_MISSED_TAB_LABEL,
   MR_RESULT_STEP_LABELS,
   MR_STEP_LABELS,
   MR_STEPS,
   mrResultLabel,
-  type MrClosed,
-  type MrStep,
+  type MrBoardTab,
 } from "@/lib/recruitment/mr-hiring/vocabulary";
 import { cn } from "@/lib/utils";
 
-type Filter = "open" | "all" | MrStep | MrClosed;
-
-function filterOf(row: MrRow): MrStep | MrClosed {
-  return row.stage.open ? row.stage.step : row.stage.closed;
-}
+type Filter = "open" | "all" | MrBoardTab;
 
 /** The one button a row offers — the next thing THIS viewer can do, or null. */
 function nextActionLabel(row: MrRow): string | null {
+  // The candidate didn't attend: what is next is a new time, not a result.
+  if (row.stage.open && row.stage.didNotAttend && row.stage.action && row.can.book.length > 0) return MR_ACTION_LABELS[row.stage.action];
   if (row.can.record === "final_decision") return "Make the decision";
   if (row.can.record === "hr_screening") return "Screen the CV";
   if (row.can.decideWithoutDsm && !row.can.record) return "Decide without DSM feedback";
@@ -45,7 +45,7 @@ function nextActionLabel(row: MrRow): string | null {
   if (row.can.recommend) return "Write the recommendation";
   if (row.can.book.length > 0) return row.stage.open && row.stage.action ? MR_ACTION_LABELS[row.stage.action] : "Book the interview";
   if (row.offerHref) return "Prepare offer";
-  if (row.stage.open && (row.stage.action === "open_offer" || row.stage.action === "mark_hired")) return MR_ACTION_LABELS[row.stage.action];
+  if (row.stage.open && row.stage.action === "open_offer") return MR_ACTION_LABELS.open_offer;
   return null;
 }
 
@@ -90,14 +90,12 @@ export function MrHiringBoard({
     initialCandidateId && rows.some((row) => row.candidateId === initialCandidateId) ? initialCandidateId : null,
   );
 
-  const counts = new Map<string, number>();
-  for (const row of rows) counts.set(filterOf(row), (counts.get(filterOf(row)) ?? 0) + 1);
-  const openCount = rows.filter((row) => row.stage.open).length;
+  const counts = mrStageCounts(rows.map((row) => row.stage));
 
   const text = query.trim().toLowerCase();
   const visible = rows.filter((row) => {
-    if (filter === "open" && !row.stage.open) return false;
-    if (filter !== "open" && filter !== "all" && filterOf(row) !== filter) return false;
+    if (filter === "open" && !mrInProgress(row.stage)) return false;
+    if (filter !== "open" && filter !== "all" && mrBoardTab(row.stage) !== filter) return false;
     if (!text) return true;
     return [row.name, row.area, row.governorate].some((value) => String(value ?? "").toLowerCase().includes(text));
   });
@@ -120,13 +118,14 @@ export function MrHiringBoard({
     <div className="min-w-0 space-y-4">
       <nav aria-label="Steps" className="space-y-2">
         <div className="flex flex-wrap gap-2">
-          {chip("open", "In progress", openCount)}
-          {MR_STEPS.filter((step) => step !== "rsm" || (counts.get(step) ?? 0) > 0).map((step) =>
-            chip(step, MR_STEP_LABELS[step], counts.get(step) ?? 0, step === "rsm" ? undefined : MAIN_STEPS.indexOf(step) + 1),
+          {chip("open", "In progress", counts.in_progress)}
+          {MR_STEPS.filter((step) => step !== "rsm" || counts.rsm > 0).map((step) =>
+            chip(step, MR_STEP_LABELS[step], counts[step], step === "rsm" ? undefined : MAIN_STEPS.indexOf(step) + 1),
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          {MR_CLOSED.map((closed) => chip(closed, MR_CLOSED_LABELS[closed], counts.get(closed) ?? 0))}
+          {chip(MR_MISSED_TAB, MR_MISSED_TAB_LABEL, counts[MR_MISSED_TAB])}
+          {MR_CLOSED.map((closed) => chip(closed, MR_CLOSED_LABELS[closed], counts[closed]))}
           {chip("all", "Everyone", rows.length)}
         </div>
       </nav>

@@ -35,6 +35,7 @@ import {
 import { Suspense } from "react";
 
 import { CrmFirstVisitBoard } from "@/components/employee-portal/dashboards/crm-first-visit-board";
+import { FieldCoachingOwedCard } from "@/components/employee-portal/dashboards/field-coaching-owed-card";
 import { ManagerCvFoldersRow } from "@/components/employee-portal/landing-later";
 import { EarlyBirdOfTheFortnightCard } from "@/components/early-birds/early-bird-of-the-fortnight-card";
 import { StreamedDoubleVisitFocus } from "@/components/employee-portal/dashboards/double-visit-focus-stream";
@@ -172,6 +173,12 @@ export function DsmCommandCenter({ snapshot, access }: { snapshot: PortalHomeSna
       <Suspense fallback={null}>
         <AwaitCard value={snapshot.cvFolders}>{(summary) => <ManagerCvFoldersRow summary={summary} />}</AwaitCard>
       </Suspense>
+
+      {access ? (
+        <Suspense fallback={null}>
+          <FieldCoachingOwedCard access={access} />
+        </Suspense>
+      ) : null}
 
       <Suspense fallback={<MmSectionSkeleton title="District Performance" />}>
         <AwaitRoleExtras extras={extras}>{({ dsmTeam }) => <DistrictPerformanceCard dsmTeam={dsmTeam} />}</AwaitRoleExtras>

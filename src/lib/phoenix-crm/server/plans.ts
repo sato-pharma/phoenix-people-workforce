@@ -71,7 +71,7 @@ import {
   type PlanDayOff,
   type PlanRuleCustomer,
 } from "@/lib/phoenix-crm/plan-rules";
-import type { OrgSeat } from "@/lib/phoenix-crm/scope";
+import { personKey, seatOccupants, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import { sharedPlanCapRefusal, type SharedPlaceNamed } from "@/lib/phoenix-crm/shared-place-rules";
 import { customerKindText } from "@/lib/phoenix-crm/speciality-list";
 import {
@@ -271,20 +271,78 @@ export const REVIEW_ITEM_PLANS_PER_CALL = 125;
  * all SQL time while the 2-core host sat at 98%. `phoenix_crm_plan_review_items_json` (20261130133020)
  * builds the same answer as json, not jsonb: 125 plans 490 → 184 ms, (json)::jsonb identical over 300
  * plans. PostgREST hands either back as the same array, so the parse below did not change.
+ *
+ * 19 Dec 2026 ("Build it"): it asks `phoenix_crm_plan_review_items_slim` first — the same items as short arrays
+ * (`REVIEW_ITEM_TUPLE`), half the work and half the bytes — then the json function, then the paged read, each
+ * only when the one before it is missing from the database.
  */
 export async function loadReviewItemRows(planIds: ReadonlyArray<string>): Promise<Row[]> {
   const ids = [...new Set(planIds)];
   if (ids.length === 0) return [];
+  const slim = await readReviewItemCalls(ids, (part) => getSupabaseAdmin().rpc("phoenix_crm_plan_review_items_slim", { p_plan_ids: part }), reviewItemOfTuple);
+  if (slim) return slim;
+  const full = await readReviewItemCalls(ids, (part) => getSupabaseAdmin().rpc("phoenix_crm_plan_review_items_json", { p_plan_ids: part }), record);
+  if (full) return full;
+  return loadPlanItemRows(ids, REVIEW_ITEM_COLUMNS);
+}
+
+/**
+ * The positions of `phoenix_crm_plan_review_items_slim`'s short arrays (19 Dec 2026, "Build it": the slimmer
+ * Team tab plan-review read). Each item is one array in this order, without the item's own id and unsorted:
+ * 125 plans built in 87–93 ms instead of 165–183 ms, and sent in 1,234 KB instead of 2,654 KB.
+ */
+export const REVIEW_ITEM_TUPLE = [
+  "plan_id",
+  "plan_date",
+  "customer_id",
+  "list_type",
+  "receives",
+  "customer_status",
+  "place_lat",
+  "place_lon",
+  "place_status",
+] as const;
+
+/**
+ * One slim array as the row the two review lists read — the `REVIEW_ITEM_COLUMNS` shape less its unused id.
+ * A customer's and a place's status are NOT NULL in the database, so a null status means the item has no
+ * customer or no place, exactly where the object form answered null.
+ */
+export function reviewItemOfTuple(value: unknown): Row {
+  const tuple = Array.isArray(value) ? value : [];
+  const at = (name: (typeof REVIEW_ITEM_TUPLE)[number]) => tuple[REVIEW_ITEM_TUPLE.indexOf(name)] ?? null;
+  const customerStatus = at("customer_status");
+  const placeStatus = at("place_status");
+  return {
+    plan_id: at("plan_id"),
+    plan_date: at("plan_date"),
+    customer_id: at("customer_id"),
+    list_type: at("list_type"),
+    receives: at("receives"),
+    customer: customerStatus === null ? null : { status: customerStatus },
+    place: placeStatus === null ? null : { lat: at("place_lat"), lon: at("place_lon"), status: placeStatus },
+  };
+}
+
+/**
+ * Every group of plans asked of one review-items function, all in flight together — or null when the database
+ * does not have that function yet (PGRST202), so the loader can ask the one before it. Any other failure throws,
+ * never read as no items.
+ */
+async function readReviewItemCalls(
+  ids: ReadonlyArray<string>,
+  call: (part: string[]) => PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>,
+  rowOf: (item: unknown) => Row,
+): Promise<Row[] | null> {
   let missing = false;
-  const answers = await mapWithConcurrency(chunk(ids, REVIEW_ITEM_PLANS_PER_CALL), PLAN_READ_CONCURRENCY, async (part) => {
-    const { data, error } = await getSupabaseAdmin().rpc("phoenix_crm_plan_review_items_json", { p_plan_ids: part });
-    if (!error) return Array.isArray(data) ? data.map((item) => record(item)) : [];
+  const answers = await mapWithConcurrency(chunk([...ids], REVIEW_ITEM_PLANS_PER_CALL), PLAN_READ_CONCURRENCY, async (part) => {
+    const { data, error } = await call(part);
+    if (!error) return Array.isArray(data) ? data.map((item) => rowOf(item)) : [];
     if (!isMissingCrmRpcError(error)) throwIfError(error);
     missing = true;
     return [];
   });
-  if (missing) return loadPlanItemRows(ids, REVIEW_ITEM_COLUMNS);
-  return answers.flat();
+  return missing ? null : answers.flat();
 }
 
 /**
@@ -578,7 +636,7 @@ export async function loadPlanner(viewer: PhoenixCrmViewer, raw: { seatId: unkno
       planRow !== null && ((viewerIsRep && planStatus === "draft") || (planStatus === "returned" && Boolean(textOrNull(planRow.returned_day))));
     const [itemRows, names, activities, starts, editState] = await Promise.all([
       planRow ? loadPlanItemRows([String(planRow.id)], ITEM_COLUMNS) : Promise.resolve([] as Row[]),
-      loadPeopleNames([...territoryPeople(viewer.org, [seat]), ...planPeople(planRows)]),
+      loadPeopleNames([...territoryPeople(viewer.org, [seat]), ...seatOccupants(seat), ...planPeople(planRows)]),
       loadPlanActivities(planRow ? [String(planRow.id)] : []),
       loadPlanDayStarts(planRow ? [String(planRow.id)] : []),
       readsEdit && planRow ? loadPlanEditState([String(planRow.id)], isTest, { names: false }) : Promise.resolve(null),
@@ -598,7 +656,7 @@ export async function loadPlanner(viewer: PhoenixCrmViewer, raw: { seatId: unkno
     // Last seen, the usual days and a follow-up due (owner, 2026-10-02): its Phoenix visits start now,
     // and only its iReports360 half follows the customer list — never a wave of its own. Only the rep
     // plans from them, so a reviewer's board reads none.
-    canWriteAsRep(viewer, seat, isTest) ? loadPlannerInsights(seat.seatId, isTest, today, customersRead) : Promise.resolve(new Map<string, PlannerInsight>()),
+    canWriteAsRep(viewer, seat, isTest) ? loadPlannerInsights(seat.seatId, isTest, today, customersRead, { readerHrId: viewer.hrId }) : Promise.resolve(new Map<string, PlannerInsight>()),
     // The rep's own full days of approved leave are days off too (owner, 2026-10-02).
     loadSeatDaysOff(seat, { from: weekStart, to: addDaysIso(weekStart, 5) }),
     // Leave he has asked for and nobody has decided: named on the plan, never a day off (owner, 2026-10-08).
@@ -630,8 +688,19 @@ export async function loadPlanner(viewer: PhoenixCrmViewer, raw: { seatId: unkno
   const isRamadan = (isoDay: string) => isRamadanDay(isoDay, viewer.config.ramadanOverrides);
   const territory = describeTerritory(viewer.org, seat, names);
   // His own planner says "you" — the rep reading "Drafted by Ahmed Samir" on Ahmed Samir's screen.
-  const selfReader = seat.occupantHrId === viewer.hrId;
-  const plan = planRow ? mapPlan(planRow, names, { ...territory, self: selfReader }) : null;
+  // Either of two people on a shared seat is the reader; and through `personKey`, never `===` on two HR
+  // ids: his login id and the organogram's key can differ in case.
+  const selfReader = seatOccupants(seat).some((hrId) => personKey(hrId) === personKey(viewer.hrId));
+  // 🔴 "YOU" ONLY FOR A WEEK HE WROTE. On a seat two people hold, a week the other one drafted or sent names
+  // them, never "you": whoever started a draft, whoever sent a week that came back.
+  const statusReader = (row: Row | null | undefined): { repName: string | null; self: boolean } => {
+    const status = row ? statusOf(row.status) : null;
+    const sentBy = status === "returned" ? textOrNull(row?.submitted_by_hr_id) : null;
+    const author = personKey(sentBy ?? textOrNull(row?.created_by_hr_id));
+    const otherRep = selfReader && author !== null && author !== personKey(viewer.hrId) && seatOccupants(seat).includes(author);
+    return otherRep ? { repName: nameOf(names, author), self: false } : { repName: territory.repName, self: selfReader };
+  };
+  const plan = planRow ? mapPlan(planRow, names, { ...territory, ...statusReader(planRow) }) : null;
   const weekDays = buildDays({ weekStart, cairoToday: today, itemRows, farApartKm: settings.farApartKm, isRamadan, activities, starts, holidays, leave, pendingLeave });
 
   const plannerCustomers: PlannerCustomer[] = customers.flatMap((row) => {
@@ -717,10 +786,9 @@ export async function loadPlanner(viewer: PhoenixCrmViewer, raw: { seatId: unkno
         // "Approved" there and "Approved by Dr Taha" once opened is one status in two voices.
         statusLabel: planStatusLine({
           status: weekStatus,
-          repName: territory.repName,
+          ...statusReader(row),
           reviewerName: territory.reviewerName,
           deciderName: decidedBy ? nameOf(names, decidedBy) : null,
-          self: selfReader,
           passed: editablePlanDays(week, today).length === 0,
         }),
       };

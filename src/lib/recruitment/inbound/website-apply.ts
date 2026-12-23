@@ -25,6 +25,7 @@ import { consumePublicApplyAiRead } from "@/lib/recruitment/inbound/public-apply
 import { candidateRegionCodes, candidateRegionLabels } from "@/lib/recruitment/candidate-region";
 import type { CandidateRoleFamily } from "@/lib/recruitment/candidate-role-family";
 import { recruitmentDb } from "@/lib/recruitment/db";
+import { isValidChannelCode, normalizeChannelCode } from "@/lib/recruitment/outreach/channel-code";
 import {
   ingestInboundCv,
   maxInboundCvBytes,
@@ -65,7 +66,7 @@ import {
 } from "@/lib/recruitment/inbound/whatsapp-screening-questions";
 import { listActiveScreeningQuestions } from "@/lib/recruitment/inbound/whatsapp-screening-questions-session";
 import { recomputeCompleteness } from "@/lib/recruitment/workspace/completeness";
-import { placeFromAnswers } from "@/lib/recruitment/workspace/placements-db";
+import { placeFromAnswers, type PlacedBy } from "@/lib/recruitment/workspace/placements-db";
 
 // ── The role registry ────────────────────────────────────────────────────────────────────────────
 // One row per position the careers form is opened for. Written generically so a second position is a
@@ -570,8 +571,11 @@ type WebsiteApplyClassification = {
   extraAnswers: Record<string, string>;
 };
 
+/** What applyFormAnswers writes. The careers form always knows the job; a Facebook form may not. */
+export type FormAnswers = Omit<WebsiteApplyClassification, "endedMessage" | "jobTitle"> & { jobTitle: string | null };
+
 export type WebsiteApplyValidation =
-  | { ok: true; classification: WebsiteApplyClassification }
+  | { ok: true; classification: WebsiteApplyClassification; applicant: { email: string; fullName: string; phone: string } }
   | { ok: false; errors: string[] };
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -722,6 +726,8 @@ export function validateWebsiteApplication(
   if (errors.length > 0) return { errors, ok: false };
 
   return {
+    // The values that were measured above, whitespace collapsed: the route stores these, never the raw fields.
+    applicant: { email: email ?? "", fullName: fullName ?? "", phone: phone ?? "" },
     classification: {
       areaName,
       declaredBackground,
@@ -747,7 +753,19 @@ export type WebsiteApplySubmission = {
   phone: string;
   classification: WebsiteApplyClassification;
   attachment: InboundCvAttachment;
+  /** The `ref` of the apply link the person opened (a channel code such as PX-LNKD), as the website posted it. */
+  sourceRef: string | null;
 };
+
+/**
+ * The covering message the intake reads, with the apply link's channel code on the end in the same
+ * "Ref: PX-…" words a WhatsApp applicant sends, so ingestInboundCv stamps the channel by its one reader.
+ * Anything that is not a well-formed code is left out: a mangled link never costs an application.
+ */
+export function websiteApplyCoverMessage(jobTitle: string, sourceRef: string | null | undefined): string {
+  const message = `Applied via the Sato Pharma careers website for: ${jobTitle}`;
+  return isValidChannelCode(sourceRef) ? `${message}. Ref: ${normalizeChannelCode(sourceRef)}` : message;
+}
 
 export type WebsiteApplyOutcome =
   /** `endedMessage` is set when an answer ended the application early: the CV and answers are
@@ -761,18 +779,17 @@ export type WebsiteApplyOutcome =
  * finishExtraQuestionLoop, field for field — an optional column is written only when it has a value,
  * because writing an optional field unconditionally is a silent erase.
  */
-async function applyWebsiteClassification(
+export async function applyFormAnswers(
   candidateId: string,
-  classification: WebsiteApplyClassification,
-  roleFamily: CandidateRoleFamily,
+  classification: FormAnswers,
+  filing: { placedBy: Extract<PlacedBy, "website" | "facebook">; roleFamily: CandidateRoleFamily | null },
 ): Promise<void> {
+  const { placedBy, roleFamily } = filing;
   const supabase = recruitmentDb();
   const nowIso = new Date().toISOString();
 
-  const payload: Record<string, unknown> = {
-    applied_for_job_title: classification.jobTitle,
-    preferences_declared_at: nowIso,
-  };
+  const payload: Record<string, unknown> = { preferences_declared_at: nowIso };
+  if (classification.jobTitle) payload.applied_for_job_title = classification.jobTitle;
   // Only where the role was asked them — the HR Section Head is asked neither, and writing a blank
   // would erase an answer a matched candidate already holds.
   if (classification.experienceLabel) payload.declared_experience = classification.experienceLabel;
@@ -794,7 +811,7 @@ async function applyWebsiteClassification(
   if (classification.areaName) payload.preferred_area_name = classification.areaName;
   // The role family they picked, raw — what the workspace files them by, the same column the WhatsApp
   // bot writes (owner, 2026-10-20: filed from the applicant's own answers, never the CV).
-  payload.declared_role_family = roleFamily;
+  if (roleFamily) payload.declared_role_family = roleFamily;
 
   const { error } = await supabase.from("ats_candidates").update(payload).eq("id", candidateId);
   if (error) throw error;
@@ -805,14 +822,17 @@ async function applyWebsiteClassification(
     await mergeExtraAnswers(candidateId, classification.extraAnswers);
   }
 
-  // Filed where the answers say (placed by `website`), then the stored completeness. Never throws.
-  await placeFromAnswers({
-    areaName: classification.areaName,
-    candidateId,
-    placedBy: "website",
-    regionCode: classification.regionCode,
-    roleFamily,
-  });
+  // Filed where the answers say, then the stored completeness. Never throws. A Facebook form may name no
+  // role at all: that person is left for Needs placing, and whatever filed them before is not disturbed.
+  if (roleFamily) {
+    await placeFromAnswers({
+      areaName: classification.areaName,
+      candidateId,
+      placedBy,
+      regionCode: classification.regionCode,
+      roleFamily,
+    });
+  }
   await recomputeCompleteness([candidateId]);
 }
 
@@ -834,7 +854,7 @@ export async function submitWebsiteApplication(input: WebsiteApplySubmission): P
       aiBudget: consumePublicApplyAiRead,
       // What the applicant applied for is known here, not guessed from the CV — but the covering
       // message still helps extraction answer the other fields, exactly as an email subject does.
-      coverMessage: `Applied via the Sato Pharma careers website for: ${input.role.jobTitle}`,
+      coverMessage: websiteApplyCoverMessage(input.role.jobTitle, input.sourceRef),
       // The role is known now and written to the record only after this call, so the new-CV alert is
       // told it directly — an HR applicant is never named to the Talent Acquisition seat.
       declaredRoleFamily: input.role.roleFamily,
@@ -860,7 +880,10 @@ export async function submitWebsiteApplication(input: WebsiteApplySubmission): P
       return { message: "Something went wrong. Please try again.", ok: false, reason: "error" };
     }
     try {
-      await applyWebsiteClassification(candidateId, input.classification, input.role.roleFamily);
+      await applyFormAnswers(candidateId, input.classification, {
+        placedBy: "website",
+        roleFamily: input.role.roleFamily,
+      });
     } catch (error) {
       // The candidate and CV are already safely captured; the screening answers are best-effort on
       // top of that — never fail the application for them. Logged so a systematic failure is visible.

@@ -42,6 +42,33 @@
             "timeout": 15
           }
         ]
+      },
+      {
+        "matcher": "^mcp__supabase-staging__.*$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/staging-mcp-guard.mjs",
+              "record"
+            ],
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/merge-settle.mjs"
+            ],
+            "timeout": 30
+          }
+        ]
       }
     ],
     "PostToolUseFailure": [
@@ -55,6 +82,33 @@
               "${CLAUDE_PROJECT_DIR}/.claude/hooks/sql-column-hint.mjs"
             ],
             "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "^mcp__supabase-staging__.*$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/staging-mcp-guard.mjs",
+              "record"
+            ],
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/merge-settle.mjs"
+            ],
+            "timeout": 30
           }
         ]
       }
@@ -188,6 +242,11 @@
       }
     ]
   },
+  "env": {
+    "MSYS2_ARG_CONV_EXCL": "origin/;refs/;codex/;claude/",
+    "PYTHONUTF8": "1",
+    "PYTHONIOENCODING": "utf-8"
+  },
   "permissions": {
     "allow": [
       "Bash(git fetch *)",
@@ -243,8 +302,6 @@
       "Bash(tail *.env*)",
       "Bash(grep *.env*)",
       "Bash(rg *.env*)",
-      "Bash(sed *.env*)",
-      "Bash(awk *.env*)",
       "PowerShell(Get-Content *.env*)",
       "PowerShell(Select-String *.env*)",
       "Bash(cd *)",
@@ -293,8 +350,12 @@
       "Bash(node scripts/repo-doctor.mjs --no-auth)",
       "Bash(node .claude/skills/new-migration/new-migration.mjs *)",
       "Bash(node .claude/skills/ship/verify-shipped.mjs *)",
-      "Bash(curl * https://phoenix-hr.satopharma.com/api/healthz*)",
-      "Bash(curl * https://phoenix-people-workforce-staging.up.railway.app/api/healthz*)",
+      "Bash(curl https://phoenix-hr.satopharma.com/api/healthz)",
+      "Bash(curl -s https://phoenix-hr.satopharma.com/api/healthz)",
+      "Bash(curl -sS https://phoenix-hr.satopharma.com/api/healthz)",
+      "Bash(curl https://phoenix-people-workforce-staging.up.railway.app/api/healthz)",
+      "Bash(curl -s https://phoenix-people-workforce-staging.up.railway.app/api/healthz)",
+      "Bash(curl -sS https://phoenix-people-workforce-staging.up.railway.app/api/healthz)",
       "Bash(railway status*)",
       "Bash(railway logs *)",
       "Bash(railway deployment list*)",

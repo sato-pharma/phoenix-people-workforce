@@ -28,10 +28,12 @@ import {
 } from "@/lib/ai/anthropic-fallback.ts";
 import {
   AI_FAILOVER_MIN_LEG_MS,
+  aiAnswerRanOutOfRoom,
   failoverLegTimeoutMs,
   hasAiApiKey,
   isOpenAiOutOfCredit,
   isOpenAiUnavailable,
+  legOutcome,
   noteOpenAiAvailable,
   noteOpenAiUnavailable,
   OPENAI_FAST_MODEL,
@@ -39,12 +41,16 @@ import {
   OPENAI_UNAVAILABLE_MAX_WINDOW_MS,
   OPENAI_UNAVAILABLE_WINDOW_MS,
   openAiUnavailableWindowMs,
+  outOfRoomReadAgain,
   planAiProviders,
   preferAiProvider,
   resetOpenAiAvailability,
   resolveAiProviderMode,
   shouldFailOverToNextProvider,
 } from "@/lib/ai/openai-client.ts";
+import { readerRanOutOfRoom } from "@/lib/phoenix-crm/signboard-rules.ts";
+
+import { stripComments } from "./support/comment-strip.ts";
 
 // The second AI provider (2026-10-18): the OpenAI account failed to recharge, and every AI feature calls
 // ONE function. These tests never reach the network — the adapter takes its fetch as a parameter, and the
@@ -91,7 +97,25 @@ function planningTests() {
   );
   assert.deepEqual(planAiProviders(both, 5_000, 5_000), ["openai", "anthropic"], "the window closes by itself");
   assert.deepEqual(planAiProviders({ ...both, AI_PROVIDER: "openai" }, 0, 0), ["openai"]);
-  assert.deepEqual(planAiProviders({ ...both, AI_PROVIDER: " Anthropic " }, 0, 0), ["anthropic"]);
+  // 🔴 The Anthropic pin keeps Claude FIRST and OpenAI as its backup (owner, 21 Dec 2026, "OpenAI takes over"):
+  //    both Anthropic keys ran out of credit together and every AI feature stopped while OpenAI was never asked.
+  assert.deepEqual(
+    planAiProviders({ ...both, AI_PROVIDER: " Anthropic " }, 0, 0),
+    ["anthropic", "openai"],
+    "the Anthropic pin asks OpenAI second, when Claude's account refuses",
+  );
+  assert.deepEqual(planAiProviders({ ...anthropicOnly, AI_PROVIDER: "anthropic" }, 0, 0), ["anthropic"], "no OpenAI key, no backup leg");
+  assert.deepEqual(
+    planAiProviders({ ...openAiOnly, AI_PROVIDER: "anthropic" }, 0, 0),
+    ["anthropic"],
+    "the pin with no Anthropic key still reaches the not-configured error, never OpenAI alone",
+  );
+  assert.deepEqual(
+    planAiProviders({ ...both, AI_PROVIDER: "anthropic" }, 1_000, 5_000),
+    ["anthropic"],
+    "under the pin a dead OpenAI is left out until its window closes, never moved first",
+  );
+  assert.deepEqual(planAiProviders({ ...both, AI_PROVIDER: "anthropic" }, 5_000, 5_000), ["anthropic", "openai"]);
   assert.equal(resolveAiProviderMode({ AI_PROVIDER: "nonsense" }), "auto", "an unknown value is auto, not an error");
 
   // A caller's preference reorders the plan and never widens it (the signboard reader, 2026-10-18).
@@ -104,6 +128,12 @@ function planningTests() {
     ["openai"],
     "a pin wins over any caller's preference",
   );
+  assert.deepEqual(
+    preferAiProvider(planAiProviders({ ...both, AI_PROVIDER: "anthropic" }, 0, 0), "openai", "anthropic"),
+    ["anthropic", "openai"],
+    "under the Anthropic pin OpenAI is the backup only: a preference for it never puts it in front of Claude",
+  );
+  assert.deepEqual(preferAiProvider(["anthropic", "openai"], "openai", "auto"), ["openai", "anthropic"], "with no pin a preference still reorders");
 
   noteOpenAiUnavailable(10_000);
   try {
@@ -683,10 +713,14 @@ async function callTests() {
 function wiringTests() {
   const client = readFileSync("src/lib/ai/openai-client.ts", "utf8");
   const entry = client.slice(client.indexOf("export async function createOpenAiResponseText"));
-  assert.match(entry, /planAiProviders\(\)/, "the shared entry point asks the plan which provider answers");
   assert.match(
     entry,
-    /preferAiProvider\(planAiProviders\(\), params\.preferProvider\)/,
+    /planAiProviders\(process\.env, Date\.now\(\), undefined, params\.component\)/,
+    "the shared entry point asks the plan which provider answers, for the calling feature (Satoslim's own key counts only for it)",
+  );
+  assert.match(
+    entry,
+    /preferAiProvider\(planAiProviders\(process\.env, Date\.now\(\), undefined, params\.component\), params\.preferProvider\)/,
     "and puts the caller's preferred provider first, inside that plan",
   );
   assert.match(
@@ -727,8 +761,28 @@ function wiringTests() {
   assert.match(anthropicRun, /recordAiCall\(\{[\s\S]*status: "success"/, "an Anthropic success lands on the AI telemetry board");
   assert.match(
     anthropicRun,
-    /recordAiCall\(\{[\s\S]*\.\.\.legOutcome\(normalized\.code, failoverTo\)/,
+    /recordAiCall\(\{[\s\S]*\.\.\.legOutcome\(normalized\.code, failoverTo, readAgain\)/,
     "an Anthropic failure raises the same alarm as an OpenAI one — and is reported as failed-over when OpenAI is asked next",
+  );
+  // 🔴 AN ANSWER ITS CALLER READS AGAIN IN PARTS IS NOT FILED AS A FAILURE (owner, 20 Dec 2026: "Stop the
+  // false errors"). Both rows it used to write are pinned: the outcome above, and the ERROR line below,
+  // which log.ts also persists to the error board.
+  assert.match(
+    anthropicRun,
+    /const readAgain = outOfRoomReadAgain\(params, error\);\s*const normalized = normalizeAnthropicError\(error, params\.purpose, failoverTo, readAgain\);/,
+    "the Claude leg asks whether its caller reads an out-of-room answer again, before it logs anything",
+  );
+  const anthropicNormalizer = stripComments(client.slice(client.indexOf("function normalizeAnthropicError"), client.indexOf("async function runOpenAiResponse")));
+  assert.match(
+    anthropicNormalizer,
+    /if \(readAgain\) \{\s*logInfo\(/,
+    "and logs it at INFO — never logError, whose line is also an error-board row",
+  );
+  assert.match(anthropicNormalizer, /event: "anthropic_out_of_room_read_again"/, "under its own event, so the log stream can still find it");
+  assert.equal(
+    anthropicNormalizer.indexOf("logError(") > anthropicNormalizer.indexOf("} else {"),
+    true,
+    "the ERROR line is only on the other branch",
   );
 
   // 🔴 A RESCUED LEG IS LABELLED, NOT FILED AS A FAILURE (owner, 23 Oct 2026). Both halves of the
@@ -762,7 +816,7 @@ function wiringTests() {
   // A call stopped by its own caller writes no failure row, logs nothing and never fails over.
   assert.match(
     anthropicRun,
-    /\} catch \(error\) \{\s*if \(params\.signal\?\.aborted\) throw cancelledByCaller\(\);\s*const normalized = normalizeAnthropicError/,
+    /\} catch \(error\) \{\s*if \(params\.signal\?\.aborted\) throw cancelledByCaller\(\);\s*const readAgain = outOfRoomReadAgain\(params, error\);\s*const normalized = normalizeAnthropicError/,
     "a stopped Claude call is not recorded",
   );
   assert.match(anthropicRun, /signal: params\.signal,/, "and the stop reaches the Claude request");
@@ -823,13 +877,15 @@ function wiringTests() {
 const FIRST_KEY = "sk-ant-test-first-account-key-0001";
 const BACKUP_KEY = "sk-ant-test-backup-account-key-0002";
 const BOTH_ACCOUNTS = { ANTHROPIC_API_KEY: FIRST_KEY, ANTHROPIC_API_KEY_2: BACKUP_KEY };
+const SATOSLIM_KEY = "sk-ant-test-satoslim-account-key-0003";
+const WITH_SATOSLIM = { ...BOTH_ACCOUNTS, ANTHROPIC_API_KEY_SATOSLIM: SATOSLIM_KEY };
 const CREDIT_REFUSAL = { error: { message: "Your credit balance is too low to access the Anthropic API.", type: "invalid_request_error" }, type: "error" };
 
 function accountFetch(answers: Record<string, () => Response>) {
   const asked: string[] = [];
   const fetchImpl = (async (_url: unknown, init?: RequestInit) => {
     const key = (init?.headers as Record<string, string>)["x-api-key"];
-    asked.push(key === FIRST_KEY ? "first" : key === BACKUP_KEY ? "backup" : "other");
+    asked.push(key === FIRST_KEY ? "first" : key === BACKUP_KEY ? "backup" : key === SATOSLIM_KEY ? "satoslim" : "other");
     const answer = answers[key];
     if (!answer) throw new Error("a key the test did not configure was sent");
     return answer();
@@ -939,9 +995,132 @@ async function secondAccountTests() {
   await assert.rejects(callAnthropicMessages(accountCall(net.fetchImpl), { ANTHROPIC_API_KEY: FIRST_KEY }));
   assert.deepEqual(names(BOTH_ACCOUNTS), ["anthropic", "anthropic_backup"], "a lone account that refused is not sent to the back");
   resetAnthropicAccountMemory();
+
+  // 🔴 SATOSLIM'S OWN KEY (owner, 21 Dec 2026: "I will give you a key to use only in Satoslim replies"). Only the
+  // Satoslim WhatsApp reader may spend it; every other feature is billed to the shared accounts and never sees it.
+  const satoslimNames = (env: Record<string, string | undefined>, component?: string) =>
+    planAnthropicAccounts(env, 0, component).map((entry) => entry.account);
+  assert.deepEqual(
+    satoslimNames(WITH_SATOSLIM, "satoslim_whatsapp"),
+    ["anthropic_satoslim", "anthropic", "anthropic_backup"],
+    "the Satoslim reader asks its own key first, then the shared accounts in their order",
+  );
+  for (const component of [undefined, "openai_client", "support_bot", "phoenix_crm_signboard", "sales_weekly_ai_verify"]) {
+    assert.deepEqual(
+      satoslimNames(WITH_SATOSLIM, component),
+      ["anthropic", "anthropic_backup"],
+      `${component ?? "no component"} never sees Satoslim's key`,
+    );
+  }
+  const satoslimOnly = { ANTHROPIC_API_KEY_SATOSLIM: SATOSLIM_KEY };
+  assert.equal(hasAnthropicApiKey(satoslimOnly), false, "Satoslim's key alone switches on no other feature");
+  assert.equal(hasAnthropicApiKey(satoslimOnly, "satoslim_whatsapp"), true, "but it is enough for the Satoslim reader");
+  assert.equal(hasAiApiKey(satoslimOnly), false);
+  assert.equal(hasAiApiKey(satoslimOnly, "satoslim_whatsapp"), true, "so the bot's gate counts it");
+  const satoslimAndOpenAi = { ...satoslimOnly, OPENAI_API_KEY: "sk-test-openai-key-0000000000" };
+  assert.deepEqual(planAiProviders(satoslimAndOpenAi, 0, 0, "satoslim_whatsapp"), ["openai", "anthropic"]);
+  assert.deepEqual(planAiProviders(satoslimAndOpenAi, 0, 0), ["openai"], "no other feature gains an Anthropic leg from it");
+  assert.deepEqual(
+    satoslimNames({ ...BOTH_ACCOUNTS, ANTHROPIC_API_KEY_SATOSLIM: ` ${FIRST_KEY} ` }, "satoslim_whatsapp"),
+    ["anthropic_satoslim", "anthropic_backup"],
+    "the shared first key pasted as Satoslim's is one account, asked once",
+  );
+
+  // The Satoslim key answers: nothing is billed to the shared accounts.
+  resetAnthropicAccountMemory();
+  net = accountFetch({ [BACKUP_KEY]: claudeAnswers, [FIRST_KEY]: claudeAnswers, [SATOSLIM_KEY]: claudeAnswers });
+  let reply = await callAnthropicMessages(accountCall(net.fetchImpl, { component: "satoslim_whatsapp" }), WITH_SATOSLIM);
+  assert.equal(reply.account, "anthropic_satoslim", "the reply is billed to Satoslim's account");
+  assert.deepEqual(net.asked, ["satoslim"]);
+
+  // Satoslim's key out of credit: the shared accounts carry the Satoslim call.
+  resetAnthropicAccountMemory();
+  net = accountFetch({ [BACKUP_KEY]: claudeAnswers, [FIRST_KEY]: claudeAnswers, [SATOSLIM_KEY]: () => jsonResponse(CREDIT_REFUSAL, 400) });
+  reply = await callAnthropicMessages(accountCall(net.fetchImpl, { component: "satoslim_whatsapp" }), WITH_SATOSLIM);
+  assert.equal(reply.account, "anthropic", "an empty Satoslim account moves the call to the first shared account");
+  assert.deepEqual(net.asked, ["satoslim", "first"]);
+
+  // Every other feature, even with both shared accounts refusing, never sends Satoslim's key.
+  resetAnthropicAccountMemory();
+  net = accountFetch({
+    [BACKUP_KEY]: () => jsonResponse(CREDIT_REFUSAL, 400),
+    [FIRST_KEY]: () => jsonResponse(CREDIT_REFUSAL, 400),
+    [SATOSLIM_KEY]: claudeAnswers,
+  });
+  await assert.rejects(callAnthropicMessages(accountCall(net.fetchImpl, { component: "openai_client" }), WITH_SATOSLIM));
+  assert.deepEqual(net.asked, ["first", "backup"], "🔴 Satoslim's key is never spent on another feature");
+
+  // 🔴 THE FEATURE THAT KEY ALONE PAYS FOR (owner, 23 Dec 2026: "Yes, build it", to reading the unclear Satoslim comments
+  // "paid from your Satoslim key"). No other account may be billed for it, however dead that key is.
+  const everyKey = { ...WITH_SATOSLIM, OPENAI_API_KEY: "sk-test-openai-key-0000000000" };
+  assert.deepEqual(satoslimNames(everyKey, "satoslim_comments"), ["anthropic_satoslim"], "🔴 one account, whatever else is set");
+  assert.deepEqual(satoslimNames(BOTH_ACCOUNTS, "satoslim_comments"), [], "🔴 without that key there is no account to ask");
+  for (const mode of [undefined, "anthropic", "openai"]) {
+    assert.deepEqual(planAiProviders({ ...everyKey, AI_PROVIDER: mode }, 0, 0, "satoslim_comments"), ["anthropic"], `🔴 never OpenAI (AI_PROVIDER ${mode ?? "unset"})`);
+  }
+  assert.equal(hasAiApiKey(everyKey, "satoslim_comments"), true);
+  assert.equal(hasAiApiKey({ ...BOTH_ACCOUNTS, OPENAI_API_KEY: "sk-test-openai-key-0000000000" }, "satoslim_comments"), false, "every shared key together does not switch it on");
+  assert.equal(hasAnthropicApiKey(BOTH_ACCOUNTS, "satoslim_comments"), false);
+  assert.equal(hasAiApiKey({ ...everyKey, AI_PROVIDER: "openai" }, "satoslim_comments"), false, "pinned to OpenAI, it is off rather than billed there");
+  resetAnthropicAccountMemory();
+  net = accountFetch({ [BACKUP_KEY]: claudeAnswers, [FIRST_KEY]: claudeAnswers, [SATOSLIM_KEY]: () => jsonResponse(CREDIT_REFUSAL, 400) });
+  await assert.rejects(callAnthropicMessages(accountCall(net.fetchImpl, { component: "satoslim_comments" }), WITH_SATOSLIM), /credit balance/);
+  assert.deepEqual(net.asked, ["satoslim"], "🔴 out of credit, it stops there: the shared accounts are never asked");
+  assert.deepEqual(satoslimNames(WITH_SATOSLIM, "satoslim_whatsapp"), ["anthropic_satoslim", "anthropic", "anthropic_backup"], "and the WhatsApp bot keeps its own order");
+  resetAnthropicAccountMemory();
+}
+
+// 🔴 20 Dec 2026, 13:08–13:10 Cairo (owner: "Stop the false errors"): the signboard reader's whole-photo read
+// of a full doctors' board ran out of room as designed and was read again in quarters, yet every such answer
+// wrote two failure rows. Only the caller that reads again may say so, and only out of room qualifies.
+function outOfRoomTests() {
+  const fallback = readFileSync("src/lib/ai/anthropic-fallback.ts", "utf8").match(/"(Claude ran out of room[^"]*)"/)?.[1] ?? "";
+  assert.ok(fallback.length > 0, "the Claude leg still names an answer that ran out of room");
+  const outOfRoom = new AnthropicRequestError("failed", fallback, { status: 200 });
+  const timedOut = new AnthropicRequestError("timeout", "The Anthropic request timed out.");
+
+  assert.equal(aiAnswerRanOutOfRoom(outOfRoom), true, "the Claude leg's own words for an answer that did not fit");
+  assert.equal(aiAnswerRanOutOfRoom(timedOut), false, "a timeout is not out of room");
+  for (const error of [outOfRoom, timedOut, new Error("Response incomplete: max_output_tokens"), new Error("busy")]) {
+    assert.equal(
+      aiAnswerRanOutOfRoom(error),
+      readerRanOutOfRoom(error),
+      `the door and the signboard reader agree on which answers are read again in parts: ${error.message}`,
+    );
+  }
+
+  assert.equal(outOfRoomReadAgain({ outOfRoomIsReadAgain: true }, outOfRoom), true, "🔴 the caller reads it again: not a failure");
+  assert.equal(outOfRoomReadAgain({}, outOfRoom), false, "a caller that does not read again keeps its failure row");
+  assert.equal(outOfRoomReadAgain({ outOfRoomIsReadAgain: false }, outOfRoom), false, "nor one that says no");
+  assert.equal(outOfRoomReadAgain({ outOfRoomIsReadAgain: true }, timedOut), false, "a timeout on the same read is still a lost read");
+
+  assert.deepEqual(legOutcome("failed", "openai", true), { status: "read_again" }, "reported as read again, never as an error");
+  assert.deepEqual(legOutcome("failed", "openai", false), { status: "error" }, "and without it, an error as before");
+  assert.deepEqual(legOutcome("failed", undefined), { status: "error" });
+  assert.deepEqual(legOutcome("quota_exceeded", "openai"), { failedOverTo: "openai", status: "failed_over" }, "a dead account still fails over");
+
+  const reader = stripComments(readFileSync("src/lib/phoenix-crm/server/signboard-check.ts", "utf8"));
+  const readSigns = reader.slice(reader.indexOf("async function readSigns("), reader.indexOf("async function readInParts("));
+  assert.ok(
+    readSigns.includes("outOfRoomIsReadAgain: input.partsTimeoutMs !== undefined,"),
+    "the signboard reader says so exactly when the read hands a full board to the quarters",
+  );
+  assert.ok(
+    readSigns.includes("if (input.signal?.aborted || !input.partsTimeoutMs || !readerRanOutOfRoom(error)) return null;"),
+    "and the hand-over it says so for is still there",
+  );
+  const quarters = reader.slice(reader.indexOf("async function readInParts("));
+  const quarterCallAt = quarters.indexOf("readSigns({");
+  const quarterCall = quarters.slice(quarterCallAt, quarters.indexOf("})", quarterCallAt));
+  assert.ok(quarterCallAt >= 0 && quarterCall.includes("jpeg: jpeg as Buffer"), "the quarters still read each part through readSigns");
+  assert.ok(
+    !quarterCall.includes("partsTimeoutMs") && !quarterCall.includes("outOfRoomIsReadAgain"),
+    "a quarter's own read passes no partsTimeoutMs, so a quarter that runs out of room is still a failure row",
+  );
 }
 
 export async function runAiProviderFailoverTests() {
+  outOfRoomTests();
   planningTests();
   modelTests();
   requestShapeTests();

@@ -50,7 +50,9 @@ import {
   parsePotentialGrade,
   type PotentialGrade,
 } from "@/lib/phoenix-crm/entry-rules";
+import { isUuid } from "@/lib/http/uuid";
 import { parseListSheetHours } from "@/lib/phoenix-crm/list-sheet-hours";
+import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
 import { parseListType, type PhoenixListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { normalizeSpeciality } from "@/lib/phoenix-crm/speciality-list";
 import type { PhoenixCrmGrade, PhoenixCrmTiming } from "@/lib/phoenix-crm/types";
@@ -366,6 +368,15 @@ export function parseTemplateRow(row: number, cells: Partial<Record<TemplateColu
 }
 
 /**
+ * One customer of one list, as the loader will know him: the name folded exactly as the database folds it
+ * (`customerNameKey` mirrors `phoenix_crm_fold_name`), so "د. أحمد علي" and "احمد على" are one line of the
+ * sheet here too. A name that folds away to nothing is no key, and falls back to its own lower-cased text.
+ */
+function sheetCustomerKey(listType: string, name: string): string {
+  return `${listType}:${customerNameKey(name) || name.toLowerCase()}`;
+}
+
+/**
  * The rows that survive, and the ones refused — plus the duplicates WITHIN the sheet itself.
  *
  * Two rows naming the same customer on the same list is the commonest filling mistake there is, and
@@ -385,7 +396,7 @@ export function readTemplateRows(
       refused.push({ row: entry.row, reason: verdict.reason });
       continue;
     }
-    const key = `${verdict.value.listType}:${verdict.value.name.toLowerCase()}`;
+    const key = sheetCustomerKey(verdict.value.listType, verdict.value.name);
     const earlier = seen.get(key);
     if (earlier !== undefined) {
       refused.push({ row: entry.row, reason: `The same ${verdict.value.listType} customer is already on row ${earlier} of this sheet.` });
@@ -408,7 +419,7 @@ export function readTemplateRows(
  * columns before the hours are printed so the person filling it knows WHICH customer each line is, and
  * the upload never reads them back as an instruction to change anything.
  */
-export type TemplateExistingColumnKey = "listType" | "name" | "speciality" | "grade" | "standing" | "daysAndHours";
+export type TemplateExistingColumnKey = "listType" | "name" | "speciality" | "grade" | "standing" | "daysAndHours" | "customerId";
 
 export const TEMPLATE_EXISTING_COLUMNS: readonly { key: TemplateExistingColumnKey; label: string; width: number; aliases: readonly string[] }[] = [
   { aliases: ["list", "list type"], key: "listType", label: "List", width: 14 },
@@ -422,6 +433,9 @@ export const TEMPLATE_EXISTING_COLUMNS: readonly { key: TemplateExistingColumnKe
     label: "Days and hours",
     width: 34,
   },
+  // Which customer the line is, in a HIDDEN column: two customers waiting on one list can share a name, and a name
+  // alone then gives one of them the other's hours.
+  { aliases: ["phoenix id"], key: "customerId", label: "Phoenix id", width: 38 },
 ];
 
 /** The two tokens the "Already on the list" sheet must carry for the upload to read its hours. */
@@ -432,6 +446,25 @@ export const TEMPLATE_EXISTING_NOTE =
   "Only the Days and hours column is read back from this sheet, and only for a customer still waiting to "
   + "be validated. Everything else here is read only — a customer already on this sheet does not need a "
   + "row on the Customers sheet.";
+
+/** The closed hours cell of a validated customer, and what a row with no wording of its own falls back to. */
+export const HOURS_CLOSED_VALIDATED = "Already validated — hours are the rep's now";
+
+/**
+ * What a closed hours cell says, from the RAW status and never the printed label: only a customer on the list
+ * is "already validated". One whose place is captured and still waiting, one waiting to be added and one in
+ * the Archive each read as what they are, so the sheet never tells the SFE a waiting customer is validated.
+ * None of these sentences holds a day or an hour, so none is ever read back as a clinic's hours.
+ */
+export function hoursClosedNote(status: unknown, hasPlaceInUse: boolean): string {
+  if (status === "active") return HOURS_CLOSED_VALIDATED;
+  if (status === "pending" && hasPlaceInUse) return "Place already captured — hours are the rep's now";
+  if (status === "outside") return "Waiting to be added — hours are not read from this sheet";
+  return "In the Archive — hours are not read from this sheet";
+}
+
+/** What "Where they stand" reads for the one kind of row whose hours are read back. */
+export const STANDING_WAITING = "Waiting to be validated";
 
 /** Which column each header cell of the existing sheet is, by index. */
 export function locateExistingColumns(headers: readonly unknown[]): Map<TemplateExistingColumnKey, number> {
@@ -448,7 +481,14 @@ export function locateExistingColumns(headers: readonly unknown[]): Map<Template
 }
 
 /** One hours-only row of the existing sheet: who it is, and the hours written beside him. */
-export type TemplateHoursRow = { row: number; listType: PhoenixListType; name: string; timings: PhoenixCrmTiming[] };
+export type TemplateHoursRow = {
+  row: number;
+  listType: PhoenixListType;
+  name: string;
+  /** The customer the sheet printed the line for; null on a sheet from before the hidden column, or a line typed in. */
+  customerId: string | null;
+  timings: PhoenixCrmTiming[];
+};
 
 /**
  * The hours written on the "Already on the list" sheet, for the rows that carry readable ones.
@@ -457,6 +497,10 @@ export type TemplateHoursRow = { row: number; listType: PhoenixListType; name: s
  * prints every customer the seat holds and only some of them will have hours written in — so an empty or
  * unreadable cell produces nothing at all and is never reported as a refusal. The only thing this sheet
  * can do is ADD hours; it can never refuse an upload, and it can never change anything else.
+ *
+ * 🔴 ONLY A ROW THAT SAYS "WAITING TO BE VALIDATED" IS READ. The sheet prints the Archive too, with the hours kept
+ * there, and a line with no id is known by its name alone: an archived "Dr Ahmed Ali" was sent as the hours of the
+ * "Ahmed Ali" waiting under him. A row with nothing in that column is read as before.
  */
 export function readTemplateHoursRows(
   rows: ReadonlyArray<{ row: number; cells: Partial<Record<TemplateExistingColumnKey, unknown>> }>,
@@ -469,13 +513,17 @@ export function readTemplateHoursRows(
     if (name === TEMPLATE_EXISTING_NOTE) continue;
     const listType = readListTypeCell(entry.cells.listType);
     if (!listType) continue;
+    const standing = foldHeader(entry.cells.standing);
+    if (standing && standing !== foldHeader(STANDING_WAITING)) continue;
     const timings = parseListSheetHours(entry.cells.daysAndHours);
     if (!timings) continue;
-    const key = `${listType}:${name.toLowerCase()}`;
+    const printedId = String(entry.cells.customerId ?? "").trim().toLowerCase();
+    const customerId = isUuid(printedId) ? printedId : null;
+    const key = customerId ?? sheetCustomerKey(listType, name);
     // The sheet prints each customer once, so a repeat is a paste slip: the first reading stands.
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ listType, name, row: entry.row, timings });
+    out.push({ customerId, listType, name, row: entry.row, timings });
   }
   return out;
 }

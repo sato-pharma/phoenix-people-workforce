@@ -317,6 +317,9 @@ function securityProxy(request: NextRequest): NextResponse | null {
       // route verifies that signature itself, so this is CSRF-exempt by the same shared-secret
       // pattern as the other provider webhooks above.
       request.nextUrl.pathname === "/api/webhooks/whatsapp" ||
+      // Facebook lead forms (22 Dec 2026): Meta POSTs server-to-server with no Origin; the route verifies
+      // the same X-Hub-Signature-256, against FACEBOOK_LEADS_APP_SECRET, before it reads anything.
+      request.nextUrl.pathname === "/api/webhooks/facebook" ||
       // Cal.com booking webhook (14 Dec 2026): Cal.com POSTs server-to-server with no Origin; the route
       // verifies X-Cal-Signature-256 against CALCOM_WEBHOOK_SECRET before it reads anything.
       request.nextUrl.pathname === "/api/webhooks/calcom" ||
@@ -616,6 +619,6 @@ export const config = {
   // is read: a Content-Length cap, a per-address rate limit and the slot the address names; then the
   // single-use recording token.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|api/devices/headwind/upload$|api/devices/recordings/upload$|api/hiring-documents/files$|api/medical-insurance/documents$|api/medical-insurance/invoices$|api/medical-insurance/invoices/documents$|api/hiring-pack/custom-templates$|api/messages/mailbox/send$|api/whatsapp-inbox/conversations/[^/]+/messages$|api/admin/approvals-whatsapp/conversations/[^/]+/messages$|api/employees/[^/]+/cv$|api/employees/cv-staging$|api/sales/normalizer/preview$|api/sales/normalizer/import$|api/sales/normalizer/import-validated$|api/sales/normalizer/download$|api/sales/normalizer/mappings/bootstrap$|api/sales/normalizer/mappings/learn$|api/sales/normalizer/mappings/template$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|api/devices/headwind/upload$|api/devices/recordings/upload$|api/hiring-documents/files$|api/hiring-documents/scan-inbox$|api/medical-insurance/documents$|api/medical-insurance/invoices$|api/medical-insurance/invoices/documents$|api/hiring-pack/custom-templates$|api/messages/mailbox/send$|api/whatsapp-inbox/conversations/[^/]+/messages$|api/admin/approvals-whatsapp/conversations/[^/]+/messages$|api/employees/[^/]+/cv$|api/employees/cv-staging$|api/sales/normalizer/preview$|api/sales/normalizer/import$|api/sales/normalizer/import-validated$|api/sales/normalizer/download$|api/sales/normalizer/mappings/bootstrap$|api/sales/normalizer/mappings/learn$|api/sales/normalizer/mappings/template$).*)",
   ],
 };

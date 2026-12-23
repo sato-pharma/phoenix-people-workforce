@@ -10,6 +10,10 @@ export type PendingVacationAttachmentKind = "sick" | "compensatory";
 
 const pendingAttachmentRoot = "pending";
 const unknownEmployeeSegment = "unknown-employee";
+/** The most the files of one request may weigh together: each is held in memory until it is filed. */
+const requestAttachmentsMaxBytes = 100 * 1024 * 1024;
+/** The most pending uploads one call clears. Each is one storage delete, and a list of paths costs a caller nothing. */
+export const maxPendingUploadsCleared = 50;
 
 export function isPendingVacationAttachmentKind(value: unknown): value is PendingVacationAttachmentKind {
   return value === "sick" || value === "compensatory";
@@ -95,6 +99,7 @@ export async function resolvePendingVacationAttachment(
   if (!parsePendingVacationAttachmentPath(storagePath)) {
     throw new Error("Uploaded file was not found in storage. Please re-upload.");
   }
+  // One file is never over 20MB here: the bucket's own size limit refuses the upload itself.
   const { data, error } = await getSupabaseAdmin().storage.from(vacationAttachmentBucket).download(storagePath);
   if (error || !data) {
     throw new Error("Uploaded file was not found in storage. Please re-upload.");
@@ -113,6 +118,17 @@ export async function resolvePendingVacationAttachment(
     fileName,
     size: bytes.length,
   };
+}
+
+/**
+ * Refuses a request whose files, together, are over the limit. Called after EACH download, so the
+ * server never holds more than the limit plus the one file that crossed it.
+ */
+export function assertRequestAttachmentsWithinTotal(files: ReadonlyArray<{ size: number } | null>) {
+  const total = files.reduce((sum, file) => sum + (file?.size ?? 0), 0);
+  if (total > requestAttachmentsMaxBytes) {
+    throw new Error("The files on one request can add up to 100MB at most. Send fewer files now and add the rest to the request afterwards.");
+  }
 }
 
 /** Best-effort delete of a pending storage-path attachment (no-op for the small-file multipart path). */

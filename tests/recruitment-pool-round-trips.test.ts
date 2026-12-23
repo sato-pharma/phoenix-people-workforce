@@ -5,8 +5,11 @@ import path from "node:path";
 import {
   candidatePoolCountsFromTotals,
   countCandidatePoolStatuses,
+  followUpCandidateIds,
+  followUpLastSends,
   notACvCandidateIds,
 } from "../src/lib/recruitment/pool-enrichment.ts";
+import { followUpLabel, followUpTitle } from "../src/lib/recruitment/cv-duplicate-copies.ts";
 
 function read(relativePath: string): string {
   return readFileSync(path.join(process.cwd(), relativePath), "utf8");
@@ -71,6 +74,88 @@ export async function runRecruitmentPoolRoundTripsTests() {
     0,
     "the remainder never goes negative when the piles were counted a moment after the total",
   );
+
+  // ── 1b · Who followed up: the same CV sent again, by the applicant, a day or more later ─────────────
+  // (owner, 20 Dec 2026: "Put them first"). Each exclusion below is a send that is NOT the applicant
+  // asking again, and each one must keep the candidate OUT of the set.
+  const send = (candidate: string, md5: string | null, createdAt: string, extra: Record<string, unknown> = {}) => ({
+    candidate_id: candidate,
+    content_md5: md5,
+    created_at: createdAt,
+    kind: "cv",
+    upload_origin: "whatsapp",
+    uploaded_by_hr_id: null,
+    ...extra,
+  });
+  assert.deepEqual(
+    [...followUpCandidateIds([send("f1", "aa", "2026-12-01T10:00:00Z"), send("f1", "aa", "2026-12-02T10:00:00Z")])],
+    ["f1"],
+    "the same file a full day later is a follow-up",
+  );
+  assert.deepEqual(
+    [...followUpCandidateIds([send("f1", "aa", "2026-12-09T10:00:00Z"), send("f1", "aa", "2026-12-01T10:00:00Z"), send("f1", "aa", "2026-12-05T10:00:00Z")])],
+    ["f1"],
+    "first to last is measured however the rows arrive",
+  );
+  assert.equal(
+    followUpCandidateIds([send("f2", "aa", "2026-12-01T10:00:00Z"), send("f2", "aa", "2026-12-02T09:59:00Z")]).size,
+    0,
+    "inside a day is a double tap, never a follow-up",
+  );
+  assert.equal(
+    followUpCandidateIds([send("f3", "aa", "2026-12-01T10:00:00Z"), send("f3", "bb", "2026-12-08T10:00:00Z")]).size,
+    0,
+    "a DIFFERENT file is an updated CV, not the same one sent again",
+  );
+  assert.equal(
+    followUpCandidateIds([send("f4", "aa", "2026-12-01T10:00:00Z"), send("f4", "aa", "2026-12-08T10:00:00Z", { uploaded_by_hr_id: "B-10" })]).size,
+    0,
+    "a copy HR attached is not the applicant asking again",
+  );
+  assert.equal(
+    followUpCandidateIds([send("f5", "aa", "2026-12-01T10:00:00Z"), send("f5", "aa", "2026-12-08T10:00:00Z", { upload_origin: "interview_calendar" })]).size,
+    0,
+    "a copy the interview calendar attached is not a re-send",
+  );
+  assert.equal(
+    followUpCandidateIds([send("f6", "aa", "2026-12-01T10:00:00Z", { kind: "certificate" }), send("f6", "aa", "2026-12-08T10:00:00Z", { kind: "certificate" })]).size,
+    0,
+    "a certificate sent twice is not a CV follow-up",
+  );
+  assert.equal(
+    followUpCandidateIds([send("f7", null, "2026-12-01T10:00:00Z"), send("f7", null, "2026-12-08T10:00:00Z")]).size,
+    0,
+    "a file with no fingerprint never matches another",
+  );
+  assert.equal(
+    followUpCandidateIds([send("f8", "aa", "2026-12-01T10:00:00Z"), send("f9", "aa", "2026-12-08T10:00:00Z")]).size,
+    0,
+    "two people sending one file are two first sends, not a follow-up",
+  );
+
+  // When each follow-up last asked (owner, 20 Dec 2026: "show when each follow-up last sent their
+  // CV"): the LATEST send of a file they sent again — never a newer file that was sent only once.
+  const lastSends = followUpLastSends([
+    send("g1", "aa", "2026-12-01T10:00:00Z"),
+    send("g1", "aa", "2026-12-09T10:00:00Z"),
+    send("g1", "aa", "2026-12-04T10:00:00Z"),
+    send("g1", "bb", "2026-12-15T10:00:00Z"),
+    send("g2", "cc", "2026-12-10T10:00:00Z"),
+  ]);
+  assert.deepEqual([...lastSends], [["g1", "2026-12-09T10:00:00.000Z"]], "the latest send of the re-sent file, and nobody else");
+  assert.deepEqual(
+    [...followUpCandidateIds([send("g1", "aa", "2026-12-01T10:00:00Z"), send("g1", "aa", "2026-12-09T10:00:00Z")])],
+    [...followUpLastSends([send("g1", "aa", "2026-12-01T10:00:00Z"), send("g1", "aa", "2026-12-09T10:00:00Z")]).keys()],
+    "one rule: the follow-up set is exactly the last-send map's keys",
+  );
+  const now = Date.parse("2026-12-20T12:00:00Z");
+  assert.equal(followUpLabel("2026-12-20T08:00:00Z", now), "Followed up today");
+  assert.equal(followUpLabel("2026-12-19T08:00:00Z", now), "Followed up yesterday");
+  assert.equal(followUpLabel("2026-12-16T08:00:00Z", now), "Followed up 4 days ago");
+  assert.equal(followUpLabel("2026-10-12T08:00:00Z", now), "Followed up 2 months ago");
+  assert.equal(followUpLabel(null, now), "Followed up", "no stamp is the plain mark, never a made-up age");
+  assert.match(followUpTitle("2026-12-15T13:28:00Z"), /Last sent 15 Dec 2026, 15:28, Cairo time\./, "the hover gives the exact send in Cairo time");
+  assert.doesNotMatch(followUpTitle(null), /Last sent/);
 
   // ── 2 · The Not-a-CV verdict, from the whole table in whatever order it arrives ──────────────────
   const row = (id: string, candidate: string, createdAt: string, isCv: boolean | null) => ({

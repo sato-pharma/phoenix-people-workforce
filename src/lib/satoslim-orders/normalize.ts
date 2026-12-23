@@ -120,13 +120,61 @@ const SAME_PLACE: ReadonlyArray<[RegExp, string]> = [
 ];
 const oneSpelling = (text: string) => SAME_PLACE.reduce((out, [from, to]) => out.replace(from, to), text);
 
+/**
+ * 🔴 A WHOLE GOVERNORATE NAME WRITTEN ANOTHER WAY → the store's own spelling (19 Dec 2026 audit: 1,187 orders of
+ * September 2025 carry English names, and 300 more a second Arabic spelling, so "Since the store opened" split Cairo,
+ * Alexandria and others into two or three lines). Matched on the WHOLE name only; an address typed into the field
+ * is left as the buyer wrote it. supabase/migrations/20261219…_satoslim_one_spelling_per_governorate.sql rewrote the
+ * rows already held; a new spelling goes here AND in a migration like it.
+ */
+export const SATOSLIM_GOVERNORATE_SPELLINGS: Readonly<Record<string, string>> = {
+  Alexandria: "الإسكندرية",
+  Aswan: "أسوان",
+  Assuit: "أسيوط",
+  "Bani Suif": "بني سويف",
+  Behira: "البحيرة",
+  Cairo: "القاهرة",
+  Dakahlia: "الدقهلية",
+  Damietta: "دمياط",
+  "El Kalioubia": "القليوبية",
+  Fayoum: "الفيوم",
+  Gharbia: "الغربية",
+  Giza: "الجيزة",
+  Ismailia: "الإسماعيلية",
+  "Kafr Alsheikh": "كفر الشيخ",
+  Luxor: "الأقصر",
+  Matrouh: "مطروح",
+  Menya: "المنيا",
+  Monufia: "المنوفية",
+  "New Valley": "الوادي الجديد",
+  "North Sinai": "شمال سيناء",
+  "Port Said": "بورسعيد",
+  Qena: "قنا",
+  "Red Sea": "البحر الأحمر",
+  Sharqia: "الشرقية",
+  Sohag: "سوهاج",
+  "South Sinai": "جنوب سيناء",
+  Suez: "السويس",
+  "اسكندريه": "الإسكندرية",
+  "اسوان": "أسوان",
+  "اسيوط": "أسيوط",
+  "الاسكندرية": "الإسكندرية",
+  "الاسكندريه": "الإسكندرية",
+  "الاسمعيلية": "الإسماعيلية",
+  "الدقهليه": "الدقهلية",
+  "الشرقيه": "الشرقية",
+  "القاهره": "القاهرة",
+};
+
+const storeSpelling = (name: string | null): string | null => (name ? (SATOSLIM_GOVERNORATE_SPELLINGS[name] ?? name) : name);
+
 /** "الجيزة (العمرانية)" → governorate "الجيزة", district "العمرانية". A plain name has no district. */
 export function splitGovernorate(value: string | null | undefined): { governorate: string | null; district: string | null } {
   const text = oneSpelling((value ?? "").trim());
   if (!text) return { governorate: null, district: null };
   const match = /^(.*?)\s*\((.*)\)\s*$/.exec(text);
-  if (!match) return { governorate: text, district: null };
-  return { governorate: match[1].trim() || null, district: match[2].trim() || null };
+  if (!match) return { governorate: storeSpelling(text), district: null };
+  return { governorate: storeSpelling(match[1].trim() || null), district: match[2].trim() || null };
 }
 
 /** The first word of the name the buyer typed, for a greeting; nothing else of the name is kept. */

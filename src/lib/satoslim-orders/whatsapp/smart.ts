@@ -36,9 +36,9 @@ import { logWarning } from "@/lib/observability/log";
 import {
   askReplyId,
   decideInboundStep,
-  normaliseArabic,
   offerReplyId,
   reaskOutgoing,
+  reconfirmAfterCancel,
   replyIn,
   SATOSLIM_CHANGE_STEP,
   SATOSLIM_DECISION_PAYLOADS,
@@ -52,6 +52,9 @@ import {
   type SatoslimStep,
   type SatoslimStepContext,
 } from "./rules";
+import { mentionsHealth } from "./health-words";
+
+export { mentionsHealth };
 
 const SATOSLIM_SMART_CLAUDE_MODEL = "claude-haiku-5-5";
 /** The webhook is waiting on this call: past it, the rules' own reply goes. */
@@ -221,24 +224,6 @@ const digits = (text: string): string => text.replace(/[٠-٩]/g, (digit) => Str
 const numbersIn = (text: string): string[] => digits(text).replace(/(\d)[,٬](?=\d{3})/g, "$1").match(/\d+/g) ?? [];
 const linksIn = (text: string): string[] => text.match(/(?:https?:\/\/|www\.)[^\s]+|[a-z0-9-]+\.(?:com|net|org|eg|me|io)\b[^\s]*/gi) ?? [];
 
-// Health words, as normaliseArabic leaves them (ة→ه, أإآ→ا, ى→ي). Whole words only; "دكتور" is not one — buyers say it
-// to be polite.
-const HEALTH_WORDS = new Set([
-  "دوا", "الدوا", "دواء", "الدواء", "ادويه", "الادويه", "علاج", "العلاج", "جرعه", "الجرعه", "حبوب", "الحبوب", "برشام", "البرشام", "كبسوله", "كبسولات",
-  "حامل", "الحمل", "رضاعه", "الرضاعه", "برضع", "مرضعه", "سكر", "السكر", "ضغط", "الضغط", "مرض", "مريض", "مريضه", "عيان", "عيانه",
-  "حساسيه", "اعراض", "جانبيه", "غده", "الغده", "كلي", "الكلي", "كبد", "الكبد", "معده", "المعده", "قولون", "القولون", "عمليه",
-  "وجع", "الم", "مغص", "اسهال", "امساك", "صداع", "دوخه", "ترجيع", "غثيان", "هرمونات", "هرمون", "انيميا",
-  "medicine", "medicines", "medication", "medications", "pregnant", "pregnancy", "breastfeeding", "diabetes", "diabetic", "pressure", "dose", "dosage",
-  "allergy", "allergic", "thyroid", "kidney", "liver", "stomach", "pain", "sick", "ill", "illness", "disease", "nausea", "headache", "dizzy", "surgery", "symptoms",
-  "dawa", "eldawa", "7amel", "sokar", "elsokar", "daght", "eldaght", "3elag",
-]);
-
-/** True when the text touches health. 🔒 The AI's own words never go out on such a message, or carrying such a word. */
-export function mentionsHealth(text: string): boolean {
-  const flat = normaliseArabic(text).toLowerCase();
-  return /side\s*effects?/.test(flat) || flat.split(" ").some((word) => HEALTH_WORDS.has(word));
-}
-
 /** Everything the bot is allowed to state: the approved replies, the owner's facts and the order. */
 export function smartKnowledge(ctx: SatoslimStepContext, facts: string): string {
   return [...Object.values(ctx.replies), facts, ...Object.values(ctx.vars), ...SATOSLIM_OFFERS.flatMap((offer) => [String(offer.boxes), String(offer.price), String(offer.was)])].join("\n");
@@ -290,9 +275,12 @@ export function decideSmartStep(
 
   // 1. Anything the rules already do, done by the rules, in the owner's wording: the reading only names the tap.
   const tap = (() => {
+    // 🔴 A cancel outranks the offer or topic it mentions ("الغي الاوردر، الدوا عمل لي حساسية" is a cancel, never the
+    // doctor's page). After the chat, step 2 below records it.
+    if (reading.intent === "cancel") return current === SATOSLIM_DECISION_STEP ? SATOSLIM_DECISION_PAYLOADS.cancel : null;
     if (reading.offerBoxes) return offerReplyId(reading.offerBoxes);
     if (reading.topic) return askReplyId(TOPIC_ASK[reading.topic]);
-    if (current === SATOSLIM_DECISION_STEP && (reading.intent === "confirm" || reading.intent === "change" || reading.intent === "cancel")) {
+    if (current === SATOSLIM_DECISION_STEP && (reading.intent === "confirm" || reading.intent === "change")) {
       return SATOSLIM_DECISION_PAYLOADS[reading.intent === "confirm" ? "confirmed" : reading.intent];
     }
     return null;
@@ -312,7 +300,12 @@ export function decideSmartStep(
     if (reading.intent === "change") {
       return { outcome: "change_requested", patch: { ...fallback.patch, answers: { ...answers, change_request: said }, buyer_decision: "change" }, send: [{ kind: "text", text: replyIn(ctx, "closing") }] };
     }
-    if (reading.intent === "confirm" && state.buyerDecision && state.buyerDecision !== "confirmed") {
+    // 🔴 After a cancel, a confirm goes to a person: the order stays cancelled, so "confirmed" would be a false promise.
+    if (reading.intent === "confirm" && state.buyerDecision === "cancel") {
+      const handed = reconfirmAfterCancel(answers, said, ctx);
+      return { ...handed, patch: { ...fallback.patch, ...handed.patch } };
+    }
+    if (reading.intent === "confirm" && state.buyerDecision === "change") {
       return { outcome: "confirmed", patch: { ...fallback.patch, answers, buyer_decision: "confirmed" }, send: [{ body: replyIn(ctx, "confirmed_ack"), kind: "faq_menu" }] };
     }
   }
@@ -353,7 +346,8 @@ export type SatoslimSmartDeps = { ask?: typeof createOpenAiResponseText; hasKey?
 
 /** Reads one message. Null whenever a reading cannot be made or trusted; it never throws. */
 export async function readSatoslimMessage(input: SatoslimSmartInput, deps: SatoslimSmartDeps = {}): Promise<SatoslimSmartReading | null> {
-  if (!input.message.trim() || !(deps.hasKey ?? hasAiApiKey)()) return null;
+  // Satoslim's own Anthropic key counts here (ANTHROPIC_API_KEY_SATOSLIM): the bot may read with it alone.
+  if (!input.message.trim() || !(deps.hasKey ?? (() => hasAiApiKey(process.env, "satoslim_whatsapp")))()) return null;
   try {
     const response = await (deps.ask ?? createOpenAiResponseText)(satoslimSmartRequest(input));
     return parseSatoslimSmartReading(tryParseAiJson(response.outputText));

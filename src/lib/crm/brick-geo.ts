@@ -26,6 +26,7 @@
 import { unstable_cache } from "next/cache";
 
 import { getOrLoadShared, sharedReadKey } from "@/lib/cache/shared-read";
+import { brickNamedByAddress } from "@/lib/crm/address-brick-name";
 import { todayInCairo } from "@/lib/date-only";
 import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -485,6 +486,16 @@ export type BrickFilingRule = {
  *   3. Otherwise nothing is filed, and `measured` keeps the nearest brick anywhere so `brick_lookup`
  *      can say `none_nearby` with the real distance — nothing is invented.
  *
+ * 🔴 OWNER, 2026-12-21: "ADDRESS PICKS THE BRICK". Before all three, when Google's address for the
+ * point has a NEIGHBOURHOOD that IS the name of one brick of the capturing seat's OWN area, within
+ * `reachKm`, that brick is filed, whatever brick's centre is nearer (`brickNamedByAddress`,
+ * address-brick-name.ts). A centre point decides only when the address does not settle it. A
+ * neighbouring area's brick is never named into, so the address cannot move a capture out of the
+ * rep's territory either. The named brick must lie within `trustKm` when some brick is trusted at the
+ * point, and within `reachKm` only when none is (the rural case above): on the 21 Dec 2026 re-file
+ * every move past 3 km was a namesake or a misplaced dot — "Al Munib, Abu El Numrus" 8 km from Giza's
+ * المنيب, "Senbo, El Qusiya" 6 km from صنبوة for clinics 90 m from القوصيه's own centre.
+ *
  * Pure, so the live resolver and a re-file of old rows apply the one rule.
  */
 export function fileBrickForPoint(
@@ -492,12 +503,22 @@ export function fileBrickForPoint(
   lon: number | null | undefined,
   centroids: readonly BrickCentroid[],
   rule: BrickFilingRule,
+  address?: string | null,
 ): { filed: ResolvedBrickPoint | null; measured: ResolvedBrickPoint | null } {
   const nearest = resolveBrickForPoint(lat, lon, centroids, { areaCodes: rule.areaCodes, withinKm: rule.trustKm });
   if (!nearest) return { filed: null, measured: null };
-  if (nearest.distanceKm <= rule.trustKm) return { filed: nearest, measured: nearest };
   const ownAreas = new Set(rule.areaCodes);
   const ownBricks = centroids.filter((candidate) => candidate.areaCode !== null && ownAreas.has(candidate.areaCode));
+  if (address && ownBricks.length > 0) {
+    const namingKm = nearest.distanceKm <= rule.trustKm ? rule.trustKm : rule.reachKm;
+    const reachable = ownBricks.filter((candidate) => haversineKm(lat as number, lon as number, candidate.lat, candidate.lon) <= namingKm);
+    const named = brickNamedByAddress(address, reachable);
+    if (named) {
+      const filed = resolveBrickForPoint(lat, lon, [named]);
+      if (filed) return { filed, measured: filed };
+    }
+  }
+  if (nearest.distanceKm <= rule.trustKm) return { filed: nearest, measured: nearest };
   const own = ownBricks.length > 0 ? resolveBrickForPoint(lat, lon, ownBricks) : null;
   if (own && own.distanceKm <= rule.reachKm) return { filed: own, measured: own };
   return { filed: null, measured: nearest };

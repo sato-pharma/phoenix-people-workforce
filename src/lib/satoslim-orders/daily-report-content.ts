@@ -173,6 +173,10 @@ function ordersLine(t: { orders: number; units: number; value: number }): string
   return `${plural(t.orders, "order", "orders")} · ${plural(t.units, "unit", "units")} · ${formatEgp(t.value)}`;
 }
 
+function returnsCount(orders: number): string {
+  return orders ? formatCount(orders) : "None recorded";
+}
+
 function returnsLine(r: { orders: number; units: number; value: number }): string {
   if (r.orders === 0) return "None recorded (or the agency's returns sheet for this day is not loaded yet)";
   return `${plural(r.orders, "order", "orders")} · ${plural(r.units, "unit", "units")} · ${formatEgp(r.value)}`;
@@ -188,11 +192,24 @@ export function staleHours(lastSuccessAt: string | null, now: Date): number | nu
   return hours >= 3 ? Math.floor(hours) : null;
 }
 
+/**
+ * 🔴 The note an email carries when the order copy's last run left a problem in its state (19 Dec 2026 audit): with
+ * the read stuck behind deleted order numbers the copy still "succeeds", so the stale test alone mailed "No orders
+ * came in" for a day the store may have had orders. Null when the state is clean.
+ */
+export function syncProblemNote(lastError: string | null | undefined): string | null {
+  const text = (lastError ?? "").replace(/\s+/g, " ").trim();
+  if (!text) return null;
+  return `Note: the order copy from Easy Orders reported a problem (${text.replace(/[.\s]+$/, "")}), so these figures may be missing orders.`;
+}
+
 export function buildDailyReportContent(input: {
   day: string;
   yesterday: SatoslimSummary;
   monthToDate: SatoslimSummary;
   staleForHours: number | null;
+  /** The sync state's last_error, read with the summary. */
+  syncError?: string | null;
 }): DailyReportContent {
   const { day, yesterday, monthToDate } = input;
   const y = yesterday.totals;
@@ -213,6 +230,8 @@ export function buildDailyReportContent(input: {
       `Note: the order copy last refreshed ${input.staleForHours} hours ago, so these figures may be missing the latest orders.`,
     );
   }
+  const problem = syncProblemNote(input.syncError);
+  if (problem) summaryParts.push(problem);
 
   const rows: DailyReportRow[] = [
     { label: "Orders", value: ordersLine(y) },
@@ -224,7 +243,6 @@ export function buildDailyReportContent(input: {
     rows.push({
       label: "Where orders came from",
       value: yesterday.sources
-        .slice(0, 4)
         .map((s) => `${s.source} ${formatCount(s.orders)}`)
         .join(" · "),
     });
@@ -331,6 +349,8 @@ export function buildPeriodReportContent(input: {
   current: SatoslimSummary;
   previous: SatoslimSummary;
   staleForHours: number | null;
+  /** The sync state's last_error, read with the summary. */
+  syncError?: string | null;
 }): DailyReportContent {
   const { kind, from, to, current, previous } = input;
   const t = current.totals;
@@ -354,6 +374,8 @@ export function buildPeriodReportContent(input: {
   if (input.staleForHours !== null) {
     summaryParts.push(`Note: the order copy last refreshed ${input.staleForHours} hours ago, so these figures may be missing the latest orders.`);
   }
+  const problem = syncProblemNote(input.syncError);
+  if (problem) summaryParts.push(problem);
 
   const tables: DailyReportTable[] = [];
   tables.push({
@@ -368,7 +390,8 @@ export function buildPeriodReportContent(input: {
       ["Orders", formatCount(t.orders), formatCount(p.orders), changeText(t.orders, p.orders)],
       ["Units", formatCount(t.units), formatCount(p.units), changeText(t.units, p.units)],
       ["Sales value (EGP)", formatCount(t.value), formatCount(p.value), changeText(t.value, p.value)],
-      ["Returns", formatCount(current.returns.orders), formatCount(previous.returns.orders), changeText(current.returns.orders, previous.returns.orders)],
+      // A returns figure is never a bare zero: the agency's sheet may simply not be loaded (rule 22).
+      ["Returns", returnsCount(current.returns.orders), returnsCount(previous.returns.orders), current.returns.orders || previous.returns.orders ? changeText(current.returns.orders, previous.returns.orders) : "None recorded"],
     ],
   });
   if (kind === "weekly") {

@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
 import {
   getVacationRequestTimeline,
   isVacationSchemaMissing,
-  vacationErrorMessage,
 } from "@/lib/vacation/service";
 import { assertVacationRouteRateLimit } from "@/lib/vacation/route-guards";
 
@@ -29,7 +29,7 @@ export async function GET(
     const timeline = await getVacationRequestTimeline(access, id);
     return NextResponse.json({ success: true, timeline });
   } catch (error) {
-    const message = vacationErrorMessage(error) || "Unable to load vacation timeline.";
+    const message = clientSafeErrorMessage(error, "Unable to load vacation timeline.");
     if (isForbiddenError(error) || message.toLowerCase().startsWith("forbidden:")) {
       return NextResponse.json({ error: "forbidden", message, success: false }, { status: 403 });
     }
@@ -42,6 +42,9 @@ export async function GET(
         { headers: { "Retry-After": String(error.retryAfterSeconds) }, status: 429 },
       );
     }
-    return NextResponse.json({ error: "vacation_timeline_failed", message, success: false }, { status: 400 });
+    return NextResponse.json(
+      { error: "vacation_timeline_failed", message, success: false },
+      { status: 400 },
+    );
   }
 }

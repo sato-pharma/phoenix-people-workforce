@@ -11,7 +11,7 @@
 import { recruitmentDb } from "@/lib/recruitment/db";
 import type { WhatsAppSourceContext } from "@/lib/recruitment/candidate-source-context";
 
-export type InboundQueueChannel = "whatsapp" | "email";
+export type InboundQueueChannel = "whatsapp" | "email" | "facebook";
 type InboundQueueStatus = "queued" | "processing" | "done" | "dead";
 
 // Payloads carry REFERENCES only — the worker downloads WhatsApp media by id and re-fetches the
@@ -36,6 +36,9 @@ export type WhatsAppQueuePayload = {
   // message. Optional on purpose: rows enqueued by an older build have no such key, and reading
   // one back must not become a type lie during a rolling deploy.
   historical?: boolean;
+  // When they sent it, by WhatsApp's clock: what the webhook went by when it asked them something, or did not.
+  // Absent on a row from an older build.
+  sentAt?: string | null;
   deliveredToPhoneNumberId: string | null;
   deliveredToDisplayNumber: string | null;
   // Assembled at webhook time (caption + the sender's preceding buffered messages) so the context
@@ -55,7 +58,16 @@ export type EmailQueuePayload = {
   attachmentIndex?: number | null;
 };
 
-export type InboundQueuePayload = WhatsAppQueuePayload | EmailQueuePayload;
+// One Facebook lead, by its ids: the worker reads the answers from Meta, so no applicant's details sit here.
+export type FacebookQueuePayload = {
+  kind: "facebook";
+  leadId: string;
+  formId: string | null;
+  pageId: string;
+  createdAt: string | null;
+};
+
+export type InboundQueuePayload = WhatsAppQueuePayload | EmailQueuePayload | FacebookQueuePayload;
 
 export type InboundQueueRow = {
   id: string;
@@ -68,6 +80,8 @@ export type InboundQueueRow = {
   max_attempts: number;
   next_attempt_at: string;
   last_error: string | null;
+  /** When it was queued, seconds after it reached us. */
+  created_at: string;
 };
 
 // Retry backoff: first failure waits BASE, then doubles, capped at MAX. `attempts` is the
@@ -80,6 +94,12 @@ export function backoffMs(attempts: number): number {
   const n = Math.max(1, Math.floor(attempts));
   return Math.min(BACKOFF_BASE_MS * 2 ** (n - 1), BACKOFF_MAX_MS);
 }
+
+/**
+ * A Facebook lead waits longer than a CV: everything about it is still at Meta, and an outage or an expired
+ * key there fails every lead at once. Twelve attempts is about five hours of the backoff above.
+ */
+const FACEBOOK_MAX_ATTEMPTS = 12;
 
 // A message is dead-lettered once it has used up its attempts. Pure so the boundary is testable.
 export function shouldDeadLetter(attempts: number, maxAttempts: number): boolean {
@@ -103,6 +123,7 @@ export async function enqueueInbound(input: {
     .upsert(
       {
         channel: input.channel,
+        ...(input.channel === "facebook" ? { max_attempts: FACEBOOK_MAX_ATTEMPTS } : {}),
         payload: input.payload,
         provider_message_id: input.providerMessageId,
         source: input.source,
@@ -130,6 +151,24 @@ export async function requeueInbound(id: string): Promise<boolean> {
     .select("id");
   if (error) throw error;
   return Array.isArray(data) && data.length > 0;
+}
+
+/** The same fresh start for the Facebook leads among these that ran out of attempts. Returns how many. */
+export async function requeueDeadFacebookLeads(leadIds: readonly string[]): Promise<number> {
+  const now = new Date().toISOString();
+  let requeued = 0;
+  for (let at = 0; at < leadIds.length; at += 100) {
+    const { data, error } = await recruitmentDb()
+      .from("ats_inbound_intake_queue")
+      .update({ attempts: 0, finished_at: null, last_error: null, next_attempt_at: now, status: "queued", updated_at: now })
+      .eq("channel", "facebook")
+      .eq("status", "dead")
+      .in("provider_message_id", leadIds.slice(at, at + 100))
+      .select("id");
+    if (error) throw error;
+    requeued += Array.isArray(data) ? data.length : 0;
+  }
+  return requeued;
 }
 
 export type DeadLetteredInboundRow = {
@@ -169,6 +208,24 @@ export async function markInboundDone(id: string): Promise<void> {
     .from("ats_inbound_intake_queue")
     .update({ finished_at: now, last_error: null, status: "done", updated_at: now })
     .eq("id", id);
+  if (error) throw error;
+}
+
+/**
+ * Puts a claimed row back untried: the attempt the claim counted is given back, and it waits one short
+ * backoff so the run that released it does not claim it again.
+ */
+export async function releaseInboundUntried(row: Pick<InboundQueueRow, "id" | "attempts">): Promise<void> {
+  const now = new Date();
+  const { error } = await recruitmentDb()
+    .from("ats_inbound_intake_queue")
+    .update({
+      attempts: Math.max(0, row.attempts - 1),
+      next_attempt_at: new Date(now.getTime() + BACKOFF_BASE_MS).toISOString(),
+      status: "queued",
+      updated_at: now.toISOString(),
+    })
+    .eq("id", row.id);
   if (error) throw error;
 }
 

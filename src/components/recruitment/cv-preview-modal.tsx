@@ -1,9 +1,9 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertCircle, Download, FileText, Minus, Plus, X } from "lucide-react";
+import { AlertCircle, Download, ExternalLink, FileText, Mail, Minus, Plus, X } from "lucide-react";
 
 import {
   adminControlDepthClassName,
@@ -14,6 +14,9 @@ import { useDialogA11y } from "@/components/ui/use-dialog-a11y";
 import { reportClientError } from "@/lib/error-monitor/report-client-error";
 import { detectCvFileKind } from "@/lib/recruitment/cv-file-kind";
 import { buildCvPreviewFailureReport, CvPreviewNotice, type CvPreviewStage } from "@/lib/recruitment/cv-preview-failure-report";
+import { findCvTextLinks, safeCvLinkHref } from "@/lib/recruitment/cv-link-href";
+import type { CvScanLink } from "@/lib/recruitment/cv-scan-links";
+import { countReadableCharacters, MIN_PDF_TEXT_LAYER_CHARS } from "@/lib/recruitment/cv-text-layer";
 import { hasPhoneLike, maskPhoneLike } from "@/lib/recruitment/cv-phone-redaction";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP, clampZoom, cvFitZoom } from "@/components/recruitment/cv-fit-zoom";
@@ -128,6 +131,88 @@ type Props = CvDownloadAllowance & {
 // same approach Google Drive/Notion use, so it behaves identically for every user regardless
 // of their browser's PDF settings, and also works on mobile (which can't render PDF iframes
 // at all).
+// An address printed as plain text gets a link box over exactly where it is printed. The box is
+// measured from the text layer's own run (a Range over the matched characters, so the span's
+// stretch and the zoom are already in it) and stored as a PERCENTAGE of the page box, so a later
+// zoom moves it with the page. An address the PDF already links is left to that annotation.
+function layTextLinks(pageBox: HTMLElement, textLayer: HTMLElement, linkLayer: HTMLElement, annotated: Set<unknown>) {
+  const page = pageBox.getBoundingClientRect();
+  if (page.width <= 0 || page.height <= 0) return;
+  for (const span of textLayer.querySelectorAll("span")) {
+    const node = span.firstChild;
+    if (!node || node.nodeType !== Node.TEXT_NODE) continue;
+    for (const link of findCvTextLinks(node.textContent ?? "")) {
+      if (annotated.has(link.href)) continue;
+      const range = document.createRange();
+      range.setStart(node, link.start);
+      range.setEnd(node, link.end);
+      const box = range.getBoundingClientRect();
+      if (box.width <= 0 || box.height <= 0) continue;
+      const anchor = document.createElement("a");
+      anchor.className = "cv-text-link";
+      anchor.href = link.href;
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer nofollow";
+      anchor.title = link.href.replace(/^mailto:/, "");
+      anchor.style.left = `${((box.left - page.left) / page.width) * 100}%`;
+      anchor.style.top = `${((box.top - page.top) / page.height) * 100}%`;
+      anchor.style.width = `${(box.width / page.width) * 100}%`;
+      anchor.style.height = `${(box.height / page.height) * 100}%`;
+      linkLayer.appendChild(anchor);
+    }
+  }
+}
+
+// A Word CV paints real text, so an address printed in it is wrapped in a link where it stands:
+// the text node is split around each match, the words and their style stay exactly as they were.
+// An address already inside a link is left to that link.
+function linkWordText(container: HTMLElement) {
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  const nodes: Text[] = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!(node.parentElement?.closest("a"))) nodes.push(node as Text);
+  }
+  for (const node of nodes) {
+    const text = node.nodeValue ?? "";
+    const links = findCvTextLinks(text);
+    if (links.length === 0) continue;
+    const fragment = document.createDocumentFragment();
+    let cursor = 0;
+    for (const link of links) {
+      if (link.start > cursor) fragment.append(text.slice(cursor, link.start));
+      const anchor = document.createElement("a");
+      anchor.className = "cv-word-link";
+      anchor.href = link.href;
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer nofollow";
+      anchor.textContent = text.slice(link.start, link.end);
+      fragment.append(anchor);
+      cursor = link.end;
+    }
+    if (cursor < text.length) fragment.append(text.slice(cursor));
+    node.replaceWith(fragment);
+  }
+}
+
+// A Word 97-2003 CV is shown as lines of text, so its printed addresses are linked the same way,
+// as React nodes: the line's words stay exactly as they were, an address becomes a link over its
+// own characters. `findCvTextLinks` already passes every address through `safeCvLinkHref`.
+function linkDocLine(text: string): ReactNode[] {
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+  for (const link of findCvTextLinks(text)) {
+    if (link.start > cursor) parts.push(text.slice(cursor, link.start));
+    parts.push(
+      <a className="cv-word-link" href={link.href} key={link.start} rel="noopener noreferrer nofollow" target="_blank">
+        {text.slice(link.start, link.end)}
+      </a>,
+    );
+    cursor = link.end;
+  }
+  if (cursor < text.length) parts.push(text.slice(cursor));
+  return parts;
+}
+
 // The bytes arrive base64-encoded as plain text — src/lib/recruitment/file-response.ts explains
 // why they cannot be sent as a PDF. atob yields a binary string; copy it out into real bytes.
 // The ArrayBuffer is allocated explicitly rather than by length: `new Uint8Array(n)` is typed
@@ -176,6 +261,10 @@ export function CvDocumentView({
   // The Word 97-2003 binary .doc, read into its own lines on the server. Nothing in a browser can
   // open that format — see the legacy branch in the loader below, and legacy-doc-text.ts.
   const docTextUrl = `${downloadUrl}${separator}format=doc-text`;
+  // A SCANNED CV's addresses, from the reading stored when it arrived (cv-scan-links.ts). Asked
+  // only for a photograph, or a PDF whose pages carry no real text — every other CV links the
+  // addresses where they are printed.
+  const scanLinksUrl = `${downloadUrl}${separator}format=scan-links`;
 
   const docxContainerRef = useRef<HTMLDivElement | null>(null);
   const pdfContainerRef = useRef<HTMLDivElement | null>(null);
@@ -194,6 +283,14 @@ export function CvDocumentView({
   const [docText, setDocText] = useState<{ lines: string[]; truncated: boolean; url: string } | null>(null);
   const docLines = docText && docText.url === docTextUrl ? docText.lines : null;
   const docTruncated = Boolean(docText && docText.url === docTextUrl && docText.truncated);
+  // The same gate as a PDF's and a .docx's links: never where the CV may not be taken, never on a
+  // page whose phone numbers are masked — a link can carry the number the mask hides.
+  const docLinksAllowed = allowDownload && !redactPhones;
+  // And a scanned CV's addresses, on the same gate, for the same reason.
+  const scanLinksAllowed = allowDownload && !redactPhones;
+  // Carries the URL it came from, like `docText`, so one candidate's addresses never show under the next.
+  const [scanLinks, setScanLinks] = useState<{ links: CvScanLink[]; url: string } | null>(null);
+  const scanLinkList = scanLinks && scanLinks.url === scanLinksUrl ? scanLinks.links : [];
 
   // ── Fit to the width we were actually given ────────────────────────────────
   //
@@ -296,6 +393,24 @@ export function CvDocumentView({
     // Where the load had got to when it failed, for the error monitor only — see the catch below.
     let stage: CvPreviewStage = "fetch";
     let httpStatus: number | null = null;
+    // The scanned CV's addresses. Never in the way of the CV itself: a failed or empty answer is
+    // simply no strip, and each address is checked here again before it becomes a link.
+    const loadScanLinks = async () => {
+      try {
+        const linksRes = await fetch(scanLinksUrl);
+        if (!linksRes.ok) return;
+        const body = (await linksRes.json()) as { links?: unknown };
+        const links = (Array.isArray(body.links) ? body.links : []).filter(
+          (link): link is CvScanLink =>
+            Boolean(link)
+            && typeof (link as CvScanLink).label === "string"
+            && safeCvLinkHref((link as CvScanLink).href) === (link as CvScanLink).href,
+        );
+        if (active) setScanLinks({ links, url: scanLinksUrl });
+      } catch {
+        // No strip; the CV is unaffected.
+      }
+    };
     void (async () => {
       try {
         const res = await fetch(bytesUrl);
@@ -324,6 +439,7 @@ export function CvDocumentView({
             return;
           }
           setImageUrl(objectUrl);
+          if (scanLinksAllowed) void loadScanLinks();
           return;
         }
 
@@ -388,6 +504,10 @@ export function CvDocumentView({
           // public/pdfjs/wasm/ by `pnpm run sync:pdfjs-assets`, same-origin because the CSP allows
           // no other, and 'wasm-unsafe-eval' is already in script-src (it is there for Maps).
           const doc = await pdfjsLib.getDocument({ data: bytes, wasmUrl: "/pdfjs/wasm/" }).promise;
+          // Letters and digits in the text layers laid so far. Below the intake's own scan line
+          // (MIN_PDF_TEXT_LAYER_CHARS, cv-text-layer.ts) the PDF is a photograph wearing a .pdf,
+          // with no address on it to link, so its addresses come from the stored reading instead.
+          let readableText = 0;
           for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber += 1) {
             if (!active) return;
             const page = await doc.getPage(pageNumber);
@@ -497,6 +617,7 @@ export function CvDocumentView({
                   textContentSource: page.streamTextContent(),
                   viewport,
                 }).render();
+                readableText += countReadableCharacters(textLayer.textContent ?? "");
               } catch (layerError) {
                 // A page whose text cannot be laid out is still a page that can be READ, so this
                 // never takes the CV down with it: the layer goes, the picture stays, and the
@@ -513,8 +634,108 @@ export function CvDocumentView({
                 if (report) reportClientError(report);
               }
               if (!active) return;
+
+              // ── A DRAG THAT CROSSES A GAP STAYS ON THE WORDS IT CROSSED ────────────────────
+              //
+              // pdf.js's own viewer adds this, not the bare TextLayer: a block under the text and,
+              // while the button is down, over the whole page. Without it a drag that passes over
+              // the white between two lines lands on the layer itself, and the browser jumps the
+              // selection to the end of the page, so a copy carried half the CV (20 Dec 2026).
+              if (textLayer.isConnected) {
+                const endOfContent = document.createElement("div");
+                endOfContent.className = "endOfContent";
+                textLayer.appendChild(endOfContent);
+                textLayer.addEventListener("pointerdown", () => {
+                  textLayer.classList.add("selecting");
+                  document.addEventListener("pointerup", () => textLayer.classList.remove("selecting"), { once: true });
+                });
+              }
+
+              // ── THE LINKS PRINTED IN THE CV OPEN ──────────────────────────────────────────
+              //
+              // A PDF's links are annotations beside its text, and a canvas draws them as ink only,
+              // so an email or a LinkedIn line was a picture of a link (owner, 20 Dec 2026:
+              // "clickable links are not working"). pdf.js's AnnotationLayer lays each one over the
+              // page as a real <a>. Most CVs have none, though: they print the email or LinkedIn
+              // as plain text, so the text layer's own words are searched too (`findCvTextLinks`)
+              // and each address gets a box over exactly where it is printed. Only web pages and
+              // email addresses open, in a new tab (`safeCvLinkHref`); a jump inside the PDF, a
+              // form field or a script is left as ink.
+              // It sits inside `selectable` on purpose: a link can carry the phone number a
+              // redacted page paints out (tel:, wa.me), and a reader who may not take the CV away
+              // may not lift its addresses either.
+              try {
+                const annotations = await page.getAnnotations({ intent: "display" });
+                const links = annotations.filter(
+                  (annotation: { subtype?: string; url?: unknown }) =>
+                    annotation.subtype === "Link" && safeCvLinkHref(annotation.url) !== null,
+                );
+                const linkLayer = document.createElement("div");
+                linkLayer.className = "cv-link-layer";
+                pageBox.appendChild(linkLayer);
+                if (links.length > 0 && active) {
+                  const linkService = {
+                    externalLinkEnabled: true,
+                    addLinkAttributes(link: HTMLAnchorElement, url: string) {
+                      const href = safeCvLinkHref(url);
+                      if (!href) return;
+                      link.href = href;
+                      link.target = "_blank";
+                      link.rel = "noopener noreferrer nofollow";
+                      link.title = href.replace(/^mailto:/, "");
+                    },
+                    getDestinationHash: () => "#",
+                    getAnchorUrl: () => "#",
+                    goToDestination: () => undefined,
+                    goToPage: () => undefined,
+                    executeNamedAction: () => undefined,
+                    executeSetOCGState: () => undefined,
+                    setHash: () => undefined,
+                  };
+                  await new pdfjsLib.AnnotationLayer({
+                    div: linkLayer,
+                    page,
+                    viewport: viewport.clone({ dontFlip: true }),
+                    accessibilityManager: null,
+                    annotationCanvasMap: null,
+                    annotationEditorUIManager: null,
+                    structTreeLayer: null,
+                    commentManager: null,
+                    linkService,
+                    annotationStorage: null,
+                  }).render({
+                    annotations: links,
+                    div: linkLayer,
+                    page,
+                    viewport: viewport.clone({ dontFlip: true }),
+                    linkService: linkService as never,
+                    renderForms: false,
+                  });
+                }
+                if (active && textLayer.isConnected) {
+                  const annotated = new Set(
+                    links.map((link: { url?: unknown }) => safeCvLinkHref(link.url)).filter(Boolean),
+                  );
+                  layTextLinks(pageBox, textLayer, linkLayer, annotated);
+                }
+                if (!linkLayer.hasChildNodes()) linkLayer.remove();
+              } catch (linkError) {
+                // Like the text layer: the page stays, only its links are lost, and it is reported.
+                pageBox.querySelector(".cv-link-layer")?.remove();
+                const report = buildCvPreviewFailureReport({
+                  caught: linkError,
+                  fileName,
+                  httpStatus,
+                  kind,
+                  route: typeof window !== "undefined" ? window.location.pathname : null,
+                  stage: "link-layer",
+                });
+                if (report) reportClientError(report);
+              }
+              if (!active) return;
             }
           }
+          if (selectable && scanLinksAllowed && readableText < MIN_PDF_TEXT_LAYER_CHARS) void loadScanLinks();
           return;
         }
 
@@ -582,6 +803,29 @@ export function CvDocumentView({
             if (masked !== node.nodeValue) node.nodeValue = masked;
           }
         }
+
+        // ── A WORD CV'S LINKS: GUARDED, IN A NEW TAB, AND PRINTED ADDRESSES OPEN TOO ─────────────
+        //
+        // docx-preview turns a Word hyperlink into an <a> whose href is copied straight from the
+        // applicant's file, with no target, so a click left Phoenix — and this app's script policy
+        // allows inline script, so a `javascript:` address in a CV would have run here. Every one
+        // now goes through `safeCvLinkHref` and opens in a new tab, or loses its href. And none of
+        // the seven newest Word CVs on production (20 Dec 2026) has a real hyperlink at all: they
+        // print the email and LinkedIn as text, so those are linked in place (`linkWordText`).
+        // The same gate as a PDF's links: never where the reader may not take the CV, never on a
+        // redacted page — an href is not text, so the masking above never reached it.
+        const wordLinksAllowed = allowDownload && !redactPhones;
+        for (const anchor of container.querySelectorAll("a")) {
+          const href = wordLinksAllowed ? safeCvLinkHref(anchor.getAttribute("href")) : null;
+          if (href) {
+            anchor.href = href;
+            anchor.target = "_blank";
+            anchor.rel = "noopener noreferrer nofollow";
+          } else {
+            anchor.removeAttribute("href");
+          }
+        }
+        if (wordLinksAllowed) linkWordText(container);
       } catch (caught) {
         // TELL THE ERROR MONITOR, not only the reader. A caught error never reaches the global
         // window.onerror net, so before this every manager on 2026-09-14 saw "Promise.withResolvers
@@ -618,7 +862,7 @@ export function CvDocumentView({
     // be drawn again, without the layer, the moment it is not. fileName is read only to scrub it out
     // of a failure report; it changes together with bytesUrl, and so does docTextUrl — both are the
     // same downloadUrl with a different mode on the end.
-  }, [kind, bytesUrl, docTextUrl, fileName, mimeType, redactPhones, allowDownload]);
+  }, [kind, bytesUrl, docTextUrl, scanLinksUrl, scanLinksAllowed, fileName, mimeType, redactPhones, allowDownload]);
 
 
   // A failed in-page render must never be a dead end. Whatever went wrong — a document the
@@ -654,6 +898,28 @@ export function CvDocumentView({
           )}
         </p>
       </div>
+    </div>
+  ) : null;
+
+  // ── A SCANNED CV'S ADDRESSES, ABOVE THE PICTURE (owner, 20 Dec 2026) ─────────────────────────
+  //
+  // Outside the zoom, so it stays readable and tappable however small the page is drawn, and it
+  // says in words where the addresses came from: the reading made when the CV arrived, not the ink.
+  const scanLinkStrip = scanLinkList.length > 0 ? (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-200 bg-white px-4 py-1.5">
+      <span className="text-phx-xs font-bold uppercase tracking-wide text-slate-500">Read from this scanned CV</span>
+      {scanLinkList.map((link) => (
+        <a
+          className="inline-flex min-h-8 items-center gap-1.5 break-all text-sm font-semibold text-sky-700 underline-offset-2 hover:underline"
+          href={link.href}
+          key={link.href}
+          rel="noopener noreferrer nofollow"
+          target="_blank"
+        >
+          {link.kind === "email" ? <Mail aria-hidden="true" className="h-3.5 w-3.5 shrink-0" /> : <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />}
+          {link.label}
+        </a>
+      ))}
     </div>
   ) : null;
 
@@ -716,7 +982,7 @@ export function CvDocumentView({
                 // pre-wrap keeps the tab a table cell boundary became, and the indentation the
                 // writer typed, while still wrapping a long line inside the page.
                 <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-900" dir="auto" key={index}>
-                  {redactPhones ? maskPhoneLike(line) : line}
+                  {redactPhones ? maskPhoneLike(line) : docLinksAllowed ? linkDocLine(line) : line}
                 </p>
               ),
             )}
@@ -728,8 +994,9 @@ export function CvDocumentView({
             ) : null}
           </div>
         ) : null}
-        {/* docx-preview renders its own page-styled markup into this container. */}
-        <div ref={docxContainerRef} />
+        {/* docx-preview renders its own page-styled markup into this container. `cv-word-view`
+            names it for the stylesheet: its links get the phone tap area (app/globals.css). */}
+        <div className="cv-word-view" ref={docxContainerRef} />
       </div>
     ) : (
       <p className="p-5 text-sm text-slate-500">
@@ -740,7 +1007,14 @@ export function CvDocumentView({
     );
 
 
-  if (!canFit) return <div className={className}>{documentBody}</div>;
+  if (!canFit) {
+    return (
+      <div className={className}>
+        {scanLinkStrip}
+        {documentBody}
+      </div>
+    );
+  }
 
   const fitButton = (mode: "width" | "page", label: string, title: string) => (
     <button
@@ -795,10 +1069,16 @@ export function CvDocumentView({
         // Sticky, because the reason to reach for it is usually three pages down. Small and quiet:
         // this is a reading surface, and a toolbar that competes with the CV for attention has
         // already lost the point.
-        <div className="sticky top-0 z-10 flex items-center justify-end gap-1 border-b border-slate-200/70 bg-slate-100/90 px-3 py-1.5 backdrop-blur">
+        //
+        // Sticky on BOTH edges (owner, 20 Dec 2026): `top-0` alone held it while scrolling down,
+        // but a zoomed CV panned sideways carried the bar off with the page, and the buttons to
+        // zoom back out went with it. `left-0` pins it to the box's left edge; it is as wide as
+        // the box, so the whole bar stays in view however far the page is panned.
+        <div className="sticky left-0 top-0 z-10 flex items-center justify-end gap-1 border-b border-slate-200/70 bg-slate-100/90 px-3 py-1.5 backdrop-blur">
           {zoomControls}
         </div>
       ) : null}
+      {scanLinkStrip}
       {/*
         CSS `zoom`, not `transform: scale()`, and that is the whole reason this is three lines
         instead of thirty. `transform` does not affect layout: the scaled document keeps its
@@ -806,8 +1086,12 @@ export function CvDocumentView({
         either clips the bottom or leaves a screen of empty grey under it, and every fix for that
         means recomputing a height by hand on every resize. `zoom` reflows, so the container is
         simply the right size and scrolling is correct with no arithmetic at all.
+
+        `--cv-zoom` hands the same number to the stylesheet, so a link's tap area on a phone can
+        be sized in SCREEN pixels (app/globals.css, `.cv-link-layer` under `pointer: coarse`):
+        everything inside is zoomed, so 32px there is 32px ÷ zoom here.
       */}
-      <div ref={contentRef} style={{ zoom }}>
+      <div ref={contentRef} style={{ zoom, "--cv-zoom": zoom } as CSSProperties}>
         {documentBody}
       </div>
     </div>

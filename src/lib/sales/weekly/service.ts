@@ -28,8 +28,10 @@ import {
 } from "@/lib/sales/weekly/distributors";
 import { parseWeeklyWorkbookBuffer } from "@/lib/sales/weekly/parser";
 import { narrowBatchesToCycleMonths } from "@/lib/sales/weekly/batch-scope";
+import { cycleMonthOf } from "@/lib/sales/weekly/cycle-month";
 import { bumpWeeklyRowsGeneration, getOrLoadWeeklyRows, weeklyRowCacheKey } from "@/lib/sales/weekly/row-cache";
 import { shareDerivedWeeklyRows, weeklyPriceFingerprint } from "@/lib/sales/weekly/derived-rows";
+import { vanishedCells, vanishedDepotSalesInView } from "@/lib/sales/weekly/vanished-depot-sales";
 import {
   decumulateProductNet,
   decumulateRows,
@@ -123,6 +125,25 @@ function cycleMonthFromDate(dateStr: string | null): string | null {
   if (!dateStr || dateStr.length < 7) return null;
   return `${dateStr.slice(0, 7)}-01`;
 }
+
+/**
+ * A database failure as the person sees it: our own sentence. The database's text names tables, columns
+ * and constraints, and the weekly routes send a SalesWorkflowError's message as it is, so that text goes
+ * to the log instead (a route never sends error.message: .claude/rules/engineering.md).
+ */
+function weeklyDatabaseFailure(code: string, sentence: string, error: unknown, status = 500): SalesWorkflowError {
+  logError(`weekly_sales_${code}`, { error, labels: { event: `weekly_sales_${code}` } });
+  return new SalesWorkflowError(code, sentence, status);
+}
+
+/**
+ * What a weekly upload's header says while its rows are still being stored. The header goes in BLOCKED
+ * with this reason and becomes validated only once the last row has landed, so a save that died part way
+ * (a deploy restart) leaves a blocked upload that names itself, never a validated week holding part of
+ * its rows, which the next cumulative sheet would then be subtracted from. Every weekly read takes
+ * validated uploads only, and so do the two one-validated-upload-per-week indexes.
+ */
+export const WEEKLY_SAVE_UNFINISHED_REASON = "Saving this upload did not finish. Delete it and upload the file again.";
 
 /**
  * The previous sheet's net units, added up per product from its stored rows, keyed the way the sheet's own
@@ -413,7 +434,8 @@ async function persistWeeklyUpload(
       week_start: result.weekStart,
       cycle_month: result.cycleMonth,
       week_number: result.weekNumber,
-      status: result.status,
+      // Not validated yet: see WEEKLY_SAVE_UNFINISHED_REASON. It is promoted below, after its rows.
+      status: "blocked",
       total_rows: result.rowCount,
       importable_rows: result.importableRows,
       failed_rows: result.failedRows,
@@ -428,16 +450,16 @@ async function persistWeeklyUpload(
       total_bonus_qty: result.totals.bonusQty,
       total_sales_value: result.totals.salesValue,
       total_stock_qty: result.totals.stockQty,
-      blocking_reasons: result.blockingReasons,
+      blocking_reasons: [WEEKLY_SAVE_UNFINISHED_REASON],
       uploaded_by: uploadedBy,
       column_contract_source: result.contractSource ?? "code",
     })
     .select("id, created_at")
     .single();
   if (batchInsert.error || !batchInsert.data) {
-    // A partial unique index makes the batch INSERT the atomic arbiter for the two duplicate guards
-    // above: under a concurrent re-upload race both SELECTs can miss, but only one INSERT wins — the
-    // loser hits 23505 here. Surface it as the same friendly 409 instead of a raw 500.
+    // Surface a unique violation as the same friendly 409 instead of a raw 500. The two partial unique
+    // indexes cover validated uploads only, so the real arbiter of a concurrent re-upload race is the
+    // promotion below; this stays for any other unique rule on the header.
     if (isPostgresUniqueViolation(batchInsert.error)) {
       throw new SalesWorkflowError(
         "duplicate_week",
@@ -445,7 +467,7 @@ async function persistWeeklyUpload(
         409,
       );
     }
-    throw new SalesWorkflowError("persist_failed", batchInsert.error?.message ?? "Could not save the weekly batch.", 500);
+    throw weeklyDatabaseFailure("persist_failed", "Could not save the weekly upload. Nothing was stored; try again.", batchInsert.error);
   }
   const batchId = String(batchInsert.data.id);
 
@@ -486,11 +508,29 @@ async function persistWeeklyUpload(
       // Roll back the header so a partial batch never lingers.
       await supabase.from("weekly_sales_batches").delete().eq("id", batchId);
       bumpWeeklyRowsGeneration("upload_rolled_back");
-      throw new SalesWorkflowError("persist_failed", insert.error.message, 500);
+      throw weeklyDatabaseFailure("persist_failed", "Could not save the weekly upload's rows. Nothing was stored; try again.", insert.error);
     }
   }
-  // The batch was visible as validated while its rows were still landing, so a dashboard read in
-  // between may have cached a part of it — drop every cached read now that the whole batch is in.
+  // Every row is in: only now does the upload count. Under a concurrent re-upload race both duplicate
+  // SELECTs above can miss, but only one promotion wins — the loser hits the unique index (23505) here,
+  // and its header and rows are removed.
+  const promote = await supabase
+    .from("weekly_sales_batches")
+    .update({ status: result.status, blocking_reasons: result.blockingReasons })
+    .eq("id", batchId);
+  if (promote.error) {
+    await supabase.from("weekly_sales_batches").delete().eq("id", batchId);
+    bumpWeeklyRowsGeneration("upload_rolled_back");
+    if (isPostgresUniqueViolation(promote.error)) {
+      throw new SalesWorkflowError(
+        "duplicate_week",
+        `A validated upload already exists for ${result.distributor.name} for this week. Delete it first to re-upload.`,
+        409,
+      );
+    }
+    throw weeklyDatabaseFailure("persist_failed", "Could not save the weekly upload. Nothing was stored; try again.", promote.error);
+  }
+  // Drop every cached read now that the whole batch is in and counts.
   bumpWeeklyRowsGeneration("upload");
 
   return { batchId, createdAt: String(batchInsert.data.created_at) };
@@ -509,7 +549,7 @@ export async function listWeeklyBatches(): Promise<WeeklyBatch[]> {
     );
     return data.map(mapBatch);
   } catch (error) {
-    throw new SalesWorkflowError("load_failed", toQueryError(error).message, 500);
+    throw weeklyDatabaseFailure("load_failed", "Could not load the weekly uploads. Try again in a minute.", toQueryError(error));
   }
 }
 
@@ -594,13 +634,15 @@ export async function deleteWeeklyBatch(
     .select(WEEKLY_BATCH_AUDIT_COLUMNS)
     .eq("id", batchId)
     .maybeSingle();
-  if (existing.error) throw new SalesWorkflowError("delete_failed", existing.error.message, 500);
+  if (existing.error) {
+    throw weeklyDatabaseFailure("delete_failed", "Could not read the weekly upload, so nothing was deleted. Try again.", existing.error);
+  }
   if (!existing.data) return false;
   refuseDirectOrdersBatchEdit(existing.data as Record<string, unknown>, "deleted");
   const before = weeklyBatchAuditSnapshot(existing.data as Record<string, unknown>);
 
   const { error } = await supabase.from("weekly_sales_batches").delete().eq("id", batchId);
-  if (error) throw new SalesWorkflowError("delete_failed", error.message, 500);
+  if (error) throw weeklyDatabaseFailure("delete_failed", "Could not delete the weekly upload. Try again.", error);
   bumpWeeklyRowsGeneration("delete");
 
   await writeAudit({
@@ -629,7 +671,8 @@ export async function retagWeeklyBatch(
 ): Promise<boolean> {
   const batchId = (input.batchId ?? "").trim();
   if (!batchId) throw new SalesWorkflowError("invalid_request", "Missing batch id.", 400);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.cycleMonth)) {
+  // A real date AND the first of its month: de-cumulation groups by this exact value (cycle-month.ts).
+  if (cycleMonthOf(input.cycleMonth) !== input.cycleMonth) {
     throw new SalesWorkflowError("invalid_request", "cycleMonth must be a YYYY-MM-DD date (first of the month).", 400);
   }
   if (![1, 2, 3, 4].includes(input.weekNumber)) {
@@ -643,41 +686,82 @@ export async function retagWeeklyBatch(
     .select(WEEKLY_BATCH_AUDIT_COLUMNS)
     .eq("id", batchId)
     .maybeSingle();
-  if (existing.error) throw new SalesWorkflowError("update_failed", existing.error.message, 500);
+  if (existing.error) {
+    throw weeklyDatabaseFailure("update_failed", "Could not read the weekly upload, so nothing was changed. Try again.", existing.error);
+  }
   if (!existing.data) throw new SalesWorkflowError("update_failed", "Batch not found.", 404);
   refuseDirectOrdersBatchEdit(existing.data as Record<string, unknown>, "re-tagged");
   const before = weeklyBatchAuditSnapshot(existing.data as Record<string, unknown>);
+  const from = weeklyBatchWeekLabel(before.cycleMonth, before.weekNumber);
+  const to = weeklyBatchWeekLabel(input.cycleMonth, input.weekNumber);
 
   const batchUpdate = await supabase
     .from("weekly_sales_batches")
     .update({ cycle_month: input.cycleMonth, week_number: input.weekNumber })
     .eq("id", batchId)
     .select("id")
-    .single();
-  if (batchUpdate.error || !batchUpdate.data) {
-    throw new SalesWorkflowError("update_failed", batchUpdate.error?.message ?? "Batch not found.", 404);
+    .maybeSingle();
+  if (batchUpdate.error) {
+    // The one-validated-upload-per-week index: another upload already holds that week. It used to be
+    // answered "not found" (404) with the database's own duplicate-key text.
+    if (isPostgresUniqueViolation(batchUpdate.error)) {
+      throw new SalesWorkflowError(
+        "duplicate_week",
+        `Another validated upload of ${before.distributorName ?? before.distributorCode} already holds ${to}. Delete it first, or pick another week.`,
+        409,
+      );
+    }
+    throw weeklyDatabaseFailure("update_failed", "Could not move the weekly upload to that week. Nothing was changed; try again.", batchUpdate.error);
   }
+  if (!batchUpdate.data) throw new SalesWorkflowError("update_failed", "Batch not found.", 404);
   const rowsUpdate = await supabase
     .from("weekly_sales_rows")
     .update({ cycle_month: input.cycleMonth, week_number: input.weekNumber })
     .eq("batch_id", batchId);
   bumpWeeklyRowsGeneration("retag");
 
-  // The header has moved by now whether or not its rows followed, so the audit row is written either
-  // way and says which: a header on one week with its rows still on another is otherwise invisible.
-  const from = weeklyBatchWeekLabel(before.cycleMonth, before.weekNumber);
-  const to = weeklyBatchWeekLabel(input.cycleMonth, input.weekNumber);
+  if (rowsUpdate.error) {
+    // The rows did not follow, so the header goes back: the rows update is one statement and moved none,
+    // which leaves the upload whole on its old week. It used to stay on the new week with its rows on the
+    // old one, grouped by de-cumulation under a month the header no longer named.
+    const restore = await supabase
+      .from("weekly_sales_batches")
+      .update({ cycle_month: before.cycleMonth, week_number: before.weekNumber })
+      .eq("id", batchId);
+    bumpWeeklyRowsGeneration("retag");
+    if (!restore.error) {
+      throw weeklyDatabaseFailure(
+        "update_failed",
+        `Could not move the weekly upload's rows to ${to}, so it was left on ${from}. Try again.`,
+        rowsUpdate.error,
+      );
+    }
+    // Only when the header could not be put back does it stand on one week with its rows on another, and
+    // then the audit row is the one thing that says so.
+    await writeAudit({
+      actorLoginId: input.actorLoginId,
+      entityId: batchId,
+      entityType: "weekly_sales_batch",
+      newValues: { cycleMonth: input.cycleMonth, rowsRetagged: false, weekNumber: input.weekNumber },
+      oldValues: { cycleMonth: before.cycleMonth, weekNumber: before.weekNumber },
+      summary: `Weekly sales upload re-tagged: ${before.distributorName ?? before.distributorCode}, ${before.fileName}, moved from ${from} to ${to}, but its stored rows could not be moved with it.`,
+    });
+    logError("weekly_sales_retag_header_not_restored", { error: restore.error, labels: { event: "weekly_sales_retag_header_not_restored" } });
+    throw weeklyDatabaseFailure(
+      "update_failed",
+      `The weekly upload now reads ${to} but its rows are still on ${from}, and it could not be put back. Re-tag it to ${to} again to finish the move.`,
+      rowsUpdate.error,
+    );
+  }
+
   await writeAudit({
     actorLoginId: input.actorLoginId,
     entityId: batchId,
     entityType: "weekly_sales_batch",
-    newValues: { cycleMonth: input.cycleMonth, rowsRetagged: !rowsUpdate.error, weekNumber: input.weekNumber },
+    newValues: { cycleMonth: input.cycleMonth, rowsRetagged: true, weekNumber: input.weekNumber },
     oldValues: { cycleMonth: before.cycleMonth, weekNumber: before.weekNumber },
-    summary: rowsUpdate.error
-      ? `Weekly sales upload re-tagged: ${before.distributorName ?? before.distributorCode}, ${before.fileName}, moved from ${from} to ${to}, but its stored rows could not be moved with it.`
-      : `Weekly sales upload re-tagged: ${before.distributorName ?? before.distributorCode}, ${before.fileName}, moved from ${from} to ${to}.`,
+    summary: `Weekly sales upload re-tagged: ${before.distributorName ?? before.distributorCode}, ${before.fileName}, moved from ${from} to ${to}.`,
   });
-  if (rowsUpdate.error) throw new SalesWorkflowError("update_failed", rowsUpdate.error.message, 500);
   return true;
 }
 
@@ -1034,6 +1118,11 @@ export async function loadWeeklyDashboard(filters: {
   narrowRowsToCycleMonths?: string[] | null;
   /** Export only: drop rows whose product is unmapped (no master / no line) from EVERY aggregate. */
   excludeUnmapped?: boolean;
+  /**
+   * The Weekly Sales Dashboard only: also return `vanishedDepotSales`, the sales this selection counts that
+   * are gone from the distributor's later sheets of the month (vanished-depot-sales.ts).
+   */
+  includeVanishedDepotSales?: boolean;
   /** Export only: also return the row-level fact grain (factRows) for the BI workbook's Data sheet. */
   includeFactRows?: boolean;
   /**
@@ -1099,7 +1188,7 @@ export async function loadWeeklyDashboard(filters: {
       "id",
     );
   } catch (error) {
-    throw new SalesWorkflowError("load_failed", toQueryError(error).message, 500);
+    throw weeklyDatabaseFailure("load_failed", "Could not load the weekly sales weeks. Try again in a minute.", toQueryError(error));
   }
 
   const rawAvailableWeeks = [...new Set(batches.map((batch) => String(batch.week_start)).filter(Boolean))].sort(
@@ -1379,7 +1468,7 @@ export async function loadWeeklyDashboard(filters: {
         if (distributorCodesForQuery && distributorCodesForQuery.length > 0)
           q = q.in("distributor_code", distributorCodesForQuery);
         const page = await q;
-        if (page.error) throw new SalesWorkflowError("load_failed", page.error.message, 500);
+        if (page.error) throw weeklyDatabaseFailure("load_failed", "Could not load the weekly sales rows. Try again in a minute.", page.error);
         const rows = page.data ?? [];
         chunkPages += 1;
         for (const row of rows) {
@@ -1494,7 +1583,7 @@ export async function loadWeeklyDashboard(filters: {
     // subtracted from: a depot's week spans a gap only when the depot sent no sheet at all for the week
     // before it, whatever lines or regions this viewer may see.
     const depotGaps = depotWeekGaps(allRows);
-    return { realRows, depotGaps };
+    return { realRows, depotGaps, vanishedCells: vanishedCells(realRows) };
   });
   const realRows = derived.realRows;
   const depotGaps = derived.depotGaps;
@@ -1933,6 +2022,17 @@ export async function loadWeeklyDashboard(filters: {
         }))
       : undefined,
     factRowDepotWeekGaps: filters?.includeFactRows ? depotGaps : undefined,
+    // The viewer's own rows, before the latest-stock step (which moves stock only), so each amount is what
+    // his figures count and nothing outside his scope is named.
+    vanishedDepotSales: filters?.includeVanishedDepotSales
+      ? vanishedDepotSalesInView(weekRows, derived.vanishedCells ?? [], (sheet) =>
+          timeFilterActive || selectedWeekSet.has(sheet.weekStart)
+            ? passesMultiFilter(cycleMonthFilter, normalizeText(sheet.cycleMonth)) &&
+              passesMultiFilter(weekNumberFilter, sheet.weekNumber != null ? String(sheet.weekNumber) : "") &&
+              (batchIdFilter.size === 0 || batchIdFilter.has(sheet.batchId))
+            : false,
+        )
+      : undefined,
   };
 }
 

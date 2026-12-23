@@ -94,17 +94,22 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `payroll-files` — Payroll — the files that leave, and their download record | `src/lib/automated-payroll/{download-log,bank-file-downloads}.ts` and 3 more |
 | `payroll-automated` — Payroll — the automated payroll run | `src/lib/automated-payroll/**` and 3 more |
 | `sales-closing` — Monthly Closing, the Office and El Qema money rules, the Business Review | `src/lib/sales/*` and 6 more |
+| `sales-closing-sql` — Sales — how the closing's database functions are written | `supabase/migrations/*{closing,store_split,rollup,factory_price,exclude_codes,exec_customers,customer_sales}*` and 1 more |
 | `sales-closing-exports` — Monthly Closing — the exports, the premium workbook and the Performance Review pack | `src/lib/sales/{closing-consolidated-premium-export,closing-export-filename,closing-export-payload,closing-matrix-without-office,closing-performance-review,closing-performance-review-access,closing-performance-review-export,closing-performance-review-portal,closing-performance-review-regions,closing-performance-review-scope,closing-ranking-dress,closing-rep-ranking,closing-rep-ranking-export,closing-rep-ranking-filter,closing-rep-ranking-legacy-shape,closing-rep-ranking-line,closing-rep-ranking-workbook,closing-review-sheets,closing-workbook-lock,monthly-closing-consolidated-export,monthly-closing-export,rankings,rankings-page,sales-workbook-kit}.ts` and 8 more |
 | `sales-make-it-happen` — Make It Happen — the forecast planner, its team list and its Excel and PDF | `src/lib/sales/make-it-happen/**` and 3 more |
 | `sales-business-review` — The Business Review — its pages, coverage notes and portal tallies | `src/lib/business-review/**` and 3 more |
 | `sales-closing-screens` — Monthly Closing — the screens, the deep links and the drift detectors | `src/lib/sales/{closing-deep-link,closing-details-span,closing-filter-narrowing,closing-load-gate,closing-publication-drift,closing-publication-refresh,closing-publish-destination,office-allocation-drift,source-coverage,source-quiet-periods,sos-month-complete,sos-dashboard,portal-sos-dashboard}.ts` and 10 more |
-| `sales-imports` — Source of Sales — distributor imports, customer mapping and rollups | `src/lib/sales/{normalizer,master-data,master-map,ai}/**` and 5 more |
+| `sales-imports` — Source of Sales — distributor imports, customer mapping and rollups | `src/lib/sales/{normalizer,master-data,master-map,ai}/**` and 7 more |
 | `sales-master-map` — Source of Sales — the Master Map sheet and its feed | `src/lib/sales/master-map/**` and 2 more |
 | `sales-normalizer-templates` — Source of Sales — the Source Normalizer's distributor templates | `src/lib/sales/normalizer/{distributor-templates,epda-combined,multi-file,profiles,detect-distributor,distributor-profile-store,header-normalize}.ts` and 3 more |
+| `sales-distributor-codes` — Source of Sales — distributor client codes, shared codes and code splits | `src/lib/sales/{epda-owner-exception,import-epda-bonus-deduction}.ts` and 1 more |
 | `sales-attribution` — Attribution, achievement, targets and sales territory | `src/lib/sales/territory/**` and 9 more |
+| `sales-bricks` — Sales — the brick and block master: reallocation, twins and area moves | `src/lib/sales/brick-suggestions.ts` and 1 more |
 | `weekly-sales` — Weekly sales and stock | `src/lib/sales/weekly/**` and 3 more |
 | `direct-orders` — Direct orders | `src/lib/direct-orders/**` and 5 more |
 | `direct-orders-venue-proof` — Direct orders — the venue validated from what Phoenix already holds | `src/lib/direct-orders/{venue-record-validation,pharmacy-validation,venue-validation-photos,field-evidence-gap}*` and 4 more |
+| `direct-orders-search` — Direct orders — the customer search | `src/lib/direct-orders/service.ts` and 4 more |
+| `direct-orders-look` — Direct orders — the look of its screens | `src/components/direct-orders/**` and 2 more |
 | `satoslim-orders` — Satoslim online orders | `src/lib/satoslim-orders/**` and 4 more |
 | `direct-order-receipts` — Direct orders — the delivery-receipt books | `src/lib/direct-orders/{receipt-books,receipt-rules}.ts` and 5 more |
 | `incentives` — Incentives and targets payout | `src/lib/incentives/**` and 2 more |
@@ -112,10 +117,16 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `production-planning` — Production Planner (toll manufacturing — Ivyronc and Guamusin) | `src/lib/production-planning/**` and 5 more |
 | `production-planning-products` — Production Planner — Guamusin and Royanoxicam | `src/lib/production-planning/**` and 5 more |
 | `production-planning-later-products` — Production Planner — Carvibradine, Saginkgo and Royafloxacin | `src/lib/production-planning/**` and 5 more |
+| `production-planning-screen` — Production Planner — the language toggle and the screen's fit | `src/lib/production-planning/strings.ts` and 3 more |
 | `phoenix-crm` — Phoenix CRM (the reps' own CRM) | `src/lib/phoenix-crm/**` and 4 more |
+| `phoenix-crm-first-visit-notice` — Phoenix CRM — the rep's first-visit notice | `src/lib/phoenix-crm/server/{notifications,visits}.ts` and 2 more |
+| `phoenix-crm-validation-reviews` — Phoenix CRM — the validation review row, the admin refusal and the validate door | `src/lib/phoenix-crm/google-place-rules.ts` and 7 more |
 | `phoenix-crm-approvals` — Phoenix CRM — lists, validation, plans and approvals | `src/lib/phoenix-crm/{adoption-rules,approval-nudge-rules,customer-list-grouping,entry-rules,list-request-rules,list-row-facts,list-sheet-hours,list-template-rules,monthly-plan-rules,offplan-day,pharmacy-call-rules,plan-board-answer,plan-edit-rules,plan-review-rules,plan-rules,unplanned-rules,validate-next}.ts` and 4 more |
+| `phoenix-crm-list-sheet` — Phoenix CRM — the SFE's list sheet: loading a whole list from a template | `src/lib/phoenix-crm/{list-template-rules,list-sheet-hours}.ts` and 4 more |
+| `phoenix-crm-new-hire-accounts` — Phoenix CRM — the New hire accounts page | `src/lib/new-hire-accounts/**` and 3 more |
 | `phoenix-crm-week-plan` — Phoenix CRM — the rep's weekly plan, its review and asking to edit it | `src/lib/phoenix-crm/{monthly-plan-rules,plan-board-answer,plan-edit-rules,plan-review-rules,plan-rules,approval-nudge-rules,visit-tally}.ts` and 5 more |
 | `phoenix-crm-boards` — Phoenix CRM — the silent detectors and the SFE's boards | `src/lib/phoenix-crm/{behaviour-integrity,duplicate-photos,location-integrity,refused-readings-rules}.ts` and 12 more |
+| `phoenix-crm-integrity-board-screen` — Phoenix CRM — the Location integrity board's screen: the case story, the filters, the export | `src/lib/crm-integrity/integrity-{board-filters,board-rows,case-map,case-story}.ts` and 3 more |
 | `phoenix-crm-visit-report` — Phoenix CRM — the Visit Report generator | `src/lib/phoenix-crm/{visit-report-*,server/visit-report*}.ts` and 4 more |
 | `phoenix-crm-refused-readings` — Phoenix CRM — the refusals a capture leaves behind | `src/lib/phoenix-crm/refused-readings-rules.ts` and 26 more |
 | `phoenix-crm-requests` — Phoenix CRM — how a request answers the screen | `src/components/phoenix-crm/api.ts` and 23 more |
@@ -130,6 +141,8 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `phoenix-crm-manager-week-glance` — Phoenix CRM — a manager's week at a glance and its Excel file | `src/lib/phoenix-crm/manager-week-glance.ts` and 6 more |
 | `phoenix-crm-validation` — Phoenix CRM — validating a place: the signboard, the refusal, the merge | `src/lib/phoenix-crm/{signboard-rules,schedule-rules,shared-place-rules,shared-place-groups,place-match-groups,validation-feedback,duplicate-merge-rules,validation-review-filters,place-photo-size,photo-reading-rules,pm-name-rules,trusted-point-rules,line-twins,line-lookalikes}.ts` and 18 more |
 | `phoenix-crm-place-checks` — Phoenix CRM — the Place checks page: groups, the same-place comparison and the decisions | `src/lib/phoenix-crm/{shared-place-groups,place-match-groups,customer-match-groups,validation-review-filters,place-checks-on-demand,place-checks-board-sets,waiting-rules}.ts` and 18 more |
+| `phoenix-crm-place-review-deck` — Phoenix CRM — Place checks' Review one by one and the photo's quarter turn | `src/components/place-review-deck/**` and 4 more |
+| `phoenix-crm-place-checks-speed` — Phoenix CRM — how Place checks loads and redraws | `src/lib/phoenix-crm/{place-checks-on-demand,place-checks-board-sets}.ts` and 5 more |
 | `phoenix-crm-place-decisions` — Phoenix CRM — deciding a validation on Place checks: who decides, what it says, what a send-back changes | `src/lib/phoenix-crm/server/{validation-reviews,line-twins,shared-places}.ts` and 4 more |
 | `phoenix-crm-place-check-desk` — Phoenix CRM — the Place checks desk: two lanes, one waiting number, and what the system approves by itself | `src/lib/phoenix-crm/{place-check-lanes,place-check-address,place-check-layout,place-check-stored-advice,sign-wins-rules,decision-stamp}.ts` and 4 more |
 | `phoenix-crm-signboard` — Phoenix CRM — the signboard reader: reading a photo and judging it against the list | `src/lib/phoenix-crm/{signboard-rules,signboard-name-spelling,place-check-advice,place-check-advice-kinds}.ts` and 5 more |
@@ -138,6 +151,8 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `phoenix-crm-list-speed` — How fast the Phoenix CRM List, Team and Plan tabs open | `src/components/phoenix-crm/list-tab.tsx` and 8 more |
 | `phoenix-crm-reference-list` — Phoenix CRM — the reference list: the seat's customers and the mint that keeps them current | `src/lib/phoenix-crm/server/{list,visits,missed-records}.ts` and 4 more |
 | `phoenix-crm-visits` — Phoenix CRM — the visit a rep records: the form, the day, the pharmacy call | `src/lib/phoenix-crm/{best-order-rules,call-prep,day-activities,day-detail,day-start-rules,double-visit-request-rules,last-visit-products,pharmacy-call-rules,pharmacy-details-rules,today-rules,visit-ask-rules,visit-company,visit-detail-edit-rules,visit-edit-rules,visit-kind-labels,visit-location-words,visit-outbox,visit-outcome,visit-resend-rules,visit-rollup-rules}.ts` and 14 more |
+| `phoenix-crm-visit-company` — Phoenix CRM — who goes on a visit: the companions, the managers offered, the double-visit request | `src/lib/phoenix-crm/{visit-company,visit-ask-rules,double-visit-request-rules}.ts` and 8 more |
+| `phoenix-crm-call-prep` — Phoenix CRM — the call prep, the next steps that come back, Best order | `src/lib/phoenix-crm/{call-prep,commitments,best-order-rules}.ts` and 7 more |
 | `phoenix-crm-visit-pharmacy` — Phoenix CRM — the pharmacy on a visit: its visit, adding one, its details | `src/lib/phoenix-crm/{pharmacy-call-rules,pharmacy-details-rules}.ts` and 32 more |
 | `crm` — Field CRM analytics (iReports360) — visits, KPIs, reps lists and plans | `src/lib/{crm,crm-integrity,customer-360,customer-identity,customer-master,double-visit-analytics,visits-report,field-activity,weekly-planning}/**` and 10 more |
 | `crm-field-reports` — Field reports — the Visits Report and Younis | `src/lib/{visits-list,younis}/**` and 3 more |
@@ -153,6 +168,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `marketing-pharmacy-codes` — Marketing pharmacy codes — the resolver, not-found codes and the nightly sync | `src/lib/marketing-requests/sales-code-sync*` and 7 more |
 | `marketing-customer-edit` — Editing a marketing customer on file, and find-before-create on Save Validation | `src/lib/marketing-requests/customer-edit*` and 4 more |
 | `marketing-functions` — Monthly Marketing Functions and the Marketing Field Visit Feedback | `src/lib/marketing-functions/**` and 4 more |
+| `clinical-trials` — Clinical Trials — competitor trials from ClinicalTrials.gov | `src/lib/clinical-trials/**` and 4 more |
 | `marketing-roi` — Marketing ROI — the fact rebuild, the verdict, the Tracker, the Coverage Report and the Scorecard | `src/lib/marketing-requests/{roi,coverage-report,manager-scorecard}*` and 4 more |
 | `marketing-list-check` — Marketing doctor-list check and Finance Ageing | `src/lib/marketing-requests/{crm-list-check,crm-doctor,finance-ageing,pharmacy-on-record,customer-photo,nearby-pharmacies}*` and 5 more |
 | `marketing-approval-chain` — Marketing approval chain — deciding, cancelling, reopening and resubmitting a request | `src/lib/marketing-requests/{cancel,reopen-rule}*` and 6 more |
@@ -160,7 +176,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `recruitment-job-posts` — Job Posts and the careers page — the picture, the Publish press and the guard | `src/lib/recruitment/job-posts/**` and 4 more |
 | `recruitment-workspace` — Recruitment — the /recruitment workspace, its tabs and Needs placing | `src/lib/recruitment/workspace/**` and 4 more |
 | `recruitment` — Recruitment, CVs and offers | `src/lib/{recruitment,cv,offers,whatsapp-inbox,mailbox-monitor,zoom}/**` and 4 more |
-| `recruitment-inbound` — Recruitment — the WhatsApp bot, the screening questions and the careers form | `src/lib/recruitment/inbound/**` and 4 more |
+| `recruitment-inbound` — Recruitment — the WhatsApp bot, the screening questions and the careers form | `src/lib/recruitment/inbound/**` and 5 more |
 | `recruitment-interviews` — Recruitment — the interview calendar and interview outcomes | `src/lib/recruitment/interview*` and 3 more |
 | `recruitment-offers` — Recruitment — the job offer letter, its email and the hand-off to the Employee Master | `src/lib/offers/**` and 4 more |
 | `recruitment-hiring-docs-tracker` — Recruitment — the Hiring Docs Tracker | `src/lib/offers/hiring-docs-tracker*.ts` and 3 more |
@@ -175,6 +191,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `employees-history` — Employees — the change history: the two logs and the panel that reads them | `src/lib/employees/change-history*.ts` and 4 more |
 | `resignations` — Resignations — completing an exit and the seat it frees | `src/lib/resignations/**` and 4 more |
 | `trusted-timestamps` — Trusted timestamps — accepted offers and resignations sealed by FreeTSA or DigiCert | `src/lib/documents/**` and 4 more |
+| `aegis-in-phoenix` — AEGIS inside Phoenix — the quality system's messages and the way to an AEGIS password | `src/lib/aegis/**` and 7 more |
 | `open-badges` — Open Badges — the signed badges a field coaching and a training earn | `src/lib/badges/**` and 10 more |
 | `probation` — Probation and employee milestones | `src/lib/{probation,milestones}/**` and 4 more |
 | `time-off` — Vacations, attendance and calendars | `src/lib/{vacation,attendance,excuses,early-birds,hr-calendar,private-calendar,calendar}/**` and 7 more |
@@ -184,6 +201,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `expenses` — Expenses and outstation trips | `src/lib/outstation/**` and 5 more |
 | `expenses-approvals` — Expenses — the Expense Approvals desk | `src/lib/outstation/approvals/**` and 5 more |
 | `expenses-capture` — Expenses — a trip's photos, odometer and journey stops | `src/lib/outstation/{journey-stop-location,journey-stop-rules,admin-stop-notice,blank-frame,blank-frame-server,photo-frame,evidence-photo-inspection,evidence-waiver,departure-evidence,departure-location-refusals,departure-photo-location,capture-timeliness,captured-location,captured-coordinates,odometer-refusal-memory,odometer-scan,odometer-scan-rules,car-evidence,car-evidence-storage,dm-confirm-location}.ts` and 7 more |
+| `expenses-screens` — Expenses — the Submit Expense page, the dashboard, the heatmap and the test account | `app/**/submit-expense/**` and 4 more |
 | `org` — Organogram, territory and geography | `src/lib/{org,workforce,field-workforce-compliance,territory-management,geo,geocoding,google-maps,maps,egypt-live}/**` and 4 more |
 | `portal` — Employee portal, dashboards and command centres | `src/lib/{employee-portal,navigation,overview,dashboard,action-center,needs-you,ceo,company-activity-report,support-requests,workspace,reports,activity}/**` and 5 more |
 | `portal-manager-boards` — A manager's team boards on the portal home | `src/components/employee-portal/dashboards/**` and 4 more |
@@ -214,18 +232,27 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `platform-observability` — Platform — structured logging, the error log and the audit trail's own persistence | `src/lib/observability/**` and 17 more |
 | `platform-offsite-copy` — Platform — the off-site copy of the evidence photos (Cloudflare R2) | `src/lib/offsite-copy/**` and 3 more |
 | `platform-page-files` — Platform — a page file that does not arrive (the retry, the previous release's files, the reload) | `src/lib/error-monitor/page-file-retry.ts` and 5 more |
-| `platform-page-timings` — Platform — the page timer (how long each page took, from the browser) | `src/components/layout/page-timing-beacon.tsx` and 3 more |
+| `platform-page-timings` — Platform — the page timer (how long each page took, from the browser) | `src/components/layout/page-timing-beacon.tsx` and 4 more |
 | `database` — Database, migrations and Supabase | `supabase/**` and 2 more |
 | `database-performance` — Database — slow queries, index advice and the pgaudit log | `src/lib/observability/query-stats-snapshot.ts` and 9 more |
 | `database-migrations` — Database — migrations, their ledger and the routes that apply them | `supabase/migrations/**` and 11 more |
 | `engineering` — Engineering — CI, tests, scripts and deploys | `.github/**` and 7 more |
+| `engineering-ci-machine` — Engineering — the CI machine: runners, minutes, the build and caches | `.github/workflows/ci.yml` and 2 more |
+| `engineering-ci-verdicts` — Engineering — reading a pull request's CI verdict | `scripts/{remote-check,remote-check-plan,check-required-checks}.mjs` and 1 more |
+| `engineering-merges` — Engineering — roll-ups, merge approvals and the merge guards | `scripts/{rollup-,merge-checks-verdict}*` and 1 more |
 | `engineering-tests` — Engineering — tests, and what makes a result evidence | `tests/support/**` and 2 more |
 | `engineering-deploys` — Engineering — Railway deploys and what is actually serving | `Dockerfile` and 20 more |
 | `engineering-railway-cli` — Engineering — the railway CLI, its two keys, and each service's source and trigger | `.railway/**` and 5 more |
 | `engineering-field-day` — Engineering — the field day papers (scripts/field-day) | `scripts/field-day/**` and 2 more |
 | `engineering-secrets` — Engineering — Actions secrets, their environments and encrypted database connections | `.github/workflows/**` and 10 more |
 | `git-worktrees` — Git, worktrees and the shared primary checkout | `scripts/{new-session,sync-worktree-env,repo-doctor}*` and 2 more |
+| `git-worktrees-retire` — Git worktrees — retiring a worktree, husks and deleting a branch | `scripts/new-session.mjs` and 1 more |
 | `sessions` — Sessions — the Claude Code harness, this laptop and the memory system | `.claude/hooks/**` and 5 more |
+| `sessions-machine` — Sessions — the laptop, the spare laptop and Windows | `scripts/setup-spare-laptop-windows.ps1` and 1 more |
+| `sessions-dev-servers` — Sessions — dev servers, the browser pane and dev-auth | `scripts/dev-server*` and 1 more |
+| `sessions-claude-app` — Sessions — the Claude desktop app, accounts, effort and usage | `.claude/settings.json` and 0 more |
+| `sessions-memory` — Sessions — the memory system: module memory, the index and the cloud mirror | `scripts/module-memory/**` and 3 more |
+| `sessions-parallel` — Sessions — parallel sessions sharing one checkout | `.claude/hooks/{primary-write-guard,session-lock}.mjs` and 0 more |
 <!-- module-memory:directory-table:end -->
 
 ## The notes file
@@ -239,8 +266,10 @@ tokens on every load, most of it one-line cues the change in hand never needed. 
 ends with one generated line, `**Memory notes (N):** .claude/module-notes/<id>.md — open it before
 acting on anything this module's notes may cover.`, and the notes file holds the same
 `module-memory:notes` block as before, with no `paths:` (so it never auto-loads). `build.mjs --check`
-refuses a missing, stale or over-cap notes file (`NOTES_FILE_MAX_BYTES`, 72,000 — so the whole list
-still opens in one Read), one left for a module with no notes, and one carrying `paths:`;
+refuses a notes file carrying `paths:`; since 2026-12-21 a missing, stale or large one, and one left
+for a module with no notes, is upkeep (`build.mjs --health`, "Self-managing memory" below), and a notes
+file past 80,000 bytes has notes re-filed into a continuation by the fold, never trimmed (the cap was
+40,000 from 2026-12-19, the owner's "Cap module notes files at 40k too", and 72,000 before);
 `tests/module-memory.test.ts` refuses the notes markers back in a rules file. Reachability
 (`scripts/memory-index-reachability.mjs`) reads both folders at both refs. Nothing was removed: every
 note line moved byte for byte, and every Rules block is unchanged.
@@ -360,6 +389,102 @@ one module's code is listed, with its reason, in the test's `DELIBERATELY_GLOBAL
 | Module memory on disk | ~400 KB, none of it loaded at startup |
 | Largest module file | Monthly Closing, ~62 KB, loaded only when sales code is touched |
 
+## Self-managing memory (owner, 2026-12-21)
+
+His words, pasted in Egyptian Arabic: the trouble is memory **architecture**, not capacity — a soft
+limit at 40 KB that watches and alerts, an extended limit up to 100 KB once Claude's real limits are
+confirmed, auto-split in an independent process, a memory inbox, an auto-summary that fits the hook
+limits, deduplication, conflict detection, memory isolation (one session's notes never break another
+session's PR), a separate memory CI, and strict tests only for real problems — "memory should help
+Claude work, not become a second project Claude has to work on every day".
+
+**Why, measured that day.** Memory tests were 5 of the 77 red CI runs with a failing test since 8 Dec
+(recall-marks, admin-delay, signboard-out-of-room, potential-for-tests and offplan-admin-second-step —
+the last one PR 1399, red on a pins note ANOTHER session wrote). 89 of 655 `main` commits since 20 Nov
+touched `modules.mjs` and 77 touched `assignments.json`. On 19 Dec the owner typed 19 "split X"
+messages between 02:52 and 11:01 and eleven split PRs followed (#1328–#1342, #1368). The last fold PR
+to merge was 15 Dec.
+
+**Claude Code's real limits, read from its own docs that day:**
+
+| What | Limit | Where it is written |
+| --- | --- | --- |
+| A rules file with `paths:` (loads on demand) | cut to its START past 40,000 characters on a 200K window; 150,000 on a 1M window for models after Opus/Sonnet 4.6 (200,000 on those two) | code.claude.com/docs/en/memory, "Claude ignores the end of my subdirectory CLAUDE.md" |
+| The `/status` size warning | only files that load at SESSION START — never a `paths:` rules file | same page, "My CLAUDE.md is too large" |
+| One hook message (`additionalContext`) | 10,000 characters; past it a file and a 2,000-character preview, and Claude is not asked to read the file | code.claude.com/docs/en/hooks, "JSON output" |
+| `MEMORY.md` | the first 200 lines or 25 KB | the memory page |
+| One Read | 25,000 tokens, then it pages | the Read tool |
+
+Every model this laptop runs — Opus 5.5, Sonnet 5.5, Haiku 5.5 — has the native 1M window, and no
+`CLAUDE_CODE_DISABLE_1M_CONTEXT` is set. 🔴 If a 200K window is ever forced, lower the split size back
+under 40,000 first: a bigger file would reach that session cut.
+
+**The three sizes** (`scripts/module-memory/modules.mjs`), for a rules file and a notes file alike:
+
+- **SOFT 40,000** — watched: `build.mjs --check` counts it and `--health` names it. Never a failure.
+- **SPLIT 80,000** — the fold moves the newest rules (or notes) into a continuation until the file is
+  back under 60,000.
+- **MAX 100,000** — the one size the required check refuses, and only for a RULES file: a third under
+  the 150,000 cut. A notes file is generated and opened with Read, so its size is upkeep.
+
+**Strict and health — `scripts/module-memory/build.mjs`.** Both are pure over `memorySnapshot()`, so
+`tests/module-memory.test.ts` proves each case on a copy changed in memory.
+
+- `checkModuleMemory()` — `--check` and the required `validate` job — refuses REAL damage only: a note
+  filed into a bucket that is no module; a module none of whose globs matches a tracked file; a rules
+  file missing, with no `paths:`, with its frontmatter, heading, markers or pointer line doubled or
+  missing, or over 100,000 bytes; a notes file with `paths:`; a broken `continuations.json`; missing
+  AGENTS.md or docs markers. Each one is caused by the change in front of it.
+- `memoryHealth()` — `--health` — lists upkeep, never a failure: the INBOX (a mirrored note no module
+  claims yet — an ORPHAN, which failed CI until this day), a dangling assignment, a rule written outside
+  the `rules:begin` and `rules:end` markers, a stale generated file, one dead glob of several, a stray file, the SOFT and SPLIT sizes, a module rule over 1,200 bytes
+  that names no `docs/` file (AGENTS.md's own hooks stay strict), and duplicates and contradictions.
+  `--check` prints their count on one line and still says `module memory: healthy`.
+- 🔴 **The build never deletes a rule** (owner, 23 Dec 2026: "Protect misplaced rules"). Only the part
+  between those two markers is preserved, so a rule added one line below the end marker was erased by the
+  next build with nothing said: two recruitment rules merged that way (#1482) and another branch's mirror
+  refresh dropped both within the hour. `build.mjs` now moves such a bullet inside the markers, word for
+  word, and prints a `NOTE` naming it. Prose outside the markers that is not a `- ` bullet is still
+  rewritten.
+
+**The upkeep — `scripts/module-memory/maintain.mjs`** (bare: a dry run; `--apply`: writes, then
+rebuilds). The fold runs it in its own worktree after filing the notes, and its PR carries a "Memory
+upkeep" section and the items reported for a session:
+
+1. **Exact duplicates in one file** — the second copy of a rule written twice in the same file goes and
+   the first stays. It is the only thing the upkeep ever deletes, and it loses nothing.
+2. **Auto-split, rules** — whole bullets from the END of the Rules section move, word for word, into
+   `<module>-continued` (then `-continued-2`, …), recorded in `scripts/module-memory/continuations.json`.
+   A heading whose section is only partly moved is copied above the moved rules. Prose is never moved:
+   a file whose last block is a paragraph is reported for a session. One move never carries more than
+   an empty continuation can hold.
+3. **Auto-split, notes** — the alphabetically last notes are re-filed in `assignments.json` into the
+   first continuation with room. No note is edited.
+
+A continuation copies its parent's globs, keywords and tables, so it loads on exactly the same files and
+words — nothing a session used to receive stops arriving. The parent's generated header names it, the
+injector shows both as ONE pointer, and the fold's classifier never files a new note into one (it would
+tie every note with its parent). Duplicates ACROSS files, one headline with two texts, and headlines that
+differ only by a "never" are REPORTED, never changed: which rule is right is a judgment, and a changed
+rule is an edited line. Proved on the real tree with the split lowered to 30,000 (2026-12-21): 7 rules
+files and 9 notes files split, and the 2,066 rules came out the same multiset, word for word.
+
+**The pointer fits itself.** `renderPointer()` (`.claude/hooks/module-memory-injector.mjs`) keeps every
+headline that fits in `POINTER_MAX_BYTES` (4,000), golden and 🔒 rules first, and closes with "plus N
+more rule(s) in the file — open it before changing this module". It never fails a PR.
+
+**The hook message fits itself.** `fitHookContext()` (`.claude/hooks/hook-dispatch.mjs`): the dispatcher
+joins every PreToolUse hook's context into one, so the 10,000 limit is on the SUM — 12,236 characters on
+one Bash call that day, which reached the session as a 2,000-character preview, so 42 trap headlines
+never arrived. Past 9,500 the whole text is written to `%TEMP%/phoenix-hook-overflow/<hash>.txt` and the
+session gets every whole line that fits plus one line naming that file. The user-level copy
+(`~/.claude/hooks/hook-dispatch.mjs`) is refreshed byte for byte after the merge.
+
+**An open fold PR.** Only one is open at a time. A run that finds one rebuilds it when it lacks a new
+note, no longer merges, or `main` needs upkeep it does not carry (its commit has no `Memory-Upkeep:
+applied` line); otherwise it leaves it alone. While it waits nothing is blocked: an orphan is only an
+inbox line now.
+
 ## Limits — say these plainly
 
 🔴 **Plainly TO A SESSION, never to the owner.** Every limit below is a session's own problem to fix
@@ -378,8 +503,8 @@ and never ask him to free space in `MEMORY.md`.
 - The first sort of 1,064 notes was done by eight Sonnet passes plus review; a note can sit in the
   wrong module. Moving it is one line in `assignments.json` and a rebuild.
 - Claude Code updates can change how path-scoped rules load. `proof.mjs` is how you find out.
-- 🔴 **THERE IS A THIRD LIMIT, AND IT IS THE SMALLEST OF ALL: THE INJECTED POINTER, 4,000 BYTES.**
-  `renderPointer()` sends a module's title, its counts and the first bold span of each rule — so the
+- 🔴 **THE INJECTED POINTER FITS ITSELF SINCE 2026-12-21, SO IT NO LONGER FAILS A PR** ("Self-managing
+  memory" above). What follows is the history of the limit it was until then. `renderPointer()` sends a module's title, its counts and the first bold span of each rule — so the
   pointer grows with the NUMBER of rules, not with the file. `tests/module-memory.test.ts` caps it,
   and the cap is **4,000 with the hard cliff at 4,500**, so a module goes over while there is still
   room for the rule in front of it. **Measured 2026-10-03:** `phoenix-crm` sat at **4,478 of 4,500**
@@ -388,9 +513,17 @@ and never ask him to free space in `MEMORY.md`.
   the same moment, which is why a session reading only file sizes called the module "full at 4,478 of
   4,500 characters": it had read the pointer's number and the file's label. **The remedy is always to
   SPLIT the module, never to trim a rule** — `phoenix-crm` → `phoenix-crm` + `phoenix-crm-approvals`
-  took the two pointers to 2,713 and 1,930, about forty rules of headroom each.
-- 🔴 **TWO MORE SIZE LIMITS APPLY, AND THE SMALL ONE BITES FIRST.** `MODULE_FILE_MAX_BYTES` (72,000) caps
-  the whole file; `tests/agents-long-hooks-cite-docs.test.ts` caps each **rule bullet** at
+  took the two pointers to 2,713 and 1,930, about forty rules of headroom each. Since 2026-12-21 no
+  split is needed for the pointer: it keeps the headlines that fit, golden rules first.
+- 🔴 **THE SIZE LIMITS SINCE 2026-12-21 ARE SOFT 40,000, SPLIT 80,000 AND MAX 100,000** ("Self-managing
+  memory" above): only a rules file over 100,000 bytes fails a PR, the fold splits at 80,000, and a long
+  module rule is reported by `--health`, never a failure — AGENTS.md's own hooks stay strict. Before that
+  day: `MODULE_FILE_MAX_BYTES` (40,000 from
+  2026-12-19, 72,000 before — the owner's "Cap module files at 40k", so no rules file ever reaches
+  Claude Code's warning about one memory file over about 40,000 characters; the 72,000 figures quoted
+  above and in `modules.mjs` are the cap of their own day) caps the whole file, and `NOTES_FILE_MAX_BYTES` (also 40,000 since the same
+  day, the owner's "Cap module notes files at 40k too") caps its notes file — when one fills, move notes
+  to a child module in `assignments.json` and rebuild; `tests/agents-long-hooks-cite-docs.test.ts` caps each **rule bullet** at
   `LONG_HOOK_BYTES` (1,200) unless that bullet names a `docs/<file>.md`. It measures every line
   starting `- ` inside the `rules:begin`/`rules:end` block, so a module file can sit at a third of its
   own cap while one bullet turns the required `validate` job red — which is how it was found, on
@@ -409,8 +542,9 @@ and never ask him to free space in `MEMORY.md`.
   clause "what a session sees in the pointer"; the pointer was in fact the bullet's opening headline
   all along, and a peer session caught it by running `ruleHeadlines()` over `origin/main`. The
   imperative it supported was right, the mechanism cited for it was not.
-- 🔴 **THE TWO GATES PULL AGAINST EACH OTHER: SPLITTING A LONG BULLET GROWS THE POINTER, BECAUSE EACH
-  NEW BULLET CONTRIBUTES ITS OWN HEADLINE.** Measured on the headroom pass of 2026-10-12, which split
+- 🔴 **THE TWO GATES PULLED AGAINST EACH OTHER UNTIL 2026-12-21: SPLITTING A LONG BULLET GREW THE POINTER,
+  BECAUSE EACH NEW BULLET CONTRIBUTES ITS OWN HEADLINE.** (The pointer now fits itself, so this tension
+  is gone; the account is kept.) Measured on the headroom pass of 2026-10-12, which split
   the ten longest rule bullets in the repo at their own clause boundaries (owner, 2026-10-12: *"raise
   the long-hook headroom by splitting the ten longest rules hooks"*): the 1,200-byte gate went from
   **52 long of 538 hooks (9.67%, one bullet of slack under its 10% ceiling) to 42 of 559 (7.51%, with

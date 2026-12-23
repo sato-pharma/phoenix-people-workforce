@@ -165,7 +165,7 @@ export function MrJourneyDrawer({
                     <div className="mt-3 flex flex-wrap gap-2">
                       {row.can.record ? (
                         <button
-                          className={phxButtonAccentClassName}
+                          className={row.stage.open && row.stage.didNotAttend ? phxButtonPrimaryClassName : phxButtonAccentClassName}
                           onClick={() => setMode({ kind: "result", step: row.can.record as MrResultStep, withoutDsm: false })}
                           type="button"
                         >
@@ -197,6 +197,11 @@ export function MrJourneyDrawer({
                           Prepare offer
                         </a>
                       ) : null}
+                      {row.jobOffersHref ? (
+                        <a className={phxButtonAccentClassName} href={row.jobOffersHref}>
+                          Open in Job Offers
+                        </a>
+                      ) : null}
                       {candidateHref ? (
                         <a className={phxButtonGhostClassName} href={candidateHref}>
                           Open the candidate
@@ -208,6 +213,7 @@ export function MrJourneyDrawer({
                       {mode.kind === "result" ? (
                         <MrResultForm
                           areaChoices={journey?.areaChoices ?? []}
+                          canMarkAbsent={row.can.didNotAttend}
                           candidateId={row.candidateId}
                           candidateName={row.name}
                           decidedWithoutDsm={mode.withoutDsm}

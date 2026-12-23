@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { CROSS_ORIGIN_MASKED_DISPLAY } from "../src/lib/error-monitor/cross-origin-masked.ts";
-import { isBrowserNoiseMessage } from "../src/lib/error-monitor/browser-noise.ts";
+import { isBrowserNetworkFailureMessage, isBrowserNoiseMessage } from "../src/lib/error-monitor/browser-noise.ts";
 import { isModuleLockRefusal } from "../src/lib/error-monitor/expected-refusal.ts";
 import {
   NEW_ERROR_ALERTS_PER_WINDOW,
@@ -150,6 +150,12 @@ function refusalTests() {
   }
   assert.equal(isBrowserNoiseMessage("Connection closed."), false, "'Connection closed.' was once a REAL Supabase failure and must stay visible");
   assert.equal(isBrowserNoiseMessage("Failed to fetch the incentive table"), false, "the match is exact, never a substring");
+  // Safari's words when iOS kills its storage process under the OneSignal SDK's IndexedDB (19 Dec 2026, Visits).
+  const safariStorageLost = "Connection to Indexed Database server lost. Refresh the page to try again";
+  assert.equal(isBrowserNoiseMessage(safariStorageLost), true, "Safari losing its storage process is the browser talking");
+  assert.equal(newErrorAlertRefusal({ appEnv: "production", message: safariStorageLost }), "browser noise");
+  assert.equal(isBrowserNetworkFailureMessage(safariStorageLost), false, "a lost storage process is not a network failure, so it never joins the burst rule");
+  assert.equal(isBrowserNoiseMessage("Connection to Indexed Database server lost while saving the vacation draft"), false, "exact, never a substring");
   assert.equal(
     newErrorAlertRefusal({ appEnv: "production", message: "Minified React error #441; visit https://react.dev/errors/441" }),
     "the server already reported it",

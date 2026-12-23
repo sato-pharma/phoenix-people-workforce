@@ -23,9 +23,21 @@
 export const MR_STEPS = ["screening", "hr_first", "dsm", "rsm", "hr_manager", "final", "recommendation", "decision", "offer"] as const;
 export type MrStep = (typeof MR_STEPS)[number];
 
-/** A candidate who is out of the process, for one of four reasons. */
-export const MR_CLOSED = ["hired", "backup", "rejected", "held"] as const;
+/**
+ * A candidate who is off the board, for one of five reasons. `offered` is the one whose offer has gone
+ * out: from then on they are followed on the Job Offers page, like every other candidate (owner,
+ * 22 Dec 2026: "they should go to offer tab as others").
+ */
+export const MR_CLOSED = ["offered", "hired", "backup", "rejected", "held"] as const;
 export type MrClosed = (typeof MR_CLOSED)[number];
+
+/**
+ * The board's tab for candidates who did not attend their interview (owner, 22 Dec 2026: "make a tab for
+ * the didnt attend to move to"). Never a closed pile: they are still in the process, waiting for a new time.
+ */
+export const MR_MISSED_TAB = "did_not_attend";
+/** Every tab a candidate can sit on — one at a time. */
+export type MrBoardTab = MrStep | MrClosed | typeof MR_MISSED_TAB;
 
 /** The six interview rounds a booking can be — the `interview_round` column's own values. */
 export const MR_INTERVIEW_ROUNDS = ["hr_first", "dsm", "rsm", "hr_manager", "nsm_final", "joint_final"] as const;
@@ -58,8 +70,11 @@ export type MrAreaChoice = { region: string; areas: string[] };
 /** How an interview is held. A phone call is the HR 1st interview's third way (owner, 7 Nov 2026). */
 export type MrPlatform = "zoom" | "in_office" | "phone";
 
-/** The three answers, everywhere. */
-export const MR_RESULTS = ["pass", "backup", "not_pass"] as const;
+/**
+ * The three answers, everywhere — and a fourth at an interview: the candidate did not attend (owner,
+ * 22 Dec 2026). It judges nobody: no rating, no rejection, and the step goes back to HR to book again.
+ */
+export const MR_RESULTS = ["pass", "backup", "not_pass", "did_not_attend"] as const;
 export type MrResult = (typeof MR_RESULTS)[number];
 
 /** The NSM's two recommendations (§8). */
@@ -115,8 +130,11 @@ export const MR_CLOSED_LABELS: Record<MrClosed, string> = {
   backup: "Kept as backup",
   held: "Held · not on a company WhatsApp",
   hired: "Hired",
+  offered: "On Job Offers",
   rejected: "Rejected",
 };
+
+export const MR_MISSED_TAB_LABEL = "Didn't attend";
 
 export const MR_ROUND_LABELS: Record<MrInterviewRound, string> = {
   dsm: "2nd interview · DSM",
@@ -144,6 +162,7 @@ export const MR_RESULT_STEP_LABELS: Record<MrResultStep, string> = {
  * offer" or "rejects".
  */
 export function mrResultLabel(step: MrResultStep, result: MrResult): string {
+  if (result === "did_not_attend") return "Didn't attend";
   if (result === "backup") return "Keep as backup";
   if (step === "final_decision") return result === "pass" ? "Make an offer" : "Reject";
   if (step === "hr_screening") return result === "pass" ? "Pass screening" : "Reject";
@@ -160,7 +179,8 @@ export const MR_RECOMMENDATION_LABELS: Record<MrRecommendation, string> = {
  * "Outcome?" flag, its daily nag and `settleFinishedInterviewOutcomes` agree with the workflow and
  * never ask the interviewer a second time for an answer already given here.
  */
-export function bookingOutcomeForResult(result: MrResult): "shortlisted" | "backup" | "rejected" {
+export function bookingOutcomeForResult(result: MrResult): "shortlisted" | "backup" | "rejected" | "did_not_come" {
+  if (result === "did_not_attend") return "did_not_come";
   if (result === "pass") return "shortlisted";
   if (result === "backup") return "backup";
   return "rejected";

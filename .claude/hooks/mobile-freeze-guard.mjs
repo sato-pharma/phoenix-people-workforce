@@ -35,6 +35,8 @@
 import { readFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 
+import { argvTokens, changedDirectory, commandSegments, unwrapped } from './lib/git-command.mjs';
+
 const STAND_DOWN = 'PHX_MOBILE_FREEZE_OFF';
 
 const HIS_WORDS =
@@ -57,11 +59,12 @@ const HOW_TO_PROCEED =
  * `mobile-freeze.test.ts` and `src/components/mobile-card.tsx` are all untouched, while
  * `mobile/src/app/index.tsx` and an absolute path to it are caught. `mobile/` is the only tracked
  * directory of that name in this repo (checked 2026-09-29), so the segment is unambiguous.
- * Anything under `node_modules` is a dependency, never his app.
+ * Anything under `node_modules` is a dependency, never his app. Compared in lower case: on Windows
+ * `Mobile/app.json` is the same file.
  */
 export function isMobilePath(rawPath) {
   if (typeof rawPath !== 'string' || !rawPath.trim()) return false;
-  const segments = rawPath.replace(/\\/g, '/').split('/').filter(Boolean);
+  const segments = rawPath.replace(/\\/g, '/').split('/').filter(Boolean).map((segment) => segment.toLowerCase());
   if (segments.includes('node_modules')) return false;
   return segments.includes('mobile');
 }
@@ -91,6 +94,43 @@ function commandNamesMobilePath(command) {
   return /(^|[\s"'=(,])(?:[^\s"';|&]*[/\\])?mobile[/\\]/i.test(command);
 }
 
+/** A word that names the frozen folder ITSELF: `mobile`, `./mobile`, `F:\repo\Mobile`. */
+function namesMobileFolder(token) {
+  const segments = String(token).replace(/\\/g, '/').split('/').filter(Boolean).map((segment) => segment.toLowerCase());
+  return segments[segments.length - 1] === 'mobile' && !segments.includes('node_modules');
+}
+
+/** A redirect into a file, with quoted text (an arrow in a format string) and the null device left out. */
+const REDIRECT_TO_FILE = /(?:^|[^>&\d])>>?\s*(?!\/dev\/null\b|\$null\b|nul\b)[^&\s]/i;
+
+/**
+ * The folder itself, and a `cd` into it (23 Dec 2026). The rules above look for `mobile/` with a slash
+ * after it, so `rm -rf mobile`, `git rm -r mobile`, `git checkout main -- mobile` and
+ * `cd mobile && <any write>` passed. Read one segment at a time and quote-aware, so a commit message
+ * that says "mobile and desktop" is one quoted word, never a path, and a write in one segment is not
+ * pinned on a read of `mobile` in another.
+ */
+function folderVerdict(command) {
+  let inside = false;
+  for (const segment of commandSegments(command)) {
+    const moved = changedDirectory(segment);
+    if (moved !== null) {
+      if (isMobilePath(moved)) inside = true;
+      else if (/^(?:[A-Za-z]:|[\\/~]|\.\.)/.test(moved)) inside = false;
+      continue;
+    }
+    const body = unwrapped(segment);
+    const writes = WRITE_VERBS.some((re) => re.test(body));
+    if (inside && (writes || REDIRECT_TO_FILE.test(body.replace(/"[^"]*"|'[^']*'/g, '""')))) {
+      return 'it writes inside `mobile/` after a `cd` into it';
+    }
+    if (writes && argvTokens(body).slice(1).some(namesMobileFolder)) {
+      return 'it writes to the `mobile` folder itself';
+    }
+  }
+  return null;
+}
+
 /**
  * The verdict for a shell command: `null` to allow, or a short reason to deny.
  *
@@ -108,7 +148,7 @@ export function shellVerdict(command) {
   if (commandNamesMobilePath(command) && WRITE_VERBS.some((re) => re.test(command))) {
     return 'it writes to a path inside `mobile/`';
   }
-  return null;
+  return folderVerdict(command);
 }
 
 /* ------------------------------------------------------------------ hook entry */
@@ -199,6 +239,17 @@ function selftest() {
   check('grepping for mobile is allowed', shellVerdict('git grep -n mobile -- .'), null);
   check('the web dev server is allowed', shellVerdict('node scripts/dev-server.mjs --port 3000'), null);
   check('a commit mentioning mobile is allowed', shellVerdict('git commit -m "docs: the mobile freeze"'), null);
+
+  check('a capitalised folder name is frozen too', isMobilePath('Mobile/app.json'), true);
+  check('deleting the folder itself is refused', shellVerdict('rm -rf mobile'), 'it writes to the `mobile` folder itself');
+  check('git rm of the folder is refused', shellVerdict('git rm -r mobile'), 'it writes to the `mobile` folder itself');
+  check('a checkout over the folder is refused', shellVerdict('git checkout main -- mobile'), 'it writes to the `mobile` folder itself');
+  check('a write after cd into it is refused', shellVerdict('cd mobile && rm -rf src'), 'it writes inside `mobile/` after a `cd` into it');
+  check('a redirect after cd into it is refused', shellVerdict('cd mobile; echo x > app.json'), 'it writes inside `mobile/` after a `cd` into it');
+  check('a read after cd into it is allowed', shellVerdict("cd mobile && git log --format='%h -> %s' -3 2>/dev/null"), null);
+  check('listing the folder is allowed', shellVerdict('ls mobile'), null);
+  check('an add and a commit that says mobile is allowed', shellVerdict('git add -A && git commit -m "fix(ui): mobile and desktop"'), null);
+  check('a write elsewhere after leaving it is allowed', shellVerdict('cd mobile && ls && cd .. && rm -rf dist'), null);
 
   console.log(`  ${total} cases, ${failed} failed`);
   if (failed) {

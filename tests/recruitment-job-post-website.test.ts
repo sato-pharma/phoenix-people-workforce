@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
+import { GET as applicantCounts } from "../app/api/public/apply/counts/route.ts";
 import { OwnPictureError, ownPictureFromDataUrl } from "../src/lib/recruitment/job-posts/own-picture.ts";
-import { closeJobCardOnWebsite, publishJobCardToWebsite, readOpenCareersCards, WebsiteCareersError } from "../src/lib/recruitment/job-posts/website.ts";
-import { CAREERS_ROUTES, cardDescriptionEn, careersGuard, careersRouteForTitle, cardTitle, publishCardViolations } from "../src/lib/recruitment/job-posts/website-cards.ts";
+import { websiteApplyCoverMessage } from "../src/lib/recruitment/inbound/website-apply.ts";
+import { extractChannelCode } from "../src/lib/recruitment/outreach/channel-code.ts";
+import { closeJobCardOnWebsite, linkedInApplyUrl, publishJobCardToWebsite, readOpenCareersCards, WebsiteCareersError } from "../src/lib/recruitment/job-posts/website.ts";
+import { CAREERS_ROUTES, cardDescriptionEn, careersGuard, careersRouteForTitle, cardTitle, publishCard, publishCardViolations } from "../src/lib/recruitment/job-posts/website-cards.ts";
 
 const CARD = { descAr: "وصف", descEn: "A description.", location: "Heliopolis, Cairo", titleAr: "مندوب", titleEn: "Medical Representative — Heliopolis" };
 const PICTURE = new Uint8Array([1, 2, 3]);
@@ -24,6 +27,28 @@ async function withFetch(answer: (url: string, init: RequestInit) => Response | 
     globalThis.fetch = realFetch;
     if (realToken === undefined) delete process.env.SATO_WEBSITE_INTEGRATION_TOKEN;
     else process.env.SATO_WEBSITE_INTEGRATION_TOKEN = realToken;
+  }
+}
+
+/** What the careers counts route sends for these applicants, with the database stubbed. */
+async function countsFor(candidates: { applied_for_job_title: string; id: string; preferred_area_name: string; preferred_region_code: string }[]) {
+  const names = ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"] as const;
+  const kept = names.map((name) => process.env[name]);
+  const realFetch = globalThis.fetch;
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://careers-counts.supabase.test";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "test-key";
+  globalThis.fetch = (async (input: RequestInfo | URL) =>
+    Response.json(String(input instanceof Request ? input.url : input).includes("/ats_candidates") ? candidates : [])) as typeof fetch;
+  try {
+    const answer = await applicantCounts(new Request("https://phoenix.test/api/public/apply/counts"));
+    assert.equal(answer.status, 200);
+    return (await answer.json()) as { roles: Record<string, { byArea?: { area: string; count: number }[] }> };
+  } finally {
+    globalThis.fetch = realFetch;
+    names.forEach((name, i) => {
+      if (kept[i] === undefined) delete process.env[name];
+      else process.env[name] = kept[i];
+    });
   }
 }
 
@@ -78,21 +103,62 @@ export async function runRecruitmentJobPostWebsiteTests() {
   assert.equal(careersRouteForTitle("District Manager — Alexandria & Behira")?.roleKey, "district_manager");
   assert.equal(careersRouteForTitle("Personnel Specialist / Senior Personnel Specialist")?.roleKey, "personnel");
   assert.equal(careersRouteForTitle("National Sales Manager")?.roleKey, "national_sales_manager");
-  assert.equal(careersRouteForTitle("District Sales Manager"), null, "the live title with no apply form");
+  // The two open requisitions titled this way reached no apply form until 20 Dec 2026; the website's
+  // ROLE_ROUTES carries the same widened pattern.
+  assert.equal(careersRouteForTitle("District Sales Manager")?.roleKey, "district_manager", "a District Sales Manager applies as a District Manager");
+  assert.equal(careersRouteForTitle("National Sales Manager")?.roleKey, "national_sales_manager", "the wider pattern never takes the NSM");
+  // The owner's choice, 20 Dec 2026: an HR Operations Specialist applies on the Personnel form.
+  assert.equal(careersRouteForTitle("HR Operations Specialist")?.roleKey, "personnel", "an HR Operations job reaches the Personnel form");
+  assert.equal(careersRouteForTitle("HR Section Head")?.roleKey, "hr_section_head", "the HR Section Head still reaches its own form");
+  assert.equal(careersRouteForTitle("Accountant"), null, "a title with no apply form");
 
   // The live cards' shape.
   assert.equal(cardTitle("Medical Representative", "Heliopolis"), "Medical Representative — Heliopolis");
   assert.equal(cardTitle("Product Manager", null), "Product Manager");
+  // 🔴 TWO AREAS ARE PRINTED IN PLAIN WORDS (owner, 23 Dec 2026: "Fix the two names"), and an area merely like
+  // them is left alone.
+  assert.equal(cardTitle("Medical Representative", "Down town"), "Medical Representative — Downtown");
+  assert.equal(cardTitle("Medical Representative", "Giza - Giza Centers"), "Medical Representative — Giza Centers");
+  assert.equal(cardTitle("Medical Representative", "Haram - Faisal"), "Medical Representative — Haram - Faisal");
+  // The website finds a card's applicants by looking for Phoenix's area name inside the card's title
+  // (`phoenix-counts.service.ts`), so the counts carry the printed name, both spellings under one number.
+  const applicant = (id: string, preferred_area_name: string, preferred_region_code: string) => ({ applied_for_job_title: "Medical Representative", id, preferred_area_name, preferred_region_code });
+  const counts = await countsFor([
+    applicant("1", "Down town", "CA"),
+    applicant("2", "Downtown", "CA"),
+    applicant("3", "Giza - Giza Centers", "GZ"),
+    applicant("4", "Heliopolis", "CA"),
+  ]);
+  const byArea = counts.roles.medical_representative?.byArea ?? [];
+  const countOnCard = (area: string) => byArea.find((row) => cardTitle("Medical Representative", area).toLowerCase().includes(row.area.toLowerCase()))?.count;
+  assert.deepEqual([countOnCard("Down town"), countOnCard("Giza - Giza Centers"), countOnCard("Heliopolis")], [2, 1, 1], "each card shows its own area's applicants");
   assert.equal(
     cardDescriptionEn({ duties: [{ lead: "Visit doctors", rest: "weekly." }], headline: "Join us\nnow", needs: [{ lead: "Two years", rest: "" }] }),
-    "Join us now. Visit doctors weekly. Two years.",
+    "Join us now\n\nWhat you will do:\n• Visit doctors weekly.\n\nWhat you need:\n• Two years",
+    "the website draws headings and real bullets from these lines; one paragraph was unreadable there",
+  );
+  assert.equal(
+    cardDescriptionEn({ duties: [], headline: null, needs: [{ lead: "Two years", rest: "" }] }),
+    "What you need:\n• Two years",
+    "an empty list leaves no heading behind",
   );
 
   // What a press refuses before anything is sent.
   assert.deepEqual(publishCardViolations(CARD), []);
-  assert.match(publishCardViolations({ ...CARD, titleEn: "District Sales Manager" })[0]!, /reaches no apply form/);
-  assert.deepEqual(publishCardViolations({ ...CARD, titleAr: " " }), ["Type the job title in Arabic."]);
-  assert.deepEqual(publishCardViolations({ ...CARD, descAr: "" }), ["Type the description in Arabic."]);
+  assert.match(publishCardViolations({ ...CARD, titleEn: "Sales Supervisor" })[0]!, /reaches no apply form/);
+  assert.deepEqual(publishCardViolations({ ...CARD, descEn: " " }), ["Write the English description."]);
+
+  // 🔴 ENGLISH ALONE IS ENOUGH (owner, 23 Dec 2026: "the job post be in english"). The website refuses an
+  // empty Arabic field, so each one left empty carries the English; what was typed goes up as typed.
+  const typed = { area: "Suez", areaAr: "", descAr: " ", descEn: "Do the job.", location: "Suez, Egypt", title: "Medical Representative", titleAr: "" };
+  assert.deepEqual(publishCard(typed), { descAr: "Do the job.", descEn: "Do the job.", location: "Suez, Egypt", titleAr: "Medical Representative — Suez", titleEn: "Medical Representative — Suez" });
+  assert.deepEqual(publishCardViolations(publishCard(typed)), [], "a card typed in English only is published");
+  assert.equal(publishCard({ ...typed, areaAr: "السويس", titleAr: "مندوب" }).titleAr, "مندوب — السويس");
+  assert.equal(publishCard({ ...typed, titleAr: "مندوب" }).titleAr, "مندوب — Suez", "an Arabic title without the Arabic area still names the area");
+  assert.equal(publishCard({ ...typed, area: "Down town", titleAr: "مندوب" }).titleAr, "مندوب — Downtown", "the English area under an Arabic title is the printed one too");
+  assert.equal(publishCard({ ...typed, area: null, title: "Product Manager" }).titleAr, "Product Manager");
+  assert.equal(publishCard({ ...typed, descAr: "وصف" }).descAr, "وصف");
+  assert.deepEqual(publishCardViolations(publishCard({ ...typed, descEn: "" })), ["Write the English description."], "with no English there is nothing to publish");
   assert.match(publishCardViolations({ ...CARD, descEn: "x".repeat(5001) })[0]!, /at most 5000/);
 
   // The guard: warnings are what someone would feel, notes are true and allowed.
@@ -100,13 +166,13 @@ export async function runRecruitmentJobPostWebsiteTests() {
   const report = careersGuard({
     cards: [card("Medical Representative — Heliopolis"), card("Personnel Specialist"), card("Sales Star")],
     requisitionTitles: ["Medical Representative", "Medical Representative", "Product Manager", "Regional Wizard"],
-    titles: ["Medical Representative", "District Sales Manager"],
+    titles: ["Medical Representative", "Sales Supervisor"],
   });
   assert.equal(report.requisitions, 4);
   assert.equal(report.openCards, 3);
   assert.deepEqual(report.warnings, [
     "The open card “Sales Star” reaches no apply form, so applicants are offered email only.",
-    "The job title “District Sales Manager” reaches no apply form, so Publish will refuse it.",
+    "The job title “Sales Supervisor” reaches no apply form, so Publish will refuse it.",
     "1 active requisition for “Product Manager” with no open card for that role.",
     "1 active requisition for “Regional Wizard”: the careers page has no role for this title.",
   ]);
@@ -232,6 +298,20 @@ export async function runRecruitmentJobPostWebsiteTests() {
     .filter((file) => !file.endsWith(path.join("job-posts", "website.ts")) && readFileSync(file, "utf8").includes("publishJobCardToWebsite"))
     .map((file) => file.split(path.sep).join("/"));
   assert.deepEqual(callers, ["app/api/recruitment/job-posts/publish/route.ts"]);
+
+  // The LinkedIn apply link: the card's own address, and a source the intake's one reader finds again.
+  const linkedIn = new URL(linkedInApplyUrl("district-manager-giza"));
+  assert.equal(linkedIn.origin + linkedIn.pathname, "https://satopharma.com/en/careers/apply");
+  assert.equal(linkedIn.searchParams.get("slug"), "district-manager-giza");
+  const ref = linkedIn.searchParams.get("ref");
+  assert.equal(extractChannelCode([websiteApplyCoverMessage("District Manager", ref)]), "PX-LNKD", "a LinkedIn applicant is counted under LinkedIn Jobs");
+  // A link with no source, or a mangled one, is still an application: it only carries no source.
+  for (const none of [null, "", "linkedin", "PX-", "PX-ABCDEFGHIJK", "PX-LNKD<script>"]) {
+    assert.equal(websiteApplyCoverMessage("District Manager", none), "Applied via the Sato Pharma careers website for: District Manager");
+  }
+  const applyRoute = readFileSync("app/api/public/apply/route.ts", "utf8");
+  assert.ok(applyRoute.includes('sourceRef: String(form.get("ref") ?? "") || null,'), "the public form hands the source on");
+  assert.ok(readFileSync("src/lib/recruitment/inbound/website-apply.ts", "utf8").includes("coverMessage: websiteApplyCoverMessage(input.role.jobTitle, input.sourceRef),"), "the intake gets the message that carries it");
 
   // Both routes narrow to the Super Admin, and the Talent Acquisition seat keeps building and downloading.
   for (const file of ["app/api/recruitment/job-posts/publish/route.ts", "app/api/recruitment/job-posts/close/route.ts"]) {

@@ -191,12 +191,12 @@ function runTheSuggestions() {
   });
   assert.deepEqual(
     prefill,
-    { callsObserved: 3, nextVisitDate: "2027-01-14", specialties: "Pediatrics, Pharmacy" },
+    { callsObserved: 3, doubleVisitDays: [], nextVisitDate: "2027-01-14", specialties: "Pediatrics, Pharmacy" },
     "only the visits with him on them; most visited first; the next day with THIS rep after the visit",
   );
   assert.deepEqual(
     buildFieldCoachingPrefill({ coachHrId: "DM-0100", planHalves: [], repHrId: "CN-0901", visitDate: VISIT, visits: [] }),
-    { callsObserved: null, nextVisitDate: null, specialties: "" },
+    { callsObserved: null, doubleVisitDays: [], nextVisitDate: null, specialties: "" },
     "a day with no visit suggests nothing, never a zero",
   );
 }
@@ -317,6 +317,42 @@ function runTheBoard() {
     today: "2026-12-31",
   });
   assert.equal(before.rows[0]?.owed, 0, "nothing planned before 2 Jan 2027 is ever owed");
+
+  // The Training Manager's own reports (owner, 20 Dec 2026): a row of her own, after the District
+  // Managers, never judged on a plan — a day in a plan or a confirmed day under her name owes nothing.
+  const withTrainingManager = buildFieldCoachingBoard({
+    confirmed: [{ date: "2027-01-08", managerHrId: "OF-6", repHrId: "CN-4" }],
+    managers: [
+      { detail: "Training Manager · her own reports", hrId: "OF-6", name: "Aya Training", trainingManager: true },
+      { detail: "Pedia · Cairo", hrId: "DM-1", name: "Zeinab District" },
+    ],
+    mayWriteFor: () => true,
+    nameOf: (hrId) => hrId,
+    planned: [
+      { date: "2027-01-08", managerHrId: "OF-6", repHrId: "CN-4" },
+      { date: "2027-01-09", managerHrId: "DM-1", repHrId: "CN-1" },
+    ],
+    reports: [
+      report({
+        coachHrId: "OF-6",
+        repAcknowledged: true,
+        repHrId: "CN-5",
+        scores: { appearance: 4 },
+        trainingManagerAcknowledged: true,
+        visitDate: "2027-01-10",
+      }),
+    ],
+    today: "2027-01-20",
+  });
+  assert.deepEqual(
+    withTrainingManager.rows.map((row) => [row.managerName, row.trainingManager, row.planned, row.owed, row.filed, row.waitingSecondLine, row.average]),
+    [
+      ["Zeinab District", false, 1, 1, 0, 0, null],
+      ["Aya Training", true, 0, 0, 1, 1, 4],
+    ],
+    "her shared report is counted and waits for the second line; she plans and owes nothing; her row comes after the District Managers",
+  );
+  assert.deepEqual([withTrainingManager.totals.filed, withTrainingManager.totals.owed, withTrainingManager.reportCount], [1, 1, 1], "her report is in the totals and the skill averages; the owed day is the District Manager's");
 }
 
 function runThePaper() {
@@ -374,7 +410,11 @@ function runTheScreensAndTheDoors() {
   }
   const service = read("../src/lib/coaching/rep-development/service.ts");
   assert.match(service, /if \(!canOpenFieldCoachingBoard\(access\)\) forbidden\(/, "the board refuses a District Manager in the service");
-  assert.match(service, /if \(!coach \|\| !isActive\(rep\) \|\| !canFillForRep\(access, rep\)\) \{\s+forbidden\(/, "the suggestions answer only the rep's own District Manager");
+  assert.match(
+    service,
+    /if \(!coach \|\| !isActive\(rep\) \|\| !canWriteCoachingReportForRep\(access, rep\)\) \{\s+forbidden\(/,
+    "the suggestions answer only whoever writes the rep's reports: his own District Manager, or the Training Manager",
+  );
 
   const form = read("../src/components/coaching/rep-development/field-coaching-report-form.tsx");
   assert.match(form, /coachingReportShareProblems\(\{/, "the screen shows the server's own rule before he shares");

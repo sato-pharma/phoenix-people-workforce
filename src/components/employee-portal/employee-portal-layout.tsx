@@ -100,6 +100,7 @@ import {
   Eye,
   ShoppingBag,
   MessageCircle,
+  MessageSquareReply,
 } from "lucide-react";
 import { EmployeePortalBottomNav } from "@/components/employee-portal/employee-portal-bottom-nav";
 import { SessionSecurityGuard } from "@/components/auth/session-security-guard";
@@ -437,6 +438,7 @@ function buildEmployeePortalSections({
   showPvTrainingEvidenceTab = false,
   showSatoslimTab = false,
   showSatoslimChatsTab = false,
+  showSatoslimCommentsTab = false,
   showVacationApprovalsTab = false,
   showExcuseApprovalsTab = false,
   showPlanApprovalsTab = false,
@@ -600,6 +602,9 @@ function buildEmployeePortalSections({
         // Satoslim WhatsApp chats — Ahmed Amin, by HR id (owner, 8 Dec 2026). The flag carries canViewSatoslimChats in;
         // the page asks it again.
         ...(showSatoslimChatsTab ? [{ href: "/employee-portals/satoslim/chats", label: "Satoslim WhatsApp Chats", icon: MessageCircle }] : []),
+        // Satoslim comments — Hossam Reda, by HR id (owner, 23 Dec 2026). The flag carries canAnswerSatoslimComments in;
+        // the page asks it again.
+        ...(showSatoslimCommentsTab ? [{ href: "/employee-portals/satoslim/comments", label: "Satoslim Comments", icon: MessageSquareReply }] : []),
       ],
     },
     {
@@ -723,7 +728,8 @@ function buildEmployeePortalSections({
         // Dr. Rasha's two sheets (2026-11-10): the Product Manager fills both; his managers read them.
         ...(showMarketingFunctionsTab ? [{ href: "/employee-portals/marketing-functions", label: "Marketing Functions", icon: ClipboardList }] : []),
         ...(showMarketingFeedbackTab ? [{ href: "/employee-portals/marketing-feedback", label: "Field Visit Feedback", icon: ClipboardCheck }] : []),
-        // The Sales-Marketing-Intelligence module — distinct from ROI Tracker above.
+        ...(showMarketingFunctionsTab ? [{ href: "/employee-portals/clinical-trials", label: "Clinical Trials", icon: FlaskConical }] : []),
+        // The ROI Dashboard — distinct from ROI Tracker above.
         ...(showRoiIntelligenceTab ? [{ href: "/employee-portals/roi", label: "ROI Dashboard", icon: Target }] : []),
         ...(showMarketingControlTab ? [{ href: "/employee-portals/marketing-requests/control", label: "Marketing Control", icon: Settings2 }] : []),
         // Company-wide register — every request and where it is stopped.

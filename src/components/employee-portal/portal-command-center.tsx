@@ -42,6 +42,7 @@ import { DsmCommandCenter } from "@/components/employee-portal/dashboards/dsm-co
 import { NsmCommandCenter } from "@/components/employee-portal/dashboards/nsm-command-center";
 import { RmCommandCenter } from "@/components/employee-portal/dashboards/rm-command-center";
 import { MyMapSnapshotCard } from "@/components/employee-portal/dashboards/my-map-snapshot-card";
+import { RepCoachingAwaitingCard } from "@/components/employee-portal/dashboards/rep-coaching-awaiting-card";
 import { MarketingManagerCommandCenter } from "@/components/employee-portal/dashboards/marketing-manager-command-center";
 import { PlanAdherenceDashboardCard } from "@/components/weekly-planning/plan-adherence-report";
 import type { AccessContext } from "@/lib/auth/permissions";
@@ -847,7 +848,7 @@ const PM_GPM_DASHBOARDS: readonly DashboardLink[] = [
   { href: "/employee-portals/plans", icon: CalendarDays, label: "My Plans" },
   { href: "/employee-portals/source-of-sales", icon: ChartColumnBig, label: "Source of Sales" },
   { href: "/employee-portals/weekly-sales", icon: CalendarRange, label: "Weekly Sales" },
-  { href: "/employee-portals/roi", icon: PieChart, label: "ROI Intelligence" },
+  { href: "/employee-portals/roi", icon: PieChart, label: "ROI Dashboard" },
   { href: "/employee-portals/coaching-analytics", icon: ClipboardCheck, label: "Coaching Analytics" },
   { href: "/employee-portals/double-visit-analytics", icon: Network, label: "Double-Visit Analytics" },
   { href: "/employee-portals/organogram", icon: Building2, label: "Organogram" },
@@ -1354,6 +1355,14 @@ function MedicalRepCommandCenter({
       <Suspense fallback={null}>
         <RepHonourCard standing={cards.rankStanding} />
       </Suspense>
+      {/* The Field Coaching Reports shared with him that wait for his acknowledgement (owner, 20 Dec 2026:
+          "Add the rep card"). Under its own Suspense with no placeholder: it renders nothing when none
+          waits, which is most reps most days, and the landing never waits for it. */}
+      {access ? (
+        <Suspense fallback={null}>
+          <RepCoachingAwaitingCard access={access} />
+        </Suspense>
+      ) : null}
       {/* 🔒 NO "MEDICAL REPRESENTATIVE · FIELD PERFORMANCE" BAR — removed at the owner's instruction,
           2026-10-03: "remove this section, Medical Representative / Field Performance". The rep's
           landing goes straight from the identity rows (and his rank strip, when he has one) to his KPI

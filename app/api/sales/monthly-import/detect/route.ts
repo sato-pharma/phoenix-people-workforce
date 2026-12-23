@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { assertPermission } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
-import { detectDistributorFromBuffer } from "@/lib/sales/distributor-detection";
+import { detectUploadFromBuffer } from "@/lib/sales/distributor-detection";
 import { downloadSalesUploadObject } from "@/lib/sales/monthly-import-request";
 import {
   isOwnSalesImportUploadPath,
@@ -16,7 +16,8 @@ export const dynamic = "force-dynamic";
 
 // Read-only: parse just the header row of the uploaded sheet and return the best-matching
 // distributor(s). Used so the upload screen can pre-select the right distributor (and warn on a
-// wrong manual pick). Persists nothing. Detection logic is shared via distributor-detection.ts.
+// wrong manual pick), and by "All files together" to place every dropped file. Persists nothing.
+// Detection logic is shared via distributor-detection.ts.
 // A storage path is read with the service-role client, so it must be the caller's own upload slot.
 
 async function resolveBuffer(
@@ -52,7 +53,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const detection = await detectDistributorFromBuffer(resolved.buffer);
+    const detection = await detectUploadFromBuffer(resolved.buffer);
     return NextResponse.json({ data: detection, success: true });
   } catch (error) {
     if (isForbiddenError(error)) {

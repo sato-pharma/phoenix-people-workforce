@@ -68,6 +68,8 @@ export const SERVICES = Object.freeze({
 export const GUARD_MINUTES = 50;
 export const LIVE_WAIT_MINUTES = 15;
 export const MAX_REBUILDS = 3;
+/** Failed GitHub reads in a row (30 s apart) before the guard says so on Telegram; it keeps watching either way. */
+export const GUARD_READ_FAILURES_BEFORE_ALERT = 4;
 
 // ── Pure helpers (pinned by tests/urgent-deploy.test.ts) ──────────────────────────────────────────
 
@@ -117,6 +119,28 @@ export function branchVerdict({ remote, expected }) {
   if (remote == null) return "unknown";
   if (remote === "") return "gone";
   return remote === expected ? "ours" : "replaced";
+}
+
+/** Every PR read, or the reason one read failed. Never throws: one failed GitHub read must not end the guard. */
+export function readEvery(prs, read) {
+  try {
+    return { infos: prs.map(read), error: null };
+  } catch (error) {
+    return { infos: null, error: String(error?.message ?? error).split("\n")[0].slice(0, 200) };
+  }
+}
+
+/**
+ * What the guard does about a state: `hand-over`, `rebuild` or `watch`.
+ *
+ * 🔴 "REGRESSED" IS ACTED ON ONLY FROM A READING TAKEN THIS PASS (`fresh`). On a kept reading a PR that has
+ * merged since still has no merge commit, so the normal deploy that carries it reads as one without the fix:
+ * a false alarm, and production uploaded again for nothing. A hand-over needs no fresh reading: a merge
+ * commit once read does not change.
+ */
+export function guardMove({ state, fresh }) {
+  if (state === "handed-over") return "hand-over";
+  return state === "regressed" && fresh ? "rebuild" : "watch";
 }
 
 // ── Process helpers ───────────────────────────────────────────────────────────────────────────────
@@ -394,6 +418,12 @@ async function guard() {
   const deadline = Date.now() + GUARD_MINUTES * 60_000;
   let rebuilds = 0;
   let lastState = "";
+  // 🔴 ONE FAILED GITHUB READ MUST NOT END THE GUARD. `prInfo` throws on a 502, a timeout or a rate limit, and
+  // until 23 Dec 2026 that ended the loop: the fix stayed live with nothing watching it, and the next normal
+  // deploy without it went unanswered. The last good reading is kept and the read is tried again next pass.
+  let lastInfos = null;
+  let readFailures = 0;
+  let buildFailures = 0;
   while (Date.now() < deadline) {
     // `stop` deletes the branch (and cancels this run); a newer launch replaces it. Either way the fix
     // is no longer this guard's to keep — above all when the owner is rolling a bad urgent build back,
@@ -406,7 +436,23 @@ async function guard() {
       return;
     }
     const live = await fetchLiveRevision();
-    const infos = prs.map(prInfo);
+    const reading = readEvery(prs, prInfo);
+    const infos = reading.infos ?? lastInfos;
+    if (reading.infos) {
+      readFailures = 0;
+    } else {
+      readFailures += 1;
+      console.log(`[urgent-deploy] GitHub did not answer the PR read (${readFailures} in a row): ${reading.error}`);
+      if (readFailures === GUARD_READ_FAILURES_BEFORE_ALERT) {
+        await notify(`URGENT DEPLOY: the guard could not read PRs ${prs.map((n) => `#${n}`).join(", ")} from GitHub ${readFailures} times in a row. It keeps watching production with its last reading. ${process.env.RUN_URL ?? ""}`);
+      }
+    }
+    if (!infos) {
+      // Nothing was ever read, so there is nothing to judge production against yet.
+      await sleep(30_000);
+      continue;
+    }
+    lastInfos = infos;
     const abandoned = infos.filter((i) => !i.merged && i.state !== "open");
     if (abandoned.length > 0) {
       await notify(
@@ -421,22 +467,39 @@ async function guard() {
     const state = classifyLive({ live, urgentSha, prs: infos, contains: isAncestor });
     if (state !== lastState) console.log(`[urgent-deploy] production: ${state} (${live ? live.slice(0, 9) : "no revision"})`);
     lastState = state;
+    const move = guardMove({ state, fresh: readFailures === 0 });
 
-    if (state === "handed-over") {
+    if (move === "hand-over") {
       // Delete the branch only if it still points at this run's commit; a newer launch owns it otherwise.
       git(["push", `--force-with-lease=${URGENT_BRANCH}:${branchSha}`, "origin", `:refs/heads/${URGENT_BRANCH}`], { allowFail: true });
       console.log("[urgent-deploy] the normal route now serves every urgent PR. Guard finished.");
       return;
     }
 
-    if (state === "regressed") {
+    if (move === "rebuild") {
       if (rebuilds >= MAX_REBUILDS) {
         await notify(`URGENT DEPLOY: production lost the fix ${MAX_REBUILDS + 1} times; guard stopped re-uploading. PRs ${prs.map((n) => `#${n}`).join(", ")}. ${process.env.RUN_URL ?? ""}`);
         process.exit(1);
       }
+      // The rebuild reads GitHub and fetches again, and one failure there used to end the guard at the very
+      // moment production had lost the fix. It is said once, with its reason, and tried again next pass; a
+      // conflict with main is the same, because its branch may be repaired while this watches.
+      let built;
+      try {
+        built = buildUrgentCommit({ prs, services });
+        buildFailures = 0;
+      } catch (error) {
+        buildFailures += 1;
+        const why = String(error?.message ?? error).trim().slice(0, 300);
+        console.log(`[urgent-deploy] the fix could not be rebuilt (${buildFailures} in a row): ${why}`);
+        if (buildFailures === 1) {
+          await notify(`URGENT DEPLOY: a normal deploy without the fix went live (${live.slice(0, 9)}) and the fix could not be rebuilt yet, so it is NOT back. Trying again every 30 seconds. PRs ${prs.map((n) => `#${n}`).join(", ")}. ${why} ${process.env.RUN_URL ?? ""}`);
+        }
+        await sleep(30_000);
+        continue;
+      }
       rebuilds += 1;
       await notify(`URGENT DEPLOY: a normal deploy without the fix went live (${live.slice(0, 9)}). Re-uploading the fix on top of the newest main now.`);
-      const built = buildUrgentCommit({ prs, services });
       // Every PR merged: main has the fix and its own deploy is on the way; serve main's tip now.
       const next = built ? built.sha : gitOut(["rev-parse", "origin/main"]);
       if (built) {
@@ -469,9 +532,14 @@ async function guard() {
     }
     await sleep(30_000);
   }
-  const open = prs.map(prInfo).filter((i) => !i.merged);
+  // The same read once more for the closing warning; a failure here must not swallow the warning itself.
+  const closing = readEvery(prs, prInfo).infos ?? lastInfos ?? prs.map((number) => ({ number, merged: false }));
+  const open = closing.filter((i) => !i.merged);
+  const where = lastState === "regressed"
+    ? "Production is serving a build WITHOUT the fix, and this guard has stopped trying to put it back."
+    : "The fix is live from the urgent build, but the NEXT normal deploy will remove it unless the PR merges first.";
   await notify(
-    `URGENT DEPLOY: ${GUARD_MINUTES} minutes and ${open.map((i) => `#${i.number}`).join(", ") || "the PR"} has still not reached production the normal way. The fix is live from the urgent build, but the NEXT normal deploy will remove it unless the PR merges first. ${process.env.RUN_URL ?? ""}`,
+    `URGENT DEPLOY: ${GUARD_MINUTES} minutes and ${open.map((i) => `#${i.number}`).join(", ") || "the PR"} has still not reached production the normal way. ${where} ${process.env.RUN_URL ?? ""}`,
   );
   process.exit(1);
 }

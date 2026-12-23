@@ -173,14 +173,39 @@ export function runPhoenixCrmPharmacyCallTests(): void {
     assert.ok(files.length > 1000, `only ${files.length} source files were scanned — the walk is not reaching the tree, so the count means nothing`);
 
     const pattern = /=== "AM" \? "AM" : "PM"/g;
+    // 🔴 THE THIRD SPELLING (review, 23 Dec 2026): a RAW row's `list_type` tested for AM with a bare `else`. The
+    // exceptions board's tally was `if (row.list_type === "AM") am += 1; else pm += 1;`, which neither spelling
+    // above matches, and it filed 393 pharmacy calls among the PM doctors in a fortnight. Only the snake_case
+    // column is matched: a parsed `listType` has already been narrowed to the doctors' two lists.
+    const rawElse = /\.list_type === "AM"\)[^;{]*;\s*else(?!\s+if\b)/g;
     let occurrences = 0;
+    let rawElseOccurrences = 0;
     const offenders: string[] = [];
+    const rawElseOffenders: string[] = [];
     for (const file of files) {
-      const matches = stripComments(cachedReadFile(file)).match(pattern);
+      const text = stripComments(cachedReadFile(file));
+      const rawMatches = text.match(rawElse);
+      if (rawMatches) {
+        rawElseOccurrences += rawMatches.length;
+        rawElseOffenders.push(`${file.split(path.sep).join("/")} x${rawMatches.length}`);
+      }
+      const matches = text.match(pattern);
       if (!matches) continue;
       occurrences += matches.length;
       offenders.push(`${file.split(path.sep).join("/")} x${matches.length}`);
     }
+
+    const rawElseCanary = 'if (row.list_type === "AM") tally.am += 1;\n    else tally.pm += 1;';
+    assert.equal(rawElseCanary.match(rawElse)?.length, 1, "the raw-else pattern no longer matches the shape the exceptions board had");
+    assert.equal(
+      'if (row.list_type === "AM") tally.am += 1;\n    else if (row.list_type === "PM") tally.pm += 1;'.match(rawElse),
+      null,
+      "and it must not fire on the corrected shape, which names PM",
+    );
+    assert.ok(
+      rawElseOccurrences === 0,
+      `a raw row's list_type is read as AM-or-else in ${rawElseOccurrences} place(s) (baseline 0). The else branch takes every pharmacy call — name "PM", or parse the value with doctorListType and drop the null.\n  ${rawElseOffenders.join("\n  ")}`,
+    );
 
     // Anti-vacuity, now that the honest answer IS zero: prove the pattern still finds the shape it
     // is looking for, in a string this file controls, so a regex that has stopped matching anything

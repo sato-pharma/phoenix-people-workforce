@@ -17,6 +17,7 @@
 
 import ExcelJS from "exceljs";
 
+import { todayInCairo } from "@/lib/date-only";
 import { buildCoverSheet, ORANGE_SOFT, type CoverProvenance } from "@/lib/export/phoenix-xlsx-style";
 import {
   AMBER,
@@ -68,6 +69,7 @@ export const ALL_COMPANY_ACTIVITY_DAY_OUTCOMES: readonly CompanyActivityDayOutco
   "holiday",
   "future",
   "after_exit",
+  "before_hire",
 ];
 
 // Exported so a registered test can iterate ALL_COMPANY_ACTIVITY_DAY_OUTCOMES and assert both
@@ -86,6 +88,7 @@ export const OUTCOME_LABEL: Record<CompanyActivityDayOutcome, string> = {
   holiday: "Holiday",
   future: "Future",
   after_exit: "No Longer Employed",
+  before_hire: "Not Employed Yet",
 };
 
 /** office_present / crm_field_visit deliberately map to WHITE — "no need to out-shout a normal
@@ -112,6 +115,7 @@ export const OUTCOME_FILL: Record<CompanyActivityDayOutcome, string> = {
   // alarm: the employee simply does not work here any more on this date, which is not their fault
   // and not a gap in coverage that needs attention the way no_entry's red does.
   after_exit: INFO_FILL,
+  before_hire: INFO_FILL,
 };
 
 // The text partner for each OUTCOME_FILL — a colored fill with matching text reads as a real badge
@@ -130,6 +134,7 @@ const OUTCOME_FONT: Record<CompanyActivityDayOutcome, string> = {
   holiday: MUTED,
   future: MUTED,
   after_exit: MUTED,
+  before_hire: MUTED,
 };
 
 /** Overrides the outcome's own fill — a conflict needs to stand out regardless of which outcome
@@ -449,9 +454,10 @@ function addNotesSheet(workbook: ExcelJS.Workbook, report: CompanyActivityReport
     ["No Entry", "A working day (not weekly-off, not a holiday, not in the future) with no office punch, no CRM visit, no interview, no device outage, and no leave request on record."],
     ["No Signal Available", "This employee has neither an active fingerprint device mapping nor a Phoenix CRM seat — the system has no way to observe them at all that day. Distinct from No Entry, which means the systems could see them and saw nothing."],
     ["Device Outage", "A company-wide fingerprint device/sync outage was detected for this date — no punch data is available for ANYONE that day, so an empty punch record here is not necessarily this employee's absence."],
-    ["Conflict", "This day shows evidence of BOTH physical presence (an office punch or a real CRM field visit) AND a leave signal (CRM leave or a Phoenix leave request) covering the same date. Surfaced for review, never auto-resolved — this report exists to show what actually happened, not to make a payroll judgment."],
+    ["Conflict", "This day shows evidence of BOTH physical presence (an office punch or a real CRM field visit) AND a leave signal (CRM leave or a Phoenix leave request) covering the same date. A half-day Phoenix leave request (morning only or afternoon only) beside presence is not a conflict: the other half was worked. Surfaced for review, never auto-resolved — this report exists to show what actually happened, not to make a payroll judgment."],
     ["Weekly Off / Holiday", "Not counted as a working day for the No Entry / No Signal tallies, but still listed in Daily Detail so the day-by-day picture is never missing a row."],
     ["No Longer Employed", "This employee's employment ended before this date (their own last working date falls before it). Not counted as a working day, a No Entry, or a No Signal day for this employee — a leaver does not get judged on whether they showed up somewhere they no longer work. Still listed in Daily Detail for every day in range, and any real punch/CRM/leave data actually recorded on the date (a rare late-sync edge case) is still shown in the row's own detail columns."],
+    ["Not Employed Yet", "This date falls before this employee's hire date. Not counted as a working day, a No Entry, or a No Signal day for this employee. Still listed in Daily Detail for every day in range. Someone hired after the range ends is not in this workbook at all."],
     ["Severity banding (Summary)", "No Entry / No Signal / Conflict Days in the per-employee table are banded green (0), amber (1-2), or red (3+) — a per-employee scale. The same totals company-wide, on Cover, are not banded the same way: a company-wide sum banded on a per-employee threshold would read as red almost regardless of the real distribution."],
     ["Data freshness", "A Phoenix CRM visit captured offline reaches this report only once it syncs, still dated the day it was captured — a just-elapsed date showing No Entry is not yet a confirmed gap."],
     ["Scope", "This report is NOT a payroll report. It exists for awareness and accuracy review only; it does not drive any deduction, incentive, or leave-balance calculation."],
@@ -508,7 +514,7 @@ function buildCoverProvenance(report: CompanyActivityReport, rangeLabel: string)
   if (report.unmappedCrmVisitCount != null && report.unmappedCrmVisitCount > 0) {
     rows.push(["Unmapped CRM visits", `${report.unmappedCrmVisitCount.toLocaleString("en-US")} (company-wide CRM attribution blind spot — not limited to this filter)`]);
   }
-  rows.push(["Generated", new Date().toISOString().slice(0, 10)]);
+  rows.push(["Generated", todayInCairo()]);
 
   return {
     title: "Company Activity Report",
@@ -537,7 +543,7 @@ export function generateCompanyActivityReportWorkbook(input: {
   workbook.created = new Date();
   workbook.modified = new Date();
 
-  const rangeLabel = `Range: ${input.report.startDate} to ${input.report.endDate} | Employees: ${input.report.summaries.length} | Generated: ${new Date().toISOString().slice(0, 10)}`;
+  const rangeLabel = `Range: ${input.report.startDate} to ${input.report.endDate} | Employees: ${input.report.summaries.length} | Generated: ${todayInCairo()}`;
 
   // buildCoverSheet also sets workbook.creator/company (to systemIdentity.appName) — deliberately
   // left to it rather than set separately, matching every other Cover-sheet consumer in the kit.

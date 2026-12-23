@@ -81,6 +81,14 @@
 //                 Customers still waiting, with hours and no place, are seated in an approved building
 //                 at its own point; the building's timetable is then read for each, and only the ones it
 //                 NAMES are validated (phoenix_crm_settle_venue_timetable). It never validates by itself.
+//   add-camera-boards addCameraBoardsToVenue   (owner, 22 Dec 2026, three photos of St. Mary's boards sent with no
+//                 location: "validate those for Hagar Abdelmejid CNS line and remove them then from camera
+//                 reviews"). The boards become the building's own next timetable photos.
+//   confirm-seated confirmSeatedCustomers         (Place checks' Approve, one per seat, for a customer the board
+//                 could not validate). No comment, so the rep is sent none.
+//   close-camera-items decideCameraItem "rejected" (Camera reviews' own Reject on a WAITING item: archived with the
+//                 reason, nothing recorded; an item that recorded a visit or a place is refused here, because
+//                 there the same press deletes what it recorded).
 //   enter-missed-visits enterMissedVisit              (POST /api/phoenix-crm/missed-records, the day page's
 //                 "Enter a missed record" panel; owner, 30 Nov 2026: "add those visits to ghoneim pedia alex
 //                 records" — a rep's paper sheet). One single visit per row, entered as the rep's own, with no
@@ -121,6 +129,10 @@
 //                 A validation still waiting on Place checks, approved as his press does. First used 14 Dec 2026
 //                 for Ahmed Ashraf's Dr Ahmed Saeed El-Tabouly (Alexandria 3), whose door sign is his father's
 //                 clinic, on the owner's "Approve it after all" (Phoenix Support PS-1008).
+//   approve-offplan-visit decideUnplannedVisit   (POST /api/phoenix-crm/visits/unplanned, the Team tab's "Approve")
+//                 One off-plan visit approved as the Administrator at the step it waits at, one step per run.
+//                 First used 21 Dec 2026 for Mohamed Hamed Goda's four visits (Anti Infective, 20–21 Dec), whose
+//                 manager step he had approved, on the owner's "approve the 4 Mohamed Hamed visits after it ships".
 //   approve-crm-building decideSharedPlace   (POST /api/phoenix-crm/validation-reviews/shared-place, "Approve")
 //   crm-building-no-timetable setSharedPlaceNoTimetable   (POST …/shared-place/no-timetable)
 //                 A building approved, and a building declared to have no timetable (a screen marker that
@@ -888,7 +900,7 @@ PROOF NOT READ — ${errorText(error)}`);
   return { employees: [] as string[], focus: {}, proofDone: true };
 }
 
-async function seatInBuildingRows(plan: Extract<OwnerOpsPlan, { job: "seat-in-building" }>) {
+async function seatInBuildingRows(plan: { customerIds: string[] }) {
   const { getSupabaseAdmin } = await import("@/lib/supabase/server");
   const customers = await getSupabaseAdmin()
     .from("phoenix_crm_customers")
@@ -910,6 +922,125 @@ async function seatInBuildingRows(plan: Extract<OwnerOpsPlan, { job: "seat-in-bu
     customers: new Map(((customers.data ?? []) as Array<Record<string, unknown>>).map((row) => [String(row.id), row])),
     places: byPlace,
   };
+}
+
+/** The camera items this run names, as Camera reviews holds them, with the customer each was sent about. */
+async function cameraItemRows(itemIds: string[]) {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const read = await getSupabaseAdmin()
+    .from("phoenix_crm_camera_items")
+    .select("id, seat_id, rep_hr_id, customer_id, outcome, decision, visit_id, validated_place_id")
+    .in("id", itemIds);
+  if (read.error) throw read.error;
+  const rows = (read.data ?? []) as Array<Record<string, unknown>>;
+  const names = await getSupabaseAdmin()
+    .from("phoenix_crm_customers")
+    .select("id, name")
+    .in("id", rows.map((row) => row.customer_id).filter((id): id is string => typeof id === "string"));
+  if (names.error) throw names.error;
+  const nameOf = new Map(((names.data ?? []) as Array<Record<string, unknown>>).map((row) => [String(row.id), String(row.name)]));
+  return new Map(rows.map((row) => [String(row.id), { ...row, name: nameOf.get(String(row.customer_id)) ?? "no customer" } as Record<string, unknown>]));
+}
+
+/** Every item is there and still waiting, or the run stops before anything is written. */
+async function waitingCameraItems(itemIds: string[]) {
+  const items = await cameraItemRows(itemIds);
+  const problems: string[] = [];
+  for (const id of itemIds) {
+    const row = items.get(id);
+    if (!row) problems.push(`${id}: no such camera item`);
+    else if (row.outcome !== "waiting") problems.push(`${String(row.name)}: ${String(row.outcome)}, not waiting`);
+    else console.log(`  ${String(row.name)}  ${String(row.seat_id)}  sent by ${String(row.rep_hr_id)}  ${id}`);
+  }
+  if (problems.length > 0) fail(`these items cannot be used:\n  ${problems.join("\n  ")}`, 1);
+  return items;
+}
+
+/** The Super Admin's viewer behind the module's own gate, and the building the run names. */
+async function buildingForCameraBoards(owner: AccessContext, buildingId: string) {
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "phoenix_crm", "approve");
+  const { resolvePhoenixCrmViewer } = await import("@/lib/phoenix-crm/server/access");
+  const before = await crmBuildingRows(buildingId);
+  if (!before.building) fail(`--building ${buildingId}: no such building`, 1);
+  console.log(`Building:\n${describeCrmBuilding(before)}`);
+  return resolvePhoenixCrmViewer(owner);
+}
+
+/** Boards from the Phoenix Camera onto a building's timetable. The dry run stops before the photos are uploaded. */
+async function runAddCameraBoards(plan: Extract<OwnerOpsPlan, { job: "add-camera-boards" }>, owner: AccessContext) {
+  const viewer = await buildingForCameraBoards(owner, plan.buildingId);
+  console.log("The boards sent about:");
+  await waitingCameraItems(plan.itemIds);
+  if (plan.apply) {
+    const { addCameraBoardsToVenue } = await import("@/lib/phoenix-crm/server/camera-boards");
+    console.log(`\nThe app added them: ${JSON.stringify(await addCameraBoardsToVenue(viewer, { sharedPlaceId: plan.buildingId, itemIds: plan.itemIds }))}`);
+  } else {
+    console.log(`\nWould add ${plan.itemIds.length} photo(s) to the building's timetable (addCameraBoardsToVenue). The dry run uploads nothing.`);
+  }
+  return proveCrmBuilding(plan);
+}
+
+/** Customers seated in the building whom its board did not validate. The dry run stops before the first approval. */
+async function runConfirmSeated(plan: Extract<OwnerOpsPlan, { job: "confirm-seated" }>, owner: AccessContext) {
+  const viewer = await buildingForCameraBoards(owner, plan.buildingId);
+  const before = await seatInBuildingRows(plan);
+  const problems: string[] = [];
+  for (const id of plan.customerIds) {
+    const row = before.customers.get(id);
+    if (!row) problems.push(`${id}: no such customer`);
+    else if (row.status !== "pending") problems.push(`${String(row.name)}: ${String(row.status)}, not waiting`);
+    else if (!(before.places.get(id) ?? []).some((place) => place.shared_place_id === plan.buildingId)) problems.push(`${String(row.name)}: not seated in this building (seat-in-building first)`);
+    else console.log(`  + ${String(row.list_type)}  ${String(row.name)}  ${id}`);
+  }
+  if (problems.length > 0) fail(`these customers cannot be confirmed:\n  ${problems.join("\n  ")}`, 1);
+  if (plan.apply) {
+    const { confirmSeatedCustomers } = await import("@/lib/phoenix-crm/server/camera-boards");
+    const confirmed = await confirmSeatedCustomers(viewer, { sharedPlaceId: plan.buildingId, customerIds: plan.customerIds });
+    console.log(`\nThe app approved ${confirmed.filter((entry) => entry.approved).length} of ${confirmed.length} seat(s)`);
+  } else {
+    console.log(`\nWould approve ${plan.customerIds.length} seat(s) (confirmSeatedCustomers). The dry run approves nothing.`);
+  }
+  try {
+    const after = await seatInBuildingRows(plan);
+    console.log(`\nPROOF — as the database holds it now${plan.apply ? "" : " (the dry run changed nothing)"}:`);
+    for (const id of plan.customerIds) {
+      const row = after.customers.get(id);
+      console.log(`  ${String(row?.name ?? id)}  ${String(row?.status ?? "?")}  validated ${String(row?.validated_at ?? "—")}`);
+    }
+  } catch (error) {
+    console.error(`\nPROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
+/** Waiting items out of Camera reviews, through its own Reject, one at a time. */
+async function runCloseCameraItems(plan: Extract<OwnerOpsPlan, { job: "close-camera-items" }>, owner: AccessContext) {
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "phoenix_crm", "update");
+  const { resolvePhoenixCrmViewer } = await import("@/lib/phoenix-crm/server/access");
+  const viewer = await resolvePhoenixCrmViewer(owner);
+  const { decideCameraItem } = await import("@/lib/phoenix-crm/server/camera-items");
+  console.log("Camera reviews holds:");
+  await waitingCameraItems(plan.itemIds);
+  if (plan.apply) {
+    for (const id of plan.itemIds) await decideCameraItem(viewer, { id, decision: "rejected", note: plan.reason });
+  } else {
+    console.log(`\nWould take ${plan.itemIds.length} item(s) out of Camera reviews (decideCameraItem). The dry run decides nothing.`);
+  }
+  try {
+    const after = await cameraItemRows(plan.itemIds);
+    console.log(`\nPROOF — as the database holds it now${plan.apply ? "" : " (the dry run changed nothing)"}:`);
+    for (const id of plan.itemIds) {
+      const row = after.get(id);
+      console.log(`  ${String(row?.name ?? id)}  ${String(row?.outcome ?? "?")}  decision ${String(row?.decision ?? "—")}`);
+    }
+  } catch (error) {
+    console.error(`\nPROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [] as string[], focus: {}, proofDone: true };
 }
 
 /**
@@ -1456,6 +1587,65 @@ PROOF NOT READ — ${errorText(error)}`);
   return { employees: [] as string[], focus: {}, proofDone: true };
 }
 
+/** An off-plan visit as the database holds it: where it waits, who took each step, and its version. */
+async function offPlanVisitRow(visitId: string): Promise<Record<string, unknown> | null> {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const { data, error } = await getSupabaseAdmin()
+    .from("phoenix_crm_unplanned_visits")
+    .select(
+      "visit_id, seat_id, rep_hr_id, visit_date, status, version, is_test, manager_decided_by_hr_id, manager_decided_at, " +
+        "sfe_decided_by_hr_id, sfe_decided_at, customer:phoenix_crm_customers!customer_id(name)",
+    )
+    .eq("visit_id", visitId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as Record<string, unknown> | null) ?? null;
+}
+
+function describeOffPlanVisit(row: Record<string, unknown> | null): string {
+  if (!row) return "  (no such off-plan visit)";
+  const customer = Array.isArray(row.customer) ? row.customer[0] : row.customer;
+  const name = String((customer as Record<string, unknown> | null)?.name ?? "?");
+  return [
+    `  visit     ${name} on ${String(row.visit_date)}, ${String(row.rep_hr_id)} (${String(row.seat_id)})`,
+    `  status    ${String(row.status)}, version ${String(row.version)}`,
+    `  manager   ${String(row.manager_decided_by_hr_id ?? "—")} at ${String(row.manager_decided_at ?? "—")}`,
+    `  SFE       ${String(row.sfe_decided_by_hr_id ?? "—")} at ${String(row.sfe_decided_at ?? "—")}`,
+  ].join("\n");
+}
+
+/**
+ * The Team tab's "Approve" on one off-plan visit, pressed as the Administrator through the route's own gate and
+ * decideUnplannedVisit, at the step the visit waits at — one step per run, with the version it holds now, exactly
+ * as his card sends it. A decided visit, a test visit and a recorded visit still waiting for him are refused.
+ */
+async function runApproveOffPlanVisit(plan: Extract<OwnerOpsPlan, { job: "approve-offplan-visit" }>, owner: AccessContext) {
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "phoenix_crm", "approve");
+  const { resolvePhoenixCrmViewer } = await import("@/lib/phoenix-crm/server/access");
+  const viewer = await resolvePhoenixCrmViewer(owner);
+  const { decideUnplannedVisit } = await import("@/lib/phoenix-crm/server/unplanned");
+
+  const before = await offPlanVisitRow(plan.visitId);
+  if (!before) fail(`--visit ${plan.visitId}: no such off-plan visit`, 1);
+  console.log(`Before:\n${describeOffPlanVisit(before)}`);
+  if (before.is_test === true) fail("this is a test-account visit; decide it from the Test accounts tab", 1);
+  if (before.status !== "manager_pending" && before.status !== "sfe_pending") {
+    fail(`the visit is ${String(before.status)}, not waiting at the manager's or SFE's step — there is nothing to approve`, 1);
+  }
+
+  const decided = await decideUnplannedVisit(viewer, { visitId: plan.visitId, decision: "approve", expectedVersion: Number(before.version) });
+  console.log(`\nThe app ${plan.apply ? "approved" : "would approve"} the ${before.status === "manager_pending" ? "manager's" : "SFE"} step: now ${decided.status}`);
+
+  try {
+    console.log(`\nPROOF — as the database holds it now${plan.apply ? "" : " (the dry run changed nothing)"}:\n${describeOffPlanVisit(await offPlanVisitRow(plan.visitId))}`);
+  } catch (error) {
+    console.error(`\nPROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
 /** A building as the database holds it, with who is seated in it. */
 async function crmBuildingRows(buildingId: string) {
   const { getSupabaseAdmin } = await import("@/lib/supabase/server");
@@ -1629,8 +1819,8 @@ function describeCrmSameCustomer(read: Awaited<ReturnType<typeof crmSameCustomer
 
 /**
  * The "Same customer, other line" card's "Same customer", through its own answerLineLookalike (the route's gate
- * first): the waiting row is validated from the other line's places after every guard is asked again. The runner
- * writes no row itself.
+ * first): the waiting row is validated from the other line's places after every guard is asked again; two rows both
+ * validated are joined on one point instead. The runner writes no row itself.
  */
 async function runCrmSameCustomer(plan: Extract<OwnerOpsPlan, { job: "crm-same-customer" }>, owner: AccessContext) {
   const { assertPermission } = await import("@/lib/auth/permissions");
@@ -1640,11 +1830,15 @@ async function runCrmSameCustomer(plan: Extract<OwnerOpsPlan, { job: "crm-same-c
   const { answerLineLookalike } = await import("@/lib/phoenix-crm/server/line-lookalikes");
 
   const ids = [plan.waitingCustomerId, plan.sourceCustomerId];
+  const before = await crmSameCustomerRows(ids);
   console.log(`Before:
-${describeCrmSameCustomer(await crmSameCustomerRows(ids), ids)}`);
-  const saved = await answerLineLookalike(viewer, { answer: "same", waitingCustomerId: plan.waitingCustomerId, sourceCustomerId: plan.sourceCustomerId });
+${describeCrmSameCustomer(before, ids)}`);
+  // Two rows BOTH validated are the card's other mode, "Same customer — join them": nobody is validated, and the
+  // weaker row's place moves onto the other's point.
+  const join = ids.every((id) => before.customers.some((customer) => String(customer.id) === id && Boolean(customer.validated_at)));
+  const saved = await answerLineLookalike(viewer, { answer: "same", waitingCustomerId: plan.waitingCustomerId, sourceCustomerId: plan.sourceCustomerId, ...(join ? { mode: "join" } : {}) });
   console.log(`
-The app ${plan.apply ? "saved" : "would save"} "Same customer": validated ${saved.validated}`);
+The app ${plan.apply ? "saved" : "would save"} "Same customer": ${join ? "two validated rows joined" : `validated ${saved.validated}`}`);
 
   try {
     console.log(`
@@ -2882,6 +3076,9 @@ async function main() {
     else if (plan.job === "remove-customer-pharmacy") outcome = await runRemoveCustomerPharmacy(plan, owner.access);
     else if (plan.job === "load-crm-list") outcome = await runLoadCrmList(plan, owner.access);
     else if (plan.job === "seat-in-building") outcome = await runSeatInBuilding(plan, owner.access);
+    else if (plan.job === "add-camera-boards") outcome = await runAddCameraBoards(plan, owner.access);
+    else if (plan.job === "confirm-seated") outcome = await runConfirmSeated(plan, owner.access);
+    else if (plan.job === "close-camera-items") outcome = await runCloseCameraItems(plan, owner.access);
     else if (plan.job === "enter-missed-visits") outcome = await runEnterMissedVisits(plan, owner.access);
     else if (plan.job === "tablet-agents") outcome = await runTabletAgents(owner.access);
     else if (plan.job === "start-tablet-agent") outcome = await runStartTabletAgent(plan, owner.access);
@@ -2904,6 +3101,7 @@ async function main() {
     else if (plan.job === "hiring-facts") outcome = await runHiringFacts(plan, owner.access);
     else if (plan.job === "restore-crm-validation") outcome = await runRestoreCrmValidation(plan, owner.access);
     else if (plan.job === "approve-crm-validation") outcome = await runApproveCrmValidation(plan, owner.access);
+    else if (plan.job === "approve-offplan-visit") outcome = await runApproveOffPlanVisit(plan, owner.access);
     else if (plan.job === "approve-crm-building") outcome = await runApproveCrmBuilding(plan, owner.access);
     else if (plan.job === "crm-building-no-timetable") outcome = await runCrmBuildingNoTimetable(plan, owner.access);
     else if (plan.job === "support-reply") outcome = await runSupportReply(plan, owner.access);

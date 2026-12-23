@@ -418,6 +418,20 @@ those minutes cost nothing.
    not contain it and no build is in flight`, which is accurate but does not name the cause; read
    `railway deployment list` to tell the two apart.
 
+   🔴 **The drift alarm names it since 2026-12-20, and it used to name ITSELF instead.** The merge
+   of #1371 (`7e90f658dfa483106b7a4cfc90c22beb4f0214d7`, 09:22:28Z) started no `ci.yml` run and
+   no production deployment. The drift check that fired at 09:39 found the only check suite on
+   the commit was its own run, still in progress, so its Telegram alert gave the cause as "still
+   running — github-actions=in_progress". #1372 and #1370 merged inside its three-minute grace,
+   and production served them at 09:44:20Z and 09:45:53Z, both carrying #1371, with nobody doing
+   anything. The alarm now reads the release gate first: the `ci.yml` push run of the settled
+   commit and of `main` HEAD (re-read after the grace), and that run's `release-gate` job. It
+   says `NO ci.yml RUN … (mode 5). Do NOTHING: the next merge carries it.`, `still running`,
+   the red conclusion, or `RECORDED` (the gate let it through, so the build or the deploy did not
+   land). The old regime's suite reading follows, with every run of the drift check itself left
+   out by its `check_suite_id`. Pinned by `tests/deploy-drift-settled-ref.test.ts` §10, which
+   runs those shell functions, cut out of the workflow, against fixture answers.
+
 ### Reading it
 
 `/api/healthz` `revision` is the only answer to "did it ship?". A merged PR and a green check are now
@@ -1604,8 +1618,11 @@ table. Times are Cairo, as the account is set to `Africa/Cairo` throughout.
 | `phoenix-marketing-requests-rotate-sheet-token` | Fridays 3:43 AM | `/api/cron/marketing-requests-rotate-sheet-token` | Rotates the Marketing Requests live-sheet feed token (**new 2026-08-23**, same story) |
 | `phoenix-brevo-keepalive` | 4:09 AM on the 1st | `/api/cron/brevo-keepalive` | Resets Brevo's 90-day inactivity expiry on the email **failover** key, and health-checks it (**new 2026-08-23** — nothing called this route before either) |
 | `phoenix-satoslim-orders-sync` | every 2 minutes | `/api/cron/satoslim-orders-sync` | Satoslim online orders from Easy Orders (**new 2026-12-06**) |
-| `phoenix-satoslim-daily-report` | 9:00 AM daily | `/api/cron/satoslim-daily-report` | Satoslim daily email of yesterday's orders and returns (**new 2026-12-06**) |
+| `phoenix-satoslim-returns-reminder` | 11:00 AM daily | `/api/cron/satoslim-returns-reminder` | Reminds Ahmed Amin, copied to the Finance and Admin Manager, to upload the Satoslim returns (**new 2026-12-22**) |
+| `phoenix-satoslim-daily-report` | 8:30 AM daily | `/api/cron/satoslim-daily-report` | Satoslim daily email of yesterday's orders and returns (**new 2026-12-06**) |
 | `phoenix-satoslim-meta-health` | every hour at :57, except 09:57 | `/api/cron/satoslim-meta-health` | Satoslim on Meta: each ad account's status, the ads Meta rejected and the follower counts, read-only; Telegram to the Super Admin only on a change (**new 2026-12-07**) |
+| `phoenix-satoslim-ad-spend` | every hour at :25 | `/api/cron/satoslim-ad-spend` | Satoslim on Meta: what each campaign spent per Cairo day, read-only, for the cost of each confirmed order; Telegram to the Super Admin only when a campaign spent three times the usual cost of a confirmed order, or Meta has not answered for an account for a day (**new 2026-12-22**); and the same for each TikTok campaign once `TIKTOK_MARKETING_ACCESS_TOKEN` and `TIKTOK_ADVERTISER_IDS` are set |
+| `phoenix-satoslim-comment-replies` | every 5 minutes, at minutes ending 3 and 8 | `/api/cron/satoslim-comment-replies` | Satoslim: one private reply to each Facebook or Instagram comment that asks the price; reads and sends nothing while its switch is off (**new 2026-12-22**) |
 | `phoenix-direct-orders-expire-held` | 2:17 AM daily | `/api/cron/direct-orders-expire-held` | Direct Orders hold-expiry sweep (**new 2026-08-23**, replaces the GitHub Actions schedule that 401'd nightly from 2026-08-14) |
 | `phoenix-direct-orders-probation` | 2:27 AM daily | `/api/cron/direct-orders-probation` | Direct Orders probation sweep (same replacement) |
 

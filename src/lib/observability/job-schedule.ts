@@ -276,6 +276,14 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // Google key set, tells nobody and still reports, so a stopped job and a quiet week never read alike.
   // Must match scripts/cronjob-sync.mjs exactly, in the SAME sitting. NO watchingSince: a new declaration.
   { slug: "phoenix-search-console-index-watch", kind: "cron", schedule: "41 9 * * 0", graceSeconds: 2 * HOUR },
+  // 08:53 Cairo on Sunday (owner, 22 Dec 2026): the week's read of ClinicalTrials.gov for the Clinical Trials
+  // screen. A red means a product could not be read, so its trials are a week old. Matches
+  // scripts/cronjob-sync.mjs exactly.
+  { slug: "phoenix-clinical-trials-refresh", kind: "cron", schedule: "53 8 * * 0", graceSeconds: 2 * HOUR },
+  // 09:13 Cairo daily (owner, 23 Dec 2026): what petrol costs, for the per-km rate on Outstation Policy. A red
+  // means no price both pages agree on for three days, or a new price nobody was told of. Matches
+  // scripts/cronjob-sync.mjs exactly.
+  { slug: "phoenix-fuel-price-watch", kind: "cron", schedule: "13 9 * * *", graceSeconds: 2 * HOUR },
   { slug: "phoenix-retention-risk-sweep", kind: "cron", schedule: "40 7 * * *", graceSeconds: 1 * HOUR },
   // Day 25 only. The pre-payroll half of the same feature: Part 1 pays at the start of the month,
   // so the 25th leaves several working days to check on someone before any money moves. The other
@@ -329,11 +337,21 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   { slug: "phoenix-satoslim-orders-sync", kind: "cron", schedule: "*/2 * * * *", graceSeconds: 30 * 60 },
   // The Satoslim daily email (owner, 6 Dec 2026: "09:00, yesterday's orders"; 10 Dec 2026: "sent at 8:30 a.m.").
   { slug: "phoenix-satoslim-daily-report", kind: "cron", schedule: "30 8 * * *", graceSeconds: 2 * HOUR },
+  // The daily reminder to upload the Satoslim returns (owner, 22 Dec 2026: every day at 11 AM). In-house only. NEW declaration.
+  { slug: "phoenix-satoslim-returns-reminder", kind: "cron", schedule: "0 11 * * *", graceSeconds: 2 * HOUR },
   // Satoslim on Meta — the hourly "Meta account health" read (owner, 7 Dec 2026): each ad account's status, the ads
   // Meta rejected and the follower counts, with a Telegram to the Super Admin only when something changed. Every
   // hour at :57 except 09:57, which the approval nudge holds alone. Grace three hours: one missed hour only delays
   // an alert; three means the watch has stopped. In-house only. NEW declaration.
   { slug: "phoenix-satoslim-meta-health", kind: "cron", schedule: "57 0-8,10-23 * * *", graceSeconds: 3 * HOUR },
+  // Satoslim's ads — the hourly read of what each Meta and TikTok campaign spent (owner, 22 Dec 2026), for the cost of each confirmed
+  // order on the dashboard. Each run reads the last ten days again, so a missed hour loses nothing; grace three hours,
+  // the age at which the dashboard itself calls the reading old. In-house only. NEW declaration.
+  { slug: "phoenix-satoslim-ad-spend", kind: "cron", schedule: "25 * * * *", graceSeconds: 3 * HOUR },
+  // The private replies to Satoslim's Facebook and Instagram comments (owner, 22 Dec 2026): every five minutes, on
+  // minutes ending 3 and 8, so never 09:57. Off by default: a run with the switch off reads nothing and is green.
+  // Must match scripts/cronjob-sync.mjs exactly. In-house only. NEW declaration.
+  { slug: "phoenix-satoslim-comment-replies", kind: "cron", schedule: "3,8,13,18,23,28,33,38,43,48,53,58 * * * *", graceSeconds: 1 * HOUR },
   { slug: "phoenix-reconciliation-check", kind: "cron", schedule: "40 4 * * *", graceSeconds: 2 * HOUR },
   // The weekly attendance review's clock (REC-049, 19 Nov 2026). On cron-job.org since 10 Dec 2026
   // (scripts/cronjob-sync.mjs `attendance-weekly-digest`, Africa/Cairo, so no summer shift): until then a

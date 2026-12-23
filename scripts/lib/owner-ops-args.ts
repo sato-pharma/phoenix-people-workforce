@@ -12,7 +12,7 @@
 // refused rather than "last one wins".
 // ---------------------------------------------------------------------------
 
-export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "approve-crm-validation", "approve-crm-building", "crm-building-no-timetable", "support-reply", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "move-crm-place", "remove-crm-pharmacy", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager", "record-resignation", "part-time", "make-film", "film-file", "finish-crm-proof"] as const;
+export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "add-camera-boards", "confirm-seated", "close-camera-items", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "approve-crm-validation", "approve-offplan-visit", "approve-crm-building", "crm-building-no-timetable", "support-reply", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "move-crm-place", "remove-crm-pharmacy", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager", "record-resignation", "part-time", "make-film", "film-file", "finish-crm-proof"] as const;
 export type OwnerOpsJob = (typeof OWNER_OPS_JOBS)[number];
 
 /** Every flag the runner knows, for refuseUnknownFlags. */
@@ -32,6 +32,7 @@ export const OWNER_OPS_FLAGS = [
   "--help",
   "--hr-id",
   "--install",
+  "--items",
   "--lat",
   "--link",
   "--lng",
@@ -52,6 +53,7 @@ export const OWNER_OPS_FLAGS = [
   "--tablet",
   "--text-file",
   "--ticket",
+  "--visit",
   "--waiting",
   "-h",
 ] as const;
@@ -65,6 +67,9 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "pin-pharmacy": ["--pharmacy", "--lat", "--lng", "--employee"],
   "load-crm-list": ["--seat", "--body"],
   "seat-in-building": ["--seat", "--building", "--customers", "--reason"],
+  "add-camera-boards": ["--building", "--items"],
+  "confirm-seated": ["--building", "--customers"],
+  "close-camera-items": ["--items", "--reason"],
   "tablet-agents": [],
   "start-tablet-agent": ["--tablet"],
   "bind-tablet-agent": ["--install", "--tablet"],
@@ -82,6 +87,7 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "enter-missed-visits": ["--seat", "--body"],
   "restore-crm-validation": ["--review", "--name"],
   "approve-crm-validation": ["--review"],
+  "approve-offplan-visit": ["--visit"],
   "approve-crm-building": ["--building"],
   "crm-building-no-timetable": ["--building"],
   "support-reply": ["--ticket", "--text-file"],
@@ -139,6 +145,9 @@ export type OwnerOpsPlan =
   | { job: "pin-pharmacy"; apply: boolean; pharmacyId: string; latitude: number; longitude: number; employeeHrId: string | null }
   | { job: "load-crm-list"; apply: boolean; seatId: string; bodyPath: string }
   | { job: "seat-in-building"; apply: boolean; seatId: string; buildingId: string; customerIds: string[]; reason: string }
+  | { job: "add-camera-boards"; apply: boolean; buildingId: string; itemIds: string[] }
+  | { job: "confirm-seated"; apply: boolean; buildingId: string; customerIds: string[] }
+  | { job: "close-camera-items"; apply: boolean; itemIds: string[]; reason: string }
   | { job: "tablet-agents"; apply: boolean }
   | { job: "start-tablet-agent"; apply: boolean; deviceNumber: string }
   | { job: "bind-tablet-agent"; apply: boolean; installId: string; deviceNumber: string }
@@ -161,6 +170,7 @@ export type OwnerOpsPlan =
   | { job: "enter-missed-visits"; apply: boolean; seatId: string; bodyPath: string }
   | { job: "restore-crm-validation"; apply: boolean; reviewId: string; name: string | null }
   | { job: "approve-crm-validation"; apply: boolean; reviewId: string }
+  | { job: "approve-offplan-visit"; apply: boolean; visitId: string }
   | { job: "approve-crm-building"; apply: boolean; buildingId: string }
   | { job: "crm-building-no-timetable"; apply: boolean; buildingId: string }
   | { job: "support-reply"; apply: boolean; ticketNumber: number; textPath: string }
@@ -323,6 +333,15 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
   seat-in-building --seat <seat id> --building <building id> --customers <id,id,...> --reason "<why>"
       Seat customers still waiting to be validated (no place yet, hours set) in an approved building
       that has a timetable, at the building's point. The board then validates only the ones it names.
+  add-camera-boards --building <building id> --items <camera item id,id,...>
+      Put boards a rep sent from the Phoenix Camera on that building's own timetable, as its next
+      photos (five in all). The items stay waiting in Camera reviews.
+  confirm-seated --building <building id> --customers <id,id,...>
+      Validate customers seated in the building whom its timetable did not, on the owner's own word:
+      Place checks' "Approve" on each seat. No comment reaches the rep.
+  close-camera-items --items <camera item id,id,...> --reason "<why>"
+      Take waiting items out of Camera reviews (its own "Reject"): nothing is recorded from them, the
+      photo and the reason stay in the archive, and the rep is told nothing.
   tablet-agents
       List every Phoenix Position install that has said hello — which tablet each is bound to, when it
       last reported, and how many fixes it has sent. Reads only; --apply is meaningless here.
@@ -407,6 +426,10 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       Place checks' "Approve" on a validation still WAITING for the Super Admin (decideValidationReview):
       the customer is validated in the rep's name, or waits for his building if it is still being
       checked. A rejected review is refused here; that is restore-crm-validation. No note is sent.
+  approve-offplan-visit --visit <off-plan visit id>
+      The Team tab's "Approve" on an off-plan visit, pressed as the Administrator (decideUnplannedVisit) at the
+      step it waits at: the manager's step sends it to SFE, SFE's step makes it count. One step per run, so a
+      visit waiting for the manager takes two runs. The rep is told as his press tells him.
   approve-crm-building --building <building id>
       Place checks' "Approve" on a polyclinic, hospital or centre (decideSharedPlace): the building is
       approved and every customer already approved behind it is released. No note is sent.
@@ -422,8 +445,10 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
   crm-same-customer --waiting <customer id> --source <customer id>
       The Super Admin's "Same customer" on the "Same customer, other line" card (answerLineLookalike):
       the waiting row on one line is validated from the photographed place another line's rep already
-      validated for the same doctor. Every guard of the card is asked again on the area as it stands; a
-      pair he once answered "Not the same" is refused. One pair a run. No note is sent.
+      validated for the same doctor. When both are already validated it is "Same customer — join them":
+      their two places become one point, and each rep keeps the doctor. Every guard of the card is asked
+      again on the area as it stands; a pair he once answered "Not the same" is refused. One pair a run.
+      No note is sent.
   approve-crm-full-name --customer <customer id>
       The Super Admin's "Approve" on a held full name (decideHeldFullName): a doctor whose three names
       matched the board's reading under 60% keeps his old name until this, then takes the held one as the
@@ -595,6 +620,13 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     if (typeof linkId !== "string") return { ok: false, ...linkId };
     if (!UUID.test(linkId)) return { ok: false, error: `--link must be a pharmacy link id from phoenix_crm_customer_pharmacy_links (a uuid), got "${linkId}"` };
     return { ok: true, plan: { job, apply, linkId: linkId.toLowerCase() } };
+  }
+
+  if (job === "approve-offplan-visit") {
+    const visitId = need("--visit");
+    if (typeof visitId !== "string") return { ok: false, ...visitId };
+    if (!UUID.test(visitId)) return { ok: false, error: `--visit must be an off-plan visit id (a uuid), got "${visitId}"` };
+    return { ok: true, plan: { job, apply, visitId: visitId.toLowerCase() } };
   }
 
   if (job === "approve-crm-validation") {
@@ -881,6 +913,39 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     const bodyPath = need("--body");
     if (typeof bodyPath !== "string") return { ok: false, ...bodyPath };
     return { ok: true, plan: { job, apply, seatId: seatId.toUpperCase(), bodyPath } };
+  }
+
+  if (job === "add-camera-boards" || job === "confirm-seated" || job === "close-camera-items") {
+    const listed = (flag: "--customers" | "--items", max: number): string[] | { error: string } => {
+      const list = need(flag);
+      if (typeof list !== "string") return list;
+      const ids = list.split(",").map((part) => part.trim().toLowerCase()).filter(Boolean);
+      if (ids.length === 0) return { error: `${flag} names nothing` };
+      const bad = ids.find((part) => !UUID.test(part));
+      if (bad) return { error: `${flag} takes ids (uuids) separated by commas, got "${bad}"` };
+      if (new Set(ids).size !== ids.length) return { error: `${flag} names one twice` };
+      if (ids.length > max) return { error: `${flag} names more than ${max}` };
+      return ids;
+    };
+    if (job === "close-camera-items") {
+      const itemIds = listed("--items", SEAT_IN_BUILDING_MAX_CUSTOMERS);
+      if (!Array.isArray(itemIds)) return { ok: false, ...itemIds };
+      const reason = need("--reason");
+      if (typeof reason !== "string") return { ok: false, ...reason };
+      if (reason.length < 10 || reason.length > 500) return { ok: false, error: "--reason must be 10 to 500 characters: it is the archive's only record of why" };
+      return { ok: true, plan: { job, apply, itemIds, reason } };
+    }
+    const buildingId = need("--building");
+    if (typeof buildingId !== "string") return { ok: false, ...buildingId };
+    if (!UUID.test(buildingId)) return { ok: false, error: `--building must be the building's id (a uuid), got "${buildingId}"` };
+    if (job === "add-camera-boards") {
+      const itemIds = listed("--items", 4);
+      if (!Array.isArray(itemIds)) return { ok: false, ...itemIds };
+      return { ok: true, plan: { job, apply, buildingId: buildingId.toLowerCase(), itemIds } };
+    }
+    const customerIds = listed("--customers", SEAT_IN_BUILDING_MAX_CUSTOMERS);
+    if (!Array.isArray(customerIds)) return { ok: false, ...customerIds };
+    return { ok: true, plan: { job, apply, buildingId: buildingId.toLowerCase(), customerIds } };
   }
 
   if (job === "seat-in-building") {

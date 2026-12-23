@@ -23,6 +23,14 @@
 // recruiter can retry; the intake still creates the applicant with their file. next.config.ts keeps
 // the three packages in the image, pinned by tests/cv-text-isolation.test.ts.
 //
+// THE EMAIL COMPOSER'S "BUILD IT FROM A DOCUMENT" READS HERE TOO (owner, 19 December 2026: "Isolate the
+// reader"). Its files come from staff, not strangers, but a pathological PDF, Word file or workbook held
+// the same web process the same way. Two jobs are its own: "docx-html" is mammoth's convertToHtml (pictures
+// left out), which keeps a Word table's rows, and "zip-parts" inflates the named XML parts of an Excel or
+// PowerPoint file, refusing one whose parts would unpack past workerData.maxUnzipped BEFORE inflating any.
+// jszip is loaded as mammoth's OWN dependency (require.resolve from mammoth's folder): mammoth is kept in
+// the image below, so its jszip is on disk wherever mammoth is, with no new package to keep.
+//
 // THE SCANNED-CV OCR READS ITS PAGE IMAGES HERE TOO. cv-ocr.ts pulled the embedded page images out of
 // a PDF with pdf-parse's getImage() INSIDE the web process — the same library, on the same files from
 // strangers, with no ceiling (point 33). extractPdfPageImagesInWorker runs that call in this thread,
@@ -37,7 +45,7 @@ export const CV_PARSE_MAX_OLD_GENERATION_MB = 384;
 const CV_PARSE_MAX_YOUNG_GENERATION_MB = 64;
 
 export type IsolatedCvParseKind = "pdf" | "docx" | "doc";
-type IsolatedWorkerKind = IsolatedCvParseKind | "pdf-images";
+type IsolatedWorkerKind = IsolatedCvParseKind | "pdf-images" | "docx-html" | "zip-parts";
 
 /** A parse that started and broke a limit. The file is refused, never retried in-process. */
 export class CvParseLimitError extends Error {
@@ -67,7 +75,14 @@ const { parentPort, workerData } = require("node:worker_threads");
     } catch {}
   }
   try {
-    lib = workerData.kind === "pdf" || workerData.kind === "pdf-images" ? require("pdf-parse") : workerData.kind === "doc" ? require("word-extractor") : require("mammoth");
+    lib =
+      workerData.kind === "pdf" || workerData.kind === "pdf-images"
+        ? require("pdf-parse")
+        : workerData.kind === "doc"
+          ? require("word-extractor")
+          : workerData.kind === "zip-parts"
+            ? require(require.resolve("jszip", { paths: [require.resolve("mammoth")] }))
+            : require("mammoth");
   } catch (error) {
     parentPort.postMessage({ type: "unavailable", message: String((error && error.message) || error) });
     return;
@@ -76,6 +91,36 @@ const { parentPort, workerData } = require("node:worker_threads");
     const source = workerData.bytes;
     const bytes = Buffer.from(source.buffer, source.byteOffset, source.byteLength);
     let text;
+    if (workerData.kind === "zip-parts") {
+      const zip = await lib.loadAsync(bytes);
+      const wanted = new RegExp(workerData.wanted);
+      const names = Object.keys(zip.files).filter((name) => !zip.files[name].dir && wanted.test(name));
+      // What the zip's own directory declares, read before anything is inflated: a crafted file can
+      // claim gigabytes behind a few kilobytes, and this is the only figure available in advance.
+      const declared = names.reduce((total, name) => total + Number((zip.files[name]._data && zip.files[name]._data.uncompressedSize) || 0), 0);
+      if (declared > workerData.maxUnzipped) {
+        parentPort.postMessage({ type: "error", message: "too large unzipped" });
+        return;
+      }
+      const parts = [];
+      let inflated = 0;
+      for (const name of names) {
+        const xml = await zip.files[name].async("string");
+        inflated += xml.length;
+        if (inflated > workerData.maxUnzipped) {
+          parentPort.postMessage({ type: "error", message: "too large unzipped" });
+          return;
+        }
+        parts.push([name, xml]);
+      }
+      parentPort.postMessage({ type: "parts", parts });
+      return;
+    }
+    if (workerData.kind === "docx-html") {
+      const result = await lib.convertToHtml({ buffer: bytes }, { convertImage: lib.images.imgElement(async () => ({ src: "" })) });
+      parentPort.postMessage({ type: "text", text: (result && result.value) || "" });
+      return;
+    }
     if (workerData.kind === "pdf-images") {
       const parser = new lib.PDFParse({ data: bytes });
       const images = [];
@@ -119,8 +164,9 @@ const { parentPort, workerData } = require("node:worker_threads");
 type WorkerReply =
   | { type: "text"; text: string }
   | { type: "images"; images: string[] }
+  | { type: "parts"; parts: Array<[string, string]> }
   | { type: "error" | "unavailable"; message: string };
-type WorkerAnswer = Extract<WorkerReply, { type: "text" | "images" }>;
+type WorkerAnswer = Extract<WorkerReply, { type: "text" | "images" | "parts" }>;
 
 export type IsolatedParseOptions = {
   maxOldGenerationSizeMb?: number;
@@ -140,7 +186,7 @@ export class CvParseIsolationUnavailableError extends Error {
 /** Run one read in a bounded thread. Resolves its answer; rejects CvParseLimitError, CvParseIsolationUnavailableError or the library's own error. */
 function runInBoundedThread(
   bytes: Buffer,
-  task: { kind: IsolatedWorkerKind; maxPages?: number },
+  task: { kind: IsolatedWorkerKind; maxPages?: number; maxUnzipped?: number; wanted?: string },
   options: IsolatedParseOptions,
 ): Promise<WorkerAnswer> {
   const timeoutMs = options.timeoutMs ?? CV_PARSE_TIMEOUT_MS;
@@ -151,7 +197,13 @@ function runInBoundedThread(
       eval: true,
       resourceLimits: { maxOldGenerationSizeMb: maxOld, maxYoungGenerationSizeMb: CV_PARSE_MAX_YOUNG_GENERATION_MB },
       // A copy: the caller keeps its own buffer untouched (the in-process path never detached it either).
-      workerData: { bytes: new Uint8Array(bytes), kind: task.kind, maxPages: task.maxPages ?? 0 },
+      workerData: {
+        bytes: new Uint8Array(bytes),
+        kind: task.kind,
+        maxPages: task.maxPages ?? 0,
+        maxUnzipped: task.maxUnzipped ?? 0,
+        wanted: task.wanted ?? "",
+      },
     });
     const finish = (outcome: () => void) => {
       if (settled) return;
@@ -164,7 +216,7 @@ function runInBoundedThread(
       finish(() => reject(new CvParseLimitError("timeout", `Reading this CV file took longer than ${Math.round(timeoutMs / 1000)} seconds and was stopped.`)));
     }, timeoutMs);
     worker.on("message", (reply: WorkerReply) => {
-      if (reply.type === "text" || reply.type === "images") finish(() => resolve(reply));
+      if (reply.type === "text" || reply.type === "images" || reply.type === "parts") finish(() => resolve(reply));
       else if (reply.type === "unavailable") finish(() => reject(new CvParseIsolationUnavailableError(reply.message)));
       else finish(() => reject(new Error(reply.message)));
     });
@@ -202,6 +254,32 @@ export async function extractPdfPageImagesInWorker(bytes: Buffer, maxPages: numb
   const answer = await runInBoundedThread(bytes, { kind: "pdf-images", maxPages }, options);
   if (answer.type !== "images") throw new Error("The isolated CV reader answered with text where images were asked for.");
   return answer.images.map((base64) => Buffer.from(base64, "base64"));
+}
+
+/**
+ * A Word file as mammoth's HTML, pictures left out, read in a bounded thread — the email composer's
+ * reader (`sato-email/read-source-document.ts`). Rejects exactly as parseCvTextInWorker does.
+ */
+export async function convertDocxToHtmlInWorker(bytes: Buffer, options: IsolatedParseOptions = {}): Promise<string> {
+  const answer = await runInBoundedThread(bytes, { kind: "docx-html" }, options);
+  if (answer.type !== "text") throw new Error("The isolated reader answered with something other than the Word file's HTML.");
+  return answer.text;
+}
+
+/**
+ * The XML parts of an Excel or PowerPoint file whose names match `wanted`, inflated in a bounded
+ * thread. A file whose matching parts would unpack past `maxUnzipped` characters is refused (a plain
+ * Error, "too large unzipped") before any of them is inflated. Rejects otherwise as parseCvTextInWorker.
+ */
+export async function readZipPartsInWorker(
+  bytes: Buffer,
+  wanted: RegExp,
+  maxUnzipped: number,
+  options: IsolatedParseOptions = {},
+): Promise<Map<string, string>> {
+  const answer = await runInBoundedThread(bytes, { kind: "zip-parts", maxUnzipped, wanted: wanted.source }, options);
+  if (answer.type !== "parts") throw new Error("The isolated reader answered with something other than the file's parts.");
+  return new Map(answer.parts);
 }
 
 let loggedUnavailable = false;

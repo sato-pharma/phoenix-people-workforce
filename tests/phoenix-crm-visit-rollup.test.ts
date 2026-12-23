@@ -11,12 +11,15 @@ import { resolveNotificationPolicy } from "../src/lib/notifications/policy.ts";
 import { JOB_SCHEDULES } from "../src/lib/observability/job-schedule.ts";
 import { buildOrgIndex, type OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
 import {
+  belongsInRollupWindow,
   buildVisitRollupRecipients,
   planPhoenixCrmVisitRollup,
   VISIT_ROLLUP_CRON,
   VISIT_ROLLUP_EVENT_TYPE,
   VISIT_ROLLUP_JOB_SLUG,
+  VISIT_ROLLUP_MAX_CATCH_UP_HOURS,
   VISIT_ROLLUP_MAX_LINES,
+  visitRollupHoursToSend,
   type RollupVisitRow,
 } from "../src/lib/phoenix-crm/visit-rollup-rules.ts";
 import { stripComments } from "./support/comment-strip.ts";
@@ -222,7 +225,7 @@ export function runPhoenixCrmVisitRollupTests(): void {
     assert.equal(onVacant.find((entry) => entry.hrId === "A-12")?.visits[0]?.repName, "Mina Farouk", "the person handed in is the one named");
 
     const runner = stripComments(readFileSync(new URL("../src/lib/phoenix-crm/server/visit-rollup.ts", import.meta.url), "utf8"));
-    assert.match(runner, /const VISIT_COLUMNS = "id, seat_id, rep_hr_id, manager_hr_id";/, "the hour's read carries the manager on the visit");
+    assert.match(runner, /const VISIT_COLUMNS = "id, seat_id, rep_hr_id, manager_hr_id, captured_at, capture_source";/, "the hour's read carries the manager on the visit");
     assert.match(
       runner,
       /const personOf = \(row: VisitRow\) => personOnTheVisit\(\{ managerHrId: row\.manager_hr_id, repHrId: row\.rep_hr_id \}\);/,
@@ -231,6 +234,56 @@ export function runPhoenixCrmVisitRollupTests(): void {
     assert.match(runner, /liveRows\.map\(\(row\) => \(\{ seatId: row\.seat_id, repHrId: personOf\(row\) \}\)\)/, "and that person is who each visit is filed under");
     assert.match(runner, /const person = personOf\(row\);\s*if \(person\) needed\.add\(person\);/, "and whose name is read");
     assert.doesNotMatch(runner, /seatId: row\.seat_id, repHrId: row\.rep_hr_id/, "never the rep column alone");
+  }
+
+  // ── 8 · a missed tick is caught up: every completed hour since the last success, capped ──────────
+  {
+    const at = (iso: string) => new Date(iso);
+    const starts = (last: string | null, now: string, max?: number) =>
+      visitRollupHoursToSend(last ? at(last) : null, at(now), max).map((hour) => hour.toISOString().slice(0, 13));
+
+    assert.deepEqual(starts("2026-10-05T12:49:20Z", "2026-10-05T13:49:05Z"), ["2026-10-05T12"], "a normal tick reports the previous hour alone");
+    assert.deepEqual(
+      starts("2026-10-05T10:49:20Z", "2026-10-05T13:49:05Z"),
+      ["2026-10-05T10", "2026-10-05T11", "2026-10-05T12"],
+      "two missed ticks: the hours they would have reported, then this one's, oldest first",
+    );
+    assert.deepEqual(starts(null, "2026-10-05T13:49:05Z"), ["2026-10-05T12"], "no heartbeat read: the previous hour, as before");
+    assert.deepEqual(starts("2026-10-05T13:49:01Z", "2026-10-05T13:49:05Z"), ["2026-10-05T12"], "a second fire in the same hour repeats that hour, which its key silences");
+    assert.deepEqual(starts("2026-10-05T14:10:00Z", "2026-10-05T13:49:05Z"), ["2026-10-05T12"], "a last success in the future is not believed");
+    assert.equal(starts("2026-10-01T00:00:00Z", "2026-10-05T13:49:05Z").length, VISIT_ROLLUP_MAX_CATCH_UP_HOURS, "a long outage is capped");
+    assert.equal(starts("2026-10-01T00:00:00Z", "2026-10-05T13:49:05Z").at(-1), "2026-10-05T12", "and the cap keeps the newest hours");
+    assert.deepEqual(starts("2026-10-05T10:49:20Z", "2026-10-05T13:49:05Z", 2), ["2026-10-05T11", "2026-10-05T12"]);
+
+    const runner = stripComments(readFileSync(new URL("../src/lib/phoenix-crm/server/visit-rollup.ts", import.meta.url), "utf8"));
+    assert.match(runner, /visitRollupHoursToSend\(await lastSuccessAt\(\), now\)/, "the runner asks the rule for its hours");
+    assert.match(runner, /\.gte\("created_at", windowStart\.toISOString\(\)\)\s*\.lt\("created_at", windowEnd\.toISOString\(\)\)/, "and each hour is read by when the visit reached the server");
+  }
+
+  // ── 9 · a missed visit entered later is not announced under the hour it was typed in ─────────────
+  // A person's own visit belongs to the hour it was saved in, whatever it is dated at (section 8 pins the
+  // read). A visit the Super Admin entered for a day the rep missed is dated on that day and saved now.
+  {
+    const runner = stripComments(readFileSync(new URL("../src/lib/phoenix-crm/server/visit-rollup.ts", import.meta.url), "utf8"));
+    assert.doesNotMatch(runner, /\.(gte|lt)\("captured_at"/, "and never on the time the visit is dated at");
+    assert.match(
+      runner,
+      /saved\.filter\(\(row\) => belongsInRollupWindow\(\{ capturedAt: row\.captured_at, captureSource: row\.capture_source \}, windowStart\)\)/,
+      "every saved row passes through the one rule below",
+    );
+
+    const hour = new Date("2026-10-05T11:00:00.000Z");
+    // A person's own visit belongs to the hour it was saved in, whatever it is dated at.
+    assert.equal(belongsInRollupWindow({ capturedAt: "2026-10-05T10:50:00.000Z", captureSource: "slot" }, hour), true, "dated before the hour, saved inside it");
+    assert.equal(belongsInRollupWindow({ capturedAt: "2026-10-05T07:15:00.000Z", captureSource: "offline" }, hour), true, "captured with no signal hours earlier");
+    assert.equal(belongsInRollupWindow({ capturedAt: null, captureSource: null }, hour), true, "a row with no source named is a person's own");
+    // A visit the Super Admin entered for a day the rep missed is dated on that day: named only when that
+    // day is the hour's own visit day — one for earlier today, entered now, is named; last week's is not.
+    assert.equal(belongsInRollupWindow({ capturedAt: "2026-09-28T12:00:00.000Z", captureSource: "admin" }, hour), false, "a missed visit of last week is not announced under this hour");
+    assert.equal(belongsInRollupWindow({ capturedAt: "2026-10-05T11:20:00.000Z", captureSource: "admin" }, hour), true, "one he entered for this very hour still is");
+    assert.equal(belongsInRollupWindow({ capturedAt: "2026-10-05T08:50:00.000Z", captureSource: "admin" }, hour), true, "🔴 one for earlier the same day is named in the hour he entered it, or it would be in none");
+    assert.equal(belongsInRollupWindow({ capturedAt: "2026-10-05T19:00:00.000Z", captureSource: "admin" }, new Date("2026-10-05T22:00:00.000Z")), true, "past midnight, before 02:00 Cairo, is still the same visit day");
+    assert.equal(belongsInRollupWindow({ capturedAt: null, captureSource: "admin" }, hour), false, "and one with no readable time is left out");
   }
 
   console.log("phoenix-crm visit rollup: OK");

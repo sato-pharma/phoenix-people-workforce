@@ -242,22 +242,30 @@ function isPhoenixTelegramButtonUrl(value: string | null | undefined) {
   }
 }
 
-function cleanTelegramText(value: string) {
+/**
+ * Telegram takes 4,096 characters in one message, sent here as plain text (no parse_mode). The title
+ * and the message together stay under that. Until 23 Dec 2026 both were cut at 900 and every `<` and
+ * `>` was deleted, so "achievement < 80%" arrived as "achievement  80%" and a long notice stopped in
+ * the middle of a word; plain text needs neither.
+ */
+const TELEGRAM_TITLE_MAX = 900;
+export const TELEGRAM_MESSAGE_MAX = 3000;
+
+function cleanTelegramText(value: string, max: number) {
   return value
     .replace(/\s+/g, " ")
-    .replace(/[<>]/g, "")
     .trim()
-    .slice(0, 900);
+    .slice(0, max);
 }
 
 /** Each paragraph cleaned as one line, the blank line between paragraphs kept. */
-function cleanTelegramParagraphs(value: string) {
+function cleanTelegramParagraphs(value: string, max: number) {
   return value
     .split(/\n\s*\n/)
-    .map((paragraph) => paragraph.replace(/\s+/g, " ").replace(/[<>]/g, "").trim())
+    .map((paragraph) => paragraph.replace(/\s+/g, " ").trim())
     .filter(Boolean)
     .join("\n\n")
-    .slice(0, 900);
+    .slice(0, max);
 }
 
 /**
@@ -265,7 +273,10 @@ function cleanTelegramParagraphs(value: string) {
  * one block, unless `keepParagraphs` asks for its paragraph breaks to stay.
  */
 export function telegramNotificationText(input: Pick<TelegramSendInput, "keepParagraphs" | "message" | "title">): string {
-  return [cleanTelegramText(input.title), input.keepParagraphs ? cleanTelegramParagraphs(input.message) : cleanTelegramText(input.message)]
+  return [
+    cleanTelegramText(input.title, TELEGRAM_TITLE_MAX),
+    input.keepParagraphs ? cleanTelegramParagraphs(input.message, TELEGRAM_MESSAGE_MAX) : cleanTelegramText(input.message, TELEGRAM_MESSAGE_MAX),
+  ]
     .filter(Boolean)
     .join("\n\n");
 }
@@ -636,6 +647,31 @@ export async function answerTelegramCallback(callbackQueryId: string, text: stri
     show_alert: showAlert,
     text: text.slice(0, 200),
   }).catch(() => undefined);
+}
+
+/**
+ * Rewrites the words of a notification already in the chat, in the same title-then-message layout
+ * sendTelegramNotification uses. Never throws. Its one caller is the admin's email copy, which folds
+ * the same email sent again within minutes into the message he already has (admin-telegram-mirror.ts).
+ */
+export async function editTelegramNotification(input: {
+  chatId: string;
+  messageId: string;
+  message: string;
+  title: string;
+}): Promise<{ ok: true } | { error: string; ok: false }> {
+  const messageId = Number(input.messageId);
+  if (!input.chatId.trim()) return { error: "Telegram chat id is missing.", ok: false };
+  if (!Number.isInteger(messageId) || messageId <= 0) return { error: "Telegram message id is missing.", ok: false };
+  const text = telegramNotificationText(input);
+  if (!text) return { error: "Telegram message is empty.", ok: false };
+  const result = await callTelegram("editMessageText", {
+    chat_id: input.chatId,
+    disable_web_page_preview: true,
+    message_id: messageId,
+    text,
+  });
+  return result.ok ? { ok: true } : { error: result.error, ok: false };
 }
 
 /** Replaces a sent message's buttons. Never throws: the decision is already made when this runs. */

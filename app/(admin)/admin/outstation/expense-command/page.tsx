@@ -125,7 +125,7 @@ export default async function ExpenseCommandPage({
     data = await getOutstationExpenseCommandData(access, filters);
   } catch (error) {
     initialError =
-      error instanceof Error ? error.message : "Could not load outstation expense intelligence.";
+      error instanceof Error ? error.message : "Could not load the outstation expenses.";
   }
 
   return (

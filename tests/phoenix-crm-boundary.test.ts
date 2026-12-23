@@ -298,6 +298,8 @@ const ROUTE_GATES: RouteGate[] = [
   post("plans/edit-requests/decide", "approve"),
   // The Administrator takes back a decision already taken (owner, 2026-10-08).
   post("administrator/reverse", "approve"),
+  // The list he can take back, read when he opens "Decided · reverse" (owner, 19 Dec 2026).
+  get("administrator/reversible"),
   get("plans/reviews"),
   // Last month's iReports360 plan, read-only, as the "Copy last month" reference (server/plan-history).
   get("plans/history"),
@@ -1280,6 +1282,23 @@ const LATER_MIGRATIONS = [
   // A PM customer's potential per product and up to four pharmacies near him (owner, 13 Dec 2026): two NEW tables,
   // phoenix_crm_customer_potentials and phoenix_crm_customer_pharmacy_links, and the trigger that caps the links at four.
   "supabase/migrations/20261213162819_phoenix_crm_customer_potential_and_pharmacies.sql",
+  // The plan reviews' items as short arrays (owner, 19 Dec 2026: "Build it", the slimmer Team tab plan-review read):
+  // one NEW read-only function, phoenix_crm_plan_review_items_slim. It replaces nothing; the json one is its fallback.
+  "supabase/migrations/20261219040535_phoenix_crm_plan_review_items_slim.sql",
+  // The Team tab's first wave in one call (owner, 19 Dec 2026: "Fold the reads"): one NEW read-only function,
+  // phoenix_crm_team_board_rows. It replaces nothing; the separate reads are its fallback.
+  "supabase/migrations/20261219045039_phoenix_crm_team_board_rows.sql",
+  // An approved building validates the hospital it is (owner, 23 Dec 2026: "Make it automatic"): one NEW function,
+  // phoenix_crm_validate_building_own_customer, called only inside phoenix_crm_decide_shared_place; that function and
+  // phoenix_crm_restore_shared_place are REPLACED, each from the body production held that day, and this is the last
+  // replacer of both. It replaces nothing save_visit depends on.
+  "supabase/migrations/20261223214024_phoenix_crm_approved_building_validates_its_hospital.sql",
+  // The captures waiting to be judged again (owner, 23 Dec 2026): one NEW table, phoenix_crm_integrity_rejudge,
+  // locked to the service role. It adds no function and replaces nothing.
+  "supabase/migrations/20261223210829_phoenix_crm_integrity_rejudge_queue.sql",
+  // The SFE's own drop or bring-back, filed and decided together (code review, 23 Dec 2026): one NEW function,
+  // phoenix_crm_file_and_decide_request, which calls the two that already do each half. It replaces nothing.
+  "supabase/migrations/20261223220325_phoenix_crm_file_and_decide_request.sql",
 ];
 
 /**

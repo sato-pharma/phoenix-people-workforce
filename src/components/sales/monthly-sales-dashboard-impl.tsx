@@ -520,7 +520,7 @@ export function MonthlySalesDashboard({
   return (
     <div className="space-y-6 pb-12">
       <AdminPageHero
-        eyebrow="Sales Intelligence"
+        eyebrow="Sales"
         icon={<CalendarRange className="h-4 w-4" />}
         title="Achievement Dashboard"
         description="Approved Source of Sales data — targets, channel mix, territories and trends, fully filterable across every dimension."

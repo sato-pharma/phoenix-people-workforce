@@ -88,27 +88,37 @@ export function runWhatsAppClassifyReaskTests() {
   assert.deepEqual(reaskPromptForStep({ areaNames: [], regionCode: null, step: "extra" }), { kind: "extra" });
   assert.equal(reaskPromptForStep({ areaNames: [], regionCode: null, step: "whatever" }), null);
 
-  // ── Quiet time separates a stalled conversation from a live one ────────────────────────────────
+  // ── A file sent with the first one is no answer; one sent a minute after the question is ───────
   const now = Date.UTC(2026, 8, 2, 10, 0, 0);
   assert.equal(
-    shouldReaskParkedSession({ nowMs: now, updatedAt: new Date(now - 5 * 60 * 1000).toISOString() }),
+    shouldReaskParkedSession({ sentMs: now, updatedAt: new Date(now - 40 * 1000).toISOString() }),
     false,
-    "someone mid-conversation who sends a second document must not be asked the same thing twice",
+    "files sent together must not bring the same question twice",
   );
   assert.equal(
-    shouldReaskParkedSession({ nowMs: now, updatedAt: new Date(now - CLASSIFY_REASK_QUIET_MS).toISOString() }),
+    shouldReaskParkedSession({ sentMs: now, updatedAt: new Date(now + 60 * 60 * 1000).toISOString() }),
+    false,
+    "a file sent before the question went out is no answer to it, however late WhatsApp delivers it",
+  );
+  assert.equal(
+    shouldReaskParkedSession({ sentMs: now, updatedAt: new Date(now - 5 * 60 * 1000).toISOString() }),
+    true,
+    "somebody who sends a second CV five minutes after the question hears nothing — the hour of silence is back",
+  );
+  assert.equal(
+    shouldReaskParkedSession({ sentMs: now, updatedAt: new Date(now - CLASSIFY_REASK_QUIET_MS).toISOString() }),
     true,
     "the quiet threshold must be inclusive",
   );
   assert.equal(
-    shouldReaskParkedSession({ nowMs: now, updatedAt: new Date(now - 27 * 60 * 60 * 1000).toISOString() }),
+    shouldReaskParkedSession({ sentMs: now, updatedAt: new Date(now - 27 * 60 * 60 * 1000).toISOString() }),
     true,
     "a conversation quiet for a day is stalled, and a fresh CV is the applicant trying again",
   );
   // Silence is the failure being fixed; a duplicate question is the smaller harm, so an unreadable
   // or missing timestamp asks rather than stays quiet.
-  assert.equal(shouldReaskParkedSession({ nowMs: now, updatedAt: null }), true);
-  assert.equal(shouldReaskParkedSession({ nowMs: now, updatedAt: "not a date" }), true);
+  assert.equal(shouldReaskParkedSession({ sentMs: now, updatedAt: null }), true);
+  assert.equal(shouldReaskParkedSession({ sentMs: now, updatedAt: "not a date" }), true);
 
   // ── The wiring ─────────────────────────────────────────────────────────────────────────────────
   // The mapping above is inert unless startClassification uses it. This is the exact line that was
@@ -123,7 +133,7 @@ export function runWhatsAppClassifyReaskTests() {
     "startClassification answers an open conversation with silence again — a CV from a stalled sender gets no reply, permanently",
   );
   assert.ok(
-    /if\s*\(existing\)\s*return\s*reaskOpenSession\(/.test(sessionSource),
+    /if\s*\(existing\)\s*\{[\s\S]{0,200}?if \(!forgotten && !\(await candidateIsClosed\(open\)\)\) return reaskOpenSession\(open, input\);/.test(sessionSource),
     "startClassification no longer routes an already-open conversation through reaskOpenSession",
   );
 
@@ -132,7 +142,8 @@ export function runWhatsAppClassifyReaskTests() {
     "utf8",
   );
   assert.ok(
-    /classifyOutcome === "reasked"/.test(webhookSource),
+    /const CLASSIFY_SENT = new Set<string>\(\["asked", "closing_repeated", "reasked"\]\);/.test(webhookSource) &&
+      webhookSource.split("if (CLASSIFY_SENT.has(classifyOutcome)) classifyPromptsSent += 1;").length === 3,
     "the webhook does not count a re-ask against its per-delivery prompt budget, so one stalled sender's payload can spend it unbounded",
   );
 }

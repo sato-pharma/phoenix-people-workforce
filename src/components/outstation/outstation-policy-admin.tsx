@@ -1,6 +1,7 @@
 "use client";
 
 import { Save, Settings2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useState } from "react";
 
 import {
@@ -11,11 +12,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { EVERYONE_ELSE_ROLE } from "@/lib/outstation/policy-for-role";
 import type { OutstationPolicyRule } from "@/lib/outstation/types";
 
 type EditableRule = OutstationPolicyRule;
 
-const MANAGED_ROLE_ORDER = ["District Manager", "National Sales Manager"] as const;
+const MANAGED_ROLE_ORDER = ["District Manager", "National Sales Manager", EVERYONE_ELSE_ROLE] as const;
 const panelClassName =
   "rounded-[28px] border border-phx-line bg-white/94 shadow-[0_18px_46px_rgba(15,23,42,0.08)] backdrop-blur";
 
@@ -73,14 +75,18 @@ function policyDescription(roleName: string) {
   if (roleName.toLowerCase() === "national sales manager") {
     return "NSM outstation allowance, distance validation, and ticket enforcement policy.";
   }
-  return "Role-based outstation policy rule.";
+  return "Product, Group Product, Regional and Training Managers, medical reps, and anyone else without a rule of their own.";
 }
 
 export function OutstationPolicyAdmin({
+  fuelPrice,
   initialPolicies,
 }: {
+  /** The petrol price card, drawn on the server. */
+  fuelPrice: ReactNode;
   initialPolicies: OutstationPolicyRule[];
 }) {
+  const router = useRouter();
   const [rules, setRules] = useState<EditableRule[]>(() => buildManagedRules(initialPolicies));
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -131,6 +137,8 @@ export function OutstationPolicyAdmin({
 
       setRules(buildManagedRules(Array.isArray(payload.policies) ? payload.policies : []));
       setMessage("Outstation policy updated successfully.");
+      // The petrol card compares against the saved rates.
+      router.refresh();
     } catch {
       setMessage("Unable to save outstation policy.");
     } finally {
@@ -194,6 +202,8 @@ export function OutstationPolicyAdmin({
         />
       </section>
 
+      {fuelPrice}
+
       <div className="grid gap-6 xl:grid-cols-2">
         {rules.map((rule, index) => (
           <Card className={`${panelClassName} overflow-hidden`} key={rule.roleName}>
@@ -204,12 +214,12 @@ export function OutstationPolicyAdmin({
               />
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="relative z-10 flex min-w-0 items-start gap-3">
-                  <span className="mt-0.5 flex h-10 w-10 items-center justify-center rounded-2xl bg-phx-accent/16 text-phx-accent ring-1 ring-phx-accent/30">
+                  <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-phx-accent/16 text-phx-accent ring-1 ring-phx-accent/30">
                     <Settings2 className="h-4 w-4" />
                   </span>
                   <div className="min-w-0">
-                    <h2 className="truncate text-lg font-black tracking-[-0.02em] text-white">
-                      {rule.roleName}
+                    <h2 className="text-lg font-black tracking-[-0.02em] text-white">
+                      {rule.roleName === EVERYONE_ELSE_ROLE ? "Everyone else" : rule.roleName}
                     </h2>
                     <p className="mt-1 text-sm leading-6 text-phx-line-strong">{policyDescription(rule.roleName)}</p>
                   </div>
@@ -232,7 +242,7 @@ export function OutstationPolicyAdmin({
               <Field label="Fuel Rate Per KM">
                 <Input
                   onChange={(event) => updateRule(index, { fuelRatePerKm: Number(event.target.value) })}
-                  step="0.1"
+                  step="0.01"
                   type="number"
                   value={rule.fuelRatePerKm}
                 />

@@ -125,6 +125,23 @@ export const WHATSAPP_GRAPH_API_VERSION_FILES: readonly string[] = [
   "app/api/whatsapp/embedded-signup/exchange/route.ts",
 ];
 
+/**
+ * THE ADS API VERSION, apart from WhatsApp's: Meta retires an ads (Marketing API) version about a year after it comes out,
+ * against more than two for the messaging one. Asked for a retired one, Meta answers as its newest, without an error.
+ *
+ * Read from Meta's own table on 23 Dec 2026 (developers.facebook.com/docs/marketing-api/marketing-api-changelog/versions):
+ * v27.0 was released on 4 November 2026 and has no retirement date yet. Every version released since 2022
+ * lived at least eleven months, so it is read again on the review day. The version and these dates change in the same commit.
+ */
+export const META_ADS_API = {
+  version: "v27.0",
+  releasedOn: "2026-11-04",
+  reviewBy: "2027-07-08",
+} as const;
+
+/** The files that carry the ads version. The test reads each one. */
+export const META_ADS_API_VERSION_FILES: readonly string[] = ["src/lib/satoslim-orders/meta/health.ts"];
+
 function plainDate(isoDay: string): string {
   const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const [year, month, day] = isoDay.split("-").map(Number);
@@ -482,9 +499,40 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
     name: "Meta ad accounts (Satoslim)",
     provider: "Meta",
     category: "Online orders",
-    usedFor: "Reads, read-only, the status of Satoslim's ad accounts, the ads Meta rejected and the follower counts every hour, for the Satoslim dashboard's Meta account health section.",
+    usedFor: "Reads, read-only, the status of Satoslim's ad accounts, the ads Meta rejected, the follower counts and what each campaign spent every hour, for the Satoslim dashboard.",
     credential: { kind: "env", anyOf: [["META_MARKETING_ACCESS_TOKEN"]] },
-    health: { kind: "heartbeat", slugs: ["phoenix-satoslim-meta-health"] },
+    health: { kind: "heartbeat", slugs: ["phoenix-satoslim-meta-health", "phoenix-satoslim-ad-spend"] },
+    notes: [
+      `The ads figures are read with version ${META_ADS_API.version} of Meta's ads service, released on ${plainDate(META_ADS_API.releasedOn)}. Meta has given no retirement date and usually retires one after about a year, so the version is reviewed by ${plainDate(META_ADS_API.reviewBy)}.`,
+    ],
+  },
+  {
+    id: "tiktok-marketing",
+    name: "TikTok ad account (Satoslim)",
+    provider: "TikTok",
+    category: "Online orders",
+    usedFor: "Reads, read-only, what each Satoslim TikTok campaign spent every hour, for the Satoslim dashboard. Until it is connected, a report file loaded there gives the same figures.",
+    credential: { kind: "env", anyOf: [["TIKTOK_MARKETING_ACCESS_TOKEN", "TIKTOK_ADVERTISER_IDS"]] },
+    health: { kind: "none", why: "It is read by the same hourly run as Meta's spend, and its last read and last error are on the Satoslim dashboard." },
+  },
+  {
+    id: "meta-comments",
+    name: "Facebook and Instagram comments (Satoslim)",
+    provider: "Meta",
+    category: "Online orders",
+    usedFor: "Reads the comments under Satoslim's posts and ads and sends one private reply to whoever asks the price, when the switch on the Satoslim comments page is on.",
+    credential: { kind: "env", anyOf: [["META_COMMENTS_ACCESS_TOKEN"]] },
+    health: { kind: "heartbeat", slugs: ["phoenix-satoslim-comment-replies"] },
+  },
+  {
+    id: "google-analytics-satoslim",
+    name: "Google Analytics (Satoslim shop)",
+    provider: "Google",
+    category: "Online orders",
+    usedFor: "Reads, read-only, how many visitors opened the Satoslim shop, saw the product, started the order form and placed an order, for the Satoslim dashboard.",
+    credential: { kind: "env", anyOf: [["ANDROID_MANAGEMENT_KEY"]] },
+    health: { kind: "none", why: "Google is asked when the dashboard opens, and a failed read is said on the dashboard itself." },
+    notes: ["It borrows the Managed Google Play key; that service account is a Viewer of the property \"Satoslim shop\" inside Google Analytics."],
   },
   // ── Hiring ─────────────────────────────────────────────────────────────────────────────────────────────
   {
@@ -666,6 +714,15 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
 
   // ── Open data and assets ───────────────────────────────────────────────────────────────────────────────
   {
+    id: "clinicaltrials-gov",
+    name: "ClinicalTrials.gov",
+    provider: "U.S. National Library of Medicine",
+    category: "Open data and assets",
+    usedFor: "Lists the trials of our active ingredients, and of other drugs for the same diseases, on the Clinical Trials screen.",
+    credential: { kind: "none", why: "A public registry with no key." },
+    health: { kind: "heartbeat", slugs: ["phoenix-clinical-trials-refresh"] },
+  },
+  {
     id: "exchange-rates",
     name: "Exchange rates",
     provider: "ExchangeRate-API open feed",
@@ -673,6 +730,15 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
     usedFor: "Reads the day's currency rates for production planning.",
     credential: { kind: "none", why: "An open feed with no key." },
     health: { kind: "heartbeat", slugs: ["phoenix-production-planning-fx"] },
+  },
+  {
+    id: "petrol-prices",
+    name: "Petrol prices",
+    provider: "Masrawy and Banklive",
+    category: "Open data and assets",
+    usedFor: "Reads Egypt's petrol prices every morning, for the per-km rate on Outstation Policy. A price counts only when both pages show it.",
+    credential: { kind: "none", why: "Two public web pages with no key." },
+    health: { kind: "heartbeat", slugs: ["phoenix-fuel-price-watch"] },
   },
   {
     id: "leaked-passwords",

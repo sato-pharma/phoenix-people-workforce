@@ -24,10 +24,17 @@
 // shell commands. Keep them SPECIFIC: a generic word ("area", "target", "report") would load a
 // module into every session for nothing.
 
-/** @typedef {{ id: string, title: string, scope: string, globs: string[], keywords: string[], tables: string[] }} MemoryModule */
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 
-/** @type {MemoryModule[]} */
-export const MODULES = [
+/** @typedef {{ id: string, title: string, scope: string, globs: string[], keywords: string[], tables: string[], continues?: string }} MemoryModule */
+
+/**
+ * The hand-written modules. The memory fold adds CONTINUATION modules after them (see
+ * `CONTINUATIONS_FILE` below) — never edit this list to make room for a big module.
+ * @type {MemoryModule[]}
+ */
+const HAND_MODULES = [
   {
     id: "payroll",
     title: "Payroll, salaries and deductions",
@@ -138,6 +145,23 @@ export const MODULES = [
     keywords: ["monthly closing", "closing", "el qema", "qema", "office rule", "city rule", "business review", "factory price", "تقفيل", "مبيعات"],
     tables: ["phx_closing", "phx_monthly", "monthly_closing"],
   },
+  // 🔴 SPLIT 2026-12-19, FOR THE FILE: `.claude/rules/sales-closing.md` measured 34,247 bytes against the 40,000
+  // `MODULE_FILE_MAX_BYTES` cap. Nearly every rule there decides a figure, so the only family with its own files
+  // moves out: HOW the closing's database functions are written — the per-batch rebuild lock, a factory price
+  // resolved once per (product, period), the exclude-codes array built once. They change how fast or how safely a
+  // function runs, never what a figure means; every rule about what a number IS stays in `sales-closing`, which
+  // KEEPS EVERY GLOB, so a closing migration loads the PAIR.
+  {
+    id: "sales-closing-sql",
+    title: "Sales — how the closing's database functions are written",
+    scope: "The shapes every sales and closing database function keeps: the advisory lock before a per-batch rollup rebuild deletes, phx_factory_price hoisted into one period_price CTE, and p_exclude_codes tested against an ARRAY() built once.",
+    globs: [
+      "supabase/migrations/*{closing,store_split,rollup,factory_price,exclude_codes,exec_customers,customer_sales}*",
+      "tests/{sos-rollup-refresh-batch-lock,sales-reads-price-each-pair-once,closing-functions-price-once,sales-reads-exclude-codes-once}*",
+    ],
+    keywords: ["advisory lock", "rollup rebuild", "period_price", "phx_factory_price", "p_exclude_codes", "sublink"],
+    tables: [],
+  },
   // 🔴 SPLIT, 2026-10-12, BY THE SAME HOOK-SHORTENING PASS AS `phoenix-crm-visits` ABOVE: splitting the two
   // longest sales-closing bullets at their clause boundaries took the module from 31 rules at 3,699 bytes to
   // 36 at 4,114, over the 4,000 pointer margin. The surfaces a closing is READ from are one family — the
@@ -243,7 +267,9 @@ export const MODULES = [
       "src/lib/sales/{import,upload,source-of-sales,distributor,customer,mapping,sos}-*",
       "src/lib/sales/{sales-upload,sales-import-upload-path,monthly-distributor-import,monthly-import-request,parser,recognize,raw-template,bulk-import-gating,source-coverage,source-audit-workbook,master-workbook,offline-lookup-workbook,upload-validation}.ts",
       "app/**/{source-of-sales,master-data,customers-database}/**",
-      "tests/*{source-of-sales,sos-,distributor,import,mapping}*",
+      "app/api/sales/{monthly-import,sales-upload}/**",
+      "src/components/sales/{sales-upload,bulk-import,all-files-together}-workspace.tsx",
+      "tests/*{source-of-sales,sos-,distributor,import,mapping,sales-upload}*",
       "supabase/migrations/*{source_of_sales,sos_,distributor}*",
     ],
     keywords: ["source of sales", "sos", "distributor", "distributors", "sales import", "sales upload", "master map", "customer map", "normalizer"],
@@ -285,6 +311,21 @@ export const MODULES = [
     keywords: ["normalizer template", "distributor template", "epda bulk 2", "epda pharmacies 2", "one sheet", "EP-ALL"],
     tables: [],
   },
+  // 🔴 SPLIT 2026-12-19 — the owner: "Split sales-imports" (its notes file measured 27,003 bytes, the fullest left,
+  // against a 25k aim). Which customer a distributor's CODE names — the codes EPDA, EP-PHS and Ibn Sina reuse for
+  // two pharmacies, the `-2` code splits and what erases them, the IS / IS-S twin copies, Office vs MC — is its own
+  // family, so its fifteen notes moved VERBATIM; it has no rules yet. `sales-imports` KEEPS EVERY GLOB IT HAD.
+  {
+    id: "sales-distributor-codes",
+    title: "Source of Sales — distributor client codes, shared codes and code splits",
+    scope: "What a distributor's client or item code names: codes one distributor reuses for two pharmacies, the `-2` code splits and what erases them, a shared code's address, the IS / IS-S twin copies, EPDA's layouts and code changes, and which distributor a code like Office or MC is.",
+    globs: [
+      "src/lib/sales/{epda-owner-exception,import-epda-bonus-deduction}.ts",
+      "tests/epda-*",
+    ],
+    keywords: ["shared code", "shared codes", "code split", "client code", "item code", "ep-phs", "epda pharmacies", "ibn sina", "is-s", "marcyrl"],
+    tables: [],
+  },
   {
     id: "sales-attribution",
     title: "Attribution, achievement, targets and sales territory",
@@ -303,6 +344,21 @@ export const MODULES = [
     ],
     keywords: ["attribution", "achievement", "sales vs target", "monthly target", "monthly targets", "brick", "bricks", "line area map"],
     tables: ["au.", "line_area_map", "monthly_targets", "monthly_achievement"],
+  },
+  // 🔴 NOTES SPLIT 2026-12-19 (owner: "Split both notes", the recruitment and sales-attribution notes files,
+  // sales-attribution at 25,105 bytes against a 25k aim): its 13 notes about the BRICK AND BLOCK MASTER — the
+  // 668-brick reallocation, brick twins and decoys, a brick's area owned by its block, the four restamps a brick
+  // move takes — moved here VERBATIM. No rule moved; `sales-attribution` keeps every glob.
+  {
+    id: "sales-bricks",
+    title: "Sales — the brick and block master: reallocation, twins and area moves",
+    scope: "The Source of Sales brick and block master itself: the 668-brick reallocation and the bricks it missed, duplicate brick ids and name twins, a brick's area owned by its block, the restamps a brick or block move needs, and hand-corrected brick pins.",
+    globs: [
+      "src/lib/sales/brick-suggestions.ts",
+      "tests/brick-*",
+    ],
+    keywords: ["brick master", "block", "blocks", "reallocation", "brick twin", "brick move", "brick pin", "block split"],
+    tables: [],
   },
   {
     id: "weekly-sales",
@@ -350,6 +406,39 @@ export const MODULES = [
     ],
     keywords: ["validated once", "validated everywhere", "venue on record", "location on file", "sheet address", "distributor address", "address pin"],
     tables: ["distributor_address_pins"],
+  },
+  // 🔴 SPLIT 2026-12-20, FOR THE REASON `phoenix-crm-approvals` RECORDS: `direct-orders` measured a 3,890-byte
+  // pointer with 27 rules against the 4,000 margin, so its next rule would have reddened the required job. Two
+  // families with their own files move out, word for word: the CUSTOMER SEARCH (its SQL function, its migrations,
+  // its tests and its speed account) and the LOOK of the module's screens (depth tokens, the flat invoice frames).
+  // Every money, approval and month rule stays in `direct-orders`, which KEEPS EVERY GLOB IT HAD; each child also
+  // claims the parent's files its rules are about (`service.ts` holds the search, the components draw the look),
+  // so those files load the PAIR and nothing that used to arrive stops arriving.
+  {
+    id: "direct-orders-search",
+    title: "Direct orders — the customer search",
+    scope: "How a rep finds the pharmacy or customer for a direct order: phx_search_direct_order_customers, its short-probe key index, word-by-word name matching and its speed.",
+    globs: [
+      "src/lib/direct-orders/service.ts",
+      "src/components/direct-orders/{distributor-customer-picker,pharmacy-combo-box}.tsx",
+      "tests/{direct-order-search,direct-orders-arabic-search}*",
+      "supabase/migrations/*direct_order*search*",
+      "docs/direct-order-search-speed.md",
+    ],
+    keywords: ["customer search", "pharmacy search", "search keys", "short probe", "word by word", "direct order search", "direct-order search"],
+    tables: ["phx_direct_order_search_keys", "phx_search_direct_order_customers"],
+  },
+  {
+    id: "direct-orders-look",
+    title: "Direct orders — the look of its screens",
+    scope: "How the direct-order screens draw depth and their dark bands, and the invoice image frames that stay flat.",
+    globs: [
+      "src/components/direct-orders/**",
+      "app/**/{direct-orders,direct-orders-in-my-area}/**",
+      "tests/direct-orders-premium-depth*",
+    ],
+    keywords: ["direct order premium", "direct-order premium", "invoice image frame", "direct orders depth"],
+    tables: [],
   },
   {
     id: "satoslim-orders",
@@ -464,6 +553,23 @@ export const MODULES = [
     keywords: ["carvibradine", "saginkgo", "royafloxacin", "medizen"],
     tables: ["prodplan_"],
   },
+  // 🔴 SPLIT AGAIN 2026-12-19: `.claude/rules/production-planning.md` measured 35,052 bytes against the 40,000
+  // `MODULE_FILE_MAX_BYTES` cap. The family with its own files moves out: the English/Arabic toggle and the
+  // screen's measured fit and depth. Every rule that decides a quantity, a cost, a stock balance, access or who
+  // is emailed stays in `production-planning`, which KEEPS EVERY GLOB IT HAD, so a file of this family loads the PAIR.
+  {
+    id: "production-planning-screen",
+    title: "Production Planner — the language toggle and the screen's fit",
+    scope: "The English or Arabic toggle and what it reaches (names, the stored plan title), how the planner's fit is measured in both shells, and the shared depth tokens its surfaces wear.",
+    globs: [
+      "src/lib/production-planning/strings.ts",
+      "scripts/measure-production-planning-fit.mjs",
+      "tests/production-planning-{strings,premium-depth,fits-the-screen,fit-fixture}*",
+      "tests/fixtures/production-planning-fit.json",
+    ],
+    keywords: ["planner language toggle", "planner english arabic", "planner fit", "measure-production-planning-fit"],
+    tables: [],
+  },
   {
     id: "phoenix-crm",
     title: "Phoenix CRM (the reps' own CRM)",
@@ -477,6 +583,43 @@ export const MODULES = [
     ],
     keywords: ["phoenix crm", "phoenix-crm", "phoenix_crm", "visit app", "rep's app", "list admission", "location integrity", "mock location"],
     tables: ["phoenix_crm"],
+  },
+  // 🔴 SPLIT 2026-12-19, FOR THE FILE, NOT THE POINTER: `.claude/rules/phoenix-crm.md` measured 36,883 bytes
+  // against the 40,000 `MODULE_FILE_MAX_BYTES` cap, and it is the module every Phoenix CRM file loads, so it
+  // takes most new rules. Two families with their own files move out: the rep's first-visit notice, and the
+  // one validation-review row with its admin refusal and the validate door's name fold and place cap. By the
+  // rule that a split moves the SAFE half, everything that must guard EVERY Phoenix CRM file stays in
+  // `phoenix-crm` — the golden rule and its exceptions, no email, only a live team is told, the paged read,
+  // the test accounts, a name is display only — and `phoenix-crm` KEEPS EVERY GLOB IT HAD, so a file of
+  // either family loads the PAIR and nothing that used to arrive stops arriving.
+  {
+    id: "phoenix-crm-first-visit-notice",
+    title: "Phoenix CRM — the rep's first-visit notice",
+    scope: "The notice that a rep submitted his first visit ever: who is told (every occupied manager seat above him and the SFE managers, never the rep), by which channels, once per rep, what counts as his own submission, and the customer's name isolated in the message.",
+    globs: [
+      "src/lib/phoenix-crm/server/{notifications,visits}.ts",
+      "src/components/employee-portal/dashboards/crm-first-visit-board.tsx",
+      "tests/phoenix-crm-first-visit*",
+    ],
+    keywords: ["first visit", "first-visit notice", "first visit ever"],
+    tables: [],
+  },
+  {
+    id: "phoenix-crm-validation-reviews",
+    title: "Phoenix CRM — the validation review row, the admin refusal and the validate door",
+    scope: "The one phoenix_crm_validation_reviews row a place has for all time and how a decision updates it, the AM-only Google check and the admin page's refuse and restore, the validate door's name fold and five-place cap, and the reviewer shown on the Decided tab.",
+    globs: [
+      "src/lib/phoenix-crm/google-place-rules.ts",
+      "src/lib/phoenix-crm/server/{validation-reviews,list}.ts",
+      "src/lib/phoenix-crm/server/validation-reviews/**",
+      "src/components/phoenix-crm/validation-review-queue*.tsx",
+      "app/**/validation-reviews/**",
+      "supabase/migrations/*phoenix_crm_door_name_fold_and_place_cap*",
+      "supabase/migrations/*phoenix_crm_insert_place*",
+      "tests/phoenix-crm-{refuse-validation,google-place-check,validation-review-filters}*",
+    ],
+    keywords: ["validation review", "refuse a validation", "restore a validation", "google check", "five places", "validate door"],
+    tables: ["phoenix_crm_validation_reviews"],
   },
   // 🔴 `phoenix-crm` KEEPS EVERY GLOB IT HAD, and `phoenix-crm-approvals` ADDS its own narrower ones,
   // so an approvals file loads the PAIR and nothing that used to arrive stops arriving. The split is
@@ -497,6 +640,40 @@ export const MODULES = [
     ],
     keywords: ["list admission", "off-plan", "off plan", "bring back", "bring-back", "plan review", "decision queue", "awaiting decision", "validated at the door", "refused reading", "rough location", "drop from the list", "move the customer", "another rep", "curate"],
     tables: ["phoenix_crm_refused_readings", "phoenix_crm_customer_moves"],
+  },
+  // 🔴 SPLIT 2026-12-19, FOR THE FILE, NOT THE POINTER: `.claude/rules/phoenix-crm-approvals.md` measured
+  // 35,396 bytes against the 40,000 `MODULE_FILE_MAX_BYTES` cap. Three rules with their own files leave: the
+  // SFE's list sheet and its hours, the New hire accounts page (whose files this module's globs never
+  // reached, so the rule now loads where its code is), and the refused capture, which joins
+  // `phoenix-crm-refused-readings`. Every rule that decides what the door lets through, a cap, a count or a
+  // step stays in `phoenix-crm-approvals` — the venue cap and rep exception pages included, because the
+  // door reads what they write — and it KEEPS EVERY GLOB IT HAD.
+  {
+    id: "phoenix-crm-list-sheet",
+    title: "Phoenix CRM — the SFE's list sheet: loading a whole list from a template",
+    scope: "The list template SFE and the Super Admin download for one territory and upload filled: what a loaded customer carries and what he still needs at the door, the grade and potential in the sheet, and the sheet hours the loader reads.",
+    globs: [
+      "src/lib/phoenix-crm/{list-template-rules,list-sheet-hours}.ts",
+      "src/lib/phoenix-crm/server/{list-template,list-template-workbook}.ts",
+      "src/components/phoenix-crm/list-template-workspace.tsx",
+      "app/**/phoenix-crm/list-template/**",
+      "tests/phoenix-crm-{list-template,list-sheet-hours}*",
+    ],
+    keywords: ["list template", "list sheet", "load a list", "sheet hours"],
+    tables: [],
+  },
+  {
+    id: "phoenix-crm-new-hire-accounts",
+    title: "Phoenix CRM — the New hire accounts page",
+    scope: "The page the SFE Manager uses to send a new hire his account: who it can reach, which address it uses, and that it changes nobody's access.",
+    globs: [
+      "src/lib/new-hire-accounts/**",
+      "src/components/new-hire-accounts/**",
+      "app/**/new-hire-accounts/**",
+      "tests/new-hire-accounts*",
+    ],
+    keywords: ["new hire accounts", "new hire account", "send the account"],
+    tables: [],
   },
   // 🔴 SPLIT, 2026-10-20, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: `phoenix-crm-approvals`
   // measured a 4,047-byte pointer against the 4,000 margin `tests/module-memory.test.ts` holds, the moment
@@ -552,6 +729,25 @@ export const MODULES = [
     ],
     keywords: ["visit report", "integrity board", "behaviour integrity", "photo sweep", "duplicate customers", "refused readings", "mock-location", "mock location detection"],
     tables: ["phoenix_crm_location_integrity", "phoenix_crm_behaviour_integrity", "phoenix_crm_photo_fingerprints"],
+  },
+  // 🔴 SPLIT 2026-12-19, FOR THE FILE, NOT THE POINTER: `.claude/rules/phoenix-crm-boards.md` measured 35,848
+  // bytes against the 40,000 `MODULE_FILE_MAX_BYTES` cap. The Location integrity board's SCREEN moves out — how a
+  // case reads (one headline, the story on opening it), the filters, and the one mapping the screen and its
+  // export share — because its files are its own and none of its rules decides what a detector files, what is
+  // strong, who settles or who reads. Every detector, settlement and audience rule stays in
+  // `phoenix-crm-boards`, which KEEPS EVERY GLOB IT HAD, so a screen file loads the PAIR.
+  {
+    id: "phoenix-crm-integrity-board-screen",
+    title: "Phoenix CRM — the Location integrity board's screen: the case story, the filters, the export",
+    scope: "How the Location integrity board is read and judged from: one headline per case with the story and evidence on opening it, the sixteen filter groups in the address, the one row mapping and matcher the screen and its export share, and the case panel's prose.",
+    globs: [
+      "src/lib/crm-integrity/integrity-{board-filters,board-rows,case-map,case-story}.ts",
+      "src/components/crm-integrity/integrity-board-view.tsx",
+      "app/**/phoenix-crm/integrity/**",
+      "tests/crm-integrity-board-view*",
+    ],
+    keywords: ["integrity board filters", "integrity export", "case panel", "case story"],
+    tables: [],
   },
   // 🔴 SPLIT 2026-10-20, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: `phoenix-crm-boards`'s
   // injected pointer measured 4,098 bytes against the 4,000-byte margin the moment the Visit Report's
@@ -925,6 +1121,41 @@ export const MODULES = [
     keywords: ["place checks", "same place", "same customer", "place match", "polyclinic group", "bulk answer", "reject a customer", "approve after rejection", "district manager place checks", "master list", "master profile"],
     tables: ["phoenix_crm_place_match_answers", "phoenix_crm_master_decisions"],
   },
+  // 🔴 SPLIT 2026-12-19, FOR THE FILE, NOT THE POINTER: `.claude/rules/phoenix-crm-place-checks.md` measured
+  // 32,406 bytes against the 40,000 `MODULE_FILE_MAX_BYTES` cap. Two families with their own files move out:
+  // "Review one by one" with the photo's quarter turn, and how the page loads and redraws (what the first read
+  // sends, one re-read for a run of decisions, the saved mark, the phone's top). Every rule that decides,
+  // hides a decider or a note, or sets who sees what stays in `phoenix-crm-place-checks`, which KEEPS EVERY
+  // GLOB IT HAD, so a file of either family loads the PAIR.
+  {
+    id: "phoenix-crm-place-review-deck",
+    title: "Phoenix CRM — Place checks' Review one by one and the photo's quarter turn",
+    scope: "The full-screen Review one by one on Place checks: the board's own controls on a slide, what it counts as held, what it opens on, and the quarter turn every Place checks photograph takes as a view.",
+    globs: [
+      "src/components/place-review-deck/**",
+      "src/lib/place-review-deck/**",
+      "src/components/crm-integrity/integrity-review-slide.tsx",
+      "src/components/ui/photo-rotation.ts",
+      "tests/{place-review-deck,photo-rotation}*",
+    ],
+    keywords: ["review one by one", "review deck", "rotate the photo", "quarter turn"],
+    tables: [],
+  },
+  {
+    id: "phoenix-crm-place-checks-speed",
+    title: "Phoenix CRM — how Place checks loads and redraws",
+    scope: "What the Place checks page sends first and reads after it is on screen, one re-read for a run of decisions, the saved mark every control and tab hears, and the phone's first screen.",
+    globs: [
+      "src/lib/phoenix-crm/{place-checks-on-demand,place-checks-board-sets}.ts",
+      "src/lib/phoenix-crm/server/{place-checks-handoff,place-checks-wide-read}.ts",
+      "src/components/phoenix-crm/{place-check-reread,place-check-marks}.ts",
+      "src/components/phoenix-crm/place-check-done.tsx",
+      "src/components/phoenix-crm/place-checks/section.tsx",
+      "tests/phoenix-crm-place-checks-{first-read,on-demand,audit-fixes}*",
+    ],
+    keywords: ["place checks speed", "place checks first read", "re-read", "saved mark"],
+    tables: [],
+  },
   // 🔴 SPLIT, 2026-11-19, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: `phoenix-crm-place-checks`
   // sat at about 3,990 of its 4,000-byte pointer margin, and the send-back rule ("Keep earlier distances",
   // owner, 19 Nov 2026) took it to 4,130. How a validation is DECIDED — who may approve or reject and when,
@@ -1121,6 +1352,51 @@ export const MODULES = [
     ],
     keywords: ["add visit", "visit form", "visit day", "call prep", "next step", "objection", "double visitor", "correct a visit", "started working", "visit retry", "waiting to send", "log it again"],
     tables: ["phoenix_crm_visits", "phoenix_crm_visit_resend_log"],
+  },
+  // 🔴 SPLIT 2026-12-19, FOR THE FILE, NOT THE POINTER: `.claude/rules/phoenix-crm-visits.md` measured 38,317
+  // bytes against the 40,000 `MODULE_FILE_MAX_BYTES` cap, so the next rule would have failed the build. Two
+  // families move out, each with its own folders: who goes on a visit (the companions, the product and training
+  // managers offered, the double-visit request, the manager's chain visit) and the call prep with what comes
+  // back from it (the next steps, tomorrow's call prep, Best order). By the rule that a split moves the SAFE
+  // half, every rule that decides a count, a credit or a visit's day stays in `phoenix-crm-visits`, and
+  // `phoenix-crm-visits` KEEPS EVERY GLOB IT HAD, so a file of either family loads the PAIR and nothing that
+  // used to arrive stops arriving. The files that SAVE who was on a visit (`server/visits.ts`,
+  // `server/visit-edit.ts`, `server/manager-visit-details.ts`) are in the first child too, so its rules
+  // arrive wherever that code is edited.
+  {
+    id: "phoenix-crm-visit-company",
+    title: "Phoenix CRM — who goes on a visit: the companions, the managers offered, the double-visit request",
+    scope: "Who a rep can take on a visit and how it is saved: phoenix_crm_visit_companions as the truth about who went, the product manager's own column, the training manager offered beside the product managers, a product manager's products standing on the last good read, the manager's chain visit with managers above him, and the double-visit request that can be edited and never cancelled.",
+    globs: [
+      "src/lib/phoenix-crm/{visit-company,visit-ask-rules,double-visit-request-rules}.ts",
+      "src/lib/phoenix-crm/server/{visit-companions,visit-asks,double-visit-requests,visits,visit-edit,manager-visit-details}.ts",
+      "src/components/phoenix-crm/{visit-company-picker,visit-asks,double-visit-question,double-visit-requests}.tsx",
+      "app/api/phoenix-crm/{visit-asks,double-visit-requests}/**",
+      "app/api/phoenix-crm/day-activities/companions/**",
+      "app/**/double-visit-requests/**",
+      "supabase/migrations/*phoenix_crm_double_visit_requests*",
+      "supabase/migrations/*phoenix_crm_visit_any_companions*",
+      "tests/phoenix-crm-{visit-company,visit-any-companions,visit-asks,visit-product-manager,training-manager-plan,double-visit-requests}*",
+    ],
+    keywords: ["visit companions", "who was on the visit", "chain visit", "double visit request", "product manager on a visit", "training manager on a visit"],
+    tables: ["phoenix_crm_visit_companions"],
+  },
+  {
+    id: "phoenix-crm-call-prep",
+    title: "Phoenix CRM — the call prep, the next steps that come back, Best order",
+    scope: "What the rep reads before and after his calls: every next step he records coming back to him, tomorrow's read-only call prep and which day counts as tomorrow, and the press-only Best order suggestion on the rep's and the manager's day.",
+    globs: [
+      "src/lib/phoenix-crm/{call-prep,commitments,best-order-rules}.ts",
+      "src/lib/phoenix-crm/server/{call-prep,commitments,best-order}.ts",
+      "src/components/phoenix-crm/{call-prep-panel,commitments-panel,best-order-list,manager-best-order}.tsx",
+      "src/components/employee-portal/{rep-best-order,rep-best-order-view}.tsx",
+      "src/lib/routing/visit-order.ts",
+      "app/api/phoenix-crm/{call-prep,commitments}/**",
+      "app/api/phoenix-crm/{today,manager-day}/best-order/**",
+      "tests/{phoenix-crm-call-prep,phoenix-crm-commitments,visit-order}*",
+    ],
+    keywords: ["tomorrow's call prep", "next steps come back", "commitments", "best order"],
+    tables: [],
   },
   // 🔴 SPLIT, 6 Dec 2026, FOR THE SAME REASON AS THE ONES ABOVE: the owner's ruling that a pharmacy's details
   // are all or nothing (its name, one Pharma Overseas or Ibn Sina code, its captured location) was this
@@ -1393,7 +1669,7 @@ export const MODULES = [
     globs: [
       "src/lib/{marketing-requests,venues,pharmacy-master,pharmacy-search,customer-pharmacy-mapping,verified-captures,market-awareness,sales-marketing-intelligence,evidence}/**",
       "src/components/{marketing-requests,venues,pharmacy-master,pharmacy-search,customer-pharmacy-mapping,market-awareness,sales-marketing-intelligence,validation}/**",
-      "app/**/{marketing-requests,archived-marketing-requests,marketing,marketing-roi,marketing-roi-report,marketing-roi-tracker,roi,roi-tracker,pharmacy-master,pharmacy-search,customer-pharmacy-mapping,customer-links,verified-captures,market-awareness,sales-marketing-intelligence}/**",
+      "app/**/{marketing-requests,archived-marketing-requests,marketing,marketing-roi,marketing-roi-report,marketing-roi-tracker,roi,roi-tracker,pharmacy-master,pharmacy-search,customer-pharmacy-mapping,customer-links,verified-captures,market-awareness,roi-dashboard}/**",
       "tests/*{marketing,venue,pharmacy,wholesaler,customer-pharmacy,verified-capture,roi}*",
       "supabase/migrations/*{marketing,venue,pharmacy}*",
     ],
@@ -1454,6 +1730,20 @@ export const MODULES = [
     ],
     keywords: ["marketing functions", "monthly marketing functions", "field visit feedback", "marketing feedback", "call remarks", "rep tracking"],
     tables: ["marketing_function_months", "marketing_function_items", "marketing_field_feedback"],
+  },
+  {
+    id: "clinical-trials",
+    title: "Clinical Trials — competitor trials from ClinicalTrials.gov",
+    scope: "The weekly read of the public ClinicalTrials.gov registry for each product's active ingredient and diseases, the words list, and the Clinical Trials screen in both shells.",
+    globs: [
+      "src/lib/clinical-trials/**",
+      "src/components/clinical-trials/**",
+      "app/**/{clinical-trials,clinical-trials-refresh}/**",
+      "tests/clinical-trials*",
+      "supabase/migrations/*clinical_trials*",
+    ],
+    keywords: ["clinical trials", "clinicaltrials.gov", "competitor trials", "trial registry"],
+    tables: ["clinical_trial_watches", "clinical_trials", "clinical_trial_matches"],
   },
   // 🔴 SPLIT 2026-10-16, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: `marketing` had 85 bytes
   // of pointer left under the 4,000-byte margin `tests/module-memory.test.ts` holds (3,915), and the
@@ -1600,11 +1890,12 @@ export const MODULES = [
     globs: [
       "src/lib/recruitment/inbound/**",
       "app/api/public/apply/**",
+      "app/api/webhooks/facebook/**",
       "app/**/screening-questions/**",
-      "tests/*{whatsapp,screening,website-apply}*",
-      "supabase/migrations/*{whatsapp,screening}*",
+      "tests/*{whatsapp,screening,website-apply,facebook-lead}*",
+      "supabase/migrations/*{whatsapp,screening,facebook_lead}*",
     ],
-    keywords: ["whatsapp bot", "screening question", "screening questions", "auto reply", "auto-replies", "careers form", "careers page", "apply form", "role menu", "show_if", "end_on"],
+    keywords: ["whatsapp bot", "screening question", "screening questions", "auto reply", "auto-replies", "careers form", "careers page", "apply form", "role menu", "show_if", "end_on", "facebook lead", "facebook form", "lead form"],
     tables: ["ats_whatsapp_"],
   },
   // 🔴 SPLIT AGAIN 2026-10-18, for the same reason: the WhatsApp CV Archive rule took `recruitment`'s
@@ -1856,6 +2147,24 @@ export const MODULES = [
     keywords: ["trusted timestamp", "freetsa", "digicert", "rfc 3161", "timestamp token", "openssl ts"],
     tables: ["document_trusted_timestamps"],
   },
+  // AEGIS inside Phoenix (owner, 22 Dec 2026): its messages in the bell, and choosing an AEGIS password from here.
+  {
+    id: "aegis-in-phoenix",
+    title: "AEGIS inside Phoenix — the quality system's messages and the way to an AEGIS password",
+    scope: "What Phoenix does for AEGIS, the separate quality system: its messages in the bell and on the phone, telling its administrators when it is down, the page /aegis, the signed ticket a person chooses an AEGIS password with, and the nightly staff list AEGIS reads.",
+    globs: [
+      "src/lib/aegis/**",
+      "app/aegis/**",
+      "app/api/aegis/**",
+      "app/api/integrations/aegis/**",
+      "src/lib/employees/aegis-staff-feed.ts",
+      "tests/aegis-*",
+      "docs/aegis-*",
+      "supabase/migrations/*aegis*",
+    ],
+    keywords: ["aegis", "aegis_link", "quality system", "AEGIS_URL", "AEGIS_MESSAGES_TOKEN", "AEGIS_ENTRY_PRIVATE_KEY"],
+    tables: ["aegis_link"],
+  },
   // Open Badges 3.0 (owner, 15 Dec 2026): the signed badges a field coaching and a training earn, their public
   // check page and the issuer key the owner sets himself.
   {
@@ -1986,7 +2295,7 @@ export const MODULES = [
       "tests/*{expense,outstation,per-diem,trip}*",
       "supabase/migrations/*{expense,outstation}*",
     ],
-    keywords: ["expense", "expenses", "expense claim", "outstation", "per diem", "allowance", "trip", "trips", "مصاريف"],
+    keywords: ["expense", "expenses", "expense claim", "outstation", "per diem", "allowance", "trip", "trips", "مصاريف", "petrol", "fuel price", "per-km rate", "بنزين"],
     tables: ["expense", "outstation"],
   },
   // 🔴 SPLIT 2026-12-19, FOR THE FILE, NOT THE POINTER: `.claude/rules/expenses.md` measured 62,613 bytes,
@@ -2026,6 +2335,24 @@ export const MODULES = [
       "tests/expense-capture-checks*",
     ],
     keywords: ["journey stop", "departure photo", "arrival photo", "odometer", "blank photo", "photo waiver"],
+    tables: [],
+  },
+  // 🔴 SPLIT AGAIN 2026-12-19: `.claude/rules/expenses.md` had grown back to 37,144 bytes against the 40,000
+  // `MODULE_FILE_MAX_BYTES` cap. A third family with its own files moves out: the Submit Expense page's step form,
+  // the portal dashboard's number format, the heatmap's hexagons and the test account's dry run. Every rule that
+  // decides an amount, a trip's standing, a hold or a decided claim stays in `expenses`, which KEEPS EVERY GLOB.
+  {
+    id: "expenses-screens",
+    title: "Expenses — the Submit Expense page, the dashboard, the heatmap and the test account",
+    scope: "How the Submit Expense page reads as one step form with My claims under it, the portal expense dashboard's en-US numbers and hydration, the heatmap's dots and hexagons, and a test account's claim that runs every check and saves nothing.",
+    globs: [
+      "app/**/submit-expense/**",
+      "src/lib/outstation/{submit-expense-steps,expense-hexagons}.ts",
+      "src/components/outstation/{expense-heatmap-layer,outstation-pending-actions,submit-expense-my-claims}.tsx",
+      "src/components/employee-portal/personal-expense-workload-dashboard*.tsx",
+      "tests/{outstation-submit-expense-steps,expense-dashboard-hydration,test-account-expense-dry-run,h3-hexagons}*",
+    ],
+    keywords: ["submit expense page", "expense step form", "expense heatmap", "hexagons", "expense dry run"],
     tables: [],
   },
   {
@@ -2625,13 +2952,16 @@ export const MODULES = [
   },
   // Its own module from the start (18 Dec 2026): its rule took `platform-observability` to a 4,104-byte
   // pointer against the 4,000-byte margin, and it is read while editing the page timer, not the error log.
-  // `platform-observability` keeps every glob and rule it had.
+  // `platform-observability` keeps every glob and rule it had. 🔴 2026-12-19: that module measured 30,167 bytes
+  // against the 40,000 `MODULE_FILE_MAX_BYTES` cap, and its Server-Timing and browser-beacon rule moved HERE word
+  // for word — it is the page timer's own rule — with `src/lib/http/server-timing.ts` added so it still loads there.
   {
     id: "platform-page-timings",
     title: "Platform — the page timer (how long each page took, from the browser)",
     scope: "The browser beacon that times each page load and each tap, what it may send, which page a reading is filed under, and the hourly page_timings rows the Slowest pages tab reads.",
     globs: [
       "src/components/layout/page-timing-beacon.tsx",
+      "src/lib/http/server-timing.ts",
       "src/lib/observability/page-timing-*.ts",
       "app/api/telemetry/page-timing/**",
       "tests/page-timings.test.ts",
@@ -2718,6 +3048,53 @@ export const MODULES = [
       "infra/**",
     ],
     keywords: ["ci", "github actions", "workflow run", "required check", "required checks", "railway", "deploy", "deployed", "test runner", "roll-up", "rollup"],
+    tables: [],
+  },
+  // 🔴 SPLIT 2026-12-19, FOR THE FILE: `.claude/rules/engineering.md` measured 31,985 bytes against the 40,000
+  // `MODULE_FILE_MAX_BYTES` cap. The family with its own files moves out: the CI MACHINE — which runner a job
+  // lands on, PRs not building, the billed-minutes ledger, the two-process build, PR runs never saving a cache,
+  // the tree-reuse shadow and the two retired-box rules. None of them changes what the required checks PROVE;
+  // reading a verdict, the push guard, the contract gates and the scripts stay in `engineering`, which KEEPS
+  // EVERY GLOB, so ci.yml loads the PAIR.
+  {
+    id: "engineering-ci-machine",
+    title: "Engineering — the CI machine: runners, minutes, the build and caches",
+    scope: "Which runner a CI job lands on, why a pull request never builds, the billed-minutes ledger and its daily budget alarm, the two-process build with its swap, PR runs that restore caches and never save one, the tree-reuse shadow that measures and never skips, and the retired CI box.",
+    globs: [
+      ".github/workflows/ci.yml",
+      "scripts/{ci-tree-reuse,ci-build-risk,check-actions-cost,setup-self-hosted-runner}*",
+      "tests/ci-{runner-switch,pr-skips-build-and-smoke,build-risk,cache-main-only,tree-reuse-dryrun}*",
+    ],
+    keywords: ["ci runner", "self-hosted runner", "billed minutes", "actions cost", "ci cache", "tree reuse", "two-process build"],
+    tables: [],
+  },
+  // 🔴 NOTES SPLIT 2026-12-19 (owner: "split the engineering notes under 25k"): the `engineering` notes
+  // file was 26,964 bytes, so its 15 notes about READING A PR'S CI VERDICT — a conflicted or closed PR, a stale
+  // head, lagging check states, the checks a PR never runs, and remote-check's own exit codes — moved here
+  // VERBATIM. No rule moved; `engineering` keeps every glob, and its verdict rules stay with it.
+  {
+    id: "engineering-ci-verdicts",
+    title: "Engineering — reading a pull request's CI verdict",
+    scope: "Whether a pull request's CI answer is real: a conflicted PR that runs nothing, a closed PR or an Auto-fix event naming a stale head, check states that lag, a run cancelled by a rebase, the checks a PR never runs, a PR graded on its merge with main, and remote-check's verdict lines and exit codes.",
+    globs: [
+      "scripts/{remote-check,remote-check-plan,check-required-checks}.mjs",
+      "tests/remote-check*",
+    ],
+    keywords: ["remote-check", "no verdict", "stale head", "gh pr checks", "conflicted pr", "check state", "pr verdict"],
+    tables: [],
+  },
+  // 🔴 NOTES SPLIT 2026-12-19 (owner: "split the sessions and engineering notes under 30k"): the
+  // `engineering` notes file was 31,768 bytes, so its 13 notes about ROLL-UPS AND MERGING moved here.
+  // No rule moved; `engineering` keeps every glob, and its roll-up rules stay with it.
+  {
+    id: "engineering-merges",
+    title: "Engineering — roll-ups, merge approvals and the merge guards",
+    scope: "Roll-ups and merging: what a roll-up absorbs, closes or ships stale, a roll-up overtaken by its members, a merge approval that names a PR already gone, held PRs as drafts, and the merge guards that misread a concurrent merge or fire on another repository's PR.",
+    globs: [
+      "scripts/{rollup-,merge-checks-verdict}*",
+      "tests/rollup-*",
+    ],
+    keywords: ["roll-up", "rollup", "rollup-prs", "merge approval", "merge guard", "superseded"],
     tables: [],
   },
   // 🔴 SPLIT 2026-10-23, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: `engineering` reached
@@ -2877,6 +3254,21 @@ export const MODULES = [
     keywords: ["worktree", "worktrees", "primary checkout", "squash merge", "squash-merged", "branch", "husk", "parallel session", "parallel sessions", "session lock", "git worktree", "rerere"],
     tables: [],
   },
+  // 🔴 NOTES SPLIT 2026-12-19 (owner: "split the git-worktrees and database notes under 30k"). The
+  // `git-worktrees` notes file was 35,283 bytes against the 40,000 notes cap, so the 31 notes about
+  // RETIRING a worktree moved here. No rule moved: `git-worktrees` keeps every glob and all its rules,
+  // and this module's globs are the retirement scripts, so a session retiring a worktree loads the PAIR.
+  {
+    id: "git-worktrees-retire",
+    title: "Git worktrees — retiring a worktree, husks and deleting a branch",
+    scope: "Retiring a worktree and what can go wrong: the gates that say a worktree is safe to remove and how each can lie, husks and the processes and junctions that hold them, removing the worktree you are running in, deregistered and phantom folders, and deleting a branch and where its tip is archived.",
+    globs: [
+      "scripts/new-session.mjs",
+      "scripts/repo-doctor*",
+    ],
+    keywords: ["retire", "retire the worktree", "husk", "worktree remove", "delete its branch", "branch -D", "repo-doctor", "strip-idle"],
+    tables: [],
+  },
   {
     id: "sessions",
     title: "Sessions — the Claude Code harness, this laptop and the memory system",
@@ -2892,7 +3284,126 @@ export const MODULES = [
     keywords: ["worktree", "worktrees", "primary checkout", "parallel session", "parallel sessions", "session lock", "memory index", "module memory", "dev server", "claude code", "laptop"],
     tables: [],
   },
+  // 🔴 NOTES SPLIT 2026-12-19 (owner: "Cap module notes files at 40k too"). `sessions` held 173 notes in a
+  // 61,761-byte notes file against the new 40,000 cap, so three coherent groups of NOTES moved to the three
+  // children below. Each child has a short rules file of its own and no rule moved: every rule stays in
+  // `sessions`, which KEEPS EVERY GLOB, so a session in its files still loads the parent and its rules.
+  {
+    id: "sessions-machine",
+    title: "Sessions — the laptop, the spare laptop and Windows",
+    scope: "The owner's laptop and the spare: RAM, the pagefile and freezes, disks, drives and backups, the battery, Wi-Fi, Windows scheduled tasks and PowerShell traps, and the spare laptop's own setup, screen, disks and bans.",
+    globs: [
+      "scripts/setup-spare-laptop-windows.ps1",
+      "docs/agents-worktree-and-machine-limits.md",
+    ],
+    keywords: ["laptop", "spare laptop", "ram", "pagefile", "freeze", "commit limit", "scheduled task", "powershell", "disk", "battery", "wi-fi"],
+    tables: [],
+  },
+  {
+    id: "sessions-dev-servers",
+    title: "Sessions — dev servers, the browser pane and dev-auth",
+    scope: "Running and looking at the app locally: the dev server and its kills, webpack and Turbopack, the retired phx-live and phx-preview boxes, the browser pane and dev-auth, the owner's screen width, and proving a page or a 375px layout without a dev server.",
+    globs: [
+      "scripts/dev-server*",
+      "app/api/dev-auth/**",
+    ],
+    keywords: ["dev server", "dev-auth", "browser pane", "turbopack", "phx-live", "phx-preview", "port 3000"],
+    tables: [],
+  },
+  {
+    id: "sessions-claude-app",
+    title: "Sessions — the Claude desktop app, accounts, effort and usage",
+    scope: "The Claude desktop app and its accounts: the sidebar and session stores, app updates and rollbacks, the two Max accounts and the relay, model, effort and the compaction window, subagent tiering, usage drain, and why replies get slow.",
+    globs: [
+      ".claude/settings.json",
+    ],
+    keywords: ["desktop app", "claude app", "effort", "usage", "account", "sidebar", "compaction", "ghost text"],
+    tables: [],
+  },
+  // 🔴 NOTES SPLIT 2026-12-19, second pass (owner: "split the sessions and engineering notes under 30k"):
+  // `sessions` was back at 32,420 bytes after the first split, so its 10 notes about the MEMORY SYSTEM
+  // itself moved here. No rule moved; `sessions` keeps every glob, and these globs are a subset of its own.
+  {
+    id: "sessions-memory",
+    title: "Sessions — the memory system: module memory, the index and the cloud mirror",
+    scope: "The memory system itself: module memory's build, the strict check and the health list, its sizes (soft, split, max) and the 1,200-byte bullet limit, the upkeep that splits a module into continuations, the inbox of unfiled notes, the memory index floor, reachability, the cloud mirror and its refresh, and how to sweep the store for stale claims.",
+    globs: [
+      "scripts/module-memory/**",
+      "scripts/cloud-mirror/**",
+      "scripts/{sync-cloud-context,memory-index-budget,memory-index-reachability}*",
+      "docs/{module-memory,memory-index-budget}*",
+    ],
+    keywords: ["module memory", "memory index", "cloud mirror", "memory mirror", "reachability", "orphan notes", "stale citation", "memory upkeep", "memory health"],
+    tables: [],
+  },
+  // 🔴 NOTES SPLIT 2026-12-19, third pass (owner: "Split sessions notes", the notes file at 26,488 bytes against a
+  // 25k aim): its 11 notes about PARALLEL SESSIONS SHARING ONE CHECKOUT — two sessions fixing one bug, a peer's
+  // merge read as a refusal, a script writing the shared primary, a concurrent install — moved here VERBATIM.
+  // No rule moved; `sessions` keeps every glob.
+  {
+    id: "sessions-parallel",
+    title: "Sessions — parallel sessions sharing one checkout",
+    scope: "Several sessions at once: two sessions fixing the same bug or PR, a peer's merge that reads as a refusal, a script that writes the shared primary checkout, a concurrent install that makes node_modules look broken, the session lock, and the owner's model of one local session with cloud sessions beside it.",
+    globs: [
+      ".claude/hooks/{primary-write-guard,session-lock}.mjs",
+    ],
+    keywords: ["parallel session", "parallel sessions", "two sessions", "peer session", "session lock", "shared checkout", "swarm"],
+    tables: [],
+  },
 ];
+
+/**
+ * CONTINUATION MODULES — written by the memory fold, never by hand (owner, 2026-12-21: "Auto-Split:
+ * split big files automatically in an independent process").
+ *
+ * When a module's rules or notes pass the SPLIT size below, the fold (scripts/module-memory/maintain.mjs)
+ * moves its LAST rules — word for word — or its overflow notes into `<id>-continued` (then
+ * `-continued-2`, …) and records the pair here as `{ "<child>": "<parent>" }`. A continuation copies
+ * its parent's globs, keywords and tables, so it loads on exactly the same files and words: nothing
+ * that used to arrive stops arriving, and no session has to choose where a rule "belongs". It takes no
+ * NEW note of its own (the fold's classifier skips it); only the fold moves notes into it.
+ */
+export const CONTINUATIONS_FILE = "scripts/module-memory/continuations.json";
+const CONTINUED = /-continued(?:-\d+)?$/;
+
+/** The parent a continuation id belongs to (the id itself when it is no continuation). */
+export const rootOf = (id) => id.replace(CONTINUED, "");
+
+function readContinuations() {
+  try {
+    const file = fileURLToPath(new URL("./continuations.json", import.meta.url));
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    return {};
+  }
+}
+
+/** The continuation modules, built from their parents. An entry naming no hand module is skipped (build.mjs --check names it). */
+export function continuationModules(hand, pairs) {
+  const byId = new Map(hand.map((m) => [m.id, m]));
+  return Object.keys(pairs).sort().flatMap((child) => {
+    const parent = byId.get(pairs[child]);
+    if (!parent || byId.has(child)) return [];
+    const n = /-continued-(\d+)$/.exec(child)?.[1];
+    return [{
+      id: child,
+      title: `${parent.title} (continued${n ? `, part ${n}` : ""})`,
+      scope: `More of \`${parent.id}\`: the rules and notes the memory fold moved here word for word when \`${parent.id}\` grew past its split size. Same files, same words — it always loads together with \`${parent.id}\`.`,
+      globs: parent.globs,
+      keywords: parent.keywords,
+      tables: parent.tables,
+      continues: parent.id,
+    }];
+  });
+}
+
+export const CONTINUATIONS = readContinuations();
+
+/** @type {MemoryModule[]} */
+export const MODULES = [...HAND_MODULES, ...continuationModules(HAND_MODULES, CONTINUATIONS)];
+
+/** The ids written by hand, for a check that a continuation never shadows one. */
+export const HAND_MODULE_IDS = HAND_MODULES.map((m) => m.id);
 
 /** Notes that are true everywhere stay in the always-loaded MEMORY.md index. */
 export const GLOBAL = "global";
@@ -2915,11 +3426,50 @@ export const NOTES_DIR = ".claude/cloud-context/memory-mirror";
 export const MODULE_NOTES_DIR = ".claude/module-notes";
 export const notesFileOf = (id) => `${MODULE_NOTES_DIR}/${id}.md`;
 
-/** Ceiling for one module file — CI refuses a bigger one; split the module instead. */
-export const MODULE_FILE_MAX_BYTES = 72_000;
+/**
+ * THREE SIZES FOR EVERY MODULE FILE, AND ONLY THE LAST ONE EVER STOPS A PR (owner, 2026-12-21:
+ * "Soft Limit 40 KB … Extended Limit up to 100 KB, after confirming Claude's real limits … Auto-Split
+ * in an independent process"; account: docs/module-memory.md, "Self-managing memory").
+ *
+ *   SOFT  40,000  watched: `build.mjs --check` prints it, `--health` lists it. Never a failure.
+ *   SPLIT 80,000  the memory fold (three times a day) moves the newest rules or notes into a
+ *                 continuation module until the file is back under SPLIT_TARGET.
+ *   MAX  100,000  the one size the required check refuses: past it a file is closing on the limit
+ *                 below, and that is real damage, not upkeep.
+ *
+ * 🔴 WHY 100,000 IS SAFE — CLAUDE CODE'S REAL LIMIT, READ FROM ITS OWN DOCS ON 2026-12-21
+ * (code.claude.com/docs/en/memory, "Claude ignores the end of my subdirectory CLAUDE.md"): a path-scoped
+ * rules file over the per-file limit reaches Claude CUT — only its start. That limit is 40,000 characters
+ * with a 200K context window, and 150,000 on a 1M window for models after Opus/Sonnet 4.6. Every model
+ * this laptop runs — Opus 5.5, Sonnet 5.5, Haiku 5.5 — has the native 1M window
+ * (code.claude.com/docs/en/model-config, "Extended context"), and a byte is never fewer than a
+ * character, so a file under 100,000 bytes is a third under the real cut. Until 2026-12-21 the cap was
+ * 40,000 (19 Dec, "Cap module files at 40k"; 72,000 before), read from the 200K figure — which is why
+ * one night needed 19 split requests. 🔴 A session forced to a 200K window (CLAUDE_CODE_DISABLE_1M_CONTEXT=1,
+ * or an Opus/Sonnet 4.6 model without [1m]) would see only the first 40,000 characters of a bigger file:
+ * none runs that way today, and turning that on is the moment to lower SPLIT again.
+ * Older comments in this file that say "its 72,000-byte cap" or "the 40,000 cap" are dated history.
+ */
+export const MODULE_FILE_SOFT_BYTES = 40_000;
+export const MODULE_FILE_SPLIT_BYTES = 80_000;
+/** Where an auto-split leaves the file it split: room for a lot of rules before the next one. */
+export const MODULE_FILE_SPLIT_TARGET = 60_000;
+export const MODULE_FILE_MAX_BYTES = 100_000;
 
-/** Ceiling for one module's notes file — kept so the whole list still opens in ONE Read. Split the module instead. */
-export const NOTES_FILE_MAX_BYTES = 72_000;
+/**
+ * The same three sizes for a module's notes file. A notes file is never auto-loaded — a session opens it
+ * with Read, which returns up to 25,000 tokens a call and pages anything longer, so 100,000 bytes (about
+ * 25,000 tokens of these notes) still reads in one call. Until 2026-12-21 the cap was 40,000 (19 Dec,
+ * "Cap module notes files at 40k too"). The fold moves overflow notes to a continuation, by
+ * assignments.json, exactly as it moves rules.
+ */
+export const NOTES_FILE_SOFT_BYTES = 40_000;
+export const NOTES_FILE_SPLIT_BYTES = 80_000;
+export const NOTES_FILE_SPLIT_TARGET = 60_000;
+export const NOTES_FILE_MAX_BYTES = 100_000;
+
+/** Claude Code's own per-file cut for a path-scoped rules file on a 1M-window model, in characters. Documentation only — never a gate. */
+export const CLAUDE_CODE_RULES_FILE_CUT_CHARS = 150_000;
 
 /**
  * Glob -> RegExp. Supports `**` (any depth, including none when followed by `/`), `*` (one

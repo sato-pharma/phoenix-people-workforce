@@ -15,6 +15,10 @@ import { formatCoveringMessage } from "@/lib/recruitment/candidate-source-contex
 import { clearWhatsAppMessages, sweepOldWhatsAppMessages } from "@/lib/recruitment/inbound/whatsapp-message-buffer";
 import { downloadWhatsAppMedia, WhatsAppMediaTooLargeError } from "@/lib/recruitment/inbound/whatsapp-media";
 import { applyPendingClassification, sweepFinishedClassifications } from "@/lib/recruitment/inbound/whatsapp-classify-session";
+import { resumeInterruptedConversations } from "@/lib/recruitment/inbound/whatsapp-form-session";
+import { keepScreeningFormReady } from "@/lib/recruitment/inbound/whatsapp-form-publish";
+import { isScreeningFormEnabled } from "@/lib/recruitment/recruitment-settings-db";
+import { newerCvTakesTheChat, settleFileAfterAnsweredChat } from "@/lib/recruitment/inbound/whatsapp-answered-chat";
 import { decideWhatsAppCvFollowUps } from "@/lib/recruitment/inbound/whatsapp-cv-follow-ups";
 import { applyPendingExtraAnswers } from "@/lib/recruitment/inbound/whatsapp-screening-questions-session";
 import {
@@ -25,9 +29,17 @@ import { isWhatsAppAutoReplyEnabled, sendWhatsAppCvAcknowledgement } from "@/lib
 import { handleUnreadableWhatsAppCv } from "@/lib/recruitment/inbound/whatsapp-unreadable-cv";
 import { fetchAndParseEmailMessagesByUid } from "@/lib/recruitment/inbound/email-poller";
 import { fetchCvFromUrl } from "@/lib/recruitment/inbound/cv-link";
+import { metaFetchWithin } from "@/lib/recruitment/inbound/facebook-lead-graph";
+import { ingestFacebookLead } from "@/lib/recruitment/inbound/facebook-lead-intake";
 import { mirrorCandidateCvsToDrive } from "@/lib/recruitment/drive-cv-mirror";
-import { ingestInboundCv, maxInboundCvBytes, type InboundCvIntakeResult } from "@/lib/recruitment/inbound/cv-intake-service";
+import {
+  candidateAlreadyFiled,
+  ingestInboundCv,
+  maxInboundCvBytes,
+  type InboundCvIntakeResult,
+} from "@/lib/recruitment/inbound/cv-intake-service";
 import { notifyInboundIntakeDeadLetter } from "@/lib/recruitment/inbound/recruitment-notify";
+import type { MetaFetch } from "@/lib/satoslim-orders/meta/health";
 import {
   buildWhatsAppIntakeInput,
   isWhatsAppImportSender,
@@ -38,12 +50,16 @@ import {
   claimNextInbound,
   markInboundDone,
   markInboundFailure,
+  releaseInboundUntried,
+  shouldDeadLetter,
   type EmailQueuePayload,
   type InboundQueueRow,
   type WhatsAppQueuePayload,
 } from "@/lib/recruitment/inbound/intake-queue";
 
 const DEFAULT_MAX_ITEMS_PER_RUN = 10;
+/** All the time one drain may spend waiting for Meta's leads, so a slow Meta never holds up a CV. */
+const FACEBOOK_BUDGET_MS = 45_000;
 
 function maxItemsPerRun(): number {
   const raw = Number(process.env.RECRUITMENT_INBOUND_QUEUE_MAX_PER_RUN);
@@ -59,7 +75,7 @@ class IntakeErrorOutcome extends Error {
   }
 }
 
-async function processWhatsAppRow(payload: WhatsAppQueuePayload): Promise<InboundCvIntakeResult> {
+async function processWhatsAppRow(payload: WhatsAppQueuePayload, row: InboundQueueRow): Promise<InboundCvIntakeResult> {
   // A document/image with a failed media download now THROWS -> retried, never silently recorded
   // as ignored_no_attachment (the pre-queue bug that lost CVs on a transient Meta 5xx). An
   // oversized file is different: it will never be a valid CV, so it's terminal (ignored), not a
@@ -72,6 +88,7 @@ async function processWhatsAppRow(payload: WhatsAppQueuePayload): Promise<Inboun
       // Terminal, and until 2026-08-29 also SILENT in both directions: the applicant sent their CV
       // and heard nothing, and nobody was told. Tell them how to make it smaller, and page a human.
       await handleUnreadableWhatsAppCv({
+        caption: payload.caption,
         cause: "too_large",
         contactName: payload.contactName,
         deliveredToPhoneNumberId: payload.deliveredToPhoneNumberId,
@@ -94,6 +111,7 @@ async function processWhatsAppRow(payload: WhatsAppQueuePayload): Promise<Inboun
     deliveredToDisplayNumber: payload.deliveredToDisplayNumber,
     deliveredToPhoneNumberId: payload.deliveredToPhoneNumberId,
     document: { caption: payload.caption, filename: payload.filename, mediaId: payload.mediaId, mimeType: downloaded.mimeType },
+    formResponseJson: null,
     forwarded: payload.forwarded,
     from: payload.from,
     historical: payload.historical === true,
@@ -143,6 +161,8 @@ async function processWhatsAppRow(payload: WhatsAppQueuePayload): Promise<Inboun
 
   const result = await ingestInboundCv({ channel: "whatsapp", ...input, bulkArrival, reclaim: true });
   if (result.outcome === "error") throw new IntakeErrorOutcome("WhatsApp");
+  // An earlier attempt filed this CV and stopped. The record it made is what the rest of this goes on with.
+  if (result.outcome === "ignored_duplicate") result.candidateId = await candidateAlreadyFiled("whatsapp", payload.wamid);
 
   // Which follow-ups this CV earns. A username sender with no phone number gets the owner's mirror and
   // nothing keyed on, or sent to, a number — see whatsapp-cv-follow-ups.ts.
@@ -150,6 +170,7 @@ async function processWhatsAppRow(payload: WhatsAppQueuePayload): Promise<Inboun
     hasPhone: payload.from !== null,
     historical: payload.historical === true,
     isImport,
+    matchReason: result.matchReason,
     outcome: result.outcome,
   });
 
@@ -163,10 +184,38 @@ async function processWhatsAppRow(payload: WhatsAppQueuePayload): Promise<Inboun
   // conversation runs in seconds, the worker runs on a cron tick. When that happens the answers are
   // already stored against their number with no candidate to write them to, so they are applied
   // here, the moment the candidate exists. Best-effort and flag-gated.
-  if (followUps.applyAnswers && payload.from && result.candidateId) {
-    await applyPendingClassification({ candidateId: result.candidateId, waId: payload.from }).catch(() => {});
-    // Same race, for the admin-defined extra questions that can finish after the fixed six.
-    await applyPendingExtraAnswers({ candidateId: result.candidateId, waId: payload.from }).catch(() => {});
+  //
+  // A username sender's conversation is keyed on their user id, exactly as the webhook opened it.
+  const waId = payload.from ?? payload.userId ?? null;
+  let unsettled: unknown = null;
+  if (followUps.applyAnswers && waId && result.candidateId) {
+    let settled = false;
+    try {
+      // Sent after they had answered everything: it opened no conversation, so whose it is decides.
+      settled =
+        payload.historical !== true &&
+        (await settleFileAfterAnsweredChat({
+          candidateId: result.candidateId,
+          contactName: payload.contactName,
+          cvWamid: payload.wamid,
+          lastTry: shouldDeadLetter(row.attempts, row.max_attempts),
+          phoneNumberId: payload.deliveredToPhoneNumberId,
+          queuedAt: row.created_at,
+          senderPhone: payload.from ? `+${payload.from}` : null,
+          sentAt: payload.sentAt ?? null,
+          waId,
+        }));
+    } catch (error) {
+      unsettled = error;
+    }
+    if (!settled && !unsettled) {
+      if (payload.historical !== true) {
+        await newerCvTakesTheChat({ candidateId: result.candidateId, contactName: payload.contactName, cvWamid: payload.wamid, waId }).catch(() => {});
+      }
+      await applyPendingClassification({ candidateId: result.candidateId, waId }).catch(() => {});
+      // Same race, for the admin-defined extra questions that can finish after the fixed six.
+      await applyPendingExtraAnswers({ candidateId: result.candidateId, waId }).catch(() => {});
+    }
   }
 
   // File the CV into the owner's Google Drive, under the region/area folders that mirror the
@@ -220,6 +269,7 @@ async function processWhatsAppRow(payload: WhatsAppQueuePayload): Promise<Inboun
   // not beside the text-only branch in the webhook. Never throws; guards live in the handler.
   if (result.outcome === "ignored_unsupported_attachment") {
     await handleUnreadableWhatsAppCv({
+      caption: payload.caption,
       cause: "not_recognised",
       contactName: payload.contactName,
       deliveredToPhoneNumberId: payload.deliveredToPhoneNumberId,
@@ -231,6 +281,16 @@ async function processWhatsAppRow(payload: WhatsAppQueuePayload): Promise<Inboun
       username: payload.username ?? null,
       waId: payload.from,
       wamid: payload.wamid,
+    });
+  }
+
+  // Last, so nothing above is lost or done twice. The row is tried again and finds its CV filed; after the last
+  // try it is closed all the same, because "a CV was lost" would be untrue.
+  if (unsettled) {
+    if (!shouldDeadLetter(row.attempts, row.max_attempts)) throw unsettled;
+    logError("A file sent after a finished WhatsApp chat could not be matched to its answers", {
+      error: unsettled,
+      labels: { event: "whatsapp_answered_chat_file_failed", wamid: payload.wamid },
     });
   }
   return result;
@@ -297,17 +357,36 @@ export async function drainInboundIntake(maxItems: number = maxItemsPerRun()): P
   // webhook hot path — best-effort, never blocks the drain.
   await sweepOldWhatsAppMessages().catch(() => {});
 
+  // An answer that was saved while the server restarted, so nothing followed it: the conversation is
+  // carried on. First, because the sweep below closes the same conversation without a word. Same contract
+  // as the sweep above: once per tick, best-effort, never blocks the drain.
+  await resumeInterruptedConversations().catch(() => {});
+
   // Conversations that answered every question but never reached finishSession. Nothing else in the
   // system closes one, and an open row swallowed every later CV from that number until the re-ask
-  // landed. Same contract as the sweep above: once per tick, best-effort, never blocks the drain.
+  // landed. Same contract.
   await sweepFinishedClassifications().catch(() => {});
 
+  // The one-page form: after a design change it is published here, so that no applicant waits for it.
+  await isScreeningFormEnabled()
+    .then((enabled) => (enabled ? keepScreeningFormReady() : undefined))
+    .catch(() => {});
+
+  const facebookSpentAt = Date.now() + FACEBOOK_BUDGET_MS;
+  const facebookFetch = metaFetchWithin(FACEBOOK_BUDGET_MS);
   for (let i = 0; i < maxItems; i += 1) {
     const [row] = await claimNextInbound(1);
     if (!row) break;
 
+    // This run's time for Meta is used up: a lead claimed now would fail without Meta being asked, and lose
+    // one of its attempts for nothing. It goes back as it was and is tried on a later run.
+    if (row.payload.kind === "facebook" && Date.now() >= facebookSpentAt) {
+      await releaseInboundUntried(row).catch(() => {});
+      continue;
+    }
+
     try {
-      const result = await processRow(row);
+      const result = await processRow(row, facebookFetch);
       await markInboundDone(row.id);
       results.push({ channel: row.channel, id: row.id, outcome: result.outcome, status: "done" });
     } catch (error) {
@@ -336,6 +415,13 @@ export async function drainInboundIntake(maxItems: number = maxItemsPerRun()): P
   return { processed: results.length, results };
 }
 
-function processRow(row: InboundQueueRow): Promise<InboundCvIntakeResult> {
-  return row.payload.kind === "whatsapp" ? processWhatsAppRow(row.payload) : processEmailRow(row.payload);
+function processRow(row: InboundQueueRow, facebookFetch: MetaFetch): Promise<InboundCvIntakeResult> {
+  switch (row.payload.kind) {
+    case "whatsapp":
+      return processWhatsAppRow(row.payload, row);
+    case "facebook":
+      return ingestFacebookLead(row.payload, facebookFetch);
+    default:
+      return processEmailRow(row.payload);
+  }
 }

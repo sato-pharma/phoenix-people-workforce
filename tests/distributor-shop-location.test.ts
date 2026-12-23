@@ -8,7 +8,10 @@ import { otherBookPairs } from "../src/lib/phoenix-crm/potential-sales-rules.ts"
 import { linkCustomerPharmacies, loadPharmacySightings, sheetShopSightings, sheetSourceText } from "../src/lib/phoenix-crm/server/customer-potential.ts";
 import { sheetRowCanBePinned, type SheetPharmacy } from "../src/lib/venues/distributor-address-pin.ts";
 import {
+  ownerSaidOneShop,
   bookOf,
+  EVERY_LINES_NAMED_SHOPS,
+  isOfferedToEveryLine,
   linksAnyDistributor,
   SHOP_BOOK_CODES,
   shopBookOf,
@@ -211,6 +214,65 @@ async function aDamanhourShopIsSearchedFromDamanhour() {
   assert.deepEqual(asked, [{ centre: DAMANHOUR, words: "صيدلية احمد يحيى دمنهور، دمنهور" }], "🔴 and the search itself is asked around Damanhour");
 }
 
+/**
+ * Two villages too far from their brick's one town centre (owner, 22 Dec 2026, Ahmed Abd-Elnaim's Minia 2 sheet:
+ * "find a Google pin since they have codes"). The rows and Google's point are the real ones of that day.
+ */
+const BADRAMAN = { latitude: 27.66577, longitude: 30.7420257 };
+const RAWDA = { latitude: 27.8003229, longitude: 30.8609387 };
+
+function twoVillagesAreSearchedFromTheirOwnCentre() {
+  const deirMawas = (address: string, name: string) => sheet({ address, brickCentre: { latitude: 27.6403156, longitude: 30.8517334 }, brickId: "B132-36", brickName: "دير مواس", name });
+  const mallawi = (address: string, name: string) => sheet({ address, brickCentre: { latitude: 27.735907, longitude: 30.844808 }, brickId: "B204-2", brickName: "ملاوى", name });
+
+  const shaimaa = deirMawas("البدرمان ـ مركز ديرمواس ـ المن", "الشيماء عادل الجديدة ـ البدرم");
+  const googles = { lat: 27.6659002, lng: 30.7402678 };
+  assert.equal(verdictFromThePoint(shaimaa, "g1", googles).verdict, "far_from_brick", "from the دير مواس centre, 11.3 km away, the village's shop is refused");
+  assert.deepEqual([searchedFromItsTown(shaimaa).brickCentre, searchedFromItsTown(shaimaa).brickName], [BADRAMAN, "البدرمان"], "🔴 an البدرمان shop is searched around البدرمان");
+  assert.equal(verdictFromThePoint(searchedFromItsTown(shaimaa), "g1", googles).verdict, "located", "🔴 and Google's صيدلية الشيماء عادل, 351 m from Dr منصور's clinic, is placed");
+  assert.equal(verdictFromTheListing(searchedFromItsTown(shaimaa), "g1", { closed: false, name: "صيدلية الشيماء عادل", status: "found", ...googles }).verdict, "located", "the listing bears its name");
+  assert.equal(shopSearchWords(searchedFromItsTown(shaimaa)), "صيدلية الشيماء عادل الجديدة ـ البدرم، البدرمان", "the search names the village");
+  assert.deepEqual(searchedFromItsTown(deirMawas("ش المرسى بو العباس", "مصطفى سيد البدرمان ن.م")).brickCentre, BADRAMAN, "an address naming no village: the name says which");
+  assert.equal(searchedFromItsTown(deirMawas("ش الجيش ديرمواس", "حمادة محمود")).brickName, "دير مواس", "a دير مواس shop keeps its brick's centre");
+
+  const nadia = mallawi("قرية الروضة ملوىمايكل عادل", "ناديه محمد");
+  assert.deepEqual([searchedFromItsTown(nadia).brickCentre, searchedFromItsTown(nadia).brickName], [RAWDA, "الروضة"], "🔴 a الروضة shop is searched around الروضة, 7 km from the ملوى centre");
+  assert.equal(verdictFromThePoint(searchedFromItsTown(nadia), "g2", { lat: 27.7978548, lng: 30.8584311 }).verdict, "located", "a point by Dr زين's clinic is placed");
+  assert.deepEqual(searchedFromItsTown(mallawi("الروضه البلد", "")).brickCentre, RAWDA, "the sheet's الروضه, with ه, is the village too");
+  assert.equal(searchedFromItsTown(mallawi("ش الجلاء ملوى", "هاني شوقي")).brickName, "ملاوى", "a ملوى shop keeps its brick's centre");
+}
+
+/**
+ * Seven villages from the Pedia sheets (owner, 22 Dec 2026: "FIND THE PEDIA NOW", then "deep audit, find an accurate
+ * location"). The rows, the brick centres and Google's points are the real ones of that day; each point stands in the
+ * village OpenStreetMap names, and العباسية's beside Google's own العباسية post office.
+ */
+function sevenPediaVillagesAreSearchedFromTheirOwnCentre() {
+  const cases: Array<{ address: string; brick: [string, string, number, number]; google: [number, number]; name: string; village: string }> = [
+    { address: "دمياط الجديدة . الحي الخامس .", brick: ["B207-1", "دمياط", 31.41754, 31.81444], google: [31.43312, 31.65256], name: "رشا ايوب دمياط الجديدة", village: "دمياط الجديدة" },
+    { address: "العباسية مركز كفر سعد", brick: ["B207-6", "كفر سعد", 31.35397, 31.68491], google: [31.39097, 31.63981], name: "الطبلاوي كفر سعد", village: "العباسية" },
+    { address: "دفش - سمالوط", brick: ["B130-38", "سمالوط", 28.31395, 30.71034], google: [28.36095, 30.71391], name: "ميرفت نصحى-دفش", village: "دفش" },
+    { address: "بنى محمد المراونه- مركز ابنوب", brick: ["B161-M1", "أبنوب", 27.26498, 31.15409], google: [27.28331, 31.07231], name: "احمد عبد الباسط- بنى محمد", village: "بني محمديات" },
+    { address: "ش الفداء ابشنا بم", brick: ["B191-2", "مدينة بنى سويف", 29.06613, 31.09939], google: [29.14654, 31.05171], name: "احمد محمد شعبان", village: "إبشنا" },
+    { address: "قرية كوم الفرج مركز ابو المطام", brick: ["B155-1", "أبو المطامير", 30.91176, 30.17185], google: [30.97631, 30.05538], name: "فؤاد عبد الهادى سلام كوم الفرج", village: "كوم الفرج" },
+    { address: "منيه شنتنا عياش المحله", brick: ["B192-1", "المحله الكبرى", 30.96967, 31.16808], google: [30.92937, 31.13659], name: "الاء محمد عصام الدين الباز", village: "منية شنتنا عياش" },
+  ];
+  for (const c of cases) {
+    const shop = sheet({ address: c.address, brickCentre: { latitude: c.brick[2], longitude: c.brick[3] }, brickId: c.brick[0], brickName: c.brick[1], name: c.name });
+    const point = { lat: c.google[0], lng: c.google[1] };
+    assert.equal(verdictFromThePoint(shop, "g", point).verdict, "far_from_brick", `from the ${c.brick[1]} centre, the ${c.village} shop is refused`);
+    assert.equal(searchedFromItsTown(shop).brickName, c.village, `🔴 a ${c.village} shop is searched around ${c.village}`);
+    assert.equal(verdictFromThePoint(searchedFromItsTown(shop), "g", point).verdict, "located", `🔴 and Google's listing in ${c.village} is placed`);
+  }
+  const damietta = (address: string, name = "محمد") => searchedFromItsTown(sheet({ address, brickCentre: { latitude: 31.41754, longitude: 31.81444 }, brickId: "B207-1", brickName: "دمياط", name })).brickName;
+  assert.equal(damietta("32840الحى الخامس مج28قطعه", "محمد جمال بحيرى"), "دمياط الجديدة", "the Ibn Sina row names only its district, and the fifth district is New Damietta's");
+  assert.equal(damietta("دمياط – شارع الكوبري الجديد"), "دمياط", "🔴 old Damietta's new bridge is not New Damietta");
+  assert.equal(damietta("كفر سعددمياط ش المستشفى الجديدة"), "دمياط", "nor is a new hospital");
+  assert.equal(damietta("0 دمياط", "وليد دمياط الجديدة"), "دمياط الجديدة", "an address naming no district: the name says New Damietta");
+  const kafrSaad = (name: string) => searchedFromItsTown(sheet({ address: "ش الجيش كفر سعد", brickCentre: { latitude: 31.35397, longitude: 31.68491 }, brickId: "B207-6", brickName: "كفر سعد", name })).brickName;
+  assert.equal(kafrSaad("محمد العباسي"), "كفر سعد", "a pharmacist called العباسي is not the village العباسية");
+}
+
 async function theSearchAsksForTheIdAlone() {
   const key = process.env.GOOGLE_MAPS_SERVER_KEY;
   process.env.GOOGLE_MAPS_SERVER_KEY = "test-key";
@@ -402,6 +464,25 @@ async function aCustomerOfBothDistributorsIsOneShop() {
     assert.deepEqual(long[0].codes, { ibnSina: null, pharmaOverseas: "0001556095/1512197" }, "a link holds 30 characters: the codes that fit are kept, and a code too short for a link is not one of them");
     const two = await sheetShopSightings([shop("ibn_sina", "111", 400, { placeId: "g1" }), shop("ibn_sina", "222", 400, { placeId: "g1", name: "ص الشفاء" })]);
     assert.deepEqual(recommendPharmacies(two, CLINICS), [], "🔴 two codes of one book at one place under two names: which shop stands there is unknown, so neither is offered");
+    // 🔴 الشيماء عادل (owner, 22 Dec 2026: "Yes, one shop"): his word about these two codes, and no other.
+    const shaimaa = (first: string, second: string) => sheetShopSightings([
+      shop("pharma_overseas", first, 200, { placeId: "g-shaimaa", name: "الشيماء عادل الجديدة ـ البدرم", address: "البدرمان ـ مركز ديرمواس ـ المن" }),
+      shop("pharma_overseas", second, 200, { placeId: "g-shaimaa", name: "ن.م الشيماء عادل البدرمان", address: "نزلة البدرمان ديرمواس المنيا" }),
+    ]);
+    const said = await shaimaa("1581383", "0001572095");
+    assert.equal(recommendPharmacies(said, CLINICS).length, 1, "🔴 two codes the owner said are one shop are offered, once");
+    assert.deepEqual(said[0].codes, { ibnSina: null, pharmaOverseas: "1581383/0001572095" }, "and the link carries both, so the sales of both count");
+    assert.deepEqual(recommendPharmacies(await shaimaa("1581383", "1572096"), CLINICS), [], "🔴 the same names under a code he did not name stay held back");
+    assert.equal(ownerSaidOneShop("ibn_sina", ["1581383", "1572095"]), false, "🔴 his word is about the Pharma Overseas codes, never the same codes in another book");
+    // 🔴 مينا جورجى / ميرا ملاك (owner, 22 Dec 2026: "مكان ميرا ملاك هي نفس الصيدليه"), Ibn Sina 406104 and 445691.
+    const mina = await sheetShopSightings([
+      shop("ibn_sina", "406104", 300, { placeId: "g-mina", name: "مينا جورجى", address: "ش بورسعيد العدوه بم" }),
+      shop("ibn_sina", "445691", 300, { placeId: "g-mina", name: "ميرا ملاك", address: "ش الشئون الاجتماعيةالعدوهبم" }),
+      shop("pharma_overseas", "0001552198", 300, { placeId: "g-mina", name: "ميرا ملاك-العدوه", address: "ش الشئون الاجتماعيه-العدوه-الم" }),
+    ]);
+    assert.equal(recommendPharmacies(mina, CLINICS).length, 1, "🔴 Ibn Sina 406104 and 445691 are one shop on his word, offered once");
+    assert.deepEqual(mina[0].codes, { ibnSina: "406104/445691", pharmaOverseas: "0001552198" }, "and the link carries both Ibn Sina codes, so the sales of both count");
+    assert.equal(ownerSaidOneShop("pharma_overseas", ["406104", "445691"]), false, "🔴 his word is about the Ibn Sina codes alone");
   });
 }
 
@@ -586,11 +667,68 @@ async function theCnsLineIsOfferedEveryDistributor() {
   assert.deepEqual([otherBookPairs(null), otherBookPairs("ramco:1")], [[], []]);
 }
 
+/**
+ * 🔴 The owner's named EPDA shops are offered to every line, and nothing else of the book (22 Dec 2026, of Mohamed
+ * Hamed's Anti Infective doctors: "make an exception and put it under its EPDA code").
+ */
+async function theOwnersNamedShopsAreOfferedToEveryLine() {
+  assert.deepEqual(EVERY_LINES_NAMED_SHOPS.map((named) => `${named.book}:${named.code}`), ["epda:164070", "epda:1504635", "epda:1505752", "ramco:8070110"], "🔴 his four shops, by their own codes");
+  // 🔴 عبدالنبي حجازي is on EPDA's Pharmacies list (EP-PHS), whose codes repeat across bricks: its sales are read by its
+  // code AND its brick, and never from EPDA's own channels, which may give the same code to another shop.
+  const pairText = (entries: string[]) => otherBookPairs(entries).map((pair) => `${pair.distributorCode}|${pair.codeKey}|${pair.brickId ?? ""}`);
+  assert.deepEqual(pairText(["epda:1505752"]), ["EP-PHS|1505752|B11-11"], "🔴 the EP-PHS shop is read by its code and its brick alone");
+  assert.deepEqual(pairText(["epda:0001505752"]), ["EP-PHS|1505752|B11-11"], "the code's leading zeros change nothing");
+  assert.deepEqual(pairText(["epda:164070"]), ["EP|164070|", "EP-BK|164070|"], "a named shop of EPDA's own channels is read from both");
+  assert.deepEqual(pairText(["ramco:1505752"]), ["RM|1505752|", "RM-T|1505752|"], "the same code in another book is that book's shop");
+  assert.deepEqual(
+    [
+      isOfferedToEveryLine({ book: "epda", code: "164070" }),
+      isOfferedToEveryLine({ book: "epda", code: "0001504635" }),
+      isOfferedToEveryLine({ book: "epda", code: "164071" }),
+      isOfferedToEveryLine({ book: "ramco", code: "164070" }),
+      isOfferedToEveryLine({ book: "ibn_sina", code: "5" }),
+      // Owner, 22 Dec 2026, of Yara Youssef's Pedia doctors in El Manzala: "Offer it to every line" (Ramco's التعاون).
+      isOfferedToEveryLine({ book: "ramco", code: "8070110" }),
+      isOfferedToEveryLine({ book: "ramco", code: "8070111" }),
+      isOfferedToEveryLine({ book: "epda", code: "8070110" }),
+    ],
+    [true, true, false, false, true, true, false, false],
+    "🔴 one shop by its code in its own book, never the book's other shops and never the same code in another book",
+  );
+
+  const fresh = { located_at: new Date().toISOString() };
+  const world: StandIn = {
+    tables: {
+      [LINKS]: [],
+      [TABLE]: [
+        located("1504635", 300, { ...fresh, book: "epda", distributor_code: "EP", google_place_id: "g-tiba", sheet_name: "طيبة - عين شمس" }),
+        located("777888", 500, { ...fresh, book: "epda", distributor_code: "EP", google_place_id: "g-other", sheet_name: "ص الشفاء" }),
+      ],
+      phoenix_crm_customers: customers(),
+      phoenix_crm_places: clinics(),
+    },
+  };
+  const antiInfective = (): PhoenixCrmViewer => {
+    const viewer = theRep();
+    const seat = { ...viewer.ownTerritories[0], lineCode: "anti_infective", lineName: "Anti Infective" } as OrgSeat;
+    return { ...viewer, org: { seats: new Map([[SEAT, seat]]) }, ownTerritories: [seat] } as unknown as PhoenixCrmViewer;
+  };
+  await withPostgrestStandIn(world, async (seen) => {
+    const offered = recommendPharmacies(await loadPharmacySightings(CLINICS), CLINICS);
+    assert.deepEqual(offered.map((candidate) => candidate.linkKey), ["manual:epda:1504635"], "🔴 another line is offered the named EPDA shop, and not the book's other one");
+    await linkCustomerPharmacies(antiInfective(), { customerId: CUSTOMER, picks: [offered[0].key], seatId: SEAT, test: "0" });
+    const row = writtenRow(writesTo(seen, LINKS)[0]);
+    assert.deepEqual([row.pharmacy_key, row.ibn_sina_code, row.pharma_overseas_code, row.other_distributor_codes], ["manual:epda:1504635", null, null, ["epda:1504635"]], "🔴 the link keeps the EPDA code, so its sales are read");
+  });
+}
+
 export async function runDistributorShopLocationTests(): Promise<void> {
   theRule();
   theWordsAskedAreTheMeasuredOnes();
   await theSearchAsksForTheIdAlone();
   await aDamanhourShopIsSearchedFromDamanhour();
+  twoVillagesAreSearchedFromTheirOwnCentre();
+  sevenPediaVillagesAreSearchedFromTheirOwnCentre();
   await everyShopIsSearchedAndItsPlaceChecked();
   await theMonthsFreeAllowanceIsNeverPassed();
   await aFailedLookupIsKeptNowhere();
@@ -601,5 +739,6 @@ export async function runDistributorShopLocationTests(): Promise<void> {
   await aPlaceAPersonRecordedWins();
   await theRepLinksAShopOfTheSheet();
   await theCnsLineIsOfferedEveryDistributor();
+  await theOwnersNamedShopsAreOfferedToEveryLine();
   console.log("distributor-shop-location: PASS");
 }

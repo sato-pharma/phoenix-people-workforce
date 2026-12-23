@@ -60,6 +60,9 @@ export type AiCallComponent =
   // ticks each day himself — it never covers a day. One call per month opened, on his own screen.
   | "private_calendar_day_questions"
   | "sales_ai_provider"
+  // `satoslim_comments` reads a public comment under a Satoslim post that the reply rules could not understand (owner,
+  // 23 Dec 2026): one short call, and a second only when the first says it is a price question. Satoslim's key alone pays.
+  | "satoslim_comments"
   // `satoslim_whatsapp` reads what a Satoslim buyer wrote when the order-confirmation bot’s own rules could not
   // (owner, 7 Dec 2026). One short call per unread message, at most 15 a chat, so its cost is answered on its own line.
   | "satoslim_whatsapp"
@@ -78,8 +81,15 @@ export type AiCallComponent =
  * "AI call failed — Shared OpenAI client: account out of credit" rows for 58 CV reads Claude had answered
  * in full, and they were read as dead extractions. A leg the next provider is about to be asked for is
  * reported as `failed_over`; only the leg nothing follows is a failure.
+ *
+ * 🔴 `read_again` IS AN ANSWER THAT RAN OUT OF ROOM WHILE ITS CALLER READS THE SAME PICTURE AGAIN IN
+ * PARTS, AND IT IS NOT AN AI FAILURE EITHER (owner, 20 Dec 2026: "Stop the false errors"). The signboard
+ * reader's whole-photo read of a full doctors' board fills its answer by design and is read again in four
+ * quarters (`readInParts`); between 13:08 and 13:10 Cairo that day five photos of one medical centre
+ * wrote seven "ran out of room" errors while four of its five places matched. Only a caller that does
+ * read again asks for it (`outOfRoomIsReadAgain`), and each quarter's read reports for itself.
  */
-type AiCallStatus = "success" | "error" | "failed_over";
+type AiCallStatus = "success" | "error" | "failed_over" | "read_again";
 
 /**
  * The ACCOUNT a call was billed to, which is what the out-of-credit alarm names and where its credit is added.
@@ -90,7 +100,17 @@ type AiCallStatus = "success" | "error" | "failed_over";
  * OpenAI. Every call site says which leg it ran.
  */
 // `cloudflare` is Workers AI (15 Dec 2026): the second reader of CVs for meaning, behind OpenAI (src/lib/ai/cloudflare-embeddings.ts).
-export type AiCallProvider = "anthropic" | "anthropic_backup" | "cloudflare" | "generic" | "google" | "groq" | "openai" | "openrouter";
+// `anthropic_satoslim` is the Anthropic key only Satoslim's WhatsApp and comment readers may spend (21 Dec 2026, ANTHROPIC_API_KEY_SATOSLIM).
+export type AiCallProvider =
+  | "anthropic"
+  | "anthropic_backup"
+  | "anthropic_satoslim"
+  | "cloudflare"
+  | "generic"
+  | "google"
+  | "groq"
+  | "openai"
+  | "openrouter";
 
 export type AiCallRecord = {
   component: AiCallComponent;
@@ -115,6 +135,7 @@ export type AiCallRecord = {
 const PROVIDER_LABELS: Record<AiCallProvider, string> = {
   anthropic: "Anthropic",
   anthropic_backup: "Anthropic backup",
+  anthropic_satoslim: "Anthropic Satoslim",
   cloudflare: "Cloudflare Workers AI",
   generic: "The AI provider",
   google: "Google Gemini",
@@ -142,6 +163,7 @@ const COMPONENT_LABELS: Record<AiCallComponent, string> = {
   private_calendar_day_questions: "Private Calendar — suggesting the days a manager was with the line's training",
   sales_ai_provider: "Sales AI provider",
   sales_normalizer_ai_suggest: "Sales normalizer — AI suggest",
+  satoslim_comments: "Satoslim comments — reading a public comment the reply rules could not understand",
   satoslim_whatsapp: "Satoslim WhatsApp — reading what a buyer wrote to the order bot",
   sales_weekly_ai_verify: "Weekly sales — AI verify",
   support_bot: "Phoenix Support — reading what an employee wrote to the bot",
@@ -260,6 +282,9 @@ function describeCode(errorCode: string | undefined): string {
  */
 export function buildAiFailureEvent(record: AiCallRecord): Parameters<typeof logAppError>[0] | null {
   if (record.status === "success") return null;
+  // Its caller is already reading the same picture again in parts, and a part that fails writes its own
+  // row. The Langfuse trace still carries this leg (dispatchAiCall sends it before asking here).
+  if (record.status === "read_again") return null;
 
   const label = COMPONENT_LABELS[record.component] ?? record.component;
   const rescued = record.status === "failed_over";

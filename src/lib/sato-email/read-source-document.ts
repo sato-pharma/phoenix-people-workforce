@@ -1,9 +1,10 @@
 /**
  * Sato composer — reading the document the sender uploaded.
  *
- * The server half of `source-document.ts`: this is where pdf-parse, mammoth and word-extractor are
- * allowed to live. It reads the words out of a file and answers with them; it decides nothing about
- * the email, writes nothing, stores nothing, and the bytes never leave the request.
+ * The server half of `source-document.ts`. It reads the words out of a file and answers with them;
+ * it decides nothing about the email, writes nothing, stores nothing, and the bytes never leave the
+ * request. The libraries that read the bytes (pdf-parse, mammoth, word-extractor, the unzip) run in
+ * the bounded thread of `cv-text-isolation.ts`, never in this process — see below.
  *
  * Written here rather than reusing `extractRawTextFromFile` from the recruitment module, which does
  * the same two library calls: that file also top-level-imports the OpenAI client and the Supabase
@@ -12,11 +13,22 @@
  * character count — ARE shared, from `source-document.ts` and `cv-text-layer.ts`.
  */
 
-import * as mammoth from "mammoth";
-import { PDFParse } from "pdf-parse";
-import WordExtractor from "word-extractor";
-
 import { isLegacyDocBytes } from "@/lib/recruitment/cv-file-kind";
+import {
+  convertDocxToHtmlInWorker,
+  CvParseIsolationUnavailableError,
+  CvParseLimitError,
+  type IsolatedParseOptions,
+  parseCvTextInWorker,
+  readZipPartsInWorker,
+} from "@/lib/recruitment/cv-text-isolation";
+import {
+  documentHtmlText,
+  PRESENTATION_PARTS,
+  presentationText,
+  WORKBOOK_PARTS,
+  workbookText,
+} from "@/lib/sato-email/office-text";
 import {
   capSourceText,
   chooseSourceRoute,
@@ -46,29 +58,45 @@ export type SatoSourceRead = {
   truncated: boolean;
 };
 
-async function pdfText(bytes: Buffer): Promise<string> {
-  const parser = new PDFParse({ data: bytes });
-  try {
-    // parseHyperlinks for the same reason the CV path turns it on: a policy's own links live in the
-    // PDF's annotations, not in its text layer, and an address the sender's document carries is an
-    // address the assistant is allowed to keep. Without this they are dropped, and a draft that
-    // reproduced one would be refused as a minted link.
-    const result = await parser.getText({ parseHyperlinks: true });
-    return result.text ?? "";
-  } finally {
-    await parser.destroy();
-  }
+// 🔴 EVERY LIBRARY CALL RUNS IN THE BOUNDED THREAD (owner, 19 December 2026: "Isolate the reader").
+// pdf-parse, mammoth, word-extractor and the unzip used to run INSIDE the web process that answers every
+// page and runs payroll, with no limit on time or memory: one pathological PDF, Word file or workbook
+// could hold it. They now run in the CV inbox's thread (`cv-text-isolation.ts`): past 384 MB of memory
+// or 30 seconds it is stopped, and this request gets an error while the web process carries on. Only the
+// pure shaping of the text (`office-text.ts`) runs here, and it stops once it has written past what
+// the assistant reads.
+
+async function pdfText(bytes: Buffer, isolation: IsolatedParseOptions): Promise<string> {
+  // getText({ parseHyperlinks: true }), as before: a policy's own links live in the PDF's annotations,
+  // not in its text layer, and an address the sender's document carries is one the assistant may keep.
+  return parseCvTextInWorker(bytes, "pdf", isolation);
 }
 
-async function wordText(bytes: Buffer): Promise<string> {
+async function wordText(bytes: Buffer, isolation: IsolatedParseOptions): Promise<string> {
   // The bytes decide, never the label — a Word 97-2003 binary handed to mammoth dies with an
   // unreadable unzip error, and this corpus has files labelled both ways round.
-  if (isLegacyDocBytes(bytes)) {
-    const document = await new WordExtractor().extract(bytes);
-    return document.getBody() ?? "";
-  }
-  const result = await mammoth.extractRawText({ buffer: bytes });
-  return result.value ?? "";
+  if (isLegacyDocBytes(bytes)) return parseCvTextInWorker(bytes, "doc", isolation);
+  // 🔴 HTML, NOT RAW TEXT (owner, 19 December 2026, gap 1). `extractRawText` put every table cell
+  // on a line of its own, so a four-column rate card reached the assistant as forty loose figures,
+  // and it dropped every link's address. The HTML keeps the rows and the addresses, and
+  // `documentHtmlText` reads it back as lines and `| a | b |` rows. Pictures are left out at the
+  // source: an inline logo is not words, and base64 of it would only be carried to be thrown away.
+  return documentHtmlText(await convertDocxToHtmlInWorker(bytes, isolation));
+}
+
+/**
+ * Unpacked, a workbook or a deck is many times its zipped size, and a crafted file can claim
+ * gigabytes behind a few kilobytes. The thread counts the parts BEFORE any is inflated, and a file
+ * whose parts would come to more than this is refused as damaged rather than unpacked.
+ */
+const MAX_UNZIPPED_CHARS = 60 * 1024 * 1024;
+
+async function sheetText(bytes: Buffer, isolation: IsolatedParseOptions): Promise<string> {
+  return workbookText(await readZipPartsInWorker(bytes, WORKBOOK_PARTS, MAX_UNZIPPED_CHARS, isolation));
+}
+
+async function slidesText(bytes: Buffer, isolation: IsolatedParseOptions): Promise<string> {
+  return presentationText(await readZipPartsInWorker(bytes, PRESENTATION_PARTS, MAX_UNZIPPED_CHARS, isolation));
 }
 
 /**
@@ -82,8 +110,11 @@ export async function readSatoSourceDocument(input: {
   bytes: Buffer;
   contentType: string;
   fileName: string;
+  /** The bounded thread's test seam (a shorter deadline, a thread that cannot start). Production never sets it. */
+  isolation?: IsolatedParseOptions;
 }): Promise<SatoSourceRead> {
   const { bytes, contentType, fileName } = input;
+  const isolation = input.isolation ?? {};
   if (bytes.length === 0) {
     throw new SatoSourceDocumentError("document_empty", "That file is empty.");
   }
@@ -98,7 +129,15 @@ export async function readSatoSourceDocument(input: {
   if (kind === "unsupported") {
     throw new SatoSourceDocumentError(
       "document_unsupported",
-      "That file cannot be read. Upload a PDF, a Word file, a web page, a text or CSV file, or a picture of the document.",
+      "That file cannot be read. Upload a PDF, a Word, Excel or PowerPoint file, a web page, a text or CSV file, or a picture of the document.",
+    );
+  }
+  if (kind === "heic") {
+    // The composer converts an iPhone photo to JPEG before it leaves the sender's screen, so one
+    // that arrives here as HEIC is one that browser could not open. The model cannot read HEIC.
+    throw new SatoSourceDocumentError(
+      "document_unsupported",
+      "That iPhone photo could not be opened on this screen. Take a screenshot of it, or share it as a JPEG, and upload that.",
     );
   }
 
@@ -128,17 +167,34 @@ export async function readSatoSourceDocument(input: {
   }
 
   let extracted = "";
-  if (kind === "pdf" || kind === "word" || kind === "text") {
+  if (kind === "pdf" || kind === "word" || kind === "sheet" || kind === "slides" || kind === "text") {
     try {
       extracted =
-        kind === "pdf" ? await pdfText(bytes) : kind === "word" ? await wordText(bytes) : bytes.toString("utf8");
-    } catch {
-      // A PDF that will not parse still has a page to look at, so it falls through to the picture
-      // route rather than being refused. A Word or text file that will not open has nothing left.
+        kind === "pdf"
+          ? await pdfText(bytes, isolation)
+          : kind === "word"
+            ? await wordText(bytes, isolation)
+            : kind === "sheet"
+              ? await sheetText(bytes, isolation)
+              : kind === "slides"
+                ? await slidesText(bytes, isolation)
+                : bytes.toString("utf8");
+    } catch (error) {
+      // A PDF that will not parse — or took too long, or too much memory — still has a page to look
+      // at, so it falls through to the picture route rather than being refused, as before.
       if (kind !== "pdf") {
+        if (error instanceof CvParseIsolationUnavailableError) {
+          // The server's fault, never the file's: the sender is told to try again, not to re-save it.
+          throw new SatoSourceDocumentError(
+            "document_unreadable",
+            "That file could not be read right now. Try again in a few minutes.",
+          );
+        }
         throw new SatoSourceDocumentError(
           "document_unreadable",
-          "That file could not be opened. Save it again, or upload it as a PDF.",
+          error instanceof CvParseLimitError
+            ? "That file is too large or too complex to read here. Save a shorter copy, or upload it as a PDF."
+            : "That file could not be opened. Save it again, or upload it as a PDF.",
         );
       }
     }

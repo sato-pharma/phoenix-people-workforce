@@ -37,6 +37,8 @@ export const fieldCoachingSubtitle = "Medical Representative customer-facing ski
 export const fieldCoachingHeaderLabels = {
   rep: "Medical Rep name",
   districtManager: "District Manager",
+  /** The writer of a report the Training Manager wrote herself (owner, 20 Dec 2026). */
+  trainingManager: "Training Manager",
   territory: "Territory / Area",
   visitDate: "Date of visit",
   line: "Product line",
@@ -168,6 +170,8 @@ export const fieldCoachingLabels = {
   secondLineSignature: "Second line acknowledgement",
   notHeldReason: "Why the visit did not take place",
   managerSignature: "District Manager signature",
+  /** The first signature of a report the Training Manager wrote herself. */
+  trainingManagerWriterSignature: "Training Manager signature",
   date: "Date",
 } as const;
 
@@ -193,6 +197,17 @@ export const fieldCoachingChainSteps = [
   { key: "rep", label: "Medical Rep acknowledges" },
   { key: "trainingManager", label: "Training Manager acknowledges" },
   { key: "secondLine", label: "Second line acknowledges" },
+] as const;
+
+/**
+ * The same four, on a report the Training Manager wrote herself (owner, 20 Dec 2026): she shares it,
+ * the rep's acknowledgement signs her step, and the rep's own District Manager is the second line.
+ */
+export const fieldCoachingChainStepsByTrainingManager = [
+  { key: "shared", label: "Training Manager shares" },
+  { key: "rep", label: "Medical Rep acknowledges" },
+  { key: "trainingManager", label: "Training Manager signs" },
+  { key: "secondLine", label: "District Manager acknowledges" },
 ] as const;
 
 /**
@@ -230,6 +245,23 @@ export const FIELD_COACHING_ACTION_MAX = 600;
 export const fieldCoachingActionSkillKeys: ReadonlySet<string> = new Set(
   fieldCoachingSections.flatMap((section) => section.skills.map((skill) => skill.key)).filter((key) => !fieldCoachingProductManagerSkills.has(key)),
 );
+
+/**
+ * THE WRITER'S ACTION / SUPPORT FOR THE NEXT VISIT, UNDER EVERY SKILL (owner, 20 Dec 2026: a bar after each item,
+ * "action / support for the next visit", optional). What the District Manager will work on with the rep at the next
+ * visit, or the support the rep needs from him or from the marketing team. Optional on every skill: the share never
+ * asks for it. Saved with the report, in `next_visit_actions`.
+ */
+export const fieldCoachingNextVisitLabels = {
+  write: "Action / support for the next visit",
+  hint: "Optional. What you will work on together at the next visit, or the support the rep needs from you or the marketing team.",
+  heading: "Action / support for the next visit",
+  /** Shown on the next report under the same skill, so the coach picks it up. */
+  lastVisit: "Planned at the last visit",
+} as const;
+
+/** The most one skill's action / support holds. */
+export const FIELD_COACHING_NEXT_VISIT_MAX = 600;
 
 // ─── 2. MR Competency Survey ──────────────────────────────────────────────────
 

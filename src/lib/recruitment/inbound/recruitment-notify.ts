@@ -45,6 +45,7 @@ export async function hrIdsForRoles(roles: readonly PhoenixRole[]): Promise<stri
 export const MATCH_REASON_LABEL: Record<CandidateMatchReason, string> = {
   cv_content: "an identical CV already on file",
   email: "email address",
+  facebook_applicant: "the number and name on their Facebook form",
   national_id: "National ID",
   phone: "phone number",
 };
@@ -139,6 +140,101 @@ export async function notifyTalentAcquisitionOfInboundCv(input: {
       module: "recruitment",
       priority: "normal",
       title: reason === "no_file" ? "Inbound CV arrived with no file" : "New CV received",
+    },
+    recipientHrIds,
+  );
+}
+
+/**
+ * Somebody filled in the form on a Facebook or Instagram hiring advert. The same event as a new CV, so it
+ * reaches the same people and wears the same switch, in words that say there is no CV yet.
+ *
+ * Sent AFTER their answers were filed, so the fence can already answer. A form that named no role leaves
+ * nobody able to say whether this person is behind the Talent Acquisition fence: the desk is told, she is
+ * not, and they wait in Needs placing.
+ */
+export async function notifyFacebookApplicant(input: {
+  candidateId: string;
+  created: boolean;
+  formName: string;
+  fullName: string;
+  jobTitle: string | null;
+  matchReason?: CandidateMatchReason;
+}): Promise<void> {
+  const hiddenFromTalentAcquisition =
+    (await candidateHiddenFrom({ role: "HR Resourcing", scope: "company" }, input.candidateId).catch(() => true)) ||
+    (await readCandidateFiling(input.candidateId).then(roleNotYetAnswered).catch(() => true));
+  const recipientHrIds = await hrIdsForRoles(
+    hiddenFromTalentAcquisition ? recruitmentDeskAlertRoles : recruitmentAlertRoles,
+  );
+  if (recipientHrIds.length === 0) return;
+
+  const role = input.jobTitle ? ` for ${input.jobTitle}` : "";
+  const known = input.matchReason ? ` They were already on file (matched by ${MATCH_REASON_LABEL[input.matchReason]}).` : "";
+  await createSystemNotificationForRecipients(
+    {
+      actionUrl: workspaceCandidateHref(input.candidateId),
+      eventType: "recruitment_inbound_cv",
+      message: `${input.fullName} applied${role} on the Facebook form "${input.formName}". Their answers are on their candidate record; no CV came with the form.${known}`,
+      metadata: {
+        alertReason: "applicant",
+        candidateId: input.candidateId,
+        channel: "facebook",
+        created: input.created,
+        fileAttached: false,
+        matchReason: input.matchReason ?? null,
+      },
+      module: "recruitment",
+      priority: "normal",
+      title: "New applicant from Facebook",
+    },
+    recipientHrIds,
+  );
+}
+
+/** The Facebook forms could not be read several times running. Once a Cairo day, never by email. */
+export async function notifyFacebookLeadsUnhealthy(
+  status: { coveredUntil: string; error: string | null },
+  now: Date = new Date(),
+): Promise<void> {
+  const recipientHrIds = await hrIdsForRoles(recruitmentDeskAlertRoles);
+  if (recipientHrIds.length === 0) return;
+  await createSystemNotificationForRecipients(
+    {
+      actionUrl: "/recruitment/intake-health",
+      channels: ["in_app", "telegram", "push"],
+      eventType: "recruitment_facebook_leads_unhealthy",
+      message: `Phoenix cannot read the Facebook hiring forms. Meta said: ${status.error ?? "no reason given"} Applicants are kept by Meta for 90 days and will come in once it is fixed.`,
+      metadata: {
+        coveredUntil: status.coveredUntil,
+        error: status.error,
+        idempotencyKey: `facebook-leads-health:${cairoDateKey(now)}`,
+      },
+      module: "recruitment",
+      priority: "high",
+      title: "Facebook hiring forms cannot be read",
+    },
+    recipientHrIds,
+  );
+}
+
+/**
+ * People are answering a form that says neither that it is for a job nor that it sells anything, so they
+ * were left out. Once per form, to the desk, who can tell which it is. Never names a person.
+ */
+export async function notifyFacebookFormUnclear(form: { id: string; name: string }): Promise<void> {
+  const recipientHrIds = await hrIdsForRoles(recruitmentDeskAlertRoles);
+  if (recipientHrIds.length === 0) return;
+  await createSystemNotificationForRecipients(
+    {
+      actionUrl: "/recruitment/intake-health",
+      channels: ["in_app", "telegram", "push"],
+      eventType: "recruitment_facebook_leads_unhealthy",
+      message: `People are answering the Facebook form "${form.name}". Nothing in it mentions a job, so Phoenix did not add them as applicants. If it is a hiring form, their answers are still at Meta for 90 days and can be brought in.`,
+      metadata: { formId: form.id, idempotencyKey: `facebook-form-unclear:${form.id}` },
+      module: "recruitment",
+      priority: "high",
+      title: "Is this Facebook form for hiring?",
     },
     recipientHrIds,
   );
@@ -380,13 +476,16 @@ export async function notifyInboundIntakeDeadLetter(input: {
   const recipientHrIds = await hrIdsForRoles(recruitmentDeskAlertRoles);
   if (recipientHrIds.length === 0) return;
 
-  const channelLabel = input.channel === "whatsapp" ? "WhatsApp" : "email";
+  const what =
+    input.channel === "facebook"
+      ? "An applicant from a Facebook hiring form"
+      : `A ${input.channel === "whatsapp" ? "WhatsApp" : "email"} CV`;
   await createSystemNotificationForRecipients(
     {
       actionUrl: "/recruitment",
       channels: ["in_app", "telegram", "push"],
       eventType: "recruitment_inbound_intake_dead_letter",
-      message: `A ${channelLabel} CV could not be processed after several automatic retries and needs manual review.`,
+      message: `${what} could not be processed after several automatic retries and needs manual review.`,
       metadata: {
         error: input.error.slice(0, 500),
         idempotencyKey: `inbound-intake-dead:${input.channel}:${input.providerMessageId}`,
@@ -431,6 +530,15 @@ export async function notifyInboundIntakeSpike(
   );
 }
 
+/** Somebody we know who writes and gets no answer, in words a recruiter reads. */
+const KNOWN_SENDERS = {
+  turned_down: {
+    title: "Applicant followed up on WhatsApp",
+    trailer: "They were rejected or archived within the last month, so Phoenix did not reply.",
+  },
+  works_here: { title: "A colleague wrote on the hiring WhatsApp", trailer: "They work here, so Phoenix did not reply." },
+};
+
 /**
  * Tells Talent Acquisition that a real person messaged the advertised WhatsApp line and did NOT
  * attach a CV — the arrival that produced no signal at all until 2026-08-29.
@@ -457,6 +565,8 @@ export async function notifyInboundWhatsAppTextOnly(input: {
   asked: boolean;
   alreadyApplied: boolean;
   askedAboutTheJob?: boolean;
+  /** Somebody we know, and not from a CV of the last day. */
+  who?: "turned_down" | "works_here";
 }): Promise<void> {
   const recipientHrIds = await hrIdsForRoles(recruitmentDeskAlertRoles);
   if (recipientHrIds.length === 0) return;
@@ -472,13 +582,14 @@ export async function notifyInboundWhatsAppTextOnly(input: {
   // goes silently unkept. Deliberately NOT a higher `priority`: this channel already pages on every
   // arrival, and raising one class above the rest trains the others to be ignored.
   const askedAboutTheJob = input.askedAboutTheJob === true && !input.alreadyApplied;
+  const known = input.who ? KNOWN_SENDERS[input.who] : null;
   const title = input.alreadyApplied
     ? "Applicant followed up on WhatsApp"
     : askedAboutTheJob
       ? "Someone asked about the job on WhatsApp"
       : "New WhatsApp message — no CV attached";
   const trailer = input.alreadyApplied
-    ? "They already sent a CV in the last 24 hours, so Phoenix did not ask again."
+    ? "We already have their CV, so Phoenix did not ask again."
     : input.asked
       ? askedAboutTheJob
         ? "Phoenix answered that we are hiring Medical Representatives and asked for their CV as a file. They were told the team sends the details for their area — that part needs a human."
@@ -490,7 +601,7 @@ export async function notifyInboundWhatsAppTextOnly(input: {
       actionUrl: "/recruitment",
       channels: ["in_app", "telegram", "push"],
       eventType: "recruitment_whatsapp_text_only",
-      message: `${input.senderLabel} wrote: "${input.preview}" — ${trailer}`,
+      message: `${input.senderLabel} wrote: "${input.preview}" — ${known?.trailer ?? trailer}`,
       metadata: {
         alreadyApplied: input.alreadyApplied,
         asked: input.asked,
@@ -500,7 +611,7 @@ export async function notifyInboundWhatsAppTextOnly(input: {
       },
       module: "recruitment",
       priority: "normal",
-      title,
+      title: known?.title ?? title,
     },
     recipientHrIds,
   );
@@ -557,4 +668,48 @@ export async function notifyInboundWhatsAppUnreadableCv(input: {
     },
     recipientHrIds,
   );
+}
+
+/**
+ * A CUSTOMER wrote to a hiring WhatsApp number (owner, 23 Dec 2026: "Yes, alert me"). What reads as a customer is
+ * whatsapp-buyer.ts; who is told is the Super Admin alone, like every other alert in this file.
+ *
+ * ONE per sender per Cairo day, and the key below is what makes it so: the notification engine sends a key once per
+ * channel, so ten messages from one customer are one alert. The rest of the chat is in the WhatsApp Inbox, one tap away.
+ *
+ * In-app, Telegram and push, never email (recruitment-cv-channel-guard.ts). True when an alert for this sender is on
+ * record today, sent now or earlier; false when nobody could be told, so the caller sends its ordinary notice instead.
+ */
+export async function notifyInboundWhatsAppBuyer(input: {
+  /** Which of the two numbers they wrote to, in words. */
+  lineLabel: string;
+  now: Date;
+  /** Who the once-a-day key is about: their phone, else their WhatsApp user id. */
+  senderKey: string;
+  senderLabel: string;
+  sentPhoto: boolean;
+  wamid: string;
+  words: string;
+}): Promise<boolean> {
+  const recipientHrIds = await hrIdsForRoles(recruitmentDeskAlertRoles);
+  if (recipientHrIds.length === 0) return false;
+
+  const result = await createSystemNotificationForRecipients(
+    {
+      actionUrl: "/recruitment/whatsapp-inbox",
+      channels: ["in_app", "telegram", "push"],
+      eventType: "recruitment_whatsapp_buyer",
+      message: `${input.senderLabel} ${input.sentPhoto ? "sent a photo and wrote" : "wrote"} on the ${input.lineLabel}: "${input.words}". This reads like a customer, not an applicant. The chat is in the WhatsApp Inbox.`,
+      metadata: {
+        idempotencyKey: `whatsapp-buyer:${input.senderKey}:${cairoDateKey(input.now)}`,
+        sentPhoto: input.sentPhoto,
+        wamid: input.wamid,
+      },
+      module: "recruitment",
+      priority: "normal",
+      title: "A customer wrote to the hiring WhatsApp",
+    },
+    recipientHrIds,
+  );
+  return result.eventId !== null;
 }

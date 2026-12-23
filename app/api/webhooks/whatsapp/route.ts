@@ -9,11 +9,17 @@ import {
   type WhatsAppSourceContext,
 } from "@/lib/recruitment/candidate-source-context";
 import { enqueueInbound, type WhatsAppQueuePayload } from "@/lib/recruitment/inbound/intake-queue";
+import { alertIfBuyerWrote } from "@/lib/recruitment/inbound/whatsapp-buyer-alert";
 import {
   handleClassifyReply,
   handleClassifyText,
   startClassification,
 } from "@/lib/recruitment/inbound/whatsapp-classify-session";
+import {
+  handleScreeningFormReply,
+  handleUndeliveredForms,
+  handleWordlessWhileFormWaits,
+} from "@/lib/recruitment/inbound/whatsapp-form-session";
 import { bufferWhatsAppMessage, takeRecentWhatsAppMessages } from "@/lib/recruitment/inbound/whatsapp-message-buffer";
 import {
   handleExtraQuestionReply,
@@ -52,6 +58,23 @@ export const maxDuration = 60;
 // CV itself is unaffected because it was already enqueued.
 const MAX_CLASSIFY_PROMPTS_PER_DELIVERY = 3;
 
+/** The outcomes of a CV that sent the applicant something, which is what the budget above counts. */
+const CLASSIFY_SENT = new Set<string>(["asked", "closing_repeated", "reasked"]);
+
+/** What an applicant sends when a form will not open and they do not want to type. A sticker or a reaction is not. */
+const WORDLESS_TYPES = new Set(["audio", "contacts", "image", "location"]);
+
+/** A typed message the questions conversation has dealt with, so it goes no further. */
+const TEXT_HANDLED = new Set([
+  "advanced",
+  "already_answered",
+  "asked_in_chat",
+  "completed",
+  "out_of_step",
+  "unusable_text",
+  "waiting_on_form",
+]);
+
 // One queue-payload shape for both CV branches below, so a username sender's row cannot drift from a
 // phone sender's. `from` is null for a username sender; userId and username are null for a phone
 // sender who has none.
@@ -73,6 +96,7 @@ function cvQueuePayload(
     mediaId: document.mediaId,
     messageType: message.messageType,
     mimeType: document.mimeType,
+    sentAt: message.sentAt,
     sourceContext,
     userId: message.userId,
     username: message.username,
@@ -175,6 +199,9 @@ export async function POST(request: Request) {
   payload = satoslim.payload;
   const satoslimOutcomes = satoslim.taken.length > 0 ? await handleSatoslimInbound(satoslim.taken) : [];
 
+  // A one-page screening form WhatsApp could not deliver: the chat asks instead. Never throws.
+  await handleUndeliveredForms(payload);
+
   // `unattributed` holds the nodes with no message id or no sender at all. They are recorded after the
   // loop below — never silently dropped, which is how a username sender's videos vanished on 14 Sep.
   const delivery = parseWhatsAppWebhookDelivery(payload);
@@ -185,6 +212,17 @@ export async function POST(request: Request) {
   // Bounded exactly like classifyPromptsSent, and for the same reason: each reply is a Graph round
   // trip inside a request whose job is to ack fast.
   let textOnlyRepliesSent = 0;
+  let formNotSaved = false;
+  // A CV that could not be put in the queue: nothing else will read it again, so Meta is asked to resend.
+  let cvNotQueued = false as boolean;
+  const enqueueCv = async (input: Parameters<typeof enqueueInbound>[0]) => {
+    try {
+      return await enqueueInbound(input);
+    } catch (error) {
+      cvNotQueued = true;
+      throw error;
+    }
+  };
 
   // (The text-buffer retention sweep runs on the inbound-intake cron tick now, not here — keeping
   // the webhook's work minimal so it acks even faster.)
@@ -229,6 +267,21 @@ export async function POST(request: Request) {
           continue;
         }
         outcomes.push({ outcome: `classify_${replyOutcome}`, wamid: message.wamid });
+        continue;
+      }
+
+      // The one-page screening form, filled in and sent back (owner, 22 Dec 2026). Like a tap it has no
+      // text and no document, so it is taken here or lost. The form names its own conversation, and
+      // must come from that conversation's sender: both of their keys are handed over. Never throws.
+      if (message.formResponseJson && conversationKey && !message.historical) {
+        const formOutcome = await handleScreeningFormReply({
+          phoneNumberId: message.deliveredToPhoneNumberId,
+          responseJson: message.formResponseJson,
+          senderKeys: [message.from, message.userId].filter((key): key is string => Boolean(key)),
+          sentAt: message.sentAt,
+        });
+        if (formOutcome === "failed") formNotSaved = true;
+        outcomes.push({ outcome: `form_${formOutcome}`, wamid: message.wamid });
         continue;
       }
 
@@ -277,6 +330,15 @@ export async function POST(request: Request) {
         continue;
       }
 
+      // A CUSTOMER, NOT AN APPLICANT ("where is it sold", "my order came one box short"). The Super Admin is told, and
+      // the message then goes on exactly as before (owner, 23 Dec 2026). Here, above every branch that ends the loop, so
+      // somebody with a WhatsApp username, or in the middle of the questions, is heard too. A photo is decided in the
+      // intake worker, which knows whether it was a CV. Never throws.
+      const toldOfBuyer =
+        message.text && !message.document
+          ? await alertIfBuyerWrote({ importSenders, sender: message, text: message.text })
+          : false;
+
       // A VIDEO. Captured into its own holding table and then dropped from this pipeline entirely —
       // no queue row, no candidate, no notification. Its one reply, the owner's thank-you, is sent by
       // the inbound-intake cron once the sender has finished (whatsapp-videos/thanks) — never from here.
@@ -313,6 +375,20 @@ export async function POST(request: Request) {
         continue;
       }
 
+      // A voice note, a location, a contact or a photo while the one-page form waits: perhaps it does
+      // not open on their phone, so the chat asks. A photo may be a CV as well, and goes on below.
+      if (conversationKey && !message.historical && WORDLESS_TYPES.has(message.messageType)) {
+        const wordless = await handleWordlessWhileFormWaits({
+          phoneNumberId: message.deliveredToPhoneNumberId,
+          sentAt: message.sentAt,
+          waId: conversationKey,
+        });
+        if (wordless && !message.document) {
+          outcomes.push({ outcome: `form_${wordless}`, wamid: message.wamid });
+          continue;
+        }
+      }
+
       // A SENDER WITH NO PHONE NUMBER (a WhatsApp username, and Meta did not share the phone). Its
       // videos and typed submission id were kept above.
       //
@@ -342,7 +418,7 @@ export async function POST(request: Request) {
               labels: { event: "whatsapp_source_context_failed", wamid: message.wamid },
             });
           }
-          const { enqueued } = await enqueueInbound({
+          const { enqueued } = await enqueueCv({
             channel: "whatsapp",
             payload: cvQueuePayload(message, message.document, sourceContext),
             providerMessageId: message.wamid,
@@ -354,9 +430,10 @@ export async function POST(request: Request) {
               historical: message.historical,
               isImportSender: false,
               phoneNumberId: message.deliveredToPhoneNumberId,
+              sentAt: message.sentAt,
               waId: message.userId,
             });
-            if (classifyOutcome === "asked" || classifyOutcome === "reasked") classifyPromptsSent += 1;
+            if (CLASSIFY_SENT.has(classifyOutcome)) classifyPromptsSent += 1;
           }
           outcomes.push({ outcome: enqueued ? "no_phone_cv_enqueued" : "no_phone_cv_duplicate", wamid: message.wamid });
           continue;
@@ -365,20 +442,24 @@ export async function POST(request: Request) {
         if (message.text && message.userId && !message.historical) {
           const typed = await handleClassifyText({
             phoneNumberId: message.deliveredToPhoneNumberId,
+            sentAt: message.sentAt,
             text: message.text,
             waId: message.userId,
+            wamid: message.wamid,
           }).catch(() => "no_session" as const);
-          if (typed === "advanced" || typed === "unusable_text") {
+          if (TEXT_HANDLED.has(typed)) {
             outcomes.push({ outcome: `classify_${typed}`, wamid: message.wamid });
             continue;
           }
           if (typed === "not_awaiting_text") {
             const extraTyped = await handleExtraQuestionText({
               phoneNumberId: message.deliveredToPhoneNumberId,
+              sentAt: message.sentAt,
               text: message.text,
               waId: message.userId,
+              wamid: message.wamid,
             }).catch(() => "no_session" as const);
-            if (extraTyped === "advanced" || extraTyped === "unusable_text" || extraTyped === "completed") {
+            if (TEXT_HANDLED.has(extraTyped)) {
               outcomes.push({ outcome: `extra_${extraTyped}`, wamid: message.wamid });
               continue;
             }
@@ -403,8 +484,10 @@ export async function POST(request: Request) {
       if (message.text && !message.document && !message.historical) {
         const textOutcome = await handleClassifyText({
           phoneNumberId: message.deliveredToPhoneNumberId,
+          sentAt: message.sentAt,
           text: message.text,
           waId: message.from,
+          wamid: message.wamid,
         }).catch((textError) => {
           logError("WhatsApp classification text handling threw", {
             error: textError,
@@ -412,7 +495,7 @@ export async function POST(request: Request) {
           });
           return "no_session" as const;
         });
-        if (textOutcome === "advanced" || textOutcome === "unusable_text") {
+        if (TEXT_HANDLED.has(textOutcome)) {
           outcomes.push({ outcome: `classify_${textOutcome}`, wamid: message.wamid });
           continue;
         }
@@ -422,8 +505,10 @@ export async function POST(request: Request) {
         if (textOutcome === "not_awaiting_text") {
           const extraTextOutcome = await handleExtraQuestionText({
             phoneNumberId: message.deliveredToPhoneNumberId,
+            sentAt: message.sentAt,
             text: message.text,
             waId: message.from,
+            wamid: message.wamid,
           }).catch((extraError) => {
             logError("WhatsApp screening extra-question text handling threw", {
               error: extraError,
@@ -431,11 +516,7 @@ export async function POST(request: Request) {
             });
             return "no_session" as const;
           });
-          if (
-            extraTextOutcome === "advanced" ||
-            extraTextOutcome === "unusable_text" ||
-            extraTextOutcome === "completed"
-          ) {
+          if (TEXT_HANDLED.has(extraTextOutcome)) {
             outcomes.push({ outcome: `extra_${extraTextOutcome}`, wamid: message.wamid });
             continue;
           }
@@ -471,6 +552,7 @@ export async function POST(request: Request) {
           historical: message.historical,
           importSenders,
           repliesSent: textOnlyRepliesSent,
+          toldOfBuyer,
           waId: message.from,
           wamid: message.wamid,
         });
@@ -497,7 +579,7 @@ export async function POST(request: Request) {
         });
       }
 
-      const { enqueued } = await enqueueInbound({
+      const { enqueued } = await enqueueCv({
         channel: "whatsapp",
         payload: cvQueuePayload(message, message.document, sourceContext),
         providerMessageId: message.wamid,
@@ -512,11 +594,12 @@ export async function POST(request: Request) {
           historical: message.historical,
           isImportSender: isImport,
           phoneNumberId: message.deliveredToPhoneNumberId,
+          sentAt: message.sentAt,
           waId: message.from,
         });
         // A re-ask is a Graph API call like any other, so it spends the same budget. Counting only
         // the first ask would let a payload of CVs from one stalled sender slip past the cap.
-        if (classifyOutcome === "asked" || classifyOutcome === "reasked") classifyPromptsSent += 1;
+        if (CLASSIFY_SENT.has(classifyOutcome)) classifyPromptsSent += 1;
       }
 
       outcomes.push({ outcome: enqueued ? "enqueued" : "duplicate", wamid: message.wamid });
@@ -537,6 +620,13 @@ export async function POST(request: Request) {
   for (const node of delivery.unattributed) {
     const recorded = await recordUnattributedWhatsAppMessage({ kind: "unattributed", node });
     outcomes.push({ outcome: `unattributed_${node.reason}_${recorded.outcome}`, wamid: node.wamid });
+  }
+
+  // A form whose answers could not be saved is worth asking Meta for again: the applicant cannot send it
+  // twice. So is a CV that could not be queued: nothing else reads it again. Only when nothing else came
+  // with it, so no other message is handled a second time.
+  if ((formNotSaved || cvNotQueued) && messages.length === 1 && satoslim.taken.length === 0 && delivery.unattributed.length === 0) {
+    return NextResponse.json({ inbox, ok: false, outcomes }, { status: 500 });
   }
 
   return NextResponse.json({ inbox, ok: true, outcomes });

@@ -53,6 +53,9 @@ export type AuditEntityType =
   // answerable without reading the newValues of every export row ever written.
   | "business_review_pack"
   | "calendar_event"
+  // The words Phoenix looks up on ClinicalTrials.gov for one product, added or changed (2026-12-23): they
+  // decide which trials the whole Marketing department sees.
+  | "clinical_trial_watch"
   // The device register. `company_device` is the asset — registered, sent for repair, marked lost,
   // stolen or retired. `device_assignment` is one custody event against it — issued, returned, or
   // written off.
@@ -250,6 +253,8 @@ export type AuditEntityType =
   | "rep_visits_export"
   // One rep's effectiveness review (customers, KPIs, sales vs target) downloaded as Excel or PDF by the Super Admin.
   | "rep_effectiveness_export"
+  // The Field coaching board (Rep Development) downloaded as a workbook: each coach's planned rep-days, reports owed and shared, for the month, line and region on screen.
+  | "rep_development_board_export"
   // District Managers' Plans downloaded as a workbook: every district manager's week under the Regional Sales Manager.
   | "crm_district_plans_export"
   // Pulling the mobile numbers behind the organogram export. The only route in the module
@@ -559,10 +564,15 @@ export type AuditEntityType =
   // Added 7 Dec 2026: an Excel export of the Satoslim returns held for a period (the dashboard's range).
   | "satoslim_returns_export"
   | "satoslim_orders_export"
+  | "satoslim_ad_costs_export"
+  // Added 23 Dec 2026: a TikTok Ads Manager report loaded on /admin/satoslim, what each campaign spent each day.
+  | "satoslim_tiktok_spend_upload"
   // The Satoslim WhatsApp bot's settings, template, questions and replies (/admin/satoslim/whatsapp, Super Admin only).
   | "satoslim_whatsapp_bot"
   // Added 15 Dec 2026: a Satoslim chat marked answered by the team, or put back on the waiting list.
   | "satoslim_whatsapp_chat"
+  // Added 22 Dec 2026: the switch and wording of the private replies to Facebook and Instagram comments.
+  | "satoslim_comment_replies"
   // Added 5 Dec 2026 with Phoenix Support (the separate Telegram support bot; /admin/phoenix-support, Super Admin
   // only). `support_bot_ticket` is the owner answering or closing one employee's ticket — whether it was delivered
   // and how long it was, never the words, which stay on the ticket's own thread. `support_bot_settings` is a change

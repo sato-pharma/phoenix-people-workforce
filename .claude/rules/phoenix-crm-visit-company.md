@@ -1,0 +1,34 @@
+---
+paths:
+  - "src/lib/phoenix-crm/{visit-company,visit-ask-rules,double-visit-request-rules}.ts"
+  - "src/lib/phoenix-crm/server/{visit-companions,visit-asks,double-visit-requests,visits,visit-edit,manager-visit-details}.ts"
+  - "src/components/phoenix-crm/{visit-company-picker,visit-asks,double-visit-question,double-visit-requests}.tsx"
+  - "app/api/phoenix-crm/{visit-asks,double-visit-requests}/**"
+  - "app/api/phoenix-crm/day-activities/companions/**"
+  - "app/**/double-visit-requests/**"
+  - "supabase/migrations/*phoenix_crm_double_visit_requests*"
+  - "supabase/migrations/*phoenix_crm_visit_any_companions*"
+  - "tests/phoenix-crm-{visit-company,visit-any-companions,visit-asks,visit-product-manager,training-manager-plan,double-visit-requests}*"
+---
+
+# Module memory — Phoenix CRM — who goes on a visit: the companions, the managers offered, the double-visit request
+
+**Scope:** Who a rep can take on a visit and how it is saved: phoenix_crm_visit_companions as the truth about who went, the product manager's own column, the training manager offered beside the product managers, a product manager's products standing on the last good read, the manager's chain visit with managers above him, and the double-visit request that can be edited and never cancelled.
+
+Loaded because this session opened a file of this module (or the module-memory hook matched the work). **It binds exactly like AGENTS.md.** A rule or fact learned here goes into **Rules** below, in the same PR as the work; if a rule changed, EDIT its line — never add a second one that contradicts it. How it all works — the 1,200-byte bullet limit, the first-bold-span rule, the notes and the fold: `docs/module-memory.md`.
+
+<!-- module-memory:rules:begin — hand-written; add this module's rules here -->
+## Rules
+
+### Moved out of `phoenix-crm-visits` on 2026-12-19 (who goes on a visit — the file split, see scripts/module-memory/modules.mjs)
+
+- 🔒 **A PRODUCT MANAGER ON A VISIT HAS HIS OWN COLUMN — NEVER `manager_hr_id` — AND ONE TICKED UNDER DOUBLE IS STILL THE `product_manager` KIND, NOT A DOUBLE** (owner, 2026-10-02; widened 2026-10-06: *"double … he can choose only one … chain … he can choose two"*). The rep faces ONE list — his managers (district, regional where his line has one, national) and HIS OWN LINE's product managers (`loadLineProductManagers`) — and ticks ONE under Double, TWO under Chain (`visit-company.ts`; no fourth "product manager" chip). 🔴 **He holds NO SEAT in the organogram**, so only the caller's list can check him; an empty or missing list REFUSES. 🔴 **`double_visits` counts `kind = 'double'` on every board**, a figure district managers are judged on, so he files as `product_manager`; a chain's second person is a senior manager OR one product manager, never both and never two (`20261006234611`). His title is his APP ROLE; a manager cannot enter his visit. `tests/phoenix-crm-visit-product-manager.test.ts`, `tests/phoenix-crm-visit-company.test.ts`.
+- 🔴 **THE TRAINING MANAGER IS OFFERED BESIDE THE PRODUCT MANAGERS ON EVERY LINE — SAME COLUMN, SAME KIND, NEVER A DOUBLE** (owner, 2026-10-24: *"add training manager option in dv and everywhere it should be"*). She is in `visitAskProductManagerRolesOfLine` for every line and in `VISIT_ASK_ASKABLE_ROLES`; she owns no products, so her reach carries `families: null` and the products test never drops her. The list's heading is `companionGroupTitle` ("Product and training managers"), and the visit report's companion label reads "Product or training manager". Pinned by `tests/phoenix-crm-visit-asks.test.ts` and `tests/phoenix-crm-training-manager-plan.test.ts`.
+- 🔴 **A PRODUCT MANAGER WHOSE PRODUCTS CANNOT BE READ STANDS ON THE LAST GOOD READ, AT MOST A DAY OLD — NEVER DROPPED FOR A MINUTE'S BLIP** (System Audit, 22 Nov 2026). Every recorded failure of that read (25 Oct, 28 Oct, 18 Nov) was the whole database timing out for a minute, and dropping the person took them out of the rep's picker and refused a visit naming them. `productManagerReachOf` (`server/visit-asks.ts`) keeps each good read per server process; a failed read serves it (`usableLastKnownProducts`, 24 h, never from the future) as a warning, and only with no copy leaves the person out as an error; a list with a stand-in or a gap is served once and never cached. Pinned by `tests/phoenix-crm-visit-asks.test.ts` §2b.
+- 🔒 **A REP'S REQUEST FOR A DOUBLE VISIT CAN BE EDITED AND NEVER CANCELLED — NO CANCEL ROUTE, FUNCTION, BUTTON OR NOTICE STEP EXISTS, AND NONE IS TO BE ADDED** (owner, 2026-10-16: *"make him able to edit the timing but never cancel his request"*). It is the LAST block of Add visit, defaults to No, and No asks nothing more (Golden Rule #1). Any number of the people offered; up to 3 field DAYS, no clock time; each person accepts one day or declines on his own. Every manager in scope up to the CEO reads the report, a product manager only what is addressed to him (`doubleVisitReportAudience`). Separate from the older `visit-asks`, which asks one person and can be taken back. Pinned by `tests/phoenix-crm-double-visit-requests.test.ts`. Account: `docs/phoenix-crm-double-visit-requests.md`.
+- 🔒 **A VISIT CARRIES ANY MIX OF THE PEOPLE OFFERED TO IT — `phoenix_crm_visit_companions` IS THE TRUTH ABOUT WHO WENT** (owner, 2026-10-27: "Everything is applicable"; migration `20261027185332`). A rep goes with his District Sales Manager, the Regional or National Sales Manager, the Product Manager, the Group Product Manager and the Training Manager, several at once; a district manager's own visit takes the managers above him and the line's product side. The fixed places stay filled for the screens that read them (`manager` nearest, `senior` the next up, `product_manager` the first product-side person); the kind is still derived from who went (product side alone → `product_manager`, one manager alone → `double`, two or more with a manager → `chain`), so `double_visits` never inflates. There is NO backfill: a reader combines the fixed places with the table. 🔴 Never re-add a cap of two, never restore the senior-OR-product-manager refusal, and never call anyone "senior manager" on a screen — the company has no such title (`tests/phoenix-crm-visit-any-companions.test.ts`).
+- 🔴 **A MANAGER'S CHAIN VISIT WITH HIS REP TICKS ONE OR MORE MANAGERS ABOVE HIM, AND EVERY ONE IS SAVED** (owner, 2026-11-17: Mohamed Eleiwa's visit with Hany Saad and Ali Mohamed saved only Ali, because the form offered one box). `managerChainToStorage` (`visit-company.ts`) files it: the nearest ticked takes the senior place, `companions` carries the manager then everyone ticked, nearest first; `resolveVisitParticipants` re-checks each against the territory's chain. Never put the one-box pick back. Pinned by `tests/phoenix-crm-visit-company.test.ts`.
+
+<!-- module-memory:rules:end -->
+
+**Memory notes (0):** none filed under this module yet.

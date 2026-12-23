@@ -361,6 +361,34 @@ export async function runRepDevelopmentNotifyTests() {
     assert.ok(reads.includes("training-managers"), "the Training Managers are read for the rep's acknowledgement");
     assert.deepEqual(sent.map((entry) => entry.notice.recipientHrId), [TRAINING]);
   }
+  // A report the Training Manager wrote herself (owner, 20 Dec 2026): the rep's acknowledgement signs
+  // her step, so it goes to the second line — the rep's own District Manager — and to no Training Manager.
+  {
+    const ofHers = event("coachingRepAcknowledged", {
+      actorHrId: REP,
+      managerHrId: TRAINING,
+      managerName: "Salma Trainer",
+      report: "report-7",
+      secondLineHrId: MANAGER,
+      writtenByTrainingManager: true,
+    });
+    assert.deepEqual(
+      repDevelopmentEventRecipients(ofHers, { openToReps: false, trainingManagerHrIds: [TRAINING, "TM-0002"] }),
+      [MANAGER],
+      "her report's acknowledgement goes to the rep's District Manager alone",
+    );
+    const notices = repDevelopmentEventNotices(ofHers, { openToReps: false, today: "2026-12-20", trainingManagerHrIds: [] });
+    assert.equal(notices.length, 1);
+    assert.equal(notices[0].audience, "manager");
+    assert.equal(notices[0].eventType, "coaching_rep_acknowledged");
+    assert.match(notices[0].message, /^Rami Rep acknowledged a Field Coaching Report from Salma Trainer, the Training Manager\. It is waiting for your acknowledgement as the second line\./);
+    assert.match(notices[0].actionUrl, /report=report-7/, "the notice opens that very report");
+
+    const { deps, sent, reads } = fakeDeps();
+    await notifyRepDevelopmentEvent(ofHers, deps);
+    assert.ok(!reads.includes("training-managers"), "the Training Managers are not read for her own report");
+    assert.deepEqual(sent.map((entry) => entry.notice.recipientHrId), [MANAGER]);
+  }
 
   // ── 9. Sending the weekly list ──────────────────────────────────────────────────────────────────
   {

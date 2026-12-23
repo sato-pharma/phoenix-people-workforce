@@ -52,7 +52,7 @@ function record(raw: unknown): Row {
 // the 31 off-plan visits that carried a companion, 27 were decided by that companion — every one the
 // named manager, and every one approved. That is a missing piece of INFORMATION, never a finding
 // against anybody, so the card states it and the decision itself is unchanged.
-const UNPLANNED_COLUMNS =
+export const UNPLANNED_COLUMNS =
   "visit_id, seat_id, rep_hr_id, entered_by_hr_id, customer_id, visit_date, clarification, status, version, created_at, " +
   "manager_decided_by_hr_id, manager_decided_at, manager_note, sfe_decided_by_hr_id, sfe_decided_at, sfe_note, " +
   "customer:phoenix_crm_customers!customer_id(name, list_type, speciality, customer_type), " +
@@ -139,6 +139,9 @@ export type UnplannedVisitView = {
   sfeDecidedByWasOnTheVisit: boolean;
 };
 
+/** The statuses of an off-plan visit still waiting for a decision — this read's and the Team tab's one call. */
+export const UNPLANNED_WAITING_STATUSES = ["manager_pending", "sfe_pending"] as const;
+
 /** One PostgREST page of this read — `max_rows` in supabase/config.toml, which it cannot exceed. */
 const UNPLANNED_PAGE = 1000;
 
@@ -159,8 +162,14 @@ const UNPLANNED_PAGE = 1000;
  * landing mid-read can shift no row across a page boundary. The caller's own `created_at` sort below
  * is what puts the longest-waiting first, so reading in key order costs nothing.
  */
-export async function loadUnplannedRows(seatIds: ReadonlyArray<string>, isTest: boolean, options: { waitingOnly?: boolean } = {}): Promise<Row[]> {
+export async function loadUnplannedRows(
+  seatIds: ReadonlyArray<string>,
+  isTest: boolean,
+  options: { waitingOnly?: boolean; rows?: ReadonlyArray<Row> } = {},
+): Promise<Row[]> {
   if (seatIds.length === 0) return [];
+  // The Team tab's one call (team-board-rows.ts) already holds the waiting rows, in this read's order.
+  if (options.rows) return [...options.rows].sort((left, right) => String(left.created_at).localeCompare(String(right.created_at)));
   // Four chunks at a time, merged in chunk order (2026-10-31, "fix the slowest five pages"): on a wide scope the chunks
   // were read one after another.
   const pages = await mapWithConcurrency(chunk([...seatIds]), 4, async (batch) => {
@@ -174,7 +183,7 @@ export async function loadUnplannedRows(seatIds: ReadonlyArray<string>, isTest: 
         .eq("is_test", isTest)
         .order("visit_id", { ascending: true })
         .limit(UNPLANNED_PAGE);
-      if (options.waitingOnly !== false) query = query.in("status", ["manager_pending", "sfe_pending"]);
+      if (options.waitingOnly !== false) query = query.in("status", [...UNPLANNED_WAITING_STATUSES]);
       if (after) query = query.gt("visit_id", after);
       const { data, error } = await query;
       throwIfError(error);
@@ -320,14 +329,24 @@ export async function decideUnplannedVisit(viewer: PhoenixCrmViewer, raw: unknow
   const seat = viewer.org.seats.get(String(row.seat_id));
   if (!seat) throw notFoundError("This territory is no longer in the organogram. Reload the page.");
   const status: UnplannedVisitStatus = isUnplannedVisitStatus(row.status) ? row.status : "approved";
+  // The Administrator approves or declines at whichever step it waits at, in place of its holder, and
+  // is no step himself (owner, 2026-10-14; before that he could only decline, 2026-10-08).
+  const asAdministrator = canOverrideDecision(viewer, isTest);
   // 🔴 THE SAME PERSON'S SAME DECISION AGAIN IS THE ANSWER HE ALREADY HAS — read before any step is
   // checked, because his own approval has moved the visit to a step that is not his (production,
   // 24–30 Oct 2026: fourteen refusals, every one a second press seconds after his own decision saved).
-  // Nothing is written and nobody is told twice.
+  // Nothing is written and nobody is told twice. The Administrator's press on the visit's CURRENT
+  // version is SFE's step taken in its holder's place, never a repeat of the manager's step he took.
   const repeat = isRepeatOfOwnUnplannedDecision(
-    { status, managerDecidedByHrId: textOrNull(row.manager_decided_by_hr_id), sfeDecidedByHrId: textOrNull(row.sfe_decided_by_hr_id) },
+    {
+      status,
+      managerDecidedByHrId: textOrNull(row.manager_decided_by_hr_id),
+      sfeDecidedByHrId: textOrNull(row.sfe_decided_by_hr_id),
+      version: Number(row.version),
+    },
     viewer.hrId,
     decision,
+    { asAdministrator, expectedVersion },
   );
   if (repeat) return { visitId, status, version: Number(row.version) };
   if (!isUnplannedVisitWaiting(status)) throw forbiddenError("This visit was already decided. Reload the page.");
@@ -335,9 +354,6 @@ export async function decideUnplannedVisit(viewer: PhoenixCrmViewer, raw: unknow
   // Visit Recording page — never here, by anybody, his own override included.
   if (status === "admin_pending") throw forbiddenError("This recorded visit waits for the Administrator's approval first. Reload the page.");
   const stage = unplannedVisitStageOf(status) as UnplannedVisitStage;
-  // The Administrator approves or declines at whichever step it waits at, in place of its holder, and
-  // is no step himself (owner, 2026-10-14; before that he could only decline, 2026-10-08).
-  const asAdministrator = canOverrideDecision(viewer, isTest);
   if (!asAdministrator) {
     assertUnplannedVisitApprover(viewer, seat, isTest, stage);
     // 🔴 THE THIRD FENCE ON THE OWNER'S 2026-10-12 RULING, and the only one that reads the person

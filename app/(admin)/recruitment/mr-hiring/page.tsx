@@ -55,18 +55,18 @@ export default async function MrHiringPage({ searchParams }: { searchParams: Pro
             <AdminInsightChip tone="slate">Medical Representative only</AdminInsightChip>
           </>
         }
-        description="One channel, one system, one process — from the WhatsApp CV to the offer. Every Medical Rep CV received from Saturday 7 November 2026, the step it is on, and the one thing to do next. An earlier CV finishes in the workspace as before."
+        description="One channel, one system, one process — from the WhatsApp CV to the offer. Every Medical Rep CV received from Saturday 7 November 2026, the step it is on, and the one thing to do next. Once the offer is sent, the candidate moves to Job Offers. An earlier CV finishes in the workspace as before."
         icon={<Stethoscope aria-hidden="true" className="h-3.5 w-3.5" />}
         title="Medical Rep Hiring"
       />
       <RecruitmentKpiStrip
         className="mt-4"
         items={[
-          { description: "Screening, booking or the 1st interview result", icon: <ClipboardCheck className="h-4 w-4" />, label: "Waiting for HR", value: waitingForHr },
+          { description: "Screening, booking (a missed interview too) or the 1st interview result", icon: <ClipboardCheck className="h-4 w-4" />, label: "Waiting for HR", value: waitingForHr },
           { description: "A DSM's feedback, an RSM's evaluation, or an NSM's result or recommendation", icon: <Hourglass className="h-4 w-4" />, label: "Waiting for managers", tone: "violet", value: waitingForManagers },
           { description: "The HR Manager's interview result or final decision", icon: <UserRoundCheck className="h-4 w-4" />, label: "Waiting for the HR Manager", tone: "rose", value: waitingForDecision },
           { description: "Interviews booked and not held yet", icon: <CalendarClock className="h-4 w-4" />, label: "Interviews booked", tone: "blue", value: booked },
-          { description: "To prepare, sent, or answered", icon: <ClipboardCheck className="h-4 w-4" />, label: "At the offer", tone: "emerald", value: offers },
+          { description: "Passed — the offer is not sent yet", icon: <ClipboardCheck className="h-4 w-4" />, label: "Offer to prepare", tone: "emerald", value: offers },
         ]}
       />
       <RecruitmentPanel

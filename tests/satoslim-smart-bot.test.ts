@@ -176,7 +176,10 @@ export async function runSatoslimSmartBotTests() {
   assert.equal(changeLater.patch.buyer_decision, "change");
   assert.equal(changeLater.patch.answers?.change_request, "ابعتوه على شغلي مش البيت");
   const backOn = smart(done({ buyerDecision: "cancel", doneReplySent: true }), "خلاص ابعتوه", { intent: "confirm" });
-  assert.equal(backOn.patch.buyer_decision, "confirmed", "a buyer who cancelled and changed their mind is recorded as confirmed");
+  // 🔴 Owner, 19 Dec 2026, his pick "Pass to the team": the order stays cancelled (a status never moves backwards).
+  assert.equal(backOn.outcome, "handed_over", "a buyer who cancelled and changed their mind is passed to the team");
+  assert.notEqual(backOn.patch.buyer_decision, "confirmed", "never recorded as confirmed after a cancel");
+  assert.equal(backOn.patch.answers?.wants_again, true);
 
   // Words of its own: thanks, a greeting, a complaint — every message gets an answer.
   const thanks = smart(done({ doneReplySent: true }), "ربنا يكرمكم", { intent: "social", reply: "ويكرمك يا فندم 🌿 إحنا في خدمتك." });
@@ -255,7 +258,7 @@ export async function runSatoslimSmartBotTests() {
 
   // ── The handler asks only where the rules failed, only for typed words, only with the switch on ──
   const handler = readFileSync(new URL("../src/lib/satoslim-orders/whatsapp/inbound.ts", import.meta.url), "utf8");
-  assert.ok(handler.includes("settings.smartReplies && SATOSLIM_SMART_OUTCOMES.includes(byRules.outcome) && message.text && !message.replyId && smartReadsLeft(before) && hasAiApiKey()"), "the one gate on the AI call");
+  assert.ok(handler.includes("settings.smartReplies && SATOSLIM_SMART_OUTCOMES.includes(byRules.outcome) && message.text && !message.replyId && smartReadsLeft(before) && hasAiApiKey(process.env, \"satoslim_whatsapp\")"), "the one gate on the AI call, which counts Satoslim's own key");
   assert.ok(handler.includes('approved: { delivery: replyIn(ctx, "team_contact"), medical: replyIn(ctx, "faq_doctor"), offers: replyIn(ctx, "faq_offers") }'), "the model is shown the specialist, the doctor's page and the offers");
   assert.ok(handler.includes('if (heard === undefined && wasHandled(before, inbound.wamid)) return "duplicate";'), "a redelivered message is answered once");
   const turnSave = handler.indexOf("const landed = await saveSatoslimTurn(conversation.id, version, {");

@@ -26,7 +26,8 @@ import type {
   OfferTemplateInput,
   OfferTheme,
 } from "@/lib/offers/types";
-import { offerRevisionCancelRefusal, offerRevisionRefusal } from "@/lib/offers/revision-rules";
+import { offerRevisionCancelRefusal, offerRevisionRefusal, pendingJoiningStandsFor } from "@/lib/offers/revision-rules";
+import { offerWithdrawRefusal } from "@/lib/offers/approval-rules";
 
 /**
  * The job-offer module's data layer.
@@ -738,7 +739,9 @@ export async function listOffers(limit = 200): Promise<OfferRecord[]> {
   try {
     const due = await joiningDocumentsDueOnByOffer();
     for (const offer of offers) {
-      if (!offer.employeeHrId && due.has(offer.id)) offer.joiningDocumentsDueOn = due.get(offer.id) ?? null;
+      const waiting = offer.employeeHrId ? undefined : due.get(offer.id);
+      // A form kept before the offer's latest send answered an earlier version of the letter.
+      if (waiting && pendingJoiningStandsFor(waiting.submittedAt, offer.sentAt)) offer.joiningDocumentsDueOn = waiting.postponedUntil;
     }
   } catch (readError) {
     logError("The Offers list could not read the joining forms waiting for hiring documents", {
@@ -749,29 +752,43 @@ export async function listOffers(limit = 200): Promise<OfferRecord[]> {
   return offers;
 }
 
-/** Offer id → the date a joining form postponed its hire to, for every one still waiting for documents. */
-async function joiningDocumentsDueOnByOffer(): Promise<Map<string, string>> {
+/** Offer id → the date a joining form postponed its hire to (and when it was submitted), for every one still waiting for documents. */
+async function joiningDocumentsDueOnByOffer(): Promise<Map<string, { postponedUntil: string; submittedAt: string | null }>> {
   const { data, error } = await getSupabaseAdmin()
     .from("offer_joining_pending")
-    .select("offer_id,postponed_until")
+    .select("offer_id,postponed_until,submitted_at")
     .is("completed_at", null);
   if (error) throw new Error(error.message);
-  return new Map(((data ?? []) as Array<{ offer_id: string; postponed_until: string }>).map((row) => [String(row.offer_id), String(row.postponed_until).slice(0, 10)]));
+  return new Map(
+    ((data ?? []) as Array<{ offer_id: string; postponed_until: string; submitted_at: string | null }>).map((row) => [
+      String(row.offer_id),
+      { postponedUntil: String(row.postponed_until).slice(0, 10), submittedAt: row.submitted_at },
+    ]),
+  );
 }
 
 /**
  * The date a joining form postponed this offer's hire to while it waits for hiring documents, or null.
  * A failed read THROWS: "nothing pending" would let HR hire a candidate the form has not finished.
+ *
+ * A form kept before the offer's latest send does not count (`pendingJoiningStandsFor`): the candidate
+ * answers the updated letter by submitting the form again, exactly as his own link now asks.
  */
 export async function joiningDocumentsDueOn(offerId: string): Promise<string | null> {
-  const { data, error } = await getSupabaseAdmin()
+  const db = getSupabaseAdmin();
+  const { data, error } = await db
     .from("offer_joining_pending")
-    .select("postponed_until")
+    .select("postponed_until,submitted_at")
     .eq("offer_id", offerId)
     .is("completed_at", null)
     .maybeSingle();
   if (error) throw new Error(`The joining form's pending hire could not be read: ${error.message}`);
-  return data ? String((data as { postponed_until: string }).postponed_until).slice(0, 10) : null;
+  if (!data) return null;
+  const row = data as { postponed_until: string; submitted_at: string | null };
+  const sent = await db.from("offers").select("sent_at").eq("id", offerId).maybeSingle();
+  if (sent.error) throw new Error(`The joining form's pending hire could not be read: ${sent.error.message}`);
+  if (!pendingJoiningStandsFor(row.submitted_at, (sent.data as { sent_at: string | null } | null)?.sent_at)) return null;
+  return String(row.postponed_until).slice(0, 10);
 }
 
 /**
@@ -1235,8 +1252,18 @@ export async function markOfferSent(
 
 export async function setOfferStatus(id: string, status: OfferStatus): Promise<OfferRecord> {
   const db = getSupabaseAdmin();
-  const { data, error } = await db.from("offers").update({ status }).eq("id", id).select("*").maybeSingle();
+  let write = db.from("offers").update({ status }).eq("id", id);
+  // "Withdrawn" is never written over a hire. A joining form that finished between the caller's read
+  // and this write has stamped the offer accepted with its employee: the state offerWithdrawRefusal
+  // forbids. The condition is that rule in SQL, so the row is left as the form wrote it.
+  if (status === "withdrawn") write = write.or("status.neq.accepted,employee_hr_id.is.null");
+  const { data, error } = await write.select("*").maybeSingle();
   assertReadable(error, "offers");
+  if (!data && status === "withdrawn") {
+    // getOffer throws "does not exist" itself when the row really is gone.
+    const current = await getOffer(id);
+    throw new Error(offerWithdrawRefusal(current) ?? "This offer changed while it was being withdrawn. Refresh and try again.");
+  }
   if (!data) throw new OfferNotFoundError("That offer does not exist.");
   const offer = toOffer(data as OfferRow);
   // An accepted offer means a candidate is ready to be seated — tell whoever hires (owner,
@@ -1246,6 +1273,26 @@ export async function setOfferStatus(id: string, status: OfferStatus): Promise<O
     await announceAcceptedOffer(offer);
   }
   return offer;
+}
+
+/**
+ * Withdraw an offer ONLY while it is still out with the candidate (status `sent`), or answer null.
+ *
+ * For the expiry notice: the notice takes seconds to send, and the candidate's joining form can
+ * complete in that time and stamp the offer accepted. A plain status write would then put "withdrawn"
+ * over a person who has just joined. Null means the row moved first — the candidate answered, or
+ * somebody else acted on it — and the caller leaves it as it is.
+ */
+export async function withdrawOfferIfStillSent(id: string): Promise<OfferRecord | null> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("offers")
+    .update({ status: "withdrawn" })
+    .eq("id", id)
+    .eq("status", "sent")
+    .select("*")
+    .maybeSingle();
+  assertReadable(error, "offers");
+  return data ? toOffer(data as OfferRow) : null;
 }
 
 // ─────────────────────────────────────────────────────────── the joining form ──

@@ -77,6 +77,65 @@ function textOrNull(value: unknown): string | null {
   return text ? text : null;
 }
 
+/** One CV file row, as the follow-up read selects it. */
+export type CvSendRow = {
+  candidate_id?: unknown;
+  content_md5?: unknown;
+  created_at?: unknown;
+  kind?: unknown;
+  upload_origin?: unknown;
+  uploaded_by_hr_id?: unknown;
+};
+
+/** A re-send counts as a follow-up only this long after the first send of the same file. */
+export const FOLLOW_UP_MIN_GAP_HOURS = 24;
+
+/**
+ * The candidates who sent the SAME CV again, themselves, at least a day after they first sent it.
+ *
+ * Owner, 20 Dec 2026: "Put them first" — the applicants chasing us go to the front of the screening
+ * queue. Measured that day, 23 undecided applicants had done it, 6 of them never screened.
+ *
+ * Three things are left out, each because it is not the applicant asking again:
+ *   - a file HR attached (`uploaded_by_hr_id` set, or `upload_origin` "interview_calendar");
+ *   - a file not filed as a CV (a certificate photo is not a CV send);
+ *   - two sends inside a day — a double tap, which 28 of the 126 repeated files were.
+ * A row with no fingerprint never matches another, so it can never make a follow-up.
+ */
+export function followUpCandidateIds(rows: readonly CvSendRow[]): Set<string> {
+  return new Set(followUpLastSends(rows).keys());
+}
+
+/**
+ * The same follow-ups, each with the moment of its LATEST send of a file it sent again (ISO), so the
+ * screen can say "Followed up 4 days ago" (owner, 20 Dec 2026: "show when each follow-up last sent
+ * their CV"). One rule with followUpCandidateIds, which is only this map's keys.
+ */
+export function followUpLastSends(rows: readonly CvSendRow[]): Map<string, string> {
+  const span = new Map<string, { first: number; last: number }>();
+  for (const row of rows) {
+    const candidateId = textOrNull(row.candidate_id);
+    const fingerprint = textOrNull(row.content_md5);
+    if (!candidateId || !fingerprint) continue;
+    if (String(row.kind ?? "").trim().toLowerCase() !== "cv") continue;
+    if (textOrNull(row.uploaded_by_hr_id)) continue;
+    if (String(row.upload_origin ?? "").trim().toLowerCase() === "interview_calendar") continue;
+    const time = Date.parse(String(row.created_at ?? ""));
+    if (Number.isNaN(time)) continue;
+    const key = `${candidateId}\u0000${fingerprint}`;
+    const held = span.get(key);
+    if (!held) span.set(key, { first: time, last: time });
+    else span.set(key, { first: Math.min(held.first, time), last: Math.max(held.last, time) });
+  }
+  const latest = new Map<string, number>();
+  for (const [key, { first, last }] of span) {
+    if (last - first < FOLLOW_UP_MIN_GAP_HOURS * 3_600_000) continue;
+    const candidateId = key.split("\u0000")[0];
+    latest.set(candidateId, Math.max(latest.get(candidateId) ?? last, last));
+  }
+  return new Map([...latest].map(([candidateId, time]) => [candidateId, new Date(time).toISOString()]));
+}
+
 /**
  * The candidates whose most recent CV read judged the file explicitly NOT to be a CV.
  *

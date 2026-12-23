@@ -191,6 +191,12 @@ export const PP = {
   atOwnStore: "مخزن ساتو",
   totalHeld: "الإجمالي",
   beforeOverage: "قبل الفاقد",
+  // One box and one batch on their own (owner, 2026-12-23: "استهلاك العلبه يطلع لي في كولم لكل ايتم").
+  consumptionTitle: "استهلاك العلبة والتشغيلة",
+  consumptionHint: "صافي بدون فاقد، والعلبة والتشغيلة بدون العينات المجانية",
+  consumptionPerBox: "استهلاك العلبة",
+  consumptionPerBatch: "استهلاك التشغيلة",
+  consumptionPerPlan: "صافي الخطة كلها",
   netNeed: "الصافي",
   lossLabel: "الفاقد",
   totalNeeded: "الإجمالي المطلوب",
@@ -455,7 +461,6 @@ export const PP = {
     "التركيبة مؤرشفة: أي تعديل يُغلق السطر الساري في تاريخه ويفتح سطراً جديداً، فتبقى الخطة السابقة قابلة لإعادة الإنتاج بتركيبتها",
   compositionColMaterial: "المادة",
   compositionColQty: "الكمية",
-  compositionColBasis: "الأساس",
   compositionColSupplier: "التوريد",
   compositionEdit: "تعديل السطر",
   compositionEnter: "إدخال السطر",
@@ -559,6 +564,8 @@ export const PP = {
   sheetColBasisLabel: "أساس الحساب",
   sheetColQtyPerBasis: "الكمية لكل أساس",
   sheetColBasisCount: "عدد الأساس",
+  sheetColPerBox: "استهلاك العلبة، بوحدة الأساس",
+  sheetColPerBatch: "استهلاك التشغيلة",
   sheetColSupplier: "من يورد",
   sheetColPrice: "السعر للوحدة",
   sheetColCostUsd: "التكلفة بالدولار",
@@ -709,6 +716,11 @@ export const PP_EN: Record<ProductionPlanningStringKey, string> = {
   atOwnStore: "Sato store",
   totalHeld: "Total",
   beforeOverage: "Before overage",
+  consumptionTitle: "Used per box and per batch",
+  consumptionHint: "Net, with no loss; the box and the batch leave the free samples out",
+  consumptionPerBox: "Used per box",
+  consumptionPerBatch: "Used per batch",
+  consumptionPerPlan: "Net for the whole plan",
   netNeed: "Net",
   lossLabel: "Loss",
   totalNeeded: "Total needed",
@@ -968,7 +980,6 @@ export const PP_EN: Record<ProductionPlanningStringKey, string> = {
     "The formula is versioned: a change closes the line in force on its own date and opens a new one, so a plan committed earlier still reproduces under the formula it was committed with",
   compositionColMaterial: "Material",
   compositionColQty: "Quantity",
-  compositionColBasis: "Basis",
   compositionColSupplier: "Supplied by",
   compositionEdit: "Edit the line",
   compositionEnter: "Enter the line",
@@ -1068,6 +1079,8 @@ export const PP_EN: Record<ProductionPlanningStringKey, string> = {
   sheetColBasisLabel: "Basis",
   sheetColQtyPerBasis: "Quantity per basis",
   sheetColBasisCount: "Basis count",
+  sheetColPerBox: "Used per box, in the basis unit",
+  sheetColPerBatch: "Used per batch",
   sheetColSupplier: "Supplied by",
   sheetColPrice: "Unit price",
   sheetColCostUsd: "Cost in dollars",
@@ -1661,6 +1674,8 @@ export const BASIS_LABELS = {
   per_box: "لكل علبة (كرتونة)",
   /** One blister strip, as Saginkgo's foil is counted: 3 a box and 1 a sample. */
   per_strip: "لكل شريط",
+  /** The saleable box and the sample's own box alike, as a leaflet that goes in both is counted. */
+  per_any_box: "لكل علبة، شاملة علب العينات",
 } as const;
 
 /** The same labels with the product's own dose written into the per-dose one. */
@@ -1852,6 +1867,7 @@ export const BASIS_LABELS_EN = {
   per_sample_unit: "per sample",
   per_box: "per box (carton)",
   per_strip: "per strip",
+  per_any_box: "per box, sample boxes included",
 } as const;
 
 /** The same labels with the product's own dose written into the per-dose one. */

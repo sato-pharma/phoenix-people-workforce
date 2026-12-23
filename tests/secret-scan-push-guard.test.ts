@@ -333,6 +333,10 @@ export async function runSecretScanPushGuardTests(): Promise<void> {
       ["a push on failure", 'git commit -m "add it" || git push'],
       ["a forced add", 'git add -f leak.ts && git commit -m "add it" && git push'],
       ["a delete before it", 'rm -rf build && git commit -m "add it" && git push'],
+      // 23 Dec 2026: an assignment that changes which `git` runs, or what it reads, is never vouched for.
+      ["PATH set first", 'PATH=/c/tmp/x:$PATH; git add leak.ts && git commit -m "add it" && git push'],
+      ["HOME set first", 'HOME=/c/tmp/x; git commit -m "add it" && git push'],
+      ["a GIT_ variable set first", 'GIT_SSH_COMMAND=/c/tmp/x; git commit -m "add it" && git push'],
       ["PowerShell's here-string message", "git add leak.ts; git commit -q -m @'\nfix: it's a message\n'@; git push", "PowerShell"],
       ["PowerShell's own success chain", 'git add leak.ts; git commit -m "add it"; if ($?) { git push }', "PowerShell"],
       ["PowerShell's try block", 'try { git commit -m "add it"\n git push -u origin HEAD } finally { Pop-Location }', "PowerShell"],
@@ -376,6 +380,73 @@ export async function runSecretScanPushGuardTests(): Promise<void> {
       }
       assert.deepEqual(scannedRanges(log), ["origin/main..HEAD"], `${label}: the scan must run once, over the branch`);
       assert.equal(remoteTip() === localTip(), sent, `${label}: origin must ${sent ? "" : "NOT "}receive the new commit`);
+      assert.equal(status === 0, sent, `${label}: the command must ${sent ? "succeed" : "fail"}; exit ${status}`);
+    }
+
+    // 8c. Something pending under `.claude/` (the third round, 19 Dec 2026: 58 of 122 C12 refusals). C20
+    // reads HEAD before the commit exists, so the command asks C20's question after the commit:
+    // scripts/check-cloud-mirror.mjs goes in front of the scan. A checkout without that script is
+    // still refused. Run for real, a drifted mirror keeps the commit off origin and the scan never runs.
+    const mirrored = repoFixture(join(root, "mirror"), 1);
+    const mirrorTip = (): string => {
+      try {
+        return execFileSync("git", ["rev-parse", "--verify", "-q", "codex/probe"], {
+          cwd: join(root, "mirror", "origin.git"),
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "ignore"],
+        }).trim();
+      } catch {
+        return "";
+      }
+    };
+    mkdirSync(join(mirrored, ".claude"), { recursive: true });
+    writeFileSync(join(mirrored, ".claude", "rule.md"), "a pending rule\n");
+    const claudeShape = 'git add .claude/rule.md && git commit -q -m "a rule" && git push -q -u origin codex/probe';
+    assert.match(
+      refusalOf(await runGuard(mirrored, claudeShape, env)),
+      /C12/,
+      "a pending .claude/ file in a checkout with no scripts/check-cloud-mirror.mjs is still refused",
+    );
+    mkdirSync(join(mirrored, "scripts"), { recursive: true });
+    writeFileSync(
+      join(mirrored, "scripts", "check-cloud-mirror.mjs"),
+      'import { appendFileSync } from "node:fs";\nappendFileSync(process.env.PHX_FAKE_MIRROR_LOG, "checked\\n");\nprocess.exit(Number(process.env.PHX_FAKE_MIRROR_EXIT || 0));\n',
+    );
+    const withCheck = rewriteOf(await runGuard(mirrored, claudeShape, env));
+    assert.match(
+      withCheck,
+      /node "[^"]+\/scripts\/check-cloud-mirror\.mjs" --root "[^"]+" && \{ gitleaks git /,
+      `HEADLINE: a pending .claude/ file is rewritten with the mirror check in front of the scan; got ${withCheck}`,
+    );
+    assert.ok(scanThenPush(withCheck), "the scan still sits directly in front of the push");
+    assert.doesNotMatch(
+      rewriteOf(await runGuard(mirrored, claudeShape.replace("git push", "PHX_MIRROR_OK=1 git push"), env)),
+      /check-cloud-mirror/,
+      "C20's own stand-down stands the check down too",
+    );
+    const mirrorLog = join(root, "fake-mirror.log");
+    for (const [label, exit, sent] of [["a drifted mirror", "1", false], ["a current mirror", "0", true]] as const) {
+      rmSync(mirrorLog, { force: true });
+      rmSync(`${log}.ranges`, { force: true });
+      // Two lengths: the same size written in the same second is a change `git status` can miss.
+      writeFileSync(join(mirrored, ".claude", "rule.md"), `${label}\n`.repeat(sent ? 2 : 3));
+      const run = rewriteOf(await runGuard(mirrored, claudeShape.replace('"a rule"', `"${label}"`), env));
+      assert.ok(run, `${label}: the shape must be rewritten`);
+      let status = 0;
+      try {
+        execFileSync("bash", ["-c", run], {
+          cwd: mirrored,
+          env: { ...env, PHX_FAKE_MIRROR_EXIT: exit, PHX_FAKE_MIRROR_LOG: mirrorLog },
+          stdio: ["ignore", "pipe", "pipe"],
+          timeout: 60000,
+        });
+      } catch (err) {
+        status = (err as { status?: number }).status ?? -1;
+      }
+      assert.equal(existsSync(mirrorLog) ? readFileSync(mirrorLog, "utf8") : "", "checked\n", `${label}: the mirror check runs once (a modified tracked .claude/ file counts as pending)`);
+      assert.deepEqual(scannedRanges(log), sent ? ["origin/main..HEAD"] : [], `${label}: the scan runs only after a current mirror`);
+      const local = execFileSync("git", ["rev-parse", "HEAD"], { cwd: mirrored, encoding: "utf8" }).trim();
+      assert.equal(mirrorTip() === local, sent, `${label}: origin must ${sent ? "" : "NOT "}receive the new commit`);
       assert.equal(status === 0, sent, `${label}: the command must ${sent ? "succeed" : "fail"}; exit ${status}`);
     }
 

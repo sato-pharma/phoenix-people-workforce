@@ -260,6 +260,12 @@ export async function runDeductionsLeaveBalanceTests() {
       ],
     });
     assert.equal(elsewhere[0]?.annualBalanceDays, 21, "another period, or another person, must not touch this balance");
+    // A re-hired person's charge written under their EARLIER record counts here too, as it does when a
+    // request is priced (CN-0013 was B-3, src/lib/employees/continuous-service.ts).
+    const rehired = employee("CN-0013");
+    const rehiredBalance = (balanceCharges: Array<{ employeeHrId: string; workDate: string; days: number }>) =>
+      buildEmployeeEligibilityRows({ allScopedRows: [], employees: [rehired], filters: {}, today, balanceCharges })[0]?.annualBalanceDays ?? NaN;
+    assert.equal(rehiredBalance([]) - rehiredBalance([{ employeeHrId: "B-3", workDate: "2026-05-04", days: 2 }]), 2, "a charge under the earlier HR id comes off the report's balance");
   }
 
   // 4a. THE DECISION GUARD. recordDecision refuses to decide a charged CRM deduction unless the call
@@ -279,6 +285,12 @@ export async function runDeductionsLeaveBalanceTests() {
     assert.match(service, /assertDeductionsDecisionActor\(input\.actor\)/, "Super Admin only");
     assert.match(service, /write the comment the employee will read/, "the comment is required");
     assert.match(service, /phx_deductions_return_leave_balance[\s\S]{0,400}the deduction could not be updated/, "a charge whose decision failed is given straight back");
+    const claimAt = service.indexOf("they are still charged to the balance");
+    const reReadAt = service.lastIndexOf("await getLeaveBalanceChargeForCandidate(candidate.id)", claimAt);
+    assert.ok(
+      reReadAt > service.indexOf("if (giveBackError) {") && service.slice(reReadAt, claimAt).includes("if (stillCharged === false) throw decisionError;"),
+      "a give-back that answered with an error may have been saved, so the days are called still charged only after the charge is read again",
+    );
   }
 
   // 4b. THE ROUTE and its registry entry.
@@ -337,6 +349,13 @@ export async function runDeductionsLeaveBalanceTests() {
     assert.ok(isWithinFirstSixMonths({ hireDate: "2026-08-02", referenceDate: "2026-09-26" }));
     assert.ok(!isWithinFirstSixMonths({ hireDate: "2026-08-02", referenceDate: "2027-03-01" }));
     assert.ok(!isWithinFirstSixMonths({ hireDate: null, referenceDate: "2026-09-26" }));
+    // Six months from the 31st end on the LAST day of a shorter month, never three days into the next:
+    // hired 31 Aug 2026, the six months are complete on 28 Feb 2027.
+    assert.ok(isWithinFirstSixMonths({ hireDate: "2026-08-31", referenceDate: "2027-02-27" }));
+    assert.ok(
+      !isWithinFirstSixMonths({ hireDate: "2026-08-31", referenceDate: "2027-02-28" }),
+      "HEADLINE: 31 Aug + 6 months is 28 Feb, not 3 Mar",
+    );
 
     // A LEAVE REQUEST is unchanged: a man 8 weeks in still cannot take paid annual leave.
     const asRequested = calculateVacationPayment({

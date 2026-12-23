@@ -164,8 +164,8 @@ export function modulesFor(input, lib, projectDir) {
   return { touched: [], inject: false };
 }
 
-/** The bold headline of every rule bullet in a module file's Rules section. */
-export function ruleHeadlines(text) {
+/** Every rule bullet in a module file's Rules section: its bold headline and the whole line it came from. */
+export function ruleEntries(text) {
   const a = text.indexOf('<!-- module-memory:rules:begin');
   const b = text.indexOf('<!-- module-memory:rules:end');
   const rules = a !== -1 && b > a ? text.slice(a, b) : '';
@@ -174,9 +174,67 @@ export function ruleHeadlines(text) {
     if (!/^- /.test(line)) continue;
     const m = /\*\*(.+?)\*\*/.exec(line);
     const head = (m ? m[1] : line.slice(2, 140)).replace(/[`*]/g, '').trim();
-    if (head) out.push(head);
+    if (head) out.push({ head, line });
   }
   return out;
+}
+
+/** The bold headline of every rule bullet in a module file's Rules section. */
+export function ruleHeadlines(text) {
+  return ruleEntries(text).map((e) => e.head);
+}
+
+/**
+ * 🔴 THE POINTER FITS ITSELF; IT NEVER FAILS A PR (owner, 2026-12-21: "Auto-Summary: generate a summary
+ * that fits the Hook limits automatically"). Claude Code caps a hook message at 10,000 characters and
+ * shows only a 2,000-character preview of anything longer (code.claude.com/docs/en/hooks, "JSON
+ * output"); this hook sends at most MAX_MODULES_PER_CALL = 2 pointers plus MODULE_MEMORY_HEADER, so each
+ * pointer gets 4,000 bytes. Until 2026-12-21 a pointer past that turned the required check red and the
+ * only cure was splitting the module by hand — CRM four times, Time off three, the manager plan five.
+ * Now the pointer keeps as many headlines as fit, GOLDEN and locked rules first, and names how many
+ * more the file holds. A byte is never fewer than a character, so bytes are the safe count.
+ */
+export const POINTER_MAX_BYTES = 4_000;
+const GOLDEN_LINE = /🥇|🔒|GOLDEN RULE/i;
+
+/**
+ * `text` is the module's rules file, or an array of it followed by its CONTINUATION files
+ * (scripts/module-memory/modules.mjs, CONTINUATIONS): a module the memory fold split is still ONE
+ * pointer, counting every rule and note across its files, and it names each file.
+ */
+export function renderPointer(mod, text, maxBytes = POINTER_MAX_BYTES, continuationIds = []) {
+  const texts = Array.isArray(text) ? text : [text];
+  const entries = texts.flatMap(ruleEntries);
+  const notes = texts.reduce((n, t) => n + noteCount(t), 0);
+  const via = [mod.id, ...continuationIds].map((id) => `\`.claude/rules/${id}.md\``).join(' + ');
+  const title = `**${mod.title}** (\`${mod.id}\`) — ${entries.length} rule(s) and ${notes} note(s) via ${via}.`;
+  const tail = (n) => `  - plus ${n} more rule(s) in the file — open it before changing this module`;
+  const size = (s) => Buffer.byteLength(s, 'utf8');
+  // Golden and locked rules are offered first; the rest in file order. MAX_HEADLINES still bounds it.
+  const order = entries
+    .map((e, i) => ({ ...e, i, gold: GOLDEN_LINE.test(e.line) }))
+    .sort((x, y) => (y.gold - x.gold) || (x.i - y.i));
+  const whole = size(title) + entries.reduce((n, e) => n + 1 + size(`  - ${e.head}`), 0);
+  const fitsWhole = entries.length <= MAX_HEADLINES && whole <= maxBytes;
+  // Room for the "plus N more" line is held back only when something will be left out, so a module
+  // that fits whole is never trimmed by the reserve — and a trimmed one can never pass maxBytes.
+  const reserve = fitsWhole ? 0 : 1 + size(tail(entries.length));
+  const kept = new Set();
+  let bytes = size(title);
+  for (const e of order) {
+    if (kept.size >= MAX_HEADLINES) break;
+    const add = 1 + size(`  - ${e.head}`);
+    if (bytes + add + reserve > maxBytes) continue;
+    kept.add(e.i);
+    bytes += add;
+  }
+  const shown = entries.filter((e, i) => kept.has(i));
+  const hidden = entries.length - shown.length;
+  return [
+    title,
+    ...shown.map((e) => `  - ${e.head}`),
+    ...(hidden ? [tail(hidden)] : []),
+  ].join('\n');
 }
 
 // The rules file carries one pointer line, `**Memory notes (N):** .claude/module-notes/<id>.md`, since
@@ -187,19 +245,14 @@ function noteCount(text) {
   return m ? Number(m[1] ?? m[2]) : 0;
 }
 
-export function renderPointer(mod, text) {
-  const heads = ruleHeadlines(text);
-  const shown = heads.slice(0, MAX_HEADLINES);
-  const notes = noteCount(text);
-  return [
-    // 🔴 THIS LINE MAY NOT GROW: the pointer is capped at 4,000 bytes and several modules sat within
-    // 10 bytes of it on 2026-12-14. Since then the notes list lives in `.claude/module-notes/<id>.md`
-    // and the rules file carries the one line naming it, so "via" the rules file is exact.
-    `**${mod.title}** (\`${mod.id}\`) — ${heads.length} rule(s) and ${notes} note(s) via \`.claude/rules/${mod.id}.md\`.`,
-    ...shown.map((h) => `  - ${h}`),
-    ...(heads.length > shown.length ? [`  - …and ${heads.length - shown.length} more in the file`] : []),
-  ].join('\n');
-}
+// The two lines above every pointer. They ride on every delivery, and a session gets them again after
+// each compaction: 1,467 deliveries across 50 sessions (13-19 Dec 2026), so the old ~420 chars cost
+// ~150k tokens there. Shortened on 2026-12-19 with the same three instructions — the file binds; read
+// it before changing or answering; then open its notes file — and pinned by tests/module-memory.test.ts.
+export const MODULE_MEMORY_HEADER = [
+  'MODULE MEMORY (AGENTS.md §2.2; once per session) — each file below binds like AGENTS.md.',
+  '**Read the file before changing or answering about its module**, then its notes file (`.claude/module-notes/<id>.md`) where they may apply.',
+];
 
 async function main() {
   // Stand-down switch, like the repo's other hooks. scripts/module-memory/proof.mjs sets it so its
@@ -217,19 +270,25 @@ async function main() {
   const state = readState(input?.session_id);
   touched.forEach((id) => state.touched.add(id));
 
+  // A continuation module (the memory fold's auto-split) is shown inside its parent's pointer, so a
+  // split module still takes ONE of the MAX_MODULES_PER_CALL slots.
+  const rootOf = typeof lib.rootOf === 'function' ? lib.rootOf : (id) => id;
+  const continuationsOf = (id) => lib.MODULES.filter((m) => m.continues === id).map((m) => m.id);
   const fresh = [];
-  for (const id of touched) {
+  for (const id of [...new Set(touched.map(rootOf))]) {
     if (state.seen.has(id)) continue;
-    if (!inject) { state.seen.add(id); continue; }
+    if (!inject) { state.seen.add(id); continuationsOf(id).forEach((c) => state.seen.add(c)); continue; }
     if (fresh.length < MAX_MODULES_PER_CALL) fresh.push(id);
   }
   const parts = [];
+  const rulesFile = (id) => path.join(projectDir, '.claude', 'rules', `${id}.md`);
   for (const id of fresh) {
     const mod = lib.MODULES.find((m) => m.id === id);
-    const file = path.join(projectDir, '.claude', 'rules', `${id}.md`);
-    if (!mod || !fs.existsSync(file)) continue;
-    parts.push(renderPointer(mod, fs.readFileSync(file, 'utf8')));
+    if (!mod || !fs.existsSync(rulesFile(id))) continue;
+    const more = continuationsOf(id).filter((c) => fs.existsSync(rulesFile(c)));
+    parts.push(renderPointer(mod, [id, ...more].map((c) => fs.readFileSync(rulesFile(c), 'utf8')), POINTER_MAX_BYTES, more));
     state.seen.add(id);
+    more.forEach((c) => state.seen.add(c));
   }
   writeState(input?.session_id, state);
   if (!parts.length) return;
@@ -238,12 +297,7 @@ async function main() {
   process.stdout.write(JSON.stringify({
     hookSpecificOutput: {
       hookEventName: event,
-      additionalContext: [
-        'MODULE MEMORY — this work touches the module(s) below (delivered once per session; AGENTS.md §2.2).',
-        'Each file binds like AGENTS.md. **Read the file before you change anything in that module or answer about it** — the headlines are cues, the file holds the rules and names its notes file (`.claude/module-notes/<id>.md`); open that before acting on anything its notes may cover.',
-        '',
-        ...parts,
-      ].join('\n'),
+      additionalContext: [...MODULE_MEMORY_HEADER, '', ...parts].join('\n'),
     },
   }));
 }

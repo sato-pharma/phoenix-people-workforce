@@ -44,6 +44,7 @@ import {
   POTENTIAL_LOCKED,
   POTENTIAL_RX_MAX,
   firstAlreadySaved,
+  heldTwinOf,
   isPharmacyLinked,
   linkCodesFromDesk,
   linkedPharmacyCount,
@@ -94,7 +95,7 @@ import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { potentialStage, type PotentialStage } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import { customerStates } from "@/lib/phoenix-crm/server/potential-territories";
 import { forgetPotentialSalesBasis } from "@/lib/phoenix-crm/server/potential-sales-basis-cache";
-import { isEveryLinesBook, isShopBook, linksAnyDistributor, sheetAddressesAgree, sheetNamesAgree, SHOP_BOOK_NAME, shopDisplayName, shopLinkKey, type ShopBook } from "@/lib/venues/distributor-shop-location";
+import { isEveryLinesBook, isOfferedToEveryLine, isShopBook, linksAnyDistributor, ownerSaidOneShop, sheetAddressesAgree, sheetNamesAgree, SHOP_BOOK_NAME, shopDisplayName, shopLinkKey, type ShopBook } from "@/lib/venues/distributor-shop-location";
 import { readDistributorShopsInBox, type LocatedShop } from "@/lib/venues/distributor-shop-location-service";
 import { codesPlacedByAPerson } from "@/lib/venues/pharmacy-location-on-file";
 
@@ -174,8 +175,8 @@ function applies(customer: CustomerRow): boolean {
   return customer.listType === "PM" && customer.status === "active";
 }
 
-/** The customer's active clinics that carry a usable location. */
-async function readClinics(seat: OrgSeat, isTest: boolean, customerId: string): Promise<GeoPointLike[]> {
+/** One customer's active clinics that carry a usable location. */
+async function readClinicsOf(seat: OrgSeat, isTest: boolean, customerId: string): Promise<GeoPointLike[]> {
   const { data, error } = await getSupabaseAdmin()
     .from("phoenix_crm_places")
     .select("lat, lon, pin_lat, pin_lon")
@@ -190,6 +191,42 @@ async function readClinics(seat: OrgSeat, isTest: boolean, customerId: string): 
     else if (isUsableFix(row.pin_lat, row.pin_lon)) clinics.push({ lat: Number(row.pin_lat), lon: Number(row.pin_lon) });
   }
   return clinics;
+}
+
+/**
+ * The real customer a test customer was copied from: the same seat and the same carried-over contact. Null for a
+ * test customer added by hand, which has no twin.
+ */
+async function realTwinOf(seat: OrgSeat, testCustomerId: string): Promise<string | null> {
+  const supabase = getSupabaseAdmin();
+  const own = await supabase.from("phoenix_crm_customers").select("reference_contact_crm_id").eq("id", testCustomerId).eq("is_test", true).maybeSingle();
+  throwIfError(own.error);
+  const ref = (own.data as Row | null)?.reference_contact_crm_id;
+  if (ref === null || ref === undefined) return null;
+  const twin = await supabase
+    .from("phoenix_crm_customers")
+    .select("id")
+    .eq("seat_id", seat.seatId)
+    .eq("reference_contact_crm_id", ref)
+    .eq("list_type", "PM")
+    .eq("is_test", false)
+    .limit(1)
+    .maybeSingle();
+  throwIfError(twin.error);
+  return twin.data ? String((twin.data as Row).id) : null;
+}
+
+/**
+ * The clinics the pharmacies are looked for around. A test customer whose own clinic was never captured stands
+ * on its real twin's clinics (owner, 21 Dec 2026: the recommendations did not show on test accounts — 905 of
+ * the 1,004 test PM customers had no located clinic, while every real one had). Read only: nothing is written
+ * onto the twin, and what the test account links stays a test entry.
+ */
+async function readClinics(seat: OrgSeat, isTest: boolean, customerId: string): Promise<GeoPointLike[]> {
+  const clinics = await readClinicsOf(seat, isTest, customerId);
+  if (clinics.length > 0 || !isTest) return clinics;
+  const twin = await realTwinOf(seat, customerId);
+  return twin ? readClinicsOf(seat, false, twin) : clinics;
 }
 
 async function readActiveLinks(customerId: string): Promise<Row[]> {
@@ -230,9 +267,9 @@ export async function loadPharmacySightings(
   const supabase = getSupabaseAdmin();
   const [sheetShops, crm, marketingRows, validationRows, linked] = await Promise.all([
     // 🔴 Another distributor's shop is the CNS line's alone (owner, 18 Dec 2026: "CNS only"): for any other line only
-    // Ibn Sina's and Pharma Overseas' are read on.
+    // Ibn Sina's and Pharma Overseas' are read on, and the few shops he named for every line (22 Dec 2026).
     readSheetShopSightingsInBox(box, readDistributorShopsInBox, (shops) =>
-      sheetShopSightings(options.anyDistributor ? shops : shops.filter((shop) => isEveryLinesBook(shop.book))),
+      sheetShopSightings(options.anyDistributor ? shops : shops.filter((shop) => isOfferedToEveryLine(shop))),
     ),
     supabase
       .from("phoenix_crm_customers")
@@ -367,11 +404,14 @@ function sheetShopCodes(rows: ReadonlyArray<LocatedShop>): SheetShopCodes {
   };
 }
 
-/** Each book's codes at one place are one shop: one code, or one name at one address (`sheetNamesAgree`, `sheetAddressesAgree`). */
+/**
+ * Each book's codes at one place are one shop: one code, one name at one address (`sheetNamesAgree`, `sheetAddressesAgree`),
+ * or codes the owner said are one shop (`ownerSaidOneShop`).
+ */
 function eachBookIsOneShop(rows: ReadonlyArray<LocatedShop>): boolean {
   return [...new Set(rows.map((row) => row.book))].every((book) => {
     const codes = rows.filter((row) => row.book === book);
-    return codes.length < 2 || (sheetNamesAgree(codes.map((row) => row.name)) && sheetAddressesAgree(codes.map((row) => row.address)));
+    return codes.length < 2 || ownerSaidOneShop(book, codes.map((row) => row.code)) || (sheetNamesAgree(codes.map((row) => row.name)) && sheetAddressesAgree(codes.map((row) => row.address)));
   });
 }
 
@@ -502,7 +542,7 @@ export async function loadCustomerPotential(
     boxes: buildBoxes(families, potentials, names),
     pharmacies: links.map((row) => linkedPharmacyOf(row, names)),
     slotsLeft: left,
-    pharmaciesNeeded: pharmaciesStillNeeded(linkedCountOf(links)),
+    pharmaciesNeeded: pharmaciesStillNeeded(linkedCountOf(links), customerId),
     hasClinic: clinics.length > 0,
     recommended: recommended.map((candidate) => ({
       key: candidate.key,
@@ -581,7 +621,7 @@ export async function saveCustomerPotential(
   if (!applies(customer)) throw validationError(ONLY_PM_VALIDATED);
   const [families, potentials, links] = await Promise.all([lineProductsByFamily(seat.lineName), readPotentials(customerId), readActiveLinks(customerId)]);
   // The minimum is the rep's door only: the System Administrator's own door (`administerCustomerPotential`) is apart.
-  if (pharmaciesStillNeeded(linkedCountOf(links)) > 0) throw validationError(POTENTIAL_LOCKED);
+  if (pharmaciesStillNeeded(linkedCountOf(links), customerId) > 0) throw validationError(POTENTIAL_LOCKED);
   const parsed = parsePotentialEntries(raw.entries, families.map((entry) => entry.family));
   if (!parsed.ok) throw validationError(parsed.error);
   const already = firstAlreadySaved(parsed.value, new Set(potentials.map((row) => String(row.product_family))));
@@ -679,6 +719,9 @@ export async function linkCustomerPharmacies(
     if (linkedKeys.has(row.pharmacy_key as string) || keys.has(row.pharmacy_key as string)) {
       throw conflictError(`${String(row.pharmacy_name)} is already linked to this customer.`, "phoenix_crm_pharmacy_linked");
     }
+    // The same shop under another code or as a direct order, or one chosen above: one shop is linked once.
+    const twin = heldTwinOf({ lat: Number(row.lat), lon: Number(row.lon), name: String(row.pharmacy_name) }, sightings, new Set([...linkedKeys, ...keys]));
+    if (twin) throw conflictError(`${twin.name} is already linked to this customer.`, "phoenix_crm_pharmacy_linked");
     keys.add(row.pharmacy_key as string);
     rows.push({ ...linkBase(seat, isTest, customerId, viewer), ...row });
   }

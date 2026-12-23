@@ -21,7 +21,7 @@ import { persistNormalizedBatch } from "@/lib/sales/normalizer/service";
 import type { CodedRow, NormalizeException, NormalizeResult } from "@/lib/sales/normalizer/types";
 import { repriceValue, type ProductPeriodPrices } from "@/lib/sales/product-period-price";
 import { RECOGNITION_ENGINE_VERSION, recognizeDistributorWorkbook, summarizePreview, type NormalizeFileResult, type NormalizePreview } from "@/lib/sales/recognize";
-import { fileSha256, uploadFingerprint } from "@/lib/sales/upload-fingerprint";
+import { fileSha256, uploadFingerprint, uploadMemberFingerprints } from "@/lib/sales/upload-fingerprint";
 import {
   MAX_UPLOAD_FILES,
   combineMonthReports,
@@ -150,19 +150,52 @@ export function resolveUploadPeriod(codedPeriods: (string | null | undefined)[],
 // at the flat master price when the sheet has no date at all), and it is stored under the chosen month,
 // which is the price the closing values it at — Saginko is 170.52 from 2026-10, 111.15 before. A
 // direct row keeps its deal value, and a row no reprice reaches keeps its exact figure (repriceValue).
+//
+// A sheet filed under its OWN single month is left alone, except for a row whose date cell could not be
+// read: it is still this sheet's sale, so it is filed under that month, at that month's price. Such a
+// row used to keep its blank month, and the writer — one batch, one month — then left it out of the
+// batch without a word while the receipt went on counting it.
 export function applyPeriodConsolidation(
   result: NormalizeResult,
   decision: PeriodDecision,
   prices?: Pick<ProductPeriodPrices, "priceFor">,
 ): NormalizeResult {
-  if (decision.kind !== "ok" || !decision.consolidate) return result;
+  if (decision.kind !== "ok") return result;
+  if (!decision.consolidate && !hasUndatedRows(result)) return result;
+  const priced = pricedAtFiledMonth(result, decision, prices);
+  return {
+    ...priced,
+    coded: priced.coded.map((r) => (decision.consolidate || !r.invoiceDate ? { ...r, invoiceDate: decision.period } : r)),
+  };
+}
+
+/** A row whose date cell the sheet left blank or the reader could not parse. */
+function hasUndatedRows(result: NormalizeResult): boolean {
+  return result.coded.some((r) => !r.invoiceDate);
+}
+
+/**
+ * The rows with the VALUE they will be stored at, each still under the month its sheet gave it: what the
+ * check shows. The preview, the receipt and the tables were built from the rows before the picked month
+ * priced them, so a sheet with no dates showed one value and stored another: EGD's November 2026 sheet
+ * read 114,797 on the check and went in at 133,265, because fifteen CNS prices changed that month.
+ * The dates stay as the sheet has them, so the preview still says which months the file holds.
+ */
+export function pricedAtFiledMonth(
+  result: NormalizeResult,
+  decision: PeriodDecision,
+  prices?: Pick<ProductPeriodPrices, "priceFor">,
+): NormalizeResult {
+  if (decision.kind !== "ok" || !prices) return result;
+  // A sheet that dates its own rows is left alone; only a row with no readable date takes the month's price.
+  if (!decision.consolidate && !hasUndatedRows(result)) return result;
   return {
     ...result,
-    coded: result.coded.map((r) => ({
-      ...r,
-      invoiceDate: decision.period,
-      value: prices && !r.isDirect ? repriceValue(prices, r.productCode, r.value, r.invoiceDate, decision.period) : r.value,
-    })),
+    coded: result.coded.map((r) =>
+      r.isDirect || (!decision.consolidate && r.invoiceDate)
+        ? r
+        : { ...r, value: repriceValue(prices, r.productCode, r.value, r.invoiceDate, decision.period) },
+    ),
   };
 }
 
@@ -187,8 +220,10 @@ export function withPeriodGateFinding(
   coded: readonly Pick<CodedRow, "invoiceDate" | "rawRowNumber">[] = [],
 ): ValidationReport {
   if (decision.kind === "ok") {
-    const redated = redatedRowsFinding(coded, decision);
-    return redated ? { ...report, warningCount: report.warningCount + 1, findings: [redated, ...report.findings] } : report;
+    const added = [redatedRowsFinding(coded, decision), undatedRowsFinding(coded, decision)].filter(
+      (finding): finding is ValidationFinding => finding !== null,
+    );
+    return added.length > 0 ? { ...report, warningCount: report.warningCount + added.length, findings: [...added, ...report.findings] } : report;
   }
   const finding: ValidationFinding =
     decision.kind === "missing"
@@ -258,6 +293,35 @@ export function redatedRowsFinding(
     count: moved.length,
     sampleRows: moved.slice(0, 12).map((r) => r.rawRowNumber),
     fixHint: "If they belong to their own month, upload one month per file. If they are meant to count in this month, there is nothing to do.",
+  };
+}
+
+/**
+ * The warning for rows with no readable date on a sheet that dates its other rows, or null.
+ *
+ * They are filed under the month the upload is stored as (applyPeriodConsolidation), so the strict
+ * checks, which run on the rows after that, no longer see a blank date — and the operator would not be
+ * told that some rows took their month from the rest of the sheet. A sheet with no dates at all takes
+ * its month from the picker: that is the distributor's layout, never a finding.
+ *
+ * A warning, not a block: a blank date is a data-quality finding (the owner's rule for this validator).
+ */
+export function undatedRowsFinding(
+  coded: readonly Pick<CodedRow, "invoiceDate" | "rawRowNumber">[],
+  decision: PeriodDecision,
+): ValidationFinding | null {
+  if (decision.kind !== "ok") return null;
+  const undated = coded.filter((r) => !r.invoiceDate);
+  if (undated.length === 0 || undated.length === coded.length) return null;
+  const rows = `${undated.length.toLocaleString("en-US")} ${undated.length === 1 ? "row has" : "rows have"}`;
+  return {
+    code: "rows_undated",
+    severity: "warning",
+    title: `Rows with no readable date will be filed under ${decision.period}`,
+    detail: `${rows} no readable invoice date. They are this sheet's sales, so they will be imported as ${decision.period} sales with the rest of it.`,
+    count: undated.length,
+    sampleRows: undated.slice(0, 12).map((r) => r.rawRowNumber),
+    fixHint: "If one of them belongs to another month, correct its date cell in the distributor's sheet and analyze again. Otherwise there is nothing to do.",
   };
 }
 
@@ -335,6 +399,10 @@ function currentPeriodUtc(): string {
 
 // Validated periods already imported for this distributor. Incomplete/blocked batches are ignored so
 // a timed-out upload can be retried and replaced.
+//
+// Whatever screen loaded the month: it used to count only batches this screen wrote (template_key
+// "normalizer"), so a month loaded through Monthly Import raised no "already uploaded" block here, and
+// finalize then replaced that batch without the operator having been told.
 async function listExistingBatchPeriods(distributorCode: string): Promise<string[]> {
   try {
     const supabase = getSupabaseAdmin();
@@ -343,7 +411,6 @@ async function listExistingBatchPeriods(distributorCode: string): Promise<string
       .from("source_of_sales_import_batches")
       .select("period")
       .eq("distributor_code", dist)
-      .eq("template_key", "normalizer")
       .eq("status", "validated");
     if (error) return [];
     return [...new Set((data ?? []).map((r) => String((r as { period: unknown }).period ?? "")).filter((p) => VALID_PERIOD.test(p)))];
@@ -452,14 +519,16 @@ export async function analyzeMonthlyUpload(distributorCode: string, file: File, 
     // recognizer's result is a closed union and the template's own message is the right words.
     throw new SalesWorkflowError("template_error", rec.message, 422);
   }
-  const preview = summarizePreview(distributorCode, rec.distributorName, rec.result, rec.products, excludeProductCodes);
+  const decision = resolveUploadPeriod(rec.result.coded.map((r) => r.invoiceDate), String(periodOverride ?? "").trim());
+  // Every figure below is the one the import stores, so a sheet with no dates shows the picked month's prices.
+  const shown = pricedAtFiledMonth(rec.result, decision, rec.prices);
+  const preview = summarizePreview(distributorCode, rec.distributorName, shown, rec.products, excludeProductCodes);
   // Same exclusion list as the preview and the breakdowns below, or the receipt total states what
   // the tables under it are hiding.
-  const reconciliation = buildReconciliation(rec.result, excludeProductCodes);
+  const reconciliation = buildReconciliation(shown, excludeProductCodes);
   // Per-product/region/brick/line breakdown for the Validate step. Confidential products are
   // excluded for non-CEO/Super-Admin viewers (excludeProductCodes) so the tables never leak them.
-  const breakdowns = buildPreviewBreakdowns(rec.result.coded, excludeProductCodes, rec.result.ignoredRows);
-  const decision = resolveUploadPeriod(rec.result.coded.map((r) => r.invoiceDate), String(periodOverride ?? "").trim());
+  const breakdowns = buildPreviewBreakdowns(shown.coded, excludeProductCodes, shown.ignoredRows);
   const resolvedPeriod = decision.kind === "ok" ? decision.period : null;
   // Validate the rows AS THEY WILL BE PERSISTED (consolidated when a period was picked) so analyze
   // matches the commit gate exactly — including duplicates that only appear after consolidation.
@@ -523,7 +592,9 @@ export async function commitMonthlyUpload(input: {
   const result = rec.result;
   // The commit receipt goes back to the same viewer as the analyze one, so it carries the same
   // exclusion. What was PERSISTED is unaffected — this is the receipt, not the import.
-  const reconciliation = buildReconciliation(result, excludeProductCodes);
+  const decision = resolveUploadPeriod(result.coded.map((r) => r.invoiceDate), String(input.periodOverride ?? "").trim());
+  const shown = pricedAtFiledMonth(result, decision, rec.prices);
+  const reconciliation = buildReconciliation(shown, excludeProductCodes);
 
   // Product-only exceptions are auto-excluded (those rows are already absent from result.coded).
   // Every other exception blocks (blocksImport) — an unmapped territory or customer, a blank customer
@@ -531,10 +602,9 @@ export async function commitMonthlyUpload(input: {
   // reports the same rows through withRefusedRowsFinding.
   const blockingExceptions = result.exceptions.filter(blocksImport);
   if (blockingExceptions.length > 0) {
-    return { status: "blocked", reconciliation, preview: summarizePreview(input.distributorCode, rec.distributorName, result, rec.products, excludeProductCodes), blockingRows: blockingExceptions.length, refused: refusedRowsFinding(blockingExceptions) };
+    return { status: "blocked", reconciliation, preview: summarizePreview(input.distributorCode, rec.distributorName, shown, rec.products, excludeProductCodes), blockingRows: blockingExceptions.length, refused: refusedRowsFinding(blockingExceptions) };
   }
 
-  const decision = resolveUploadPeriod(result.coded.map((r) => r.invoiceDate), String(input.periodOverride ?? "").trim());
   if (decision.kind === "missing") {
     throw new SalesWorkflowError("missing_period", "This sheet has no date column — pick the period before importing.", 400);
   }
@@ -558,7 +628,7 @@ export async function commitMonthlyUpload(input: {
   const crossCheck = await buildDistributorCrossCheck(input.distributorCode, rec.distributorName, input.file);
   const validation = await runStrictValidation(input.distributorCode, rec, stamped, period, crossCheck);
   if (!validation.ok) {
-    return { status: "blocked_validation", reconciliation, preview: summarizePreview(input.distributorCode, rec.distributorName, result, rec.products, excludeProductCodes), validation };
+    return { status: "blocked_validation", reconciliation, preview: summarizePreview(input.distributorCode, rec.distributorName, shown, rec.products, excludeProductCodes), validation };
   }
 
   // Replace-not-double-count: persistNormalizedBatch supersedes any prior batch for this
@@ -679,11 +749,14 @@ async function prepareUploadFiles(distributorCode: string, files: readonly File[
   }));
   const plan = planUploadFiles(facts, periodOverride);
   if (!plan.ok) throw new SalesWorkflowError("mixed_month_files", plan.message, 400);
+  const merged = mergeRecognized(distributorCode, recognized, recognized.map((_, i) => i));
   return {
     status: "ready",
     fileNames,
     recognized,
-    merged: mergeRecognized(distributorCode, recognized, recognized.map((_, i) => i)),
+    // Shown only. A picked month puts every file in one batch, so the first batch's decision is all of theirs.
+    // Several batches each keep their own month, so no one month's price is theirs to be shown at.
+    merged: { ...merged, result: plan.groups.length === 1 ? pricedAtFiledMonth(merged.result, plan.groups[0].decision, merged.prices) : merged.result },
     groups: plan.groups,
     files: facts.map((f, i) => ({ fileName: f.fileName, months: f.months, rows: recognized[i].result.coded.length })),
     batches: plan.groups.map((g) => ({
@@ -852,6 +925,8 @@ export async function commitMonthlyUploadFiles(input: {
         uploadedBy: input.uploadedBy,
         period,
         fileSha256: uploadFingerprint(memberDigests),
+        // Each sheet's own fingerprint too, so one of them sent again on its own is still recognised.
+        fileSha256Members: uploadMemberFingerprints(memberDigests),
       });
     } catch (error) {
       const landed = stored.length > 0 ? ` Already imported: ${stored.map((s) => s.period).join(", ")}.` : "";

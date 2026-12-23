@@ -59,7 +59,7 @@ export function isCallResult(value: unknown): value is CallResult {
 }
 
 /** The four sources the owner named, the fourth worded by him on 20 Oct ("Interview Calendar"). */
-export const candidateSources = ["whatsapp", "email", "website", "interview_calendar", "other"] as const;
+export const candidateSources = ["whatsapp", "email", "website", "facebook", "interview_calendar", "other"] as const;
 
 export type CandidateSourceKey = (typeof candidateSources)[number];
 
@@ -67,13 +67,14 @@ export const candidateSourceLabels: Record<CandidateSourceKey, string> = {
   whatsapp: "WhatsApp",
   email: "Email",
   website: "Website",
+  facebook: "Facebook",
   interview_calendar: "Interview Calendar",
   other: "Added by hand",
 };
 
 export function candidateSourceKey(raw: string | null | undefined): CandidateSourceKey {
   const value = String(raw ?? "").trim().toLowerCase();
-  return value === "whatsapp" || value === "email" || value === "website" || value === "interview_calendar" ? value : "other";
+  return (candidateSources as readonly string[]).includes(value) ? (value as CandidateSourceKey) : "other";
 }
 
 /** How a manager handed a CV back — the three sources `ats_v_candidate_returns` unions. */

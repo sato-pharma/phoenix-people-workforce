@@ -245,6 +245,7 @@ const MODULE_RULES: ModuleRule[] = [
   { prefix: "/market-awareness", key: "market_awareness", label: "Market Awareness" },
   { prefix: "/marketing-functions", key: "marketing_functions", label: "Marketing Functions" },
   { prefix: "/marketing-feedback", key: "marketing_field_feedback", label: "Marketing Field Feedback" },
+  { prefix: "/clinical-trials", key: "clinical_trials", label: "Clinical Trials" },
 
   // ── Marketing ─────────────────────────────────────────────────────────────
   { prefix: "/marketing-requests", key: "marketing_requests", label: "Marketing Requests" },
@@ -254,6 +255,8 @@ const MODULE_RULES: ModuleRule[] = [
   { prefix: "/marketing-roi-tracker", key: "marketing_roi", label: "Marketing ROI" },
   { prefix: "/roi", key: "marketing_roi", label: "Marketing ROI" },
   { prefix: "/roi-tracker", key: "marketing_roi", label: "Marketing ROI" },
+  { prefix: "/roi-dashboard", key: "marketing_roi", label: "Marketing ROI" },
+  // The same page's address until 23 Dec 2026, kept so the activity already recorded there keeps its module.
   { prefix: "/sales-marketing-intelligence", key: "marketing_roi", label: "Marketing ROI" },
 
   // ── Field force & CRM ─────────────────────────────────────────────────────

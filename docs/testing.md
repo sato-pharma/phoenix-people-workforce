@@ -383,7 +383,7 @@ stopping at the first. The eleven it runs, with the failing CI jobs each caused 
 | `no source-pinning test strips comments unsafely` (the comment-strip ratchet) | 6 |
 | `hydration-safe Cairo text` | 5 |
 | `portal route skeleton` | 4 |
-| `Module memory (owner, 2026-10-02)` | 3 |
+| `Module memory (owner, 2026-10-02; self-managing since 2026-12-21)` | 3 |
 | `every runTest( call in this very file is ("a name", aRunFunction)` | 3 — in `checks/Typecheck`, not `Test` |
 | `audit entity types` | named among the 12 Oct reds |
 | `test wiring is complete` | fires on exactly the push that adds a test file |
@@ -611,6 +611,44 @@ walk, so judge a new gate by reading it.
 ### Before every push: the PR's own CI is the verdict; there is no pre-push suite run (owner, 2026-10-19)
 
 🔴 **THE CI BOX IS RETIRED, AND WITH IT THE PRE-PUSH SUITE RUN (owner, 2026-10-19: _"retire the hetzner box and do not use it fucken again because it is the source of slowness"_).** `node scripts/remote-check.mjs` now asks GitHub: it needs the commit on origin, reads that commit's PR run by sha (or starts one with `--dispatch`; or, with `--pr <number>`, reads that PR's own run for its head commit from any folder, for a PR whose worktree is already gone, 15 Dec 2026) and grades each stage from the jobs' own steps. GitHub can only run a commit origin already holds, so the 2026-10-12 step *"a push that ADDS a test file runs `remote-check test` first"* cannot exist any more. What stands in its place: `node scripts/check-contracts.mjs` (~8s, local) finds the repo-wide gates a new test file trips — 4 of the 25 red PR runs on 12 Oct were the comment-strip ratchet — and the PR's three parallel `unit` jobs run the suite. The push guard still says the note back for a push that adds a test file, naming `check-contracts`, and never refuses over the suite. 🔴 **AND SINCE 2026-10-23 IT SAYS A SHORT `check-contracts` LINE BEFORE EVERY PUSH, NOT ONLY A TEST-FILE ONE** — asked whether to widen it, the owner chose _"warn on every push"_. One line, naming `node scripts/check-contracts.mjs` and what it costs (about 8 seconds), never a refusal, and **satisfiable rather than noise**: a clean full run of that script records a per-commit pass under `<git-common-dir>/phx-check-contracts/<sha>.json` (`scripts/lib/check-contracts-record.mjs`, the one module the writer and the hook's reader share), and the next push of that exact commit says nothing. The record is honest by construction — written only for a CLEAN working tree, because the gates read the tree and not the commit, and only when no tool gate was SKIPPED, because a partial run has not seen every gate — and **every other outcome CLEARS whatever that commit held**, so a stale pass can never silence the line. `PHX_PUSH_CHECK_OFF=1` (or `$env:PHX_PUSH_CHECK_OFF=1;`) stands it down for one push, and the short line never repeats a command the test-file note already named. **Everything below this paragraph is the box-era account, kept for its evidence: where it says "the box", read "retired".**
+
+#### The changed tests before the PR (owner, 2026-12-20)
+
+🔴 **ONE PRE-PR RUN IS BACK, AND IT IS SMALL ON PURPOSE.** Asked how Phoenix PRs should be tested on the office PC before
+CI, the owner chose _"Changed tests only"_ over a full run (the office PC takes about 43 minutes for all four shards, one
+run at a time, which is the slowness he retired the box for) and over leaving it to CI. Before `gh pr create`, run once,
+in the background:
+
+    & ~/.claude/scripts/spare-test-one.ps1 -Changed -Path '<the worktree>'
+
+It picks, against the branch's merge base with `origin/main` (commits, uncommitted edits and new files alike): every
+test file the branch changed, every test file that imports a source or test-helper file the branch changed (matched by
+the path's tail, so `../src/lib/x`, `@/lib/x` and `./helpers/x` all count; an `index` file also by its folder), and
+`scripts/check-contracts.mjs` first. All of it runs in ONE fresh folder on the spare the hour picks (the office PC
+Sun–Thu 09:00–16:59 Cairo, the home spare otherwise), through `spare-test.ps1` unchanged. `-DryRun` lists what it would
+run and runs nothing.
+
+| Exit | Meaning | Then |
+| --- | --- | --- |
+| 0 | every picked test and the contract gates passed | open the PR |
+| 1 | a test or a gate failed | fix it on the branch first; the FAIL line names the test file |
+| 5 | the lock was not free within 10 minutes (a full run holds it ~43; `-WaitMinutes` changes the limit) | open the PR; CI answers |
+| 6 | no spare answered | open the PR; CI answers |
+| 7 | more than 300 tests affected (measured 20 Dec 2026: one line added to `src/lib/auth/permissions.ts` reaches 318) | open the PR; CI's four shards answer |
+
+A changed test file that `tests/run-tests.ts` never calls is named as `NOT REGISTERED`, because it would run nowhere.
+
+🔴 **EVERY RUN ON EITHER SPARE WAITS IN ARRIVAL ORDER (owner, 2026-12-20: _"Make it fair"_).** Until then each waiting run
+retried the one test lock on its own and the quickest won, so with Phoenix and AEGIS sessions queuing all afternoon a
+run could wait its whole limit and test nothing (four proof runs did, 14:30-17:28). Now each waiting run holds a ticket
+named by when it arrived (`queue\` on the office PC, `~/phoenix/queue` on the home spare) and only the oldest live one
+may take the lock; a ticket whose run died is removed by the next waiter. The wait line says how many are ahead. Same
+code in `office-spare-test.ps1`, `aegis-office-test.ps1` and `spare-test.ps1`; tested 20 Dec 2026 (the office block on a Windows laptop, the home block on the home spare) with
+five runs a second apart and one killed while waiting: the other four took the lock in arrival order, no ticket left.
+
+🔴 **IT IS NOT A GATE AND NEVER BECOMES ONE** — the 2026-10-04 ruling (_"keep the pre-push test as a rule, no guard"_)
+stands: no hook starts it or refuses a push or a PR over it, and the PR's own `validate` + `checks` remain the verdict.
+A test that depends on another test's side effect can pass alone and fail in the suite; the suite is the truth.
 
 🔴 **ONE STEP CAME BACK, FOR ONE KIND OF PUSH (owner, 2026-10-12: _"make remote-check test mandatory
 before a push that adds a test file"_).** A push whose commits add a `tests/**.test.ts(x)` file runs
