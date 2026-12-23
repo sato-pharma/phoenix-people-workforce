@@ -1750,7 +1750,9 @@ export function matchCustomerName<T extends NameCandidate>(typed: string, candid
     const folded = normalizeContactName(candidate.name);
     if (!folded) continue;
     if (folded === key) exact.push(candidate);
-    else if (key.length >= 4 && (folded.includes(key) || key.includes(folded))) partial.push(candidate);
+    // A customer stored under one or two letters is inside almost any typed name, so a stored name under four letters
+    // is offered only as a whole word of it: "Ali" for "Ali Hassan", never for "Khalil Hassan".
+    else if (key.length >= 4 && (folded.includes(key) || (folded.length >= 4 ? key.includes(folded) : ` ${key} `.includes(` ${folded} `)))) partial.push(candidate);
   }
   return [...exact, ...partial].slice(0, limit);
 }

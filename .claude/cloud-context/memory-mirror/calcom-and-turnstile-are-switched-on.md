@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 17830566-033e-4497-bb47-ee05dcf95c41
-  modified: 2026-12-23T21:12:48.143Z
+  modified: 2026-12-23T21:20:38.839Z
 ---
 
 Switched on 15 Dec 2026 ~01:25–01:35 Cairo, on his word ("switch on Turnstile…", "switch on Cal.com booking…").
@@ -16,7 +16,8 @@ Switched on 15 Dec 2026 ~01:25–01:35 Cairo, on his word ("switch on Turnstile�
   triggers Booking created, Booking rescheduled and Booking canceled (the last two added 23 Dec 2026 on his "Turn both on"; Phoenix handles them since PR 1476), payload version 2021-10-20; `CALCOM_WEBHOOK_SECRET` (64 hex) on Phoenix; Cal.com's ping got 200 "passed".
 
 - **Proven end to end 23 Dec 2026, 23:08–23:12 Cairo** ("Run the test booking"): book, move and cancel all reached Phoenix (one record, moved in place; the cancel left it and wrote `calcom_booking_cancelled` to the error log). Test rows removed. Recipe: SQL-insert a pending `ats_interview_requests` row + item with B-10 as requester AND interviewer (notices then go to him alone), print `calcomLinkForRequestItem` through `railway run`, book in his signed-in Chrome.
-- **Seen in that test, put to him, not changed yet:** the page offers Monday to Friday 9:00–17:00 (Friday open, Sunday closed); it gives the candidate a Cal Video link while Phoenix records "In office" (`platformFromCalcomLocation` knows only Zoom); a move or a cancel sends the interviewer no notice.
+- **Days:** Sunday to Thursday 9:00–17:00 since 23 Dec 2026 (his "Change the days"; Cal.com's one "Working hours" schedule, which was Monday to Friday; read back on the public page).
+- **Seen in that test, put to him, not changed yet:** the page gives the candidate a Cal Video link while Phoenix records "In office" (`platformFromCalcomLocation` knows only Zoom); a move or a cancel sends the interviewer no notice.
 
 **Why:** he set every secret himself (Claude never types a secret into a field); the next session should not rebuild these.
 

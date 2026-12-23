@@ -66,6 +66,34 @@ export type RankRosterRep = {
   startDay: string;
 };
 
+/** One row of a team's counted run: from its Saturday until its stop, the stop day itself left out. */
+export type RankTeamStart = { teamSeatId: string; startsOn: string; stopsOn: string | null };
+
+/**
+ * The day each team is counted from, for a rebuild that scores [from, to].
+ *
+ * Judged on the days being SCORED, never on today: the nightly run scores yesterday, so on the stop day
+ * itself the team's last live day and week are still its own, and a quarter that holds the whole run keeps
+ * its start after the stop. The run still going on the last scored day wins, the earliest if there are
+ * several. With none, it is the last run that touched these days. A team not started yet keeps its coming
+ * start, which holds its reps off the board until then.
+ */
+export function teamStartsForSpan(rows: readonly RankTeamStart[], from: string, to: string): Map<string, string> {
+  const byTeam = new Map<string, RankTeamStart[]>();
+  for (const row of rows) byTeam.set(row.teamSeatId, [...(byTeam.get(row.teamSeatId) ?? []), row]);
+  const starts = new Map<string, string>();
+  for (const [teamSeatId, mine] of byTeam) {
+    const days = (kept: readonly RankTeamStart[]) => kept.map((row) => row.startsOn).sort();
+    const open = mine.filter((row) => row.stopsOn === null || row.stopsOn > to);
+    const start =
+      days(open.filter((row) => row.startsOn <= to))[0] ??
+      days(mine.filter((row) => row.startsOn <= to && row.stopsOn !== null && row.stopsOn > from)).at(-1) ??
+      days(open)[0];
+    if (start) starts.set(teamSeatId, start);
+  }
+  return starts;
+}
+
 export type RankRawData = {
   roster: readonly RankRosterRep[];
   visits: readonly RankRawVisit[];

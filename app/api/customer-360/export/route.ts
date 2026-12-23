@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { assertPermission } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { cairoTodayIso } from "@/lib/crm/dates";
 import { buildCustomer360Workbook } from "@/lib/customer-360/export/customer-360-workbook";
 import { filterHubRows, hubListFiltersFromParams, sortHubRows } from "@/lib/customer-360/list";
 import { hubListRow } from "@/lib/customer-360/list-row";
@@ -47,7 +48,7 @@ export async function GET(request: Request) {
     return new NextResponse(buffer, {
       headers: {
         "Cache-Control": "no-store",
-        "Content-Disposition": `attachment; filename="customer-360-${filters.kind === "doctor" ? "doctors" : "accounts"}-${generatedAt.slice(0, 10)}.xlsx"`,
+        "Content-Disposition": `attachment; filename="customer-360-${filters.kind === "doctor" ? "doctors" : "accounts"}-${cairoTodayIso()}.xlsx"`,
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       },
       status: 200,

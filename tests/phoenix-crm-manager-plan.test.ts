@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { stripComments, stripSqlComments } from "./support/comment-strip.ts";
+import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
 
 import { owesAWeeklyPlan } from "../src/lib/daily-deductions/no-weekly-plan-select.ts";
 import { resolveEmployeePortalNavVisibility } from "../src/lib/employee-portal/navigation.ts";
@@ -11,6 +12,9 @@ import { fieldWeekStart, weekdayOfIsoDay } from "../src/lib/phoenix-crm/calendar
 import { buildPlanVsActual, type ManagerDayPlan } from "../src/lib/phoenix-crm/manager-day-plan.ts";
 import type { ManagerDayVisit } from "../src/lib/phoenix-crm/manager-visit-detail.ts";
 import type { ManagerSlotKind } from "../src/lib/phoenix-crm/manager-plan-rules.ts";
+import { crmGetWithin, crmPostWithin } from "../src/components/phoenix-crm/api.ts";
+import { newPlanSaveTurn, planAnswerFits, runPlanSave, savePlanHalvesInOrder, type PlanSaveIo, type PlanSaveState } from "../src/lib/phoenix-crm/manager-plan-save-run.ts";
+import { runManagerPlanEditExpiry } from "../src/lib/phoenix-crm/server/manager-plans.ts";
 import {
   ceoHrIdOf,
   countManagerOutcomes,
@@ -542,6 +546,15 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   ];
   assert.deepEqual(matchCustomerName("Ahmed Samir", candidates).map((entry) => entry.id), ["a", "b", "c"], "both namesakes, then the longer name");
   assert.deepEqual(matchCustomerName("   ", candidates), [], "an empty name matches nothing");
+  // Whole words under four letters (code review, 23 Dec 2026): a customer stored under a letter or two is inside almost any typed name.
+  const shortNames = [
+    { id: "s", name: "A", source: "rep" as const },
+    { id: "t", name: "Ali", source: "own" as const },
+    { id: "u", name: "Samir", source: "rep" as const },
+  ];
+  assert.deepEqual(matchCustomerName("Ahmed Samir Ali", shortNames).map((entry) => entry.id), ["t", "u"], "a short stored name is offered as a whole word of the typed one, and a single letter is not");
+  assert.deepEqual(matchCustomerName("Khalil Hassan", shortNames), [], "Ali inside Khalil is nobody");
+  assert.deepEqual(matchCustomerName("د. علي حسن", [{ id: "v", name: "د/ علي", source: "rep" as const }]).map((entry) => entry.id), ["v"], "a real three-letter name is offered");
   // The add asks before a second one (owner walk, 2026-10-28: مستشفى أشمون العام went on two lists).
   assert.equal(sameCustomerName("مستشفى أشمون العام", "مستشفي اشمون العام"), true, "one hospital, spelt two ways");
   assert.equal(sameCustomerName("مستشفى أشمون العام", "مستشفى أشمون"), false, "a longer name is offered, never refused");
@@ -1403,27 +1416,10 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   // His phone's connection dropped the answers of two saves that had LANDED, so the board kept the old
   // version and the next save was refused as "changed on another screen" — raised against his own save.
 
-  const saveFlow = functionBody(planBoard, "  async function saveWaiting(");
+  // The order of the saves is `runPlanSave`, run below; here, what the board hands it.
+  const saveFlow = functionBody(planBoard, "  function saveWaiting(");
   assert.match(planBoard, /const MAY_HAVE_SAVED = new Set\(\["offline", "failed", "internal_error", "statement_timeout"\]\);/, "the answers a landed save can get, the rep board's own list");
-  assert.match(
-    saveFlow,
-    /if \(code !== null && MAY_HAVE_SAVED\.has\(code\)\) versionUnknown\.current = true;/,
-    "a save that may have landed leaves the week's version unknown",
-  );
-  assert.match(
-    saveFlow,
-    /if \(options\.keepalive\) \{\s*versionUnknown\.current = true;\s*continue;\s*\}\s*viewRef\.current = next;/,
-    "so does a save flushed as the page hides, whose answer is never read",
-  );
-  assert.match(
-    saveFlow,
-    /if \(versionUnknown\.current && !options\.keepalive\) \{[\s\S]*?await crmGet<ManagerPlanBoardView>\(crmUrl\(BOARD,[\s\S]*?versionUnknown\.current = false;\s*viewRef\.current = fresh;/,
-    "the next save reads the week first, so it carries the version the week is at now",
-  );
-  assert.ok(
-    saveFlow.indexOf("versionUnknown.current && !options.keepalive") < saveFlow.indexOf("await crmPost<ManagerPlanBoardView>("),
-    "and it reads before it sends, never after the refusal",
-  );
+  assert.match(saveFlow, /mayHaveLanded: \(error\) => MAY_HAVE_SAVED\.has\(errorCodeOf\(error\) \?\? ""\)/, "a save that may have landed leaves the week's version unknown");
   assert.match(saveFlow, /savesNothing\(waitingDate, waitingHalf, waiting, savedSlot,/, "a half-day the lost save already wrote is not sent again");
   const sendFlow = functionBody(planBoard, "function SendStep(");
   assert.match(
@@ -1474,16 +1470,41 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.match(sendFlow, /problem \? `Not saved: \$\{problem\}`/, "and names what is missing on its row");
   assert.match(sendFlow, /onClick=\{\(\) => onOpenHalf\(day\.date, half\)\}/, "with the way back to it");
   assert.match(sendFlow, /disabled=\{waitingProblems\.length > 0 \|\|/, "and nothing is sent until it is finished or cleared");
-  assert.match(functionBody(planBoard, "  function chooseWeek("), /if \(next === view\?\.weekStart\) \{\s*setStep\(2\);\s*return;\s*\}/, "pressing the week on screen drops nothing he chose");
+  assert.match(functionBody(planBoard, "  async function chooseWeek("), /if \(next === view\?\.weekStart\) \{\s*weekAsked\.current = null;\s*setStep\(2\);\s*return;\s*\}/, "pressing the week on screen drops nothing he chose");
 
-  // The saves themselves: one the timer missed is owed another try, and an older read never lands over a save.
-  assert.match(saveFlow, /if \(saving\.current\) \{\s*missedSave\.current = true;\s*return false;\s*\}/, "a timer that fires during a save is remembered");
-  assert.match(saveFlow, /if \(missedSave\.current\) \{\s*missedSave\.current = false;\s*setSaveNudge\(/, "and the save that held it up arms the timer again");
+  // The saves themselves: how they run is `managerPlanSaveRunTests`; the board's part is the timer, the refs and the limits.
+  assert.match(saveFlow, /again: \(\) => setSaveNudge\(/, "a timer that fired during a save is armed again");
   assert.match(planBoard, /PLAN_AUTOSAVE_DELAY_MS\);\s*return \(\) => window\.clearTimeout\(timer\);\s*\}, \[drafts, saveNudge\]\);/, "the timer listens for that");
+  assert.match(planBoard, /const weekRef = useRef<string \| null>\(null\);\s*useEffect\(\(\) => \{\s*weekRef\.current = week;\s*\}, \[week\]\);/, "the week he picked is kept for a save that finishes after it");
+  assert.match(saveFlow, /if \(fits\.isTheWeek\) viewRef\.current = answer;\s*if \(fits\.draw\) board\.replace\(answer\);\s*else board\.reload\(\);/, "every answer, the read before a save too, takes the screen by the one rule");
+  assert.match(planBoard, /expectedVersion: held\?\.plan\?\.version \?\? null, scope:/, "a half-day carries its own week's version");
+  assert.equal(/crmPost<|crmGet</.test(saveFlow), false, "🔴 no request of a save goes without a time limit, or Send waits behind it for ever");
+  assert.equal(saveFlow.split("VISIT_SAVE_TIMEOUT_MS").length - 1, 3, "the read, the save and the flush, each with its limit");
+  const weekFlow = functionBody(planBoard, "  async function chooseWeek(");
+  assert.ok(weekFlow.indexOf("await saveWaiting({ wait: true })") > 0 && weekFlow.indexOf("!saved || Object.keys(draftsRef.current).length > 0) return;") < weekFlow.indexOf("setDrafts({})"), "🔴 the other week opens, and the half-days go, only once they are saved");
+  await managerPlanSaveRunTests();
+  // Send pressed while an autosave is on its way waits for it; it is never read as a failed save.
+  assert.match(sendFlow, /!\(await saveWaiting\(\{ wait: true \}\)\)/, "Send waits for the save on its way");
+  // The daily pass that closes asks to edit: the asks are already closed before anyone is told, so each is its own attempt.
+  let orgReads = 0;
+  const asks: StandIn = {
+    failReads: { phoenix_crm_manager_plans: (seen) => (seen.params.toString().includes("plan-b") && (orgReads += 1) > 0 ? { body: { message: "down" }, status: 400 } : null) },
+    rpc: {
+      phoenix_crm_expire_manager_plan_edit_requests: () => ({ expired: ["a", "b", "c"].map((id) => ({ is_test: true, manager_hr_id: `ZZ-${id}`, plan_id: `plan-${id}`, request_id: `ask-${id}` })) }),
+    },
+    tables: {
+      au_v_org_tree: [],
+      phoenix_crm_manager_plans: ["a", "b", "c"].map((id) => ({ id: `plan-${id}`, is_test: true, manager_hr_id: `ZZ-${id}`, planner_kind: "dm", status: "approved", version: 1, week_start: "2026-12-12" })),
+    },
+  };
+  await withPostgrestStandIn(asks, async () => {
+    assert.deepEqual(await runManagerPlanEditExpiry(), { expired: 3, told: 2 }, "one failed read never leaves the managers after it untold, and the pass says one was not told");
+  });
+  assert.ok(orgReads > 0, "the second ask's read did fail");
   assert.match(
-    saveFlow,
-    /\(next\.scope \?\? null\) === \(scopeRef\.current \?\? null\) && !readOnItsWay\.current\) board\.replace\(next\);\s*else board\.reload\(\);/,
-    "a read on its way is read again after the save, never left to land over its answer",
+    source("app/api/cron/phoenix-crm-plan-reminder/route.ts"),
+    /if \(managerPlanEdits\.told < managerPlanEdits\.expired\) \{\s*logError\([^)]*event: "cron_step_failed"/,
+    "and the daily job reports that step as failed",
   );
 
   // ── The second and third day: his managers approve one named date (owner, 2026-10-20) ──────────
@@ -2651,7 +2672,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   const optionalBoard = source("src/components/phoenix-crm/manager-plan-board.tsx");
   assert.match(optionalBoard, /!byRegion && !customersOptional && draft\.customers\.length === 0/, "the board lets the rep go alone");
   assert.match(optionalBoard, /!customersOptional && draft\.customers\.length === 0\) return "choose at least one customer"/, "the board lets the area go alone");
-  assert.match(optionalBoard, /const problem = draftProblem\(waiting, choosesADistrict\(viewRef\.current\), plansARegion\(viewRef\.current\), viewRef\.current\?\.customersOptional === true, adminParagraphRequired\(viewRef\.current\)\)/, "the save loop asks with the same option as the screen, or the half-day reads Saving soon and never goes");
+  assert.match(optionalBoard, /const problem = draftProblem\(waiting, choosesADistrict\(held\), plansARegion\(held\), held\?\.customersOptional === true, adminParagraphRequired\(held\)\)/, "the save loop asks with the same option as the screen, or the half-day reads Saving soon and never goes");
   assert.match(optionalBoard, /function draftProblem\(draft: HalfDraft, choosesDistrict: boolean, byRegion: boolean, customersOptional: boolean, adminParagraph: boolean\)/, "no caller of the check can leave the option out");
   assert.match(optionalBoard, /!view\.customersOptional && nothingToTick/, "a rep with nothing to tick stays pickable where the rep alone is enough");
   assert.match(optionalBoard, /leavesTheDay: day\.halves\.indexOf\(currentHalf\) === day\.halves\.length - 1/, "Next knows when it leaves the day");
@@ -2661,4 +2682,175 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.match(optionalPlans, /viewer\.role === GROUP_PRODUCT_MANAGER_PLAN_ROLE/, "the role tells the Group Product Manager from a Product Manager");
   const optionalMigration = readFileSync(join(process.cwd(), "supabase/migrations/20261101132835_phoenix_crm_manager_plan_optional_customers.sql"), "utf8");
   assert.match(optionalMigration, /not in \('tm', 'nsm', 'pm'\)/, "the database refuses the empty half-day for everyone else");
+}
+
+/**
+ * How the manager's plan saves its half-days, run and not read (code review, 23 Dec 2026): a week switched during a save, a
+ * save that never answers, a save that fails, and a page closing with two half-days on it.
+ */
+async function managerPlanSaveRunTests(): Promise<void> {
+  type Board = { scope: string | null; version: number; weekStart: string };
+  const weekA = "2026-12-19";
+  const weekB = "2026-12-26";
+
+  /** A server that keeps one version a week and refuses a stale one, and a page in front of it. */
+  function page(drafts: Record<string, string>) {
+    const server = { [weekA]: 1, [weekB]: 7 } as Record<string, number>;
+    const seen = {
+      again: 0,
+      drafts: { ...drafts },
+      flushed: [] as Array<{ keys: string[]; version: number | undefined }>,
+      log: [] as string[],
+      reloads: 0,
+      screen: { drawn: { scope: null, version: 1, weekStart: weekA } as Board, readOnItsWay: false, week: null as string | null },
+      states: [] as PlanSaveState[],
+    };
+    let shown = seen.screen.drawn;
+    const io: PlanSaveIo<Board, string> = {
+      again: () => void (seen.again += 1),
+      drafts: () => seen.drafts,
+      failure: (key, error) => `${key ?? "read"}: ${(error as Error).message}`,
+      flush: async (halves, held) => void seen.flushed.push({ keys: halves.map(([key]) => key), version: held?.version }),
+      judge: (_key, draft) => (draft === "unfinished" ? "not_ready" : draft === "same" ? "nothing" : "send"),
+      mayHaveLanded: (error) => (error as { code?: string }).code === "offline",
+      movedElsewhere: (error) => (error as Error).message === "version",
+      onState: (state) => void seen.states.push(state),
+      post: async (key, _draft, held) => {
+        seen.log.push(`${key}@${held?.weekStart}:${held?.version}`);
+        if (held?.version !== server[held!.weekStart]) throw new Error("version");
+        server[held!.weekStart]! += 1;
+        return { ...held!, version: server[held!.weekStart]! };
+      },
+      readWeek: async (board) => {
+        seen.log.push(`read ${board!.weekStart}`);
+        return { ...board!, version: server[board!.weekStart]! };
+      },
+      reload: () => void (seen.reloads += 1),
+      settle: (key, draft) => {
+        if (seen.drafts[key] === draft) delete seen.drafts[key];
+      },
+      shown: () => shown,
+      take: (answer) => {
+        const fits = planAnswerFits(answer, { readOnItsWay: seen.screen.readOnItsWay, scope: null, week: seen.screen.week });
+        if (fits.isTheWeek) shown = answer;
+        if (fits.draw) seen.screen.drawn = answer;
+        else seen.reloads += 1;
+      },
+    };
+    return {
+      io,
+      pickWeek: (week: string) => {
+        seen.screen.week = week;
+        shown = { scope: null, version: server[week]!, weekStart: week };
+        seen.screen.drawn = shown;
+      },
+      seen,
+      server,
+      turn: newPlanSaveTurn(),
+    };
+  }
+
+  // Two half-days, one after the other, each with the version the one before it left.
+  const plain = page({ am: "x", pm: "y" });
+  assert.equal(await runPlanSave(plain.turn, {}, plain.io), true);
+  assert.deepEqual([plain.seen.log, plain.seen.drafts, plain.seen.states.at(-1)], [[`am@${weekA}:1`, `pm@${weekA}:2`], {}, { kind: "saved" }]);
+
+  // One not finished stays, and the run says something is still unsaved.
+  const unfinished = page({ am: "unfinished", pm: "y" });
+  assert.equal(await runPlanSave(unfinished.turn, {}, unfinished.io), false);
+  assert.deepEqual([unfinished.seen.drafts, unfinished.seen.states.at(-1)], [{ am: "unfinished" }, { kind: "idle" }]);
+
+  // 🔴 The week switched while the first half-day was on its way: the second still goes with its own week's version, and
+  // neither answer takes the screen from the week he picked.
+  const switched = page({ am: "x", pm: "y" });
+  const post = switched.io.post;
+  const run = runPlanSave(switched.turn, {}, {
+    ...switched.io,
+    post: async (key, draft, held) => {
+      if (key === "am") switched.pickWeek(weekB);
+      return post(key, draft, held);
+    },
+  });
+  assert.equal(await run, true);
+  assert.deepEqual(switched.seen.log, [`am@${weekA}:1`, `pm@${weekA}:2`]);
+  assert.equal(switched.seen.screen.drawn.weekStart, weekB, "the week he picked keeps the screen");
+  assert.equal(switched.io.shown()?.weekStart, weekB, "and its version is the one kept");
+
+  // 🔴 The same for the read a lost answer makes before the next save.
+  const lost = page({ am: "x" });
+  lost.turn.versionUnknown = true;
+  const readWeek = lost.io.readWeek;
+  await runPlanSave(lost.turn, {}, {
+    ...lost.io,
+    readWeek: async (board) => {
+      const fresh = await readWeek(board);
+      lost.pickWeek(weekB);
+      return fresh;
+    },
+  });
+  assert.equal(lost.seen.screen.drawn.weekStart, weekB, "a read of the old week never draws it over the new one");
+  assert.deepEqual([lost.seen.log, lost.turn.versionUnknown], [[`read ${weekA}`, `am@${weekA}:1`], false], "read first, then sent");
+
+  // 🔴 A save that never answers: its time limit ends it, so Send behind it gets an answer instead of waiting for ever.
+  const hung = page({ am: "x" });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = ((_url: unknown, init?: RequestInit) =>
+    new Promise((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(new Error("aborted"))))) as typeof fetch;
+  try {
+    const hangs: typeof hung.io = { ...hung.io, post: () => crmPostWithin<Board>("/x", {}, "board", 20), readWeek: () => crmGetWithin<Board>("/x", "board", 20) };
+    const autosave = runPlanSave(hung.turn, {}, hangs);
+    const send = runPlanSave(hung.turn, { wait: true }, hangs);
+    let giveUp: ReturnType<typeof setTimeout> | undefined;
+    const never = new Promise<string>((resolve) => (giveUp = setTimeout(() => resolve("still waiting"), 5_000)));
+    const answers = await Promise.race([Promise.all([autosave, send]), never]);
+    clearTimeout(giveUp);
+    assert.deepEqual(answers, [false, false], "both are answered");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.deepEqual([hung.seen.drafts, hung.turn.saving, hung.turn.versionUnknown], [{ am: "x" }, false, true], "the half-day stays, and the week is read before it is sent again");
+  assert.equal(hung.seen.states.at(-1)?.kind, "failed");
+
+  // Send behind a save that is fine waits, then sends only what is left.
+  const behind = page({ am: "x" });
+  const first = runPlanSave(behind.turn, {}, behind.io);
+  behind.seen.drafts.pm = "typed while it saved";
+  assert.deepEqual(await Promise.all([first, runPlanSave(behind.turn, { wait: true }, behind.io)]), [true, true]);
+  assert.deepEqual([behind.seen.log, behind.seen.drafts], [[`am@${weekA}:1`, `pm@${weekA}:2`], {}], "the one typed meanwhile is saved, the first is not sent twice");
+
+  // A timer that fires during a save does not wait: it is armed again when that save ends.
+  const timer = page({ am: "x" });
+  const busy = runPlanSave(timer.turn, {}, timer.io);
+  assert.equal(await runPlanSave(timer.turn, {}, timer.io), false);
+  await busy;
+  assert.equal(timer.seen.again, 1);
+
+  // 🔴 A failed save: his edit stays, nothing after it is sent, and the answer is no, so the other week does not open.
+  const failed = page({ am: "x", pm: "y" });
+  failed.server[weekA] = 5;
+  assert.equal(await runPlanSave(failed.turn, { wait: true }, failed.io), false);
+  assert.deepEqual([failed.seen.drafts, failed.seen.reloads, failed.seen.states.at(-1)], [{ am: "x", pm: "y" }, 1, { kind: "failed", message: "am: version" }]);
+  assert.equal(failed.turn.versionUnknown, false, "a refusal is an answer: nothing was lost");
+
+  // 🔴 The page closes with two half-days on it: one request holds both, and the week is read before the next save.
+  const closing = page({ am: "x", pm: "y", sat: "unfinished", sun: "same" });
+  await runPlanSave(closing.turn, { keepalive: true }, closing.io);
+  assert.deepEqual(closing.seen.flushed, [{ keys: ["am", "pm"], version: 1 }]);
+  assert.equal(closing.turn.versionUnknown, true);
+
+  // The server saves them in order, each with the version the one before it left.
+  const versions: unknown[] = [];
+  const saved = await savePlanHalvesInOrder(["am", "pm"], 3, async (_half, version) => (versions.push(version), { version: Number(version) + 1 }), (board) => board.version);
+  assert.deepEqual([versions, saved], [[3, 4], { version: 5 }]);
+  const tried: string[] = [];
+  await assert.rejects(
+    savePlanHalvesInOrder(["am", "pm"], 3, async (half) => {
+      tried.push(half);
+      if (half === "am") throw new Error("refused");
+      return { version: 4 };
+    }, (board) => board.version),
+    /refused/,
+  );
+  assert.deepEqual(tried, ["am", "pm"], "one refused half-day never costs the other");
+  assert.match(source("app/api/phoenix-crm/manager-plans/route.ts"), /body\?\.halves === undefined \? await saveManagerPlanSlot\(viewer, body\) : await saveManagerPlanHalves\(viewer, body\)/);
 }

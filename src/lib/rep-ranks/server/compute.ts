@@ -48,6 +48,7 @@ import { rankCountedFlags, type RankFieldSave, type RankPlaceCase } from "@/lib/
 import {
   factsForWindow,
   indexRankData,
+  teamStartsForSpan,
   type RankListType,
   type RankPlanDay,
   type RankRawCustomer,
@@ -377,10 +378,69 @@ const finiteOrNull = (value: unknown): number | null => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
-/** Every save the reps made in the field — any list, validated customer or not — for the deeper measures. */
-async function readFieldSaves(seatIds: readonly string[], from: string, to: string): Promise<RankFieldSave[]> {
+/**
+ * The flagged saves the countable view leaves out, as cases counted per rep.
+ *
+ * 🔴 A STRONG FLAG ON A SAVE THAT COUNTS IN NOTHING STILL COSTS THE PILLAR (code review, 23 Dec 2026).
+ * `phoenix_crm_countable_visits` drops an out-of-plan visit still waiting or refused, a far visit kept
+ * as refused and a recording not yet approved, so a flag on one of them found no save to join and was
+ * lost in silence — while the same flag on a planned visit cost marks, and the case stood on the
+ * integrity board, strong and unsettled. One live case on production that day: a replayed coordinate
+ * on a far visit kept as refused, 2 Nov 2026.
+ *
+ * 🔴 NUMERATOR ONLY, LIKE A PLACE CASE. The save is in no figure, so it joins no denominator and none
+ * of the other deeper measures: it is one more flagged save against the saves that do count. The
+ * guards are `readFieldSaves`'s own — never a test row, a copied iReports360 visit or an admin-keyed
+ * entry — and an archived visit is left out as the countable view leaves it out.
+ *
+ * A visit missing from `counted` may still be countable, on a seat or a day this run did not read (a seat
+ * corrected after the case was filed). The view is asked by id, and such a visit is not called uncounted.
+ */
+export async function readUncountedFlaggedSaves(
+  flagsByVisit: ReadonlyMap<string, string[]>,
+  counted: ReadonlySet<string>,
+): Promise<RankPlaceCase[]> {
+  const visitIds = [...flagsByVisit.keys()].filter((visitId) => !counted.has(visitId));
+  const out: RankPlaceCase[] = [];
+  for (const part of chunk(visitIds, 50)) {
+    const [{ data, error }, countable] = await Promise.all([
+      db()
+        .from("phoenix_crm_visits")
+        .select("id, rep_hr_id, list_type, visit_date, capture_source")
+        .in("id", part)
+        .eq("is_test", false)
+        .is("imported_from_ireports360_at", null)
+        .is("archived_at", null),
+      db().from("phoenix_crm_countable_visits").select("id").in("id", part),
+    ]);
+    if (error) throw error;
+    if (countable.error) throw countable.error;
+    const countsElsewhere = new Set(((countable.data ?? []) as Array<{ id: string }>).map((row) => String(row.id)));
+    const rows = (data ?? []) as Array<{ id: string; rep_hr_id: string | null; list_type: string; visit_date: string; capture_source: string | null }>;
+    for (const row of rows) {
+      const repKey = keyOf(row.rep_hr_id);
+      if (!repKey || row.capture_source === "admin" || countsElsewhere.has(String(row.id))) continue;
+      if (row.list_type !== "AM" && row.list_type !== "PM" && row.list_type !== "Pharmacy") continue;
+      const flags = flagsByVisit.get(String(row.id)) ?? [];
+      if (flags.length > 0) out.push({ repKey, day: String(row.visit_date).slice(0, 10), flags, kind: "visit" });
+    }
+  }
+  return out;
+}
+
+/**
+ * Every save the reps made in the field — any list, validated customer or not — for the deeper measures,
+ * and beside them the flagged saves the countable view leaves out (`readUncountedFlaggedSaves`).
+ */
+async function readFieldSaves(
+  seatIds: readonly string[],
+  from: string,
+  to: string,
+): Promise<{ saves: RankFieldSave[]; uncountedCases: RankPlaceCase[] }> {
   const flagsByVisit = await readIntegrityFlags(seatIds, from, to);
   const out: RankFieldSave[] = [];
+  // Every countable row seen, kept below or not: a flag whose visit is not among them has no save to join.
+  const counted = new Set<string>();
   for (const part of chunk([...seatIds], 100)) {
     const rows = await fetchAllRowsKeyset<{
       id: string;
@@ -409,6 +469,7 @@ async function readFieldSaves(seatIds: readonly string[], from: string, to: stri
       { cursorColumn: "id", cursorOf: (row) => row.id },
     );
     for (const row of rows) {
+      counted.add(String(row.id));
       const repKey = keyOf(row.rep_hr_id);
       const capturedAt = row.captured_at ? new Date(row.captured_at).getTime() : Number.NaN;
       // An admin-keyed entry was not saved in the field: its clock and fix say nothing about the rep.
@@ -429,7 +490,7 @@ async function readFieldSaves(seatIds: readonly string[], from: string, to: stri
       });
     }
   }
-  return out;
+  return { saves: out, uncountedCases: await readUncountedFlaggedSaves(flagsByVisit, counted) };
 }
 
 async function readCustomers(seatIds: readonly string[]): Promise<RankRawCustomer[]> {
@@ -521,15 +582,14 @@ async function readStarts(seatIds: readonly string[], from: string, to: string):
   return out;
 }
 
-async function readTeamStarts(): Promise<Map<string, string>> {
+/** The day each team is counted from, over the days being scored (`teamStartsForSpan`, rank-facts.ts). */
+async function readTeamStarts(from: string, to: string): Promise<Map<string, string>> {
   const { data, error } = await db().from(PHOENIX_CRM_TEAM_STARTS_TABLE).select("*");
   if (error) throw error;
-  const starts = new Map<string, string>();
-  for (const raw of (data ?? []) as Record<string, unknown>[]) {
-    const start = parsePhoenixTeamStart(raw);
-    if (start && !start.stopsOn) starts.set(start.teamSeatId, start.startsOn);
-  }
-  return starts;
+  const rows = ((data ?? []) as Record<string, unknown>[])
+    .map((raw) => parsePhoenixTeamStart(raw))
+    .filter((start) => start !== null);
+  return teamStartsForSpan(rows, from, to);
 }
 
 /**
@@ -587,7 +647,7 @@ export async function loadRankData(from: string, to: string, todayIso: string): 
   const holidayFrom = `${from.slice(0, 7)}-01`;
   const [holidays, teamStarts, employment, names, settingsRow, leaveRows] = await Promise.all([
     loadCallRateHolidays(holidayFrom, monthEnd(to)),
-    readTeamStarts(),
+    readTeamStarts(from, to),
     readEmployment(occupantHrIds),
     loadPeopleNames(occupantHrIds),
     db().from("phoenix_crm_settings").select("grade_targets").eq("id", 1).maybeSingle(),
@@ -642,7 +702,7 @@ export async function loadRankData(from: string, to: string, todayIso: string): 
     }
   }
 
-  const [visits, saves, placeCases, customers, planDays, starts] = await Promise.all([
+  const [visits, fieldSaves, placeCases, customers, planDays, starts] = await Promise.all([
     readVisits(seatIds, from, to),
     readFieldSaves(seatIds, from, to),
     readIntegrityPlaceCases(seatIds, from, to),
@@ -654,8 +714,9 @@ export async function loadRankData(from: string, to: string, todayIso: string): 
   return {
     roster,
     visits,
-    saves,
-    placeCases,
+    saves: fieldSaves.saves,
+    // A flagged save the countable view leaves out rides with the place cases: neither has a save to join.
+    placeCases: [...placeCases, ...fieldSaves.uncountedCases],
     customers,
     planDays,
     starts,
@@ -705,6 +766,8 @@ function metricsOf(standing: RankStanding): Record<string, unknown> {
     // saved somewhere it was not, and a place validated on evidence that did not hold up — and the
     // admin twin says which, so a number on his screen is never a sum of two unlike things.
     flaggedPlaces: facts.quality.integrity.places,
+    // Apart from `flaggedSaves` for the same reason: these visits are not among `fieldSaves`.
+    flaggedUncountedVisits: facts.quality.integrity.uncounted ?? 0,
     integrityFlags: facts.quality.integrity.flags,
   };
 }
