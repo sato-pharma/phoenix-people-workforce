@@ -17,14 +17,17 @@ import { applyExtraAnswerToCandidate, mergeExtraAnswers } from "@/lib/recruitmen
 import {
   applyAnswersBeforeClosing,
   askAgain,
+  askOnceMore,
+  endedByADecision,
   finishSession,
   isWhatsAppClassifyEnabled,
+  notForTheBot,
   sendTheListAgain,
-  tooSoonToAnswer,
 } from "@/lib/recruitment/inbound/whatsapp-classify-session";
 import { SESSION_COLUMNS, type SessionRow } from "@/lib/recruitment/inbound/whatsapp-classify-session-row";
 import { conversationHold } from "@/lib/recruitment/inbound/whatsapp-conversation-hold";
 import { isPlainAcknowledgement } from "@/lib/recruitment/inbound/whatsapp-form-waiting";
+import { writtenWhen } from "@/lib/recruitment/inbound/whatsapp-same-thought";
 import { typedListAnswer } from "@/lib/recruitment/inbound/whatsapp-typed-list-answer";
 import { linkSessionsToCandidates } from "@/lib/recruitment/inbound/whatsapp-session-link";
 import { recomputeCompleteness } from "@/lib/recruitment/workspace/completeness";
@@ -370,6 +373,7 @@ export async function handleExtraQuestionReply(input: {
     if (session.step !== "extra" || session.extra_current_question_key !== parsed.questionKey) {
       return "not_awaiting_this";
     }
+    if (await endedByADecision(session)) return "not_awaiting_this";
 
     const currentQuestion = await getQuestionByKey(parsed.questionKey);
     if (!currentQuestion) {
@@ -428,6 +432,7 @@ export async function handleExtraQuestionText(input: {
   text: string;
   /** When they sent it, by Meta's clock. */
   sentAt?: string | null;
+  wamid?: string | null;
 }): Promise<ExtraQuestionTextOutcome> {
   if (!isWhatsAppClassifyEnabled()) return "disabled";
 
@@ -438,7 +443,8 @@ export async function handleExtraQuestionText(input: {
     // The one-page form is what they were last sent; this question has not been asked yet.
     if (session.form_waiting) return "not_awaiting_text";
     // Sent with the answer before it, or that answer delivered twice.
-    if (tooSoonToAnswer(session, input.sentAt)) return "not_awaiting_text";
+    const when = await writtenWhen(session, input);
+    if (when === "before" || (await notForTheBot(session))) return "not_awaiting_text";
 
     const currentQuestion = await getQuestionByKey(session.extra_current_question_key);
     if (!currentQuestion) {
@@ -449,9 +455,11 @@ export async function handleExtraQuestionText(input: {
     let answer: Parameters<typeof decideNextExtraStep>[0]["answer"] = { kind: "typed", text: input.text };
     if (currentQuestion.kind === "tappable") {
       const row = parseExtraQuestionRowId(typedListAnswer(input.text, buildExtraQuestionMenu(currentQuestion)));
-      if (!row || (await conversationHold(session))) return await sendTheListAgain(session, input);
+      if (!row) return await sendTheListAgain(session, input, when);
       answer = { kind: "tapped", value: row.value };
     } else if (isPlainAcknowledgement(input.text)) return "not_awaiting_text";
+    const askedAgain = await askOnceMore(session, input, when);
+    if (askedAgain) return askedAgain;
 
     const activeQuestions = await listActiveScreeningQuestions(session.job_title_family);
     const decision = decideNextExtraStep({

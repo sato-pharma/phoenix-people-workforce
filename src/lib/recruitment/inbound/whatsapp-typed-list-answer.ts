@@ -68,7 +68,7 @@ const DEGREES: ReadonlyArray<readonly [CandidateBackgroundCode, readonly string[
   ["pharmacy", ["pharmacy", "pharmacist", "pharm d", "pharma d", "pharmaceutical sciences", "صيدله", "صيدلي", "صيدلانيه", "الصيدله"]],
   ["science", ["science", "sciences", "علوم", "العلوم"]],
   ["vet", ["veterinary medicine", "veterinary", "veterinarian", "vet", "طب بيطري", "الطب البيطري", "بيطري"]],
-  ["medicine", ["human medicine", "medicine", "طب بشري", "الطب البشري", "طب"]],
+  ["medicine", ["human medicine", "medicine", "طب بشري", "الطب البشري", "الطب", "طب"]],
   ["dentistry", ["oral and dental medicine", "dental medicine", "dentistry", "dentist", "dental", "طب اسنان", "طب الاسنان", "اسنان"]],
 ];
 
@@ -107,10 +107,13 @@ function theOneNamed(typed: string, book: PhraseBook, fillers: ReadonlySet<strin
 
 const withoutArticle = (name: string) => name.replace(/^(el|al) /, "").replace(/^ال(?=\p{L}{3})/u, "");
 
-/** The names a row carries: its title, the parts of it, and the places written in its brackets. */
-function namesOf(row: ClassifyRow): string[] {
+/**
+ * The names a row carries: its title, the parts of it, and the places its description lists. Any other description is a
+ * sentence, and half of one ("Yes, I hired" of "I trained, I hired") names nothing.
+ */
+function namesOf(row: ClassifyRow, ofPlaces: boolean): string[] {
   const description = row.description ?? "";
-  const pieces = [row.title, ...row.title.split(/ - |[/()-]/), description, ...description.split(/ - |[·,()]/)];
+  const pieces = [row.title, ...row.title.split(/ - |[/()-]/), description, ...(ofPlaces ? description.split(/ - |[·,()]/) : [])];
   return pieces.flatMap((piece) => {
     const name = foldTyped(piece).replace(/^or /, "");
     const short = name.replace(/ city$/, "");
@@ -118,7 +121,11 @@ function namesOf(row: ClassifyRow): string[] {
   }).filter((name) => /\p{L}/u.test(name));
 }
 
+/** "Salam", "سلام": hello, though a part of Cairo is called that. "Salam City" is the place. */
+const GREETINGS = wordSet("salam salaam سلام");
+
 function add(book: PhraseBook, name: string, row: string): void {
+  if (GREETINGS.has(name)) return;
   const rows = book.get(name);
   if (rows) rows.add(row);
   else book.set(name, new Set([row]));
@@ -127,9 +134,9 @@ function add(book: PhraseBook, name: string, row: string): void {
 const holds = (text: string, name: string) => ` ${text} `.includes(` ${name} `);
 
 /** The rows by name. A name another row's title also holds belongs to both, and so names neither. */
-function bookOfRows(rows: readonly ClassifyRow[]): PhraseBook {
+function bookOfRows(rows: readonly ClassifyRow[], ofPlaces: boolean): PhraseBook {
   const book: PhraseBook = new Map();
-  for (const row of rows) for (const name of namesOf(row)) add(book, name, row.id);
+  for (const row of rows) for (const name of namesOf(row, ofPlaces)) add(book, name, row.id);
   for (const [name, named] of book) {
     for (const row of rows) if (holds(foldTyped(row.title), name)) named.add(row.id);
   }
@@ -156,6 +163,8 @@ const PLACES = placeAliases.map((place) => {
   return { label: spellings(place.label), names: [...new Set([...spellings(place.label), ...towns.flat()])], region: candidateRegionForGovernorate(place.label), towns };
 });
 const PLACE_NAMES = new Set(PLACES.flatMap((place) => place.names));
+/** On the map in one governorate, and to most people a part of Cairo: as a region it is asked. */
+const ALSO_IN_CAIRO = ["دار السلام", "Dar El Salam", "Dar Al Salam", "Dar Es Salam", "Darelsalam"].flatMap(spellings);
 
 /** "I am Faisal", "انا ناصر", "Dr Rashid": a person, though each is a place too. Under a list of places it is no answer. */
 function introducesSomebody(typed: string): boolean {
@@ -186,8 +195,9 @@ function addPlacesToRegions(book: PhraseBook, rows: readonly ClassifyRow[], area
     if (offered.has(row)) add(book, name, row);
   };
   for (const [region, areas] of areaRows) {
-    for (const area of areas) for (const name of namesOf(area)) put(name.replace(/ \d$/, ""), region);
+    for (const area of areas) for (const name of namesOf(area, true)) put(name.replace(/ \d$/, ""), region);
   }
+  for (const name of ALSO_IN_CAIRO) put(name, "CA");
   const byTheCompany = new Map([...book].map(([name, named]) => [name, [...named]] as const));
   const companyRowsOf = (names: readonly string[]) => names.flatMap((name) => byTheCompany.get(name) ?? []);
   for (const place of PLACES) {
@@ -341,19 +351,20 @@ export function typedListAnswer(
       const id = classifyRowId("background", degree);
       if (rows.some((row) => row.id === id)) for (const name of names) add(book, foldTyped(name), id);
     }
-    return theOneNamed(typed, book, [DEGREE_FILLERS]);
+    // On its own "طب" is "well then", not medicine.
+    return typed === "طب" ? null : theOneNamed(typed, book, [DEGREE_FILLERS]);
   }
-  const ofPlaces = menu.step === "region" || menu.step === "area" || rows.some((row) => namesOf(row).some((name) => PLACE_NAMES.has(name)));
+  const ofPlaces = menu.step === "region" || menu.step === "area" || rows.some((row) => namesOf(row, true).some((name) => PLACE_NAMES.has(name)));
   if (ofPlaces && introducesSomebody(typed)) return null;
   if (menu.step === "region") {
     // "Others please" refuses the list as "Others" does.
     if (holds(typed, "others")) return null;
-    const book = bookOfRows(rows);
+    const book = bookOfRows(rows, true);
     addPlacesToRegions(book, rows, areaRows);
     return theOneNamed(typed, book, [PLACE_FILLERS, REGION_FILLERS]);
   }
   if (menu.step === "area") {
-    const book = bookOfRows(rows);
+    const book = bookOfRows(rows, true);
     addGovernorates(book, rows);
     return theOneNamed(typed, book, [PLACE_FILLERS]);
   }
@@ -362,5 +373,5 @@ export function typedListAnswer(
   const band = bands && theBand(raw, typed, bands, { body: menu.body, rows });
   // A number is read as an amount or not at all: "3 years" also stands inside "1 - 3 years", and fits the next band too.
   if (band || (bands && /\d/.test(typed))) return band;
-  return theOneNamed(typed, bookOfRows(rows), [PLACE_FILLERS]);
+  return theOneNamed(typed, bookOfRows(rows, ofPlaces), [PLACE_FILLERS]);
 }

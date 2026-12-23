@@ -435,6 +435,7 @@ export async function POST(request: Request) {
             sentAt: message.sentAt,
             text: message.text,
             waId: message.userId,
+            wamid: message.wamid,
           }).catch(() => "no_session" as const);
           if (TEXT_HANDLED.has(typed)) {
             outcomes.push({ outcome: `classify_${typed}`, wamid: message.wamid });
@@ -446,6 +447,7 @@ export async function POST(request: Request) {
               sentAt: message.sentAt,
               text: message.text,
               waId: message.userId,
+              wamid: message.wamid,
             }).catch(() => "no_session" as const);
             if (TEXT_HANDLED.has(extraTyped)) {
               outcomes.push({ outcome: `extra_${extraTyped}`, wamid: message.wamid });
@@ -475,6 +477,7 @@ export async function POST(request: Request) {
           sentAt: message.sentAt,
           text: message.text,
           waId: message.from,
+          wamid: message.wamid,
         }).catch((textError) => {
           logError("WhatsApp classification text handling threw", {
             error: textError,
@@ -495,6 +498,7 @@ export async function POST(request: Request) {
             sentAt: message.sentAt,
             text: message.text,
             waId: message.from,
+            wamid: message.wamid,
           }).catch((extraError) => {
             logError("WhatsApp screening extra-question text handling threw", {
               error: extraError,

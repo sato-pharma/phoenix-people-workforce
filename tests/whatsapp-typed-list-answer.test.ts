@@ -43,6 +43,8 @@ const READ: Array<[string, Asked, Record<string, string | null>]> = [
     "انا من المنصورة": "D2", "I am from Tanta": "D1", "انا عايز القاهرة": "CA",
     // The company and the map put it in two regions, whichever way it is written.
     maadi: null, "المعادي": null, "حلوان": null, "شبرا الخيمة": null, "العبور": null, "مطروح": null, "مرسى مطروح": null, "marsa matruh": null, "العلمين": null,
+    // A greeting, and a town in Sohag most people know as a part of Cairo.
+    salam: null, "سلام": null, Salaam: null, "Salam City": "CA", "Dar El Salam": null, "دار السلام": null, "Sohag Dar El Salam": "UE",
     // A person who says who they are.
     "I am Faisal": null, "انا ناصر": null, "Dr. Rashid": null, "Dr Nasr": null, "I am Catherine": null, "انا دكتور ناصر": null,
     "Others please": null, "others region": null,
@@ -55,11 +57,13 @@ const READ: Array<[string, Asked, Record<string, string | null>]> = [
     October: "October -Zayed", "My area is not listed": "other", Giza: null, "All Giza": null, "Haram or Dokki": null, "I am Faisal": null,
   }],
   ["area", areaMenu("CA", AREAS.CA), { Obour: "Cairo East 2", "Obour City": "Cairo East 2" }],
-  ["area", areaMenu("UE", AREAS.UE), { "Sohag 1": "Sohag1", Sohag: null, Assiut: null, "نجع حمادي": null }],
+  ["area", areaMenu("UE", AREAS.UE), { "Dar El Salam": "Sohag2", "Sohag 1": "Sohag1", Sohag: null, Assiut: null, "نجع حمادي": null }],
   ["area", areaMenu("D1", AREAS.D1), { Tanta: "Gharbia 1 (Tanta)", "Gharbia 1": "Gharbia 1 (Tanta)", "Kafr El Sheikh": null }],
   ["degree", backgroundMenu(), {
     "Faculty of pharmacy Cairo university": "pharmacy", "صيدلة": "pharmacy", "كلية الصيدلة جامعة القاهرة": "pharmacy", "Bachelor of science": "science",
-    "I graduated from the Faculty of Veterinary Medicine": "vet", "طب اسنان": "dentistry", "طب": "medicine", Other: "other",
+    "I graduated from the Faculty of Veterinary Medicine": "vet", "طب اسنان": "dentistry", "كلية الطب": "medicine", "طب بشري": "medicine", "كلية الطب البيطري": "vet", Other: "other",
+    // "Well then", though it is also medicine.
+    "طب": null,
     "bachelor of science in pharmacy": null, "computer science": null, "applied medical sciences": null, "Pharmacy student": null, commerce: null,
   }],
   ["experience", experienceMenu(), {
@@ -94,6 +98,10 @@ const READ: Array<[string, Asked, Record<string, string | null>]> = [
   ["yes or no", extra("Do you own a car?", ["Yes", "Not yet, planning to", "No"]), { yes: "Yes", "ايوه": "Yes", "لا": "No", "not yet": null }],
   ["yes, and more", extra("Do you live there?", ["Yes, I live there", "No, but I can move", "No"]), { yes: "Yes, I live there", no: "No" }],
   ["neither", extra("Have you used one?", ["Yes, every day", "Some exposure", "Never"]), { yes: null, no: null, never: "Never" }],
+  ["half of a description", { body: "Did you hire people?", rows: [
+    { description: "I hired medical reps regularly", id: "phx:extra:q:main", title: "Yes, it was my main job" },
+    { description: "I trained, I hired", id: "phx:extra:q:few", title: "Yes, a few times" },
+  ], step: "extra" }, { "I hired": null, "I trained": null, "Yes, a few times": "few" }],
   ["the role list", jobTitleMenu(), { Other: "other", "medical representative": "medical_rep", pharmacist: null }],
 ];
 

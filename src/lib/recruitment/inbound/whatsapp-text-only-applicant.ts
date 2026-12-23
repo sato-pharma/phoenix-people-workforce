@@ -39,7 +39,7 @@ import { recruitmentDb } from "@/lib/recruitment/db";
 import { notifyInboundWhatsAppTextOnly } from "@/lib/recruitment/inbound/recruitment-notify";
 import { resolveAutoReply, type AutoReplyOverrides } from "@/lib/recruitment/inbound/whatsapp-auto-replies";
 import { loadAutoReplyOverrides } from "@/lib/recruitment/inbound/whatsapp-auto-replies-store";
-import { isHiredAndHere } from "@/lib/recruitment/inbound/whatsapp-conversation-hold";
+import { isHiredAndHere, senderStanding } from "@/lib/recruitment/inbound/whatsapp-conversation-hold";
 import { sendWhatsAppText } from "@/lib/recruitment/inbound/whatsapp-interactive";
 import { isWhatsAppImportSender } from "@/lib/recruitment/inbound/whatsapp-payload-parser";
 import { bySendersOnlyCandidate } from "@/lib/recruitment/inbound/whatsapp-session-link";
@@ -71,6 +71,8 @@ export type TextOnlyContext = {
   canResume?: boolean;
   /** They work here, or have the job and have not started. Optional: absent means "no". */
   worksHere?: boolean;
+  /** They applied before the window and wait to hear, or were turned down within the month. Absent means neither. */
+  standing?: "applied" | "turned_down" | null;
   /** Prior text-only events already recorded for this sender inside the window. */
   priorTextOnlyEventsInWindow: number;
   /** The outbound half's kill switch (see isTextOnlyReplyEnabled). */
@@ -91,6 +93,7 @@ export type TextOnlyAction = {
     | "classify_open"
     | "resume"
     | "works_here"
+    | "turned_down"
     | "already_applied"
     | "already_handled"
     | "reply_disabled"
@@ -114,9 +117,11 @@ const NOTHING = { ask: false, notify: false, record: false } as const;
  *    Asking for a CV here contradicts the question we just asked them.
  *  - WORKS HERE. A colleague, or somebody hired who has not started: never told to send a CV. A person
  *    hears about it, once a day like the others.
- *  - ALREADY APPLIED. They sent a CV inside the window and are now following up ("did you get it?").
- *    Do NOT ask for a CV they already sent — but this is exactly the message a human should see, so
- *    it still records and still notifies.
+ *  - TURNED DOWN. Rejected or archived within the month: "please send your CV" would have them apply for
+ *    the answer they just got. A person hears about it, once a day.
+ *  - ALREADY APPLIED. They sent a CV, inside the window or before it with their application still open,
+ *    and are now following up ("did you get it?"). Do NOT ask for a CV they already sent — but this is
+ *    exactly the message a human should see, so it still records and still notifies.
  *  - ALREADY HANDLED. Their second, third, tenth message today. Record it (the count is the point)
  *    but stay silent on both channels: one reply and one notification per person per day.
  */
@@ -134,7 +139,8 @@ export function decideTextOnlyAction(context: TextOnlyContext): TextOnlyAction {
 
   // A follow-up from someone who has already applied is worth a human's attention and worth
   // counting, but must never be answered with "send us your CV".
-  if (context.hasRecentCv) {
+  if (context.standing === "turned_down") return { ask: false, notify: first, record: true, reason: "turned_down" };
+  if (context.hasRecentCv || context.standing === "applied") {
     return { ask: false, notify: first, record: true, reason: "already_applied" };
   }
 
@@ -337,6 +343,7 @@ type SenderHistory = {
   /** The candidate this number's reply to "Ask again" resumes, or null. */
   resumeCandidateId: string | null;
   worksHere: boolean;
+  standing: "applied" | "turned_down" | null;
 };
 
 /**
@@ -431,13 +438,16 @@ export async function loadSenderHistory(input: { phone: string; waId: string; no
 
   // Only worth a read when no conversation is open — an open one is answered by the bot already.
   const resumeCandidateId = session.data ? null : await findResumeCandidate({ waId: input.waId });
+  const nobodyHeld = !session.data && !resumeCandidateId;
+  const worksHere = nobodyHeld && (await isHiredAndHere(input.waId));
 
   return {
     hasOpenClassifySession: Boolean(session.data),
     hasRecentCv: (recentCv.count ?? 0) > 0,
     priorTextOnlyEventsInWindow: priorTextOnly.count ?? 0,
     resumeCandidateId,
-    worksHere: !session.data && !resumeCandidateId && (await isHiredAndHere(input.waId)),
+    standing: nobodyHeld && !worksHere ? await senderStanding(input.waId, input.now) : null,
+    worksHere,
   };
 }
 
@@ -572,6 +582,7 @@ export async function handleTextOnlyMessage(input: {
       isImportSender: false,
       priorTextOnlyEventsInWindow: history.priorTextOnlyEventsInWindow,
       replyEnabled: isTextOnlyReplyEnabled(),
+      standing: history.standing,
       worksHere: history.worksHere,
     });
 
@@ -634,12 +645,13 @@ export async function handleTextOnlyMessage(input: {
       // Best-effort: a notification failure must not cost us the record or the reply that already
       // succeeded, and must never fail the delivery.
       await notifyInboundWhatsAppTextOnly({
-        alreadyApplied: action.reason === "already_applied" || action.reason === "works_here",
+        alreadyApplied: action.reason === "already_applied" || action.reason === "works_here" || action.reason === "turned_down",
         asked,
         askedAboutTheJob: classifyTextOnlyEnquiry(input.body) === "asked_about_the_job",
         preview: previewInboundText(input.body),
         senderLabel: textOnlySenderLabel(input.contactName, phone),
         wamid: input.wamid,
+        who: action.reason === "works_here" || action.reason === "turned_down" ? action.reason : undefined,
       }).catch((notifyError) => {
         logError("WhatsApp text-only notification failed", {
           error: notifyError,

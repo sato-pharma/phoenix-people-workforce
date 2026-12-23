@@ -114,6 +114,14 @@ import {
   writtenBeforeTheQuestion,
 } from "@/lib/recruitment/inbound/whatsapp-form-waiting";
 import { candidateIsClosed, conversationHold, isHiredAndHere } from "@/lib/recruitment/inbound/whatsapp-conversation-hold";
+import {
+  QUESTION_JUST_SENT_MS,
+  saysASalary,
+  writtenAfterMs,
+  writtenWhen,
+  type TypedMessage,
+  type WrittenWhen,
+} from "@/lib/recruitment/inbound/whatsapp-same-thought";
 import { isScreeningFormEnabled } from "@/lib/recruitment/recruitment-settings-db";
 import { linkSessionsToCandidates } from "@/lib/recruitment/inbound/whatsapp-session-link";
 import {
@@ -1105,6 +1113,8 @@ export async function handleClassifyReply(input: {
     const anotherRole =
       parsed.step === "job_title" && Boolean(session.form_waiting) && parsed.value !== session.job_title_family;
     if (parsed.step !== session.step && !anotherRole) return "out_of_step";
+    // While HR writes to them a tap still counts: it can only be about the list.
+    if (await endedByADecision(session)) return "no_session";
 
     const outcome = await takeRow(session, parsed, input.phoneNumberId);
     // The list on their phone is older than today's, so today's is what they get.
@@ -1217,27 +1227,50 @@ export type ClassifyTextOutcome =
 /** The questions answered by a tap on a list. */
 const LIST_STEPS = new Set(["area", "background", "experience", "job_title", "region"]);
 
-/** Several messages in a row are one thought: the ones that follow the list say nothing about it. */
-const LIST_JUST_SENT_MS = 20_000;
-
-type TypedMessage = { phoneNumberId: string | null; sentAt?: string | null; text: string };
-
-const writtenAfterMs = (session: Pick<OpenSessionRow, "updated_at">, sentAt: string | null | undefined) =>
-  (Date.parse(sentAt ?? "") || Date.now()) - Date.parse(session.updated_at ?? "");
-
-/** Written before the question could be read, so it is about something else. */
-export function tooSoonToAnswer(session: Pick<OpenSessionRow, "updated_at">, sentAt: string | null | undefined): boolean {
-  return writtenAfterMs(session, sentAt) < QUESTION_UNSEEN_MS;
-}
+type AskedAgain = "asked_again" | "not_awaiting_text";
 
 /**
  * They wrote under a list and named nothing on it. It comes once more, unless they were only being polite, or it is
- * about a product: a person has just been told about that one (whatsapp-buyer-alert.ts).
+ * about a product: a person has just been told about that one (whatsapp-buyer-alert.ts). Right after the list it is
+ * the rest of what they were saying, unless a tap had brought the list.
  */
-export async function sendTheListAgain(session: OpenSessionRow, message: TypedMessage): Promise<"asked_again" | "not_awaiting_text"> {
+export async function sendTheListAgain(session: OpenSessionRow, message: TypedMessage, when: WrittenWhen): Promise<AskedAgain> {
   if (isPlainAcknowledgement(message.text) || isBuyerMessage(message.text)) return "not_awaiting_text";
-  if (writtenAfterMs(session, message.sentAt) < LIST_JUST_SENT_MS) return "not_awaiting_text";
+  if (writtenAfterMs(session, message.sentAt) < (when === "after_a_tap" ? QUESTION_UNSEEN_MS : QUESTION_JUST_SENT_MS)) return "not_awaiting_text";
   return (await askAgain(session, message.phoneNumberId)) === "reasked" ? "asked_again" : "not_awaiting_text";
+}
+
+/**
+ * The rest of the message that brought this question is never taken as its answer: a wrong answer stays on their record
+ * and can end the application, while the question once more costs them a look. Null when it has come twice already, and
+ * then they do mean it.
+ */
+export async function askOnceMore(session: OpenSessionRow, message: TypedMessage, when: WrittenWhen): Promise<AskedAgain | null> {
+  if (when !== "same_thought" || (await askedEnough(session))) return null;
+  return (await askAgain(session, message.phoneNumberId)) === "reasked" ? "asked_again" : "not_awaiting_text";
+}
+
+/** When it cannot be read their answer is taken, as it was before anybody looked. */
+const asIfNothingHeld = (error: unknown): null => {
+  logError("Whether a WhatsApp conversation is on hold could not be read, so their answer is taken", {
+    error,
+    labels: { event: "whatsapp_hold_read_failed" },
+  });
+  return null;
+};
+
+/** They were rejected, hired or archived since: the conversation ends here and says nothing. */
+export async function endedByADecision(session: OpenSessionRow): Promise<boolean> {
+  if (!(await candidateIsClosed(session).catch(asIfNothingHeld))) return false;
+  await closeSession(session.id, "candidate_closed");
+  return true;
+}
+
+/** Whether typed words are not for the bot: that, or HR is writing to them and the words are for HR. */
+export async function notForTheBot(session: OpenSessionRow): Promise<boolean> {
+  const hold = await conversationHold(session).catch(asIfNothingHeld);
+  if (hold === "closed") await closeSession(session.id, "candidate_closed");
+  return hold !== null;
 }
 
 /** The areas of every region as the list shows them, for a town typed where a region was asked. */
@@ -1278,6 +1311,7 @@ export async function handleClassifyText(input: {
   text: string;
   /** When they sent it, by Meta's clock. */
   sentAt?: string | null;
+  wamid?: string | null;
 }): Promise<ClassifyTextOutcome> {
   if (!isWhatsAppClassifyEnabled()) return "disabled";
 
@@ -1309,22 +1343,26 @@ export async function handleClassifyText(input: {
     }
     // Sent with the message that brought the question ("I can't open it" + "sorry"), so not its answer.
     if (writtenBeforeTheQuestion(session, input.sentAt)) return "asked_in_chat";
+    // One of the owner's own questions, which has its own reader (handleExtraQuestionText).
+    if (session.step === "extra") return "not_awaiting_text";
     // "4 years" and "thank you" sent together, or "4 years" delivered twice: the second one is not their salary. Only
     // the role can be named before its list is read, with the CV that brings it.
-    if (session.step !== "job_title" && tooSoonToAnswer(session, input.sentAt)) return "not_awaiting_text";
+    const when = session.step === "job_title" ? "later" : await writtenWhen(session, input);
+    if (when === "before" || (await notForTheBot(session))) return "not_awaiting_text";
 
     const answered = async (answer: { after: BuiltInQuestionKey; patch: Record<string, string> }) =>
       (await advanceAfterBuiltIn({ ...answer, phoneNumberId: input.phoneNumberId, session })) === "out_of_step"
         ? ("out_of_step" as const)
         : ("advanced" as const);
 
-    // A LIST answered in words instead of a tap: when it plainly names a row, it is that tap. Not while
-    // somebody from HR is writing to them, because then the words are for HR.
+    // A LIST answered in words instead of a tap: when it plainly names a row, it is that tap.
     if (LIST_STEPS.has(session.step)) {
       const named = await rowTheyNamed(session, input);
-      if (!named || (await conversationHold(session))) return sendTheListAgain(session, input);
+      if (!named) return sendTheListAgain(session, input, when);
+      const askedAgain = await askOnceMore(session, input, when);
+      if (askedAgain) return askedAgain;
       const outcome = await takeRow(session, named, input.phoneNumberId);
-      if (outcome === "unknown_value") return sendTheListAgain(session, input);
+      if (outcome === "unknown_value") return sendTheListAgain(session, input, when);
       return outcome === "out_of_step" ? outcome : "advanced";
     }
 
@@ -1378,6 +1416,10 @@ export async function handleClassifyText(input: {
       }
       return answered({ after: "area", patch: { area_other_text: typedArea } });
     }
+
+    // An amount is their salary however fast it came. "In medical sales", right after "4 years", is not.
+    const askedAgain = saysASalary(input.text) ? null : await askOnceMore(session, input, when);
+    if (askedAgain) return askedAgain;
 
     // step === "salary" — the last of the fixed six, typed. Finishes THAT set, so every path (rep or
     // manager, tapped or typed) lands here. What happens next depends on whether the owner has
