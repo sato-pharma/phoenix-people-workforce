@@ -47,8 +47,12 @@ export async function POST(request: Request) {
   const config = facebookLeadsConfig();
   if (!config?.appSecret) return notConnected();
 
+  // Refused on what the caller says it sends, before a byte of it is read; then on what really arrived.
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
+    return NextResponse.json({ message: "Payload too large." }, { status: 413 });
+  }
   const body = await request.text();
-  if (body.length > MAX_BODY_BYTES) return NextResponse.json({ message: "Payload too large." }, { status: 413 });
+  if (Buffer.byteLength(body) > MAX_BODY_BYTES) return NextResponse.json({ message: "Payload too large." }, { status: 413 });
   if (!verifyWhatsAppWebhookSignature({ body, header: request.headers.get("x-hub-signature-256"), secret: config.appSecret })) {
     logWarning("Rejected Facebook webhook with an invalid signature", {
       labels: { event: "webhook_signature_invalid", webhook: "facebook" },
