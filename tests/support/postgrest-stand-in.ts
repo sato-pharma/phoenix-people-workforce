@@ -210,6 +210,12 @@ function matchesParam(row: Row, key: string, raw: string): boolean {
     const held = (row[column] as Row | null | undefined)?.[jsonKey];
     return matchesOperator(held != null && typeof held === "object" ? JSON.stringify(held) : held, raw);
   }
+  // `column->key`: the same key kept as JSON. A key that is absent is null; a JSON null is a value, as Postgres has it.
+  const [jsonColumn, jsonOnlyKey, ...further] = key.split("->");
+  if (jsonOnlyKey && further.length === 0) {
+    const held = (row[jsonColumn] as Row | null | undefined)?.[jsonOnlyKey];
+    return matchesOperator(held === undefined ? null : JSON.stringify(held), raw);
+  }
   if (key.includes("->")) throw new UnsupportedFilter(`${key}=${raw}`);
   return matchesOperator(row[key], raw);
 }
