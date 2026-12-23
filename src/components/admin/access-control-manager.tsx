@@ -1834,6 +1834,8 @@ export function AccessControlManager({
                 <span className="text-slate-600 font-medium">{filteredUsers.length} users</span>
                 <div className="flex items-center gap-2">
                   <Button
+                    aria-label="Previous page"
+                    title="Previous page"
                     className="h-8 w-8 rounded-lg px-2 transition-all duration-200 hover:bg-slate-100 hover:shadow-sm active:scale-95"
                     disabled={page === 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
@@ -1845,6 +1847,8 @@ export function AccessControlManager({
                     {page} / {pageCount}
                   </span>
                   <Button
+                    aria-label="Next page"
+                    title="Next page"
                     className="h-8 w-8 rounded-lg px-2 transition-all duration-200 hover:bg-slate-100 hover:shadow-sm active:scale-95"
                     disabled={page === pageCount}
                     onClick={() => setPage((p) => Math.min(pageCount, p + 1))}

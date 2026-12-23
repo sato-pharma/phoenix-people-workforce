@@ -327,6 +327,8 @@ export function AuditLogViewer({
             </span>
             <div className="flex items-center gap-1">
               <button
+                aria-label="Previous page"
+                title="Previous page"
                 className="flex h-8 w-8 items-center justify-center rounded-lg border border-phx-line-strong bg-white text-phx-ink-soft shadow-sm transition hover:border-orange-300 hover:bg-orange-50 hover:text-orange-600 disabled:opacity-40"
                 disabled={currentPage === 1 || isLoading}
                 onClick={() => handlePage(currentPage - 1)}
@@ -338,6 +340,8 @@ export function AuditLogViewer({
                 {currentPage} / {data.pageCount}
               </span>
               <button
+                aria-label="Next page"
+                title="Next page"
                 className="flex h-8 w-8 items-center justify-center rounded-lg border border-phx-line-strong bg-white text-phx-ink-soft shadow-sm transition hover:border-orange-300 hover:bg-orange-50 hover:text-orange-600 disabled:opacity-40"
                 disabled={currentPage === data.pageCount || isLoading}
                 onClick={() => handlePage(currentPage + 1)}

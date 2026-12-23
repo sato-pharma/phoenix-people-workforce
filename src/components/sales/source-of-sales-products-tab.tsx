@@ -194,7 +194,7 @@ function ProductModal({
             </p>
             <h2 className="mt-1 text-xl font-black tracking-tight text-phx-ink">{title}</h2>
           </div>
-          <Button className="h-9 w-9 rounded-xl p-0" disabled={saving} onClick={onClose} variant="secondary">
+          <Button aria-label="Close" title="Close" className="h-9 w-9 rounded-xl p-0" disabled={saving} onClick={onClose} variant="secondary">
             <X className="h-4 w-4" />
           </Button>
         </div>

@@ -401,7 +401,7 @@ export function CoachingReportForm({ coach, employees, initialDraft }: CoachingR
                   onChange={(event) => setSelectedHrId(event.target.value)}
                   value={selectedHrId}
                 >
-                  <option value="">Select Medical Rep by HR_ID...</option>
+                  <option value="">Select Medical Rep by HR_ID…</option>
                   {employees.map((employee) => (
                     <option key={employee.hrId} value={employee.hrId}>
                       {formatEmployeeDisplayName(employee.fullName)} - {employee.hrId}

@@ -445,7 +445,7 @@ function MergeVenuesPanel({ onMerged }: { onMerged: () => void }) {
           </Button>
           {isLoadingVenues ? (
             <span className="inline-flex items-center gap-2 text-xs font-bold text-slate-500">
-              <LoadingSpinner /> Loading venues...
+              <LoadingSpinner /> Loading venues…
             </span>
           ) : null}
         </div>
@@ -546,7 +546,7 @@ export function MarketingCustomerDatabase() {
               />
             ) : (
               <div className="px-4 py-8 text-center text-sm font-semibold text-slate-500">
-                <span className="inline-flex items-center gap-2"><LoadingSpinner /> Loading customer database...</span>
+                <span className="inline-flex items-center gap-2"><LoadingSpinner /> Loading customer database…</span>
               </div>
             )
           }

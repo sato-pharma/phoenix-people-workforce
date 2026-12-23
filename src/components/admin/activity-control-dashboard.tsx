@@ -1373,6 +1373,8 @@ export function ActivityControlDashboard({
                   </button>
                 ) : null}
                 <button
+                  aria-label="Close"
+                  title="Close"
                   type="button"
                   onClick={() => setSelectedUser(null)}
                   className="rounded-full p-2 text-slate-300 transition hover:bg-white/10 hover:text-white"

@@ -119,7 +119,7 @@ export function MarketingPharmacyCodeRecheckPanel() {
         <FormError>{error}</FormError>
         {codes === null && !error ? (
           <span className="inline-flex items-center gap-2 text-xs font-bold text-slate-500">
-            <LoadingSpinner /> Loading codes...
+            <LoadingSpinner /> Loading codes…
           </span>
         ) : null}
         {codes ? (

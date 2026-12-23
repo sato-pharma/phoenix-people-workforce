@@ -716,7 +716,7 @@ export function EmailTemplateManager({
                   onChange={(event) => setNewVariableSourceColumn(event.target.value)}
                   value={newVariableSourceColumn}
                 >
-                  <option value="">Choose a field...</option>
+                  <option value="">Choose a field…</option>
                   {customVariableSources.map((source) => (
                     <option key={source.column} value={source.column}>{source.label}</option>
                   ))}
@@ -1105,7 +1105,7 @@ export function EmailTemplateManager({
                           <p className="mt-1 text-xs font-semibold text-phx-ink-soft">{new Date(entry.changedAt).toLocaleString("en-GB", { timeZone: PHOENIX_BUSINESS_TIME_ZONE })}</p>
                           {entry.reason ? <p className="mt-2 text-xs leading-5 text-phx-ink-2">{entry.reason}</p> : null}
                         </div>
-                        <Button className="h-9 rounded-xl border border-phx-line-strong bg-white text-phx-ink" onClick={() => restoreTemplate(entry.versionNumber)} type="button" variant="secondary"><RotateCcw className="h-4 w-4" /></Button>
+                        <Button aria-label={`Restore version ${entry.versionNumber}`} className="h-9 rounded-xl border border-phx-line-strong bg-white text-phx-ink" onClick={() => restoreTemplate(entry.versionNumber)} title={`Restore version ${entry.versionNumber}`} type="button" variant="secondary"><RotateCcw className="h-4 w-4" /></Button>
                       </div>
                     </div>
                   )) : <p className="text-sm leading-6 text-phx-ink-soft">Load history to restore an older backend snapshot.</p>}

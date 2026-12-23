@@ -709,12 +709,12 @@ export function HiringDocumentCapture({
                     {FILE_SOURCE_BADGE[file.source].label}
                   </Badge>
                   <Button asChild className="h-8 w-8 p-0" title="View" variant="secondary">
-                    <a href={`/api/hiring-documents/files/${file.id}`} rel="noreferrer" target="_blank">
+                    <a aria-label={`View ${file.fileName}`} href={`/api/hiring-documents/files/${file.id}`} rel="noreferrer" target="_blank">
                       <Eye className="h-4 w-4" />
                     </a>
                   </Button>
                   <Button asChild className="h-8 w-8 p-0" title="Download" variant="secondary">
-                    <a href={`/api/hiring-documents/files/${file.id}?download=1`}>
+                    <a aria-label={`Download ${file.fileName}`} href={`/api/hiring-documents/files/${file.id}?download=1`}>
                       <Download className="h-4 w-4" />
                     </a>
                   </Button>

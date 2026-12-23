@@ -236,7 +236,7 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
               <div className="max-h-80 overflow-y-auto border border-slate-200 bg-slate-50 p-2">
                 {view === null ? (
                   <span className="inline-flex items-center gap-2 p-2 text-xs font-bold text-slate-500">
-                    <LoadingSpinner /> Loading people...
+                    <LoadingSpinner /> Loading people…
                   </span>
                 ) : shownPeople.length === 0 ? (
                   <p className="p-2 text-sm font-semibold text-slate-600">Nobody matches that search.</p>
@@ -280,7 +280,7 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
           <FormError>{loadError}</FormError>
           {view === null && !loadError ? (
             <span className="inline-flex items-center gap-2 text-xs font-bold text-slate-500">
-              <LoadingSpinner /> Loading training passes...
+              <LoadingSpinner /> Loading training passes…
             </span>
           ) : null}
           {view ? (

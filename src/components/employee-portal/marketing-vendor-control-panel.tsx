@@ -110,7 +110,7 @@ export function MarketingVendorControlPanel() {
         <FormError>{error}</FormError>
         {vendors === null && !error ? (
           <span className="inline-flex items-center gap-2 text-xs font-bold text-slate-500">
-            <LoadingSpinner /> Loading vendors...
+            <LoadingSpinner /> Loading vendors…
           </span>
         ) : null}
         {vendors ? (

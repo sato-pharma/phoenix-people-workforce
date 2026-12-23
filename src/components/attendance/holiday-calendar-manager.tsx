@@ -178,11 +178,11 @@ export function HolidayCalendarManager({ initialYear, initialView, initialError,
       <AdminTableShell
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <Button disabled={loading} size="icon" type="button" variant="secondary" onClick={() => loadYear(year - 1)}>
+            <Button aria-label="Previous year" title="Previous year" disabled={loading} size="icon" type="button" variant="secondary" onClick={() => loadYear(year - 1)}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
             <span className="min-w-[3.5rem] text-center text-sm font-black text-slate-950">{year}</span>
-            <Button disabled={loading} size="icon" type="button" variant="secondary" onClick={() => loadYear(year + 1)}>
+            <Button aria-label="Next year" title="Next year" disabled={loading} size="icon" type="button" variant="secondary" onClick={() => loadYear(year + 1)}>
               <ChevronRight className="h-4 w-4" />
             </Button>
             {canEdit ? (

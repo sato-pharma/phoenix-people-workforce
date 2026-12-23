@@ -173,7 +173,7 @@ function CustomersTab({ distributorCode, bricks }: { distributorCode: string; br
       type="button">{busyKey === r.customerCode ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}Save</Button>
   ));
   const deleteButton = (r: CustomerRow) => (
-    <Button className="h-8 gap-1 border border-rose-200 text-rose-600 hover:bg-rose-50" disabled={busyKey === r.customerCode}
+    <Button aria-label={`Delete the mapping of ${r.customerCode}`} title={`Delete the mapping of ${r.customerCode}`} className="h-8 gap-1 border border-rose-200 text-rose-600 hover:bg-rose-50" disabled={busyKey === r.customerCode}
       onClick={async () => { if ((await askConfirm(`Delete mapping for ${r.customerCode}?`, { title: "Delete mapping", confirmLabel: "Delete", tone: "danger" })) && await post({ action: "delete", distributorCode, customerCode: r.customerCode }, r.customerCode)) void load(offset, search, sourceFilter); }}
       type="button" variant="secondary"><Trash2 className="h-3.5 w-3.5" /></Button>
   );
@@ -334,7 +334,7 @@ function AliasTab({ distributorCode, kind, options, codeLabel }: { distributorCo
       type="button">{busyKey === "add" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}Add</Button>
   );
   const deleteButton = (r: AliasRow) => (
-    <Button className="h-8 gap-1 border border-rose-200 text-rose-600 hover:bg-rose-50" disabled={busyKey === r.normalizedAlias}
+    <Button aria-label={`Delete the mapping of ${r.alias || r.normalizedAlias}`} title={`Delete the mapping of ${r.alias || r.normalizedAlias}`} className="h-8 gap-1 border border-rose-200 text-rose-600 hover:bg-rose-50" disabled={busyKey === r.normalizedAlias}
       onClick={async () => { if ((await askConfirm(`Delete mapping "${r.alias || r.normalizedAlias}"?`, { title: "Delete mapping", confirmLabel: "Delete", tone: "danger" })) && await post({ action: "delete", distributorCode, normalizedAlias: r.normalizedAlias, code: r.code }, r.normalizedAlias)) void load(); }}
       type="button" variant="secondary"><Trash2 className="h-3.5 w-3.5" /></Button>
   );

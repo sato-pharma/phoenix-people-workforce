@@ -874,7 +874,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
                     <div className="mt-3 rounded-lg border border-orange-200 bg-orange-50 px-4 py-2">
                       <p className="flex items-center gap-2 text-xs font-medium text-warning">
                         <UploadCloud className="h-3.5 w-3.5" />
-                        Uploading replacement sheet...
+                        Uploading replacement sheet…
                       </p>
                     </div>
                   )}

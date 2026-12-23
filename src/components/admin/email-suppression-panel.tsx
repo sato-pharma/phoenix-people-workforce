@@ -111,7 +111,7 @@ export function EmailSuppressionPanel() {
         <FormError>{error}</FormError>
         {view === null && !error ? (
           <span className="inline-flex items-center gap-2 text-xs font-bold text-slate-500">
-            <LoadingSpinner /> Loading blocked emails...
+            <LoadingSpinner /> Loading blocked emails…
           </span>
         ) : null}
         {view ? (

@@ -218,9 +218,12 @@ export function runOfferHireBridgeTests() {
     /async function withdrawOffer[\s\S]{0,600}await askConfirm\(/,
     "it asks first — a withdrawn offer cannot be answered, cannot be resent, and cannot go back to draft",
   );
+  // The function itself, not a count of characters after its name: its question is on the page now and
+  // names its title and its buttons, which is longer than the browser box it replaced.
+  const withdraw = /async function withdrawOffer[\s\S]*?\n  \}\n/.exec(composer)?.[0] ?? "";
   assert.match(
-    composer,
-    /withdrawOffer[\s\S]{0,900}PATCH", \{ status: "withdrawn" \}/,
+    withdraw,
+    /PATCH", \{ status: "withdrawn" \}/,
     "and it goes through the same PATCH the other answers use, not a second write path",
   );
   // The gate (owner, 2026-11-30): every LIVE offer — sent, awaiting approval, accepted with nobody

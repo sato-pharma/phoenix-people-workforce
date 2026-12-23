@@ -262,7 +262,7 @@ export function MarketingAllRequests() {
               />
             ) : (
               <div className="px-4 py-8 text-center text-sm font-semibold text-slate-500">
-                <span className="inline-flex items-center gap-2"><LoadingSpinner /> Loading marketing requests...</span>
+                <span className="inline-flex items-center gap-2"><LoadingSpinner /> Loading marketing requests…</span>
               </div>
             )
           }

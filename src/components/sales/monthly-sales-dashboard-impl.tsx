@@ -544,7 +544,7 @@ export function MonthlySalesDashboard({
                 : `${trend.length} month${trend.length === 1 ? "" : "s"}`}
             </AdminInsightChip>
             <AdminInsightChip tone="emerald">Achievement {formatPercent(achievementRate, { digits: 1 })}</AdminInsightChip>
-            {loading ? <AdminInsightChip tone="slate">Updating...</AdminInsightChip> : null}
+            {loading ? <AdminInsightChip tone="slate">Updating…</AdminInsightChip> : null}
           </>
         }
         aside={

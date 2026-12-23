@@ -684,6 +684,8 @@ export function WorkflowRegistryManager({
                     </label>
                   </div>
                   <Button
+                    aria-label="Remove this status"
+                    title="Remove this status"
                     className="h-9 w-9 rounded-md p-0"
                     disabled={!canManage || form.statuses.length <= 1}
                     onClick={() => removeStatus(index)}
@@ -851,6 +853,8 @@ export function WorkflowRegistryManager({
                   </div>
 
                   <Button
+                    aria-label="Remove this action"
+                    title="Remove this action"
                     className="h-9 w-9 rounded-md p-0"
                     disabled={!canManage}
                     onClick={() => removeAction(index)}

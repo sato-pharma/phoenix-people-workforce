@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { AlertTriangle, Info, Lock, Map as MapIcon, PencilLine, Settings2, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Map as MapIcon, PencilLine, Settings2, ShieldCheck } from "lucide-react";
 
 import {
   domainEmailCount,
@@ -14,6 +14,7 @@ import {
   type WorkflowControlRisk,
   type WorkflowControlStatus,
 } from "@/lib/workflow-control/definitions";
+import { phxButtonGhostClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 
 import { WorkflowMap } from "./workflow-map";
@@ -37,13 +38,10 @@ const STATUS_BADGE: Record<WorkflowControlStatus, string> = {
 type Tab = "center" | "registry";
 
 export function WorkflowControlCenter({
-  canEdit,
   canDraftEdit = false,
   registrySlot,
 }: {
-  /** Phase 1: always false (real runtime editing/publish disabled). */
-  canEdit: boolean;
-  /** Phase 2A: client-only Draft Editor available (Super Admin). */
+  /** The sketch window (client-only, saves nothing): the Super Admin. */
   canDraftEdit?: boolean;
   /** The existing Workflow Registry Manager, shown under the Advanced tab. */
   registrySlot: ReactNode;
@@ -52,7 +50,6 @@ export function WorkflowControlCenter({
   const [tab, setTab] = useState<Tab>("center");
   const [selectedDomainKey, setSelectedDomainKey] = useState<string>(domains[0]?.key ?? "");
   const [selectedSubflowKey, setSelectedSubflowKey] = useState<string>(domains[0]?.subflows[0]?.key ?? "");
-  const [editPanelOpen, setEditPanelOpen] = useState(false);
   const [draftEditorOpen, setDraftEditorOpen] = useState(false);
 
   const selectedDomain: WorkflowControlDomain | undefined =
@@ -78,8 +75,8 @@ export function WorkflowControlCenter({
       <div className="mt-4 flex items-start gap-2 rounded-xl border border-[#FED7AA] bg-phx-accent-soft px-4 py-3">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-phx-accent-press" />
         <p className="text-phx-md leading-5 text-[#9A3412]">
-          <span className="font-black">Phase 1 is a read-only workflow map and simulator.</span> It does not change
-          production workflow behavior, approval logic, notifications, or data.
+          <span className="font-black">A read-only workflow map and simulator.</span> Nothing here changes a live
+          workflow, an approval, a notification or any data.
         </p>
       </div>
 
@@ -160,7 +157,7 @@ export function WorkflowControlCenter({
                     </span>
                     {domainHasNotificationGap(domain) ? (
                       <span className="rounded bg-[#FEF2F2] px-2 py-0.5 text-phx-2xs font-black uppercase tracking-[0.08em] text-[#B91C1C]">
-                        Notif gap
+                        Notification gap
                       </span>
                     ) : null}
                     {domainGaps(domain).length ? (
@@ -181,18 +178,11 @@ export function WorkflowControlCenter({
                   <h2 className="text-lg font-black text-phx-ink">{selectedDomain.name}</h2>
                   <p className="text-xs text-phx-ink-soft">{selectedDomain.summary}</p>
                 </div>
-                <button
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-bold transition",
-                    canDraftEdit
-                      ? "border-phx-accent bg-phx-accent-soft text-phx-accent-press hover:bg-[#FFEDD5]"
-                      : "border-phx-line bg-white text-phx-ink-soft hover:bg-phx-paper",
-                  )}
-                  onClick={() => (canDraftEdit ? setDraftEditorOpen(true) : setEditPanelOpen((v) => !v))}
-                  type="button"
-                >
-                  {canDraftEdit ? <PencilLine className="h-4 w-4" /> : <Lock className="h-4 w-4" />} Edit Workflow
-                </button>
+                {canDraftEdit ? (
+                  <button className={phxButtonGhostClassName} onClick={() => setDraftEditorOpen(true)} type="button">
+                    <PencilLine className="h-4 w-4" /> Sketch a change
+                  </button>
+                ) : null}
               </div>
 
               {selectedDomain.status === "Not implemented" ? (
@@ -225,25 +215,6 @@ export function WorkflowControlCenter({
                 </div>
               ) : null}
 
-              {editPanelOpen ? (
-                <div className="mt-3 flex items-start gap-2 rounded-xl border border-phx-line bg-phx-paper px-4 py-3">
-                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-phx-ink-soft" />
-                  {canEdit ? (
-                    <p className="text-phx-md leading-5 text-phx-ink-2">Editing is enabled for your role.</p>
-                  ) : (
-                    <div className="min-w-0">
-                      <p className="text-phx-md font-black text-phx-ink">Workflow editing is locked in Phase 1</p>
-                      <p className="mt-0.5 text-phx-sm leading-5 text-phx-ink-2">This view is read-only — editing is coming in Phase 2.</p>
-                      <ul className="mt-1 list-disc space-y-0.5 pl-5 text-phx-sm leading-5 text-phx-ink-2">
-                        <li>Phase 2 will support <span className="font-bold">draft → edit → publish → rollback</span> with versioning.</li>
-                        <li>Runtime workflow execution is <span className="font-bold">not changed</span> in Phase 1.</li>
-                        <li>Admins <span className="font-bold">cannot accidentally change live workflow behavior</span> from this read-only view.</li>
-                      </ul>
-                    </div>
-                  )}
-                </div>
-              ) : null}
-
               {/* Subflow selector */}
               <div className="mt-4 flex flex-wrap gap-1.5">
                 {selectedDomain.subflows.map((subflow) => (
@@ -266,7 +237,7 @@ export function WorkflowControlCenter({
               {selectedSubflow.gaps?.length ? (
                 <div className="mt-3 rounded-xl border border-[#FEE2E2] bg-[#FEF2F2] px-4 py-3">
                   <p className="text-phx-xs font-black uppercase tracking-[0.10em] text-[#B91C1C]">
-                    Known gaps (read-only — not changed in Phase 1)
+                    Known gaps
                   </p>
                   <ul className="mt-1 list-disc space-y-0.5 pl-5">
                     {selectedSubflow.gaps.map((gap) => (

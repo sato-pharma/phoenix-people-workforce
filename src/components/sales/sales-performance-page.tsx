@@ -529,7 +529,7 @@ function Header({
               {contextSource && <span>From {contextSource}</span>}
               {contextSource && contextMonth && <span>-</span>}
               {contextMonth && <span>{contextMonth}</span>}
-              <button onClick={onClearContext} className="ml-1 hover:text-slate-900">
+              <button aria-label="Clear this filter" title="Clear this filter" onClick={onClearContext} className="ml-1 hover:text-slate-900">
                 <XCircle className="h-3 w-3" />
               </button>
             </span>
@@ -729,7 +729,7 @@ function FilterBar({
               className="flex items-center gap-1 rounded border border-orange-200 bg-orange-50/60 px-2 py-0.5 text-phx-xs font-semibold text-orange-700"
             >
               {formatPeriodLabel(period)}
-              <button onClick={() => onPeriodsChange(selectedPeriods.filter((p) => p !== period))} type="button" className="hover:text-orange-900">
+              <button aria-label="Remove this month" title="Remove this month" onClick={() => onPeriodsChange(selectedPeriods.filter((p) => p !== period))} type="button" className="hover:text-orange-900">
                 <X className="h-3 w-3" />
               </button>
             </div>
@@ -740,7 +740,7 @@ function FilterBar({
               className="flex items-center gap-1 rounded border border-orange-200 bg-orange-50/60 px-2 py-0.5 text-phx-xs font-semibold text-orange-700"
             >
               {product}
-              <button onClick={() => onProductsChange(selectedProducts.filter((p) => p !== product))} type="button" className="hover:text-orange-900">
+              <button aria-label="Remove this product" title="Remove this product" onClick={() => onProductsChange(selectedProducts.filter((p) => p !== product))} type="button" className="hover:text-orange-900">
                 <X className="h-3 w-3" />
               </button>
             </div>

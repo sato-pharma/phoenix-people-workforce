@@ -109,7 +109,7 @@ export function MarketingSalesEvidencePanel({ requestId }: { requestId: string }
         className={`${adminSoftPanelClassName} rounded-[8px] px-4 py-3 text-phx-sm font-bold text-phx-ink-soft`}
         ref={nearRef}
       >
-        Loading sales evidence...
+        Loading sales evidence…
       </div>
     );
   }

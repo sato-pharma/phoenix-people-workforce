@@ -272,7 +272,7 @@ function EditDrawer({
             <div className="text-sm font-black text-phx-ink">{person.name}</div>
             <div className="text-phx-xs font-medium text-phx-ink-faint">{person.role}</div>
           </div>
-          <button className="text-phx-ink-faint transition hover:text-phx-ink" onClick={onClose} type="button">
+          <button aria-label="Close" title="Close" className="text-phx-ink-faint transition hover:text-phx-ink" onClick={onClose} type="button">
             <X className="h-5 w-5" />
           </button>
         </div>

@@ -4508,6 +4508,8 @@ export function EmployeeManagement({
             <AdminSectionHeader
               action={
                 <Button
+                  aria-label="Close"
+                  title="Close"
                   className="h-9 rounded-xl px-3 text-xs"
                   onClick={closeResignation}
                   variant="secondary"
@@ -4609,6 +4611,8 @@ export function EmployeeManagement({
             <AdminSectionHeader
               action={
                 <Button
+                  aria-label="Close"
+                  title="Close"
                   className="h-9 rounded-xl px-3 text-xs"
                   onClick={closeDeclineOffer}
                   variant="secondary"
@@ -4713,6 +4717,8 @@ export function EmployeeManagement({
             <AdminSectionHeader
               action={
                 <Button
+                  aria-label="Close"
+                  title="Close"
                   className="h-9 rounded-xl px-3 text-xs"
                   onClick={closeSeatTransfer}
                   variant="secondary"

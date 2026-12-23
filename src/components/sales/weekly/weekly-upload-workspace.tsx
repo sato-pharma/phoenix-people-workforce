@@ -1051,6 +1051,8 @@ function MapNowModal({ children, onClose, title }: { children: React.ReactNode; 
         <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-phx-line bg-white px-5 py-3">
           <h2 className="text-sm font-black text-phx-ink">{title}</h2>
           <button
+            aria-label="Close"
+            title="Close"
             className="inline-flex h-8 w-8 items-center justify-center border border-phx-line text-phx-ink-soft transition hover:border-phx-accent-line"
             onClick={onClose}
             type="button"

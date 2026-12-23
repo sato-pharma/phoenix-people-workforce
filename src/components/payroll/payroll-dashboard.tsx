@@ -2938,7 +2938,7 @@ function IntelligenceSkeleton() {
         ))}
       </div>
       <p className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-phx-accent">
-        Analyzing payroll...
+        Analyzing payroll…
       </p>
     </Card>
   );

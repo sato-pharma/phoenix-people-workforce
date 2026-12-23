@@ -688,7 +688,7 @@ function EmployeeExcusesWorkspaceInner({ initialData }: EmployeeExcusesWorkspace
       {submitSuccess ? (
         <div className="flex items-center gap-2.5 border border-emerald-200 bg-emerald-50 px-4 py-3 text-phx-md font-bold text-emerald-800 animate-in fade-in duration-300">
           <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
-          <span>Excuse request submitted successfully. Switching to history...</span>
+          <span>Excuse request submitted successfully. Switching to history…</span>
         </div>
       ) : null}
 

@@ -359,7 +359,7 @@ export function OutstationReviewMap({
             ref={mapRef}
           />
           {!ready ? (
-            <p className="text-phx-md text-slate-500">Loading the map...</p>
+            <p className="text-phx-md text-slate-500">Loading the map…</p>
           ) : null}
           {error ? <p className="text-phx-md text-amber-700">{error}</p> : null}
         </div>

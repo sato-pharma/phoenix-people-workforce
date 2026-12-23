@@ -606,7 +606,7 @@ function DirectOrderSettleControl({
         No cash moves. The order&apos;s outstanding amount falls by this sum and no transfer proof is needed.
       </p>
       {options === null ? (
-        <p className="text-phx-xs font-medium text-slate-500">Loading direct orders...</p>
+        <p className="text-phx-xs font-medium text-slate-500">Loading direct orders…</p>
       ) : (
         <>
           <SearchableSelect
@@ -2929,7 +2929,7 @@ function MarketingRequestDraftWorkspaceInner() {
                         {loadingDetailId === request.id && !detail ? (
                           <div className="flex items-center gap-2 px-1 py-2 text-phx-xs font-medium text-slate-400">
                             <LoadingSpinner />
-                            Loading timeline...
+                            Loading timeline…
                           </div>
                         ) : detail ? (
                           <>

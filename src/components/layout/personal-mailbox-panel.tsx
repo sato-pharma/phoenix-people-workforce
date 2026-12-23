@@ -210,7 +210,7 @@ export function PersonalMailboxPanel({
   if (!state) {
     return (
       <div className={cn("flex items-center gap-2 px-4 py-8 text-sm", colors.muted)}>
-        <Loader2 className="h-4 w-4 animate-spin" /> Loading your email...
+        <Loader2 className="h-4 w-4 animate-spin" /> Loading your email…
       </div>
     );
   }
@@ -805,7 +805,7 @@ function Reader({
         {backButton}
         {failed ? null : (
           <div className={cn("flex items-center gap-2 px-1 py-6 text-sm", colors.muted)}>
-            <Loader2 className="h-4 w-4 animate-spin" /> Opening...
+            <Loader2 className="h-4 w-4 animate-spin" /> Opening…
           </div>
         )}
       </div>

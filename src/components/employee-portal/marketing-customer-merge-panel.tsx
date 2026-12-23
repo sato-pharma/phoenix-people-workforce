@@ -271,7 +271,7 @@ export function MarketingCustomerMergePanel({ onMerged }: { onMerged: () => void
           </Button>
           {customers === null && !error ? (
             <span className="inline-flex items-center gap-2 text-xs font-bold text-slate-500">
-              <LoadingSpinner /> Loading customers...
+              <LoadingSpinner /> Loading customers…
             </span>
           ) : null}
         </div>

@@ -676,7 +676,7 @@ export function ContactHRSupportPage({
       >
         {isLoadingRequests ? (
           <div className="space-y-2 px-4 py-4 sm:px-5" aria-busy="true">
-            <span className="sr-only">Loading...</span>
+            <span className="sr-only">Loading…</span>
             <PortalSkeleton className="h-12 w-full" />
             <PortalSkeleton className="h-12 w-full" />
           </div>

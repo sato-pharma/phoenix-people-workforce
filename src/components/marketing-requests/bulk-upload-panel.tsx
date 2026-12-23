@@ -341,6 +341,8 @@ export function MarketingBulkUploadPanel() {
                 <div className="flex items-center gap-2 text-sm text-slate-700">
                   <span className="truncate max-w-xs">{selectedFile.name}</span>
                   <button
+                    aria-label="Remove this file"
+                    title="Remove this file"
                     type="button"
                     onClick={clearFile}
                     className="text-slate-400 hover:text-slate-600"

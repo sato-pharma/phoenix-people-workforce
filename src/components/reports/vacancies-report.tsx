@@ -549,7 +549,7 @@ export function VacanciesReport({
         <Card className={`${panelClassName} p-4`}>
           <div className="flex items-center gap-3 text-sm text-phx-ink-soft">
             <LoadingSpinner />
-            Loading vacancies...
+            Loading vacancies…
           </div>
         </Card>
       ) : null}

@@ -228,7 +228,7 @@ export function EmployeeOrganogramDashboard({
         <Card className={`rounded border border-slate-100 p-6 ${cardShadow}`}>
           <div className="flex items-center gap-3 text-sm text-slate-500">
             <div className="h-4 w-4 animate-spin rounded-full border-2 border-orange-500 border-t-transparent" />
-            Loading organogram...
+            Loading organogram…
           </div>
         </Card>
       )}
