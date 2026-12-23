@@ -102,10 +102,16 @@ export function focusWeekCounts(visitDays: readonly string[], period: FocusPerio
   return [...counts.entries()].map(([weekStart, visits]) => ({ weekStart, visits }));
 }
 
-/** Visits per week across the period, one decimal — "1.5 a week". Zero weeks never divide: an empty period is 0. */
+/**
+ * Visits per week across the period, one decimal — "1.5 a week".
+ *
+ * 🔴 THE WEEKS ARE THE PERIOD'S OWN LENGTH, never the field weeks it touches: the four weeks the tab opens on touch
+ * five of them on any day but a Friday, and dividing by five read every customer low. A period under seven days
+ * counts as one week, so one visit in one day is never "7 a week".
+ */
 export function focusWeeklyAverage(visits: number, period: FocusPeriod): number {
-  const weeks = focusPeriodWeeks(period).length;
-  return weeks === 0 ? 0 : Math.round((visits / weeks) * 10) / 10;
+  const days = (Date.parse(period.to) - Date.parse(period.from)) / 86_400_000 + 1;
+  return Math.round((visits / Math.max(days / 7, 1)) * 10) / 10;
 }
 
 export const FOCUS_NO_GRADE = "No grade";

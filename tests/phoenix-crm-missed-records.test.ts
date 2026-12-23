@@ -339,7 +339,7 @@ export async function runPhoenixCrmMissedRecordsTests(): Promise<void> {
     assert.match(service, /if \(occupants\.length < 2\) return onlyRep;/, "one person on the seat is asked nothing");
     assert.match(service, /if \(named === null \|\| !occupants\.includes\(named\)\) throw validationError\(/, "two, and no answer or a stranger, is refused and never guessed");
     assert.ok(service.includes("const repHrId = repOfMissedRecord(seat, onlyRep, body.repHrId);"), "the visit asks it");
-    assert.ok(service.includes("const repHrId = entry.clear ? onlyRep : repOfMissedRecord(seat, onlyRep, body.repHrId);"), "and so does the day's activity, but never a clearing");
+    assert.ok(service.includes("const named = repOfMissedRecord(seat, onlyRep, body.repHrId);"), "and so does the day's activity, a clearing too");
     const recordPanel = source("src/components/phoenix-crm/missed-record-panel.tsx");
     assert.equal(recordPanel.split("repHrId={repHrId}").length - 1, 2, "the panel hands his choice to both forms");
     assert.match(recordPanel, /form\.data\.reps\.length > 0 \? \(/, "and asks only where two hold the seat");
