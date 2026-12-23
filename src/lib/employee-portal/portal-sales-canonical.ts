@@ -38,9 +38,11 @@
 import { cache } from "react";
 
 import { currentCairoDateParts } from "@/lib/i18n/format";
+import { repOwnMonths } from "@/lib/incentives/rep-own-months";
 import { applyAchievementAreaMerges, getMergedAreaName } from "@/lib/sales/closing-area-merges";
 import { lineName, loadAreaNameMap, loadProductFamilyMap, loadProductNameMap } from "@/lib/sales/monthly-targets";
 import type { AchievementRow } from "@/lib/sales/monthly-targets";
+import { loadSeatTenure } from "@/lib/sales/seat-tenure-credit";
 import { isSalesPeriodReleased, loadSalesReleaseKeys } from "@/lib/sales/unpublished-sales-access";
 import {
   SALES_HISTORY_FLOOR,
@@ -215,7 +217,8 @@ export function selectCanonicalRowsForHrIds(
  * narrowing to a person happens after. React cache() is request-scoped, which is what
  * getEmployeePortalShellData in this same module already relies on.
  */
-const loadAllCanonicalPortalSalesRows = cache(async (): Promise<CanonicalPortalSalesRow[]> => {
+/** The released engine rows and the names they are drawn with. One load per request, shared by both readers. */
+const loadReleasedPortalEngineRows = cache(async () => {
   const { year, month } = currentCairoDateParts();
   const to = `${year}-${String(month).padStart(2, "0")}`;
 
@@ -232,7 +235,18 @@ const loadAllCanonicalPortalSalesRows = cache(async (): Promise<CanonicalPortalS
   // publishes on its own day. These rows are what a portal payload and the rep's Incentive tab are
   // built from, so nothing downstream can add an unpublished sale back.
   const released = rows.filter((row) => isSalesPeriodReleased(row.period, row.lineCode, publishedKeys));
+  return { areaNames, productFamilies, productNames, released, uploadedPeriods };
+});
 
+const loadAllCanonicalPortalSalesRows = cache(async (): Promise<CanonicalPortalSalesRow[]> => {
+  const engine = await loadReleasedPortalEngineRows();
+  return shapePortalRows(engine.released, engine);
+});
+
+function shapePortalRows(
+  released: readonly AchievementRow[],
+  { areaNames, productFamilies, productNames, uploadedPeriods }: Omit<Awaited<ReturnType<typeof loadReleasedPortalEngineRows>>, "released">,
+): CanonicalPortalSalesRow[] {
   // Merge Fayoum/Beni Suef BEFORE aggregating, so the two codes land in one bucket and are
   // summed here rather than silently deduplicated downstream.
   const merged = applyAchievementAreaMerges(released);
@@ -266,7 +280,20 @@ const loadAllCanonicalPortalSalesRows = cache(async (): Promise<CanonicalPortalS
       (left, right) =>
         (right.year ?? 0) * 12 + (right.month ?? 0) - ((left.year ?? 0) * 12 + (left.month ?? 0)),
     );
-});
+}
+
+/**
+ * The rows a REP's incentive is worked out on: own months, against the whole semester's target
+ * (src/lib/incentives/rep-own-months.ts). Every other sales surface keeps the rows above, which follow the
+ * seat. A failed read throws: the seat's figure is never shown in its place.
+ */
+export async function loadRepIncentiveSalesRows(
+  hrId: string,
+): Promise<{ held: string[]; rows: CanonicalPortalSalesRow[] }> {
+  const [engine, tenure] = await Promise.all([loadReleasedPortalEngineRows(), loadSeatTenure()]);
+  const own = repOwnMonths({ hrId, rows: engine.released, tenure });
+  return { held: own.held, rows: shapePortalRows(own.rows, engine) };
+}
 
 /**
  * The canonical portal rows matching these filters. Callers narrow to a person afterwards
