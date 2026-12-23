@@ -17,6 +17,8 @@ import { streamCrmMasterWorkbookResponse } from "@/lib/crm/master-export-workboo
 import { canUseAdminCrmWorkspace } from "@/lib/crm/admin-access";
 import { CRM_SCOPE_ALL } from "@/lib/crm/viewer-scope";
 import { cairoDateTimeSortable } from "@/lib/format/cairo-datetime";
+import { assertExportRateLimit } from "@/lib/http/assert-export-rate-limit";
+import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,7 +41,8 @@ function exportFileName(label: string): string {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "")
       .slice(0, 50) || "export";
-  return `crm-${slug}-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  // The Cairo day in the name: downloaded just after midnight, the server's own day is still yesterday.
+  return `crm-${slug}-${cairoDateTimeSortable(new Date().toISOString()).slice(0, 10)}.xlsx`;
 }
 
 export async function GET(request: NextRequest) {
@@ -49,6 +52,16 @@ export async function GET(request: NextRequest) {
   }
   if (!canUseAdminCrmWorkspace(access)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  // Ten a minute per person, refused BEFORE the audit row and the 300-second company-wide stream.
+  try {
+    await assertExportRateLimit({ actor: access.loginId ?? access.hrId, request, scope: "export:admin:crm-master" });
+  } catch (error) {
+    if (!isApiRateLimitError(error)) throw error;
+    return NextResponse.json(
+      { error: "rate_limited", message: error.message },
+      { headers: { "Retry-After": String(error.retryAfterSeconds) }, status: 429 },
+    );
   }
 
   const params = request.nextUrl.searchParams;

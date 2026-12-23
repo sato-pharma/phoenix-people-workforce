@@ -16,6 +16,10 @@ import { phoenixDetailViewer } from "@/lib/crm/phoenix-visit-detail";
 import { streamCrmMasterWorkbookResponse } from "@/lib/crm/master-export-workbook";
 import { isPortalCrmRole, resolvePortalCrmScope } from "@/lib/crm/portal-crm-scope";
 import { cairoDateTimeSortable } from "@/lib/format/cairo-datetime";
+import { clientSafeErrorMessage } from "@/lib/http/api-errors";
+import { assertExportRateLimit } from "@/lib/http/assert-export-rate-limit";
+import { logError } from "@/lib/observability/log";
+import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,7 +42,8 @@ function exportFileName(label: string): string {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "")
       .slice(0, 50) || "export";
-  return `crm-${slug}-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  // The Cairo day in the name: downloaded just after midnight, the server's own day is still yesterday.
+  return `crm-${slug}-${cairoDateTimeSortable(new Date().toISOString()).slice(0, 10)}.xlsx`;
 }
 
 export async function GET(request: NextRequest) {
@@ -55,13 +60,31 @@ export async function GET(request: NextRequest) {
     // portal CRM roles hold crm_visits:read) but the matrix is runtime-overridable via
     // role_permission_overrides, so revoking that permission would turn this into a 500.
     await assertPermission(access, "crm_visits", "read");
+    // Ten a minute per person, refused BEFORE the scope read and the 300-second stream it protects.
+    await assertExportRateLimit({ actor: access.loginId ?? access.hrId, request, scope: "export:portal:crm-master" });
+    // The scope read and the audit row are inside the try as well: a failure in either answers a
+    // message the page can show, never the framework's bare error page.
+    return await streamScopedExport(request, access);
   } catch (error) {
     if (isForbiddenError(error)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
-    throw error;
+    if (isApiRateLimitError(error)) {
+      return NextResponse.json(
+        { error: "rate_limited", message: error.message },
+        { headers: { "Retry-After": String(error.retryAfterSeconds) }, status: 429 },
+      );
+    }
+    // Still on the record: caught here, the failure would otherwise leave no line at all.
+    logError("portal crm master export failed", { error });
+    return NextResponse.json(
+      { error: clientSafeErrorMessage(error, "The CRM export could not be prepared. Try again shortly.") },
+      { status: 500 },
+    );
   }
+}
 
+async function streamScopedExport(request: NextRequest, access: Awaited<ReturnType<typeof resolveAccessContext>>) {
   // Resolve the row bound ONCE, before streaming. An empty scope yields a VALID EMPTY workbook (not a
   // 403): that matches what the grid shows and avoids leaking "you have no team" as a distinct status.
   const scope = await resolvePortalCrmScope(access);

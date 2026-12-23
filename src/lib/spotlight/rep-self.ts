@@ -301,8 +301,10 @@ export async function loadRepSpotlight(
       achievement,
       eligible: false,
       result,
+      // Never "is 90.0%" beside "available at 90% and above": a figure that rounds up onto the line is
+      // printed one step under it, because it IS under it.
       reason:
-        `Your achievement over ${spanLabel(publishedPeriods)} is ${achievement.toFixed(1)}%.`
+        `Your achievement over ${spanLabel(publishedPeriods)} is ${Math.min(Number(achievement.toFixed(1)), threshold - 0.1).toFixed(1)}%.`
         + ` The spotlight sheet is available at ${threshold}% and above.`,
     };
   }

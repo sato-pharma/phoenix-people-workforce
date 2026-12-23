@@ -172,6 +172,26 @@ export async function runSpotlightRepSelfTests(): Promise<void> {
     assert.match(spotlight.reason ?? "", /90%/);
   }
 
+  // 4b. Just under the line (code review, 23 Dec 2026): 89.97% rounds to "90.0", and the refusal read
+  //     "Your achievement is 90.0%. The spotlight sheet is available at 90% and above." The figure is
+  //     printed under the line it is under; a figure well below it is printed as it always was.
+  {
+    const spotlight = await loadRepSpotlight(
+      REP,
+      { from: "2026-08", to: "2026-08" },
+      deps(["cns|2026-08"], { "2026-08": periodRows("2026-08", 8997, 10000) }),
+    );
+    assert.equal(spotlight.eligible, false, "89.97% is still refused");
+    assert.match(spotlight.reason ?? "", /is 89\.9%\./, "and the sentence says 89.9%, never 90.0%");
+    assert.doesNotMatch(spotlight.reason ?? "", /is 90\.0%/);
+    const wellBelow = await loadRepSpotlight(
+      REP,
+      { from: "2026-08", to: "2026-08" },
+      deps(["cns|2026-08"], { "2026-08": periodRows("2026-08", 573, 1000) }),
+    );
+    assert.match(wellBelow.reason ?? "", /is 57\.3%\./, "a figure nowhere near the line is unchanged");
+  }
+
   // 5. Unpublished months are left out, and measured over what remains. Requesting Jun–Aug with only
   //    Jul and Aug published measures over Jul+Aug and reports June as pending.
   {

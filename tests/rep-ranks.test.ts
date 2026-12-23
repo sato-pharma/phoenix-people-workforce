@@ -593,6 +593,15 @@ export function runRepRanksTests() {
     );
   }
 
+  // 🔴 A TEAM WHOSE STOP IS STILL AHEAD IS LIVE (code review, 23 Dec 2026). The reader kept only rows
+  // with no stop at all, so from the day a stop was recorded the team read as never started and its
+  // reps owed days only from their first visit. A row is over when its stop has arrived, and with more
+  // than one row not yet over the earliest start is the one in force, whatever order they came in.
+  assert.ok(computeCode.includes("start.stopsOn <= todayIso"), "a team start is dropped only once its stop has arrived");
+  assert.ok(!/!start\.stopsOn\)\s*starts\.set/.test(computeCode), "never by having a stop at all");
+  assert.ok(computeCode.includes("start.startsOn < held"), "and of several live rows the earliest start is kept");
+  assert.ok(computeCode.includes("readTeamStarts(todayIso)"), "the roster asks with the day it is computing on");
+
   // 🔴 A CASE A LATER READING HAS WITHDRAWN COSTS THE RANK NOTHING — THE BOARD AND THE PILLAR MUST
   // AGREE. A signboard case whose place has since been re-read to `match` sits in the board's
   // withdrawn section, which by design offers NO settle button: nobody has anything left to decide.

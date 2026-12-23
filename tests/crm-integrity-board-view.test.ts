@@ -609,7 +609,16 @@ function runOneSourceTests() {
   // 🔴 NO HR ID IN ANY CELL (standing rule: names, never codes). The loader resolves the settling
   // person's name, so the route has no reason to reach for `byHrId` — and `repHrId` is on every case.
   assert.ok(exportRoute.includes("settlement?.byName"), "who settled a case is named");
-  assert.ok(!/byHrId|repHrId|\bhrId\b/.test(exportRoute.replace(/access\.hrId/g, "")), "no HR id may reach a cell");
+  // 🔴 THE BY REP SHEET IS KEYED BY THE PERSON (code review, 23 Dec 2026). Keyed by the printed name,
+  // two reps who share a name became ONE row carrying the first one's line and area. The HR id is the
+  // map's key and nothing else, so it is taken out before the no-HR-id sweep and still reaches no cell.
+  const perRepKey = "const key = row.entry.repHrId || row.entry.repName;";
+  assert.ok(exportRoute.includes(perRepKey), "the By rep sheet groups by the person, never by the name alone");
+  assert.ok(!/rep: words\(key\)/.test(exportRoute), "and the cell prints the name, never the key");
+  assert.ok(
+    !/byHrId|repHrId|\bhrId\b/.test(exportRoute.replace(/access\.hrId/g, "").replace(perRepKey, "")),
+    "no HR id may reach a cell",
+  );
 
   // 🔴 THE PERSON COLUMN DOES NOT CALL EVERYBODY A REP. A manager's own single visit is filed under
   // his own name (`personOnTheVisit`), and two District Sales Managers already hold 17 such visits on
