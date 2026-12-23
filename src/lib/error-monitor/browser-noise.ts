@@ -10,7 +10,7 @@ import { CROSS_ORIGIN_MASKED_DISPLAY } from "@/lib/error-monitor/cross-origin-ma
  * error reports (0 users each). The other is the browser's own placeholder for a script it injected
  * (cross-origin-masked.ts) — never app code.
  *
- * The match is EXACT. "Connection closed." is deliberately NOT here: the repo has seen it as a real Supabase
+ * The match is EXACT, apart from the host the browser may name after its words (`withoutNamedHost`). "Connection closed." is deliberately NOT here: the repo has seen it as a real Supabase
  * failure, and a filter that hides a genuine fault is worse than the noise it removes (benign-disconnect.ts).
  * Only the Telegram is skipped. The system error table still records them, but a BURST of bare ones (no stack
  * frame at all) is one row with its count since 24 Oct 2026 — network-failure-burst.ts.
@@ -35,9 +35,21 @@ const BROWSER_STORAGE_PROCESS_LOST_MESSAGES = new Set([
   "Connection to Indexed Database server lost. Refresh the page to try again",
 ]);
 
+/**
+ * Newer Chrome names the host after its own words: "Failed to fetch (phoenix-hr.satopharma.com)", filed as a new error
+ * on 11 Nov 2026 because the set above holds the bare words only. Only a real host in brackets at the very end counts,
+ * so "Failed to fetch (visit list)" is still a message of ours.
+ */
+const NAMED_HOST = /\s\((?:localhost|[a-z0-9-]+(?:\.[a-z0-9-]+)+)(?::\d+)?\)$/i;
+
+/** The browser's words without the host it named after them; any other text comes back as it was. */
+export function withoutNamedHost(message: string): string {
+  return message.replace(NAMED_HOST, "");
+}
+
 /** One of the engines' own words for a cut-off `fetch` — the network half of the noise, without the cross-origin placeholder. */
 export function isBrowserNetworkFailureMessage(message: string | null | undefined): boolean {
-  return BROWSER_NETWORK_FAILURE_MESSAGES.has(String(message ?? "").trim());
+  return BROWSER_NETWORK_FAILURE_MESSAGES.has(withoutNamedHost(String(message ?? "").trim()));
 }
 
 export function isBrowserNoiseMessage(message: string | null | undefined): boolean {

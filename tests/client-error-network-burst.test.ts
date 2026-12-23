@@ -59,11 +59,14 @@ export function runClientErrorNetworkBurstTests() {
   assert.equal(isBareBrowserNetworkFailure(bareTypeError("network error", "TypeError: network error")), true, "Chrome's is its one header line");
   assert.equal(isBareBrowserNetworkFailure(bareTypeError("Error in input stream", "TypeError: Error in input stream")), true);
   assert.equal(isBareBrowserNetworkFailure("Load failed"), true, "a thrown string carries no frame by construction");
+  const namedHost = "Failed to fetch (phoenix-hr.satopharma.com)";
+  assert.equal(isBareBrowserNetworkFailure(bareTypeError(namedHost, `TypeError: ${namedHost}`)), true, "Chrome naming the host is the same dropped connection");
 
   // A frame means code that can be read — reported on its own, exactly as before.
   const chromeFramed = "TypeError: Failed to fetch\n    at loadVisits (https://phoenix-hr.satopharma.com/_next/static/chunks/app.js:1:2)";
   assert.equal(stackHasFrame(chromeFramed), true);
   assert.equal(isBareBrowserNetworkFailure(bareTypeError("Failed to fetch", chromeFramed)), false);
+  assert.equal(isBareBrowserNetworkFailure(bareTypeError(namedHost, chromeFramed)), false, "and with the host named it still reports on its own");
   const safariFramed = "loadVisits@https://phoenix-hr.satopharma.com/_next/static/chunks/app.js:1:2";
   assert.equal(isBareBrowserNetworkFailure(bareTypeError("Load failed", safariFramed)), false);
 

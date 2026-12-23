@@ -1,4 +1,5 @@
 import { isBenignClientDisconnect } from "@/lib/error-monitor/benign-disconnect";
+import { withoutNamedHost } from "@/lib/error-monitor/browser-noise";
 import { isCrossOriginMaskedMessage } from "@/lib/error-monitor/cross-origin-masked";
 import { extractTopComponent } from "@/lib/error-monitor/message-decode";
 import { describeThirdPartyStack } from "@/lib/error-monitor/third-party-stack";
@@ -55,8 +56,9 @@ const TEST_LOGIN_PREFIX = "test-";
 const HEALTH_CHECK_LOGIN_IDS = new Set(["admin-hr"]);
 
 /**
- * The browser's own words when a page's fetch is cut off. Exact, and client-only: a SERVER "fetch
- * failed" is our call to Supabase failing, which is a real fault.
+ * The browser's own words when a page's fetch is cut off. Exact, apart from the host Chrome may name
+ * after them (withoutNamedHost), and client-only: a SERVER "fetch failed" is our call to Supabase
+ * failing, which is a real fault.
  */
 const BROWSER_NETWORK_MESSAGES = new Set([
   "load failed",
@@ -157,7 +159,7 @@ export function classifyAppErrorNoise(row: AppErrorEventRow, options: NoiseOptio
   const isClient = row.source !== "server";
 
   if (isClient && isCrossOriginMaskedMessage(message) && !hasAppFrame(row.stack)) return "masked_script_error";
-  if (isClient && BROWSER_NETWORK_MESSAGES.has(message.toLowerCase())) return "browser_network";
+  if (isClient && BROWSER_NETWORK_MESSAGES.has(withoutNamedHost(message).toLowerCase())) return "browser_network";
   if (isClient && BROWSER_INJECTED_SCRIPT.test(raw)) return "browser_injected_script";
   // Exact messages only — "Connection closed." is not among them and stays a finding.
   if (isBenignClientDisconnect({ message: raw }) || isBenignClientDisconnect({ message })) return "benign_disconnect";
