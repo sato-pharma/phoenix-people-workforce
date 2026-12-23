@@ -389,7 +389,7 @@ export function HeldDesk({ rows }: Props) {
                 value={reason}
                 onChange={(event) => setReasons((prev) => ({ ...prev, [head.pharmacyId]: event.target.value }))}
                 rows={2}
-                placeholder="Reason (required for both buttons below)…"
+                placeholder="Reason (required for both buttons below)"
                 className={`${phxTextareaClassName} mt-2`}
                 dir="auto"
               />

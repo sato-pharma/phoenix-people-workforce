@@ -39,7 +39,7 @@ export function EmailEngagementView({ data, filters }: { data: EmailActivityData
       <form method="get" className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4">
         <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
           Search person, email or subject
-          <input className={cn(phxFieldClassName, "w-72")} defaultValue={filters.search} name="search" placeholder="e.g. Anwar, payslip…" type="text" />
+          <input className={cn(phxFieldClassName, "w-72")} defaultValue={filters.search} name="search" placeholder="e.g. Anwar, payslip" type="text" />
         </label>
         <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
           Provider

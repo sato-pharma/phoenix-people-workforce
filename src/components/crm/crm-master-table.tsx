@@ -1205,7 +1205,7 @@ export function CrmMasterTable({
       <div className={isPending ? "pointer-events-none opacity-50 transition-opacity" : "transition-opacity"}>
       {!data.schemaReady ? (
         <div className="border border-slate-200 bg-white px-5 py-8 text-center text-sm text-slate-500">
-          The iReports360 mirror is not set up yet — no CRM data to show.
+          There are no visits to show yet.
         </div>
       ) : data.rows.length === 0 ? (
         <div className="border border-slate-200 bg-white px-5 py-8 text-center text-sm text-slate-500">

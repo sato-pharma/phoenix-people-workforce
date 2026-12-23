@@ -310,7 +310,7 @@ export function ContactHRSupportPage({
       for (let index = 0; index < attachments.length; index += 1) {
         const file = attachments[index];
         setUploadStatus(
-          attachments.length === 1 ? "Uploading file..." : `Uploading file ${index + 1} of ${attachments.length}...`,
+          attachments.length === 1 ? "Uploading file…" : `Uploading file ${index + 1} of ${attachments.length}...`,
         );
         uploaded.push({ name: file.name, path: await uploadAttachment(file) });
       }
@@ -527,7 +527,7 @@ export function ContactHRSupportPage({
                 aria-label="Support description"
                 className={`${phxTextareaClassName} ${descriptionOverSoftLimit ? phxFieldInvalidClassName : ""}`}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Describe your issue or request in detail..."
+                placeholder="Describe your issue or request in detail"
                 required
                 rows={5}
                 value={description}
@@ -613,7 +613,7 @@ export function ContactHRSupportPage({
               type="submit"
             >
               {isSubmitting ? (
-                uploadStatus ?? "Submitting..."
+                uploadStatus ?? "Submitting…"
               ) : (
                 <>
                   <Send className="mr-2 h-4 w-4" />

@@ -282,7 +282,7 @@ export function DirectOrderCapsManager({
               className={cn(phxFieldClassName, "w-56")}
               value={productFilter}
               onChange={(e) => setProductFilter(e.target.value)}
-              placeholder="Product name…"
+              placeholder="Product name"
             />
           </label>
         </div>

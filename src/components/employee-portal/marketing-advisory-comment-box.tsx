@@ -69,7 +69,7 @@ export function MarketingAdvisoryCommentBox({
         className={cn(phxTextareaClassName, "min-h-[72px]")}
         dir="auto"
         onChange={(event) => setComment(event.target.value)}
-        placeholder="Add a comment for the reviewer…"
+        placeholder="Add a comment for the reviewer"
         value={comment}
       />
       {error ? <p className="text-phx-xs font-semibold text-rose-600">{error}</p> : null}

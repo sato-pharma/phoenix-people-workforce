@@ -1313,7 +1313,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                               ref={textareaRef}
                               value={comment}
                               onChange={(e) => setComment(e.target.value)}
-                              placeholder="Add a comment or rejection reason…"
+                              placeholder="Add a comment or rejection reason"
                               rows={3}
                               disabled={busy}
                               className={phxTextareaClassName}

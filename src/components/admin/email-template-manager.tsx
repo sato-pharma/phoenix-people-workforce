@@ -888,7 +888,7 @@ export function EmailTemplateManager({
                   />
                   <Button className="shrink-0 bg-phx-ink text-white" disabled={aiBusy || isPending} onClick={() => void runAiAssist()} type="button">
                     <Sparkles className="mr-2 h-4 w-4" />
-                    {aiBusy ? "Thinking..." : "Draft with AI"}
+                    {aiBusy ? "Thinking…" : "Draft with AI"}
                   </Button>
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2">

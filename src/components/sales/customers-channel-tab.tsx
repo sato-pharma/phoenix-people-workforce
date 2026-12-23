@@ -304,7 +304,7 @@ function ChannelPanel({ channel, group }: { channel: CustomerChannel; group: Cus
             <TableSearchInput
               onChange={table.setQuery}
               onClear={table.clearQuery}
-              placeholder="Quick-filter loaded rows…"
+              placeholder="Quick-filter loaded rows"
               size="md"
               value={table.query}
             />

@@ -1727,7 +1727,7 @@ function DuplicateBanner({
         title="Move this record to the Duplicates folder. It leaves the pool and can be put back."
         type="button"
       >
-        {archiving ? "Archiving..." : "Archive this one as a duplicate"}
+        {archiving ? "Archiving…" : "Archive this one as a duplicate"}
       </button>
       <span className="w-full text-[11px] leading-tight text-phx-ink-soft">
         {row.duplicateReason === "name"

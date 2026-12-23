@@ -840,7 +840,7 @@ function EmployeeExcusesWorkspaceInner({ initialData }: EmployeeExcusesWorkspace
                         Submitted
                       </>
                     ) : submitting ? (
-                      "Sending..."
+                      "Sending…"
                     ) : !isOnline ? (
                       <>
                         <WifiOff className="h-3.5 w-3.5" />
@@ -910,7 +910,7 @@ function EmployeeExcusesWorkspaceInner({ initialData }: EmployeeExcusesWorkspace
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                     <Input
                       className="pl-9 text-phx-sm"
-                      placeholder="Search by date, type, status, manager..."
+                      placeholder="Search by date, type, status, manager"
                       value={historySearch}
                       onChange={(event) => setHistorySearch(event.target.value)}
                     />

@@ -209,7 +209,7 @@ export function PharmacyMasterWorkspace() {
                     type="text"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Pharmacy name or code…"
+                    placeholder="Pharmacy name or code"
                     className={cn(phxFieldClassName, "pl-7")}
                   />
                 </span>

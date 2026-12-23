@@ -35,7 +35,7 @@ function RegionTable({ rows, period }: { rows: RegionRow[]; period: string | nul
     <div>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <TableSearchInput
-          placeholder="Search region…"
+          placeholder="Search region"
           value={table.query}
           onChange={table.setQuery}
           onClear={table.clearQuery}
@@ -111,7 +111,7 @@ function ProductTable({ rows, period }: { rows: ProductRow[]; period: string | n
     <div>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <TableSearchInput
-          placeholder="Search product or line…"
+          placeholder="Search product or line"
           value={table.query}
           onChange={table.setQuery}
           onClear={table.clearQuery}

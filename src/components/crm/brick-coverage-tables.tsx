@@ -120,7 +120,7 @@ export function BrickCoverageRepTable({
   return (
     <div className="space-y-3 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <TableSearchInput onChange={table.setQuery} onClear={table.clearQuery} placeholder="Search rep, line or area…" value={table.query} />
+        <TableSearchInput onChange={table.setQuery} onClear={table.clearQuery} placeholder="Search rep, line or area" value={table.query} />
         <ExportXlsxButton
           columns={[
             { key: "repName", label: "Rep", width: 34 },
@@ -255,7 +255,7 @@ export function BrickCoverageBlindSpotTable({ monthLabel, rows }: { monthLabel: 
   return (
     <div className="space-y-3 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <TableSearchInput onChange={table.setQuery} onClear={table.clearQuery} placeholder="Search rep, brick or area…" value={table.query} />
+        <TableSearchInput onChange={table.setQuery} onClear={table.clearQuery} placeholder="Search rep, brick or area" value={table.query} />
         <ExportXlsxButton
           columns={[
             { key: "repName", label: "Rep", width: 34 },

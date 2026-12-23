@@ -239,7 +239,7 @@ export function DoubleVisitDataIntegrityWorkspace({ report }: { report: DoubleVi
                 type="text"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search name…"
+                placeholder="Search name"
                 className={cn(phxFieldClassName, "pl-8")}
               />
             </div>

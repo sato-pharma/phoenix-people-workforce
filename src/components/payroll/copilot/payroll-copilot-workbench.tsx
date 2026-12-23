@@ -1020,7 +1020,7 @@ function PayrollSheetTable({
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search name or HR ID…"
+            placeholder="Search name or HR ID"
             className={cn(phxFieldClassName, "w-48")}
           />
           <div className="flex overflow-hidden border border-slate-600 text-xs font-semibold">

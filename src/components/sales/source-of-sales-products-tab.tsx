@@ -492,7 +492,7 @@ export function SourceOfSalesProductsTab({
             <Input
               className="pl-10"
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search products..."
+              placeholder="Search products"
               value={search}
             />
           </label>

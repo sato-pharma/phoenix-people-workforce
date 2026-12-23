@@ -2104,7 +2104,7 @@ function AddManualDeduction({
               setQuery(event.target.value);
               setPicked(null);
             }}
-            placeholder="Type a name…"
+            placeholder="Type a name"
             value={query}
           />
           {matches.length > 0 ? (
@@ -3441,7 +3441,7 @@ function LeaverSettlementPanel({ monthKey }: { monthKey: string }) {
               setPicked(null);
               setQuery(event.target.value);
             }}
-            placeholder="Search a leaver by name…"
+            placeholder="Search a leaver by name"
             value={query}
           />
           {matches.length > 0 ? (

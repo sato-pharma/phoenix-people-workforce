@@ -511,7 +511,7 @@ export function HrCommandCenter({
               aria-label="Filter figures on this page"
               className={cn(phxFieldClassName, "pl-9 pr-16")}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Filter figures..."
+              placeholder="Filter figures"
               ref={searchRef}
               type="search"
               value={query}

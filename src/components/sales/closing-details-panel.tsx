@@ -414,7 +414,7 @@ export function ClosingDetailsPanel({ line, period, periodsInView = null, showCo
             <input
               className={`${selectClassName} pl-9`}
               onChange={(event) => onFilter(setSearch)(event.target.value)}
-              placeholder="Customer, brick, area, product…"
+              placeholder="Customer, brick, area, product"
               value={search}
             />
           </div>

@@ -109,7 +109,7 @@ function DistributorCoverageTable({ rows }: { rows: DistributorCoverageRow[] }) 
     <div>
       <div className="flex justify-end border-b border-[#EEF2F7] px-4 py-2">
         <div className="w-48">
-          <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Filter distributors…" />
+          <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Filter distributors" />
         </div>
       </div>
       {/* Eight columns cannot be read at 375px and must not scroll sideways, so the five

@@ -1994,7 +1994,7 @@ function VacationRequestFormInner({ initialData, initialError, showHero = true }
                   {submitSuccess
                     ? "Submitted"
                     : submitting
-                      ? "Submitting..."
+                      ? "Submitting…"
                       : !isOnline
                         ? "Queue request"
                         : "Submit Request"}

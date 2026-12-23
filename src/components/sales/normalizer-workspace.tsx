@@ -1214,7 +1214,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                               <td className={cn(stackCell, "font-semibold tabular-nums text-slate-700 md:text-right")}><StackLabel>Rows</StackLabel>{u.count.toLocaleString()}</td>
                               <td className={cn(stackCell, "min-w-0")}>
                                 <StackLabel>Phoenix product</StackLabel>
-                                <ComboBox className="min-w-0" onChange={(v) => setPicks((p) => ({ ...p, [`p:${u.raw}`]: v }))} options={productOptions} placeholder="Type product or code…" value={picks[`p:${u.raw}`] ?? ""} />
+                                <ComboBox className="min-w-0" onChange={(v) => setPicks((p) => ({ ...p, [`p:${u.raw}`]: v }))} options={productOptions} placeholder="Type product or code" value={picks[`p:${u.raw}`] ?? ""} />
                               </td>
                             </tr>
                           ))}
@@ -1258,7 +1258,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                               <td className={cn(stackCell, "font-semibold tabular-nums text-slate-700 md:text-right")}><StackLabel>Rows</StackLabel>{u.count.toLocaleString()}</td>
                               <td className={stackCell}>
                                 <StackLabel>Phoenix brick</StackLabel>
-                                <ComboBox className="min-w-0" onChange={(v) => setPicks((p) => ({ ...p, [`t:${u.raw}`]: v }))} options={brickOptions} placeholder="Type brick id or name…" value={picks[`t:${u.raw}`] ?? ""} />
+                                <ComboBox className="min-w-0" onChange={(v) => setPicks((p) => ({ ...p, [`t:${u.raw}`]: v }))} options={brickOptions} placeholder="Type brick id or name" value={picks[`t:${u.raw}`] ?? ""} />
                               </td>
                               <td className={cn(stackCell, "text-xs")}>
                                 <StackLabel>Area</StackLabel>
@@ -1312,7 +1312,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                                   );
                                 })}
                                 <div className="w-full sm:w-64">
-                                  <ComboBox className="min-w-0" onChange={(v) => assignClusterBrick(c, v)} options={brickOptions} placeholder="Assign brick to whole group…" value="" />
+                                  <ComboBox className="min-w-0" onChange={(v) => assignClusterBrick(c, v)} options={brickOptions} placeholder="Assign brick to whole group" value="" />
                                 </div>
                               </div>
                               <div className="mt-1.5 space-y-1">
@@ -1321,7 +1321,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                                     <span className="font-mono font-semibold text-slate-800">{m.raw}</span>
                                     <span className="min-w-0 [overflow-wrap:anywhere]">{m.rawName}</span>
                                     <div className="w-full sm:ml-auto sm:w-56">
-                                      <ComboBox className="min-w-0" onChange={(v) => setPicks((p) => ({ ...p, [`c:${m.raw}`]: v }))} options={brickOptions} placeholder="brick…" value={picks[`c:${m.raw}`] ?? ""} />
+                                      <ComboBox className="min-w-0" onChange={(v) => setPicks((p) => ({ ...p, [`c:${m.raw}`]: v }))} options={brickOptions} placeholder="brick" value={picks[`c:${m.raw}`] ?? ""} />
                                     </div>
                                     <div className="w-full sm:w-40">
                                       <BrickAreaCell brick={pickedBrick(picks[`c:${m.raw}`], bricksById, movedBricks)} />
@@ -1374,7 +1374,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                               <td className={cn(stackCell, "font-semibold tabular-nums text-slate-700 md:text-right")}><StackLabel>Rows</StackLabel>{u.count.toLocaleString()}</td>
                               <td className={stackCell}>
                                 <StackLabel>Phoenix brick</StackLabel>
-                                <ComboBox className="min-w-0" onChange={(v) => setPicks((p) => ({ ...p, [`c:${u.raw}`]: v }))} options={brickOptions} placeholder="Type brick id or name…" value={picks[`c:${u.raw}`] ?? ""} />
+                                <ComboBox className="min-w-0" onChange={(v) => setPicks((p) => ({ ...p, [`c:${u.raw}`]: v }))} options={brickOptions} placeholder="Type brick id or name" value={picks[`c:${u.raw}`] ?? ""} />
                               </td>
                               <td className={cn(stackCell, "text-xs")}>
                                 <StackLabel>Area</StackLabel>

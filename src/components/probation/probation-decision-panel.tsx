@@ -89,7 +89,7 @@ export function ProbationDecisionPanel({ caseId, employeeName, decisionReady, al
       <textarea
         value={comment}
         onChange={(e) => setComment(e.target.value)}
-        placeholder="Decision comment (required)…"
+        placeholder="Decision comment (required)"
         rows={3}
         className={`${phxTextareaClassName} mt-3`}
       />
@@ -98,7 +98,7 @@ export function ProbationDecisionPanel({ caseId, employeeName, decisionReady, al
         <textarea
           value={overrideReason}
           onChange={(e) => setOverrideReason(e.target.value)}
-          placeholder="Override reason — required because the case is not decision-ready…"
+          placeholder="Override reason — required because the case is not decision-ready"
           rows={2}
           className={`${phxTextareaClassName} mt-2`}
         />

@@ -134,7 +134,7 @@ function PmRow({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search products…"
+            placeholder="Search products"
             className={`${phxFieldClassName} mb-2`}
           />
           <div className="max-h-72 space-y-3 overflow-y-auto pr-1">

@@ -296,7 +296,7 @@ export function CrmCustomerMappingPanel({
             type="text"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search by CRM contact name or ID…"
+            placeholder="Search by CRM contact name or ID"
             className={cn(phxFieldClassName, "pl-8")}
           />
         </div>

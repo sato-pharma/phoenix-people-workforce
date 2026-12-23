@@ -576,7 +576,7 @@ export function WeeklyNormalizerWorkspace({
                               ]}
                             />
                             <div className="mt-2 min-w-0">
-                              <ComboBox onChange={(v) => setProductPicks((p) => ({ ...p, [u.key]: v }))} options={productOptions} placeholder="Type product or code…" value={productPicks[u.key] ?? ""} />
+                              <ComboBox onChange={(v) => setProductPicks((p) => ({ ...p, [u.key]: v }))} options={productOptions} placeholder="Type product or code" value={productPicks[u.key] ?? ""} />
                             </div>
                           </CrmCard>
                         ))}
@@ -599,7 +599,7 @@ export function WeeklyNormalizerWorkspace({
                               <td className="px-3 py-1.5 text-right font-semibold tabular-nums text-slate-700">{u.rows.toLocaleString()}</td>
                               <td className="px-3 py-1.5 text-right tabular-nums text-slate-700">{num(u.netQty)}</td>
                               <td className="min-w-0 px-3 py-1.5">
-                                <ComboBox onChange={(v) => setProductPicks((p) => ({ ...p, [u.key]: v }))} options={productOptions} placeholder="Type product or code…" value={productPicks[u.key] ?? ""} />
+                                <ComboBox onChange={(v) => setProductPicks((p) => ({ ...p, [u.key]: v }))} options={productOptions} placeholder="Type product or code" value={productPicks[u.key] ?? ""} />
                               </td>
                               <td className="px-3 py-1.5 text-center">
                                 {aiConfidence[u.key] != null ? <ConfidenceBadge pct={aiConfidence[u.key]} /> : <span className="text-slate-300">—</span>}
@@ -634,7 +634,7 @@ export function WeeklyNormalizerWorkspace({
                                 ]}
                               />
                               <div className="mt-2 min-w-0 space-y-2">
-                                <ComboBox onChange={(v) => { setRegionPicks((p) => ({ ...p, [b.key]: v })); setAreaPicks((p) => ({ ...p, [b.key]: "" })); }} options={regionOptions} placeholder="Type region…" value={region} />
+                                <ComboBox onChange={(v) => { setRegionPicks((p) => ({ ...p, [b.key]: v })); setAreaPicks((p) => ({ ...p, [b.key]: "" })); }} options={regionOptions} placeholder="Type region" value={region} />
                                 <ComboBox
                                   disabled={!region || region === BRANCH_EXCLUDE_CODE}
                                   onChange={(v) => setAreaPicks((p) => ({ ...p, [b.key]: v }))}
@@ -675,7 +675,7 @@ export function WeeklyNormalizerWorkspace({
                                   <span className="block text-xs tabular-nums text-slate-500">{num(b.netQty)} units</span>
                                 </td>
                                 <td className="min-w-0 px-3 py-1.5">
-                                  <ComboBox onChange={(v) => { setRegionPicks((p) => ({ ...p, [b.key]: v })); setAreaPicks((p) => ({ ...p, [b.key]: "" })); }} options={regionOptions} placeholder="Type region…" value={region} />
+                                  <ComboBox onChange={(v) => { setRegionPicks((p) => ({ ...p, [b.key]: v })); setAreaPicks((p) => ({ ...p, [b.key]: "" })); }} options={regionOptions} placeholder="Type region" value={region} />
                                 </td>
                                 <td className="min-w-0 px-3 py-1.5">
                                   <ComboBox

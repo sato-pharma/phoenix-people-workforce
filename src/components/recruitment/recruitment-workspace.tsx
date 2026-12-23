@@ -2308,7 +2308,7 @@ function RequisitionsTab({
                   onChange={(hrIds) => setHiringManagerHrId(hrIds[0] ?? "")}
                   options={hiringManagers}
                   panelId="requisition-hiring-manager"
-                  placeholder="Hiring manager…"
+                  placeholder="Hiring manager"
                   value={hiringManagerHrId ? [hiringManagerHrId] : []}
                 />
               </RequisitionField>
@@ -5258,7 +5258,7 @@ function CandidatesTab({
                 onChange={(hrIds) => setBulkManagerHrId(hrIds[0] ?? "")}
                 options={hiringManagers}
                 panelId="pool-manager-bulk"
-                placeholder="Send all of them to…"
+                placeholder="Send all of them to"
                 value={bulkManagerHrId ? [bulkManagerHrId] : []}
               />
             </div>

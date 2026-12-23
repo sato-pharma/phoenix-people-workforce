@@ -283,7 +283,7 @@ function EditDrawer({
             <input
               className={cn(phxFieldClassName, "h-9 w-full")}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search products…"
+              placeholder="Search products"
               value={query}
             />
           </div>

@@ -1050,7 +1050,7 @@ export function MedicalRepExpensesWorkspace({
                       setToPlaceId(prediction.placeId);
                       if (noTicket) void loadFare(prediction.placeId);
                     }}
-                    placeholder="Search destination…"
+                    placeholder="Search destination"
                     value={toLocation}
                   />
                 </FormField>

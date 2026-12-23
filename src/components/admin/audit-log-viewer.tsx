@@ -155,7 +155,7 @@ export function AuditLogViewer({
             <input
               className={cn(phxFieldClassName, "pl-8")}
               onChange={(e) => setDraftFilters((f) => ({ ...f, actor: e.target.value || null }))}
-              placeholder="Actor login ID..."
+              placeholder="Actor login ID"
               value={draftFilters.actor ?? ""}
             />
           </div>
@@ -164,7 +164,7 @@ export function AuditLogViewer({
             <input
               className={cn(phxFieldClassName, "pl-8")}
               onChange={(e) => setDraftFilters((f) => ({ ...f, action: e.target.value || null }))}
-              placeholder="Summary keyword..."
+              placeholder="Summary keyword"
               value={draftFilters.action ?? ""}
             />
           </div>

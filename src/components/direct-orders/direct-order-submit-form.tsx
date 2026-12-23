@@ -967,7 +967,7 @@ export function DirectOrderSubmitForm({ products, areas, bricks, distributors, c
               </p>
               <div>
                 <label className={labelClass()}>Note for the approvers (optional)</label>
-                <textarea className={inputClass()} rows={2} value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} placeholder="Why this exceeds the cap…" />
+                <textarea className={inputClass()} rows={2} value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} placeholder="Why this exceeds the cap" />
               </div>
             </div>
           ) : null}

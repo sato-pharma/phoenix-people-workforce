@@ -259,7 +259,7 @@ export function EmployeeDayReport({
             <span className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">Employee</span>
             <SearchableSelect
               className="h-9 w-full px-2"
-              placeholder="Search employees..."
+              placeholder="Search employees"
               value={employeeHrId}
               onValueChange={setEmployeeHrId}
             >

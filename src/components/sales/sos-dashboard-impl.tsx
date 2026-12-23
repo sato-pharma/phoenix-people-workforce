@@ -974,7 +974,7 @@ export function SosDashboard({
           <AdminTableShell
             title="Distributor Performance"
             description="Channels ranked by value, with month-over-month delta and reach across regions / areas / products"
-            action={<TableSearchInput value={distributorTable.query} onChange={distributorTable.setQuery} onClear={distributorTable.clearQuery} placeholder="Search distributors…" className="w-full sm:w-64" />}
+            action={<TableSearchInput value={distributorTable.query} onChange={distributorTable.setQuery} onClear={distributorTable.clearQuery} placeholder="Search distributors" className="w-full sm:w-64" />}
           >
             {/* table-fixed + a percentage colgroup: the columns divide the container, so no
                 distributor name or figure can push the table sideways. Below `md` the four
@@ -1051,7 +1051,7 @@ export function SosDashboard({
             <AdminTableShell
               title="Product Performance"
               description="Products ranked by distributor value, with ABC class and month-over-month delta"
-              action={<TableSearchInput value={productTable.query} onChange={productTable.setQuery} onClear={productTable.clearQuery} placeholder="Search products…" className="w-full sm:w-56" />}
+              action={<TableSearchInput value={productTable.query} onChange={productTable.setQuery} onClear={productTable.clearQuery} placeholder="Search products" className="w-full sm:w-56" />}
             >
               <div className="max-h-[460px] overflow-y-auto">
                 <CrmTable columns={["22%", "12%", "7%", "18%", "14%", "14%", "13%"]}>
@@ -1140,7 +1140,7 @@ export function SosDashboard({
             <AdminTableShell
               title="Top Customers"
               description={`Top customers by value${data ? ` — top 10 = ${formatPercent(data.customerTop10Share, { digits: 1 })} of customer value` : ""}`}
-              action={<TableSearchInput value={customerTable.query} onChange={customerTable.setQuery} onClear={customerTable.clearQuery} placeholder="Search customers…" className="w-full sm:w-56" />}
+              action={<TableSearchInput value={customerTable.query} onChange={customerTable.setQuery} onClear={customerTable.clearQuery} placeholder="Search customers" className="w-full sm:w-56" />}
             >
               <div className="max-h-[460px] overflow-y-auto">
                 <CrmTable columns={["30%", "26%", "22%", "22%"]}>

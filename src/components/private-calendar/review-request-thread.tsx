@@ -131,7 +131,7 @@ export function PrivateCalendarReviewRequestThread({
             className={phxTextareaClassName}
             maxLength={2000}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder="Write a reply…"
+            placeholder="Write a reply"
             rows={2}
             value={draft}
           />

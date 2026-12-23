@@ -340,7 +340,7 @@ export function DirectOrderReportWorkspace({
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search requester, product, pharmacy, area…"
+          placeholder="Search requester, product, pharmacy, area"
           className={cn(phxFieldClassName, "w-72")}
         />
         {/* Finance's own slice, and the reason this control exists: booking approved orders into a

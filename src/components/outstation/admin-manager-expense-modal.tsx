@@ -759,7 +759,7 @@ export function AdminManagerExpenseModal({
             <PlacesAutocompleteInput
               disabled={resolvingPlace || calculatingDistance}
               onSelect={(prediction) => void resolveAndCalculate(prediction)}
-              placeholder="Search city or location..."
+              placeholder="Search city or location"
               value={destination?.label}
             />
 

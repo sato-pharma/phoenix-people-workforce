@@ -212,7 +212,7 @@ export function InternalMessagesPanel({
 
             {messages.length === 0 ? (
               <div className={cn("rounded px-4 py-8 text-center text-sm", isAdminMode ? "text-phx-ink-faint" : "text-phx-ink-soft")}>
-                {loading ? "Loading messages..." : "No internal messages yet."}
+                {loading ? "Loading messages…" : "No internal messages yet."}
               </div>
             ) : (
               <div className="space-y-2">
@@ -311,7 +311,7 @@ export function InternalMessagesPanel({
               <textarea
                 className={cn(phxTextareaClassName, "min-h-28 w-full leading-6", isAdminMode ? "border-[#333333] bg-[#0B0B0B] text-white focus:border-phx-accent" : "border-phx-line bg-white text-phx-ink focus:border-phx-accent-line")}
                 onChange={(event) => onFormChange((current) => ({ ...current, body: event.target.value }))}
-                placeholder="Write the internal message..."
+                placeholder="Write the internal message"
                 value={form.body}
               />
             </label>

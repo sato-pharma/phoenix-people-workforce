@@ -520,7 +520,7 @@ function LeadershipTable({ rows, title }: { rows: AnyRow[]; title: string }) {
         </div>
         <div className="flex items-center justify-end">
           <div className="w-44">
-            <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Search name…" />
+            <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Search name" />
           </div>
         </div>
         <div className="max-h-48 overflow-y-auto rounded-xl border border-phx-line bg-white">

@@ -121,7 +121,7 @@ export function PlanConversationThread({ planId }: Props) {
           className={cn(phxTextareaClassName, "min-h-16")}
           disabled={sending}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder="Reply in this conversation…"
+          placeholder="Reply in this conversation"
           value={draft}
         />
         {error ? <p className="text-xs font-bold text-red-600">{error}</p> : null}

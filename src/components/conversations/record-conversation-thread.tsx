@@ -158,7 +158,7 @@ export function RecordConversationThread({
           dir="auto"
           disabled={sending}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder="Reply in this conversation…"
+          placeholder="Reply in this conversation"
           value={draft}
         />
         {error ? <p className="text-xs font-bold text-red-600">{error}</p> : null}

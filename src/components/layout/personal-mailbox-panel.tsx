@@ -691,7 +691,7 @@ function MessageList({
   if (messages.length === 0) {
     return (
       <div className={cn("px-4 py-8 text-center text-sm", colors.muted)}>
-        {loading || !loaded ? "Loading your email..." : folder === "inbox" ? "Your inbox is empty." : "Nothing in Sent yet."}
+        {loading || !loaded ? "Loading your email…" : folder === "inbox" ? "Your inbox is empty." : "Nothing in Sent yet."}
       </div>
     );
   }
@@ -1075,7 +1075,7 @@ function Composer({
           type="submit"
         >
           {sending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-          {sending ? "Sending..." : "Send"}
+          {sending ? "Sending…" : "Send"}
         </button>
         <button
           className={cn("inline-flex h-10 items-center justify-center border px-4 text-sm font-bold", colors.border, colors.ghost)}

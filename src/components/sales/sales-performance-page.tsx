@@ -1180,7 +1180,7 @@ const ProductTable = memo(function ProductTable({
             <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 rtl:left-auto rtl:right-3" />
             <input
               type="text"
-              placeholder="Search products..."
+              placeholder="Search products"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               className={cn(phxFieldClassName, "pl-9 rtl:pl-3 rtl:pr-9")}

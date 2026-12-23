@@ -1159,7 +1159,7 @@ export function DoubleVisitAnalyticsWorkspace({
           {activeTab === "mr-status" && (
             <Input
               className="min-w-[220px] flex-1"
-              placeholder="Search MR name, HR ID, or manager…"
+              placeholder="Search MR name, HR ID, or manager"
               value={mrSearch}
               onChange={(e) => setMrSearch(e.target.value)}
             />

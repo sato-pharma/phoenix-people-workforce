@@ -753,7 +753,7 @@ export function ExpenseReport({
     if (!record.hrId) {
       return (
         <p className="text-xs font-medium text-rose-600">
-          This trip has no HR ID, so its actual visits can&apos;t be verified against iReports360.
+          This trip names no employee, so its visits cannot be checked.
         </p>
       );
     }
@@ -1431,7 +1431,7 @@ export function ExpenseReport({
           <div className="grid gap-3 rounded-[28px] border border-phx-line bg-phx-paper/80 p-3 md:grid-cols-[1fr_180px_180px_auto]">
             <Input
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search specialist, HR ID, route, trip, status..."
+              placeholder="Search specialist, HR ID, route, trip, status"
               value={search}
             />
             <input

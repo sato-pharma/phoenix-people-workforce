@@ -580,7 +580,7 @@ function DirectOrderSettleControl({
             onClick={() => void remove()}
             type="button"
           >
-            {isBusy ? "Removing..." : "Remove settlement"}
+            {isBusy ? "Removing…" : "Remove settlement"}
           </button>
         ) : null}
       </div>
@@ -644,7 +644,7 @@ function DirectOrderSettleControl({
               onClick={() => void settle()}
               type="button"
             >
-              {isBusy ? "Settling..." : "Settle"}
+              {isBusy ? "Settling…" : "Settle"}
             </button>
             <button
               className={`border border-slate-200 bg-white px-2.5 py-1.5 text-phx-xs font-bold text-slate-600 ${adminControlDepthClassName}`}
@@ -682,7 +682,7 @@ function EvidenceUpload({
         ) : (
           <Upload className="h-3 w-3 text-orange-600" />
         )}
-        {isUploading ? "Uploading..." : label}
+        {isUploading ? "Uploading…" : label}
       </span>
       <span className="break-all text-phx-sm font-medium text-slate-500">
         {fileName ?? "No file yet"}
@@ -2504,7 +2504,7 @@ function MarketingRequestDraftWorkspaceInner() {
                 <input
                   className={cn(phxFieldClassName, "pl-8")}
                   onChange={(e) => setApprovedSearch(e.target.value)}
-                  placeholder="Search customer, contact, code, date..."
+                  placeholder="Search customer, contact, code, date"
                   type="text"
                   value={approvedSearch}
                 />

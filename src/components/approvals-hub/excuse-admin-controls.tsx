@@ -164,7 +164,7 @@ export function ExcuseAdminControls({ backHref, row }: { backHref: string; row: 
                   onClick={() => void save()}
                   type="button"
                 >
-                  {busy ? "Saving..." : "Save changes"}
+                  {busy ? "Saving…" : "Save changes"}
                 </Button>
               }
             />
@@ -183,7 +183,7 @@ export function ExcuseAdminControls({ backHref, row }: { backHref: string; row: 
                 onClick={() => void remove()}
                 type="button"
               >
-                {busy ? "Deleting..." : "Yes, delete this request"}
+                {busy ? "Deleting…" : "Yes, delete this request"}
               </Button>
               <Button className={quietButtonClassName} disabled={busy} onClick={() => setMode("idle")} type="button">
                 Cancel

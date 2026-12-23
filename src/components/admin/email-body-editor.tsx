@@ -1115,7 +1115,7 @@ export const EmailBodyEditor = forwardRef<EmailBodyEditorHandle, Props>(function
       <div
         className="phx-email-editor min-h-[320px] w-full bg-white px-5 py-4 text-phx-lg leading-[1.75] text-[#111827] outline-none"
         contentEditable
-        data-placeholder="Write the email message here..."
+        data-placeholder="Write the email message here"
         onBlur={rememberSelection}
         onDragOver={(event) => event.preventDefault()}
         onDrop={handleDrop}

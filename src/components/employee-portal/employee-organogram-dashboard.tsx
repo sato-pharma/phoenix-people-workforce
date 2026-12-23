@@ -254,7 +254,7 @@ export function EmployeeOrganogramDashboard({
                 onClick={() => void loadReport(asOfMonth)}
                 type="button"
               >
-                {isLoading ? "Loading..." : "Refresh"}
+                {isLoading ? "Loading…" : "Refresh"}
               </button>
             </div>
           </div>

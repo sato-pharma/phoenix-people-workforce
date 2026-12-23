@@ -262,7 +262,7 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
               right={(
                 <button className={phxButtonAccentClassName} disabled={saving || chosen.size === 0} type="submit">
                   {saving ? <LoadingSpinner /> : null}
-                  {saving ? "Recording..." : `Record ${chosen.size} pass(es)`}
+                  {saving ? "Recording…" : `Record ${chosen.size} pass(es)`}
                 </button>
               )}
             />

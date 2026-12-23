@@ -186,7 +186,7 @@ export function VacationAttachmentHistory({
             type="button"
           >
             {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Paperclip className="h-3 w-3" />}
-            {busy ? "Uploading..." : "Add documents"}
+            {busy ? "Uploading…" : "Add documents"}
           </button>
           <p className="text-phx-2xs font-medium leading-4 text-slate-500">
             New files are added to the ones above — nothing already uploaded is replaced or removed.

@@ -1104,7 +1104,7 @@ export function MarketingRoiLiveTracker({
                       aria-label="Search requests"
                       className={cn(phxFieldClassName, "pl-7 lg:w-56")}
                       onChange={(event) => setSearch(event.target.value)}
-                      placeholder="Request, customer, requester…"
+                      placeholder="Request, customer, requester"
                       type="search"
                       value={search}
                     />

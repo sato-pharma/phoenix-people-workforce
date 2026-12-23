@@ -235,7 +235,7 @@ export function ChannelsByRepTab() {
           <TableSearchInput
             onChange={table.setQuery}
             onClear={table.clearQuery}
-            placeholder="Quick-filter loaded rows…"
+            placeholder="Quick-filter loaded rows"
             size="md"
             value={table.query}
           />

@@ -229,7 +229,7 @@ export function CustomerDirectoryFilters({
         <input
           className={cn(phxFieldClassName, "w-56 pl-9")}
           onChange={(event) => onChange({ ...value, search: event.target.value })}
-          placeholder="Search name / code…"
+          placeholder="Search name / code"
           type="text"
           value={value.search}
         />

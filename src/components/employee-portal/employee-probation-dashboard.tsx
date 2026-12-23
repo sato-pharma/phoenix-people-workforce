@@ -375,7 +375,7 @@ export function EmployeeProbationDashboard({
             <input
               className={inputClassName}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search name..."
+              placeholder="Search name"
               type="text"
               value={query}
             />

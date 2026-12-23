@@ -1167,7 +1167,7 @@ function PlanPeriodControl({
           disabled={disabled}
           id={`${idPrefix}-plan-week`}
           onChange={(event) => onAnchorChange(event.target.value)}
-          placeholder="Select a week…"
+          placeholder="Select a week"
           value={chosen ? period.periodStartDate : ""}
         >
           {weeklyPlanWeekOptions(anchorDate, workweek).map((weekStart) => {
@@ -2883,7 +2883,7 @@ export function PlansWorkspace({
                                         className={`${tableInputClass} mt-1 normal-case tracking-normal`}
                                         disabled={!canEdit}
                                         onChange={(e) => updateDayNotes(group.activityDate, e.target.value)}
-                                        placeholder="Notes for this day..."
+                                        placeholder="Notes for this day"
                                         value={group.dayNote}
                                       />
                                     </label>
@@ -3683,7 +3683,7 @@ function RowEditSheet({
               className={cn(phxTextareaClassName, "min-h-20")}
               disabled={!canEdit}
               onChange={(e) => onDayNote(e.target.value)}
-              placeholder="Notes for this day..."
+              placeholder="Notes for this day"
               value={dayNote}
             />
           </Field>
@@ -4027,7 +4027,7 @@ function VisitDetailsModal({
                         <input
                           className={cin}
                           onChange={(e) => updateEntry(item.id, entry.key, "objective", e.target.value)}
-                          placeholder="Product introduction, follow-up…"
+                          placeholder="Product introduction, follow-up"
                           value={entry.objective}
                         />
                       </div>

@@ -737,7 +737,7 @@ export function MarketingCoverageReportWorkspace({ isSuperAdmin }: { isSuperAdmi
                       type="text"
                       value={presetName}
                       onChange={(event) => setPresetName(event.target.value)}
-                      placeholder="Name this view…"
+                      placeholder="Name this view"
                       className={cn(phxFieldClassName, "w-40")}
                     />
                     <button

@@ -105,7 +105,7 @@ function ProductMultiSelect({
               autoFocus
               className="h-7 text-xs"
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearch(e.target.value)}
-              placeholder="Search code or name…"
+              placeholder="Search code or name"
               value={search}
             />
           </div>
@@ -311,7 +311,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
               aria-label="Search by name, login ID, or HR ID"
               className="pl-9"
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by name, login ID, HR ID…"
+              placeholder="Search by name, login ID, HR ID"
               value={search}
             />
           </div>

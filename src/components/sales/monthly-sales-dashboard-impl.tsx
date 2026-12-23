@@ -892,7 +892,7 @@ export function MonthlySalesDashboard({
                 value={managerTable.query}
                 onChange={managerTable.setQuery}
                 onClear={managerTable.clearQuery}
-                placeholder="Search managers..."
+                placeholder="Search managers"
                 className="w-full sm:w-64"
               />
             }
@@ -1005,7 +1005,7 @@ export function MonthlySalesDashboard({
                   value={productTable.query}
                   onChange={productTable.setQuery}
                   onClear={productTable.clearQuery}
-                  placeholder="Search products..."
+                  placeholder="Search products"
                   className="w-full sm:w-56"
                 />
               }

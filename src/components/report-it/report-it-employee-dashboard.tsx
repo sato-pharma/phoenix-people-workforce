@@ -452,7 +452,7 @@ export function ReportItEmployeeDashboard({ initialRows, initialTotal }: Props) 
                   <input
                     value={filters.submittedBy}
                     onChange={(e) => setFilters((f) => ({ ...f, submittedBy: e.target.value }))}
-                    placeholder="Search…"
+                    placeholder="Search"
                     className={fieldClass}
                   />
                 </div>

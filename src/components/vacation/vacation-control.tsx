@@ -149,7 +149,7 @@ export function VacationControl({ initialData, initialError }: VacationControlPr
                   type="button"
                 >
                   <Save className="h-4 w-4" />
-                  {savingTitle === policy.jobTitle ? "Saving..." : "Save"}
+                  {savingTitle === policy.jobTitle ? "Saving…" : "Save"}
                 </Button>
               </div>
             );
@@ -209,7 +209,7 @@ export function VacationControl({ initialData, initialError }: VacationControlPr
                         type="button"
                       >
                         <Save className="h-4 w-4" />
-                        {savingTitle === policy.jobTitle ? "Saving..." : "Save"}
+                        {savingTitle === policy.jobTitle ? "Saving…" : "Save"}
                       </Button>
                     </td>
                   </tr>

@@ -552,7 +552,7 @@ export function ChequeWorkspace({ payees }: Props) {
         <section className={`${CARD} min-w-0`}>
           <div className="mb-2 flex items-center justify-between gap-2">
             <p className={LABEL}>Preview - cheque {selectedIndex + 1}</p>
-            <span className="text-[11px] text-slate-500">{previewing ? "Drawing..." : "Up to date"}</span>
+            <span className="text-[11px] text-slate-500">{previewing ? "Drawing…" : "Up to date"}</span>
           </div>
           <div className="relative w-full overflow-hidden border border-slate-200 bg-slate-100" ref={frameBox}
             style={{ height: scale > 0 ? Math.round(SHEET_H * scale) : undefined, aspectRatio: scale > 0 ? undefined : `${SHEET_W} / ${SHEET_H}` }}>
@@ -567,7 +567,7 @@ export function ChequeWorkspace({ payees }: Props) {
                 title="Cheque preview"
               />
             ) : (
-              <p className="p-4 text-[12px] text-slate-500">{previewError ? "" : "Drawing the cheque..."}</p>
+              <p className="p-4 text-[12px] text-slate-500">{previewError ? "" : "Drawing the cheque…"}</p>
             )}
           </div>
           {previewError ? <p className="mt-2 text-[12px] font-semibold text-red-700">{previewError}</p> : null}

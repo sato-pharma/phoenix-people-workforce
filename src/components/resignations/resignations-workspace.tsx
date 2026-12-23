@@ -541,7 +541,7 @@ export function ResignationsWorkspace({
 
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-3 py-2">
           <div className="min-w-[200px] flex-1">
-            <RgInput onChange={setQuery} placeholder="Filter by name, reason…" value={query} />
+            <RgInput onChange={setQuery} placeholder="Filter by name, reason" value={query} />
           </div>
           <div className="w-48">
             <RgSelect onChange={setLine} value={line}>
@@ -873,7 +873,7 @@ export function ResignationsWorkspace({
               <RgField label="Reason">
                 <RgInput
                   onChange={(value) => setForm((f) => ({ ...f, reason: value }))}
-                  placeholder="Personal, career move, redundancy…"
+                  placeholder="Personal, career move, redundancy"
                   value={form.reason ?? ""}
                 />
               </RgField>

@@ -161,7 +161,7 @@ export function CommandPalette({
               setActiveIndex(0);
             }}
             onKeyDown={onInputKeyDown}
-            placeholder="Jump to a page or module…"
+            placeholder="Jump to a page or module"
             ref={inputRef}
             value={query}
           />

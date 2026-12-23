@@ -2928,7 +2928,7 @@ export function EmployeeManagement({
                   <Input
                     className="w-full pl-11"
                     onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Search by name, ID, email, or manager..."
+                    placeholder="Search by name, ID, email, or manager"
                     value={query}
                   />
                 </label>
@@ -4044,7 +4044,7 @@ export function EmployeeManagement({
                   <TextField
                     label="Mobile Number"
                     onChange={(value) => updateForm("mobileNumber", value)}
-                    placeholder="+20..."
+                    placeholder="+20"
                     value={form.mobileNumber}
                   />
                   <TextField

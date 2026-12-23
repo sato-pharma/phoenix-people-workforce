@@ -541,7 +541,7 @@ export function PharmacyValidationCapture({
             rows={2}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder="New pharmacy, hospital, nursery, deals with no distributor…"
+            placeholder="New pharmacy, hospital, nursery, deals with no distributor"
             dir="auto"
           />
         </div>

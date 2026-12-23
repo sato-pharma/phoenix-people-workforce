@@ -303,7 +303,7 @@ function AddEmployeePanel({
           <span className="text-phx-xs font-bold uppercase tracking-wide text-slate-500">Employee</span>
           <Input
             value={picked ? `${picked.fullName}${statusLabel(picked)}` : query}
-            placeholder="Search by name or HR_ID…"
+            placeholder="Search by name or HR ID"
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             onChange={(event) => {
@@ -1247,7 +1247,7 @@ export function RecommendationStep({
           <Input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search by HR_ID or name…"
+            placeholder="Search by HR ID or name"
             aria-label="Search employees on this step"
             className={cn(fieldClassName, "w-full sm:max-w-xs")}
           />

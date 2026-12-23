@@ -475,7 +475,7 @@ export function VacanciesReport({
             <Input
               className="pl-9"
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search vacancy, area, line, position..."
+              placeholder="Search vacancy, area, line, position"
               value={query}
             />
           </label>

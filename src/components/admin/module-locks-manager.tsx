@@ -294,7 +294,7 @@ export function ModuleLocksManager({
                   aria-label="Search modules"
                   className="h-8 pl-9"
                   onChange={(event) => setModuleSearch(event.target.value)}
-                  placeholder="Search modules…"
+                  placeholder="Search modules"
                   value={moduleSearch}
                 />
               </div>

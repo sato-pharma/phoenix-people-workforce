@@ -64,7 +64,7 @@ export function CeoDvTable({
     <div className="space-y-3 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <TableSearchInput
-          placeholder="Search manager, role, line…"
+          placeholder="Search manager, role, line"
           value={table.query}
           onChange={table.setQuery}
           onClear={table.clearQuery}

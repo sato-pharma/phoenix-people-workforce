@@ -205,7 +205,7 @@ export function PlanListTable({
         <TableSearchInput
           onChange={table.setQuery}
           onClear={table.clearQuery}
-          placeholder="Search rep, period or status…"
+          placeholder="Search rep, period or status"
           value={table.query}
         />
         <ExportXlsxButton
@@ -405,7 +405,7 @@ export function PlanMissingRepsTable({
         <TableSearchInput
           onChange={table.setQuery}
           onClear={table.clearQuery}
-          placeholder="Search rep…"
+          placeholder="Search rep"
           value={table.query}
         />
         <ExportXlsxButton
@@ -609,7 +609,7 @@ export function PlanDoctorsTable({
         <TableSearchInput
           onChange={table.setQuery}
           onClear={table.clearQuery}
-          placeholder="Search doctor, specialty, locality or address…"
+          placeholder="Search doctor, specialty, locality or address"
           value={table.query}
         />
         <ExportXlsxButton

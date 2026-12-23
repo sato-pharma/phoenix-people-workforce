@@ -95,9 +95,9 @@ function AssessmentSection({
         </label>
         {!scoreValid && <span className="text-phx-xs text-amber-600">Whole number {scale.min}–{scale.max}, or blank.</span>}
       </div>
-      <textarea value={comments} onChange={(e) => setComments(e.target.value)} rows={2} placeholder="Comments (optional)…" className={`${area} mt-2`} />
+      <textarea value={comments} onChange={(e) => setComments(e.target.value)} rows={2} placeholder="Comments (optional)" className={`${area} mt-2`} />
       {canSeeConfidential && (
-        <textarea value={confidentialNote} onChange={(e) => setConfidentialNote(e.target.value)} rows={2} placeholder="Confidential note (HR/CEO only, optional)…" className={`${area} mt-2`} />
+        <textarea value={confidentialNote} onChange={(e) => setConfidentialNote(e.target.value)} rows={2} placeholder="Confidential note (HR/CEO only, optional)" className={`${area} mt-2`} />
       )}
       {error && <p className="mt-2 text-xs text-rose-600">{error}</p>}
       <button disabled={busy || !scoreValid} onClick={submit} className="mt-2 rounded bg-slate-800 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50">

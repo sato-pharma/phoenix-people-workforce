@@ -179,7 +179,7 @@ export function DistributorCustomerPicker({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onFocus={() => setOpen(true)}
-                placeholder="Search the pharmacy by name…"
+                placeholder="Search the pharmacy by name"
               />
               {searching ? <p className="mt-0.5 text-phx-xs text-slate-400">Searching…</p> : null}
               {searchError ? <p className="mt-0.5 text-phx-xs font-semibold text-rose-600">{searchError}</p> : null}

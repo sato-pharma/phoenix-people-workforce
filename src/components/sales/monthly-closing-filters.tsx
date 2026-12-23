@@ -169,7 +169,7 @@ export function MonthlyClosingFilters({
         <input
           className={cn(phxFieldClassName, "w-52 pl-9")}
           onChange={(event) => onChange({ ...value, search: event.target.value })}
-          placeholder="Search area…"
+          placeholder="Search area"
           type="text"
           value={value.search}
         />

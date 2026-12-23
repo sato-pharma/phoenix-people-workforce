@@ -867,7 +867,7 @@ export function TerritoryMapWorkspace({
                 setSearchTerm(event.target.value);
                 setSaveState("idle");
               }}
-              placeholder="Search a brick by name…"
+              placeholder="Search a brick by name"
               value={searchTerm}
             />
 

@@ -110,7 +110,7 @@ test.describe("Sales Performance Page", () => {
   });
 
   test("product search filters table", async ({ page }) => {
-    const searchInput = page.getByPlaceholder("Search products...");
+    const searchInput = page.getByPlaceholder("Search products");
     await searchInput.fill("Cardiomax");
 
     // Cardiomax should be visible, others hidden

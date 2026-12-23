@@ -2140,7 +2140,7 @@ export function PersonalExpenseWorkloadDashboard({
                 aria-label="Search trips"
                 className={`${inputClass} pl-9`}
                 onChange={(event) => setSearchTerm(event.target.value)}
-                placeholder="Search trips..."
+                placeholder="Search trips"
                 value={searchTerm}
               />
             </label>

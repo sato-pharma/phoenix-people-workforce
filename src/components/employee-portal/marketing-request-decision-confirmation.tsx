@@ -516,7 +516,7 @@ export function MarketingRequestDecisionConfirmation({
               className={cn(phxTextareaClassName, "mt-3 min-h-24")}
               disabled={isPending || decided}
               onChange={(event) => setComment(event.target.value)}
-              placeholder="Add a note — required to return or reject (saved to audit history)…"
+              placeholder="Add a note — required to return or reject (saved to audit history)"
               value={comment}
             />
 

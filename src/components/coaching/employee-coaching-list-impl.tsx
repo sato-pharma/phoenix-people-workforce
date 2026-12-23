@@ -1042,7 +1042,7 @@ export function EmployeeCoachingList({ mode = "self", reports }: EmployeeCoachin
         {isTeamMode ? (
           <div className="relative w-full sm:max-w-xs">
             <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <input className={cn(phxFieldClassName, "pl-8 pr-8")} onChange={(e) => setSearch(e.target.value)} placeholder="Search rep, coach, team..." type="text" value={search} />
+            <input className={cn(phxFieldClassName, "pl-8 pr-8")} onChange={(e) => setSearch(e.target.value)} placeholder="Search rep, coach, team" type="text" value={search} />
             {search ? <button aria-label="Clear the search" title="Clear the search" className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600" onClick={() => setSearch("")} type="button"><X className="h-3.5 w-3.5" /></button> : null}
           </div>
         ) : null}

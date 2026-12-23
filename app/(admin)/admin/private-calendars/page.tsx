@@ -159,7 +159,7 @@ export default async function AdminPrivateCalendarsPage({ searchParams }: PagePr
               className={phxFieldClassName}
               defaultValue={nameFilter}
               name="name"
-              placeholder="Search name, nickname or HR ID..."
+              placeholder="Search name, nickname or HR ID"
               type="text"
             />
           </div>
@@ -216,7 +216,7 @@ export default async function AdminPrivateCalendarsPage({ searchParams }: PagePr
               className={phxFieldClassName}
               defaultValue={titleFilter}
               name="title"
-              placeholder="Filter by title..."
+              placeholder="Filter by title"
               type="text"
             />
           </div>

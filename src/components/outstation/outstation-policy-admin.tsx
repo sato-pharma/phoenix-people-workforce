@@ -334,7 +334,7 @@ export function OutstationPolicyAdmin({
                 type="button"
               >
                 <Save className="h-4 w-4" />
-                {saving ? "Saving..." : "Save policy"}
+                {saving ? "Saving…" : "Save policy"}
               </Button>
               {message ? <span className="text-sm font-semibold text-phx-ink-2">{message}</span> : null}
             </div>

@@ -382,7 +382,7 @@ export function ManagerEngagementView({ report }: { report: ManagerCvEngagementR
               className={cn(phxFieldClassName, "pl-9")}
               id="manager-engagement-search"
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Filter by manager, area or line…"
+              placeholder="Filter by manager, area or line"
               type="text"
               value={query}
             />

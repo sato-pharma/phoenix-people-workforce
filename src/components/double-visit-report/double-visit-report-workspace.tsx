@@ -539,7 +539,7 @@ export function DoubleVisitReportWorkspace({
               type="text"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search name or HR ID…"
+              placeholder="Search name or HR ID"
               className={cn(phxFieldClassName, "pl-8")}
             />
           </div>

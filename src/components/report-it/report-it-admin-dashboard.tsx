@@ -290,7 +290,7 @@ export function ReportItAdminDashboard({ kpis, initialRows, initialTotal }: Prop
               <input
                 value={filters.submittedBy}
                 onChange={(e) => setFilters((f) => ({ ...f, submittedBy: e.target.value }))}
-                placeholder="Search…"
+                placeholder="Search"
                 className={fieldClass}
               />
             </div>

@@ -296,7 +296,7 @@ export function OfferRichText({
         <div
           className="phx-offer-prose min-h-[190px] px-4 py-3 text-sm leading-[1.7] text-slate-900 outline-none"
           contentEditable={canManage}
-          data-placeholder="Write the letter here…"
+          data-placeholder="Write the letter here"
           onBlur={rememberSelection}
           onFocus={registerFocus}
           onInput={emit}

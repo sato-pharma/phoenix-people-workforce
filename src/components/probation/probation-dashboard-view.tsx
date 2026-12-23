@@ -134,7 +134,7 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search employee, line, manager…"
+          placeholder="Search employee, line, manager"
           className={`${phxFieldClassName} min-w-[220px] flex-1`}
         />
         <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className={phxSelectClassName}>

@@ -269,7 +269,7 @@ export function CustomerPharmacyMappingWorkspace() {
           <Input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search customer name or code…"
+            placeholder="Search customer name or code"
             aria-label="Search customer name or code"
           />
         </div>

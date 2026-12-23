@@ -446,7 +446,7 @@ function SummaryTable({
             value={table.query}
             onChange={table.setQuery}
             onClear={table.clearQuery}
-            placeholder="Filter rows..."
+            placeholder="Filter rows"
             size="sm"
           />
         </div>

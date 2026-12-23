@@ -61,7 +61,7 @@ export function AccountActivationWorkspace({ initialUsers }: AccountActivationWo
           className={phxFieldClassName}
           id="account-activation-search"
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search by login, name, or role..."
+          placeholder="Search by login, name, or role"
           type="text"
           value={search}
         />
@@ -103,7 +103,7 @@ export function AccountActivationWorkspace({ initialUsers }: AccountActivationWo
                   onClick={() => toggle(user)}
                   type="button"
                 >
-                  {isPending && pendingLoginId === user.loginId ? "Working..." : user.isActive ? "Deactivate" : "Activate"}
+                  {isPending && pendingLoginId === user.loginId ? "Working…" : user.isActive ? "Deactivate" : "Activate"}
                 </button>
               </div>
             ))

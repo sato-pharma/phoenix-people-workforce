@@ -1922,7 +1922,7 @@ function LiveCameraModal({
     setIsStarting(true);
     setCameraReady(false);
     setPendingPhoto(null);
-    setMessage("Waiting for camera permission...");
+    setMessage("Waiting for camera permission…");
     try {
       streamRef.current?.getTracks().forEach((track) => track.stop());
       const stream = await navigator.mediaDevices.getUserMedia({

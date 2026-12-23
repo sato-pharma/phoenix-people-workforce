@@ -159,7 +159,7 @@ export function MmInboxClient({ rows, now }: { rows: MarketingApproverInboxRow[]
                     </p>
                     <textarea
                       rows={2}
-                      placeholder="Enter reason…"
+                      placeholder="Enter reason"
                       value={reason}
                       onChange={(e) => setReason(e.target.value)}
                       autoFocus

@@ -1434,7 +1434,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                 <Input
                   className="pl-9"
-                  placeholder="Name, HR ID, department..."
+                  placeholder="Name, HR ID, department"
                   value={filters.search}
                   onChange={(event) => updateFilter("search", event.target.value)}
                 />

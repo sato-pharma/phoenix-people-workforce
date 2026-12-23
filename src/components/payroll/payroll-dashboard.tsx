@@ -4005,7 +4005,7 @@ export function PayrollDashboard({
             <div className="grid gap-3 rounded-2xl border border-phx-line bg-phx-paper/80 p-3 xl:grid-cols-[1fr_auto_auto_auto]">
               <Input
                 onChange={(event) => setSalaryReportSearch(event.target.value)}
-                placeholder="Search HR ID, employee, line, area, job title..."
+                placeholder="Search HR ID, employee, line, area, job title"
                 value={salaryReportSearch}
               />
               <SearchableSelect

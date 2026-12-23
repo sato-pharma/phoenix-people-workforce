@@ -128,7 +128,7 @@ export function CrmContactPicker({
             className={`${phxFieldClassName} mt-1`}
             disabled={disabled}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search your CRM contacts by name…"
+            placeholder="Search your CRM contacts by name"
             value={query}
           />
           {searching ? <p className="mt-0.5 text-phx-xs text-slate-400">Searching…</p> : null}

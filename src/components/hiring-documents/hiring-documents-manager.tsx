@@ -572,7 +572,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
           if (currentValue !== (employee.notes ?? "")) void saveEmployeeNotes(employee.hrId, currentValue);
         }}
         onChange={(event) => setDraftNotes((current) => ({ ...current, [employee.hrId]: event.target.value }))}
-        placeholder="HR notes..."
+        placeholder="HR notes"
         value={draftNotes[employee.hrId] ?? employee.notes ?? ""}
       />
     </div>

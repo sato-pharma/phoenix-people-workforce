@@ -90,7 +90,7 @@ export function CompanyRequestsList({ items, emptyLabel, exportTitle, exportShee
             type="text"
             value={employee}
             onChange={(e) => setEmployee(e.target.value)}
-            placeholder="Search…"
+            placeholder="Search"
             className={cn(phxFieldClassName, "w-44")}
           />
         </label>

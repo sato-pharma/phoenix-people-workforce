@@ -501,7 +501,7 @@ export function CvDatabaseManager({ rows }: { rows: CvLibraryRow[] }) {
             <Input
               className="pl-9"
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search name, role, employer, university, area..."
+              placeholder="Search name, role, employer, university, area"
               value={query}
             />
           </label>

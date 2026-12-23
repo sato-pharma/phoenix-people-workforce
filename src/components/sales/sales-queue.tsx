@@ -189,7 +189,7 @@ function ManagerTotalsTable({ rows }: { rows: ManagerTotalRow[] }) {
           {table.isFiltered ? `${table.visible} of ${table.total}` : formatNumber(table.total)} managers
         </span>
         <div className="w-52">
-          <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Search manager…" />
+          <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Search manager" />
         </div>
       </div>
       <div className="overflow-hidden rounded-[16px] border border-phx-line">
@@ -761,7 +761,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
           <div className="flex items-center gap-2">
             {batches.length > 0 ? (
               <div className="w-48">
-                <TableSearchInput value={sheetTable.query} onChange={sheetTable.setQuery} onClear={sheetTable.clearQuery} placeholder="Filter sheets…" />
+                <TableSearchInput value={sheetTable.query} onChange={sheetTable.setQuery} onClear={sheetTable.clearQuery} placeholder="Filter sheets" />
               </div>
             ) : null}
             <Button className="gap-2" onClick={() => fileInputRef.current?.click()} variant="secondary">

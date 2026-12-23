@@ -430,7 +430,7 @@ export function WeeklyDashboardView({ initial, initialError }: { initial: Weekly
             onSelectedChange={(next) => setFilters((f) => ({ ...f, uploadIds: next }))}
             onModeChange={() => undefined}
             allLabel="All uploads"
-            searchPlaceholder="Search distributor or date…"
+            searchPlaceholder="Search distributor or date"
           />
           <MultiSelectFilter
             label="Month"
@@ -1118,7 +1118,7 @@ function RankTable({
         filtered={table.isFiltered}
         title={title}
         actions={
-          <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Filter…" />
+          <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Filter" />
         }
       />
       <PhoneSortRow
@@ -1241,7 +1241,7 @@ function BranchComparisonTable({
         filtered={table.isFiltered}
         title={`Branches comparison${unitsFor}`}
         actions={
-          <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Filter branches…" />
+          <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Filter branches" />
         }
       />
       <PhoneSortRow
@@ -1369,7 +1369,7 @@ function ZeroStockTable({
         </div>
         <div className="flex items-center gap-2">
           <div className="w-40 sm:w-48">
-            <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Filter branches…" />
+            <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Filter branches" />
           </div>
           <div className="text-right">
             {shownStock !== null ? <div className="text-sm font-black tabular-nums text-phx-ink">{num(shownStock)}</div> : null}

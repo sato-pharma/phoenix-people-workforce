@@ -330,7 +330,7 @@ export function PlanDecisionActions({
               onChange={(e) => setReason(e.target.value)}
               rows={3}
               autoFocus
-              placeholder="Type the reason the employee will see…"
+              placeholder="Type the reason the employee will see"
               className={phxTextareaClassName}
             />
           ) : null}
