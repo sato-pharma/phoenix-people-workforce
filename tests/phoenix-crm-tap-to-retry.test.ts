@@ -37,6 +37,8 @@ const REPORT_LIST_PATH = "src/components/phoenix-crm/report-list.tsx";
 
 /** The screens that run a save through `useCrmAction` and show its sentence. */
 const SAVE_SCREENS = [
+  // The Focus list's keep, return and push (code review, 23 Dec 2026): they called `crmPost` and drew a bare note.
+  "src/components/phoenix-crm/focus-list-tab.tsx",
   "src/components/phoenix-crm/missed-record-panel.tsx",
   "src/components/phoenix-crm/test-accounts-tab.tsx",
   "src/components/phoenix-crm/visit-detail-panel.tsx",

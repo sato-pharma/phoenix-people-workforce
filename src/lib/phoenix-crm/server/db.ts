@@ -416,6 +416,7 @@ export const CUSTOMER_360_PHOENIX_WRITERS: ReadonlySet<string> = new Set([
   "phoenix_crm_decide_shared_place",
   "phoenix_crm_decide_validation_review",
   "phoenix_crm_edit_visit_detail",
+  "phoenix_crm_file_and_decide_request",
   "phoenix_crm_move_customer",
   "phoenix_crm_move_place",
   "phoenix_crm_place_on_trusted_point",

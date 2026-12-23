@@ -970,7 +970,12 @@ export function PhoenixCrmApp({
     }
     if (key === "settings") return <SettingsTab onChanged={settingsChanged} onDirtyChange={holdReporters.settings} />;
     if (key === "testAccounts") return <TestApprovalsTab onChanged={refreshOverview} />;
-    if (key === "focus") return <FocusListTab key={`focus|${test}`} test={test} />;
+    if (key === "focus") {
+      // A rep's Focus list opens on the territory his List has open: one who holds two opened only the first.
+      // A manager opens on all his reps as before, and reaches his own territory from the picker.
+      const focusSeat = !viewer.isManager && seats.list !== null && overview.ownSeatIds.includes(seats.list) ? seats.list : null;
+      return <FocusListTab key={`focus|${test}|${focusSeat ?? ""}`} ownSeatId={focusSeat} test={test} />;
+    }
 
     const seatId = seats[key];
     if (seatId === null) {

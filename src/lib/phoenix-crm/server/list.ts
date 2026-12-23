@@ -3846,7 +3846,9 @@ export async function sfeBringBack(viewer: PhoenixCrmViewer, raw: unknown): Prom
   await refuseAMergedDuplicate(customerId);
   // Where the Super Admin left this customer, only the Super Admin changes (owner, 2026-11-20).
   await assertListStandingIsNotSuperAdmins(viewer, customerId, isTest);
-  const created = await callPhoenixCrm<Row>("phoenix_crm_create_request", {
+  // 🔴 FILED AND DECIDED IN ONE DATABASE CALL, here and in `sfeDropFromList`: both happen or neither does. As two
+  // calls, a failure in between left a request waiting at the SFE step that nobody had filed for review.
+  const created = await callPhoenixCrm<Row>("phoenix_crm_file_and_decide_request", {
     p: {
       seat_id: seat.seatId,
       line_code: lineCodeOf(seat),
@@ -3856,14 +3858,12 @@ export async function sfeBringBack(viewer: PhoenixCrmViewer, raw: unknown): Prom
       customer_id: customerId,
       first_stage: "sfe",
       note,
+      decision: "approve",
+      stage: "sfe",
     },
   });
-  const requestId = String(created.request_id);
-  await callPhoenixCrm<Row>("phoenix_crm_decide_request", {
-    p: { request_id: requestId, actor_hr_id: viewer.hrId, is_test: isTest, decision: "approve", note, stage: "sfe" },
-  });
   await afterResponse("phoenix-crm: share a customer brought back across the lines", () => shareAcrossLinesQuietly(customerId));
-  return { requestId, customerId };
+  return { requestId: String(created.request_id), customerId };
 }
 
 /**
@@ -3872,8 +3872,9 @@ export async function sfeBringBack(viewer: PhoenixCrmViewer, raw: unknown): Prom
  *
  * Filed as a `drop` request at the SFE step and decided in the same breath — exactly as `sfeBringBack`
  * does, and for the same reason: the Archive then reads the same whoever took the customer off the
- * list, with a reason, a decider and a time, rather than a customer who silently disappeared. So this
- * needed no database function of its own, and no new way for a customer to leave a list.
+ * list, with a reason, a decider and a time, rather than a customer who silently disappeared. Both halves
+ * are ONE call, `phoenix_crm_file_and_decide_request`: as two calls, a second that failed left the request waiting at
+ * the SFE step, and his next press was refused as already pending.
  *
  * 🔴 IT DOES NOT SHORTEN THE REP'S OWN PATH. A rep asking to drop a customer still goes to his
  * district manager and then to SFE (`createListRequest`): that ask is about the rep's own work, and the
@@ -3898,7 +3899,7 @@ export async function sfeDropFromList(
   const drop = parseDropDraft(body);
   if (!drop.ok) throw validationError(drop.error);
 
-  const created = await callPhoenixCrm<Row>("phoenix_crm_create_request", {
+  const created = await callPhoenixCrm<Row>("phoenix_crm_file_and_decide_request", {
     p: {
       seat_id: seat.seatId,
       line_code: lineCodeOf(seat),
@@ -3909,20 +3910,11 @@ export async function sfeDropFromList(
       first_stage: "sfe",
       drop_reason: drop.value.reason,
       note: drop.value.note,
-    },
-  });
-  const requestId = String(created.request_id);
-  await callPhoenixCrm<Row>("phoenix_crm_decide_request", {
-    p: {
-      request_id: requestId,
-      actor_hr_id: viewer.hrId,
-      is_test: isTest,
       decision: "approve",
-      note: drop.value.note,
       stage: "sfe",
     },
   });
-  return { requestId, customerId, customerName: String(created.customer_name) };
+  return { requestId: String(created.request_id), customerId, customerName: String(created.customer_name) };
 }
 
 /**
@@ -4134,7 +4126,7 @@ export async function decideListRequest(
   const requestId = String(body.requestId).toLowerCase();
   const { data, error } = await getSupabaseAdmin()
     .from("phoenix_crm_list_requests")
-    .select("id, seat_id, is_test, kind, status, stage, manager_decided_at, customer_id, returned_from_stage, decided_by_hr_id, manager_decided_by_hr_id, admin_decided_by_hr_id")
+    .select("id, seat_id, is_test, kind, status, stage, manager_decided_at, manager_note, customer_id, returned_from_stage, approved_grade, potential_grade, decided_by_hr_id, manager_decided_by_hr_id, admin_decided_by_hr_id")
     .eq("id", requestId)
     .maybeSingle();
   throwIfError(error);
@@ -4154,6 +4146,27 @@ export async function decideListRequest(
       return { requestId, status: decision === "approve" ? "approved" : "refused", stage: null, final: true };
     }
     throw conflictError("This request was already decided. Reload the page.");
+  }
+  // 🔴 THE FIRST STEP, ANSWERED AGAIN BY WHOEVER TOOK IT. His approval moved the request on to SFE, so it is
+  // still pending and the settled check above never sees it: a second press, or a Try again whose first answer
+  // was lost, read "waiting for SFE" about a step that had saved. The phone still names his step and the row
+  // holds his name, so he gets the answer he already has. SFE's own press names the SFE step and is not this.
+  // A tap in Telegram names no step, and is his first step again unless he holds the SFE step or may take it.
+  const tookFirstStep = personKey(text(request.manager_decided_by_hr_id));
+  const pressesFirstStep = body.stage === "manager" || (body.stage === undefined && !viewer.isSfeManager && !viewer.isSuperAdmin);
+  if (decision === "approve" && pressesFirstStep && request.stage === "sfe" && tookFirstStep !== null && tookFirstStep === personKey(viewer.hrId)) {
+    // 🔴 THE SAME ANSWER ONLY FOR THE SAME GRADES. An add he graded again after a lost answer is not saved: SFE
+    // admits the customer with the first grades, so he is told which those are, never "approved" about the new ones.
+    const grades = requestKindOf(request.kind) === "add" ? [parseGrade(body.approvedGrade), parsePotentialGrade(body.potentialGrade)] : [];
+    const saved = [text(request.approved_grade), text(request.potential_grade)];
+    if (grades.some((grade, index) => grade !== null && grade !== saved[index])) {
+      throw conflictError(`Your approval was already saved with grade ${saved[0] ?? "none"} and potential ${saved[1] ?? "none"}, and the request is waiting for SFE. Reload the page.`);
+    }
+    // And only for the same note: SFE reads the first one. A press with no note, a Telegram tap, changes nothing.
+    if (note !== null && note !== text(request.manager_note)) {
+      throw conflictError("Your approval was already saved with your first note, and the request is waiting for SFE. The new note was not saved. Reload the page.");
+    }
+    return { requestId, status: "pending", stage: "sfe", final: false };
   }
   const seat = viewer.org.seats.get(String(request.seat_id));
   if (!seat) throw notFoundError("This territory is no longer in the organogram. Reload the page.");

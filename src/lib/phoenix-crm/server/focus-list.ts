@@ -14,6 +14,7 @@
  * Focus is a MARK: the customer never leaves the territory's list, so plans, visits and every KPI read as before.
  */
 
+import { isSamePerson } from "@/lib/auth/identity-aliases";
 import { conflictError, forbiddenError, notFoundError, validationError } from "@/lib/http/api-errors";
 import {
   focusPeriodWeeks,
@@ -122,9 +123,13 @@ async function readBricks(customers: Row[], isTest: boolean): Promise<Map<string
     const seatId = String(row.seat_id);
     pendingBySeat.set(seatId, [...(pendingBySeat.get(seatId) ?? []), row]);
   }
-  for (const [seatId, rows] of pendingBySeat) {
-    const references = await loadPlannerReferences(seatId, isTest, rows);
-    for (const [customerId, reference] of references) if (reference.brick) bricks.set(customerId, reference.brick);
+  // Several territories at a time, never one after another: "All my reps" waited for each seat's whole
+  // reference in turn. Eight together, so a company-wide read is still not one burst at the database.
+  for (const seats of chunk([...pendingBySeat], 8)) {
+    const references = await Promise.all(seats.map(([seatId, rows]) => loadPlannerReferences(seatId, isTest, rows)));
+    for (const seatReferences of references) {
+      for (const [customerId, reference] of seatReferences) if (reference.brick) bricks.set(customerId, reference.brick);
+    }
   }
   return bricks;
 }
@@ -202,8 +207,15 @@ export async function loadFocusList(
   const period = repMode ? null : readFocusPeriod(raw.from, raw.to, today);
   const visits = period && rows.length > 0 ? await readVisits([...customers.keys()], isTest, period) : { period: [], latest: [] };
 
+  // 🔴 THE PICKER HOLDS HIS OWN TERRITORIES TOO, in both modes. It offered the managed ones only, so a manager
+  // who also holds a seat could not reach her own Focus list, and a rep with two territories opened only the
+  // first. Her own territory opens in rep mode (no tracking of herself), and the same picker brings her back.
+  const pickable = [...viewer.ownTerritories, ...managed];
+  const choices = pickable.length > 1 ? pickable : seats;
+
   const peopleIds = new Set<string>();
-  for (const seat of seats) for (const hrId of seatOccupants(seat)) peopleIds.add(hrId);
+  // The picker's seats as well as the ones read, or a territory not on screen names its rep by a code.
+  for (const seat of [...seats, ...choices]) for (const hrId of seatOccupants(seat)) peopleIds.add(hrId);
   if (!repMode) {
     for (const row of rows) peopleIds.add(String(row.pushed_by_hr_id));
     for (const visit of visits.latest) {
@@ -280,7 +292,8 @@ export async function loadFocusList(
     isTest,
     today,
     selected,
-    territories: (repMode ? seats : managed).map((seat) => ({ seatId: seat.seatId, name: territoryName(seat), repNames: repNamesOf(seat) })),
+    territories: choices.map((seat) => ({ seatId: seat.seatId, name: territoryName(seat), repNames: repNamesOf(seat) })),
+    canPickAll: managed.length > 0,
     canPush: selectedSeat ? canPushFocus(viewer, selectedSeat, isTest) : false,
     period,
     weeks: period ? focusPeriodWeeks(period) : [],
@@ -355,12 +368,14 @@ export async function pushFocusCustomer(viewer: PhoenixCrmViewer, raw: unknown):
 
   const read = await getSupabaseAdmin()
     .from("phoenix_crm_customers")
-    .select("id, seat_id, name, status, list_type, is_test")
+    .select("id, seat_id, name, status, list_type, is_test, campaign_visit_holder")
     .eq("id", customerId)
     .maybeSingle();
   throwIfError(read.error);
   const customer = read.data as Row | null;
-  if (!customer || customer.seat_id !== seat.seatId || customer.is_test !== isTest) {
+  // A "Campaign visit" holder from the old system is on no screen, the picker included (`loadFocusCandidates`),
+  // so one named by its id is answered as a customer who is not on the list.
+  if (!customer || customer.seat_id !== seat.seatId || customer.is_test !== isTest || customer.campaign_visit_holder === true) {
     throw notFoundError("This customer is not on this territory's list. Reload the page.");
   }
   if (customer.list_type !== "PM") throw validationError("Only a PM customer goes on the Focus list.");
@@ -389,6 +404,20 @@ export async function pushFocusCustomer(viewer: PhoenixCrmViewer, raw: unknown):
     .select("id")
     .single();
   if (insert.error && (insert.error as { code?: string }).code === "23505") {
+    // 🔴 HIS OWN PRESS, SENT AGAIN: the first one saved and its answer was lost. He gets the row he already has, as a
+    // repeated keep or return does. Anybody else's row, or another reason, is still "already on the Focus list".
+    const open = await getSupabaseAdmin()
+      .from("phoenix_crm_focus_customers")
+      .select("id, reason, reason_pick, pushed_by_hr_id")
+      .eq("customer_id", customerId)
+      .eq("is_test", isTest)
+      .is("returned_at", null)
+      .maybeSingle();
+    throwIfError(open.error);
+    const held = open.data as Row | null;
+    if (held && isSamePerson(textOrNull(held.pushed_by_hr_id), viewer.hrId) && held.reason === reason.reason && (held.reason_pick ?? null) === pick) {
+      return { focusId: String(held.id) };
+    }
     throw conflictError("This customer is already on the Focus list.");
   }
   throwIfError(insert.error);
