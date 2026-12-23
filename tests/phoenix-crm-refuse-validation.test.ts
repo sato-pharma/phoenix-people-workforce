@@ -296,7 +296,7 @@ function checkBulkDecide(): void {
     "🔴 with nothing ticked any more the comment and the reason are emptied, however the ticks went",
   );
   assert.match(bulk, /if \(failed\.length < targets\.length\) picks\.pickWhere\(\(row\) => failedRows\.has\(row\)\);/, "🔴 a run that left rows unanswered keeps those ticked, and only those");
-  assert.match(bulk, /failed\.push\([^;]*;\s*failedRows\.add\(row\);/, "a row is kept ticked exactly when it is listed as not answered");
+  assert.ok(bulk.includes("markRowSaved(row, landed[landed.length - 1]);\n        else failedRows.add(row);"), "a row is kept ticked exactly when it did not land");
 
   // No route of its own, and no decision of its own: each action is handed in by the screen.
   assert.doesNotMatch(bulk, /\/api\//, "the bulk bar names no route — each action is the screen's own request");

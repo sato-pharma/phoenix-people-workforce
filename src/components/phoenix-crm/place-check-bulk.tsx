@@ -144,13 +144,11 @@ export function BulkDecideBar<Row>({
           // other decider, or his own earlier press, settled that row first. It was listed in red as "not
           // answered"; the decision he wanted is the one that stands, so it is counted as such.
           if (isAlreadyDecided(error)) landed.push("already");
-          else {
-            failed.push({ name: nameOf(row), problem: messageOf(error) });
-            failedRows.add(row);
-          }
+          else failed.push({ name: nameOf(row), problem: messageOf(error) });
         }
         // The row's own control draws what was saved, at once, until the re-read hands the row back.
         if (landed.length > before) markRowSaved(row, landed[landed.length - 1]);
+        else failedRows.add(row);
         setDone((current) => current + 1);
       }
     } finally {
