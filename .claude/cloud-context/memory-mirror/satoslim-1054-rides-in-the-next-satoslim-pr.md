@@ -1,6 +1,6 @@
 ---
 name: satoslim-1054-rides-in-the-next-satoslim-pr
-description: "DONE 22 Dec 2026: the Meta health break-proof rule line (closed PR 1054) reached main inside PR 1425; nothing left to cherry-pick, only the old GitHub branch codex/satoslim-meta-breakproof-rules remains until the owner says to delete it"
+description: "DONE 22 Dec 2026: the Meta health break-proof rule line (closed PR 1054) reached main inside PR 1425; nothing left to cherry-pick, and the old GitHub branch codex/satoslim-meta-breakproof-rules was deleted 23 Dec 2026 on the owner's word"
 metadata:
   node_type: memory
   type: project
@@ -8,7 +8,7 @@ metadata:
   modified: 2026-12-09T11:54:19.873Z
 ---
 
-**DONE, 22 Dec 2026:** PR 1425 carried the rule line and is merged. Do NOT cherry-pick it again. The GitHub branch is still there: deleting it was refused in auto mode and needs the owner's word. See [[satoslim-comment-replies-wait-for-meta]]. Below is the history.
+**DONE, 22 Dec 2026:** PR 1425 carried the rule line and is merged. Do NOT cherry-pick it again. The GitHub branch was deleted on 23 Dec 2026 on his word ("delete codex/satoslim-meta-breakproof-rules from GitHub too"); `refs/pull/1054/head` still holds its commit `96f560947f`. See [[satoslim-comment-replies-wait-for-meta]]. Below is the history.
 
 **What was waiting:** commit `d5df82435` adds one rule line to `.claude/rules/satoslim-orders.md`. The line says the Meta health page's main-account watch and its dated warnings note are break-proven by `tests/satoslim-meta-health.test.ts`, with seven breaks in `health-shape.ts` that each failed a test on 9 Dec 2026. CI passed on it.
 

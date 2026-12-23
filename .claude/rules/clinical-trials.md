@@ -32,4 +32,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - **NOTHING ABOUT PHOENIX IS SENT** — a request holds public medical words only, and `readTerms` strips search syntax from what a person types.
 <!-- module-memory:rules:end -->
 
-**Memory notes (0):** none filed under this module yet.
+**Memory notes (1):** `.claude/module-notes/clinical-trials.md` — open it before acting on anything this module's notes may cover.
