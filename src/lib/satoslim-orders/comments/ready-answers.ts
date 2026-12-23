@@ -1,8 +1,10 @@
+import { pharmacyReplyToCopy } from "./rules";
+
 /**
- * The ready answers to the health questions under Satoslim's posts, on the page where a person answers them.
+ * The ready answers to the questions under Satoslim's posts, on the page where a person answers them.
  *
- * 🔒 THE OWNER APPROVED THESE FIVE WORD FOR WORD (23 Dec 2026, "Approve all five"): any other wording needs a new yes. They
- * repeat the warning printed on the store's own page and end at "ask your doctor": never a promise, never "it suits
+ * 🔒 THE OWNER APPROVED THE FIVE HEALTH ANSWERS WORD FOR WORD (23 Dec 2026, "Approve all five"): any other wording needs
+ * a new yes. They repeat the warning printed on the store's own page and end at "ask your doctor": never a promise, never "it suits
  * you", never a word about blood sugar, a cure or weight. A person copies one and sends it; Phoenix never does.
  */
 export type CommentReadyAnswer = { key: string; /** What the person asked about, as the page says it. */ label: string; text: string };
@@ -34,3 +36,6 @@ export const COMMENT_READY_ANSWERS: readonly CommentReadyAnswer[] = [
     text: "أهلاً بيكي 💚 ساتوسليم مكمل غذائي. لو عندك أي حالة صحية أو بتاخدي أي أدوية، لازم تسألي طبيبك الأول قبل ما تاخديه.",
   },
 ];
+
+/** Is it in pharmacies? The one answer here that Phoenix sends by itself too (SATOSLIM_PHARMACY_REPLY in ./rules.ts). */
+export const COMMENT_PHARMACY_ANSWER: CommentReadyAnswer = { key: "pharmacies", label: "Is it in pharmacies?", text: pharmacyReplyToCopy() };

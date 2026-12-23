@@ -20,6 +20,7 @@ import {
   commentStanding,
   commentTeamWords,
   SATOSLIM_DEFAULT_COMMENT_REPLY,
+  SATOSLIM_PHARMACY_REPLY,
   type CommentPreview,
   type CommentPreviewRow,
   type CommentSettings,
@@ -37,7 +38,7 @@ function tryWords(text: string, toRead: boolean, trial: CommentTrial | null): st
   if (trial?.action === "team") return "It could not be read twice just now, so it would go to the team's list.";
   if (toRead) return "Phoenix's rules do not understand it, so it is read twice more. Press Read it twice to see what comes of it.";
   const verdict = readComment(text);
-  if (verdict.action === "reply") return "Gets the private reply.";
+  if (verdict.action === "reply") return verdict.about === "pharmacies" ? "Gets the pharmacy reply: it asks only about pharmacies." : "Gets the private reply.";
   if (verdict.action === "none") return "Left alone: Phoenix finds no question in it.";
   return `Goes to the team's list, never answered automatically: ${commentTeamWords(verdict.why)}.`;
 }
@@ -172,7 +173,7 @@ export function SatoslimCommentRepliesPanel({
   return (
     <SatoslimPanel
       title="The switch and the reply"
-      description="Every five minutes Phoenix reads the new comments under Satoslim's posts and running ads. Whoever asks the price, the details or how to order gets one private message: on Instagram one per person in seven days, on Facebook one per comment, because Facebook hides who writes. A comment its own rules do not understand is read twice more, separately, and answered only when both readings find a price question."
+      description="Every five minutes Phoenix reads the new comments under Satoslim's posts and running ads. Whoever asks the price, the details or how to order gets one private message: on Instagram one per person in seven days, on Facebook one per comment, because Facebook hides who writes. A comment its own rules do not understand is read twice more, separately, and answered only when both readings find a price question. Whoever asks only about pharmacies gets the pharmacy reply below instead of the prices."
     >
       <div className="space-y-5 p-4 sm:p-5">
         {error ? (
@@ -243,6 +244,10 @@ export function SatoslimCommentRepliesPanel({
             <p className="text-sm font-bold text-slate-900">What the person reads</p>
             <p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-800" dir="rtl">
               {commentReplyText(draft, "facebook")}
+            </p>
+            <p className="mt-4 border-t border-slate-200 pt-4 text-sm font-bold text-slate-900">What the person reads who asks only about pharmacies</p>
+            <p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-800" dir="rtl" lang="ar">
+              {commentReplyText(SATOSLIM_PHARMACY_REPLY, "facebook")}
             </p>
           </div>
         </div>

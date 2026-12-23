@@ -1389,6 +1389,9 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   asks the price under a Satoslim post or running ad. Health questions, complaints, shops asking for a quantity and
   anything else Phoenix does not understand are never answered by Phoenix: they wait on Hossam Reda's page.
   ON since 23 Dec 2026, 08:32, on his "Switch on the replies"; `/admin/satoslim/comments` turns it off and on.
+- **The pharmacy reply** (owner, 23 Dec 2026: "Yes, send it"): a comment that asks only whether it is in pharmacies gets
+  `SATOSLIM_PHARMACY_REPLY` (`comments/rules.ts`) in place of the prices. The shapes are `ASKS_ABOUT_PHARMACIES`
+  (`comments/sentences.ts`); the examples it is held to are in `tests/support/satoslim-comment-corpus.ts`.
 - **The two readings** (owner, 23 Dec 2026: "Yes, build it"): a comment the rules call "unclear" is read by two
   different models, one after the other (`comments/readings.ts`), and gets the message only when both say it is a price
   question. Satoslim's own Anthropic key pays, alone: with no credit there, every such comment goes to Hossam Reda and
@@ -1414,8 +1417,8 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   `src/lib/satoslim-orders/access.ts` moves the page, the button, the menu row and the bell together. He
   already has full access to the Satoslim Facebook page (read from Meta 23 Dec 2026: moderate, messages, manage); anybody
   else named there needs it from the page's admin.
-- **Change a ready answer to a health question:** `src/lib/satoslim-orders/comments/ready-answers.ts`, only on his yes to the
-  exact words, then move the fingerprint in `testReadyAnswers` (`tests/satoslim-comment-replies.test.ts`). They repeat the
+- **Change a ready answer:** the five health ones are in `src/lib/satoslim-orders/comments/ready-answers.ts`, the pharmacy
+  one is `SATOSLIM_PHARMACY_REPLY` in `comments/rules.ts`, because Phoenix sends it too. Only on his yes to the exact words, then move the fingerprint in `testReadyAnswers` (`tests/satoslim-comment-replies.test.ts`). The health ones repeat the
   store page's own warning and end at "ask your doctor".
 - **What is kept:** `forgetOldComments` (`comments/store.ts`) runs before every run, with the switch off too: the words
   and the link go after 30 days, 90 on the team's list. Meta's id of the person goes after 8 days, but whoever still
