@@ -216,6 +216,26 @@ export async function isTelegramConnected(access: Pick<AccessContext, "hrId" | "
   }
 }
 
+/**
+ * Which of these people Telegram reaches today, upper-case HR ids: a row that DELIVERS
+ * (isLiveTelegramConnection), so somebody who pressed Connect and never pressed START is not in it.
+ * An unreadable table THROWS — "nobody is connected" would be a false answer (a manager's own reps on
+ * Phoenix CRM's first page, owner 24 Dec 2026).
+ */
+export async function telegramReachedHrIds(hrIds: readonly string[]): Promise<Set<string>> {
+  const keys = [...new Set(hrIds.flatMap((hrId) => hrIdLookupKeys(hrId)))];
+  const reached = new Set<string>();
+  for (let start = 0; start < keys.length; start += 200) {
+    const { data, error } = await getSupabaseAdmin()
+      .from("telegram_connections")
+      .select("hr_id, status, telegram_chat_id")
+      .in("hr_id", keys.slice(start, start + 200));
+    if (error) throw error;
+    for (const row of data ?? []) if (isLiveTelegramConnection(row)) reached.add(String(row.hr_id).trim().toUpperCase());
+  }
+  return reached;
+}
+
 export async function saveNotificationPreferences(
   access: Pick<AccessContext, "hrId" | "loginId">,
   input: Partial<Pick<NotificationPreferences, "emailEnabled" | "inAppEnabled" | "preferredChannel" | "pushEnabled" | "quietHoursEnd" | "quietHoursStart" | "telegramEnabled">>,

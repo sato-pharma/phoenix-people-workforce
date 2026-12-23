@@ -4,6 +4,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { stripComments } from "./support/comment-strip.ts";
 
 import { DIRECTIONS_BASE_URL, directionsPlace, directionsUrl } from "../src/lib/phoenix-crm/directions.ts";
+import { buildOrgIndex, type OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
+import { showsTeamTelegram, teamTelegramOf, teamTelegramOffered, teamTelegramPeople, teamTelegramTitle } from "../src/lib/phoenix-crm/team-telegram.ts";
 import { showsTelegramCard, TELEGRAM_CARD_LATER_KEY, telegramCardLaterToday, telegramCardOffered } from "../src/lib/phoenix-crm/telegram-card.ts";
 import { weekProgressOf, weekProgressParts, type WeekVisit } from "../src/lib/phoenix-crm/week-progress.ts";
 
@@ -229,7 +231,7 @@ export function runPhoenixCrmFieldReachTests() {
 
     // The server says whether he is connected — the very row the Notification Settings panel reads.
     const settings = source("src/lib/notifications/settings.ts");
-    const connected = settings.slice(settings.indexOf("export async function isTelegramConnected("), settings.indexOf("export async function saveNotificationPreferences("));
+    const connected = settings.slice(settings.indexOf("export async function isTelegramConnected("), settings.indexOf("export async function telegramReachedHrIds("));
     assert.ok(connected.includes('.from("telegram_connections")'), "it reads the connection row");
     assert.ok(connected.includes('.eq("user_id", userId)') && connected.includes('.order("updated_at", { ascending: false })'), "keyed and ordered exactly as getNotificationSettings reads it");
     assert.ok(connected.includes('.status === "connected"'), "connected means connected — a pending link is not");
@@ -273,6 +275,68 @@ export function runPhoenixCrmFieldReachTests() {
     const chooser = source("src/components/phoenix-crm/module-chooser.tsx");
     assert.ok(chooser.includes(drawn), "and the chooser, Phoenix CRM's own first page");
     assert.equal(chooser.includes('"use client"'), false, "which stays a server component");
+  }
+
+  // ── 4. A manager's own reps without Telegram (owner, 24 Dec 2026) ──────────────────────────────
+  {
+    const viewer = { isSuperAdmin: false, isTestPersona: false, isManager: false };
+    assert.equal(teamTelegramOffered({ ...viewer, isManager: true }), true, "a manager reads it");
+    assert.equal(teamTelegramOffered(viewer), false, "a rep never does");
+    assert.equal(teamTelegramOffered({ ...viewer, isManager: true, isSuperAdmin: true }), false);
+    assert.equal(teamTelegramOffered({ ...viewer, isManager: true, isTestPersona: true }), false);
+
+    const seat = (seatId: string, tier: string, path: string[], occupantHrId: string | null, areaName: string | null = null): OrgSeat => ({
+      seatId, tier, path, occupantHrId, areaName, parentSeatId: path.at(-2) ?? null, lineCode: "CNS", lineName: "CNS", regionName: null, seatLabel: null,
+    });
+    const org = buildOrgIndex([
+      seat("N", "NSM", ["N"], "NSM-1"),
+      seat("D1", "DM", ["N", "D1"], "DM-1"),
+      seat("D2", "DM", ["N", "D2"], null),
+      seat("R1", "REP", ["N", "D1", "R1"], "REP-1", "Cairo 1"),
+      // A handover seat: two people hold it, and both are his reps.
+      seat("R2", "REP", ["N", "D1", "R2"], "REP-2", "Cairo 2"),
+      seat("R2", "REP", ["N", "D1", "R2"], "REP-3", "Cairo 2"),
+      // The same person on a second seat, and a vacant one.
+      seat("R3", "REP", ["N", "D1", "R3"], "REP-1", "Cairo 3"),
+      seat("R4", "REP", ["N", "D1", "R4"], null, "Cairo 4"),
+      seat("R5", "REP", ["N", "D2", "R5"], "REP-5", "Giza 1"),
+    ]);
+    const ids = (manager: string) => teamTelegramPeople(org, org.territories, manager).map((person) => person.hrId).sort();
+    assert.deepEqual(ids("dm-1"), ["REP-1", "REP-2", "REP-3"], "his own reps, once each, both people of a shared seat, no vacancy");
+    assert.deepEqual(ids("NSM-1"), ["REP-5"], "the manager above reads only the district that has no manager of its own");
+    assert.deepEqual(ids("REP-1"), [], "a rep has nobody");
+
+    const people = teamTelegramPeople(org, org.territories, "DM-1");
+    const team = teamTelegramOf(people, new Set(["REP-2"]), (hrId) => `Name ${hrId}`);
+    assert.deepEqual(team, { reps: 3, missing: [{ name: "Name REP-1", area: "Cairo 1" }, { name: "Name REP-3", area: "Cairo 2" }] });
+    assert.equal(showsTeamTelegram(team), true);
+    assert.equal(showsTeamTelegram(teamTelegramOf(people, new Set(["REP-1", "REP-2", "REP-3"]), String)), false, "everybody connected: gone");
+    assert.equal(showsTeamTelegram(null), false, "not his, or unreadable: nothing drawn");
+    assert.equal(showsTeamTelegram(undefined), false, "the counts still on their way: nothing drawn");
+    assert.equal(teamTelegramOf([], new Set(), String), null, "nobody under him: no list");
+
+    const title = (reps: number, missing: number) => teamTelegramTitle({ reps, missing: Array.from({ length: missing }, () => ({ name: "A", area: null })) });
+    assert.equal(title(6, 3), "3 of your 6 reps do not get Phoenix CRM messages on Telegram");
+    assert.equal(title(6, 1), "1 of your 6 reps does not get Phoenix CRM messages on Telegram");
+    assert.equal(title(4, 4), "None of your 4 reps get Phoenix CRM messages on Telegram");
+    assert.equal(title(1, 1), "Your rep does not get Phoenix CRM messages on Telegram");
+
+    const read = source("src/lib/phoenix-crm/server/team-telegram.ts");
+    const settingsSource = source("src/lib/notifications/settings.ts");
+    assertBefore(read, "return null;", "telegramReachedHrIds(hrIds)", "a viewer it is not for costs no read and receives nothing");
+    const reachedRead = settingsSource.slice(settingsSource.indexOf("export async function telegramReachedHrIds("), settingsSource.indexOf("export async function saveNotificationPreferences("));
+    assert.ok(reachedRead.includes("if (isLiveTelegramConnection(row)) reached.add("), "pressed Connect and never START is still missing");
+    assert.ok(reachedRead.includes("if (error) throw error;"), "an unreadable table throws, never 'nobody is connected'");
+    assert.match(read, /catch \(error\) \{[\s\S]*return null;/, "an unreadable status is never 'not connected'");
+    assert.doesNotMatch(read, /createSystemNotification|notifyPhoenixCrm|sendPhoenixEmail|\.(insert|update|upsert|delete)\(/, "it tells nobody and writes nothing");
+    assert.ok(source("src/lib/phoenix-crm/server/overview.ts").includes("loadTeamTelegramOrNull(viewer),"), "read beside the counts, never before the page answers");
+    assert.ok(
+      source("src/components/phoenix-crm/module-chooser.tsx").includes("{showsTeamTelegram(overview.teamTelegram) ? <TeamTelegramList team={overview.teamTelegram} /> : null}"),
+      "at the top of Phoenix CRM's first page",
+    );
+    const list = source("src/components/phoenix-crm/team-telegram-list.tsx");
+    assert.doesNotMatch(list, /rounded(?!-none)/, "square corners");
+    assert.doesNotMatch(list, /truncate|text-ellipsis|…/, "no name cut short");
   }
 
   console.log("phoenix-crm field reach: OK");
