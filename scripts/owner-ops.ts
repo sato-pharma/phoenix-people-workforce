@@ -1083,7 +1083,9 @@ async function runEnterMissedVisits(plan: Extract<OwnerOpsPlan, { job: "enter-mi
   for (const day of days) {
     const form = forms.get(day)!;
     if (form.blockedReason) problems.push(`${day}: ${form.blockedReason}`);
-    if (form.activityIsRepsOwn) console.log(`  ${day}: the rep recorded a day activity himself (${JSON.stringify(form.dayActivity)})`);
+    for (const activity of [form.dayActivity, ...form.dayActivities]) {
+      if (activity && !activity.enteredByAdmin) console.log(`  ${day}: the rep recorded a day activity himself (${JSON.stringify(activity)})`);
+    }
     console.log(`\n${day} — plan ${form.planSent ? "sent" : "NOT sent"} for this day`);
     for (const visit of visits.filter((entry) => entry.date === day)) {
       const customer = form.customers.find((option) => option.customerId === visit.customerId);
