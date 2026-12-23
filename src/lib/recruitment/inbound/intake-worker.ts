@@ -196,6 +196,7 @@ async function processWhatsAppRow(payload: WhatsAppQueuePayload, row: InboundQue
           candidateId: result.candidateId,
           contactName: payload.contactName,
           cvWamid: payload.wamid,
+          lastTry: shouldDeadLetter(row.attempts, row.max_attempts),
           phoneNumberId: payload.deliveredToPhoneNumberId,
           queuedAt: row.created_at,
           senderPhone: payload.from ? `+${payload.from}` : null,

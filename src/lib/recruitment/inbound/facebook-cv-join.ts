@@ -48,27 +48,65 @@ function nameWords(name: string): string[] {
   return containsArabicLetter(own) ? personNameWords(own).map((part) => part.word) : latinNameWords(own);
 }
 
+/** The given name as it was typed. Two that differ in a letter or a script may be two brothers. */
+function givenNameAsTyped(name: string): string | undefined {
+  if (containsArabicLetter(name)) return nameWords(name)[0];
+  return untitled(name).toLowerCase().replace(/['’`]/g, "").split(/[^\p{L}]+/u).find((word) => latinNameWords(word).length > 0);
+}
+
+/**
+ * Given names another one hides behind in English: Omar and عمار, Osama and أسماء, Eman and أيمن, Sameer and Samer.
+ * They are brothers and sisters on one family's phone, so each of these is itself only as it is typed here.
+ */
+const EASILY_ANOTHERS: ReadonlyMap<string, string> = new Map(
+  Object.entries({
+    اسماء: "asmaa asma",
+    امير: "amir ameer",
+    ايمان: "eman iman emaan",
+    سعيد: "saeed said saied saeid",
+    سلمي: "salma",
+    سليم: "selim salim saleem",
+    سمير: "samir sameer",
+    علاء: "alaa",
+    عمار: "ammar",
+    عمر: "omar omer umar",
+    عمرو: "amr amro",
+    كريم: "karim kareem karem kariem",
+    كمال: "kamal",
+    مني: "mona muna",
+    ناصر: "nasser naser",
+  }).flatMap(([name, typed]) => [name, ...typed.split(" ")].map((spelling): [string, string] => [spelling, name])),
+);
+
+function sameGivenName(left: string, right: string): boolean {
+  const [ofLeft, ofRight] = [left, right].map((name) => EASILY_ANOTHERS.get(givenNameAsTyped(name) ?? ""));
+  if (ofLeft || ofRight) return ofLeft === ofRight;
+  const [[a], [b]] = [nameWords(left), nameWords(right)];
+  return Boolean(a && b) && samePersonNameWord(a, b);
+}
+
+/** "Aly" is Ali, "Moustafa" Mostafa, "Jamal" Gamal: their consonants are the same. For a father's name, never the person's own. */
+function sameFamilyWord(left: string, right: string): boolean {
+  const consonants = (word: string) => word.replace(/[aeiouy]/g, "").replace(/j/g, "g").replace(/q/g, "k");
+  const bothLatin = !containsArabicLetter(left) && !containsArabicLetter(right);
+  return samePersonNameWord(left, right) || (bothLatin && consonants(left) === consonants(right));
+}
+
 /**
  * Do two full names, each in Arabic or English, belong to one person? The same given name first, then every
  * other word of the shorter name inside the longer one, in order: "Mohamed Hassan" is "محمد أحمد علي حسن".
  * A father, a brother or a wife on the same handset has another given name. One word is never enough.
  */
-export function sameApplicantName(left: string, right: string): boolean {
+export function sameApplicantName(left: string, right: string, sameWord = samePersonNameWord): boolean {
   const [short, long] = [nameWords(left), nameWords(right)].sort((a, b) => a.length - b.length);
-  if (short.length < 2 || !samePersonNameWord(short[0], long[0])) return false;
+  if (short.length < 2 || !sameGivenName(left, right)) return false;
   let at = 1;
   for (const word of short.slice(1)) {
-    while (at < long.length && !samePersonNameWord(word, long[at])) at += 1;
+    while (at < long.length && !sameWord(word, long[at])) at += 1;
     if (at >= long.length) return false;
     at += 1;
   }
   return true;
-}
-
-/** The given name as it was typed. Two that differ in a letter or a script may be two brothers. */
-function givenNameAsTyped(name: string): string | undefined {
-  if (containsArabicLetter(name)) return nameWords(name)[0];
-  return untitled(name).toLowerCase().split(/[^\p{L}]+/u).find((word) => latinNameWords(word).length > 0);
 }
 
 type ReadCv = { fields: ExtractedCandidateFields } | null;
@@ -118,21 +156,20 @@ function shareANumber(a: Page, b: Page): boolean {
 const shareAnEmail = (a: Page, b: Page) => a.contacts.some((x) => x.email && b.contacts.some((y) => x.email === y.email));
 
 /**
- * Do two pages belong to one person, with nothing left to doubt?
- *   * The same email, unless the given names differ.
- *   * Or the same name, when nothing printed speaks against it. When both print a number, or both an email, and
- *     they are not the same, the name has to be three words long with the given name spelled alike: "Ahmed
- *     Mohamed" is half of Egypt.
- * 🔴 A shared number alone is nobody's proof: a sister prints the family's too, and a name the reader could not
- * read, or one behind a title nobody listed above, looks like no difference at all.
+ * Do two pages belong to one person, with nothing left to doubt? The name must be the same, always.
+ *   * With a number or an email they share, a father's name may be spelled another way.
+ *   * When both print a number, or both an email, and none is shared, the name has to be three words long with the
+ *     given name typed alike: "Ahmed Mohamed" is half of Egypt.
+ * 🔴 A shared number or email alone is nobody's proof: a sister prints the family's number, an agency prints its own
+ * email on every CV it sends, and a name the reader could not read looks like no difference at all.
  */
 function clearlyOnePerson(a: Page, b: Page): boolean {
-  const [aWords, bWords] = [nameWords(a.name), nameWords(b.name)];
-  if (shareAnEmail(a, b)) return !aWords[0] || !bWords[0] || samePersonNameWord(aWords[0], bWords[0]);
+  if (shareANumber(a, b) || shareAnEmail(a, b)) return sameApplicantName(a.name, b.name, sameFamilyWord);
   if (!sameApplicantName(a.name, b.name)) return false;
   const bothPrint = (kind: "email" | "phone") => [a, b].every((page) => page.contacts.some((contact) => contact[kind]));
-  if (shareANumber(a, b) || (!bothPrint("email") && !bothPrint("phone"))) return true;
-  return Math.min(aWords.length, bWords.length) >= 3 && givenNameAsTyped(a.name) === givenNameAsTyped(b.name);
+  if (!bothPrint("email") && !bothPrint("phone")) return true;
+  const words = Math.min(nameWords(a.name).length, nameWords(b.name).length);
+  return words >= 3 && givenNameAsTyped(a.name) === givenNameAsTyped(b.name);
 }
 
 /** Two CVs sent from one phone. False is a doubt as much as a no. */
@@ -148,10 +185,11 @@ export function clearlyOnePersonsCvs(left: ReadCv, right: ReadCv, chatName: stri
  */
 export function clearlyTheSendersCv(read: ReadCv, sender: { chatName: string | null; phone: string | null }): boolean {
   const cv = printedOnTheCv(read, null, sender.chatName);
-  const [theirs, [printed]] = [nameWords(sender.chatName ?? ""), nameWords(cv.name)];
-  if (!printed) return false;
-  const isTheGivenName = theirs.length > 0 && samePersonNameWord(theirs[0], printed);
-  if (theirs.length === 1 ? isTheGivenName : sameApplicantName(sender.chatName ?? "", cv.name)) return true;
+  const chatName = sender.chatName ?? "";
+  const theirs = nameWords(chatName);
+  if (nameWords(cv.name).length === 0) return false;
+  const isTheGivenName = sameGivenName(chatName, cv.name);
+  if (theirs.length === 1 ? isTheGivenName : sameApplicantName(chatName, cv.name)) return true;
   const phone = normalizePhone(sender.phone);
   if (!phone || !shareANumber({ contacts: [{ email: null, phone, sure: true }], name: "" }, cv)) return false;
   return theirs.length === 0 || isTheGivenName;
