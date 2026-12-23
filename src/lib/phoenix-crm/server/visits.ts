@@ -1359,10 +1359,7 @@ export async function loadVisitForm(viewer: PhoenixCrmViewer, raw: { seatId: unk
   // too. An unreadable answer leaves the option as it was; the save still asks for itself.
   const occupantLeftRead =
     enteredAs === "manager" && !isVacantTerritory(seat) && !isTest
-      ? departedBy([seat.occupantHrId], today).then(
-          (departed) => departed.has(personKey(seat.occupantHrId) ?? ""),
-          () => false,
-        )
+      ? everyOccupantLeft(seatOccupants(seat), today).catch(() => false)
       : Promise.resolve(false);
   // His pharmacies with what each has on file, read ONCE: the name suggestions read the same rows.
   const pharmaciesOnFileRead = loadPharmaciesOnFile(seat.seatId, isTest);
@@ -1661,6 +1658,13 @@ async function isFirstVisitSubmittedBy(actorHrId: string, visitId: string, isTes
  * in the comment, which IS carried; the rest start folded, and the form says in one line what this
  * record keeps (`MANAGER_OWN_VISIT_ON_VACANT_LINE`) before he fills any of it in.
  */
+/** Whether EVERYONE on a seat has left by a day: a handover seat with one rep still working it is not left. */
+async function everyOccupantLeft(occupants: ReadonlyArray<string>, day: string): Promise<boolean> {
+  if (occupants.length === 0) return false;
+  const departed = await departedBy(occupants, day);
+  return occupants.every((hrId) => departed.has(personKey(hrId) ?? ""));
+}
+
 async function fileAsOwnSingleVisit(viewer: PhoenixCrmViewer, visitId: string, visit: VisitDraft, isTest: boolean): Promise<SavedVisit> {
   const slotId = await plannedSingleVisitSlotFor(viewer, visit.customerId, isTest);
   await logManagerVisit(viewer, {
@@ -1761,7 +1765,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   // with Omayma and highlight that she resigned") — the Visit Report marks her "Resigned on <date>".
   const occupantLeft =
     enteredAs === "manager" && visit.kind === "single" && !isVacantTerritory(seat) && !isTest
-      ? (await departedBy([seat.occupantHrId], viewer.visitDay)).has(personKey(seat.occupantHrId) ?? "")
+      ? await everyOccupantLeft(seatOccupants(seat), viewer.visitDay)
       : false;
   if (enteredAs === "manager" && visit.kind === "single" && (await managerOwnVisitClosedNow(viewer))) {
     // 🔴 EXCEPT WHERE NOBODY HOLDS THE SEAT (owner, 2026-10-19). Double and Chain need a rep, so on a

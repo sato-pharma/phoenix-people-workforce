@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
   COARSE_ACCURACY_METERS,
@@ -25,8 +26,10 @@ import {
 } from "../src/lib/phoenix-crm/location-integrity.ts";
 import { PHOENIX_CRM_DAY_ACTIVITIES } from "../src/lib/phoenix-crm/day-activities.ts";
 import { parseCapturedFix } from "../src/lib/phoenix-crm/entry-rules.ts";
+import { HISTORY_RETRY_WAITS_MS, readUntilWhole } from "../src/lib/phoenix-crm/server/history-retry.ts";
 import { probeLocationReader, readLocationReaderAnswer } from "../src/lib/phoenix-crm/location-reader-probe.ts";
 import { countedIntegrityFlags } from "../src/lib/rep-ranks/field-quality.ts";
+import { stripComments } from "./support/comment-strip.ts";
 
 /**
  * Phoenix CRM — the mock-location and GPS-plausibility checks.
@@ -84,7 +87,7 @@ function judge(input: {
   });
 }
 
-export function runPhoenixCrmLocationIntegrityTests(): void {
+export async function runPhoenixCrmLocationIntegrityTests(): Promise<void> {
   // ── Layer 1 — the phone's own confession ──────────────────────────────────────────────────────
 
   {
@@ -858,6 +861,47 @@ export function runPhoenixCrmLocationIntegrityTests(): void {
     // not excuse it, because a replaced reader is not a precision finding.
     assert.deepEqual(countedIntegrityFlags(["location_reader_replaced"], 18), ["location_reader_replaced"], "it costs the Integrity score");
     assert.deepEqual(countedIntegrityFlags(["location_reader_replaced"], 2000), ["location_reader_replaced"], "even on an approximate fix");
+  }
+
+  // ── A history read that failed is asked again before the capture is judged (23 Dec 2026) ─────────
+  {
+    const slept: number[] = [];
+    const sleep = async (ms: number) => void slept.push(ms);
+    const script = (answers: Array<number | "throw">) => {
+      let call = 0;
+      return async () => {
+        const answer = answers[Math.min(call, answers.length - 1)];
+        call += 1;
+        if (answer === "throw") throw new Error("connection dropped (expected by this test)");
+        return { value: `ask ${call}`, unread: answer };
+      };
+    };
+
+    const whole = await readUntilWhole(script([0]), HISTORY_RETRY_WAITS_MS, sleep);
+    assert.deepEqual(whole, { value: "ask 1", unread: 0, asks: 1 }, "a history read whole is asked once");
+    assert.deepEqual(slept, [], "and nothing waits");
+
+    const second = await readUntilWhole(script([2, 0]), HISTORY_RETRY_WAITS_MS, sleep);
+    assert.deepEqual(second, { value: "ask 2", unread: 0, asks: 2 }, "two reads failed: it is asked again, and the whole answer is the one judged");
+    assert.deepEqual(slept, [HISTORY_RETRY_WAITS_MS[0]], "after the first wait");
+
+    slept.length = 0;
+    const short = await readUntilWhole(script([3, 1, 2]), HISTORY_RETRY_WAITS_MS, sleep);
+    assert.equal(short.asks, HISTORY_RETRY_WAITS_MS.length + 1, "the asks stop when the waits run out");
+    assert.deepEqual([short.value, short.unread], ["ask 2", 1], "still short: the FULLEST answer is kept, never a later, emptier one");
+    assert.deepEqual(slept, [...HISTORY_RETRY_WAITS_MS]);
+
+    const thrown = await readUntilWhole(script(["throw", 0]), HISTORY_RETRY_WAITS_MS, sleep);
+    assert.deepEqual([thrown.value, thrown.unread, thrown.asks], ["ask 2", 0, 2], "an ask that throws is asked again like any other");
+
+    const never = await readUntilWhole(script(["throw"]), HISTORY_RETRY_WAITS_MS, sleep);
+    assert.equal(never.value, null, "every ask threw: there is no answer");
+    assert.ok(never.unread > 0, "and it reads as unread, never as whole");
+
+    const judge = stripComments(readFileSync(new URL("../src/lib/phoenix-crm/server/location-integrity.ts", import.meta.url), "utf8"));
+    assert.ok(judge.includes("await readUntilWhole(() => loadHistory(repHrId, input.fix, input.isTest, heldSender), waitsMs)"), "the judgement asks through it");
+    assert.ok(judge.includes("if (result.error) unread += 1;"), "a failed history read is counted, never read as empty");
+    assert.ok(judge.includes('event: "phoenix_crm_location_integrity_unjudged"'), "and a capture still short is logged as unjudged");
   }
 
   console.log("phoenix-crm location integrity: OK");

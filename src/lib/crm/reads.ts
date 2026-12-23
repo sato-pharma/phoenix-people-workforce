@@ -29,7 +29,7 @@ import { IREPORTS360_VISIT_SOURCE, isPhoenixNativeVisitRow } from "@/lib/crm/pho
 import { isCrmSchemaMissingError, isCrmVisitsSchemaReady } from "@/lib/crm/schema";
 import { CRM_VISIT_TYPE_FILTER_CODES, CRM_VISIT_TYPE_OPTIONS, resolveVisitTypeLabel } from "@/lib/crm/visit-types";
 import { getLatestVisitsSyncRuns } from "@/lib/crm/admin";
-import { addDaysIso, hasRealVendorTime, todayIso } from "@/lib/crm/dates";
+import { addDaysIso, cairoTodayIso, hasRealVendorTime } from "@/lib/crm/dates";
 import { canonicalHrIdKey, hrIdLookupKeys } from "@/lib/hr-id";
 import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
 import { logError } from "@/lib/observability/log";
@@ -2040,7 +2040,7 @@ const VISITS_REPORT_TYPE_OPTIONS: string[] = [...CRM_VISIT_TYPE_OPTIONS];
 export async function getVisitsReportData(
   input: VisitsReportFilterInput & { page?: number; pageSize?: number },
 ): Promise<VisitsReportData> {
-  const today = todayIso();
+  const today = cairoTodayIso();
   const dateFrom = input.dateFrom || addDaysIso(today, -30);
   const dateTo = input.dateTo || today;
   const page = Math.max(1, input.page ?? 1);
@@ -2099,7 +2099,7 @@ export async function getVisitsReportData(
 /** Same filter logic as getVisitsReportData but unpaginated, capped at MAX_EXPORT_ROWS —
  * never silently drops data past the cap without saying so via `truncated`. */
 export async function getVisitsReportExportRows(input: VisitsReportFilterInput): Promise<VisitsReportExportResult> {
-  const today = todayIso();
+  const today = cairoTodayIso();
   const dateFrom = input.dateFrom || addDaysIso(today, -30);
   const dateTo = input.dateTo || today;
 

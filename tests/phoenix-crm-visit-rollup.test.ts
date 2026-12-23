@@ -17,7 +17,9 @@ import {
   VISIT_ROLLUP_CRON,
   VISIT_ROLLUP_EVENT_TYPE,
   VISIT_ROLLUP_JOB_SLUG,
+  VISIT_ROLLUP_MAX_CATCH_UP_HOURS,
   VISIT_ROLLUP_MAX_LINES,
+  visitRollupHoursToSend,
   type RollupVisitRow,
 } from "../src/lib/phoenix-crm/visit-rollup-rules.ts";
 import { stripComments } from "./support/comment-strip.ts";
@@ -234,18 +236,35 @@ export function runPhoenixCrmVisitRollupTests(): void {
     assert.doesNotMatch(runner, /seatId: row\.seat_id, repHrId: row\.rep_hr_id/, "never the rep column alone");
   }
 
-  // ── 8 · the hour is the hour a visit was SAVED in, never the time it is dated at ──────────────────
-  // A visit can be dated before its save arrived: one logged with the place photo taken while validating
-  // is dated at that photo, and one captured with no signal at the capture. Read by `captured_at`, a visit
-  // validated at 10:50 and logged at 11:05 fell in the 10:00 hour, whose summary had already gone out, and
-  // the 11:00 hour never held it — so it was in no manager's summary at all.
+  // ── 8 · a missed tick is caught up: every completed hour since the last success, capped ──────────
+  {
+    const at = (iso: string) => new Date(iso);
+    const starts = (last: string | null, now: string, max?: number) =>
+      visitRollupHoursToSend(last ? at(last) : null, at(now), max).map((hour) => hour.toISOString().slice(0, 13));
+
+    assert.deepEqual(starts("2026-10-05T12:49:20Z", "2026-10-05T13:49:05Z"), ["2026-10-05T12"], "a normal tick reports the previous hour alone");
+    assert.deepEqual(
+      starts("2026-10-05T10:49:20Z", "2026-10-05T13:49:05Z"),
+      ["2026-10-05T10", "2026-10-05T11", "2026-10-05T12"],
+      "two missed ticks: the hours they would have reported, then this one's, oldest first",
+    );
+    assert.deepEqual(starts(null, "2026-10-05T13:49:05Z"), ["2026-10-05T12"], "no heartbeat read: the previous hour, as before");
+    assert.deepEqual(starts("2026-10-05T13:49:01Z", "2026-10-05T13:49:05Z"), ["2026-10-05T12"], "a second fire in the same hour repeats that hour, which its key silences");
+    assert.deepEqual(starts("2026-10-05T14:10:00Z", "2026-10-05T13:49:05Z"), ["2026-10-05T12"], "a last success in the future is not believed");
+    assert.equal(starts("2026-10-01T00:00:00Z", "2026-10-05T13:49:05Z").length, VISIT_ROLLUP_MAX_CATCH_UP_HOURS, "a long outage is capped");
+    assert.equal(starts("2026-10-01T00:00:00Z", "2026-10-05T13:49:05Z").at(-1), "2026-10-05T12", "and the cap keeps the newest hours");
+    assert.deepEqual(starts("2026-10-05T10:49:20Z", "2026-10-05T13:49:05Z", 2), ["2026-10-05T11", "2026-10-05T12"]);
+
+    const runner = stripComments(readFileSync(new URL("../src/lib/phoenix-crm/server/visit-rollup.ts", import.meta.url), "utf8"));
+    assert.match(runner, /visitRollupHoursToSend\(await lastSuccessAt\(\), now\)/, "the runner asks the rule for its hours");
+    assert.match(runner, /\.gte\("created_at", windowStart\.toISOString\(\)\)\s*\.lt\("created_at", windowEnd\.toISOString\(\)\)/, "and each hour is read by when the visit reached the server");
+  }
+
+  // ── 9 · a missed visit entered later is not announced under the hour it was typed in ─────────────
+  // A person's own visit belongs to the hour it was saved in, whatever it is dated at (section 8 pins the
+  // read). A visit the Super Admin entered for a day the rep missed is dated on that day and saved now.
   {
     const runner = stripComments(readFileSync(new URL("../src/lib/phoenix-crm/server/visit-rollup.ts", import.meta.url), "utf8"));
-    assert.match(
-      runner,
-      /\.gte\("created_at", windowStart\.toISOString\(\)\)\s*\.lt\("created_at", windowEnd\.toISOString\(\)\)/,
-      "🔴 the window is read on the moment the row was saved",
-    );
     assert.doesNotMatch(runner, /\.(gte|lt)\("captured_at"/, "and never on the time the visit is dated at");
     assert.match(
       runner,
