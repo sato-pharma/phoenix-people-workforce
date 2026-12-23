@@ -2021,10 +2021,10 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   const formBody = functionBody(visits, "export async function loadVisitForm(");
   assert.match(
     formBody,
-    /enteredAs === "manager" && !isVacantTerritory\(seat\) && !isTest\s*\? departedBy\(\[seat\.occupantHrId\], today\)/,
-    "read exactly where the save reads it: a manager, a seat somebody holds, the real world",
+    /enteredAs === "manager" && !isVacantTerritory\(seat\) && !isTest\s*\? everyOccupantLeft\(seatOccupants\(seat\), today\)/,
+    "read exactly where the save reads it: a manager, a seat somebody holds, the real world — and everyone on it, so a handover seat with one rep still working is not left",
   );
-  assert.match(formBody, /\(\) => false,/, "and an unreadable answer leaves the option as it was, never fails the form");
+  assert.match(formBody, /everyOccupantLeft\(seatOccupants\(seat\), today\)\.catch\(\(\) => false\)/, "and an unreadable answer leaves the option as it was, never fails the form");
   const saveBody = functionBody(visits, "export async function saveVisit(");
   assert.match(
     saveBody,
