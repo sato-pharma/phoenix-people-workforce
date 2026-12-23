@@ -677,4 +677,10 @@ export function runRepRanksTests() {
   assert.match(read, /if \(scored < RANK_MIN_ACTIVE_DAYS\.month\) continue;/, "a running month under five working days stays out of the rolling score");
   assert.ok(computeCode.includes("await unfinishedWindows(anchor)"), "the nightly run finishes a period whose own closing night failed");
   assert.ok(computeCode.includes("await refuseClosedWindow(monthWindow, input.force)"), "a backfill of a closed month is refused unless forced");
+  const cronRoute = readFileSync(new URL("../app/api/cron/rep-ranks/route.ts", import.meta.url), "utf8");
+  assert.match(
+    cronRoute,
+    /if \(backfill\) \{[\s\S]*?status: 400[\s\S]{0,30}\}\s*const result = await withDeadMansSwitch/,
+    "a backfill value that names no period is refused with 400: it never falls through to the nightly rebuild and answers success",
+  );
 }

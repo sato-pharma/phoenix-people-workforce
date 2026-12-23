@@ -23,7 +23,8 @@ const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 // cuts the request at 30 s; the server finishes the work and the dead-man's switch is the witness
 // (docs/observability.md). `?backfill=YYYY-MM` rebuilds one past month instead, and `?backfill=YYYY-Q4`
 // or `YYYY-S2` one quarter or half year — the same CRON_SECRET guard, run by hand. A period that already
-// closed is final and is refused (409) unless `&force=1` is added.
+// closed is final and is refused (409) unless `&force=1` is added. A `backfill` value in none of those
+// shapes is refused (400) and runs nothing.
 export async function GET(request: Request) {
   const denied = assertCronAuthorized(request, "cron/rep-ranks");
   if (denied) return denied;
@@ -39,6 +40,12 @@ export async function GET(request: Request) {
     if (backfill) {
       const result = await backfillRepRanksPeriod({ key: backfill, todayIso, force });
       if (result) return NextResponse.json({ success: true, backfill, ...result });
+      // A value that names no period runs nothing: falling through here ran the nightly rebuild and
+      // answered success, so a mistyped repair looked done.
+      return NextResponse.json(
+        { success: false, error: "backfill must be YYYY-MM, YYYY-Q1 to YYYY-Q4, or YYYY-S1 or YYYY-S2." },
+        { status: 400 },
+      );
     }
     const result = await withDeadMansSwitch(REP_RANKS_JOB_SLUG, () => runRepRanksNightly({ todayIso }));
     return NextResponse.json({ success: true, ...result });
