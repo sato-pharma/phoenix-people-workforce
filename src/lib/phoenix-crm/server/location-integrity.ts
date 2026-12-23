@@ -183,6 +183,8 @@ async function loadHistory(repHrId: string, fix: { lat: number; lon: number }, i
   const heldSeconds = new Map(((held.data ?? []) as Row[]).map((row) => [String(row.visit_id), Number(row.queued_seconds)]));
   const history: PhoenixCrmHeldPriorFix[] = [];
   for (const result of [ownVisits, ownPlaces, replayVisits, replayPlaces]) {
+    // A failed read is an empty history to the detectors, so it is said here: the check ran on less than it should.
+    if (result.error) console.error("[phoenix-crm] location integrity history not read", { repHrId, message: result.error.message });
     for (const row of (result.data ?? []) as Row[]) {
       const prior = toPriorFix(row, "customer_id");
       if (prior) history.push({ ...prior, queuedSeconds: heldSeconds.get(String(row.id)) ?? null, sentByHrId: row.entered_by_hr_id ? String(row.entered_by_hr_id) : null });
@@ -241,7 +243,10 @@ export async function judgeCapture(input: JudgeCaptureInput): Promise<void> {
     const repHrId = input.repHrId.toUpperCase();
     const heldSender = input.queuedSeconds ? heldSenderOf(input.sentByHrId, repHrId) : null;
     const { history, ownArrivals, arrivalsBySender } = await loadHistory(repHrId, input.fix, input.isTest, heldSender).catch(
-      (): LoadedHistory => ({ history: [], ownArrivals: [], arrivalsBySender: new Map() }),
+      (error): LoadedHistory => {
+        console.error("[phoenix-crm] location integrity history not read", { subjectId: input.subjectId, error });
+        return { history: [], ownArrivals: [], arrivalsBySender: new Map() };
+      },
     );
     // The capture being judged is already on file by now, so it would otherwise match itself.
     // Judged at arrival and again at the door. What is FILED below keeps the arrival: it must agree with the visit.

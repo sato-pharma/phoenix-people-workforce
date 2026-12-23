@@ -114,8 +114,10 @@ export async function runPhoenixCrmVisitRollup(
         // A visit copied from iReports360 (converted or not) is the old system's; the roll-up never reads it.
         .is("imported_from_ireports360_at", null)
         .neq("list_type", PHARMACY_LIST_TYPE)
-        .gte("captured_at", windowStart.toISOString())
-        .lt("captured_at", windowEnd.toISOString()),
+        // By the server's insert time, never `captured_at`: a visit dated by a photo slot or by the phone's
+        // offline reading carries a `captured_at` hours before it arrived, in an hour already reported.
+        .gte("created_at", windowStart.toISOString())
+        .lt("created_at", windowEnd.toISOString()),
     { cursorColumn: "id", cursorOf: (row) => row.id },
   );
 
