@@ -975,16 +975,19 @@ async function testSecondLook(): Promise<void> {
   assert.equal([...keptCommentText("😀".repeat(400))].length, 300, "cut between characters, never inside one");
 }
 
-/** The five answers the owner approved word for word (23 Dec 2026, "Approve all five"), for a person to copy. */
+/** The six answers the owner approved word for word (23 Dec 2026, "Approve all five", then the liver), for a person to copy. */
 function testReadyAnswers(): void {
-  assert.deepEqual(COMMENT_READY_ANSWERS.map((answer) => answer.key), ["pregnancy", "breastfeeding", "kidney", "diabetes", "other"]);
+  assert.deepEqual(COMMENT_READY_ANSWERS.map((answer) => answer.key), ["pregnancy", "breastfeeding", "kidney", "liver", "diabetes", "other"]);
   const words = COMMENT_READY_ANSWERS.map((answer) => answer.text);
-  assert.equal(createHash("sha256").update(words.join("\n")).digest("hex").slice(0, 16), "86a9a9185b925bfe", "these words were approved one by one: a changed letter needs the owner's new yes, and then this fingerprint moves");
+  assert.equal(createHash("sha256").update(words.join("\n")).digest("hex").slice(0, 16), "4d744ef0a549052b", "these words were approved one by one: a changed letter needs the owner's new yes, and then this fingerprint moves");
   for (const text of words) {
     assert.ok(text.includes("مكمل غذائي") && text.includes("طبيبك"), "a supplement, and ask your doctor");
     assert.doesNotMatch(text, /علاج|دواء|آمن|طبيعي|فعال|حرق|تخسيس|مضمون|الدم|إنسولين|انسولين|وزن|كيلو|http|[0-9٠-٩]/, "no cure, no promise, no blood sugar, no weight, no price and no link");
     assert.doesNotMatch(text, /(?<!مش )مناسب/, "it never says that Satoslim suits somebody");
     assert.ok(commentReplyBytes(text) <= COMMENT_REPLY_MAX_BYTES, "and it fits one Instagram message");
+  }
+  for (const asked of ["بكام وانا عندي كبد", "ينفع لمرضى الكبد", "السعر لو عندي كبد دهني", "بكام وانزيمات الكبد عندي عاليه", "كبدي تعبان بكام"]) {
+    assert.deepEqual(readComment(asked), { action: "team", why: "health" }, `${asked}: a liver question goes to a person, never to the price`);
   }
   const panel = readFileSync("src/components/admin/satoslim/satoslim-comment-ready-answers.tsx", "utf8");
   assert.match(readFileSync("src/components/admin/satoslim/satoslim-comment-lists.tsx", "utf8"), /^\s*<SatoslimCommentReadyAnswers \/>$/m, "they stand on the page beside who is waiting");
