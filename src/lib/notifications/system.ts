@@ -24,7 +24,7 @@ import { notificationHrefForViewerRole } from "@/lib/notifications/hrefs";
 import { sendTelegramNotification } from "@/lib/notifications/telegram";
 import { adminTelegramCoversNoticeEmail } from "@/lib/notifications/admin-telegram-covered";
 import { isOneTapKind, type OneTapSendTarget, type OneTapTarget } from "@/lib/notifications/telegram-one-tap/token";
-import { isPermanentTelegramDeliveryError } from "@/lib/notifications/telegram-delivery-errors";
+import { isPermanentTelegramDeliveryError, speaksForTheLiveTelegramBot } from "@/lib/notifications/telegram-delivery-errors";
 import { sendPushNotification } from "@/lib/notifications/push";
 import { enforcePayslipEmailBlock } from "@/lib/notifications/payslip-channel-guard";
 import { enforceAttendanceAlertEmailBlock } from "@/lib/notifications/attendance-alert-channel-guard";
@@ -2519,7 +2519,10 @@ async function createSystemNotificationForRecipient(input: CreateSystemNotificat
         // will never succeed and the connection would otherwise stay `connected` and keep failing
         // silently. Flag it for re-link, record a terminal skipped delivery (no retry churn), and
         // still fall through to the email/in-app fallback so the recipient is not left uncovered.
-        if (isPermanentTelegramDeliveryError(message)) {
+        // 🔴 Only from a server that holds the live bot. A local copy asked the test bot, so its answer says nothing
+        // about this person: their connection is left alone and the message waits for the live server, which sends it.
+        const leftToTheLiveServer = isPermanentTelegramDeliveryError(message) && !speaksForTheLiveTelegramBot();
+        if (isPermanentTelegramDeliveryError(message) && !leftToTheLiveServer) {
           await markTelegramConnectionNeedsRelink(recipient, message);
           await upsertDelivery({
             channel,
@@ -2550,7 +2553,7 @@ async function createSystemNotificationForRecipient(input: CreateSystemNotificat
         // permanent-failure branch above). Worked out ONCE, because the retry payload stored here must
         // say what the send below does: stored as "not attempted", the retries running out sent the
         // same fallback a second time under another key.
-        const fallsBackNow = !emailAttempted && preferences.email_enabled && !phoenixCrmBlocksTelegramFallback(input.module, input.eventType) && !closingPublishBlocksTelegramFallback(input.module, input.eventType) && !approvedRequestsBlocksTelegramFallback(input.module, input.eventType) && !operatorWatchBlocksTelegramFallback(input.eventType) && !repDevelopmentOwedBlocksTelegramFallback(input.module, input.eventType);
+        const fallsBackNow = !leftToTheLiveServer && !emailAttempted && preferences.email_enabled && !phoenixCrmBlocksTelegramFallback(input.module, input.eventType) && !closingPublishBlocksTelegramFallback(input.module, input.eventType) && !approvedRequestsBlocksTelegramFallback(input.module, input.eventType) && !operatorWatchBlocksTelegramFallback(input.eventType) && !repDevelopmentOwedBlocksTelegramFallback(input.module, input.eventType);
         await upsertDelivery({
           channel,
           eventId,
@@ -2579,7 +2582,7 @@ async function createSystemNotificationForRecipient(input: CreateSystemNotificat
           provider: "telegram",
           recipient,
           recipientAddress: String(connection.telegram_chat_id),
-          nextAttemptAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+          nextAttemptAt: new Date(Date.now() + (leftToTheLiveServer ? 0 : 5 * 60 * 1000)).toISOString(),
           status: "failed",
         });
         await audit("delivery failed", input, eventId, { channel, error: message, fallback: "email_or_in_app" });
