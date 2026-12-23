@@ -16,7 +16,6 @@ import { phoenixDetailViewer } from "@/lib/crm/phoenix-visit-detail";
 import { streamCrmMasterWorkbookResponse } from "@/lib/crm/master-export-workbook";
 import { isPortalCrmRole, resolvePortalCrmScope } from "@/lib/crm/portal-crm-scope";
 import { cairoDateTimeSortable } from "@/lib/format/cairo-datetime";
-import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { assertExportRateLimit } from "@/lib/http/assert-export-rate-limit";
 import { logError } from "@/lib/observability/log";
 import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
@@ -62,8 +61,8 @@ export async function GET(request: NextRequest) {
     await assertPermission(access, "crm_visits", "read");
     // Ten a minute per person, refused BEFORE the scope read and the 300-second stream it protects.
     await assertExportRateLimit({ actor: access.loginId ?? access.hrId, request, scope: "export:portal:crm-master" });
-    // The scope read and the audit row are inside the try as well: a failure in either answers a
-    // message the page can show, never the framework's bare error page.
+    // The scope read is inside the try as well: its failure answers a message the page can show, never the
+    // framework's bare error page.
     return await streamScopedExport(request, access);
   } catch (error) {
     if (isForbiddenError(error)) {
@@ -75,12 +74,10 @@ export async function GET(request: NextRequest) {
         { headers: { "Retry-After": String(error.retryAfterSeconds) }, status: 429 },
       );
     }
-    // Still on the record: caught here, the failure would otherwise leave no line at all.
+    // Always this one sentence: the employee list hands its database error on as plain text, so the error's
+    // own words are never shown. They are in the log.
     logError("portal crm master export failed", { error });
-    return NextResponse.json(
-      { error: clientSafeErrorMessage(error, "The CRM export could not be prepared. Try again shortly.") },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: "The CRM export could not be prepared. Try again shortly." }, { status: 500 });
   }
 }
 

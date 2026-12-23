@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+import { stripComments } from "./support/comment-strip.ts";
 
 import type { AchievementRow } from "../src/lib/sales/monthly-targets.ts";
 import type { SpotlightOrgIndex } from "../src/lib/spotlight/org.ts";
 import type { OrgPerson, OrgSeat } from "../src/lib/spotlight/rank.ts";
 import { hrKey } from "../src/lib/spotlight/rank.ts";
+import { spotlightAchievementText } from "../src/lib/spotlight/achievement-text.ts";
 import { repSpotlightDocumentHtml } from "../src/lib/spotlight/pdf.ts";
 import { repSpotlightPresets } from "../src/lib/spotlight/rep-period-presets.ts";
 import {
@@ -192,6 +196,13 @@ export async function runSpotlightRepSelfTests(): Promise<void> {
       deps(["cns|2026-08"], { "2026-08": periodRows("2026-08", 573, 1000) }),
     );
     assert.match(wellBelow.reason ?? "", /is 57\.3%\./, "a figure nowhere near the line is unchanged");
+    // The big figure above that sentence is the same text: it read 90.0% while the sentence said 89.9%.
+    assert.equal(spotlightAchievementText(89.97, 90), "89.9%");
+    assert.equal(spotlightAchievementText(90, 90), "90.0%");
+    assert.equal(spotlightAchievementText(104.26, 90), "104.3%");
+    const page = stripComments(readFileSync(new URL("../src/components/spotlight/rep-spotlight-workspace.tsx", import.meta.url), "utf8"));
+    assert.ok(page.includes("spotlightAchievementText(preview.achievement, preview.threshold)"), "the page prints it through the same function");
+    assert.ok(!/achievement\.toFixed/.test(page), "and never rounds it itself");
   }
 
   // 5. Unpublished months are left out, and measured over what remains. Requesting Jun–Aug with only

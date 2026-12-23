@@ -37,6 +37,7 @@ import { loadMonthlyAchievement } from "@/lib/sales/monthly-targets";
 import { loadSeatTenure, seatHolderOn, type SeatTenure } from "@/lib/sales/seat-tenure-credit";
 import { loadPublishedPeriodKeys } from "@/lib/sales/vs-target";
 
+import { spotlightAchievementText } from "./achievement-text";
 import { loadSpotlightOrg, type SpotlightOrgIndex } from "./org";
 import { isRegionalManagerHeldDistrict } from "@/lib/org/sales-only-seats";
 import { SPOTLIGHT_FLOOR, lastDayOfPeriod } from "./period";
@@ -313,10 +314,8 @@ export async function loadRepSpotlight(
       achievement,
       eligible: false,
       result,
-      // Never "is 90.0%" beside "available at 90% and above": a figure that rounds up onto the line is
-      // printed one step under it, because it IS under it.
       reason:
-        `Your achievement over ${spanLabel(publishedPeriods)} is ${Math.min(Number(achievement.toFixed(1)), threshold - 0.1).toFixed(1)}%.`
+        `Your achievement over ${spanLabel(publishedPeriods)} is ${spotlightAchievementText(achievement, threshold)}.`
         + ` The spotlight sheet is available at ${threshold}% and above.`,
     };
   }

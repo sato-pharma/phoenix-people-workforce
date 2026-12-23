@@ -48,6 +48,7 @@ import { rankCountedFlags, type RankFieldSave, type RankPlaceCase } from "@/lib/
 import {
   factsForWindow,
   indexRankData,
+  teamStartsForSpan,
   type RankListType,
   type RankPlanDay,
   type RankRawCustomer,
@@ -391,26 +392,34 @@ const finiteOrNull = (value: unknown): number | null => {
  * of the other deeper measures: it is one more flagged save against the saves that do count. The
  * guards are `readFieldSaves`'s own — never a test row, a copied iReports360 visit or an admin-keyed
  * entry — and an archived visit is left out as the countable view leaves it out.
+ *
+ * A visit missing from `counted` may still be countable, on a seat or a day this run did not read (a seat
+ * corrected after the case was filed). The view is asked by id, and such a visit is not called uncounted.
  */
-async function readUncountedFlaggedSaves(
+export async function readUncountedFlaggedSaves(
   flagsByVisit: ReadonlyMap<string, string[]>,
   counted: ReadonlySet<string>,
 ): Promise<RankPlaceCase[]> {
   const visitIds = [...flagsByVisit.keys()].filter((visitId) => !counted.has(visitId));
   const out: RankPlaceCase[] = [];
   for (const part of chunk(visitIds, 50)) {
-    const { data, error } = await db()
-      .from("phoenix_crm_visits")
-      .select("id, rep_hr_id, list_type, visit_date, capture_source")
-      .in("id", part)
-      .eq("is_test", false)
-      .is("imported_from_ireports360_at", null)
-      .is("archived_at", null);
+    const [{ data, error }, countable] = await Promise.all([
+      db()
+        .from("phoenix_crm_visits")
+        .select("id, rep_hr_id, list_type, visit_date, capture_source")
+        .in("id", part)
+        .eq("is_test", false)
+        .is("imported_from_ireports360_at", null)
+        .is("archived_at", null),
+      db().from("phoenix_crm_countable_visits").select("id").in("id", part),
+    ]);
     if (error) throw error;
+    if (countable.error) throw countable.error;
+    const countsElsewhere = new Set(((countable.data ?? []) as Array<{ id: string }>).map((row) => String(row.id)));
     const rows = (data ?? []) as Array<{ id: string; rep_hr_id: string | null; list_type: string; visit_date: string; capture_source: string | null }>;
     for (const row of rows) {
       const repKey = keyOf(row.rep_hr_id);
-      if (!repKey || row.capture_source === "admin") continue;
+      if (!repKey || row.capture_source === "admin" || countsElsewhere.has(String(row.id))) continue;
       if (row.list_type !== "AM" && row.list_type !== "PM" && row.list_type !== "Pharmacy") continue;
       const flags = flagsByVisit.get(String(row.id)) ?? [];
       if (flags.length > 0) out.push({ repKey, day: String(row.visit_date).slice(0, 10), flags, kind: "visit" });
@@ -573,23 +582,14 @@ async function readStarts(seatIds: readonly string[], from: string, to: string):
   return out;
 }
 
-/**
- * The day each live team is counted from. A team whose stop is still AHEAD is live until that day —
- * every other screen counts it from Phoenix CRM until then — so its start stands; dropping it made its
- * reps owe days only from their first visit. With more than one row not yet over, the earliest start
- * is the one in force, whatever order the rows were read in.
- */
-async function readTeamStarts(todayIso: string): Promise<Map<string, string>> {
+/** The day each team is counted from, over the days being scored (`teamStartsForSpan`, rank-facts.ts). */
+async function readTeamStarts(from: string, to: string): Promise<Map<string, string>> {
   const { data, error } = await db().from(PHOENIX_CRM_TEAM_STARTS_TABLE).select("*");
   if (error) throw error;
-  const starts = new Map<string, string>();
-  for (const raw of (data ?? []) as Record<string, unknown>[]) {
-    const start = parsePhoenixTeamStart(raw);
-    if (!start || (start.stopsOn && start.stopsOn <= todayIso)) continue;
-    const held = starts.get(start.teamSeatId);
-    if (!held || start.startsOn < held) starts.set(start.teamSeatId, start.startsOn);
-  }
-  return starts;
+  const rows = ((data ?? []) as Record<string, unknown>[])
+    .map((raw) => parsePhoenixTeamStart(raw))
+    .filter((start) => start !== null);
+  return teamStartsForSpan(rows, from, to);
 }
 
 /**
@@ -647,7 +647,7 @@ export async function loadRankData(from: string, to: string, todayIso: string): 
   const holidayFrom = `${from.slice(0, 7)}-01`;
   const [holidays, teamStarts, employment, names, settingsRow, leaveRows] = await Promise.all([
     loadCallRateHolidays(holidayFrom, monthEnd(to)),
-    readTeamStarts(todayIso),
+    readTeamStarts(from, to),
     readEmployment(occupantHrIds),
     loadPeopleNames(occupantHrIds),
     db().from("phoenix_crm_settings").select("grade_targets").eq("id", 1).maybeSingle(),

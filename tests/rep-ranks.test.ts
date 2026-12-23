@@ -18,7 +18,8 @@ import {
   stopsOfDay,
   type RankFieldSave,
 } from "../src/lib/rep-ranks/field-quality.ts";
-import { factsForWindow, type RankRawData } from "../src/lib/rep-ranks/rank-facts.ts";
+import { rankIntegrityLine } from "../src/lib/rep-ranks/integrity-line.ts";
+import { factsForWindow, teamStartsForSpan, type RankRawData } from "../src/lib/rep-ranks/rank-facts.ts";
 import {
   pillarScores,
   rankWindow,
@@ -651,14 +652,37 @@ export function runRepRanksTests() {
     );
   }
 
-  // 🔴 A TEAM WHOSE STOP IS STILL AHEAD IS LIVE (code review, 23 Dec 2026). The reader kept only rows
-  // with no stop at all, so from the day a stop was recorded the team read as never started and its
-  // reps owed days only from their first visit. A row is over when its stop has arrived, and with more
-  // than one row not yet over the earliest start is the one in force, whatever order they came in.
-  assert.ok(computeCode.includes("start.stopsOn <= todayIso"), "a team start is dropped only once its stop has arrived");
-  assert.ok(!/!start\.stopsOn\)\s*starts\.set/.test(computeCode), "never by having a stop at all");
-  assert.ok(computeCode.includes("start.startsOn < held"), "and of several live rows the earliest start is kept");
-  assert.ok(computeCode.includes("readTeamStarts(todayIso)"), "the roster asks with the day it is computing on");
+  // 🔴 A TEAM START IS JUDGED ON THE DAYS BEING SCORED, NEVER ON TODAY (code review, 23 Dec 2026). The
+  // nightly run scores yesterday. Compared with today, a stop on Saturday 7 November dropped the start on
+  // the very run that closes the week to Friday the 6th, and every later run of the quarter dropped it too.
+  const team = (startsOn: string, stopsOn: string | null, teamSeatId = "t1") => ({ startsOn, stopsOn, teamSeatId });
+  const startOf = (rows: ReturnType<typeof team>[], from: string, to: string) => teamStartsForSpan(rows, from, to).get("t1");
+  const stopped = [team("2026-10-10", "2026-11-07")];
+  assert.equal(startOf(stopped, "2026-07-01", "2026-11-05"), "2026-10-10", "a stop still ahead changes nothing");
+  assert.equal(startOf(stopped, "2026-07-01", "2026-11-06"), "2026-10-10", "the stop day's run scores the day before, still the team's own");
+  assert.equal(startOf(stopped, "2026-10-01", "2026-12-20"), "2026-10-10", "the quarter that holds the run keeps its start after the stop");
+  assert.equal(startOf(stopped, "2026-11-07", "2026-11-20"), undefined, "days wholly after the stop have no start");
+  // Stopped and started again: the run in force on the last scored day, so the gap is never owed.
+  const again = [team("2026-11-21", null), team("2026-10-10", "2026-11-07")];
+  assert.equal(startOf(again, "2026-07-01", "2026-12-20"), "2026-11-21", "the run going on wins over the one that ended");
+  assert.equal(startOf(again, "2026-07-01", "2026-11-15"), "2026-10-10", "and before it begins, the ended run is the one these days hold");
+  assert.equal(startOf([team("2026-10-17", null), team("2026-10-10", null)], "2026-07-01", "2026-12-20"), "2026-10-10", "the earliest of several running rows, whatever their order");
+  assert.equal(startOf([team("2027-01-02", null)], "2026-07-01", "2026-12-20"), "2027-01-02", "a team not started yet keeps its coming start");
+  assert.equal(teamStartsForSpan([team("2026-10-10", null), team("2026-10-17", null, "t2")], "2026-07-01", "2026-12-20").get("t2"), "2026-10-17", "each team its own");
+  assert.ok(computeCode.includes("readTeamStarts(from, to)"), "the roster asks with the days it is scoring");
+
+  // ── the admin's integrity line ────────────────────────────────────────────────────────────────
+  assert.equal(rankIntegrityLine({}), null, "a row stored before these counts prints no line");
+  assert.deepEqual(rankIntegrityLine({ fieldSaves: 12 }), { flagged: false, text: "Integrity: 12 saves, none flagged" });
+  assert.deepEqual(rankIntegrityLine({ fieldSaves: 0 }), { flagged: false, text: "Integrity: not scored, no counted save" });
+  const uncountedOnly = rankIntegrityLine({ fieldSaves: 0, flaggedUncountedVisits: 1, integrityFlags: { coordinate_replay: 1 } });
+  assert.equal(uncountedOnly?.flagged, true);
+  assert.match(uncountedOnly?.text ?? "", /^Integrity: not scored, no counted save · 1 flagged visit not counted in any figure — .+ \(1\)$/, "never \"0 of 0 saves flagged\"");
+  assert.match(
+    rankIntegrityLine({ fieldSaves: 9, flaggedPlaces: 2, flaggedSaves: 1, integrityFlags: { coordinate_replay: 3 } })?.text ?? "",
+    /^Integrity: 1 of 9 saves flagged · 2 validated places flagged — /,
+    "the three counts stay apart",
+  );
 
   // 🔴 THE READ BEHIND THE UNCOUNTED FLAGGED SAVES (the fixture above proves the arithmetic; only the
   // source can pin the read). Every countable row is remembered whether it is kept or not, so an

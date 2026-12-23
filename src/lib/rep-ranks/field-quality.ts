@@ -344,7 +344,8 @@ export function qualityScores(facts: RankQualityFacts): {
     // validation is not a save, so adding it to both halves would let a flagged place IMPROVE the
     // ratio of a rep who makes few visits. And a rep with no saves at all stays null rather than
     // scoring zero off a place case: there is genuinely nothing to divide by, and a null measure
-    // leaves the average instead of inventing a verdict out of one row.
+    // leaves the average instead of inventing a verdict out of one row. The same holds for a rep whose
+    // only flagged visits count in nothing; the admin line then says "not scored" (integrity-line.ts).
     integrity:
       facts.integrity.saves > 0
         ? Math.round(

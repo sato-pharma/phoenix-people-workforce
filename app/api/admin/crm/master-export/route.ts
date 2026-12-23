@@ -18,6 +18,7 @@ import { canUseAdminCrmWorkspace } from "@/lib/crm/admin-access";
 import { CRM_SCOPE_ALL } from "@/lib/crm/viewer-scope";
 import { cairoDateTimeSortable } from "@/lib/format/cairo-datetime";
 import { assertExportRateLimit } from "@/lib/http/assert-export-rate-limit";
+import { logError } from "@/lib/observability/log";
 import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
 
 export const runtime = "nodejs";
@@ -57,11 +58,15 @@ export async function GET(request: NextRequest) {
   try {
     await assertExportRateLimit({ actor: access.loginId ?? access.hrId, request, scope: "export:admin:crm-master" });
   } catch (error) {
-    if (!isApiRateLimitError(error)) throw error;
-    return NextResponse.json(
-      { error: "rate_limited", message: error.message },
-      { headers: { "Retry-After": String(error.retryAfterSeconds) }, status: 429 },
-    );
+    if (isApiRateLimitError(error)) {
+      return NextResponse.json(
+        { error: "rate_limited", message: error.message },
+        { headers: { "Retry-After": String(error.retryAfterSeconds) }, status: 429 },
+      );
+    }
+    // The limit could not be checked, so the export is refused, in words the page can show.
+    logError("admin crm master export failed", { error });
+    return NextResponse.json({ error: "The CRM export could not be prepared. Try again shortly." }, { status: 500 });
   }
 
   const params = request.nextUrl.searchParams;
