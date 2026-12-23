@@ -235,6 +235,7 @@ function runSweep(candidates, skip) {
     const bits = [];
     if (r.linked.length) bits.push(`${r.linked.length} env file(s) linked`);
     if (r.removed.length) bits.push(`${r.removed.length} stale env copy(ies) removed`);
+    if (r.setAside?.length) bits.push(`${r.setAside.length} differing env file(s) kept aside as ${r.setAside.join(", ")}`);
     if (linkedNodeModules(r.modulesStatus)) bits.push("node_modules " + r.modulesStatus);
     console.log(`  sweep ${path.basename(r.dir)}: ${bits.join(", ")}${dryRun ? " [dry-run]" : ""}`);
   }
@@ -280,7 +281,12 @@ if (candidates.length === 0) {
 } else {
   for (const name of candidates) {
     const src = path.join(primaryRoot, name);
-    const status = provisionEnvFile(src, path.join(currentRoot, name), { force, dryRun });
+    const status = provisionEnvFile(src, path.join(currentRoot, name), {
+      force,
+      dryRun,
+      onSetAside: (aside) =>
+        console.log(`  kept   ${path.basename(aside)} (this worktree's ${name} differed from the primary's; its bytes are kept under that name)`),
+    });
     if (status === "absent") continue;
     const size = fs.statSync(src).size;
     if (envFileChanged(status)) {

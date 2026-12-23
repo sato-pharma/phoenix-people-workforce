@@ -55,16 +55,22 @@ export type HiringDocsTracker = { offersSent: number; people: TrackerPerson[]; t
 /**
  * Rows for a long id list, 100 ids a request, so the filter never outgrows the request headers. The first
  * failed batch throws. A local loop: the offers code imports nothing from recruitment (tests/offer-bridge.test.ts).
+ *
+ * Each batch is PAGED to its last row (`fetchAllRows`): staging and a local database cap a response at
+ * 1,000 rows, and one hundred people's checklist rows and files pass that — the cut-off tail then read
+ * as papers "missing" that were handed in. `tiebreakColumn` makes the order total, after any order the
+ * batch query sets itself.
  */
 async function fetchRowsInBatches<Row>(
   ids: readonly string[],
-  fetchBatch: (batch: string[]) => PromiseLike<{ data: unknown[] | null; error: { message?: string } | null }>,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  buildBatchQuery: (batch: string[]) => any,
+  tiebreakColumn: string,
 ): Promise<Row[]> {
   const rows: Row[] = [];
   for (let index = 0; index < ids.length; index += 100) {
-    const { data, error } = await fetchBatch(ids.slice(index, index + 100));
-    if (error) throw new Error(error.message ?? "A Hiring Docs Tracker read failed.");
-    rows.push(...((data ?? []) as Row[]));
+    const batch = ids.slice(index, index + 100);
+    rows.push(...(await fetchAllRows<Row>(() => buildBatchQuery(batch), tiebreakColumn)));
   }
   return rows;
 }
@@ -96,27 +102,45 @@ export async function loadHiringDocsTracker(access: AccessContext): Promise<Hiri
   const spellings = [...new Set(offers.flatMap((offer) => (offer.employee_hr_id ? hrIdLookupKeys(offer.employee_hr_id) : [])))];
 
   const [stagedRows, acceptanceRows, employeeRows, statusRows, fileRows] = await Promise.all([
-    fetchRowsInBatches<{ field: string; offer_id: string }>(offerIds, (batch) =>
-      supabase.from("offer_joining_documents").select("offer_id,field").in("offer_id", batch),
+    fetchRowsInBatches<{ field: string; offer_id: string }>(
+      offerIds,
+      (batch) => supabase.from("offer_joining_documents").select("offer_id,field").in("offer_id", batch),
+      "id",
     ),
-    fetchRowsInBatches<{ mobile: string | null; offer_id: string }>(offerIds, (batch) =>
-      supabase
-        .from("offer_acceptances")
-        .select("offer_id,mobile:payload->>mobileNumber")
-        .in("offer_id", batch)
-        .order("submitted_at", { ascending: true }),
+    fetchRowsInBatches<{ mobile: string | null; offer_id: string }>(
+      offerIds,
+      (batch) =>
+        supabase
+          .from("offer_acceptances")
+          .select("offer_id,mobile:payload->>mobileNumber")
+          .in("offer_id", batch)
+          .order("submitted_at", { ascending: true }),
+      "id",
     ),
-    fetchRowsInBatches<EmployeeDbRow>(spellings, (batch) =>
-      supabase
-        .from("employees")
-        .select("hr_id,full_name,nickname,hire_date,employment_status,gender,mobile_number")
-        .in("hr_id", batch),
+    fetchRowsInBatches<EmployeeDbRow>(
+      spellings,
+      (batch) =>
+        supabase
+          .from("employees")
+          .select("hr_id,full_name,nickname,hire_date,employment_status,gender,mobile_number")
+          .in("hr_id", batch),
+      "hr_id",
     ),
-    fetchRowsInBatches<{ document_id: string; due_date: string | null; employee_hr_id: string; status: string | null }>(spellings, (batch) =>
-      supabase.from("hiring_document_statuses").select("employee_hr_id,document_id,status,due_date").in("employee_hr_id", batch),
+    // No id column: the key is (employee_hr_id, document_id), so the batch orders by the first itself.
+    fetchRowsInBatches<{ document_id: string; due_date: string | null; employee_hr_id: string; status: string | null }>(
+      spellings,
+      (batch) =>
+        supabase
+          .from("hiring_document_statuses")
+          .select("employee_hr_id,document_id,status,due_date")
+          .in("employee_hr_id", batch)
+          .order("employee_hr_id", { ascending: true }),
+      "document_id",
     ),
-    fetchRowsInBatches<{ document_id: string; employee_hr_id: string }>(spellings, (batch) =>
-      supabase.from("hiring_document_files").select("employee_hr_id,document_id").in("employee_hr_id", batch),
+    fetchRowsInBatches<{ document_id: string; employee_hr_id: string }>(
+      spellings,
+      (batch) => supabase.from("hiring_document_files").select("employee_hr_id,document_id").in("employee_hr_id", batch),
+      "id",
     ),
   ]);
 

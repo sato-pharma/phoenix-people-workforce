@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 
 import { logWarning } from "@/lib/observability/log";
-import { parseCalcomBookingCreated, recordCalcomBooking, verifyCalcomSignature } from "@/lib/recruitment/calcom";
+import {
+  parseCalcomBookingChange,
+  parseCalcomBookingCreated,
+  recordCalcomBooking,
+  recordCalcomBookingChange,
+  verifyCalcomSignature,
+} from "@/lib/recruitment/calcom";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,8 +15,9 @@ export const dynamic = "force-dynamic";
 // Cal.com's webhook (owner, 14 Dec 2026: "Candidates pick a time"). A candidate who picked a slot from a
 // Phoenix link is booked on the interview calendar (src/lib/recruitment/calcom.ts). Every call must carry
 // X-Cal-Signature-256 over the raw body with CALCOM_WEBHOOK_SECRET; with the secret unset NOTHING is read.
-// Anything that is not a Phoenix-linked BOOKING_CREATED (Cal.com's PING test, a cancellation, a booking made
-// straight on the page) is acknowledged and left alone.
+// A BOOKING_RESCHEDULED moves that interview to the new time and a BOOKING_CANCELLED is logged for HR,
+// never removed. Anything else (Cal.com's PING test, a booking made straight on the page) is acknowledged
+// and left alone.
 export async function POST(request: Request) {
   const secret = process.env.CALCOM_WEBHOOK_SECRET?.trim();
   if (!secret) {
@@ -37,7 +44,10 @@ export async function POST(request: Request) {
   }
 
   try {
-    const outcome = await recordCalcomBooking(parseCalcomBookingCreated(payload));
+    // A time the candidate moved or cancelled on Cal.com is its own event: a reschedule moves the
+    // interview that booking placed, a cancellation is put in front of HR and removes nothing.
+    const change = parseCalcomBookingChange(payload);
+    const outcome = change ? await recordCalcomBookingChange(change) : await recordCalcomBooking(parseCalcomBookingCreated(payload));
     return NextResponse.json({ ok: true, outcome: outcome.kind });
   } catch (error) {
     // A database outage before the booking was attempted: 503 so Cal.com tries again.

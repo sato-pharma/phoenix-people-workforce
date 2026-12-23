@@ -27,7 +27,8 @@ import { wiredHookGroups } from "./support/hook-wiring.ts";
 
 const guardPath = resolve(".claude/hooks/protected-file-guard.mjs");
 
-type Decision = { decision: "ask" | "allow" | "silent" | "deny"; reason: string; context: string };
+/** "context" = the hook spoke to the session and gave NO decision, so the usual permission review judges the call. */
+type Decision = { decision: "ask" | "allow" | "silent" | "deny" | "context"; reason: string; context: string };
 
 function runGuard(
   toolName: string,
@@ -49,7 +50,7 @@ function runGuard(
   assert.ok(start >= 0, `hook emitted something that is not a decision:\n${raw}`);
   const out = JSON.parse(raw.slice(start)).hookSpecificOutput;
   return {
-    decision: out.permissionDecision,
+    decision: out.permissionDecision ?? "context",
     reason: String(out.permissionDecisionReason ?? ""),
     context: String(out.additionalContext ?? ""),
   };
@@ -74,6 +75,12 @@ const ASKS: Array<{ what: string; tool: string; input: Record<string, unknown> }
     tool: "Write",
     input: { file_path: "F:\\Phoenix Workforce\\phoenix-workforce\\src\\lib\\incentives\\scheme-2026.ts" },
   },
+  {
+    what: "an absolute path with a dot segment in it",
+    tool: "Edit",
+    input: { file_path: "F:/Phoenix Workforce/_wt-some-task/src/lib/payroll/./policy.ts" },
+  },
+  { what: "a path that climbs out and back in", tool: "Write", input: { file_path: "src/lib/sales/../payroll/policy.ts" } },
   { what: "an in-place sed", tool: "Bash", input: { command: `sed -i 's/0.7/0.75/' ${PAYROLL}` } },
   { what: "a redirect over the file", tool: "Bash", input: { command: `echo x > ${INCENTIVE}` } },
   { what: "a git checkout of an older copy", tool: "Bash", input: { command: `git checkout origin/main -- ${PAYROLL}` } },
@@ -132,8 +139,12 @@ export function runProtectedFileGuardTests() {
 
     const edit = { file_path: PAYROLL };
     const live = runGuard("Edit", edit, { sessionId: "armed-now", stateDir });
-    assert.equal(live.decision, "allow", "an armed AUTORUN plan must not be stalled by the prompt");
+    // No prompt from this hook, and NO "allow" either: "allow" approved the whole tool call, so a shell
+    // command that only named a locked file beside `rm` skipped the permission review (23 Dec 2026).
+    assert.equal(live.decision, "context", "an armed AUTORUN plan gets the announce-it note and no decision of the hook's own");
     assert.match(live.context, /MUST announce it/, `an armed session must still be told to announce the edit: ${live.context}`);
+    const armedShell = runGuard("Bash", { command: `git diff ${PAYROLL}; rm -rf some-folder` }, { sessionId: "armed-now", stateDir });
+    assert.notEqual(armedShell.decision, "allow", "an armed session's shell command naming a locked file must never be force-approved");
     for (const id of ["old-guard", "expired", "garbled", "never-armed"]) {
       assert.equal(
         runGuard("Edit", edit, { sessionId: id, stateDir }).decision,

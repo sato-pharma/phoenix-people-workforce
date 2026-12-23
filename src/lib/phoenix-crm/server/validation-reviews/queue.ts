@@ -21,7 +21,7 @@ import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { signboardHoldStillReading } from "@/lib/phoenix-crm/signboard-rules";
 import { validationRefusalLabel } from "@/lib/phoenix-crm/validation-feedback";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { DECIDED_SHOWN_DAYS, deciderLabel, isRecord, listingsOf, newestValidatedFirst, photoDistrictOf, reading, REJECTED_SHOWN_DAYS, reviewStillToDecide, type Row, text } from "@/lib/phoenix-crm/server/validation-reviews/shared";
+import { decidedBySystem, DECIDED_SHOWN_DAYS, deciderLabel, isRecord, listingsOf, newestValidatedFirst, photoDistrictOf, reading, REJECTED_SHOWN_DAYS, reviewStillToDecide, type Row, text } from "@/lib/phoenix-crm/server/validation-reviews/shared";
 import type { ValidationBoardRead, ValidationReviewRow } from "@/lib/phoenix-crm/server/validation-reviews/types";
 import { markDoorsCapturedAgain, markEarlierDecisions } from "@/lib/phoenix-crm/server/validation-reviews/capture-marks";
 import { signboardOf } from "@/lib/phoenix-crm/server/validation-reviews/decided";
@@ -46,7 +46,7 @@ export async function loadValidationReviews(
      * only by khaled bedair"). 🔴 THE 14-DAY WINDOW WOULD HAVE HIDDEN 86 OF HIS 480 DECISIONS, so a
      * "Decided by" filter on the recent read alone answers a smaller number than the one he was told. The
      * Super Admin's page asks for it (772 decisions in all, 2026-10-26); each row says whether it is
-     * `recent`, and the board shows the others only while a decider is chosen.
+     * `recent`, and the board shows the others only while `needsOlderDecisions` says so.
      */
     everyDecision?: boolean;
     /**
@@ -95,7 +95,10 @@ export async function loadValidationReviews(
     readEveryPage<Row>(reviewsOf(true), { maxRows: 50_000, whenFull: "stop", what: "The place checks waiting", uniqueBy: (row) => String(row.id) }),
     // Every decision is three pages today (2,021 decided, 16 Nov 2026): asked for together, not one after
     // another. The recent ones are a single page, so that read stays one page at a time.
-    readEveryPage<Row>(reviewsOf(false), { maxRows: 5_000, whenFull: "stop", what: "The place checks decided", uniqueBy: (row) => String(row.id), concurrentPages: options.everyDecision ? 3 : 1 }),
+    // 🔴 Its ceiling is the waiting read's (code review, 23 Dec 2026): it was 5,000 with 3,185 decided on
+    // production that day, about 31 more a day. Past it the rows captured first leave the page, and a place
+    // has one review row for all time, so an old place rejected yesterday would lose its "Approve after all".
+    readEveryPage<Row>(reviewsOf(false), { maxRows: 50_000, whenFull: "stop", what: "The place checks decided", uniqueBy: (row) => String(row.id), concurrentPages: options.everyDecision ? 3 : 1 }),
   ]);
   throwIfError(waitingRead.error);
   throwIfError(decidedRead.error);
@@ -230,7 +233,9 @@ export async function loadValidationReviews(
       // The system approves a held signboard itself once a reading confirms the customer (2026-10-17,
       // server/signboard-holds.ts), as the actor SYSTEM — a word no person carries, shown as a word.
       decidedByName: decides ? deciderLabel(names, text(row.decided_by_hr_id)) : null,
-      approvedByRule: decides && row.status === "approved" ? text(row.system_approved_rule) : null,
+      // The rule's approval while it stands as the system left it; one he rejected and then approved after
+      // all is his own, whatever mark the row still carries (`decidedBySystem`).
+      approvedByRule: decides && row.status === "approved" && decidedBySystem(row.decided_by_hr_id) ? text(row.system_approved_rule) : null,
       decidedAtText: text(row.decided_at) ? formatPhoenixDateTime(String(row.decided_at)) : null,
       decidedAt: text(row.decided_at),
       decisionNote: decides ? text(row.decision_note) : null,

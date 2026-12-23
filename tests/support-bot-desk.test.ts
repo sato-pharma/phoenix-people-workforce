@@ -428,6 +428,58 @@ async function testWhoIsWriting() {
   assert.equal(await handleSupportBotUpdate(said("my validation was refused"), left.ports), "inactive");
   assertNothingRead(left, "🔴 a person whose account is no longer active");
   assert.equal(left.sent[0]!.text, bilingual("account_inactive"));
+  const twoWaysIn = (world: World) => lastSent(world).buttons?.map((row) => row.map((button) => (button.kind === "link" ? button.url : button.data)));
+  assert.deepEqual(twoWaysIn(left), [[CONNECT_URL], [SUPPORT_IDENTITY_CODE_TAP]], "🔴 and the two ways to say who they are now sit under it: the Telegram may be in other hands");
+
+  // That Telegram is now somebody else's (a company line passed on, a re-hire under a new HR ID). Until
+  // 23 Dec 2026 every message got the inactive text and nothing they typed was ever read as proof.
+  const passedOn = makeWorld();
+  passedOn.people.delete("E-1");
+  passedOn.people.set("E-2", { firstName: "Karim", fullName: "Karim Samir", hrId: "E-2" });
+  assert.equal(await handleSupportBotUpdate(tapped(SUPPORT_IDENTITY_CODE_TAP), passedOn.ports), "unidentified", "🔴 the button under the inactive answer is answered");
+  assert.equal(lastSent(passedOn).text, bilingual("identity_ask"));
+  assert.equal(await handleSupportBotUpdate(said("E-2"), passedOn.ports), "unidentified");
+  assert.deepEqual(passedOn.codes.asked, [{ chatId: CHAT, identifier: "E-2" }], "a typed HR ID is read as the request for a code");
+  passedOn.codes.live.set(CHAT, { code: "123456", hrId: "E-2", loginId: "karim" });
+  assert.equal(await handleSupportBotUpdate(said("123456"), passedOn.ports), "answered");
+  assert.equal(passedOn.identities.get(CHAT)?.hrId, "E-2", "🔴 the emailed code ties the Telegram to its new holder");
+  assert.equal(lastSent(passedOn).text, english("connected", { firstName: "Karim" }));
+
+  // A newer notification link on that Telegram is looked at, and the leaver's own link never brings them back.
+  const relinkedElsewhere = makeWorld();
+  relinkedElsewhere.people.delete("E-1");
+  relinkedElsewhere.people.set("E-2", { firstName: "Karim", fullName: "Karim Samir", hrId: "E-2" });
+  relinkedElsewhere.notificationHrIds.set(CHAT, ["E-1", "E-2"]);
+  assert.equal(await handleSupportBotUpdate(commanded("start"), relinkedElsewhere.ports), "answered");
+  assert.equal(relinkedElsewhere.identities.get(CHAT)?.hrId, "E-2", "the one served person this Telegram is linked to is recognised");
+  const stillLinked = makeWorld();
+  stillLinked.people.clear();
+  stillLinked.notificationHrIds.set(CHAT, ["E-1"]);
+  assert.equal(await handleSupportBotUpdate(said("hello"), stillLinked.ports), "inactive", "a leaver's own notification link is never offered back to them");
+
+  // A tie that came from the notification connection ends with that connection. Until 23 Dec 2026 it
+  // was trusted for ever: whoever held the phone next was greeted, and read for, as its first owner.
+  const disconnected = makeWorld({ known: false });
+  disconnected.identities.set(CHAT, { chatId: CHAT, hrId: "E-1", language: null, linkedVia: "notification_connection", loginId: null });
+  assert.equal(await handleSupportBotUpdate(said("show my list"), disconnected.ports), "unidentified", "🔴 after Telegram is disconnected in Phoenix the chat is nobody again");
+  assert.equal(lastSent(disconnected).text, bilingual("welcome_unknown"));
+  assertNothingRead(disconnected, "🔴 a Telegram whose notification link is gone");
+  assert.ok(!disconnected.log.includes("person?"), "no account is loaded for the person it used to be");
+  const moved = makeWorld({ known: false });
+  moved.people.set("E-2", { firstName: "Karim", fullName: "Karim Samir", hrId: "E-2" });
+  moved.identities.set(CHAT, { chatId: CHAT, hrId: "E-1", language: null, linkedVia: "notification_connection", loginId: null });
+  moved.notificationHrIds.set(CHAT, ["E-2"]);
+  assert.equal(await handleSupportBotUpdate(commanded("start"), moved.ports), "answered");
+  assert.equal(moved.identities.get(CHAT)?.hrId, "E-2", "a link that moved to another account names that account, never the old one");
+  const stillConnected = makeWorld({ known: false });
+  stillConnected.identities.set(CHAT, { chatId: CHAT, hrId: "E-1", language: null, linkedVia: "notification_connection", loginId: null });
+  stillConnected.notificationHrIds.set(CHAT, ["e-1"]);
+  assert.equal(await handleSupportBotUpdate(commanded("start"), stillConnected.ports), "answered", "while the link stands the person is served as before, however the HR ID is typed");
+  assert.equal(stillConnected.log.filter((entry) => entry === "notification?").length, 1, "and the links are read once a message");
+  // A tie proved by a help link or the emailed code does not rest on the notification link at all.
+  const byLink = makeWorld();
+  assert.equal(await handleSupportBotUpdate(commanded("start"), byLink.ports), "answered");
+  assert.ok(!byLink.log.includes("notification?"), "so no notification link is asked for it");
 }
 
 // Phase 2: "an emailed six-digit code to the person's own work address for someone who cannot open Phoenix".

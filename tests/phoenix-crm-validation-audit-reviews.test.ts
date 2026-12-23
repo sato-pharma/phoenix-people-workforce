@@ -84,9 +84,15 @@ export async function runPhoenixCrmValidationAuditReviewsTests(): Promise<void> 
     );
 
     const confirm = fn(reviews, "export async function approveValidatedPlace(");
+    // 23 Dec 2026 (the code review): from this door too an approval behind a building still being checked
+    // accepts the photo, so it answers the bell as the review's own approve does.
     assert.ok(
-      confirm.includes("if (result?.validated === true) await withdrawValidationNotConfirmed(String(place.customer_id));"),
+      confirm.includes("if (result?.validated === true || waitingForBuilding) await withdrawValidationNotConfirmed(String(place.customer_id));"),
       "🔴 and so does confirming a place the door was still holding",
+    );
+    assert.ok(
+      confirm.includes("const waitingForBuilding = result?.waiting_for_building === true;"),
+      "and waiting for the building is the database's own answer here too",
     );
 
     const system = fn(holds, "export async function approveHeldSignboardBySystem(");
@@ -226,7 +232,10 @@ export async function runPhoenixCrmValidationAuditReviewsTests(): Promise<void> 
 
     const refuse = fn(reviews, "export async function refuseValidatedPlace(");
     // The review's id rides along since 17 Nov 2026: an approval is rejected on its own row through it.
-    const read = refuse.search(/\.select\("(?:id, )?google(?:, status, decided_by_hr_id)?"\)\s*\.eq\("place_id", placeId\)\s*\.maybeSingle\(\)/);
+    // And since 23 Dec 2026 the whole row a failed reject puts back: its kind, who raised it and how it was decided.
+    const read = refuse.search(
+      /\.select\("(?:id, )?google(?:, status(?:, kind, created_by_hr_id)?, decided_by_hr_id(?:, decided_at, decision_note)?)?"\)\s*\.eq\("place_id", placeId\)\s*\.maybeSingle\(\)/,
+    );
     const written = refuse.indexOf(".upsert(");
     assert.ok(read > 0 && read < written, "🔴 the row's record is read BEFORE the upsert replaces it");
     assert.ok(refuse.includes("const before = evidenceToKeep((earlier.data as Row | null)?.google);"), "through the one function above");
@@ -255,8 +264,11 @@ export async function runPhoenixCrmValidationAuditReviewsTests(): Promise<void> 
     assert.ok(!load.includes("status.eq.pending"), "and the recent window no longer lets a waiting row in through its filter");
     const ceilings = [...load.matchAll(/readEveryPage<Row>\(reviewsOf\((true|false)\), \{ maxRows: ([\d_]+),/g)].map((match) => [match[1], Number(match[2].replace(/_/g, ""))] as const);
     assert.deepEqual(ceilings.map(([waiting]) => waiting), ["true", "false"], "each read is found");
-    assert.equal(ceilings[1][1], 5_000, "the decided rows keep the page's ceiling");
-    assert.ok(ceilings[0][1] >= 10 * ceilings[1][1], "🔴 and the waiting rows are far outside it: no number of decisions can cut one");
+    // The two reads apart are what keeps a waiting row from being cut by the decided ones, never how far one
+    // ceiling stands above the other: the decided one was 5,000 until 23 Dec 2026, with 3,185 decided that day.
+    for (const [waiting, ceiling] of ceilings) {
+      assert.ok(ceiling >= 50_000, `🔴 the ${waiting === "true" ? "waiting" : "decided"} rows' ceiling (${ceiling}) stands far above the reviews there are`);
+    }
     assert.ok(load.includes("const capped = waitingRead.capped || decidedRead.capped;"), "a ceiling met on either read is still said out loud");
     assert.ok(load.includes("for (const row of [...waitingRead.rows, ...decidedRead.rows]) reviewById.set(String(row.id), row);"), "a review decided between the two reads is kept once, as decided");
     assert.ok(load.includes("const reviews = [...reviewById.values()].sort(newestValidatedFirst);"), "and the page's order is made here");
@@ -294,6 +306,14 @@ export async function runPhoenixCrmValidationAuditReviewsTests(): Promise<void> 
     const handed = settle.slice(short, settle.indexOf('return "done";', short));
     assert.ok(handed.includes('heldSignboardCheckToKeep(read, SIGNBOARD_HELD_MAX_READS, "done")'), "🔴 the place is handed over with every read recorded as spent, never re-read each hour to the same answer");
     assert.ok(handed.includes("await notifyValidationReviewWaiting({"), "and the Super Admin is told now, as for a place whose reads ran out");
+    // A confirmed sign whose approval did not land is handed over too (23 Dec 2026): the read was spent, so
+    // the hourly queue never met the place again, and "lost" told nobody. "lost" is a review he decided first.
+    const tried = settle.indexOf('if (await approveHeldSignboardBySystem(place.reviewId)) return "approved";');
+    const stillWaits = settle.indexOf('if (!(await heldReviewStillWaits(place.reviewId))) return "lost";');
+    assert.ok(tried > 0 && stillWaits > tried, "a failed approve asks whether the review still waits before it is called lost");
+    const failed = settle.slice(stillWaits, settle.indexOf('return "done";', stillWaits));
+    assert.ok(failed.includes('heldSignboardCheckToKeep(read, SIGNBOARD_HELD_MAX_READS, "done")') && failed.includes("await notifyValidationReviewWaiting({"), "and one that does is handed to him with its reads spent, and he is told");
+    assert.ok(/async function heldReviewStillWaits\(reviewId: string\): Promise<boolean> \{[\s\S]*?status === "pending";[\s\S]*?return false;/.test(holds), "a read that fails answers no: nothing more is written about a place whose state is not known");
 
     // What that hand-over leaves on the place: the reading as it was, and no read left for the hourly run.
     const match: PhoenixCrmSignboardCheck = { ...signboardUnjudged("unreadable"), verdict: "match", reason: null, signText: "د. سامي فؤاد", personNames: ["د. سامي فؤاد"] };

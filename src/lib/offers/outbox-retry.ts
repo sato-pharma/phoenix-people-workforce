@@ -4,7 +4,7 @@ import { offerSendRefusal } from "@/lib/offers/approval-rules";
 import { offerExpiryRefusal } from "@/lib/offers/expiry-notice";
 import { offerRetryFingerprint } from "@/lib/offers/offer-fingerprint";
 import { offerResendRefusal } from "@/lib/offers/resend-rules";
-import { getOffer, markOfferSent, setOfferStatus } from "@/lib/offers/service";
+import { getOffer, markOfferSent, withdrawOfferIfStillSent } from "@/lib/offers/service";
 import type { OfferRecord, OfferTemplate } from "@/lib/offers/types";
 import type {
   FollowUpGate,
@@ -84,7 +84,10 @@ export async function completeOfferEmailRetry(
     const offer = await getOffer(followUp.offerId);
     // Still out with the candidate? Withdraw it, exactly as expireOfferEmail does after its notice.
     if (offerExpiryRefusal(offer)) return;
-    const withdrawn = await setOfferStatus(offer.id, "withdrawn");
+    // Conditional, as in expireOfferEmail: a joining form that finished between the read above and this
+    // write has stamped the offer accepted, and it wins — nothing is withdrawn and nothing is audited.
+    const withdrawn = await withdrawOfferIfStillSent(offer.id);
+    if (!withdrawn) return;
     await writeAuditLog({
       actorLoginId: null,
       entityId: offer.id,
