@@ -123,6 +123,21 @@ export function runAttendanceFlexibleHoursTests() {
   assert.equal(lateWins.status, "Late");
   assert.equal(lateWins.deductionDays, 1, "only the larger penalty applies, never both");
   assert.equal(lateWins.reason, "Late and short — lateness penalty applies.");
+  // 20 min late AND 20 min short under brackets that start at 31 → nothing is deducted, so the day
+  // names no penalty (review of #1465, 2026-12-23: several live policies start there).
+  const lateBrackets: DeductionBracket[] = [{ fromMinutes: 31, toMinutes: null, deductionDays: 0.5 }];
+  const belowEveryBracket = evaluateFlexibleHoursDay({
+    firstPunchMinutes: at(9, 50),
+    lastPunchMinutes: at(17, 20),
+    visiblePunchCount: 2,
+    config: CONFIG,
+    lateBrackets,
+    shortBrackets: lateBrackets,
+  });
+  assert.equal(belowEveryBracket.lateMinutes, 20);
+  assert.equal(belowEveryBracket.shortMinutes, 20);
+  assert.equal(belowEveryBracket.deductionDays, 0);
+  assert.equal(belowEveryBracket.reason, null, "no penalty is named when none applies");
   for (const reason of [r4.reason ?? "", lateWins.reason ?? ""]) {
     assert.ok(!/worse/i.test(reason), `a late-and-short reason must never say "worse": ${reason}`);
   }

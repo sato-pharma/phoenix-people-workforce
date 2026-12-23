@@ -471,4 +471,26 @@ export function runSpotlightRankingTests() {
     });
     assert.equal(overridden, "CNS only, by request", "a typed sub-line is printed exactly as typed");
   }
+
+  // ── A past window names whoever HELD the seat then, never today's holder ──────────────────────
+  //
+  // B-136 sits on the Helwan-Maadi seat today. A sheet for July and August must print the person who
+  // held it on the last day of each of those months (the leaderboards' rule, seat-tenure-credit.ts).
+  {
+    const rows = [
+      row({ period: "2026-07", actualValue: 100, targetValue: 100, hasTarget: true }),
+      row({ period: "2026-08", actualValue: 100, targetValue: 100, hasTarget: true }),
+    ];
+    const named = (seatHolderFor: (seatId: string, period: string) => string | null) =>
+      buildRows(rows, { kind: "rep", org: org(), filters: {}, ...NAMES, seatHolderFor })[0];
+
+    assert.equal(named(() => "b-117").hrId, "B-117", "the holder of the window is named, not today's occupant");
+    const changed = named((_seatId, period) => (period === "2026-07" ? "B-117" : "B-136"));
+    assert.equal(changed.hrId, null, "two holders inside the window: neither is given the whole of it");
+    assert.equal(changed.title, "Helwan-Maadi — more than one holder in the period");
+    const empty = named(() => null);
+    assert.equal(empty.isVacant, true, "nobody held it then: a vacant seat for that window, whoever sits there now");
+    assert.equal(empty.title, "Helwan-Maadi — vacant seat");
+    assert.equal(build(rows, "rep")[0].hrId, "B-136", "with no history handed in, today's occupant, as before");
+  }
 }

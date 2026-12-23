@@ -176,6 +176,23 @@ async function forwardServerErrorToIngestion(
     const cookie = firstHeaderValue(request.headers?.cookie);
     const origin = `${protocol}://${host}`;
 
+    // ONLY TO PHOENIX ITSELF. The address is built from the failing request's own Host header, and a
+    // request can arrive under a host name that is not ours (a platform health check, a direct call
+    // on the private network, a mis-set proxy): the error text, the stack, the caller's cookie and
+    // the signed proof below then went to that host. A host the app's own origin list does not hold
+    // gets nothing — and loses nothing, because the route refuses an Origin outside that same list.
+    // The list is not import-free, so it is loaded inside this block, where the Node runtime alone
+    // compiles it (this hook is bundled for the Edge runtime too, which serves no route here).
+    let ownHost = false;
+    if (process.env.NEXT_RUNTIME === "nodejs") {
+      const { isAllowedPhoenixOrigin } = await import("@/lib/security/origins");
+      ownHost = isAllowedPhoenixOrigin(origin);
+    }
+    if (!ownHost) {
+      console.error("Server request error not forwarded: the request's host is not a Phoenix address.");
+      return;
+    }
+
     // The app-wide CSRF guard (src/lib/security/csrf.ts) rejects any mutation
     // request that lacks an Origin/Referer matching the request's own host —
     // this server-to-server call needs an explicit Origin for the same reason

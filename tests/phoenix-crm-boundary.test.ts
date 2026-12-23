@@ -1293,6 +1293,9 @@ const LATER_MIGRATIONS = [
   // phoenix_crm_restore_shared_place are REPLACED, each from the body production held that day, and this is the last
   // replacer of both. It replaces nothing save_visit depends on.
   "supabase/migrations/20261223214024_phoenix_crm_approved_building_validates_its_hospital.sql",
+  // The captures waiting to be judged again (owner, 23 Dec 2026): one NEW table, phoenix_crm_integrity_rejudge,
+  // locked to the service role. It adds no function and replaces nothing.
+  "supabase/migrations/20261223210829_phoenix_crm_integrity_rejudge_queue.sql",
 ];
 
 /**

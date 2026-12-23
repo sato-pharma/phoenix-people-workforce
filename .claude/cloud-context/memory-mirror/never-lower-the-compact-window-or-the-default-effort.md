@@ -1,26 +1,41 @@
 ---
 name: never-lower-the-compact-window-or-the-default-effort
-description: Keep autoCompactWindow 400000 and effortLevel high in ~/.claude/settings.json; lowering them on 2026-10-23 made compaction 7x more frequent — and the restore reached only sessions launched AFTER it, the running ones kept the small window.
+description: "The chat limit (autoCompactWindow) is 600000 since 23 Dec 2026, his word (was 333000, 400000 before that); never lower it as a speed fix: small windows make chats forget. A change reaches running chats at once (measured 23 Dec 2026)."
 metadata:
   node_type: memory
   type: feedback
   originSessionId: a4522148-cf2e-4572-8b87-ea8d8d1ae801
-  modified: 2026-10-23T14:30:40.889Z
+  modified: 2026-12-23T06:51:17.739Z
 ---
 
-Keep `autoCompactWindow: 400000` and `effortLevel: "high"` in `~/.claude/settings.json`. Never lower either one as a "performance fix".
+**Now (23 Dec 2026, his "Apply both"):** `autoCompactWindow` and `CLAUDE_CODE_AUTO_COMPACT_WINDOW` are **600000** in
+`~/.claude/settings.json`, and both `cleanupPeriodDays` keys are **14** (were 7). Never lower any of them unasked.
+`effortLevel` in that file is `medium` since 12 Nov ([[sessions-run-at-medium-effort-for-speed]]) and does not steer
+desktop chats; the app's picker does.
 
-**Why:** On 2026-10-23 a performance audit lowered them to 200000 and "medium" (13:13 and 13:58 Cairo).
-- Compaction went from 3.1 per hour to 22.7 per hour. One session compacted 34 times in 2.8 hours.
-- He said the sessions became "very cold" and "the memory is fading".
-- The settings were restored at about 16:05 Cairo the same day.
+**Why 600000:** he said "models dont think and cannot remember anything" and that replies come too fast. Measured that morning:
+- 227 compactions in 17 chats between midnight and 08:28 (13 per chat; 2 to 7 on most days of the two weeks before). The
+  worst two (WhatsApp hiring, AEGIS reassessment) were cut every 8 to 10 minutes.
+- A chat held about 112,000 tokens of rules, tools and skills right after a compaction, so at 333000 (which compacts near
+  300,000) only about 190,000 were left for the work. Only about 10,000 characters of the conversation survive each one.
+- Thinking had NOT dropped: Opus 5.6 at extra high wrote about 808 hidden thinking tokens per step against 563 on Opus 5.5.
+  That is an amount, not a quality.
+- The cost he accepted: more usage per reply, maybe slower ones. The model's own ceiling is 1M.
 
-🔴 **The restore did not reach the sessions already running.** A session's compaction window is fixed when its process starts; a settings change does not reach it. Measured 17:20 Cairo the same day, more than an hour after the restore: the five sessions launched between ~13:13 and 16:00 still compacted at ~167k tokens (the 200,000 window) every 4–6 minutes, with 31, 21, 13, 11 and 6 compactions. Sessions launched after 16:00 compacted at ~370k (the 400,000 window). Each compaction replaces the working memory with an ~8,000-character summary, so these sessions lose detail every few minutes. That is the "acts like the first time" feeling he reported. A settings fix is finished only when every running session has been relaunched (app quit and reopen, or the session stopped and resumed). Read the `preTokens` of `compact_boundary` rows in the transcripts to prove which window a session holds.
+**Earlier, the same complaint:** on 23 Oct 2026 a performance audit lowered the window to 200000. Compaction went from 3.1
+to 22.7 an hour and he said the sessions became "very cold" and "the memory is fading". 31 Oct: he set 333000.
 
-Not a cause: on 23 Oct the Code tab's model picker was on `claude-opus-5` from about 07:30 Cairo, so most sessions that day ran on Opus 5, not Opus 5.5. Asked at 17:30 Cairo, he chose "Keep Opus 5": it is his deliberate pick. Never flag it again, and never switch his sessions' model.
+🔴 **A change NOW reaches chats already running, no relaunch** (Claude Code 2.1.355, measured 23 Dec 2026). Saved at 08:45
+Cairo; a chat started at 08:38 read 600000 in its own environment within a minute, and two open chats then ran to 331,895
+and 319,824 tokens uncut, where every earlier cut had come by about 318,000. This replaces the 23 Oct finding, when chats
+launched before the fix kept the small window for hours. Not yet seen: a cut near 567,000, the expected new point.
+Proof for next time: `preTokens` of `compact_boundary` rows.
 
-"high" is only the default. He picks the model and effort per session (Opus, Fable, extra high, max), and his pick always wins.
+Not a cause, 23 Oct: the model picker. He picks model and effort per chat and his pick always wins; never switch them.
 
 **How to apply:**
-- To make Claude faster or leaner, never touch these two keys.
-- Module memory (`.claude/rules/*.md`) already loads only on demand: it has 59 files, each with `paths:`, and none of it is part of the start-up context.
+- "It forgets" or "acts like the first time" = count compactions first (`~/.claude/logs/compact-summary-length.jsonl`),
+  then the standing load; never start from the notes folder, which was whole both times.
+- To make Claude faster or leaner, never touch the window. Shrink what stands in the context instead (unused
+  connectors, skills), or start a new chat per task.
+- `slow-audit.mjs --transcripts` gives the before and after.
