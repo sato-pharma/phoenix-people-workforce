@@ -7,9 +7,16 @@ import { personKey } from "@/lib/phoenix-crm/scope";
 import { resolvePhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { recordBlockedPermission } from "@/lib/phoenix-crm/server/refused-readings";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
+import { assertApiRateLimit, rateLimitIdentity } from "@/lib/security/api-rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/**
+ * A rep blocked at every try reports a handful of times an hour; the writer inserts each report as it
+ * comes, with no de-duplication, so without a ceiling a loop could fill the board's 14-day read.
+ */
+const REPORTS_PER_HOUR = 60;
 
 // POST = one capture the BROWSER ended, reported by the browser itself: it blocked location or the
 //        camera, so nothing was sent, no door refused it, and until this route existed no row of it
@@ -48,6 +55,15 @@ export async function POST(request: Request) {
     await assertPermission(access, "phoenix_crm", "read");
     const actorHrId = personKey(access.hrId);
     if (!actorHrId) return new NextResponse(null, { status: 204 });
+    // Limited per person, and a refusal THROWS into the catch below: over the allowance the answer is
+    // the same bare 204 with nothing written, so the limit is as unreadable as the table. A test login
+    // is counted as itself, never against the allowance of the rep it mirrors.
+    await assertApiRateLimit({
+      identifier: rateLimitIdentity({ actor: access.testPersona ? access.loginId : actorHrId, request }),
+      limit: REPORTS_PER_HOUR,
+      scope: "phoenix_crm_blocked_permission",
+      windowMs: 60 * 60 * 1000,
+    });
 
     // Read as TEXT and parsed, so a `sendBeacon` from a page that is already closing is readable
     // too: a beacon's content type is the browser's to choose and `request.json()` would refuse it.

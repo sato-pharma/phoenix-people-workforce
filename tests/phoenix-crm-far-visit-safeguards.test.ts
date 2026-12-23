@@ -380,6 +380,17 @@ export function runPhoenixCrmFarVisitSafeguardsTests() {
     assert.match(hold, /throwIfError\(error\);/, "🔴 and a hold that cannot be written stops the re-stamp");
     assert.match(functionBody(server, /async function writeHold\(/), /basis: "stuck",/, "the first rule's holds keep their own basis");
 
+    // 🔴 The held-visits page reads up to 300 holds, and three hundred ids in ONE `.in()` come back empty or fail
+    // (review, 23 Dec 2026): every hold then read as "its visit never saved" and the page as no held visits.
+    const heldPage = functionBody(server, /export async function loadFarVisitHolds\(/);
+    assert.ok(
+      heldPage.includes('selectByIds<Row>("phoenix_crm_visits", "id", "id", visitIds, (query) => query.is("imported_from_ireports360_at", null))'),
+      "the holds' visits are read in small asks, and never a copied old-system visit",
+    );
+    assert.ok(heldPage.includes('selectByIds<Row>("phoenix_crm_customers", "id, name", "id", customerIds)'), "so are their customers");
+    assert.ok(heldPage.includes('selectByIds<Row>("phoenix_crm_places", "id, lat, lon, address", "id", placeIds)'), "and their places");
+    assert.doesNotMatch(heldPage, /\.in\("id", (?:visitIds|customerIds|placeIds)\)/, "🔴 never one request carrying every id");
+
     const page = read("app/(admin)/admin/phoenix-crm/far-visit-holds/page.tsx");
     assert.match(page, /entry\.basis === "before_place"\s+\? "Logged before this customer had a place\./, "the page says why this visit was kept");
   }

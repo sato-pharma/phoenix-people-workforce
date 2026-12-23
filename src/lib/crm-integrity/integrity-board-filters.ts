@@ -299,6 +299,19 @@ function oneOf<T extends string>(value: string, allowed: ReadonlyArray<T>, fallb
 }
 
 /**
+ * A day from the address, or nothing.
+ *
+ * 🔴 ONLY A WHOLE `yyyy-mm-dd` NARROWS (review, 23 Dec 2026). The four dates used to pass through as raw text,
+ * and `withinDays` compares strings: a link cut off in a message (`vto=2026-1`) sorted below every real day, so
+ * the board and its export read as "no cases". A date that is not one falls back to no date, as an unknown value
+ * of a fixed group falls back to "all".
+ */
+function dayParam(params: ParamBag, key: string): string {
+  const value = readParam(params, key).trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : "";
+}
+
+/**
  * The filters a URL asks for.
  *
  * An unknown value for a fixed group falls back to "all" rather than narrowing to nothing: a
@@ -320,10 +333,10 @@ export function integrityFiltersFromParams(params: ParamBag): IntegrityFilters {
     speciality: readParam(params, KEYS.speciality),
     list: readParam(params, KEYS.list),
     distance: oneOf(readParam(params, KEYS.distance), ["all", "identical", "nearby", "apart", "far"] as const, "all"),
-    visitFrom: readParam(params, KEYS.visitFrom),
-    visitTo: readParam(params, KEYS.visitTo),
-    filedFrom: readParam(params, KEYS.filedFrom),
-    filedTo: readParam(params, KEYS.filedTo),
+    visitFrom: dayParam(params, KEYS.visitFrom),
+    visitTo: dayParam(params, KEYS.visitTo),
+    filedFrom: dayParam(params, KEYS.filedFrom),
+    filedTo: dayParam(params, KEYS.filedTo),
     text: readParam(params, KEYS.text),
   };
 }

@@ -455,6 +455,18 @@ export function runPhoenixCrmRefusedReadingsTests() {
     "🔴 every exit is a bare 204 — no count, no id, no error, nothing a rep could read to learn this table exists",
   );
   assert.doesNotMatch(blockedRoute, /NextResponse\.json|phoenixCrmFailure/, "and nothing here ever answers with a readable body");
+  // 🔴 Limited per person (review, 23 Dec 2026): the writer inserts every report with no de-duplication, so a loop
+  // could fill the board's 14-day read. The limiter THROWS, so it sits inside the try and before the body is read:
+  // over the allowance the answer is the same bare 204, with nothing written — which is why the count above stays 4.
+  const limitAt = blockedRoute.indexOf("await assertApiRateLimit({");
+  assert.ok(limitAt > blockedRoute.indexOf("try {"), "the report is rate limited, inside the try that answers 204");
+  assert.ok(limitAt < blockedRoute.indexOf("await request.text()"), "before the body is read or anything is written");
+  assert.ok(limitAt > blockedRoute.indexOf('assertPermission(access, "phoenix_crm", "read")'), "and after the permission, so a stranger spends nobody's allowance");
+  assert.ok(blockedRoute.includes('scope: "phoenix_crm_blocked_permission"'), "under a scope of its own");
+  assert.ok(
+    blockedRoute.includes("rateLimitIdentity({ actor: access.testPersona ? access.loginId : actorHrId, request })"),
+    "counted per person from the SESSION, a test login as itself",
+  );
   assert.match(
     readFileSync("src/lib/security/access-registry.ts", "utf8"),
     /pattern: "\/api\/phoenix-crm\/refused-readings", permission: \{ resource: "phoenix_crm", action: "read" \}, guard: "assert-permission", csrfRequired: true/,

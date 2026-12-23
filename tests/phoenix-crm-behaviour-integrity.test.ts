@@ -286,14 +286,26 @@ export function runPhoenixCrmBehaviourIntegrityTests(): void {
       "🔴 the El Qema mask must NOT be applied — it removes real money from a total and would manufacture 'the area sold nothing' for every territory that distributor serves",
     );
     assert.ok(service.includes("areaSawSales"), "and what is stored is a boolean, never an amount, so no masked money reaches the signals");
-    // 🔴 Anchored BETWEEN the judging and the insert, not merely "a delete exists somewhere in the
-    // file": this service deletes the month twice — once on the empty-month early return, once here
-    // — so a bare presence check passes with the recompute's own clear removed. It did.
-    const recompute = service.slice(service.indexOf("const verdicts ="), service.indexOf(".insert("));
-    assert.ok(
-      /\.from\("phoenix_crm_behaviour_integrity"\)\s*\.delete\(\)\s*\.eq\("month", month\)/.test(recompute),
-      "a month is RECOMPUTED WHOLE — the old rows go immediately before the new ones, or a verdict that no longer holds lingers for ever",
+    // 🔴 Anchored AFTER the judging, not merely "a delete exists somewhere in the file": this service
+    // deletes the month twice — once on the empty-month early return, once here — so a bare presence
+    // check passes with the recompute's own clear removed. It did.
+    //
+    // 🔴 AND THE NEW ROWS ARE WRITTEN FIRST (review, 23 Dec 2026). Delete-then-insert was two requests, and
+    // a failed insert, a restart between them or two overlapping runs left the month with no verdicts,
+    // which the board reads as nothing flagged. So: an upsert on the table's own key under one
+    // `computed_at`, THEN the delete of the rows this run did not write.
+    const recompute = service.slice(service.indexOf("const verdicts ="));
+    const upsertAt = recompute.indexOf(".upsert(");
+    const clearAt = recompute.search(
+      /\.from\("phoenix_crm_behaviour_integrity"\)\s*\.delete\(\)\s*\.eq\("month", month\)\s*\.eq\("is_test", false\)\s*\.lt\("computed_at", computedAt\)/,
     );
+    assert.ok(upsertAt > 0 && /onConflict: "month,rep_hr_id,is_test"/.test(recompute), "this run's rows are written over the table's own (month, person, world) key");
+    assert.ok(/computed_at: computedAt,/.test(recompute.slice(upsertAt)), "every row of the run carries the run's one stamp");
+    assert.ok(
+      clearAt > upsertAt,
+      "a month is RECOMPUTED WHOLE — the rows this run did not write go, or a verdict that no longer holds lingers for ever — and they go AFTER its own are written, so a failed write never leaves the month empty",
+    );
+    assert.equal(recompute.includes(".insert("), false, "🔴 never back to delete-then-insert: the gap between the two is a month with no verdicts");
 
     // Phoenix CRM performance audit, 2026-10-16: the lines' closing sales are read side by side, and
     // each line keeps its own failure — a line the closing cannot answer for answers exactly as it
@@ -428,6 +440,19 @@ export function runPhoenixCrmBehaviourIntegrityTests(): void {
     // And the sweep supplies the other half of the ruling: whether a strong case exists that month.
     const service = source("src/lib/phoenix-crm/server/behaviour.ts");
     assert.ok(service.includes("strongCaseThisMonth: strongCases.has(repHrId)"), "the sweep tells the rules whether a strong case stands beside the month");
+    // 🔴 ONE TERRITORY, OR NOT MEASURED (review, 23 Dec 2026). The seat and line were the first visit's, so a
+    // district manager's own visits across his reps' territories, or a rep who changed seat mid-month, had every
+    // customer counted against one territory's list and one territory's areas.
+    assert.ok(service.includes("if (row.seat_id) entry.seats.add(String(row.seat_id));"), "every territory the person's month touched is kept");
+    assert.ok(service.includes("const oneTerritory = entry.seats.size <= 1;"), "and a month on more than one is known as such");
+    assert.ok(
+      service.includes("const customers = oneTerritory && entry.seatId ? listSize.get(entry.seatId) ?? null : null;"),
+      "🔴 coverage is not measured against one territory's list when the visits span several",
+    );
+    assert.ok(
+      service.includes("const lineSales = oneTerritory && entry.lineCode ? sales.get(entry.lineCode) ?? null : null;"),
+      "🔴 nor are sales read from one territory's areas",
+    );
     assert.ok(
       /\.eq\("strong", true\)[\s\S]{0,200}\.in\("source", \["gps", "photo"\]\)/.test(service),
       "read from the position and photo detectors' own strong rows — not from the behaviour table, which would make this circular",

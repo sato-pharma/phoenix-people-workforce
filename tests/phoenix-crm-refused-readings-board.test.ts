@@ -236,6 +236,15 @@ export async function runPhoenixCrmRefusedReadingsBoardTests(): Promise<void> {
     );
     assert.ok(board.includes("if (customerError) break;"), "a failed name chunk still ends the names there, as the one-at-a-time walk did");
     assert.ok(board.includes("if (visits.error || places.error) continue;"), "and a failed saves chunk is still skipped, never fatal");
+    // 🔴 A far visit kept as refused, or left waiting, is not a save (review, 23 Dec 2026): its row is in
+    // `phoenix_crm_visits` like any other, so a rep still blocked at that customer read "Got through afterwards".
+    assert.match(
+      board,
+      /\.from\("phoenix_crm_far_visit_holds"\)\s*\.select\("visit_id"\)\s*\.in\("customer_id", slice\)\s*\.neq\("status", "approved"\)\s*\.eq\("is_test", false\)/,
+      "the holds that were not approved are read beside the visits, for the same customers",
+    );
+    assert.ok(board.includes("if (holds.error) continue;"), "with the holds unread, none of that chunk's visits is believed: never 'got through' on a failed read");
+    assert.match(board, /for \(const row of \(visits\.data \?\? \[\]\) as Row\[\]\) \{\s*if \(held\.has\(String\(row\.id\)\)\) continue;/, "🔴 and a held visit is never one of the saves");
     assert.match(
       loader,
       /await Promise\.all\(\[\s*mapWithConcurrency\(chunkStarts\(customerIds\.length\)[\s\S]*?loadPeopleNames\([\s\S]*?loadLaterSaves\(attempts\),\s*\]\)/,

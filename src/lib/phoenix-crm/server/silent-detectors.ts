@@ -71,11 +71,13 @@ import {
 import { throwIfError } from "@/lib/phoenix-crm/server/db";
 import { loadVisitCompanionIds } from "@/lib/phoenix-crm/server/visit-companions";
 import {
+  captureTrustFlags,
   fileCustomerCadenceFlag,
   filePlaceCaptureTrust,
   filePlaceCoverageFlag,
   fileVisitPhotographGap,
   fileVisitRosterFlags,
+  noteCleanRechecks,
 } from "@/lib/phoenix-crm/server/location-integrity";
 import { readEveryPage, type PagedRead } from "@/lib/phoenix-crm/server/paged-read";
 import { loadPhoenixCrmConfig } from "@/lib/phoenix-crm/server/settings";
@@ -287,6 +289,11 @@ async function runRosterAndCadence(todayIso: string, result: SilentSweepResult):
   // Gathered on the walk and filed after it, a few at a time — one finding per visit, so no two
   // filings share a subject and their order cannot change what lands.
   const rosterFilings: Parameters<typeof fileVisitRosterFlags>[0][] = [];
+  // 🔴 THE SECOND LOOK (review, 23 Dec 2026). Every pass here only ever FILED: a visit filed on a leave HR
+  // then cancelled, or a place filed outside a brick it was then re-filed into, kept its case for ever. So
+  // each pass also gathers what it judged tonight TO A VERDICT and did not flag, and `noteCleanRechecks`
+  // notes that on the standing case, which then gives way as a signboard case does. Nothing is deleted.
+  const rosterClean = new Set<string>();
   for (const visit of visits) {
     // Whose visit it is — the rep, or the MANAGER on his own single visit, where `rep_hr_id` is null
     // by design (`personOnTheVisit` carries the rule and the production count). Reading the rep
@@ -337,6 +344,8 @@ async function runRosterAndCadence(todayIso: string, result: SilentSweepResult):
         },
       });
       result.rosterFlagged += 1;
+    } else {
+      rosterClean.add(String(visit.id));
     }
 
     // ── Pass 2's tally, gathered on the same walk ────────────────────────────────────────────
@@ -356,6 +365,8 @@ async function runRosterAndCadence(todayIso: string, result: SilentSweepResult):
   }
 
   await mapWithConcurrency(rosterFilings, FILINGS_AT_ONCE, (filing) => fileVisitRosterFlags(filing));
+  // A day's activities cut at the ceiling are half a roster: a visit could read clean on what was not read.
+  if (!activityRead.capped) await noteCleanRechecks({ source: "roster", subjectKind: "visit", cleanSubjectIds: rosterClean });
 
   // ── Pass 2: the cadence, per rep and customer ───────────────────────────────────────────────
   // 🔴 GROUPED BY CUSTOMER, because the customer is the subject and two people can each have called
@@ -385,6 +396,22 @@ async function runRosterAndCadence(todayIso: string, result: SilentSweepResult):
   await mapWithConcurrency([...cadenceByCustomer.values()], FILINGS_AT_ONCE, async (filings) => {
     for (const filing of filings) await fileCustomerCadenceFlag(filing);
   });
+  // 🔴 THE CADENCE'S SECOND LOOK ASKS ONE THING MORE: the case's own days must all still be inside tonight's
+  // window. A finding three weeks old is not disproved by the window having moved past its days — the calls
+  // were made — so only a case whose every day was read again tonight, and no longer makes the rule, gives way.
+  if (!read.capped) {
+    const cadenceClean = new Set<string>();
+    for (const entry of cadence.values()) if (!cadenceByCustomer.has(entry.customerId)) cadenceClean.add(entry.customerId);
+    await noteCleanRechecks({
+      source: "cadence",
+      subjectKind: "customer",
+      cleanSubjectIds: cadenceClean,
+      restsOnTonight: (signals) => {
+        const days = Array.isArray(signals.visitDays) ? signals.visitDays : [];
+        return days.length > 0 && days.every((day) => typeof day === "string" && day >= fromIso);
+      },
+    });
+  }
   return whole;
 }
 
@@ -419,14 +446,22 @@ async function runCoverage(result: SilentSweepResult): Promise<WholeRead> {
 
   // One finding per place, so no two filings share a subject; filed a few at a time after the walk.
   const filings: Parameters<typeof filePlaceCoverageFlag>[0][] = [];
+  const coverageClean = new Set<string>();
   for (const place of read.rows) {
     const raw = place.brick_distance_km;
     const distance = raw === null || raw === undefined || raw === "" ? null : Number(raw);
+    const measured = distance !== null && Number.isFinite(distance);
+    const matched = String(place.brick_lookup ?? "") === "matched";
     const flags = judgePlaceBrickDistance({
-      brickDistanceKm: distance !== null && Number.isFinite(distance) ? distance : null,
-      brickMatched: String(place.brick_lookup ?? "") === "matched",
+      brickDistanceKm: measured ? distance : null,
+      brickMatched: matched,
     });
-    if (flags.length === 0) continue;
+    if (flags.length === 0) {
+      // Clean only on a verdict: the lookup matched, or a distance was measured and is near. A place nobody
+      // has measured answers nothing, and its case stands.
+      if (matched || measured) coverageClean.add(String(place.id));
+      continue;
+    }
     const capturedAt = new Date(Date.parse(String(place.captured_at ?? "")) || Date.now());
     const accuracy = place.accuracy_meters === null || place.accuracy_meters === undefined ? null : Number(place.accuracy_meters);
     filings.push({
@@ -449,6 +484,7 @@ async function runCoverage(result: SilentSweepResult): Promise<WholeRead> {
     result.coverageFlagged += 1;
   }
   await mapWithConcurrency(filings, FILINGS_AT_ONCE, (filing) => filePlaceCoverageFlag(filing));
+  if (!read.capped) await noteCleanRechecks({ source: "coverage", subjectKind: "place", cleanSubjectIds: coverageClean });
   return read.capped ? null : read.rows;
 }
 
@@ -478,12 +514,16 @@ async function runSharedVenues(result: SilentSweepResult): Promise<void> {
 
   // One filing per venue, so no two share a subject; filed a few at a time after the walk.
   const filings: Parameters<typeof filePlaceCaptureTrust>[0][] = [];
+  const venueClean = new Set<string>();
   for (const venue of read.rows) {
     const pinFix = fixOf(venue.pin_lat, venue.pin_lon, venue.pin_accuracy_meters, venue.captured_at);
     const photoFix = fixOf(venue.photo_lat, venue.photo_lon, venue.photo_accuracy_meters, venue.photo_captured_at);
     // The filer itself refuses an unmeasured pair; asking here as well keeps a venue with one fix
     // out of the write path entirely rather than relying on the filer's own guard.
-    if (!assessCaptureTrust({ locationFix: pinFix, photoFix }).measured) continue;
+    const assessment = assessCaptureTrust({ locationFix: pinFix, photoFix });
+    if (!assessment.measured) continue;
+    // Measured, and the filer's own rule finds nothing to file: the two readings agree tonight.
+    if (captureTrustFlags(assessment, pinFix, photoFix).length === 0) venueClean.add(String(venue.id));
     const capturedAt = new Date(Date.parse(String(venue.captured_at ?? "")) || Date.now());
     const accuracy = venue.accuracy_meters === null || venue.accuracy_meters === undefined ? null : Number(venue.accuracy_meters);
     result.venuesMeasured += 1;
@@ -506,6 +546,7 @@ async function runSharedVenues(result: SilentSweepResult): Promise<void> {
     });
   }
   await mapWithConcurrency(filings, FILINGS_AT_ONCE, (filing) => filePlaceCaptureTrust(filing));
+  if (!read.capped) await noteCleanRechecks({ source: "capture_trust", subjectKind: "shared_place", cleanSubjectIds: venueClean });
 }
 
 /**
@@ -609,6 +650,7 @@ async function runVisitPhotographGap(
 
   // One finding per visit, so no two filings share a subject; filed a few at a time after the walk.
   const filings: Parameters<typeof fileVisitPhotographGap>[0][] = [];
+  const photoClean = new Set<string>();
   for (const visit of visitRead.rows) {
     // The rep, or the manager whose own single visit this is — the header's second rule.
     const repHrId = personOnTheVisit({
@@ -652,7 +694,12 @@ async function runVisitPhotographGap(
     }
     if (nearest === null) continue;
     result.visitsAgainstPhotograph += 1;
-    if (nearest.flags.length === 0) continue;
+    if (nearest.flags.length === 0) {
+      // Clean only on a verdict: inside the far line. Past it with a reading too rough to say so was never
+      // measured (`judgeVisitAgainstPhotograph`), and that answers nothing.
+      if (nearest.metres <= farMeters) photoClean.add(String(visit.id));
+      continue;
+    }
 
     const capturedAt = new Date(Date.parse(capturedAtIso) || Date.parse(`${visitDate}T12:00:00Z`));
     filings.push({
@@ -686,6 +733,7 @@ async function runVisitPhotographGap(
     result.visitPhotoFlagged += 1;
   }
   await mapWithConcurrency(filings, FILINGS_AT_ONCE, (filing) => fileVisitPhotographGap(filing));
+  if (!visitRead.capped && !placeRead.capped) await noteCleanRechecks({ source: "visit_photo", subjectKind: "visit", cleanSubjectIds: photoClean });
 }
 
 /**

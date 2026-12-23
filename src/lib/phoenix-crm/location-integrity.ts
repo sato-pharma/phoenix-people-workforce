@@ -934,8 +934,8 @@ export function judgeLaterSignboardReading(input: {
   filedAt: string | null;
   stored: StoredSignboardVerdict | null;
 }): IntegrityLaterReading | null {
-  // Only the signboard pass keeps a re-readable verdict somewhere else. Every other detector's
-  // evidence is the capture itself, which cannot change its mind.
+  // Only the signboard pass keeps a re-readable verdict somewhere else. A capture's own evidence
+  // cannot change its mind; what a nightly pass finds on a second look is `judgeLaterSweepReading`.
   if (input.source !== "signboard") return null;
   if (!input.stored || !input.stored.checkedAt || !input.filedAt) return null;
   const readAt = Date.parse(input.stored.checkedAt);
@@ -950,6 +950,40 @@ export function judgeLaterSignboardReading(input: {
     words: laterReadingWords(input.stored.verdict, input.stored.reason),
     signText: input.stored.signText,
   };
+}
+
+/**
+ * The key a nightly pass writes into a case's own `signals` when it judged the same subject AGAIN, reached a
+ * verdict, and no longer finds what it filed. Written by `noteCleanRechecks` (server/location-integrity.ts).
+ */
+export const SWEEP_RECHECK_SIGNAL = "recheckedCleanAt";
+
+/** What the board prints after "Checked again on <date> and". */
+const SWEEP_RECHECK_WORDS = "the same nightly check no longer finds it";
+
+/**
+ * Has the nightly pass that filed this case looked at the same subject again and found nothing?
+ *
+ * 🔴 THE NIGHTLY PASSES ONLY EVER FILED (review, 23 Dec 2026). The roster, the cadence, the coverage, the
+ * visit-against-photograph and the shared-venue passes upsert a case when they find one, and a later night that
+ * found nothing left the old row standing: a visit filed on a leave HR then cancelled, a place filed outside a
+ * brick it was then re-filed into. On production 196 of the 249 coverage cases sat on places the same pass now
+ * judges correctly filed. So the pass notes its second look ON THE CASE, and the case gives way exactly as a
+ * signboard case does — its own section, no settle button, out of the counters and the weekly scan.
+ *
+ * 🔴 NOTHING IS DELETED AND NOTHING IS SETTLED. The flags and the measurements the case was filed on stay as
+ * they are; the note is one more key beside them. A night that finds it AGAIN re-files the case, and every
+ * filer replaces `signals` whole, so the note goes by itself and the case stands again.
+ *
+ * 🔴 ONLY A VERDICT WRITES THE NOTE, the signboard rule again: a subject the pass could not measure tonight
+ * (no brick distance, no photograph in reach, a read that stopped at its ceiling) answers nothing and leaves
+ * the case standing. An unparseable note reads as no note.
+ */
+export function judgeLaterSweepReading(signals: unknown): IntegrityLaterReading | null {
+  if (!signals || typeof signals !== "object" || Array.isArray(signals)) return null;
+  const at = (signals as Record<string, unknown>)[SWEEP_RECHECK_SIGNAL];
+  if (typeof at !== "string" || !Number.isFinite(Date.parse(at))) return null;
+  return { checkedAt: at, supportsFlag: false, withdrawsFlag: true, sameFinding: false, words: SWEEP_RECHECK_WORDS, signText: null };
 }
 
 // ── The three silent detectors (2026-10-12) — pure, and each the whole rule ─────────────────────
