@@ -26,7 +26,7 @@ import { readTestFlag, territoryForVisitEdit, type PhoenixCrmViewer } from "@/li
 import { callPhoenixCrm, textOrNull, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { lineProductsByFamily } from "@/lib/phoenix-crm/server/products";
-import { personSeatTitle, seatTierTitle } from "@/lib/phoenix-crm/server/territory";
+import { seatTierTitle } from "@/lib/phoenix-crm/server/territory";
 import { loadLineProductManagers } from "@/lib/phoenix-crm/server/visit-asks";
 import { loadVisitCompanionIds } from "@/lib/phoenix-crm/server/visit-companions";
 import type { PhoenixCrmVisitKind } from "@/lib/phoenix-crm/types";
@@ -177,10 +177,10 @@ export async function loadVisitEditForm(viewer: PhoenixCrmViewer, raw: { seatId:
     visitId: String(visit.id),
     customerName: textOrNull(record(visit.customer).name) ?? "Customer",
     visitDate: String(visit.visit_date),
-    // The rep's title is his own seat's, as every other visit screen reads it; the plain one only when the organogram holds no seat for him now.
+    // The rep's title is the seat's the visit was logged on, never the one he holds today.
     onTheVisit: onIds.map((hrId) => ({
       name: nameOf(names, hrId),
-      title: hrId === rep ? (personSeatTitle(viewer.org, hrId) ?? "Medical Representative") : titleOf(hrId),
+      title: hrId === rep ? seatTierTitle(seat.tier) : titleOf(hrId),
     })),
     // Only the people the picker still offers are ticked, so it never opens on someone it cannot show.
     current: { choice: company.choice, picked: company.picked.filter((hrId) => people.some((person) => personKey(person.hrId) === personKey(hrId))) },

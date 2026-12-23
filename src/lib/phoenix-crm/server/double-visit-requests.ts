@@ -44,6 +44,8 @@ import {
   resolveDoubleVisitDays,
   resolveDoubleVisitPeople,
   withoutDoubleVisitDaysPassedSince,
+  withoutDoubleVisitPeopleNotOffered,
+  type DoubleVisitDropped,
   type DoubleVisitPerson,
   type DoubleVisitPersonStatus,
   type DoubleVisitRole,
@@ -118,13 +120,17 @@ export async function loadDoubleVisitOffers(viewer: PhoenixCrmViewer, seat: OrgS
 
 // ── Raising one (from the visit save) ───────────────────────────────────────────────────────────
 
-/** A request checked and ready to raise once the visit it belongs to is saved. */
-export type PreparedDoubleVisitRequest = { people: DoubleVisitPerson[]; days: string[] };
+/**
+ * A request checked and ready to raise once the visit it belongs to is saved. With no days or no people left there is
+ * nothing to raise, and `dropped` is what the saved visit then says about it.
+ */
+export type PreparedDoubleVisitRequest = { people: DoubleVisitPerson[]; days: string[]; dropped: DoubleVisitDropped };
 
 /**
- * Read and check the last question's answer BEFORE the visit is saved, so a rep who ticked a person
- * that was never offered, or a day that is a Friday, is told while his visit is still on the screen
- * (a refusal after the save would leave him a saved visit and a request that did not happen).
+ * Read and check the last question's answer BEFORE the visit is saved, so a rep who ticked nobody, or a
+ * day that is a Friday, is told while his visit is still on the screen (a refusal after the save would
+ * leave him a saved visit and a request that did not happen). What only changed on the way — a day that
+ * passed, a person moved off the line — is dropped instead, and the saved visit says so.
  *
  * Null when the answer is No, when nothing was sent, or when somebody other than the rep entered the
  * visit — a manager entering his own double visit is on it already, and the Super Admin entering a
@@ -137,18 +143,23 @@ export async function prepareDoubleVisitRequest(
   const answer = parseDoubleVisitAnswer(input.raw);
   if (!answer.wanted || input.enteredAs !== "rep") return null;
   const offers = await loadDoubleVisitOffers(viewer, input.seat, input.repHrId);
-  const people = resolveDoubleVisitPeople({ picked: answer.hrIds, offers });
-  if (!people.ok) throw validationError(people.error);
+  const picked = withoutDoubleVisitPeopleNotOffered(answer.hrIds, offers);
   const today = viewer.cairoToday;
   // 🔴 A DAY THAT PASSED ON THE WAY IS DROPPED, NEVER A REASON TO REFUSE THE VISIT. The visit day runs to 02:00
   // and a held visit is sent later, so "today" on a form opened before midnight is yesterday on the calendar
-  // here. With every day gone there is nothing left to ask, and the visit saves without the request.
+  // here. With every day or every person gone there is nothing left to ask, and the visit saves without the request.
   const named = withoutDoubleVisitDaysPassedSince(answer.days, viewer.visitDay, today);
-  if (Array.isArray(answer.days) && answer.days.length > 0 && Array.isArray(named) && named.length === 0) return null;
+  const lost = (sent: unknown, kept: unknown) => (Array.isArray(sent) && Array.isArray(kept) ? { all: sent.length > 0 && kept.length === 0, some: kept.length < sent.length } : { all: false, some: false });
+  const daysLost = lost(answer.days, named);
+  const peopleLost = lost(answer.hrIds, picked);
+  const dropped: DoubleVisitDropped = { allDays: daysLost.all, someDays: daysLost.some, allPeople: peopleLost.all, somePeople: peopleLost.some };
+  if (dropped.allDays || dropped.allPeople) return { people: [], days: [], dropped };
+  const people = resolveDoubleVisitPeople({ picked, offers });
+  if (!people.ok) throw validationError(people.error);
   const holidays = await loadPlanHolidays(today, visitAskLastDay(today));
   const days = resolveDoubleVisitDays({ days: named, cairoToday: today, holidays });
   if (!days.ok) throw validationError(days.error);
-  return { people: people.people, days: days.days };
+  return { people: people.people, days: days.days, dropped };
 }
 
 /** What the visit's saved banner says about the request it raised. */

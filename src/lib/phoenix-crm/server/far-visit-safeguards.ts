@@ -534,20 +534,50 @@ export async function stampFarVisitHoldDay(visitId: string, visitDate: string): 
 }
 
 /**
- * The save a hold was written for did not happen — the recording claim or the save itself refused after the hold
- * was already on file — so the hold goes, or the far-visits page would show an attempt for a visit that does not
- * exist. 🔴 ONLY A HOLD WHOSE VISIT IS NOT ON FILE: a save sent twice finds the first one's visit and keeps its
- * hold. Only the hold this path writes (`stuck`). Never throws: the caller is about to hand the rep his refusal.
+ * An off-plan visit kept as a refused far attempt files an approval row like any other, and nobody may approve a far
+ * visit (owner, 9 Dec 2026). So the row is closed as refused with the visit, by the rule and by no person, and it never
+ * waits in the manager's queue, his badge or the reminder. Answers whether it is closed; never throws — the visit is saved.
  */
-export async function dropFarVisitHoldWithNoVisit(visitId: string): Promise<void> {
+export async function closeOffPlanApprovalOfRefusedFarVisit(visitId: string): Promise<boolean> {
   try {
     const admin = getSupabaseAdmin();
-    const { data, error } = await admin.from("phoenix_crm_visits").select("id").eq("id", visitId).limit(1);
-    if (error || (data ?? []).length > 0) return;
-    const removed = await admin.from("phoenix_crm_far_visit_holds").delete().eq("visit_id", visitId).eq("basis", "stuck");
-    if (removed.error) console.error("[phoenix-crm] far visit hold with no visit not removed", { visitId, message: removed.error.message });
+    const now = new Date().toISOString();
+    const { data, error } = await admin
+      .from("phoenix_crm_unplanned_visits")
+      .update({ status: "refused", decided_at: now, updated_at: now })
+      .eq("visit_id", visitId)
+      .in("status", ["admin_pending", "manager_pending", "sfe_pending"])
+      .select("visit_id");
+    if (error) {
+      console.error("[phoenix-crm] off-plan approval of a refused far visit not closed", { visitId, message: error.message });
+      return false;
+    }
+    // Nothing waiting: a save sent twice finds it closed already.
+    if ((data ?? []).length === 0) return true;
+    const logged = await admin
+      .from("phoenix_crm_unplanned_visit_events")
+      .insert({ visit_id: visitId, event_type: "refused", actor_hr_id: FAR_VISIT_REFUSED_BY_RULE_ACTOR, to_status: "refused", note: "Kept as a refused far visit, by rule." });
+    if (logged.error) console.error("[phoenix-crm] off-plan approval closed, its event not logged", { visitId, message: logged.error.message });
+    return true;
   } catch (error) {
-    console.error("[phoenix-crm] far visit hold with no visit not removed", { visitId, error });
+    console.error("[phoenix-crm] off-plan approval of a refused far visit not closed", { visitId, error });
+    return false;
+  }
+}
+
+/** The ids of one rep's visits that a hold keeps out of every count. Null when it cannot be read. */
+export async function loadHeldVisitIdsOf(repHrId: string): Promise<Set<string> | null> {
+  try {
+    const { data, error } = await getSupabaseAdmin()
+      .from("phoenix_crm_far_visit_holds")
+      .select("visit_id")
+      .eq("rep_hr_id", repHrId.toUpperCase())
+      .neq("status", "approved")
+      .limit(1000);
+    if (error) return null;
+    return new Set(((data ?? []) as Row[]).map((row) => String(row.visit_id)));
+  } catch {
+    return null;
   }
 }
 

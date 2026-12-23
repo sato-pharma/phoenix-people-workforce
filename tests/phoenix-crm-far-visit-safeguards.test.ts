@@ -32,7 +32,7 @@ import {
 import { distanceMeters } from "../src/lib/phoenix-crm/geo.ts";
 import { placesToRecheck, recheckSentence, type RecheckPlace } from "../src/lib/phoenix-crm/places-to-recheck-rules.ts";
 import { parseRefusedReason, refusalSentence } from "../src/lib/phoenix-crm/refused-readings-rules.ts";
-import { dropFarVisitHoldWithNoVisit } from "../src/lib/phoenix-crm/server/far-visit-safeguards.ts";
+import { closeOffPlanApprovalOfRefusedFarVisit, loadHeldVisitIdsOf } from "../src/lib/phoenix-crm/server/far-visit-safeguards.ts";
 import { kpiHoldBackOf, visitCountsInKpi } from "../src/lib/phoenix-crm/unplanned-rules.ts";
 import { stripComments, stripSqlComments } from "./support/comment-strip.ts";
 import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
@@ -262,22 +262,15 @@ export async function runPhoenixCrmFarVisitSafeguardsTests(): Promise<void> {
     assert.ok(saveVisit.indexOf('"phoenix_crm_save_visit"') > outcomeAt, "🔴 and the hold row is written BEFORE the visit — it is never counted for an instant");
     assert.match(saveVisit, /farHoldNote: keptAsRefused \? FAR_VISIT_REJECTED_NOTE : null,/, "🔴 the rep reads that the visit was rejected, never that an approval is coming");
     assert.match(saveVisit, /if \(keptAsRefused\) await stampFarVisitHoldDay\(visitId, String\(result\.visit_date\)\);/, "and the hold carries the visit's own day");
-    // The hold is on file before the recording claim and the save: when either refuses, no visit exists.
-    assert.match(saveVisit, /claimRequiredRecording\(\{ viewer, seat, isTest, visitId, raw: body \}\)\.catch\(dropHoldUnlessSaved\)/, "🔴 a hold written for a visit the recording claim then refuses goes with it");
-    assert.match(saveVisit, /\}\)\.catch\(dropHoldUnlessSaved\);/, "🔴 and so does one the save itself refuses");
+    // Its off-plan approval is closed with it, so nobody is asked to decide it; were it not closed, he is told as before.
+    assert.match(saveVisit, /const approvalClosed = keptAsRefused && unplannedKind === "out_of_plan" \? await closeOffPlanApprovalOfRefusedFarVisit\(visitId\) : false;/, "🔴 a refused far visit never waits in the manager's queue");
+    assert.match(saveVisit, /unplannedKind === "out_of_plan" && result\.duplicate !== true && !recorded && !approvalClosed/, "and it raises no off-plan approval");
+    assert.match(saveVisit, /: unplannedKind === "out_of_plan" && !keptAsRefused\s+\?/, "the rep never reads both rejected and waiting for approval");
     assert.match(
       saveVisit,
-      /if \(keptAsRefused && error instanceof ApiError\) await dropFarVisitHoldWithNoVisit\(visitId\);\s+throw error;/,
-      "🔴 only a refusal drops it — a lost answer may still be a saved visit, which must keep its hold — and the error still reaches the rep",
+      /if \(enteredAs === "rep" && result\.duplicate !== true && !isTest && \(visit\.kind === "double" \|\| visit\.kind === "chain"\)\)/,
+      "🔴 the district manager is still told: his allowance reads every double visit logged with him",
     );
-    assert.match(
-      functionBody(server, /export async function dropFarVisitHoldWithNoVisit\(/),
-      /if \(error \|\| \(data \?\? \[\]\)\.length > 0\) return;/,
-      "🔴 only a hold whose visit is not on file is removed: a save sent twice keeps the first one's hold",
-    );
-    // A visit kept as a refused attempt is rejected as it is saved: nobody is asked to decide or confirm it.
-    assert.match(saveVisit, /unplannedKind === "out_of_plan" && result\.duplicate !== true && !recorded && !keptAsRefused/, "🔴 it raises no off-plan approval");
-    assert.match(saveVisit, /!isTest && !keptAsRefused && \(visit\.kind === "double" \|\| visit\.kind === "chain"\)/, "🔴 and asks no district manager to confirm a double visit");
 
     const day = functionBody(visits, /export async function loadVisitDay\(/);
     assert.match(
@@ -597,37 +590,34 @@ export async function runPhoenixCrmFarVisitSafeguardsTests(): Promise<void> {
     assert.match(own, /\.eq\("status", "refused"\)\s*\.eq\("rep_hr_id", viewer\.hrId\.toUpperCase\(\)\)/, "and only for his own refused visit");
   }
 
-  // ── A hold whose visit was then not saved goes; the hold of a visit on file stays ───────────────
-  // The hold is written before the recording claim and the save. When either refuses there is no visit,
-  // and the far-visits page must not show an attempt for a visit that does not exist.
+  // ── A refused far visit's off-plan approval is closed with it ───────────────────────────────────
   {
     const world: StandIn = {
       tables: {
-        phoenix_crm_visits: [{ id: "visit-saved" }],
+        phoenix_crm_unplanned_visits: [
+          { visit_id: "far", status: "manager_pending", decided_at: null },
+          { visit_id: "other", status: "manager_pending", decided_at: null },
+          { visit_id: "decided", status: "approved", decided_at: "2026-12-01T10:00:00.000Z" },
+        ],
+        phoenix_crm_unplanned_visit_events: [],
         phoenix_crm_far_visit_holds: [
-          { visit_id: "visit-saved", basis: "stuck", status: "refused" },
-          { visit_id: "visit-never-saved", basis: "stuck", status: "refused" },
-          { visit_id: "visit-before-place", basis: "before_place", status: "refused" },
+          { visit_id: "far", rep_hr_id: "CN-1", status: "refused" },
+          { visit_id: "let-through", rep_hr_id: "CN-1", status: "approved" },
+          { visit_id: "someone-else", rep_hr_id: "CN-2", status: "refused" },
         ],
       },
     };
-    const holds = () => world.tables.phoenix_crm_far_visit_holds!.map((row) => String(row.visit_id)).sort();
+    const statusOf = (visitId: string) => world.tables.phoenix_crm_unplanned_visits!.find((row) => row.visit_id === visitId)?.status;
     await withPostgrestStandIn(world, async () => {
-      await dropFarVisitHoldWithNoVisit("visit-never-saved");
-      assert.deepEqual(holds(), ["visit-before-place", "visit-saved"], "🔴 the hold of a visit that was never saved is removed");
-      await dropFarVisitHoldWithNoVisit("visit-saved");
-      assert.deepEqual(holds(), ["visit-before-place", "visit-saved"], "🔴 a save sent twice keeps the hold of the visit already on file");
-      await dropFarVisitHoldWithNoVisit("visit-before-place");
-      assert.deepEqual(holds(), ["visit-before-place", "visit-saved"], "a hold of another basis is never this path's to remove");
-    });
-    // A read that cannot answer proves nothing about the visit: the hold stays.
-    const unreadable: StandIn = {
-      tables: { phoenix_crm_visits: [], phoenix_crm_far_visit_holds: [{ visit_id: "visit-unknown", basis: "stuck", status: "refused" }] },
-      failReads: { phoenix_crm_visits: { status: 500, body: { message: "the database did not answer" } } },
-    };
-    await withPostgrestStandIn(unreadable, async () => {
-      await dropFarVisitHoldWithNoVisit("visit-unknown");
-      assert.equal(unreadable.tables.phoenix_crm_far_visit_holds!.length, 1, "🔴 an unreadable visit keeps its hold: a visit saved without its hold would count");
+      assert.equal(await closeOffPlanApprovalOfRefusedFarVisit("far"), true);
+      assert.equal(statusOf("far"), "refused", "🔴 it leaves the manager's queue as it is saved");
+      assert.ok(world.tables.phoenix_crm_unplanned_visits!.find((row) => row.visit_id === "far")?.decided_at, "a refused row carries when, as the table asks");
+      assert.equal(statusOf("other"), "manager_pending", "another visit still waits for its manager");
+      assert.equal(await closeOffPlanApprovalOfRefusedFarVisit("far"), true, "a save sent twice finds it closed");
+      assert.equal(world.tables.phoenix_crm_unplanned_visit_events!.length, 1, "and says so once");
+      assert.equal(await closeOffPlanApprovalOfRefusedFarVisit("decided"), true);
+      assert.equal(statusOf("decided"), "approved", "a decision already taken is never rewritten");
+      assert.deepEqual([...((await loadHeldVisitIdsOf("cn-1")) ?? [])], ["far"], "his own holds that count in nothing, and no other");
     });
   }
 

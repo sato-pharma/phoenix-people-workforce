@@ -256,7 +256,7 @@ export function runPhoenixCrmFirstVisitTests() {
     const bare = stripComments(visits);
     assert.match(
       bare,
-      /if \(enteredAs === "rep" && result\.duplicate !== true && \(await isFirstVisitSubmittedBy\(viewer\.hrId, visitId, isTest\)\)\)/,
+      /if \(enteredAs === "rep" && result\.duplicate !== true && !keptAsRefused && \(await isFirstVisitSubmittedBy\(viewer\.hrId, visitId, isTest\)\)\)/,
       "only a visit the REP HIMSELF submitted, never a repeat save — a manager's double visit and the Super Admin's entry for a rep are not his submission",
     );
     const gate = bare.slice(bare.indexOf("async function isFirstVisitSubmittedBy("));
@@ -264,7 +264,10 @@ export function runPhoenixCrmFirstVisitTests() {
     assert.match(body, /\.eq\("entered_by_hr_id", actor\)/, "it asks about the person who entered it");
     assert.match(body, /\.eq\("is_test", isTest\)/, "in one world — a Super Admin trying the form out cannot consume a real rep's one-and-only first visit");
     assert.match(body, /\.neq\("id", visitId\)/, "ignoring the visit just saved, which is already in the table");
-    assert.match(body, /\.limit\(1\)/, "one row is enough: ANY other row of his own means this is not the first");
+    assert.match(body, /\.limit\(50\)/, "a few rows are enough: any other visit of his own means this is not the first");
+    assert.match(body, /const heldRead = loadHeldVisitIdsOf\(actor\);/, "🔴 a far visit kept as a refused attempt never uses the one notice up");
+    assert.match(body, /return \(\(data \?\? \[\]\) as Row\[\]\)\.every\(\(row\) => held\.has\(String\(row\.id\)\)\);/, "only refused attempts before it leave this his first");
+    assert.match(body, /if \(held === null\) return false;/, "and an unreadable hold answers no, like the read beside it");
     assert.match(body, /const actor = personKey\(actorHrId\);/, "asked in the shape the database stores — phoenix_crm_save_visit upper-cases the actor");
     // 🔴 A FAILED READ ANSWERS NO. An email announcing a rep's first visit cannot be taken back.
     assert.match(body, /if \(!actor\) return false;/);

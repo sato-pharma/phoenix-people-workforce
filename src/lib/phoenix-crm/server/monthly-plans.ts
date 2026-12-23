@@ -474,8 +474,7 @@ function buildMonthlyWeekView(inputs: MonthlyWeekInputs, weekStart: string, plan
     decidedAt: weekPlan?.decidedAt ?? null,
     editAcknowledgedAt: editAcknowledgedAt(edit),
   });
-  const planSeatId = planRow ? textOrNull(planRow.seat_id) : null;
-  const builtDays = buildDays({ weekStart, seatId: planSeatId, cairoToday: today, itemRows: weekItems, farApartKm: settings.farApartKm, isRamadan, activities, starts, holidays, leave, pendingLeave });
+  const builtDays = buildDays({ weekStart, cairoToday: today, itemRows: weekItems, farApartKm: settings.farApartKm, isRamadan, activities, starts, holidays, leave, pendingLeave });
   const days = onlyReturnedDayEditable(builtDays, returnedDay);
   const dueOn = weekPlan?.dueOn ?? weeklyPlanDueOn(weekStart);
   const open = editablePlanDays(weekStart, today).length > 0;

@@ -262,7 +262,7 @@ export function runPhoenixCrmVisitRecordingTests(): void {
   );
 
   // The save holds back the manager's notice for a recorded visit; the Administrator's yes sends it.
-  assert.match(save, /if \(unplannedKind === "out_of_plan" && result\.duplicate !== true && !recorded && !keptAsRefused\) \{/, "no notice to the manager before the Administrator decides");
+  assert.match(save, /if \(unplannedKind === "out_of_plan" && result\.duplicate !== true && !recorded && !approvalClosed\) \{/, "no notice to the manager before the Administrator decides");
   assert.match(save, /recordingNote: recorded \? RECORDED_VISIT_REP_NOTE : null/, "the rep is told it counts once approved");
   const review = service.slice(service.indexOf("export async function reviewRecordedVisit("));
   assert.match(

@@ -155,7 +155,7 @@ export const PLAN_COLUMNS =
 /** Each item with its customer and place as they are now, so a customer who left the list shows. */
 export const ITEM_COLUMNS =
   "id, plan_id, plan_date, customer_id, place_id, list_type, receives, start_minute, exception_type, exception_note, " +
-  "customer:phoenix_crm_customers!customer_id(name, grade, speciality, customer_type, status, seat_id), " +
+  "customer:phoenix_crm_customers!customer_id(name, grade, speciality, customer_type, status), " +
   "place:phoenix_crm_places!place_id(label, brick_name, zone, lat, lon, timings, status)";
 
 /**
@@ -165,7 +165,7 @@ export const ITEM_COLUMNS =
  */
 const SEND_ITEM_COLUMNS =
   "id, plan_date, place_id, list_type, " +
-  "customer:phoenix_crm_customers!customer_id(status, seat_id), place:phoenix_crm_places!place_id(status, shared_place_id)";
+  "customer:phoenix_crm_customers!customer_id(status), place:phoenix_crm_places!place_id(status, shared_place_id)";
 
 export const REVIEW_ITEM_COLUMNS =
   "id, plan_id, plan_date, customer_id, list_type, receives, " +
@@ -348,18 +348,10 @@ async function readReviewItemCalls(
 /**
  * A planned customer who has left the list since, or whose planned place was removed. A customer who
  * is not validated yet is NOT stale — he is planned on purpose, and stale blocks submitting.
- *
- * A customer MOVED to another seat has left this list too. The move clears his plan days after today and
- * leaves today's (and the past) in place, and a save naming him is refused as no longer on the list — so with
- * the plan's own seat given, and the row carrying the customer's, he is marked like any other who left, and
- * the rep can see whom to take off. A caller with no seat, or a row read without it, is judged as before.
  */
-export function isStaleItem(row: Row, planSeatId?: string | null): boolean {
-  const customer = record(row.customer);
-  const status = customer.status;
+export function isStaleItem(row: Row): boolean {
+  const status = record(row.customer).status;
   if (status !== "active" && status !== "pending") return true;
-  const customerSeatId = textOrNull(customer.seat_id);
-  if (planSeatId && customerSeatId && customerSeatId !== planSeatId) return true;
   // He has no place, so there is no place to have been removed.
   if (row.place === null || row.place === undefined) return false;
   return record(row.place).status !== "active";
@@ -514,8 +506,6 @@ export function buildDays(input: {
   leave?: ReadonlyMap<string, string>;
   /** Leave the rep has asked for and nobody has decided, `day → name` (leave-days.ts `loadSeatPendingLeave`). Shown, never a day off. */
   pendingLeave?: ReadonlyMap<string, string>;
-  /** The plan's own seat, so a customer moved to another seat since he was planned reads as having left the list (`isStaleItem`). */
-  seatId?: string | null;
 }): PlanDayView[] {
   const byDay = new Map<string, Row[]>();
   for (const row of input.itemRows) {
@@ -568,7 +558,7 @@ export function buildDays(input: {
         exceptionType,
         exceptionLabel: exceptionLabel(exceptionType),
         exceptionNote: textOrNull(row.exception_note),
-        stale: isStaleItem(row, input.seatId),
+        stale: isStaleItem(row),
         isolated: isolated.has(customerId),
         nearestKm: nearest === undefined || !Number.isFinite(nearest) ? null : Math.round(nearest * 10) / 10,
       }];
@@ -700,7 +690,7 @@ export async function loadPlanner(viewer: PhoenixCrmViewer, raw: { seatId: unkno
   // His own planner says "you" — the rep reading "Drafted by Ahmed Samir" on Ahmed Samir's screen.
   const selfReader = seatOccupants(seat).includes(viewer.hrId);
   const plan = planRow ? mapPlan(planRow, names, { ...territory, self: selfReader }) : null;
-  const weekDays = buildDays({ weekStart, seatId: seat.seatId, cairoToday: today, itemRows, farApartKm: settings.farApartKm, isRamadan, activities, starts, holidays, leave, pendingLeave });
+  const weekDays = buildDays({ weekStart, cairoToday: today, itemRows, farApartKm: settings.farApartKm, isRamadan, activities, starts, holidays, leave, pendingLeave });
 
   const plannerCustomers: PlannerCustomer[] = customers.flatMap((row) => {
     const customerId = String(row.id);
@@ -1113,7 +1103,7 @@ export async function transitionPlan(
       // fix, and the days left exactly as he sent them are not (owner, 2026-10-02).
       const changeable = new Set(access.editableDays);
       const openRows = allRows.filter((row) => changeable.has(String(row.plan_date)));
-      if (openRows.some((row) => isStaleItem(row, seat.seatId))) {
+      if (openRows.some(isStaleItem)) {
         throw conflictError("A planned customer left your list or changed place. Take it off the plan, save, then send.");
       }
       // The caps, re-read from the whole week and refusable only on a day he can still change — one

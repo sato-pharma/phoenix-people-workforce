@@ -40,7 +40,7 @@
 
 import { isMissingCrmRpcError } from "@/lib/crm/reads";
 import { refreshSharedCrmWindows } from "@/lib/crm/shared-windows";
-import { ApiError, validationError } from "@/lib/http/api-errors";
+import { validationError } from "@/lib/http/api-errors";
 import { afterResponse } from "@/lib/http/after-response";
 import { cairoBusinessDay, fieldWeekStart, isIsoDay, isRamadanDay, monthStartOf } from "@/lib/phoenix-crm/calendar";
 import { gradeTarget } from "@/lib/phoenix-crm/coverage";
@@ -142,9 +142,10 @@ import { loadPlanDayFacts, PLAN_DAY_COLUMNS } from "@/lib/phoenix-crm/server/pla
 import { photoSlotIssuedAt } from "@/lib/phoenix-crm/server/photos";
 import { recordRefusedReading } from "@/lib/phoenix-crm/server/refused-readings";
 import {
-  dropFarVisitHoldWithNoVisit,
+  closeOffPlanApprovalOfRefusedFarVisit,
   farVisitOutcome,
   loadFarVisitRejections,
+  loadHeldVisitIdsOf,
   loadUncountedFarVisitHolds,
   stampFarVisitHoldDay,
   type FarVisitRejection,
@@ -1560,6 +1561,8 @@ export type SavedVisit = {
 async function isFirstVisitSubmittedBy(actorHrId: string, visitId: string, isTest: boolean): Promise<boolean> {
   const actor = personKey(actorHrId);
   if (!actor) return false;
+  // A far visit kept as a refused attempt is no visit, so it never stands for his first (loadHeldVisitIdsOf).
+  const heldRead = loadHeldVisitIdsOf(actor);
   const { data, error } = await getSupabaseAdmin()
     .from("phoenix_crm_visits")
     .select("id")
@@ -1571,9 +1574,12 @@ async function isFirstVisitSubmittedBy(actorHrId: string, visitId: string, isTes
     // The pharmacy visit his doctor's visit filed beside it (owner, 2026-10-03) is part of THIS
     // submission, written in the same transaction — counting it would make no visit ever a first.
     .is("linked_from_visit_id", null)
-    .limit(1);
+    // More than one row only so that refused attempts can be passed over; any other row means this is not the first.
+    .limit(50);
+  const held = await heldRead;
   if (error) return false;
-  return (data ?? []).length === 0;
+  if (held === null) return false;
+  return ((data ?? []) as Row[]).every((row) => held.has(String(row.id)));
 }
 
 /**
@@ -1729,8 +1735,8 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   if (!participants.ok) throw validationError(participants.error);
 
   // The LAST question of the form (owner, 2026-10-16): "Do you need a double visit with this customer?".
-  // Read and checked BEFORE the save, so a person or a day that was never offered is refused while the
-  // visit is still on the rep's screen. Null on No, and for every visit a manager or the Super Admin
+  // Read and checked BEFORE the save, so an answer that names nobody or no day is refused while the visit
+  // is still on the rep's screen; a day that passed or a person no longer offered is dropped, and said. Null on No, and for every visit a manager or the Super Admin
   // entered. The request itself is raised after the save (below).
   const doubleVisitRequest = await prepareDoubleVisitRequest(viewer, {
     seat,
@@ -1993,15 +1999,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   // 🔴 AND A RECORDED VISIT WAITS FOR THE ADMINISTRATOR FIRST, WHATEVER ITS TYPE (owner, 2026-10-16).
   // The database does the waiting — the countable view leaves it out and an off-plan one starts at
   // `admin_pending` — so here it only holds back the manager's notice and tells the rep it waits.
-  //
-  // 🔴 A HOLD WRITTEN ABOVE FOR A VISIT THAT IS THEN NOT SAVED GOES WITH IT. The far-visit hold is on file before
-  // these two run; when either refuses, no visit exists, and the hold would show an attempt nobody made. Only a
-  // REFUSAL: when the answer was lost the visit may still land, and without its hold a far visit would count.
-  const dropHoldUnlessSaved = async (error: unknown): Promise<never> => {
-    if (keptAsRefused && error instanceof ApiError) await dropFarVisitHoldWithNoVisit(visitId);
-    throw error;
-  };
-  const recorded = enteredAs === "rep" ? await claimRequiredRecording({ viewer, seat, isTest, visitId, raw: body }).catch(dropHoldUnlessSaved) : false;
+  const recorded = enteredAs === "rep" ? await claimRequiredRecording({ viewer, seat, isTest, visitId, raw: body }) : false;
   const result = await callPhoenixCrm<Row>("phoenix_crm_save_visit", {
     p: {
       id: visitId,
@@ -2078,7 +2076,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
       offline_captured_at: offlineCapturedAt,
       time_anchor_id: offlineAnchorId,
     },
-  }).catch(dropHoldUnlessSaved);
+  });
   // A dashboard may show the company's CRM window from a copy up to a minute old (owner, 2026-10-16);
   // a visit saved here is shown at once, so the copy is dropped. Never throws, never costs the visit.
   if (result.duplicate !== true) refreshSharedCrmWindows("phoenix-crm visit saved");
@@ -2172,8 +2170,10 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   // the second anyway.
   // A RECORDED off-plan visit tells nobody yet: it reaches its manager only once the Administrator has
   // approved it, and that approval sends this same notice (`reviewRecordedVisit`).
-  // A far visit kept as a refused attempt tells nobody at all: it is rejected as it is saved, and nobody decides it.
-  if (unplannedKind === "out_of_plan" && result.duplicate !== true && !recorded && !keptAsRefused) {
+  // A far visit kept as a refused attempt is rejected as it is saved, so its approval is closed as refused and nobody
+  // is asked to decide it. Were it not closed, the row would still wait in the manager's queue, so he is told as before.
+  const approvalClosed = keptAsRefused && unplannedKind === "out_of_plan" ? await closeOffPlanApprovalOfRefusedFarVisit(visitId) : false;
+  if (unplannedKind === "out_of_plan" && result.duplicate !== true && !recorded && !approvalClosed) {
     await notifyPhoenixCrm(
       {
         kind: "unplanned_visit_raised",
@@ -2196,7 +2196,9 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   // 🔴 ONLY A VISIT THE REP HIMSELF SUBMITTED. "Submitted" is the owner's word and it names the person
   // doing it, so a double visit a manager entered and a visit the Super Admin entered for a rep who
   // missed logging one are both NOT his first submission — the read asks for the actor's own rows.
-  if (enteredAs === "rep" && result.duplicate !== true && (await isFirstVisitSubmittedBy(viewer.hrId, visitId, isTest))) {
+  //
+  // A far visit kept as a refused attempt is not his first visit either: it neither tells anybody nor uses the notice up.
+  if (enteredAs === "rep" && result.duplicate !== true && !keptAsRefused && (await isFirstVisitSubmittedBy(viewer.hrId, visitId, isTest))) {
     await notifyPhoenixCrm(
       {
         kind: "first_visit",
@@ -2213,9 +2215,10 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   }
   // A double visit with a District Manager: he is told to confirm it (owner, 28 Nov 2026) — his trip
   // allowance needs the first and the last of each trip day confirmed. In the app and by push, never by
-  // email; the rep is told nothing (Golden Rule #1). After the reply, and it never throws. Never for a far visit
-  // kept as a refused attempt: a rejected visit is no double visit of his to confirm.
-  if (enteredAs === "rep" && result.duplicate !== true && !isTest && !keptAsRefused && (visit.kind === "double" || visit.kind === "chain")) {
+  // email; the rep is told nothing (Golden Rule #1). After the reply, and it never throws. 🔴 SENT FOR A
+  // FAR VISIT KEPT AS REFUSED TOO: his allowance reads every double visit logged with him (`readDmDoubleVisits`), so
+  // one he was never told about would be the day's first or last, unconfirmed, and pay that day nothing.
+  if (enteredAs === "rep" && result.duplicate !== true && !isTest && (visit.kind === "double" || visit.kind === "chain")) {
     await afterResponse("phoenix-crm save visit: district manager confirm notice", async () => {
       const { notifyDmDoubleVisitToConfirm } = await import("@/lib/outstation/dm-work-allowance-server");
       await notifyDmDoubleVisitToConfirm({
@@ -2233,7 +2236,8 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   // "Arrange a double visit" (owner, 2026-10-02): the rep's own next step asks his manager for it, by
   // itself and once per visit — the database keys the ask on the visit id, so a save sent twice asks
   // once. Only the rep's own visit: a manager entering a visit is on it already. It never throws and
-  // never costs the visit, which is saved by now (server/visit-asks.ts).
+  // never costs the visit, which is saved by now (server/visit-asks.ts). It stands on a far visit kept as
+  // refused too, like the last question's request below: both ask for a visit still to come.
   const visitAsk =
     enteredAs === "rep" && raisesVisitAsk(visit.outcome.nextStep)
       ? await raiseVisitAskFromVisit(viewer, {
@@ -2250,7 +2254,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   // save returned decides, not the phone. A duplicate save asks again on purpose: the database keys the
   // request on the visit id, so a save retried after a dropped connection finishes what the first began.
   const doubleVisit =
-    doubleVisitRequest
+    doubleVisitRequest && doubleVisitRequest.people.length > 0 && doubleVisitRequest.days.length > 0
       ? await raiseDoubleVisitRequestFromVisit(viewer, {
           seat,
           isTest,
@@ -2277,7 +2281,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
     unplannedNote:
       unplannedKind === "out_of_list"
         ? OUT_OF_LIST_REP_NOTE
-        : unplannedKind === "out_of_plan"
+        : unplannedKind === "out_of_plan" && !keptAsRefused
           ? // No manager has decided anything the instant the visit saves, so the note must not claim
             // one did — which is what `sfe_pending` would otherwise say to a rep whose manager step
             // was never available.
@@ -2288,7 +2292,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
     recordingNote: recorded ? RECORDED_VISIT_REP_NOTE : null,
     farHoldNote: keptAsRefused ? FAR_VISIT_REJECTED_NOTE : null,
     visitAskNote: visitAskSavedNote(visitAsk),
-    doubleVisitNote: doubleVisitSavedNote(doubleVisit),
+    doubleVisitNote: doubleVisitSavedNote(doubleVisit, doubleVisitRequest?.dropped ?? null),
     pharmacyNote: savedPharmacyNote(result),
     filedAsOwnSingleVisit: false,
   };

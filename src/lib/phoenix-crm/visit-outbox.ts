@@ -22,6 +22,7 @@ import {
   VISIT_RESEND_GAP_MS,
   VISIT_RESEND_IN_FLIGHT_MS,
   VISIT_SAVE_TIMEOUT_MS,
+  VISIT_SERVER_FAULTS_MAX,
   withoutVoiceNote,
   type QueuedVisit,
   type VisitResendOutcome,
@@ -152,8 +153,8 @@ function isStopper(code: string | null): boolean {
  *
  * 🔴 A SERVER FAULT REFUSES NOTHING. A 5xx (a timeout in the save, a deploy, the proxy's own error page) and an
  * answer that carries no refusal of its own (`failed` is what the network layer writes when the body names none)
- * say nothing about the visit, so it is never marked refused: it waits and is sent again on the next pass, until
- * it lands or is too late to send. A real refusal always carries the server's own code and a 4xx.
+ * say nothing about the visit, so it waits and is sent again on the next pass. Only `VISIT_SERVER_FAULTS_MAX` of
+ * them in a row show it as not sent: a waiting visit hides its customer, and he could not log it again. A real refusal always carries the server's own code and a 4xx.
  */
 function isServerFault(failure: SendFailure): boolean {
   return (failure.status !== null && failure.status >= 500) || failure.code === null || failure.code === "failed";
@@ -239,13 +240,15 @@ async function sendOne(deps: OutboxDeps, first: QueuedVisit): Promise<boolean> {
     } catch (error) {
       const failure = failureOf(error);
       if (isStopper(failure.code)) {
-        keepQueuedVisit(storage, ownerHrId, { ...entry, sendingUntilMs: 0 });
+        keepQueuedVisit(storage, ownerHrId, { ...entry, refusalCode: null, serverFaults: 0, sendingUntilMs: 0 });
         return true;
       }
       // Nothing was refused: it waits. The pass goes on, so one visit the server cannot take never holds the others
       // back; if it did land, the next pass's own read finds its id on file and settles it.
-      if (isServerFault(failure)) {
-        keepQueuedVisit(storage, ownerHrId, { ...entry, sendingUntilMs: 0 });
+      // Its code is kept, so a visit that then runs out of time is logged with why.
+      const serverFaults = (entry.serverFaults ?? 0) + 1;
+      if (isServerFault(failure) && serverFaults < VISIT_SERVER_FAULTS_MAX) {
+        keepQueuedVisit(storage, ownerHrId, { ...entry, refusalCode: failure.code, serverFaults, sendingUntilMs: 0 });
         return false;
       }
       // A refusal does not prove the visit is unsaved, so the id is read again before anything is said.
