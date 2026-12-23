@@ -729,7 +729,7 @@ function buildEmployeePortalSections({
         ...(showMarketingFunctionsTab ? [{ href: "/employee-portals/marketing-functions", label: "Marketing Functions", icon: ClipboardList }] : []),
         ...(showMarketingFeedbackTab ? [{ href: "/employee-portals/marketing-feedback", label: "Field Visit Feedback", icon: ClipboardCheck }] : []),
         ...(showMarketingFunctionsTab ? [{ href: "/employee-portals/clinical-trials", label: "Clinical Trials", icon: FlaskConical }] : []),
-        // The Sales-Marketing-Intelligence module — distinct from ROI Tracker above.
+        // The ROI Dashboard — distinct from ROI Tracker above.
         ...(showRoiIntelligenceTab ? [{ href: "/employee-portals/roi", label: "ROI Dashboard", icon: Target }] : []),
         ...(showMarketingControlTab ? [{ href: "/employee-portals/marketing-requests/control", label: "Marketing Control", icon: Settings2 }] : []),
         // Company-wide register — every request and where it is stopped.

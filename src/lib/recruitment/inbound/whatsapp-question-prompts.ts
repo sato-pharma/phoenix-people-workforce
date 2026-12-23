@@ -275,7 +275,7 @@ export function builtInPrompts(): BuiltInPrompt[] {
       defaultSectionTitle: null,
       key: "salary",
       label: "6 · Expected salary",
-      note: "The last question, and the highest-friction one. Free text, stored exactly as written.",
+      note: "The last of the six, and the highest-friction one. Free text, stored exactly as written. An opening “Last question —” or “Almost done —” is sent only to a role it is true for.",
       options: [],
       optionsNote: "Nothing to tap — they type a figure, a range, or a word like negotiable.",
       supportsRegionToken: false,
@@ -560,6 +560,28 @@ export function resolvePromptBody(input: {
   const body = saved && saved.length > 0 ? saved : input.defaultBody;
   if (!input.regionLabel) return body;
   return body.split(REGION_TOKEN).join(input.regionLabel);
+}
+
+const OPENER = /^\s*(last question|almost done)\s*[—–-]\s*(\S?)/i;
+/** "Almost done" is true with this many questions to come, and untrue with more. */
+const ALMOST_DONE_MAX = 3;
+
+/** A question without its opening "Last question —" / "Almost done —". Every other word stays. */
+export function withoutOpener(text: string): string {
+  const stripped = text.replace(OPENER, (_, _opener: string, first: string) => first.toUpperCase());
+  return stripped.trim() ? stripped : text;
+}
+
+/**
+ * The salary question as it is sent in the chat. How much is left after it depends on the role (none for
+ * one, thirteen for Personnel), so an opener that promises the end is sent only where it is true. Null
+ * is "could not be counted", and promises nothing.
+ */
+export function withTrueOpener(text: string, questionsLeft: number | null): string {
+  const opener = OPENER.exec(text)?.[1].toLowerCase();
+  if (!opener) return text;
+  const most = opener === "almost done" ? ALMOST_DONE_MAX : 0;
+  return questionsLeft !== null && questionsLeft <= most ? text : withoutOpener(text);
 }
 
 /**

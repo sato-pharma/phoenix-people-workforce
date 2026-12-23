@@ -25,6 +25,7 @@ import {
   websiteApplyRoleKeys,
   type WebsiteApplyRoleKey,
 } from "@/lib/recruitment/inbound/website-apply";
+import { printedAreaName } from "@/lib/recruitment/job-posts/area-names";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 
 export const runtime = "nodejs";
@@ -169,7 +170,8 @@ export async function GET(request: Request): Promise<NextResponse> {
           regionTotals.set(code, (regionTotals.get(code) ?? 0) + 1);
           // Area detail only under a real coded region — the "no region" bucket holds free-text
           // area strings (typos, Arabic, stray marks) that are not canonical territories.
-          const area = (c?.preferred_area_name ?? "").trim();
+          // Named as the card prints it: the website finds a card's count by this name in the card's title.
+          const area = printedAreaName((c?.preferred_area_name ?? "").trim());
           if (area && code !== NONE_REGION) {
             const areaKey = `${code}||${area}`;
             const existing = areaTotals.get(areaKey);

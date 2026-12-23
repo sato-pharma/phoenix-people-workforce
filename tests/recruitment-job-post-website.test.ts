@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
+import { GET as applicantCounts } from "../app/api/public/apply/counts/route.ts";
 import { OwnPictureError, ownPictureFromDataUrl } from "../src/lib/recruitment/job-posts/own-picture.ts";
 import { websiteApplyCoverMessage } from "../src/lib/recruitment/inbound/website-apply.ts";
 import { extractChannelCode } from "../src/lib/recruitment/outreach/channel-code.ts";
@@ -26,6 +27,28 @@ async function withFetch(answer: (url: string, init: RequestInit) => Response | 
     globalThis.fetch = realFetch;
     if (realToken === undefined) delete process.env.SATO_WEBSITE_INTEGRATION_TOKEN;
     else process.env.SATO_WEBSITE_INTEGRATION_TOKEN = realToken;
+  }
+}
+
+/** What the careers counts route sends for these applicants, with the database stubbed. */
+async function countsFor(candidates: { applied_for_job_title: string; id: string; preferred_area_name: string; preferred_region_code: string }[]) {
+  const names = ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"] as const;
+  const kept = names.map((name) => process.env[name]);
+  const realFetch = globalThis.fetch;
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://careers-counts.supabase.test";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "test-key";
+  globalThis.fetch = (async (input: RequestInfo | URL) =>
+    Response.json(String(input instanceof Request ? input.url : input).includes("/ats_candidates") ? candidates : [])) as typeof fetch;
+  try {
+    const answer = await applicantCounts(new Request("https://phoenix.test/api/public/apply/counts"));
+    assert.equal(answer.status, 200);
+    return (await answer.json()) as { roles: Record<string, { byArea?: { area: string; count: number }[] }> };
+  } finally {
+    globalThis.fetch = realFetch;
+    names.forEach((name, i) => {
+      if (kept[i] === undefined) delete process.env[name];
+      else process.env[name] = kept[i];
+    });
   }
 }
 
@@ -92,6 +115,23 @@ export async function runRecruitmentJobPostWebsiteTests() {
   // The live cards' shape.
   assert.equal(cardTitle("Medical Representative", "Heliopolis"), "Medical Representative — Heliopolis");
   assert.equal(cardTitle("Product Manager", null), "Product Manager");
+  // 🔴 TWO AREAS ARE PRINTED IN PLAIN WORDS (owner, 23 Dec 2026: "Fix the two names"), and an area merely like
+  // them is left alone.
+  assert.equal(cardTitle("Medical Representative", "Down town"), "Medical Representative — Downtown");
+  assert.equal(cardTitle("Medical Representative", "Giza - Giza Centers"), "Medical Representative — Giza Centers");
+  assert.equal(cardTitle("Medical Representative", "Haram - Faisal"), "Medical Representative — Haram - Faisal");
+  // The website finds a card's applicants by looking for Phoenix's area name inside the card's title
+  // (`phoenix-counts.service.ts`), so the counts carry the printed name, both spellings under one number.
+  const applicant = (id: string, preferred_area_name: string, preferred_region_code: string) => ({ applied_for_job_title: "Medical Representative", id, preferred_area_name, preferred_region_code });
+  const counts = await countsFor([
+    applicant("1", "Down town", "CA"),
+    applicant("2", "Downtown", "CA"),
+    applicant("3", "Giza - Giza Centers", "GZ"),
+    applicant("4", "Heliopolis", "CA"),
+  ]);
+  const byArea = counts.roles.medical_representative?.byArea ?? [];
+  const countOnCard = (area: string) => byArea.find((row) => cardTitle("Medical Representative", area).toLowerCase().includes(row.area.toLowerCase()))?.count;
+  assert.deepEqual([countOnCard("Down town"), countOnCard("Giza - Giza Centers"), countOnCard("Heliopolis")], [2, 1, 1], "each card shows its own area's applicants");
   assert.equal(
     cardDescriptionEn({ duties: [{ lead: "Visit doctors", rest: "weekly." }], headline: "Join us\nnow", needs: [{ lead: "Two years", rest: "" }] }),
     "Join us now\n\nWhat you will do:\n• Visit doctors weekly.\n\nWhat you need:\n• Two years",
@@ -115,6 +155,7 @@ export async function runRecruitmentJobPostWebsiteTests() {
   assert.deepEqual(publishCardViolations(publishCard(typed)), [], "a card typed in English only is published");
   assert.equal(publishCard({ ...typed, areaAr: "السويس", titleAr: "مندوب" }).titleAr, "مندوب — السويس");
   assert.equal(publishCard({ ...typed, titleAr: "مندوب" }).titleAr, "مندوب — Suez", "an Arabic title without the Arabic area still names the area");
+  assert.equal(publishCard({ ...typed, area: "Down town", titleAr: "مندوب" }).titleAr, "مندوب — Downtown", "the English area under an Arabic title is the printed one too");
   assert.equal(publishCard({ ...typed, area: null, title: "Product Manager" }).titleAr, "Product Manager");
   assert.equal(publishCard({ ...typed, descAr: "وصف" }).descAr, "وصف");
   assert.deepEqual(publishCardViolations(publishCard({ ...typed, descEn: "" })), ["Write the English description."], "with no English there is nothing to publish");

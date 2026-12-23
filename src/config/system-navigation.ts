@@ -3915,7 +3915,7 @@ export const payrollManagementPageItems: readonly AdminToolsPageItem[] = [
     href: "/admin/payroll-copilot",
     icon: Sparkles,
     label: "Payroll Copilot",
-    description: "AI-assisted payroll assembly, review, and deduction recommendations.",
+    description: "Payroll assembly, review, and deduction recommendations.",
     permissions: [{ resource: "payroll" }],
     roles: ["CEO", "Super Admin"],
     excludedRoles: ["CEO"],
@@ -4051,10 +4051,10 @@ export const marketingRoiPageItems: readonly AdminToolsPageItem[] = [
     ],
   },
   {
-    href: "/admin/sales-marketing-intelligence",
+    href: "/admin/roi-dashboard",
     icon: ChartColumnBig,
     label: "ROI Dashboard",
-    description: "Marketing ROI & Customer Intelligence BI dashboard — spend vs. realized sales, coverage gaps, customer impact.",
+    description: "Marketing ROI at a glance — spend vs. realized sales, coverage gaps, customer impact.",
     roles: ["Super Admin", "CEO", "SFE Manager"],
   },
   {
@@ -4757,7 +4757,7 @@ export const crmPageItems: readonly AdminToolsPageItem[] = [
     roles: ["Super Admin", "SFE Manager"],
   },
   {
-    // Cut from Field Coaching (2026-08-02): double-visit intelligence is CRM visit data.
+    // Cut from Field Coaching (2026-08-02): double-visit analytics is CRM visit data.
     href: "/admin/double-visit-analytics",
     icon: UsersRound,
     label: "Double Visit Analytics",
@@ -5954,7 +5954,7 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
         sectionId: "hub-marketing-roi",
         hrefs: [
           "/admin/marketing-roi-tracker",
-          "/admin/sales-marketing-intelligence",
+          "/admin/roi-dashboard",
           "/admin/marketing-requests/roi-tracking",
           "/admin/marketing-requests/manager-scorecard",
           "/admin/marketing-roi-report",

@@ -792,7 +792,7 @@ const NAV_ITEMS = [
   // 2026-09-07, and the SFE Manager's card below goes to the same page.
   { href: "/sales/monthly-closing",                  icon: BarChart3,    label: "Source of Sales",    sub: "Monthly distributor data" },
   { href: "/sales/weekly/dashboard",                 icon: Activity,     label: "Weekly Sales",       sub: "Weekly trends & targets" },
-  { href: "/admin/double-visit-analytics",           icon: UserCheck,    label: "Double Visit",       sub: "Manager coverage intelligence" },
+  { href: "/admin/double-visit-analytics",           icon: UserCheck,    label: "Double Visit",       sub: "Manager coverage" },
   { href: "/admin/outstation/expense-command",       icon: DollarSign,   label: "Expense Command",    sub: "Company-wide outstation spend" },
   { href: "/coaching/analytics",                     icon: ShieldCheck,  label: "Coaching",           sub: "Rep performance & KPIs" },
   { href: "/admin/approvals-hub",                    icon: CheckCircle2, label: "Approvals Hub",      sub: "Pending approvals" },
@@ -815,7 +815,7 @@ const SFE_NAV_ITEMS = [
   // SFE Manager's shortcut into that hub; the CEO's equivalent card in ceo-command-center.tsx went in
   // the same change. The module itself was retired on 2026-09-17, and the "Source of Sales" row at
   // the top of this list moved with it, from Monthly Closing Analytics to the Monthly Closing page.
-  { href: "/admin/double-visit-analytics",           icon: UserCheck,    label: "Double Visit",       sub: "Manager coverage intelligence" },
+  { href: "/admin/double-visit-analytics",           icon: UserCheck,    label: "Double Visit",       sub: "Manager coverage" },
   { href: "/coaching/analytics",                     icon: ShieldCheck,  label: "Coaching",           sub: "Rep performance & KPIs" },
   { href: "/employee-360",                           icon: Users,        label: "Employee 360",       sub: "Field-force performance profile" },
   { href: "/sales/territory-management",             icon: Waypoints,    label: "Territory",          sub: "Bricks, areas & coverage" },
@@ -861,7 +861,7 @@ function SmartNavGrid({ access, variant }: { access: AccessContext; variant: "ad
 
 // Titles must track the sections actually rendered below, per variant — a skeleton row for a
 // partition that never arrives reads as a stuck load.
-const CEO_PHASE_B_SKELETON_TITLES = ["Risk signals & payroll", "Company health", "Trends", "Double-Visit Intelligence", "Monthly Sales Intelligence", "Expense Snapshot", "ROI Signal", "Attendance & Leave"] as const;
+const CEO_PHASE_B_SKELETON_TITLES = ["Risk signals & payroll", "Company health", "Trends", "Double-Visit Analytics", "Monthly Sales", "Expense Snapshot", "ROI Signal", "Attendance & Leave"] as const;
 
 const PHASE_B_SKELETON_TITLES = {
   // The admin variant renders the CEO sections, so it must show the CEO skeleton. Spelled out
@@ -869,7 +869,7 @@ const PHASE_B_SKELETON_TITLES = {
   // time, and an exhaustive Record is not something this build checks.
   admin: CEO_PHASE_B_SKELETON_TITLES,
   ceo: CEO_PHASE_B_SKELETON_TITLES,
-  sfe: ["Company health", "Targets", "IMS contribution", "Weekly sales trend", "Trends", "Double-Visit Intelligence", "Monthly Sales Intelligence", "ROI Signal", "CRM field activity"],
+  sfe: ["Company health", "Targets", "IMS contribution", "Weekly sales trend", "Trends", "Double-Visit Analytics", "Monthly Sales", "ROI Signal", "CRM field activity"],
 } as const;
 
 export function CeoPhaseBSkeleton({ variant = "ceo" }: { variant?: "admin" | "ceo" | "sfe" }) {
@@ -1051,9 +1051,9 @@ export async function CeoPhaseBWidgets({
         )}
       </Section> : null}
 
-      {/* ── Double-Visit Intelligence ──────────────────────────────────────── */}
+      {/* ── Double-Visit Analytics ──────────────────────────────────────── */}
       <Section
-        title="Double-Visit Intelligence"
+        title="Double-Visit Analytics"
         description="Repeated vs. neglected medical reps per manager — company-wide."
         action={
           <Link
@@ -1075,13 +1075,13 @@ export async function CeoPhaseBWidgets({
             <UnavailableChip label="Double-visit data not yet imported for the current period" />
           )
         ) : (
-          <UnavailableChip label="Double-Visit Intelligence" />
+          <UnavailableChip label="Double-Visit Analytics" />
         )}
       </Section>
 
       {/* ── Monthly Source of Sales (prefetched from fast path) ───────────── */}
       <Section
-        title="Monthly Sales Intelligence"
+        title="Monthly Sales"
         description="Regions from the published Monthly Closing; products from the same month's Source of Sales — sortable."
         action={
           <Link

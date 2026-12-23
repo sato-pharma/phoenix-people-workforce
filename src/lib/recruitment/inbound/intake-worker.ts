@@ -15,6 +15,9 @@ import { formatCoveringMessage } from "@/lib/recruitment/candidate-source-contex
 import { clearWhatsAppMessages, sweepOldWhatsAppMessages } from "@/lib/recruitment/inbound/whatsapp-message-buffer";
 import { downloadWhatsAppMedia, WhatsAppMediaTooLargeError } from "@/lib/recruitment/inbound/whatsapp-media";
 import { applyPendingClassification, sweepFinishedClassifications } from "@/lib/recruitment/inbound/whatsapp-classify-session";
+import { resumeInterruptedConversations } from "@/lib/recruitment/inbound/whatsapp-form-session";
+import { keepScreeningFormReady } from "@/lib/recruitment/inbound/whatsapp-form-publish";
+import { isScreeningFormEnabled } from "@/lib/recruitment/recruitment-settings-db";
 import { decideWhatsAppCvFollowUps } from "@/lib/recruitment/inbound/whatsapp-cv-follow-ups";
 import { applyPendingExtraAnswers } from "@/lib/recruitment/inbound/whatsapp-screening-questions-session";
 import {
@@ -25,9 +28,12 @@ import { isWhatsAppAutoReplyEnabled, sendWhatsAppCvAcknowledgement } from "@/lib
 import { handleUnreadableWhatsAppCv } from "@/lib/recruitment/inbound/whatsapp-unreadable-cv";
 import { fetchAndParseEmailMessagesByUid } from "@/lib/recruitment/inbound/email-poller";
 import { fetchCvFromUrl } from "@/lib/recruitment/inbound/cv-link";
+import { metaFetchWithin } from "@/lib/recruitment/inbound/facebook-lead-graph";
+import { ingestFacebookLead } from "@/lib/recruitment/inbound/facebook-lead-intake";
 import { mirrorCandidateCvsToDrive } from "@/lib/recruitment/drive-cv-mirror";
 import { ingestInboundCv, maxInboundCvBytes, type InboundCvIntakeResult } from "@/lib/recruitment/inbound/cv-intake-service";
 import { notifyInboundIntakeDeadLetter } from "@/lib/recruitment/inbound/recruitment-notify";
+import type { MetaFetch } from "@/lib/satoslim-orders/meta/health";
 import {
   buildWhatsAppIntakeInput,
   isWhatsAppImportSender,
@@ -44,6 +50,8 @@ import {
 } from "@/lib/recruitment/inbound/intake-queue";
 
 const DEFAULT_MAX_ITEMS_PER_RUN = 10;
+/** All the time one drain may spend waiting for Meta's leads, so a slow Meta never holds up a CV. */
+const FACEBOOK_BUDGET_MS = 45_000;
 
 function maxItemsPerRun(): number {
   const raw = Number(process.env.RECRUITMENT_INBOUND_QUEUE_MAX_PER_RUN);
@@ -94,6 +102,7 @@ async function processWhatsAppRow(payload: WhatsAppQueuePayload): Promise<Inboun
     deliveredToDisplayNumber: payload.deliveredToDisplayNumber,
     deliveredToPhoneNumberId: payload.deliveredToPhoneNumberId,
     document: { caption: payload.caption, filename: payload.filename, mediaId: payload.mediaId, mimeType: downloaded.mimeType },
+    formResponseJson: null,
     forwarded: payload.forwarded,
     from: payload.from,
     historical: payload.historical === true,
@@ -150,6 +159,7 @@ async function processWhatsAppRow(payload: WhatsAppQueuePayload): Promise<Inboun
     hasPhone: payload.from !== null,
     historical: payload.historical === true,
     isImport,
+    matchReason: result.matchReason,
     outcome: result.outcome,
   });
 
@@ -297,17 +307,28 @@ export async function drainInboundIntake(maxItems: number = maxItemsPerRun()): P
   // webhook hot path — best-effort, never blocks the drain.
   await sweepOldWhatsAppMessages().catch(() => {});
 
+  // An answer that was saved while the server restarted, so nothing followed it: the conversation is
+  // carried on. First, because the sweep below closes the same conversation without a word. Same contract
+  // as the sweep above: once per tick, best-effort, never blocks the drain.
+  await resumeInterruptedConversations().catch(() => {});
+
   // Conversations that answered every question but never reached finishSession. Nothing else in the
   // system closes one, and an open row swallowed every later CV from that number until the re-ask
-  // landed. Same contract as the sweep above: once per tick, best-effort, never blocks the drain.
+  // landed. Same contract.
   await sweepFinishedClassifications().catch(() => {});
 
+  // The one-page form: after a design change it is published here, so that no applicant waits for it.
+  await isScreeningFormEnabled()
+    .then((enabled) => (enabled ? keepScreeningFormReady() : undefined))
+    .catch(() => {});
+
+  const facebookFetch = metaFetchWithin(FACEBOOK_BUDGET_MS);
   for (let i = 0; i < maxItems; i += 1) {
     const [row] = await claimNextInbound(1);
     if (!row) break;
 
     try {
-      const result = await processRow(row);
+      const result = await processRow(row, facebookFetch);
       await markInboundDone(row.id);
       results.push({ channel: row.channel, id: row.id, outcome: result.outcome, status: "done" });
     } catch (error) {
@@ -336,6 +357,13 @@ export async function drainInboundIntake(maxItems: number = maxItemsPerRun()): P
   return { processed: results.length, results };
 }
 
-function processRow(row: InboundQueueRow): Promise<InboundCvIntakeResult> {
-  return row.payload.kind === "whatsapp" ? processWhatsAppRow(row.payload) : processEmailRow(row.payload);
+function processRow(row: InboundQueueRow, facebookFetch: MetaFetch): Promise<InboundCvIntakeResult> {
+  switch (row.payload.kind) {
+    case "whatsapp":
+      return processWhatsAppRow(row.payload);
+    case "facebook":
+      return ingestFacebookLead(row.payload, facebookFetch);
+    default:
+      return processEmailRow(row.payload);
+  }
 }

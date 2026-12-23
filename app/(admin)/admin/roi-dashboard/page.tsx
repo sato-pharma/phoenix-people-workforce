@@ -50,12 +50,12 @@ function dashboardLoadMessage(error: unknown) {
     normalized.includes("schema cache") ||
     (normalized.includes("relation") && normalized.includes("does not exist"))
   ) {
-    return "Marketing ROI & Customer Intelligence schema is not applied to the connected database yet. Apply the dashboard migration to staging before smoke testing this page.";
+    return "The ROI Dashboard schema is not applied to the connected database yet. Apply the dashboard migration to staging before smoke testing this page.";
   }
   if (normalized.includes("timed out") || normalized.includes("57014") || normalized.includes("statement timeout")) {
     return "The dashboard aggregate query timed out. The page did not load raw rows; review the SQL plan and indexes before widening the filters.";
   }
-  return message || "Failed to load Marketing ROI & Customer Intelligence.";
+  return message || "Failed to load the ROI Dashboard.";
 }
 
 // Inner async component — loads data after the page shell streams to the client.
@@ -110,7 +110,7 @@ export default async function SalesMarketingIntelligencePage({
     <Suspense
       fallback={
         <AppRouteLoadingState
-          description="Loading Marketing ROI & Customer Intelligence data."
+          description="Loading ROI Dashboard data."
           title="Loading dashboard"
         />
       }

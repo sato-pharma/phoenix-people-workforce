@@ -47,6 +47,7 @@ import {
   findContentFingerprintOwner,
   uploadCandidateFile,
 } from "@/lib/recruitment/files";
+import { facebookApplicantForCv } from "@/lib/recruitment/inbound/facebook-cv-join";
 import { inboxCvGate } from "@/lib/recruitment/inbound/email-mailboxes-config";
 import { heldBackReason, strictGateHoldsBack } from "@/lib/recruitment/inbound/inbox-cv-gate";
 import { notifyTalentAcquisitionOfInboundCv } from "@/lib/recruitment/inbound/recruitment-notify";
@@ -54,7 +55,7 @@ import { extractChannelCode } from "@/lib/recruitment/outreach/channel-code";
 import { resolveForwarderChannelCode } from "@/lib/recruitment/outreach/job-post-channels";
 import type { Candidate } from "@/lib/recruitment/types";
 
-export type InboundCvChannel = "email" | "whatsapp" | "website";
+export type InboundCvChannel = "email" | "whatsapp" | "website" | "facebook";
 
 export type InboundCvAttachment = {
   fileName: string;
@@ -170,7 +171,7 @@ export type IntakeEventClaim = {
 
 // The accepted match_reason values, kept type-linked to CandidateMatchReason so this set can never
 // drift out of step with the domain union.
-const MATCH_REASONS = new Set<CandidateMatchReason>(["national_id", "email", "phone", "cv_content"]);
+const MATCH_REASONS = new Set<CandidateMatchReason>(["national_id", "email", "phone", "cv_content", "facebook_applicant"]);
 
 // match_reason is a free-text column; narrow it back to the union before it re-enters the domain.
 function asMatchReason(value: unknown): CandidateUpsertResult["matchReason"] {
@@ -186,7 +187,8 @@ function asMatchReason(value: unknown): CandidateUpsertResult["matchReason"] {
 // treat a crashed or timed-out attempt as "already handled" forever, so Meta's redelivery would
 // return ignored_duplicate and the CV would vanish without ever becoming a candidate. That is a
 // real risk during a bulk import, where a burst of AI extractions can outrun the request budget.
-async function claimIntakeEvent(input: InboundCvIntakeInput): Promise<IntakeEventClaim | null> {
+// Exported for facebook-lead-intake.ts, whose applicants arrive with answers and no CV.
+export async function claimIntakeEvent(input: InboundCvIntakeInput): Promise<IntakeEventClaim | null> {
   const supabase = recruitmentDb();
 
   // Which advert brought this person in.
@@ -306,7 +308,7 @@ export function intakeEventUpdateColumns(patch: IntakeEventPatch): {
   };
 }
 
-async function finalizeIntakeEvent(eventId: string, patch: IntakeEventPatch): Promise<void> {
+export async function finalizeIntakeEvent(eventId: string, patch: IntakeEventPatch): Promise<void> {
   const supabase = recruitmentDb();
   const { error } = await supabase
     .from("ats_cv_intake_events")
@@ -559,20 +561,28 @@ export async function ingestInboundCv(input: InboundCvIntakeInput): Promise<Inbo
         ? cvIdentity
         : { email: input.candidate.email ?? null, fullName: cvIdentity.fullName, phone: input.candidate.phone ?? null };
 
+    // Somebody who filled in our Facebook hiring form and now sends the CV on WhatsApp is on file already,
+    // with no CV. Decided by what the CV itself prints, never by the chat; only a full agreement joins them.
+    const facebookApplicantId =
+      priorCandidate || sameCvCandidate ? null : await facebookApplicantForCv(input, extraction);
+    const facebookApplicant = facebookApplicantId ? await getCandidate(facebookApplicantId) : null;
+
     const { candidate, created, matchReason } = priorCandidate
       ? { candidate: priorCandidate, created: !claimedMatchReason, matchReason: claimedMatchReason }
       : sameCvCandidate
         ? { candidate: sameCvCandidate, created: false, matchReason: "cv_content" as const }
-        : await createCandidate(
-            {
-              email: identity.email,
-              fullName: identity.fullName,
-              notes: input.candidate.notes ?? null,
-              phone: identity.phone,
-              source: input.channel,
-            },
-            systemAccessContext,
-          );
+        : facebookApplicant
+          ? { candidate: facebookApplicant, created: false, matchReason: "facebook_applicant" as const }
+          : await createCandidate(
+              {
+                email: identity.email,
+                fullName: identity.fullName,
+                notes: input.candidate.notes ?? null,
+                phone: identity.phone,
+                source: input.channel,
+              },
+              systemAccessContext,
+            );
 
     let fileId: string;
     try {
@@ -639,9 +649,13 @@ export async function ingestInboundCv(input: InboundCvIntakeInput): Promise<Inbo
         // extractCvFieldsFromBytes finishes every read with finishCvRead. Before 2026-12-04 it was
         // not, and one NUL in an ordinary field threw this whole write away — the identity retry
         // below could not help, because the NUL was not in an identity column.
+        //
+        // A Facebook applicant's record was made from a form, not from another CV, and this is their first:
+        // the email or number the form did not ask for is taken from it, as it is for anybody new.
+        const firstCvOnRecord = created || matchReason === "facebook_applicant";
         const autoApply = selectAutoApplyFields({
           candidate,
-          candidateWasCreatedByThisIntake: created,
+          candidateWasCreatedByThisIntake: firstCvOnRecord,
           extractedFields: extraction.fields,
           positionKey: extraction.positionKey,
         });

@@ -8,6 +8,7 @@ import {
   Inbox,
   Layers,
   Loader2,
+  Megaphone,
   PauseCircle,
   RotateCw,
   ShieldAlert,
@@ -15,6 +16,7 @@ import {
   Waypoints,
 } from "lucide-react";
 
+import type { FacebookLeadsView } from "@/lib/recruitment/inbound/facebook-lead-catch-up";
 import type { HeldBackIntakeRow, InboundIntakeAnalytics } from "@/lib/recruitment/inbound/intake-analytics";
 import type { DeadLetteredInboundRow } from "@/lib/recruitment/inbound/intake-queue";
 import { humanizeCode } from "@/lib/format/code-label";
@@ -31,8 +33,10 @@ import {
 // module's KPI strip, and each section is a panel under the house dark band. Desktop shows the channel
 // table, a phone shows one card per channel, and nothing on either can push the page sideways.
 
+const CHANNEL_LABELS: Record<string, string> = { email: "Email", facebook: "Facebook", whatsapp: "WhatsApp" };
+
 function channelLabel(channel: string): string {
-  return channel === "whatsapp" ? "WhatsApp" : channel === "email" ? "Email" : channel;
+  return CHANNEL_LABELS[channel] ?? channel;
 }
 
 function outcomeLabel(outcome: string): string {
@@ -40,7 +44,7 @@ function outcomeLabel(outcome: string): string {
 }
 
 function inboxLabel(channel: string, mailboxLabel: string | null): string {
-  if (channel === "whatsapp") return "WhatsApp";
+  if (channel === "whatsapp" || channel === "facebook") return channelLabel(channel);
   return mailboxLabel ? `${mailboxLabel} inbox` : "Email";
 }
 
@@ -66,13 +70,70 @@ function cairoDateTime(iso: string | null | undefined): string {
   return `${date}, ${time}`;
 }
 
+/** Whether a Facebook hiring form reaches Phoenix, and which forms do. */
+function FacebookLeadsPanel({ view }: { view: FacebookLeadsView | null }) {
+  const status = view?.status ?? null;
+  const state: { tone: "amber" | "emerald" | "rose" | "slate"; label: string } = !view
+    ? { label: "Could not be read", tone: "rose" }
+    : !view.connected
+      ? { label: "Not connected", tone: "slate" }
+      : !status
+        ? { label: "Waiting for the first check", tone: "slate" }
+        : status.error
+          ? { label: "Not working", tone: "rose" }
+          : status.instant
+            ? { label: "Working", tone: "emerald" }
+            : { label: "Working, up to 10 minutes late", tone: "amber" };
+  const lines: Array<[string, string]> = [];
+  if (view?.connected && status) {
+    if (status.pageName) lines.push(["Page", status.pageName]);
+    lines.push(["Last checked", cairoDateTime(status.checkedAt)]);
+    if (status.error) lines.push(["What Meta said", status.error]);
+    if (!status.error && status.instantNote) lines.push(["Why not at once", status.instantNote]);
+    lines.push(["Hiring forms", status.hiringForms.join(" · ") || "None on this Page yet"]);
+    if (status.otherForms.length > 0) lines.push(["Not hiring, left alone", status.otherForms.join(" · ")]);
+  }
+  return (
+    <RecruitmentPanel
+      actions={<RecruitmentPill tone={state.tone}>{state.label}</RecruitmentPill>}
+      description="Someone who fills in the form on a Facebook or Instagram hiring advert becomes a candidate with their answers. A form counts as hiring when its name or a question mentions a job."
+      icon={<Megaphone aria-hidden="true" className="h-4 w-4" />}
+      title="Facebook hiring forms"
+    >
+      {lines.length > 0 ? (
+        <dl className="divide-y divide-slate-100">
+          {lines.map(([label, value]) => (
+            <div className="px-4 py-2.5 sm:grid sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4 sm:px-5" key={label}>
+              <dt className="text-xs font-bold text-slate-500">{label}</dt>
+              <dd className="min-w-0 break-words text-sm font-semibold text-slate-800" dir="auto">
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="px-4 py-3 text-sm text-slate-600 sm:px-5">
+          {!view
+            ? "Phoenix could not read the last check. Reload the page to try again."
+            : view.connected
+              ? "The first check runs within ten minutes."
+              : "No Facebook Page is connected yet, so nothing arrives from Facebook adverts."}
+        </p>
+      )}
+    </RecruitmentPanel>
+  );
+}
+
 export function IntakeHealthView({
   analytics,
   deadLetters: initialDeadLetters,
+  facebookLeads,
   heldBack,
 }: {
   analytics: InboundIntakeAnalytics;
   deadLetters: DeadLetteredInboundRow[];
+  /** Null when the last check could not be read, which the panel says rather than showing as healthy. */
+  facebookLeads: FacebookLeadsView | null;
   heldBack: HeldBackIntakeRow[];
 }) {
   const [deadLetters, setDeadLetters] = useState(initialDeadLetters);
@@ -245,6 +306,8 @@ export function IntakeHealthView({
           )}
         </RecruitmentPanel>
       </div>
+
+      <FacebookLeadsPanel view={facebookLeads} />
 
       {/* Every attachment the gate turned away, with the reason — because a filter nobody can see
           is how a real applicant disappears without anyone finding out. The stricter check on the

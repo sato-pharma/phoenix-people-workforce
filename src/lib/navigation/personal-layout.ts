@@ -252,6 +252,42 @@ export function isPersonalNavigationLayout(value: unknown): value is PersonalNav
   );
 }
 
+/**
+ * Pages whose address changed, old → new.
+ *
+ * A saved layout is a list of addresses, so a page that moves would fall out of the place its owner
+ * gave it and be appended to its default section instead. The stored row is left as it is and read
+ * through this map; the next save writes the new address by itself. The old address itself redirects
+ * in next.config.ts.
+ */
+export const MOVED_PAGE_HREFS: Readonly<Record<string, string>> = {
+  // The ROI Dashboard, renamed 23 Dec 2026.
+  "/admin/sales-marketing-intelligence": "/admin/roi-dashboard",
+};
+
+/** The same layout with every moved page at its new address. Order and duplicates are untouched. */
+export function withMovedPages(layout: PersonalNavigationLayout): PersonalNavigationLayout {
+  const move = (hrefs: readonly string[]): string[] => hrefs.map((href) => MOVED_PAGE_HREFS[href] ?? href);
+  return {
+    ...layout,
+    strip: move(layout.strip),
+    ...(layout.upperRow ? { upperRow: move(layout.upperRow) } : {}),
+    ...(layout.lowerRow ? { lowerRow: move(layout.lowerRow) } : {}),
+    ...(layout.moduleRows
+      ? {
+          moduleRows: Object.fromEntries(
+            Object.entries(layout.moduleRows).map(([id, set]) => [
+              id,
+              { upperRow: move(set.upperRow), lowerRow: move(set.lowerRow) },
+            ]),
+          ),
+        }
+      : {}),
+    sections: layout.sections.map((section) => ({ ...section, items: move(section.items) })),
+    hidden: move(layout.hidden),
+  };
+}
+
 /** The layout the owner sees before he has saved one — i.e. exactly what the code defines today. */
 export function defaultLayoutFrom<TItem extends LayoutItemLike>(
   sections: readonly LayoutSectionLike<TItem>[],
