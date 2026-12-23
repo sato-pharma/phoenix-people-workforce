@@ -96,6 +96,8 @@ export function usePlaceCheckBoard(props: PlaceCheckBoardProps) {
       ...props.capped,
       reviews: props.capped.reviews || Boolean(summary?.capped.reviews) || Boolean(everything?.capped.reviews),
       validated: props.capped.validated || Boolean(summary?.capped.validated) || Boolean(everything?.capped.validated),
+      reopened: props.capped.reopened || Boolean(summary?.capped.reopened) || Boolean(everything?.capped.reopened),
+      sharedPlaces: props.capped.sharedPlaces || Boolean(summary?.capped.sharedPlaces) || Boolean(everything?.capped.sharedPlaces),
     }),
     [props.capped, summary, everything],
   );

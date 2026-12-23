@@ -29,12 +29,13 @@
  *     administrator's review is the human one behind them.
  */
 
+import { invalidateMyMapSnapshotCache } from "@/lib/dashboard/invalidation";
 import { forbiddenError, notFoundError, validationError } from "@/lib/http/api-errors";
 import { afterResponse } from "@/lib/http/after-response";
 import { formatPhoenixDateTime } from "@/lib/i18n/format";
 import { noTimetableControl, type NoTimetableControl } from "@/lib/phoenix-crm/failing-timetable-rules";
 import { logError } from "@/lib/observability/log";
-import { deviceClockSkewMinutes, type ValidatedPlaceReading } from "@/lib/phoenix-crm/entry-rules";
+import { cleanText, deviceClockSkewMinutes, type ValidatedPlaceReading } from "@/lib/phoenix-crm/entry-rules";
 import { adviseOnBuilding, type PlaceCheckAdvice } from "@/lib/phoenix-crm/place-check-advice";
 import { isUuid } from "@/lib/phoenix-crm/plan-rules";
 import { territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
@@ -53,7 +54,7 @@ import {
 import { callPhoenixCrm, numberOrNull, seatScoped, selectByIds, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { resolvePlaceLocation, territoryOfSeat } from "@/lib/phoenix-crm/server/place-location";
 import { refuseReadingsApart } from "@/lib/phoenix-crm/server/far-visit-safeguards";
-import { shareAcrossLinesQuietly, withdrawValidateAgainNoticeQuietly } from "@/lib/phoenix-crm/server/line-twins";
+import { followLineTwinCopiesQuietly, shareAcrossLinesQuietly, withdrawValidateAgainNoticeQuietly } from "@/lib/phoenix-crm/server/line-twins";
 import { readEveryPage } from "@/lib/phoenix-crm/server/paged-read";
 import { keepBuildingAdviceQuietly } from "@/lib/phoenix-crm/server/stored-advice";
 import { notifyPhoenixCrm } from "@/lib/phoenix-crm/server/notifications";
@@ -921,6 +922,9 @@ export async function decideSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
   // own CHECK does not hold.
   const refusalReason = decision === "reject" ? buildingRefusalReason(body.refusalReason) : null;
   if (decision === "reject" && !refusalReason) throw validationError(VALIDATION_REASON_REQUIRED);
+  // The comment as every other decision on this page takes it: trimmed, 500 characters at most, and a
+  // blank one is no comment (`cleanText`, as `decideValidationReview`).
+  const note = cleanText(body.note, 500);
 
   // 🔴 THE SUPER ADMIN IS NEVER BLOCKED (owner, 24 Nov 2026: "never block admin from appproving rejecting re
   // approving or rejecdting never ever ever never"). His Approve on a RETIRED building is its take-back.
@@ -929,7 +933,7 @@ export async function decideSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
     const { data: building, error: buildingError } = await getSupabaseAdmin().from("phoenix_crm_shared_places").select("status").eq("id", sharedPlaceId).maybeSingle();
     throwIfError(buildingError);
     if (text((building as Row | null)?.status) === "retired") {
-      const restored = await restoreSharedPlace(viewer, { sharedPlaceId, note: body.note });
+      const restored = await restoreSharedPlace(viewer, { sharedPlaceId, note });
       return { sharedPlaceId: restored.sharedPlaceId, name: restored.name, status: "active", placesRetired: 0, reopened: [] };
     }
   }
@@ -941,7 +945,7 @@ export async function decideSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
       shared_place_id: String(body.sharedPlaceId).toLowerCase(),
       actor_hr_id: viewer.hrId,
       decision,
-      note: typeof body.note === "string" ? body.note : null,
+      note,
       refusal_reason: refusalReason,
     },
   });
@@ -954,7 +958,7 @@ export async function decideSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
   // One notice per customer actually back under To validate, which is what the RPC returns.
   await tellSeatedRepsValidateAgain(viewer, result, reopened);
   // The comment written with it, on either answer (owner, 2026-11-01).
-  await tellDecisionComment(viewer, "shared_place", String(result.shared_place_id), body.note);
+  await tellDecisionComment(viewer, "shared_place", String(result.shared_place_id), note);
   // Each customer an approval validated is validated on the other two lines of his area too (owner,
   // 2026-11-12; line-twins.ts), after the reply.
   const validatedNow = Array.isArray(result.validated) ? (result.validated as Row[]).map((row) => text(row.customer_id)) : [];
@@ -971,6 +975,21 @@ export async function decideSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
   // again every visit to the customers seated in it, as a refused single place then did, and a customer
   // with a clinic of his own had every visit in the building turned "far" from that clinic. Taking the
   // rejection back (`restoreSharedPlace`) is what measures them again.
+  // 🔴 A REJECTED BUILDING'S SEATS TAKE THEIR COPIES ON THE OTHER LINES WITH THEM (23 Dec 2026, the code
+  // review). The database trigger removes each copy, exactly as for a rejected single place, but nothing
+  // here followed them, so a doctor on another line whose copy came from a seat in this building was left
+  // without a place while a twin of his was still validated. The same follow-up the two other rejections
+  // run, after the reply, and their visits keep their distances too.
+  if (decision === "reject") {
+    const rejectedBuilding = String(result.shared_place_id);
+    await afterResponse("phoenix-crm: follow a rejected building's line copies", async () => {
+      const seats = await selectByIds<Row>("phoenix_crm_places", "id", "shared_place_id", [rejectedBuilding], (query) => query.eq("status", "retired"));
+      await followLineTwinCopiesQuietly(seats.map((seat) => String(seat.id)), viewer.config.settings, { retired: true, keepDistances: true });
+    });
+  }
+  // A rejected building takes every seat's pin off My map and an approved one puts its customers on; the
+  // landing cards read again rather than waiting out their minute, as after a single place's decision.
+  invalidateMyMapSnapshotCache("phoenix-crm-decide-shared-place");
   return {
     sharedPlaceId: String(result.shared_place_id),
     name: String(result.name),
@@ -1091,6 +1110,12 @@ export type SharedPlaceRefusalForCustomer = {
   decidedAt: string | null;
 };
 
+/** Whether a seat was retired by its building's own rejection: both carry the one instant that rejection stamped. */
+function retiredTogether(seatRetiredAt: unknown, buildingRetiredAt: unknown): boolean {
+  const seat = Date.parse(String(seatRetiredAt ?? ""));
+  return Number.isFinite(seat) && seat === Date.parse(String(buildingRetiredAt ?? ""));
+}
+
 /**
  * For each of these customers, the refused VENUE behind his reopen — `customerId → the refusal`.
  *
@@ -1122,7 +1147,7 @@ export async function loadSharedPlaceRefusalsForCustomers(
   }
   const venues = await selectByIds<Row>(
     "phoenix_crm_shared_places",
-    "id, name, status, refusal_reason, decided_by_hr_id, decided_at",
+    "id, name, status, refusal_reason, decided_by_hr_id, decided_at, retired_at",
     "id",
     [...latest.values()].map((place) => text(place.shared_place_id)),
   );
@@ -1132,6 +1157,12 @@ export async function loadSharedPlaceRefusalsForCustomers(
     // A venue still active did not reopen anybody — its places are retired one by one, by a move or a
     // refusal of that seating, and those carry a review row of their own.
     if (!venue || venue.status !== "retired") continue;
+    // 🔴 ONLY A SEAT THE BUILDING'S OWN REJECTION RETIRED (23 Dec 2026, the code review). A seat rejected on
+    // its own row days before its building was rejected read the building's reason, decider and time here,
+    // and the later of the two decisions is the one the row shows. The rejection stamps one instant on the
+    // building and on every seat it retires, which is the test `phoenix_crm_restore_shared_place` makes
+    // (`retired_at`); a seat retired at any other moment has a refusal of its own.
+    if (!retiredTogether(place.retired_at, venue.retired_at)) continue;
     byCustomer.set(customerId, {
       repHrId: text(place.created_by_hr_id),
       sharedPlaceId: String(venue.id),
@@ -1181,13 +1212,15 @@ export async function restoreSharedPlace(viewer: PhoenixCrmViewer, raw: unknown)
   if (!canRestoreValidation(viewer)) throw forbiddenError("Only the Super Admin approves a validation after it was rejected.");
   const body = record(raw);
   if (!isUuid(body.sharedPlaceId)) throw validationError("Choose the polyclinic or centre to bring back.");
+  // Optional everywhere on this page since 2026-10-15 ("admin comment is optional"); trimmed and held to
+  // 500 characters like every other decision's comment (`cleanText`).
+  const note = cleanText(body.note, 500);
 
   const result = await callPhoenixCrm<Row>("phoenix_crm_restore_shared_place", {
     p: {
       shared_place_id: String(body.sharedPlaceId).toLowerCase(),
       actor_hr_id: viewer.hrId,
-      // Optional everywhere on this page since 2026-10-15 ("admin comment is optional").
-      note: typeof body.note === "string" ? body.note : null,
+      note,
     },
   });
 
@@ -1197,7 +1230,7 @@ export async function restoreSharedPlace(viewer: PhoenixCrmViewer, raw: unknown)
       customerName: String(row.customer_name ?? "This customer"),
     }));
 
-  await tellDecisionComment(viewer, "shared_place", String(result.shared_place_id), body.note);
+  await tellDecisionComment(viewer, "shared_place", String(result.shared_place_id), note);
 
   // Phoenix CRM validation audit, 14 Nov 2026: bringing a building back did none of the three things
   // taking back ONE rejected place does (`restoreValidation`), so a restored building left its
@@ -1214,6 +1247,8 @@ export async function restoreSharedPlace(viewer: PhoenixCrmViewer, raw: unknown)
     await restampSeatedCustomersQuietly(viewer, String(result.shared_place_id), "active");
     for (const person of validated) await shareAcrossLinesQuietly(person.customerId);
   });
+  // The seats that came back are on My map again; its landing cards read again.
+  invalidateMyMapSnapshotCache("phoenix-crm-restore-shared-place");
 
   return {
     sharedPlaceId: String(result.shared_place_id),
@@ -1222,4 +1257,31 @@ export async function restoreSharedPlace(viewer: PhoenixCrmViewer, raw: unknown)
     validated,
     stillWaiting: people(result.still_waiting),
   };
+}
+
+/**
+ * The follow-ups of a building's return when ANOTHER function brought it back: "Approve it after all" on
+ * one seated customer, whose database function returns the building in the transaction that approves his
+ * place (`restoreValidation`, 23 Dec 2026). The same three `restoreSharedPlace` runs above: the bell that
+ * asked for a new photo goes for each customer back in use, every visit to a customer whose seat came back
+ * is measured again, and each customer in use is validated on the other lines of his area.
+ *
+ * Who is back in use is read from the building's own seats, because that function's answer names only the
+ * customer he pressed. A customer seated there who was in use all along is asked again too: withdrawing a
+ * bell he does not have and sharing a validation already shared change nothing. Never throws: the
+ * decision it follows is already committed.
+ */
+export async function followRestoredSharedPlaceQuietly(viewer: PhoenixCrmViewer, sharedPlaceId: string): Promise<void> {
+  try {
+    const seats = await selectByIds<Row>("phoenix_crm_places", "id, customer_id", "shared_place_id", [sharedPlaceId], (query) => query.eq("status", "active"));
+    const seated = await selectByIds<Row>("phoenix_crm_customers", "id, status", "id", [...new Set(seats.map((seat) => text(seat.customer_id)))]);
+    const inUse = seated.filter((customer) => customer.status === "active").map((customer) => String(customer.id));
+    for (const customerId of inUse) await withdrawValidateAgainNoticeQuietly(customerId);
+    await afterResponse("phoenix-crm: follow a restored venue's customers", async () => {
+      await restampSeatedCustomersQuietly(viewer, sharedPlaceId, "active");
+      for (const customerId of inUse) await shareAcrossLinesQuietly(customerId);
+    });
+  } catch (error) {
+    logError("Phoenix CRM restored venue not followed", { error, labels: { event: "phoenix_crm_shared_place_restore_follow_failed" } });
+  }
 }

@@ -62,7 +62,9 @@ export async function readPlaceChecksWide(viewer: PhoenixCrmViewer): Promise<Pla
     }),
   ]);
   const validated = validatedRead.rows;
-  const capped = { reviews: reviews.capped, validated: validatedRead.capped };
+  // All four reads say when they stopped at their ceiling: the buildings and the customers sent back too,
+  // whose flags were read and dropped until 23 Dec 2026, so a cut-off Polyclinics tab said nothing.
+  const capped = { reviews: reviews.capped, validated: validatedRead.capped, reopened: reopenedRead.capped, sharedPlaces: sharedRead.capped };
   const sets = placeChecksBoardSets({ decides, reviews: reviews.rows, sharedPlaces: sharedRead.rows, notes });
   // The Figures tab's two decision cards count the last 14 days by the day of the decision. The page counted
   // them from every recent decision it read; it reads only the seated ones now, so they are counted here.

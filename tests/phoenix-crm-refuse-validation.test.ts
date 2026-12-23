@@ -76,7 +76,30 @@ function checkService(): void {
   assert.match(refuse, /\.upsert\(/, "the row is upserted, never plainly inserted");
   assert.match(refuse, /\{ onConflict: "place_id" \}/, "on the unique column");
   assert.match(refuse, /decided_at: null/, "and the previous decision is cleared with it — the table's CHECK ties decided_at to the status");
-  assert.match(refuse, /kind: "validation"/, "recorded as a validation review");
+  assert.match(refuse, /kind: earlierRow\?\.kind === "added_place" \? "added_place" : "validation",/, "recorded as a validation review, or as the kind a rejection being refused again was raised as");
+  // 🔴 THE TWO STEPS FAIL AS ONE (23 Dec 2026). A reject that did not land left the row just put to waiting:
+  // a place in use stood in the waiting queue as a hold nobody raised. The row is put back as it was, only
+  // while it still waits (a request that timed out here can still commit there).
+  const rejectAt = refuse.indexOf('callPhoenixCrm<Row>("phoenix_crm_decide_validation_review"');
+  const undoAt = refuse.indexOf("await putReviewBackQuietly(reviewId, earlierRow);");
+  assert.ok(undoAt > rejectAt && refuse.slice(rejectAt, undoAt).includes("} catch (error) {"), "🔴 a failed reject puts the review back before the error is answered");
+  assert.ok(refuse.slice(undoAt).startsWith("await putReviewBackQuietly(reviewId, earlierRow);\n    throw error;"), "and the reject's own error is still the answer");
+  const undoStart = service.indexOf("async function putReviewBackQuietly(");
+  assert.ok(undoStart > -1, "the way back is its own function");
+  const undo = service.slice(undoStart, service.indexOf("\n}\n", undoStart));
+  assert.equal(undo.split('.eq("status", "pending")').length - 1, 2, "🔴 both ways back touch the row only while it still waits");
+  assert.match(undo, /: await reviews\.delete\(\)\.eq\("id", reviewId\)\.eq\("status", "pending"\);/, "a row this refusal created is removed");
+  assert.match(undo, /catch \(error\) \{\s+logError\(/, "and it never throws over the error being answered");
+  // A review still waiting is rejected on its own row, like an approved one: one write, its evidence kept.
+  assert.match(
+    refuse,
+    /if \(\(earlierRow\?\.status === "approved" \|\| earlierRow\?\.status === "pending"\) && typeof earlierRow\.id === "string"\) \{\s+const decided = await decideValidationReview\(/,
+    "🔴 a waiting review needs no upsert: the review route rejects it, answers its notice and refreshes My map",
+  );
+  assert.match(refuse, /invalidateMyMapSnapshotCache\("phoenix-crm-refuse-validated-place"\);/, "a place refused by hand leaves My map at once");
+  // The advice its Not confirmed row showed is kept with the decision, on both hand decisions.
+  assert.match(refuse, /const adviceThen = adviceOnPlaceInUse\(place\);/, "read while the place is as the page showed it");
+  assert.match(refuse, /await keepReviewAdviceQuietly\(reviewId, adviceThen\);/, "and kept once the reject has landed");
   assert.match(refuse, /status: "pending"/, "created pending, so the shared RPC is what decides it");
   assert.match(refuse, /reason: "refused_by_admin"/, "and says it was refused by hand, not by Google");
   assert.match(refuse, /created_by_hr_id: String\(place\.created_by_hr_id\)/, "in the REP's name, exactly as a held review is");
@@ -193,12 +216,38 @@ function checkRestoreService(): void {
   assert.match(decide, /const neverBlocked = canRestoreValidation\(viewer\);/, "the decide path asks whether this is the Super Admin");
   assert.match(decide, /if \(decision === "approve" && neverBlocked && \(await reviewStatus\(reviewId\)\) === "rejected"\) \{\s+const restored = await restoreValidation\(viewer/, "🔴 his Approve on a rejection runs the take-back, never review_decided");
   assert.match(decide, /if \(decision === "approve" && !neverBlocked\) await refuseApprovalOfShortName/, "the short-name refusal is never his");
-  // A retired building is brought back through its own door first, so its other customers are followed up.
-  const building = restore.indexOf("await restoreSharedPlace(viewer, { sharedPlaceId: retiredBuilding, note })");
-  assert.ok(building >= 0 && building < restore.indexOf("callPhoenixCrm"), "the building first, then the place");
-  const venue = functionBody(read("src/lib/phoenix-crm/server/shared-places.ts"), "decideSharedPlace");
+  // 🔴 A RETIRED BUILDING COMES BACK INSIDE THE DATABASE FUNCTION, NEVER BEFORE IT (23 Dec 2026). Brought
+  // back first through its own door, its return put back to waiting the review he pressed (every review
+  // the building's rejection had closed, migration 20261123153104) and the function refused it as
+  // `review_not_rejected`: the building was back, his customer still waited, the screen said "Already
+  // decided". Run on production inside a transaction raised to roll back, the function alone answered
+  // review approved, building active, customer validated. The building's other customers are followed
+  // up after it, and his comment is saved once, on the place.
+  assert.doesNotMatch(restore, /restoreSharedPlace\(/, "🔴 the service never brings the building back before the function");
+  const building = restore.indexOf("const retiredBuilding = await retiredBuildingOfReview(reviewId);");
+  const follow = restore.indexOf("if (retiredBuilding && result.building_restored === true) await followRestoredSharedPlaceQuietly(viewer, retiredBuilding);");
+  assert.ok(building >= 0 && building < restore.indexOf("callPhoenixCrm"), "which building it was is read before the function brings it back");
+  assert.ok(follow > restore.indexOf("callPhoenixCrm"), "🔴 and its other customers are followed up once the function has answered");
+  assert.equal(restore.split("tellDecisionComment(").length - 1, 1, "the comment is saved once, on the place he decided");
+  assert.match(restore, /invalidateMyMapSnapshotCache\("phoenix-crm-restore-validation"\);/, "a place brought back is on My map at once");
+  const buildings = read("src/lib/phoenix-crm/server/shared-places.ts");
+  const followUp = functionBody(buildings, "followRestoredSharedPlaceQuietly");
+  assert.match(followUp, /await afterResponse\("phoenix-crm: follow a restored venue's customers", async \(\) => \{\s+await restampSeatedCustomersQuietly\(viewer, sharedPlaceId, "active"\);/, "the same follow-ups a building's own take-back runs");
+  assert.match(followUp, /for \(const customerId of inUse\) await withdrawValidateAgainNoticeQuietly\(customerId\);/, "the bell goes for each customer back in use");
+  assert.match(followUp, /catch \(error\) \{\s+logError\(/, "and it never undoes the decision it follows");
+  const venue = functionBody(buildings, "decideSharedPlace");
   assert.match(venue, /if \(decision === "approve" && canRestoreValidation\(viewer\)\) \{/, "his Approve on a retired building is its take-back");
-  const venueRestore = venue.indexOf("restoreSharedPlace(viewer, { sharedPlaceId, note: body.note })");
+  // A building's comment is trimmed and capped like every other decision's (23 Dec 2026).
+  assert.match(venue, /const note = cleanText\(body\.note, 500\);/, "the building's comment is cleaned once, for the function and for the rep's card");
+  assert.equal(venue.split("body.note").length - 1, 1, "and never passed on as it was typed");
+  assert.match(functionBody(buildings, "restoreSharedPlace"), /const note = cleanText\(body\.note, 500\);/, "its take-back's too");
+  // 🔴 A rejected building's seats take their copies on the other lines with them, as a rejected place does.
+  assert.match(
+    venue,
+    /if \(decision === "reject"\) \{[\s\S]*?await afterResponse\("phoenix-crm: follow a rejected building's line copies", async \(\) => \{[\s\S]*?followLineTwinCopiesQuietly\(seats\.map\(\(seat\) => String\(seat\.id\)\), viewer\.config\.settings, \{ retired: true, keepDistances: true \}\);/,
+    "🔴 followed after the reply, and their visits keep their distances",
+  );
+  const venueRestore = venue.indexOf("restoreSharedPlace(viewer, { sharedPlaceId, note })");
   assert.ok(venueRestore >= 0 && venueRestore < venue.indexOf('"phoenix_crm_decide_shared_place"'), "before shared_place_retired could refuse him");
   assert.match(load, /refusable: status === "approved" && place\.status === "active"/, "and whether its APPROVAL can still be taken back — the mirror of it (owner, 2026-10-15)");
 
@@ -294,7 +343,15 @@ function checkBulkDecide(): void {
 
   // One answer, N times, in order.
   assert.match(bulk, /for \(const row of targets\) \{[\s\S]*?landed\.push\(action\.outcomeOf\(await action\.run\(row, \{ note, reason \}\), row\)\);/, "it runs them one at a time, each with the reason and note typed once, and keeps what each did");
-  assert.match(bulk, /const targets = picked\.filter\(action\.takes\)/, "and only on the picked rows that action can answer");
+  // 23 Dec 2026 (the code review): less any row he has answered since the page was read, so a run never
+  // undoes a rejection he made a moment before (`savedOutcomeOf`).
+  assert.match(bulk, /const targets = targetsOf\(action\);\s*if \(busy \|\| targets\.length === 0\) return;/, "and only on the picked rows that action can answer");
+  assert.match(
+    bulk,
+    /const targetsOf = \(action: BulkAction<Row>\) => picked\.filter\(\(row\) => action\.takes\(row\) && savedOutcomeOf\(row\) === null\);/,
+    "🔴 never a row that already carries a saved answer",
+  );
+  assert.doesNotMatch(bulk, /picked\.filter\(action\.takes\)/, "and no count or warning is taken from the rows before that test");
 
   // 🔴 A ROW THAT FALLS OUT OF THE LIST FALLS OUT OF THE SELECTION — ids in state, rows the authority.
   assert.match(bulk, /ticked\.map\(\(id\) => onScreen\.get\(id\)\)\.filter\(\(row\): row is Row => row !== undefined\)/, "what is ticked is intersected with what is on screen at every render");

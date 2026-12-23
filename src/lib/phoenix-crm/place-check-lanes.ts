@@ -312,6 +312,9 @@ export function yourCallReasons(readings: ReadonlyArray<LaneReading>): Array<{ b
 export const READY_REVIEW_ROUTE = "/api/phoenix-crm/validation-reviews";
 export const READY_BUILDING_ROUTE = "/api/phoenix-crm/validation-reviews/shared-place";
 
+/** The saved marks that leave a building in use, so the customers waiting behind it are still his to approve. */
+const BUILDING_LEFT_IN_USE: ReadonlySet<string> = new Set(["approved", "kept", "restored"]);
+
 /** One request of "Approve all": a row's own approval, exactly as its own button sends it. */
 export type ReadyRequest = {
   kind: "clinic" | "building" | "customer";
@@ -331,15 +334,26 @@ export type ReadyRequest = {
  * 🔴 IT IS THE SAME ANSWER N TIMES, NEVER A SECOND DECISION PATH (`place-check-bulk.tsx` says why): every
  * request here is one a row's own Approve makes, so the audit rows are the same rows and the rep is told
  * what a one-row approval tells him. A building in use is not approved again: only its waiting customers are.
+ *
+ * 🔴 A ROW HE HAS ALREADY ANSWERED IS LEFT OUT (23 Dec 2026, the code review). The lane's rows stay as the
+ * page read them until its re-read, so a place he rejected a moment before the press was still here, and
+ * the Super Admin's Approve on a rejected review or a retired building is its take-back (24 Nov 2026): the
+ * press undid his own rejection. `savedOutcome` answers what was saved on a row as it stands (the row's
+ * saved mark), or null. A building answered any way but approved takes its waiting customers out with
+ * it: their reviews were closed with it, and approving one would bring the building back.
  */
 export function readyLaneRequests(input: {
   reviews: ReadonlyArray<{ reviewId: string; customerName: string }>;
   groups: ReadonlyArray<Pick<VenueGroup, "venue" | "customers">>;
+  savedOutcome?: (subject: unknown) => string | null;
 }): ReadyRequest[] {
+  const saved = input.savedOutcome ?? (() => null);
   const requests: ReadyRequest[] = [];
   for (const group of input.groups) {
     const building = group.venue.sharedPlaceId;
-    if (group.venue.status === "held") {
+    const buildingAnswer = saved(group.venue);
+    if (buildingAnswer !== null && !BUILDING_LEFT_IN_USE.has(buildingAnswer)) continue;
+    if (group.venue.status === "held" && buildingAnswer === null) {
       requests.push({
         kind: "building",
         building,
@@ -350,7 +364,7 @@ export function readyLaneRequests(input: {
       });
     }
     for (const customer of group.customers) {
-      if (customer.state !== "waiting" || customer.reviewId === null) continue;
+      if (customer.state !== "waiting" || customer.reviewId === null || saved(customer) !== null) continue;
       requests.push({
         kind: "customer",
         building,
@@ -362,6 +376,7 @@ export function readyLaneRequests(input: {
     }
   }
   for (const row of input.reviews) {
+    if (saved(row) !== null) continue;
     requests.push({
       kind: "clinic",
       building: null,

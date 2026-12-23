@@ -2374,6 +2374,7 @@ import { runPhoenixCrmLineLookalikesTests } from "./phoenix-crm-line-lookalikes.
 import { runPhoenixCrmApprovedPlaceWordsTests } from "./phoenix-crm-approved-place-words.test.ts";
 import { runPhoenixCrmLineTwinsTests } from "./phoenix-crm-line-twins.test.ts";
 import { runPhoenixCrmLineTwinArrivalTests } from "./phoenix-crm-line-twins-arrivals.test.ts";
+import { runPhoenixCrmPlaceCheckDecisionFixesTests } from "./phoenix-crm-place-check-decision-fixes.test.ts";
 import { runPhoenixCrmPlanDeadlineTests } from "./phoenix-crm-plan-deadline.test.ts";
 import { runPhoenixCrmPlanWeeklyOnlyTests } from "./phoenix-crm-plan-weekly-only.test.ts";
 import { runPhoenixCrmPlanCapOnSendTests } from "./phoenix-crm-plan-cap-on-send.test.ts";
@@ -9443,6 +9444,11 @@ await runTest(
 await runTest(
   "Phoenix CRM shares a validation across the three lines whichever side comes second (owner, 2026-12-17: \"FIX THE FAULT\" — 21 doctors were missed): a customer loaded from a sheet, brought back, moved, renamed or freed by a withdrawn drop takes the validation his twin already had, he alone and with no place moved; an approved add shares the customer it validates; a sheet is one read of its area; a removed source's copies are offered to the third line; and a customer sent back with a rejected building still waits for the Super Admin",
   runPhoenixCrmLineTwinArrivalTests,
+);
+
+await runTest(
+  "Phoenix CRM Place checks decides as pressed (code review, 2026-12-23): approving a customer of a rejected building after all is one database call that brings the building back itself, never a building return first that reopened his review; the trusted-point gate reads a held place as held and ignores a review left on a place no longer in use; a seat rejected on its own keeps its own reason",
+  runPhoenixCrmPlaceCheckDecisionFixesTests,
 );
 
 await runTest(

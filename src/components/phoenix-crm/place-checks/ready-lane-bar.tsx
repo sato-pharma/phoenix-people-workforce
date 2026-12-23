@@ -22,7 +22,7 @@ import { useRouter } from "next/navigation";
 
 import { crmPost, messageOf } from "@/components/phoenix-crm/api";
 import { holdBoardForBulkRun, useBulkRunGoing } from "@/components/phoenix-crm/place-check-bulk";
-import { approvalOutcome, bulkOutcomeSummary, isAlreadyDecided, markRowSaved, type PlaceCheckOutcome } from "@/components/phoenix-crm/place-check-done";
+import { approvalOutcome, bulkOutcomeSummary, isAlreadyDecided, markRowSaved, savedOutcomeOf, type PlaceCheckOutcome } from "@/components/phoenix-crm/place-check-done";
 import type { PlaceCheckBoard } from "@/components/phoenix-crm/place-checks/use-place-check-board";
 import { placeCheckReread } from "@/components/phoenix-crm/place-check-reread";
 import { CrmButton, CrmNote } from "@/components/phoenix-crm/ui";
@@ -60,7 +60,8 @@ export function ReadyLaneBar({ board }: { board: PlaceCheckBoard }) {
     const release = holdBoardForBulkRun();
     if (!release) return;
     letGo.current = release;
-    const requests = readyLaneRequests({ reviews: readyReviews, groups: readyGroups });
+    // A row he answered himself since the page was read is left out of the run (`savedOutcomeOf`).
+    const requests = readyLaneRequests({ reviews: readyReviews, groups: readyGroups, savedOutcome: savedOutcomeOf });
     // The lane empties as the run lands; he stays on it, with the report, instead of being moved off.
     stayOnView();
     setRunning(true);

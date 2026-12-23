@@ -131,6 +131,9 @@ function checkTheSwitch() {
   const off = signWinsSentence(signWinsSwitch({ approvals: 10, takeBacks: 1 }));
   assert.ok(off.startsWith("The system has stopped approving by itself"), "a rule that is off says so first");
   assert.ok(off.includes("you took back 1 of the 10 places"), off);
+  // 🔴 THE SENTENCE SAYS WHAT IS COUNTED (23 Dec 2026). The window is the APPROVALS' own 30 days, so the rule
+  // starts again once the approvals he took back leave it, not 30 days after the day he took them back.
+  assert.ok(off.endsWith("Every such place waits for you until the approvals you took back are older than 30 days."), off);
   for (const sentence of [none, some, off]) {
     assert.ok(!sentence.includes("…") && !sentence.includes("..."), "no ellipsis on a screen string");
     assert.ok(!/sign_wins|google_/.test(sentence), "and never a code");
@@ -279,6 +282,20 @@ function checkTheStoredAdvice() {
   assert.ok(kept.includes("if (!advice) return;"), "and nothing is written where none was read");
   assert.equal((kept.match(/\.eq\("is_test", false\)/g) ?? []).length, 2, "test entries are in neither half of the meter");
   assert.equal((kept.match(/whenFull: "refuse"/g) ?? []).length, 2, "and a count that cannot be read whole is refused, never a share of part of it");
+
+  // THE MARK STAYS ON THE ROW FOR GOOD; THE DECIDER SAYS WHOSE APPROVAL IT IS (23 Dec 2026). A place the rule
+  // approved, which he rejected and then approved after all, is his own approval: it leaves "Approved by the
+  // system" and counts as his agreement, while a take-back of it still counts against the rule.
+  assert.ok(
+    kept.includes('bySystem: text(row.system_approved_rule) !== null && (row.status !== "approved" || decidedBySystem(row.decided_by_hr_id)),'),
+    "the meter calls an approval the system's only while the system is still its decider; a take-back stays the system's",
+  );
+  assert.ok(kept.includes('"id, status, decided_by_hr_id, system_advice_at_decision, system_advice_code_at_decision, system_approved_rule"'), "the decider is read beside the mark");
+  assert.ok(
+    reviews.includes('approvedByRule: decides && row.status === "approved" && decidedBySystem(row.decided_by_hr_id) ? text(row.system_approved_rule) : null,'),
+    "and the board lists it under Approved by the system on the same test",
+  );
+  assert.ok(reviews.includes("export function decidedBySystem(hrId: unknown): boolean {\n  return hrId === SYSTEM_DECIDER;\n}"), "one question, asked of the row's own decider");
 }
 
 function decided(advice: string | null, kind: string | null, outcome: "approved" | "rejected", bySystem = false): AgreementDecision {

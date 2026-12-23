@@ -430,6 +430,47 @@ function runDeskTests() {
   assert.equal(requests[0].subject, heldRow, "and each carries the row its own control draws, so the saved mark lands under it");
   assert.equal(READY_REVIEW_ROUTE, "/api/phoenix-crm/validation-reviews");
   assert.equal(READY_BUILDING_ROUTE, "/api/phoenix-crm/validation-reviews/shared-place", "🔴 the two routes a row's Approve already posts to: no second decision path");
+
+  // 🔴 A ROW HE ANSWERED SINCE THE PAGE WAS READ IS LEFT OUT (23 Dec 2026). The lane's rows are the page's
+  // until its re-read, and the Super Admin's Approve on a rejected review or a retired building is its
+  // take-back: "Approve all" pressed a moment after a rejection undid that rejection.
+  const clinicOne = { reviewId: "c1", customerName: "Clinic One" };
+  const clinicTwo = { reviewId: "c2", customerName: "Clinic Two" };
+  const behindHeld = seated({ key: "h1", reviewId: "r-h1", customerName: "Behind Held" } as Partial<SeatedCustomer>);
+  const behindRejected = seated({ key: "x1", reviewId: "r-x1", customerName: "Behind Rejected" } as Partial<SeatedCustomer>);
+  const firstInUse = seated({ key: "u1", reviewId: "r-u1", customerName: "Behind In Use" } as Partial<SeatedCustomer>);
+  const secondInUse = seated({ key: "u4", reviewId: "r-u4", customerName: "Also Behind In Use" } as Partial<SeatedCustomer>);
+  const approvedByHand = venue({ sharedPlaceId: "v-held", name: "Held Centre", status: "held" });
+  const rejectedByHand = venue({ sharedPlaceId: "v-gone", name: "Rejected Centre", status: "held" });
+  const marks = new Map<unknown, string>([
+    [clinicOne, "rejected"],
+    [approvedByHand, "approved"],
+    [rejectedByHand, "rejected"],
+    [firstInUse, "already"],
+  ]);
+  const afterHisOwnAnswers = readyLaneRequests({
+    reviews: [clinicOne, clinicTwo],
+    groups: [
+      group(approvedByHand, [behindHeld]),
+      group(rejectedByHand, [behindRejected]),
+      group(venue({ sharedPlaceId: "v-use", name: "In Use Centre" }), [firstInUse, secondInUse]),
+    ],
+    savedOutcome: (subject) => marks.get(subject) ?? null,
+  });
+  assert.deepEqual(
+    afterHisOwnAnswers.map((request) => [request.kind, request.name]),
+    [
+      ["customer", "Behind Held"],
+      ["customer", "Also Behind In Use"],
+      ["clinic", "Clinic Two"],
+    ],
+    "🔴 the clinic he rejected is not approved back; a building he approved is not asked again and its customers still are; a building he rejected takes its customers out with it; a row already answered is left alone",
+  );
+  assert.equal(
+    readyLaneRequests({ reviews: [clinicOne, clinicTwo], groups: [], savedOutcome: () => null }).length,
+    2,
+    "with no saved mark every row is sent, as before",
+  );
 }
 
 function runAddressTests() {
@@ -561,7 +602,19 @@ function runWordingAndFileTests() {
   const board = placeCheckBoardSource(code);
   assert.ok(board.includes("label: PLACE_CHECK_LANE_LABEL.ready"), "the Ready tab reads the lane's label");
   assert.ok(board.includes("placeCheckDesk(deskUnitsOf({ clinics: clinicPending, groups: everyVenueGroup }, agreement, openCases))"), "🔴 the header counts the rows BEFORE the filters, so its number never moves with one");
-  assert.ok(board.includes("readyLaneRequests({ reviews: readyReviews, groups: readyGroups })"), "and the lane's one press sends what the pure function lists");
+  assert.ok(
+    board.includes("readyLaneRequests({ reviews: readyReviews, groups: readyGroups, savedOutcome: savedOutcomeOf })"),
+    "and the lane's one press sends what the pure function lists, less any row he has answered since the page was read",
+  );
+  // 🔴 A TICK-BOX RUN LEAVES THOSE ROWS OUT TOO (23 Dec 2026): a bulk Reject rejected a row he had just
+  // approved, and a bulk Approve brought back one he had just rejected.
+  const tickRun = placeCheckSplitSource("place-check-bulk", code);
+  assert.ok(
+    tickRun.includes("const targetsOf = (action: BulkAction<Row>) => picked.filter((row) => action.takes(row) && savedOutcomeOf(row) === null);"),
+    "🔴 what a bulk action answers is the ticked rows it takes that carry no saved mark",
+  );
+  assert.ok(tickRun.includes("const targets = targetsOf(action);\n    if (busy || targets.length === 0) return;"), "the run sends exactly those");
+  assert.ok(!tickRun.includes("picked.filter(action.takes)"), "and no count or warning is taken from the ticks alone");
   // 🔴 EVERY SORT OF THE BOARD IS HANDED THE OPEN CASES: the lanes, the header's count, and the lane a
   // tapped count opens. One call without them would put an unsettled case back in Ready.
   assert.ok(board.includes("const openCases = useMemo(() => openCaseSubjects(noteIndex.integrity), [noteIndex.integrity]);"), "read from the cases the board already draws beside each row");

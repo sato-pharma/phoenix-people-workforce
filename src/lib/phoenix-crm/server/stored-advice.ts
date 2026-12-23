@@ -19,6 +19,7 @@ import {
   type PlaceCheckAgreement,
 } from "@/lib/phoenix-crm/place-check-stored-advice";
 import { readEveryPage } from "@/lib/phoenix-crm/server/paged-read";
+import { decidedBySystem } from "@/lib/phoenix-crm/server/validation-reviews/shared";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 type Row = Record<string, unknown>;
@@ -62,7 +63,7 @@ export async function loadPlaceCheckAgreement(now: number = Date.now()): Promise
       () =>
         getSupabaseAdmin()
           .from("phoenix_crm_validation_reviews")
-          .select("id, status, system_advice_at_decision, system_advice_code_at_decision, system_approved_rule")
+          .select("id, status, decided_by_hr_id, system_advice_at_decision, system_advice_code_at_decision, system_approved_rule")
           .not("system_advice_at_decision", "is", null)
           .in("status", ["approved", "rejected"])
           .eq("is_test", false)
@@ -93,7 +94,10 @@ export async function loadPlaceCheckAgreement(now: number = Date.now()): Promise
       advice: text(row.system_advice_at_decision),
       code: text(row.system_advice_code_at_decision),
       outcome: row.status === "approved" ? ("approved" as const) : ("rejected" as const),
-      bySystem: text(row.system_approved_rule) !== null,
+      // The system's own approval while it stands as the system left it, and still the system's once he
+      // took it back (a disagreement). One he then approved after all is his own decision and counts as
+      // his agreement: the mark stays on the row, the decider on it is him (`decidedBySystem`).
+      bySystem: text(row.system_approved_rule) !== null && (row.status !== "approved" || decidedBySystem(row.decided_by_hr_id)),
     })),
     // A building in use was approved; a retired one was rejected. No building is approved by the system.
     ...buildings.rows.map((row) => ({

@@ -204,6 +204,20 @@ export function markRowSaved(subject: unknown, outcome: PlaceCheckOutcome) {
 }
 
 /**
+ * 🔴 A ROW HE HAS ALREADY ANSWERED IS NEVER ANSWERED AGAIN BY A RUN (23 Dec 2026, the code review). The
+ * page's rows stay as they were read until its re-read, so a place he rejected a moment ago was still in
+ * the Ready lane and in a "Pick all". The run's Approve reached the server, which since 24 Nov 2026 turns
+ * the Super Admin's Approve on a rejected review or a retired building into its take-back: the rejection
+ * was undone and the mark on screen overwritten with "Approved". A bulk Reject did the mirror to a row he
+ * had just approved. Both runs ask this before they send a row: what was saved on the row as it stands,
+ * or null. The row's own "Approve after all" is untouched: it is drawn on the re-read's row, which carries
+ * no mark.
+ */
+export function savedOutcomeOf(subject: unknown): PlaceCheckOutcome | null {
+  return SAVED_MARKS.savedUnder(savedMarkKey(subject));
+}
+
+/**
  * What a decision control draws once its decision is saved: the outcome, and no button to press twice.
  * An approval also says it confirmed the place only (owner, 2026-10-27) — never an add to the rep's list.
  */

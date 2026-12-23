@@ -191,8 +191,9 @@ function checkDecisionPaths() {
   // ── B3: an approval is rejected on its own row, whatever screen sends it ─────────────────────────
   const reviews = placeCheckSplitSource("validation-reviews", code);
   const refuse = fn(reviews, "export async function refuseValidatedPlace(");
-  const branch = refuse.indexOf('if (earlierRow?.status === "approved" && typeof earlierRow.id === "string") {');
-  assert.ok(branch > -1, "🔴 an approved review is caught before the upsert");
+  // A review still waiting takes the same road since 23 Dec 2026: it is a row the reject can decide as it stands.
+  const branch = refuse.indexOf('if ((earlierRow?.status === "approved" || earlierRow?.status === "pending") && typeof earlierRow.id === "string") {');
+  assert.ok(branch > -1, "🔴 an approved review, and one still waiting, is caught before the upsert");
   assert.ok(branch < refuse.indexOf(".upsert("), "BEFORE the upsert that would overwrite who approved it");
   assert.ok(refuse.includes('decideValidationReview(viewer, { reviewId: earlierRow.id, decision: "reject", note, refusalReason })'), "and goes through the review route, which keeps the record");
   assert.ok(refuse.indexOf("approvalLockFor(viewer)") < branch, "the Super Admin's approval lock is still asked first");
