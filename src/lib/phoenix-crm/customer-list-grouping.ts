@@ -69,10 +69,17 @@ export function groupOf(customer: ListCustomer): Omit<CustomerGroup, "customers"
   return { key: "none", heading: "No location yet", areaName: null, mapped: false };
 }
 
-/** Accounts (AM) before doctors (PM), then by name — the order a rep's own list keeps. */
+/**
+ * Accounts (AM) before doctors (PM) before pharmacies, then by name — the order a rep's own list keeps.
+ *
+ * 🔴 THREE LISTS, SO THREE RANKS. Written for AM and PM alone it answered "after" for a doctor against a
+ * pharmacy in BOTH directions, which is no order at all: inside one brick the two came out mixed and neither
+ * stayed in name order (code review, 23 Dec 2026).
+ */
+const LIST_TYPE_RANK: Record<ListCustomer["listType"], number> = { AM: 0, PM: 1, Pharmacy: 2 };
+
 function byTypeThenName(left: ListCustomer, right: ListCustomer): number {
-  if (left.listType !== right.listType) return left.listType === "AM" ? -1 : 1;
-  return left.name.localeCompare(right.name);
+  return LIST_TYPE_RANK[left.listType] - LIST_TYPE_RANK[right.listType] || left.name.localeCompare(right.name);
 }
 
 /**

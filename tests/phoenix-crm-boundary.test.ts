@@ -1296,6 +1296,9 @@ const LATER_MIGRATIONS = [
   // The captures waiting to be judged again (owner, 23 Dec 2026): one NEW table, phoenix_crm_integrity_rejudge,
   // locked to the service role. It adds no function and replaces nothing.
   "supabase/migrations/20261223210829_phoenix_crm_integrity_rejudge_queue.sql",
+  // The SFE's own drop or bring-back, filed and decided together (code review, 23 Dec 2026): one NEW function,
+  // phoenix_crm_file_and_decide_request, which calls the two that already do each half. It replaces nothing.
+  "supabase/migrations/20261223220325_phoenix_crm_file_and_decide_request.sql",
 ];
 
 /**

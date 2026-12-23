@@ -2375,6 +2375,7 @@ import { runPhoenixCrmLineLookalikesTests } from "./phoenix-crm-line-lookalikes.
 import { runPhoenixCrmApprovedPlaceWordsTests } from "./phoenix-crm-approved-place-words.test.ts";
 import { runPhoenixCrmLineTwinsTests } from "./phoenix-crm-line-twins.test.ts";
 import { runPhoenixCrmLineTwinArrivalTests } from "./phoenix-crm-line-twins-arrivals.test.ts";
+import { runPhoenixCrmListAnswersTests } from "./phoenix-crm-list-answers.test.ts";
 import { runPhoenixCrmPlaceCheckDecisionFixesTests } from "./phoenix-crm-place-check-decision-fixes.test.ts";
 import { runPhoenixCrmPlanDeadlineTests } from "./phoenix-crm-plan-deadline.test.ts";
 import { runPhoenixCrmPlanWeeklyOnlyTests } from "./phoenix-crm-plan-weekly-only.test.ts";
@@ -9453,6 +9454,11 @@ await runTest(
 await runTest(
   "Phoenix CRM shares a validation across the three lines whichever side comes second (owner, 2026-12-17: \"FIX THE FAULT\" — 21 doctors were missed): a customer loaded from a sheet, brought back, moved, renamed or freed by a withdrawn drop takes the validation his twin already had, he alone and with no place moved; an approved add shares the customer it validates; a sheet is one read of its area; a removed source's copies are offered to the third line; and a customer sent back with a rejected building still waits for the Super Admin",
   runPhoenixCrmLineTwinArrivalTests,
+);
+
+await runTest(
+  "Phoenix CRM list decisions and the Focus list answer what happened (review, 2026-12-23): the manager who took a request's first step and presses again reads that it is with SFE while anybody else is refused, an add graded differently the second time is told which grades were saved, the SFE's own drop or bring-back is filed and decided in one database call, the Focus list picker holds every territory the viewer holds himself, a Campaign visit holder is never pushed by its id and a push sent again is the row he has, and the list sheet gives a waiting customer his own hours, never an archived namesake's",
+  runPhoenixCrmListAnswersTests,
 );
 
 await runTest(
