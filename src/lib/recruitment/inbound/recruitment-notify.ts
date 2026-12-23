@@ -657,3 +657,47 @@ export async function notifyInboundWhatsAppUnreadableCv(input: {
     recipientHrIds,
   );
 }
+
+/**
+ * A CUSTOMER wrote to a hiring WhatsApp number (owner, 23 Dec 2026: "Yes, alert me"). What reads as a customer is
+ * whatsapp-buyer.ts; who is told is the Super Admin alone, like every other alert in this file.
+ *
+ * ONE per sender per Cairo day, and the key below is what makes it so: the notification engine sends a key once per
+ * channel, so ten messages from one customer are one alert. The rest of the chat is in the WhatsApp Inbox, one tap away.
+ *
+ * In-app, Telegram and push, never email (recruitment-cv-channel-guard.ts). True when an alert for this sender is on
+ * record today, sent now or earlier; false when nobody could be told, so the caller sends its ordinary notice instead.
+ */
+export async function notifyInboundWhatsAppBuyer(input: {
+  /** Which of the two numbers they wrote to, in words. */
+  lineLabel: string;
+  now: Date;
+  /** Who the once-a-day key is about: their phone, else their WhatsApp user id. */
+  senderKey: string;
+  senderLabel: string;
+  sentPhoto: boolean;
+  wamid: string;
+  words: string;
+}): Promise<boolean> {
+  const recipientHrIds = await hrIdsForRoles(recruitmentDeskAlertRoles);
+  if (recipientHrIds.length === 0) return false;
+
+  const result = await createSystemNotificationForRecipients(
+    {
+      actionUrl: "/recruitment/whatsapp-inbox",
+      channels: ["in_app", "telegram", "push"],
+      eventType: "recruitment_whatsapp_buyer",
+      message: `${input.senderLabel} ${input.sentPhoto ? "sent a photo and wrote" : "wrote"} on the ${input.lineLabel}: "${input.words}". This reads like a customer, not an applicant. The chat is in the WhatsApp Inbox.`,
+      metadata: {
+        idempotencyKey: `whatsapp-buyer:${input.senderKey}:${cairoDateKey(input.now)}`,
+        sentPhoto: input.sentPhoto,
+        wamid: input.wamid,
+      },
+      module: "recruitment",
+      priority: "normal",
+      title: "A customer wrote to the hiring WhatsApp",
+    },
+    recipientHrIds,
+  );
+  return result.eventId !== null;
+}

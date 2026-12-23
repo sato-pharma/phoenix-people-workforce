@@ -87,6 +87,7 @@ async function processWhatsAppRow(payload: WhatsAppQueuePayload, row: InboundQue
       // Terminal, and until 2026-08-29 also SILENT in both directions: the applicant sent their CV
       // and heard nothing, and nobody was told. Tell them how to make it smaller, and page a human.
       await handleUnreadableWhatsAppCv({
+        caption: payload.caption,
         cause: "too_large",
         contactName: payload.contactName,
         deliveredToPhoneNumberId: payload.deliveredToPhoneNumberId,
@@ -267,6 +268,7 @@ async function processWhatsAppRow(payload: WhatsAppQueuePayload, row: InboundQue
   // not beside the text-only branch in the webhook. Never throws; guards live in the handler.
   if (result.outcome === "ignored_unsupported_attachment") {
     await handleUnreadableWhatsAppCv({
+      caption: payload.caption,
       cause: "not_recognised",
       contactName: payload.contactName,
       deliveredToPhoneNumberId: payload.deliveredToPhoneNumberId,

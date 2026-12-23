@@ -130,6 +130,7 @@ edit `hooks/compact-instructions.txt`, never re-add it here.
   `F:\Claude Scratchpad Archive` (a junction to D: since 15 Dec 2026 — never replace or delete it), `F:\Hiring Posts`,
   `F:\Email Signatures`. Images, CSV, CSS, JSON and patches are not protected.
 - 🔴 **`F:\Phoenix Workforce\Validation Photos` — never delete, move or overwrite anything in it**; only ADD.
+- 🔴 **NO AUTOMATED DELETION** (23 Dec 2026, his word) — never schedule, build or offer a clean-up that deletes by itself; a clean-up runs only when he asks, dry run first.
 - "Is this archived?" is answered by `repo-archive.mjs --verify`, never by a path.
 
 ## Where a rule survives
