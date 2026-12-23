@@ -168,7 +168,13 @@ function DashboardFilters({
   return (
     <form
       action={basePath}
-      className="grid gap-3 rounded-lg border border-slate-200 bg-white p-3 shadow-sm md:grid-cols-4 xl:grid-cols-[repeat(4,minmax(0,1fr))_repeat(2,145px)_120px_auto_auto]"
+      className={cn(
+        "grid gap-3 rounded-lg border border-slate-200 bg-white p-3 shadow-sm md:grid-cols-4",
+        // One column per choice, then From, To and Rows. A month box needs 167px or it cuts "September 2026".
+        showDistributor
+          ? "xl:grid-cols-[repeat(6,minmax(0,1fr))_176px_176px_84px]"
+          : "xl:grid-cols-[repeat(5,minmax(0,1fr))_176px_176px_84px]",
+      )}
     >
       <FilterSelect label="Line" name="line" options={snapshot.filters.lines} value={selectedValue(filters.lines)} />
       <FilterSelect label="Region" name="region" options={snapshot.filters.regions} value={selectedValue(filters.regions)} />
@@ -208,7 +214,7 @@ function DashboardFilters({
           <option value="100">100</option>
         </select>
       </label>
-      <label className="min-w-0 space-y-1 xl:col-span-2">
+      <label className="min-w-0 space-y-1 xl:col-span-3">
         <span className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">Customer or request</span>
         <span className="relative block">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
