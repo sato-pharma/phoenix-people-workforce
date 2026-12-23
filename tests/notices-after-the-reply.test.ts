@@ -196,6 +196,8 @@ export const NOTICE_PINS: Array<{ file: string; specs: NoticePinSpec[] }> = [
     specs: [
       { fn: "createResignationForEmployee", calls: ["notifyResignationWorkflow"] },
       { fn: "runResignationWorkflow", calls: ["notifyResignationWorkflow"] },
+      { fn: "resignEmployeeAndOpenVacancy", calls: ["notifyResignationWorkflow"] },
+      { fn: "declineOfferAndOpenVacancy", calls: ["notifyResignationWorkflow"] },
     ],
   },
   {
@@ -364,6 +366,14 @@ export async function runNoticesAfterTheReplyTests() {
     ),
     "runResignationWorkflow: notifyResignationWorkflow() runs before the reply",
     "a resignation decision that waits for its notices again",
+  );
+  assertFires(
+    noticePinsMissing(
+      breakCopy(resignations, 'afterResponse("resignation_notice:declined_offer"', 'Promise.resolve("resignation_notice:declined_offer"'),
+      pinsFor("../src/lib/resignations/service.ts"),
+    ),
+    "declineOfferAndOpenVacancy: notifyResignationWorkflow() runs before the reply",
+    "a declined offer that waits for its notice again",
   );
   const businessCards = read("../src/lib/business-cards/request-service.ts");
   assertFires(

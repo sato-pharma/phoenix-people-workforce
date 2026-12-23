@@ -50,8 +50,12 @@ async function withStandIn(
     const method = (init.method ?? request?.method ?? "GET").toUpperCase();
     seen.push({ method, path: url.pathname });
     if (url.pathname === "/rest/v1/employees" && method === "GET") {
-      const wanted = (url.searchParams.get("hr_id") ?? "").replace(/^eq\./, "");
-      const match = (rows.employees ?? []).filter((row) => row.hr_id === wanted);
+      // The scope check asks for every spelling of the id: hr_id=in.(T-1,t-1).
+      const filter = url.searchParams.get("hr_id") ?? "";
+      const wanted = filter.startsWith("in.(")
+        ? filter.slice(4, -1).split(",").map((value) => value.replace(/^"|"$/g, ""))
+        : [filter.replace(/^eq\./, "")];
+      const match = (rows.employees ?? []).filter((row) => wanted.includes(String(row.hr_id)));
       // maybeSingle() asks for an object; answer the shape PostgREST gives it.
       const accept = (init.headers instanceof Headers ? init.headers.get("accept") : (init.headers as Record<string, string> | undefined)?.Accept ?? (init.headers as Record<string, string> | undefined)?.accept) ?? "";
       if (accept.includes("vnd.pgrst.object")) return match[0] ? json(200, match[0]) : json(406, { code: "PGRST116", message: "no rows" });
@@ -185,6 +189,15 @@ export async function runPermissionChecksS01Tests() {
     );
     await assert.rejects(() => assertCanEditEmployeeRecord(manager, "NOT-THERE"), /Forbidden/, "an unknown record is refused, never let through");
   });
+  // Not every hr_id is stored uppercase. The check used to ask for the uppercased id exactly, so a
+  // record stored "t-3" was never found and its own manager was refused.
+  await withStandIn({ employees: [{ hr_id: "t-3", manager_hr_id: "M-1" }] }, async () => {
+    await assertCanEditEmployeeRecord(manager, "T-3");
+    await assertCanEditEmployeeRecord(manager, "t-3");
+  });
+  const photoRoute = readFileSync("app/api/employees/[hrId]/photo/route.ts", "utf8");
+  assert.match(photoRoute, /\.in\("hr_id", hrIdLookupKeys\(hrId\)\)/, "the photo route finds the record in whatever case it is stored");
+  assert.doesNotMatch(photoRoute, /\.eq\("hr_id", hrId\.toUpperCase\(\)\)/, "never the uppercased id alone");
 
   // The route runs the scope check on every EDIT, after the permission and before the save.
   const employeesRoute = readFileSync("app/api/employees/route.ts", "utf8");

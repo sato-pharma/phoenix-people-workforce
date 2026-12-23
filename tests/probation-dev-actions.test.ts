@@ -38,6 +38,12 @@ export function runProbationDevActionsTests() {
   const route = src("app/api/probation/development-actions/[id]/route.ts");
   assert.match(route, /updateDevelopmentAction\(/, "route updates an action");
   assert.match(route, /assertSameOriginMutation/, "route CSRF-guarded");
+  // The same scope as the decision: a National Sales Manager changes an action only in his own chain.
+  assert.match(route, /\(employeeHrId\) => assertDecisionScope\(access, employeeHrId\)/, "route hands the decision's scope check to the update");
+  assert.match(src("src/lib/probation/intelligence/decision.ts"), /export async function assertDecisionScope\(/, "the decision's scope check is shared");
+  const scopeAt = repo.indexOf("await assertScope(");
+  const writeAt = repo.indexOf(".update(update)");
+  assert.ok(scopeAt >= 0 && writeAt > scopeAt, "the action's employee is scope-checked BEFORE the write");
   const registry = src("src/lib/security/access-registry.ts");
   assert.match(registry, /\/api\/probation\/development-actions\/\*\*"[\s\S]*?action: "read"/, "dev-actions route gated probation:read");
 }
