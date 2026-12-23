@@ -380,9 +380,9 @@ export function DatabaseValidationTab({
                 <span>{customers.length.toLocaleString("en-US")} customer{customers.length === 1 ? "" : "s"}</span>
                 {pages > 1 ? (
                   <div className="flex items-center gap-2">
-                    <button className="border border-phx-line px-2 py-1 font-semibold disabled:opacity-40" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))} type="button">Prev</button>
+                    <button className="min-h-9 border border-phx-line px-3 py-1 font-semibold disabled:opacity-40" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))} type="button">Previous</button>
                     <span>Page {page + 1} / {pages}</span>
-                    <button className="border border-phx-line px-2 py-1 font-semibold disabled:opacity-40" disabled={page >= pages - 1} onClick={() => setPage((p) => Math.min(pages - 1, p + 1))} type="button">Next</button>
+                    <button className="min-h-9 border border-phx-line px-3 py-1 font-semibold disabled:opacity-40" disabled={page >= pages - 1} onClick={() => setPage((p) => Math.min(pages - 1, p + 1))} type="button">Next</button>
                   </div>
                 ) : null}
               </div>

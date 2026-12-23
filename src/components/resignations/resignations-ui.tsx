@@ -407,7 +407,7 @@ export function RgPager({ onPage, page, pageSize, total }: {
       </span>
       <div className="flex items-center gap-1">
         <RgButton disabled={page === 0} onClick={() => onPage(page - 1)}>
-          Prev
+          Previous
         </RgButton>
         <span className="px-2 text-phx-2xs font-bold text-slate-500">
           {page + 1} / {pages}

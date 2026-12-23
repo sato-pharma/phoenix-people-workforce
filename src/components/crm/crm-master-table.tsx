@@ -1170,19 +1170,19 @@ export function CrmMasterTable({
           </label>
           <div className="flex items-center gap-2">
             <button
-              className="inline-flex items-center gap-1 border border-slate-200 px-2 py-1 font-semibold text-slate-600 transition enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-9 items-center gap-1 border border-slate-200 px-3 py-1 font-semibold text-slate-600 transition enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               disabled={data.page <= 1}
               onClick={() => navigate({ page: String(data.page - 1) })}
               type="button"
             >
               <ChevronLeft aria-hidden="true" className="h-4 w-4" />
-              Prev
+              Previous
             </button>
             <span className="tabular-nums text-slate-500">
               Page {data.page.toLocaleString("en-US")} / {totalPages.toLocaleString("en-US")}
             </span>
             <button
-              className="inline-flex items-center gap-1 border border-slate-200 px-2 py-1 font-semibold text-slate-600 transition enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-9 items-center gap-1 border border-slate-200 px-3 py-1 font-semibold text-slate-600 transition enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               disabled={data.page >= totalPages}
               onClick={() => navigate({ page: String(data.page + 1) })}
               type="button"
