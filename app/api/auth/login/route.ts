@@ -17,7 +17,7 @@ import {
   writeAuthAudit,
 } from "@/lib/auth/audit";
 import { CI_SMOKE_LOGIN_ID, isCiSmokeLoginEnabled } from "@/lib/auth/ci-smoke-login";
-import { authenticateLoginId, normalizeLoginId } from "@/lib/auth/credentials";
+import { authenticateLoginId, normalizeLoginId, resolveStoredLoginId } from "@/lib/auth/credentials";
 import { BLOCKED_SIGN_IN_MESSAGE, readIpBlock } from "@/lib/auth/ip-blocklist";
 import { resolveLandingPathForRole } from "@/lib/auth/landing";
 import { isNativeClientRequest } from "@/lib/auth/native-session";
@@ -301,6 +301,27 @@ export async function POST(request: Request) {
         );
       }
 
+      // THE SAME CAP AGAIN, COUNTED ON THE ACCOUNT. The cap above is counted per name AS TYPED, so one
+      // person's login id, HR id and work email each had 20 tries of their own, and tries sent at the
+      // same moment all passed the lockout below, which is read first and counted afterwards. This
+      // one is keyed on the stored login the typed name resolves to, counted in one atomic step, and
+      // asked beside the lockout and the blocklist so sign-in waits no longer. A name with no account
+      // is not counted here, and a failed read refuses nobody: the lockout's own read still decides.
+      const accountCapCheck = resolveStoredLoginId(loginId)
+        .then((storedLoginId) =>
+          storedLoginId
+            ? assertApiRateLimit({
+                identifier: rateLimitIdentity({ actor: storedLoginId, request }),
+                limit: 20,
+                scope: "auth:login_account",
+                windowMs: 15 * 60 * 1000,
+              })
+            : undefined,
+        )
+        .then(
+          () => null,
+          (error: unknown) => ({ error }),
+        );
       const lockoutCheck = isLoginRateLimited(loginId, ip).then(
         (limited) => ({ limited }),
         (error: unknown) => ({ error, limited: false }),
@@ -324,6 +345,24 @@ export async function POST(request: Request) {
           payload,
           "rate_limited",
           "Too many failed login attempts. Please try again later.",
+          429,
+        );
+      }
+
+      const accountCap = await accountCapCheck;
+      if (accountCap && isApiRateLimitError(accountCap.error)) {
+        await writeAuthAudit({
+          actorLoginId: loginId || null,
+          entityId: loginId || null,
+          newValues: { ip, reason: "account_rate_limit", retryAfterSeconds: accountCap.error.retryAfterSeconds },
+          summary: "Login API rate limited",
+        }).catch(() => undefined);
+
+        return loginFailureResponse(
+          request,
+          payload,
+          "rate_limited",
+          "Too many login requests. Please try again later.",
           429,
         );
       }

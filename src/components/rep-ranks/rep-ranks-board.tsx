@@ -668,8 +668,14 @@ export function RepRanksBoard({
       <WindowTabs board={board} context={context} />
       {!board.window ? (
         <div className="border border-slate-200 bg-white px-5 py-6">
-          <p className="text-sm font-bold text-slate-900">The first ranking has not been computed yet.</p>
-          <p className="mt-1 text-sm text-slate-500">Phoenix Ranks is computed every night from the day before. Check back tomorrow morning.</p>
+          <p className="text-sm font-bold text-slate-900">
+            {board.windows.length > 0 ? "No ranking is stored for this period." : "The first ranking has not been computed yet."}
+          </p>
+          <p className="mt-1 text-sm text-slate-500">
+            {board.windows.length > 0
+              ? "Pick a period from the tabs above to open its board."
+              : "Phoenix Ranks is computed every night from the day before. Check back tomorrow morning."}
+          </p>
         </div>
       ) : (
         <>
