@@ -2010,9 +2010,8 @@ export function AccessControlManager({
             <div>
               <h2 className="text-xl font-semibold text-slate-900">Access restricted</h2>
               <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-500">
-                This account can open the route but does not currently have permission to read the access-control
-                dashboard. Request the <span className="font-medium text-slate-900">admin_access:read</span>{" "}
-                capability or sign in with an authorized role.
+                This account can open the page, but it may not read who has access to what. Ask the Super Admin for
+                permission to view access control, or sign in with an account that has it.
               </p>
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">

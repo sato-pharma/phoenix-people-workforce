@@ -2118,6 +2118,49 @@ html:has(.admin-shell):not(:has(.employee-portal-shell)) {
   }
 }
 
+/* RULE 1i — A BUTTON DRAWN AS BARE WORDS CAN BE PRESSED WITHOUT AIMING. About 270 buttons and
+   65 links are only a word ("Clear", "Show all", "Edit") or a bare icon, with no height and no
+   padding of their own, so what could be pressed was the line of text itself: 13 to 16px on
+   Needs You, the Approvals Hub, Clinical Trials and every filter, on a phone too. This lays an
+   unseen 4px over and under it, which brings a 16px line to 24px.
+
+   IT MOVES NOTHING AND WIDENS NOTHING. The area is an absolutely placed `::before`, outside the
+   box model. It never reaches past the END side or it could add a sideways scroll; the 4px on the
+   START side cannot, because nothing scrolls that way. 4px and not more: the next word in a stack
+   is usually 4px away, and a bigger area would take its press.
+
+   The `:not()` list is the whole safety of the selector: anything that already has a height, a
+   padding, a place of its own or a `::before` / `::after` is a designed control and is left
+   alone. Each clause is written with its leading space (or as the first class) because
+   `[class*="p-"]` alone would also match `gap-1`. */
+@layer components {
+  :where(.admin-shell, .employee-portal-shell)
+    :where(
+      button:is([class*="text-"], [class*="font-"], [class*="underline"]),
+      a:is([class*="inline-flex"], [class*="inline-block"]):is([class*="text-"], [class*="font-"], [class*="underline"])
+    ):where(
+      :not(
+          [class^="p-"], [class*=" p-"], [class*=":p-"],
+          [class^="px-"], [class*=" px-"], [class*=":px-"],
+          [class^="py-"], [class*=" py-"], [class*=":py-"],
+          [class*=" pt-"], [class*=" pb-"],
+          [class^="h-"], [class*=" h-"], [class*=":h-"], [class*="min-h-"],
+          [class*="size-"], [class*="w-full"],
+          [class*="absolute"], [class*="fixed"], [class*="sticky"], [class*="sr-only"],
+          [class*="before:"], [class*="after:"]
+        )
+    ) {
+    position: relative;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block: -4px;
+      inset-inline: -4px 0;
+    }
+  }
+}
+
 /* THE PORTAL GETS THE ADMIN SHELL'S KEYBOARD FOCUS AND SELECTION. The two rules above this
    block were written for `.admin-shell` alone, so a manager tabbing through the portal got
    the browser's default ring (blue, or none at all on a dark band) and a blue text

@@ -8,7 +8,7 @@ import { cachedIsDirectory, cachedReadFile, cachedReaddir } from "./support/sour
 // ─────────────────────────────────────────────────────────────────────────────
 // THE APP ASKS ITS OWN QUESTIONS (premium polish pass, 23 Dec 2026).
 //
-// About seventy actions asked "are you sure?" through the browser's own grey box, headed with the
+// Seventy-eight calls asked "are you sure?" through the browser's own grey box, headed with the
 // site's address. They now ask on the page, through askConfirm / askText (src/components/ui/ask.tsx).
 //
 // Two things are held here, and the first one is money:

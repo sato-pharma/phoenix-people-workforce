@@ -3,11 +3,13 @@
 import { useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Database, Loader2 } from "lucide-react";
+import { adminPanelDepthClassName } from "@/components/admin/admin-design-tokens";
 
 // Value import from the dependency-free sibling file, NOT master.ts itself — master.ts pulls in
 // the Supabase admin client + employee-directory/PDF chain, which must never reach this "use
 // client" component's bundle.
 import { CRM_MASTER_DATASETS, type CrmMasterDataset } from "@/lib/crm/master-datasets";
+import { cn } from "@/lib/utils";
 
 export type CrmActiveTab = CrmMasterDataset | "unmapped" | "recovered" | "region_mapping" | "customer_mapping" | "account_setup";
 
@@ -81,7 +83,7 @@ export function CrmTabBar({
 
   if (surface === "portal") {
     return (
-      <div className="grid grid-cols-2 border-l border-t border-slate-200 bg-white sm:grid-cols-4">
+      <div className={cn("grid grid-cols-2 border-l border-t border-slate-200 bg-white sm:grid-cols-4", adminPanelDepthClassName)}>
         {[...CRM_MASTER_DATASETS, ...extraTabs].map((tab) => {
           const isActive = activeDisplay === tab.id;
           const isLoading = isPending && pendingTab === tab.id;

@@ -120,7 +120,7 @@ export function MultiSelectFilter({
               aria-label={`Include mode for ${label}`}
               onClick={() => onModeChange("include")}
               className={cn(
-                "px-2 py-1 text-phx-2xs font-black uppercase tracking-wide transition",
+                "px-2 py-1.5 text-phx-2xs font-black uppercase tracking-wide transition",
                 mode === "include" ? "bg-phx-accent text-white shadow-sm" : "text-phx-ink-soft hover:text-phx-ink",
               )}
             >
@@ -131,7 +131,7 @@ export function MultiSelectFilter({
               aria-label={`Exclude mode for ${label}`}
               onClick={() => onModeChange("exclude")}
               className={cn(
-                "px-2 py-1 text-phx-2xs font-black uppercase tracking-wide transition",
+                "px-2 py-1.5 text-phx-2xs font-black uppercase tracking-wide transition",
                 mode === "exclude" ? "bg-phx-ink text-white shadow-sm" : "text-phx-ink-soft hover:text-phx-ink",
               )}
             >

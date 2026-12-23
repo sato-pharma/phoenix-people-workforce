@@ -20,6 +20,7 @@ import { stripComments } from "./support/comment-strip.ts";
 //   · the tick box and the radio are one square orange look (a radio measured `border-radius: 50%`,
 //     the last round shape on Monthly Closing), on screen only, so paper keeps the native box;
 //   · "Choose File" is a button again (preflight strips its border, padding and fill);
+//   · a button that is only a word (about 270 of them) is pressed 4px around it, not on its letters;
 //   · the portal has the admin shell's keyboard focus, without doubling a form field's own ring;
 //   · the shared <Card> and <Button> sit on the house depth, not on a stock shadow.
 //
@@ -73,7 +74,11 @@ export function runNativeControlsPolishTests() {
 
   // ── The tick box and the radio: `components` (a size class still decides), screen only.
   const components = bodyAfter(block, block.indexOf("@layer components"));
-  const onScreen = bodyAfter(components, components.indexOf("@media screen {"));
+  // Asked for by name first: with the marker gone, bodyAfter would read whatever block came first and
+  // pass on a tick box drawn on paper too.
+  const screenOnly = components.indexOf("@media screen {");
+  assert.ok(screenOnly >= 0, "the tick box and radio are drawn inside `@media screen {`, so paper keeps the native box");
+  const onScreen = bodyAfter(components, screenOnly);
   const drawn = 'input:where([type="checkbox"], [type="radio"])';
   assert.ok(onScreen.includes(drawn), "the tick box and radio are drawn inside @media screen");
   assert.match(onScreen, /appearance:\s*none;/, "they are drawn by the app, not the browser");
@@ -104,6 +109,15 @@ export function runNativeControlsPolishTests() {
   assert.match(components, /input\[type="file"\]::file-selector-button\s*\{[^}]*border:\s*1px solid[^}]*border-radius:\s*0;/, "Choose File is a square bordered button");
   assert.match(components, /input\[type="search"\]::-webkit-search-cancel-button\s*\{[^}]*appearance:\s*none;/, "the search cross is the app's own");
   assert.match(components, /input::-webkit-calendar-picker-indicator\s*\{[^}]*cursor:\s*pointer;/, "the calendar icon takes the hand");
+
+  // ── A button of bare words: an unseen 4px over and under it, and never a sideways scroll.
+  const press = bodyAfter(block, block.lastIndexOf("@layer components"));
+  assert.match(press, /&::before\s*\{[^}]*position:\s*absolute;[^}]*inset-block:\s*-4px;/, "a bare word is pressed 4px above and below itself");
+  assert.match(press, /inset-inline:\s*-4px 0;/, "the area stops at the END side: past it, a button at the edge of a scroller adds a sideways scroll");
+  for (const designed of ['[class*=" p-"]', '[class*=" px-"]', '[class*=" py-"]', '[class*=" h-"]', '[class*="min-h-"]', '[class*="absolute"]', '[class*="before:"]', '[class*="after:"]']) {
+    assert.ok(press.includes(designed), `a control that is already ${designed} is designed, and is left alone`);
+  }
+  assert.ok(!/\[class\*="(?:p|h)-"\]/.test(press), 'a bare [class*="p-"] also matches gap-1, which would drop the very buttons this is for');
 
   // ── The portal's keyboard focus: buttons and links, never a form field (its ring is designed).
   const focus = /\.employee-portal-shell :where\(([^)]*)\):focus-visible\s*\{[^}]*outline:\s*2px solid var\(--phx-accent\);/.exec(block);

@@ -1062,7 +1062,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                   <button
                     key={f}
                     onClick={() => setActiveFilter(f)}
-                    className={`rounded-full border px-3 py-1 text-phx-xs font-bold transition-colors ${
+                    className={`rounded-full border px-3 py-1.5 text-phx-xs font-bold transition-colors ${
                       activeFilter === f
                         ? f === "overdue"
                           ? "border-rose-200 bg-rose-50 text-rose-700"
