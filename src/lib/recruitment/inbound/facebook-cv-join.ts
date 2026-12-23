@@ -19,6 +19,7 @@ import { personNameWords } from "@/lib/phoenix-crm/signboard-rules";
 import { normalizeEmail, normalizePhone } from "@/lib/recruitment/candidate-matching";
 import { resolveCandidateFullNameFromCv } from "@/lib/recruitment/candidate-name-from-cv";
 import type { ExtractedCandidateFields } from "@/lib/recruitment/cv-extraction-fields";
+import { clearlyOneGivenName } from "@/lib/recruitment/given-names";
 import { recruitmentDb, textOrNull } from "@/lib/recruitment/db";
 import { listCandidateFilesByCandidate } from "@/lib/recruitment/files";
 import type { InboundCvIntakeInput } from "@/lib/recruitment/inbound/cv-intake-service";
@@ -54,36 +55,18 @@ function givenNameAsTyped(name: string): string | undefined {
   return untitled(name).toLowerCase().replace(/['’`]/g, "").split(/[^\p{L}]+/u).find((word) => latinNameWords(word).length > 0);
 }
 
-/**
- * Given names another one hides behind in English: Omar and عمار, Osama and أسماء, Eman and أيمن, Sameer and Samer.
- * They are brothers and sisters on one family's phone, so each of these is itself only as it is typed here.
- */
-const EASILY_ANOTHERS: ReadonlyMap<string, string> = new Map(
-  Object.entries({
-    اسماء: "asmaa asma",
-    امير: "amir ameer",
-    ايمان: "eman iman emaan",
-    سعيد: "saeed said saied saeid",
-    سلمي: "salma",
-    سليم: "selim salim saleem",
-    سمير: "samir sameer",
-    علاء: "alaa",
-    عمار: "ammar",
-    عمر: "omar omer umar",
-    عمرو: "amr amro",
-    كريم: "karim kareem karem kariem",
-    كمال: "kamal",
-    مني: "mona muna",
-    ناصر: "nasser naser",
-  }).flatMap(([name, typed]) => [name, ...typed.split(" ")].map((spelling): [string, string] => [spelling, name])),
-);
+type SameName = (left: string, right: string) => boolean;
 
-function sameGivenName(left: string, right: string): boolean {
-  const [ofLeft, ofRight] = [left, right].map((name) => EASILY_ANOTHERS.get(givenNameAsTyped(name) ?? ""));
-  if (ofLeft || ofRight) return ofLeft === ofRight;
+const sameGivenName: SameName = (left, right) => {
   const [[a], [b]] = [nameWords(left), nameWords(right)];
   return Boolean(a && b) && samePersonNameWord(a, b);
-}
+};
+
+/** With nothing left to doubt: a spelling that could be two names is neither (given-names.ts). */
+const surelySameGivenName: SameName = (left, right) => {
+  const [a, b] = [left, right].map((name) => ({ typed: givenNameAsTyped(name) ?? "", word: nameWords(name)[0] ?? "" }));
+  return Boolean(a.word && b.word) && clearlyOneGivenName(a, b);
+};
 
 /** "Aly" is Ali, "Moustafa" Mostafa, "Jamal" Gamal: their consonants are the same. For a father's name, never the person's own. */
 function sameFamilyWord(left: string, right: string): boolean {
@@ -97,12 +80,13 @@ function sameFamilyWord(left: string, right: string): boolean {
  * other word of the shorter name inside the longer one, in order: "Mohamed Hassan" is "محمد أحمد علي حسن".
  * A father, a brother or a wife on the same handset has another given name. One word is never enough.
  */
-export function sameApplicantName(left: string, right: string, sameWord = samePersonNameWord): boolean {
+export function sameApplicantName(left: string, right: string, same: { family?: SameName; given?: SameName } = {}): boolean {
+  const { family = samePersonNameWord, given = sameGivenName } = same;
   const [short, long] = [nameWords(left), nameWords(right)].sort((a, b) => a.length - b.length);
-  if (short.length < 2 || !sameGivenName(left, right)) return false;
+  if (short.length < 2 || !given(left, right)) return false;
   let at = 1;
   for (const word of short.slice(1)) {
-    while (at < long.length && !sameWord(word, long[at])) at += 1;
+    while (at < long.length && !family(word, long[at])) at += 1;
     if (at >= long.length) return false;
     at += 1;
   }
@@ -164,8 +148,8 @@ const shareAnEmail = (a: Page, b: Page) => a.contacts.some((x) => x.email && b.c
  * email on every CV it sends, and a name the reader could not read looks like no difference at all.
  */
 function clearlyOnePerson(a: Page, b: Page): boolean {
-  if (shareANumber(a, b) || shareAnEmail(a, b)) return sameApplicantName(a.name, b.name, sameFamilyWord);
-  if (!sameApplicantName(a.name, b.name)) return false;
+  if (shareANumber(a, b) || shareAnEmail(a, b)) return sameApplicantName(a.name, b.name, { family: sameFamilyWord, given: surelySameGivenName });
+  if (!sameApplicantName(a.name, b.name, { given: surelySameGivenName })) return false;
   const bothPrint = (kind: "email" | "phone") => [a, b].every((page) => page.contacts.some((contact) => contact[kind]));
   if (!bothPrint("email") && !bothPrint("phone")) return true;
   const words = Math.min(nameWords(a.name).length, nameWords(b.name).length);
@@ -188,8 +172,8 @@ export function clearlyTheSendersCv(read: ReadCv, sender: { chatName: string | n
   const chatName = sender.chatName ?? "";
   const theirs = nameWords(chatName);
   if (nameWords(cv.name).length === 0) return false;
-  const isTheGivenName = sameGivenName(chatName, cv.name);
-  if (theirs.length === 1 ? isTheGivenName : sameApplicantName(chatName, cv.name)) return true;
+  const isTheGivenName = surelySameGivenName(chatName, cv.name);
+  if (theirs.length === 1 ? isTheGivenName : sameApplicantName(chatName, cv.name, { given: surelySameGivenName })) return true;
   const phone = normalizePhone(sender.phone);
   if (!phone || !shareANumber({ contacts: [{ email: null, phone, sure: true }], name: "" }, cv)) return false;
   return theirs.length === 0 || isTheGivenName;

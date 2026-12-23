@@ -518,6 +518,9 @@ function knowsOneName() {
     ["Youssef Abd El Rahman", "يوسف عبدالرحمن محمود"],
     ["أحمد السيد", "احمد محمد سيد"],
     ["Dr. Sara Ibrahim", "Sara Ibrahim Fathy"],
+    ["علاء الدين محمود", "Alaa Eldin Mahmoud"],
+    ["ناصر الدين علي", "Nasser Eldin Aly"],
+    ["عمرو محمود", "Amrou Mahmoud"],
   ]) {
     assert.ok(sameApplicantName(form, cv) && sameApplicantName(cv, form), `${form} is ${cv}`);
   }
