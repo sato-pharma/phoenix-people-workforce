@@ -1,3 +1,4 @@
+import { hrIdForStorage } from "@/lib/hr-id";
 import { logError } from "@/lib/observability/log";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -102,7 +103,7 @@ export async function saveSatoslimSettings(patch: SatoslimSettingsPatch, actorHr
         template_language: next.language,
         template_name: next.name,
         updated_at: new Date().toISOString(),
-        updated_by_hr_id: actorHrId,
+        updated_by_hr_id: hrIdForStorage(actorHrId),
       },
       { onConflict: "id" },
     );

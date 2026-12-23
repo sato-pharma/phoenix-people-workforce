@@ -12,7 +12,8 @@
 //     it sends and saves nothing;
 //   · (the second look, the same night) the reader answers only a comment whose every word it knows, pinned on some 2,800
 //     comments in ./support/satoslim-comment-corpus.ts; a refusal is a pause of half an hour and three tries at most; one
-//     comment the database will not take never costs the others their answer; Meta hiding everything is not a quiet day.
+//     comment the database will not take never costs the others their answer; Meta hiding everything is not a quiet day;
+//   · (23 Dec 2026, the first morning) a permission refused on Instagram never holds Facebook back: a person answers there.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -25,6 +26,7 @@ import { readComment } from "../src/lib/satoslim-orders/comments/reader.ts";
 import {
   answersSince,
   closedPlatforms,
+  COMMENT_INSTAGRAM_CLOSED,
   COMMENT_PAUSE_MS,
   COMMENT_PERSON_KEPT_MS,
   COMMENT_REPLY_MAX_BYTES,
@@ -203,7 +205,7 @@ export function world(comments: SatoslimComment[], answers: CommentSendResult[] 
     },
     // Never the real one here: the two readings have their own file (tests/satoslim-comment-readings.test.ts).
     readTwice: async () => ({ understood: new Set(), unread: 0 }),
-    recent: async () => ({ count: 0, people: new Set(), withTeam: new Set() }),
+    recent: async () => ({ count: 0, instagramClosed: false, people: new Set(), withTeam: new Set() }),
     save: async (patch) => {
       saved.push(patch);
       log.push(`save ${patch.connection}`);
@@ -322,7 +324,7 @@ async function testRun(): Promise<void> {
   const crowd = Array.from({ length: COMMENT_SENDS_PER_RUN + 4 }, () => comment("بكام"));
   const capped = await runSatoslimCommentReplies(world(crowd).deps);
   assert.ok(capped.ran && capped.sent === COMMENT_SENDS_PER_RUN && capped.waiting === 4, "a run has a limit, and the rest wait unclaimed");
-  const full = await runSatoslimCommentReplies(world([comment("بكام")], [], { recent: async () => ({ count: COMMENT_SENDS_PER_DAY, people: new Set(), withTeam: new Set() }) }).deps);
+  const full = await runSatoslimCommentReplies(world([comment("بكام")], [], { recent: async () => ({ count: COMMENT_SENDS_PER_DAY, instagramClosed: false, people: new Set(), withTeam: new Set() }) }).deps);
   assert.ok(full.ran && full.sent === 0 && full.waiting === 1 && full.connection === "trouble", "so does a day, and people left waiting by it are a trouble he sees");
 
   const down = world([], [], { read: async () => ({ busy: false, failure: { code: 190, reason: "expired", subcode: null }, ok: false }) });
@@ -350,6 +352,28 @@ async function testAudit(): Promise<void> {
   const twiceRun = await runSatoslimCommentReplies(twiceOver.deps);
   assert.ok(twiceRun.ran && twiceRun.skipped === 5 && twiceRun.failed === 0 && twiceRun.connection === "ok" && sends(twiceOver).length === 5, "five people the page answered itself are no fault of the connection");
   assert.ok(twiceOver.log.includes(`skipped ${five[0]?.id}`), "and each row says so");
+  // Instagram says the same in its own words (-1/2534023), as it did for three buyers the team had answered by hand.
+  assert.equal(refusalKind(-1, 2534023), "answered", "a comment a person already answered by hand is no failure");
+
+  // 🔴 A permission refused on Instagram stays on Instagram (Meta's own code of 23 Dec 2026: 200/2534048).
+  const mixed = [comment("بكام", { platform: "instagram" }), comment("بكام"), comment("السعر", { platform: "instagram" }), comment("بكام")];
+  const reasons: string[] = [];
+  const watched: Partial<CommentRunDeps> = { settle: async (id, status, reason) => void reasons.push(`${status} ${id} ${reason}`) };
+  const shutThere = world(mixed, [refusal(200, false, 2534048)], watched);
+  const shutRun = await runSatoslimCommentReplies(shutThere.deps);
+  assert.deepEqual(sends(shutThere), [mixed[0], mixed[1], mixed[3]].map((entry) => `send ${entry?.id}`), "Meta is asked once about Instagram, and Facebook's buyers are answered in the same run");
+  assert.ok(shutRun.ran && shutRun.sent === 2 && shutRun.team === 2 && shutRun.waiting === 0 && shutRun.failed === 0, "nobody on Instagram is lost: a person answers them");
+  assert.ok(reasons.includes(`team ${mixed[0]?.id} ${COMMENT_INSTAGRAM_CLOSED}`) && shutThere.log.includes(`claim ${mixed[2]?.id} team`), "both of them, the one Meta refused and the one it was not asked about");
+  assert.deepEqual([shutThere.saved[0]?.connection, shutThere.saved[0]?.nextSendAt], ["trouble", null], "no pause: Facebook goes on at the next run");
+  assert.ok(shutThere.told.length === 1 && /Instagram/.test(shutThere.told[0] ?? "") && /Facebook is not affected/.test(shutThere.told[0] ?? ""), "and he is told");
+  const toldToday = world([comment("بكام", { platform: "instagram" })], [refusal(200)], { recent: async () => ({ count: 1, instagramClosed: true, people: new Set(), withTeam: new Set() }) });
+  await runSatoslimCommentReplies(toldToday.deps);
+  assert.deepEqual([sends(toldToday).length, toldToday.told.length], [1, 0], "the next question asks Meta again, and he is not told twice in a day");
+  const deadThere = world([comment("بكام", { platform: "instagram" }), comment("بكام")], [refusal(190)]);
+  const deadRun = await runSatoslimCommentReplies(deadThere.deps);
+  assert.ok(deadRun.ran && deadRun.connection === "refused" && sends(deadThere).length === 1 && deadThere.saved[0]?.nextSendAt, "a dead token is both channels' trouble, wherever it shows first");
+  assert.match(commentTeamWords(COMMENT_INSTAGRAM_CLOSED), /price question on Instagram/, "the team's list says why it is there");
+
   // Meta's own fault for a moment: the person waits for the next run, and three in a row stop the run.
   assert.deepEqual([refusalKind(1), refusalKind(2), refusalKind(1200), refusalKind(10900)], ["passing", "passing", "passing", "answered"]);
   const hiccup = world(five, [refusal(2)]);
@@ -672,7 +696,8 @@ async function testStore(): Promise<void> {
     assert.equal((await loadCommentSettings()).pendingAlert, "off", "only the message that was taken is cleared");
     await clearCommentAlert("off");
     assert.equal((await loadCommentSettings()).pendingAlert, null);
-    assert.equal((await saveCommentSettings({ enabled: true }, "B-10", NOW)).enabled, true, "the save answers with the row it wrote");
+    assert.equal((await saveCommentSettings({ enabled: true }, "b-10", NOW)).enabled, true, "the save answers with the row it wrote");
+    assert.equal((tables.satoslim_comment_settings?.[0] as { updated_by_hr_id?: string } | undefined)?.updated_by_hr_id, "B-10", "who changed it is written as HR writes it, never the lower-case form the access check compares");
 
     const yesterday = minutesAgo(23 * 60);
     const first = await claimComment(one, "claimed", null, yesterday);
@@ -695,6 +720,12 @@ async function testStore(): Promise<void> {
     await settleComment(first.id, "failed", "refused", at);
     assert.deepEqual([(await recent()).count, (await recent()).people.size, (await knownComments([one])).size], [1, 0, 1], "a refused try counts toward the day, and leaves the person free under another comment");
     assert.equal(await claimComment(one, "claimed", null, at), null, "and a failed comment is never taken up again");
+    assert.equal((await recent()).instagramClosed, false);
+    for (const [reason, acted, told] of [["health", at, false], [COMMENT_INSTAGRAM_CLOSED, yesterday, false], [COMMENT_INSTAGRAM_CLOSED, at, true]] as const) {
+      replies().push({ acted_at: acted, answered_at: at, comment_id: "shut", id: "shut", person_id: null, platform: "instagram", reason, status: "team", tries: 1 });
+      assert.equal((await recent()).instagramClosed, told, "only Meta's own refusal of today counts as already told");
+      replies().pop();
+    }
 
     const kept = (id: string, over: Record<string, unknown>) => ({ acted_at: at, answered_at: null, answered_by_hr_id: null, comment_id: id, comment_text: "بكام", commented_at: at, id, link: `https://facebook.com/${id}`, person_id: id, platform: "facebook", reason: null, status: "sent", told_at: null, tries: 0, ...over });
     replies().push(
@@ -876,10 +907,10 @@ async function testSecondLook(): Promise<void> {
   assert.match((await commentSwitchProblem(off, world([], [], from({ failure: { code: 190, reason: "expired", subcode: null } })).deps)) ?? "", /access token/, "nor on a token that is dying");
 
   // The day's limit.
-  const crowd = world(five, [], { recent: async () => ({ count: COMMENT_SENDS_PER_DAY - 2, people: new Set(), withTeam: new Set() }) });
+  const crowd = world(five, [], { recent: async () => ({ count: COMMENT_SENDS_PER_DAY - 2, instagramClosed: false, people: new Set(), withTeam: new Set() }) });
   const crowdRun = await runSatoslimCommentReplies(crowd.deps);
   assert.ok(crowdRun.ran && crowdRun.sent === 2 && crowdRun.waiting === 3 && crowd.saved[0]?.nextSendAt === halfAnHour, "the day is full with people waiting: Meta is left alone for half an hour");
-  const justFull = world(five.slice(0, 2), [], { recent: async () => ({ count: COMMENT_SENDS_PER_DAY - 2, people: new Set(), withTeam: new Set() }) });
+  const justFull = world(five.slice(0, 2), [], { recent: async () => ({ count: COMMENT_SENDS_PER_DAY - 2, instagramClosed: false, people: new Set(), withTeam: new Set() }) });
   await runSatoslimCommentReplies(justFull.deps);
   assert.deepEqual([justFull.saved[0]?.connection, justFull.saved[0]?.nextSendAt], ["ok", null], "nobody waiting: nothing is wrong");
 

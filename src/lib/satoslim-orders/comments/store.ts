@@ -1,9 +1,11 @@
 import { namesByHrId } from "@/lib/employees/names-by-hr-id";
+import { hrIdForStorage } from "@/lib/hr-id";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import {
   COMMENT_CAMPAIGN,
+  COMMENT_INSTAGRAM_CLOSED,
   COMMENT_PERSON_KEPT_MS,
   COMMENT_SKIP_WORDS,
   commentKey,
@@ -40,7 +42,7 @@ export async function saveCommentSettings(patch: CommentSettingsPatch, actorHrId
   // The saved row comes back with the save: a second read that failed would show "OFF" over a switch that is on.
   const { data, error } = await getSupabaseAdmin()
     .from(SETTINGS)
-    .upsert({ ...row, id: 1, updated_at: now.toISOString(), updated_by_hr_id: actorHrId }, { onConflict: "id" })
+    .upsert({ ...row, id: 1, updated_at: now.toISOString(), updated_by_hr_id: hrIdForStorage(actorHrId) }, { onConflict: "id" })
     .select("*")
     .single();
   if (error) throw new Error(`The comment reply settings could not be saved: ${error.message}`);
@@ -109,6 +111,8 @@ export type RecentReplies = {
   withTeam: Set<string>;
   /** Tries that went to Meta, refused ones too. */
   count: number;
+  /** Meta already refused Instagram since `countSince`, so he has been told today. */
+  instagramClosed: boolean;
 };
 
 /**
@@ -125,7 +129,7 @@ export async function recentReplies(peopleSince: string, countSince: string): Pr
     () => getSupabaseAdmin().from(REPLIES).select("id, platform, person_id").eq("status", "team").is("answered_at", null).not("person_id", "is", null),
     "id",
   );
-  const recent: RecentReplies = { count: 0, people: new Set(), withTeam: new Set() };
+  const recent: RecentReplies = { count: 0, instagramClosed: false, people: new Set(), withTeam: new Set() };
   for (const row of unanswered) recent.withTeam.add(personKey({ personId: row.person_id, platform: row.platform }) as string);
   for (const row of rows) {
     const key = personKey({ personId: row.person_id, platform: row.platform });
@@ -133,7 +137,9 @@ export async function recentReplies(peopleSince: string, countSince: string): Pr
     const reached = row.status === "claimed" || row.status === "sent" || row.status === "unsure" || (row.status === "skipped" && row.reason === COMMENT_SKIP_WORDS.answered);
     if (key && reached) recent.people.add(key);
     if (key && row.status === "team") recent.withTeam.add(key);
-    if (Date.parse(row.acted_at) >= Date.parse(countSince)) recent.count += row.tries ?? 0;
+    if (Date.parse(row.acted_at) < Date.parse(countSince)) continue;
+    recent.count += row.tries ?? 0;
+    if (row.status === "team" && row.reason === COMMENT_INSTAGRAM_CLOSED) recent.instagramClosed = true;
   }
   return recent;
 }
