@@ -195,7 +195,7 @@ export function MmInboxClient({ rows, now }: { rows: MarketingApproverInboxRow[]
                     className="flex items-center gap-1.5 px-3 py-1.5 text-phx-xs font-semibold uppercase tracking-wider text-white bg-slate-800 hover:bg-orange-600 disabled:bg-slate-300 transition-colors"
                   >
                     <CheckCircle className="h-3 w-3" />
-                    {isBusy && !expandedKind ? "…" : row.decisionLabels.approve}
+                    {isBusy && !expandedKind ? "Saving" : row.decisionLabels.approve}
                   </button>
                   {row.allowReturn ? (
                     <button

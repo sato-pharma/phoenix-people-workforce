@@ -59,6 +59,7 @@ import type {
   ResignationRecord,
   ResignationWorkflowAction,
 } from "@/lib/resignations/types";
+import { humanizeCode } from "@/lib/format/code-label";
 
 type Props = {
   /**
@@ -263,7 +264,7 @@ export function ResignationsWorkspace({
         return;
       }
       setData(payload.dashboard);
-      setNotice(`${record.employeeName} — ${payload.data.status.replace(/_/g, " ")}.`);
+      setNotice(`${record.employeeName}: ${humanizeCode(payload.data.status).toLowerCase()}.`);
     } catch {
       setError("Unable to update the resignation.");
     } finally {

@@ -144,7 +144,7 @@ function BreakdownPanel({
 
       <div className="mt-5 space-y-3">
         {topItems.length === 0 ? (
-          <p className="text-sm text-phx-ink-soft">No data available.</p>
+          <p className="text-sm text-phx-ink-soft">No vacant seats.</p>
         ) : (
           topItems.map((item) => {
             const width = total > 0 ? `${Math.max((item.count / total) * 100, 6)}%` : "0%";

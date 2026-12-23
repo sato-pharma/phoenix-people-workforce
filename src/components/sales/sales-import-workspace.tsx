@@ -493,7 +493,7 @@ function SummaryTable({
         </div>
         {table.rows.length === 0 ? (
           <p className="px-3 py-6 text-center text-sm text-phx-ink-faint">
-            {table.isFiltered ? "No rows match the filter." : "No data."}
+            {table.isFiltered ? "No rows match the filter." : "No rows yet."}
           </p>
         ) : (
           <div className="divide-y divide-phx-line">
@@ -557,7 +557,7 @@ function SummaryTable({
               {table.rows.length === 0 ? (
                 <tr>
                   <td className="px-4 py-6 text-center text-sm text-phx-ink-faint" colSpan={columns.length}>
-                    {table.isFiltered ? "No rows match the filter." : "No data."}
+                    {table.isFiltered ? "No rows match the filter." : "No rows yet."}
                   </td>
                 </tr>
               ) : (

@@ -1527,7 +1527,7 @@ export function PersonalExpenseWorkloadDashboard({
               <p className="mt-0.5 text-phx-xs text-slate-500">
                 {insights.top
                   ? `${insights.top.trips} trips · ${formatMoney(insights.top.total)}`
-                  : "No data"}
+                  : "No trips yet"}
               </p>
             </div>
             <div className="px-4 py-3">
@@ -2536,7 +2536,7 @@ export function PersonalExpenseWorkloadDashboard({
           {/* Pagination footer */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/60 px-3 py-2">
             <p className="text-phx-xs font-semibold text-slate-500">
-              {sortedTrips.length === 0 ? "No records" : `Showing ${pageSummary}`}
+              {sortedTrips.length === 0 ? "No trips" : `Showing ${pageSummary}`}
             </p>
             <div className="flex items-center gap-3">
               {/* Page size selector — useful past ~200 records */}

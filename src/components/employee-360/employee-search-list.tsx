@@ -33,6 +33,7 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { humanizeCode } from "@/lib/format/code-label";
 
 // The card shape is built on the server (buildEmployee360ListItems); re-exported so the pages keep
 // importing it from here.
@@ -417,7 +418,7 @@ function EmployeeCard({ e, basePath }: { e: Employee360ListItem; basePath: strin
           <span className="mt-0.5 block break-words text-xs text-slate-500">{e.jobTitle || "No job title on record"}</span>
           {e.employmentStatus && e.employmentStatus !== "active" ? (
             <span className="mt-1.5 inline-block border border-amber-400 px-1.5 py-0.5 text-phx-3xs font-black uppercase tracking-[0.12em] text-amber-800">
-              {e.employmentStatus.replace(/_/g, " ")}
+              {humanizeCode(e.employmentStatus)}
             </span>
           ) : null}
         </div>

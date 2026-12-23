@@ -383,7 +383,7 @@ function CohortTable({ entityLabel, title, hint, rows, showForecast }: { entityL
         <p className="text-phx-xs font-medium text-phx-ink-soft">{hint}</p>
       </div>
       {rows.length === 0 ? (
-        <div className="px-4 py-6 text-center text-phx-sm font-medium text-phx-ink-faint">No data.</div>
+        <div className="px-4 py-6 text-center text-phx-sm font-medium text-phx-ink-faint">No requests in this view.</div>
       ) : (
         <PortalResponsiveDataList
           items={rows}

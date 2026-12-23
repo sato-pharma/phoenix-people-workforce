@@ -1012,7 +1012,7 @@ function CompletionBar({
         </>
       ) : (
         <div className="flex h-3 w-full items-center justify-center rounded-full bg-slate-100">
-          <span className="text-phx-2xs text-slate-400">No data</span>
+          <span className="text-phx-2xs text-slate-400">No seats</span>
         </div>
       )}
     </div>

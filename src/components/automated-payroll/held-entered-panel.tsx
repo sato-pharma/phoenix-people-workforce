@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 
 import { formatPayrollMoney } from "./format";
 import { LoadingLine } from "@/components/ui/loading-line";
+import { humanizeCode } from "@/lib/format/code-label";
 
 type Props = {
   runId: string;
@@ -178,7 +179,7 @@ export function HeldEnteredPanel({ runId, locked, stepDirty, onChanged }: Props)
                   {employees.map((employee) => (
                     <option key={employee.compact} value={employee.hrId}>
                       {employee.status && !/^active$/i.test(employee.status)
-                        ? `${employee.name} (${employee.status.replace(/_/g, " ")})`
+                        ? `${employee.name} (${humanizeCode(employee.status)})`
                         : employee.name}
                     </option>
                   ))}

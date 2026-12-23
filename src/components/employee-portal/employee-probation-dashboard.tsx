@@ -351,7 +351,7 @@ export function EmployeeProbationDashboard({
             </>
           ) : (
             <div className="flex h-4 w-full items-center justify-center rounded bg-slate-100">
-              <span className="text-phx-sm text-slate-400">No data</span>
+              <span className="text-phx-sm text-slate-400">No one on probation</span>
             </div>
           )}
         </Card>

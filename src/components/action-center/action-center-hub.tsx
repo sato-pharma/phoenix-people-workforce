@@ -37,6 +37,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { LoadingLine } from "@/components/ui/loading-line";
+import { LoadingSpinner } from "@/components/ui/loading-state";
 import { cairoDate } from "@/lib/format/cairo-datetime";
 
 
@@ -1336,7 +1337,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                                       onClick={() => handleLeaveAction(action.key)}
                                       className={approvalActionClassName(hubActionTone(action.key, action.variant))}
                                     >
-                                      {busy ? "…" : action.label}
+                                      {action.label}
                                     </button>
                                   ))
                                   : <p className="text-sm text-slate-400">No actions available for you on this request.</p>;
@@ -1352,7 +1353,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                                       onClick={() => handleResignationAction(action.key)}
                                       className={approvalActionClassName(hubActionTone(action.key, action.variant))}
                                     >
-                                      {busy ? "…" : action.label}
+                                      {action.label}
                                     </button>
                                   ))
                                   : <p className="text-sm text-slate-400">No workflow actions available.</p>;
@@ -1362,15 +1363,15 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                                 <>
                                   <button disabled={busy} onClick={() => handleExcuseAction("approve")}
                                     className={approvalActionClassName("approve")}>
-                                    {busy ? "…" : "Approve"}
+                                    Approve
                                   </button>
                                   <button disabled={busy} onClick={() => handleExcuseAction("return")}
                                     className={approvalActionClassName("return")}>
-                                    {busy ? "…" : "Return with reply"}
+                                    Return with reply
                                   </button>
                                   <button disabled={busy} onClick={() => handleExcuseAction("reject")}
                                     className={approvalActionClassName("reject")}>
-                                    {busy ? "…" : "Reject"}
+                                    Reject
                                   </button>
                                 </>
                               )}
@@ -1379,11 +1380,11 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                                 <>
                                   <button disabled={busy} onClick={() => handleOutstationAction("approve")}
                                     className={approvalActionClassName("approve")}>
-                                    {busy ? "…" : "Approve for payroll"}
+                                    Approve for payroll
                                   </button>
                                   <button disabled={busy} onClick={() => handleOutstationAction("reject")}
                                     className={approvalActionClassName("reject")}>
-                                    {busy ? "…" : "Reject"}
+                                    Reject
                                   </button>
                                 </>
                               )}
@@ -1394,17 +1395,17 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                                   <>
                                     <button disabled={busy} onClick={() => handleMarketingAction("approve")}
                                       className={approvalActionClassName("approve")}>
-                                      {busy ? "…" : (labels?.approve ?? "Approve")}
+                                      {labels?.approve ?? "Approve"}
                                     </button>
                                     {labels?.return && (
                                       <button disabled={busy} onClick={() => handleMarketingAction("return")}
                                         className={approvalActionClassName("return")}>
-                                        {busy ? "…" : labels.return}
+                                        {labels.return}
                                       </button>
                                     )}
                                     <button disabled={busy} onClick={() => handleMarketingAction("reject")}
                                       className={approvalActionClassName("reject")}>
-                                      {busy ? "…" : (labels?.reject ?? "Reject")}
+                                      {labels?.reject ?? "Reject"}
                                     </button>
                                   </>
                                 );
@@ -1417,22 +1418,22 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                                     {status === "requested" && (
                                       <button disabled={busy} onClick={() => handleContractRenewalAction("manager_review")}
                                         className={approvalActionClassName("neutral")}>
-                                        {busy ? "…" : "Mark under review"}
+                                        Mark under review
                                       </button>
                                     )}
                                     {status === "manager_review" && (
                                       <button disabled={busy} onClick={() => handleContractRenewalAction("hr_review")}
                                         className={approvalActionClassName("neutral")}>
-                                        {busy ? "…" : "Send to HR review"}
+                                        Send to HR review
                                       </button>
                                     )}
                                     <button disabled={busy} onClick={() => handleContractRenewalAction("renew")}
                                       className={approvalActionClassName("approve")}>
-                                      {busy ? "…" : "Renew contract"}
+                                      Renew contract
                                     </button>
                                     <button disabled={busy} onClick={() => handleContractRenewalAction("not_renew")}
                                       className={approvalActionClassName("reject")}>
-                                      {busy ? "…" : "Do not renew"}
+                                      Do not renew
                                     </button>
                                   </>
                                 );
@@ -1442,24 +1443,31 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                                 <>
                                   <button disabled={busy} onClick={() => handleWeeklyPlanAction("approve")}
                                     className={approvalActionClassName("approve")}>
-                                    {busy ? "…" : selected.detail.stage === "manager" ? "Approve → CEO" : "Approve (final)"}
+                                    {selected.detail.stage === "manager" ? "Approve → CEO" : "Approve (final)"}
                                   </button>
                                   {selected.detail.stage === "manager" && selected.detail.items.some((i) => i.activityType === "Field") && (
                                     <button disabled={busy} onClick={() => handleRequestVisitDetails()}
                                       className={approvalActionClassName("neutral")}>
-                                      {busy ? "…" : "Request visit details"}
+                                      Request visit details
                                     </button>
                                   )}
                                   <button disabled={busy} onClick={() => handleWeeklyPlanAction("return")}
                                     className={approvalActionClassName("return")}>
-                                    {busy ? "…" : "Return for edit"}
+                                    Return for edit
                                   </button>
                                   <button disabled={busy} onClick={() => handleWeeklyPlanAction("reject")}
                                     className={approvalActionClassName("reject")}>
-                                    {busy ? "…" : "Reject"}
+                                    Reject
                                   </button>
                                 </>
                               )}
+                              {/* The buttons keep their words while a decision is being saved: they used to
+                                  turn into "…" together, so nobody could tell which one had been pressed. */}
+                              {busy ? (
+                                <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600" role="status">
+                                  <LoadingSpinner /> Saving your decision
+                                </span>
+                              ) : null}
                             </div>
                           </div>
                         )}

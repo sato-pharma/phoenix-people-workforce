@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 import { cairoDate } from "@/lib/format/cairo-datetime";
+import { humanizeCode } from "@/lib/format/code-label";
 
 // Structured DV-Day feedback capture form (module completion C1). This is the WRITE surface for the
 // new intelligence model — the config-driven 1..N scorecard, narrative, recommendation, and optional
@@ -46,7 +47,7 @@ const RECOMMENDATIONS: Array<{ value: Recommendation; label: string; hint: strin
 type DevActionRow = { title: string; description: string; ownerHrId: string; dueDate: string };
 
 function humanize(key: string): string {
-  return key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  return humanizeCode(key);
 }
 
 export function StructuredFeedbackForm({

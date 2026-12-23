@@ -29,6 +29,7 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { codeOrWords, humanizeCode } from "@/lib/format/code-label";
 
 // Mirrors the server-side `emailTemplateCategories` order in
 // src/lib/email-templates/service.ts (a plain string list, kept separate rather than
@@ -1012,7 +1013,7 @@ export function EmailTemplateManager({
                   <div className={cn(adminSoftPanelClassName, "p-4")} key={channel}>
                     <p className="text-sm font-black text-phx-ink">{channel === "toRoles" ? "TO" : channel === "ccRoles" ? "CC" : "BCC"}</p>
                     <div className="mt-3 space-y-2">
-                      {(presets.length > 0 ? presets : Object.keys(presetRoles).map((key) => ({ description: key, key, label: key.replace(/_/g, " "), role: presetRoles[key] }))).map((preset) => (
+                      {(presets.length > 0 ? presets : Object.keys(presetRoles).map((key) => ({ description: key, key, label: humanizeCode(key), role: presetRoles[key] }))).map((preset) => (
                         <label className="flex items-start gap-2 rounded-lg px-2 py-2 text-sm text-phx-ink-2 hover:bg-phx-accent-soft" key={`${channel}-${preset.key}`}>
                           <input checked={presetChecked(channel, preset.key)} className="mt-1 h-4 w-4 accent-phx-accent" onChange={() => togglePreset(channel, preset.key)} type="checkbox" />
                           <span>
@@ -1150,7 +1151,7 @@ function RecipientRoleFlow({ label, roles }: { label: string; roles: EmailTempla
       <div className="mt-2 flex flex-wrap gap-2">
         {roles.length > 0 ? roles.map((role) => (
           <span className="rounded-full bg-phx-paper px-2.5 py-1 text-xs font-black text-phx-ink" key={`${label}-${role}`}>
-            {role.replace(/_/g, " ")}
+            {codeOrWords(role)}
           </span>
         )) : <span className="text-sm font-semibold text-phx-ink-faint">No preset selected.</span>}
       </div>

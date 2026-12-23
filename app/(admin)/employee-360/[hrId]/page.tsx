@@ -188,7 +188,7 @@ export default async function Employee360DetailPage({
               </span>
               <div className="min-w-0">
                 <h1 className="text-base font-black text-slate-900">{subject.displayName}</h1>
-                <p className="mt-1 text-sm text-red-700">{error ?? "No data."}</p>
+                <p className="mt-1 text-sm text-red-700">{error ?? "This record could not be opened. Reload the page to try again."}</p>
               </div>
             </div>
           </Card>

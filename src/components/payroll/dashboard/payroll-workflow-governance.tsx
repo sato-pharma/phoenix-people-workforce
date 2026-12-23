@@ -18,6 +18,7 @@ import {
   payrollPeriodLabel,
   statusBadge,
 } from "./shared";
+import { humanizeCode } from "@/lib/format/code-label";
 
 type WorkflowActionOption = {
   action: PayrollWorkflowAction;
@@ -64,10 +65,7 @@ function workflowActionsForStatus(status: string): WorkflowActionOption[] {
 }
 
 function payrollStageLabel(status: string) {
-  return status
-    .replace(/^part(\d)/, "part $1")
-    .replace(/_/g, " ")
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+  return humanizeCode(status.replace(/^part(\d)/, "part_$1"));
 }
 
 export function PayrollWorkflowPanel({

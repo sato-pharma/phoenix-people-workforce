@@ -1598,7 +1598,7 @@ function BarRows({
   const visibleRows = rows.slice(safeStart, safeStart + presetSize);
 
   if (rows.length === 0) {
-    return <p className="text-sm text-text-secondary">No data available.</p>;
+    return <p className="text-sm text-text-secondary">Nothing to chart yet.</p>;
   }
 
   return (

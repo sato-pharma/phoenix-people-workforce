@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 
 import type { HrPersonalRecord } from "@/lib/hr/command-center";
+import { humanizeCode } from "@/lib/format/code-label";
 
 /** A stored calendar day, e.g. "12 Mar 2023".
  *
@@ -69,7 +70,7 @@ const STATUS_LABELS: Record<
 
 function StatusPill({ status }: { status: string }) {
   const resolved = STATUS_LABELS[status] ?? {
-    label: status.replace(/_/g, " "),
+    label: humanizeCode(status),
     tone: "slate" as const,
   };
   const toneClass = {
@@ -227,7 +228,7 @@ export function HrMyRecord({ record }: { record: HrPersonalRecord }) {
                     {cairoDate(request.date)}
                   </span>
                   <span className="mt-0.5 block break-words text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
-                    {request.type.replace(/_/g, " ")} · {request.durationHours}h
+                    {humanizeCode(request.type)} · {request.durationHours}h
                   </span>
                 </span>
                 <StatusPill status={request.status} />

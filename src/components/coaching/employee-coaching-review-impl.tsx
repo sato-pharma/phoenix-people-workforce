@@ -37,6 +37,7 @@ import type {
   CoachingScoreItemRow,
 } from "@/lib/coaching/types";
 import { cn, formatEmployeeDisplayName } from "@/lib/utils";
+import { humanizeCode } from "@/lib/format/code-label";
 
 /* ━━━━━━━━━━━━━━━━━━ Types ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
@@ -134,7 +135,7 @@ function formatDateTime(value: string | null | undefined) {
 }
 
 function statusLabel(status: string) {
-  return statusLabels[status] ?? status.replace(/_/g, " ");
+  return statusLabels[status] ?? humanizeCode(status);
 }
 
 function formatScore(value: number | string | null | undefined) {

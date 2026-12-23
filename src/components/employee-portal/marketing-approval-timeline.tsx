@@ -10,6 +10,7 @@ import type {
 } from "@/lib/marketing-requests/service";
 import type { MarketingRequestStatus } from "@/lib/marketing-requests/types";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
+import { humanizeCode } from "@/lib/format/code-label";
 
 /* --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- */
 /* --------- Status pill styling ------------------------------------------------------------------------------------------------------------------ */
@@ -50,7 +51,7 @@ function dotClasses(status: MarketingRequestTimelineStep["status"]): string {
 }
 
 function statusLabel(status: MarketingRequestTimelineStep["status"]): string {
-  return status.replace(/_/g, " ");
+  return humanizeCode(status);
 }
 
 /* --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- */
@@ -139,7 +140,7 @@ function terminalSentence(status: MarketingRequestStatus): string {
     case "draft":
       return "Draft — not submitted yet";
     default:
-      return `No longer in approval (${status.replace(/_/g, " ")})`;
+      return `No longer in approval (${humanizeCode(status)})`;
   }
 }
 

@@ -81,12 +81,12 @@ function coordinatesReady(request: OutstationExpenseRequest | null) {
 }
 
 function formatMinutes(value: number | null | undefined) {
-  if (value == null || !Number.isFinite(value)) return "N/A";
+  if (value == null || !Number.isFinite(value)) return "Not recorded";
   return `${Math.round(value)} mins`;
 }
 
 function formatDistance(value: number | null | undefined) {
-  if (value == null || !Number.isFinite(value)) return "N/A";
+  if (value == null || !Number.isFinite(value)) return "Not recorded";
   return `${value.toFixed(2)} KM`;
 }
 

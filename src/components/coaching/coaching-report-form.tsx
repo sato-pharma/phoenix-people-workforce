@@ -45,6 +45,7 @@ import {
   phxFieldClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { humanizeCode } from "@/lib/format/code-label";
 
 
 type CoachingEmployeeOption = {
@@ -637,7 +638,7 @@ export function CoachingReportForm({ coach, employees, initialDraft }: CoachingR
               <div className={`${adminInsetPanelClassName} p-4`}>
                 <p className="text-phx-2xs font-black uppercase tracking-[0.16em] text-phx-ink-soft">Latest Result</p>
                 <p className="mt-1 text-sm font-black text-phx-ink">{result.report.report_number}</p>
-                <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-phx-accent">{result.report.status.replace(/_/g, " ")}</p>
+                <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-phx-accent">{humanizeCode(result.report.status)}</p>
               </div>
             ) : null}
 

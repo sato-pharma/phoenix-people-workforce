@@ -39,6 +39,7 @@ import { CardSection, SectionHeading } from "./section-shell";
 import { CellHistorySection } from "./cell-history";
 import { formatPayrollDay, formatPayrollMoney, isPlaceholderReason, peopleCount } from "./format";
 import { phxFieldClassName, phxSelectClassName } from "@/components/ui/form-tokens";
+import { humanizeCode } from "@/lib/format/code-label";
 
 type Props = {
   runId: string;
@@ -267,7 +268,7 @@ function AddEmployeePanel({
     }
   };
   const statusLabel = (candidate: ManualRowCandidate) =>
-    candidate.status && !/^active$/i.test(candidate.status) ? ` (${candidate.status.replace(/_/g, " ")})` : "";
+    candidate.status && !/^active$/i.test(candidate.status) ? ` (${humanizeCode(candidate.status)})` : "";
 
   if (!open) {
     return (
