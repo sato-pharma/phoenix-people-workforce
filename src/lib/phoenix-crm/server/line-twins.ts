@@ -41,7 +41,6 @@ import {
   type TwinSubject,
 } from "@/lib/phoenix-crm/line-twins";
 import type { OrgIndex } from "@/lib/phoenix-crm/scope";
-import { APPROVED_BUILDING_BASIS } from "@/lib/phoenix-crm/shared-place-rules";
 import { callPhoenixCrm, chunk, numberOrNull, selectByIds, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { loadPhoenixCrmOrg } from "@/lib/phoenix-crm/server/org";
 import { readEveryPage } from "@/lib/phoenix-crm/server/paged-read";
@@ -129,7 +128,7 @@ async function loadBuildingRejections(scope: WorldScope): Promise<Row[]> {
     "phoenix_crm_places",
     "id, customer_id, shared_place_id, retired_at, trusted_basis",
     scope,
-    (query) => query.eq("status", "retired").or(`shared_place_id.not.is.null,trusted_basis->>kind.eq.${APPROVED_BUILDING_BASIS}`),
+    (query) => query.eq("status", "retired").or("shared_place_id.not.is.null,trusted_basis->>kind.eq.approved_building"),
     "The places taken out of a building",
   );
   const seats = taken.map((row): Row => ({ ...row, shared_place_id: text(row.shared_place_id) ?? text((row.trusted_basis as Row | null)?.shared_place_id) }));
