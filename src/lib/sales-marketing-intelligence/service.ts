@@ -323,7 +323,6 @@ function normalizeDashboardSnapshot(value: unknown): SalesMarketingDashboardSnap
     },
     generatedAt: row.generatedAt == null ? null : toText(row.generatedAt),
     limits: {
-      rawRowsReturned: toInteger(limits.rawRowsReturned),
       tableLimit: selectedFilters.limit,
     },
     lineRoi: asArray(row.lineRoi).map(normalizeRoiComparisonRow),
