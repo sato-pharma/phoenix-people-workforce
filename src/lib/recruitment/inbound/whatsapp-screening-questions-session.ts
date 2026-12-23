@@ -16,10 +16,15 @@ import { recruitmentDb } from "@/lib/recruitment/db";
 import { applyExtraAnswerToCandidate, mergeExtraAnswers } from "@/lib/recruitment/inbound/whatsapp-answer-sync";
 import {
   applyAnswersBeforeClosing,
+  askAgain,
   finishSession,
   isWhatsAppClassifyEnabled,
+  sendTheListAgain,
+  tooSoonToAnswer,
 } from "@/lib/recruitment/inbound/whatsapp-classify-session";
 import { SESSION_COLUMNS, type SessionRow } from "@/lib/recruitment/inbound/whatsapp-classify-session-row";
+import { conversationHold } from "@/lib/recruitment/inbound/whatsapp-conversation-hold";
+import { typedListAnswer } from "@/lib/recruitment/inbound/whatsapp-typed-list-answer";
 import { linkSessionsToCandidates } from "@/lib/recruitment/inbound/whatsapp-session-link";
 import { recomputeCompleteness } from "@/lib/recruitment/workspace/completeness";
 import { sendClassifyMenu, sendWhatsAppText } from "@/lib/recruitment/inbound/whatsapp-interactive";
@@ -45,9 +50,11 @@ const SESSIONS_TABLE = "ats_whatsapp_classification_sessions";
 export type ExtraSessionRow = SessionRow & {
   extra_current_question_key: string | null;
   extra_answers: Record<string, string>;
+  /** When the bot last wrote to them. */
+  updated_at: string | null;
 };
 
-export const EXTRA_SESSION_COLUMNS = `${SESSION_COLUMNS},extra_current_question_key,extra_answers`;
+export const EXTRA_SESSION_COLUMNS = `${SESSION_COLUMNS},extra_current_question_key,extra_answers,updated_at`;
 
 // ── Reading the live question list ──────────────────────────────────────────────────────────────
 // Same in-process cache shape as loadAreasByRegion in whatsapp-classify-session.ts: a handful of
@@ -236,18 +243,32 @@ export async function startExtraQuestionLoop(
  * The one re-ask the classify side cannot perform itself: the question is a database row, scoped to
  * the role the applicant tapped, and this module owns both. Looked up live rather than trusted from
  * the stored key alone — in the hours since it was asked the owner may have deactivated it or scoped
- * it away from this role, and re-sending a question that is no longer in the set would be worse than
- * saying nothing. False when it has gone, so the caller can tell that apart from a send failure.
+ * it away from this role. Then the next one is asked, or they are thanked when none is left: until
+ * 23 Dec 2026 they heard nothing, and nothing they sent after that was ever answered. False when
+ * nothing reached them.
  */
-export async function resendExtraQuestion(
-  session: Pick<SessionRow, "id" | "wa_id" | "phone_number_id">,
-  questionKey: string,
-  roleFamily: string | null,
-): Promise<boolean> {
-  const questions = await listActiveScreeningQuestions(roleFamily);
+export async function resendExtraQuestion(session: SessionRow, questionKey: string): Promise<boolean> {
+  const questions = await listActiveScreeningQuestions(session.job_title_family);
   const question = questions.find((candidate) => candidate.questionKey === questionKey);
-  if (!question) return false;
-  return sendQuestion(session, question);
+  return question ? sendQuestion(session, question) : startExtraQuestionLoop(session, session.phone_number_id, questions);
+}
+
+/**
+ * They answered a question that was deleted since, so there is nothing to keep the answer under and the next
+ * one is asked. Only one message can do it: the one that finds the conversation still on that question.
+ */
+async function moveOnFromDeleted(session: ExtraSessionRow, questionKey: string, phoneNumberId: string | null): Promise<"advanced" | "already_answered"> {
+  const { data, error } = await recruitmentDb()
+    .from(SESSIONS_TABLE)
+    .update({ extra_current_question_key: null, updated_at: new Date().toISOString() })
+    .eq("id", session.id)
+    .eq("extra_current_question_key", questionKey)
+    .is("completed_at", null)
+    .select("id");
+  if (error) throw error;
+  if ((data ?? []).length === 0) return "already_answered";
+  await startExtraQuestionLoop(session, phoneNumberId, await listActiveScreeningQuestions(session.job_title_family));
+  return "advanced";
 }
 
 // ── Shared: writing one answer, then advancing or finishing ────────────────────────────────────
@@ -331,7 +352,7 @@ export async function handleExtraQuestionReply(input: {
     }
 
     const currentQuestion = await getQuestionByKey(parsed.questionKey);
-    if (!currentQuestion) return "unknown_value";
+    if (!currentQuestion) return await moveOnFromDeleted(session, parsed.questionKey, input.phoneNumberId);
 
     // Scoped to what this applicant tapped as their role, not to the whole active list. A question
     // added for another seat between two of their replies must not appear mid-conversation.
@@ -344,12 +365,15 @@ export async function handleExtraQuestionReply(input: {
       currentQuestion,
     });
 
-    return await applyExtraDecision({
+    const outcome = await applyExtraDecision({
       currentQuestionKey: parsed.questionKey,
       decision,
       phoneNumberId: input.phoneNumberId,
       session,
     });
+    // An answer he has since taken off the list: they get the list as it is today.
+    if (outcome === "unknown_value") await askAgain(session, input.phoneNumberId);
+    return outcome;
   } catch (error) {
     logError("WhatsApp screening extra-question reply failed", {
       error,
@@ -366,17 +390,21 @@ export type ExtraQuestionTextOutcome =
   | "no_session"
   | "not_awaiting_text"
   | "already_answered"
+  /** It named nothing on their list, which was sent once more. */
+  | "asked_again"
   | "unusable_text"
   | "advanced"
   | "completed";
 
 /** Called by the webhook route ONLY after handleClassifyText itself returns "not_awaiting_text" —
  *  narrow for the same reason handleClassifyText is narrow: this must never swallow a message that
- *  was not an answer to a question we asked. */
+ *  was not an answer to a question we asked. A list answered in words is that tap, as there. */
 export async function handleExtraQuestionText(input: {
   waId: string;
   phoneNumberId: string | null;
   text: string;
+  /** When they sent it, by Meta's clock. */
+  sentAt?: string | null;
 }): Promise<ExtraQuestionTextOutcome> {
   if (!isWhatsAppClassifyEnabled()) return "disabled";
 
@@ -388,12 +416,21 @@ export async function handleExtraQuestionText(input: {
     if (session.form_waiting) return "not_awaiting_text";
 
     const currentQuestion = await getQuestionByKey(session.extra_current_question_key);
-    if (!currentQuestion || currentQuestion.kind !== "free_text") return "not_awaiting_text";
+    if (!currentQuestion) return await moveOnFromDeleted(session, session.extra_current_question_key, input.phoneNumberId);
+
+    let answer: Parameters<typeof decideNextExtraStep>[0]["answer"] = { kind: "typed", text: input.text };
+    if (currentQuestion.kind === "tappable") {
+      const row = tooSoonToAnswer(session, input.sentAt)
+        ? null
+        : parseExtraQuestionRowId(typedListAnswer(input.text, buildExtraQuestionMenu(currentQuestion)));
+      if (!row || (await conversationHold(session))) return await sendTheListAgain(session, input);
+      answer = { kind: "tapped", value: row.value };
+    }
 
     const activeQuestions = await listActiveScreeningQuestions(session.job_title_family);
     const decision = decideNextExtraStep({
       activeQuestions,
-      answer: { kind: "typed", text: input.text },
+      answer,
       answeredKeysBeforeThis: new Set(Object.keys(session.extra_answers ?? {})),
       answersBeforeThis: session.extra_answers ?? {},
       currentQuestion,

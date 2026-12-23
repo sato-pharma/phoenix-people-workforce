@@ -10,7 +10,8 @@
 // Read before the chat takes over from a form, and before a quiet conversation is asked again.
 //
 // `isHiredAndHere` is asked before a NEW conversation: somebody who already has the job and sends a file is
-// not asked what they are applying for. Somebody hired who has since left is an applicant like any other.
+// not asked what they are applying for, and one who writes is not told to send a CV. Somebody hired who has
+// since left is an applicant like any other.
 
 import { logError } from "@/lib/observability/log";
 import { phoneTailForMatch } from "@/lib/recruitment/candidate-matching";
@@ -45,6 +46,25 @@ export async function candidateIsClosed(session: LinkableSession & { started_at?
   return (decided && sinceItBegan(candidate.status_changed_at)) || (Boolean(candidate.archived_at) && sinceItBegan(candidate.archived_at));
 }
 
+/** The owner. He tries the chat from his own phone, as an applicant would, so it must answer him as one. */
+const TRIES_THE_CHAT_HIMSELF = "B-10";
+
+/** Whether this is the phone on somebody's employee record, and they work here today. */
+async function isAnEmployeesPhone(waId: string): Promise<boolean> {
+  // A username sender has no phone number, only a WhatsApp user id.
+  const tail = /^\d+$/.test(waId) ? phoneTailForMatch(waId) : null;
+  if (!tail) return false;
+  const { data, error } = await recruitmentDb()
+    .from("employees")
+    .select("hr_id")
+    .ilike("mobile_number", `%${tail}`)
+    .eq("employment_status", "active")
+    .neq("hr_id", TRIES_THE_CHAT_HIMSELF)
+    .limit(1);
+  if (error) throw error;
+  return (data ?? []).length > 0;
+}
+
 /** Whether a number belongs to somebody who worked here and does not any more. */
 async function hasLeft(numbers: readonly (string | null)[]): Promise<boolean> {
   const tails = [...new Set(numbers.map(phoneTailForMatch).filter((tail): tail is string => Boolean(tail)))];
@@ -62,12 +82,13 @@ async function hasLeft(numbers: readonly (string | null)[]): Promise<boolean> {
 }
 
 /**
- * Whether the only person this number ever sent a CV for has the job already and still works here. No
- * employee record yet means hired and not started, which counts. A read that fails answers false: one
- * question too many is better than an applicant who hears nothing.
+ * Whether this is the phone of somebody who works here, or the only person it ever sent a CV for has the
+ * job already. No employee record yet means hired and not started, which counts. A read that fails answers
+ * false: one question too many is better than an applicant who hears nothing.
  */
 export async function isHiredAndHere(waId: string): Promise<boolean> {
   try {
+    if (await isAnEmployeesPhone(waId)) return true;
     const sender = { applied_candidate_id: null, cv_wamid: null, id: "sender", wa_id: waId };
     const candidateId = (await bySendersOnlyCandidate([sender])).get(sender.id);
     if (!candidateId) return false;

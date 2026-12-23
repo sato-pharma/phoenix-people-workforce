@@ -433,6 +433,7 @@ export async function POST(request: Request) {
           if (typed === "not_awaiting_text") {
             const extraTyped = await handleExtraQuestionText({
               phoneNumberId: message.deliveredToPhoneNumberId,
+              sentAt: message.sentAt,
               text: message.text,
               waId: message.userId,
             }).catch(() => "no_session" as const);
@@ -481,6 +482,7 @@ export async function POST(request: Request) {
         if (textOutcome === "not_awaiting_text") {
           const extraTextOutcome = await handleExtraQuestionText({
             phoneNumberId: message.deliveredToPhoneNumberId,
+            sentAt: message.sentAt,
             text: message.text,
             waId: message.from,
           }).catch((extraError) => {
