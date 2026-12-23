@@ -178,17 +178,23 @@ function FocusListOf({ filters, onFilters, test }: { filters: Filters; onFilters
  * one; a rep with two territories picks between his own, by the territory's name alone.
  */
 function TerritoryField({ filters, onChange, view }: { filters: Filters; onChange: (next: Filters) => void; view: FocusListView }) {
+  const label = (territory: FocusListView["territories"][number]) => {
+    if (!view.canPickAll) return territory.name;
+    return `${territory.repNames.length > 0 ? territory.repNames.join(" and ") : "Vacant"} · ${territory.name}`;
+  };
+  const chosen = view.territories.find((territory) => territory.seatId === view.selected);
   return (
     <CrmField htmlFor="focus-rep" label={view.canPickAll ? "Rep" : "Territory"}>
-      <CrmSelect id="focus-rep" onChange={(event) => onChange({ ...filters, seatId: event.target.value })} value={view.selected}>
+      <CrmSelect
+        id="focus-rep"
+        onChange={(event) => onChange({ ...filters, seatId: event.target.value })}
+        value={view.selected}
+        wrapped={chosen ? label(chosen) : "All my reps"}
+      >
         {view.canPickAll ? <option value="all">All my reps</option> : null}
         {view.territories.map((territory) => (
           <option key={territory.seatId} value={territory.seatId}>
-            {!view.canPickAll
-              ? territory.name
-              : territory.repNames.length > 0
-                ? `${territory.repNames.join(" and ")} · ${territory.name}`
-                : `Vacant · ${territory.name}`}
+            {label(territory)}
           </option>
         ))}
       </CrmSelect>
