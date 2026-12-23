@@ -1,11 +1,11 @@
 ---
 name: cleaning-c-and-d-what-is-safe-and-what-is-his
-description: "\"Clean C and D\": what fills C: between cleanups, what is safe to clear without asking, and what stays his call (14 Dec 2026)"
+description: "\"Clean C and D\": what fills C: between cleanups, what is safe to clear without asking, and what stays his call (14 and 23 Dec 2026)"
 metadata:
   node_type: memory
   type: project
   originSessionId: 453ea57a-dd73-4add-b162-dfd4bcdd8216
-  modified: 2026-12-23T03:18:45.133Z
+  modified: 2026-12-23T03:41:11.969Z
 ---
 
 Owner, 4 Dec and 14 Dec 2026: "clean local drive c and d". C: is 293 GB, D: ~91 GB, one physical disk.
@@ -20,8 +20,8 @@ Owner, 4 Dec and 14 Dec 2026: "clean local drive c and d". C: is 293 GB, D: ~91 
   browser and Telegram caches when that app is closed, `.next/cache` in D:\Sato Pharma new.
 - **Local Whisper models were removed 14 Dec** (3.8 GB) — transcription runs on the spare
   ([[transcribe-on-the-spare-never-locally]]).
-- **His call, left alone:** the external-drive recovery workspace (C:\Users\satoh\Documents\Codex\2026-11-29
-  13 GB + D:\C-Offload\Recovery-2026-11-29 13 GB, on hold); Outlook stores; Claude app data; Docker's 5 GB
+- **His call, left alone:** the external-drive recovery (by 23 Dec only 0.6 GB in C:\Users\satoh\Documents\Codex\2026-11-29
+  and 6.2 GB in `D:\Moved from C - 23 Dec 2026\Recovered External Drive`; `D:\C-Offload\Recovery-2026-11-29` is gone); Outlook stores; Claude app data; Docker's 5 GB
   disk; Clipchamp and WhatsApp data; OneDrive; Downloads; `D:\C-Offload\Local\npm-cache\_npx` (tools live
   sessions run). Windows update leftovers (WinSxS 14.7 GB, `$WinREAgent`) need his admin Yes.
 - 14 Dec result: C: 14.8 → 25.6 GB free, D: 15.1 → 16.4 GB.
@@ -57,6 +57,10 @@ Owner, 4 Dec and 14 Dec 2026: "clean local drive c and d". C: is 293 GB, D: ~91 
 - **How the Google Drive cache was proven safe:** app closed, no pending operations, and every cached file matched a live,
   untrashed cloud item by size in the app's own database. A cache file with no such match is his only copy: leave it.
 - **The archive's hard links broke in its 14 Dec move to D:** (a day-folder file is meant to be a hard link to its
-  `_by-source` twin), so it held two full copies. Joining needs a full SHA-256 match and `_repo-sweep.lock` clear.
+  `_by-source` twin), so it held two full copies. Joined again on 23 Dec: 13,703 pairs, 6.2 GB, 36,143 names before and
+  after, every one matching `_flat-index.json`. Final: D: 7.7 → 32.1 GB free. 🔴 10,824 were read-only and the delete guard
+  stopped the job; he then said "Finish the join" as an exception for those duplicates ONLY. It is no standing permission:
+  ask again before anything else in the archive. Moving the archive to another drive breaks the links again (copy with
+  a tool that keeps hard links, or join after). The index's 2,550 missing names are images and CSV, no longer archived.
 - Left alone on D: Docker (his choice), `Design Tools`, the two encrypted November database copies, `_npx`,
   `SatoPharma-Deploy`.

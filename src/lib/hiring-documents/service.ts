@@ -945,12 +945,13 @@ export async function attachHiringDocumentFiles(
       newValues: {
         fileNames: inserted.map((row) => row.file_name),
         markedSubmitted,
+        ...(input.matchedBy ? { matchedBy: input.matchedBy } : {}),
         mode: input.mode,
         totalBytes: inserted.reduce((sum, row) => sum + (row.size_bytes ?? 0), 0),
       },
       oldValues: {},
       summary: `${inserted.length} file(s) filed against ${target.documentName} for ${target.employeeName}`
-        + ` by ${input.mode}${markedSubmitted ? ", and the checklist ticked." : ", with the checklist left as it was."}`,
+        + ` by ${input.mode}${input.matchedBy ? `, sorted automatically by the ${input.matchedBy === "name" ? "name" : "ID number"} on the paper` : ""}${markedSubmitted ? ", and the checklist ticked." : ", with the checklist left as it was."}`,
     });
 
     return inserted.map((row) => toHiringDocumentFile(row, uploaderNames));

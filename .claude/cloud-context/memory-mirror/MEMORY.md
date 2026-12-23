@@ -33,6 +33,7 @@
 
 ## Inbox — new notes land here
 
+- [Satoslim TikTok ad cost waits for a report file or the ad account](satoslim-tiktok-ad-cost-waits-for-the-report.md) - 23 Dec; PR 1453; nothing held yet; when he sends the file, load it from the code and compare its total with Ads Manager first.
 - [Slow localhost was the Wi-Fi band and the tunnel's priority](localhost-slow-was-the-wifi-band-and-the-tunnel-priority.md) - 23 Dec; both laptops now on `WE05FB65_5G_EXT` (his pick), tunnel at normal priority or above; the note says how to tell server, Wi-Fi, tunnel and processor apart.
 - [Saginkgo Advance box: what he rejected, what he picked, where the files are](saginkgo-advance-box-design.md) - 23 Dec; 🔴 the base is the WHITE engraved-line brain box (his "build on this", 04:27); green is rejected; since 05:17 he wants it MERGED with the white neuron design, engraved box primary (`F:\Saginkgo Advance\Merged brain and neuron 23 Dec`).
 - [AEGIS training on Employee 360: skipped](aegis-training-on-employee-360-skipped.md) - 23 Dec, his word "SKIP"; never offer it again unless he raises it.
@@ -44,6 +45,7 @@
 - [Google Analytics counts the Satoslim shop's visitors since 23 Dec](satoslim-shop-visitors-google-analytics.md) - 23 Dec, his picks; 🔴 Google's "user-provided data" on the shop's tag stays OFF; the order step is proven by the first real order (01:32); the dashboard section is PR 1434; the live count and visitors by campaign (his eyes only) are PR 1443.
 - [Customer phones: 1,175 filled from clear clinic boards; the old list is refused](customer-phones-from-clinic-boards-2026-12-23.md) - 23 Dec, his choice; a one-time fill, a phone the rep types always wins; 🔴 never offer the old iReports360 phones again (one number sits on 262 doctors).
 - [Facebook hiring forms use the SATO PHARMA Page](facebook-hiring-forms-use-the-sato-pharma-page.md) - 23 Dec, his choice; terms accepted and FOUR forms live on Meta (03:28 Cairo); 🔴 Phoenix makes the forms itself (PR 1445, live since 03:40), never send him to build one on Meta; waits for his first advert.
+- 🔴 [No automated deletion](no-automated-deletion.md) - 23 Dec, his word in capitals: never schedule or offer a clean-up that deletes by itself; only when he asks, dry run first.
 - [Satoslim report hours wait for Dr Anwar](satoslim-report-timing-waits-for-dr-anwar.md) - 23 Dec, his word: change, add or offer nothing on midnight against morning until Dr Anwar confirms.
 - [**"Check my email" = `node ~/.claude/tools/mailbox.mjs`**](read-the-owners-mailbox-with-mailbox-mjs.md) - 22 Dec; reads omar.anwar@satopharma.com (list, search, open one, stays unread); it works, never ask him for the server or password; it cannot send or delete.
 - [Ghada Mohamed’s returned sheet: 190 links, 102 of 103 at 2+](ghada-mohamed-returned-sheet-links-2026-12-22.md) - 22 Dec; 🔴 two shops of different names pinned at ONE Google place are offered as NEITHER: check the place id is free before pinning at a street or landmark.
