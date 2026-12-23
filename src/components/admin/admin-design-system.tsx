@@ -159,15 +159,12 @@ export function AdminPageHero({
 export function AdminInsightChip({
   children,
   tone = "neutral",
-  surface,
 }: {
   children: ReactNode;
   tone?: "neutral" | "orange" | "slate" | "emerald";
-  /** Override auto-detection. Defaults to dark inside AdminPageHero, light elsewhere. */
-  surface?: "light" | "dark";
 }) {
-  const heroDark = useDarkSurface();
-  const dark = surface ? surface === "dark" : heroDark;
+  // The ground alone decides: a chip told to be dark kept white text after the header turned light.
+  const dark = useDarkSurface();
 
   const lightTone = {
     neutral: "border-slate-200/80 bg-slate-50 text-slate-600",

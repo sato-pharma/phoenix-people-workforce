@@ -757,7 +757,7 @@ export function SalesMarketingIntelligenceDashboard({
   basePath?: string;
   /** Show the "Refresh ROI" button — CEO / Super Admin only, admin chrome only. */
   canRefreshRoi?: boolean;
-  /** "admin" keeps the dark AdminPageHero + page padding. "portal" drops both so the
+  /** "admin" keeps the AdminPageHero + page padding. "portal" drops both so the
    *  dashboard sits cleanly inside EmployeePortalPageShell's own hero. */
   chrome?: "admin" | "portal";
   filters: SalesMarketingDashboardFilters;
@@ -777,9 +777,9 @@ export function SalesMarketingIntelligenceDashboard({
           actions={canRefreshRoi ? <RoiRefreshPanel generatedAt={snapshot.generatedAt} /> : undefined}
           badges={(
             <>
-              <AdminInsightChip surface="dark">All paid approved history</AdminInsightChip>
-              <AdminInsightChip surface="dark" tone="emerald">Raw rows returned: {snapshot.limits.rawRowsReturned}</AdminInsightChip>
-              <AdminInsightChip surface="dark" tone="slate">Tables capped at {snapshot.limits.tableLimit}</AdminInsightChip>
+              <AdminInsightChip>All paid approved history</AdminInsightChip>
+              <AdminInsightChip tone="emerald">Raw rows returned: {snapshot.limits.rawRowsReturned}</AdminInsightChip>
+              <AdminInsightChip tone="slate">Tables capped at {snapshot.limits.tableLimit}</AdminInsightChip>
             </>
           )}
           description="Corporate decision view for Marketing ROI, request spend, customer and pharmacy impact, and attribution trust. Source of Sales powers attribution only."
