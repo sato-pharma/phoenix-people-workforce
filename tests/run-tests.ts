@@ -3593,6 +3593,7 @@ import { runPhoenixCrmPlanReadLimitTests } from "./phoenix-crm-plan-read-limit.t
 import { runPortalLandingLightOpenTests } from "./portal-landing-light-open.test.ts";
 import { runWhatsAppScreeningFormTests } from "./whatsapp-screening-form.test.ts";
 import { runWhatsAppScreeningFormCrossingTests } from "./whatsapp-screening-form-crossings.test.ts";
+import { runWhatsAppAnsweredChatTests } from "./whatsapp-answered-chat.test.ts";
 import { runWhatsAppLiveChatTests } from "./whatsapp-live-chat.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
@@ -14055,6 +14056,7 @@ await runTest("the Team tab's first wave is one call (19 Dec 2026, owner: \"Fold
 await runTest("the one-page WhatsApp screening form (sent once, taken once, the chat underneath)", runWhatsAppScreeningFormTests);
 await runTest("what an applicant can do that crosses the one-page form (a double tap, words or a voice note instead, a form never delivered, late or twice, a restart in the middle)", runWhatsAppScreeningFormCrossingTests);
 await runTest("the live WhatsApp chat (23 Dec 2026, owner: \"fix the four old faults in the live chat\"): a second CV a minute after the question brings it again once, somebody hired and still here is asked nothing while somebody who left is, \"Almost done\" is said only when it is true, and an ending rule he took away turns nobody away", runWhatsAppLiveChatTests);
+await runTest("a file sent within the hour after every WhatsApp question was answered (23 Dec 2026, owner: \"Fix the repeats\"): no question again, the closing line once a minute has passed, the answers follow the file onto a second record of the same person, and somebody else's CV from that phone is asked its own questions", runWhatsAppAnsweredChatTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

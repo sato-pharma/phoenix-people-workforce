@@ -77,6 +77,8 @@ export type InboundQueueRow = {
   max_attempts: number;
   next_attempt_at: string;
   last_error: string | null;
+  /** When it was queued, seconds after it reached us. */
+  created_at: string;
 };
 
 // Retry backoff: first failure waits BASE, then doubles, capped at MAX. `attempts` is the

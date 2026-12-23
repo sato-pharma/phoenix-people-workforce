@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 
-import JSZip from "jszip";
-
 import { GET as webhookHandshake, POST as webhookPost } from "../app/api/webhooks/facebook/route.ts";
 import { ingestInboundCv, type InboundCvIntakeInput } from "../src/lib/recruitment/inbound/cv-intake-service.ts";
 import { facebookApplicantForCv, sameApplicantName } from "../src/lib/recruitment/inbound/facebook-cv-join.ts";
@@ -34,6 +32,7 @@ import { MATCH_REASON_LABEL } from "../src/lib/recruitment/inbound/recruitment-n
 import { decideWhatsAppCvFollowUps } from "../src/lib/recruitment/inbound/whatsapp-cv-follow-ups.ts";
 import { resetPlacementAreaCache } from "../src/lib/recruitment/workspace/placements-db.ts";
 import { withPostgrestStandIn, type Row, type StandIn } from "./support/postgrest-stand-in.ts";
+import { DOCX, wordCvBytes } from "./support/word-cv.ts";
 
 /**
  * Facebook lead forms (owner, 22 Dec 2026: "someone who taps a hiring ad becomes a candidate at once").
@@ -530,7 +529,6 @@ function knowsOneName() {
   }
 }
 
-const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 /** A CV nobody can read, so the name is the file's own: no reader, no model, no waiting. */
 const whatsAppCv = (over: Partial<InboundCvIntakeInput> = {}): InboundCvIntakeInput => ({
@@ -543,16 +541,9 @@ const whatsAppCv = (over: Partial<InboundCvIntakeInput> = {}): InboundCvIntakeIn
   ...over,
 });
 
-/** A real Word file, so the real reader says whose name, number and email are on it. */
-async function wordCv(fileName: string, ...lines: string[]): Promise<Partial<InboundCvIntakeInput>> {
-  const zip = new JSZip();
-  const part = (name: string, type: string) => `<Override PartName="/${name}" ContentType="application/vnd.openxmlformats-officedocument.${type}+xml"/>`;
-  zip.file("[Content_Types].xml", `<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>${part("word/document.xml", "wordprocessingml.document.main")}</Types>`);
-  zip.file("_rels/.rels", `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
-  const text = [...lines, "Education", "Bachelor of Pharmacy, Cairo University, 2019", "Work Experience", "Medical Representative, Stand In Pharma, 2020 - 2024", "Skills", "Communication and planning"];
-  zip.file("word/document.xml", `<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${text.map((line) => `<w:p><w:r><w:t>${line}</w:t></w:r></w:p>`).join("")}</w:body></w:document>`);
-  return { attachment: { bytes: await zip.generateAsync({ type: "nodebuffer" }), fileName, mimeType: DOCX } };
-}
+const wordCv = async (fileName: string, ...lines: string[]): Promise<Partial<InboundCvIntakeInput>> => ({
+  attachment: { bytes: await wordCvBytes(...lines), fileName, mimeType: DOCX },
+});
 
 async function joinsTheirWhatsAppCv() {
   type Case = { input?: Partial<InboundCvIntakeInput>; before?: (standIn: StandIn) => void };

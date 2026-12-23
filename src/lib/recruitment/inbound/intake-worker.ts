@@ -18,6 +18,7 @@ import { applyPendingClassification, sweepFinishedClassifications } from "@/lib/
 import { resumeInterruptedConversations } from "@/lib/recruitment/inbound/whatsapp-form-session";
 import { keepScreeningFormReady } from "@/lib/recruitment/inbound/whatsapp-form-publish";
 import { isScreeningFormEnabled } from "@/lib/recruitment/recruitment-settings-db";
+import { settleFileAfterAnsweredChat } from "@/lib/recruitment/inbound/whatsapp-answered-chat";
 import { decideWhatsAppCvFollowUps } from "@/lib/recruitment/inbound/whatsapp-cv-follow-ups";
 import { applyPendingExtraAnswers } from "@/lib/recruitment/inbound/whatsapp-screening-questions-session";
 import {
@@ -67,7 +68,7 @@ class IntakeErrorOutcome extends Error {
   }
 }
 
-async function processWhatsAppRow(payload: WhatsAppQueuePayload): Promise<InboundCvIntakeResult> {
+async function processWhatsAppRow(payload: WhatsAppQueuePayload, arrivedAt: string): Promise<InboundCvIntakeResult> {
   // A document/image with a failed media download now THROWS -> retried, never silently recorded
   // as ignored_no_attachment (the pre-queue bug that lost CVs on a transient Meta 5xx). An
   // oversized file is different: it will never be a valid CV, so it's terminal (ignored), not a
@@ -173,10 +174,24 @@ async function processWhatsAppRow(payload: WhatsAppQueuePayload): Promise<Inboun
   // conversation runs in seconds, the worker runs on a cron tick. When that happens the answers are
   // already stored against their number with no candidate to write them to, so they are applied
   // here, the moment the candidate exists. Best-effort and flag-gated.
-  if (followUps.applyAnswers && payload.from && result.candidateId) {
-    await applyPendingClassification({ candidateId: result.candidateId, waId: payload.from }).catch(() => {});
+  //
+  // A username sender's conversation is keyed on their user id, exactly as the webhook opened it.
+  const waId = payload.from ?? payload.userId ?? null;
+  if (followUps.applyAnswers && waId && result.candidateId) {
+    await applyPendingClassification({ candidateId: result.candidateId, waId }).catch(() => {});
     // Same race, for the admin-defined extra questions that can finish after the fixed six.
-    await applyPendingExtraAnswers({ candidateId: result.candidateId, waId: payload.from }).catch(() => {});
+    await applyPendingExtraAnswers({ candidateId: result.candidateId, waId }).catch(() => {});
+    // They had answered everything before this file came, so it opened no conversation of its own.
+    if (payload.historical !== true) {
+      await settleFileAfterAnsweredChat({
+        arrivedAt,
+        candidateId: result.candidateId,
+        contactName: payload.contactName,
+        cvWamid: payload.wamid,
+        phoneNumberId: payload.deliveredToPhoneNumberId,
+        waId,
+      });
+    }
   }
 
   // File the CV into the owner's Google Drive, under the region/area folders that mirror the
@@ -360,7 +375,7 @@ export async function drainInboundIntake(maxItems: number = maxItemsPerRun()): P
 function processRow(row: InboundQueueRow, facebookFetch: MetaFetch): Promise<InboundCvIntakeResult> {
   switch (row.payload.kind) {
     case "whatsapp":
-      return processWhatsAppRow(row.payload);
+      return processWhatsAppRow(row.payload, row.created_at);
     case "facebook":
       return ingestFacebookLead(row.payload, facebookFetch);
     default:

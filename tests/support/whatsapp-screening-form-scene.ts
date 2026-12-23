@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 
 import { POST as receiveWebhook } from "../../app/api/webhooks/whatsapp/route.ts";
+import { invalidateAutoReplyCache } from "../../src/lib/recruitment/inbound/whatsapp-auto-replies-store.ts";
 import { handleClassifyReply, resetAreaCacheForTests } from "../../src/lib/recruitment/inbound/whatsapp-classify-session.ts";
 import { screeningFormName } from "../../src/lib/recruitment/inbound/whatsapp-form-definition.ts";
 import { resetScreeningFormIds } from "../../src/lib/recruitment/inbound/whatsapp-form-publish.ts";
@@ -30,6 +31,7 @@ const ENV = {
 
 const RESETS = [
   resetAreaCacheForTests,
+  invalidateAutoReplyCache,
   invalidateQuestionPromptCache,
   resetRecruitmentSettingsCache,
   resetScreeningFormIds,

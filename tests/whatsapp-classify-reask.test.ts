@@ -142,7 +142,8 @@ export function runWhatsAppClassifyReaskTests() {
     "utf8",
   );
   assert.ok(
-    /classifyOutcome === "reasked"/.test(webhookSource),
+    /const CLASSIFY_SENT = new Set<string>\(\["asked", "closing_repeated", "reasked"\]\);/.test(webhookSource) &&
+      webhookSource.split("if (CLASSIFY_SENT.has(classifyOutcome)) classifyPromptsSent += 1;").length === 3,
     "the webhook does not count a re-ask against its per-delivery prompt budget, so one stalled sender's payload can spend it unbounded",
   );
 }

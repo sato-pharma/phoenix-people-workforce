@@ -57,6 +57,9 @@ export const maxDuration = 60;
 // CV itself is unaffected because it was already enqueued.
 const MAX_CLASSIFY_PROMPTS_PER_DELIVERY = 3;
 
+/** The outcomes of a CV that sent the applicant something, which is what the budget above counts. */
+const CLASSIFY_SENT = new Set<string>(["asked", "closing_repeated", "reasked"]);
+
 /** What an applicant sends when a form will not open and they do not want to type. A sticker or a reaction is not. */
 const WORDLESS_TYPES = new Set(["audio", "contacts", "image", "location"]);
 
@@ -409,7 +412,7 @@ export async function POST(request: Request) {
               sentAt: message.sentAt,
               waId: message.userId,
             });
-            if (classifyOutcome === "asked" || classifyOutcome === "reasked") classifyPromptsSent += 1;
+            if (CLASSIFY_SENT.has(classifyOutcome)) classifyPromptsSent += 1;
           }
           outcomes.push({ outcome: enqueued ? "no_phone_cv_enqueued" : "no_phone_cv_duplicate", wamid: message.wamid });
           continue;
@@ -568,7 +571,7 @@ export async function POST(request: Request) {
         });
         // A re-ask is a Graph API call like any other, so it spends the same budget. Counting only
         // the first ask would let a payload of CVs from one stalled sender slip past the cap.
-        if (classifyOutcome === "asked" || classifyOutcome === "reasked") classifyPromptsSent += 1;
+        if (CLASSIFY_SENT.has(classifyOutcome)) classifyPromptsSent += 1;
       }
 
       outcomes.push({ outcome: enqueued ? "enqueued" : "duplicate", wamid: message.wamid });

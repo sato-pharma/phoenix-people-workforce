@@ -101,6 +101,8 @@ import {
 // The one-page form that asks everything left at once, when he has switched it on. Another cycle, and
 // safe the same way: only `function` declarations cross it.
 import { askInChatInstead, sendScreeningForm } from "@/lib/recruitment/inbound/whatsapp-form-session";
+// A file sent right after they finished. The same kind of cycle, safe the same way.
+import { chatJustAnswered, repeatTheClosingLine } from "@/lib/recruitment/inbound/whatsapp-answered-chat";
 import {
   INTERRUPTED_AFTER_MS,
   isPlainAcknowledgement,
@@ -663,6 +665,9 @@ export type StartClassificationOutcome =
   | "skipped_import_sender"
   | "skipped_historical"
   | "skipped_hired"
+  /** They finished moments ago and answered everything: the closing line was sent again, or nothing was. */
+  | "closing_repeated"
+  | "already_answered"
   | "already_open"
   | "send_failed"
   | "reasked"
@@ -670,8 +675,9 @@ export type StartClassificationOutcome =
 
 /**
  * Opens the conversation and asks question 1 — or, when one is already open, re-asks the question it
- * is parked on (see reaskOpenSession). Somebody already hired and still here is asked nothing. Returns
- * why it did nothing when it did nothing.
+ * is parked on (see reaskOpenSession). Somebody already hired and still here is asked nothing, nor is
+ * somebody who answered everything within the hour (whatsapp-answered-chat.ts). Returns why it did
+ * nothing when it did nothing.
  *
  * THE IMPORT-SENDER GUARD IS NOT OPTIONAL, and it is the ONLY guard needed here. When the owner
  * forwards a CV from the HR handset, Meta reports the SENDER as the handset's own number — so
@@ -717,25 +723,11 @@ export async function startClassification(input: StartClassificationInput): Prom
     // They have the job. The file is captured by the caller like any other; there is nothing to ask.
     if (await isHiredAndHere(input.waId)) return "skipped_hired";
 
-    const { data: inserted, error } = await supabase
-      .from(SESSIONS_TABLE)
-      .insert({
-        cv_wamid: input.cvWamid,
-        phone_number_id: input.phoneNumberId,
-        step: "job_title",
-        wa_id: input.waId,
-      })
-      .select(SESSION_COLUMNS)
-      .single();
-    // Two CVs from one sender arriving in the same second both find no open conversation; the open-
-    // conversation unique index lets exactly one insert land, and THAT request asks question one. The
-    // loser is not a failure — the applicant is already being asked — so it says so instead of
-    // logging a crash and answering send_failed (3 Oct 2026 21:12 Cairo, System Audit APP-B05C8CA4).
-    if (error && (error as { code?: string }).code === "23505") return "already_open";
-    if (error) throw error;
+    const sentMs = sentAtMs(input);
+    const answered = await chatJustAnswered(input.waId, sentMs);
+    if (answered) return (await repeatTheClosingLine(answered, sentMs, input.phoneNumberId)) ? "closing_repeated" : "already_answered";
 
-    const sent = await sendStep(inserted as SessionRow, jobTitleMenu());
-    return sent ? "asked" : "send_failed";
+    return await openConversation(input);
   } catch (error) {
     logError("WhatsApp classification failed to start", {
       error,
@@ -743,6 +735,37 @@ export async function startClassification(input: StartClassificationInput): Prom
     });
     return "send_failed";
   }
+}
+
+/** When the file was sent, by WhatsApp's clock; now, when it carries no time. */
+function sentAtMs(input: StartClassificationInput): number {
+  const sent = Date.parse(input.sentAt ?? "");
+  return Number.isFinite(sent) ? sent : Date.now();
+}
+
+/** Opens the conversation this CV starts, and asks question one. */
+export async function openConversation(
+  input: Pick<StartClassificationInput, "cvWamid" | "phoneNumberId" | "waId">,
+): Promise<"already_open" | "asked" | "send_failed"> {
+  const { data: inserted, error } = await recruitmentDb()
+    .from(SESSIONS_TABLE)
+    .insert({
+      cv_wamid: input.cvWamid,
+      phone_number_id: input.phoneNumberId,
+      step: "job_title",
+      wa_id: input.waId,
+    })
+    .select(SESSION_COLUMNS)
+    .single();
+  // Two CVs from one sender arriving in the same second both find no open conversation; the open-
+  // conversation unique index lets exactly one insert land, and THAT request asks question one. The
+  // loser is not a failure — the applicant is already being asked — so it says so instead of
+  // logging a crash and answering send_failed (3 Oct 2026 21:12 Cairo, System Audit APP-B05C8CA4).
+  if (error && (error as { code?: string }).code === "23505") return "already_open";
+  if (error) throw error;
+
+  const sent = await sendStep(inserted as SessionRow, jobTitleMenu());
+  return sent ? "asked" : "send_failed";
 }
 
 /**
@@ -782,9 +805,7 @@ async function reaskOpenSession(
   session: OpenSessionRow,
   input: StartClassificationInput,
 ): Promise<StartClassificationOutcome> {
-  const sent = Date.parse(input.sentAt ?? "");
-  const sentMs = Number.isFinite(sent) ? sent : Date.now();
-  if (!shouldReaskParkedSession({ sentMs, updatedAt: session.updated_at })) return "already_open";
+  if (!shouldReaskParkedSession({ sentMs: sentAtMs(input), updatedAt: session.updated_at })) return "already_open";
 
   const outcome = await askAgain(session, input.phoneNumberId, input.cvWamid);
   return outcome === "nothing_to_ask" ? "already_open" : outcome;
@@ -1298,7 +1319,7 @@ const CLOSING_RETRY_MS = 1_000;
  * The last message of the conversation, tried twice. After the one-page form it is the ONLY answer they
  * get, and nothing comes back later to send it: the conversation is already closed.
  */
-async function sendClosingText(session: SessionRow, fallbackPhoneNumberId: string | null, text: string): Promise<void> {
+export async function sendClosingText(session: SessionRow, fallbackPhoneNumberId: string | null, text: string): Promise<void> {
   const send = () =>
     sendWhatsAppText({
       phoneNumberId: session.phone_number_id ?? fallbackPhoneNumberId,
@@ -1526,14 +1547,18 @@ function answeredBuiltInKeys(session: SessionRow): BuiltInQuestionKey[] {
  * completeness. `finished` stamps `applied_at` — "the finished answers were applied" — and is false
  * only for the intake backfill of a conversation still in progress, which links the candidate
  * (`applied_candidate_id`) so every later answer follows it, without claiming the conversation done.
+ * `link: false` writes the answers onto a second record of the same person and leaves the conversation
+ * with the first (whatsapp-answered-chat.ts).
+ *
+ * The conversation's `updated_at` is left alone: it is when the bot last wrote to them, and this runs
+ * whenever the CV happens to be read.
  */
-async function writeClassification(
+export async function writeClassification(
   candidateId: string,
   session: SessionRow,
-  options: { finished: boolean } = { finished: true },
+  options: { finished: boolean; link?: boolean } = { finished: true },
 ): Promise<boolean> {
   const supabase = recruitmentDb();
-  const nowIso = new Date().toISOString();
   // Every answer normally reached the candidate the moment it was given; this write repeats them. An
   // answer HR corrected SINCE (its "added by HR" mark) is the newer word and is left as HR wrote it.
   const marks = await readAnswerMarks(candidateId);
@@ -1543,14 +1568,16 @@ async function writeClassification(
   const { error } = await supabase.from("ats_candidates").update(payload).eq("id", candidateId);
   if (error) throw error;
 
-  await supabase
-    .from(SESSIONS_TABLE)
-    .update(
-      options.finished
-        ? { applied_at: nowIso, applied_candidate_id: candidateId, updated_at: nowIso }
-        : { applied_candidate_id: candidateId },
-    )
-    .eq("id", session.id);
+  if (options.link !== false) {
+    await supabase
+      .from(SESSIONS_TABLE)
+      .update(
+        options.finished
+          ? { applied_at: new Date().toISOString(), applied_candidate_id: candidateId }
+          : { applied_candidate_id: candidateId },
+      )
+      .eq("id", session.id);
+  }
 
   // The person is filed where their answers say (unless HR's correction stands) and the stored
   // completeness follows. Best effort: the answers above are what matters, and they are written.

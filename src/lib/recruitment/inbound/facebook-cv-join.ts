@@ -86,6 +86,25 @@ function printedOnTheCv(read: ReadCv, fileName: string | null | undefined, chatN
   };
 }
 
+/**
+ * Two CVs sent from one phone, by what each prints: one person's, two people's, or not to be told. Two people
+ * only when both print a full name and a number or email, the given names differ, and nothing printed is
+ * shared: a brother prints his own number, and one person's two spellings print the same one.
+ */
+export function onePersonsCvs(left: ReadCv, right: ReadCv, chatName: string | null): "same" | "other" | "unsure" {
+  const [a, b] = [printedOnTheCv(left, null, chatName), printedOnTheCv(right, null, chatName)];
+  // By the last ten digits of either: a CV's contact line can run two numbers together.
+  const oneNumber = (x: string, y: string) => x.includes(y.slice(-10)) || y.includes(x.slice(-10));
+  const shared = a.contacts.some((x) =>
+    b.contacts.some((y) => (x.email && x.email === y.email) || (x.phone && y.phone && oneNumber(x.phone, y.phone))),
+  );
+  const [aWords, bWords] = [nameWords(a.name), nameWords(b.name)];
+  if (aWords.length < 2 || bWords.length < 2) return shared ? "same" : "unsure";
+  if (sameApplicantName(a.name, b.name)) return "same";
+  if (samePersonNameWord(aWords[0], bWords[0])) return shared ? "same" : "unsure";
+  return !shared && a.contacts.length > 0 && b.contacts.length > 0 ? "other" : "unsure";
+}
+
 type FacebookApplicantRow = {
   archived_at: string | null;
   cv_external_url: string | null;

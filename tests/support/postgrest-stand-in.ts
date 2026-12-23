@@ -76,6 +76,8 @@ export const STAND_IN_ORIGIN = "http://127.0.0.1:54399";
 const RESERVED_PARAMS = new Set(["select", "order", "limit", "offset", "on_conflict", "columns"]);
 
 function json(body: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
+  // A file, as another service hands one over: its own bytes.
+  if (body instanceof Uint8Array) return new Response(new Uint8Array(body), { headers: extraHeaders, status });
   return new Response(body === undefined ? null : JSON.stringify(body), {
     headers: { "content-type": "application/json", ...extraHeaders },
     status,

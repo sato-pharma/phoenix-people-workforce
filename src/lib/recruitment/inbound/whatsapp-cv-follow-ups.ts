@@ -6,12 +6,13 @@
 // the sender's phone number, which was always present until a username sender's CV became
 // processable (owner decision, 15 Sep 2026).
 //
-// A sender with no phone number gets the CV processed and the owner's mirror, and nothing else:
+// A sender with no phone number gets the CV processed, the owner's mirror and their answers, and no more:
 //
 //   * no acknowledgement. Sending to a BSUID needs Meta's `recipient` field rather than `to`, and the
 //     owner decided the same day that a username sender keeps receiving nothing.
-//   * no answers and no buffer. Both are keyed on the phone number, and a sender with none was never
-//     asked a question in the first place.
+//   * no buffer: it is keyed on the phone number.
+//   * their answers, since 23 Dec 2026. They have been asked the questions since 20 Oct, keyed on their
+//     user id, and whoever finished before the CV was read never had the answers on their record.
 //
 // Pure, so every gate is assertable with no database and no Meta.
 
@@ -50,7 +51,7 @@ export function decideWhatsAppCvFollowUps(input: {
 
   return {
     acknowledge: newLiveApplicant && input.hasPhone,
-    applyAnswers: direct && onCandidate && input.hasPhone,
+    applyAnswers: direct && onCandidate,
     clearBuffer: direct && onCandidate && input.hasPhone,
     mirrorToOwner: newLiveApplicant,
   };

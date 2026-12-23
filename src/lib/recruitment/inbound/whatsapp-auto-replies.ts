@@ -88,7 +88,7 @@ export const AUTO_REPLY_META: Record<AutoReplyKey, AutoReplyMeta> = {
   },
   closing_outro: {
     label: "Closing summary — last line",
-    note: "The last line of that same message, after the summary of what they told us.",
+    note: "The last line of that same message, after the summary of what they told us. Also sent on its own when somebody who has just answered everything sends another file.",
   },
   text_only_job_enquiry: {
     label: "They wrote asking about the job, with no CV",
