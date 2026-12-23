@@ -1,14 +1,20 @@
 ---
 name: approved-building-does-not-validate-the-hospital-row
-description: "Phoenix CRM - an AM hospital captured as a building and approved stays \"To validate\" on the rep's own list; how it was fixed with the ORIGINAL approval date, never today's"
+description: "Phoenix CRM - approving a hospital's building validates the hospital by itself since 23 Dec 2026; how an old one is dated by hand with the ORIGINAL approval date, never today's"
 metadata:
   node_type: memory
   type: project
   originSessionId: 8612f11d-d22f-4f5f-9dd8-270a771e4629
-  modified: 2026-12-23T19:35:07.866Z
+  modified: 2026-12-23T20:58:13.845Z
 ---
 
-A rep can photograph a hospital as a **building** (`phoenix_crm_shared_places`). The owner approves the building, but the
+**Automatic since 23 Dec 2026** ("Make it automatic"; PR 1492, merged 22:57 Cairo): approving the building validates the one
+waiting AM row of the same name on the same list, dated with that approval; rejecting it takes it back and no other line
+validates it again. Rule: `.claude/rules/phoenix-crm-polyclinic.md`. A row still waiting behind an approved building is
+therefore one of the cases left alone on purpose (two rows of one name, a photo he rejected or has not decided, a drop
+request open). Two were left on 23 Dec because he rejected their photos himself. The by-hand recipe below is for old dates only.
+
+What it was before: a rep can photograph a hospital as a **building** (`phoenix_crm_shared_places`). The owner approves the building, but the
 hospital's own AM row in `phoenix_crm_customers` stays `pending` until somebody is seated or validated there. To him that reads
 as "it was validated, now it is not".
 
