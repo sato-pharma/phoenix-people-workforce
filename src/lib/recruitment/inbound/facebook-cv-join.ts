@@ -33,7 +33,7 @@ import { containsArabicLetter } from "@/lib/text/arabic-fold";
 const TITLES = new RegExp(
   `^(?:[^\\p{L}]*(?:${[
     "\\p{L}|dr|doctor|prof|professor|ph|phd|pharm|pharma|pharmd|pharmacist|chemist|dentist|nurse|vet|eng|engineer|acc|accountant",
-    "mr|ms|miss|capt|captain|medical|rep|representative|bsc|sc|msc|mba|bachelor|cv|resume|of|name",
+    "mr|ms|miss|cap|capt|captain|medical|rep|representative|bsc|sc|msc|mba|bachelor|cv|resume|of|name",
     "(?:ال)?(?:دكتور[ةه]?|صيدلي|صيدلاني[ةه]?|كيميائي[ةه]?|مهندس[ةه]?|طبيب[ةه]?|ممرض[ةه]?|محاسب[ةه]?|[اأ]خصائي[ةه]?|[اأ]ستاذ[ةه]?|كابتن|حاج[ةه]?|[اآأ]نس[ةه]|اسم)",
     "السيد[ةه]",
   ].join("|")})(?![\\p{L}'’\`]))+`,
@@ -56,25 +56,28 @@ function nameWords(name: string): string[] {
 
 /** The given name as it was typed, "Abd El Rahman" and "Nour El Din" one word. Two that differ in a letter may be two brothers. */
 function givenNameAsTyped(name: string): string {
-  if (containsArabicLetter(name)) return nameWords(name)[0] ?? "";
-  const bare = withOneElDin(untitled(name).normalize("NFD").replace(/[\u0300-\u036f'’`]/g, "").toLowerCase());
+  const own = untitled(name);
+  // Without its title: "د. Sameer" is in English, and Sameer is not Samer.
+  if (containsArabicLetter(own)) return nameWords(own)[0] ?? "";
+  const bare = withOneElDin(own.normalize("NFD").replace(/[\u0300-\u036f'’`]/g, "").toLowerCase());
   const words = bare.split(/[^a-z]+/).filter((word) => latinNameWords(word).length > 0);
   let given = words.shift() ?? "";
   while (words.length > 0 && /^(?:(?:abd|ab[ou]u?)(?:[aeou]l)?|[ea]l)$/.test(given)) given += words.shift();
   return /^(?:eldin|[au]l+ah)$/.test(words[0] ?? "") ? given + words[0] : given;
 }
 
-/** The letter Egypt writes for a title, once and first: "م. سارة", "ص/ سارة", "D/ Sara". */
-const TITLE_LETTER = /^[^\p{L}]*(?:[دمأاص]|\p{L}(?=\s*[/\\]))(?![\p{L}'’`])/u;
+/** The letter Egypt writes for a title, once and first, and a degree written with dots: "م. سارة", "D/ Sara", "Pharm.D Sara". */
+const TITLE_LETTER = /^[^\p{L}]*(?:[دمأاص]|ph\.?d|pharm[\s.-]*d|[bm]\.?sc|\p{L}(?=\s*[/\\]))(?![\p{L}'’`])/iu;
 
 /**
- * Only a letter stands where the given name should ("Dr. M. Adel" is Mohamed or Mona, and Adel their father), or a
- * name without its dots that is a brother's as often as his sister's: يسرى is Yousry and Yousra.
+ * Only a letter stands where the given name should ("Dr. M. Adel" is Mohamed or Mona, and Adel their father), a
+ * name without its dots that is a brother's as often as his sister's (يسرى is Yousry and Yousra), or "Mrs.": the
+ * name after it can be her husband's.
  */
 function givenNameIsUnsaid(name: string): boolean {
   const words = plain(name).replace(TITLE_LETTER, "").match(/[\p{L}'’`]+/gu) ?? [];
   const given = words.find((word) => word.length === 1 || nameWords(word).length > 0) ?? "";
-  return given.length === 1 || /^(?:يسر|بشر|حسن)[ىی]$/u.test(given);
+  return given.length === 1 || /^(?:(?:يسر|بشر|حسن)[ىی]|mrs|madam)$/iu.test(given);
 }
 
 type SameName = (left: string, right: string) => boolean;
@@ -186,7 +189,7 @@ export function clearlyOnePersonsCvs(left: ReadCv, right: ReadCv, chatName: stri
  * Is this the CV of whoever sent it? For somebody who had sent us none until now, so theirs is the one we are
  * waiting for. Every word of their WhatsApp name is on it, given name first ("Mohamed Adel" is not Mohamed Samir);
  * or it prints the number they write from, and their given name, when WhatsApp shows one, is the one on it: a
- * brother prints that number too, and "Sara Karim" is not Karim.
+ * brother prints that number too, "Sara Karim" is not Karim, and "S" is not nobody.
  */
 export function clearlyTheSendersCv(read: ReadCv, sender: { chatName: string | null; phone: string | null }): boolean {
   const cv = printedOnTheCv(read, null, sender.chatName);
@@ -197,7 +200,7 @@ export function clearlyTheSendersCv(read: ReadCv, sender: { chatName: string | n
   if (theirs.length === 1 ? isTheGivenName : sameApplicantName(chatName, cv.name, { given: surelySameGivenName })) return true;
   const phone = normalizePhone(sender.phone);
   if (!phone || !shareANumber({ contacts: [{ email: null, phone, sure: true }], name: "" }, cv)) return false;
-  return theirs.length === 0 || isTheGivenName;
+  return isTheGivenName || (theirs.length === 0 && !givenNameIsUnsaid(chatName));
 }
 
 type FacebookApplicantRow = {

@@ -671,13 +671,16 @@ function tellsOnePersonsCvs(): void {
       ["Nour", "Nour El Din"], ["نور", "Nour El-Deen"], ["Alaa", "علاء الدين"], ["Abdel Rahman", "Abdel Rahim"], ["M.", "K."], ["M.", "M."], ["ك.", "م."], ["نبراس", "Nebras"],
       ["A'laa", "علاء"], ["Said", "سعيد"], ["Ekram", "إكرام"], ["Malak", "ملك"], ["Hassan", "حسن"], ["Hana", "هنا"], ["Hala", "هالة"], ["Amal", "أمل"], ["Sahar", "سحر"], ["حسنى", "حسني"],
       ["Dr. M.", "Dr. K."], ["د. م.", "د. س."], ["د. م.", ""], ["Eng. Dr. S.", ""], ["Dr. M.", ""], ["CV of M.", ""], ["Mrs. M.", ""], ["د. يسرى", "يسري"], ["دكتورة يسرى", "يسري"], ["ص/ يسرى", "Yousry"], ["يُسرى", "يسري"], ["يسـرى", "يسري"], ["د. بشرى", "بشري"],
+      ["د. Sameer", "Samer"], ["د/ Kareem", "Karem"], ["م. Saleem", "Salem"], ["د. Hanaa", "Hana"], ["Sameer سمير", "Samer سامر"], ["Mrs. M.", "Mrs. S."], ["Madam M.", "Madam S."], ["Cap. Sameer", "Cap. Samer"],
+      ["Pharm.D M.", "Pharm.D S."], ["Ph.D. M.", ""],
     ].flatMap(([one, another]) =>
       inCommon.map((shared) => [
         false, { ...shared, fullName: `${one} Adel Mahmoud` }, { ...shared, fullName: `${another} Adel Mahmoud` }, `${one} and ${another}, with ${Object.keys(shared)[0] ?? "nothing"} in common`,
       ] as [boolean, Page, Page, string]),
     ),
     ...[["Omar", "عمر"], ["Amr", "عمرو"], ["Kareem", "Karim"], ["Samir", "سمير"], ["Amer", "عامر"], ["إيمان", "Iman"], ["منى", "Mona"], ["Saeed", "سعيد"], ["Hassan", "Hasan"], ["Seif", "سيف"], ["سمر", "Samar"], ["عمرو", "Amrou"], ["مريم", "Mariam"], ["آية", "Aya"], ["Alaa Eldin", "علاء الدين"], ["Kamal Eldin", "كمال الدين"], ["Alaa Eldin", "Alaaeldin"], ["Nour El Din", "نور الدين"], ["Nour El-Deen", "Noureddin"], ["Abd El Rahman", "عبد الرحمن"], ["Abdel Rahman", "Abdulrahman"], ["Menna Allah", "منة الله"], ["El Sayed", "سيد"],
-      ["Akram", "أكرم"], ["Enas", "إيناس"], ["Yousry", "يسري"], ["Nebras", "Nebras"], ["م. سارة", "Sara"], ["D/ Sara", "سارة"], ["د. سارة", "Dr. Sara"], ["ص/ مُحمـد", "Mohamed"], ["Yousra", "يسرا"]].map(
+      ["Akram", "أكرم"], ["Enas", "إيناس"], ["Yousry", "يسري"], ["Nebras", "Nebras"], ["م. سارة", "Sara"], ["D/ Sara", "سارة"], ["د. سارة", "Dr. Sara"], ["ص/ مُحمـد", "Mohamed"], ["Yousra", "يسرا"],
+      ["د. Hanaa", "Hanaa"], ["د. Doaa", "دعاء"], ["Sameer سمير", "Sameer"], ["Pharm.D Sara", "Sara"], ["Pharm D Sara", "سارة"], ["Ph.D. Sara", "Ph.D. Sara"], ["M.Sc. Sara", "Sara"]].map(
       ([one, another]) => [true, { fullName: `${one} Adel Mahmoud` }, { fullName: `${another} Adel Mahmoud` }, `${one} is ${another}`] as [boolean, Page, Page, string],
     ),
     ...[["Mohamed Ali Hassan", "Mohammed Aly Hassan"], ["Ahmed Mostafa Kamel", "Ahmed Moustafa Kamil"], ["Youssef Gamal Tarek", "Yousef Jamal Tareq"]].flatMap(([one, another]) => [
@@ -720,6 +723,8 @@ function tellsOnePersonsCvs(): void {
   for (const [expected, page, chatName, phone, why] of [
     [true, HER, "🌸", "+201000000001", "the number she writes from, and no name to speak against it"],
     [true, HER, "Sara Refaat", "+201000000001", "her number, her family name written another way"],
+    ...["S", "Dr. S", "د. س", "K."].map((chatName) => [false, HER, chatName, "+201000000001", `her number, and "${chatName}" may be her brother`] as [boolean, Page, string, string, string]),
+    [false, { fullName: "Samer Adel Mahmoud" }, "د. Sameer", null, "his brother's CV, a title in front of his own name"],
     [false, { phone: "01000000001" }, "Sara Adel", "+201000000001", "her number, and no name to read"],
     [false, { phone: "01000000001" }, "🌸", "+201000000001", "nor one on WhatsApp"],
     [false, { ...him, phone: "01000000001" }, "Sara Karim", "+201000000001", "his CV and her number: Karim is her father's name"],
