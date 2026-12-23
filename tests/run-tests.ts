@@ -3596,6 +3596,7 @@ import { runPortalLandingLightOpenTests } from "./portal-landing-light-open.test
 import { runWhatsAppScreeningFormTests } from "./whatsapp-screening-form.test.ts";
 import { runWhatsAppScreeningFormCrossingTests } from "./whatsapp-screening-form-crossings.test.ts";
 import { runWhatsAppLiveChatTests } from "./whatsapp-live-chat.test.ts";
+import { runFuelPriceCardTests, runFuelPricePagesTests, runFuelPriceWatchTests, runFuelPriceWiringTests, runFuelRateSumsTests } from "./outstation-fuel-price-watch.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -14067,6 +14068,11 @@ await runTest("the Team tab's first wave is one call (19 Dec 2026, owner: \"Fold
 await runTest("the one-page WhatsApp screening form (sent once, taken once, the chat underneath)", runWhatsAppScreeningFormTests);
 await runTest("what an applicant can do that crosses the one-page form (a double tap, words or a voice note instead, a form never delivered, late or twice, a restart in the middle)", runWhatsAppScreeningFormCrossingTests);
 await runTest("the live WhatsApp chat (23 Dec 2026, owner: \"fix the four old faults in the live chat\"): a second CV a minute after the question brings it again once, somebody hired and still here is asked nothing while somebody who left is, \"Almost done\" is said only when it is true, and an ending rule he took away turns nobody away", runWhatsAppLiveChatTests);
+await runTest("petrol prices (23 Dec 2026): a price counts only when both pages show it, and a later day's price is not today's", runFuelPricePagesTests);
+await runTest("petrol prices: the per-km rate that matches petrol 92, from the day each rate was set, and what it would cost a month", runFuelRateSumsTests);
+await runTest("petrol prices: a new price is told once, to the Super Admin, never by email; the rate is never written; a missed notice goes out the next morning", runFuelPriceWatchTests);
+await runTest("petrol prices: the card on Outstation Policy counts three finished months of fuel really paid, and says when its price is old", runFuelPriceCardTests);
+await runTest("petrol prices: the daily job is guarded, scheduled and declared", runFuelPriceWiringTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

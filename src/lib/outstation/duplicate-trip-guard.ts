@@ -49,7 +49,7 @@ export type DuplicateTripExisting = DuplicateTripCandidate & {
  * Statuses that no longer claim anything. A refused claim never paid, so it must not block the
  * employee from claiming the trip properly — the same reading allowance-day-guard.ts takes.
  */
-const NON_CLAIMING_STATUSES = new Set(["rejected_by_system", "rejected_by_admin", "draft", "cancelled", "withdrawn"]);
+export const NON_CLAIMING_STATUSES: ReadonlySet<string> = new Set(["rejected_by_system", "rejected_by_admin", "draft", "cancelled", "withdrawn"]);
 
 /** Meeting and Other claims are not trips (non-travel-expense.ts) — several on a day are normal. */
 const NON_TRAVEL_TYPES = new Set(["meeting", "other"]);
