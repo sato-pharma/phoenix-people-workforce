@@ -21,7 +21,7 @@ import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { signboardHoldStillReading } from "@/lib/phoenix-crm/signboard-rules";
 import { validationRefusalLabel } from "@/lib/phoenix-crm/validation-feedback";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { DECIDED_SHOWN_DAYS, deciderLabel, isRecord, listingsOf, newestValidatedFirst, photoDistrictOf, reading, REJECTED_SHOWN_DAYS, reviewStillToDecide, type Row, text } from "@/lib/phoenix-crm/server/validation-reviews/shared";
+import { decidedBySystem, DECIDED_SHOWN_DAYS, deciderLabel, isRecord, listingsOf, newestValidatedFirst, photoDistrictOf, reading, REJECTED_SHOWN_DAYS, reviewStillToDecide, type Row, text } from "@/lib/phoenix-crm/server/validation-reviews/shared";
 import type { ValidationBoardRead, ValidationReviewRow } from "@/lib/phoenix-crm/server/validation-reviews/types";
 import { markDoorsCapturedAgain, markEarlierDecisions } from "@/lib/phoenix-crm/server/validation-reviews/capture-marks";
 import { signboardOf } from "@/lib/phoenix-crm/server/validation-reviews/decided";
@@ -230,7 +230,9 @@ export async function loadValidationReviews(
       // The system approves a held signboard itself once a reading confirms the customer (2026-10-17,
       // server/signboard-holds.ts), as the actor SYSTEM — a word no person carries, shown as a word.
       decidedByName: decides ? deciderLabel(names, text(row.decided_by_hr_id)) : null,
-      approvedByRule: decides && row.status === "approved" ? text(row.system_approved_rule) : null,
+      // The rule's approval while it stands as the system left it; one he rejected and then approved after
+      // all is his own, whatever mark the row still carries (`decidedBySystem`).
+      approvedByRule: decides && row.status === "approved" && decidedBySystem(row.decided_by_hr_id) ? text(row.system_approved_rule) : null,
       decidedAtText: text(row.decided_at) ? formatPhoenixDateTime(String(row.decided_at)) : null,
       decidedAt: text(row.decided_at),
       decisionNote: decides ? text(row.decision_note) : null,

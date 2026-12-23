@@ -294,6 +294,14 @@ export async function runPhoenixCrmValidationAuditReviewsTests(): Promise<void> 
     const handed = settle.slice(short, settle.indexOf('return "done";', short));
     assert.ok(handed.includes('heldSignboardCheckToKeep(read, SIGNBOARD_HELD_MAX_READS, "done")'), "🔴 the place is handed over with every read recorded as spent, never re-read each hour to the same answer");
     assert.ok(handed.includes("await notifyValidationReviewWaiting({"), "and the Super Admin is told now, as for a place whose reads ran out");
+    // A confirmed sign whose approval did not land is handed over too (23 Dec 2026): the read was spent, so
+    // the hourly queue never met the place again, and "lost" told nobody. "lost" is a review he decided first.
+    const tried = settle.indexOf('if (await approveHeldSignboardBySystem(place.reviewId)) return "approved";');
+    const stillWaits = settle.indexOf('if (!(await heldReviewStillWaits(place.reviewId))) return "lost";');
+    assert.ok(tried > 0 && stillWaits > tried, "a failed approve asks whether the review still waits before it is called lost");
+    const failed = settle.slice(stillWaits, settle.indexOf('return "done";', stillWaits));
+    assert.ok(failed.includes('heldSignboardCheckToKeep(read, SIGNBOARD_HELD_MAX_READS, "done")') && failed.includes("await notifyValidationReviewWaiting({"), "and one that does is handed to him with its reads spent, and he is told");
+    assert.ok(/async function heldReviewStillWaits\(reviewId: string\): Promise<boolean> \{[\s\S]*?status === "pending";[\s\S]*?return false;/.test(holds), "a read that fails answers no: nothing more is written about a place whose state is not known");
 
     // What that hand-over leaves on the place: the reading as it was, and no read left for the hourly run.
     const match: PhoenixCrmSignboardCheck = { ...signboardUnjudged("unreadable"), verdict: "match", reason: null, signText: "د. سامي فؤاد", personNames: ["د. سامي فؤاد"] };

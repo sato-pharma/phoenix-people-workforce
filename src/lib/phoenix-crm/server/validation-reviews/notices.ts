@@ -27,13 +27,12 @@ export async function withdrawValidationReviewWaiting(reviewId: string): Promise
 /**
  * A held place is waiting, to every Super Admin — which in practice is the owner alone.
  *
- * 🔴 EMAIL, IN-APP AND TELEGRAM (and the phone), BY HIS OWN ORDER (owner, 2026-10-05, naming the page:
- * "when an update here /admin/field-crm/validation-reviews I must be notified by email, in app and
- * telegram"). This is the module's one email that goes nowhere but to him, so the volume argument that
- * keeps the rest of Phoenix CRM email-free does not apply. The channels are NOT written out here: they
- * come from `phoenixCrmChannels`, whose allowlist is the single place the module's email exception is
- * declared and the only place the guard will honour — naming them here would be a second truth that
- * the guard silently overrules.
+ * 🔴 IN-APP, TELEGRAM AND THE PHONE — NEVER EMAIL. He first asked for this one by email too (owner,
+ * 2026-10-05, naming the page), and on 2026-11-06 cut every Phoenix CRM email, this one included ("never
+ * sent a single email once again"): `PHOENIX_CRM_EMAIL_EVENT_TYPES` is empty and pinned empty. The
+ * channels are NOT written out here: they come from `phoenixCrmChannels`, the single place the module's
+ * channels are declared and the only one the guard will honour — naming them here would be a second
+ * truth that the guard silently overrules.
  *
  * Never throws: the place is already saved, and a notice that cannot be sent must not turn the rep's
  * save into an error.
