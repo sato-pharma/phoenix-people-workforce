@@ -148,8 +148,10 @@ it; an unreadable switch keeps it open too, because a refused save loses a real 
 with no rep the visit form does not pre-pick Double visit — it says where his visit goes instead. The
 25 visits already logged stay as they were.
 
-Re-saving a single-visit half-day writes it afresh, so the visits he already logged against it are
-handed to the new half-day (`relinkPlannedVisits`) — planned ones of that day and half only. With a
+Re-saving a half-day writes it afresh, so the visits he already logged on it lose their half-day. Each
+visit remembers what it was planned on (`planned_kind`, `planned_with_hr_ids`), and after every save
+`settlePlannedVisitsOfDay` puts it back on the half of that day that lists its customer, is the same
+kind and names the same people; one that fits none reads unplanned until a later save lists it. With a
 rep, a new tick must be on that rep's own half-day (`assertOnTheRepsHalf`); a customer he ticked
 before the rep dropped him stays, flagged, and the board keeps that rep selectable so the tick can be
 seen and taken off.
@@ -951,10 +953,26 @@ send is refused. Pinned by `tests/phoenix-crm-manager-admin-work.test.ts`.
 
 **What it shows.** Every planner of the circle with an APPROVED week, the viewer first, then the sales managers, then by name; the viewer's own week in whatever state it is. Each day's morning and afternoon with the half-day's kind edge, as on District Managers' Plans. Where two managers are with the same person — the same rep, the same district manager or an area in common — on the same DATE (either half), each half-day carries a sky line naming the other: never red, never a warning (the 2026-10-24 rule for chain visits).
 
-**The Conflict Request.** A planner sends one from another manager's approved half-day that is with a person and not yet passed, with an optional message (500 characters); one open request per half-day per sender. The recipient answers I will change my plan, We go together, or My plan stays, with an optional note; the sender may withdraw it while it is open. Each step tells the other side in-app, by Telegram and on the phone — never email, as every Phoenix CRM notice. Nothing in it changes either plan: the plan changes only through the plan's own edit flow.
+**The Conflict Request.** A planner sends one from another manager's approved half-day that is with a person and not yet passed, with an optional message (500 characters); one open request per half-day per sender, and once that half-day is about somebody else his new request takes the old one's place. The recipient answers I will change my plan, We go together, or My plan stays, with an optional note; the sender may withdraw it while it is open. Each step tells the other side in-app, by Telegram and on the phone — never email, as every Phoenix CRM notice. Nothing in it changes either plan: the plan changes only through the plan's own edit flow.
 
 **The sales manager first.** When the sender is a regional or national sales manager and the recipient a product manager or the Training Manager, "My plan stays" is not offered and the server refuses it; when the sender is the product manager or Training Manager, the sales manager may answer "My plan stays". Two sales managers, or two of the other side: all three answers. Both sides read one line saying whose plan comes first.
 
 **The table.** `phoenix_crm_manager_plan_conflicts` (`20261213160611`): sender and recipient with their planner kinds, the plan and half-day (cascading with the plan), the date and half, the subject line as it read when sent, the message, the status (open, answered, withdrawn), the answer and its note, `is_test`. RLS on, revoked from anon and authenticated; the service role through `server/manager-plan-sharing.ts` is the only reader.
 
 **The company browser (owner, 13 Dec 2026, on the same email).** His words: *"marketing and training managers see all company plans … filter by district manager, medical rep, regional manager … the product manager, the same, but for the line, national sales manager, the same, but for the line … a drop list … choose whatever week you want … the line, after the line, cascading the managers … when you show a plan for a rep, show it with the doctor full data. Visits, location, clickable."* Above the week tabs the page carries a **Week** drop list — every field week from the first plan anyone filed to the coming one, two years at most (`planBrowseWeeks`) — and the cascade **Line → Regional manager → District manager → Medical rep** (`planBrowseCascade`): a lower list appears once the one above is picked, a regional manager narrows the district managers to his own, and a pick that does not stand under the one above it is dropped from the address. **Reach** (`planBrowseReach`): the Super Admin, the CEO, the Marketing Manager and the Training Manager read the whole company; a product manager and a national sales manager read their line(s); a regional manager reads his own tree; always on open lines only. Stopping at a regional manager shows his week once approved; at a district manager, his week once sent; at a rep, his week through the daily plan report (`loadDailyPlanReport`, read for that one territory) — each doctor's grade, speciality, phone, place, brick, area, address, hours, whether he was visited that day, his last visit, his visits this month and in total, and a **Directions** link to the validated place (`directionsUrl`, added to the report for every reader). A rep's day he has not sent shows its state and no doctors: a draft is still his own. A picked line also narrows the circle below to that line's planners.
+
+## Seven faults a code review found (23 December 2026)
+
+**A visit nobody came on.** "Who went with you" opens with the planned managers ticked. A manager who unticked everyone stored no companion, which is also what a visit saved before 27 October 2026 looks like, so the reader named the managers he had planned. `phoenix_crm_manager_visits.companions_answered` (`20261223213906`) records that the question was answered. An answered visit names whoever was ticked, even nobody, and then reads "Single visit, alone"; it still answers the With my manager half-day and spends no single-visit half-day. The 753 visits logged before the column keep the old reading.
+
+**The other week picked while a half-day saves.** A save answers with the board of the week it saved. The board now takes that answer only when it is the week on screen (`weekRef`), and a run keeps its own board (`held`) for the version of its next half-day.
+
+**Send pressed during an autosave** waits for that save, then saves what is left (`saveWaiting({ wait: true })`).
+
+**A missed visit entered by the Super Admin** files on a With my manager half-day as well as a single-visit one, through `holdsPlannedDoctors`, the rule the manager's own log reads.
+
+**The daily pass that closes asks to edit** gives each ask its own attempt: the asks are already closed in the database, so one failed read used to leave every manager after it untold.
+
+**A test account on Managers' plans** reads the real managers' approved weeks (`regionalReportWorlds`, real first) and its own week from the test world. A real week offers it no Conflict Request, since that is a save.
+
+**A customer stored under one or two letters** is no longer offered for almost any typed name: `matchCustomerName` asks four letters of both names.

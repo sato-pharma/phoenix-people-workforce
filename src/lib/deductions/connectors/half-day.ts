@@ -26,6 +26,7 @@
 
 import { queryCheckins, scanVisitsForRangeIncludingDeparted } from "@/lib/crm/reads";
 import { isCrmCutoverMonth, readCrmCutoverSetting } from "@/lib/crm/cutover.ts";
+import { cairoTodayIso } from "@/lib/crm/dates.ts";
 import { logsOwnCrmVisitsTitle } from "@/lib/field-workforce-compliance/eligibility.ts";
 import { isFieldWorkforceThursday } from "@/lib/field-workforce-compliance/weekend-policy.ts";
 import { getBaseSalaryMap } from "@/lib/payroll/copilot/feeders.ts";
@@ -210,7 +211,10 @@ export async function collectHalfDayCandidates(input: { month: number; year: num
     throw new DeductionsConnectorDegradedError(CONNECTOR, `the CRM visit feed returned no rows for ${monthKey}`);
   }
   // Each day's GPS traces: iReports360 check-ins plus Phoenix visit captures (a started team's check-ins).
-  const gpsTraceCounts = countGpsTracesByDate({ days, visits, checkins });
+  // Ended Cairo days only: a day still to come sits at zero, and those zeros pull the GPS baseline down
+  // far enough to hide a real gap when the Head Office cycle reads the running month.
+  const todayIso = cairoTodayIso();
+  const gpsTraceCounts = countGpsTracesByDate({ days: days.filter((day) => day < todayIso), visits, checkins });
   const gpsTraceTotal = [...gpsTraceCounts.values()].reduce((sum, count) => sum + count, 0);
   // GPS only ever clears a half. A dense month with none means the check-in read failed, and
   // judging without it would charge mornings the GPS proves were worked.
@@ -288,8 +292,10 @@ export async function collectHalfDayCandidates(input: { month: number; year: num
 
   // Saturday to Wednesday only: Friday is off and Thursday is a morning-only day with no afternoon
   // to miss. National holidays, company-wide CRM gap days and GPS gap days are nobody's half day.
+  // Nor today: a day still running has no afternoon yet.
   const judgedDays = days.filter(
     (day) =>
+      day < todayIso &&
       isFieldForceWorkingDay(day) &&
       !isFieldWorkforceThursday(day) &&
       !holidays.has(day) &&

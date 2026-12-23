@@ -2003,6 +2003,7 @@ import { runSystemAuditRootCauseFixesTests } from "./system-audit-root-cause-fix
 import { runOutstationExpenseApprovalStateMetricsTests } from "./outstation-expense-approval-state-metrics.test.ts";
 
 import { runIncentiveSemesterWindowTests } from "./incentive-semester-window.test.ts";
+import { runIncentiveSalaryMonthTests } from "./incentive-salary-month.test.ts";
 
 import { runPediaSplitIncentiveTests } from "./pedia-split-incentive.test.ts";
 
@@ -2398,6 +2399,7 @@ import { runPhoenixCrmManagerWeekGlanceTests } from "./phoenix-crm-manager-week-
 import { runPhoenixCrmTrainingManagerPlanTests } from "./phoenix-crm-training-manager-plan.test.ts";
 import { runPhoenixCrmManagerPlanSharingTests } from "./phoenix-crm-manager-plan-sharing.test.ts";
 import { runPhoenixCrmManagerVisitDetailTests } from "./phoenix-crm-manager-visit-details.test.ts";
+import { runPhoenixCrmManagerPlanReviewFixTests } from "./phoenix-crm-manager-plan-review-fixes.test.ts";
 import { runManagerDaySlowReadTests } from "./manager-day-slow-read.test.ts";
 import { runTeamTabReadsRetryTests } from "./team-tab-reads-retry.test.ts";
 import { runReadTimeoutRetryTests } from "./read-timeout-retry.test.ts";
@@ -7523,6 +7525,7 @@ await runTest(
 );
 
 await runTest("incentive semester window (the CALENDAR semester, the same one for every rep; Semester 1 stays closed rather than restated; a rep with no data still gets a named provisional window)", runIncentiveSemesterWindowTests);
+await runTest("incentive salary month (a finished semester is worked out on the month the Super Admin chose for everyone, read from each person's own payslip; not chosen, no payslip and a failed read each say so; the change is recorded or put back)", runIncentiveSalaryMonthTests);
 
 await runTest("Pedia split incentive (two halves SUMMED, never a 2x2 gate; it reduces exactly to the single rule when the two achievements agree; outsource is never scored on its own; the locked 2026 curve is called, not copied)", runPediaSplitIncentiveTests);
 
@@ -9588,6 +9591,11 @@ await runTest(
 await runTest(
   "Phoenix CRM shows a manager's visits in full (owner, 2026-10-20: a count was not enough): each of his own single visits and each ride-along with a rep carries its customer, address, brick, type, AM or PM, the Cairo clock, single or double or chain, who came along, products and comment, in ONE shape and ONE card that his team-calendar day page and the private calendar both draw; the page's AM · PM · Pharmacies are the calendar cell's own figures, apart, with an unvalidated ride-along counted as a visit and said apart; his cell opens his own page, gated by the list the calendar draws his row from, never in the test world; the private calendar's detail read is opt-in so the deduction connector's company-wide pass stays a count, and a failed detail read leaves the day standing; the new screens are square, never scroll sideways and never cut a word with an ellipsis",
   runPhoenixCrmManagerVisitDetailTests,
+);
+
+await runTest(
+  "Phoenix CRM managers' plans hold the faults the code review of 23 Dec 2026 found shut: an ended week refuses approve in the server and the database; a rep's week is asked day by day, so a week returned for one day is still sent on the others; a half-day saved again keeps a logged visit planned only while a half of that day lists that customer on the same kind of half with the same people, an untick put back brings the visit back, and every other one becomes an unplanned single visit the report lists by name; two With-my-manager halves with different people count as two, and a half planned with several people is Done only when one visit names them all; an area is vacant only when every territory of it is, for Manager's own list too, and names every rep on it; a Conflict Request is keyed by its half-day's plan, date and half, never twice open, never falsely withdrawn, and gives way once the half is about somebody else; a repeat save is his own only by his own client ref; an ask whose day passed holds no date; and the phone-arrival read is paged",
+  runPhoenixCrmManagerPlanReviewFixTests,
 );
 
 await runTest(

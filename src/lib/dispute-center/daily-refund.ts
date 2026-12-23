@@ -49,13 +49,20 @@ function dayKeys(value: unknown): string[] {
 export function disputedDaysCharge(
   candidate: HeldMonthCandidate,
   disputedDates: readonly string[],
-): { owed: number } | { owed: null; charged: number } {
+): { owed: number } | { owed: null; charged: number; noDayListed?: boolean } {
   const charge = payrollCharge(candidate, candidate.decision);
   if (!(charge.amount > 0)) return { owed: 0 };
   const detected = dayKeys(candidate.dates);
-  const appliedDates = candidate.decision ? dayKeys(candidate.decision.applied_dates) : [];
-  const chargedDates = appliedDates.length > 0 ? appliedDates : detected;
+  // `applied_dates` NULL means never narrowed; [] means the reviewer cleared every day. An emptiness
+  // test reads the second as the first (calculations.ts, `resolveAppliedDeductionDates`) and priced a
+  // share of the charge on days the decision no longer lists.
+  const applied = candidate.decision?.applied_dates;
+  const chargedDates = applied == null ? detected : dayKeys(applied);
   const disputed = new Set(disputedDates.map((date) => date.slice(0, 10)));
+  // Money charged with no day listed has no share that can be worked out: by hand, never a guess.
+  if (chargedDates.length === 0) {
+    return detected.some((date) => disputed.has(date)) ? { charged: charge.amount, noDayListed: true, owed: null } : { owed: 0 };
+  }
   const overlap = chargedDates.filter((date) => disputed.has(date));
   if (overlap.length === 0) return { owed: 0 };
   if (overlap.length === chargedDates.length) return { owed: charge.amount };
@@ -96,8 +103,11 @@ export function planDailyDisputeRefund(input: {
     if (priced.owed == null) {
       byHand.push(
         `${input.monthLabel(candidate.month_key)} payroll is already paid and charged ${priced.charged.toFixed(2)} EGP on a ` +
-          "month deduction that holds these days with others, and the disputed days' share of it cannot be worked out " +
-          "safely. Add what they cost to the next payroll's Part 2 → Other additions by hand.",
+          (priced.noDayListed
+            ? "month deduction whose decision lists no day, so what the disputed days cost cannot be worked out. "
+            : "month deduction that holds these days with others, and the disputed days' share of it cannot be worked out " +
+              "safely. ") +
+          "Add what they cost to the next payroll's Part 2 → Other additions by hand.",
       );
       continue;
     }

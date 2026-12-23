@@ -32,6 +32,7 @@ import {
   isSharedPlannerKind,
   isWithAPersonKind,
   MANAGER_SHARED_PLANS_PATH,
+  browsedManagerWeek,
   browsedManagerWeekShown,
   overlapLines,
   planBrowseCascade,
@@ -54,7 +55,7 @@ import {
   withAreaText,
 } from "@/lib/phoenix-crm/manager-plan-sharing-rules";
 import { personKey, seatOccupants, TERRITORY_TIER, territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
-import { testModeFor, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
+import { regionalReportWorlds, testModeFor, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { loadDailyPlanReport } from "@/lib/phoenix-crm/server/daily-plan-report";
 import { textOrNull } from "@/lib/phoenix-crm/server/db";
 import { managerPlanWriter, managerPlanWriterFor } from "@/lib/phoenix-crm/server/manager-plan-reach";
@@ -264,9 +265,17 @@ async function loadBrowseFocus(viewer: PhoenixCrmViewer, choice: PlanBrowseChoic
   const seat = viewer.org.seats.get(seatId);
   const hrId = seat ? personKey(seatOccupants(seat)[0]) : null;
   if (!seat || !hrId) return null;
-  const plan = (await loadManagerPlansInRange({ from: weekStart, to: addDaysIso(weekStart, 6), managerHrIds: [hrId], isTest: viewer.isTestPersona, plannerKinds: [role] })).find(
-    (row) => row.weekStart === weekStart && personKey(row.managerHrId) === hrId,
-  );
+  // A test account browses the manager's REAL week, as every read about other people (`regionalReportWorlds`, real
+  // first); the week of the person it mirrors stays its own test one.
+  const worlds = personKey(viewer.hrId) === hrId ? [viewer.isTestPersona] : regionalReportWorlds(viewer);
+  const weeksRead = (
+    await Promise.all(
+      worlds.map((world) => loadManagerPlansInRange({ from: weekStart, to: addDaysIso(weekStart, 6), managerHrIds: [hrId], isTest: world, plannerKinds: [role] })),
+    )
+  )
+    .flat()
+    .filter((row) => row.weekStart === weekStart && personKey(row.managerHrId) === hrId);
+  const plan = browsedManagerWeek(role, weeksRead);
   const title = role === "dm" ? "District manager" : "Regional sales manager";
   const place = seat.areaName ?? seat.regionName ?? seat.seatLabel;
   const shown = plan && browsedManagerWeekShown(role, plan.status) ? plan : null;
@@ -349,9 +358,27 @@ export async function loadSharedManagerPlans(viewer: PhoenixCrmViewer, raw: Shar
   const lineFilter = cascade.choice.line;
   const onLine = (hrId: string) => !lineFilter || (managerPlanWriterFor(viewer, hrId)?.lineCodes ?? []).includes(lineFilter);
 
-  const plans = (
-    await loadManagerPlansInRange({ from: weekStart, to: addDaysIso(weekStart, 6), isTest, plannerKinds: [...SHARED_PLANNER_KINDS] })
-  ).filter((plan) => plan.weekStart === weekStart && (plan.status === "approved" || personKey(plan.managerHrId) === me) && onLine(plan.managerHrId));
+  // 🔴 A TEST ACCOUNT READS THE REAL MANAGERS' APPROVED WEEKS AND KEEPS ITS OWN WEEK TEST (owner, 2026-11-09: "Real
+  // data everywhere", then "Own screens stay test"; `regionalReportWorlds`, real first). The viewer's own week is
+  // the one of his own world, in any state; another manager's is his real approved week, and a test one only where
+  // he has no real one that week. A real viewer reads the real world alone, as before.
+  const weeksRead = (
+    await Promise.all(
+      regionalReportWorlds(viewer).map((world) =>
+        loadManagerPlansInRange({ from: weekStart, to: addDaysIso(weekStart, 6), isTest: world, plannerKinds: [...SHARED_PLANNER_KINDS] }),
+      ),
+    )
+  ).flat();
+  const listed = new Set<string>();
+  const plans = weeksRead.filter((plan) => {
+    const owner = personKey(plan.managerHrId);
+    if (plan.weekStart !== weekStart || !onLine(plan.managerHrId)) return false;
+    if (owner === me ? plan.isTest !== isTest : plan.status !== "approved") return false;
+    const key = owner ?? plan.planId;
+    if (listed.has(key)) return false;
+    listed.add(key);
+    return true;
+  });
   const slots = await loadManagerSlotRows(plans.map((plan) => plan.planId));
   const planOf = new Map(plans.map((plan) => [plan.planId, plan]));
 
@@ -374,7 +401,11 @@ export async function loadSharedManagerPlans(viewer: PhoenixCrmViewer, raw: Shar
   const textOf = new Map(slots.map((slot) => [slot.slotId, halfText(slot, viewer, names)]));
   const ownerOf = new Map(peopleHalves.map((half) => [half.slotId, half.managerHrId]));
   const halfOf = new Map(peopleHalves.map((half) => [half.slotId, half.half]));
-  const openAsked = new Set(requests.filter((request) => request.status === "open" && request.fromHrId === me).map((request) => request.slotId));
+  // By value, never by slot id: a week's own save rewrites its slot rows, so a request's slot id goes stale (migration 20261213160611).
+  // The subject too: a half-day that is about somebody else now has not been asked about.
+  const openAsked = new Set(
+    requests.filter((request) => request.status === "open" && request.fromHrId === me).map((request) => `${conflictHalfKey(request.planId, request.date, request.half)}|${request.subject}`),
+  );
 
   const people: SharedPlanPerson[] = plans.map((plan) => {
     const isViewer = personKey(plan.managerHrId) === me;
@@ -396,8 +427,9 @@ export async function loadSharedManagerPlans(viewer: PhoenixCrmViewer, raw: Shar
             text: textOf.get(other.slotId) ?? "",
           })),
         ),
-        canRequest: access === "planner" && !isViewer && plan.status === "approved" && isWithAPersonKind(slot.kind) && slot.date >= viewer.cairoToday,
-        requested: openAsked.has(slot.slotId),
+        // A request is a save, so it is offered on a week of the viewer's own world only: a test account reads a real week and sends nothing about it.
+        canRequest: access === "planner" && !isViewer && plan.isTest === isTest && plan.status === "approved" && isWithAPersonKind(slot.kind) && slot.date >= viewer.cairoToday,
+        requested: openAsked.has(`${conflictHalfKey(slot.planId, slot.date, slot.half)}|${conflictSubject(textOf.get(slot.slotId) ?? "")}`),
       }));
     return {
       hrId: plan.managerHrId,
@@ -554,6 +586,18 @@ function trimmedNote(value: unknown, what: string): string | null {
   return text || null;
 }
 
+/** One half-day, as a Conflict Request names it: by value, because its slot id does not survive a re-save. */
+function conflictHalfKey(planId: string, date: string, half: string): string {
+  return `${planId}|${date}|${half}`;
+}
+
+/** The half-day in words as a request stores it. */
+function conflictSubject(text: string): string {
+  return text.slice(0, 300).trim();
+}
+
+const ALREADY_ASKED = "You already sent a request about this half-day. It is waiting for an answer.";
+
 /** POST: he sends a Conflict Request about one half-day of another manager's approved week. */
 export async function raiseManagerPlanConflict(viewer: PhoenixCrmViewer, raw: { slot?: unknown; message?: unknown; test?: unknown }): Promise<{ id: string }> {
   const { access, kind } = sharedPlansViewer(viewer);
@@ -578,12 +622,18 @@ export async function raiseManagerPlanConflict(viewer: PhoenixCrmViewer, raw: { 
   if (slot.date < viewer.cairoToday) throw validationError("That day has passed.");
 
   const db = getSupabaseAdmin();
-  const { data: open, error: openError } = await db.from(TABLE).select("id").eq("slot_id", slot.slotId).eq("from_hr_id", me).eq("status", "open").limit(1);
-  if (openError) throw openError;
-  if ((open ?? []).length > 0) throw conflictError("You already sent a request about this half-day. It is waiting for an answer.");
-
   const names = await loadPeopleNames(peopleOf(slot, viewer));
-  const subject = halfText(slot, viewer, names).slice(0, 300);
+  const subject = conflictSubject(halfText(slot, viewer, names));
+  // Asked by the half-day's own plan, date and half — the slot id changes whenever that week is saved again.
+  const { data: open, error: openError } = await db.from(TABLE).select("id, subject").eq("plan_id", plan.planId).eq("plan_date", slot.date).eq("half", slot.half).eq("from_hr_id", me).eq("status", "open").limit(1);
+  if (openError) throw openError;
+  const asked = ((open ?? []) as Row[])[0];
+  if (asked) {
+    if (textOrNull(asked.subject) === subject) throw conflictError(ALREADY_ASKED);
+    // The half-day is about somebody else now, so that request is over: his own new one takes its place.
+    const { error: withdrawError } = await db.from(TABLE).update({ status: "withdrawn", updated_at: new Date().toISOString() }).eq("id", String(asked.id)).eq("status", "open");
+    if (withdrawError) throw withdrawError;
+  }
   const seats = halfDayPeopleSeats({ kind: slot.kind, repSeatId: slot.repSeatId, scopeDmSeatId: slot.scopeDmSeatId, areaSeatIds: areaSeatIdsOf(slot) });
   const { data, error } = await db
     .from(TABLE)
@@ -604,6 +654,8 @@ export async function raiseManagerPlanConflict(viewer: PhoenixCrmViewer, raw: { 
     })
     .select("id")
     .single();
+  // Two posts at once both pass the read above; the one-open-request index refuses the second (23505).
+  if (error && (error as { code?: unknown }).code === "23505") throw conflictError(ALREADY_ASKED);
   if (error) throw error;
   const id = String((data as Row).id);
 
@@ -641,8 +693,10 @@ export async function answerManagerPlanConflict(
 
   if (raw.withdraw === true) {
     if (row.fromHrId !== me) throw forbiddenError("Only the manager who sent the request can withdraw it.");
-    const { error } = await db.from(TABLE).update({ status: "withdrawn", updated_at: new Date().toISOString() }).eq("id", id).eq("status", "open");
+    const { data: withdrawn, error } = await db.from(TABLE).update({ status: "withdrawn", updated_at: new Date().toISOString() }).eq("id", id).eq("status", "open").select("id");
     if (error) throw error;
+    // Answered in the same moment: nothing was withdrawn, so he is never told it was.
+    if ((withdrawn ?? []).length === 0) throw conflictError("This request has already been answered or withdrawn. Refresh the page.");
     return { id, status: "withdrawn" };
   }
 

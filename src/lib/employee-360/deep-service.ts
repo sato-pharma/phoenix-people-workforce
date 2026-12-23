@@ -22,7 +22,7 @@ import { loadCallRateHolidays } from "@/lib/crm/call-rate-holidays";
 import { isPhoenixNativeVisitRow } from "@/lib/crm/phoenix-team-starts";
 import { isFieldWorkVisit, REGULAR_TYPE } from "@/lib/crm/visit-types";
 import { isUnplannedFieldVisit } from "@/lib/crm/visit-type-meaning";
-import { managerDayFigures, type ManagerDayVisit } from "@/lib/phoenix-crm/manager-visit-detail";
+import { isOwnVisitWithAManager, managerDayFigures, type ManagerDayVisit } from "@/lib/phoenix-crm/manager-visit-detail";
 import { visitCountBucketForListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { loadManagerVisitDetails } from "@/lib/phoenix-crm/server/manager-visit-details";
 import { payableExpenseAmount } from "@/lib/outstation/payable";
@@ -1571,8 +1571,8 @@ export type LeaderPhoenixFigures = {
  */
 export function leaderVisitFigures(visits: readonly ManagerDayVisit[]): LeaderPhoenixFigures {
   const own = visits.filter((v) => v.source === "own");
-  const ownAlone = own.filter((v) => v.kind !== "with_senior");
-  const ownWithSenior = own.filter((v) => v.kind === "with_senior");
+  const ownAlone = own.filter((v) => !isOwnVisitWithAManager(v));
+  const ownWithSenior = own.filter(isOwnVisitWithAManager);
   const rides = visits.filter((v) => v.source === "ride_along");
   const ownFigures = managerDayFigures(own);
   const rideFigures = managerDayFigures(rides);

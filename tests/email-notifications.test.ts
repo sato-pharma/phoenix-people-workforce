@@ -171,6 +171,24 @@ export function runEmailNotificationTests() {
   assert.doesNotMatch(dailyCronRoute, /runFieldWorkforceComplianceDeductionsAutoSync\(/, "the FWC deductions auto-sync was retired in the C6 cutover — it must not be re-wired into the daily cron");
   assert.match(dailyCronRoute, /runExcuseSlaDaily\(\)\.catch\(/, "daily excuse SLA must have catch boundary");
   assert.match(dailyCronRoute, /runOutstationSlaDaily\(\)\.catch\(/, "outstation SLA reminder is restored behind a real admin toggle (see outstation_sla_reminder in role-recipients.ts)");
+  {
+    // Its once-a-day key is CAIRO's day (the UTC date is still yesterday until 02:00 or 03:00 Cairo,
+    // so two runs in one Cairo day reminded twice), and its read is paged, never cut at one page.
+    const outstation = readFileSync("src/lib/outstation/service.ts", "utf8");
+    const start = outstation.indexOf("export async function runOutstationSlaDaily");
+    assert.ok(start > -1, "runOutstationSlaDaily not found — has it been renamed?");
+    const body = outstation.slice(start, outstation.indexOf("\n}\n", start));
+    assert.match(body, /const today = cairoTodayIso\(\);/, "the outstation SLA reminder keys its day on Cairo's date");
+    assert.doesNotMatch(body, /toISOString\(\)\.slice\(0, 10\)/, "never on the UTC date");
+    assert.match(body, /fetchAllRows<Record<string, unknown>>\(\s*\(\) =>\s*supabase\s*\.from\("outstation_expense_requests"\)/, "and it reads every waiting request, page by page");
+    assert.doesNotMatch(body.slice(0, body.indexOf("page by page") + 700), /catch \{/, "a failed read reaches the job's own handler, which records why");
+    const excuses = readFileSync("src/lib/excuses/service.ts", "utf8");
+    const excuseStart = excuses.indexOf("export async function runExcuseSlaDaily");
+    assert.ok(excuseStart > -1, "runExcuseSlaDaily not found — has it been renamed?");
+    const excuseBody = excuses.slice(excuseStart, excuses.indexOf("\n}\n", excuseStart));
+    assert.match(excuseBody, /const today = currentCairoDateOnlyIso\(\);/, "the excuse reminder keys its day on Cairo's date too");
+    assert.doesNotMatch(excuseBody, /new Date\(\)\.toISOString\(\)\.slice\(0, 10\)/);
+  }
   assert.match(dailyCronRoute, /runResignationSlaDaily\(\)\.catch\(/, "daily resignation SLA must have catch boundary");
   assert.match(dailyCronRoute, /runWeeklyPlansDriftCheck\(\)\.catch\(/, "daily weekly plans drift check must have catch boundary");
   assert.match(dailyCronRoute, /runExcuseDriftCheck\(\)\.catch\(/, "daily excuse drift check must have catch boundary");

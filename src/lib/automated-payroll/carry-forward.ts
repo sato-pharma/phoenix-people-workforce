@@ -118,11 +118,23 @@ export async function outstandingCarryForwardFor(currentRunId: string): Promise<
  *
  * Without the second half, the same run answers two different numbers either side of publish, and
  * only one of them matches the money. That is the shape of the defect this whole module now guards.
+ *
+ * A PUBLISHED run that applied NOTHING assembles against nothing (`published`). Falling back to the
+ * outstanding balances there read a debt a LATER month recorded at its own Part 2 confirm into this
+ * month's re-built sheets, which then no longer matched what the bank paid.
  */
-export async function carryForwardForRunAssembly(runId: string): Promise<Map<string, number>> {
+export async function carryForwardForRunAssembly(
+  runId: string,
+  options: { published?: boolean } = {},
+): Promise<Map<string, number>> {
   const applied = await carryForwardAppliedByRun(runId);
-  if (applied.size > 0) return applied;
+  if (assemblesAgainstAppliedOnly({ appliedCount: applied.size, published: options.published === true })) return applied;
   return outstandingCarryForwardFor(runId);
+}
+
+/** Pure: a run reads only what it applied once it applied anything, or once it is published. */
+export function assemblesAgainstAppliedOnly(input: { appliedCount: number; published: boolean }): boolean {
+  return input.appliedCount > 0 || input.published;
 }
 
 /** Balances this run has already settled, keyed by compact HR id. Empty before publish. */

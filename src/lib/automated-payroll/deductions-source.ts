@@ -509,16 +509,16 @@ export function buildDeductionBuckets(
  * direction — a zero is visible to HR on the step and can be corrected, whereas
  * an exception takes down a payroll screen HR cannot work around. It is logged
  * loudly so the cause is findable rather than silent.
+ *
+ * 🔴 A GATE NEVER READS THIS ONE. An empty map means "nobody has a deduction", so a
+ * check built on it PASSES on a failed read — use `loadConfirmedDeductionsOrThrow`.
  */
 export async function loadConfirmedDeductions(
   period: PayrollPeriod,
   options?: BuildDeductionBucketsOptions,
 ): Promise<Map<string, EmployeeDeductions>> {
-  const monthKey = `${period.year}-${String(period.month).padStart(2, "0")}`;
-  const includeSuperseded = Boolean(options?.countSupersededApprovedAfter);
   try {
-    const candidates = await listCandidatesForMonth({ monthKey, includeSuperseded });
-    return buildDeductionBuckets(candidates, options);
+    return await loadConfirmedDeductionsOrThrow(period, options);
   } catch (error) {
     logError("Automated payroll: confirmed-deductions load failed", {
       labels: {
@@ -530,6 +530,20 @@ export async function loadConfirmedDeductions(
     });
     return new Map();
   }
+}
+
+/**
+ * The same read for a GATE: a failed read THROWS. The Part 2 confirm's same-day collision check
+ * cannot be acknowledged, so it must never pass because the list it reads could not be loaded.
+ */
+export async function loadConfirmedDeductionsOrThrow(
+  period: PayrollPeriod,
+  options?: BuildDeductionBucketsOptions,
+): Promise<Map<string, EmployeeDeductions>> {
+  const monthKey = `${period.year}-${String(period.month).padStart(2, "0")}`;
+  const includeSuperseded = Boolean(options?.countSupersededApprovedAfter);
+  const candidates = await listCandidatesForMonth({ monthKey, includeSuperseded });
+  return buildDeductionBuckets(candidates, options);
 }
 
 /** This employee's buckets, or all-zero when the month produced nothing for them. */

@@ -25,7 +25,8 @@ import { isResignationEmploymentStatus } from "@/lib/payroll/leaver-kind.ts";
 import { assembleRows, settlementBasisFor } from "./assemble.ts";
 import {
   linesFor,
-  loadConfirmedDeductions,
+  loadConfirmedDeductions as loadConfirmedDeductionsOrNobody,
+  loadConfirmedDeductionsOrThrow,
   pendingLinesFor,
   withheldLineStatus,
   type DeductionLine,
@@ -2377,6 +2378,11 @@ export async function recommendStep(input: {
    * snapshots (late-expenses.ts), so the figure and the record of what it counted come from ONE read.
    */
   expenseTrips?: ExpenseStepTrips;
+  /**
+   * True for a CHECK built on these rows (getModuleDrift): a failed deductions read THROWS. A step being
+   * drawn leaves it out and keeps the forgiving read, which shows HR a zero they can correct.
+   */
+  failOnUnreadDeductions?: boolean;
 }): Promise<StepRow[]> {
   const drafts = draftMap(input.draftRows);
   const withBasis = async (rows: StepRow[] | Promise<StepRow[]>): Promise<StepRow[]> =>
@@ -2405,9 +2411,11 @@ async function recommendStepRows(
     addedInRun?: Map<string, number>;
     carryForwardByCompact?: Map<string, number>;
     expenseTrips?: ExpenseStepTrips;
+    failOnUnreadDeductions?: boolean;
   },
   drafts: Map<string, DraftRow>,
 ): Promise<StepRow[]> {
+  const loadConfirmedDeductions = input.failOnUnreadDeductions ? loadConfirmedDeductionsOrThrow : loadConfirmedDeductionsOrNobody;
   switch (input.stepKey) {
     case "p1_new_hires":
       return recommendNewHires(input.members, input.sources, input.period, drafts);

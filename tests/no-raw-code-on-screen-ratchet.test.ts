@@ -19,7 +19,7 @@ import { stripComments } from "./support/comment-strip.ts";
 // Not scanned: src/lib (builds data, exports and emails with their own rules), tests, mobile.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const BASELINE = { hrIdFallback: 21, naFiller: 24, noHrId: 4, underscoreReplace: 28 };
+const BASELINE = { hrIdFallback: 21, naFiller: 1, noHrId: 0, underscoreReplace: 4 };
 
 const ROOTS = ["app", "src/components"];
 
