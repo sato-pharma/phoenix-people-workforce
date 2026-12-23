@@ -14,6 +14,10 @@
   asked through office-spare.ps1 (PowerShell there, not curl). The home spare always comes first.
 #>
 $ErrorActionPreference = 'Continue'
+# NORMAL PRIORITY (23 Dec 2026, "fix the slow localhost pages"): Task Scheduler starts a task below normal unless told otherwise,
+# and ssh inherits it. With this laptop's processor at 100% the forward got 0.06 s of processor in 84 s, so every
+# localhost:3000 page crawled. This loop runs at Normal; the forward itself is raised to AboveNormal where it starts.
+try { (Get-Process -Id $PID).PriorityClass = 'Normal' } catch {}
 $key = Join-Path $env:USERPROFILE '.ssh\phoenix_spare_ed25519'
 $log = Join-Path $env:USERPROFILE '.claude\logs\spare-tunnel.log'
 function Log($m) { Add-Content -LiteralPath $log -Value ('{0} {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m) -Encoding utf8 }
@@ -133,6 +137,7 @@ while ($true) {
     '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=3', '-o', 'ExitOnForwardFailure=yes', '-o', 'LogLevel=ERROR',
     '-i', "`"$key`"") + $hostKey + $fwd + @($target))
   $null = $p.Handle   # keep the handle, so ExitCode is readable once ssh ends
+  try { $p.PriorityClass = 'AboveNormal' } catch {}   # every localhost page goes through it (see the top)
   $miss = 0; $healed = $false
   while (-not $p.WaitForExit(60000)) {
     try { Invoke-WebRequest 'http://127.0.0.1:3000/api/healthz' -UseBasicParsing -TimeoutSec 20 | Out-Null; $miss = 0; continue } catch { $miss++ }
