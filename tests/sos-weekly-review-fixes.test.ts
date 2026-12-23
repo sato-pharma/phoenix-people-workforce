@@ -23,6 +23,7 @@ import {
 } from "../src/lib/sales/import-store-rules.ts";
 import { lookupCustomerCodeAcrossDistributors } from "../src/lib/sales/mapping-lookup.ts";
 import { deleteSourceOfSalesUploadBatch } from "../src/lib/sales/monthly-distributor-import.ts";
+import { persistNormalizedBatch } from "../src/lib/sales/normalizer/service.ts";
 import type { CodedRow, NormalizeResult } from "../src/lib/sales/normalizer/types.ts";
 import { productPeriodPricesFromRows } from "../src/lib/sales/product-period-price.ts";
 import { applyPeriodConsolidation, pricedAtFiledMonth, undatedRowsFinding, withPeriodGateFinding } from "../src/lib/sales/sales-upload.ts";
@@ -34,7 +35,7 @@ import { deleteWeeklyBatch, retagWeeklyBatch } from "../src/lib/sales/weekly/ser
 import { getSupabaseAdmin } from "../src/lib/supabase/server.ts";
 import { fakeSupabaseClient } from "./fixtures/fake-supabase-table.ts";
 import { stripComments } from "./support/comment-strip.ts";
-import { rpcCalls, withPostgrestStandIn, type Row, type StandIn } from "./support/postgrest-stand-in.ts";
+import { rpcCalls, withPostgrestStandIn, writesTo, type Row, type StandIn } from "./support/postgrest-stand-in.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SOURCE OF SALES AND WEEKLY SALES: THE FIFTEEN FAULTS OF THE 23 DEC 2026 REVIEW, EACH HELD SHUT.
@@ -288,7 +289,7 @@ function testACellLeftOffOneSheetIsNotBookedTwice() {
   );
 }
 
-// ── 4, 5, 10, 15. What the code no longer does, read from the code with its comments blanked ────────
+// ── 4, 5, 10. What the code no longer does, read from the code with its comments blanked ────────
 
 function testAWeeklyUploadCountsOnlyOnceItsRowsAreIn() {
   const service = code("src/lib/sales/weekly/service.ts");
@@ -328,20 +329,6 @@ function testNoFixedRegionListStandsInForASeat() {
     !/new Set\(\[\s*"[A-Z0-9]{2}"/.test(access),
     "and from nowhere else: no hand-written region list answers when the seat map cannot (the old one had no Sharkia)",
   );
-}
-
-function testTheNormalizerStoresTheSheetsOwnRowCount() {
-  const service = code("src/lib/sales/normalizer/service.ts");
-  const start = service.indexOf("export async function persistNormalizedBatch(");
-  const body = service.slice(start, service.indexOf("\nexport ", start + 1));
-  assert.ok(body.includes("totalRows: sheetRows.length"), "control: the duplicate guard is handed the sheet's own row count");
-  assert.ok(
-    body.includes("total_rows: sheetRows.length"),
-    "and the batch stores that same count, so the same file loaded again is compared on the figure it was stored with",
-  );
-  for (const file of ["src/lib/sales/normalizer/service.ts", "src/lib/sales/monthly-distributor-import.ts"]) {
-    assert.ok(code(file).includes("file_sha256_members:"), `${file} stores each file's own fingerprint beside the batch's`);
-  }
 }
 
 // ── 6. A save that died never makes the retry a repeat ──────────────────────────────────────────────
@@ -512,6 +499,86 @@ const storedGroup = (input: Row = {}): Row => ({
   file_sha256_members: [SHEET_A, SHEET_B].sort(),
   ...input,
 });
+
+// The Normalizer's own save step, run up to its row insert, which is made to fail: what it wrote is then on
+// record, and what it leaves behind is what a failed save leaves behind.
+const saveWorld = (input: { locks?: Row[] } = {}): StandIn => ({
+  tables: {
+    source_of_sales_products: [
+      { product_code: "IV001", factory_price: 10 },
+      { product_code: "SA001", factory_price: 170.52 },
+      { product_code: "RO001", factory_price: 60.7 },
+    ],
+    source_of_sales_product_price_history: [{ product_code: "IV001", effective_period: "2026-11", factory_price: 12 }],
+    monthly_closing_locks: input.locks ?? [],
+    source_of_sales_import_batches: [],
+  },
+  failWrites: { source_of_sales_import_rows: { body: { code: "57014", message: "canceling statement due to statement timeout" }, status: 500 } },
+});
+
+const save = (distributorCode: string, rows: CodedRow[]) =>
+  persistNormalizedBatch({
+    distributorCode,
+    distributorName: distributorCode,
+    fileName: "november.xlsx",
+    result: {
+      ...sheet(rows),
+      exceptions: [],
+      customerBrickCorrections: [],
+      summary: { ignored: 0, blankCustomerSkipped: 0 },
+    } as unknown as NormalizeResult,
+    uploadedBy: "B-10",
+    period: "2026-11",
+    fileSha256: uploadFingerprint([SHEET_A, SHEET_B]),
+    fileSha256Members: uploadMemberFingerprints([SHEET_A, SHEET_B]),
+  });
+
+async function testTheNormalizersSaveStep() {
+  const world = saveWorld();
+  await withPostgrestStandIn(world, async (seen) => {
+    await assert.rejects(save("IS", [coded({ rawRowNumber: 2 }), coded({ rawRowNumber: 3, invoiceDate: "" }), coded({ rawRowNumber: 4, invoiceDate: "2026-10" })]));
+
+    const batch = writesTo(seen, "source_of_sales_import_batches").find((entry) => entry.method === "POST")?.body as Row;
+    assert.equal(batch.total_rows, 2, "the undated row is counted as stored; another month's row is not this batch's");
+    assert.equal(batch.total_value, 220, "at the month's own price: 100 as the sheet dated it, and 100 at the master's 10 worth 120 at 12");
+    assert.deepEqual(batch.file_sha256_members, [SHEET_A, SHEET_B].sort(), "each file's own fingerprint is stored beside the batch's");
+    const rows = writesTo(seen, "source_of_sales_import_rows")[0].body as Row[];
+    assert.deepEqual(
+      rows.map((row) => [row.invoice_period, row.value]),
+      [
+        ["2026-11", 100],
+        ["2026-11", 120],
+      ],
+      "and the undated row is stored under the batch's month",
+    );
+  });
+  assert.deepEqual(world.tables.source_of_sales_import_batches, [], "the row insert failed, so the pending batch is taken back out");
+}
+
+async function testALockedClosingStopsTheSaveBeforeTheBatch() {
+  const locked = saveWorld({ locks: [{ line: "Pedia", normalized_line: "pedia", period: "2026-11", unlocked_at: null }] });
+  await withPostgrestStandIn(locked, async (seen) => {
+    await assert.rejects(save("IS", [coded({ rawRowNumber: 2 })]), refusal("closing_locked", 409));
+    assert.deepEqual(seen.filter((entry) => entry.kind === "write"), [], "nothing at all is written");
+  });
+  const reopened = saveWorld({ locks: [{ line: "Pedia", normalized_line: "pedia", period: "2026-11", unlocked_at: "2026-12-01T10:00:00Z" }] });
+  await withPostgrestStandIn(reopened, async (seen) => {
+    await assert.rejects(save("IS", [coded({ rawRowNumber: 2 })]), (error: unknown) => !(error instanceof SalesWorkflowError));
+    assert.ok(writesTo(seen, "source_of_sales_import_batches").length > 0, "a closing that was unlocked again refuses nothing");
+  });
+}
+
+async function testTheStoredRowCountIsTheSheets() {
+  await withPostgrestStandIn(saveWorld(), async (seen) => {
+    // EPDA-BULK in November 2026 is the book and month the door adds the owner's flat rows to.
+    await assert.rejects(save("EP-BK", [coded({ rawRowNumber: 2, distributorCode: "EP-BK" })]));
+    const batch = writesTo(seen, "source_of_sales_import_batches").find((entry) => entry.method === "POST")?.body as Row;
+    const rows = writesTo(seen, "source_of_sales_import_rows")[0].body as Row[];
+    assert.ok(rows.length > 1, "control: the door added rows the sheet does not hold");
+    assert.equal(batch.total_rows, 1, "the batch stores the sheet's own count, the one the duplicate check compares the same file on");
+    assert.equal(batch.importable_rows, rows.length, "and what was stored is still counted beside it");
+  });
+}
 
 function testEachFileKeepsItsOwnFingerprint() {
   assert.deepEqual(uploadMemberFingerprints([SHEET_A]), [], "a batch read from one file needs none: its fingerprint already is that file's");
@@ -695,12 +762,14 @@ export async function runSosWeeklyReviewFixesTests() {
   testAWeeklyUploadCountsOnlyOnceItsRowsAreIn();
   testAlreadyUploadedSeesEveryScreensBatches();
   testNoFixedRegionListStandsInForASeat();
-  testTheNormalizerStoresTheSheetsOwnRowCount();
   testOnlyALiveSaveCountsAsStored();
   await testTheStoredLookupLetsADeadSaveGo();
   await testALockedClosingIsRefused();
   await testTheDoorRefusesALockedClosingBeforeAnythingElse();
   await testAFailedSaveTakesItsPendingBatchBackOut();
+  await testTheNormalizersSaveStep();
+  await testALockedClosingStopsTheSaveBeforeTheBatch();
+  await testTheStoredRowCountIsTheSheets();
   testEachFileKeepsItsOwnFingerprint();
   await testTheStoredLookupFindsASheetInsideAGroup();
   await testAMonthCycleIsTheFirstOfItsMonth();

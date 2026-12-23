@@ -738,7 +738,7 @@ export async function persistNormalizedBatch(input: {
   //
   // This path wrote no coverage snapshot at all until now — the newest row in the table predated
   // the June 2026 import entirely — and the metric it would have written (`importable_rows /
-  // total_rows`) is 100% by construction here, since both are set to `rows.length` above. So the
+  // total_rows`) was 100% by construction here, since both were set to `rows.length` above. So the
   // one mechanism that could have caught June's 3,184 brick-less rows was simultaneously not
   // running and incapable of failing. Best-effort: a coverage record must never fail an import
   // that already committed successfully.
