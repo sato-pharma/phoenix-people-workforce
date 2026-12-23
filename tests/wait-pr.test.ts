@@ -26,6 +26,8 @@ type Poll = {
   head?: string;
   checks?: Array<{ name: string; bucket: string }>;
   ship?: number;
+  /** The head commit's checks as the live REST read returns them, every run of a name included. */
+  rollup?: Array<Record<string, string>>;
   /** GitHub did not answer this poll's read. */
   unreadable?: boolean;
 };
@@ -274,19 +276,46 @@ export function runWaitPrTests(): void {
   // GraphQL behind `gh pr view` and `gh pr checks`) printed `…=absent` for 30 minutes and gave up on a
   // PR that had gone green, with no line saying GitHub was never read.
   {
-    const lost = run(20, [{ unreadable: true }, { unreadable: true }, { unreadable: true }, green("neverseen")]);
-    assert.equal(lost.code, 8, `three failed reads in a row must end at 8, got ${lost.code}: ${lost.out}`);
-    assert.match(lost.out, /COULD NOT READ GITHUB 3 times in a row/);
+    const failed = (times: number): Poll[] => Array.from({ length: times }, () => ({ unreadable: true }));
+    const lost = run(20, [...failed(10), green("neverseen")]);
+    assert.equal(lost.code, 8, `ten failed reads in a row must end at 8, got ${lost.code}: ${lost.out}`);
+    assert.match(lost.out, /COULD NOT READ GITHUB 10 times in a row/);
     assert.match(lost.out, /NOT a verdict/, "and it must say it is not a verdict");
     assert.doesNotMatch(lost.out, /absent|GREEN|GAVE UP/, "a failed read is never shown as a missing check, a pass or a timeout");
 
-    // A blip between good readings is counted from zero again, and the wait still ends on the real verdict.
-    const blip = run(21, [{ unreadable: true }, pending(), { unreadable: true }, { unreadable: true }, green("afterblip")]);
-    assert.equal(blip.code, 0, `failed reads that never reach three in a row must not end the wait, got ${blip.code}: ${blip.out}`);
+    // Minutes of trouble are ridden out, and a blip between good readings is counted from zero again.
+    const blip = run(21, [...failed(9), pending(), ...failed(9), green("afterblip")]);
+    assert.equal(blip.code, 0, `failed reads that never reach ten in a row must not end the wait, got ${blip.code}: ${blip.out}`);
     assert.match(blip.out, /GREEN on afterblip/);
 
     const source = readFileSync("scripts/wait-pr.mjs", "utf8");
     assert.doesNotMatch(source, /'pr', '(?:view|checks)'/, "the live read is REST: `gh pr view` and `gh pr checks` are GraphQL, which a cloud session is refused");
     assert.match(source, /readStatusCheckRollup\(head, \{ allowFail: true \}\)/, "and a failed checks read comes back as null, never as an empty list");
+    assert.match(source, /buckets: requiredRows\(rowsOfRollup\(rollup\)\)/, "and the live rows go through the one-run-per-name reading the cases below drive");
+  }
+
+  // ── 13. A required check that ran twice is judged by its LATEST run ──────────────────────────
+  // REST lists every run on the commit where `gh pr checks` listed the latest, so the switch to REST read
+  // a cancelled or failed first run as the verdict on a PR whose re-run had passed.
+  {
+    const ran = (name: string, conclusion: string, startedAt: string): Record<string, string> => ({
+      name,
+      status: conclusion === "" ? "IN_PROGRESS" : "COMPLETED",
+      conclusion,
+      startedAt,
+    });
+    const [early, late] = ["2026-12-23T18:00:00Z", "2026-12-23T18:20:00Z"];
+    const twice = (first: string, second: string): Poll[] => [
+      { head: "rerunhead", rollup: [ran("validate", first, early), ran("validate", second, late), ran("checks", "SUCCESS", late)] },
+    ];
+    for (const superseded of ["FAILURE", "CANCELLED"]) {
+      const rerun = run(22, twice(superseded, "SUCCESS"), ["--green"]);
+      assert.equal(rerun.code, 0, `a ${superseded} run that a later pass replaced is not the verdict, got ${rerun.code}: ${rerun.out}`);
+      assert.match(rerun.out, /GREEN on rerunhead/);
+    }
+    const nowRed = run(23, twice("SUCCESS", "FAILURE"));
+    assert.equal(nowRed.code, 3, `and a later FAILURE is never hidden behind an earlier pass, got ${nowRed.code}: ${nowRed.out}`);
+    const stillGoing = run(24, twice("SUCCESS", ""), ["--green"]);
+    assert.notEqual(stillGoing.code, 0, "nor is a re-run that has not finished read as the earlier pass");
   }
 }

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { isStaleEnvName } from "../scripts/lib/env-file-links.mjs";
+import { isStaleEnvName, provisionEnvFile } from "../scripts/lib/env-file-links.mjs";
 import { provisionDir, sweepWorktrees, wasChanged } from "../scripts/lib/provision-worktree.mjs";
 
 // The machine-wide sweep behind `sync-worktree-env.mjs --all` and the SessionStart
@@ -249,6 +249,34 @@ export function runWorktreeProvisionAllTests() {
         "an identical copy holds nothing the primary's file does not, so nothing is set aside for it",
       );
       assert.equal(wasChanged(provisionDir(worktree, primary, CANDIDATES)), false, "a linked worktree changes nothing on the next run");
+
+      // 🔴 A LINK THAT CANNOT BE MADE LEAVES NO COPY OF THE SECRETS (23 Dec 2026). The copy was made before the
+      // link was tried, so where linking is refused every session-start sweep left one more dated copy of
+      // `.env.local` beside a file it had not replaced. Both halves can fail: the link, and the rename.
+      const own = "PHOENIX_AUTH_SECRET=kept-when-the-link-fails\n";
+      for (const step of ["linkSync", "renameSync"] as const) {
+        const target = path.join(worktree, ".env.local");
+        fs.rmSync(target);
+        fs.writeFileSync(target, own);
+        setAge(target, -3600);
+        const before = fs.readdirSync(worktree).sort();
+        const real = fs[step];
+        const told: string[] = [];
+        try {
+          (fs as unknown as Record<string, unknown>)[step] = () => {
+            throw Object.assign(new Error("EPERM: refused by the test"), { code: "EPERM" });
+          };
+          for (let sweep = 0; sweep < 3; sweep += 1) {
+            const status = provisionEnvFile(path.join(primary, ".env.local"), target, { onSetAside: (kept: string) => told.push(kept) });
+            assert.equal(status, "kept", `${step} refused: the worktree keeps the file it had`);
+          }
+        } finally {
+          (fs as unknown as Record<string, unknown>)[step] = real;
+        }
+        assert.deepEqual(fs.readdirSync(worktree).sort(), before, `🔒 ${step} refused three times leaves no copy and no half-made link behind`);
+        assert.equal(fs.readFileSync(target, "utf8"), own, "and its bytes are untouched");
+        assert.deepEqual(told, [], "nor is a copy reported that does not exist");
+      }
     } finally {
       fs.rmSync(worktree, { recursive: true, force: true });
       fs.rmSync(primary, { recursive: true, force: true });

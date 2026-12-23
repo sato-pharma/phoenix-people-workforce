@@ -114,6 +114,12 @@ export function runWorktreeRemoveHeadShaGateTests() {
       "an unanswered open-PR read refuses the removal even when every safety signal passes",
     );
     assert.equal(removalVerdict({ openPrOnHead: OPEN_PR_UNKNOWN, unpushed: "" }).reason, "open-pr-unknown");
+    // But where the folder is already gone there is nothing left to protect, so it clears the registration.
+    assert.equal(
+      removalVerdict({ openPrOnHead: OPEN_PR_UNKNOWN, folderGone: true, unpushed: "abc123 work" }).reason,
+      "folder-gone",
+      "an unreachable GitHub must not keep a dead registration alive",
+    );
   }
 
   // ── 3. Any ONE safety signal clears it; none of them means stranded ─────────────────────────

@@ -2421,7 +2421,7 @@ try {
         // and say nothing), and migrations sort near the end of the list: confirm it against the PR's own
         // file count before "no migration" is believed. A mismatch is "cannot tell", which refuses.
         if (gate.fileListNeedsCount(files.length)) {
-          const changed = Number(await gh(['pr', 'view', prNumber, '--json', 'changedFiles', '--jq', '.changedFiles', '--repo', PHOENIX_REPO]));
+          const changed = Number(await gh(['api', `repos/${PHOENIX_REPO}/pulls/${prNumber}`, '--jq', '.changed_files']));
           if (changed !== files.length) throw new Error(`the PR’s file list came back as ${files.length} of its ${changed} files`);
         }
         const migrations = gate.prMigrationFiles(files);

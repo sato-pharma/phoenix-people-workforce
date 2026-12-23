@@ -81,23 +81,33 @@ function sameBytes(a, b) {
 }
 
 // Link under a temporary name, then rename over the old file: a reader never sees the name missing.
-function replaceWithLink(src, dest) {
+// With `keepCopy` the old file is copied aside first, and the copy's path is returned.
+//
+// 🔴 THE COPY IS MADE ONLY ONCE THE LINK EXISTS, AND A RUN THAT REPLACES NOTHING LEAVES NONE. These files
+// hold production keys. The copy used to come first, so where a link cannot be made every session-start
+// sweep left one more dated copy of the secrets beside a file it had not replaced, and said nothing.
+function replaceWithLink(src, dest, { keepCopy = false } = {}) {
   const tmp = `${dest}.link-${process.pid}-${Date.now()}`;
   fs.linkSync(src, tmp);
+  let aside = null;
   try {
+    if (keepCopy) aside = copyAside(dest);
     fs.renameSync(tmp, dest);
+    return aside;
   } catch (err) {
-    try {
-      fs.unlinkSync(tmp);
-    } catch {
-      // nothing left to tidy
+    // `dest` was not replaced, so it still holds its own bytes and the copy of them is not needed.
+    for (const leftover of [tmp, aside]) {
+      try {
+        if (leftover) fs.unlinkSync(leftover);
+      } catch {
+        // nothing left to tidy
+      }
     }
     throw err;
   }
 }
 
-// Copy a file a link is about to replace to a dated name beside it. The copy is made BEFORE the link,
-// and never over an existing file, so a failure here leaves the worktree's file exactly as it was.
+// Copy a file a link is about to replace to a dated name beside it, never over an existing file.
 function copyAside(dest) {
   const stamp = new Date().toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
   const aside = `${dest}.replaced-${stamp}`;
@@ -132,11 +142,8 @@ export function provisionEnvFile(src, dest, { force = false, dryRun = false, onS
   if (dryRun) return d ? "would-relink" : "would-link";
   try {
     if (d) {
-      if (onlyCopy) {
-        const aside = copyAside(dest);
-        if (onSetAside) onSetAside(aside);
-      }
-      replaceWithLink(src, dest);
+      const aside = replaceWithLink(src, dest, { keepCopy: onlyCopy });
+      if (aside && onSetAside) onSetAside(aside);
     } else fs.linkSync(src, dest);
     return d ? "relinked" : "linked";
   } catch {

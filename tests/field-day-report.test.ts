@@ -218,6 +218,14 @@ export function runFieldDayReportTests() {
   const plain = accuracy(summary);
   assert.ok(plain.within25 <= plain.within100 && plain.within100 <= plain.places, "🔴 a numerator never prints above its denominator");
   assert.deepEqual(plain, { places: 6, within25: 6, within100: 6 }, "and the plain fixture reads its own reps");
+  // A place with no GPS reading is in the denominator and in neither count, so the sentence names it: otherwise
+  // it reads to the Chief Executive as a poor reading that was in fact never taken.
+  const unread = fixture();
+  unread.groups[0].reps[0] = { ...unread.groups[0].reps[0], places: 3, readings: [4] };
+  assert.match(renderSummaryPage(unread as never), /2 have no GPS reading on record and are in neither figure\./, "🔴 places with no reading are said, never left to look imprecise");
+  unread.groups[0].reps[0] = { ...unread.groups[0].reps[0], places: 2, readings: [4] };
+  assert.match(renderSummaryPage(unread as never), /1 has no GPS reading on record and is in neither figure\./);
+  assert.doesNotMatch(renderSummaryPage(fixture() as never), /no GPS reading on record/, "and nothing is said on a day when every place has one");
   // A rep whose readings outnumber its places (a malformed read) is clamped, never printed past the denominator.
   const overfull = fixture();
   overfull.groups[0].reps[0] = { ...overfull.groups[0].reps[0], places: 1, readings: [1, 2, 3, 4] };

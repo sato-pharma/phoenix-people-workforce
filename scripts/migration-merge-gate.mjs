@@ -236,7 +236,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       .filter((l) => l.trim())
       .map((l) => JSON.parse(l));
     if (fileListNeedsCount(files.length)) {
-      const changed = Number(gh(['pr', 'view', pr, '--json', 'changedFiles', '--jq', '.changedFiles', '--repo', repo]).trim());
+      const changed = Number(gh(['api', `repos/${repo}/pulls/${pr}`, '--jq', '.changed_files']).trim());
       if (changed !== files.length) {
         throw new Error(`the file list came back as ${files.length} of the PR's ${Number.isFinite(changed) ? changed : 'unread'} files`);
       }

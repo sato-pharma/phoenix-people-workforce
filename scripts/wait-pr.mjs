@@ -39,6 +39,7 @@ import { readFileSync } from 'node:fs';
 import { gh } from './lib/rollup-exec.mjs';
 import { readStatusCheckRollup } from './lib/rollup-github.mjs';
 import { REPO, readProtectionContexts } from './required-check-names.mjs';
+import { latestRunPerName } from './rollup-check-state.mjs';
 
 import { refuseUnknownFlags } from "./lib/refuse-arguments.mjs";
 
@@ -87,8 +88,8 @@ function say(line) {
   console.log(`[wait-pr #${pr}] ${line}`);
 }
 
-/** Failed GitHub reads in a row (30 s apart) that end the wait at exit 8. One or two are a blip. */
-const UNREADABLE_LIMIT = 3;
+/** Failed GitHub reads in a row (30 s apart) that end the wait at exit 8: about five minutes, so a blip is ridden out. */
+const UNREADABLE_LIMIT = 10;
 
 /** One REST check entry in the five buckets `gh pr checks` used, so the verdict below reads them unchanged. */
 function bucketOf(entry) {
@@ -98,6 +99,18 @@ function bucketOf(entry) {
   if (state === 'CANCELLED') return 'cancel';
   if (['FAILURE', 'ERROR', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'].includes(state)) return 'fail';
   return 'pending';
+}
+
+/**
+ * The head commit's checks as rows of name and bucket, ONE PER NAME: the latest run.
+ *
+ * 🔴 REST LISTS EVERY RUN OF A CHECK, `gh pr checks` LISTED THE LATEST. A required check that was
+ * cancelled or failed and then re-run green is on the commit twice, and the old run read as red (exit 3) or
+ * as never settling (exit 7) on a PR whose gate had passed. `latestRunPerName` drops only a run a LATER
+ * one replaced; a pair it cannot order keeps the one that blocks.
+ */
+function rowsOfRollup(rollup) {
+  return latestRunPerName(rollup).map((entry) => ({ name: String(entry.name ?? entry.context ?? ''), bucket: bucketOf(entry) }));
 }
 
 // ---------------------------------------------------------------------------- the gate, read live
@@ -132,8 +145,8 @@ const ABSENT = 'absent';
  * it. Filtering the listing down to the names that exist made "nothing pending among the rows that
  * exist" true, and the script printed GREEN on a head whose `static` was still running while
  * mergeStateStatus was BLOCKED. A name that is not in the listing is an unfinished check, not an
- * absent one. Every row of a name is kept (a re-run can list one twice), so a stale fail is never
- * collapsed away behind a pass.
+ * absent one. Every row handed in is kept; the live read hands in one per name, its latest run
+ * (`rowsOfRollup`), so nothing here has to choose between two.
  */
 function requiredRows(checks) {
   return required.flatMap((name) => {
@@ -152,7 +165,7 @@ function read() {
       mergedAt: p.mergedAt ?? null,
       state: p.state ?? '',
       head: p.head ?? '',
-      buckets: requiredRows(p.checks ?? []),
+      buckets: requiredRows(p.rollup ? rowsOfRollup(p.rollup) : (p.checks ?? [])),
     };
   }
   // 🔴 OVER REST, AND A FAILED READ IS ITS OWN READING. The two reads here were `gh pr view` and
@@ -174,7 +187,7 @@ function read() {
     mergedAt: pull.merged_at ?? null,
     state: pull.merged_at ? 'MERGED' : String(pull.state ?? '').toUpperCase(),
     head,
-    buckets: requiredRows(rollup.map((entry) => ({ name: entry.name ?? entry.context ?? '', bucket: bucketOf(entry) }))),
+    buckets: requiredRows(rowsOfRollup(rollup)),
   };
 }
 

@@ -717,8 +717,8 @@ if (args.includes("--remove")) {
   if (verdict.reason === "open-pr-unknown") {
     console.error("  REFUSED — GitHub could not be asked whether a PR is OPEN on " + entry.branch + ".");
     fail(
-      "deleting that branch would close an open PR and discard its work, and no other check here can " +
-        "see one. Nothing was removed: run this again once `gh api` answers.",
+      "an open PR there is work somebody is still waiting on, and no other check here can see one. " +
+        "Nothing was removed: run this again once `gh api` answers.",
     );
   }
 

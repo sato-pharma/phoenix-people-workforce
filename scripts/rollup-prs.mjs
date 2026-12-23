@@ -812,7 +812,18 @@ if (openRollupPrs.length > 0) {
 // wearing a later timestamp. Measured the same day: #4907's head moved TWICE inside fifteen minutes
 // while its checks ran. So every poll carries the sha it expects, and a member whose head moved — or
 // which is no longer open — goes STALE and is never built from.
-const memberState = new Map(group.map((p) => [
+//
+// 🔴 A MEMBER GITHUB READS AS DIRTY IS LEFT OUT BEFORE THE WAIT. GitHub starts no pull-request run on a PR
+// that conflicts with its base, so its checks never report and the wait ran its whole length for nothing.
+/** Members git would not merge, each with the reason the verdict and the report give. */
+const leftOut = group
+  .filter((p) => p.mergeStateStatus === 'DIRTY')
+  .map((p) => ({ number: p.number, why: 'conflicts with main' }));
+for (const { number } of leftOut) {
+  console.log(`[rollup] #${number} left out — GitHub reads it as conflicting with main (DIRTY), so no checks will run on it. `
+    + 'It needs main merged into it before anything can carry it.');
+}
+const memberState = new Map(group.filter((p) => p.mergeStateStatus !== 'DIRTY').map((p) => [
   p.number,
   { number: p.number, red: p.redChecks, pending: p.pendingChecks, stale: null, sha: p.headRefOid, headCommittedAt: p.headCommittedAt ?? null },
 ]));
@@ -956,8 +967,6 @@ function abandon(lines) {
 
 const carried = [];
 const skipped = [];
-/** Members left out because their commit does not merge onto `main` — not gone, not moved: conflicted. */
-const conflicted = [];
 // `buildGroup`, never `group`: the wait above is what tells the two apart, and a member whose checks
 // never finished green must not reach a `git merge` here.
 for (const pr of buildGroup) {
@@ -985,7 +994,12 @@ for (const pr of buildGroup) {
     console.log(`[rollup] #${pr.number} skipped — its branch and its commit are both gone, which is what merging mid-build looks like.`);
     continue;
   }
-  const merged = git(['merge', '--no-edit', '-m', `rollup: #${pr.number} — ${pr.title}`, pr.headRefOid], { cwd: root, allowFail: true });
+  let mergeSaid = '';
+  const merged = git(['merge', '--no-edit', '-m', `rollup: #${pr.number} — ${pr.title}`, pr.headRefOid], {
+    cwd: root,
+    allowFail: true,
+    onFail: (reason) => { mergeSaid = reason; },
+  });
   if (merged === null) {
     // 🔴 THAT ONE MEMBER IS LEFT OUT, AND THE BUILD CARRIES ON. Members are disjoint from EACH OTHER, so
     // a merge that fails here is a member that conflicts with `main` — it is behind a change `main` made
@@ -993,27 +1007,36 @@ for (const pr of buildGroup) {
     // that PR alone, which a conflicted PR cannot do; GitHub's own reading of it (`mergeStateStatus`) was
     // printed in the report and never used. Nothing is resolved here: the half-made merge is aborted,
     // so the tree is clean for the next member, and the PR waits for its own repair.
+    // Unmerged paths are what a conflict leaves. A failure without them (a lock, a timeout) is not one, and
+    // calling it a conflict sent the reader to resolve something that does not exist: git's words are printed.
+    const conflicts = git(['diff', '--name-only', '--diff-filter=U'], { cwd: root, allowFail: true });
     git(['merge', '--abort'], { cwd: root, allowFail: true });
-    conflicted.push(pr.number);
-    console.log(`[rollup] #${pr.number} left out — it does not merge cleanly onto main (GitHub reads it `
-      + `${pr.mergeStateStatus ?? 'UNKNOWN'}). It needs main merged into it before anything can carry it.`);
+    leftOut.push({ number: pr.number, why: conflicts ? 'conflicts with main' : 'could not be merged by git' });
+    console.log(conflicts
+      ? `[rollup] #${pr.number} left out — it conflicts with main in ${conflicts.split(/\r?\n/).join(', ')}. `
+        + 'It needs main merged into it before anything can carry it.'
+      : `[rollup] #${pr.number} left out — git could not merge it, and not for a conflict: ${mergeSaid}`);
     continue;
   }
   carried.push(pr);
 }
 
-const verdict = rollupBuildVerdict({ carried: carried.length, skipped });
-if (verdict.kind === 'abandon') {
-  abandon([
-    verdict.why,
-    ...(conflicted.length > 0 ? [`${conflicted.map((n) => `#${n}`).join(', ')} left out for a conflict with main.`] : []),
-  ]);
-}
+const verdict = rollupBuildVerdict({ carried: carried.length, skipped, leftOut });
+if (verdict.kind === 'abandon') abandon([verdict.why]);
 
 // 🔴 A PUSH THAT FAILS PUTS THE FOLDER BACK TOO. It used to throw from here with the folder still on the
 // roll-up branch, the restore below never reached: the 2026-09-30 stranding, by way of a timeout.
-if (git(['push', '--quiet', '--set-upstream', 'origin', branch], { cwd: root, allowFail: true }) === null) {
-  abandon([`the push of ${branch} did not go through. If the branch does show on GitHub, delete it there before the next run.`]);
+let pushSaid = '';
+const pushed = git(['push', '--quiet', '--set-upstream', 'origin', branch], {
+  cwd: root,
+  allowFail: true,
+  onFail: (reason) => { pushSaid = reason; },
+});
+if (pushed === null) {
+  abandon([
+    `the push of ${branch} did not go through: ${pushSaid}`,
+    'If the branch does show on GitHub, delete it there before the next run.',
+  ]);
 }
 
 // 🔴 BACK WHERE WE STARTED, ON THE SUCCESS PATH TOO. `abandon()` restored `startedOn` and the happy

@@ -112,7 +112,7 @@ function answers(
 ): Array<[string, string | null]> {
   return [
     ["/files", files === null ? null : fileLines(files)],
-    ["--json changedFiles", changedFiles === null ? null : String(changedFiles)],
+    ["--jq .changed_files", changedFiles === null ? null : String(changedFiles)],
     ["headRefOid,baseRefName", JSON.stringify({ headRefOid: SHA, baseRefName: "main" })],
     [`contents/scripts/lib/migration-inventory.ts?ref=${SHA}`, inventoryContents(acknowledged)],
   ];
