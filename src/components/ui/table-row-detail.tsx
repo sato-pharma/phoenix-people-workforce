@@ -32,20 +32,26 @@ export function rowDetailToggleProps(id: string, open: boolean) {
 export function TableRowDetail({
   children,
   className,
+  closed = false,
   colSpan,
   id,
+  stacked = false,
 }: {
   children: ReactNode;
   /** Padding or text classes for the panel's cell. Never a background — the panel wears its row's. */
   className?: string;
+  /** Kept in the page but not shown, for a panel whose own state must outlive a close. */
+  closed?: boolean;
   /** Every column of the table, so the panel spans the whole row. */
   colSpan: number;
   /** The id the opening row names in `aria-controls`. */
   id?: string;
+  /** For a table whose rows stack as blocks below `md`: the panel stacks with them. */
+  stacked?: boolean;
 }) {
   return (
-    <tr data-row-detail="" id={id}>
-      <td className={cn("min-w-0 break-words px-3 pb-3 pt-1 align-top", className)} colSpan={colSpan}>
+    <tr className={closed ? "hidden" : stacked ? "block md:table-row" : undefined} data-row-detail="" id={id}>
+      <td className={cn("min-w-0 break-words px-3 pb-3 pt-1 align-top", stacked && "block md:table-cell", className)} colSpan={colSpan}>
         {children}
       </td>
     </tr>
