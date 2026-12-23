@@ -1,14 +1,16 @@
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { BadgeCheck, Banknote, Boxes, ClipboardList, Download, Eye, MessageCircle, MessageSquareReply, PackageCheck, ReceiptText, RotateCcw, ShoppingBag, TrendingUp, TriangleAlert, Users } from "lucide-react";
 
 import { AdminCallout, AdminPageHero, AdminStatCard, AdminTableShell } from "@/components/admin/admin-design-system";
 import { SatoslimReturnsUpload } from "./returns-upload";
+import { SatoslimTikTokSpendUpload } from "./tiktok-spend-upload";
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxFieldClassName, phxLabelClassName } from "@/components/ui/form-tokens";
 import type { PhoenixRole } from "@/lib/auth/permissions";
 import { canAnswerSatoslimComments, canManageSatoslimWhatsApp, canSeeSatoslimAdSpend, canSeeSatoslimMetaHealth, canViewSatoslimChats } from "@/lib/satoslim-orders/access";
 import { readSatoslimAdCompareView } from "@/lib/satoslim-orders/meta/ad-compare";
 import { readAdCostsOrNull, readSatoslimAdSpendView } from "@/lib/satoslim-orders/meta/ad-spend";
+import type { AdSpendView } from "@/lib/satoslim-orders/meta/ad-spend-shape";
 import { readSatoslimMetaHealthView } from "@/lib/satoslim-orders/meta/health";
 import { statusLabel } from "@/lib/satoslim-orders/normalize";
 import { shopNowView } from "@/lib/satoslim-orders/shop-now-shape";
@@ -25,6 +27,8 @@ import {
   satoslimPeriodOf,
   type SatoslimPeriod,
 } from "@/lib/satoslim-orders/summary-shape";
+import { readSatoslimTikTokViews, readTikTokCostsOrNull } from "@/lib/satoslim-orders/tiktok/spend";
+import type { AdPlacesView } from "@/lib/satoslim-orders/tiktok/spend-shape";
 import { visitorCampaignsView } from "@/lib/satoslim-orders/visitor-campaigns-shape";
 import { readSatoslimShopNow, readSatoslimVisitorSteps } from "@/lib/satoslim-orders/visitor-steps";
 import { finishedWindow, visitorStepsView, visitorWindow } from "@/lib/satoslim-orders/visitor-steps-shape";
@@ -208,9 +212,14 @@ async function SatoslimVisitorSteps({ from, to, orderDays, seesSpend }: { from: 
   const window = visitorWindow(from, to);
   const finished = window ? finishedWindow(window, cairoToday()) : null;
   // The spend is asked for only when this seat may see it.
-  const [read, costs] = await Promise.all([readSatoslimVisitorSteps(from, to), seesSpend && finished ? readAdCostsOrNull(finished.from, finished.to) : null]);
+  const priced = seesSpend ? finished : null;
+  const [read, costs, tiktok] = await Promise.all([
+    readSatoslimVisitorSteps(from, to),
+    priced ? readAdCostsOrNull(priced.from, priced.to) : null,
+    priced ? readTikTokCostsOrNull(priced.from, priced.to) : null,
+  ]);
   const view = visitorStepsView({ read, from, to, orderDays, now: new Date() });
-  const campaigns = seesSpend && read?.state === "read" && view.cards.length > 0 ? visitorCampaignsView({ campaigns: read.steps.campaigns, finished, costs }) : null;
+  const campaigns = seesSpend && read?.state === "read" && view.cards.length > 0 ? visitorCampaignsView({ campaigns: read.steps.campaigns, finished, costs, tiktok }) : null;
 
   return (
     <section aria-label={VISITOR_TITLE} className="space-y-5">
@@ -243,7 +252,7 @@ async function SatoslimVisitorSteps({ from, to, orderDays, seesSpend }: { from: 
           {campaigns ? (
             <AdminTableShell
               title="Visitors by campaign"
-              description="Which ad brings buyers and which brings people who leave. The cost is Meta's spend divided by the visitors its link brought; TikTok's spend is not in Phoenix. Only the Super Admin sees this table."
+              description="Which ad brings buyers and which brings people who leave. The cost is what Meta or TikTok took divided by the visitors its link brought. Only the Super Admin sees this table."
             >
               <div className="space-y-1 p-4 text-sm text-slate-600">
                 {campaigns.notices.map((notice) => (
@@ -288,29 +297,54 @@ const adCostColumns = (first: string): Column[] => [
   { label: "Sales per EGP", width: "11%", align: "right" },
 ];
 
-/**
- * "What the Meta ads cost" (owner, 22 Dec 2026): each campaign's spend beside the live orders it brought, for the period
- * chosen above. Read from the days the hourly job saved; every word and figure is built in
- * src/lib/satoslim-orders/meta/ad-spend-shape.ts (adSpendView), and nothing unread is a zero.
- */
-async function SatoslimAdCosts({ from, to }: { from: string; to: string }) {
-  const view = await readSatoslimAdSpendView(from, to);
+/** The same without Meta's own count, which TikTok's tables have none of. */
+const tiktokCostColumns = (first: string): Column[] => [
+  { label: first, width: "30%" },
+  { label: "Spent", width: "12%", align: "right" },
+  { label: "Orders", width: "9%", align: "right" },
+  { label: "Confirmed", width: "13%", align: "right" },
+  { label: "Cost per order", width: "12%", align: "right" },
+  { label: "Cost per confirmed", width: "12%", align: "right" },
+  { label: "Sales per EGP", width: "12%", align: "right" },
+];
 
+/** What one platform's ads cost: the notices, six cards, the campaigns, then the days. Every word and figure is the view's. */
+function AdCostSection({
+  title,
+  description,
+  daysDescription,
+  empty,
+  readNote,
+  view,
+  columns,
+  exportHref,
+  children,
+}: {
+  title: string;
+  description: string;
+  daysDescription: string;
+  empty: string;
+  readNote: string | null;
+  view: AdSpendView;
+  columns: (first: string) => Column[];
+  exportHref?: string;
+  children?: ReactNode;
+}) {
+  const shown = view.cards.length > 0;
   return (
-    <section aria-label="What the Meta ads cost" className="space-y-5">
-      <AdminTableShell
-        title="What the Meta ads cost"
-        description="Facebook and Instagram spend as Meta reports it, before any tax, read every hour, beside the live orders each campaign brought. Confirmed means the buyer confirmed the order, not that it was delivered and paid; the newest buyers may not have answered yet. TikTok's spend is not here."
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4">
-          <p className="text-sm text-slate-600">{view.readAt ? `Last read from Meta on ${view.readAt} (Cairo).` : null}</p>
-          {view.cards.length > 0 ? (
-            <a href={`/api/admin/satoslim/ad-costs/export?from=${from}&to=${to}`} download className={phxButtonGhostClassName}>
-              <Download className="h-4 w-4" aria-hidden="true" />
-              Export what the ads cost (Excel)
-            </a>
-          ) : null}
-        </div>
+    <section aria-label={title} className="space-y-5">
+      <AdminTableShell title={title} description={description}>
+        {readNote || (exportHref && shown) ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4">
+            <p className="text-sm text-slate-600">{readNote}</p>
+            {exportHref && shown ? (
+              <a href={exportHref} download className={phxButtonGhostClassName}>
+                <Download className="h-4 w-4" aria-hidden="true" />
+                Export what the ads cost (Excel)
+              </a>
+            ) : null}
+          </div>
+        ) : null}
         {view.notices.length > 0 ? (
           <div className="space-y-3 p-4">
             {view.notices.map((notice) => (
@@ -320,7 +354,7 @@ async function SatoslimAdCosts({ from, to }: { from: string; to: string }) {
             ))}
           </div>
         ) : null}
-        {view.cards.length > 0 ? (
+        {shown ? (
           <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
             {view.cards.map((card, index) => {
               const { icon: Icon, tone } = AD_COST_CARDS[index % AD_COST_CARDS.length];
@@ -337,17 +371,86 @@ async function SatoslimAdCosts({ from, to }: { from: string; to: string }) {
             ))}
           </ul>
         ) : null}
-        {view.cards.length > 0 ? <FitTable wide columns={adCostColumns("Campaign")} rows={view.rows} empty="Meta reports no spend in this period." /> : null}
+        {shown ? <FitTable wide columns={columns("Campaign")} rows={view.rows} empty={empty} /> : null}
+        {children}
       </AdminTableShell>
 
       {view.daily.rows.length > 1 ? (
-        <AdminTableShell
-          title={view.daily.by === "month" ? "What the Meta ads cost, by month" : "What the Meta ads cost, by day"}
-          description="Newest first, in Cairo days: the spend, and every order Facebook and Instagram brought, with a campaign number or without."
-        >
-          <FitTable wide columns={adCostColumns(view.daily.by === "month" ? "Month" : "Day")} rows={view.daily.rows} empty="Meta reports no spend in this period." />
+        <AdminTableShell title={`${title}, by ${view.daily.by === "month" ? "month" : "day"}`} description={daysDescription}>
+          <FitTable wide columns={columns(view.daily.by === "month" ? "Month" : "Day")} rows={view.daily.rows} empty={empty} />
         </AdminTableShell>
       ) : null}
+    </section>
+  );
+}
+
+/**
+ * "What the Meta ads cost" (owner, 22 Dec 2026): each campaign's spend beside the live orders it brought, for the period
+ * chosen above. Read from the days the hourly job saved; every word and figure is built in
+ * src/lib/satoslim-orders/meta/ad-spend-shape.ts (adSpendView), and nothing unread is a zero.
+ */
+async function SatoslimAdCosts({ from, to }: { from: string; to: string }) {
+  const view = await readSatoslimAdSpendView(from, to);
+  return (
+    <AdCostSection
+      title="What the Meta ads cost"
+      description="Facebook and Instagram spend as Meta reports it, before any tax, read every hour, beside the live orders each campaign brought. Confirmed means the buyer confirmed the order, not that it was delivered and paid; the newest buyers may not have answered yet."
+      daysDescription="Newest first, in Cairo days: the spend, and every order Facebook and Instagram brought, with a campaign number or without."
+      empty="Meta reports no spend in this period."
+      readNote={view.readAt ? `Last read from Meta on ${view.readAt} (Cairo).` : null}
+      view={view}
+      columns={adCostColumns}
+      exportHref={`/api/admin/satoslim/ad-costs/export?from=${from}&to=${to}`}
+    />
+  );
+}
+
+/**
+ * "What the TikTok ads cost" and "Meta and TikTok, side by side" (owner, 23 Dec 2026: "Build TikTok ad cost"). Read from the
+ * saved days; every word and figure is built in src/lib/satoslim-orders/tiktok/spend-shape.ts, and nothing unread is a zero.
+ * Until Phoenix can read the TikTok ad account itself, the spend comes from a report file loaded here.
+ */
+async function SatoslimTikTokAdCosts({ from, to }: { from: string; to: string }) {
+  const { connected, places, spend } = await readSatoslimTikTokViews(from, to);
+  return (
+    <>
+      <AdCostSection
+        title="What the TikTok ads cost"
+        description={`TikTok spend before any tax, ${connected ? "read every hour" : "from a report file until Phoenix can read the TikTok ad account itself"}, beside the live orders each campaign brought. A TikTok ad's link carries its campaign's name, so an order is tied to its campaign by the name. Confirmed means the buyer confirmed the order, not that it was delivered and paid.`}
+        daysDescription="Newest first: the spend, and every order TikTok brought, with a campaign name or without."
+        empty="TikTok reports no spend in this period."
+        readNote={connected && spend.readAt ? `Last read from TikTok on ${spend.readAt} (Cairo).` : null}
+        view={spend}
+        columns={tiktokCostColumns}
+      >
+        {connected ? null : <SatoslimTikTokSpendUpload />}
+      </AdCostSection>
+      {places ? <SatoslimAdPlaces view={places} /> : null}
+    </>
+  );
+}
+
+function SatoslimAdPlaces({ view }: { view: AdPlacesView }) {
+  return (
+    <section aria-label="Meta and TikTok, side by side">
+      <AdminTableShell
+        title="Meta and TikTok, side by side"
+        description="The same days for both, never added together. The sentences set the two against each other week by week over every day both are held, not only the days chosen above, so a dear week counts against both alike."
+      >
+        <div className="space-y-1 p-4 text-sm text-slate-600">
+          {view.notices.map((notice) => (
+            <p key={notice} className="break-words">
+              {notice}
+            </p>
+          ))}
+          {view.verdicts.map((verdict) => (
+            <p key={verdict} className="break-words font-semibold text-slate-900">
+              {verdict}
+            </p>
+          ))}
+        </div>
+        {view.rows.length > 0 ? <FitTable wide columns={tiktokCostColumns("Where")} rows={view.rows} empty="" /> : null}
+      </AdminTableShell>
     </section>
   );
 }
@@ -768,6 +871,7 @@ export async function SatoslimDashboard({
 
       {/* What the ads cost is the Super Admin's alone too: not drawn, and not read, for any other seat. */}
       {canSeeSatoslimAdSpend(role) ? <SatoslimAdCosts from={from} to={to} /> : null}
+      {canSeeSatoslimAdSpend(role) ? <SatoslimTikTokAdCosts from={from} to={to} /> : null}
       {canSeeSatoslimAdSpend(role) ? <SatoslimAdCompare /> : null}
 
       {/* Meta account health is the Super Admin's alone (owner, 8 Dec 2026): not drawn, and not read, for any other seat. */}

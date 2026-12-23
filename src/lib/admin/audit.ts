@@ -565,6 +565,8 @@ export type AuditEntityType =
   | "satoslim_returns_export"
   | "satoslim_orders_export"
   | "satoslim_ad_costs_export"
+  // Added 23 Dec 2026: a TikTok Ads Manager report loaded on /admin/satoslim, what each campaign spent each day.
+  | "satoslim_tiktok_spend_upload"
   // The Satoslim WhatsApp bot's settings, template, questions and replies (/admin/satoslim/whatsapp, Super Admin only).
   | "satoslim_whatsapp_bot"
   // Added 15 Dec 2026: a Satoslim chat marked answered by the team, or put back on the waiting list.

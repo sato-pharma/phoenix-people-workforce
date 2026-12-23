@@ -210,23 +210,36 @@ function theCampaignTableNeverPricesADayStillGrowing() {
   const spent = [campaign("120253094363480541", "Winter", 1000), campaign("120253079545660541", "Moms", 600), campaign("120253000000000541", "No link", 90)];
   const costs = (over: object = {}) => parseAdCosts({ campaigns: spent, held_from: "2025-12-01", held_to: "2026-12-30", ...finished, ...over });
   const { campaigns } = steps();
-  const view = visitorCampaignsView({ campaigns, finished, costs: costs() });
+  const view = visitorCampaignsView({ campaigns, finished, costs: costs(), tiktok: null });
   assert.deepEqual(view.rows.map((cells) => [cells[0].split(" · ")[0], cells[1], cells[4], cells[5], cells[6]]), [
     ["Winter", "400", "2", "0.5", "2.50 EGP"],
     ["Moms", "300", "20", "6.7", "2.00 EGP"],
     ["photos winter discount", "200", "8", "4.0", "Not known"],
     ["No campaign on the link", "15", "None", "None", "Not known"],
     ["No link", "None", "None", "Not known", "Not known"],
-  ], "spend meets visitors on Meta's number; TikTok's price is not known; money that brought nobody keeps its line");
+  ], "spend meets visitors on Meta's number; a TikTok price not held is not known; money that brought nobody keeps its line");
+  assert.match(view.notices.join(" "), /does not hold TikTok's spend for all of these days/);
+
+  const tiktok = (over: object = {}) =>
+    parseAdCosts({ campaigns: [campaign("photos winter discount", "Photos Winter  Discount", 300), campaign("menna", "Menna", 70)], held_from: "2026-10-01", held_to: "2026-12-30", ...finished, ...over });
+  const both = visitorCampaignsView({ campaigns, finished, costs: costs(), tiktok: tiktok() });
+  assert.deepEqual(both.rows.filter((cells) => cells[0].endsWith(" · TikTok")).map((cells) => [cells[0], cells[1], cells[6]]), [
+    ["Photos Winter  Discount · TikTok", "200", "1.50 EGP"],
+    ["Menna · TikTok", "None", "Not known"],
+  ], "TikTok's spend meets its visitors on the campaign's name, and money that brought nobody keeps its line");
+  assert.equal(both.notices.length, 1);
+  const twoSpellings = [{ tag: "photos winter discount", counts: [200, 90, 20, 8] as [number, number, number, number] }, { tag: "Photos Winter Discount", counts: [100, 40, 9, 2] as [number, number, number, number] }];
+  assert.deepEqual(visitorCampaignsView({ campaigns: twoSpellings, finished, costs: costs(), tiktok: tiktok() }).rows.slice(0, 2).map((cells) => cells[6]), ["1.00 EGP", "1.00 EGP"], "🔴 one name on two links shares one spend, never the whole of it twice");
+  assert.ok(visitorCampaignsView({ campaigns, finished, costs: costs(), tiktok: tiktok({ to: "2026-12-24" }) }).rows.every((cells) => !cells[0].includes("Menna")), "🔴 TikTok's spend of other days makes no price and no line");
   assert.match(view.verdict ?? "", /^Look first at Winter · .*: 400 visitors and 2 orders, 0\.5 for every 100, against 3\.3 for all campaigns together\.$/);
-  assert.equal(visitorCampaignsView({ campaigns: [{ tag: "a", counts: [40, 30, 3, 0] }, { tag: "b", counts: [60, 50, 9, 5] }], finished, costs: costs() }).verdict, null, "🔴 a handful of visitors accuses no campaign");
+  assert.equal(visitorCampaignsView({ campaigns: [{ tag: "a", counts: [40, 30, 3, 0] }, { tag: "b", counts: [60, 50, 9, 5] }], finished, costs: costs(), tiktok: null }).verdict, null, "🔴 a handful of visitors accuses no campaign");
 
   for (const other of [null, costs({ to: "2026-12-24" })]) {
-    const unpriced = visitorCampaignsView({ campaigns, finished, costs: other });
+    const unpriced = visitorCampaignsView({ campaigns, finished, costs: other, tiktok: null });
     assert.ok(unpriced.rows.every((cells) => cells[6] === "Not known"), "🔴 spend of other days never makes a price");
     assert.match(unpriced.notices.join(" "), /no cost per visitor is shown/);
   }
-  const none = visitorCampaignsView({ campaigns: null, finished: null, costs: null });
+  const none = visitorCampaignsView({ campaigns: null, finished: null, costs: null, tiktok: null });
   assert.deepEqual([none.rows, none.verdict, none.notices.length], [[], null, 1]);
 }
 
@@ -261,7 +274,7 @@ async function theLiveCountSaysPeopleAndTimesApart() {
 function theWiringHolds() {
   const dashboard = readFileSync(new URL("../src/components/admin/satoslim/satoslim-dashboard.tsx", import.meta.url), "utf8").replace(/\s+/g, " ");
   assert.ok(dashboard.includes("</AdminTableShell> } > {/* The campaign table inside carries the ad spend, so it is the Super Admin's alone. */} <SatoslimVisitorSteps from={from} to={to} orderDays={read.ok ? read.summary.days : null} seesSpend={canSeeSatoslimAdSpend(role)} /> </Suspense>"), "drawn after the page, so Google never holds it; 🔒 the spend follows its own access rule");
-  assert.ok(dashboard.includes("seesSpend && finished ? readAdCostsOrNull(") && dashboard.includes('seesSpend && read?.state === "read"'), "🔒 the spend is neither read nor drawn for any other seat");
+  assert.ok(dashboard.includes("const priced = seesSpend ? finished : null;") && dashboard.includes("priced ? readAdCostsOrNull(") && dashboard.includes("priced ? readTikTokCostsOrNull(") && dashboard.includes('seesSpend && read?.state === "read"'), "🔒 the spend is neither read nor drawn for any other seat");
   assert.ok(dashboard.includes("{to >= today ? ( <Suspense"), "the live count is shown only when the period holds today");
 }
 

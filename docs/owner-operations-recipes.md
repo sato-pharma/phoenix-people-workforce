@@ -1334,6 +1334,30 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   count, because no link could carry them). Some of its ads carry a fixed word (`conv_broad`) or
   nothing where the number should be. The cure is in the ad's link, on the agency's side: `utm_campaign={{campaign.id}}`.
 
+### What each Satoslim order costs in TikTok ads ("load the TikTok report", "connect TikTok", "is TikTok dearer than Meta")
+
+- **Where:** "What the TikTok ads cost" and "Meta and TikTok, side by side" on `/admin/satoslim`, under Meta's section. The
+  Super Admin's alone (`canSeeSatoslimAdSpend`). "Visitors by campaign" takes TikTok's price from the same days.
+- **How an order meets its campaign:** a TikTok ad's link carries the campaign's NAME, never its number, so the two meet on
+  the name, whatever its spaces and capitals (`phx_satoslim_tiktok_costs`, `tiktokNameKey`). A campaign renamed on TikTok
+  after its link was made is said by name on the page; the cure is TikTok's old name back, or a new link.
+- **Two ways in, one at a time.**
+  1. **A report file, today.** In TikTok Ads Manager: Analytics, Custom reports, a report with the dimensions Campaign name and
+     By Day and the metric Cost, exported as Excel or CSV. He, or the ads team, sends it; Claude loads it from the code:
+     `saveTikTokReportFile({ bytes, fileName, pounds: true })` (`src/lib/satoslim-orders/tiktok/spend.ts`) then
+     `writeAuditLog` with entity type `satoslim_tiktok_spend_upload`, or the box on the page does both. `pounds` is true only
+     when he or the file says the account is in Egyptian pounds. A file that is not understood whole is refused by line and saves
+     nothing. A file replaces exactly the days it covers, and may not leave a gap beside the days already held.
+  2. **TikTok itself, every hour.** Needs an app on TikTok's Business API (`business-api.tiktok.com`, review takes a few working
+     days) with Ad Account Management and Reporting, then the ad account's OWNER approves the app's link once. The token and
+     the ad account's number go to Railway as `TIKTOK_MARKETING_ACCESS_TOKEN` and `TIKTOK_ADVERTISER_IDS`; no session ever
+     types, reads or prints the token. From then on the file box disappears and the hourly run replaces the days by TikTok's
+     own hours, filed by Cairo day, back to 1 Oct 2026. 🔴 It was written from TikTok's documentation and had met no real
+     account on 23 Dec 2026: the first run is read by hand against Ads Manager before any figure of it is repeated.
+- **Proof:** `select held_from, held_to, last_read_at, last_error, report_name, report_loaded_at from satoslim_tiktok_spend_state`,
+  and `select day, sum(spend) from satoslim_tiktok_spend_days group by day order by day` against Ads Manager.
+- **After any change to its two functions:** the same check file as Meta's, `supabase/scripts/20261223_satoslim_ad_costs_check.sql` on staging.
+
 ### Satoslim shop visitors ("where do the shop's visitors leave", "Google Analytics on the Satoslim shop")
 
 - **Where:** "Where the shop's visitors leave" on the Satoslim dashboard, for the period chosen at the top, for every seat
