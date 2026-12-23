@@ -25,6 +25,7 @@ import { readComment } from "../src/lib/satoslim-orders/comments/reader.ts";
 import {
   answersSince,
   COMMENT_PAUSE_MS,
+  COMMENT_PERSON_KEPT_MS,
   COMMENT_REPLY_MAX_BYTES,
   COMMENT_SENDS_PER_DAY,
   COMMENT_SENDS_PER_RUN,
@@ -47,7 +48,7 @@ import {
   type SatoslimComment,
 } from "../src/lib/satoslim-orders/comments/rules.ts";
 import { commentSwitchProblem, connectionMessage, lastingMessage, previewSatoslimComments, runSatoslimCommentReplies, type CommentRunDeps } from "../src/lib/satoslim-orders/comments/run.ts";
-import { claimComment, clearCommentAlert, forgetOldComments, knownComments, loadCommentOverview, loadCommentSettings, loadCommentTeam, markCommentAnswered, markTeamTold, recentReplies, saveCommentRun, saveCommentSettings, settleComment, untoldTeamComments } from "../src/lib/satoslim-orders/comments/store.ts";
+import { claimComment, clearCommentAlert, COMMENT_LISTED_DAYS, COMMENT_TEAM_DAYS, forgetOldComments, knownComments, loadCommentOverview, loadCommentSettings, loadCommentTeam, markCommentAnswered, markTeamTold, recentReplies, saveCommentRun, saveCommentSettings, settleComment, untoldTeamComments } from "../src/lib/satoslim-orders/comments/store.ts";
 import { ringTeamBell } from "../src/lib/satoslim-orders/comments/team-bell.ts";
 import { SATOSLIM_META_PAGE_ID } from "../src/lib/satoslim-orders/meta/health-shape.ts";
 import { SATOSLIM_OFFERS } from "../src/lib/satoslim-orders/whatsapp/rules.ts";
@@ -908,6 +909,16 @@ async function testSecondLook(): Promise<void> {
   assert.equal([...keptCommentText("😀".repeat(400))].length, 300, "cut between characters, never inside one");
 }
 
+/** The public privacy page tells strangers, and Meta, how long their words are kept: it may never say another number. */
+function testPrivacyPage(): void {
+  const page = readFileSync(new URL("../app/privacy/page.tsx", import.meta.url), "utf8").replace(/&apos;/g, "'").replace(/\s+/g, " ");
+  const personDays = COMMENT_PERSON_KEPT_MS / (24 * 60 * 60 * 1000);
+  for (const sentence of [
+    `We delete the text and the link after ${COMMENT_LISTED_DAYS} days, or after ${COMMENT_TEAM_DAYS} days if your comment went to our team.`,
+    `We delete Meta's identifier for you after ${personDays} days, or when our team answers you if that is later, and after ${COMMENT_TEAM_DAYS} days at the latest.`,
+  ]) assert.ok(page.includes(sentence), `the privacy page must say: ${sentence}`);
+}
+
 export async function runSatoslimCommentRepliesTests(): Promise<void> {
   testReading();
   testWording();
@@ -921,4 +932,5 @@ export async function runSatoslimCommentRepliesTests(): Promise<void> {
   await testReadingPages();
   await testMeta();
   await testStore();
+  testPrivacyPage();
 }
