@@ -20,8 +20,11 @@ import {
 import { PHARMACY_NAME_MAX, type ProductAvailability } from "@/lib/phoenix-crm/entry-rules";
 import { pharmacyCodesOnScreen, pharmacyDetailsNeeded, pharmacyDetailsProblem } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { SAMPLE_MATERIALS, type SamplesGiven } from "@/lib/phoenix-crm/samples";
+import { raisesVisitAsk } from "@/lib/phoenix-crm/visit-ask-rules";
 import {
+  addedStockAnswers,
   VISIT_DETAIL_COMMENT_MAX,
+  VISIT_DETAIL_DOUBLE_VISIT_NOTE,
   VISIT_DETAIL_EDIT_AGAIN,
   VISIT_DETAIL_EDIT_PROMPT,
   visitDetailEditedLine,
@@ -70,8 +73,9 @@ import { cn } from "@/lib/utils";
  * 🔴 A PHARMACY ADDED HERE NEEDS ITS CODE AND ITS LOCATION, AS AT THE DOOR (owner, 6 Dec 2026: "the
  * pharmacy is optional, but if will enter its data must enter all what I said"). The two code boxes and
  * the Capture location button appear the moment he types a name, each only while that pharmacy does not
- * hold it yet, and the check is the save's own (`pharmacyDetailsProblem`). The stock answers alone ask
- * nothing here: they may belong to a pharmacy named long before the rule.
+ * hold it yet, and the check is the save's own (`pharmacyDetailsProblem`). On a visit that already names
+ * a pharmacy the stock answers ask nothing: they may belong to one named long before the rule. On a
+ * visit that names none, a stock answer he ADDS needs the pharmacy too, or it would belong to nobody.
  */
 
 /** One product's shelf answer, the same two-chip row the visit form uses. */
@@ -154,7 +158,9 @@ function DetailForm({
   const pharmacyCodesShown = pharmacyCodesOnScreen(pharmacyCodes, namingPharmacy ? pharmacyNeeds.openCodes : []);
   const pharmacyEntry = {
     name: namingPharmacy ? pharmacyName : null,
-    stockAnswers: 0,
+    // A stock answer ADDED to a visit that names no pharmacy needs the pharmacy too, as at the door; a
+    // visit that already names one is never held up (`addedStockAnswers`, the save's own count).
+    stockAnswers: form.pharmacyAddable ? addedStockAnswers(form.availability, availability) : 0,
     codes: { pharmaOverseas: pharmacyCodesShown.pharma_overseas, ibnSina: pharmacyCodesShown.ibn_sina },
     pinCaptured: namingPharmacy && pharmacyNeeds.needsPin && pharmacyPin !== null,
   };
@@ -166,8 +172,16 @@ function DetailForm({
   const lineProducts = form.productFamilies.flatMap((family) => family.products);
   const leftItems = [...lineProducts.map((product) => ({ key: product, label: product })), ...SAMPLE_MATERIALS];
 
+  // Tapping the answer that is already chosen clears it, as on Add visit: a mis-tap must not need a
+  // pharmacy named to take back.
   function setStock(product: string, answer: ProductAvailability) {
-    setAvailability((current) => ({ ...current, [product]: answer }));
+    setPharmacyProblemShown(null);
+    setAvailability((current) => {
+      const next = { ...current };
+      if (next[product] === answer) delete next[product];
+      else next[product] = answer;
+      return next;
+    });
   }
 
   /** One tap adds one; past the cap it goes back to none, so a mistake costs one tap, not a reload. */
@@ -308,6 +322,9 @@ function DetailForm({
           </CrmField>
         ) : null}
         {isFollowUp(nextStep) ? <p className="text-xs font-semibold text-slate-500">It comes back to you at this customer&apos;s door next time.</p> : null}
+        {/* On Add visit this step asks his manager by itself; here it is his own note and asks nobody
+            (the write-up notifies no one), so the panel says so and names where the ask is made. */}
+        {raisesVisitAsk(nextStep) ? <p className="break-words text-xs font-semibold leading-5 text-slate-600">{VISIT_DETAIL_DOUBLE_VISIT_NOTE}</p> : null}
       </div>
 
       <div className="grid min-w-0 gap-2">

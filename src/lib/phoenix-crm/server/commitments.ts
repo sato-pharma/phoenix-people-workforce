@@ -2,7 +2,8 @@
  * Phoenix CRM — the read behind the rep's own open commitments (the rules are commitments.ts).
  *
  * ONE read: his seat's visits inside the last twenty-six weeks, with the customer's name embedded, and
- * nothing else. Everything the screen shows is derived from it — which promise is still open, which
+ * nothing else — narrowed to the visits HE is the rep on, because a seat can hold two people and changes
+ * hands. Everything the screen shows is derived from it — which promise is still open, which
  * group it falls in, and the name to print — so there is no second query and nothing new is stored.
  *
  * 🔴 IT IS THE RAW TABLE, NOT `phoenix_crm_countable_visits`, AND THAT IS THE POINT. A visit still
@@ -32,6 +33,7 @@ import { loadSeatCommentFollowUps } from "@/lib/phoenix-crm/server/comment-readi
 import { textOrNull } from "@/lib/phoenix-crm/server/db";
 import { loadPeopleNames } from "@/lib/phoenix-crm/server/people";
 import { describeTerritory, territoryPeople, type TerritorySummary } from "@/lib/phoenix-crm/server/territory";
+import { ownVisitsOf } from "@/lib/phoenix-crm/visit-outcome";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -73,7 +75,7 @@ export async function loadRepCommitments(
       () =>
         getSupabaseAdmin()
           .from("phoenix_crm_visits")
-          .select("id, customer_id, visit_date, captured_at, next_step, next_step_on, customer:phoenix_crm_customers!customer_id(name)")
+          .select("id, customer_id, visit_date, captured_at, next_step, next_step_on, rep_hr_id, customer:phoenix_crm_customers!customer_id(name)")
           .eq("seat_id", seat.seatId)
           .eq("is_test", isTest)
           .is("archived_at", null)
@@ -84,7 +86,14 @@ export async function loadRepCommitments(
     loadSeatCommentFollowUps(seat.seatId, fromDay),
   ]);
 
-  const visits: CommitmentVisitRow[] = rows.map((row) => ({
+  // 🔴 HIS OWN VISITS, NOT THE SEAT'S (`ownVisitsOf`). The seat can hold two people and changes hands, and
+  // a manager's own single visit sits on it too: read seat-wide, a new rep was shown the last rep's promise
+  // under "You set today", and somebody else's later visit to the same customer closed his own.
+  const ownRows = ownVisitsOf(
+    rows.map((row) => ({ ...row, repHrId: textOrNull(row.rep_hr_id) })),
+    viewer.hrId,
+  );
+  const visits: CommitmentVisitRow[] = ownRows.map((row) => ({
     customerId: String(row.customer_id ?? ""),
     customerName: embeddedName(row.customer),
     visitDate: String(row.visit_date ?? ""),
@@ -104,7 +113,7 @@ export async function loadRepCommitments(
         : openCommentFollowUps({
             followUps,
             today,
-            visits: rows.map((row) => ({
+            visits: ownRows.map((row: Row) => ({
               visitId: String(row.id),
               customerId: String(row.customer_id ?? ""),
               customerName: embeddedName(row.customer),

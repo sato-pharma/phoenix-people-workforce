@@ -62,6 +62,24 @@ export type PhoenixCrmVisitRollup = {
   idempotencyKey: string;
 };
 
+/**
+ * Whether a visit SAVED inside the hour belongs in that hour's summary.
+ *
+ * The runner reads by the moment a visit was SAVED, never the time it is dated at: a visit logged with the
+ * place photo taken while validating, or captured with no signal, is dated before its save arrived, and
+ * read by its date it fell in an hour whose summary had already gone out.
+ *
+ * Every visit a person logged belongs. A visit the Super Admin entered for a day the rep missed
+ * (`capture_source = 'admin'`) is dated on that day, so it belongs only when that time is inside the hour
+ * too — exactly the visits of his the summary named before this, and never last week's visit announced
+ * under this hour.
+ */
+export function belongsInRollupWindow(visit: { capturedAt: string | null; captureSource: string | null }, windowStart: Date): boolean {
+  if (visit.captureSource !== "admin") return true;
+  const capturedAt = visit.capturedAt ? Date.parse(visit.capturedAt) : Number.NaN;
+  return Number.isFinite(capturedAt) && capturedAt >= windowStart.getTime();
+}
+
 /** A visit as the runner hands it in — just what is needed to place it in a scope and name it. */
 export type RollupVisitRow = {
   seatId: string | null | undefined;

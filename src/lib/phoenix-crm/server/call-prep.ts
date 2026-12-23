@@ -47,15 +47,18 @@ import { VISIT_PRODUCTS_MAX } from "@/lib/phoenix-crm/entry-rules";
 import { pickLastVisitProducts, type LastVisitProducts } from "@/lib/phoenix-crm/last-visit-products";
 import { LAST_SEEN_WINDOW_DAYS } from "@/lib/phoenix-crm/plan-insight";
 import { isPlanSentForReview } from "@/lib/phoenix-crm/plan-rules";
+import { personKey } from "@/lib/phoenix-crm/scope";
 import { readTestFlag, territoryForRepWrite, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { textOrNull } from "@/lib/phoenix-crm/server/db";
+import { loadSeatDaysOff } from "@/lib/phoenix-crm/server/leave-days";
 import type { ListPlace } from "@/lib/phoenix-crm/server/list";
 import { loadPeopleNames } from "@/lib/phoenix-crm/server/people";
+import { loadPlanHolidays } from "@/lib/phoenix-crm/server/plan-holidays";
 import { loadPlannerInsights } from "@/lib/phoenix-crm/server/plan-insight";
 import { lineProductsByFamily } from "@/lib/phoenix-crm/server/products";
 import { describeTerritory, territoryPeople, type TerritorySummary } from "@/lib/phoenix-crm/server/territory";
 import { loadPlannedDay } from "@/lib/phoenix-crm/server/visits";
-import { pickLastNextStep, type LastNextStep, type LastNextStepRow, type VisitObjection } from "@/lib/phoenix-crm/visit-outcome";
+import { ownVisitsOf, pickLastNextStep, type LastNextStep, type LastNextStepRow, type VisitObjection } from "@/lib/phoenix-crm/visit-outcome";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -107,7 +110,7 @@ function loadPrepVisits(seatId: string, isTest: boolean, today: string): Promise
     () =>
       getSupabaseAdmin()
         .from("phoenix_crm_visits")
-        .select("id, customer_id, visit_date, captured_at, products, next_step, next_step_on, objection, imported_from_ireports360_at")
+        .select("id, customer_id, visit_date, captured_at, products, next_step, next_step_on, objection, imported_from_ireports360_at, rep_hr_id")
         .eq("seat_id", seatId)
         .eq("is_test", isTest)
         .is("archived_at", null)
@@ -129,6 +132,8 @@ async function loadLastSaid(
   today: string,
   visitsRead: Promise<Row[]>,
   lineProductsRead: Promise<readonly string[]>,
+  /** The reader. The next step is HIS promise, so it is picked from his own visits alone (`ownVisitsOf`). */
+  readerHrId: string,
 ): Promise<{
   products: Map<string, LastVisitProducts>;
   nextSteps: Map<string, LastNextStep>;
@@ -150,11 +155,19 @@ async function loadLastSaid(
     capturedAt: String(row.captured_at ?? ""),
   }));
   const lineProducts = await lineProductsRead;
-  const nextStepRows: LastNextStepRow[] = rows.map((row, index) => ({
-    ...base[index],
-    nextStep: textOrNull(row.next_step),
-    nextStepOn: textOrNull(row.next_step_on),
-  }));
+  // 🔴 WHAT HE SAID HE WOULD DO IS READ FROM HIS OWN VISITS. The products and the objection are the
+  // customer's, whoever was at the door, and stay seat-wide; a promise is the person's who made it, so on
+  // a seat two people hold, or one that changed hands, another person's next step is never printed as his
+  // and another person's later visit never closes his.
+  const nextStepRows: LastNextStepRow[] = ownVisitsOf(
+    rows.map((row, index) => ({
+      ...base[index],
+      nextStep: textOrNull(row.next_step),
+      nextStepOn: textOrNull(row.next_step_on),
+      repHrId: textOrNull(row.rep_hr_id),
+    })),
+    readerHrId,
+  );
   const objectionRows: LastObjectionRow[] = rows.map((row, index) => ({ ...base[index], objection: textOrNull(row.objection) }));
   return {
     products: pickLastVisitProducts(
@@ -173,7 +186,22 @@ async function loadLastSaid(
 export async function loadCallPrep(viewer: PhoenixCrmViewer, raw: { seatId: unknown; test: unknown }): Promise<CallPrepView> {
   const { seat, isTest } = territoryForRepWrite(viewer, raw.seatId, readTestFlag(raw.test));
   const today = viewer.visitDay;
-  const date = nextFieldDayAfter(today);
+  // The reads that do not depend on the day start now, beside the two that settle which day it is.
+  const lineProductsRead = lineProductsByFamily(seat.lineName).then((families) => families.map((entry) => entry.family));
+  lineProductsRead.catch(() => undefined);
+  const visitsRead = loadPrepVisits(seat.seatId, isTest, today);
+  visitsRead.catch(() => undefined);
+  // 🔴 A PUBLIC HOLIDAY AND HIS OWN FULL DAY OF APPROVED LEAVE HOLD NO PLAN EITHER — the plan board greys
+  // them and a save that names one is refused (plan-holidays.ts, leave-days.ts). On the evening before one
+  // this screen read "Nobody is planned for that day" instead of preparing the next working day. Both
+  // readers are the planner's own and neither throws: an unread calendar closes no day, as on the board.
+  const ahead = { from: addDaysIso(today, 1), to: addDaysIso(today, 7) };
+  const [holidays, daysOff] = await Promise.all([
+    loadPlanHolidays(ahead.from, ahead.to),
+    // HIS OWN leave, whoever else holds the seat with him.
+    loadSeatDaysOff({ ...seat, occupantHrId: personKey(viewer.hrId) }, ahead),
+  ]);
+  const date = nextFieldDayAfter(today, new Set([...holidays.keys(), ...daysOff.keys()]));
 
   // Started together, each the moment it can be: only the insight waits on the customer list, and the
   // product names are handed over as a PROMISE because only the pick below needs them (the visit
@@ -189,15 +217,11 @@ export async function loadCallPrep(viewer: PhoenixCrmViewer, raw: { seatId: unkn
   const dayRead = loadPlannedDay(seat.seatId, isTest, date);
   const plannedRead = dayRead.then(({ planned }) => planned);
   const customersRead = dayRead.then(({ stops }) => stops);
-  const lineProductsRead = lineProductsByFamily(seat.lineName).then((families) => families.map((entry) => entry.family));
-  lineProductsRead.catch(() => undefined);
-  const visitsRead = loadPrepVisits(seat.seatId, isTest, today);
-  visitsRead.catch(() => undefined);
 
   const [planned, { customers }, lastSaid, insights, names] = await Promise.all([
     plannedRead,
     customersRead,
-    loadLastSaid(today, visitsRead, lineProductsRead),
+    loadLastSaid(today, visitsRead, lineProductsRead, viewer.hrId),
     // A NICETY NEVER TAKES THE SCREEN DOWN: `loadPlannerInsights` logs and answers an empty map rather
     // than throwing, so a failed iReports360 read costs the "last seen" fact and nothing else.
     insightsOrEmpty(seat.seatId, isTest, today, customersRead, visitsRead),

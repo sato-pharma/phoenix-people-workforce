@@ -111,6 +111,7 @@ import {
   type VoiceNoteLeaveWarning,
 } from "@/lib/phoenix-crm/unsaved-voice-note";
 import { isFollowUp, OBJECTION_NOTE_MAX, VISIT_NEXT_STEPS, VISIT_OBJECTIONS, type VisitNextStep, type VisitObjection } from "@/lib/phoenix-crm/visit-outcome";
+import { CHOOSE_THE_REP } from "@/lib/phoenix-crm/scope";
 import {
   CHOOSE_MANAGER_ABOVE,
   CHOOSE_VISIT_TYPE,
@@ -255,7 +256,9 @@ function participantsOf(form: VisitFormView, seniorHrIds: ReadonlyArray<string>)
   const people = form.managers;
   if (form.enteredAs === "manager") {
     const me = people.find((person) => person.position === form.viewerPosition) ?? null;
-    const rep = enteringManagerHasRep(form) ? form.territory.repName : null;
+    // Two people on the seat (a handover): the note names both, and he picks one under the choice.
+    const seatReps = form.seatReps ?? [];
+    const rep = !enteringManagerHasRep(form) ? null : seatReps.length > 1 ? seatReps.map((person) => person.name).join(" or ") : form.territory.repName;
     const seniorOptions = me ? people.filter((person) => person.position > me.position) : [];
     return {
       options: [
@@ -451,6 +454,8 @@ export function VisitLogForm({
   // A manager entering a chain ticks ONE OR MORE managers above himself (owner, 2026-11-17: a Pedia
   // district manager with his regional AND his national manager on one visit).
   const [seniorHrIds, setSeniorHrIds] = useState<string[]>([]);
+  // A manager entering a double or chain visit on a seat two people hold: the rep he went with.
+  const [repHrId, setRepHrId] = useState<string | null>(null);
   const [products, setProducts] = useState<string[]>(() => {
     const again = loggedAgainStart(retryOf)?.products ?? [];
     return again.length > 0 ? again : carriedProducts(customer);
@@ -558,13 +563,21 @@ export function VisitLogForm({
     form.enteredAs === "manager" && kind === "chain" && who.manager
       ? managerChainToStorage({ managerHrId: who.manager.hrId, above: who.seniorOptions, picked: who.seniors.map((person) => person.hrId) })
       : null;
+  // 🔴 A SEAT TWO PEOPLE HOLD (a handover: the rep serving notice and the new hire). The organogram's one
+  // "rep" is only the last of them it read, so a manager's double or chain visit says which he went with;
+  // the server checks the answer against the seat's own people (scope.ts `resolveVisitParticipants`).
+  const seatReps = form.enteredAs === "manager" ? (form.seatReps ?? []) : [];
+  const asksRep = seatReps.length > 1 && (kind === "double" || kind === "chain");
+  const chosenRep = asksRep ? (seatReps.find((person) => person.hrId === repHrId) ?? null) : null;
   const commentLength = comment.trim().length;
 
   // Each required step, answered or not — the same tests `draft` applies, in the same order, so the
   // header marks and the bar's jump agree with what Log visit would refuse.
   const reasonDone = visitType !== "out_of_plan" || unplannedReason.trim().length <= UNPLANNED_REASON_MAX;
   const whoDone =
-    form.enteredAs === "rep" ? typeProblem === null : kind === "single" || (who.manager !== null && (kind !== "chain" || managerChain?.ok === true));
+    form.enteredAs === "rep"
+      ? typeProblem === null
+      : kind === "single" || (who.manager !== null && (kind !== "chain" || managerChain?.ok === true) && (!asksRep || chosenRep !== null));
   const productsDone = products.length > 0;
   const commentDone = commentLength > 0;
   // The last question is asked of an AM or PM customer when the rep records his own visit, and only
@@ -769,6 +782,7 @@ export function VisitLogForm({
       slots = company.value;
     } else {
       if (kind !== "single" && !who.manager) return { ok: false, problem: "You are not a manager of this territory. Reload the page." };
+      if (asksRep && chosenRep === null) return { ok: false, problem: CHOOSE_THE_REP };
       if (kind === "chain") {
         if (!managerChain) return { ok: false, problem: CHOOSE_MANAGER_ABOVE };
         if (!managerChain.ok) return { ok: false, problem: managerChain.error };
@@ -810,6 +824,8 @@ export function VisitLogForm({
         kind: slots.kind,
         managerHrId: slots.managerHrId,
         seniorHrId: slots.seniorHrId,
+        // Only a manager on a seat two people hold sends it: which of them the visit was with.
+        repHrId: chosenRep?.hrId ?? null,
         productManagerHrId: slots.productManagerHrId,
         // Everyone ticked, managers nearest first, then the product side (2026-10-27).
         companions: slots.companions,
@@ -992,7 +1008,7 @@ export function VisitLogForm({
   // The people, in the order they were ticked (a rep) or as the manager entering reads them.
   const whoNames = company
     ? picked.map((hrId) => who.offers.find((person) => person.hrId === hrId)?.name)
-    : [kind === "double" || kind === "chain" ? who.manager?.name : null, ...(kind === "chain" ? who.seniors.map((person) => person.name) : [])];
+    : [chosenRep?.name, kind === "double" || kind === "chain" ? who.manager?.name : null, ...(kind === "chain" ? who.seniors.map((person) => person.name) : [])];
   const whoLine = [kindLabel, ...whoNames].filter(Boolean).join(" · ");
   const companyLine = kind === "single" ? "On your own" : `With ${whoNames.filter(Boolean).join(", ")}`;
   const objectionLabel = objection ? (VISIT_OBJECTIONS.find((entry) => entry.key === objection)?.label ?? null) : null;
@@ -1214,6 +1230,22 @@ export function VisitLogForm({
               ) : (
                 <p className="text-sm font-semibold text-slate-500">No manager sits above you in this territory.</p>
               )}
+            </div>
+          ) : null}
+          {asksRep ? (
+            // Two people hold this territory, so he says which of them the visit was with.
+            <div className="grid min-w-0 gap-2 border border-slate-200 p-3">
+              <p className="text-sm font-black text-slate-900">The rep who was on the visit</p>
+              <CrmChoice
+                columns={2}
+                label="The rep who was on the visit"
+                onChange={(next) => {
+                  setProblem(null);
+                  setRepHrId(next);
+                }}
+                options={seatReps.map((person) => ({ value: person.hrId, label: <span dir="auto">{person.name}</span>, disabled: saving }))}
+                value={repHrId}
+              />
             </div>
           ) : null}
         </div>

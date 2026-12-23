@@ -753,6 +753,10 @@ function runNamedStatusTests(): void {
   assert.ok(source("src/components/phoenix-crm/plan-day-panel.tsx").includes("dayOffNote(dayName, off, held.AM + held.PM)"), "the day panel counts what the day still holds");
   assert.equal(planStatusLine({ ...people, self: true, status: "submitted" }), "Waiting for Dr Taha to approve", "the reviewer is still named");
   assert.ok(source("src/lib/phoenix-crm/server/plans.ts").includes("self: selfReader"), "the board tells the composer when the reader is the rep");
+  assert.ok(
+    source("src/lib/phoenix-crm/server/plans.ts").includes("const selfReader = seat.occupantHrId !== null && personKey(seat.occupantHrId) === personKey(viewer.hrId);"),
+    "and \"the rep\" is decided through personKey, never === on two HR ids: a login id cased differently from the organogram's key is still him",
+  );
 
   // 🔴 NO NAME, NO INVENTION. A vacant seat, an empty manager chain and a blank string each fall back to
   // `planStatusLabel`'s own word — the one thing this must never print is "waiting for null", and a name
