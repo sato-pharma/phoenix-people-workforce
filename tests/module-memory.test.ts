@@ -23,6 +23,7 @@ import { existsSync, readFileSync } from "node:fs";
 import {
   MODULES, MODULE_FILE_MAX_BYTES, MODULE_FILE_SPLIT_BYTES, continuationModules, globToRegExp, modulesForPath, mentions, notesFileOf, rootOf,
 } from "../scripts/module-memory/modules.mjs";
+import { groupedModules, groupNotes, MODULE_GROUPS, UNGROUPED } from "../scripts/module-memory/groups.mjs";
 import { checkModuleMemory, continuationProblems, memoryHealth, memorySnapshot, misplacedRules, renderModuleFile } from "../scripts/module-memory/build.mjs";
 import { classify, parseUpkeep, settleIndex } from "../scripts/module-memory/fold.mjs";
 import { planUpkeep } from "../scripts/module-memory/maintain.mjs";
@@ -457,4 +458,17 @@ export function runModuleMemoryTests() {
   const order = ["sync-cloud-context.mjs\"]", "const upkeep = runUpkeep(wt)", "module-memory/build.mjs\", \"--check\"]"].map((needle) => foldText.indexOf(needle));
   assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), `the fold must sync, then run the upkeep, then the strict check — found at ${order.join(", ")}`);
   assert.match(foldText, /"docs\/module-memory\.md", "AGENTS\.md"\], wt\)/, "the fold must stage docs/module-memory.md, which a new continuation changes");
+  // ── The owner's 21 groups (23 Dec 2026): every module is listed exactly once, whatever is added or split off later ──
+  const grouped = groupedModules(MODULES);
+  assert.deepEqual(grouped.flatMap((group) => group.modules.map((mod) => mod.id)).sort(), MODULES.map((mod) => mod.id).sort(), "each module is in the list once");
+  assert.equal(MODULE_GROUPS.length, 21, "his 21 groups");
+  assert.equal(new Set(MODULE_GROUPS.flatMap((group) => group.modules)).size, MODULE_GROUPS.flatMap((group) => group.modules).length, "no module is named in two groups");
+  const loose = [{ id: "a" }, { id: "new" }, { continues: "b", id: "b-continued" }, { id: "b" }];
+  const two = [{ modules: ["b", "gone"], title: "One" }, { modules: ["a"], title: "Two" }];
+  assert.deepEqual(
+    groupedModules(loose, two).map((group) => [group.title, group.modules.map((mod) => mod.id)]),
+    [["One", ["b", "b-continued"]], ["Two", ["a"]], [UNGROUPED, ["new"]]],
+    "a split-off module sits with its parent, and a module nobody grouped yet is listed last, never lost",
+  );
+  assert.deepEqual(groupNotes(loose, two).map((note) => note.split(" ")[0]), ["new", "gone"], "both are named by --health, and neither fails a pull request");
 }

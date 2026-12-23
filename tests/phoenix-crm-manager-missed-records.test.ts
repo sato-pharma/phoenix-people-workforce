@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { cairoOffsetMinutes } from "../src/lib/format/cairo-zone.ts";
 import { isManagerVisitEnteredForHim, missedVisitInstant, parseMissedManagerVisit } from "../src/lib/phoenix-crm/missed-records.ts";
-import { writeCompanionsLeftOut } from "../src/lib/phoenix-crm/server/manager-missed-records.ts";
+import { writeCompanionsLeftOut } from "../src/lib/phoenix-crm/server/manager-visits.ts";
 import { stripComments } from "./support/comment-strip.ts";
 import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
 
@@ -85,7 +85,7 @@ export async function runPhoenixCrmManagerMissedRecordsTests(): Promise<void> {
   const table = source("src/components/phoenix-crm/manager-plan-actual-table.tsx");
   assert.match(table, /visit\?\.enteredByAdmin \? <Chip[^>]*>\{MISSED_RECORD_MARK\}<\/Chip>/, "the visit shows 'Entered by the Super Admin'");
   const details = source("src/lib/phoenix-crm/server/manager-visit-details.ts");
-  assert.match(details, /enteredByAdmin: isManagerVisitEnteredForHim\(\{ enteredBy: row\.entered_by_hr_id, manager: row\.manager_hr_id \}\)/);
+  assert.match(details, /const enteredByAdmin = isManagerVisitEnteredForHim\(\{ enteredBy: row\.entered_by_hr_id, manager: row\.manager_hr_id \}\)/);
 
   // ── 5 · The rep side: single, double or chain; no products or comment needed ───────────────────
   const migration = source("supabase/migrations/20261024213000_phoenix_crm_admin_entry_kind_and_optional_products.sql");
@@ -140,5 +140,11 @@ export async function runPhoenixCrmManagerMissedRecordsTests(): Promise<void> {
     service,
     /if \(again\.length === 0\) throw conflictError\([^;]*\);\s*await writeCompanionsLeftOut\(String\(again\[0\]!\.id \?\? ""\), companions\);\s*return \{ customerName, planned: slot !== null, duplicate: true \};/,
     "the duplicate answer is given only after the people it lost are written",
+  );
+  // The manager's own save has the same gap, and its retry fills it the same way (code review, 23 Dec 2026).
+  assert.match(
+    source("src/lib/phoenix-crm/server/manager-visits.ts"),
+    /throw conflictError\("You already logged a visit to this customer today\."\);\s*await writeCompanionsLeftOut\(String\(again\[0\]!\.id \?\? ""\), companions\);/,
+    "a visit he logged himself, cut off before its people were written, gets them from its retry",
   );
 }

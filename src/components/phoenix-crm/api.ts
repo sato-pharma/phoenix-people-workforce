@@ -77,11 +77,20 @@ export function crmPost<T>(path: string, payload: unknown, key: string, options:
  * given up and reads as what it almost certainly was: no signal, the code `isRetryableFailure` knows.
  * `request()` rethrows a caller's own abort raw, so the mapping to that code lives here.
  */
-export async function crmPostWithin<T>(path: string, payload: unknown, key: string, withinMs: number): Promise<T> {
+export function crmPostWithin<T>(path: string, payload: unknown, key: string, withinMs: number, options: { keepalive?: boolean } = {}): Promise<T> {
+  return answeredWithin((signal) => crmPost<T>(path, payload, key, { ...options, signal }), withinMs);
+}
+
+/** A read held to the same limit, for one a save waits on. */
+export function crmGetWithin<T>(url: string, key: string, withinMs: number): Promise<T> {
+  return answeredWithin((signal) => crmGet<T>(url, key, signal), withinMs);
+}
+
+async function answeredWithin<T>(send: (signal: AbortSignal) => Promise<T>, withinMs: number): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), withinMs);
   try {
-    return await crmPost<T>(path, payload, key, { signal: controller.signal });
+    return await send(controller.signal);
   } catch (error) {
     if (controller.signal.aborted) throw new CrmRequestError(OFFLINE_MESSAGE, "offline", 0);
     throw error;

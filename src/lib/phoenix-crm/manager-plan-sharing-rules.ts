@@ -478,6 +478,14 @@ export function browsedManagerWeekShown(role: "dm" | "rsm", status: ManagerPlanS
 }
 
 
+/**
+ * The one of a manager's weeks the browser opens: the first that may be shown, else the first there is, whose state the
+ * empty text names. A test account reads two worlds, real first, and a real draft never hides an approved test week.
+ */
+export function browsedManagerWeek<T extends { status: ManagerPlanStatus }>(role: "dm" | "rsm", weeks: readonly T[]): T | undefined {
+  return weeks.find((week) => browsedManagerWeekShown(role, week.status)) ?? weeks[0];
+}
+
 /** The weeks the view offers: four before this one, this one, and the coming one. Saturdays, oldest first. */
 export const SHARED_WEEKS_BACK = 4;
 

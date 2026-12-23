@@ -91,6 +91,11 @@ export type ManagerDayVisit = {
    * who they are — the private calendar's day tile dedupes on it, so one person is never printed under two spellings.
    */
   withPeople: Array<{ hrId?: string | null; name: string; role: string }>;
+  /**
+   * His own visit on a With my manager half-day that nobody came on: `kind` still answers the planned half, and every
+   * figure and label reads it as a visit made alone (`isOwnVisitWithAManager`).
+   */
+  madeAlone?: boolean;
   products: string[];
   comment: string | null;
   pharmacyName: string | null;
@@ -124,6 +129,30 @@ export const MANAGER_VISIT_KIND_LABELS: Record<ManagerDayVisitKind, string> = {
   product_manager: "Product manager visit",
   with_senior: "Visit with a manager",
 };
+
+/**
+ * Who went on his own visit, and whether a With my manager half-day was made alone.
+ *
+ * Who he ticked is who went, and an answered question with nobody ticked is nobody. The people the half-day planned stand
+ * in for the answer only on a visit HE logged that carries none (one saved before the question was recorded): on a visit
+ * the Super Admin entered for him nobody was asked, so nobody is named who was not named there.
+ */
+export function ownVisitCompany(input: {
+  answered: boolean;
+  enteredForHim: boolean;
+  /** Logged on a With my manager or product manager half-day. */
+  onWithManagerHalf: boolean;
+  planned: readonly string[];
+  stored: readonly string[];
+}): { madeAlone: boolean; wentWith: readonly string[] } {
+  const known = input.stored.length > 0 || input.answered || input.enteredForHim;
+  return { madeAlone: input.onWithManagerHalf && known && input.stored.length === 0, wentWith: known ? input.stored : input.planned };
+}
+
+/** Counted among his visits with a manager: on a With my manager half-day, and somebody went. */
+export function isOwnVisitWithAManager(visit: Pick<ManagerDayVisit, "kind" | "madeAlone" | "source">): boolean {
+  return visit.source === "own" && visit.kind === "with_senior" && visit.madeAlone !== true;
+}
 
 /** His own visit on a With my manager or product manager half-day, in words: who he went with is in `withPeople`. */
 export function managerOwnVisitWithSeniorLabel(role: "manager" | "product_manager"): string {
@@ -230,7 +259,7 @@ export function groupManagerDayVisits(visits: readonly ManagerDayVisit[]): Map<s
 export type ManagerDayFigures = {
   /** Single visits he logged alone — counted in his own report only. */
   ownSingle: number;
-  /** His own visits on a With my manager or product manager half-day — his own report only, never among the alone ones. */
+  /** His own visits on a With my manager or product manager half-day that somebody came on — his own report only. */
   ownWithSenior: number;
   /** A rep's own single visits (source `rep`, kind `single`) — his own calls, counted on his own row. */
   singles: number;
@@ -254,7 +283,7 @@ export function managerDayFigures(visits: readonly ManagerDayVisit[]): ManagerDa
   const figures: ManagerDayFigures = { am: 0, archiveHistory: 0, awaitingValidation: 0, chains: 0, doubles: 0, ownSingle: 0, ownWithSenior: 0, pharmacies: 0, pm: 0, productManagerVisits: 0, singles: 0 };
   const pharmacyNames = new Set<string>();
   for (const visit of visits) {
-    if (visit.source === "own" && visit.kind === "with_senior") figures.ownWithSenior += 1;
+    if (isOwnVisitWithAManager(visit)) figures.ownWithSenior += 1;
     else if (visit.source === "own") figures.ownSingle += 1;
     else if (visit.kind === "double") figures.doubles += 1;
     else if (visit.kind === "chain") figures.chains += 1;

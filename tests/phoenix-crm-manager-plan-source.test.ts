@@ -52,6 +52,7 @@ export function runPhoenixCrmManagerPlanSourceTests(): void {
   const changesOwnVisitsOnly = new Map<string, { purpose: string; onlyIn: RegExp | null }>([
     ["20261019103745_phoenix_crm_manager_visit_place.sql", { purpose: "widen his own visits' table", onlyIn: null }],
     ["20261023035106_manager_visit_detail_writeup.sql", { purpose: "widen his own visits' table", onlyIn: null }],
+    ["20261223213906_phoenix_crm_manager_visit_companions_answered.sql", { purpose: "widen his own visits' table", onlyIn: null }],
     [
       "20261024200000_every_table_with_data_and_no_statistics_gets_them.sql",
       {
