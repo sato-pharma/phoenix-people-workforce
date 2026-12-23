@@ -1,8 +1,9 @@
 // Pure de-cumulation of cumulative weekly-sales rows into real "this week only" rows.
 //
 // MOST distributor weekly sheets are CUMULATIVE within a month (week 2 already contains week 1, etc.).
-// For each (distributor, cycle_month) the real value/units of a week = its cumulative MINUS the
-// previous week's matching (product × branch) cumulative. The first week of a cycle is itself. STOCK is
+// For each (distributor, cycle_month) the real value/units of a week = its cumulative MINUS the matching
+// (product × branch) cumulative on the last earlier sheet that carried that cell — the previous week's,
+// unless the cell was left off it. The first week of a cycle is itself. STOCK is
 // a point-in-time snapshot — never subtracted. Untagged rows (no cycle_month / week_number) pass through
 // unchanged. Telescoping keeps the month total correct: the sum of the real weeks equals the last
 // cumulative sheet of the cycle.
@@ -147,12 +148,16 @@ export function decumulateRows<T extends DecumulableRow>(rows: T[]): T[] {
         m.set(k, { ...r });
       }
     }
-    for (let i = 0; i < weeks.length; i++) {
-      const curr = byWeek.get(weeks[i]);
+    // Each cell is subtracted from where it LAST stood on an earlier sheet of the cycle, not only from the
+    // sheet just before. A cell left off one week's sheet and back on the next used to be booked a second
+    // time at its whole month-to-date figure (week 1 = 100, week 2 absent, week 3 = 150 read 100 + 150).
+    // A cell on every sheet is subtracted exactly as before: its last sheet IS the previous one.
+    const lastSeen = new Map<string, T>();
+    for (const week of weeks) {
+      const curr = byWeek.get(week);
       if (!curr) continue;
-      const prev = i > 0 ? byWeek.get(weeks[i - 1]) ?? null : null;
       for (const [k, r] of curr) {
-        const p = prev?.get(k);
+        const p = lastSeen.get(k);
         out.push({
           ...r,
           salesValue: p ? r.salesValue - p.salesValue : r.salesValue,
@@ -160,6 +165,7 @@ export function decumulateRows<T extends DecumulableRow>(rows: T[]): T[] {
           netQty: p ? r.netQty - p.netQty : r.netQty,
           stockQty: r.stockQty, // snapshot — never subtracted
         });
+        lastSeen.set(k, r);
       }
     }
   }

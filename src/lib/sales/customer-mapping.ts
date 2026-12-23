@@ -102,12 +102,15 @@ export function stableGroupId(key: string): string {
 }
 
 // The consolidation key: customer NAME + BRICK + ADDRESS. A blank name means we cannot safely claim
-// it is "the same pharmacy", so it stays unmatchable (its own solo master).
+// it is "the same pharmacy", so it stays unmatchable (its own solo master). So does a name with NO brick
+// and NO address: the key would be the name alone, and two different pharmacies that share a common name
+// were shown as one matched customer holding both distributors' codes.
 export function customerMatchKey(input: { brickId: string; customerAddress: string; customerName: string }): string {
   const name = normalizeIdentityText(input.customerName);
   if (!name) return "";
   const brick = normalizeIdentityText(input.brickId);
   const address = normalizeIdentityText(input.customerAddress);
+  if (!brick && !address) return "";
   return [name, brick, address].join("|");
 }
 
