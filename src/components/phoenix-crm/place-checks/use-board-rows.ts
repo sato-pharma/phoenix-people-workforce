@@ -17,6 +17,7 @@ import {
   EMPTY_VALIDATION_REVIEW_FILTERS,
   hasActiveValidationReviewFilter,
   matchesValidationReviewFilters,
+  needsOlderDecisions,
   validatedPassesOutcome,
   validationReviewPeriodCutoff,
   withinValidationReviewPeriod,
@@ -28,6 +29,7 @@ import {
   filterableReopened,
   isReal,
   mergeDecided,
+  newestDecisionFirst,
   pageRowsThenClick,
   placeCheckOptions,
   placeCheckScorecardOf,
@@ -70,17 +72,18 @@ export function usePlaceCheckRows({
   const { pending: pendingRows, decided: decidedRows, validated: validatedRows, reopened: reopenedRows, sharedPlaces: venueRows } = props;
 
   const pending = useMemo(() => pendingRows.filter(isReal), [pendingRows]);
-  // 🔴 THE BOARD SHOWS THE OLDER DECISIONS ONLY WHILE A DECIDER IS CHOSEN — so "Decided by Khaled Bedair"
-  // answers for all of his, and with nobody chosen the board is the recent window it always was. A
-  // manager's page hands every decision; the Super Admin's hands the recent ones, and the older ones
-  // arrive with the click.
+  // 🔴 THE BOARD SHOWS THE OLDER DECISIONS ONLY WHILE A DECIDER IS CHOSEN, OR THE PERIOD REACHES PAST THE
+  // RECENT WINDOW (`needsOlderDecisions`) — so "Decided by Khaled Bedair" answers for all of his and Last
+  // 30 days for all thirty, and otherwise the board is the recent window it always was. Both pages hand the
+  // recent ones; the Super Admin's older ones arrive with the click, and a manager's never do.
   const everyDecided = useMemo(() => {
     const recent = decidedRows.filter(isReal);
     return everything ? mergeDecided(recent, withoutDecisionNotesThatAreComments(everything.olderDecided.filter(isReal), noteIndex.notes)) : recent;
   }, [decidedRows, everything, noteIndex.notes]);
+  const olderToo = needsOlderDecisions(filters);
   const decided = useMemo(
-    () => (filters.decider ? everyDecided : everyDecided.filter((row) => row.recent)),
-    [everyDecided, filters.decider],
+    () => (olderToo ? everyDecided : everyDecided.filter((row) => row.recent)),
+    [everyDecided, olderToo],
   );
   const validated = useMemo(() => (everything ? everything.validated.filter(isReal) : validatedRows.filter(isReal)), [everything, validatedRows]);
   // 🔴 THE PAGE SENDS ONLY THE BUILDINGS THAT NEED A DECISION AND THE CUSTOMERS SEATED IN THEM (23 Nov 2026,
@@ -131,11 +134,13 @@ export function usePlaceCheckRows({
   );
   const filteredDecided = useMemo(
     () =>
-      clinicDecided.filter((row) => {
+      newestDecisionFirst(clinicDecided).filter((row) => {
         if (filters.outcome === "approved" && row.status !== "approved") return false;
         if (filters.outcome === "rejected" && row.status !== "rejected") return false;
         if (!decidedByMatches(row.decidedByName, filters.decider)) return false;
-        return matchesValidationReviewFilters(row, filters) && withinValidationReviewPeriod(row.createdAt, cutoff);
+        // A decided row's own date is the day it was decided (code review, 23 Dec 2026): read by its capture
+        // day, a place captured last week and rejected today was missing from History under Today.
+        return matchesValidationReviewFilters(row, filters) && withinValidationReviewPeriod(row.decidedAt ?? row.createdAt, cutoff);
       }),
     [clinicDecided, filters, cutoff],
   );

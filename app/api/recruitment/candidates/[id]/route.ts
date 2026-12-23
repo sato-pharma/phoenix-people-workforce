@@ -118,7 +118,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
     const extractionId = str(body.extractionId);
     if (extractionId) {
-      await recordAppliedExtractionFields(extractionId, input as Record<string, unknown>);
+      await recordAppliedExtractionFields(extractionId, id, input as Record<string, unknown>);
     }
 
     return NextResponse.json({ success: true, candidate });

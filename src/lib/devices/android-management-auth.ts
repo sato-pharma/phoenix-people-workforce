@@ -24,6 +24,7 @@ import { createSign } from "node:crypto";
 
 import { ANDROID_MANAGEMENT_SCOPE } from "@/lib/devices/android-web-app";
 import type { GoogleTokenProvider } from "@/lib/devices/android-web-app";
+import { readOutsideJson } from "@/lib/http/outside-reply";
 
 const TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 
@@ -83,7 +84,7 @@ export async function mintAndroidManagementToken(
   if (!response.ok) {
     throw new Error(`Google token exchange failed (${response.status}): ${await response.text()}`);
   }
-  const payload = (await response.json()) as { access_token?: string };
+  const payload = (await readOutsideJson(response, "Google")) as { access_token?: string };
   if (!payload.access_token) throw new Error("Google token exchange returned no access_token");
   return payload.access_token;
 }

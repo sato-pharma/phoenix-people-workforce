@@ -36,7 +36,18 @@ export function runProbationDecisionTests() {
   assert.match(svc, /\.is\("side_effects_applied_at", null\)/, "side-effect slot claimed atomically");
   assert.match(svc, /if \(!claimed\) return false/, "already-applied side effects are a no-op");
   // Pass activation + terminate resignation.
-  assert.match(svc, /employment_status: "active", organogram_visible: true, payroll_eligible: true/, "pass activates the employee");
+  // Pass moves the status alone (what HR set for payroll and the organogram stands), matches every
+  // spelling of the id, and a Pass that reached nobody is a failure that releases the slot.
+  assert.match(
+    svc,
+    /\.update\(\{ employment_status: "active", updated_at: now \}\)\s*\.in\("hr_id", hrIdLookupKeys\(employeeHrId\)\)\s*\.select\("hr_id"\)/,
+    "pass activates the employee, in whatever case the case holds the id",
+  );
+  assert.doesNotMatch(svc, /payroll_eligible: true|organogram_visible: true/, "pass never switches payroll or the organogram on");
+  assert.match(svc, /if \(\(passed \?\? \[\]\)\.length === 0\) \{\s*throw new Error\(/, "a pass that changed no employee is a failure, never applied");
+  // A termination is dated on the Cairo day, never the UTC one (a day early after midnight).
+  assert.match(svc, /const todayCairo = currentCairoDateOnlyIso\(\);[\s\S]{0,300}effectiveDate: todayCairo,[\s\S]{0,300}submittedDate: todayCairo,/, "terminate uses the Cairo day for both dates");
+  assert.doesNotMatch(svc, /now\.slice\(0, 10\)/, "never the UTC date");
   assert.match(svc, /resignEmployeeAndOpenVacancy\(/, "terminate opens resignation/vacancy");
 
   // Durable audit + decision snapshot.

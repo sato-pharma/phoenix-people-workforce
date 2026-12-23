@@ -21,6 +21,7 @@ import {
   offerIsAnswered,
   offerUpdateNote,
   offerVersionLabel,
+  pendingJoiningStandsFor,
 } from "../src/lib/offers/revision-rules.ts";
 import type { OfferFields } from "../src/lib/offers/types.ts";
 
@@ -145,6 +146,19 @@ export async function runOfferEmailMessageAndUpdateTests() {
   assert.equal(joiningFormState({ ...base, revision: 1, status: "pending_approval" }), "being_updated");
   assert.equal(joiningFormState({ ...base, revision: 0, status: "draft" }), "not_sent", "a never-sent draft is unchanged");
   assert.equal(joiningFormState({ ...base, revision: 1, status: "sent" }), "open", "once the update goes, the same link opens it");
+  // A joining form kept for its hiring documents BEFORE the update was sent answered the old letter:
+  // it no longer holds the link on the documents page, so the new terms are accepted by a new submit.
+  const keptAt = "2026-12-10T09:00:00.000Z";
+  assert.equal(pendingJoiningStandsFor(keptAt, "2026-12-01T08:00:00.000Z"), true, "kept after the letter went out: it stands");
+  assert.equal(pendingJoiningStandsFor(keptAt, "2026-12-12T08:00:00.000Z"), false, "an update was sent since: the kept form is for an older letter");
+  assert.equal(pendingJoiningStandsFor(keptAt, keptAt), true);
+  assert.equal(pendingJoiningStandsFor(null, "2026-12-12T08:00:00.000Z"), true, "an unreadable date never drops a kept form");
+  assert.equal(pendingJoiningStandsFor(keptAt, null), true);
+  assert.match(
+    stripComments(readFileSync("src/lib/offers/joining-form-service.ts", "utf8")),
+    /const pending = kept && pendingJoiningStandsFor\(kept\.submittedAt, offer\.sentAt\) \? kept : null;/,
+    "the candidate's link reads the kept form through that rule",
+  );
   const notice = JOINING_FORM_STATE_MESSAGE.being_updated;
   assert.ok(AR_MESSAGES[notice.title] && AR_MESSAGES[notice.body], "the notice has its Arabic line");
   assert.match(stripComments(readFileSync("src/lib/offers/joining-form-service.ts", "utf8")), /revision: offer\.revision \?\? 0/);

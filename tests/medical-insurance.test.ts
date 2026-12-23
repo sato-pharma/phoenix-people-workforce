@@ -998,9 +998,20 @@ function testTheLibanoEmailGoesToTheInsurerAndTheTestToTheOwnerAlone() {
   assert.throws(() => planLibanoMovementEmail({ ...base, rows: [] }), /Nobody is on the file/, "an empty file is never sent");
 
   const registry = readFileSync("src/lib/security/access-registry.ts", "utf8");
-  assert.ok(registry.includes(`pattern: "/api/medical-insurance/movement-file/send", permission: { resource: "medical_insurance", action: "export" }`));
+  // The email leaves under the owner's name and then changes the register, so pressing Send is the
+  // money seat's (medical_insurance_invoices, the Super Admin). The HR seats still export the file.
+  assert.ok(registry.includes(`pattern: "/api/medical-insurance/movement-file/send", permission: { resource: "medical_insurance_invoices", action: "export" }`));
   const route = readFileSync("app/api/medical-insurance/movement-file/send/route.ts", "utf8");
-  assert.ok(route.includes("assertSameOriginMutation(request)") && route.includes(`assertPermission(access, "medical_insurance", "export")`));
+  assert.ok(route.includes("assertSameOriginMutation(request)") && route.includes(`assertPermission(access, "medical_insurance_invoices", "export")`));
+  assert.doesNotMatch(route, /"medical_insurance", "export"/, "never the register's seat");
+  assert.ok(
+    service2.includes(`Promise<LibanoMovementEmailOutcome> {`) &&
+      /sendLibanoMovementEmail\([^)]*\): Promise<LibanoMovementEmailOutcome> \{\s*(?:\/\/[^\n]*\s*)*await assertPermission\(access, "medical_insurance_invoices", "export"\);/.test(service2),
+    "and the service refuses it too, before anything is read",
+  );
+  const sendPage = readFileSync("src/components/medical-insurance/medical-insurance-actions.tsx", "utf8");
+  assert.ok(sendPage.includes("onSend={canSend ?") && sendPage.includes("{props.onSend ? ("), "a seat that may not send is shown no Send button");
+  assert.ok(readFileSync("src/components/medical-insurance/medical-insurance-page.tsx", "utf8").includes("canSend={Boolean(money)}"), "and only the money seat is handed one");
   const service = readFileSync("src/lib/medical-insurance/service.ts", "utf8");
   assert.ok(service.includes("sendDurableEmail(") && service.includes(`sender: "phoenix"`), "the button email goes through the durable outbox");
   const page = readFileSync("src/components/medical-insurance/medical-insurance-actions.tsx", "utf8");

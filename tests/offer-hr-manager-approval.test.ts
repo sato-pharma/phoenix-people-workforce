@@ -59,6 +59,11 @@ export async function runOfferHrManagerApprovalTests() {
   assert.ok(offerStatusMoveRefusal("pending_approval", "declined"));
   assert.equal(offerStatusMoveRefusal("pending_approval", "withdrawn"), null, "a waiting offer may still be withdrawn");
   assert.equal(offerStatusMoveRefusal("sent", "accepted"), null, "recording an answer on a sent offer is unchanged");
+  // A draft never reached the candidate and never passed him, so no answer can be recorded on it.
+  assert.ok(offerStatusMoveRefusal("draft", "accepted"), "a draft cannot be marked accepted: nobody approved or received it");
+  assert.ok(offerStatusMoveRefusal("draft", "declined"), "nor declined, which would turn its candidate rejected");
+  assert.equal(offerStatusMoveRefusal("sent", "declined"), null, "a sent offer can still be marked declined");
+  assert.equal(offerStatusMoveRefusal("accepted", "declined"), null, "an answer already recorded can still be corrected");
   assert.equal(offerStatusLabel("pending_approval"), "Awaiting approval", "never the raw key on screen");
 
   // ── 5. A waiting offer has not been sent, wherever that is asked ─────────────────────────────
