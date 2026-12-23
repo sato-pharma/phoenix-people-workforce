@@ -14,6 +14,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import type { DayQuestion, DayQuestionsResult } from "@/lib/private-calendar/day-record-question-rules";
 import type { DayRecordListRow, DayRecordPickerGroup, DayRecordSaveResult } from "@/lib/private-calendar/day-records-admin";
 import { cn } from "@/lib/utils";
@@ -70,7 +71,7 @@ function QuestionCard({ onAnswered, question }: { onAnswered: (message: string) 
             });
       onAnswered(`${question.name}: ${result.confirmed} day${result.confirmed === 1 ? "" : "s"} recorded, ${result.declined} not.`);
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Unable to save.");
+      setError(saveFailureMessage(saveError, "Unable to save."));
       setBusy(false);
     }
   }
@@ -157,7 +158,7 @@ export function PrivateCalendarDayRecordsWorkspace({
       setData(await fetchMonth(key));
       setLoadError(null);
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Unable to load the day records.");
+      setLoadError(readFailureMessage(error, "Unable to load the day records."));
     }
   }, []);
 
@@ -170,7 +171,7 @@ export function PrivateCalendarDayRecordsWorkspace({
         setLoadError(null);
       })
       .catch((error: unknown) => {
-        if (alive) setLoadError(error instanceof Error ? error.message : "Unable to load the day records.");
+        if (alive) setLoadError(readFailureMessage(error, "Unable to load the day records."));
       });
     return () => {
       alive = false;
@@ -212,7 +213,7 @@ export function PrivateCalendarDayRecordsWorkspace({
       setPicked(new Set());
       await load(month);
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "Unable to save.");
+      setSaveError(saveFailureMessage(error, "Unable to save."));
     } finally {
       setSaving(false);
     }
@@ -225,7 +226,7 @@ export function PrivateCalendarDayRecordsWorkspace({
       setNotice("The day record was removed. That day reads from the calendar's other sources again.");
       await load(month);
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Unable to remove the day record.");
+      setNotice(saveFailureMessage(error, "Unable to remove the day record."));
     }
   }
 

@@ -30,6 +30,7 @@ import {
 } from "@/lib/weekly-planning/calendar";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -378,7 +379,7 @@ export function PlanningCalendar({
         const nextMonth = base.getUTCMonth() + 1;
         await loadMonth(nextYear, nextMonth, monthDateIso(nextYear, nextMonth, preferredDay));
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : "Unable to load planning calendar.");
+        setMessage(readFailureMessage(error, "Unable to load planning calendar."));
       }
     });
   }
@@ -391,7 +392,7 @@ export function PlanningCalendar({
       try {
         await loadMonth(todayYear, todayMonth, todayIso());
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : "Unable to load planning calendar.");
+        setMessage(readFailureMessage(error, "Unable to load planning calendar."));
       }
     });
   }
@@ -416,7 +417,7 @@ export function PlanningCalendar({
       anchor.remove();
       URL.revokeObjectURL(url);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to export the planning calendar.");
+      setMessage(readFailureMessage(error, "Unable to export the planning calendar."));
     } finally {
       setExporting(false);
     }

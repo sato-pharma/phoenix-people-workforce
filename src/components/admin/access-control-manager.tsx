@@ -56,6 +56,7 @@ import { humanizeCode } from "@/lib/format/code-label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxWhatsAppShareButtonClassName, phxWhatsAppSendButtonClassName } from "@/components/ui/brand-tokens";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 
@@ -392,7 +393,7 @@ export function AccessControlManager({
       setPendingGovernanceAction(null);
       setGovernanceReason("");
     } catch (actionError) {
-      setError(actionError instanceof Error ? actionError.message : "Governance action failed.");
+      setError(saveFailureMessage(actionError, "Governance action failed."));
     } finally {
       setIsConfirmingGovernanceAction(false);
     }
@@ -445,7 +446,7 @@ export function AccessControlManager({
       if (!response.ok) throw new Error(payload?.message ?? "Permission update failed.");
       setData(payload);
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Permission update failed.");
+      setError(saveFailureMessage(saveError, "Permission update failed."));
     } finally {
       setPermissionSaving(null);
     }
@@ -460,7 +461,7 @@ export function AccessControlManager({
       if (!response.ok) throw new Error(payload?.message ?? "Access control failed to load.");
       setData(payload);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Access control failed to load.");
+      setError(readFailureMessage(loadError, "Access control failed to load."));
     } finally {
       setIsLoading(false);
     }
@@ -520,7 +521,7 @@ export function AccessControlManager({
       setData(payload);
       setForm(emptyForm);
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "User could not be saved.");
+      setError(saveFailureMessage(saveError, "User could not be saved."));
     } finally {
       setIsSaving(false);
     }
@@ -554,7 +555,7 @@ export function AccessControlManager({
       setData(payload.dashboard);
       setUploadResults(payload.rowResults || null);
     } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : "Bulk upload failed.");
+      setError(saveFailureMessage(uploadError, "Bulk upload failed."));
     } finally {
       event.target.value = "";
     }
@@ -673,7 +674,7 @@ export function AccessControlManager({
     } catch (sendError) {
       // A refused send leaves no empty tab behind.
       chatWindow?.close();
-      setError(sendError instanceof Error ? sendError.message : "Password link could not be sent.");
+      setError(saveFailureMessage(sendError, "Password link could not be sent."));
     } finally {
       setSetupLinkSending(null);
     }
@@ -810,7 +811,7 @@ export function AccessControlManager({
       setSelectedLoginIds(new Set());
       await loadUsers();
     } catch (bulkError) {
-      setError(bulkError instanceof Error ? bulkError.message : "Bulk password links could not be sent.");
+      setError(saveFailureMessage(bulkError, "Bulk password links could not be sent."));
     } finally {
       setBulkSending(null);
     }

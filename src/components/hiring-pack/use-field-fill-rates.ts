@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * How many people each field prints for, fetched once per key set and then remembered.
@@ -106,7 +107,7 @@ export function useFieldFillRates(
             if (!live) return;
             // The ids stay out of the cache, so a later render asks again — which is right: this is
             // a number beside a text box, and a failed count must never look like a count of zero.
-            setError(cause instanceof Error ? cause.message : "Could not count the roster.");
+            setError(readFailureMessage(cause, "Could not count the roster."));
             setLoading(false);
           },
         );

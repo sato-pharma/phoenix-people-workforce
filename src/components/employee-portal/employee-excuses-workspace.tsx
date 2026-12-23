@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /* ═══════════════════════════════════════════════════════════════════ */
 /* ─── Types ────────────────────────────────────────────────────────── */
@@ -626,7 +627,7 @@ function EmployeeExcusesWorkspaceInner({ initialData }: EmployeeExcusesWorkspace
       } catch (error) {
         setMessage({
           kind: "error",
-          text: error instanceof Error ? error.message : "Unable to submit excuse request.",
+          text: saveFailureMessage(error, "Unable to submit excuse request."),
         });
       } finally {
         setSubmitting(false);

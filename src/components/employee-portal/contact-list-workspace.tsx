@@ -30,6 +30,7 @@ import type {
 } from "@/lib/crm/contact-lists/types";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * Doctor lists maintained in Phoenix (CRM phase 7). A rep asks for a change to his own AM or PM list
@@ -155,7 +156,7 @@ export function ContactListWorkspace() {
       if (!response.ok || !body?.view) throw new Error(body?.message ?? "Could not load the doctor list.");
       setView(body.view);
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Could not load the doctor list.");
+      setLoadError(readFailureMessage(error, "Could not load the doctor list."));
     }
   }, []);
 
@@ -191,7 +192,7 @@ export function ContactListWorkspace() {
       setFormNote(direct ? "The list is changed." : "Sent to your manager. The list changes once they approve.");
       return true;
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Could not save that.");
+      setFormError(saveFailureMessage(error, "Could not save that."));
       return false;
     } finally {
       setFormBusy(false);
@@ -254,7 +255,7 @@ export function ContactListWorkspace() {
       if (!response.ok || !body?.doctors) throw new Error(body?.message ?? "Could not search.");
       setResults(body.doctors);
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Could not search.");
+      setFormError(readFailureMessage(error, "Could not search."));
     }
   }
 
@@ -265,7 +266,7 @@ export function ContactListWorkspace() {
       await post(payload, fallback);
       await load(repHrId);
     } catch (error) {
-      setRowError((current) => ({ ...current, [row.id]: error instanceof Error ? error.message : fallback }));
+      setRowError((current) => ({ ...current, [row.id]: saveFailureMessage(error, fallback) }));
     } finally {
       setBusyId(null);
     }

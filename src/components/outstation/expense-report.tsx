@@ -54,6 +54,7 @@ import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { rowDetailToggleProps, TableRowDetail } from "@/components/ui/table-row-detail";
 import { humanizeCode } from "@/lib/format/code-label";
 import { plural } from "@/lib/format/plural";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 
 function formatEGP(value: number) {
@@ -734,7 +735,7 @@ export function ExpenseReport({
     } catch (error) {
       setEvidenceByTrip((current) => ({
         ...current,
-        [key]: { error: error instanceof Error ? error.message : "Workload lookup failed.", status: "error" },
+        [key]: { error: readFailureMessage(error, "Workload lookup failed."), status: "error" },
       }));
     }
   }

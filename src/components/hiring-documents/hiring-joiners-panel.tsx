@@ -31,6 +31,7 @@ import type {
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { canonicalHrIdKey } from "@/lib/hr-id";
 import { daysUntilLabel } from "@/lib/hr/talent-acquisition-logic";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { toWhatsAppDialNumber, whatsAppSendUrl } from "@/lib/recruitment/whatsapp-templates/send-link";
 import { cn } from "@/lib/utils";
 
@@ -60,7 +61,7 @@ async function readJoiners(): Promise<JoinersRead> {
     if (!response.ok || !body?.joiners) return { data: null, error: body?.message ?? fallback };
     return { data: body, error: null };
   } catch (error) {
-    return { data: null, error: error instanceof Error ? error.message : fallback };
+    return { data: null, error: readFailureMessage(error, fallback) };
   }
 }
 
@@ -196,7 +197,7 @@ export function HiringJoinersPanel({ canManage, documents, employees, onArriving
       setSavedId(joiner.offerId);
     } catch (error) {
       setRowError({
-        message: error instanceof Error ? error.message : "That could not be saved. Try again.",
+        message: saveFailureMessage(error, "That could not be saved. Try again."),
         offerId: joiner.offerId,
       });
     } finally {

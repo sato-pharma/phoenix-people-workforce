@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import type { RecordConversationComment } from "@/lib/conversations/comments";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 import { LoadingLine } from "@/components/ui/loading-line";
 
@@ -84,7 +85,7 @@ export function RecordConversationThread({
       setDraft("");
       await loadComments();
     } catch (sendError) {
-      setError(sendError instanceof Error ? sendError.message : "Unable to post your message.");
+      setError(saveFailureMessage(sendError, "Unable to post your message."));
     } finally {
       setSending(false);
     }

@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/form-tokens";
 import type { HrOpsQueueReport } from "@/lib/hr-ops-reports/queue";
 import type { HrOpsLineView, HrOpsReportView } from "@/lib/hr-ops-reports/serialize";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 import { formatEgp, formatStamp, formatWorkDay, hrOpsApi } from "./format";
@@ -160,7 +161,7 @@ function RebuildForm({ busy, onBuild }: { busy: boolean; onBuild: (kind: "daily"
             try {
               await onBuild(kind, date);
             } catch (failure) {
-              setError(failure instanceof Error ? failure.message : "The report could not be built.");
+              setError(saveFailureMessage(failure, "The report could not be built."));
             }
           }}
         >
@@ -239,7 +240,7 @@ export function HrOpsReportsWorkspace({
         // The address bar is a convenience; the report is already open.
       }
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "The report could not be opened.");
+      setError(readFailureMessage(failure, "The report could not be opened."));
     } finally {
       setBusy(false);
     }
@@ -396,7 +397,7 @@ export function HrOpsReportsWorkspace({
                           await hrOpsApi("POST", `/api/hr-ops-reports/${report.id}/submit`);
                           await refresh(report.id);
                           return "Submitted to the HR Manager.";
-                        }).catch((failure) => setError(failure instanceof Error ? failure.message : "The report could not be submitted."))
+                        }).catch((failure) => setError(saveFailureMessage(failure, "The report could not be submitted.")))
                       }
                     >
                       Submit to the HR Manager
@@ -426,7 +427,7 @@ export function HrOpsReportsWorkspace({
                           await refresh(report.id);
                           await loadPrices(report.id);
                           return null;
-                        }).catch((failure) => setError(failure instanceof Error ? failure.message : "The decisions could not be saved."));
+                        }).catch((failure) => setError(saveFailureMessage(failure, "The decisions could not be saved.")));
                       }}
                     >
                       Decide every open row as HR answered

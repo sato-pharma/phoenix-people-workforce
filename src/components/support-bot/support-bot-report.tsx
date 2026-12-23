@@ -18,6 +18,7 @@ import { Loader2 } from "lucide-react";
 
 import { getJson, postJson } from "@/components/recruitment/recruitment-fetch";
 import { Action } from "@/components/recruitment/workstation/workstation-look";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import type { SupportOutageView, SupportOutreachView, SupportReportView } from "@/lib/support-bot/report-admin";
 import { SUPPORT_ADMIN_API, type SupportOutageAction } from "@/lib/support-bot/rules";
 import { cn } from "@/lib/utils";
@@ -147,7 +148,7 @@ export function SupportBotReport() {
       if (next) setView(next);
       setProblem(next ? null : "The report could not be read just now.");
     } catch (caught) {
-      setProblem(caught instanceof Error ? caught.message : "The report could not be read just now.");
+      setProblem(readFailureMessage(caught, "The report could not be read just now."));
     }
   }, []);
 
@@ -167,7 +168,7 @@ export function SupportBotReport() {
       if (next) setView(next);
       setDone(typeof data.message === "string" ? data.message : null);
     } catch (caught) {
-      setProblem(caught instanceof Error ? caught.message : failed);
+      setProblem(saveFailureMessage(caught, failed));
     } finally {
       setBusy(false);
     }

@@ -9,6 +9,7 @@ import { CandidateReadCard } from "@/components/employee-portal/candidate-read-c
 import { CandidateOpenersProvider } from "@/components/employee-portal/candidate-opened-notice";
 import { DistrictFoldersSection } from "@/components/employee-portal/district-folders-section";
 import { Card } from "@/components/ui/card";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import type { CandidateCallClaims } from "@/lib/recruitment/candidate-call-claims";
 import type { CandidateOpeners } from "@/lib/recruitment/candidate-openers";
 import type { DistrictManagerBoard } from "@/lib/recruitment/district-manager-folders";
@@ -137,7 +138,7 @@ export function TeamCandidatesSection({
         data.openers && typeof data.openers === "object" ? (data.openers as CandidateOpeners) : {},
       );
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to load those candidates.");
+      setError(readFailureMessage(caught, "Failed to load those candidates."));
     } finally {
       setBusy(false);
     }

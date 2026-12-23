@@ -37,6 +37,7 @@ import {
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { adminPanelClassName, adminSoftPanelClassName } from "@/components/admin/admin-design-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * ROI Tracking's Filter Engine — both shells mount it (the admin page, and the portal page a Regional Sales Manager
@@ -112,7 +113,7 @@ export function MarketingRoiFilterEngine({ viewSalesBasePath }: { viewSalesBaseP
           }
         }
       } catch (error) {
-        if (!cancelled) setOptionsError(error instanceof Error ? error.message : "Unable to load filters.");
+        if (!cancelled) setOptionsError(readFailureMessage(error, "Unable to load filters."));
       }
     })();
     return () => {

@@ -15,6 +15,7 @@ import { Card } from "@/components/ui/card";
 import { resolveVisitTypeLabel } from "@/lib/crm/visit-types";
 import { cairoDate } from "@/lib/format/cairo-datetime";
 import { plural } from "@/lib/format/plural";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * The visit's type, as a human reads it.
@@ -118,7 +119,7 @@ export function FieldWorkforceVisitsView({
         if (payload.success && payload.data) setData(payload.data);
         else setError(payload.message ?? payload.error ?? "Could not load the day's visits.");
       } catch (caught) {
-        if (active) setError(caught instanceof Error ? caught.message : "Could not load the day's visits.");
+        if (active) setError(readFailureMessage(caught, "Could not load the day's visits."));
       } finally {
         if (active) setLoading(false);
       }

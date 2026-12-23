@@ -66,6 +66,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 import { rowDetailToggleProps, TableRowDetail } from "@/components/ui/table-row-detail";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 import { DisputesTab } from "./deductions-disputes-tab";
 import { LoadingLine } from "@/components/ui/loading-line";
@@ -464,7 +465,7 @@ function DeductionDaysEditor({
       onClose();
     } catch (saveError) {
       reportPushedLineAfterRefusal(saveError, row.id, onPushState);
-      setError(saveError instanceof Error ? saveError.message : "Unable to save these days.");
+      setError(saveFailureMessage(saveError, "Unable to save these days."));
     } finally {
       setSaving(false);
     }
@@ -1010,7 +1011,7 @@ function CandidateDecideRow({
       setOpen(false);
     } catch (decideError) {
       reportPushedLineAfterRefusal(decideError, row.id, onPushState);
-      setError(decideError instanceof Error ? decideError.message : "Unable to record this decision.");
+      setError(saveFailureMessage(decideError, "Unable to record this decision."));
     } finally {
       setSubmitting(false);
     }
@@ -1206,7 +1207,7 @@ function LeaveBalanceControl({
       );
       setPreview(payload.preview);
     } catch (previewError) {
-      setError(previewError instanceof Error ? previewError.message : "Unable to read the leave balance.");
+      setError(readFailureMessage(previewError, "Unable to read the leave balance."));
     } finally {
       setLoading(false);
     }
@@ -1227,7 +1228,7 @@ function LeaveBalanceControl({
       setComment("");
       onChanged(notices.length > 0);
     } catch (sendError) {
-      setError(sendError instanceof Error ? sendError.message : "Unable to change the leave balance.");
+      setError(saveFailureMessage(sendError, "Unable to change the leave balance."));
     } finally {
       setBusy(false);
     }
@@ -1467,7 +1468,7 @@ function BulkDecideBar({
             chargeDays: 0,
             availableDays: null,
             periodStart: null,
-            refusal: previewError instanceof Error ? previewError.message : "Unable to read the leave balance.",
+            refusal: readFailureMessage(previewError, "Unable to read the leave balance."),
             alreadyCleared: false,
             withinFirstSixMonths: false,
             employeeHasLeft: false,
@@ -1521,7 +1522,7 @@ function BulkDecideBar({
           } catch (chargeError) {
             failed.push({
               name: nameById.get(candidateId) ?? "Name unavailable",
-              message: chargeError instanceof Error ? chargeError.message : "Unable to change the leave balance.",
+              message: saveFailureMessage(chargeError, "Unable to change the leave balance."),
             });
           }
           setProgress((current) => current + 1);
@@ -1579,7 +1580,7 @@ function BulkDecideBar({
           reportPushedLineAfterRefusal(decideError, row.id, onPushState);
           failed.push({
             name: employeeLabel(row),
-            message: decideError instanceof Error ? decideError.message : "Unable to record this decision.",
+            message: saveFailureMessage(decideError, "Unable to record this decision."),
           });
         }
         setProgress((current) => current + 1);
@@ -1841,7 +1842,7 @@ function PushControl({
       }
       onPushChange(row.id, String(lineId));
     } catch (pushError) {
-      setError(pushError instanceof Error ? pushError.message : "Unable to push this deduction.");
+      setError(saveFailureMessage(pushError, "Unable to push this deduction."));
     } finally {
       setBusy(false);
     }
@@ -1867,7 +1868,7 @@ function PushControl({
       }
       onPushChange(row.id, null);
     } catch (withdrawError) {
-      setError(withdrawError instanceof Error ? withdrawError.message : "Unable to withdraw this deduction.");
+      setError(saveFailureMessage(withdrawError, "Unable to withdraw this deduction."));
     } finally {
       setBusy(false);
     }
@@ -2025,7 +2026,7 @@ function AddManualDeduction({
       );
       setPicked({ hrId: match.hrId, name: payload.employee.name || match.name, dayRate: payload.employee.dayRate });
     } catch (pickError) {
-      setError(pickError instanceof Error ? pickError.message : "Could not load that employee's day rate.");
+      setError(readFailureMessage(pickError, "Could not load that employee's day rate."));
     }
   }
 
@@ -2073,7 +2074,7 @@ function AddManualDeduction({
       }
       setOpen(false);
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Could not add this deduction.");
+      setError(saveFailureMessage(saveError, "Could not add this deduction."));
     } finally {
       setSaving(false);
     }
@@ -2366,7 +2367,7 @@ function CategoryTab({
         setDayEntriesUnavailable(Boolean(payload.dayEntriesUnavailable));
       })
       .catch((loadError) => {
-        if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Unable to load candidates.");
+        if (!cancelled) setError(readFailureMessage(loadError, "Unable to load candidates."));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -2992,7 +2993,7 @@ function PublicationPanel({
       .then((payload) => setPublications(payload.publications))
       .catch((error) => {
         setPublications(null);
-        setLoadError(error instanceof Error ? error.message : "The publish status could not be read.");
+        setLoadError(readFailureMessage(error, "The publish status could not be read."));
       })
       .finally(() => setLoading(false));
   }
@@ -3018,7 +3019,7 @@ function PublicationPanel({
       });
       reload();
     } catch (error) {
-      setMessage({ tone: "error", text: error instanceof Error ? error.message : "Publish failed." });
+      setMessage({ tone: "error", text: saveFailureMessage(error, "Publish failed.") });
     } finally {
       setPublishing(false);
       setConfirming(false);
@@ -3123,7 +3124,7 @@ function OverviewTab({
         if (!cancelled) setSummary(payload.summary);
       })
       .catch((loadError) => {
-        if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Unable to load the overview.");
+        if (!cancelled) setError(readFailureMessage(loadError, "Unable to load the overview."));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -3215,7 +3216,7 @@ function ByEmployeeTab({ monthKey }: { monthKey: string }) {
         if (!cancelled) setSummary(payload.summary);
       })
       .catch((loadError) => {
-        if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Unable to load this employee's summary.");
+        if (!cancelled) setError(readFailureMessage(loadError, "Unable to load this employee's summary."));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -3403,7 +3404,7 @@ function LeaverSettlementPanel({ monthKey }: { monthKey: string }) {
         } catch (error) {
           stepped = stepped.map((run) =>
             run.key === entry.key
-              ? { ...run, state: "failed" as const, error: error instanceof Error ? error.message : "Connector failed." }
+              ? { ...run, state: "failed" as const, error: saveFailureMessage(error, "Connector failed.") }
               : run,
           );
         }
@@ -3419,7 +3420,7 @@ function LeaverSettlementPanel({ monthKey }: { monthKey: string }) {
           (failed.length > 0 ? ` ${failed.length} ${plural(failed.length, "connector")} failed.` : " They go to Pending for your decision."),
       });
     } catch (error) {
-      setMessage({ tone: "error", text: error instanceof Error ? error.message : "Settlement run failed." });
+      setMessage({ tone: "error", text: saveFailureMessage(error, "Settlement run failed.") });
     } finally {
       setRunning(false);
     }
@@ -3559,7 +3560,7 @@ function MasterExportBar({ monthKey }: { monthKey: string }) {
         setTotal(payload.totals?.candidates ?? 0);
       })
       .catch((loadError) => {
-        if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Unable to load the filters.");
+        if (!cancelled) setError(readFailureMessage(loadError, "Unable to load the filters."));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -3790,7 +3791,7 @@ export function DeductionsWorkspace({
         } catch (error) {
           runs = runs.map((run) =>
             run.key === entry.key
-              ? { ...run, state: "failed" as const, error: error instanceof Error ? error.message : "Connector failed." }
+              ? { ...run, state: "failed" as const, error: saveFailureMessage(error, "Connector failed.") }
               : run,
           );
         }
@@ -3808,7 +3809,7 @@ export function DeductionsWorkspace({
           (warnings.length > 0 ? ` ${warnings.length} ${plural(warnings.length, "warning")} — listed per connector below.` : ""),
       });
     } catch (error) {
-      setCollectMessage({ tone: "error", text: error instanceof Error ? error.message : "Collection run failed." });
+      setCollectMessage({ tone: "error", text: saveFailureMessage(error, "Collection run failed.") });
     } finally {
       setCollecting(false);
       setDataVersion((version) => version + 1);

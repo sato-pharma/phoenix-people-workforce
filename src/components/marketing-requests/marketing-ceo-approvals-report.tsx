@@ -20,6 +20,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { cairoDate, cairoDateTime, cairoMonthDayTime12h, utcDate } from "@/lib/format/cairo-datetime";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import {
   CEO_APPROVAL_LISTED_AS_LABEL,
   CEO_APPROVALS_CARRY_PARAM,
@@ -514,7 +515,7 @@ export function MarketingCeoApprovalsReport({ canSend = false, report }: { canSe
     try {
       setSendState({ phase: "preview", preview: await postEmail(true) });
     } catch (error) {
-      setSendState({ phase: "error", message: error instanceof Error ? error.message : "The email could not be prepared." });
+      setSendState({ phase: "error", message: readFailureMessage(error, "The email could not be prepared.") });
     }
   }
 
@@ -524,7 +525,7 @@ export function MarketingCeoApprovalsReport({ canSend = false, report }: { canSe
     try {
       setSendState({ phase: "done", result: await postEmail(false) });
     } catch (error) {
-      setSendState({ phase: "error", message: error instanceof Error ? error.message : "The email could not be sent." });
+      setSendState({ phase: "error", message: saveFailureMessage(error, "The email could not be sent.") });
     }
   }
 

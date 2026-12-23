@@ -44,6 +44,7 @@ import {
 } from "@/lib/venues/venue-type";
 import { adminControlDepthClassName, adminPanelClassName, adminPanelHeaderClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { LoadingLine } from "@/components/ui/loading-line";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 type ProductOption = {
   productCode: string;
@@ -679,7 +680,7 @@ export function DirectOrderSubmitForm({ products, areas, bricks, distributors, c
       setInvoicePhotoError(null);
       router.refresh();
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Something went wrong.");
+      setError(saveFailureMessage(submitError, "Something went wrong."));
     } finally {
       setBusy(false);
     }
@@ -740,7 +741,7 @@ export function DirectOrderSubmitForm({ products, areas, bricks, distributors, c
                 .catch((prepareError: unknown) => {
                   setInvoicePhoto(null);
                   setInvoicePhotoError(
-                    prepareError instanceof Error ? prepareError.message : "That invoice photo could not be kept with the order.",
+                    readFailureMessage(prepareError, "That invoice photo could not be kept with the order."),
                   );
                 });
             }}

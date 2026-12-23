@@ -9,6 +9,7 @@ import { CheckTile } from "@/components/ui/form-kit";
 import { phxButtonApproveDenseClassName, phxButtonGhostClassName } from "@/components/ui/form-tokens";
 import type { SalaryFlag, SalaryFlagsResult } from "@/lib/admin/service";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 /**
@@ -114,7 +115,7 @@ export function SalaryFlagsPanel({
       if (!response.ok) throw new Error(await readError(response, "Salary flags could not be loaded."));
       setData((await response.json()) as SalaryFlagsResult);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Salary flags could not be loaded.");
+      setError(readFailureMessage(caught, "Salary flags could not be loaded."));
     } finally {
       setLoading(false);
     }
@@ -132,7 +133,7 @@ export function SalaryFlagsPanel({
       if (!response.ok) throw new Error(await readError(response, "The flag could not be resolved."));
       setData((await response.json()) as SalaryFlagsResult);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The flag could not be resolved.");
+      setError(saveFailureMessage(caught, "The flag could not be resolved."));
     } finally {
       setResolvingId(null);
     }

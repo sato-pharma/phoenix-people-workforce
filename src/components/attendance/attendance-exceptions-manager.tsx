@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import type { AttendanceException, AttendanceExceptionStatus } from "@/lib/attendance/exceptions";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 
@@ -85,7 +86,7 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
         setExceptions(await res.json());
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to refresh.");
+        setError(readFailureMessage(err, "Failed to refresh."));
       }
     });
   }
@@ -130,7 +131,7 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
         setShowForm(false);
         setForm(blankForm());
       } catch (err) {
-        setFormError(err instanceof Error ? err.message : "Failed to save.");
+        setFormError(saveFailureMessage(err, "Failed to save."));
       }
     });
   }
@@ -155,7 +156,7 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
         setExceptions((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Review failed.");
+        setError(saveFailureMessage(err, "Review failed."));
       }
     });
   }

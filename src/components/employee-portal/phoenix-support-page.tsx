@@ -18,6 +18,7 @@ import { LifeBuoy, MessageCircle, Send, ShieldCheck } from "lucide-react";
 
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { PortalSection } from "@/components/employee-portal/portal-primitives";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { SUPPORT_NO_TELEGRAM, SUPPORT_PRESS_START, SUPPORT_WRITE_DIRECTLY } from "@/lib/support-bot/help-words";
 
 const NOT_AVAILABLE = "Phoenix Support is not available just now. Please try again in a moment.";
@@ -72,7 +73,7 @@ export function PhoenixSupportPortalPage({ refusal }: { refusal: string | null }
       }
     } catch (caught) {
       tab?.close();
-      setProblem(caught instanceof Error ? caught.message : NOT_AVAILABLE);
+      setProblem(readFailureMessage(caught, NOT_AVAILABLE));
     } finally {
       setBusy(false);
     }

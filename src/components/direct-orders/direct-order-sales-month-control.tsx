@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * Finance's sales-month control.
@@ -62,7 +63,7 @@ export function DirectOrderSalesMonthControl({
       );
       router.refresh();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Something went wrong.");
+      setError(saveFailureMessage(saveError, "Something went wrong."));
     } finally {
       setBusy(false);
     }

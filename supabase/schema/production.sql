@@ -8850,6 +8850,135 @@ $$;
 ALTER FUNCTION public.phoenix_crm_contact_truth_touch(p_contact_crm_id bigint) OWNER TO postgres;
 
 --
+-- Name: phoenix_crm_copy_line_clinics(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_copy_line_clinics(p jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_seat text := nullif(trim(coalesce(p ->> 'seat_id', '')), '');
+  v_actor text := upper(nullif(trim(coalesce(p ->> 'actor_hr_id', '')), ''));
+  v_is_test boolean := coalesce((p ->> 'is_test')::boolean, false);
+  v_ids jsonb := p -> 'source_place_ids';
+  v_customer public.phoenix_crm_customers%rowtype;
+  v_source record;
+  v_place_id uuid;
+  v_place_ids uuid[] := '{}';
+  v_why text;
+  v_skipped jsonb := '{}'::jsonb;
+begin
+  if v_seat is null or v_actor is null or nullif(p ->> 'customer_id', '') is null
+    or jsonb_typeof(v_ids) is distinct from 'array'
+    or jsonb_array_length(v_ids) not between 1 and 5 then
+    raise exception 'phoenix_crm:bad_input';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('phoenix_crm:seat:' || v_seat));
+
+  select c.* into v_customer
+  from public.phoenix_crm_customers c
+  where c.id = (p ->> 'customer_id')::uuid
+    and c.seat_id = v_seat
+    and c.is_test = v_is_test
+  for update;
+  if not found then
+    raise exception 'phoenix_crm:customer_not_found';
+  end if;
+  if v_customer.list_type not in ('AM', 'PM') then
+    raise exception 'phoenix_crm:bad_input';
+  end if;
+  if v_customer.status <> 'active' or v_customer.validated_at is null then
+    return jsonb_build_object('skipped', 'not_validated', 'customer_id', v_customer.id);
+  end if;
+
+  for v_source in
+    select e.id as asked_id, e.ord, pl.*, sc.line_code as source_line, sc.status as source_status, sc.list_type as source_list,
+      sc.validated_at as source_validated_at, sc.validated_by_hr_id as source_validated_by
+    from jsonb_array_elements_text(v_ids) with ordinality as e(id, ord)
+    left join public.phoenix_crm_places pl on pl.id = e.id::uuid
+    left join public.phoenix_crm_customers sc on sc.id = pl.customer_id
+    order by e.ord
+  loop
+    v_why := case
+      -- Still an own place of a Phoenix validation of the same list, on another seat and line.
+      when v_source.status is distinct from 'active' or v_source.point_source = 'line_twin' or v_source.is_test is distinct from v_is_test
+        or v_source.seat_id = v_seat or v_source.source_status is distinct from 'active' or v_source.source_validated_at is null
+        or v_source.source_list is distinct from v_customer.list_type or v_source.source_line is not distinct from v_customer.line_code
+        then 'source_gone'
+      -- A clinic still waiting for the Super Admin is nobody's yet.
+      when exists (select 1 from public.phoenix_crm_validation_reviews r where r.place_id = v_source.id and r.status = 'pending')
+        then 'source_in_review'
+      -- The two rows are one doctor only when they already stand on one door.
+      when not exists (
+        select 1
+        from public.phoenix_crm_places mine
+        join public.phoenix_crm_places theirs on theirs.customer_id = v_source.customer_id and theirs.status = 'active' and theirs.point_source <> 'line_twin'
+        where mine.customer_id = v_customer.id and mine.status = 'active'
+          and 111195 * sqrt(power(mine.lat - theirs.lat, 2) + power((mine.lon - theirs.lon) * cos(radians(theirs.lat)), 2)) <= 150
+      ) then 'no_shared_door'
+      when exists (
+        select 1 from public.phoenix_crm_places mine
+        where mine.customer_id = v_customer.id and mine.status = 'active'
+          and 111195 * sqrt(power(mine.lat - v_source.lat, 2) + power((mine.lon - v_source.lon) * cos(radians(v_source.lat)), 2)) <= 150
+      ) then 'has_clinic'
+      -- A person took this clinic off this list: the system never puts it back.
+      when exists (
+        select 1 from public.phoenix_crm_places gone
+        where gone.customer_id = v_customer.id and gone.status = 'retired' and upper(coalesce(gone.retired_by_hr_id, '')) <> 'SYSTEM'
+          and 111195 * sqrt(power(gone.lat - v_source.lat, 2) + power((gone.lon - v_source.lon) * cos(radians(v_source.lat)), 2)) <= 150
+      ) then 'taken_off'
+      when (select count(*) from public.phoenix_crm_places mine where mine.customer_id = v_customer.id and mine.status = 'active') >= 5
+        then 'too_many_places'
+    end;
+    if v_why is not null then
+      v_skipped := v_skipped || jsonb_build_object(v_source.asked_id, v_why);
+      continue;
+    end if;
+
+    insert into public.phoenix_crm_places (
+      customer_id, seat_id, label, address, brick_id, brick_name, zone, lat, lon, accuracy_meters, timings,
+      photo_path, captured_at, created_by_hr_id, is_test, brick_distance_km, area_code, area_name, region_code,
+      region_name, pin_lat, pin_lon, pin_accuracy_meters, photo_lat, photo_lon, photo_accuracy_meters,
+      photo_captured_at, point_source, brick_lookup, session, trusted_basis
+    )
+    values (
+      v_customer.id, v_seat, v_source.label, v_source.address, v_source.brick_id, v_source.brick_name, v_source.zone,
+      v_source.lat, v_source.lon, v_source.accuracy_meters, v_source.timings,
+      null, v_source.captured_at, v_actor, v_is_test, v_source.brick_distance_km, v_source.area_code, v_source.area_name,
+      v_source.region_code, v_source.region_name,
+      case when v_source.point_source in ('photo', 'pin') then v_source.pin_lat end,
+      case when v_source.point_source in ('photo', 'pin') then v_source.pin_lon end,
+      case when v_source.point_source in ('photo', 'pin') then v_source.pin_accuracy_meters end,
+      v_source.photo_lat, v_source.photo_lon, v_source.photo_accuracy_meters, v_source.photo_captured_at,
+      'line_twin', v_source.brick_lookup, v_source.session,
+      jsonb_build_object(
+        'kind', 'line_twin',
+        'source_place_id', v_source.id,
+        'source_customer_id', v_source.customer_id,
+        'source_seat_id', v_source.seat_id,
+        'source_line', v_source.source_line,
+        'source_point_source', v_source.point_source,
+        'source_validated_at', v_source.source_validated_at,
+        'source_validated_by_hr_id', v_source.source_validated_by
+      )
+    )
+    returning id into v_place_id;
+    v_place_ids := v_place_ids || v_place_id;
+
+    insert into public.phoenix_crm_list_events (seat_id, customer_id, place_id, event_type, actor_hr_id, details, is_test)
+    values (v_seat, v_customer.id, v_place_id, 'place_added', v_actor,
+      jsonb_build_object('mode', 'line_twin', 'source_place_id', v_source.id, 'source_customer_id', v_source.customer_id), v_is_test);
+  end loop;
+
+  return jsonb_build_object('customer_id', v_customer.id, 'place_ids', to_jsonb(v_place_ids), 'skipped_places', v_skipped);
+end;
+$$;
+
+ALTER FUNCTION public.phoenix_crm_copy_line_clinics(p jsonb) OWNER TO postgres;
+
+--
 -- Name: phoenix_crm_counted_day_activity_windows(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -40090,6 +40219,41 @@ $$;
 ALTER FUNCTION public.phx_prune_retention_run() OWNER TO postgres;
 
 --
+-- Name: phx_publication_retake_snapshot(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_publication_retake_snapshot() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+declare
+  v_snap jsonb;
+begin
+  -- A caller that brought its own baseline with this very update keeps it.
+  if new.snapshot_taken_at is distinct from old.snapshot_taken_at then
+    return new;
+  end if;
+
+  v_snap := public.phx_closing_publication_snapshot(new.line, new.period);
+
+  new.snapshot_units      := (v_snap->>'units')::numeric;
+  new.snapshot_cells      := (v_snap->>'cells')::integer;
+  new.snapshot_breakdown  := v_snap->'breakdown';
+  new.snapshot_taken_at   := now();
+
+  return new;
+end;
+$$;
+
+ALTER FUNCTION public.phx_publication_retake_snapshot() OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_publication_retake_snapshot(); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_publication_retake_snapshot() IS 'BEFORE UPDATE on monthly_closing_publications, ONLY when a withdrawn row is published again: the new publication records its own figures, so a correction made while it was withdrawn is never reported as drift. A re-publish of a live row never reaches it. Added 2026-12-23.';
+
+--
 -- Name: phx_publication_take_snapshot(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -47078,15 +47242,57 @@ CREATE FUNCTION public.phx_sync_sos_run(p_periods text[] DEFAULT NULL::text[]) R
     AS $$
 declare
   v_rows integer := 0;
+  v_files uuid[] := '{}'::uuid[];
+  v_frozen uuid[] := '{}'::uuid[];
   v_batches uuid[] := '{}'::uuid[];
   v_batch uuid;
   v_refreshed integer := 0;
 begin
+  -- The files this run would touch, collected first and judged once each.
+  select coalesce(array_agg(distinct r.batch_id), '{}'::uuid[])
+    into v_files
+  from public.source_of_sales_import_rows r
+  join public.source_of_sales_customer_map m
+    on m.distributor_code = r.distributor_code
+   and m.customer_code = r.client_code
+   and m.active
+   and m.brick_id is not null
+  join public.source_of_sales_bricks b on b.brick_id = m.brick_id
+  where (   r.brick_id    is distinct from b.brick_id
+         or r.area_code   is distinct from b.area_code
+         or r.region_code is distinct from b.region_code )
+    and not public.sos_row_keeps_its_own_brick(r.distributor_code, r.brick_id, m.confidence)
+    and (p_periods is null or r.invoice_period = any (p_periods));
+
+  -- 🔒 A file holding a row of a line EVER published for its month, or locked, is left whole.
+  -- Judged on the row's own month AND the file's, as sos_import_batch_touches_locked_closing does.
+  with frozen_line as materialized (
+    select p.normalized_line, p.period
+    from public.monthly_closing_publications p
+    union
+    select l.normalized_line, l.period
+    from public.monthly_closing_locks l
+    where l.unlocked_at is null
+  )
+  select coalesce(array_agg(f.batch_id), '{}'::uuid[])
+    into v_frozen
+  from unnest(v_files) as f(batch_id)
+  where exists (
+    select 1
+    from public.source_of_sales_import_rows r
+    join public.source_of_sales_import_batches b on b.id = r.batch_id
+    join frozen_line fl
+      on fl.normalized_line = lower(btrim(regexp_replace(coalesce(r.official_line, ''), '\s+', ' ', 'g')))
+     and fl.period in (r.invoice_period, b.period)
+    where r.batch_id = f.batch_id
+  );
+
   with target as (
     select
       m.distributor_code,
       m.customer_code,
       m.brick_id,
+      m.confidence,
       b.area_code,
       b.region_code,
       a.area_name,
@@ -47112,7 +47318,10 @@ begin
       and (   r.brick_id    is distinct from t.brick_id
            or r.area_code   is distinct from t.area_code
            or r.region_code is distinct from t.region_code )
+      and not public.sos_row_keeps_its_own_brick(r.distributor_code, r.brick_id, t.confidence)
       and (p_periods is null or r.invoice_period = any (p_periods))
+      and r.batch_id = any (v_files)
+      and not (r.batch_id = any (v_frozen))
     returning r.batch_id
   )
   select count(*), coalesce(array_agg(distinct batch_id), '{}'::uuid[])
@@ -47127,14 +47336,7 @@ begin
       perform public.phx_refresh_sos_channel_rollup(v_batch);
       perform public.phx_refresh_sos_distributor_product_rollup(v_batch);
       perform public.phx_refresh_monthly_attribution(v_batch);
-      -- THE FIX. The dashboard's own aggregate, refreshed from the rows this run just re-stamped,
-      -- exactly as phx_finalize_sos_batch does at import time. Without it the six refreshes above
-      -- correct every number the closing reads and none of the numbers on screen.
-      --
-      -- Period-safe: phx_refresh_sos_import_summaries recomputes ONLY from this batch's own rows
-      -- (its single outward join is to source_of_sales_bricks, for the brick NAME). It never
-      -- resolves geography at the run date, so it cannot re-date a closed month — the period
-      -- filtering stays where it already is, on the re-stamp above.
+      -- The dashboard's own aggregate, from the rows this run just re-stamped (20260905003000).
       perform public.phx_refresh_sos_import_summaries(v_batch);
       v_refreshed := v_refreshed + 1;
     end loop;
@@ -47150,7 +47352,7 @@ ALTER FUNCTION public.phx_sync_sos_run(p_periods text[]) OWNER TO postgres;
 -- Name: FUNCTION phx_sync_sos_run(p_periods text[]); Type: COMMENT; Schema: public; Owner: postgres
 --
 
-COMMENT ON FUNCTION public.phx_sync_sos_run(p_periods text[]) IS 'Re-stamps source_of_sales_import_rows from the customer map + brick master, then rebuilds the rollups for every batch touched. The UPDATE fires when the brick OR the area code OR the region code differs — gating on brick alone let an area re-parent (same brick, new area) go un-stamped forever, which stranded 14 rows / EGP 5,274.90 in 2026-07 while the sync reported 0 re-stamped. area_name/region_name are written but deliberately NOT in the predicate: no rollup carries a name. Refreshes SEVEN rollups, not six: source_of_sales_import_summaries is the Source of Sales dashboard''s own aggregate, and it was omitted until 20260905003000 — so a mapping correction rebuilt everything the monthly closing reads and nothing the dashboard reads.';
+COMMENT ON FUNCTION public.phx_sync_sos_run(p_periods text[]) IS 'Re-stamps source_of_sales_import_rows from the customer map + brick master, then rebuilds the seven rollups of every file touched. The UPDATE fires when the brick OR the area code OR the region code differs. A file holding a row of a line ever published for its month, or locked, is left whole: a published closing freezes its own line, never the month (owner, 2026-11-10), and a file''s totals can only be rebuilt together.';
 
 --
 -- Name: phx_sync_vacancy_managers_after_org_change(); Type: FUNCTION; Schema: public; Owner: postgres
@@ -50214,6 +50416,7 @@ CREATE FUNCTION public.sos_count_reconcilable_import_rows(p_distributor text, p_
     AS $$
 declare
   v_target_brick text;
+  v_confidence numeric;
   v_rows integer;
   v_batches uuid[];
   v_current jsonb;
@@ -50233,6 +50436,14 @@ begin
     return;
   end if;
 
+  select m.confidence into v_confidence
+  from public.source_of_sales_customer_map m
+  where upper(btrim(m.distributor_code)) = upper(btrim(p_distributor))
+    and m.customer_code = p_customer
+    and m.active
+    and m.brick_id is not null
+  limit 1;
+
   -- Files that touch a locked month are left out of the preview because the correction leaves them out.
   -- Collected first, then judged once per file (see the header).
   select coalesce(array_agg(distinct r.batch_id), '{}'::uuid[])
@@ -50240,7 +50451,8 @@ begin
   from public.source_of_sales_import_rows r
   where upper(btrim(r.distributor_code)) = upper(btrim(p_distributor))
     and r.client_code = p_customer
-    and r.brick_id is distinct from v_target_brick;
+    and r.brick_id is distinct from v_target_brick
+    and not public.sos_row_keeps_its_own_brick(r.distributor_code, r.brick_id, v_confidence);
 
   select coalesce(array_agg(f.batch_id), '{}'::uuid[])
     into v_frozen
@@ -50253,6 +50465,7 @@ begin
   where upper(btrim(r.distributor_code)) = upper(btrim(p_distributor))
     and r.client_code = p_customer
     and r.brick_id is distinct from v_target_brick
+    and not public.sos_row_keeps_its_own_brick(r.distributor_code, r.brick_id, v_confidence)
     and not (r.batch_id = any (v_frozen));
 
   select coalesce(jsonb_object_agg(brick_id, cnt), '{}'::jsonb) into v_current
@@ -50262,6 +50475,7 @@ begin
     where upper(btrim(r.distributor_code)) = upper(btrim(p_distributor))
       and r.client_code = p_customer
       and r.brick_id is distinct from v_target_brick
+      and not public.sos_row_keeps_its_own_brick(r.distributor_code, r.brick_id, v_confidence)
       and not (r.batch_id = any (v_frozen))
     group by 1
   ) g;
@@ -50559,6 +50773,8 @@ begin
           and m.distributor_code = r.distributor_code
           and m.customer_code = r.client_code
           and m.brick_id is distinct from v_new.brick_id
+          -- The branch's own mapping says nothing about a row placed by its pharmacy.
+          and not public.sos_row_keeps_its_own_brick(r.distributor_code, r.brick_id, m.confidence)
       )
     returning r.batch_id
   ),
@@ -50635,6 +50851,7 @@ declare
   v_region text;
   v_area_name text;
   v_region_name text;
+  v_confidence numeric;
 begin
   select m.brick_id, b.area_code, b.region_code, a.area_name, g.region_name
     into v_brick, v_area, v_region, v_area_name, v_region_name
@@ -50653,6 +50870,14 @@ begin
     return;
   end if;
 
+  select m.confidence into v_confidence
+  from public.source_of_sales_customer_map m
+  where m.distributor_code = p_distributor
+    and m.customer_code = p_customer
+    and m.active
+    and m.brick_id is not null
+  limit 1;
+
   -- Files this correction would touch that hold a locked row. They stay whole (see 20260918143000).
   -- Collected first, then judged once per file (see 20260918143100).
   select coalesce(array_agg(distinct r.batch_id), '{}'::uuid[])
@@ -50662,7 +50887,8 @@ begin
     and r.client_code = p_customer
     and (   r.brick_id    is distinct from v_brick
          or r.area_code   is distinct from v_area
-         or r.region_code is distinct from v_region );
+         or r.region_code is distinct from v_region )
+    and not public.sos_row_keeps_its_own_brick(r.distributor_code, r.brick_id, v_confidence);
 
   select coalesce(array_agg(f.batch_id), '{}'::uuid[])
     into v_frozen
@@ -50684,6 +50910,7 @@ begin
       and (   r.brick_id    is distinct from v_brick
            or r.area_code   is distinct from v_area
            or r.region_code is distinct from v_region )
+      and not public.sos_row_keeps_its_own_brick(r.distributor_code, r.brick_id, v_confidence)
       -- A file that touches a locked month is never changed, so its totals never need a rebuild.
       and not (r.batch_id = any (v_frozen))
     returning r.batch_id, pre.brick_id as left_brick_id
@@ -51003,6 +51230,27 @@ end;
 $_$;
 
 ALTER FUNCTION public.sos_relocate_brick(p_brick_id text, p_block_code text, p_brick_name text, p_normalized_brick_name text, p_historical_name text, p_normalized_historical_name text, p_actor text) OWNER TO postgres;
+
+--
+-- Name: sos_row_keeps_its_own_brick(text, text, numeric); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.sos_row_keeps_its_own_brick(p_distributor text, p_row_brick text, p_map_confidence numeric) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(upper(btrim(p_distributor)) = 'EG-BR', false)
+     and coalesce(btrim(p_row_brick), '') <> ''
+     and coalesce(p_map_confidence, 0) < 100
+$$;
+
+ALTER FUNCTION public.sos_row_keeps_its_own_brick(p_distributor text, p_row_brick text, p_map_confidence numeric) OWNER TO postgres;
+
+--
+-- Name: FUNCTION sos_row_keeps_its_own_brick(p_distributor text, p_row_brick text, p_map_confidence numeric); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.sos_row_keeps_its_own_brick(p_distributor text, p_row_brick text, p_map_confidence numeric) IS 'True for an EGD Branch sales row placed by the pharmacy it names: the branch''s own mapping must not re-stamp it, unless that mapping is an owner ruling (confidence 100).';
 
 --
 -- Name: sos_unmapped_customers(); Type: FUNCTION; Schema: public; Owner: postgres
@@ -97191,6 +97439,12 @@ CREATE TRIGGER trg_publication_freezes_closing AFTER INSERT OR UPDATE ON public.
 CREATE TRIGGER trg_publication_no_delete BEFORE DELETE ON public.monthly_closing_publications FOR EACH ROW EXECUTE FUNCTION public.phx_refuse_publication_delete();
 
 --
+-- Name: monthly_closing_publications trg_publication_retake_snapshot; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER trg_publication_retake_snapshot BEFORE UPDATE ON public.monthly_closing_publications FOR EACH ROW WHEN (((old.unpublished_at IS NOT NULL) AND (new.unpublished_at IS NULL))) EXECUTE FUNCTION public.phx_publication_retake_snapshot();
+
+--
 -- Name: monthly_closing_publications trg_publication_take_snapshot; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
@@ -110312,6 +110566,13 @@ REVOKE ALL ON FUNCTION public.phoenix_crm_contact_truth_touch(p_contact_crm_id b
 GRANT ALL ON FUNCTION public.phoenix_crm_contact_truth_touch(p_contact_crm_id bigint) TO service_role;
 
 --
+-- Name: FUNCTION phoenix_crm_copy_line_clinics(p jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_copy_line_clinics(p jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_copy_line_clinics(p jsonb) TO service_role;
+
+--
 -- Name: FUNCTION phoenix_crm_counted_day_activity_windows(); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -112962,6 +113223,13 @@ REVOKE ALL ON FUNCTION public.phx_prune_retention_run() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_prune_retention_run() TO service_role;
 
 --
+-- Name: FUNCTION phx_publication_retake_snapshot(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_publication_retake_snapshot() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_publication_retake_snapshot() TO service_role;
+
+--
 -- Name: FUNCTION phx_publication_take_snapshot(); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -114103,6 +114371,13 @@ GRANT ALL ON FUNCTION public.sos_reconcile_import_rows_from_customer_map(p_distr
 
 REVOKE ALL ON FUNCTION public.sos_relocate_brick(p_brick_id text, p_block_code text, p_brick_name text, p_normalized_brick_name text, p_historical_name text, p_normalized_historical_name text, p_actor text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.sos_relocate_brick(p_brick_id text, p_block_code text, p_brick_name text, p_normalized_brick_name text, p_historical_name text, p_normalized_historical_name text, p_actor text) TO service_role;
+
+--
+-- Name: FUNCTION sos_row_keeps_its_own_brick(p_distributor text, p_row_brick text, p_map_confidence numeric); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.sos_row_keeps_its_own_brick(p_distributor text, p_row_brick text, p_map_confidence numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.sos_row_keeps_its_own_brick(p_distributor text, p_row_brick text, p_map_confidence numeric) TO service_role;
 
 --
 -- Name: FUNCTION sos_unmapped_customers(); Type: ACL; Schema: public; Owner: postgres

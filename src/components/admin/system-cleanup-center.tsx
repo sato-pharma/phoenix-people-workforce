@@ -29,6 +29,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { humanizeCode } from "@/lib/format/code-label";
 import { plural } from "@/lib/format/plural";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 
 type FilterState = {
@@ -152,7 +153,7 @@ export function SystemCleanupCenter({
       setSelected(new Set());
       setPreview([]);
     } catch (refreshError) {
-      setError(refreshError instanceof Error ? refreshError.message : "System cleanup records failed to load.");
+      setError(readFailureMessage(refreshError, "System cleanup records failed to load."));
     } finally {
       setLoading(false);
     }
@@ -190,7 +191,7 @@ export function SystemCleanupCenter({
         await refresh();
       }
     } catch (actionError) {
-      setError(actionError instanceof Error ? actionError.message : "System cleanup action failed.");
+      setError(saveFailureMessage(actionError, "System cleanup action failed."));
     } finally {
       setActionLoading(false);
     }

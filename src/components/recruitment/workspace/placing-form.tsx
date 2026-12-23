@@ -26,9 +26,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { getJson } from "@/components/recruitment/recruitment-fetch";
 import type { WorkspaceActions } from "@/components/recruitment/workspace/use-workspace-actions";
-import { errorText } from "@/components/recruitment/workspace/workspace-format";
 import { FormField } from "@/components/ui/form-kit";
 import { phxButtonAccentClassName, phxFieldClassName, phxSelectClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import type { CandidateRoleFamily } from "@/lib/recruitment/candidate-role-family";
 import { placingRefusal, placingShape, visiblePlacingQuestions, type PlacingInput, type PlacingQuestion } from "@/lib/recruitment/workspace/placing-rules";
 import type { WorkspaceRoleTab } from "@/lib/recruitment/workspace/role-tabs";
@@ -211,7 +211,7 @@ export function PlacingForm({
         setAnswers({ ...data.current });
       })
       .catch((error: unknown) => {
-        if (active) setForm({ message: errorText(error, "The placing form could not be loaded."), phase: "failed" });
+        if (active) setForm({ message: readFailureMessage(error, "The placing form could not be loaded."), phase: "failed" });
       });
     return () => {
       active = false;
@@ -240,7 +240,7 @@ export function PlacingForm({
         setAreaCode("");
       }
     } catch (error) {
-      setProblem(errorText(error, "That role's questions could not be loaded."));
+      setProblem(readFailureMessage(error, "That role's questions could not be loaded."));
     } finally {
       setSwitching(false);
     }
@@ -287,7 +287,7 @@ export function PlacingForm({
       onPlaced?.();
     } catch (error) {
       pressed.current = false;
-      setProblem(errorText(error, "The CV was not placed."));
+      setProblem(saveFailureMessage(error, "The CV was not placed."));
       setBusy(false);
     }
   };

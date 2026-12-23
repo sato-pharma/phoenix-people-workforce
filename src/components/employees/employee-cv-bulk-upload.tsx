@@ -16,6 +16,7 @@ import {
   employeeCvHref,
 } from "@/lib/employees/employee-cv-limits";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * File a whole folder of CVs in one sitting.
@@ -124,7 +125,7 @@ export function EmployeeCvBulkUpload({
           ),
         );
       } catch (error) {
-        const message = error instanceof Error ? error.message : "The upload failed.";
+        const message = saveFailureMessage(error, "The upload failed.");
         setRows((current) =>
           current.map((row, position) =>
             position === index ? { ...row, message, status: "failed" } : row,

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CheckTile } from "@/components/ui/form-kit";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import {
   DEFAULT_REJECTION_MESSAGE_TEXT,
   type RecruitmentSettingsView,
@@ -57,7 +58,7 @@ export function RecruitmentSettingsPanel({ initialSettings }: Props) {
       setDraft(json.settings.rejectionMessageText);
       setNotice(successMessage);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(saveFailureMessage(caught, String(caught)));
     } finally {
       setBusy(null);
     }

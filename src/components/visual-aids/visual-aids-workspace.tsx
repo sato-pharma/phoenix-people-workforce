@@ -17,6 +17,7 @@ import {
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { VISUAL_AID_MAX_BYTES, VISUAL_AID_MIME_TYPES, type VisualAidMimeType } from "@/lib/visual-aids/rules";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 /**
@@ -251,7 +252,7 @@ function VisualAidViewer({ aid, onClose }: { aid: VisualAid; onClose: () => void
         }
         setReady(true);
       } catch (caught) {
-        if (active) setError(caught instanceof Error ? caught.message : "This visual aid could not be opened.");
+        if (active) setError(readFailureMessage(caught, "This visual aid could not be opened."));
       }
     })();
     return () => {
@@ -510,7 +511,7 @@ function UploadForm({
           : `"${title.trim()}" is live for the ${lineName} line.`,
       );
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The visual aid could not be saved.");
+      setError(saveFailureMessage(caught, "The visual aid could not be saved."));
     } finally {
       setBusy(false);
     }
@@ -621,7 +622,7 @@ export function VisualAidsWorkspace() {
       if (!response.ok) throw new Error(payload?.message ?? `The visual aids could not be loaded (HTTP ${response.status}).`);
       setLibrary(payload as Library);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The visual aids could not be loaded.");
+      setError(readFailureMessage(caught, "The visual aids could not be loaded."));
     } finally {
       setLoading(false);
     }
@@ -644,7 +645,7 @@ export function VisualAidsWorkspace() {
       setConfirmRetire(null);
       await load();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "That visual aid could not be retired.");
+      setError(saveFailureMessage(caught, "That visual aid could not be retired."));
     } finally {
       setBusyId(null);
     }

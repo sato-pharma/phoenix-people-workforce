@@ -13,6 +13,7 @@ import {
   phxRequiredMarkClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import {
   UNLOGGED_COMMENT_MAX_CHARS,
   UNLOGGED_MAX_VISITS,
@@ -60,7 +61,7 @@ export function useUnloggedVisitOptions(date: string, enabled: boolean): { load:
         if (live) setLoaded({ key, load: { data: payload.data as UnloggedVisitOptions, state: "ready" } });
       })
       .catch((error: unknown) => {
-        if (live) setLoaded({ key, load: { message: error instanceof Error ? error.message : "Unable to read your list for that day.", state: "error" } });
+        if (live) setLoaded({ key, load: { message: readFailureMessage(error, "Unable to read your list for that day."), state: "error" } });
       });
     return () => {
       live = false;

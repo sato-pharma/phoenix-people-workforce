@@ -18,7 +18,8 @@ import { useCallback, useEffect, useState } from "react";
 import { deleteJson, deleteRequest, getJson, patchJson, postJson, putJson } from "@/components/recruitment/recruitment-fetch";
 import type { UndoAction, UndoBeacon } from "@/components/recruitment/workspace/undo-toast";
 import type { RemovedRow } from "@/components/recruitment/workspace/use-workspace-rows";
-import { answerEditKey, errorText } from "@/components/recruitment/workspace/workspace-format";
+import { answerEditKey } from "@/components/recruitment/workspace/workspace-format";
+import { isConnectionFailure, saveFailureMessage } from "@/lib/http/connection-words";
 import type { CandidateStatus } from "@/lib/recruitment/candidate-status";
 import type { InterviewBooking } from "@/lib/recruitment/interview-calendar-types";
 import type { ArchivedMode } from "@/lib/recruitment/workspace/filters";
@@ -26,6 +27,12 @@ import { placingRefusal, placingRoleLabel, placingShape, type PlacingInput } fro
 import { placementIsComplete, workspaceRoleTabLabels, type WorkspaceRoleTab } from "@/lib/recruitment/workspace/role-tabs";
 import type { WorkspaceAnswerChip, WorkspacePlacement, WorkspaceRow } from "@/lib/recruitment/workspace/types";
 import { callResultLabels, rejectionReasonLabels, type CallResult, type RejectionReason } from "@/lib/recruitment/workspace/vocabulary";
+
+/** A dropped connection leaves the placing unknown, so for that one the line never says "was not placed". */
+function placingFailureLine(name: string, error: unknown): string {
+  const why = saveFailureMessage(error, "the save failed. Open the CV and press Save and place.");
+  return isConnectionFailure(error) ? `${name}: ${why}` : `${name} was not placed: ${why}`;
+}
 
 const CANDIDATES = "/api/recruitment/candidates";
 /** Where the "Ask again" template stands with Meta: `{ status, label }`. */
@@ -158,7 +165,7 @@ export function useWorkspaceActions({
         }
       } catch (error) {
         rows.restoreRows(before);
-        problem(errorText(error, "The decision was not saved."));
+        problem(saveFailureMessage(error, "The decision was not saved."));
         return;
       }
       countsSoon();
@@ -209,7 +216,7 @@ export function useWorkspaceActions({
         }
       } catch (error) {
         rows.restoreRows(before);
-        problem(errorText(error, "The rejection was not saved."));
+        problem(saveFailureMessage(error, "The rejection was not saved."));
         return false;
       }
       countsSoon();
@@ -270,7 +277,7 @@ export function useWorkspaceActions({
         await postJson(`/api/recruitment/cv-folders/${folder.id}/items`, { candidateIds: ids, mode });
       } catch (error) {
         rows.restoreRows(before);
-        problem(errorText(error, "The CV was not filed."));
+        problem(saveFailureMessage(error, "The CV was not filed."));
         return;
       }
       foldersChanged();
@@ -322,7 +329,7 @@ export function useWorkspaceActions({
         }
       } catch (error) {
         restore();
-        problem(errorText(error, archived ? "The CV was not archived." : "The CV was not brought back."));
+        problem(saveFailureMessage(error, archived ? "The CV was not archived." : "The CV was not brought back."));
         return;
       }
       countsSoon();
@@ -613,7 +620,7 @@ export function useWorkspaceActions({
         return;
       }
       placeWithAnswers(row, input, { editorName: options.editorName, leaves: options.leaves }).catch((error: unknown) => {
-        problem(`${row.name} was not placed: ${errorText(error, "the save failed. Open the CV and press Save and place.")}`);
+        problem(placingFailureLine(row.name, error));
       });
     },
     [placeWithAnswers, problem],

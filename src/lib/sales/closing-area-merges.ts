@@ -138,7 +138,7 @@ const CLOSING_AREA_MERGES: Record<string, ClosingAreaMergeRule[]> = {
  *
  * The FORMATTER is built once; only the date is read live. Building an Intl.DateTimeFormat costs
  * about 0.1 ms, and the canonical sales dashboard asks this once per row through
- * getMergedAreaName (no period), so a new one per call held the server for 1.3 s in one SFE
+ * getMergedAreaName (with no period, until 23 Dec 2026), so a new one per call held the server for 1.3 s in one SFE
  * Manager overview build, with every other request waiting behind it (13 Nov 2026, 12:33 Cairo).
  */
 const CAIRO_MONTH_FORMAT = new Intl.DateTimeFormat("en-CA", {
@@ -251,6 +251,22 @@ export function getMergedAreaName(
   const rules = rulesFor(lineCode, period);
   const match = rules.find((r) => up(r.keepAreaCode) === up(areaCode));
   return match ? match.mergedAreaName : null;
+}
+
+/**
+ * The merged name for an area shown as ONE row over several months: the newest of those months in
+ * which a rule names it. With no month to judge by, nothing is merged.
+ */
+export function getMergedAreaNameAcross(
+  lineCode: string | null | undefined,
+  areaCode: string,
+  periods: readonly string[],
+): string | null {
+  for (const period of [...periods].filter(Boolean).sort().reverse()) {
+    const name = getMergedAreaName(lineCode, areaCode, period);
+    if (name) return name;
+  }
+  return null;
 }
 
 /**

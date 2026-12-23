@@ -58,6 +58,7 @@ import { HeadOfficeAttendancePanel } from "@/components/field-workforce-complian
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { complianceLabel } from "@/lib/field-workforce-compliance/compliance-label";
 import { plural } from "@/lib/format/plural";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 
 type LiveMonthsListResponse = {
@@ -943,7 +944,7 @@ function EmployeeTrendStrip({ hrId }: { hrId: string }) {
         setTrend(payload.data as FieldWorkforceEmployeeTrend);
       })
       .catch((fetchError: unknown) => {
-        if (!cancelled) setError(fetchError instanceof Error ? fetchError.message : "Trend unavailable.");
+        if (!cancelled) setError(readFailureMessage(fetchError, "Trend unavailable."));
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -2360,7 +2361,7 @@ export function FieldWorkforceComplianceWorkspace({ showPayrollRecommendations =
         setRecommendationsError(payload.message ?? payload.error ?? "Recommendations could not be loaded.");
       }
     } catch (error) {
-      setRecommendationsError(error instanceof Error ? error.message : "Recommendations could not be loaded.");
+      setRecommendationsError(readFailureMessage(error, "Recommendations could not be loaded."));
     } finally {
       setIsLoadingRecommendations(false);
     }
@@ -2385,7 +2386,7 @@ export function FieldWorkforceComplianceWorkspace({ showPayrollRecommendations =
           setMonthOptionsError(payload.message ?? payload.error ?? "Recent months could not be loaded.");
         }
       } catch (error) {
-        if (!cancelled) setMonthOptionsError(error instanceof Error ? error.message : "Recent months could not be loaded.");
+        if (!cancelled) setMonthOptionsError(readFailureMessage(error, "Recent months could not be loaded."));
       } finally {
         if (!cancelled) setIsLoadingMonthOptions(false);
       }
@@ -2433,7 +2434,7 @@ export function FieldWorkforceComplianceWorkspace({ showPayrollRecommendations =
         setMessage(payload.message ?? payload.error ?? "This month's compliance data could not be computed.");
       }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "This month's compliance data could not be computed.");
+      setMessage(readFailureMessage(error, "This month's compliance data could not be computed."));
     } finally {
       setIsLoadingLiveView(false);
     }
@@ -2476,7 +2477,7 @@ export function FieldWorkforceComplianceWorkspace({ showPayrollRecommendations =
         setRecommendationsError(payload.message ?? payload.error ?? "Decision update failed.");
       }
     } catch (error) {
-      setRecommendationsError(error instanceof Error ? error.message : "Decision update failed.");
+      setRecommendationsError(saveFailureMessage(error, "Decision update failed."));
     } finally {
       setIsSavingDecisionKey(null);
     }

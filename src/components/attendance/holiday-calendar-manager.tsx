@@ -10,6 +10,7 @@ import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { LoadingLine } from "@/components/ui/loading-line";
 import { cairoDate } from "@/lib/format/cairo-datetime";
 import { plural } from "@/lib/format/plural";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 type YearView = { rows: HolidayCalendarYearRow[]; sourceConnected: boolean };
 
@@ -58,7 +59,7 @@ export function HolidayCalendarManager({ initialYear, initialView, initialError,
       setRows(payload.rows as HolidayCalendarYearRow[]);
       setSourceConnected(payload.sourceConnected as boolean);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Holiday calendar failed to load.");
+      setError(readFailureMessage(loadError, "Holiday calendar failed to load."));
     } finally {
       setLoading(false);
     }
@@ -112,7 +113,7 @@ export function HolidayCalendarManager({ initialYear, initialView, initialError,
       setNotice(`Saved ${payload.saved} ${plural(payload.saved, "holiday")} for ${year}.`);
       await loadYear(year);
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Bulk holiday calendar save failed.");
+      setError(saveFailureMessage(saveError, "Bulk holiday calendar save failed."));
     } finally {
       setSaving(false);
     }
@@ -147,7 +148,7 @@ export function HolidayCalendarManager({ initialYear, initialView, initialError,
       );
       await loadYear(year);
     } catch (confirmError) {
-      setError(confirmError instanceof Error ? confirmError.message : "Holiday confirmation failed.");
+      setError(saveFailureMessage(confirmError, "Holiday confirmation failed."));
     } finally {
       setConfirmingDate(null);
     }

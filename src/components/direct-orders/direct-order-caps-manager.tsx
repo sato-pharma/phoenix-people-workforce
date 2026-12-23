@@ -16,6 +16,7 @@ import {
   PortalResponsiveDataList,
 } from "@/components/employee-portal/portal-primitives";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type ProductOption = {
   productCode: string;
@@ -92,7 +93,7 @@ export function DirectOrderCapsManager({
       setOk(message);
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed.");
+      setError(saveFailureMessage(e, "Failed."));
     } finally {
       setBusy(false);
     }

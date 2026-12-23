@@ -5,6 +5,8 @@
 // the addresses a browser opens by itself — a CV in the preview frame, a file download — which
 // cannot carry a header. Inside Phoenix there is no token and these are the plain requests.
 
+import { readFailureMessage } from "@/lib/http/connection-words";
+
 export const INTERVIEW_CALENDAR_API = "/api/recruitment/interview-calendar";
 const LINK_HEADER = "x-interview-calendar-link";
 
@@ -97,7 +99,7 @@ export function calendarApi(
   };
 }
 
-/** The reason a request failed, as a sentence. */
+/** The reason a request failed, as a sentence. A dropped connection already carries this file's own two sentences. */
 export function reasonText(reason: unknown, fallback: string): string {
-  return reason instanceof Error && reason.message ? reason.message : fallback;
+  return readFailureMessage(reason, fallback);
 }

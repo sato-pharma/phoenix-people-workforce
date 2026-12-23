@@ -15,6 +15,7 @@ import { PLATFORM_LABEL } from "@/lib/recruitment/interview-calendar-types";
 import { formatDayLong, formatTimeRange } from "@/lib/recruitment/interview-calendar-week";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { adminControlDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 export function MyInterviewsCard({ interviews }: { interviews: PortalMyInterview[] }) {
   const [feedUrl, setFeedUrl] = useState<string | null>(null);
@@ -33,7 +34,7 @@ export function MyInterviewsCard({ interviews }: { interviews: PortalMyInterview
       if (!response.ok || !data.path) throw new Error(typeof data.message === "string" ? data.message : "Could not make your calendar link.");
       setFeedUrl(`${window.location.origin}${data.path}`);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not make your calendar link.");
+      setError(readFailureMessage(reason, "Could not make your calendar link."));
     } finally {
       setBusy(false);
     }

@@ -100,6 +100,7 @@ import {
   adminThumbBarDepthClassName,
 } from "@/components/admin/admin-design-tokens";
 import { plural } from "@/lib/format/plural";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 type LoadedCandidate = {
   profile: CandidateProfile;
@@ -487,7 +488,7 @@ export function CandidateScreeningSession({
       } catch (caught) {
         setFailed((prev) => ({
           ...prev,
-          [candidateId]: caught instanceof Error ? caught.message : "Could not load this candidate.",
+          [candidateId]: readFailureMessage(caught, "Could not load this candidate."),
         }));
         inFlight.current.delete(candidateId);
       }
@@ -603,7 +604,7 @@ export function CandidateScreeningSession({
         // Auto-advance. Not advancing past the last one — the summary bar is the ending.
         if (index < total - 1) setIndex(index + 1);
       } catch (caught) {
-        setError(caught instanceof Error ? caught.message : "Could not save that decision.");
+        setError(saveFailureMessage(caught, "Could not save that decision."));
       } finally {
         setBusy(false);
       }
@@ -637,7 +638,7 @@ export function CandidateScreeningSession({
         setRated((prev) => ({ ...prev, [id]: parseCandidateRating(data.candidate?.rating) }));
       } catch (caught) {
         setRated((prev) => ({ ...prev, [id]: was }));
-        setError(caught instanceof Error ? caught.message : "Could not save that star.");
+        setError(saveFailureMessage(caught, "Could not save that star."));
       }
     },
     [current, rated],

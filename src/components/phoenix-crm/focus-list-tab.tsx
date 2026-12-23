@@ -123,6 +123,7 @@ function FocusListOf({ filters, onFilters, test }: { filters: Filters; onFilters
         ) : null}
         {adding && view.canPush ? (
           <AddFocusCustomer
+            hasEntries={view.entries.length > 0}
             onAdded={() => {
               setAdding(false);
               resource.reload();
@@ -178,17 +179,23 @@ function FocusListOf({ filters, onFilters, test }: { filters: Filters; onFilters
  * one; a rep with two territories picks between his own, by the territory's name alone.
  */
 function TerritoryField({ filters, onChange, view }: { filters: Filters; onChange: (next: Filters) => void; view: FocusListView }) {
+  const label = (territory: FocusListView["territories"][number]) => {
+    if (!view.canPickAll) return territory.name;
+    return `${territory.repNames.length > 0 ? territory.repNames.join(" and ") : "Vacant"} · ${territory.name}`;
+  };
+  const chosen = view.territories.find((territory) => territory.seatId === view.selected);
   return (
     <CrmField htmlFor="focus-rep" label={view.canPickAll ? "Rep" : "Territory"}>
-      <CrmSelect id="focus-rep" onChange={(event) => onChange({ ...filters, seatId: event.target.value })} value={view.selected}>
+      <CrmSelect
+        id="focus-rep"
+        onChange={(event) => onChange({ ...filters, seatId: event.target.value })}
+        value={view.selected}
+        wrapped={chosen ? label(chosen) : "All my reps"}
+      >
         {view.canPickAll ? <option value="all">All my reps</option> : null}
         {view.territories.map((territory) => (
           <option key={territory.seatId} value={territory.seatId}>
-            {!view.canPickAll
-              ? territory.name
-              : territory.repNames.length > 0
-                ? `${territory.repNames.join(" and ")} · ${territory.name}`
-                : `Vacant · ${territory.name}`}
+            {label(territory)}
           </option>
         ))}
       </CrmSelect>
@@ -203,10 +210,10 @@ function ManagerFilters({ filters, onChange, view }: { filters: Filters; onChang
   return (
     <div className="grid min-w-0 gap-3 border-b border-slate-100 px-4 py-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-4">
       <TerritoryField filters={filters} onChange={onChange} view={view} />
-      <CrmField htmlFor="focus-from" label="From">
+      <CrmField className="content-end" htmlFor="focus-from" label="From">
         <input className={`${crmInputClassName} appearance-none`} id="focus-from" max={view.today} onChange={(event) => setFrom(event.target.value)} type="date" value={from} />
       </CrmField>
-      <CrmField htmlFor="focus-to" label="To">
+      <CrmField className="content-end" htmlFor="focus-to" label="To">
         <input className={`${crmInputClassName} appearance-none`} id="focus-to" max={view.today} onChange={(event) => setTo(event.target.value)} type="date" value={to} />
       </CrmField>
       <div className="flex min-w-0 items-end">
@@ -433,7 +440,18 @@ function ManagerRows({
   );
 }
 
-function AddFocusCustomer({ onAdded, seatId, test }: { onAdded: () => void; seatId: string; test: boolean }) {
+function AddFocusCustomer({
+  hasEntries,
+  onAdded,
+  seatId,
+  test,
+}: {
+  /** Whether the Focus list holds anybody: with nobody left to add, that tells "all of them are on it" from "there are none". */
+  hasEntries: boolean;
+  onAdded: () => void;
+  seatId: string;
+  test: boolean;
+}) {
   const read = useCrmGet<FocusCandidate[]>(crmUrl(FOCUS_API, { candidates: 1, seatId, test }), "candidates");
   const candidates = read.data;
   const [search, setSearch] = useState("");
@@ -459,7 +477,7 @@ function AddFocusCustomer({ onAdded, seatId, test }: { onAdded: () => void; seat
   return (
     <div className="grid min-w-0 gap-4 border-b border-slate-100 px-4 py-4 sm:px-5">
       {candidates.length === 0 ? (
-        <CrmNote>Every PM customer on this list is on the Focus list already.</CrmNote>
+        <CrmNote>{hasEntries ? "Every PM customer on this list is on the Focus list already." : "There are no PM customers on this list yet."}</CrmNote>
       ) : (
         <>
           <CrmSearchField id="focus-search" label="Find the PM customer" onChange={setSearch} placeholder="Name, speciality or brick" value={search} />

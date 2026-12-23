@@ -51,7 +51,6 @@ import type { WorkspaceActions } from "@/components/recruitment/workspace/use-wo
 import { PlacingForm } from "@/components/recruitment/workspace/placing-form";
 import {
   cairoStamp,
-  errorText,
   missingAnswerCount,
   placementLabel,
   placedByLabel,
@@ -65,6 +64,7 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { flattenCvFolderTree, type CvFolderNode } from "@/lib/recruitment/cv-folder-tree";
 import { AUTOMATIC_FOLDER, foldersToOffer } from "@/lib/recruitment/folder-choice";
 import { offerComposerHref } from "@/lib/recruitment/workspace/links";
@@ -184,7 +184,7 @@ function SorryPanel({ actions, onClose, row }: { actions: WorkspaceActions; onCl
         text: typeof data.text === "string" ? data.text : null,
       });
     } catch (error) {
-      setState({ canSend: false, loading: false, reason: errorText(error, "The message could not be checked."), text: null });
+      setState({ canSend: false, loading: false, reason: readFailureMessage(error, "The message could not be checked."), text: null });
     }
   };
   return (
@@ -391,7 +391,7 @@ function HirePanel({ onClose, row }: { onClose: () => void; row: WorkspaceRow })
         seats: Array.isArray(data.seats) ? (data.seats as { vacancyId: string; label: string }[]) : [],
       });
     } catch (error) {
-      setState({ message: errorText(error, "The vacant seats could not be loaded."), phase: "failed" });
+      setState({ message: readFailureMessage(error, "The vacant seats could not be loaded."), phase: "failed" });
     }
   };
 
@@ -404,7 +404,7 @@ function HirePanel({ onClose, row }: { onClose: () => void; row: WorkspaceRow })
       if (typeof data.href !== "string") throw new Error("The hire could not be started.");
       window.location.assign(data.href);
     } catch (error) {
-      setProblem(errorText(error, "The hire could not be started."));
+      setProblem(saveFailureMessage(error, "The hire could not be started."));
       setOpening(false);
     }
   };
@@ -496,7 +496,7 @@ function PlacePanel({
     try {
       await actions.place(row, { remove: true, roleTab });
     } catch (error) {
-      setProblem(errorText(error, "The CV was not taken out of that tab."));
+      setProblem(saveFailureMessage(error, "The CV was not taken out of that tab."));
     } finally {
       setBusy(false);
     }

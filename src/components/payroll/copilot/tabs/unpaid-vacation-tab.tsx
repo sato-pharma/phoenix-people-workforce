@@ -1,6 +1,7 @@
 "use client";
 
 import { PortalDesktopTable, PortalResponsiveDataList } from "@/components/employee-portal/portal-primitives";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { vacationTypeLabel } from "@/lib/vacation/calculations";
 import { useCallback, useEffect, useState } from "react";
 import { LoadingLine } from "@/components/ui/loading-line";
@@ -65,7 +66,7 @@ export function UnpaidVacationTab({ runId }: { runId: string }) {
       setRows(data.candidates ?? []);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load.");
+      setError(readFailureMessage(err, "Failed to load."));
     }
   }, [runId]);
 
@@ -95,7 +96,7 @@ export function UnpaidVacationTab({ runId }: { runId: string }) {
       });
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save decision.");
+      setError(saveFailureMessage(err, "Failed to save decision."));
     } finally {
       setBusyId(null);
     }

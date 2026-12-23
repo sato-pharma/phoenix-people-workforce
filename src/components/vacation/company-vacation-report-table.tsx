@@ -52,6 +52,7 @@ import {
 import { askConfirm } from "@/components/ui/ask";
 import { cairoDate } from "@/lib/format/cairo-datetime";
 import { plural } from "@/lib/format/plural";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /* ═══════════════════════════════════════════════════════════════════ */
 /* ─── Constants ────────────────────────────────────────────────────── */
@@ -320,7 +321,7 @@ function ApproveControl({
       setState("done");
     } catch (error) {
       setState("error");
-      setErrorMessage(error instanceof Error ? error.message : "Approval failed.");
+      setErrorMessage(saveFailureMessage(error, "Approval failed."));
     }
   };
 

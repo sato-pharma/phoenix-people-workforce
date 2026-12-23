@@ -73,6 +73,7 @@ import {
   recruitmentToolbarClassName,
 } from "@/components/recruitment/recruitment-premium";
 import { askConfirm, askText } from "@/components/ui/ask";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * The rows and memberships, exactly as the page loaded them.
@@ -207,7 +208,7 @@ export function CvFolderCabinet({
       if (success) setNotice(success);
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "That did not work.");
+      setError(saveFailureMessage(cause, "That did not work."));
     } finally {
       setBusy(false);
     }

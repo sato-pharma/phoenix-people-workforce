@@ -25,6 +25,7 @@ import type { CandidateTimelineEvent, CandidateTimelineKind } from "@/lib/recrui
 import { cn } from "@/lib/utils";
 import { phxButtonAccentClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
 import { adminControlDepthClassName, adminRecessedDepthClassName } from "@/components/admin/admin-design-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 /** The dot beside each line. Colour is the only thing carrying the kind, so it stays semantic. */
 const kindTone: Record<CandidateTimelineKind, string> = {
@@ -59,7 +60,7 @@ export function WorkstationTimelineTab({ candidateId }: { candidateId: string })
       } catch (caught) {
         if (active) {
           setLoaded({
-            error: caught instanceof Error ? caught.message : "Could not load this candidate's history.",
+            error: readFailureMessage(caught, "Could not load this candidate's history."),
             events: null,
             id: candidateId,
           });
@@ -150,7 +151,7 @@ export function WorkstationNotesTab({
       } catch (caught) {
         if (active) {
           setLoaded({
-            error: caught instanceof Error ? caught.message : "Could not load the notes on this candidate.",
+            error: readFailureMessage(caught, "Could not load the notes on this candidate."),
             id: candidateId,
             notes: null,
           });
@@ -181,7 +182,7 @@ export function WorkstationNotesTab({
       setTyped({ id: candidateId, text: "" });
     } catch (caught) {
       setLoaded({
-        error: caught instanceof Error ? caught.message : "Could not save the note.",
+        error: saveFailureMessage(caught, "Could not save the note."),
         id: candidateId,
         notes,
       });

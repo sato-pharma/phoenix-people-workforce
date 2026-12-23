@@ -40,6 +40,7 @@ import { CellHistorySection } from "./cell-history";
 import { formatPayrollDay, formatPayrollMoney, isPlaceholderReason, peopleCount } from "./format";
 import { phxFieldClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { humanizeCode } from "@/lib/format/code-label";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 type Props = {
   runId: string;
@@ -410,7 +411,7 @@ function AddEmployeePanel({
                 onAddHeld(picked, heldRunId, amountValue, note.trim())
                   .then(() => reset())
                   .catch((failure: unknown) =>
-                    setAddError(failure instanceof Error ? failure.message : "Failed to record the held amount."),
+                    setAddError(saveFailureMessage(failure, "Failed to record the held amount.")),
                   )
                   .finally(() => setSaving(false));
                 return;
@@ -544,7 +545,7 @@ export function RecommendationStep({
       setDirty(false);
     } catch (loadError) {
       setLoadFailed(true);
-      setError(loadError instanceof Error ? loadError.message : "Failed to load step.");
+      setError(readFailureMessage(loadError, "Failed to load step."));
     } finally {
       setLoading(false);
     }
@@ -837,7 +838,7 @@ export function RecommendationStep({
       setSavedAt(Date.now());
       return true;
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Failed to save.");
+      setError(saveFailureMessage(saveError, "Failed to save."));
       return false;
     } finally {
       setBusy(false);
@@ -860,7 +861,7 @@ export function RecommendationStep({
       if (!res.ok) throw new Error(data.error ?? "Failed to confirm.");
       onConfirmed();
     } catch (confirmError) {
-      setError(confirmError instanceof Error ? confirmError.message : "Failed to confirm.");
+      setError(saveFailureMessage(confirmError, "Failed to confirm."));
     } finally {
       setBusy(false);
       setBusyAction(null);
@@ -890,7 +891,7 @@ export function RecommendationStep({
         setPreview(data.result as StepImportPreview);
       }
     } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : "Upload failed.");
+      setError(saveFailureMessage(uploadError, "Upload failed."));
     } finally {
       setBusy(false);
       setBusyAction(null);

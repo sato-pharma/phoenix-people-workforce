@@ -1,6 +1,7 @@
 "use client";
 
 import { PortalDesktopTable, PortalResponsiveDataList } from "@/components/employee-portal/portal-primitives";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import {
   holidayBridgingDecisionBody,
   type HolidayBridgingScreenRow as HolidayBridgingCandidate,
@@ -54,7 +55,7 @@ export function HolidayBridgingTab({ runId }: { runId: string }) {
       setRows(data.candidates ?? []);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load.");
+      setError(readFailureMessage(err, "Failed to load."));
     }
   }, [runId]);
 
@@ -71,7 +72,7 @@ export function HolidayBridgingTab({ runId }: { runId: string }) {
       await postJson(`/api/payroll/copilot/${runId}/deductions/holiday-bridging`, holidayBridgingDecisionBody(row));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save decision.");
+      setError(saveFailureMessage(err, "Failed to save decision."));
     } finally {
       setBusyId(null);
     }

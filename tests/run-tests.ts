@@ -69,6 +69,7 @@ import { runSystemAuditFileSinkTests } from "./system-audit-file-sink.test.ts";
 import { runSystemAuditVisitLifecycleTests } from "./system-audit-visit-lifecycle.test.ts";
 import { runClientErrorCrossOriginNoiseTests } from "./client-error-cross-origin-noise.test.ts";
 import { runClientErrorNetworkBurstTests } from "./client-error-network-burst.test.ts";
+import { runConnectionWordsRatchetTests, runConnectionWordsTests } from "./connection-words.test.ts";
 import { runForbiddenErrorAndNullRecipientTests } from "./forbidden-error-and-null-recipient.test.ts";
 import { runErrorMonitorMessageDecodeTests } from "./error-monitor-message-decode.test.ts";
 import { runErrorMonitorThirdPartyAttributionTests } from "./error-monitor-third-party-attribution.test.ts";
@@ -167,6 +168,7 @@ import { runEmailAdminControlCenterTests } from "./email-admin-control-center.te
 import { runTelegramTemplateManagementTests } from "./telegram-template-management.test.ts";
 import { runTelegramHardeningTests } from "./telegram-hardening.test.ts";
 import { runTelegramDeliveryErrorsTests } from "./telegram-delivery-errors.test.ts";
+import { runTelegramLocalCopyNeverDisconnectsTests } from "./telegram-local-copy-never-disconnects.test.ts";
 import { runConfigDriftTests } from "./config-drift.test.ts";
 import { runPushEnableHangTests } from "./push-enable-hang.test.ts";
 import { runPushRegisterHrIdGuardTests } from "./push-register-hr-id-guard.test.ts";
@@ -1594,6 +1596,7 @@ import { runClosingPerformanceReviewSeriesReuseTests } from "./closing-performan
 import { runMrKeycardSalesFloorTests } from "./mr-keycard-sales-floor.test.ts";
 import { runSosMonthPaceCachedAchievementTests } from "./sos-month-pace-cached-achievement.test.ts";
 import { runSosDashboardPackedCacheTests } from "./sos-dashboard-packed-cache.test.ts";
+import { runSosDashboardMergedAreasByMonthTests } from "./sos-dashboard-merged-areas-by-month.test.ts";
 import { runAnalyticsFilterIndependenceTests } from "./analytics-filter-independence.test.ts";
 import { runPortalSosScopeTests } from "./portal-sos-scope.test.ts";
 import { runPortalSosNoCoverageBannerTests } from "./portal-sos-no-coverage-banner.test.ts";
@@ -2052,6 +2055,7 @@ import { runVsTargetPageLoadSpeedTests } from "./vs-target-page-load-speed.test.
 import { runTargetsPageAreaMergePeriodTests } from "./targets-page-area-merge-period.test.ts";
 import { runMakeItHappenTests } from "./make-it-happen.test.ts";
 import { runMonthlyClosingReviewFixesTests } from "./monthly-closing-review-fixes.test.ts";
+import { runMonthlyClosingReviewFixes2Tests } from "./monthly-closing-review-fixes-2.test.ts";
 import { runBrickDrilldownFollowsTheAreaMergeTests } from "./brick-drilldown-follows-the-area-merge.test.ts";
 import { runBrickMoveDrainLivenessTests } from "./brick-move-drain-liveness.test.ts";
 import { runAchievementCountsUnmappedTests } from "./achievement-counts-unmapped.test.ts";
@@ -2323,6 +2327,7 @@ import { runPhoenixCrmSharedPlaceGroupsTests } from "./phoenix-crm-shared-place-
 import { runPlaceReviewDeckTests } from "./place-review-deck.test.ts";
 import { runPhoenixCrmPlaceMatchGroupsTests } from "./phoenix-crm-place-match-groups.test.ts";
 import { runPhoenixCrmCustomerMatchGroupsTests } from "./phoenix-crm-customer-match-groups.test.ts";
+import { runPhoenixCrmSameSpotTests } from "./phoenix-crm-same-spot.test.ts";
 import { runPhoenixCrmValidateStepsTests } from "./phoenix-crm-validate-steps.test.ts";
 import { runPhoenixCrmOffplanCapTests } from "./phoenix-crm-offplan-cap.test.ts";
 import { runPhoenixCrmOffplanExemptionTests } from "./phoenix-crm-offplan-exemption.test.ts";
@@ -3038,6 +3043,7 @@ import { runPushTypecheckGuardTests } from "./push-typecheck-guard.test.ts";
 import { runRemoteCheckPollGuardTests } from "./remote-check-poll-guard.test.ts";
 import { runBackgroundCatGuardTests } from "./background-cat-guard.test.ts";
 import { runCloudMirrorPushGuardTests } from "./cloud-mirror-push-guard.test.ts";
+import { runPrivateNotesTests } from "./private-notes.test.ts";
 import { runSecretScanPushGuardTests } from "./secret-scan-push-guard.test.ts";
 import { runPythonReplGuardTests } from "./python-repl-guard.test.ts";
 import { runBashGrepGuardTests } from "./bash-grep-guard.test.ts";
@@ -3864,6 +3870,11 @@ await runTest(
   runClientErrorNetworkBurstTests,
 );
 await runTest(
+  "a dropped connection reads as a sentence on every screen: a read asks for another try, a save never claims it was or was not saved, any other error keeps its own words, and the error monitor still gets the browser's",
+  runConnectionWordsTests,
+);
+await runTest("no client screen prints a caught error by itself: a ratchet at zero, with its own planted lines", runConnectionWordsRatchetTests);
+await runTest(
   "a 403 carrying its status and a login carrying no hr_id (552 routes answered 500; a NULL became the string \"NULL\")",
   runForbiddenErrorAndNullRecipientTests,
 );
@@ -4025,6 +4036,7 @@ await runTest("email admin control center", runEmailAdminControlCenterTests);
 await runTest("telegram template management", runTelegramTemplateManagementTests);
 await runTest("telegram hardening", runTelegramHardeningTests);
 await runTest("telegram permanent-delivery-error classification", runTelegramDeliveryErrorsTests);
+await runTest("a local copy of Phoenix never disconnects anybody's Telegram: the message waits for the live server", runTelegramLocalCopyNeverDisconnectsTests);
 await runTest("notification config drift guard", runConfigDriftTests);
 await runTest("residence geocode policy (a failed geocode must never null a stored coordinate)", runResidenceGeocodePolicyTests);
 await runTest("hiring pack address block feeds the residence record (and a half-filled block never overwrites a specific address)", runHiringPackResidenceAddressTests);
@@ -6995,6 +7007,7 @@ await runTest(
   "the SoS dashboard cache holds PACKED rows and every viewer uses it (PERF-004: gzip+base64 round-trips exactly, a failed RPC or an over-cap pack is never cached, unstable_cache never sees raw rows, and the CEO / Super Admin view is no longer routed around the 5-minute cache — owner, 2026-10-04)",
   runSosDashboardPackedCacheTests,
 );
+await runTest("Source of Sales dashboard joins merged areas by the month on screen and the line's code: Pedia August is one Fayoum - Beni Suef, CNS July is two, Anti Infective joins Ismailia and Suez from September; the picker, the filter, the coverage count and the comparison month follow; and a viewer held to one half is never handed the other", runSosDashboardMergedAreasByMonthTests);
 await runTest("analytics filter independence (no cross-dimension leakage)", runAnalyticsFilterIndependenceTests);
 await runTest("portal source-of-sales scope + smart filters", runPortalSosScopeTests);
 await runTest("portal source-of-sales never shows the coverage-gap banner", runPortalSosNoCoverageBannerTests);
@@ -9189,6 +9202,11 @@ await runTest(
 await runTest(
   "Phoenix CRM Place checks, the same customer several reps validated (owner, 2026-10-26): the deciders' fourth tab lists one customer on two reps' lists of the same AM or PM list — one name, each compound one word, a leading prefix only from three words up, and no known speciality against it — when both places name one area but sit more than 1 km apart, or one rep's pin sits on the other rep's point while their own photograph was taken elsewhere; every validation of the customer is on the card, grouped by the point it sits at; the words are neutral; it stores nothing; and a manager's board never draws the tab",
   runPhoenixCrmCustomerMatchGroupsTests,
+);
+
+await runTest(
+  "Phoenix CRM same spot (owner, 23 Dec 2026): a rep adding a hospital where one of his already stands is asked once whether it is that one, on both doors he adds through, before the save is sent - never refused, never told how near",
+  runPhoenixCrmSameSpotTests,
 );
 
 await runTest(
@@ -12259,8 +12277,13 @@ await runTest(
 );
 
 await runTest(
-  "bash-guard C20 refuses a push that touches .claude/ while the cloud mirror it would ship has drifted from the laptop's live memory — the mirror IS the Phoenix memory a cloud clone wakes up with, so it is only ever as fresh as its last merged refresh (2026-10-02: it told a cloud session an analytics.sos_fact price gap was OPEN 86 minutes after the fix shipped) — naming the drifted files rather than counting them, carrying `node scripts/sync-cloud-context.mjs` as the fix and PHX_MIRROR_OK=1 as the stand-down; it reads the mirror in HEAD, never origin/main or the SessionStart cache, so a refresh committed on the branch clears the refusal, and a push touching no .claude file, a --dry-run, both stand-down dialects and a machine with no memory directory at all (a cloud runner) every one passes",
+  "bash-guard C20 (owner, 24 Dec 2026: \"Take the notes out\"): a push never carries a memory note to this public repository, and nothing stands it down",
   runCloudMirrorPushGuardTests,
+);
+
+await runTest(
+  "private notes (owner, 24 Dec 2026): no memory note is tracked here, the module lists carry names only, and a push is judged by its commits",
+  runPrivateNotesTests,
 );
 
 await runTest(
@@ -14156,6 +14179,7 @@ await runTest("field CRM exports and stored ids (23 Dec 2026): the eleventh expo
 await runTest("the recruitment review's fixes (23 Dec 2026): one booking to a session's slot and its own Zoom meeting kept until the slot is saved, a session moves over its own neighbours, a seat that could not be read is said as that on the joining form and on Mark as hired, a Facebook lead nobody asked Meta about keeps its attempt, a job title's author is stored in the stored spelling, and Facebook's size limit is counted in bytes before the body is read", runRecruitmentReviewFixesTests);
 await runTest("weekly sales on an earlier sheet that the distributor's last sheet of the month no longer holds are named on the Weekly Sales Dashboard, in the viewer's own scope and selection, and no figure changes", runWeeklyVanishedDepotSalesTests);
 await runTest("Monthly Closing review fixes (23 Dec 2026): a published or locked month's targets are neither saved nor dropped, not even when the guard cannot be read; a month published again after a withdrawal takes a new time; a National Sales Manager opens his whole line and a rep does not; a manager with no line sees no sales; and a brick drill-down follows its own month", runMonthlyClosingReviewFixesTests);
+await runTest("Monthly Closing review fixes, the other six (23 Dec 2026): the territory re-stamp holds back a published line and not its month; area names follow their own month; a portal screen never prints database text; only an offered line and month can be published; a withdrawal names its person; and a month published again takes new figures", runMonthlyClosingReviewFixes2Tests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

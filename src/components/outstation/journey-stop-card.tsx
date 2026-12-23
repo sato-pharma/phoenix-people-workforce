@@ -17,6 +17,7 @@ import {
   phxHintClassName,
   phxLabelClassName,
 } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { JOURNEY_STOP_LOCATION_REQUIRED_MESSAGE } from "@/lib/outstation/journey-stop-location";
 import { journeyStopEvidenceRefusal, type JourneyStopRule } from "@/lib/outstation/journey-stop-rules";
 import { checkTicketAttachmentFile } from "@/lib/outstation/ticket-attachment-limits";
@@ -260,7 +261,7 @@ export function JourneyStopCard({
         ticketFiles: [],
       });
     } catch (error) {
-      setState({ kind: "error", message: error instanceof Error ? error.message : "This place could not be saved." });
+      setState({ kind: "error", message: saveFailureMessage(error, "This place could not be saved.") });
     }
   }, [employeeHrId, readFix, requestId, save]);
 
@@ -283,7 +284,7 @@ export function JourneyStopCard({
         ticketFiles,
       });
     } catch (error) {
-      setState({ kind: "error", message: error instanceof Error ? error.message : "This place could not be saved." });
+      setState({ kind: "error", message: saveFailureMessage(error, "This place could not be saved.") });
     }
   }, [amount, readFix, save, ticketFiles]);
 

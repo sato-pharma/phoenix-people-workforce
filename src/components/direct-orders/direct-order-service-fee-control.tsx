@@ -10,6 +10,7 @@ import {
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
 import { SERVICE_FEE_REQUEST_TYPES } from "@/lib/direct-orders/offset-rules";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 /**
@@ -75,7 +76,7 @@ export function DirectOrderServiceFeeControl({
       setReviewing(false);
       router.refresh();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Something went wrong.");
+      setError(saveFailureMessage(saveError, "Something went wrong."));
       setReviewing(false);
     } finally {
       setBusy(false);

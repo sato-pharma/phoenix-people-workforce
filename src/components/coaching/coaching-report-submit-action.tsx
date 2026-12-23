@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Send } from "lucide-react";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type ApiResponse<T> = {
   data?: T;
@@ -38,7 +39,7 @@ export function CoachingReportSubmitAction({ reportId }: { reportId: string }) {
       await parseApiResponse(response);
       router.refresh();
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Failed to submit coaching report.");
+      setError(saveFailureMessage(submitError, "Failed to submit coaching report."));
     } finally {
       setIsSubmitting(false);
     }

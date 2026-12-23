@@ -43,6 +43,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { dataUrlToBlob, prepareTicketAttachment } from "@/components/outstation/prepare-ticket-attachment";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import {
   MEDICAL_REP_MAX_PHOTOS,
   MEDICAL_REP_MIN_PHOTOS,
@@ -518,7 +519,7 @@ export function MedicalRepExpensesWorkspace({
             previewUrl: isPdf ? null : URL.createObjectURL(ready),
           });
         } catch (error) {
-          refusal ??= error instanceof Error ? error.message : `"${file.name}" could not be added.`;
+          refusal ??= readFailureMessage(error, `"${file.name}" could not be added.`);
         }
       }
       setInvoices((current) => [...current, ...added].slice(0, MEDICAL_REP_OTHER_MAX_FILES));
@@ -568,7 +569,7 @@ export function MedicalRepExpensesWorkspace({
             previewUrl: URL.createObjectURL(shrunk),
           });
         } catch (error) {
-          refusal ??= error instanceof Error ? error.message : `"${file.name}" could not be added.`;
+          refusal ??= readFailureMessage(error, `"${file.name}" could not be added.`);
         }
       }
       setAttachments((current) => [...current, ...added].slice(0, MEDICAL_REP_MAX_PHOTOS));

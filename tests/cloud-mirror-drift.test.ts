@@ -143,9 +143,10 @@ export function runCloudMirrorDriftTests() {
     doctor.includes("no session memory directory here, so there is nothing to compare against"),
     `${DOCTOR}: no memory directory must SKIP, not report zero drift`,
   );
+  // Since 24 Dec 2026 the notes are private, so none on origin/main is the healthy answer and one there is the alarm.
   assert.ok(
-    doctor.includes("COULD NOT READ the mirror at"),
-    `${DOCTOR}: a missing mirror must say so rather than passing`,
+    doctor.includes("none on origin/main, as the owner decided") && doctor.includes("MEMORY NOTES ARE ON origin/main, WHICH IS PUBLIC"),
+    `${DOCTOR}: it must say the notes are out of the public repository, and shout if they come back`,
   );
   // The mirror is the CURRENT checkout's — that is the copy a commit from here would ship, and the
   // one sync-cloud-context.mjs would rewrite. Reading the primary's instead would report a worktree
@@ -259,11 +260,10 @@ export function runCloudMirrorDriftTests() {
   // The label is load-bearing, not decoration: a fallback to the working tree has to announce itself
   // rather than passing as the real answer, and repo-doctor is where a reader sees which was used.
   assert.ok(doctor.includes("mirror.label"), `${DOCTOR}: it must print WHICH copy was measured`);
-  // And "cannot measure" must name both sources, or a reader assumes only the disk was tried.
-  assert.ok(
-    doctor.includes("or on origin/main. Do NOT read this as clean."),
-    `${DOCTOR}: an unreadable mirror must say both sources were tried`,
-  );
+  // An older branch still has the old copy on disk: reading it would report "drift" in notes that are no longer shipped.
+  for (const [file, text] of [[DOCTOR, doctor], [REFRESH, refresh]] as Array<[string, string]>) {
+    assert.ok(!/diskDir/.test(text), `${file}: the working tree is never the answer for the notes`);
+  }
 
   const source = flat(SOURCE);
   // One ls-tree and one cat-file --batch for the whole directory. A `git show` per file would be a
@@ -325,10 +325,7 @@ export function runCloudMirrorDriftTests() {
     /import \{ crlfToLf \} from ['"]\.\/cloud-mirror-drift\.mjs['"]/.test(sync),
     `${SYNC}: it must import crlfToLf from the pure module that owns line-ending knowledge`,
   );
-  assert.ok(
-    /crlfToLf\(fs\.readFileSync\(path\.join\(MEMORY_DIR, name\)\)\)/.test(sync),
-    `${SYNC}: every memory file must be written through crlfToLf`,
-  );
+  assert.ok(!/path\.join\(MEMORY_DIR,/.test(sync), `${SYNC}: no memory note is copied into this public repository`);
   assert.ok(
     /crlfToLf\(fs\.readFileSync\(GLOBAL_RULES\)\)/.test(sync),
     `${SYNC}: the global standing rules must be written through crlfToLf too`,
@@ -356,8 +353,8 @@ export function runCloudMirrorDriftTests() {
       `${DOCTOR}: the comparison must normalise line endings, or every CRLF file reports as drift`,
     );
     assert.ok(
-      /mirror\.source === "ref"/.test(doctor),
-      `${DOCTOR}: the standing rules must be read from the SAME source as the memory mirror, or the label lies`,
+      /"show", `origin\/main:\$\{RULES_IN_MIRROR\}`/.test(doctor),
+      `${DOCTOR}: the standing rules must be read from origin/main, the copy a cloud session clones`,
     );
     // THE FAIL DIRECTION, the same one section 5 pins for the memory mirror: a cloud runner has no
     // ~/.claude, and "in step" is the one answer it must never print there.

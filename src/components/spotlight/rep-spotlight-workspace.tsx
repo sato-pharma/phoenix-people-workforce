@@ -9,6 +9,7 @@ import { spotlightShareCaption } from "@/lib/share/social-share";
 import { spotlightAchievementText } from "@/lib/spotlight/achievement-text";
 import { repSpotlightPresets } from "@/lib/spotlight/rep-period-presets";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * Spotlight — one person's own sheet.
@@ -250,7 +251,7 @@ export function RepSpotlightWorkspace({ months, defaultFrom, defaultTo, latestPu
       }
       setStep(2);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Spotlight failed to load.");
+      setError(readFailureMessage(caught, "Spotlight failed to load."));
     } finally {
       setBusy(null);
     }
@@ -289,7 +290,7 @@ export function RepSpotlightWorkspace({ months, defaultFrom, defaultTo, latestPu
       const named = /filename="([^"]+)"/.exec(disposition)?.[1];
       save(await response.blob(), named ?? `sato-spotlight.${format}`);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Spotlight sheet failed to render.");
+      setError(readFailureMessage(caught, "Spotlight sheet failed to render."));
     } finally {
       setBusy(null);
     }

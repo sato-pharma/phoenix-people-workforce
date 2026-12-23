@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminCallout, AdminPageHero } from "@/components/admin/admin-design-system";
 import { buildExpenseAnalysis, ExpenseReport } from "@/components/outstation/expense-report";
 import { payrollMonths } from "@/components/payroll/dashboard/shared";
+import { isConnectionFailure, saveFailureMessage, UNCONFIRMED_SAVE_MESSAGE } from "@/lib/http/connection-words";
 import { formatCurrencyValue } from "@/lib/i18n/format";
 import { hardNavigate } from "@/lib/navigation/browser-navigation";
 import type {
@@ -70,11 +71,10 @@ function expensesPayloadMessage(payload: { error?: unknown; message?: unknown },
 }
 
 function expensesRequestErrorMessage(error: unknown, fallback: string) {
-  if (error instanceof Error && error.message.trim()) {
-    return `${fallback} ${error.message}`;
-  }
-
-  return fallback;
+  // The fallback says the save failed; after a dropped connection nobody knows that yet.
+  if (isConnectionFailure(error)) return UNCONFIRMED_SAVE_MESSAGE;
+  const reason = saveFailureMessage(error, "");
+  return reason ? `${fallback} ${reason}` : fallback;
 }
 
 function formatEGP(value: number) {

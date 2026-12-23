@@ -46,6 +46,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { humanizeCode } from "@/lib/format/code-label";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 
 type CoachingEmployeeOption = {
@@ -303,7 +304,7 @@ export function CoachingReportForm({ coach, employees, initialDraft }: CoachingR
         });
       } catch (error) {
         setMessage({
-          text: error instanceof Error ? error.message : "Failed to save coaching draft.",
+          text: saveFailureMessage(error, "Failed to save coaching draft."),
           tone: "danger",
         });
       } finally {
@@ -359,7 +360,7 @@ export function CoachingReportForm({ coach, employees, initialDraft }: CoachingR
         });
       } catch (error) {
         setMessage({
-          text: error instanceof Error ? error.message : "Failed to submit coaching report.",
+          text: saveFailureMessage(error, "Failed to submit coaching report."),
           tone: "danger",
         });
       } finally {

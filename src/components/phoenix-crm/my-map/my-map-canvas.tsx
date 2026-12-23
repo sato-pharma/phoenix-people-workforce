@@ -40,6 +40,7 @@ import {
   type GoogleMapsApi,
   type GoogleMarkerHandle,
 } from "@/lib/google-maps/browser";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { loadOpenMap } from "@/lib/maps/open-map";
 import { groupPins, insideBounds, type GeoBounds } from "@/lib/phoenix-crm/my-map-geometry";
 
@@ -218,7 +219,7 @@ export function MyMapCanvas({
         map.addListener?.("click", () => pickRef.current(null));
         setReady(true);
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "The map could not be drawn.");
+        setError(readFailureMessage(cause, "The map could not be drawn."));
       }
     })();
     return () => {

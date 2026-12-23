@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { askConfirm } from "@/components/ui/ask";
 import { cairoDate } from "@/lib/format/cairo-datetime";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 
 const fieldClassName  = phxFieldClassName;
@@ -342,7 +343,7 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
       if (!response.ok) throw new Error(payload.message ?? "Attendance policies failed to load.");
       setData(payload);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Attendance policies failed to load.");
+      setError(readFailureMessage(loadError, "Attendance policies failed to load."));
     } finally {
       setRefreshing(false);
     }
@@ -373,7 +374,7 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
       setNotice(`${isEditing ? "Updated" : "Created"} ${policyName}.`);
       setForm(blankPolicy());
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Attendance policy failed to save.");
+      setError(saveFailureMessage(saveError, "Attendance policy failed to save."));
     } finally {
       setSaving(false);
     }
@@ -397,7 +398,7 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
       if (form.id === policy.id) setForm(blankPolicy());
       setNotice(`Deleted ${policy.policyName}.`);
     } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : "Attendance policy failed to delete.");
+      setError(saveFailureMessage(deleteError, "Attendance policy failed to delete."));
     } finally {
       setDeletingPolicyId(null);
     }

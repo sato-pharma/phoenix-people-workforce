@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import type { LateExpensesOverview } from "@/lib/automated-payroll/late-expenses";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 import { formatPayrollDay, formatPayrollMoney } from "./format";
@@ -74,7 +75,7 @@ export function LateExpensesPanel({ month, year, stepDirty, onChanged }: Props) 
       setOn(data.setting?.carryLateExpenses === true);
       setTrips((data.trips ?? []) as LateTrip[]);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Failed to load the approved expenses not yet in a run.");
+      setError(readFailureMessage(loadError, "Failed to load the approved expenses not yet in a run."));
     } finally {
       setLoading(false);
     }
@@ -103,7 +104,7 @@ export function LateExpensesPanel({ month, year, stepDirty, onChanged }: Props) 
       setOn(data.setting?.carryLateExpenses === true);
       onChanged();
     } catch (flipError) {
-      const message = flipError instanceof Error ? flipError.message : "Failed to change the switch.";
+      const message = saveFailureMessage(flipError, "Failed to change the switch.");
       // A refusal can come AFTER the switch moved (a run's Expenses step that could not be reopened), so
       // read where it really stands and reload the step, then show the refusal's own words.
       await load();

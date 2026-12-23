@@ -17,6 +17,7 @@ import {
   recordingStoragePath,
 } from "../src/lib/devices/headwind/recordings.ts";
 import { HeadwindRemoteScreenIdError, setHeadwindRemoteScreenId } from "../src/lib/devices/headwind/remote-screen-id.ts";
+import { UNCONFIRMED_SAVE_MESSAGE, UNREACHABLE_MESSAGE } from "../src/lib/http/connection-words.ts";
 import { trustedOriginForRedirect } from "../src/lib/security/origins.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
@@ -311,7 +312,6 @@ async function runRemoteScreenIdTests() {
 
 type KitFetchers = {
   NO_ANSWER_MESSAGE: string;
-  UNREACHABLE_MESSAGE: string;
   readJson: <T>(url: string) => Promise<T>;
   postJson: <T>(url: string, body: Record<string, unknown>) => Promise<T>;
 };
@@ -326,7 +326,10 @@ async function loadKitFetchers(): Promise<KitFetchers> {
   const start = kit.indexOf("async function readBody(");
   const end = kit.indexOf("type ReadState<T>");
   assert.ok(start > -1 && end > start, "the kit's request helpers are where this test reads them");
-  const span = kit.slice(start, end);
+  // The span names the two connection sentences it imports; they are handed in as the kit's own import gives them.
+  const sentences = `const UNREACHABLE_MESSAGE = ${JSON.stringify(UNREACHABLE_MESSAGE)}; const UNCONFIRMED_SAVE_MESSAGE = ${JSON.stringify(UNCONFIRMED_SAVE_MESSAGE)};\n`;
+  assert.match(kit, /import \{[^}]*\bUNCONFIRMED_SAVE_MESSAGE\b[^}]*\bUNREACHABLE_MESSAGE\b[^}]*\} from "@\/lib\/http\/connection-words";/, "the kit takes both sentences from the one shared file");
+  const span = sentences + kit.slice(start, end);
   const { outputText } = ts.transpileModule(span, {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
   });
@@ -335,7 +338,7 @@ async function loadKitFetchers(): Promise<KitFetchers> {
 
 // ── the panel kit — an unreadable answer is said, never drawn as nothing ──────────────────────────
 async function runPanelKitTests() {
-  const { NO_ANSWER_MESSAGE, UNREACHABLE_MESSAGE, postJson, readJson } = await loadKitFetchers();
+  const { NO_ANSWER_MESSAGE, postJson, readJson } = await loadKitFetchers();
   const realFetch = globalThis.fetch;
   try {
     globalThis.fetch = (async () => new Response("<html>a proxy page</html>", { status: 200 })) as unknown as typeof fetch;
@@ -356,6 +359,11 @@ async function runPanelKitTests() {
       () => readJson("/api/devices/headwind?view=recordings"),
       (error: unknown) => error instanceof Error && error.message === UNREACHABLE_MESSAGE,
       "a network failure says Phoenix could not be reached, not the browser's own words",
+    );
+    await assert.rejects(
+      () => postJson("/api/devices/headwind/wipe", { deviceNumber: DEVICE }),
+      (error: unknown) => error instanceof Error && error.message === UNCONFIRMED_SAVE_MESSAGE,
+      "a press whose answer was lost says it may have gone through: a wipe can land with only the reply missing",
     );
     globalThis.fetch = (async () => json(200, { recordings: [] })) as unknown as typeof fetch;
     assert.deepEqual(await readJson("/x"), { recordings: [] }, "a real answer still comes through untouched");

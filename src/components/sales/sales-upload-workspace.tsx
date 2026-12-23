@@ -26,6 +26,7 @@ import { resolveVerificationStep } from "@/lib/sales/upload-verification-step";
 import { cn } from "@/lib/utils";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { plural } from "@/lib/format/plural";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 export type MapOption = { code: string; name: string };
 type Props = {
@@ -450,7 +451,7 @@ function IgnoredItemsReview({ items, productOptions, distributorCode, onSaved, o
         return next;
       });
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "AI suggest failed.");
+      setErr(readFailureMessage(e, "AI suggest failed."));
     } finally {
       setAiBusy(false);
     }
@@ -494,7 +495,7 @@ function IgnoredItemsReview({ items, productOptions, distributorCode, onSaved, o
         setDoneBanner(`${kn} product${kn === 1 ? "" : "s"} confirmed as ignored — scroll down to the "Confirm and upload" button.`);
       }
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Failed.");
+      setErr(saveFailureMessage(e, "Failed."));
     } finally {
       setBusy(false);
     }
@@ -674,7 +675,7 @@ function UnmappedList({ products, customers, territories, productOptions, brickO
       for (const s of payload.data?.suggestions ?? []) setCode(type, s.raw, s.code);
       setMsg(`AI pre-filled ${(payload.data?.suggestions ?? []).length} of ${items.length} — review, then save.`);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "AI suggest failed.");
+      setErr(readFailureMessage(e, "AI suggest failed."));
     } finally {
       setAiBusy(null);
     }
@@ -750,7 +751,7 @@ function UnmappedList({ products, customers, territories, productOptions, brickO
       setMsg(invalid.length ? `${payload.message} Some couldn't be saved: ${invalid.map((e) => e.raw).join(", ")}.` : (payload.message ?? "Mappings saved."));
       onSaved(); // re-validate the same file so the mapped rows drop out and the upload can proceed
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Save failed.");
+      setErr(saveFailureMessage(e, "Save failed."));
     } finally { setBusy(false); }
   }
 
@@ -1012,7 +1013,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
       const detectedPeriod = periodToAutoFill(payload.data, period);
       if (detectedPeriod) applyAutoDetectedPeriod(detectedPeriod);
       if (!payload.success) setError(payload.error ?? "Validation failed.");
-    } catch (e) { setError(e instanceof Error ? e.message : "Validation failed."); }
+    } catch (e) { setError(readFailureMessage(e, "Validation failed.")); }
     finally { setBusy(null); analyzingRef.current = false; }
   }
 
@@ -1029,7 +1030,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
       if (!payload.success) setError(payload.error ?? "Import failed.");
       else onUploaded?.();
       return payload.success;
-    } catch (e) { setError(e instanceof Error ? e.message : "Import failed."); return false; }
+    } catch (e) { setError(saveFailureMessage(e, "Import failed.")); return false; }
     finally { setBusy(null); }
   }, [files, distributorCode, period, onUploaded]);
 

@@ -13,6 +13,7 @@ import {
   type GoogleMarkerHandle,
   type MapHexLayerHandle,
 } from "@/lib/google-maps/browser";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { loadH3Cells, type H3Cells } from "@/lib/maps/h3-cells";
 import { loadOpenMap } from "@/lib/maps/open-map";
 import { binExpensePoints, EXPENSE_HEX_RESOLUTION, expenseHexAsPoint } from "@/lib/outstation/expense-hexagons";
@@ -217,7 +218,7 @@ export function ExpenseHeatmapLayer({
       .catch((cause) => {
         if (cancelled) return;
         setReady(false);
-        setError(cause instanceof Error ? cause.message : "The map could not be loaded.");
+        setError(readFailureMessage(cause, "The map could not be loaded."));
       });
     return () => {
       cancelled = true;

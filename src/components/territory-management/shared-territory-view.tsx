@@ -20,6 +20,7 @@ import {
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
 import { LoadingLine } from "@/components/ui/loading-line";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 type Props = { token: string };
 
@@ -78,10 +79,10 @@ export function SharedTerritoryView({ token }: Props) {
         setAreas(body.areas ?? []);
         setLabel(body.label ?? null);
       })
-      .catch((cause: Error) => {
+      .catch((cause: unknown) => {
         if (!cancelled) {
           setRegions([]);
-          setError(cause.message);
+          setError(readFailureMessage(cause, "This link is not available."));
         }
       });
     return () => {
@@ -107,8 +108,8 @@ export function SharedTerritoryView({ token }: Props) {
         setArea(body);
         setError(null);
       })
-      .catch((cause: Error) => {
-        if (!cancelled) setError(cause.message);
+      .catch((cause: unknown) => {
+        if (!cancelled) setError(readFailureMessage(cause, "Could not load that area."));
       })
       .finally(() => {
         if (!cancelled) setLoadingArea(false);

@@ -18,6 +18,7 @@ import { APPROVALS_INBOX_SURFACE, conversationTitle, formatListTime } from "@/co
 import { InboxAvatar, InboxEmptyState, lineToneFor } from "@/components/whatsapp-inbox/inbox-look";
 import { InboxTemplateForm, type TemplateSendInput } from "@/components/whatsapp-inbox/inbox-template-form";
 import { InboxThreadView } from "@/components/whatsapp-inbox/inbox-thread";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import type { InboxConversationSummary, InboxThread } from "@/lib/whatsapp-inbox/store";
 import { cn } from "@/lib/utils";
 
@@ -67,7 +68,7 @@ export function ApprovalsChats({
       if (typeof data.totalUnread === "number") onUnreadChange?.(data.totalUnread);
       setListError(null);
     } catch (error) {
-      setListError(error instanceof Error ? error.message : "Could not load the chats.");
+      setListError(readFailureMessage(error, "Could not load the chats."));
     }
   }, [onUnreadChange]);
 
@@ -82,7 +83,7 @@ export function ApprovalsChats({
         setConversations((current) => current.map((item) => (item.id === conversationId ? { ...item, unreadCount: 0 } : item)));
       }
     } catch (error) {
-      if (selectedRef.current === conversationId) setThreadError(error instanceof Error ? error.message : "Could not open the chat.");
+      if (selectedRef.current === conversationId) setThreadError(readFailureMessage(error, "Could not open the chat."));
     } finally {
       if (selectedRef.current === conversationId) setThreadLoading(false);
     }
@@ -117,7 +118,7 @@ export function ApprovalsChats({
     try {
       await postJson(`${APPROVALS_API}/conversations/${conversationId}/read`, { unread: true });
     } catch (error) {
-      setListError(error instanceof Error ? error.message : "Could not mark the chat unread.");
+      setListError(saveFailureMessage(error, "Could not mark the chat unread."));
     }
     await loadList();
   }
@@ -300,7 +301,7 @@ function NewApprovalsChat({ lineId, onCancel, onStarted }: { lineId: string; onC
       const data = await postJson(`${APPROVALS_API}/conversations`, { ...input, phone: phone.trim() });
       if (typeof data.conversationId === "string") onStarted(data.conversationId);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The chat was not started.");
+      setError(saveFailureMessage(caught, "The chat was not started."));
     } finally {
       setBusy(false);
     }

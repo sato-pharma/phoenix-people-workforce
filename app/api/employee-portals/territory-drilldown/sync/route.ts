@@ -55,14 +55,19 @@ export async function POST(request: Request) {
 
     // THE PUBLISHED-MONTH GUARD — the same one, from the same function, the nightly job uses. A
     // published closing has already been sent; its territories are never moved underneath it by a
-    // button press. Withholding happens HERE and not in the database, because the DB trigger reads
+    // button press. A month with a line still open is synced for that line only. Withholding happens HERE and not in the database, because the DB trigger reads
     // `monthly_closing_locks` (a switch the owner toggles) while this reads
     // `monthly_closing_publications` (a permanent record) — an unlocked published month would sail
     // straight through the trigger.
-    const { window, syncablePeriods, publishedPeriodsSkipped } = await resolveSyncablePeriods(months);
-    const skippedNote = publishedPeriodsSkipped.length > 0
-      ? ` Left untouched, because their closing is published: ${publishedPeriodsSkipped.join(", ")}.`
-      : "";
+    const { window, syncablePeriods, publishedPeriodsSkipped, partlyPublishedPeriods } =
+      await resolveSyncablePeriods(months);
+    const skippedNote =
+      (publishedPeriodsSkipped.length > 0
+        ? ` Left untouched, because their closing is published: ${publishedPeriodsSkipped.join(", ")}.`
+        : "") +
+      (partlyPublishedPeriods.length > 0
+        ? ` Synced for the lines still open only, because another line is published: ${partlyPublishedPeriods.join(", ")}.`
+        : "");
 
     // Never call the RPC with an empty list: `phx_sync_sos_run` treats an absent period list as
     // EVERY period, so an empty array would re-stamp precisely the published months this guard
@@ -90,6 +95,7 @@ export async function POST(request: Request) {
       window,
       syncedPeriods: syncablePeriods,
       publishedPeriodsSkipped,
+      partlyPublishedPeriods,
     });
   } catch (error) {
     return jsonError(error, "Failed to sync territory data.");

@@ -15,10 +15,11 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { SATOSLIM_BODY_MAX, SATOSLIM_BUTTON_MAX, SATOSLIM_TEAM_PHONE, templateViolations, type SatoslimSettings } from "@/lib/satoslim-orders/whatsapp/rules";
 
-import { errorText, satoslimWhatsAppCall } from "./satoslim-whatsapp-api";
 import { askConfirm } from "@/components/ui/ask";
+import { satoslimWhatsAppCall } from "./satoslim-whatsapp-api";
 
 type MetaTemplate = { name: string; language: string; status: string; rejectedReason: string | null; bodyText: string | null };
 type MetaStanding = { name: string; language: string; status: string; rejectedReason: string | null };
@@ -78,7 +79,7 @@ export function SatoslimWhatsAppSettingsPanel({ initialSettings }: { initialSett
       setMeta(json.template);
       setMore({ alert: json.alert ?? null, reminder: json.reminder ?? null });
     } catch (caught) {
-      setMetaError(errorText(caught));
+      setMetaError(readFailureMessage(caught, String(caught)));
     } finally {
       setBusy(null);
     }
@@ -94,7 +95,7 @@ export function SatoslimWhatsAppSettingsPanel({ initialSettings }: { initialSett
         setMore({ alert: json.alert ?? null, reminder: json.reminder ?? null });
       })
       .catch((caught: unknown) => {
-        if (live) setMetaError(errorText(caught));
+        if (live) setMetaError(readFailureMessage(caught, String(caught)));
       });
     return () => {
       live = false;
@@ -116,7 +117,7 @@ export function SatoslimWhatsAppSettingsPanel({ initialSettings }: { initialSett
       adopt(json.settings);
       setNotice(next ? "The confirmation is ON. New orders are greeted within two minutes." : "The confirmation is OFF. Nobody new is messaged; open chats still get their replies.");
     } catch (caught) {
-      setError(errorText(caught));
+      setError(saveFailureMessage(caught, String(caught)));
     } finally {
       setBusy(null);
     }
@@ -131,7 +132,7 @@ export function SatoslimWhatsAppSettingsPanel({ initialSettings }: { initialSett
       adopt(json.settings);
       setNotice(next ? "Smart replies are ON. A message the bot cannot read is now understood and answered." : "Smart replies are OFF. The bot answers with its buttons and fixed replies only.");
     } catch (caught) {
-      setError(errorText(caught));
+      setError(saveFailureMessage(caught, String(caught)));
     } finally {
       setBusy(null);
     }
@@ -155,7 +156,7 @@ export function SatoslimWhatsAppSettingsPanel({ initialSettings }: { initialSett
             : "The team alert is OFF. The chat is still marked “Needs a person” and the buyer is still given the team's number.",
       );
     } catch (caught) {
-      setError(errorText(caught));
+      setError(saveFailureMessage(caught, String(caught)));
     } finally {
       setBusy(null);
     }
@@ -170,7 +171,7 @@ export function SatoslimWhatsAppSettingsPanel({ initialSettings }: { initialSett
       setNotice("Submitted to Meta for review.");
       await loadStatus();
     } catch (caught) {
-      setError(errorText(caught));
+      setError(saveFailureMessage(caught, String(caught)));
     } finally {
       setBusy(null);
     }
@@ -188,7 +189,7 @@ export function SatoslimWhatsAppSettingsPanel({ initialSettings }: { initialSett
       setNotice("Saved. Submit it to Meta: buyers receive only the wording Meta approved.");
       void loadStatus();
     } catch (caught) {
-      setError(errorText(caught));
+      setError(saveFailureMessage(caught, String(caught)));
     } finally {
       setBusy(null);
     }
@@ -203,7 +204,7 @@ export function SatoslimWhatsAppSettingsPanel({ initialSettings }: { initialSett
       setNotice("Submitted to Meta for review.");
       await loadStatus();
     } catch (caught) {
-      setError(errorText(caught));
+      setError(saveFailureMessage(caught, String(caught)));
     } finally {
       setBusy(null);
     }

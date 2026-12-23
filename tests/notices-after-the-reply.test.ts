@@ -227,6 +227,11 @@ export const NOTICE_PINS: Array<{ file: string; specs: NoticePinSpec[] }> = [
     file: "../app/api/coaching/rep-development/route.ts",
     specs: [{ fn: "POST", calls: ["notifyRepDevelopmentEvent"] }],
   },
+  {
+    // Cal.com's webhook is answered first; the interviewer is told after.
+    file: "../src/lib/recruitment/calcom.ts",
+    specs: [{ fn: "recordCalcomBookingChange", calls: ["notifyInterviewCandidateChange"] }],
+  },
 ];
 
 export async function runNoticesAfterTheReplyTests() {

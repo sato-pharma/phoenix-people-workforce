@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { plural } from "@/lib/format/plural";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type Issue = { row: number; message: string };
 type Unmatched = { hrId: string; wage: number };
@@ -60,7 +61,7 @@ export function InsuranceWageImport() {
         setApplied(null);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong.");
+      setError(saveFailureMessage(err, "Something went wrong."));
     } finally {
       setBusy(false);
     }

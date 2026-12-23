@@ -15,6 +15,7 @@ import {
 import { PortalDesktopTable, PortalResponsiveDataList } from "@/components/employee-portal/portal-primitives";
 import { adminPanelClassName, adminPanelHeaderClassName, adminRecessedDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { plural } from "@/lib/format/plural";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type Props = { rows: HeldDirectOrderRow[] };
 
@@ -109,7 +110,7 @@ export function HeldDesk({ rows }: Props) {
       setReasons((prev) => ({ ...prev, [pharmacyId]: "" }));
       router.refresh();
     } catch (decideError) {
-      setError(decideError instanceof Error ? decideError.message : "Something went wrong.");
+      setError(saveFailureMessage(decideError, "Something went wrong."));
     } finally {
       setBusy(false);
     }
@@ -142,7 +143,7 @@ export function HeldDesk({ rows }: Props) {
       setSelected(new Set());
       router.refresh();
     } catch (sendError) {
-      setError(sendError instanceof Error ? sendError.message : "Something went wrong.");
+      setError(saveFailureMessage(sendError, "Something went wrong."));
     } finally {
       setBusy(false);
     }

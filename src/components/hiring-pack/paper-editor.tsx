@@ -99,6 +99,7 @@ import {
   type HiringPackData,
   type HiringPackDocument,
 } from "@/lib/hiring-pack/types";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 import { askConfirm } from "@/components/ui/ask";
 
@@ -823,7 +824,7 @@ export function HiringPackPaperEditor({
         // still printed the old one, which is precisely the disagreement this screen exists to end.
         setReloadToken((token) => token + 1);
       } catch (error) {
-        setSignatureError(error instanceof Error ? error.message : "The signature could not be saved.");
+        setSignatureError(saveFailureMessage(error, "The signature could not be saved."));
       } finally {
         setSignatureBusy(false);
         if (signatureInputRef.current) signatureInputRef.current.value = "";
@@ -846,7 +847,7 @@ export function HiringPackPaperEditor({
       await reloadSignature();
       setReloadToken((token) => token + 1);
     } catch (error) {
-      setSignatureError(error instanceof Error ? error.message : "The signature could not be removed.");
+      setSignatureError(saveFailureMessage(error, "The signature could not be removed."));
     } finally {
       setSignatureBusy(false);
     }
@@ -954,7 +955,7 @@ export function HiringPackPaperEditor({
         );
         setSelection(null);
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "Could not save.");
+        setError(saveFailureMessage(cause, "Could not save."));
       } finally {
         setSaving(false);
         element?.removeAttribute("data-hp-saving");
@@ -984,7 +985,7 @@ export function HiringPackPaperEditor({
       setCarryOffer(payload.carryForward);
       setChanged(payload.changed);
     } catch (cause) {
-      setFieldsError(cause instanceof Error ? cause.message : "Could not load the layout.");
+      setFieldsError(readFailureMessage(cause, "Could not load the layout."));
     } finally {
       setFieldsLoading(false);
     }
@@ -1018,7 +1019,7 @@ export function HiringPackPaperEditor({
       },
       (cause: unknown) => {
         if (!live) return;
-        setFieldsError(cause instanceof Error ? cause.message : "Could not load the layout.");
+        setFieldsError(readFailureMessage(cause, "Could not load the layout."));
         setFieldsLoading(false);
       },
     );
@@ -1065,7 +1066,7 @@ export function HiringPackPaperEditor({
         }
         return body?.field ?? null;
       } catch (cause) {
-        setFieldsError(cause instanceof Error ? cause.message : "Could not save the field.");
+        setFieldsError(saveFailureMessage(cause, "Could not save the field."));
         return null;
       } finally {
         setLayoutBusy(false);
@@ -1092,7 +1093,7 @@ export function HiringPackPaperEditor({
         await loadFields();
         setReloadToken((token) => token + 1);
       } catch (cause) {
-        setFieldsError(cause instanceof Error ? cause.message : "Could not delete the field.");
+        setFieldsError(saveFailureMessage(cause, "Could not delete the field."));
       } finally {
         setLayoutBusy(false);
       }
@@ -1128,7 +1129,7 @@ export function HiringPackPaperEditor({
       await loadFields();
       setReloadToken((token) => token + 1);
     } catch (cause) {
-      setFieldsError(cause instanceof Error ? cause.message : "Could not reset the layout.");
+      setFieldsError(saveFailureMessage(cause, "Could not reset the layout."));
     } finally {
       setLayoutBusy(false);
     }
@@ -1180,7 +1181,7 @@ export function HiringPackPaperEditor({
       await loadFields();
       setReloadToken((token) => token + 1);
     } catch (cause) {
-      setFieldsError(cause instanceof Error ? cause.message : "Could not carry the layout forward.");
+      setFieldsError(saveFailureMessage(cause, "Could not carry the layout forward."));
     } finally {
       setLayoutBusy(false);
     }
@@ -1213,7 +1214,7 @@ export function HiringPackPaperEditor({
       }
       setHistory({ entries: body?.history ?? [], fieldId: row.id });
     } catch (cause) {
-      setHistoryError(cause instanceof Error ? cause.message : "Could not read the history.");
+      setHistoryError(readFailureMessage(cause, "Could not read the history."));
     }
   }, []);
 
@@ -1241,7 +1242,7 @@ export function HiringPackPaperEditor({
       },
       (cause: unknown) => {
         if (!live) return;
-        setFieldsError(cause instanceof Error ? cause.message : "Could not read this template's fields.");
+        setFieldsError(readFailureMessage(cause, "Could not read this template's fields."));
         setInventoryLoading(false);
       },
     );

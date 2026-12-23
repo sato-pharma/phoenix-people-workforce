@@ -16,6 +16,7 @@ import type { SalesDistributorEntry } from "@/lib/sales/distributor-registry";
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { askConfirm } from "@/components/ui/ask";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 type Props = {
   distributors: SalesDistributorEntry[];
@@ -72,7 +73,7 @@ function MappingBulkBar({ templateHref, templateLabel, uploadUrl, uploadFields, 
         });
       }
     } catch (caught) {
-      setResult({ ok: false, text: caught instanceof Error ? caught.message : "Import failed." });
+      setResult({ ok: false, text: saveFailureMessage(caught, "Import failed.") });
     } finally {
       setBusy(false);
     }
@@ -127,7 +128,7 @@ function CustomersTab({ distributorCode, bricks }: { distributorCode: string; br
       if (!payload.success) { setError(payload.error ?? "Failed to load."); return; }
       setRows(payload.rows ?? []); setTotal(payload.total ?? 0); setOffset(nextOffset);
       setEdits({});
-    } catch (e) { setError(e instanceof Error ? e.message : "Failed to load."); }
+    } catch (e) { setError(readFailureMessage(e, "Failed to load.")); }
     finally { setLoading(false); }
   }, [distributorCode]);
 
@@ -141,7 +142,7 @@ function CustomersTab({ distributorCode, bricks }: { distributorCode: string; br
       const payload = await readJson<{ success: boolean; error?: string }>(res);
       if (!payload.success) { setError(payload.error ?? "Save failed."); return false; }
       return true;
-    } catch (e) { setError(e instanceof Error ? e.message : "Save failed."); return false; }
+    } catch (e) { setError(saveFailureMessage(e, "Save failed.")); return false; }
     finally { setBusyKey(null); }
   }
 
@@ -302,7 +303,7 @@ function AliasTab({ distributorCode, kind, options, codeLabel }: { distributorCo
       if (!payload.success) { setError(payload.error ?? "Failed to load."); return; }
       if (kind === "product") setRows((payload.products ?? []).map((p) => ({ alias: p.alias, normalizedAlias: p.normalizedAlias, code: p.productCode, kind })));
       else setRows((payload.territories ?? []).map((t) => ({ alias: t.alias, normalizedAlias: t.normalizedAlias, code: t.targetCode, kind })));
-    } catch (e) { setError(e instanceof Error ? e.message : "Failed to load."); }
+    } catch (e) { setError(readFailureMessage(e, "Failed to load.")); }
     finally { setLoading(false); }
   }, [distributorCode, kind]);
 
@@ -316,7 +317,7 @@ function AliasTab({ distributorCode, kind, options, codeLabel }: { distributorCo
       const payload = await readJson<{ success: boolean; error?: string }>(res);
       if (!payload.success) { setError(payload.error ?? "Save failed."); return false; }
       return true;
-    } catch (e) { setError(e instanceof Error ? e.message : "Save failed."); return false; }
+    } catch (e) { setError(saveFailureMessage(e, "Save failed.")); return false; }
     finally { setBusyKey(null); }
   }
 

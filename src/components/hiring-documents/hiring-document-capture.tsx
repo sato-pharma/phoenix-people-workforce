@@ -33,6 +33,7 @@ import type {
 } from "@/lib/hiring-documents/types";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 type Props = {
   canManage: boolean;
@@ -221,7 +222,7 @@ export function HiringDocumentCapture({
         })
         .catch((cause: unknown) => {
           if (cancelled) return;
-          setError(cause instanceof Error ? cause.message : "Unable to load the files on record.");
+          setError(readFailureMessage(cause, "Unable to load the files on record."));
           setFiles([]);
         })
         .finally(() => {
@@ -240,7 +241,7 @@ export function HiringDocumentCapture({
     try {
       setFiles(await loadFiles());
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to load the files on record.");
+      setError(readFailureMessage(cause, "Unable to load the files on record."));
     }
   }
 

@@ -23,6 +23,7 @@ import { MrCvApplication } from "@/components/recruitment/mr-hiring/mr-cv-applic
 import { MrBookingForm, MrRecommendationForm, MrResultForm } from "@/components/recruitment/mr-hiring/mr-forms";
 import { phxButtonAccentClassName, phxButtonGhostClassName, phxButtonPrimaryClassName } from "@/components/ui/form-tokens";
 import { useDialogA11y } from "@/components/ui/use-dialog-a11y";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import type { CandidateTimelineEvent } from "@/lib/recruitment/candidate-timeline";
 import {
   cairoWhen,
@@ -99,7 +100,7 @@ export function MrJourneyDrawer({
         else if (initialAction === "recommend" && loaded.can.recommend) setMode({ kind: "recommend" });
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not load the hiring journey.");
+      setError(readFailureMessage(caught, "Could not load the hiring journey."));
     }
   }, [candidateId, initialAction]);
 

@@ -33,6 +33,7 @@ import { rowDetailToggleProps, TableRowDetail } from "@/components/ui/table-row-
 import { fleetLauncherTarget, tabletSetupReadiness, type TabletReadiness } from "@/lib/devices/headwind/dashboard";
 import type { AssignableEmployee, DeviceStatus } from "@/lib/devices/types";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 const MICRO_LABEL = "text-[10px] font-black uppercase tracking-[0.14em] text-slate-500";
 
@@ -222,10 +223,6 @@ async function requestJson<T>(url: string, body?: unknown): Promise<T> {
   return payload as T;
 }
 
-function messageOf(caught: unknown, fallback: string): string {
-  return caught instanceof Error && caught.message ? caught.message : fallback;
-}
-
 /**
  * A position and WHEN it was taken. 🔴 A position with no time of its own says so — it used to print
  * bare, and a days-old fix read like a current one.
@@ -274,7 +271,7 @@ export function HeadwindFleet() {
     } catch (caught) {
       if (!isCurrent()) return;
       if (caught instanceof RequestFailure && caught.setupRequired) setSetupRequired(true);
-      else setLoadError(messageOf(caught, "Could not read the Headwind fleet."));
+      else setLoadError(readFailureMessage(caught, "Could not read the Headwind fleet."));
     } finally {
       if (isCurrent()) setLoading(false);
     }
@@ -307,7 +304,7 @@ export function HeadwindFleet() {
         return load(() => true);
       })
       .catch((caught: unknown) => {
-        setImeiError(messageOf(caught, "Could not copy the tablets' IMEIs into the custody register."));
+        setImeiError(saveFailureMessage(caught, "Could not copy the tablets' IMEIs into the custody register."));
       });
   }, [load, pendingImeis]);
 
@@ -351,7 +348,7 @@ export function HeadwindFleet() {
         }
         await load(() => true);
       } catch (caught) {
-        setErrors((previous) => ({ ...previous, [row.deviceNumber]: messageOf(caught, "Could not take that action.") }));
+        setErrors((previous) => ({ ...previous, [row.deviceNumber]: saveFailureMessage(caught, "Could not take that action.") }));
       } finally {
         setBusyKey(null);
       }
@@ -369,7 +366,7 @@ export function HeadwindFleet() {
       );
       setLocations((previous) => ({ ...previous, [row.deviceNumber]: positionLine(result) }));
     } catch (caught) {
-      setErrors((previous) => ({ ...previous, [row.deviceNumber]: messageOf(caught, "Could not read the tablet's position.") }));
+      setErrors((previous) => ({ ...previous, [row.deviceNumber]: readFailureMessage(caught, "Could not read the tablet's position.") }));
     } finally {
       setBusyKey(null);
     }
@@ -404,7 +401,7 @@ export function HeadwindFleet() {
       }));
       window.location.href = result.target.connectUrl;
     } catch (caught) {
-      setErrors((previous) => ({ ...previous, [row.deviceNumber]: messageOf(caught, "Could not open a screen session.") }));
+      setErrors((previous) => ({ ...previous, [row.deviceNumber]: saveFailureMessage(caught, "Could not open a screen session.") }));
     } finally {
       setBusyKey(null);
     }
@@ -439,7 +436,7 @@ export function HeadwindFleet() {
       } catch (caught) {
         setErrors((previous) => ({
           ...previous,
-          [row.deviceNumber]: messageOf(caught, "Could not add this tablet to the custody register."),
+          [row.deviceNumber]: saveFailureMessage(caught, "Could not add this tablet to the custody register."),
         }));
       } finally {
         setBusyKey(null);

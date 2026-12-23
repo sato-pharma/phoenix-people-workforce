@@ -40,6 +40,7 @@ import {
   recruitmentToolbarClassName,
 } from "@/components/recruitment/recruitment-premium";
 import { askConfirm } from "@/components/ui/ask";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 type Template = {
   id: string;
@@ -107,7 +108,7 @@ export function WhatsAppTemplateManager({ canManage }: { canManage: boolean }) {
       setTemplates(await fetchTemplates());
       setError(null);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Could not load the templates.");
+      setError(readFailureMessage(loadError, "Could not load the templates."));
     } finally {
       setLoading(false);
     }
@@ -124,7 +125,7 @@ export function WhatsAppTemplateManager({ canManage }: { canManage: boolean }) {
         setTemplates(list);
         setError(null);
       } catch (loadError) {
-        if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Could not load the templates.");
+        if (!cancelled) setError(readFailureMessage(loadError, "Could not load the templates."));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -174,7 +175,7 @@ export function WhatsAppTemplateManager({ canManage }: { canManage: boolean }) {
       cancelEdit();
       await reload();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Could not save the template.");
+      setError(saveFailureMessage(saveError, "Could not save the template."));
     } finally {
       setBusy(false);
     }
@@ -188,7 +189,7 @@ export function WhatsAppTemplateManager({ canManage }: { canManage: boolean }) {
         await patchJson(`/api/recruitment/whatsapp-templates/${template.id}`, { isActive: !template.isActive });
         await reload();
       } catch (toggleError) {
-        setError(toggleError instanceof Error ? toggleError.message : "Could not change the template.");
+        setError(saveFailureMessage(toggleError, "Could not change the template."));
       } finally {
         setBusy(false);
       }
@@ -208,7 +209,7 @@ export function WhatsAppTemplateManager({ canManage }: { canManage: boolean }) {
         if (editingId === template.id) cancelEdit();
         await reload();
       } catch (deleteError) {
-        setError(deleteError instanceof Error ? deleteError.message : "Could not delete the template.");
+        setError(saveFailureMessage(deleteError, "Could not delete the template."));
       } finally {
         setBusy(false);
       }

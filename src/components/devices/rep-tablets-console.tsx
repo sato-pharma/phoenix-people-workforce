@@ -59,6 +59,7 @@ import type { OwnerAppInstallType } from "@/lib/devices/tablet-policy";
 import { cairoDate, cairoDateTime } from "@/lib/format/cairo-datetime";
 import { encodeQrText } from "@/lib/qr/qr-code";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 const MICRO_LABEL = "text-[10px] font-black uppercase tracking-[0.14em] text-slate-500";
@@ -117,10 +118,6 @@ async function requestJson<T>(url: string, body?: unknown): Promise<T> {
     );
   }
   return payload as T;
-}
-
-function messageOf(caught: unknown, fallback: string): string {
-  return caught instanceof Error && caught.message ? caught.message : fallback;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -489,7 +486,7 @@ export function RepTabletsConsole({ enterpriseBound }: { enterpriseBound: boolea
         .catch((caught: unknown) => {
           if (!isCurrent()) return;
           if (caught instanceof RequestFailure && caught.setupRequired) setSetupRequired(true);
-          else setLoadError(messageOf(caught, "Could not load the rep tablets."));
+          else setLoadError(readFailureMessage(caught, "Could not load the rep tablets."));
         })
         .finally(() => {
           if (isCurrent()) setLoading(false);
@@ -546,7 +543,7 @@ export function RepTabletsConsole({ enterpriseBound }: { enterpriseBound: boolea
         return readState(() => true);
       })
       .catch((caught: unknown) => {
-        setImeiError(messageOf(caught, "Could not copy the tablets' IMEIs into the custody register."));
+        setImeiError(saveFailureMessage(caught, "Could not copy the tablets' IMEIs into the custody register."));
       })
       .finally(() => {
         setImeiSettled((previous) => new Set([...previous, ...unasked]));
@@ -571,7 +568,7 @@ export function RepTabletsConsole({ enterpriseBound }: { enterpriseBound: boolea
         await load();
         return true;
       } catch (caught) {
-        setPolicyError(messageOf(caught, "Could not save the tablet rules."));
+        setPolicyError(saveFailureMessage(caught, "Could not save the tablet rules."));
         return false;
       } finally {
         setPolicyBusy(null);
@@ -620,7 +617,7 @@ export function RepTabletsConsole({ enterpriseBound }: { enterpriseBound: boolea
       setNow(Date.now());
       setEnrollment(created);
     } catch (caught) {
-      setEnrollError(messageOf(caught, "Could not make an enrollment code."));
+      setEnrollError(saveFailureMessage(caught, "Could not make an enrollment code."));
     } finally {
       setEnrollBusy(false);
     }
@@ -659,7 +656,7 @@ export function RepTabletsConsole({ enterpriseBound }: { enterpriseBound: boolea
       setTarget(registered.registerDeviceId);
       await makeCode(registered.registerDeviceId);
     } catch (caught) {
-      setUsbError(messageOf(caught, "Could not add the tablet to the custody register."));
+      setUsbError(saveFailureMessage(caught, "Could not add the tablet to the custody register."));
     } finally {
       setUsbBusy(false);
     }

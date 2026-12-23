@@ -45,6 +45,7 @@ import {
   RecruitmentPill,
   type RecruitmentPillTone,
 } from "@/components/recruitment/recruitment-premium";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 import { plural } from "@/lib/format/plural";
 
@@ -112,7 +113,7 @@ export function CvLifecycleShareLinksView({ productionUrl }: Props) {
       // Said out loud rather than swallowed. Unlike the direct-orders panel — a convenience bolted
       // onto a report page that must still render — an empty list IS this page, and showing one
       // silently would read as "no links exist", which is the opposite of "I could not look".
-      setError(loadError instanceof Error ? loadError.message : "Could not load the sheet links.");
+      setError(readFailureMessage(loadError, "Could not load the sheet links."));
     } finally {
       setLoading(false);
     }
@@ -175,7 +176,7 @@ export function CvLifecycleShareLinksView({ productionUrl }: Props) {
       setLabel("");
       await load();
     } catch (createError) {
-      setError(createError instanceof Error ? createError.message : "Something went wrong.");
+      setError(saveFailureMessage(createError, "Something went wrong."));
     } finally {
       setBusy(false);
     }
@@ -194,7 +195,7 @@ export function CvLifecycleShareLinksView({ productionUrl }: Props) {
       if (!res.ok || !data.success) throw new Error(data.message || "Could not revoke the link.");
       await load();
     } catch (revokeError) {
-      setError(revokeError instanceof Error ? revokeError.message : "Something went wrong.");
+      setError(saveFailureMessage(revokeError, "Something went wrong."));
     }
   }
 

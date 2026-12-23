@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { askConfirm } from "@/components/ui/ask";
 import { toast } from "sonner";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 // THE FITS-THE-SCREEN AND SQUARE-EDGE GOLDEN RULES (AGENTS.md §4), for the whole page: every table is
 // `w-full table-fixed` with its column widths from weekly-table-widths.ts, it fits by merging columns and
@@ -334,7 +335,7 @@ export function WeeklyUploadWorkspace({
       if (payload?.data) setVerifyResult(payload.data);
       if (!payload?.success) setVerifyError(payload?.error ?? "Verification failed.");
     } catch (caught) {
-      setVerifyError(caught instanceof Error ? caught.message : "Verification failed.");
+      setVerifyError(readFailureMessage(caught, "Verification failed."));
     } finally {
       setVerifying(false);
     }
@@ -364,7 +365,7 @@ export function WeeklyUploadWorkspace({
       }
       if (!payload?.success) setValidateError(payload?.error ?? "Validation failed.");
     } catch (caught) {
-      setValidateError(caught instanceof Error ? caught.message : "Validation failed — check your network connection.");
+      setValidateError(readFailureMessage(caught, "Validation failed — check your network connection."));
     } finally {
       setValidating(false);
     }
@@ -384,7 +385,7 @@ export function WeeklyUploadWorkspace({
         setUploadError(payload?.error ?? "Upload failed.");
       }
     } catch (caught) {
-      setUploadError(caught instanceof Error ? caught.message : "Upload failed — check your network connection.");
+      setUploadError(saveFailureMessage(caught, "Upload failed — check your network connection."));
     } finally {
       setUploadBusy(false);
     }
@@ -1082,7 +1083,7 @@ function InlineSosProductsModal({ onClose, search }: { onClose: () => void; sear
         if (payload?.success && payload.data) setProducts(payload.data);
         else setError(payload?.error ?? "Failed to load Source of Sales products.");
       } catch (caught) {
-        if (!cancelled) setError(caught instanceof Error ? caught.message : "Failed to load Source of Sales products.");
+        if (!cancelled) setError(readFailureMessage(caught, "Failed to load Source of Sales products."));
       }
     })();
     return () => {
@@ -1134,7 +1135,7 @@ function ValidRegionCodesInline({ distributorCode }: { distributorCode: string }
       if (payload?.success && payload.data?.masterRegions) setRegions(payload.data.masterRegions);
       else setError(payload?.error ?? "Failed to load region codes.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to load region codes.");
+      setError(readFailureMessage(caught, "Failed to load region codes."));
     }
   }
 

@@ -17,3 +17,13 @@ export function isPermanentTelegramDeliveryError(message: string): boolean {
     normalized.includes("peer_id_invalid")
   );
 }
+
+/**
+ * Whether THIS process may say a person's Telegram chat is gone. Only a server on Railway may: it holds the bot
+ * the person connected to. A local copy of Phoenix holds the TEST bot beside PRODUCTION's database, so Telegram
+ * tells it "chat not found" about a chat the live bot reaches. Until 23 Dec 2026 that answer marked the person's
+ * live connection `failed`, and 18 reps stopped receiving because a decision had been made on localhost.
+ */
+export function speaksForTheLiveTelegramBot(env: Record<string, string | undefined> = process.env): boolean {
+  return Boolean(env.RAILWAY_ENVIRONMENT_NAME?.trim());
+}

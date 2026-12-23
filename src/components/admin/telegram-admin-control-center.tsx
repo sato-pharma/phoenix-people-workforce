@@ -13,6 +13,7 @@ import type {
 import type { TelegramModulePolicy } from "@/lib/notifications/telegram-governance";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { humanizeCode } from "@/lib/format/code-label";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { PHOENIX_BUSINESS_TIME_ZONE } from "@/lib/i18n/format";
 import { plural } from "@/lib/format/plural";
 
@@ -115,7 +116,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
       setData(payload.data?.view ?? payload.data ?? initialData);
       setNotice(successMessage);
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Telegram admin action failed.");
+      setError(saveFailureMessage(requestError, "Telegram admin action failed."));
     } finally {
       setBusy(null);
     }
@@ -149,7 +150,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
       setNotice(successMessage);
       setOpsDetail(describe(payload.data));
     } catch (opsError) {
-      setError(opsError instanceof Error ? opsError.message : "Telegram admin action failed.");
+      setError(saveFailureMessage(opsError, "Telegram admin action failed."));
     } finally {
       setBusy(null);
     }
@@ -187,7 +188,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
       if (!response.ok) throw new Error(payload.message ?? "Could not count eligible employees.");
       setInviteConfirm({ count: Number(payload.data?.count ?? 0) });
     } catch (countError) {
-      setError(countError instanceof Error ? countError.message : "Could not count eligible employees.");
+      setError(readFailureMessage(countError, "Could not count eligible employees."));
     } finally {
       setBusy(null);
     }
@@ -235,7 +236,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
       if (result?.status === "sent") setNotice(`Connect invitation emailed to ${person.name}.`);
       else setError(`${person.name}: ${result?.detail ?? "No invitation was sent."}`);
     } catch (inviteError) {
-      setError(inviteError instanceof Error ? inviteError.message : "Could not send the invitation.");
+      setError(saveFailureMessage(inviteError, "Could not send the invitation."));
     } finally {
       setBusy(null);
     }

@@ -39,6 +39,7 @@ import {
 import { LoadingLine } from "@/components/ui/loading-line";
 import { LoadingSpinner } from "@/components/ui/loading-state";
 import { cairoDate } from "@/lib/format/cairo-datetime";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 
 // ── Snooze helpers (localStorage, no backend) ────────────────────────────────
@@ -748,7 +749,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
       setNotice("Action recorded. Page refreshing…");
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Action failed.");
+      setError(saveFailureMessage(cause, "Action failed."));
     } finally {
       setBusy(false);
     }

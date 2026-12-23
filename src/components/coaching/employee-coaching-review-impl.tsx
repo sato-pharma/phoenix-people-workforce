@@ -36,6 +36,7 @@ import type {
   CoachingReportDetail,
   CoachingScoreItemRow,
 } from "@/lib/coaching/types";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn, formatEmployeeDisplayName } from "@/lib/utils";
 import { humanizeCode } from "@/lib/format/code-label";
 
@@ -437,7 +438,7 @@ export function EmployeeCoachingReview({ allowAcknowledgment = true, initialDeta
       setChecked(false);
       setMessage({ text: "Your coaching report acknowledgment has been submitted.", tone: "success" });
     } catch (error) {
-      const errorText = error instanceof Error ? error.message : "Unable to submit acknowledgment. Please try again later.";
+      const errorText = saveFailureMessage(error, "Unable to submit acknowledgment. Please try again later.");
       if (errorText.toLowerCase().includes("already been acknowledged")) {
         setClosedByConflict(true);
         setChecked(false);

@@ -34,6 +34,7 @@ import {
   phxFieldInvalidClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type SupportRequestRow = {
   attachments: SupportRequestAttachment[];
@@ -363,9 +364,7 @@ export function ContactHRSupportPage({
       successTimeoutRef.current = setTimeout(() => setShowSuccess(false), 6000);
     } catch (error) {
       setSubmitError(
-        error instanceof Error
-          ? error.message
-          : "We couldn't submit your request. Try again.",
+        saveFailureMessage(error, "We couldn't submit your request. Try again."),
       );
     } finally {
       setUploadStatus(null);

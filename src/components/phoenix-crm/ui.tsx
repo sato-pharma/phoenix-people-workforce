@@ -32,6 +32,9 @@ export const crmInputClassName =
 
 const crmSelectClassName = crmInputClassName;
 
+/** Words drawn in place of a field's own value: 16px on a phone, as app/globals.css makes every real field there. */
+const crmWrappedValueClassName = "max-md:text-base max-md:leading-snug";
+
 export const crmTextareaClassName =
   cn(phxTextareaClassName, "min-h-24 min-w-0 leading-6");
 
@@ -406,13 +409,46 @@ export function CrmChoice<T extends string>({
  * caller carrying meaning in a group heading (the territory picker's line name) folds that word into
  * the option's own label on this surface, which is what makes it typeable anyway.
  */
-export function CrmSelect({ children, className, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+export function CrmSelect({
+  children,
+  className,
+  wrapped,
+  ...rest
+}: SelectHTMLAttributes<HTMLSelectElement> & {
+  /**
+   * The words of the chosen option, for a field whose value is longer than a phone is wide: they are drawn on as many
+   * lines as they need, where a dropdown draws one and cuts it. Left out, the field keeps its one line.
+   */
+  wrapped?: string;
+}) {
   if (useCrmComboBoxes()) {
     return (
       <div className="relative min-w-0">
-        <SearchableSelect {...rest} className={cn(crmSelectClassName, "pr-9", className)}>
+        <SearchableSelect {...rest} className={cn(crmSelectClassName, "pr-9", wrapped !== undefined && crmWrappedValueClassName, className)} wrapValue={wrapped !== undefined}>
           {children}
         </SearchableSelect>
+      </div>
+    );
+  }
+  if (wrapped !== undefined) {
+    // The real dropdown lies over the words, unseen: it still takes the tap, the keyboard and the screen reader.
+    return (
+      <div className="relative min-w-0">
+        <select {...rest} className="peer absolute inset-0 z-[1] h-full w-full cursor-pointer appearance-none opacity-0">
+          {children}
+        </select>
+        <div
+          aria-hidden
+          className={cn(
+            crmSelectClassName,
+            crmWrappedValueClassName,
+            "flex h-auto min-h-10 items-center break-words py-2 pr-9 peer-focus:border-orange-500 peer-focus:ring-2 peer-focus:ring-orange-500/20 peer-disabled:opacity-50",
+            className,
+          )}
+        >
+          <span className="min-w-0 break-words">{wrapped}</span>
+        </div>
+        <ChevronDown aria-hidden className="pointer-events-none absolute right-3 top-3.5 h-4 w-4 text-slate-400" />
       </div>
     );
   }

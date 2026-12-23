@@ -21,8 +21,8 @@ import { adminChipDepthClassName } from "@/components/admin/admin-design-tokens"
 import { deleteRequest, patchJson, postJson } from "@/components/recruitment/recruitment-fetch";
 import { RecruitmentEmptyState, RecruitmentPanel } from "@/components/recruitment/recruitment-premium";
 import { cvDangerButton, cvDarkButton, cvGhostButton } from "@/components/recruitment/workspace/cv-actions";
-import { errorText } from "@/components/recruitment/workspace/workspace-format";
 import { phxFieldClassName, phxSelectClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { MAX_CV_FOLDER_DEPTH, collectCvFolderSubtreeIds, flattenCvFolderTree, type CvFolderNode } from "@/lib/recruitment/cv-folder-tree";
 import { cn } from "@/lib/utils";
 
@@ -150,7 +150,7 @@ export function FoldersTree({
       setEditing(null);
       setDraft("");
     } catch (error) {
-      setProblem(errorText(error, "The folder change was not saved."));
+      setProblem(saveFailureMessage(error, "The folder change was not saved."));
     } finally {
       setBusy(false);
     }

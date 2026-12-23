@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { askConfirm } from "@/components/ui/ask";
 import { plural } from "@/lib/format/plural";
+import { isConnectionFailure, readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 
 type DistributorOption = { code: string; name: string };
@@ -153,18 +154,14 @@ const SAVE_CHUNK_SIZE = 200;
 // full list, not just what is painted.
 const ROW_RENDER_LIMIT = 300;
 
+/** The cause alone, for a sentence that already says what happened to the rows. */
+const CONNECTION_DROPPED_REASON = "the connection dropped before the server answered";
+
 // A timed-out or cut request returns a non-JSON platform page, so the status is all there is to report.
 function failedStatusReason(status: number) {
   return status === 502 || status === 504
     ? `the connection was cut before the server answered (${status})`
     : `the server answered ${status}`;
-}
-
-function requestErrorMessage(error: unknown, fallback: string) {
-  if (error instanceof TypeError && error.message === "Failed to fetch") {
-    return "Could not reach the server. Please check the connection and try again.";
-  }
-  return error instanceof Error ? error.message : fallback;
 }
 
 /**
@@ -476,7 +473,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
       if (!options.quietFailure) setError(json?.error ?? `Failed to analyze. (${res.status})`);
       return null;
     } catch (e) {
-      if (!options.quietFailure) setError(requestErrorMessage(e, "Failed to analyze."));
+      if (!options.quietFailure) setError(readFailureMessage(e, "Failed to analyze."));
       return null;
     }
     finally { setBusy(null); }
@@ -503,9 +500,10 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
     document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
   }
 
-  async function run(name: string, fn: () => Promise<void>) {
+  /** `words` is the sentence for a failure: every action here reads or downloads, except the import, which saves. */
+  async function run(name: string, fn: () => Promise<void>, words = readFailureMessage) {
     setBusy(name); setError(null);
-    try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : "Failed."); } finally { setBusy(null); }
+    try { await fn(); } catch (e) { setError(words(e, "Failed.")); } finally { setBusy(null); }
   }
 
   async function saveMappings() {
@@ -525,7 +523,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
       // is exactly the shape that times out and loses the lot. A failed chunk keeps the rest saved.
       const chunks = inGroups(mappings, SAVE_CHUNK_SIZE);
       let saved = 0; let skipped = 0; let invalid = 0; let backfilled = 0;
-      let failedMappings = 0; let failureReason = "";
+      let failedMappings = 0; let failureReason = ""; let unconfirmed = false;
       let doneChunks = 0;
       await inPool(chunks, 2, async (chunk) => {
         try {
@@ -542,15 +540,27 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
           backfilled += Number(json.data.backfilled ?? 0);
         } catch (e) {
           failedMappings += chunk.length;
-          failureReason = requestErrorMessage(e, "the request failed");
+          // A dropped connection leaves this chunk unknown, so the sentences below never call it "failed".
+          if (isConnectionFailure(e)) { unconfirmed = true; failureReason = CONNECTION_DROPPED_REASON; }
+          else failureReason = saveFailureMessage(e, "the request failed");
         } finally {
           doneChunks += 1;
           if (chunks.length > 1) setNotice(`Saving — ${Math.min(doneChunks * SAVE_CHUNK_SIZE, mappings.length).toLocaleString("en-US")} of ${mappings.length.toLocaleString("en-US")} ${plural(mappings.length, "mapping")} sent…`);
         }
       });
-      if (saved === 0 && failedMappings > 0) { setError(`Save failed for all ${failedMappings.toLocaleString("en-US")} ${plural(failedMappings, "mapping")} — ${failureReason.replace(/\.$/, "")}.`); return; }
+      if (saved === 0 && failedMappings > 0) {
+        const all = `${failedMappings.toLocaleString("en-US")} ${plural(failedMappings, "mapping")}`;
+        setError(unconfirmed
+          ? `No answer came back for ${all} — ${CONNECTION_DROPPED_REASON}. Check the connection, then click Analyze to see which were saved.`
+          : `Save failed for all ${all} — ${failureReason.replace(/\.$/, "")}.`);
+        return;
+      }
       const detail = [
-        failedMappings ? ` ${failedMappings.toLocaleString("en-US")} could not be sent (${failureReason.replace(/\.$/, "")}) — click Save mappings again for those.` : "",
+        failedMappings
+          ? unconfirmed
+            ? ` ${failedMappings.toLocaleString("en-US")} got no answer (${CONNECTION_DROPPED_REASON}) — any still listed below need Save mappings again.`
+            : ` ${failedMappings.toLocaleString("en-US")} could not be sent (${failureReason.replace(/\.$/, "")}) — click Save mappings again for those.`
+          : "",
         skipped || invalid ? ` ${skipped} skipped, ${invalid} invalid.` : "",
         backfilled ? ` ${backfilled} historical ${plural(backfilled, "row")} healed.` : "",
       ].join("");
@@ -562,7 +572,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
       } else {
         setNotice(`Saved ${saved} ${plural(saved, "mapping")}. Automatic coverage refresh could not complete. Click Analyze to refresh coverage.${detail}`);
       }
-    } catch (e) { setError(requestErrorMessage(e, "Save failed.")); }
+    } catch (e) { setError(saveFailureMessage(e, "Save failed.")); }
     finally { setBusy(null); }
   }
 
@@ -615,7 +625,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
           if (!res.ok || !json?.success || !json.data) return { failed: json?.error ?? failedStatusReason(res.status) };
           return { suggestions: json.data.suggestions ?? [] };
         } catch (e) {
-          return { failed: requestErrorMessage(e, "the request failed") };
+          return { failed: isConnectionFailure(e) ? CONNECTION_DROPPED_REASON : readFailureMessage(e, "the request failed") };
         }
       };
       for (const [kind, list, prefix] of [["product", preview.unknownProducts, "p"], ["territory", preview.unknownTerritories, "t"]] as const) {
@@ -659,7 +669,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
       if (failures.length) setError(`AI suggest failed for ${failures.join("; ")}. Click AI suggest again to retry them.`);
       if (filled) setNotice(`AI pre-filled ${filled} ${plural(filled, "suggestion")} — review the dropdowns, fix any wrong ones, then Save.${customerSplit}`);
       else setNotice(failures.length ? null : "AI found no confident matches — map them by hand.");
-    } catch (e) { setError(e instanceof Error ? e.message : "AI suggest failed."); }
+    } catch (e) { setError(readFailureMessage(e, "AI suggest failed.")); }
     finally { setBusy(null); }
   }
 
@@ -697,7 +707,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
           minConfidence = json.data.minConfidence ?? minConfidence;
           return null;
         } catch (e) {
-          return requestErrorMessage(e, "the request failed");
+          return isConnectionFailure(e) ? CONNECTION_DROPPED_REASON : saveFailureMessage(e, "the request failed");
         }
       };
       // Pass 1 — free. A group that fails here is not an error yet: pass 2 runs the free steps again.
@@ -730,7 +740,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
       }
       // Set after the coverage refresh, which clears the error line.
       if (failedRows) setError(`Auto-map failed for ${failedRows} of ${customers.length} customers — ${reason.replace(/\.$/, "")}. Everything counted as applied is saved; click Auto-map again for the rest.`);
-    } catch (e) { setError(requestErrorMessage(e, "Auto-map failed.")); }
+    } catch (e) { setError(saveFailureMessage(e, "Auto-map failed.")); }
     finally { setBusy(null); }
   }
 
@@ -771,7 +781,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
       const json = await res.json();
       if (json.success) setNotice(`Learned ${json.data.saved} new ${plural(json.data.saved, "mapping")} from ${json.data.scannedRows.toLocaleString("en-US")} rows of the cleaned ${effectiveDistributorName} file (${json.data.skipped} already known). Re-analyze a raw file to see the higher coverage.`);
       else setError(json.error ?? "Learn failed.");
-    } catch (e) { setError(e instanceof Error ? e.message : "Learn failed."); }
+    } catch (e) { setError(saveFailureMessage(e, "Learn failed.")); }
     finally { setBusy(null); if (cleanFileRef.current) cleanFileRef.current.value = ""; }
   }
 
@@ -786,7 +796,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
       if (!json.success) { setError(json.error ?? "Learn failed."); return; }
       setNotice(`Learned ${json.data.saved} ${plural(json.data.saved, "mapping")} from Excel (${json.data.skipped} already known, ${json.data.invalid} invalid). Re-analyzing…`);
       await analyze(true);
-    } catch (e) { setError(e instanceof Error ? e.message : "Learn failed."); }
+    } catch (e) { setError(saveFailureMessage(e, "Learn failed.")); }
     finally { setBusy(null); if (mapFileRef.current) mapFileRef.current.value = ""; }
   }
 
@@ -804,7 +814,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
       if (!json.success) { setError(json.error ?? "Mine history failed."); return; }
       setNotice(`Mined ${json.data.scannedRows.toLocaleString("en-US")} import rows — saved ${json.data.saved} new ${plural(json.data.saved, "mapping")} (${json.data.skipped} already known). Re-analyzing…`);
       if (files.length > 0) await analyze(true);
-    } catch (e) { setError(e instanceof Error ? e.message : "Mine history failed."); }
+    } catch (e) { setError(saveFailureMessage(e, "Mine history failed.")); }
     finally { setBusy(null); }
   }
 
@@ -1079,7 +1089,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                           : `Imported ${json.data.importableRows} validated ${plural(json.data.importableRows, "row")} for ${json.data.period ?? "—"} into Source of Sales.`);
                       }
                       else { const reasons = (json.data?.blockingReasons ?? []) as string[]; setError(`${json.error ?? "Import failed."}${reasons.length ? " — " + reasons.slice(0, 3).join("; ") : ""}`); }
-                    })} type="button">
+                    }, saveFailureMessage)} type="button">
                       {busy === "import" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Import (validated)
                     </button>
                   </div>
@@ -1102,7 +1112,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                             : `Direct import: ${json.data.importedRows} ${plural(json.data.importedRows, "row")} for ${json.data.period ?? "—"} (validation skipped).`);
                         }
                         else setError(json.error ?? "Import failed.");
-                      });
+                      }, saveFailureMessage);
                     }} title="Skips the Source of Sales validation — use only if you trust the coded rows." type="button">
                       {busy === "import-direct" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AlertTriangle className="h-3.5 w-3.5" />} Direct import (skip validation)
                     </button>

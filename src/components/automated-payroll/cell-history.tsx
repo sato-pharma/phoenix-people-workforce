@@ -12,6 +12,7 @@ import {
   valueLabel,
 } from "@/lib/automated-payroll/cell-history-labels";
 import type { DraftCellChange } from "@/lib/automated-payroll/types";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 import { CardSection, SectionHeading } from "./section-shell";
@@ -42,7 +43,7 @@ export function CellHistorySection({ runId, hrId }: { runId: string; hrId: strin
       if (!res.ok) throw new Error(data.error ?? "Failed to load the history.");
       setChanges((data.changes ?? []) as DraftCellChange[]);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Failed to load the history.");
+      setError(readFailureMessage(loadError, "Failed to load the history."));
     } finally {
       setLoading(false);
     }

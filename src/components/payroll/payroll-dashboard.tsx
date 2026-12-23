@@ -63,6 +63,7 @@ import { hardNavigate } from "@/lib/navigation/browser-navigation";
 import { cn, formatEmployeeDisplayName } from "@/lib/utils";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { askConfirm, askText } from "@/components/ui/ask";
+import { isConnectionFailure, saveFailureMessage, UNCONFIRMED_SAVE_MESSAGE, UNREACHABLE_MESSAGE } from "@/lib/http/connection-words";
 
 
 type Props = {
@@ -207,11 +208,10 @@ function payrollPayloadMessage(payload: { error?: unknown; message?: unknown }, 
 }
 
 function payrollRequestErrorMessage(error: unknown, fallback: string) {
-  if (error instanceof Error && error.message.trim()) {
-    return `${fallback} ${error.message}`;
-  }
-
-  return fallback;
+  // The fallback says the save failed; after a dropped connection nobody knows that yet.
+  if (isConnectionFailure(error)) return UNCONFIRMED_SAVE_MESSAGE;
+  const reason = saveFailureMessage(error, "");
+  return reason ? `${fallback} ${reason}` : fallback;
 }
 
 function payrollPayloadBatchId(payload: { batch?: unknown }) {
@@ -3355,7 +3355,9 @@ export function PayrollDashboard({
       setSalaryValidation(nextValidation);
       setSalaryPeriodConflict(nextValidation.periodConflict ?? null);
     } catch (error) {
-      setSalaryUploadError(payrollRequestErrorMessage(error, "Unable to validate salary file."));
+      setSalaryUploadError(
+        isConnectionFailure(error) ? UNREACHABLE_MESSAGE : payrollRequestErrorMessage(error, "Unable to validate salary file."),
+      );
     } finally {
       setValidatingSalary(false);
       if (salaryFileInputRef.current) salaryFileInputRef.current.value = "";

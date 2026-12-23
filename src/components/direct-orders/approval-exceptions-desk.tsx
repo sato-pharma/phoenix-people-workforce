@@ -8,6 +8,7 @@ import { describeDirectOrderBasketUnits } from "@/lib/direct-orders/basket-label
 import type { DirectOrderApprovalExceptionRow } from "@/lib/direct-orders/service";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { adminPanelClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type Props = { rows: DirectOrderApprovalExceptionRow[] };
 
@@ -63,7 +64,7 @@ export function ApprovalExceptionsDesk({ rows }: Props) {
       setOk(`Step ${row.stepOrder} is now with ${newApproverHrId}. Both they and the requester have been told.`);
       router.refresh();
     } catch (repairError) {
-      setError(repairError instanceof Error ? repairError.message : "Something went wrong.");
+      setError(saveFailureMessage(repairError, "Something went wrong."));
     } finally {
       setBusyId(null);
     }

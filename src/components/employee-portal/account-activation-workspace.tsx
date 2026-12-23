@@ -5,6 +5,7 @@ import { useMemo, useState, useTransition } from "react";
 import { Card } from "@/components/ui/card";
 import type { AccountActivationRow } from "@/lib/recruitment/account-activation";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type AccountActivationWorkspaceProps = {
   initialUsers: AccountActivationRow[];
@@ -44,7 +45,7 @@ export function AccountActivationWorkspace({ initialUsers }: AccountActivationWo
         }
         setUsers(payload.users as AccountActivationRow[]);
       } catch (caught) {
-        setError(caught instanceof Error ? caught.message : "Failed to update account status.");
+        setError(saveFailureMessage(caught, "Failed to update account status."));
       } finally {
         setPendingLoginId(null);
       }

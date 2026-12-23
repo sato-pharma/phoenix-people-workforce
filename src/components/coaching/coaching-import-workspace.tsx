@@ -17,6 +17,7 @@ import type {
   CoachingImportPreview,
 } from "@/lib/coaching/import";
 import { plural } from "@/lib/format/plural";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 type ApiResponse<T> = {
   data?: T;
@@ -83,7 +84,7 @@ export function CoachingImportWorkspace() {
               : "skipped",
       );
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to read the coaching workbook.");
+      setError(readFailureMessage(caught, "Failed to read the coaching workbook."));
     } finally {
       setBusy("idle");
     }
@@ -103,7 +104,7 @@ export function CoachingImportWorkspace() {
       }
       setResult(payload.data);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to import coaching reports.");
+      setError(saveFailureMessage(caught, "Failed to import coaching reports."));
     } finally {
       setBusy("idle");
     }

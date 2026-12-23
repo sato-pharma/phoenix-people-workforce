@@ -4,6 +4,7 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 import { AlertTriangle, RefreshCcw } from "lucide-react";
 
 import { reportClientError } from "@/lib/error-monitor/report-client-error";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import {
   isStaleDeployChunkError,
   isTransientRouterMountError,
@@ -109,7 +110,7 @@ export class WorkspaceErrorBoundary extends Component<Props, State> {
             </p>
             {this.state.error?.message && (
               <p className="mt-2 text-phx-xs font-mono text-rose-600/80">
-                {this.state.error.message.slice(0, 120)}
+                {readFailureMessage(this.state.error, "").slice(0, 120)}
               </p>
             )}
           </div>

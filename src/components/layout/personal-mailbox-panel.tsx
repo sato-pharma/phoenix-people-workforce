@@ -45,6 +45,7 @@ import {
   phxFieldClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 /** What the person names the app password in Turbify — distinct from the monitor's `imap` entry, so
  *  deleting one can never be mistaken for the other. */
@@ -179,7 +180,7 @@ export function PersonalMailboxPanel({
       const next = await readJson<PersonalMailboxState>(response, "Could not load your email.");
       setState(next);
     } catch (error) {
-      setStateError(error instanceof Error ? error.message : "Could not load your email.");
+      setStateError(readFailureMessage(error, "Could not load your email."));
     }
   }, [setState]);
 
@@ -285,7 +286,7 @@ function ConnectCard({
       setPassword("");
       onConnected(next);
     } catch (connectError) {
-      setError(connectError instanceof Error ? connectError.message : "Could not connect your email.");
+      setError(saveFailureMessage(connectError, "Could not connect your email."));
     } finally {
       setBusy(false);
     }
@@ -387,7 +388,7 @@ function DisconnectButton({
       const response = await fetch("/api/messages/mailbox", { method: "DELETE" });
       onDisconnected(await readJson<PersonalMailboxState>(response, "Could not disconnect your email."));
     } catch (disconnectError) {
-      setError(disconnectError instanceof Error ? disconnectError.message : "Could not disconnect your email.");
+      setError(saveFailureMessage(disconnectError, "Could not disconnect your email."));
       setBusy(false);
     }
   }
@@ -492,12 +493,12 @@ function Mailbox({
   );
 
   const fail = useCallback(
-    (failure: unknown, fallback: string) => {
+    (failure: unknown, message: string) => {
       if (failure instanceof RequestError && failure.status === 409) {
         onNeedsReconnect();
         return;
       }
-      setError(failure instanceof Error ? failure.message : fallback);
+      setError(message);
     },
     [onNeedsReconnect],
   );
@@ -517,7 +518,7 @@ function Mailbox({
         setNextBefore(page.nextBefore);
         setLoaded(true);
       } catch (loadError) {
-        fail(loadError, "Could not load your email.");
+        fail(loadError, readFailureMessage(loadError, "Could not load your email."));
       } finally {
         setLoading(false);
       }
@@ -758,7 +759,7 @@ function Reader({
   colors: Palette;
   folder: PersonalMailboxFolder;
   onBack: () => void;
-  onFailure: (failure: unknown, fallback: string) => void;
+  onFailure: (failure: unknown, message: string) => void;
   onOpened: (uid: number) => void;
   onReply: (message: PersonalMailboxMessage, all: boolean) => void;
   uid: number;
@@ -781,7 +782,7 @@ function Reader({
       } catch (openError) {
         if (!active) return;
         setFailed(true);
-        onFailure(openError, "Could not open that email.");
+        onFailure(openError, readFailureMessage(openError, "Could not open that email."));
       }
     }, 0);
     return () => {
@@ -916,7 +917,7 @@ function Composer({
   draft: Draft;
   fromAddress: string;
   onCancel: () => void;
-  onFailure: (failure: unknown, fallback: string) => void;
+  onFailure: (failure: unknown, message: string) => void;
   onSent: (message: string) => void;
 }) {
   const [draft, setDraft] = useState<Draft>(initial);
@@ -963,10 +964,10 @@ function Composer({
       onSent(parts.join(" "));
     } catch (sendError) {
       if (sendError instanceof RequestError && sendError.status === 409) {
-        onFailure(sendError, "The email was not sent.");
+        onFailure(sendError, saveFailureMessage(sendError, "The email was not sent."));
         return;
       }
-      setError(sendError instanceof Error ? sendError.message : "The email was not sent.");
+      setError(saveFailureMessage(sendError, "The email was not sent."));
     } finally {
       setSending(false);
     }

@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { askConfirm } from "@/components/ui/ask";
 import { plural } from "@/lib/format/plural";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 // ---- Types (mirrors bulk-import.ts public API) ----
 
@@ -208,7 +209,7 @@ export function MarketingBulkUploadPanel() {
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to download template.");
+      setError(readFailureMessage(err, "Failed to download template."));
     }
   }, []);
 
@@ -248,7 +249,7 @@ export function MarketingBulkUploadPanel() {
       setPreview(data.preview as Preview);
       setPhase("previewing");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Preview failed.");
+      setError(readFailureMessage(err, "Preview failed."));
       setPhase("idle");
     }
   }, [selectedFile]);
@@ -270,7 +271,7 @@ export function MarketingBulkUploadPanel() {
       setResult(data.result as ImportResult);
       setPhase("done");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Import failed.");
+      setError(saveFailureMessage(err, "Import failed."));
       setPhase("previewing");
     }
   }, [selectedFile, preview]);

@@ -12,6 +12,7 @@ import { Card } from "@/components/ui/card";
 import type { TerritoryPreviewLink } from "@/lib/territory-management/preview-links";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type Props = { productionUrl: string };
 
@@ -120,7 +121,7 @@ export function TerritoryPreviewLinksPanel({ productionUrl }: Props) {
       setLabel("");
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Something went wrong.");
+      setError(saveFailureMessage(cause, "Something went wrong."));
     } finally {
       setBusy(false);
     }
@@ -138,7 +139,7 @@ export function TerritoryPreviewLinksPanel({ productionUrl }: Props) {
       if (!response.ok || !body.success) throw new Error(body.message || "Could not switch the link off.");
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Something went wrong.");
+      setError(saveFailureMessage(cause, "Something went wrong."));
     }
   }
 

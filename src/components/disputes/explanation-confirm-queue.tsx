@@ -20,6 +20,7 @@ import {
   type ExplainCaseKind,
   type ExplainReasonCode,
 } from "@/lib/dispute-center/explain-reasons";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 // WAITING FOR YOUR CONFIRMATION (owner, 2026-11-16: "manager first then me"). An employee who explains
 // a day names their manager, the manager above, or the Training Manager to confirm it; that person
@@ -71,7 +72,7 @@ export function ConfirmCard({ group, onAnswered }: { group: ExplanationGroup; on
       if (!response.ok || !payload.success) throw new Error(payload.message || "Unable to save your answer.");
       onAnswered();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to save your answer.");
+      setMessage(saveFailureMessage(error, "Unable to save your answer."));
     } finally {
       setBusy(null);
     }

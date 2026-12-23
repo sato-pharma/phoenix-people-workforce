@@ -18,6 +18,7 @@ import { getJson, postJson } from "@/components/recruitment/recruitment-fetch";
 import { phxCheckInputClassName, phxFieldClassName, phxLabelClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { humanizeCode } from "@/lib/format/code-label";
 import { EMPLOYEE_PARAMETER_FIELDS, type ParameterSource } from "@/lib/approvals-whatsapp/rules";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import type { InboxTemplate } from "@/lib/whatsapp-inbox/graph";
 
 import { APPROVALS_API, Figure, Notice, Panel, phoneText, RecipientPicker, type ApprovalsEmployeeOption, type RecipientChoice } from "./approvals-shared";
@@ -68,7 +69,7 @@ export function ApprovalsBulkSend({
         if (!cancelled) setTemplates(Array.isArray(data.approved) ? (data.approved as InboxTemplate[]) : []);
       })
       .catch((caught: unknown) => {
-        if (!cancelled) setTemplatesError(caught instanceof Error ? caught.message : "WhatsApp did not return the wordings.");
+        if (!cancelled) setTemplatesError(readFailureMessage(caught, "WhatsApp did not return the wordings."));
       });
     return () => {
       cancelled = true;
@@ -107,7 +108,7 @@ export function ApprovalsBulkSend({
     try {
       setPreviewState({ data: (await postJson(`${APPROVALS_API}/broadcasts`, body(true))) as unknown as Preview, key });
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The preview could not be worked out.");
+      setError(readFailureMessage(caught, "The preview could not be worked out."));
     } finally {
       setBusy(false);
     }
@@ -121,7 +122,7 @@ export function ApprovalsBulkSend({
       const data = await postJson(`${APPROVALS_API}/broadcasts`, body(false));
       if (typeof data.broadcastId === "string") onSent(data.broadcastId);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The bulk send did not start.");
+      setError(saveFailureMessage(caught, "The bulk send did not start."));
     } finally {
       setBusy(false);
     }

@@ -28,6 +28,7 @@ import type {
 } from "@/lib/coaching/types";
 import { cn, formatEmployeeDisplayName } from "@/lib/utils";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 
 type FilterOption = {
@@ -323,7 +324,7 @@ export function CoachingReportsCenter({
       setReports(await fetchReports(nextFilters, lockedCoachHrId));
       setAppliedFilters(nextFilters);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load coaching reports.");
+      setError(readFailureMessage(loadError, "Unable to load coaching reports."));
     } finally {
       setIsLoading(false);
     }
@@ -363,7 +364,7 @@ export function CoachingReportsCenter({
       anchor.remove();
       URL.revokeObjectURL(url);
     } catch (exportError) {
-      setError(exportError instanceof Error ? exportError.message : "Unable to export coaching reports.");
+      setError(readFailureMessage(exportError, "Unable to export coaching reports."));
     } finally {
       setIsExporting(false);
     }

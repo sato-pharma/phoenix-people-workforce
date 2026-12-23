@@ -9,6 +9,7 @@ import {
   type GoogleMarkerHandle,
   type GooglePolylineHandle,
 } from "@/lib/google-maps/browser";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { loadOpenMap } from "@/lib/maps/open-map";
 import { isUnresolvedResidenceCoordinate } from "@/lib/outstation/distance-failure";
 import { buildReviewMapOptions } from "@/lib/outstation/review-map-options";
@@ -297,7 +298,7 @@ export function OutstationReviewMap({
         });
         setError(null);
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "The map could not draw this route.");
+        setError(readFailureMessage(cause, "The map could not draw this route."));
       }
     };
 

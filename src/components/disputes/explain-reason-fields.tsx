@@ -26,6 +26,7 @@ import {
   type ExplainConfirmerKind,
   type ExplainReasonCode,
 } from "@/lib/dispute-center/explain-reasons";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 // THE ONE REASON PICKER (owner, 2026-11-16: "make the rep write whatever he wants … find a more
@@ -86,7 +87,7 @@ export function explainDraftProblem(draft: ExplainReasonDraft): string | null {
     validateExplanationReason(draft);
     return null;
   } catch (error) {
-    return error instanceof Error ? error.message : "Choose why first.";
+    return readFailureMessage(error, "Choose why first.");
   }
 }
 

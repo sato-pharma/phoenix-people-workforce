@@ -11,6 +11,7 @@ import type { CoverageSummary, DistributorCoverageRow, PersistentUnmappedCustome
 import { formatNumber } from "@/lib/sales/format";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { SortableTh, TableNoResults, TableSearchInput, useSortableTable } from "@/components/ui/sortable-table";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 type DriftAlert = CoverageSummary["driftAlerts"][number];
 
@@ -278,7 +279,7 @@ function BulkMapTable({ bricks, onSaved, rows }: { bricks: BrickOption[]; onSave
       setMessage(payload.message ?? payload.error ?? "Done.");
       if (okKeys.length > 0) onSaved();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Failed to save mappings.");
+      setMessage(saveFailureMessage(error, "Failed to save mappings."));
     } finally {
       setSaving(false);
     }
@@ -393,7 +394,7 @@ export function SosCoverageTab({ bricks }: Props) {
         }
       } catch (caught) {
         if (!alive) return;
-        setError(caught instanceof Error ? caught.message : "Failed to load coverage data.");
+        setError(readFailureMessage(caught, "Failed to load coverage data."));
       } finally {
         if (alive) setLoading(false);
       }

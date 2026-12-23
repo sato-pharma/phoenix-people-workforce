@@ -33,6 +33,7 @@ import { quietSourcesSentence } from "@/lib/sales/source-quiet-periods";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useClosingPharmacies } from "@/components/sales/use-closing-pharmacies";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 
 type Props = {
@@ -287,7 +288,7 @@ export function MonthlyClosingWorkspace({ canExportConsolidated = false, canPubl
       // for, so it is said plainly and never shown as an error.
       if (!unlocking && payload.alreadyLocked && payload.message) setLockNotice(payload.message);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to update lock state.");
+      setError(saveFailureMessage(caught, "Failed to update lock state."));
     } finally {
       lockRequestInFlight.current = false;
       setIsLocking(false);
@@ -323,7 +324,7 @@ export function MonthlyClosingWorkspace({ canExportConsolidated = false, canPubl
       // that followed is what failed on 2026-11-04.
       if (method === "POST") setLockReadVersion((version) => version + 1);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to update publish state.");
+      setError(saveFailureMessage(caught, "Failed to update publish state."));
     } finally {
       setIsPublishing(false);
     }
@@ -386,7 +387,7 @@ export function MonthlyClosingWorkspace({ canExportConsolidated = false, canPubl
         setError(payload.error ?? "Failed to load Monthly Closing.");
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to load Monthly Closing.");
+      setError(readFailureMessage(caught, "Failed to load Monthly Closing."));
     } finally {
       setIsLoading(false);
     }
@@ -442,7 +443,7 @@ export function MonthlyClosingWorkspace({ canExportConsolidated = false, canPubl
       anchor.remove();
       URL.revokeObjectURL(url);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Export failed.");
+      setError(readFailureMessage(caught, "Export failed."));
     } finally {
       input.setBusy(false);
     }
