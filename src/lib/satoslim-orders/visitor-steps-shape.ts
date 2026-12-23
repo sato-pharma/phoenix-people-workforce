@@ -30,12 +30,16 @@ export const VISITOR_STEPS = [
 
 /** Visitors at each step, in VISITOR_STEPS' order. */
 export type StepCounts = [number, number, number, number];
+/** Visitors by the campaign word or number on the ad's link; null = nothing on the link. The biggest first. */
+export type VisitorCampaign = { tag: string | null; counts: StepCounts };
 export type VisitorSteps = {
   total: StepCounts;
   /** "2026-12-23", or "2026-12" when `by` is month. Newest first; a day Google gave nothing for is absent. */
   spans: Array<{ span: string; counts: StepCounts }>;
   /** The biggest first. */
   sources: Array<{ source: string; counts: StepCounts }>;
+  /** Finished days only (finishedWindow). Null when the period holds none yet. */
+  campaigns: VisitorCampaign[] | null;
 };
 
 /** The part of a period Google can answer for, or null when all of it is before the counting began. */
@@ -46,12 +50,23 @@ export function visitorWindow(from: string, to: string): { from: string; to: str
 }
 
 /**
- * One request, three reports: the whole period, by day or month, by source. The period is asked for by itself because a
- * visitor who came on two days is ONE visitor of the period: the days can never be added up to it.
+ * The finished days of a period, or null when it holds none. Google takes up to two days to finish a day, while Meta's
+ * spend is there within the hour: a day still growing would make every campaign look dear for its visitors.
  */
-export function visitorStepsRequest(window: { from: string; to: string; by: "day" | "month" }) {
-  const report = (dimensions: string[]) => ({
-    dateRanges: [{ startDate: window.from, endDate: window.to }],
+export function finishedWindow(window: { from: string; to: string }, today: string): { from: string; to: string } | null {
+  const last = shiftDay(today, -2);
+  const to = window.to < last ? window.to : last;
+  return to < window.from ? null : { from: window.from, to };
+}
+
+/**
+ * One request: the whole period, by day or month, by source, and by campaign when the period holds a finished day. The
+ * period is asked for by itself because a visitor who came on two days is ONE visitor of the period: the days can never
+ * be added up to it.
+ */
+export function visitorStepsRequest(window: { from: string; to: string; by: "day" | "month" }, finished: { from: string; to: string } | null) {
+  const report = (dimensions: string[], days: { from: string; to: string } = window) => ({
+    dateRanges: [{ startDate: days.from, endDate: days.to }],
     dimensions: [...dimensions, "eventName"].map((name) => ({ name })),
     metrics: [{ name: "totalUsers" }],
     dimensionFilter: {
@@ -64,7 +79,7 @@ export function visitorStepsRequest(window: { from: string; to: string; by: "day
     },
     limit: "10000",
   });
-  return { requests: [report([]), report([window.by === "month" ? "yearMonth" : "date"]), report(["sessionSource"])] };
+  return { requests: [report([]), report([window.by === "month" ? "yearMonth" : "date"]), report(["sessionSource"]), ...(finished ? [report(["sessionCampaignName"], finished)] : [])] };
 }
 
 /** Google's name for where a visit came from, in the dashboard's own words. */
@@ -76,10 +91,16 @@ export function visitorSourceName(source: string): string {
 
 type GaRow = { dimensionValues?: Array<{ value?: string }>; metricValues?: Array<{ value?: string }> };
 
-/** Google's three reports, read strictly: anything unexpected throws, so a broken answer is never a small number. */
-export function parseVisitorSteps(body: unknown): VisitorSteps {
+/** A campaign as the ad's link carries it. Google writes "(not set)", "(direct)" or "(organic)" when the link carries none. */
+export function visitorCampaignTag(name: string): string | null {
+  const tag = name.trim();
+  return tag === "" || /^\(.*\)$/.test(tag) ? null : tag;
+}
+
+/** Google's reports, read strictly: anything unexpected throws, so a broken answer is never a small number. */
+export function parseVisitorSteps(body: unknown, withCampaigns: boolean): VisitorSteps {
   const reports = (body as { reports?: Array<{ rows?: GaRow[]; metricHeaders?: unknown[] }> } | null)?.reports;
-  if (!Array.isArray(reports) || reports.length !== 3) throw new Error("Google's answer did not hold the three reports");
+  if (!Array.isArray(reports) || reports.length !== (withCampaigns ? 4 : 3)) throw new Error("Google's answer did not hold every report asked for");
   const read = (index: number, keyOf: (dimension: string) => string) => {
     const report = reports[index];
     if (!Array.isArray(report.metricHeaders)) throw new Error("Google's answer had a report without its headings");
@@ -105,6 +126,7 @@ export function parseVisitorSteps(body: unknown): VisitorSteps {
     total: read(0, () => "").get("") ?? [0, 0, 0, 0],
     spans: [...read(1, spanOf)].map(([span, counts]) => ({ span, counts })).sort((a, b) => (a.span < b.span ? 1 : -1)),
     sources: [...read(2, visitorSourceName)].map(([source, counts]) => ({ source, counts })).sort((a, b) => b.counts[0] - a.counts[0] || a.source.localeCompare(b.source)),
+    campaigns: withCampaigns ? [...read(3, (name) => visitorCampaignTag(name) ?? "")].map(([tag, counts]) => ({ tag: tag || null, counts })).sort((a, b) => b.counts[0] - a.counts[0]) : null,
   };
 }
 
@@ -125,7 +147,7 @@ export type VisitorStepsView = {
 
 const DAY = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
 const MONTH = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", month: "long", year: "numeric" });
-const spanLabel = (span: string) => (span.length === 7 ? MONTH.format(new Date(`${span}-15T12:00:00Z`)) : DAY.format(new Date(`${span}T12:00:00Z`)));
+export const spanLabel = (span: string) => (span.length === 7 ? MONTH.format(new Date(`${span}-15T12:00:00Z`)) : DAY.format(new Date(`${span}T12:00:00Z`)));
 
 /** A share said the way a person says it: a small one keeps a decimal, so 4 in 1,000 is never "0%". */
 export function shareLabel(part: number, whole: number): string {
@@ -133,8 +155,8 @@ export function shareLabel(part: number, whole: number): string {
   return `${share > 0 && share < 10 ? share.toFixed(1).replace(/\.0$/, "") : Math.round(share)}%`;
 }
 
-const countCell = (count: number) => (count === 0 ? "None" : formatCount(count));
-const stepCells = (counts: StepCounts) => [...counts.map(countCell), counts[0] === 0 ? "Not known" : counts[3] === 0 ? "None" : ((counts[3] / counts[0]) * 100).toFixed(1)];
+export const countCell = (count: number) => (count === 0 ? "None" : formatCount(count));
+export const stepCells = (counts: StepCounts) => [...counts.map(countCell), counts[0] === 0 ? "Not known" : counts[3] === 0 ? "None" : ((counts[3] / counts[0]) * 100).toFixed(1)];
 
 /** The step that loses the most visitors. A later step above an earlier one (a visit begun on an earlier day) loses nobody. */
 export function biggestLeak(total: StepCounts): { step: number; lost: number } | null {

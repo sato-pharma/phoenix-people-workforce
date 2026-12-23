@@ -1319,6 +1319,10 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 - **Where:** "Where the shop's visitors leave" on the Satoslim dashboard, for the period chosen at the top, for every seat
   of that page. Google is asked when the page opens (`readSatoslimVisitorSteps`, `src/lib/satoslim-orders/visitor-steps.ts`);
   nothing is stored in Phoenix. Counting began 23 Dec 2026, 00:59 Cairo; there is nothing from before it.
+- **Live and by campaign:** "In the shop right now" is the last 30 minutes (`readSatoslimShopNow`), for every seat.
+  "Visitors by campaign", with the cost per visitor, is for the Super Admin only and covers the days Google has finished.
+- **His own Google Analytics page:** https://analytics.google.com/analytics/web/#/a421804970p571376733/reports/intelligenthome,
+  signed in as phoenixx.oag@gmail.com.
 - **How it is built (23 Dec 2026, on his word):** Google Analytics account "Satoslim" (`421804970`), property "Satoslim
   shop" (`571376733`), web number `G-4RPGW2HE32`, under the login phoenixx.oag@gmail.com. One tag, "Google Analytics -
   Satoslim shop", in the Tag Manager container `GTM-WVTTK3G5` the shop already loaded, published as version 4. The shop's
@@ -1330,8 +1334,8 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   access management). The Google Analytics Data API is on in `phoenix-hr-2026`, a project the login above cannot see: use
   `gcloud services enable analyticsdata.googleapis.com --project phoenix-hr-2026` on this laptop.
 - **Proof:** through `railway run --service phoenix-people-workforce --environment production --`, call
-  `readSatoslimVisitorSteps(from, to)`. Google needs up to two days to prepare a day; `runRealtimeReport` with
-  `eventName` and `eventCount` shows the last 30 minutes at once. Check visits carry `utm_source=phoenix_check`, which
+  `readSatoslimVisitorSteps(from, to)`. Google needs up to two days to prepare a day; `readSatoslimShopNow()` shows the
+  last 30 minutes at once. Google's live report refuses people split by step, so the steps there are times. Check visits carry `utm_source=phoenix_check`, which
   the dashboard leaves out. Never place a test order.
 
 ### Satoslim — connect the private replies to Facebook and Instagram comments ("the comments token is in Railway")
