@@ -421,6 +421,31 @@ export function runRepRanksTests() {
   // 🔴 A NUMERATOR, NEVER A DENOMINATOR. Counting the place among the saves as well would read
   // 1 - 5/9 = 44 and make a flagged place IMPROVE a rep who makes few visits.
   assert.notEqual(qualityScores(placeCaseWeek.quality).integrity, 44, "a place case must never be added to the saves it is divided by");
+
+  // ── a strong flag on a save that counts in nothing costs what a flagged save costs ────────────
+  // 🔴 LOST IN SILENCE UNTIL 23 DEC 2026 (code review). The countable view leaves out an out-of-plan
+  // visit still waiting or refused and a far visit kept as refused, so a flag on one of them found no
+  // save to join: the case stood on the integrity board and the pillar read 100. It is counted
+  // on its own, never as a place, and never among the saves the score divides by.
+  const uncountedWeek = factsForWindow(
+    {
+      ...raw,
+      saves: saves.map((entry) => ({ ...entry, integrityFlags: [] })),
+      placeCases: [
+        { repKey: "r1", day: "2026-10-03", flags: ["coordinate_replay"], kind: "visit" },
+        // The later day and the other rep stay out, exactly as for a place case.
+        { repKey: "r1", day: "2026-10-20", flags: ["coordinate_replay"], kind: "visit" },
+        { repKey: "r2", day: "2026-10-03", flags: ["coordinate_replay"], kind: "visit" },
+      ],
+    },
+    { from: "2026-10-03", to: "2026-10-09" },
+  )[0];
+  assert.deepEqual(
+    uncountedWeek.quality.integrity,
+    { saves: 8, flagged: 0, places: 0, flags: { coordinate_replay: 1 }, uncounted: 1 },
+    "counted on its own: still eight saves to divide by, none of them flagged, and no place invented for it",
+  );
+  assert.equal(qualityScores(uncountedWeek.quality).integrity, 38, "it costs five eighths, the same as a flag on a visit that counts");
   // A whole month at full pace is Phoenix CRM's own coverage figure: 5 of 11.
   const [month] = factsForWindow(
     { ...raw, leave: new Set<string>(), roster: [{ ...raw.roster[0], startDay: "2026-10-01" }] },
@@ -561,8 +586,12 @@ export function runRepRanksTests() {
   const compute = readFileSync(new URL("../src/lib/rep-ranks/server/compute.ts", import.meta.url), "utf8");
   const facts2 = readFileSync(new URL("../src/lib/rep-ranks/rank-facts.ts", import.meta.url), "utf8");
   for (const source of [compute, facts2]) {
+    // `phoenix_crm_visits` is Phoenix CRM's OWN table (the flagged saves the countable view leaves out,
+    // 23 Dec 2026). What stays forbidden is the old CRM's `crm_visits` doors, so the one name is taken
+    // out before the sweep rather than the sweep being loosened.
+    const withoutPhoenixVisits = source.replaceAll("phoenix_crm_visits", "");
     for (const forbidden of ["kpis-board", "kpis-trend", "early-birds", "crm_visits", "ireports360-"]) {
-      assert.ok(!source.includes(forbidden), `Phoenix Ranks never reads the old CRM: ${forbidden}`);
+      assert.ok(!withoutPhoenixVisits.includes(forbidden), `Phoenix Ranks never reads the old CRM: ${forbidden}`);
     }
   }
   assert.ok(compute.includes('.from("phoenix_crm_countable_visits")'), "the visits are Phoenix CRM's countable visits");
@@ -601,6 +630,23 @@ export function runRepRanksTests() {
   assert.ok(!/!start\.stopsOn\)\s*starts\.set/.test(computeCode), "never by having a stop at all");
   assert.ok(computeCode.includes("start.startsOn < held"), "and of several live rows the earliest start is kept");
   assert.ok(computeCode.includes("readTeamStarts(todayIso)"), "the roster asks with the day it is computing on");
+
+  // 🔴 THE READ BEHIND THE UNCOUNTED FLAGGED SAVES (the fixture above proves the arithmetic; only the
+  // source can pin the read). Every countable row is remembered whether it is kept or not, so an
+  // admin-keyed countable row is never re-read as "uncounted"; what is left is read from Phoenix CRM's
+  // own visits under the same guards, and handed on beside the place cases.
+  const uncountedReader = /async function readUncountedFlaggedSaves\([\s\S]*?\r?\n}\r?\n/.exec(computeCode)?.[0] ?? "";
+  assert.ok(uncountedReader.includes('.from("phoenix_crm_visits")'), "the uncounted flagged saves are read from Phoenix CRM's own visits");
+  for (const guard of ['.eq("is_test", false)', '.is("imported_from_ireports360_at", null)', '.is("archived_at", null)', 'row.capture_source === "admin"']) {
+    assert.ok(uncountedReader.includes(guard), `the uncounted read keeps the field-save guard ${guard}`);
+  }
+  assert.ok(uncountedReader.includes('kind: "visit"'), "and each is marked a visit, so it is never printed as a flagged place");
+  assert.ok(
+    computeCode.indexOf("counted.add(String(row.id));") !== -1 &&
+      computeCode.indexOf("counted.add(String(row.id));") < computeCode.indexOf('row.capture_source === "admin" || Number.isNaN(capturedAt)'),
+    "a countable row is remembered BEFORE the field-save guards drop it",
+  );
+  assert.ok(computeCode.includes("placeCases: [...placeCases, ...fieldSaves.uncountedCases]"), "the uncounted cases reach the window facts");
 
   // 🔴 A CASE A LATER READING HAS WITHDRAWN COSTS THE RANK NOTHING — THE BOARD AND THE PILLAR MUST
   // AGREE. A signboard case whose place has since been re-read to `match` sits in the board's

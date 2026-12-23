@@ -55,6 +55,8 @@ export type RankAdminMetrics = {
    * counted visit cases only and those two detectors reached no score at all.
    */
   flaggedPlaces?: number;
+  /** Flagged visits that count in no figure, so in no `fieldSaves` either. Absent on a row written before 23 Dec 2026. */
+  flaggedUncountedVisits?: number;
   /** Which silent check flagged how many saves — the admin's detail, never a portal answer. */
   integrityFlags?: Record<string, number>;
 };

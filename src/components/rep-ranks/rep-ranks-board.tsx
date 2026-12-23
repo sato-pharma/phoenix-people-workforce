@@ -169,6 +169,11 @@ function AdminMetricsLine({ row }: { row: RankBoardRow }) {
   // whose two halves count different things.
   const flaggedPlaces = metrics.flaggedPlaces ?? 0;
   const placeDetail = flaggedPlaces > 0 ? ` · ${flaggedPlaces} validated ${flaggedPlaces === 1 ? "place" : "places"} flagged` : "";
+  // And a flagged visit that counts in nothing: it is not one of the N saves, so it is said apart too.
+  const flaggedUncounted = metrics.flaggedUncountedVisits ?? 0;
+  const uncountedDetail =
+    flaggedUncounted > 0 ? ` · ${flaggedUncounted} flagged ${flaggedUncounted === 1 ? "visit" : "visits"} not counted in any figure` : "";
+  const anyFlagged = flagged > 0 || flaggedPlaces > 0 || flaggedUncounted > 0;
   const flagDetail = Object.entries(metrics.integrityFlags ?? {})
     .map(([flag, count]) => `${PHOENIX_CRM_INTEGRITY_LABELS[flag as PhoenixCrmIntegrityFlag] ?? flag} (${count})`)
     .join(" · ");
@@ -177,9 +182,9 @@ function AdminMetricsLine({ row }: { row: RankBoardRow }) {
       <p className="break-words text-phx-sm font-semibold text-slate-500">{parts.join(" · ")}</p>
       {deeper.length > 0 ? <p className="break-words text-phx-sm font-semibold text-slate-500">{deeper.join(" · ")}</p> : null}
       {metrics.fieldSaves !== undefined ? (
-        <p className={`break-words text-phx-sm font-bold ${flagged > 0 || flaggedPlaces > 0 ? "text-red-700" : "text-emerald-700"}`}>
-          {flagged > 0 || flaggedPlaces > 0
-            ? `Integrity: ${flagged} of ${metrics.fieldSaves} saves flagged${placeDetail} — ${flagDetail}`
+        <p className={`break-words text-phx-sm font-bold ${anyFlagged ? "text-red-700" : "text-emerald-700"}`}>
+          {anyFlagged
+            ? `Integrity: ${flagged} of ${metrics.fieldSaves} saves flagged${placeDetail}${uncountedDetail} — ${flagDetail}`
             : `Integrity: ${metrics.fieldSaves} saves, none flagged`}
         </p>
       ) : null}

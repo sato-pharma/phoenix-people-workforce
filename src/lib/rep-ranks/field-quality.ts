@@ -72,6 +72,13 @@ export type RankPlaceCase = {
   day: string;
   /** The strong flags, after the same settlement and approximate-location rules a visit case gets. */
   flags: readonly string[];
+  /**
+   * "visit" = not a place case: a flagged SAVE the countable view leaves out — an out-of-plan visit
+   * still waiting or refused, a far visit kept as refused, a recording not yet approved. It has no
+   * countable save to join either, so it rides here, counted on its own and, like a place case, never
+   * added to the saves the score divides by. Absent = a place case.
+   */
+  kind?: "visit";
 };
 
 // ── The owner's gap model ───────────────────────────────────────────────────────────────────────
@@ -129,6 +136,11 @@ export type RankQualityFacts = {
      * `flagged` in the score and never added to `saves` — see `RankPlaceCase`.
      */
     places: number;
+    /**
+     * Flagged visits that count in no figure (`RankPlaceCase` of kind "visit"). Apart from `flagged`,
+     * whose saves are all inside `saves`, and absent when there is none.
+     */
+    uncounted?: number;
     flags: Record<string, number>;
   };
 };
@@ -297,9 +309,11 @@ export function qualityFacts(saves: readonly RankFieldSave[], placeCases: readon
     for (const flag of save.integrityFlags) flags[flag] = (flags[flag] ?? 0) + 1;
   }
   let places = 0;
+  let uncounted = 0;
   for (const place of placeCases) {
     if (place.flags.length === 0) continue;
-    places += 1;
+    if (place.kind === "visit") uncounted += 1;
+    else places += 1;
     for (const flag of place.flags) flags[flag] = (flags[flag] ?? 0) + 1;
   }
   const medianFix = median(fixes);
@@ -308,7 +322,7 @@ export function qualityFacts(saves: readonly RankFieldSave[], placeCases: readon
     products: { visits: doctorVisits.length, total: doctorVisits.reduce((sum, save) => sum + save.products, 0) },
     notes: { visits: doctorVisits.length, withNote: doctorVisits.filter((save) => save.hasNote).length },
     gps: { fixes: fixes.length, scoreSum: round1(fixes.reduce((sum, meters) => sum + gpsScore(meters), 0)), medianMeters: medianFix === null ? null : round1(medianFix) },
-    integrity: { saves: saves.length, flagged, places, flags },
+    integrity: { saves: saves.length, flagged, places, flags, ...(uncounted > 0 ? { uncounted } : {}) },
   };
 }
 
@@ -334,7 +348,9 @@ export function qualityScores(facts: RankQualityFacts): {
     integrity:
       facts.integrity.saves > 0
         ? Math.round(
-            clamp100((1 - (INTEGRITY_PENALTY * (facts.integrity.flagged + facts.integrity.places)) / facts.integrity.saves) * 100),
+            clamp100(
+              (1 - (INTEGRITY_PENALTY * (facts.integrity.flagged + facts.integrity.places + (facts.integrity.uncounted ?? 0))) / facts.integrity.saves) * 100,
+            ),
           )
         : null,
   };
