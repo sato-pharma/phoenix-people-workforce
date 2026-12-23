@@ -226,14 +226,19 @@ function theOneAmount(typed: string, question: { asksAge: boolean; inYears: bool
 /** Fewer bands than this and the question is not about an amount: "2 months or more" beside "Immediately". */
 const BANDS_AT_LEAST = 3;
 
-function theBand(raw: string, typed: string, menu: Pick<ClassifyMenu, "body" | "rows">): string | null {
-  // "5+", "<3" and "15%" say more than the number in them.
-  if (/[+<>%~]/.test(raw)) return null;
-  const bands = menu.rows.flatMap((row) => {
+type BandRow = { band: Band; row: ClassifyRow };
+
+function bandsOf(rows: readonly ClassifyRow[]): BandRow[] | null {
+  const bands = rows.flatMap((row) => {
     const band = bandOf(row.title);
     return band ? [{ band, row }] : [];
   });
-  if (bands.length < BANDS_AT_LEAST) return null;
+  return bands.length < BANDS_AT_LEAST ? null : bands;
+}
+
+function theBand(raw: string, typed: string, bands: readonly BandRow[], menu: Pick<ClassifyMenu, "body" | "rows">): string | null {
+  // "5+", "<3" and "15%" say more than the number in them.
+  if (/[+<>%~]/.test(raw)) return null;
   // "3-5" and "3 to 5" are the band itself.
   const bare = (text: string) => text.split(" ").filter((word) => word !== "to" && !YEAR.has(word)).join(" ");
   const itself = bands.filter(({ row }) => bare(foldTyped(row.title)) === bare(typed));
@@ -302,5 +307,9 @@ export function typedListAnswer(
     return theOneNamed(typed, book, [PLACE_FILLERS]);
   }
   if (YES.has(typed) || NO.has(typed)) return theYesOrNo(typed, rows);
-  return theBand(raw, typed, { body: menu.body, rows }) ?? theOneNamed(typed, bookOfRows(rows), [PLACE_FILLERS]);
+  const bands = bandsOf(rows);
+  const band = bands && theBand(raw, typed, bands, { body: menu.body, rows });
+  // A number is read as an amount or not at all: "3 years" also stands inside "1 - 3 years", and fits the next band too.
+  if (band || (bands && /\d/.test(typed))) return band;
+  return theOneNamed(typed, bookOfRows(rows), [PLACE_FILLERS]);
 }
