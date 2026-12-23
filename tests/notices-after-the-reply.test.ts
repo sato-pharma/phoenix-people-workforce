@@ -100,11 +100,6 @@ function assertFires(missing: string[], expected: string, label: string) {
 /** Every file this change reaches, with the interactive functions whose notices must follow the reply. */
 export const NOTICE_PINS: Array<{ file: string; specs: NoticePinSpec[] }> = [
   {
-    // Cal.com's webhook is answered first; the interviewer is told after.
-    file: "../src/lib/recruitment/calcom.ts",
-    specs: [{ fn: "recordCalcomBookingChange", calls: ["notifyInterviewCandidateChange"] }],
-  },
-  {
     file: "../src/lib/vacation/service.ts",
     specs: [
       { fn: "applyVacationDecisionSequential", calls: ["dispatchVacationManagerReview", "dispatchVacationNextManagerStep"] },
@@ -231,6 +226,11 @@ export const NOTICE_PINS: Array<{ file: string; specs: NoticePinSpec[] }> = [
     // bell, Telegram and email, after the Save has answered. Also fails when the call is removed.
     file: "../app/api/coaching/rep-development/route.ts",
     specs: [{ fn: "POST", calls: ["notifyRepDevelopmentEvent"] }],
+  },
+  {
+    // Cal.com's webhook is answered first; the interviewer is told after.
+    file: "../src/lib/recruitment/calcom.ts",
+    specs: [{ fn: "recordCalcomBookingChange", calls: ["notifyInterviewCandidateChange"] }],
   },
 ];
 
