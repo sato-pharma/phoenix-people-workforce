@@ -21,6 +21,16 @@ export function FinishedSemesterHeading({ data }: { data: MedicalRepPortalData }
   );
 }
 
+/** For a rep who joined, or changed line, during the semester: which months the figure below counts. */
+export function OwnMonthsNote({ data }: { data: MedicalRepPortalData }) {
+  if (!data.sales.incentiveOwnMonthsNote) return null;
+  return (
+    <p className="border border-slate-200 border-l-[3px] border-l-orange-500 bg-white px-4 py-3 text-phx-md leading-relaxed text-slate-700">
+      {data.sales.incentiveOwnMonthsNote}
+    </p>
+  );
+}
+
 export function RunningSemesterCard({ data }: { data: MedicalRepPortalData }) {
   const running = data.sales.runningSemester;
   if (!running) return null;

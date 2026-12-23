@@ -11,6 +11,7 @@ import {
   resolveSemesterKey,
   semesterPayPeriod,
 } from "@/lib/incentives/semester";
+import { describeOwnMonths } from "@/lib/incentives/rep-own-months";
 import { resolveIncentiveSalary } from "@/lib/incentives/salary-month";
 import { getIncentiveSalaryMonths } from "@/lib/incentives/salary-month-store";
 import { measurePediaAchievement } from "@/lib/incentives/pedia-achievement";
@@ -123,6 +124,7 @@ import { getVacationPlatformMetricRows } from "@/lib/vacation/service";
 import {
   loadCanonicalPortalSalesRows,
   selectCanonicalRowsForHrIds,
+  loadRepIncentiveSalesRows,
 } from "@/lib/employee-portal/portal-sales-canonical";
 
 // ---------------------------------------------------------------------------
@@ -2263,7 +2265,9 @@ export type MedicalRepPortalData = {
     /** Non-null when that semester is not fully loaded — names the months, so a rep can never read
      * a partial figure as their settled payout. See describeIncompleteWindow. */
     incentiveWindowNotice: string | null;
-    /** A manager's published closing could not be read, or his seat resolves no reach. Set only then. */
+    /** Which of the semester's months are the rep's own, in words, when not all of them are. */
+    incentiveOwnMonthsNote?: string | null;
+    /** The rows the figure is scored on could not be read (a manager's closing, a rep's own months). Set only then. */
     incentiveClosingUnread?: boolean;
     overviewAchievementPercent: number;
     overviewSales: number;
@@ -3848,7 +3852,16 @@ export async function getMedicalRepPortalData(
     closingIncentive && (closingIncentive.boundKind === "line" || closingIncentive.boundKind === "areas")
       ? closingIncentive.rows
       : null;
-  const incentivePeriods = closingRows ? closingPeriodsOf(closingRows) : allTimeTrend.map((point) => point.period);
+  // A REP is scored on the rep's OWN months against the whole semester's target, never on the months the
+  // previous rep worked in the same seat (owner, 24 Dec 2026). See rep-own-months.ts.
+  const isRep = salesScope === "SELF" && currentUser.role === "Medical Rep" && Boolean(currentHrId);
+  const repIncentive = isRep
+    ? await loadRepIncentiveSalesRows(employee.hrId).catch((error) => {
+        logPortalFailure("a rep's own months for the incentive tab failed", { error, hr_id: employee.hrId });
+        return null;
+      })
+    : null;
+  const incentivePeriods = closingRows ? closingPeriodsOf(closingRows) : (repIncentive?.rows ?? allTimeTrend).map((point) => point.period);
   // A month before the person joined is not a gap, and a semester that ended before they joined is not theirs.
   // THIS record's own hire date, never the linked earlier one: sales never read a re-hired person's earlier
   // record (continuous-service.ts), so its months must not read as a gap here either.
@@ -3859,21 +3872,36 @@ export async function getMedicalRepPortalData(
   // bound), must NOT fall back to the per-person view this change calls wrong: that would print the
   // very figure the closing contradicts, as a pay number, with no notice. He gets "No target yet".
   const closingUnavailable =
-    (salesScope === "LINE" || salesScope === "TEAM" || salesScope === "HIERARCHY") &&
-    (closingIncentive === null || closingIncentive.boundKind === "none");
+    ((salesScope === "LINE" || salesScope === "TEAM" || salesScope === "HIERARCHY") &&
+      (closingIncentive === null || closingIncentive.boundKind === "none")) ||
+    // A rep whose own months could not be read is never shown the seat's figure instead.
+    (isRep && repIncentive === null);
   const closingSemester = closingRows
     ? measureClosingSemesterAchievement({ rows: closingRows, windowPeriods: incentiveWindow?.present ?? [] })
     : closingUnavailable
       ? measureClosingSemesterAchievement({ rows: [], windowPeriods: [] })
-      : null;
+      : repIncentive
+        ? measurePediaAchievement({ rows: repIncentive.rows, windowPeriods: incentiveWindow?.present ?? [] })
+        : null;
   // While a finished semester waits for its pay month, the running one is shown apart (owner, 23 Dec 2026).
   const runningWindow =
     incentiveSemesterFinished && !closingUnavailable
       ? resolveIncentiveWindow({ periods: incentivePeriods, semester: resolveSemesterKey(todayPeriod), serviceStart, todayPeriod })
       : null;
-  const runningClosing =
-    closingRows && runningWindow
+  const runningClosing = !runningWindow
+    ? null
+    : closingRows
       ? measureClosingSemesterAchievement({ rows: closingRows, windowPeriods: runningWindow.present })
+      : repIncentive
+        ? measurePediaAchievement({ rows: repIncentive.rows, windowPeriods: runningWindow.present })
+        : null;
+  const ownMonthsNote = (periods: readonly string[]) =>
+    repIncentive
+      ? describeOwnMonths({
+          held: repIncentive.held,
+          lines: new Map(repIncentive.rows.filter((row) => row.line).map((row) => [row.period, row.line as string])),
+          windowPeriods: periods,
+        })
       : null;
   const runningTrend = runningWindow ? allTimeTrend.filter((point) => runningWindow.present.includes(point.period)) : [];
   const runningSales = runningClosing ? runningClosing.totalSales : runningTrend.reduce((sum, p) => sum + p.sales, 0);
@@ -3891,7 +3919,7 @@ export async function getMedicalRepPortalData(
             : 0,
         label: runningWindow.semesterLabel,
         months: runningWindow.present.map(periodMonthLabel),
-        notice: describeIncompleteWindow(runningWindow),
+        notice: [describeIncompleteWindow(runningWindow), ownMonthsNote(runningWindow.present)].filter(Boolean).join(" ") || null,
         sales: runningSales,
         sato: runningPedia ? { achievementPercent: runningPedia.satoAchievementPercent, target: runningPedia.satoTarget } : null,
         target: runningTarget,
@@ -4401,9 +4429,12 @@ export async function getMedicalRepPortalData(
       incentiveSemesterTarget: semesterTarget,
       incentiveSemesterPeriods: [...(incentiveWindow?.present ?? [])],
       incentiveWindowNotice: closingUnavailable
-        ? "The published closing could not be read for your reach, so no incentive figure is shown."
+        ? isRep
+          ? "The months you worked could not be read just now, so no incentive figure is shown. Reload the page to try again."
+          : "The published closing could not be read for your reach, so no incentive figure is shown."
         : describeIncompleteWindow(incentiveWindow),
       incentiveClosingUnread: closingUnavailable,
+      incentiveOwnMonthsNote: ownMonthsNote(incentiveWindow?.present ?? []),
       // The Pedia split, or null on every other line and in a closed semester. Null is what tells
       // the tab to render the single-figure presentation — it must never be read as "a split worth
       // zero", which is why the whole object is absent rather than its numbers being 0.
