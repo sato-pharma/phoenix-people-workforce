@@ -250,8 +250,9 @@ export function evaluateFlexibleHoursDay(input: FlexibleHoursInput): FlexibleHou
       hoursCompleted,
       // Halved only when there was a penalty to halve: lateness below the first bracket carries none,
       // and "late penalty halved" beside a zero deduction told the employee a penalty had been applied.
+      // With nothing deducted the day says no more than its status and its Late minutes.
       halved: lateDeduction > 0,
-      reason: lateDeduction > 0 ? "Hours completed — late penalty halved." : "Hours completed — no late penalty applies.",
+      reason: lateDeduction > 0 ? "Hours completed — late penalty halved." : null,
     };
   }
 

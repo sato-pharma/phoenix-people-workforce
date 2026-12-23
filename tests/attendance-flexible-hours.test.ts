@@ -165,7 +165,7 @@ export function runAttendanceFlexibleHoursTests() {
   assert.equal(lateInDeadZone.lateMinutes, 10);
   assert.equal(lateInDeadZone.deductionDays, 0, "below the first bracket there is no late penalty");
   assert.equal(lateInDeadZone.halved, false, "HEADLINE: with no late penalty, nothing was halved");
-  assert.equal(lateInDeadZone.reason, "Hours completed — no late penalty applies.", "the reason never names a halved penalty that was never applied");
+  assert.equal(lateInDeadZone.reason, null, "the reason never names a halved penalty that was never applied");
 
   // --- Worse-of-two ties resolve to short-hours ---
   const tieShort: DeductionBracket[] = [{ fromMinutes: 1, toMinutes: null, deductionDays: 0.5 }];
