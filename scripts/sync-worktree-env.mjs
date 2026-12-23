@@ -230,6 +230,7 @@ function runSweep(candidates, skip) {
   const results = sweepWorktrees(primaryRoot, dirs, candidates, { dryRun, skip });
   let changed = 0;
   for (const r of results) {
+    if (r.error) console.log(`  sweep ${path.basename(r.dir)}: FAILED — ${r.error}`);
     if (!wasChanged(r)) continue;
     changed++;
     const bits = [];
@@ -239,7 +240,7 @@ function runSweep(candidates, skip) {
     if (linkedNodeModules(r.modulesStatus)) bits.push("node_modules " + r.modulesStatus);
     console.log(`  sweep ${path.basename(r.dir)}: ${bits.join(", ")}${dryRun ? " [dry-run]" : ""}`);
   }
-  const considered = results.filter((r) => r.present).length;
+  const considered = results.filter((r) => r.present && !r.error).length;
   console.log(
     changed === 0
       ? `  sweep: all ${considered} other worktree(s) already had node_modules + env`

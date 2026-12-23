@@ -45,6 +45,7 @@ import {
 } from "./repo-doctor-load-bearing.mjs";
 
 import { refuseUnknownFlags } from "./lib/refuse-arguments.mjs";
+import { untrackedDocuments } from "./lib/untracked-documents.mjs";
 
 // A flag this script does not know is refused, never ignored (scripts/lib/refuse-arguments.mjs).
 refuseUnknownFlags({
@@ -409,35 +410,6 @@ function dropModulesJunction(dir) {
   return fs.existsSync(nm) ? "could not unlink" : "unlinked";
 }
 
-// Never delete a spreadsheet, a PDF or a document, even a stray untracked one in a
-// folder being cleaned up: the standing rule names HTML, PDF, XLSX/XLSM/XLS, DOCX/DOC
-// and SVG (owner, 2026-09-14), and until 23 Dec 2026 this looked for the first four
-// only — a gitignored report.html went with the folder. Junctions are stepped over,
-// never walked into — following one would scan the primary's whole node_modules.
-function findSpreadsheets(dir) {
-  const hits = [];
-  const walk = (d) => {
-    let entries;
-    try {
-      entries = fs.readdirSync(d, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      if (entry.isSymbolicLink()) continue;
-      const full = path.join(d, entry.name);
-      if (entry.isDirectory()) {
-        if (entry.name === "node_modules" || entry.name === ".git" || entry.name === ".next") continue;
-        walk(full);
-      } else if (/\.(xlsx|xlsm|xls|pdf|html?|docx?|svg)$/i.test(entry.name)) {
-        hits.push(full);
-      }
-    }
-  };
-  walk(dir);
-  return hits;
-}
-
 // ---------------------------------------------------------------- --remove
 if (args.includes("--remove")) {
   const target = args[args.indexOf("--remove") + 1];
@@ -458,20 +430,7 @@ if (args.includes("--remove")) {
   console.log("\nRemoving " + dir + "  (" + entry.branch + ")\n");
 
   // Three refusals, in the order that a mistake would hurt most.
-  // Tracked = an identical copy is already in the repo; untracked = this is the only copy there
-  // is. ONE listing, not one git process per file: the repo tracks hundreds of svg and html files.
-  // An index that cannot be read leaves the set empty, so every hit counts as a stray: it refuses.
-  let tracked = new Set();
-  try {
-    tracked = new Set(
-      execFileSync("git", ["ls-files", "-z"], { cwd: dir, encoding: "utf8", maxBuffer: 1 << 28 })
-        .split("\0")
-        .filter(Boolean),
-    );
-  } catch {
-    /* every hit below is then a stray */
-  }
-  const strays = findSpreadsheets(dir).filter((f) => !tracked.has(path.relative(dir, f).split(path.sep).join("/")));
+  const strays = untrackedDocuments(dir);
   if (strays.length) {
     console.error("  REFUSED — untracked spreadsheets, PDFs or documents live here and are the only copy:");
     for (const f of strays) console.error("    " + f);

@@ -1,6 +1,7 @@
 // The pure rules repeat-guard.mjs applies, apart so a test can import them without running the hook.
 // Account: docs/repeat-audit-2026-12-19.md.
 import path from 'node:path';
+import { REPO as PHOENIX_REPO } from '../../../scripts/required-check-names.mjs';
 
 export const CI_REPOLL_SECONDS = 120;
 export const SOURCE_EXT = /\.(?:ts|tsx|js|jsx|mjs|cjs|mts|cts|json|md|mdx|sql|css|scss|ya?ml|ps1|psm1|py|sh|toml|html)$/i;
@@ -136,15 +137,22 @@ export function settleMessage(pr, view) {
   return `M1 — PR ${pr} is ${String(view.state || 'in an unknown state')} after the merge command (read just now): it did NOT merge. Read the merge command's own error before trying again.`;
 }
 
-/** R2: the PR/run a foreground CI read is about ('watch' for a blocking watch), or null. */
+/**
+ * R2: the PR/run a foreground CI read is about ('watch' for a blocking watch), or null. Read from the code
+ * only: a commit message, a grep or a heredoc that MENTIONS a watch runs none. Another repository's PR is
+ * named with it, because PR 12 there is not PR 12 here.
+ */
 export function ciReadKey(command) {
-  const c = String(command || '');
+  const raw = String(command || '');
+  const c = codeOnly(raw);
+  const named = c.match(/(?:--repo|-R)[\s=]+([\w.-]+\/[\w.-]+)/)?.[1] ?? raw.match(/(?:--repo|-R)[\s=]+["']([\w.-]+\/[\w.-]+)["']/)?.[1];
+  const of = named && named.toLowerCase() !== PHOENIX_REPO.toLowerCase() ? ` of ${named}` : '';
   if (/\bgh\s+pr\s+merge\b|--log(?:-failed)?\b/.test(c)) return null;
   if (/\bgh\s+run\s+watch\b|\bgh\s+pr\s+checks\b[^\n;&|]*--watch\b/.test(c)) return 'watch';
   let m = c.match(/\bgh\s+pr\s+checks(?:\s+(\d+))?/);
-  if (m) return `pr:${m[1] ?? 'current'}`;
-  m = c.match(/\bgh\s+pr\s+view(?:\s+(\d+))?[^\n;&|]*statusCheckRollup/);
-  if (m) return `pr:${m[1] ?? 'current'}`;
+  if (m) return `pr:${m[1] ?? 'current'}${of}`;
+  m = /statusCheckRollup/.test(raw) && c.match(/\bgh\s+pr\s+view(?:\s+(\d+))?/);
+  if (m) return `pr:${m[1] ?? 'current'}${of}`;
   m = c.match(/\bgh\s+run\s+view\s+(\d+)/);
   if (m) return `run:${m[1]}`;
   return null;

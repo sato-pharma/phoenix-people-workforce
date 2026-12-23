@@ -180,10 +180,9 @@ export function memoryReachabilityLines({ relocated, orphans, broken }) {
       orphans.length +
       " orphan(s), " +
       broken.length +
-      " broken pointer(s). Nothing was changed — give each orphan a line in MEMORY.md if it is a",
-    "  live rule, MEMORY-ARCHIVE.md if it is depth or history, or relocate it into AGENTS.md",
-    "  2.1 / 2.3 / 4 if it is an agent-operating, production or owner rule — that file auto-loads",
-    "  in full and has no cliff, so it costs the index nothing.",
+      " broken pointer(s). Nothing was changed — give each orphan one line under `## Inbox` in",
+    "  MEMORY.md; the memory fold files it under its module (AGENTS.md 2.2). A rule it teaches goes in",
+    "  that module's .claude/rules/<module>.md, never in AGENTS.md or the rest of the index.",
   );
   return lines;
 }
@@ -264,10 +263,9 @@ export function strandedLines({ orphans, describe = () => ({}), limit = 20 }) {
   }
 
   lines.push(
-    "    -> Nothing was changed. Give each a line in MEMORY.md if it is a live rule,",
-    "       MEMORY-ARCHIVE.md if it is depth or history, or relocate it into AGENTS.md",
-    "       §2.1 / §2.3 / §4 if it is an agent-operating, production or owner rule — that file",
-    "       auto-loads in full and has no cliff, so it costs the index nothing.",
+    "    -> Nothing was changed. Give each a line under `## Inbox` in MEMORY.md; the memory fold",
+    "       files it under its module (AGENTS.md §2.2). A rule it teaches goes in that module's",
+    "       .claude/rules/<module>.md, never in AGENTS.md or the rest of the index.",
   );
   return lines;
 }
@@ -614,7 +612,8 @@ function main() {
   // same classifier. Do not import that union here: it would tell someone mid-trim that a slug is
   // still safe to delete because origin/main has it, which says nothing about whether their own
   // edit is about to remove the only copy that matters once it merges.
-  const agentsText = readTextOr(join(root, "AGENTS.md")) + "\n" + readModuleMemoryText(root);
+  const agentsFile = readTextOr(join(root, "AGENTS.md"));
+  const agentsText = agentsFile + "\n" + readModuleMemoryText(root);
   const { linked, relocated, orphans } = classifyMemoryReachability({ files, indexText, agentsText });
 
   // The map is §2.2's authority on which memories AGENTS.md is the ONLY pointer for. Compare it
@@ -659,8 +658,8 @@ function main() {
       orphans.length +
       " reachable from neither",
   );
-  if (agentsText === "") {
-    console.log("  WARNING: AGENTS.md could not be read, so every memory falls through to orphan.");
+  if (agentsFile === "") {
+    console.log("  WARNING: AGENTS.md could not be read, so a memory only it names is listed as an orphan.");
   }
   if (autoLoaded.truncated) {
     console.log(

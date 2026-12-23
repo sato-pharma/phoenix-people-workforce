@@ -1,9 +1,12 @@
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { untrackedDocuments } from "../scripts/lib/untracked-documents.mjs";
+import { stripComments } from "./support/comment-strip.ts";
 
 import {
   SESSION_HELD_MIN,
@@ -41,7 +44,44 @@ function fixture(worktreeDir: string, transcriptAgeMin: number | null): string {
   return home;
 }
 
+/**
+ * `git worktree remove` deletes ignored files without a word, and `git status` calls that folder clean, so
+ * the RETIRABLE list may print no removal line while one holds a document no commit has.
+ */
+function removalNeverTakesTheOnlyCopyOfADocument() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "repo-doctor-docs-"));
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, stdio: ["ignore", "pipe", "pipe"] });
+  try {
+    git("init", "--quiet");
+    fs.mkdirSync(path.join(dir, "out"));
+    fs.mkdirSync(path.join(dir, "node_modules"));
+    fs.writeFileSync(path.join(dir, ".gitignore"), "out/\nnode_modules/\n");
+    fs.writeFileSync(path.join(dir, "tracked.svg"), "<svg/>");
+    fs.writeFileSync(path.join(dir, "out", "notes.txt"), "x");
+    fs.writeFileSync(path.join(dir, "node_modules", "lib.html"), "x");
+    git("add", ".");
+    assert.deepEqual(untrackedDocuments(dir), [], "a tracked document, a text file and node_modules hold nothing up");
+    fs.writeFileSync(path.join(dir, "out", "Report.HTML"), "the only copy");
+    assert.deepEqual(untrackedDocuments(dir), [path.join(dir, "out", "Report.HTML")], "an IGNORED document is found, in any letter case");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+
+  const doctor = stripComments(fs.readFileSync("scripts/repo-doctor.mjs", "utf8"));
+  const check = doctor.indexOf("untrackedDocuments(m.dir)");
+  const removal = doctor.indexOf('git worktree remove "${m.dir}"');
+  assert.ok(check > 0 && removal > check, "the document check must run before the removal line is printed");
+  assert.match(doctor.slice(check, removal), /continue;/, "and a folder that holds one gets no removal line at all");
+  assert.match(
+    stripComments(fs.readFileSync("scripts/new-session.mjs", "utf8")),
+    /const strays = untrackedDocuments\(dir\);/,
+    "new-session.mjs --remove must refuse on the same check, not a second copy of it",
+  );
+}
+
 export function runRepoDoctorSessionHoldTests() {
+  removalNeverTakesTheOnlyCopyOfADocument();
+
   const worktree =
     process.platform === "win32"
       ? "F:\\Phoenix Workforce\\phoenix-workforce\\.claude\\worktrees\\zealous-dewdney-7afb5e"

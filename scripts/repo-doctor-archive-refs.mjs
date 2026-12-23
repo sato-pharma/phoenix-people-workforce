@@ -64,7 +64,7 @@ import { execFileSync } from "node:child_process";
  * `refs/stash` cannot silently swallow a future `refs/stashed-experiments/`.
  */
 export const NON_ARCHIVE_REF_PREFIXES = Object.freeze([
-  "refs/heads/", // live branches — the UNPUSHED COMMITS section already measures these
+  "refs/heads/", // ordinary branches — laptopOnlyBranches below answers for these
   "refs/remotes/", // a cache of a ref that lives somewhere else; never a local original
   "refs/stash", // transient by design, and pushable nowhere
   "refs/notes/", // metadata about commits, not work
@@ -178,6 +178,38 @@ function reachableFromVerifiedOrigin(sha, advertised, dir) {
     .map((line) => line.trim())
     .filter(Boolean)
     .some((tip) => advertised.has(tip));
+}
+
+/**
+ * The ordinary branches with NO worktree whose tip origin does not hold, newest first, or `null` when
+ * git failed. A branch checked out in a worktree is left out: it is that session's work in progress.
+ *
+ * One `rev-list` over every tip at once, because this checkout holds over a thousand branches. The commits
+ * excluded are exactly the SHAs origin advertises NOW, never a remote-tracking ref, for the reason
+ * strandedArchives gives. Origin advertises every PR's head too, so a squash-merged branch is not listed.
+ *
+ * @param {Set<string>} advertised every SHA origin advertises right now (from `git ls-remote`)
+ * @param {string} [dir] working directory to run git in
+ * @returns {{ sha: string, ref: string }[] | null}
+ */
+export function laptopOnlyBranches(advertised, dir = process.cwd()) {
+  const git = (args, input = "") =>
+    execFileSync("git", args, { cwd: dir, encoding: "utf8", input, stdio: ["pipe", "pipe", "pipe"], maxBuffer: 1 << 28 });
+  try {
+    const branches = git(["for-each-ref", "--sort=-committerdate", "--format=%(objectname) %(refname) %(worktreepath)", "refs/heads"])
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => line.split(" "))
+      .filter(([, ref, worktree]) => !worktree && !isArchiveRef(ref))
+      .map(([sha, ref]) => ({ sha, ref }));
+    if (branches.length === 0) return [];
+    const input = [...branches.map((b) => b.sha), ...[...advertised].map((sha) => `^${sha}`)].join("\n");
+    // --ignore-missing: origin advertises commits this clone never fetched.
+    const unheld = new Set(git(["rev-list", "--ignore-missing", "--stdin"], `${input}\n`).split("\n"));
+    return branches.filter((b) => unheld.has(b.sha));
+  } catch {
+    return null;
+  }
 }
 
 /**

@@ -72,8 +72,8 @@ export function runMemoryFoldTaskTests() {
   // 0x1 the instant it fired and wrote nothing, because `cmd /c "A" "B" >> "C"` strips the outer
   // quote pair and mangles the path to node.exe. A job that produces no log is unfixable.
   assert.ok(
-    /New-ScheduledTaskAction -Execute \$node\b/.test(installer),
-    "the action must execute node DIRECTLY — a cmd wrapper returns 0x1 and writes no log",
+    /New-ScheduledTaskAction -Execute "conhost\.exe" -Argument "--headless ."\$node." ."\$launcher.""/.test(installer),
+    "the action must run node through conhost --headless: no window, and no cmd wrapper, which returns 0x1 and writes no log",
   );
   assert.ok(
     !/cmd\s*\/c/i.test(installerCode),
@@ -99,7 +99,7 @@ export function runMemoryFoldTaskTests() {
     // pattern needs a BACKTICK (PowerShell escapes its quotes with one) and `comment-strip.ts`
     // does not track regex literals — one backtick there opens a template literal that never
     // closes, and every comment-only guard reading this file below that point goes blind.
-    new RegExp("-Argument \"" + String.fromCharCode(96) + "\"\\$launcher" + String.fromCharCode(96) + "\"\"").test(installer),
+    new RegExp("-Argument \"--headless .*" + String.fromCharCode(96) + "\"\\$launcher" + String.fromCharCode(96) + "\"\"").test(installer),
     "the task must invoke the deployed launcher, not a path inside the repo",
   );
 

@@ -333,6 +333,14 @@ function testSectionLines() {
 function testFixDeletesHusksAndNothingElse() {
   const code = stripComments(readFileSync(DOCTOR, "utf8"));
 
+  // main's `ls-tree` is 1.7 MB (23 Dec 2026), over the 1 MB execFileSync allows by default. The read then
+  // fails, main reads as unreadable, and no leftover folder can be told from the only copy of someone's work.
+  assert.equal(
+    code.match(/maxBuffer: GIT_MAX_BUFFER,/g)?.length,
+    2,
+    "both of repo-doctor's git helpers must raise execFileSync's 1 MB output limit",
+  );
+
   const fixAt = code.indexOf("if (fix) {");
   assert.notEqual(fixAt, -1, "the --fix block moved; re-anchor this test");
   const stripAt = code.indexOf("if (stripIdle) {", fixAt);

@@ -40,6 +40,7 @@ import {
   NON_ARCHIVE_REF_PREFIXES,
   isArchiveRef,
   archivePushTarget,
+  laptopOnlyBranches,
   listArchiveRefs,
   strandedArchives,
 } from "../scripts/repo-doctor-archive-refs.mjs";
@@ -195,7 +196,7 @@ export function runRepoDoctorArchiveRefsTests(): void {
     assert.equal(
       isArchiveRef("refs/heads/codex/live-work"),
       false,
-      "a LIVE branch is not an archive — the UNPUSHED COMMITS section already measures those, and "
+      "a LIVE branch is not an archive — laptopOnlyBranches answers for those, and "
         + "listing every working branch here would bury the archives it exists to surface",
     );
     assert.ok(
@@ -377,6 +378,28 @@ export function runStrandedArchiveCases(): void {
       refs.map((r) => r.ref).sort(),
       "if origin advertises nothing we can verify, EVERY archive must read as stranded, never none",
     );
+
+    // ── Ordinary branches: this file skips them as archives, and until 23 Dec 2026 nothing else looked ──
+    git(dir, ["update-ref", "refs/heads/codex/pushed-and-merged", shas.ancestor]);
+    git(dir, ["update-ref", "refs/heads/codex/laptop-only", shas.orphan]);
+    git(dir, ["update-ref", "refs/heads/codex/behind-a-stale-ref", shas.staleChild]);
+    git(dir, ["update-ref", "refs/heads/rescue/kept", shas.orphan]);
+    git(dir, ["branch", "codex/being-worked-on", shas.orphan]);
+    const worktree = join(bare, "work tree");
+    git(dir, ["worktree", "add", "--quiet", worktree, "codex/being-worked-on"]);
+    const only = (held: Set<string>) => laptopOnlyBranches(held, dir)?.map((b: { ref: string }) => b.ref).sort();
+    assert.deepEqual(
+      only(advertised),
+      ["refs/heads/codex/behind-a-stale-ref", "refs/heads/codex/laptop-only"],
+      "a branch is listed when origin holds its tip nowhere: not a pushed one, not a rescue ref (an archive), "
+        + "and not one a worktree has checked out",
+    );
+    assert.deepEqual(
+      only(new Set([...advertised, shas.orphan, "0123456789012345678901234567890123456789"])),
+      ["refs/heads/codex/behind-a-stale-ref"],
+      "a tip origin advertises as a PR head is held, and a SHA this clone never fetched changes nothing",
+    );
+    assert.equal(laptopOnlyBranches(advertised, join(bare, "no-such-folder")), null, "a failed read is null, never an empty list");
   } finally {
     rmSync(dir, { recursive: true, force: true });
     rmSync(bare, { recursive: true, force: true });

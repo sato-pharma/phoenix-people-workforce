@@ -35,6 +35,7 @@ import {
   scanControls,
   templateConcatSites,
 } from "../.claude/hooks/lib/form-design-shapes.mjs";
+import { importedConstants } from "../.claude/hooks/form-design-guard.mjs";
 import { commandOf, dispatchedHookGroups } from "./support/hook-wiring.ts";
 
 const HOOK = ".claude/hooks/form-design-guard.mjs";
@@ -248,6 +249,10 @@ function oneDetectorTests(): void {
   }
 
   const hook = readFileSync(HOOK, "utf8");
+  // The checkout's own path holds a space on the owner's laptop, and `URL.pathname` hands it back as %20:
+  // every file the guard looked up there was "missing" (23 Dec 2026).
+  assert.match(hook, /const REPO_ROOT = fileURLToPath\(/, "the guard's root must come from fileURLToPath");
+  assert.ok(importedConstants("src/x/y.tsx", [""]).size > 0, "and its own reader must find the shared field constants");
   assert.ok(hook.includes("./lib/form-design-shapes.mjs"), "the hook must import the shared detector");
   assert.ok(
     !/function\s+paintsItsOwnBox|const\s+EXEMPT\s*=/.test(hook),
