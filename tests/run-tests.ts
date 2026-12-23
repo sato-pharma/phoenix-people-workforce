@@ -1594,6 +1594,7 @@ import { runClosingPerformanceReviewSeriesReuseTests } from "./closing-performan
 import { runMrKeycardSalesFloorTests } from "./mr-keycard-sales-floor.test.ts";
 import { runSosMonthPaceCachedAchievementTests } from "./sos-month-pace-cached-achievement.test.ts";
 import { runSosDashboardPackedCacheTests } from "./sos-dashboard-packed-cache.test.ts";
+import { runSosDashboardMergedAreasByMonthTests } from "./sos-dashboard-merged-areas-by-month.test.ts";
 import { runAnalyticsFilterIndependenceTests } from "./analytics-filter-independence.test.ts";
 import { runPortalSosScopeTests } from "./portal-sos-scope.test.ts";
 import { runPortalSosNoCoverageBannerTests } from "./portal-sos-no-coverage-banner.test.ts";
@@ -6992,6 +6993,7 @@ await runTest(
   "the SoS dashboard cache holds PACKED rows and every viewer uses it (PERF-004: gzip+base64 round-trips exactly, a failed RPC or an over-cap pack is never cached, unstable_cache never sees raw rows, and the CEO / Super Admin view is no longer routed around the 5-minute cache — owner, 2026-10-04)",
   runSosDashboardPackedCacheTests,
 );
+await runTest("Source of Sales dashboard joins merged areas by the month on screen and the line's code: Pedia August is one Fayoum - Beni Suef, CNS July is two, Anti Infective joins Ismailia and Suez from September; the picker, the filter, the coverage count and the comparison month follow; and a viewer held to one half is never handed the other", runSosDashboardMergedAreasByMonthTests);
 await runTest("analytics filter independence (no cross-dimension leakage)", runAnalyticsFilterIndependenceTests);
 await runTest("portal source-of-sales scope + smart filters", runPortalSosScopeTests);
 await runTest("portal source-of-sales never shows the coverage-gap banner", runPortalSosNoCoverageBannerTests);
