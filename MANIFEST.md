@@ -18,7 +18,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `hooks/lib-speak-launch.mjs` | 1088 | `017e622cf6ce2da0` |
 | `hooks/lib/recall-glossary.mjs` | 7712 | `0198bab97e5f7350` |
 | `hooks/memory-guard.mjs` | 25589 | `17623bfedd6aa98f` |
-| `hooks/merge-checks-guard.mjs` | 21011 | `5b772ca6e3235ee4` |
+| `hooks/merge-checks-guard.mjs` | 32884 | `6a69d7d6ec6c1d58` |
 | `hooks/needs-you-refresh.mjs` | 5091 | `0b998d5b05d63dc4` |
 | `hooks/needs-you-status.mjs` | 6955 | `e5a4ca9b178fccf0` |
 | `hooks/next-step-capture.mjs` | 82576 | `da5c1952aa0be30e` |
@@ -35,7 +35,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `hooks/risky-allow-guard.mjs` | 9320 | `fac0a156d3459fcf` |
 | `hooks/scratchpad-guard.mjs` | 44614 | `0b44eb7c90c9d361` |
 | `hooks/session-census.mjs` | 13231 | `255cc0191545ab46` |
-| `hooks/session-recall.mjs` | 47262 | `72e43644fc18b5a3` |
+| `hooks/session-recall.mjs` | 47297 | `71b34ffaf9a560eb` |
 | `hooks/session-start-dispatch.mjs` | 13235 | `13f1f75576642dde` |
 | `hooks/spare-screen-mirror.mjs` | 5002 | `21eef274298a9e8a` |
 | `hooks/spawn-probe.mjs` | 2523 | `8201ad53322df322` |
@@ -85,9 +85,10 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/main-build-retries-weekly.mjs` | 17561 | `1d563617fae43d91` |
 | `scripts/mem-watchdog.ps1` | 173088 | `32e8307c69ee17ce` |
 | `scripts/memory-fold-run.mjs` | 7031 | `66984146a7f0247f` |
+| `scripts/memory-notes-backup.mjs` | 4015 | `09ac5ec66237dc61` |
 | `scripts/mesh-failover/mesh-dns-reconciler.mjs` | 10966 | `aa80b2720aa450d4` |
 | `scripts/office-spare-dev-server-run.ps1` | 6221 | `55c32f491fc153db` |
-| `scripts/office-spare-finish.ps1` | 22899 | `cb736fb0b3e11e05` |
+| `scripts/office-spare-finish.ps1` | 23603 | `ab4fe5c9b4fc1c00` |
 | `scripts/office-spare-follow-production.ps1` | 11939 | `85b5ebd80b64078f` |
 | `scripts/office-spare-offline-fetch.ps1` | 5368 | `8f77fd268c2d77eb` |
 | `scripts/office-spare-preview.ps1` | 17297 | `ab369e95edd1a557` |
@@ -144,8 +145,9 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/scrub-staging-passwords.mjs` | 7200 | `a3bb820a598b2381` |
 | `scripts/slowness-sentinel-watch.ps1` | 2519 | `4523c5301ee076e8` |
 | `scripts/slowness-sentinel.mjs` | 17031 | `65ae4c4297738ba7` |
-| `scripts/spare-address.ps1` | 10707 | `0c0b562758984815` |
-| `scripts/spare-archive-copy.ps1` | 4480 | `f44198a868d10bc9` |
+| `scripts/spare-address.ps1` | 13224 | `cef9aa2ce196b2a7` |
+| `scripts/spare-archive-copy.ps1` | 8822 | `8dc2ae78fdccb1c2` |
+| `scripts/spare-archive-links.mjs` | 10798 | `2d3591cf4584ef41` |
 | `scripts/spare-bootstrap.ps1` | 10556 | `76a97228f186bf4e` |
 | `scripts/spare-browser-guard.ps1` | 5993 | `71c76fcb5205ef6c` |
 | `scripts/spare-clean-up.sh` | 4690 | `93c16273b8603d06` |
@@ -166,7 +168,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-preview-run.sh` | 2873 | `388a178984a32517` |
 | `scripts/spare-preview-setup.sh` | 2795 | `45fca270fca8ebb7` |
 | `scripts/spare-preview.ps1` | 16865 | `21e704bb6e52f766` |
-| `scripts/spare-rebuild.ps1` | 16316 | `5b795fcfadebcab4` |
+| `scripts/spare-rebuild.ps1` | 17085 | `2d8210d2854f3c6e` |
 | `scripts/spare-role-check.sh` | 7234 | `9bea84102225c1f4` |
 | `scripts/spare-rule-shrink-watch.mjs` | 4444 | `ab224f09047ff583` |
 | `scripts/spare-run-limited.ps1` | 2204 | `3a8280f2db66d158` |
@@ -189,6 +191,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-wifi-switch.sh` | 9709 | `d1262f2276cd7219` |
 | `scripts/spare.ps1` | 3305 | `17c3772273bf6b1b` |
 | `scripts/speak-arabic-reply.py` | 11489 | `e32d41c7adc5e013` |
+| `scripts/ssh-file-safe.ps1` | 2267 | `ec68225ac90825b7` |
 | `scripts/tests/archive/lock-racer.mjs` | 561 | `48a1e54132cc6dce` |
 | `scripts/tests/archive/run-all.mjs` | 4108 | `5ae84e5c757c2d1c` |
 | `scripts/tests/archive/test-busy-lock.mjs` | 7494 | `6cdb2fcde5618427` |

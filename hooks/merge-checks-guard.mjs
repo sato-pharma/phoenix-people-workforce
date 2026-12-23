@@ -4,7 +4,8 @@
  *
  *   PreToolUse (Bash|PowerShell)   node merge-checks-guard.mjs
  *     - a `gh pr merge` of a PR whose checks are RED, STILL RUNNING or NOT REPORTED on its head commit
- *       is DENIED, in any repository.
+ *       is DENIED, in any repository. So is a merge it cannot pin to ONE PR (a branch name, a variable, no
+ *       number after other commands, two merges at once) and a merge through `gh api`.
  *   node merge-checks-guard.mjs selftest
  *     - the deny set and the allow set, driven through this hook as a real subprocess with a `gh` shim
  *       on PATH. Expect "0 failed" after editing this file.
@@ -38,11 +39,10 @@ import { join } from 'node:path';
 
 const mode = String(process.argv[2] ?? '');
 
-const PHOENIX_REPO = 'omar-3-xx/phoenix-people-workforce';
+const PHOENIX_REPO = 'sato-pharma/phoenix-people-workforce';
 const PHOENIX_REQUIRED = ['validate', 'checks'];
 
 const GH_PR_MERGE = /(?:^|[\n|&;(])\s*(?:[A-Za-z_]\w*=\S+\s+)*gh(?:\.exe)?\s+pr\s+merge(?:\s|$)/i;
-const MERGE_HELP = /(?:^|\s)(?:--help|-h)(?:\s|$)/;
 const STAND_DOWN = /(?:^|[\s;&|(])\s*(?:\$env:)?PHX_RED_MERGE_OK\s*=\s*['"]?1['"]?(?![\w.])/i;
 
 function deny(reason) {
@@ -109,13 +109,191 @@ function describeVerdict(v) {
 
 // ── reading the command ─────────────────────────────────────────────────────────────────────────────
 
+// The reader below is copied from phoenix-workforce `.claude/hooks/bash-guard.mjs` (its PR 1473, 23 Dec
+// 2026) — change it there first, then here. Before it, a merge had to stand bare at a command position
+// and the PR was the first number anywhere after it.
+
+/** A backslash escapes in bash; in PowerShell it is a path separator, never an escape. */
+let backslashEscapes = true;
+
+function commandSegments(text) {
+  const segments = [];
+  let current = '';
+  let quote = null;
+  let escaped = false;
+  for (const ch of text) {
+    // `"a\"|b"` is ONE quoted word to bash: a backslash escapes the next character outside single
+    // quotes, so `\"` neither closes a double quote nor opens one (2026-10-22: 13 refused greps).
+    if (escaped) {
+      escaped = false;
+      current += ch;
+    } else if (ch === '\\' && backslashEscapes && quote !== "'") {
+      escaped = true;
+      current += ch;
+    } else if (quote) {
+      if (ch === quote) quote = null;
+      current += ch;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+      current += ch;
+    } else if ('\n|;&('.includes(ch)) {
+      segments.push(current);
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  segments.push(current);
+  return segments;
+}
+
+const binName = (token) =>
+  String(token ?? '')
+    .replace(/^.*[\\/]/, '')
+    .toLowerCase();
+
+/** The words of one command segment, quotes removed. */
+function shellWords(segment) {
+  const words = [];
+  let current = null;
+  let quote = null;
+  let escaped = false;
+  for (const ch of segment) {
+    if (escaped) {
+      escaped = false;
+      // Inside double quotes only `\"`, `\\`, `\$` and `` \` `` drop the backslash; `F:\a` stays a path.
+      current = (current ?? '') + (quote === '"' && !'"\\$`'.includes(ch) ? `\\${ch}` : ch);
+    } else if (ch === '\\' && backslashEscapes && quote !== "'") {
+      escaped = true;
+      current ??= '';
+    } else if (quote) {
+      if (ch === quote) quote = null;
+      else current += ch;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+      current ??= '';
+    } else if (/\s/.test(ch)) {
+      if (current !== null) words.push(current);
+      current = null;
+    } else {
+      current = (current ?? '') + ch;
+    }
+  }
+  if (current !== null) words.push(current);
+  return words;
+}
+
+/** `gh pr merge` flags whose value is the NEXT word, so that word is never the PR being merged. */
+const MERGE_VALUE_FLAGS = new Set([
+  '-R', '--repo', '-b', '--body', '-F', '--body-file', '-t', '--subject', '-A', '--author-email', '--match-head-commit',
+]);
+/** Words that stand in front of a command in one segment and still run it. */
+const MERGE_LEAD_WORDS = new Set([
+  'then', 'do', 'else', 'elif', 'if', 'while', 'until', 'time', 'exec', 'command', 'nohup', 'env', 'call', 'winpty', 'sudo', '!', '{',
+]);
+const MERGE_SHELL_WORD = /^(?:bash|sh|zsh|dash|pwsh|powershell|cmd)$/;
+const TIMEOUT_VALUE_FLAGS = new Set(['-k', '--kill-after', '-s', '--signal']);
+const IS_GH_WORD = /^gh(?:\.exe|\.cmd)?$/;
+const PR_URL = /^https?:\/\/[^/\s]+\/([\w.-]+)\/([\w.-]+)\/pull\/(\d{1,7})(?:[/?#]\S*)?$/i;
+
+/**
+ * What `gh pr merge` was told to merge, from the words that follow `merge` and nothing else: a number,
+ * a pull-request URL (its number and its repository), nothing at all (the current branch's PR), or a
+ * word this guard cannot turn into a number (a branch name, a variable) — `unresolved`, with the word.
+ */
+function mergeTargetOf(after) {
+  let target = null;
+  let help = false;
+  for (let i = 0; i < after.length; i++) {
+    const word = after[i];
+    if (word === '--help' || word === '-h') help = true;
+    else if (/^\d*>>?$/.test(word) || word === '<') i += 1; // `> file`, `2> file`: the file is not the PR
+    else if (/^\d*[<>]/.test(word)) continue; // `2>&1`, `>file`
+    else if (word.startsWith('-')) i += MERGE_VALUE_FLAGS.has(word) ? 1 : 0;
+    else target ??= word;
+  }
+  const url = target === null ? null : PR_URL.exec(target);
+  const prNumber = target !== null && /^\d{1,7}$/.test(target) ? target : url ? url[3] : null;
+  return {
+    help,
+    prNumber,
+    urlRepo: url ? `${url[1]}/${url[2].replace(/\.git$/i, '')}`.toLowerCase() : null,
+    unresolved: target !== null && prNumber === null,
+    named: target,
+  };
+}
+
+/**
+ * Every merge the command would run, read WORD BY WORD from its own segment: `gh pr merge` behind
+ * `timeout 120`, `if … then`, `VAR=1`, `xargs` or a shell's `-c "…"`, a path-qualified gh, and a merge
+ * through `gh api` (PUT `pulls/<n>/merge`, or the `mergePullRequest` mutation), which is `{ api: true }`.
+ *
+ * Until 23 Dec 2026 the merge clauses looked for `gh pr merge` standing bare at a command position and
+ * took the first number anywhere after it, so `timeout 120 gh pr merge 3805` was not seen at all and
+ * `gh pr merge --squash && sleep 20` was judged as PR 20. A quoted mention is still one WORD, never a
+ * command. `preceded` says other commands run before a merge in the same command line: a merge that
+ * names no PR is then a merge of whatever branch those commands leave the folder on.
+ */
+function mergeCalls(text, depth = 0) {
+  const calls = [];
+  let workBefore = false;
+  for (const segment of commandSegments(text)) {
+    let words = shellWords(segment);
+    let fed = false;
+    for (let pass = 0; pass < 12 && words.length > 0; pass++) {
+      const head = binName(words[0]).replace(/\.(?:exe|cmd)$/, '');
+      if (/^(?:\$env:)?[A-Za-z_][A-Za-z0-9_]*=/i.test(words[0]) || MERGE_LEAD_WORDS.has(head)) {
+        words = words.slice(1);
+      } else if (head === 'timeout') {
+        let i = 1;
+        while (i < words.length && words[i].startsWith('-')) i += TIMEOUT_VALUE_FLAGS.has(words[i]) ? 2 : 1;
+        words = words.slice(i + 1); // past the duration
+      } else if (head === 'xargs') {
+        const at = words.findIndex((word, index) => index > 0 && IS_GH_WORD.test(binName(word)));
+        fed = true; // its arguments arrive on stdin, where this guard cannot read them
+        words = at < 0 ? [] : words.slice(at);
+      } else if (MERGE_SHELL_WORD.test(head) && depth < 3) {
+        const carried = words.slice(1).filter((word) => !/^(?:-|\/[ck]$)/i.test(word));
+        const before = workBefore;
+        calls.push(...mergeCalls(carried.join(' '), depth + 1).map((call) => ({ ...call, preceded: call.preceded || before })));
+        workBefore = true;
+        words = [];
+      } else break;
+    }
+    if (words.length === 0) continue;
+    const preceded = workBefore;
+    workBefore = true;
+    if (!IS_GH_WORD.test(binName(words[0]))) continue;
+    const args = words.slice(1);
+    let at = 0;
+    const nextPlain = () => {
+      while (at < args.length && args[at].startsWith('-')) at += args[at] === '-R' || args[at] === '--repo' ? 2 : 1;
+      return String(args[at++] ?? '').toLowerCase();
+    };
+    const group = nextPlain();
+    if (group === 'pr' && nextPlain() === 'merge') {
+      calls.push({ ...mergeTargetOf(args.slice(at)), words, fed, preceded });
+    } else if (group === 'api') {
+      const put = args.some(
+        (word, index) => /^(?:-X=?|--method=)PUT$/i.test(word) || (/^(?:-X|--method)$/.test(word) && /^PUT$/i.test(args[index + 1] ?? '')),
+      );
+      const endpoint = args.some((word) => /(?:^|\/)pulls\/[^/\s]+\/merge(?:[?#]|$)/i.test(word));
+      if ((put && endpoint) || args.some((word) => /mergePullRequest/i.test(word))) calls.push({ api: true, words, preceded });
+    }
+  }
+  return calls;
+}
+
+/** Heredoc bodies are data: a note that quotes a merge command runs nothing. */
+function withoutHeredocBodies(text) {
+  return text.replace(/<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1[\s\S]*?^[ \t]*\2[ \t]*\r?$/gm, '');
+}
+
 /** `--repo`/`-R` as `owner/name`, lower-cased, or null. `-r` is `--rebase`, so `-R` is case-sensitive. */
-function repoFlag(text) {
-  const words = text.split(/\s+/).map((w) => w.replace(/^['"]|['"]$/g, ''));
+function repoFlag(words) {
   let value = null;
   for (let i = 0; i < words.length; i++) {
     const w = words[i];
-    if (/^[;&|]/.test(w)) break;
     if (w === '--repo' || w === '-R') value = words[++i] ?? null;
     else if (w.startsWith('--repo=')) value = w.slice(7);
     else if (/^-R./.test(w)) value = w.slice(2).replace(/^=/, '');
@@ -124,6 +302,38 @@ function repoFlag(text) {
   const parts = value.replace(/^[a-z]+:\/\//i, '').replace(/\.git$/i, '').split('/').filter(Boolean);
   if (parts.length < 2 || parts.length > 3) return null;
   return parts.slice(-2).join('/').toLowerCase();
+}
+
+/**
+ * What this command merges, or null when it merges nothing: `{ api }` for a merge through `gh api`,
+ * else `{ prNumber, named, blocked }`, where `blocked` says why it cannot be pinned to one PR.
+ */
+function readMerge(cmd) {
+  const calls = mergeCalls(withoutHeredocBodies(cmd)).filter((call) => !call.help);
+  if (calls.some((call) => call.api)) return { api: true };
+  if (calls.length === 0) {
+    // The older test still counts where the word reader sees no merge (an unbalanced quote earlier in
+    // the command, a heredoc fed to a shell), judged as before: a number, else this branch's PR.
+    if (!GH_PR_MERGE.test(cmd)) return null;
+    const after = cmd.slice(cmd.search(/gh(?:\.exe)?\s+pr\s+merge/i));
+    const words = shellWords(commandSegments(after)[0] ?? '');
+    const target = mergeTargetOf(words.slice(3));
+    return target.help ? null : { prNumber: target.prNumber, named: target.urlRepo ?? repoFlag(words), blocked: '' };
+  }
+  const read = calls.map((call) => {
+    const flag = repoFlag(call.words);
+    const clash = call.urlRepo !== null && flag !== null && flag !== call.urlRepo;
+    const blocked = call.unresolved
+      ? `it names its PR as \`${String(call.named).slice(0, 80)}\`, not as a number`
+      : clash
+        ? 'its link and its --repo name two different repositories'
+        : call.prNumber === null && (call.fed || call.preceded)
+          ? 'it names no PR and runs other commands first, so the branch it merges may not be the one this folder is on now'
+          : '';
+    return { prNumber: call.prNumber, named: call.urlRepo ?? flag, blocked };
+  });
+  const several = read.some((m) => m.prNumber !== read[0].prNumber || m.named !== read[0].named);
+  return several ? { ...read[0], blocked: 'it merges more than one PR' } : read[0];
 }
 
 // ── is a repo-level bash-guard already going to answer this call? ───────────────────────────────────
@@ -175,13 +385,23 @@ if (mode !== 'selftest') {
     const input = JSON.parse(readFileSync(0, 'utf8') || '{}');
     if (input.tool_name !== 'Bash' && input.tool_name !== 'PowerShell') process.exit(0);
     const cmd = String(input?.tool_input?.command ?? '');
-    if (!GH_PR_MERGE.test(cmd) || MERGE_HELP.test(cmd)) process.exit(0);
+    if (!/merge/i.test(cmd)) process.exit(0); // nearly every command: nothing below can match it
+    backslashEscapes = input.tool_name === 'Bash';
+    const merge = readMerge(cmd);
+    if (!merge) process.exit(0);
     if (STAND_DOWN.test(cmd) || process.env.PHX_RED_MERGE_OK === '1') process.exit(0);
     if (repoGuardAnswers([input?.cwd, process.env.CLAUDE_PROJECT_DIR])) process.exit(0);
 
-    const after = cmd.slice(cmd.search(/gh(?:\.exe)?\s+pr\s+merge/i));
-    const prNumber = (after.match(/(?:^|\s)(\d{1,7})(?=\s|$)/) || [])[1] ?? null;
-    const named = repoFlag(after);
+    if (merge.api || merge.blocked) {
+      deny(
+        (merge.api
+          ? 'C21 — this command merges a PR through `gh api`, where its checks are never read. '
+          : `C21 — this guard cannot tell which PR this command merges: ${merge.blocked}. It is refused rather than judged on another PR’s checks. `) +
+          'Run the merge as one command that names one PR by its number: `gh pr merge <number> --squash` (add ' +
+          '`--repo <owner>/<name>` from another folder).',
+      );
+    }
+    const { prNumber, named } = merge;
     const cwd = input?.cwd && existsSync(String(input.cwd)) ? String(input.cwd) : process.cwd();
     // Each read is ~0.75 s of network. One after another, a merge waited 5–17 s (measured 2026-11-06), so
     // the reads that do not depend on each other go out together: two rounds instead of five.
@@ -317,7 +537,7 @@ if (mode === 'selftest') {
     const o = JSON.parse(String(res.stdout).slice(i)).hookSpecificOutput;
     return { decision: o.permissionDecision, reason: String(o.permissionDecisionReason) };
   };
-  const PX = 'Omar-3-xx/phoenix-people-workforce';
+  const PX = 'sato-pharma/phoenix-people-workforce';
   const green = [r('validate', 'completed', 'success'), r('checks', 'completed', 'success')];
 
   let d = decide('gh pr merge 17 --squash', shim(answers(PX, green)));
@@ -349,6 +569,39 @@ if (mode === 'selftest') {
   }
   d = decide('PHX_MERGE_OK=1 gh pr merge 18', shim(answers(PX, [r('validate', 'completed', 'failure')])));
   ok("C10's PHX_MERGE_OK does NOT stand C21 down", d.decision === 'deny');
+
+  // 23 Dec 2026: the merge is found wherever it stands, and judged on the PR its own words name.
+  const FTP = 'Omar-3-xx/FTP-Portal';
+  const redRuns = [r('build', 'completed', 'failure')];
+  for (const c of [
+    'timeout 120 gh pr merge 18 --squash',
+    'if true; then gh pr merge 18 --squash; fi',
+    'bash -c "gh pr merge 18 --squash"',
+    'cd . && gh pr merge 18 --squash 2>&1 | tail -3',
+    `gh pr merge https://github.com/${FTP}/pull/18 --squash`,
+    'gh pr merge 18 --squash && node x.mjs --help',
+    "cat > n.md <<'EOF'\nit's a note\nEOF\ngh pr merge 18 --squash",
+  ]) {
+    d = decide(c, shim(answers(FTP, redRuns)));
+    ok(`refused, and judged on PR 18: ${c.replace(/\n/g, ' / ')}`, d.decision === 'deny' && /PR #18/.test(d.reason), d.reason.slice(0, 120));
+  }
+  d = decide('timeout 120 gh pr merge 17 --squash', shim(answers(FTP, [r('build', 'completed', 'success')])));
+  ok('a green merge behind a timeout still merges', d.decision === 'allow', d.reason.slice(0, 120));
+  d = decide('gh pr merge --squash && sleep 20', shim(answers(FTP, redRuns)));
+  ok('a number in a LATER command is not the PR', d.decision === 'deny' && !/PR #20/.test(d.reason), d.reason.slice(0, 120));
+  for (const c of [
+    'gh pr merge some-branch --squash',
+    'gh pr merge $PR --squash',
+    'cd ../elsewhere && gh pr merge --squash',
+    'gh pr merge 17 --squash && gh pr merge 18 --squash',
+    `gh api -X PUT repos/${FTP}/pulls/18/merge`,
+  ]) {
+    d = decide(c, shim(answers(FTP, [r('build', 'completed', 'success')])));
+    ok(`refused, naming the command that works: ${c}`, d.decision === 'deny' && /gh pr merge <number>/.test(d.reason), d.reason.slice(0, 120));
+  }
+  for (const c of [`gh api repos/${FTP}/pulls/18/merge`, 'git commit -m "docs: gh pr merge some-branch"', 'PHX_RED_MERGE_OK=1 gh pr merge some-branch']) {
+    ok(`allowed: ${c}`, decide(c, shim([])).decision === 'allow');
+  }
 
   // Stand-aside: a project wiring a bash-guard that carries C21 answers for itself; one that carries
   // only C20 (the cloud-mirror push clause, on main before C21 existed) does not, and this hook must.

@@ -41,6 +41,7 @@ $primary = 'F:\Phoenix Workforce\phoenix-workforce'
 function Log($m) { $l = '{0} setup: {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m; Write-Host $l; Add-Content -LiteralPath $log -Value $l -Encoding utf8 }
 function Quiet($m) { Add-Content -LiteralPath $log -Value ('{0} setup: {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m) -Encoding utf8 }
 . "$S\spare-telegram.ps1"
+. "$S\ssh-file-safe.ps1"
 function Tell([string]$text) { $r = Send-SpareTelegram -Text $text; Quiet "Telegram: $r" }
 # A step that fails is retried by the next run. If the PC was found over an hour ago and it is still failing, the owner
 # is told ONCE (office-spare-stuck-told.txt), never every five minutes.
@@ -105,19 +106,26 @@ function Save-OfficeSpare($f) {
   if ("$($f.Ip)" -notmatch '^\d{1,3}(\.\d{1,3}){3}$' -or -not "$($f.User)".Trim() -or -not $f.Keys) { Fail "refused to record a half-found office spare ($($f.Ip) / $($f.User))" }
   $bak = "$kh.bak-20261206-office"; if (-not (Test-Path $bak)) { Copy-Item -LiteralPath $kh $bak }
   $mine = '^' + [regex]::Escape($f.Ip) + '[ ,]'
-  $kept = @(Get-Content -LiteralPath $kh | Where-Object { $_ -notlike "$alias *" -and $_ -notmatch $mine })
+  # Both files are read BEFORE anything is written, under the lock the other spare scripts take. A read that failed used to
+  # count as an empty file and the rest of it was lost (23 Dec 2026, see ssh-file-safe.ps1); now nothing is recorded.
+  $lock = Enter-SshWriteLock
+  if (-not $lock) { Fail 'another script held the SSH write lock for 20 seconds; nothing recorded, the next run tries again' }
+  try {
+  $khText = Read-WholeText $kh; $text = Read-WholeText $cfg
+  if ($null -eq $khText -or $null -eq $text) { Fail '~/.ssh/known_hosts or ~/.ssh/config could not be read; nothing recorded, the next run tries again' }
+  $kept = @($khText.TrimEnd() -split '\r?\n' | Where-Object { $_ -and $_ -notlike "$alias *" -and $_ -notmatch $mine })
   $new = $kept + @($f.Keys | ForEach-Object { "$alias $_" }) + @($f.Keys | ForEach-Object { "$($f.Ip) $_" })
-  [IO.File]::WriteAllText($kh, (($new -join "`n") + "`n"), (New-Object Text.ASCIIEncoding))
-  [IO.File]::WriteAllText("$S\office-spare-address.txt", "$($f.Ip)`n", (New-Object Text.ASCIIEncoding))
-  [IO.File]::WriteAllText("$S\office-spare-user.txt", "$($f.User)`n", (New-Object Text.ASCIIEncoding))
-  [IO.File]::WriteAllText("$S\office-spare-root.txt", "$($f.Root)`n", (New-Object Text.ASCIIEncoding))
   # "Host phoenix-office-spare" in ~/.ssh/config: written whole, replacing any earlier block of that name.
-  $text = if (Test-Path $cfg) { [IO.File]::ReadAllText($cfg) } else { '' }
   $text = [regex]::Replace($text, '(?ms)^# Office spare[^\r\n]*\r?\n(?=Host[ \t]+phoenix-office-spare)', '')
   $text = [regex]::Replace($text, '(?m)^Host[ \t]+phoenix-office-spare[ \t]*\r?\n(?:[ \t]+[^\r\n]*\r?\n?)*', '')
   $block = "# Office spare (the office PC that runs the fingerprint sync, Windows) - dev server and tests in the office (owner, 2026-12-06).`nHost phoenix-office-spare`n    HostName $($f.Ip)`n    User $($f.User)`n    HostKeyAlias phoenix-office-spare`n    IdentityFile ~/.ssh/phoenix_spare_ed25519`n    IdentitiesOnly yes`n    ServerAliveInterval 30`n    ServerAliveCountMax 4`n"
-  $text = $text.TrimEnd() + "`n`n" + $block
-  [IO.File]::WriteAllText($cfg, $text, (New-Object Text.UTF8Encoding($false)))
+  $text = ($text.TrimEnd() + "`n`n" + $block).TrimStart()
+  if (-not (Set-WholeText $cfg $text)) { Fail '~/.ssh/config could not be written; the next run tries again' }
+  if (-not (Set-WholeText $kh (($new -join "`n") + "`n"))) { Fail '~/.ssh/known_hosts could not be written; the next run tries again' }
+  [IO.File]::WriteAllText("$S\office-spare-address.txt", "$($f.Ip)`n", (New-Object Text.ASCIIEncoding))
+  [IO.File]::WriteAllText("$S\office-spare-user.txt", "$($f.User)`n", (New-Object Text.ASCIIEncoding))
+  [IO.File]::WriteAllText("$S\office-spare-root.txt", "$($f.Root)`n", (New-Object Text.ASCIIEncoding))
+  } finally { $lock.Dispose() }
 }
 function OS([string]$cmd) { @(& "$S\office-spare.ps1" -Command $cmd -ConnectTimeout 20) }
 function Pick([object[]]$lines, [string]$tag) { "$($lines | Where-Object { "$_" -like "$tag *" } | Select-Object -First 1)" }

@@ -43,6 +43,7 @@ $log = Join-Path $env:USERPROFILE '.claude\logs\spare-address.log'
 $key = Join-Path $env:USERPROFILE '.ssh\phoenix_spare_ed25519'
 $knownHosts = Join-Path $env:USERPROFILE '.ssh\known_hosts'
 $sshConfig = Join-Path $env:USERPROFILE '.ssh\config'
+$lockFile = Join-Path $env:USERPROFILE '.claude\logs\spare-address.lock'
 $sshExe = "$env:SystemRoot\System32\OpenSSH\ssh.exe"
 $ipv4 = '^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$'
 
@@ -143,13 +144,50 @@ function Set-TrustedAddress([string]$ip) {
   [IO.File]::WriteAllText($knownHosts, (($new -join "`n") + "`n"), (New-Object Text.ASCIIEncoding))
 }
 
-# Keep `ssh phoenix-spare` working: rewrite HostName inside the "Host phoenix-spare" block only.
+# ONE WRITER AT A TIME (24 Dec 2026). On 23 Dec at 20:30:50 two copies found the spare in the same second and left
+# ~/.ssh/config EMPTY: one was writing it, so the other's ReadAllText failed ("used by another process"), its text was
+# $null, the replace turned $null into '', '' differs from $null, and '' was written over the file. "ssh phoenix-spare"
+# then failed for hours with the spare up (reproduced on a copy, 24 Dec). Three guards now: this lock, a failed or empty
+# read changes nothing, and the new text is swapped in whole. The lock is an open file, so Windows drops it by itself if
+# its holder dies.
+function Enter-WriteLock {
+  $until = (Get-Date).AddSeconds(20)
+  while ($true) {
+    try { return [IO.File]::Open($lockFile, 'OpenOrCreate', 'ReadWrite', 'None') } catch { }
+    if ((Get-Date) -ge $until) { return $null }
+    Start-Sleep -Milliseconds 100
+  }
+}
+
+# Put $text in place of $path in one step: a temporary file beside it, then a swap, so nobody ever reads half a file and
+# a failure leaves the old one. The swap waits for a reader (ssh) to let go. It never writes an empty text.
+function Set-WholeFile([string]$path, [string]$text) {
+  if ([string]::IsNullOrWhiteSpace($text)) { return $false }
+  $tmp = "$path.tmp-$PID"
+  try {
+    [IO.File]::WriteAllText($tmp, $text, (New-Object Text.UTF8Encoding($false)))
+    for ($i = 0; $i -lt 30; $i++) {
+      try { [IO.File]::Replace($tmp, $path, [NullString]::Value); return $true } catch { Start-Sleep -Milliseconds 100 }
+    }
+    return $false
+  } catch { return $false } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue } }
+}
+
+# Keep `ssh phoenix-spare` working: rewrite HostName inside the "Host phoenix-spare" block only. Called under the lock.
+# Returns what happened, for the log: the file is never said to be updated when it was not.
 function Set-ConfigHostName([string]$ip) {
-  if (-not (Test-Path -LiteralPath $sshConfig)) { return }
-  $text = [IO.File]::ReadAllText($sshConfig)
+  if (-not (Test-Path -LiteralPath $sshConfig)) { return 'NOT updated (no ~/.ssh/config)' }
+  $text = $null
+  for ($i = 0; $i -lt 30 -and $null -eq $text; $i++) {
+    try { $text = [IO.File]::ReadAllText($sshConfig) } catch { Start-Sleep -Milliseconds 100 }
+  }
+  if ($null -eq $text) { return 'NOT updated (~/.ssh/config could not be read)' }
   $pattern = '(?m)(^Host[ \t]+' + [regex]::Escape($alias) + '[ \t]*\r?\n(?:[ \t]+[^\r\n]*\r?\n)*?[ \t]+HostName[ \t]+)\S+'
+  if (-not [regex]::IsMatch($text, $pattern)) { return "NOT updated (~/.ssh/config has no 'Host $alias' block)" }
   $new = [regex]::Replace($text, $pattern, ('${1}' + $ip))
-  if ($new -ne $text) { [IO.File]::WriteAllText($sshConfig, $new, (New-Object Text.UTF8Encoding($false))) }
+  if ($new -eq $text) { return 'already right' }
+  if (Set-WholeFile $sshConfig $new) { return 'updated' }
+  return 'NOT updated (~/.ssh/config could not be written)'
 }
 
 $own = @(Get-OwnAddresses)
@@ -163,10 +201,15 @@ if ($last -and ($own -notcontains $last) -and (Test-Port $last 1500)) { Write-Ou
 # 2. It moved, or it is off. Look for it, and let the host key decide.
 foreach ($ip in @(Find-OpenSshHosts $own)) {
   if (-not (Test-IsSpare $ip)) { continue }
-  Set-TrustedAddress $ip
-  Set-ConfigHostName $ip
-  [IO.File]::WriteAllText($cacheFile, "$ip`n", (New-Object Text.ASCIIEncoding))
-  if ($ip -ne $last) { Log "$alias found at $ip (was $(if ($last) { $last } else { 'unknown' })); address recorded, known_hosts and the $alias shortcut updated" }
+  $lock = Enter-WriteLock
+  if ($lock) {
+    try {
+      Set-TrustedAddress $ip
+      $shortcut = Set-ConfigHostName $ip
+      [IO.File]::WriteAllText($cacheFile, "$ip`n", (New-Object Text.ASCIIEncoding))
+      if ($ip -ne $last -or $shortcut -like 'NOT*') { Log "$alias found at $ip (was $(if ($last) { $last } else { 'unknown' })); address recorded, known_hosts checked, the $alias shortcut $shortcut" }
+    } finally { $lock.Dispose() }
+  } else { Log "$alias found at $ip, NOT recorded: another copy held the write lock for 20 seconds" }
   Write-Output $ip
   exit 0
 }

@@ -32,6 +32,7 @@ $kh = Join-Path $env:USERPROFILE '.ssh\known_hosts'
 $cfg = Join-Path $env:USERPROFILE '.ssh\config'
 $ssh = "$env:SystemRoot\System32\OpenSSH\ssh.exe"; $scp = "$env:SystemRoot\System32\OpenSSH\scp.exe"; $keyscan = "$env:SystemRoot\System32\OpenSSH\ssh-keyscan.exe"
 $primary = 'F:\Phoenix Workforce\phoenix-workforce'
+. "$S\ssh-file-safe.ps1"
 # Write-Host, never Write-Output: a Log call inside a function must not become part of its return value (the first live run,
 # 2026-11-20 11:55, returned a log line from Find-NewSpare as "the spare" and wrote blank entries into the SSH files).
 function Log($m) { $l = '{0} {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m; Write-Host $l; Add-Content -LiteralPath $log -Value $l -Encoding utf8 }
@@ -84,17 +85,24 @@ function Save-Spare($f) {
   if ("$($f.Ip)" -notmatch '^\d{1,3}(\.\d{1,3}){3}$' -or -not "$($f.User)".Trim() -or -not $f.Keys) { Log "refused to record a half-found spare ($($f.Ip) / $($f.User))"; exit 1 }
   $bak = "$kh.bak-20261120-rebuild"; if (-not (Test-Path $bak)) { Copy-Item -LiteralPath $kh $bak }
   $mine = '^' + [regex]::Escape($f.Ip) + '[ ,]'
-  $kept = @(Get-Content -LiteralPath $kh | Where-Object { $_ -notlike 'phoenix-spare *' -and $_ -notmatch $mine })
+  # Both files are read BEFORE anything is written, under the lock the other spare scripts take. A read that failed used to
+  # count as an empty file and the rest of it was lost (23 Dec 2026, see ssh-file-safe.ps1); now nothing is recorded.
+  $lock = Enter-SshWriteLock
+  if (-not $lock) { Log 'another script held the SSH write lock for 20 seconds; nothing recorded, the next run tries again'; exit 1 }
+  try {
+  $khText = Read-WholeText $kh; $text = Read-WholeText $cfg
+  if ($null -eq $khText -or -not $text) { Log '~/.ssh/known_hosts or ~/.ssh/config could not be read, or config is empty; nothing recorded, the next run tries again'; exit 1 }
+  $kept = @($khText.TrimEnd() -split '\r?\n' | Where-Object { $_ -and $_ -notlike 'phoenix-spare *' -and $_ -notmatch $mine })
   $new = $kept + @($f.Keys | ForEach-Object { "phoenix-spare $_" }) + @($f.Keys | ForEach-Object { "$($f.Ip) $_" })
-  [IO.File]::WriteAllText($kh, (($new -join "`n") + "`n"), (New-Object Text.ASCIIEncoding))
-  [IO.File]::WriteAllText("$S\spare-address.txt", "$($f.Ip)`n", (New-Object Text.ASCIIEncoding))
-  [IO.File]::WriteAllText("$S\spare-user.txt", "$($f.User)`n", (New-Object Text.ASCIIEncoding))
-  $text = [IO.File]::ReadAllText($cfg)
   foreach ($kv in @(@('HostName', $f.Ip), @('User', $f.User))) {
     $pattern = '(?m)(^Host[ \t]+phoenix-spare[ \t]*\r?\n(?:[ \t]+[^\r\n]*\r?\n)*?[ \t]+' + $kv[0] + '[ \t]+)\S+'
     $text = [regex]::Replace($text, $pattern, ('${1}' + $kv[1]))
   }
-  [IO.File]::WriteAllText($cfg, $text, (New-Object Text.UTF8Encoding($false)))
+  if (-not (Set-WholeText $cfg $text)) { Log '~/.ssh/config could not be written; the next run tries again'; exit 1 }
+  if (-not (Set-WholeText $kh (($new -join "`n") + "`n"))) { Log '~/.ssh/known_hosts could not be written; the next run tries again'; exit 1 }
+  [IO.File]::WriteAllText("$S\spare-address.txt", "$($f.Ip)`n", (New-Object Text.ASCIIEncoding))
+  [IO.File]::WriteAllText("$S\spare-user.txt", "$($f.User)`n", (New-Object Text.ASCIIEncoding))
+  } finally { $lock.Dispose() }
 }
 
 $addr = "$(& "$S\spare-address.ps1" | Select-Object -Last 1)".Trim()
