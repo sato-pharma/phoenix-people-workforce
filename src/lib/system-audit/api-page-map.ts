@@ -65,7 +65,7 @@ export const API_PAGE_MAP: Readonly<Record<string, ApiPageTargets>> = {
   "/api/admin/salary-flags": { admin: "/admin/system-audit" },
   "/api/admin/sato-email": { admin: "/admin/sato-email" },
   "/api/admin/satoslim": { admin: "/admin/satoslim" },
-  "/api/admin/satoslim/comments": { admin: "/admin/satoslim/comments" },
+  "/api/admin/satoslim/comments": { admin: "/admin/satoslim/comments", portal: "/employee-portals/satoslim/comments" },
   "/api/admin/satoslim/whatsapp": { admin: "/admin/satoslim/whatsapp" },
   "/api/admin/scope-visibility": { admin: "/admin/scope-visibility" },
   "/api/admin/screening-questions": { admin: "/admin/screening-questions", hr: "/hr/admin/screening-questions" },

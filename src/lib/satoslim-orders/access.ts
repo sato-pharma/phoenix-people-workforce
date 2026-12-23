@@ -43,6 +43,19 @@ export function canSeeSatoslimMetaHealth(role: PhoenixRole | null | undefined): 
 }
 
 /**
+ * WHO ANSWERS THE COMMENTS PHOENIX LEAVES FOR A PERSON (owner, 23 Dec 2026: "hossam reda") — Hossam Reda, the Marketing
+ * Manager, by HR ID, and the Super Admin. He reads the team's list and presses "Answered"; the switch, the message and
+ * the price questions stay with canManageSatoslimWhatsApp. The bell goes to these people and nobody else.
+ */
+export const SATOSLIM_COMMENT_TEAM_HR_IDS: readonly string[] = ["A-9"];
+
+export function canAnswerSatoslimComments(role: PhoenixRole | null | undefined, hrId?: string | null): boolean {
+  if (role === "Super Admin") return true;
+  const key = canonicalHrIdKey(hrId);
+  return Boolean(key && SATOSLIM_COMMENT_TEAM_HR_IDS.some((id) => canonicalHrIdKey(id) === key));
+}
+
+/**
  * WHAT THE META ADS COST (built 22 Dec 2026) — the Super Admin's alone, like the Meta section beside it, until the owner
  * names another seat: he said on 8 Dec 2026 that the Meta readings are his only. Not drawn and not read for anyone else.
  */
