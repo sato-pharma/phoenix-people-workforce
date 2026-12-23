@@ -43,18 +43,18 @@ function functionBody(source: string, name: string): string {
 export function runOutstationReadersResolveTheLiveEmployeeNameTests() {
   // ── The resolver ──────────────────────────────────────────────────────────
   const directory = names({
-    "b-184": "Sahar Sobeih Sara Mohy Sara",
+    "b-184": "Sahar Sobeih Sara Mounir Sara",
     "b-118": "Asmaa Ismaiel Thabet Fadel",
   });
 
   assert.equal(
     liveOutstationEmployeeName(directory, "B-184", "Sahar.Saeed"),
-    "Sahar Sobeih Sara Mohy Sara",
+    "Sahar Sobeih Sara Mounir Sara",
     "a row frozen with the login handle must render the name the directory holds today",
   );
   assert.equal(
     liveOutstationEmployeeName(directory, "b-184", "Sahar.Saeed"),
-    "Sahar Sobeih Sara Mohy Sara",
+    "Sahar Sobeih Sara Mounir Sara",
     "the HR id is matched canonically — AccessContext carries the lowercase comparison key",
   );
   assert.equal(
@@ -79,12 +79,12 @@ export function runOutstationReadersResolveTheLiveEmployeeNameTests() {
   );
 
   // ── A read shows the nickname (owner, 2026-11-03) ─────────────────────────
-  const sahar = { displayName: "Sahar Sobeih", fullName: "Sahar Sobeih Sara Mohy Sara", hrId: "B-184" };
+  const sahar = { displayName: "Sahar Sobeih", fullName: "Sahar Sobeih Sara Mounir Sara", hrId: "B-184" };
   assert.equal(
     liveOutstationEmployeeName(
       names({ "b-184": employeeShownName(sahar) }),
       "B-184",
-      "Sahar Sobeih Sara Mohy Sara",
+      "Sahar Sobeih Sara Mounir Sara",
     ),
     "Sahar Sobeih",
     "a row stamped with the full name reads back as the display name",
@@ -113,7 +113,7 @@ export function runOutstationReadersResolveTheLiveEmployeeNameTests() {
   );
 
   assert.deepEqual(rows, before, "the applier must copy rows, never mutate the caller's array");
-  assert.equal(resolved[0].employeeName, "Sahar Sobeih Sara Mohy Sara");
+  assert.equal(resolved[0].employeeName, "Sahar Sobeih Sara Mounir Sara");
   assert.equal(
     resolved[1].employeeName,
     "Someone Who Left",

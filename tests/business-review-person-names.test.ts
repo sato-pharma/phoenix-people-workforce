@@ -58,8 +58,8 @@ export async function runBusinessReviewPersonNamesTests() {
   // ── 2. The Business Review directory: nickname first, capitals tidied ─────────────────────────────
   assert.equal(reviewDisplayName({ full_name: "SHAWKY EL GAWISH", nickname: null }, "PD-0028"), "Shawky El Gawish");
   assert.equal(
-    reviewDisplayName({ full_name: "Hanafi Atef Soad Atef", nickname: "Hanafi Atef" }, "B-110"),
-    "Hanafi Atef",
+    reviewDisplayName({ full_name: "Hanafi Adly Soad Adly", nickname: "Hanafi Adly" }, "B-110"),
+    "Hanafi Adly",
     "the review prints the nickname the person is known by, as every other board does",
   );
   assert.equal(reviewDisplayName({ full_name: "", nickname: "" }, "B-77"), "B-77");

@@ -114,7 +114,7 @@ export function runSosTeamPerformanceTests() {
   runGradedActualTests();
 
   // Chart axis labels are first + last name; a region row's label is not a person and stays whole.
-  assert.equal(chartPersonName("Hafez Merna Ali Shehata"), "Hafez Shehata");
+  assert.equal(chartPersonName("Hafez Merna Ali Shokry"), "Hafez Shokry");
   assert.equal(chartPersonName("  Dina   Delta "), "Dina Delta");
   assert.equal(chartPersonName("Madonna"), "Madonna");
   assert.equal(chartPersonName("Giza — no regional manager"), "Giza — no regional manager");

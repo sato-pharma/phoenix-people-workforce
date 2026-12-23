@@ -38,7 +38,7 @@ function realOverdueInvoice(): OverdueMarketingInvoice {
     requestCode: "MR-0001",
     requestId: "11111111-1111-1111-1111-111111111111",
     requesterHrId: "B-184",
-    requesterName: "Sahar Sobeih Sara Mohy Sara",
+    requesterName: "Sahar Sobeih Sara Mounir Sara",
   };
 }
 
@@ -187,7 +187,7 @@ export async function runMarketingInvoiceOverdueNudgeTests() {
     "worst first, whatever order the caller passed them in",
   );
   assert.ok(
-    digest.includes("Sahar Sobeih Sara Mohy Sara"),
+    digest.includes("Sahar Sobeih Sara Mounir Sara"),
     "finance chases a PERSON — a digest of customers without owners forces a lookup on a screen he cannot open",
   );
   assert.ok(

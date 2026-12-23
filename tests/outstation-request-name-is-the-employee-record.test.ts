@@ -117,10 +117,10 @@ export function runOutstationRequestNameIsTheEmployeeRecordTests() {
   assert.equal(
     outstationRecordName({
       displayName: "Sahar.Saeed",
-      fullName: "Sahar Sobeih Sara Mohy Sara",
+      fullName: "Sahar Sobeih Sara Mounir Sara",
       hrId: "B-184",
     }),
-    "Sahar Sobeih Sara Mohy Sara",
+    "Sahar Sobeih Sara Mounir Sara",
     "the record's full name wins over the nickname-first display name — this is the exact pair that shipped wrong",
   );
   assert.equal(

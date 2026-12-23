@@ -43,7 +43,7 @@ const SEATS: VacancyOption[] = [
   { areaName: "Haram - Faisal", id: 3, jobTitle: "Medical Representative", lineName: "Anti Infective", managerHrId: "m5", managerName: "Mosheer Elsayed", regionName: "Giza", standingInFor: null },
   { areaName: "Helwan-Maadi", id: 261, jobTitle: "Medical Representative", lineName: "Anti Infective", managerHrId: "m5", managerName: "Mosheer Elsayed", regionName: "Giza", standingInFor: null },
   { areaName: "Kafr El-Sheikh 1", id: 301, jobTitle: "Medical Representative", lineName: "Pedia", managerHrId: "m3", managerName: "Hafez Shehata Merna Omayma", regionName: "Alex-BHR", standingInFor: null },
-  { areaName: "Dakahlia 3", id: 323, jobTitle: "Medical Representative", lineName: "CNS", managerHrId: "m6", managerName: "Sahar Sobeih Sara Mohy Sara", regionName: "Delta (2)", standingInFor: null },
+  { areaName: "Dakahlia 3", id: 323, jobTitle: "Medical Representative", lineName: "CNS", managerHrId: "m6", managerName: "Sahar Sobeih Sara Mounir Sara", regionName: "Delta (2)", standingInFor: null },
   { areaName: "Gharbia 1 (Tanta)", id: 353, jobTitle: "Medical Representative", lineName: "Anti Infective", managerHrId: "m7", managerName: "Diaa Hayam Fikry Merna Bassem", regionName: "Delta (1)", standingInFor: null },
   { areaName: "Fayoum", id: 316, jobTitle: "Medical Representative", lineName: "Pedia", managerHrId: "m8", managerName: "Tayseer Merna Tayseer Elhaddad AboElftouh", regionName: "Giza", standingInFor: null },
   { areaName: "Head office", id: 354, jobTitle: "Talent Acquisition", lineName: "Head Office", managerHrId: "m9", managerName: "Omayma Atta Ismaiel Abdelnaser Gaweesh", regionName: "Head office", standingInFor: null },
@@ -422,7 +422,7 @@ export async function runCandidatePositionSuggestionTests(): Promise<void> {
     // longer reading has consumed more of it and is the one the candidate wrote down.
     const twoSalams: VacancyOption[] = [
       { areaName: "Helwan-Maadi", id: 901, jobTitle: "Medical Representative", lineName: "Pedia", managerHrId: "m5", managerName: "Mosheer Elsayed", regionName: "Giza", standingInFor: null },
-      { areaName: "Sohag2", id: 902, jobTitle: "Medical Representative", lineName: "CNS", managerHrId: "m6", managerName: "Sahar Sobeih Sara Mohy Sara", regionName: "Upper Egypt", standingInFor: null },
+      { areaName: "Sohag2", id: 902, jobTitle: "Medical Representative", lineName: "CNS", managerHrId: "m6", managerName: "Sahar Sobeih Sara Mounir Sara", regionName: "Upper Egypt", standingInFor: null },
     ];
     const sohag = suggestPositions(
       { address: "Dar Al-Salam, Sohag", currentJobTitle: "Medical Representative" },

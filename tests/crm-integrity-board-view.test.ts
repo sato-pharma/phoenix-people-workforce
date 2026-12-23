@@ -157,8 +157,8 @@ function runFilterGroupTests() {
 
   // The dropdowns are built from the rows the board actually holds — never a fixed list, which would
   // offer a line with no cases and hide a line that has them.
-  const options = integrityFilterOptions([row, filterable({ repName: "Mohamed Abdelhady", repLine: "Pedia", customerList: "PM" })]);
-  assert.deepEqual(options.reps, ["Mohamed Abdelhady", "Naeem Sobeih"], "the rep list is derived and sorted");
+  const options = integrityFilterOptions([row, filterable({ repName: "Mohamed Abdelbaky", repLine: "Pedia", customerList: "PM" })]);
+  assert.deepEqual(options.reps, ["Mohamed Abdelbaky", "Naeem Sobeih"], "the rep list is derived and sorted");
   assert.deepEqual(options.lines, ["CNS", "Pedia"]);
   assert.deepEqual(options.lists, ["AM", "PM"]);
 
@@ -913,7 +913,7 @@ function runVisitPhotographCaseTests() {
     strong: false,
     flags: ["visit_far_from_photo", "visit_very_far_from_photo"],
     reasons: ["The visit is far from the photograph of the place", "And more than a kilometre from it"],
-    repName: "Naguib Farahat Abdelnaser Abdelhady Mary",
+    repName: "Naguib Farahat Abdelnaser Abdelbaky Mary",
     customerName: "ليندا اسكندر",
     customerList: "PM",
     customerSpeciality: "Pediatrics",

@@ -154,7 +154,7 @@ function sampleView(over: Partial<ManagerPlanBoardView> = {}): ManagerPlanBoardV
     day("2026-11-08", "Sunday 8 November", { editable: false, halves: [], holiday: "Public holiday", passed: true }),
     day("2026-11-09", "Monday 9 November", {
       slots: [
-        slot("AM", "with_rep", { customers: [MONA, GONE], repName: "Ahmed Abdelhady", repSeatId: "R1", scopeKey: "dm:D1", scopeName: "Delta (1) — Nermeen Adel", summary: "With Ahmed Abdelhady · 2 customers" }),
+        slot("AM", "with_rep", { customers: [MONA, GONE], repName: "Ahmed Abdelbaky", repSeatId: "R1", scopeKey: "dm:D1", scopeName: "Delta (1) — Nermeen Adel", summary: "With Ahmed Abdelbaky · 2 customers" }),
         slot("PM", "admin", { activityLabel: "Office", activityType: "office", summary: "Office" }),
       ],
     }),
@@ -187,7 +187,7 @@ function sampleView(over: Partial<ManagerPlanBoardView> = {}): ManagerPlanBoardV
       decisionNote: null,
       dueText: "Thursday 5 November, 23:55",
       editAsk: null,
-      firstApproverName: "Abdelhady Merna Abdelhady",
+      firstApproverName: "Abdelbaky Merna Abdelbaky",
       hrAcknowledged: false,
       overdue: true,
       planId: "PLAN-H",
@@ -235,7 +235,7 @@ function daysAndWords() {
   // The day note: the saved summary, unless a half is typed and not saved — then why, when it cannot save.
   assert.equal(managerDayNote(sun, () => null), "Public holiday · no plan");
   assert.equal(managerDayNote(day("2026-11-13", "Friday", { halves: [] }), () => null), "No field day");
-  assert.equal(managerDayNote(mon, () => null), "AM: With Ahmed Abdelhady · 2 customers · PM: Office");
+  assert.equal(managerDayNote(mon, () => null), "AM: With Ahmed Abdelbaky · 2 customers · PM: Office");
   assert.equal(managerDayNote(tue, (half) => (half === "PM" ? { problem: "Choose an activity" } : null)), "AM: With Sara Kamal · 0 customers · PM: Not saved: Choose an activity");
   assert.equal(managerDayNote(tue, (half) => (half === "PM" ? { problem: null } : null)), "AM: With Sara Kamal · 0 customers · PM: Not saved yet");
   assert.equal(managerDayNote(thu, () => null), "AM: Nothing planned");
@@ -275,11 +275,11 @@ function theWeek() {
   assert.equal(managerGlanceDistrictLine({ days: 1, halves: 1, withDm: 0 }), "1 half-day on 1 day");
   // People: the reps and the managers the week goes with.
   assert.deepEqual(glance.reps.map((person) => [person.name, person.halves, person.halfNames]), [
-    ["Ahmed Abdelhady", 1, ["Mon 9 AM"]],
+    ["Ahmed Abdelbaky", 1, ["Mon 9 AM"]],
     ["Sara Kamal", 1, ["Tue 10 AM"]],
   ]);
   assert.deepEqual(glance.managers.map((person) => person.name), ["Nermeen Adel"]);
-  assert.equal(managerGlancePeopleLine(glance.reps), "Ahmed Abdelhady 1 · Sara Kamal 1");
+  assert.equal(managerGlancePeopleLine(glance.reps), "Ahmed Abdelbaky 1 · Sara Kamal 1");
   assert.equal(managerGlancePeopleLine([]), null);
   // The words.
   assert.equal(managerGlancePlannedLine(glance), "5 of 9 half-days planned");
@@ -407,7 +407,7 @@ async function theWorkbook() {
     return values;
   };
   const cover = text("Cover");
-  for (const expected of ["Hafez Shehata · Regional Sales Manager · Pedia", "Draft", "5 of 9 half-days planned", "1 of 5 field days", "Ahmed Abdelhady 1 · Sara Kamal 1", "5 ticks · 4 different customers", "Alexandria — no district manager"]) {
+  for (const expected of ["Hafez Shehata · Regional Sales Manager · Pedia", "Draft", "5 of 9 half-days planned", "1 of 5 field days", "Ahmed Abdelbaky 1 · Sara Kamal 1", "5 ticks · 4 different customers", "Alexandria — no district manager"]) {
     assert.ok(cover.some((value) => value.includes(expected)), `cover: ${expected}`);
   }
   // Half-days: every half of every field day once, the holiday as one line.
@@ -699,7 +699,7 @@ async function theGridWords() {
   assert.deepEqual(rows.map(managerGlanceGridRow), [
     ["Saturday 7 November", "Passed", "With Nermeen Adel · 2 areas", MANAGER_GLANCE_PASSED_WORDS],
     ["Sunday 8 November", "Passed", "Public holiday · no plan", ""],
-    ["Monday 9 November", "Planned", "With Ahmed Abdelhady · 2 customers", "Office"],
+    ["Monday 9 November", "Planned", "With Ahmed Abdelbaky · 2 customers", "Office"],
     ["Tuesday 10 November", "Still open", "With Sara Kamal · 0 customers", MANAGER_GLANCE_OPEN_WORDS],
     ["Wednesday 11 November", "Still open", "Single visit · Heliopolis · 1 customer", MANAGER_GLANCE_OPEN_WORDS],
     ["Thursday 12 November", "Still open", MANAGER_GLANCE_OPEN_WORDS, "No afternoon to plan"],
@@ -756,8 +756,8 @@ function districtManagerView(): ManagerPlanBoardView {
     days: [
       day("2026-11-09", "Monday 9 November", {
         slots: [
-          slot("AM", "with_rep", { customers: [MONA, ADEL], repName: "Ahmed Abdelhady", repSeatId: "R1", summary: "With Ahmed Abdelhady · 2 customers" }),
-          slot("PM", "with_rep", { customers: [MONA], repName: "Ahmed Abdelhady", repSeatId: "R1", summary: "With Ahmed Abdelhady · 1 customer" }),
+          slot("AM", "with_rep", { customers: [MONA, ADEL], repName: "Ahmed Abdelbaky", repSeatId: "R1", summary: "With Ahmed Abdelbaky · 2 customers" }),
+          slot("PM", "with_rep", { customers: [MONA], repName: "Ahmed Abdelbaky", repSeatId: "R1", summary: "With Ahmed Abdelbaky · 1 customer" }),
         ],
       }),
       day("2026-11-10", "Tuesday 10 November", {
@@ -790,9 +790,9 @@ async function theDistrictManagersOwnWeek() {
   assert.equal(glance.daysPlanned, 2, "Monday and Tuesday in full");
   assert.deepEqual(glance.districts, [], "a district manager plans one district: no district list");
   assert.deepEqual(glance.districtsNotIn, []);
-  assert.deepEqual(glance.reps.map((person) => [person.name, person.halves, person.halfNames]), [["Ahmed Abdelhady", 2, ["Mon 9 AM", "Mon 9 PM"]]], "one rep on two half-days is one rep");
+  assert.deepEqual(glance.reps.map((person) => [person.name, person.halves, person.halfNames]), [["Ahmed Abdelbaky", 2, ["Mon 9 AM", "Mon 9 PM"]]], "one rep on two half-days is one rep");
   assert.deepEqual(glance.managers.map((person) => [person.name, person.halves]), [["Hafez Shehata", 1]], "a manager gone with is counted as a manager, never as a rep");
-  assert.equal(managerGlancePeopleLine(glance.reps), "Ahmed Abdelhady 2");
+  assert.equal(managerGlancePeopleLine(glance.reps), "Ahmed Abdelbaky 2");
   assert.deepEqual(glance.byKind, { admin: 1, single_visit: 1, with_area: 0, with_dm: 0, with_rep: 2, with_senior: 1 });
   assert.equal(managerGlanceKindsLine(view, glance), "With a rep 2 · With my manager or product manager 1 · Admin 1 · Single visit 1");
   assert.deepEqual(managerGlanceKindBar(view, glance).map((part) => [part.kind, part.share]), [

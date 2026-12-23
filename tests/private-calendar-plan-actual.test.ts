@@ -169,10 +169,10 @@ export function runPrivateCalendarPlanActualTests(): void {
   assert.equal(admin.planActivity?.type, "other");
   assert.equal(admin.planActivity?.withName, null, "an Admin half-day names nobody to go with");
 
-  const weekly = weeklyPlanItem("Double Visit", "09:00", "13:00", { area: "Nasr City", double_visit_medical_rep_name: "Hanafi Atef" });
+  const weekly = weeklyPlanItem("Double Visit", "09:00", "13:00", { area: "Nasr City", double_visit_medical_rep_name: "Hanafi Adly" });
   assert.equal(weekly.planActivity?.type, "visit");
   assert.equal(weekly.planActivity?.half, "AM");
-  assert.equal(weekly.planActivity?.withName, "Hanafi Atef", "the weekly plan's double-visit rep is the one to go with");
+  assert.equal(weekly.planActivity?.withName, "Hanafi Adly", "the weekly plan's double-visit rep is the one to go with");
   assert.equal(weekly.planActivity?.place, "Nasr City");
   assert.equal(weekly.planActivity?.signedOffBy, "Atta Gehad");
 
@@ -180,11 +180,11 @@ export function runPrivateCalendarPlanActualTests(): void {
   assert.deepEqual(planActivityOf(legacy), { half: "Full day", label: "Meeting", place: null, signedOffBy: null, type: "other", withName: null }, "an item built before the field existed reads as a whole-day other");
 
   // ── 2 · The same person under two spellings ──────────────────────────────────────────────────────────────────────
-  assert.equal(samePersonName("Hanafi Atef", "Hanafi Atef Soad Atef"), true, "Phoenix's short name and the visit mirror's full name are one person");
-  assert.equal(samePersonName("hanafi  atef", "Hanafi Atef"), true);
-  assert.equal(samePersonName("Hanafi Merna", "Hanafi Atef"), false);
-  assert.equal(samePersonName("Atef", "Hanafi Atef"), false, "a surname alone is not the start of the name");
-  assert.equal(samePersonName("", "Hanafi Atef"), false);
+  assert.equal(samePersonName("Hanafi Adly", "Hanafi Adly Soad Adly"), true, "Phoenix's short name and the visit mirror's full name are one person");
+  assert.equal(samePersonName("hanafi  adly", "Hanafi Adly"), true);
+  assert.equal(samePersonName("Hanafi Merna", "Hanafi Adly"), false);
+  assert.equal(samePersonName("Adly", "Hanafi Adly"), false, "a surname alone is not the start of the name");
+  assert.equal(samePersonName("", "Hanafi Adly"), false);
 
   // ── 1 · 28 Oct: AM and PM "With B-158" against a double visit with him, AM 1 · PM 6 ─────────────────────
   const oct28 = buildDayPlanActual([withRepHalf("AM"), withRepHalf("PM")], [doubleVisit("Hoseiny Merna Ali", { am: 1, pm: 6, pharmacies: 0 })]);

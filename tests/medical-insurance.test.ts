@@ -548,8 +548,8 @@ async function testTheMemberFileIsTheInsurersOwnSheet() {
   assert.match(LIBANO_MEMBER_FILE_HEADERS[21], /"Staff #"/);
   assert.match(LIBANO_MEMBER_FILE_HEADERS[38], /Beneficiary full name/);
 
-  assert.deepEqual(splitLibanoName("Ahmed Mohamed Abdelhady Hoseiny"), { father: "Mohamed", first: "Ahmed", last: "Abdelhady Hoseiny" });
-  assert.deepEqual(splitLibanoName("Ahmed Abdelhady"), { father: "", first: "Ahmed", last: "Abdelhady" });
+  assert.deepEqual(splitLibanoName("Ahmed Mohamed Abdelbaky Hoseiny"), { father: "Mohamed", first: "Ahmed", last: "Abdelbaky Hoseiny" });
+  assert.deepEqual(splitLibanoName("Ahmed Abdelbaky"), { father: "", first: "Ahmed", last: "Abdelbaky" });
   assert.equal(libanoDay("2019-04-08"), "08042019");
   assert.equal(libanoDay(null), "");
 
@@ -918,7 +918,7 @@ function testTheLibanoEmailGoesToTheInsurerAndTheTestToTheOwnerAlone() {
     principalNumber: null,
     staffNumber: "A-2",
   });
-  const rows = [line("Ahmed <Abdelhady>", "employee"), line("Mona Abdelhady", "spouse")];
+  const rows = [line("Ahmed <Abdelbaky>", "employee"), line("Mona Abdelbaky", "spouse")];
   const workbook = new Uint8Array([80, 75, 3, 4]);
   // 01:30 in Cairo on the 27th is still the 26th in UTC: the subject carries Cairo's day.
   const base = { atIso: "2026-11-26T23:30:00.000Z", fileName: "Libano-Suisse-members-deletions-2026-11-27.xlsx", kind: "deletions" as const, policyNumber: "P-1", rows, systemFromAddress: "phoenix@send.satopharma.com", workbook };
@@ -935,8 +935,8 @@ function testTheLibanoEmailGoesToTheInsurerAndTheTestToTheOwnerAlone() {
   assert.ok(real.input.html.includes(">This is an automated email from Phoenix Workforce, Sato Pharma HR system.</p>"), "the automated note is exactly the owner's words, nothing more");
   assert.match(real.input.html, /color:#0A527D;font-weight:700">Dear Libano-Suisse team,<\/p>/, "the greeting is bold navy");
   assert.match(real.input.html, /color:#0A527D;font-weight:700">Kind regards,<\/p>/, "the valediction is bold navy");
-  assert.match(real.input.html, /Ahmed &lt;Abdelhady&gt;/, "a name is escaped, never written into the email as markup");
-  assert.ok(!real.input.html.includes("Ahmed <Abdelhady>"), "the raw name never reaches the html");
+  assert.match(real.input.html, /Ahmed &lt;Abdelbaky&gt;/, "a name is escaped, never written into the email as markup");
+  assert.ok(!real.input.html.includes("Ahmed <Abdelbaky>"), "the raw name never reaches the html");
   // An EMAIL, not a letter (owner, 27 Nov 2026: "It very looks like a PDF. I wanted email … remove the part above
   // the Dear Libano-Suisse"): it opens at the greeting, and the signed Beyond letter's gold lives only in the
   // people table's rules and the HR Manager's signature block.
@@ -981,7 +981,7 @@ function testTheLibanoEmailGoesToTheInsurerAndTheTestToTheOwnerAlone() {
   // and AI-0037's data"): one line says so, and the outbox never answers it with the first send.
   const photo = { bytes: Buffer.from([1, 2, 3]), contentType: "image/jpeg", fileName: "AI-0037.jpg" };
   const firstAdd = planLibanoMovementEmail({ ...base, kind: "additions" });
-  const again = planLibanoMovementEmail({ ...base, kind: "additions", photos: [photo], resent: { fatherNameFilled: ["Naguib Amr"], names: ["Naguib Amr", "Salma Kamal Abd ELall Abdelhady"] } });
+  const again = planLibanoMovementEmail({ ...base, kind: "additions", photos: [photo], resent: { fatherNameFilled: ["Naguib Amr"], names: ["Naguib Amr", "Salma Kamal Abd ELall Abdelbaky"] } });
   const againLine = "We are sending this again with the personal photos attached, each named by the staff ID, and with Naguib Amr's father name, which was missing, now filled in from the national ID card.";
   assert.ok(again.input.text.includes(againLine), "the resend carries its one line");
   assert.ok(again.input.html.includes("We are sending this again with the personal photos attached"), "the letter carries it too");

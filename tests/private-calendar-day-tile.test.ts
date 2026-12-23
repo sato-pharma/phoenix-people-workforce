@@ -98,20 +98,20 @@ export function runPrivateCalendarDayTileTests(): void {
   {
     const tile = privateCalendarDayTile(
       entry({
-        tileWith: ["Hanafi Atef Soad Atef"],
-        tileWithPeople: [{ hrId: "B-110", name: "Hanafi Atef Soad Atef" }],
-        managerVisits: [phoenixVisit({ withPeople: [{ hrId: "b110", name: "Hanafi Atef", role: "Medical rep" }] })],
+        tileWith: ["Hanafi Adly Soad Adly"],
+        tileWithPeople: [{ hrId: "B-110", name: "Hanafi Adly Soad Adly" }],
+        managerVisits: [phoenixVisit({ withPeople: [{ hrId: "b110", name: "Hanafi Adly", role: "Medical rep" }] })],
       }),
     );
-    assert.deepEqual(tile?.withNames, ["Hanafi Atef"], "one person, one name — matched on the HR id in any spelling");
+    assert.deepEqual(tile?.withNames, ["Hanafi Adly"], "one person, one name — matched on the HR id in any spelling");
 
     const two = privateCalendarDayTile(
       entry({
-        tileWithPeople: [{ hrId: "B-110", name: "Hanafi Atef Soad Atef" }],
+        tileWithPeople: [{ hrId: "B-110", name: "Hanafi Adly Soad Adly" }],
         managerVisits: [phoenixVisit({ withPeople: [{ hrId: "B-94", name: "Taha Mohamed", role: "Manager" }] })],
       }),
     );
-    assert.deepEqual(two?.withNames, ["Hanafi Atef Soad Atef", "Taha Mohamed"], "two people stay two");
+    assert.deepEqual(two?.withNames, ["Hanafi Adly Soad Adly", "Taha Mohamed"], "two people stay two");
 
     const legacy = privateCalendarDayTile(
       entry({

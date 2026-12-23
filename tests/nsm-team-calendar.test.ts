@@ -28,10 +28,10 @@ export async function runNsmTeamCalendarTests() {
     matrix: [
       ["TM", "HR ID", "Hiring Date", "Month", "Year", "1-Jan-2026", "2-Jan-2026"],
       ["Mutawali Magdy", "B-1", "1-Jan-2020", "Jan", 2026, "CP", "N"],
-      ["Abdelnaser Merna Abdo", "B-2", "1-Jan-2020", "Jan", 2026, 5, "N"],
-      ["Merna Ismaiel Kaoud", "B-3", "1-Jan-2020", "Jan", 2026, 3, "N"],
+      ["Abdelnaser Mervat Abdo", "B-2", "1-Jan-2020", "Jan", 2026, 5, "N"],
+      ["Mervat Ismaiel Kaoud", "B-3", "1-Jan-2020", "Jan", 2026, 3, "N"],
       ["Waleed Farag Abdelfattah", "B-4", "1-Jan-2020", "Jan", 2026, "CP", "N"],
-      ["Shafek Merna Momen", "B-5", "1-Jan-2020", "Jan", 2026, 2, "N"],
+      ["Shafek Mervat Momen", "B-5", "1-Jan-2020", "Jan", 2026, 2, "N"],
     ],
     sheetName: "iReport",
   });
@@ -42,10 +42,10 @@ export async function runNsmTeamCalendarTests() {
   const preview = buildFieldWorkforceCompliancePreview({
     employeeReferences: [
       { fullName: "Mutawali Magdy", hrId: "B-1", managerHrId: "A-9", roleName: "District Sales Manager" },
-      { fullName: "Abdelnaser Merna Abdo", hrId: "B-2", managerHrId: "B-1", regionName: "Delta", roleName: "Medical Rep" },
-      { fullName: "Merna Ismaiel Kaoud", hrId: "B-3", managerHrId: "B-1", roleName: "Medical Rep" },
+      { fullName: "Abdelnaser Mervat Abdo", hrId: "B-2", managerHrId: "B-1", regionName: "Delta", roleName: "Medical Rep" },
+      { fullName: "Mervat Ismaiel Kaoud", hrId: "B-3", managerHrId: "B-1", roleName: "Medical Rep" },
       { fullName: "Waleed Farag Abdelfattah", hrId: "B-4", managerHrId: "A-9", roleName: "District Sales Manager" },
-      { fullName: "Shafek Merna Momen", hrId: "B-5", managerHrId: "B-4", roleName: "Medical Rep" },
+      { fullName: "Shafek Mervat Momen", hrId: "B-5", managerHrId: "B-4", roleName: "Medical Rep" },
     ],
     holidayConnected: true,
     holidaySourceLabel: "Egypt public holidays",
@@ -115,7 +115,7 @@ export async function runNsmTeamCalendarTests() {
   // they must instead land in a clearly-labeled vacant-seat group.
   const vacantSeatPreview = buildFieldWorkforceCompliancePreview({
     employeeReferences: [
-      { fullName: "Elhassanin Merna Youssef Elhaddad", hrId: "B-164", managerHrId: "A-12", roleName: "Medical Representative" },
+      { fullName: "Elhassanin Mervat Youssef Elhaddad", hrId: "B-164", managerHrId: "A-12", roleName: "Medical Representative" },
     ],
     holidayConnected: true,
     holidaySourceLabel: "Egypt public holidays",
@@ -123,7 +123,7 @@ export async function runNsmTeamCalendarTests() {
       fileName: "Jan 2026 team calendar.xlsx",
       matrix: [
         ["TM", "HR ID", "Hiring Date", "Month", "Year", "1-Jan-2026"],
-        ["Elhassanin Merna Youssef Elhaddad", "B-164", "1-Jan-2020", "Jan", 2026, "N"],
+        ["Elhassanin Mervat Youssef Elhaddad", "B-164", "1-Jan-2020", "Jan", 2026, "N"],
       ],
       sheetName: "iReport",
     }),
@@ -145,9 +145,9 @@ export async function runNsmTeamCalendarTests() {
   // regardless of the RSM layer above them.
   const rsmPreview = buildFieldWorkforceCompliancePreview({
     employeeReferences: [
-      { fullName: "Hafez Shehata Merna Omayma", hrId: "PD-0001", managerHrId: "A-12", roleName: "Regional Sales Manager" },
-      { fullName: "Abdelnaser Merna Abdelnaser Merna Abdo", hrId: "B-74", managerHrId: "PD-0001", roleName: "District Sales Manager" },
-      { fullName: "Abdelnaser Merna Abdelnaser Merna Helal", hrId: "B-5", managerHrId: "PD-0001", roleName: "District Sales Manager" },
+      { fullName: "Hafez Shehata Mervat Omayma", hrId: "PD-0001", managerHrId: "A-12", roleName: "Regional Sales Manager" },
+      { fullName: "Abdelnaser Mervat Abdelnaser Mervat Abdo", hrId: "B-74", managerHrId: "PD-0001", roleName: "District Sales Manager" },
+      { fullName: "Abdelnaser Mervat Abdelnaser Mervat Helal", hrId: "B-5", managerHrId: "PD-0001", roleName: "District Sales Manager" },
       { fullName: "Abdelnaser Hossam Abdelnaser Elhaddad Abdo", hrId: "B-58", managerHrId: "B-5", roleName: "Medical Representative" },
       { fullName: "Nabil Shaaban Abdelmaaboud Aliwa", hrId: "B-154", managerHrId: "PD-0001", roleName: "District Sales Manager" },
     ],
@@ -157,9 +157,9 @@ export async function runNsmTeamCalendarTests() {
       fileName: "Jan 2026 team calendar.xlsx",
       matrix: [
         ["TM", "HR ID", "Hiring Date", "Month", "Year", "1-Jan-2026"],
-        ["Hafez Shehata Merna Omayma", "PD-0001", "1-Jan-2020", "Jan", 2026, "N"],
-        ["Abdelnaser Merna Abdelnaser Merna Abdo", "B-74", "1-Jan-2020", "Jan", 2026, "N"],
-        ["Abdelnaser Merna Abdelnaser Merna Helal", "B-5", "1-Jan-2020", "Jan", 2026, "N"],
+        ["Hafez Shehata Mervat Omayma", "PD-0001", "1-Jan-2020", "Jan", 2026, "N"],
+        ["Abdelnaser Mervat Abdelnaser Mervat Abdo", "B-74", "1-Jan-2020", "Jan", 2026, "N"],
+        ["Abdelnaser Mervat Abdelnaser Mervat Helal", "B-5", "1-Jan-2020", "Jan", 2026, "N"],
         ["Abdelnaser Hossam Abdelnaser Elhaddad Abdo", "B-58", "1-Jan-2020", "Jan", 2026, "N"],
         ["Nabil Shaaban Abdelmaaboud Aliwa", "B-154", "1-Jan-2020", "Jan", 2026, "N"],
       ],

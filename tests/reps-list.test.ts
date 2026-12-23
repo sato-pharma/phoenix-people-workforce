@@ -790,7 +790,7 @@ export function runRepsListTests() {
         { repKey: "2", at: daysAgo(7), lat: 30, lon: 31 },
       ],
       now,
-      { count: 1, repNames: ["Salem Mousa Eldeen"] },
+      { count: 1, repNames: ["Samih Mousa Eldeen"] },
     );
     assert.ok(lone && withPartner, "both shapes must score");
     assert.equal(lone.observers, 1, "our rep alone is one observer");
@@ -809,7 +809,7 @@ export function runRepsListTests() {
       "folding another rep's visits in rests on an identity JUDGEMENT, so the popup must carry a line saying it happened — a wrong match has to be legible instead of silently lifting the percentage",
     );
     assert.ok(
-      foldedLine.detail.includes("Salem Mousa Eldeen"),
+      foldedLine.detail.includes("Samih Mousa Eldeen"),
       "the line names the rep whose record was counted, so the reader can judge the match themselves",
     );
     assert.ok(
@@ -1071,7 +1071,7 @@ export function runRepsListTests() {
       entry(10, 101, "Abdelnaser Fouad", "0223 456 789"),
       entry(20, 201, "Mona Sami", "0223 456 789"),
       entry(20, 202, "Hany Adel", "0223 456 789"),
-      entry(20, 203, "Salem Nabil", "0223 456 789"),
+      entry(20, 203, "Samih Nabil", "0223 456 789"),
       entry(20, 204, "Karim Zaki", "0223 456 789"),
     ];
     assert.equal(
@@ -1416,7 +1416,7 @@ export function runRepsListTests() {
     });
     const reps = new Map([
       ["10", "Mina Adel"],
-      ["20", "Salem Ali"],
+      ["20", "Samih Ali"],
       ["30", "Karim Fouad"],
     ]);
 
@@ -1439,7 +1439,7 @@ export function runRepsListTests() {
         `the owner asked the insight to say WHICH other field agrees, so he can tell a fraud from a coincidence: ${insights[0].detail}`,
       );
       assert.ok(
-        insights[0].detail.includes("Salem Ali"),
+        insights[0].detail.includes("Samih Ali"),
         "the insight has to name the rep whose list the twin is on — a finding a reader cannot act on is not a finding",
       );
       assert.ok(
@@ -1450,7 +1450,7 @@ export function runRepsListTests() {
       // that starts with a strong RTL character flips an English sentence wholly right-to-left —
       // the bilingual trap in AGENTS.md 2.1, which has shipped through green checks twice.
       assert.ok(
-        !insights[0].detail.startsWith("Salem Ali") && /^[A-Za-z]/.test(insights[0].detail),
+        !insights[0].detail.startsWith("Samih Ali") && /^[A-Za-z]/.test(insights[0].detail),
         `every insight must open in English so an Arabic rep name cannot flip the line: ${insights[0].detail}`,
       );
     }

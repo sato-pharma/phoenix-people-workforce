@@ -124,12 +124,12 @@ export function runHiringDocsTrackerTests() {
   const namesakes = buildTrackerPeople(
     read({
       employees: new Map([
-        [CN, employee({ displayName: "Ahmed Abdelhady" })],
-        [PD, employee({ displayName: "Ahmed Abdelhady" })],
+        [CN, employee({ displayName: "Ahmed Abdelbaky" })],
+        [PD, employee({ displayName: "Ahmed Abdelbaky" })],
       ]),
       offers: [
-        offer({ candidate_name: "Ahmed Abdelhady", employee_hr_id: "CN-0001" }),
-        offer({ candidate_name: "Ahmed Abdelhady", employee_hr_id: "PD-0002" }),
+        offer({ candidate_name: "Ahmed Abdelbaky", employee_hr_id: "CN-0001" }),
+        offer({ candidate_name: "Ahmed Abdelbaky", employee_hr_id: "PD-0002" }),
       ],
     }),
   );
@@ -227,7 +227,7 @@ export function runHiringDocsTrackerTests() {
   assert.match(trackerReminder(people[2], "The Company") ?? "", /bring them to HR/);
   assert.equal(trackerReminder(record(everything), "The Company"), null, "nobody is chased once everything is in");
   assert.equal(trackerReminder(people[1], "The Company"), null, "nor before they have answered");
-  const greeted = buildTrackerPeople(read({ offers: [offer({ candidate_name: "Mosheer Abdelhady Fouda", salutation_name: " Dr Mosheer " })] }))[0];
+  const greeted = buildTrackerPeople(read({ offers: [offer({ candidate_name: "Mosheer Abdelbaky Fouda", salutation_name: " Dr Mosheer " })] }))[0];
   assert.equal(greeted.salutation, "Dr Mosheer", "the row carries how the offer letter addressed them");
   assert.match(trackerReminder({ ...people[0], salutation: "Dr Mosheer" }, "The Company") ?? "", /^Hello Dr Mosheer,/, "the reminder greets them as their offer letter did");
   assert.match(heldMessage, /^Hello Held Person,/, "and by their own name when the letter named nobody");

@@ -38,7 +38,7 @@ function seat(overrides: Partial<AuTreeRow> & Pick<AuTreeRow, "seat_id" | "seat_
 
 const NAMES: Record<string, string> = {
   "A-12": "Ali Mohamed",
-  "B-110": "Hanafi Atef Soad Atef",
+  "B-110": "Hanafi Adly Soad Adly",
   "DM-1": "Giza District Manager",
   "DM-3": "Delta District Manager",
   "PD-0029": "Amir Magdy",
@@ -96,7 +96,7 @@ export function runOrganogramNsmChartFixesTests() {
   assert.deepEqual(
     handover.map((row) => [row.hrId, row.displayName]),
     [
-      ["B-110", "Hanafi Atef Soad Atef"],
+      ["B-110", "Hanafi Adly Soad Adly"],
       ["PD-0029", "Amir Magdy"],
     ],
     "both people on a seat in handover keep their OWN HR id — the leaver is never drawn with her successor's",
