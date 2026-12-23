@@ -150,6 +150,12 @@ const LISTS = {
   there: "موجود موجوده متوفر متوفره متاح متاحه بيتباع يتباع تتباع بتتباع",
   pharmacy: "صيدليه الصيدليه صيدليات الصيدليات",
   inPharmacy: "بالصيدليات بالصيدليه بصيدليات",
+  /** For the pharmacy question alone (ASKS_ABOUT_PHARMACIES), with the ways it is mistyped. */
+  drugstore: "صيدليه الصيدليه صيدليات الصيدليات صيداليه الصيداليه صيداليات الصيداليات صيدلات الصيدلات صيدلبه الصيدلبه",
+  atDrugstore: "بالصيدليات بالصيدليه بصيدليات بصيدليه بالصيداليات بالصيداليه فالصيدليات فالصيدليه",
+  inStock: "موجود موجوده متوفر متوفره متوافر متوافره متاح متاحه متواجد متواجده يوجد بيتباع يتباع تتباع بتتباع",
+  /** The one chain the reply names. Another chain by its name is a person's to answer: Phoenix does not know it is there. */
+  ezaby: "العزبي عزبي",
   address: "المكان عنوان العنوان عنوانكم عنوانكو مكانكم مكانكو فرعكم فروعكم الفرع الفروع المقر مقركم محلكم",
   branch: "فرع فروع محل",
   ship: "شحن الشحن شحنها توصيلها توصيله توصيل التوصيل ديلفري الديلفري دليفري الدليفري دليفيري الدليفيري",
@@ -514,6 +520,26 @@ const ORDER_IF_A_QUESTION: readonly string[] = [
   "delivery|shipping to? @place? available?",
 ];
 
+/**
+ * IS IT IN PHARMACIES? (owner, 23 Dec 2026: "Yes, send it") A comment that asks this and names no price gets the pharmacy reply
+ * and not the prices. 🔴 IT COUNTS WITH NO QUESTION MARK: most who ask write "موجود في الصيدليات" and stop there, and "yes, in the
+ * big chains" harms nobody it reaches by mistake. "مش موجود في الصيدليات" is in no shape: somebody who looked and did not find
+ * it is a person's to answer.
+ */
+const ASKS_ABOUT_PHARMACIES: readonly string[] = [
+  "#it? @thing? #inStock|#get? في|ف #drugstore #ezaby? عادي|كلها? @to?",
+  "#it? @thing? #inStock|#get? #atDrugstore عادي|كلها? @to?",
+  "#it? @thing? #inStock|#get? #atDrugstore|#drugstore ولا منكم|اونلاين|عندكم|عندكو|النت بس?",
+  "#it? @thing? #inStock|#get? في|ف #drugstore ولا منكم|اونلاين|عندكم|عندكو|النت بس?",
+  "#it? @thing? #inStock|#get? في|ف|ب? اي|انهي #drugstore @to?",
+  "#it? @thing? #inStock|#get? في|ف|ب? #drugstore ايه|اي @to?",
+  "في|ف|ب اي|انهي #drugstore #get|#inStock? @to?",
+  "ايه|اي? #drugstore المتوفر|المتوفره|الموجود|الموجوده|اللي فيها|بها|فيه?",
+  "#it? @thing? #inStock|#get? فين|منين في|ف #drugstore @to?",
+  "#it? @thing? #inStock|#get في|ف #ezaby @to?",
+  "is? it|this|satoslim? available|sold|found in|at? the|any? pharmacies|pharmacy",
+];
+
 /** They ask only as the whole comment; inside a longer one they are said to somebody else ("اطلبو يا جماعه", "خصم منين"). */
 const WHOLE_COMMENT = new Set(["اطلب", "اشتري", "منين", "order", "buy", "pm", "dm"]);
 
@@ -546,6 +572,7 @@ const groups = new Map(Object.entries(GROUPS).map(([name, written]) => [name, sh
 const PRICE = 1;
 const ORDER = 2;
 const LOOSE = 4;
+const PHARMACY = 8;
 const PLAIN = 0;
 const shapes: ReadonlyArray<{ shape: readonly Item[]; adds: number; question: boolean }> = (
   [
@@ -555,6 +582,7 @@ const shapes: ReadonlyArray<{ shape: readonly Item[]; adds: number; question: bo
     [ASKS_TO_ORDER, ORDER, false],
     [PRICE_IF_A_QUESTION, PRICE, true],
     [ORDER_IF_A_QUESTION, ORDER, true],
+    [ASKS_ABOUT_PHARMACIES, PHARMACY, false],
   ] as const
 ).flatMap(([written, adds, question]) => shapesOf(written).map((shape) => ({ adds, question, shape })));
 
@@ -586,17 +614,15 @@ const MEANS_SOMETHING_ELSE = [
 ];
 
 /**
- * True when the whole comment is shapes Phoenix knows, and at least one of them asks. `flat` is normaliseArabic's text;
- * `question` = it carries a question mark or "هل", without which a statement is not an ask.
+ * Every way the WHOLE comment can be read as shapes Phoenix knows, as what those shapes add up to; empty when a word is left
+ * over. The pharmacy shapes count only for whoever asks for them, so they never change what is a price question.
  */
-export function asksForThePrice(flat: string, question: boolean): boolean {
+function whatIsAsked(flat: string, question: boolean, pharmacies: boolean): { arabic: string; asked: readonly number[] } {
   // "el", "w", "and" and a و on its own add nothing. "ايوه", "يلا" and "نعم" only open a sentence.
   const said = flat.split(" ").filter((word) => !/^(?:el|il|al|bel|w|and|و)$/.test(word));
   const words = (/^(?:اه|ايوه|ايوا|يلا|نعم|yes)$/.test(said[0] ?? "") ? said.slice(1) : said).map(readings);
-  if (words.length === 0) return false;
   const arabic = said.map((word) => FRANCO.get(word) ?? word).join(" ");
-  if (WHOLE_COMMENT.has(arabic)) return true;
-  if (MEANS_SOMETHING_ELSE.some((other) => other.test(arabic))) return false;
+  if (words.length === 0 || MEANS_SOMETHING_ELSE.some((other) => other.test(arabic))) return { arabic, asked: [] };
 
   const seen = new Map<string, number[]>();
   const groupEnds = (name: string, from: number): number[] => {
@@ -625,12 +651,26 @@ export function asksForThePrice(flat: string, question: boolean): boolean {
   };
 
   // Every place a row of shapes can stop, and what was said on the way there.
-  const usable = shapes.filter((shape) => question || !shape.question);
+  const usable = shapes.filter((shape) => (question || !shape.question) && (pharmacies || shape.adds !== PHARMACY));
   const reached = Array.from({ length: words.length + 1 }, () => new Set<number>());
   reached[0]?.add(PLAIN);
   reached.forEach((here, from) => {
     if (here.size === 0 || from === words.length) return;
     for (const { adds, shape } of usable) for (const end of shapeEnds(shape, from)) for (const before of here) reached[end]?.add(before | adds);
   });
-  return [...(reached[words.length] ?? [])].some((all) => (all & PRICE) !== 0 || all === ORDER);
+  return { arabic, asked: [...(reached[words.length] ?? [])] };
+}
+
+/**
+ * True when the whole comment is shapes Phoenix knows, and at least one of them asks. `flat` is normaliseArabic's text;
+ * `question` = it carries a question mark or "هل", without which a statement is not an ask.
+ */
+export function asksForThePrice(flat: string, question: boolean): boolean {
+  const { arabic, asked } = whatIsAsked(flat, question, false);
+  return WHOLE_COMMENT.has(arabic) || asked.some((all) => (all & PRICE) !== 0 || all === ORDER);
+}
+
+/** True when the whole comment asks whether it is in pharmacies, perhaps how to order too, and never what it costs. */
+export function asksAboutPharmacies(flat: string, question: boolean): boolean {
+  return whatIsAsked(flat, question, true).asked.some((all) => all === PHARMACY || all === (PHARMACY | ORDER));
 }

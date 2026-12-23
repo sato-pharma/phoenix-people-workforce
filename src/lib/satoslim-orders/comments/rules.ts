@@ -8,6 +8,7 @@
  *   2. A comment that asks the price, the details or how to order, AND NOTHING ELSE (./reader.ts), gets ONE private
  *      message: the offers and a link to order. One the rules do not understand is read twice more (./readings.ts), and
  *      gets it only when both readings say the same.
+ *      One that asks only whether it is in pharmacies gets the owner's pharmacy reply instead (23 Dec 2026: "Yes, send it").
  *   3. A comment about health, a complaint, a shop asking for a quantity, or anything still not understood is NEVER
  *      answered. It is listed for the team, and that person gets no automatic message at all.
  *   4. Anything else (thanks, a tag, a joke) is left alone and not kept.
@@ -87,6 +88,11 @@ const STORE_PRODUCT = "https://satoslim.myeasyorders.com/products/SatoSlim";
 /** The campaign name on the link, so the orders these replies bring are counted. */
 export const COMMENT_CAMPAIGN = "comment_reply";
 
+/** The same words for a person to copy, with the store's plain address. */
+export function pharmacyReplyToCopy(): string {
+  return SATOSLIM_PHARMACY_REPLY.replaceAll("{link}", STORE_PRODUCT);
+}
+
 export function commentOrderLink(platform: CommentPlatform): string {
   return `${STORE_PRODUCT}?utm_source=${platform}&utm_medium=comment&utm_campaign=${COMMENT_CAMPAIGN}`;
 }
@@ -104,6 +110,14 @@ export function commentOffersText(): string {
 /** {offers} and {link} are filled at send time. The shipping is the store's own 75 EGP to every governorate. */
 export const SATOSLIM_DEFAULT_COMMENT_REPLY =
   "أهلاً بيك 💚 دي أسعار ساتوسليم:\n{offers}\nالشحن 75 جنيه لأي محافظة، والدفع عند الاستلام.\nاطلب من هنا:\n{link}\nولو عندك أي سؤال عن الطلب، اكتبه لنا هنا.";
+
+/**
+ * Is it in pharmacies? 🔒 The owner approved these words (23 Dec 2026, "Approve the reply") and that Phoenix sends them ("Yes, send
+ * it"): a changed letter needs his new yes. It names El Ezaby, the chain he named, and says ring the branch first, because the
+ * sales files hold the chain's total and never which branch has a box.
+ */
+export const SATOSLIM_PHARMACY_REPLY =
+  "أيوه 💚 ساتوسليم موجود في سلاسل صيدليات كبيرة زي العزبي. اتصلوا بالفرع الأول واتأكدوا إنه متوفر.\nولو عايزينه لحد البيت، اطلبوه من هنا والدفع عند الاستلام: {link}";
 
 export function commentReplyText(body: string, platform: CommentPlatform): string {
   return body.replaceAll("{offers}", commentOffersText()).replaceAll("{link}", commentOrderLink(platform)).trim();
@@ -167,7 +181,7 @@ export const COMMENT_TEAM_WORDS: Record<CommentTeamReason, string> = {
 export const COMMENT_INSTAGRAM_CLOSED = "instagram closed";
 
 export function commentTeamWords(reason: string | null): string {
-  if (reason === COMMENT_INSTAGRAM_CLOSED) return "a price question on Instagram, where Meta does not let Phoenix send the message";
+  if (reason === COMMENT_INSTAGRAM_CLOSED) return "a price or pharmacy question on Instagram, where Meta does not let Phoenix send the message";
   return COMMENT_TEAM_WORDS[reason as CommentTeamReason] ?? "for a person to read";
 }
 
@@ -229,7 +243,7 @@ export type SatoslimComment = {
 };
 
 /** `later`: the same person's other comment is answered first, or Meta neither named them nor allowed a reply yet. Nothing is written, so the next run looks again. */
-export type CommentPlan = { comment: SatoslimComment; status: "reply" | "team" | "skipped" | "later"; reason: string | null };
+export type CommentPlan = { comment: SatoslimComment; status: "reply" | "team" | "skipped" | "later"; reason: string | null; /** The pharmacy reply goes, not the prices. */ about?: "pharmacies" };
 
 export const COMMENT_SKIP_WORDS = {
   answered: "Meta says this comment cannot get another private message, most likely because the page's own automatic message already went.",
@@ -239,6 +253,9 @@ export const COMMENT_SKIP_WORDS = {
   team: "This person also wrote something the team must answer, so no automatic message goes.",
   unnamed: "Meta did not say who wrote it, or that a private reply may go, so nobody was messaged.",
 } as const;
+
+/** Beside a message that was the pharmacy reply and not the prices. */
+export const COMMENT_PHARMACY_SENT = "It asks only about pharmacies, so it gets the pharmacy reply.";
 
 /** Beside a message the two readings (./readings.ts) decided, so he can always tell which ones those were. */
 export const COMMENT_READ_TWICE = "Read twice more, and both readings found a price question.";
@@ -313,7 +330,8 @@ export function planComments(input: {
     else if (now - at > COMMENT_MAX_AGE_MS) skip(COMMENT_SKIP_WORDS.late);
     else {
       if (person) answeredNow.add(person);
-      plans.push({ comment, reason: twice ? COMMENT_READ_TWICE : null, status: "reply" });
+      if ("about" in verdict && verdict.about) plans.push({ about: verdict.about, comment, reason: COMMENT_PHARMACY_SENT, status: "reply" });
+      else plans.push({ comment, reason: twice ? COMMENT_READ_TWICE : null, status: "reply" });
     }
   }
   return plans;

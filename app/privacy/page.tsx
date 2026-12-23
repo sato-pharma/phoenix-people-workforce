@@ -48,12 +48,12 @@ export default function PrivacyPolicyPage() {
       <p className="mt-2 text-text">
         Satoslim is a food supplement of Sato Pharma. When you comment on one of its posts or advertisements on Facebook
         or Instagram, Meta gives us the text of your public comment, when you wrote it, a link to it and Meta&apos;s
-        identifier for you (on Instagram, your username). We use them only to answer you: if you ask the price or how to
-        order, you may get one private message from us, and other questions go to a member of our team. Only the staff
+        identifier for you (on Instagram, your username). We use them only to answer you: if you ask the price, how to
+        order or whether it is sold in pharmacies, you may get one private message from us, and other questions go to a member of our team. Only the staff
         who look after these comments can see them.
       </p>
       <p className="mt-2 text-text">
-        We keep the comments that ask the price and the ones our team must answer. Phone numbers, email addresses and
+        We keep the comments that ask the price or about pharmacies, and the ones our team must answer. Phone numbers, email addresses and
         @names are taken out of the text we keep. We delete the text and the link after 30 days, or after 90 days if your
         comment went to our team. We delete Meta&apos;s identifier for you after 8 days, or when our team answers you if
         that is later, and after 90 days at the latest. What stays is the comment&apos;s own number, its dates and what was

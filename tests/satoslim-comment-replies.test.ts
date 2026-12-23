@@ -14,7 +14,8 @@
 //     comments in ./support/satoslim-comment-corpus.ts; a refusal is a pause of half an hour and three tries at most; one
 //     comment the database will not take never costs the others their answer; Meta hiding everything is not a quiet day;
 //   · (23 Dec 2026, the first morning) a permission refused on Instagram never holds Facebook back: a person answers there;
-//   · (the same day) the ready answers to health questions are the owner's approved words, and Phoenix never sends one.
+//   · (the same day) the ready answers to health questions are the owner's approved words, and Phoenix never sends one;
+//   · (the same day, "Yes, send it") a comment that asks only about pharmacies gets his pharmacy reply and not the prices.
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -24,14 +25,15 @@ import { resolveEmployeePortalNavVisibility } from "../src/lib/employee-portal/n
 import { notificationPolicySource } from "../src/lib/notifications/policy.ts";
 import { canAnswerSatoslimComments, canManageSatoslimWhatsApp } from "../src/lib/satoslim-orders/access.ts";
 import { facebookCommentFrom, readSatoslimComments, sendPrivateReply, type CommentReading, type GraphFetch } from "../src/lib/satoslim-orders/comments/meta.ts";
-import { readComment } from "../src/lib/satoslim-orders/comments/reader.ts";
-import { COMMENT_READY_ANSWERS } from "../src/lib/satoslim-orders/comments/ready-answers.ts";
+import { readComment, worthReadingAgain } from "../src/lib/satoslim-orders/comments/reader.ts";
+import { COMMENT_PHARMACY_ANSWER, COMMENT_READY_ANSWERS } from "../src/lib/satoslim-orders/comments/ready-answers.ts";
 import {
   answersSince,
   closedPlatforms,
   COMMENT_INSTAGRAM_CLOSED,
   COMMENT_PAUSE_MS,
   COMMENT_PERSON_KEPT_MS,
+  COMMENT_PHARMACY_SENT,
   COMMENT_REPLY_MAX_BYTES,
   COMMENT_SENDS_PER_DAY,
   COMMENT_SENDS_PER_RUN,
@@ -48,6 +50,7 @@ import {
   planComments,
   refusalKind,
   SATOSLIM_DEFAULT_COMMENT_REPLY,
+  SATOSLIM_PHARMACY_REPLY,
   type CommentSendResult,
   type CommentSettings,
   type SatoslimComment,
@@ -58,7 +61,7 @@ import { ringTeamBell } from "../src/lib/satoslim-orders/comments/team-bell.ts";
 import { SATOSLIM_META_PAGE_ID } from "../src/lib/satoslim-orders/meta/health-shape.ts";
 import { SATOSLIM_OFFERS } from "../src/lib/satoslim-orders/whatsapp/rules.ts";
 import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
-import { A_PERSON_ANSWERS, COMPLAINT, GETS_THE_REPLY, HEALTH, LEFT_ALONE, NEVER_THE_REPLY, PASSED_ON, WHOLESALE } from "./support/satoslim-comment-corpus.ts";
+import { A_PERSON_ANSWERS, ASKS_PHARMACIES, COMPLAINT, GETS_THE_REPLY, HEALTH, LEFT_ALONE, NEVER_THE_REPLY, NOT_THE_PHARMACY_REPLY, PASSED_ON, WHOLESALE } from "./support/satoslim-comment-corpus.ts";
 
 export const NOW = new Date("2026-12-23T12:00:00.000Z");
 export const minutesAgo = (minutes: number): string => new Date(NOW.getTime() - minutes * 60_000).toISOString();
@@ -375,7 +378,7 @@ async function testAudit(): Promise<void> {
   const deadThere = world([comment("بكام", { platform: "instagram" }), comment("بكام")], [refusal(190)]);
   const deadRun = await runSatoslimCommentReplies(deadThere.deps);
   assert.ok(deadRun.ran && deadRun.connection === "refused" && sends(deadThere).length === 1 && deadThere.saved[0]?.nextSendAt, "a dead token is both channels' trouble, wherever it shows first");
-  assert.match(commentTeamWords(COMMENT_INSTAGRAM_CLOSED), /price question on Instagram/, "the team's list says why it is there");
+  assert.match(commentTeamWords(COMMENT_INSTAGRAM_CLOSED), /price or pharmacy question on Instagram/, "the team's list says why it is there");
 
   // Meta's own fault for a moment: the person waits for the next run, and three in a row stop the run.
   assert.deepEqual([refusalKind(1), refusalKind(2), refusalKind(1200), refusalKind(10900)], ["passing", "passing", "passing", "answered"]);
@@ -975,6 +978,34 @@ async function testSecondLook(): Promise<void> {
   assert.equal([...keptCommentText("😀".repeat(400))].length, 300, "cut between characters, never inside one");
 }
 
+/** "Is it in pharmacies?" gets the reply the owner approved, never the prices, and never in place of them (23 Dec 2026). */
+async function testPharmacies(): Promise<void> {
+  const about = (text: string): string => {
+    const verdict = readComment(text);
+    return verdict.action === "reply" ? (verdict.about ?? "prices") : verdict.action;
+  };
+  assert.ok(ASKS_PHARMACIES.length > 30 && NOT_THE_PHARMACY_REPLY.length > 28, "the lists are there");
+  assert.deepEqual(ASKS_PHARMACIES.filter((text) => about(text) !== "pharmacies"), [], "each of these asks only about pharmacies");
+  assert.deepEqual(NOT_THE_PHARMACY_REPLY.filter((text) => about(text) === "pharmacies"), [], "and none of these does");
+  assert.deepEqual(NOT_THE_PHARMACY_REPLY.filter((text) => about(text) === "none"), [], "nor is one of them left alone");
+  assert.deepEqual([...HEALTH, ...COMPLAINT, ...WHOLESALE, ...LEFT_ALONE, ...NEVER_THE_REPLY, ...PASSED_ON].filter((text) => about(text) === "pharmacies"), [], "nor anything Phoenix may never answer");
+  assert.deepEqual(GETS_THE_REPLY.filter((text) => about(text) === "pharmacies" && !/صيدل/.test(text)), [], "and the price stays the answer to a price question");
+  assert.equal(worthReadingAgain("موجود في الصيدليات"), false, "it is understood, so no reading is paid for");
+
+  assert.deepEqual(commentReplyViolations(SATOSLIM_PHARMACY_REPLY), [], "it passes the guard every message passes");
+  const texts: string[] = [];
+  const asked = [comment("موجود في الصيدليات"), comment("بكام"), comment("متوفر في العزبي؟", { platform: "instagram" })];
+  const ran = world(asked, [], { send: async (_token, _id, text) => (texts.push(text), { ok: true }) });
+  await runSatoslimCommentReplies(ran.deps);
+  assert.equal(texts.length, 3, "everybody is answered once");
+  assert.equal(texts.filter((text) => text === commentReplyText(SATOSLIM_PHARMACY_REPLY, "facebook")).length, 1, "the pharmacy question on Facebook");
+  assert.equal(texts.filter((text) => text === commentReplyText(SATOSLIM_PHARMACY_REPLY, "instagram")).length, 1, "the one on Instagram, with its own link");
+  assert.equal(texts.filter((text) => text === commentReplyText(SATOSLIM_DEFAULT_COMMENT_REPLY, "facebook")).length, 1, "and the price question gets the prices");
+  const plan = planComments({ comments: [comment("موجود في الصيدليات")], known: new Set(), now: NOW, people: new Set(), since: { facebook: minutesAgo(60), instagram: minutesAgo(60) }, withTeam: new Set() });
+  assert.deepEqual(plan.map(({ about: which, reason, status }) => [which, reason, status]), [["pharmacies", COMMENT_PHARMACY_SENT, "reply"]], "and the page says which reply went");
+  assert.match(readFileSync("src/components/admin/satoslim/satoslim-comment-replies-panel.tsx", "utf8"), /commentReplyText\(SATOSLIM_PHARMACY_REPLY, "facebook"\)/, "he sees its words beside the prices");
+}
+
 /** The six answers the owner approved word for word (23 Dec 2026, "Approve all five", then the liver), for a person to copy. */
 function testReadyAnswers(): void {
   assert.deepEqual(COMMENT_READY_ANSWERS.map((answer) => answer.key), ["pregnancy", "breastfeeding", "kidney", "liver", "diabetes", "other"]);
@@ -986,10 +1017,17 @@ function testReadyAnswers(): void {
     assert.doesNotMatch(text, /(?<!مش )مناسب/, "it never says that Satoslim suits somebody");
     assert.ok(commentReplyBytes(text) <= COMMENT_REPLY_MAX_BYTES, "and it fits one Instagram message");
   }
-  for (const asked of ["بكام وانا عندي كبد", "ينفع لمرضى الكبد", "السعر لو عندي كبد دهني", "بكام وانزيمات الكبد عندي عاليه", "كبدي تعبان بكام"]) {
-    assert.deepEqual(readComment(asked), { action: "team", why: "health" }, `${asked}: a liver question goes to a person, never to the price`);
+  for (const asked of ["بكام وانا عندي كبد", "ينفع لمرضى الكبد", "السعر لو عندي كبد دهني", "بكام وانزيمات الكبد عندي عاليه", "كبدي تعبان بكام", "موجود في الصيدليات وانا عندي كبد"]) {
+    assert.deepEqual(readComment(asked), { action: "team", why: "health" }, `${asked}: a liver question goes to a person, never to the prices or the pharmacy reply`);
   }
+  const pharmacy = COMMENT_PHARMACY_ANSWER.text;
+  assert.equal(createHash("sha256").update(pharmacy).digest("hex").slice(0, 16), "8c54f1f57a5f371e", "the pharmacy answer was approved too (23 Dec 2026): a changed letter needs the owner's new yes");
+  assert.match(pharmacy, /اتصلوا بالفرع الأول/, "nobody is sent to a branch that may have none");
+  assert.doesNotMatch(pharmacy, /علاج|دواء|آمن|طبيعي|فعال|حرق|تخسيس|مضمون|وزن|كيلو|كل الصيدليات|[0-9٠-٩]/, "no promise, no weight, no price, and never every pharmacy");
+  assert.ok(commentReplyBytes(pharmacy) <= COMMENT_REPLY_MAX_BYTES, "and it fits one Instagram message");
   const panel = readFileSync("src/components/admin/satoslim/satoslim-comment-ready-answers.tsx", "utf8");
+  assert.match(panel, /\[\.\.\.COMMENT_READY_ANSWERS, COMMENT_PHARMACY_ANSWER\]/, "the page lists the health answers and the pharmacy one");
+  assert.match(panel, /\{ANSWERS\.map\(/, "and draws that list");
   assert.match(readFileSync("src/components/admin/satoslim/satoslim-comment-lists.tsx", "utf8"), /^\s*<SatoslimCommentReadyAnswers \/>$/m, "they stand on the page beside who is waiting");
   assert.doesNotMatch(panel, /fetch\(|<textarea|<input|contentEditable/i, "the panel copies and sends nothing");
   assert.doesNotMatch(panel, /rounded|overflow-x-auto|overflow-x-scroll|min-w-\[|truncate|line-clamp/, "square edges, no sideways scroll, text wraps");
@@ -1001,6 +1039,7 @@ function testPrivacyPage(): void {
   const page = readFileSync(new URL("../app/privacy/page.tsx", import.meta.url), "utf8").replace(/&apos;/g, "'").replace(/\s+/g, " ");
   const personDays = COMMENT_PERSON_KEPT_MS / (24 * 60 * 60 * 1000);
   for (const sentence of [
+    "if you ask the price, how to order or whether it is sold in pharmacies, you may get one private message from us",
     `We delete the text and the link after ${COMMENT_LISTED_DAYS} days, or after ${COMMENT_TEAM_DAYS} days if your comment went to our team.`,
     `We delete Meta's identifier for you after ${personDays} days, or when our team answers you if that is later, and after ${COMMENT_TEAM_DAYS} days at the latest.`,
   ]) assert.ok(page.includes(sentence), `the privacy page must say: ${sentence}`);
@@ -1019,6 +1058,7 @@ export async function runSatoslimCommentRepliesTests(): Promise<void> {
   await testReadingPages();
   await testMeta();
   await testStore();
+  await testPharmacies();
   testReadyAnswers();
   testPrivacyPage();
 }

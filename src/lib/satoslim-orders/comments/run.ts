@@ -32,6 +32,7 @@ import {
   nobodyOpen,
   planComments,
   refusalKind,
+  SATOSLIM_PHARMACY_REPLY,
   type CommentConnection,
   type CommentPlan,
   type CommentPlatform,
@@ -562,7 +563,7 @@ async function sendReplies(
     // Every try counts, refused or not: a refusal is a call to Meta too.
     room -= 1;
     out.tried += 1;
-    const result = await deps.send(input.pageToken, plan.comment.id, commentReplyText(still.replyBody, plan.comment.platform));
+    const result = await deps.send(input.pageToken, plan.comment.id, commentReplyText(plan.about === "pharmacies" ? SATOSLIM_PHARMACY_REPLY : still.replyBody, plan.comment.platform));
     if (result.ok) {
       unsureInARow = 0;
       failedInARow = 0;
