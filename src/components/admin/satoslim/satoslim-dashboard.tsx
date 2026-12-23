@@ -1,15 +1,17 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { BadgeCheck, Banknote, Boxes, ClipboardList, Download, Eye, MessageCircle, PackageCheck, ReceiptText, RotateCcw, ShoppingBag, TrendingUp, TriangleAlert, Users } from "lucide-react";
+import { BadgeCheck, Banknote, Boxes, ClipboardList, Download, Eye, MessageCircle, MessageSquareReply, PackageCheck, ReceiptText, RotateCcw, ShoppingBag, TrendingUp, TriangleAlert, Users } from "lucide-react";
 
 import { AdminCallout, AdminPageHero, AdminStatCard, AdminTableShell } from "@/components/admin/admin-design-system";
 import { SatoslimReturnsUpload } from "./returns-upload";
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxFieldClassName, phxLabelClassName } from "@/components/ui/form-tokens";
 import type { PhoenixRole } from "@/lib/auth/permissions";
-import { canManageSatoslimWhatsApp, canSeeSatoslimAdSpend, canSeeSatoslimMetaHealth, canViewSatoslimChats } from "@/lib/satoslim-orders/access";
-import { readSatoslimAdSpendView } from "@/lib/satoslim-orders/meta/ad-spend";
+import { canAnswerSatoslimComments, canManageSatoslimWhatsApp, canSeeSatoslimAdSpend, canSeeSatoslimMetaHealth, canViewSatoslimChats } from "@/lib/satoslim-orders/access";
+import { readSatoslimAdCompareView } from "@/lib/satoslim-orders/meta/ad-compare";
+import { readAdCostsOrNull, readSatoslimAdSpendView } from "@/lib/satoslim-orders/meta/ad-spend";
 import { readSatoslimMetaHealthView } from "@/lib/satoslim-orders/meta/health";
 import { statusLabel } from "@/lib/satoslim-orders/normalize";
+import { shopNowView } from "@/lib/satoslim-orders/shop-now-shape";
 import { readSatoslimSummary } from "@/lib/satoslim-orders/summary";
 import { isSyncQuietNote } from "@/lib/satoslim-orders/sync-plan";
 import {
@@ -23,8 +25,9 @@ import {
   satoslimPeriodOf,
   type SatoslimPeriod,
 } from "@/lib/satoslim-orders/summary-shape";
-import { readSatoslimVisitorSteps } from "@/lib/satoslim-orders/visitor-steps";
-import { visitorStepsView } from "@/lib/satoslim-orders/visitor-steps-shape";
+import { visitorCampaignsView } from "@/lib/satoslim-orders/visitor-campaigns-shape";
+import { readSatoslimShopNow, readSatoslimVisitorSteps } from "@/lib/satoslim-orders/visitor-steps";
+import { finishedWindow, visitorStepsView, visitorWindow } from "@/lib/satoslim-orders/visitor-steps-shape";
 
 /**
  * Satoslim online sales dashboard (owner, 6 Dec 2026): the orders placed on the agency's Easy Orders store, copied every
@@ -130,7 +133,9 @@ function FitTable({ columns, rows, empty, wide = false }: { columns: Column[]; r
               {row.slice(1).map((cell, cellIndex) => (
                 <div key={cellIndex} className="min-w-0">
                   <dt className="text-xs text-slate-500">{columns[cellIndex + 1]?.label}</dt>
-                  <dd className="break-words tabular-nums text-slate-800">{cell}</dd>
+                  <dd className="break-words tabular-nums text-slate-800">
+                    <CellLines text={cell} />
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -157,6 +162,39 @@ const visitorColumns = (first: string): Column[] => [
   { label: "Orders per 100 visitors", width: "16%", align: "right" },
 ];
 
+const campaignColumns: Column[] = [
+  { label: "Campaign", width: "28%" },
+  { label: "Visitors", width: "11%", align: "right" },
+  { label: "Saw the product", width: "12%", align: "right" },
+  { label: "Started the form", width: "12%", align: "right" },
+  { label: "Placed the order", width: "12%", align: "right" },
+  { label: "Orders per 100 visitors", width: "12%", align: "right" },
+  { label: "Cost per visitor", width: "13%", align: "right" },
+];
+
+/** "In the shop right now" (owner, 23 Dec 2026): the last 30 minutes, for every seat, whenever the period holds today. */
+async function SatoslimShopNow() {
+  const view = shopNowView(await readSatoslimShopNow());
+  return (
+    <AdminTableShell title="In the shop right now" description="The last 30 minutes, counted by Google Analytics on the shop itself. Open the page again for a newer count.">
+      {view.notice ? (
+        <div className="p-4">
+          <AdminCallout tone="warning">
+            <span>{view.notice}</span>
+          </AdminCallout>
+        </div>
+      ) : (
+        <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
+          {view.cards.map((card, index) => {
+            const { icon: Icon, tone } = VISITOR_CARDS[index % VISITOR_CARDS.length];
+            return <AdminStatCard key={card.label} icon={<Icon className="h-5 w-5" />} label={card.label} value={card.value} description={card.description} tone={tone} size="compact" />;
+          })}
+        </div>
+      )}
+    </AdminTableShell>
+  );
+}
+
 const VISITOR_TITLE = "Where the shop's visitors leave";
 const VISITOR_DESCRIPTION =
   "Counted by Google Analytics on the shop itself, whatever brought the visitor. A visitor whose browser blocks counting is missed, so the store's own orders stay the true count.";
@@ -166,8 +204,13 @@ const VISITOR_DESCRIPTION =
  * of Google when the page opens, so it is drawn after the rest and never holds the page; every word and figure is built
  * in src/lib/satoslim-orders/visitor-steps-shape.ts, and nothing unread is a zero.
  */
-async function SatoslimVisitorSteps({ from, to, orderDays }: { from: string; to: string; orderDays: Array<{ day: string; orders: number }> | null }) {
-  const view = visitorStepsView({ read: await readSatoslimVisitorSteps(from, to), from, to, orderDays, now: new Date() });
+async function SatoslimVisitorSteps({ from, to, orderDays, seesSpend }: { from: string; to: string; orderDays: Array<{ day: string; orders: number }> | null; seesSpend: boolean }) {
+  const window = visitorWindow(from, to);
+  const finished = window ? finishedWindow(window, cairoToday()) : null;
+  // The spend is asked for only when this seat may see it.
+  const [read, costs] = await Promise.all([readSatoslimVisitorSteps(from, to), seesSpend && finished ? readAdCostsOrNull(finished.from, finished.to) : null]);
+  const view = visitorStepsView({ read, from, to, orderDays, now: new Date() });
+  const campaigns = seesSpend && read?.state === "read" && view.cards.length > 0 ? visitorCampaignsView({ campaigns: read.steps.campaigns, finished, costs }) : null;
 
   return (
     <section aria-label={VISITOR_TITLE} className="space-y-5">
@@ -197,6 +240,22 @@ async function SatoslimVisitorSteps({ from, to, orderDays }: { from: string; to:
           <AdminTableShell title="Visitors by source" description="What brought each visitor to the shop. Someone who came from two places is counted in both.">
             <FitTable columns={visitorColumns("Source")} rows={view.sources} empty="Google has not named the sources of these days yet." />
           </AdminTableShell>
+          {campaigns ? (
+            <AdminTableShell
+              title="Visitors by campaign"
+              description="Which ad brings buyers and which brings people who leave. The cost is Meta's spend divided by the visitors its link brought; TikTok's spend is not in Phoenix. Only the Super Admin sees this table."
+            >
+              <div className="space-y-1 p-4 text-sm text-slate-600">
+                {campaigns.notices.map((notice) => (
+                  <p key={notice} className="break-words">
+                    {notice}
+                  </p>
+                ))}
+                {campaigns.verdict ? <p className="break-words font-semibold text-slate-900">{campaigns.verdict}</p> : null}
+              </div>
+              {campaigns.rows.length > 0 ? <FitTable wide columns={campaignColumns} rows={campaigns.rows} empty="" /> : null}
+            </AdminTableShell>
+          ) : null}
           <AdminTableShell
             title={view.spans.by === "month" ? "Visitors by month" : "Visitors by day"}
             description={`Newest first, in Cairo days. Someone who came ${view.spans.by === "month" ? "in two months is counted in both" : "on two days is counted on both"}, so these add up to more than the total above.`}
@@ -289,6 +348,59 @@ async function SatoslimAdCosts({ from, to }: { from: string; to: string }) {
           <FitTable wide columns={adCostColumns(view.daily.by === "month" ? "Month" : "Day")} rows={view.daily.rows} empty="Meta reports no spend in this period." />
         </AdminTableShell>
       ) : null}
+    </section>
+  );
+}
+
+const adCompareColumns = (first: string): Column[] => [
+  { label: first, width: "22%" },
+  { label: "Spent", width: "17%", align: "right" },
+  { label: "Orders", width: "9%", align: "right" },
+  { label: "Same money on the rest", width: "14%", align: "right" },
+  { label: "Since the start", width: "17%" },
+  { label: "Last 4 weeks", width: "21%" },
+];
+
+/**
+ * "The same money, the same weeks" (owner, 23 Dec 2026): is a place, an age or a campaign really dearer, or was it only
+ * spending when every ad was dear? It covers the ads' whole life, never the period chosen above: one week or month judged
+ * alone misled him and his ads team. Every word and figure is built in src/lib/satoslim-orders/meta/ad-compare-shape.ts.
+ */
+async function SatoslimAdCompare() {
+  const view = await readSatoslimAdCompareView();
+
+  return (
+    <section aria-label="Which ads are really dearer">
+      <AdminTableShell
+        title="Which ads are really dearer"
+        description="Each part of the ads beside the orders the same money brought on the rest of them in the same weeks, so a dear month counts against every ad alike. It covers all their time, not the period chosen above. Orders here are Meta's own count after a click on an ad, because the store cannot tell the place or the age."
+      >
+        {view.notices.length > 0 ? (
+          <div className="space-y-3 p-4">
+            {view.notices.map((notice) => (
+              <AdminCallout key={notice.text} tone={notice.tone}>
+                <span>{notice.text}</span>
+              </AdminCallout>
+            ))}
+          </div>
+        ) : null}
+        {view.tables.map((table) => (
+          <div key={table.key} className="border-t border-slate-200 first:border-t-0">
+            <div className="space-y-1 px-4 pb-3 pt-4">
+              <h3 className="text-sm font-semibold text-slate-900">{table.title}</h3>
+              <p className="break-words text-sm text-slate-600">{table.description}</p>
+              <ul className="space-y-1 pt-1 text-sm text-slate-800">
+                {table.verdicts.map((verdict) => (
+                  <li key={verdict} className="break-words" dir="auto">
+                    {verdict}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <FitTable wide columns={adCompareColumns(table.first)} rows={table.rows} empty="Nothing to compare yet." />
+          </div>
+        ))}
+      </AdminTableShell>
     </section>
   );
 }
@@ -454,6 +566,13 @@ export async function SatoslimDashboard({
             <Link href={`${basePath}/chats`} className={phxButtonGhostClassName}>
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
               WhatsApp chats
+            </Link>
+          ) : null}
+          {/* The Super Admin has the whole comments page in the head of this one. */}
+          {canAnswerSatoslimComments(role, hrId) && !canManageSatoslimWhatsApp(role) ? (
+            <Link href={`${basePath}/comments`} className={phxButtonGhostClassName}>
+              <MessageSquareReply className="h-4 w-4" aria-hidden="true" />
+              Comments to answer
             </Link>
           ) : null}
           <a href={`/api/admin/satoslim/orders/export?from=${from}&to=${to}`} download className={phxButtonGhostClassName}>
@@ -624,6 +743,17 @@ export async function SatoslimDashboard({
       )}
 
       {/* Every seat of this page sees the visitors. Google is asked after the page is drawn, so it never holds the figures above. */}
+      {to >= today ? (
+        <Suspense
+          fallback={
+            <AdminTableShell title="In the shop right now" description="The last 30 minutes, counted by Google Analytics on the shop itself.">
+              <p className="p-4 text-sm text-slate-600">Reading the live count from Google.</p>
+            </AdminTableShell>
+          }
+        >
+          <SatoslimShopNow />
+        </Suspense>
+      ) : null}
       <Suspense
         key={`visitors-${from}-${to}`}
         fallback={
@@ -632,11 +762,13 @@ export async function SatoslimDashboard({
           </AdminTableShell>
         }
       >
-        <SatoslimVisitorSteps from={from} to={to} orderDays={read.ok ? read.summary.days : null} />
+        {/* The campaign table inside carries the ad spend, so it is the Super Admin's alone. */}
+        <SatoslimVisitorSteps from={from} to={to} orderDays={read.ok ? read.summary.days : null} seesSpend={canSeeSatoslimAdSpend(role)} />
       </Suspense>
 
       {/* What the ads cost is the Super Admin's alone too: not drawn, and not read, for any other seat. */}
       {canSeeSatoslimAdSpend(role) ? <SatoslimAdCosts from={from} to={to} /> : null}
+      {canSeeSatoslimAdSpend(role) ? <SatoslimAdCompare /> : null}
 
       {/* Meta account health is the Super Admin's alone (owner, 8 Dec 2026): not drawn, and not read, for any other seat. */}
       {canSeeSatoslimMetaHealth(role) ? <SatoslimMetaHealth role={role} /> : null}

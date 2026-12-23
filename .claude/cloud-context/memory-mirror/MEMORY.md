@@ -33,10 +33,13 @@
 
 ## Inbox — new notes land here
 
-- [Satoslim ad advice: judge on lifetime, read the ad text first](satoslim-ad-advice-judged-on-lifetime.md) - 23 Dec; three pieces of advice taken back (Flex, Menna- Broad budget, men 35 to 54); Audience Network held.
-- [Google Analytics counts the Satoslim shop's visitors since 23 Dec](satoslim-shop-visitors-google-analytics.md) - 23 Dec, his picks; 🔴 Google's "user-provided data" on the shop's tag stays OFF; the order step is proven by the first real order (01:32); the dashboard section is PR 1434.
+- [Satoslim courier link: set aside](satoslim-courier-link-set-aside.md) - 23 Dec, his word "neglect"; never offer it again unless he raises it.
+- 🔴 [Never tell him about the AI credits](never-tell-him-about-the-ai-credits.md) - 23 Dec, his word: he tops them up himself; never in a reply, a Next step line or a recap, in any session.
+- [Localhost ROI figures need one switch](localhost-roi-needs-the-fact-table-switch.md) - 23 Dec; `NEXT_PUBLIC_SMI_USE_FACT_TABLES=true` in the spare’s `.env.local`; without it 129,096 shows for 178,260; add it again after a spare rebuild.
+- [Satoslim ad advice: judge on lifetime, read the ad text first](satoslim-ad-advice-judged-on-lifetime.md) - 23 Dec; all four pieces of advice taken back (Flex, Menna- Broad budget, men 35 to 54, closing Audience Network); compare month by month, never a lifetime average alone.
+- [Google Analytics counts the Satoslim shop's visitors since 23 Dec](satoslim-shop-visitors-google-analytics.md) - 23 Dec, his picks; 🔴 Google's "user-provided data" on the shop's tag stays OFF; the order step is proven by the first real order (01:32); the dashboard section is PR 1434; the live count and visitors by campaign (his eyes only) are PR 1443.
 - [Customer phones: 1,175 filled from clear clinic boards; the old list is refused](customer-phones-from-clinic-boards-2026-12-23.md) - 23 Dec, his choice; a one-time fill, a phone the rep types always wins; 🔴 never offer the old iReports360 phones again (one number sits on 262 doctors).
-- [Facebook hiring forms use the Sato Pharma Page](facebook-hiring-forms-use-the-sato-pharma-page.md) - 23 Dec, his choice; off until he stores the Meta token and app secret; the Page number is read then, never asked of him.
+- [Facebook hiring forms use the SATO PHARMA Page](facebook-hiring-forms-use-the-sato-pharma-page.md) - 23 Dec, his choice; terms accepted and FOUR forms live on Meta (03:28 Cairo); 🔴 Phoenix makes the forms itself (PR 1445), never send him to build one on Meta; waits for his first advert.
 - [Satoslim report hours wait for Dr Anwar](satoslim-report-timing-waits-for-dr-anwar.md) - 23 Dec, his word: change, add or offer nothing on midnight against morning until Dr Anwar confirms.
 - [**"Check my email" = `node ~/.claude/tools/mailbox.mjs`**](read-the-owners-mailbox-with-mailbox-mjs.md) - 22 Dec; reads omar.anwar@satopharma.com (list, search, open one, stays unread); it works, never ask him for the server or password; it cannot send or delete.
 - [Ghada Mohamed’s returned sheet: 190 links, 102 of 103 at 2+](ghada-mohamed-returned-sheet-links-2026-12-22.md) - 22 Dec; 🔴 two shops of different names pinned at ONE Google place are offered as NEITHER: check the place id is free before pinning at a street or landmark.
@@ -44,7 +47,7 @@
 - [No reminder for waiting hiring candidates](no-reminder-for-waiting-hiring-candidates.md) - 22 Dec; he declined it, never offer it again.
 - [Samir Saad’s returned sheet: 7 links, 83 of 84 at 2+](samir-saad-returned-sheet-links-2026-12-22.md) - 22 Dec; Dr بهاء محمد الشيخ got Bloom, Mall of Arabia (EPDA 22198299) and holds 1; no second coded shop within 1.5 km. Potential sheet back 17:10: 14 saved, 83/84 with a potential. 17:55 his ruling: بهاء needs 1 pharmacy only (PR 1419, ONE_PHARMACY_CUSTOMERS); the DB refuses any link past 1,500 m. 18:59 his potential saved: 84/84.
 - [Anti-Infective reps ranked by potential accuracy against the July–November closing](anti-infective-potential-accuracy-ranking-2026-12-22.md) - 22 Dec; accuracy × √(list size); entries are about thirty times the linked pharmacies’ sales; 324 doctors saved at zero are counted apart. His rules: bought at or above the entry = 100%, shared pharmacies stay split; CNS ranked the same way.
-- [Satoslim comment replies are built and merged but OFF](satoslim-comment-replies-wait-for-meta.md) - 22 Dec, PR 1425; waiting for Meta's access, the token he sets himself, and his yes to the Arabic wording; whether Facebook names the commenter is unproven.
+- [Satoslim comment replies are live but OFF; the deep audit is PR 1432](satoslim-comment-replies-wait-for-meta.md) - 23 Dec; waiting for Meta's access, the token he sets himself, and his yes to the Arabic wording; two AI readings that must agree are measured, not built; one alone is not safe.
 
 
 

@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 
-import { readJsonBody, satoslimActor, satoslimApiError, satoslimWhatsAppForbidden } from "@/app/api/admin/satoslim/whatsapp/_lib/http";
+import { readJsonBody, satoslimActor, satoslimApiError, satoslimProblem, satoslimWhatsAppForbidden } from "@/app/api/admin/satoslim/whatsapp/_lib/http";
 import { writeAuditLog } from "@/lib/admin/audit";
 import { resolveAccessContext } from "@/lib/auth/server";
 import type { CommentSettingsPatch } from "@/lib/satoslim-orders/comments/rules";
+import { commentSwitchProblem, previewSatoslimComments } from "@/lib/satoslim-orders/comments/run";
 import { loadCommentSettings, saveCommentSettings } from "@/lib/satoslim-orders/comments/store";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 
@@ -13,6 +14,9 @@ export const dynamic = "force-dynamic";
 /**
  * The private replies to Facebook and Instagram comments: the switch, the two channels and the wording. Super Admin
  * only, the same gate as the WhatsApp bot, because it changes what the public is sent. Sends nothing itself.
+ *
+ * `{ "check": true }` reads the last 24 hours on Meta and answers what Phoenix would do with each comment; it saves and
+ * sends nothing. Turning the switch ON asks Meta the same first, and is refused when Meta does not answer.
  */
 export async function POST(request: Request) {
   try {
@@ -23,6 +27,8 @@ export async function POST(request: Request) {
     if (forbidden) return forbidden;
 
     const body = await readJsonBody(request);
+    if (body.check === true) return NextResponse.json({ preview: await previewSatoslimComments() });
+
     const patch: CommentSettingsPatch = {
       enabled: typeof body.enabled === "boolean" ? body.enabled : undefined,
       facebookOn: typeof body.facebookOn === "boolean" ? body.facebookOn : undefined,
@@ -30,6 +36,10 @@ export async function POST(request: Request) {
       replyBody: typeof body.replyBody === "string" ? body.replyBody : undefined,
     };
     const before = await loadCommentSettings();
+    if (patch.enabled === true && !before.enabled) {
+      const problem = await commentSwitchProblem(before);
+      if (problem) return satoslimProblem(problem, 409);
+    }
     const settings = await saveCommentSettings(patch, access.hrId ?? null);
     await writeAuditLog({
       actorLoginId: satoslimActor(access),
