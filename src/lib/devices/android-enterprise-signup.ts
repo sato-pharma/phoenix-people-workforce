@@ -39,6 +39,7 @@ import {
   ANDROID_MANAGEMENT_API,
   AndroidManagementRequestError,
 } from "@/lib/devices/android-web-app";
+import { parseOutsideJson } from "@/lib/http/outside-reply";
 
 /** Where the signup name is parked between Google's redirect and `enterprises.create`. */
 export const SIGNUP_URL_NAME_COOKIE = "phx_amapi_signup";
@@ -148,7 +149,7 @@ async function callGoogle(
       response.status,
     );
   }
-  return text ? (JSON.parse(text) as unknown) : {};
+  return text ? parseOutsideJson(text, "Google") : {};
 }
 
 /** Step 1 — ask Google for the enrolment page the owner will open. */

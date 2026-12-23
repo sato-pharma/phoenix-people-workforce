@@ -11,6 +11,7 @@
 // workload identity federation — nothing else has to change.
 
 import { createSign } from "node:crypto";
+import { readOutsideJson } from "@/lib/http/outside-reply";
 
 const TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets";
@@ -67,7 +68,7 @@ async function mintServiceAccountToken(
   if (!response.ok) {
     throw new Error(`Google token exchange failed (${response.status}): ${await response.text()}`);
   }
-  const payload = (await response.json()) as { access_token?: string };
+  const payload = (await readOutsideJson(response, "Google Sheets")) as { access_token?: string };
   if (!payload.access_token) throw new Error("Google token exchange returned no access_token");
   return payload.access_token;
 }
@@ -145,7 +146,7 @@ async function callSheets(
   if (!response.ok) {
     throw new Error(`Sheets ${init.method} ${path} failed (${response.status}): ${await response.text()}`);
   }
-  return response.json();
+  return readOutsideJson(response, "Google Sheets");
 }
 
 export type SheetTabInfo = { sheetId: number; title: string };

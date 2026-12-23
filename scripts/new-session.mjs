@@ -35,7 +35,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { linkNodeModules } from "./lib/link-node-modules.mjs";
-import { isShaLike, pickMergedPrForTip, removalVerdict } from "./lib/remove-gate.mjs";
+import { OPEN_PR_UNKNOWN, isShaLike, pickMergedPrForTip, removalVerdict } from "./lib/remove-gate.mjs";
+import { GITHUB_OWNER, REPO } from "./required-check-names.mjs";
 import { countUnpushedCommits } from "./repo-doctor-unpushed.mjs";
 import {
   directoriesLinkedThrough,
@@ -586,19 +587,25 @@ if (args.includes("--remove")) {
   // 🔴 AN OPEN PR ON THIS HEAD IS A HARD REFUSAL, WHATEVER ELSE PASSES. Deleting the branch closes
   // that PR and discards the work, and no other signal here can see it: a reused name makes the
   // merged-PR test answer about older work, and the content tests answer about commits rather than
-  // about whether somebody is still waiting on them. Null means gh could not be asked, which is not
-  // "no open PR" — it leaves the strict refusal in place rather than clearing it.
+  // about whether somebody is still waiting on them.
+  //
+  // 🔴 "GITHUB COULD NOT BE ASKED" IS ITS OWN ANSWER, NEVER "NO OPEN PR". This used to return null for
+  // both, and `removalVerdict` read null as no PR — so one failed call let a pushed branch with an open
+  // PR be removed. It is read over REST, never `gh pr list`: that is GraphQL, which a Claude Code cloud
+  // session is refused (HTTP 403), so there the read failed every time. Null now means GitHub answered
+  // "none"; OPEN_PR_UNKNOWN means it did not answer, and the gate refuses on it.
   const openPrOnHead = (() => {
     if (!entry.branch || entry.branch === "(detached)") return null;
     try {
       const out = execFileSync(
         "gh",
-        ["pr", "list", "--head", entry.branch, "--state", "open", "--json", "number", "--jq", ".[0].number"],
+        ["api", `repos/${REPO}/pulls?state=open&head=${GITHUB_OWNER}:${entry.branch}&per_page=1`, "--jq", '.[0].number // "none"'],
         { encoding: "utf8" },
       ).trim();
-      return out && out !== "null" ? out : null;
+      if (out === "none") return null;
+      return /^\d+$/.test(out) ? out : OPEN_PR_UNKNOWN;
     } catch {
-      return null;
+      return OPEN_PR_UNKNOWN;
     }
   })();
 
@@ -709,6 +716,14 @@ if (args.includes("--remove")) {
     unpushed,
   });
 
+  if (verdict.reason === "open-pr-unknown") {
+    console.error("  REFUSED — GitHub could not be asked whether a PR is OPEN on " + entry.branch + ".");
+    fail(
+      "an open PR there is work somebody is still waiting on, and no other check here can see one. " +
+        "Nothing was removed: run this again once `gh api` answers.",
+    );
+  }
+
   if (verdict.reason === "open-pr") {
     console.error("  REFUSED — PR #" + openPrOnHead + " is OPEN on " + entry.branch + ".");
     fail(
@@ -790,7 +805,7 @@ if (args.includes("--remove")) {
     // The registration outlives a folder that is gone; `prune` drops it and touches nothing else.
     git(["worktree", "prune"]);
   } else {
-    console.log("  spreadsheets/PDFs   none untracked");
+    console.log("  documents           none untracked");
     console.log("  uncommitted work    none");
     console.log(
       "  commits vs main     " +

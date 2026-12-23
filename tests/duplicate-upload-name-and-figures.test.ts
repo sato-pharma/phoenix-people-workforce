@@ -207,9 +207,10 @@ function testEverySaveStepComparesTheFiguresItStores() {
       signature: "export async function persistNormalizedBatch(",
       totals: /const totalQty = stored\.totalQty;[\s\S]*const totalValue = stored\.totalValue;/,
       sheetTotals: null,
-      // The door is handed the sheet's rows and returns the same number of rows (EPDA reduces a quantity,
-      // never drops a row — the behaviour is exercised in tests/sales-import-one-door.test.ts).
-      rowCount: { call: "sheetRows.length", insert: "rows.length", alias: "const rows = stored.rows;" },
+      // The door can return MORE rows than the sheet holds (the owner's flat EPDA additions), so the batch
+      // stores the sheet's own count, the one the door compared, beside the door's rows. Until 23 Dec 2026 it
+      // stored `rows.length`, and that file loaded again under another month was not recognised.
+      rowCount: { call: "sheetRows.length", insert: "sheetRows.length", alias: "const rows = stored.rows;" },
     },
   ];
   for (const save of saves) {
@@ -230,7 +231,7 @@ function testEverySaveStepComparesTheFiguresItStores() {
       const storedAs = propertyExpression(insert, column);
       if (argument === "totalRows" && save.rowCount) {
         assert.equal(passed, save.rowCount.call, `${save.signature} must count the rows it hands the door`);
-        assert.equal(storedAs, save.rowCount.insert, `${save.signature} must store the count of the door's rows`);
+        assert.equal(storedAs, save.rowCount.insert, `${save.signature} must store the count the door compared`);
         assert.ok(body.includes(save.rowCount.alias), `${save.signature} must store the door's rows`);
         continue;
       }

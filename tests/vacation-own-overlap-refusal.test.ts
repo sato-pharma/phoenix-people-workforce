@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { ApiError } from "../src/lib/http/api-errors.ts";
+import { approvedHalfDayParts } from "../src/lib/attendance/fingerprint-report.ts";
+import { spreadApprovedLeave } from "../src/lib/vacation/approved-leave-days.ts";
 import { adminVacationWriteError, findOwnLeaveOverlap, ownLeaveOverlapMessage, type OwnLeaveOverlapCandidate } from "../src/lib/vacation/service.ts";
 
 /**
@@ -71,6 +73,22 @@ export function runVacationOwnOverlapRefusalTests() {
     assert.equal(findOwnLeaveOverlap({ candidate: { dayPart: "pm_only", startDate: "2026-12-10", endDate: "2026-12-10" }, existing: am }), null, "PM beside AM on one day passes");
     assert.equal(findOwnLeaveOverlap({ candidate: { dayPart: "am_only", startDate: "2026-12-10", endDate: "2026-12-10" }, existing: am })?.id, "am", "AM twice on one day is refused");
     assert.equal(findOwnLeaveOverlap({ candidate: { dayPart: "full_day", startDate: "2026-12-10", endDate: "2026-12-10" }, existing: am })?.id, "am", "a full day over a half day is refused");
+  }
+
+  // 6b. Both halves can be filed: the unique index keys on the day part, and a day with both halves
+  //     approved is a whole day off, so nobody is judged on a half that is on leave too.
+  {
+    const migration = readFileSync(path.join(process.cwd(), "supabase/migrations/20261223221625_vacation_two_halves_of_one_day.sql"), "utf8");
+    assert.match(migration, /create unique index v2_vacation_requests_no_duplicate_active[^;]*\(employee_hr_id, start_date, end_date, day_part\)/);
+    const half = (day_part: string, day: string) => ({ day_part, employee_hr_id: "B-155", end_date: day, start_date: day, vacation_type: "annual" });
+    const rows = [half("am_only", "2026-12-10"), half("pm_only", "2026-12-10"), half("am_only", "2026-12-13")];
+    const parts = approvedHalfDayParts(rows, "2026-12-01", "2026-12-31");
+    assert.deepEqual([...parts.entries()].map(([key, part]) => [key.slice(-10), part]), [["2026-12-13", "am_only"]], "only the day with one half on leave is judged on the other half");
+    assert.deepEqual(
+      spreadApprovedLeave(rows, { from: "2026-12-01", to: "2026-12-31" }).map((row) => [row.day, row.fullDay]),
+      [["2026-12-10", true], ["2026-12-10", true], ["2026-12-13", false]],
+      "morning off and afternoon off is the day off",
+    );
   }
 
   // 7. Wiring: every path that writes a live request runs the refusal before it writes.
