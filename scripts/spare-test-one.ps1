@@ -86,11 +86,16 @@ if ($pick.Count -gt 10 -and -not $Changed) { throw "'$Test' matches $($pick.Coun
 $list = @(if ($contracts) { '#contracts' }) + @(foreach ($p in $pick) { if (-not $imports[$p.Fn]) { throw "$($p.Fn) is called but its import was not found" }; '{0}|{1}' -f $imports[$p.Fn], $p.Fn })
 Write-Output ("Running {0} test(s) on the spare{1}:" -f $pick.Count, $(if ($contracts) { ', after the contract gates' } else { '' })); $pick | ForEach-Object { Write-Output "  - $($_.Name)" }
 if ($DryRun) { exit 0 }   # -DryRun: show what would run, run nothing
-$b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($list -join "`n")))
+# gzipped (23 Dec 2026): Windows refuses a command over 32,767 characters, and 250 tests by name passed it, so nothing ran.
+$raw = [Text.Encoding]::UTF8.GetBytes(($list -join "`n"))
+$mem = New-Object IO.MemoryStream; $zip = New-Object IO.Compression.GZipStream($mem, [IO.Compression.CompressionMode]::Compress)
+$zip.Write($raw, 0, $raw.Length); $zip.Dispose()
+$b64 = [Convert]::ToBase64String($mem.ToArray())
 $harness = @'
 import { spawnSync } from "node:child_process";
+import { gunzipSync } from "node:zlib";
 import { seedPermissionMatrixWithDefaultsForTests } from "../src/lib/auth/permissions.ts";
-let wanted = Buffer.from(process.env.PHX_ONE ?? "", "base64").toString("utf8").split("\n").filter(Boolean);
+let wanted = gunzipSync(Buffer.from(process.env.PHX_ONE ?? "", "base64")).toString("utf8").split("\n").filter(Boolean);
 let failed = 0;
 if (wanted[0] === "#contracts") {
   wanted = wanted.slice(1);

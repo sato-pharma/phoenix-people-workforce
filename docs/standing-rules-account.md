@@ -181,6 +181,14 @@ Nothing here overrides `CLAUDE.md` — where the two differ, `CLAUDE.md` is curr
   "duplicate" left `env | grep` in a plain terminal empty. It is not a duplicate of
   `promptSuggestionEnabled`: only the variable keeps suggestions on near the usage limit and in the first
   session after an update. An audit removed it on 2026-09-15 and he ordered it back. Never remove either copy.
+- **Close every browser-pane tab you opened once you have what you came for** (added 23 Dec 2026, during the
+  deep audit he asked for: "find safe permanent memory and performance solution"). At 04:50:13 Cairo the "Meta
+  ad spend" session opened TikTok Ads Manager in its browser pane (`[PreviewContext] Opened preview user tab`
+  in `%LOCALAPPDATA%\Claude\Logs\main.log`) and left it there when its work was done. The page ran hidden for
+  two hours at 1.25 of the 12 processor threads (renderer pid 29680, started 04:50:13). The pane's own idle
+  timeout (1,800 s) restarts every time he looks at the session, so it never closed it. No other session's
+  tools can see or close that tab; on his word ("End the page") the one page's process was ended at 06:57:
+  the waiting queue went from 27 to 1 in the same minute. A tab he opened himself, or is reading, is never closed.
 
 ## Compact Instructions
 

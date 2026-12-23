@@ -5,8 +5,8 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 
 | file | bytes | sha256 |
 | --- | --- | --- |
-| `CLAUDE.md` | 12458 | `37c1c6806c49413c` |
-| `docs/standing-rules-account.md` | 29324 | `65dabdd4c3b73a26` |
+| `CLAUDE.md` | 12886 | `b3b04b3a1a2c1981` |
+| `docs/standing-rules-account.md` | 30201 | `7d0a782c368f47d5` |
 | `hooks/cloud-first-router.mjs` | 7416 | `7b674e6f4f2a7109` |
 | `hooks/compact-summary-log.mjs` | 10717 | `d3ce4f14a589b646` |
 | `hooks/dev-server-reaper.mjs` | 44955 | `8c3d38d30cd80ad6` |
@@ -179,7 +179,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-speedup.ps1` | 5106 | `4459848498f3df20` |
 | `scripts/spare-status.ps1` | 4829 | `42ac74eb7778bb9e` |
 | `scripts/spare-telegram.ps1` | 2762 | `6f08e84e95cf8f22` |
-| `scripts/spare-test-one.ps1` | 9895 | `95db3796494314a5` |
+| `scripts/spare-test-one.ps1` | 10271 | `f514cb6155d58260` |
 | `scripts/spare-test.ps1` | 15059 | `50f900c0ccbb8f48` |
 | `scripts/spare-transcribe.ps1` | 3852 | `b850ce1a4b527454` |
 | `scripts/spare-tunnel.ps1` | 12718 | `35d6a82ec492a08f` |

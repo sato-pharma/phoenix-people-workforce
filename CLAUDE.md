@@ -105,6 +105,8 @@ confirm paths with `git worktree list` — another session can switch branches u
 - 🥇 **THE APP IS DRIVEN ONLY WHERE HE CAN WATCH IT** — a dev-server page only in the app's browser pane or his Chrome;
   never headless or backgrounded (`driver.mjs`, `on-spare.ps1`, Playwright); send screenshots as you take them.
 - A dev server dies with the session that started it; stop only one YOUR session started, by PORT — others wait for his word.
+- 🔴 **Close every browser-pane tab YOU opened the moment you have what you came for** (`tabs_close`; 23 Dec 2026: a TikTok
+  Ads tab a finished session left open burned 1.25 of 12 threads, hidden, for two hours); a tab he opened or is using stays.
 - 🔴 **He hears a reply only when he asks** — `hooks/speak-on-request.mjs` speaks on "اقراها"/"بصوتك"/"read it aloud"
   (Egyptian Arabic); never say you cannot speak. Off: `~/.claude/speak/off`.
 - **App slow? Read `~/.claude/scripts/ram-meter/claude-app-watch.txt` first**; "re-archive the stuck sessions" =
@@ -130,6 +132,7 @@ edit `hooks/compact-instructions.txt`, never re-add it here.
   `F:\Claude Scratchpad Archive` (a junction to D: since 15 Dec 2026 — never replace or delete it), `F:\Hiring Posts`,
   `F:\Email Signatures`. Images, CSV, CSS, JSON and patches are not protected.
 - 🔴 **`F:\Phoenix Workforce\Validation Photos` — never delete, move or overwrite anything in it**; only ADD.
+- 🔴 **NO AUTOMATED DELETION** (23 Dec 2026, his word) — never schedule, build or offer a clean-up that deletes by itself; a clean-up runs only when he asks, dry run first.
 - "Is this archived?" is answered by `repo-archive.mjs --verify`, never by a path.
 
 ## Where a rule survives
