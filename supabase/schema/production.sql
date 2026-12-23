@@ -13111,6 +13111,7 @@ declare
   v_hours_set jsonb := '[]'::jsonb;
   v_hours_skipped jsonb := '[]'::jsonb;
   v_target uuid;
+  v_customer_id uuid;
   v_load_id uuid := gen_random_uuid();
 begin
   if v_seat is null or v_line is null or v_actor is null or jsonb_typeof(p -> 'customers') is distinct from 'array' then
@@ -13248,6 +13249,10 @@ begin
       -- 🔴 PENDING AND PLACELESS, which is the window in which the draft has been read by nobody. Once
       -- the rep has validated him the hours are HIS, on his place, and a re-upload must not reach back
       -- and disagree with what he confirmed at the door.
+      -- 🔴 THE SHEET'S OWN ID, WHERE THE LINE CARRIES ONE (23 Dec 2026). Two customers waiting on one list can fold to
+      -- one name, and the name alone gave the hours of both to whichever was created first. The name still has to
+      -- agree, so a line whose name was typed over is not given to the customer it was printed for.
+      v_customer_id := nullif(v_row ->> 'customer_id', '')::uuid;
       v_target := null;
       v_held := null;
       select c.id, c.intake_timings into v_target, v_held
@@ -13255,6 +13260,7 @@ begin
       where c.seat_id = v_seat
         and c.is_test = v_is_test
         and c.status = 'pending'
+        and (v_customer_id is null or c.id = v_customer_id)
         and c.list_type = v_list_type
         and public.phoenix_crm_fold_name(c.name) = public.phoenix_crm_fold_name(v_name)
         and not exists (select 1 from public.phoenix_crm_places pl where pl.customer_id = c.id and pl.status = 'active')
@@ -72391,7 +72397,7 @@ COMMENT ON COLUMN public.phoenix_crm_manager_visits.detail_edited_at IS 'When th
 -- Name: COLUMN phoenix_crm_manager_visits.companions_answered; Type: COMMENT; Schema: public; Owner: postgres
 --
 
-COMMENT ON COLUMN public.phoenix_crm_manager_visits.companions_answered IS 'True when the save carried an answer to "Who went with you", even nobody. False on visits logged before 23 Dec 2026, which fall back to the people the half-day planned.';
+COMMENT ON COLUMN public.phoenix_crm_manager_visits.companions_answered IS 'True when the save carried an answer to "Who went with you", even nobody. False on a visit logged before this was recorded, or saved without an answer.';
 
 --
 -- Name: phoenix_crm_master_decisions; Type: TABLE; Schema: public; Owner: postgres

@@ -67,6 +67,13 @@ import {
   sharedPlanCapRefusal,
 } from "@/lib/phoenix-crm/shared-place-cap";
 
+/**
+ * `trusted_basis.kind` of the place a hospital is given when the building photographed as that hospital is
+ * approved (`phoenix_crm_validate_building_own_customer`, 23 Dec 2026). Not a seat: `shared_place_id` is null
+ * and the building is named in the basis, because a seat's photograph is a timetable and this one is the door.
+ */
+export const APPROVED_BUILDING_BASIS = "approved_building";
+
 // The cap, its sentences and the three kinds live in the light file the plan board reads; every one is
 // still answered from here.
 export { countSharedPlaceDays, SHARED_PLACE_KINDS, SHARED_PLACE_TITLE, sharedPlanCapRefusal };

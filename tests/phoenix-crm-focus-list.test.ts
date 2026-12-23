@@ -206,4 +206,13 @@ export function runPhoenixCrmFocusListTests(): void {
     assert.match(service, /canKeep: !repMode && decides && reviewStatus === "waiting",/, "and only a manager keeps");
     assert.match(service, /review_status: pushedAs === "manager" \? "kept" : "waiting",/, "a manager's own push is kept at once");
   }
+
+  // ── 7. A failed save belongs to the list it was pressed on ─────────────────────────────────────
+  {
+    const tab = stripComments(readFileSync("src/components/phoenix-crm/focus-list-tab.tsx", "utf8"));
+    const [outer, list] = tab.split("function FocusListOf(");
+    assert.match(outer!, /<FocusListOf filters=\{filters\} key=\{`\$\{filters\.seatId\}\|\$\{filters\.from\}\|\$\{filters\.to\}`\}/, "another territory is another screen, so a save still running answers nobody");
+    assert.doesNotMatch(outer!, /useCrmAction\(\)|setAdding/, "and nothing a save touches outlives the list it was pressed on");
+    assert.match(list!, /const action = useCrmAction\(\);\s+const \[adding, setAdding\] = useState\(false\);/, "the save and the Add form both belong to one list");
+  }
 }

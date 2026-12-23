@@ -137,6 +137,21 @@ export function runPhoenixCrmCustomerListBoardTests() {
     "within a group AM (Bahaa) comes before PM, then PM by name (Adel, Amr)",
   );
 
+  // 🔴 PHARMACIES ARE A THIRD LIST, AFTER THE DOCTORS (code review, 23 Dec 2026). The order knew AM and PM
+  // alone, so a doctor against a pharmacy read "after" both ways and a brick came out mixed, in no name order.
+  const withPharmacies = buildGroups([
+    customer({ name: "Zeinab Pharmacy", listType: "Pharmacy", places: [place({ brickId: "BR-1", brickName: "Maadi" })] }),
+    customer({ name: "Samir", listType: "PM", places: [place({ brickId: "BR-1", brickName: "Maadi" })] }),
+    customer({ name: "Aly Pharmacy", listType: "Pharmacy", places: [place({ brickId: "BR-1", brickName: "Maadi" })] }),
+    customer({ name: "Hany", listType: "PM", places: [place({ brickId: "BR-1", brickName: "Maadi" })] }),
+    customer({ name: "Central Hospital", listType: "AM", places: [place({ brickId: "BR-1", brickName: "Maadi" })] }),
+  ]);
+  assert.deepEqual(
+    withPharmacies[0]?.customers.map((c) => c.name),
+    ["Central Hospital", "Hany", "Samir", "Aly Pharmacy", "Zeinab Pharmacy"],
+    "accounts, then doctors by name, then pharmacies by name — whatever order they arrived in",
+  );
+
   // ── displayOrder: bricks first, unmapped localities next, 'No location yet' last ───────────────
   const ordered = displayOrder([
     { key: "none", heading: "No location yet", areaName: null, mapped: false, customers: [] },

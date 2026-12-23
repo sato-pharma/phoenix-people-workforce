@@ -38,10 +38,12 @@ import { forbiddenError, validationError } from "@/lib/http/api-errors";
 import { territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import {
   foldHeader,
+  hoursClosedNote,
   locateExistingColumns,
   locateTemplateColumns,
   readTemplateHoursRows,
   readTemplateRows,
+  STANDING_WAITING,
   TEMPLATE_COLUMNS,
   TEMPLATE_EXISTING_COLUMNS,
   TEMPLATE_EXISTING_REQUIRED_KEYS,
@@ -83,7 +85,7 @@ function assertListLoader(viewer: PhoenixCrmViewer): void {
 /** Where the customer stands, in the words the sheet uses. */
 function standing(status: unknown): string {
   if (status === "active") return "On the list";
-  if (status === "pending") return "Waiting to be validated";
+  if (status === "pending") return STANDING_WAITING;
   if (status === "outside") return "Waiting to be added";
   return "In the Archive";
 }
@@ -118,6 +120,8 @@ export async function buildListTemplateFor(viewer: PhoenixCrmViewer, seatId: unk
         // would have read as closed to hours. Caught before the first upload, 2026-10-05.
         acceptsHours: row.status === "pending" && places.length === 0,
         daysAndHours: hours.length > 0 ? weekTimingsText(hours, false) : null,
+        hoursClosedNote: hoursClosedNote(row.status, places.length > 0),
+        customerId: String(row.id),
         grade: typeof row.grade === "string" ? row.grade : null,
         listType: String(row.list_type ?? ""),
         name: String(row.name ?? ""),
@@ -341,7 +345,7 @@ function readExistingHours(workbook: ExcelJS.Workbook): TemplateHoursRow[] {
 }
 
 function hoursPayload(row: TemplateHoursRow): Row {
-  return { list_type: row.listType, name: row.name, row: row.row, timings: row.timings };
+  return { customer_id: row.customerId, list_type: row.listType, name: row.name, row: row.row, timings: row.timings };
 }
 
 function toPayload(customer: TemplateCustomerRow): Row {
