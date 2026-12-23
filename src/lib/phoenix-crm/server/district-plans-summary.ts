@@ -613,6 +613,13 @@ export function districtRepLeaveLine(rep: Pick<DistrictTeamRep, "leaveDays">, we
   return `On leave ${days.map(districtPlanShortDay).join(", ")}`;
 }
 
+/** The rep's own week in words, naming the day that went back: "Sent", "Sent · Mon 21 back with the rep". */
+export function districtRepWeekLine(rep: Pick<DistrictTeamRep, "weekState" | "notSentDays">): string {
+  const label = DISTRICT_PLAN_REP_WEEK_LABEL[rep.weekState];
+  const back = rep.weekState === "sent" ? (rep.notSentDays ?? []) : [];
+  return back.length > 0 ? `${label} · ${back.map(districtPlanShortDay).join(", ")} back with the rep` : label;
+}
+
 /** The managers with a rep this week, in words: "With Sahar El Gallad, Hany Saad" or "No manager this week". */
 export function districtRepManagersLine(rep: Pick<DistrictTeamRep, "managers" | "vacant">): string {
   if (rep.vacant) return "Seat is vacant";

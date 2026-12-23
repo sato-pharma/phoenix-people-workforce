@@ -24,6 +24,7 @@ import { loadBrickCentroids } from "@/lib/crm/brick-geo";
 import { conflictError, forbiddenError, notFoundError, validationError } from "@/lib/http/api-errors";
 import { parseCapturedFix, parseCustomerPhone } from "@/lib/phoenix-crm/entry-rules";
 import {
+  areaRepNames,
   isSeatlessPlannerKind,
   managerAskStage,
   managerScopeTerritories,
@@ -310,14 +311,18 @@ export type ManagerAreaChoice = { seatId: string; areaName: string; repName: str
 
 /** The areas of these territories, one per area, by name — a vacant one marked, never dropped. */
 export function managerAreaChoices(seats: ReadonlyArray<OrgSeat>, names: ReadonlyMap<string, string>): ManagerAreaChoice[] {
-  const seen = new Set<string>();
-  const out: ManagerAreaChoice[] = [];
+  const areas = new Map<string, OrgSeat[]>();
   for (const seat of seats) {
     const key = seat.areaCode ?? seat.areaName ?? seat.seatId;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const occupant = personKey(seat.occupantHrId);
-    out.push({ seatId: seat.seatId, areaName: seat.areaName ?? territoryName(seat), repName: occupant ? nameOf(names, occupant) : null, vacant: !occupant });
+    areas.set(key, [...(areas.get(key) ?? []), seat]);
+  }
+  const out: ManagerAreaChoice[] = [];
+  for (const group of areas.values()) {
+    // The area stands under its first territory, but it is vacant only when EVERY territory of it is: a region
+    // or line scope can hold a vacant one beside a held one, and every held one names its rep.
+    const first = group[0]!;
+    const repName = areaRepNames(group, (hrId) => nameOf(names, hrId));
+    out.push({ seatId: first.seatId, areaName: first.areaName ?? territoryName(first), repName, vacant: repName === null });
   }
   return out.sort((left, right) => left.areaName.localeCompare(right.areaName));
 }
@@ -339,6 +344,18 @@ export function areaChoiceSeatOf(seats: ReadonlyArray<OrgSeat>, seatId: string |
 /** A territory nobody holds: its list is the previous rep's, and a visit to one of its doctors records where he is. */
 export function isVacantTerritory(seat: Pick<OrgSeat, "occupantHrId"> | null | undefined): boolean {
   return Boolean(seat) && !personKey(seat?.occupantHrId);
+}
+
+/**
+ * 🔴 WHETHER A CUSTOMER OF MANAGER'S OWN LIST IS IN A VACANT AREA. He is filed under his AREA, which stands under its
+ * first territory (`managerAreaChoices`), so the whole area answers: vacant only when every territory of it he reaches
+ * is empty. Every form and every save asks this one question. A rep's customer is on a territory: `isVacantTerritory`.
+ */
+export function isVacantOwnListArea(reach: ReadonlyArray<OrgSeat>, seat: OrgSeat | null | undefined): boolean {
+  if (!seat) return false;
+  const areaKey = (entry: OrgSeat) => entry.areaCode ?? entry.areaName ?? entry.seatId;
+  const area = reach.filter((entry) => areaKey(entry) === areaKey(seat));
+  return (area.length > 0 ? area : [seat]).every((entry) => isVacantTerritory(entry));
 }
 
 export type AreaCustomer = {
@@ -447,7 +464,7 @@ export async function loadAreaCustomers(viewer: PhoenixCrmViewer, raw: { area: u
     })
     .sort((left, right) => compareFoldedNames(left.name, right.name));
   return {
-    area: { seatId: chosen.seatId, areaName: chosen.areaName ?? territoryName(chosen), vacant: isVacantTerritory(chosen) },
+    area: { seatId: chosen.seatId, areaName: chosen.areaName ?? territoryName(chosen), vacant: seats.every((seat) => isVacantTerritory(seat)) },
     repList,
     ownList: ownList.filter((customer) => customer.status === "active"),
   };
@@ -507,7 +524,7 @@ async function nameCandidates(viewer: PhoenixCrmViewer, district: ReadonlyArray<
         detail: [customer.speciality, "Manager's own list", customer.areaName].filter(Boolean).join(" · "),
         // His own list carries the area the customer is in, so it answers vacancy the way a rep seat does.
         // Flatly false left the form asking nothing for a customer the area screen demanded an address for.
-        vacant: isVacantTerritory(seatById.get(customer.areaSeatId ?? "")),
+        vacant: isVacantOwnListArea(district, viewer.org.seats.get(customer.areaSeatId ?? "")),
         seatId: customer.areaSeatId,
         areaSeatId: customer.areaSeatId,
       })),
