@@ -11,6 +11,7 @@ import {
   type ListCounts,
   type VisitsReportRow,
 } from "@/lib/visits-list/rules";
+import { visitsReportPersonLine } from "@/lib/visits-list/people";
 import { loadVisitsReport, loadVisitsReportPeople, type VisitsReport } from "@/lib/visits-list/server";
 
 export const VISITS_REPORT_EXPORT_ROUTE = "/api/admin/visits-list/export";
@@ -54,7 +55,7 @@ export async function VisitsReportScreen({ access, basePath, params }: { access:
           maxDays={VISITS_REPORT_MAX_DAYS}
           people={people.map((person) => ({
             hrId: person.hrId,
-            label: [person.name, [person.jobTitle, person.lineName, person.areaName].filter(Boolean).join(" · ")].filter(Boolean).join(" — "),
+            label: [person.name, visitsReportPersonLine(person)].filter(Boolean).join(" — "),
           }))}
         />
       </section>
@@ -101,7 +102,7 @@ function ReportBody({ report }: { report: VisitsReport }) {
         <div>
           <h2 className="text-lg font-black tracking-tight text-slate-900">{person.name}</h2>
           <p className="mt-1 text-sm text-slate-500">
-            {[person.jobTitle, person.lineName, person.areaName].filter(Boolean).join(" · ")}
+            {visitsReportPersonLine(person)}
           </p>
           <p className="mt-1 text-sm text-slate-600">
             {shortDate(query.fromIso)} to {shortDate(query.toIso)} ·{" "}

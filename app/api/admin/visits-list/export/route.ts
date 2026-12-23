@@ -23,6 +23,7 @@ import {
   visitsReportExportRows,
   visitsReportFileName,
 } from "@/lib/visits-list/rules";
+import { visitsReportPersonLine } from "@/lib/visits-list/people";
 import { loadVisitsReport } from "@/lib/visits-list/server";
 
 export const runtime = "nodejs";
@@ -59,7 +60,7 @@ export async function GET(request: Request) {
       rows: visitsReportExportRows(report.rows),
       sheetName: "Visits",
       subtitle: [
-        [report.person.jobTitle, report.person.lineName, report.person.areaName].filter(Boolean).join(" · "),
+        visitsReportPersonLine(report.person),
         `${shortDate(report.query.fromIso)} to ${shortDate(report.query.toIso)} · ${filters}`,
         `${report.rows.length} visits · ${countsSentence(report.counts)}`,
       ]

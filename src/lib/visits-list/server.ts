@@ -17,12 +17,14 @@
  * this is a history screen, and it says which they are.
  */
 
-import { getEmployeeDirectoryRows, isActiveLifecycleStatus } from "@/lib/employees/employee-directory";
+import { cairoTodayIso } from "@/lib/crm/dates";
+import { getEmployeeDirectoryRows } from "@/lib/employees/employee-directory";
 import { namesByHrId } from "@/lib/employees/names-by-hr-id";
 import { canOpenSubject, type FieldActivityAccess } from "@/lib/field-activity/access";
 import { canonicalHrIdKey, hrIdLookupKeys } from "@/lib/hr-id";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { visitsReportPeople, type VisitsReportPerson } from "@/lib/visits-list/people";
 import {
   brickOptions,
   countByList,
@@ -36,28 +38,10 @@ import {
   type VisitsReportSource,
 } from "@/lib/visits-list/rules";
 
-export type VisitsReportPerson = {
-  hrId: string;
-  name: string;
-  jobTitle: string | null;
-  areaName: string | null;
-  lineName: string | null;
-};
-
-/** The people this viewer may run the report on — the picker IS the scope. */
+/** The people this viewer may run the report on, leavers included (people.ts) — the picker IS the scope. */
 export async function loadVisitsReportPeople(access: FieldActivityAccess): Promise<VisitsReportPerson[]> {
-  const directory = await getEmployeeDirectoryRows();
-  return directory
-    .filter((row) => isActiveLifecycleStatus(row.employmentStatus))
-    .filter((row) => canOpenSubject(access, row.hrId))
-    .map((row) => ({
-      areaName: row.areaName ?? null,
-      hrId: row.hrId,
-      jobTitle: row.jobTitle ?? null,
-      lineName: row.lineName ?? null,
-      name: row.displayName || row.fullName,
-    }))
-    .sort((left, right) => left.name.localeCompare(right.name));
+  const directory = await getEmployeeDirectoryRows({ includeInactive: true });
+  return visitsReportPeople(directory, (hrId) => canOpenSubject(access, hrId), cairoTodayIso());
 }
 
 export type VisitsReport = {
