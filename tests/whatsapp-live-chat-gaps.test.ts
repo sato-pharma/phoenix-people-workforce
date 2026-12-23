@@ -484,6 +484,7 @@ async function whoAppliedAlready(): Promise<void> {
     };
   };
   const chatAbout = (candidateId: string, over: Row = {}): Row => ({ applied_candidate_id: candidateId, completed_at: secondsAgo(50 * DAY), cv_wamid: null, id: SESSION_ID, started_at: secondsAgo(60 * DAY), wa_id: WA_ID, ...over });
+  const WORDS: Record<string, string> = { already_applied: "We already have their CV", new_contact: "asked for their CV as a file", turned_down: "rejected or archived within the last month" };
   const two = [cv(), cv({ candidate_id: OTHER, id: "e-2", provider_message_id: "wamid.cv2" })];
 
   for (const [why, candidate, over, reason] of [
@@ -501,8 +502,7 @@ async function whoAppliedAlready(): Promise<void> {
     const result = await writes(candidate, over);
     assert.deepEqual([result.reason, result.told], [reason, reason === "new_contact" ? 1 : 0], why);
     assert.equal(result.notices.length, 1, `${why}: a person hears about it`);
-    const words = { already_applied: "We already have their CV", new_contact: "asked for their CV as a file", turned_down: "rejected or archived within the last month" }[reason]!;
-    assert.ok(result.notices[0].includes(words), `${why}: ${result.notices[0]}`);
+    assert.ok(result.notices[0].includes(WORDS[reason]), `${why}: ${result.notices[0]}`);
   }
 
   // Who they are cannot be read: nobody is told to send a CV on a guess.
