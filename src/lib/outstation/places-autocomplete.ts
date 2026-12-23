@@ -10,6 +10,7 @@
 // admin's picker and a rep's — which is exactly the kind of divergence nobody notices until the
 // two produce different `to_label` text for the same place.
 
+import { readOutsideJson } from "@/lib/http/outside-reply";
 import type { PlacesPrediction } from "@/lib/outstation/types";
 
 /** Thrown when GOOGLE_MAPS_SERVER_KEY is absent. The routes turn this into a 503, not a 500. */
@@ -68,7 +69,7 @@ export async function fetchPlacePredictions(
     );
   }
 
-  const payload = (await response.json()) as {
+  const payload = (await readOutsideJson(response, "Google Maps")) as {
     suggestions?: Array<{
       placePrediction?: {
         placeId?: string;

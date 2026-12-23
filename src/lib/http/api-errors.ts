@@ -1,4 +1,5 @@
 import { isAbandonedIncomingRequest } from "@/lib/error-monitor/benign-disconnect";
+import { OutsideReplyError } from "@/lib/http/outside-reply";
 import { logError, logInfo } from "@/lib/observability/log";
 
 export class ApiError extends Error {
@@ -125,7 +126,8 @@ export function isInfrastructureError(error: unknown): boolean {
 /**
  * True for the errors the JavaScript engine itself raises for a programming fault. SyntaxError is
  * left out on purpose: `request.json()` raises it for a malformed body, which is the caller's own
- * mistake and stays a 400 (it cannot be told apart from a malformed reply an outside service sent).
+ * mistake and stays a 400. An outside service's malformed reply is named where it is read
+ * (`readOutsideJson`, outside-reply.ts), because once thrown the two look the same.
  */
 export function isRuntimeFault(error: unknown): boolean {
   return (
@@ -167,6 +169,8 @@ export function clientSafeErrorMessage(
     if (options?.report !== false) reportRedactedError(error, fallbackMessage);
     return fallbackMessage;
   }
+  // Its sentence is ours and is shown; the broken reply behind it is still a fault somebody must see.
+  if (error instanceof OutsideReplyError && options?.report !== false) reportOutsideReply(error);
   if (error instanceof Error) return error.message || fallbackMessage;
   return fallbackMessage;
 }
@@ -242,9 +246,19 @@ function reportRedactedError(error: unknown, fallbackMessage: string) {
   });
 }
 
+function reportOutsideReply(error: OutsideReplyError) {
+  logError(error.message, { labels: { event: "outside_reply_unreadable" }, error });
+}
+
 export function toApiError(error: unknown, fallbackMessage: string) {
   if (error instanceof ApiError) {
     return error;
+  }
+
+  // 503 and not 502: Cloudflare replaces an origin's 502 with its own page, and the sentence is lost.
+  if (error instanceof OutsideReplyError) {
+    reportOutsideReply(error);
+    return new ApiError(503, "outside_reply_unreadable", error.message);
   }
 
   if (error instanceof SyntaxError) {

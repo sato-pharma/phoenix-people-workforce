@@ -24,6 +24,7 @@
 
 import { callAnthropicMessages, AnthropicRequestError, hasAnthropicApiKey, resolveAnthropicModel } from "@/lib/ai/anthropic-fallback";
 import { failoverLegTimeoutMs, isOpenAiUnavailable, noteOpenAiAvailable, noteOpenAiUnavailable, OPENAI_FAST_MODEL, OPENAI_STRONG_MODEL, resolveAiProviderMode, shouldFailOverToNextProvider } from "@/lib/ai/openai-client";
+import { readOutsideJson } from "@/lib/http/outside-reply";
 import {
   aiErrorCodeForResponse,
   isQuotaExhaustedBody,
@@ -343,7 +344,7 @@ export async function aiChatJson(
           res.status,
         );
       }
-      const json = (await res.json()) as {
+      const json = (await readOutsideJson(res, "The AI service")) as {
         choices?: { message?: { content?: string } }[];
         usage?: { prompt_tokens?: number; completion_tokens?: number };
       };

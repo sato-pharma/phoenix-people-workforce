@@ -1,4 +1,5 @@
 import { createSign } from "node:crypto";
+import { readOutsideJson } from "@/lib/http/outside-reply";
 
 /**
  * A Google sign-in for a service account and ONE scope (the standard JWT bearer flow).
@@ -49,7 +50,7 @@ export async function mintServiceAccountToken(input: {
     signal: AbortSignal.timeout(input.timeoutMs),
   });
   if (!response.ok) throw new Error(`Google refused the sign-in (${response.status})`);
-  const payload = (await response.json()) as { access_token?: string };
+  const payload = (await readOutsideJson(response, "Google")) as { access_token?: string };
   if (!payload.access_token) throw new Error("Google's sign-in returned no token");
   return payload.access_token;
 }

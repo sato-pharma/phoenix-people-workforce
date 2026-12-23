@@ -46,6 +46,8 @@
 // `alone`: with that key empty, refused or missing they are not made at all. No shared account and no OpenAI is ever
 // asked, because he agreed to that one key paying and to nothing else.
 
+import { readOutsideJson } from "@/lib/http/outside-reply";
+
 type AnthropicEnv = Record<string, string | undefined>;
 
 export const ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages";
@@ -739,7 +741,7 @@ async function callOneAnthropicAccount(
       );
     }
 
-    const json = (await response.json()) as {
+    const json = (await readOutsideJson(response, "The AI service")) as {
       content?: { text?: string; type?: string }[];
       model?: string;
       stop_reason?: string | null;

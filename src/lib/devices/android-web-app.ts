@@ -39,6 +39,7 @@
  */
 
 import { systemDeployment, systemIdentity } from "@/config/system-settings";
+import { parseOutsideJson } from "@/lib/http/outside-reply";
 
 /** The v1 base. There is one global endpoint — no regional variants to get wrong. */
 export const ANDROID_MANAGEMENT_API = "https://androidmanagement.googleapis.com/v1";
@@ -373,7 +374,7 @@ export async function callAndroidManagement(
       response.status,
     );
   }
-  return body ? (JSON.parse(body) as unknown) : {};
+  return body ? parseOutsideJson(body, "Google") : {};
 }
 
 /**

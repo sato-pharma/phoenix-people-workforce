@@ -16,6 +16,7 @@
 // operator can still review and verify manually. An AI outage must not freeze the upload flow.
 
 import ExcelJS from "exceljs";
+import { parseOutsideJson, readOutsideJson } from "@/lib/http/outside-reply";
 
 import { anthropicJson, chatRequestSettings, DEFAULT_AI_MODELS, hasAiProvider, runWithSalesAiFailover, salesAiFailureCodeFor, salesLegOutcome, SalesAiError } from "@/lib/sales/ai/provider";
 import { aiErrorCodeForResponse, recordAiCall } from "@/lib/observability/ai-metrics";
@@ -144,7 +145,7 @@ export async function judgeWithAi(
       });
       throw new SalesAiError(code, `AI request failed (HTTP ${res.status}).`, res.status);
     }
-    const json = (await res.json()) as {
+    const json = (await readOutsideJson(res, "The AI service")) as {
       choices?: { message?: { content?: string } }[];
       usage?: { prompt_tokens?: number; completion_tokens?: number };
     };
@@ -160,7 +161,7 @@ export async function judgeWithAi(
     });
     return json.choices?.[0]?.message?.content ?? "{}";
   }, DEFAULT_AI_MODELS, VERIFY_BUDGET_MS);
-  const parsed = JSON.parse(text) as { items?: AiJudgement[]; summary?: string };
+  const parsed = parseOutsideJson(text, "The AI service") as { items?: AiJudgement[]; summary?: string };
   return { judgements: Array.isArray(parsed.items) ? parsed.items : [], summary: String(parsed.summary ?? "") };
 }
 
