@@ -13,6 +13,7 @@ import {
   listMonthlyClosingPeriods,
 } from "@/lib/sales/monthly-distributor-import";
 import { notifyClosingPublished } from "@/lib/sales/closing-publish-notification";
+import { SalesWorkflowError } from "@/lib/sales/contracts";
 import { assertStoreSplitCurrentBeforePublish } from "@/lib/sales/closing-publish-split-gate";
 import { logError } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -73,6 +74,25 @@ export function assertNotHeadOfficeClosing(line: string | null | undefined): voi
         + "The monthly closing covers CNS, Anti Infective and Pedia.",
     );
   }
+}
+
+/**
+ * Publish only a line and a month the closing offers, and return the line in its own spelling.
+ *
+ * The screen offers nothing else, but the route takes any text: a misspelt line or a month with no
+ * validated file would leave a publication no screen can open, tell its managers it is out, and count
+ * toward the CEO's report. Unpublishing is not gated, for the reason given above.
+ */
+async function requireOfferedClosing(line: string, period: string): Promise<string> {
+  const [lines, periods] = await Promise.all([listMonthlyClosingLines(), listMonthlyClosingPeriods()]);
+  const offered = lines.find((candidate) => normalizeClosingLine(candidate) === normalizeClosingLine(line));
+  if (!offered) {
+    throw new SalesWorkflowError("closing_line_unknown", `"${line}" is not a Monthly Closing line, so nothing was published.`);
+  }
+  if (!periods.includes(period)) {
+    throw new SalesWorkflowError("closing_period_without_data", `No validated sales file exists for ${period}, so nothing was published.`);
+  }
+  return offered;
 }
 
 export type PublishedClosing = {
@@ -360,7 +380,7 @@ export async function publishClosing(input: {
   /** Send the "closing published" email to the line's managers. Defaults to true. */
   notify?: boolean;
 }): Promise<void> {
-  const line = String(input.line ?? "").trim();
+  let line = String(input.line ?? "").trim();
   const period = String(input.period ?? "").trim();
   const normalizedLine = normalizeClosingLine(line);
   if (!normalizedLine || !period) {
@@ -374,6 +394,8 @@ export async function publishClosing(input: {
   // Publishing notifies every sales/product manager and arms the CEO's SoS report, and a sent
   // mail cannot be recalled by unpublishing. See src/lib/sales/closing-period-gate.ts.
   assertClosingPeriodComplete(period);
+
+  line = await requireOfferedClosing(line, period);
 
   // THE CITY SPLIT IS CURRENT BEFORE IT IS FROZEN (audit P4-07, 2026-10-23). Publishing freezes the
   // period's stored split net; a net that had fallen behind today's rows would be frozen as it stood,
@@ -393,7 +415,8 @@ export async function publishClosing(input: {
   // DO NOT add snapshot_* to this payload. On a re-publish the upsert takes the ON CONFLICT branch
   // and writes exactly the columns named here — so naming them would overwrite the published
   // baseline with today's figures, at precisely the moment someone is asking whether the figures
-  // moved. Leaving them out is what makes a re-publish a no-op for the snapshot.
+  // moved. Leaving them out is what makes a re-publish a no-op for the snapshot. A WITHDRAWN month
+  // published again is the one exception, and the database takes it too: trg_publication_retake_snapshot.
   // Pinned by tests/closing-publication-snapshot.test.ts.
   const supabase = getSupabaseAdmin();
   // A WITHDRAWN MONTH PUBLISHED AGAIN IS A NEW PUBLICATION, so it takes a new time. The notice's key

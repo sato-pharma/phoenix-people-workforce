@@ -40090,6 +40090,41 @@ $$;
 ALTER FUNCTION public.phx_prune_retention_run() OWNER TO postgres;
 
 --
+-- Name: phx_publication_retake_snapshot(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_publication_retake_snapshot() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+declare
+  v_snap jsonb;
+begin
+  -- A caller that brought its own baseline with this very update keeps it.
+  if new.snapshot_taken_at is distinct from old.snapshot_taken_at then
+    return new;
+  end if;
+
+  v_snap := public.phx_closing_publication_snapshot(new.line, new.period);
+
+  new.snapshot_units      := (v_snap->>'units')::numeric;
+  new.snapshot_cells      := (v_snap->>'cells')::integer;
+  new.snapshot_breakdown  := v_snap->'breakdown';
+  new.snapshot_taken_at   := now();
+
+  return new;
+end;
+$$;
+
+ALTER FUNCTION public.phx_publication_retake_snapshot() OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_publication_retake_snapshot(); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_publication_retake_snapshot() IS 'BEFORE UPDATE on monthly_closing_publications, ONLY when a withdrawn row is published again: the new publication records its own figures, so a correction made while it was withdrawn is never reported as drift. A re-publish of a live row never reaches it. Added 2026-12-23.';
+
+--
 -- Name: phx_publication_take_snapshot(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -47078,10 +47113,50 @@ CREATE FUNCTION public.phx_sync_sos_run(p_periods text[] DEFAULT NULL::text[]) R
     AS $$
 declare
   v_rows integer := 0;
+  v_files uuid[] := '{}'::uuid[];
+  v_frozen uuid[] := '{}'::uuid[];
   v_batches uuid[] := '{}'::uuid[];
   v_batch uuid;
   v_refreshed integer := 0;
 begin
+  -- The files this run would touch, collected first and judged once each.
+  select coalesce(array_agg(distinct r.batch_id), '{}'::uuid[])
+    into v_files
+  from public.source_of_sales_import_rows r
+  join public.source_of_sales_customer_map m
+    on m.distributor_code = r.distributor_code
+   and m.customer_code = r.client_code
+   and m.active
+   and m.brick_id is not null
+  join public.source_of_sales_bricks b on b.brick_id = m.brick_id
+  where (   r.brick_id    is distinct from b.brick_id
+         or r.area_code   is distinct from b.area_code
+         or r.region_code is distinct from b.region_code )
+    and (p_periods is null or r.invoice_period = any (p_periods));
+
+  -- 🔒 A file holding a row of a line EVER published for its month, or locked, is left whole.
+  -- Judged on the row's own month AND the file's, as sos_import_batch_touches_locked_closing does.
+  with frozen_line as materialized (
+    select p.normalized_line, p.period
+    from public.monthly_closing_publications p
+    union
+    select l.normalized_line, l.period
+    from public.monthly_closing_locks l
+    where l.unlocked_at is null
+  )
+  select coalesce(array_agg(f.batch_id), '{}'::uuid[])
+    into v_frozen
+  from unnest(v_files) as f(batch_id)
+  where exists (
+    select 1
+    from public.source_of_sales_import_rows r
+    join public.source_of_sales_import_batches b on b.id = r.batch_id
+    join frozen_line fl
+      on fl.normalized_line = lower(btrim(regexp_replace(coalesce(r.official_line, ''), '\s+', ' ', 'g')))
+     and fl.period in (r.invoice_period, b.period)
+    where r.batch_id = f.batch_id
+  );
+
   with target as (
     select
       m.distributor_code,
@@ -47113,6 +47188,8 @@ begin
            or r.area_code   is distinct from t.area_code
            or r.region_code is distinct from t.region_code )
       and (p_periods is null or r.invoice_period = any (p_periods))
+      and r.batch_id = any (v_files)
+      and not (r.batch_id = any (v_frozen))
     returning r.batch_id
   )
   select count(*), coalesce(array_agg(distinct batch_id), '{}'::uuid[])
@@ -47127,14 +47204,7 @@ begin
       perform public.phx_refresh_sos_channel_rollup(v_batch);
       perform public.phx_refresh_sos_distributor_product_rollup(v_batch);
       perform public.phx_refresh_monthly_attribution(v_batch);
-      -- THE FIX. The dashboard's own aggregate, refreshed from the rows this run just re-stamped,
-      -- exactly as phx_finalize_sos_batch does at import time. Without it the six refreshes above
-      -- correct every number the closing reads and none of the numbers on screen.
-      --
-      -- Period-safe: phx_refresh_sos_import_summaries recomputes ONLY from this batch's own rows
-      -- (its single outward join is to source_of_sales_bricks, for the brick NAME). It never
-      -- resolves geography at the run date, so it cannot re-date a closed month — the period
-      -- filtering stays where it already is, on the re-stamp above.
+      -- The dashboard's own aggregate, from the rows this run just re-stamped (20260905003000).
       perform public.phx_refresh_sos_import_summaries(v_batch);
       v_refreshed := v_refreshed + 1;
     end loop;
@@ -47150,7 +47220,7 @@ ALTER FUNCTION public.phx_sync_sos_run(p_periods text[]) OWNER TO postgres;
 -- Name: FUNCTION phx_sync_sos_run(p_periods text[]); Type: COMMENT; Schema: public; Owner: postgres
 --
 
-COMMENT ON FUNCTION public.phx_sync_sos_run(p_periods text[]) IS 'Re-stamps source_of_sales_import_rows from the customer map + brick master, then rebuilds the rollups for every batch touched. The UPDATE fires when the brick OR the area code OR the region code differs — gating on brick alone let an area re-parent (same brick, new area) go un-stamped forever, which stranded 14 rows / EGP 5,274.90 in 2026-07 while the sync reported 0 re-stamped. area_name/region_name are written but deliberately NOT in the predicate: no rollup carries a name. Refreshes SEVEN rollups, not six: source_of_sales_import_summaries is the Source of Sales dashboard''s own aggregate, and it was omitted until 20260905003000 — so a mapping correction rebuilt everything the monthly closing reads and nothing the dashboard reads.';
+COMMENT ON FUNCTION public.phx_sync_sos_run(p_periods text[]) IS 'Re-stamps source_of_sales_import_rows from the customer map + brick master, then rebuilds the seven rollups of every file touched. The UPDATE fires when the brick OR the area code OR the region code differs. A file holding a row of a line ever published for its month, or locked, is left whole: a published closing freezes its own line, never the month (owner, 2026-11-10), and a file''s totals can only be rebuilt together.';
 
 --
 -- Name: phx_sync_vacancy_managers_after_org_change(); Type: FUNCTION; Schema: public; Owner: postgres
@@ -97191,6 +97261,12 @@ CREATE TRIGGER trg_publication_freezes_closing AFTER INSERT OR UPDATE ON public.
 CREATE TRIGGER trg_publication_no_delete BEFORE DELETE ON public.monthly_closing_publications FOR EACH ROW EXECUTE FUNCTION public.phx_refuse_publication_delete();
 
 --
+-- Name: monthly_closing_publications trg_publication_retake_snapshot; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER trg_publication_retake_snapshot BEFORE UPDATE ON public.monthly_closing_publications FOR EACH ROW WHEN (((old.unpublished_at IS NOT NULL) AND (new.unpublished_at IS NULL))) EXECUTE FUNCTION public.phx_publication_retake_snapshot();
+
+--
 -- Name: monthly_closing_publications trg_publication_take_snapshot; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
@@ -112960,6 +113036,13 @@ GRANT ALL ON FUNCTION public.phx_prune_retention() TO service_role;
 
 REVOKE ALL ON FUNCTION public.phx_prune_retention_run() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_prune_retention_run() TO service_role;
+
+--
+-- Name: FUNCTION phx_publication_retake_snapshot(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_publication_retake_snapshot() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_publication_retake_snapshot() TO service_role;
 
 --
 -- Name: FUNCTION phx_publication_take_snapshot(); Type: ACL; Schema: public; Owner: postgres

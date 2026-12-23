@@ -108,7 +108,11 @@ async function closedMonthTargetsTests() {
 async function republishTests() {
   const line = "CNS";
   const period = "2026-09";
-  const tables = { monthly_closing_publications: [published("cns", period, { unpublished_at: "2026-10-11T00:00:00.000Z", unpublished_by: "B-10" })] };
+  const tables = {
+    monthly_closing_publications: [published("cns", period, { unpublished_at: "2026-10-11T00:00:00.000Z", unpublished_by: "B-10" })],
+    source_of_sales_import_batches: [{ period, status: "validated" }],
+    source_of_sales_products: [{ active: true, line }],
+  };
   await withPostgrestStandIn({ rpc: {}, tables, unknownRpc: () => ({ body: [], status: 200 }) }, async () => {
     const row = () => tables.monthly_closing_publications[0];
     const first = String(row().published_at);
