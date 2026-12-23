@@ -198,13 +198,12 @@ async function recordOf(candidateId: string): Promise<OnFile | null> {
 }
 
 /**
- * Somebody whose role and salary we have, the first question and the last of the six, and who was not turned down
- * since, has answered before, on this phone or another. A role alone is a chat left half-way, or a Facebook form,
- * unless the record answers all that role is asked: an HR Section Head is never asked the salary.
+ * Somebody whose record answers all that their role is asked, and who was not turned down since, has answered before, on
+ * this phone or another. Anything less is a chat left half-way, a Facebook form, or an answer that ended it.
  */
 async function hasAnsweredBefore(record: OnFile | null): Promise<boolean> {
   if (!record || record.status === "rejected" || record.archived_at || !textOrNull(record.declared_role_family)) return false;
-  return Boolean(textOrNull(record.declared_expected_salary)) || holdsEveryAnswer(sessionPrefillFromCandidate(record));
+  return holdsEveryAnswer(sessionPrefillFromCandidate(record));
 }
 
 type FileAfterAnswers = {

@@ -255,6 +255,9 @@ const printed = (values: Record<string, string>) =>
 
 const HER = { email: "sara@example.test", fullName: "Sara Adel Mahmoud", phone: "01000000001" };
 const HER_ANSWERS = { background: "Pharmacy", role: "medical_rep", salary: "15000" };
+/** What a record holds of somebody who answered all six, some other day. */
+const ALL_SIX = { declared_background: "Pharmacy", declared_expected_salary: "9000", declared_experience: "1 to 3 years", preferred_area_name: "Nasr City", preferred_region_code: "CA" };
+const HIS_OWN_THREE = { cairo: "Yes", car: "No", notice: "A month" };
 const answersOf = (person: Row | undefined) => ({
   background: person?.declared_background, role: person?.declared_role_family, salary: person?.declared_expected_salary,
 });
@@ -366,7 +369,7 @@ async function aFacebookApplicant(): Promise<void> {
 
   // The same for somebody on file some other way, who has answered before: asking again is better than losing the answers.
   const email = "sara@example.test";
-  const known = { ...form, declared_expected_salary: "9000", email, email_norm: email, source: "careers", phone_norm: null };
+  const known = { ...form, ...ALL_SIX, email, email_norm: email, screening_extra_answers: HIS_OWN_THREE, source: "careers", phone_norm: null };
   const again = await reads({ before: ({ tables }) => void tables.ats_candidates.push(known), first: null, page: ["Sara Adel Mahmoud", email], payload: { ...USERNAME.payload, contactName: "Om Youssef" }, session: { ...session, wa_id: USER_ID } });
   assert.equal(again.second, undefined);
   assert.deepEqual([said(again.read), row(again.standIn).applied_candidate_id], [["list"], null]);
@@ -533,14 +536,18 @@ async function onlyWhatTheHourIsFor(): Promise<void> {
   const page = ["Karim Fathy Nabil", "Mobile: 01222222222", "karim@example.test"];
 
   // Already on file with his answers: he was asked before.
-  const known = { archived_at: null, answer_marks: {}, declared_expected_salary: "9000", declared_role_family: "personnel", email: "karim@example.test", email_norm: "karim@example.test", full_name: "Karim Fathy Nabil", id: OTHER_ID, screening_extra_answers: {}, status: "new" };
+  const known = { ...ALL_SIX, archived_at: null, answer_marks: {}, declared_role_family: "medical_rep", email: "karim@example.test", email_norm: "karim@example.test", full_name: "Karim Fathy Nabil", id: OTHER_ID, screening_extra_answers: HIS_OWN_THREE, status: "new" };
   const again = await reads({ before: ({ tables }) => void tables.ats_candidates.push({ ...known }), first: HER, page, ...USERNAME });
   assert.equal(again.second, undefined, "matched, not made again");
   assert.deepEqual(said(again.read), [], "somebody whose answers we have is not asked for them");
-  assert.equal(again.standIn.tables.ats_candidates.find((candidate) => candidate.id === OTHER_ID)?.declared_role_family, "personnel");
+  assert.deepEqual(again.standIn.tables.ats_candidates.find((candidate) => candidate.id === OTHER_ID)?.screening_extra_answers, HIS_OWN_THREE);
 
-  // Turned down before, he is applying again. Or only his role is on file: a chat left half-way, or a Facebook form.
-  for (const over of [{ status: "rejected" }, { archived_at: minutesAgo(9000) }, { declared_expected_salary: null }]) {
+  // Turned down before, he is applying again. Or he stopped half-way, at one of the six or at one of the owner's own
+  // questions, or an answer ended it: his CV is here again, and saying nothing would lose him.
+  for (const over of [
+    { status: "rejected" }, { archived_at: minutesAgo(9000) }, { declared_expected_salary: null }, { preferred_area_name: null },
+    { screening_extra_answers: {} }, { screening_extra_answers: { cairo: "Yes", car: "No" } }, { screening_extra_answers: { ...HIS_OWN_THREE, cairo: "No" } },
+  ]) {
     const before = ({ tables }: StandIn) => void tables.ats_candidates.push({ ...known, ...over });
     assert.deepEqual(said((await reads({ before, first: HER, page, ...USERNAME })).read), ["list"], JSON.stringify(over));
   }
@@ -662,13 +669,15 @@ function tellsOnePersonsCvs(): void {
       ["Osama", "أسماء"], ["Eman", "أيمن"], ["Mona", "منة"], ["كارم", "Kareem"], ["كامل", "Kamal"], ["Alaa", "علا"], ["نصر", "Nasser"], ["Sayed", "سعيد"], ["سالمة", "Salma"],
       ["أكرم", "Ekram"], ["محسن", "Mahasen"], ["أنس", "Ines"], ["حسن", "Hassaan"], ["Amal", "Amaal"], ["Hamad", "Hammad"], ["Ismat", "Esmat"], ["يسرى", "يسري"], ["يسرى", "Yousry"], ["بشرى", "بشري"],
       ["Nour", "Nour El Din"], ["نور", "Nour El-Deen"], ["Alaa", "علاء الدين"], ["Abdel Rahman", "Abdel Rahim"], ["M.", "K."], ["M.", "M."], ["ك.", "م."], ["نبراس", "Nebras"],
+      ["A'laa", "علاء"], ["Said", "سعيد"], ["Ekram", "إكرام"], ["Malak", "ملك"], ["Hassan", "حسن"], ["Hana", "هنا"], ["Hala", "هالة"], ["Amal", "أمل"], ["Sahar", "سحر"], ["حسنى", "حسني"],
+      ["Dr. M.", "Dr. K."], ["د. م.", "د. س."], ["Eng. Dr. S.", ""], ["Dr. M.", ""], ["CV of M.", ""], ["Mrs. M.", ""], ["د. يسرى", "يسري"], ["دكتورة يسرى", "يسري"], ["ص/ يسرى", "Yousry"], ["يُسرى", "يسري"], ["يسـرى", "يسري"], ["د. بشرى", "بشري"],
     ].flatMap(([one, another]) =>
       inCommon.map((shared) => [
         false, { ...shared, fullName: `${one} Adel Mahmoud` }, { ...shared, fullName: `${another} Adel Mahmoud` }, `${one} and ${another}, with ${Object.keys(shared)[0] ?? "nothing"} in common`,
       ] as [boolean, Page, Page, string]),
     ),
-    ...[["Omar", "عمر"], ["Amr", "عمرو"], ["Kareem", "Karim"], ["Samir", "سمير"], ["Amer", "عامر"], ["إيمان", "Iman"], ["A'laa", "علاء"], ["منى", "Mona"], ["Said", "سعيد"], ["سمر", "Samar"], ["عمرو", "Amrou"], ["مريم", "Mariam"], ["آية", "Aya"], ["Alaa Eldin", "علاء الدين"], ["Kamal Eldin", "كمال الدين"], ["Alaa Eldin", "Alaaeldin"], ["Nour El Din", "نور الدين"], ["Nour El-Deen", "Noureddin"], ["Abd El Rahman", "عبد الرحمن"], ["Abdel Rahman", "Abdulrahman"], ["Menna Allah", "منة الله"], ["El Sayed", "سيد"],
-      ["Ekram", "إكرام"], ["Akram", "أكرم"], ["Enas", "إيناس"], ["Yousry", "يسري"], ["Nebras", "Nebras"], ["م. سارة", "Sara"], ["D/ Sara", "سارة"]].map(
+    ...[["Omar", "عمر"], ["Amr", "عمرو"], ["Kareem", "Karim"], ["Samir", "سمير"], ["Amer", "عامر"], ["إيمان", "Iman"], ["منى", "Mona"], ["Saeed", "سعيد"], ["Hassan", "Hasan"], ["Seif", "سيف"], ["سمر", "Samar"], ["عمرو", "Amrou"], ["مريم", "Mariam"], ["آية", "Aya"], ["Alaa Eldin", "علاء الدين"], ["Kamal Eldin", "كمال الدين"], ["Alaa Eldin", "Alaaeldin"], ["Nour El Din", "نور الدين"], ["Nour El-Deen", "Noureddin"], ["Abd El Rahman", "عبد الرحمن"], ["Abdel Rahman", "Abdulrahman"], ["Menna Allah", "منة الله"], ["El Sayed", "سيد"],
+      ["Akram", "أكرم"], ["Enas", "إيناس"], ["Yousry", "يسري"], ["Nebras", "Nebras"], ["م. سارة", "Sara"], ["D/ Sara", "سارة"], ["د. سارة", "Dr. Sara"], ["ص/ مُحمـد", "Mohamed"], ["Yousra", "يسرا"]].map(
       ([one, another]) => [true, { fullName: `${one} Adel Mahmoud` }, { fullName: `${another} Adel Mahmoud` }, `${one} is ${another}`] as [boolean, Page, Page, string],
     ),
     ...[["Mohamed Ali Hassan", "Mohammed Aly Hassan"], ["Ahmed Mostafa Kamel", "Ahmed Moustafa Kamil"], ["Youssef Gamal Tarek", "Yousef Jamal Tareq"]].flatMap(([one, another]) => [
@@ -703,6 +712,7 @@ function tellsOnePersonsCvs(): void {
   // No spelling may stand for two names: a brother's CV would take his sister's answers.
   const spellings = GIVEN_NAME_LINES.flat();
   assert.deepEqual(spellings.filter((spelling, at) => spellings.indexOf(spelling) !== at), []);
+  assert.deepEqual(GIVEN_NAME_LINES.filter((line) => line.length < 2), [], "a name alone on its line says nothing");
   assert.equal(clearlyOneGivenName("", ""), false, "no name is nobody's");
   const unsure = (fullName: string) => ({ fields: { fullName: { confidence: "low" as const, value: fullName } } });
   assert.equal(clearlyOnePersonsCvs(read(HER), unsure("Sara Adel"), "Sara Adel"), false, "the chat's name is not on the page");
@@ -727,6 +737,7 @@ function tellsOnePersonsCvs(): void {
     [false, { fullName: "Sameer Adel Mahmoud", phone: "01000000001" }, "Samer", "+201000000001", "his brother's CV, with the family's number"],
     [false, { fullName: "Sameer Adel Mahmoud" }, "Samer Adel", null, "and with his father's name too"],
     [false, { fullName: "أكرم عادل محمود", phone: "01000000001" }, "Ekram", "+201000000001", "his sister's phone: her name is his but for a vowel"],
+    [false, { fullName: "Adel Mahmoud Hassan" }, "Dr. S. Adel", null, "her father's CV: her own name is only a letter"],
     [true, { fullName: "Kareem Adel Mahmoud" }, "كريم", null, "one name, in either script"],
     [false, HER, "🌸", "+201555555555", "nothing to go by"],
     [false, HER, null, null, "nor here"],

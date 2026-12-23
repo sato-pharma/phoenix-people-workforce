@@ -27,9 +27,8 @@ import { containsArabicLetter } from "@/lib/text/arabic-fold";
 
 /**
  * What people type in front of a name: "Ph. Sara", "Eng/ Karim", "ص/ سارة", "Name: Sara". Counted as a word it is
- * everybody's given name. Any lone letter is one too, unless a vowel mark or an apostrophe follows it: the م of
- * "مُحمد" and the A of "A'laa" are letters of the name. Not here: "السيد", a given name as well, and "Mrs." or
- * "مدام", which can stand before the husband's.
+ * everybody's given name. Any lone letter is one too, unless an apostrophe follows it: the A of "A'laa" is a letter
+ * of the name. Not here: "السيد", a given name as well, and "Mrs." or "مدام", which can stand before the husband's.
  */
 const TITLES = new RegExp(
   `^(?:[^\\p{L}]*(?:${[
@@ -37,12 +36,15 @@ const TITLES = new RegExp(
     "mr|ms|miss|capt|captain|medical|rep|representative|bsc|sc|msc|mba|bachelor|cv|resume|of|name",
     "(?:ال)?(?:دكتور[ةه]?|صيدلي|صيدلاني[ةه]?|كيميائي[ةه]?|مهندس[ةه]?|طبيب[ةه]?|ممرض[ةه]?|محاسب[ةه]?|[اأ]خصائي[ةه]?|[اأ]ستاذ[ةه]?|كابتن|حاج[ةه]?|[اآأ]نس[ةه]|اسم)",
     "السيد[ةه]",
-  ].join("|")})(?![\\p{L}\\p{M}'’\`]))+`,
+  ].join("|")})(?![\\p{L}'’\`]))+`,
   "iu",
 );
 
-/** One alphabet for a name in a fancy font, and nothing in front of it. */
-const untitled = (name: string) => name.normalize("NFKC").replace(TITLES, "");
+/** One alphabet for a name in a fancy font, and no vowel marks or stretched letters: "يُسرى" and "يسـرى" are يسرى. */
+const plain = (name: string) => name.normalize("NFKC").replace(/[\p{M}\p{Cf}ـ]/gu, "");
+
+/** And nothing in front of it. */
+const untitled = (name: string) => plain(name).replace(TITLES, "");
 
 /** "Nour El Din", "Nour Eldeen" and "Noureddin" all end in one word, the way the shared rules expect it. */
 const withOneElDin = (latin: string) => latin.replace(/(?:[ea]l|[eu]d)[\s-]*d(?:i|ee|ie)n(?![a-z])/gi, "eldin");
@@ -62,11 +64,18 @@ function givenNameAsTyped(name: string): string {
   return /^(?:eldin|[au]l+ah)$/.test(words[0] ?? "") ? given + words[0] : given;
 }
 
+/** The letter Egypt writes for a title, once and first: "م. سارة", "ص/ سارة", "D/ Sara". */
+const TITLE_LETTER = /^[^\p{L}]*(?:[دمأاص]|\p{L}(?=\s*[/\\]))(?![\p{L}'’`])/u;
+
 /**
- * Nothing in front but a letter ("M. Adel" is Mohamed or Mona, and Adel their father), or يسرى without its dots, which
- * is Yousry as often as Yousra. A letter Egypt writes for a title ("م. سارة", "D/ Sara") is no part of the name.
+ * Only a letter stands where the given name should ("Dr. M. Adel" is Mohamed or Mona, and Adel their father), or a
+ * name without its dots that is a brother's as often as his sister's: يسرى is Yousry and Yousra.
  */
-const GIVEN_NAME_UNSAID = /^[^\p{L}]*(?:(?![دمأاص])\p{L}(?![\p{L}\p{M}'’`]|\s*[/\\])|(?:يسر|بشر)ى(?!\p{L}))/u;
+function givenNameIsUnsaid(name: string): boolean {
+  const words = plain(name).replace(TITLE_LETTER, "").match(/[\p{L}'’`]+/gu) ?? [];
+  const given = words.find((word) => word.length === 1 || nameWords(word).length > 0) ?? "";
+  return given.length === 1 || /^(?:يسر|بشر|حسن)[ىی]$/u.test(given);
+}
 
 type SameName = (left: string, right: string) => boolean;
 
@@ -77,7 +86,7 @@ const sameGivenName: SameName = (left, right) => {
 
 /** With nothing left to doubt: typed alike, or two spellings on one line of the list (given-names.ts). */
 const surelySameGivenName: SameName = (left, right) =>
-  ![left, right].some((name) => GIVEN_NAME_UNSAID.test(name.normalize("NFKC"))) &&
+  ![left, right].some(givenNameIsUnsaid) &&
   clearlyOneGivenName(givenNameAsTyped(left), givenNameAsTyped(right));
 
 /** "Aly" is Ali, "Moustafa" Mostafa, "Jamal" Gamal: their consonants are the same. For a father's name, never the person's own. */
