@@ -10,6 +10,7 @@ import { readComment } from "./reader";
 import { COMMENT_LOOK_BUDGET, readCommentsTwice } from "./readings";
 import {
   answersSince,
+  closedPlatforms,
   COMMENT_MAX_AGE_MS,
   COMMENT_MIN_AGE_MS,
   COMMENT_PAUSE_MS,
@@ -27,8 +28,7 @@ import {
   commentsToReadAgain,
   DEAD_TOKEN,
   keptCommentText,
-  namelessPlatforms,
-  nobodyNamed,
+  nobodyOpen,
   planComments,
   refusalKind,
   type CommentConnection,
@@ -55,7 +55,8 @@ import { ringTeamBell } from "./team-bell";
  * 🔴 META SAYING "TOO MANY" OR "AGAINST A POLICY" SWITCHES THE REPLIES OFF: the main ad account is one warning from
  * restriction, so Phoenix never pushes on. The Super Admin is told by Telegram, never by email. Until the database has
  * taken the switch as off, this server sends nothing and keeps the lease, so no other server does either.
- * 🔴 WITH NOT ONE NAME FROM META, OR A DEAD TOKEN, NOBODY IS ANSWERED and he is told on that same run.
+ * 🔴 WITH NOT ONE NAME AND NOT ONE "A REPLY MAY GO" FROM META, OR A DEAD TOKEN, NOBODY IS ANSWERED and he is told on
+ * that same run.
  * 🔴 ANY OTHER REFUSAL IS A PAUSE OF HALF AN HOUR, then ONE try, and the rest only after that one goes. A comment is
  * offered to Meta three times at most. Every refusal is written down as it happens, so a run that dies loses nothing.
  * 🔴 A COMMENT THE RULES DO NOT UNDERSTAND IS READ TWICE MORE (./readings.ts), only while a message could really go now.
@@ -222,10 +223,10 @@ function rightSince(settings: CommentSettings): string | null {
   return times.sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1) ?? null;
 }
 
-/** The sentence for a platform where Meta names nobody, or null. */
-function namelessWords(platforms: readonly CommentPlatform[]): string | null {
+/** The sentence for a platform where Meta names nobody and allows no reply, or null. */
+function closedWords(platforms: readonly CommentPlatform[]): string | null {
   if (platforms.length === 0) return null;
-  return `Meta does not say who writes the ${platforms.map((platform) => COMMENT_PLATFORM_LABELS[platform]).join(" and ")} comments, so nobody there is answered. The token most likely needs Advanced Access to read them.`;
+  return `Meta does not say who writes the ${platforms.map((platform) => COMMENT_PLATFORM_LABELS[platform]).join(" and ")} comments and allows no private reply to them, so nobody there is answered. A permission is most likely missing.`;
 }
 
 /** Meta can hide comments by answering with empty lists. Told once, on the run where a whole day turned empty. */
@@ -390,7 +391,7 @@ async function answerComments(deps: CommentRunDeps, settings: CommentSettings, a
   const sent = counts.sent > 0;
   // A pause is over only when a message really goes: until then Meta has not shown that it stopped refusing.
   const unproven = settings.connection === "refused" && settings.nextSendAt !== null && !sent;
-  const nameless = namelessWords(namelessPlatforms(reading.comments));
+  const closed = closedWords(closedPlatforms(reading.comments));
   // The limit frees up one message at a time, so there is nothing to try for a while.
   const dayFull = recent.count + sending.tried >= COMMENT_SENDS_PER_DAY && counts.waiting > 0;
   let found: CommentConnection = "ok";
@@ -398,14 +399,14 @@ async function answerComments(deps: CommentRunDeps, settings: CommentSettings, a
   if (dead) {
     found = "refused";
     detail = readingWords(reading);
-  } else if (nobodyNamed(reading.comments, settings.connection === "refused")) {
+  } else if (nobodyOpen(reading.comments, settings.connection === "refused")) {
     found = "refused";
-    detail = nameless;
+    detail = closed ?? settings.connectionDetail;
   } else if (sending.refused !== null || unproven) {
     found = "refused";
     detail = sending.refused ?? sending.trouble ?? settings.connectionDetail;
   } else {
-    detail = sending.trouble ?? readingWords(reading) ?? nameless ?? sending.lost ?? (dayFull ? `The limit of ${COMMENT_SENDS_PER_DAY} private messages in 24 hours is reached, and ${counts.waiting} more people wait.` : null);
+    detail = sending.trouble ?? readingWords(reading) ?? closed ?? sending.lost ?? (dayFull ? `The limit of ${COMMENT_SENDS_PER_DAY} private messages in 24 hours is reached, and ${counts.waiting} more people wait.` : null);
     found = detail === null ? "ok" : "trouble";
   }
   const paused = sending.pause || reading.busy || dayFull;
@@ -628,7 +629,7 @@ export async function commentSwitchProblem(settings: CommentSettings, overrides:
   if (!reading.ok) return `The replies stay off, because Meta did not let Phoenix read the comments: ${reading.failure.reason}`;
   if (reading.failure && refusalKind(reading.failure.code, reading.failure.subcode) === "blocked") return `The replies stay off, because Meta restricts the page: ${reading.failure.reason}`;
   if (reading.failure && DEAD_TOKEN.has(reading.failure.code)) return `The replies stay off, because Meta no longer takes the access token: ${reading.failure.reason}`;
-  if (nobodyNamed(reading.comments, false)) return `The replies stay off. ${namelessWords(namelessPlatforms(reading.comments)) ?? ""}`.trim();
+  if (nobodyOpen(reading.comments, false)) return `The replies stay off. ${closedWords(closedPlatforms(reading.comments)) ?? "Meta allows no private reply to any comment of the last day."}`;
   return null;
 }
 
@@ -669,7 +670,7 @@ export async function previewSatoslimComments(overrides: Partial<CommentRunDeps>
     ok: true,
     postsAsked: reading.postsAsked,
     postsRead: reading.postsRead,
-    problem: readingWords(reading) ?? namelessWords(namelessPlatforms(reading.comments)),
+    problem: readingWords(reading) ?? closedWords(closedPlatforms(reading.comments)),
     rows: rows.slice(0, PREVIEW_ROWS),
     total: rows.length,
     unread,

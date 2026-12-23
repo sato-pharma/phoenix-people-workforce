@@ -7,8 +7,8 @@
 //   · a permission refusal gives the comment back, "too many" switches the replies off;
 //   · the token never travels in an address, and the only write to Meta is the private reply;
 //   · the reply carries the store's offers and link, and refuses a health claim or a delivery time;
-//   · (audit, 23 Dec 2026) one run at a time; a page Meta restricts is switched off whatever code carries it; nobody Meta
-//     does not name is messaged; a trouble that lasts is told; the switch goes on only when Meta answers; the look before
+//   · (audit, 23 Dec 2026) one run at a time; a page Meta restricts is switched off whatever code carries it; where Meta
+//     hides the writer, a message goes only on its own "a private reply may go", one per comment; a trouble that lasts is told; the switch goes on only when Meta answers; the look before
 //     it sends and saves nothing;
 //   · (the second look, the same night) the reader answers only a comment whose every word it knows, pinned on some 2,800
 //     comments in ./support/satoslim-comment-corpus.ts; a refusal is a pause of half an hour and three tries at most; one
@@ -20,10 +20,11 @@ import { readFileSync } from "node:fs";
 import { resolveEmployeePortalNavVisibility } from "../src/lib/employee-portal/navigation.ts";
 import { notificationPolicySource } from "../src/lib/notifications/policy.ts";
 import { canAnswerSatoslimComments, canManageSatoslimWhatsApp } from "../src/lib/satoslim-orders/access.ts";
-import { readSatoslimComments, sendPrivateReply, type CommentReading, type GraphFetch } from "../src/lib/satoslim-orders/comments/meta.ts";
+import { facebookCommentFrom, readSatoslimComments, sendPrivateReply, type CommentReading, type GraphFetch } from "../src/lib/satoslim-orders/comments/meta.ts";
 import { readComment } from "../src/lib/satoslim-orders/comments/reader.ts";
 import {
   answersSince,
+  closedPlatforms,
   COMMENT_PAUSE_MS,
   COMMENT_PERSON_KEPT_MS,
   COMMENT_REPLY_MAX_BYTES,
@@ -39,7 +40,6 @@ import {
   commentStanding,
   commentTeamWords,
   keptCommentText,
-  namelessPlatforms,
   planComments,
   refusalKind,
   SATOSLIM_DEFAULT_COMMENT_REPLY,
@@ -154,11 +154,25 @@ function testPlan(): void {
   assert.deepEqual(plan([comment("بكام", { at: minutesAgo(20), canReply: false, personId: "x" }), comment("السعر", { personId: "x" })]).map((entry) => entry.reason), [COMMENT_SKIP_WORDS.answered, COMMENT_SKIP_WORDS.person]);
   const split = plan([comment("بكام"), comment("بكام", { platform: "instagram" })], { since: { facebook: since, instagram: minutesAgo(5) } });
   assert.deepEqual(split.map((entry) => entry.comment.platform), ["facebook"], "each channel starts from its own moment");
-  assert.deepEqual(plan([comment("بكام", { personId: null })]).map((entry) => [entry.status, entry.reason]), [["later", COMMENT_SKIP_WORDS.unnamed]], "nobody Meta does not name is messaged, and the next run asks for the name again");
+  assert.deepEqual(plan([comment("بكام", { personId: null })]).map((entry) => [entry.status, entry.reason]), [["later", COMMENT_SKIP_WORDS.unnamed]], "with neither a name nor a yes from Meta nobody is messaged, and the next run asks again");
   const neverNamed = plan([comment("بكام", { at: minutesAgo(24 * 60 + 10), personId: null })], { since: both(minutesAgo(3000)) });
   assert.deepEqual(neverNamed.map((entry) => [entry.status, entry.reason]), [["skipped", COMMENT_SKIP_WORDS.unnamed]], "a buyer nobody named all day is written down, never lost without a word");
-  assert.deepEqual(namelessPlatforms([comment("بكام", { personId: null }), comment("x", { own: true }), comment("y", { platform: "instagram" })]), ["facebook"], "a platform where Meta names nobody is known");
-  assert.deepEqual(namelessPlatforms([comment("بكام", { personId: null }), comment("y")]), [], "one unnamed person is only that person");
+  // 🔴 Facebook hides who writes and still says a private reply may go: then it is one message per comment.
+  const hidden = (text: string, over: Partial<SatoslimComment> = {}) => comment(text, { canReply: true, personId: null, ...over });
+  assert.deepEqual(plan([hidden("بكام")]).map((entry) => [entry.status, entry.reason]), [["reply", null]], "a hidden writer is answered on Meta's own yes");
+  assert.deepEqual(plan([hidden("بكام"), hidden("السعر"), hidden("ينفع للحوامل")], { people: new Set(["facebook:p1"]), withTeam: new Set(["facebook:p2"]) }).map((entry) => entry.status), ["reply", "reply", "team"], "each comment on its own, and health still goes to a person");
+  assert.deepEqual(plan([hidden("بكام", { canReply: false })]).map((entry) => [entry.status, entry.reason]), [["skipped", COMMENT_SKIP_WORDS.answered]], "never against Meta's no");
+  assert.deepEqual(plan([hidden("بكام", { at: minutesAgo(24 * 60 + 10) })], { since: both(minutesAgo(3000)) }).map((entry) => entry.reason), [COMMENT_SKIP_WORDS.late], "nor a day late");
+  const asked = hidden("بكام");
+  assert.equal(plan([asked], { known: new Set([`facebook:${asked.id}`]) }).length, 0, "nor twice under one comment");
+  assert.deepEqual(plan([comment("بكام", { at: minutesAgo(20), canReply: true, personId: "x" }), comment("السعر", { canReply: true, personId: "x" })]).map((entry) => entry.status), ["reply", "later"], "whoever Meta does name still gets one, not two");
+  const read = facebookCommentFrom({ can_reply_privately: true, created_time: "2026-12-23T11:50:00+0000", id: "9_1", message: "بكام" });
+  assert.deepEqual([read?.personId, read?.canReply, read?.own], [null, true, false], "and that is how Meta's answer without a name is read");
+  assert.deepEqual(closedPlatforms([comment("بكام", { personId: null }), comment("x", { own: true }), comment("y", { platform: "instagram" })]), ["facebook"], "a platform where Meta names nobody and says no yes is known");
+  assert.deepEqual(closedPlatforms([comment("بكام", { personId: null }), comment("y")]), [], "one unnamed person is only that person");
+  assert.deepEqual(closedPlatforms([hidden("بكام"), hidden("السعر", { canReply: false })]), [], "hidden names with one yes among them are no fault");
+  assert.deepEqual(closedPlatforms([hidden("بكام", { canReply: false }), hidden("السعر", { canReply: false })]), [], "two the page's own message reached first are an ordinary day");
+  assert.deepEqual(closedPlatforms(["بكام", "السعر", "كام"].map((text) => hidden(text, { canReply: false }))), ["facebook"], "three and not one yes is a missing permission");
 }
 
 type World = { deps: Partial<CommentRunDeps>; bells: string[]; waits: number[]; leases: string[]; log: string[]; saved: Array<Parameters<CommentRunDeps["save"]>[0]>; told: string[] };
@@ -831,7 +845,7 @@ async function testSecondLook(): Promise<void> {
   const nameless = (count: number) => Array.from({ length: count }, () => comment("بكام", { personId: null }));
   const three = world([...nameless(3), comment("اهلا", { own: true, personId: SATOSLIM_META_PAGE_ID })]);
   const threeRun = await runSatoslimCommentReplies(three.deps);
-  assert.ok(threeRun.ran && threeRun.connection === "refused" && threeRun.sent === 0 && three.told.length === 1 && /does not say who/.test(three.told[0] ?? ""), "three people and not one name: nobody can be answered, and he is told on that run");
+  assert.ok(threeRun.ran && threeRun.connection === "refused" && threeRun.sent === 0 && three.told.length === 1 && /does not say who/.test(three.told[0] ?? ""), "three people, not one name and not one yes: nobody can be answered, and he is told on that run");
   const two = await runSatoslimCommentReplies(world(nameless(2)).deps);
   assert.ok(two.ran && two.connection === "trouble", "two can be chance");
   const staysSo = world(nameless(1), [], {}, { connection: "refused" });
@@ -840,7 +854,25 @@ async function testSecondLook(): Promise<void> {
   const ended = await runSatoslimCommentReplies(world([...nameless(3), comment("بكام")], [], {}, { connection: "refused" }).deps);
   assert.ok(ended.ran && ended.connection === "ok" && ended.sent === 1, "one name does");
   const off = commentSettingsFromRow(null);
-  assert.match((await commentSwitchProblem(off, world(nameless(3)).deps)) ?? "", /does not say who/, "and the switch does not go on without names");
+  assert.match((await commentSwitchProblem(off, world(nameless(3)).deps)) ?? "", /does not say who/, "and the switch does not go on that way");
+  // 🔴 What Facebook really answers (read 23 Dec 2026): no names, and "a private reply may go" on almost every comment.
+  const open = (count: number, canReply = true) => nameless(count).map((entry) => ({ ...entry, canReply }));
+  const facebook = world(open(4));
+  const facebookRun = await runSatoslimCommentReplies(facebook.deps);
+  assert.ok(facebookRun.ran && facebookRun.connection === "ok" && facebookRun.sent === 4 && facebook.told.length === 0 && facebook.saved[0]?.detail === null, "🔴 hidden names do not stop the replies, and nobody is told of a fault that is not there");
+  assert.equal(await commentSwitchProblem(off, world(open(4)).deps), null, "🔴 and the switch goes on");
+  const openLook = await previewSatoslimComments(world(open(4)).deps);
+  assert.ok(openLook.ok && openLook.problem === null && openLook.wouldReply === 4, "🔴 and the look before it shows them");
+  const beaten = world(open(2, false));
+  const beatenRun = await runSatoslimCommentReplies(beaten.deps);
+  assert.ok(beatenRun.ran && beatenRun.connection === "ok" && beatenRun.sent === 0 && beatenRun.skipped === 2, "a day where the page's own message was first is no trouble");
+  const allNo = await runSatoslimCommentReplies(world(open(3, false)).deps);
+  assert.ok(allNo.ran && allNo.connection === "refused", "three hidden people and three times no: nobody can be answered");
+  const keepsWhy = world(open(1, false), [], {}, { connection: "refused", connectionDetail: "why it began" });
+  await runSatoslimCommentReplies(keepsWhy.deps);
+  assert.deepEqual([keepsWhy.saved[0]?.connection, keepsWhy.saved[0]?.detail], ["refused", "why it began"], "one more no neither ends it nor wipes the reason");
+  const reopened = await runSatoslimCommentReplies(world(open(1), [], {}, { connection: "refused" }).deps);
+  assert.ok(reopened.ran && reopened.connection === "ok" && reopened.sent === 1, "one yes does");
   assert.match((await commentSwitchProblem(off, world([], [], from({ failure: { code: 190, reason: "expired", subcode: null } })).deps)) ?? "", /access token/, "nor on a token that is dying");
 
   // The day's limit.

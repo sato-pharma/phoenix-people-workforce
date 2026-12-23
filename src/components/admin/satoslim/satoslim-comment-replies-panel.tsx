@@ -172,7 +172,7 @@ export function SatoslimCommentRepliesPanel({
   return (
     <SatoslimPanel
       title="The switch and the reply"
-      description="Every five minutes Phoenix reads the new comments under Satoslim's posts and running ads. Whoever asks the price, the details or how to order gets one private message, at most once in seven days. A comment its own rules do not understand is read twice more, separately, and answered only when both readings find a price question."
+      description="Every five minutes Phoenix reads the new comments under Satoslim's posts and running ads. Whoever asks the price, the details or how to order gets one private message: on Instagram one per person in seven days, on Facebook one per comment, because Facebook hides who writes. A comment its own rules do not understand is read twice more, separately, and answered only when both readings find a price question."
     >
       <div className="space-y-5 p-4 sm:p-5">
         {error ? (
