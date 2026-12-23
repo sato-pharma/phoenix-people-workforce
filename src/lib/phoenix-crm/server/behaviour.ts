@@ -267,7 +267,10 @@ async function recomputeMonth(month: string, landed: ReadonlySet<string>): Promi
     return { reps: 0, notChecked: 0, flagged: 0 };
   }
 
-  const perRep = new Map<string, { seatId: string | null; lineCode: string | null; visits: BehaviourVisit[]; customers: Set<string> }>();
+  const perRep = new Map<
+    string,
+    { seatId: string | null; lineCode: string | null; seats: Set<string>; visits: BehaviourVisit[]; customers: Set<string> }
+  >();
   for (const row of rows) {
     const person = personOf(row);
     const visit = toVisit(row);
@@ -275,9 +278,11 @@ async function recomputeMonth(month: string, landed: ReadonlySet<string>): Promi
     const entry = perRep.get(person) ?? {
       seatId: row.seat_id ? String(row.seat_id) : null,
       lineCode: row.line_code ? String(row.line_code) : null,
+      seats: new Set<string>(),
       visits: [],
       customers: new Set<string>(),
     };
+    if (row.seat_id) entry.seats.add(String(row.seat_id));
     entry.visits.push(visit);
     if (visit.customerId) entry.customers.add(visit.customerId);
     perRep.set(person, entry);
@@ -312,8 +317,13 @@ async function recomputeMonth(month: string, landed: ReadonlySet<string>): Promi
   }
 
   const verdicts = [...perRep.entries()].map(([repHrId, entry]) => {
-    const customers = entry.seatId ? listSize.get(entry.seatId) ?? null : null;
-    const lineSales = entry.lineCode ? sales.get(entry.lineCode) ?? null : null;
+    // 🔴 ONE TERRITORY, OR NOT MEASURED (review, 23 Dec 2026). The seat and line are the first visit's, so a
+    // district manager's own visits across his reps' territories, or a rep who changed seat mid-month, had
+    // every customer counted against ONE territory's list and ONE territory's areas: the coverage-and-no-sales
+    // flag could be raised or missed for the wrong territory. A month that spans territories says nothing here.
+    const oneTerritory = entry.seats.size <= 1;
+    const customers = oneTerritory && entry.seatId ? listSize.get(entry.seatId) ?? null : null;
+    const lineSales = oneTerritory && entry.lineCode ? sales.get(entry.lineCode) ?? null : null;
     const seatAreas = entry.seatId ? areasBySeat.get(entry.seatId) ?? new Set<string>() : new Set<string>();
     const input: BehaviourInput = {
       repHrId,
@@ -332,28 +342,45 @@ async function recomputeMonth(month: string, landed: ReadonlySet<string>): Promi
               lineSawSales: lineSales.sold,
             },
     };
-    return judgeBehaviour(input);
+    const verdict = judgeBehaviour(input);
+    return oneTerritory ? verdict : { ...verdict, signals: { ...verdict.signals, territoriesInMonth: entry.seats.size } };
   });
 
-  // RECOMPUTED WHOLE: the month's rows go, then this run's replace them. A verdict that no longer
-  // holds — a rep whose later visits broke a metronome — must disappear rather than linger.
-  const cleared = await supabase.from("phoenix_crm_behaviour_integrity").delete().eq("month", month).eq("is_test", false);
-  throwIfError(cleared.error);
+  // RECOMPUTED WHOLE: this run's rows replace the month's. A verdict that no longer holds — a rep whose
+  // later visits broke a metronome — must disappear rather than linger.
+  //
+  // 🔴 AND THE MONTH IS NEVER LEFT EMPTY BETWEEN THE TWO WRITES (review, 23 Dec 2026). The rows used to be
+  // deleted and then inserted, as two requests: an insert that failed, a restart between them or two runs
+  // overlapping left the month with no verdicts at all, which the board reads as nothing flagged. This run's
+  // rows are written FIRST, over the table's own (month, rep_hr_id, is_test) key and under one `computed_at`;
+  // only then do the rows this run did not write go. A failed write leaves last night's rows standing.
+  const computedAt = new Date().toISOString();
+  if (verdicts.length > 0) {
+    const written = await supabase.from("phoenix_crm_behaviour_integrity").upsert(
+      verdicts.map((verdict) => ({
+        month: verdict.month,
+        rep_hr_id: verdict.repHrId,
+        seat_id: verdict.seatId,
+        visits: verdict.visits,
+        measured: verdict.measured,
+        flags: verdict.flags,
+        strong: verdict.strong,
+        signals: verdict.signals,
+        is_test: false,
+        computed_at: computedAt,
+      })),
+      { onConflict: "month,rep_hr_id,is_test" },
+    );
+    throwIfError(written.error);
+  }
 
-  const written = await supabase.from("phoenix_crm_behaviour_integrity").insert(
-    verdicts.map((verdict) => ({
-      month: verdict.month,
-      rep_hr_id: verdict.repHrId,
-      seat_id: verdict.seatId,
-      visits: verdict.visits,
-      measured: verdict.measured,
-      flags: verdict.flags,
-      strong: verdict.strong,
-      signals: verdict.signals,
-      is_test: false,
-    })),
-  );
-  throwIfError(written.error);
+  const cleared = await supabase
+    .from("phoenix_crm_behaviour_integrity")
+    .delete()
+    .eq("month", month)
+    .eq("is_test", false)
+    .lt("computed_at", computedAt);
+  throwIfError(cleared.error);
 
   return {
     reps: verdicts.length,

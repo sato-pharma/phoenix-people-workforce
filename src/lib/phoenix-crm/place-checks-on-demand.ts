@@ -65,6 +65,12 @@ export const PLACE_CHECKS_EVERYTHING_ROUTE = "/api/phoenix-crm/validation-review
 /** The opening figures, counted over every place in use: asked for once the board is on screen. */
 export const PLACE_CHECKS_SUMMARY_ROUTE = "/api/phoenix-crm/validation-reviews/summary";
 
+/**
+ * Which of the wide reads stopped at its ceiling. The buildings' and the sent-back customers' flags are
+ * optional: a copy of the rows kept from before they were carried (23 Dec 2026) has only the first two.
+ */
+export type PlaceChecksCapped = { reviews: boolean; validated: boolean; reopened?: boolean; sharedPlaces?: boolean };
+
 export type PlaceChecksEverything = {
   validated: ValidatedPlaceRow[];
   /** Every building on the board, in the page's own order (`placeChecksBoardSets`); the page sends only `venuesSentWithPage`. */
@@ -81,8 +87,8 @@ export type PlaceChecksEverything = {
    * and no others (23 Nov 2026), so a single clinic's come with its row; `mergedNoteIndex` makes the two one.
    */
   noteIndex: PlaceNoteIndex;
-  /** Whether either of the two wide reads stopped at its ceiling, so the board says so. */
-  capped: { reviews: boolean; validated: boolean };
+  /** Whether any of the wide reads stopped at its ceiling, so the board says so. */
+  capped: PlaceChecksCapped;
   /** The Figures tab's two decision cards, counted from these rows by the read that made them. */
   decisionFigures: PlaceChecksDecisionFigures;
 };
@@ -281,7 +287,7 @@ export type PlaceChecksSummary = {
   /** The Figures tab's two decision cards (`decisionFiguresSince`). */
   decisionFigures: PlaceChecksDecisionFigures;
   /** Whether a read these figures were counted from stopped at its ceiling. */
-  capped: { reviews: boolean; validated: boolean };
+  capped: PlaceChecksCapped;
 };
 
 /**
@@ -297,7 +303,7 @@ export function placeChecksSummary(input: {
   validated: ReadonlyArray<ValidatedPlaceRow>;
   reopened: ReadonlyArray<ReopenedCustomerRow>;
   sharedPlaces: ReadonlyArray<SharedPlaceBoardRow>;
-  capped?: { reviews: boolean; validated: boolean };
+  capped?: PlaceChecksCapped;
   /** Where the two decision cards' 14 days begin, in milliseconds. Without one, every decision handed in counts. */
   decidedSince?: number;
 }): PlaceChecksSummary {
@@ -362,4 +368,14 @@ export function mergeDecided(recent: ReadonlyArray<ValidationReviewRow>, older: 
     if (left.reviewId === right.reviewId) return 0;
     return left.reviewId < right.reviewId ? 1 : -1;
   });
+}
+
+/**
+ * History's order: the latest decision first (code review, 23 Dec 2026). The rows arrive by the day they
+ * were captured, so a place captured three weeks ago and rejected today sat pages down. Rows decided in
+ * the same instant, as a rejected building's customers are, keep the order they came in.
+ */
+export function newestDecisionFirst(rows: ReadonlyArray<ValidationReviewRow>): ValidationReviewRow[] {
+  const at = (row: ValidationReviewRow) => Date.parse(row.decidedAt ?? row.createdAt) || 0;
+  return [...rows].sort((left, right) => at(right) - at(left));
 }

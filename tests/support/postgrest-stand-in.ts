@@ -110,9 +110,28 @@ function splitTopLevel(list: string): string[] {
   return parts;
 }
 
+/**
+ * A LIKE pattern as Postgres reads it: `%` (and PostgREST's `*`) is any run, `_` any one character,
+ * and a backslash makes the character after it literal — which is how `ilikeExactPattern`
+ * (src/lib/supabase/search-filter.ts) matches an underscore in a sign-in name as itself.
+ */
 function likeToRegExp(pattern: string, flags: string): RegExp {
-  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/[*%]/g, ".*").replace(/_/g, ".");
-  return new RegExp(`^${escaped}$`, flags);
+  const literal = (character: string) => character.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  let source = "";
+  for (let index = 0; index < pattern.length; index += 1) {
+    const character = pattern[index];
+    if (character === "\\" && index + 1 < pattern.length) {
+      index += 1;
+      source += literal(pattern[index]);
+    } else if (character === "%" || character === "*") {
+      source += ".*";
+    } else if (character === "_") {
+      source += ".";
+    } else {
+      source += literal(character);
+    }
+  }
+  return new RegExp(`^${source}$`, flags);
 }
 
 function compare(a: unknown, b: string): number {
@@ -160,6 +179,12 @@ function matchesOperator(value: unknown, raw: string): boolean {
       if (!Array.isArray(value)) return false;
       const wanted = operand.replace(/^\{|\}$/g, "").split(",").filter(Boolean).map(unquote);
       return wanted.every((item) => value.map(String).includes(item));
+    }
+    // `overlaps`: the two arrays share at least one item.
+    case "ov": {
+      if (!Array.isArray(value)) return false;
+      const wanted = operand.replace(/^\{|\}$/g, "").split(",").filter(Boolean).map(unquote);
+      return wanted.some((item) => value.map(String).includes(item));
     }
     default:
       throw new UnsupportedFilter(`${operator}.${operand}`);

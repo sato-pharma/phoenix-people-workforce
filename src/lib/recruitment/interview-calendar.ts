@@ -1981,8 +1981,18 @@ function slotIsFree(session: SessionRow, startMinutes: number, taken: readonly B
   if (!starts.includes(startMinutes)) throw new Error("Choose one of the session's slots.");
   const instant = cairoLocalToUtc(cairoDateKey(at), startMinutes).getTime();
   if (taken.some((row) => row.id !== ignoreBookingId && new Date(row.starts_at).getTime() === instant)) {
-    throw new Error("That slot is already taken — choose another.");
+    throw new Error(SLOT_TAKEN);
   }
+}
+
+const SLOT_TAKEN = "That slot is already taken — choose another.";
+
+/**
+ * Two bookings made in the same moment both read the slot as free. The database holds one booking to a
+ * session's slot (`ats_interview_bookings_session_slot_key`) and refuses the second, which is told the same.
+ */
+function isSlotTaken(error: unknown): boolean {
+  return (error as { code?: string } | null)?.code === "23505";
 }
 
 /**
@@ -2206,6 +2216,7 @@ export async function createInterviewBooking(
     // The meeting was made for a booking that did not save. Take it back rather than leave a stray
     // meeting on the host's Zoom calendar that nothing in Phoenix points at.
     await dropMeeting(zoomConfig, zoom.zoom_meeting_id);
+    if (isSlotTaken(error)) throw new Error(SLOT_TAKEN);
     throw error;
   }
   const bookedRow = data as BookingRow;
@@ -2318,6 +2329,9 @@ export async function updateInterviewBooking(
   if (patch.interviewRound !== undefined) orgColumns.interview_round = nextRound;
   if (patch.location !== undefined) orgColumns.location = interviewLocationLabel(patch.location);
   let update: Record<string, unknown>;
+  // The meeting of its own an interview gives up for a session's slot, dropped only once the slot is saved: the
+  // database can still refuse the slot, and the interview would be left pointing at a meeting that is gone.
+  let givenUpMeeting: string | null = null;
 
   // The change-history line for this edit, recorded after whichever save path runs. Interviewer set
   // wins over reschedule wins over a plain detail edit — the most notable single change.
@@ -2359,10 +2373,7 @@ export async function updateInterviewBooking(
     requireCalendarAccess(caller, "book", weekStartFor(dateKey));
     const startMinutes = patch.startMinutes === undefined ? cairoMinutesOfDay(at) : Number(patch.startMinutes);
     slotIsFree(session, startMinutes, await sessionBookingRows(session.id), row.id);
-    if (row.zoom_meeting_id) {
-      await dropMeeting(zoomConfig, row.zoom_meeting_id);
-      await unhookPolls({ bookingId: row.id });
-    }
+    givenUpMeeting = row.zoom_meeting_id;
     update = {
       duration_minutes: Number(session.slot_minutes),
       notes,
@@ -2439,6 +2450,10 @@ export async function updateInterviewBooking(
   }
 
   const saved = await saveBooking(row.id, { ...update, ...missedOutcomeReset(row, update.starts_at), ...interviewerColumn, ...panelistColumn, ...orgColumns, ...externalColumns, updated_by_hr_id: actor });
+  if (givenUpMeeting) {
+    await dropMeeting(zoomConfig, givenUpMeeting);
+    await unhookPolls({ bookingId: row.id });
+  }
   await logEdit(saved);
   const [booking] = await hydrate([saved], caller);
   return booking;
@@ -2467,7 +2482,7 @@ async function saveBooking(id: string, update: Record<string, unknown>): Promise
     .eq("id", id)
     .select(BOOKING_COLUMNS)
     .single();
-  if (error) throw error;
+  if (error) throw isSlotTaken(error) ? new Error(SLOT_TAKEN) : error;
   return data as BookingRow;
 }
 
@@ -2734,8 +2749,9 @@ export async function updateInterviewSession(
     .select(SESSION_COLUMNS)
     .single();
   if (error) throw error;
-  // Its slots follow it, in the same place in it.
-  for (const booking of booked) {
+  // Its slots follow it, in the same place in it. Moved later, the last slot goes first (earlier, the first):
+  // each lands on a time nobody holds, because one session's slot holds one booking in the database too.
+  for (const booking of shift > 0 ? [...booked].reverse() : booked) {
     const { error: slotError } = await recruitmentDb()
       .from(BOOKINGS)
       .update({
@@ -3241,6 +3257,8 @@ export async function saveInterviewManagerShare(
   caller: InterviewCalendarCaller,
   input: { interviewerHrId?: unknown; managerHrId?: unknown; bookingIds?: unknown },
   now: Date = new Date(),
+  /** The interviews this viewer may see, of those given (the route's fence): the others are left exactly as they are. */
+  options: { mayTouch?: (bookingIds: string[]) => Promise<string[]> } = {},
 ): Promise<InterviewManagerSharePlan> {
   requireCalendarAccess(caller, "share", null);
   if (!Array.isArray(input.bookingIds)) throw new Error("Tick the interviews to share.");
@@ -3250,8 +3268,11 @@ export async function saveInterviewManagerShare(
   const managerStored = hrIdForStorage(manager.hrId) ?? manager.hrId;
   const actor = hrIdForStorage(caller.access.hrId);
   const rows = await upcomingInterviewsOf(interviewer.hrId, now);
+  // An interview hidden from this viewer was never on their list: it is neither shared nor un-shared by them.
+  const touchable = options.mayTouch ? new Set(await options.mayTouch(rows.map((row) => row.id))) : null;
   const added: BookingRow[] = [];
   for (const row of rows) {
+    if (touchable && !touchable.has(row.id)) continue;
     const current = row.shared_with_hr_ids ?? [];
     const has = isOnPanel(managerKey, current);
     const want = wanted.has(row.id);

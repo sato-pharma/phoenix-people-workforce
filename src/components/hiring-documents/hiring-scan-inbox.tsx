@@ -19,7 +19,7 @@ import {
   SCAN_FILE_ACCEPT,
   SCAN_FOLDER_LOOK_EVERY_MS,
   scanFileKey,
-  settledScanKeys,
+  startScanWatch,
   type ScanFolder,
 } from "@/lib/hiring-documents/scan-folder";
 import { SCAN_CHECK_REASONS, type ScanInboxAnswer, type ScanMatchedBy } from "@/lib/hiring-documents/scan-match";
@@ -274,23 +274,19 @@ export function HiringScanInbox({ documents, employees, leavers, onAsking, onCha
     if (!watchedFolder) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let previous: Set<string> | null = null;
-    let lyingThere = new Set<string>();
+    let firstLook = true;
+    const step = startScanWatch();
 
     async function look(folder: ScanFolder) {
       try {
-        if (previous === null) for (const id of await handledScanKeys()) handledRef.current.add(id);
+        if (firstLook) for (const id of await handledScanKeys()) handledRef.current.add(id);
+        firstLook = false;
         const found = await lookInScanFolder(folder);
         if (stopped) return;
         const isNew = (id: string) => !handledRef.current.has(id) && !takenRef.current.has(id);
-        if (previous === null) {
-          lyingThere = new Set([...found.files.keys()].filter(isNew));
-          setBacklog([...lyingThere].flatMap((id) => found.files.get(id) ?? []));
-        } else {
-          const arrived = settledScanKeys(previous, found.files.keys()).filter((id) => isNew(id) && !lyingThere.has(id));
-          take(arrived.flatMap((id) => found.files.get(id) ?? []));
-        }
-        previous = new Set(found.files.keys());
+        const { arrived, pile } = step(found.files.keys(), isNew);
+        if (pile) setBacklog(pile.flatMap((id) => found.files.get(id) ?? []));
+        take(arrived.flatMap((id) => found.files.get(id) ?? []));
         setUnreadable(found.unreadable);
       } catch {
         if (!stopped) setWatch({ folder, phase: "lost" });

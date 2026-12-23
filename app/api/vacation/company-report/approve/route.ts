@@ -3,9 +3,8 @@ import { NextResponse } from "next/server";
 import { writeAuditLog } from "@/lib/admin/audit";
 import { assertSystemAdministratorWorkspaceAccess, resolveEmployeeIdentityId } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
-import { toApiError } from "@/lib/http/api-errors";
+import { clientSafeErrorMessage, toApiError } from "@/lib/http/api-errors";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
-import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { getHolidayCalendarReadinessForLeave } from "@/lib/vacation/company-vacation-report";
 import {
   createVacationRequestAsAdmin,
@@ -47,9 +46,8 @@ export async function POST(request: Request) {
     if (!hrId || !startDate || !endDate) {
       return NextResponse.json({ error: "invalid_request", message: "hrId, startDate, and endDate are required.", success: false }, { status: 400 });
     }
-    // One CRM Signal row is one date, and the report always sends the two dates equal. The overlap
-    // guard below reads startDate alone, so a wider range would be written with only its first day
-    // checked against the leave already on file.
+    // One CRM Signal row is one date, and the report always sends the two dates equal. The duration is
+    // worked out from the dates, so a wider range would charge more days than the one reviewed.
     if (endDate !== startDate) {
       return NextResponse.json({ error: "invalid_request", message: "A CRM Signal row covers one date: startDate and endDate must be the same day.", success: false }, { status: 400 });
     }
@@ -88,38 +86,9 @@ export async function POST(request: Request) {
     // needs it applied explicitly here rather than being silently approvable.
     await validateOfficialHolidayAdjacency({ endDate, startDate });
 
-    // Overlap-containment guard (defends against double-deduction). The DB has a unique index on
-    // the EXACT tuple (employee_hr_id, start_date, end_date) for active requests, so approving
-    // the same single date twice collides and is rejected. But that index does NOT catch the
-    // CONTAINMENT case: if an existing active (pending/approved) request already spans this CRM
-    // date as part of a wider range (e.g. an approved D-1..D+1 covers D), a new (D,D) insert does
-    // not collide, and the balance engine (approvedPaidDaysInPeriod) would then count day D twice
-    // -> a persistent over-deduction. Report-level suppression only helps for ALREADY-approved
-    // ranges and only after the cache refreshes, so enforce it here at write time too.
-    // Match the same uppercased employee_hr_id convention approvedPaidDaysInPeriod uses, so this
-    // catches exactly the rows that would otherwise be double-counted.
-    // Only a LIVE request blocks: waiting for a decision, or approved. A `returned` request is back
-    // with the employee and holds no day (LIVE_VACATION_STATUSES in src/lib/vacation/service.ts), so
-    // it must not stop the reviewer recording the leave the CRM shows was taken.
-    const { data: overlapping, error: overlapError } = await getSupabaseAdmin()
-      .from("v2_vacation_requests")
-      .select("id,start_date,end_date,status")
-      .eq("employee_hr_id", hrId.toUpperCase())
-      .in("status", ["needs_assignment", "pending_manager", "pending_hr", "approved"])
-      .lte("start_date", startDate)
-      .gte("end_date", startDate)
-      .limit(1);
-    if (overlapError) throw new Error(`Overlap check failed: ${overlapError.message}`);
-    if (overlapping && overlapping.length > 0) {
-      const existing = overlapping[0] as { end_date: string; id: string; start_date: string; status: string };
-      return NextResponse.json({
-        error: "already_covered",
-        message: `${hrId} already has a ${existing.status} leave request (${existing.start_date} → ${existing.end_date}) that covers ${startDate}. Not creating a duplicate — no balance was changed.`,
-        requestId: existing.id,
-        success: false,
-      }, { status: 409 });
-    }
-
+    // No overlap check of its own: createVacationRequestAsAdmin refuses a day the employee's live leave
+    // already covers (the leave service's one rule, day parts included), and a day the unique index
+    // still holds for a returned request. Both answer 409 already_covered in the catch below.
     const actorHrId = resolveEmployeeIdentityId(access);
     const actorLoginId = access.loginId ?? actorHrId ?? "system";
     const notes = `Approved from the Company Vacation Report (CRM signal review) by ${actorLoginId}. Original CRM detail: "${detail}".`;
@@ -157,7 +126,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "forbidden", message, success: false }, { status: 403 });
     }
     if (isVacationSchemaMissing(error)) {
-      return NextResponse.json({ error: "vacation_schema_missing", message, success: false }, { status: 409 });
+      return NextResponse.json({ error: "vacation_schema_missing", message: clientSafeErrorMessage(error, "Unable to approve this vacation signal."), success: false }, { status: 409 });
     }
     // The adjacency guard reads one month either side, so it can span a month the readiness check
     // above did not — and the 10-minute holiday cache can expire between the two calls. Rare, but it
@@ -183,7 +152,12 @@ export async function POST(request: Request) {
         success: false,
       }, { status: 400 });
     }
-    const apiError = toApiError(error, message);
-    return NextResponse.json({ error: apiError.code, message, success: false }, { status: apiError.status });
+    // toApiError's own message, never the raw one: a rule's sentence passes through, database text does not.
+    const apiError = toApiError(error, "Unable to approve this vacation signal.");
+    return NextResponse.json({
+      error: apiError.code,
+      message: apiError.code === "already_covered" ? `${apiError.message} No balance was changed.` : apiError.message,
+      success: false,
+    }, { status: apiError.status });
   }
 }

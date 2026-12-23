@@ -8,7 +8,7 @@ import { invalidateExecutiveDashboardCache } from "@/lib/dashboard/invalidation"
 import { parseDateOnly } from "@/lib/date-only";
 import { assertContractWorkflowTransition } from "@/lib/employee-lifecycle/workflow";
 import { getEmployeeDirectoryRows, type EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
-import { canonicalHrIdForDisplay } from "@/lib/hr-id";
+import { canonicalHrIdForDisplay, hrIdLookupKeys } from "@/lib/hr-id";
 import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
 import { daysUntilLifecycleDate } from "@/lib/lifecycle-risk/metrics";
 import { afterResponse } from "@/lib/http/after-response";
@@ -330,7 +330,10 @@ export async function recordedContractRenewalDate(employeeHrId: string): Promise
     const { data, error } = await supabase
       .from("employees")
       .select("contract_renewal_date")
-      .eq("hr_id", employeeHrId)
+      // Every spelling of the id: the row may hold "CN-0013" while the caller sends "cn-0013", and a
+      // bare .eq matched nothing — the message then asked for a date Phoenix already holds.
+      .in("hr_id", hrIdLookupKeys(employeeHrId))
+      .limit(1)
       .maybeSingle();
     if (error) throw error;
     return normalizeDate((data as { contract_renewal_date?: string | null } | null)?.contract_renewal_date) ?? "";

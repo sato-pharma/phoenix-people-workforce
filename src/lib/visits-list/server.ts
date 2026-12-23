@@ -8,20 +8,23 @@
  * answer to "whom may this viewer see" would drift from that one quietly; this file asks the same one.
  *
  * WHOSE VISITS. A visit belongs to the person when he logged it (`rep_hr_id`), when he was the manager
- * on it (`manager_hr_id`, his double visits and his own single visits), or when he is one of the people
- * on it (`phoenix_crm_visit_companions`, the truth about who went). Three equality reads, merged by id —
- * no value is spliced into a filter string.
+ * on it (`manager_hr_id`, his double visits and his own single visits), when he was one of the two chain
+ * seats above (`senior_hr_id`, `product_manager_hr_id`), or when he is one of the people on it
+ * (`phoenix_crm_visit_companions`, the truth about who went). Five reads, each asking for every spelling
+ * of his HR id, merged by id — no value is spliced into a filter string.
  *
  * Test rows and archived rows are left out. Visits copied from the old CRM are history and stay in:
  * this is a history screen, and it says which they are.
  */
 
-import { getEmployeeDirectoryRows, isActiveLifecycleStatus } from "@/lib/employees/employee-directory";
+import { cairoTodayIso } from "@/lib/crm/dates";
+import { getEmployeeDirectoryRows } from "@/lib/employees/employee-directory";
 import { namesByHrId } from "@/lib/employees/names-by-hr-id";
 import { canOpenSubject, type FieldActivityAccess } from "@/lib/field-activity/access";
-import { canonicalHrIdKey } from "@/lib/hr-id";
+import { canonicalHrIdKey, hrIdLookupKeys } from "@/lib/hr-id";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { visitsReportPeople, type VisitsReportPerson } from "@/lib/visits-list/people";
 import {
   brickOptions,
   countByList,
@@ -35,28 +38,10 @@ import {
   type VisitsReportSource,
 } from "@/lib/visits-list/rules";
 
-export type VisitsReportPerson = {
-  hrId: string;
-  name: string;
-  jobTitle: string | null;
-  areaName: string | null;
-  lineName: string | null;
-};
-
-/** The people this viewer may run the report on — the picker IS the scope. */
+/** The people this viewer may run the report on, leavers included (people.ts) — the picker IS the scope. */
 export async function loadVisitsReportPeople(access: FieldActivityAccess): Promise<VisitsReportPerson[]> {
-  const directory = await getEmployeeDirectoryRows();
-  return directory
-    .filter((row) => isActiveLifecycleStatus(row.employmentStatus))
-    .filter((row) => canOpenSubject(access, row.hrId))
-    .map((row) => ({
-      areaName: row.areaName ?? null,
-      hrId: row.hrId,
-      jobTitle: row.jobTitle ?? null,
-      lineName: row.lineName ?? null,
-      name: row.displayName || row.fullName,
-    }))
-    .sort((left, right) => left.name.localeCompare(right.name));
+  const directory = await getEmployeeDirectoryRows({ includeInactive: true });
+  return visitsReportPeople(directory, (hrId) => canOpenSubject(access, hrId), cairoTodayIso());
 }
 
 export type VisitsReport = {
@@ -112,14 +97,19 @@ function chunks<T>(values: readonly T[], size = ID_CHUNK): T[][] {
   return out;
 }
 
-async function visitsWhere(column: "rep_hr_id" | "manager_hr_id", hrId: string, query: VisitsReportQuery): Promise<VisitRow[]> {
+/** The four columns that can name a person on a visit: the rep, the manager, and the two chain seats above. */
+const PERSON_COLUMNS = ["rep_hr_id", "manager_hr_id", "senior_hr_id", "product_manager_hr_id"] as const;
+
+// HR ids are stored in mixed case and PostgREST matches case-sensitively, so every read by person asks
+// for every spelling (`hrIdLookupKeys`) — a plain `.eq` on the directory's spelling skips rows silently.
+async function visitsWhere(column: (typeof PERSON_COLUMNS)[number], hrId: string, query: VisitsReportQuery): Promise<VisitRow[]> {
   const supabase = getSupabaseAdmin();
   return fetchAllRowsKeyset<VisitRow>(
     () =>
       supabase
         .from("phoenix_crm_visits")
         .select(VISIT_COLUMNS)
-        .eq(column, hrId)
+        .in(column, hrIdLookupKeys(hrId))
         .gte("visit_date", query.fromIso)
         .lte("visit_date", query.toIso)
         .eq("is_test", false)
@@ -131,7 +121,7 @@ async function visitsWhere(column: "rep_hr_id" | "manager_hr_id", hrId: string, 
 async function visitsWithCompanion(hrId: string, query: VisitsReportQuery, known: ReadonlySet<string>): Promise<VisitRow[]> {
   const supabase = getSupabaseAdmin();
   const links = await fetchAllRowsKeyset<{ id: string; visit_id: string | null }>(
-    () => supabase.from("phoenix_crm_visit_companions").select("id, visit_id").eq("hr_id", hrId).not("visit_id", "is", null),
+    () => supabase.from("phoenix_crm_visit_companions").select("id, visit_id").in("hr_id", hrIdLookupKeys(hrId)).not("visit_id", "is", null),
     { cursorColumn: "id", cursorOf: (row) => row.id },
   );
   const ids = [...new Set(links.map((link) => link.visit_id).filter((id): id is string => Boolean(id) && !known.has(id as string)))];
@@ -188,9 +178,11 @@ export async function loadVisitsReport(access: FieldActivityAccess, query: Visit
   const person = people.find((entry) => canonicalHrIdKey(entry.hrId) === subjectKey);
   if (!person) return null;
 
-  const [asRep, asManager] = await Promise.all([visitsWhere("rep_hr_id", person.hrId, query), visitsWhere("manager_hr_id", person.hrId, query)]);
+  // All four columns, not only the first two: an older chain visit names its National Sales Manager or
+  // product manager in `senior_hr_id` / `product_manager_hr_id` and has no companion row for him.
+  const own = await Promise.all(PERSON_COLUMNS.map((column) => visitsWhere(column, person.hrId, query)));
   const byId = new Map<string, VisitRow>();
-  for (const row of [...asRep, ...asManager]) byId.set(row.id, row);
+  for (const row of own.flat()) byId.set(row.id, row);
   for (const row of await visitsWithCompanion(person.hrId, query, new Set(byId.keys()))) byId.set(row.id, row);
   const visits = [...byId.values()];
 

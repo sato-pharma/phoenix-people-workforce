@@ -22,6 +22,7 @@ import {
 } from "@/lib/employees/employee-directory";
 import { composeResidenceFromHiringAddress } from "@/lib/hiring-pack/residence-address";
 import { canonicalHrIdForDisplay, hrIdForStorage, hrIdsMatch } from "@/lib/hr-id";
+import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { loadReferenceLines } from "@/lib/reference/reference-lists";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -355,8 +356,10 @@ export function isHiringPackSchemaMissing(error: unknown) {
 }
 
 export function hiringPackErrorMessage(error: unknown) {
-  if (error instanceof Error && error.message) return error.message;
-  return "Unable to load the hiring pack.";
+  // Never the raw words of a database or network failure: the HR Forms routes put this in their
+  // answer, and Postgres names tables, columns and constraints. Those words go to the log
+  // (clientSafeErrorMessage writes them there); a refusal this module wrote passes through as written.
+  return clientSafeErrorMessage(error, "Unable to load the hiring pack.");
 }
 
 function cleanText(value: string | null | undefined) {

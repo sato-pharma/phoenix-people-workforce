@@ -159,6 +159,9 @@ export async function lookupCustomerCodeAcrossDistributors(rawCode: string): Pro
     .from("source_of_sales_customer_map")
     .select(select)
     .eq("customer_code", code)
+    // Live rows only: a switched-off copy counted as a candidate turned a resolved customer into a
+    // choice to make, or resolved one to a retired brick.
+    .eq("active", true)
     .order("distributor_code", { ascending: true });
   if (error) throw error;
 
@@ -186,7 +189,8 @@ export async function lookupCustomerCodeAcrossDistributors(rawCode: string): Pro
     const { count } = await supabase
       .from("source_of_sales_customer_map")
       .select("id", { count: "exact", head: true })
-      .eq("customer_code", variant);
+      .eq("customer_code", variant)
+      .eq("active", true);
     if ((count ?? 0) > 0) {
       variants.push({
         candidates: count ?? 0,

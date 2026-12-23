@@ -909,6 +909,8 @@ export function buildEmployeeEligibilityRows(input: {
       });
       // The paid annual days spent inside one balance period: approved requests plus every
       // annual-balance ledger day. Asked for the current period, and for each EARLIER one below.
+      // Both are counted under the person's own HR id and any earlier one, as request pricing does.
+      const ledgerHrIds = ownAndEarlierRecordHrIds(employee.hrId);
       const usedPaidDaysIn = (window: { periodEnd: string; periodStart: string } | null) =>
         approvedPaidDaysFromRows({
           employeeHrId: employee.hrId,
@@ -921,7 +923,7 @@ export function buildEmployeeEligibilityRows(input: {
           .filter(
             (charge) =>
               Boolean(window) &&
-              hrIdsMatch(charge.employeeHrId, employee.hrId) &&
+              ledgerHrIds.some((hrId) => hrIdsMatch(charge.employeeHrId, hrId)) &&
               charge.workDate >= (window?.periodStart ?? "") &&
               charge.workDate < (window?.periodEnd ?? ""),
           )
@@ -2288,6 +2290,22 @@ function throwVacationDatabaseError(error: unknown) {
 }
 
 /**
+ * The error a failed admin create or edit throws. The overlap refusal has already run by then, so a
+ * request the unique index still refuses collides with one that refusal lets through: a request
+ * returned to the employee for exactly these dates and the same part of the day. The other half of
+ * the day is free: the index keys on the day part. A 409 that says so, never the database's own sentence.
+ */
+export function adminVacationWriteError(error: unknown): Error {
+  if (isDuplicateActiveVacationError(error)) {
+    return conflictError(
+      "This employee already has a request for exactly these dates, for example one returned to them. Change or remove that request first, then try again.",
+      "already_covered",
+    );
+  }
+  return new Error(typeof (error as { message?: unknown }).message === "string" ? (error as { message: string }).message : String(error));
+}
+
+/**
  * Build an absolute app URL for email links from the canonical deploy base
  * (NOTIFICATION_DASHBOARD_URL — the same base the notification/email layer uses). Email
  * clients can't follow a relative href, so vacation emails must carry an absolute CTA.
@@ -3037,7 +3055,7 @@ async function assertNoOwnLeaveOverlap(input: {
       };
     }),
   });
-  if (overlap) throw new Error(ownLeaveOverlapMessage(overlap, input.audience ?? "employee"));
+  if (overlap) throw conflictError(ownLeaveOverlapMessage(overlap, input.audience ?? "employee"), "already_covered");
 }
 
 /**
@@ -4189,7 +4207,7 @@ export async function createVacationRequestAsAdmin(access: AccessContext, input:
     .select("*")
     .single();
 
-  if (error) throw new Error(typeof (error as { message?: unknown }).message === "string" ? (error as { message: string }).message : String(error));
+  if (error) throw adminVacationWriteError(error);
   const request = await mapVacationRowForDisplay(data as VacationRequestDbRow);
 
   await insertVacationEvent({
@@ -4235,7 +4253,7 @@ export async function updateVacationRequestAsAdmin(access: AccessContext, input:
     // PGRST116 error, so the clear conflict message below was never reached.
     .maybeSingle();
 
-  if (error) throw new Error(typeof (error as { message?: unknown }).message === "string" ? (error as { message: string }).message : String(error));
+  if (error) throw adminVacationWriteError(error);
   if (!data) throw new Error("Vacation request was updated by another user. Refresh and try again.");
   const request = await mapVacationRowForDisplay(data as VacationRequestDbRow);
 

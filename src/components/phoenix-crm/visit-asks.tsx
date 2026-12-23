@@ -207,7 +207,8 @@ export function CustomerVisitAsks({
       ) : (
         <div className="grid min-w-0 gap-2">
           {view.asks.map((ask) => {
-            const canCancel = view.canAsk && ask.status === "waiting";
+            // On a seat two people hold, the other holder's waiting ask is not his to cancel: no button for it.
+            const canCancel = view.canAsk && ask.status === "waiting" && ask.canTakeBack;
             return (
               <article className="min-w-0 border border-slate-200 bg-white px-3.5 py-3" key={ask.askId}>
                 <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">

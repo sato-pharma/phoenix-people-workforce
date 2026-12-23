@@ -2123,7 +2123,14 @@ export async function deleteCandidate(access: AccessContext, id: string): Promis
   // Only now, with the record gone: take its bytes out of storage. Never throws, never undoes the delete.
   await removeCandidateStorageObjects(id, storagePaths);
   const { error: commentError } = await supabase.from("ats_candidate_comments").delete().eq("candidate_id", id);
-  if (commentError) throw commentError;
+  // The candidate is already gone, so this must not be reported as a failed delete: a retry would stop
+  // at "Candidate not found" and the comments could never be removed that way. Logged, never raised.
+  if (commentError) {
+    logError("A deleted candidate's comments could not be removed and are left behind", {
+      error: commentError,
+      labels: { candidate_id: id, event: "recruitment_candidate_comments_delete_failed" },
+    });
+  }
 }
 
 // Create-or-attach: dedupes on National ID, else email, else phone.

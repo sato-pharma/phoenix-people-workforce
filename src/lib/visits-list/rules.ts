@@ -20,6 +20,7 @@
 
 import type { ExportColumn, ExportRow } from "@/lib/export/table-workbook";
 import { cairoWallClock } from "@/lib/format/cairo-zone";
+import { VISIT_DAY_CUTOFF_HOURS } from "@/lib/phoenix-crm/calendar";
 import { phoenixVisitKindLabel } from "@/lib/phoenix-crm/visit-kind-labels";
 import { isVisitNextStep, isVisitObjection, visitNextStepLabel, visitObjectionLabel } from "@/lib/phoenix-crm/visit-outcome";
 
@@ -203,9 +204,20 @@ export function shapeVisitsReportRow(source: VisitsReportSource): VisitsReportRo
   };
 }
 
+/**
+ * Where a row sits inside its visit day. The day turns over at 02:00 Cairo (calendar.ts), so a clock
+ * before that is the END of the day, after 23:59; a row with no time (a copied visit) comes last.
+ */
+function orderInDay(time: string): string {
+  if (!time) return "2";
+  return Number(time.slice(0, 2)) < VISIT_DAY_CUTOFF_HOURS ? `1${time}` : `0${time}`;
+}
+
 /** Newest first would hide the start of the period; a report reads in the order the days happened. */
 export function sortVisitsReportRows(rows: VisitsReportRow[]): VisitsReportRow[] {
-  return [...rows].sort((left, right) => (left.date === right.date ? left.time.localeCompare(right.time) : left.date.localeCompare(right.date)));
+  return [...rows].sort((left, right) =>
+    left.date === right.date ? orderInDay(left.time).localeCompare(orderInDay(right.time)) : left.date.localeCompare(right.date),
+  );
 }
 
 export function filterVisitsReportRows(rows: readonly VisitsReportRow[], query: Pick<VisitsReportQuery, "brick" | "list">): VisitsReportRow[] {

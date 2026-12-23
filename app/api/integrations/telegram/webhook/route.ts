@@ -111,6 +111,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, ignored: true });
     }
 
+    // A connect link counts only in the sender's own private chat with the bot, as a one-tap press does.
+    // Opened in a group ("/start@Bot <link>") it would save the GROUP as that person's Telegram, and
+    // every later notice of theirs, with its request details, would be posted to the group.
+    if (message?.chat?.type !== "private" || String(message?.from?.id ?? "") !== String(incomingChatId)) {
+      logInfo("Telegram connect link refused.", { labels: telegramWebhookLogLabels(kind, "ignored") });
+      await replyInChat(chatId, {
+        message: "Open your connect link in your own private chat with the Phoenix bot. It does not work in a group.",
+        title: "Not connected",
+      });
+      return NextResponse.json({ ok: true, ignored: true });
+    }
+
     await linkTelegramConnection({
       chatId: incomingChatId,
       telegramUsername: message?.from?.username ?? null,
