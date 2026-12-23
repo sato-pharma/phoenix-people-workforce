@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { checkWorkbook } from "../scripts/check-workbook-integrity.mjs";
+import { parseListSheetHours } from "../src/lib/phoenix-crm/list-sheet-hours.ts";
+import type { PhoenixCrmViewer } from "../src/lib/phoenix-crm/server/access.ts";
+import { importListTemplate } from "../src/lib/phoenix-crm/server/list-template.ts";
 import { buildPhoenixCrmListTemplate } from "../src/lib/phoenix-crm/server/list-template-workbook.ts";
 import { excelCellText, loadExcelWorkbook } from "../src/lib/uploads/exceljs-rows.ts";
 
@@ -18,13 +21,14 @@ import {
   readTemplateRows,
   TEMPLATE_COLUMNS,
   TEMPLATE_EXISTING_REQUIRED_KEYS,
+  TEMPLATE_OLD_SHEET_MESSAGE,
   TEMPLATE_REQUIRED_KEYS,
   TEMPLATE_SEAT_LABEL,
   TEMPLATE_SHEET,
   type TemplateColumnKey,
   type TemplateExistingColumnKey,
 } from "../src/lib/phoenix-crm/list-template-rules.ts";
-import { territoryName, type OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
+import { TERRITORY_TIER, territoryName, type OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 /**
@@ -627,7 +631,7 @@ function checkDaysAndHours(): void {
   }
 
   // The second sheet is an INPUT for this one column, and silent about everything else.
-  assert.deepEqual([...TEMPLATE_EXISTING_REQUIRED_KEYS], ["name", "daysAndHours"], "the second sheet is read when it names a customer and his hours");
+  assert.deepEqual([...TEMPLATE_EXISTING_REQUIRED_KEYS], ["name", "daysAndHours", "customerId"], "the second sheet names a customer, his hours and his id, or it is an old one");
   const readBack = readTemplateHoursRows([
     { cells: { daysAndHours: "Sat 17:00-20:00", listType: "PM", name: "Dr Already There" }, row: 3 },
     // Every one of these is an ordinary line on a real sheet, and every one must produce NOTHING rather
@@ -685,12 +689,6 @@ function checkDaysAndHours(): void {
     customerLoop.includes(`v_row -> '${hoursKey}'`),
     `the payload sends the hours as "${hoursKey}", which the loader's new-customer loop must read — it reads v_row -> 'timings'`,
   );
-  // A sheet downloaded before this column existed has no such sheet, or has it with no hours column.
-  // Neither may throw: the upload it belongs to must still load its customers.
-  const reader = service.slice(service.indexOf("function readExistingHours("));
-  assert.match(reader, /if \(!sheet\) return \[\];/, "a workbook without that sheet reads as no hours");
-  assert.match(reader, /if \(!header\) return \[\];/, "and one without its header row too");
-
   const migration = read(MIGRATION_HOURS);
   // 🔴 THE SECOND PASS WRITES ONE COLUMN. It inserts no customer, so the same-name guard above keeps its
   // whole job; it is the only way hours reach the ~8,700 customers minted from iReports360 rather than
@@ -767,6 +765,78 @@ async function checkTerritoryLineNamesTheLineOnce(): Promise<void> {
   }
 }
 
+/**
+ * An old sheet is refused, through the real upload (owner, 24 Dec 2026: "block him next time and show him this
+ * message"). No database is reached: an untouched sheet offers no row and no hours, so the import answers first.
+ */
+async function checkOldSheetRefused(): Promise<void> {
+  const seat = { areaName: "Suez", lineCode: "AI", lineName: "Anti Infective", occupantHrId: null, seatId: "TEST-SEAT-OLD", tier: TERRITORY_TIER } as unknown as OrgSeat;
+  const viewer = {
+    access: { role: "Super Admin" },
+    basis: "all",
+    canApprove: true,
+    hrId: "TEST-SFE",
+    isSuperAdmin: true,
+    isTestPersona: false,
+    org: { seats: new Map([[seat.seatId, seat]]) },
+    scopeTerritories: [seat],
+    waitingTerritories: [],
+  } as unknown as PhoenixCrmViewer;
+
+  type Workbook = Awaited<ReturnType<typeof loadExcelWorkbook>>;
+  const upload = async (existing: Parameters<typeof buildPhoenixCrmListTemplate>[0]["existing"], change: (workbook: Workbook) => void) => {
+    const bytes = await buildPhoenixCrmListTemplate({
+      existing,
+      generatedAtIso: "2026-12-24T00:00:00.000Z",
+      lineName: "Anti Infective",
+      preparedFor: "SFE Manager",
+      repName: null,
+      seatId: seat.seatId,
+      territoryName: "Suez · Anti Infective",
+    });
+    const workbook = await loadExcelWorkbook(new Uint8Array(bytes).buffer);
+    change(workbook);
+    const form = new FormData();
+    form.set("seatId", seat.seatId);
+    form.set("file", new File([new Uint8Array(await workbook.xlsx.writeBuffer())], "list.xlsx", { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    return importListTemplate(viewer, form);
+  };
+  const dropIdColumn = (workbook: Workbook) => {
+    const sheet = workbook.getWorksheet("Already on the list");
+    assert.ok(sheet);
+    sheet.eachRow((row) => {
+      if (/phoenix id/i.test(excelCellText(row.getCell(7).value))) row.getCell(7).value = null;
+    });
+  };
+  const waiting = [
+    { acceptsHours: true, customerId: "11111111-1111-4111-8111-111111111111", daysAndHours: null, grade: null, listType: "PM", name: "Dr Waiting", speciality: null, status: "Waiting to be validated" },
+  ];
+  const isOldSheet = (error: unknown) => error instanceof Error && error.message === TEMPLATE_OLD_SHEET_MESSAGE;
+
+  assert.equal((await upload(waiting, () => {})).loaded, 0, "today's download is taken");
+  assert.equal((await upload([], () => {})).loaded, 0, "and so is an empty territory's");
+  await assert.rejects(upload(waiting, dropIdColumn), isOldSheet, "🔴 a sheet without the Phoenix id column is refused with the owner's message");
+  await assert.rejects(
+    upload(waiting, (workbook) => workbook.removeWorksheet("Already on the list")),
+    isOldSheet,
+    "and so is one with no second sheet at all",
+  );
+
+  // The message teaches the hours cell, so what it says is held to what the cell really reads.
+  const days = (cell: string) => parseListSheetHours(cell)?.map((timing) => timing.weekday).sort();
+  assert.deepEqual(parseListSheetHours("Sat 11 AM - 1 PM")?.map((timing) => [timing.startMinute, timing.endMinute]), [[660, 780]]);
+  assert.equal(parseListSheetHours("Sat 11-1 PM"), null, "the wording it warns against loads nothing");
+  assert.deepEqual(days("Sat to Tue 5-8 PM"), [0, 1, 2, 6], "Sat to Tue is every day between");
+  assert.deepEqual(days("Sat - Tue 5-8 PM"), [2, 6], "Sat - Tue is two days");
+  assert.deepEqual(days("Daily 5-8 PM, Fri off"), [0, 1, 2, 3, 4, 6], "and Fri off closes Friday");
+
+  assert.match(
+    read("src/components/phoenix-crm/list-template-workspace.tsx"),
+    /<span className="[^"]*whitespace-pre-line[^"]*">\{problem\}<\/span>/,
+    "the screen keeps the message's line breaks",
+  );
+}
+
 export async function runPhoenixCrmListTemplateTests() {
   checkColumns();
   checkListCell();
@@ -780,4 +850,5 @@ export async function runPhoenixCrmListTemplateTests() {
   checkDaysAndHours();
   await checkBuildsAndReadsBack();
   await checkTerritoryLineNamesTheLineOnce();
+  await checkOldSheetRefused();
 }

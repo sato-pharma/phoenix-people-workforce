@@ -49,6 +49,7 @@ import {
   TEMPLATE_EXISTING_REQUIRED_KEYS,
   TEMPLATE_EXISTING_SHEET,
   TEMPLATE_HEADER_SCAN_ROWS,
+  TEMPLATE_OLD_SHEET_MESSAGE,
   TEMPLATE_REQUIRED_KEYS,
   TEMPLATE_ROWS_MAX,
   TEMPLATE_SEAT_LABEL,
@@ -267,6 +268,12 @@ export async function importListTemplate(viewer: PhoenixCrmViewer, form: FormDat
     );
   }
 
+  // 🔴 A SHEET FROM BEFORE THE "PHOENIX ID" COLUMN IS REFUSED WHOLE (owner, 24 Dec 2026: "block him next time and
+  // show him this message"): with a name alone, one of two waiting namesakes is given the other's hours.
+  const existingSheet = workbook.getWorksheet(TEMPLATE_EXISTING_SHEET);
+  const existingHeader = existingSheet ? findExistingHeaderRow(existingSheet) : null;
+  if (!existingSheet || !existingHeader) throw validationError(TEMPLATE_OLD_SHEET_MESSAGE);
+
   const rows: Array<{ row: number; cells: Partial<Record<TemplateColumnKey, unknown>> }> = [];
   for (let rowNumber = header.rowNumber + 1; rowNumber <= sheet.rowCount; rowNumber += 1) {
     const row = sheet.getRow(rowNumber);
@@ -277,9 +284,9 @@ export async function importListTemplate(viewer: PhoenixCrmViewer, form: FormDat
 
   const { customers, refused } = readTemplateRows(rows);
   // The second sheet's hours, for customers already waiting to be validated. Read whether or not the
-  // first sheet offered a single new row — an SFE may upload purely to fill the hours in — and never
-  // allowed to refuse anything: a sheet without that sheet, or with it and no header row, yields none.
-  const hours = readExistingHours(workbook);
+  // first sheet offered a single new row — an SFE may upload purely to fill the hours in — and no ROW of
+  // it is ever refused.
+  const hours = readExistingHours(existingSheet, existingHeader);
   if (customers.length === 0 && hours.length === 0) {
     return { hoursSet: 0, loaded: 0, read: refused.length, refused, seatId: seat.seatId, territoryName: territoryName(seat) };
   }
@@ -325,15 +332,13 @@ export async function importListTemplate(viewer: PhoenixCrmViewer, form: FormDat
 /**
  * The "Already on the list" sheet's hours, or none at all.
  *
- * 🔴 IT NEVER THROWS AND IT NEVER REFUSES A ROW. A sheet downloaded before this column existed has no
- * such sheet, or has it without the column; an SFE who filled only the first sheet leaves every cell
- * blank. All three are ordinary, and the upload they belong to must still load its customers.
+ * 🔴 IT NEVER REFUSES A ROW. An SFE who filled only the first sheet leaves every cell blank, which is
+ * ordinary, and the upload must still load its customers. An old sheet never reaches here.
  */
-function readExistingHours(workbook: ExcelJS.Workbook): TemplateHoursRow[] {
-  const sheet = workbook.getWorksheet(TEMPLATE_EXISTING_SHEET);
-  if (!sheet) return [];
-  const header = findExistingHeaderRow(sheet);
-  if (!header) return [];
+function readExistingHours(
+  sheet: ExcelJS.Worksheet,
+  header: { rowNumber: number; columns: Map<TemplateExistingColumnKey, number> },
+): TemplateHoursRow[] {
   const rows: Array<{ row: number; cells: Partial<Record<TemplateExistingColumnKey, unknown>> }> = [];
   for (let rowNumber = header.rowNumber + 1; rowNumber <= sheet.rowCount; rowNumber += 1) {
     const row = sheet.getRow(rowNumber);
@@ -390,9 +395,8 @@ function seatMarkerOf(sheet: ExcelJS.Worksheet): string | null {
 /**
  * The same scan over the "Already on the list" sheet, which has its own callout rows above the header.
  *
- * It asks for the NAME and the HOURS column only (`TEMPLATE_EXISTING_REQUIRED_KEYS`). A sheet built
- * before the hours column existed has the header row but not that column, and must read as "no hours to
- * load" rather than as a sheet nobody can parse.
+ * It asks for the name, the hours and the "Phoenix id" column (`TEMPLATE_EXISTING_REQUIRED_KEYS`). Null is a
+ * sheet from before one of them existed, and the upload is refused with `TEMPLATE_OLD_SHEET_MESSAGE`.
  */
 function findExistingHeaderRow(
   sheet: ExcelJS.Worksheet,
