@@ -103,11 +103,15 @@ function matchesMultiSelect(value: string | null, selected: string[], mode: Comp
  * for a person who does not work here any more. A leaver is still fully visible for a range that
  * reaches back into the days they actually worked — this only stops them outliving their exit
  * date, it never hides real history. Optional so any other caller of this pure function is
- * unaffected until it opts in. */
+ * unaffected until it opts in.
+ *
+ * `endDateIso` is the same bound at the other end: someone hired after the range ends was not an
+ * employee on any day of it, so they get no row and are not counted in view. */
 export function filterCompanyActivityEmployees(
   roster: EmployeeDirectoryRow[],
   filters: CompanyActivityFilters,
   startDateIso?: string,
+  endDateIso?: string,
 ): EmployeeDirectoryRow[] {
   const needle = filters.query.trim().toLowerCase();
   return roster.filter((employee) => {
@@ -115,6 +119,7 @@ export function filterCompanyActivityEmployees(
       // Exited before the reported range starts (or exit date unknown) — not expected at all.
       if (!employee.lastWorkingDate || employee.lastWorkingDate < startDateIso) return false;
     }
+    if (endDateIso && employee.hireDate && String(employee.hireDate).slice(0, 10) > endDateIso) return false;
     if (!matchesMultiSelect(employee.lineName, filters.lineNames, filters.lineMode)) return false;
     if (!matchesMultiSelect(employee.teamName, filters.teamNames, filters.teamMode)) return false;
     if (!matchesMultiSelect(employee.areaName, filters.areaNames, filters.areaMode)) return false;

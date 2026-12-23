@@ -95,6 +95,7 @@ import { sharedPlaceRefusalRepText, validationRefusalRepText } from "@/lib/phoen
 import type { VisitAskKind } from "@/lib/phoenix-crm/visit-ask-rules";
 import { RECORDED_VISIT_DECISION_MANAGER_LEVELS } from "@/lib/phoenix-crm/visit-recording-rules";
 import type { OneTapTarget } from "@/lib/notifications/telegram-one-tap/token";
+import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 export const PHOENIX_CRM_NOTIFICATION_MODULE = "phoenix_crm";
 export const PHOENIX_CRM_NOTIFICATION_CATEGORY = "phoenix_crm";
@@ -847,6 +848,22 @@ function withSfeManagersReadOnce<T>(work: () => Promise<T>): Promise<T> {
  * for every step" — to the next person to act, the rep, the district manager and SFE). Two deliveries:
  * the managers' copy opens the Team tab where they decide, the rep's opens his Plan.
  */
+/**
+ * The version an off-plan visit stands at as its first notice goes out, signed into the one-tap button
+ * so a visit that moved on afterwards is refused, never approved unseen. The save does not hand it over
+ * and a recorded visit is already past its first version, so it is read. Unreadable = left out: the
+ * notice still goes, and its button reads the live version as it always did.
+ */
+async function offPlanVisitVersion(visitId: string): Promise<number | undefined> {
+  try {
+    const { data, error } = await getSupabaseAdmin().from("phoenix_crm_unplanned_visits").select("version").eq("visit_id", visitId).maybeSingle();
+    const version = error ? 0 : Number((data as { version?: unknown } | null)?.version);
+    return Number.isInteger(version) && version > 0 ? version : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function describePlanEdit(notice: Extract<PhoenixCrmNotice, { kind: "plan_edit" }>): Promise<Delivery[]> {
   const territory = territoryName(notice.seat);
   const reviewer = territoryReviewer(notice.org, notice.seat.seatId);
@@ -930,7 +947,7 @@ async function describePlanEdit(notice: Extract<PhoenixCrmNotice, { kind: "plan_
   const deciders = pending ? managers.filter((hrId) => nextKeys.has(personKey(hrId) ?? "")) : [];
   const others = managers.filter((hrId) => !deciders.includes(hrId));
   if (deciders.length > 0) {
-    deliveries.push({ ...base, recipients: deciders, title, message, tab: "team", idempotencyKey: key, oneTap: { id: notice.requestId, kind: "plan_edit" } });
+    deliveries.push({ ...base, recipients: deciders, title, message, tab: "team", idempotencyKey: key, oneTap: { id: notice.requestId, kind: "plan_edit", version: notice.version } });
   }
   if (others.length > 0) {
     deliveries.push({ ...base, recipients: others, title, message, tab: "team", idempotencyKey: deciders.length > 0 ? `${key}:fyi` : key });
@@ -1741,7 +1758,7 @@ async function describe(notice: PhoenixCrmNotice): Promise<Delivery | Delivery[]
       // decide, the "approve it" line has done its job and goes (owner, 2026-10-02).
       metadata: { visitId: notice.visitId },
       // One-tap Approve / Refuse (14 Dec 2026): every recipient here is the step that decides it.
-      oneTap: { id: notice.visitId, kind: "off_plan_visit" },
+      oneTap: { id: notice.visitId, kind: "off_plan_visit", version: await offPlanVisitVersion(notice.visitId) },
     };
   }
 
@@ -1798,7 +1815,7 @@ async function describe(notice: PhoenixCrmNotice): Promise<Delivery | Delivery[]
           subjectHrId: notice.repHrId,
           // The bell clears it the same way the manager's copy is cleared: once the visit is decided.
           metadata: { visitId: notice.visitId },
-          oneTap: { id: notice.visitId, kind: "off_plan_visit" },
+          oneTap: { id: notice.visitId, kind: "off_plan_visit", version: notice.version },
         });
       }
     }

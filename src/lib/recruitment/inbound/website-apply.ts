@@ -575,7 +575,7 @@ type WebsiteApplyClassification = {
 export type FormAnswers = Omit<WebsiteApplyClassification, "endedMessage" | "jobTitle"> & { jobTitle: string | null };
 
 export type WebsiteApplyValidation =
-  | { ok: true; classification: WebsiteApplyClassification }
+  | { ok: true; classification: WebsiteApplyClassification; applicant: { email: string; fullName: string; phone: string } }
   | { ok: false; errors: string[] };
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -726,6 +726,8 @@ export function validateWebsiteApplication(
   if (errors.length > 0) return { errors, ok: false };
 
   return {
+    // The values that were measured above, whitespace collapsed: the route stores these, never the raw fields.
+    applicant: { email: email ?? "", fullName: fullName ?? "", phone: phone ?? "" },
     classification: {
       areaName,
       declaredBackground,

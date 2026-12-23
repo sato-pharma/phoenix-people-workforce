@@ -121,7 +121,7 @@ async function testTheRouteTakesTheBearerHeaderOnly() {
   console.log = () => {};
   try {
     const unconfigured = await POST(webhookPost(BASE, { authorization: `Bearer ${SECRET}` }));
-    assert.equal(unconfigured.status, 500, "with no BREVO_WEBHOOK_SECRET set nothing is accepted");
+    assert.equal(unconfigured.status, 401, "with no BREVO_WEBHOOK_SECRET set nothing is accepted, and never with a 5xx: Brevo drops a webhook on one");
   } finally {
     console.log = savedLog;
     if (saved !== undefined) env.BREVO_WEBHOOK_SECRET = saved;

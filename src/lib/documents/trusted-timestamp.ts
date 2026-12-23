@@ -191,6 +191,8 @@ export async function requestTimestamp(sha256: Buffer, authorities: readonly Tim
 /** JSON with keys sorted at every level, so the same record always hashes to the same bytes. */
 export function canonicalJson(value: unknown): string {
   if (value === null || typeof value !== "object") return JSON.stringify(value ?? null);
+  // A Date has no keys of its own: left to the object branch it hashed as {} and two times read alike.
+  if (value instanceof Date) return JSON.stringify(Number.isNaN(value.getTime()) ? null : value.toISOString());
   if (Array.isArray(value)) return `[${value.map((item) => canonicalJson(item)).join(",")}]`;
   const entries = Object.entries(value as Record<string, unknown>)
     .filter(([, item]) => item !== undefined)
@@ -210,8 +212,19 @@ export function sha256Hex(bytes: Buffer): string {
  * Returns the row's status for the caller's log.
  */
 export async function stampRecord(input: { subjectType: StampSubject; subjectId: string; record: unknown }): Promise<"stamped" | "failed" | "not_saved"> {
-  const document = canonicalJson({ record: input.record, stampedAs: input.subjectType, subjectId: input.subjectId, v: 1 });
-  const hash = createHash("sha256").update(document, "utf8").digest();
+  let document: string;
+  let hash: Buffer;
+  try {
+    document = canonicalJson({ record: input.record, stampedAs: input.subjectType, subjectId: input.subjectId, v: 1 });
+    hash = createHash("sha256").update(document, "utf8").digest();
+  } catch (error) {
+    // A record that cannot be written out (one that holds itself, say) is not stamped; the save it follows stands.
+    logError("A record could not be written out for its trusted timestamp", {
+      error,
+      labels: { event: "trusted_timestamp_not_saved", subject: input.subjectType },
+    });
+    return "not_saved";
+  }
   const result = await requestTimestamp(hash);
   const row = result.ok
     ? {
