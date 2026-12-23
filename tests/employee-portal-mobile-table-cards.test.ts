@@ -135,10 +135,11 @@ export function runEmployeePortalMobileTableCardTests() {
   // The panel is half a row from `lg` up and app/globals.css lets a portal table break a word
   // anywhere, so a column narrower than its heading printed "CANDIDA / TES" and "ERROR / S"
   // (owner, 23 Dec 2026). `NEEDS_PX` is the room each heading takes with its padding and border,
-  // measured in the browser at the 12.48px the shells draw a heading in. The narrowest panel that
+  // measured in the browser at the 12.48px the shells draw a heading in; the first column's is its
+  // longest channel name, "Careers website", which is wider than its heading. The narrowest panel that
   // still shows the table is the container switch itself; below it the labelled list takes over.
   {
-    const NEEDS_PX = { Channel: 94, Total: 64, Candidates: 105, Errors: 75 };
+    const NEEDS_PX = { Channel: 133, Total: 64, Candidates: 105, Errors: 75 };
     const intake = stripComments(read("../src/components/recruitment/intake-health-view.tsx"));
     const start = intake.indexOf('title="By channel"');
     const panel = intake.slice(start, intake.indexOf('title="By outcome"'));

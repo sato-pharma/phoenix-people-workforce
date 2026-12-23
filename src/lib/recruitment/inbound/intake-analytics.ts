@@ -6,6 +6,7 @@
 // summarize step is pure so the whole funnel is unit-testable without a database.
 
 import { recruitmentDb } from "@/lib/recruitment/db";
+import { intakeChannelKey } from "@/lib/recruitment/inbound/intake-channel-names";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 
 export type IntakeEventRow = { channel: string | null; outcome: string | null; created_at: string | null };
@@ -44,10 +45,6 @@ export type InboundIntakeAnalytics = {
   byOutcome: Array<{ outcome: string; count: number }>;
 };
 
-function normalizeChannel(value: string | null): string {
-  return value === "whatsapp" || value === "email" || value === "facebook" ? value : "other";
-}
-
 export function summarizeInboundIntake(
   rows: readonly IntakeEventRow[],
   deadLettered: number,
@@ -66,7 +63,7 @@ export function summarizeInboundIntake(
     const outcome = row.outcome ?? "unknown";
     byOutcomeMap.set(outcome, (byOutcomeMap.get(outcome) ?? 0) + 1);
 
-    const channel = normalizeChannel(row.channel);
+    const channel = intakeChannelKey(row.channel);
     const chan = byChannelMap.get(channel) ?? { candidates: 0, channel, errors: 0, ignoredNoAttachment: 0, total: 0 };
     chan.total += 1;
     if (CANDIDATE_OUTCOMES.has(outcome)) chan.candidates += 1;

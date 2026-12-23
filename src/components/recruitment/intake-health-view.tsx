@@ -18,6 +18,7 @@ import {
 
 import type { FacebookLeadsView } from "@/lib/recruitment/inbound/facebook-lead-catch-up";
 import type { HeldBackIntakeRow, InboundIntakeAnalytics } from "@/lib/recruitment/inbound/intake-analytics";
+import { intakeChannelName, intakeSourceName } from "@/lib/recruitment/inbound/intake-channel-names";
 import type { DeadLetteredInboundRow } from "@/lib/recruitment/inbound/intake-queue";
 import { humanizeCode } from "@/lib/format/code-label";
 import { formatStableEnGb } from "@/lib/format/cairo-datetime";
@@ -33,19 +34,8 @@ import {
 // module's KPI strip, and each section is a panel under the house dark band. Desktop shows the channel
 // table, a phone shows one card per channel, and nothing on either can push the page sideways.
 
-const CHANNEL_LABELS: Record<string, string> = { email: "Email", facebook: "Facebook", whatsapp: "WhatsApp" };
-
-function channelLabel(channel: string): string {
-  return CHANNEL_LABELS[channel] ?? channel;
-}
-
 function outcomeLabel(outcome: string): string {
   return humanizeCode(outcome) || "—";
-}
-
-function inboxLabel(channel: string, mailboxLabel: string | null): string {
-  if (channel === "whatsapp" || channel === "facebook") return channelLabel(channel);
-  return mailboxLabel ? `${mailboxLabel} inbox` : "Email";
 }
 
 // Every moment this module shows a person is Cairo local time, never a raw UTC string. Written
@@ -236,13 +226,14 @@ export function IntakeHealthView({
                   it, which is already the right shape for a phone.
 
                   The panel is half a row from `lg` up, so the table also needs the PANEL to be
-                  24rem wide. A portal table may break a word anywhere (app/globals.css), so a
+                  25rem wide. A portal table may break a word anywhere (app/globals.css), so a
                   column narrower than its heading cuts it: "CANDIDA / TES" and "ERROR / S" (owner,
-                  23 Dec 2026). The widths below hold every heading whole from 24rem up. */}
-              <div className="divide-y divide-slate-100 @min-[24rem]:md:hidden">
+                  23 Dec 2026). The widths below hold every heading whole, and "Careers website" on
+                  one line, from 25rem up. */}
+              <div className="divide-y divide-slate-100 @min-[25rem]:md:hidden">
                 {analytics.byChannel.map((c) => (
                   <div className="px-4 py-3" key={c.channel}>
-                    <p className="text-sm font-black text-slate-900">{channelLabel(c.channel)}</p>
+                    <p className="text-sm font-black text-slate-900">{intakeChannelName(c.channel)}</p>
                     <dl className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1 text-xs">
                       {[
                         ["Total", c.total, "text-slate-800"],
@@ -258,12 +249,12 @@ export function IntakeHealthView({
                   </div>
                 ))}
               </div>
-              <table className="hidden w-full table-fixed text-sm @min-[24rem]:md:table" data-portal-desktop-table>
+              <table className="hidden w-full table-fixed text-sm @min-[25rem]:md:table" data-portal-desktop-table>
                 <colgroup>
+                  <col className="w-[35%]" />
+                  <col className="w-[17%]" />
                   <col className="w-[28%]" />
                   <col className="w-[20%]" />
-                  <col className="w-[30%]" />
-                  <col className="w-[22%]" />
                 </colgroup>
                 <thead>
                   <tr className="text-left text-xs uppercase tracking-wide">
@@ -276,7 +267,7 @@ export function IntakeHealthView({
                 <tbody>
                   {analytics.byChannel.map((c) => (
                     <tr key={c.channel} className="border-t border-slate-100 transition-colors hover:bg-slate-50/70">
-                      <td className="break-words px-4 py-2.5 font-semibold text-slate-800">{channelLabel(c.channel)}</td>
+                      <td className="break-words px-4 py-2.5 font-semibold text-slate-800">{intakeChannelName(c.channel)}</td>
                       <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{c.total}</td>
                       <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{c.candidates}</td>
                       <td
@@ -349,7 +340,7 @@ export function IntakeHealthView({
               <li className="px-4 py-3 sm:px-5" key={row.id}>
                 <div className="flex flex-wrap items-center gap-2">
                   <RecruitmentPill tone={row.channel === "whatsapp" ? "emerald" : "sky"}>
-                    {inboxLabel(row.channel, row.mailboxLabel)}
+                    {intakeSourceName(row.channel, row.mailboxLabel)}
                   </RecruitmentPill>
                   <span className="min-w-0 break-words text-sm font-bold text-slate-900" dir="auto">
                     {row.subject || "No subject"}
@@ -408,7 +399,7 @@ export function IntakeHealthView({
               <li key={row.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
                 <div className="min-w-0 grow basis-64">
                   <div className="flex flex-wrap items-center gap-2">
-                    <RecruitmentPill tone="rose">{channelLabel(row.channel)}</RecruitmentPill>
+                    <RecruitmentPill tone="rose">{intakeChannelName(row.channel)}</RecruitmentPill>
                     <span className="min-w-0 break-all font-mono text-xs text-slate-500">{row.provider_message_id}</span>
                   </div>
                   {row.last_error ? (
