@@ -131,6 +131,41 @@ export function runEmployeePortalMobileTableCardTests() {
       "`viewRow` helper read by both the desktop grid and the phone cards.",
   );
 
+  // ── intake-health-view: every heading of "By channel" reads whole ──────────
+  // The panel is half a row from `lg` up and app/globals.css lets a portal table break a word
+  // anywhere, so a column narrower than its heading printed "CANDIDA / TES" and "ERROR / S"
+  // (owner, 23 Dec 2026). `NEEDS_PX` is the room each heading takes with its padding and border,
+  // measured in the browser at the 12.48px the shells draw a heading in. The narrowest panel that
+  // still shows the table is the container switch itself; below it the labelled list takes over.
+  {
+    const NEEDS_PX = { Channel: 94, Total: 64, Candidates: 105, Errors: 75 };
+    const intake = stripComments(read("../src/components/recruitment/intake-health-view.tsx"));
+    const start = intake.indexOf('title="By channel"');
+    const panel = intake.slice(start, intake.indexOf('title="By outcome"'));
+    assert.ok(start > 0 && panel.length > 0, "intake-health-view must keep its By channel panel.");
+    assert.match(panel, /"@container"/, "the By channel table must measure its own panel, not the screen.");
+
+    const shown = /hidden w-full table-fixed[^"]*@min-\[(\d+)rem\]:md:table/.exec(panel);
+    const listGone = /@min-\[(\d+)rem\]:md:hidden/.exec(panel);
+    assert.ok(shown && listGone, "the By channel table and its list must switch on the panel's own width.");
+    assert.equal(shown[1], listGone[1], "the table must appear at the exact width the list goes away.");
+
+    const widths = [...panel.matchAll(/<col className="w-\[(\d+)%\]"/g)].map((match) => Number(match[1]));
+    const headings = [...panel.matchAll(/<th className="[^"]*">([^<]+)<\/th>/g)].map((match) => match[1]);
+    assert.deepEqual(headings, Object.keys(NEEDS_PX), "a changed heading needs its own measured width here.");
+    assert.equal(widths.reduce((sum, width) => sum + width, 0), 100, "the By channel columns must fill the table.");
+    const narrowest = Number(shown[1]) * 16;
+    headings.forEach((heading, index) => {
+      const room = (widths[index] / 100) * narrowest;
+      const needs = NEEDS_PX[heading as keyof typeof NEEDS_PX];
+      assert.ok(
+        room >= needs,
+        `"${heading}" gets ${room.toFixed(0)}px in a ${narrowest}px panel and needs ${needs}px, so the word ` +
+          "is cut in the middle. Widen its column or raise the width at which the table appears.",
+      );
+    });
+  }
+
   // ── PortalDesktopTable is the <table>; nesting one inside it is a hydration bug ──
   // early-birds-rep-table nested a second <table> inside it until 2026-08-16. The HTML
   // parser foster-parents a nested table out of its parent while React's client render
