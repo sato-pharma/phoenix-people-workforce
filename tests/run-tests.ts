@@ -11639,6 +11639,10 @@ await runTest(
 await runTest(
   "What each Satoslim order costs in Meta ads files an ad account's hours under their Cairo day, refuses a reading that does not add up, saves nothing from a failed read, counts a cost per confirmed order only from the day buyers were asked, keeps orders with no campaign number on their own line inside Meta's total, and names a losing campaign at most once a week",
   runSatoslimAdSpendTests,
+);
+
+await runTest(
+  "Which Satoslim ads are really dearer compares the same money in the same weeks inside one ad account, never a lifetime average, calls a gap real only when it is three times luck and at least 15%, says too few orders when luck could make it, says nothing jumped when nothing was spent before, and says unread, never a zero",
   runSatoslimAdCompareTests,
 );
 
