@@ -1,6 +1,6 @@
 # Weekly Sheet — premium pass, 9 November 2026
 
-The Weekly Sheet is the page at `/employee-portals/weekly-sheet`. It is the Regional Sales Manager's alone (Dr. Hany Saad's needs, 8 Nov 2026). The owner asked for the premium pass on 9 Nov 2026: "eyeball every report in My Team's Reports, premium polish big work, every single component", then "group reps by district manager".
+The Weekly Sheet is the page at `/employee-portals/weekly-sheet`. It is the Regional Sales Manager's alone (PD-0001's needs, 8 Nov 2026). The owner asked for the premium pass on 9 Nov 2026: "eyeball every report in My Team's Reports, premium polish big work, every single component", then "group reps by district manager".
 
 It is the page after District Managers' Plans (`docs/district-manager-plans-report.md`), and it wears the same kit. This file explains what the page shows and where each figure comes from.
 

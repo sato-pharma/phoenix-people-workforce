@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { notesInUnpushedCommits, privateNotesRefusal, PUBLIC_NOTES_DIR } from "../scripts/lib/private-notes.mjs";
+import { notesInUnpushedCommits, privateNotesRefusal, PUBLIC_NOTES_DIR, withoutOwnersName } from "../scripts/lib/private-notes.mjs";
 import { stripComments } from "./support/comment-strip.ts";
 
 /**
@@ -84,6 +84,24 @@ export function runPrivateNotesTests() {
   const said = privateNotesRefusal([`${PUBLIC_NOTES_DIR}/a.md`]);
   assert.match(said, /^C20 /, "the refusal names its clause");
   assert.ok(said.includes("a.md") && said.includes("git reset --soft"), "it names the note and the way out");
+
+  // ── 5. The copied standing rules never name the owner, and the comparison knows it ─────────────
+  const rules = (text: string) => withoutOwnersName(Buffer.from(text, "utf8")).toString("utf8");
+  assert.equal(
+    rules("## Who\n\nFirst Last — HR id **B-10**, HR Manager.\nOther — line\n"),
+    "## Who\n\nThe owner — HR id **B-10**, HR Manager.\nOther — line\n",
+    "only the name goes, the rest of the line stays",
+  );
+  const untouched = Buffer.from("no such line\n");
+  assert.equal(withoutOwnersName(untouched), untouched, "a file without the line comes back as the very same buffer");
+  assert.match(
+    readFileSync(".claude/cloud-context/global-standing-rules.md", "utf8"),
+    /^The owner — HR id \*\*B-10\*\*/m,
+    "the committed copy says The owner",
+  );
+  assert.ok(sync.includes("withoutOwnersName(crlfToLf(fs.readFileSync(GLOBAL_RULES)))"), "the nightly refresh writes through it");
+  const doctor = stripComments(readFileSync("scripts/repo-doctor.mjs", "utf8"));
+  assert.ok(doctor.includes("withoutOwnersName("), "repo-doctor compares through it, or every night reads as drift");
 
   console.log("private notes: OK");
 }

@@ -642,7 +642,7 @@ shows the real `skipped` rendering.
 The proxy **refuses every method except GET/HEAD/OPTIONS**, so no form post or prefetch could reach
 production data even by accident, and refuses WebSocket upgrades rather than relaying them.
 
-Browsed as **A-9, Hossam Mohamed Reda AboElftouh (Marketing Manager)** — the requester of the live
+Browsed as **A-9 (Marketing Manager)** — the requester of the live
 refused request.
 
 #### `/marketing-requests/a43a439d…fe74` — the refused request
@@ -652,11 +652,11 @@ production migration wrote — not the pre-migration fallback:
 
 | rung | assignee | renders |
 | --- | --- | --- |
-| 1 · CEO Approval | Dr Anwar Gaweesh | **REJECTED** — "no request for conviban", 11 Aug 2026, 14:23 |
-| 2 · SFE Validation | Khaled Mohamed Ali Bedair | **NOT REACHED** |
-| 3 · Marketing Review | Hossam Mohamed Reda AboElftouh (YOU) | **NOT REACHED** |
-| 4 · CEO Approval | Dr Anwar Gaweesh | **NOT REACHED** |
-| 5 · Finance Execution | Ahmed El Maraghy | **NOT REACHED** |
+| 1 · CEO Approval | The CEO | **REJECTED** — "no request for conviban", 11 Aug 2026, 14:23 |
+| 2 · SFE Validation | A-2 | **NOT REACHED** |
+| 3 · Marketing Review | A-9 (YOU) | **NOT REACHED** |
+| 4 · CEO Approval | The CEO | **NOT REACHED** |
+| 5 · Finance Execution | B-185 | **NOT REACHED** |
 
 Header reads `0 of 5 approvals` with **no** "now with …" — the in-flight guard holding on a terminal
 request. Lifecycle sentence: *"Refused. No money was committed, and nothing here counts towards
@@ -669,8 +669,7 @@ written by today's production backfill read:
 
 > **Closed out without a decision at SFE Validation** — 13 Aug 2026, 07:07
 
-and the same for Marketing Review, CEO Approval and Finance Execution. **Not** "Khaled Mohamed Ali
-Bedair skipped at SFE Validation" — the Batch 1/Batch 2 seam defect, confirmed fixed against real
+and the same for Marketing Review, CEO Approval and Finance Execution. **Not** "A-2 skipped at SFE Validation" — the Batch 1/Batch 2 seam defect, confirmed fixed against real
 production data. The coverage sentence states events only begin on 13 Aug 2026.
 
 #### `/marketing-requests` — the work queue

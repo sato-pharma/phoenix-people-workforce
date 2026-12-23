@@ -12,7 +12,7 @@ to end cycle, I don't want manual work in the recruitment."* Asked how, he answe
 | Who presses | Admin or TA |
 | Reject | Never recommend Reject |
 | Place | WhatsApp screening answers first; without one, the governorate in the CV |
-| Owner of an opened requisition | Yomna Gamal (the Talent Acquisition seat, read from the `HR Resourcing` role) |
+| Owner of an opened requisition | HR-011 (the Talent Acquisition seat, read from the `HR Resourcing` role) |
 | Notice when one opens | No notice |
 
 ## The pieces

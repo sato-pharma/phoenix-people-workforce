@@ -8,7 +8,7 @@ The owner's plan for a real, official support channel for employees, agreed in c
 - "A support channel. Anyone who have any issue in any module… the bot must be trained on all Phoenix."
 - "The support replies to confirm who is this person, understand his clarification with any language, Arabic or
   English… keeps asking until he identifies the issue. If he can resolve it, let's resolve it. If he cannot, he
-  loop it to me, the HR manager Omar Gawish."
+  loop it to me, the HR manager the owner."
 - "I want a separate Telegram channel rather than the notification channel. The current channel is for notifying.
   I want a separate one to be the Phoenix support."
 - "Integrated with Claude, so Claude can reply. And if it's a real issue, Claude fix it."
@@ -556,7 +556,7 @@ the customer list, signing in, requesting leave, the leave report, approving lea
 - **The stand-in.** He picks one person from a list of active accounts (no test account, nobody who left, no
   Super Admin) and switches "away" on. From then until he switches it off, that person receives the alerts
   beside him and can do everything with employees' chats. What a stand-in sends reaches the employee as
-  "<their name>, on behalf of Omar Gawish". The stand-in must be signed in as themself; the switch is read from
+  "<their name>, on behalf of the owner". The stand-in must be signed in as themself; the switch is read from
   the database on every request and every button, so their access ends the moment it is off.
 - **What stays his alone:** naming the stand-in and the away switch, the bot's wording, the guide pages, saved
   answers, the Get help dial and the connection. Two gates enforce it on every route: `supportDeskForbidden`
@@ -965,7 +965,7 @@ Typecheck and lint are CI's.
 ## After the four phases: answering more, handing over less (6 Dec 2026)
 
 His words, after testing the bot that morning: "train it on all modules, not only what you're mentioning… when I
-was testing every question, it was looping it to Omar Gawish. No, I want at the narrowest scale that it loops it to
+was testing every question, it was looping it to the owner. No, I want at the narrowest scale that it loops it to
 me." Both of his test tickets that morning went to him for two reasons, read from production: "Something else" and
 "Still not working" handed the next message over without reading it, and at 09:20 no guide page was approved yet.
 
@@ -982,7 +982,7 @@ me." Both of his test tickets that morning went to him for two reasons, read fro
 - **No second menu.** After "Something else" or "Still not working" the person has just come from a menu, so a reading
   that is unsure, wants the owner, is a greeting, or names no page is handed over at once.
 - **A question with no page shows the menu once.** In an ordinary chat, a sure reading of "other" with no page used to
-  be handed over at once; it now shows what the bot can answer, with "Talk to Omar Gawish" last (`other_no_page`). The
+  be handed over at once; it now shows what the bot can answer, with "Talk to the owner" last (`other_no_page`). The
   same thing asked again with no page, or a press of that button, reaches him. It counts with an unsure reading:
   twice and the chat is his, as before.
 - **A page about something else beats the leave balance** (owner, 8 Dec 2026: "Fix the sales questions getting the
@@ -999,18 +999,18 @@ me." Both of his test tickets that morning went to him for two reasons, read fro
   two-hour excuse, 7 of 8) and question 21 ("Where do I see my sales vs target?", 8 of 8); account:
   `docs/support-bot-question-test-2026-12.md`, "The desk rule of 8 Dec 2026".
 - **What stays unread is what was asked FOR him:** a customer's details for a place the bot cannot place (no sign and
-  no name plate, no timetable, a name not on the board, a building with no sign) and "I want Omar Gawish". Those go to
+  no name plate, no timetable, a name not on the board, a building with no sign) and "I want the owner". Those go to
   him exactly as written, and no model is shown them.
 - Two texts changed to match: "Something else" (`other_ask`) and "no page for that yet" (`guides_none`) now say the bot
   answers if it can and passes it on if not. Where he has edited either text himself, his edit is still what is sent.
 
 What pins it: `tests/support-bot-rules.test.ts` (the coach: a different answer is sent, the same one is not, an unsure
-reading is his, a customer's details and "I want Omar Gawish" stay unread, the labelled set itself) and
+reading is his, a customer's details and "I want the owner" stay unread, the labelled set itself) and
 `tests/support-bot-desk.test.ts` (the label step is called after "Still not working" and after "Something else", a sure
 leave question there is answered with no alert to him, and a question with no page reaches him on the second message).
 Ten breaks were made, one at a time, each failing on its own assertion, and the source restored after each: the desk not
 reading the awaited message; awaits never answered; the same answer sent again; "other" handed over at once; "I want
-Omar Gawish" read; a customer's details read; an unsure reading acted on; the page sent not remembered; a stored page of
+The owner" read; a customer's details read; an unsure reading acted on; the page sent not remembered; a stored page of
 any shape trusted; and the desk's end-to-end "Something else" path.
 
 ### Help pages for every module
@@ -1424,14 +1424,14 @@ among the linked ones). Both were broken on purpose and watched failing before t
 
 **His words, about 20:40 Cairo (Arabic, here in English):** "train yourself on all the modules a medical rep has, so
 whatever the rep asks you, you either answer him, or help him, or guide him, and the last thing, make him talk to
-Omar Gawish." Then: "a real medical rep, not an empty account". The rep's menu was read from a medical rep's real
+The owner." Then: "a real medical rep, not an empty account". The rep's menu was read from a medical rep's real
 portal, through the test persona that shows a real rep's data and saves nothing as him.
 
 **The rule.** A medical rep's first message labelled `how_to` or `other` (and not one of the owner's saved answers)
 moves the ticket into the assistant's third mode, `guide` (`assistantModeFor` in `desk.ts`; the role is read by
 `canUseGuide`). Claude is handed only the approved guide pages about a rep's own menu (`supportRepGuideFacts` in
 `assistant-guide.ts`: `SUPPORT_REP_GUIDE_KEYS` through `liveSupportGuides`, his own edits laid over them), each with
-its link. It answers in the rep's language from them, walks him through step by step, or hands him to Omar Gawish
+its link. It answers in the rep's language from them, walks him through step by step, or hands him to the owner
 when no page answers. A question about validating a customer restarts the conversation in the validation walk
 (`start_validation`). A private matter, sign-in, pay, leave, requests and a patient's reaction keep their fixed texts,
 as before. With no approved rep page at all, nothing changes: the fixed texts answer.
@@ -1445,7 +1445,7 @@ page, none reaches a rep until he approves its exact text on his Guides tab**, s
 screens only from then.
 
 **Left out on purpose:** Payroll and Incentive (money is never in a chat), and the ROI Tracker, whose name and
-address both carry a word the bot never says. A rep asking about them is handed to Omar Gawish.
+address both carry a word the bot never says. A rep asking about them is handed to the owner.
 
 **What pins it:** `testTheGuideModeUsesOnlyApprovedRepPages` (`tests/support-bot-assistant.test.ts`: every key names a
 page, a waiting page is never handed over, his edit is what Claude reads) and `testTheAssistantGuidesARepThroughAnyPage`

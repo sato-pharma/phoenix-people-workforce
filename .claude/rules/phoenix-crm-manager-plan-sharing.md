@@ -19,7 +19,7 @@ Loaded because this session opened a file of this module (or the module-memory h
 <!-- module-memory:rules:begin — hand-written; add this module's rules here -->
 ## Rules
 
-Owner, 2026-12-13: *"implement this"*, on Hossam Reda's email "Plan alignment" of the same day. Account: `docs/phoenix-crm-manager-plan.md`, "Managers' plans and the Conflict Request".
+Owner, 2026-12-13: *"implement this"*, on A-9's email "Plan alignment" of the same day. Account: `docs/phoenix-crm-manager-plan.md`, "Managers' plans and the Conflict Request".
 
 - 🔒 **THE CIRCLE IS THE REGIONAL AND NATIONAL SALES MANAGERS, THE PRODUCT MANAGERS AND THE TRAINING MANAGER, PLUS THREE READERS — THE CEO, THE MARKETING MANAGER AND THE SUPER ADMIN.** A district manager and a rep never see it. `sharedPlansAccess` decides; `mayOpenSharedPlans` shuts the page, and `loadSharedManagerPlans` refuses again. Only a planner sends or answers a request.
 - 🔴 **ANOTHER MANAGER'S WEEK SHOWS ONLY ONCE IT IS APPROVED** (*"submit a plan on the system and got approved it shows to others"*); his own week shows in any state, and the planners with no approved week are named, so an empty column is never read as a free week.

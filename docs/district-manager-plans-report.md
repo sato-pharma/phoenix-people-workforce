@@ -1,6 +1,6 @@
 # District Managers' Plans — premium pass, 9 November 2026
 
-District Managers' Plans is the page at `/employee-portals/district-manager-plans`. It is the Regional Sales Manager's alone (Dr. Hany Saad's fifth need, 8 Nov 2026). The owner asked for the premium pass on 9 Nov 2026: "eyeball every report in My Team's Reports, premium polish big work, every single component", then "group reps by district manager".
+District Managers' Plans is the page at `/employee-portals/district-manager-plans`. It is the Regional Sales Manager's alone (PD-0001's fifth need, 8 Nov 2026). The owner asked for the premium pass on 9 Nov 2026: "eyeball every report in My Team's Reports, premium polish big work, every single component", then "group reps by district manager".
 
 It is the fifth page of that pass, after Coverage, Frequency, Visits — Yesterday and Today (`docs/team-visits-report.md`) and the Reps List. It wears the same kit. This file explains what the page shows and where each figure comes from.
 
@@ -55,7 +55,7 @@ It is the fifth page of that pass, after Coverage, Frequency, Visits — Yesterd
 
 Each line names the halves ("Mon 9 AM with Tamer Fouad (not sent)").
 
-**Whom they will visit** (Dr. Hany Saad's sixth need: "know who he goes with and whom he will visit"). One row per district manager with a sent week, and the whole team underneath:
+**Whom they will visit** (PD-0001's sixth need: "know who he goes with and whom he will visit"). One row per district manager with a sent week, and the whole team underneath:
 - the ticks and the different customers behind them. A customer ticked on two half-days is two ticks but one customer;
 - the customers by grade (A, B, C, no grade) and the share of the graded ones that are A;
 - the first three specialities, with how many more;

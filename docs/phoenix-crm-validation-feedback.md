@@ -550,7 +550,7 @@ quarters; then the owner's spelling and paper rulings applied to the stored read
 | Two readings disagreed (`unconfirmed`, the night settles it) | 4 |
 | No usable name | 1 |
 
-Ahmed Mohamed Abd-Elnaim, whose 19 started it: 13 confirmed, 1 another name, 2 kept, 3 sent back. Opened
+AI-0026, whose 19 started it: 13 confirmed, 1 another name, 2 kept, 3 sent back. Opened
 by eye, 5 confirmed and 5 sent back at random: 4 of each were right; one confirm was a prescription sheet
 held in the hand (the reader said "no plate", the letterhead named him — 4 such places system-wide), and
 one sent back, وحيد محمد شومان, is readable by eye with its first letter clipped at the edge.
@@ -824,7 +824,7 @@ back wording for the SFE Manager"*.
 
 ### Timetables that exist only online (2026-10-28)
 
-- Nada Saied could not validate her doctors at Alma, a polyclinic in Shibin el Kom. Alma's only timetable is the picture it posts online, so her photo of it on a screen was refused twice as "no timetable".
+- B-129 could not validate her doctors at Alma, a polyclinic in Shibin el Kom. Alma's only timetable is the picture it posts online, so her photo of it on a screen was refused twice as "no timetable".
 - The owner: *"some polyclinics have their timetable only online"*, and he chose **"Save it, hold for me"**.
 - A timetable photographed on a phone or computer screen is now saved and held for him on the first try, as `timetable_on_a_screen`. No try is spent, because a retake cannot fix it. The rep reads: "The timetable was photographed on a screen, so it is held for admin approval."
 - It still never validates by itself. In Place checks the system says what it saw and recommends nothing ("look"); he checks the customer's name on the screen and decides. Until then the doctor stays out of the KPIs, like every held seating.
@@ -832,7 +832,7 @@ back wording for the SFE Manager"*.
 
 ### Amendment, 2026-11-19 — the SFE Manager recommends, the Super Admin decides
 
-Owner, 19 November 2026: *"in place checks make Khaled Bedair only able to recommend validation or not
+Owner, 19 November 2026: *"in place checks make A-2 only able to recommend validation or not
 recommend, never able to take a decision, and the recommended by him goes separately in a separate page
 for admin decision."* This narrows the 19 October widening above.
 

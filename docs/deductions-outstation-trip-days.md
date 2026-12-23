@@ -49,7 +49,7 @@ Thursday counting half for field titles (`calculateDeductionAmountFromBaseSalary
 The people are District Sales Managers (→ `dsm_no_record`) plus Product Managers, a Group Product
 Manager, three National Sales Managers, a Regional Sales Manager and a Training Manager — titles
 that `isOwnedByAnotherDeductionConnector` deliberately leaves to `no_records_activity`. The heaviest
-single case is Saad Mohamed Saad Salama, District Sales Manager, **12 bare trip-days** between
+single case is B-119, District Sales Manager, **12 bare trip-days** between
 1 September and 12 October.
 
 ## 🔴 Nothing has been charged, and that is verified, not assumed

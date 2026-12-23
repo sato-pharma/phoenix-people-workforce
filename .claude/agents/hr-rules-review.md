@@ -87,7 +87,7 @@ charged and written to from this code.
    | `employees.md` | "AN HR ID BECOMES A NAME THROUGH `namesByHrId`", "EVERY SCREEN, EMAIL AND NON-LEGAL EXPORT SHOWS THE DISPLAY NAME" and "EVERY ACTOR COLUMN IS WRITTEN THROUGH `hrIdForStorage`" |
    | `employees.md` | "ANOTHER PERSON'S INCENTIVE AND DEVICE VALUES PASS `canViewPersonMoney`" |
    | `employee-360.md` | "A RE-HIRED PERSON'S EMPLOYEE 360 SHOWS THE FIELD WORK OF HER EARLIER RECORD, NEVER ITS SALES" and "EVERY EMPLOYEE 360 FIGURE SAYS \"NO DATA\" RATHER THAN PRINT A ZERO" |
-   | `probation.md` | "THE PROBATION DAY 30 / 60 / 75 EMAILS GO TO OMAR GAWISH (`B-10`) ALONE" — and its frozen dedup key |
+   | `probation.md` | "THE PROBATION DAY 30 / 60 / 75 EMAILS GO TO the owner ALONE" — and its frozen dedup key |
    | `portal.md` | "No payslip on any overview/landing page for any role" |
    | `notifications.md` | "NO AUTOMATED EMAIL IS BLIND-COPIED TO HIS MAILBOX; EVERY ONE STILL FIRES THE ADMIN TELEGRAM MIRROR", "A STORED NOTICE IS NEVER REWRITTEN ONCE IT REACHED SOMEBODY" and "A BUTTON'S ANSWER NEVER WAITS FOR ITS NOTICES" |
    | `notifications.md` | "WHILE NOBODY HOLDS THE HR GENERALIST SEAT" |

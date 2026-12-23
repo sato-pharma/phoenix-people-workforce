@@ -28,7 +28,7 @@ and is not part of this import.
   team's start date. Anything on or after that date was entered in Phoenix itself and is not copied.
 - **Size:** the production dry run of 2026-10-30, 00:07 Cairo: 69,127 visits on 58 seats. Two visits to one
   customer on one day become one row, so 69,046 rows are written (81 merged). It adds 2,493 Archive doctors and
-  1,027 campaign-visit holders. Mostafa Saied's 55 doctors seen only on the Anti-Infective seat are not added,
+  1,027 campaign-visit holders. B-177's 55 doctors seen only on the Anti-Infective seat are not added,
   because those visits are not copied.
 
 ## The rules of the copy (owner, 2026-10-29)
@@ -58,7 +58,7 @@ and is not part of this import.
   - **A partner named and not filed is counted**, in the totals' `partners_dropped`, for the rows still to write.
 - **The seat is the rep's current seat.** A visit is copied only if he held this seat that day (*"donot add
   visits here or here"*).
-  - Mostafa Saied's 1,259 visits on the Anti-Infective seat stay in the old history only, and so does a day he
+  - B-177's 1,259 visits on the Anti-Infective seat stay in the old history only, and so does a day he
     spent on a manager's seat.
   - A rep who held the same seat earlier keeps those visits.
   - A rep who held no seat at all that day keeps only his campaign visits; they go on his current seat.

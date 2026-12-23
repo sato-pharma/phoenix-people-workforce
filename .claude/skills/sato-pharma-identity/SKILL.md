@@ -120,7 +120,7 @@ Drawn in this order (a PDF has no z-index; order is depth):
 4. "THIS IS TO CERTIFY THAT" micro label, then the **name** in Pinyon Script, navy `#17304d`, fill + 0.3pt stroke in the same colour, 68pt stepping down to a 28pt floor (never truncate), baseline 268; a 26-band rectangle-clip gloss (only ~3 bands lit, a thin sliver just above the x-height). Rule under the name is the name's width and colour.
 5. **Citation**: one centred sentence naming Sato Pharma, lines balanced, never ending a line on a function word.
 6. **Honour** chip (tinted) for top three only; **figures strip** tinted, 22pt figures, floor at y=400.
-7. **Foot**: signature column (Omar Anwar Gawish, HR Section Head · Sato Pharma) and provenance column (verification id + QR), rules in FAINT, rows on the same baselines.
+7. **Foot**: signature column (the owner, HR Section Head · Sato Pharma) and provenance column (verification id + QR), rules in FAINT, rows on the same baselines.
 8. **Seal**: square ink tile, 64pt, keyline inset 6pt, year reversed out.
 9. **Base bar**: navy with seam, `SATO PHARMA · FUTURE TALENTS PROGRAM 2026`.
 
@@ -157,7 +157,7 @@ run `.ts` directly, or compile with the project's TypeScript.
 
 ## LinkedIn post (1080×1350, 4:5) — approved 2026-10-29
 
-The owner's LinkedIn identity, approved on the Dr Salma Labib welcome post. **The look is FINAL**:
+The owner's LinkedIn identity, approved on the OF-0006 welcome post. **The look is FINAL**:
 each new post changes the words, the portrait and the portrait's geometry — never the palette, the
 gold or the layout. Template: `reference/linkedin/post.html` (every line to change is marked
 `EDIT`); `reference/linkedin/layout-proof.png` shows the grid with a placeholder where the photo goes

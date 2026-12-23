@@ -252,8 +252,8 @@ put a number in front of him for a decision he cannot take.
 
 ## 2026-10-08 — the status names its person
 
-He asked for it in one line: *"make the plan status be appearing ex drafted by Mostafa Galal, waiting
-Dr Taha approval, waiting Mostafa to edit and resend and so on."*
+He asked for it in one line: *"make the plan status be appearing ex drafted by B-59, waiting
+the manager's approval, waiting B-59 to edit and resend and so on."*
 
 **What the pill used to say.** The four words came from `planStatusLabel` — "Draft", "Waiting for
 review", "Returned for changes", "Approved" — and they describe a STATE, not a person. On a district
@@ -268,11 +268,11 @@ the same statuses:
 
 | Status | Sentence |
 | --- | --- |
-| `draft` | Drafted by Mostafa Galal |
-| `submitted` | Waiting for Dr Taha to approve |
-| `returned` | Waiting for Mostafa Galal to edit and resend |
-| `approved` | Approved by Dr Taha |
-| no row yet | Not started — Mostafa Galal drafts it |
+| `draft` | Drafted by B-59 |
+| `submitted` | Waiting for the manager to approve |
+| `returned` | Waiting for B-59 to edit and resend |
+| `approved` | Approved by the manager |
+| no row yet | Not started — B-59 drafts it |
 
 `planStatusLabel` is kept, and is now only the fallback: with no name to use — a vacant seat, an empty
 manager chain, a blank string — the line is the old bare word. **The one thing it must never print is

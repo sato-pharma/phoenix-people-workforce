@@ -4,7 +4,7 @@ Owner decision, 4 November 2026, Cairo: "Full cancel + line move".
 
 ## What happened
 
-Omaima Wael, a medical rep in Dokki - Mohandseen - Bolak, was entered as resigned from the Anti
+AI-0009, a medical rep in Dokki - Mohandseen - Bolak, was entered as resigned from the Anti
 Infective line. She was not leaving: she was moving to the Pedia line in the same area. The
 resignation, filed from the Employees page, ended her on the spot:
 
@@ -45,7 +45,7 @@ It refuses, and changes nothing, when:
   giving the old record back would pay them twice (migration
   `20261104184517_restore_refuses_a_rehired_person.sql`).
 
-That last refusal came from Omaima's own case. While this change was being built, HR re-hired
+That last refusal came from AI-0009's own case. While this change was being built, HR re-hired
 her the same evening through a new offer, as PD-0039 on the Pedia line, starting 7 November at a
 new salary. The owner decided to keep PD-0039 and give it her original hire date of 17 August.
 AI-0009 stays resigned, and her resignation is not cancelled.

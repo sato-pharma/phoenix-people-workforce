@@ -1,7 +1,7 @@
 # Visits — Yesterday and Today — premium pass, 9 November 2026
 
 Visits — Yesterday and Today is the Regional Sales Manager's page at `/employee-portals/team-visits`, the second of
-the reports under My Team's Reports. Dr. Hany Saad asked for it on 8 Nov 2026: yesterday's visits and today's, and the
+the reports under My Team's Reports. PD-0001 asked for it on 8 Nov 2026: yesterday's visits and today's, and the
 times they were entered. On 9 Nov 2026 the owner asked for a premium pass on every one of those reports: "eyeball
 every report in My Team's Reports, premium polish big work, every single component", then "group reps by district
 manager". This file covers what the page shows after that pass and where each figure comes from. Who may open it and

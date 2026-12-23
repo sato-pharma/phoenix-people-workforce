@@ -137,8 +137,8 @@ draft → manager → CEO → approved → executed → closed
                 ↑ return with comment (restarts from manager)
 ```
 
-- Manager step resolves from the reporting line. Rasha (GPM, A-8) → Hossam (Marketing Manager, A-9).
-  Ahmed SharafEldeen (PM, B-155) → Rasha. Nahed (PM, A-10) → Hossam.
+- Manager step resolves from the reporting line. A-8 (GPM, A-8) → A-9 (Marketing Manager).
+  B-155 (PM) → A-8. A-10 (PM) → A-9.
 - The Marketing Manager's own request **skips the manager step and goes straight to the CEO** — he
   reports to the CEO, so there is no step underneath.
 - No cost threshold: the CEO sees every one.

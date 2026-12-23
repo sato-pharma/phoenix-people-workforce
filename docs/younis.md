@@ -23,7 +23,7 @@ The account behind the Younis pop-up and team rules in `.claude/rules/crm-field-
   at 32 characters of title and 255 of message and repairs the file over them, so a long day is cut at a whole word
   and ends "(more when the mouse rests on the tick)". ExcelJS writes the message's line breaks raw inside the XML
   attribute and Excel reads them as spaces, so the same post-pass rewrites them to `&#10;`.
-- Proven on Aya Mamdouh's December sheet in Excel desktop: 112 ticks, 112 notes, 112 input messages, line breaks
+- Proven on PD-0029's December sheet in Excel desktop: 112 ticks, 112 notes, 112 input messages, line breaks
   kept, no repair; 3 of 112 messages were cut.
 - The copied-visit mark (`imported_from_ireports360_at`) is read in `reports.ts` for this display only — the
   pop-up says a copied visit has no clock. `tests/phoenix-crm-imported-history.test.ts` pins that nothing filters

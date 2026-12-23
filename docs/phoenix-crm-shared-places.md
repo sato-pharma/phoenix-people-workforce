@@ -351,7 +351,7 @@ that evening the save was unreachable: **the last successful seating anywhere in
 2026-10-10 16:35:52**, against 55 venues of which only 9 carry a timetable — all 9 photographed
 before 18:34 that same day.
 
-**What it did to one rep.** B-161, Sherif Medhat, Medical Representative, seat `SEAT-AIF-REP-CA4`
+**What it did to one rep.** B-161, Medical Representative, seat `SEAT-AIF-REP-CA4`
 (Anti-Infective / Cairo East 2 / brick المرج):
 
 | Cairo time, 2026-10-12 | `phoenix_crm_touch_trail` |
@@ -511,13 +511,13 @@ Pinned by `tests/phoenix-crm-place-match-groups.test.ts` (the pair rule and the 
 I want Phoenix to recognize him as 1."* The three-lines rule (`docs/phoenix-crm-line-twins.md`) already moves a
 second line's record of one customer onto the first line's point. This tab did not know that: it measures each
 record from its own photograph, and a moved record keeps its photo, so the one customer was put to the Super
-Admin again as two readings 34 m apart (Mohamed Salah's and Nahla's عصام السيد يوسف, Dakahlia 2). Measured on
+Admin again as two readings 34 m apart (CN-0011's and B-108's عصام السيد يوسف, Dakahlia 2). Measured on
 17 November: 192 moved records sat on the same stored point as another line's record of their customer.
 
 The loader now reads `move_reason`, and `oneCustomerJoins` joins two records when one of them carries the rule's
 own move (`LINE_TWIN_MOVE_REASON`), both stored points are within 1 m, they are on two lines of one list (AM or
 PM), and `sameName` says their names are one. `foldOneCustomer` keeps the record the others were moved onto,
-lists the others on it ("The same customer on Anti Infective: Nahla · Dakahlia 2", and a "One customer · 2 lines"
+lists the others on it ("The same customer on Anti Infective: B-108 · Dakahlia 2", and a "One customer · 2 lines"
 pill), and moves any stored answer about a folded record onto the kept one. The filters find the reading by any
 of its reps or lines. Nothing is written: each line keeps its own row and its own visits.
 
@@ -658,7 +658,7 @@ Measured on production that evening before the change: Needs you 9,965 px, Not c
 
 ## A polyclinic with no timetable — owner, 2026-10-18
 
-City clinic (Giza, captured by the Pedia seat of Hadeer Abdelnaser) is the polyclinic itself and has no timetable on its wall. Six customers were seated in it — Ahmed Abdelazim, Sherif El-Segini, Mohamed El-Ghandour, Radwa Shama, Ahmed Samir Abdelsalam and Ahmed Nasr — and every one had been rejected, because a polyclinic's customers are validated by the building's timetable and there was none.
+City clinic (Giza, captured by the Pedia seat of B-95) is the polyclinic itself and has no timetable on its wall. Six customers were seated in it — Ahmed Abdelazim, Sherif El-Segini, Mohamed El-Ghandour, Radwa Shama, Ahmed Samir Abdelsalam and Ahmed Nasr — and every one had been rejected, because a polyclinic's customers are validated by the building's timetable and there was none.
 
 His ruling, in his words: *"the city clinic is the polyclinic itself … this polyclinic does not have a timetable. So you will make the place verified, and make those doctors validated by the admin as an exception for this polyclinic and show this."*
 
@@ -684,15 +684,15 @@ Pinned by `tests/phoenix-crm-shared-place-groups.test.ts` and `tests/phoenix-crm
 
 This amends his 2026-10-09 "no location when a customer is seated". The point on the row is still the building's, and nothing he seats stores a reading of its own.
 
-**What happened.** Khaled Bedair rejected عيادات الحصرى ١٢ (29.9561373, 30.9076283) on 29 Oct, 12:35 Cairo, "No Table". At 15:09:54 on 3 Nov, Hadeer Abdelnaser Osman Hassan seated Dr Farid Shawky in the look-alike عيادات الحصري at Hossary Station (29.9732, 30.9437), 3.9 km away, and replaced that building's timetable with a photo. A seating asked for no location, so nothing could see it. The far-visit rule then refused seven visits at the real door between 15:11:11 and 15:12:52, at 3,919 to 3,970 m. The wrong tap is an inference; nothing suggests cheating. Asked the same afternoon, over the 14 days before: 419 far refusals, 60 on seated places, 11 customers and 6 reps; the wrong-building cause is proven only for this one.
+**What happened.** A-2 rejected عيادات الحصرى ١٢ (29.9561373, 30.9076283) on 29 Oct, 12:35 Cairo, "No Table". At 15:09:54 on 3 Nov, B-95 seated Dr Farid Shawky in the look-alike عيادات الحصري at Hossary Station (29.9732, 30.9437), 3.9 km away, and replaced that building's timetable with a photo. A seating asked for no location, so nothing could see it. The far-visit rule then refused seven visits at the real door between 15:11:11 and 15:12:52, at 3,919 to 3,970 m. The wrong tap is an inference; nothing suggests cheating. Asked the same afternoon, over the 14 days before: 419 far refusals, 60 on seated places, 11 customers and 6 reps; the wrong-building cause is proven only for this one.
 
 **His two answers, 3 Nov, about 15:3x Cairo.** "Move him (Recommended)" and "Refuse at seating (Recommended)".
 
 **What was done to the data (production).**
 
-- 15:36:40 Cairo, in his name, in one transaction: place `072e73f4` moved to his old point with `point_source = 'moved'` and a written reason on the `place_moved` event, status active, still listed under building `412fb041` so it counts toward its three a day. Address and brick were copied from the old place row. Hadeer's last reading is 13 m from it.
+- 15:36:40 Cairo, in his name, in one transaction: place `072e73f4` moved to his old point with `point_source = 'moved'` and a written reason on the `place_moved` event, status active, still listed under building `412fb041` so it counts toward its three a day. Address and brick were copied from the old place row. B-95's last reading is 13 m from it.
 - Two visits (14 and 21 Oct) re-pointed to that place, flag ok, 37 m and 11 m unchanged.
-- عيادات الحصري's `schedule_photo_path` restored to `…/2026/10/place/9971defa-….jpg`, captured 2026-10-18 08:23:21 UTC by Hadeer. The before-image was `4d5dc663`, captured 2026-11-03 13:09:24 UTC; **this restore wrote no event row, so this paragraph is its record.** That photo stays on Dr Farid's own place row as evidence.
+- عيادات الحصري's `schedule_photo_path` restored to `…/2026/10/place/9971defa-….jpg`, captured 2026-10-18 08:23:21 UTC by B-95. The before-image was `4d5dc663`, captured 2026-11-03 13:09:24 UTC; **this restore wrote no event row, so this paragraph is its record.** That photo stays on Dr Farid's own place row as evidence.
 
 **The rule.**
 

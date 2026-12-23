@@ -91,10 +91,10 @@ Collections are separate from the month: recording cash never moves a period and
 
 ### What a pharmacy still owes holds its next order (owner, 27 Nov 2026)
 
-His words: «اى اوردر لاى عميل لم يسدد قيمه الاوردر الاول لا يتم خروج اوردر تانى له من نفس الصنف … او نفس العميل
+His words: اى اوردر لاى عميل لم يسدد قيمه الاوردر الاول لا يتم خروج اوردر تانى له من نفس الصنف … او نفس العميل
 بعت اوردر ايفيرونك او جواموسين مثلا ممكن تنفيذه … لو عميل غير ملتزم بمواعيد التسديد المسجله … لازم ساعتها موافقه
-منى». His choices: the same product part-paid "Goes to Dr Anwar to decide"; a late payer is "Overdue now"; the
-approver is "Dr Anwar". Module: `src/lib/direct-orders/payment-standing.ts`.
+منى. His choices: the same product part-paid "Goes to the CEO to decide"; a late payer is "Overdue now"; the
+approver is "the CEO". Module: `src/lib/direct-orders/payment-standing.ts`.
 
 - **Owed** is `remaining_amount` (value less cash less marketing settlements) or the whole `sales_value` when it
   is null. Under 1 EGP counts as paid, because rounding has left orders a few piastres short.
@@ -136,7 +136,7 @@ control — the arithmetic was always right, the words were not.
 > 200 to 500.
 
 **"Add a payment" — added 19 Nov 2026, for Finance** (owner: "understand what he wants and tailor
-it in the system"). Production showed Ahmed El Maraghy adding instalments up by hand — 25,000 then
+it in the system"). Production showed B-185 adding instalments up by hand — 25,000 then
 74,246 then 109,246 on one order, one total saved twice, a few orders left a pound or a few
 piastres short. The column is still a running total; what changed is the screen. Once anything is
 recorded it opens on **Add a payment**: he types this payment and its date, and the server adds it

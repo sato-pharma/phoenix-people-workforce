@@ -246,7 +246,7 @@ the preview can therefore never describe a different email from the one that sen
   recipients' own mailboxes live on that apex domain, so mail claiming the same identity from a
   different relay matches the shape of a spoofed sender and is filed as bulk. SPF, DKIM and DMARC all
   passing does not prevent it.
-- **Reply-To and the visible To:** `anwar.gaweesh@satopharma.com` — apex, which is fine, because
+- **Reply-To and the visible To:** `<the CEO's address>` — apex, which is fine, because
   DMARC keys off the From header and never the To. Verified healthy in `email_delivery_events` before
   being wired. Note that the visible To also means **he receives a copy of every letter**.
 - Recipients are **hidden from each other**: `fanoutToBcc: true` behind the neutral visible To, 25
@@ -268,7 +268,7 @@ Every send writes a `ceo_email_sends` row and an audit log entry (`ceo_email_sen
 a logging failure can never be the reason a letter did not go.
 
 **Settled by the owner, 2026-10-06 — asked and answered: the three addresses stand as built.** From
-`ceo@send.satopharma.com`, replies and the visible To line to `anwar.gaweesh@satopharma.com`, which
+`ceo@send.satopharma.com`, replies and the visible To line to `<the CEO's address>`, which
 also means a copy of every letter lands in the CEO's own inbox. He was offered the Phoenix care inbox
 for replies, and the CEO mailbox without the copy to him, and chose neither. So this is no longer the
 measured-correct shape awaiting a decision: it IS the decision, and the measurement behind the

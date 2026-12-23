@@ -9,9 +9,9 @@ line's training: she has no field seat, so she logs nothing in Phoenix CRM, and 
 - Who records them: "Make an option for the system administrator to pick the people, but group them …
   select all district managers and exclude one … I can submit it for them all by one step."
 - The AI's job: **suggest; the Super Admin decides.**
-- A person not yet hired is never covered (Nourhan Abdelmoniem, hired 1 December 2026, had been).
+- A person not yet hired is never covered (AI-0037, hired 1 December 2026, had been).
 - And the binding correction: **never automatic.** "Here comes the role of the AI … he asks the super
-  admin … Line Pedia was training on these days. Was Dr. Rasha Sabry there on all of them … gave me the
+  admin … Line Pedia was training on these days. Was A-8 there on all of them … gave me the
   days as multiple choice."
 
 ## What a day record is

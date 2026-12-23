@@ -82,7 +82,7 @@ change (start searching at three characters). Neither is done here.
 
 ## The name is matched word by word (19 Nov 2026)
 
-**What was wrong.** A rep (Mohamed Ramadan) could find two pharmacies by code but not by name. The
+**What was wrong.** A rep (PD-0015) could find two pharmacies by code but not by name. The
 name test was "the whole typed text, spaces removed, is one unbroken piece of the normalised name",
 and the distributor names are bare ("رياض طهطا ن", "خالد عبدالرحيم-قوص ن م"). So typing the word
 "pharmacy" first, or the words in another order, found nothing. Measured on production: "صيدلية رياض",

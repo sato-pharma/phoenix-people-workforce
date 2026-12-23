@@ -12,7 +12,7 @@
 // scripts/lib/private-notes.mjs and tests/private-notes.test.ts hold the line.
 //
 // Copies, into <repo>/.claude/cloud-context/ :
-//   global-standing-rules.md <- ~/.claude/CLAUDE.md                 (verbatim, but LF)
+//   global-standing-rules.md <- ~/.claude/CLAUDE.md                 (LF, and the owner's name left out)
 //   laptop-hooks/            <- the ~/.claude/hooks/*.mjs a REPO TEST pins (see below), and the one
 //                               a cloud session RUNS: session-recall.mjs
 //   README.md                <- generated metadata (counts, bytes, when)
@@ -48,7 +48,7 @@ import path from 'node:path';
 import os from 'node:os';
 import fs from 'node:fs';
 import { crlfToLf } from './cloud-mirror-drift.mjs';
-import { PUBLIC_NOTES_DIR } from './lib/private-notes.mjs';
+import { PUBLIC_NOTES_DIR, withoutOwnersName } from './lib/private-notes.mjs';
 import { refuseArguments } from './lib/refuse-arguments.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -155,11 +155,11 @@ if (!fs.existsSync(MEMORY_DIR)) {
 // 1) The notes stay on the laptop. An older branch can still carry the public copy: take it out.
 fs.rmSync(OUT_MEMORY, { recursive: true, force: true });
 
-// 2) The global standing rules, verbatim. Missing is a warning, not fatal —
+// 2) The global standing rules, without the owner's name (this repository is public). Missing is a warning, not fatal —
 //    the pinned hooks are still worth shipping on their own.
 let rulesBytes = 0;
 if (fs.existsSync(GLOBAL_RULES)) {
-  const buf = crlfToLf(fs.readFileSync(GLOBAL_RULES));
+  const buf = withoutOwnersName(crlfToLf(fs.readFileSync(GLOBAL_RULES)));
   fs.writeFileSync(path.join(OUT_DIR, 'global-standing-rules.md'), buf);
   rulesBytes = buf.length;
 } else {

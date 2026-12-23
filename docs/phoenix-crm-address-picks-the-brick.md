@@ -6,7 +6,7 @@ the question "Should a clinic's address choose its brick when it names one of th
 ## Why
 
 A brick has one centre point and no border. A clinic lying between two centres went to whichever centre
-was a few metres nearer, even when Google's address for it named the other brick. Mohamed Hamed
+was a few metres nearer, even when Google's address for it named the other brick. AI-0016
 (Anti Infective, Cairo East 1) reported it from his own list that evening. Three of his doctors were
 filed that way, and each address names one of his own bricks:
 

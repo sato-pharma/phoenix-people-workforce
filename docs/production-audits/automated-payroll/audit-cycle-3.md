@@ -227,8 +227,8 @@ with it.
 | **44** | `byPeriod` rebuilt as a cross product | September and October both rewritten: `[{"month":9,…["B-14","B-77"]},{"month":10,…["B-14","B-77"]}]` |
 
 **What production supplied.** Finding 14's retraction test was driven by a **real** production row —
-a live CRM deduction candidate for August 2026, 233.87 EGP, belonging to Omnia Nader Ismael Hamed
-Mostafa Elsherbiny — rather than by an invented one, so the ledger the reconcile reads has the shape
+a live CRM deduction candidate for August 2026, 233.87 EGP, belonging to B-14
+ — rather than by an invented one, so the ledger the reconcile reads has the shape
 the ledger really has. With the backstop in place and the CRM read failing, the harness recorded
 **no writes at all**: the month's live candidates were left standing and the collector reported a
 warning instead of a silent empty result.
@@ -398,7 +398,7 @@ reading what the person actually receives.
 | ---: | --- | --- |
 | **15** | the notifier given a roster of nobody, as before #3708 | `{"notified":0,"failed":0}` — a published month that tells no one, and records that it told no one |
 | **38** | the `On hold` row removed from the finance cover | `HEADLINE: the finance cover must say how many people are on hold`, and the emitted cover went silent on 20 held people |
-| **54** | the panel put back on codes, against production's own August run | `PD-0007 (PD-0007)`, `PD-0011 (PD-0011)`, `AI-0006 (AI-0006)` |
+| **54** | the panel put back on codes, against production's own August run | `PD-0007`, `PD-0011`, `AI-0006` |
 | **55** | the pre-fix case-sensitive `.eq`, run against production | typing `a-1` returned **0 payslips** where `A-1` returns 8 |
 
 #### What production says
@@ -440,9 +440,9 @@ by this run`, which is what stops a missing line ever being read as "none".
 
 **The excluded panel was built by the application from production's own August run.** `getRunView`
 was called against the live database with the owner's context, and it returned the three people
-August actually excluded — **Bahaa Gamal (PD-0007), Mohamed Eldomiaty (PD-0011), Mohamed Yasser
+August actually excluded — **PD-0007, PD-0011, AI-0006
 (AI-0006)** — each named, with the code beside the name rather than instead of it. Put back on codes,
-the same call against the same data printed `PD-0007 (PD-0007)`.
+the same call against the same data printed `PD-0007`.
 
 **The case-sensitive search was the whole company, not an edge case.** Of the **896** published
 payslip rows in production, covering **175 people**, **every single one** carries an upper-case letter

@@ -35,6 +35,21 @@ export function notesInUnpushedCommits(root) {
   }
 }
 
+/**
+ * The standing rules as this public repository may hold them: whoever the rules open by naming beside `HR id **B-10**`
+ * becomes "The owner" (owner, 24 Dec 2026: "Take the names out of the docs first"). The live file on the laptop is
+ * untouched. scripts/sync-cloud-context.mjs writes through it and scripts/repo-doctor.mjs compares through it, so the
+ * nightly refresh neither puts the name back nor reads as drift.
+ *
+ * @param {Buffer} buf
+ * @returns {Buffer}
+ */
+export function withoutOwnersName(buf) {
+  const text = buf.toString("utf8");
+  const out = text.replace(/^[^\r\n—]+ — HR id \*\*B-10\*\*/m, "The owner — HR id **B-10**");
+  return out === text ? buf : Buffer.from(out, "utf8");
+}
+
 /** What a refused push says, with the way out. */
 export function privateNotesRefusal(files) {
   const some = files.slice(0, 4).join("\n  ") + (files.length > 4 ? `\n  … and ${files.length - 4} more` : "");
