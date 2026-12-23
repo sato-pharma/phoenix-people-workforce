@@ -167,7 +167,9 @@ export async function sendScreeningForm(input: {
     const formId = await publishedScreeningFormId(line);
     if (!formId) return false;
 
-    await input.park({ ...parked, form_sent_at: new Date().toISOString(), form_waiting: true });
+    // The question before it is no longer the last one sent. Empty until the form's own id is written below,
+    // which is how a delivery failure that arrives first is told from another message's (handleUndeliveredForms).
+    await input.park({ ...parked, form_sent_at: new Date().toISOString(), form_waiting: true, last_prompt_wamid: null });
     const sent = await sendWhatsAppPayload({
       event: "whatsapp_screening_form_send",
       message: {
@@ -372,8 +374,11 @@ export async function handleUndeliveredForms(payload: unknown): Promise<number> 
         recruitmentDb().from(SESSIONS_TABLE).select(formSessionColumns()).eq("form_waiting", true).is("completed_at", null);
       let found = await waiting().eq("last_prompt_wamid", status.wamid).limit(1);
       if (!found.error && (found.data ?? []).length === 0 && status.recipient) {
+        // Only while the form's own id is not on the conversation yet: once it is, a failure that does not
+        // name it is another message's (HR's, the CV acknowledgement), and the form was delivered.
         found = await waiting()
           .eq("wa_id", status.recipient)
+          .is("last_prompt_wamid", null)
           .gt("form_sent_at", new Date(Date.now() - FAILURE_BEFORE_ID_MS).toISOString())
           .limit(1);
       }
@@ -621,6 +626,10 @@ export async function resumeInterruptedConversations(): Promise<number> {
       .limit(INTERRUPTED_PER_TICK);
     if (error) throw error;
     for (const session of (data ?? []) as unknown as FormSessionRow[]) {
+      // HR's message is counted from `updated_at`, so a chat HR is writing in is left exactly as it was read:
+      // taking it moves that time, and the next tick would no longer see HR's message and would ask over HR.
+      const hold = await conversationHold(session);
+      if (hold === "person") continue;
       // Taken by one tick only: the time it was read with must still be on it.
       const { data: taken, error: takeError } = await supabase
         .from(SESSIONS_TABLE)
@@ -634,7 +643,6 @@ export async function resumeInterruptedConversations(): Promise<number> {
         if ((await askInChatInstead(session, null)) === "asked") resumed += 1;
         continue;
       }
-      const hold = await conversationHold(session);
       if (hold === "closed") await closeSession(session.id, "candidate_closed");
       if (hold) continue;
       const asked = await listActiveScreeningQuestions(session.job_title_family);

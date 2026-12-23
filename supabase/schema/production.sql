@@ -58771,7 +58771,9 @@ CREATE TABLE public.automated_payroll_settings (
     carry_late_expenses boolean DEFAULT false NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_by_hr_id text,
-    CONSTRAINT automated_payroll_settings_id_check CHECK ((id = 1))
+    incentive_salary_months jsonb DEFAULT '{}'::jsonb NOT NULL,
+    CONSTRAINT automated_payroll_settings_id_check CHECK ((id = 1)),
+    CONSTRAINT automated_payroll_settings_incentive_salary_months_object CHECK ((jsonb_typeof(incentive_salary_months) = 'object'::text))
 );
 
 ALTER TABLE public.automated_payroll_settings OWNER TO postgres;
@@ -58787,6 +58789,12 @@ COMMENT ON TABLE public.automated_payroll_settings IS 'Automated Payroll switche
 --
 
 COMMENT ON COLUMN public.automated_payroll_settings.carry_late_expenses IS 'OFF lists late-approved trips only; ON adds them to the next open run''s Expenses step. Changed only while no run is in Part 2 or ready.';
+
+--
+-- Name: COLUMN automated_payroll_settings.incentive_salary_months; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.automated_payroll_settings.incentive_salary_months IS 'The salary month each finished semester''s incentive is worked out on, for everyone: {"2026-S2": "2026-12"}. A semester not named here is worked out on today''s salary. Set by the Super Admin on /workspace/incentive.';
 
 --
 -- Name: automated_payroll_standing_additions; Type: TABLE; Schema: public; Owner: postgres
@@ -95802,7 +95810,7 @@ CREATE INDEX v2_vacation_requests_manager_of_manager_idx ON public.v2_vacation_r
 -- Name: v2_vacation_requests_no_duplicate_active; Type: INDEX; Schema: public; Owner: postgres
 --
 
-CREATE UNIQUE INDEX v2_vacation_requests_no_duplicate_active ON public.v2_vacation_requests USING btree (employee_hr_id, start_date, end_date) WHERE (status <> ALL (ARRAY['rejected'::text, 'cancelled'::text]));
+CREATE UNIQUE INDEX v2_vacation_requests_no_duplicate_active ON public.v2_vacation_requests USING btree (employee_hr_id, start_date, end_date, day_part) WHERE (status <> ALL (ARRAY['rejected'::text, 'cancelled'::text]));
 
 --
 -- Name: v2_vacation_requests_report_idx; Type: INDEX; Schema: public; Owner: postgres

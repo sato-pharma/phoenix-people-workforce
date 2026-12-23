@@ -29,6 +29,7 @@ import { useMemo, useState } from "react";
 import { crmPost } from "@/components/phoenix-crm/api";
 import { usePlaceCheckDecides } from "@/components/phoenix-crm/place-check-decides";
 import { BulkDecideBar, BulkPick, useRowPicks, type BulkAction } from "@/components/phoenix-crm/place-check-bulk";
+import { approvalOutcome } from "@/components/phoenix-crm/place-check-done";
 import type { PlaceCheckNotesMode } from "@/components/phoenix-crm/place-check-notes";
 import { useCanRestoreValidation } from "@/components/phoenix-crm/place-check-restore";
 import { usePlaceCheckLayout } from "@/components/phoenix-crm/place-checks/layout";
@@ -75,7 +76,7 @@ const inUseActions = (canRestore: boolean): ReadonlyArray<BulkAction<ValidatedPl
     // Every row, a short name included: the Super Admin is never blocked (owner, 24 Nov 2026).
     takes: () => true,
     run: (row, answer) => crmPost<unknown>("/api/phoenix-crm/validation-reviews/approve", { placeId: row.placeId, note: answer.note }, "approved"),
-    outcomeOf: () => "approved",
+    outcomeOf: (answer) => approvalOutcome(answer, "approved"),
   },
   {
     key: "refuse",

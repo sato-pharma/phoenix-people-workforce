@@ -112,7 +112,9 @@ function checkService(): void {
     "only visits that had no place to be measured from",
   );
 
-  assert.match(bodyOf("restampSeatedCustomersQuietly"), /"trusted_basis->>shared_place_id", \[sharedPlaceId\]/, "a building taken back measures the hospital's visits too");
+  assert.match(bodyOf("placesOfBuilding"), /"trusted_basis->>shared_place_id", \[sharedPlaceId\]/, "the hospital's place is read with the building's seats");
+  assert.match(bodyOf("restampSeatedCustomersQuietly"), /await placesOfBuilding\(sharedPlaceId, seated\)/, "a building taken back measures the hospital's visits too");
+  assert.match(decide, /await placesOfBuilding\(rejectedBuilding, "retired"\)/, "a rejected building's hospital takes its copies on the other lines with it");
   assert.match(
     bodyOf("loadSharedPlaceRefusalsForCustomers"),
     /shared_place_id\.not\.is\.null,trusted_basis->>kind\.eq\.approved_building/,

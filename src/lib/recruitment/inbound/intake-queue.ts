@@ -212,6 +212,24 @@ export async function markInboundDone(id: string): Promise<void> {
 }
 
 /**
+ * Puts a claimed row back untried: the attempt the claim counted is given back, and it waits one short
+ * backoff so the run that released it does not claim it again.
+ */
+export async function releaseInboundUntried(row: Pick<InboundQueueRow, "id" | "attempts">): Promise<void> {
+  const now = new Date();
+  const { error } = await recruitmentDb()
+    .from("ats_inbound_intake_queue")
+    .update({
+      attempts: Math.max(0, row.attempts - 1),
+      next_attempt_at: new Date(now.getTime() + BACKOFF_BASE_MS).toISOString(),
+      status: "queued",
+      updated_at: now.toISOString(),
+    })
+    .eq("id", row.id);
+  if (error) throw error;
+}
+
+/**
  * Record a failed attempt: dead-letter if attempts are exhausted, else re-queue with backoff.
  * Returns which happened so the worker can fire a dead-letter alert exactly once.
  */
