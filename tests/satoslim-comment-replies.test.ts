@@ -13,9 +13,11 @@
 //   · (the second look, the same night) the reader answers only a comment whose every word it knows, pinned on some 2,800
 //     comments in ./support/satoslim-comment-corpus.ts; a refusal is a pause of half an hour and three tries at most; one
 //     comment the database will not take never costs the others their answer; Meta hiding everything is not a quiet day;
-//   · (23 Dec 2026, the first morning) a permission refused on Instagram never holds Facebook back: a person answers there.
+//   · (23 Dec 2026, the first morning) a permission refused on Instagram never holds Facebook back: a person answers there;
+//   · (the same day) the ready answers to health questions are the owner's approved words, and Phoenix never sends one.
 
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { resolveEmployeePortalNavVisibility } from "../src/lib/employee-portal/navigation.ts";
@@ -23,6 +25,7 @@ import { notificationPolicySource } from "../src/lib/notifications/policy.ts";
 import { canAnswerSatoslimComments, canManageSatoslimWhatsApp } from "../src/lib/satoslim-orders/access.ts";
 import { facebookCommentFrom, readSatoslimComments, sendPrivateReply, type CommentReading, type GraphFetch } from "../src/lib/satoslim-orders/comments/meta.ts";
 import { readComment } from "../src/lib/satoslim-orders/comments/reader.ts";
+import { COMMENT_READY_ANSWERS } from "../src/lib/satoslim-orders/comments/ready-answers.ts";
 import {
   answersSince,
   closedPlatforms,
@@ -972,6 +975,24 @@ async function testSecondLook(): Promise<void> {
   assert.equal([...keptCommentText("😀".repeat(400))].length, 300, "cut between characters, never inside one");
 }
 
+/** The five answers the owner approved word for word (23 Dec 2026, "Approve all five"), for a person to copy. */
+function testReadyAnswers(): void {
+  assert.deepEqual(COMMENT_READY_ANSWERS.map((answer) => answer.key), ["pregnancy", "breastfeeding", "kidney", "diabetes", "other"]);
+  const words = COMMENT_READY_ANSWERS.map((answer) => answer.text);
+  assert.equal(createHash("sha256").update(words.join("\n")).digest("hex").slice(0, 16), "86a9a9185b925bfe", "these words were approved one by one: a changed letter needs the owner's new yes, and then this fingerprint moves");
+  for (const text of words) {
+    assert.ok(text.includes("مكمل غذائي") && text.includes("طبيبك"), "a supplement, and ask your doctor");
+    assert.doesNotMatch(text, /علاج|دواء|آمن|طبيعي|فعال|حرق|تخسيس|مضمون|الدم|إنسولين|انسولين|وزن|كيلو|http|[0-9٠-٩]/, "no cure, no promise, no blood sugar, no weight, no price and no link");
+    assert.doesNotMatch(text, /(?<!مش )مناسب/, "it never says that Satoslim suits somebody");
+    assert.ok(commentReplyBytes(text) <= COMMENT_REPLY_MAX_BYTES, "and it fits one Instagram message");
+  }
+  const panel = readFileSync("src/components/admin/satoslim/satoslim-comment-ready-answers.tsx", "utf8");
+  assert.match(readFileSync("src/components/admin/satoslim/satoslim-comment-lists.tsx", "utf8"), /^\s*<SatoslimCommentReadyAnswers \/>$/m, "they stand on the page beside who is waiting");
+  assert.doesNotMatch(panel, /fetch\(|<textarea|<input|contentEditable/i, "the panel copies and sends nothing");
+  assert.doesNotMatch(panel, /rounded|overflow-x-auto|overflow-x-scroll|min-w-\[|truncate|line-clamp/, "square edges, no sideways scroll, text wraps");
+  for (const file of ["run.ts", "readings.ts", "meta.ts", "rules.ts"]) assert.doesNotMatch(readFileSync(`src/lib/satoslim-orders/comments/${file}`, "utf8"), /ready-answers/, "nothing that sends can reach them");
+}
+
 /** The public privacy page tells strangers, and Meta, how long their words are kept: it may never say another number. */
 function testPrivacyPage(): void {
   const page = readFileSync(new URL("../app/privacy/page.tsx", import.meta.url), "utf8").replace(/&apos;/g, "'").replace(/\s+/g, " ");
@@ -995,5 +1016,6 @@ export async function runSatoslimCommentRepliesTests(): Promise<void> {
   await testReadingPages();
   await testMeta();
   await testStore();
+  testReadyAnswers();
   testPrivacyPage();
 }
