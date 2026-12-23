@@ -436,7 +436,7 @@ export function PayrollCopilotWorkbench() {
     <div className="min-h-screen bg-slate-50 p-6">
       <div className="w-full space-y-6">
         <PremiumHero
-          kicker="AI-Assisted Payroll"
+          kicker="Payroll Assembly"
           title="Payroll Copilot"
           subtitle="Assembles the monthly payroll from your modules, asks about anyone who isn't clean, and builds an editable draft you can lock. Restricted to CEO & Super Admin."
         />
