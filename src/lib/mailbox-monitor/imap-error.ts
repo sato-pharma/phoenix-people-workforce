@@ -29,9 +29,49 @@ const NETWORK_ERROR_REASONS: Record<string, string> = {
  * Yahoo/Turbify displays an app password as four space-separated blocks ("abcd efgh ijkl mnop"),
  * but the IMAP LOGIN must receive the 16 characters with no spaces. Strip ALL whitespace, not just
  * the ends, so a value pasted straight from the "Manage app passwords" screen still authenticates.
+ *
+ * The invisible formatting characters (\p{Cf}: zero-width spaces and joiners, direction marks, soft
+ * hyphens) go too. `\s` does not cover them, a copy from a web page can carry one, and the box shows
+ * dots, so nobody could see why Turbify refused a password that looked right.
  */
 export function normalizeAppPassword(raw: string): string {
-  return (raw ?? "").replace(/\s+/g, "");
+  return (raw ?? "").replace(/[\s\p{Cf}]+/gu, "");
+}
+
+/** The two company mailboxes Phoenix reads every day both hold 16 small letters (23 Dec 2026). */
+const APP_PASSWORD_LENGTH = 16;
+
+/**
+ * What a refused app password LOOKED like, in one sentence: its length and kinds of character, never
+ * a character of it. Three refusals in a row on 23 Dec 2026 could not be told apart, because nothing
+ * recorded whether the value was a real app password, the normal sign-in password or half a copy.
+ * It only explains a refusal; it never decides one, so a new Turbify format would still be tried.
+ */
+export function describeRefusedAppPassword(input: { address: string; error: string; password: string }): string {
+  return `${input.error.replace(/\.$/, "")}. ${appPasswordShape(input.password, input.address)}`;
+}
+
+function appPasswordShape(password: string, address: string): string {
+  const length = [...password].length;
+  if (/^[a-z]+$/.test(password) && length === APP_PASSWORD_LENGTH) {
+    return `Phoenix received ${length} small letters, which is the right form, so nothing was lost in copying. `
+      + `Turbify does not accept it for ${address}: it was made inside another mailbox, or it has been removed.`;
+  }
+  const kinds = [
+    /[a-z]/.test(password) ? "small letters" : null,
+    /[A-Z]/.test(password) ? "capital letters" : null,
+    /[0-9]/.test(password) ? "digits" : null,
+    /[^A-Za-z0-9]/.test(password) ? "other characters" : null,
+  ].filter((kind): kind is string => kind !== null);
+  return `Phoenix received ${length} characters (${kinds.join(", ")}). A Turbify app password is `
+    + `${APP_PASSWORD_LENGTH} small letters, so this is not the one Generate showed.`;
+}
+
+/** Did the server refuse the password itself, rather than the connection failing? */
+export function isPasswordRefusal(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const e = error as ImapErrorLike;
+  return e.authenticationFailed === true || e.serverResponseCode === "AUTHENTICATIONFAILED";
 }
 
 /**
@@ -45,7 +85,7 @@ export function describeImapError(error: unknown): string {
 
   // The server answered LOGIN with a rejection — almost always a bad/expired app password, or one
   // pasted with spaces. Yahoo/Turbify sends AUTHENTICATIONFAILED.
-  if (e.authenticationFailed || e.serverResponseCode === "AUTHENTICATIONFAILED") {
+  if (isPasswordRefusal(e)) {
     const detail = (e.responseText || "").trim();
     return detail
       ? `the mailbox rejected the app password — ${detail}`

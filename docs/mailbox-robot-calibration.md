@@ -1507,9 +1507,9 @@ rehearsal row exists, so this one run is the observation the four controls were 
 
 - **No `nth-of-type` is kept.** The container sat at position 2 after the removal and position 3
   while the confirm was open, so a position would have matched one stage and missed the other.
-- **The page listed one app password at a time.** It read one Remove before the mint and one after
-  it. Whether Turbify keeps only one per mailbox is not proven by one run; the clear step must loop
-  until the empty state shows, never press Remove a counted number of times.
+- **Corrected 23 Dec 2026: this run minted nothing, and the row it removed was Phoenix's own.** The page
+  read one Remove before Generate, one after it, and none after the removal. See "2026-12-23" below. The
+  clear step must still loop until the empty state shows, never press Remove a counted number of times.
 
 `APP_PASSWORD_CLEAR_CALIBRATED` is now `true`. 🔴 **That lifts the refusal and nothing else.**
 `runAppPasswordClear` still has no live console driver and no caller, so nothing clears a
@@ -1689,3 +1689,30 @@ fired.
 and a new app password saved on the Mailbox Monitor page. What happens to the two Pending mailboxes is his
 call too. Samar Kamel has left. Nourhan Abdelmoniem is still active, and her mailbox needs its invitation
 read or sent again.
+
+## 2026-12-23: the rehearsal had removed the password Phoenix reads the invite inbox with
+
+**What broke the inbox.** The rehearsal of 4 Oct 2026, 19:23 Cairo. Its own audit row
+(`350b7480-a532-46eb-a4e9-5e98b523685d`) holds the proof:
+
+| stage | what the page listed |
+| --- | --- |
+| `before` | one app password (also at 10:30, 18:55, 19:17 and 19:21 that day) |
+| `listed`, after Generate | still one, so Generate had added nothing |
+| `after`, once Remove and Delete were pressed | "You haven’t added any apps yet." |
+
+The one row was the app password Phoenix had stored on 3 Oct at 23:37 and last used at 08:15 that morning.
+The run reported `minted: true, removed: true, outstanding: false` because it took the press for the result.
+Nothing read the inbox again until 5 Dec, and no new mailbox was created after that.
+
+**What changed.** `rehearseAppPasswordRemoval` counts the rows before Generate (`appPasswordRows`) and stops
+unless the page itself says there are none. A page it cannot read also stops it.
+
+**The three refusals of 23 Dec.** New app passwords pasted at 23:11, 23:14 and 23:21 were refused with
+"AUTHENTICATE Invalid credentials". Their cause is NOT proven: nothing recorded what had been pasted. The
+company's two working app passwords are each 16 small letters. A refusal now says the length and kinds of
+character Phoenix received (`describeRefusedAppPassword`), never the value, on the screen and in the access
+log, and the clean-up also drops invisible formatting characters.
+
+**The robot could not look for itself.** The read-only capture that evening met a captcha on
+`mail.turbify.com/login`. The robot never answers one, so it cannot mint this password either.

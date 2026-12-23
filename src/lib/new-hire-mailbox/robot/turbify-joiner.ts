@@ -47,6 +47,7 @@
 import { logInfo } from "@/lib/observability/log";
 import { loadPuppeteer, resolveChromiumPath } from "@/lib/pdf/chromium";
 import {
+  appPasswordRows,
   buildControlReport,
   CONTROL_READ_EXPRESSION,
   controlReportEnabled,
@@ -2414,6 +2415,24 @@ export async function createTurbifyJoinerDriver(
       await settle(2_500);
 
       const before = await capture();
+
+      // 🔴 A MAILBOX THAT ALREADY HOLDS AN APP PASSWORD IS LEFT ALONE. On 4 Oct 2026 this inbox held
+      // one, the password Phoenix reads it with. Generate added nothing to the list, Remove took the
+      // only row there was, and Phoenix was locked out of the inbox until 23 Dec. Remove cannot tell
+      // one row from another, so it may be pressed only when every row on the page is this run's own.
+      const heldBefore = appPasswordRows(before);
+      if (heldBefore !== 0) {
+        return {
+          ...(await stopped(
+            heldBefore === null
+              ? `The App Passwords page of ${address} could not be read, so it is not known whether it `
+                + "already holds an app password. Nothing was minted and nothing was removed."
+              : `${address} already holds an app password, and it is the one Phoenix reads this inbox with. `
+                + "Nothing was minted and nothing was removed.",
+          )),
+          before,
+        };
+      }
 
       // ── Mint ──────────────────────────────────────────────────────────────────────────────────
       // Turbify's own step 5: pick an app, and Phoenix is not in their list, so it is always Other

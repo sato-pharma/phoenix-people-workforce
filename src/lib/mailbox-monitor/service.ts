@@ -15,7 +15,12 @@ import {
   listMessages,
   testMailboxConnection,
 } from "@/lib/mailbox-monitor/imap-client";
-import { failureDetail, failureReason, normalizeAppPassword } from "@/lib/mailbox-monitor/imap-error";
+import {
+  describeRefusedAppPassword,
+  failureDetail,
+  failureReason,
+  normalizeAppPassword,
+} from "@/lib/mailbox-monitor/imap-error";
 import { logError } from "@/lib/observability/log";
 import { loadConfiguredMailboxes } from "@/lib/recruitment/inbound/email-mailboxes-config";
 import type {
@@ -324,12 +329,15 @@ export async function addMonitor(input: AddMailboxMonitorInput, actorHrId: strin
     // The reason has nowhere else to live: no monitor row was created, so there is no last_error to
     // fall back on. Marked diagnostic, so it also reaches the error monitor — the surface a human
     // actually watches — instead of dying with the 422's HTTP response.
+    const reason = test.passwordRefused
+      ? describeRefusedAppPassword({ address: email, error: test.error, password: appPassword })
+      : test.error;
     await refuseAdd({
       actorHrId,
       diagnostic: true,
       email,
-      message: `Could not connect to that mailbox: ${test.error}`,
-      reason: test.error,
+      message: `Could not connect to that mailbox: ${reason}`,
+      reason,
       statusCode: 422,
     });
   }
@@ -518,18 +526,22 @@ export async function replaceMonitorPassword(
     user: row.email_address,
   });
   if (!test.ok) {
+    // Only when the server refused the password itself: after a dropped connection its shape says nothing.
+    const reason = test.passwordRefused
+      ? describeRefusedAppPassword({ address: row.email_address, error: test.error, password: appPassword })
+      : test.error;
     // Audited before the throw — the rule refuseAdd enforces on the add path: a guard that throws
     // without a row cannot be counted afterwards.
     await logAccess({
       action: "replace_password",
       actorHrId,
-      detail: failureDetail(test.error, { ok: false }),
+      detail: failureDetail(reason, { ok: false }),
       emailAddress: row.email_address,
       monitorId: id,
     });
     // Diagnostic: the reason has nowhere else to live. Nothing was written to the row, so there is
     // no last_error to read it back from afterwards — exactly the add path's 422.
-    throw new MailboxMonitorError(`Could not connect with that app password: ${test.error}`, 422, {
+    throw new MailboxMonitorError(`Could not connect with that app password: ${reason}`, 422, {
       diagnostic: true,
     });
   }
