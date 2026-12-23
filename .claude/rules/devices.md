@@ -50,4 +50,4 @@ arriving. A new rule about where a tablet is belongs there, not here.
 
 <!-- module-memory:rules:end -->
 
-**Memory notes (25):** `.claude/module-notes/devices.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (26):** `.claude/module-notes/devices.md` — open it before acting on anything this module's notes may cover.
