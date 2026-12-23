@@ -157,6 +157,7 @@
   "a-refused-crm-save-is-traceable-only-in-the-upload-slot": "phoenix-crm-refused-readings",
   "a-refused-healthchecks-autoprovision-answers-404": "engineering",
   "a-refused-parity-window-can-heal-itself": "phoenix-crm-signboard",
+  "a-rep-adding-a-hospital-at-the-same-spot-is-asked": "phoenix-crm",
   "a-rep-who-changes-seat-loses-his-list-when-his-assignments-predate-the-move": "crm",
   "a-rescue-branchs-real-size-is-measured-after-merging-main-in": "hiring-documents",
   "a-responsive-primitive-test-proves-layout-not-content": "platform",

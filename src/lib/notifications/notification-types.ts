@@ -403,6 +403,8 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "recruitment", eventType: "interview_request_created", label: "A new interview request", sentFrom: ["src/lib/recruitment/interview-request-notifications.ts"] },
   { module: "recruitment", eventType: "interview_request_scheduled", label: "An interview was booked", sentFrom: ["src/lib/recruitment/interview-request-notifications.ts"] },
   { module: "recruitment", eventType: "interview_assigned", label: "A new interview for you to conduct", sentFrom: ["src/lib/recruitment/interview-request-notifications.ts"] },
+  { module: "recruitment", eventType: "interview_candidate_moved", label: "A candidate moved an interview you conduct", sentFrom: ["src/lib/recruitment/interview-request-notifications.ts"] },
+  { module: "recruitment", eventType: "interview_candidate_cancelled", label: "A candidate cancelled an interview you conduct", sentFrom: ["src/lib/recruitment/interview-request-notifications.ts"] },
   { module: "recruitment", eventType: "interview_email", label: "An interview was scheduled, changed or cancelled (email)", sentFrom: ["src/lib/recruitment/interview-notifications.ts"] },
   { module: "recruitment", eventType: "interview_notification", label: "An interview was scheduled, changed or cancelled", sentFrom: ["src/lib/recruitment/interview-notifications.ts"] },
   { module: "recruitment", eventType: "interview_reminder", label: "Interview reminder", sentFrom: ["src/lib/recruitment/notifications.ts"] },

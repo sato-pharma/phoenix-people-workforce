@@ -33,6 +33,7 @@
 
 ## Inbox — new notes land here
 
+- [Phoenix CRM: a rep adding a hospital at the same spot is asked](a-rep-adding-a-hospital-at-the-same-spot-is-asked.md) - 23 Dec, his "Warn on same spot", PR 1509; within 50 m, one tap goes on, never a refusal; 🔴 the memory mirror was refused in a push: the repository is public and the notes name people.
 - [Weekly sales against the monthly files, May to November 2026](weekly-against-monthly-files-may-to-november-2026.md) - 23 Dec; September's cancelled 7,500-can Lacto sale (EGP 2,025,000) taken out on his word, how to undo it; July direct orders matched to the closing; before July the monthly file puts Rispadex Syp under Conviban 100.
 - 🔴 [Phoenix CRM: merging two cards of one hospital under two names](merging-two-phoenix-crm-cards-with-different-names.md) - 23 Dec, his "Merge the doubles", four done; both on one plan day = ask him, never work around it; afternoon-only reps (`work_half`) owe no hospital visit.
 - 🔴 [A local Phoenix cuts reps off Telegram](local-runs-cut-reps-off-telegram.md) - 23 Dec; "chat not found" = our test bot, never the rep; read the connection today before calling anybody unreachable.
