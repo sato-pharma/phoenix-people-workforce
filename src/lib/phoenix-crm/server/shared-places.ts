@@ -29,6 +29,7 @@
  *     administrator's review is the human one behind them.
  */
 
+import { invalidateMyMapSnapshotCache } from "@/lib/dashboard/invalidation";
 import { forbiddenError, notFoundError, validationError } from "@/lib/http/api-errors";
 import { afterResponse } from "@/lib/http/after-response";
 import { formatPhoenixDateTime } from "@/lib/i18n/format";
@@ -986,6 +987,9 @@ export async function decideSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
       await followLineTwinCopiesQuietly(seats.map((seat) => String(seat.id)), viewer.config.settings, { retired: true, keepDistances: true });
     });
   }
+  // A rejected building takes every seat's pin off My map and an approved one puts its customers on; the
+  // landing cards read again rather than waiting out their minute, as after a single place's decision.
+  invalidateMyMapSnapshotCache("phoenix-crm-decide-shared-place");
   return {
     sharedPlaceId: String(result.shared_place_id),
     name: String(result.name),
@@ -1243,6 +1247,8 @@ export async function restoreSharedPlace(viewer: PhoenixCrmViewer, raw: unknown)
     await restampSeatedCustomersQuietly(viewer, String(result.shared_place_id), "active");
     for (const person of validated) await shareAcrossLinesQuietly(person.customerId);
   });
+  // The seats that came back are on My map again; its landing cards read again.
+  invalidateMyMapSnapshotCache("phoenix-crm-restore-shared-place");
 
   return {
     sharedPlaceId: String(result.shared_place_id),

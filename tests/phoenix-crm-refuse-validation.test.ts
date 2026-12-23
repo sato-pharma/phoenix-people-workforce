@@ -343,7 +343,15 @@ function checkBulkDecide(): void {
 
   // One answer, N times, in order.
   assert.match(bulk, /for \(const row of targets\) \{[\s\S]*?landed\.push\(action\.outcomeOf\(await action\.run\(row, \{ note, reason \}\), row\)\);/, "it runs them one at a time, each with the reason and note typed once, and keeps what each did");
-  assert.match(bulk, /const targets = picked\.filter\(action\.takes\)/, "and only on the picked rows that action can answer");
+  // 23 Dec 2026 (the code review): less any row he has answered since the page was read, so a run never
+  // undoes a rejection he made a moment before (`savedOutcomeOf`).
+  assert.match(bulk, /const targets = targetsOf\(action\);\s*if \(busy \|\| targets\.length === 0\) return;/, "and only on the picked rows that action can answer");
+  assert.match(
+    bulk,
+    /const targetsOf = \(action: BulkAction<Row>\) => picked\.filter\(\(row\) => action\.takes\(row\) && savedOutcomeOf\(row\) === null\);/,
+    "🔴 never a row that already carries a saved answer",
+  );
+  assert.doesNotMatch(bulk, /picked\.filter\(action\.takes\)/, "and no count or warning is taken from the rows before that test");
 
   // 🔴 A ROW THAT FALLS OUT OF THE LIST FALLS OUT OF THE SELECTION — ids in state, rows the authority.
   assert.match(bulk, /ticked\.map\(\(id\) => onScreen\.get\(id\)\)\.filter\(\(row\): row is Row => row !== undefined\)/, "what is ticked is intersected with what is on screen at every render");
