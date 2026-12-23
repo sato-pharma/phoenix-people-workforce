@@ -57,7 +57,7 @@ async function isAnEmployeesPhone(waId: string): Promise<boolean> {
   if (!tail) return false;
   const { data, error } = await recruitmentDb()
     .from("employees")
-    .select("hr_id")
+    .select("employment_status")
     .ilike("mobile_number", `%${tail}`)
     .eq("employment_status", "active")
     .neq("hr_id", TRIES_THE_CHAT_HIMSELF)

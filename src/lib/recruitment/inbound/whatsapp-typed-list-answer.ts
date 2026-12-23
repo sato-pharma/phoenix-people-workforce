@@ -86,17 +86,19 @@ const NUMBER_WORDS = new Map(
 type PhraseBook = Map<string, Set<string>>;
 const LONGEST_NAME = 6;
 
+const inBoth = (before: ReadonlySet<string> | null, named: ReadonlySet<string>): ReadonlySet<string> =>
+  before ? new Set([...named].filter((row) => before.has(row))) : named;
+
 /** The one row every name in the text belongs to. Null with a word left over, no name, or two rows. */
 function theOneNamed(typed: string, book: PhraseBook, fillers: ReadonlySet<string>[]): string | null {
   const words = typed.split(" ");
-  let rows: Set<string> | null = null;
+  let rows: ReadonlySet<string> | null = null;
   for (let at = 0; at < words.length; ) {
     let taken = 0;
     for (let length = Math.min(LONGEST_NAME, words.length - at); length > 0 && !taken; length -= 1) {
       const named = book.get(words.slice(at, at + length).join(" "));
       if (!named) continue;
-      const before: Set<string> | null = rows;
-      rows = before ? new Set([...named].filter((row) => before.has(row))) : named;
+      rows = inBoth(rows, named);
       taken = length;
     }
     if (!taken && !fillers.some((set) => set.has(words[at]))) return null;
