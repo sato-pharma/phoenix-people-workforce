@@ -73,6 +73,8 @@ function cairoDateTime(iso: string | null | undefined): string {
 /** Whether a Facebook hiring form reaches Phoenix, and which forms do. */
 function FacebookLeadsPanel({ view }: { view: FacebookLeadsView | null }) {
   const status = view?.status ?? null;
+  const forms = view?.forms ?? null;
+  const waiting = forms?.waiting ?? [];
   const state: { tone: "amber" | "emerald" | "rose" | "slate"; label: string } = !view
     ? { label: "Could not be read", tone: "rose" }
     : !view.connected
@@ -81,32 +83,43 @@ function FacebookLeadsPanel({ view }: { view: FacebookLeadsView | null }) {
         ? { label: "Waiting for the first check", tone: "slate" }
         : status.error
           ? { label: "Not working", tone: "rose" }
-          : status.instant
-            ? { label: "Working", tone: "emerald" }
-            : { label: "Working, up to 10 minutes late", tone: "amber" };
-  const lines: Array<[string, string]> = [];
+          : waiting.length > 0 && forms?.reason
+            ? { label: "Forms not made yet", tone: "amber" }
+            : status.instant
+              ? { label: "Working", tone: "emerald" }
+              : { label: "Working, up to 10 minutes late", tone: "amber" };
+  const lines: Array<[label: string, value: string, href?: string]> = [];
   if (view?.connected && status) {
     if (status.pageName) lines.push(["Page", status.pageName]);
     lines.push(["Last checked", cairoDateTime(status.checkedAt)]);
     if (status.error) lines.push(["What Meta said", status.error]);
     if (!status.error && status.instantNote) lines.push(["Why not at once", status.instantNote]);
     lines.push(["Hiring forms", status.hiringForms.join(" · ") || "None on this Page yet"]);
+    if (waiting.length > 0) lines.push(["Open jobs with no form", waiting.join(" · ")]);
+    if (waiting.length > 0 && forms?.reason) lines.push(["Why no form", forms.reason]);
+    if (waiting.length > 0 && forms?.termsUrl) lines.push(["Accept the terms", "Open Meta's lead form terms for this Page", forms.termsUrl]);
     if (status.otherForms.length > 0) lines.push(["Not hiring, left alone", status.otherForms.join(" · ")]);
   }
   return (
     <RecruitmentPanel
       actions={<RecruitmentPill tone={state.tone}>{state.label}</RecruitmentPill>}
-      description="Someone who fills in the form on a Facebook or Instagram hiring advert becomes a candidate with their answers. A form counts as hiring when its name or a question mentions a job."
+      description="Someone who fills in the form on a Facebook or Instagram hiring advert becomes a candidate with their answers. Phoenix makes one form for each open job and never changes one after that. A form somebody builds on Meta counts too when its name or a question mentions a job."
       icon={<Megaphone aria-hidden="true" className="h-4 w-4" />}
       title="Facebook hiring forms"
     >
       {lines.length > 0 ? (
         <dl className="divide-y divide-slate-100">
-          {lines.map(([label, value]) => (
+          {lines.map(([label, value, href]) => (
             <div className="px-4 py-2.5 sm:grid sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4 sm:px-5" key={label}>
               <dt className="text-xs font-bold text-slate-500">{label}</dt>
               <dd className="min-w-0 break-words text-sm font-semibold text-slate-800" dir="auto">
-                {value}
+                {href ? (
+                  <a className="underline underline-offset-2" href={href} rel="noopener noreferrer" target="_blank">
+                    {value}
+                  </a>
+                ) : (
+                  value
+                )}
               </dd>
             </div>
           ))}
