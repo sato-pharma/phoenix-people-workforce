@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 
-import { assertPermission } from "@/lib/auth/permissions";
-import { assertPageOpenForRole } from "@/lib/auth/seat-page-fences";
+import { FINGERPRINT_REPORT_PATH } from "@/lib/attendance/fingerprint-report-link";
+import { assertPermission, canAccessFingerprintReport } from "@/lib/auth/permissions";
+import { assertPageOpenForRole, isPageFencedForRole } from "@/lib/auth/seat-page-fences";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { getHeadOfficeAttendanceCalendar } from "@/lib/field-workforce-compliance/head-office-attendance";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
@@ -33,9 +34,17 @@ export async function GET(request: Request) {
       }, { status: 400 });
     }
 
-    const result = await getHeadOfficeAttendanceCalendar(parsed);
+    const [result, readsFingerprintReport] = await Promise.all([
+      getHeadOfficeAttendanceCalendar(parsed),
+      canAccessFingerprintReport(access),
+    ]);
 
     return NextResponse.json({
+      // A punched or missing day cell opens that person's day on the Fingerprint Report. This page
+      // asks hr_calendar:read and that one asks employees:read, so a seat can hold this grid and
+      // not the report (the SFE Manager does): the grid then draws the cell with no link instead of
+      // one that bounces the viewer to their own landing page.
+      canOpenFingerprintReport: readsFingerprintReport && !isPageFencedForRole(access.role, FINGERPRINT_REPORT_PATH),
       data: result,
       success: true,
     });
