@@ -99,7 +99,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `sales-make-it-happen` — Make It Happen — the forecast planner, its team list and its Excel and PDF | `src/lib/sales/make-it-happen/**` and 3 more |
 | `sales-business-review` — The Business Review — its pages, coverage notes and portal tallies | `src/lib/business-review/**` and 3 more |
 | `sales-closing-screens` — Monthly Closing — the screens, the deep links and the drift detectors | `src/lib/sales/{closing-deep-link,closing-details-span,closing-filter-narrowing,closing-load-gate,closing-publication-drift,closing-publication-refresh,closing-publish-destination,office-allocation-drift,source-coverage,source-quiet-periods,sos-month-complete,sos-dashboard,portal-sos-dashboard}.ts` and 10 more |
-| `sales-imports` — Source of Sales — distributor imports, customer mapping and rollups | `src/lib/sales/{normalizer,master-data,master-map,ai}/**` and 5 more |
+| `sales-imports` — Source of Sales — distributor imports, customer mapping and rollups | `src/lib/sales/{normalizer,master-data,master-map,ai}/**` and 7 more |
 | `sales-master-map` — Source of Sales — the Master Map sheet and its feed | `src/lib/sales/master-map/**` and 2 more |
 | `sales-normalizer-templates` — Source of Sales — the Source Normalizer's distributor templates | `src/lib/sales/normalizer/{distributor-templates,epda-combined,multi-file,profiles,detect-distributor,distributor-profile-store,header-normalize}.ts` and 3 more |
 | `sales-distributor-codes` — Source of Sales — distributor client codes, shared codes and code splits | `src/lib/sales/{epda-owner-exception,import-epda-bonus-deduction}.ts` and 1 more |
