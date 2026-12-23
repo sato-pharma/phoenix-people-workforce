@@ -18,7 +18,7 @@
 --   20260918150100, then
 --   drop function public.sos_row_keeps_its_own_brick(text, text, numeric);
 
--- Asked last: the planner tests the cheap column comparisons first, so it runs only on a row that differs.
+-- It runs on every mapped row of the month. Measured on production, November 2026: 0.6 s for the whole search (45,635 rows).
 create or replace function public.sos_row_keeps_its_own_brick(p_distributor text, p_row_brick text, p_map_confidence numeric)
 returns boolean
 language sql
