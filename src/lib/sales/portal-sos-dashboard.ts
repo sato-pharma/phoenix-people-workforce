@@ -590,7 +590,8 @@ async function computeComparison(
 
   let prev: SosDashboardData;
   try {
-    prev = await getSosDashboard({ ...filters, period: previousPeriod }, ctx, options);
+    // Its areas are joined as the month on screen joins them, or a merge that starts or ends reads as growth.
+    prev = await getSosDashboard({ ...filters, period: previousPeriod }, ctx, { ...options, areaMergePeriod: current.period });
   } catch {
     return null;
   }

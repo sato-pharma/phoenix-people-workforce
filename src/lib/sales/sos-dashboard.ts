@@ -40,6 +40,7 @@ import {
   isDirectChannelCode,
 } from "@/lib/sales/direct-channel";
 import { loadOperationalRegionResolver } from "@/lib/sales/closing-organogram-regions";
+import { resolveTargetLineCode } from "@/lib/sales/monthly-targets";
 import {
   expandAreaCodesForLine,
   foldAreaCodeForLine,
@@ -650,6 +651,11 @@ export type SosDashboardOptions = SosScopeOverrides & {
    * to the field (owner, 2026-10-26). The admin dashboard and exports keep it.
    */
   omitCoverageWarning?: boolean;
+  /**
+   * Merge areas by THIS month's rule instead of the selected month's. A comparison read passes the
+   * month it is compared with, so both sides are split into the same areas.
+   */
+  areaMergePeriod?: string;
 };
 
 /**
@@ -748,13 +754,37 @@ export async function getSosDashboard(
       ? null
       : new Set([...options.allowedProductCodes].map((code) => code.trim().toUpperCase()));
 
+  // Multi-month selection: the dashboard sums leaf rows across every selected month. `periods`
+  // (multi) takes precedence over the legacy single `period`; when neither is supplied it defaults
+  // to the latest available month. Ordered newest-first and capped so a broad selection stays
+  // bounded. `selectedPeriod` (the newest in scope) remains the anchor for the trend + single-month
+  // month-over-month comparison.
+  const availableSet = new Set(availablePeriods);
+  const requestedPeriods = (filters.periods ?? []).filter((p) => availableSet.has(p));
+  const legacySingle = filters.period && availableSet.has(filters.period) ? [filters.period] : [];
+  const selectedPeriods = [...new Set(requestedPeriods.length > 0 ? requestedPeriods : legacySingle)]
+    .sort((left, right) => right.localeCompare(left))
+    .slice(0, MAX_SELECTED_PERIODS);
+  // The default is the latest month that has STARTED, never the newest uploaded one: a Direct order
+  // collecting next month books into a future period, and defaulting there showed a near-empty page.
+  const defaultPeriod = latestNonFuturePeriod(availablePeriods) ?? availablePeriods[0];
+  if (selectedPeriods.length === 0 && defaultPeriod) selectedPeriods.push(defaultPeriod);
+  const selectedPeriodSet = new Set(selectedPeriods);
+  const selectedPeriod = selectedPeriods[0] ?? null;
+  const isSingleMonth = selectedPeriods.length === 1;
+
   // Area-merge fold decision. An area merge (Pedia's Fayoum GZ6 + Beni Suef UE9 → one row) is only
   // coherent when the ENTIRE view resolves to that one line: byArea and coverage aggregate ACROSS
   // lines, so folding one line's areas inside a mixed-line view would misgroup the others. Resolve
   // the sole line in force = the user's line filter intersected with the viewer's scope (null on a
-  // side means "all" from that side, mirroring `intersect` used for the trend below). Both Pedia
-  // halves share one DM seat and one operational region (verified in au_v_line_area_map), so this
-  // fold is display-only — every viewer who can see GZ6 already sees UE9; it never changes scope.
+  // side means "all" from that side, mirroring `intersect` used for the trend below). In every month
+  // a pair is merged, its two halves share one operational region (measured 24 Dec 2026 on all four
+  // pairs), so this fold is display-only and never changes scope.
+  //
+  // 🔴 BY THE MONTH ON SCREEN, NEVER TODAY'S RULE, and by the line's CODE, never its display name: a
+  // past month must show the areas its closing was sent with. One rule per view — the newest selected
+  // month's — so the options, the filter, the labels and every table agree; a comparison month passes
+  // the month it is compared with (`areaMergePeriod`), or a merge that starts or ends reads as growth.
   const foldSoleLine = ((): string | null => {
     const user = filters.lines?.length ? filters.lines : filters.line ? [filters.line] : null;
     const scope = scopeLineKeys ? [...(salesScope.allowedLineNames ?? [])] : null;
@@ -771,7 +801,9 @@ export async function getSosDashboard(
     }
     return effective.length === 1 ? effective[0] : null;
   })();
-  const foldLineCode = foldSoleLine && hasClosingAreaMerges(foldSoleLine) ? foldSoleLine : null;
+  const areaMergePeriod = options?.areaMergePeriod ?? selectedPeriod;
+  const soleLineCode = resolveTargetLineCode(foldSoleLine);
+  const foldLineCode = areaMergePeriod && hasClosingAreaMerges(soleLineCode, areaMergePeriod) ? soleLineCode : null;
 
   // Label + master maps.
   const regionLabel = new Map<string, string>();
@@ -782,11 +814,11 @@ export async function getSosDashboard(
     areaLabel.set(a.areaCode, a.areaName || a.areaCode);
     areaRegion.set(a.areaCode, a.regionCode);
   });
-  // On a folded single-Pedia view, the surviving area (GZ6) shows its combined name; UE9's detail
-  // rows re-key onto GZ6 after keepExec, so they read this same label. Only Pedia has a rule.
+  // On a folded view the surviving area (GZ6) shows its combined name; UE9's detail rows re-key onto
+  // GZ6 after keepExec, so they read this same label.
   if (foldLineCode) {
     for (const a of references.areas ?? []) {
-      const merged = getMergedAreaName(foldLineCode, a.areaCode);
+      const merged = getMergedAreaName(foldLineCode, a.areaCode, areaMergePeriod);
       if (merged) areaLabel.set(a.areaCode, merged);
     }
   }
@@ -835,7 +867,7 @@ export async function getSosDashboard(
   // Fold the coverage denominator too, or "areas reached / total areas" would divide a folded
   // numerator (one GZ6) by an unfolded denominator (GZ6 + UE9) and UE9 would show as permanent
   // white space. foldAreaOptionsForLine drops UE9 and renames GZ6; a no-rule line is unchanged.
-  const masterAreas = foldLineCode ? foldAreaOptionsForLine(foldLineCode, masterAreasScoped) : masterAreasScoped;
+  const masterAreas = foldLineCode ? foldAreaOptionsForLine(foldLineCode, masterAreasScoped, areaMergePeriod) : masterAreasScoped;
   const totalAreas = masterAreas.length;
   // Brick coverage needs a MASTER denominator, scoped exactly like masterAreas above. It used to be
   // `new Set(brickRows.map(r => r.brickId)).size` — the very same expression as the numerator — so
@@ -847,25 +879,6 @@ export async function getSosDashboard(
     return !scopeRegionCodes || scopeRegionCodes.has((b.regionCode ?? "").toUpperCase());
   });
   const totalBricks = masterBricks.length;
-
-  // Multi-month selection: the dashboard sums leaf rows across every selected month. `periods`
-  // (multi) takes precedence over the legacy single `period`; when neither is supplied it defaults
-  // to the latest available month. Ordered newest-first and capped so a broad selection stays
-  // bounded. `selectedPeriod` (the newest in scope) remains the anchor for the trend + single-month
-  // month-over-month comparison.
-  const availableSet = new Set(availablePeriods);
-  const requestedPeriods = (filters.periods ?? []).filter((p) => availableSet.has(p));
-  const legacySingle = filters.period && availableSet.has(filters.period) ? [filters.period] : [];
-  const selectedPeriods = [...new Set(requestedPeriods.length > 0 ? requestedPeriods : legacySingle)]
-    .sort((left, right) => right.localeCompare(left))
-    .slice(0, MAX_SELECTED_PERIODS);
-  // The default is the latest month that has STARTED, never the newest uploaded one: a Direct order
-  // collecting next month books into a future period, and defaulting there showed a near-empty page.
-  const defaultPeriod = latestNonFuturePeriod(availablePeriods) ?? availablePeriods[0];
-  if (selectedPeriods.length === 0 && defaultPeriod) selectedPeriods.push(defaultPeriod);
-  const selectedPeriodSet = new Set(selectedPeriods);
-  const selectedPeriod = selectedPeriods[0] ?? null;
-  const isSingleMonth = selectedPeriods.length === 1;
 
   // Filter option lists (stable, from masters — products stripped of confidential codes for non-CEO).
   const filterOptions: SosFilterOptions = {
@@ -890,7 +903,7 @@ export async function getSosDashboard(
     // would select a region that line no longer has. Resolved at the selected month, never today —
     // a forward-dated territory move must not add its region to a month it was dated to spare.
     regions: buildRegionOptions(references.regions, operationalRegions, officialLines, selectedPeriod),
-    areas: (foldLineCode ? foldAreaOptionsForLine(foldLineCode, references.areas ?? []) : references.areas ?? [])
+    areas: (foldLineCode ? foldAreaOptionsForLine(foldLineCode, references.areas ?? [], areaMergePeriod) : references.areas ?? [])
       .map((a) => ({ code: a.areaCode, label: a.areaName || a.areaCode, region: a.regionCode })),
     products: references.products
       .filter((p) => p.productCode.toUpperCase() !== "IGNORE")
@@ -927,7 +940,17 @@ export async function getSosDashboard(
   const userLineNames = filters.lines?.length ? filters.lines : filters.line ? [filters.line] : null;
   const userRegionCodes = filters.regions?.length ? filters.regions.map((c) => c.toUpperCase()) : null;
   const userProductCodes = filters.products?.length ? filters.products.map((c) => c.toUpperCase()) : null;
-  const userAreaCodes = filters.areas?.length ? filters.areas.map((c) => c.toUpperCase()) : null;
+  // A picked merged area stands for both its halves, and a half picked in another month stands for the
+  // merged area. Widened BEFORE the scope intersection below, so it can never reach past the scope.
+  const userAreaCodes = !filters.areas?.length
+    ? null
+    : foldLineCode
+      ? expandAreaCodesForLine(
+          foldLineCode,
+          filters.areas.map((code) => foldAreaCodeForLine(foldLineCode, code, areaMergePeriod)),
+          areaMergePeriod,
+        )
+      : filters.areas.map((c) => c.toUpperCase());
 
   const scopeLineNamesArr = scopeLineKeys ? (salesScope.allowedLineNames ? [...salesScope.allowedLineNames] : []) : null;
   const scopeRegionArr = scopeRegionCodes ? [...scopeRegionCodes] : null;
@@ -1004,11 +1027,9 @@ export async function getSosDashboard(
       trendRegionCodes: sortedOrNull(trendRegionCodes),
       trendProductCodes: sortedOrNull(trendProductCodes),
       // scope ∩ user selection (null ⇒ no restriction ⇒ [] = "all" to the RPCs).
-      // Expand a folded pick (GZ6) back to its real codes ({GZ6, UE9}) so the RPC pulls Beni Suef's
-      // rows too — they are re-keyed onto GZ6 for display after keepExec. Both are already in scope.
-      filterAreas: [
-        ...(foldLineCode && trendAreaCodes ? expandAreaCodesForLine(foldLineCode, trendAreaCodes) : trendAreaCodes ?? []),
-      ].sort(),
+      // A folded pick (GZ6) is already its real codes ({GZ6, UE9}) in userAreaCodes, so the RPC pulls
+      // Beni Suef's rows too — they are re-keyed onto GZ6 for display after keepExec.
+      filterAreas: [...(trendAreaCodes ?? [])].sort(),
       // Picking the Direct channel must reach both codes: the RPCs match the stored code, so an
       // unexpanded selection silently drops one side of the 2026-07/08 cutover.
       filterDistributors: expandDirectChannelFilter(filters.distributors).sort(),
@@ -1021,12 +1042,9 @@ export async function getSosDashboard(
   // Shared leaf-row filter (line / distributor / region / area / product + restricted stripping).
   const distSet = toFilterSet(expandDirectChannelFilter(filters.distributors));
   const regionSet = toFilterSet(filters.regions);
-  // On a folded single-Pedia view the picker emits only GZ6; expand it back to {GZ6, UE9} so a
-  // filter on the merged area keeps Beni Suef's rows through keepExec (they authorize on the real
-  // area code, then re-key onto GZ6 for display below).
-  const areaSet = toFilterSet(
-    foldLineCode && filters.areas?.length ? expandAreaCodesForLine(foldLineCode, filters.areas) : filters.areas,
-  );
+  // The same widened pick, so a filter on a merged area keeps both halves' rows through keepExec
+  // (they authorize on the real area code, then re-key onto the surviving one for display below).
+  const areaSet = toFilterSet(userAreaCodes ?? undefined);
   const productSet = toFilterSet(filters.products);
   const lineFilter = filters.line ? norm(filters.line).toLowerCase() : null;
   const lineFilterSet =
@@ -1081,22 +1099,20 @@ export async function getSosDashboard(
     };
   };
 
-  // Re-key a merged area onto its surviving code (UE9 → GZ6 on Pedia), or return it unchanged for a
+  // Re-key a merged area onto its surviving code (UE9 → GZ6), or return it unchanged for a
   // non-merge code and every non-fold view. Byte-for-byte identity for anything without a rule.
   const foldAreaForDisplay = (code: string): string => {
     if (!foldLineCode) return code;
-    const folded = foldAreaCodeForLine(foldLineCode, code);
+    const folded = foldAreaCodeForLine(foldLineCode, code, areaMergePeriod);
     return folded === code.toUpperCase() ? code : folded;
   };
   // Apply that AFTER keepExec, so authorization always runs on the real geography (UE9 stays UE9
-  // through the scope/area checks) while every downstream breakdown groups the folded area as one
-  // row. Only Pedia has a rule, and only on a single-Pedia view.
+  // through the scope/area checks) while every downstream breakdown groups the folded area as one row.
   //
   // The fold re-keys the AREA and deliberately leaves `operationalRegionCode` alone, which is only
-  // coherent because the two merged areas share an organogram region on the line that merges them:
-  // on pedia both GZ6 and UE9 resolve to GZ (measured on production 2026-08-31). They do NOT agree
-  // on anti_infective — GZ6 is GZ while UE9 is UE-1 — but that line has no merge rule, so the fold
-  // never runs there. If a merge rule is ever added for a line whose merged areas sit in different
+  // coherent because the two merged areas share an organogram region on the line that merges them, in
+  // the months it merges them (measured on production 24 Dec 2026: Pedia's pair GZ, CNS's pairs OT and
+  // UE, Anti Infective's D3). If a merge rule is ever added for a line whose merged areas sit in different
   // organogram regions, one displayed area would split across two regions on the board, and the
   // fold would have to re-resolve the region for the surviving code as well.
   const foldExecRowArea = (row: ExecRow): ExecRow => {
