@@ -46,8 +46,10 @@ async function aSecondCv(): Promise<void> {
   // One phone can send two people's CVs. Once the first is somebody's, or while it may still be, the chat is theirs.
   const queued = (finished_at: string | null) => ({ ats_inbound_intake_queue: [{ channel: "whatsapp", finished_at, id: "q1", provider_message_id: "wamid.cv" }] });
   const filed = (minutes: number) => ({ ats_cv_intake_events: [{ candidate_id: CANDIDATE_ID, channel: "whatsapp", created_at: secondsAgo(minutes * 60), id: "e1", provider_message_id: "wamid.cv" }] });
+  const anothers = { candidate_id: CANDIDATE_ID, channel: "whatsapp", created_at: secondsAgo(3700), id: "e0", provider_message_id: "wamid.anothers", sender_identifier: "+201222222222" };
   for (const [why, over, failReads, expected] of [
     ["read, and it is somebody's", { ...queued(secondsAgo(60)), ...filed(59) }, {}, "wamid.cv"],
+    ["read, beside another applicant's file of an hour ago", { ...queued(secondsAgo(60)), ats_cv_intake_events: [anothers, ...filed(59).ats_cv_intake_events] }, {}, "wamid.cv"],
     ["an hour old and never answered: this one is as often somebody else's", { ...queued(secondsAgo(3700)), ...filed(61) }, {}, "wamid.second"],
     ["how old it is cannot be known now", { ...queued(secondsAgo(3700)), ...filed(61) }, { ats_cv_intake_events: (seen) => (seen.params.get("select") === "created_at" ? { body: { message: "down" }, status: 500 } : null) }, "wamid.cv"],
     ["not read yet", queued(null), {}, "wamid.cv"],

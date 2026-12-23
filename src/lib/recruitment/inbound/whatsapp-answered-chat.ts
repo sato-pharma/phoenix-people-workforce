@@ -246,10 +246,9 @@ async function settle(input: FileAfterAnswers, sentMs: number): Promise<boolean>
   for (const chat of thatHour) if (!chat.completed_at || (await answeredEverything(chat))) chats.push(chat);
   const owners = await ownersOf(chats);
   if ([...owners.values()].includes(candidateId)) return false;
-  // Still not read when the queue gives up on this one: it can be anybody's, so its answers are given to nobody.
-  const unread = new Set<string>();
-  for (const chat of chats) if (!owners.has(chat.id) && (await openingFileIsWaiting(chat))) unread.add(chat.id);
-  if (unread.size > 0 && !input.lastTry) throw new Error("The file that opened this WhatsApp chat is still being read");
+  for (const chat of chats) {
+    if (!owners.has(chat.id) && (await openingFileIsWaiting(chat))) throw new Error("The file that opened this WhatsApp chat is still being read");
+  }
 
   const [read, record] = await Promise.all([cvsOnRecord(candidateId), recordOf(candidateId)]);
   const isTheSenders = read.some((cv) => clearlyTheSendersCv(cv, { chatName: contactName, phone: input.senderPhone }));
@@ -257,7 +256,7 @@ async function settle(input: FileAfterAnswers, sentMs: number): Promise<boolean>
     const owner = owners.get(held.id);
     const theirs = owner ? await cvsOnRecord(owner) : [];
     const isTheirs = owner ? read.some((cv) => theirs.some((known) => clearlyOnePersonsCvs(known, cv, contactName))) : isTheSenders;
-    if (!isTheirs || unread.has(held.id)) continue;
+    if (!isTheirs) continue;
     if (held.completed_at) {
       // The link comes last: a try that stops half-way is repeated whole. The conversation stays with the person
       // it was held about; a second record only gets the answers.
