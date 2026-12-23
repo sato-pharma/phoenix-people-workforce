@@ -1664,7 +1664,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
             <div className="flex flex-col gap-2.5">
               {renderStepGroups(PART1_STEP_GROUPS, PART1_STEP_KEYS)}
               <div className="flex flex-wrap items-center gap-2">
-                <span className="w-full text-phx-2xs font-bold uppercase tracking-wide text-slate-400 sm:w-auto sm:min-w-[132px]">
+                <span className="w-full text-phx-2xs font-bold uppercase tracking-wide text-slate-500 sm:w-auto sm:min-w-[132px]">
                   No HR record
                 </span>
                 {renderNonEmployeesPill("first")}
@@ -1673,7 +1673,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
 
             <div className="border-t border-slate-200 pt-3">
               {run.phase === "part1" ? (
-                <div className="text-xs text-slate-400">Confirm Part 1 to unlock Part 2.</div>
+                <div className="text-xs text-slate-500">Confirm Part 1 to unlock Part 2.</div>
               ) : (
                 <div className="flex flex-col gap-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1743,7 +1743,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
                   <div className="flex flex-col gap-2.5">
                     {renderStepGroups(PART2_STEP_GROUPS, PART2_STEP_KEYS)}
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="w-full text-phx-2xs font-bold uppercase tracking-wide text-slate-400 sm:w-auto sm:min-w-[132px]">
+                      <span className="w-full text-phx-2xs font-bold uppercase tracking-wide text-slate-500 sm:w-auto sm:min-w-[132px]">
                         No HR record
                       </span>
                       {renderNonEmployeesPill("second")}
@@ -2036,7 +2036,7 @@ function Stat({ label, value, tone = "slate" }: { label: string; value: string; 
     tone === "rose" ? "text-rose-700" : tone === "emerald" ? "text-emerald-700" : "text-slate-900";
   return (
     <div className="border border-slate-200 bg-white px-3 py-2">
-      <div className="text-phx-xs font-semibold uppercase tracking-wide text-slate-400">{label}</div>
+      <div className="text-phx-xs font-semibold uppercase tracking-wide text-slate-500">{label}</div>
       <div className={cn("text-lg font-black", toneClass)}>{value}</div>
     </div>
   );

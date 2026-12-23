@@ -675,7 +675,7 @@ function RepDetailCard({ coachingReportBase, row }: { coachingReportBase: string
           {
             label: "Trend",
             value: (
-              <span className={cn("font-black tabular-nums", trendUp ? "text-emerald-700" : trendDown ? "text-rose-700" : "text-slate-400")}>
+              <span className={cn("font-black tabular-nums", trendUp ? "text-emerald-700" : trendDown ? "text-rose-700" : "text-slate-500")}>
                 {trendUp ? "▲ +" : trendDown ? "▼ " : ""}
                 {formatNumber(row.improvementScore, 1)}
               </span>
@@ -1240,7 +1240,7 @@ export function CoachingAnalyticsDashboard({
                           <span
                             className={cn(
                               "font-black tabular-nums",
-                              row.improvementScore > 0 ? "text-emerald-700" : row.improvementScore < 0 ? "text-rose-700" : "text-slate-400",
+                              row.improvementScore > 0 ? "text-emerald-700" : row.improvementScore < 0 ? "text-rose-700" : "text-slate-500",
                             )}
                           >
                             {row.improvementScore > 0 ? "▲ +" : row.improvementScore < 0 ? "▼ " : ""}{formatNumber(row.improvementScore, 1)}

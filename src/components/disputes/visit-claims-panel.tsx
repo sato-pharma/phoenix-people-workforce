@@ -257,7 +257,7 @@ export function VisitClaimsDecider({
           </p>
           <div>
             <label className={phxLabelClassName} htmlFor={noteId}>
-              Reply <span className="font-semibold normal-case tracking-normal text-slate-400">(optional, shown on each ticked visit)</span>
+              Reply <span className="font-semibold normal-case tracking-normal text-slate-500">(optional, shown on each ticked visit)</span>
             </label>
             <textarea
               className={phxTextareaClassName}

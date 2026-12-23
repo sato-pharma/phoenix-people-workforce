@@ -141,7 +141,7 @@ export function CeoDvTable({
                         <div className="h-1 w-full bg-slate-100">
                           <div className="h-full bg-amber-400" style={{ width: `${Math.max(2, overPct)}%` }} />
                         </div>
-                        <span className={`font-bold ${row.overFocusedMrCount > 0 ? "text-amber-700" : "text-slate-400"}`}>
+                        <span className={`font-bold ${row.overFocusedMrCount > 0 ? "text-amber-700" : "text-slate-500"}`}>
                           {row.overFocusedMrCount}
                         </span>
                       </div>

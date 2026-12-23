@@ -165,7 +165,7 @@ export function EmployeeOrganogramDashboard({
             {showHeadOfficeLine ? "Line" : "Product Line"}
           </span>
           {availableLines.length === 0 ? (
-            <p className="text-sm text-slate-400">No product lines available.</p>
+            <p className="text-sm text-slate-500">No product lines available.</p>
           ) : (
             <div className="flex flex-wrap gap-2">
               {availableLines.map((line) => {
@@ -207,7 +207,7 @@ export function EmployeeOrganogramDashboard({
               ? "Select a line to view its organogram"
               : "Select a product line to view its organogram"}
           </h3>
-          <p className="mx-auto mt-2 max-w-md text-phx-xs text-slate-400">
+          <p className="mx-auto mt-2 max-w-md text-phx-xs text-slate-500">
             Choose a line from the dropdown above. KPIs, vacancies, and the full hierarchy tree will appear for the selected line.
           </p>
         </Card>
@@ -320,7 +320,7 @@ export function EmployeeOrganogramDashboard({
           <h3 className="text-sm font-semibold text-slate-700">
             Select a line to view the organogram
           </h3>
-          <p className="mx-auto mt-2 max-w-md text-phx-xs text-slate-400">
+          <p className="mx-auto mt-2 max-w-md text-phx-xs text-slate-500">
             The hierarchy stays hidden until a line is selected, so the chart
             only shows the exact structure you are reviewing.
           </p>

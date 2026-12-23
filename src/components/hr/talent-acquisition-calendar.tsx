@@ -186,7 +186,7 @@ function MonthCell({
       <div className="flex items-baseline justify-between gap-1">
         <span
           className={`font-display text-[12px] font-black leading-none tabular-nums sm:text-[13px] ${
-            isToday ? "text-orange-700" : inMonth ? "text-slate-900" : "text-slate-400"
+            isToday ? "text-orange-700" : inMonth ? "text-slate-900" : "text-slate-500"
           }`}
         >
           {date.slice(8)}

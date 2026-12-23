@@ -295,7 +295,7 @@ function RetentionRiskColumn({ view }: { view: RetentionRiskView }) {
         <p className="break-words text-[28px] font-black leading-none tracking-tight text-slate-900">
           {view.signals.length}
         </p>
-        <p className="mt-2 break-words text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-400">
+        <p className="mt-2 break-words text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">
           {view.signals.length === 1 ? "Medical Rep still away" : "Medical Reps still away"}
         </p>
       </div>

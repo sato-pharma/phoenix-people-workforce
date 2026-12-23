@@ -378,7 +378,7 @@ function DecisionSummaryPanel({ snapshot }: { snapshot: SalesMarketingDashboardS
             <div className="min-w-0">
               <p className="break-words font-bold text-slate-900">{topRisk.customerName}</p>
               <p className="break-words text-xs font-semibold text-slate-600">{topRisk.line ?? "Unassigned"}</p>
-              <p className="break-words font-mono text-phx-2xs font-semibold text-slate-400">{topRisk.requestCode}</p>
+              <p className="break-words font-mono text-phx-2xs font-semibold text-slate-500">{topRisk.requestCode}</p>
             </div>
             <div>
               <p className="text-phx-2xs font-black uppercase tracking-[0.12em] text-slate-500">Required</p>

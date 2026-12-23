@@ -465,7 +465,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
           </tbody>
         </table>
         {rows.length === 0 && newRows.length === 0 ? (
-          <p className="border-t border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-400">
+          <p className="border-t border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500">
             Nobody on the standing list yet — anyone added here joins every future month automatically.
           </p>
         ) : null}
@@ -643,7 +643,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
         ))}
 
         {rows.length === 0 && newRows.length === 0 ? (
-          <div className="border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-400">
+          <div className="border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500">
             Nobody on the standing list yet — anyone added here joins every future month automatically.
           </div>
         ) : null}

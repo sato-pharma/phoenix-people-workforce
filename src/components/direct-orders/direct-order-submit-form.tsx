@@ -1014,7 +1014,7 @@ export function DirectOrderSubmitForm({ products, areas, bricks, distributors, c
           <div>
             <label className={labelClass()}>Money collection date *</label>
             <input type="date" className={inputClass()} value={collectionDate} onChange={(e) => setCollectionDate(e.target.value)} />
-            <p className="mt-1 text-phx-xs text-slate-400">When you expect this direct order to be collected / paid (تاريخ التحصيل).</p>
+            <p className="mt-1 text-phx-xs text-slate-500">When you expect this direct order to be collected / paid (تاريخ التحصيل).</p>
           </div>
 
           {/* The campaign this order came from. Shown only once a product is chosen, because the
@@ -1042,7 +1042,7 @@ export function DirectOrderSubmitForm({ products, areas, bricks, distributors, c
                   </option>
                 ))}
               </select>
-              <p className="mt-1 text-phx-xs text-slate-400">
+              <p className="mt-1 text-phx-xs text-slate-500">
                 {campaignOptionsForLine.length === 0
                   ? `You have no open approved ${product.line} campaign of your own, so this order is recorded without one.`
                   : "Pick it only if this order came out of that campaign — it credits the campaign’s ROI with this sale."}
@@ -1438,7 +1438,7 @@ export function DirectOrderSubmitForm({ products, areas, bricks, distributors, c
                   </div>
                 ) : null}
 
-                <p className="text-phx-xs text-slate-400">Phoenix auto-generates a stable code for this venue so you can reuse it next time.</p>
+                <p className="text-phx-xs text-slate-500">Phoenix auto-generates a stable code for this venue so you can reuse it next time.</p>
               </div>
             )}
           </div>

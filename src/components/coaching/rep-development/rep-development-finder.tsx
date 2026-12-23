@@ -627,7 +627,7 @@ export function RepDevelopmentRepList({
                   </CardField>
                 </dl>
                 <div className="mt-3">
-                  <p className="mb-1 text-phx-2xs font-bold uppercase text-slate-400">Next step</p>
+                  <p className="mb-1 text-phx-2xs font-bold uppercase text-slate-500">Next step</p>
                   {nextStepButton(rep)}
                 </div>
               </li>
@@ -726,7 +726,7 @@ export function RepDevelopmentTeamTna({ reps, year }: { reps: RepDevelopmentRepR
           <li className="border border-slate-200 bg-white p-3 text-xs" key={row.id}>
             <div className="flex items-start justify-between gap-3">
               <p className="min-w-0 break-words text-sm font-black text-slate-900">
-                <span className="tabular-nums text-slate-400">{row.id}</span> {competencyName.get(row.id)}
+                <span className="tabular-nums text-slate-500">{row.id}</span> {competencyName.get(row.id)}
               </p>
               <p className={cn("shrink-0 font-bold", tnaTone[row.priority])}>{row.priority}</p>
             </div>

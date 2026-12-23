@@ -243,7 +243,7 @@ function InboxRowCard({
           product line and every pharmacy on the request. */}
       <div className="grid gap-3 border-b border-slate-100 px-4 py-3 sm:grid-cols-4">
         <div className="flex flex-col">
-          <span className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-400">
+          <span className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">
             Estimated Cost
           </span>
           <span className="text-phx-md font-black text-slate-950">
@@ -251,7 +251,7 @@ function InboxRowCard({
           </span>
         </div>
         <div className="flex flex-col">
-          <span className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-400">
+          <span className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">
             Pay Date
           </span>
           <span className="flex items-center gap-1 text-phx-md font-bold text-slate-700">
@@ -260,7 +260,7 @@ function InboxRowCard({
           </span>
         </div>
         <div className="flex flex-col">
-          <span className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-400">
+          <span className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">
             Submitted
           </span>
           <span className="text-phx-md font-bold text-slate-700">
@@ -268,7 +268,7 @@ function InboxRowCard({
           </span>
         </div>
         <div className="flex flex-col">
-          <span className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-400">
+          <span className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">
             Waiting
           </span>
           <span className="whitespace-nowrap text-phx-md font-bold text-slate-700">
@@ -314,7 +314,7 @@ function InboxRowCard({
             )}
             Full request detail
           </span>
-          <span className="whitespace-nowrap text-phx-sm font-bold text-slate-400">
+          <span className="whitespace-nowrap text-phx-sm font-bold text-slate-500">
             {isDetailOpen ? "Hide" : "Show"}
           </span>
         </button>
@@ -959,7 +959,7 @@ function ChainWatchList({
                   {row.requestCode} · Customer: {row.customerName} · {egp(row.estimatedCost)}
                 </span>
                 <span className="mt-1 block text-slate-700">{holder(row)}</span>
-                <span className="mt-0.5 block text-slate-400">{position(row)}</span>
+                <span className="mt-0.5 block text-slate-500">{position(row)}</span>
               </>
             }
             status={

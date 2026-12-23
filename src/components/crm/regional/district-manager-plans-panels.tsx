@@ -290,7 +290,7 @@ export function DistrictPlansGridPanel({ report, show }: { report: DistrictManag
                         .filter((entry) => entry.date === date)
                         .map((entry) => (
                           <div className="grid gap-0.5" key={entry.half}>
-                            <span className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-400">{entry.half}</span>
+                            <span className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-500">{entry.half}</span>
                             <GridCell cell={entry.cell} />
                           </div>
                         ))}
@@ -321,7 +321,7 @@ export function DistrictPlansGridPanel({ report, show }: { report: DistrictManag
                           .filter((entry) => entry.date === date)
                           .map((entry) => (
                             <span className="flex min-w-0 items-start gap-1.5" key={entry.half}>
-                              <span className="text-phx-xs font-black text-slate-400">{entry.half}</span>
+                              <span className="text-phx-xs font-black text-slate-500">{entry.half}</span>
                               <span className="min-w-0">
                                 <GridCell cell={entry.cell} />
                               </span>

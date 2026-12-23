@@ -264,15 +264,15 @@ export function NotificationConfidenceWorkspace({
     <section className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="border border-slate-200 bg-white p-4">
-          <p className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-400">Recorded sends</p>
+          <p className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-500">Recorded sends</p>
           <p className="mt-1 text-2xl font-black text-slate-900">{stats.total}</p>
         </div>
         <div className="border border-slate-200 bg-white p-4">
-          <p className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-400">Avg. confidence</p>
+          <p className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-500">Avg. confidence</p>
           <p className={`mt-1 text-2xl font-black ${confidenceTone(stats.avgConfidence)}`}>{stats.avgConfidence}%</p>
         </div>
         <div className="border border-slate-200 bg-white p-4">
-          <p className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-400">Held (in this list)</p>
+          <p className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-500">Held (in this list)</p>
           <p className="mt-1 text-2xl font-black text-red-700">{stats.held}</p>
         </div>
       </div>
@@ -304,7 +304,7 @@ export function NotificationConfidenceWorkspace({
         {pending.length === 0 ? (
           <div className="p-10 text-center">
             <p className="text-sm font-bold text-slate-500">Nothing is being held right now.</p>
-            <p className="mt-1 text-phx-sm text-slate-400">
+            <p className="mt-1 text-phx-sm text-slate-500">
               A held notification waits for a decision indefinitely — it never expires and nothing
               chases it, so this queue is only empty when it has genuinely been cleared.
             </p>

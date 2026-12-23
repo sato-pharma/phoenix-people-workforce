@@ -134,7 +134,7 @@ export function ProbationAssessmentsPanel({
           <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3">
             {sfeEvidence.metrics.map((m) => (
               <div key={m.key} className="text-xs text-slate-600">
-                <span className="text-slate-400">{m.label}: </span>
+                <span className="text-slate-500">{m.label}: </span>
                 {m.available && m.value != null ? `${m.value}${m.unit ? ` ${m.unit}` : ""}` : "—"}
               </div>
             ))}

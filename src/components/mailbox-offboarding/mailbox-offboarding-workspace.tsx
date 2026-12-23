@@ -130,7 +130,7 @@ function MetricTile({
         {label}
       </div>
       <p className={`mt-4 text-3xl font-black leading-none tabular-nums ${toneClass}`}>{value}</p>
-      <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">{sub}</p>
+      <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">{sub}</p>
     </div>
   );
 }
@@ -243,7 +243,7 @@ function StepPanel({
                 Closes webmail. On its own it closes nothing else.
               </p>
               {task.passwordResetAt ? (
-                <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
+                <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-500">
                   Recorded by {task.passwordResetByName ?? task.passwordResetBy}
                 </p>
               ) : null}
@@ -280,7 +280,7 @@ function StepPanel({
                 above and have to be deleted from inside the mailbox.
               </p>
               {task.appPasswordsClearedAt ? (
-                <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
+                <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-500">
                   Recorded by {task.appPasswordsClearedByName ?? task.appPasswordsClearedBy}
                 </p>
               ) : null}
@@ -311,7 +311,7 @@ function StepPanel({
                 unnecessary. Forwarding and retaining do not — the mailbox is still alive.
               </p>
               {task.disposition ? (
-                <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
+                <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-500">
                   {DISPOSITION_LABEL[task.disposition]}
                   {task.forwardingTo ? ` to ${task.forwardingTo}` : ""}
                   {task.forwardingExpiresOn ? ` until ${formatDate(task.forwardingExpiresOn)}` : ""}
@@ -1414,7 +1414,7 @@ export function MailboxOffboardingWorkspace({
             <div className="px-4 py-3">
               <p className="text-[13px] font-black text-slate-900">{task.employeeName}</p>
               <p className="mt-1 text-[12px] font-semibold text-slate-700">{task.workEmail}</p>
-              <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.1em] text-slate-400">
+              <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.1em] text-slate-500">
                 Last day {formatDate(task.lastWorkingDate)}
               </p>
               <div className="mt-2 flex flex-wrap gap-2">

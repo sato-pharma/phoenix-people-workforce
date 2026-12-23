@@ -178,17 +178,17 @@ export function HolidayBridgingTab({ runId }: { runId: string }) {
                   <tr key={row.id}>
                     <td className="break-words px-4 py-2 text-slate-700">
                       <div>{row.employeeName ?? "—"}</div>
-                      <div className="text-xs text-slate-400">Hired {cairoDate(row.hireDate)}</div>
+                      <div className="text-xs text-slate-500">Hired {cairoDate(row.hireDate)}</div>
                     </td>
                     <td className="break-words px-4 py-2 text-slate-600">
                       {cairoDate(row.bridgingDate)}
-                      <div className="text-xs text-slate-400">
+                      <div className="text-xs text-slate-500">
                         {row.adjacentTo === "before" ? "Day before" : "Day after"} holiday
                       </div>
                     </td>
                     <td className="break-words px-4 py-2 text-slate-600">
                       {row.holidayName}
-                      <div className="text-xs text-slate-400">{holidayRange(row)}</div>
+                      <div className="text-xs text-slate-500">{holidayRange(row)}</div>
                     </td>
                     <td className="break-words px-4 py-2 font-medium text-slate-900">
                       {row.excluded ? "—" : egp(row.salaryDeductionAmount)}

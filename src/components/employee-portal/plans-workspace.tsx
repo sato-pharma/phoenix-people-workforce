@@ -419,7 +419,7 @@ const LEGEND_ACTIVITIES: EmployeePlanItemInput["activityType"][] = [
 function PlanActivityLegend({ showMarketingDoubleVisit = false }: { showMarketingDoubleVisit?: boolean }) {
   return (
     <div className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 border border-slate-200 bg-white px-3 py-2 ${adminSoftDepthClassName}`}>
-      <span className="whitespace-nowrap text-phx-sm font-black uppercase tracking-[0.12em] text-slate-400">Legend</span>
+      <span className="whitespace-nowrap text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">Legend</span>
       {LEGEND_ACTIVITIES.map((type) => (
         <span className="inline-flex items-center gap-1 whitespace-nowrap text-phx-xs font-bold text-slate-600" key={type}>
           <span className={`inline-block h-2 w-2 rounded-full ${activityAccent(type).dot}`} aria-hidden="true" />
@@ -2848,7 +2848,7 @@ export function PlansWorkspace({
                                       </span>
                                     </span>
                                     <div className="min-w-0">
-                                      <p className="text-phx-xs font-black uppercase tracking-[0.12em] text-slate-400">
+                                      <p className="text-phx-xs font-black uppercase tracking-[0.12em] text-slate-500">
                                         Plan day
                                       </p>
                                       <p className="mt-1 text-sm font-black text-slate-900">Day {groupIndex + 1}</p>
@@ -3295,7 +3295,7 @@ function WorkflowTimeline({ status }: { status: EmployeePlanStatus }) {
 function InfoChip({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 rounded-sm border border-slate-200 bg-white px-3 py-2 shadow-[0_12px_28px_rgba(15,23,42,0.07)]">
-      <span className="block text-phx-sm font-bold uppercase tracking-[0.1em] text-slate-400">{label}</span>
+      <span className="block text-phx-sm font-bold uppercase tracking-[0.1em] text-slate-500">{label}</span>
       <span className="mt-0.5 block break-words text-xs font-black text-slate-700">{value}</span>
     </div>
   );

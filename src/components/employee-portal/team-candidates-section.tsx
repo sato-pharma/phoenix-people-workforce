@@ -208,7 +208,7 @@ export function TeamCandidatesSection({
                 <p className="text-sm font-semibold text-slate-700">
                   No CVs have been sent to {teamManagerLabel(selected)}
                 </p>
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-slate-500">
                   This is the real answer, not a filter — the recruitment team has not sent them anyone yet.
                 </p>
               </Card>

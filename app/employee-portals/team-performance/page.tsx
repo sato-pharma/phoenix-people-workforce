@@ -176,7 +176,7 @@ export default async function EmployeePortalTeamPerformancePage({
               <p className="text-xs font-medium text-slate-500">Total Sales</p>
             </div>
             <p className="text-2xl font-black text-slate-900">{egp(teamTotalSales)}</p>
-            <p className="text-xs text-slate-400 mt-0.5">Combined team</p>
+            <p className="text-xs text-slate-500 mt-0.5">Combined team</p>
           </div>
           <div className="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-4">
             <div className="flex items-center gap-2 mb-1">
@@ -184,7 +184,7 @@ export default async function EmployeePortalTeamPerformancePage({
               <p className="text-xs font-medium text-slate-500">Total Target</p>
             </div>
             <p className="text-2xl font-black text-slate-900">{egp(teamTotalTarget)}</p>
-            <p className="text-xs text-slate-400 mt-0.5">Combined target</p>
+            <p className="text-xs text-slate-500 mt-0.5">Combined target</p>
           </div>
           <div className="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-4">
             <div className="flex items-center gap-2 mb-1">
@@ -193,9 +193,9 @@ export default async function EmployeePortalTeamPerformancePage({
             </div>
             <p className="text-2xl font-black text-slate-900">
               {eligibleCount}
-              <span className="text-base font-medium text-slate-400"> / {teamMemberCount}</span>
+              <span className="text-base font-medium text-slate-500"> / {teamMemberCount}</span>
             </p>
-            <p className="text-xs text-slate-400 mt-0.5">≥ {INCENTIVE_ELIGIBILITY_THRESHOLD_PERCENT}% achievement</p>
+            <p className="text-xs text-slate-500 mt-0.5">≥ {INCENTIVE_ELIGIBILITY_THRESHOLD_PERCENT}% achievement</p>
           </div>
         </div>
 

@@ -142,7 +142,7 @@ function PeriodFilterBar({ dateFrom, dateTo }: { dateFrom: string; dateTo: strin
         ))}
       </div>
       <span className="h-9 w-px bg-slate-200" />
-      <label className="flex flex-col gap-1 text-phx-sm font-bold uppercase tracking-wider text-slate-400">
+      <label className="flex flex-col gap-1 text-phx-sm font-bold uppercase tracking-wider text-slate-500">
         From
         <input
           className={phxFieldClassName}
@@ -152,7 +152,7 @@ function PeriodFilterBar({ dateFrom, dateTo }: { dateFrom: string; dateTo: strin
           value={from}
         />
       </label>
-      <label className="flex flex-col gap-1 text-phx-sm font-bold uppercase tracking-wider text-slate-400">
+      <label className="flex flex-col gap-1 text-phx-sm font-bold uppercase tracking-wider text-slate-500">
         To
         <input
           className={phxFieldClassName}
@@ -224,7 +224,7 @@ function RoleBreakdown({ visits }: { visits: DoubleVisitReportRow[] }) {
   const multipleRoles = roles.length > 1;
   return (
     <div className="border-b border-slate-200 bg-white px-4 py-2.5">
-      <p className="mb-1.5 text-phx-sm font-black uppercase tracking-wider text-slate-400">
+      <p className="mb-1.5 text-phx-sm font-black uppercase tracking-wider text-slate-500">
         Visited by {multipleRoles ? `${roles.length} different roles` : "1 role only"}
       </p>
       <div className="space-y-1">
@@ -265,7 +265,7 @@ function VisitHistory({ visits }: { visits: DoubleVisitReportRow[] }) {
             <div className="mt-1 space-y-0.5">
               {day.visits.map((visit, index) => (
                 <div className="flex items-center justify-between gap-3 text-phx-xs text-slate-500" key={`${day.date}-${index}`}>
-                  <span className="text-slate-400">{entryPeriodLabel(visit)}</span>
+                  <span className="text-slate-500">{entryPeriodLabel(visit)}</span>
                   <span className="min-w-0 flex-1 break-words text-right leading-snug">
                     {visit.doubleVisitorName ?? "Unknown"}
                     {visit.doubleVisitorRole ? ` · ${visit.doubleVisitorRole}` : ""}
@@ -435,7 +435,7 @@ function RosterRow({
             />
           </label>
           {dateCheckResult ? <DateCheckBadge result={dateCheckResult} /> : (
-            <span className="text-phx-xs text-slate-400">Pick the date you chose for this rep.</span>
+            <span className="text-phx-xs text-slate-500">Pick the date you chose for this rep.</span>
           )}
         </div>
       ) : null}
@@ -617,7 +617,7 @@ export function DvPlannerWorkspace({
           <div className="flex items-center gap-3">
             <div className="flex flex-col">
               <span className="text-2xl font-black tabular-nums text-slate-950">{overall.coveragePct}%</span>
-              <span className="text-phx-sm font-bold uppercase tracking-wider text-slate-400">Coverage</span>
+              <span className="text-phx-sm font-bold uppercase tracking-wider text-slate-500">Coverage</span>
             </div>
             <div className="flex h-8 w-40 overflow-hidden bg-slate-200">
               <span className="bg-emerald-500" style={{ width: `${overall.coveragePct}%` }} />
@@ -636,7 +636,7 @@ export function DvPlannerWorkspace({
               <span className="text-orange-700">{overall.probationDvPending} probation DV pending</span>
             ) : null}
           </div>
-          <span className="ml-auto text-xs font-medium text-slate-400">
+          <span className="ml-auto text-xs font-medium text-slate-500">
             {formatDate(dateFrom)} – {formatDate(dateTo)}
           </span>
         </div>

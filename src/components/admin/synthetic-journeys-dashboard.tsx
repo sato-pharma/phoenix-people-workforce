@@ -141,7 +141,7 @@ function JourneyDetailDrawer({ result, onClose }: { result: SyntheticJourneyResu
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
-            <p className="text-xs font-bold uppercase tracking-wide text-slate-400">{result.route} · {result.journeyId}</p>
+            <p className="text-xs font-bold uppercase tracking-wide text-slate-500">{result.route} · {result.journeyId}</p>
             <h2 className="text-lg font-black text-slate-900">{result.journeyName}</h2>
             <StatusPill status={result.status} />
           </div>
@@ -157,13 +157,13 @@ function JourneyDetailDrawer({ result, onClose }: { result: SyntheticJourneyResu
 
         <div className="mt-5 space-y-5 text-sm">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Duration</p>
+            <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Duration</p>
             <p className="mt-1 text-slate-800">{formatDuration(result.durationMs)}</p>
           </div>
 
           {result.errors.length > 0 && (
             <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Error</p>
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Error</p>
               <ul className="mt-1 list-disc space-y-1 pl-5 text-rose-700">
                 {result.errors.map((error, index) => (
                   <li key={index} className="break-words">{error}</li>
@@ -174,7 +174,7 @@ function JourneyDetailDrawer({ result, onClose }: { result: SyntheticJourneyResu
 
           {result.consoleErrors.length > 0 && (
             <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Console errors ({result.consoleErrors.length})</p>
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Console errors ({result.consoleErrors.length})</p>
               <ul className="mt-1 max-h-48 list-disc space-y-1 overflow-y-auto pl-5 text-slate-700">
                 {result.consoleErrors.map((error, index) => (
                   <li key={index} className="break-words">{error}</li>
@@ -185,7 +185,7 @@ function JourneyDetailDrawer({ result, onClose }: { result: SyntheticJourneyResu
 
           {result.networkErrors.length > 0 && (
             <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Network errors ({result.networkErrors.length})</p>
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Network errors ({result.networkErrors.length})</p>
               <ul className="mt-1 max-h-48 list-disc space-y-1 overflow-y-auto pl-5 text-slate-700">
                 {result.networkErrors.map((error, index) => (
                   <li key={index} className="break-words">{error}</li>
@@ -196,14 +196,14 @@ function JourneyDetailDrawer({ result, onClose }: { result: SyntheticJourneyResu
 
           {result.recommendation && (
             <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Recommendation</p>
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Recommendation</p>
               <p className="mt-1 text-slate-800">{result.recommendation}</p>
             </div>
           )}
 
           {result.screenshotPath && (
             <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Screenshot</p>
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Screenshot</p>
               <p className="mt-1 break-all font-mono text-xs text-slate-600">{result.screenshotPath}</p>
             </div>
           )}

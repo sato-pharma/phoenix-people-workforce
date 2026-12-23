@@ -115,7 +115,7 @@ function LiveFigures({
         <dt className="text-phx-2xs font-black uppercase tracking-[0.18em] text-slate-500">Skills rated</dt>
         <dd className="mt-1 text-2xl font-black tabular-nums text-slate-900">
           {rated}
-          <span className="text-base font-bold text-slate-400"> / {total}</span>
+          <span className="text-base font-bold text-slate-500"> / {total}</span>
         </dd>
       </div>
       <div className="border-r border-slate-200 px-4 py-3">
@@ -554,7 +554,7 @@ export function SkillsSurveyForm({
                 rows={7}
                 value={priorities}
               />
-              <span className="mt-1 block text-xs leading-relaxed text-slate-400">{skillsSurveyDevelopmentPrioritiesHint}</span>
+              <span className="mt-1 block text-xs leading-relaxed text-slate-500">{skillsSurveyDevelopmentPrioritiesHint}</span>
             </div>
             <div className="min-w-0 border border-slate-200">
               <FormBlockHeader label="How the scores are worked out" />

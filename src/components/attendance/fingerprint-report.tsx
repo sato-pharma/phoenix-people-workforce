@@ -188,7 +188,7 @@ export function FingerprintReport({ initialData, initialError }: Props) {
 
       {rows.length > 0 ? (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-sm">
-          <span className="text-xs font-black uppercase tracking-[0.14em] text-slate-400">Before Decision</span>
+          <span className="text-xs font-black uppercase tracking-[0.14em] text-slate-500">Before Decision</span>
           <div className="flex items-center gap-1.5 rounded-full bg-phx-paper px-3 py-1 text-xs font-bold text-phx-ink-soft ring-1 ring-phx-line">
             <CircleDashed className="h-3.5 w-3.5" />
             {pendingCount} pending

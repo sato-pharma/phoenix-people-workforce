@@ -44,7 +44,7 @@ export function ExpenseTrendChart({ trend }: { trend: PayrollExpenseTrendPoint[]
       </div>
       <div className="p-4">
         {data.length === 0 ? (
-          <div className="flex h-[240px] items-center justify-center text-sm font-semibold text-slate-400">
+          <div className="flex h-[240px] items-center justify-center text-sm font-semibold text-slate-500">
             No trend data for these filters.
           </div>
         ) : (

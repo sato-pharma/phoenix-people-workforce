@@ -597,7 +597,7 @@ export function EmployeeCoachingReview({ allowAcknowledgment = true, initialDeta
                         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
                           <div className="min-w-0">
                             <p className="break-words text-sm font-semibold text-slate-800">{item.label}</p>
-                            <p className="mt-0.5 text-phx-xs font-medium text-slate-400">Point {item.displayOrder}</p>
+                            <p className="mt-0.5 text-phx-xs font-medium text-slate-500">Point {item.displayOrder}</p>
                           </div>
                           <span className={cn(
                             "inline-flex h-8 min-w-12 items-center justify-center whitespace-nowrap rounded px-3 text-sm font-bold tabular-nums ring-1",

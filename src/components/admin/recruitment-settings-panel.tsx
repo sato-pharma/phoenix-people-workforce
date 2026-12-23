@@ -149,7 +149,7 @@ export function RecruitmentSettingsPanel({ initialSettings }: Props) {
           <span className="text-phx-xs text-slate-500">
             Empty means back to the default wording. Say only what is true: no reason, no promise.
           </span>
-          <span className={`text-phx-xs ${tooLong ? "text-red-600" : "text-slate-400"}`}>
+          <span className={`text-phx-xs ${tooLong ? "text-red-600" : "text-slate-500"}`}>
             {trimmed.length} / {REJECTION_MESSAGE_MAX}
           </span>
         </div>

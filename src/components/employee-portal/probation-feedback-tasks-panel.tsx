@@ -135,7 +135,7 @@ export function ProbationFeedbackTasksPanel({ tasks }: { tasks: FeedbackTaskView
             <span className="rounded-full bg-phx-danger px-2 py-0.5 text-xs font-medium text-white">{overdue} overdue</span>
           )}
         </span>
-        <span className="text-xs text-slate-400">{open ? "Hide" : "Show"}</span>
+        <span className="text-xs text-slate-500">{open ? "Hide" : "Show"}</span>
       </button>
 
       {open && (

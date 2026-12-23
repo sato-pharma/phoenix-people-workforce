@@ -58,7 +58,7 @@ function RaceRow({
     <div className={`flex items-center gap-3 px-3 py-2 ${accent} ${isViewer ? "bg-orange-50" : "bg-white"}`}>
       <span
         className={`flex h-5 w-5 shrink-0 items-center justify-center text-phx-xs font-black ${
-          score.eligible ? rankChipClass(index) : "bg-slate-100 text-slate-400"
+          score.eligible ? rankChipClass(index) : "bg-slate-100 text-slate-500"
         }`}
       >
         {index + 1}
@@ -93,7 +93,7 @@ function RaceRow({
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <StreakStrip score={score} />
-          <span className="text-phx-2xs font-semibold text-slate-400 sm:hidden">
+          <span className="text-phx-2xs font-semibold text-slate-500 sm:hidden">
             {beforeNineCount(score)}/{score.daysWithSubmission} days before 09:00
           </span>
         </div>
@@ -111,11 +111,11 @@ function RaceRow({
             named as such and never as GPS: he is never told his location is read. */}
         <p className="whitespace-nowrap text-phx-3xs font-bold uppercase tracking-wide">
           {score.medianStartMinutes === null && score.phoenixClock ? (
-            <span className="text-slate-400" title="No visit with a start time in this fortnight yet">
+            <span className="text-slate-500" title="No visit with a start time in this fortnight yet">
               No start
             </span>
           ) : score.medianStartMinutes === null ? (
-            <span className="text-slate-400" title="No GPS check-in in this fortnight — worked, but no verified start time">
+            <span className="text-slate-500" title="No GPS check-in in this fortnight — worked, but no verified start time">
               No GPS
             </span>
           ) : score.visitStartDays ? (
@@ -131,7 +131,7 @@ function RaceRow({
             </span>
           )}
         </p>
-        <p className="whitespace-nowrap text-phx-2xs font-semibold text-slate-400">
+        <p className="whitespace-nowrap text-phx-2xs font-semibold text-slate-500">
           {score.eligible ? `${formatPoints(score.totalScore)} pts` : "Not eligible"}
         </p>
         <div className="mt-1 h-1 w-16 bg-slate-100">
@@ -181,7 +181,7 @@ export function EarlyBirdsRacePanel({
       <SectionHead
         title="The Race"
         right={
-          <span className="inline-flex min-w-0 items-center gap-1.5 text-phx-2xs font-bold uppercase tracking-widest text-slate-400">
+          <span className="inline-flex min-w-0 items-center gap-1.5 text-phx-2xs font-bold uppercase tracking-widest text-slate-500">
             <Sunrise className="h-3.5 w-3.5 shrink-0 text-orange-400" />
             {scores.length} reps
           </span>
@@ -220,7 +220,7 @@ export function EarlyBirdsRacePanel({
         ))}
         {viewerBelowMobileCut && (
           <>
-            <div className="bg-slate-50 px-3 py-1 text-center text-phx-2xs font-bold uppercase tracking-widest text-slate-400">
+            <div className="bg-slate-50 px-3 py-1 text-center text-phx-2xs font-bold uppercase tracking-widest text-slate-500">
               Your position
             </div>
             <RaceRow

@@ -228,7 +228,7 @@ export function ContactReviewView({ rows: initialRows }: { rows: ContactReviewRo
                   <dl className="mt-2 space-y-1.5 text-xs">
                     {row.proposal.email ? (
                       <div className="flex items-start gap-2">
-                        <dt className="flex flex-none items-center gap-1 pt-px text-phx-2xs font-bold uppercase tracking-wide text-slate-400">
+                        <dt className="flex flex-none items-center gap-1 pt-px text-phx-2xs font-bold uppercase tracking-wide text-slate-500">
                           <Mail aria-hidden="true" className="h-3 w-3" />
                           Email
                         </dt>
@@ -239,7 +239,7 @@ export function ContactReviewView({ rows: initialRows }: { rows: ContactReviewRo
                     ) : null}
                     {row.proposal.phone ? (
                       <div className="flex items-start gap-2">
-                        <dt className="flex flex-none items-center gap-1 pt-px text-phx-2xs font-bold uppercase tracking-wide text-slate-400">
+                        <dt className="flex flex-none items-center gap-1 pt-px text-phx-2xs font-bold uppercase tracking-wide text-slate-500">
                           <Phone aria-hidden="true" className="h-3 w-3" />
                           Phone
                         </dt>

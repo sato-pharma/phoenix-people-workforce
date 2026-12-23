@@ -196,14 +196,14 @@ export function NsmTeamExpensesDashboard({
               className={`min-w-0 border-l-2 ${statBorders[stat.label] ?? "border-l-slate-300"} bg-white px-3 py-3 sm:px-4 sm:py-4`}
               key={stat.label}
             >
-              <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+              <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
                 {stat.label}
               </p>
               <p className="mt-1.5 break-words text-lg font-bold text-slate-900 sm:text-xl">
                 {stat.value}
               </p>
               {stat.helper ? (
-                <p className="mt-1 text-phx-xs font-medium text-slate-400">{stat.helper}</p>
+                <p className="mt-1 text-phx-xs font-medium text-slate-500">{stat.helper}</p>
               ) : null}
             </div>
           ))}
@@ -342,7 +342,7 @@ export function NsmTeamExpensesDashboard({
                       <p className="break-words text-sm font-semibold leading-tight text-slate-900">
                         {formatEmployeeDisplayName(dsm.name)}
                       </p>
-                      <p className="mt-0.5 break-words text-phx-sm text-slate-400">
+                      <p className="mt-0.5 break-words text-phx-sm text-slate-500">
                         {dsm.lineName}
                       </p>
                     </div>
@@ -410,18 +410,18 @@ export function NsmTeamExpensesDashboard({
                 <tr key={dsm.hrId} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
                   <td className="min-w-0 py-2.5 px-3 border-r border-slate-100">
                     <p className="break-words font-medium leading-tight text-slate-900">{formatEmployeeDisplayName(dsm.name)}</p>
-                    {dsm.lineName ? <p className="break-words text-phx-sm text-slate-400">{dsm.lineName}</p> : null}
+                    {dsm.lineName ? <p className="break-words text-phx-sm text-slate-500">{dsm.lineName}</p> : null}
                   </td>
                   <td className="py-2.5 px-3 text-right border-r border-slate-100 text-slate-700">
                     {dsm.totalTrips.toLocaleString("en-US")}
                   </td>
                   <td className="py-2.5 px-3 text-right border-r border-slate-100">
                     <p className="font-medium text-slate-900">{egp(dsm.approvedAmount)}</p>
-                    <p className="text-phx-sm text-slate-400">{dsm.approvedTrips} trips</p>
+                    <p className="text-phx-sm text-slate-500">{dsm.approvedTrips} trips</p>
                   </td>
                   <td className="py-2.5 px-3 text-right border-r border-slate-100">
                     <p className="font-medium text-slate-900">{egp(dsm.pendingAmount)}</p>
-                    <p className="text-phx-sm text-slate-400">{dsm.pendingTrips} trips</p>
+                    <p className="text-phx-sm text-slate-500">{dsm.pendingTrips} trips</p>
                   </td>
                   <td className="py-2.5 px-3 text-right border-r border-slate-100 text-slate-700">
                     {formatKm(dsm.totalDistance)}
@@ -471,7 +471,7 @@ export function NsmTeamExpensesDashboard({
                       <p className="break-words text-sm font-semibold leading-tight text-slate-900">
                         {expense.dsmName}
                       </p>
-                      <p className="mt-0.5 text-phx-sm text-slate-400">
+                      <p className="mt-0.5 text-phx-sm text-slate-500">
                         {formatDate(expense.date)}{expense.tripId ? ` · Trip #${expense.tripId}` : ""}
                       </p>
                     </div>
@@ -495,7 +495,7 @@ export function NsmTeamExpensesDashboard({
                     </span>
                   </div>
 
-                  <p className="mt-1.5 break-words text-phx-sm text-slate-400">
+                  <p className="mt-1.5 break-words text-phx-sm text-slate-500">
                     {formatRoute(expense.from, expense.to)}
                   </p>
                 </div>

@@ -2595,7 +2595,7 @@ function NextSteps({ items }: { items: ReadonlyArray<AfterSubmitItem> }) {
                   ? "bg-orange-600 text-white"
                   : item.state === "if-needed"
                     ? "border border-dashed border-orange-400 bg-white text-orange-700"
-                    : "border border-slate-300 bg-white text-slate-400",
+                    : "border border-slate-300 bg-white text-slate-500",
             )}
           >
             {item.state === "done" ? <Check className="h-4 w-4" /> : index + 1}

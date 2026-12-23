@@ -404,7 +404,7 @@ export function HeldPaidOutsidePanel({ runId, locked, stepDirty, onChanged }: Pr
               </div>
             </>
           ) : (
-            <div className="text-sm text-slate-400">No transfer outside payroll recorded yet.</div>
+            <div className="text-sm text-slate-500">No transfer outside payroll recorded yet.</div>
           )}
         </>
       )}

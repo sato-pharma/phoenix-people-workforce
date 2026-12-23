@@ -545,7 +545,7 @@ export function PlanningCalendar({
       {/* ── Filters ── */}
       <section className="overflow-hidden rounded-sm bg-white shadow-md ring-1 ring-slate-200/60">
         <div className="border-b border-slate-100 px-5 py-3">
-          <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-400">Filter and search</p>
+          <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">Filter and search</p>
         </div>
         <div className="grid gap-4 p-5 lg:grid-cols-[minmax(180px,1fr)_minmax(160px,220px)_minmax(160px,220px)_auto_auto] lg:items-end">
           <label className="block">
@@ -754,7 +754,7 @@ export function PlanningCalendar({
         <section className="overflow-hidden rounded-sm bg-white shadow-lg ring-1 ring-slate-200/60">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
             <div>
-              <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-400">Selected day</p>
+              <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">Selected day</p>
               <h3 className="mt-1 text-lg font-black text-slate-950">{dayLabel(selectedDate)}</h3>
             </div>
             <span className="rounded-full bg-phx-paper px-4 py-1.5 text-xs font-black text-phx-ink-soft">
@@ -823,7 +823,7 @@ function AgendaDayBlock({
       </button>
       {dayItems.length === 0 ? (
         showEmpty ? (
-          <p className="px-4 py-3 text-xs font-bold text-slate-400">No activities</p>
+          <p className="px-4 py-3 text-xs font-bold text-slate-500">No activities</p>
         ) : null
       ) : (
         <div className="divide-y divide-slate-100">

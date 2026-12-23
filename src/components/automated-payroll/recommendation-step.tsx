@@ -315,7 +315,7 @@ function AddEmployeePanel({
           {!picked && focused ? (
             <div className="absolute left-0 right-0 top-full z-10 max-h-64 overflow-y-auto border border-slate-200 bg-white shadow-lg">
               {matches.length === 0 ? (
-                <div className="px-3 py-2 text-xs text-slate-400">
+                <div className="px-3 py-2 text-xs text-slate-500">
                   {candidates.length === 0
                     ? "Every employee on payroll is already listed on this step."
                     : "No employee matches that."}
@@ -1275,11 +1275,11 @@ export function RecommendationStep({
       ) : null}
 
       {rows.length === 0 ? (
-        <div className="border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-400">
+        <div className="border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500">
           No employees for this step.
         </div>
       ) : filteredRows.length === 0 ? (
-        <div className="border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-400">
+        <div className="border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500">
           {search.trim() ? (
             <>No employees match &ldquo;{search}&rdquo;{filter !== "all" ? ` under “${ROW_FILTER_LABELS[filter]}”` : ""}.</>
           ) : (
@@ -1398,7 +1398,7 @@ export function RecommendationStep({
                           <div className="flex items-center justify-between gap-3 text-sm">
                             <span className="text-slate-500">Hold</span>
                             {locked ? (
-                              <span className={row.onHold ? "font-semibold text-rose-700" : "text-slate-400"}>
+                              <span className={row.onHold ? "font-semibold text-rose-700" : "text-slate-500"}>
                                 {row.onHold ? "Held" : "—"}
                               </span>
                             ) : (

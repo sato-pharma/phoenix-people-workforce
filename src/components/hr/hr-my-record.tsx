@@ -123,7 +123,7 @@ function OwnStat({
       <p className={`mt-2.5 text-2xl font-black leading-none tabular-nums ${valueClass}`}>
         {value === null ? "—" : value.toLocaleString("en-US")}
       </p>
-      <p className="mt-2 break-words text-[10px] font-bold uppercase leading-4 tracking-[0.1em] text-slate-400">
+      <p className="mt-2 break-words text-[10px] font-bold uppercase leading-4 tracking-[0.1em] text-slate-500">
         {caption}
       </p>
     </div>

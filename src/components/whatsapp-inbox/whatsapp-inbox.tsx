@@ -507,7 +507,7 @@ export function WhatsAppInbox({
                         >
                           {title}
                         </span>
-                        <span className={cn("shrink-0 text-[11px] tabular-nums", unread ? "font-bold text-orange-600" : "text-slate-400")}>
+                        <span className={cn("shrink-0 text-[11px] tabular-nums", unread ? "font-bold text-orange-600" : "text-slate-500")}>
                           {formatListTime(item.lastMessageAt)}
                         </span>
                       </span>
@@ -516,7 +516,7 @@ export function WhatsAppInbox({
                           className={cn("min-w-0 flex-1 break-words text-[12px] leading-snug", unread ? "text-slate-700" : "text-slate-500")}
                           dir="auto"
                         >
-                          {item.lastDirection === "outbound" ? <span className="font-semibold text-slate-400">You: </span> : null}
+                          {item.lastDirection === "outbound" ? <span className="font-semibold text-slate-500">You: </span> : null}
                           {item.lastMessagePreview ?? ""}
                         </span>
                         {unread ? (
@@ -679,7 +679,7 @@ function StatTile({ hot = false, label, value }: { hot?: boolean; label: string;
           : "border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05),0_8px_20px_rgba(15,23,42,0.05)]",
       )}
     >
-      <span className={cn("text-[10px] font-black uppercase leading-none tracking-[0.18em]", hot ? "text-orange-700" : "text-slate-400")}>
+      <span className={cn("text-[10px] font-black uppercase leading-none tracking-[0.18em]", hot ? "text-orange-700" : "text-slate-500")}>
         {label}
       </span>
       {/* A count that could not be read says so; it is never a zero nobody read. */}

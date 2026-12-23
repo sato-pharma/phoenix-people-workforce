@@ -70,7 +70,7 @@ export function HubDetail({
   return (
     <div className="space-y-4">
       <header className={cn("border border-slate-200 bg-white p-5", adminPanelDepthClassName)}>
-        <p className="text-phx-2xs font-black uppercase tracking-[0.18em] text-slate-400">
+        <p className="text-phx-2xs font-black uppercase tracking-[0.18em] text-slate-500">
           {hub.kind === "doctor" ? "Validated doctor" : "Validated account"}
         </p>
         <h1 dir="auto" className="mt-1 break-words text-2xl font-black tracking-tight text-slate-950">

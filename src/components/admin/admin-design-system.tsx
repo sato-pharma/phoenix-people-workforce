@@ -317,7 +317,7 @@ export function AdminStatCard({
           as a phone. Pinned by tests/stat-card-amount-clears-its-icon.test.ts. */}
       <div className="@container">
         <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] gap-x-4", sizeClasses.rowGapClass)}>
-          <p className={cn("self-center @[11.25rem]:self-start", sizeClasses.labelClass, "text-slate-400")}>{label}</p>
+          <p className={cn("self-center @[11.25rem]:self-start", sizeClasses.labelClass, "text-slate-500")}>{label}</p>
           <div
             className={cn(
               "col-start-1 col-end-3 row-start-2 min-w-0 @[11.25rem]:col-end-2",

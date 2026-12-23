@@ -971,7 +971,7 @@ export function CvDocumentView({
             }`}
             dir="auto"
           >
-            <p className="mb-6 border-b border-slate-200 pb-2 text-phx-xs font-bold uppercase tracking-wide text-slate-400">
+            <p className="mb-6 border-b border-slate-200 pb-2 text-phx-xs font-bold uppercase tracking-wide text-slate-500">
               Word 97–2003 document — shown as text, without its original layout
             </p>
             {docLines.map((line, index) =>

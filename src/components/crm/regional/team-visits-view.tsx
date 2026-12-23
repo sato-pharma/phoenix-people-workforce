@@ -189,7 +189,7 @@ function VisitLine({ time }: { time: TeamVisitDay["times"][number] }) {
           <span className="flex flex-wrap gap-x-2 text-phx-xs">
             {tagged ? <span className={`font-black uppercase tracking-[0.08em] ${TEAM_VISIT_ORIGIN_INK[time.origin]}`}>{TEAM_VISIT_ORIGIN_LABEL[time.origin]}</span> : null}
             {time.waiting ? <span className="font-black uppercase tracking-[0.08em] text-amber-800">Waiting for validation</span> : null}
-            {note ? <span className="font-semibold text-slate-400">{note}</span> : null}
+            {note ? <span className="font-semibold text-slate-500">{note}</span> : null}
           </span>
         ) : null}
       </span>

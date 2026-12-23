@@ -210,7 +210,7 @@ export function PharmacyInvoiceValidationCapture({ pharmacyId, pharmacyName, req
           >
             Choose file
           </button>
-          <span className="text-phx-xs font-medium text-slate-400">JPEG, PNG or PDF · up to 5 MB</span>
+          <span className="text-phx-xs font-medium text-slate-500">JPEG, PNG or PDF · up to 5 MB</span>
         </div>
         {invoice ? (
           <div className="mt-2 border border-emerald-300 bg-emerald-50 px-3 py-2">

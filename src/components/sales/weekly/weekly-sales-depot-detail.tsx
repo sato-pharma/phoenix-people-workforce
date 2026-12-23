@@ -364,7 +364,7 @@ export function WeeklySalesDepotDetail({
               Reset {activeFilterCount}
             </button>
           ) : (
-            <span className="hidden text-phx-sm font-bold uppercase tracking-widest text-slate-400 md:inline">No filters applied</span>
+            <span className="hidden text-phx-sm font-bold uppercase tracking-widest text-slate-500 md:inline">No filters applied</span>
           )}
         </div>
       }
@@ -639,7 +639,7 @@ export function WeeklySalesDepotDetail({
               />
             ) : null}
             {rowCount === 0 ? (
-              <div className="p-8 text-center text-sm font-semibold text-slate-400">No sales rows for this selection.</div>
+              <div className="p-8 text-center text-sm font-semibold text-slate-500">No sales rows for this selection.</div>
             ) : activeTab === "cells" ? (
               <CellsTable rows={view.cells.slice(0, limit)} isRep={isRep} />
             ) : activeTab === "products" ? (
@@ -805,7 +805,7 @@ function BasisNote({ basis }: { basis: WeeklySalesDetailBasis }) {
 function CardStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 border border-slate-100 bg-slate-50 px-2 py-1.5">
-      <p className="break-words text-phx-sm font-black uppercase tracking-wide text-slate-400">{label}</p>
+      <p className="break-words text-phx-sm font-black uppercase tracking-wide text-slate-500">{label}</p>
       <p className="text-xs font-black tabular-nums text-slate-900">{value}</p>
     </div>
   );
@@ -1048,7 +1048,7 @@ function GroupTable({
               <th className={TH_NUM}>Avg weekly sales</th>
               <th className={TH_NUM}>
                 <span className="block">Units</span>
-                <span className="block break-words font-bold normal-case tracking-normal text-slate-400">{units.productName}</span>
+                <span className="block break-words font-bold normal-case tracking-normal text-slate-500">{units.productName}</span>
               </th>
               <th className={TH}>Products</th>
             </tr>

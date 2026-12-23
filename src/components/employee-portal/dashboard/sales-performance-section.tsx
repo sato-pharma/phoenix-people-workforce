@@ -368,7 +368,7 @@ export function SalesPerformanceSection({ data }: { data: MedicalRepPortalData }
                       </div>
                       <div className="flex gap-3">
                         <span className="font-mono font-black text-slate-900 tabular-nums">{getContributionPercentage(p, productMetric).toFixed(1)}%</span>
-                        <span className="font-mono text-slate-400 tabular-nums">{formatContributionValue(productMetric, getContributionValue(p, productMetric))}</span>
+                        <span className="font-mono text-slate-500 tabular-nums">{formatContributionValue(productMetric, getContributionValue(p, productMetric))}</span>
                       </div>
                     </div>
                   ))}

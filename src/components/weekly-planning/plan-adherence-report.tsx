@@ -147,7 +147,7 @@ export function PlanAdherenceDashboardCard({
           <span className="flex h-7 w-7 shrink-0 items-center justify-center bg-slate-900 text-white transition-colors group-hover:bg-orange-600">
             <Target className="h-3.5 w-3.5" />
           </span>
-          <p className="whitespace-nowrap text-phx-2xs font-bold uppercase tracking-[0.12em] text-slate-400">
+          <p className="whitespace-nowrap text-phx-2xs font-bold uppercase tracking-[0.12em] text-slate-500">
             My plan score
           </p>
         </div>
@@ -159,7 +159,7 @@ export function PlanAdherenceDashboardCard({
       </div>
       <p
         className={`mt-3 break-words text-xl font-black leading-tight tabular-nums sm:text-2xl ${
-          latest.measurable ? planAdherenceTone(latest.scorePct) : "text-slate-400"
+          latest.measurable ? planAdherenceTone(latest.scorePct) : "text-slate-500"
         }`}
       >
         {headline}
@@ -233,7 +233,7 @@ export function PlanAdherenceReport({ score }: { score: PlanAdherenceScore }) {
             {score.scorePct}%
           </p>
         ) : (
-          <p className="text-lg font-black leading-none text-slate-400">Not measured</p>
+          <p className="text-lg font-black leading-none text-slate-500">Not measured</p>
         )}
         <div className="flex flex-wrap items-center gap-2">
           {score.measurable ? (
@@ -402,7 +402,7 @@ export function PlanAdherenceHistoryPanel({
                     </span>
                   </>
                 ) : (
-                  <span className="whitespace-nowrap text-xs font-bold text-slate-400">Not measured</span>
+                  <span className="whitespace-nowrap text-xs font-bold text-slate-500">Not measured</span>
                 )}
               </div>
             </li>

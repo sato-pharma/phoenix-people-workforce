@@ -155,7 +155,7 @@ export function HeldDesk({ rows }: Props) {
     return (
       <section className={`border border-phx-line bg-white px-4 py-8 text-center ${adminSoftDepthClassName}`}>
         <p className="text-sm font-bold text-slate-600">No held direct orders.</p>
-        <p className="mt-1 text-phx-sm text-slate-400">
+        <p className="mt-1 text-phx-sm text-slate-500">
           Every submitted request is on a venue the master database recognises.
         </p>
       </section>
@@ -310,7 +310,7 @@ export function HeldDesk({ rows }: Props) {
               {/* Declared vs mapped, side by side — the comparison this desk never showed. */}
               <dl className="mt-2 space-y-1 text-phx-xs">
                 <div className="flex flex-wrap gap-x-2">
-                  <dt className="font-black uppercase tracking-wider text-slate-400">Declared</dt>
+                  <dt className="font-black uppercase tracking-wider text-slate-500">Declared</dt>
                   <dd className="text-slate-700">
                     brick {head.declaredBrickId ?? "—"} · area {head.declaredAreaCode ?? "—"}
                   </dd>
@@ -320,7 +320,7 @@ export function HeldDesk({ rows }: Props) {
                 ) : (
                   head.distributorCodes.map((pair) => (
                     <div key={`${pair.distributorCode}-${pair.customerCode}`} className="flex flex-wrap gap-x-2">
-                      <dt className="font-black uppercase tracking-wider text-slate-400">
+                      <dt className="font-black uppercase tracking-wider text-slate-500">
                         {pair.distributorName || pair.distributorCode}
                       </dt>
                       <dd className="text-slate-700">

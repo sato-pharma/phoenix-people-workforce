@@ -1369,7 +1369,7 @@ function PharmacyDrilldownPanel({
                 <span className="min-w-0 break-words text-xs font-medium text-slate-500">({pharmacy.pharmacyCode})</span>
                 <span className="text-slate-300">·</span>
                 <span className="min-w-0 break-words text-sm text-slate-700">{pharmacy.distributorName ?? "Unknown distributor"}</span>
-                <span className={cn("ml-auto whitespace-nowrap text-sm font-bold tabular-nums", pharmacy.hasSalesRows ? "text-emerald-700" : "text-slate-400")}>
+                <span className={cn("ml-auto whitespace-nowrap text-sm font-bold tabular-nums", pharmacy.hasSalesRows ? "text-emerald-700" : "text-slate-500")}>
                   {money(pharmacy.salesValue)} EGP
                 </span>
               </button>
@@ -1557,7 +1557,7 @@ function RequestAccordionCard({
       meta={
         <>
           <span className="block break-words font-bold text-slate-700">{requesterLabel(row)}</span>
-          <span className="block break-words text-slate-400">
+          <span className="block break-words text-slate-500">
             {locationLabel}
             {row.requesterTier ? <span className="ml-1.5 font-semibold">({row.requesterTier})</span> : null}
           </span>

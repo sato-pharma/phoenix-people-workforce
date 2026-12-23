@@ -289,30 +289,30 @@ function EmployeeSummaryCard({ href, row }: { href: string; row: CompanyActivity
 
       <div className="mt-2.5 grid grid-cols-4 gap-2">
         <div>
-          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">Working days</p>
+          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-500">Working days</p>
           <p className="mt-0.5 text-phx-sm font-extrabold text-slate-900">{row.workingDays}</p>
           <InterviewNote row={row} />
         </div>
         <div>
-          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">Office</p>
+          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-500">Office</p>
           <p className="mt-0.5 text-phx-sm font-extrabold text-slate-900">{row.officePresentDays}</p>
         </div>
         <div>
-          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">Visits</p>
+          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-500">Visits</p>
           <p className="mt-0.5 text-phx-sm font-extrabold text-slate-900">{row.totalCrmVisits}</p>
         </div>
         <div>
           <p className="break-words text-phx-2xs font-bold uppercase tracking-[0.08em] text-orange-500">Unplanned</p>
           <p className="mt-0.5 text-phx-sm font-extrabold text-orange-700">{row.campaignVisits}</p>
-          <p className="text-phx-2xs font-medium text-slate-400">
+          <p className="text-phx-2xs font-medium text-slate-500">
             {row.campaignVisitDays} {row.campaignVisitDays === 1 ? "day" : "days"}
             {row.campaignVisitDays > 0 ? ` · ${(row.campaignVisits / row.campaignVisitDays).toFixed(1)}/day` : ""}
           </p>
         </div>
         <div>
-          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">Leave</p>
+          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-500">Leave</p>
           <p className="mt-0.5 text-phx-sm font-extrabold text-slate-900">{row.leaveApprovedDays}</p>
-          <p className="text-phx-2xs font-medium text-slate-400">{row.leavePendingDays} pending</p>
+          <p className="text-phx-2xs font-medium text-slate-500">{row.leavePendingDays} pending</p>
         </div>
       </div>
 
@@ -686,7 +686,7 @@ export function CompanyActivityReportTable({
                 {formatDate(startDate)} &rarr; {formatDate(endDate)}
               </span>
               {appliedChips.length === 0 ? (
-                <span className="whitespace-nowrap text-phx-xs font-semibold text-slate-400">Everyone in this period</span>
+                <span className="whitespace-nowrap text-phx-xs font-semibold text-slate-500">Everyone in this period</span>
               ) : (
                 appliedChips.map((chip) => (
                   <button
@@ -795,18 +795,18 @@ export function CompanyActivityReportTable({
                           </td>
                           <td className="border-r border-slate-100 px-3 py-2.5 text-center">
                             <span className="font-semibold text-slate-700">{row.totalCrmVisits}</span>
-                            <p className="mt-0.5 text-phx-2xs font-medium text-slate-400">{row.crmFieldVisitDays} field days</p>
+                            <p className="mt-0.5 text-phx-2xs font-medium text-slate-500">{row.crmFieldVisitDays} field days</p>
                           </td>
                           <td className="border-r border-slate-100 px-3 py-2.5 text-center">
                             <CountBadge tone="accent" value={row.campaignVisits} />
-                            <p className="mt-0.5 text-phx-2xs font-medium text-slate-400">
+                            <p className="mt-0.5 text-phx-2xs font-medium text-slate-500">
                               {row.campaignVisitDays} {row.campaignVisitDays === 1 ? "day" : "days"}
                               {row.campaignVisitDays > 0 ? ` · ${(row.campaignVisits / row.campaignVisitDays).toFixed(1)}/day` : ""}
                             </p>
                           </td>
                           <td className="border-r border-slate-100 px-3 py-2.5 text-center">
                             <span className="font-semibold text-slate-700">{row.leaveApprovedDays}</span>
-                            <p className="mt-0.5 text-phx-2xs font-medium text-slate-400">{row.leavePendingDays} pending</p>
+                            <p className="mt-0.5 text-phx-2xs font-medium text-slate-500">{row.leavePendingDays} pending</p>
                           </td>
                           <td className="border-r border-slate-100 px-3 py-2.5 text-center">
                             <CountBadge tone="danger" value={row.noEntryDays} />

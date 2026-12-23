@@ -93,7 +93,7 @@ export default async function AdminDataBackupPage() {
                 <p className="mb-3 text-xs text-slate-500">{rows.length} tables</p>
                 <div className="mb-4 space-y-0.5">
                   {tables.map((name) => (
-                    <p key={name} className="text-xs text-slate-400">
+                    <p key={name} className="text-xs text-slate-500">
                       {name}
                     </p>
                   ))}

@@ -1099,7 +1099,7 @@ function PortalQuickActions({
       </button>
       {open ? (
         <div className="absolute right-0 top-full z-50 mt-1.5 w-60 border border-slate-200 bg-white shadow-[0_18px_46px_rgba(15,23,42,0.16)]" role="menu">
-          <p className="border-b border-slate-100 px-3.5 py-2 text-phx-xs font-black uppercase tracking-[0.18em] text-slate-400">Start something</p>
+          <p className="border-b border-slate-100 px-3.5 py-2 text-phx-xs font-black uppercase tracking-[0.18em] text-slate-500">Start something</p>
           {actions.map((action) => {
             const ActionIcon = PORTAL_QUICK_ACTION_ICONS[action.id];
             return (
@@ -1650,7 +1650,7 @@ export function EmployeePortalTopNav({
           {crumb ? (
             <p
               aria-label={`You are here: ${crumb.section}, ${crumb.label}`}
-              className="hidden max-w-[260px] shrink-0 border-l border-slate-200 pl-3 text-phx-xs font-bold leading-tight text-slate-400 xl:block"
+              className="hidden max-w-[260px] shrink-0 border-l border-slate-200 pl-3 text-phx-xs font-bold leading-tight text-slate-500 xl:block"
             >
               {crumb.section}
               <ChevronRight className="mx-1 inline h-3 w-3 align-[-2px] text-orange-500" />
@@ -1755,7 +1755,7 @@ export function EmployeePortalTopNav({
                           ellipsis to show it. */}
                       <span className={`min-w-0 ${locked ? "opacity-70" : ""}`}>
                         <span className="block text-sm font-bold text-slate-800">{item.label}</span>
-                        <span className="block text-phx-xs font-semibold uppercase tracking-[0.12em] text-slate-400">{item.section}</span>
+                        <span className="block text-phx-xs font-semibold uppercase tracking-[0.12em] text-slate-500">{item.section}</span>
                       </span>
                     </button>
                     );
@@ -2312,7 +2312,7 @@ export function EmployeePortalSidebar({
         >
           <p className="flex items-center justify-between gap-2 px-4 pb-1.5 pt-1 text-phx-xs font-black uppercase tracking-[0.18em] text-[#344073]">
             {flyoutSection.title}
-            <span className="tabular-nums text-slate-400">{flyoutSection.items.length}</span>
+            <span className="tabular-nums text-slate-500">{flyoutSection.items.length}</span>
           </p>
           {flyoutSection.items.map((item) => {
             const active = item.href.split("#")[0] === shellActiveHref;

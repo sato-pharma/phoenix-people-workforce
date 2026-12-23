@@ -110,7 +110,7 @@ export function MyRequestsList({ initialId, initialModule, items }: Props) {
               </a>
             )}
           </div>
-          <div className="shrink-0 text-phx-xs font-medium text-slate-400">
+          <div className="shrink-0 text-phx-xs font-medium text-slate-500">
             {new Date(item.submittedAt).toLocaleDateString("en", { day: "2-digit", month: "short", year: "numeric" })}
           </div>
         </div>

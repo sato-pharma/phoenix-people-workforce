@@ -134,7 +134,7 @@ export function WeeklyPlanCalendar({ detail }: { detail: WeeklyPlanDetail }) {
       </div>
 
       {days.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-300 bg-white py-6 text-center text-xs text-slate-400">
+        <p className="rounded-lg border border-dashed border-slate-300 bg-white py-6 text-center text-xs text-slate-500">
           This plan has no activities yet.
         </p>
       ) : (
@@ -146,7 +146,7 @@ export function WeeklyPlanCalendar({ detail }: { detail: WeeklyPlanDetail }) {
               <div key={day} className="flex flex-col rounded-lg border border-slate-200 bg-white p-2">
                 <div className="mb-1.5 flex items-baseline justify-between border-b border-slate-100 pb-1">
                   <span className="text-phx-xs font-black uppercase tracking-wide text-slate-700">{parts.weekday}</span>
-                  <span className="text-phx-2xs font-bold text-slate-400">{parts.dayNumber} {parts.month}</span>
+                  <span className="text-phx-2xs font-bold text-slate-500">{parts.dayNumber} {parts.month}</span>
                 </div>
                 <div className="flex flex-col gap-1.5">
                   {dayItems.length === 0 ? (

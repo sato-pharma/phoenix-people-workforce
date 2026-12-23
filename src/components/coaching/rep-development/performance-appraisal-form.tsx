@@ -482,7 +482,7 @@ export function PerformanceAppraisalForm({ record, variant = "portal" }: { recor
                         <RefreshCw className={cn("h-4 w-4 shrink-0", reading === entry.month && "animate-spin")} />
                         <span className="flex min-w-0 flex-col leading-tight">
                           <span className="break-words">{monthLabel(entry.month)}</span>
-                          <span className={cn("text-phx-2xs font-black uppercase", entry.read ? (entry.found ? "text-emerald-700" : "text-amber-800") : "text-slate-400")}>
+                          <span className={cn("text-phx-2xs font-black uppercase", entry.read ? (entry.found ? "text-emerald-700" : "text-amber-800") : "text-slate-500")}>
                             {entry.read ? (entry.found ? "Read" : "No CRM row") : "Not read"}
                           </span>
                         </span>
@@ -594,7 +594,7 @@ export function PerformanceAppraisalForm({ record, variant = "portal" }: { recor
                     }
                     label={
                       <span className="break-words">
-                        {entry.name} <span className="font-semibold normal-case text-slate-400">· {entry.type}</span>
+                        {entry.name} <span className="font-semibold normal-case text-slate-500">· {entry.type}</span>
                       </span>
                     }
                   />
@@ -765,7 +765,7 @@ export function PerformanceAppraisalForm({ record, variant = "portal" }: { recor
                       </>
                     ) : (
                       <>
-                        <p className={cn("text-sm font-black", entry.answer === "no" ? "text-rose-700" : entry.answer === "yes" ? "text-emerald-700" : "text-slate-400")}>
+                        <p className={cn("text-sm font-black", entry.answer === "no" ? "text-rose-700" : entry.answer === "yes" ? "text-emerald-700" : "text-slate-500")}>
                           {entry.answer === "yes" ? appraisalComplianceLabels.yes : entry.answer === "no" ? appraisalComplianceLabels.no : "Not answered"}
                         </p>
                         {entry.comment ? <ReadOnlyText label={appraisalComplianceLabels.comments} value={entry.comment} /> : null}
@@ -780,7 +780,7 @@ export function PerformanceAppraisalForm({ record, variant = "portal" }: { recor
               <p
                 className={cn(
                   "text-lg font-black",
-                  overall.compliancePassed === false ? "text-rose-700" : overall.compliancePassed ? "text-emerald-700" : "text-slate-400",
+                  overall.compliancePassed === false ? "text-rose-700" : overall.compliancePassed ? "text-emerald-700" : "text-slate-500",
                 )}
               >
                 {complianceText}

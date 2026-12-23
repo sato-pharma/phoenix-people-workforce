@@ -797,7 +797,7 @@ export function ClosingPerformanceReviewWorkspace({
             <tbody>
               {review.areas.map((area, index) => (
                 <tr className={index % 2 === 1 ? "bg-slate-50/50" : undefined} key={area.regionCode + "-" + area.areaCode}>
-                  <td className={cellClassName + " font-black text-slate-400"}>
+                  <td className={cellClassName + " font-black text-slate-500"}>
                     {area.achievement == null ? EM : index + 1}
                   </td>
                   <td className={cellClassName}>
@@ -808,7 +808,7 @@ export function ClosingPerformanceReviewWorkspace({
                   </td>
                   <td className={cellClassName + " font-semibold text-slate-900"}>
                     {area.repName ?? (
-                      <span className="italic text-slate-400">{area.repIsVacant ? "Vacant seat" : EM}</span>
+                      <span className="italic text-slate-500">{area.repIsVacant ? "Vacant seat" : EM}</span>
                     )}
                   </td>
                   <td className={cellClassName}>{area.areaName}</td>
@@ -853,10 +853,10 @@ export function ClosingPerformanceReviewWorkspace({
                 {area.repName ?? (area.repIsVacant ? "Vacant seat" : EM)}
               </p>
               <p className="text-sm text-slate-500">{area.areaName}</p>
-              {area.managerName ? <p className="text-xs text-slate-400">Reports to {area.managerName}</p> : null}
+              {area.managerName ? <p className="text-xs text-slate-500">Reports to {area.managerName}</p> : null}
               <p className="mt-2 text-sm font-semibold text-slate-700">
                 <Figure value={area.salesValue} />
-                <span className="text-slate-400"> of </span>
+                <span className="text-slate-500"> of </span>
                 <Figure value={area.targetValue} />
               </p>
             </div>
@@ -867,7 +867,7 @@ export function ClosingPerformanceReviewWorkspace({
             </p>
             <p className="mt-2 text-sm font-semibold text-slate-700">
               <Figure value={review.totals.salesValue} />
-              <span className="text-slate-400"> of </span>
+              <span className="text-slate-500"> of </span>
               <Figure value={review.totals.targetValue} />
               <span className="ml-2"><Achievement ratio={review.totals.achievement} /></span>
             </p>
@@ -1012,7 +1012,7 @@ export function ClosingPerformanceReviewWorkspace({
                     {family.unitsAreAddable ? (
                       <Figure value={family.salesUnits} />
                     ) : (
-                      <span className="text-xs italic text-slate-400">several products</span>
+                      <span className="text-xs italic text-slate-500">several products</span>
                     )}
                   </td>
                   <td className={cellClassName + " text-right font-semibold text-slate-900"}>

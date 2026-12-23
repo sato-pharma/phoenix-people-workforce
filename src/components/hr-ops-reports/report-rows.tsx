@@ -474,7 +474,7 @@ function RowPair({ line, open, props, onToggle, onClose }: { line: HrOpsLineView
         <td className="space-y-2 px-3 py-3">
           <AnswerSummary line={line} mode={props.mode} price={props.prices?.get(line.id) ?? null} />
           <RowAction line={line} open={open} props={props} onToggle={onToggle} />
-          {line.review?.reviewedAt ? <p className="text-phx-xs text-slate-400">Answered {formatStamp(line.review.reviewedAt)}</p> : null}
+          {line.review?.reviewedAt ? <p className="text-phx-xs text-slate-500">Answered {formatStamp(line.review.reviewedAt)}</p> : null}
         </td>
       </tr>
       {open ? (

@@ -155,7 +155,7 @@ function MetricTile({
         {label}
       </div>
       <p className={`mt-4 text-3xl font-black leading-none tabular-nums ${toneClass}`}>{value}</p>
-      <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">{sub}</p>
+      <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">{sub}</p>
     </div>
   );
 }
@@ -1369,7 +1369,7 @@ export function DeviceRegisterWorkspace({
                   </p>
                 </>
               ) : (
-                <p className="break-words text-[11px] font-semibold text-slate-400">
+                <p className="break-words text-[11px] font-semibold text-slate-500">
                   Nobody — held by the company
                 </p>
               )}

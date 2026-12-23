@@ -298,7 +298,7 @@ function UsageDistributionBar({
     <div className="border border-slate-200 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
       <div className="flex items-center justify-between">
         <p className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">Monthly usage</p>
-        <p className="text-phx-xs font-bold text-slate-400">{allowance} {allowance === 1 ? "excuse" : "excuses"} allowed this month</p>
+        <p className="text-phx-xs font-bold text-slate-500">{allowance} {allowance === 1 ? "excuse" : "excuses"} allowed this month</p>
       </div>
       <div className="mt-2.5 flex h-3 w-full overflow-hidden bg-slate-100">
         {approvedPct > 0 ? (
@@ -383,7 +383,7 @@ function MonthlyTrendSparkline({ requests }: { requests: EmployeeExcuseRequest[]
                 style={{ height: `${h}px` }}
                 title={`${b.label}: ${b.count} excuses`}
               />
-              <span className="text-phx-xs font-bold uppercase tracking-[0.06em] text-slate-400">{b.label}</span>
+              <span className="text-phx-xs font-bold uppercase tracking-[0.06em] text-slate-500">{b.label}</span>
             </div>
           );
         })}
@@ -411,7 +411,7 @@ function ExcuseHistoryCard({
           <p className="mt-0.5 text-phx-xs font-medium text-slate-500">
             {formatDate(request.excuseDate)} · {request.durationHours}h
           </p>
-          <p className="mt-0.5 font-mono text-phx-sm font-bold text-slate-400">{request.requestCode}</p>
+          <p className="mt-0.5 font-mono text-phx-sm font-bold text-slate-500">{request.requestCode}</p>
         </div>
         <Badge variant={statusBadgeVariant(request.status)}>
           {statusLabel(request.status)}
@@ -420,18 +420,18 @@ function ExcuseHistoryCard({
 
       <div className="mt-2 grid grid-cols-2 gap-2">
         <div>
-          <p className="text-phx-sm font-bold uppercase tracking-[0.08em] text-slate-400">Manager</p>
+          <p className="text-phx-sm font-bold uppercase tracking-[0.08em] text-slate-500">Manager</p>
           <p className="mt-0.5 text-phx-sm font-semibold text-slate-700">{request.managerName ?? "Not assigned"}</p>
         </div>
         <div>
-          <p className="text-phx-sm font-bold uppercase tracking-[0.08em] text-slate-400">Submitted</p>
+          <p className="text-phx-sm font-bold uppercase tracking-[0.08em] text-slate-500">Submitted</p>
           <p className="mt-0.5 text-phx-sm font-semibold text-slate-700">{formatDateTime(request.createdAt)}</p>
         </div>
       </div>
 
       {request.managerDecisionAt ? (
         <div className="mt-2 border-t border-slate-100 pt-2">
-          <p className="text-phx-sm font-bold uppercase tracking-[0.08em] text-slate-400">Decision</p>
+          <p className="text-phx-sm font-bold uppercase tracking-[0.08em] text-slate-500">Decision</p>
           <p className="mt-0.5 text-phx-xs font-semibold text-slate-600">{formatDateTime(request.managerDecisionAt)}</p>
           {request.managerDecisionComment ? (
             <p className="mt-0.5 text-phx-xs font-medium leading-4 text-slate-500">{request.managerDecisionComment}</p>
@@ -1000,7 +1000,7 @@ function EmployeeExcusesWorkspaceInner({ initialData }: EmployeeExcusesWorkspace
                       <tr key={request.id} className="bg-white transition hover:bg-orange-50/30">
                         <td className="border-r border-slate-100 px-3 py-2.5 break-words font-semibold text-slate-700">
                           {formatDate(request.excuseDate)}
-                          <span className="mt-0.5 block font-mono text-phx-sm font-bold text-slate-400">{request.requestCode}</span>
+                          <span className="mt-0.5 block font-mono text-phx-sm font-bold text-slate-500">{request.requestCode}</span>
                         </td>
                         <td className="border-r border-slate-100 px-3 py-2.5 break-words font-semibold text-slate-800">{typeLabel(request.excuseType)}</td>
                         <td className="border-r border-slate-100 px-3 py-2.5 text-center font-bold text-slate-900">{request.durationHours}h</td>
@@ -1075,15 +1075,15 @@ function EmployeeExcusesWorkspaceInner({ initialData }: EmployeeExcusesWorkspace
             <h3 className="mt-1.5 text-base font-extrabold text-slate-900">{workspace.employee.fullName}</h3>
             <div className="mt-3 space-y-2">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                <span className="text-phx-xs font-bold uppercase tracking-[0.08em] text-slate-400">Role</span>
+                <span className="text-phx-xs font-bold uppercase tracking-[0.08em] text-slate-500">Role</span>
                 <span className="text-phx-sm font-semibold text-slate-700">{workspace.employee.roleLabel}</span>
               </div>
               <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                <span className="text-phx-xs font-bold uppercase tracking-[0.08em] text-slate-400">Line</span>
+                <span className="text-phx-xs font-bold uppercase tracking-[0.08em] text-slate-500">Line</span>
                 <span className="text-phx-sm font-semibold text-slate-700">{workspace.employee.lineName ?? "Head Office"}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-phx-xs font-bold uppercase tracking-[0.08em] text-slate-400">Manager</span>
+                <span className="text-phx-xs font-bold uppercase tracking-[0.08em] text-slate-500">Manager</span>
                 <span className="text-phx-sm font-semibold text-slate-700">{workspace.employee.managerName ?? "Not assigned"}</span>
               </div>
             </div>

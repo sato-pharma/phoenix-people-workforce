@@ -275,7 +275,7 @@ export async function RepVisitsPageBody({
               at 360–430px. AM, PM and Pharmacy stay three separate figures, AM first. */}
           <div className={portal ? "grid w-full grid-cols-2 gap-x-5 gap-y-3 sm:w-auto sm:grid-cols-4" : "flex flex-wrap gap-5"}>
             <div className={portal ? "min-w-0 sm:text-right" : "text-right"}>
-              <p className="text-phx-xs font-black uppercase tracking-[0.16em] text-slate-400">
+              <p className="text-phx-xs font-black uppercase tracking-[0.16em] text-slate-500">
                 {row.scored && !amNotAsked ? `AM of ${row.am.target}` : "AM rate"}
               </p>
               {/* Contracted for afternoons only (owner, 2026-12-17): the board says the same beside his name. */}
@@ -283,7 +283,7 @@ export async function RepVisitsPageBody({
               {amNotAsked ? <p className="text-phx-sm font-semibold text-slate-500">{AM_NOT_ASKED_WHY}</p> : null}
             </div>
             <div className={portal ? "min-w-0 sm:text-right" : "text-right"}>
-              <p className="text-phx-xs font-black uppercase tracking-[0.16em] text-slate-400">
+              <p className="text-phx-xs font-black uppercase tracking-[0.16em] text-slate-500">
                 {row.scored ? `PM of ${row.pm.target}` : "PM rate"}
               </p>
               <p className="text-lg font-black text-slate-900">{row.pm.verifiedRate?.toFixed(2) ?? "—"}</p>
@@ -292,16 +292,16 @@ export async function RepVisitsPageBody({
                 see PHARMACY_CALL_RATE_TARGET — so this tile shows the raw rate with no "of N". Zero
                 is a normal reading, not a gap: never badge it the way a zero AM/PM would be. */}
             <div className={portal ? "min-w-0 sm:text-right" : "text-right"}>
-              <p className="text-phx-xs font-black uppercase tracking-[0.16em] text-slate-400">Pharmacy rate</p>
+              <p className="text-phx-xs font-black uppercase tracking-[0.16em] text-slate-500">Pharmacy rate</p>
               <p className="text-lg font-black text-slate-900">{row.pharmacy.verifiedRate?.toFixed(2) ?? "—"}</p>
             </div>
             <div className={portal ? "min-w-0 sm:text-right" : "text-right"}>
-              <p className="text-phx-xs font-black uppercase tracking-[0.16em] text-slate-400">Working days</p>
+              <p className="text-phx-xs font-black uppercase tracking-[0.16em] text-slate-500">Working days</p>
               <p className="text-lg font-black text-slate-900">{row.workingDays}</p>
             </div>
           </div>
         </div>
-        <p className="mt-3 text-phx-md text-slate-400">
+        <p className="mt-3 text-phx-md text-slate-500">
           {windowLabel} · {row.workingDays} working {row.workingDays === 1 ? "day" : "days"}
           {board.todayLeftOut ? " · today is not scored until it is over, so its calls are not listed yet" : ""}
           {" · "}every call below is classified by the same rule the rate uses, so these rows and that rate are the

@@ -825,7 +825,7 @@ export function RepTabletsConsole({ enterpriseBound }: { enterpriseBound: boolea
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="break-words text-[12px] font-black text-slate-900">{app.title}</p>
-                        <p className="mt-0.5 break-all text-[11px] font-semibold text-slate-400" dir="ltr">
+                        <p className="mt-0.5 break-all text-[11px] font-semibold text-slate-500" dir="ltr">
                           {app.packageName}
                         </p>
                         <p className="mt-0.5 break-words text-[11px] font-semibold text-slate-500">{installLabel}</p>

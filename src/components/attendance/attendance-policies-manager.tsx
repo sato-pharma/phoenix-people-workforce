@@ -754,16 +754,16 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-lg border border-white/10 bg-white/[0.06] p-3">
-                    <p className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-400">Shift</p>
+                    <p className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">Shift</p>
                     <p className="mt-1 text-sm font-black text-white">{form.scheduledStart} - {form.scheduledEnd}</p>
                   </div>
                   <div className="rounded-lg border border-white/10 bg-white/[0.06] p-3">
-                    <p className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-400">Grace</p>
+                    <p className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">Grace</p>
                     <p className="mt-1 text-sm font-black text-white">{form.graceMinutes || 0} minutes</p>
                   </div>
                 </div>
                 <div className="rounded-lg border border-white/10 bg-white/[0.06] p-3">
-                  <p className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-400">Workdays</p>
+                  <p className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">Workdays</p>
                   <p className="mt-1 text-sm font-black text-white">{formatAttendanceWorkingWeekdays(form.workingWeekdays)}</p>
                 </div>
                 <div className="rounded-lg border border-orange-400/25 bg-orange-500/10 p-3">
@@ -1021,7 +1021,7 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
                     </td>
                     <td className="break-words px-3 py-3 text-sm text-slate-700">
                       {policy.rules.length === 0 ? (
-                        <span className="font-semibold text-slate-400">No rules</span>
+                        <span className="font-semibold text-slate-500">No rules</span>
                       ) : (
                         <div className="space-y-1.5">
                           {policy.rules.slice(0, 2).map((rule) => (

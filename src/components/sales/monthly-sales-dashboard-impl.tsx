@@ -185,7 +185,7 @@ function CurrencyTooltip({ active, payload, label }: { active?: boolean; payload
   if (!active || !payload || payload.length === 0) return null;
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
-      <p className="mb-1 text-phx-sm font-black uppercase tracking-wider text-slate-400">{String(label ?? "")}</p>
+      <p className="mb-1 text-phx-sm font-black uppercase tracking-wider text-slate-500">{String(label ?? "")}</p>
       <div className="space-y-1.5">
         {payload.map((entry, index) => {
           const name = String(entry.name ?? "");

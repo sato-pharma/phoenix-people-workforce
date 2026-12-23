@@ -517,7 +517,7 @@ export function ContactHRSupportPage({
                 <span
                   aria-live="polite"
                   className={`text-phx-sm font-semibold tabular-nums ${
-                    descriptionOverSoftLimit ? "text-rose-600" : "text-slate-400"
+                    descriptionOverSoftLimit ? "text-rose-600" : "text-slate-500"
                   }`}
                 >
                   {descriptionCount} / {DESCRIPTION_SOFT_LIMIT}
@@ -563,7 +563,7 @@ export function ContactHRSupportPage({
                 <p className="text-phx-xs font-semibold text-slate-600">
                   Tap to choose files
                 </p>
-                <p className="text-phx-sm text-slate-400">
+                <p className="text-phx-sm text-slate-500">
                   Max 10 MB each &middot; up to 10 files &middot; PDF, PNG, JPG
                 </p>
               </button>
@@ -731,7 +731,7 @@ export function ContactHRSupportPage({
                       <td className="break-words px-3 py-2.5 text-slate-600">
                         {request.category}
                         {request.subcategory ? (
-                          <span className="block text-phx-sm text-slate-400">{request.subcategory}</span>
+                          <span className="block text-phx-sm text-slate-500">{request.subcategory}</span>
                         ) : null}
                       </td>
                       <td className="px-3 py-2.5">

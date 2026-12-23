@@ -85,7 +85,7 @@ function CaseRow({
         type="button"
       >
         <p className="flex flex-wrap items-center gap-1.5">
-          <span className="text-phx-xs font-black uppercase tracking-wide text-slate-400">
+          <span className="text-phx-xs font-black uppercase tracking-wide text-slate-500">
             {DISPUTE_CASE_KIND_LABELS[dispute.kind]}
           </span>
           <span className={`border px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wide ${STATE_CHIP[dispute.state]}`}>
@@ -94,7 +94,7 @@ function CaseRow({
         </p>
         <p className="mt-1 break-words text-sm font-bold text-slate-900">{dispute.title}</p>
         {audience === "reviewer" ? <p className="break-words text-xs text-slate-600">{dispute.employeeName}</p> : null}
-        <p className="mt-0.5 text-xs text-slate-400">{cairoDateTime(dispute.lastActivityAt)}</p>
+        <p className="mt-0.5 text-xs text-slate-500">{cairoDateTime(dispute.lastActivityAt)}</p>
       </button>
     </li>
   );
@@ -152,7 +152,7 @@ function History({ dispute }: { dispute: DisputeCase }) {
           <li className="px-4 py-2" key={event.id}>
             <p className="flex flex-wrap items-baseline gap-x-2">
               <span className="text-sm font-bold text-slate-900">{EVENT_WORDS[event.eventType]}</span>
-              <span className="text-xs text-slate-400">{cairoDateTime(event.createdAt)}</span>
+              <span className="text-xs text-slate-500">{cairoDateTime(event.createdAt)}</span>
               {event.actorName ? <span className="text-xs text-slate-500">{event.actorName}</span> : null}
             </p>
             {event.note ? <p className="mt-0.5 whitespace-pre-wrap break-words text-xs text-slate-600">{event.note}</p> : null}
@@ -164,7 +164,7 @@ function History({ dispute }: { dispute: DisputeCase }) {
               <span className="text-sm font-bold text-slate-900">
                 {refund.status === "cancelled" ? "Money back cancelled" : "Money back recommended"}
               </span>
-              <span className="text-xs text-slate-400">{cairoDateTime(refund.createdAt)}</span>
+              <span className="text-xs text-slate-500">{cairoDateTime(refund.createdAt)}</span>
             </p>
             <p className="mt-0.5 break-words text-xs text-slate-600">{refund.reason}</p>
           </li>
@@ -438,7 +438,7 @@ export function DisputeCenterWorkspace({
                   Back
                 </button>
                 <div className="min-w-0 basis-full @min-[480px]:flex-1 @min-[480px]:basis-auto">
-                  <p className="text-phx-xs font-black uppercase tracking-wide text-slate-400">
+                  <p className="text-phx-xs font-black uppercase tracking-wide text-slate-500">
                     {DISPUTE_CASE_KIND_LABELS[current.kind]}
                   </p>
                   <h2 className="break-words text-lg font-black text-slate-900">{current.title}</h2>

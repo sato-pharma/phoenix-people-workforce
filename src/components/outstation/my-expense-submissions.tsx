@@ -551,7 +551,7 @@ export function MyExpenseSubmissions({
                           <div className="min-w-0">
                             <p
                               className={`text-phx-md font-bold ${
-                                stage.state === "waiting" ? "text-slate-400" : "text-slate-900"
+                                stage.state === "waiting" ? "text-slate-500" : "text-slate-900"
                               }`}
                             >
                               {stage.label}
@@ -745,7 +745,7 @@ export function MyExpenseSubmissions({
                             ) : null}
                           </>
                         ) : (
-                          <p className="mt-1 text-sm font-bold text-slate-400">Pending</p>
+                          <p className="mt-1 text-sm font-bold text-slate-500">Pending</p>
                         )}
 
                         {submission.decision?.hrComment || submission.decision?.hrNotes ? (
@@ -814,7 +814,7 @@ export function MyExpenseSubmissions({
                                 src={photo.url}
                               />
                             ) : (
-                              <div className="flex h-32 items-center justify-center gap-2 text-xs font-bold text-slate-400">
+                              <div className="flex h-32 items-center justify-center gap-2 text-xs font-bold text-slate-500">
                                 <ImageOff className="h-4 w-4" />
                                 Not captured
                               </div>

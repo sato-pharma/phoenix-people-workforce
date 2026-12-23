@@ -124,7 +124,7 @@ function groupComments(comments: DeductionsComment[]) {
 function SummaryCard({ label, value }: { label: string; value: string }) {
   return (
     <Card className="rounded border border-slate-200 bg-white p-4 shadow-sm">
-      <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-400">{label}</p>
+      <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">{label}</p>
       {/* text-xl below sm: at 640–767px a six-digit amount ("EGP 123,456.00") is wider than a
           third of the row in text-2xl, so the figure steps down a size and may wrap rather than
           run past its card. */}
@@ -254,7 +254,7 @@ export function DeductionsPortalWorkspace({
       </div>
 
       <Card className="rounded border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex items-center gap-2 text-phx-xs font-black uppercase tracking-[0.14em] text-slate-400">
+        <div className="flex items-center gap-2 text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">
           <SlidersHorizontal className="h-4 w-4" />
           Filter
         </div>
@@ -401,7 +401,7 @@ export function DeductionsPortalWorkspace({
               {/* HR's answer on THIS row — the whole point of the page (owner, 2026-10-09). A row
                   nobody has decided says so in words rather than showing an empty block. */}
               <div className="mt-4 border-t border-slate-100 pt-3">
-                <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-400">HR response</p>
+                <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">HR response</p>
                 <p className="mt-1.5 text-sm font-semibold text-slate-800">
                   {row.hrStatus === "Pending" ? "Not reviewed yet" : row.hrStatus}
                 </p>
@@ -412,7 +412,7 @@ export function DeductionsPortalWorkspace({
                   <p className="mt-1 whitespace-pre-wrap break-words text-xs text-slate-600">HR note: {row.hrNote}</p>
                 ) : null}
                 {row.decidedAt ? (
-                  <p className="mt-1 text-phx-xs font-semibold text-slate-400">
+                  <p className="mt-1 text-phx-xs font-semibold text-slate-500">
                     {row.decidedByName ? `${row.decidedByName} · ` : ""}
                     {cairoDate(row.decidedAt)}
                   </p>
@@ -421,7 +421,7 @@ export function DeductionsPortalWorkspace({
 
               {canComment || candidateComments.length > 0 ? (
                 <div className="mt-4 border-t border-slate-100 pt-4">
-                  <div className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.14em] text-slate-400">
+                  <div className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.14em] text-slate-500">
                     <MessageSquare className="h-4 w-4" />
                     {opening ? "Dispute this deduction" : "Your dispute"}
                   </div>
@@ -455,7 +455,7 @@ export function DeductionsPortalWorkspace({
                             </p>
                             <p className="mt-1 break-words text-slate-700">{comment.body}</p>
                             <PictureStrip attachments={comment.attachments} />
-                            <p className="mt-1 text-phx-xs font-semibold text-slate-400">
+                            <p className="mt-1 text-phx-xs font-semibold text-slate-500">
                               {cairoDate(comment.createdAt)}
                             </p>
                           </div>

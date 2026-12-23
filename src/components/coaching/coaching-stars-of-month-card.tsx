@@ -60,7 +60,7 @@ export function CoachingStarsOfMonthCard({
             >
               {star.scorePercent.toFixed(1)}%
             </p>
-            <p className="whitespace-nowrap text-phx-2xs font-semibold uppercase tracking-wider text-slate-400">
+            <p className="whitespace-nowrap text-phx-2xs font-semibold uppercase tracking-wider text-slate-500">
               {coachingZoneLabel(star.zone)}
             </p>
           </div>

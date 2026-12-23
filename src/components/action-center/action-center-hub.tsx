@@ -206,7 +206,7 @@ function ApprovalTimeline({ steps }: { steps: LeaveDetail["approvalSteps"] }) {
                 {step.status === "approved" ? "✓ approved" : step.status === "rejected" ? "✗ rejected" : step.status}
               </span>
               {step.decidedAt && (
-                <span className="text-phx-2xs text-slate-400">
+                <span className="text-phx-2xs text-slate-500">
                   {new Date(step.decidedAt).toLocaleDateString("en", { day: "2-digit", month: "short" })}
                 </span>
               )}
@@ -1084,7 +1084,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
             {/* Item list */}
             <div className="flex-1 overflow-y-auto">
               {filteredItems.length === 0 ? (
-                <p className="p-6 text-center text-sm text-slate-400">No items match this filter.</p>
+                <p className="p-6 text-center text-sm text-slate-500">No items match this filter.</p>
               ) : (
                 <ul className="divide-y divide-[#EEF2F7]">
                   {filteredItems.map((item) => {
@@ -1140,7 +1140,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                             </button>
                           </div>
                           <p className="text-xs text-slate-500">{item.title}</p>
-                          <p className="mt-0.5 text-phx-xs text-slate-400">
+                          <p className="mt-0.5 text-phx-xs text-slate-500">
                             {item.statusLabel}
                           </p>
                         </div>
@@ -1206,7 +1206,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                   <Inbox className="h-6 w-6" />
                 </div>
                 <p className="text-sm font-bold text-slate-500">{notice ?? "Select an item to review it"}</p>
-                <p className="text-xs text-slate-400">press <kbd className="rounded bg-slate-100 px-1 font-mono text-phx-2xs text-slate-500">j</kbd> / <kbd className="rounded bg-slate-100 px-1 font-mono text-phx-2xs text-slate-500">k</kbd> to navigate · <kbd className="rounded bg-slate-100 px-1 font-mono text-phx-2xs text-slate-500">?</kbd> for shortcuts</p>
+                <p className="text-xs text-slate-500">press <kbd className="rounded bg-slate-100 px-1 font-mono text-phx-2xs text-slate-500">j</kbd> / <kbd className="rounded bg-slate-100 px-1 font-mono text-phx-2xs text-slate-500">k</kbd> to navigate · <kbd className="rounded bg-slate-100 px-1 font-mono text-phx-2xs text-slate-500">?</kbd> for shortcuts</p>
               </div>
             ) : (
               <div>
@@ -1219,7 +1219,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                     <SlaBadge item={selected} />
                   </div>
                   <h2 className="text-lg font-black text-white">{selected.employeeName}</h2>
-                  <p className="text-sm text-slate-400">{selected.title}</p>
+                  <p className="text-sm text-slate-500">{selected.title}</p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500">
                     <span>Status: <span className="font-semibold text-slate-300">{selected.statusLabel}</span></span>
                     <span>Submitted {new Date(selected.submittedAt).toLocaleDateString("en", { day: "2-digit", month: "short", year: "numeric" })}</span>
@@ -1340,7 +1340,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                                       {action.label}
                                     </button>
                                   ))
-                                  : <p className="text-sm text-slate-400">No actions available for you on this request.</p>;
+                                  : <p className="text-sm text-slate-500">No actions available for you on this request.</p>;
                               })()}
 
                               {selected.module === "resignation" && selected.detail.module === "resignation" && (() => {
@@ -1356,7 +1356,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
                                       {action.label}
                                     </button>
                                   ))
-                                  : <p className="text-sm text-slate-400">No workflow actions available.</p>;
+                                  : <p className="text-sm text-slate-500">No workflow actions available.</p>;
                               })()}
 
                               {selected.module === "excuse" && (

@@ -172,7 +172,7 @@ function MessageBubble({
         ) : null}
         <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-[11px] text-slate-500">
           {message.historical ? (
-            <span className="inline-flex items-center gap-1 text-slate-400">
+            <span className="inline-flex items-center gap-1 text-slate-500">
               <History aria-hidden className="h-3 w-3" />
               From the phone&apos;s history
             </span>

@@ -583,7 +583,7 @@ export function CrmFacts({ facts }: { facts: ReadonlyArray<{ label: ReactNode; v
     <dl className="grid grid-cols-2 gap-2">
       {facts.map((fact, index) => (
         <div className="min-w-0 rounded-none border border-slate-100 bg-slate-50 px-2.5 py-2" key={index}>
-          <dt className="break-words text-phx-sm font-black uppercase tracking-[0.12em] text-slate-400">{fact.label}</dt>
+          <dt className="break-words text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">{fact.label}</dt>
           <dd className="mt-0.5 min-w-0 break-words text-xs font-bold text-slate-800">{fact.value}</dd>
         </div>
       ))}

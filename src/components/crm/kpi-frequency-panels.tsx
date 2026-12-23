@@ -146,23 +146,23 @@ export function KpiTeamFrequencyRollup({ phoenix, teams }: { phoenix: boolean; t
           <tr>
             <th className={`px-3 py-2.5 text-left ${EYEBROW}`} scope="col">
               Team
-              <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-400">Region · manager</span>
+              <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-500">Region · manager</span>
             </th>
             <th className={`px-3 py-2.5 text-left ${EYEBROW}`} scope="col">
               Frequency
-              <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-400">
+              <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-500">
                 {phoenix ? "At norm ÷ graded" : "Exact ÷ planned"}
               </span>
             </th>
             <th className={`px-3 py-2.5 text-right ${EYEBROW}`} scope="col">
               Off target
-              <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-400">
+              <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-500">
                 {phoenix ? "Below the norm" : "Below or above"}
               </span>
             </th>
             <th className={`px-3 py-2.5 text-right ${EYEBROW}`} scope="col">
               Reps at 90%+
-              <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-400">Of those with a plan</span>
+              <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-500">Of those with a plan</span>
             </th>
           </tr>
         </thead>

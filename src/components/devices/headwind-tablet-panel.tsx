@@ -192,7 +192,7 @@ function ActionsPanel({ deviceNumber, tabletName }: { deviceNumber: string; tabl
                     placeholder="This tablet belongs to Sato Pharma. Please call 0100 000 0000 to return it."
                     value={own.words[action.id] ?? ""}
                   />
-                  <span className="mt-0.5 block text-[10px] font-semibold text-slate-400">
+                  <span className="mt-0.5 block text-[10px] font-semibold text-slate-500">
                     {(own.words[action.id] ?? "").length} of {MESSAGE_LIMIT} characters. Longer than that and it
                     runs off a small tablet&rsquo;s screen.
                   </span>

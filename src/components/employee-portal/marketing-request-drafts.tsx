@@ -453,7 +453,7 @@ function RoiMetric({ label, value }: { label: string; value: string }) {
 function ReadOnlyValue({ label, value }: { label: string; value: string }) {
   return (
     <div className={`flex h-10 min-w-0 flex-col justify-center border border-slate-200 bg-white px-3 ${adminSoftDepthClassName}`}>
-      <span className="text-phx-xs font-bold uppercase tracking-[0.10em] text-slate-400">
+      <span className="text-phx-xs font-bold uppercase tracking-[0.10em] text-slate-500">
         {label}
       </span>
       <span className="text-phx-md font-black text-slate-800">{value}</span>
@@ -2002,7 +2002,7 @@ function MarketingRequestDraftWorkspaceInner() {
                             No product line assigned — contact HR
                           </p>
                         ) : (
-                          <p className="mt-0.5 text-phx-xs font-medium text-slate-400">
+                          <p className="mt-0.5 text-phx-xs font-medium text-slate-500">
                             {workspace.requesterLineId === null
                               ? "All available products"
                               : `Line: ${workspace.requesterLineName}`}
@@ -2276,7 +2276,7 @@ function MarketingRequestDraftWorkspaceInner() {
               <p className="text-phx-md font-black text-slate-950">
                 ROI Preview
               </p>
-              <p className="text-phx-sm font-medium text-slate-400">
+              <p className="text-phx-sm font-medium text-slate-500">
                 Recalculates on save
               </p>
             </div>
@@ -2298,7 +2298,7 @@ function MarketingRequestDraftWorkspaceInner() {
             />
             <RoiMetric label={ROI_FORECAST_COVERAGE_LABEL} value={`${coveragePct}%`} />
           </div>
-          <p className="mt-2 text-phx-sm font-semibold text-slate-400">
+          <p className="mt-2 text-phx-sm font-semibold text-slate-500">
             Forecast coverage is a forecast only — {ROI_ACTUAL_IN_TRACKING_NOTE}.
           </p>
 
@@ -2399,7 +2399,7 @@ function MarketingRequestDraftWorkspaceInner() {
                   {productLineMetrics.length === 0 ? (
                     <tr>
                       <td
-                        className="px-3 py-5 text-center text-phx-sm font-medium text-slate-400"
+                        className="px-3 py-5 text-center text-phx-sm font-medium text-slate-500"
                         colSpan={5}
                       >
                         Add product quantities to preview ROI.
@@ -2414,7 +2414,7 @@ function MarketingRequestDraftWorkspaceInner() {
           {/* Product ROI --- Mobile cards */}
           <div className="mt-3 block md:hidden space-y-2">
             {productLineMetrics.length === 0 ? (
-              <p className="border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-center text-phx-xs font-medium text-slate-400">
+              <p className="border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-center text-phx-xs font-medium text-slate-500">
                 Add product quantities to preview ROI.
               </p>
             ) : (
@@ -2441,7 +2441,7 @@ function MarketingRequestDraftWorkspaceInner() {
                   </div>
                   <div className="grid grid-cols-3 gap-1 text-phx-sm">
                     <div>
-                      <span className="font-medium text-slate-400">
+                      <span className="font-medium text-slate-500">
                         Qty
                       </span>
                       <p className="font-bold text-slate-700">
@@ -2449,7 +2449,7 @@ function MarketingRequestDraftWorkspaceInner() {
                       </p>
                     </div>
                     <div>
-                      <span className="font-medium text-slate-400">
+                      <span className="font-medium text-slate-500">
                         Unit
                       </span>
                       <p className="font-bold text-slate-700">
@@ -2457,7 +2457,7 @@ function MarketingRequestDraftWorkspaceInner() {
                       </p>
                     </div>
                     <div>
-                      <span className="font-medium text-slate-400">
+                      <span className="font-medium text-slate-500">
                         Value
                       </span>
                       <p className="font-bold text-slate-950">
@@ -2640,7 +2640,7 @@ function MarketingRequestDraftWorkspaceInner() {
                     {filteredApproved.length === 0 ? (
                       <tr>
                         <td
-                          className="px-3 py-6 text-center text-phx-sm font-medium text-slate-400"
+                          className="px-3 py-6 text-center text-phx-sm font-medium text-slate-500"
                           colSpan={7}
                         >
                           {approvedSearch
@@ -2656,7 +2656,7 @@ function MarketingRequestDraftWorkspaceInner() {
               {/* Mobile cards */}
               <div className="block md:hidden divide-y divide-slate-100">
                 {filteredApproved.length === 0 ? (
-                  <p className="px-4 py-5 text-center text-phx-xs font-medium text-slate-400">
+                  <p className="px-4 py-5 text-center text-phx-xs font-medium text-slate-500">
                     {approvedSearch
                       ? "No matching results."
                       : "No approved requests yet."}
@@ -2669,7 +2669,7 @@ function MarketingRequestDraftWorkspaceInner() {
                           <p className="text-phx-md font-bold text-slate-950" dir="auto">
                             {row.customerName}
                           </p>
-                          <p className="mt-0.5 text-phx-sm font-medium text-slate-400" dir="auto">
+                          <p className="mt-0.5 text-phx-sm font-medium text-slate-500" dir="auto">
                             {row.contactForMoneyTransfer}
                           </p>
                         </div>
@@ -2679,19 +2679,19 @@ function MarketingRequestDraftWorkspaceInner() {
                       </div>
 
                       <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-phx-sm">
-                        <span className="font-medium text-slate-400">
+                        <span className="font-medium text-slate-500">
                           Transfer
                         </span>
                         <span className="text-right font-bold text-slate-600">
                           {transferDateLabel(row.moneyTransferDate)}
                         </span>
-                        <span className="font-medium text-slate-400">
+                        <span className="font-medium text-slate-500">
                           Line
                         </span>
                         <span className="text-right font-bold text-slate-600">
                           {row.line ?? "-"}
                         </span>
-                        <span className="font-medium text-slate-400">
+                        <span className="font-medium text-slate-500">
                           Invoice due
                         </span>
                         <span
@@ -2795,7 +2795,7 @@ function MarketingRequestDraftWorkspaceInner() {
             {isLoading ? (
               <TableSkeleton cols={3} rows={2} />
             ) : workspace.returnedToMe.length === 0 ? (
-              <p className="border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-center text-phx-sm font-medium text-slate-400">
+              <p className="border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-center text-phx-sm font-medium text-slate-500">
                 Nothing returned to you right now.
               </p>
             ) : (
@@ -2818,7 +2818,7 @@ function MarketingRequestDraftWorkspaceInner() {
                             "Request"}{" "}
                           · {egp(request.estimatedCost)}
                         </p>
-                        <p className="mt-0.5 font-mono text-phx-xs font-medium text-slate-400">
+                        <p className="mt-0.5 font-mono text-phx-xs font-medium text-slate-500">
                           Ref {request.requestCode}
                         </p>
                       </div>
@@ -2865,7 +2865,7 @@ function MarketingRequestDraftWorkspaceInner() {
             {isLoading ? (
               <TableSkeleton cols={3} rows={3} />
             ) : workspace.inApproval.length === 0 ? (
-              <p className="border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-center text-phx-sm font-medium text-slate-400">
+              <p className="border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-center text-phx-sm font-medium text-slate-500">
                 No requests are currently in approval.
               </p>
             ) : (
@@ -2890,7 +2890,7 @@ function MarketingRequestDraftWorkspaceInner() {
                             "Request"}{" "}
                           · {egp(request.estimatedCost)}
                         </p>
-                        <p className="mt-0.5 font-mono text-phx-xs font-medium text-slate-400">
+                        <p className="mt-0.5 font-mono text-phx-xs font-medium text-slate-500">
                           Ref {request.requestCode}
                         </p>
                       </div>
@@ -2928,7 +2928,7 @@ function MarketingRequestDraftWorkspaceInner() {
                           />
                         </div>
                         {loadingDetailId === request.id && !detail ? (
-                          <div className="flex items-center gap-2 px-1 py-2 text-phx-xs font-medium text-slate-400">
+                          <div className="flex items-center gap-2 px-1 py-2 text-phx-xs font-medium text-slate-500">
                             <LoadingSpinner />
                             Loading timeline…
                           </div>
@@ -2954,7 +2954,7 @@ function MarketingRequestDraftWorkspaceInner() {
                             ) : null}
                           </>
                         ) : (
-                          <p className="px-1 py-2 text-phx-xs font-medium text-slate-400">
+                          <p className="px-1 py-2 text-phx-xs font-medium text-slate-500">
                             Timeline unavailable.
                           </p>
                         )}
@@ -2998,7 +2998,7 @@ function MarketingRequestDraftWorkspaceInner() {
             {isLoading ? (
               <TableSkeleton cols={3} rows={2} />
             ) : workspace.rejected.length === 0 ? (
-              <p className="border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-center text-phx-sm font-medium text-slate-400">
+              <p className="border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-center text-phx-sm font-medium text-slate-500">
                 No requests have been rejected.
               </p>
             ) : (
@@ -3021,7 +3021,7 @@ function MarketingRequestDraftWorkspaceInner() {
                             "Request"}{" "}
                           · {egp(request.estimatedCost)}
                         </p>
-                        <p className="mt-0.5 font-mono text-phx-xs font-medium text-slate-400">
+                        <p className="mt-0.5 font-mono text-phx-xs font-medium text-slate-500">
                           Ref {request.requestCode}
                         </p>
                       </div>
@@ -3064,13 +3064,13 @@ function MarketingRequestDraftWorkspaceInner() {
                               {rejection.reason}
                             </p>
                           ) : (
-                            <p className="mt-1.5 text-phx-xs font-medium text-slate-400">
+                            <p className="mt-1.5 text-phx-xs font-medium text-slate-500">
                               No reason was recorded.
                             </p>
                           )}
                         </>
                       ) : (
-                        <p className="text-phx-xs font-medium text-slate-400">
+                        <p className="text-phx-xs font-medium text-slate-500">
                           Rejection details unavailable — the approval chain for
                           this request could not be read.
                         </p>

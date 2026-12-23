@@ -784,7 +784,7 @@ function UsersPanel() {
                   type="password"
                   value={state.password}
                 />
-                <span className="mt-0.5 block text-[10px] font-semibold text-slate-400">
+                <span className="mt-0.5 block text-[10px] font-semibold text-slate-500">
                   Give it to them yourself. It is sent to the tablet server and dropped — this page cannot show
                   it again, and neither can the server.
                 </span>

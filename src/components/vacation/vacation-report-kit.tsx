@@ -399,7 +399,7 @@ export function ReportEmptyState({ children, icon }: { children: ReactNode; icon
   return (
     <div className="px-4 py-10 text-center">
       {icon ? (
-        <div className={cn("mx-auto flex h-11 w-11 items-center justify-center border border-slate-200 bg-slate-50 text-slate-400", adminChipDepthClassName)}>
+        <div className={cn("mx-auto flex h-11 w-11 items-center justify-center border border-slate-200 bg-slate-50 text-slate-500", adminChipDepthClassName)}>
           {icon}
         </div>
       ) : null}

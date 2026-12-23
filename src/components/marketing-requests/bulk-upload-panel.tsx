@@ -93,12 +93,12 @@ function PreviewRowCard({ row }: { row: PreviewRow }) {
         onClick={() => setOpen((o: boolean) => !o)}
         type="button"
       >
-        <span className="text-slate-400">
+        <span className="text-slate-500">
           {open ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
         </span>
 
         <span className="flex items-center gap-2 flex-1 min-w-0">
-          <span className="text-xs text-slate-400 w-10 shrink-0">Row {row.rowIndex}</span>
+          <span className="text-xs text-slate-500 w-10 shrink-0">Row {row.rowIndex}</span>
           <span className="font-medium text-sm text-slate-900 break-words">{row.requesterHrId ?? "—"}</span>
           <span className="text-xs text-slate-500">{row.requestDate ?? "—"}</span>
           <span className="text-xs text-slate-500 break-words hidden sm:block">{row.customerCode ?? "—"}</span>
@@ -126,7 +126,7 @@ function PreviewRowCard({ row }: { row: PreviewRow }) {
                 {row.resolvedProducts.map((p, i) => (
                   <li key={i} className="flex items-center gap-2 text-xs text-slate-700">
                     <span className="min-w-0 break-words">{p.productName}</span>
-                    <span className="text-slate-400">× {p.qty}</span>
+                    <span className="text-slate-500">× {p.qty}</span>
                   </li>
                 ))}
               </ul>

@@ -235,7 +235,7 @@ export function PortalRecordFields({
     <dl className="grid grid-cols-2 gap-2">
       {fields.map((field, index) => (
         <div className="rounded border border-slate-100 bg-slate-50 px-2.5 py-2" key={index}>
-          <dt className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-400">
+          <dt className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">
             {field.label}
           </dt>
           <dd className="mt-0.5 min-w-0 break-words text-xs font-bold text-slate-800">

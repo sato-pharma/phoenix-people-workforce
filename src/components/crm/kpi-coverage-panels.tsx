@@ -327,19 +327,19 @@ export function KpiTeamCoverageRollup({ floorPct, teams }: { floorPct: number; t
           <tr>
             <th className={`px-3 py-2.5 text-left ${EYEBROW}`} scope="col">
               Team
-              <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-400">Region · manager</span>
+              <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-500">Region · manager</span>
             </th>
             <th className={`px-3 py-2.5 text-left ${EYEBROW}`} scope="col">
               Coverage
-              <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-400">Covered ÷ planned</span>
+              <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-500">Covered ÷ planned</span>
             </th>
             <th className={`px-3 py-2.5 text-right ${EYEBROW}`} scope="col">
               Not reached
-              <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-400">Planned, unseen</span>
+              <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-500">Planned, unseen</span>
             </th>
             <th className={`px-3 py-2.5 text-right ${EYEBROW}`} scope="col">
               At the floor
-              <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-400">{floorPct}% or more</span>
+              <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-500">{floorPct}% or more</span>
             </th>
           </tr>
         </thead>

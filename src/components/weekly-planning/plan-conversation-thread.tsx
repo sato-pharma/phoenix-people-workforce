@@ -84,7 +84,7 @@ export function PlanConversationThread({ planId }: Props) {
         {!loaded ? (
           <LoadingLine className="text-xs font-semibold text-slate-400">Loading conversation…</LoadingLine>
         ) : comments.length === 0 ? (
-          <p className="text-xs font-semibold text-slate-400">No messages yet. Start the conversation below.</p>
+          <p className="text-xs font-semibold text-slate-500">No messages yet. Start the conversation below.</p>
         ) : (
           comments.map((comment) => (
             <div className="border border-slate-100 bg-slate-50 p-2.5" key={comment.id}>
@@ -95,7 +95,7 @@ export function PlanConversationThread({ planId }: Props) {
                     <span className="ml-1 font-semibold text-slate-500">({comment.authorRole})</span>
                   ) : null}
                 </p>
-                <p className="shrink-0 whitespace-nowrap text-phx-2xs text-slate-400">
+                <p className="shrink-0 whitespace-nowrap text-phx-2xs text-slate-500">
                   {/*
                     Pinned to Cairo through the shared helper. This call previously named NO
                     timeZone at all, so it rendered in whatever zone the reader's device was set

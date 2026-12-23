@@ -305,7 +305,7 @@ function NeverVisitedCard({ row }: { row: DoubleVisitFocusRosterEntry }) {
       status={
         <span className={cn("text-sm font-black tabular-nums", row.flagged ? "text-rose-600" : "text-slate-700")}>
           {row.daysSinceHire ?? "—"}
-          <span className="ml-1 text-phx-xs font-bold uppercase tracking-wide text-slate-400">days</span>
+          <span className="ml-1 text-phx-xs font-bold uppercase tracking-wide text-slate-500">days</span>
         </span>
       }
       title={

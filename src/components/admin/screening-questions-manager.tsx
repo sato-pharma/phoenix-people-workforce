@@ -417,7 +417,7 @@ export function ScreeningQuestionsManager({ embedded, initialError, initialQuest
 
                 <div className="mt-3">
                   <div className="flex items-center justify-between">
-                    <label className="text-phx-xs font-bold uppercase tracking-wider text-slate-400" htmlFor={`body-${row.clientKey}`}>
+                    <label className="text-phx-xs font-bold uppercase tracking-wider text-slate-500" htmlFor={`body-${row.clientKey}`}>
                       Question text
                     </label>
                     <span className={`text-phx-sm ${counterClass(row.bodyText.length, WHATSAPP_BODY_MAX)}`}>
@@ -435,7 +435,7 @@ export function ScreeningQuestionsManager({ embedded, initialError, initialQuest
                 </div>
 
                 <div className="mt-3 flex items-center gap-4">
-                  <span className="text-phx-xs font-bold uppercase tracking-wider text-slate-400">Answer type</span>
+                  <span className="text-phx-xs font-bold uppercase tracking-wider text-slate-500">Answer type</span>
                   <label className="flex items-center gap-1.5 text-sm text-slate-700">
                     <input
                       checked={row.kind === "tappable"}
@@ -478,7 +478,7 @@ export function ScreeningQuestionsManager({ embedded, initialError, initialQuest
                   <div className="mt-3">
                     <div className="flex items-center justify-between">
                       <label
-                        className="text-phx-xs font-bold uppercase tracking-wider text-slate-400"
+                        className="text-phx-xs font-bold uppercase tracking-wider text-slate-500"
                         htmlFor={`end-${row.clientKey}`}
                       >
                         {`Sent when the answer is ${row.endTitles.join(" or ")} - the conversation ends here`}
@@ -589,7 +589,7 @@ export function ScreeningQuestionsManager({ embedded, initialError, initialQuest
                         Add option
                       </Button>
                     ) : null}
-                    <p className="text-phx-sm text-slate-400">
+                    <p className="text-phx-sm text-slate-500">
                       {`${row.options.length} / ${WHATSAPP_LIST_MAX_ROWS} options — WhatsApp's own limit.`}
                     </p>
                   </div>

@@ -543,7 +543,7 @@ function Maturation({ rows }: { rows: RoiTrackerRow[] }) {
                 />
               </div>
               <span className="w-10 shrink-0 text-right text-xs font-semibold tabular-nums text-slate-600">{percent(ratio)}</span>
-              <span className="w-14 shrink-0 text-right text-phx-xs text-slate-400">{m.count} req</span>
+              <span className="w-14 shrink-0 text-right text-phx-xs text-slate-500">{m.count} req</span>
             </li>
           );
         })}
@@ -1183,20 +1183,20 @@ export function MarketingRoiTracker({
                             form, so it fills in as soon as the requester has a region on file.
                           */}
                           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-xs">
-                            <dt className="text-slate-400">Region</dt>
-                            <dd className={row.region ? "text-slate-700" : "text-slate-400 italic"}>
+                            <dt className="text-slate-500">Region</dt>
+                            <dd className={row.region ? "text-slate-700" : "text-slate-500 italic"}>
                               {row.region ?? "Not recorded yet"}
                             </dd>
-                            <dt className="text-slate-400">Line</dt>
+                            <dt className="text-slate-500">Line</dt>
                             <dd className="text-slate-700">{row.line ?? "—"}</dd>
-                            <dt className="text-slate-400">Requester</dt>
+                            <dt className="text-slate-500">Requester</dt>
                             <dd className="text-slate-700">{row.requesterName ?? "Unknown requester"}</dd>
-                            <dt className="text-slate-400">Paid</dt>
+                            <dt className="text-slate-500">Paid</dt>
                             <dd className="tabular-nums text-slate-700">{cairoDate(row.payDate)}</dd>
-                            <dt className="text-slate-400">Window</dt>
+                            <dt className="text-slate-500">Window</dt>
                             <dd className="tabular-nums text-slate-700">{row.roiWindow ?? "—"}</dd>
                           </dl>
-                          <span className="text-xs text-slate-400">{ROI_DATA_COVERAGE_LABEL[row.dataCoverage]}</span>
+                          <span className="text-xs text-slate-500">{ROI_DATA_COVERAGE_LABEL[row.dataCoverage]}</span>
                         </div>
 
                         {/* UNITS — how many we forecast vs how many actually sold */}

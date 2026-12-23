@@ -220,61 +220,61 @@ export function EmployeeProbationDashboard({
         <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 lg:grid-cols-5">
           {/* Total */}
           <div className="border-l-2 border-l-orange-400 px-4 py-4">
-            <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+            <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
               Total in Probation
             </p>
             <p className="mt-1 text-2xl font-bold text-slate-800">
               {summary.total}
             </p>
-            <p className="mt-0.5 text-phx-xs text-slate-400">
+            <p className="mt-0.5 text-phx-xs text-slate-500">
               Matching current filters
             </p>
           </div>
           {/* Overdue decision */}
           <div className="border-l-2 border-l-violet-500 px-4 py-4">
-            <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+            <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
               Overdue Decision
             </p>
             <p className="mt-1 text-2xl font-bold text-slate-800">
               {summary.overdue}
             </p>
-            <p className="mt-0.5 text-phx-xs text-slate-400">
+            <p className="mt-0.5 text-phx-xs text-slate-500">
               Ended with no decision
             </p>
           </div>
           {/* Safe */}
           <div className="border-l-2 border-l-emerald-400 px-4 py-4">
-            <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+            <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
               Safe Zone
             </p>
             <p className="mt-1 text-2xl font-bold text-slate-800">
               {summary.safe}
             </p>
-            <p className="mt-0.5 text-phx-xs text-slate-400">
+            <p className="mt-0.5 text-phx-xs text-slate-500">
               More than 60 days remaining
             </p>
           </div>
           {/* Warning */}
           <div className="border-l-2 border-l-amber-400 px-4 py-4">
-            <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+            <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
               Warning Zone
             </p>
             <p className="mt-1 text-2xl font-bold text-slate-800">
               {summary.warning}
             </p>
-            <p className="mt-0.5 text-phx-xs text-slate-400">
+            <p className="mt-0.5 text-phx-xs text-slate-500">
               30 to 60 days remaining
             </p>
           </div>
           {/* Critical */}
           <div className="border-l-2 border-l-rose-400 px-4 py-4">
-            <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+            <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
               Critical Zone
             </p>
             <p className="mt-1 text-2xl font-bold text-slate-800">
               {summary.critical}
             </p>
-            <p className="mt-0.5 text-phx-xs text-slate-400">
+            <p className="mt-0.5 text-phx-xs text-slate-500">
               Less than 30 days remaining
             </p>
           </div>
@@ -286,7 +286,7 @@ export function EmployeeProbationDashboard({
         <Card className={`rounded border border-slate-100 p-4 sm:p-5 ${cardShadow}`}>
           <div className="mb-3">
             <h3 className="text-sm font-bold text-slate-800">Zone Distribution</h3>
-            <p className="mt-0.5 text-phx-xs text-slate-400">
+            <p className="mt-0.5 text-phx-xs text-slate-500">
               Risk breakdown across probation employees
             </p>
           </div>
@@ -351,7 +351,7 @@ export function EmployeeProbationDashboard({
             </>
           ) : (
             <div className="flex h-4 w-full items-center justify-center rounded bg-slate-100">
-              <span className="text-phx-sm text-slate-400">No one on probation</span>
+              <span className="text-phx-sm text-slate-500">No one on probation</span>
             </div>
           )}
         </Card>
@@ -363,7 +363,7 @@ export function EmployeeProbationDashboard({
           <span className="inline-flex items-center rounded bg-orange-50 px-2 py-1 text-phx-xs font-semibold uppercase tracking-wider text-orange-600">
             Filters
           </span>
-          <span className="text-phx-xs text-slate-400">
+          <span className="text-phx-xs text-slate-500">
             {filteredRows.length} of {rows.length} employees shown
           </span>
         </div>
@@ -536,7 +536,7 @@ export function EmployeeProbationDashboard({
               {filteredRows.length === 0 ? (
                 <tr>
                   <td
-                    className="px-4 py-12 text-center text-sm text-slate-400"
+                    className="px-4 py-12 text-center text-sm text-slate-500"
                     colSpan={10}
                   >
                     No probation records match the current filters.
@@ -569,7 +569,7 @@ export function EmployeeProbationDashboard({
                       {/* Line / Area */}
                       <td className="border-r border-slate-100 px-3 py-3 sm:px-4">
                         <p className="text-slate-600">{row.line_name}</p>
-                        <p className="mt-0.5 text-phx-xs text-slate-400">{row.area_name}</p>
+                        <p className="mt-0.5 text-phx-xs text-slate-500">{row.area_name}</p>
                       </td>
 
                       {/* Hired */}
@@ -603,7 +603,7 @@ export function EmployeeProbationDashboard({
                               style={{ width: `${progress}%` }}
                             />
                           </div>
-                          <p className="mt-1 text-phx-xs text-slate-400">
+                          <p className="mt-1 text-phx-xs text-slate-500">
                             {progress}%
                           </p>
                         </div>
@@ -638,7 +638,7 @@ export function EmployeeProbationDashboard({
       <div className="space-y-0 lg:hidden">
         <Card className={`divide-y divide-slate-100 overflow-hidden rounded border border-slate-100 p-0 ${cardShadow}`}>
           {filteredRows.length === 0 ? (
-            <div className="px-4 py-10 text-center text-sm text-slate-400">
+            <div className="px-4 py-10 text-center text-sm text-slate-500">
               No probation records match the current filters.
             </div>
           ) : (

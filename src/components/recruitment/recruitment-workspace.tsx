@@ -822,7 +822,7 @@ function FinalSelectionCard({
             <tbody>
               {board.length === 0 ? (
                 <tr>
-                  <td className="px-2 py-2 text-center text-slate-400" colSpan={5}>
+                  <td className="px-2 py-2 text-center text-slate-500" colSpan={5}>
                     No candidates at selection.
                   </td>
                 </tr>
@@ -3872,7 +3872,7 @@ function CandidatePoolCard({
   const whatsappAnswersSection = hasAnswersSection ? (
     <section aria-label={`WhatsApp answers of ${displayName}`} className="my-2 border border-slate-100 bg-slate-50 px-2.5 py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-phx-2xs font-black uppercase tracking-[0.12em] text-slate-400">WhatsApp answers</h4>
+        <h4 className="text-phx-2xs font-black uppercase tracking-[0.12em] text-slate-500">WhatsApp answers</h4>
         <button
           aria-controls={answersBodyId}
           aria-expanded={answersOpen}
@@ -3898,7 +3898,7 @@ function CandidatePoolCard({
                       <dt className="break-words text-xs text-slate-500" dir="auto">
                         {column.header}
                         {column.askedTo && !roleQuestionKeys.has(column.key) ? (
-                          <span className="block text-phx-xs text-slate-400">{column.askedTo}</span>
+                          <span className="block text-phx-xs text-slate-500">{column.askedTo}</span>
                         ) : null}
                       </dt>
                       <dd className="mt-0.5 min-w-0 text-xs">
@@ -4029,7 +4029,7 @@ function CandidatePoolCard({
                     : "Not stated"}
                 {/* The family, and only when it is not just the title again in capitals. */}
                 {roleFamily && !roleTitleAlreadySaysFamily ? (
-                  <div className="mt-0.5 text-phx-2xs font-black uppercase tracking-[0.06em] text-slate-400">
+                  <div className="mt-0.5 text-phx-2xs font-black uppercase tracking-[0.06em] text-slate-500">
                     {candidateRoleFamilyLabels[roleFamily]}
                   </div>
                 ) : null}
@@ -6068,7 +6068,7 @@ function CandidatesTab({
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Applied positions</p>
               {profile.applications.length === 0 ? (
-                <p className="text-xs text-slate-400">None</p>
+                <p className="text-xs text-slate-500">None</p>
               ) : (
                 profile.applications.map((entry) => (
                   <p key={entry.application.id} className="text-xs text-slate-600">
@@ -6082,7 +6082,7 @@ function CandidatesTab({
                 Ratings (avg {profile.ratingAverage ?? "—"})
               </p>
               {profile.interviews.length === 0 ? (
-                <p className="text-xs text-slate-400">No interviews</p>
+                <p className="text-xs text-slate-500">No interviews</p>
               ) : (
                 profile.interviews.map((entry) => (
                   <p key={entry.interview.id} className="text-xs text-slate-600">
@@ -6094,7 +6094,7 @@ function CandidatesTab({
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">CV / files</p>
               {profile.files.length === 0 ? (
-                <p className="text-xs text-slate-400">No files</p>
+                <p className="text-xs text-slate-500">No files</p>
               ) : (
                 profile.files.map((file) =>
                   file.kind === "cv" && detectCvFileKind(file.mimeType ?? "", file.fileName) !== "unsupported" ? (
@@ -6122,7 +6122,7 @@ function CandidatesTab({
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Rejection history</p>
               {profile.rejectionHistory.length === 0 ? (
-                <p className="text-xs text-slate-400">None</p>
+                <p className="text-xs text-slate-500">None</p>
               ) : (
                 profile.rejectionHistory.map((event) => (
                   <p key={event.id} className="text-xs text-slate-600">

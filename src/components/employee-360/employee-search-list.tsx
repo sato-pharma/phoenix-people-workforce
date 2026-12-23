@@ -232,7 +232,7 @@ export function EmployeeSearchList({
               <span
                 className={cn(
                   "border-l pl-2 text-xs font-black tabular-nums",
-                  active ? "border-white/40 text-white" : "border-slate-200 text-slate-400",
+                  active ? "border-white/40 text-white" : "border-slate-200 text-slate-500",
                 )}
               >
                 {countByCategory.get(c) ?? 0}
@@ -425,12 +425,12 @@ function EmployeeCard({ e, basePath }: { e: Employee360ListItem; basePath: strin
       </div>
       <dl className="mt-auto grid grid-cols-[auto_minmax(0,1fr)] border-t border-slate-100 text-phx-xs">
         <div className="border-r border-slate-100 px-4 py-2">
-          <dt className="text-phx-3xs font-black uppercase tracking-[0.14em] text-slate-400">HR ID</dt>
+          <dt className="text-phx-3xs font-black uppercase tracking-[0.14em] text-slate-500">HR ID</dt>
           <dd className="font-mono font-bold text-slate-600">{e.hrId.toUpperCase()}</dd>
         </div>
         <div className="flex min-w-0 items-center justify-between gap-2 px-4 py-2">
           <div className="min-w-0">
-            <dt className="text-phx-3xs font-black uppercase tracking-[0.14em] text-slate-400">Reports to</dt>
+            <dt className="text-phx-3xs font-black uppercase tracking-[0.14em] text-slate-500">Reports to</dt>
             <dd className="break-words font-bold text-slate-600">{e.managerName || "No manager on record"}</dd>
           </div>
           <ArrowRight aria-hidden className="h-4 w-4 shrink-0 text-slate-300 group-hover:text-orange-600" />

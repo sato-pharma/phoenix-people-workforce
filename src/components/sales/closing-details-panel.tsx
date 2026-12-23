@@ -577,7 +577,7 @@ function DetailTable({ rows, totals }: { rows: NamedClosingDetailRow[]; totals: 
               <tr className={`border-b border-slate-100 align-top ${counted ? "" : "bg-amber-50/70"}`} key={row.id}>
                 <td className="px-3 py-2">
                   <p className="break-words font-semibold text-slate-800">
-                    {row.clientName || <span className="text-slate-400">— no customer —</span>}
+                    {row.clientName || <span className="text-slate-500">— no customer —</span>}
                   </p>
                   <p className="mt-0.5 break-words text-phx-sm text-slate-500">
                     {place}
@@ -639,11 +639,11 @@ function DetailCards({ rows }: { rows: NamedClosingDetailRow[] }) {
           <p className="mt-1 break-words text-xs font-semibold text-slate-700">{row.productName}</p>
           <dl className="mt-2 grid grid-cols-2 gap-2 text-xs">
             <div>
-              <dt className="text-phx-sm font-bold uppercase text-slate-400">Units</dt>
+              <dt className="text-phx-sm font-bold uppercase text-slate-500">Units</dt>
               <dd className="font-bold tabular-nums text-slate-800">{fmtUnits(row.qty)}</dd>
             </div>
             <div>
-              <dt className="text-phx-sm font-bold uppercase text-slate-400">Value</dt>
+              <dt className="text-phx-sm font-bold uppercase text-slate-500">Value</dt>
               <dd className="font-bold tabular-nums text-slate-800">{fmtValue(row.salesValue)}</dd>
             </div>
           </dl>

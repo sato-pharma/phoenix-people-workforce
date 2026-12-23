@@ -678,7 +678,7 @@ function KpiOverallPanel({ board, partial }: { board: KpisBoard; partial: boolea
         <span aria-hidden className={`pointer-events-none absolute inset-y-0 left-0 w-1 ${tone.bar}`} />
         <div className="flex flex-wrap items-start gap-x-6 gap-y-3 pl-2">
           <div className="min-w-0">
-            <p className="text-phx-xs font-black uppercase tracking-[0.16em] text-slate-400">Overall KPI</p>
+            <p className="text-phx-xs font-black uppercase tracking-[0.16em] text-slate-500">Overall KPI</p>
             <p className={`mt-1 text-[2.6rem] font-black leading-none tabular-nums ${tone.text}`}>{overallValue(index)}</p>
             <div className="mt-1.5 w-44 max-w-full">
               <KpiMeter band={band} value={index.overallPct} />
@@ -840,7 +840,7 @@ function KpiTabStrip({ context }: { context: ViewContext }) {
               className={
                 current
                   ? "block text-phx-md font-black uppercase tracking-[0.14em] text-slate-900"
-                  : "block text-phx-md font-black uppercase tracking-[0.14em] text-slate-400"
+                  : "block text-phx-md font-black uppercase tracking-[0.14em] text-slate-500"
               }
             >
               {KPI_TAB_LABEL[tab]}
@@ -849,7 +849,7 @@ function KpiTabStrip({ context }: { context: ViewContext }) {
               className={
                 current
                   ? "mt-0.5 block text-sm font-black tabular-nums text-orange-700"
-                  : "mt-0.5 block text-sm font-black tabular-nums text-slate-400"
+                  : "mt-0.5 block text-sm font-black tabular-nums text-slate-500"
               }
             >
               {tabHeadline(board, tab)}
@@ -1160,7 +1160,7 @@ function SummaryTable({ context, rows }: { context: ViewContext; rows: KpiRepRow
               still a ranking on something real. */}
           <th className={TH} scope="col">
             Overall
-            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-400">
+            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-500">
               Average of 4
             </span>
           </th>
@@ -1608,7 +1608,7 @@ function CoverageListCard({
         <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">
           {title} · <span className="tabular-nums">{count}</span>
         </p>
-        <p className="mt-0.5 text-phx-xs leading-4 text-slate-400">{hint}</p>
+        <p className="mt-0.5 text-phx-xs leading-4 text-slate-500">{hint}</p>
       </div>
       {count === 0 ? <p className="px-3 py-3 text-phx-sm text-slate-500">{empty}</p> : children}
     </div>
@@ -1933,7 +1933,7 @@ function CoverageTable({
               board ranks anybody on. A sort control on it would imply otherwise. */}
           <th className={TH} scope="col">
             Off plan
-            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-400">
+            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-500">
               Not on the list
             </span>
           </th>
@@ -2071,7 +2071,7 @@ function FrequencyTable({
           {phoenix ? (
             <th className={TH} scope="col">
               Ungraded
-              <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-400">
+              <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-500">
                 Left out
               </span>
             </th>
@@ -2870,7 +2870,7 @@ function FrequencyDoctors({
             <span className="tabular-nums">{visible.length}</span>
             {narrowing ? <span className="tabular-nums"> of {rows.length}</span> : null}
           </p>
-          <p className="mt-0.5 text-phx-xs leading-4 text-slate-400">{sortNote ?? "Furthest from target first"}</p>
+          <p className="mt-0.5 text-phx-xs leading-4 text-slate-500">{sortNote ?? "Furthest from target first"}</p>
         </div>
         {visible.length === 0 ? (
           <p className={`px-3 py-4 leading-4 ${CAPTION}`}>No doctor matches these filters. Clear a filter above to see more.</p>
@@ -2922,7 +2922,7 @@ function CallRateViewSwitch({ context }: { context: ViewContext }) {
                 className={
                   current
                     ? "block text-phx-md font-black uppercase tracking-[0.14em] text-slate-900"
-                    : "block text-phx-md font-black uppercase tracking-[0.14em] text-slate-400"
+                    : "block text-phx-md font-black uppercase tracking-[0.14em] text-slate-500"
                 }
               >
                 {KPI_CALL_RATE_VIEW_LABEL[view]}
@@ -2931,7 +2931,7 @@ function CallRateViewSwitch({ context }: { context: ViewContext }) {
                 className={
                   current
                     ? "mt-0.5 block text-sm font-black tabular-nums text-orange-700"
-                    : "mt-0.5 block text-sm font-black tabular-nums text-slate-400"
+                    : "mt-0.5 block text-sm font-black tabular-nums text-slate-500"
                 }
               >
                 {callRateViewHeadline(board, view)}
@@ -3077,7 +3077,7 @@ function CallRateSessionTable({
           />
           <th className={TH} scope="col">
             Calls
-            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-400">
+            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-500">
               {phoenix ? "Visits made" : "Verified"}
             </span>
           </th>
@@ -3090,13 +3090,13 @@ function CallRateSessionTable({
           />
           <th className={TH} scope="col">
             Score
-            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-400">
+            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-500">
               Of target
             </span>
           </th>
           <th className={TH} scope="col">
             Short
-            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-400">
+            <span className="mt-0.5 block text-phx-xs font-bold normal-case tracking-normal text-slate-500">
               Calls owed
             </span>
           </th>

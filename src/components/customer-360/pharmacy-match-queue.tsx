@@ -139,7 +139,7 @@ function MatchCard({ item }: { item: MatchQueueItem }) {
                   <Link dir="auto" href={sighting.customerHref} className="break-words font-bold text-slate-900 hover:text-orange-700 hover:underline">
                     {sighting.customerName}
                   </Link>
-                  <span className="font-semibold text-slate-400">{sighting.customerKind}</span>
+                  <span className="font-semibold text-slate-500">{sighting.customerKind}</span>
                 </p>
                 <p className="break-words">
                   {sighting.repName} · {sighting.lineLabel} · {cairoDate(sighting.visitDate)} · typed <span dir="auto">“{sighting.typed}”</span>

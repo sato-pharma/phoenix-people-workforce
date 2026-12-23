@@ -169,7 +169,7 @@ export function BrickCoverageRepTable({
                 {
                   label: "Outside territory",
                   value: (
-                    <span className={row.offTerritoryBricks > 0 ? "text-amber-700" : "text-slate-400"}>
+                    <span className={row.offTerritoryBricks > 0 ? "text-amber-700" : "text-slate-500"}>
                       {row.offTerritoryBricks}
                     </span>
                   ),
@@ -212,7 +212,7 @@ export function BrickCoverageRepTable({
                 <tr className="bg-white hover:bg-slate-50" key={row.repKey}>
                   <td className="break-words px-3 py-2 font-semibold text-slate-900">
                     {row.repName}
-                    <span className="ml-2 text-phx-sm font-normal text-slate-400">{row.areaNames}</span>
+                    <span className="ml-2 text-phx-sm font-normal text-slate-500">{row.areaNames}</span>
                   </td>
                   <td className="break-words px-3 py-2 text-slate-600">{row.line}</td>
                   <td className="px-3 py-2">
@@ -223,7 +223,7 @@ export function BrickCoverageRepTable({
                     {row.bricksCovered} / {row.bricksWithSales}
                   </td>
                   <td className={`px-3 py-2 text-right font-bold ${toneOf(row.brickCoveragePct).text}`}>{row.brickCoveragePct}%</td>
-                  <td className={`px-3 py-2 text-right font-bold ${row.offTerritoryBricks > 0 ? "text-amber-700" : "text-slate-400"}`}>
+                  <td className={`px-3 py-2 text-right font-bold ${row.offTerritoryBricks > 0 ? "text-amber-700" : "text-slate-500"}`}>
                     {row.offTerritoryBricks}
                   </td>
                   <td className="px-3 py-2 text-right text-slate-600">{row.checkins.toLocaleString("en-US")}</td>
@@ -328,7 +328,7 @@ export function BrickCoverageBlindSpotTable({ monthLabel, rows }: { monthLabel: 
                 <tr className="bg-white hover:bg-slate-50" key={`${row.repKey}-${row.brickName}-${index}`}>
                   <td className="break-words px-3 py-2 font-semibold text-slate-900">
                     {row.repName}
-                    <span className="ml-2 text-phx-sm font-normal text-slate-400">{row.line}</span>
+                    <span className="ml-2 text-phx-sm font-normal text-slate-500">{row.line}</span>
                   </td>
                   <td className="break-words px-3 py-2 font-semibold text-slate-900">{row.brickName}</td>
                   <td className="break-words px-3 py-2 text-slate-600">{row.areaName}</td>

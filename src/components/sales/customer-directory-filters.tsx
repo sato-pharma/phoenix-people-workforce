@@ -70,7 +70,7 @@ function MultiSelect({
         {count > 0 ? (
           <span className="bg-phx-accent px-1.5 text-xs font-black text-white">{count}</span>
         ) : (
-          <span className="text-xs font-normal text-slate-400">All</span>
+          <span className="text-xs font-normal text-slate-500">All</span>
         )}
         <ChevronDown className="h-4 w-4 text-slate-400 transition group-open:rotate-180" />
       </summary>
@@ -83,7 +83,7 @@ function MultiSelect({
           <button className="text-xs font-bold text-phx-accent hover:underline" onClick={onClear} type="button">Clear</button>
         </div>
         {options.length === 0 ? (
-          <p className="px-2 py-3 text-xs text-slate-400">No options.</p>
+          <p className="px-2 py-3 text-xs text-slate-500">No options.</p>
         ) : (
           options.map((option) => (
             <label

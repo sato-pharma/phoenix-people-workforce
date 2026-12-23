@@ -135,12 +135,12 @@ export function SharedDirectOrderReport({ token }: Props) {
       </header>
 
       <div className={`flex flex-wrap gap-4 border-b border-[#eef1f3] bg-slate-50 px-4 py-2.5 text-phx-sm ${adminRecessedDepthClassName}`}>
-        <span><span className="font-black uppercase tracking-wider text-slate-400">Rows </span>{rows.length.toLocaleString("en-US")}</span>
-        <span><span className="font-black uppercase tracking-wider text-slate-400">Total value </span>{money(total)}</span>
+        <span><span className="font-black uppercase tracking-wider text-slate-500">Rows </span>{rows.length.toLocaleString("en-US")}</span>
+        <span><span className="font-black uppercase tracking-wider text-slate-500">Total value </span>{money(total)}</span>
       </div>
 
       <PortalResponsiveDataList
-        empty={<p className="px-4 py-8 text-center text-sm text-slate-400">No direct orders in this report.</p>}
+        empty={<p className="px-4 py-8 text-center text-sm text-slate-500">No direct orders in this report.</p>}
         getKey={(r) => r.id}
         items={rows}
         renderCard={(r) => (
@@ -200,7 +200,7 @@ export function SharedDirectOrderReport({ token }: Props) {
           </PortalDesktopTable>
         )}
       />
-      <p className="border-t border-[#eef1f3] px-4 py-2 text-phx-xs text-slate-400">
+      <p className="border-t border-[#eef1f3] px-4 py-2 text-phx-xs text-slate-500">
         This view is read-only and reflects the data at the time shown above. Reload for the latest.
       </p>
     </section>

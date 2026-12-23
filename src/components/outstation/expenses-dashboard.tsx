@@ -273,7 +273,7 @@ function MonthlyComparison({ rows }: { rows: GroupRow[] }) {
       <div className="mt-4 overflow-hidden rounded-2xl border border-phx-line bg-white shadow-[0_12px_30px_rgba(15,23,42,0.05)]">
         <PortalResponsiveDataList
           breakpoint="lg"
-          empty={<p className="px-3 py-8 text-center text-sm font-semibold text-slate-400">No months in range.</p>}
+          empty={<p className="px-3 py-8 text-center text-sm font-semibold text-slate-500">No months in range.</p>}
           getKey={(row) => row.key}
           items={rows}
           renderCard={(row) => (
@@ -361,7 +361,7 @@ function SpecialistComparison({ rows }: { rows: GroupRow[] }) {
       <div className="mt-4 overflow-hidden rounded-2xl border border-phx-line bg-white shadow-[0_12px_30px_rgba(15,23,42,0.05)]">
         <PortalResponsiveDataList
           breakpoint="lg"
-          empty={<p className="px-3 py-8 text-center text-sm font-semibold text-slate-400">No specialists in range.</p>}
+          empty={<p className="px-3 py-8 text-center text-sm font-semibold text-slate-500">No specialists in range.</p>}
           getKey={(row) => row.key}
           items={rows.slice(0, 50)}
           renderCard={(row) => (

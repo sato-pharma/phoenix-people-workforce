@@ -118,7 +118,7 @@ export function CeoTopMoversTable({
   // there is no row to export.
   if (movers.length === 0) {
     return (
-      <div className="border border-slate-200 bg-slate-50/70 px-3 py-4 text-center text-phx-xs text-slate-400">
+      <div className="border border-slate-200 bg-slate-50/70 px-3 py-4 text-center text-phx-xs text-slate-500">
         {empty}
       </div>
     );

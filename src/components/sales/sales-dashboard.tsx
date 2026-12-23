@@ -808,7 +808,7 @@ function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }
       type="button"
     >
       {label}
-      <span className="text-slate-400">×</span>
+      <span className="text-slate-500">×</span>
     </button>
   );
 }

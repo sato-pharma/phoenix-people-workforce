@@ -646,7 +646,7 @@ function PeriodGrid({
             )}
             key={column.id}
           >
-            <dt className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-400">
+            <dt className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">
               {column.label}
               {columnIsToDate(column, currentPeriod) ? " to date" : ""}
             </dt>

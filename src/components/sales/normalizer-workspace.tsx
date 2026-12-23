@@ -198,7 +198,7 @@ function BulkAssignBar({ assignLabel, busy, onAssign, onSelectAll, options, sele
         />
         Select all {total.toLocaleString("en-US")}
       </label>
-      <span className={cn("font-semibold tabular-nums", selectedCount > 0 ? "text-orange-700" : "text-slate-400")}>
+      <span className={cn("font-semibold tabular-nums", selectedCount > 0 ? "text-orange-700" : "text-slate-500")}>
         {selectedCount.toLocaleString("en-US")} ticked
       </span>
       {selectedCount > 0 ? (
@@ -1050,7 +1050,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                         type="button"
                       >
                         {partTabLabel(part, parts)}
-                        <span className={i === activePart ? "text-orange-100" : "text-slate-400"}>{part.summary.totalRows.toLocaleString("en-US")}</span>
+                        <span className={i === activePart ? "text-orange-100" : "text-slate-500"}>{part.summary.totalRows.toLocaleString("en-US")}</span>
                       </button>
                     ))}
                   </div>

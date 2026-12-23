@@ -224,7 +224,7 @@ function Tracking({ tracks, teamGaps }: { tracks: RepTrack[]; teamGaps: TeamGap[
                       {remark.latest ? (
                         <span className={cn("border px-1.5 py-0.5 text-xs font-bold", RATING_SWATCH[remark.latest])}>{CALL_RATING_LABELS[remark.latest]}</span>
                       ) : (
-                        <span className="text-xs text-slate-400">Not rated</span>
+                        <span className="text-xs text-slate-500">Not rated</span>
                       )}
                       {remark.trend ? (
                         <span aria-label={TREND_LABEL[remark.trend]} className="w-4 text-center text-xs text-slate-600" role="img" title={TREND_LABEL[remark.trend]}>

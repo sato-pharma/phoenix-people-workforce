@@ -547,7 +547,7 @@ function DeductionDaysEditor({
                 <div
                   className={[
                     "px-1 pb-1 text-center text-phx-sm font-black uppercase tracking-[0.06em]",
-                    index === FRIDAY_COLUMN ? "text-orange-500" : "text-slate-400",
+                    index === FRIDAY_COLUMN ? "text-orange-500" : "text-slate-500",
                   ].join(" ")}
                   key={label}
                 >
@@ -577,7 +577,7 @@ function DeductionDaysEditor({
                       "flex h-9 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 whitespace-nowrap border text-xs font-bold tabular-nums transition sm:min-w-[2.4rem] sm:flex-row sm:gap-1",
                       checked
                         ? "border-orange-400 bg-white text-slate-900"
-                        : "border-slate-200 bg-slate-100 text-slate-400 line-through",
+                        : "border-slate-200 bg-slate-100 text-slate-500 line-through",
                     ].join(" ")}
                     key={date}
                     title={date}
@@ -598,7 +598,7 @@ function DeductionDaysEditor({
               on the job title (isFieldWorkforceWeeklyOff), so it is deliberately
               not tinted here rather than asserting a rule that is wrong for half
               the company. */}
-          <p className="text-phx-sm font-semibold uppercase tracking-[0.08em] text-slate-400">
+          <p className="text-phx-sm font-semibold uppercase tracking-[0.08em] text-slate-500">
             Tickable days are the ones detected · greyed days were not flagged · Friday column tinted
           </p>
         </div>
@@ -2131,7 +2131,7 @@ function AddManualDeduction({
               ))}
             </ul>
           ) : null}
-          {searching ? <span className="text-phx-sm font-semibold text-slate-400">Searching…</span> : null}
+          {searching ? <span className="text-phx-sm font-semibold text-slate-500">Searching…</span> : null}
         </label>
 
         <label className="flex flex-col gap-1">
@@ -2758,7 +2758,7 @@ function CategoryTab({
                           ) : row.unit === "days" ? (
                             <p>
                               <span className={narrowed ? "font-black text-orange-600" : ""}>{appliedDays}</span>
-                              {narrowed ? <span className="text-xs text-slate-400"> of {row.rawValue}</span> : null}
+                              {narrowed ? <span className="text-xs text-slate-500"> of {row.rawValue}</span> : null}
                               <span className="text-xs text-slate-500"> {plural(narrowed ? row.rawValue : appliedDays, "day")}</span>
                             </p>
                           ) : null}
@@ -3094,7 +3094,7 @@ function PublicationPanel({
         </p>
       ) : null}
       {publications && publications.length > 1 ? (
-        <p className="mt-2 text-phx-xs text-slate-400">{publications.length - 1} prior {plural(publications.length - 1, "publication")} superseded — full history preserved for audit.</p>
+        <p className="mt-2 text-phx-xs text-slate-500">{publications.length - 1} prior {plural(publications.length - 1, "publication")} superseded — full history preserved for audit.</p>
       ) : null}
     </div>
   );
@@ -3654,7 +3654,7 @@ function MasterExportBar({ monthKey }: { monthKey: string }) {
             button instead. A workbook with no rows in it is not an answer to
             "which of these did I ask for". */}
         {!loading && !error && filtered && matching === 0 ? (
-          <span className="inline-flex cursor-not-allowed items-center gap-1.5 whitespace-nowrap border border-slate-200 bg-slate-50 px-3 py-1.5 text-phx-xs font-black uppercase tracking-[0.08em] text-slate-400">
+          <span className="inline-flex cursor-not-allowed items-center gap-1.5 whitespace-nowrap border border-slate-200 bg-slate-50 px-3 py-1.5 text-phx-xs font-black uppercase tracking-[0.08em] text-slate-500">
             <Download className="h-3.5 w-3.5" />
             Nothing to export
           </span>
@@ -3935,7 +3935,7 @@ export function DeductionsWorkspace({
             <div className="flex flex-wrap items-center gap-2 px-4 py-2.5" key={run.key}>
               <span className="text-sm font-semibold text-slate-800">{run.label}</span>
               <span className="ml-auto text-sm font-semibold">
-                {run.state === "pending" ? <span className="text-slate-400">Waiting…</span> : null}
+                {run.state === "pending" ? <span className="text-slate-500">Waiting…</span> : null}
                 {run.state === "running" ? <span className="text-orange-600">Running…</span> : null}
                 {run.state === "done" ? (
                   <span className={run.warnings && run.warnings.length > 0 ? "text-amber-700" : "text-emerald-700"}>

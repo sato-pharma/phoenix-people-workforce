@@ -56,7 +56,7 @@ export function RepCountersTable({ data }: Props) {
     return (
       <section className={`border border-phx-line bg-white px-4 py-8 text-center ${adminSoftDepthClassName}`}>
         <p className="text-sm font-bold text-slate-600">{emptyReason}</p>
-        <p className="mt-1 text-phx-sm text-slate-400">
+        <p className="mt-1 text-phx-sm text-slate-500">
           Counters appear here as soon as a direct order is held or expires.
         </p>
       </section>

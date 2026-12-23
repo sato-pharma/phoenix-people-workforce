@@ -724,7 +724,7 @@ export function PlanDoctorsTable({
                   {kind === "weekly" ? (
                     <>
                       <td className="px-3 py-2 text-slate-600">{cairoDate(row.planDate)}</td>
-                      <td className="px-3 py-2 text-slate-400">{row.ampm ?? "—"}</td>
+                      <td className="px-3 py-2 text-slate-500">{row.ampm ?? "—"}</td>
                     </>
                   ) : (
                     <td className="px-3 py-2 font-black text-slate-900">{row.frequency == null ? "—" : row.frequency}</td>
@@ -735,11 +735,11 @@ export function PlanDoctorsTable({
                   </td>
                   <td className={`px-3 py-2 font-black ${gradeClass(row.grade)}`}>{row.grade ?? "—"}</td>
                   <td className="px-3 py-2 text-slate-600">{row.speciality ?? "Unspecified"}</td>
-                  <td className="px-3 py-2 text-slate-400">{row.region ?? "—"}</td>
+                  <td className="px-3 py-2 text-slate-500">{row.region ?? "—"}</td>
                   {/* Same treatment as tab one: the address is long and genuinely needed, and is
                       never truncated with an ellipsis (owner's standing rule) — its column gets the
                       widest share of the table-fixed colgroup and long values wrap to fit main. */}
-                  <td className={`px-3 py-2 ${row.address ? "text-slate-600" : "text-slate-400"}`}>
+                  <td className={`px-3 py-2 ${row.address ? "text-slate-600" : "text-slate-500"}`}>
                     {addressText(row)}
                   </td>
                 </tr>

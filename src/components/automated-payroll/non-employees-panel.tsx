@@ -556,7 +556,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
           </tbody>
         </table>
         {rows.length === 0 && newRows.length === 0 ? (
-          <p className="border-t border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-400">
+          <p className="border-t border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500">
             No {partLabel} non-employees this month.
           </p>
         ) : null}
@@ -737,7 +737,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
         ))}
 
         {rows.length === 0 && newRows.length === 0 ? (
-          <div className="border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-400">
+          <div className="border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500">
             No {partLabel} non-employees this month.
           </div>
         ) : null}

@@ -291,7 +291,7 @@ export function TestAccountsManager({ initial, initialError }: Props) {
             Make test account
           </Button>
         </div>
-        <p className="mt-2 text-phx-sm text-slate-400">
+        <p className="mt-2 text-phx-sm text-slate-500">
           Only people with an active employee-portal login can be chosen, so a test account always opens in the employee portal.
         </p>
       </Card>
@@ -324,7 +324,7 @@ export function TestAccountsManager({ initial, initialError }: Props) {
                   <tr className="align-top" key={account.loginId}>
                     <td className="break-words py-3 pr-4">
                       <p className="font-semibold text-slate-900">{account.loginId}</p>
-                      {account.updatedAt ? <p className="text-phx-xs text-slate-400">{`Changed ${cairoDateTime(account.updatedAt)}`}</p> : null}
+                      {account.updatedAt ? <p className="text-phx-xs text-slate-500">{`Changed ${cairoDateTime(account.updatedAt)}`}</p> : null}
                     </td>
                     <td className="break-words py-3 pr-4">{worksAs(account)}</td>
                     <td className="break-words py-3 pr-4 text-slate-700">{status(account)}</td>

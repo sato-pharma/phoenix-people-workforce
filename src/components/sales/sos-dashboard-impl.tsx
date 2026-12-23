@@ -116,7 +116,7 @@ function ValueTooltip({ active, payload, label }: { active?: boolean; payload?: 
   if (!active || !payload || payload.length === 0) return null;
   return (
     <div className="rounded-[6px] border border-slate-200 bg-white p-3 shadow-xl">
-      <p className="mb-1 text-phx-sm font-black uppercase tracking-wider text-slate-400">{String(label ?? "")}</p>
+      <p className="mb-1 text-phx-sm font-black uppercase tracking-wider text-slate-500">{String(label ?? "")}</p>
       <div className="space-y-1.5">
         {payload.map((entry, index) => {
           const name = String(entry.name ?? "");
@@ -206,7 +206,7 @@ function KpiTile({
         <span className="text-2xl font-black tabular-nums leading-none text-slate-900">{value}</span>
         <DeltaChip delta={delta} invert={invertDelta} />
       </div>
-      <p className="mt-1.5 text-phx-xs font-semibold text-slate-400 whitespace-nowrap">{sub}</p>
+      <p className="mt-1.5 text-phx-xs font-semibold text-slate-500 whitespace-nowrap">{sub}</p>
     </div>
   );
 }

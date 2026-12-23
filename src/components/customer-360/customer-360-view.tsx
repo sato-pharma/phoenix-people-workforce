@@ -22,7 +22,7 @@ function Section({
   return (
     <section className="border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
       <div className="mb-3 flex items-start gap-2">
-        <span aria-hidden className="mt-0.5 text-slate-400">
+        <span aria-hidden className="mt-0.5 text-slate-500">
           {icon}
         </span>
         <div className="min-w-0">

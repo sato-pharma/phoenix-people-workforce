@@ -87,7 +87,7 @@ export function ProbationScorecardLauncher({
             {probationers.length} {probationers.length === 1 ? "rep" : "reps"}
           </span>
         </span>
-        <span className="text-xs text-slate-400">{open ? "Hide" : "Show"}</span>
+        <span className="text-xs text-slate-500">{open ? "Hide" : "Show"}</span>
       </button>
 
       {open && (

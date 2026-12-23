@@ -72,7 +72,7 @@ export function PrivateCalendarReviewRequestThread({
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-2.5">
         <MessageSquare className="h-4 w-4 shrink-0 text-slate-400" />
         <span className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">Conversation</span>
-        <span className="text-phx-xs font-bold text-slate-400">
+        <span className="text-phx-xs font-bold text-slate-500">
           {request.messages.length + 1} message{request.messages.length === 0 ? "" : "s"}
         </span>
       </div>
@@ -85,7 +85,7 @@ export function PrivateCalendarReviewRequestThread({
           <p className="mt-1 text-phx-xs font-semibold text-slate-500 [overflow-wrap:anywhere]">
             Where to verify: {request.claimSourceText}
           </p>
-          <p className="mt-1 text-phx-xs font-semibold text-slate-400">{cairoDateTime(request.createdAt)}</p>
+          <p className="mt-1 text-phx-xs font-semibold text-slate-500">{cairoDateTime(request.createdAt)}</p>
         </div>
 
         {request.messages.map((message) => {
@@ -104,7 +104,7 @@ export function PrivateCalendarReviewRequestThread({
                 {authorLabel(message, viewerIsAuthor)}
               </p>
               <p className="mt-1 text-sm font-semibold text-slate-800 [overflow-wrap:anywhere]">{message.body}</p>
-              <p className="mt-1 text-phx-xs font-semibold text-slate-400">{cairoDateTime(message.createdAt)}</p>
+              <p className="mt-1 text-phx-xs font-semibold text-slate-500">{cairoDateTime(message.createdAt)}</p>
             </div>
           );
         })}
@@ -119,7 +119,7 @@ export function PrivateCalendarReviewRequestThread({
               <p className="mt-1 text-sm font-semibold text-slate-800 [overflow-wrap:anywhere]">{request.decisionNote}</p>
             ) : null}
             {request.decidedAt ? (
-              <p className="mt-1 text-phx-xs font-semibold text-slate-400">{cairoDateTime(request.decidedAt)}</p>
+              <p className="mt-1 text-phx-xs font-semibold text-slate-500">{cairoDateTime(request.decidedAt)}</p>
             ) : null}
           </div>
         ) : null}

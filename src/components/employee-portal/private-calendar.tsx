@@ -1754,7 +1754,7 @@ export function PrivateCalendar({
             <section className={selectedExceptions.length > 0 ? "min-w-0" : "min-w-0 xl:col-span-2"}>
               {timelineItems.length === 0 ? (
                 <div className="flex flex-col items-center justify-center gap-2 border border-dashed border-slate-200 bg-slate-50/60 py-10 text-center">
-                  <p className="text-sm font-semibold text-slate-400">No calendar items for this day.</p>
+                  <p className="text-sm font-semibold text-slate-500">No calendar items for this day.</p>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -1992,7 +1992,7 @@ function KeyFigures({
         <div id="private-calendar-key-figures">
           {/* Row one — every visit, per colour, AM · PM · Pharmacies apart. */}
           <div className="border-t border-slate-100 bg-white px-4 py-3">
-            <p className="mb-2 text-phx-sm font-black uppercase tracking-[0.14em] text-slate-400">Visits · AM, PM and PH counted apart</p>
+            <p className="mb-2 text-phx-sm font-black uppercase tracking-[0.14em] text-slate-500">Visits · AM, PM and PH counted apart</p>
             <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {privateCalendarVisitKinds.map((kind) => {
               const split = visits?.[kind];
@@ -2011,7 +2011,7 @@ function KeyFigures({
           </div>
           {/* Row two — every other kind of day. */}
           <div className="border-t border-slate-100 bg-slate-50 px-4 py-3">
-            <p className="mb-2 text-phx-sm font-black uppercase tracking-[0.14em] text-slate-400">Days</p>
+            <p className="mb-2 text-phx-sm font-black uppercase tracking-[0.14em] text-slate-500">Days</p>
             <div className="grid grid-cols-2 gap-2 min-[560px]:grid-cols-3 lg:grid-cols-6 xl:grid-cols-12">
             <KeyFigure big label="Attendance" ready={sourceReadiness.attendance} swatch={kindSwatchColor("attendance")} value={String(summary.attendance)} />
             <KeyFigure big label="Vacations" ready={sourceReadiness.vacation} swatch={kindSwatchColor("vacation")} value={String(summary.vacation)} />
@@ -2039,7 +2039,7 @@ function TeamSummaryPanel({ rows }: { rows: PrivateCalendarWorkspace["teamSummar
     <section className={`overflow-hidden border border-slate-200 bg-white ${adminPanelDepthClassName}`}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
         <div>
-          <div className="flex items-center gap-2 text-phx-xs font-black uppercase tracking-[0.14em] text-slate-400">
+          <div className="flex items-center gap-2 text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">
             Manager Team Calendar
           </div>
           <h3 className="mt-1 text-lg font-black text-slate-950">Visible employees snapshot</h3>
@@ -2241,8 +2241,8 @@ function TimelineItem({
               <FileSearch className="h-3 w-3" />
               Source trace
             </summary>
-            <p className="mt-1 break-words text-phx-xs font-semibold text-slate-400">{item.sourceSystem}{item.sourceTable ? ` · ${item.sourceTable}` : ""}</p>
-            {item.sourceRecordId ? <p className="break-all font-mono text-phx-xs text-slate-400">ID: {item.sourceRecordId}</p> : null}
+            <p className="mt-1 break-words text-phx-xs font-semibold text-slate-500">{item.sourceSystem}{item.sourceTable ? ` · ${item.sourceTable}` : ""}</p>
+            {item.sourceRecordId ? <p className="break-all font-mono text-phx-xs text-slate-500">ID: {item.sourceRecordId}</p> : null}
           </details>
         ) : null}
       </div>

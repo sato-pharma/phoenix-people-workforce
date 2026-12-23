@@ -60,11 +60,11 @@ function PlanActualCards({ className, rows }: { className: string; rows: readonl
         <article className={`grid min-w-0 gap-2 border border-slate-200 bg-white px-3 py-3 ${adminSoftDepthClassName}`} key={row.key}>
           <HalfText half={row.half} />
           <div className="grid min-w-0 gap-1">
-            <p className="text-phx-sm font-black uppercase tracking-[0.14em] text-slate-400">Plan</p>
+            <p className="text-phx-sm font-black uppercase tracking-[0.14em] text-slate-500">Plan</p>
             <PlanCell row={row} />
           </div>
           <div className="grid min-w-0 gap-1 border-t border-slate-100 pt-2">
-            <p className="text-phx-sm font-black uppercase tracking-[0.14em] text-slate-400">Actual</p>
+            <p className="text-phx-sm font-black uppercase tracking-[0.14em] text-slate-500">Actual</p>
             <ActualCell row={row} />
           </div>
         </article>

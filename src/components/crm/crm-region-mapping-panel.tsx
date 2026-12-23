@@ -469,7 +469,7 @@ export function CrmRegionMappingPanel({
                     </td>
                     <td className="break-words px-3 py-2.5">
                       {isPlanOnly(region) ? (
-                        <span className="text-xs text-slate-400">No visits to open</span>
+                        <span className="text-xs text-slate-500">No visits to open</span>
                       ) : (
                         <button
                           type="button"

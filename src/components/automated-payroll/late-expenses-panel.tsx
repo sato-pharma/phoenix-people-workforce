@@ -287,7 +287,7 @@ export function LateExpensesPanel({ month, year, stepDirty, onChanged }: Props) 
           </div>
         </>
       ) : error ? null : (
-        <div className="text-sm text-slate-400">No approved trip is waiting from a month already paid.</div>
+        <div className="text-sm text-slate-500">No approved trip is waiting from a month already paid.</div>
       )}
     </div>
   );

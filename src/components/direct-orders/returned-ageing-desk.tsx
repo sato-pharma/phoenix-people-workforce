@@ -70,7 +70,7 @@ export function ReturnedAgeingDesk({ rows }: Props) {
     return (
       <section className={`border border-phx-line bg-white px-4 py-8 text-center ${adminSoftDepthClassName}`}>
         <p className="text-sm font-bold text-slate-600">No returned orders waiting.</p>
-        <p className="mt-1 text-phx-sm text-slate-400">
+        <p className="mt-1 text-phx-sm text-slate-500">
           Every order sent back to a rep has been answered, resubmitted or cancelled.
         </p>
       </section>
@@ -169,7 +169,7 @@ export function ReturnedAgeingDesk({ rows }: Props) {
             <p className="mt-2 whitespace-pre-line break-words border-l-2 border-slate-300 pl-2 text-phx-sm text-slate-700" dir="auto">
               {row.returnReason || "No reason was recorded."}
             </p>
-            <p className="mt-1 text-phx-xs text-slate-400">Returned {cairoStamp(row.returnedAt)}</p>
+            <p className="mt-1 text-phx-xs text-slate-500">Returned {cairoStamp(row.returnedAt)}</p>
           </article>
         ))}
       </div>

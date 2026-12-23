@@ -112,7 +112,7 @@ function ProductMultiSelect({
           <div className="max-h-64 overflow-y-auto">
             {byLine.map(({ line, items }) => (
               <div key={line}>
-                <p className="sticky top-0 bg-slate-50 px-3 py-1 text-phx-sm font-bold uppercase tracking-wider text-slate-400">
+                <p className="sticky top-0 bg-slate-50 px-3 py-1 text-phx-sm font-bold uppercase tracking-wider text-slate-500">
                   {line}
                 </p>
                 {items.map((p) => (
@@ -133,7 +133,7 @@ function ProductMultiSelect({
               </div>
             ))}
             {byLine.length === 0 && (
-              <p className="p-3 text-center text-xs text-slate-400">No products match.</p>
+              <p className="p-3 text-center text-xs text-slate-500">No products match.</p>
             )}
           </div>
           {selected.length > 0 && (
@@ -373,7 +373,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
                   <tr key={row.loginId} className={cn(portalStackingRowClassName, "align-top")}>
                     <PortalStackingCell className="py-3 pr-4" label="User">
                       <p className="font-medium text-slate-900">{row.displayName ?? row.fullName ?? row.loginId}</p>
-                      <p className="text-phx-xs text-slate-400">
+                      <p className="text-phx-xs text-slate-500">
                         {row.loginId}
                       </p>
                     </PortalStackingCell>
@@ -400,7 +400,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
                               </button>
                             ))}
                           </div>
-                          <p className="mt-1 text-phx-sm text-slate-400">
+                          <p className="mt-1 text-phx-sm text-slate-500">
                             Click to toggle. Empty = role default.
                           </p>
                         </PortalStackingCell>
@@ -410,7 +410,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
                             products={initialProducts}
                             selected={editState.productCodes}
                           />
-                          <p className="mt-1 text-phx-sm text-slate-400">Empty = no restriction.</p>
+                          <p className="mt-1 text-phx-sm text-slate-500">Empty = no restriction.</p>
                         </PortalStackingCell>
                         <PortalStackingCell className="py-3 pr-4" label="Sales scope">
                           <select
@@ -473,7 +473,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
                               ))}
                             </div>
                           ) : (
-                            <span className="text-phx-xs text-slate-400">role default</span>
+                            <span className="text-phx-xs text-slate-500">role default</span>
                           )}
                         </PortalStackingCell>
                         <PortalStackingCell className="py-3 pr-4" label="Product codes">
@@ -490,7 +490,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
                               <span className="text-phx-xs text-red-500">sees nothing</span>
                             )
                           ) : (
-                            <span className="text-phx-xs text-slate-400">no restriction</span>
+                            <span className="text-phx-xs text-slate-500">no restriction</span>
                           )}
                         </PortalStackingCell>
                         <PortalStackingCell className="py-3 pr-4" label="Sales scope">
@@ -499,7 +499,7 @@ export function ScopeVisibilityManager({ initialData, initialError, initialProdu
                               {row.salesScopeOverride}
                             </Badge>
                           ) : (
-                            <span className="text-phx-xs text-slate-400">role default</span>
+                            <span className="text-phx-xs text-slate-500">role default</span>
                           )}
                         </PortalStackingCell>
                         <PortalStackingCell className="py-3" label="Actions">

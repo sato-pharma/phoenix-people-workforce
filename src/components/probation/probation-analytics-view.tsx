@@ -130,7 +130,7 @@ export function ProbationAnalyticsView({ data }: { data: OutcomesAnalytics }) {
       <section className="rounded-lg border border-slate-200 bg-white">
         <h2 className="border-b border-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-700">
           Evaluator predictiveness
-          <span className="ml-2 font-normal text-slate-400">
+          <span className="ml-2 font-normal text-slate-500">
             how often a feedback recommendation matched the eventual decision
           </span>
         </h2>

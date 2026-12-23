@@ -142,7 +142,7 @@ export function CandidateCommentThread({
                   {personLabel(comment.authorName, UNNAMED_AUTHOR_LABEL)}
                   {comment.authorJobTitle ? ` · ${comment.authorJobTitle}` : ""}
                 </span>
-                <span className="whitespace-nowrap text-phx-xs text-slate-400">{cairoDateTime(comment.createdAt)}</span>
+                <span className="whitespace-nowrap text-phx-xs text-slate-500">{cairoDateTime(comment.createdAt)}</span>
               </div>
               {/* dir="auto" per line: this is single-language free text, which is the case where
                   block-level auto is correct and is already house style here. */}

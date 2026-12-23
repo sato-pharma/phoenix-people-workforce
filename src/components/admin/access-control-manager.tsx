@@ -1035,7 +1035,7 @@ export function AccessControlManager({
               { label: "Sensitive actions", value: "Confirmed + audited" },
             ].map((item) => (
               <div className="rounded-lg border border-slate-200 bg-white/80 px-3 py-2 shadow-sm" key={item.label}>
-                <p className="text-phx-sm font-bold uppercase tracking-wider text-slate-400">{item.label}</p>
+                <p className="text-phx-sm font-bold uppercase tracking-wider text-slate-500">{item.label}</p>
                 <p className="mt-1 text-sm font-semibold text-slate-800">{item.value}</p>
               </div>
             ))}
@@ -1999,7 +1999,7 @@ export function AccessControlManager({
                   </div>
                 ))}
                 {(data?.auditLogs ?? []).length === 0 && (
-                  <p className="py-8 text-center text-sm text-slate-400">No audit logs found.</p>
+                  <p className="py-8 text-center text-sm text-slate-500">No audit logs found.</p>
                 )}
               </div>
             )}
@@ -2019,14 +2019,14 @@ export function AccessControlManager({
               </p>
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-xs font-medium uppercase tracking-wider text-slate-400">Why this is hidden</p>
+                  <p className="text-xs font-medium uppercase tracking-wider text-slate-500">Why this is hidden</p>
                   <p className="mt-2 text-sm leading-5 text-slate-500">
                     User management, permission overrides, and audit history are only loaded after a successful
                     authorization check.
                   </p>
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-xs font-medium uppercase tracking-wider text-slate-400">What to do next</p>
+                  <p className="text-xs font-medium uppercase tracking-wider text-slate-500">What to do next</p>
                   <p className="mt-2 text-sm leading-5 text-slate-500">
                     Have an administrator grant access, then refresh this page to load the live dashboard and controls.
                   </p>

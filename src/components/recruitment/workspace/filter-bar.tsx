@@ -102,7 +102,7 @@ function FilterGroup({ children, hint, legend }: { children: ReactNode; hint?: s
       <legend className="sr-only">{legend}</legend>
       <div aria-hidden className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
         <span className={phxLabelTextClassName}>{legend}</span>
-        {hint ? <span className="text-phx-xs font-semibold text-slate-400">{hint}</span> : null}
+        {hint ? <span className="text-phx-xs font-semibold text-slate-500">{hint}</span> : null}
       </div>
       <div className="flex flex-wrap gap-1.5">{children}</div>
     </fieldset>
@@ -172,7 +172,7 @@ function KeepHideTile({
           {label}
         </span>
         {count !== undefined && count !== null ? (
-          <span className={cn("shrink-0 tabular-nums font-semibold", state === "hide" ? "text-rose-500" : "text-slate-400")}>{NUMBER.format(count)}</span>
+          <span className={cn("shrink-0 tabular-nums font-semibold", state === "hide" ? "text-rose-500" : "text-slate-500")}>{NUMBER.format(count)}</span>
         ) : null}
       </button>
       <button

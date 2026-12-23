@@ -1201,7 +1201,7 @@ export function OutstationRequestsAdmin({
                 on desktop; View and Edit are real buttons, so they cannot nest inside it. */}
             <div className="divide-y divide-slate-100 md:hidden">
               {filtered.length === 0 ? (
-                <p className="px-4 py-8 text-center text-sm font-semibold text-slate-400">
+                <p className="px-4 py-8 text-center text-sm font-semibold text-slate-500">
                   No requests match these filters.
                 </p>
               ) : (

@@ -324,7 +324,7 @@ export function ValidatedCustomerRegister() {
                         {row.duplicateCount > 0 ? (
                           <Badge variant="danger">{row.duplicateCount} same name</Badge>
                         ) : (
-                          <span className="font-semibold text-slate-400">None</span>
+                          <span className="font-semibold text-slate-500">None</span>
                         )}
                       </td>
                       <td className="px-4 py-3">{statusBadge(row)}</td>

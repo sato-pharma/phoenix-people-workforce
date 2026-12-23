@@ -244,7 +244,7 @@ function IntelField({
     <div className={`flex min-w-0 flex-col gap-1 bg-white px-3 py-3 sm:px-7 sm:py-4 ${className}`}>
       <div className="flex items-center gap-1.5">
         <Icon className="h-3 w-3 shrink-0 text-orange-600" />
-        <span className="text-phx-xs font-black uppercase tracking-[0.18em] text-slate-400">{label}</span>
+        <span className="text-phx-xs font-black uppercase tracking-[0.18em] text-slate-500">{label}</span>
       </div>
       {/* Wraps rather than clips. The old value carried `whitespace-nowrap` inside an
           `overflow-hidden` band, which is the blindness the golden rule names: a long manager name
@@ -573,7 +573,7 @@ export function KeycardGrid({ cards }: { cards: Keycard[] }) {
             <span className="flex h-7 w-7 shrink-0 items-center justify-center bg-slate-900 text-white">
               <card.icon className="h-3.5 w-3.5" />
             </span>
-            <p className="min-w-0 break-words text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-400">
+            <p className="min-w-0 break-words text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">
               {card.label}
             </p>
           </div>
@@ -717,7 +717,7 @@ export function RankingPanel({
                         and the old ellipsis cut most of them off on a phone. */}
                     <p className="break-words text-sm font-semibold leading-snug text-slate-800">{row.name}</p>
                     {showManager && row.managerName ? (
-                      <p className="break-words text-phx-xs font-medium uppercase leading-snug tracking-wide text-slate-400">
+                      <p className="break-words text-phx-xs font-medium uppercase leading-snug tracking-wide text-slate-500">
                         {row.managerName}
                       </p>
                     ) : null}
@@ -732,7 +732,7 @@ export function RankingPanel({
                       </div>
                     </>
                   ) : (
-                    <p className="break-words text-right text-phx-xs font-bold uppercase leading-snug tracking-wide text-slate-400">
+                    <p className="break-words text-right text-phx-xs font-bold uppercase leading-snug tracking-wide text-slate-500">
                       No target
                     </p>
                   )}
@@ -753,13 +753,13 @@ export function RankingPanel({
                 <div className="min-w-0">
                   <p className="break-words text-sm font-semibold leading-snug text-slate-800">{person.name}</p>
                   {person.note ? (
-                    <p className="break-words text-phx-xs font-medium uppercase leading-snug tracking-wide text-slate-400">
+                    <p className="break-words text-phx-xs font-medium uppercase leading-snug tracking-wide text-slate-500">
                       {person.note}
                     </p>
                   ) : null}
                 </div>
               </div>
-              <p className="w-24 shrink-0 break-words text-right text-phx-xs font-bold uppercase leading-snug tracking-wide text-slate-400">
+              <p className="w-24 shrink-0 break-words text-right text-phx-xs font-bold uppercase leading-snug tracking-wide text-slate-500">
                 {NO_PUBLISHED_MONTH}
               </p>
             </div>
@@ -989,7 +989,7 @@ function RepTile({
         <div className="flex items-baseline gap-2">
           <span className="text-phx-sm font-bold uppercase tracking-[0.1em] text-slate-500">{label}</span>
           {meta && (
-            <span className="ml-auto whitespace-nowrap text-phx-xs font-bold uppercase tracking-[0.08em] text-slate-400">{meta}</span>
+            <span className="ml-auto whitespace-nowrap text-phx-xs font-bold uppercase tracking-[0.08em] text-slate-500">{meta}</span>
           )}
         </div>
         <div className="mt-2">{children}</div>
@@ -1157,7 +1157,7 @@ function RepFact({ label, value, tone }: { label: string; value: string; tone?: 
   // and on a fixed grid an odd count left a solid grey cell — the "empty square" the owner banned.
   return (
     <div className="min-w-0 grow basis-[calc(50%-1px)] bg-white px-3 py-2 sm:basis-[calc(33.333%-1px)]">
-      <dt className="text-phx-sm font-bold uppercase tracking-[0.08em] text-slate-400">{label}</dt>
+      <dt className="text-phx-sm font-bold uppercase tracking-[0.08em] text-slate-500">{label}</dt>
       <dd className={`mt-0.5 break-words text-phx-md font-bold tabular-nums ${tone ?? "text-slate-900"}`}>{value}</dd>
     </div>
   );

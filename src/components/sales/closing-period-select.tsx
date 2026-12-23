@@ -122,7 +122,7 @@ export function ClosingPeriodSelect({
         </div>
 
         {ordered.length === 0 ? (
-          <p className="px-2 py-3 text-xs text-slate-400">No closed month has been validated yet.</p>
+          <p className="px-2 py-3 text-xs text-slate-500">No closed month has been validated yet.</p>
         ) : (
           <>
             {multi ? (

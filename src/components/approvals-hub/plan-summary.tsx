@@ -29,7 +29,7 @@ export function PlanCompositionSummary({ composition }: { composition: PlanCompo
       </header>
       <div className="flex flex-wrap items-center gap-2 px-4 py-3">
         {chips.length === 0 ? (
-          <span className="text-sm text-slate-400">No activities planned.</span>
+          <span className="text-sm text-slate-500">No activities planned.</span>
         ) : (
           chips.map((c) => (
             <span

@@ -341,7 +341,7 @@ export function StuckApprovalsPanel({
           mid-workflow.
         </p>
         {canCloseStrandedDirectOrders ? null : (
-          <p className="mt-2 text-xs text-slate-400">
+          <p className="mt-2 text-xs text-slate-500">
             Stranded direct orders and vacation requests are listed for a Super Admin only, because
             closing one decides the request rather than re-routing it.
           </p>

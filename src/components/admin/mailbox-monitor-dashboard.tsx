@@ -748,7 +748,7 @@ export function MailboxMonitorDashboard({
                           <span className={cn("min-w-0 break-words text-sm", summary.seen ? "text-slate-600" : "font-semibold text-slate-900")} dir="auto">
                             {summary.fromName || summary.fromAddress || "Unknown sender"}
                           </span>
-                          <span className="shrink-0 text-phx-xs text-slate-400">{formatCairo(summary.date)}</span>
+                          <span className="shrink-0 text-phx-xs text-slate-500">{formatCairo(summary.date)}</span>
                         </div>
                         <div className="flex items-center gap-1.5">
                           {summary.hasAttachments ? <Paperclip className="h-3 w-3 shrink-0 text-slate-400" /> : null}

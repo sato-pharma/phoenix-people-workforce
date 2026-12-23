@@ -49,17 +49,17 @@ function ExampleMobileCard({ row, index }: { row: PediaPolicyExample; index: num
       </p>
       <dl className="mt-2 grid grid-cols-3 gap-2 border-t border-slate-100 pt-2">
         <div className="min-w-0">
-          <dt className="text-phx-xs font-bold uppercase tracking-[0.1em] text-slate-400">Sato half</dt>
+          <dt className="text-phx-xs font-bold uppercase tracking-[0.1em] text-slate-500">Sato half</dt>
           <dd className="font-mono text-phx-sm font-black tabular-nums text-slate-900">
             {row.satoHalfWithheld ? "0" : amount(row.satoHalfAmount)}
           </dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-phx-xs font-bold uppercase tracking-[0.1em] text-slate-400">Total half</dt>
+          <dt className="text-phx-xs font-bold uppercase tracking-[0.1em] text-slate-500">Total half</dt>
           <dd className="font-mono text-phx-sm font-black tabular-nums text-slate-900">{amount(row.totalHalfAmount)}</dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-phx-xs font-bold uppercase tracking-[0.1em] text-slate-400">Paid</dt>
+          <dt className="text-phx-xs font-bold uppercase tracking-[0.1em] text-slate-500">Paid</dt>
           <dd className="font-mono text-phx-sm font-black tabular-nums text-slate-900">{amount(row.payoutAmount)}</dd>
         </div>
       </dl>
@@ -91,7 +91,7 @@ export function PediaIncentivePolicyExamplesCard() {
       </ol>
 
       <div className="mt-5 border-t border-slate-200 pt-4">
-        <p className="text-phx-sm font-bold uppercase tracking-[0.14em] text-slate-400">Worked examples</p>
+        <p className="text-phx-sm font-bold uppercase tracking-[0.14em] text-slate-500">Worked examples</p>
         <p className="mt-1 text-phx-sm leading-relaxed text-slate-600">
           Every example uses a basic salary of EGP {basic}, so one half is worth EGP {basic} at 100% and
           the semester incentive is EGP {amount(PEDIA_POLICY_EXAMPLE_BASIC_SALARY * 2)}. Amounts are in

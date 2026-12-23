@@ -251,7 +251,7 @@ export function DatabaseValidationTab({
             {headerRows.map((r) => (
               <div className="border border-phx-line bg-white p-3" key={r.distributorCode}>
                 <p className="break-words text-sm font-bold text-[#0B0B0B]">{r.distributorName}</p>
-                <p className="break-words text-phx-sm font-semibold text-slate-400">{distrubLabel} {r.cells.distrub ?? r.distributorCode}</p>
+                <p className="break-words text-phx-sm font-semibold text-slate-500">{distrubLabel} {r.cells.distrub ?? r.distributorCode}</p>
                 <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
                   {headerGroups.map((g) => (
                     <div className="min-w-0" key={g.title}>

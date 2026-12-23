@@ -129,7 +129,7 @@ export function ActionsWorkspace({
           scroller. */}
       {movedOutQueues && movedOutQueues.length > 0 ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border border-slate-200 bg-slate-50 px-3 py-2">
-          <span className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-400">Each in its own inbox</span>
+          <span className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-500">Each in its own inbox</span>
           {movedOutQueues.map(({ href, label }) => (
             <Link
               className="inline-flex items-center gap-1 text-sm font-bold text-slate-700 underline decoration-slate-300 underline-offset-2 hover:text-orange-600"

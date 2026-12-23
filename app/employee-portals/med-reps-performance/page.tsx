@@ -185,7 +185,7 @@ export default async function MedRepsPerformancePage({
             </div>
 
             <div className="w-full rounded-lg border border-gray-100 bg-gray-50 px-4 py-3 text-left sm:w-auto sm:text-right">
-              <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+              <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
                 {scopeWord} achievement
               </p>
               <p className={`mt-1 text-2xl font-bold ${achievementColor(teamAchievementPercent)}`}>
@@ -224,7 +224,7 @@ export default async function MedRepsPerformancePage({
                 className={`min-w-0 border-l-2 ${statBorders[stat.label] ?? "border-l-gray-300"} bg-white px-3 py-3 sm:px-4 sm:py-4`}
                 key={stat.label}
               >
-                <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+                <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
                   {stat.label}
                 </p>
                 <p className="mt-1.5 break-words text-lg font-bold text-slate-900 sm:text-xl">
@@ -402,7 +402,7 @@ export default async function MedRepsPerformancePage({
                       <p className="break-words text-sm font-bold text-slate-900">
                         {formatEmployeeDisplayName(group.managerName)}
                       </p>
-                      <p className="text-phx-sm font-medium text-slate-400">
+                      <p className="text-phx-sm font-medium text-slate-500">
                         {/* A vacant district has no manager to title (owner, 2026-10-20). */}
                         {group.isVacantSeat ? "Vacant seat" : "District Manager"} &middot; {medicalRepCountLabel(group.members.length)}
                       </p>

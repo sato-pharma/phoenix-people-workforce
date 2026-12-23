@@ -570,7 +570,7 @@ export function BuiltInQuestionsEditor({ initialPrompts }: Props) {
                   />
                 ) : (
                   <>
-                    <span className="text-phx-xs font-bold uppercase tracking-wider text-slate-400">
+                    <span className="text-phx-xs font-bold uppercase tracking-wider text-slate-500">
                       Who is asked
                     </span>
                     <p className="mt-1 text-phx-xs text-slate-500">
@@ -614,7 +614,7 @@ export function BuiltInQuestionsEditor({ initialPrompts }: Props) {
                               Answer {index + 1}
                             </span>
                             <span className="flex items-center gap-1.5">
-                              <span className="text-phx-xs text-slate-400">sends back</span>
+                              <span className="text-phx-xs text-slate-500">sends back</span>
                               <span className="break-all bg-slate-100 px-1.5 py-0.5 font-mono text-phx-xs text-slate-500">
                                 {value}
                               </span>

@@ -68,7 +68,7 @@ export function PlanApproverContext({ employeeHrId }: { employeeHrId: string }) 
         {state === "loading" ? (
           <LoadingLine className="text-sm text-slate-400">Loading context…</LoadingLine>
         ) : state === "unavailable" || !data ? (
-          <p className="text-sm text-slate-400">Context unavailable for this employee.</p>
+          <p className="text-sm text-slate-500">Context unavailable for this employee.</p>
         ) : (
           <div className="space-y-3">
             <div className="grid grid-cols-4 gap-2">

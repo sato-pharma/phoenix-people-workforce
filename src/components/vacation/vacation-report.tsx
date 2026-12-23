@@ -637,7 +637,7 @@ function EntitlementCard({ row }: { row: VacationEmployeeEligibilityRow }) {
 function SelfLeaveFact({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div className="min-w-0 bg-white px-3 py-2.5">
-      <dt className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">{label}</dt>
+      <dt className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-500">{label}</dt>
       <dd className={cn("mt-0.5 break-words text-phx-md font-bold text-slate-900", tone)}>{value}</dd>
     </div>
   );

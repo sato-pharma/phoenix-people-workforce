@@ -256,7 +256,7 @@ export function MrJourneyDrawer({
                               item.status === "done" && "border-emerald-600 bg-emerald-600 text-white",
                               item.status === "current" && "border-orange-500 text-orange-600",
                               item.status === "closed_here" && "border-rose-600 bg-rose-600 text-white",
-                              (item.status === "upcoming" || item.status === "skipped") && "border-slate-300 text-slate-400",
+                              (item.status === "upcoming" || item.status === "skipped") && "border-slate-300 text-slate-500",
                             )}
                           >
                             {item.status === "done" ? (

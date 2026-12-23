@@ -507,7 +507,7 @@ export function PortalWeeklyDashboard({ initialData, scope, initialComparison, i
         <div className="flex min-w-0 items-center gap-3">
           <span className="h-9 w-[3px] shrink-0 bg-orange-500" />
           <div className="min-w-0">
-            <p className="text-phx-sm font-black uppercase tracking-[0.18em] text-slate-400">Your scope</p>
+            <p className="text-phx-sm font-black uppercase tracking-[0.18em] text-slate-500">Your scope</p>
             {/* A scope lists every area it covers, so it wraps: a phone is narrower than most of them. */}
             <p className="break-words text-sm font-black text-slate-900">{scope.scopeSummary}</p>
           </div>
@@ -900,9 +900,9 @@ function StatTile({
           </span>
           {delta != null ? <DeltaPill delta={delta} /> : null}
         </div>
-        <p className="mt-2.5 break-words text-phx-sm font-black uppercase tracking-[0.12em] text-slate-400">{label}</p>
+        <p className="mt-2.5 break-words text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">{label}</p>
         <p className="mt-0.5 break-words text-lg font-black tabular-nums tracking-tight text-slate-900 sm:text-xl">{value}</p>
-        {sub ? <p className="mt-0.5 break-words text-phx-sm font-semibold text-slate-400">{sub}</p> : null}
+        {sub ? <p className="mt-0.5 break-words text-phx-sm font-semibold text-slate-500">{sub}</p> : null}
       </div>
     </div>
   );
@@ -949,7 +949,7 @@ function MoverList({ title, tone, movers }: { title: string; tone: "up" | "down"
   if (movers.length === 0) return null;
   return (
     <div className="border border-slate-200 bg-white p-3">
-      <p className="mb-2 flex items-center gap-1.5 text-phx-sm font-black uppercase tracking-[0.14em] text-slate-400">
+      <p className="mb-2 flex items-center gap-1.5 text-phx-sm font-black uppercase tracking-[0.14em] text-slate-500">
         {tone === "up" ? <ArrowUpRight className="h-3 w-3 shrink-0 text-emerald-600" /> : <ArrowDownRight className="h-3 w-3 shrink-0 text-rose-600" />}
         <span className="min-w-0 break-words">{title} · vs last month</span>
       </p>
@@ -1292,7 +1292,7 @@ function WeeklyDetailSection({
       </div>
 
       {rows.length === 0 ? (
-        <div className="p-8 text-center text-sm font-semibold text-slate-400">No rows for this selection.</div>
+        <div className="p-8 text-center text-sm font-semibold text-slate-500">No rows for this selection.</div>
       ) : (
         <>
           {/* DESKTOP — fixed to its container with every column width declared; a long name wraps. */}
@@ -1373,7 +1373,7 @@ function WeeklyDetailSection({
 function CardStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 border border-slate-100 bg-slate-50 px-2 py-1.5">
-      <p className="break-words text-phx-xs font-black uppercase tracking-wide text-slate-400">{label}</p>
+      <p className="break-words text-phx-xs font-black uppercase tracking-wide text-slate-500">{label}</p>
       <p className="break-words text-xs font-black tabular-nums text-slate-900">{value}</p>
     </div>
   );
@@ -1423,7 +1423,7 @@ function CompletenessTracker({ data }: { data: WeeklyDashboard }) {
                         return (
                           <span
                             className={`inline-flex h-5 w-5 items-center justify-center text-phx-sm font-black ${
-                              uploaded ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-400"
+                              uploaded ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"
                             }`}
                             key={w}
                             title={`W${w} ${uploaded ? "Uploaded" : "Pending"}`}
@@ -1483,7 +1483,7 @@ function CompletenessTracker({ data }: { data: WeeklyDashboard }) {
                           <span
                             key={w}
                             className={`inline-flex h-5 w-5 items-center justify-center text-phx-sm font-black ${
-                              uploaded ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-400"
+                              uploaded ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"
                             }`}
                             title={`W${w} ${uploaded ? "Uploaded" : "Pending"}`}
                           >

@@ -233,7 +233,7 @@ export function PharmacyComboBox({ onSelect, inputClassName, distributorCode }: 
                   ) : null}
                 </span>
                 {hit.address ? (
-                  <span className="mt-0.5 block text-phx-xs text-slate-400" dir="auto">
+                  <span className="mt-0.5 block text-phx-xs text-slate-500" dir="auto">
                     {hit.address}
                   </span>
                 ) : null}

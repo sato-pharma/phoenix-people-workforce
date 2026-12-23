@@ -717,7 +717,7 @@ function ManagerLane({
       {!laneCollapsed ? (
         <div className="px-3 py-3">
           {group.members.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-slate-300 px-3 py-4 text-center text-phx-xs text-slate-400">
+            <div className="rounded-lg border border-dashed border-slate-300 px-3 py-4 text-center text-phx-xs text-slate-500">
               No team rows under this manager.
             </div>
           ) : (
@@ -921,7 +921,7 @@ function KpiCard({
       </div>
       <div className="relative mt-1.5 flex items-end gap-1.5">
         <span className="text-2xl font-black leading-none text-slate-900">{actual}</span>
-        <span className="pb-0.5 text-sm font-bold leading-none text-slate-400">/ {total}</span>
+        <span className="pb-0.5 text-sm font-bold leading-none text-slate-500">/ {total}</span>
       </div>
       <div className="relative mt-2.5 flex items-center gap-2">
         <div
@@ -934,7 +934,7 @@ function KpiCard({
         >
           <div className={cn("h-full transition-all duration-500", TONE_FILL[tone])} style={{ width: `${pct}%` }} />
         </div>
-        <span className="text-phx-2xs font-black text-slate-400">{pct}%</span>
+        <span className="text-phx-2xs font-black text-slate-500">{pct}%</span>
       </div>
       {vacant > 0 ? (
         <p className="relative mt-1.5 text-phx-2xs font-black uppercase tracking-[0.08em] text-orange-600">
@@ -1005,14 +1005,14 @@ function CompletionBar({
               <span aria-hidden className="inline-block h-2 w-2 rounded-sm bg-orange-400" />
               <span className="font-medium">Vacant {vacantPct}%</span>
             </span>
-            <span className="ml-auto text-phx-2xs font-black uppercase tracking-[0.1em] text-slate-400">
+            <span className="ml-auto text-phx-2xs font-black uppercase tracking-[0.1em] text-slate-500">
               Total {total} {total === 1 ? "seat" : "seats"}
             </span>
           </div>
         </>
       ) : (
         <div className="flex h-3 w-full items-center justify-center rounded-full bg-slate-100">
-          <span className="text-phx-2xs text-slate-400">No seats</span>
+          <span className="text-phx-2xs text-slate-500">No seats</span>
         </div>
       )}
     </div>
@@ -1603,7 +1603,7 @@ function OrgChartTreeBody({
                           );
                         })
                       ) : (
-                        <div className="rounded-lg border border-dashed border-slate-300 p-4 text-center text-phx-xs text-slate-400">
+                        <div className="rounded-lg border border-dashed border-slate-300 p-4 text-center text-phx-xs text-slate-500">
                           No DSM lanes under this regional manager.
                         </div>
                       )}
@@ -1681,7 +1681,7 @@ function OrgChartTreeBody({
               </div>
             ) : null}
 
-            <p className="pt-1 text-phx-2xs font-semibold text-slate-400">
+            <p className="pt-1 text-phx-2xs font-semibold text-slate-500">
               {formatDistrictLaneCount(chartCounts.lanes.district)} shown
               {chartCounts.lanes.departments > 0
                 ? `, ${chartCounts.lanes.departments} ${chartCounts.lanes.departments === 1 ? "department" : "departments"}`

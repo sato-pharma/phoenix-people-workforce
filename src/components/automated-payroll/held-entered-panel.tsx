@@ -345,7 +345,7 @@ export function HeldEnteredPanel({ runId, locked, stepDirty, onChanged }: Props)
               </div>
             </>
           ) : (
-            <div className="text-sm text-slate-400">No held amounts entered yet.</div>
+            <div className="text-sm text-slate-500">No held amounts entered yet.</div>
           )}
         </>
       )}

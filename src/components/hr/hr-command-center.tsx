@@ -283,7 +283,7 @@ function HiredWindowPicker({ window: current }: { window: { fromIso: string; toI
         Hired between
       </span>
       <label className="flex flex-col gap-1">
-        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">From</span>
+        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">From</span>
         <input
           className={phxFieldClassName}
           onChange={(event) => setFrom(event.target.value)}
@@ -292,7 +292,7 @@ function HiredWindowPicker({ window: current }: { window: { fromIso: string; toI
         />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">To</span>
+        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">To</span>
         <input
           className={phxFieldClassName}
           onChange={(event) => setTo(event.target.value)}

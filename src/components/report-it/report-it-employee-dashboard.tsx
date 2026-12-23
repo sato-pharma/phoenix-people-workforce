@@ -240,7 +240,7 @@ function ReportDetailDrawer({ report, onClose }: { report: ReportItReportRow; on
                 <DetailRow label="Serious" value={rx.isSerious} />
                 {rx.seriousnessReasons.length > 0 && (
                   <div className="flex gap-3 text-sm">
-                    <span className="w-40 shrink-0 text-phx-xs font-black uppercase tracking-wide text-slate-400">
+                    <span className="w-40 shrink-0 text-phx-xs font-black uppercase tracking-wide text-slate-500">
                       Reasons
                     </span>
                     <div className="flex flex-1 flex-wrap gap-1">

@@ -261,7 +261,7 @@ export function OrganogramAudienceDialog({ onClose, rows, scope = "line", scopeL
             if (values.length === 0) return null;
             return (
               <div className="flex items-center gap-3" key={facet}>
-                <span className="w-14 shrink-0 whitespace-nowrap text-phx-2xs font-black uppercase tracking-[0.12em] text-slate-400">
+                <span className="w-14 shrink-0 whitespace-nowrap text-phx-2xs font-black uppercase tracking-[0.12em] text-slate-500">
                   {ORGANOGRAM_AUDIENCE_FACET_LABELS[facet]}
                 </span>
                 {/*
@@ -398,7 +398,7 @@ export function OrganogramAudienceDialog({ onClose, rows, scope = "line", scopeL
                         {/* `break-all`, not `break-words`: an email address has no space to break at. */}
                         <td className="break-all px-3 py-1.5 text-phx-sm font-medium">
                           {isOpenSeat ? (
-                            <span className="text-slate-400">No occupant</span>
+                            <span className="text-slate-500">No occupant</span>
                           ) : email && isOrganogramCompanyEmail(email) ? (
                             <span className="text-slate-600">{email}</span>
                           ) : email ? (
@@ -454,7 +454,7 @@ export function OrganogramAudienceDialog({ onClose, rows, scope = "line", scopeL
                               // `break-all`: this line is usually an email, which has no space to break at.
                               "block break-all text-phx-xs font-medium",
                               isOpenSeat
-                                ? "text-slate-400"
+                                ? "text-slate-500"
                                 : email && isOrganogramCompanyEmail(email)
                                   ? "text-slate-500"
                                   : "font-bold text-rose-600",
@@ -538,7 +538,7 @@ export function OrganogramAudienceDialog({ onClose, rows, scope = "line", scopeL
               {openSeats > 0 ? ` ${openSeats} open seat${openSeats === 1 ? "" : "s"}` : ""}
             </p>
           ) : (
-            <p className="break-words text-phx-xs font-medium text-slate-400">
+            <p className="break-words text-phx-xs font-medium text-slate-500">
               Addresses are separated by a semicolon — paste straight into the To or Bcc field.
             </p>
           )}

@@ -203,7 +203,7 @@ export function ChannelsByRepTab() {
               <p className="mt-2 whitespace-nowrap text-2xl font-black tabular-nums text-phx-ink">
                 {formatCurrency(value)}
               </p>
-              <p className="mt-0.5 whitespace-nowrap text-xs text-slate-400">
+              <p className="mt-0.5 whitespace-nowrap text-xs text-slate-500">
                 {share(value, totals.totalValue)} of sales shown
               </p>
             </div>
@@ -344,19 +344,19 @@ export function ChannelsByRepTab() {
               </p>
               <dl className="mt-2 grid grid-cols-2 gap-2 text-xs">
                 <div>
-                  <dt className="whitespace-nowrap text-phx-sm font-bold uppercase text-slate-400">Hospitals</dt>
+                  <dt className="whitespace-nowrap text-phx-sm font-bold uppercase text-slate-500">Hospitals</dt>
                   <dd className="whitespace-nowrap font-bold tabular-nums text-slate-800">{formatCurrency(row.hospitalValue)}</dd>
                 </div>
                 <div>
-                  <dt className="whitespace-nowrap text-phx-sm font-bold uppercase text-slate-400">Stores</dt>
+                  <dt className="whitespace-nowrap text-phx-sm font-bold uppercase text-slate-500">Stores</dt>
                   <dd className="whitespace-nowrap font-bold tabular-nums text-slate-800">{formatCurrency(row.storeValue)}</dd>
                 </div>
                 <div>
-                  <dt className="whitespace-nowrap text-phx-sm font-bold uppercase text-slate-400">Pharmacies</dt>
+                  <dt className="whitespace-nowrap text-phx-sm font-bold uppercase text-slate-500">Pharmacies</dt>
                   <dd className="whitespace-nowrap font-bold tabular-nums text-slate-800">{formatCurrency(row.pharmacyValue)}</dd>
                 </div>
                 <div>
-                  <dt className="whitespace-nowrap text-phx-sm font-bold uppercase text-slate-400">Total</dt>
+                  <dt className="whitespace-nowrap text-phx-sm font-bold uppercase text-slate-500">Total</dt>
                   <dd className="whitespace-nowrap font-black tabular-nums text-slate-900">{formatCurrency(row.totalValue)}</dd>
                 </div>
               </dl>

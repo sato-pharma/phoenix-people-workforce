@@ -1415,7 +1415,7 @@ function PharmacyLicensePanel({
           <Paperclip className="h-3.5 w-3.5" />
           Choose file
         </Button>
-        <span className="text-phx-xs font-medium text-slate-400">JPEG, PNG or PDF · up to 5 MB</span>
+        <span className="text-phx-xs font-medium text-slate-500">JPEG, PNG or PDF · up to 5 MB</span>
       </div>
       {license ? (
         <div className="mt-2 rounded-none border border-emerald-200 bg-emerald-50 px-3 py-2">
@@ -4157,7 +4157,7 @@ export function MarketingValidationWorkspace() {
                                                   ? "text-emerald-700"
                                                   : suggestion.proximity === "same_governorate"
                                                     ? "text-slate-600"
-                                                    : "text-slate-400"
+                                                    : "text-slate-500"
                                               }`}
                                             >
                                               {proximityLabel(suggestion.proximity)}
@@ -4527,7 +4527,7 @@ export function MarketingValidationWorkspace() {
                                     : <><Camera className="h-3.5 w-3.5" />Capture evidence</>}
                                 </button>
                               ) : (
-                                <span className="text-phx-sm font-medium text-slate-400">Awaiting release</span>
+                                <span className="text-phx-sm font-medium text-slate-500">Awaiting release</span>
                               )}
                             </td>
                           </tr>

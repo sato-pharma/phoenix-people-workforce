@@ -255,7 +255,7 @@ function CaseFile({ basis, thread }: { basis: DeductionDisputeBasis | null | und
                 <li
                   className={cn(
                     "border px-2 py-1 text-xs font-bold",
-                    charged ? "border-slate-300 bg-white text-slate-800" : "border-slate-200 bg-slate-50 text-slate-400 line-through",
+                    charged ? "border-slate-300 bg-white text-slate-800" : "border-slate-200 bg-slate-50 text-slate-500 line-through",
                   )}
                   key={day}
                 >
@@ -275,25 +275,25 @@ function CaseFile({ basis, thread }: { basis: DeductionDisputeBasis | null | und
       <Section title="How the amount is worked out">
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 @min-[460px]:grid-cols-4">
           <div className="min-w-0">
-            <dt className="text-phx-xs font-bold text-slate-400">Found</dt>
+            <dt className="text-phx-xs font-bold text-slate-500">Found</dt>
             <dd className="text-sm font-black text-slate-900">
               {basis.unit === "days" ? formatDays(basis.detectedValue) : formatMoney(basis.detectedValue)}
             </dd>
           </div>
           <div className="min-w-0">
-            <dt className="text-phx-xs font-bold text-slate-400">{basis.ratePerUnit !== null ? "Rate per day" : "Rate"}</dt>
+            <dt className="text-phx-xs font-bold text-slate-500">{basis.ratePerUnit !== null ? "Rate per day" : "Rate"}</dt>
             <dd className="text-sm font-black text-slate-900">
               {basis.ratePerUnit !== null ? formatMoney(basis.ratePerUnit) : "Not per day"}
             </dd>
           </div>
           <div className="min-w-0">
-            <dt className="text-phx-xs font-bold text-slate-400">Calculated</dt>
+            <dt className="text-phx-xs font-bold text-slate-500">Calculated</dt>
             <dd className="text-sm font-black text-slate-900">
               {basis.estimatedAmount !== null ? formatMoney(basis.estimatedAmount) : "Not calculated"}
             </dd>
           </div>
           <div className="min-w-0">
-            <dt className="text-phx-xs font-bold text-slate-400">On the payslip</dt>
+            <dt className="text-phx-xs font-bold text-slate-500">On the payslip</dt>
             <dd className="text-sm font-black text-orange-600">{formatMoney(basis.chargedAmount)}</dd>
           </div>
         </dl>
@@ -1071,7 +1071,7 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
                             {author.name}
                             {author.isEmployee ? "" : " · HR"}
                           </span>
-                          <span className="font-semibold normal-case tracking-normal text-slate-400">
+                          <span className="font-semibold normal-case tracking-normal text-slate-500">
                             {cairoDateTime(comment.createdAt)}
                           </span>
                         </p>
@@ -1106,8 +1106,8 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
                       value={draft}
                     />
                     <div className="mt-1 flex items-center justify-between gap-3">
-                      <span className="text-xs font-semibold text-slate-400">Ctrl + Enter sends</span>
-                      <span className="text-xs font-semibold text-slate-400">
+                      <span className="text-xs font-semibold text-slate-500">Ctrl + Enter sends</span>
+                      <span className="text-xs font-semibold text-slate-500">
                         {draft.length} / {REPLY_LIMIT}
                       </span>
                     </div>

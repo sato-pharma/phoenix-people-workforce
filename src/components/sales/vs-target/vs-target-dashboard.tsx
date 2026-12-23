@@ -221,7 +221,7 @@ function HierarchyTable({
                     </td>
                     <td className="px-4 py-3 text-right align-top tabular-nums text-slate-600">
                       {node.current.targetValue === 0 ? (
-                        <span className="italic text-slate-400">No target set</span>
+                        <span className="italic text-slate-500">No target set</span>
                       ) : (
                         formatEgpFull(node.current.targetValue)
                       )}
@@ -343,7 +343,7 @@ function BrickPanel({ bricks, loading }: { bricks: BrickNode[] | null; loading: 
               <p
                 className={cn(
                   "min-w-0 break-words text-xs",
-                  brick.isUnassigned ? "italic text-slate-400" : "font-semibold text-slate-800",
+                  brick.isUnassigned ? "italic text-slate-500" : "font-semibold text-slate-800",
                 )}
               >
                 {brick.name}
@@ -391,7 +391,7 @@ function BrickPanel({ bricks, loading }: { bricks: BrickNode[] | null; loading: 
           <tbody>
             {bricks.map((brick) => (
               <tr key={brick.key} className={TABLE_ROW_CLASS}>
-                <td className={cn("break-words px-3 py-2", brick.isUnassigned ? "italic text-slate-400" : "font-semibold text-slate-800")}>
+                <td className={cn("break-words px-3 py-2", brick.isUnassigned ? "italic text-slate-500" : "font-semibold text-slate-800")}>
                   {brick.name}
                 </td>
                 <td className="px-3 py-2">

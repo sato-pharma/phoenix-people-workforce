@@ -75,7 +75,7 @@ function Section({
 
 function UnavailableChip({ label }: { label: string }) {
   return (
-    <div className="m-4 border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-400">
+    <div className="m-4 border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-500">
       {label} — data unavailable right now.
     </div>
   );
@@ -295,8 +295,8 @@ function RiskSignals({
             <p className="mt-0.5 text-lg font-black text-slate-900">{egp(payroll.gross)}</p>
           </div>
           <div className={`border px-3 py-2.5 ${payroll.unresolvedSalaryFlags > 0 ? "border-rose-200 bg-rose-50" : "border-slate-200"}`}>
-            <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-400">Salary flags</p>
-            <p className={`mt-0.5 text-lg font-black ${payroll.unresolvedSalaryFlags > 0 ? "text-rose-700" : "text-slate-400"}`}>
+            <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">Salary flags</p>
+            <p className={`mt-0.5 text-lg font-black ${payroll.unresolvedSalaryFlags > 0 ? "text-rose-700" : "text-slate-500"}`}>
               {n(payroll.unresolvedSalaryFlags)}
             </p>
           </div>
@@ -753,8 +753,8 @@ function AttendanceWidget({
           <p className={`mt-0.5 text-2xl font-black ${data.chronicLate.length > 3 ? "text-amber-700" : "text-slate-900"}`}>{data.chronicLate.length}</p>
         </div>
         <div className={`border px-3 py-2.5 ${(managersOnLeave?.length ?? 0) > 0 ? "border-amber-200 bg-amber-50" : "border-slate-200"}`}>
-          <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-400">Managers on leave</p>
-          <p className={`mt-0.5 text-2xl font-black ${(managersOnLeave?.length ?? 0) > 0 ? "text-amber-700" : "text-slate-400"}`}>{managersOnLeave?.length ?? 0}</p>
+          <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">Managers on leave</p>
+          <p className={`mt-0.5 text-2xl font-black ${(managersOnLeave?.length ?? 0) > 0 ? "text-amber-700" : "text-slate-500"}`}>{managersOnLeave?.length ?? 0}</p>
         </div>
       </div>
       <CeoAttendanceTables
@@ -849,7 +849,7 @@ function SmartNavGrid({ access, variant }: { access: AccessContext; variant: "ad
           </div>
           <div className="min-w-0">
             <p className="text-xs font-black text-slate-900 group-hover:text-orange-800">{label}</p>
-            <p className="mt-0.5 text-phx-sm text-slate-400 leading-tight">{sub}</p>
+            <p className="mt-0.5 text-phx-sm text-slate-500 leading-tight">{sub}</p>
           </div>
           <ArrowRight className="ml-auto h-3 w-3 shrink-0 self-center text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-orange-400" />
         </Link>

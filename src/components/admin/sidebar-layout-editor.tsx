@@ -300,7 +300,7 @@ function DraggableRow({
       {/* Owner rule: never truncate with an ellipsis and never let a label wrap. The row grows
           instead, and the column scrolls sideways if it must. */}
       <span className="whitespace-nowrap text-phx-md font-medium text-slate-700">{label}</span>
-      <span className="whitespace-nowrap pl-3 text-phx-xs text-slate-400">{href}</span>
+      <span className="whitespace-nowrap pl-3 text-phx-xs text-slate-500">{href}</span>
 
       {/* The controls sit INSIDE the draggable row, so a pointer-down on them would otherwise start
           a drag instead of pressing the button. Stopping propagation here — and only here — keeps
@@ -395,7 +395,7 @@ function DropColumn({
         ) : (
           <span className="whitespace-nowrap text-phx-md font-bold text-slate-800">{title}</span>
         )}
-        <span className="ml-auto whitespace-nowrap text-phx-xs text-slate-400">{items.length}</span>
+        <span className="ml-auto whitespace-nowrap text-phx-xs text-slate-500">{items.length}</span>
       </div>
       {hint ? (
         <div className="overflow-x-auto px-3 pt-2">

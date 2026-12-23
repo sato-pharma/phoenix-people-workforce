@@ -181,7 +181,7 @@ function FactLines({ facts }: { facts: Fact[] }) {
 function KpiCard({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div className={`rounded-lg border border-slate-200 bg-white px-4 py-3 ${adminSoftDepthClassName}`}>
-      <div className="text-phx-xs font-black uppercase tracking-wider text-slate-400">{label}</div>
+      <div className="text-phx-xs font-black uppercase tracking-wider text-slate-500">{label}</div>
       <div className={`text-xl font-black ${tone ?? "text-slate-900"}`}>{value}</div>
     </div>
   );

@@ -232,7 +232,7 @@ function StatTile({ label, value, sub, accent }: { label: string; value: string;
   return (
     <div className="relative min-w-0 bg-white px-4 py-3">
       <span className={`absolute inset-x-0 top-0 h-[3px] ${accent}`} />
-      <p className="break-words text-phx-3xs font-black uppercase tracking-[0.14em] text-slate-400">{label}</p>
+      <p className="break-words text-phx-3xs font-black uppercase tracking-[0.14em] text-slate-500">{label}</p>
       <p className="mt-1 break-words text-2xl font-black leading-none tabular-nums text-slate-900">{value}</p>
       <p className="mt-1 break-words text-phx-xs font-medium leading-snug text-slate-500">{sub}</p>
     </div>
@@ -404,7 +404,7 @@ function Podium({ rows, context, lineView, viewerKey }: { rows: RankBoardRow[]; 
                   <RankName className="text-phx-xs font-bold text-slate-600" rank={row.rank} />
                   <StarRow stars={row.stars} />
                 </div>
-                <p className="mt-1.5 break-words text-phx-3xs font-semibold uppercase tracking-wide text-slate-400" dir="auto">
+                <p className="mt-1.5 break-words text-phx-3xs font-semibold uppercase tracking-wide text-slate-500" dir="auto">
                   {[row.lineName, row.areaName].filter(Boolean).join(" · ")}
                 </p>
               </div>
@@ -524,7 +524,7 @@ function RepCard({
             </div>
             <div className="mt-3 flex items-end gap-2">
               <span className="text-phx-3xl font-black leading-none tabular-nums text-slate-900">{row.total === null ? "—" : row.total.toFixed(1)}</span>
-              {row.total !== null ? <span className="pb-1 text-phx-sm font-bold text-slate-400">of 100</span> : null}
+              {row.total !== null ? <span className="pb-1 text-phx-sm font-bold text-slate-500">of 100</span> : null}
             </div>
             {row.total !== null ? (
               <div className="mt-2 h-2 w-full bg-slate-100">
@@ -609,7 +609,7 @@ export function RankRules({ currentLevel = null }: { currentLevel?: number | nul
                 >
                   <RankInsigniaBadge rank={rank} size={56} />
                   <span className="text-phx-3xs font-bold text-slate-700">
-                    <RankName rank={rank} /> <span className="tabular-nums text-slate-400">from {rank.minScore}</span>
+                    <RankName rank={rank} /> <span className="tabular-nums text-slate-500">from {rank.minScore}</span>
                   </span>
                   {mine ? <YouTag /> : null}
                 </div>

@@ -102,8 +102,8 @@ function Stat({ tone, label, sub, value }: { label: string; sub?: string; tone: 
   return (
     <div className="rounded-sm border border-slate-200 bg-white px-3 py-2.5 text-center">
       <p className={cn("text-xl font-extrabold leading-none tracking-[-0.03em]", toneClass)}>{value}</p>
-      <p className="mt-1.5 whitespace-nowrap text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">{label}</p>
-      {sub ? <p className="mt-0.5 whitespace-nowrap text-phx-2xs font-medium text-slate-400">{sub}</p> : null}
+      <p className="mt-1.5 whitespace-nowrap text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-500">{label}</p>
+      {sub ? <p className="mt-0.5 whitespace-nowrap text-phx-2xs font-medium text-slate-500">{sub}</p> : null}
     </div>
   );
 }
@@ -172,7 +172,7 @@ function DayRow({ day, hrId }: { day: CompanyActivityDayRow; hrId: string }) {
             {style.label}
           </span>
           {DAY_TYPE_BADGE_LABEL[day.dayType] ? (
-            <span className="inline-flex items-center whitespace-nowrap rounded-full border border-slate-200 bg-white px-2 py-0.5 text-phx-2xs font-bold uppercase tracking-[0.06em] text-slate-400">
+            <span className="inline-flex items-center whitespace-nowrap rounded-full border border-slate-200 bg-white px-2 py-0.5 text-phx-2xs font-bold uppercase tracking-[0.06em] text-slate-500">
               {DAY_TYPE_BADGE_LABEL[day.dayType]}
             </span>
           ) : null}
@@ -210,9 +210,9 @@ function DayRow({ day, hrId }: { day: CompanyActivityDayRow; hrId: string }) {
           {day.crmVisits.map((visit, index) => (
             <li key={index} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-phx-sm">
               <span className={cn("font-bold", visit.isCampaign ? "text-orange-700" : "text-slate-800")}>{visit.label}</span>
-              {visit.session ? <span className="whitespace-nowrap text-phx-xs font-medium text-slate-400">{visit.session}</span> : null}
+              {visit.session ? <span className="whitespace-nowrap text-phx-xs font-medium text-slate-500">{visit.session}</span> : null}
               {visit.customerName ? <span className="font-medium text-slate-600">{visit.customerName}</span> : null}
-              {visit.contactName ? <span className="text-phx-xs font-medium text-slate-400">({visit.contactName})</span> : null}
+              {visit.contactName ? <span className="text-phx-xs font-medium text-slate-500">({visit.contactName})</span> : null}
               {visit.attributionUncertain ? (
                 <span className="whitespace-nowrap text-phx-2xs font-bold uppercase tracking-[0.06em] text-amber-600">unmapped identity</span>
               ) : null}
@@ -237,7 +237,7 @@ function DayRow({ day, hrId }: { day: CompanyActivityDayRow; hrId: string }) {
                 <UserRound className="h-3 w-3" />
                 Interview
               </span>
-              {interview.timeLabel ? <span className="whitespace-nowrap text-phx-xs font-medium text-slate-400">{interview.timeLabel}</span> : null}
+              {interview.timeLabel ? <span className="whitespace-nowrap text-phx-xs font-medium text-slate-500">{interview.timeLabel}</span> : null}
               <span className="font-medium text-slate-700">{interview.candidateName}</span>
               {interview.jobTitle ? <span className="text-phx-xs font-medium text-slate-500">{interview.jobTitle}</span> : null}
               {interview.outcome ? (

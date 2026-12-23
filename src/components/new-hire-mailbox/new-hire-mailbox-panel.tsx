@@ -147,7 +147,7 @@ function PendingCard({
           .filter((detail) => detail.label !== "Employee")
           .map((detail) => (
           <div className="min-w-0" key={detail.label}>
-            <dt className="text-[11px] font-black uppercase tracking-wider text-slate-400">{detail.label}</dt>
+            <dt className="text-[11px] font-black uppercase tracking-wider text-slate-500">{detail.label}</dt>
             <dd className="break-words text-sm font-medium text-slate-800">{detail.value}</dd>
           </div>
           ))}
@@ -472,7 +472,7 @@ export function NewHireMailboxPanel({
                         {task.status === "connected" && task.subject.emailAddress ? (
                           task.subject.emailAddress
                         ) : (
-                          <span className="text-slate-400">{NOT_RECORDED}</span>
+                          <span className="text-slate-500">{NOT_RECORDED}</span>
                         )}
                       </td>
                       <td className="break-words px-3 py-2.5 align-top text-sm text-slate-700">

@@ -1082,7 +1082,7 @@ export function CrmMasterTable({
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
           <div className="flex flex-wrap items-center gap-2">
             {activeChips.length === 0 ? (
-              <span className="text-xs text-slate-400">No filters applied</span>
+              <span className="text-xs text-slate-500">No filters applied</span>
             ) : (
               activeChips.map((chip) => (
                 <button

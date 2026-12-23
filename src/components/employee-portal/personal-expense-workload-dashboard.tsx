@@ -2198,7 +2198,7 @@ export function PersonalExpenseWorkloadDashboard({
               <tbody className="divide-y divide-slate-200 bg-white">
                 {pagedTrips.length === 0 ? (
                   <tr>
-                    <td className="px-3 py-8 text-center text-sm text-slate-400" colSpan={7}>
+                    <td className="px-3 py-8 text-center text-sm text-slate-500" colSpan={7}>
                       No trips match your filters.
                     </td>
                   </tr>
@@ -2231,7 +2231,7 @@ export function PersonalExpenseWorkloadDashboard({
                           <td className={`align-top text-phx-sm font-semibold text-slate-800 ${cellPaddingClass}`}>
                             <span className="block break-words">{trip.fromCity || "—"}</span>
                             <span className="block break-words">
-                              <span className="font-normal text-slate-400">→ </span>
+                              <span className="font-normal text-slate-500">→ </span>
                               {trip.toCity || "—"}
                             </span>
                           </td>
@@ -2271,7 +2271,7 @@ export function PersonalExpenseWorkloadDashboard({
                                     {trip.from ? <p className="mt-1 break-words font-semibold leading-snug text-slate-800">{trip.from}</p> : null}
                                     {trip.to ? <p className="break-words leading-snug text-slate-500">→ {trip.to}</p> : null}
                                     {trip.toDate && trip.date !== trip.toDate && (
-                                      <p className="mt-1 text-slate-400">
+                                      <p className="mt-1 text-slate-500">
                                         Until {formatDate(trip.toDate)}
                                       </p>
                                     )}

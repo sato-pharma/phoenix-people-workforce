@@ -121,7 +121,7 @@ export function MetricTile({
         {label}
       </div>
       <p className={`mt-4 text-3xl font-black leading-none ${toneClass}`}>{value}</p>
-      <p className="mt-2 text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-400">{sub}</p>
+      <p className="mt-2 text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">{sub}</p>
     </div>
   );
 }
@@ -378,7 +378,7 @@ function PerfCard({
       </div>
       <div className="border-b border-slate-100 px-4 py-4">
         <p className="text-[32px] font-black leading-none tracking-tight text-slate-900">{headline}</p>
-        <p className="mt-1 text-phx-sm font-bold uppercase tracking-[0.14em] text-slate-400">{headlineSub}</p>
+        <p className="mt-1 text-phx-sm font-bold uppercase tracking-[0.14em] text-slate-500">{headlineSub}</p>
       </div>
       <div className="flex-1 px-4 py-4">{children}</div>
     </div>
@@ -410,7 +410,7 @@ export function QuickLinkCard({
       <div className="flex flex-1 flex-col items-start justify-between gap-6 px-4 py-5">
         <div>
           <p className="text-[28px] font-black leading-none tracking-tight text-slate-900">Open →</p>
-          <p className="mt-2 text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-400">{headline}</p>
+          <p className="mt-2 text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">{headline}</p>
         </div>
         <div className="border border-slate-200 px-3 py-2 text-xs text-slate-500 group-hover:border-orange-300 group-hover:text-orange-700">
           {sub}

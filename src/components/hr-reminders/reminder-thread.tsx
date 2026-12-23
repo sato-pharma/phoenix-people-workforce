@@ -136,7 +136,7 @@ export function ReminderThread({ onClose, onCommented, onDelete, onEdit, onToggl
           {reminder.body ? (
             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700">{reminder.body}</p>
           ) : (
-            <p className="text-sm text-slate-400">No details were added.</p>
+            <p className="text-sm text-slate-500">No details were added.</p>
           )}
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-slate-600">
             {reminder.remindOn ? (
@@ -267,7 +267,7 @@ export function ReminderThread({ onClose, onCommented, onDelete, onEdit, onToggl
           />
           {sendError ? <FormError className="mt-2">{sendError}</FormError> : null}
           <div className="mt-2 flex items-center justify-between gap-3">
-            <span className="text-xs text-slate-400">Ctrl + Enter sends. The people in this conversation see a notice.</span>
+            <span className="text-xs text-slate-500">Ctrl + Enter sends. The people in this conversation see a notice.</span>
             <button className={phxButtonAccentClassName} disabled={sending || draft.trim().length === 0} onClick={() => void send()} type="button">
               <Send className="h-3.5 w-3.5" /> {sending ? "Sending" : "Send"}
             </button>

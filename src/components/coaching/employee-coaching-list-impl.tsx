@@ -403,7 +403,7 @@ function MetricCard({
   return (
     <div className="relative bg-white p-3 sm:p-4" role="group" aria-label={`${label}: ${value}`}>
       <div className="absolute inset-y-0 left-0 w-[3px]" style={{ backgroundColor: accentColor ?? "#e2e8f0" }} />
-      <p className="text-phx-2xs font-semibold uppercase tracking-wider text-slate-400">{label}</p>
+      <p className="text-phx-2xs font-semibold uppercase tracking-wider text-slate-500">{label}</p>
       <p className="mt-1 text-xl font-bold leading-tight text-slate-900 sm:text-2xl">{value}</p>
       {sub ? <p className="mt-0.5 text-phx-xs text-slate-500">{sub}</p> : null}
     </div>
@@ -585,14 +585,14 @@ function PeriodFilterPanel({
 
           <div className="space-y-3">
             <label className="block">
-              <span className="text-phx-2xs font-semibold uppercase tracking-wider text-slate-400">Year</span>
+              <span className="text-phx-2xs font-semibold uppercase tracking-wider text-slate-500">Year</span>
               <SearchableSelect className="mt-1 h-9 w-full px-2" onChange={(e) => onChange({ ...filter, year: e.target.value })} value={filter.year}>
                 <option value="">All years</option>
                 {years.map((y) => <option key={y} value={String(y)}>{y}</option>)}
               </SearchableSelect>
             </label>
             <label className="block">
-              <span className="text-phx-2xs font-semibold uppercase tracking-wider text-slate-400">Quarter</span>
+              <span className="text-phx-2xs font-semibold uppercase tracking-wider text-slate-500">Quarter</span>
               <SearchableSelect className="mt-1 h-9 w-full px-2" onChange={(e) => onChange({ ...filter, quarter: e.target.value })} value={filter.quarter}>
                 <option value="">All quarters</option>
                 <option value="1">Q1 (Jan–Mar)</option>
@@ -602,7 +602,7 @@ function PeriodFilterPanel({
               </SearchableSelect>
             </label>
             <label className="block">
-              <span className="text-phx-2xs font-semibold uppercase tracking-wider text-slate-400">Month</span>
+              <span className="text-phx-2xs font-semibold uppercase tracking-wider text-slate-500">Month</span>
               <SearchableSelect className="mt-1 h-9 w-full px-2" onChange={(e) => onChange({ ...filter, month: e.target.value })} value={filter.month}>
                 <option value="">All months</option>
                 {monthNames.map((name, i) => <option key={name} value={String(i + 1)}>{name}</option>)}
@@ -626,7 +626,7 @@ function ScoreTrendChart({ data, title }: { data: { avg: number; count: number; 
   return (
     <ErrorBoundaryChart title="Score trend">
       <div className="border border-slate-200 bg-white p-4" role="region" aria-label="Score trend chart">
-        <p className="mb-3 text-phx-2xs font-semibold uppercase tracking-wider text-slate-400">{title ?? "Monthly score trend"}</p>
+        <p className="mb-3 text-phx-2xs font-semibold uppercase tracking-wider text-slate-500">{title ?? "Monthly score trend"}</p>
         <div className="h-52">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 4, right: 12, left: -16, bottom: 0 }}>
@@ -648,7 +648,7 @@ function RepComparisonChart({ data }: { data: { avg: number; name: string; fullN
   return (
     <ErrorBoundaryChart title="Rep comparison">
       <div className="border border-slate-200 bg-white p-4" role="region" aria-label="Rep score comparison chart">
-        <p className="mb-3 text-phx-2xs font-semibold uppercase tracking-wider text-slate-400">Rep avg. score comparison</p>
+        <p className="mb-3 text-phx-2xs font-semibold uppercase tracking-wider text-slate-500">Rep avg. score comparison</p>
         <div style={{ height: Math.max(data.length * 36 + 24, 120) }}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} layout="vertical" margin={{ top: 0, right: 12, left: 0, bottom: 0 }}>
@@ -675,7 +675,7 @@ function CoachingRadarChart({ data, wide = false }: { data: { dimension: string;
   return (
     <ErrorBoundaryChart title="Coaching quality radar">
       <div className="border border-slate-200 bg-white p-4" role="region" aria-label="Coaching quality radar chart">
-        <p className="mb-3 text-phx-2xs font-semibold uppercase tracking-wider text-slate-400">Coaching quality overview</p>
+        <p className="mb-3 text-phx-2xs font-semibold uppercase tracking-wider text-slate-500">Coaching quality overview</p>
         <div className={cn("grid gap-4", wide ? "md:grid-cols-2 md:items-center" : "")}>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
@@ -1103,7 +1103,7 @@ export function EmployeeCoachingList({ mode = "self", reports }: EmployeeCoachin
       ) : filtered.length > 0 ? (
         <div className="border border-slate-200 bg-white px-4 py-6 text-center">
           <p className="text-sm font-semibold text-slate-500">Not enough data for trend analysis</p>
-          <p className="mt-1 text-phx-xs text-slate-400">Score trend charts require at least 2 scored reports across different periods.</p>
+          <p className="mt-1 text-phx-xs text-slate-500">Score trend charts require at least 2 scored reports across different periods.</p>
         </div>
       ) : null}
 

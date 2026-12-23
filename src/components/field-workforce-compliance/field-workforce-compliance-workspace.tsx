@@ -789,7 +789,7 @@ function EmployeeComplianceCard({ employee }: { employee: FieldWorkforceEmployee
     <Card className="rounded-xl border border-slate-200 bg-white p-4 shadow-[0_14px_34px_rgba(15,23,42,0.06)]">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-phx-2xs font-black uppercase tracking-[0.16em] text-slate-400">Employee Monthly Compliance</p>
+          <p className="text-phx-2xs font-black uppercase tracking-[0.16em] text-slate-500">Employee Monthly Compliance</p>
           <h3 className="mt-1 text-lg font-black text-slate-950">{employee.employeeName}</h3>
           <p className="mt-1 text-xs font-bold text-slate-500">Hire date {employee.hiringDateIso ?? "—"}</p>
           <p className="mt-2 text-xs font-semibold text-slate-500">

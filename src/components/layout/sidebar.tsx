@@ -467,7 +467,7 @@ function NavRow({
                       // Bevelled, never orange: a lit top edge over a falling wash gives the tile
                       // depth, and the accent stays spent on the active row alone.
                       ? "bg-[linear-gradient(180deg,rgba(255,255,255,0.085)_0%,rgba(255,255,255,0.025)_100%)] text-slate-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_1px_2px_rgba(0,0,0,0.5)] ring-1 ring-white/[0.08] group-hover:text-[#F8B56B] group-hover:ring-white/20"
-                      : "bg-white/5 text-slate-400 ring-1 ring-white/10 group-hover:text-[#F8B56B] group-hover:ring-white/20"
+                      : "bg-white/5 text-slate-500 ring-1 ring-white/10 group-hover:text-[#F8B56B] group-hover:ring-white/20"
                 : active
                   ? "bg-phx-accent text-white shadow-[0_8px_16px_rgba(249,115,22,0.28)]"
                   : standalone
@@ -1446,7 +1446,7 @@ function SidebarNav({
                         navBadges={domain.groups.flatMap((group) => group.sections.flatMap((section) => section.items.map((item) => item.navBadge)))}
                       />
                     )}
-                    <span className="shrink-0 border border-white/[0.07] bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-slate-400">
+                    <span className="shrink-0 border border-white/[0.07] bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-slate-500">
                       {domain.rowCount}
                     </span>
                     <ChevronRight

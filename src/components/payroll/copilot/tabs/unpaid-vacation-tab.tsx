@@ -248,7 +248,7 @@ export function UnpaidVacationTab({ runId }: { runId: string }) {
                     <td className="break-words px-4 py-2 text-slate-700">{row.employeeName ?? "—"}</td>
                     <td className="break-words px-4 py-2 text-slate-600">
                       {vacationTypeLabel(row.vacationType)} <br />
-                      <span className="text-xs text-slate-400">
+                      <span className="text-xs text-slate-500">
                         {cairoDate(row.startDate)} → {cairoDate(row.endDate)}
                       </span>
                     </td>

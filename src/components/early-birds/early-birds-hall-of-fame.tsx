@@ -67,7 +67,7 @@ function WinnerCell({ winner, wins }: { winner: EarlyBirdsWinnerRecord; wins: nu
         {winner.employeeName}
       </p>
       <p
-        className="mt-1 break-words text-phx-2xs font-semibold uppercase tracking-wider text-slate-400"
+        className="mt-1 break-words text-phx-2xs font-semibold uppercase tracking-wider text-slate-500"
         dir="auto"
       >
         {winner.areaName ?? "—"}
@@ -96,7 +96,7 @@ export function EarlyBirdsHallOfFame({ winners }: { winners: EarlyBirdsWinnerRec
       <SectionHead
         title="Hall of Fame"
         right={
-          <span className="text-phx-2xs font-bold uppercase tracking-widest text-slate-400">
+          <span className="text-phx-2xs font-bold uppercase tracking-widest text-slate-500">
             {winners.length} {winners.length === 1 ? "fortnight" : "fortnights"}
           </span>
         }
@@ -113,7 +113,7 @@ export function EarlyBirdsHallOfFame({ winners }: { winners: EarlyBirdsWinnerRec
 
       {mostStars.length > 0 && (
         <div className="border-t border-slate-200 px-4 py-3 sm:px-5">
-          <p className="mb-2 text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-400">Most stars</p>
+          <p className="mb-2 text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">Most stars</p>
           <div className="divide-y divide-slate-100">
             {mostStars.map((entry, index) => (
               <div key={entry.key} className="flex items-center gap-3 py-1.5">

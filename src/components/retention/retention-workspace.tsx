@@ -104,7 +104,7 @@ function MetricTile({
         {label}
       </div>
       <p className={`mt-4 text-3xl font-black leading-none tabular-nums ${toneClass}`}>{value}</p>
-      <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">{sub}</p>
+      <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">{sub}</p>
     </div>
   );
 }
@@ -706,7 +706,7 @@ export function RetentionWorkspace({
                     <p className="break-words text-[13px] font-black text-slate-900">
                       {conversation.employeeName}
                     </p>
-                    <p className="break-words text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
+                    <p className="break-words text-[10px] font-bold uppercase tracking-[0.1em] text-slate-500">
                       {conversation.jobTitle ?? "—"}
                     </p>
                   </td>
@@ -748,7 +748,7 @@ export function RetentionWorkspace({
                         </span>
                       ))}
                       {conversation.themes.length === 0 ? (
-                        <span className="text-[11px] font-semibold text-slate-400">None</span>
+                        <span className="text-[11px] font-semibold text-slate-500">None</span>
                       ) : null}
                     </div>
                   </td>
@@ -824,7 +824,7 @@ function ConversationCard({
           <p className="text-[14px] font-black leading-tight text-slate-900">
             {conversation.employeeName}
           </p>
-          <p className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
+          <p className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-500">
             {conversation.jobTitle ?? "—"}
           </p>
         </div>

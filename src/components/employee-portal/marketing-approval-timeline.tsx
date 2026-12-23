@@ -161,7 +161,7 @@ export function MarketingApprovalTimeline({
 }) {
   if (steps.length === 0) {
     return (
-      <p className="rounded-sm border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-center text-phx-xs font-medium text-slate-400">
+      <p className="rounded-sm border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-center text-phx-xs font-medium text-slate-500">
         No approval steps recorded yet.
       </p>
     );
@@ -200,7 +200,7 @@ export function MarketingApprovalTimeline({
                       </span>
                     ) : null}
                   </p>
-                  <p className="mt-0.5 text-phx-sm font-medium text-slate-400">
+                  <p className="mt-0.5 text-phx-sm font-medium text-slate-500">
                     {step.assignedRole}
                     {step.assignedName ? ` · ${step.assignedName}` : ""}
                   </p>
@@ -223,7 +223,7 @@ export function MarketingApprovalTimeline({
                   </span>
                 ) : null}
                 {step.decisionAt ? (
-                  <span className="text-slate-400">
+                  <span className="text-slate-500">
                     {step.decisionByName ? " · " : ""}
                     {cairoDateTime(step.decisionAt)}
                   </span>

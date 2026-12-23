@@ -473,7 +473,7 @@ export function CalendarTab({ cairoToday, test }: { cairoToday: string; test: bo
                         {row.territory}
                       </span>
                       {row.manager ? (
-                        <span className="block break-words text-phx-xs font-semibold leading-4 text-slate-400" dir="auto">
+                        <span className="block break-words text-phx-xs font-semibold leading-4 text-slate-500" dir="auto">
                           Under {row.manager}
                         </span>
                       ) : null}
@@ -541,7 +541,7 @@ export function CalendarTab({ cairoToday, test }: { cairoToday: string; test: bo
                   <div className="mt-2 grid grid-cols-7 gap-px">
                     {WEEKDAYS.map((name) => (
                       <div
-                        className="px-0 py-1 text-center text-phx-xs font-black uppercase tracking-[0.06em] text-slate-400"
+                        className="px-0 py-1 text-center text-phx-xs font-black uppercase tracking-[0.06em] text-slate-500"
                         key={name}
                       >
                         {name}
