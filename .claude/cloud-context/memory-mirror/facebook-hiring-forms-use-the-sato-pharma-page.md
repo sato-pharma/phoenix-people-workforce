@@ -1,6 +1,6 @@
 ---
 name: facebook-hiring-forms-use-the-sato-pharma-page
-description: The Facebook hiring lead forms (PR 1429, live) connect to the SATO PHARMA Page; the Meta app, system user and Page are set up since 23 Dec 2026 and wait only for his two keys
+description: The Facebook hiring lead forms (PR 1429, live) connect to the SATO PHARMA Page; the Meta app, system user and Page are connected since 23 Dec 2026, 02:48 Cairo; waiting for his first form
 metadata:
   type: project
 ---
@@ -16,6 +16,7 @@ The hiring adverts run on the **SATO PHARMA** Facebook Page (`https://www.facebo
 - The first app "Sato Pharma Hiring" (`1315353344122292`) came out broken at Meta (every settings save answered 500, it could not go live). His word: it stays unused, nothing is deleted. Never use its secret.
 - System user `phoenix-hiring` (`61598039096006`, Employee): the Page with Community activity, Ads and Insights; both apps with Develop app. Meta offers "Leads" only inside a wider bundle (posting, messages, creator tools). If Phoenix's reading of leads is refused, that bundle is the next thing to turn on, and it is his yes; the Page's `has_lead_access` field names the reason.
 - 🔴 The token needs SIX permissions: `leads_retrieval`, `pages_manage_ads`, `pages_manage_metadata`, `pages_show_list`, `pages_read_engagement`, `ads_management`. `docs/owner-operations-recipes.md` and `docs/environment.md` still say five, without `pages_manage_ads` (Meta's "Retrieving Leads" guide lists it): correct both in the next recruitment PR.
-- On Railway (app, production) since 23 Dec: `FACEBOOK_LEADS_PAGE_ID` and a random `FACEBOOK_LEADS_VERIFY_TOKEN`, set without a restart. MISSING: `FACEBOOK_LEADS_ACCESS_TOKEN` and `FACEBOOK_LEADS_APP_SECRET`, his hand only, by ONE run of `& ~/.claude/scripts/facebook-hiring-keys.ps1` (he starts it once and presses Copy twice; it checks each key with Meta, saves it, restarts production once). Once both are there the session puts all four on `phoenix-workforce-worker` as references and proves it by the recipe's status row.
+- ✅ **CONNECTED 23 Dec 2026, 02:48 Cairo.** He made both keys himself by ONE run of `& ~/.claude/scripts/facebook-hiring-keys.ps1` (he starts it once and presses Copy twice; it checks each key with Meta, saves it, restarts production once; use it again if a key is ever replaced). All four `FACEBOOK_LEADS_*` are on the app, and on `phoenix-workforce-worker` as references. The first check recorded: page SATO PHARMA, `error` null, `instant` true, NO forms on the Page yet.
+- LEFT, his hand: the first form (`Hiring - <job title>`, the kit is in the recipe) and the first small advert. Then Meta's test lead proves the road, and the first real applicant proves the rest.
 - Logins: Chrome (device `b41c017d…`) is "Omar Gawish"; Edge (`f1a08c12…`) is "SatoPharma HR", which controls the Page. Switching a login is his click.
 - UNSETTLED: whether Meta wants an App Review for `leads_retrieval` on a shared Page. The app wizard said "No requirements"; outside guides disagree. The first real lead settles it; never promise either way.
