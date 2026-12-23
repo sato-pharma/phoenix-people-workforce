@@ -105,6 +105,8 @@ confirm paths with `git worktree list` — another session can switch branches u
 - 🥇 **THE APP IS DRIVEN ONLY WHERE HE CAN WATCH IT** — a dev-server page only in the app's browser pane or his Chrome;
   never headless or backgrounded (`driver.mjs`, `on-spare.ps1`, Playwright); send screenshots as you take them.
 - A dev server dies with the session that started it; stop only one YOUR session started, by PORT — others wait for his word.
+- 🔴 **Close every browser-pane tab YOU opened the moment you have what you came for** (`tabs_close`; 23 Dec 2026: a TikTok
+  Ads tab a finished session left open burned 1.25 of 12 threads, hidden, for two hours); a tab he opened or is using stays.
 - 🔴 **He hears a reply only when he asks** — `hooks/speak-on-request.mjs` speaks on "اقراها"/"بصوتك"/"read it aloud"
   (Egyptian Arabic); never say you cannot speak. Off: `~/.claude/speak/off`.
 - **App slow? Read `~/.claude/scripts/ram-meter/claude-app-watch.txt` first**; "re-archive the stuck sessions" =
@@ -112,8 +114,8 @@ confirm paths with `git worktree list` — another session can switch branches u
 - Never watch CI or a deploy in the foreground — background it and report the end.
 - 🔴 **Every new scheduled task runs windowless** — `conhost.exe --headless <program> <args>`, never
   `powershell.exe`/`node.exe` direct (model: `fix-task-windows-elevated.ps1`).
-- **Compaction window 333000** (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`, `autoCompactWindow` in `settings.json`) — never
-  change it unasked.
+- **Compaction window 600000, old chats kept 14 days** (23 Dec 2026, his word; `CLAUDE_CODE_AUTO_COMPACT_WINDOW`,
+  `autoCompactWindow`, both `…CleanupPeriodDays` in `settings.json`) — never lower or change them unasked.
 - **Keep `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=true`** (`settings.json` `env` AND a Windows user variable); never
   blame usage for an empty box (memory note `the-turn-box-took-the-ghost-text`).
 

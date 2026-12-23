@@ -1,0 +1,33 @@
+---
+name: satoslim-agency-left-access-removed-2026-12-23
+description: "The Satoslim ads agency quit after a fight (told 23 Dec 2026); Marwa Osama, Rehab Ali, Asmaa Mansour and Alia Ameen were removed that morning from the ad accounts and the whole Meta company account; still open: the shared login IG Satoslim and the partner company Sato pharma; what Claude can and cannot take over"
+metadata:
+  node_type: memory
+  type: project
+  originSessionId: 1e41728a-34f6-4df5-b435-56d7ff7e3e89
+  modified: 2026-12-23T06:54:52.430Z
+---
+
+On 23 Dec 2026 Omar said the agency that promotes Satoslim quit after a fight, and asked whether Claude can run everything to grow sales. This replaces his "Change nobody now" of 8 Dec about access.
+
+- **Done, on his "Remove all four" (the question named the AD ACCOUNTS only):** Marwa Osama, Rehab Ali, Asmaa Mansour and Alia Ameen removed from "Satoslim" (main), "Satoslim new" and "Satoslim3", in his Chrome, one confirmation box each. Read back from Meta's API: main and "Satoslim new" hold Omar, Hossam Reda, the shared login "IG Satoslim" and phoenix-marketing; "Satoslim3" holds Omar and phoenix-marketing.
+- ✅ **Also out of the whole company account "Satoslim", on his "Remove them fully" (23 Dec 2026, by 08:20 Cairo).** Meta asks HIM for a passkey or an SMS code at each removal; he did each one. Fresh load after: people = Omar, Hossam Reda, the shared login "IG Satoslim"; the page and Instagram satoslim.eg = the same three and phoenix-marketing; no invites and no requests waiting. Seven ads still running, 3,800 EGP a day of budgets, nobody changed an ad that day. Pictures: `F:/Satoslim Management/01 Meta Ads/Screenshots/2026-12-23 *.jpg`.
+- 🔴 **Two doors left when read:** the shared login "IG Satoslim" has full access to everything and its password is his to change; the partner company "Sato pharma" still has full access to the page and Instagram, and OWNS the main ad account and both datasets (order tracking). Cutting it off the page and Instagram was asked, not done.
+- 🔴 The main ad account AND the order tracking (dataset 1725572831411587, used by BOTH "Satoslim" and "Satoslim new") are OWNED by another company account, "Sato pharma" (543289488501679), read from Meta 23 Dec 08:45. On 23 Dec he said "m3aya ana", "fel other chrome": the SAME mix-up as 8 Dec, settled that night: what he holds is the Facebook PAGE "SATO PHARMA" (Edge, login SatoPharma HR), not the company account. It opens from neither Edge nor his Phoenix HR Chrome. 🔴 Never ask him again who holds it or to sign in to it. Lead, not proof: Marwa Osama El Saman, who made nearly every ad change (127 of the 131 by people since 15 Dec).
+- 🔴 **HIS CHOICE, 23 Dec about 08:32: "work from the main saoslim".** The main ad account is where the work happens; the own-tracking plan below was not taken, do not offer it again unasked.
+- READ 23 Dec 08:35 to 08:40, main account: six ads on, 3,400 EGP a day of budgets. Same money, same weeks (30 Nov to 22 Dec, store orders not cancelled): "Menna- Broad" 60 orders where the rest would have brought 28; every other running ad is inside luck. Its ad "Fatma" promises 10 kg: leave it exactly as it is, never edit it or raise it. "messages - Copy" (400 a day, a photo contest) is bought for likes, not orders: 380 EGP, none.
+- Prepaid funds 8,301.77 EGP (7,461.19 after the next payment, 14% tax on top of spend), topped up through Fawry (15,000 on 17 Dec, 9,000 on 22 Dec, by whom is unknown); after that Meta charges the saved Mastercard ending 8018, owner unknown.
+- The page inbox: Meta's own automatic agent answers, then hands buyers to "the team"; five were waiting from the night of 23 Dec, and an order given in full in chat at 02:17 was not in the shop at 08:38. The Instagram automatic reply sent prices to a woman who asked about breastfeeding (the product is not for pregnant or breastfeeding women). Opening the inbox opens the top chat and marks it read: mark it unread again.
+- ✅ **DONE 23 Dec 08:42 to 08:54, each on his pick:** "messages - Copy" switched OFF (Meta reads PAUSED; Meta's offer to move its 400 EGP to other ads was declined); five campaigns stay on, 3,000 EGP a day. Four waiting buyers answered in his approved words. The 02:17 chat order entered once from the code as order 25992 (570 EGP); the WhatsApp confirmation went by itself.
+- 🔴 **HIS PICK, 23 Dec: Hossam Reda answers the Messenger and Instagram chats the automatic reply hands over.** Claude has not told him; whether he knows was not read.
+- Order 25923 (570 EGP) stood unconfirmed from Monday because the buyer asked to pay by Vodafone Cash and nobody answered; his pick was "cash on delivery", so she was told that and asked to confirm. Her yes comes back in Messenger, not in Phoenix.
+- The Instagram fault is Meta's own instant reply to a first message (prices, whatever was asked). Fix offered 23 Dec: one added line, not for pregnant or breastfeeding women. Not answered yet.
+- Easy Orders refuses past 40 calls a minute, a create included (nothing is made on "rate-limited"): read few orders before a create, wait a minute, send once.
+- The way out that needs nobody: "Satoslim new" and "Satoslim3" are owned by his own company account. Its own order tracking on the shop, then the ads moved to "Satoslim new". Offered 23 Dec, not answered.
+- The satoslim.eg password: "i will change later" (23 Dec, 08:26). Taking "IG Satoslim" out of the company account meanwhile was offered, not answered.
+- That the four are the agency is by name only: none is in Phoenix's employee table (read 23 Dec). He did not correct it.
+
+**What he was told:** Claude can watch the ads and orders, write and design ads, prepare campaigns, run the store page, offers, replies and reports; cannot film, phone buyers, ship, press spend or see TikTok (half of last week's orders); no promise that sales grow; Hossam Reda to own it, a freelancer only for filming. Orders a day 52 in October, 37 on 16 to 22 Dec; Meta spend per Facebook or Instagram order 89 to 254 EGP.
+
+**Why:** the ads kept spending with nobody steering since 22 Dec 00:41, and the agency also confirmed and shipped the orders by the notes of 6 Dec.
+**How to apply:** before any Satoslim work read who has access live (`act_<id>/assigned_users?business=1042841721095801`, the page the same way, through `railway run`). Ask who ships now, and get the TikTok ad account, "Sato pharma", the courier contact and the original videos from the agency. Related: [[satoslim-meta-ad-accounts-and-fix-plan]], [[satoslim-ad-advice-judged-on-lifetime]], [[satoslim-tiktok-ad-cost-waits-for-the-report]].

@@ -1,6 +1,6 @@
 ---
 name: cleaning-c-and-d-what-is-safe-and-what-is-his
-description: "\"Clean C and D\": what fills C: between cleanups, what is safe to clear without asking, and what stays his call (14 and 23 Dec 2026)"
+description: "\"Clean C, D and F\": what fills C: between cleanups, what is safe to clear without asking, and what stays his call (14 and 23 Dec 2026)"
 metadata:
   node_type: memory
   type: project
@@ -64,3 +64,16 @@ Owner, 4 Dec and 14 Dec 2026: "clean local drive c and d". C: is 293 GB, D: ~91 
   a tool that keeps hard links, or join after). The index's 2,550 missing names are images and CSV, no longer archived.
 - Left alone on D: Docker (his choice), `Design Tools`, the two encrypted November database copies, `_npx`,
   `SatoPharma-Deploy`.
+- **23 Dec 2026, drive F ("Clean drive F too"), by multiple choice:** ten older folders (6,724 files, 4.25 GB: Sales per Disrb,
+  FTP 2026, TigoGrow, Osteosat, Jessy, Sato Historical Sales, and from F:\Phoenix Workforce Newcomers Training, _sfe-deck-build,
+  Salma and Magdy Birthday Video) moved to `D:\Moved from F - 23 Dec 2026`, every file compared by SHA-256, a link left at each
+  old path. 🔴 Those ten F: paths ARE links: deleting inside one deletes the only copy on D:.
+- Drive F, removed: 14 finished Phoenix worktrees through `new-session.mjs --remove` (branches kept), and the packages of
+  `F:\Source of Sales\.worktrees\codex-sos-03-targeted-corrections` (its unsaved work stays; `pnpm-lock.yaml` rebuilds them).
+  He did NOT pick the AEGIS, SOS and website copies: leave them.
+- **`F:\.pnpm-store` holds two stores:** `v10` = AEGIS (pnpm 10.33.2), `v11` = Phoenix and SOS (pnpm 11.13.1). The installed pnpm is
+  neither, so prune each with its own version from `AppData\Local\node\corepack\v1\pnpm\<version>\bin\pnpm.cjs`, `--store-dir
+  F:/.pnpm-store`, from an empty folder. In Git Bash `ls` is aliased to add `*` to a program name: never build a path from it.
+- **23 Dec result, drive F:** 6.9 → 16.8 GB free, D: 27.8 GB free after receiving the ten folders; all 14 branches kept, and Phoenix and
+  AEGIS miss no package. A file in the moved TigoGrow folder has a Hugging Face key as its NAME: never print it; he was told on 23 Dec to
+  replace the key.
