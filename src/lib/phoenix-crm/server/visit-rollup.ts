@@ -13,6 +13,10 @@
  * Each hour is reported once, with no overlap, and the idempotency key is that hour — a retried or
  * double-fired cron reaches nobody twice.
  *
+ * A MISSED TICK IS CAUGHT UP. The run reads when this job last succeeded (its own heartbeat row) and
+ * reports every completed hour since, oldest first, up to `VISIT_ROLLUP_MAX_CATCH_UP_HOURS`
+ * (`visitRollupHoursToSend`). An unreadable heartbeat means the previous hour alone, as before.
+ *
  * 🔴 THE READ IS KEYSET-PAGED. `phoenix_crm_visits` crosses PostgREST's 1,000-row cap inside two
  * field days, and a single hour could in a large org approach it; an unpaged read would silently
  * truncate and under-report. Nothing here is ever run from a laptop — it is a production cron, and a
@@ -20,6 +24,7 @@
  */
 
 import { createSystemNotificationForRecipients } from "@/lib/notifications/system";
+import { readJobHeartbeats } from "@/lib/observability/job-heartbeat";
 import { logError } from "@/lib/observability/log";
 import { PHARMACY_LIST_TYPE } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import {
@@ -38,6 +43,8 @@ import {
   buildVisitRollupRecipients,
   planPhoenixCrmVisitRollup,
   VISIT_ROLLUP_EVENT_TYPE,
+  VISIT_ROLLUP_JOB_SLUG,
+  visitRollupHoursToSend,
   type PhoenixCrmVisitRollup,
 } from "@/lib/phoenix-crm/visit-rollup-rules";
 import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
@@ -61,7 +68,24 @@ export type VisitRollupRun = {
   recipients: number;
   delivered: number;
   failed: number;
+  /** How many clock hours this run reported: one on a normal tick, more after a missed one. */
+  hours: number;
 };
+
+/**
+ * When this job last succeeded, from its own heartbeat row; null when unread or never. Asked through
+ * the platform's own reader: the heartbeat register is not a Phoenix CRM table.
+ */
+async function lastRollupSuccess(): Promise<Date | null> {
+  try {
+    const mine = (await readJobHeartbeats()).find((row) => row.slug === VISIT_ROLLUP_JOB_SLUG);
+    if (!mine?.lastSuccessAt) return null;
+    const at = new Date(mine.lastSuccessAt);
+    return Number.isNaN(at.getTime()) ? null : at;
+  } catch {
+    return null;
+  }
+}
 
 async function deliver(rollup: PhoenixCrmVisitRollup): Promise<void> {
   const actionUrl = `${PHOENIX_CRM_PORTAL_PATH}?tab=team`;
@@ -91,9 +115,33 @@ async function deliver(rollup: PhoenixCrmVisitRollup): Promise<void> {
 export async function runPhoenixCrmVisitRollup(
   send: (rollup: PhoenixCrmVisitRollup) => Promise<void> = deliver,
   now: Date = new Date(),
+  lastSuccessAt: () => Promise<Date | null> = lastRollupSuccess,
 ): Promise<VisitRollupRun> {
-  const windowEnd = new Date(Math.floor(now.getTime() / HOUR_MS) * HOUR_MS);
-  const windowStart = new Date(windowEnd.getTime() - HOUR_MS);
+  const hours = visitRollupHoursToSend(await lastSuccessAt(), now);
+  const total: VisitRollupRun = {
+    windowStart: hours[0].toISOString(),
+    windowEnd: new Date(hours[hours.length - 1].getTime() + HOUR_MS).toISOString(),
+    visits: 0,
+    recipients: 0,
+    delivered: 0,
+    failed: 0,
+    hours: hours.length,
+  };
+  // Oldest first and one after another, so a manager reads a caught-up morning in its own order.
+  for (const windowStart of hours) {
+    const hour = await rollUpOneHour(send, windowStart);
+    total.visits += hour.visits;
+    total.recipients += hour.recipients;
+    total.delivered += hour.delivered;
+    total.failed += hour.failed;
+  }
+  return total;
+}
+
+type HourRun = Pick<VisitRollupRun, "visits" | "recipients" | "delivered" | "failed">;
+
+async function rollUpOneHour(send: (rollup: PhoenixCrmVisitRollup) => Promise<void>, windowStart: Date): Promise<HourRun> {
+  const windowEnd = new Date(windowStart.getTime() + HOUR_MS);
   const hourBucket = windowStart.toISOString().slice(0, 13); // "2026-10-05T12" — unique per clock hour
   const timeFmt = new Intl.DateTimeFormat("en-US", {
     timeZone: "Africa/Cairo",
@@ -121,14 +169,7 @@ export async function runPhoenixCrmVisitRollup(
     { cursorColumn: "id", cursorOf: (row) => row.id },
   );
 
-  const base: VisitRollupRun = {
-    windowStart: windowStart.toISOString(),
-    windowEnd: windowEnd.toISOString(),
-    visits: rows.length,
-    recipients: 0,
-    delivered: 0,
-    failed: 0,
-  };
+  const base: HourRun = { visits: rows.length, recipients: 0, delivered: 0, failed: 0 };
   if (rows.length === 0) return base;
 
   const [org, sfeHrIds, live] = await Promise.all([loadPhoenixCrmOrg(), sfeManagerHrIds(), loadLiveTeamSeatIds()]);
