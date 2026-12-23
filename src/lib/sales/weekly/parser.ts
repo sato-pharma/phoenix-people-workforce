@@ -1074,8 +1074,24 @@ function adaptPS(ctx: AdapterContext, salesWb?: ExcelJS.Workbook, stockWb?: Exce
           qty,
         });
       }
-      // Trust Total Qty: reconcile any difference into one unallocated row.
       const totalQty = cellNumber(at(row, totalQtyCol));
+      // A total of zero (or a blank one) over outlets that sold is no total at all. Trusting it wrote a
+      // minus line that cancelled every outlet: Lacto Advanced 1 and 2 on week 4 of November 2026. The
+      // outlets stand, and the uploader is told.
+      if (totalQty === 0 && Math.abs(outletSum) > FILE_TOTAL_TOLERANCE) {
+        fileTotalChecks.push(
+          fileTotalCheck({
+            label: `"Total Qty" for ${itemName || itemCode}`,
+            where: `${salesSheet.name}, row ${r}, column ${totalQtyCol}`,
+            declared: totalQty,
+            parsed: Number(outletSum.toFixed(6)),
+            severity: "report",
+            hint: "The total is zero or blank while the depots hold sales, so the depots' own figures are used.",
+          }),
+        );
+        continue;
+      }
+      // Otherwise trust Total Qty: reconcile any difference into one unallocated row.
       const diff = Number((totalQty - outletSum).toFixed(6));
       if (diff !== 0) {
         observations.push({
