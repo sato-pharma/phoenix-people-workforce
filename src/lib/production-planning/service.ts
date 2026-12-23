@@ -73,6 +73,7 @@ import {
   type DeductionPlan,
 } from "./execution";
 import type {
+  WireConsumption,
   WireExecutionPreview,
   WireProductionHistory,
   WireRetiredMaterial,
