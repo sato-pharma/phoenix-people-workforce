@@ -574,10 +574,9 @@ export function VisitLogForm({
   // Each required step, answered or not — the same tests `draft` applies, in the same order, so the
   // header marks and the bar's jump agree with what Log visit would refuse.
   const reasonDone = visitType !== "out_of_plan" || unplannedReason.trim().length <= UNPLANNED_REASON_MAX;
+  const repAnswered = !asksRep || chosenRep !== null;
   const whoDone =
-    form.enteredAs === "rep"
-      ? typeProblem === null
-      : kind === "single" || (who.manager !== null && (kind !== "chain" || managerChain?.ok === true) && (!asksRep || chosenRep !== null));
+    form.enteredAs === "rep" ? typeProblem === null : kind === "single" || (who.manager !== null && (kind !== "chain" || managerChain?.ok === true) && repAnswered);
   const productsDone = products.length > 0;
   const commentDone = commentLength > 0;
   // The last question is asked of an AM or PM customer when the rep records his own visit, and only
