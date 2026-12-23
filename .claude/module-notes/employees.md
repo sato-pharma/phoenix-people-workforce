@@ -9,6 +9,7 @@ The memory notes filed under `employees`; its rules are in `.claude/rules/employ
 - `a-line-move-then-a-backdated-resignation-erases-the-new-seat`
 - `a-name-for-an-hr-id-is-read-never-guessed`
 - `account-creation-defaults-role-to-employee`
+- `acting-district-manager-elevated-to-the-role-2026-08-15`
 - `acting-dm-authority-is-app-role-not-job-title`
 - `add-employee-blank-area-manager-skips-autofill`
 - `an-employee-insert-auto-fills-a-vacant-seat-and-restamps-nothing`
@@ -38,7 +39,6 @@ The memory notes filed under `employees`; its rules are in `.claude/rules/employ
 - `namesbyhrid-cannot-replace-an-hridsmatch-name-lookup`
 - `new-hire-account-is-empty-until-three-links-are-set`
 - `new-hire-gets-no-organogram-seat-unless-replacing-someone`
-- `nosiba-b1-elevated-to-district-manager-2026-08-15`
 - `renaming-an-hr-id-is-eight-places-and-the-auth-email`
 - `resignation-complete-au-seat-vacate-gap`
 - `resignation-contract-scope-check-audit-2026-07`
@@ -47,7 +47,7 @@ The memory notes filed under `employees`; its rules are in `.claude/rules/employ
 - `resignation-transactional-rpc-authored`
 - `resignation-vacancy-opened-by-db-trigger`
 - `resignations-completed-in-bulk-without-notices`
-- `talent-acquisition-seat-waits-for-his-word-on-yomnas-first-day`
+- `talent-acquisition-seat-waited-for-his-word-on-the-first-day`
 - `terminal-vacancy-guard-makes-six-employees-uneditable`
 - `the-october-2026-intake-identity-block-is-hr-operations-to-fill`
 <!-- module-memory:notes:end -->

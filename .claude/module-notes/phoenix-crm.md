@@ -16,15 +16,16 @@ The memory notes filed under `phoenix-crm`; its rules are in `.claude/rules/phoe
 - `a-source-count-regex-with-an-unescaped-bracket-counts-zero`
 - `a-source-reading-test-sliced-to-the-registry-measures-its-neighbours`
 - `a-trusted-point-on-rounded-old-crm-coordinates-is-not-a-door`
+- `ai-qena-2-returned-sheet-links-2026-12-22`
 - `claude-in-chrome-javascript-blocks-query-strings-and-cookie-words`
 - `dr-02-phoenix-crm-is-the-one-plan-store`
 - `four-module-guards-a-new-phoenix-crm-screen-must-pass`
-- `ghada-mohamed-returned-sheet-links-2026-12-22`
 - `linking-a-reps-returned-pharmacy-sheet-2026-12-21`
 - `merging-two-phoenix-crm-cards-with-different-names`
 - `no-validation-without-a-photo-unless-he-says`
 - `opening-a-crm-page-as-a-real-person-writes-production`
 - `opening-an-empty-plan-day-as-a-rep-writes-production`
+- `pedia-d23-returned-sheet-links-2026-12-22`
 - `phoenix-crm-email-has-never-sent-in-production`
 - `phoenix-crm-has-no-fraud-in-it-and-its-only-strong-flags-are-coarse-location`
 - `phoenix-crms-folded-fields-are-empty-and-five-modules-run-on-them`
@@ -36,5 +37,4 @@ The memory notes filed under `phoenix-crm`; its rules are in `.claude/rules/phoe
 - `the-double-add-duplicates-are-not-the-duplicates-board-set`
 - `the-sfe-manager-decides-place-checks-on-approve-not-update`
 - `unupstreamed-commits-can-be-superseded-not-missing`
-- `yara-returned-sheet-links-2026-12-22`
 <!-- module-memory:notes:end -->
