@@ -455,6 +455,17 @@ function ownVisitWithHerManager(): void {
   const today = stripComments(source("src/lib/phoenix-crm/server/manager-visits.ts"));
   assert.match(today, /withSenior: seniorOfSlot\.has\(row\.slotId\) \?/, "the My single visits list names the manager on that half's customers");
   assert.match(source("src/components/phoenix-crm/manager-single-visits.tsx"), /\{customer\.withSenior \? <CrmPill tone="info">/, "and shows it on the card");
+  // "Who went with you" answered as nobody (code review, 23 Dec 2026): a visit made alone on a With my manager half
+  // is never read back as a visit with the managers he had planned; only a visit saved before the mark falls back.
+  assert.match(loader, /const OWN_COLUMNS =\s*"[^"]*\bcompanions_answered, plan_slot_id";/, "the reader reads whether the question was answered");
+  assert.match(loader, /const wentWith = stored\.length > 0 \|\| row\.companions_answered === true \? stored : planned\.map\(\(person\) => person\.hrId\);/, "an answered visit names who he ticked, even nobody");
+  assert.match(loader, /senior && !\(row\.companions_answered === true && withPeople\.length === 0\)\s*\? managerOwnVisitWithSeniorLabel\(senior\.role\)/, "and a visit he said nobody came on is not labelled a visit with a manager");
+  assert.match(today, /companions_answered: Array\.isArray\(body\.companionHrIds\),/, "his own log records that the question was answered");
+  const missed = stripComments(source("src/lib/phoenix-crm/server/manager-missed-records.ts"));
+  assert.match(missed, /companions_answered: Array\.isArray\(body\.companionHrIds\),/, "and so does a visit entered for him");
+  assert.match(missed, /\.filter\(\(slot\) => slot\.date === date && holdsPlannedDoctors\(slot\.kind\)\)/, "a visit entered for him files on a With my manager half-day too, as one he logged himself does");
+  const answeredMark = source("supabase/migrations/20261223213906_phoenix_crm_manager_visit_companions_answered.sql");
+  assert.match(answeredMark, /add column if not exists companions_answered boolean not null default false;/, "every visit already logged keeps the fallback");
 }
 
 function item(overrides: Partial<PrivateCalendarItem>): PrivateCalendarItem {

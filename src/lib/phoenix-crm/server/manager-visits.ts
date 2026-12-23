@@ -630,6 +630,9 @@ export async function logManagerVisit(viewer: PhoenixCrmViewer, raw: unknown): P
       ...place,
       client_ref: clientRef,
       entered_by_hr_id: viewer.hrId,
+      // "Who went with you" was answered, even as nobody: a visit he made alone on a With my manager half-day is
+      // never read back as a visit with the managers he had planned (`loadManagerOwnVisitDetails`).
+      companions_answered: Array.isArray(body.companionHrIds),
       is_test: isTest,
     })
     .select("id")

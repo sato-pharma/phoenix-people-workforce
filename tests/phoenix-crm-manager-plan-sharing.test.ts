@@ -235,7 +235,7 @@ export async function runPhoenixCrmManagerPlanSharingTests(): Promise<void> {
   // ── 6. Source pins ─────────────────────────────────────────────────────────────────────────────
   const service = source("src/lib/phoenix-crm/server/manager-plan-sharing.ts");
   assert.doesNotMatch(service.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ""), /phoenix_crm_manager_visits/, "the view never reads or writes a visit");
-  assert.match(service, /plan\.status === "approved" \|\| personKey\(plan\.managerHrId\) === me/, "others are shown only once approved; his own week in any state");
+  assert.match(service, /if \(owner === me \? plan\.isTest !== isTest : plan\.status !== "approved"\) return false;/, "others are shown only once approved; his own week, of his own world, in any state");
   assert.match(service, /if \(access !== "planner" \|\| !kind \|\| !isSharedPlannerKind\(kind\)\)/, "only a planner of the circle sends a request");
   assert.match(service, /plan\.status !== "approved"/, "a request is only about an approved week");
   assert.match(service, /conflictAnswerChoices\(row\.toKind, row\.fromKind\)\.includes\(raw\.answer\)/, "the server refuses \"My plan stays\" against a sales manager");
@@ -290,4 +290,14 @@ export async function runPhoenixCrmManagerPlanSharingTests(): Promise<void> {
   const migration = source("supabase/migrations/20261213160611_phoenix_crm_manager_plan_conflicts.sql");
   assert.match(migration, /enable row level security/i);
   assert.match(migration, /revoke all on (table )?public\.phoenix_crm_manager_plan_conflicts from anon, authenticated/i);
+
+  // A test account reads the real managers' approved weeks and keeps its own week test (owner, 2026-11-09, "Real data
+  // everywhere", then "Own screens stay test"). Read in the test world alone, the circle listed test weeks only.
+  assert.match(
+    service,
+    /regionalReportWorlds\(viewer\)\.map\(\(world\) =>\s*loadManagerPlansInRange\(\{ from: weekStart, to: addDaysIso\(weekStart, 6\), isTest: world, plannerKinds: \[\.\.\.SHARED_PLANNER_KINDS\] \}\),/,
+    "the circle reads the real world, and the test one beside it for a test account",
+  );
+  assert.match(service, /canRequest: access === "planner" && !isViewer && plan\.isTest === isTest && plan\.status === "approved"/, "a Conflict Request is offered only on a week of his own world");
+  assert.match(service, /const worlds = personKey\(viewer\.hrId\) === hrId \? \[viewer\.isTestPersona\] : regionalReportWorlds\(viewer\);/, "the browser reads a manager's real week too");
 }

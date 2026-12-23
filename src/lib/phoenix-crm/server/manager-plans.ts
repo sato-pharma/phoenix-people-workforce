@@ -1713,7 +1713,7 @@ export async function runManagerPlanEditExpiry(): Promise<{ expired: number; tol
   logWarning("Phoenix CRM closed district-manager asks to edit a week that had passed", {
     labels: { event: "phoenix_crm_manager_plan_edit_expired", count: String(expired.length) },
   });
-  const org = await loadPhoenixCrmOrg();
+  let org: Awaited<ReturnType<typeof loadPhoenixCrmOrg>> | null = null;
   let told = 0;
   for (const row of expired) {
     const managerHrId = personKey(textOrNull(row.manager_hr_id));
@@ -1721,15 +1721,26 @@ export async function runManagerPlanEditExpiry(): Promise<{ expired: number; tol
     const planId = textOrNull(row.plan_id);
     const isTest = row.is_test === true;
     if (!managerHrId || !requestId || !planId) continue;
-    const plan = await loadManagerPlanRow(planId, isTest);
-    if (!plan) continue;
-    await tellManagerPlan(
-      { org },
-      plan,
-      { step: "edit_expired", recipientHrId: managerHrId, actorHrId: null, recordId: requestId, version: 0, note: null, customerName: null, byAdministrator: false },
-      isTest,
-    );
-    told += 1;
+    // The asks are already closed in the database, so the next run finds nothing left to expire: one failed read
+    // must never leave the managers after it untold. Each ask is its own attempt, and its failure is logged.
+    try {
+      org ??= await loadPhoenixCrmOrg();
+      const plan = await loadManagerPlanRow(planId, isTest);
+      if (!plan) continue;
+      await tellManagerPlan(
+        { org },
+        plan,
+        { step: "edit_expired", recipientHrId: managerHrId, actorHrId: null, recordId: requestId, version: 0, note: null, customerName: null, byAdministrator: false },
+        isTest,
+      );
+      told += 1;
+    } catch (error) {
+      logError("Phoenix CRM could not tell a manager that an ask to edit a week was closed", {
+        error,
+        labels: { event: "phoenix_crm_manager_plan_edit_expired_untold" },
+        context: { managerHrId, planId, requestId },
+      });
+    }
   }
   return { expired: expired.length, told };
 }

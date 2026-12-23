@@ -542,6 +542,13 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   ];
   assert.deepEqual(matchCustomerName("Ahmed Samir", candidates).map((entry) => entry.id), ["a", "b", "c"], "both namesakes, then the longer name");
   assert.deepEqual(matchCustomerName("   ", candidates), [], "an empty name matches nothing");
+  // Four letters on both sides (code review, 23 Dec 2026): a customer stored under a letter or two is inside almost any typed name.
+  const shortNames = [
+    { id: "s", name: "A", source: "rep" as const },
+    { id: "t", name: "Ali", source: "own" as const },
+    { id: "u", name: "Samir", source: "rep" as const },
+  ];
+  assert.deepEqual(matchCustomerName("Ahmed Samir Ali", shortNames).map((entry) => entry.id), ["u"], "a stored name shorter than four letters is never offered for a longer typed name");
   // The add asks before a second one (owner walk, 2026-10-28: مستشفى أشمون العام went on two lists).
   assert.equal(sameCustomerName("مستشفى أشمون العام", "مستشفي اشمون العام"), true, "one hospital, spelt two ways");
   assert.equal(sameCustomerName("مستشفى أشمون العام", "مستشفى أشمون"), false, "a longer name is offered, never refused");
@@ -1412,7 +1419,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   );
   assert.match(
     saveFlow,
-    /if \(options\.keepalive\) \{\s*versionUnknown\.current = true;\s*continue;\s*\}\s*viewRef\.current = next;/,
+    /if \(options\.keepalive\) \{\s*versionUnknown\.current = true;\s*continue;\s*\}\s*held = next;/,
     "so does a save flushed as the page hides, whose answer is never read",
   );
   assert.match(
@@ -1485,6 +1492,26 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
     /\(next\.scope \?\? null\) === \(scopeRef\.current \?\? null\) && !readOnItsWay\.current\) board\.replace\(next\);\s*else board\.reload\(\);/,
     "a read on its way is read again after the save, never left to land over its answer",
   );
+  // A save's answer is the board of the week it saved (code review, 23 Dec 2026): if he picked the other week while
+  // it saved, the answer never takes the screen, and the rest of that run is sent with its own week's version.
+  assert.match(planBoard, /const weekRef = useRef<string \| null>\(null\);\s*useEffect\(\(\) => \{\s*weekRef\.current = week;\s*\}, \[week\]\);/, "the week he picked is kept for a save that finishes after it");
+  assert.match(
+    saveFlow,
+    /const weekOnScreen = weekRef\.current === null \|\| next\.weekStart === weekRef\.current;\s*if \(weekOnScreen\) viewRef\.current = next;/,
+    "a save's answer is taken only when it is the week on screen",
+  );
+  assert.match(saveFlow, /if \(weekOnScreen && \(next\.scope \?\? null\) === \(scopeRef\.current \?\? null\) && !readOnItsWay\.current\) board\.replace\(next\);/, "and the board of another week never replaces the one he is looking at");
+  assert.match(saveFlow, /let held = viewRef\.current;/, "the run keeps the board it saves against");
+  assert.match(saveFlow, /expectedVersion: held\?\.plan\?\.version \?\? null,/, "so its next half-day carries its own week's version");
+  assert.equal(/expectedVersion: viewRef\.current/.test(saveFlow), false, "never the version of whatever week is on screen");
+  // Send pressed while an autosave is on its way waits for it; it is never read as a failed save.
+  assert.match(saveFlow, /while \(options\.wait && saving\.current && savingDone\.current\) await savingDone\.current;\s*if \(saving\.current\) \{/, "a caller that waits does so before the busy check");
+  assert.match(saveFlow, /\} finally \{\s*saving\.current = false;\s*finished\(\);/, "and the save on its way says when it has finished, whatever it answered");
+  assert.match(sendFlow, /!\(await saveWaiting\(\{ wait: true \}\)\)/, "Send waits for the save on its way");
+  // The daily pass that closes asks to edit: the asks are already closed before anyone is told, so each is its own attempt.
+  const expiryPass = functionBody(source("src/lib/phoenix-crm/server/manager-plans.ts"), "export async function runManagerPlanEditExpiry(");
+  assert.match(expiryPass, /try \{\s*org \?\?= await loadPhoenixCrmOrg\(\);\s*const plan = await loadManagerPlanRow\(planId, isTest\);/, "one failed read never leaves the managers after it untold");
+  assert.match(expiryPass, /\} catch \(error\) \{\s*logError\("Phoenix CRM could not tell a manager that an ask to edit a week was closed",/, "and the failure is logged with its ask");
 
   // ── The second and third day: his managers approve one named date (owner, 2026-10-20) ──────────
 
@@ -2613,7 +2640,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   const optionalBoard = source("src/components/phoenix-crm/manager-plan-board.tsx");
   assert.match(optionalBoard, /!byRegion && !customersOptional && draft\.customers\.length === 0/, "the board lets the rep go alone");
   assert.match(optionalBoard, /!customersOptional && draft\.customers\.length === 0\) return "choose at least one customer"/, "the board lets the area go alone");
-  assert.match(optionalBoard, /const problem = draftProblem\(waiting, choosesADistrict\(viewRef\.current\), plansARegion\(viewRef\.current\), viewRef\.current\?\.customersOptional === true, adminParagraphRequired\(viewRef\.current\)\)/, "the save loop asks with the same option as the screen, or the half-day reads Saving soon and never goes");
+  assert.match(optionalBoard, /const problem = draftProblem\(waiting, choosesADistrict\(held\), plansARegion\(held\), held\?\.customersOptional === true, adminParagraphRequired\(held\)\)/, "the save loop asks with the same option as the screen, or the half-day reads Saving soon and never goes");
   assert.match(optionalBoard, /function draftProblem\(draft: HalfDraft, choosesDistrict: boolean, byRegion: boolean, customersOptional: boolean, adminParagraph: boolean\)/, "no caller of the check can leave the option out");
   assert.match(optionalBoard, /!view\.customersOptional && nothingToTick/, "a rep with nothing to tick stays pickable where the rep alone is enough");
   assert.match(optionalBoard, /leavesTheDay: day\.halves\.indexOf\(currentHalf\) === day\.halves\.length - 1/, "Next knows when it leaves the day");

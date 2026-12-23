@@ -29,7 +29,7 @@
 import { conflictError, forbiddenError, notFoundError, validationError } from "@/lib/http/api-errors";
 import { fieldWeekStart } from "@/lib/phoenix-crm/calendar";
 import { cairoOffsetMinutes } from "@/lib/format/cairo-zone";
-import { singleVisitHalfOfHour, vacantVisitPlaceError } from "@/lib/phoenix-crm/manager-plan-rules";
+import { holdsPlannedDoctors, singleVisitHalfOfHour, vacantVisitPlaceError } from "@/lib/phoenix-crm/manager-plan-rules";
 import { isMissedRecordDay, missedVisitInstant, parseMissedActivity, parseMissedManagerVisit } from "@/lib/phoenix-crm/missed-records";
 import { isPharmacyListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { personKey, territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
@@ -115,7 +115,11 @@ async function missedManager(viewer: PhoenixCrmViewer, rawKey: unknown): Promise
   return { subject, writer, daySeat };
 }
 
-/** The single-visit half-days of HIS plan on that day, by the customer each holds. */
+/**
+ * The half-days of HIS plan on that day that hold planned doctors, by the customer each holds: a single visit or
+ * With my manager (`holdsPlannedDoctors`, the one rule his own log reads), so a visit entered for him files on
+ * the same half-day as one he logged himself and spends none of his free single-visit half-days.
+ */
 async function plannedSlotsOn(managerHrId: string, date: string): Promise<Map<string, { slotId: string; half: "AM" | "PM" }>> {
   const out = new Map<string, { slotId: string; half: "AM" | "PM" }>();
   const plans = await fetchAllRowsKeyset<Row>(
@@ -123,7 +127,7 @@ async function plannedSlotsOn(managerHrId: string, date: string): Promise<Map<st
     { cursorColumn: "id", cursorOf: (row) => String(row.id) },
   );
   if (plans.length === 0) return out;
-  const slots = (await loadManagerSlotRows(plans.map((plan) => String(plan.id)))).filter((slot) => slot.date === date && slot.kind === "single_visit");
+  const slots = (await loadManagerSlotRows(plans.map((plan) => String(plan.id)))).filter((slot) => slot.date === date && holdsPlannedDoctors(slot.kind));
   if (slots.length === 0) return out;
   const halfOf = new Map(slots.map((slot) => [slot.slotId, slot.half]));
   for (const held of await loadManagerSlotCustomers(slots.map((slot) => slot.slotId))) {
@@ -341,6 +345,8 @@ export async function enterManagerMissedVisit(viewer: PhoenixCrmViewer, raw: unk
       client_ref: entry.clientRef,
       // Somebody other than the manager: that is the "Entered by the Super Admin" mark.
       entered_by_hr_id: viewer.hrId,
+      // Who went with him was answered on this entry, even as nobody (`logManagerVisit` keeps the same mark).
+      companions_answered: Array.isArray(body.companionHrIds),
       is_test: false,
     })
     .select("id")

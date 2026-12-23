@@ -350,6 +350,13 @@ export function ManagerPlanBoard({
   useEffect(() => {
     scopeRef.current = scopeKey;
   }, [scopeKey]);
+  // The week he picked, read by a save that finishes after he picked the other one. Null: the week the board opened on.
+  const weekRef = useRef<string | null>(null);
+  useEffect(() => {
+    weekRef.current = week;
+  }, [week]);
+  // The save on its way, for Send to wait for: it resolves when that save has finished, whatever it answered.
+  const savingDone = useRef<Promise<void> | null>(null);
   // 🔴 A READ STILL ON ITS WAY LANDS AFTER A SAVE'S ANSWER AND OVERWRITES IT, older than the save: the half-day
   // reads empty on the page, and the next save is refused as "changed on another screen". While one is on its way
   // the board reads again rather than taking the answer, as the rep's board does.
@@ -466,13 +473,24 @@ export function ManagerPlanBoard({
   }
 
   /** Saves every half-day that can be saved, one at a time; the rest wait and say why. */
-  async function saveWaiting(options: { keepalive?: boolean } = {}): Promise<boolean> {
+  async function saveWaiting(options: { keepalive?: boolean; wait?: boolean } = {}): Promise<boolean> {
+    // Send pressed while an autosave is on its way waits for it, then saves what is left: nothing failed, so it
+    // never reads "could not be saved". A half-day that save wrote is not sent again (`savesNothing`).
+    while (options.wait && saving.current && savingDone.current) await savingDone.current;
     if (saving.current) {
       missedSave.current = true;
       return false;
     }
     saving.current = true;
+    let finished: () => void = () => undefined;
+    savingDone.current = new Promise<void>((resolve) => {
+      finished = resolve;
+    });
     let allSaved = true;
+    // 🔴 THE BOARD THIS RUN SAVES AGAINST: the one on screen as it began, then each answer of its own. `viewRef` follows
+    // the screen, so once he picks the other week mid-save it holds THAT week's version, and the next half-day of
+    // this run was sent with it and refused as "changed on another screen", its draft already cleared.
+    let held = viewRef.current;
     try {
       // The last save's answer was lost: read the week first, so this save carries the version it is now.
       if (versionUnknown.current && !options.keepalive) {
@@ -481,6 +499,7 @@ export function ManagerPlanBoard({
           const fresh = await crmGet<ManagerPlanBoardView>(crmUrl(BOARD, { week: shown?.weekStart ?? week, scope: scopeRef.current, test }), "board");
           versionUnknown.current = false;
           viewRef.current = fresh;
+          held = fresh;
           if (fresh.weekStart === shown?.weekStart && (fresh.scope ?? null) === (scopeRef.current ?? null) && !readOnItsWay.current) board.replace(fresh);
           else board.reload();
         } catch (failure) {
@@ -490,10 +509,10 @@ export function ManagerPlanBoard({
       }
       for (const [waitingKey, waiting] of Object.entries(drafts)) {
         const [waitingDate, waitingHalf] = waitingKey.split("|") as [string, ManagerHalf];
-        const savedSlot = viewRef.current?.days.find((entry) => entry.date === waitingDate)?.slots.find((entry) => entry.half === waitingHalf);
+        const savedSlot = held?.days.find((entry) => entry.date === waitingDate)?.slots.find((entry) => entry.half === waitingHalf);
         // Cleared before it was ever saved, or already exactly what the week holds (a save whose answer
         // was lost that landed after all): nothing to send.
-        if ((waiting.kind === null && !savedSlot?.kind) || (savedSlot?.kind && savesNothing(waitingDate, waitingHalf, waiting, savedSlot, viewRef.current?.scopes ?? []))) {
+        if ((waiting.kind === null && !savedSlot?.kind) || (savedSlot?.kind && savesNothing(waitingDate, waitingHalf, waiting, savedSlot, held?.scopes ?? []))) {
           setDrafts((previous) => {
             if (!previous[waitingKey] || !sameDraft(previous[waitingKey], waiting)) return previous;
             const { [waitingKey]: _gone, ...rest } = previous;
@@ -502,7 +521,7 @@ export function ManagerPlanBoard({
           continue;
         }
         // 🔴 The same answer the screen gave (owner look, 2026-11-01): told nothing here, a half-day naming the rep or the area alone read "Saving soon…" and never went.
-        const problem = draftProblem(waiting, choosesADistrict(viewRef.current), plansARegion(viewRef.current), viewRef.current?.customersOptional === true, adminParagraphRequired(viewRef.current));
+        const problem = draftProblem(waiting, choosesADistrict(held), plansARegion(held), held?.customersOptional === true, adminParagraphRequired(held));
         if (problem) {
           allSaved = false;
           continue;
@@ -512,8 +531,8 @@ export function ManagerPlanBoard({
           const next = await crmPost<ManagerPlanBoardView>(
             BOARD,
             {
-              ...draftPayload(waitingDate, waitingHalf, waiting, viewRef.current?.scopes ?? []),
-              expectedVersion: viewRef.current?.plan?.version ?? null,
+              ...draftPayload(waitingDate, waitingHalf, waiting, held?.scopes ?? []),
+              expectedVersion: held?.plan?.version ?? null,
               scope: scopeRef.current,
               test,
             },
@@ -525,9 +544,14 @@ export function ManagerPlanBoard({
             versionUnknown.current = true;
             continue;
           }
-          viewRef.current = next;
+          held = next;
+          // 🔴 THE ANSWER IS THE BOARD OF THE WEEK IT SAVED. If he picked the other week while it saved, that week's
+          // read has the screen: the answer never takes it (the board would show this week under the other week's
+          // address, and neither week button would fetch anything), and the week on screen is read again.
+          const weekOnScreen = weekRef.current === null || next.weekStart === weekRef.current;
+          if (weekOnScreen) viewRef.current = next;
           // The answer is in the scope on screen; if he moved to another while it saved, read that one.
-          if ((next.scope ?? null) === (scopeRef.current ?? null) && !readOnItsWay.current) board.replace(next);
+          if (weekOnScreen && (next.scope ?? null) === (scopeRef.current ?? null) && !readOnItsWay.current) board.replace(next);
           else board.reload();
           setDrafts((previous) => {
             if (!previous[waitingKey] || !sameDraft(previous[waitingKey], waiting)) return previous;
@@ -540,7 +564,7 @@ export function ManagerPlanBoard({
             versionUnknown.current = true;
             continue;
           }
-          const failedDay = viewRef.current?.days.find((entry) => entry.date === waitingDate)?.dateText ?? waitingDate;
+          const failedDay = held?.days.find((entry) => entry.date === waitingDate)?.dateText ?? waitingDate;
           setSaveState({ kind: "failed", message: `${failedDay} ${waitingHalf}: ${messageOf(failure)}` });
           const code = errorCodeOf(failure);
           if (code !== null && MAY_HAVE_SAVED.has(code)) versionUnknown.current = true;
@@ -553,6 +577,7 @@ export function ManagerPlanBoard({
       return allSaved;
     } finally {
       saving.current = false;
+      finished();
       if (missedSave.current) {
         missedSave.current = false;
         setSaveNudge((current) => current + 1);
@@ -2285,7 +2310,7 @@ function SendStep({
   /** Opens a half-day that is not saved yet, to finish it. */
   onOpenHalf: (date: string, half: ManagerHalf) => void;
   problemOf: (waiting: HalfDraft) => string | null;
-  saveWaiting: () => Promise<boolean>;
+  saveWaiting: (options?: { wait?: boolean }) => Promise<boolean>;
   test: boolean;
   view: ManagerPlanBoardView;
   waitingProblems: WaitingProblem[];
@@ -2311,7 +2336,8 @@ function SendStep({
     setBusy(true);
     setError(null);
     try {
-      if (Object.keys(drafts).length > 0 && !(await saveWaiting())) {
+      // An autosave still on its way is waited for, never read as a failure.
+      if (Object.keys(drafts).length > 0 && !(await saveWaiting({ wait: true }))) {
         setError(waitingProblems[0] ? `Finish or clear ${waitingProblems[0].dayText} ${waitingProblems[0].half} first: ${waitingProblems[0].problem}.` : "A half-day could not be saved. Try again.");
         setBusy(false);
         return;

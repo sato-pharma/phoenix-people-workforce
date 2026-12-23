@@ -231,7 +231,7 @@ function everyCompanionIsCreditedOnce(): void {
     "and every visit he joined as a companion",
   );
   assert.ok(
-    code("src/lib/phoenix-crm/server/manager-visit-details.ts").includes("const wentWith = stored.length > 0 ? stored : planned.map((person) => person.hrId);"),
+    code("src/lib/phoenix-crm/server/manager-visit-details.ts").includes("const wentWith = stored.length > 0 || row.companions_answered === true ? stored : planned.map((person) => person.hrId);"),
     "RED who he ticked under Who went with you is who went; the half-day's plan is only the fallback",
   );
 
