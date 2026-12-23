@@ -15,7 +15,7 @@
 type WireLevel = "full" | "read" | "none";
 type WireUnitKind = "mass" | "count";
 export type WireSupplier = "sato" | "factory" | "shared_unsettled";
-export type WireBasis = "per_dose" | "per_packaging_set" | "per_good_unit" | "per_sample_unit" | "per_box" | "per_strip";
+export type WireBasis = "per_dose" | "per_packaging_set" | "per_good_unit" | "per_sample_unit" | "per_box" | "per_strip" | "per_any_box";
 /**
  * The unit a product's geometry is counted in: `ml` for a syrup, `g` for a powder in sachets, `mg`
  * for a tablet (155 mg is not a whole gram, and the geometry columns are integers).
@@ -87,6 +87,18 @@ export type WireStockRow = {
   asOfDate: string;
   source: string;
   note: string | null;
+};
+
+/**
+ * What ONE saleable box and ONE batch use of a material: net of the loss, with no free samples, and the
+ * same whatever is ordered. Both computed server-side in BigInt.
+ */
+export type WireConsumption = {
+  /** In `baseUnit` — grams or pieces, because a box holds a few grams. */
+  perBox: string;
+  /** In the material's display unit — kilograms or pieces. */
+  perBatch: string;
+  baseUnit: string;
 };
 
 export type WireMaterial = {
@@ -166,6 +178,8 @@ export type WireMaterial = {
    * material with no formula line, whose amount it then IS. Optional so a saved fixture may predate it.
    */
   measured?: { perRun: string; runsCounted: string } | null;
+  /** Optional so a saved fixture may predate it. Null when there is no amount to show. */
+  consumption?: WireConsumption | null;
   learning: {
     runsCounted: string;
     consumedTotal: string;
@@ -220,6 +234,8 @@ export type WirePlanRow = {
   costUsd: string | null;
   costEgp: string | null;
   costDerivedMissing: boolean;
+  /** Optional so a saved fixture may predate it. Null when there is no amount to show. */
+  consumption?: WireConsumption | null;
 };
 
 export type WirePlan = {

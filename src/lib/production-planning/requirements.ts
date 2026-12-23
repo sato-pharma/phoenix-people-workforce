@@ -18,7 +18,7 @@
  *     ابقى جايب مثلا 100 كيلو ولا حاجه اودي 50 لاي جي بي اي واشيل 50 في المخزن عندي" — half at the
  *     factory and half in his own store is still a hundred kilos he owns.
  */
-import type { RunGeometryResult } from "./geometry";
+import type { RunGeometryResult, RunYield } from "./geometry";
 import {
   applyOverage,
   ceilDiv,
@@ -137,7 +137,7 @@ export type MaterialRequirement = {
 };
 
 /** How many doses / packaging sets / bottles / samples a basis is counted against. */
-export function basisCountFor(basis: CompositionBasis, run: RunGeometryResult): bigint {
+export function basisCountFor(basis: CompositionBasis, run: RunYield): bigint {
   switch (basis) {
     case "per_dose":
       return run.totalDoses;
@@ -151,6 +151,8 @@ export function basisCountFor(basis: CompositionBasis, run: RunGeometryResult): 
       return run.perBoxCount;
     case "per_strip":
       return run.stripCount;
+    case "per_any_box":
+      return run.totalBoxes;
   }
 }
 
@@ -172,6 +174,8 @@ function basisCountForOneRun(basis: CompositionBasis, run: RunGeometryResult): b
       return ceilDiv(run.perBoxCount, run.runs);
     case "per_strip":
       return ceilDiv(run.stripCount, run.runs);
+    case "per_any_box":
+      return ceilDiv(run.totalBoxes, run.runs);
   }
 }
 
