@@ -289,7 +289,7 @@ export function SatoslimCommentRepliesPanel({
           <FormField hint={sample.trim() ? tryWords(sample, toRead, trial) : "Nothing is sent. It shows what Phoenix would do with that comment."} htmlFor="satoslim-comment-try" label="Try a comment">
             <input className={phxFieldClassName} dir="auto" id="satoslim-comment-try" onChange={(event) => setSample(event.target.value)} value={sample} />
           </FormField>
-          {toRead ? (
+          {toRead && !trial?.twice ? (
             <button className={`mt-2 ${phxButtonGhostClassName}`} disabled={trying} onClick={() => void readTwice()} type="button">
               {trying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Eye className="h-3.5 w-3.5" />}
               {trying ? "Reading" : "Read it twice"}
