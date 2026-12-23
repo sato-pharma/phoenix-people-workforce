@@ -174,6 +174,7 @@ function deps(over: Partial<AdSpendDeps> = {}) {
     save: async (id) => (log.push(`save ${id}`), 2),
     saveAlerted: async (keys) => void log.push(`alerted ${keys.join(",")}`),
     saveFailure: async (id, _at, reason) => void log.push(`failure ${id} ${reason}`),
+    splits: async () => void log.push("weeks"),
     token: () => TOKEN,
     ...over,
   };
@@ -212,6 +213,15 @@ async function oneAccountsTroubleIsItsOwn() {
   };
   await assert.rejects(runSatoslimAdSpend({}, broken.deps), /the database is away/, "🔒 never reported as a good run");
   assert.deepEqual(broken.log.filter((line) => line.startsWith("save")), SATOSLIM_META_AD_ACCOUNTS.slice(1).map(({ id }) => `save ${id}`), "🔒 the accounts after it still had their turn");
+
+  // The weeks by place and age come last: their trouble costs nothing above them, and the job still ends red.
+  assert.equal(behind.log.at(-1), "weeks");
+  const weeks = deps({ splits: async () => Promise.reject(new Error("the weeks were not saved")) });
+  await assert.rejects(runSatoslimAdSpend({}, weeks.deps), /the weeks were not saved/, "🔒 never reported as a good run");
+  assert.equal(weeks.log.filter((line) => line.startsWith("save ")).length, 3, "🔒 the hourly spend is saved all the same");
+  const again = deps();
+  await runSatoslimAdSpend({ days: { from: "2026-10-01", to: "2026-10-31" } }, again.deps);
+  assert.ok(!again.log.includes("weeks"), "a past month read again by hand asks for no weeks");
 }
 
 const campaign = (over: Record<string, unknown> = {}) => ({

@@ -7,6 +7,7 @@ import { SatoslimReturnsUpload } from "./returns-upload";
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxFieldClassName, phxLabelClassName } from "@/components/ui/form-tokens";
 import type { PhoenixRole } from "@/lib/auth/permissions";
 import { canAnswerSatoslimComments, canManageSatoslimWhatsApp, canSeeSatoslimAdSpend, canSeeSatoslimMetaHealth, canViewSatoslimChats } from "@/lib/satoslim-orders/access";
+import { readSatoslimAdCompareView } from "@/lib/satoslim-orders/meta/ad-compare";
 import { readAdCostsOrNull, readSatoslimAdSpendView } from "@/lib/satoslim-orders/meta/ad-spend";
 import { readSatoslimMetaHealthView } from "@/lib/satoslim-orders/meta/health";
 import { statusLabel } from "@/lib/satoslim-orders/normalize";
@@ -132,7 +133,9 @@ function FitTable({ columns, rows, empty, wide = false }: { columns: Column[]; r
               {row.slice(1).map((cell, cellIndex) => (
                 <div key={cellIndex} className="min-w-0">
                   <dt className="text-xs text-slate-500">{columns[cellIndex + 1]?.label}</dt>
-                  <dd className="break-words tabular-nums text-slate-800">{cell}</dd>
+                  <dd className="break-words tabular-nums text-slate-800">
+                    <CellLines text={cell} />
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -345,6 +348,59 @@ async function SatoslimAdCosts({ from, to }: { from: string; to: string }) {
           <FitTable wide columns={adCostColumns(view.daily.by === "month" ? "Month" : "Day")} rows={view.daily.rows} empty="Meta reports no spend in this period." />
         </AdminTableShell>
       ) : null}
+    </section>
+  );
+}
+
+const adCompareColumns = (first: string): Column[] => [
+  { label: first, width: "22%" },
+  { label: "Spent", width: "17%", align: "right" },
+  { label: "Orders", width: "9%", align: "right" },
+  { label: "Same money on the rest", width: "14%", align: "right" },
+  { label: "Since the start", width: "17%" },
+  { label: "Last 4 weeks", width: "21%" },
+];
+
+/**
+ * "The same money, the same weeks" (owner, 23 Dec 2026): is a place, an age or a campaign really dearer, or was it only
+ * spending when every ad was dear? It covers the ads' whole life, never the period chosen above: one week or month judged
+ * alone misled him and his ads team. Every word and figure is built in src/lib/satoslim-orders/meta/ad-compare-shape.ts.
+ */
+async function SatoslimAdCompare() {
+  const view = await readSatoslimAdCompareView();
+
+  return (
+    <section aria-label="Which ads are really dearer">
+      <AdminTableShell
+        title="Which ads are really dearer"
+        description="Each part of the ads beside the orders the same money brought on the rest of them in the same weeks, so a dear month counts against every ad alike. It covers all their time, not the period chosen above. Orders here are Meta's own count after a click on an ad, because the store cannot tell the place or the age."
+      >
+        {view.notices.length > 0 ? (
+          <div className="space-y-3 p-4">
+            {view.notices.map((notice) => (
+              <AdminCallout key={notice.text} tone={notice.tone}>
+                <span>{notice.text}</span>
+              </AdminCallout>
+            ))}
+          </div>
+        ) : null}
+        {view.tables.map((table) => (
+          <div key={table.key} className="border-t border-slate-200 first:border-t-0">
+            <div className="space-y-1 px-4 pb-3 pt-4">
+              <h3 className="text-sm font-semibold text-slate-900">{table.title}</h3>
+              <p className="break-words text-sm text-slate-600">{table.description}</p>
+              <ul className="space-y-1 pt-1 text-sm text-slate-800">
+                {table.verdicts.map((verdict) => (
+                  <li key={verdict} className="break-words" dir="auto">
+                    {verdict}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <FitTable wide columns={adCompareColumns(table.first)} rows={table.rows} empty="Nothing to compare yet." />
+          </div>
+        ))}
+      </AdminTableShell>
     </section>
   );
 }
@@ -712,6 +768,7 @@ export async function SatoslimDashboard({
 
       {/* What the ads cost is the Super Admin's alone too: not drawn, and not read, for any other seat. */}
       {canSeeSatoslimAdSpend(role) ? <SatoslimAdCosts from={from} to={to} /> : null}
+      {canSeeSatoslimAdSpend(role) ? <SatoslimAdCompare /> : null}
 
       {/* Meta account health is the Super Admin's alone (owner, 8 Dec 2026): not drawn, and not read, for any other seat. */}
       {canSeeSatoslimMetaHealth(role) ? <SatoslimMetaHealth role={role} /> : null}

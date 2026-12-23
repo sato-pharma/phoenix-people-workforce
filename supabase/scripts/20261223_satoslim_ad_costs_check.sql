@@ -1,6 +1,6 @@
--- WHAT THE META ADS COST, checked by running it: phx_satoslim_ad_spend_save and phx_satoslim_ad_costs against made-up
--- campaigns and orders of every kind, in December 2031, where nothing real can stand. RUN IT ON STAGING, whole, after any
--- change to either function. It keeps nothing: the last line rolls everything back. It answers "every figure is right", or
+-- WHAT THE META ADS COST, checked by running it: phx_satoslim_ad_spend_save, phx_satoslim_ad_costs,
+-- phx_satoslim_ad_splits_save and phx_satoslim_ad_compare against made-up campaigns and orders of every kind, in December
+-- 2031, where nothing real can stand. RUN IT ON STAGING, whole, after any change to one of them. It keeps nothing: the last line rolls everything back. It answers "every figure is right", or
 -- stops at the first figure that is not. The rules in TypeScript are pinned by tests/satoslim-ad-spend.test.ts.
 --
 -- The made-up days: buyers are asked from 8 Dec. Account check-A is held 1 to 12 Dec and check-B 1 to 11 Dec, so the
@@ -95,14 +95,75 @@ select pg_temp.must_be('An account never read',
   public.phx_satoslim_ad_costs('2031-12-05', '2031-12-12', array['check-A', 'check-C'], '2031-12-08') - 'other_orders',
   '{"held_from":null,"held_to":null,"from":null,"to":null,"campaigns":[],"apart":[],"days":[]}');
 
+-- ── The weeks by place and by age, and the comparison ────────────────────────────────────────────
+
+select pg_temp.must_be('An account whose weeks were never read',
+  (select jsonb_build_array(c->'week_from', c->'week_to', c->'parts', c->'days_from', c->'days_to')
+   from public.phx_satoslim_ad_compare(array['check-A', 'check-B']) c),
+  '[null, null, [], "2031-12-01", "2031-12-11"]');
+
+-- check-A is held for three weeks and check-B for two of them, so only those two are compared.
+select public.phx_satoslim_ad_splits_save('check-A', '2031-12-01', '2031-12-15', '2031-12-15 10:00Z', '[
+  {"split":"place","part":"facebook","week":"2031-12-01","spend":999,"meta_orders":99},
+  {"split":"place","part":"facebook","week":"2031-12-08","spend":100,"meta_orders":2},
+  {"split":"place","part":"threads","week":"2031-12-15","spend":5,"meta_orders":0},
+  {"split":"place","part":"facebook","week":"2031-12-22","spend":7,"meta_orders":0}]');
+select pg_temp.must_be('The weeks while one account is not read yet',
+  (select jsonb_build_array(c->'week_from', c->'week_to', c->'parts') from public.phx_satoslim_ad_compare(array['check-A', 'check-B']) c), '[null, null, []]');
+select public.phx_satoslim_ad_splits_save('check-B', '2031-12-01', '2031-12-08', '2031-12-15 11:00Z', '[
+  {"split":"place","part":"facebook","week":"2031-12-08","spend":30,"meta_orders":1},
+  {"split":"people","part":"female|25-34","week":"2031-12-08","spend":30,"meta_orders":1}]');
+-- The first week again: replaced, and the later ones stay. A week outside the ones asked for (22 Dec, above) is never saved.
+select pg_temp.must_be('The rows saved', to_jsonb(public.phx_satoslim_ad_splits_save('check-A', '2031-12-01', '2031-12-01', '2031-12-15 12:00Z', '[
+  {"split":"place","part":"facebook","week":"2031-12-01","spend":50,"meta_orders":3}]')), '1');
+select pg_temp.must_be('The weeks held of check-A',
+  (select jsonb_build_array(a.splits_from, a.splits_to, a.splits_error, (select count(*) from public.satoslim_ad_spend_splits s where s.account_id = 'check-A'))
+   from public.satoslim_ad_spend_accounts a where a.account_id = 'check-A'),
+  '["2031-12-01", "2031-12-15", null, 3]');
+
+do $$
+begin
+  perform public.phx_satoslim_ad_splits_save('check-A', '2031-12-29', '2031-12-29', now(), '[]');
+  raise exception 'A save that leaves a week unread was taken';
+exception when others then
+  if sqlerrm not like '%would leave a gap beside the weeks held%' then raise; end if;
+end $$;
+do $$
+begin
+  perform public.phx_satoslim_ad_splits_save('check-A', '2031-12-15', '2031-12-16', now(), '[]');
+  raise exception 'A range that does not start and end on a Monday was taken';
+exception when others then
+  if sqlerrm not like '%are not a range of Mondays%' then raise; end if;
+end $$;
+
+create temp table compared on commit drop as select public.phx_satoslim_ad_compare(array['check-A', 'check-B']) as c;
+-- Each account apart. Each: account, split, part, week, spend, orders.
+select pg_temp.must_be('The weeks compared',
+  (select jsonb_build_array(c->'week_from', c->'week_to', (select jsonb_agg(jsonb_build_array(p->'account_id', p->'split', p->'part', p->'week', p->'spend', p->'orders'))
+    from jsonb_array_elements(c->'parts') p)) from compared), '["2031-12-01", "2031-12-08", [
+  ["check-B", "people", "female|25-34", "2031-12-08", 30, 1],
+  ["check-A", "place", "facebook", "2031-12-01", 50, 3], ["check-A", "place", "facebook", "2031-12-08", 100, 2],
+  ["check-B", "place", "facebook", "2031-12-08", 30, 1]]]');
+-- Every campaign by its weeks, to the last day both accounts hold (11 Dec), under its newest name; a week with a day whose
+-- orders were never read has no count. Each: campaign, account, name, last spent on, week, spend, orders.
+select pg_temp.must_be('The campaigns compared',
+  (select jsonb_agg(jsonb_build_array(right(p->>'campaign_id', 1), p->'account_id', p->'name', p->'last_spent_on', p->'week', p->'spend', p->'orders'))
+   from compared, jsonb_array_elements(c->'campaigns') p), '[
+  ["1", "check-A", "New name", "2031-12-12", "2031-12-01", 100, 2], ["1", "check-A", "New name", "2031-12-12", "2031-12-08", 200, 3],
+  ["2", "check-B", "Second", "2031-12-06", "2031-12-01", 50, null],
+  ["3", "check-A", "Ended", "2031-12-02", "2031-12-01", 40, 0]]');
+
 -- ── Who may run them ─────────────────────────────────────────────────────────────────────────────
 
 select pg_temp.must_be('Who may run ' || f.oid::regprocedure::text,
   (select jsonb_object_agg(r, has_function_privilege(r, f.oid, 'execute')) from unnest(array['anon', 'authenticated', 'service_role']) r),
   '{"anon":false,"authenticated":false,"service_role":true}')
-from pg_proc f where f.proname in ('phx_satoslim_ad_costs', 'phx_satoslim_ad_spend_save');
+from pg_proc f where f.proname in ('phx_satoslim_ad_costs', 'phx_satoslim_ad_spend_save', 'phx_satoslim_ad_splits_save', 'phx_satoslim_ad_compare');
+select pg_temp.must_be('Who may read ' || t, (select jsonb_object_agg(r, has_table_privilege(r, 'public.' || t, 'select')) from unnest(array['anon', 'authenticated', 'service_role']) r),
+  '{"anon":false,"authenticated":false,"service_role":true}')
+from unnest(array['satoslim_ad_spend_accounts', 'satoslim_ad_spend_days', 'satoslim_ad_spend_splits']) t;
 
 rollback;
 
 select 'every figure is right' as result,
-  (select count(*) from public.satoslim_ad_spend_accounts where account_id like 'check-%') + (select count(*) from public.satoslim_online_orders where order_number > 2147000000) as left_behind;
+  (select count(*) from public.satoslim_ad_spend_accounts where account_id like 'check-%') + (select count(*) from public.satoslim_ad_spend_splits where account_id like 'check-%') + (select count(*) from public.satoslim_online_orders where order_number > 2147000000) as left_behind;

@@ -39,10 +39,11 @@ import {
   type AdSpendView,
   type MetaSpendHour,
 } from "./ad-spend-shape";
+import { runSatoslimAdSplits } from "./ad-compare";
 import { graphGet, metaMarketingToken, type MetaFetch } from "./health";
 import { SATOSLIM_META_AD_ACCOUNTS, type MetaReading } from "./health-shape";
+import { graphList, META_ORDER_WINDOWS, metaOrdersAfterClick } from "./insights";
 
-const PAGE_SIZE = 500;
 /** 31 days of 24 hours over some 15 campaigns is about 25 pages; past this something is wrong, and nothing is saved. */
 const MAX_PAGES = 60;
 /**
@@ -59,30 +60,13 @@ const failed = (reason: string): { ok: false; reason: string; refused: boolean }
 const recordOf = (value: unknown) => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 const textOf = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);
 
-/** How Meta can tie an order to an ad: a click in the last 7 days, or only having seen or watched it in the last day. */
-const META_WINDOWS = ["7d_click", "1d_view", "1d_ev"] as const;
-
-/**
- * The orders Meta counts on one line that came AFTER A CLICK: the only ones whose link the store can hold. Meta's plain
- * count adds buyers who saw the ad and never clicked it, and beside the store's that reads as a broken link. A line that
- * lists no purchase brought none; a purchase Meta ties to the ad in no way it was asked about is not understood.
- */
-function metaOrdersOf(actions: unknown): number {
-  if (!Array.isArray(actions)) return 0;
-  const bought = actions.map(recordOf).find((action) => action.action_type === "purchase");
-  if (!bought) return 0;
-  if (!META_WINDOWS.some((window) => window in bought)) return Number.NaN;
-  const count = Number(bought["7d_click"] ?? 0);
-  return Number.isInteger(count) && count >= 0 ? count : Number.NaN;
-}
-
 function spendHourOf(entry: unknown): MetaSpendHour | null {
   const row = recordOf(entry);
   const campaignId = textOf(row.campaign_id);
   const day = textOf(row.date_start);
   const hour = hourOfMetaBucket(row.hourly_stats_aggregated_by_advertiser_time_zone);
   const spend = Number(row.spend);
-  const orders = metaOrdersOf(row.actions);
+  const orders = metaOrdersAfterClick(row.actions);
   if (!campaignId || !day || !/^\d{4}-\d{2}-\d{2}$/.test(day) || hour === null || !Number.isFinite(spend) || spend < 0 || Number.isNaN(orders)) return null;
   return { campaignId, campaignName: textOf(row.campaign_name) ?? "A campaign with no name", objective: textOf(row.objective), day, hour, orders, spend };
 }
@@ -100,23 +84,15 @@ export async function readAccountAdSpend(accountId: string, from: string, to: st
   const range = encodeURIComponent(JSON.stringify({ since: shiftDay(from, -1), until: shiftDay(to, 1) }));
   const fields = "campaign_id,campaign_name,objective,spend,actions";
   const every = encodeURIComponent(JSON.stringify([{ field: "campaign.effective_status", operator: "IN", value: SPENT_STATUSES }]));
-  const windows = encodeURIComponent(JSON.stringify(META_WINDOWS));
-  const base = `act_${accountId}/insights?level=campaign&fields=${fields}&action_attribution_windows=${windows}&time_increment=1&breakdowns=hourly_stats_aggregated_by_advertiser_time_zone&filtering=${every}&time_range=${range}&limit=${PAGE_SIZE}`;
+  const windows = encodeURIComponent(JSON.stringify(META_ORDER_WINDOWS));
+  const base = `act_${accountId}/insights?level=campaign&fields=${fields}&action_attribution_windows=${windows}&time_increment=1&breakdowns=hourly_stats_aggregated_by_advertiser_time_zone&filtering=${every}&time_range=${range}`;
+  const list = await graphList(base, token, fetcher, MAX_PAGES);
+  if (!list.ok) return list;
   const hours: MetaSpendHour[] = [];
-  let after: string | null = null;
-  for (let page = 0; ; page += 1) {
-    if (page === MAX_PAGES) return failed("Meta's list of spend did not end.");
-    const reading: MetaReading<Record<string, unknown>> = await graphGet(after ? `${base}&after=${encodeURIComponent(after)}` : base, token, fetcher);
-    if (!reading.ok) return reading;
-    if (!Array.isArray(reading.value.data)) return failed("Meta answered without a list of spend.");
-    for (const entry of reading.value.data) {
-      const row = spendHourOf(entry);
-      if (!row) return failed("Meta answered with a line of spend Phoenix could not read.");
-      hours.push(row);
-    }
-    const paging = recordOf(reading.value.paging);
-    after = textOf(paging.next) ? textOf(recordOf(paging.cursors).after) : null;
-    if (!after) break;
+  for (const entry of list.value) {
+    const row = spendHourOf(entry);
+    if (!row) return failed("Meta answered with a line of spend Phoenix could not read.");
+    hours.push(row);
   }
 
   const whole = await graphGet(`act_${accountId}/insights?fields=spend&time_increment=1&time_range=${range}&limit=100`, token, fetcher);
@@ -267,6 +243,8 @@ export type AdSpendDeps = {
   saveAlerted: (keys: string[], today: string, at: string) => Promise<void>;
   /** The keys of the alerts that were really sent. */
   deliver: (alerts: AdSpendAlert[]) => Promise<string[]>;
+  /** The weeks by place and by age, when they are due (./ad-compare.ts). */
+  splits: (token: string, now: Date) => Promise<unknown>;
 };
 
 const realDeps: AdSpendDeps = {
@@ -281,6 +259,7 @@ const realDeps: AdSpendDeps = {
   save: saveAdSpend,
   saveAlerted: saveAlertedOn,
   saveFailure: saveAdSpendFailure,
+  splits: (token, now) => runSatoslimAdSplits(token, now),
   token: metaMarketingToken,
 };
 
@@ -348,6 +327,8 @@ export async function runSatoslimAdSpend(options: { days?: { from: string; to: s
     if (sent.length > 0) await deps.saveAlerted(sent, today, at);
     alertsSent = sent.length;
   }
+  // Last, so nothing above waits for it: a trouble here costs only the comparison, and still ends the run red.
+  if (!options.days) await deps.splits(token, now).catch((error: unknown) => void notSaved.push(error));
   if (notSaved.length > 0) throw notSaved[0];
   return { accountsFailed: readings.length - accountsRead, accountsRead, alertsSent, daysSaved, ran: true };
 }
