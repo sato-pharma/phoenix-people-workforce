@@ -44901,6 +44901,70 @@ CREATE FUNCTION public.phx_sales_vs_target_range(p_from text, p_to text) RETURNS
 ALTER FUNCTION public.phx_sales_vs_target_range(p_from text, p_to text) OWNER TO postgres;
 
 --
+-- Name: phx_satoslim_ad_compare(text[]); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_satoslim_ad_compare(p_accounts text[]) RETURNS jsonb
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  with weeks as (
+    -- The weeks EVERY account is held for: a week with one account missing is no whole to compare with.
+    select
+      case when count(*) = cardinality(p_accounts) then max(splits_from) end as week_from,
+      case when count(*) = cardinality(p_accounts) then min(splits_to) end as week_to
+    from public.satoslim_ad_spend_accounts
+    where account_id = any (p_accounts) and splits_from is not null
+  ),
+  held as (
+    select
+      case when count(*) = cardinality(p_accounts) then max(held_from) end as day_from,
+      case when count(*) = cardinality(p_accounts) then min(held_to) end as day_to
+    from public.satoslim_ad_spend_accounts
+    where account_id = any (p_accounts) and held_from is not null
+  ),
+  parts as (
+    -- Each account apart: one account can be dearer than the other, and that is no place's or age's doing.
+    select s.account_id, s.split, s.part, s.week, s.spend, s.meta_orders as orders
+    from public.satoslim_ad_spend_splits s, weeks
+    where s.account_id = any (p_accounts) and s.week between weeks.week_from and weeks.week_to
+  ),
+  names as (
+    select distinct on (campaign_id) campaign_id, account_id, campaign_name, objective
+    from public.satoslim_ad_spend_days
+    where account_id = any (p_accounts)
+    order by campaign_id, day desc
+  ),
+  last_spent as (
+    select campaign_id, max(day) as day from public.satoslim_ad_spend_days where account_id = any (p_accounts) and spend > 0 group by campaign_id
+  ),
+  campaigns as (
+    -- A week with a day whose orders were never read has no count: null, never too few.
+    select d.campaign_id, date_trunc('week', d.day)::date as week, sum(d.spend) as spend,
+      case when count(d.meta_orders) = count(*) then sum(d.meta_orders) end as orders
+    from public.satoslim_ad_spend_days d, held
+    where d.account_id = any (p_accounts) and d.day between held.day_from and held.day_to
+    group by d.campaign_id, date_trunc('week', d.day)
+  )
+  select jsonb_build_object(
+    'week_from', (select week_from from weeks),
+    'week_to', (select week_to from weeks),
+    'days_from', (select day_from from held),
+    'days_to', (select day_to from held),
+    'accounts', coalesce((
+      select jsonb_agg(jsonb_build_object('account_id', a.account_id, 'read_at', a.splits_read_at, 'error', a.splits_error) order by a.account_id)
+      from public.satoslim_ad_spend_accounts a where a.account_id = any (p_accounts)), '[]'::jsonb),
+    'parts', coalesce((select jsonb_agg(to_jsonb(p) order by p.split, p.part, p.account_id, p.week) from parts p), '[]'::jsonb),
+    'campaigns', coalesce((
+      select jsonb_agg(jsonb_build_object('campaign_id', c.campaign_id, 'account_id', n.account_id, 'name', n.campaign_name,
+        'objective', n.objective, 'last_spent_on', l.day, 'week', c.week, 'spend', c.spend, 'orders', c.orders) order by c.campaign_id, c.week)
+      from campaigns c join names n using (campaign_id) join last_spent l using (campaign_id)), '[]'::jsonb)
+  );
+$$;
+
+ALTER FUNCTION public.phx_satoslim_ad_compare(p_accounts text[]) OWNER TO postgres;
+
+--
 -- Name: phx_satoslim_ad_costs(date, date, text[], date); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -45117,6 +45181,53 @@ end;
 $$;
 
 ALTER FUNCTION public.phx_satoslim_ad_spend_save(p_account_id text, p_name text, p_currency text, p_time_zone text, p_from date, p_to date, p_read_at timestamp with time zone, p_rows jsonb) OWNER TO postgres;
+
+--
+-- Name: phx_satoslim_ad_splits_save(text, date, date, timestamp with time zone, jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_satoslim_ad_splits_save(p_account_id text, p_from date, p_to date, p_read_at timestamp with time zone, p_rows jsonb) RETURNS integer
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_from date;
+  v_to date;
+  v_saved integer;
+begin
+  if p_from is null or p_to is null or p_from > p_to or extract(isodow from p_from) <> 1 or extract(isodow from p_to) <> 1 then
+    raise exception 'The weeks to save are not a range of Mondays: % to %', p_from, p_to;
+  end if;
+
+  insert into public.satoslim_ad_spend_accounts (account_id) values (p_account_id) on conflict (account_id) do nothing;
+  select splits_from, splits_to into v_from, v_to
+  from public.satoslim_ad_spend_accounts where account_id = p_account_id for update;
+
+  -- A week nobody read must never look like a week with no spend.
+  if v_from is not null and (p_from > v_to + 7 or p_to < v_from - 7) then
+    raise exception 'Saving the weeks % to % would leave a gap beside the weeks held (% to %)', p_from, p_to, v_from, v_to;
+  end if;
+
+  delete from public.satoslim_ad_spend_splits where account_id = p_account_id and week between p_from and p_to;
+
+  insert into public.satoslim_ad_spend_splits (account_id, split, part, week, spend, meta_orders, updated_at)
+  select p_account_id, r.split, r.part, r.week, r.spend, r.meta_orders, p_read_at
+  from jsonb_to_recordset(coalesce(p_rows, '[]'::jsonb)) as r(split text, part text, week date, spend numeric, meta_orders integer)
+  where r.week between p_from and p_to;
+  get diagnostics v_saved = row_count;
+
+  update public.satoslim_ad_spend_accounts
+  set splits_from = least(coalesce(splits_from, p_from), p_from),
+      splits_to = greatest(coalesce(splits_to, p_to), p_to),
+      splits_read_at = p_read_at,
+      splits_error = null
+  where account_id = p_account_id;
+
+  return v_saved;
+end;
+$$;
+
+ALTER FUNCTION public.phx_satoslim_ad_splits_save(p_account_id text, p_from date, p_to date, p_read_at timestamp with time zone, p_rows jsonb) OWNER TO postgres;
 
 --
 -- Name: phx_satoslim_orders_summary(date, date); Type: FUNCTION; Schema: public; Owner: postgres
@@ -75847,6 +75958,10 @@ CREATE TABLE public.satoslim_ad_spend_accounts (
     last_run_at timestamp with time zone,
     last_read_at timestamp with time zone,
     last_error text,
+    splits_from date,
+    splits_to date,
+    splits_read_at timestamp with time zone,
+    splits_error text,
     CONSTRAINT satoslim_ad_spend_accounts_check CHECK (((held_from IS NULL) = (held_to IS NULL))),
     CONSTRAINT satoslim_ad_spend_accounts_check1 CHECK (((held_from IS NULL) OR (held_from <= held_to)))
 );
@@ -75864,6 +75979,24 @@ COMMENT ON TABLE public.satoslim_ad_spend_accounts IS 'One row per Satoslim ad a
 --
 
 COMMENT ON COLUMN public.satoslim_ad_spend_accounts.last_error IS 'Why the newest read was not saved. Null once Meta answers again. The days already held stay as they were.';
+
+--
+-- Name: COLUMN satoslim_ad_spend_accounts.splits_from; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_ad_spend_accounts.splits_from IS 'The Monday of the first week held in satoslim_ad_spend_splits. No week is missing between it and splits_to.';
+
+--
+-- Name: COLUMN satoslim_ad_spend_accounts.splits_to; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_ad_spend_accounts.splits_to IS 'The Monday of the last week held in satoslim_ad_spend_splits.';
+
+--
+-- Name: COLUMN satoslim_ad_spend_accounts.splits_error; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_ad_spend_accounts.splits_error IS 'Why the newest read of the weeks was not saved. Null once Meta answers again. The weeks already held stay as they were.';
 
 --
 -- Name: satoslim_ad_spend_alerts; Type: TABLE; Schema: public; Owner: postgres
@@ -75913,6 +76046,39 @@ COMMENT ON TABLE public.satoslim_ad_spend_days IS 'What each Meta campaign of Sa
 --
 
 COMMENT ON COLUMN public.satoslim_ad_spend_days.meta_orders IS 'The orders META says this campaign brought on this Cairo day (its own "purchase" count: an order up to seven days after a click, one day after a view). Null = not read yet, never zero.';
+
+--
+-- Name: satoslim_ad_spend_splits; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_ad_spend_splits (
+    account_id text NOT NULL,
+    split text NOT NULL,
+    part text NOT NULL,
+    week date NOT NULL,
+    spend numeric(14,2) NOT NULL,
+    meta_orders integer NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT satoslim_ad_spend_splits_meta_orders_check CHECK ((meta_orders >= 0)),
+    CONSTRAINT satoslim_ad_spend_splits_part_check CHECK ((part <> ''::text)),
+    CONSTRAINT satoslim_ad_spend_splits_spend_check CHECK ((spend >= (0)::numeric)),
+    CONSTRAINT satoslim_ad_spend_splits_split_check CHECK ((split = ANY (ARRAY['place'::text, 'people'::text]))),
+    CONSTRAINT satoslim_ad_spend_splits_week_check CHECK ((EXTRACT(isodow FROM week) = (1)::numeric))
+);
+
+ALTER TABLE public.satoslim_ad_spend_splits OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_ad_spend_splits; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_ad_spend_splits IS 'What Satoslim''s Meta ads spent and brought each week, by place shown (split = place) and by age and gender (split = people, part = gender|age), read-only from Meta by /api/cron/satoslim-ad-spend. Week = its Monday, by the ad account''s own clock.';
+
+--
+-- Name: COLUMN satoslim_ad_spend_splits.meta_orders; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_ad_spend_splits.meta_orders IS 'Meta''s own count of orders placed within seven days of a click on the ad. The store cannot tell the place or the age.';
 
 --
 -- Name: satoslim_comment_replies; Type: TABLE; Schema: public; Owner: postgres
@@ -85308,6 +85474,13 @@ ALTER TABLE ONLY public.satoslim_ad_spend_alerts
 
 ALTER TABLE ONLY public.satoslim_ad_spend_days
     ADD CONSTRAINT satoslim_ad_spend_days_pkey PRIMARY KEY (account_id, campaign_id, day);
+
+--
+-- Name: satoslim_ad_spend_splits satoslim_ad_spend_splits_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_ad_spend_splits
+    ADD CONSTRAINT satoslim_ad_spend_splits_pkey PRIMARY KEY (account_id, split, part, week);
 
 --
 -- Name: satoslim_comment_replies satoslim_comment_replies_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -107029,6 +107202,12 @@ ALTER TABLE public.satoslim_ad_spend_alerts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.satoslim_ad_spend_days ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: satoslim_ad_spend_splits; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_ad_spend_splits ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: satoslim_comment_replies; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -112409,6 +112588,13 @@ REVOKE ALL ON FUNCTION public.phx_sales_vs_target_range(p_from text, p_to text) 
 GRANT ALL ON FUNCTION public.phx_sales_vs_target_range(p_from text, p_to text) TO service_role;
 
 --
+-- Name: FUNCTION phx_satoslim_ad_compare(p_accounts text[]); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_satoslim_ad_compare(p_accounts text[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_satoslim_ad_compare(p_accounts text[]) TO service_role;
+
+--
 -- Name: FUNCTION phx_satoslim_ad_costs(p_from date, p_to date, p_accounts text[], p_confirmed_from date); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -112421,6 +112607,13 @@ GRANT ALL ON FUNCTION public.phx_satoslim_ad_costs(p_from date, p_to date, p_acc
 
 REVOKE ALL ON FUNCTION public.phx_satoslim_ad_spend_save(p_account_id text, p_name text, p_currency text, p_time_zone text, p_from date, p_to date, p_read_at timestamp with time zone, p_rows jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_satoslim_ad_spend_save(p_account_id text, p_name text, p_currency text, p_time_zone text, p_from date, p_to date, p_read_at timestamp with time zone, p_rows jsonb) TO service_role;
+
+--
+-- Name: FUNCTION phx_satoslim_ad_splits_save(p_account_id text, p_from date, p_to date, p_read_at timestamp with time zone, p_rows jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_satoslim_ad_splits_save(p_account_id text, p_from date, p_to date, p_read_at timestamp with time zone, p_rows jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_satoslim_ad_splits_save(p_account_id text, p_from date, p_to date, p_read_at timestamp with time zone, p_rows jsonb) TO service_role;
 
 --
 -- Name: FUNCTION phx_satoslim_orders_summary(p_from date, p_to date); Type: ACL; Schema: public; Owner: postgres
@@ -117582,6 +117775,12 @@ GRANT ALL ON TABLE public.satoslim_ad_spend_alerts TO service_role;
 --
 
 GRANT ALL ON TABLE public.satoslim_ad_spend_days TO service_role;
+
+--
+-- Name: TABLE satoslim_ad_spend_splits; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_ad_spend_splits TO service_role;
 
 --
 -- Name: TABLE satoslim_comment_replies; Type: ACL; Schema: public; Owner: postgres
