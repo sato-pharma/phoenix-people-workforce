@@ -116,31 +116,44 @@ async function cvsOnRecord(candidateId: string): Promise<ReadCv[]> {
   );
 }
 
-/** This conversation and any the sender has had since, newest first. */
-async function chatsSince(chat: AnsweredChat): Promise<Chat[]> {
+/** Every conversation on this phone that is open, or was finished within the hour before `atMs` or since. Newest first. */
+async function chatsThatHour(waId: string, atMs: number): Promise<Chat[]> {
   const { data, error } = await recruitmentDb()
     .from(SESSIONS_TABLE)
     .select(CHAT_COLUMNS)
-    .eq("wa_id", chat.wa_id)
-    .neq("id", chat.id)
+    .eq("wa_id", waId)
     .order("started_at", { ascending: false })
-    .limit(5);
+    .limit(20);
   if (error) throw error;
-  const since = ((data ?? []) as unknown as Chat[]).filter(
-    (other) => !other.completed_at || Date.parse(other.completed_at) > Date.parse(chat.completed_at),
+  return ((data ?? []) as unknown as Chat[]).filter(
+    (chat) => !chat.completed_at || atMs - Date.parse(chat.completed_at) < ANSWERED_CHAT_MS,
   );
-  return [...since, chat];
 }
 
-/** Somebody whose role we already have has been asked before, on this phone or another. */
-async function hasDeclaredARole(candidateId: string): Promise<boolean> {
+/** The file that opened the conversation is still waiting to be read, so whose it is will be known then. */
+async function openingFileIsWaiting(chat: Chat): Promise<boolean> {
+  if (!chat.cv_wamid) return false;
+  const { data, error } = await recruitmentDb()
+    .from("ats_inbound_intake_queue")
+    .select("id")
+    .eq("channel", "whatsapp")
+    .eq("provider_message_id", chat.cv_wamid)
+    .is("finished_at", null)
+    .limit(1);
+  if (error) throw error;
+  return (data ?? []).length > 0;
+}
+
+/** Somebody whose role we have, and who was not turned down since, has been asked before, on this phone or another. */
+async function isApplyingAlready(candidateId: string): Promise<boolean> {
   const { data, error } = await recruitmentDb()
     .from("ats_candidates")
-    .select("declared_role_family")
+    .select("archived_at,declared_role_family,status")
     .eq("id", candidateId)
     .maybeSingle();
   if (error) throw error;
-  return Boolean(textOrNull((data as { declared_role_family: string | null } | null)?.declared_role_family));
+  const person = data as { archived_at: string | null; declared_role_family: string | null; status: string | null } | null;
+  return Boolean(textOrNull(person?.declared_role_family)) && person?.status !== "rejected" && !person?.archived_at;
 }
 
 /**
@@ -164,15 +177,11 @@ export async function settleFileAfterAnsweredChat(input: {
   if (!isWhatsAppClassifyEnabled()) return false;
   const { candidateId, contactName } = input;
   const queuedMs = Date.parse(input.queuedAt);
-  const chat = await chatJustAnswered(
-    input.waId,
-    Date.parse(input.sentAt ?? "") || queuedMs,
-    new Date(queuedMs + QUEUED_FIRST_MS).toISOString(),
-  );
-  if (!chat) return false;
+  const sentMs = Date.parse(input.sentAt ?? "") || queuedMs;
+  if (!(await chatJustAnswered(input.waId, sentMs, new Date(queuedMs + QUEUED_FIRST_MS).toISOString()))) return false;
 
-  // They may have sent somebody else's CV as well, and that person has been asked since: theirs counts too.
-  const chats = await chatsSince(chat);
+  // One phone can have answered for two people that hour. Each one's files go to their own conversation.
+  const chats = await chatsThatHour(input.waId, sentMs);
   const owners = await linkSessionsToCandidates(chats, SURE_SESSION_LINK_RULES);
   if ([...owners.values()].includes(candidateId)) return false;
 
@@ -190,13 +199,13 @@ export async function settleFileAfterAnsweredChat(input: {
       // The link comes last: a try that stops half-way is repeated whole. The conversation stays with the person
       // it was held about; a second record only gets the answers.
       await mergeExtraAnswers(candidateId, held.extra_answers, { keepHrAnswers: true });
-      await writeClassification(candidateId, held, { finished: true, link: !owner });
+      await writeClassification(candidateId, held, { finished: true, link: !owner && !(await openingFileIsWaiting(held)) });
     }
     return true;
   }
 
   // Nobody is asked while this phone is still answering for somebody, or while HR is writing to it.
-  if (chats.some((held) => !held.completed_at) || (await hasDeclaredARole(candidateId))) return true;
+  if (chats.some((held) => !held.completed_at) || (await isApplyingAlready(candidateId))) return true;
   if ((await conversationHold(chats[0])) === "person") return true;
   await openConversation({ cvWamid: input.cvWamid, phoneNumberId: input.phoneNumberId, waId: input.waId });
   return true;

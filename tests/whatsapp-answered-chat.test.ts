@@ -209,7 +209,10 @@ async function reads(input: {
   };
   standIn.storage = () => ({ body: { Id: "stand-in", Key: "stand-in" }, status: 200 });
   Object.assign(standIn.tables, { ats_candidate_cv_extractions: [], ats_files: [], ats_inbound_intake_queue: [{ ...waiting[0] }] });
-  if (input.first) standIn.tables.ats_candidate_cv_extractions.push({ candidate_id: CANDIDATE_ID, created_at: minutesAgo(6), extracted_fields: printed(input.first), id: "first-read" });
+  if (input.first) {
+    standIn.tables.ats_candidate_cv_extractions.push({ candidate_id: CANDIDATE_ID, created_at: minutesAgo(6), extracted_fields: printed(input.first), id: "first-read" });
+    standIn.tables.ats_cv_intake_events.push({ candidate_id: CANDIDATE_ID, channel: "whatsapp", created_at: minutesAgo(6), id: "first-event", outcome: "candidate_created", provider_message_id: "wamid.cv" });
+  }
   if (input.first === null) standIn.tables.ats_candidates = [];
   input.before?.(standIn);
   const { failing } = input;
@@ -217,7 +220,7 @@ async function reads(input: {
   if (failing?.reads) standIn.failReads = { [failing.reads]: refuse };
   // One message is one intake event: the second try finds the first one's.
   const filedAlready = (seen: Seen) =>
-    seen.method === "POST" && standIn.tables.ats_cv_intake_events.length > 0 ? { body: { code: "23505", message: "duplicate key" }, status: 409 } : null;
+    seen.method === "POST" && standIn.tables.ats_cv_intake_events.some((event) => event.provider_message_id === (seen.body as Row).provider_message_id) ? { body: { code: "23505", message: "duplicate key" }, status: 409 } : null;
   standIn.failWrites = { ats_cv_intake_events: filedAlready, ...(failing?.writes ? { [failing.writes]: refuse } : {}) };
   const had = new Set(standIn.tables.ats_candidates.map((candidate) => candidate.id));
 
@@ -275,7 +278,7 @@ async function theAnswersFollowTheFile(): Promise<void> {
 async function theFirstFileWasNeverACv(): Promise<void> {
   const session = { applied_at: null, applied_candidate_id: null };
   for (const [why, over] of [
-    ["she writes from the number on it", { page: ["Sara Adel Mahmoud", "Mobile: +20 100 123 4567"], payload: { from: "201001234567" }, session: { ...session, wa_id: "201001234567" } }],
+    ["she writes from the number on it", { page: ["Sara Adel Mahmoud", "Mobile: +20 100 123 4567"], payload: { contactName: "Sara Refaat", from: "201001234567" }, session: { ...session, wa_id: "201001234567" } }],
     ["the name on it is hers on WhatsApp", { page: ["Sara Adel Mahmoud", "Mobile: 01555555555"], payload: { contactName: "Dr Sara 🌸" } }],
   ] as Array<[string, Partial<Parameters<typeof reads>[0]>]>) {
     const hers = await reads({ first: null, page: [], session, ...over });
@@ -291,6 +294,16 @@ async function theFirstFileWasNeverACv(): Promise<void> {
   assert.deepEqual([his.second?.declared_role_family ?? null, said(his.read)], [null, ["list"]]);
   assert.deepEqual(his.second?.screening_extra_answers ?? {}, {});
   assert.equal(row(his.standIn).applied_candidate_id, null, "her answers wait for her");
+
+  // The file that opened the conversation is still in the queue: its record is the one the conversation belongs to.
+  for (const [finished_at, why] of [[null, "left for the first file"], [minutesAgo(3), "read, and it was nobody's CV"]] as const) {
+    const waits = await reads({
+      before: ({ tables }) => void tables.ats_inbound_intake_queue.push({ channel: "whatsapp", finished_at, id: "queue-0", provider_message_id: "wamid.cv" }),
+      first: null, page: ["Sara Adel Mahmoud", "Mobile: 01555555555"], payload: { contactName: "Sara Adel" }, session,
+    });
+    assert.deepEqual([answersOf(waits.second), said(waits.read)], [HER_ANSWERS, []], why);
+    assert.equal(row(waits.standIn).applied_candidate_id, finished_at ? waits.second?.id : null, why);
+  }
 }
 
 /** One phone, and somebody else asked on it since. */
@@ -315,6 +328,25 @@ async function somebodyElseWasAskedSince(): Promise<void> {
     assert.deepEqual([second?.declared_role_family ?? null, said(read), standIn.tables[SESSIONS].length], [null, [], 2], why);
   }
 
+  // She, then he, then another file of hers: she has answered as well, though his conversation is the last one.
+  const herPage = ["Sara Adel Mahmoud", "Mobile: 01000000001"];
+  const back = await reads({ arrived: 0, first: HER, page: herPage, ...hisChat({}) });
+  assert.deepEqual([answersOf(back.second), said(back.read), back.standIn.tables[SESSIONS].length], [HER_ANSWERS, [], 2]);
+  const hoursAgo = await reads({ arrived: 0, first: HER, page: herPage, session: answered(70), ...hisChat({}) });
+  assert.deepEqual([answersOf(hoursAgo.second).salary ?? null, said(hoursAgo.read)], [null, ["list"]], "her own hour is over");
+
+  // Last week he applied from this phone: what he said then is not an answer to today's application.
+  const lastWeek = minutesAgo(7 * 24 * 60);
+  const old = await reads({ arrived: 4, first: HER, page: ["Karim Fathy Nabil", "Mobile: 01222222222"], ...hisChat({ completed_at: lastWeek, started_at: lastWeek, updated_at: lastWeek }) });
+  assert.deepEqual([answersOf(old.second).salary ?? null, said(old.read)], [null, ["list"]]);
+
+  // His file did open a conversation, and he has begun to answer it: that is the one his record follows.
+  const own = await reads({ arrived: 4, first: HER, page: ["Karim Fathy Nabil", "Mobile: 01222222222"], ...hisChat({
+    applied_at: null, applied_candidate_id: null, background: null, completed_at: null, cv_wamid: "wamid.second", expected_salary: null, extra_answers: {}, job_title_family: "personnel", step: "background",
+  }) });
+  assert.deepEqual([own.second?.declared_role_family, said(own.read)], ["personnel", []]);
+  assert.equal(own.standIn.tables[SESSIONS][1].applied_candidate_id, own.second?.id);
+
   // She applied again before the file was read: the newer answers are the ones it gets.
   const again = await reads({ arrived: 4, first: HER, page: ["Sara Adel Mahmoud", "Mobile: 01000000001"], ...hisChat({ applied_candidate_id: CANDIDATE_ID, expected_salary: "17000" }) });
   assert.equal(answersOf(again.second).salary, "17000");
@@ -324,21 +356,25 @@ async function somebodyElseWasAskedSince(): Promise<void> {
 async function aFailureIsTriedAgain(): Promise<void> {
   const karim = { first: HER, page: ["Karim Fathy Nabil", "Mobile: 01222222222"] };
   const itsRecord = (seen: Seen) => seen.params.get("select") === "extracted_fields";
-  for (const failing of [{ reads: "ats_candidate_cv_extractions", when: itsRecord }, { reads: "ats_whatsapp_screening_questions" }, { writes: SESSIONS }] as Failing[]) {
+  const laterChats = (seen: Seen) => seen.params.get("limit") === "20";
+  const itsRole = (seen: Seen) => seen.params.get("select") === "archived_at,declared_role_family,status";
+  for (const failing of [{ reads: "ats_candidate_cv_extractions", when: itsRecord }, { reads: SESSIONS, when: laterChats }, { reads: "ats_whatsapp_screening_questions" }, { reads: "ats_candidates", when: itsRole }, { writes: SESSIONS }] as Failing[]) {
     const asked = await reads({ ...karim, failing });
     assert.deepEqual([said(asked.read), asked.standIn.tables[SESSIONS].length, asked.standIn.tables.ats_candidates.length], [["list"], 2, 2], JSON.stringify(failing));
     assert.equal(asked.second?.declared_role_family ?? null, null);
   }
 
-  // Stopped between his own questions and the six: the second try does all of it.
+  // Stopped between his own questions and the six, or before the link: the second try does all of it.
   const session = { applied_at: null, applied_candidate_id: null };
-  const half = await reads({
-    failing: { when: (seen) => seen.method === "PATCH" && "declared_role_family" in (seen.body as Row), writes: "ats_candidates" },
-    first: null, page: ["Sara Adel Mahmoud", "Mobile: 01555555555"], payload: { contactName: "Sara" }, session,
-  });
-  assert.deepEqual(answersOf(half.second), HER_ANSWERS);
-  assert.deepEqual(half.second?.screening_extra_answers, { cairo: "Yes", car: "Yes", notice: "Two weeks" });
-  assert.equal(row(half.standIn).applied_candidate_id, half.second?.id);
+  for (const failing of [
+    { when: (seen) => seen.method === "PATCH" && "declared_role_family" in (seen.body as Row), writes: "ats_candidates" },
+    { reads: "ats_inbound_intake_queue", when: (seen) => seen.params.get("provider_message_id") === "eq.wamid.cv" },
+  ] as Failing[]) {
+    const half = await reads({ failing, first: null, page: ["Sara Adel Mahmoud", "Mobile: 01555555555"], payload: { contactName: "Sara" }, session });
+    assert.deepEqual(answersOf(half.second), HER_ANSWERS);
+    assert.deepEqual(half.second?.screening_extra_answers, { cairo: "Yes", car: "Yes", notice: "Two weeks" });
+    assert.equal(row(half.standIn).applied_candidate_id, half.second?.id);
+  }
 
   // The last try: the CV is on file, so nobody is told that it was lost.
   const last = await reads({ ...karim, attempt: 5, failing: { reads: "ats_candidate_cv_extractions", when: itsRecord } });
@@ -355,6 +391,12 @@ async function onlyWhatTheHourIsFor(): Promise<void> {
   assert.equal(again.second, undefined, "matched, not made again");
   assert.deepEqual(said(again.read), [], "somebody whose role we have is not asked it");
   assert.equal(again.standIn.tables.ats_candidates.find((candidate) => candidate.id === OTHER_ID)?.declared_role_family, "personnel");
+
+  // Turned down before, he is applying again: he is asked, whatever role his record had.
+  for (const over of [{ status: "rejected" }, { archived_at: minutesAgo(9000) }]) {
+    const before = ({ tables }: StandIn) => void tables.ats_candidates.push({ ...known, ...over });
+    assert.deepEqual(said((await reads({ before, first: HER, page, ...USERNAME })).read), ["list"], JSON.stringify(over));
+  }
 
   // The same file again joins her own record.
   const hers = await reads({ before: ({ tables }) => void Object.assign(tables.ats_candidates[0], { email: HER.email, email_norm: HER.email }), first: HER, page: ["Sara Adel Mahmoud", HER.email], ...USERNAME });
@@ -440,7 +482,12 @@ function tellsOnePersonsCvs(): void {
     [false, { fullName: "Samer Adel Mahmoud", phone: "01000000001" }, { fullName: "Sameer Adel Mahmoud", phone: "01222222222" }, "two brothers a letter apart"],
     [false, HER, { fullName: "Karim Fathy Nabil" }, "no number and no email to go by"],
     [false, HER, { fullName: "Sara Refaat", phone: "01222222222" }, "two people called Sara, or one who changed her number"],
-    [false, { fullName: "Sara Adel", phone: "0100" }, { fullName: "Mona Hany", phone: "0100" }, "a piece of a number is nobody's"],
+    [false, { fullName: "Sara Adel", phone: "0100" }, { fullName: "Sara Hany", phone: "0100" }, "a piece of a number is nobody's"],
+    [false, { fullName: "Ph. Sara Adel", phone: "01000000001" }, { fullName: "Ph. Karim Adel", phone: "01000000001" }, "two pharmacists in one house: a title is nobody's name"],
+    [false, { fullName: "ص/ سارة عادل", phone: "01000000001" }, { fullName: "ص/ كريم عادل", phone: "01000000001" }, "in Arabic too"],
+    [false, { fullName: "السيد عادل محمود", phone: "01000000001" }, { fullName: "عادل محمود", phone: "01000000001" }, "El-Sayed is a name, and this is his father"],
+    [true, HER, { fullName: "Name: Eng. Sara Adel" }, "with a title on one of them"],
+    [true, HER, { fullName: "Ph. Sara Adel Mahmoud", phone: "01222222222" }, "and a new number"],
     [false, HER, null, "never read"],
     [false, null, null, "neither read"],
   ] as Array<[boolean, Page, Page, string]>) {
@@ -451,7 +498,14 @@ function tellsOnePersonsCvs(): void {
   assert.equal(clearlyOnePersonsCvs(read(HER), unsure("Sara Adel"), "Sara Adel"), false, "the chat's name is not on the page");
 
   for (const [expected, page, chatName, phone, why] of [
-    [true, HER, "My phone", "+201000000001", "the number she writes from"],
+    [true, HER, "🌸", "+201000000001", "the number she writes from, and no name to speak against it"],
+    [true, HER, "Sara Refaat", "+201000000001", "her number, her family name written another way"],
+    [true, { phone: "01000000001" }, "Sara Adel", "+201000000001", "her number, and no name to read"],
+    [false, { ...him, phone: "01000000001" }, "Sara", "+201000000001", "her brother, with her number on his CV"],
+    [false, HER, "Ph. Karim", "+201000000001", "her CV, from his phone, with his number on it"],
+    [true, HER, "Sara Adel", "+201555555555", "her whole name on WhatsApp"],
+    [false, { fullName: "Mohamed Samir Fathy" }, "Mohamed Adel", null, "another Mohamed"],
+    [false, { fullName: "Mohamed Samir Fathy" }, "Ph. Karim", null, "nor is a title his name"],
     [true, HER, "Dr. Sara", "+201555555555", "her name on WhatsApp, and her other number"],
     [true, { fullName: "سارة عادل محمود" }, "Sara 🌸", null, "in the other script, from a username"],
     [false, him, "Sara Adel", "+201000000001", "his CV, from her phone"],

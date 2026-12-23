@@ -24,8 +24,16 @@ import { listCandidateFilesByCandidate } from "@/lib/recruitment/files";
 import type { InboundCvIntakeInput } from "@/lib/recruitment/inbound/cv-intake-service";
 import { containsArabicLetter } from "@/lib/text/arabic-fold";
 
+/**
+ * What people type in front of a name: "Ph. Sara", "Eng/ Karim", "ص/ سارة", "Name: Sara". Counted as a word it is
+ * everybody's given name. Any lone letter is one too. "السيد" is not here: it is a given name as well.
+ */
+const TITLES =
+  /^(?:[^\p{L}]*(?:\p{L}|dr|doctor|prof|professor|ph|phd|pharm|pharma|pharmd|pharmacist|eng|engineer|mr|mrs|ms|miss|vet|acc|accountant|name|(?:ال)?دكتور[ةه]?|صيدلي|صيدلاني[ةه]?|مهندس[ةه]?|طبيب[ةه]?|محاسب[ةه]?|(?:ال)?حاج[ةه]?|مدام|ال[اآ]نس[ةه]|الاسم)(?!\p{L}))+/iu;
+
 function nameWords(name: string): string[] {
-  return containsArabicLetter(name) ? personNameWords(name).map((part) => part.word) : latinNameWords(name);
+  const untitled = name.replace(TITLES, "");
+  return containsArabicLetter(untitled) ? personNameWords(untitled).map((part) => part.word) : latinNameWords(untitled);
 }
 
 /**
@@ -48,7 +56,7 @@ export function sameApplicantName(left: string, right: string): boolean {
 /** The given name as it was typed. Two that differ in a letter or a script may be two brothers. */
 function givenNameAsTyped(name: string): string | undefined {
   if (containsArabicLetter(name)) return nameWords(name)[0];
-  return name.toLowerCase().split(/[^\p{L}]+/u).find((word) => latinNameWords(word).length > 0);
+  return name.replace(TITLES, "").toLowerCase().split(/[^\p{L}]+/u).find((word) => latinNameWords(word).length > 0);
 }
 
 type ReadCv = { fields: ExtractedCandidateFields } | null;
@@ -120,14 +128,17 @@ export function clearlyOnePersonsCvs(left: ReadCv, right: ReadCv, chatName: stri
 
 /**
  * Is this the CV of whoever sent it? For somebody who had sent us none until now, so theirs is the one we are
- * waiting for: it prints the number they write from, or their given name on WhatsApp is the one on it.
+ * waiting for. Every word of their WhatsApp name is on it, given name first ("Mohamed Adel" is not Mohamed Samir);
+ * or it prints the number they write from, and that name is not somebody else's: a brother prints it too.
  */
 export function clearlyTheSendersCv(read: ReadCv, sender: { chatName: string | null; phone: string | null }): boolean {
   const cv = printedOnTheCv(read, null, sender.chatName);
-  const [theirs, printed] = [sender.chatName ?? "", cv.name].map((name) => nameWords(name)[0]);
-  if (theirs && printed && samePersonNameWord(theirs, printed)) return true;
+  const [theirs, [printed]] = [nameWords(sender.chatName ?? ""), nameWords(cv.name)];
+  const isTheGivenName = (word: string) => Boolean(printed) && samePersonNameWord(word, printed);
+  if (theirs.length === 1 ? isTheGivenName(theirs[0]) : sameApplicantName(sender.chatName ?? "", cv.name)) return true;
   const phone = normalizePhone(sender.phone);
-  return Boolean(phone) && shareAContact({ contacts: [{ email: null, phone, sure: true }], name: "" }, cv);
+  if (!phone || !shareAContact({ contacts: [{ email: null, phone, sure: true }], name: "" }, cv)) return false;
+  return theirs.length === 0 || !printed || theirs.some(isTheGivenName);
 }
 
 type FacebookApplicantRow = {
