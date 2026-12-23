@@ -840,8 +840,11 @@ export async function completePasswordSetup(input: { password: string; token: st
   const tokenRow = await getPasswordSetupToken(input.token);
   assertTokenUsable(tokenRow);
 
-  const password = String(input.password ?? "").trim();
-  if (!password) throw new Error("Password is required.");
+  // STORED EXACTLY AS TYPED. Sign-in and change-password compare the typed text untrimmed, so
+  // trimming here stored a different password from the one the person typed twice: one chosen with
+  // a leading or trailing space could never sign in. A password of spaces alone is still refused.
+  const password = String(input.password ?? "");
+  if (!password.trim()) throw new Error("Password is required.");
   // A test account takes any password the Super Admin chooses (password-strength.ts); the audit row says so.
   let leakedPasswordCheck: "switched_off" | "test_account" = "test_account";
   if (chosenPasswordRulesApply({ isTestPersona: tokenRow.is_test_persona })) {
@@ -1174,31 +1177,51 @@ export async function verifyPasswordResetCode(input: {
   if (error) throw error;
 
   const row = (data as (ResetCodeRow & { id: string }) | null) ?? null;
+
+  // THE TRY IS CLAIMED BEFORE THE CODE IS COMPARED, IN ONE CONDITIONAL UPDATE. The count used to be
+  // read, compared and then written back as read-plus-one with no condition, so wrong guesses sent
+  // at the same moment all read the same count and together cost ONE of the five tries: the cap
+  // never closed. Only the request whose update still finds the count it read goes on to the
+  // compare; every other one is answered like any wrong code, without its guess being looked at.
+  if (row) {
+    const claimedAt = new Date().toISOString();
+    const { data: claimed, error: claimError } = await supabase
+      .from("password_reset_codes")
+      .update({ attempts: row.attempts + 1, updated_at: claimedAt })
+      .eq("id", row.id)
+      .eq("attempts", row.attempts)
+      .is("consumed_at", null)
+      .select("id");
+    if (claimError) throw claimError;
+    if (!Array.isArray(claimed) || claimed.length === 0) throw genericError;
+  }
+
   const outcome = evaluatePasswordResetCode({ code: input.code, row });
 
   if (outcome.status === "ok" && row) {
     const now = new Date().toISOString();
-    const { error: consumeError } = await supabase
+    // A code is good ONCE: spent only while it is still unspent, and only the request that spent it
+    // is handed a set-password link.
+    const { data: consumed, error: consumeError } = await supabase
       .from("password_reset_codes")
       .update({ consumed_at: now, updated_at: now })
-      .eq("id", row.id);
+      .eq("id", row.id)
+      .is("consumed_at", null)
+      .select("id");
     if (consumeError) throw consumeError;
+    if (!Array.isArray(consumed) || consumed.length === 0) throw genericError;
 
     const token = await mintPasswordSetupTokenForLogin(loginId, "reset", codeVerifiedTokenExpiryMs);
     return { token };
   }
 
-  if (outcome.status === "mismatch" && row) {
+  // The try itself was counted by the claim above. A code that has just used its last try is dead:
+  // retire it so the next request mints a fresh one rather than hammering a locked row.
+  if (outcome.status === "mismatch" && row && outcome.locked) {
     const now = new Date().toISOString();
     await supabase
       .from("password_reset_codes")
-      .update({
-        attempts: outcome.nextAttempts,
-        updated_at: now,
-        // A code that has just exhausted its attempts is dead — retire it so the next request mints
-        // a fresh one rather than hammering a locked row.
-        ...(outcome.locked ? { consumed_at: now } : {}),
-      })
+      .update({ consumed_at: now, updated_at: now })
       .eq("id", row.id);
   }
 
