@@ -172,9 +172,10 @@ function writeCustomersSheet(
     + "and Phoenix resolves the address, brick, area and region from that. Every customer loaded from here "
     + "appears under To validate for them to validate on the spot. Days and hours ARE on this sheet — write "
     + "them once here and the rep only confirms them at the door. Write a 24-hour time or add AM/PM; a bare "
-    + "hour from 1 to 7 is read as the afternoon, so \"Sat 2-4\" is 2:00 PM to 4:00 PM.";
+    + "hour from 1 to 7 is read as the afternoon, so \"Sat 2-4\" is 2:00 PM to 4:00 PM. Two separate days take a "
+    + "comma, \"Sat, Tue 5-8\"; \"Sat to Thu 5-8\" is every day between them.";
   houseCalloutStyle(rule, { emphasis: true });
-  sheet.getRow(3).height = 44;
+  sheet.getRow(3).height = 56;
 
   const columns = TEMPLATE_COLUMNS.map((entry) => column(entry.label, entry.width));
   const hints: CellValue[] = TEMPLATE_COLUMNS.map((entry) => entry.hint);

@@ -3846,7 +3846,9 @@ export async function sfeBringBack(viewer: PhoenixCrmViewer, raw: unknown): Prom
   await refuseAMergedDuplicate(customerId);
   // Where the Super Admin left this customer, only the Super Admin changes (owner, 2026-11-20).
   await assertListStandingIsNotSuperAdmins(viewer, customerId, isTest);
-  const created = await callPhoenixCrm<Row>("phoenix_crm_create_request", {
+  // 🔴 FILED AND DECIDED IN ONE DATABASE CALL, here and in `sfeDropFromList`: both happen or neither does. As two
+  // calls, a failure in between left a request waiting at the SFE step that nobody had filed for review.
+  const created = await callPhoenixCrm<Row>("phoenix_crm_file_and_decide_request", {
     p: {
       seat_id: seat.seatId,
       line_code: lineCodeOf(seat),
@@ -3856,37 +3858,12 @@ export async function sfeBringBack(viewer: PhoenixCrmViewer, raw: unknown): Prom
       customer_id: customerId,
       first_stage: "sfe",
       note,
+      decision: "approve",
+      stage: "sfe",
     },
   });
-  const requestId = String(created.request_id);
-  await decideOwnFiling({ seatId: seat.seatId, actorHrId: viewer.hrId, isTest, requestId }, () =>
-    callPhoenixCrm<Row>("phoenix_crm_decide_request", {
-      p: { request_id: requestId, actor_hr_id: viewer.hrId, is_test: isTest, decision: "approve", note, stage: "sfe" },
-    }),
-  );
   await afterResponse("phoenix-crm: share a customer brought back across the lines", () => shareAcrossLinesQuietly(customerId));
-  return { requestId, customerId };
-}
-
-/**
- * The SFE's own drop or bring-back is a request filed and decided in the same breath, in two database calls.
- * When the second fails, the request just filed is withdrawn, so nothing is left waiting at the SFE step that
- * nobody asked anybody to review, and his next press is not met by "a request is already waiting". The failure
- * he reads is the decision's own. A decision that did land (its answer was only lost) is already decided, so
- * the withdrawal is refused by the database and changes nothing.
- */
-async function decideOwnFiling(
-  filed: { seatId: string; actorHrId: string; isTest: boolean; requestId: string },
-  decide: () => Promise<unknown>,
-): Promise<void> {
-  try {
-    await decide();
-  } catch (error) {
-    await callPhoenixCrm<Row>("phoenix_crm_withdraw_request", {
-      p: { seat_id: filed.seatId, actor_hr_id: filed.actorHrId, is_test: filed.isTest, request_id: filed.requestId },
-    }).catch(() => undefined);
-    throw error;
-  }
+  return { requestId: String(created.request_id), customerId };
 }
 
 /**
@@ -3921,7 +3898,7 @@ export async function sfeDropFromList(
   const drop = parseDropDraft(body);
   if (!drop.ok) throw validationError(drop.error);
 
-  const created = await callPhoenixCrm<Row>("phoenix_crm_create_request", {
+  const created = await callPhoenixCrm<Row>("phoenix_crm_file_and_decide_request", {
     p: {
       seat_id: seat.seatId,
       line_code: lineCodeOf(seat),
@@ -3932,22 +3909,11 @@ export async function sfeDropFromList(
       first_stage: "sfe",
       drop_reason: drop.value.reason,
       note: drop.value.note,
+      decision: "approve",
+      stage: "sfe",
     },
   });
-  const requestId = String(created.request_id);
-  await decideOwnFiling({ seatId: seat.seatId, actorHrId: viewer.hrId, isTest, requestId }, () =>
-    callPhoenixCrm<Row>("phoenix_crm_decide_request", {
-      p: {
-        request_id: requestId,
-        actor_hr_id: viewer.hrId,
-        is_test: isTest,
-        decision: "approve",
-        note: drop.value.note,
-        stage: "sfe",
-      },
-    }),
-  );
-  return { requestId, customerId, customerName: String(created.customer_name) };
+  return { requestId: String(created.request_id), customerId, customerName: String(created.customer_name) };
 }
 
 /**
@@ -4159,7 +4125,7 @@ export async function decideListRequest(
   const requestId = String(body.requestId).toLowerCase();
   const { data, error } = await getSupabaseAdmin()
     .from("phoenix_crm_list_requests")
-    .select("id, seat_id, is_test, kind, status, stage, manager_decided_at, customer_id, returned_from_stage, decided_by_hr_id, manager_decided_by_hr_id, admin_decided_by_hr_id")
+    .select("id, seat_id, is_test, kind, status, stage, manager_decided_at, customer_id, returned_from_stage, approved_grade, potential_grade, decided_by_hr_id, manager_decided_by_hr_id, admin_decided_by_hr_id")
     .eq("id", requestId)
     .maybeSingle();
   throwIfError(error);
@@ -4184,8 +4150,17 @@ export async function decideListRequest(
   // still pending and the settled check above never sees it: a second press, or a Try again whose first answer
   // was lost, read "waiting for SFE" about a step that had saved. The phone still names his step and the row
   // holds his name, so he gets the answer he already has. SFE's own press names the SFE step and is not this.
+  // A tap in Telegram names no step, and is his first step again unless he holds the SFE step or may take it.
   const tookFirstStep = personKey(text(request.manager_decided_by_hr_id));
-  if (decision === "approve" && body.stage === "manager" && request.stage === "sfe" && tookFirstStep !== null && tookFirstStep === personKey(viewer.hrId)) {
+  const pressesFirstStep = body.stage === "manager" || (body.stage === undefined && !viewer.isSfeManager && !viewer.isSuperAdmin);
+  if (decision === "approve" && pressesFirstStep && request.stage === "sfe" && tookFirstStep !== null && tookFirstStep === personKey(viewer.hrId)) {
+    // 🔴 THE SAME ANSWER ONLY FOR THE SAME GRADES. An add he graded again after a lost answer is not saved: SFE
+    // admits the customer with the first grades, so he is told which those are, never "approved" about the new ones.
+    const grades = requestKindOf(request.kind) === "add" ? [parseGrade(body.approvedGrade), parsePotentialGrade(body.potentialGrade)] : [];
+    const saved = [text(request.approved_grade), text(request.potential_grade)];
+    if (grades.some((grade, index) => grade !== null && grade !== saved[index])) {
+      throw conflictError(`Your approval was already saved with grade ${saved[0] ?? "none"} and potential ${saved[1] ?? "none"}, and the request is waiting for SFE. Reload the page.`);
+    }
     return { requestId, status: "pending", stage: "sfe", final: false };
   }
   const seat = viewer.org.seats.get(String(request.seat_id));

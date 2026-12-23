@@ -206,4 +206,12 @@ export function runPhoenixCrmFocusListTests(): void {
     assert.match(service, /canKeep: !repMode && decides && reviewStatus === "waiting",/, "and only a manager keeps");
     assert.match(service, /review_status: pushedAs === "manager" \? "kept" : "waiting",/, "a manager's own push is kept at once");
   }
+
+  // ── 7. A failed save belongs to the list it was pressed on ─────────────────────────────────────
+  {
+    const tab = stripComments(readFileSync("src/components/phoenix-crm/focus-list-tab.tsx", "utf8"));
+    assert.match(tab, /function changeFilters\(next: Filters\) \{\s+action\.clearError\(\);\s+setFilters\(next\);/, "another territory clears the failed save, and its Try again with it");
+    assert.equal(tab.match(/onChange=\{changeFilters\}/g)?.length, 2, "from the manager's filters and the rep's picker");
+    assert.doesNotMatch(tab, /onChange=\{setFilters\}/, "and nothing changes the list around it");
+  }
 }

@@ -459,6 +459,9 @@ export function hoursClosedNote(status: unknown, hasPlaceInUse: boolean): string
   return "In the Archive — hours are not read from this sheet";
 }
 
+/** What "Where they stand" reads for the one kind of row whose hours are read back. */
+export const STANDING_WAITING = "Waiting to be validated";
+
 /** Which column each header cell of the existing sheet is, by index. */
 export function locateExistingColumns(headers: readonly unknown[]): Map<TemplateExistingColumnKey, number> {
   const found = new Map<TemplateExistingColumnKey, number>();
@@ -483,6 +486,10 @@ export type TemplateHoursRow = { row: number; listType: PhoenixListType; name: s
  * prints every customer the seat holds and only some of them will have hours written in — so an empty or
  * unreadable cell produces nothing at all and is never reported as a refusal. The only thing this sheet
  * can do is ADD hours; it can never refuse an upload, and it can never change anything else.
+ *
+ * 🔴 ONLY A ROW THAT SAYS "WAITING TO BE VALIDATED" IS READ. The sheet prints the Archive too, with the hours kept
+ * there, and the loader knows a customer by his name alone: an archived "Dr Ahmed Ali" was sent as the hours of the
+ * "Ahmed Ali" waiting under him. A row with nothing in that column is read as before.
  */
 export function readTemplateHoursRows(
   rows: ReadonlyArray<{ row: number; cells: Partial<Record<TemplateExistingColumnKey, unknown>> }>,
@@ -495,6 +502,8 @@ export function readTemplateHoursRows(
     if (name === TEMPLATE_EXISTING_NOTE) continue;
     const listType = readListTypeCell(entry.cells.listType);
     if (!listType) continue;
+    const standing = foldHeader(entry.cells.standing);
+    if (standing && standing !== foldHeader(STANDING_WAITING)) continue;
     const timings = parseListSheetHours(entry.cells.daysAndHours);
     if (!timings) continue;
     const key = sheetCustomerKey(listType, name);

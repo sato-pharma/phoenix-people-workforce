@@ -74,6 +74,13 @@ export function FocusListTab({
   // The row whose save is running: each press is labelled by its own entry.
   const busyId = action.busy;
 
+  // A failed save belongs to the list it was pressed on: kept over another territory's, its Try again would act on
+  // a customer no longer on the screen.
+  function changeFilters(next: Filters) {
+    action.clearError();
+    setFilters(next);
+  }
+
   // Through `useCrmAction`, so a press the connection dropped keeps its Try again; a refusal never grows one.
   function act(entry: FocusEntry, decision: "keep" | "return") {
     void action.run(entry.id, () => crmPost<string>(FOCUS_API, { action: decision, focusId: entry.id, test }, "focusId"), () => resource.reload());
@@ -109,10 +116,10 @@ export function FocusListTab({
         eyebrow="Focus list"
         title={manager ? "Focus list tracking" : "Your Focus list"}
       >
-        {manager ? <ManagerFilters filters={filters} key={`${view.period?.from}|${view.period?.to}`} onChange={setFilters} view={view} /> : null}
+        {manager ? <ManagerFilters filters={filters} key={`${view.period?.from}|${view.period?.to}`} onChange={changeFilters} view={view} /> : null}
         {!manager && (view.territories.length > 1 || view.canPickAll) ? (
           <div className="grid min-w-0 gap-3 border-b border-slate-100 px-4 py-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-4">
-            <TerritoryField filters={filters} onChange={setFilters} view={view} />
+            <TerritoryField filters={filters} onChange={changeFilters} view={view} />
           </div>
         ) : null}
         {adding && view.canPush ? (

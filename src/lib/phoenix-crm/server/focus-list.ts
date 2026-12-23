@@ -14,6 +14,7 @@
  * Focus is a MARK: the customer never leaves the territory's list, so plans, visits and every KPI read as before.
  */
 
+import { isSamePerson } from "@/lib/auth/identity-aliases";
 import { conflictError, forbiddenError, notFoundError, validationError } from "@/lib/http/api-errors";
 import {
   focusPeriodWeeks,
@@ -403,6 +404,20 @@ export async function pushFocusCustomer(viewer: PhoenixCrmViewer, raw: unknown):
     .select("id")
     .single();
   if (insert.error && (insert.error as { code?: string }).code === "23505") {
+    // 🔴 HIS OWN PRESS, SENT AGAIN: the first one saved and its answer was lost. He gets the row he already has, as a
+    // repeated keep or return does. Anybody else's row, or another reason, is still "already on the Focus list".
+    const open = await getSupabaseAdmin()
+      .from("phoenix_crm_focus_customers")
+      .select("id, reason, reason_pick, pushed_by_hr_id")
+      .eq("customer_id", customerId)
+      .eq("is_test", isTest)
+      .is("returned_at", null)
+      .maybeSingle();
+    throwIfError(open.error);
+    const held = open.data as Row | null;
+    if (held && isSamePerson(textOrNull(held.pushed_by_hr_id), viewer.hrId) && held.reason === reason.reason && (held.reason_pick ?? null) === pick) {
+      return { focusId: String(held.id) };
+    }
     throw conflictError("This customer is already on the Focus list.");
   }
   throwIfError(insert.error);

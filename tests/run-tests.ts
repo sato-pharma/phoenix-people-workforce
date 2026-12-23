@@ -9447,7 +9447,7 @@ await runTest(
 );
 
 await runTest(
-  "Phoenix CRM list decisions and the Focus list answer what happened (review, 2026-12-23): the manager who took a request's first step and presses again reads that it is with SFE while anybody else is refused, the SFE's own drop or bring-back leaves no request waiting when its decision fails, the Focus list picker holds every territory the viewer holds himself, and a Campaign visit holder is never pushed by its id",
+  "Phoenix CRM list decisions and the Focus list answer what happened (review, 2026-12-23): the manager who took a request's first step and presses again reads that it is with SFE while anybody else is refused, an add graded differently the second time is told which grades were saved, the SFE's own drop or bring-back is filed and decided in one database call, the Focus list picker holds every territory the viewer holds himself, a Campaign visit holder is never pushed by its id and a push sent again is the row he has, and the list sheet gives a waiting customer his own hours, never an archived namesake's",
   runPhoenixCrmListAnswersTests,
 );
 

@@ -44,6 +44,9 @@
  *     Sat, Mon, Tue 17:00-20:00          ← days sharing one window, which is how his own editor works
  *     السبت والاثنين 5-8 م
  *     Sat 2-4
+ *     Sat to Thu 5-8                     ← every day of the run, "السبت لغاية الخميس" too
+ *     Daily except Fri 5-8               ← "يوميا ما عدا الجمعة 5-8 م"
+ *     one day to a line, or one after another with no comma
  *
  * Days may be English (full or short) or Arabic. Windows may be 24-hour, 12-hour with AM/PM, or Arabic
  * ص / م. A segment naming days with NO time inherits the window of the next segment that has one, which
@@ -89,7 +92,7 @@ const MINUTES_PER_HOUR = 60;
 
 /**
  * One cell, folded for matching: Arabic digits turned into ASCII, Arabic letter variants unified, every
- * dash made a plain hyphen, whitespace collapsed, lower-cased.
+ * dash made a plain hyphen, a line break made a separator (one day to a line), whitespace collapsed, lower-cased.
  *
  * The Arabic-Indic digits matter because a phone keyboard produces them and ExcelJS hands them straight
  * through — "٥:٠٠" would otherwise read as no time at all.
@@ -105,6 +108,7 @@ export function foldHoursCell(value: unknown): string {
     .replace(/[‐-―−⁃﹘﹣－]/g, "-")
     .replace(/[،]/g, ",")
     .replace(/؛/g, ";")
+    .replace(/[\r\n]+/g, ";")
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase();
@@ -234,38 +238,37 @@ function endAfterStart(rawToken: string, startMinute: number, marker: "am" | "pm
   return asWritten ?? plain;
 }
 
+/** One sitting as it is written: its two ends (a lone time has no second), and the AM/PM it carries ITSELF. */
+type Sitting = { at: number; start: string; end: string | null; own: "am" | "pm" | null };
+
+function readSitting(sitting: Sitting, marker: "am" | "pm" | null): { start: number; end: number | null } | null {
+  const start = parseHourToken(sitting.start, marker);
+  if (start === null || sitting.end === null) return start === null ? null : { end: null, start };
+  const end = endAfterStart(sitting.end, start, marker);
+  return end === null ? null : { end, start };
+}
+
 /**
  * The windows named in one segment: "5:00 pm - 8:00 pm" is one, "5-8 and 9-10" is two.
  *
  * A range is read before a lone time, so the "8" of "5-8" is never also read as its own window.
+ *
+ * 🔴 A MARK WRITTEN ON ANOTHER SITTING IS BORROWED ONLY WHILE THE SITTINGS STAY IN THE ORDER THEY WERE WRITTEN.
+ * "8-9 and 10-11 PM" is one evening, and both take the PM. "9-11 and 5-8 PM" is a morning and an evening: with
+ * the PM on both, the first would come after the second, so the sitting that carries no mark is read as written.
+ * The same for "9-11 AM and 5-8", for a lone time, and for a range the mark would turn back to front.
  */
 function windowsIn(segment: string): Window[] {
   const folded = foldHoursCell(segment);
   const marker = markerIn(folded);
-  const windows: Window[] = [];
+  const sittings: Sitting[] = [];
   const consumed: Array<[number, number]> = [];
 
   const rangePattern = /(\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.|ص|م|صباحا|مساء)?)\s*(?:-|to|الي|حتي|لـ|ل)\s*(\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.|ص|م|صباحا|مساء)?)/g;
-  const ranges: RegExpExecArray[] = [];
-  for (let found = rangePattern.exec(folded); found; found = rangePattern.exec(folded)) ranges.push(found);
-  for (const found of ranges) {
-    let start = parseHourToken(found[1]!, marker);
-    if (start === null) continue;
-    let end = endAfterStart(found[2]!, start, marker);
-    // 🔴 A MARKER WRITTEN ON ANOTHER SITTING NEVER TURNS THIS ONE INTO A NIGHT. "Sat 10-12 and 5-8 PM" is a
-    // morning and an evening; marked PM alike, the morning read 22:00 to noon, `parseTimings` refused it and
-    // the whole cell became no hours at all. So where the segment holds several ranges and this one carries no
-    // marker of its own, a borrowed marker that puts its end before its start is dropped and the range is
-    // read as written. A range the marker reads in order ("8-9 and 10-11 PM") keeps it, as it always did.
-    if (ranges.length > 1 && marker !== null && markerIn(found[0]!) === null && end !== null && end <= start) {
-      const unmarked = parseHourToken(found[1]!, null);
-      if (unmarked !== null) {
-        start = unmarked;
-        end = endAfterStart(found[2]!, start, null);
-      }
-    }
-    if (end === null) continue;
-    windows.push({ end: clock(end), start: clock(start) });
+  for (let found = rangePattern.exec(folded); found; found = rangePattern.exec(folded)) {
+    const sitting: Sitting = { at: found.index, end: found[2]!, own: markerIn(found[0]!), start: found[1]! };
+    if (readSitting(sitting, sitting.own ?? marker) === null) continue;
+    sittings.push(sitting);
     consumed.push([found.index, found.index + found[0]!.length]);
   }
 
@@ -273,11 +276,22 @@ function windowsIn(segment: string): Window[] {
   for (let found = lonePattern.exec(folded); found; found = lonePattern.exec(folded)) {
     const at = found.index;
     if (consumed.some(([from, to]) => at >= from && at < to)) continue;
-    const start = parseHourToken(found[1]!, marker);
-    if (start === null) continue;
-    windows.push({ end: "", start: clock(start) });
+    const sitting: Sitting = { at, end: null, own: markerIn(found[1]!), start: found[1]! };
+    if (readSitting(sitting, sitting.own ?? marker) !== null) sittings.push(sitting);
   }
-  return windows;
+  sittings.sort((left, right) => left.at - right.at);
+
+  const marked = sittings.map((sitting) => readSitting(sitting, sitting.own ?? marker)!);
+  const inOrder = marked.every(
+    (window, index) =>
+      (index === 0 || window.start > marked[index - 1]!.start) &&
+      (sittings[index]!.own !== null || window.end === null || window.end > window.start),
+  );
+  const borrows = sittings.length < 2 || inOrder;
+  return sittings.map((sitting, index) => {
+    const window = borrows || sitting.own !== null ? marked[index]! : readSitting(sitting, null) ?? marked[index]!;
+    return { end: window.end === null ? "" : clock(window.end), start: clock(window.start) };
+  });
 }
 
 function clock(minute: number): string {
@@ -286,28 +300,51 @@ function clock(minute: number): string {
   return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
 }
 
-/** What joins two days into a run, folded: "Sat - Thu", "Sat to Thu", "السبت الى الخميس", "السبت حتى الخميس". */
-const DAY_RUN_JOINERS: ReadonlySet<string> = new Set(["-", "to", "الي", "حتي"]);
+/** The words that join two days into a run, folded: "Sat to Thu", "السبت الى الخميس", "السبت لغاية الخميس". */
+const DAY_RUN_WORDS: ReadonlySet<string> = new Set(["to", "till", "til", "until", "through", "thru", "الي", "حتي", "لغايه", "لحد"]);
+
+/** Every day of the week in one word, folded. */
+const EVERY_DAY_WORDS: ReadonlySet<string> = new Set(["daily", "everyday", "يوميا"]);
+
+/** The words that take the days after them OUT, folded: "except Fri", "ما عدا الجمعة", "إلا الجمعة". */
+const EXCEPT_WORDS: ReadonlySet<string> = new Set(["except", "excluding", "عدا", "ماعدا", "الا", "باستثناء"]);
+
+/**
+ * Whether two joined days are every day between them, or just the two.
+ *
+ * 🔴 A WORD IS ALWAYS A RUN; A BARE DASH ONLY WHEN IT CROSSES FIVE DAYS OF THE WEEK OR MORE, SATURDAY FIRST.
+ * "Sat - Thu" is a six-day clinic, and "Sat - Tue" is how a clinic open on two days is written. Measured on
+ * production, 23 Dec 2026: 909 places open on exactly two days (Sat and Tue 81, Sun and Wed 102, Sun and Tue
+ * 160), and the runs of five days or more are Sat to Thu 2,684, Sat to Wed 2,402 and Sun to Thu 123.
+ */
+function isDayRun(first: number, last: number, joinedBy: string): boolean {
+  const fromSaturday = (weekday: number) => (weekday + 1) % 7;
+  return joinedBy !== "-" || fromSaturday(last) - fromSaturday(first) >= 4;
+}
+
+/** The days one segment names, less the ones it takes out, and those: null when it has no "except" at all. */
+type NamedDays = { days: number[]; excepted: number[] | null };
 
 /**
  * The weekdays named in one segment, in the order written, each once.
  *
- * 🔴 TWO DAYS WITH A JOINER BETWEEN THEM ARE A RUN, NOT TWO DAYS. "Sat - Thu 5-8" is how a six-day clinic is
- * written, and read day by day it loaded Saturday and Thursday and dropped the four between them in silence.
- * The run is read forward through the week from its first day to its last, so Sat - Thu is Sat, Sun, Mon,
- * Tue, Wed, Thu. Three or more days joined ("Sat - Mon - Wed") are a list written with dashes, each day as
- * named. A joiner beside an hour ("Sat 5 - 8", "Sat 10 to 12") joins no days, because the hour ends the days.
+ * Two days with a joiner between them may be a run (`isDayRun`), read forward through the week from the first
+ * to the last. Three or more days joined ("Sat - Mon - Wed") are a list written with dashes, each day as named.
+ * A joiner beside an hour ("Sat 5 - 8", "Sat 10 to 12") joins no days, because the hour ends the days.
  */
-function daysIn(segment: string): number[] {
-  const days: number[] = [];
+function daysIn(segment: string): NamedDays {
+  const named: number[] = [];
+  let excepted: number[] | null = null;
   const add = (weekday: number): void => {
-    if (!days.includes(weekday)) days.push(weekday);
+    const into = excepted ?? named;
+    if (!into.includes(weekday)) into.push(weekday);
   };
   // The days written one after another with a joiner between each pair.
   let chain: number[] = [];
-  let joined = false;
+  let joiner: string | null = null;
+  let joinedBy = "";
   const close = (): void => {
-    if (chain.length === 2) {
+    if (chain.length === 2 && isDayRun(chain[0]!, chain[1]!, joinedBy)) {
       for (let day = chain[0]!; ; day = (day + 1) % 7) {
         add(day);
         if (day === chain[1]) break;
@@ -316,28 +353,68 @@ function daysIn(segment: string): number[] {
       for (const day of chain) add(day);
     }
     chain = [];
-    joined = false;
+    joiner = null;
   };
   // "sat-thu" with no spaces is the same run: a hyphen between two words stands alone as a token.
   const spaced = foldHoursCell(segment).replace(/(\p{L})\s*-\s*(?=\p{L})/gu, "$1 - ");
   for (const token of spaced.split(/[\s/&]+|\band\b|\bو/)) {
-    if (!token) continue;
-    if (DAY_RUN_JOINERS.has(token)) {
-      joined = chain.length > 0;
+    // "يوم السبت لغاية يوم الخميس": the word for "day" stands before the day's name and says nothing itself.
+    if (!token || token === "يوم") continue;
+    if (token === "-" || DAY_RUN_WORDS.has(token)) {
+      joiner = chain.length > 0 ? token : null;
       continue;
     }
     const cleaned = token.replace(/[^\p{L}.]/gu, "");
     const weekday = cleaned ? weekdayOfToken(cleaned) : null;
     if (weekday === null) {
       close();
+      if (EXCEPT_WORDS.has(cleaned)) excepted ??= [];
+      if (EVERY_DAY_WORDS.has(cleaned)) for (let day = 0; day < 7; day += 1) add(day);
       continue;
     }
-    if (!joined) close();
+    if (joiner === null) close();
+    else joinedBy = joiner;
     chain.push(weekday);
-    joined = false;
+    joiner = null;
   }
   close();
-  return days;
+  return { days: named.filter((day) => !(excepted ?? []).includes(day)), excepted };
+}
+
+/**
+ * One segment cut where a second day-and-hours begins, so "Sat 10-12 Mon 5-8" is two days with an hour each and
+ * never two days sharing both. The cut falls where the kind the segment opened with (a day, or an hour) comes
+ * round again with the other kind after it; a last day or hour with nothing after it stays with what it follows.
+ */
+function dayByDay(segment: string): string[] {
+  const marks: Array<{ at: number; kind: "day" | "hour" }> = [];
+  for (const found of segment.matchAll(/\p{L}[\p{L}.]*|\d{1,2}(?:[:.]\d{2})?/gu)) {
+    const word = found[0];
+    const kind = /^\d/.test(word) ? "hour" : weekdayOfToken(word) !== null || EVERY_DAY_WORDS.has(word) ? "day" : null;
+    if (kind !== null && marks[marks.length - 1]?.kind !== kind) marks.push({ at: found.index ?? 0, kind });
+  }
+  const cuts = [0, ...marks.filter((_, index) => index > 0 && index % 2 === 0 && index + 1 < marks.length).map((mark) => mark.at)];
+  return cuts.map((from, index) => segment.slice(from, cuts[index + 1]));
+}
+
+/**
+ * "Daily 5-8, except Fri": an exception with no days of its own takes them out of the days last named. False when
+ * an exception cannot be read, and then the cell is no hours at all: a guess would load the very day the clinic
+ * is closed. "Daily except Fri, Sat 5-8" is one, because it does not say whether Saturday is closed too.
+ */
+function takeOutExceptions(entries: ReadonlyArray<NamedDays & { windows: Window[] }>): boolean {
+  for (const [index, entry] of entries.entries()) {
+    const { excepted } = entry;
+    if (excepted === null) continue;
+    if (excepted.length === 0) return false;
+    if (entry.windows.length === 0 && (entries[index + 1]?.days.length ?? 0) > 0) return false;
+    if (entry.days.length > 0) continue;
+    const before = entries.slice(0, index).reverse().find((other) => other.days.length > 0);
+    if (!before || entry.windows.length > 0) return false;
+    before.days = before.days.filter((day) => !excepted.includes(day));
+    if (before.days.length === 0) return false;
+  }
+  return true;
 }
 
 /**
@@ -351,12 +428,14 @@ export function parseListSheetHours(value: unknown): PhoenixCrmTiming[] | null {
   if (!folded) return null;
 
   const segments = folded
-    .split(/[,;·|\n]+/)
+    .split(/[,;·|]+/)
+    .flatMap(dayByDay)
     .map((part) => part.trim())
     .filter(Boolean);
   if (segments.length === 0) return null;
 
-  const parsed = segments.map((segment) => ({ days: daysIn(segment), windows: windowsIn(segment) }));
+  const parsed = segments.map((segment) => ({ ...daysIn(segment), windows: windowsIn(segment) }));
+  if (!takeOutExceptions(parsed)) return null;
 
   // "Sat, Mon, Tue 17:00-20:00": a segment naming days and no time takes the window of the next
   // segment that has one. Read forward only — that is the order the sentence was written in.

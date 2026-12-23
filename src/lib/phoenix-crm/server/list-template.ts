@@ -43,6 +43,7 @@ import {
   locateTemplateColumns,
   readTemplateHoursRows,
   readTemplateRows,
+  STANDING_WAITING,
   TEMPLATE_COLUMNS,
   TEMPLATE_EXISTING_COLUMNS,
   TEMPLATE_EXISTING_REQUIRED_KEYS,
@@ -66,7 +67,7 @@ import { shareAcrossLinesQuietly } from "@/lib/phoenix-crm/server/line-twins";
 import { loadTerritoryCustomers, mapTimings } from "@/lib/phoenix-crm/server/list";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { buildPhoenixCrmListTemplate, type ListTemplateCustomer } from "@/lib/phoenix-crm/server/list-template-workbook";
-import { excelCellText, loadExcelWorkbook } from "@/lib/uploads/exceljs-rows";
+import { excelCellText, loadExcelWorkbook, readableExcelCellValue } from "@/lib/uploads/exceljs-rows";
 import { validateSpreadsheetFile, xlsxSpreadsheetValidation } from "@/lib/uploads/spreadsheets";
 
 type Row = Record<string, unknown>;
@@ -84,7 +85,7 @@ function assertListLoader(viewer: PhoenixCrmViewer): void {
 /** Where the customer stands, in the words the sheet uses. */
 function standing(status: unknown): string {
   if (status === "active") return "On the list";
-  if (status === "pending") return "Waiting to be validated";
+  if (status === "pending") return STANDING_WAITING;
   if (status === "outside") return "Waiting to be added";
   return "In the Archive";
 }
@@ -269,7 +270,7 @@ export async function importListTemplate(viewer: PhoenixCrmViewer, form: FormDat
   for (let rowNumber = header.rowNumber + 1; rowNumber <= sheet.rowCount; rowNumber += 1) {
     const row = sheet.getRow(rowNumber);
     const cells: Partial<Record<TemplateColumnKey, unknown>> = {};
-    for (const [key, index] of header.columns) cells[key] = excelCellText(row.getCell(index + 1).value);
+    for (const [key, index] of header.columns) cells[key] = sheetCellText(key, row.getCell(index + 1).value);
     rows.push({ row: rowNumber, cells });
   }
 
@@ -336,10 +337,16 @@ function readExistingHours(workbook: ExcelJS.Workbook): TemplateHoursRow[] {
   for (let rowNumber = header.rowNumber + 1; rowNumber <= sheet.rowCount; rowNumber += 1) {
     const row = sheet.getRow(rowNumber);
     const cells: Partial<Record<TemplateExistingColumnKey, unknown>> = {};
-    for (const [key, index] of header.columns) cells[key] = excelCellText(row.getCell(index + 1).value);
+    for (const [key, index] of header.columns) cells[key] = sheetCellText(key, row.getCell(index + 1).value);
     rows.push({ row: rowNumber, cells });
   }
   return readTemplateHoursRows(rows);
+}
+
+/** One cell's text. The hours keep their line breaks: a day to a line is two days, and one space would join them. */
+function sheetCellText(key: TemplateColumnKey | TemplateExistingColumnKey, value: ExcelJS.CellValue): string {
+  const readable = key === "daysAndHours" ? readableExcelCellValue(value) : null;
+  return typeof readable === "string" ? readable.trim() : excelCellText(value);
 }
 
 function hoursPayload(row: TemplateHoursRow): Row {
