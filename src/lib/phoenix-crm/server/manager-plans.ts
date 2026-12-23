@@ -88,6 +88,7 @@ import {
   type ManagerSlotKind,
   type ManagerWeekState,
 } from "@/lib/phoenix-crm/manager-plan-rules";
+import { PLAN_HALVES_IN_ONE_SAVE_MAX, savePlanHalvesInOrder } from "@/lib/phoenix-crm/manager-plan-save-run";
 import { planDueLabel } from "@/lib/phoenix-crm/plan-rules";
 import { managerChain, personKey, territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import { canEnterMissedRecords, regionalReportWorlds, testModeFor, worldFor, type PhoenixCrmViewer, type TestWorldRead } from "@/lib/phoenix-crm/server/access";
@@ -1153,6 +1154,23 @@ async function assertOnTheRepsHalf(input: {
 /** Whether this planner's customers are optional. The role tells a Group Product Manager from a Product Manager. */
 function plansCustomersOptional(viewer: Pick<PhoenixCrmViewer, "role">, writer: ManagerPlanWriter): boolean {
   return managerCustomersOptional(writer.kind, viewer.role === GROUP_PRODUCT_MANAGER_PLAN_ROLE);
+}
+
+/**
+ * POST: several half-days in one request, as the page sends them while it closes. Each is `saveManagerPlanSlot`'s own save,
+ * with the version the one before it left, so the second is never refused over the first.
+ */
+export async function saveManagerPlanHalves(viewer: PhoenixCrmViewer, raw: unknown): Promise<ManagerPlanBoardView> {
+  const { halves, expectedVersion, ...week } = record(raw);
+  if (!Array.isArray(halves) || halves.length === 0 || halves.length > PLAN_HALVES_IN_ONE_SAVE_MAX) {
+    throw validationError("These half-days could not be read. Reload the page.");
+  }
+  return savePlanHalvesInOrder(
+    halves,
+    expectedVersion,
+    (half, version) => saveManagerPlanSlot(viewer, { ...record(half), ...week, expectedVersion: version }),
+    (board) => board.plan?.version ?? null,
+  );
 }
 
 /**

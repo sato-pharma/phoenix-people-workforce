@@ -20,6 +20,7 @@ import {
   planBrowseReach,
   planBrowseTerritories,
   planBrowseWeeks,
+  browsedManagerWeek,
   browsedManagerWeekShown,
   repWeekShown,
   sameDaySamePerson,
@@ -140,6 +141,13 @@ export async function runPhoenixCrmManagerPlanSharingTests(): Promise<void> {
   assert.equal(browsedManagerWeekShown("dm", "draft"), false);
   assert.equal(browsedManagerWeekShown("rsm", "submitted"), false, "a regional manager's, like the circle's, once approved");
   assert.equal(browsedManagerWeekShown("rsm", "approved"), true);
+  // A test account reads two worlds, real first (code review, 23 Dec 2026).
+  const realDraft = { status: "draft" as const, world: "real" };
+  const testApproved = { status: "approved" as const, world: "test" };
+  assert.equal(browsedManagerWeek("dm", [realDraft, testApproved]), testApproved, "a real draft never hides an approved test week");
+  assert.equal(browsedManagerWeek("dm", [{ status: "submitted" as const, world: "real" }, testApproved])?.world, "real", "the real week first, once it may be shown");
+  assert.equal(browsedManagerWeek("rsm", [realDraft]), realDraft, "with none to show, the week there is says why");
+  assert.equal(browsedManagerWeek("rsm", []), undefined);
 
   // ── 1. The circle ────────────────────────────────────────────────────────────────────────────────
   assert.deepEqual([...SHARED_PLANNER_KINDS], ["rsm", "nsm", "pm", "tm"], "regional and national sales managers, product managers, the Training Manager");

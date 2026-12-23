@@ -33,6 +33,6 @@ alter table public.phoenix_crm_manager_visits
   add column if not exists companions_answered boolean not null default false;
 
 comment on column public.phoenix_crm_manager_visits.companions_answered is
-  'True when the save carried an answer to "Who went with you", even nobody. False on visits logged before 23 Dec 2026, which fall back to the people the half-day planned.';
+  'True when the save carried an answer to "Who went with you", even nobody. False on a visit logged before this was recorded, or saved without an answer.';
 
 commit;

@@ -13,9 +13,11 @@ import {
   managerVisitCustomerType,
   managerVisitLine,
   managerVisitWhereLines,
+  ownVisitCompany,
   sortManagerDayVisits,
   type ManagerDayVisit,
 } from "../src/lib/phoenix-crm/manager-visit-detail.ts";
+import { leaderVisitFigures } from "../src/lib/employee-360/deep-service.ts";
 import { phoenixCrmDayPath } from "../src/lib/phoenix-crm/modules.ts";
 import { buildPlanVsActual, planCustomerKey, type ManagerDayPlan } from "../src/lib/phoenix-crm/manager-day-plan.ts";
 import {
@@ -458,8 +460,29 @@ function ownVisitWithHerManager(): void {
   // "Who went with you" answered as nobody (code review, 23 Dec 2026): a visit made alone on a With my manager half
   // is never read back as a visit with the managers he had planned; only a visit saved before the mark falls back.
   assert.match(loader, /const OWN_COLUMNS =\s*"[^"]*\bcompanions_answered, plan_slot_id";/, "the reader reads whether the question was answered");
-  assert.match(loader, /const wentWith = stored\.length > 0 \|\| row\.companions_answered === true \? stored : planned\.map\(\(person\) => person\.hrId\);/, "an answered visit names who he ticked, even nobody");
-  assert.match(loader, /senior && !\(row\.companions_answered === true && withPeople\.length === 0\)\s*\? managerOwnVisitWithSeniorLabel\(senior\.role\)/, "and a visit he said nobody came on is not labelled a visit with a manager");
+  assert.match(loader, /answered: row\.companions_answered === true,\s*enteredForHim: enteredByAdmin,\s*onWithManagerHalf: senior !== null,/, "the reader asks the one rule");
+  assert.match(loader, /senior && !madeAlone\s*\? managerOwnVisitWithSeniorLabel\(senior\.role\)/, "and a visit he said nobody came on is not labelled a visit with a manager");
+  const company = { answered: true, enteredForHim: false, onWithManagerHalf: true, planned: ["AI-0008"], stored: [] as string[] };
+  assert.deepEqual(ownVisitCompany(company), { madeAlone: true, wentWith: [] }, "he unticked everyone: nobody went");
+  assert.deepEqual(ownVisitCompany({ ...company, answered: false }), { madeAlone: false, wentWith: ["AI-0008"] }, "a visit he logged before the question was recorded falls back to the plan");
+  assert.deepEqual(ownVisitCompany({ ...company, answered: false, enteredForHim: true }), { madeAlone: true, wentWith: [] }, "🔴 a visit entered for him names nobody from the plan: nobody was asked");
+  assert.deepEqual(ownVisitCompany({ ...company, answered: false, enteredForHim: true, stored: ["AA"] }), { madeAlone: false, wentWith: ["AA"] }, "whoever the entry names is named");
+  assert.deepEqual(ownVisitCompany({ ...company, stored: ["AA"] }), { madeAlone: false, wentWith: ["AA"] }, "who he ticked is who went, never the planned manager he unticked");
+  assert.equal(ownVisitCompany({ ...company, onWithManagerHalf: false, planned: [] }).madeAlone, false, "a single-visit half is a single visit, not a With my manager one made alone");
+  // Made alone on that half: every figure and sentence says so, and the visit still answers the half he planned.
+  const cameAlone = visit({ ...withMagdy, id: "own:w2", kindLabel: "Single visit, alone", madeAlone: true, withPeople: [] });
+  const aloneFigures = managerDayFigures([cameAlone]);
+  assert.deepEqual([aloneFigures.ownSingle, aloneFigures.ownWithSenior], [1, 0], "🔴 a visit that reads alone is counted alone");
+  const leader = leaderVisitFigures([cameAlone, withMagdy]);
+  assert.deepEqual([leader.ownSingle.visits, leader.ownSingle.split.pm, leader.ownWithSenior.visits, leader.ownWithSenior.split.pm], [1, 1, 1, 1], "in Employee 360 too, its split with it");
+  const cameAlonePlan = buildPlanVsActual({ halves: [half("with_senior")], sent: true, statusLine: "Approved" }, [cameAlone]);
+  const cameAloneRow = cameAlonePlan.rows.find((row) => row.plan?.kind === "with_senior");
+  assert.equal(cameAloneRow?.actual?.id, "own:w2", "it still answers the customer planned on that half");
+  assert.equal(planActualRowWords(cameAloneRow!).withNobody, null, "and the row does not say it twice");
+  const nobodyNamed = buildPlanVsActual({ halves: [half("with_senior")], sent: true, statusLine: "Approved" }, [visit({ ...withMagdy, withPeople: [] })]);
+  assert.equal(planActualRowWords(nobodyNamed.rows.find((row) => row.plan?.kind === "with_senior")!).withNobody, "No one else named.");
+  assert.match(source("src/lib/performance-record/load.ts"), /visit\.source === "own" && !isOwnVisitWithAManager\(visit\)/, "the performance record counts it the same way");
+  assert.match(source("src/lib/phoenix-crm/server/visits.ts"), /slotId,\s*(?:\/\/[^\n]*\s*)*companionHrIds: \[\],/, "Add visit's own visit, confirmed as On your own, sends that answer");
   assert.match(today, /companions_answered: Array\.isArray\(body\.companionHrIds\),/, "his own log records that the question was answered");
   const missed = stripComments(source("src/lib/phoenix-crm/server/manager-missed-records.ts"));
   assert.match(missed, /companions_answered: Array\.isArray\(body\.companionHrIds\),/, "and so does a visit entered for him");

@@ -32,6 +32,7 @@ import {
   isSharedPlannerKind,
   isWithAPersonKind,
   MANAGER_SHARED_PLANS_PATH,
+  browsedManagerWeek,
   browsedManagerWeekShown,
   overlapLines,
   planBrowseCascade,
@@ -267,13 +268,14 @@ async function loadBrowseFocus(viewer: PhoenixCrmViewer, choice: PlanBrowseChoic
   // A test account browses the manager's REAL week, as every read about other people (`regionalReportWorlds`, real
   // first); the week of the person it mirrors stays its own test one.
   const worlds = personKey(viewer.hrId) === hrId ? [viewer.isTestPersona] : regionalReportWorlds(viewer);
-  const plan = (
+  const weeksRead = (
     await Promise.all(
       worlds.map((world) => loadManagerPlansInRange({ from: weekStart, to: addDaysIso(weekStart, 6), managerHrIds: [hrId], isTest: world, plannerKinds: [role] })),
     )
   )
     .flat()
-    .find((row) => row.weekStart === weekStart && personKey(row.managerHrId) === hrId);
+    .filter((row) => row.weekStart === weekStart && personKey(row.managerHrId) === hrId);
+  const plan = browsedManagerWeek(role, weeksRead);
   const title = role === "dm" ? "District manager" : "Regional sales manager";
   const place = seat.areaName ?? seat.regionName ?? seat.seatLabel;
   const shown = plan && browsedManagerWeekShown(role, plan.status) ? plan : null;
