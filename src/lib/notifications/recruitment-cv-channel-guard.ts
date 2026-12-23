@@ -36,11 +36,14 @@ const RECRUITMENT_MODULE = "recruitment";
 // same reason one step further on: somebody applied, and the only thing separating it from
 // recruitment_inbound_cv is that the file could not be read. A notice about a CV we could not open
 // is still a notice that a CV arrived.
+// "recruitment_whatsapp_buyer" joined on 2026-12-23: the same message from the same number, only sent by a customer. It
+// replaces one of the two notices above, so it keeps their channels.
 const CV_RECEIVED_EVENT_TYPES = new Set([
   "recruitment_inbound_cv",
   "recruitment_daily_cv_digest",
   "recruitment_whatsapp_text_only",
   "recruitment_whatsapp_unreadable_cv",
+  "recruitment_whatsapp_buyer",
 ]);
 
 export function isRecruitmentCvReceivedEvent(

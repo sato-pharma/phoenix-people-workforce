@@ -470,6 +470,7 @@ import { runWhatsAppInboxFilterAndCvTests } from "./whatsapp-inbox-filter-and-cv
 import { runWhatsAppReplyAnswersTheQuestionTests } from "./whatsapp-reply-answers-the-question.test.ts";
 import { runWhatsAppOutboundLogTests } from "./whatsapp-outbound-log.test.ts";
 import { runWhatsAppRepliesPanelTests } from "./whatsapp-replies-panel.test.ts";
+import { runWhatsAppBuyerAlertTests, runWhatsAppBuyerWordsTests } from "./whatsapp-buyer-alert.test.ts";
 import { runWhatsAppTextOnlyApplicantTests } from "./whatsapp-text-only-applicant.test.ts";
 import { runWhatsAppUnreadableCvTests } from "./whatsapp-unreadable-cv.test.ts";
 import { runWhatsAppManualReplyTests } from "./whatsapp-manual-reply.test.ts";
@@ -4737,6 +4738,8 @@ await runTest("whatsapp reply answers what they asked", runWhatsAppReplyAnswersT
 await runTest("whatsapp outbound message log", runWhatsAppOutboundLogTests);
 await runTest("whatsapp replies panel", runWhatsAppRepliesPanelTests);
 await runTest("whatsapp unreadable CV recovery", runWhatsAppUnreadableCvTests);
+await runTest("hiring WhatsApp: a customer's words are told apart from an applicant's", runWhatsAppBuyerWordsTests);
+await runTest("hiring WhatsApp: a customer reaches the Super Admin once a day, through the real webhook, never by email", runWhatsAppBuyerAlertTests);
 await runTest(
   "whatsapp manual reply (24-hour window and the permission it really runs under)",
   runWhatsAppManualReplyTests,
