@@ -161,6 +161,12 @@ function matchesOperator(value: unknown, raw: string): boolean {
       const wanted = operand.replace(/^\{|\}$/g, "").split(",").filter(Boolean).map(unquote);
       return wanted.every((item) => value.map(String).includes(item));
     }
+    // `overlaps`: the two arrays share at least one item.
+    case "ov": {
+      if (!Array.isArray(value)) return false;
+      const wanted = operand.replace(/^\{|\}$/g, "").split(",").filter(Boolean).map(unquote);
+      return wanted.some((item) => value.map(String).includes(item));
+    }
     default:
       throw new UnsupportedFilter(`${operator}.${operand}`);
   }

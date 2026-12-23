@@ -52363,6 +52363,7 @@ CREATE TABLE public.source_of_sales_import_batches (
     rows_blank integer,
     recognition_engine_version text,
     file_sha256 text,
+    file_sha256_members text[],
     CONSTRAINT source_of_sales_import_batches_failed_rows_non_negative CHECK ((failed_rows >= 0)),
     CONSTRAINT source_of_sales_import_batches_importable_rows_non_negative CHECK ((importable_rows >= 0)),
     CONSTRAINT source_of_sales_import_batches_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'blocked'::text, 'validated'::text]))),
@@ -52395,6 +52396,12 @@ COMMENT ON COLUMN public.source_of_sales_import_batches.recognition_engine_versi
 --
 
 COMMENT ON COLUMN public.source_of_sales_import_batches.file_sha256 IS 'SHA-256 (hex) of the bytes this batch was read from; several sheets in one batch hash their sorted digests. Null before 14 Nov 2026. Read by the duplicate-upload guard.';
+
+--
+-- Name: COLUMN source_of_sales_import_batches.file_sha256_members; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.source_of_sales_import_batches.file_sha256_members IS 'Each file''s own SHA-256 fingerprint, for a batch read from several files; null for a batch read from one file or stored before 23 Dec 2026. Read by the duplicate-upload guard beside file_sha256.';
 
 --
 -- Name: CONSTRAINT source_of_sales_import_batches_status_check ON source_of_sales_import_batches; Type: COMMENT; Schema: public; Owner: postgres

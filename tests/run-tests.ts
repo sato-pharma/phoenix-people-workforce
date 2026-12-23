@@ -3604,6 +3604,7 @@ import { runWhatsAppLiveChatGapsTests } from "./whatsapp-live-chat-gaps.test.ts"
 import { runWhatsAppTypedListAnswerTests } from "./whatsapp-typed-list-answer.test.ts";
 import { runFuelPriceCardTests, runFuelPricePagesTests, runFuelPriceWatchTests, runFuelPriceWiringTests, runFuelRateSumsTests } from "./outstation-fuel-price-watch.test.ts";
 import { runHiringScanInboxTests } from "./hiring-document-scan-inbox.test.ts";
+import { runSosWeeklyReviewFixesTests } from "./sos-weekly-review-fixes.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -14092,6 +14093,7 @@ await runTest("petrol prices: a new price is told once, to the Super Admin, neve
 await runTest("petrol prices: the card on Outstation Policy counts three finished months of fuel really paid, and says when its price is old", runFuelPriceCardTests);
 await runTest("petrol prices: the daily job is guarded, scheduled and declared", runFuelPriceWiringTests);
 await runTest("the office scanner (23 Dec 2026): a scanned paper files itself only when the person and the paper are both certain, and every doubt is a question", runHiringScanInboxTests);
+await runTest("Source of Sales and weekly sales, the 23 Dec 2026 review: a deleted upload leaves the month's totals, a row with no readable date is filed under the sheet's month and said so, a weekly cell left off one sheet is never booked twice, a weekly upload counts only once its rows are in, a dead save never makes the retry a repeat, a locked closing is refused before anything is written, one sheet of a group is still recognised, a month-cycle is the first of its month, a name alone matches nobody, a switched-off customer row is never a candidate, and a weekly database failure is said in our words", runSosWeeklyReviewFixesTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);
