@@ -228,13 +228,18 @@ export function IntakeHealthView({
               title="Nothing arrived"
             />
           ) : (
-            <>
+            <div className="@container">
               {/* Phone: one block per channel, each number carrying its own label. Four
                   columns fit a 375px screen only by dropping the headers off the top as
                   you scroll the numbers — and an unlabelled column of counts is the one
                   thing this panel must never show. Mirrors the "By outcome" list beside
-                  it, which is already the right shape for a phone. */}
-              <div className="divide-y divide-slate-100 md:hidden">
+                  it, which is already the right shape for a phone.
+
+                  The panel is half a row from `lg` up, so the table also needs the PANEL to be
+                  24rem wide. A portal table may break a word anywhere (app/globals.css), so a
+                  column narrower than its heading cuts it: "CANDIDA / TES" and "ERROR / S" (owner,
+                  23 Dec 2026). The widths below hold every heading whole from 24rem up. */}
+              <div className="divide-y divide-slate-100 @min-[24rem]:md:hidden">
                 {analytics.byChannel.map((c) => (
                   <div className="px-4 py-3" key={c.channel}>
                     <p className="text-sm font-black text-slate-900">{channelLabel(c.channel)}</p>
@@ -253,29 +258,29 @@ export function IntakeHealthView({
                   </div>
                 ))}
               </div>
-              <table className="hidden w-full table-fixed text-sm md:table" data-portal-desktop-table>
+              <table className="hidden w-full table-fixed text-sm @min-[24rem]:md:table" data-portal-desktop-table>
                 <colgroup>
-                  <col className="w-[40%]" />
+                  <col className="w-[28%]" />
                   <col className="w-[20%]" />
+                  <col className="w-[30%]" />
                   <col className="w-[22%]" />
-                  <col className="w-[18%]" />
                 </colgroup>
                 <thead>
                   <tr className="text-left text-xs uppercase tracking-wide">
                     <th className="px-4 py-2.5 font-bold">Channel</th>
-                    <th className="px-4 py-2.5 text-right font-bold">Total</th>
-                    <th className="px-4 py-2.5 text-right font-bold">Candidates</th>
-                    <th className="px-4 py-2.5 text-right font-bold">Errors</th>
+                    <th className="px-3 py-2.5 text-right font-bold">Total</th>
+                    <th className="px-3 py-2.5 text-right font-bold">Candidates</th>
+                    <th className="px-3 py-2.5 text-right font-bold">Errors</th>
                   </tr>
                 </thead>
                 <tbody>
                   {analytics.byChannel.map((c) => (
                     <tr key={c.channel} className="border-t border-slate-100 transition-colors hover:bg-slate-50/70">
                       <td className="break-words px-4 py-2.5 font-semibold text-slate-800">{channelLabel(c.channel)}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-slate-700">{c.total}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-slate-700">{c.candidates}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{c.total}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{c.candidates}</td>
                       <td
-                        className={`px-4 py-2.5 text-right tabular-nums ${c.errors > 0 ? "font-bold text-rose-600" : "text-slate-700"}`}
+                        className={`px-3 py-2.5 text-right tabular-nums ${c.errors > 0 ? "font-bold text-rose-600" : "text-slate-700"}`}
                       >
                         {c.errors}
                       </td>
@@ -283,7 +288,7 @@ export function IntakeHealthView({
                   ))}
                 </tbody>
               </table>
-            </>
+            </div>
           )}
         </RecruitmentPanel>
 
