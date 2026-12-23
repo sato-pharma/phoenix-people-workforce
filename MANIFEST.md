@@ -146,7 +146,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/slowness-sentinel-watch.ps1` | 2519 | `4523c5301ee076e8` |
 | `scripts/slowness-sentinel.mjs` | 17031 | `65ae4c4297738ba7` |
 | `scripts/spare-address.ps1` | 13224 | `cef9aa2ce196b2a7` |
-| `scripts/spare-archive-copy.ps1` | 8822 | `8dc2ae78fdccb1c2` |
+| `scripts/spare-archive-copy.ps1` | 8897 | `6cabed07f39e6913` |
 | `scripts/spare-archive-links.mjs` | 10798 | `2d3591cf4584ef41` |
 | `scripts/spare-bootstrap.ps1` | 10556 | `76a97228f186bf4e` |
 | `scripts/spare-browser-guard.ps1` | 5993 | `71c76fcb5205ef6c` |
@@ -184,7 +184,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-test-one.ps1` | 10271 | `f514cb6155d58260` |
 | `scripts/spare-test.ps1` | 15059 | `50f900c0ccbb8f48` |
 | `scripts/spare-transcribe.ps1` | 3852 | `b850ce1a4b527454` |
-| `scripts/spare-tunnel.ps1` | 12718 | `35d6a82ec492a08f` |
+| `scripts/spare-tunnel.ps1` | 13047 | `7f4f360991a663b7` |
 | `scripts/spare-wifi-join.sh` | 4630 | `23e6b69f39ec8975` |
 | `scripts/spare-wifi-rejoin.sh` | 5266 | `5a6a6736e2cd1647` |
 | `scripts/spare-wifi-switch.ps1` | 12005 | `34cb56ae726f20fe` |

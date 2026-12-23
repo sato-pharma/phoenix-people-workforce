@@ -92,7 +92,10 @@ if (-not $mine) { Log 'another tunnel loop is already running; this copy exits';
 Log 'tunnel loop started'
 $down = $false; $downSince = $null; $alerted = $false; $lastWhich = ''
 while ($true) {
+  # Only a listener that is really in the way: on 127.0.0.1, on every address, or on ::1 (localhost asks there first). On
+  # 24 Dec 2026 a session's own forward on 127.0.0.77:3000 kept this loop waiting, with localhost:3000 dead and nothing logged.
   $held = Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue |
+    Where-Object { $_.LocalAddress -in '127.0.0.1', '0.0.0.0', '::', '::1' } |
     Where-Object { (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName -ne 'ssh' }
   if ($held) { Start-Sleep 60; continue }
   $fake = $env:PHX_SPARE_FAKE_DOWN -and (Test-Path -LiteralPath $env:PHX_SPARE_FAKE_DOWN)

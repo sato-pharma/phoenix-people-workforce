@@ -18,7 +18,8 @@
   checked by size and time, not by checksum (disable_hashcheck): a checksum costs one ssh login per file.
 
   A BROKEN NIGHT IS TRIED AGAIN (24 Dec 2026). Until then there was one start a night: on 16 and 21 Dec the laptop itself
-  restarted in the middle and nothing was even logged, and on 23 Dec the Wi-Fi dropped three times and the three quick
+  restarted in the middle and nothing was even logged, and on 23 Dec the link was cut three times (once by the extender,
+  twice by moving both laptops to the 5 GHz network) and the three quick
   retries were used up. Now a folder that breaks off is tried up to 6 times, 3 minutes apart, and the task starts again
   every hour from 02:30 to 08:30; the first start that gets to the end writes the night's date in
   ~/.claude/logs/spare-archive-copy.done and the later ones stop at once. -Minutes is for the whole run, not per folder.
