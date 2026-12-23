@@ -85,6 +85,7 @@ import {
 import { parsePharmacyCodes, pharmacyDataEntered, pharmacyDetailsProblem, type PharmacyOnFile } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { describeSamples, narrowSamplesToLine, parseSamplesGiven } from "@/lib/phoenix-crm/samples";
 import {
+  ownVisitsOf,
   pickLastNextStep,
   visitNextStepLabel,
   visitObjectionLabel,
@@ -912,9 +913,16 @@ export type VisitFormView = {
    * 🔴 AND OPEN AGAIN ON A VACANT TERRITORY (owner, 2026-10-19): nobody holds the seat, so there is no
    * rep to make a double or a chain with. "My own visit" stays pickable and the save files it under My
    * single visits (`MANAGER_OWN_VISIT_ON_VACANT_LINE`). False for a rep, and false on a territory that
-   * has a rep — there the option stays closed.
+   * has a rep — there the option stays closed. 🔴 A seat whose rep LEFT before today is open the same
+   * way: the save files a manager's single visit there under My single visits too (`occupantLeft`).
    */
   ownVisitVacant: boolean;
+  /**
+   * Entering as a manager on a seat TWO people hold (a handover: the rep serving notice and the new
+   * hire): both of them, so he says which one his double or chain visit was with. Empty on every other
+   * seat and for a rep. Absent from a copy of the form saved before this shipped.
+   */
+  seatReps?: Array<{ hrId: string; name: string }>;
   /**
    * The product managers of the territory's LINE, listed beside the managers under "Double visit" and
    * "Chain visit" on "Who was on the visit" (owner, 2026-10-02; one list since 2026-10-06, so the rep
@@ -1067,12 +1075,19 @@ async function loadLastVisits(
   isTest: boolean,
   today: string,
   lineProductsRead: Promise<readonly string[]>,
+  /**
+   * The rep whose own form this is, or null for a manager's. 🔴 A NEXT STEP IS THE PROMISE OF WHOEVER MADE
+   * THE VISIT: on a seat two people hold, or one that changed hands, his form reads back only what HE said
+   * he would do, and only his own later visit answers it (the same rule as server/commitments.ts). The
+   * products discussed stay the customer's, whoever was at the door.
+   */
+  ownRepHrId: string | null = null,
 ): Promise<{ products: Map<string, LastVisitProducts>; nextSteps: Map<string, LastNextStep> }> {
   const rows = await fetchAllRowsKeyset<Row>(
     () =>
       getSupabaseAdmin()
         .from("phoenix_crm_visits")
-        .select("id, customer_id, visit_date, captured_at, products, next_step, next_step_on")
+        .select("id, customer_id, visit_date, captured_at, products, next_step, next_step_on, rep_hr_id")
         .eq("seat_id", seatId)
         .eq("is_test", isTest)
         .is("archived_at", null)
@@ -1086,6 +1101,12 @@ async function loadLastVisits(
     visitDate: String(row.visit_date ?? ""),
     capturedAt: String(row.captured_at ?? ""),
   }));
+  const nextStepRows = rows.map((row, index) => ({
+    ...base[index],
+    nextStep: textOrNull(row.next_step),
+    nextStepOn: textOrNull(row.next_step_on),
+    repHrId: textOrNull(row.rep_hr_id),
+  }));
   return {
     products: pickLastVisitProducts(
       rows.map((row, index) => ({
@@ -1095,9 +1116,7 @@ async function loadLastVisits(
       lineProducts,
       VISIT_PRODUCTS_MAX,
     ),
-    nextSteps: pickLastNextStep(
-      rows.map((row, index) => ({ ...base[index], nextStep: textOrNull(row.next_step), nextStepOn: textOrNull(row.next_step_on) })),
-    ),
+    nextSteps: pickLastNextStep(ownRepHrId === null ? nextStepRows : ownVisitsOf(nextStepRows, ownRepHrId)),
   };
 }
 
@@ -1268,6 +1287,40 @@ async function loadUnvalidatedVisitCounts(seatId: string, isTest: boolean, custo
   return counts;
 }
 
+/**
+ * The customers the third-visit rule would refuse whose NAME PHOTO, sent through Phoenix Camera, waits for
+ * the Super Admin (owner, 20 Nov 2026). `saveVisit` lets their third visit through (`awaitsNameReview`), so
+ * Add visit must not close them first — the picker disables a "validate first" customer, and a rep who can
+ * never open the form can never reach the save that would accept him. 🔴 THE SAME ROWS THE SAVE READS: his
+ * waiting camera items that are not the place photo, in the same test world. Asked only of the customers
+ * the count would refuse, so a list with none costs no read; an unreadable read answers nobody waiting,
+ * which leaves the rule as it was, exactly as the save's own unreadable read does.
+ */
+async function loadNameReviewWaiting(isTest: boolean, customers: Row[], counts: ReadonlyMap<string, number>): Promise<Set<string>> {
+  const waiting = new Set<string>();
+  const refused = customers
+    .filter((row) =>
+      unvalidatedVisitRefused({
+        listType: row.list_type,
+        validated: row.validated_at !== null && row.validated_at !== undefined,
+        earlierVisits: counts.get(String(row.id)) ?? 0,
+      }),
+    )
+    .map((row) => String(row.id));
+  for (let start = 0; start < refused.length; start += 100) {
+    const { data, error } = await getSupabaseAdmin()
+      .from("phoenix_crm_camera_items")
+      .select("customer_id")
+      .in("customer_id", refused.slice(start, start + 100))
+      .eq("is_test", isTest)
+      .eq("outcome", "waiting")
+      .neq("photo_kind", "place");
+    if (error) continue;
+    for (const row of (data ?? []) as Row[]) waiting.add(String(row.customer_id));
+  }
+  return waiting;
+}
+
 export async function loadVisitForm(viewer: PhoenixCrmViewer, raw: { seatId: unknown; test: unknown }): Promise<VisitFormView> {
   const { seat, isTest, enteredAs } = territoryForVisit(viewer, raw.seatId, readTestFlag(raw.test));
   // A test account is never refused (test-persona-rules.ts), so its rows never carry the two refusals' marks.
@@ -1307,6 +1360,18 @@ export async function loadVisitForm(viewer: PhoenixCrmViewer, raw: { seatId: unk
     enteredAs === "rep"
       ? customersRead.then(({ customers }) => loadUnvalidatedVisitCounts(seat.seatId, isTest, customers))
       : Promise.resolve(new Map<string, number>());
+  // The ones among them the save would still accept: a name photo of theirs waits for the Super Admin.
+  const nameReviewWaitingRead =
+    enteredAs === "rep"
+      ? Promise.all([customersRead, unvalidatedVisitsRead]).then(([{ customers }, counts]) => loadNameReviewWaiting(isTest, customers, counts))
+      : Promise.resolve(new Set<string>());
+  // 🔴 THE SAVE'S OWN QUESTION, ASKED FIRST: a seat whose rep left before today files a manager's single
+  // visit under My single visits (`occupantLeft` in `saveVisit`), so "My own visit" must be pickable there
+  // too. An unreadable answer leaves the option as it was; the save still asks for itself.
+  const occupantLeftRead =
+    enteredAs === "manager" && !isVacantTerritory(seat) && !isTest
+      ? everyOccupantLeft(seatOccupants(seat), today).catch(() => false)
+      : Promise.resolve(false);
   // His pharmacies with what each has on file, read ONCE: the name suggestions read the same rows.
   const pharmaciesOnFileRead = loadPharmaciesOnFile(seat.seatId, isTest);
   const wave = Promise.all([
@@ -1320,9 +1385,9 @@ export async function loadVisitForm(viewer: PhoenixCrmViewer, raw: { seatId: unk
     loadSeatPharmacies(seat.seatId, isTest, pharmaciesOnFileRead),
     pharmaciesOnFileRead,
     // Narrowed to what the line still sells, which is why its pick waits for the families.
-    loadLastVisits(seat.seatId, isTest, today, lineProductsRead),
+    loadLastVisits(seat.seatId, isTest, today, lineProductsRead, enteredAs === "rep" ? viewer.hrId : null),
     visitRowsRead.then((rows) =>
-      loadPeopleNames([...territoryPeople(viewer.org, [seat]), ...chain.map((member) => member.hrId), ...visitPeople(rows)]),
+      loadPeopleNames([...territoryPeople(viewer.org, [seat]), ...seatOccupants(seat), ...chain.map((member) => member.hrId), ...visitPeople(rows)]),
     ),
     // The other days of this week each customer stands on the SENT plan, for the reason Out of plan
     // fills in by itself (owner, 2026-10-02). One more read of the same wave, never awaited after it.
@@ -1346,6 +1411,8 @@ export async function loadVisitForm(viewer: PhoenixCrmViewer, raw: { seatId: unk
     lineProductManagersRead.then((managers) => loadPeopleNames(managers.map((manager) => manager.hrId))),
     enteredAs === "manager" ? managerOwnVisitClosedNow(viewer) : Promise.resolve(false),
     unvalidatedVisitsRead,
+    nameReviewWaitingRead,
+    occupantLeftRead,
   ]);
   // Handled at once: if the mint fails, `await ensured` below throws its error and the wave is dropped.
   wave.catch(() => undefined);
@@ -1369,6 +1436,8 @@ export async function loadVisitForm(viewer: PhoenixCrmViewer, raw: { seatId: unk
     productManagerNames,
     managerOwnVisitClosed,
     unvalidatedVisits,
+    nameReviewWaiting,
+    occupantLeft,
   ] = await wave;
   // The SENT set, and only it, is what the picker offers and what the ordering follows — a draft is the
   // rep's own to edit today, so counting one would let him place the doctor at the door and never be off
@@ -1430,7 +1499,9 @@ export async function loadVisitForm(viewer: PhoenixCrmViewer, raw: { seatId: unk
           listType: row.list_type,
           validated: row.validated_at !== null && row.validated_at !== undefined,
           earlierVisits: unvalidatedVisits.get(customerId) ?? 0,
-        }),
+        }) &&
+        // The save's own exception (`awaitsNameReview`): his name photo waits for the Super Admin.
+        !nameReviewWaiting.has(customerId),
       needsFullName:
         enteredAs === "rep" &&
         !checksWaived &&
@@ -1458,6 +1529,8 @@ export async function loadVisitForm(viewer: PhoenixCrmViewer, raw: { seatId: unk
   else if (products.length === 0) blockedReason = `No products are on file for ${seat.lineName ?? "this line"} yet, so a visit cannot record the products discussed.`;
   const sight = locationSight(viewer, seat);
   const productManagerRoles = new Map(lineProductManagers.map((manager) => [personKey(manager.hrId) ?? manager.hrId, manager.role]));
+  // Everyone on the seat but the manager entering: two of them is a handover, and he says which he went with.
+  const otherReps = seatOccupants(seat).filter((hrId) => hrId !== personKey(viewer.hrId));
 
   // 🔴 THROUGH THE BLIND SHAPER, LAST (Golden Rule #1): a field his browser receives counts as shown.
   return blindVisitForm(viewer, seat, {
@@ -1471,9 +1544,11 @@ export async function loadVisitForm(viewer: PhoenixCrmViewer, raw: { seatId: unk
       title: seatTierTitle(member.seat.tier),
       position: member.position,
     })),
-    viewerPosition: enteredAs === "manager" ? (chain.find((member) => member.hrId === viewer.hrId)?.position ?? null) : null,
+    // Through `personKey`, as `resolveVisitParticipants` finds him: never `===` on two HR ids.
+    viewerPosition: enteredAs === "manager" ? (chain.find((member) => personKey(member.hrId) === personKey(viewer.hrId))?.position ?? null) : null,
     ownVisitClosed: enteredAs === "manager" && managerOwnVisitClosed,
-    ownVisitVacant: enteredAs === "manager" && isVacantTerritory(seat) && managerOwnVisitClosed,
+    ownVisitVacant: enteredAs === "manager" && (isVacantTerritory(seat) || occupantLeft) && managerOwnVisitClosed,
+    seatReps: enteredAs === "manager" && otherReps.length > 1 ? otherReps.map((hrId) => ({ hrId, name: nameOf(names, hrId) })) : [],
     productManagers: lineProductManagers.map((manager) => ({
       hrId: manager.hrId,
       name: nameOf(productManagerNames, manager.hrId),
@@ -1724,6 +1799,8 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
     kind: visit.kind,
     managerHrId: visit.managerHrId,
     seniorHrId: visit.seniorHrId,
+    // A manager's own answer on a seat two people hold; checked against the seat's occupants there.
+    repHrId: enteredAs === "manager" ? visit.repHrId : null,
     productManagerHrId: visit.productManagerHrId,
     // Read here rather than trusted from the form: a product manager holds no seat, so the organogram
     // cannot check him, and this list is the only thing that can say he is one of HIS line's. Needed
