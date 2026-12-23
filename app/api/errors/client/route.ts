@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { resolveActivityModule } from "@/lib/activity/modules";
-import { resolveAccessContext } from "@/lib/auth/server";
+import { resolveAccessContextForErrorReport } from "@/lib/auth/server";
 import { isTestAccount } from "@/lib/auth/test-persona";
 import {
   CLIENT_ERROR_MAX_BODY_BYTES,
@@ -91,7 +91,13 @@ export async function POST(request: Request) {
     const report = sanitizeClientErrorReport(parsed);
 
     if (report.message) {
-      const access = await resolveAccessContext(request);
+      // Its own resolver, without the seat-view write guard: this report is a POST, and a crash met during a
+      // View as Seat was refused there before anything was filed (src/lib/auth/server.ts).
+      const access = await resolveAccessContextForErrorReport(request);
+      // During a view the crash is the OWNER's: filed under his login, never under the person he was looking at.
+      const reporter = access.seatView
+        ? { hrId: null, loginId: access.seatView.ownerLoginId }
+        : { hrId: access.hrId, loginId: access.loginId };
       const activityModule = resolveActivityModule(report.route);
       // Never for a TEST account: this route is a dry run for it (it is not on test-persona.ts's lists), so the
       // row and the Telegram are only pretended — and the pretend run still left the error remembered as told,
@@ -105,8 +111,8 @@ export async function POST(request: Request) {
         componentStack: report.componentStack,
         digest: report.digest,
         environment: process.env.APP_ENV || process.env.NODE_ENV || "development",
-        hrId: access.hrId,
-        loginId: access.loginId,
+        hrId: reporter.hrId,
+        loginId: reporter.loginId,
         message: report.message,
         moduleKey: activityModule.key,
         moduleLabel: activityModule.label,

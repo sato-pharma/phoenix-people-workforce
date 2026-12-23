@@ -137,6 +137,32 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** A PostgREST call — the replies `fetchWithTimeout` reads whole. Never throws; an unreadable input is not one. */
+function isDatabaseCall(input: RequestInfo | URL): boolean {
+  try {
+    const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    return new URL(raw).pathname.startsWith("/rest/v1/");
+  } catch {
+    return false;
+  }
+}
+
+/** Statuses that carry no body: a `Response` built for one of these must be given none. */
+const NULL_BODY_STATUSES = new Set([101, 103, 204, 205, 304]);
+
+/**
+ * The same reply with its body already read: same status, status text and headers, so the SDK and
+ * `watchRowCap` see what they always saw. A reply with no body (a HEAD count, a 204) is handed back
+ * as it is. Rejects exactly as the read does, so an abort mid-body reaches the caller's timeout branch.
+ */
+async function readWholeBody(response: Response): Promise<Response> {
+  if (!response.body || NULL_BODY_STATUSES.has(response.status)) return response;
+  // A `Response` can only be built for a status from 200 to 599; anything else is handed back as it came.
+  if (response.status < 200 || response.status > 599) return response;
+  const body = await response.arrayBuffer();
+  return new Response(body, { headers: response.headers, status: response.status, statusText: response.statusText });
+}
+
 /**
  * Returns true when the parsed JSON body of a PostgREST response signals a
  * transient schema-cache error that is safe to retry.
@@ -176,7 +202,14 @@ async function fetchWithTimeout(
   const timeout = setTimeout(() => controller.abort(), requestTimeoutMs);
   const startedAt = Date.now();
   try {
-    const response = await fetch(input, { ...init, signal: controller.signal });
+    const answered = await fetch(input, { ...init, signal: controller.signal });
+    // A DATABASE REPLY IS READ WHOLE INSIDE THE SAME BUDGET. `fetch` resolves when the HEADERS arrive,
+    // and the timer below is cleared the moment this function returns, so a reply whose body then
+    // stalled was read by the SDK with no deadline of ours at all: the 15 seconds (4 on the readiness
+    // probe, 8 on the write outbox) ended at the headers and the request waited on the socket. Read
+    // here, a stalled body is the same timeout as a stalled request. Storage, auth and edge-function
+    // replies pass through untouched (a file is not copied into memory a second time).
+    const response = isDatabaseCall(input) ? await readWholeBody(answered) : answered;
     recordTiming("supabase.fetch", Date.now() - startedAt);
     return response;
   } catch (error) {

@@ -12,6 +12,7 @@ import {
 } from "@/lib/auth/login-throttle-policy";
 import { logError } from "@/lib/observability/log";
 import { fetchAllRows } from "@/lib/supabase/paginated";
+import { ilikeExactPattern } from "@/lib/supabase/search-filter";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { clientAddress } from "@/lib/security/client-address";
 
@@ -75,11 +76,16 @@ export async function registerFailedLoginAttempt(input: {
     logError("recordLoginAttempt failed to record a failed login", { labels: { event: "record_login_attempt_failed", component: "auth", context: "recordLoginAttempt.failed" }, error });
   });
 
+  // The login is matched as itself, never as a pattern: an underscore or a wildcard in it must not
+  // reach another account's counters (ilikeExactPattern, search-filter.ts).
+  const loginPattern = ilikeExactPattern(loginId);
+  if (!loginPattern) return;
+
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from("app_auth_users")
     .select("login_id, failed_login_attempts, last_failed_login_at, locked_until")
-    .ilike("login_id", loginId)
+    .ilike("login_id", loginPattern)
     .maybeSingle();
 
   if (error || !data) {
@@ -106,7 +112,7 @@ export async function registerFailedLoginAttempt(input: {
           ? new Date(now.getTime() + loginLockoutMinutes * 60 * 1000).toISOString()
           : row.locked_until ?? null,
     })
-    .ilike("login_id", loginId);
+    .ilike("login_id", loginPattern);
 }
 
 export async function clearFailedLoginState(input: {
@@ -126,6 +132,9 @@ export async function clearFailedLoginState(input: {
     logError("recordLoginAttempt failed to record a successful login", { labels: { event: "record_login_attempt_failed", component: "auth", context: "recordLoginAttempt.success" }, error });
   });
 
+  const loginPattern = ilikeExactPattern(loginId);
+  if (!loginPattern) return;
+
   const supabase = getSupabaseAdmin();
   await supabase
     .from("app_auth_users")
@@ -134,7 +143,7 @@ export async function clearFailedLoginState(input: {
       last_failed_login_at: null,
       locked_until: null,
     })
-    .ilike("login_id", loginId);
+    .ilike("login_id", loginPattern);
 }
 
 export async function isLoginRateLimited(loginId: string, ip: string | null) {
@@ -144,16 +153,20 @@ export async function isLoginRateLimited(loginId: string, ip: string | null) {
   const rateLimitKey = canonicalLoginId ?? attemptedIdentifier;
 
   const supabase = getSupabaseAdmin();
+  // A name holding a wildcard has no account, so it has no lock to read (ilikeExactPattern).
+  const lockPattern = ilikeExactPattern(rateLimitKey);
   const threshold = new Date(Date.now() - loginThrottleWindowMinutes * 60 * 1000).toISOString();
   // The account gate counts only the failures AFTER this account's last successful sign-in
   // (failuresSinceLastSuccess). Reading the latest `loginThrottleMaxFailures` failures is enough:
   // the limit is reached only when every one of them is newer than that success.
   const [lockResult, loginFailuresResult, lastSuccessResult, ipAttemptsResult] = await Promise.all([
-    supabase
-      .from("app_auth_users")
-      .select("locked_until")
-      .ilike("login_id", rateLimitKey)
-      .maybeSingle(),
+    lockPattern
+      ? supabase
+          .from("app_auth_users")
+          .select("locked_until")
+          .ilike("login_id", lockPattern)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
     supabase
       .from("auth_login_attempts")
       .select("attempted_at")
