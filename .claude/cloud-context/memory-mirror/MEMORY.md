@@ -33,6 +33,7 @@
 
 ## Inbox — new notes land here
 
+- [Saginkgo Advance box: what he rejected, what he picked, where the files are](saginkgo-advance-box-design.md) - 23 Dec; flat vector carton sent 03:50, no verdict yet; change the design in `F:\Saginkgo Advance\New design 23 Dec\source`, never restart with a brain, a glow or a ChatGPT-looking picture.
 - [Satoslim courier link: set aside](satoslim-courier-link-set-aside.md) - 23 Dec, his word "neglect"; never offer it again unless he raises it.
 - 🔴 [Never tell him about the AI credits](never-tell-him-about-the-ai-credits.md) - 23 Dec, his word: he tops them up himself; never in a reply, a Next step line or a recap, in any session.
 - [Localhost ROI figures need one switch](localhost-roi-needs-the-fact-table-switch.md) - 23 Dec; `NEXT_PUBLIC_SMI_USE_FACT_TABLES=true` in the spare’s `.env.local`; without it 129,096 shows for 178,260; add it again after a spare rebuild.

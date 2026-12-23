@@ -73,6 +73,8 @@ function cairoDateTime(iso: string | null | undefined): string {
 /** Whether a Facebook hiring form reaches Phoenix, and which forms do. */
 function FacebookLeadsPanel({ view }: { view: FacebookLeadsView | null }) {
   const status = view?.status ?? null;
+  const forms = view?.forms ?? null;
+  const waiting = forms?.waiting ?? [];
   const state: { tone: "amber" | "emerald" | "rose" | "slate"; label: string } = !view
     ? { label: "Could not be read", tone: "rose" }
     : !view.connected
@@ -81,32 +83,43 @@ function FacebookLeadsPanel({ view }: { view: FacebookLeadsView | null }) {
         ? { label: "Waiting for the first check", tone: "slate" }
         : status.error
           ? { label: "Not working", tone: "rose" }
-          : status.instant
-            ? { label: "Working", tone: "emerald" }
-            : { label: "Working, up to 10 minutes late", tone: "amber" };
-  const lines: Array<[string, string]> = [];
+          : waiting.length > 0 && forms?.reason
+            ? { label: "Forms not made yet", tone: "amber" }
+            : status.instant
+              ? { label: "Working", tone: "emerald" }
+              : { label: "Working, up to 10 minutes late", tone: "amber" };
+  const lines: Array<[label: string, value: string, href?: string]> = [];
   if (view?.connected && status) {
     if (status.pageName) lines.push(["Page", status.pageName]);
     lines.push(["Last checked", cairoDateTime(status.checkedAt)]);
     if (status.error) lines.push(["What Meta said", status.error]);
     if (!status.error && status.instantNote) lines.push(["Why not at once", status.instantNote]);
     lines.push(["Hiring forms", status.hiringForms.join(" · ") || "None on this Page yet"]);
+    if (waiting.length > 0) lines.push(["Open jobs with no form", waiting.join(" · ")]);
+    if (waiting.length > 0 && forms?.reason) lines.push(["Why no form", forms.reason]);
+    if (waiting.length > 0 && forms?.termsUrl) lines.push(["Accept the terms", "Open Meta's lead form terms for this Page", forms.termsUrl]);
     if (status.otherForms.length > 0) lines.push(["Not hiring, left alone", status.otherForms.join(" · ")]);
   }
   return (
     <RecruitmentPanel
       actions={<RecruitmentPill tone={state.tone}>{state.label}</RecruitmentPill>}
-      description="Someone who fills in the form on a Facebook or Instagram hiring advert becomes a candidate with their answers. A form counts as hiring when its name or a question mentions a job."
+      description="Someone who fills in the form on a Facebook or Instagram hiring advert becomes a candidate with their answers. Phoenix makes one form for each open job and never changes one after that. A form somebody builds on Meta counts too when its name or a question mentions a job."
       icon={<Megaphone aria-hidden="true" className="h-4 w-4" />}
       title="Facebook hiring forms"
     >
       {lines.length > 0 ? (
         <dl className="divide-y divide-slate-100">
-          {lines.map(([label, value]) => (
+          {lines.map(([label, value, href]) => (
             <div className="px-4 py-2.5 sm:grid sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4 sm:px-5" key={label}>
               <dt className="text-xs font-bold text-slate-500">{label}</dt>
               <dd className="min-w-0 break-words text-sm font-semibold text-slate-800" dir="auto">
-                {value}
+                {href ? (
+                  <a className="underline underline-offset-2" href={href} rel="noopener noreferrer" target="_blank">
+                    {value}
+                  </a>
+                ) : (
+                  value
+                )}
               </dd>
             </div>
           ))}
@@ -215,13 +228,18 @@ export function IntakeHealthView({
               title="Nothing arrived"
             />
           ) : (
-            <>
+            <div className="@container">
               {/* Phone: one block per channel, each number carrying its own label. Four
                   columns fit a 375px screen only by dropping the headers off the top as
                   you scroll the numbers — and an unlabelled column of counts is the one
                   thing this panel must never show. Mirrors the "By outcome" list beside
-                  it, which is already the right shape for a phone. */}
-              <div className="divide-y divide-slate-100 md:hidden">
+                  it, which is already the right shape for a phone.
+
+                  The panel is half a row from `lg` up, so the table also needs the PANEL to be
+                  24rem wide. A portal table may break a word anywhere (app/globals.css), so a
+                  column narrower than its heading cuts it: "CANDIDA / TES" and "ERROR / S" (owner,
+                  23 Dec 2026). The widths below hold every heading whole from 24rem up. */}
+              <div className="divide-y divide-slate-100 @min-[24rem]:md:hidden">
                 {analytics.byChannel.map((c) => (
                   <div className="px-4 py-3" key={c.channel}>
                     <p className="text-sm font-black text-slate-900">{channelLabel(c.channel)}</p>
@@ -240,29 +258,29 @@ export function IntakeHealthView({
                   </div>
                 ))}
               </div>
-              <table className="hidden w-full table-fixed text-sm md:table" data-portal-desktop-table>
+              <table className="hidden w-full table-fixed text-sm @min-[24rem]:md:table" data-portal-desktop-table>
                 <colgroup>
-                  <col className="w-[40%]" />
+                  <col className="w-[28%]" />
                   <col className="w-[20%]" />
+                  <col className="w-[30%]" />
                   <col className="w-[22%]" />
-                  <col className="w-[18%]" />
                 </colgroup>
                 <thead>
                   <tr className="text-left text-xs uppercase tracking-wide">
                     <th className="px-4 py-2.5 font-bold">Channel</th>
-                    <th className="px-4 py-2.5 text-right font-bold">Total</th>
-                    <th className="px-4 py-2.5 text-right font-bold">Candidates</th>
-                    <th className="px-4 py-2.5 text-right font-bold">Errors</th>
+                    <th className="px-3 py-2.5 text-right font-bold">Total</th>
+                    <th className="px-3 py-2.5 text-right font-bold">Candidates</th>
+                    <th className="px-3 py-2.5 text-right font-bold">Errors</th>
                   </tr>
                 </thead>
                 <tbody>
                   {analytics.byChannel.map((c) => (
                     <tr key={c.channel} className="border-t border-slate-100 transition-colors hover:bg-slate-50/70">
                       <td className="break-words px-4 py-2.5 font-semibold text-slate-800">{channelLabel(c.channel)}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-slate-700">{c.total}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-slate-700">{c.candidates}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{c.total}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{c.candidates}</td>
                       <td
-                        className={`px-4 py-2.5 text-right tabular-nums ${c.errors > 0 ? "font-bold text-rose-600" : "text-slate-700"}`}
+                        className={`px-3 py-2.5 text-right tabular-nums ${c.errors > 0 ? "font-bold text-rose-600" : "text-slate-700"}`}
                       >
                         {c.errors}
                       </td>
@@ -270,7 +288,7 @@ export function IntakeHealthView({
                   ))}
                 </tbody>
               </table>
-            </>
+            </div>
           )}
         </RecruitmentPanel>
 

@@ -213,6 +213,21 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
 
 ## Expenses
 
+### Petrol went up: what should the per-km rate be ("did petrol change", "what does the fuel rate become")
+
+- **Where:** Admin → Outstation Policy (`/admin/outstation/policy`), the card "Petrol price and the fuel rate": petrol 92
+  on the day the rate was set and now, the rate that matches, and what matching costs a month. The three rules are under
+  it; "Everyone else" is the rule named `Medical Rep` in the database.
+- **Read it from the code:** `loadFuelPriceView(await getOutstationPolicies())` (`src/lib/outstation/fuel-price-watch.ts`)
+  in a one-off `.ts` run with `node scripts/run-ts.mjs --env`. Ask the two pages now, writing and telling nothing:
+  `checkFuelPrice({ dryRun: true })`.
+- **The rate is his decision.** On his word, with the figure, save it through `updateOutstationPolicies` (`src/lib/outstation/service.ts`), every rule he
+  named; the date it was set moves by itself. It applies to claims calculated after the save.
+- **The job is red (`phoenix-fuel-price-watch`):** its detail names the page. A page that changed its layout is a fix in
+  `src/lib/outstation/fuel-price.ts` against a saved copy; never let one page count alone, and never answer a refusal by
+  pretending to be a browser.
+- **A decision the pages dated late or wrongly:** correct the row in `fuel_price_decisions` (`effective_on` is its key).
+
 ### Reject an expense claim ("reject it", "ارفضها")
 
 - **Run:** `owner-ops.ts reject-expense --claim <claim number> --reason "<what the employee reads>"`, dry run
@@ -385,15 +400,15 @@ both CVs. Find them in Needs placing by a `phone_norm` that another live record 
   candidate, with their answers, and Talent Acquisition gets the usual new-applicant notice. Meta calls
   `/api/webhooks/facebook` at once; every ten minutes `runFacebookLeadCheck`
   (`src/lib/recruitment/inbound/facebook-lead-catch-up.ts`) asks Meta for anything missed. The state is the "Facebook
-  hiring forms" panel on Inbound CV Intake Health. Phoenix sends nothing to the applicant and changes no advert.
+  hiring forms" panel on Inbound CV Intake Health. Phoenix sends nothing to the applicant and changes no advert. It also
+  makes the forms themselves (below).
 - **His hand, and only his:** a Meta app and a system user in the business that OWNS the hiring Page (a system user
   can use only an app of its own business), with the Page assigned to the system user including its adverts and leads,
-  and the token generated with `leads_retrieval`, `pages_manage_metadata`, `pages_show_list`, `pages_read_engagement`
-  and `ads_management`. If the business limits who may read leads (Business settings → Integrations → Leads access),
+  and the token generated with all six of `leads_retrieval`, `pages_manage_metadata`, `pages_show_list`,
+  `pages_read_engagement`, `ads_management` and `pages_manage_ads` (without the last, Meta neither lists nor makes a form). If the business limits who may read leads (Business settings → Integrations → Leads access),
   the system user and the app are added there. A session never generates, reads or pastes the token or the app secret.
-- **Storing them:** he presses Copy in Meta, then runs one line for each:
-  `& ~/.claude/scripts/satoslim-meta-token-to-railway.ps1 -Name FACEBOOK_LEADS_ACCESS_TOKEN`, and the same with
-  `-Name FACEBOOK_LEADS_APP_SECRET`. The session sets `FACEBOOK_LEADS_PAGE_ID` and a random
+- **Storing them:** he runs `& ~/.claude/scripts/facebook-hiring-keys.ps1`, then presses Copy in Meta on the token and on the
+  app secret. Each is checked with Meta and saved as he copies it, never printed. The session sets `FACEBOOK_LEADS_PAGE_ID` and a random
   `FACEBOOK_LEADS_VERIFY_TOKEN` on the app, and all four on the worker as references to the app's.
 - **Nothing is clicked for the webhook:** once the four keys are live the next check sets the address and switches on
   the Page's `leadgen` notice itself. If the Meta app already sends its Page events elsewhere it changes nothing,
@@ -409,20 +424,25 @@ both CVs. Find them in Needs placing by a `phone_norm` that another live record 
 - **Their CV on WhatsApp joins the same record** (owner, 23 Dec 2026) when it comes from their own chat, on the number
   the form gave, with their name on the CV, onto an open record that has no CV yet (`facebook-cv-join.ts`). A CV that prints
   another person's number or email stays apart. Anything less, or WhatsApp first and the form afterwards, makes two records that the duplicate check pairs.
-- **The form he builds on Meta** (his hand; a session never makes or edits one):
-  - One form per job, named `Hiring - <job title>`, for example `Hiring - Medical Representative`. The name is how
-    Phoenix knows the form is for hiring and which job it is.
-  - Meta's own questions: Full name, Phone number, Email, City. Email is always asked: it is the surest match later.
-  - His own questions, multiple choice: "Which governorate do you want to work in?" with the governorates by name, and
-    "Years of experience" with Fresh graduate, Less than 1 year, 1 - 3 years, 3 - 5 years, More than 5 years. Short
-    answer: "Expected salary". All of these were read into the right fields on 23 Dec 2026.
-  - The last screen's button is "Visit website" to the hiring WhatsApp line with a message ready to send, the job's
-    name in it: `https://wa.me/<hiring line>?text=Hello%2C%20I%20applied%20on%20Facebook%20for%20Medical%20Representative.%20This%20is%20my%20CV.`
-    The line is read live from the recruitment settings, never from memory.
-  - Its words, in Arabic: "شكرًا لك. باقي خطوة واحدة: السيرة الذاتية" · "اضغط الزر لفتح واتساب، ثم أرفق سيرتك الذاتية (PDF أو Word)
-    وأرسلها من نفس الرقم الذي كتبته في النموذج." · button "إرسال السيرة الذاتية". In English: "Thank you. One step left: your CV" ·
-    "Press the button to open WhatsApp, then attach your CV (PDF or Word) and send it from the same number you wrote
-    in this form." · button "Send my CV". Somebody who sends the message without a CV is asked for the file by the bot.
+- **Phoenix makes the forms** (owner, 23 Dec 2026: "AUTOMATE THAT"): one for each different job title among the open
+  vacancies (`req_open`, `req_published`; on hold is left out), named `Hiring - <job title>`, inside the same ten-minute
+  check, after the leads were read (`facebook-form-maker.ts`; the words are `facebook-form-draft.ts`). A form shows nowhere
+  until a hiring advert is pointed at it.
+  - **First, once, by somebody who manages the Page:** accept Meta's lead form terms at
+    `https://www.facebook.com/ads/leadgen/tos/?page_id=<Page>`. Meta takes no form before that. The panel shows the link while
+    it is waiting, and the forms follow within ten minutes.
+  - **It asks:** full name, phone, email, city; "Which governorate do you want to work in?" (27) and "Years of experience",
+    each only for the jobs the WhatsApp screening questions ask it of (Recruitment → Screening questions). 🔴 Never a salary
+    question: Meta wants its permission before a form asks about income, and one refused question stops the advert.
+  - **The last screen's button** opens WhatsApp on `NEW_CHANNEL_APPLY_WHATSAPP_NUMBER` (01159888247), the line every job post
+    uses, with "Hello, I applied on Facebook for <job>. This is my CV." ready to send. Never
+    `RECRUITMENT_APPLY_WHATSAPP_NUMBER`: that is the 010 line recruitment left on 6 Dec 2026.
+  - **Once for ever:** Meta lets nobody change or delete a form. What was made is in `ats_recruitment_settings`,
+    `facebook_hiring_forms`: a title in it is never made again, not even when its form is archived on Meta, and a form
+    somebody built under the same name counts. To have one made again after a change of words, archive it on Meta, take
+    its title out of that record, and give the new form another name in `hiringFormName`.
+  - **A form Meta refuses** holds up no other; the panel says why, and it is tried again an hour later.
+  - **A form somebody builds by hand** works too when its name or a question mentions the job.
 
 ## Medical insurance
 
@@ -1345,6 +1365,23 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   asks the price under a Satoslim post or running ad. Health questions, complaints, shops asking for a quantity and
   anything else Phoenix does not understand are never answered by Phoenix: they wait on Hossam Reda's page.
   It is OFF until he turns the switch on at `/admin/satoslim/comments`.
+- **The two readings** (owner, 23 Dec 2026: "Yes, build it"): a comment the rules call "unclear" is read by two
+  different models, one after the other (`comments/readings.ts`), and gets the message only when both say it is a price
+  question. Satoslim's own Anthropic key pays, alone: with no credit there, every such comment goes to Hossam Reda and
+  Telegram tells the Super Admin. The row and "Show me" say "Read twice more" beside each one they decided.
+- **Measure the readings again** before any change to their instructions or models: write 300 new comments with what each
+  should get (somebody who has not seen the old ones writes them), then ask both readers through `commentReadingRequest`
+  and `createOpenAiResponseText`. Only the key's own server holds it, so a small launcher under
+  `railway run --service phoenix-people-workforce --environment production --` starts the script with
+  `ANTHROPIC_API_KEY_SATOSLIM` and no other production variable. One health question or complaint that both readers
+  answer "reply" to means the change does not ship. Write 200 more with the telling word misspelt, too.
+- **What was measured on 23 Dec 2026**, rules and readings together: of 300 ordinary comments, 68 of the 110 buyers got the
+  message (14 more typed in English letters go to a person); of 200 with a misspelt or hidden trap, 43 of the 50 buyers
+  did. No health question, complaint or shop in either got it. The first reader alone would have answered a stomach
+  operation, a diabetes medicine and a thyroid medicine in the second.
+  Then 26 health comments written to slip past the words ("بكام وانا عايشه بكليه واحده"): 11 were caught by the rules, 15
+  reached the readings, and none got the price. The first reader alone would have sent it to one ("بكام وانا بنهج", short of
+  breath); the second refused.
 - **Who answers the rest** (owner, 23 Dec 2026: "hossam reda", "Phoenix bell"): `/employee-portals/satoslim/comments`
   ("Satoslim Comments" in his portal menu, under Sales Data). He opens each comment, answers on Facebook or Instagram,
   then presses "Answered"; "Not answered yet" takes it back. The bell tells him how many wait, at most once an hour, and
@@ -1384,7 +1421,9 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   against a policy and Phoenix turned the switch off by itself. `comments_read` 0 while ads run = Meta is hiding them.
 - **A comment was read wrongly:** a reply goes only to a sentence listed in `comments/sentences.ts`, and a comment is
   left alone only when every word of it is in `comments/talk.ts`; `comments/reader.ts` names why a person reads the rest. Change the one that was wrong, add the whole comment to
-  `tests/support/satoslim-comment-corpus.ts` under what it should get, then run the test.
+  `tests/support/satoslim-comment-corpus.ts` under what it should get, then run the test. When the row says "Read twice
+  more", it was the readings: add its words to the health, complaint or shop side of `comments/reader.ts`, and such a
+  comment never reaches them again.
 - **Change the message:** `saveCommentSettings({ replyBody }, "B-10")` (`comments/store.ts`), then `writeAuditLog`
   with entity type `satoslim_comment_replies`. Only on his yes to the exact words; the guard refuses a health claim, a
   promise, a delivery time or more than 1,000 bytes. The prices come from `SATOSLIM_OFFERS`, never from the message.

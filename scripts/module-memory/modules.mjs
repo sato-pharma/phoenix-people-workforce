@@ -2293,7 +2293,7 @@ const HAND_MODULES = [
       "tests/*{expense,outstation,per-diem,trip}*",
       "supabase/migrations/*{expense,outstation}*",
     ],
-    keywords: ["expense", "expenses", "expense claim", "outstation", "per diem", "allowance", "trip", "trips", "مصاريف"],
+    keywords: ["expense", "expenses", "expense claim", "outstation", "per diem", "allowance", "trip", "trips", "مصاريف", "petrol", "fuel price", "per-km rate", "بنزين"],
     tables: ["expense", "outstation"],
   },
   // 🔴 SPLIT 2026-12-19, FOR THE FILE, NOT THE POINTER: `.claude/rules/expenses.md` measured 62,613 bytes,
