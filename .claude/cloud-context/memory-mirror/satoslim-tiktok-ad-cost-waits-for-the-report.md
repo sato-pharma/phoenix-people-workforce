@@ -11,6 +11,7 @@ metadata:
 The owner asked on 23 Dec 2026, 04:48 Cairo: "Build TikTok ad cost". PR 1453 builds it. As of 23 Dec Phoenix holds no
 TikTok spend at all: nobody has given a report file or access to the ad account.
 
+- 🔴 **The AGENCY that quit holds the TikTok ad account** (his answer, 23 Dec 2026, 11:01). It still brings about half the orders: 129 of 263 in the 7 days to 23 Dec, campaigns "menna", "dark ad ola", "fatma". A short Arabic message asking them for access was written for him to send; whether it was sent is not known. 🔴 Ask for ADMIN ACCESS for his email first, never an ownership transfer: TikTok's help page (Sept 2026) says a transfer pauses every running campaign, one built on linked assets can never be resumed, and the pixel does not move by itself.
 - Quickest: the ads team exports a report from TikTok Ads Manager with By Day, Campaign name and Cost, from 1 Oct 2026.
   When he sends the file, load it from the code (recipe: `docs/owner-operations-recipes.md`, "What each Satoslim order
   costs in TikTok ads"); never send him to the page.
