@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { assertSignedIn } from "@/lib/auth/require-signed-in";
 import { resolveAccessContext } from "@/lib/auth/server";
 import { toApiError, validationError } from "@/lib/http/api-errors";
+import { currentCairoDateParts } from "@/lib/i18n/format";
 import { answerDayRecordQuestion, findDayRecordQuestions } from "@/lib/private-calendar/day-record-questions";
 import {
   assertDayRecordActor,
@@ -22,9 +23,11 @@ export const dynamic = "force-dynamic";
 //   POST { action: "record" | "answer" | "void", … }
 
 function monthOf(url: URL) {
-  const now = new Date();
-  const year = Number(url.searchParams.get("year") ?? now.getUTCFullYear());
-  const month = Number(url.searchParams.get("month") ?? now.getUTCMonth() + 1);
+  // The default month is CAIRO's, never the server's UTC one: in the first hours of a month in
+  // Cairo, UTC is still on the month before.
+  const today = currentCairoDateParts();
+  const year = Number(url.searchParams.get("year") ?? today.year);
+  const month = Number(url.searchParams.get("month") ?? today.month);
   if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) throw validationError("Pick a month.");
   const key = `${year}-${String(month).padStart(2, "0")}`;
   const last = new Date(Date.UTC(year, month, 0)).getUTCDate();

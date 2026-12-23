@@ -71,7 +71,7 @@ import {
   type PlanDayOff,
   type PlanRuleCustomer,
 } from "@/lib/phoenix-crm/plan-rules";
-import type { OrgSeat } from "@/lib/phoenix-crm/scope";
+import { seatOccupants, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import { sharedPlanCapRefusal, type SharedPlaceNamed } from "@/lib/phoenix-crm/shared-place-rules";
 import { customerKindText } from "@/lib/phoenix-crm/speciality-list";
 import {
@@ -698,7 +698,7 @@ export async function loadPlanner(viewer: PhoenixCrmViewer, raw: { seatId: unkno
   const isRamadan = (isoDay: string) => isRamadanDay(isoDay, viewer.config.ramadanOverrides);
   const territory = describeTerritory(viewer.org, seat, names);
   // His own planner says "you" — the rep reading "Drafted by Ahmed Samir" on Ahmed Samir's screen.
-  const selfReader = seat.occupantHrId === viewer.hrId;
+  const selfReader = seatOccupants(seat).includes(viewer.hrId);
   const plan = planRow ? mapPlan(planRow, names, { ...territory, self: selfReader }) : null;
   const weekDays = buildDays({ weekStart, seatId: seat.seatId, cairoToday: today, itemRows, farApartKm: settings.farApartKm, isRamadan, activities, starts, holidays, leave, pendingLeave });
 
