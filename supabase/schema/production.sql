@@ -95775,7 +95775,7 @@ CREATE INDEX v2_vacation_requests_manager_of_manager_idx ON public.v2_vacation_r
 -- Name: v2_vacation_requests_no_duplicate_active; Type: INDEX; Schema: public; Owner: postgres
 --
 
-CREATE UNIQUE INDEX v2_vacation_requests_no_duplicate_active ON public.v2_vacation_requests USING btree (employee_hr_id, start_date, end_date) WHERE (status <> ALL (ARRAY['rejected'::text, 'cancelled'::text]));
+CREATE UNIQUE INDEX v2_vacation_requests_no_duplicate_active ON public.v2_vacation_requests USING btree (employee_hr_id, start_date, end_date, day_part) WHERE (status <> ALL (ARRAY['rejected'::text, 'cancelled'::text]));
 
 --
 -- Name: v2_vacation_requests_report_idx; Type: INDEX; Schema: public; Owner: postgres
