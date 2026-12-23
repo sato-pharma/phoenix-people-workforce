@@ -33,9 +33,29 @@ export const cairoToday = () => new Date().toLocaleDateString("en-CA", { timeZon
 /** The Cairo calendar day an instant falls in — never `toISOString`, which is UTC and rolls at 02:00 here. */
 export const cairoDate = (iso) => (iso ? new Date(iso).toLocaleDateString("en-CA", { timeZone: CAIRO }) : null);
 
-/** The worse of a place's two readings — the photo's own fix and the separate Capture location pin. */
-export const worstReading = (place) =>
-  Math.max(Number(place.photo_accuracy_meters ?? 0), Number(place.pin_accuracy_meters ?? 0));
+/** One accuracy column in metres, or null when the row holds none. A missing reading is never 0. */
+const metresOf = (value) =>
+  value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);
+
+/**
+ * The worse of a place's two readings — the photo's own fix and the separate Capture location pin — or
+ * null when it has neither.
+ *
+ * 🔴 A MISSING READING IS NOT A PERFECT ONE. Both columns allow null, and `?? 0` turned an absent reading
+ * into 0: the place printed as "0 m", the best figure on the paper, and counted among the places "within
+ * 25 metres" in the Summary's sentence. An unavailable source says so and never shows a zero (AGENTS.md
+ * §7), so the worst of the readings that EXIST is taken and a place with none has no reading at all.
+ */
+export const worstReading = (place) => {
+  const have = [metresOf(place.photo_accuracy_meters), metresOf(place.pin_accuracy_meters)].filter((metres) => metres !== null);
+  return have.length > 0 ? Math.max(...have) : null;
+};
+
+/** One reading as an event line prints it. */
+const readingText = (value) => (metresOf(value) === null ? "no reading" : `${Math.round(metresOf(value))} m`);
+
+/** The calendar day `days` before a Cairo calendar day. The string already IS the day, so it is counted at noon UTC. */
+const daysBefore = (day, days) => new Date(Date.parse(`${day}T12:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
 
 /** The weekday a Cairo calendar day falls on. The string already IS the Cairo day, so it is read, not converted. */
 export const weekdayOf = (day) =>
@@ -175,7 +195,23 @@ export async function readDay(day = cairoToday()) {
 
   const [customers, plans, people] = await Promise.all([
     all(() => db.from("phoenix_crm_customers").select("id, seat_id, name, status, validated_at").eq("is_test", false).in("seat_id", seatIds), "id"),
-    all(() => db.from("phoenix_crm_plans").select("id, seat_id").eq("is_test", false).in("seat_id", seatIds).in("status", ["submitted", "approved"]), "id"),
+    // 🔴 ONLY THE WEEK THE DAY FALLS IN. A plan is weekly and its `week_start` is that week's Saturday, so
+    // the day's items belong to a plan whose week began at most six days before it; the app's own readers
+    // ask it the same way. Without this the read took every plan these seats ever submitted and put all of
+    // their ids into the one request below. About 430 ids pass PostgREST's 16 KB of headers, where the
+    // answer is an error (no papers that night) or an empty list (every rep "planned 0").
+    all(
+      () =>
+        db
+          .from("phoenix_crm_plans")
+          .select("id, seat_id")
+          .eq("is_test", false)
+          .in("seat_id", seatIds)
+          .in("status", ["submitted", "approved"])
+          .gte("week_start", daysBefore(day, 6))
+          .lte("week_start", day),
+      "id",
+    ),
     all(
       () =>
         db
@@ -229,8 +265,8 @@ export async function readDay(day = cairoToday()) {
         who: nameOf(row.customer_id),
         how:
           row.status === "retired"
-            ? `${Math.round(worstReading(row)).toLocaleString("en-GB")} m — since withdrawn`
-            : `photo ${Math.round(Number(row.photo_accuracy_meters ?? 0))} m · pin ${Math.round(Number(row.pin_accuracy_meters ?? 0))} m`,
+            ? `${worstReading(row) === null ? "no reading" : `${Math.round(worstReading(row)).toLocaleString("en-GB")} m`} — since withdrawn`
+            : `photo ${readingText(row.photo_accuracy_meters)} · pin ${readingText(row.pin_accuracy_meters)}`,
         sort: row.created_at,
       })),
     ].sort((left, right) => String(left.sort).localeCompare(String(right.sort)));
@@ -244,7 +280,8 @@ export async function readDay(day = cairoToday()) {
       am: myVisits.filter((row) => row.list_type === "AM").length,
       pm: myVisits.filter((row) => row.list_type === "PM").length,
       places: myPlaces.length,
-      // One worst-of-two reading per place counted in `places` above. The Summary's accuracy sentence
+      // One worst-of-two reading per place counted in `places` above that HAS a reading; a place with
+      // none is in `places` and in neither accuracy count. The Summary's accuracy sentence
       // sums THESE, so its denominator and numerators are one set (see `figuresOf` in print-day.mjs).
       readings,
       kept: myPlaces.filter((row) => row.status === "active").length,

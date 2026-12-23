@@ -276,6 +276,8 @@ export const figuresOf = (group) => ({
   // Upper Egypt) sat in the numerator and not in the denominator.
   within25: group.reps.reduce((total, rep) => total + (rep.readings ?? []).filter((metres) => metres <= 25).length, 0),
   within100: group.reps.reduce((total, rep) => total + (rep.readings ?? []).filter((metres) => metres <= 100).length, 0),
+  // Places whose record holds no GPS reading: in `places` and in neither count above, so they are named.
+  unread: group.reps.reduce((total, rep) => total + Math.max(0, rep.places - (rep.readings ?? []).length), 0),
   kept: group.reps.reduce((total, rep) => total + rep.kept, 0),
   validated: group.reps.reduce((total, rep) => total + rep.validated, 0),
   list: group.reps.reduce((total, rep) => total + rep.list, 0),
@@ -387,6 +389,7 @@ export function renderSummaryPage(dayData) {
   // Clamped as a last guard: a numerator can never print above the denominator beside it.
   const within100 = Math.min(places, total((figures) => figures.within100));
   const within25 = Math.min(within100, total((figures) => figures.within25));
+  const unread = total((figures) => figures.unread);
   const withdrawn = places - kept;
   const restDay = dayData.restDay ?? null;
 
@@ -421,7 +424,9 @@ export function renderSummaryPage(dayData) {
   if (places > 0) {
     shows.push(`<h3>The locations are accurate</h3>
   <p class="note">Of the ${places} places captured, ${within25} were accurate to within 25 metres and
-  ${within100} within the 100 metres the company requires. Each one becomes the fixed point every future
+  ${within100} within the 100 metres the company requires.${
+    unread > 0 ? ` ${unread} ${unread === 1 ? "has" : "have"} no GPS reading on record and ${unread === 1 ? "is" : "are"} in neither figure.` : ""
+  } Each one becomes the fixed point every future
   visit to that customer is measured against, so today's care is what makes next month's coverage figures
   trustworthy.</p>`);
   }
