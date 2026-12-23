@@ -106,6 +106,24 @@ export function offerIsBeingUpdated(offer: { revision?: number; status: OfferSta
   return Boolean(offer.revision && offer.revision > 0) && (offer.status === "draft" || offer.status === "pending_approval");
 }
 
+/**
+ * Whether a joining form kept for its hiring documents (`offer_joining_pending`) still stands for the
+ * letter now out with the candidate.
+ *
+ * A form submitted BEFORE the offer's latest send answered an earlier version: "Update offer" reopens
+ * the row and the new send moves `sent_at`, so the kept form is older than the letter. It is then
+ * ignored — never deleted — and the candidate accepts the updated terms by submitting the form again;
+ * without this his link showed only the documents page and the last upload hired him on a letter he
+ * never accepted. Cancelling an update puts the old `sent_at` back, so the kept form stands again.
+ * A date that cannot be read keeps the form standing: a kept form is never dropped on a guess.
+ */
+export function pendingJoiningStandsFor(submittedAt: string | null | undefined, sentAt: string | null | undefined): boolean {
+  const submitted = Date.parse(String(submittedAt ?? ""));
+  const sent = Date.parse(String(sentAt ?? ""));
+  if (!Number.isFinite(submitted) || !Number.isFinite(sent)) return true;
+  return submitted >= sent;
+}
+
 /** The email's subject. An update says so first, so it is never read as a duplicate of the first letter. */
 export function offerSubjectFor(title: string, revision = 0): string {
   const clean = title.trim();

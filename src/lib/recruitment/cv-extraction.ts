@@ -1299,14 +1299,20 @@ export async function extractCandidateFieldsFromCv(
 
 // Called once Talent Acquisition saves the reviewed/corrected fields onto the candidate,
 // so the audit row records the AI's proposal alongside what was actually kept.
+//
+// The reading must be THIS candidate's: the id arrives in the request body, so without the candidate in
+// the filter a save on one candidate could overwrite what was recorded for another's reading. An id that
+// belongs to somebody else matches no row and changes nothing.
 export async function recordAppliedExtractionFields(
   extractionId: string,
+  candidateId: string,
   appliedFields: Record<string, unknown>,
 ): Promise<void> {
   const supabase = recruitmentDb();
   const { error } = await supabase
     .from("ats_candidate_cv_extractions")
     .update({ applied_fields: appliedFields })
-    .eq("id", extractionId);
+    .eq("id", extractionId)
+    .eq("candidate_id", candidateId);
   if (error) throw error;
 }
