@@ -1,4 +1,5 @@
 import type { AuditLogInput } from "@/lib/admin/audit";
+import { isUuid } from "@/lib/http/uuid";
 import {
   makeOpportunisticDrain,
   type OutboxQueue,
@@ -36,8 +37,6 @@ export type QueuedAuditLog = {
   id?: string;
 };
 
-const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
  * The `audit_logs` columns one input becomes. Shared, so the drain writes what the caller meant.
  * `id` is the queue's own (see QueuedAuditLog); without one the database chooses, as it always did.
@@ -71,7 +70,7 @@ export function readQueuedAuditLog(payload: unknown): QueuedAuditLog | null {
   if (typeof fields.summary !== "string") return null;
   const attemptedAt = typeof candidate.attemptedAt === "string" ? candidate.attemptedAt : new Date(0).toISOString();
   const queued: QueuedAuditLog = { attemptedAt, input: input as AuditLogInput };
-  if (typeof candidate.id === "string" && UUID_SHAPE.test(candidate.id)) queued.id = candidate.id;
+  if (typeof candidate.id === "string" && isUuid(candidate.id)) queued.id = candidate.id;
   return queued;
 }
 
@@ -120,7 +119,8 @@ const auditLogQueue: OutboxQueue<QueuedAuditLog> = {
     const supabase = getSupabaseAdmin({ requestTimeoutMs: timeoutMs });
     const { error } = await supabase.from("audit_logs").insert(auditLogRow(queued.input, queued.id));
     // The same id refused as a duplicate means an earlier attempt of THIS write landed: it is there, once.
-    if (error && !(queued.id && (error as { code?: unknown }).code === "23505")) throw error;
+    if (queued.id && (error as { code?: unknown } | null)?.code === "23505") return;
+    if (error) throw error;
   },
   read: readQueuedAuditLog,
   table: AUDIT_OUTBOX_TABLE,
