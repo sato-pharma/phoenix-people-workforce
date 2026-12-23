@@ -3,7 +3,7 @@ import ExcelJS from "exceljs";
 import { HEADER_SCAN_ROWS, normalizeHeaderKey } from "@/lib/sales/normalizer/header-normalize";
 import { needsAGuess, normalizeNumberText } from "@/lib/sales/normalizer/number-text";
 import { secondLayoutProfile } from "@/lib/sales/normalizer/profiles";
-import { deriveHierarchy, normalizeCodeKey, numericCanonicalKey, resolveBrick, resolveProduct } from "@/lib/sales/normalizer/resolvers";
+import { deriveHierarchy, normalizeAliasKey, normalizeCodeKey, numericCanonicalKey, resolveBrick, resolveProduct } from "@/lib/sales/normalizer/resolvers";
 import { IGNORE_PRODUCT_CODE, type CellCorrection, type CodedRow, type Crosswalks, type CustomerBrickCorrection, type DistributorProfile, type NormalizeException, type NormalizeIgnoredRow, type NormalizeResult } from "@/lib/sales/normalizer/types";
 
 export type HeaderValidationFailure = { label: string; expected: string[] };
@@ -524,7 +524,11 @@ export function normalizeRows(
     const brickIdValues = (profile.brickIdColumns ?? []).map((cName) => firstValue(row, header, [cName]));
     // Every address column, in order: Ibn Sina sends Address_En then Address_Ar, and the matcher reads the Arabic one.
     const addressValues = (profile.customerAddressColumns ?? []).map((cName) => firstValue(row, header, [cName]));
-    const brick = resolveBrick({ addressValues, brickIdValues, customerKey, customerCanonicalKey, distributorCode: profile.distributorCode, territoryValues }, maps);
+    const pharmacyNamed = territoryValues.some(Boolean);
+    const customerNameKey = normalizeAliasKey(firstValue(row, header, profile.customerNameColumns));
+    const customerIsBranch = pharmacyNamed
+      && (profile.branchNamePrefixes ?? []).some((prefix) => customerNameKey.startsWith(`${normalizeAliasKey(prefix)} `));
+    const brick = resolveBrick({ addressValues, brickIdValues, customerIsBranch, customerKey, customerCanonicalKey, distributorCode: profile.distributorCode, territoryValues }, maps);
     const hierarchy = deriveHierarchy(brick, maps);
 
     if (productCode) productResolved += 1;
@@ -579,7 +583,8 @@ export function normalizeRows(
         rawProduct,
         rawProductName: productValues.slice(1).find(Boolean) ?? "",
         rawTerritory: territoryValues.find(Boolean) ?? "",
-        rawCustomerCode: customerCode,
+        // A branch is never offered for mapping: the pharmacy's name is the one thing to place.
+        rawCustomerCode: !hierarchy && customerIsBranch ? "" : customerCode,
         rawCustomerName: firstValue(row, header, profile.customerNameColumns),
         rawCustomerAddress: firstValue(row, header, profile.customerAddressColumns),
         rawRowNumber: r,

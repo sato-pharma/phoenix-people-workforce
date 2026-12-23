@@ -84,6 +84,12 @@ export type DistributorProfile = {
   // keyed by `${distributor} ${normalizeCodeKey(customer_code)}`, stable for an Arabic name. Other
   // distributors keep the strict default (a blank code is a footer row), so nothing else changes.
   customerKeyNameFallback?: boolean;
+  // EGD Branch only (owner, 2026-12-24: "Stop it at Validate"). Its customer is the EGD branch that
+  // shipped, and the pharmacy the goods belong to is the territory text. A customer whose name starts
+  // with one of these words is such a branch, so its stored brick never stands in for a pharmacy with no
+  // brick of its own: the row waits, listed under the pharmacy's name. An owner ruling on the branch
+  // still places it, and so does the branch when the sheet names no pharmacy at all.
+  branchNamePrefixes?: string[];
   customerAddressColumns?: string[];
   // When set, bypasses detectDayFirst() entirely. All Egyptian distributors use DD-MM-YYYY.
   // ISO dates (YYYY-MM-*) and real Excel Date objects are unaffected regardless of this setting.

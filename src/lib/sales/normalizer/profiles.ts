@@ -360,6 +360,9 @@ export const RAW_DISTRIBUTOR_PROFILES: DistributorProfile[] = [
     customerNameColumns: ["TO_COMPANY_ENTITY_NAME"],
     customerAddressColumns: ["TO_COMPANY_ENTITY_NAME3"],
     territoryColumns: ["FROM_COMPANY_ENTITY_NAME"],
+    // فرع = branch, مستودع = depot. Some months swap the two sides and the customer IS the pharmacy
+    // (صيدلية …); that row is still placed by its own mapping.
+    branchNamePrefixes: ["فرع", "مستودع"],
     discountColumns: ["Discount%"],
     blankCustomerBehavior: "error",
     fingerprintColumns: ["TO_COMPANY_ENTITY_CODE", "CARD_DATE", "ITEM_NAME_ENG"],
