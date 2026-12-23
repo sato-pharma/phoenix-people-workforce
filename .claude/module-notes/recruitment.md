@@ -13,7 +13,7 @@ The memory notes filed under `recruitment`; its rules are in `.claude/rules/recr
 - `a-family-video-is-a-full-screen-film-not-a-paper-slideshow`
 - `a-google-apps-script-caller-cannot-be-traced-to-an-account`
 - `a-returning-leaver-is-a-new-employee`
-- `ahmed-farag-three-shops-pinned-2026-12-22`
+- `ai-gharbia-1-three-shops-pinned-2026-12-22`
 - `an-empty-cv-extraction-is-the-designed-answer-to-a-non-cv`
 - `applying-for-is-derived-and-the-residue-is-genuinely-silent`
 - `ats-candidate-children-one-has-no-fk-and-one-is-a-view`
@@ -35,13 +35,14 @@ The memory notes filed under `recruitment`; its rules are in `.claude/rules/recr
 - `cv-file-route-downloads-unless-asked-inline`
 - `cv-intake-6h-digest-emails-the-manager-not-talent-acquisition`
 - `cv-intake-rejection-audit-must-check-bulk-folder`
+- `employee-record-made-from-the-letter-2026-11-03`
 - `facebook-group-posting-cannot-be-automated-ever`
 - `facebook-hiring-forms-use-the-sato-pharma-page`
 - `forwarded-cv-split-applied-to-prod-2026-08-16`
-- `hand-pins-for-ahmed-shaaban-helwan-maadi-2026-12-21`
-- `hand-pins-for-hagar-abu-zeid-cairo-east-2-2026-12-20`
-- `hand-pins-for-yara-menyet-el-nasr-2026-12-19`
-- `hand-pins-for-yassin-khalifa-sheet-shops-2026-12-18`
+- `hand-pins-ai-helwan-maadi-2026-12-21`
+- `hand-pins-cns-alexandria-sheet-shops-2026-12-18`
+- `hand-pins-pedia-cairo-east-2-2026-12-20`
+- `hand-pins-pedia-menyet-el-nasr-2026-12-19`
 - `hiring-post-hr-section-head-is-a-leadership-seat`
 - `intake-candidates-never-get-phone-applied`
 - `linkedin-easy-apply-cvs-never-reach-phoenix`
@@ -64,7 +65,6 @@ The memory notes filed under `recruitment`; its rules are in `.claude/rules/recr
 - `recruitment-intake-works-pipeline-never-used`
 - `recruitment-rebuild-instructions-are-collected-first`
 - `rm-vacancies-four-gates-and-lookalike-reader`
-- `salma-sabry-record-made-from-the-letter-2026-11-03`
 - `sprintf-js-is-settled-leave-it`
 - `the-afternoon-stalls-are-the-2gb-box-swapping-under-daytime-load`
 - `the-email-import-allowlist-holds-an-inbox-not-a-sender`

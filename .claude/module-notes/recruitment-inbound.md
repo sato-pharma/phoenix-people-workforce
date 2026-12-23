@@ -6,11 +6,11 @@ The memory notes filed under `recruitment-inbound`; its rules are in `.claude/ru
 ## Memory notes (10)
 
 - `a-whatsapp-apply-link-cannot-be-attributed-yet`
+- `one-whatsapp-forwarder-collapses-cvs-onto-one-candidate`
 - `whatsapp-coexistence-backlog-arrives-on-a-different-webhook-field`
 - `whatsapp-coexistence-verified-state-2026-08-24`
 - `whatsapp-cv-bulk-import-forwarding`
 - `whatsapp-cv-intake-silent-since-2026-07-25`
-- `whatsapp-forwarder-omar-collapses-cvs-onto-one-candidate`
 - `whatsapp-import-images-return-nothing-from-vision`
 - `whatsapp-intake-counts-are-not-applicant-counts`
 - `whatsapp-intake-observability-and-second-number`

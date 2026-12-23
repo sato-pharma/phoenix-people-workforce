@@ -34,7 +34,7 @@ The memory notes filed under `engineering`; its rules are in `.claude/rules/engi
 - `github-account-suspended-2026-11-02`
 - `github-enterprise-move-phoenix-hr-crm`
 - `github-mcp-token-wrong-account`
-- `github-move-to-omar-3-xx-2026-11-04`
+- `github-move-to-the-new-account-2026-11-04`
 - `github-personal-account-no-ghas-oss-scanning`
 - `hold-a-whole-feature-for-one-pr-even-when-he-asks-in-pieces`
 - `launcher-rebuilt-by-patching-the-apk-in-ci`

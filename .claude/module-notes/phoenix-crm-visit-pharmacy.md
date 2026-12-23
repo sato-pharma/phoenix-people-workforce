@@ -8,9 +8,9 @@ The memory notes filed under `phoenix-crm-visit-pharmacy`; its rules are in `.cl
 - `anti-infective-potential-accuracy-ranking-2026-12-22`
 - `cns-line-links-pharmacies-of-any-distributor`
 - `customer-potential-daily-pictures-are-simple`
-- `hand-pins-for-amr-gbr-sheet-shops-2026-12-18`
-- `hand-pins-for-hadeer-sheet-shops-2026-12-19`
-- `hand-pins-for-sherif-medhat-cairo-east-2-2026-12-20`
-- `landmark-pins-for-sheet-shops-esraa-2026-12-18`
-- `landmark-pins-minia-1-jonia-2026-12-18`
+- `hand-pins-ai-cairo-east-2-2026-12-20`
+- `hand-pins-cns-behira-sheet-shops-2026-12-18`
+- `hand-pins-pedia-giza-7-sheet-shops-2026-12-19`
+- `landmark-pins-gharbia-sheet-shops-2026-12-18`
+- `landmark-pins-pedia-minia-1-2026-12-18`
 <!-- module-memory:notes:end -->

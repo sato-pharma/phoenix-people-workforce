@@ -6,8 +6,8 @@ The memory notes filed under `payroll`; its rules are in `.claude/rules/payroll.
 ## Memory notes (43)
 
 - `a-leavers-earlier-months-can-never-be-recovered-by-rerunning-them`
+- `a-leavers-july-august-pay-was-paid-outside-phoenix`
 - `a-thursday-holiday-bridge-day-is-a-full-day`
-- `ahmed-helal-b3-july-august-paid-outside-phoenix`
 - `approved-is-not-pushed-and-a-confirmed-step-freezes-the-zero`
 - `audit-remediation-phase-progress`
 - `crm-connector-leaver-branch-attaches-no-employee-name`

@@ -8,7 +8,6 @@ The memory notes filed under `crm`; its rules are in `.claude/rules/crm.md`, whi
 - `a-pharmacy-check-in-counts-as-the-pharmacy-visit`
 - `a-pharmacy-is-not-a-contact`
 - `a-rep-who-changes-seat-loses-his-list-when-his-assignments-predate-the-move`
-- `amira-samy-crm-identity-cn-0005`
 - `an-offset-page-over-a-union-view-redoes-the-whole-window`
 - `brick-centroids-cache-live-on-prod-2026-08-15`
 - `campaign-visits-make-a-working-rep-look-like-a-zero`
@@ -38,8 +37,9 @@ The memory notes filed under `crm`; its rules are in `.claude/rules/crm.md`, whi
 - `doctor-coverage-scores-only-doctors-already-visited`
 - `dsm-plan-eligibility-fix-and-rm-gap`
 - `employees-crm-id-null-does-not-mean-no-crm-activity`
+- `french-line-c-crm-agent-identity-mapping`
 - `gps-checkins-are-a-partial-feed-never-score-a-rep-on-them`
-- `hand-pins-for-snagik-ayman-cns-qena-2026-12-22`
+- `hand-pins-cns-qena-1-2026-12-22`
 - `ireports360-reissues-a-new-plan-entry-id-when-a-rep-re-saves-a-day`
 - `moving-a-crm-customer-between-am-and-pm-has-no-app-door`
 - `old-crm-two-row-chain-visits-stay-as-history`

@@ -48,7 +48,6 @@ The memory notes filed under `notifications`; its rules are in `.claude/rules/no
 - `notification-user-states-dual-unique-index`
 - `notifications-cron-timeout-chain-2026-07-16`
 - `notifications-process-cron-504-timeout-fix`
-- `omars-live-signature-is-v10-and-a-colleagues-is-v10-with-their-data-swapped-in`
 - `onesignal-push-integration`
 - `outbox-drain-is-blocked-by-50-exhausted-rows-head-of-line`
 - `outbox-drain-verified-working-dual-caller-401`
@@ -60,7 +59,7 @@ The memory notes filed under `notifications`; its rules are in `.claude/rules/no
 - `s05-owner-decisions-safety-owner-and-field-probation`
 - `sato-qms-after-the-eda-pv-inspection`
 - `satopharma-dmarc-relaxed-to-none-2026-11-06`
-- `satoslim-report-timing-waits-for-dr-anwar`
+- `satoslim-report-timing-waits-for-the-ceo`
 - `sos-code-email-sends-from-the-sos-subdomain`
 - `strict-recipients-silently-drops-whole-alert-families`
 - `telegram-bot-change-july9-chat-not-found`
@@ -68,6 +67,7 @@ The memory notes filed under `notifications`; its rules are in `.claude/rules/no
 - `telegram-template-unification`
 - `the-2026-10-22-secret-rotation-keeps-old-values-until-22-nov`
 - `the-edit-tool-resolves-a-unicode-escape-into-the-character`
+- `the-owners-live-signature-is-v10-and-a-colleagues-is-v10-with-their-data-swapped-in`
 - `the-refused-readings-board-stays-silent-and-the-volume-is-why`
 - `the-staging-mask-skipped-app-auth-users`
 - `turbify-cannot-issue-app-passwords-centrally-owner-stays`
