@@ -533,6 +533,54 @@ export async function stampFarVisitHoldDay(visitId: string, visitDate: string): 
   }
 }
 
+/**
+ * An off-plan visit kept as a refused far attempt files an approval row like any other, and nobody may approve a far
+ * visit (owner, 9 Dec 2026). So the row is closed as refused with the visit, by the rule and by no person, and it never
+ * waits in the manager's queue, his badge or the reminder. Answers whether it is closed; never throws — the visit is saved.
+ */
+export async function closeOffPlanApprovalOfRefusedFarVisit(visitId: string): Promise<boolean> {
+  try {
+    const admin = getSupabaseAdmin();
+    const now = new Date().toISOString();
+    const { data, error } = await admin
+      .from("phoenix_crm_unplanned_visits")
+      .update({ status: "refused", decided_at: now, updated_at: now })
+      .eq("visit_id", visitId)
+      .in("status", ["admin_pending", "manager_pending", "sfe_pending"])
+      .select("visit_id");
+    if (error) {
+      console.error("[phoenix-crm] off-plan approval of a refused far visit not closed", { visitId, message: error.message });
+      return false;
+    }
+    // Nothing waiting: a save sent twice finds it closed already.
+    if ((data ?? []).length === 0) return true;
+    const logged = await admin
+      .from("phoenix_crm_unplanned_visit_events")
+      .insert({ visit_id: visitId, event_type: "refused", actor_hr_id: FAR_VISIT_REFUSED_BY_RULE_ACTOR, to_status: "refused", note: "Kept as a refused far visit, by rule." });
+    if (logged.error) console.error("[phoenix-crm] off-plan approval closed, its event not logged", { visitId, message: logged.error.message });
+    return true;
+  } catch (error) {
+    console.error("[phoenix-crm] off-plan approval of a refused far visit not closed", { visitId, error });
+    return false;
+  }
+}
+
+/** Which of these few visits a hold keeps out of every count. Null when it cannot be read. */
+export async function loadHeldVisitIdsAmong(visitIds: readonly string[]): Promise<Set<string> | null> {
+  if (visitIds.length === 0) return new Set();
+  try {
+    const { data, error } = await getSupabaseAdmin()
+      .from("phoenix_crm_far_visit_holds")
+      .select("visit_id")
+      .in("visit_id", [...visitIds])
+      .neq("status", "approved");
+    if (error) return null;
+    return new Set(((data ?? []) as Row[]).map((row) => String(row.visit_id)));
+  } catch {
+    return null;
+  }
+}
+
 export type FarVisitHoldRow = {
   visitId: string;
   status: FarVisitHoldStatus;
