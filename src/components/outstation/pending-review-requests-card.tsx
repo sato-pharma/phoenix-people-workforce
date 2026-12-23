@@ -28,8 +28,19 @@ function formatTripDate(value: string) {
 export function PendingReviewRequestsCard({
   requests,
 }: {
-  requests: PendingOutstationReviewRequest[];
+  /** null = the read failed: the card says so, never draws nothing. */
+  requests: PendingOutstationReviewRequest[] | null;
 }) {
+  if (requests === null) {
+    return (
+      <section className="border border-amber-200 bg-amber-50/60 p-4 sm:p-5">
+        <p className="max-w-3xl text-phx-md leading-relaxed text-amber-800">
+          Your requests held for Super Admin review could not be loaded just now. Nothing has been lost. Reload the page to
+          try again.
+        </p>
+      </section>
+    );
+  }
   if (requests.length === 0) return null;
 
   return (

@@ -60,6 +60,14 @@ import {
   getPayslipPortalData,
   getDsmTeamPerformance,
 } from "@/lib/employee-portal/service";
+import { incentiveSalaryMonthOptions } from "@/lib/incentives/salary-month";
+import { getIncentiveSalaryMonths } from "@/lib/incentives/salary-month-store";
+import {
+  isSemesterFinished,
+  periodMonthLabel,
+  resolveIncentiveSemesterKey,
+  semesterLabel,
+} from "@/lib/incentives/semester";
 import { recordShownIncentive } from "@/lib/incentives/shown-figures-store";
 import { compactDeductionsHrId } from "@/lib/deductions/candidate-key";
 import { getPortalDeductionLedger } from "@/lib/deductions/portal.ts";
@@ -116,6 +124,7 @@ import {
   workspaceExpenseDashboardRoles,
   workspaceMarketingRoles,
 } from "@/lib/workspace/admin-shell-employee";
+import { IncentiveSalaryMonthCard } from "@/components/workspace/incentive-salary-month-card";
 import {
   PersonalWorkspaceOverview,
   type PersonalWorkspaceOverviewData,
@@ -387,6 +396,28 @@ export async function WorkspaceDashboardPage() {
   );
 }
 
+/** The Super Admin's salary-month choice for the semester the Incentive tab is on. */
+async function incentiveSalaryMonthCard() {
+  const { month, year } = currentCairoDateParts();
+  const todayPeriod = `${year}-${String(month).padStart(2, "0")}`;
+  const semester = resolveIncentiveSemesterKey(todayPeriod);
+  if (!semester) return null;
+  const months = await getIncentiveSalaryMonths().catch((error) => {
+    logPortalFailure({ route: "/workspace/incentive", module: "incentive-salary-month" }, error);
+    return null;
+  });
+  return (
+    <IncentiveSalaryMonthCard
+      current={months?.[semester] ?? null}
+      finished={isSemesterFinished(semester, todayPeriod)}
+      options={incentiveSalaryMonthOptions(semester).map((period) => ({ label: periodMonthLabel(period), value: period }))}
+      semester={semester}
+      semesterLabel={semesterLabel(semester)}
+      unread={months === null}
+    />
+  );
+}
+
 export async function WorkspaceIncentivePage() {
   const access = await requireAdminShellEmployeeWorkspaceAccess({ resource: "incentive" });
   const data = await getEmployeePortalIncentiveData(access).catch((error) => {
@@ -403,6 +434,7 @@ export async function WorkspaceIncentivePage() {
       icon={<Sparkles className="h-3.5 w-3.5" />}
       title="Incentive"
     >
+      {access.role === "Super Admin" ? await incentiveSalaryMonthCard() : null}
       <EmployeePortalIncentivePage data={data} />
     </WorkspaceFrame>
   );
@@ -869,7 +901,7 @@ export async function WorkspaceSubmitExpensePage() {
   const pendingActions =
     pendingActionsResult.status === "fulfilled"
       ? pendingActionsResult.value
-      : { departurePhotoDue: [], doubleVisitsToConfirm: [], missingTicket: [] };
+      : { departurePhotoDue: null, doubleVisitsToConfirm: [], missingTicket: null };
   const employeeHrId = access.hrId ?? portalData.employee.hrId;
   const submissions = submissionsResult.status === "fulfilled" ? submissionsResult.value : null;
   return (

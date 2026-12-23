@@ -1,6 +1,7 @@
 import { createOpenAiResponseText, resolveOpenAiCopilotModel } from "@/lib/ai/openai-client";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { forbiddenError, validationError } from "@/lib/http/api-errors";
+import { logError } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { factsFingerprint, verifyAssistAnswer, type AssistStatement, type VerifiedAnswer } from "./assist-verify.ts";
@@ -239,9 +240,11 @@ export async function runDisputeAssist(
   const fingerprint = factsFingerprint(facts);
   const createdAt = new Date().toISOString();
 
+  // Saving stays best-effort, but a failed save is SAID: the database client returns its error and
+  // does not throw it, so the catch below alone never fired and an unsaved briefing left no trace.
   let id: string | null = null;
   try {
-    const { data } = await getSupabaseAdmin()
+    const { data, error } = await getSupabaseAdmin()
       .from("dispute_assist_entries")
       .insert({
         answer: { dropped: verified.dropped, statements: verified.statements } as unknown as Record<string, unknown>,
@@ -256,9 +259,14 @@ export async function runDisputeAssist(
       })
       .select("id")
       .single();
+    if (error) throw error;
     id = (data as { id?: string } | null)?.id ?? null;
-  } catch {
+  } catch (error) {
     id = null;
+    logError("Dispute Center: a case briefing could not be saved", {
+      error,
+      labels: { caseKind: input.kind, event: "dispute_assist_entry_save_failed" },
+    });
   }
 
   return {

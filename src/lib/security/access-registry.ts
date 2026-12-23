@@ -1971,6 +1971,8 @@ export const accessRegistry = [
   // decides whether the next open run carries them (REC-029). Same Super-Admin domain-helper gate.
   sessionApi({ audit: { classification: "access-read", required: true }, methods: ["GET"], pattern: "/api/automated-payroll/late-expenses", permission: null, guard: "domain-helper" }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/automated-payroll/settings/carry-late-expenses", permission: null, guard: "domain-helper", csrfRequired: true }),
+  // The salary month a finished semester's incentive is worked out on. Same Super-Admin domain-helper gate.
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/automated-payroll/settings/incentive-salary-month", permission: null, guard: "domain-helper", csrfRequired: true }),
   // Non-Employees Payroll — free-form list, no employee/HR_ID record; same domain-helper gate.
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["GET", "POST"], pattern: "/api/automated-payroll/runs/:runId/non-employees", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["PUT", "DELETE"], pattern: "/api/automated-payroll/runs/:runId/non-employees/:id", permission: null, guard: "domain-helper", csrfRequired: true }),

@@ -347,10 +347,40 @@ export async function runDeductionsModuleSafetyTests(): Promise<void> {
       /don't block candidate generation on it/,
       "the CRM anomaly guard must no longer swallow its own failure — an outage disabled the very check meant to catch it",
     );
+    // Read from the seeding function's OWN body: the connector takes Cairo's date in another function
+    // too, and a whole-file match was satisfied by that one while this one still read the UTC date.
+    const suspectStart = crm.indexOf("export async function getSuspectDatesForMonth");
+    assert.ok(suspectStart > -1, "getSuspectDatesForMonth not found — has it been renamed?");
+    const suspectBody = crm.slice(suspectStart, crm.indexOf("\n}\n", suspectStart));
     assert.match(
+      suspectBody,
+      /if \(date >= todayIso\) break;/,
+      "only ENDED days may be seeded as zero; seeding future days, or today while it is still running, would lower the median and make the detector less sensitive",
+    );
+    assert.match(
+      suspectBody,
+      /const todayIso = cairoTodayIso\(\);/,
+      "and 'today' is Cairo's date: the UTC date is still yesterday for the first hours of every Cairo day",
+    );
+    assert.doesNotMatch(suspectBody, /toISOString\(\)\.slice\(0, 10\)/, "never the UTC date");
+    assert.match(
+      suspectBody,
+      /if \(!date \|\| date >= todayIso\) continue;/,
+      "and today's visits so far are not counted either: a part-day count drags its weekday's median down like a zero does",
+    );
+    // The job-title read at the end of collectCrmCandidates must raise its failure. Dropping the
+    // error left an empty roster, every draft filtered out, and a scan that looked clean and empty.
+    const lastTitleRead = crm.lastIndexOf('await getSupabaseAdmin().from("employees").select("hr_id,job_title");');
+    assert.ok(lastTitleRead > 0, "the CRM scan's closing job-title read was not found — has it moved?");
+    assert.match(
+      crm.slice(lastTitleRead, lastTitleRead + 700),
+      /if \(error\) \{\s*throw new Error\(/,
+      "the last job-title read of the CRM scan must throw on a failed read, never return an empty roster",
+    );
+    assert.doesNotMatch(
       crm,
-      /if \(date > todayIso\) break;/,
-      "only ELAPSED days may be seeded as zero; seeding future days would lower the median and make the detector less sensitive",
+      /const \{ data \} = await getSupabaseAdmin\(\)\.from\("employees"\)/,
+      "no employees read in the CRM connector may drop its error",
     );
   }
 

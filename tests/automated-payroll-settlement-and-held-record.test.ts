@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { assemblesAgainstAppliedOnly } from "../src/lib/automated-payroll/carry-forward.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 /**
@@ -119,10 +120,16 @@ export function runAutomatedPayrollSettlementAndHeldRecordTests() {
   const assembleForRunBody = source.slice(assembleForRunStart, source.indexOf("\n}\n", assembleForRunStart));
   assert.match(
     assembleForRunBody,
-    /carryForwardForRunAssembly\(run\.id\)/,
+    /carryForwardForRunAssembly\(run\.id, \{ published: run\.phase === "published" \}\)/,
     `${path}: assembleForRun must use carryForwardForRunAssembly — after publish, ` +
-      "outstandingCarryForwardFor can no longer see the balances this run applied",
+      "outstandingCarryForwardFor can no longer see the balances this run applied — and must tell it " +
+      "when the run is published",
   );
+  // A published run that applied nothing reads nothing: the outstanding balances then belong to a
+  // LATER month, and a re-built sheet that deducted them would no longer match what the bank paid.
+  assert.equal(assemblesAgainstAppliedOnly({ appliedCount: 0, published: true }), true, "published, none applied: nothing is recovered");
+  assert.equal(assemblesAgainstAppliedOnly({ appliedCount: 0, published: false }), false, "before publish the outstanding balances are still read");
+  assert.equal(assemblesAgainstAppliedOnly({ appliedCount: 2, published: false }), true, "what the run applied always wins");
 
   // ---- HEADLINE 3: publish records who was held, for how much, and why -------------------------
   assert.match(

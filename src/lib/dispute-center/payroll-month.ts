@@ -7,7 +7,9 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 // Final means either of the two states deduction-resync.ts refuses to rewind:
 //   - the month has a PUBLISHED run (payslips out), or
 //   - its active run has Part 2 confirmed (the carry-forward ledger is settled; planDeductionResync
-//     skips it with `part2_already_confirmed`).
+//     skips it with `part2_already_confirmed`),
+// or the month has no run at all but an approved or locked SALARY BATCH: a month paid before the
+// automated payroll existed (`paidBySalaryBatch`).
 // Anything else — no run yet, or a run still in Part 1 / Part 2 — still takes a decision change
 // through the normal resync, so no refund is needed and none is made.
 
@@ -44,7 +46,24 @@ export async function payrollMonthState(monthKey: string): Promise<PayrollMonthS
     .eq("year", Number(match[1]))
     .eq("month", Number(match[2]));
   if (error) throw error;
-  return payrollMonthStateFromRuns((data ?? []) as Array<{ phase: string | null; part2_confirmed_at: string | null }>);
+  const fromRuns = payrollMonthStateFromRuns((data ?? []) as Array<{ phase: string | null; part2_confirmed_at: string | null }>);
+  if (fromRuns === "paid") return "paid";
+
+  // A MONTH WITH NO RUN CAN STILL BE PAID. January to June 2026 were paid through uploaded salary
+  // batches, before the automated payroll existed. Read from the runs alone they answered "open", so
+  // a dispute decided on one would have recommended no refund for money a payslip already took.
+  const { data: batches, error: batchError } = await getSupabaseAdmin()
+    .from("salary_batches")
+    .select("status")
+    .eq("year", Number(match[1]))
+    .eq("month", Number(match[2]));
+  if (batchError) throw batchError;
+  return paidBySalaryBatch(((batches ?? []) as Array<{ status: string | null }>).map((batch) => batch.status)) ? "paid" : "open";
+}
+
+/** Pure: a salary batch that is approved, or locked after approval, has its payslips out. */
+export function paidBySalaryBatch(statuses: ReadonlyArray<string | null>): boolean {
+  return statuses.some((status) => status === "approved" || status === "locked");
 }
 
 /**

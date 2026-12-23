@@ -212,6 +212,36 @@ export function runAutomatedPayrollDayCollisionTests() {
     "Part 2 confirm must actually run the day-collision check — the Deductions module's own gate " +
       "never runs on the payroll path, which is what let one day be charged twice",
   );
+  // A gate that cannot be acknowledged must not pass on a list it could not read: the forgiving
+  // loader answers a failed read with nobody, which here reads as "no day is charged twice".
+  assert.match(
+    part2Body,
+    /deductions: await loadConfirmedDeductionsOrThrow\(/,
+    "the gate must read through the loader that throws on a failed read",
+  );
+  // The early banner and the stale-deduction gate read the same way: a failed read is never a clean month.
+  const bodyOf = (name: string) => {
+    const start = runService.indexOf(`export async function ${name}`);
+    assert.ok(start > -1, `${name} not found — has it been renamed?`);
+    return runService.slice(start, runService.indexOf("\n}\n", start));
+  };
+  assert.match(bodyOf("getPayrollDayCollisions"), /loadConfirmedDeductionsOrThrow\(period\)/, "the early collision banner throws on a failed read");
+  assert.match(bodyOf("getModuleDrift"), /failOnUnreadDeductions: true/, "and so does the stale-deduction check");
+  const moved = runService.slice(runService.indexOf("async function moduleMovedOnStep("));
+  assert.match(moved.slice(0, moved.indexOf("\n}\n")), /failOnUnreadDeductions: true/, "and the one that opens a locked Part 1 step");
+  assert.match(
+    readFileSync("src/lib/automated-payroll/recommend.ts", "utf8"),
+    /const loadConfirmedDeductions = input\.failOnUnreadDeductions \? loadConfirmedDeductionsOrThrow : loadConfirmedDeductionsOrNobody;/,
+    "which picks the throwing loader for every step it rebuilds",
+  );
+  const throwing = readFileSync("src/lib/automated-payroll/deductions-source.ts", "utf8");
+  const throwingStart = throwing.indexOf("export async function loadConfirmedDeductionsOrThrow");
+  assert.ok(throwingStart > -1, "loadConfirmedDeductionsOrThrow not found — has it been renamed?");
+  const throwingBody = throwing.slice(throwingStart);
+  assert.ok(
+    !/\bcatch\b/.test(throwingBody.slice(0, throwingBody.indexOf("\n}\n"))),
+    "and that loader must not swallow the error it exists to raise",
+  );
   assert.match(
     part2Body,
     /dayCollisions\.length > 0[\s\S]{0,200}?throw new Error\(/,

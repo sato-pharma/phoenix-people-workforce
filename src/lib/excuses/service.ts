@@ -1183,7 +1183,8 @@ export function isExcusesSchemaMissing(error: unknown) {
 }
 
 export async function runExcuseSlaDaily(): Promise<{ processed: number; errors: number }> {
-  const today = new Date().toISOString().slice(0, 10);
+  // CAIRO's day: the once-a-day key below. The UTC date is still yesterday until 02:00 or 03:00 Cairo.
+  const today = currentCairoDateOnlyIso();
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from("v2_excuse_requests")
