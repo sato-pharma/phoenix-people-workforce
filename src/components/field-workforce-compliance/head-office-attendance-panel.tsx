@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { fingerprintReportDayHref } from "@/lib/attendance/fingerprint-report-link";
 import type {
   HeadOfficeAttendanceCalendarResult,
   HeadOfficeDayCell,
@@ -13,6 +14,8 @@ import type {
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 
 type ApiResponse = {
+  /** Whether this viewer can open the Fingerprint Report a day cell links to — the route decides. */
+  canOpenFingerprintReport?: boolean;
   data?: HeadOfficeAttendanceCalendarResult;
   error?: string;
   message?: string;
@@ -56,30 +59,38 @@ const STATUS_LETTER: Record<HeadOfficeDayStatus, string> = {
   weekly_off: "O",
 };
 
-function cellTooltip(cell: HeadOfficeDayCell): string {
+// A punched or missing day opens that person's day on the Fingerprint Report — the company screen
+// that lists a day's punches. The "attendance passport" these cells used to name was removed with
+// the weekly attendance digest on 22 Jul 2026, so every click since then was a Not Found page.
+// The words promise a click only to a viewer the route says can open that report.
+const OPENS_REPORT = " — click to open this day in the Fingerprint Report";
+
+function cellTooltip(cell: HeadOfficeDayCell, opensReport: boolean): string {
+  const click = opensReport ? OPENS_REPORT : "";
   if (cell.status === "present") {
     const range = cell.firstPunchTime && cell.lastPunchTime ? `${cell.firstPunchTime}–${cell.lastPunchTime}` : cell.firstPunchTime ?? "";
-    return `Punched in${range ? ` (${range})` : ""} — click to open the attendance passport`;
+    return `Punched in${range ? ` (${range})` : ""}${click}`;
   }
-  if (cell.status === "missing") return "Expected working day, no fingerprint punch recorded — click to open the attendance passport";
+  if (cell.status === "missing") return `Expected working day, no fingerprint punch recorded${click}`;
   if (cell.status === "exception") return "Approved leave / attendance exception this day";
   if (cell.status === "holiday") return cell.holidayName ? `Public holiday: ${cell.holidayName}` : "Public holiday";
   if (cell.status === "weekly_off") return "Weekly off";
   return "Not yet occurred";
 }
 
-function HeadOfficeDayCellView({ cell, hrId }: { cell: HeadOfficeDayCell; hrId: string }) {
+function HeadOfficeDayCellView({ canOpenFingerprintReport, cell, hrId }: { canOpenFingerprintReport: boolean; cell: HeadOfficeDayCell; hrId: string }) {
   const baseClass = cn(
     "relative flex h-10 w-full items-center justify-center rounded-lg border text-xs font-black",
     STATUS_CLASS[cell.status],
   );
-  const tooltip = cellTooltip(cell);
-  if (cell.status === "present" || cell.status === "missing") {
+  const opensReport = canOpenFingerprintReport && (cell.status === "present" || cell.status === "missing");
+  const tooltip = cellTooltip(cell, opensReport);
+  if (opensReport) {
     return (
       <Link
         aria-label={`${hrId} ${cell.dateIso}: ${tooltip}`}
         className={cn(baseClass, "transition hover:ring-2 hover:ring-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-300")}
-        href={`/admin/attendance/passport/${encodeURIComponent(hrId)}`}
+        href={fingerprintReportDayHref({ dateIso: cell.dateIso, hrId })}
         title={tooltip}
       >
         {STATUS_LETTER[cell.status]}
@@ -104,11 +115,12 @@ function LegendChip({ children, className, label }: { children: string; classNam
   );
 }
 
-function HeadOfficeLegend() {
+function HeadOfficeLegend({ canOpenFingerprintReport }: { canOpenFingerprintReport: boolean }) {
+  const click = canOpenFingerprintReport ? " (click to open the Fingerprint Report)" : "";
   return (
     <div className="flex flex-wrap gap-2">
-      <LegendChip className={STATUS_CLASS.present} label="Punched in (click to open passport)">P</LegendChip>
-      <LegendChip className={STATUS_CLASS.missing} label="Expected but no punch (click to open passport)">M</LegendChip>
+      <LegendChip className={STATUS_CLASS.present} label={`Punched in${click}`}>P</LegendChip>
+      <LegendChip className={STATUS_CLASS.missing} label={`Expected but no punch${click}`}>M</LegendChip>
       <LegendChip className={STATUS_CLASS.exception} label="Approved leave / exception">E</LegendChip>
       <LegendChip className={STATUS_CLASS.weekly_off} label="Weekly off">O</LegendChip>
       <LegendChip className={STATUS_CLASS.holiday} label="Public holiday">H</LegendChip>
@@ -116,7 +128,13 @@ function HeadOfficeLegend() {
   );
 }
 
-function EmployeeAttendanceRow({ employee }: { employee: HeadOfficeAttendanceCalendarResult["employees"][number] }) {
+function EmployeeAttendanceRow({
+  canOpenFingerprintReport,
+  employee,
+}: {
+  canOpenFingerprintReport: boolean;
+  employee: HeadOfficeAttendanceCalendarResult["employees"][number];
+}) {
   const monthColumns = { gridTemplateColumns: `repeat(${employee.timeline.length}, minmax(0, 1fr))` };
   return (
     <Card className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -150,7 +168,7 @@ function EmployeeAttendanceRow({ employee }: { employee: HeadOfficeAttendanceCal
         </div>
         <div className="mt-1 grid gap-1" style={monthColumns}>
           {employee.timeline.map((cell) => (
-            <HeadOfficeDayCellView cell={cell} hrId={employee.hrId} key={cell.dateIso} />
+            <HeadOfficeDayCellView canOpenFingerprintReport={canOpenFingerprintReport} cell={cell} hrId={employee.hrId} key={cell.dateIso} />
           ))}
         </div>
       </div>
@@ -172,6 +190,7 @@ export function HeadOfficeAttendancePanel() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<HeadOfficeAttendanceCalendarResult | null>(null);
+  const [canOpenFingerprintReport, setCanOpenFingerprintReport] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -183,8 +202,12 @@ export function HeadOfficeAttendancePanel() {
         const response = await fetch(`/api/admin/field-workforce-compliance/head-office-attendance?month=${month}&year=${year}`);
         const payload = (await response.json()) as ApiResponse;
         if (!active) return;
-        if (payload.success && payload.data) setResult(payload.data);
-        else setError(payload.message ?? payload.error ?? "Head Office attendance could not be loaded.");
+        if (payload.success && payload.data) {
+          setResult(payload.data);
+          setCanOpenFingerprintReport(payload.canOpenFingerprintReport === true);
+        } else {
+          setError(payload.message ?? payload.error ?? "Head Office attendance could not be loaded.");
+        }
       } catch (caught) {
         if (active) setError(caught instanceof Error ? caught.message : "Head Office attendance could not be loaded.");
       } finally {
@@ -219,8 +242,10 @@ export function HeadOfficeAttendancePanel() {
           <div>
             <p className="text-sm font-black text-slate-950">Head Office Attendance — {MONTH_LABELS[month - 1]} {year}</p>
             <p className="mt-1 text-xs font-semibold text-slate-500">
-              Fingerprint-based office attendance for device-mapped staff outside the field force. Click a punched or
-              missing day to open that employee&apos;s attendance passport.
+              Fingerprint-based office attendance for device-mapped staff outside the field force.
+              {canOpenFingerprintReport
+                ? " Click a punched or missing day to open that employee's day in the Fingerprint Report."
+                : null}
             </p>
           </div>
           <div className="flex items-center gap-1.5">
@@ -253,7 +278,7 @@ export function HeadOfficeAttendancePanel() {
         />
       </Card>
 
-      <HeadOfficeLegend />
+      <HeadOfficeLegend canOpenFingerprintReport={canOpenFingerprintReport} />
 
       {holidayCalendarReachable ? null : (
         <Card className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-900">
@@ -277,7 +302,7 @@ export function HeadOfficeAttendancePanel() {
           <p className="text-xs font-bold text-slate-500">Showing {filtered.length} of {employees.length} people</p>
           <div className="space-y-3">
             {filtered.map((employee) => (
-              <EmployeeAttendanceRow employee={employee} key={employee.hrId} />
+              <EmployeeAttendanceRow canOpenFingerprintReport={canOpenFingerprintReport} employee={employee} key={employee.hrId} />
             ))}
           </div>
         </>

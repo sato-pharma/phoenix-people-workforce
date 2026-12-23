@@ -17,6 +17,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { supportAttachmentViews } from "@/lib/support-requests/attachment-rules";
 import { resolveSupportAttachmentUploads } from "@/lib/support-requests/attachments";
 import {
+  SUPPORT_ADMIN_REVIEW_URL,
   SUPPORT_REQUEST_STATUSES,
   type CreateSupportRequestInput,
   type CreateSupportRequestResult,
@@ -43,8 +44,6 @@ export type {
   SupportRequestRow,
   SupportRequestStatus,
 };
-
-const SUPPORT_ADMIN_REVIEW_URL = "/admin/notifications";
 
 type HrRecipient = { email: string | null; hrId: string | null; userId: string | null };
 

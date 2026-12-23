@@ -10,6 +10,18 @@ export const SUPPORT_REQUEST_STATUSES = ["Pending", "In Progress", "Resolved", "
 export type SupportRequestStatus = (typeof SUPPORT_REQUEST_STATUSES)[number];
 
 /**
+ * Where HR reviews support requests (app/(admin)/admin/support-requests/page.tsx) — the address
+ * behind the button on every "New HR support request" notice.
+ *
+ * It was "/admin/notifications" until 23 Dec 2026, an address with no page (only
+ * /admin/notifications/email, /email-tracking and /telegram exist), so the button opened Not Found.
+ * Notices stored before then still carry the old address; `notificationHrefForViewerRole`
+ * (src/lib/notifications/hrefs.ts) sends them here when they are read. It lives in this file, which
+ * imports nothing, so that reader can take it without pulling in the service.
+ */
+export const SUPPORT_ADMIN_REVIEW_URL = "/admin/support-requests";
+
+/**
  * One file on a request, as a page sees it. `fileId` opens the stored file through
  * /api/support/requests/<id>/attachments/<fileId>; it is null for an entry that holds a name only
  * (the form sent names and no files until 7 Dec 2026), which a page shows as never uploaded.

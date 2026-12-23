@@ -1,7 +1,4 @@
 import assert from "node:assert/strict";
-import { readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import {
   adminNavigationSections,
@@ -9,7 +6,7 @@ import {
   hrNavigationSections,
   hubPageItemGroups,
 } from "../src/config/system-navigation.ts";
-import { hrNamespaceRemainder, isHrRewritablePath } from "../src/lib/navigation/shell-headers.ts";
+import { pageRoutes, resolvesToPage } from "./support/page-routes.ts";
 
 /**
  * Every row the sidebar renders, and every hub card behind it, must point at a page that exists.
@@ -59,57 +56,11 @@ import { hrNamespaceRemainder, isHrRewritablePath } from "../src/lib/navigation/
  * `?view=` is read by the page, not the router. A redirect source is NOT accepted as a resolution:
  * a rail row should open the real page, not bounce through a 308 kept alive for links already sent
  * to people. A row that legitimately needs a redirect should be repointed at the destination.
+ *
+ * The route table and the resolver (`pageRoutes`, `resolvesToPage`) live in
+ * `tests/support/page-routes.ts` since 23 Dec 2026, so a link outside these catalogues can be asked
+ * the same question by the same code.
  */
-
-const repoRoot = fileURLToPath(new URL("..", import.meta.url));
-
-/** Every page URL the app can serve, derived from the files rather than from a list. */
-function pageRoutes(): Set<string> {
-  const routes = new Set<string>();
-  const walk = (dir: string, url: string) => {
-    let entries: string[];
-    try {
-      entries = readdirSync(dir);
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      const full = join(dir, entry);
-      if (statSync(full).isDirectory()) {
-        // Route groups — `(admin)`, `(desks)` — organise files without appearing in the URL, and
-        // `@modal` parallel routes / `_private` folders are not URL segments either.
-        const isGroup = entry.startsWith("(") && entry.endsWith(")");
-        const isNonSegment = entry.startsWith("@") || entry.startsWith("_");
-        walk(full, isGroup || isNonSegment ? url : `${url}/${entry}`);
-      } else if (/^page\.tsx?$/.test(entry)) {
-        routes.add(url || "/");
-      }
-    }
-  };
-  walk(join(repoRoot, "app"), "");
-  return routes;
-}
-
-function resolvesToPage(href: string, routes: Set<string>): boolean {
-  // The query and the fragment come off FIRST, and not for tidiness: `isHrRewritablePath("/hr?x=1")`
-  // is false — that address equals neither `/hr` nor anything starting `/hr/` — so testing the raw
-  // href would read a namespace row as an ordinary one and report it dead. The router matches the
-  // pathname alone; `?view=` is read by the page.
-  const pathname = href.split("?")[0].split("#")[0];
-  // `/hr/employees` is served by `/employees` — see the namespace note above. The predicate is
-  // `isHrRewritablePath`, never `isHrNamespacePath`: `/hr/api/**` is deliberately NOT rewritten, so
-  // stripping its prefix would resolve an address nothing serves.
-  const address = isHrRewritablePath(pathname) ? hrNamespaceRemainder(pathname) : pathname;
-  const segments = address.replace(/\/+$/, "").split("/").filter(Boolean);
-  if (segments.length === 0) return routes.has("/");
-  for (const candidate of routes) {
-    const parts = candidate.split("/").filter(Boolean);
-    if (parts.length !== segments.length) continue;
-    // `[hrId]` is an App Router dynamic segment and matches whatever the row put there.
-    if (parts.every((part, i) => part.startsWith("[") || part === segments[i])) return true;
-  }
-  return false;
-}
 
 export function runNavHrefsResolveTests() {
   const routes = pageRoutes();
