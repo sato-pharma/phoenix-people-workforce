@@ -8,16 +8,13 @@
 // answer not taken costs one more look at the list. So every word has to be accounted for ("not Cairo" is not
 // Cairo), two rows named is no answer, and a number on the edge of two bands is no answer.
 
-import { normalizeArabic, placeAliases } from "@/lib/geo/egypt-locations";
+import { containsArabic, normalizeArabic, placeAliases } from "@/lib/geo/egypt-locations";
 import {
   candidateRegionForGovernorate,
   foreignCountryForGovernorate,
-  type CandidateRegionCode,
 } from "@/lib/recruitment/candidate-region";
 import {
   classifyRowId,
-  OTHER_ROW_VALUE,
-  parseClassifyRowId,
   TYPED_ROLE_ANSWER_MAX_CHARS,
   TYPED_ROLE_ANSWER_MAX_WORDS,
   type CandidateBackgroundCode,
@@ -34,7 +31,8 @@ export function foldTyped(raw: string): string {
     .normalize("NFKD")
     .replace(/[̀-ͯ'’`]/g, "")
     .replace(/(\d)[.,٫](\d{1,2})(?!\d)/g, "$1.$2")
-    .replace(/(\d)[,٬](\d{3})(?!\d)/g, "$1$2")
+    // "1,200" and "1.200" are the same thousand.
+    .replace(/(?<=\d)[.,٬](?=\d{3}(?!\d))/g, "")
     .replace(/[^\p{L}\p{N}.]+|\.(?!\d)|(?<!\d)\./gu, " ")
     .replace(/(\p{L})(\d)|(\d)(\p{L})/gu, "$1$3 $2$4")
     .replace(/\bcentre\b/g, "center")
@@ -56,6 +54,11 @@ const DEGREE_FILLERS = wordSet(
     + "cairo ain shams alexandria alex helwan mansoura tanta zagazig assiut minia minya beni suef sohag fayoum benha azhar al el kafr sheikh "
     + "october 6 misr msa mti modern future british german egyptian russian new giza delta sinai badr nahda "
     + "انا خريج خريجه كليه جامعه بكالوريوس القاهره عين شمس الاسكندريه حلوان المنصوره طنطا الزقازيق اسيوط المنيا الازهر",
+);
+/** "I am", "Dr": what comes next is a name, unless one of the words below leads to a place. */
+const INTRODUCES = wordSet("i am im dr انا دكتور");
+const LEADS_TO_A_PLACE = wordSet(
+  "in at from live living to work would want like prefer region area governorate city في من ساكن عايز عاوز اشتغل محافظه منطقه مدينه",
 );
 const NUMBER_FILLERS = wordSet("i have of experience about around old age am im my is خبره عندي حوالي عمري");
 const YEAR = wordSet("year years yr yrs سنه سنين سنوات عام اعوام");
@@ -103,7 +106,6 @@ function theOneNamed(typed: string, book: PhraseBook, fillers: ReadonlySet<strin
 }
 
 const withoutArticle = (name: string) => name.replace(/^(el|al) /, "").replace(/^ال(?=\p{L}{3})/u, "");
-const isGovernorate = (name: string) => placeAliases.some((place) => withoutArticle(foldTyped(place.label)) === withoutArticle(name));
 
 /** The names a row carries: its title, the parts of it, and the places written in its brackets. */
 function namesOf(row: ClassifyRow): string[] {
@@ -111,9 +113,8 @@ function namesOf(row: ClassifyRow): string[] {
   const pieces = [row.title, ...row.title.split(/ - |[/()-]/), description, ...description.split(/ - |[·,()]/)];
   return pieces.flatMap((piece) => {
     const name = foldTyped(piece).replace(/^or /, "");
-    // "Obour City" is also typed "Obour"; "Assiut City" is not, because Assiut is the whole governorate.
     const short = name.replace(/ city$/, "");
-    return [name, withoutArticle(name), ...(isGovernorate(short) ? [] : [short, withoutArticle(short)])];
+    return [name, withoutArticle(name), short, withoutArticle(short)];
   }).filter((name) => /\p{L}/u.test(name));
 }
 
@@ -135,11 +136,33 @@ function bookOfRows(rows: readonly ClassifyRow[]): PhraseBook {
   return book;
 }
 
+const spellings = (name: string) => [...new Set([foldTyped(name), withoutArticle(foldTyped(name))])];
+
+/** One town's names stand together in the list, the Arabic ones and then the English ones. */
+function townsOf(aliases: readonly string[]): string[][] {
+  const towns: string[][] = [];
+  let before = "";
+  for (const alias of aliases) {
+    if (!before || (containsArabic(alias) && !containsArabic(before))) towns.push([]);
+    towns[towns.length - 1].push(...spellings(alias));
+    before = alias;
+  }
+  return towns;
+}
+
 /** The town and governorate names of Egypt, each with the governorate it is in. */
-const PLACES = placeAliases.map((place) => ({
-  label: place.label,
-  names: [...new Set([place.label, ...place.aliases].map(foldTyped).flatMap((name) => [name, withoutArticle(name)]))],
-}));
+const PLACES = placeAliases.map((place) => {
+  const towns = townsOf(place.aliases);
+  return { label: spellings(place.label), names: [...new Set([...spellings(place.label), ...towns.flat()])], region: candidateRegionForGovernorate(place.label), towns };
+});
+const PLACE_NAMES = new Set(PLACES.flatMap((place) => place.names));
+
+/** "I am Faisal", "انا ناصر", "Dr Rashid": a person, though each is a place too. Under a list of places it is no answer. */
+function introducesSomebody(typed: string): boolean {
+  const words = typed.split(" ");
+  const next = words.findIndex((word) => !INTRODUCES.has(word));
+  return next > 0 && !LEADS_TO_A_PLACE.has(words[next]);
+}
 
 /** A governorate's own name belongs to every row with a place in it: "Giza" is not one of Giza's areas. */
 function addGovernorates(book: PhraseBook, rows: readonly ClassifyRow[]): void {
@@ -148,25 +171,36 @@ function addGovernorates(book: PhraseBook, rows: readonly ClassifyRow[]): void {
       const text = foldTyped(`${row.title} ${row.description ?? ""}`);
       return place.names.some((name) => holds(text, name));
     });
-    for (const name of [foldTyped(place.label), withoutArticle(foldTyped(place.label))]) {
-      for (const row of inIt) add(book, name, row.id);
-    }
+    for (const name of place.label) for (const row of inIt) add(book, name, row.id);
   }
 }
 
-/** Every region a place is in. The company's areas and the map of Egypt disagree here and there, and then it is asked. */
+/**
+ * Every region a place is in. The company's areas and the map of Egypt disagree here and there (Maadi is on Giza's
+ * list), and then it is asked: under any of the town's names, because the company writes only the English one.
+ */
 function addPlacesToRegions(book: PhraseBook, rows: readonly ClassifyRow[], areaRows: ReadonlyMap<string, readonly ClassifyRow[]>): void {
   const offered = new Set(rows.map((row) => row.id));
   const put = (name: string, region: string) => {
     const row = classifyRowId("region", region);
     if (offered.has(row)) add(book, name, row);
   };
-  for (const place of PLACES) {
-    const region: CandidateRegionCode | null = candidateRegionForGovernorate(place.label);
-    if (region) for (const name of place.names) if (!foreignCountryForGovernorate(name)) put(name, region);
-  }
   for (const [region, areas] of areaRows) {
     for (const area of areas) for (const name of namesOf(area)) put(name.replace(/ \d$/, ""), region);
+  }
+  const byTheCompany = new Map([...book].map(([name, named]) => [name, [...named]] as const));
+  const companyRowsOf = (names: readonly string[]) => names.flatMap((name) => byTheCompany.get(name) ?? []);
+  for (const place of PLACES) {
+    if (!place.region) continue;
+    const ofTheGovernorate = companyRowsOf(place.label);
+    for (const town of [place.label, ...place.towns]) {
+      const named = [...ofTheGovernorate, ...companyRowsOf(town)];
+      for (const name of town) {
+        if (foreignCountryForGovernorate(name)) continue;
+        put(name, place.region);
+        for (const row of named) add(book, name, row);
+      }
+    }
   }
 }
 
@@ -189,8 +223,20 @@ function bandOf(title: string): Band | null {
 const inBand = (value: number, band: Band) =>
   (band.open === "from" ? value > band.from : value >= band.from) && (band.open === "to" ? value < band.to : value <= band.to);
 
-/** A bare number from here up, under a question about years of work, may as well be an age. */
+/** From here up, under a question about years of work, it may as well be their age: "عندي ٢٥ سنة" is how one says it. */
 const MAY_BE_AN_AGE = 18;
+const SAYS_EXPERIENCE = /\bexperience\b|خبره/;
+/** Outside these it is a birth year, a phone number or a price. */
+const AN_AGE = { from: 15, to: 80 };
+const MOST_YEARS_OF_WORK = 50;
+const MOST_OF_ANYTHING = 999_999;
+
+/** Whether an amount can be what the question asks for at all. */
+function canBeTheAnswer(amount: number, typed: string, question: { asksAge: boolean; inYears: boolean }): boolean {
+  if (question.asksAge) return inBand(amount, AN_AGE) && !SAYS_EXPERIENCE.test(typed);
+  if (question.inYears) return amount < MAY_BE_AN_AGE || (amount <= MOST_YEARS_OF_WORK && SAYS_EXPERIENCE.test(typed));
+  return amount <= MOST_OF_ANYTHING;
+}
 
 /** The one amount the text gives, in years where the bands are years. Null when it gives none, two, or anything else. */
 function theOneAmount(typed: string, question: { asksAge: boolean; inYears: boolean }): number | null {
@@ -205,6 +251,8 @@ function theOneAmount(typed: string, question: { asksAge: boolean; inYears: bool
       // Counted with its number below; "سنه" and "شهر" alone are one of each.
       if (unit === null && total === null && /^(سنه|شهر)$/.test(word)) [total, unit] = word === "سنه" ? [1, "year"] : [1 / 12, "month"];
     } else if (/^\d/.test(word) || NUMBER_WORDS.has(word)) {
+      // "01012345678" is a phone number.
+      if (/^0\d/.test(word)) return null;
       const value = NUMBER_WORDS.get(word) ?? Number(word);
       const next = words[at + 1] === "+half" ? words[at + 2] : words[at + 1];
       const isMonths = MONTH.has(next ?? "");
@@ -219,8 +267,7 @@ function theOneAmount(typed: string, question: { asksAge: boolean; inYears: bool
   if (total === null || !Number.isFinite(total) || total <= 0) return null;
   if (/\b(old|age)\b|عمري/.test(typed) && !question.asksAge) return null;
   if (unit !== null && !question.inYears) return null;
-  if (question.inYears && !question.asksAge && unit === null && total >= MAY_BE_AN_AGE) return null;
-  return total;
+  return canBeTheAnswer(total, typed, question) ? total : null;
 }
 
 /** Fewer bands than this and the question is not about an amount: "2 months or more" beside "Immediately". */
@@ -237,8 +284,8 @@ function bandsOf(rows: readonly ClassifyRow[]): BandRow[] | null {
 }
 
 function theBand(raw: string, typed: string, bands: readonly BandRow[], menu: Pick<ClassifyMenu, "body" | "rows">): string | null {
-  // "5+", "<3" and "15%" say more than the number in them.
-  if (/[+<>%~]/.test(raw)) return null;
+  // "5+", "≥5", "<3" and "15%" say more than the number in them.
+  if (/[+<>≤≥%~]/.test(raw)) return null;
   // "3-5" and "3 to 5" are the band itself.
   const bare = (text: string) => text.split(" ").filter((word) => word !== "to" && !YEAR.has(word)).join(" ");
   const itself = bands.filter(({ row }) => bare(foldTyped(row.title)) === bare(typed));
@@ -287,7 +334,7 @@ export function typedListAnswer(
 
   if (menu.step === "job_title") return null;
 
-  const rows = menu.rows.filter((row) => parseClassifyRowId(row.id)?.value !== OTHER_ROW_VALUE);
+  const rows = menu.rows;
   if (menu.step === "background") {
     const book: PhraseBook = new Map();
     for (const [degree, names] of DEGREES) {
@@ -296,7 +343,11 @@ export function typedListAnswer(
     }
     return theOneNamed(typed, book, [DEGREE_FILLERS]);
   }
+  const ofPlaces = menu.step === "region" || menu.step === "area" || rows.some((row) => namesOf(row).some((name) => PLACE_NAMES.has(name)));
+  if (ofPlaces && introducesSomebody(typed)) return null;
   if (menu.step === "region") {
+    // "Others please" refuses the list as "Others" does.
+    if (holds(typed, "others")) return null;
     const book = bookOfRows(rows);
     addPlacesToRegions(book, rows, areaRows);
     return theOneNamed(typed, book, [PLACE_FILLERS, REGION_FILLERS]);

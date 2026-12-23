@@ -39,14 +39,22 @@ const READ: Array<[string, Asked, Record<string, string | null>]> = [
     Cairo: "CA", "القاهرة": "CA", "I live in Cairo": "CA", "Nasr city": "CA", Mansoura: "D2", "المنصورة": "D2", Tanta: "D1", "طنطا": "D1",
     "Delta 2": "D2", "upper egypt": "UE", "6 october": "GZ", "Giza or october": "GZ", "Alex east or center": "AB", Hurghada: "OT",
     "My region is not listed": "other",
+    "مدينة نصر": "CA", "الشروق": "CA", "الهرم": "GZ", "دمنهور": "AB", "شرم الشيخ": "OT", Faisal: "GZ",
+    "انا من المنصورة": "D2", "I am from Tanta": "D1", "انا عايز القاهرة": "CA",
+    // The company and the map put it in two regions, whichever way it is written.
+    maadi: null, "المعادي": null, "حلوان": null, "شبرا الخيمة": null, "العبور": null, "مطروح": null, "مرسى مطروح": null, "marsa matruh": null, "العلمين": null,
+    // A person who says who they are.
+    "I am Faisal": null, "انا ناصر": null, "Dr. Rashid": null, "Dr Nasr": null, "I am Catherine": null, "انا دكتور ناصر": null,
+    "Others please": null, "others region": null,
     // Two regions, a refusal, a sentence, a word that is not a place, and a town the company and the map put in two regions.
     "Cairo , Giza": null, "not Cairo": null, "Upper Egypt fayoum to assuit": null, "Medical rep Cairo": null, "Any region": null, delta: null,
     Others: null, other: null, Riyadh: null, Helwan: null, "Cairo?": null, "انا بعت السي في فيه كل المعلومات": null, "": null, "🙏": null,
   }],
   ["area", areaMenu("GZ", AREAS.GZ), {
     Fayoum: "Fayoum", Haram: "Haram - Faisal", "Haram or Faisal": "Haram - Faisal", Dokki: "Dokki - Mohandseen - Bolak", maadi: "Helwan-Maadi",
-    October: "October -Zayed", "My area is not listed": "other", Giza: null, "All Giza": null, "Haram or Dokki": null,
+    October: "October -Zayed", "My area is not listed": "other", Giza: null, "All Giza": null, "Haram or Dokki": null, "I am Faisal": null,
   }],
+  ["area", areaMenu("CA", AREAS.CA), { Obour: "Cairo East 2", "Obour City": "Cairo East 2" }],
   ["area", areaMenu("UE", AREAS.UE), { "Sohag 1": "Sohag1", Sohag: null, Assiut: null, "نجع حمادي": null }],
   ["area", areaMenu("D1", AREAS.D1), { Tanta: "Gharbia 1 (Tanta)", "Gharbia 1": "Gharbia 1 (Tanta)", "Kafr El Sheikh": null }],
   ["degree", backgroundMenu(), {
@@ -57,12 +65,24 @@ const READ: Array<[string, Asked, Record<string, string | null>]> = [
   ["experience", experienceMenu(), {
     "4": "3_5", "٤ سنين": "3_5", "9years": "gt_5", "2 Years and half": "1_3", "2 سنه ونص": "1_3", "سنتين": "1_3", "1 year and 6 months": "1_3",
     "6 months": "lt_1", "3-5": "3_5", "1 to 3 years": "1_3", "fresh graduate": "fresh", "I have 7 years of experience": "gt_5",
+    "عندي 4 سنين": "3_5", "25 years experience": "gt_5", "خبرة ٢٠ سنه": "gt_5",
+    // How old they are, or when they were born.
+    "عندي ٢٥ سنة": null, "I am 25 years": null, "24 سنه": null, "1998": null, "1998 experience": null, "2 6 years": null, "≥4 years": null,
     // On the edge of two bands, more than it says, two numbers, an age, a price.
     "3 years": null, "3": null, "5+": null, "more than 4 years": null, "2 or 4 years": null, "21": null, "36 years old": null, "15K": null, "no experience": null, "0": null,
   }],
   ["age", extra("How old are you?", ["Under 25", "25 to 29", "30 to 34", "35 to 39", "40 or older"]), {
-    "23": "Under 25", "25": "25 to 29", "عمري 28": "25 to 29", "36 years old": "35 to 39", "43": "40 or older", "29.5": null, "15K": null,
+    "23": "Under 25", "25": "25 to 29", "عمري 28": "25 to 29", "36 years old": "35 to 39", "43": "40 or older", "29.5": null, "15K": null, "80": "40 or older",
+    "1998": null, "عام 1995": null, "01012345678": null, "7": null, "25 years of experience": null,
   }],
+  ["how many employees", extra("How many employees did you handle personnel work for?", ["Under 50", "50 to 150", "150 to 300", "More than 300"]), {
+    "40": "Under 50", "1.200": "More than 300", "1,200": "More than 300", "1998": "More than 300", "01012345678": null, "1012345678": null, "150": null,
+  }],
+  ["where they live", extra("Which area do you live in?", ["Nasr City", "Maadi / Helwan", "Giza side"]), {
+    "nasr city": "Nasr City", "I live in Maadi": "Maadi / Helwan", "I am Nasr": null, "Dr Helwan": null,
+  }],
+  ["English", extra("How comfortable are you with English?", ["Fluent", "Good", "Basic"]), { "I am fluent": "Fluent" }],
+  ["a word in two answers", extra("What did you do?", ["Sales - retail", "Sales manager"]), { sales: null, retail: "Sales - retail" }],
   ["how many people", extra("How many people have you led?", ["None yet", "1 to 5", "6 to 10", "11 to 20", "More than 20"]), {
     "5": "1 to 5", "25": "More than 20", "4 years": null, "20+": null,
   }],

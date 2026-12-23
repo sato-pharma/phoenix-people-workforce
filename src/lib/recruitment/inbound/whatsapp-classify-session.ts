@@ -1254,7 +1254,7 @@ async function rowTheyNamed(session: OpenSessionRow, message: TypedMessage): Pro
   if (menu.step === "job_title") {
     const family = typedRoleAnswerFamily(message.text, menu.rows);
     if (family) return { step: "job_title", value: family };
-  } else if (tooSoonToAnswer(session, message.sentAt)) return null;
+  }
   return parseClassifyRowId(typedListAnswer(message.text, menu, menu.step === "region" ? await areaRowsByRegion() : undefined));
 }
 
@@ -1309,6 +1309,9 @@ export async function handleClassifyText(input: {
     }
     // Sent with the message that brought the question ("I can't open it" + "sorry"), so not its answer.
     if (writtenBeforeTheQuestion(session, input.sentAt)) return "asked_in_chat";
+    // "4 years" and "thank you" sent together, or "4 years" delivered twice: the second one is not their salary. Only
+    // the role can be named before its list is read, with the CV that brings it.
+    if (session.step !== "job_title" && tooSoonToAnswer(session, input.sentAt)) return "not_awaiting_text";
 
     const answered = async (answer: { after: BuiltInQuestionKey; patch: Record<string, string> }) =>
       (await advanceAfterBuiltIn({ ...answer, phoneNumberId: input.phoneNumberId, session })) === "out_of_step"
@@ -1331,7 +1334,8 @@ export async function handleClassifyText(input: {
       session.step === "region_other" ||
       session.step === "area_other" ||
       session.step === "salary";
-    if (!awaitingText) return "not_awaiting_text";
+    // "Thank you" is no degree and no salary: the question is still the last thing on their screen.
+    if (!awaitingText || isPlainAcknowledgement(input.text)) return "not_awaiting_text";
 
     const withPhone = { ...session, phone_number_id: session.phone_number_id ?? input.phoneNumberId };
 

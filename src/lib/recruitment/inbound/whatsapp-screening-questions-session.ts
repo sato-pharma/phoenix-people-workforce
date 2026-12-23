@@ -24,6 +24,7 @@ import {
 } from "@/lib/recruitment/inbound/whatsapp-classify-session";
 import { SESSION_COLUMNS, type SessionRow } from "@/lib/recruitment/inbound/whatsapp-classify-session-row";
 import { conversationHold } from "@/lib/recruitment/inbound/whatsapp-conversation-hold";
+import { isPlainAcknowledgement } from "@/lib/recruitment/inbound/whatsapp-form-waiting";
 import { typedListAnswer } from "@/lib/recruitment/inbound/whatsapp-typed-list-answer";
 import { linkSessionsToCandidates } from "@/lib/recruitment/inbound/whatsapp-session-link";
 import { recomputeCompleteness } from "@/lib/recruitment/workspace/completeness";
@@ -199,6 +200,20 @@ async function loadOpenExtraSession(waId: string): Promise<ExtraSessionRow | nul
 
 // ── Starting the loop, once the fixed six finish ────────────────────────────────────────────────
 
+/** The answers a conversation holds. Read twice before giving up: without them, a question they answered is asked again. */
+async function answersHeld(sessionId: string): Promise<Record<string, string>> {
+  const read = () => recruitmentDb().from(SESSIONS_TABLE).select("extra_answers").eq("id", sessionId).maybeSingle();
+  let { data, error } = await read();
+  if (error) ({ data, error } = await read());
+  if (error) {
+    logError("The answers a WhatsApp conversation holds could not be read, so its questions start from the first", {
+      error,
+      labels: { event: "whatsapp_extra_answers_read_failed" },
+    });
+  }
+  return (data as { extra_answers: Record<string, string> | null } | null)?.extra_answers ?? {};
+}
+
 /**
  * Called from whatsapp-classify-session.ts's salary branch instead of finishSession, exactly when
  * at least one active question exists at that moment. Parks the session on `extra` and asks the
@@ -214,11 +229,7 @@ export async function startExtraQuestionLoop(
   // the answers already on the candidate (whatsapp-classify-resume-plan.ts), so those are stepped
   // over; a fresh one holds none and starts at the top, exactly as before.
   const supabase = recruitmentDb();
-  const { data: held } = await supabase.from(SESSIONS_TABLE).select("extra_answers").eq("id", session.id).maybeSingle();
-  const answered = ((held as { extra_answers: Record<string, string> | null } | null)?.extra_answers ?? {}) as Record<
-    string,
-    string
-  >;
+  const answered = await answersHeld(session.id);
   const first = nextActiveQuestion(activeQuestions, new Set(Object.keys(answered)), answered);
   const withPhone = { ...session, phone_number_id: session.phone_number_id ?? fallbackPhoneNumberId };
   if (!first) {
@@ -255,9 +266,18 @@ export async function resendExtraQuestion(session: SessionRow, questionKey: stri
 
 /**
  * They answered a question that was deleted since, so there is nothing to keep the answer under and the next
- * one is asked. Only one message can do it: the one that finds the conversation still on that question.
+ * one is asked. Only one message can do it: the one that finds the conversation still on that question. `held` when
+ * they are talking to somebody from HR or were decided on, which askAgain knows how to leave alone or end.
  */
-async function moveOnFromDeleted(session: ExtraSessionRow, questionKey: string, phoneNumberId: string | null): Promise<"advanced" | "already_answered"> {
+async function moveOnFromDeleted(
+  session: ExtraSessionRow,
+  questionKey: string,
+  phoneNumberId: string | null,
+): Promise<"advanced" | "already_answered" | "held"> {
+  if (await conversationHold(session)) {
+    await askAgain(session, phoneNumberId);
+    return "held";
+  }
   const { data, error } = await recruitmentDb()
     .from(SESSIONS_TABLE)
     .update({ extra_current_question_key: null, updated_at: new Date().toISOString() })
@@ -352,7 +372,10 @@ export async function handleExtraQuestionReply(input: {
     }
 
     const currentQuestion = await getQuestionByKey(parsed.questionKey);
-    if (!currentQuestion) return await moveOnFromDeleted(session, parsed.questionKey, input.phoneNumberId);
+    if (!currentQuestion) {
+      const moved = await moveOnFromDeleted(session, parsed.questionKey, input.phoneNumberId);
+      return moved === "held" ? "not_awaiting_this" : moved;
+    }
 
     // Scoped to what this applicant tapped as their role, not to the whole active list. A question
     // added for another seat between two of their replies must not appear mid-conversation.
@@ -414,18 +437,21 @@ export async function handleExtraQuestionText(input: {
     if (session.step !== "extra" || !session.extra_current_question_key) return "not_awaiting_text";
     // The one-page form is what they were last sent; this question has not been asked yet.
     if (session.form_waiting) return "not_awaiting_text";
+    // Sent with the answer before it, or that answer delivered twice.
+    if (tooSoonToAnswer(session, input.sentAt)) return "not_awaiting_text";
 
     const currentQuestion = await getQuestionByKey(session.extra_current_question_key);
-    if (!currentQuestion) return await moveOnFromDeleted(session, session.extra_current_question_key, input.phoneNumberId);
+    if (!currentQuestion) {
+      const moved = await moveOnFromDeleted(session, session.extra_current_question_key, input.phoneNumberId);
+      return moved === "held" ? "not_awaiting_text" : moved;
+    }
 
     let answer: Parameters<typeof decideNextExtraStep>[0]["answer"] = { kind: "typed", text: input.text };
     if (currentQuestion.kind === "tappable") {
-      const row = tooSoonToAnswer(session, input.sentAt)
-        ? null
-        : parseExtraQuestionRowId(typedListAnswer(input.text, buildExtraQuestionMenu(currentQuestion)));
+      const row = parseExtraQuestionRowId(typedListAnswer(input.text, buildExtraQuestionMenu(currentQuestion)));
       if (!row || (await conversationHold(session))) return await sendTheListAgain(session, input);
       answer = { kind: "tapped", value: row.value };
-    }
+    } else if (isPlainAcknowledgement(input.text)) return "not_awaiting_text";
 
     const activeQuestions = await listActiveScreeningQuestions(session.job_title_family);
     const decision = decideNextExtraStep({

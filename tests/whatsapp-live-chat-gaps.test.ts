@@ -24,6 +24,7 @@ const outcomeOf = async (standIn: StandIn, act: () => Promise<unknown>) => {
 };
 const linked = { applied_candidate_id: CANDIDATE_ID, job_title_family: "medical_rep" };
 const EXTRA = { ...linked, step: "extra" };
+const FROM_HR: Row = { contact_wa_id: WA_ID, direction: "outbound", origin: "inbox", sent_at: secondsAgo(60), sent_by_hr_id: "T-1", template_name: null };
 
 /** A question retired or deleted while somebody was on it brings the next one, or the closing line. */
 async function aQuestionHeTookAway(): Promise<void> {
@@ -61,6 +62,72 @@ async function aQuestionHeTookAway(): Promise<void> {
       assert.deepEqual((await Promise.all([act(), act()])).sort(), ["advanced", "already_answered"], why);
     });
     assert.deepEqual(bodies(seen), ["Question cairo?"], `${why} twice at once, it comes once`);
+
+    // Somebody from HR is talking to them, or they were turned down.
+    const withHr = on("car", [cairo, notice]);
+    withHr.tables.whatsapp_inbox_messages = [FROM_HR];
+    const before = structuredClone(row(withHr));
+    const quiet = why === "typed" ? "not_awaiting_text" : "not_awaiting_this";
+    assert.deepEqual(await outcomeOf(withHr, act), { outcome: quiet, sent: [] }, `${why} while HR writes`);
+    assert.deepEqual(row(withHr), before);
+    const turnedDown = on("car", [cairo, notice]);
+    Object.assign(turnedDown.tables.ats_candidates[0], { status: "rejected", status_changed_at: secondsAgo(60) });
+    assert.deepEqual(await outcomeOf(turnedDown, act), { outcome: quiet, sent: [] }, `${why} after a rejection`);
+    assert.ok(row(turnedDown).completed_at, "and that ends it");
+  }
+
+  // One failed read of what they answered does not ask it again.
+  const answered = chat({ ...linked, extra_answers: { car: "Yes" }, step: "salary" }, { candidate: {} });
+  let failed = 0;
+  answered.failReads = {
+    [SESSIONS]: (seen) => (seen.params.get("select") === "extra_answers" && (failed += 1) === 1 ? { body: { message: "down" }, status: 500 } : null),
+  };
+  assert.deepEqual((await outcomeOf(answered, () => says("12000"))).sent, ["Question cairo?"]);
+  assert.ok(failed > 1, "it was read again");
+}
+
+/** What they send with an answer, or that answer delivered twice, is never the answer to the question it brought. */
+async function sentWithTheAnswerBefore(): Promise<void> {
+  const at = (step: string, over: Row = {}) => chat({ ...linked, step, ...over }, { candidate: {} });
+  const now = () => secondsAgo(0);
+  for (const [step, answer, then, next, held] of [
+    ["experience", "4 years", "Thank you so much, I sent my CV", "salary", "expected_salary"],
+    ["experience", "4 years", "4 years", "salary", "expected_salary"],
+    ["job_title", "Other", "Other", "job_title_other", "job_title_other_text"],
+    ["background", "Other", "Other", "background_other", "background_other_text"],
+    ["region", "My region is not listed", "My region is not listed", "region_other", "region_other_text"],
+  ] as Array<[string, string, string, string, string]>) {
+    const standIn = at(step, step === "job_title" ? { job_title_family: null } : {});
+    const seen = await run(standIn, async () => {
+      assert.equal(await says(answer, now()), "advanced", answer);
+      assert.equal(await says(then, now()), "not_awaiting_text", `"${answer}", then "${then}"`);
+      assert.deepEqual([row(standIn).step, row(standIn)[held]], [next, null], `"${answer}", then "${then}"`);
+      // Said once they have read it, it is.
+      row(standIn).updated_at = secondsAgo(5);
+      assert.equal(await says("Something else", now()), "advanced");
+      assert.equal(row(standIn)[held], "Something else");
+    });
+    assert.ok(kinds(seen).length >= 2);
+  }
+
+  const gate = chat({ ...EXTRA, extra_answers: { car: "Yes" }, extra_current_question_key: "cairo" }, { candidate: {} });
+  await run(gate, async () => {
+    assert.equal(await saysToExtra("Yes", now()), "advanced");
+    assert.equal(await saysToExtra("I have a car", now()), "not_awaiting_text");
+    assert.deepEqual(row(gate).extra_answers, { cairo: "Yes", car: "Yes" });
+    assert.equal(row(gate).completed_at, null);
+    row(gate).updated_at = secondsAgo(5);
+    assert.equal(await saysToExtra("Two weeks", now()), "completed");
+  });
+
+  // However late, a thank-you is no salary and no notice period.
+  for (const text of ["Thank you", "شكرا", "👍"]) {
+    const salary = at("salary");
+    assert.deepEqual(await outcomeOf(salary, () => says(text)), { outcome: "not_awaiting_text", sent: [] }, text);
+    assert.deepEqual([row(salary).step, row(salary).expected_salary], ["salary", null], text);
+    const notice = chat({ ...EXTRA, extra_current_question_key: "notice" }, { candidate: {} });
+    assert.deepEqual(await outcomeOf(notice, () => saysToExtra(text)), { outcome: "not_awaiting_text", sent: [] }, text);
+    assert.deepEqual([row(notice).extra_answers, row(notice).completed_at], [{}, null], text);
   }
 }
 
@@ -98,8 +165,11 @@ async function aListAnsweredInWords(): Promise<void> {
   const at = (step: string, over: Row = {}) => chat({ ...linked, step, ...over }, { candidate: {} });
   for (const [step, typed, held, next, over] of [
     ["job_title", "Medical representative", { job_title_family: "medical_rep" }, "background", { job_title_family: null }],
+    ["job_title", "Medical rep Cairo", { job_title_family: "medical_rep" }, "background", { job_title_family: null }],
     ["background", "كلية الصيدلة", { background: "pharmacy" }, "region", {}],
     ["region", "Nasr city", { region_code: "CA" }, "area", {}],
+    // On one of his areas, and on no map of towns.
+    ["region", "Roxy", { region_code: "CA" }, "area", {}],
     ["area", "heliopolis", { area_name: "Heliopolis" }, "experience", { region_code: "CA" }],
     ["experience", "٤ سنين", { experience: "3_5" }, "salary", {}],
     ["background", "Other", { background: "other" }, "background_other", {}],
@@ -145,9 +215,8 @@ async function aListAnsweredInWords(): Promise<void> {
   assert.deepEqual(await outcomeOf(early, () => saysToExtra("yes", secondsAgo(0))), { outcome: "not_awaiting_text", sent: [] }, "nor is a yes sent before his question an answer to it");
 
   // Somebody from HR is talking to them: "Cairo" is for that person.
-  const fromHr: Row = { contact_wa_id: WA_ID, direction: "outbound", origin: "inbox", sent_at: secondsAgo(60), sent_by_hr_id: "T-1", template_name: null };
   for (const [standIn, act] of [[at("region"), () => says("Cairo")], [onCar(), () => saysToExtra("yes")]] as Array<[StandIn, () => Promise<unknown>]>) {
-    standIn.tables.whatsapp_inbox_messages = [fromHr];
+    standIn.tables.whatsapp_inbox_messages = [FROM_HR];
     const before = structuredClone(row(standIn));
     assert.deepEqual(await outcomeOf(standIn, act), { outcome: "not_awaiting_text", sent: [] });
     assert.deepEqual(row(standIn), before);
@@ -171,6 +240,18 @@ async function aListAnsweredInWords(): Promise<void> {
     assert.equal(await writes("Cairo"), "advanced");
     assert.equal(await writes("any news about it?"), "asked_again", "another question, asked once so far");
   });
+  // Counted: what reached this person, in the last ten minutes.
+  const sent = (id: string, over: Row = {}): Row => ({ body: "Which region?", created_at: secondsAgo(120), ok: true, provider_message_id: id, to_wa_id: WA_ID, ...over });
+  for (const [why, others, outcome] of [
+    ["twice", [sent("wamid.b")], "not_awaiting_text"],
+    ["once, over ten minutes after the first", [sent("wamid.b", { created_at: secondsAgo(11 * 60) })], "asked_again"],
+    ["once, and once it never left", [sent("wamid.b", { ok: false })], "asked_again"],
+    ["once, and once to somebody else", [sent("wamid.b", { to_wa_id: "201000000009" })], "asked_again"],
+  ] as Array<[string, Row[], string]>) {
+    const standIn = at("region", { last_prompt_wamid: "wamid.a" });
+    standIn.tables.ats_whatsapp_outbound_messages = [sent("wamid.a"), ...others];
+    assert.equal((await outcomeOf(standIn, () => says("any news?"))).outcome, outcome, why);
+  }
   const unreadable = at("region", { last_prompt_wamid: "wamid.sent" });
   unreadable.failReads = { ats_whatsapp_outbound_messages: { body: { message: "down" }, status: 500 } };
   assert.equal((await outcomeOf(unreadable, () => says("any news?"))).outcome, "asked_again", "when it cannot be counted, it is asked");
@@ -231,6 +312,8 @@ async function staff(): Promise<void> {
   ] as Array<[string, Row[], string]>) {
     assert.equal((await outcomeOf(from(employees), sendCv)).outcome, outcome, why);
   }
+  // A username sender has an id, not a number: one that happens to end like a colleague's phone is not that colleague.
+  assert.equal((await outcomeOf(from([employee()]), () => startClassification({ cvWamid: "wamid.new", historical: false, isImportSender: false, phoneNumberId: LINE, sentAt: secondsAgo(0), waId: "EG.55001000000001" }))).outcome, "asked");
 
   const writes = async (employees: Row[], waId = WA_ID) => {
     const standIn = from(employees);
@@ -250,6 +333,7 @@ async function staff(): Promise<void> {
 
 export async function runWhatsAppLiveChatGapsTests(): Promise<void> {
   await aQuestionHeTookAway();
+  await sentWithTheAnswerBefore();
   await leftForAMonth();
   await aListAnsweredInWords();
   await anOldListAndACrossing();
