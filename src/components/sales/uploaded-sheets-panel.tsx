@@ -8,6 +8,8 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { humanizeCode } from "@/lib/format/code-label";
 import type { SalesDistributorEntry } from "@/lib/sales/distributor-registry";
 import type { SourceOfSalesUploadBatch } from "@/lib/sales/monthly-distributor-import";
+import { askConfirm } from "@/components/ui/ask";
+import { toast } from "sonner";
 
 const card = "rounded-[6px] border border-phx-line bg-white shadow-sm";
 const darkHead = "bg-[#020617] text-left text-phx-xs font-black uppercase tracking-wide text-white";
@@ -79,15 +81,15 @@ export function UploadedSheetsPanel({
   }
 
   async function remove(batch: SourceOfSalesUploadBatch) {
-    if (!window.confirm(`Delete the uploaded sheet for ${batch.distributorName} (${formatPeriod(batch.period)})? Its stored rows will be removed.`)) return;
+    if (!(await askConfirm(`Delete the uploaded sheet for ${batch.distributorName} (${formatPeriod(batch.period)})? Its stored rows will be removed.`, { title: "Delete sheet", confirmLabel: "Delete", tone: "danger" }))) return;
     setBusyId(batch.batchId);
     try {
       const response = await fetch(`/api/sales/monthly-import/batches/${encodeURIComponent(batch.batchId)}`, { method: "DELETE" });
       const payload = (await response.json()) as { success?: boolean; error?: string };
-      if (!payload?.success) alert(payload?.error ?? "Delete failed.");
+      if (!payload?.success) toast.error(payload?.error ?? "Delete failed.");
       else await refresh();
     } catch {
-      alert("Delete failed.");
+      toast.error("Delete failed.");
     } finally {
       setBusyId(null);
     }

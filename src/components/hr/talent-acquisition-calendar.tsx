@@ -204,7 +204,7 @@ function MonthCell({
             ))}
             {/* Six dots fit; a seventh mark is COUNTED, never silently dropped. */}
             {ordered.length > 6 ? (
-              <span className="text-[8px] font-black leading-none tabular-nums text-slate-500">
+              <span className="text-[10px] font-black leading-none tabular-nums text-slate-500">
                 +{ordered.length - 6}
               </span>
             ) : null}

@@ -57,6 +57,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
+import { askConfirm } from "@/components/ui/ask";
 
 
 type Props = {
@@ -496,7 +497,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
 
   async function deleteDocument(document: HiringDocumentDefinition) {
     if (!canManage) return;
-    const confirmed = window.confirm(`Remove "${document.name}" from the hiring documents table?`);
+    const confirmed = await askConfirm(`Remove "${document.name}" from the hiring documents table?`, { title: "Remove document", confirmLabel: "Remove", tone: "danger" });
     if (!confirmed) return;
 
     setBusyKey(`document:${document.id}:delete`);

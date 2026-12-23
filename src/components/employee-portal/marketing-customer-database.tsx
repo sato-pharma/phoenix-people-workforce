@@ -33,6 +33,7 @@ import { customerFieldEvidenceGap } from "@/lib/marketing-requests/validation-re
 import { pharmacyLicenseVerdictLabel } from "@/lib/venues/pharmacy-license";
 import { venueCanAttributeSales, venueTypeLabel } from "@/lib/venues/venue-type";
 import { adminControlDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { askConfirm } from "@/components/ui/ask";
 
 const PAGE_SIZE = 25;
 
@@ -293,10 +294,11 @@ function MergeVenuesPanel({ onMerged }: { onMerged: () => void }) {
 
   async function submitMerge() {
     if (!canMerge || !survivor || !loser) return;
-    const confirmed = window.confirm(
+    const confirmed = await askConfirm(
       `Merge "${loser.displayName}" (${loser.pharmacyCode}) into "${survivor.displayName}" (${survivor.pharmacyCode})?\n\n`
       + "Every customer link, request target, distributor code and transfer moves to the survivor, "
       + "and the duplicate is deactivated. This is written to the audit log and is not undone from this screen.",
+      { title: "Merge customers", confirmLabel: "Merge", tone: "danger" },
     );
     if (!confirmed) return;
 

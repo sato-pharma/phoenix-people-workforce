@@ -31,6 +31,7 @@ import type {
 import { cn } from "@/lib/utils";
 import { rowDetailToggleProps, TableRowDetail } from "@/components/ui/table-row-detail";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
+import { askConfirm } from "@/components/ui/ask";
 
 const STATUS_STYLE: Record<MailboxMonitorStatus, { label: string; className: string }> = {
   active: { label: "Connected", className: "border-emerald-200 bg-emerald-50 text-emerald-700" },
@@ -336,7 +337,7 @@ export function MailboxMonitorDashboard({
   }
 
   async function handleRemove(monitor: MailboxMonitor) {
-    if (!window.confirm(`Stop monitoring ${monitorTitle(monitor)}? The stored app password is deleted. The access log is kept.`)) {
+    if (!(await askConfirm(`Stop monitoring ${monitorTitle(monitor)}? The stored app password is deleted. The access log is kept.`, { title: "Stop monitoring", confirmLabel: "Stop monitoring", tone: "danger" }))) {
       return;
     }
     setBusyId(monitor.id);

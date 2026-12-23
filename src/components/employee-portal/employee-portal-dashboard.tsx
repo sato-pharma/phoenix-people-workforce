@@ -2265,12 +2265,7 @@ function OverviewTopProducts({ data }: { data: MedicalRepPortalData }) {
   return (
     <OverviewPagePanel
       title="Top Products"
-      action={
-        <div className="flex items-center gap-2">
-          <ContributionMetricToggle metric={metric} onChange={setMetric} />
-          <Button className="h-8 px-3 text-xs" variant="secondary">View All</Button>
-        </div>
-      }
+      action={<ContributionMetricToggle metric={metric} onChange={setMetric} />}
     >
       <div className="space-y-3.5">
         {rows.length === 0 ? (

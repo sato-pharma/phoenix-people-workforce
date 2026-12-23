@@ -15,6 +15,7 @@ import { Card } from "@/components/ui/card";
 import type { SalesDistributorEntry } from "@/lib/sales/distributor-registry";
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { askConfirm } from "@/components/ui/ask";
 
 type Props = {
   distributors: SalesDistributorEntry[];
@@ -173,7 +174,7 @@ function CustomersTab({ distributorCode, bricks }: { distributorCode: string; br
   ));
   const deleteButton = (r: CustomerRow) => (
     <Button className="h-8 gap-1 border border-rose-200 text-rose-600 hover:bg-rose-50" disabled={busyKey === r.customerCode}
-      onClick={async () => { if (confirm(`Delete mapping for ${r.customerCode}?`) && await post({ action: "delete", distributorCode, customerCode: r.customerCode }, r.customerCode)) void load(offset, search, sourceFilter); }}
+      onClick={async () => { if ((await askConfirm(`Delete mapping for ${r.customerCode}?`, { title: "Delete mapping", confirmLabel: "Delete", tone: "danger" })) && await post({ action: "delete", distributorCode, customerCode: r.customerCode }, r.customerCode)) void load(offset, search, sourceFilter); }}
       type="button" variant="secondary"><Trash2 className="h-3.5 w-3.5" /></Button>
   );
 
@@ -334,7 +335,7 @@ function AliasTab({ distributorCode, kind, options, codeLabel }: { distributorCo
   );
   const deleteButton = (r: AliasRow) => (
     <Button className="h-8 gap-1 border border-rose-200 text-rose-600 hover:bg-rose-50" disabled={busyKey === r.normalizedAlias}
-      onClick={async () => { if (confirm(`Delete mapping "${r.alias || r.normalizedAlias}"?`) && await post({ action: "delete", distributorCode, normalizedAlias: r.normalizedAlias, code: r.code }, r.normalizedAlias)) void load(); }}
+      onClick={async () => { if ((await askConfirm(`Delete mapping "${r.alias || r.normalizedAlias}"?`, { title: "Delete mapping", confirmLabel: "Delete", tone: "danger" })) && await post({ action: "delete", distributorCode, normalizedAlias: r.normalizedAlias, code: r.code }, r.normalizedAlias)) void load(); }}
       type="button" variant="secondary"><Trash2 className="h-3.5 w-3.5" /></Button>
   );
 

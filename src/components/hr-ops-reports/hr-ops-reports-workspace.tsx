@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 
 import { formatEgp, formatStamp, formatWorkDay, hrOpsApi } from "./format";
 import { ReportRows, type DecisionDraft, type ReviewDraft, type RowPrice } from "./report-rows";
+import { askConfirm } from "@/components/ui/ask";
 
 export type HrOpsWorkspaceMode = "reviewer" | "decider" | "reader";
 
@@ -416,8 +417,8 @@ export function HrOpsReportsWorkspace({
                       type="button"
                       className={phxButtonGhostClassName}
                       disabled={busy}
-                      onClick={() => {
-                        if (!window.confirm(`Decide ${bulkReady.length} ${bulkReady.length === 1 ? "row" : "rows"} as HR answered them? A row HR rejected is approved with no days; every other row is approved with HR's recommended days, or the policy's.`)) return;
+                      onClick={async () => {
+                        if (!(await askConfirm(`Decide ${bulkReady.length} ${bulkReady.length === 1 ? "row" : "rows"} as HR answered them? A row HR rejected is approved with no days; every other row is approved with HR's recommended days, or the policy's.`, { title: "Decide these rows", confirmLabel: "Decide them" }))) return;
                         void run(async () => {
                           await hrOpsApi("POST", `/api/hr-ops-reports/${report.id}/decide`, {
                             decisions: bulkReady.map((line) => ({ days: line.defaultDecisionDays ?? 0, decision: "approved", lineId: line.id })),

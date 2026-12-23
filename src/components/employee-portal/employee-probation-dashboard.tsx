@@ -463,17 +463,6 @@ export function EmployeeProbationDashboard({
 
         <div className="mt-3 flex flex-wrap gap-2">
           <button
-            aria-label="Apply probation filters"
-            className="rounded bg-orange-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:opacity-50"
-            disabled={!hasActiveFilters}
-            onClick={() => {
-              /* Filters apply reactively; this is a visual confirmation anchor */
-            }}
-            type="button"
-          >
-            Apply
-          </button>
-          <button
             aria-label="Reset all probation filters"
             className={`rounded border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50 disabled:shadow-none ${adminControlDepthClassName}`}
             disabled={!hasActiveFilters}

@@ -17,6 +17,7 @@ import { LoadingSpinner } from "@/components/ui/loading-state";
 import { LIFT_WARNING_TEXT } from "@/lib/email/suppression-words";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import type { EmailBlockRow, EmailBlockView } from "@/lib/email/suppression-admin";
+import { askConfirm } from "@/components/ui/ask";
 
 /**
  * Who Phoenix refuses to email (owner, 2026-11-03). Mounted only for the Super Admin. Lifting a block
@@ -66,7 +67,7 @@ export function EmailSuppressionPanel() {
   }, []);
 
   async function lift(row: EmailBlockRow) {
-    if (!window.confirm(`Lift the block on ${row.address}?\n\n${LIFT_WARNING_TEXT}`)) return;
+    if (!(await askConfirm(`Lift the block on ${row.address}?\n\n${LIFT_WARNING_TEXT}`, { title: "Lift the block", confirmLabel: "Lift block" }))) return;
     setBusy(row.address);
     setError(null);
     try {

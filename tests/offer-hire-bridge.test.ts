@@ -215,7 +215,7 @@ export function runOfferHireBridgeTests() {
   );
   assert.match(
     composer,
-    /async function withdrawOffer[\s\S]{0,600}window\.confirm\(/,
+    /async function withdrawOffer[\s\S]{0,600}await askConfirm\(/,
     "it asks first — a withdrawn offer cannot be answered, cannot be resent, and cannot go back to draft",
   );
   assert.match(

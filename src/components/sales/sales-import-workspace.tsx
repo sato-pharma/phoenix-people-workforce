@@ -68,6 +68,7 @@ import type { MappingReferences } from "@/lib/sales/normalizer/service";
 import { cn } from "@/lib/utils";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { askConfirm } from "@/components/ui/ask";
 
 
 type Props = {
@@ -1163,7 +1164,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
 
   async function handleDeleteBatch(batchId: string) {
     const target = batches.find((batch) => batch.batchId === batchId);
-    if (!window.confirm(`Delete uploaded sheet${target ? ` "${target.fileName}"` : ""}?`)) return;
+    if (!(await askConfirm(`Delete uploaded sheet${target ? ` "${target.fileName}"` : ""}?`, { title: "Delete sheet", confirmLabel: "Delete", tone: "danger" }))) return;
 
     setDeleteLoadingId(batchId);
     setActionMessage(null);
@@ -1411,18 +1412,18 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
               </div>
             </div>
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-              <Link href="/sales">
-                <Button className="gap-2 rounded-xl bg-[#0B0B0B] font-black text-white shadow-[0_12px_26px_rgba(15,23,42,0.18)] transition hover:bg-phx-accent">
+              <Button asChild className="gap-2 rounded-xl bg-[#0B0B0B] font-black text-white shadow-[0_12px_26px_rgba(15,23,42,0.18)] transition hover:bg-phx-accent">
+                <Link href="/sales">
                   <Table2 className="h-4 w-4" />
                   Dashboard
-                </Button>
-              </Link>
-              <Link href="/sales/import?tab=approvals">
-                <Button className="gap-2" variant="secondary">
+                </Link>
+              </Button>
+              <Button asChild className="gap-2" variant="secondary">
+                <Link href="/sales/import?tab=approvals">
                   <Package className="h-4 w-4" />
                   Old Queue
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </div>
           </div>
           <div className="relative mt-5 flex flex-wrap gap-2 border-t border-phx-line pt-4">

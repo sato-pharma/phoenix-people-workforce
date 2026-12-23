@@ -3604,6 +3604,9 @@ import { runWhatsAppLiveChatGapsTests } from "./whatsapp-live-chat-gaps.test.ts"
 import { runWhatsAppTypedListAnswerTests } from "./whatsapp-typed-list-answer.test.ts";
 import { runFuelPriceCardTests, runFuelPricePagesTests, runFuelPriceWatchTests, runFuelPriceWiringTests, runFuelRateSumsTests } from "./outstation-fuel-price-watch.test.ts";
 import { runHiringScanInboxTests } from "./hiring-document-scan-inbox.test.ts";
+import { runStaleControlsRatchetTests } from "./stale-controls-ratchet.test.ts";
+import { runNativeControlsPolishTests } from "./native-controls-polish.test.ts";
+import { runInPageQuestionsTests } from "./in-page-questions.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -14092,6 +14095,9 @@ await runTest("petrol prices: a new price is told once, to the Super Admin, neve
 await runTest("petrol prices: the card on Outstation Policy counts three finished months of fuel really paid, and says when its price is old", runFuelPriceCardTests);
 await runTest("petrol prices: the daily job is guarded, scheduled and declared", runFuelPriceWiringTests);
 await runTest("the office scanner (23 Dec 2026): a scanned paper files itself only when the person and the paper are both certain, and every doubt is a question", runHiringScanInboxTests);
+await runTest("stale controls (23 Dec 2026): no button without a handler, no empty handler, no button inside a link, no dead href", runStaleControlsRatchetTests);
+await runTest("what the browser draws (23 Dec 2026): the hand over a button, one square orange tick box and radio on screen only, a real Choose File button, the portal keyboard focus, the house depth on Card and Button", runNativeControlsPolishTests);
+await runTest("the app asks its own questions (23 Dec 2026): every askConfirm and askText is awaited on the spot, so no action runs before its answer, and no browser box comes back", runInPageQuestionsTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

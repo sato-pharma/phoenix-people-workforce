@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-kit";
 import { LoadingSpinner } from "@/components/ui/loading-state";
 import type { MasterRecheckListRow } from "@/lib/marketing-requests/master-recheck";
+import { askConfirm } from "@/components/ui/ask";
 
 /**
  * Person-decided pharmacy codes the sales master now matches (REC-077, owner's "pin untouched, list
@@ -72,7 +73,7 @@ export function MarketingPharmacyCodeRecheckPanel() {
   }, []);
 
   async function decide(code: MasterRecheckListRow, action: Action) {
-    if (!window.confirm(confirmationFor(code, action))) return;
+    if (!(await askConfirm(confirmationFor(code, action), { title: "Pharmacy code", confirmLabel: "Confirm" }))) return;
     setBusyId(code.codeId);
     setError(null);
     try {

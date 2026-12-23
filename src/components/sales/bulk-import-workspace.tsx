@@ -23,6 +23,7 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { askConfirm } from "@/components/ui/ask";
 
 // ── Bulk Import mode ────────────────────────────────────────────────────────────────────────────
 // One shared month, every monthly distributor listed as a horizontal card. Clicking a card opens
@@ -106,9 +107,9 @@ export function BulkImportWorkspace({ distributors, summaries, productOptions, b
     refsMap.current = {};
   }
 
-  function applyPeriod(nextMonth: string, nextYear: string) {
+  async function applyPeriod(nextMonth: string, nextYear: string) {
     if (touchedCodes.length > 0 && (nextMonth !== periodMonth || nextYear !== periodYear)) {
-      const ok = window.confirm("Changing the month clears every distributor's progress in this bulk session (files picked, validation, everything). Continue?");
+      const ok = await askConfirm("Changing the month clears every distributor's progress in this bulk session (files picked, validation, everything). Continue?", { title: "Change the month", confirmLabel: "Change month", tone: "danger" });
       if (!ok) return;
       resetSession();
     }
@@ -125,9 +126,9 @@ export function BulkImportWorkspace({ distributors, summaries, productOptions, b
   // to import it this round) without touching anyone else's progress — the only other way to shed a
   // touched code is resetSession(), which wipes every distributor. Confirms only when a file was
   // actually picked (statuses[code] already exists at "idle" the instant the slot mounts).
-  function removeCard(code: string) {
+  async function removeCard(code: string) {
     const hasProgress = Boolean(statuses[code]?.fileName);
-    if (hasProgress && !window.confirm(`Remove ${code} from this bulk session? Its picked file and progress will be discarded — the other distributors are unaffected.`)) return;
+    if (hasProgress && !(await askConfirm(`Remove ${code} from this bulk session? Its picked file and progress will be discarded — the other distributors are unaffected.`, { title: "Remove distributor", confirmLabel: "Remove", tone: "danger" }))) return;
     setTouchedCodes((prev) => prev.filter((c) => c !== code));
     setStatuses((prev) => { const next = { ...prev }; delete next[code]; return next; });
     delete refsMap.current[code];

@@ -164,7 +164,7 @@ function loginWiringTests() {
   assert.match(login, /`\/api\/admin\/system-audit\/security\?\$\{params\.toString\(\)\}`/, "search and paging re-read the security route");
   assert.match(login, /"\/api\/admin\/system-audit\/block-ip"/, "Block and Unblock call the moved route");
   assert.match(login, /\{ action, days: BLOCK_DAYS, ip, reason \}/, "a block states its length, so the button and the block agree");
-  assert.match(login, /window\.confirm\(/, "a block is confirmed before it is sent");
+  assert.match(login, /await askConfirm\(/, "a block is confirmed before it is sent");
 
   // The loader counts exactly and pages every list: no read stops at a row limit.
   const loader = read("src/lib/security/login-security.ts");

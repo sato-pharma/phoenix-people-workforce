@@ -58,6 +58,7 @@ import {
   PortalRecordCard,
   PortalRecordFields,
 } from "@/components/employee-portal/portal-primitives";
+import { askConfirm, askText } from "@/components/ui/ask";
 
 
 type AdminAction = "approve" | "delete" | "fill-distance" | "reject";
@@ -898,7 +899,7 @@ export function OutstationRequestsAdmin({
   }
 
   async function rejectRequest(request: OutstationExpenseRequest) {
-    const comment = window.prompt("Rejection reason");
+    const comment = await askText("Rejection reason", { title: "Reject expense", confirmLabel: "Reject", tone: "danger", multiline: true, required: true });
     if (comment === null) return;
     if (!comment.trim()) {
       setActionError("A rejection reason is required.");
@@ -975,8 +976,9 @@ export function OutstationRequestsAdmin({
   }
 
   async function deleteRequest(request: OutstationExpenseRequest) {
-    const confirmed = window.confirm(
+    const confirmed = await askConfirm(
       `Delete outstation expense ${request.id}? This permanently removes the request, stored evidence files, and any linked expense row that has not been imported into payroll.`,
+      { title: "Delete expense", confirmLabel: "Delete", tone: "danger" },
     );
     if (!confirmed) return;
 

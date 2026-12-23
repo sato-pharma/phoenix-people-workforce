@@ -72,6 +72,7 @@ import {
   RecruitmentPill,
   recruitmentToolbarClassName,
 } from "@/components/recruitment/recruitment-premium";
+import { askConfirm, askText } from "@/components/ui/ask";
 
 /**
  * The rows and memberships, exactly as the page loaded them.
@@ -212,8 +213,8 @@ export function CvFolderCabinet({
     }
   }
 
-  function createFolder(parentId: string | null) {
-    const name = window.prompt(parentId ? "Name for the new subfolder" : "Name for the new folder");
+  async function createFolder(parentId: string | null) {
+    const name = await askText(parentId ? "Name for the new subfolder" : "Name for the new folder", { title: "New folder", confirmLabel: "Create", required: true });
     if (!name) return;
     void run(
       () => postJson("/api/recruitment/cv-folders", { name, parentId }),
@@ -221,8 +222,8 @@ export function CvFolderCabinet({
     );
   }
 
-  function renameFolder(node: CvFolderNode) {
-    const name = window.prompt("New name for this folder", node.name);
+  async function renameFolder(node: CvFolderNode) {
+    const name = await askText("New name for this folder", { title: "Rename folder", confirmLabel: "Rename", defaultValue: node.name, required: true });
     if (!name || name === node.name) return;
     void run(() => patchJson(`/api/recruitment/cv-folders/${node.id}`, { name }), `Renamed to "${name.trim()}".`);
   }
@@ -234,10 +235,10 @@ export function CvFolderCabinet({
     );
   }
 
-  function deleteFolder(node: CvFolderNode) {
+  async function deleteFolder(node: CvFolderNode) {
     // The server refuses while any CV is inside, anywhere beneath — this only asks about the folder
     // itself, which is the part the recruiter is about to lose.
-    if (!window.confirm(`Delete "${node.name}"? Its empty subfolders go with it.`)) return;
+    if (!(await askConfirm(`Delete "${node.name}"? Its empty subfolders go with it.`, { title: "Delete folder", confirmLabel: "Delete", tone: "danger" }))) return;
     void run(() => deleteRequest(`/api/recruitment/cv-folders/${node.id}`), `Deleted "${node.name}".`);
   }
 

@@ -96,6 +96,7 @@ import type {
   OfferTemplate,
   OfferVacancyOption,
 } from "@/lib/offers/types";
+import { askConfirm, askText } from "@/components/ui/ask";
 
 /**
  * An offer the candidate answered through the joining form (2026-10-08): the record is already made,
@@ -908,11 +909,12 @@ export function OfferComposer({
           ? "The candidate accepted it, but nobody has joined from it. Their joining link closes and they are sent nothing."
           : "The candidate is sent nothing; their offer link will say the offer was withdrawn.";
     if (
-      !window.confirm(
+      !(await askConfirm(
         `Withdraw offer ${offer.reference} to ${offer.candidateName}?\n\n` +
           `${reach}\n\nIt can no longer be accepted, declined or resent. Reaching this candidate again ` +
           "means Update offer, which goes through approval again.",
-      )
+        { title: "Withdraw offer", confirmLabel: "Withdraw offer", tone: "danger" },
+      ))
     ) {
       return;
     }
@@ -946,11 +948,12 @@ export function OfferComposer({
    */
   async function expireOffer(offer: OfferRecord) {
     if (
-      !window.confirm(
+      !(await askConfirm(
         `Tell ${offer.candidateName} at ${offer.candidateEmail} that offer ${offer.reference} has expired, and withdraw it?\n\n` +
           "A short notice goes to the candidate, and the offer is taken back — it can no longer be " +
           "accepted, declined or resent, and this cannot be undone.",
-      )
+        { title: "Offer expired", confirmLabel: "Tell them and withdraw", tone: "danger" },
+      ))
     ) {
       return;
     }
@@ -996,7 +999,7 @@ export function OfferComposer({
    * request id per press, so a double-submit of that press still sends a single letter.
    */
   async function resendOffer(offer: OfferRecord) {
-    if (!window.confirm(`Send offer ${offer.reference} to ${offer.candidateEmail} again? The same letter goes out; nothing on the offer changes.`)) {
+    if (!(await askConfirm(`Send offer ${offer.reference} to ${offer.candidateEmail} again? The same letter goes out; nothing on the offer changes.`, { title: "Send again", confirmLabel: "Send again" }))) {
       return;
     }
     setBusy(offer.id);
@@ -1101,7 +1104,7 @@ export function OfferComposer({
    */
   async function startUpdate(offer: OfferRecord) {
     if (
-      !window.confirm(
+      !(await askConfirm(
         `Update offer ${offer.reference} to ${offer.candidateName}?\n\n` +
           "The version already sent is kept. The offer opens here for you to change; nothing is emailed until you press " +
           (canApprove ? "Send updated offer" : "Send for approval") +
@@ -1110,7 +1113,8 @@ export function OfferComposer({
             ? `\n\nThis offer is ${offerStatusLabel(offer.status).toLowerCase()}. Once the update is sent it is back to Sent, and the candidate answers it again.` +
               (offer.employeeHrId ? " They are already on the Employee Master, so they accept by replying to the email and you mark it Accepted." : "")
             : ""),
-      )
+        { title: "Update offer", confirmLabel: "Open for changes" },
+      ))
     ) {
       return;
     }
@@ -1131,10 +1135,11 @@ export function OfferComposer({
   /** Throw an unsent update away: the version that went out comes back exactly as it was. */
   async function cancelUpdate(offer: OfferRecord) {
     if (
-      !window.confirm(
+      !(await askConfirm(
         `Cancel the update to offer ${offer.reference}?\n\n` +
           "Your changes are discarded and the offer goes back to the version already sent, which the candidate can accept again.",
-      )
+        { title: "Discard the update", confirmLabel: "Discard the update", tone: "danger", cancelLabel: "Keep the update" },
+      ))
     ) {
       return;
     }
@@ -1163,10 +1168,10 @@ export function OfferComposer({
    * with the note in the same box, because the note is the only thing she will have to go on.
    */
   async function rejectOffer(offer: OfferRecord) {
-    const reason = window.prompt(
+    const reason = await askText(
       `Reject the offer for ${offer.candidateName} (${offer.reference})?\n\n` +
         "It goes back to draft and nothing is sent to the candidate. Add a note for Talent Acquisition (optional):",
-      "",
+      { title: "Reject offer", confirmLabel: "Reject offer", tone: "danger", multiline: true },
     );
     if (reason === null) return;
     setBusy(offer.id);

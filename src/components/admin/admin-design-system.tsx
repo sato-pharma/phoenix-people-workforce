@@ -278,7 +278,7 @@ export function AdminStatCard({
   const compactSize = {
     rowGapClass: "gap-y-2",
     iconContainerClass: "flex h-9 w-9 items-center justify-center border p-2",
-    labelClass: "text-phx-4xs font-black uppercase tracking-[0.12em]",
+    labelClass: "text-phx-2xs font-black uppercase tracking-[0.1em]",
     valueClass: "text-xl font-black tracking-tight",
     descriptionClass: "mt-2 text-xs leading-4",
   };

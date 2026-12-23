@@ -36,6 +36,7 @@ import type {
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
+import { askConfirm } from "@/components/ui/ask";
 
 
 type WorkflowRegistryManagerProps = {
@@ -465,7 +466,7 @@ export function WorkflowRegistryManager({
 
   async function deleteModule() {
     if (!editingKey || !canManage) return;
-    const confirmed = window.confirm(`Delete workflow "${editingKey}" from Workflow Control?`);
+    const confirmed = await askConfirm(`Delete workflow "${editingKey}" from Workflow Control?`, { title: "Delete workflow", confirmLabel: "Delete", tone: "danger" });
     if (!confirmed) return;
 
     setIsDeleting(true);

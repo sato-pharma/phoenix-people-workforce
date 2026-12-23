@@ -25,6 +25,7 @@ import type { MonthlySalesRun, MonthlySalesStep } from "@/lib/sales/monthly-sale
 import { officeCommitMessage, type StepConfirmation } from "@/lib/sales/step-confirmation";
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { askText } from "@/components/ui/ask";
 
 type RunResponse = { success: boolean; data?: MonthlySalesRun; error?: string; code?: string };
 type ValidateResponse = {
@@ -249,7 +250,7 @@ export function MonthlySalesWizard({
 
   async function skipStep() {
     if (!activeStep) return;
-    const reason = window.prompt(`Why is ${activeStep.distributorName} skipped this month?`)?.trim();
+    const reason = (await askText(`Why is ${activeStep.distributorName} skipped this month?`, { title: "Skip distributor", confirmLabel: "Skip", multiline: true, required: true }))?.trim();
     if (!reason) return;
     setBusy(true); setMessage(null);
     try {

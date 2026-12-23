@@ -18,6 +18,7 @@ import {
   sameNameGroups,
   type MarketingCustomerMergeOption,
 } from "@/lib/marketing-requests/customer-merge-rules";
+import { askConfirm } from "@/components/ui/ask";
 
 /**
  * Fold a duplicate marketing customer into the one that stays (owner, 2026-11-03). A person's press only:
@@ -124,10 +125,11 @@ export function MarketingCustomerMergePanel({ onMerged }: { onMerged: () => void
 
   async function submit() {
     if (!canMerge || !survivor || !retired) return;
-    const confirmed = window.confirm(
+    const confirmed = await askConfirm(
       `Merge "${retired.name}" (${retired.code}) into "${survivor.name}" (${survivor.code})?\n\n`
       + `${retired.requests} request(s), ${retired.contacts} contact(s) and ${retired.links} pharmacy link(s) move to the customer that stays, `
       + "and the retired row is deactivated. This is written to the audit log and is not undone from this screen.",
+      { title: "Merge customers", confirmLabel: "Merge", tone: "danger" },
     );
     if (!confirmed) return;
     setIsMerging(true);

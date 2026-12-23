@@ -142,7 +142,7 @@ export function MultiSelectFilter({
             <button
               type="button"
               aria-label={`Select all ${label}`}
-              className="text-phx-ink-soft transition hover:text-phx-accent"
+              className="-mx-1 -my-1 px-1 py-1 text-phx-ink-soft transition hover:text-phx-accent"
               // "All" must mean "show every row," which is mode-dependent: in include mode that
               // means selecting every code (include + all codes = keep everything); in exclude
               // mode selecting every code would mean "exclude everything" (show ZERO rows) — the
@@ -156,7 +156,7 @@ export function MultiSelectFilter({
             <button
               type="button"
               aria-label={`Clear ${label} selection`}
-              className="text-phx-ink-soft transition hover:text-phx-accent disabled:opacity-40"
+              className="-mx-1 -my-1 px-1 py-1 text-phx-ink-soft transition hover:text-phx-accent disabled:opacity-40"
               disabled={count === 0}
               onClick={() => onSelectedChange([])}
             >

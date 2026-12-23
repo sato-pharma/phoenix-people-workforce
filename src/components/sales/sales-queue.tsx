@@ -30,6 +30,7 @@ import type { SalesHistoryRow } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { SortableTh, TableNoResults, TableSearchInput, useSortableTable } from "@/components/ui/sortable-table";
+import { askConfirm } from "@/components/ui/ask";
 
 
 type Props = {
@@ -374,7 +375,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
   }
 
   async function handleAction(batchId: string, action: "approve" | "reject" | "delete") {
-    if (action === "delete" && !window.confirm("Delete this uploaded sales sheet?")) return;
+    if (action === "delete" && !(await askConfirm("Delete this uploaded sales sheet?", { title: "Delete sheet", confirmLabel: "Delete", tone: "danger" }))) return;
     setActionLoading(`${batchId}:${action}`);
     setActionMessage(null);
     try {
@@ -429,7 +430,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
             <h1 className="mt-2 text-3xl font-black tracking-tight text-slate-950">Unable to open sales queue</h1>
             <p className="mt-1 text-sm text-slate-500">The sales queue could not be loaded.</p>
           </div>
-          <Link href="/sales"><Button>Sales Dashboard</Button></Link>
+          <Button asChild><Link href="/sales">Sales Dashboard</Link></Button>
         </div>
         <AdminCallout tone="danger">
           <AlertTriangle className="h-4 w-4" />
@@ -483,18 +484,18 @@ export function SalesQueue({ initialData, initialError }: Props) {
             </div>
           </div>
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            <Link href="/sales">
-              <Button className="gap-2 rounded-xl bg-[#0B0B0B] font-black text-white shadow-[0_12px_26px_rgba(15,23,42,0.18)] transition hover:bg-phx-accent">
+            <Button asChild className="gap-2 rounded-xl bg-[#0B0B0B] font-black text-white shadow-[0_12px_26px_rgba(15,23,42,0.18)] transition hover:bg-phx-accent">
+              <Link href="/sales">
                 <BarChart3 className="h-4 w-4" />
                 Sales Dashboard
-              </Button>
-            </Link>
-            <Link href="/sales/import">
-              <Button className="gap-2" variant="secondary">
+              </Link>
+            </Button>
+            <Button asChild className="gap-2" variant="secondary">
+              <Link href="/sales/import">
                 <UploadCloud className="h-4 w-4" />
                 Source of Sales
-              </Button>
-            </Link>
+              </Link>
+            </Button>
             <Button
               className="gap-2"
               onClick={() => fileInputRef.current?.click()}

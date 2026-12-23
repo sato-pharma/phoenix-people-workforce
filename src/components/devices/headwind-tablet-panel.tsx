@@ -273,7 +273,7 @@ function fixWhen(fix: LocationFix): string {
   return cairoDateTime(fix.recordedAt);
 }
 
-const SOURCE_CHIP = "border border-slate-300 px-1 text-[8px] font-black uppercase tracking-[0.12em] text-slate-500";
+const SOURCE_CHIP = "border border-slate-300 px-1 text-[10px] font-black uppercase tracking-[0.08em] text-slate-500";
 
 /**
  * What each row's source is called on screen. 🔴 EVERY ROW SAYS WHERE IT CAME FROM, because the four
@@ -964,13 +964,13 @@ function AppsPanel({ deviceNumber }: { deviceNumber: string }) {
                   <span className="break-words text-[11px] font-semibold text-slate-500">{app.version}</span>
                 ) : null}
                 {app.isRemoteScreenApp ? (
-                  <span className="border border-emerald-600 px-1 text-[8px] font-black uppercase tracking-[0.12em] text-emerald-800">
+                  <span className="border border-emerald-600 px-1 text-[10px] font-black uppercase tracking-[0.08em] text-emerald-800">
                     Screen sharing
                   </span>
                 ) : null}
                 {app.isManagementApp ? (
                   <span
-                    className="border border-slate-300 px-1 text-[8px] font-black uppercase tracking-[0.12em] text-slate-500"
+                    className="border border-slate-300 px-1 text-[10px] font-black uppercase tracking-[0.08em] text-slate-500"
                     title="This is the app that manages the tablet. Removing it would cut the tablet off from the company server for good."
                   >
                     Manages this tablet

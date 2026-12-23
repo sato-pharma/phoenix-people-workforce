@@ -558,7 +558,7 @@ function ConfigurationsPanel() {
                     ? "Tablet count not reported"
                     : `${configuration.deviceCount} tablet${configuration.deviceCount === 1 ? "" : "s"}`}
                 </span>
-                <span className="border border-slate-300 px-1 text-[8px] font-black uppercase tracking-[0.12em] text-slate-500">
+                <span className="border border-slate-300 px-1 text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
                   {configuration.kioskMode ? "Company home screen" : "Ordinary home screen"}
                 </span>
                 <button
@@ -702,7 +702,7 @@ function UsersPanel() {
                   <span className="break-words text-[11px] font-bold text-slate-900">{user.name ?? user.login}</span>
                   <span className="break-all text-[11px] font-semibold text-slate-500">{user.login}</span>
                   {user.roleName ? (
-                    <span className="border border-slate-300 px-1 text-[8px] font-black uppercase tracking-[0.12em] text-slate-500">
+                    <span className="border border-slate-300 px-1 text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
                       {user.roleName}
                     </span>
                   ) : null}

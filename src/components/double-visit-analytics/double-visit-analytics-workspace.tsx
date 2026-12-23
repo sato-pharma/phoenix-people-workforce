@@ -1060,11 +1060,11 @@ export function DoubleVisitAnalyticsWorkspace({
             <Button className="min-h-10 gap-2 rounded border border-slate-200 bg-white px-3 text-slate-700 hover:bg-slate-50" onClick={() => applyDateRange(dateFrom, dateTo)} type="button">
               <RefreshCcw className="h-4 w-4" /> Apply
             </Button>
-            <a href={exportHref}>
-              <Button className="min-h-10 gap-2 rounded bg-slate-950 px-4 text-white hover:bg-slate-800" type="button">
+            <Button asChild className="min-h-10 gap-2 rounded bg-slate-950 px-4 text-white hover:bg-slate-800">
+              <a href={exportHref}>
                 <Download className="h-4 w-4" /> Excel
-              </Button>
-            </a>
+              </a>
+            </Button>
             <label className="flex items-center gap-2">
               <span className="text-phx-sm font-black uppercase tracking-wide text-slate-500">Period</span>
               <select
@@ -1079,11 +1079,11 @@ export function DoubleVisitAnalyticsWorkspace({
                 <option value="Pharmacies">Pharmacies</option>
               </select>
             </label>
-            <a href={auditExportHref}>
-              <Button className="min-h-10 gap-2 rounded border border-slate-300 bg-white px-3 text-slate-700 hover:bg-slate-50" type="button">
+            <Button asChild className="min-h-10 gap-2 rounded border border-slate-300 bg-white px-3 text-slate-700 hover:bg-slate-50">
+              <a href={auditExportHref}>
                 <Download className="h-4 w-4" /> Coaching audit
-              </Button>
-            </a>
+              </a>
+            </Button>
           </div>
         </div>
       ) : (
@@ -1110,16 +1110,16 @@ export function DoubleVisitAnalyticsWorkspace({
                 <option value="Pharmacies">Pharmacies</option>
               </select>
             </label>
-            <a href={exportHref}>
-              <Button className="min-h-11 gap-2 rounded bg-slate-950 px-4 text-white hover:bg-slate-800" type="button">
+            <Button asChild className="min-h-11 gap-2 rounded bg-slate-950 px-4 text-white hover:bg-slate-800">
+              <a href={exportHref}>
                 <Download className="h-4 w-4" /> Executive Excel
-              </Button>
-            </a>
-            <a href={auditExportHref}>
-              <Button className="min-h-11 gap-2 rounded border border-slate-300 bg-white px-4 text-slate-700 hover:bg-slate-50" type="button">
+              </a>
+            </Button>
+            <Button asChild className="min-h-11 gap-2 rounded border border-slate-300 bg-white px-4 text-slate-700 hover:bg-slate-50">
+              <a href={auditExportHref}>
                 <Download className="h-4 w-4" /> Coaching audit
-              </Button>
-            </a>
+              </a>
+            </Button>
           </div>
         </div>
       )}

@@ -651,24 +651,24 @@ export function ExpensesDashboard({
           <div className="flex w-full flex-wrap gap-2 sm:w-auto">
             {!portalMode && (
               <>
-                <Link href="/admin/outstation/expense-command?tab=queue">
-                  <Button className="gap-2 rounded-xl">
+                <Button asChild className="gap-2 rounded-xl">
+                  <Link href="/admin/outstation/expense-command?tab=queue">
                     <MapPinned className="h-4 w-4" />
                     Review Requests
-                  </Button>
-                </Link>
-                <Link href="/admin/outstation/expense-command?tab=queue&action=create-manager-expense">
-                  <Button className="gap-2 rounded-xl" variant="secondary">
+                  </Link>
+                </Button>
+                <Button asChild className="gap-2 rounded-xl" variant="secondary">
+                  <Link href="/admin/outstation/expense-command?tab=queue&action=create-manager-expense">
                     <ReceiptText className="h-4 w-4" />
                     Add Manual
-                  </Button>
-                </Link>
-                <Link href="/admin/outstation/expenses">
-                  <Button className="gap-2 rounded-xl" variant="secondary">
+                  </Link>
+                </Button>
+                <Button asChild className="gap-2 rounded-xl" variant="secondary">
+                  <Link href="/admin/outstation/expenses">
                     <FileSpreadsheet className="h-4 w-4" />
                     Historical Upload
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
               </>
             )}
             <Button

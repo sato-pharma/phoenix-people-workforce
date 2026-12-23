@@ -920,12 +920,12 @@ export function DatabaseMappingWorkspace({
                 {downloadingMaster ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                 Download Master Workbook
               </Button>
-              <Link href="/sales/import">
-                <Button className="gap-2" variant="secondary">
+              <Button asChild className="gap-2" variant="secondary">
+                <Link href="/sales/import">
                   <Database className="h-4 w-4" />
                   Source of Sales
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </div>
           </div>
         </div>

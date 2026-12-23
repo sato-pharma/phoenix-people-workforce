@@ -106,6 +106,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 import { adminChipDepthClassName, adminControlDepthClassName, adminPanelDepthClassName, adminRecessedDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { askConfirm } from "@/components/ui/ask";
 
 type PlansWorkspaceProps = {
   access: AccessContext;
@@ -1877,7 +1878,7 @@ export function PlansWorkspace({
   // untouched blank Office placeholder (no activity, area, objective, or notes),
   // confirm before sending it to the manager. Deliberately a soft nudge, not a
   // block — a genuine all-office week is valid, the user just clicks through.
-  function requestSubmit() {
+  async function requestSubmit() {
     // Defensive only: Save/Submit are disabled and an orange hint is shown until a week is picked
     // (needsWeekPick). No banner here — a disabled button is never clicked, and the error banner is
     // reserved for a failed action (tests/weekly-plan-error-banner-tone.test.ts).
@@ -1885,9 +1886,10 @@ export function PlansWorkspace({
     const allBlank = rows.length > 0 && rows.every(isUntouchedRow);
     if (
       allBlank &&
-      !window.confirm(
+      !(await askConfirm(
         "Every day in this plan is still a blank 'Office' placeholder: no activity, area, or notes have been added.\n\nSubmit it to your manager anyway?",
-      )
+        { title: "Empty plan", confirmLabel: "Submit anyway", cancelLabel: "Go back" },
+      ))
     ) {
       return;
     }
@@ -2031,7 +2033,7 @@ export function PlansWorkspace({
     resetRows(kind, nextAnchorDate);
   }
 
-  function onAnchorChange(value: string) {
+  async function onAnchorChange(value: string) {
     const nextAnchorDate = normalizeAnchorForKind(activeKind, value, workweek);
     if (activeKind === "weekly") {
       const picked = buildEmployeePlanPeriod("weekly", nextAnchorDate, workweek);
@@ -2044,9 +2046,10 @@ export function PlansWorkspace({
       // the plan is FLAGGED for review — never blocked. Cancelling keeps the previous choice.
       if (
         past &&
-        !window.confirm(
+        !(await askConfirm(
           `The week ${formatDate(picked.periodStartDate)} to ${formatDate(picked.periodEndDate)} has already started or passed.\n\nFile the plan for that earlier week anyway? It will be flagged as an off-window plan for your manager and HR to see.`,
-        )
+          { title: "Earlier week", confirmLabel: "File it anyway", cancelLabel: "Pick another week" },
+        ))
       ) {
         return;
       }

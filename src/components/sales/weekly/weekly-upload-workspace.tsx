@@ -37,6 +37,8 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { askConfirm } from "@/components/ui/ask";
+import { toast } from "sonner";
 
 // THE FITS-THE-SCREEN AND SQUARE-EDGE GOLDEN RULES (AGENTS.md §4), for the whole page: every table is
 // `w-full table-fixed` with its column widths from weekly-table-widths.ts, it fits by merging columns and
@@ -254,7 +256,7 @@ export function WeeklyUploadWorkspace({
       if (!res.ok) throw new Error("Export failed.");
       triggerDownload(await res.blob(), `phoenix-weekly_${batch.weekStart ?? "no-date"}_${batch.distributorCode}.xlsx`);
     } catch {
-      alert("Download failed. Please try again.");
+      toast.error("Download failed. Please try again.");
     } finally {
       setDownloadingId(null);
     }
@@ -271,7 +273,7 @@ export function WeeklyUploadWorkspace({
       if (!res.ok) throw new Error("Export failed.");
       triggerDownload(await res.blob(), `phoenix-weekly-combined_${selectedIds.size}-batches.xlsx`);
     } catch {
-      alert("Download failed. Please try again.");
+      toast.error("Download failed. Please try again.");
     } finally {
       setDownloadingMulti(false);
     }
@@ -389,14 +391,14 @@ export function WeeklyUploadWorkspace({
   }
 
   async function handleDelete(batchId: string) {
-    if (!window.confirm("Delete this weekly upload? Its stored rows will be removed.")) return;
+    if (!(await askConfirm("Delete this weekly upload? Its stored rows will be removed.", { title: "Delete weekly upload", confirmLabel: "Delete", tone: "danger" }))) return;
     try {
       const response = await fetch(`/api/sales/weekly/batches?batchId=${encodeURIComponent(batchId)}`, { method: "DELETE" });
       const payload = (await response.json()) as { success?: boolean; error?: string };
-      if (!payload?.success) alert(payload?.error ?? "Delete failed.");
+      if (!payload?.success) toast.error(payload?.error ?? "Delete failed.");
       else await refreshBatches();
     } catch {
-      alert("Delete failed.");
+      toast.error("Delete failed.");
     }
   }
 
@@ -408,7 +410,7 @@ export function WeeklyUploadWorkspace({
 
   async function handleRetag() {
     if (!retagId || !/^\d{4}-\d{2}$/.test(retagMonth)) {
-      alert("Pick a valid month for this sheet.");
+      toast.error("Pick a valid month for this sheet.");
       return;
     }
     setRetagBusy(true);
@@ -420,13 +422,13 @@ export function WeeklyUploadWorkspace({
       });
       const payload = (await response.json()) as { success?: boolean; error?: string };
       if (!payload?.success) {
-        alert(payload?.error ?? "Re-tag failed.");
+        toast.error(payload?.error ?? "Re-tag failed.");
         return;
       }
       setRetagId(null);
       await refreshBatches();
     } catch {
-      alert("Re-tag failed.");
+      toast.error("Re-tag failed.");
     } finally {
       setRetagBusy(false);
     }

@@ -61,7 +61,7 @@ function MonthlyMissing({ data, loadError }: { data: SalesReferenceGaps | null; 
         const Icon = KIND_ICON[group.kind];
         return (
           <AdminTableShell
-            action={<Link href={group.fixHref}><Button className="rounded" type="button" variant="secondary">{group.fixLabel}<ArrowRight className="ml-2 h-4 w-4" /></Button></Link>}
+            action={<Button asChild className="rounded" variant="secondary"><Link href={group.fixHref}>{group.fixLabel}<ArrowRight className="ml-2 h-4 w-4" /></Link></Button>}
             description={`${group.description} (${group.gaps.length} code(s), ${formatNumber(group.totalRows)} row(s))`}
             key={group.kind}
             title={group.label}

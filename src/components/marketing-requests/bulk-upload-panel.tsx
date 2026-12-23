@@ -17,6 +17,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { askConfirm } from "@/components/ui/ask";
 
 // ---- Types (mirrors bulk-import.ts public API) ----
 
@@ -254,7 +255,7 @@ export function MarketingBulkUploadPanel() {
   // Execute import
   const handleExecute = useCallback(async () => {
     if (!selectedFile || !preview) return;
-    if (!confirm(`Import ${preview.summary.canImport} requests into the system? This cannot be undone.`)) return;
+    if (!(await askConfirm(`Import ${preview.summary.canImport} requests into the system? This cannot be undone.`, { title: "Import requests", confirmLabel: "Import" }))) return;
 
     setPhase("executing");
     setError(null);

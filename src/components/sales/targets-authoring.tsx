@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { LABEL_CLASS, SURFACE_CLASS, SectionCard, formatEgpFull, formatPeriod } from "@/components/sales/target-visuals";
 import { cn } from "@/lib/utils";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { askConfirm } from "@/components/ui/ask";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Targets — AUTHORING.
@@ -360,16 +361,17 @@ export function TargetsAuthoring(props: {
     return () => window.removeEventListener("beforeunload", warnBeforeUnload);
   }, [hasUnsavedEdits]);
 
-  function navigate(line: string, period: string) {
+  async function navigate(line: string, period: string) {
     // Both dropdowns funnel through here, and both used to wipe the grid without a word. This is
     // the one exit that is DELIBERATE, so confirming it drops the draft with the edits; the draft
     // is there for the exits nobody chose — a reload, a sidebar click, a closed tab.
     if (
       hasUnsavedEdits
-      && !window.confirm(
+      && !(await askConfirm(
         `${editedKeys.length} unsaved target edit${editedKeys.length === 1 ? "" : "s"} on this grid will be discarded.\n\n`
           + "Press Cancel to go back and press \"Save edits\" first — nothing typed here is stored until you do.",
-      )
+        { title: "Unsaved edits", confirmLabel: "Discard edits", tone: "danger" },
+      ))
     ) {
       return;
     }
@@ -544,10 +546,11 @@ export function TargetsAuthoring(props: {
       );
       const months = [...new Set(confirmPeriods)];
       if (
-        !window.confirm(
+        !(await askConfirm(
           `This file writes targets for ${months.length} month${months.length === 1 ? "" : "s"}:\n\n${lines.join("\n")}\n\n`
             + "A replaced target cannot be recovered — nothing keeps its previous value. Save?",
-        )
+          { title: "Save targets", confirmLabel: "Save targets", tone: "danger" },
+        ))
       ) {
         return;
       }
@@ -645,11 +648,12 @@ export function TargetsAuthoring(props: {
 
   async function dropMonth() {
     if (
-      !window.confirm(
+      !(await askConfirm(
         `Drop ALL ${lineLabel} targets for ${formatPeriod(props.selectedPeriod)}?\n\n`
           + `${storedCells.toLocaleString("en-US")} stored target cell(s) will be removed from this line and month only. `
-          + "They are archived first, but nothing on this screen brings them back.\n\nPress OK to drop them.",
-      )
+          + "They are archived first, but nothing on this screen brings them back.",
+        { title: "Drop targets", confirmLabel: "Drop targets", tone: "danger" },
+      ))
     ) {
       return;
     }

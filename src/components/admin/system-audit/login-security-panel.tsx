@@ -14,6 +14,7 @@ import {
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import type { LoginSecurityOverview } from "@/lib/security/login-security";
 import { cn } from "@/lib/utils";
+import { askConfirm } from "@/components/ui/ask";
 
 /**
  * Login security on the System Audit page — what the retired Monitoring and System Issues pages
@@ -148,9 +149,10 @@ export function LoginSecurityPanel({ overview: initialOverview }: { overview: Lo
    * The first press on Block. A shared address (2+ people got in from it) never sends from here: it
    * opens the in-panel question, and only "Block anyway" sends, with confirmShared.
    */
-  function requestBlock(ip: string, reason: string, successfulAccounts: number, sharedNetwork: boolean) {
-    const confirmed = window.confirm(
+  async function requestBlock(ip: string, reason: string, successfulAccounts: number, sharedNetwork: boolean) {
+    const confirmed = await askConfirm(
       `Block ${ip} from signing in for ${BLOCK_DAYS} days? Anyone signing in from this address will be refused. It can be unblocked here at any time.`,
+      { title: "Block sign-in", confirmLabel: "Block", tone: "danger" },
     );
     if (!confirmed) return;
     if (sharedNetwork) {

@@ -1920,6 +1920,234 @@ html:has(.admin-shell):not(:has(.employee-portal-shell)) {
   color: var(--phx-ink);
 }
 
+/* phx-native-controls:begin */
+/* ═══════════════════════════════════════════════════════════════════════════
+   WHAT THE BROWSER DRAWS — the controls no class reaches (premium polish pass, 23 Dec 2026)
+   ═══════════════════════════════════════════════════════════════════════════
+
+   The shells' locked rules style everything a class can name. What was left is what the
+   BROWSER draws by itself, and a deep audit of every screen file found it was the same few
+   controls on every page: the pointer over a button, the tick box, the radio, the "Choose
+   File" button, the clear cross of a search box, the calendar icon of a date field. Each is
+   fixed ONCE here, for both shells, exactly like the audio player, the toast and the range
+   slider above (RULES 1b to 1d) — never component by component, where only the files
+   somebody remembered would get it.
+
+   NOTHING HERE WIDENS A PAGE. Every rule changes a cursor, a colour or the inside of a
+   control, so the fits-the-screen rule is not in play. Two controls change SIZE and are
+   named where they do: a tick box or radio with no size class is 16px (the browser's was
+   13px), and the "Choose File" button is a real button now, about 10px taller than the
+   bare text it replaces.
+
+   Pinned by tests/native-controls-polish.test.ts. */
+
+/* A BUTTON SAYS IT CAN BE PRESSED. Tailwind 4's preflight leaves <button> on the browser's
+   default ARROW (Tailwind 3 set the hand), and nothing in this stylesheet put it back — so of
+   the ~2,760 buttons in the app only the ~230 that spell `cursor-pointer` themselves showed a
+   hand, and the shared <Button> was not one of them. In `base`, so any `cursor-*` utility
+   (`cursor-wait`, `cursor-grab`, `cursor-not-allowed`) still wins, and deliberately NOT scoped
+   to a shell: the sign-in screen and the public pages have buttons too. */
+@layer base {
+  :where(
+      button,
+      summary,
+      select,
+      label[for],
+      [role="button"],
+      [role="tab"],
+      [role="switch"],
+      [role="menuitem"],
+      [role="option"],
+      input[type="checkbox"],
+      input[type="radio"],
+      input[type="file"],
+      input[type="submit"],
+      input[type="button"],
+      input[type="reset"]
+    ):where(:not(:disabled, [aria-disabled="true"])) {
+    cursor: pointer;
+  }
+
+  /* …and one that cannot be pressed says that instead of looking alive. */
+  :where(button, input, select, textarea):disabled,
+  :where([aria-disabled="true"]) {
+    cursor: not-allowed;
+  }
+}
+
+/* RULE 1e — THE TICK BOX AND THE RADIO. Both are drawn by the browser, so neither shell's
+   RULE 1 reached them: a radio measured `border-radius: 50%` on Monthly Closing, the one
+   round shape left on that screen, and a tick box wore the browser's own rounded corners.
+   Their colour was a coin toss as well — about half of the 185 tick boxes name the orange
+   (`accent-orange-600`, `accent-phx-accent`), the rest rendered the browser's blue beside them.
+
+   Now ONE look, the one `phxCheckInputClassName` already asks for: a square 16px box on the
+   field's own surface, the house orange when ticked, a square dot for a radio.
+
+   IN `components`, SO A SIZE CLASS STILL DECIDES THE SIZE (`h-4 w-4`, `h-5 w-5`, `sr-only`,
+   `hidden` all keep working). The four `!important`s are the declarations a caller's utility
+   would otherwise break: a field class reused on a radio brings `px-3`, which a native radio
+   ignored and a drawn one would be stretched by, and a `border-slate-300` must not outline an
+   orange box in grey.
+
+   `@media screen` IS LOAD-BEARING. A browser does not print backgrounds by default, so a
+   drawn tick would print as an EMPTY box on a statutory form or a hiring paper. On paper the
+   native control comes back untouched. Forced-colours mode (Windows high contrast) gets the
+   native control too, which is the one the system knows how to recolour. */
+@layer components {
+  @media screen {
+    :where(.admin-shell, .employee-portal-shell) input:where([type="checkbox"], [type="radio"]) {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 1rem;
+      height: 1rem;
+      flex-shrink: 0;
+      padding: 0 !important;
+      border: 1px solid color-mix(in srgb, var(--phx-ink) 46%, transparent);
+      border-radius: 0;
+      background-color: var(--phx-surface);
+      background-position: center;
+      background-repeat: no-repeat;
+      background-size: 100% 100%;
+      vertical-align: middle;
+      transition:
+        background-color 120ms ease,
+        border-color 120ms ease;
+    }
+
+    :where(.admin-shell, .employee-portal-shell)
+      input:where([type="checkbox"], [type="radio"]):hover:where(:not(:disabled)) {
+      border-color: #f97316 !important;
+    }
+
+    :where(.admin-shell, .employee-portal-shell) input:where([type="checkbox"], [type="radio"]):focus-visible {
+      outline: 2px solid var(--phx-accent);
+      outline-offset: 2px;
+    }
+
+    :where(.admin-shell, .employee-portal-shell) input:where([type="checkbox"], [type="radio"]):disabled {
+      opacity: 0.5;
+    }
+
+    /* Ticked: the orange the range slider's thumb already uses, and a square-cut white tick. */
+    :where(.admin-shell, .employee-portal-shell) input[type="checkbox"]:checked {
+      border-color: #ea580c !important;
+      background-color: #ea580c !important;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='square'%3E%3Cpath d='M3.6 8.3l3 3 5.8-6.4'/%3E%3C/svg%3E");
+    }
+
+    /* Some ticked, some not (a "select all" over a part-chosen list): a dash, never a tick. */
+    :where(.admin-shell, .employee-portal-shell) input[type="checkbox"]:indeterminate {
+      border-color: #ea580c !important;
+      background-color: #ea580c !important;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='square'%3E%3Cpath d='M4 8h8'/%3E%3C/svg%3E");
+    }
+
+    /* A radio is a square with a square dot. It stays telling apart from a tick box by what
+       is inside it — a dot, never a tick — and by coming in a group. */
+    :where(.admin-shell, .employee-portal-shell) input[type="radio"]:checked {
+      border-color: #ea580c !important;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='4' y='4' width='8' height='8' fill='%23ea580c'/%3E%3C/svg%3E");
+    }
+  }
+
+  @media screen and (forced-colors: active) {
+    :where(.admin-shell, .employee-portal-shell) input:where([type="checkbox"], [type="radio"]) {
+      -webkit-appearance: auto;
+      appearance: auto;
+      background-image: none !important;
+    }
+  }
+
+  /* RULE 1f — THE "CHOOSE FILE" BUTTON. Tailwind 4's preflight strips its border, padding and
+     fill, so a visible file field read as two runs of plain text ("Choose File No file
+     chosen") with nothing saying which one is the button. It wears the ghost button's skin:
+     the field's hairline, the field's surface, bold ink. A caller's own `file:` utilities
+     still win, being utilities. */
+  :where(.admin-shell, .employee-portal-shell) input[type="file"]::file-selector-button {
+    margin-inline-end: 0.75rem;
+    border: 1px solid var(--color-slate-300);
+    border-radius: 0;
+    background-color: var(--phx-surface);
+    padding: 0.25rem 0.625rem;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.25rem;
+    color: var(--color-slate-700);
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease;
+  }
+
+  :where(.admin-shell, .employee-portal-shell)
+    input[type="file"]:hover:where(:not(:disabled))::file-selector-button {
+    border-color: var(--color-slate-400);
+    background-color: var(--color-slate-100);
+  }
+
+  /* RULE 1g — the clear cross of a search box. The browser's is a round blue-grey disc; this
+     is the same square-cut cross the app's own clear buttons draw, quiet until pointed at. */
+  :where(.admin-shell, .employee-portal-shell) input[type="search"]::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 0.75rem;
+    height: 0.75rem;
+    margin-left: 0.5rem;
+    cursor: pointer;
+    opacity: 0.55;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23475569' stroke-width='1.6' stroke-linecap='square'%3E%3Cpath d='M2.5 2.5l7 7M9.5 2.5l-7 7'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    transition: opacity 120ms ease;
+  }
+
+  :where(.admin-shell, .employee-portal-shell) input[type="search"]::-webkit-search-cancel-button:hover {
+    opacity: 1;
+  }
+
+  /* RULE 1h — the calendar and clock icon of a date, month or time field: it opens the
+     picker, so it takes the hand and wakes up under the pointer like every other control. */
+  :where(.admin-shell, .employee-portal-shell) input::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.6;
+    transition: opacity 120ms ease;
+  }
+
+  :where(.admin-shell, .employee-portal-shell) input::-webkit-calendar-picker-indicator:hover {
+    opacity: 1;
+  }
+}
+
+/* THE PORTAL GETS THE ADMIN SHELL'S KEYBOARD FOCUS AND SELECTION. The two rules above this
+   block were written for `.admin-shell` alone, so a manager tabbing through the portal got
+   the browser's default ring (blue, or none at all on a dark band) and a blue text
+   selection in an orange product. Text fields are left OUT on purpose: the one form design
+   already draws their focus (an orange border and a soft ring), and a second hard outline
+   around it would change that design rather than complete it. */
+.employee-portal-shell :where(a, button, summary, [role="button"], [role="tab"], [tabindex]):focus-visible {
+  outline: 2px solid var(--phx-accent);
+  outline-offset: 2px;
+}
+
+.employee-portal-shell ::selection {
+  background-color: color-mix(in oklab, var(--phx-accent) 24%, transparent);
+}
+
+/* THE CARD'S DEPTH (`src/components/ui/card.tsx`). The shared <Card> carried Tailwind's stock
+   `shadow-sm` while every panel around it sat on the house pair, so a plain card was the flattest
+   thing on its own page. It reads this variable instead: the PANEL pair on the page, and the
+   lighter SOFT pair for anything inside a card — set on the card's children, so the card itself
+   still reads the value above it. Both are the exact shadows of `adminPanelDepthClassName` and
+   `adminSoftDepthClassName`; a shadow moves no box. */
+:root {
+  --phx-card-depth: 0 1px 2px rgba(15, 23, 42, 0.05), 0 12px 28px rgba(15, 23, 42, 0.055);
+}
+
+[data-phx-card] > * {
+  --phx-card-depth: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 24px rgba(15, 23, 42, 0.045);
+}
+/* phx-native-controls:end */
+
 /* ── THE CV'S SELECTABLE TEXT (cv-preview-modal.tsx) ─────────────────────────
    pdf.js lays a PDF page's text over its canvas as transparent spans, so a
    recruiter can select and copy the words of what is otherwise a picture.

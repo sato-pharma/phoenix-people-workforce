@@ -231,6 +231,7 @@ import {
   phxLabelTextClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { askConfirm, askText } from "@/components/ui/ask";
 
 
 type ManagerOption = { hrId: string; fullName: string };
@@ -1460,9 +1461,9 @@ function PipelineApplicationCard({
             <Button
               variant="destructive"
               disabled={pending}
-              onClick={(e) => {
+              onClick={async (e) => {
                 e.stopPropagation();
-                if (!window.confirm("Delete this application permanently? This cannot be undone.")) return;
+                if (!(await askConfirm("Delete this application permanently? This cannot be undone.", { title: "Delete application", confirmLabel: "Delete", tone: "danger" }))) return;
                 run(async () => {
                   await deleteRequest(`/api/recruitment/applications/${application.id}`);
                   return "Application deleted.";
@@ -1724,9 +1725,9 @@ function PipelineTab({
                           <Button
                             variant="destructive"
                             disabled={pending}
-                            onClick={(e) => {
+                            onClick={async (e) => {
                               e.stopPropagation();
-                              if (!window.confirm("Delete this application permanently? This cannot be undone.")) return;
+                              if (!(await askConfirm("Delete this application permanently? This cannot be undone.", { title: "Delete application", confirmLabel: "Delete", tone: "danger" }))) return;
                               run(async () => {
                                 await deleteRequest(`/api/recruitment/applications/${application.id}`);
                                 return "Application deleted.";
@@ -2020,7 +2021,7 @@ function RequisitionActionsControl({
             run(async () => {
               let reason: string | undefined;
               if (item.reason) {
-                const entered = window.prompt(`Reason for "${item.label}"`);
+                const entered = await askText(`Reason for "${item.label}"`, { title: "Add a reason", confirmLabel: "Continue", multiline: true });
                 if (entered === null) return;
                 reason = entered;
               }
@@ -2055,11 +2056,12 @@ function RequisitionActionsControl({
         <Button
           variant="destructive"
           disabled={pending}
-          onClick={() => {
+          onClick={async () => {
             if (
-              !window.confirm(
+              !(await askConfirm(
                 `Delete requisition ${requisition.requisitionCode} and all of its applications? This cannot be undone.`,
-              )
+                { title: "Delete requisition", confirmLabel: "Delete", tone: "danger" },
+              ))
             )
               return;
             run(async () => {
@@ -2596,8 +2598,8 @@ function CandidateDecisionButtons({
   const shortlistLabel = current === "sent_to_manager" ? "Already sent to a manager" : "Already shortlisted";
 
   const shortlist = () => decide("shortlisted", null);
-  const reject = () => {
-    const entered = window.prompt(`Why is ${candidate.fullName} not proceeding?`);
+  const reject = async () => {
+    const entered = await askText(`Why is ${candidate.fullName} not proceeding?`, { title: "Reject candidate", confirmLabel: "Reject", tone: "danger", multiline: true });
     if (entered === null) return;
     const note = entered.trim().slice(0, CANDIDATE_STATUS_NOTE_MAX_LENGTH);
     decide("rejected", note || null);
@@ -2726,13 +2728,14 @@ function DuplicateFlagControl({
       aria-label={`Merge ${thisName} into ${otherName}`}
       className="shrink-0 text-amber-600 hover:text-amber-800"
       disabled={pending}
-      onClick={(event) => {
+      onClick={async (event) => {
         // The whole name cell opens the profile. Merging is a different intention entirely.
         event.stopPropagation();
         if (
-          !window.confirm(
+          !(await askConfirm(
             `Merge ${thisName} into ${otherName}?\n\nThis record is removed. Its CV, files, applications and history move across, and anything blank on ${otherName} is filled in from here. Nothing already on ${otherName} is overwritten.`,
-          )
+            { title: "Merge candidates", confirmLabel: "Merge", tone: "danger" },
+          ))
         )
           return;
         run(async () => {
@@ -3059,11 +3062,12 @@ function CandidateActionsControl({
                 disabled={pending}
                 label="Delete candidate"
                 tone="danger"
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    !window.confirm(
+                    !(await askConfirm(
                       `Delete candidate ${candidateDisplayName(candidate.fullName)} and all of their applications? This cannot be undone.`,
-                    )
+                      { title: "Delete candidate", confirmLabel: "Delete", tone: "danger" },
+                    ))
                   )
                     return;
                   run(async () => {

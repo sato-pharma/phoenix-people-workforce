@@ -74,6 +74,7 @@ import {
   type JobPostTitle,
   type JobPostTitleDraft,
 } from "@/lib/recruitment/job-posts/titles";
+import { askConfirm } from "@/components/ui/ask";
 
 type Props = {
   initialTitles: JobPostTitle[];
@@ -418,9 +419,9 @@ export function JobPostBuilder({ initialTitles, areaGroups, places, lines, apply
     setNotice(`Ready: the saved wording for “${found.title}” is loaded.`);
   };
 
-  const pick = (id: string) => {
+  const pick = async (id: string) => {
     if (id === selectedId) return;
-    if (dirty && !window.confirm("Your changes to this title are not saved. Leave them?")) return;
+    if (dirty && !(await askConfirm("Your changes to this title are not saved. Leave them?", { title: "Unsaved changes", confirmLabel: "Leave them", tone: "danger", cancelLabel: "Keep editing" }))) return;
     const found = titles.find((t) => t.id === id);
     if (found) {
       load(found);

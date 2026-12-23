@@ -67,6 +67,7 @@ export function SalaryReportTable({
         checked={isOnHold}
         label={isOnHold ? "Remove hold" : "Put on hold"}
         onChange={(checked) => onHoldChange(record.hrId, checked)}
+        tone="danger"
       />
       {isOnHold && <Badge variant="danger">Hold</Badge>}
     </div>

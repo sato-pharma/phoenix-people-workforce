@@ -48,7 +48,7 @@ import { loadBrickCentroids, resolveBrickForPoint } from "@/lib/crm/brick-geo";
 import { queryCheckins } from "@/lib/crm/reads";
 import { cairoTodayIso } from "@/lib/crm/dates";
 import { canonicalHrIdKey } from "@/lib/hr-id";
-import { resolveTargetLineCode } from "@/lib/sales/monthly-targets";
+import { lineName, resolveTargetLineCode } from "@/lib/sales/monthly-targets";
 import { isSalesPeriodReleased, isSalesPeriodReleasedCompanyWide } from "@/lib/sales/unpublished-sales-access";
 import { loadPublishedPeriodKeys } from "@/lib/sales/vs-target";
 import type { DoctorCoverageScope } from "@/lib/crm/doctor-coverage-scope";
@@ -224,7 +224,9 @@ const loadRepTerritoriesCached = unstable_cache(
         areaCodes: areas.map((a) => a.areaCode),
         areaNames: Array.from(new Set(areas.map((a) => a.areaName))),
         hrId: seat.hr_id,
-        line: areas[0].lineCode,
+        // The line's NAME, never its stored code: this value is printed on the board ("Anti Infective",
+        // not "anti_infective"). Every comparison below folds it through lineKey, which reads both alike.
+        line: lineName(areas[0].lineCode),
         repKey: canonicalHrIdKey(seat.hr_id) ?? seat.hr_id,
         repName: repNames?.get(seat.hr_id) || seat.full_name?.trim() || seat.hr_id,
       });

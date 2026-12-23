@@ -294,7 +294,7 @@ export function CompanyCalendar({
             const isSelected = day.date === selectedDate;
             return (
               <button
-                className={`min-h-[60px] border-b border-r border-slate-100 p-1 text-left align-top transition-colors sm:min-h-[88px] ${
+                className={`min-h-[60px] min-w-0 border-b border-r border-slate-100 p-1 text-left align-top transition-colors sm:min-h-[88px] ${
                   day.inMonth ? "bg-white" : "bg-slate-50/50"
                 } ${isSelected ? "ring-2 ring-inset ring-orange-400" : "hover:bg-orange-50/30"}`}
                 disabled={!day.date}
@@ -317,8 +317,10 @@ export function CompanyCalendar({
                 {/* Mobile: dots. Desktop: labels. */}
                 <div className="mt-1 hidden space-y-0.5 sm:block">
                   {dayItems.slice(0, 3).map((item) => (
+                    // A long title WRAPS inside its day (wrapping wins over cutting): on one line it ran past
+                    // the cell's edge and into the next day, and a seven-column grid cannot give it more room.
                     <div
-                      className={`whitespace-nowrap rounded border px-1 py-0.5 text-phx-xs font-bold ${toneFor(item).chip}`}
+                      className={`break-words rounded border px-1 py-0.5 text-phx-xs font-bold leading-tight ${toneFor(item).chip}`}
                       key={item.id}
                     >
                       {item.title}

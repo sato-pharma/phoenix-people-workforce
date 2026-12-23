@@ -34,6 +34,7 @@ import {
   offerTokenChipHtml,
 } from "@/lib/offers/rich-text";
 import { cn } from "@/lib/utils";
+import { askText } from "@/components/ui/ask";
 
 export type OfferTokenTarget = {
   /**
@@ -186,8 +187,8 @@ export function OfferRichText({
     if (editor) onFocusProse?.({ element: editor, insert: insertToken });
   }, [insertToken, onFocusProse]);
 
-  const addLink = useCallback(() => {
-    const url = window.prompt("Link address (https://… or mailto:…)")?.trim();
+  const addLink = useCallback(async () => {
+    const url = (await askText("Link address (https://… or mailto:…)", { title: "Add a link", confirmLabel: "Add link", placeholder: "https://", required: true }))?.trim();
     if (!url) return;
     const selection = window.getSelection();
     if (selection && selection.rangeCount > 0 && !selection.getRangeAt(0).collapsed) {

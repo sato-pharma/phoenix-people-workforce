@@ -1401,7 +1401,7 @@ export function RecommendationStep({
                                 {row.onHold ? "Held" : "—"}
                               </span>
                             ) : (
-                              <Switch checked={row.onHold} onChange={(value) => setHold(row.hrId, value)} />
+                              <Switch checked={row.onHold} onChange={(value) => setHold(row.hrId, value)} tone="danger" />
                             )}
                           </div>
 

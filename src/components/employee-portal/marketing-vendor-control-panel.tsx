@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-kit";
 import { LoadingSpinner } from "@/components/ui/loading-state";
 import type { MarketingVendorControlRow } from "@/lib/marketing-requests/vendor-control";
+import { askConfirm } from "@/components/ui/ask";
 
 /**
  * Allow or hide a marketing vendor (owner, 2026-11-03). The counts sit in the row and in the confirmation,
@@ -66,7 +67,7 @@ export function MarketingVendorControlPanel() {
   }, []);
 
   async function setActive(vendor: MarketingVendorControlRow, active: boolean) {
-    if (!window.confirm(confirmationFor(vendor, active))) return;
+    if (!(await askConfirm(confirmationFor(vendor, active), { title: "Vendor", confirmLabel: "Confirm" }))) return;
     setBusyId(vendor.id);
     setError(null);
     try {

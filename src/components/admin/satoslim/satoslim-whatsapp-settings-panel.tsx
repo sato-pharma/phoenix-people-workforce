@@ -18,6 +18,7 @@ import {
 import { SATOSLIM_BODY_MAX, SATOSLIM_BUTTON_MAX, SATOSLIM_TEAM_PHONE, templateViolations, type SatoslimSettings } from "@/lib/satoslim-orders/whatsapp/rules";
 
 import { errorText, satoslimWhatsAppCall } from "./satoslim-whatsapp-api";
+import { askConfirm } from "@/components/ui/ask";
 
 type MetaTemplate = { name: string; language: string; status: string; rejectedReason: string | null; bodyText: string | null };
 type MetaStanding = { name: string; language: string; status: string; rejectedReason: string | null };
@@ -106,7 +107,7 @@ export function SatoslimWhatsAppSettingsPanel({ initialSettings }: { initialSett
   }
 
   async function toggle(next: boolean) {
-    if (next && !window.confirm("Turn the Satoslim WhatsApp confirmation ON? Every new online order from now on gets one message from the Recruitment line, in production only.")) return;
+    if (next && !(await askConfirm("Turn the Satoslim WhatsApp confirmation ON? Every new online order from now on gets one message from the Recruitment line, in production only.", { title: "WhatsApp confirmation", confirmLabel: "Turn on" }))) return;
     setBusy("switch");
     setError(null);
     setNotice(null);
@@ -137,7 +138,7 @@ export function SatoslimWhatsAppSettingsPanel({ initialSettings }: { initialSett
   }
 
   async function toggleMore(which: "reminder" | "alerts", next: boolean) {
-    if (which === "reminder" && next && !window.confirm("Turn the reminder ON? A buyer who has not answered the first message gets ONE more message, three hours later at the earliest, between 10:00 and 21:00 only. Meta charges for each one.")) return;
+    if (which === "reminder" && next && !(await askConfirm("Turn the reminder ON? A buyer who has not answered the first message gets ONE more message, three hours later at the earliest, between 10:00 and 21:00 only. Meta charges for each one.", { title: "The reminder", confirmLabel: "Turn on" }))) return;
     setBusy(which);
     setError(null);
     setNotice(null);

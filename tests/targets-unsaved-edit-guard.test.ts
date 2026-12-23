@@ -39,12 +39,12 @@ export function runTargetsUnsavedEditGuardTests() {
 
     assert.match(
       navigate,
-      /hasUnsavedEdits[\s\S]*?window\.confirm\(/,
+      /hasUnsavedEdits[\s\S]*?await askConfirm\(/,
       "navigate() must confirm before discarding unsaved edits — this is the exit that lost August",
     );
 
     // Order is the whole assertion: a confirm placed AFTER the clear warns about work already gone.
-    const confirmAt = navigate.indexOf("window.confirm(");
+    const confirmAt = navigate.indexOf("await askConfirm(");
     const clearAt = navigate.indexOf("setEdits({})");
     assert.ok(confirmAt >= 0 && clearAt >= 0, "navigate() must both confirm and clear");
     assert.ok(
@@ -284,6 +284,6 @@ export function runTargetsUnsavedEditGuardTests() {
       /if \(confirmPeriods\.length === 0\) \{[\s\S]*?return;/,
       "and must not offer a save before the file has been checked",
     );
-    assert.match(workspace, /window\.confirm\(\s*`This file writes targets for/, "one confirmation, naming every month the file holds");
+    assert.match(workspace, /await askConfirm\(\s*`This file writes targets for/, "one confirmation, naming every month the file holds");
   }
 }

@@ -34,6 +34,7 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { askConfirm } from "@/components/ui/ask";
 
 
 type DistributorOption = { code: string; name: string };
@@ -1086,10 +1087,10 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                     <button className="underline transition hover:text-orange-600" onClick={() => setAdvanced((v) => !v)} type="button">{advanced ? "Hide advanced" : "Advanced"}</button>
                   </div>
                   {advanced ? (
-                    <button className="inline-flex h-8 items-center gap-2 border border-amber-300 bg-amber-50 px-3 text-phx-xs font-semibold text-amber-800 transition hover:bg-amber-100 disabled:opacity-50" disabled={busy !== null || fileCoded === 0} onClick={() => {
+                    <button className="inline-flex h-8 items-center gap-2 border border-amber-300 bg-amber-50 px-3 text-phx-xs font-semibold text-amber-800 transition hover:bg-amber-100 disabled:opacity-50" disabled={busy !== null || fileCoded === 0} onClick={async () => {
                       // Writing unvalidated rows straight to Source of Sales is irreversible from here —
                       // require an explicit confirmation, not just the Advanced toggle.
-                      if (!window.confirm("Direct import SKIPS Source of Sales validation and writes the coded rows straight to the database. This cannot be previewed or undone here. Proceed?")) return;
+                      if (!(await askConfirm("Direct import SKIPS Source of Sales validation and writes the coded rows straight to the database. This cannot be previewed or undone here. Proceed?", { title: "Direct import", confirmLabel: "Import without validation", tone: "danger" }))) return;
                       void run("import-direct", async () => {
                         const res = await fetch("/api/sales/normalizer/import", { body: fd(), method: "POST" });
                         const json = await res.json();

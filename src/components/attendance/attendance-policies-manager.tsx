@@ -36,6 +36,7 @@ import {
   phxFieldClassName,
   phxLabelTextClassName,
 } from "@/components/ui/form-tokens";
+import { askConfirm } from "@/components/ui/ask";
 
 
 const fieldClassName  = phxFieldClassName;
@@ -379,7 +380,7 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
 
   async function deletePolicy(policy: AttendancePolicyGroup) {
     if (!canUpdate || deletingPolicyId !== null) return;
-    const confirmed = window.confirm(`Delete "${policy.policyName}" and all its rules? This cannot be undone.`);
+    const confirmed = await askConfirm(`Delete "${policy.policyName}" and all its rules? This cannot be undone.`, { title: "Delete policy", confirmLabel: "Delete", tone: "danger" });
     if (!confirmed) return;
 
     setDeletingPolicyId(policy.id);

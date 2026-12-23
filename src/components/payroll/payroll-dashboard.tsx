@@ -62,6 +62,7 @@ import type {
 import { hardNavigate } from "@/lib/navigation/browser-navigation";
 import { cn, formatEmployeeDisplayName } from "@/lib/utils";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { askConfirm, askText } from "@/components/ui/ask";
 
 
 type Props = {
@@ -3432,7 +3433,7 @@ export function PayrollDashboard({
 
     const rejectedReason =
       action === "reject"
-        ? window.prompt("Rejection reason")
+        ? await askText("Rejection reason", { title: "Reject payroll", confirmLabel: "Reject", tone: "danger", multiline: true, required: true })
         : undefined;
 
     if (action === "reject" && !rejectedReason?.trim()) {
@@ -3443,12 +3444,13 @@ export function PayrollDashboard({
     const requiresConfirmation =
       action === "mark_part1_paid" || action === "approve" || action === "lock";
     if (requiresConfirmation) {
-      const confirmed = window.confirm(
+      const confirmed = await askConfirm(
         action === "mark_part1_paid"
           ? "Confirm Part 1 was paid? Base, Basic, and First Part values will be locked."
           : action === "approve"
             ? "Approve this payroll period and publish payslips?"
             : "Lock this payroll period permanently?",
+        { title: action === "mark_part1_paid" ? "Part 1 paid" : action === "approve" ? "Approve and publish" : "Lock the period", confirmLabel: action === "mark_part1_paid" ? "Part 1 is paid" : action === "approve" ? "Approve and publish" : "Lock", tone: action === "lock" ? "danger" : "commit" },
       );
 
       if (!confirmed) return;
@@ -3483,8 +3485,9 @@ export function PayrollDashboard({
   }
 
   async function handleDeleteBatch(batchId: string) {
-    const confirmed = window.confirm(
+    const confirmed = await askConfirm(
       "Admin cleanup: delete this uploaded payroll sheet? This removes the batch, salary records, governance flags, and any published payslips for this period. Re-upload the period after deletion.",
+      { title: "Delete payroll sheet", confirmLabel: "Delete", tone: "danger" },
     );
 
     if (!confirmed) return;
@@ -3526,8 +3529,9 @@ export function PayrollDashboard({
     { confirmFirst }: { confirmFirst: boolean },
   ) {
     if (confirmFirst) {
-      const confirmed = window.confirm(
+      const confirmed = await askConfirm(
         `Replace ${payrollPeriodLabel(target.month, target.year)} with this file? The old uploaded sheet will be removed after the new file is imported.`,
+        { title: "Replace payroll sheet", confirmLabel: "Replace", tone: "danger" },
       );
 
       if (!confirmed) return false;
@@ -3912,14 +3916,18 @@ export function PayrollDashboard({
       <PayrollGovernanceAlerts flags={flags} />
 
       <div className={`${panelClassName} flex flex-wrap gap-2 p-2`}>
-        <Button className="rounded-xl border border-[#FED7AA] bg-phx-accent-soft px-4 py-2 text-sm text-phx-accent-hover hover:bg-[#FFF1DD]" variant="secondary">
+        {/* The screen you are on: a marker, not a button — it has nowhere to go. */}
+        <span
+          aria-current="page"
+          className="inline-flex h-8 items-center border border-[#FED7AA] bg-phx-accent-soft px-4 text-sm font-medium text-phx-accent-hover"
+        >
           Payroll Sheet
-        </Button>
-        <Link href="/admin/outstation/expenses">
-          <Button className="rounded-xl px-4 py-2 text-sm" variant="secondary">
+        </span>
+        <Button asChild className="rounded-xl px-4 py-2 text-sm" variant="secondary">
+          <Link href="/admin/outstation/expenses">
             Outstation Expenses
-          </Button>
-        </Link>
+          </Link>
+        </Button>
       </div>
 
       <>

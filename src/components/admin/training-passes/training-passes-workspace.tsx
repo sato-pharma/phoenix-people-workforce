@@ -23,6 +23,7 @@ import { LoadingSpinner } from "@/components/ui/loading-state";
 import { badgeDayLabel } from "@/lib/badges/badge-day";
 import { TRAINING_PASS_MAX_PEOPLE, TRAINING_TITLE_MAX } from "@/lib/badges/training-pass-rules";
 import type { RecordTrainingPassesResult, TrainingPassesView, TrainingPassRow } from "@/lib/badges/training-passes";
+import { askText } from "@/components/ui/ask";
 
 /**
  * HR records who passed a training; each person earns the Open Badge "Training passed" (owner,
@@ -63,7 +64,7 @@ function BadgeLink({ row }: { row: TrainingPassRow }) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      window.prompt("Copy the badge link", `${window.location.origin}${href}`);
+      await askText("Copy the badge link", { title: "Badge link", confirmLabel: "Done", defaultValue: `${window.location.origin}${href}` });
     }
   }
   return (
