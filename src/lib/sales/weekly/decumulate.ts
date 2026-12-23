@@ -44,7 +44,7 @@ const up = (value: string | null | undefined) => (value ?? "").trim().toUpperCas
 
 // A cell is one product at one branch. Branch falls back to its name when it has no code. Both the
 // de-cumulation and the cumulative detection key on this, so they always agree on what a cell is.
-const cellKey = (r: DecumulableRow) => `${up(r.productCode)}||${up(r.branchCode) || up(r.branchName)}`;
+export const cellKey = (r: DecumulableRow) => `${up(r.productCode)}||${up(r.branchCode) || up(r.branchName)}`;
 
 // Detecting a cumulative cycle from its own sheets (see cycleGroupIsCumulative). A running month-to-date
 // total never loses a cell and never lets one fall, so a per-week (invoice) feed shows both. Measured on

@@ -22,8 +22,9 @@
  */
 
 import type { DepotWeekGap } from "@/lib/sales/weekly/decumulate";
+import type { VanishedCell } from "@/lib/sales/weekly/vanished-depot-sales";
 
-export type DerivedWeeklyRows<Row> = { realRows: Row[]; depotGaps: DepotWeekGap[] };
+export type DerivedWeeklyRows<Row> = { realRows: Row[]; depotGaps: DepotWeekGap[]; vanishedCells?: readonly VanishedCell[] };
 
 type Remembered = { fingerprint: string; pending: Promise<DerivedWeeklyRows<object>> };
 
@@ -67,6 +68,8 @@ export async function shareDerivedWeeklyRows<Row extends object>(
   return {
     realRows: result.realRows.map((row) => ({ ...row })),
     depotGaps: result.depotGaps.map((gap) => ({ ...gap })),
+    // Shared, not copied: read-only, and only ever looked up (vanishedDepotSalesInView).
+    vanishedCells: result.vanishedCells ?? [],
     shared,
   };
 }

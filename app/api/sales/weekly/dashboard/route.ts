@@ -53,6 +53,7 @@ export async function GET(request: Request) {
       batchIds: parseList("batch"),
       // The "Units for" pick: whose units stand in for the figures that would add products (unitView).
       unitProductCode: str("unitProduct"),
+      includeVanishedDepotSales: true,
       accessScope,
     });
     return NextResponse.json({ success: true, data });

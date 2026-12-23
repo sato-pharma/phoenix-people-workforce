@@ -46,6 +46,7 @@ import {
   weekComparisonColumns,
   zeroStockColumns,
 } from "@/components/sales/weekly/weekly-table-widths";
+import { VanishedDepotSalesNotice } from "@/components/sales/weekly/vanished-depot-sales-notice";
 import { WeeklyUnitProductPicker } from "@/components/sales/weekly/weekly-unit-product-picker";
 import {
   weeklyCutUnits,
@@ -554,6 +555,8 @@ export function WeeklyDashboardView({ initial, initialError }: { initial: Weekly
             ) : null}
             <Kpi icon={<Store className="h-4 w-4" />} label="Branches" value={num(data.kpis.branchCount)} sub={`${data.kpis.regionCount} regions - ${data.kpis.productCount} products`} />
           </div>
+
+          <VanishedDepotSalesNotice rows={data.vanishedDepotSales ?? []} />
 
           <DashboardCharts
             data={data}
