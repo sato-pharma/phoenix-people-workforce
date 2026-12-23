@@ -61,4 +61,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔴 **THE VISITS DAY LIST OPENS WITHOUT ADD VISIT'S CODE** (owner, 18 Dec 2026: "shrink the Visits page for weak signal"). `visits-tab.tsx` imports none of the flow as a value: its screens come through ONE barrel, `visit-flow-screens.ts`, which `visit-flow-load.ts` downloads in the background the moment the day is on screen, and Add visit shows "Opening Add visit" (or a try-again) if he is quicker than the signal. The voice players and the rejected-visit map are `next/dynamic`. The day list's labels live in `visit-type-label.ts`. A new screen of the flow goes in the barrel, never in a static import of the tab — 41% of the Visits screen's code was the flow (dev build, 18 Dec). Pinned by `tests/phoenix-crm-visits-light-open.test.ts`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (2):** `.claude/module-notes/phoenix-crm-visits.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (3):** `.claude/module-notes/phoenix-crm-visits.md` — open it before acting on anything this module's notes may cover.

@@ -8,16 +8,21 @@
 //
 // 🔴 THE MARK MOVES ONLY WHEN EVERY FORM WAS READ. A check that failed half way is repeated from where the
 // last good one ended, however long ago that was. One form that cannot be read never holds up the others. Meta itself keeps a lead for 90 days.
+//
+// The same tick then makes the form for any open job that has none (facebook-form-maker.ts).
 
 import { isProductionRuntime, systemDeployment } from "@/config/system-settings";
-import { logWarning } from "@/lib/observability/log";
+import { logError, logWarning } from "@/lib/observability/log";
 import { recruitmentDb } from "@/lib/recruitment/db";
+import type { FacebookHiringForms } from "@/lib/recruitment/inbound/facebook-form-draft";
+import { loadFacebookHiringForms, makeFacebookHiringForms } from "@/lib/recruitment/inbound/facebook-form-maker";
 import {
   ensureInstantFacebookLeads,
   listFacebookForms,
   listFacebookLeadsSince,
   metaFetchWithin,
   readFacebookPage,
+  type FacebookPage,
 } from "@/lib/recruitment/inbound/facebook-lead-graph";
 import {
   FACEBOOK_LEADS_STATUS_KEY,
@@ -56,14 +61,21 @@ async function storedStatus(): Promise<FacebookLeadsStatus | null> {
   return readFacebookLeadsStatus((data as { value?: unknown } | null)?.value);
 }
 
-export type FacebookLeadsView = { connected: boolean; status: FacebookLeadsStatus | null };
+export type FacebookLeadsView = {
+  connected: boolean;
+  /** The forms Phoenix made, and the open jobs still without one. Null before the first run. */
+  forms: FacebookHiringForms | null;
+  status: FacebookLeadsStatus | null;
+};
 
 /** What the Intake Health screen shows. */
 export async function loadFacebookLeadsView(): Promise<FacebookLeadsView> {
-  return { connected: facebookLeadsConfig() !== null, status: await storedStatus() };
+  const [status, forms] = await Promise.all([storedStatus(), loadFacebookHiringForms()]);
+  return { connected: facebookLeadsConfig() !== null, forms, status };
 }
 
-export type FacebookLeadCheck = { queued: number; status: FacebookLeadsStatus };
+/** `page` is null when Meta would not even say who the Page is. */
+export type FacebookLeadCheck = { page: FacebookPage | null; queued: number; status: FacebookLeadsStatus };
 
 /** One check, start to finish. Never throws for anything Meta answers: a failure is a status that says why. */
 export async function checkFacebookLeads(
@@ -84,9 +96,10 @@ export async function checkFacebookLeads(
     otherForms: previous?.otherForms ?? [],
     pageName: previous?.pageName ?? null,
   };
+  let page: FacebookPage | null = null;
   let queued = 0;
   try {
-    const page = await readFacebookPage(config, fetcher);
+    page = await readFacebookPage(config, fetcher);
     status.pageName = page.name ?? status.pageName;
     // Being told at once is an extra; failing to arrange it must not stop the check itself.
     status.instantNote = await ensureInstantFacebookLeads(config, page, FACEBOOK_LEADS_CALLBACK_URL, fetcher).catch((error) =>
@@ -125,20 +138,22 @@ export async function checkFacebookLeads(
     status.error = error instanceof Error ? error.message : "The Facebook lead forms could not be read.";
     status.failures = (previous?.failures ?? 0) + 1;
   }
-  return { queued, status };
+  return { page, queued, status };
 }
 
-export type FacebookLeadTick = { queued: number; skipped: "not_connected" | "not_production" | "not_due" | null };
+export type FacebookLeadTick = { formsMade: string[]; queued: number; skipped: "not_connected" | "not_production" | "not_due" | null };
 
 /** Called on every intake tick; does its work about every ten minutes, and only in production. */
-export async function runFacebookLeadCheck(now: Date = new Date()): Promise<FacebookLeadTick> {
+export async function runFacebookLeadCheck(now: Date = new Date(), meta?: MetaFetch): Promise<FacebookLeadTick> {
+  const nothing = { formsMade: [], queued: 0 };
   const config = facebookLeadsConfig();
-  if (!config) return { queued: 0, skipped: "not_connected" };
-  if (!isProductionRuntime()) return { queued: 0, skipped: "not_production" };
+  if (!config) return { ...nothing, skipped: "not_connected" };
+  if (!isProductionRuntime()) return { ...nothing, skipped: "not_production" };
   const previous = await storedStatus();
-  if (previous && now.getTime() - Date.parse(previous.checkedAt) < CHECK_EVERY_MS) return { queued: 0, skipped: "not_due" };
+  if (previous && now.getTime() - Date.parse(previous.checkedAt) < CHECK_EVERY_MS) return { ...nothing, skipped: "not_due" };
 
-  const { queued, status } = await checkFacebookLeads(config, previous, now, metaFetchWithin(CHECK_BUDGET_MS));
+  const fetcher = metaFetchWithin(CHECK_BUDGET_MS, meta);
+  const { page, queued, status } = await checkFacebookLeads(config, previous, now, fetcher);
   await setRecruitmentSetting(FACEBOOK_LEADS_STATUS_KEY, status, null);
   if (status.error) {
     logWarning("The Facebook lead forms could not be checked", {
@@ -146,6 +161,20 @@ export async function runFacebookLeadCheck(now: Date = new Date()): Promise<Face
       error: status.error,
     });
     if (status.failures >= FACEBOOK_LEADS_ALERT_AFTER) await notifyFacebookLeadsUnhealthy(status, now).catch(() => {});
+    return { ...nothing, queued, skipped: null };
   }
-  return { queued, skipped: null };
+
+  // The applicants come first: a form is made only after every lead was read, in the time that is left, and
+  // whatever goes wrong with one is never this check's failure.
+  const formsMade = page
+    ? await makeFacebookHiringForms(page, now, fetcher).catch((error: unknown) => {
+        logError("The Facebook hiring forms could not be made", { error, labels: { event: "facebook_hiring_forms_failed" } });
+        return [];
+      })
+    : [];
+  if (formsMade.length > 0) {
+    const hiringForms = Array.from(new Set([...status.hiringForms, ...formsMade]));
+    await setRecruitmentSetting(FACEBOOK_LEADS_STATUS_KEY, { ...status, hiringForms }, null);
+  }
+  return { formsMade, queued, skipped: null };
 }
