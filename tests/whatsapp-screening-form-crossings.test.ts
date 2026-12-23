@@ -147,10 +147,16 @@ async function formNeverArrived(): Promise<void> {
   });
 
   // The failure can arrive before the message id is written on the conversation.
-  const early = scene({ session: { ...WAITING, form_sent_at: new Date().toISOString(), last_prompt_wamid: "wamid.the-role-list" } });
+  const early = scene({ session: { ...WAITING, form_sent_at: new Date().toISOString(), last_prompt_wamid: null } });
   await run(early, async (seen) => {
     await deliver(failed());
     assert.deepEqual(kinds(seen), ["list"]);
+  });
+  // The form went out a moment ago and its id is on the conversation: a failure naming another message is not the form's.
+  const delivered = scene({ session: { ...WAITING, form_sent_at: new Date().toISOString(), last_prompt_wamid: "wamid.form" } });
+  await run(delivered, async (seen) => {
+    await deliver(failed({ id: "wamid.hr-message" }));
+    assert.deepEqual(kinds(seen), [], "a delivered form is not asked again beside another message's failure");
   });
   const another = scene({ session: { ...WAITING, last_prompt_wamid: "wamid.form" } });
   await run(another, async (seen) => {
@@ -346,6 +352,17 @@ async function formComesBack(): Promise<void> {
     assert.equal(both.status, 200, "but never when another message came with it");
   });
 
+  // Nor can a CV be read again by anything else, once it could not be put in the queue.
+  const cv = (id: string): Row => ({
+    document: { filename: "cv.pdf", id: "media.cv", mime_type: "application/pdf" }, from: WA_ID, id, timestamp: String(Math.floor(Date.now() / 1000)), type: "document",
+  });
+  const notQueued = scene({ session: { ...WAITING, ...FINISHED } });
+  notQueued.failWrites = { ats_inbound_intake_queue: broken };
+  await run(notQueued, async () => {
+    assert.deepEqual(await deliver({ messages: [cv("wamid.cv")] }), { outcomes: ["error"], status: 500 }, "a CV that was not queued is asked for again");
+    assert.equal((await deliver({ messages: [cv("wamid.cv"), said("hello", "wamid.t", { from: "201000000002" })] })).status, 200, "but never when another message came with it");
+  });
+
   const twice = scene({ session: WAITING });
   await run(twice, async (seen) => {
     assert.deepEqual((await Promise.all([sendBack(ANSWERS), sendBack(ANSWERS)])).sort(), ["already_answered", "completed"]);
@@ -437,6 +454,17 @@ async function restartInTheMiddle(): Promise<void> {
     await resumeInterruptedConversations();
     assert.deepEqual(sentToApplicant(seen).map((message) => message.text?.body), [GOODBYE], "an application that ended still ends");
   });
+
+  // HR wrote after the answer that was cut short: the chat is left to HR, and the time HR's message is
+  // measured from stays as it was, so the tick after this one still sees it.
+  const cutShortAt = minutesAgo(5);
+  const hrIsWriting = scene({ session: { ...answered, extra_answers: {}, updated_at: cutShortAt } });
+  hrIsWriting.tables.whatsapp_inbox_messages = [outbound({ sent_at: minutesAgo(4), sent_by_hr_id: "CN-0001" })];
+  await run(hrIsWriting, async (seen) => {
+    await resumeInterruptedConversations();
+    assert.deepEqual(sentToApplicant(seen), [], "the bot does not carry on over HR");
+  });
+  assert.equal(row(hrIsWriting).updated_at, cutShortAt, "and HR's hold is not forgotten by the next tick");
 
   // They type the salary again because nobody answered.
   for (const [minutes, outcome] of [[3, "advanced"], [1, "out_of_step"]] as Array<[number, string]>) {
