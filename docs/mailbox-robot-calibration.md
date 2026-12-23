@@ -132,7 +132,7 @@ dialog; a create makes the mailbox **`Pending`** and hands the password over thr
 dialog, threw, and reported `provisioned: 0`.
 
 The mailboxes were nevertheless there. `ahmed.mohamed@satopharma.com` and
-`asmaa.zaghloul@satopharma.com` both existed, `Pending`, with the display names Phoenix holds and the
+`<PD-0022's address>` both existed, `Pending`, with the display names Phoenix holds and the
 actions `Resend invitation` / `Delete`.
 
 Every check that said otherwise was blind in the same way:
@@ -142,7 +142,7 @@ Every check that said otherwise was blind in the same way:
   move across any attempt, which read as proof that nothing had been created.
 - a `Pending` row carries **no `Reset password` button**, so counting those buttons reports it absent.
 - reading the address out of the row's **concatenated text** fails too: the display name runs
-  straight into it, so `Ahmed Mohamed Abd-Elnaim` + `ahmed.mohamed@satopharma.com` parses as
+  straight into it, so `AI-0026` + `ahmed.mohamed@satopharma.com` parses as
   `Abd-Elnaimahmed.mohamed@satopharma.com`, an address belonging to nobody. The address must come
   from its **own cell**.
 
@@ -193,7 +193,7 @@ house shape (of 173 company mailboxes on 2026-09-18, 107 were `first.second`). I
 shape and it is the wrong mechanism, because the robot creates what it is handed on a **live mail
 domain**:
 
-- `"El Sayed Rady"` → `el.sayed@satopharma.com`. His first name is **Elsayed**, one word. The
+- `"PD-0023"` → `el.sayed@satopharma.com`. His first name is **Elsayed**, one word. The
   generator split it and the register carried the wrong address from the moment the hire was saved.
 - The robot then created that mailbox for real, and the only way back was a deletion in the console.
 - The register row said `source: manual_add`, which reads as "a human typed this". Nobody had.
@@ -214,7 +214,7 @@ reintroduced "as a suggestion the person can edit" is exactly the shape the old 
 who accepts through the offer email's button gets his address made for him — *"generate it
 automatically but if it couldn't, it tell it couldn't … and if couldn't the HR can address
 manual"*. `joiningFormMailboxAddress` is deliberately not the old generator: it builds only two
-plain Latin words neither of which is a particle (so "El Sayed Rady" is refused, not split),
+plain Latin words neither of which is a particle (so "PD-0023" is refused, not split),
 tries `first.second` then `first.last` against every address in use or queued, and otherwise
 returns a reason. The address reaches the register as the hire's `work_email`, so
 `openNewHireMailboxTasks` stores it through the same typed-address line above; a refused name
@@ -1640,20 +1640,18 @@ Both are pinned by real cases in §2 of that test.
 come first, up to 15 lookups and 3 creates a run. A mailbox Turbify already holds is skipped as `exists`.
 One that does not exist is created at the address typed on the record.
 
-The 11 existing mailboxes keep their open tasks: Mostafa Ahmed Mahmoud Mohamed, Esraa Ibrahim Saad, Ahmed
-Mohamed Abd-Elnaim, Norhan Samir Selim Ramla, Snagik Ayman ElSayed Mohamed Ali, Norhan Gamal Hamed Abdelaziz,
-Osama Mohamed Ali, Mariam Younan Gaber Kends, Farah Mossad Al-Sayed Mahmoud Al-Sheikh, Taha Sheeba Alhammed
-Mohamed Abdelkhaleq and Jonia Wageh. Their mailboxes work but Phoenix holds no app password for them. Closing
+The 11 existing mailboxes keep their open tasks: PD-0025, CN-0009, AI-0026, PD-0021, CN-0008, AI-0025,
+AI-0024, AI-0023, AI-0022, PD-0018 and PD-0016. Their mailboxes work but Phoenix holds no app password for them. Closing
 those tasks is adoption, which resets a working mailbox's password, so it stays the owner's decision.
 
 ## 2026-12-05, 08:20 Cairo: two mailboxes created and left Pending, because the invite inbox could not be read
 
 **What the run did.** The first scheduled run with the fixes of 4 Dec looked up 15 hires. 13 mailboxes
-already existed (`existing: 13`). For the other two, Samar Kamel Abd ELall Ali and Nourhan Abdelmoniem, it
+already existed (`existing: 13`). For the other two, AI-0038 and AI-0037, it
 saved the create form, Turbify made both mailboxes, and then the robot could not read
 `hr.mailbox@satopharma.com`, the inbox Turbify sends each new mailbox's only password to. Both errors read
 "The mailbox WAS CREATED and is PENDING … Could not read hr.mailbox … (Command failed)". The heartbeat
-`phoenix-mailbox-robots` went red with "failed on 2 mailbox(es) in the Turbify console". Samar Kamel's record
+`phoenix-mailbox-robots` went red with "failed on 2 mailbox(es) in the Turbify console". AI-0038's record
 was marked as a leaver at 11:51 that day, after the run, so the gate was right to let her through at 08:20.
 
 **Cause.** The inbox's `mailbox_monitors` row was `failing` with "Command failed". Its last good read was
@@ -1687,7 +1685,7 @@ fired.
 
 **Left for the owner.** Reconnecting the inbox needs his sign-in to `hr.mailbox@`, Turbify's terms accepted
 and a new app password saved on the Mailbox Monitor page. What happens to the two Pending mailboxes is his
-call too. Samar Kamel has left. Nourhan Abdelmoniem is still active, and her mailbox needs its invitation
+call too. AI-0038 has left. AI-0037 is still active, and her mailbox needs its invitation
 read or sent again.
 
 ## 2026-12-23: the rehearsal had removed the password Phoenix reads the invite inbox with

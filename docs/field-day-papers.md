@@ -99,7 +99,7 @@ So the map is keyed **by Cairo day first, then by rep**:
 ```js
 const AUTHORED = {
   "2026-10-03": {
-    "Yasmeen Samy Shawky Mahdy": "The phone was on approximate location all morning — …",
+    "B-130": "The phone was on approximate location all morning — …",
     …
   },
 };

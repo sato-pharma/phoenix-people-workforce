@@ -41,25 +41,25 @@ The **month** window (2026-10-01 → 10-11), the one the portal and the admin bo
 
 | Rep | Line | Integrity | Total | Company position | The case behind it |
 | --- | --- | --- | --- | --- | --- |
-| Sara Mohy Eldeen | CNS | 100 → 95 | 89.47 → 89.05 | 3 → 3 | 03 Oct `sign_other_name` |
-| Mohamed Ahmed | Pedia | 100 → 94 | 88.17 → 87.67 | 7 → 8 | 03 Oct `sign_other_name` |
-| Nada Saied | CNS | 94 → 83 | 88.18 → 87.27 | **6 → 11** | 03 Oct `sign_other_name`, 06 Oct `coordinate_replay` |
-| Esraa fotooh | Anti Infective | 100 → 92 | 85.83 → 85.17 | 14 → 15 | 03 Oct `sign_other_name` |
-| Khaled Saied | Pedia | 100 → 93 | 84.87 → 84.28 | 16 → 18 | 03 Oct `sign_other_name` |
-| Ahmed Farag | Anti Infective | 100 → 91 | 77.17 → 76.42 | 24 → 24 | 03 Oct `sign_other_name` |
-| Ebtissam Alaa | Pedia | 100 → 90 | 73.97 → 73.13 | 26 → 26 | 03 Oct `sign_other_name` |
-| Mahmoud Abdelreheem | Anti Infective | **100 → 0** | unranked | — | 10 Oct `coordinate_replay` |
+| B-126 | CNS | 100 → 95 | 89.47 → 89.05 | 3 → 3 | 03 Oct `sign_other_name` |
+| a Pedia rep | Pedia | 100 → 94 | 88.17 → 87.67 | 7 → 8 | 03 Oct `sign_other_name` |
+| B-129 | CNS | 94 → 83 | 88.18 → 87.27 | **6 → 11** | 03 Oct `sign_other_name`, 06 Oct `coordinate_replay` |
+| AI-0021 | Anti Infective | 100 → 92 | 85.83 → 85.17 | 14 → 15 | 03 Oct `sign_other_name` |
+| B-170 | Pedia | 100 → 93 | 84.87 → 84.28 | 16 → 18 | 03 Oct `sign_other_name` |
+| AI-0020 | Anti Infective | 100 → 91 | 77.17 → 76.42 | 24 → 24 | 03 Oct `sign_other_name` |
+| PD-0013 | Pedia | 100 → 90 | 73.97 → 73.13 | 26 → 26 | 03 Oct `sign_other_name` |
+| AI-0005 | Anti Infective | **100 → 0** | unranked | — | 10 Oct `coordinate_replay` |
 
-Seven reps with no case of their own rise a place or two as those eight fall: Samir Saad 8 → 6,
-Hadeer Abdelnaser 9 → 7, Ali Hassan 10 → 9, Mostafa Galal 11 → 10, Yasmeen Samy 15 → 14,
-Aya Ibrahim 17 → 16, Mostafa Mahmoud 18 → 17.
+Seven reps with no case of their own rise a place or two as those eight fall: B-137 8 → 6,
+B-95 9 → 7, B-146 10 → 9, B-59 11 → 10, B-130 15 → 14,
+B-7 17 → 16, CN-0001 18 → 17.
 
 The **quarter** and **semester** windows hold the same eight reps and the same integrity figures —
 Phoenix CRM's data begins in October, so the longer windows carry the same saves. On the
-**semester** ladder Nada Saied goes 5th → 9th and Mostafa Galal 9th → 8th. The **week** window moves
-only Mahmoud Abdelreheem, and the **day** window does not move at all.
+**semester** ladder B-129 goes 5th → 9th and B-59 9th → 8th. The **week** window moves
+only AI-0005, and the **day** window does not move at all.
 
-**One rep clamps to 0.** A case costs five saves' worth, so Mahmoud Abdelreheem's single
+**One rep clamps to 0.** A case costs five saves' worth, so AI-0005's single
 `coordinate_replay` against 4 saves in the window takes the pillar to 0. That is the pillar's
 existing design, not this change; he is unranked in every window either way.
 

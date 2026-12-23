@@ -287,18 +287,17 @@ production reaches him before it ships.** Read read-only the same day, against t
 - **10 strong place cases exist in all**, 7 `signboard` (all 3 Oct, `sign_other_name`) and 3 `gps`
   (`coordinate_replay`, 6/10/12 Oct). None is settled; every accuracy is under 500 m, so the
   coarse-location rule suppresses nothing. The 12 Oct case is outside every window until the next run.
-- **The live month ladder (1–11 Oct) moves 7 reps' Integrity and swaps 2 pairs of positions:** Sara
-  Mohy Eldeen 100 → 95, Nada Saied 94 → 83 (one visit case and two place cases), Mohamed Ahmed
-  100 → 94 (10th → 11th), Esraa fotooh 100 → 92 (14th → 15th), Khaled Saied 100 → 93, Ahmed Farag
-  100 → 91, Ebtissam Alaa 100 → 90. Radwa Ahmed and Fatma Gharib rise a place without changing.
+- **The live month ladder (1–11 Oct) moves 7 reps' Integrity and swaps 2 pairs of positions:** B-126 100 → 95, B-129 94 → 83 (one visit case and two place cases), a Pedia rep
+  100 → 94 (10th → 11th), AI-0021 100 → 92 (14th → 15th), B-170 100 → 93, AI-0020
+  100 → 91, PD-0013 100 → 90. B-145 and B-136 rise a place without changing.
 - **Quarter and semester** hold the same five ranked reps and one swap; **the week of 10 Oct and the
   day of 11 Oct do not move at all.**
 - 🔴 **The penalty is five saves' worth per case, so the DAY window is a cliff, and that is the
   pillar's existing design rather than anything this change introduced.** A single case against a
-  12-save day costs 42 points: on the stored day window of 3 Oct, Mohamed Ahmed would lose the top of
-  the day to Hassan Mohamed, and Ahmed Farag's 6 saves would score 17. Those older day and week
+  12-save day costs 42 points: on the stored day window of 3 Oct, a Pedia rep would lose the top of
+  the day to B-158, and AI-0020's 6 saves would score 17. Those older day and week
   windows are only rewritten by a deliberate `rebuildMonth`, never by the nightly anchor run.
-- **One rep is wiped by the denominator:** Mahmoud Abdelreheem has 4 field saves in the whole
+- **One rep is wiped by the denominator:** AI-0005 has 4 field saves in the whole
   semester against one case, so `1 − 5 × 1 ⁄ 4` clamps his Integrity to **0**. He is `too_few_days`
   and therefore unranked in every window he appears in, so nobody sees it today.
 
@@ -455,7 +454,7 @@ position may be, and the two are not interchangeable.
 readings at `REPLAY_DECIMALS = 6` — about 11 cm — so two honest readings taken minutes apart by a
 phone reporting 13 decimals matched, and the row was filed as a replayed coordinate.
 
-The one `coordinate_replay` case on the board was exactly this. Samir Saad, 11 October:
+The one `coordinate_replay` case on the board was exactly this. B-137, 11 October:
 
 | | Latitude | Longitude | Accuracy |
 | --- | --- | --- | --- |
@@ -481,7 +480,7 @@ score in Phoenix Ranks — so the question had to be asked before this shipped. 
 `server/visits.ts`); no cron and no route re-judges history, so a row already filed stays filed with
 the flags it was given.
 
-🔴 **Samir Saad's existing strong row therefore stands, and keeps costing him, until somebody clears
+🔴 **B-137's existing strong row therefore stands, and keeps costing him, until somebody clears
 it.** The fix stops the next honest pair being filed this way; it does not retract the one already
 there. Clearing that row is the **settle click on the integrity board** (§1), which is the Super
 Admin's — it is not done from a migration, a script or a chat instruction, and nothing here touches
@@ -494,12 +493,12 @@ only one of the eight is unambiguous, which is why neither fix was allowed to wi
 
 | Rep | What the primary evidence says |
 | --- | --- |
-| Yasmeen Samy | Photo and pin **2,768 m apart** — the one case that is not in question |
-| Mahmoud Abdelreheem | Both readings at accuracy **exactly 100.0 m**, as are **27 of his 30** place captures over his first three days — a network fix, not a position case |
-| Nada Saied | Two rows are one fact: a second doctor's place pinned at the identical 13-decimal point 31 minutes after the first |
-| Ebtissam Alaa | معتز الصاوي vs معتز المحلاوي — a real name conflict |
+| B-130 | Photo and pin **2,768 m apart** — the one case that is not in question |
+| AI-0005 | Both readings at accuracy **exactly 100.0 m**, as are **27 of his 30** place captures over his first three days — a network fix, not a position case |
+| B-129 | Two rows are one fact: a second doctor's place pinned at the identical 13-decimal point 31 minutes after the first |
+| PD-0013 | معتز الصاوي vs معتز المحلاوي — a real name conflict |
 | Two signboard cases | Name only a department (قسم الاستقبال, عيادة الأطفال), so there is no person's name to conflict with |
-| Khaled Saied | Tanta General vs El Menshawy — two hospitals |
+| B-170 | Tanta General vs El Menshawy — two hospitals |
 
 The board as a whole, read through `loadIntegrityBoard` with a Super Admin viewer rather than
 hand-rolled SQL: **157 standing cases, 10 strong, 3 withdrawn, 0 settled, `capped` false.** It is 10
@@ -541,7 +540,7 @@ right and the detectors were wrong about the same reading.
 All five precision flags standing report a real accuracy — 18.7, 18.7, 100.0, 54.9 and 100.0 m — so
 **the hole had not yet accused anybody.** 25 captures were eligible for all four detectors and none
 had tripped one. It is closed before it bites rather than after, which is the opposite of how the
-coarse case was found: that one was already flagging Yasmeen Samy when he caught it.
+coarse case was found: that one was already flagging B-130 when he caught it.
 
 ### The fix, and the two things it deliberately does not do
 
@@ -627,9 +626,9 @@ Measured through `loadRankData` on production, anchor 2026-10-12, read-only:
 
 | Rep | Line | Integrity | Total | Company position |
 | --- | --- | --- | --- | --- |
-| Nada Saied | CNS | 85 → 90 | 87.7 → 88.12 | 9 → 9 |
-| Esraa fotooh | Anti Infective | 93 → **100** | 86 → 86.58 | 14 → 14 |
-| Ahmed Farag | Anti Infective | 92 → **100** | 75.5 → 76.17 | 25 → 25 |
+| B-129 | CNS | 85 → 90 | 87.7 → 88.12 | 9 → 9 |
+| AI-0021 | Anti Infective | 93 → **100** | 86 → 86.58 | 14 → 14 |
+| AI-0020 | Anti Infective | 92 → **100** | 75.5 → 76.17 | 25 → 25 |
 
 Identical in the month, quarter and semester windows; nobody's position changes, and no other rep
 moves. **No rep had seen the charge**: `rep_rank_standings` was last written at 04:17 Cairo, before
@@ -782,13 +781,13 @@ He opened the new board the night it shipped, pasted one capture-trust case back
 
 **1 — the customer's name printed twice.** A `place` case with no venue name of its own builds its
 subject as "the place saved for <customer>", and the opening sentence then appended "for <customer>"
-a second time. The first line he read was *"Yasmeen Samy captured the place saved for ليندا اسكندر
+a second time. The first line he read was *"B-130 captured the place saved for ليندا اسكندر
 for ليندا اسكندر (Internal Medicine) on the PM list."* `openingSentence` now appends that clause
 only when the subject phrase does not already carry the name.
 
 **2 — "Filed by: Pin and photograph".** `Filed by` reads as a person, and the value is the detector.
 It is **"What raised it"** now. The timeline directly below it is what made the collision visible:
-*"Filed by: Pin and photograph"* sitting above *"Added to the list — Yasmeen Samy"*.
+*"Filed by: Pin and photograph"* sitting above *"Added to the list — B-130"*.
 
 **3 — a duration inside a list of distances.** *"Between the pin and the picture: 20 seconds"* sat
 between *"From its brick: 3.2 km"* and the readings. It is **"Time between the pin and the
@@ -898,12 +897,12 @@ near one of them."* That is now answered from rows the case already carries.
 
 | Rep | Visits measured | Far from the photograph | Over 1 km | Worst |
 | --- | --- | --- | --- | --- |
-| Nourhan Fawzy Ahmed Ali Moussa | 26 | **13** | **7** | 5,864 m |
-| Hana Abdelaziz Samir Abdelaziz | 28 | 5 | 3 | 5,813 m |
-| Aya Ibrahim Mohamed Salam | 70 | 5 | 0 | 981 m |
-| Samir Saad Samir Habib Rizk | 30 | 4 | 1 | 1,514 m |
-| Omaima Wael ElHabashi ElSayed AbdelMaaboud | 21 | 4 | 0 | 738 m |
-| Yasmeen Samy Shawky Mahdy | 69 | 3 | 1 | 2,822 m |
+| B-65 | 26 | **13** | **7** | 5,864 m |
+| B-110 | 28 | 5 | 3 | 5,813 m |
+| B-7 | 70 | 5 | 0 | 981 m |
+| B-137 | 30 | 4 | 1 | 1,514 m |
+| AI-0009 | 21 | 4 | 0 | 738 m |
+| B-130 | 69 | 3 | 1 | 2,822 m |
 | eleven others | — | 1–2 each | 0–1 | 3,236 m |
 
 Half of one rep's own measured visits are more than 300 m from the door, **ten of her thirteen were
@@ -912,7 +911,7 @@ saved after 20:00**, and six of them land between 21:58 and 22:10 on 11 October 
 one sitting, and it is a reading, not a verdict: the board exists so the look happens.
 
 Two of the 48 explain themselves and must not be read as anything else: `مستشفي التعليمي` and
-`المركز الطبي`, both Yasmeen Samy on 3 October, each reported **2,000 m of accuracy** — a phone with
+`المركز الطبي`, both B-130 on 3 October, each reported **2,000 m of accuracy** — a phone with
 precise location switched off (§8), which is the one explanation on this board that is not a
 judgement call.
 
@@ -970,9 +969,8 @@ line of this was written, with the detector's own rules:
 | Filed as a case (one row names no rep) | 45 |
 
 **47 of those 48 reached his board through no case of their own.** The worst is 5,864 m. Sixteen reps
-hold them, and they are not spread evenly: Nourhan Fawzy Ahmed Ali Moussa holds 13 of the 48 and 7 of
-the 14 over a kilometre, Hana Abdelaziz 5 (3 over a kilometre), Aya Ibrahim 5, Samir Saad 4, Omaima
-Wael 4, and eleven others one or two each. **That is a reading and not a verdict** — the board exists
+hold them, and they are not spread evenly: B-65 holds 13 of the 48 and 7 of
+the 14 over a kilometre, B-110 5 (3 over a kilometre), B-7 5, B-137 4, AI-0009 4, and eleven others one or two each. **That is a reading and not a verdict** — the board exists
 so that the look happens.
 
 ### What was built
@@ -992,7 +990,7 @@ Four rules decide which photograph, and each one is there because the other answ
 3. **Keyed on customer AND seat**, as the rest of the module is: a customer is a row per seat here,
    and keying on the customer alone measures one territory's visit against another's door.
 4. **The accuracy circles are read as circles.** 🔴 **This is what takes 48 to 46, by measurement
-   and never by judgement:** Yasmeen Samy's two 3 October readings reported about 2,000 m of their
+   and never by judgement:** B-130's two 3 October readings reported about 2,000 m of their
    own margin — precise location switched off — so the gap to the photograph was never measured at
    all. Either reading's margin reaching the other one means nothing was measured, and the case is
    not filed rather than filed and settled later.
@@ -1019,7 +1017,7 @@ shorter ones can still be seen for what they are.
 
 The story, the photograph and the live coordinates, which is what he asked for by name:
 
-> Nourhan Fawzy Ahmed Ali Moussa saved a visit to ليندا اسكندر (Pediatrics) on the PM list.
+> B-65 saved a visit to ليندا اسكندر (Pediatrics) on the PM list.
 > The visit was saved 5.9 km from the photograph taken at the place — past the 300 m the settings
 > call far. That is 5.9 km — more than a kilometre from the door the picture was taken at.
 > The place on the list and the photograph saved for the place are one and the same reading — the
@@ -1088,7 +1086,7 @@ Read on production, all 17 rows agree with that and with nothing else:
 | --- | --- |
 | Rows with no rep, ever | **17** (3 Oct – 13 Oct 2026) |
 | `manager_hr_id` = `entered_by_hr_id` | **17 of 17** |
-| Who they are | **Mahmoud ElHassanin Imam Muslim ElHassanin** (12) and **Mahmoud Mohamed Said Mohamed Badawy** (5) — both District Sales Managers |
+| Who they are | **B-120** (12) and **AI-0007** (5) — both District Sales Managers |
 | `kind` | `single`, all 17 |
 | Carrying a real fix | **17 of 17**, accurate to 11.9–26.9 m |
 | `capture_source` | `server` on all 17 — a browser save, not the app |

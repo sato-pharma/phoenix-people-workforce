@@ -76,7 +76,7 @@ accounts.
 
 **The hard part is that a notification is addressed by HR id, and a test account has none.** Its
 session carries the MIRRORED person's id, so anything addressed to it is addressed to her — and a
-notice landing on Dina Hamdy's real bell, or worse her Telegram, is the one outcome test accounts
+notice landing on B-12's real bell, or worse her Telegram, is the one outcome test accounts
 exist to prevent. So the notice is still addressed to her, because `employee_hr_id` and
 `recipients` are what the bell queries by, and a **marker** decides who may see it:
 

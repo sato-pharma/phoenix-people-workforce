@@ -87,9 +87,9 @@ here is why" rather than a smaller number that looks deliberate.
 
 ## What's seeded today
 
-- `hr_team` — the HR seats, plus Omar Anwar (`B-10`) by name. The one list the HR Business Partner
+- `hr_team` — the HR seats, plus the owner by name. The one list the HR Business Partner
   may edit.
-- `finance_team` — the Finance Manager, plus Adel El Sayed (`OF-0002`) by name.
+- `finance_team` — the Finance Manager, plus OF-0002 by name.
 - `all_medical_reps`, `all_district_managers`, `all_national_sales_managers` — company-wide,
   any line.
 - One `line_<name>[_medical_reps|_district_managers]` triad per line (Anti Infective, Pedia, CNS),

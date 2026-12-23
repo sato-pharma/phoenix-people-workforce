@@ -72,7 +72,7 @@ every other deduction uses, with `stage: "under_review"` on the line:
 | The employee | in-app, Telegram | "Deduction under review" — raised for that month, under review; **no amount, no comment** |
 | The employee | email | the same title, with the amount, the size, the day, HR's comment and "charged only once approved for payroll" |
 | The manager chain (District Manager, Regional Manager if any, National Sales Manager — never the CEO; a non-sales person's direct manager) | in-app, Telegram, **never email** | "Deduction under review for a team member", the person's name and the month, no figure |
-| Hany Saad, for a Medical Rep under him | email copy | the same detail as the employee's email, in the third person |
+| PD-0001, for a Medical Rep under him | email copy | the same detail as the employee's email, in the third person |
 
 Nothing in it says "recorded", "deducted" or "charged": a Pending day costs nothing until it is Approved
 for Payroll.

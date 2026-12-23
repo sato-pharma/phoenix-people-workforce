@@ -8,29 +8,28 @@
 
 ## The exception (owner, 2026-10-17)
 
-Mostafa Mahmoud Mohamed Ali (CNS, Nasr City, Cairo; seat `SEAT-CNS-REP-CA2`) may submit as many unplanned visits as he
+CN-0001 (CNS, Nasr City, Cairo; seat `SEAT-CNS-REP-CA2`) may submit as many unplanned visits as he
 needs at **مستشفي الجوي التخصصي** — five, six or more — without the rule of two. The approval is the normal one (his
 district manager, then the SFE). Asked three questions in chat, he answered:
 
 - **Scope:** the hospital account and its doctors.
 - **Other visits:** *"everything as it is today, the exception is only for الجوي التخصصي"* — so a hospital visit is in
   NO count (not the day's, not the week's, not the shared-place day's), and every other customer keeps 2 and 8.
-- **Told:** the rep, his district manager (Mina Farouk Nawar Rizkallah), the national sales manager (Amr Mohamed Naguib
-  Elsebaey) and the SFE Manager (Khaled Mohamed Ali Bedair). One in-app notice each, sent 2026-10-17; no email, no
+- **Told:** the rep, his district manager (B-116), the national sales manager (B-122) and the SFE Manager (A-2). One in-app notice each, sent 2026-10-17; no email, no
   Telegram (Phoenix CRM sends none by owner rule).
 
 ## Four hospitals with no cap at all (owner, 2026-10-31)
 
 Read the Air Force hospital exception back, he answered: *"DO THE SAME FOR THE MENTIONED HOSPITALS MAKE THEM
 NORMALLY ADD IN THEIR PLANS ANY COUNT IN THIS HOSPITALS AND MAKE THEM LOG VISITS PLANNED/UNPLANNED IN THOSE HOSPITALS
-WITHOUT CAP"* — of the four hospitals in Saad Salama's district (CNS, Alex-BHR) he had just asked about:
+WITHOUT CAP"* — of the four hospitals in B-119's district (CNS, Alex-BHR) he had just asked about:
 
 | Rep (seat) | Hospital | Venue name key |
 | --- | --- | --- |
-| Ahmed Ashraf Mahmoud Elsayed (`SEAT-CNS-REP-AB3`, Alex Center 1-West) | مستشفى ايليت | `ايليت` |
-| Ahmed Ashraf Mahmoud Elsayed | مستشفي زمزم | `زمزم` |
-| Ahmed Ashraf Mahmoud Elsayed | مستشفي الروماني | `الروماني` |
-| Hager Noureldeen Ahmed Abdelmaged (`SEAT-CNS-REP-AB1`, Alex East) | مستشفي مرقص ماري | `مرقص`, and a key-only row `مرقس` for the other spelling |
+| B-143 (`SEAT-CNS-REP-AB3`, Alex Center 1-West) | مستشفى ايليت | `ايليت` |
+| B-143 | مستشفي زمزم | `زمزم` |
+| B-143 | مستشفي الروماني | `الروماني` |
+| B-135 (`SEAT-CNS-REP-AB1`, Alex East) | مستشفي مرقص ماري | `مرقص`, and a key-only row `مرقس` for the other spelling |
 
 - Each row names the hospital account AND the venue key, with **`lifts_venue_cap = true`**. That flag is the whole
   difference from the Air Force row (which keeps `false`): the venue's own daily number (`shared_place_daily_cap`, 3)
@@ -42,14 +41,14 @@ WITHOUT CAP"* — of the four hospitals in Saad Salama's district (CNS, Alex-BHR
 - The out-of-plan cap (2 a day, 8 a week) is lifted there by the existing venue-row door, unchanged.
 - **What stays:** the approval chain (written reason, district manager then SFE); one visit per customer per day; the
   plan's AM / PM day caps (5 and 15); the settings; every other seat; and an account nobody has validated is still
-  held at two visits — Mary Morcos Hospital is still `pending` on Hager's list with no place captured.
+  held at two visits — Mary Morcos Hospital is still `pending` on B-135's list with no place captured.
 - Migration `20261031170001_phoenix_crm_alex_hospitals_no_cap.sql`, which stops itself unless every hospital
   account is still on its seat. Pinned by `tests/phoenix-crm-offplan-exemption.test.ts` (`runLiftedVenueTests`).
 
 ## One Qalubeya polyclinic with no cap (owner, 2026-11-01)
 
-*"MAKE الراعى الصالح POLYCLICNIC FOR MOHAMED SALEM QALUBEYA PEDIA BE ABLE TO SUBMIT DRS IN THIS POLYCLINIC AS NEEDED
-DONOT FOLLOW THE CAP IN THIS POLYCLINIC ONLY"* — Mohamed Ahmed Mohamed Hassan Salem (`SEAT-PED-REP-D11`), polyclinic
+*"MAKE الراعى الصالح POLYCLICNIC FOR B-100 QALUBEYA PEDIA BE ABLE TO SUBMIT DRS IN THIS POLYCLINIC AS NEEDED
+DONOT FOLLOW THE CAP IN THIS POLYCLINIC ONLY"* — B-100 (`SEAT-PED-REP-D11`), polyclinic
 **مستشفي الراعي الصالح**. He had reached three visits there that day with four doctors seated.
 
 - One key-only row, key `الراعي الصالح`, `lifts_venue_cap = true`: the same doors as the four hospitals above, no
@@ -107,8 +106,8 @@ cannot be changed here, since the write needs a rep's seats. The choose-a-rep mo
 
 ## A new hire's first month (owner, 2026-10-26)
 
-*"Aya Mamdouh is a new hire — make her able to submit unplanned visits during her first hiring month with no cap, only
-during the first month, then automatic return normal."* Aya Mamdouh sdeek Ali (Pedia, Giza 4; seat `SEAT-PED-REP-GZ4`),
+*"PD-0029 is a new hire — make her able to submit unplanned visits during her first hiring month with no cap, only
+during the first month, then automatic return normal."* PD-0029 (Pedia, Giza 4; seat `SEAT-PED-REP-GZ4`),
 hired 24 October 2026, has **no daily or weekly out-of-plan limit from 24 October to 23 November 2026, both inclusive**.
 On 24 November the usual 2 a day and 8 a week apply again with no job and no hand: the row simply stops matching.
 
@@ -183,7 +182,7 @@ reads logins and the audit trail and the module may not.
   that did not leave says not delivered, and one whose first try failed and went to the outbox says not confirmed.
 - **A private address is for this person-pressed link only.** The self-service reset code still goes to the Sato mailbox.
 - **The chosen mailbox passes the Recipient Assurance Guard by name** (3 Nov 2026). The guard knows only Sato addresses.
-  The first private send, Hagar Abu zeid's at 16:31 Cairo, was refused at every try because she has no Sato mailbox, while
+  The first private send, PD-0036's at 16:31 Cairo, was refused at every try because she has no Sato mailbox, while
   the audit row and the screen said sent. A person with a Sato mailbox would have had it added beside the one chosen.
   `chosenMailbox` now answers the guard's "is this person addressed?", only when it is the whole of To and declared; CC and
   BCC are still checked. Every other sender leaves it empty and meets the guard as before.
