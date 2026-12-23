@@ -584,7 +584,7 @@ async function onPrompt(input) {
   const r = await recall(said, shown, mem);
   if (r.lines.length) {
     parts.push([
-      `WHAT YOUR MEMORY ALREADY HOLDS ABOUT THIS MESSAGE (matched by words, so ignore a line that is off the subject). Read the ones that bear on it BEFORE you answer. Notes are in ${mem.dir}${path.sep}`,
+      `WHAT YOUR MEMORY ALREADY HOLDS ABOUT THIS MESSAGE (matched by words, so ignore a line that is off the subject). Read the ones that bear on it BEFORE you answer.${fs.existsSync(mem.dir) ? ` Notes are in ${mem.dir}${path.sep}` : ''}`,
       ...r.lines,
     ].join('\n'));
   }

@@ -55,9 +55,9 @@ charged and written to from this code.
    - a rule you skipped because its headline is plainly about something else is `untouched`; a rule you could not judge from its headline is read, never guessed.
 
    **When two module files disagree, the newer dated decision wins** — read both dates, quote both, and name the stale one in the report so it can be corrected. A rule that names
-   a memory note by slug has its account in `.claude/cloud-context/memory-mirror/<slug>.md`; open the
+   a memory note by slug has its account in `~/.claude/projects/F--Phoenix-Workforce-phoenix-workforce/memory/<slug>.md`; open the
    note when the headline is not enough to judge the diff. Then read the unfiled rules: the
-   `## Inbox` section of `.claude/cloud-context/memory-mirror/MEMORY.md` holds the owner's newest
+   `## Inbox` section of `~/.claude/projects/F--Phoenix-Workforce-phoenix-workforce/memory/MEMORY.md` holds the owner's newest
    decisions before they are filed under a module — on 2026-11-07 both inbox notes were HR rules.
 
 4. **Find the test that pins each rule in play.** A rule names the function or table that carries
@@ -91,7 +91,7 @@ charged and written to from this code.
    | `portal.md` | "No payslip on any overview/landing page for any role" |
    | `notifications.md` | "NO AUTOMATED EMAIL IS BLIND-COPIED TO HIS MAILBOX; EVERY ONE STILL FIRES THE ADMIN TELEGRAM MIRROR", "A STORED NOTICE IS NEVER REWRITTEN ONCE IT REACHED SOMEBODY" and "A BUTTON'S ANSWER NEVER WAITS FOR ITS NOTICES" |
    | `notifications.md` | "WHILE NOBODY HOLDS THE HR GENERALIST SEAT" |
-   | memory mirror `## Inbox` | "a Thursday holiday-bridge day is a FULL day" and "released daily lines show on the portal; Finance Manager reads Daily Deductions" |
+   | memory index `## Inbox` | "a Thursday holiday-bridge day is a FULL day" and "released daily lines show on the portal; Finance Manager reads Daily Deductions" |
 
    A rule here that the diff does not touch is `untouched` in one word — do not pad the report.
 

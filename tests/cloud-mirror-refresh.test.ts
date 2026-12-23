@@ -133,14 +133,7 @@ export function runCloudMirrorRefreshTests() {
     assert.deepEqual(secretFindings(prose), [], `prose must not trip the scan, or nobody keeps it: ${prose.slice(0, 48)}`);
   }
 
-  // The emitted artifact, not the source: the mirror this job actually pushes is scanned as it stands.
-  const mirrorDir = path.join(ROOT, ".claude", "cloud-context", "memory-mirror");
-  const notes = readdirSync(mirrorDir).filter((name) => name.toLowerCase().endsWith(".md"));
-  assert.ok(notes.length > 100, `the mirror must hold the laptop's notes — found ${notes.length}`);
-  for (const name of notes) {
-    const found = secretFindings(readFileSync(path.join(mirrorDir, name), "utf8"));
-    assert.deepEqual(found, [], `.claude/cloud-context/memory-mirror/${name} carries ${found.join(" and ")} — redact the note on the laptop; a mirror commit is a public branch`);
-  }
+  // The memory notes are not part of it any more (owner, 24 Dec 2026): tests/private-notes.test.ts holds that line.
   const rules = secretFindings(read(".claude/cloud-context/global-standing-rules.md"));
   assert.deepEqual(rules, [], `the mirrored standing rules carry ${rules.join(" and ")}`);
 

@@ -438,7 +438,11 @@ Pinned by `tests/migration-merge-gate.test.ts` — the pure pieces against the r
 ledger read with a fake fetch, and the real hook through a `gh` shim with a staging URL in its
 environment, so the read is refused before any network.
 
-## bash-guard C20 — a `.claude` push carries the cloud-mirror refresh
+## bash-guard C20 — a push never carries a memory note
+
+🔴 **Reversed on 24 December 2026** (owner: "Take the notes out"): this repository is public and the notes name people. C20 now
+refuses a push whose unpushed commits add or change a file under `.claude/cloud-context/memory-mirror/`, with no stand-down
+(`scripts/lib/private-notes.mjs`). What follows is the clause as it stood until then, when it demanded a fresh copy.
 
 The owner asked for it mechanically on 2026-10-23 ("make it mechanical"), the same morning he said
 "refresh the cloud mirror in the next PR that touches .claude" — the second instruction being the

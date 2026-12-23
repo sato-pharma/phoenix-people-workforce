@@ -3415,8 +3415,11 @@ export const MODULE_IDS = MODULES.map((m) => m.id);
 /** Where each module's memory file lives, repo-relative. */
 export const rulesFileOf = (id) => `.claude/rules/${id}.md`;
 
-/** Full memory notes, repo-relative: the cloud mirror of the laptop memory folder (identical content). */
-export const NOTES_DIR = ".claude/cloud-context/memory-mirror";
+/**
+ * Where the memory notes themselves are, as a reader is told it. 🔴 NEVER IN THIS REPOSITORY, WHICH IS PUBLIC
+ * (owner, 24 Dec 2026: "Take the notes out"): the laptop holds them and a private repository backs them up.
+ */
+export const NOTES_HOME = "~/.claude/projects/F--Phoenix-Workforce-phoenix-workforce/memory";
 
 /**
  * Where each module's generated memory-notes list lives, repo-relative. NO `paths:` frontmatter and

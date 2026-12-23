@@ -1,12 +1,17 @@
 #!/usr/bin/env node
 // sync-cloud-context.mjs
 // ---------------------------------------------------------------------------
-// Mirror the laptop-only knowledge layers INTO the repo so a CLOUD session —
-// which is an isolated git clone and never sees ~/.claude — wakes up knowing
-// Phoenix. A local session ignores the mirror; it has the live originals.
+// Mirror the laptop's standing rules and pinned hooks INTO the repo so a CLOUD session —
+// which is an isolated git clone and never sees ~/.claude — wakes up with his rules.
+// A local session ignores the mirror; it has the live originals.
+//
+// 🔴 THE MEMORY NOTES ARE NOT COPIED, AND MUST NEVER BE AGAIN (owner, 24 Dec 2026: "Take the notes
+// out"). This repository is PUBLIC and the notes name employees, hospitals and sales amounts. Until
+// that day this script wrote all 1,818 of them to memory-mirror/. It now removes that folder where
+// an older branch still has it, and files new notes' NAMES under their modules, nothing more.
+// scripts/lib/private-notes.mjs and tests/private-notes.test.ts hold the line.
 //
 // Copies, into <repo>/.claude/cloud-context/ :
-//   memory-mirror/           <- ~/.claude/projects/<slug>/memory/   (index + every file)
 //   global-standing-rules.md <- ~/.claude/CLAUDE.md                 (verbatim, but LF)
 //   laptop-hooks/            <- the ~/.claude/hooks/*.mjs a REPO TEST pins (see below), and the one
 //                               a cloud session RUNS: session-recall.mjs
@@ -27,10 +32,6 @@
 // mirror as LF anyway, and a CRLF working copy lists as modified in `git status`, which made
 // `new-session.mjs --remove` refuse a worktree whose refresh had already merged.
 //
-// NOTE: the subdir is memory-mirror/, NOT memory/, on purpose — .gitignore has a
-// bare `memory/` rule (protects against committing a real auto-memory dir), so a
-// folder literally named `memory` here would be silently ignored and never ship.
-//
 // The output always lands in the checkout THIS script lives in (resolved from
 // import.meta.url), so running it from the control-tower primary refreshes the
 // primary's mirror and running it from a worktree refreshes that worktree's.
@@ -47,12 +48,13 @@ import path from 'node:path';
 import os from 'node:os';
 import fs from 'node:fs';
 import { crlfToLf } from './cloud-mirror-drift.mjs';
+import { PUBLIC_NOTES_DIR } from './lib/private-notes.mjs';
 import { refuseArguments } from './lib/refuse-arguments.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '..');
 const OUT_DIR = path.join(REPO_ROOT, '.claude', 'cloud-context');
-const OUT_MEMORY = path.join(OUT_DIR, 'memory-mirror');
+const OUT_MEMORY = path.join(REPO_ROOT, PUBLIC_NOTES_DIR);
 const OUT_HOOKS = path.join(OUT_DIR, 'laptop-hooks');
 
 // The laptop hooks a repo test pins. Only hooks that live OUTSIDE this repo belong here — a hook in
@@ -150,26 +152,11 @@ if (!fs.existsSync(MEMORY_DIR)) {
   );
 }
 
-// 1) Mirror the memory directory faithfully: wipe the old mirror so a memory
-//    file deleted upstream does not linger, then copy every .md across.
+// 1) The notes stay on the laptop. An older branch can still carry the public copy: take it out.
 fs.rmSync(OUT_MEMORY, { recursive: true, force: true });
-fs.mkdirSync(OUT_MEMORY, { recursive: true });
-
-const memFiles = fs
-  .readdirSync(MEMORY_DIR, { withFileTypes: true })
-  .filter((d) => d.isFile() && d.name.toLowerCase().endsWith('.md'))
-  .map((d) => d.name)
-  .sort();
-
-let bytes = 0;
-for (const name of memFiles) {
-  const buf = crlfToLf(fs.readFileSync(path.join(MEMORY_DIR, name)));
-  fs.writeFileSync(path.join(OUT_MEMORY, name), buf);
-  bytes += buf.length;
-}
 
 // 2) The global standing rules, verbatim. Missing is a warning, not fatal —
-//    the memory mirror is still worth shipping on its own.
+//    the pinned hooks are still worth shipping on their own.
 let rulesBytes = 0;
 if (fs.existsSync(GLOBAL_RULES)) {
   const buf = crlfToLf(fs.readFileSync(GLOBAL_RULES));
@@ -200,24 +187,22 @@ const whenCairo = new Intl.DateTimeFormat('en-GB', {
   dateStyle: 'medium',
   timeStyle: 'short',
 }).format(new Date());
-const hasIndex = memFiles.some((n) => n === 'MEMORY.md');
 
 const readme = `# Cloud context mirror — generated, do not hand-edit
 
-A **cloud** session is an isolated git clone of this repo. It never sees the laptop's
-\`~/.claude/\` — so the two knowledge layers a **local** session wakes up with are missing:
-the global standing rules and the entire auto-memory. This directory mirrors both INTO the
-repo so a cloud session can read them, giving it the same two-tier recall a local session has.
+A **cloud** session is an isolated git clone of this repo and never sees the laptop's
+\`~/.claude/\`. This directory carries the owner's global standing rules to it.
 
-**A cloud session, before its first substantive answer, should read:**
-- \`memory-mirror/${hasIndex ? 'MEMORY.md' : '(index missing — read the files directly)'}\` — the memory index (the map of every known fact)
-- \`global-standing-rules.md\` — the owner's global standing rules (the machine/RAM sections are laptop-only; ignore them in cloud)
-- then grep \`memory-mirror/\` for any specific fact, exactly as local recall does on demand.
+**A cloud session, before its first substantive answer, should read**
+\`global-standing-rules.md\` (the machine/RAM sections are laptop-only; ignore them in cloud).
+
+**The memory notes are NOT here, on purpose.** This repository is public and they name employees,
+hospitals and sales amounts, so the owner took them out on 24 December 2026. A cloud session goes by
+AGENTS.md and \`.claude/rules/\`; when a rule names a note, say you cannot open it. Never copy one here.
 
 **Local sessions ignore this mirror** — they have the live originals under \`~/.claude/\`.
 
 ## What is here (generated ${whenCairo} Cairo)
-- Memory files: **${memFiles.length}** (${(bytes / 1024 / 1024).toFixed(2)} MB)
 - Global standing rules: ${rulesBytes ? `${(rulesBytes / 1024).toFixed(1)} KB` : 'MISSING at generation time'}
 - Pinned laptop hooks: **${PINNED_HOOKS.length}** in \`laptop-hooks/\` (${(hookBytes / 1024).toFixed(1)} KB) — ${PINNED_HOOKS.join(', ')}
 
@@ -235,20 +220,17 @@ Run from a **local** checkout (it needs \`~/.claude/\`):
 
 then commit the change through the normal PR flow. Cloud sees the mirror as of the last commit
 on the branch it clones (usually \`main\`), so it is only as fresh as its last merged refresh.
-Source: \`~/.claude/projects/${MEMORY_SLUG}/memory/\` and \`~/.claude/CLAUDE.md\`.
+Source: \`~/.claude/CLAUDE.md\` and \`~/.claude/hooks/\`.
 `;
 fs.writeFileSync(path.join(OUT_DIR, 'README.md'), readme);
 
 console.log(
-  `sync-cloud-context: mirrored ${memFiles.length} memory files ` +
-    `(${(bytes / 1024 / 1024).toFixed(2)} MB) + ` +
-    `${rulesBytes ? 'global rules' : 'NO global rules'} + ` +
+  `sync-cloud-context: mirrored ${rulesBytes ? 'global rules' : 'NO global rules'} + ` +
     `${PINNED_HOOKS.length} pinned hook(s) -> ${path.relative(REPO_ROOT, OUT_DIR)}`,
 );
 
-// 4) Module memory moves WITH the mirror (docs/module-memory.md): file any note the refresh brought
-//    in, drop any that vanished, and rebuild the module files from the fresh descriptions. Without
-//    this, a refresh left `tests/module-memory.test.ts` red with an ORPHAN or a stale notes block.
+// 4) File any new note's NAME under its module, drop the ones that vanished, and rebuild the module
+//    files (docs/module-memory.md). Only names reach this repository, never a note or its description.
 const moduleBuild = path.join(REPO_ROOT, 'scripts', 'module-memory', 'build.mjs');
 if (fs.existsSync(moduleBuild)) {
   const { spawnSync } = await import('node:child_process');

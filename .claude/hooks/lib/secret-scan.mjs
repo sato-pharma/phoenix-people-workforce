@@ -504,7 +504,7 @@ function rewriteOrNull({ command, tool, baseCwd }) {
 
   // Anything pending under `.claude/`: C20 reads HEAD before the commit exists, so the command itself
   // asks C20's question after the commit — scripts/check-cloud-mirror.mjs goes in front of the scan,
-  // a drifted mirror stops the chain, and C20 stands down for this one command (`mirror: true`).
+  // a memory note in the commit stops the chain, and C20 stands down for this one command (`mirror: true`).
   // A checkout without that script keeps the old refusal. 58 of 122 C12 refusals, 20 Nov - 19 Dec 2026,
   // were this case (docs/repeat-audit-2026-12-19.md, "The third round").
   let mirror = false;
@@ -532,7 +532,7 @@ function rewriteOrNull({ command, tool, baseCwd }) {
     `The commit is LOCAL only: read the finding above, then fix it with git reset --soft HEAD~1, ` +
     `or, only for a finding you judged a fixture, push again with the PHX_SECRETS_OK stand-down" >&2; false; }; } && `;
   // `PHX_MIRROR_OK=1` anywhere in the command is C20's own stand-down, so the check stands down with it.
-  const check = mirror && !/(?:^|[\s;&|])PHX_MIRROR_OK=['"]?1(?![\w.])/.test(command) ? `node "${root}/scripts/check-cloud-mirror.mjs" --root "${root}" && ` : '';
+  const check = mirror ? `node "${root}/scripts/check-cloud-mirror.mjs" --root "${root}" && ` : '';
   return { command: command.slice(0, at) + check + scan + command.slice(at), root, branch, mirror };
 }
 

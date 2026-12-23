@@ -386,7 +386,7 @@ export async function runSecretScanPushGuardTests(): Promise<void> {
     // 8c. Something pending under `.claude/` (the third round, 19 Dec 2026: 58 of 122 C12 refusals). C20
     // reads HEAD before the commit exists, so the command asks C20's question after the commit:
     // scripts/check-cloud-mirror.mjs goes in front of the scan. A checkout without that script is
-    // still refused. Run for real, a drifted mirror keeps the commit off origin and the scan never runs.
+    // still refused. Run for real, a memory note in the commit keeps it off origin and the scan never runs.
     const mirrored = repoFixture(join(root, "mirror"), 1);
     const mirrorTip = (): string => {
       try {
@@ -416,16 +416,17 @@ export async function runSecretScanPushGuardTests(): Promise<void> {
     assert.match(
       withCheck,
       /node "[^"]+\/scripts\/check-cloud-mirror\.mjs" --root "[^"]+" && \{ gitleaks git /,
-      `HEADLINE: a pending .claude/ file is rewritten with the mirror check in front of the scan; got ${withCheck}`,
+      `HEADLINE: a pending .claude/ file is rewritten with the notes check in front of the scan; got ${withCheck}`,
     );
     assert.ok(scanThenPush(withCheck), "the scan still sits directly in front of the push");
-    assert.doesNotMatch(
+    // The notes check has no stand-down since 24 Dec 2026: one word must never publish a memory note.
+    assert.match(
       rewriteOf(await runGuard(mirrored, claudeShape.replace("git push", "PHX_MIRROR_OK=1 git push"), env)),
       /check-cloud-mirror/,
-      "C20's own stand-down stands the check down too",
+      "the old stand-down no longer takes the notes check out",
     );
     const mirrorLog = join(root, "fake-mirror.log");
-    for (const [label, exit, sent] of [["a drifted mirror", "1", false], ["a current mirror", "0", true]] as const) {
+    for (const [label, exit, sent] of [["a commit with a note", "1", false], ["a commit without one", "0", true]] as const) {
       rmSync(mirrorLog, { force: true });
       rmSync(`${log}.ranges`, { force: true });
       // Two lengths: the same size written in the same second is a change `git status` can miss.
@@ -444,7 +445,7 @@ export async function runSecretScanPushGuardTests(): Promise<void> {
         status = (err as { status?: number }).status ?? -1;
       }
       assert.equal(existsSync(mirrorLog) ? readFileSync(mirrorLog, "utf8") : "", "checked\n", `${label}: the mirror check runs once (a modified tracked .claude/ file counts as pending)`);
-      assert.deepEqual(scannedRanges(log), sent ? ["origin/main..HEAD"] : [], `${label}: the scan runs only after a current mirror`);
+      assert.deepEqual(scannedRanges(log), sent ? ["origin/main..HEAD"] : [], `${label}: the scan runs only once the notes check passed`);
       const local = execFileSync("git", ["rev-parse", "HEAD"], { cwd: mirrored, encoding: "utf8" }).trim();
       assert.equal(mirrorTip() === local, sent, `${label}: origin must ${sent ? "" : "NOT "}receive the new commit`);
       assert.equal(status === 0, sent, `${label}: the command must ${sent ? "succeed" : "fail"}; exit ${status}`);

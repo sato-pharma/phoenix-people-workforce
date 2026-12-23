@@ -8,11 +8,11 @@ commands, the two rules for every change and the protected-file gate. Full wordi
 
 🛑 **The mobile app is FROZEN** — the web app is the whole scope; the rule is [AGENTS.md §4](AGENTS.md), first bullet.
 
-## Cloud sessions — read your Phoenix memory first
+## Cloud sessions — read his standing rules first
 
 If `~/.claude/` is absent you are a cloud session: before your first substantive answer read
-`.claude/cloud-context/memory-mirror/MEMORY.md` and `.claude/cloud-context/global-standing-rules.md` (skip its
-machine/RAM sections); grep `.claude/cloud-context/memory-mirror/` for specific facts.
+`.claude/cloud-context/global-standing-rules.md` (skip its machine/RAM sections). The memory notes are not in this
+repository, because it is public: when a rule names a note, go by the rule and say you could not open the note.
 
 ## Commands
 

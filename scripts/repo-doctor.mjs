@@ -1649,7 +1649,6 @@ let autoloadedIndexBytes = null;
 
   const memoryDir = memoryDirFor(primaryRoot);
   const checkoutRoot = git(["rev-parse", "--show-toplevel"]) ?? primaryRoot;
-  const mirrorDir = path.join(checkoutRoot, ".claude", "cloud-context", "memory-mirror");
 
   // 🔴 READ FROM `origin/main`, NOT FROM THIS WORKING TREE. A cloud session clones `main`, so that is
   // the copy deciding what it wakes up knowing; the tree on disk only says what a commit from HERE
@@ -1665,13 +1664,15 @@ let autoloadedIndexBytes = null;
   // memory directory at all, and neither source may be readable — both are "cannot measure", which is
   // a different sentence from "measured, and it is clean". The under-claiming direction is the safe
   // one here exactly as it is for memory reachability above.
-  const mirror = memoryDir === null ? null : readCloudMirror({ root: checkoutRoot, diskDir: mirrorDir });
+  const mirror = memoryDir === null ? null : readCloudMirror({ root: checkoutRoot });
   if (memoryDir === null) {
     console.log("  SKIPPED — no session memory directory here, so there is nothing to compare against.");
     console.log("  (A cloud session HAS no local memory; this check only means anything on the laptop.)");
   } else if (mirror === null) {
-    console.log("  -> COULD NOT READ the mirror at " + mirrorDir + " or on origin/main. Do NOT read this as clean.");
+    // The expected answer since 24 Dec 2026: this repository is public, so the notes left it.
+    console.log("  memory notes    none on origin/main, as the owner decided (24 Dec 2026): the repository is public");
   } else {
+    console.log("  -> MEMORY NOTES ARE ON origin/main, WHICH IS PUBLIC — scripts/lib/private-notes.mjs says how to take them out");
     const readMd = (dir) => {
       const out = new Map();
       for (const name of fs.readdirSync(dir)) {
@@ -1694,7 +1695,9 @@ let autoloadedIndexBytes = null;
     console.log("  " + mirror.label);
     const drift = cloudMirrorDrift({ live: readMd(memoryDir), mirror: mirror.files });
     for (const line of cloudMirrorDriftReport(drift)) console.log(line);
+  }
 
+  if (memoryDir !== null) {
     // ── THE GLOBAL STANDING RULES A CLOUD SESSION READS ──────────────────────────────────────
     //
     // `global-standing-rules.md` sits BESIDE the memory mirror, not inside it, so none of the work
@@ -1713,13 +1716,11 @@ let autoloadedIndexBytes = null;
     const RULES_IN_MIRROR = ".claude/cloud-context/global-standing-rules.md";
     const liveRulesPath = process.env.PHX_GLOBAL_RULES || path.join(os.homedir(), ".claude", "CLAUDE.md");
     const readRules = () => {
-      // Read it from the SAME place the memory mirror was read from, or the label would lie.
-      if (mirror.source === "ref") {
-        try {
-          return execFileSync("git", ["-C", checkoutRoot, "show", `origin/main:${RULES_IN_MIRROR}`],
-            { encoding: "buffer", maxBuffer: 64 * 1024 * 1024 });
-        } catch { return null; }
-      }
+      // From origin/main, the copy a cloud session clones; this checkout's only where that ref cannot be read.
+      try {
+        return execFileSync("git", ["-C", checkoutRoot, "show", `origin/main:${RULES_IN_MIRROR}`],
+          { encoding: "buffer", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
+      } catch { /* no such ref here */ }
       try { return fs.readFileSync(path.join(checkoutRoot, RULES_IN_MIRROR)); } catch { return null; }
     };
     const mirroredRules = readRules();
