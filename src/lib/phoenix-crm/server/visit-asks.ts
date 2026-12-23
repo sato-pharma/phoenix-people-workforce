@@ -48,7 +48,7 @@ import { logError, logWarning } from "@/lib/observability/log";
 import { isIsoDay } from "@/lib/phoenix-crm/calendar";
 import { parseListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { isUuid } from "@/lib/phoenix-crm/plan-rules";
-import { personKey, territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
+import { personKey, seatOccupants, territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import type { PhoenixCrmListType } from "@/lib/phoenix-crm/types";
 import {
   isVisitAskAskableRole,
@@ -335,7 +335,20 @@ export type VisitAskView = {
   part: VisitAskPart;
   /** The viewer answers it now. */
   canAnswer: boolean;
+  /** It is the viewer's to take back while it waits, as far as WHOSE ask it is goes (`askIsViewersToTakeBack`). */
+  canTakeBack: boolean;
 };
+
+/**
+ * Whose ask is it to take back? The rep's who raised it, always. Another rep's only once that rep no longer
+ * holds the seat — the ask is the territory's then, so whoever holds it now can still cancel it and nothing is
+ * left that nobody can take back. 🔴 ON A SEAT TWO PEOPLE HOLD (a handover), EACH TAKES BACK HIS OWN: the seat
+ * gate lets both through, and the other holder's waiting ask is not his to cancel.
+ */
+export function askIsViewersToTakeBack(viewer: Pick<PhoenixCrmViewer, "hrId">, seat: OrgSeat | undefined, repHrId: string | null): boolean {
+  if (isSamePerson(viewer.hrId, repHrId)) return true;
+  return !seat || !seatOccupants(seat).some((holder) => isSamePerson(holder, repHrId));
+}
 
 function askPeople(rows: ReadonlyArray<Row>): Array<string | null> {
   return rows.flatMap((row) => [textOrNull(row.rep_hr_id), textOrNull(row.asked_hr_id), textOrNull(row.told_hr_id)]);
@@ -380,6 +393,7 @@ function mapAsk(row: Row, viewer: PhoenixCrmViewer, names: PeopleNames): VisitAs
     fromVisit: textOrNull(row.visit_id) !== null,
     part: visitAskPartOf({ askedHrId, toldHrId }, viewer.hrId),
     canAnswer: canAnswerVisitAsk(viewer, gate),
+    canTakeBack: askIsViewersToTakeBack(viewer, seat, textOrNull(row.rep_hr_id)),
   };
 }
 
@@ -686,6 +700,8 @@ export async function cancelVisitAsk(viewer: PhoenixCrmViewer, raw: unknown): Pr
   const { seat, isTest } = territoryForRepWrite(viewer, row.seat_id, rowIsTest);
   // A test login cancels test asks only — never a real one, whatever its own seat.
   if (isTest !== rowIsTest) throw forbiddenError("This is a test login: it works on test entries only. Real entries stay as they are.");
+  // The seat gate admits everyone who holds the seat; the ask's own rep is asked too (`askIsViewersToTakeBack`).
+  if (!askIsViewersToTakeBack(viewer, seat, textOrNull(row.rep_hr_id))) throw forbiddenError("Only the rep who asked can take this ask back.");
 
   await callPhoenixCrm<Row>("phoenix_crm_cancel_visit_ask", {
     p: { ask_id: askId, seat_id: seat.seatId, actor_hr_id: viewer.hrId, is_test: isTest },

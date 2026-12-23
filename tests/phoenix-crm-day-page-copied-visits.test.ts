@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { dayDetailCounts } from "../src/lib/phoenix-crm/day-detail.ts";
+import { dayDetailCounts, dayNotCountedNotes } from "../src/lib/phoenix-crm/day-detail.ts";
 import type { PlanVsActualRow } from "../src/lib/phoenix-crm/manager-day-plan.ts";
 import { managerDayFigures, type ManagerDayVisit } from "../src/lib/phoenix-crm/manager-visit-detail.ts";
 import { planActualRowHasHalf } from "../src/lib/phoenix-crm/manager-visit-table.ts";
@@ -57,6 +57,16 @@ export function runPhoenixCrmDayPageCopiedVisitsTests() {
   assert.equal(day.heldForValidation, 1, "only the pending customer is waiting");
   assert.equal(day.awaitingValidation, 0, "and a copied visit waits for its place before it counts even as a visit (2026-11-27)");
   assert.equal(day.awaitingApproval, 0, "never filed with the approvers");
+  const held = { capturedAt: midnight, countsAsVisit: false, countsInKpi: false, customerName: "Held", customerValidated: true, listType: "AM" };
+  const apart = dayDetailCounts([
+    { ...held, customerId: "5", rejectedAtSave: true },
+    { ...held, customerId: "6", recordingReview: "pending", customerValidated: false },
+    { ...held, customerId: "7", recordingReview: "refused" },
+    { ...held, customerId: "8", recordingReview: "approved" },
+  ]);
+  assert.deepEqual([apart.rejectedAtSave, apart.recordingWaiting, apart.recordingRefused, apart.awaitingApproval], [1, 1, 1, 1], "🔴 only an off-plan visit with the approvers is said to wait for them");
+  assert.equal(dayNotCountedNotes(apart).length, 3, "each reason in its own sentence");
+  assert.equal(dayNotCountedNotes(apart)[0], "1 visit was rejected when it was saved, so it is in none of the figures above.");
   assert.equal(day.pharmacies[0]?.firstCapturedAt, "", "a copied pharmacy prints no clock");
 
   const row = (fields: Partial<ManagerDayVisit>) =>

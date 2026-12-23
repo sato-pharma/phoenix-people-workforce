@@ -21,6 +21,7 @@ import { visitDetailEditedText } from "@/components/phoenix-crm/visit-detail-pan
 import { EditVisit } from "@/components/phoenix-crm/visit-edit-panel";
 import { CrmVisitRecordingPlayer, CrmVoiceNotePlayer } from "@/components/phoenix-crm/voice-playback";
 import { awaitingValidationNote, waitingCountedAsVisitsNote } from "@/lib/crm/call-rate";
+import { dayNotCountedNotes } from "@/lib/phoenix-crm/day-detail";
 import { DAY_START_READ_LABEL, dayStartReadLine } from "@/lib/phoenix-crm/day-start-rules";
 import { MISSED_RECORD_MARK } from "@/lib/phoenix-crm/missed-records";
 import { LEAVE_UNREAD_NOTE } from "@/lib/phoenix-crm/plan-leave";
@@ -105,6 +106,14 @@ export function DayDetailView({ view }: { view: PhoenixCrmDayDetail }) {
                   ? "1 off-plan visit is waiting for a decision, so it is in none of the figures above."
                   : `${awaitingApproval} off-plan visits are waiting for a decision, so they are in none of the figures above.`}
               </p>
+            </CrmNote>
+          ) : null}
+          {/* Not off-plan and not with the approvers: each reason in its own sentence. */}
+          {dayNotCountedNotes(view).length > 0 ? (
+            <CrmNote title="Visits not counted" tone="info">
+              {dayNotCountedNotes(view).map((note) => (
+                <p key={note}>{note}</p>
+              ))}
             </CrmNote>
           ) : null}
           {/* Said apart from "not scored yet": nobody validates a customer in the Archive, so these wait for nothing. */}

@@ -19,6 +19,8 @@ import {
   resolveDoubleVisitPeople,
   toggleDoubleVisitDay,
   toggleDoubleVisitPerson,
+  withoutDoubleVisitDaysPassedSince,
+  withoutDoubleVisitPeopleNotOffered,
 } from "../src/lib/phoenix-crm/double-visit-request-rules.ts";
 import { resolveNotificationPolicy } from "../src/lib/notifications/policy.ts";
 import type { OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
@@ -130,6 +132,32 @@ export function runPhoenixCrmDoubleVisitRequestsTests(): void {
     "a confirmed public holiday is never a day",
   );
 
+  // A day that passed on the way is dropped at the visit's save, never a reason to refuse the visit: the visit
+  // day runs to 02:00 and a held visit is sent later, so the form's "today" can be yesterday on the calendar.
+  assert.deepEqual(
+    withoutDoubleVisitDaysPassedSince(["2026-10-17", "2026-10-19"], "2026-10-17", "2026-10-18"),
+    ["2026-10-19"],
+    "🔴 saved after midnight, the day the form opened on is dropped and the rest are kept",
+  );
+  assert.deepEqual(withoutDoubleVisitDaysPassedSince(["2026-10-17"], "2026-10-17", "2026-10-18"), [], "with every day gone nothing is left to ask");
+  assert.deepEqual(
+    withoutDoubleVisitDaysPassedSince(["2026-10-17", "2026-10-19"], "2026-10-17", "2026-10-17"),
+    ["2026-10-17", "2026-10-19"],
+    "in ordinary hours the visit day is today, and nothing is dropped",
+  );
+  assert.deepEqual(
+    withoutDoubleVisitDaysPassedSince(["2026-10-10", "not a day", 5], "2026-10-17", "2026-10-18"),
+    ["2026-10-10", "not a day", 5],
+    "a day before the visit day, and anything that is no day, is left for the rule to refuse",
+  );
+  assert.equal(withoutDoubleVisitDaysPassedSince("2026-10-17", "2026-10-17", "2026-10-18"), "2026-10-17", "what is no list is handed on as it came");
+  const answerDoor = read("src/lib/phoenix-crm/server/double-visit-requests.ts");
+  assert.match(
+    answerDoor,
+    /const named = withoutDoubleVisitDaysPassedSince\(answer\.days, viewer\.visitDay, today\);[\s\S]+?if \(dropped\.allDays \|\| dropped\.allPeople\) return \{ people: \[\], days: \[\], dropped \};[\s\S]+?const days = resolveDoubleVisitDays\(\{ days: named, cairoToday: today, holidays \}\);/,
+    "🔴 the visit's save drops a passed day before the rule reads the days, and saves the visit when none is left",
+  );
+
   assert.deepEqual(toggleDoubleVisitDay([], "2026-10-18"), ["2026-10-18"]);
   assert.deepEqual(toggleDoubleVisitDay(["2026-10-18", "2026-10-19"], "2026-10-18"), ["2026-10-19"], "ticking a ticked day un-ticks it");
   assert.deepEqual(
@@ -169,6 +197,13 @@ export function runPhoenixCrmDoubleVisitRequestsTests(): void {
   assert.equal(doubleVisitPersonStatusText({ status: "declined", name: "Dina Hamdy", visitOnText: null }), "Dina Hamdy: declined");
   assert.deepEqual(doubleVisitTally([{ status: "waiting" }, { status: "accepted" }, { status: "declined" }, { status: "accepted" }]), { waiting: 1, accepted: 2, declined: 1 });
   assert.equal(doubleVisitSavedNote(null), null);
+  const nothingLost = { allDays: false, someDays: false, allPeople: false, somePeople: false };
+  assert.equal(doubleVisitSavedNote(null, nothingLost), null);
+  assert.match(doubleVisitSavedNote(null, { ...nothingLost, allDays: true, someDays: true }) ?? "", /was not sent: every day you chose had passed\. Ask again/, "🔴 a request that could not be sent is said");
+  assert.match(doubleVisitSavedNote(null, { ...nothingLost, allPeople: true, somePeople: true }) ?? "", /was not sent: nobody you chose can be asked any more\. Ask again/);
+  assert.match(doubleVisitSavedNote({ created: true, names: ["Dina Hamdy"] }, { ...nothingLost, someDays: true }) ?? "", /^Dina Hamdy is asked .* A day that had passed was left out\.$/);
+  assert.deepEqual(withoutDoubleVisitPeopleNotOffered(["b-158", "B-999"], OFFERS), ["b-158"], "🔴 a person moved off the line is dropped, never a reason to refuse the visit");
+  assert.deepEqual(withoutDoubleVisitPeopleNotOffered([7], OFFERS), [7], "a pick that names nobody is left to be refused");
   assert.match(doubleVisitSavedNote({ created: true, names: ["Dina Hamdy", "Hany Saad"] }) ?? "", /^Dina Hamdy and Hany Saad are asked for a double visit/);
 
   // ── 3. Who is told, what, and under which key ──────────────────────────────────────────────────
@@ -286,7 +321,7 @@ export function runPhoenixCrmDoubleVisitRequestsTests(): void {
   const visits = read("src/lib/phoenix-crm/server/visits.ts");
   assert.match(visits, /prepareDoubleVisitRequest\(viewer, \{/, "a bad pick refuses the save before anything is written");
   assert.ok(visits.indexOf("prepareDoubleVisitRequest(viewer, {") < visits.indexOf("raiseDoubleVisitRequestFromVisit(viewer, {"), "prepared first, raised after the visit exists");
-  assert.match(visits, /doubleVisitNote: doubleVisitSavedNote\(doubleVisit\)/, "the saved visit says who was asked");
+  assert.match(visits, /doubleVisitNote: doubleVisitSavedNote\(doubleVisit, doubleVisitRequest\?\.dropped \?\? null\)/, "the saved visit says who was asked, and what was left out");
 
   // ── 4. Gates in the routes ─────────────────────────────────────────────────────────────────────
   const registry = read("src/lib/security/access-registry.ts");

@@ -19,9 +19,10 @@
  * whatever became of it — a refused one included — because what is capped is the asking
  * (`PLAN_EDIT_ASKS_PER_WEEK`, refused on the server in plan-edits.ts `raisePlanEdit`).
  *
- * Every step tells the next person to act, the rep, the district manager and the SFE Manager — by
- * email, in-app and Telegram (his ruling; the one Phoenix CRM notice that emails, see
- * phoenix-crm-channel-guard.ts).
+ * Every step tells the next person to act, the rep, the district manager and the SFE Manager —
+ * in-app, by Telegram and on the phone, NEVER by email. His 2026-10-01 ruling had these steps email;
+ * Phoenix CRM has sent no email at all since 2026-11-06 (`PHOENIX_CRM_EMAIL_EVENT_TYPES` is empty and
+ * pinned empty, phoenix-crm-channel-guard.ts), and nothing here may add one back.
  */
 
 /** Where a request to edit a week has got to. */

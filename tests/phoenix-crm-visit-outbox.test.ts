@@ -13,7 +13,7 @@ import {
   waitingCustomerIds,
   type OutboxDeps,
 } from "../src/lib/phoenix-crm/visit-outbox.ts";
-import { heldWithNoReading, MANAGER_SINGLE_VISIT, VISIT_OUTBOX_MAX_ENTRIES, VISIT_RESEND_GAP_MS, type QueuedVisit } from "../src/lib/phoenix-crm/visit-resend-rules.ts";
+import { heldWithNoReading, MANAGER_SINGLE_VISIT, VISIT_OUTBOX_MAX_ENTRIES, VISIT_RESEND_GAP_MS, VISIT_SERVER_FAULTS_MAX, type QueuedVisit } from "../src/lib/phoenix-crm/visit-resend-rules.ts";
 import { markVisitsCanBeHeld, visitsCanBeHeldNow } from "../src/components/phoenix-crm/visit-hold-signal.ts";
 
 /**
@@ -137,6 +137,7 @@ export async function runPhoenixCrmVisitOutboxTests(): Promise<void> {
   checkTheList();
   await checkNoSignal();
   await checkALateRefusal();
+  await checkAServerFault();
   await checkAlreadySaved();
   await checkPastItsTime();
   await checkTheSwitch();
@@ -482,6 +483,64 @@ async function checkALateRefusal(): Promise<void> {
   await drainVisitOutbox(unproved.deps);
   assert.equal(unproved.held()[0]?.status, "waiting", "a refusal he need not have seen is the worse mistake");
   assert.equal(unproved.reports.length, 0);
+}
+
+/** A server that could not answer refused nothing: the visit waits, and the others still get their turn. */
+async function checkAServerFault(): Promise<void> {
+  // The save timed out on the server (HTTP 500) for the first visit; the second lands.
+  const faulted = harness({
+    entries: [entry(), entry({ visitId: "visit-2", pressedAtMs: START + 1 })],
+    send: async (body) => {
+      if (body.id === "visit-1") throw { code: "internal_error", message: "Phoenix could not save this.", status: 500 };
+      return { duplicate: false };
+    },
+  });
+  assert.equal(await drainVisitOutbox(faulted.deps), 1, "🔴 the visit the server could not take is still waiting");
+  const kept = faulted.held().find((held) => held.visitId === "visit-1");
+  assert.equal(kept?.status, "waiting", "🔴 a server fault is never shown as a refusal: it is sent again on the next pass");
+  assert.equal(kept?.refusalCode, "internal_error", "and it keeps why, for the log if it runs out of time");
+  assert.equal(kept?.sendingUntilMs, 0, "free for the next pass");
+  assert.equal(faulted.sent.length, 2, "🔴 the pass goes on: one visit the server cannot take never holds the others back");
+  assert.equal(faulted.held().some((held) => held.visitId === "visit-2"), false, "the second landed and left the phone");
+  assert.deepEqual(faulted.reports.map((report) => report.outcome), ["landed_late"], "only the landing is filed");
+
+  assert.equal(kept?.serverFaults, 1);
+
+  // One the server can never take is shown as not sent, with Log it again: a waiting visit hides its customer.
+  const hopeless = harness({
+    entries: [entry({ serverFaults: VISIT_SERVER_FAULTS_MAX - 1 })],
+    send: async () => {
+      throw { code: "internal_error", message: "Phoenix could not save this.", status: 500 };
+    },
+  });
+  await drainVisitOutbox(hopeless.deps);
+  assert.equal(hopeless.held()[0]?.status, "refused", "🔴 after that many faults in a row he may log it again");
+
+  // Out of time after a server fault: the log says the server, not a phone with no signal.
+  const outOfTime = harness({ enabled: false, entries: [entry({ refusalCode: "internal_error", serverFaults: 3 })] });
+  await drainVisitOutbox(outOfTime.deps);
+  assert.deepEqual([outOfTime.reports[0]?.outcome, outOfTime.reportedCodes[0]], ["timed_out", "internal_error"]);
+
+  // The proxy's own error page: no body, so the network layer names no refusal ("failed"), whatever the status.
+  const noAnswer = harness({
+    entries: [entry()],
+    send: async () => {
+      throw { code: "failed", message: "Phoenix could not save this. Try again.", status: 502 };
+    },
+  });
+  assert.equal(await drainVisitOutbox(noAnswer.deps), 1);
+  assert.equal(noAnswer.held()[0]?.status, "waiting", "an answer with no refusal of its own refuses nothing");
+  assert.equal(noAnswer.reports.length, 0);
+
+  // A real refusal still reads as one: the server's own code, on a 4xx.
+  const refused = harness({
+    entries: [entry()],
+    send: async () => {
+      throw { code: "phoenix_crm_outside_area", message: "This customer is not on your list.", status: 422 };
+    },
+  });
+  await drainVisitOutbox(refused.deps);
+  assert.equal(refused.held()[0]?.status, "refused", "a refusal the server wrote is still his to read");
 }
 
 async function checkAlreadySaved(): Promise<void> {

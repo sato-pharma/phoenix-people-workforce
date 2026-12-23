@@ -54,6 +54,10 @@ export type DayDetailVisit = {
   copiedFromOldSystem?: boolean;
   /** `visitIsArchiveHistory`: in no figure, and not waiting on anybody. */
   archiveHistory?: boolean;
+  /** Kept as a refused far attempt: rejected as it was saved, and nobody decides it. */
+  rejectedAtSave?: boolean;
+  /** The Administrator's answer on a recorded visit; absent when it was not recorded. */
+  recordingReview?: "pending" | "approved" | "refused";
 };
 
 type DayDetailPharmacy = {
@@ -96,6 +100,12 @@ export type DayDetailCounts = {
   heldForValidation: number;
   /** Off-plan visits still waiting for the manager and then SFE: in no figure, and not refused. */
   awaitingApproval: number;
+  /** Rejected as they were saved: in no figure, and waiting for nobody. */
+  rejectedAtSave: number;
+  /** Recorded visits still waiting for the Administrator: in no figure until he approves them. */
+  recordingWaiting: number;
+  /** Recorded visits the Administrator did not approve: in no figure. */
+  recordingRefused: number;
   /** Copied history on a customer in the Archive: in no figure, and waiting for nobody (`archiveHistoryNote`). */
   archiveHistory: number;
 };
@@ -118,6 +128,9 @@ export function dayDetailCounts(visits: readonly DayDetailVisit[]): DayDetailCou
   let heldForValidation = 0;
   let awaitingApproval = 0;
   let archiveHistory = 0;
+  let rejectedAtSave = 0;
+  let recordingWaiting = 0;
+  let recordingRefused = 0;
   const countsAsVisit = (visit: DayDetailVisit) => visit.countsAsVisit ?? visit.countsInKpi;
   for (const visit of visits) {
     if (visit.countsInKpi) continue;
@@ -126,6 +139,9 @@ export function dayDetailCounts(visits: readonly DayDetailVisit[]): DayDetailCou
     // waits for a validated place before it counts even as a visit; one that waits for an approval is with the
     // approvers, and counted nowhere until they decide.
     if (visit.archiveHistory) archiveHistory += 1;
+    else if (visit.rejectedAtSave) rejectedAtSave += 1;
+    else if (visit.recordingReview === "pending") recordingWaiting += 1;
+    else if (visit.recordingReview === "refused") recordingRefused += 1;
     else if (!visit.customerValidated && countsAsVisit(visit)) awaitingValidation += 1;
     else if (!visit.customerValidated && visit.copiedFromOldSystem) heldForValidation += 1;
     else awaitingApproval += 1;
@@ -151,5 +167,16 @@ export function dayDetailCounts(visits: readonly DayDetailVisit[]): DayDetailCou
     name: entry.name,
   }));
   counts.pharmacies = pharmacies.filter((entry) => entry.counted).length;
-  return { archiveHistory, awaitingApproval, awaitingValidation, counts, heldForValidation, pharmacies };
+  return { archiveHistory, awaitingApproval, awaitingValidation, counts, heldForValidation, pharmacies, recordingRefused, recordingWaiting, rejectedAtSave };
+}
+
+/** Why a visit is in none of the day's figures when no off-plan approver holds it, one sentence for each reason. */
+export function dayNotCountedNotes(input: Pick<DayDetailCounts, "recordingRefused" | "recordingWaiting" | "rejectedAtSave">): string[] {
+  const said = (count: number, one: string, many: string) =>
+    count === 0 ? [] : [count === 1 ? `1 ${one}, so it is in none of the figures above.` : `${count} ${many}, so they are in none of the figures above.`];
+  return [
+    ...said(input.rejectedAtSave, "visit was rejected when it was saved", "visits were rejected when they were saved"),
+    ...said(input.recordingWaiting, "recorded visit is waiting for the Administrator", "recorded visits are waiting for the Administrator"),
+    ...said(input.recordingRefused, "recorded visit was not approved", "recorded visits were not approved"),
+  ];
 }
