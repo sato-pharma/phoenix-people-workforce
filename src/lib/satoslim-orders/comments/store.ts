@@ -169,7 +169,7 @@ export async function claimComment(comment: SatoslimComment, status: "claimed" |
 }
 
 /** `tries` is given only to take a try back: Meta was busy, or refused the whole page, which is not this comment's fault. */
-export async function settleComment(id: string, status: "sent" | "unsure" | "failed" | "waiting" | "skipped", reason: string | null, at: string, tries?: number): Promise<void> {
+export async function settleComment(id: string, status: "sent" | "unsure" | "failed" | "waiting" | "skipped" | "team", reason: string | null, at: string, tries?: number): Promise<void> {
   const { error } = await getSupabaseAdmin()
     .from(REPLIES)
     .update({ reason, sent_at: status === "sent" ? at : null, status, ...(tries === undefined ? {} : { tries }) })

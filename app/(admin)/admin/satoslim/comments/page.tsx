@@ -10,6 +10,7 @@ import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { logError } from "@/lib/observability/log";
 import { canManageSatoslimWhatsApp } from "@/lib/satoslim-orders/access";
 import { metaCommentsToken } from "@/lib/satoslim-orders/comments/meta";
+import { commentReadingsReady } from "@/lib/satoslim-orders/comments/readings";
 import { commentOutcomeWords, commentStanding, type CommentSettings } from "@/lib/satoslim-orders/comments/rules";
 import { COMMENT_LATEST_ROWS, COMMENT_LISTED_DAYS, loadCommentOverview, loadCommentSettings, loadCommentTeam, type CommentOverview, type CommentTeamList } from "@/lib/satoslim-orders/comments/store";
 
@@ -61,7 +62,7 @@ export default async function SatoslimCommentsPage() {
       </div>
 
       {settings ? (
-        <SatoslimCommentRepliesPanel connected={connected} initialSettings={settings} readAt={now.toISOString()} />
+        <SatoslimCommentRepliesPanel connected={connected} initialSettings={settings} readAt={now.toISOString()} readsTwice={commentReadingsReady()} />
       ) : (
         <p className="border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">The switch and the message could not be read just now, so they are not shown. Refresh to try again.</p>
       )}

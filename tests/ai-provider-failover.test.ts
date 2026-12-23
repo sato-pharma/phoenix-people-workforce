@@ -1049,6 +1049,24 @@ async function secondAccountTests() {
   });
   await assert.rejects(callAnthropicMessages(accountCall(net.fetchImpl, { component: "openai_client" }), WITH_SATOSLIM));
   assert.deepEqual(net.asked, ["first", "backup"], "🔴 Satoslim's key is never spent on another feature");
+
+  // 🔴 THE FEATURE THAT KEY ALONE PAYS FOR (owner, 23 Dec 2026: "Yes, build it", to reading the unclear Satoslim comments
+  // "paid from your Satoslim key"). No other account may be billed for it, however dead that key is.
+  const everyKey = { ...WITH_SATOSLIM, OPENAI_API_KEY: "sk-test-openai-key-0000000000" };
+  assert.deepEqual(satoslimNames(everyKey, "satoslim_comments"), ["anthropic_satoslim"], "🔴 one account, whatever else is set");
+  assert.deepEqual(satoslimNames(BOTH_ACCOUNTS, "satoslim_comments"), [], "🔴 without that key there is no account to ask");
+  for (const mode of [undefined, "anthropic", "openai"]) {
+    assert.deepEqual(planAiProviders({ ...everyKey, AI_PROVIDER: mode }, 0, 0, "satoslim_comments"), ["anthropic"], `🔴 never OpenAI (AI_PROVIDER ${mode ?? "unset"})`);
+  }
+  assert.equal(hasAiApiKey(everyKey, "satoslim_comments"), true);
+  assert.equal(hasAiApiKey({ ...BOTH_ACCOUNTS, OPENAI_API_KEY: "sk-test-openai-key-0000000000" }, "satoslim_comments"), false, "every shared key together does not switch it on");
+  assert.equal(hasAnthropicApiKey(BOTH_ACCOUNTS, "satoslim_comments"), false);
+  assert.equal(hasAiApiKey({ ...everyKey, AI_PROVIDER: "openai" }, "satoslim_comments"), false, "pinned to OpenAI, it is off rather than billed there");
+  resetAnthropicAccountMemory();
+  net = accountFetch({ [BACKUP_KEY]: claudeAnswers, [FIRST_KEY]: claudeAnswers, [SATOSLIM_KEY]: () => jsonResponse(CREDIT_REFUSAL, 400) });
+  await assert.rejects(callAnthropicMessages(accountCall(net.fetchImpl, { component: "satoslim_comments" }), WITH_SATOSLIM), /credit balance/);
+  assert.deepEqual(net.asked, ["satoslim"], "🔴 out of credit, it stops there: the shared accounts are never asked");
+  assert.deepEqual(satoslimNames(WITH_SATOSLIM, "satoslim_whatsapp"), ["anthropic_satoslim", "anthropic", "anthropic_backup"], "and the WhatsApp bot keeps its own order");
   resetAnthropicAccountMemory();
 }
 
