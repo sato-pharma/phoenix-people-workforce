@@ -103,6 +103,16 @@ export async function runVisitsListTests() {
     shapeVisitsReportRow(source({ brickName: null, id: "f", visitDate: "2026-10-30" })),
   ]);
   assert.deepEqual(rows.map((entry) => entry.id), ["b", "d", "c", "e", "f", "a"], "the days in the order they happened, then the clock");
+  // The visit day runs until 02:00, so a save at 01:30 after midnight is the END of its day, and a row
+  // with no time (a copied visit) comes last. December is winter time: 23:30Z is 01:30 in Cairo.
+  const lateDay = sortVisitsReportRows([
+    shapeVisitsReportRow(source({ capturedAt: "2026-12-17T23:30:00Z", id: "after-midnight", visitDate: "2026-12-17" })),
+    shapeVisitsReportRow(source({ capturedAt: null, id: "no-time", visitDate: "2026-12-17" })),
+    shapeVisitsReportRow(source({ capturedAt: "2026-12-17T17:10:00Z", id: "evening", visitDate: "2026-12-17" })),
+    shapeVisitsReportRow(source({ capturedAt: "2026-12-17T20:40:00Z", id: "night", visitDate: "2026-12-17" })),
+  ]);
+  assert.deepEqual(lateDay.map((entry) => entry.time), ["19:10", "22:40", "01:30", ""]);
+  assert.deepEqual(lateDay.map((entry) => entry.id), ["evening", "night", "after-midnight", "no-time"], "a day never reads as if it started with its last visit");
   assert.deepEqual(countByList(rows), { AM: 1, PM: 4, Pharmacy: 1 });
   assert.equal(countsSentence(countByList(rows)), "AM 1 · PM 4 · Pharmacy 1");
   const options = brickOptions(rows);

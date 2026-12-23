@@ -388,6 +388,35 @@ export function runRepRanksTests() {
   assert.deepEqual(week.quality.integrity, { saves: 8, flagged: 1, places: 0, flags: { mock_provider: 1 } });
   assert.equal(weekScores.integrity, 38, "one flagged save of eight costs five eighths");
 
+  // ── a list that grew during the window never marks its earlier months down, and the pair the admin
+  // board prints is ONE basis: distinct customers listed and distinct customers seen (code review,
+  // 23 Dec 2026). Before, every customer active today was on every earlier month's list (October read
+  // 1 seen of 2, 50%), and `covered` was added up per month against the last month's list (3 of 2).
+  {
+    const grown: RankRawData = {
+      ...raw,
+      roster: [{ ...raw.roster[0], startDay: "2026-10-01" }],
+      saves: [],
+      placeCases: [],
+      planDays: [],
+      starts: new Map(),
+      leave: new Set(),
+      visits: [visit("2026-10-03", "d1", "PM"), visit("2026-11-01", "d1", "PM"), visit("2026-11-02", "late", "PM")],
+      customers: [
+        { id: "d1", seatId: "S1", listType: "PM", grade: "A", active: true, statusChangedDay: null, validatedDay: "2026-09-20" },
+        { id: "late", seatId: "S1", listType: "PM", grade: "A", active: true, statusChangedDay: null, validatedDay: "2026-11-01" },
+      ],
+    };
+    const [october] = factsForWindow(grown, { from: "2026-10-01", to: "2026-10-31" });
+    assert.deepEqual(
+      [october.coverage?.listed, october.coverage?.covered, october.coverage?.pct],
+      [1, 1, 100],
+      "a customer validated in November is not on October's list",
+    );
+    const [twoMonths] = factsForWindow(grown, { from: "2026-10-01", to: "2026-11-30" });
+    assert.deepEqual([twoMonths.coverage?.listed, twoMonths.coverage?.covered], [2, 2], "two customers listed, two seen: never 3 seen of 2");
+  }
+
   // ── a strong case against a PLACE he validated costs exactly what a flagged visit costs ───────
   // 🔴 THE PILLAR COUNTED VISIT CASES ONLY UNTIL 2026-10-12, so `signboard` and `capture_trust` —
   // which file against a place and never against a visit — reached nobody's score at all. Here the
@@ -636,4 +665,16 @@ export function runRepRanksTests() {
   assert.match(read, /input\.audience === "admin" \? ADMIN_COLUMNS : PORTAL_COLUMNS/);
   const profileQuery = /export async function loadRankProfile[\s\S]*?\.select\(([A-Z_]+)\)/.exec(read)?.[1];
   assert.equal(profileQuery, "PORTAL_COLUMNS", "a profile is scores only, whoever opens it");
+
+  // ── an asked window is ITS window or nothing; a period closes even when its own night failed ────
+  assert.doesNotMatch(
+    read,
+    /find\(\(option\) => option\.key === input\.windowKey\) \?\? windows\[0\]/,
+    "an old or unknown key never shows the newest board under the old address",
+  );
+  assert.match(read, /storedWindowOption\(input\.kind, input\.windowKey\)/, "a window older than the newest offered is read by its own key");
+  assert.match(read, /monthTrail: timeline\.month\.filter\(\(entry\) => entry\.closed\)/, "the promotion trail is closed months only");
+  assert.match(read, /if \(scored < RANK_MIN_ACTIVE_DAYS\.month\) continue;/, "a running month under five working days stays out of the rolling score");
+  assert.ok(computeCode.includes("await unfinishedWindows(anchor)"), "the nightly run finishes a period whose own closing night failed");
+  assert.ok(computeCode.includes("await refuseClosedWindow(monthWindow, input.force)"), "a backfill of a closed month is refused unless forced");
 }
