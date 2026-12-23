@@ -32,14 +32,18 @@ export const MIN_MEMBERS = 2;
  * @param {number} input.carried members merged into the branch successfully.
  * @param {ReadonlyArray<number>} input.skipped PR numbers whose commit was gone by the time we got
  *   to them — merged by someone else while this ran.
+ * @param {ReadonlyArray<{ number: number, why: string }>} [input.leftOut] members git would not merge, each
+ *   with its reason. Without them the verdict said "no member survived" about PRs that are still open.
  * @returns {{ kind: 'build' } | { kind: 'abandon', why: string }}
  */
-export function rollupBuildVerdict({ carried, skipped }) {
+export function rollupBuildVerdict({ carried, skipped, leftOut = [] }) {
   if (carried >= MIN_MEMBERS) return { kind: 'build' };
 
-  const lost = skipped.length
-    ? `${skipped.map((n) => `#${n}`).join(', ')} merged while this ran`
-    : 'no member survived';
+  const reasons = [
+    ...(skipped.length > 0 ? [`${skipped.map((n) => `#${n}`).join(', ')} merged while this ran`] : []),
+    ...leftOut.map((member) => `#${member.number} ${member.why}`),
+  ];
+  const lost = reasons.length > 0 ? reasons.join(', ') : 'no member survived';
   return {
     kind: 'abandon',
     why:
