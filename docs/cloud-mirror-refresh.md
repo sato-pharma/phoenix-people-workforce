@@ -10,7 +10,6 @@
 >   asks GitHub whether the target is private before every push and refuses anything else.
 > - bash-guard C20 is reversed: it refuses a push whose commits carry a note, where it used to demand a fresh copy.
 > - A cloud session has no notes. It reads `global-standing-rules.md` and `.claude/rules/`.
-> - What was published before that day is still in the git history.
 >
 > The text below describes the refresh as it was built; read "the mirror" as the standing rules and the hooks.
 
