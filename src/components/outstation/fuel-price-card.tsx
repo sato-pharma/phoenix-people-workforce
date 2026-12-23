@@ -2,7 +2,7 @@ import { Fuel, TriangleAlert } from "lucide-react";
 
 import { AdminCallout } from "@/components/admin/admin-design-system";
 import { Card } from "@/components/ui/card";
-import { cairoDate, cairoDateTime12h } from "@/lib/format/cairo-datetime";
+import { cairoDate, cairoDateTime } from "@/lib/format/cairo-datetime";
 import { roundedPounds, type FuelRateLine } from "@/lib/outstation/fuel-price";
 import type { FuelPriceView } from "@/lib/outstation/fuel-price-watch";
 
@@ -45,7 +45,7 @@ export function FuelPriceCard({ view }: { view: FuelPriceView | null }) {
             <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0" />
             <p className="font-semibold">
               {confirmedAt
-                ? `The two price pages have not agreed on a price since ${cairoDateTime12h(confirmedAt)}, so this may be out of date.`
+                ? `The two price pages have not agreed on a price since ${cairoDateTime(confirmedAt)}, so this may be out of date.`
                 : "The two price pages have not confirmed this price yet."}
             </p>
           </AdminCallout>
@@ -53,7 +53,7 @@ export function FuelPriceCard({ view }: { view: FuelPriceView | null }) {
       ) : null}
       <p className="mt-4 text-xs leading-5 text-phx-ink-soft">
         Petrol 95 is EGP {current.prices["95"].toFixed(2)} and petrol 80 is EGP {current.prices["80"].toFixed(2)}. Read every morning from
-        Masrawy and Banklive{stale ? "" : `, last on ${cairoDateTime12h(confirmedAt)}`}. The cost uses the average car fuel of the last
+        Masrawy and Banklive{stale ? "" : `, last on ${cairoDateTime(confirmedAt)}`}. The cost uses the average car fuel of the last
         three full months.
       </p>
     </Card>
