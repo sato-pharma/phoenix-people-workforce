@@ -100,9 +100,9 @@ async function earlierWaiting(leaveRequestId: string): Promise<string | null> {
 }
 
 /**
- * A row's live version, for a button that carries none: an off-plan visit's first notice, and every
- * button sent before the version was signed in. A button that carries one is held to it, so a request
- * that moved on after the notice is refused by the service's own stale-copy check.
+ * A row's live version, for a button that carries none: one sent before the version was signed in, or
+ * whose version could not be read. A button that carries one is held to it, so a request that moved on
+ * after the notice is refused by the service's own stale-copy check.
  */
 async function liveVersion(table: string, idColumn: string, id: string): Promise<number> {
   const { data, error } = await getSupabaseAdmin().from(table).select("version").eq(idColumn, id).maybeSingle();
