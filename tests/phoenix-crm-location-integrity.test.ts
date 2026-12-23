@@ -902,6 +902,20 @@ export async function runPhoenixCrmLocationIntegrityTests(): Promise<void> {
     assert.ok(judge.includes("await readUntilWhole(() => loadHistory(repHrId, input.fix, input.isTest, heldSender))"), "the judgement asks through it");
     assert.ok(judge.includes("if (result.error) unread += 1;"), "a failed history read is counted, never read as empty");
     assert.ok(judge.includes('event: "phoenix_crm_location_integrity_unjudged"'), "and a capture still short is logged as unjudged");
+
+    // 🔴 A manager's own single visit stores `manager_hr_id` and NO rep (review, 23 Dec 2026): the own-history read
+    // asked for the rep column alone and the mapper dropped a row with no rep, so none of his visits was ever
+    // compared with an earlier one and the replay, travel and zero-jitter checks stayed silent for him.
+    assert.ok(judge.includes('String(row.rep_hr_id ?? row.manager_hr_id ?? "").toUpperCase()'), "an earlier reading belongs to the rep, else the manager whose own visit it was");
+    assert.match(
+      judge,
+      /\.is\("rep_hr_id", null\)\s*\.eq\("manager_hr_id", repHrId\)\s*\.eq\("is_test", isTest\)\s*\.is\("imported_from_ireports360_at", null\)/,
+      "his own single visits are read too: no rep on the row, his id as the manager, never a copied old-system visit",
+    );
+    assert.ok(
+      judge.includes("for (const result of [ownVisits, ownManagerVisits, ownPlaces, replayVisits, replayPlaces])"),
+      "and that read joins the history, with its failure counted like the others",
+    );
   }
 
   console.log("phoenix-crm location integrity: OK");

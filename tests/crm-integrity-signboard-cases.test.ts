@@ -273,10 +273,41 @@ function runLoaderTests() {
   // The SELECT string itself, not merely the name somewhere in the file: `row.created_at` reads
   // `undefined` for a column PostgREST was never asked for, no error is raised, and the whole
   // withdrawal then silently never happens — a feature that fails by doing nothing.
+  //
+  // Two literals since 23 Dec 2026 (review): the Super Admin's, and everybody else's WITHOUT the phone's
+  // mock-location answer, which used to be selected for the SFE Manager and blanked in the mapper. Both
+  // must ask for the filing date, and only the positions reader's may name `device_mocked`.
+  const boardSelects = stripComments(board).match(/"id, subject_kind, subject_id, source, seat_id[^"]*"/g) ?? [];
+  assert.equal(boardSelects.length, 2, "the board's select is two literals: the Super Admin's and everybody else's");
   assert.ok(
-    /\.select\("[^"]*captured_at, created_at[^"]*"\)/.test(board),
+    boardSelects.every((select) => /captured_at, created_at/.test(select)),
     "the case's filing date must be SELECTED — 'later' is measured against it",
   );
+  assert.ok(stripComments(board).includes(".select(columns)"), "and the board's read asks for one of the two, never a third list");
+  assert.equal(
+    boardSelects.filter((select) => /\bdevice_mocked\b/.test(select)).length,
+    1,
+    "🔴 the phone's mock-location answer is in ONE select only — it is never queried for the SFE Manager",
+  );
+  assert.match(
+    stripComments(board),
+    /const columns = positions\s*\?\s*"[^"]*\bdevice_mocked\b[^"]*"\s*:\s*"/,
+    "and it is the positions reader's literal — the Super Admin's — that carries it",
+  );
+
+  // 🔴 THE WEEKLY SCAN IS THE FOURTH READER OF A WITHDRAWN CASE (review, 23 Dec 2026). It dropped settled cases
+  // only, so a signboard case the board had already moved to "the evidence gave way" was still listed on
+  // Thursday as an open finding nobody could close. It asks the same rule, from the place's own verdict.
+  const scan = stripComments(board).slice(stripComments(board).indexOf("async function withdrawnSignboardCaseIds"));
+  assert.ok(scan.includes("judgeLaterSignboardReading("), "the weekly scan asks the board's own later-reading rule");
+  assert.ok(/later !== null && later\.withdrawsFlag/.test(scan), "and drops a case only when that reading ANSWERED it — never on !supportsFlag");
+  assert.ok(/if \(error\) break;/.test(scan), "a verdict that could not be read keeps its case counted, as the board leaves it standing");
+  assert.match(
+    scan,
+    /\.select\("id, subject_kind, subject_id, rep_hr_id, source, flags, strong, created_at,/,
+    "the scan's own read selects the place and the filing date, or the test compares against undefined and withdraws nothing",
+  );
+  assert.match(scan, /const rows = open\.filter\(\(row\) => !withdrawn\.has\(String\(row\.id\)\)\);/, "and the withdrawn cases leave its counts");
 
   // The split, and what it must not do.
   assert.ok(

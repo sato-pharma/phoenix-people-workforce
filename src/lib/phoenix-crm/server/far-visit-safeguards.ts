@@ -58,7 +58,7 @@ import {
 import { seatIsInLiveTeam } from "@/lib/phoenix-crm/live-team-rules";
 import { personKey, territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import { type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
-import { numberOrNull, throwIfError } from "@/lib/phoenix-crm/server/db";
+import { numberOrNull, selectByIds, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { loadLiveTeamSeatIds } from "@/lib/phoenix-crm/server/live-teams";
 import { PHOENIX_CRM_NOTIFICATION_CATEGORY, PHOENIX_CRM_NOTIFICATION_MODULE, sfeManagerHrIds } from "@/lib/phoenix-crm/server/notifications";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
@@ -586,21 +586,22 @@ export async function loadFarVisitHolds(viewer: PhoenixCrmViewer): Promise<FarVi
   const visitIds = holds.map((row) => String(row.visit_id));
   const customerIds = [...new Set(holds.map((row) => String(row.customer_id)))];
   const placeIds = [...new Set(holds.map((row) => (row.place_id ? String(row.place_id) : null)).filter((id): id is string => id !== null))];
-  const [visits, customers, places, people] = await Promise.all([
-    supabase.from("phoenix_crm_visits").select("id").in("id", visitIds).is("imported_from_ireports360_at", null),
-    supabase.from("phoenix_crm_customers").select("id, name").in("id", customerIds),
-    placeIds.length > 0 ? supabase.from("phoenix_crm_places").select("id, lat, lon, address").in("id", placeIds) : Promise.resolve({ data: [], error: null }),
+  // 🔴 CHUNKED, NEVER ONE `.in()` (review, 23 Dec 2026). Up to 300 holds are read above, and three hundred ids in
+  // one request pass the size at which the read comes back empty or fails as a network fault. An empty answer made
+  // every hold read as "its visit never saved", each row below was skipped, and the page read as no held visits.
+  // `selectByIds` keeps each ask small, pages it, and throws on a read that failed.
+  const [visitRows, customerRows, placeRows, people] = await Promise.all([
+    selectByIds<Row>("phoenix_crm_visits", "id", "id", visitIds, (query) => query.is("imported_from_ireports360_at", null)),
+    selectByIds<Row>("phoenix_crm_customers", "id, name", "id", customerIds),
+    selectByIds<Row>("phoenix_crm_places", "id, lat, lon, address", "id", placeIds),
     loadPeopleNames([
       ...holds.map((row) => String(row.rep_hr_id)),
       ...holds.map((row) => (row.decided_by_hr_id ? String(row.decided_by_hr_id) : "")).filter((hrId) => hrId !== "" && hrId !== FAR_VISIT_REFUSED_BY_RULE_ACTOR),
     ]),
   ]);
-  throwIfError(visits.error);
-  throwIfError(customers.error);
-  throwIfError(places.error);
-  const saved = new Set(((visits.data ?? []) as Row[]).map((row) => String(row.id)));
-  const customerName = new Map(((customers.data ?? []) as Row[]).map((row) => [String(row.id), String(row.name ?? "")]));
-  const placeById = new Map(((places.data ?? []) as Row[]).map((row) => [String(row.id), row]));
+  const saved = new Set(visitRows.map((row) => String(row.id)));
+  const customerName = new Map(customerRows.map((row) => [String(row.id), String(row.name ?? "")]));
+  const placeById = new Map(placeRows.map((row) => [String(row.id), row]));
   const out: FarVisitHoldRow[] = [];
   for (const row of holds) {
     const visitId = String(row.visit_id);

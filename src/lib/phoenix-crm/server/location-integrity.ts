@@ -68,7 +68,11 @@ function toPriorFix(row: Row, customerKey: string): PhoenixCrmPriorFix | null {
   const lat = coordinate(row.lat);
   const lon = coordinate(row.lon);
   const capturedAt = new Date(String(row.captured_at));
-  const repHrId = String(row.rep_hr_id ?? "").toUpperCase();
+  // 🔴 THE REP, ELSE THE MANAGER (review, 23 Dec 2026): a manager's own single visit stores `manager_hr_id` and
+  // no rep, so reading the rep column alone dropped every one of his fixes and none of his visits was ever
+  // compared with an earlier one. The same `rep ?? manager` the nightly passes use (`personOnTheVisit`); a
+  // double visit keeps its rep, and a place row carries no manager at all.
+  const repHrId = String(row.rep_hr_id ?? row.manager_hr_id ?? "").toUpperCase();
   if (lat === null || lon === null || Number.isNaN(capturedAt.getTime()) || !repHrId) return null;
   const accuracy = row.accuracy_meters === null || row.accuracy_meters === undefined ? null : Number(row.accuracy_meters);
   return {
@@ -128,11 +132,13 @@ async function loadHistory(repHrId: string, fix: { lat: number; lon: number }, i
   const lonLow = fix.lon - COORDINATE_BAND;
   const lonHigh = fix.lon + COORDINATE_BAND;
 
-  const visitColumns = "id, lat, lon, accuracy_meters, captured_at, rep_hr_id, customer_id, entered_by_hr_id";
+  const visitColumns = "id, lat, lon, accuracy_meters, captured_at, rep_hr_id, manager_hr_id, customer_id, entered_by_hr_id";
   // A place records who created it rather than a "rep", so it is aliased into the same shape.
   const placeColumns = "lat, lon, accuracy_meters, captured_at, rep_hr_id:created_by_hr_id, customer_id";
+  // A loose day bound for the manager index (manager_hr_id, visit_date); `captured_at` below is the exact window.
+  const ownSinceDay = new Date(Date.now() - (OWN_HISTORY_DAYS + 2) * 86_400_000).toISOString().slice(0, 10);
 
-  const [ownVisits, ownPlaces, replayVisits, replayPlaces, held] = await Promise.all([
+  const [ownVisits, ownManagerVisits, ownPlaces, replayVisits, replayPlaces, held] = await Promise.all([
     // Visits with a reading only: one the Super Admin entered for the rep has none, and must not spend
     // a row of the 500 — toPriorFix would drop it anyway.
     supabase
@@ -142,6 +148,20 @@ async function loadHistory(repHrId: string, fix: { lat: number; lon: number }, i
       .eq("is_test", isTest)
       // A converted old visit carries the old check-in's position (owner, 2026-11-07): never a prior fix.
       .is("imported_from_ireports360_at", null)
+      .gte("captured_at", ownSince)
+      .not("lat", "is", null)
+      .limit(500),
+    // 🔴 HIS OWN SINGLE VISITS, WHEN HE IS A MANAGER (review, 23 Dec 2026). They store `manager_hr_id` and NO rep,
+    // so the read above never returned one and his visits were judged against no history at all: the replay,
+    // travel and zero-jitter checks stayed silent for him (25 such visits on production). Empty for a rep.
+    supabase
+      .from("phoenix_crm_visits")
+      .select(visitColumns)
+      .is("rep_hr_id", null)
+      .eq("manager_hr_id", repHrId)
+      .eq("is_test", isTest)
+      .is("imported_from_ireports360_at", null)
+      .gte("visit_date", ownSinceDay)
       .gte("captured_at", ownSince)
       .not("lat", "is", null)
       .limit(500),
@@ -186,7 +206,7 @@ async function loadHistory(repHrId: string, fix: { lat: number; lon: number }, i
   const history: PhoenixCrmHeldPriorFix[] = [];
   // A failed read is an empty history to the detectors, so it is COUNTED: the caller asks again before it judges.
   let unread = 0;
-  for (const result of [ownVisits, ownPlaces, replayVisits, replayPlaces]) {
+  for (const result of [ownVisits, ownManagerVisits, ownPlaces, replayVisits, replayPlaces]) {
     if (result.error) unread += 1;
     for (const row of (result.data ?? []) as Row[]) {
       const prior = toPriorFix(row, "customer_id");
@@ -208,7 +228,7 @@ async function loadHistory(repHrId: string, fix: { lat: number; lon: number }, i
   // manager or an admin is not this phone online, and a place's `captured_at` is not confirmed to be a receipt.
   // On a visit it is: 5,686 of 5,694 sat within a second of `created_at` on production, 14 days to 3 Nov 2026.
   const ownArrivals: Date[] = [];
-  for (const row of (ownVisits.data ?? []) as Row[]) {
+  for (const row of [...((ownVisits.data ?? []) as Row[]), ...((ownManagerVisits.data ?? []) as Row[])]) {
     const arrivedAt = new Date(String(row.captured_at));
     if (String(row.entered_by_hr_id ?? "").toUpperCase() === repHrId && !Number.isNaN(arrivedAt.getTime())) ownArrivals.push(arrivedAt);
   }

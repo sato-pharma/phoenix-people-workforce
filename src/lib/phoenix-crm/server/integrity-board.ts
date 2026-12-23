@@ -70,12 +70,14 @@ import {
 } from "@/lib/crm-integrity/integrity-case-story";
 import { notFoundError, validationError } from "@/lib/http/api-errors";
 import { formatPhoenixDateTime } from "@/lib/i18n/format";
+import { logError } from "@/lib/observability/log";
 import { PHOENIX_CRM_BEHAVIOUR_LABELS, type PhoenixCrmBehaviourFlag } from "@/lib/phoenix-crm/behaviour-integrity";
 import { PHOENIX_CRM_PHOTO_LABELS, type PhoenixCrmPhotoFlag } from "@/lib/phoenix-crm/duplicate-photos";
 import { cleanText } from "@/lib/phoenix-crm/entry-rules";
 import type { FraudScanCase } from "@/lib/phoenix-crm/fraud-scan-rules";
 import {
   INTEGRITY_BULK_SETTLE_CAP,
+  INTEGRITY_BULK_SETTLE_FAILED,
   INTEGRITY_NOTE_LIMIT,
   INTEGRITY_NOTE_REQUIRED,
   isSettledIntegrityRow,
@@ -654,10 +656,16 @@ export async function loadIntegrityBoard(viewer: PhoenixCrmViewer, options: { in
   // each page and adds its own `.range()`, so a builder that leaked a filter — the audience cut most
   // of all — would narrow the first page and open the rest. The tier is decided here, once, and the
   // walk cannot widen it.
+  // 🔴 THE PHONE'S MOCK-LOCATION ANSWER IS NEVER QUERIED FOR THE SFE MANAGER (owner, 2026-10-02; review, 23 Dec
+  // 2026). It used to be selected for every reader and blanked in the mapper below, so one dropped guard there
+  // would have sent it. The column is in the Super Admin's select alone, as `loadVisitReportEvidence` asks it.
+  const columns = positions
+    ? "id, subject_kind, subject_id, source, seat_id, rep_hr_id, customer_id, captured_at, created_at, visit_date, lat, lon, accuracy_meters, device_mocked, flags, strong, signals, is_test, settled_at, settled_by, settled_note, settled_flags"
+    : "id, subject_kind, subject_id, source, seat_id, rep_hr_id, customer_id, captured_at, created_at, visit_date, lat, lon, accuracy_meters, flags, strong, signals, is_test, settled_at, settled_by, settled_note, settled_flags";
   const buildQuery = () => {
     let query = supabase
       .from("phoenix_crm_location_integrity")
-      .select("id, subject_kind, subject_id, source, seat_id, rep_hr_id, customer_id, captured_at, created_at, visit_date, lat, lon, accuracy_meters, device_mocked, flags, strong, signals, is_test, settled_at, settled_by, settled_note, settled_flags")
+      .select(columns)
       .order("strong", { ascending: false })
       .order("captured_at", { ascending: false })
       // The tiebreaker that makes the walk a total order. `strong desc, captured_at desc` is not one:
@@ -1412,6 +1420,41 @@ export async function reopenIntegrityCase(
 }
 
 /**
+ * The cases a later reading of the same signboard has answered — the weekly scan's half of the rule the board
+ * and Phoenix Ranks already ask (`judgeLaterSignboardReading`, which answers null for every other source).
+ *
+ * 🔴 IT FAILS TOWARDS KEEPING THE CASE: a place whose current verdict could not be read stays counted, which is
+ * where the board leaves it. Chunked at 50, as every `.in()` in this file is.
+ */
+async function withdrawnSignboardCaseIds(rows: ReadonlyArray<Row>): Promise<Set<string>> {
+  const signboardRows = rows.filter((row) => row.source === "signboard" && row.subject_id);
+  const placeIds = [...new Set(signboardRows.map((row) => String(row.subject_id)))];
+  const verdicts = new Map<string, StoredSignboardVerdict>();
+  for (let index = 0; index < placeIds.length; index += 50) {
+    const { data, error } = await getSupabaseAdmin()
+      .from("phoenix_crm_places")
+      .select("id, signboard_check")
+      .in("id", placeIds.slice(index, index + 50));
+    if (error) break;
+    for (const place of (data ?? []) as Array<{ id: string; signboard_check: unknown }>) {
+      const stored = readStoredSignboardVerdict(place.signboard_check);
+      if (stored) verdicts.set(String(place.id), stored);
+    }
+  }
+  const withdrawn = new Set<string>();
+  for (const row of signboardRows) {
+    const later = judgeLaterSignboardReading({
+      source: String(row.source ?? ""),
+      flags: (Array.isArray(row.flags) ? row.flags : []).map((flag) => String(flag)),
+      filedAt: row.created_at ? String(row.created_at) : null,
+      stored: verdicts.get(String(row.subject_id)) ?? null,
+    });
+    if (later !== null && later.withdrawsFlag) withdrawn.add(String(row.id));
+  }
+  return withdrawn;
+}
+
+/**
  * The capture-level integrity cases for one working week, for the weekly fraud scan.
  *
  * Lives HERE, beside `loadIntegrityBoard`, on purpose: this file is the ONLY reader of
@@ -1451,7 +1494,7 @@ export async function loadIntegrityCasesForWindow(options: {
     () => {
       let query = getSupabaseAdmin()
         .from("phoenix_crm_location_integrity")
-        .select("id, subject_kind, rep_hr_id, source, flags, strong, settled_at, settled_by, settled_note, settled_flags")
+        .select("id, subject_kind, subject_id, rep_hr_id, source, flags, strong, created_at, settled_at, settled_by, settled_note, settled_flags")
         .eq("is_test", false)
         .gte("visit_date", options.fromIso)
         .lte("visit_date", options.toIso);
@@ -1470,7 +1513,13 @@ export async function loadIntegrityCasesForWindow(options: {
   //
   // `isSettledIntegrityRow` and not `settlementOf(row, new Map())`: this reader needs only the
   // yes/no, and that empty Map existed purely to satisfy a name lookup whose answer nobody read.
-  const rows = data.filter((row) => !isSettledIntegrityRow(row));
+  const open = data.filter((row) => !isSettledIntegrityRow(row));
+  // 🔴 NOR IS A CASE THE BOARD HAS WITHDRAWN (review, 23 Dec 2026). A signboard case a later reading answered
+  // sits under "the evidence gave way" on the board, with no settle button, and Phoenix Ranks drops it too
+  // (`dropWithdrawnPlaceCases`); this reader was the one left counting it, so Thursday's scan listed a finding
+  // nobody could close.
+  const withdrawn = await withdrawnSignboardCaseIds(open);
+  const rows = open.filter((row) => !withdrawn.has(String(row.id)));
   if (rows.length === 0) return [];
 
   const people = await loadPeopleNames([...new Set(rows.map((row) => String(row.rep_hr_id ?? "")).filter(Boolean))]);
@@ -1585,7 +1634,16 @@ export async function settleManyIntegrityCases(
       .from("phoenix_crm_location_integrity")
       .update({ settled_at: at, settled_by: by, settled_note: note, settled_flags: flagsNow })
       .eq("id", caseId);
-    return updated.error ? updated.error.message : null;
+    if (!updated.error) return null;
+    // 🔴 THE DATABASE'S OWN WORDS NEVER REACH THE BROWSER (review, 23 Dec 2026): this message is printed on the
+    // board beside the row, and the raw text names constraints and columns. It is logged, and the row says only
+    // that it was not settled.
+    logError("Phoenix CRM integrity case not settled in a bulk settle", {
+      error: updated.error,
+      labels: { event: "phoenix_crm_integrity_bulk_settle_failed" },
+      context: { caseId },
+    });
+    return INTEGRITY_BULK_SETTLE_FAILED;
   });
   const settled: string[] = [];
   for (const [position, caseId] of caseIds.entries()) {
