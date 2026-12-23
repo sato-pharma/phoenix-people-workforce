@@ -2305,7 +2305,11 @@ async function activityMirrorDelivery(notice: PhoenixCrmNotice, nativeDeliveries
  */
 async function noticeIsForALiveTeam(notice: PhoenixCrmNotice, live: ReadonlySet<string>): Promise<boolean> {
   if (notice.kind !== "manager_plan") return seatIsInLiveTeam(notice.seat, live);
-  const seat = notice.seat;
+  return managerWeekIsForALiveTeam(notice.seat, live);
+}
+
+/** The manager's half of the gate above, shared with the 09:57 nudge so the two cannot disagree. */
+export async function managerWeekIsForALiveTeam(seat: OrgSeat | null, live: ReadonlySet<string>): Promise<boolean> {
   if (!seat) return true;
   if (seat.tier !== "RSM" && seat.tier !== "NSM") return seatIsInLiveTeam(seat, live);
   const org = await loadPhoenixCrmOrg();
