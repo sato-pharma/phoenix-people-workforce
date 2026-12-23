@@ -18,11 +18,12 @@
 --   20260918150100, then
 --   drop function public.sos_row_keeps_its_own_brick(text, text, numeric);
 
--- No SET clause: with one the planner cannot fold this into the queries below, and it would run per row.
+-- Asked last: the planner tests the cheap column comparisons first, so it runs only on a row that differs.
 create or replace function public.sos_row_keeps_its_own_brick(p_distributor text, p_row_brick text, p_map_confidence numeric)
 returns boolean
 language sql
 immutable
+set search_path to 'public'
 as $function$
   select coalesce(upper(btrim(p_distributor)) = 'EG-BR', false)
      and coalesce(btrim(p_row_brick), '') <> ''

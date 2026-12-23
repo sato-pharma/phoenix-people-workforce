@@ -51237,6 +51237,7 @@ ALTER FUNCTION public.sos_relocate_brick(p_brick_id text, p_block_code text, p_b
 
 CREATE FUNCTION public.sos_row_keeps_its_own_brick(p_distributor text, p_row_brick text, p_map_confidence numeric) RETURNS boolean
     LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
     AS $$
   select coalesce(upper(btrim(p_distributor)) = 'EG-BR', false)
      and coalesce(btrim(p_row_brick), '') <> ''

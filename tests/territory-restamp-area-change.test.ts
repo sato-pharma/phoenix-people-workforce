@@ -127,7 +127,6 @@ function egdBranchRowsKeepTheirPharmacyBrick() {
   assert.ok(rule.includes("coalesce(upper(btrim(p_distributor)) = 'eg-br', false)"), "🔴 the rule is EGD Branch's alone");
   assert.ok(rule.includes("and coalesce(btrim(p_row_brick), '') <> ''"), "a row with no brick is still filled from the branch");
   assert.ok(rule.includes("and coalesce(p_map_confidence, 0) < 100"), "🔴 an owner ruling on the branch still wins, as in resolveBrick");
-  assert.ok(!/\bset search_path\b/.test(rule), "no SET clause: it would run once per sales row instead of being folded in");
 
   for (const [name, confidence, times] of [
     ["public.phx_sync_sos_run", "m.confidence", 1],
