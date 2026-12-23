@@ -178,6 +178,16 @@ export function runCloudMirrorRefreshTests() {
   assert.match(fold, /!missing\.length && !upkeepDue && !conflictsWithMain\(git, head\)/, "an open fold PR stops a run only when it already holds every note, carries the upkeep main needs, AND still merges");
   assert.match(fold, /const upkeepDue = \(await upkeepOnMain\(\)\)\.length > 0 && !git\(\["log", "-1", "--format=%B", `origin\/\$\{head\}`\]\)\.includes\(UPKEEP_MARK\)/, "upkeep is due when main needs some and the open fold PR's commit lacks the upkeep mark");
   assert.ok(fold.indexOf("supersede((args)") > fold.indexOf('"commit", "-q"') && fold.indexOf("supersede((args)") < fold.indexOf("HEAD:refs/heads/"), "the fold's old head joins after the commit and before the push");
+  // 23 Dec 2026: the fold pushes from node too, so the push guard's gitleaks never reads it. It runs the
+  // refresh's own key check on its staged text, before the commit.
+  const foldScan = fold.indexOf('secretFindings(git(["diff", "--cached"');
+  assert.ok(foldScan > 0 && foldScan < fold.indexOf('"commit", "-q"'), "the fold scans its STAGED text for key material before the commit and the push");
+  assert.match(fold.slice(foldScan, foldScan + 400), /throw new Error\(`REFUSED/, "a key in a note refuses the fold: nothing is committed, nothing is pushed");
+  // The same day: neither job leaves a local branch in the shared repository any more (122 had piled up,
+  // and a second refresh on one day died on the first's).
+  assert.match(fold, /"worktree", "add", "-q", "--detach", wt, "origin\/main"/, "the fold's worktree is detached, so no local branch outlives it");
+  assert.doesNotMatch(fold, /"push", "-q", "-u"/, "the fold pushes HEAD to the remote branch by name; there is no local branch to track");
+  assert.doesNotMatch(refresh, /"switch", "-q", "-c"/, "the refresh commits on a detached HEAD and pushes HEAD:refs/heads/<branch>");
   assert.match(refresh, /git\("add", "--", \.\.\.STAGE_PATHS\)/, "it stages through STAGE_PATHS, so the three paths cannot drift apart");
   assert.match(refresh, /sync-cloud-context\.mjs/, "the refresh itself is the repo's own mirror script, never a reimplementation of it");
 

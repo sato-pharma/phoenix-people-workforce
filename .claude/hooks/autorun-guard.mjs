@@ -69,6 +69,15 @@ const STATE_VERSION = 2;
 // that never closes cuts to the end of the prompt, his own words with it.
 const ENVELOPE_OPEN = /<([a-z][a-z0-9]*(?:-[a-z0-9]+)+)(?=[\s/>])[^>]*>/;
 
+// A PASTE IS NOT TYPED TEXT (23 Dec 2026). The app wraps what he pastes in `<pasted_content …>` — an
+// underscore name, so the class above leaves it in — and another session's report pasted here carries
+// the line §6.1 makes every armed session restate: `AUTORUN ARMED — <plan>`. The one underscore name cut.
+const PASTE_OPEN = /<(pasted_content[\w-]*)(?=[\s/>])[^>]*>/;
+
+// The restatement itself, pasted bare or retyped: `AUTORUN ARMED — …`, `AUTORUN IS ARMED for this
+// session`. It reports an arming; it is never one.
+const RESTATEMENT = /^\s+(?:is\s+)?(?:not\s+)?armed\b/i;
+
 // The owner's word: upper-case and standalone, as §6.1 spells it and as every arming he ever typed
 // spelled it. Nothing touching a letter, digit, "_", "-", "/" or "\" on either side, no "." before
 // it, and no "." leading into a name after it — so "autorun-guard.mjs", ".claude/.autorun" and
@@ -104,13 +113,21 @@ const QUESTION_OPENING =
 
 // Standing down is the safe direction, so any case counts — but only in the owner's own text too, so a
 // notice quoting "AUTORUN OFF" cannot stop a run he armed and left unattended.
-const STAND_DOWN = /(?<![A-Za-z0-9_./\\-])autorun\s*[:,–—-]?\s*(off|stop|end|done|cancel)\b/i;
+// "end to end" is how a whole run gets asked for ("AUTORUN end to end, the whole closing plan"), so
+// `end` leading into it is not the stand-down word. Every other reading stays a stand-down.
+const STAND_DOWN = /(?<![A-Za-z0-9_./\\-])autorun\s*[:,–—-]?\s*(off|stop|end(?!\s*-?\s*(?:to|2)\s*-?\s*end\b)|done|cancel)\b/i;
 
 // The prompt with every envelope cut out: from its opening tag to the LAST matching close, so a
 // closing tag quoted inside a notice cannot hand the rest of it back as typed text — or to the end of
 // the prompt when it never closes.
 function ownerText(prompt) {
   let text = prompt;
+  // Pastes first: to the end of the LAST closing tag of that name, or to the end of the prompt.
+  for (let open = PASTE_OPEN.exec(text); open; open = PASTE_OPEN.exec(text)) {
+    const at = text.lastIndexOf(`</${open[1]}`);
+    const closed = at > open.index ? text.indexOf('>', at) : -1;
+    text = `${text.slice(0, open.index)} ${closed === -1 ? '' : text.slice(closed + 1)}`;
+  }
   for (let open = ENVELOPE_OPEN.exec(text); open; open = ENVELOPE_OPEN.exec(text)) {
     const close = `</${open[1]}>`;
     const at = text.lastIndexOf(close);
@@ -145,6 +162,7 @@ function armingLine(owner) {
   // Blanked with spaces, not removed, so every index below still points into the owner's text.
   for (const re of QUOTED) text = text.replace(re, (m) => m.replace(/[^\n]/g, ' '));
   for (const m of text.matchAll(ARMING)) {
+    if (RESTATEMENT.test(text.slice(m.index + m[0].length))) continue;
     const start = clauseStart(text, m.index, m[0].length);
     const before = (text.slice(start, m.index).match(/[A-Za-z’']+/g) ?? []).slice(-3);
     const negations = before.filter((w) => NEGATION.test(w.replace(/’/g, "'"))).length;

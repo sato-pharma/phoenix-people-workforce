@@ -362,7 +362,6 @@ ramSampler.unref();
 // Ctrl+C reaches Next directly (it shares this console). The launcher only waits for Next to finish
 // shutting down, then leaves with Next's own exit code.
 process.on("SIGINT", () => {});
-process.on("SIGTERM", () => {});
 
 const child = haveBin
   ? spawn(process.execPath, [nextBin, ...args], {
@@ -374,6 +373,12 @@ const child = haveBin
       shell: true,
       env: childEnv,
     });
+
+// A plain terminate reaches only THIS process: `kill <launcher pid>` on the spare laptop, or a service
+// manager that signals the main process alone. Until 23 Dec 2026 the handler was empty, so the launcher
+// and Next both stayed up and only SIGKILL stopped them — which also skips the "why it stopped" words.
+// Passed on, Next shuts down and the exit handler below leaves with its code.
+for (const signal of ["SIGTERM", "SIGHUP"]) process.on(signal, () => child.kill("SIGTERM"));
 
 child.on("error", (err) => {
   console.error(`[dev-server] could not start Next: ${err.message}`);

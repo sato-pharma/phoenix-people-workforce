@@ -333,6 +333,10 @@ export async function runSecretScanPushGuardTests(): Promise<void> {
       ["a push on failure", 'git commit -m "add it" || git push'],
       ["a forced add", 'git add -f leak.ts && git commit -m "add it" && git push'],
       ["a delete before it", 'rm -rf build && git commit -m "add it" && git push'],
+      // 23 Dec 2026: an assignment that changes which `git` runs, or what it reads, is never vouched for.
+      ["PATH set first", 'PATH=/c/tmp/x:$PATH; git add leak.ts && git commit -m "add it" && git push'],
+      ["HOME set first", 'HOME=/c/tmp/x; git commit -m "add it" && git push'],
+      ["a GIT_ variable set first", 'GIT_SSH_COMMAND=/c/tmp/x; git commit -m "add it" && git push'],
       ["PowerShell's here-string message", "git add leak.ts; git commit -q -m @'\nfix: it's a message\n'@; git push", "PowerShell"],
       ["PowerShell's own success chain", 'git add leak.ts; git commit -m "add it"; if ($?) { git push }', "PowerShell"],
       ["PowerShell's try block", 'try { git commit -m "add it"\n git push -u origin HEAD } finally { Pop-Location }', "PowerShell"],

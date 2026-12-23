@@ -400,6 +400,19 @@ const OUR_BRANCH = /^(?:claude|codex)\/[\w./-]+$/;
 const PUSH_AT_COMMAND_POSITION =
   /(^|&&|;|\n)([ \t]*)((?:PHX_\w+=\S*[ \t]+)*(?:timeout[ \t]+\d+[ \t]+)?git(?:[ \t]+-C[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\S+))?[ \t]+push\b)/g;
 
+/**
+ * An assignment that changes what the `git` after it IS (23 Dec 2026): PATH picks the program, HOME
+ * and XDG_CONFIG_HOME its config, GIT_* its hooks, pager and ssh command, LD_* what it loads. So does
+ * any name already in the environment, because the shell hands an exported name on to git with its new
+ * value. A fresh folder variable (`WT=…`, `MSG=…`) reaches nothing but the command's own `$WT`.
+ */
+const LOADED_NAME = /^(?:PATH|HOME|USERPROFILE|XDG_CONFIG_HOME|IFS|ENV|BASH_ENV|SHELL|PS4|PROMPT_COMMAND|GIT_\w*|LD_\w*|DYLD_\w*)$/i;
+function assignsLoadedName(word) {
+  const name = word.slice(0, word.indexOf('='));
+  const lower = name.toLowerCase();
+  return LOADED_NAME.test(name) || Object.keys(process.env).some((key) => key.toLowerCase() === lower);
+}
+
 /** One piece read as `{ kind, git? }`, or null when the rewrite will not vouch for it. */
 function classify(piece) {
   const text = piece.text.trim();
@@ -407,7 +420,7 @@ function classify(piece) {
   if (writesAFile(text)) return null;
   let words = withoutRedirects(argvTokens(text));
   if (piece.sep === '|') return PIPE_READERS.has(words[0]) && !words.some((w) => /^-[A-Za-z]*[rR]/.test(w)) ? { kind: 'reader' } : null;
-  if (words.length === 1 && /^[A-Za-z_]\w*=/.test(words[0])) return { kind: 'assign' };
+  if (words.length === 1 && /^[A-Za-z_]\w*=/.test(words[0])) return assignsLoadedName(words[0]) ? null : { kind: 'assign' };
   if (/^(?:cd|echo|pwd|true)$/.test(words[0])) return { kind: 'plain' };
   while (words.length && /^PHX_\w+=/.test(words[0])) words = words.slice(1);
   if (words[0] === 'timeout' && /^\d+$/.test(words[1] ?? '')) words = words.slice(2);
