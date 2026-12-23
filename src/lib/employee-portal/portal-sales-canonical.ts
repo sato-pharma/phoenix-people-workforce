@@ -244,7 +244,7 @@ const loadAllCanonicalPortalSalesRows = cache(async (): Promise<CanonicalPortalS
 });
 
 function shapePortalRows(
-  released: readonly AchievementRow[],
+  released: AchievementRow[],
   { areaNames, productFamilies, productNames, uploadedPeriods }: Omit<Awaited<ReturnType<typeof loadReleasedPortalEngineRows>>, "released">,
 ): CanonicalPortalSalesRow[] {
   // Merge Fayoum/Beni Suef BEFORE aggregating, so the two codes land in one bucket and are
