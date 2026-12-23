@@ -275,6 +275,29 @@ function hookCases(): void {
     assert.match(unproven.reason, /not production/, "the refusal says the URL it was handed is not production's");
     assert.match(unproven.reason, /PHX_MIGRATION_MERGE_OK=1 <the same command>/);
 
+    // 23 Dec 2026: the same merge behind a timeout, in an `if`, or named by its URL used to walk past this
+    // clause unread — the merge had to stand bare at a command position, and a URL was not a target.
+    for (const wrapped of [
+      `timeout 120 ${merge}`,
+      `if true; then ${merge}; fi`,
+      `gh pr merge https://github.com/${REPO}/pull/603 --squash`,
+    ]) {
+      const refused = runGuard(dir, wrapped, ghShim(dir, answers(migration, [])));
+      assert.equal(refused.decision, "deny", `a migration nothing proves is on production is refused wherever the merge stands: ${wrapped}`);
+      assert.match(refused.reason, /^C22 /, wrapped);
+      assert.match(refused.reason, /PR #603/, wrapped);
+    }
+    assert.equal(
+      runGuard(dir, `cd . && PHX_MIGRATION_MERGE_OK=1 ${merge}`, ghShim(dir, answers(null, []))).decision,
+      "allow",
+      "the stand-down after another command is a stand-down",
+    );
+    // The stand-down pattern is spelled ONCE. A second copy in the prefetch had lost its backslashes
+    // (`OKs*=s*`), so it matched only at the very start of a command and started a file-list read for nothing.
+    const guardSource = readFileSync(guardPath, "utf8");
+    assert.equal(guardSource.split("PHX_MIGRATION_MERGE_OK\\s*=").length - 1, 1, "one stand-down pattern, read by the prefetch and by C22");
+    assert.ok(!guardSource.includes("PHX_MIGRATION_MERGE_OKs*"), "the copy without its backslashes must not come back");
+
     // FAILS CLOSED on an unreadable file list.
     const blind = runGuard(dir, merge, ghShim(dir, answers(null, [])));
     assert.equal(blind.decision, "deny", "an unreadable file list refuses, never allows");
