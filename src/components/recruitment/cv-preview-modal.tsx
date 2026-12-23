@@ -20,6 +20,7 @@ import { countReadableCharacters, MIN_PDF_TEXT_LAYER_CHARS } from "@/lib/recruit
 import { hasPhoneLike, maskPhoneLike } from "@/lib/recruitment/cv-phone-redaction";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP, clampZoom, cvFitZoom } from "@/components/recruitment/cv-fit-zoom";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * May the reader take a COPY of this document away?
@@ -845,7 +846,7 @@ export function CvDocumentView({
         });
         if (report) reportClientError(report);
         if (active) {
-          setError(caught instanceof Error ? caught.message : "This document couldn't be previewed.");
+          setError(readFailureMessage(caught, "This document couldn't be previewed."));
         }
       } finally {
         if (active) setLoading(false);

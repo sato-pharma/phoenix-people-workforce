@@ -11,6 +11,7 @@ import {
   phxLabelClassName,
 } from "@/components/ui/form-tokens";
 import { adminPanelClassName, adminPanelHeaderClassName } from "@/components/admin/admin-design-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type Props = {
   /** The reader's current filter slice, captured into the link so it matches their screen. */
@@ -139,7 +140,7 @@ export function ReportShareLinksPanel({ filters, productionUrl }: Props) {
       setLabel("");
       await load();
     } catch (createError) {
-      setError(createError instanceof Error ? createError.message : "Something went wrong.");
+      setError(saveFailureMessage(createError, "Something went wrong."));
     } finally {
       setBusy(false);
     }
@@ -157,7 +158,7 @@ export function ReportShareLinksPanel({ filters, productionUrl }: Props) {
       if (!res.ok || !data.success) throw new Error(data.message || "Could not revoke.");
       await load();
     } catch (revokeError) {
-      setError(revokeError instanceof Error ? revokeError.message : "Something went wrong.");
+      setError(saveFailureMessage(revokeError, "Something went wrong."));
     }
   }
 

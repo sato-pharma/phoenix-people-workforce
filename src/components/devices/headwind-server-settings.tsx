@@ -42,6 +42,7 @@ import {
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 const PRIMARY_BUTTON =
@@ -125,10 +126,6 @@ type ConsoleUser = {
 };
 type ConsoleRole = { id: number; name: string };
 
-function failureText(caught: unknown, fallback: string): string {
-  return caught instanceof Error && caught.message ? caught.message : fallback;
-}
-
 /* ─────────────────────────────────────────────────────────────────────────────────────────────────
  * The home screen of one set of rules.
  * ───────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -200,7 +197,7 @@ function BrandingPanel({ configurationId }: { configurationId: number }) {
       setState({
         ...own,
         busy: false,
-        failure: failureText(caught, "Could not change the look of these tablet rules."),
+        failure: saveFailureMessage(caught, "Could not change the look of these tablet rules."),
         form,
         notice: null,
       });
@@ -361,7 +358,7 @@ function UploadPanel({ configurationId, repRules }: { configurationId: number; r
     } catch (caught: unknown) {
       setState({
         busy: false,
-        failure: failureText(caught, "Could not send that to the tablet server."),
+        failure: saveFailureMessage(caught, "Could not send that to the tablet server."),
         notice: null,
       });
     }
@@ -653,7 +650,7 @@ function UsersPanel() {
       setState({
         ...state,
         busy: false,
-        failure: failureText(caught, "Could not add that login."),
+        failure: saveFailureMessage(caught, "Could not add that login."),
         notice: null,
       });
     }
@@ -677,7 +674,7 @@ function UsersPanel() {
         ...state,
         armed: null,
         busy: false,
-        failure: failureText(caught, "Could not remove that login."),
+        failure: saveFailureMessage(caught, "Could not remove that login."),
         notice: null,
       });
     }

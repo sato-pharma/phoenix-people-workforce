@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import type { AssistAnswer } from "@/lib/dispute-center/assist.ts";
 import type { DisputeCase } from "@/lib/dispute-center/types.ts";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 // THE CASE BRIEFING — what the records say about one dispute, in statements that each name the
 // records they rest on, and a box to ask a further question about the same case. Super Admin only.
@@ -95,7 +96,7 @@ export function CaseBriefingPanel({ dispute }: { dispute: DisputeCase }) {
       setEntries(payload.entries ?? []);
       setLoaded(true);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Could not read what was written before.");
+      setError(readFailureMessage(loadError, "Could not read what was written before."));
     } finally {
       setBusy(null);
     }
@@ -118,7 +119,7 @@ export function CaseBriefingPanel({ dispute }: { dispute: DisputeCase }) {
       setLoaded(true);
       if (kind === "question") setQuestion("");
     } catch (runError) {
-      setError(runError instanceof Error ? runError.message : "The case could not be read right now.");
+      setError(saveFailureMessage(runError, "The case could not be read right now."));
     } finally {
       setBusy(null);
     }

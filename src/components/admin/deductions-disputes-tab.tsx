@@ -35,6 +35,7 @@ import {
   phxLabelClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 /**
@@ -434,7 +435,7 @@ function CaseDecision({ candidateId, onDecided }: { candidateId: string; onDecid
         setDispute(payload.case);
       })
       .catch((caught: unknown) => {
-        if (!cancelled) setError(caught instanceof Error ? caught.message : "The decision could not be loaded.");
+        if (!cancelled) setError(readFailureMessage(caught, "The decision could not be loaded."));
       });
     return () => {
       cancelled = true;
@@ -711,7 +712,7 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
         setThreads(payload.threads ?? []);
       })
       .catch((caught: unknown) => {
-        if (!cancelled) setError(caught instanceof Error ? caught.message : "Could not load disputes.");
+        if (!cancelled) setError(readFailureMessage(caught, "Could not load disputes."));
       });
     return () => {
       cancelled = true;
@@ -842,7 +843,7 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
     } catch (caught) {
       setNotice((current) => ({
         ...current,
-        [candidateId]: { text: caught instanceof Error ? caught.message : "Reply could not be sent.", tone: "error" },
+        [candidateId]: { text: saveFailureMessage(caught, "Reply could not be sent."), tone: "error" },
       }));
     } finally {
       setSavingId(null);

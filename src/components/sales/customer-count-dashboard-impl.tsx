@@ -36,6 +36,7 @@ import { ExportXlsxButton } from "@/components/ui/export-xlsx-button";
 import { MultiSelectFilter, type MultiSelectFilterMode } from "@/components/ui/multi-select-filter";
 import { TableSearchInput } from "@/components/ui/sortable-table";
 import type { ExportColumn, ExportRow } from "@/lib/export/table-workbook";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import {
   breakdown,
   DIMENSION_LABELS,
@@ -347,7 +348,7 @@ export function CustomerCountDashboard({ endpoint }: { endpoint: string }) {
       })
       .catch((caught: unknown) => {
         if ((caught as { name?: string })?.name === "AbortError") return;
-        setError(caught instanceof Error ? caught.message : "The customer count could not be read.");
+        setError(readFailureMessage(caught, "The customer count could not be read."));
         setSettledKey(requestKey);
       });
     return () => controller.abort();

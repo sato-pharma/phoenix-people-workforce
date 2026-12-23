@@ -12,6 +12,7 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 // The editor edits an in-memory copy of the resolved contract. Only column indices and the header-row
 // number are editable; sheet role / file slot / field set / field semantics / the PS matrix blocks are
@@ -90,7 +91,7 @@ export function WeeklyDistributorColumnEditor({ initialContracts }: { initialCon
       if (payload.missingSheets?.length) notes.push(`This file has no ${payload.missingSheets.join(" or ")} sheet, so the import would read nothing from it.`);
       if (payload.missingFiles?.length) notes.push(`Attach the ${payload.missingFiles.join(" + ")} file to preview those sheets too.`);
       if (notes.length) setPreviewError(notes.join(" "));
-    } catch (e) { setPreviewError(e instanceof Error ? e.message : "Preview failed."); }
+    } catch (e) { setPreviewError(readFailureMessage(e, "Preview failed.")); }
     finally { setPreviewing(false); }
   }
 
@@ -133,7 +134,7 @@ export function WeeklyDistributorColumnEditor({ initialContracts }: { initialCon
       setMsg(payload.message ?? "Saved.");
       await refetch();
       setSelected(draft.code);
-    } catch (e) { setError(e instanceof Error ? e.message : "Save failed."); }
+    } catch (e) { setError(saveFailureMessage(e, "Save failed.")); }
     finally { setBusy(null); }
   }
 
@@ -149,7 +150,7 @@ export function WeeklyDistributorColumnEditor({ initialContracts }: { initialCon
       const fresh = (await (await fetch("/api/sales/database-mapping/weekly-profile")).json()) as { contracts?: EditableContract[] };
       const reverted = fresh.contracts?.find((c) => c.code === draft.code);
       if (reverted) setDraft(clone(reverted));
-    } catch (e) { setError(e instanceof Error ? e.message : "Reset failed."); }
+    } catch (e) { setError(saveFailureMessage(e, "Reset failed.")); }
     finally { setBusy(null); }
   }
 

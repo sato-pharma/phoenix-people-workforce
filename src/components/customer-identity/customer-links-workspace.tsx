@@ -19,6 +19,7 @@ import type {
   IdentitySuggestion,
   SuggestionCluster,
 } from "@/lib/customer-identity/types";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * Phoenix CRM Wave 2 — where the Super Admin says who a customer IS.
@@ -154,7 +155,7 @@ export function CustomerLinksWorkspace({
           tone: "success",
         });
       } catch (error) {
-        setNote({ text: error instanceof Error ? error.message : "The decision could not be recorded.", tone: "danger" });
+        setNote({ text: saveFailureMessage(error, "The decision could not be recorded."), tone: "danger" });
       } finally {
         setBusy(false);
       }

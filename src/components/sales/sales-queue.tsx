@@ -30,6 +30,7 @@ import type { SalesHistoryRow } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { SortableTh, TableNoResults, TableSearchInput, useSortableTable } from "@/components/ui/sortable-table";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 
 type Props = {
@@ -367,7 +368,7 @@ export function SalesQueue({ initialData, initialError }: Props) {
         }
       }
     } catch (error) {
-      setUploadResult({ error: error instanceof Error ? error.message : "Upload failed.", success: false });
+      setUploadResult({ error: saveFailureMessage(error, "Upload failed."), success: false });
     } finally {
       setIsUploading(false);
     }

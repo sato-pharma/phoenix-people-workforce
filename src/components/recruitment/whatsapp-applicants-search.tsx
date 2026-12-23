@@ -66,6 +66,7 @@ import {
   RecruitmentPill,
   recruitmentToolbarClassName,
 } from "@/components/recruitment/recruitment-premium";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 /** Rows drawn at once. A longer list shows a button for the next lot. */
@@ -175,7 +176,7 @@ function WhatsAppApplicantDecisionButtons({
       }
       onDecided(candidateId, next);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not save that decision.");
+      setError(saveFailureMessage(caught, "Could not save that decision."));
     } finally {
       setPending(null);
     }

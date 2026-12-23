@@ -14,6 +14,7 @@ import {
 import { ExhaustedApprovalEmails, type ExhaustedApprovalEmailView } from "@/components/admin/exhausted-approval-emails";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 // Hand-kept copy of `emailNotificationTypes` in src/lib/notifications/email.ts — this is a client
@@ -214,7 +215,7 @@ export function EmailNotificationCenter({
       if (payload?.policy) updatePolicy(policy.type, payload.policy);
       setMessage(`${policy.label} routing saved.`);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Failed to save notification policy.");
+      setMessage(saveFailureMessage(error, "Failed to save notification policy."));
     } finally {
       setSavingType(null);
     }

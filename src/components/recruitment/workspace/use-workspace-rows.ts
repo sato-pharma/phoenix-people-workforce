@@ -13,7 +13,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { getJson } from "@/components/recruitment/recruitment-fetch";
-import { cursorParam, errorText } from "@/components/recruitment/workspace/workspace-format";
+import { cursorParam } from "@/components/recruitment/workspace/workspace-format";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import type { WorkspaceCounts, WorkspaceCursor, WorkspacePage, WorkspaceRow } from "@/lib/recruitment/workspace/types";
 
 const WORKSPACE_PAGE_SIZE = 50;
@@ -71,7 +72,7 @@ export function useWorkspaceRows(initial: { page: WorkspacePage | null; error: s
       if (mine !== sequence.current) return;
       // The old view's rows go: left under the new tab or filter, they could be acted on as if they belonged.
       cursorRef.current = null;
-      setState({ error: errorText(error, "The CVs could not be loaded."), loading: false, loadingMore: false, nextCursor: null, rows: [] });
+      setState({ error: readFailureMessage(error, "The CVs could not be loaded."), loading: false, loadingMore: false, nextCursor: null, rows: [] });
     }
   }, []);
 
@@ -101,7 +102,7 @@ export function useWorkspaceRows(initial: { page: WorkspacePage | null; error: s
     } catch (error) {
       if (mine !== sequence.current) return;
       cursorRef.current = cursor;
-      setState((current) => ({ ...current, error: errorText(error, "More CVs could not be loaded."), loadingMore: false }));
+      setState((current) => ({ ...current, error: readFailureMessage(error, "More CVs could not be loaded."), loadingMore: false }));
     }
   }, []);
 

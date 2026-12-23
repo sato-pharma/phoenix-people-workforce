@@ -23,6 +23,7 @@ import {
   phxFieldClassName,
   phxFormPanelClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import type { PerformanceRecordSubject } from "@/lib/performance-record/model";
 import { PERFORMANCE_RECORD_MAX_DAYS, resolveRecordPeriod } from "@/lib/performance-record/period";
 import { cn } from "@/lib/utils";
@@ -147,7 +148,7 @@ export function PerformanceRecordView({
       URL.revokeObjectURL(url);
       setDownloaded(fileName);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The record could not be made.");
+      setError(readFailureMessage(caught, "The record could not be made."));
     } finally {
       setBuilding(false);
     }

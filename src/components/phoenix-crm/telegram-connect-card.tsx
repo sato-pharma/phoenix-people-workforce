@@ -23,6 +23,7 @@ import { Send } from "lucide-react";
 import { CrmButton } from "@/components/phoenix-crm/ui";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { openTelegramConnectInsidePress, readTelegramConnectionStatus } from "@/components/notifications/telegram-connect";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { TELEGRAM_CARD_LATER_KEY, telegramCardLaterToday } from "@/lib/phoenix-crm/telegram-card";
 
 /** Fired in this tab when Later is pressed, so every copy of the card on the page hides at once. */
@@ -99,7 +100,7 @@ export function TelegramConnectCard({ cairoToday }: { cairoToday: string }) {
       setLink(next.link);
       setState("finishing");
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : "Unable to create Telegram link.");
+      setProblem(readFailureMessage(error, "Unable to create Telegram link."));
       setState("ask");
     }
   }

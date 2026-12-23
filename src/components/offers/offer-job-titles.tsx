@@ -19,6 +19,7 @@ import {
   offerMoney,
   offerTextareaClassName,
 } from "@/components/offers/offer-ui";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { offerCostOfLivingDrift } from "@/lib/offers/cost-of-living-agreement";
 import type { OfferJobTitle, OfferTemplate } from "@/lib/offers/types";
 
@@ -153,7 +154,7 @@ export function OfferJobTitleCatalogue({
       setDraft(BLANK);
       onReport(`"${title}" added.`, "success");
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not add that job title.", "error");
+      onReport(saveFailureMessage(error, "Could not add that job title."), "error");
     } finally {
       setBusy(null);
     }
@@ -202,7 +203,7 @@ export function OfferJobTitleCatalogue({
       });
       onReport(`${row.title} — ${said.join(" and ")} saved.`, "success");
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not save that change.", "error");
+      onReport(saveFailureMessage(error, "Could not save that change."), "error");
     } finally {
       setBusy(null);
     }
@@ -215,7 +216,7 @@ export function OfferJobTitleCatalogue({
       onJobTitles(jobTitles.filter((t) => t.id !== row.id));
       onReport(`"${row.title}" removed. Offers already issued are unaffected.`, "success");
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not remove that job title.", "error");
+      onReport(saveFailureMessage(error, "Could not remove that job title."), "error");
     } finally {
       setBusy(null);
     }

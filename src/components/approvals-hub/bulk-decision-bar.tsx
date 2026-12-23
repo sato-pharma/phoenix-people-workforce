@@ -10,6 +10,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import type { BulkDecisionModule, BulkDecisionResult, BulkDecisionVerb } from "@/lib/approvals-hub/bulk-decide";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 type SelectedCard = { id: string; employeeName: string; title: string };
@@ -83,7 +84,7 @@ export function BulkDecisionBar({ module, selected, onClear, onFinished }: Props
       setReason("");
       onFinished(decidedIds);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The bulk decision failed. Nothing was decided.");
+      setError(saveFailureMessage(caught, "The bulk decision failed. Nothing was decided."));
     } finally {
       setBusy(false);
     }

@@ -20,7 +20,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { adminPanelDepthClassName } from "@/components/admin/admin-design-tokens";
-import { errorText } from "@/components/recruitment/workspace/workspace-format";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { UNDO_WINDOW_MS } from "@/lib/recruitment/workspace/vocabulary";
 import { cn } from "@/lib/utils";
 
@@ -80,7 +80,7 @@ export function useUndoQueue(onProblem: (message: string) => void) {
           .commit()
           .catch((error: unknown) => {
             action.restore?.();
-            problem.current(errorText(error, "That did not go through."));
+            problem.current(saveFailureMessage(error, "That did not go through."));
           })
           .finally(() => drop(id));
       }, UNDO_WINDOW_MS);
@@ -105,7 +105,7 @@ export function useUndoQueue(onProblem: (message: string) => void) {
       setEntries((current) => current.map((item) => (item.id === id ? { ...item, state: "working" } : item)));
       Promise.resolve(entry.revert?.())
         .then(() => entry.restore?.())
-        .catch((error: unknown) => problem.current(errorText(error, "Undo did not go through.")))
+        .catch((error: unknown) => problem.current(saveFailureMessage(error, "Undo did not go through.")))
         .finally(() => drop(id));
     },
     [drop, entries],

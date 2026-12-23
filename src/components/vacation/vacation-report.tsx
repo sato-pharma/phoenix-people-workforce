@@ -102,6 +102,7 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 
 /* ═══════════════════════════════════════════════════════════════════ */
@@ -1228,7 +1229,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
       setAdminMode(null);
       router.refresh();
     } catch (error) {
-      setAdminError(error instanceof Error ? error.message : "Vacation admin update failed.");
+      setAdminError(saveFailureMessage(error, "Vacation admin update failed."));
     } finally {
       setActingId(null);
     }
@@ -1259,7 +1260,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
       }
       router.refresh();
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Resubmit failed.");
+      setActionError(saveFailureMessage(error, "Resubmit failed."));
     } finally {
       setActingId(null);
     }
@@ -1276,7 +1277,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
       if (!response.ok) throw new Error(typeof payload.message === "string" ? payload.message : "Timeline failed.");
       setTimeline(Array.isArray(payload.timeline) ? payload.timeline : []);
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Timeline failed.");
+      setActionError(readFailureMessage(error, "Timeline failed."));
     } finally {
       setTimelineLoading(false);
     }
@@ -1297,7 +1298,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
       router.refresh();
       await openRequestReview(selectedRequest);
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Evidence review failed.");
+      setActionError(saveFailureMessage(error, "Evidence review failed."));
     } finally {
       setActingId(null);
     }

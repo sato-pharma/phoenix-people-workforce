@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { FormError } from "@/components/ui/form-kit";
 import { phxButtonDangerClassName, phxButtonGhostClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /** Close one careers card: two presses, because it takes a live job off the public page at once. */
 export function JobPostCloseCardButton({ cardId, title }: { cardId: string; title: string }) {
@@ -28,7 +29,7 @@ export function JobPostCloseCardButton({ cardId, title }: { cardId: string; titl
       }
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The card could not be closed.");
+      setError(saveFailureMessage(err, "The card could not be closed."));
       setBusy(false);
     }
   }

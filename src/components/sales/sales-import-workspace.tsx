@@ -68,6 +68,7 @@ import type { MappingReferences } from "@/lib/sales/normalizer/service";
 import { cn } from "@/lib/utils";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 
 type Props = {
@@ -1134,7 +1135,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
     } catch (caught) {
       setActionMessage({
         type: "error",
-        text: caught instanceof Error ? caught.message : "Failed to refresh Source of Sales dashboard.",
+        text: readFailureMessage(caught, "Failed to refresh Source of Sales dashboard."),
       });
     } finally {
       setIsRefreshingDashboard(false);
@@ -1154,7 +1155,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
     } catch (caught) {
       setActionMessage({
         type: "error",
-        text: caught instanceof Error ? caught.message : "Failed to refresh uploaded sheets.",
+        text: readFailureMessage(caught, "Failed to refresh uploaded sheets."),
       });
     } finally {
       setIsRefreshingBatches(false);
@@ -1179,7 +1180,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
         setActionMessage({ type: "error", text: payload.error ?? "Delete failed." });
       }
     } catch (caught) {
-      setActionMessage({ type: "error", text: caught instanceof Error ? caught.message : "Delete failed." });
+      setActionMessage({ type: "error", text: saveFailureMessage(caught, "Delete failed.") });
     } finally {
       setDeleteLoadingId(null);
     }
@@ -1310,7 +1311,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
         setError(payload.error ?? "Preview failed.");
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Preview failed.");
+      setError(readFailureMessage(caught, "Preview failed."));
     } finally {
       setIsValidating(false);
     }
@@ -1367,7 +1368,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
         setError(payload.error ?? "Import failed.");
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Import failed.");
+      setError(saveFailureMessage(caught, "Import failed."));
     } finally {
       setIsCommitting(false);
     }

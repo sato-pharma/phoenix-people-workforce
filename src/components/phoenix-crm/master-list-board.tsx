@@ -17,6 +17,7 @@ import { crmPost } from "@/components/phoenix-crm/api";
 import { CrmPhotoThumb } from "@/components/phoenix-crm/photo";
 import { CrmCardsOnPhone, CrmTable, crmTdClassName, crmThClassName } from "@/components/phoenix-crm/ui";
 import { phxButtonApproveClassName, phxButtonDangerClassName, phxButtonGhostClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { formatPhoenixDateTime } from "@/lib/i18n/format";
 import { clockText, STATUS_TEXT, weekdaysText, type MasterBrick, type MasterProfile, type MasterVerdict } from "@/lib/phoenix-crm/master-list";
 import { cn } from "@/lib/utils";
@@ -215,7 +216,7 @@ export function MasterListBoard({ bricks, canDecide }: { bricks: MasterBrick[]; 
     setError(null);
     crmPost("/api/phoenix-crm/master-list/decision", { anchorPlaceId, memberPlaceIds: profile.members.map((member) => member.placeId), verdict }, "decision")
       .then(() => startTransition(() => router.refresh()))
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Phoenix could not save this. Try again."))
+      .catch((reason: unknown) => setError(saveFailureMessage(reason, "Phoenix could not save this. Try again.")))
       .finally(() => setBusyId(null));
   };
 

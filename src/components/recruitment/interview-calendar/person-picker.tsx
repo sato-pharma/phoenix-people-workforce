@@ -18,6 +18,7 @@ import { type CalendarApi } from "./calendar-api";
 import { NoteLine, Segmented, Switch } from "./calendar-dialog";
 import { phxFieldClassName, phxLabelTextClassName } from "@/components/ui/form-tokens";
 import { adminRecessedDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 export type CandidateMatch = { id: string; name: string; jobTitle: string | null };
 
@@ -100,7 +101,7 @@ export function PersonPicker({
           if (live) setFound({ error: null, people: Array.isArray(data.candidates) ? (data.candidates as CandidateMatch[]) : [], text });
         })
         .catch((reason) => {
-          if (live) setFound({ error: reason instanceof Error ? reason.message : "The search failed.", people: [], text });
+          if (live) setFound({ error: readFailureMessage(reason, "The search failed."), people: [], text });
         });
     }, 250);
     return () => {

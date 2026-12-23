@@ -75,6 +75,7 @@ import type {
 import { DEVICE_STATUS_LABEL } from "@/lib/devices/types";
 import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 type StatusFilter = "leavers" | "assigned" | "in_stock" | "missing" | "all";
@@ -369,7 +370,7 @@ export function DeviceRegisterWorkspace({
       setData(body);
       return body;
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "The request failed.");
+      setError(saveFailureMessage(requestError, "The request failed."));
       return null;
     } finally {
       setBusy(false);
@@ -395,7 +396,7 @@ export function DeviceRegisterWorkspace({
       setData(body);
       return null;
     } catch (requestError) {
-      return requestError instanceof Error ? requestError.message : "The request failed.";
+      return saveFailureMessage(requestError, "The request failed.");
     } finally {
       setBusy(false);
     }
@@ -553,7 +554,7 @@ export function DeviceRegisterWorkspace({
         // an Action1 commit would silently drop a spreadsheet somebody had queued up beside it.
         if (source === "file") setImportFile(null);
       } catch (requestError) {
-        setError(requestError instanceof Error ? requestError.message : "The upload failed.");
+        setError(saveFailureMessage(requestError, "The upload failed."));
       } finally {
         setBusy(false);
       }

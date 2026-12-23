@@ -13,6 +13,7 @@ import type {
 } from "@/lib/automated-payroll/types";
 import { cn } from "@/lib/utils";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 import { formatPayrollMoney } from "./format";
 import { WrappingTextField } from "./wrapping-text-field";
@@ -101,7 +102,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
         ),
       );
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Failed to load the standing roster.");
+      setError(readFailureMessage(loadError, "Failed to load the standing roster."));
     } finally {
       setLoading(false);
     }
@@ -142,7 +143,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
       if (!res.ok) throw new Error(data.error ?? "Failed to save.");
       await afterWrite();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Failed to save.");
+      setError(saveFailureMessage(saveError, "Failed to save."));
     } finally {
       setBusyId(null);
     }
@@ -159,7 +160,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
       if (!res.ok) throw new Error(data.error ?? "Failed to remove.");
       await afterWrite();
     } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : "Failed to remove.");
+      setError(saveFailureMessage(deleteError, "Failed to remove."));
     } finally {
       setBusyId(null);
     }
@@ -236,7 +237,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
       setNewRows((prev) => prev.filter((row) => row.tempId !== tempId));
       await afterWrite();
     } catch (addError) {
-      setError(addError instanceof Error ? addError.message : "Failed to add.");
+      setError(saveFailureMessage(addError, "Failed to add."));
     } finally {
       setBusyId(null);
     }

@@ -20,6 +20,7 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 /**
@@ -92,7 +93,7 @@ export function CandidateFolderControl({
       onChanged((data.filing as ManagerFolderFiling | undefined) ?? null);
       setOpen(false);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "That did not save.");
+      setError(saveFailureMessage(caught, "That did not save."));
     } finally {
       setBusy(false);
     }

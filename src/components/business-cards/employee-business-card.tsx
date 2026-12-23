@@ -15,6 +15,7 @@ import {
 import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 import { PHOENIX_BUSINESS_TIME_ZONE } from "@/lib/i18n/format";
 import { phxLabelClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 // The employee's own card — shown as the REAL Sato Pharma card (front and back, the same
 // print-ready PDF the HR generator produces), editable in the two lines that are theirs (name and
@@ -168,7 +169,7 @@ export function EmployeeBusinessCard({
       // A superseded preview is not a failure — a newer one is already on its way, so it must never
       // replace the card on screen with an error message.
       if (caught instanceof Error && caught.name === "AbortError") return;
-      setPreviewError(caught instanceof Error ? caught.message : "Your card could not be generated.");
+      setPreviewError(readFailureMessage(caught, "Your card could not be generated."));
     } finally {
       // Only the newest request clears the spinner; an aborted older one leaves that to its successor.
       if (previewAbortRef.current === controller) {
@@ -212,7 +213,7 @@ export function EmployeeBusinessCard({
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (caught) {
-      setPreviewError(caught instanceof Error ? caught.message : "Your card could not be downloaded.");
+      setPreviewError(readFailureMessage(caught, "Your card could not be downloaded."));
     } finally {
       setDownloading(false);
     }
@@ -240,7 +241,7 @@ export function EmployeeBusinessCard({
       setNote("");
       setJustSent(true);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Your request could not be sent. Please try again.");
+      setError(saveFailureMessage(caught, "Your request could not be sent. Please try again."));
     } finally {
       setBusy(false);
     }

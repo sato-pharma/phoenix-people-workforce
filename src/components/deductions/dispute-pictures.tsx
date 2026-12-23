@@ -6,6 +6,7 @@ import { ImagePlus, X } from "lucide-react";
 import { phxButtonGhostClassName } from "@/components/ui/form-tokens";
 import { DISPUTE_ATTACHMENT_MAX_FILES } from "@/lib/deductions/comment-attachment-rules.ts";
 import type { DeductionsCommentAttachment } from "@/lib/deductions/types.ts";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * Pictures on a deduction dispute reply — the two halves a person sees (owner, 2026-10-08):
@@ -87,7 +88,7 @@ export function PicturePicker({
         try {
           next.push(await shrinkPicture(chosen));
         } catch (caught) {
-          setProblem(caught instanceof Error ? caught.message : "That picture could not be added.");
+          setProblem(readFailureMessage(caught, "That picture could not be added."));
         }
       }
       onChange(next);

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { phxButtonPrimaryClassName, phxFieldMessageClassName, phxLabelClassName, phxSelectClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * The Super Admin's choice of the salary month a semester's incentive is worked out on, for everyone at
@@ -46,7 +47,7 @@ export function IncentiveSalaryMonthCard({
       setSaved(month);
       router.refresh();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "The salary month could not be saved.");
+      setError(saveFailureMessage(saveError, "The salary month could not be saved."));
     } finally {
       setBusy(false);
     }

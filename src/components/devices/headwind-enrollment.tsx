@@ -35,6 +35,7 @@ import {
   phxFieldClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 const ENDPOINT = "/api/devices/headwind/enrollment";
@@ -106,10 +107,6 @@ async function requestJson<T>(url: string, body?: unknown): Promise<T> {
     );
   }
   return payload as T;
-}
-
-function messageOf(caught: unknown, fallback: string): string {
-  return caught instanceof Error && caught.message ? caught.message : fallback;
 }
 
 /** A file name a person can read: "Rep tablets — Pedia" → "rep-tablets-pedia". */
@@ -227,7 +224,7 @@ function EnrollmentCodeCard({
         setRevealed(null);
         setNotice(`Saved. A factory-fresh tablet that scans this code joins the fleet on ${saved.configurationName}.`);
       })
-      .catch((caught: unknown) => setSaveError(messageOf(caught, "Could not save the enrollment code.")))
+      .catch((caught: unknown) => setSaveError(saveFailureMessage(caught, "Could not save the enrollment code.")))
       .finally(() => setSaving(false));
   }, [configurationId, onSaved, raw, templateName]);
 
@@ -236,7 +233,7 @@ function EnrollmentCodeCard({
     setRevealError(null);
     return requestJson<RevealedTemplate>(ENDPOINT, { configurationId, show: true })
       .then((result) => setRevealed(result))
-      .catch((caught: unknown) => setRevealError(messageOf(caught, "Could not show the enrollment code.")))
+      .catch((caught: unknown) => setRevealError(readFailureMessage(caught, "Could not show the enrollment code.")))
       .finally(() => setRevealing(false));
   }, [configurationId]);
 
@@ -389,7 +386,7 @@ export function HeadwindEnrollment() {
       })
       .catch((caught: unknown) => {
         if (!isCurrent()) return;
-        setLoadError(messageOf(caught, "Could not read the saved Headwind enrollment codes."));
+        setLoadError(readFailureMessage(caught, "Could not read the saved Headwind enrollment codes."));
       })
       .finally(() => {
         if (isCurrent()) setLoading(false);

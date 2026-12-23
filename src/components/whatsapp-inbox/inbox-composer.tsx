@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { formatByteSize, formatWindowLeft, isWindowClosingSoon, RECRUITMENT_INBOX_SURFACE } from "./inbox-format";
 import { InboxTemplateForm, type TemplateSendInput } from "./inbox-template-form";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /** Meta's ceilings, repeated here only so the box refuses before the upload rather than after. */
 const TEXT_MAX_LENGTH = 4096;
@@ -86,7 +87,7 @@ export function InboxComposer({
       await onSent();
       return true;
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The message was not sent.");
+      setError(saveFailureMessage(caught, "The message was not sent."));
       return false;
     } finally {
       setBusy(false);

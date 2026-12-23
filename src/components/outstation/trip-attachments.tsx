@@ -16,6 +16,7 @@ import {
 import { TripEvidencePhotos } from "@/components/outstation/trip-evidence-photos";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { classifyPhotoFrame, measureImageFrame } from "@/lib/outstation/photo-frame";
 import { type TicketTileKind, ticketTileKind, ticketTileLabel } from "@/lib/outstation/ticket-tile";
 import type { ApproverTripPhoto } from "@/lib/outstation/trip-evidence-photos";
@@ -238,7 +239,7 @@ function MissedStopForm({
       const payroll = payload?.payrollSynced === false ? " Payroll did not follow the new total: check what payroll pays." : "";
       onAdded(`Stop ${payload?.stopNumber ?? offer.nextStopNumber}${place} added. ${payload?.modeReason ?? ""}${payroll}`.trim());
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The stop could not be added.");
+      setError(saveFailureMessage(cause, "The stop could not be added."));
     } finally {
       setSaving(false);
     }
@@ -511,7 +512,7 @@ export function TripAttachments({
         }
       } catch (error) {
         if (!cancelled) {
-          setState({ error: error instanceof Error ? error.message : "Failed to load attachments.", status: "error" });
+          setState({ error: readFailureMessage(error, "Failed to load attachments."), status: "error" });
           onLoadedRef.current?.(null);
         }
       }

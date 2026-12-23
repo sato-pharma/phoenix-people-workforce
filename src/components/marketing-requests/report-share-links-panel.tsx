@@ -9,6 +9,7 @@ import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { CheckTile } from "@/components/ui/form-kit";
 import { phxFieldClassName, phxLabelClassName } from "@/components/ui/form-tokens";
 import { adminPanelClassName, adminPanelHeaderClassName } from "@/components/admin/admin-design-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 const ENDPOINT = "/api/marketing-requests/report/share-links";
 
@@ -115,7 +116,7 @@ export function MarketingReportShareLinksPanel() {
       setLabel("");
       await load();
     } catch (createError) {
-      setError(createError instanceof Error ? createError.message : "Something went wrong.");
+      setError(saveFailureMessage(createError, "Something went wrong."));
     } finally {
       setBusy(false);
     }
@@ -133,7 +134,7 @@ export function MarketingReportShareLinksPanel() {
       if (!res.ok || !data.success) throw new Error(data.message || "Could not revoke.");
       await load();
     } catch (revokeError) {
-      setError(revokeError instanceof Error ? revokeError.message : "Something went wrong.");
+      setError(saveFailureMessage(revokeError, "Something went wrong."));
     }
   }
 

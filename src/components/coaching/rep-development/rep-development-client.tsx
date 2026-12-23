@@ -22,6 +22,7 @@ import {
 import type { PlanRow } from "@/lib/coaching/rep-development/calculations";
 import type { RepDevelopmentRecord } from "@/lib/coaching/rep-development/service";
 import type { CompetencyLevel } from "@/lib/coaching/rep-development/vocabulary";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 export type RepDevelopmentSave = (
@@ -53,7 +54,7 @@ export function useRepDevelopmentSave(repHrId: string, year: number) {
         router.refresh();
         return body.data;
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "The form could not be saved. Please try again.");
+        setError(saveFailureMessage(cause, "The form could not be saved. Please try again."));
         return null;
       } finally {
         setSaving(null);
