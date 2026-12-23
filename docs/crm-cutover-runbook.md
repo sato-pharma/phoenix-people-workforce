@@ -61,8 +61,8 @@ its data and close and retire its api and any relatings to the old crm."* Read o
   except 31 January to 1 March, where the mirror holds 338 rows MORE than the vendor still returns — nothing is
   missing there. The mirror holds 144,524 visits, 1 January to 5 November 2026. The history copy's dry run: 66,954
   visits in scope, all already copied into `phoenix_crm_visits`, 0 to write.
-- **Still recording there at the switch** (own entries, 24 October onwards): Salim Gomaa, district manager, no Phoenix
-  entry since 7 October, last old-CRM entry Thursday 5 November 14:26; Nermeen Salah, district manager, meeting and
+- **Still recording there at the switch** (own entries, 24 October onwards): B-76, district manager, no Phoenix
+  entry since 7 October, last old-CRM entry Thursday 5 November 14:26; B-154, district manager, meeting and
   training days only, last saved Friday 6 November 01:03. Both are in the mirror. Anything either enters there
   from now on is not read — the owner's ruling.
 - **The switch:** `vendor_sync_retired_at` = 2026-11-06 03:16:26 Cairo, `cutover_date` still null, so no month is

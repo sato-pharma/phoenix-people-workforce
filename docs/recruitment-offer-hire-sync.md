@@ -102,11 +102,11 @@ against a live pipeline of 898.
 
 Pre-image of this second round: `offers_pre_round2` and `candidates_pre_round2` in the same backup schema.
 
-- Clara Refaat's accepted letter (start 11 October, never hired) is `withdrawn` — the company withdrew
+- One accepted letter (start 11 October, never hired) is `withdrawn` — the company withdrew
   it; her candidate record stays `rejected`.
 - Three joiners whose candidate record matched only by name (no phone or letter pointer) were stamped
-  `hired` on his confirmation that each candidate is that person: Sahar El Gallad, Emad Awad Sami and
-  Esraa Ibrahim Saad (the candidate "Esraa Ibrahim Saad Eldien"; the unrelated "Esraa Ibrahim Abobasha"
+  `hired` on his confirmation that each candidate is that person: PD-0028, CN-0010 and
+  CN-0009 (their candidate record spelled the name another way; an unrelated near-namesake
   was not touched).
 - Five letters sent to his own inbox or work address, or duplicates of another letter, are `withdrawn`
   so they stop counting as declined offers.
@@ -118,10 +118,10 @@ Pre-image of this second round: `offers_pre_round2` and `candidates_pre_round2` 
   had not done.
 - Five employees carry `cv_source = 'recruitment'`: their CV was copied from a candidate when they were
   created. Matching that file by name and byte size gave exactly one candidate each, and the names and
-  phones agree — Samaa Shalaby (was rejected), Mohamed Hamed Salem Hamed (new), HR Yasmeen Elsafory (was
-  rejected), Aya Mohamed Mahmoud (shortlisted) and Mohammed Alaa Eliwa (new) were marked `hired`, each with a
+  phones agree — AI-0014 (was rejected), AI-0016 (new), HR-009 (was
+  rejected), AI-0034 (shortlisted) and PD-0012 (new) were marked `hired`, each with a
   history line naming the employee.
-- Two candidates behind DECLINED letters were still live (Yasmeen Adel, new; Aya Gaber, sent to a manager)
+- Two candidates behind DECLINED letters were still live (one new; one sent to a manager)
   and were moved to `rejected`, the same word door four writes.
 - After: candidates hired 24, rejected 495, undecided 741, shortlisted 124, with a manager 32; 23 candidates
   point at a letter.
@@ -129,7 +129,7 @@ Pre-image of this second round: `offers_pre_round2` and `candidates_pre_round2` 
 ## Left alone
 
 - Four joiners have no candidate record at all — the 2026-09-28 ruling stands: leave them without one.
-- Duplicate candidate rows of people already hired exist (Asmaa Zaghloul, Menna Tallah Rady, Nourhan Gamal);
+- Duplicate candidate rows of people already hired exist (PD-0022, AI-0028, one more);
   merging them is a human action.
 - Employees recruited without a letter and without a candidate trail (September's field hires) have no
   candidate to stamp, and the same 2026-09-28 ruling keeps it that way. A phone number alone never links

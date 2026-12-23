@@ -327,7 +327,7 @@ next anniversary.
 **The button refused a cleared row, which was the second thing standing between it and the tab it was
 asked for.** On 2026-10-09 the owner pressed it and read back *"This deduction is already cleared —
 there is nothing to take from the leave balance."* Measured the same minute: **9 of the 16** live
-September `unpaid_vacation` rows are `Do Not Take Action`, Adel Eid Abdelrahman Mohamed Srour's — the
+September `unpaid_vacation` rows are `Do Not Take Action`, CN-0006's — the
 first row on his screen — among them.
 
 His ruling: **let it charge the balance anyway.** Clearing a row stopped the salary deduction; whether

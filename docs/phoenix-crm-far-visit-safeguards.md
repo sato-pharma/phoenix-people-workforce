@@ -8,7 +8,7 @@ line he chose *"500 m"*. Rules: `src/lib/phoenix-crm/far-visit-safeguards.ts` (p
 
 ## What happened
 
-On 10 November 2026 Momen Fathy validated Dr. Doria Darraz indoors, on a stairwell. With no sky his phone
+On 10 November 2026 PD-0005 validated Dr. Doria Darraz indoors, on a stairwell. With no sky his phone
 placed him from nearby Wi-Fi in Moharam Bek, 8.3 km from the clinic in El Raml, and claimed 46 m accuracy.
 The photo's reading and the Capture-location pin were the same wrong point to the seventh decimal, so the
 two-reading check caught nothing, and 46 m sits inside the place's 250 m line. Five minutes earlier his
@@ -32,7 +32,7 @@ C bends the owner's 2026-10-20 rule that a rep's visit past the line is refused;
 ## Why these numbers
 
 Measured on production over the 30 days to 10 November 2026: of 12,244 consecutive readings within an hour
-of each other (accuracy 50 m or better), 5 pairs implied more than 60 km/h over 3 km or more, Momen's
+of each other (accuracy 50 m or better), 5 pairs implied more than 60 km/h over 3 km or more, one rep's
 93 km/h among them. So 3 km and 80 km/h refuse almost nobody honest, and the refusal clears itself within
 minutes (8.3 km is reachable again after about six).
 
@@ -168,7 +168,7 @@ repair was read back on production.
 
 **His words:** "Close the gap", answering whether five quick presses should still be enough to put a visit on hold.
 
-**What happened.** On 23 November Esraa Ibrahim's card showed four doctors as not visited this month, although she
+**What happened.** On 23 November CN-0009's card showed four doctors as not visited this month, although she
 had visited them on 16 November. All four visits had been saved and held as `stuck`, so they counted nowhere. What
 the readings show:
 - She had saved all four places herself (21 October and 2 November), and had logged visits 8, 23, 85 and 235 m from them before, so the places were right.
@@ -179,7 +179,7 @@ The Super Admin approved the four visits in chat the same day. They now count.
 
 **The gap.** "Stuck" counted five sharp tries at one spot and never asked when they were made. On production that
 day, 8 of the 13 stuck holds ever written came from tries under two minutes apart: 7 of them hers (10, 15, 17, 21,
-93, 10 and 8 s) and one by Ahmed Shaaban (27 s). The other 5 spanned 136 seconds to three days, which is a rep
+93, 10 and 8 s) and one by AI-0033 (27 s). The other 5 spanned 136 seconds to three days, which is a rep
 really coming back to a door.
 
 **The rule now.** The five tries must also be spread over at least two minutes, from the first to the last
@@ -193,7 +193,7 @@ by themselves. The alert (B) and the hold (C) read the same function, so they mo
 `tests/phoenix-crm-far-visit-safeguards.test.ts`: the 16 November burst, 119 against 120 seconds, untimed tries,
 and the loader reading `refused_at`.
 
-**Still open.** About 89 holds from other reps, and three more of Esraa's (17, 18 and 22 November), wait on
+**Still open.** About 89 holds from other reps, and three more of one rep's (17, 18 and 22 November), wait on
 **Visits Held for SFE**. They were held under the old rule, and nothing here re-decides them.
 
 ## 9 December 2026 — a far visit is refused by default, and the page only shows who tried

@@ -1,6 +1,6 @@
 ---
 name: direct-order-receipt-books
-description: Everything about the direct-order delivery-receipt books (إذن تسليم وتسلم بضاعة) built on 26–27 Nov 2026 — the 16 printed books and their security marks (ready-made anti-copy VOID paper for the two originals, the red serial, blue-ink signatures, per-receipt seal, microtext, QR), the register of 800 codes, the Phoenix check that ships with PR 812 (Finance's Receipt Books desk, the receipt panel on an order), the two Arabic guides (management summary, area managers' guide), the sample book, the proposal email to Dr Anwar and Ahmed El Maraghy, and what is still open. Use whenever the owner mentions receipt books, دفاتر الإيصالات, إيصال, the custody acknowledgement, the printer, the copier test, the guides, the sample book, the proposal email, or handing a book to a manager.
+description: Everything about the direct-order delivery-receipt books (إذن تسليم وتسلم بضاعة) built on 26–27 Nov 2026 — the 16 printed books and their security marks (ready-made anti-copy VOID paper for the two originals, the red serial, blue-ink signatures, per-receipt seal, microtext, QR), the register of 800 codes, the Phoenix check that ships with PR 812 (Finance's Receipt Books desk, the receipt panel on an order), the two Arabic guides (management summary, area managers' guide), the sample book, the proposal email to the CEO and B-185, and what is still open. Use whenever the owner mentions receipt books, دفاتر الإيصالات, إيصال, the custody acknowledgement, the printer, the copier test, the guides, the sample book, the proposal email, or handing a book to a manager.
 ---
 
 # Direct-order receipt books
@@ -10,16 +10,16 @@ has to rediscover it. The code side is module memory: the first bullet of `.clau
 
 ## His words, and what is NOT decided
 
-- 26 Nov ~19:30: "Build the check". Book owner: **"Finance"**, meaning Ahmed El Maraghy. Flag an approved order
-  with no receipt after **"14 days"**. 27 Nov ~15:00 he cut it to a week: «حد اقصى اسبوع ولا ينفذ له اوردارات
-  اخرى»; the manager who raised the late order is blocked from raising another ("The manager who raised it").
+- 26 Nov ~19:30: "Build the check". Book owner: **"Finance"**, meaning B-185. Flag an approved order
+  with no receipt after **"14 days"**. 27 Nov ~15:00 he cut it to a week: حد اقصى اسبوع ولا ينفذ له اوردارات
+  اخرى; the manager who raised the late order is blocked from raising another ("The manager who raised it").
 - 27 Nov ~00:15: "Merge 812". PR 812 merged at 00:18 (merge sha `efbccb86b`) and served from 00:23. The error
   check stayed CLEAN for 15 minutes.
 - **NOT decided, and never decided in chat (money):** whether a missing receipt stops the order counting in that
   month's sales or collection. Today it does not; the receipt proves and flags only. The proposal email puts
-  this to Dr Anwar and Ahmed El Maraghy as THEIR decision.
-- 27 Nov ~14:15: «صلاحيه عمل اى اوردر بدون ايصال هى صلاحيه انور فقط لاغير موافقه منه والتنفيذ من خلال استاذ احمد».
-  He chose "Anwar approves in Phoenix". Built: Finance (أستاذ أحمد) asks on the order with a reason, and the CEO
+  this to the CEO and B-185 as THEIR decision.
+- 27 Nov ~14:15: صلاحيه عمل اى اوردر بدون ايصال هى صلاحيه انور فقط لاغير موافقه منه والتنفيذ من خلال استاذ احمد.
+  He chose "The CEO approves in Phoenix". Built: Finance (أستاذ أحمد) asks on the order with a reason, and the CEO
   alone approves or refuses it on the same order and in his Needs action list. An approved order leaves the
   missing-receipt lists. The Receipt Books desk lists every ask.
 - He asked for the guides **in Arabic**, "المختصر المفيد والمهم" (short and to the point). He asked for REAL
@@ -36,11 +36,11 @@ has to rediscover it. The code side is module memory: the first bullet of `.clau
   - They are about 21 MB each and 325 MB in total, so Outlook refuses even one.
   - Each one prints the real codes of its 50 receipts, so anyone holding the file can print a receipt Phoenix
     accepts.
-  - Proposed route: hand them to Ahmed El Maraghy on a USB stick, straight to the printer, and wipe the stick
+  - Proposed route: hand them to B-185 on a USB stick, straight to the printer, and wipe the stick
     after printing. He has not chosen the route yet.
 - **Never attach or forward `Receipt Book Register.xlsx` or `register.json`**: they list all 800 codes.
 - **`Book Custody Acknowledgements - all books.pdf` carries every manager's national ID number and home
-  address.** It may go only to the people who run the books, Dr Anwar and Ahmed El Maraghy.
+  address.** It may go only to the people who run the books, the CEO and B-185.
 - **Never re-run `build.mjs` into the books folder after deleting `register.json`.** It would mint 800 NEW
   codes that are not in Phoenix. The register is made once and reused, so that a re-run never re-issues codes.
 - **Leave the security marks out of the area managers' guide.** The managers are the people the receipts check.
@@ -95,24 +95,24 @@ the browser on another machine.
      print original; if this original is then scanned or printed it has a mark that shows it's not the original").
      The press buys it; its own pre-printed pattern shows a word (VOID, COPY …) on any photocopy or scan while the
      original looks plain. Nothing in the files draws it. The customer copy is plain white NCR.
-     - 🔴 **The yellow «أصل · ORIGINAL» ground is DROPPED — never bring it back** (built 27 Nov ~23:58, dropped 28 Nov
+     - 🔴 **The yellow أصل · ORIGINAL ground is DROPPED — never bring it back** (built 27 Nov ~23:58, dropped 28 Nov
        ~02:00). On the owner's black-and-white copier the copy KEPT the yellow ("الابيض والاسود كل حاجه بطبع التاني
-       عادي"), so a copy still said «أصل» — worse than no mark. The only proof had been a brightness simulation.
+       عادي"), so a copy still said أصل — worse than no mark. The only proof had been a brightness simulation.
      - 🔴 **The drawn hidden "photocopied — not valid" word (void pantograph) is DROPPED too — never bring it back.**
        On his office laser and copier (27 Nov, three test sheets) it showed on the print itself, or on neither: an
        office laser cannot print the fine dots. Ready-made VOID paper is that same mark made by a security printer.
        A stuck-on hologram (peeled and reused) and a raised seal (re-made by any seal maker) were rejected too.
   2. **The serial in red** (`#C8102E`).
-  3. **Every signature line says «بالقلم الأزرق»**.
+  3. **Every signature line says بالقلم الأزرق**.
   4. **Guilloche seal per receipt.** Its rosette is seeded from the serial and code, so no two of the 800 match.
      The serial and code run round its ring.
   5. **Visible watermark**: the same rosette, large and pale, behind the items table. Taken out at ~02:30 on
-     28 Nov 2026 («من غير علامة مائية») and put BACK the same day at the owner's pick («نرجّعه»). It is not
+     28 Nov 2026 (من غير علامة مائية) and put BACK the same day at the owner's pick (نرجّعه). It is not
      yellow and a copier keeps it: it makes a page drawn from scratch harder, never a photocopy.
   6. **Microtext line** at 2.6 pt: `SATOPHARMA` + serial + code + part, repeated. It reads as a hairline. Never
      claim a copy loses it: his copier keeps what the eye can see.
   7. **QR code = a Phoenix link**, `https://phoenix-hr.satopharma.com/r/<serial>-<code>` (owner, 28 Nov 2026:
-     «كيو ار كود يقرا فينيكس ده اساسي»). A scan asks for a sign-in; signed in, a used receipt opens its order
+     كيو ار كود يقرا فينيكس ده اساسي). A scan asks for a sign-in; signed in, a used receipt opens its order
      (`/admin/direct-orders/<id>`, which keeps its own scope rule), any other says genuine-unused, cancelled or
      not genuine. Page `app/r/[receipt]/page.tsx`; rules `receiptScanPath` / `decideReceiptScan` in `receipt-rules.ts`.
      A photocopy carries the same link — the one-use code in Phoenix is what stops it, never the QR.
@@ -130,8 +130,8 @@ the browser on another machine.
 
 ## 🔴 Two originals and a copy (owner, 27 Nov 2026 ~17:10) — the design every sheet moves to
 
-After Dr Anwar asked what the original and Copy 2 were for, the owner settled it: «نخليه 3 نسخ… نسخة في الدفتر
-ونسخة يشحنها لأحمد المراغي ونسخة مع الصيدلي», then the final design:
+After the CEO asked what the original and Copy 2 were for, the owner settled it: نخليه 3 نسخ… نسخة في الدفتر
+ونسخة يشحنها لأحمد المراغي ونسخة مع الصيدلي, then the final design:
 
 - **Original 1 — the manager's custody page.** He signs that he received the goods (date, value), that they are
   in his custody and that not delivering them is a breach of trust; the law articles are printed on it (drafted
@@ -139,12 +139,12 @@ After Dr Anwar asked what the original and Copy 2 were for, the owner settled it
   number). It stays in the book; its photo goes on Phoenix.
 - **Original 2 — the customer's delivery page.** No manager details. The customer signs and stamps it; its carbon
   copy is torn off for the customer. The manager keeps Original 2 and enters its photo.
-- **Due dates** count from the day after Ahmed El Maraghy records the warehouse exit: Original 1 in 3 calendar
+- **Due dates** count from the day after B-185 records the warehouse exit: Original 1 in 3 calendar
   days, Original 2 in 6 working days, Friday off. Phoenix verifies both, and a photo on Phoenix is not an original, so
   Finance prints the "verified on Phoenix" page for its file instead.
 - Phoenix side: PR 844 (`docs/direct-order-receipt-books.md`, "Two originals and a copy").
-- **Optional book — the owner's sentence, 27 Nov ~18:45, "add this sentence every where":** «استلام الدفاتر اختياري،
-  وفي حالة عدم الاستلام لا يحق للمدير عمل أي أوردر بيع مباشر نهائيًا.» It is `OPTIONAL_AR` in both generator
+- **Optional book — the owner's sentence, 27 Nov ~18:45, "add this sentence every where":** استلام الدفاتر اختياري،
+  وفي حالة عدم الاستلام لا يحق للمدير عمل أي أوردر بيع مباشر نهائيًا. It is `OPTIONAL_AR` in both generator
   files: rule 1 on the book cover, a paragraph on the custody acknowledgement, the summary's first rows and the
   managers' guide's lead and first rule; both videos and the email carry it too. Never drop it from a rebuild.
 - **Paper rebuilt 27 Nov ~18:30–19:00** in `_staging-two-originals/` (`books-v2`, `sample-v3`, `guides-v2`):
@@ -159,10 +159,9 @@ After Dr Anwar asked what the original and Copy 2 were for, the owner settled it
 
 - Tables `direct_order_receipt_books` and `direct_order_receipts`. All 800 codes are seeded on production.
 - When this was written, all 16 books stood **"With Finance"** with 0 used. **Nothing is accepted from a book
-  until Finance records the hand-over.** So Ahmed's first action is "Hand to <name>" on the day each book changes
+  until Finance records the hand-over.** So B-185's first action is "Hand to <name>" on the day each book changes
   hands.
-- **Finance's desk:** Direct Orders → Receipt Books, at `/admin/direct-orders/receipts`. It shows only for Ahmed
-  El Maraghy and the Super Admin. It has six parts:
+- **Finance's desk:** Direct Orders → Receipt Books, at `/admin/direct-orders/receipts`. It shows only for B-185 and the Super Admin. It has six parts:
   - "Approved with no receipt": red once an original is past its due date (PR 844; before it, 7 days from approval).
   - "Approved with no receipt book" (PR 829, owner 27 Nov: "Flag them"): from the first hand-out on, every
     approved order raised by someone who held no book that day. Nothing before the first hand-out is listed.
@@ -216,7 +215,7 @@ After Dr Anwar asked what the original and Copy 2 were for, the owner settled it
 - It refuses to start unless the Guides folder holds `_img\desk-top.png`, `_img\desk-bottom.png` and the
   sample book. It writes the four PDFs, then builds the copier test with pdf-lib. That file is
   `_copier-test-page1.pdf` plus page 2 of the sample book (receipt 1's Original).
-- **The management summary**, "ملخص للإدارة — الإدارة العليا والمالية". Dr Anwar is the CEO, so the header does
+- **The management summary**, "ملخص للإدارة — الإدارة العليا والمالية". The CEO is the CEO, so the header does
   not say "Chairman". Its sections:
   1. What was prepared.
   2. What Phoenix refuses.
@@ -230,7 +229,7 @@ After Dr Anwar asked what the original and Copy 2 were for, the owner settled it
   3. On Phoenix within 7 days. This section has the panel DRAWING, captioned as a drawing. Its note says a
      late receipt stops the manager's new orders and the final approval of his waiting ones.
   4. Rules, with the 27 Nov rules: a late receipt blocks; nothing paid on the same product, no second order;
-     part-paid or a late payer, only Dr Anwar finishes it; an order without a receipt only with his approval.
+     part-paid or a late payer, only the CEO finishes it; an order without a receipt only with his approval.
   5. Refusal messages, with the two new ones ("… no new order can be raised until then", "This pharmacy has
      not paid anything on its earlier order of …").
 - The guides were rebuilt for these rules on 27 Nov ~16:20, after PR 840 shipped. The 14-day versions are in
@@ -249,7 +248,7 @@ After Dr Anwar asked what the original and Copy 2 were for, the owner settled it
 
 ## The proposal email (draft only; the owner sends it himself)
 
-- To Dr Anwar Gaweesh and Ahmed El Maraghy, from Omar Gawish, HR Manager. Its sections:
+- To the CEO and B-185, from the owner, HR Manager. Its sections:
   1. What changes: the approval cycle is unchanged.
   2. What was prepared.
   3. How the receipts are protected: (a) on the paper, the 6 marks; (b) on Phoenix, 9 checks.
@@ -283,7 +282,7 @@ After Dr Anwar asked what the original and Copy 2 were for, the owner settled it
   - The old files are in `Guides\_superseded - before late entry\`. The generator copy in `_generator\` is the
     same as this skill's `generator/guides.mjs`; run it with `PHOENIX_REPO` set to the primary checkout.
 
-- ✅ **Rebuilt on 28 Nov 2026, ~00:20 Cairo, with the yellow «أصل» in place of the hidden word** (owner, 27 Nov
+- ✅ **Rebuilt on 28 Nov 2026, ~00:20 Cairo, with the yellow أصل in place of the hidden word** (owner, 27 Nov
   ~23:58: "Rebuild the books").
   - What was rebuilt: the 16 books, the summary, the managers' guide, the printer's instructions, the sample book,
     the copier test (now `اختبار أصل الصفراء - ماكينة التصوير.pdf`) and the management video's scenes 4, 5, 6, 10
@@ -295,7 +294,7 @@ After Dr Anwar asked what the original and Copy 2 were for, the owner settled it
   - The custody PDF and the register workbook were not swapped: neither carries the yellow.
 
 - ✅ **Rebuilt on 28 Nov 2026, ~02:20 Cairo, WITHOUT the yellow, for anti-copy paper** (owner's pick, ~02:00).
-  - Rebuilt: the 16 books, the sample, the summary, the printer's instructions (a new «الورق» row), the copier
+  - Rebuilt: the 16 books, the sample, the summary, the printer's instructions (a new الورق row), the copier
     test (now `اختبار ورق الأمان - ماكينة التصوير.pdf`) and the management video's scenes 4, 6 and 15.
   - `register.json` unchanged (sha256 `34abe243…`); all 800 codes read back on all three sheets; 0 yellow pixels.
   - The yellow books are in `_superseded v4 - yellow ground\`, the yellow guides and video in
@@ -303,14 +302,14 @@ After Dr Anwar asked what the original and Copy 2 were for, the owner settled it
   - The managers' guide still names no security mark.
 
 - ✅ **28 Nov 2026: the QR became a Phoenix link; the watermark was taken out, then put back; PLAIN paper** (owner, ~02:30:
-  «سيب الكيو ار وسيب … الحاجات المتامنه، يعني امن نفسك بس بحاجه غير العلامه المائيه وغير اللون الاصفر»).
-  - Kept: the per-receipt seal, the microtext, the red serial, «بالقلم الأزرق», the secret code and the QR.
+  سيب الكيو ار وسيب … الحاجات المتامنه، يعني امن نفسك بس بحاجه غير العلامه المائيه وغير اللون الاصفر).
+  - Kept: the per-receipt seal, the microtext, the red serial, بالقلم الأزرق, the secret code and the QR.
   - The owner asked which press options need a special request: UV ink, impressed numbering and thermochromic ink
     all do, so none is in the files; he asked for every protection that needs NO special request.
-  - 🔴 **PLAIN WHITE PAPER, NO SPECIAL PRESS REQUEST** (owner's pick, 28 Nov: «ورق عادي»; «تأمن نفسك بكل الطرق اللي
-    مش محتاجة سبيشال ريكوست من المطبعة»). Anti-copy (VOID) paper is a special request too, so it is OUT; a copy is
+  - 🔴 **PLAIN WHITE PAPER, NO SPECIAL PRESS REQUEST** (owner's pick, 28 Nov: ورق عادي; تأمن نفسك بكل الطرق اللي
+    مش محتاجة سبيشال ريكوست من المطبعة). Anti-copy (VOID) paper is a special request too, so it is OUT; a copy is
     stopped by the one-use code in Phoenix. The guides still name the VOID paper until they are rebuilt.
-  - The sample was shown to him first (his word: «DO EXAMPLE AND SHOW ME FIRST BEFORE BUILDING ALL»).
+  - The sample was shown to him first (his word: DO EXAMPLE AND SHOW ME FIRST BEFORE BUILDING ALL).
 
 - The physical copier test. Two ways to do it:
   - on a sheet of the press's security paper: `اختبار ورق الأمان - ماكينة التصوير.pdf`, page 2, printed on it at
@@ -323,7 +322,7 @@ After Dr Anwar asked what the original and Copy 2 were for, the owner settled it
     photograph it.
   - Never record a fake hand-over on production to get the picture.
 - The book files' route to the printer: USB is proposed.
-- Dr Anwar and Ahmed's decision on whether a missing receipt holds the sales month. An order may now stand
-  without a receipt only once Dr Anwar approves it in Phoenix.
+- The CEO and B-185's decision on whether a missing receipt holds the sales month. An order may now stand
+  without a receipt only once the CEO approves it in Phoenix.
 - The management video (scene 13) and its covering message still ask them to decide the missing-receipt
   question. Update both once the owner finishes his edits.

@@ -235,7 +235,7 @@ or user agent has a column. Created on purpose with row security on, no policy a
 so only the service role reaches it (`phx_page_timings_record` writes, `phx_page_timings_summary`
 reads, both `security definer` and revoked from `PUBLIC`, `anon` and `authenticated`).
 `au.bak_20261101_pedia_sharkia_line_area_map` (oid 578491) is the 1 Nov pre-image of the Pedia Sharkia
-line-area map, taken by `20261101190533` (PR 6754) before Pedia Sharkia 1 and 2 moved to Hany Saad from October: row security on, no policy, no browser grant.
+line-area map, taken by `20261101190533` (PR 6754) before Pedia Sharkia 1 and 2 moved to PD-0001 from October: row security on, no policy, no browser grant.
 Like the `au.bak_20261015*` pre-images counted on 2026-10-23 it sits in a standing schema, so it stays
 in this count until it is dropped by hand. Re-proved live the same day: 0 of all 277 grant `anon`,
 `authenticated` or `PUBLIC` anything.

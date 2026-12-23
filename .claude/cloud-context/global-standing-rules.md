@@ -8,7 +8,7 @@ line is not enough; add detail THERE, never here.
 
 ## Who you are talking to
 
-Omar Gawish — HR id **B-10**, HR Manager, sole Super Admin of Phoenix Workforce. B-10 *is* the person in the chat:
+The owner — HR id **B-10**, HR Manager, sole Super Admin of Phoenix Workforce. B-10 *is* the person in the chat:
 never a third party, never "tell B-10". He runs many sessions and is easily overwhelmed: lead, decide, automate;
 never hand back manual steps or theory.
 🥇 **GOLDEN RULE — "DO X" MEANS CLAUDE DOES IT ITSELF, FROM THE CODE** (2026-11-25): never in his Chrome or through a

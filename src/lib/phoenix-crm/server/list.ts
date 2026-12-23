@@ -3557,6 +3557,8 @@ export async function addPlace(
         await notifyValidationReviewWaiting({ customerName: added.customerName, seat, repHrId: viewer.hrId, reviewId: heldReviewId });
       }
     }
+    // The clinic is his on the other two lines as well (owner, 2026-12-24). A held one follows when it is approved.
+    if (!added.held) await shareAcrossLinesQuietly(added.customerId);
   });
   return added;
 }

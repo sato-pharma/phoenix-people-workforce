@@ -1,6 +1,6 @@
 # Medical insurance: the deletion date and how far back it may go
 
-The owner asked on 27 November 2026. He had set Salim Gomha's removal to 22 November, and the emailed Deletions
+The owner asked on 27 November 2026. He had set B-76's removal to 22 November, and the emailed Deletions
 file said 23 November, the exit day. His words: "It must follow what I say … audit the contract … always go back as
 far as you can". He then shared the signed policy and the renewal offer: "audit it, and identify".
 

@@ -106,7 +106,7 @@ repair â€” stamping the outstation trips whose money the wizard actually paid â€
 the migration says why in its own header: the link does not exist in the data. The wizard's expense
 figures are **typed, not derived**. All fifteen non-zero values in the August run were written in a
 single save at 2026-09-08 14:09 Cairo, every `expenses_note` is empty, and the figures do not
-reconcile to the trips. Saad Mohamed Saad Salama was paid EGP 4,203 of expenses in August while
+reconcile to the trips. B-119 was paid EGP 4,203 of expenses in August while
 holding zero trips in August's payout period and 55 unstamped trips spread across 2026-03 .. 2026-09.
 
 **There is no honest way to say which trips that 4,203 settled.** Recording the consumed trips at

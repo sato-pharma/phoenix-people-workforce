@@ -140,6 +140,7 @@ import {
   readReachabilityTextAtRef,
 } from "./memory-index-reachability.mjs";
 import { cloudMirrorDrift, cloudMirrorDriftReport, crlfToLf } from "./cloud-mirror-drift.mjs";
+import { withoutOwnersName } from "./lib/private-notes.mjs";
 import { readCloudMirror } from "./cloud-mirror-source.mjs";
 import { classifyBranchPr, listBranchPrs } from "./branch-pr-state.mjs";
 import { commitDeltaLandedOnMain } from "./delta-landed.mjs";
@@ -1732,7 +1733,7 @@ let autoloadedIndexBytes = null;
       console.log("  standing rules  MISSING from the mirror — a cloud session wakes with no global rules");
     } else {
       const mirrored = crlfToLf(mirroredRules).toString("utf8");
-      const live = crlfToLf(liveRules).toString("utf8");
+      const live = withoutOwnersName(crlfToLf(liveRules)).toString("utf8");
       if (mirrored === live) {
         console.log("  standing rules  in step with the live file");
       } else {

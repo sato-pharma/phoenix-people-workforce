@@ -93,6 +93,9 @@ export function resolveBrick(
     addressValues?: (string | null | undefined)[];
     brickIdValues?: (string | null | undefined)[];
     customerCanonicalKey?: string | null;
+    // The customer is the distributor's own branch (DistributorProfile.branchNamePrefixes): only an
+    // owner ruling on it places the row, never its unruled stored brick.
+    customerIsBranch?: boolean;
     customerKey?: string | null;
     distributorCode?: string | null;
     territoryValues?: (string | null | undefined)[];
@@ -132,7 +135,7 @@ export function resolveBrick(
 }
 
 function resolveFromLabelOrMap(
-  input: { customerKey?: string | null; customerCanonicalKey?: string | null; territoryValues?: (string | null | undefined)[] },
+  input: { customerIsBranch?: boolean; customerKey?: string | null; customerCanonicalKey?: string | null; territoryValues?: (string | null | undefined)[] },
   maps: Crosswalks,
 ): BrickResolution {
   // 4) territory text -> brick / area (via the territory alias)
@@ -176,7 +179,7 @@ function resolveFromLabelOrMap(
 
   // 6) customer -> brick (exact key, then numeric-canonical fallback for leading-zero drift). An
   // owner ruling (confidence=100) never reaches here — resolveBrick returned it at step 2.
-  if (input.customerKey) {
+  if (input.customerKey && !input.customerIsBranch) {
     const brickId = maps.customerBrickByKey.get(input.customerKey)
       ?? (input.customerCanonicalKey ? maps.customerBrickByCanonicalKey.get(input.customerCanonicalKey) : undefined);
     if (brickId && maps.brickById.has(brickId)) {
