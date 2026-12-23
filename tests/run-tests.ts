@@ -2938,6 +2938,7 @@ import { runTargetsUploadedNotificationTests } from "./targets-uploaded-notifica
 import { runSatoslimBotFollowupsTests } from "./satoslim-bot-followups.test.ts";
 import { runSatoslimCommentRepliesTests } from "./satoslim-comment-replies.test.ts";
 import { runSatoslimEasyOrdersWritesTests } from "./satoslim-easy-orders-writes.test.ts";
+import { runSatoslimAdCompareTests } from "./satoslim-ad-compare.test.ts";
 import { runSatoslimAdSpendTests } from "./satoslim-ad-spend.test.ts";
 import { runSatoslimMetaHealthTests } from "./satoslim-meta-health.test.ts";
 import { runSatoslimVisitorStepsTests } from "./satoslim-visitor-steps.test.ts";
@@ -11638,6 +11639,7 @@ await runTest(
 await runTest(
   "What each Satoslim order costs in Meta ads files an ad account's hours under their Cairo day, refuses a reading that does not add up, saves nothing from a failed read, counts a cost per confirmed order only from the day buyers were asked, keeps orders with no campaign number on their own line inside Meta's total, and names a losing campaign at most once a week",
   runSatoslimAdSpendTests,
+  runSatoslimAdCompareTests,
 );
 
 await runTest(
