@@ -71308,6 +71308,30 @@ ALTER TABLE public.phoenix_crm_focus_customers OWNER TO postgres;
 COMMENT ON TABLE public.phoenix_crm_focus_customers IS 'Phoenix CRM Focus list (owner, 2026-11-28): a PM customer a rep or a manager of his territory put on the territory''s Focus list, with the written reason. Open while returned_at is null; a return closes the row and keeps it as history.';
 
 --
+-- Name: phoenix_crm_integrity_rejudge; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.phoenix_crm_integrity_rejudge (
+    subject_kind text NOT NULL,
+    subject_id uuid NOT NULL,
+    capture jsonb NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    is_test boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_tried_at timestamp with time zone,
+    CONSTRAINT phoenix_crm_integrity_rejudge_attempts CHECK ((attempts >= 0)),
+    CONSTRAINT phoenix_crm_integrity_rejudge_kind CHECK ((subject_kind = ANY (ARRAY['visit'::text, 'place'::text])))
+);
+
+ALTER TABLE public.phoenix_crm_integrity_rejudge OWNER TO postgres;
+
+--
+-- Name: TABLE phoenix_crm_integrity_rejudge; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.phoenix_crm_integrity_rejudge IS 'A Phoenix CRM capture whose location-integrity judgement ran on a history that could not be read in full (owner, 23 Dec 2026). The hourly pass judges it again and deletes the row. Written by the service role only; never shown.';
+
+--
 -- Name: phoenix_crm_late_visits; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -84501,6 +84525,13 @@ ALTER TABLE ONLY public.phoenix_crm_imported_visit_sources
     ADD CONSTRAINT phoenix_crm_imported_visit_sources_pkey PRIMARY KEY (crm_visit_id);
 
 --
+-- Name: phoenix_crm_integrity_rejudge phoenix_crm_integrity_rejudge_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_integrity_rejudge
+    ADD CONSTRAINT phoenix_crm_integrity_rejudge_pkey PRIMARY KEY (subject_kind, subject_id);
+
+--
 -- Name: phoenix_crm_ireports360_checkin_matches phoenix_crm_ireports360_checkin_matches_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -92839,6 +92870,12 @@ CREATE INDEX phoenix_crm_focus_customers_open_seat_idx ON public.phoenix_crm_foc
 --
 
 CREATE INDEX phoenix_crm_imported_visit_sources_visit_idx ON public.phoenix_crm_imported_visit_sources USING btree (visit_id);
+
+--
+-- Name: phoenix_crm_integrity_rejudge_waiting_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX phoenix_crm_integrity_rejudge_waiting_idx ON public.phoenix_crm_integrity_rejudge USING btree (attempts, created_at);
 
 --
 -- Name: phoenix_crm_ireports360_checkin_matches_checkin_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -105451,6 +105488,18 @@ CREATE POLICY phoenix_crm_focus_customers_service_role ON public.phoenix_crm_foc
 ALTER TABLE public.phoenix_crm_imported_visit_sources ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: phoenix_crm_integrity_rejudge; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.phoenix_crm_integrity_rejudge ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: phoenix_crm_integrity_rejudge phoenix_crm_integrity_rejudge_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phoenix_crm_integrity_rejudge_service_role ON public.phoenix_crm_integrity_rejudge TO service_role USING (true) WITH CHECK (true);
+
+--
 -- Name: phoenix_crm_ireports360_checkin_matches; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -117311,6 +117360,12 @@ GRANT ALL ON TABLE public.phoenix_crm_field_camera_releases TO service_role;
 --
 
 GRANT ALL ON TABLE public.phoenix_crm_focus_customers TO service_role;
+
+--
+-- Name: TABLE phoenix_crm_integrity_rejudge; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.phoenix_crm_integrity_rejudge TO service_role;
 
 --
 -- Name: TABLE phoenix_crm_late_visits; Type: ACL; Schema: public; Owner: postgres

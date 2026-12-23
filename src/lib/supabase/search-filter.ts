@@ -121,3 +121,19 @@ export function ilikeContainsPattern(term: string): string | null {
   const cleaned = searchableTerm(term);
   return cleaned ? `%${cleaned}%` : null;
 }
+
+/** An EXACT, case-insensitive pattern for supabase-js's `.ilike(column, pattern)`, for a name a
+ * stranger types at a door: the sign-in name, the login a lockout is counted for.
+ *
+ * A search may return a superset, so `searchableTerm` leaves `_` alone. A door may not: `xy-1_`
+ * typed at sign-in matched every login from XY-10 to XY-19, answered 500 when several matched and
+ * 401 when one did, and so told a stranger which logins exist. Here `_` is escaped to match only
+ * itself (backslash is LIKE's escape character and reaches Postgres as typed), and a value holding
+ * `%`, `*` or `\` is no pattern at all: no login id, HR id or work email holds one.
+ *
+ * Null when the value is empty or holds a wildcard, which callers treat as "no such row". */
+export function ilikeExactPattern(value: string | null | undefined): string | null {
+  const typed = String(value ?? "").trim();
+  if (!typed || /[%*\\]/.test(typed)) return null;
+  return typed.replace(/_/g, "\\_");
+}

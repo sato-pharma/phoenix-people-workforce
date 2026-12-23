@@ -57,7 +57,10 @@ export type CompanyActivityDayOutcome =
    * them", both of which wrongly imply this person still works here. This outcome says plainly
    * that they do not, and it is excluded from every working-day rollup (summary.ts), never counted
    * as an absence or a gap. */
-  | "after_exit";
+  | "after_exit"
+  /** A day strictly before the employee's own hire date — the mirror of after_exit, excluded from
+   * every working-day rollup the same way. */
+  | "before_hire";
 
 export type CompanyActivityVisitDetail = {
   visitType: number | null;
@@ -120,7 +123,7 @@ export type CompanyActivityDayRow = {
   /** "after_exit" — a day strictly after a terminal employee's own lastWorkingDate — is excluded
    * from working-day rollups exactly like weekly_off/holiday/future are, via the same `dayType !==
    * "working"` check every consumer already uses (summary.ts, reconcile.ts's conflict flag). */
-  dayType: "working" | "weekly_off" | "holiday" | "future" | "after_exit";
+  dayType: "working" | "weekly_off" | "holiday" | "future" | "after_exit" | "before_hire";
   outcome: CompanyActivityDayOutcome;
   /** Human-readable explanation — always populated, including for no_entry. */
   reason: string;

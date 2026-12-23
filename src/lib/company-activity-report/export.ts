@@ -68,6 +68,7 @@ export const ALL_COMPANY_ACTIVITY_DAY_OUTCOMES: readonly CompanyActivityDayOutco
   "holiday",
   "future",
   "after_exit",
+  "before_hire",
 ];
 
 // Exported so a registered test can iterate ALL_COMPANY_ACTIVITY_DAY_OUTCOMES and assert both
@@ -86,6 +87,7 @@ export const OUTCOME_LABEL: Record<CompanyActivityDayOutcome, string> = {
   holiday: "Holiday",
   future: "Future",
   after_exit: "No Longer Employed",
+  before_hire: "Not Employed Yet",
 };
 
 /** office_present / crm_field_visit deliberately map to WHITE — "no need to out-shout a normal
@@ -112,6 +114,7 @@ export const OUTCOME_FILL: Record<CompanyActivityDayOutcome, string> = {
   // alarm: the employee simply does not work here any more on this date, which is not their fault
   // and not a gap in coverage that needs attention the way no_entry's red does.
   after_exit: INFO_FILL,
+  before_hire: INFO_FILL,
 };
 
 // The text partner for each OUTCOME_FILL — a colored fill with matching text reads as a real badge
@@ -130,6 +133,7 @@ const OUTCOME_FONT: Record<CompanyActivityDayOutcome, string> = {
   holiday: MUTED,
   future: MUTED,
   after_exit: MUTED,
+  before_hire: MUTED,
 };
 
 /** Overrides the outcome's own fill — a conflict needs to stand out regardless of which outcome

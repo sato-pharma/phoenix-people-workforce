@@ -1288,6 +1288,9 @@ const LATER_MIGRATIONS = [
   // The Team tab's first wave in one call (owner, 19 Dec 2026: "Fold the reads"): one NEW read-only function,
   // phoenix_crm_team_board_rows. It replaces nothing; the separate reads are its fallback.
   "supabase/migrations/20261219045039_phoenix_crm_team_board_rows.sql",
+  // The captures waiting to be judged again (owner, 23 Dec 2026): one NEW table, phoenix_crm_integrity_rejudge,
+  // locked to the service role. It adds no function and replaces nothing.
+  "supabase/migrations/20261223210829_phoenix_crm_integrity_rejudge_queue.sql",
 ];
 
 /**

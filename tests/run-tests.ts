@@ -2266,6 +2266,7 @@ import { runPhoenixCrmCustomerPhoneTests } from "./phoenix-crm-customer-phone.te
 import { runPhoenixCrmBrickCoverageReportTests } from "./phoenix-crm-brick-coverage-report.test.ts";
 import { runPhoenixCrmMobileManagerTests } from "./phoenix-crm-mobile-manager.test.ts";
 import { runPhoenixCrmMobileMirrorsTests } from "./phoenix-crm-mobile-mirrors.test.ts";
+import { runPhoenixCrmIntegrityRejudgeTests } from "./phoenix-crm-integrity-rejudge.test.ts";
 import { runPhoenixCrmLocationIntegrityTests } from "./phoenix-crm-location-integrity.test.ts";
 import { runPhoenixCrmCustomerNameFoldTests } from "./phoenix-crm-customer-name-fold.test.ts";
 import { runPhoenixCrmDoctorOnceTests } from "./phoenix-crm-doctor-once.test.ts";
@@ -2953,6 +2954,7 @@ import { runSatoslimReturnsReminderTests } from "./satoslim-returns-reminder.tes
 import { runSatoslimSmartBotTests } from "./satoslim-smart-bot.test.ts";
 import { runSatoslimWhatsAppChatsTests } from "./satoslim-whatsapp-chats.test.ts";
 import { runSatoslimUndeliveredTests } from "./satoslim-undelivered.test.ts";
+import { runSatoslimSecondPhoneTests } from "./satoslim-second-phone.test.ts";
 import { runSatoslimAuditFixesTests } from "./satoslim-audit-fixes.test.ts";
 import { runSatoslimFourLeftoversTests } from "./satoslim-four-leftovers.test.ts";
 import { runSatoslimUnreachableNoteTests } from "./satoslim-unreachable-note.test.ts";
@@ -3605,6 +3607,7 @@ import { runWhatsAppLiveChatGapsTests } from "./whatsapp-live-chat-gaps.test.ts"
 import { runWhatsAppTypedListAnswerTests } from "./whatsapp-typed-list-answer.test.ts";
 import { runFuelPriceCardTests, runFuelPricePagesTests, runFuelPriceWatchTests, runFuelPriceWiringTests, runFuelRateSumsTests } from "./outstation-fuel-price-watch.test.ts";
 import { runHiringScanInboxTests } from "./hiring-document-scan-inbox.test.ts";
+import { runHeadOfficeAttendanceCellLinkTests, runStoredSupportNoticeRemapTests, runSupportNoticeReviewLinkTests } from "./dead-links-attendance-cell-and-support-notice.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -8449,6 +8452,11 @@ await runTest(
 );
 
 await runTest(
+  "Phoenix CRM judges a capture again when its history could not be read (owner, 23 Dec 2026: the stored queue — a capture still short after every ask is stored, the hourly pass judges it against nothing later than itself and removes it, and a short read stays counted)",
+  runPhoenixCrmIntegrityRejudgeTests,
+);
+
+await runTest(
   "Phoenix CRM asks one question about a customer's name (owner, 2026-10-05: “fix the customer name match” — the duplicate board folded the name and the loader compared raw lower(), so the loader created the second row and the board then reported it; 2,708 of 9,137 production names change under the fold and 8 groups held the same customer twice where the raw key could not see it, every one a hamza, final ya or final ta pair; the honorific list is now literally the same set in SQL and TypeScript, both of the loader's comparisons fold, and a folded hit only ever SKIPS — nothing merges, deletes or renames a customer)",
   runPhoenixCrmCustomerNameFoldTests,
 );
@@ -11610,8 +11618,13 @@ await runTest(
 );
 
 await runTest(
-  "a Satoslim confirmation Meta accepted and then refused marks its own chat Not delivered (only one still waiting for the buyer, never one who answered), the export and the chats page say so apart from Not sent, and three refusals since the last alert tell the Super Admin by Telegram in production only, at most every six hours, with Meta's reason in plain words and no link",
+  "a Satoslim confirmation Meta accepted and then refused marks its own chat Not delivered (only one still waiting for the buyer, never one who answered), the export and the chats page say so apart from Not sent, and three refusals of the account since the last alert tell the Super Admin by Telegram in production only, at most every six hours, with Meta's reason in plain words and no link, while buyers' numbers that cannot take WhatsApp are told only when they outnumber the confirmations that went through",
   runSatoslimUndeliveredTests,
+);
+
+await runTest(
+  "a Satoslim buyer whose first number cannot take WhatsApp is sent the same confirmation once on the second phone typed at checkout: only for Meta's refusal of the number (never a payment outage), only inside two hours, behind every lock the first message has, claimed before it is sent, never to the same number twice, never past the second number's daily cap, and never tried again",
+  runSatoslimSecondPhoneTests,
 );
 
 await runTest(
@@ -14098,6 +14111,9 @@ await runTest("petrol prices: a new price is told once, to the Super Admin, neve
 await runTest("petrol prices: the card on Outstation Policy counts three finished months of fuel really paid, and says when its price is old", runFuelPriceCardTests);
 await runTest("petrol prices: the daily job is guarded, scheduled and declared", runFuelPriceWiringTests);
 await runTest("the office scanner (23 Dec 2026): a scanned paper files itself only when the person and the paper are both certain, and every doubt is a question", runHiringScanInboxTests);
+await runTest("dead links: a Head Office attendance day cell opens that person's day on the Fingerprint Report, a real page, and only for a viewer who can open it", runHeadOfficeAttendanceCellLinkTests);
+await runTest("dead links: the button on a new HR support request notice opens the HR review screen, a real page", runSupportNoticeReviewLinkTests);
+await runTest("dead links: a stored support notice carrying the retired /admin/notifications address opens the HR review screen when read", runStoredSupportNoticeRemapTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);
