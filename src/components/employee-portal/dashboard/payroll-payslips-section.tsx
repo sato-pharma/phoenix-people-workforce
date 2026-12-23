@@ -83,7 +83,7 @@ function PayrollStat({
   const toggleLabel = isValueVisible ? `Hide ${label}` : `Show ${label}`;
 
   return (
-    <div className="group relative overflow-hidden rounded border border-slate-200/90 bg-gradient-to-br from-white to-slate-50/50 px-4 py-3 shadow-[0_4px_14px_rgba(15,23,42,0.04)] transition-all duration-150 ease-out hover:-translate-y-px hover:shadow-md hover:border-slate-300">
+    <div className="group relative overflow-hidden rounded border border-slate-200/90 bg-white px-4 py-3 shadow-[0_4px_14px_rgba(15,23,42,0.04)] transition-all duration-150 ease-out hover:-translate-y-px hover:shadow-md hover:border-slate-300">
       <div className="flex items-start justify-between gap-3">
         <p className="min-w-0 text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">{label}</p>
         <button

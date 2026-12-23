@@ -157,7 +157,7 @@ function BreakdownPanel({
                 </div>
                 <div className="mt-2 h-2 rounded-full bg-phx-line shadow-inner">
                   <div
-                    className="h-2 rounded-full bg-gradient-to-r from-phx-accent to-phx-accent-line"
+                    className="h-2 rounded-full bg-phx-accent"
                     style={{ width }}
                   />
                 </div>

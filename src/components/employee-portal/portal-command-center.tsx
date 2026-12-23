@@ -499,7 +499,7 @@ export function SectionHead({ title, right }: { title: string; right?: React.Rea
   return (
     <div className="relative overflow-hidden bg-[#0b1f3a] shadow-[0_8px_32px_rgba(11,31,58,0.35)]">
       <div className="pointer-events-none absolute inset-0 opacity-[0.04] [background-image:linear-gradient(rgba(255,255,255,1)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,1)_1px,transparent_1px)] [background-size:32px_32px]" />
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#f47b20] to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-[#f47b20]" />
       {/* flex-wrap, and the right slot wraps inside itself: it now carries the closing month
           beside whatever it showed before, and at 375px title + stamp + count exceeds the bar.
           This wrapper is overflow-hidden, so a nowrap chip would be CLIPPED rather than scrolled —

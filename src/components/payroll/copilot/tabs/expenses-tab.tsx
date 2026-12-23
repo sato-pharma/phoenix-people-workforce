@@ -138,7 +138,7 @@ export function ExpensesTab({ runId }: { runId: string }) {
     <div className="border border-slate-200 bg-white">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-900 px-4 py-2 text-sm font-semibold text-white">
         <span className="flex items-center gap-2">
-          <span aria-hidden="true" className="h-4 w-1 shrink-0 bg-gradient-to-b from-orange-500 to-amber-400" />
+          <span aria-hidden="true" className="h-4 w-1 shrink-0 bg-orange-500" />
           Expenses {rows ? `(${rows.length})` : ""}
         </span>
         <a

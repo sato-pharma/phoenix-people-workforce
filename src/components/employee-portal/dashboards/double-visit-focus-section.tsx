@@ -123,7 +123,7 @@ function ScopeFocusPanel({
   return (
     <div className="overflow-hidden shadow-[0_4px_24px_rgba(0,0,0,0.08)]">
       <div className="relative flex items-center justify-between bg-[#0b1f3a] px-4 py-3 sm:px-6 sm:py-4">
-        <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-[#f47b20]/60 via-[#f47b20]/20 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-px bg-[#f47b20]/40" />
         <div className="flex items-center gap-3">
           <span className="inline-block h-4 w-[3px] bg-[#f47b20]" />
           <div>

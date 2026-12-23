@@ -419,7 +419,7 @@ function DistributorMapping({ selected, products, bricks }: { selected: SalesDis
 
   return (
     <Card className={cn(panel, "overflow-hidden p-0")}>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-phx-line bg-gradient-to-b from-white to-slate-50/50 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-phx-line bg-white px-4 py-3">
         <div>
           <h2 className="text-lg font-black tracking-tight text-slate-900">{selected.name} <span className="font-mono text-sm text-phx-ink-faint">{selected.code}</span></h2>
           <p className="text-xs text-phx-ink-soft">Edits here are live everywhere immediately — upload, normalizer, missing data.</p>

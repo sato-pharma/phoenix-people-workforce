@@ -72,7 +72,7 @@ export function PortalAvatar({
   return (
     <span
       aria-hidden="true"
-      className={`flex ${size} shrink-0 items-center justify-center bg-gradient-to-br from-[#F05A1A] to-[#F59E0B] text-phx-sm font-black tracking-[0.04em] text-white ${className ?? ""}`}
+      className={`flex ${size} shrink-0 items-center justify-center bg-[#F05A1A] text-phx-sm font-black tracking-[0.04em] text-white ${className ?? ""}`}
     >
       {initialsFor(fullName)}
     </span>

@@ -182,7 +182,7 @@ const panelClass =
   "relative overflow-hidden rounded border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5";
 
 const surfaceClass =
-  "rounded border border-slate-100 bg-gradient-to-b from-white to-slate-50/80 p-3 sm:p-4";
+  "rounded border border-slate-100 bg-white p-3 sm:p-4";
 
 const mixColors = ["#f97316", "#0ea5e9", "#10b981", "#f59e0b", "#e11d48", "#64748b"];
 
@@ -521,7 +521,7 @@ function Header({
   if (!hasActiveFilters && !contextSource && !contextMonth) return null;
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-orange-200/60 bg-gradient-to-r from-orange-50/40 to-white p-3 sm:p-4 rtl:bg-gradient-to-l">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-orange-200/60 bg-orange-50/40 p-3 sm:p-4">
       <div>
         {(contextSource || contextMonth) && (
           <div className="flex items-center gap-2">
@@ -912,7 +912,7 @@ const TrendChart = memo(function TrendChart({
 
   return (
     <div className={panelClass}>
-      <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-orange-500 to-orange-300" />
+      <div className="absolute inset-x-0 top-0 h-[2px] bg-orange-500" />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
@@ -1071,7 +1071,7 @@ function FamilyPerformanceChart({
 
   return (
     <div className={panelClass}>
-      <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-violet-500 to-violet-300" />
+      <div className="absolute inset-x-0 top-0 h-[2px] bg-violet-500" />
       <div className="flex items-center gap-2">
         <Layers className="h-4 w-4 text-violet-500" />
         <p className="text-phx-sm font-bold uppercase tracking-widest text-violet-600">Family breakdown</p>
@@ -1490,7 +1490,7 @@ function ProductMixChart({
 
   return (
     <div className={panelClass}>
-      <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-sky-500 to-sky-300" />
+      <div className="absolute inset-x-0 top-0 h-[2px] bg-sky-500" />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
@@ -1605,7 +1605,7 @@ function PerformanceInsights({
 
   return (
     <div className={panelClass}>
-      <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-amber-500 to-amber-300" />
+      <div className="absolute inset-x-0 top-0 h-[2px] bg-amber-500" />
       <div className="flex items-center gap-2">
         <Zap className="h-4 w-4 text-amber-500" />
         <p className="text-phx-sm font-bold uppercase tracking-widest text-amber-600">Diagnostics</p>

@@ -272,10 +272,10 @@ function roiBadgeVariant(status: string): "success" | "warning" | "neutral" {
 }
 
 /** Coverage bar color: green >= 100%, amber 50-99%, red < 50% */
-function coverageGradient(pct: number): string {
-  if (pct >= 100) return "from-emerald-600 to-emerald-300";
-  if (pct >= 50) return "from-amber-500 to-amber-300";
-  return "from-rose-600 to-rose-300";
+function coverageBarClassName(pct: number): string {
+  if (pct >= 100) return "bg-emerald-600";
+  if (pct >= 50) return "bg-amber-500";
+  return "bg-rose-600";
 }
 
 /** #6 - Shorten product name for <select> on narrow screens */
@@ -717,13 +717,13 @@ function EvidenceOnFile({ fileName, label }: { fileName: string | null; label: s
   );
 }
 
-/** Inline share bar in ROI table --- gradient proportional to share % */
+/** Inline share bar in ROI table --- a flat bar as long as the share % */
 function ShareBar({ pct }: { pct: number }) {
   return (
     <div className="flex items-center gap-2">
       <div className="hidden sm:flex h-1.5 flex-1 overflow-hidden bg-slate-100">
         <div
-          className="h-full bg-gradient-to-r from-orange-500 to-orange-200 transition-all duration-300"
+          className="h-full bg-orange-500 transition-all duration-300"
           style={{ width: `${Math.min(pct, 100)}%` }}
         />
       </div>
@@ -1686,7 +1686,7 @@ function MarketingRequestDraftWorkspaceInner() {
           ) : (
             <form aria-busy={isSaving} onSubmit={submitDraft}>
               {/* Form header */}
-              <div className="border-b border-slate-100 bg-gradient-to-r from-white via-orange-50/30 to-white px-4 py-3">
+              <div className="border-b border-slate-100 bg-white px-4 py-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-phx-sm font-bold uppercase tracking-[0.14em] text-orange-600">
@@ -2306,7 +2306,7 @@ function MarketingRequestDraftWorkspaceInner() {
           <div className="mt-2 overflow-hidden bg-slate-100">
             <div className="flex h-2 w-full overflow-hidden">
               <div
-                className={`h-full bg-gradient-to-r ${coverageGradient(coveragePct)} transition-all duration-500`}
+                className={`h-full ${coverageBarClassName(coveragePct)} transition-all duration-500`}
                 style={{ width: `${coveragePct}%` }}
               />
             </div>
@@ -2433,7 +2433,7 @@ function MarketingRequestDraftWorkspaceInner() {
                   </div>
                   <div className="h-1 overflow-hidden bg-slate-200">
                     <div
-                      className="h-full bg-gradient-to-r from-orange-500 to-orange-200"
+                      className="h-full bg-orange-500"
                       style={{
                         width: `${Math.min(Math.round(product.valueShare * 100), 100)}%`,
                       }}

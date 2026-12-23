@@ -662,11 +662,11 @@ export function HrCommandCenter({
             <button
               aria-controls={`hr-group-tiles-${group.functionKey}`}
               aria-expanded={!isCollapsed}
-              className="flex w-full items-start gap-3 border-b border-slate-200/70 bg-gradient-to-b from-white to-slate-50/60 px-5 py-4 text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500"
+              className="flex w-full items-start gap-3 border-b border-slate-200/70 bg-white px-5 py-4 text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500"
               onClick={() => toggleGroup(group.functionKey)}
               type="button"
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-orange-200 bg-gradient-to-br from-orange-50 to-orange-100 text-orange-600 shadow-[0_4px_10px_rgba(249,115,22,0.14)]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-orange-200 bg-orange-50 text-orange-600 shadow-[0_4px_10px_rgba(249,115,22,0.14)]">
                 <Icon aria-hidden="true" className="h-4 w-4" />
               </span>
               <span className="min-w-0 flex-1">

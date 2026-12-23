@@ -39,34 +39,34 @@ import { plural } from "@/lib/format/plural";
  */
 const ACCENT_STYLES = {
   blue: {
-    bar: "from-sky-500 via-sky-400 to-sky-300",
+    bar: "bg-sky-500",
     glow: "bg-sky-400/25",
-    icon: "bg-gradient-to-br from-sky-100 to-sky-50 text-sky-700 ring-sky-200/70",
-    from: "from-white to-slate-50/60",
+    icon: "bg-sky-100 text-sky-700 ring-sky-200/70",
+    from: "bg-white",
     border: "border-slate-200",
     text: "text-sky-700",
   },
   emerald: {
-    bar: "from-emerald-500 via-emerald-400 to-emerald-300",
+    bar: "bg-emerald-500",
     glow: "bg-emerald-400/25",
-    icon: "bg-gradient-to-br from-emerald-100 to-emerald-50 text-emerald-700 ring-emerald-200/70",
-    from: "from-emerald-50 to-white",
+    icon: "bg-emerald-100 text-emerald-700 ring-emerald-200/70",
+    from: "bg-emerald-50",
     border: "border-emerald-200",
     text: "text-emerald-700",
   },
   amber: {
-    bar: "from-amber-500 via-amber-400 to-amber-300",
+    bar: "bg-amber-500",
     glow: "bg-amber-400/25",
-    icon: "bg-gradient-to-br from-amber-100 to-amber-50 text-amber-700 ring-amber-200/70",
-    from: "from-amber-50 to-white",
+    icon: "bg-amber-100 text-amber-700 ring-amber-200/70",
+    from: "bg-amber-50",
     border: "border-amber-200",
     text: "text-amber-700",
   },
   rose: {
-    bar: "from-rose-500 via-rose-400 to-rose-300",
+    bar: "bg-rose-500",
     glow: "bg-rose-400/25",
-    icon: "bg-gradient-to-br from-rose-100 to-rose-50 text-rose-700 ring-rose-200/70",
-    from: "from-rose-50 to-white",
+    icon: "bg-rose-100 text-rose-700 ring-rose-200/70",
+    from: "bg-rose-50",
     border: "border-rose-200",
     text: "text-rose-700",
   },
@@ -76,7 +76,7 @@ const ACCENT_STYLES = {
 function SectionHeaderBar({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-2 border-b border-slate-200 bg-slate-900 px-4 py-2 text-sm font-semibold text-white">
-      <span aria-hidden="true" className="h-4 w-1 shrink-0 bg-gradient-to-b from-orange-500 to-amber-400" />
+      <span aria-hidden="true" className="h-4 w-1 shrink-0 bg-orange-500" />
       {children}
     </div>
   );
@@ -484,7 +484,7 @@ export function PayrollCopilotWorkbench() {
                 type="button"
                 onClick={startRun}
                 disabled={busy}
-                className="bg-gradient-to-r from-orange-600 to-orange-500 px-5 py-2 text-sm font-semibold text-white hover:from-orange-700 hover:to-orange-600 disabled:opacity-50"
+                className="bg-orange-600 px-5 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
               >
                 {busy ? "Assembling…" : `Start ${MONTHS[month - 1]} payroll`}
               </button>
@@ -604,7 +604,7 @@ function RunWorkspace(props: {
           >
             {tab.label}
             {tab.count > 0 ? (
-              <span className="bg-gradient-to-r from-orange-600 to-orange-500 px-1.5 py-0.5 text-phx-2xs font-bold text-white">
+              <span className="bg-orange-600 px-1.5 py-0.5 text-phx-2xs font-bold text-white">
                 {tab.count}
               </span>
             ) : null}
@@ -631,7 +631,7 @@ function RunWorkspace(props: {
               type="button"
               onClick={props.onAcceptAllRecommendations}
               disabled={busy || view.run.status === "drafted"}
-              className="flex items-center gap-1.5 bg-gradient-to-r from-emerald-600 to-emerald-500 px-4 py-2 text-sm font-semibold text-white hover:from-emerald-700 hover:to-emerald-600 disabled:opacity-50"
+              className={cn("flex items-center gap-1.5 px-4 py-2 text-sm font-semibold disabled:opacity-50", phxButtonApproveDenseClassName)}
             >
               <CheckCircle2 aria-hidden className="h-4 w-4" />
               Accept all {highRecommendationCount} recommendations
@@ -728,7 +728,7 @@ function RunWorkspace(props: {
                   type="button"
                   onClick={props.onConfirm}
                   disabled={busy || proposals.length === 0}
-                  className="bg-gradient-to-r from-orange-600 to-orange-500 px-4 py-2 text-sm font-semibold text-white hover:from-orange-700 hover:to-orange-600 disabled:opacity-50"
+                  className="bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
                 >
                   Confirm &amp; apply
                 </button>
@@ -794,7 +794,7 @@ function RunWorkspace(props: {
             type="button"
             onClick={props.onMaterialize}
             disabled={busy || !draft.canMaterialize || view.run.status === "drafted"}
-            className="bg-gradient-to-r from-orange-600 to-orange-500 px-5 py-2 text-sm font-semibold text-white hover:from-orange-700 hover:to-orange-600 disabled:opacity-50"
+            className="bg-orange-600 px-5 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
           >
             {view.run.status === "drafted" ? "Sheet generated" : "Generate payroll sheet"}
           </button>
@@ -819,9 +819,9 @@ function Stat({
   const style = ACCENT_STYLES[accent];
   return (
     <div
-      className={`group relative overflow-hidden border bg-gradient-to-br px-4 py-4 shadow-[0_6px_20px_rgba(15,23,42,0.08)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_14px_34px_rgba(15,23,42,0.12)] ${style.border} ${style.from}`}
+      className={`group relative overflow-hidden border px-4 py-4 shadow-[0_6px_20px_rgba(15,23,42,0.08)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_14px_34px_rgba(15,23,42,0.12)] ${style.border} ${style.from}`}
     >
-      <div aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${style.bar}`} />
+      <div aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 ${style.bar}`} />
       <div aria-hidden="true" className={`pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full blur-2xl ${style.glow}`} />
       <div className="relative flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -1014,7 +1014,7 @@ function PayrollSheetTable({
     <div className="border border-slate-200 bg-white">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-900 px-4 py-2">
         <span className="flex items-center gap-2 text-sm font-semibold text-white">
-          <span aria-hidden="true" className="h-4 w-1 shrink-0 bg-gradient-to-b from-orange-500 to-amber-400" />
+          <span aria-hidden="true" className="h-4 w-1 shrink-0 bg-orange-500" />
           Payroll sheet ({employees.length})
         </span>
         <div className="flex flex-wrap items-center gap-2">
@@ -1033,7 +1033,7 @@ function PayrollSheetTable({
                 onClick={() => setStatusFilter(filter.key)}
                 className={`px-2 py-1 ${
                   statusFilter === filter.key
-                    ? "bg-gradient-to-r from-orange-600 to-orange-500 text-white"
+                    ? "bg-orange-600 text-white"
                     : "bg-slate-800 text-slate-300 hover:bg-slate-700"
                 }`}
               >

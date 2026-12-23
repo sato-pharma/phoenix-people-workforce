@@ -72,7 +72,7 @@ export function HrOnVacationToday({
     <section className="border-b border-slate-200/70 bg-white">
       <div className="px-4 py-5 sm:px-6">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="h-2 w-2 shrink-0 bg-gradient-to-r from-orange-500 to-amber-400 shadow-[0_0_8px_rgba(249,115,22,0.5)]" />
+          <span className="h-2 w-2 shrink-0 bg-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.5)]" />
           <h2 className="whitespace-nowrap text-[11px] font-black uppercase tracking-[0.16em] text-slate-950">
             On a vacation today
           </h2>

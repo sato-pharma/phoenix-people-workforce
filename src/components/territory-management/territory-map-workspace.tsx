@@ -622,7 +622,8 @@ export function TerritoryMapWorkspace({
       {/* Your scope, as a hierarchy, the moment the module opens — before picking anything. */}
       <Card className="p-4">
         <button
-          className="flex w-full items-center justify-between text-left"
+          aria-expanded={scopeOpen}
+          className="flex w-full items-center justify-between gap-3 text-left"
           onClick={() => setScopeOpen((current) => !current)}
           type="button"
         >
@@ -632,7 +633,7 @@ export function TerritoryMapWorkspace({
               Every line, region and area you can see here, and how many bricks each area carries.
             </p>
           </div>
-          <span className="text-muted-foreground text-sm">{scopeOpen ? "Hide ▲" : "Show ▼"}</span>
+          <span className="text-muted-foreground shrink-0 text-sm font-semibold">{scopeOpen ? "Hide" : "Show"}</span>
         </button>
 
         {scopeOpen ? (

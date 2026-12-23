@@ -160,7 +160,8 @@ export async function runPortalDarkThemeTests() {
   for (const [cls, label] of [
     [".bg-\\[\\#101a31\\]", "the sidebar rail"],
     [".bg-slate-900", "a slate-900 band"],
-    [".from-slate-950", "a hero gradient's dark stop"],
+    // Was .from-slate-950, a hero fade's dark stop: the fades are flat bands since 24 Dec 2026.
+    [".bg-slate-950", "a slate-950 band"],
   ] as const) {
     const line = committed.split("\n").find((l) => l.includes(`:where(html.dark) ${cls}:not(`) && /\{ (?:background-color|--tw-gradient)/.test(l));
     assert.ok(line, `${label} has a dark-mode fill rule`);
@@ -191,8 +192,8 @@ export async function runPortalDarkThemeTests() {
     "a navy-to-brown hero gradient is a flat dark ground, not a coloured wash",
   );
   assert.ok(
-    committed.includes(":where(html.dark) .\\[\\&\\>div\\]\\:from-white > div:not(:where(.phx-light-island, .phx-light-island *)) { --tw-gradient-from: #151517; }"),
-    "a white gradient set on child cards ([&>div]:from-white) turns dark too",
+    committed.includes(":where(html.dark) .\\[\\&\\>div\\]\\:bg-white > div:not(:where(.phx-light-island, .phx-light-island *)) { background-color: var(--phx-surface, #151517); }"),
+    "a white ground set on child cards ([&>div]:bg-white) turns dark too",
   );
   const bandBlock = committed.slice(committed.indexOf("}\n\n", committed.indexOf(".phx-light-island {\n  --color")) + 3);
   assert.ok(bandBlock.startsWith(":where(html.dark)") && bandBlock.slice(0, bandBlock.indexOf("}")).includes(`--color-slate-400: ${palette.BAND_GREY[400]};`), "grey words on a kept band read in the band grey, not the light page's mid-grey");

@@ -42,7 +42,7 @@ export default async function PasswordSetupPage(
               Your password is ready. Sign in with your username and the password you just created.
             </p>
             <a
-              className="mt-8 inline-flex h-12 items-center justify-center bg-gradient-to-b from-[#ff8a00] to-[#ff4d00] px-5 text-sm font-black text-white"
+              className="mt-8 inline-flex h-12 items-center justify-center bg-orange-500 px-5 text-sm font-black text-white"
               href="/login"
             >
               Go to sign in

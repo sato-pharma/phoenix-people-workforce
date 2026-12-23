@@ -372,9 +372,9 @@ function Podium({ rows, context, lineView, viewerKey }: { rows: RankBoardRow[]; 
   const icons = [Crown, Trophy, Medal];
   // Gold, silver, bronze — the same three the place chips use (rankChipClass).
   const tones = [
-    { card: "border-amber-400 bg-gradient-to-b from-amber-50 to-white", bar: "bg-amber-400", icon: "text-amber-500" },
-    { card: "border-slate-300 bg-gradient-to-b from-slate-50 to-white", bar: "bg-slate-300", icon: "text-slate-400" },
-    { card: "border-orange-300 bg-gradient-to-b from-orange-50 to-white", bar: "bg-orange-300", icon: "text-orange-400" },
+    { card: "border-amber-400 bg-amber-50", bar: "bg-amber-400", icon: "text-amber-500" },
+    { card: "border-slate-300 bg-slate-50", bar: "bg-slate-300", icon: "text-slate-400" },
+    { card: "border-orange-300 bg-orange-50", bar: "bg-orange-300", icon: "text-orange-400" },
   ];
   return (
     <div className="overflow-hidden border border-slate-200 bg-white" role="region" aria-label="Top three">

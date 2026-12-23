@@ -222,7 +222,7 @@ export function CeoHeroIdentity({
               `border-radius: 0px` on the live page. The class is gone rather than overridden,
               because every card, chip and tile in this shell is sharp and a single round badge
               would be exactly the one-off look the owner's rule forbids. */}
-          <div className="relative flex h-28 w-28 items-center justify-center border border-orange-400/40 bg-gradient-to-br from-orange-500/30 via-orange-400/10 to-white/5 shadow-[0_16px_40px_rgba(249,115,22,0.28)] sm:h-32 sm:w-32 lg:h-40 lg:w-40">
+          <div className="relative flex h-28 w-28 items-center justify-center border border-orange-400/40 bg-orange-500/15 shadow-[0_16px_40px_rgba(249,115,22,0.28)] sm:h-32 sm:w-32 lg:h-40 lg:w-40">
             <span className="text-[2.25rem] font-black tracking-tight text-orange-50 sm:text-[2.75rem] lg:text-[3.25rem]">
               {initials}
             </span>

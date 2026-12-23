@@ -138,7 +138,7 @@ function chartAxisProps() {
 function sectionTitle(kicker: string, title: string) {
   return (
     <div className="mb-2 flex items-center gap-3">
-      <div className="h-8 w-[3px] rounded-full bg-gradient-to-b from-orange-400 to-orange-600" />
+      <div className="h-8 w-[3px] rounded-full bg-orange-500" />
       <div>
         <p className="text-phx-sm font-bold uppercase tracking-[0.18em] text-orange-500">{kicker}</p>
         <h2 className="mt-0.5 text-[22px] font-semibold leading-tight tracking-tight text-slate-900">{title}</h2>
@@ -155,7 +155,7 @@ function EmptyStateCard({
   title: string;
 }) {
   return (
-    <Card className="rounded border border-slate-200/90 bg-gradient-to-br from-white to-slate-50/50 p-10 text-center shadow-[0_12px_34px_rgba(15,23,42,0.05)]">
+    <Card className="rounded border border-slate-200/90 bg-white p-10 text-center shadow-[0_12px_34px_rgba(15,23,42,0.05)]">
       <p className="mt-4 text-phx-sm font-bold uppercase tracking-[0.16em] text-slate-500">{title}</p>
       <p className="mt-2 text-sm text-slate-600">{message}</p>
     </Card>
@@ -173,7 +173,7 @@ function MetricCard({
 }) {
   return (
     <div
-      className="group relative overflow-hidden rounded border border-slate-200/90 bg-gradient-to-br from-white to-slate-50/50 px-4 py-3 shadow-[0_4px_14px_rgba(15,23,42,0.04)] transition-all duration-160 ease-out hover:-translate-y-px hover:shadow-md hover:border-slate-300"
+      className="group relative overflow-hidden rounded border border-slate-200/90 bg-white px-4 py-3 shadow-[0_4px_14px_rgba(15,23,42,0.04)] transition-all duration-160 ease-out hover:-translate-y-px hover:shadow-md hover:border-slate-300"
       title={tooltip}
     >
       <div className="flex items-center gap-1.5 text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">

@@ -2868,7 +2868,7 @@ export function EmployeeManagement({
             description="Access and manage comprehensive employee records with real-time filters."
             title="Workforce Directory"
           >
-            <div className="h-1 w-full bg-gradient-to-r from-phx-accent via-[#3B82F6] to-[#8B5CF6] opacity-80" />
+            <div className="h-1 w-full bg-phx-accent opacity-80" />
             <div className="border-b border-phx-line bg-white px-4 py-3">
               <div
                 aria-label="Employee directory views"
@@ -3414,9 +3414,9 @@ export function EmployeeManagement({
             className="h-full w-full max-w-[640px] overflow-hidden rounded-l-3xl border-l border-phx-line bg-white shadow-[-24px_0_60px_rgba(15,23,42,0.15)] flex flex-col transition-transform duration-300 translate-x-0"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-phx-line bg-gradient-to-r from-phx-paper to-white px-6 py-5">
+            <div className="flex items-center justify-between border-b border-phx-line bg-phx-paper px-6 py-5">
               <div className="flex items-center gap-4">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-phx-accent to-[#FB923C] text-white shadow-lg shadow-orange-200">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-phx-accent text-white shadow-lg shadow-orange-200">
                   <span className="text-lg font-bold">{masterDetailsEmployee.displayName.charAt(0).toUpperCase()}</span>
                 </div>
                 <div>
@@ -3640,7 +3640,7 @@ export function EmployeeManagement({
             className="h-full w-full max-w-[680px] overflow-hidden rounded-l-3xl border-l border-phx-line bg-white shadow-[-24px_0_60px_rgba(15,23,42,0.15)] flex flex-col transition-transform duration-300 translate-x-0"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-phx-line bg-gradient-to-r from-phx-paper to-white px-6 py-5">
+            <div className="flex items-center justify-between border-b border-phx-line bg-phx-paper px-6 py-5">
               <div>
                 <h2 className="text-xl font-bold tracking-tight text-phx-ink" id="form-drawer-title">
                   {editingHrId ? "Employee Profile" : "New Employee Onboarding"}
@@ -4472,7 +4472,7 @@ export function EmployeeManagement({
               </div>
             </div>
 
-            <div className="border-t border-phx-line bg-gradient-to-r from-phx-paper to-white px-6 py-4 flex justify-between items-center">
+            <div className="border-t border-phx-line bg-phx-paper px-6 py-4 flex justify-between items-center">
               <div className="text-xs text-phx-ink-faint">
                 {editingHrId ? "Editing existing master record" : "Creating new employee record"}
               </div>

@@ -84,7 +84,7 @@ const months = [
 function HrCalendarPageShell({ children }: { children: ReactNode }) {
   return (
     <div className="relative overflow-hidden rounded-[34px] border border-[#FED7AA]/80 bg-[radial-gradient(circle_at_10%_0%,rgba(249,115,22,0.13),transparent_34%),linear-gradient(135deg,#FFF7ED_0%,#F8FAFC_44%,#FFFFFF_100%)] p-4 shadow-[0_30px_110px_rgba(15,23,42,0.11)] sm:p-5">
-      <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-phx-accent/45 to-transparent" />
+      <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-phx-accent/45" />
       <div className="relative space-y-6">{children}</div>
     </div>
   );

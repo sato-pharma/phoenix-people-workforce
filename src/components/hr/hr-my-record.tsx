@@ -137,10 +137,10 @@ export function HrMyRecord({ record }: { record: HrPersonalRecord }) {
 
   return (
     <section className="border-t border-slate-100" id="hr-group-my-record">
-      <div className="flex items-start gap-3 border-b border-slate-200/70 bg-gradient-to-b from-white to-slate-50/60 px-5 py-4">
+      <div className="flex items-start gap-3 border-b border-slate-200/70 bg-white px-5 py-4">
         {/* Slate, not orange. Every other section header on this page is a company function; this
             badge is the one that says "this part is about you". */}
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-gradient-to-br from-slate-50 to-slate-100 text-slate-600">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-slate-50 text-slate-600">
           <UserRound aria-hidden="true" className="h-4 w-4" />
         </span>
         <div className="min-w-0 flex-1">

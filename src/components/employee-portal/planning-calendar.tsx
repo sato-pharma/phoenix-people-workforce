@@ -167,8 +167,8 @@ function PlanningMetric({
   value: number;
 }) {
   return (
-    <div className={`rounded-sm border p-4 ${tone === "info" ? "border-sky-100 bg-sky-50/60" : "border-slate-200 bg-slate-50/60"}`}>
-      <p className="text-3xl font-black text-slate-950">{value}</p>
+    <div className={`rounded-sm border p-3 sm:p-4 ${tone === "info" ? "border-sky-100 bg-sky-50/60" : "border-slate-200 bg-slate-50/60"}`}>
+      <p className="text-2xl font-black tabular-nums text-slate-950 sm:text-3xl">{value}</p>
       <p className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">{label}</p>
     </div>
   );
@@ -451,7 +451,7 @@ export function PlanningCalendar({
 
       {/* ── Header + Metrics ── */}
       <section className="overflow-hidden rounded-sm bg-white shadow-lg ring-1 ring-slate-200/60">
-        <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 px-6 py-5">
+        <div className="bg-slate-950 px-6 py-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -528,7 +528,7 @@ export function PlanningCalendar({
           </div>
         </div>
 
-        <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 p-3 sm:gap-3 sm:p-4 xl:grid-cols-4">
           <PlanningMetric label="Plan entries" value={summary.planCount} />
           <PlanningMetric label="Planning owners" value={summary.submittedOwnerCount} />
           <PlanningMetric label="Chain visits" tone={summary.conflictCount > 0 ? "info" : "neutral"} value={summary.conflictCount} />

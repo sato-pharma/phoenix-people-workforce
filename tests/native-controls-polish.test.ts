@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -154,4 +154,28 @@ export function runNativeControlsPolishTests() {
     // Not `[^>]*`: the switch's own `onChange={(value) => …}` holds a `>`.
     assert.match(stripComments(read(hold)), /<Switch\b[\s\S]{0,300}?tone="danger"/, `${hold}: a salary hold keeps the red switch`);
   }
+  // ── Flat colour (owner, 22 Oct 2026: nothing may look machine-made). About 250 cards, tiles, bars and
+  //    hairlines faded from one tint into the next until 24 Dec 2026. A new fade is refused; the ones that
+  //    stay are named here with their reason.
+  const fadesThatStay = new Map([
+    ["src/components/admin/admin-design-tokens.ts", "the one hairline of the page header"],
+    ["src/components/auth/premium-login-page.tsx", "the login page he approved"],
+    ["src/components/phoenix-crm/ui.tsx", "his full-day mark, pinned in tests/phoenix-crm-plan-board.test.ts"],
+    ["src/components/phoenix-crm/plan-day-panel.tsx", "his full-day mark on the open day, pinned beside it"],
+  ]);
+  const fades: string[] = [];
+  const walk = (directory: string) => {
+    for (const entry of readdirSync(fileURLToPath(new URL(`../${directory}`, import.meta.url)), { withFileTypes: true })) {
+      const file = `${directory}/${entry.name}`;
+      if (entry.isDirectory()) walk(file);
+      else if (/\.tsx?$/.test(entry.name) && /\bbg-(?:gradient|linear)-to-/.test(stripComments(read(file)))) fades.push(file);
+    }
+  };
+  walk("app");
+  walk("src/components");
+  assert.deepEqual(
+    fades.filter((file) => !fadesThatStay.has(file)),
+    [],
+    "a card, a tile, a bar or a hairline is one flat house colour, never a fade",
+  );
 }

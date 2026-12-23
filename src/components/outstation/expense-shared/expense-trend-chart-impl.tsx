@@ -35,8 +35,8 @@ export function ExpenseTrendChart({ trend }: { trend: PayrollExpenseTrendPoint[]
 
   return (
     <div className="overflow-hidden rounded-[18px] border border-phx-line bg-white shadow-[0_18px_46px_rgba(15,23,42,0.08)]">
-      <div className="flex items-center gap-2.5 border-b border-slate-200/80 bg-gradient-to-b from-white to-slate-50/50 px-5 py-4">
-        <span className="h-2 w-2 rounded-full bg-gradient-to-r from-orange-500 to-amber-400 shadow-[0_0_8px_rgba(249,115,22,0.5)]" />
+      <div className="flex items-center gap-2.5 border-b border-slate-200/80 bg-white px-5 py-4">
+        <span className="h-2 w-2 rounded-full bg-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.5)]" />
         <div>
           <h2 className="text-base font-black tracking-tight text-slate-900">Monthly spend trend</h2>
           <p className="text-xs text-slate-500">Claimed outstation expense by payout period.</p>

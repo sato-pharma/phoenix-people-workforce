@@ -317,8 +317,8 @@ function Tile({
         aria-hidden="true"
         className={`pointer-events-none absolute inset-x-0 top-0 h-[3px] ${
           warn
-            ? "bg-gradient-to-r from-amber-400/0 via-amber-500/80 to-amber-400/0"
-            : "bg-gradient-to-r from-orange-500/0 via-orange-400/80 to-orange-500/0"
+            ? "bg-amber-500/80"
+            : "bg-orange-400/80"
         }`}
       />
       <p className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">{label}</p>

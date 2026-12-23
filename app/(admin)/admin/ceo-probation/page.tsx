@@ -41,7 +41,7 @@ export default async function CeoProbationPage() {
               href={module.href}
               key={module.href}
             >
-              <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-orange-500 via-orange-400 to-amber-300 opacity-70 transition-opacity duration-200 group-hover:opacity-100" />
+              <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-orange-500 opacity-70 transition-opacity duration-200 group-hover:opacity-100" />
               <span className="flex h-11 w-11 items-center justify-center bg-orange-50 text-orange-700 ring-1 ring-orange-200/70">
                 <Icon aria-hidden="true" className="h-5 w-5" />
               </span>

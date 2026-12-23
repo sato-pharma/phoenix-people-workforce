@@ -209,7 +209,7 @@ export function LoginSecurityPanel({ overview: initialOverview }: { overview: Lo
     <section className="@container space-y-5" id="login-security">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex items-start gap-3">
-          <span aria-hidden="true" className="mt-1 h-9 w-1.5 shrink-0 bg-gradient-to-b from-orange-500 to-amber-400" />
+          <span aria-hidden="true" className="mt-1 h-9 w-1.5 shrink-0 bg-orange-500" />
           <div>
             <p className="text-phx-xs font-bold uppercase tracking-[0.22em] text-orange-600">Sign-in protection</p>
             <h2 className="mt-1 text-xl font-bold tracking-[-0.025em] text-slate-950">Login security</h2>

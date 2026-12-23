@@ -43,7 +43,7 @@ import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-wo
 
 const fieldClassName  = phxFieldClassName;
 const labelClassName = phxLabelTextClassName;
-const mutedPanelClassName = "rounded-xl border border-slate-200/90 bg-gradient-to-br from-white via-slate-50/70 to-white shadow-[0_12px_28px_rgba(15,23,42,0.06)]";
+const mutedPanelClassName = "rounded-xl border border-slate-200/90 bg-white shadow-[0_12px_28px_rgba(15,23,42,0.06)]";
 const sectionTitleClassName = "text-sm font-black tracking-tight text-slate-950";
 
 type Props = {
@@ -194,14 +194,14 @@ function previewToneClasses(status: string) {
     return {
       accent: "bg-emerald-500",
       badge: "border-emerald-200 bg-emerald-50 text-emerald-700",
-      surface: "border-emerald-200/80 bg-gradient-to-br from-emerald-50 via-white to-white",
+      surface: "border-emerald-200/80 bg-emerald-50",
     };
   }
   if (status === "Late" || status === "Short day") {
     return {
       accent: "bg-orange-500",
       badge: "border-orange-200 bg-orange-50 text-orange-700",
-      surface: "border-orange-200/80 bg-gradient-to-br from-orange-50 via-white to-white",
+      surface: "border-orange-200/80 bg-orange-50",
     };
   }
   return {
@@ -742,7 +742,7 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
               </div>
             </div>
 
-            <aside className="border-t border-slate-100 bg-gradient-to-br from-slate-950 via-slate-900 to-black p-5 text-white xl:border-l xl:border-t-0">
+            <aside className="border-t border-slate-100 bg-slate-950 p-5 text-white xl:border-l xl:border-t-0">
               <div className="flex items-center gap-2 text-phx-xs font-black uppercase tracking-[0.18em] text-orange-200">
                 <BadgeCheck className="h-4 w-4" />
                 Draft Snapshot
@@ -818,7 +818,7 @@ export function AttendancePoliciesManager({ canUpdate, initialData, initialError
             ) : null}
             <div className="space-y-3">
               {form.rules.map((rule, index) => (
-                <div className="rounded-xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-4 shadow-[0_10px_24px_rgba(15,23,42,0.05)]" key={index}>
+                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-[0_10px_24px_rgba(15,23,42,0.05)]" key={index}>
                   <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-center gap-3">
                       <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-950 text-xs font-black text-white">{index + 1}</span>

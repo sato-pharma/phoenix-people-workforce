@@ -169,7 +169,7 @@ function ChartCard({
       className={`rounded-2xl border border-slate-200/90 bg-white/95 p-5 shadow-[0_12px_30px_rgba(15,23,42,0.06)] ${className ?? ""}`}
     >
       <div className="mb-4 flex items-center gap-2.5">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-orange-50 to-orange-100 text-orange-600">
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-50 text-orange-600">
           {icon}
         </span>
         <div>

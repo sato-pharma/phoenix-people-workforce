@@ -276,8 +276,8 @@ export function TalentAcquisitionCalendar({
 
   return (
     <section className="border-t border-slate-100" id="hr-group-calendar">
-      <div className="flex flex-wrap items-start gap-3 border-b border-slate-200/70 bg-gradient-to-b from-white to-slate-50/60 px-5 py-4">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-orange-200 bg-gradient-to-br from-orange-50 to-orange-100 text-orange-600 shadow-[0_4px_10px_rgba(249,115,22,0.14)]">
+      <div className="flex flex-wrap items-start gap-3 border-b border-slate-200/70 bg-white px-5 py-4">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-orange-200 bg-orange-50 text-orange-600 shadow-[0_4px_10px_rgba(249,115,22,0.14)]">
           <CalendarDays aria-hidden="true" className="h-4 w-4" />
         </span>
         <div className="min-w-0 flex-1">

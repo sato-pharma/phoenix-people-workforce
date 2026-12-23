@@ -1667,7 +1667,7 @@ function BarRows({
               }}
             >
               <div
-                className="phoenix-bar-fill h-2 rounded-full bg-gradient-to-r from-primary to-orange-300"
+                className="phoenix-bar-fill h-2 rounded-full bg-primary"
                 style={{
                   width: `${Math.max((row.value / max) * 100, row.value > 0 ? 4 : 0)}%`,
                 }}
@@ -3054,7 +3054,7 @@ function PayrollScoringPanel({
               </div>
               <div className="h-2 rounded-full bg-phx-line">
                 <div
-                  className="phoenix-bar-fill h-2 rounded-full bg-gradient-to-r from-orange-400 to-amber-300"
+                  className="phoenix-bar-fill h-2 rounded-full bg-orange-400"
                   style={{ width: `${clamp(component.score)}%` }}
                 />
               </div>
@@ -3143,7 +3143,7 @@ function ExecutiveActionPanel({
     (readiness >= 85 ? "Approve payroll when governance review is complete." : "Review payroll analysis signals before approval.");
 
   return (
-    <Card className="overflow-hidden border-orange-200 bg-gradient-to-br from-white via-white to-orange-50/55">
+    <Card className="overflow-hidden border-orange-200 bg-white">
       <div className="grid gap-5 xl:grid-cols-[0.72fr_1fr_1fr]">
         <div className="rounded-2xl border border-phx-line bg-white p-5 shadow-[0_0_32px_rgba(249,115,22,0.12)]">
           <p className="text-xs font-bold uppercase tracking-[0.22em] text-phx-accent">

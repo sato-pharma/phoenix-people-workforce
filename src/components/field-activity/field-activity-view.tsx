@@ -22,6 +22,7 @@ import { Card } from "@/components/ui/card";
 import { formatVisitCountSplit, type VisitCountSplit } from "@/lib/crm/visit-count-buckets";
 import { legDistanceLabel, loggingWindowNote, stopLogNote } from "@/lib/field-activity/format";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { plural } from "@/lib/format/plural";
 import { readFailureMessage } from "@/lib/http/connection-words";
 
 type Subject = {
@@ -482,6 +483,8 @@ export function FieldActivityView({
   defaultTo: string;
 }) {
   const [subjects, setSubjects] = useState<Subject[]>([]);
+  // "0 people in your scope" is a claim, so it waits for the answer.
+  const [subjectsRead, setSubjectsRead] = useState(false);
   const [scopeLabel, setScopeLabel] = useState("");
   const [search, setSearch] = useState("");
   const [hrId, setHrId] = useState("");
@@ -501,6 +504,7 @@ export function FieldActivityView({
         if (!active) return;
         if (payload.success) {
           setSubjects(payload.data.subjects ?? []);
+          setSubjectsRead(true);
           setScopeLabel(payload.data.scopeLabel ?? "");
         } else {
           setError(payload.message ?? "Could not load the people you can report on.");
@@ -638,7 +642,7 @@ export function FieldActivityView({
               className={`${phxFieldClassName} mt-1`}
               list="field-activity-people"
               onChange={(event) => pick(event.target.value)}
-              placeholder={`Type a name, job title, line or area — ${subjects.length} in your scope`}
+              placeholder="Name, job title, line or area"
               value={search}
             />
             {/* The browser's own combo list: it opens on focus and narrows as he types. */}
@@ -652,7 +656,11 @@ export function FieldActivityView({
                 ? `Selected: ${picked.name}${picked.lineName ? ` · ${picked.lineName}` : ""}${picked.regionName ? ` · ${picked.regionName}` : ""}`
                 : search.trim()
                   ? `${filtered.length} match${filtered.length === 1 ? "" : "es"} — keep typing or pick one from the list`
-                  : `${subjects.length} people in your scope`}
+                  : subjectsRead
+                    ? `${subjects.length} ${plural(subjects.length, "person", "people")} in your scope`
+                    : error
+                      ? "The people in your scope could not be read."
+                      : "Reading the people in your scope…"}
             </span>
           </label>
           <label className="block">

@@ -74,7 +74,7 @@ function ChartCard({ chart }: { chart: HrCommandChart }) {
 
   return (
     <figure className="min-w-0 border border-slate-200 bg-white">
-      <figcaption className="border-b border-slate-200/70 bg-gradient-to-b from-white to-slate-50/60 px-4 py-3">
+      <figcaption className="border-b border-slate-200/70 bg-white px-4 py-3">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5">
           <span className="break-words text-[11px] font-black uppercase tracking-[0.14em] text-slate-950">
             {chart.title}

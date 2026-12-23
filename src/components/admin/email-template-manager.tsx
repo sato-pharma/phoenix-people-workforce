@@ -934,7 +934,7 @@ export function EmailTemplateManager({
                     title="Shown under the title in the dark header, and as the inbox preview snippet. Leave empty to use the standard line."
                     value={draft.previewText}
                   />
-                  <div className="mt-4 h-[3px] w-24 bg-gradient-to-r from-[#FB923C] via-phx-accent to-[#FED7AA]" />
+                  <div className="mt-4 h-[3px] w-24 bg-phx-accent" />
                 </div>
                 <div className="bg-white">
                   <div className="px-5 pt-4" style={{ fontFamily: "Arial, Helvetica, sans-serif" }}>

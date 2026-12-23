@@ -141,7 +141,7 @@ function PeriodFilterBar({ dateFrom, dateTo }: { dateFrom: string; dateTo: strin
           </button>
         ))}
       </div>
-      <span className="h-9 w-px bg-slate-200" />
+      <span aria-hidden className="hidden h-9 w-px bg-slate-200 sm:block" />
       <label className="flex flex-col gap-1 text-phx-sm font-bold uppercase tracking-wider text-slate-500">
         From
         <input

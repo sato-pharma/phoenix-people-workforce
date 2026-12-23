@@ -40,7 +40,7 @@ export function MyRequestsList({ initialId, initialModule, items }: Props) {
   if (items.length === 0) {
     return (
       <div className={`flex min-h-[420px] flex-col items-center justify-center gap-5 p-12 text-center ${adminPanelClassName}`}>
-        <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-slate-50 to-slate-100 text-slate-400 ring-1 ring-slate-200/70 shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
+        <div className="flex h-20 w-20 items-center justify-center rounded-full bg-slate-50 text-slate-400 ring-1 ring-slate-200/70 shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
           <ClipboardList className="h-9 w-9" />
         </div>
         <div>
@@ -56,7 +56,7 @@ export function MyRequestsList({ initialId, initialModule, items }: Props) {
   if (initialId && !linkedItem) {
     return (
       <div className={`flex min-h-[420px] flex-col items-center justify-center gap-5 p-12 text-center ${adminPanelClassName}`}>
-        <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-amber-50 to-amber-100 text-amber-500 ring-1 ring-amber-200/70 shadow-[0_12px_30px_rgba(245,158,11,0.12)]">
+        <div className="flex h-20 w-20 items-center justify-center rounded-full bg-amber-50 text-amber-500 ring-1 ring-amber-200/70 shadow-[0_12px_30px_rgba(245,158,11,0.12)]">
           <ClipboardList className="h-9 w-9" />
         </div>
         <div>

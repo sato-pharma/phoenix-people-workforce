@@ -322,7 +322,7 @@ function Avatar({
   return (
     <span
       aria-hidden
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-slate-700 to-slate-900 text-phx-xs font-black text-white"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-phx-xs font-black text-white"
     >
       {initials(name)}
     </span>
@@ -588,8 +588,8 @@ function ManagerLane({
   // Filled seats are dark slate, vacant seats warm orange — shared by the header row and the
   // Edit/Resign strip under it.
   const headerSurface = isVacantManagerSeat
-    ? "bg-gradient-to-r from-orange-50 to-orange-100/60 text-slate-800"
-    : "bg-gradient-to-br from-slate-800 to-slate-950 text-white";
+    ? "bg-orange-50 text-slate-800"
+    : "bg-slate-900 text-white";
 
   return (
     <div className="min-w-0 overflow-hidden border border-slate-200 bg-white shadow-[0_2px_12px_rgba(15,23,42,0.06)] transition-shadow duration-300 hover:shadow-[0_10px_28px_rgba(15,23,42,0.1)]">
@@ -764,9 +764,9 @@ function SpineNode({
   const cardClass = cn(
     "relative w-full max-w-md border px-4 py-3 text-center transition-shadow duration-300",
     tone === "dark"
-      ? "border-slate-900 bg-gradient-to-br from-slate-800 to-slate-950 text-white shadow-[0_16px_36px_rgba(15,23,42,0.35)]"
+      ? "border-slate-900 bg-slate-900 text-white shadow-[0_16px_36px_rgba(15,23,42,0.35)]"
       : tone === "leader"
-        ? "border-orange-300 bg-gradient-to-r from-orange-50 via-orange-50/70 to-orange-50 shadow-[0_10px_26px_rgba(249,115,22,0.14)]"
+        ? "border-orange-300 bg-orange-50 shadow-[0_10px_26px_rgba(249,115,22,0.14)]"
         : "border-slate-200 bg-white shadow-sm",
   );
 
@@ -856,11 +856,11 @@ const TONE_ACCENT: Record<KpiTone, string> = {
 };
 
 const TONE_ICON: Record<KpiTone, string> = {
-  amber: "bg-gradient-to-br from-amber-50 to-amber-100 text-amber-600 ring-amber-200",
-  emerald: "bg-gradient-to-br from-emerald-50 to-emerald-100 text-emerald-600 ring-emerald-200",
-  orange: "bg-gradient-to-br from-orange-50 to-orange-100 text-orange-600 ring-orange-200",
-  sky: "bg-gradient-to-br from-sky-50 to-sky-100 text-sky-600 ring-sky-200",
-  slate: "bg-gradient-to-br from-slate-50 to-slate-100 text-slate-600 ring-slate-200",
+  amber: "bg-amber-50 text-amber-600 ring-amber-200",
+  emerald: "bg-emerald-50 text-emerald-600 ring-emerald-200",
+  orange: "bg-orange-50 text-orange-600 ring-orange-200",
+  sky: "bg-sky-50 text-sky-600 ring-sky-200",
+  slate: "bg-slate-50 text-slate-600 ring-slate-200",
 };
 
 const TONE_GLOW: Record<KpiTone, string> = {
@@ -988,11 +988,11 @@ function CompletionBar({
             role="img"
           >
             <div
-              className="bg-gradient-to-r from-emerald-500 to-emerald-400"
+              className="bg-emerald-500"
               style={{ width: `${filledPct}%`, minWidth: actual > 0 ? "3px" : "0" }}
             />
             <div
-              className="bg-gradient-to-r from-orange-400 to-orange-500"
+              className="bg-orange-500"
               style={{ width: `${vacantPct}%`, minWidth: vacant > 0 ? "3px" : "0" }}
             />
           </div>
@@ -1529,7 +1529,7 @@ function OrgChartTreeBody({
                     textClassName="text-orange-700"
                   />
                   <div className="overflow-hidden rounded-xl border border-orange-200 bg-white shadow-[0_2px_12px_rgba(15,23,42,0.06)]">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-orange-200 bg-gradient-to-r from-orange-100/60 via-orange-50 to-orange-100/60 px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-orange-200 bg-orange-50 px-4 py-3">
                       {(() => {
                         const rsmInner = (
                           <>

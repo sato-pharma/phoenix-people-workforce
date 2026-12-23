@@ -459,16 +459,16 @@ export function CommandBand({
           // minimum flex width drops to 0, so the nowrap figure stopped setting the floor and the
           // cards packed at their 13rem basis and CUT the money — "EGP 1,234,567" on a 768px tablet,
           // "EGP 486,000" on Make It Happen at 1280px. Nothing inside a card needs clipping.
-          <div className="flex flex-wrap gap-3.5 [&>div]:relative [&>div]:flex-1 [&>div]:basis-[13rem] [&>div]:border [&>div]:border-slate-200/80 [&>div]:border-l-[3px] [&>div]:border-l-orange-500 [&>div]:bg-gradient-to-b [&>div]:from-white [&>div]:to-slate-50/70 [&>div]:px-4 [&>div]:py-3.5 [&>div]:shadow-[0_1px_2px_rgba(15,23,42,0.04),0_10px_28px_rgba(15,23,42,0.06)] [&>div]:transition-transform [&>div]:duration-200 hover:[&>div]:-translate-y-0.5">
+          <div className="flex flex-wrap gap-3.5 [&>div]:relative [&>div]:flex-1 [&>div]:basis-[13rem] [&>div]:border [&>div]:border-slate-200/80 [&>div]:border-l-[3px] [&>div]:border-l-orange-500 [&>div]:bg-white [&>div]:px-4 [&>div]:py-3.5 [&>div]:shadow-[0_1px_2px_rgba(15,23,42,0.04),0_10px_28px_rgba(15,23,42,0.06)] [&>div]:transition-transform [&>div]:duration-200 hover:[&>div]:-translate-y-0.5">
             {stats}
           </div>
         ) : null}
         {ring || aside || footer ? (
-          <section className="relative overflow-hidden border border-slate-200/90 bg-gradient-to-b from-white to-slate-50/40 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_20px_48px_rgba(15,23,42,0.08)]">
+          <section className="relative overflow-hidden border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_20px_48px_rgba(15,23,42,0.08)]">
             {/* Premium orange accent rail — echoes the navy hero's orange top rule. */}
             <span
               aria-hidden
-              className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-orange-500 via-orange-400 to-transparent"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-orange-500"
             />
             {footer ? (
               <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 bg-white/60 px-4 py-3">{footer}</div>
