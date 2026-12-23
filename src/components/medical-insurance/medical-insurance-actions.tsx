@@ -18,7 +18,8 @@ import { cn } from "@/lib/utils";
 
 import { cellClassName, downloadPosted, headerClassName, postJsonAnswer, SaveError, sendJson, textLinkClassName, useSave } from "./medical-insurance-parts";
 
-type Props = { canCreate: boolean; canEdit: boolean; canExport: boolean; view: MedicalInsuranceView };
+/** `canSend` is the money seat: the two Send buttons email Libano-Suisse under the owner's name, so only he sees them. */
+type Props = { canCreate: boolean; canEdit: boolean; canExport: boolean; canSend: boolean; view: MedicalInsuranceView };
 
 const KIND_WORDS: Record<MedicalInsuranceActionKind, string> = { add: "Add", remove: "Remove", review: "Check" };
 const KIND_TONE: Record<MedicalInsuranceActionKind, string> = { add: "text-phx-ok", remove: "text-phx-warn", review: "text-phx-ink-soft" };
@@ -57,7 +58,7 @@ function missingOf(action: MedicalInsuranceAction): string[] {
   return action.kind === "add" ? action.missing ?? [] : [];
 }
 
-export function MedicalInsuranceActionsTab({ canCreate, canEdit, canExport, view }: Props) {
+export function MedicalInsuranceActionsTab({ canCreate, canEdit, canExport, canSend, view }: Props) {
   const router = useRouter();
   const [filter, setFilter] = React.useState<MedicalInsuranceActionKind | "all">("all");
   const [openKey, setOpenKey] = React.useState<string | null>(null);
@@ -302,7 +303,7 @@ export function MedicalInsuranceActionsTab({ canCreate, canEdit, canExport, view
               note="Each person goes with the deletion date beside them, as far back as Libano-Suisse accepts unless you change it. An employee's spouse and children on the policy are listed with them, on the same date, one row each."
               onClear={() => clearKind("remove")}
               onExport={() => void exportFile("deletions")}
-              onSend={(test) => askToSend({ kind: "deletions", test })}
+              onSend={canSend ? (test) => askToSend({ kind: "deletions", test }) : undefined}
               onTickAll={() => tickAll("remove")}
               title="Deletions"
             />
@@ -315,7 +316,7 @@ export function MedicalInsuranceActionsTab({ canCreate, canEdit, canExport, view
               note="Date of birth, ID number, sex and mobile come from each employee's record. Their staff number is their HR number."
               onClear={() => clearKind("add")}
               onExport={() => void exportFile("additions")}
-              onSend={(test) => askToSend({ kind: "additions", test })}
+              onSend={canSend ? (test) => askToSend({ kind: "additions", test }) : undefined}
               onTickAll={() => tickAll("add")}
               title="Additions"
             />
@@ -495,8 +496,8 @@ function EdiPanel(props: {
   note: string;
   onClear: () => void;
   onExport: () => void;
-  /** `true` is Send test: the same email, to the owner alone. */
-  onSend: (test: boolean) => void;
+  /** `true` is Send test: the same email, to the owner alone. Absent for a seat that may not send. */
+  onSend?: (test: boolean) => void;
   onTickAll: () => void;
   title: string;
 }) {
@@ -514,13 +515,17 @@ function EdiPanel(props: {
           <Download className="h-4 w-4" />
           {props.busy ? "Building the file" : `Export ${props.title.toLowerCase()} (${props.count})`}
         </Button>
-        <button className={toolButtonClassName} disabled={cannotSend} onClick={() => props.onSend(true)} type="button">
-          Send test to me
-        </button>
-        <Button className="h-9 gap-2" disabled={cannotSend} onClick={() => props.onSend(false)} variant="outline">
-          <Send className="h-4 w-4" />
-          Send to Libano-Suisse
-        </Button>
+        {props.onSend ? (
+          <>
+            <button className={toolButtonClassName} disabled={cannotSend} onClick={() => props.onSend?.(true)} type="button">
+              Send test to me
+            </button>
+            <Button className="h-9 gap-2" disabled={cannotSend} onClick={() => props.onSend?.(false)} variant="outline">
+              <Send className="h-4 w-4" />
+              Send to Libano-Suisse
+            </Button>
+          </>
+        ) : null}
       </div>
       {props.blocked ? <p className="break-words text-phx-xs font-bold text-phx-warn">{props.blocked}</p> : null}
     </div>
