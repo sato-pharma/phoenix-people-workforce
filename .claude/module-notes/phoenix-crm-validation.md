@@ -7,7 +7,7 @@ The memory notes filed under `phoenix-crm-validation`; its rules are in `.claude
 
 - `a-dotall-regex-flag-is-refused-by-the-es2017-target`
 - `crm-validation-audit-owner-decisions-2026-11-14`
-- `omar-approvals-restored-2026-11-20`
+- `owner-approvals-restored-2026-11-20`
 - `phoenix-camera-stays-its-own-app`
 - `the-one-by-one-review-phone-fix-is-parked-on-its-own-branch`
 - `trusted-point-list-recipe-rides-in-the-next-phoenix-crm-pr`

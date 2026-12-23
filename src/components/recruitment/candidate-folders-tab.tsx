@@ -59,7 +59,7 @@ import {
   adminHeroActionSecondaryClassName,
 } from "@/components/admin/admin-design-tokens";
 import { RecruitmentEmptyState, RecruitmentPanel } from "@/components/recruitment/recruitment-premium";
-import { phxButtonAccentClassName, phxButtonGhostClassName } from "@/components/ui/form-tokens";
+import { phxButtonAccentClassName } from "@/components/ui/form-tokens";
 import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /**

@@ -438,8 +438,28 @@ export const TEMPLATE_EXISTING_COLUMNS: readonly { key: TemplateExistingColumnKe
   { aliases: ["phoenix id"], key: "customerId", label: "Phoenix id", width: 38 },
 ];
 
-/** The two tokens the "Already on the list" sheet must carry for the upload to read its hours. */
-export const TEMPLATE_EXISTING_REQUIRED_KEYS: readonly TemplateExistingColumnKey[] = ["name", "daysAndHours"];
+/**
+ * The tokens the "Already on the list" sheet must carry. Every download writes them, an empty territory's included,
+ * so a sheet without the "Phoenix id" was downloaded before 23 Dec 2026 and the whole upload is refused.
+ */
+export const TEMPLATE_EXISTING_REQUIRED_KEYS: readonly TemplateExistingColumnKey[] = ["name", "daysAndHours", "customerId"];
+
+/**
+ * What the person uploading an old sheet reads, line breaks kept on the screen (owner, 24 Dec 2026: "block him next
+ * time and show him this message"). The reading rules it states are `list-sheet-hours.ts`'s own.
+ */
+export const TEMPLATE_OLD_SHEET_MESSAGE = [
+  "This sheet is an old one, so nothing was loaded from it.",
+  "The customer list sheet in Phoenix CRM was updated on 23 December 2026. Please stop using sheets downloaded earlier and download a new one for each territory: open \"Load a customer list\", pick the territory, then press \"Download the template\". Rows already filled on the old Customers sheet can be copied onto the new one.",
+  "Why: when two waiting customers on one list have the same name, an old sheet can give one of them the other's hours. The new sheet tells them apart.",
+  [
+    "When filling \"Days and hours\":",
+    "• Write AM or PM on both times when a clinic runs past noon: \"Sat 11 AM - 1 PM\", not \"Sat 11-1 PM\".",
+    "• For a run of days, write \"to\": \"Sat to Tue\" means every day from Saturday to Tuesday. \"Sat - Tue\" means those two days only.",
+    "• For a closed day, write it plainly: \"Daily 5-8 PM, Fri off\".",
+  ].join("\n"),
+  "For customers on the \"Already on the list\" sheet, only the hours are read back, and only for those still waiting to be validated.",
+].join("\n\n");
 
 /** The note printed under the "Already on the list" table. Recognised by the parser as furniture. */
 export const TEMPLATE_EXISTING_NOTE =
@@ -485,7 +505,7 @@ export type TemplateHoursRow = {
   row: number;
   listType: PhoenixListType;
   name: string;
-  /** The customer the sheet printed the line for; null on a sheet from before the hidden column, or a line typed in. */
+  /** The customer the sheet printed the line for; null on a line typed in. */
   customerId: string | null;
   timings: PhoenixCrmTiming[];
 };

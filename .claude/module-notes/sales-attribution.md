@@ -19,11 +19,11 @@ The memory notes filed under `sales-attribution`; its rules are in `.claude/rule
 - `attribution-rollup-applied-to-prod-2026-08-14`
 - `attribution-rollup-fingerprint-ignores-the-sales-data`
 - `cns-closing-35-areas-are-the-organogram-non-ot`
-- `cns-ez-giza-heavy-mina-farouk-semester-cap`
+- `cns-ez-giza-heavy-cairo-manager-semester-cap`
 - `delta3-region-carveout`
 - `dm-sales-scope-drops-out-of-region-areas`
 - `fayoum-beni-suef-golden-rule-per-line`
-- `hand-pins-for-farah-mossad-sheet-shops-2026-12-21`
+- `hand-pins-ai-nasr-city-sheet-shops-2026-12-21`
 - `head-office-sales-are-absent-from-phx-monthly-achievement`
 - `his-ismailia-suez-absorbs-north-and-south-sinai`
 - `his-sohag-ruling-of-2026-10-09-moves-eight-customers`

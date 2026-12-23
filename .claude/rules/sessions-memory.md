@@ -16,6 +16,7 @@ Loaded because this session opened a file of this module (or the module-memory h
 ## Rules
 
 - 🔴 **MEMORY UPKEEP NEVER FAILS A PR — `build.mjs --check` REFUSES REAL DAMAGE ONLY, AND EVERYTHING ELSE IS A `--health` ITEM THE FOLD DOES ITSELF** (owner, 2026-12-21: memory "should help Claude work, not become a second project"). An orphan note is an inbox line, a big file is split by `scripts/module-memory/maintain.mjs` into `<module>-continued`, a long pointer fits itself. Never turn a health item back into a failure, never add a size gate under 100,000 bytes, and never hand-split a module the upkeep can split — `docs/module-memory.md`, "Self-managing memory".
+- 🔴 **A NOTE'S TITLE NEVER CARRIES A PERSON'S NAME OR HR ID** (owner, 2026-12-24: "Clean the 26 titles"). The notes are private, but their titles are listed here in `.claude/module-notes/` and `scripts/module-memory/assignments.json`, and this repository is public. Name the line, the area and the date instead (`hand-pins-pedia-fayoum-2026-12-20`); the person goes inside the note. `b-10-is-the-owner-himself` is the one title kept, because these rules already say it.
 <!-- module-memory:rules:end -->
 
 **Memory notes (10):** `.claude/module-notes/sessions-memory.md` — open it before acting on anything this module's notes may cover.

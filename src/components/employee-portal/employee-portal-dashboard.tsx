@@ -54,7 +54,7 @@ import {
 } from "@/components/employee-portal/dashboard/payroll-payslips-section";
 import { PortalEmptyState } from "@/components/employee-portal/portal-primitives";
 import { SalesPerformanceSection } from "@/components/employee-portal/dashboard/sales-performance-section";
-import { FinishedSemesterHeading, RunningSemesterCard } from "@/components/employee-portal/incentive-semesters";
+import { FinishedSemesterHeading, OwnMonthsNote, RunningSemesterCard } from "@/components/employee-portal/incentive-semesters";
 import { PediaIncentivePolicyExamplesCard } from "@/components/employee-portal/pedia-incentive-policy-examples";
 import { formatDateOnly } from "@/lib/date-only";
 import { PEDIA_SATO_HALF_MIN_TOTAL_PERCENT, calculatePediaSplitIncentive } from "@/lib/incentives/pedia-split";
@@ -1892,6 +1892,7 @@ function PediaIncentiveTab({ data }: { data: MedicalRepPortalData }) {
   return (
     <div className="space-y-5">
       <FinishedSemesterHeading data={data} />
+      <OwnMonthsNote data={data} />
       {data.sales.incentiveWindowNotice ? (
         <div className="rounded border border-amber-300 bg-amber-50 px-4 py-3 text-phx-md font-semibold text-amber-900">
           {data.sales.incentiveWindowNotice}
@@ -2010,6 +2011,7 @@ export function EmployeePortalIncentivePage({ data }: { data: MedicalRepPortalDa
   return (
     <div className="space-y-5">
       <FinishedSemesterHeading data={data} />
+      <OwnMonthsNote data={data} />
       {/* An incentive is a SEMESTER figure. When the semester is not fully loaded the number below
           is arithmetically real but not settled — a rep whose June sheet has not arrived is being
           scored on five months while a colleague is scored on six. Saying so, with the month named,
