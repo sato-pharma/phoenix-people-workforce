@@ -26,10 +26,12 @@ export function runTargetsDropMonthTests() {
   );
 
   // ── A published or locked closing is never touched ──
-  assert.match(lib, /isClosingPublished\(/);
-  assert.match(lib, /isClosingLocked\(/);
+  // The strict read, never isClosingPublished / isClosingLocked: those answer "no" when they cannot read
+  // (tests/monthly-closing-review-fixes.test.ts runs the drop with each table unreadable).
+  assert.match(lib, /loadClosedTargetMonths\(\)/);
+  assert.doesNotMatch(lib, /isClosingPublished|isClosingLocked/);
   assert.ok(
-    lib.indexOf("isClosingPublished(") < lib.indexOf('rpc("phx_drop_monthly_targets"'),
+    lib.indexOf("loadClosedTargetMonths()") < lib.indexOf('rpc("phx_drop_monthly_targets"'),
     "the closing guard must run BEFORE the RPC",
   );
 

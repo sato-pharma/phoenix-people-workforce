@@ -14,8 +14,8 @@ import { foldAreaCodeForLine } from "../src/lib/sales/closing-area-merges.ts";
 //
 // The audit says "the pedia and cns lines". It was written on 2026-08-09, and the answer has moved
 // twice since: the owner removed CNS from the merge on 2026-08-30, then put it back on 2026-09-07
-// from August onward. So both lines fold again today — and this drill-down passes no period, because
-// it shows what the page shows NOW. July CNS, which is published, still drills down as two areas.
+// from August onward. The merges are dated, so since 23 Dec 2026 the route passes the month it shows:
+// without it the rule of today answered for every month, and Pedia August lost its Beni Suef bricks.
 //
 // The audit also filed this PLAUSIBLE and latent, on the grounds that no Pedia row existed in UE9
 // yet. Re-measured on production 2026-09-05 through the route's own RPC (phx_sales_brick_detail),
@@ -120,8 +120,8 @@ export async function runBrickDrilldownFollowsTheAreaMergeTests(): Promise<void>
   // ── 3. the route uses that predicate, and AFTER the bound ──────────────────────────────────
   assert.match(
     ROUTE_SOURCE,
-    /foldAreaCodeForLine\(row\.lineCode, row\.areaCode \?\? ""\) === area/,
-    "the route must match on the FOLDED code, using each row's own line",
+    /foldAreaCodeForLine\(row\.lineCode, row\.areaCode \?\? "", period\) === area/,
+    "the route must match on the FOLDED code, using each row's own line and the month on screen",
   );
   const boundAt = ROUTE_SOURCE.indexOf("filterBricksForBound(");
   const foldAt = ROUTE_SOURCE.indexOf("foldAreaCodeForLine(row.lineCode");

@@ -1,7 +1,5 @@
 import { invalidateCrmDailyForecastCache } from "@/lib/dashboard/invalidation";
-import { lineName, resolveTargetLineCode } from "@/lib/sales/monthly-targets";
-import { isClosingLocked } from "@/lib/sales/monthly-closing-lock";
-import { isClosingPublished } from "@/lib/sales/monthly-closing-publication";
+import { lineName, loadClosedTargetMonths, resolveTargetLineCode } from "@/lib/sales/monthly-targets";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -34,7 +32,8 @@ export async function dropMonthlyTargets(input: {
   if (!lineCode) throw new DropTargetsRefusedError("Unknown line.");
   const lineLabel = lineName(lineCode);
 
-  if ((await isClosingPublished(lineLabel, input.period)) || (await isClosingLocked(lineLabel, input.period))) {
+  // The strict read: when it cannot be answered it throws and nothing is dropped.
+  if ((await loadClosedTargetMonths()).has(`${lineCode}|${input.period}`)) {
     throw new DropTargetsRefusedError(
       `${lineLabel} ${input.period} has a published or locked monthly closing — its targets cannot be dropped.`,
     );
