@@ -6,10 +6,14 @@ import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import {
+  confirmationRefusalsToAlert,
   matchUndeliveredChats,
   matchUndeliveredReminders,
+  numberRefusalsInWindow,
   refusalsToAlert,
   SATOSLIM_TEAM_ALERT_REFUSED_MIN,
+  SATOSLIM_UNDELIVERED_ALERT_EVERY_MS,
+  SATOSLIM_UNDELIVERED_ALERT_MIN,
   SATOSLIM_UNDELIVERED_LOOKBACK_MS,
   SATOSLIM_UNDELIVERED_MATCH_MS,
   teamAlertOrderNumber,
@@ -31,7 +35,9 @@ import { loadSatoslimSettings } from "./store";
  * (`whatsapp_inbox_messages.status = 'failed'`); this reads it from there. Never throws: a failure here is logged and
  * the sync goes on. The mark is a conditional write (still "sent", still no reply), so a buyer who answered meanwhile
  * is never marked. 🔴 TELEGRAM ONLY, NEVER EMAIL, AND ONLY IN PRODUCTION; the time of the last alert is kept on the
- * settings row (`undelivered_alert_at`) and set only once Telegram took the message.
+ * settings row (`undelivered_alert_at`) and set only once Telegram took the message. 🔴 A buyer's number that cannot
+ * take WhatsApp still marks its chat, but is told to him only when such refusals outnumber the confirmations that
+ * went through (`confirmationRefusalsToAlert`): a few wrong numbers are not an outage.
  */
 
 const INBOX = "whatsapp_inbox_messages";
@@ -160,13 +166,34 @@ async function markRefusedReminders(refused: SatoslimRefusedMessage[], since: st
   return marked;
 }
 
+/**
+ * The confirmations of the alert's longest window that Meta did NOT refuse (sent, delivered or read). A failed read
+ * answers none, which lets the numbers' refusals count: an alert too many, never a real outage kept quiet.
+ */
+async function confirmationsThatWentThrough(now: Date): Promise<Array<{ sent_at: string | null }>> {
+  try {
+    const supabase = getSupabaseAdmin();
+    const settings = await loadSatoslimSettings();
+    const since = new Date(now.getTime() - SATOSLIM_UNDELIVERED_ALERT_EVERY_MS).toISOString();
+    return await fetchAllRows<{ sent_at: string | null }>(
+      () => supabase.from(INBOX).select("sent_at").eq("direction", "outbound").eq("template_name", settings.templateName).neq("status", "failed").gte("sent_at", since),
+      "id",
+    );
+  } catch (error) {
+    logWarning("The Satoslim confirmations that went through could not be read", { error, labels: { event: "satoslim_whatsapp_went_through_read_failed" } });
+    return [];
+  }
+}
+
 async function alertIfDue(refused: SatoslimRefusedMessage[], teamRefused: RefusedTeamAlert[], now: Date, reminders: SatoslimRefusedMessage[] = []): Promise<boolean> {
   if (!isProductionRuntime()) return false;
   const supabase = getSupabaseAdmin();
   const { data: row, error } = await supabase.from(SETTINGS).select("undelivered_alert_at").eq("id", 1).maybeSingle();
   if (error || !row) return false;
   const lastAlertAt = (row as { undelivered_alert_at: string | null }).undelivered_alert_at;
-  const toAlert = refusalsToAlert(refused, lastAlertAt, now);
+  // The confirmations Meta did not refuse are read only when the numbers' refusals could be news at all.
+  const wentThrough = numberRefusalsInWindow(refused, now) >= SATOSLIM_UNDELIVERED_ALERT_MIN ? await confirmationsThatWentThrough(now) : [];
+  const toAlert = confirmationRefusalsToAlert(refused, wentThrough, lastAlertAt, now);
   const teamToAlert = refusalsToAlert(teamRefused, lastAlertAt, now, SATOSLIM_TEAM_ALERT_REFUSED_MIN) as RefusedTeamAlert[];
   const remindersToAlert = refusalsToAlert(reminders, lastAlertAt, now);
   if (toAlert.length === 0 && teamToAlert.length === 0 && remindersToAlert.length === 0) return false;
