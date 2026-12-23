@@ -90,8 +90,8 @@ export async function loadValidatedPlaces(viewer: PhoenixCrmViewer, options?: Va
   // 🔴 THE CEILING STANDS FAR ABOVE THE PLACES, SO ONLY A RUNAWAY READ MEETS IT (code review, 23 Dec 2026).
   // It was 10,000 with 9,099 places in use on production that day (7,840 on 30 Nov, about 55 more a day).
   // Past it this read keeps the highest ids, an arbitrary set: from early January places would have gone
-  // missing from In use, Not confirmed, the scorecard and the comparison tabs, and no filter reaches a
-  // row the read dropped.
+  // missing from In use, Not confirmed and the scorecard, and no filter reaches a row the read dropped.
+  // The Same place and Same customer tabs make their own reads, each with this same ceiling.
   const read = seats || seatedOnly
     ? await readEveryPage<Row>(placesQuery, {
         maxRows: PLACES_IN_USE_CEILING,

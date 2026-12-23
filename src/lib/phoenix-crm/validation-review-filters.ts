@@ -182,19 +182,33 @@ export function decidedByMatches(decidedByName: string | null | undefined, decid
   return decidedByName === decider;
 }
 
+/** How long a decided review stays on the page beside the waiting ones. */
+export const DECIDED_SHOWN_DAYS = 14;
+
+/**
+ * Whether the board must show the decisions older than its `DECIDED_SHOWN_DAYS` window: a decider is chosen, or
+ * the period reaches further back. Last 30 days left out every approval 15 to 30 days old and said nothing
+ * (code review, 23 Dec 2026). "Any time" stays the recent window, as the page opens.
+ */
+export function needsOlderDecisions(filters: Pick<ValidationReviewFilters, "decider" | "period">): boolean {
+  return filters.decider !== "" || Number(filters.period) > DECIDED_SHOWN_DAYS;
+}
+
 /**
  * The History tab's title for the decided places. With a decider chosen it names that person and drops
  * "the last 14 days", because the board then holds every decision of theirs, not only the recent ones;
- * a manager's board says "settled" and never names anyone.
+ * a manager's board says "settled" and never names anyone. A longer period says its own days, except on a
+ * manager's board, which is only ever handed the recent window.
  */
-export function decidedSectionTitle(filters: Pick<ValidationReviewFilters, "outcome" | "decider">, team: boolean): string {
+export function decidedSectionTitle(filters: Pick<ValidationReviewFilters, "outcome" | "decider" | "period">, team: boolean): string {
   if (!team && filters.decider !== "") {
     const verb = filters.outcome === "approved" ? "Approved" : filters.outcome === "rejected" ? "Rejected" : "Decided";
     return `${verb} by ${filters.decider}`;
   }
-  if (filters.outcome === "approved") return "Approved in the last 14 days";
-  if (filters.outcome === "rejected") return "Rejected in the last 14 days";
-  return team ? "Settled in the last 14 days" : "Decided in the last 14 days";
+  const days = !team && needsOlderDecisions(filters) ? filters.period : DECIDED_SHOWN_DAYS;
+  if (filters.outcome === "approved") return `Approved in the last ${days} days`;
+  if (filters.outcome === "rejected") return `Rejected in the last ${days} days`;
+  return `${team ? "Settled" : "Decided"} in the last ${days} days`;
 }
 
 /** Whether any narrowing filter is set — the outcome selector alone does not count, since "Clear" also resets it. */

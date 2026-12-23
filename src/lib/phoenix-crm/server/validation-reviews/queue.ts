@@ -46,7 +46,7 @@ export async function loadValidationReviews(
      * only by khaled bedair"). 🔴 THE 14-DAY WINDOW WOULD HAVE HIDDEN 86 OF HIS 480 DECISIONS, so a
      * "Decided by" filter on the recent read alone answers a smaller number than the one he was told. The
      * Super Admin's page asks for it (772 decisions in all, 2026-10-26); each row says whether it is
-     * `recent`, and the board shows the others only while a decider is chosen.
+     * `recent`, and the board shows the others only while `needsOlderDecisions` says so.
      */
     everyDecision?: boolean;
     /**

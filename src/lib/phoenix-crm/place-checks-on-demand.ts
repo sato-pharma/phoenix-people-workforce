@@ -363,3 +363,13 @@ export function mergeDecided(recent: ReadonlyArray<ValidationReviewRow>, older: 
     return left.reviewId < right.reviewId ? 1 : -1;
   });
 }
+
+/**
+ * History's order: the latest decision first (code review, 23 Dec 2026). The rows arrive by the day they
+ * were captured, so a place captured three weeks ago and rejected today sat pages down. Rows decided in
+ * the same instant, as a rejected building's customers are, keep the order they came in.
+ */
+export function newestDecisionFirst(rows: ReadonlyArray<ValidationReviewRow>): ValidationReviewRow[] {
+  const at = (row: ValidationReviewRow) => Date.parse(row.decidedAt ?? row.createdAt) || 0;
+  return [...rows].sort((left, right) => at(right) - at(left));
+}

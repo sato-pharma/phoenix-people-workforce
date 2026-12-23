@@ -7,9 +7,11 @@
  * client component sorts is drawn on the server and again on hydrate, so one row apart is React #418 (System
  * Audit, "/employee-portals/my-map", 28 Oct 2026).
  *
- * Every list of people's or places' names such a component sorts goes through here: My Map
- * (`compareMyMapNames`), and on Place checks a building's customers, the filter lists and the scorecard's reps
- * (code review, 23 Dec 2026). No imports, so any pure rules file may use it.
+ * The lists that use it: My Map (`compareMyMapNames`), and on Place checks a building's customers, the filter
+ * lists and the scorecard's reps (code review, 23 Dec 2026). A new list the server also draws uses it too. The
+ * rep's own customer list (`list-tab.tsx`) and the plan day (`plan-day-panel.tsx`) do not: their rows are read
+ * in the browser after the page opens, so the server never draws them. No imports, so any pure rules file may
+ * use it.
  */
 const ARABIC_NAME_ORDER = new Intl.Collator("ar");
 

@@ -18,6 +18,7 @@
  * one to the left under his finger and "12 of 87" would become "12 of 86" showing a different photo.
  */
 
+import { buildingDecisionControls } from "@/lib/phoenix-crm/approved-place-words";
 import { signCouldNotBeRead, standingOfPlaceInUse, timetableCouldNotBeRead } from "@/lib/phoenix-crm/place-check-scorecard";
 import { PLACE_NOTE_ADVICE, placeNoteSubjectKey, type PlaceNoteAdvice, type PlaceNoteSubjectKind } from "@/lib/phoenix-crm/place-note-rules";
 import type { VenueGroup } from "@/lib/phoenix-crm/shared-place-groups";
@@ -323,13 +324,12 @@ export function deckStartOfBoardView(view: string): { tab: DeckTab; kind: DeckKi
  * waits on it — so he is not an item.
  *
  * 🔴 AN APPROVED BUILDING IS NOT WAITING (code review, 23 Dec 2026). Since 30 Nov 2026 it draws no Approve
- * (`buildingDecisionControls`: in use with a decision on it), so as an item it could never be answered and
- * its slide never slid on, however many of its customers he answered. The same test, written here because
- * this file stays free of the board's own modules.
+ * (`buildingDecisionControls`), so as an item it could never be answered and its slide never slid on,
+ * however many of its customers he answered.
  */
 export function venueLiveItems(group: Pick<VenueGroup, "venue" | "customers">): string[] {
-  const approved = group.venue.status === "active" && Boolean(group.venue.decidedAtText);
-  const items = group.venue.status === "retired" || approved ? [] : [deckSlideKey("venue", group.venue.sharedPlaceId)];
+  const waits = group.venue.status !== "retired" && buildingDecisionControls(group.venue).approve;
+  const items = waits ? [deckSlideKey("venue", group.venue.sharedPlaceId)] : [];
   for (const customer of group.customers) {
     if (customer.state === "waiting") items.push(deckSeatItem(customer.key));
   }
@@ -346,6 +346,16 @@ export function slideIsSettled(input: { live: ReadonlyArray<string>; decided: Re
   if (input.decided.length === 0) return false;
   const decided = new Set(input.decided);
   return input.live.every((item) => decided.has(item));
+}
+
+/**
+ * Whether the decision just made on `item` may slide the review on; `live` is what was waiting on the slide
+ * when he made it. A polyclinic's slide holds customers nothing waits on, whom he MAY still reject: with
+ * nobody waiting, the first such answer left the slide before he reached the second (code review, 23 Dec
+ * 2026). So there only the building itself, or a customer who was waiting, moves it; the arrow does the rest.
+ */
+export function decisionMovesOn(slide: Pick<DeckSlide, "key" | "kind">, item: string, live: ReadonlyArray<string>): boolean {
+  return slide.kind !== "venue" || item === slide.key || live.includes(item);
 }
 
 /** How long a decided slide shows its outcome before the next one slides in. */

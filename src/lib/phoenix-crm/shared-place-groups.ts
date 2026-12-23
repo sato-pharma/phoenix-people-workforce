@@ -66,9 +66,11 @@ export type SeatedCustomer = ValidationReviewFilterable & {
   sharedPlaceId: string;
   state: SeatedState;
   isTest: boolean;
-  /** The row's own date, for the period filter and the sort. */
+  /** The row's own date: what the sort reads, and the period filter until he is decided. */
   at: string;
   atText: string;
+  /** When he was decided. The period filter reads him by this day, as History does (code review, 23 Dec 2026). */
+  decidedAt?: string | null;
   /** A WAITING customer only: how long his seating has waited for a decision. */
   waitingText?: string | null;
   waitingLong?: boolean;
@@ -155,6 +157,7 @@ function fromReview(row: ValidationReviewRow, sharedPlaceId: string, state: Seat
     isTest: row.isTest,
     at: row.createdAt,
     atText: row.createdAtText,
+    decidedAt: row.decidedAt,
     waitingText: state === "waiting" ? (row.waitingText ?? null) : null,
     waitingLong: state === "waiting" && row.waitingLong === true,
     placeId: row.placeId,
@@ -302,6 +305,7 @@ export function seatedCustomersByVenue(input: {
       customer.lockedBySuperAdmin = customer.lockedBySuperAdmin === true || review.lockedBySuperAdmin === true;
       customer.decidedByName = review.decidedByName;
       customer.decidedAtText = review.decidedAtText;
+      customer.decidedAt = review.decidedAt;
       customer.decisionNote = review.decisionNote;
       customer.timetable ??= timetableOfReview(review);
     }
@@ -447,6 +451,7 @@ export function needsYouDecisionCountWithSfe(input: {
  * box is read against the building first: a search for the polyclinic's name must show everybody seated
  * in it, not only the customers whose own name happens to contain it. The LIST filter does not reach a
  * building (it is on nobody's list), so when it is set a building is shown only through its customers.
+ * The PERIOD reads the day a building or a customer was decided, and the capture day until then.
  */
 export function narrowVenueGroups(input: {
   venues: ReadonlyArray<SharedPlaceBoardRow>;
@@ -466,14 +471,14 @@ export function narrowVenueGroups(input: {
         seatedPassesOutcome(customer, held, filters.outcome) &&
         decidedByMatches(customer.decidedByName, filters.decider) &&
         matchesValidationReviewFilters(customer, customerFilters) &&
-        withinValidationReviewPeriod(customer.at, cutoff),
+        withinValidationReviewPeriod(customer.decidedAt ?? customer.at, cutoff),
     );
     const itself =
       filters.list === "" &&
       sharedPlacePassesOutcome(venue, filters.outcome) &&
       decidedByMatches(venue.decidedByName, filters.decider) &&
       matchesSharedPlaceFilters(venue, filters) &&
-      withinValidationReviewPeriod(venue.capturedAt, cutoff);
+      withinValidationReviewPeriod(venue.decidedAt ?? venue.capturedAt, cutoff);
     if (!itself && customers.length === 0) continue;
     groups.push({ venue, customers, total: all.length });
   }

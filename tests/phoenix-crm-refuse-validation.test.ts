@@ -287,9 +287,16 @@ function checkRejectAfterApproval(): void {
 function checkBulkDecide(): void {
   const bulk = placeCheckSplitSource("place-check-bulk", read);
 
-  // A comment belongs to the run it was written for (code review, 23 Dec 2026): left in the box, the next
-  // bulk answer sent it to other reps and their managers.
-  assert.match(bulk, /if \(failed\.length === 0\) \{\s*setNote\(""\);\s*setReason\(""\);\s*\}/, "🔴 a run that left nothing to retry empties the comment and the reason");
+  // A comment belongs to the rows it was written for (code review, 23 Dec 2026): left in the box, the next
+  // bulk answer sent it to other reps and their managers. One failed row used to clear every tick and keep
+  // the comment, so the rows that failed stay ticked with it, and nothing else does.
+  assert.match(
+    bulk,
+    /if \(picked\.length === 0 && running === null && \(note !== "" \|\| reason !== ""\)\) \{\s*setNote\(""\);\s*setReason\(""\);\s*\}/,
+    "🔴 with nothing ticked any more the comment and the reason are emptied, however the ticks went",
+  );
+  assert.match(bulk, /if \(failed\.length < targets\.length\) picks\.pickWhere\(\(row\) => failedRows\.has\(row\)\);/, "🔴 a run that left rows unanswered keeps those ticked, and only those");
+  assert.match(bulk, /failed\.push\([^;]*;\s*failedRows\.add\(row\);/, "a row is kept ticked exactly when it is listed as not answered");
 
   // No route of its own, and no decision of its own: each action is handed in by the screen.
   assert.doesNotMatch(bulk, /\/api\//, "the bulk bar names no route — each action is the screen's own request");

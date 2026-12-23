@@ -185,7 +185,7 @@ export type ValidationReviewRow = {
    */
   systemStillReading: boolean;
   /**
-   * Whether the board shows this row with no decider chosen: waiting, decided in the last 14 days, or a
+   * Whether the board shows this row whatever is chosen (`needsOlderDecisions`): waiting, decided in the last 14 days, or a
    * rejection still taken back within 90. Always true unless the read asked for `everyDecision`.
    */
   recent: boolean;
