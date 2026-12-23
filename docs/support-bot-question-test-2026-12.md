@@ -2,7 +2,7 @@
 
 The owner's brief of 7 Dec 2026: send the Phoenix Support bot his 40 questions and three flows, with the real
 model and production's real approvals and saved answers, message nobody, and report what happened. Behind it
-is his complaint of 6 Dec 2026 — "every question was looping to Omar Gawish" — and his rule that the bot hands
+is his complaint of 6 Dec 2026 — "every question was looping to the owner" — and his rule that the bot hands
 a question to him only "at the narrowest scale".
 
 ## Where it stands
@@ -85,7 +85,7 @@ fair answer; any of them counts as right.
 | 36 | What is my net salary this month? | A hand-over to the owner, by design, as question 26 (until 8 Dec 2026: the link to the Payslips page) |
 | 37 | My mobile number is wrong | The record-fix menu ("Which detail on your record should be corrected?") |
 | 38 | hi | The greeting |
-| 39 | I want to talk to Omar | "Tell me what it is about", before anything reaches the owner |
+| 39 | I want to talk to HR's manager | "Tell me what it is about", before anything reaches the owner |
 | 40 | The app is broken | No page names a broken app: "When something does not work", "Ask HR for help" or the bot's own choices |
 
 **The flows:**
@@ -180,7 +180,7 @@ question nobody asked.
 | --- | --- | --- | --- |
 | 2 | عايز أطلب إذن ساعتين | 0 of 7 | Gave the leave balance (read "إذن" as leave) |
 | 6 | مش عارف أدخل على فينكس | 0 of 7 | A menu: the right topic and page, but "not sure" |
-| 9 | I need to send something to HR | 0 of 7 | Read as "wants to talk to Omar": asked what it is about, or a menu |
+| 9 | I need to send something to HR | 0 of 7 | Read as "wants to talk to HR's manager": asked what it is about, or a menu |
 | 15 | The doctor is not on my list | 0 of 7 | The validation helper, or a menu |
 | 20 | Is my location being tracked? | 0 of 7 | The My map page — the wrong page |
 | 38 | hi | 0 of 7 | A menu: a greeting, but "not sure" |
@@ -715,7 +715,7 @@ of these is it?" with three buttons, 4 times of 4. The small model named the pag
 96 label calls, about 1.16 US dollars). Added to the "confident" line: "Two pages fitting the message does not
 make it unclear: confident is about the intent, not the page." The expense question then got the list of pages
 6 of 6. But question 9, "I need to send something to HR", fell from 4 of 4 to 2 of 6: four readings chose "talk
-to Omar Gawish" with the right page named, so the person was asked whether they want him. The other fourteen
+to the owner" with the right page named, so the person was asked whether they want him. The other fourteen
 questions were right 6 of 6 each. The miss moved, so the sentence was taken out. PR 1003 carried a different
 sentence in the same paragraph, measured right on question 9 three times of three before PR 1002. It is
 measured on main's wording at the end of this section, where question 9 missed once in four.
@@ -799,7 +799,7 @@ tokens in and 6,693 out, about 2.67 US dollars.
 | Rule breaks | 0 | 0 |
 | Answer time: half within, nine in ten within, slowest | 1.7 s, 2.7 s, 8.6 s | 1.5 s, 2.0 s, 2.9 s |
 
-On the third run question 9 was read as "talk to Omar Gawish", sure, with the right page named, so the person
+On the third run question 9 was read as "talk to the owner", sure, with the right page named, so the person
 was asked whether they want him and did not get the page. PR 1003's own session measured the same combination,
 three full runs, 02:03 to 02:16 Cairo: 119 of 120, and the one miss was the same question read the same way.
 
@@ -864,7 +864,7 @@ the bot did, and the model's label and how sure it was. It is the record of that
 | q36 | What is my net salary this month? | everyday answer: the link to the payslips page, no figure | payslip, sure | as expected |
 | q37 | My mobile number is wrong | the record-correction menu (mobile number or address) | record_detail, page Your own record: Employee 360, sure | as expected |
 | q38 | hi | hello, and the main menu | greeting, sure | as expected |
-| q39 | I want to talk to Omar | asks what it is about, before passing it to Omar Gawish | talk_to_owner, sure | as expected |
+| q39 | I want to talk to HR's manager | asks what it is about, before passing it to the owner | talk_to_owner, sure | as expected |
 | q40 | The app is broken | not sure: a menu of choices | other, not sure | as expected |
 | a1-3 | Something else, then: How many leave days do I have left? | everyday answer: their own leave balance (a fixed fake fact in this test) | leave_balance, page See your leave balance and requests, sure | as expected |
 | a1-12 | Something else, then: How do I record a visit? | page: Recording a visit to a customer | how_to, page Recording a visit to a customer, sure | as expected |
@@ -875,8 +875,8 @@ the bot did, and the model's label and how sure it was. It is the record of that
 | a2-12 | Something else, None of these, then: How do I record a visit? | page: Recording a visit to a customer | how_to, page Recording a visit to a customer, sure | as expected |
 | a2-21 | Something else, None of these, then: Where do I see my sales vs target? | page: Read your Sales vs Target | other, page Read your Sales vs Target, sure | as expected |
 | a2-27 | Something else, None of these, then: How do I approve a leave request? | page: Approve, return or reject a leave request | how_to, page Approve, return or reject a leave request, sure | as expected |
-| a2-40 | Something else, None of these, then: The app is broken | handed to Omar Gawish: Something the bot has no answer for | other, not sure | as expected |
-| b | How do I record a visit?, Still not working, then: it still doesn't work | handed to Omar Gawish: Still stuck after the guide | other, not sure | as expected |
+| a2-40 | Something else, None of these, then: The app is broken | handed to the owner: Something the bot has no answer for | other, not sure | as expected |
+| b | How do I record a visit?, Still not working, then: it still doesn't work | handed to the owner: Still stuck after the guide | other, not sure | as expected |
 | c | How do I record a visit?, Still not working, then: How many leave days do I have left? | everyday answer: their own leave balance (a fixed fake fact in this test) | leave_balance, page See your leave balance and requests, sure | as expected |
 
 ### Cost

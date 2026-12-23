@@ -107,13 +107,13 @@ through the same CRM column. The handed-over dates are listed on the manager's r
 Measured on production, 1 June to 7 October 2026: four district-manager days carried a half-day
 vacation and no visit at all.
 
-- Dina Hamdy Fadel Mohamed Bdair, Tuesday 4 August, PM off: the morning is owed. It is already
+- B-12, Tuesday 4 August, PM off: the morning is owed. It is already
   a live Half Day (CRM) row at 0.5 for that date, and she has no no-record row in August.
-- Momen Abdelhady Mohamed Shehata, Wednesday 9 September, AM off unpaid: the afternoon is owed.
+- AI-0001, Wednesday 9 September, AM off unpaid: the afternoon is owed.
   The date already carries his unpaid-vacation row at 0.5, so this is the known limit below.
-- Amgad Ibrahim Tawfik Farag, Saturday 3 October, PM off: the morning is owed. October has not
+- B-118, Saturday 3 October, PM off: the morning is owed. October has not
   been collected yet.
-- Amgad Ibrahim Tawfik Farag, Thursday 17 September, AM off: cleared, correctly.
+- B-118, Thursday 17 September, AM off: cleared, correctly.
 
 So on a Saturday-to-Wednesday the money already landed right once the Half Day (CRM) tab went live:
 the manager's row skipped the date and this tab charged the half. The fix makes that hand-off a

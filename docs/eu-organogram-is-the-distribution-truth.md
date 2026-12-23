@@ -31,23 +31,23 @@ values taken from the view, never hand-typed — and the view then read **0, 0, 
 
 | Person | Was | Now, from the seat |
 | --- | --- | --- |
-| Esraa fotooh Mosaad Al-Shandalati | no area at all | Gharbia 2 (Mahalla), region D1 |
-| Mostafa Ahmed Mahmoud Mohamed | no area at all | Qena 2, region UE-2 |
-| Osama Mohamed Ali | no area at all | Qena 1, region UE-2 |
-| Taha Sheeba Alhammed Mohamed Abdelkhaleq | no area at all | Qena 1, region UE-2 |
-| Norhan Samir Selim Ramla | Assuit 1 | Assuit 2 — where she is seated |
-| Mohamed Alaa Eleiwa Abozaid | reported to the National Sales Manager | reports to Hany Saad Mohamed Omar, Regional Sales Manager |
+| AI-0021 | no area at all | Gharbia 2 (Mahalla), region D1 |
+| PD-0025 | no area at all | Qena 2, region UE-2 |
+| AI-0024 | no area at all | Qena 1, region UE-2 |
+| PD-0018 | no area at all | Qena 1, region UE-2 |
+| PD-0021 | Assuit 1 | Assuit 2 — where she is seated |
+| PD-0012 | reported to the National Sales Manager | reports to PD-0001, Regional Sales Manager |
 
 🔴 **Four of those six were failing CLOSED, and it was visible to the person.**
 `src/lib/sales/medical-rep-area-scope.ts` resolves a rep's own areas through
 `employees.area_id → public.areas (active) → the au.sos_area_crosswalk RPC`, every link failing
 closed. With no area on file those four reps were shown *"We don't have your area on file yet.
 Contact HR/your admin to get your territory assigned."* in the Territory Drilldown, the pharmacy
-action lists and the portal Monthly Closing. Norhan was not blocked — she was scoped to the **wrong**
+action lists and the portal Monthly Closing. PD-0021 was not blocked — she was scoped to the **wrong**
 territory, which is worse, because nothing about it looks broken.
 
 The manager row was the only Pedia District Manager skipping the Regional Sales Manager: his Delta 1
-and Delta 2 peers (Nermeen Salah Abdelaty Abohussien, SAHAR EL GALLAD) already reported to Hany Saad
+and Delta 2 peers (B-154, PD-0028) already reported to PD-0001
 in **both** the seat model and `employees`. The Giza, Upper Egypt 1 and Upper Egypt 2 Pedia DMs
 report to the NSM in both, so correcting this row matched the structure rather than inventing one.
 

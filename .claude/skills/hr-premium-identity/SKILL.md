@@ -212,7 +212,7 @@ Use a closing page to end a part or a pack. On the specimen it is page 7.
   - "sealed" rows, where each value is a row of small deep-gold squares
 - **Sign-off.** `See you in Part Two.` on the left. On the right, the owner's signature (vector,
   `currentColor` light gold, positioned absolutely above the name so it adds no height), then a
-  12 mm gold rule, `Omar Gawish`, and `HR Manager, Sato Pharma`.
+  12 mm gold rule, `the owner`, and `HR Manager, Sato Pharma`.
 - **Foot.** The same running foot in gold. The right side reads `END OF PART ONE ◆`.
 
 ## Production rules learned on the specimen

@@ -270,7 +270,7 @@ The `codex/` prefix is the current branch naming convention. Future branches cou
 | Personal-name-named | **9 (PII risk)** |
 
 **Personal-name files (PII risk):**
-- `Adel El Sayed.jpg`
+- `OF-0002.jpg`
 - `fiby-wagdy-luka.jpg`
 - `nada-ali.jpg`
 - `omar-anwar-gawish.jpg`

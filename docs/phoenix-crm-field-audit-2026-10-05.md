@@ -29,7 +29,7 @@ the change.
 ### There is no fraud in this data
 
 The module's whole integrity output for three days is **four rows**, and all four belong to one rep —
-Yasmeen Samy Shawky Mahdy, 3 October — carrying `constant_accuracy` and `coordinate_replay` at an
+B-130, 3 October — carrying `constant_accuracy` and `coordinate_replay` at an
 accuracy of **2,000 m**. That signature is a phone on Android's *approximate location* permission: it
 returns the same cell-tower centroid with the same accuracy radius every time, which is exactly what
 a replay looks like. It is the same phone and the same morning as the four Benha hospitals pinned on
@@ -99,8 +99,7 @@ on selling.
 
 Other measured friction:
 
-- **Refusals: 43, of which 42 are the accuracy gate.** 33 of them belong to **Hassan Mohamed Raffat
-  Mohamed Elsherbiny — the single most productive rep in the company (58 visits)** — on only **3
+- **Refusals: 43, of which 42 are the accuracy gate.** 33 of them belong to **B-158 — the single most productive rep in the company (58 visits)** — on only **3
   customers**, spread across all three days, with readings between 100 m and 500 m against a 250 m
   gate. The gate is biting hardest on the hardest worker, in the same three doorways, for three days
   running.
@@ -111,13 +110,13 @@ Other measured friction:
   offline transitions were recorded across 9 reps. A rep who loses signal at the moment he presses
   Log visit loses the comment he typed.
 - **"I started working" was pressed 10 times out of 39 possible rep-days (26%).**
-- **Form time per visit ranges from 18 seconds to 318 seconds** by rep (Ebtissam Alaa ElDin Anwar 18 s,
-  Ahmed Farag Soliman Elakraa 318 s). A fivefold-plus spread on the same form is a training gap, not a
+- **Form time per visit ranges from 18 seconds to 318 seconds** by rep (PD-0013 18 s,
+  AI-0020 318 s). A fivefold-plus spread on the same form is a training gap, not a
   design gap.
 
 ### One rep has stopped
 
-**Youssef Hesham Tawfik Mohamed Abokhedra (Medical Representative, Menoufia 2)** logged 6 visits on
+**B-113 (Medical Representative, Menoufia 2)** logged 6 visits on
 3 October and has **not opened the module since** — zero touch events, no last-touch timestamp at all.
 Every other rep was in the app within two hours of this audit. He is the module's first and only
 drop-out, and nothing in the system has noticed, because the adoption board measures territories that
@@ -199,7 +198,7 @@ nothing in the company joins the two.
 - **Six of 13 reps logged zero pharmacy visits** and nobody has used the standalone pharmacy button —
   a discovery problem that will read as "these reps do not visit pharmacies".
 - **AM volume is low (21–22 a day company-wide) and one rep has no AM visit at all in three days**
-  (Ahmed Farag Soliman Elakraa). AM is the list that carries validation plus the Google check, so a
+  (AI-0020). AM is the list that carries validation plus the Google check, so a
   low AM count may be measuring the gate rather than the rep.
 
 ---
@@ -209,11 +208,11 @@ nothing in the company joins the two.
 | | Events recorded, 4–5 Oct |
 | --- | --- |
 | Each medical rep | 3,384 – 8,334 |
-| District Sales Managers | 24 – 1,256 (Dina Hamdy Fadel Mohamed Bdair 1,256 · Nermeen Salah Abdelaty Abohussien 870 · Mahmoud ElHassanin Imam Muslim ElHassanin 480 · Salim Salim Abdo Ibrahim Gomaa 24) |
-| SFE Manager (Khaled Mohamed Ali Bedair) | 550 |
-| Senior District Manager (Taha Mohamed Taha Elsayed AboElftouh) | 144 |
-| National Sales Managers | 139 (Magdy El Senosey Helmy AboElsebh) · 81 (Ali Mohamed Ali Elsayed) |
-| Product Manager (Ahmed SharafEldeen Ahmed GadElkareem) | 1 |
+| District Sales Managers | 24 – 1,256 (B-12 1,256 · B-154 870 · B-120 480 · B-76 24) |
+| SFE Manager (A-2) | 550 |
+| Senior District Manager (B-94) | 144 |
+| National Sales Managers | 139 (AI-0008) · 81 (A-12) |
+| Product Manager (B-155) | 1 |
 
 **The reps are carrying the module and the top of the chain has barely opened it.** The exceptions
 board, the place-vs-actual report, the adoption board, the brick coverage board and the 14 reports

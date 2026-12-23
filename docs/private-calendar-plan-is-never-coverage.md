@@ -78,10 +78,10 @@ All three run inside the required `validate` job.
 
 ## The Plan | Actual table — the comparison, drawn (2026-10-29)
 
-His words, on Ahmed Sharaf's October: *"put in a table, put each point beside the point"*. Before this, one person's
+His words, on B-155's October: *"put in a table, put each point beside the point"*. Before this, one person's
 day drew the approved plan as cards of its own beside the day's records. On 27 Oct the reader saw an attendance card
-and then two separate APPROVED PLAN cards (AM Office, PM Office). On 28 Oct two plan cards said "With Hassan Mohamed"
-beside a double visit with Hassan Mohamed. He had to pair them up by eye.
+and then two separate APPROVED PLAN cards (AM Office, PM Office). On 28 Oct two plan cards said "With B-158"
+beside a double visit with B-158. He had to pair them up by eye.
 
 Now one person's day opens with ONE table. Each planned half-day is a row: the plan, what was recorded for that
 half, and a ✓ or ✗.
@@ -95,8 +95,7 @@ half, and a ✓ or ✗.
 - **What proves what.**
   - A visit plan is matched to the day's visit entry by half: AM by the AM figure, PM by PM + PH, a whole day by any.
     If the plan names who to go with, only a visit with that person matches. `samePersonName` treats two spellings as
-    one person when one name is the start of the other: Phoenix writes "Hana Abdelaziz", the visit mirror "Hana
-    Abdelaziz Samir Abdelaziz". A visit with someone else is ✗ "Not with …", and the visit is still shown.
+    one person when one name is the start of the other: Phoenix writes "B-110", the visit mirror "B-110". A visit with someone else is ✗ "Not with …", and the visit is still shown.
   - Office needs an office punch. An attendance row with no punch is ✗ "No office punch".
   - Leave needs a vacation, an excuse or a holiday.
   - Travel needs an outstation trip.

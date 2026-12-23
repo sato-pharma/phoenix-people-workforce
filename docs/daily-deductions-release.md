@@ -41,7 +41,7 @@ and a publish can never interleave.
 
 Owner, 2026-10-12: *"i released a deduction the employee not recieve an email"*.
 
-He had released one line on production at **14:13 Cairo** that day — Nahed Tarek, 11 October,
+He had released one line on production at **14:13 Cairo** that day — A-10, 11 October,
 `no_records_activity`, **1,032.26 EGP**, the only row in `daily_deductions_publications`. Read back
 the same hour, `notification_outbox` held nothing for her and `notification_events` held no
 `deductions` row after 9 October: **nothing was ever enqueued.** Not a delivery failure, not a
@@ -79,14 +79,14 @@ A manager's inbox is deliberately **not** in that table: the `sendToRecipients` 
 channel and no `email` block at all, so it cannot carry a colleague's figure even if a template were
 added later. His decision widened what the EMPLOYEE's own copy says, not who sees the figure.
 
-**The one named exception — Hany Saad (owner, 2026-11-19).** His words: *"in deduction notifications
+**The one named exception — PD-0001 (owner, 2026-11-19).** His words: *"in deduction notifications
 to reps reporting to manager reporting to hany saad make hany saad informed with the deductions emails
-and notifications"*. Hany Saad (Regional Sales Manager, over three District Managers) already had the
+and notifications"*. PD-0001 (Regional Sales Manager, over three District Managers) already had the
 in-app and Telegram heads-up through the manager chain — production shows five `deduction_pushed_cc`
 notices to him in the 30 days before. What he lacked was the email. So a third, **email-only** send
 (`deduction_pushed_manager_copy`) carries the same amount, reason and days the rep's own email states,
 to every person in `DEDUCTION_EMAIL_COPY_RECIPIENTS` who sits in the manager chain above a Medical Rep
-territory the employee holds. Today that list is Hany Saad alone. A District Manager's own deduction,
+territory the employee holds. Today that list is PD-0001 alone. A District Manager's own deduction,
 a rep in another region, and every other manager still get no email. Adding a second person takes the
 owner's word and one row in that list. The rule is pinned by `tests/deductions-per-line-push.test.ts`
 (section 1b) and by the channel count in `tests/daily-deductions-release-notice.test.ts`.
@@ -113,7 +113,7 @@ re-notify.
 ## Every deduction is single — added 2026-11-13
 
 Owner, 2026-11-13, first: *"I want to select day 9 and day 11 in November and release only their
-deductions."* Then, the same afternoon: *"never group a group of deductions ... Ahmad Sharaf Din have a 3
+deductions."* Then, the same afternoon: *"never group a group of deductions ... B-155 have a 3
 days unpaid vacation, 9, 10, 11 ... I can select day 9 alone and release, or day 10 alone and release ...
 Never group them. I want each deduction to be single."* Asked how to keep it, he chose **"Each day its own
 record"** — so the database changed with it.

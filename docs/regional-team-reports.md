@@ -1,6 +1,6 @@
 # The Regional Sales Manager's team reports
 
-Owner, 2026-11-08. Dr. Hany Saad, the Regional Sales Manager (Pedia, Alex-BHR · Delta (1) · Delta (2)), sent eight
+Owner, 2026-11-08. PD-0001, the Regional Sales Manager (Pedia, Alex-BHR · Delta (1) · Delta (2)), sent eight
 needs about his team: the district managers under him and the reps under them. The owner's instruction: build every
 partial one "exactly as he wants, exactly 100%", in the Regional Sales Manager account only, with one shortcut per
 report on his overview landing page, in words Phoenix already uses.
@@ -9,7 +9,7 @@ report on his overview landing page, in words Phoenix already uses.
 
 `readsRegionOrDistrictReports` (`src/lib/phoenix-crm/server/access.ts`) is true for a viewer holding a manager seat
 of tier `RSM` (`readsRegionalTeamReports`) or `DM` / `ACTING_DM` (`readsDistrictTeamReports`, never the line's
-Others seat). The District Managers joined on 2026-11-09 (owner: "all shortcuts we built for Hany, build it for all
+Others seat). The District Managers joined on 2026-11-09 (owner: "all shortcuts we built for PD-0001, build it for all
 district managers, but every one based on his scope"). Every page and every export checks it on the server before
 any read: any other seat, the CEO's login included, is sent back to the portal home, and the export answers 403. The
 loaders ask it again. The reach is `teamReportRepSeats`: the REP seats in the viewer's own `scopeTerritories`, so a
@@ -27,7 +27,7 @@ Regional Sales Manager reads the region and a District Manager reads the distric
 ## The Super Admin's copy (2026-11-11)
 
 Owner: "add for the admin the reports u added to hany saad in his overview dashboard". The Super Admin's overview
-(`/admin`, `system-admin-overview.tsx`) carries a **Team Reports** band, one tile per report in Dr. Hany's order and
+(`/admin`, `system-admin-overview.tsx`) carries a **Team Reports** band, one tile per report in PD-0001's order and
 words (`adminTeamReportLinks`), every one over the whole company and in the admin shell:
 
 | Tile | Opens |
@@ -38,7 +38,7 @@ words (`adminTeamReportLinks`), every one over the whole company and in the admi
 | District Managers' Plans | `/admin/field-crm/district-manager-plans` (new admin twin) |
 | Weekly Sheet | `/admin/field-crm/weekly-sheet` (new admin twin) |
 | ROI Tracking | `/admin/marketing-requests/roi-tracking` |
-| Visits Report | `/admin/visits-list` — added 2026-12-06 (owner: "make this module accessible for the system administrator"), the last tile and the only one Hany does not have (its own key, `AdminTeamReportKey`) |
+| Visits Report | `/admin/visits-list` — added 2026-12-06 (owner: "make this module accessible for the system administrator"), the last tile and the only one PD-0001 does not have (its own key, `AdminTeamReportKey`) |
 
 - "Plan your week in Phoenix CRM" is left out: it is the Regional Sales Manager's own planning board, and the Super
   Admin plans no week.
@@ -85,7 +85,7 @@ Dashboards row's "Region Plans" included. `/employee-portals/plans` is the old f
 - A `TEST-` login reads the real team AND its own test work, like every report (`docs/test-accounts.md`) — one
   rule for Visits, District Managers' Plans and the Weekly Sheet: `regionalReportWorlds` (`server/access.ts`).
   Reading the test world alone showed every rep at zero and every district manager's week empty for the test
-  account that mirrors Dr. Hany (2026-11-09). On the plans page a sent real week wins over a test one.
+  account that mirrors PD-0001 (2026-11-09). On the plans page a sent real week wins over a test one.
   The same rule reaches his own plan board ("District manager's plan for this day", the "Also with" and "On
   leave" notes beside each rep) and his approval view of a district manager's week; his own week stays in his world.
 - **No location column is selected.** The far-visit and place-vs-actual evidence is not the Regional Sales
@@ -134,20 +134,20 @@ shows the week as it stands, a draft included, with its status said (the owner's
   comments if you find good, if not pull the data you can". On 8 November 2026, 1,288 of 2,362 AM visits in 28 days
   named a doctor or a speciality.
 - The parser is `src/lib/crm/account-doctor-notes.ts`, pure. Columns: Pediatrics, Internal Medicine / GP (GP and
-  ممارس join Internal Medicine, as Dr. Hany wrote), ENT. Other specialities are read and kept out. An account is
+  ممارس join Internal Medicine, as PD-0001 wrote), ENT. Other specialities are read and kept out. An account is
   "Met" at 3 or more in each column.
 - A comment naming no doctor reads "No doctors written in the comment", never 0.
-- It says "doctor" on purpose. Phoenix CRM screens say "customer", but these are Dr. Hany's own words, and the owner
+- It says "doctor" on purpose. Phoenix CRM screens say "customer", but these are PD-0001's own words, and the owner
   asked for them exactly.
 - The Excel export (`weekly-sheet-workbook.ts`, `/api/crm/weekly-sheet/export`) wears the house identity and
   re-derives nothing.
-- A Thursday notice was planned and **dropped**: Dr. Hany never asked for one, and it would have needed a new
+- A Thursday notice was planned and **dropped**: PD-0001 never asked for one, and it would have needed a new
   scheduled job in about six registries.
 
 ## ROI of the requests in his region
 
 The Medical Rep's territory route, widened to his whole team. Only the login role "Regional Manager" runs it (on
-8 November 2026, one login: Dr. Hany). `resolveRegionRouteScope` takes:
+8 November 2026, one login: PD-0001). `resolveRegionRouteScope` takes:
 
 - the `area_id` of every ACTIVE employee his chain reaches (never his own seat, never a leaver's old patch), and
 - his own seat line.

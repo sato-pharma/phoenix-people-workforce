@@ -33,7 +33,7 @@ stolen Super Admin password opened payroll, permissions and every record.
 | A lost phone | "Recovery codes plus your reset" |
 | A password found in a leak | "Refuse it when chosen" |
 
-On production that evening there were two Super Admin accounts: Omar Gawish (one passkey) and the Phoenix
+On production that evening there were two Super Admin accounts: the owner (one passkey) and the Phoenix
 System Administrator account (no passkey, no person behind it).
 
 ## What a Super Admin sees
