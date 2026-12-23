@@ -62,3 +62,5 @@ WE05FB65_EXT (old copy `.bak-20261221-iphone`), wpa_cli priority 10 for it, 0 fo
 Spare internet 200, localhost:3000 healthz 200 in 0.22 s. The laptop's own Wi-Fi order (netsh wlan show profiles) read at 01:49:
 WE05FB65_EXT first, then the iPhone. So both machines prefer home now. The iPhone's saved name has a curly apostrophe (Omar’s iPhone):
 pass it to spare-wifi-switch.ps1 from a UTF-8-BOM wrapper, never through bash arguments.
+
+State on 23 Dec 2026 04:07: both laptops moved to `WE05FB65_5G_EXT` (5 GHz, same box, same addresses .48 and .50) on his pick; the spare prefers it. See [[localhost-slow-was-the-wifi-band-and-the-tunnel-priority]].
