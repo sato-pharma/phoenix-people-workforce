@@ -122,10 +122,10 @@ export function runTerritoryScheduledSyncTests() {
 
   // 10. Reading the publication list must fail CLOSED. If we cannot prove what is published we
   //     must not re-stamp anything — a swallowed error here silently removes the whole guard.
-  const list = functionBody(source, "listPublishedClosingPeriods");
+  const list = functionBody(source, "listPublishedClosingLines");
   assert.ok(
     /throw new Error\(/.test(list),
-    "listPublishedClosingPeriods must throw when it cannot read publications — it must never fall back to 'nothing is published'",
+    "listPublishedClosingLines must throw when it cannot read publications — it must never fall back to 'nothing is published'",
   );
 
   // 11. An empty eligible set must short-circuit rather than call the RPC. phx_sync_sos_run treats

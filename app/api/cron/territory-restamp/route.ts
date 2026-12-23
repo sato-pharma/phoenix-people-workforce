@@ -78,6 +78,7 @@ export async function GET(request: Request) {
       refreshedBatches: result.refreshedBatches,
       syncedPeriods: result.syncedPeriods,
       publishedPeriodsSkipped: result.publishedPeriodsSkipped,
+      partlyPublishedPeriods: result.partlyPublishedPeriods,
       allReconciled: result.allReconciled,
       skippedEntirely: result.skippedEntirely,
       durationMs: result.durationMs,

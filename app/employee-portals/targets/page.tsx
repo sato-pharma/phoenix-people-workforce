@@ -12,6 +12,7 @@ import {
 import { resolveLandingPathForRole } from "@/lib/auth/landing";
 import { assertPermission } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
+import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { currentCairoDateParts } from "@/lib/i18n/format";
 import {
   SALES_LINES,
@@ -220,7 +221,7 @@ export default async function PortalTargetsPage({
       }))
       .sort((left, right) => left.dmName.localeCompare(right.dmName));
   } catch (loadError) {
-    error = loadError instanceof Error ? loadError.message : "Failed to load targets.";
+    error = clientSafeErrorMessage(loadError, "Failed to load targets.");
   }
 
   return (

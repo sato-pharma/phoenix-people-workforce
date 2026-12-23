@@ -215,7 +215,7 @@ const loadAllCanonicalDashboardRecords = cache(async (): Promise<CanonicalDashbo
       managerHrId: aggregate.dmHrId,
       line: lineName(aggregate.lineCode),
       territory:
-        getMergedAreaName(aggregate.lineCode, aggregate.areaCode) ??
+        getMergedAreaName(aggregate.lineCode, aggregate.areaCode, aggregate.period) ??
         areaNames.get(aggregate.areaCode) ??
         aggregate.areaCode,
       salesType: CANONICAL_SALES_TYPE,

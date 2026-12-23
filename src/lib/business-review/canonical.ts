@@ -55,7 +55,7 @@
 import { countOf } from "@/lib/i18n/format";
 import { isDegraded, markDegraded } from "@/lib/cache/serve-uncached";
 import { formatPharmacyFigure } from "@/lib/crm/visit-count-buckets";
-import { applyAchievementAreaMerges, getMergedAreaName } from "@/lib/sales/closing-area-merges";
+import { applyAchievementAreaMerges, getMergedAreaNameAcross } from "@/lib/sales/closing-area-merges";
 import {
   loadAllCanonicalAreaNames,
   loadProductNameMap,
@@ -1183,7 +1183,9 @@ export async function loadReviewBundle(window: ReviewWindow, adjustment: string 
   const activityByLine = buildLineActivity(visits, attribution, figurePeriods);
 
   const names: Names = {
-    area: (lineCode, code) => getMergedAreaName(lineCode, code) ?? areaNames.get(code) ?? "Unassigned area",
+    // By the months the figures cover, never today's rule: an August review keeps August's areas.
+    area: (lineCode, code) =>
+      getMergedAreaNameAcross(lineCode, code, figurePeriodList) ?? areaNames.get(code) ?? "Unassigned area",
     product: (code) => productNames.get(code) ?? code,
     employee: (hrId) => directory.get(hrKey(hrId))?.name ?? "Unnamed employee",
   };

@@ -69,7 +69,7 @@ const INFRASTRUCTURE_TEXT_PATTERNS: readonly RegExp[] = [
   /\b(ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN)\b/,
   // undici's own words, alone or after a wrapper's colon — not our "Google Drive metadata fetch failed."
   /(^|:\s*)fetch failed\b/i,
-  /\bupstream connect error\b/i,
+  /\bupstream (connect error|request timeout)\b/i,
   /\bremaining connection slots are reserved\b/i,
 ];
 

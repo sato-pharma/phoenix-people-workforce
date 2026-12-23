@@ -8,6 +8,7 @@ import { ClosingPerformanceReviewWorkspace } from "@/components/sales/closing-pe
 import { resolveLandingPathForRole } from "@/lib/auth/landing";
 import { assertPermission } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
+import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { canOpenPortalClosingPerformanceReview } from "@/lib/sales/closing-performance-review-access";
 import { longMonthLabel } from "@/lib/sales/closing-performance-review-regions";
 import { loadScopedClosingPerformanceReview } from "@/lib/sales/closing-performance-review-portal";
@@ -62,7 +63,7 @@ export default async function PortalClosingPerformanceReviewPage({
       requestedPeriod: first(params.period),
     });
   } catch (error) {
-    loadError = error instanceof Error ? error.message : "Failed to load the Performance Review.";
+    loadError = clientSafeErrorMessage(error, "Failed to load the Performance Review.");
   }
 
   const body = () => {

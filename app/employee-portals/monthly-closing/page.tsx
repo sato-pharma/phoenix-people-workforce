@@ -8,6 +8,7 @@ import { PortalMonthlyClosingView } from "@/components/sales/portal-monthly-clos
 import { resolveLandingPathForRole } from "@/lib/auth/landing";
 import { assertPermission } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
+import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import {
   canAccessPortalClosing,
   loadPortalMonthlyClosing,
@@ -48,7 +49,7 @@ export default async function PortalMonthlyClosingPage({
   try {
     result = await loadPortalMonthlyClosing({ access, line, period });
   } catch (error) {
-    loadError = error instanceof Error ? error.message : "Failed to load Monthly Closing.";
+    loadError = clientSafeErrorMessage(error, "Failed to load Monthly Closing.");
   }
 
   // A Medical Rep sees their own area only — no region or national rollup — so the blurb must not

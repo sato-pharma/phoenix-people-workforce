@@ -2053,6 +2053,7 @@ import { runVsTargetPageLoadSpeedTests } from "./vs-target-page-load-speed.test.
 import { runTargetsPageAreaMergePeriodTests } from "./targets-page-area-merge-period.test.ts";
 import { runMakeItHappenTests } from "./make-it-happen.test.ts";
 import { runMonthlyClosingReviewFixesTests } from "./monthly-closing-review-fixes.test.ts";
+import { runMonthlyClosingReviewFixes2Tests } from "./monthly-closing-review-fixes-2.test.ts";
 import { runBrickDrilldownFollowsTheAreaMergeTests } from "./brick-drilldown-follows-the-area-merge.test.ts";
 import { runBrickMoveDrainLivenessTests } from "./brick-move-drain-liveness.test.ts";
 import { runAchievementCountsUnmappedTests } from "./achievement-counts-unmapped.test.ts";
@@ -14158,6 +14159,7 @@ await runTest("field CRM exports and stored ids (23 Dec 2026): the eleventh expo
 await runTest("the recruitment review's fixes (23 Dec 2026): one booking to a session's slot and its own Zoom meeting kept until the slot is saved, a session moves over its own neighbours, a seat that could not be read is said as that on the joining form and on Mark as hired, a Facebook lead nobody asked Meta about keeps its attempt, a job title's author is stored in the stored spelling, and Facebook's size limit is counted in bytes before the body is read", runRecruitmentReviewFixesTests);
 await runTest("weekly sales on an earlier sheet that the distributor's last sheet of the month no longer holds are named on the Weekly Sales Dashboard, in the viewer's own scope and selection, and no figure changes", runWeeklyVanishedDepotSalesTests);
 await runTest("Monthly Closing review fixes (23 Dec 2026): a published or locked month's targets are neither saved nor dropped, not even when the guard cannot be read; a month published again after a withdrawal takes a new time; a National Sales Manager opens his whole line and a rep does not; a manager with no line sees no sales; and a brick drill-down follows its own month", runMonthlyClosingReviewFixesTests);
+await runTest("Monthly Closing review fixes, the other six (23 Dec 2026): the territory re-stamp holds back a published line and not its month; area names follow their own month; a portal screen never prints database text; only an offered line and month can be published; a withdrawal names its person; and a month published again takes new figures", runMonthlyClosingReviewFixes2Tests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);
