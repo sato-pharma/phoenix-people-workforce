@@ -39,6 +39,7 @@ import {
   formatPeriod,
 } from "@/components/sales/target-visuals";
 import { cn } from "@/lib/utils";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Phase 6 Targets workspace. Set targets per (area, product) for a line + month —
@@ -201,7 +202,7 @@ function groupSource(rows: BreakdownLine[]): BrickGroup[] {
 function SourceBreakdown({ detail, selectedPeriod }: { detail: BreakdownState; selectedPeriod: string }) {
   const groups = useMemo(() => groupSource(detail.rows), [detail.rows]);
 
-  if (detail.loading) return <div className="text-xs text-slate-500">Loading source…</div>;
+  if (detail.loading) return <LoadingLine className="text-xs text-slate-500">Loading source…</LoadingLine>;
   if (detail.error) return <div className="text-xs font-semibold text-red-600">{detail.error}</div>;
   if (detail.rows.length === 0) return <div className="text-xs text-slate-500">No source rows.</div>;
 

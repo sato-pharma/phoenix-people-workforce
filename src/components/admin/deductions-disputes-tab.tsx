@@ -36,6 +36,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 /**
  * The Disputes inbox — every employee comment on a deduction that is still on a payslip, and
@@ -449,7 +450,7 @@ function CaseDecision({ candidateId, onDecided }: { candidateId: string; onDecid
     );
   }
   if (!dispute) {
-    return <p className="mt-4 border-t border-slate-200 pt-3 text-xs font-semibold text-slate-500">Loading the decision</p>;
+    return <LoadingLine className="mt-4 border-t border-slate-200 pt-3 text-xs font-semibold text-slate-500">Loading the decision…</LoadingLine>;
   }
   if (!dispute.viewer.isReviewer) return null;
   return (
@@ -859,7 +860,7 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
   }
 
   if (!threads) {
-    return <p className="px-1 py-6 text-sm font-semibold text-slate-500">Loading disputes</p>;
+    return <LoadingLine className="px-1 py-6 text-sm font-semibold text-slate-500">Loading disputes…</LoadingLine>;
   }
 
   // An empty inbox still leaves the Accepted view to read, so the filters stay on screen whenever

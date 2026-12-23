@@ -77,6 +77,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 import { adminControlDepthClassName, adminPanelDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 
 /* --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- */
@@ -606,7 +607,7 @@ function DirectOrderSettleControl({
         No cash moves. The order&apos;s outstanding amount falls by this sum and no transfer proof is needed.
       </p>
       {options === null ? (
-        <p className="text-phx-xs font-medium text-slate-500">Loading direct orders…</p>
+        <LoadingLine className="text-phx-xs font-medium text-slate-500">Loading direct orders…</LoadingLine>
       ) : (
         <>
           <SearchableSelect

@@ -8,6 +8,7 @@ import type { LateExpensesOverview } from "@/lib/automated-payroll/late-expenses
 import { cn } from "@/lib/utils";
 
 import { formatPayrollDay, formatPayrollMoney } from "./format";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 type Props = {
   month: number;
@@ -198,7 +199,7 @@ export function LateExpensesPanel({ month, year, stepDirty, onChanged }: Props) 
       ) : null}
 
       {loading ? (
-        <div className="text-sm text-slate-500">Loading approved expenses…</div>
+        <LoadingLine className="text-sm text-slate-500">Loading approved expenses…</LoadingLine>
       ) : trips.length > 0 ? (
         <>
           {/* Desktop: a fixed table that fits its width — names and routes wrap, never scroll. */}

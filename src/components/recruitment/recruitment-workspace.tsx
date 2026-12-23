@@ -232,6 +232,7 @@ import {
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
 import { askConfirm, askText } from "@/components/ui/ask";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 
 type ManagerOption = { hrId: string; fullName: string };
@@ -984,7 +985,7 @@ function OfferCard({
       <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Offer</p>
 
       {loading ? (
-        <p className="text-xs text-slate-500">Loading the offer…</p>
+        <LoadingLine className="text-xs text-slate-500">Loading the offer…</LoadingLine>
       ) : editable ? (
         <div className="space-y-1">
           <Input placeholder="Job title" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} />

@@ -33,6 +33,7 @@ import { DeductionsConfirmDialog } from "@/components/admin/deductions-confirm-d
 import { CheckTile } from "@/components/ui/form-kit";
 import { phxFieldClassName, phxHintClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 // The tally line the compute route returns (DailyDeductionTallyLine). Sent back
 // verbatim to the release route as the reviewed lines — no reshaping in between.
@@ -685,7 +686,7 @@ export function DailyDeductionsWorkspace({
         </div>
         <div className="space-y-3 p-4" hidden={!releasedListOpen} id="daily-deductions-released-list">
           {activeLoading ? (
-            <p className="text-sm text-slate-500">Loading…</p>
+            <LoadingLine className="text-sm text-slate-500">Loading…</LoadingLine>
           ) : activeError ? (
             <div className="flex flex-wrap items-center gap-3 border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-800">
               <XCircle className="h-4 w-4 shrink-0" />

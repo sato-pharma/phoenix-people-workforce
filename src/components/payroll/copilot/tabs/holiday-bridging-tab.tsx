@@ -6,6 +6,7 @@ import {
   type HolidayBridgingScreenRow as HolidayBridgingCandidate,
 } from "@/lib/payroll/copilot/holiday-bridging-row";
 import { useCallback, useEffect, useState } from "react";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 function egp(value: number): string {
   return `EGP ${Math.round(value).toLocaleString("en-US")}`;
@@ -126,7 +127,7 @@ export function HolidayBridgingTab({ runId }: { runId: string }) {
         </div>
       ) : null}
       {!rows ? (
-        <p className="px-4 py-6 text-sm text-slate-500">Loading…</p>
+        <LoadingLine className="px-4 py-6 text-sm text-slate-500">Loading…</LoadingLine>
       ) : rows.length === 0 ? (
         <p className="px-4 py-6 text-sm text-slate-500">
           No approved leave touches a national holiday&apos;s edge this period.

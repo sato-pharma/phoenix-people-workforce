@@ -48,6 +48,7 @@ import { singleProductUnits } from "@/lib/marketing-requests/roi-units";
 import { cairoDate } from "@/lib/format/cairo-datetime";
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 const money = (value: number) => `EGP ${Math.round(value).toLocaleString("en-US")}`;
 const compact = (value: number) =>
@@ -652,7 +653,7 @@ function CaseFile({ row }: { row: RoiTrackerRow }) {
     <div className="flex flex-col gap-4 border-t border-slate-200 bg-slate-50/70 p-4">
       <section className="flex flex-col gap-2">
         <h4 className="text-xs font-black uppercase tracking-wide text-slate-500">Why this number</h4>
-        {state === "loading" ? <p className="text-sm text-slate-500">Loading…</p> : null}
+        {state === "loading" ? <LoadingLine className="text-sm text-slate-500">Loading…</LoadingLine> : null}
         {state === "error" ? <p className="text-sm text-rose-600">{message}</p> : null}
         {d ? (
           <>
@@ -1036,7 +1037,7 @@ export function MarketingRoiTracker({
         </AdminCallout>
       ) : null}
 
-      {loading ? <p className="text-sm text-slate-500">Loading the ROI tracker…</p> : null}
+      {loading ? <LoadingLine className="text-sm text-slate-500">Loading the ROI tracker…</LoadingLine> : null}
 
       {!loading && allRows.length === 0 ? (
         <AdminCallout tone="neutral">

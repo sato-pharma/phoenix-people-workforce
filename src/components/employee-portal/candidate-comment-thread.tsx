@@ -8,6 +8,7 @@ import { personLabel, UNNAMED_AUTHOR_LABEL } from "@/lib/recruitment/person-labe
 import { CANDIDATE_COMMENT_MAX_LENGTH, type CandidateComment } from "@/lib/recruitment/types";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 /**
  * What the managers above a CV have said about it.
@@ -121,7 +122,7 @@ export function CandidateCommentThread({
       </p>
 
       {comments === null ? (
-        <p className="text-xs text-slate-400">Loading…</p>
+        <LoadingLine className="text-xs text-slate-400">Loading…</LoadingLine>
       ) : comments.length === 0 ? (
         <p className="text-xs text-slate-400">No comments yet.</p>
       ) : (

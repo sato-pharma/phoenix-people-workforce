@@ -12,6 +12,7 @@ import { monthNameAndYear } from "@/lib/automated-payroll/step-definitions";
 import { cn } from "@/lib/utils";
 
 import { formatPayrollMoney } from "./format";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 type Props = {
   runId: string;
@@ -192,7 +193,7 @@ export function HeldPaidOutsidePanel({ runId, locked, stepDirty, onChanged }: Pr
       ) : null}
 
       {loading ? (
-        <div className="text-sm text-slate-500">Loading the held salary still owed…</div>
+        <LoadingLine className="text-sm text-slate-500">Loading the held salary still owed…</LoadingLine>
       ) : (
         <>
           {!locked && open.length > 0 ? (

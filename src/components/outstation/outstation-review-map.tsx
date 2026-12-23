@@ -13,6 +13,7 @@ import { loadOpenMap } from "@/lib/maps/open-map";
 import { isUnresolvedResidenceCoordinate } from "@/lib/outstation/distance-failure";
 import { buildReviewMapOptions } from "@/lib/outstation/review-map-options";
 import type { OutstationExpenseRequest, OutstationRouteAlternative } from "@/lib/outstation/types";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 type GoogleMapsNamespace = GoogleMapsApi;
 
@@ -359,7 +360,7 @@ export function OutstationReviewMap({
             ref={mapRef}
           />
           {!ready ? (
-            <p className="text-phx-md text-slate-500">Loading the map…</p>
+            <LoadingLine className="text-phx-md text-slate-500">Loading the map…</LoadingLine>
           ) : null}
           {error ? <p className="text-phx-md text-amber-700">{error}</p> : null}
         </div>

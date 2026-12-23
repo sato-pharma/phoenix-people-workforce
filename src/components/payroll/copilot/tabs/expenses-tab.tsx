@@ -2,6 +2,7 @@
 
 import { PortalDesktopTable, PortalResponsiveDataList } from "@/components/employee-portal/portal-primitives";
 import { useCallback, useEffect, useState } from "react";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 type ExpenseCandidate = {
   id: string;
@@ -155,7 +156,7 @@ export function ExpensesTab({ runId }: { runId: string }) {
         </div>
       ) : null}
       {!rows ? (
-        <p className="px-4 py-6 text-sm text-slate-500">Loading…</p>
+        <LoadingLine className="px-4 py-6 text-sm text-slate-500">Loading…</LoadingLine>
       ) : rows.length === 0 ? (
         <p className="px-4 py-6 text-sm text-slate-500">
           No HR-approved expense requests for {sourceMonthLabel ?? "the prior month"}.

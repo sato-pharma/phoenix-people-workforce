@@ -63,6 +63,7 @@ import { emptyRoiFilterState } from "@/lib/marketing-requests/roi-report-types";
 import type { RoiTrackerReport, RoiTrackerRow } from "@/lib/marketing-requests/roi-tracker-service";
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 const money = (value: number) => `EGP ${Math.round(value).toLocaleString("en-US")}`;
 const compact = (value: number) =>
@@ -1052,7 +1053,7 @@ export function MarketingRoiLiveTracker({
         </AdminCallout>
       ) : null}
 
-      {loading ? <p className="text-sm text-slate-500">Loading the ROI tracker…</p> : null}
+      {loading ? <LoadingLine className="text-sm text-slate-500">Loading the ROI tracker…</LoadingLine> : null}
 
       {/*
         One line, deliberately — the owner removed the earlier explanatory block. But a page that

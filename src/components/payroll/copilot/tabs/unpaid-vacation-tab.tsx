@@ -3,6 +3,7 @@
 import { PortalDesktopTable, PortalResponsiveDataList } from "@/components/employee-portal/portal-primitives";
 import { vacationTypeLabel } from "@/lib/vacation/calculations";
 import { useCallback, useEffect, useState } from "react";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 type UnpaidVacationCandidate = {
   requestId: string;
@@ -197,7 +198,7 @@ export function UnpaidVacationTab({ runId }: { runId: string }) {
         <div className="border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-700">{error}</div>
       ) : null}
       {!rows ? (
-        <p className="px-4 py-6 text-sm text-slate-500">Loading…</p>
+        <LoadingLine className="px-4 py-6 text-sm text-slate-500">Loading…</LoadingLine>
       ) : rows.length === 0 ? (
         <p className="px-4 py-6 text-sm text-slate-500">No unpaid-vacation candidates for this period.</p>
       ) : (

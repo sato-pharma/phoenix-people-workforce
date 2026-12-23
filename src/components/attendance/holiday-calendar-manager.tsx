@@ -7,6 +7,7 @@ import { AdminCallout, AdminInsightChip, AdminPageHero, AdminTableShell } from "
 import { Button } from "@/components/ui/button";
 import type { HolidayCalendarYearRow } from "@/lib/attendance/holiday-overrides";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 type YearView = { rows: HolidayCalendarYearRow[]; sourceConnected: boolean };
 
@@ -197,7 +198,7 @@ export function HolidayCalendarManager({ initialYear, initialView, initialError,
         title={`Holidays — ${year}`}
       >
         {loading ? (
-          <div className="p-8 text-center text-sm font-semibold text-slate-500">Loading…</div>
+          <LoadingLine className="p-8 text-center text-sm font-semibold text-slate-500">Loading…</LoadingLine>
         ) : rows.length === 0 ? (
           <div className="p-8 text-center text-sm font-semibold text-slate-500">No holidays found for {year}.</div>
         ) : (

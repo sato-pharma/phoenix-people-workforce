@@ -36,6 +36,7 @@ import {
   phxButtonApproveDenseClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 
 // ── Snooze helpers (localStorage, no backend) ────────────────────────────────
@@ -363,7 +364,7 @@ function ContractRenewalDetailView({ detail }: { detail: ContractRenewalDetail }
 // one source. Imported above.
 
 function EmployeeContextPanel({ data, loading }: { data: ContextData | null; loading: boolean }) {
-  if (loading) return <p className="text-sm text-slate-400">Loading context…</p>;
+  if (loading) return <LoadingLine className="text-sm text-slate-400">Loading context…</LoadingLine>;
   if (!data) return <p className="text-sm text-slate-400">Context unavailable.</p>;
 
   const priorLeaveDecisions = (data.recentLeave ?? []).map((r) => r.hrDecision ?? r.managerDecision);
@@ -978,7 +979,7 @@ export function ActionCenterHub({ initialData, initialModule, initialId, callerR
             {canViewAs && managers && managers.length > 0 && (
               <div className="border-b border-[#E5EAF1] bg-slate-50/70 px-4 py-2.5">
                 {viewAsLoading ? (
-                  <p className="text-phx-xs text-slate-400">Loading queue…</p>
+                  <LoadingLine className="text-phx-xs text-slate-400">Loading queue…</LoadingLine>
                 ) : (
                   <SearchableSelect
                     value={viewAsHrId ?? ""}

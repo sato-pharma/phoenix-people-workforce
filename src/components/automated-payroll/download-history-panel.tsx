@@ -6,6 +6,7 @@ import { adminPanelClassName } from "@/components/admin/admin-design-tokens";
 import { cairoTimeLabel } from "@/lib/automated-payroll/cell-history-labels";
 import type { PayrollDownloadEntry } from "@/lib/automated-payroll/download-log";
 import { cn } from "@/lib/utils";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 const FILE_LABELS: Record<string, string> = {
   run_sheet: "Payroll sheet",
@@ -59,7 +60,7 @@ export function DownloadHistoryPanel({ runId }: { runId: string }) {
           {error}
         </p>
       ) : downloads === null ? (
-        <p className="mt-3 text-xs text-slate-500">Loading…</p>
+        <LoadingLine className="mt-3 text-xs text-slate-500">Loading…</LoadingLine>
       ) : downloads.length === 0 ? (
         <p className="mt-3 text-xs text-slate-500">No sheet or bank file has been downloaded from this month yet.</p>
       ) : (

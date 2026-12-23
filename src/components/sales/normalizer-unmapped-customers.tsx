@@ -7,6 +7,7 @@ import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { phxButtonGhostClassName, phxFieldClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import type { UnmappedCustomer, UnmappedCustomersResult } from "@/lib/sales/normalizer/unmapped-customers";
 import { cn } from "@/lib/utils";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 // Every customer with no ACTIVE mapping, whatever file is or is not open. The Needs mapping tab beside it only
 // lists what the one analyzed file does not know, so a customer switched off in the database never showed there.
@@ -119,7 +120,7 @@ export function NormalizerUnmappedCustomers() {
       {result?.possiblyTruncated ? (
         <p className="border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">The database returned its row ceiling exactly, so this list may be cut. Filter by distributor to see the rest.</p>
       ) : null}
-      {loading && !result ? <p className="p-4 text-sm text-slate-600">Loading…</p> : null}
+      {loading && !result ? <LoadingLine className="p-4 text-sm text-slate-600">Loading…</LoadingLine> : null}
 
       {result ? (
         <>

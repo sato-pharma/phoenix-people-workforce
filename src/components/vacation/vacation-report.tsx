@@ -102,6 +102,7 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 
 /* ═══════════════════════════════════════════════════════════════════ */
@@ -2258,7 +2259,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
 
               <ReportDrawerSection title="Approval timeline">
                 {timelineLoading ? (
-                  <p className="mt-3 text-sm font-semibold text-slate-500">Loading timeline…</p>
+                  <LoadingLine className="mt-3 text-sm font-semibold text-slate-500">Loading timeline…</LoadingLine>
                 ) : (
                   <div className="mt-3 space-y-3">
                     {timeline.map((event) => (

@@ -17,6 +17,7 @@ import type {
 import { cn } from "@/lib/utils";
 
 import { formatPayrollMoney } from "./format";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 type Props = {
   runId: string;
@@ -159,7 +160,7 @@ export function HeldEnteredPanel({ runId, locked, stepDirty, onChanged }: Props)
       ) : null}
 
       {loading ? (
-        <div className="text-sm text-slate-500">Loading held amounts…</div>
+        <LoadingLine className="text-sm text-slate-500">Loading held amounts…</LoadingLine>
       ) : (
         <>
           {!locked && months.length > 0 ? (

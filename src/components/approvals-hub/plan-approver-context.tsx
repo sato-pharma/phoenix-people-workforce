@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Activity } from "lucide-react";
 import { adminPanelClassName, adminPanelHeaderClassName } from "@/components/admin/admin-design-tokens";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 // Decision-support panel for the approver: the employee's recent attendance + leave/excuse history,
 // so a plan is judged in context. Reuses the existing /api/approvals-hub/employee-context endpoint
@@ -65,7 +66,7 @@ export function PlanApproverContext({ employeeHrId }: { employeeHrId: string }) 
       </header>
       <div className="px-4 py-3">
         {state === "loading" ? (
-          <p className="text-sm text-slate-400">Loading context…</p>
+          <LoadingLine className="text-sm text-slate-400">Loading context…</LoadingLine>
         ) : state === "unavailable" || !data ? (
           <p className="text-sm text-slate-400">Context unavailable for this employee.</p>
         ) : (

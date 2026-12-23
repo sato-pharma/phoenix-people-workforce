@@ -68,6 +68,7 @@ import { cn } from "@/lib/utils";
 import { rowDetailToggleProps, TableRowDetail } from "@/components/ui/table-row-detail";
 
 import { DisputesTab } from "./deductions-disputes-tab";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 type CandidateApiRow = {
   id: string;
@@ -3031,7 +3032,7 @@ function PublicationPanel({
         <div className="min-w-0">
           <p className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-500">Publish status — {monthLabel(monthKey)}</p>
           {loading ? (
-            <p className="mt-1 text-sm font-semibold text-slate-500">Loading…</p>
+            <LoadingLine className="mt-1 text-sm font-semibold text-slate-500">Loading…</LoadingLine>
           ) : loadError ? (
             <p className="mt-1 flex flex-wrap items-center gap-2 text-sm font-semibold text-rose-700">
               <XCircle className="h-4 w-4 shrink-0" />
@@ -3131,7 +3132,7 @@ function OverviewTab({
     };
   }, [monthKey]);
 
-  if (loading) return <p className="p-6 text-sm font-semibold text-slate-500">Loading…</p>;
+  if (loading) return <LoadingLine className="p-6 text-sm font-semibold text-slate-500">Loading…</LoadingLine>;
   if (error) return <p className="p-6 text-sm font-semibold text-red-700">{error}</p>;
   if (!summary) return null;
 
@@ -3245,7 +3246,7 @@ function ByEmployeeTab({ monthKey }: { monthKey: string }) {
         </button>
       </label>
 
-      {loading ? <p className="mt-4 text-sm font-semibold text-slate-500">Loading…</p> : null}
+      {loading ? <LoadingLine className="mt-4 text-sm font-semibold text-slate-500">Loading…</LoadingLine> : null}
       {error ? <p className="mt-4 text-sm font-semibold text-red-700">{error}</p> : null}
       {!loading && query.trim() && !summary && !error ? (
         <p className="mt-4 text-sm font-semibold text-slate-500">No deductions found for {query} in {monthLabel(monthKey)}.</p>

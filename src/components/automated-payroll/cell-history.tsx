@@ -15,6 +15,7 @@ import type { DraftCellChange } from "@/lib/automated-payroll/types";
 import { cn } from "@/lib/utils";
 
 import { CardSection, SectionHeading } from "./section-shell";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 /**
  * The card's "Edit history" block: every recorded change to this person's figures on the run —
@@ -83,7 +84,7 @@ export function CellHistorySection({ runId, hrId }: { runId: string; hrId: strin
         </button>
       }
     >
-      {loading ? <div className="text-xs text-slate-400">Loading…</div> : null}
+      {loading ? <LoadingLine className="text-xs text-slate-400">Loading…</LoadingLine> : null}
       {error ? <div className="text-xs text-rose-700">{error}</div> : null}
       {!loading && !error && changes && changes.length === 0 ? (
         <div className="text-xs text-slate-500">

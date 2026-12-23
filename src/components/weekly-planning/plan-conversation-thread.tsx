@@ -8,6 +8,7 @@ import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import type { EmployeePlanComment } from "@/lib/weekly-planning/service";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 type Props = {
   // Callers key this component by planId (key={planId}) so switching to a
@@ -81,7 +82,7 @@ export function PlanConversationThread({ planId }: Props) {
       </div>
       <div className="max-h-72 space-y-2 overflow-y-auto p-3">
         {!loaded ? (
-          <p className="text-xs font-semibold text-slate-400">Loading conversation…</p>
+          <LoadingLine className="text-xs font-semibold text-slate-400">Loading conversation…</LoadingLine>
         ) : comments.length === 0 ? (
           <p className="text-xs font-semibold text-slate-400">No messages yet. Start the conversation below.</p>
         ) : (

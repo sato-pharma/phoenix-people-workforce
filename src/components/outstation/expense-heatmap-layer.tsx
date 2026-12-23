@@ -16,6 +16,7 @@ import {
 import { loadH3Cells, type H3Cells } from "@/lib/maps/h3-cells";
 import { loadOpenMap } from "@/lib/maps/open-map";
 import { binExpensePoints, EXPENSE_HEX_RESOLUTION, expenseHexAsPoint } from "@/lib/outstation/expense-hexagons";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 export type ExpenseBubbleInput = {
   id: string | number;
@@ -429,7 +430,7 @@ export function ExpenseHeatmapLayer({
               <p className="mt-2 max-w-xl text-sm leading-6 text-phx-ink-soft">{error}</p>
             </div>
           ) : !ready ? (
-            <p className="text-sm font-semibold text-phx-ink-soft">Loading the map…</p>
+            <LoadingLine className="text-sm font-semibold text-phx-ink-soft">Loading the map…</LoadingLine>
           ) : !hasPoints ? (
             <p className="text-sm font-semibold text-phx-ink-soft">
               {mode === "approved"

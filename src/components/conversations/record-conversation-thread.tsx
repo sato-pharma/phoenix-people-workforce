@@ -8,6 +8,7 @@ import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import type { RecordConversationComment } from "@/lib/conversations/comments";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 /**
  * The record-level conversation thread — mounted on direct-order and marketing-request detail
@@ -125,7 +126,7 @@ export function RecordConversationThread({
       <p className="border-b border-slate-100 px-3 py-2 text-phx-2xs font-semibold text-slate-500">{note}</p>
       <div className="max-h-72 space-y-2 overflow-y-auto p-3">
         {!loaded ? (
-          <p className="text-xs font-semibold text-slate-400">Loading conversation…</p>
+          <LoadingLine className="text-xs font-semibold text-slate-400">Loading conversation…</LoadingLine>
         ) : comments.length === 0 ? (
           <p className="text-xs font-semibold text-slate-400">No messages yet. Start the conversation below.</p>
         ) : (

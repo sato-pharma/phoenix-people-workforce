@@ -16,6 +16,7 @@ import { phxSelectClassName } from "@/components/ui/form-tokens";
 
 import { formatPayrollMoney } from "./format";
 import { WrappingTextField } from "./wrapping-text-field";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 type Props = {
   /** Refreshed after a change so the caller can offer a re-sync. Must be referentially stable. */
@@ -246,7 +247,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
   const monthlyTotal = activeRows.reduce((sum, row) => sum + row.totalSalary, 0);
 
   if (loading) {
-    return <div className="p-6 text-sm text-slate-500">Loading the standing roster…</div>;
+    return <LoadingLine className="p-6 text-sm text-slate-500">Loading the standing roster…</LoadingLine>;
   }
 
   return (

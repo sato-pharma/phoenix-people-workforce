@@ -28,6 +28,7 @@ import {
   type TeamMember,
 } from "@/lib/hr-reminders/types";
 import { cn } from "@/lib/utils";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 const COMMENT_STAMP = stableEnGbFormatter({
   day: "numeric",
@@ -190,7 +191,7 @@ export function ReminderThread({ onClose, onCommented, onDelete, onEdit, onToggl
           </h3>
 
           {loadError ? <FormError>{loadError}</FormError> : null}
-          {comments === null && !loadError ? <p className="text-sm text-slate-400">Loading the conversation.</p> : null}
+          {comments === null && !loadError ? <LoadingLine className="text-sm text-slate-400">Loading the conversation…</LoadingLine> : null}
           {comments !== null && comments.length === 0 ? (
             <p className="border border-dashed border-slate-300 bg-white px-4 py-5 text-sm text-slate-500">
               Nothing has been said yet. Anyone who can see this reminder can start the conversation.

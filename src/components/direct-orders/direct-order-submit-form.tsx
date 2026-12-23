@@ -43,6 +43,7 @@ import {
   type VenueTypeChoice,
 } from "@/lib/venues/venue-type";
 import { adminControlDepthClassName, adminPanelClassName, adminPanelHeaderClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 type ProductOption = {
   productCode: string;
@@ -1082,7 +1083,7 @@ export function DirectOrderSubmitForm({ products, areas, bricks, distributors, c
             {pharmacyMode === "mine" ? (
               <div className="mt-1.5">
                 {myPharmacies === null ? (
-                  <p className="text-phx-sm font-semibold text-slate-500">Loading your venues…</p>
+                  <LoadingLine className="text-phx-sm font-semibold text-slate-500">Loading your venues…</LoadingLine>
                 ) : myPharmaciesError ? (
                   // An empty list and a failed load must never read the same. One says "you have
                   // none yet"; the other says "we do not know", and only the second is a reason to

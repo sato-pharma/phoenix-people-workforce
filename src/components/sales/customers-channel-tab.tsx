@@ -15,6 +15,7 @@ import type {
   CustomerDirectoryChannelResult,
   CustomerDirectoryRow,
 } from "@/lib/sales/customer-directory";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 // Customers tab — the Source-of-Sales customer base split into the three channels the owner
 // cares about: PHARMACIES (normal customers), STORES (wholesalers / warehouses / trading
@@ -192,10 +193,7 @@ export function CustomersChannelTab() {
             </AdminCallout>
           </div>
         ) : isLoading || !group ? (
-          <div className="p-10 text-center text-slate-400">
-            <Loader2 className="mx-auto h-6 w-6 animate-spin" />
-            <p className="mt-2 text-xs font-semibold">Loading customers…</p>
-          </div>
+          <LoadingLine className="p-10 text-center text-xs font-semibold text-slate-400">Loading customers…</LoadingLine>
         ) : (
           <ChannelPanel channel={channel} group={group} key={channel} />
         )}

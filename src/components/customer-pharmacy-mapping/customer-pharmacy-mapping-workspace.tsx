@@ -25,6 +25,7 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 // This component is intentionally standalone. It shares no state, props, or rendering with the
 // Customer Validation workspace (`marketing-validation-workspace.tsx`) and talks only to the
@@ -217,7 +218,7 @@ export function CustomerPharmacyMappingWorkspace() {
   }
 
   if (loading) {
-    return <p className="text-sm font-medium text-slate-500">Loading customer pharmacy mapping…</p>;
+    return <LoadingLine className="text-sm font-medium text-slate-500">Loading customer pharmacy mapping…</LoadingLine>;
   }
 
   if (error) {
