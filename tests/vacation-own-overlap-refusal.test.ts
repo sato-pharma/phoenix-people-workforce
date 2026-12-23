@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { findOwnLeaveOverlap, ownLeaveOverlapMessage, type OwnLeaveOverlapCandidate } from "../src/lib/vacation/service.ts";
+import { ApiError } from "../src/lib/http/api-errors.ts";
+import { adminVacationWriteError, findOwnLeaveOverlap, ownLeaveOverlapMessage, type OwnLeaveOverlapCandidate } from "../src/lib/vacation/service.ts";
 
 /**
  * ONE PERSON, ONE LIVE REQUEST PER DAY (owner, 2026-11-17, from the Ragaa audit). VAC-0647
@@ -87,5 +88,27 @@ export function runVacationOwnOverlapRefusalTests() {
       create.indexOf("await assertNoOwnLeaveOverlap({") < create.indexOf(".insert({"),
       "the employee's request is checked before it is inserted",
     );
+    for (const signature of ["export async function createVacationRequestAsAdmin(", "export async function updateVacationRequestAsAdmin("]) {
+      assert.match(serviceFunctionBody(source, signature), /if \(error\) throw adminVacationWriteError\(error\);/, `${signature} must answer a refused write in words`);
+    }
+  }
+
+  // 8. The unique index still holds a RETURNED request for exactly the same dates, which the refusal
+  //    above lets through: the admin gets a 409 in words, never the database's own sentence.
+  {
+    const refused = adminVacationWriteError({
+      code: "23505",
+      message: 'duplicate key value violates unique constraint "v2_vacation_requests_no_duplicate_active"',
+    });
+    assert.ok(refused instanceof ApiError && refused.status === 409 && refused.code === "already_covered", "a request for the same dates is a conflict, not a server error");
+    assert.doesNotMatch(refused.message, /duplicate key|v2_vacation_requests/, "no database text reaches the admin");
+    assert.match(refused.message, /exactly these dates/);
+    assert.equal(adminVacationWriteError({ message: "Some other failure." }).message, "Some other failure.");
+  }
+
+  // 9. The CRM signal approval keeps no copy of the rule: it reads no leave rows of its own.
+  {
+    const approve = readFileSync(path.join(process.cwd(), "app/api/vacation/company-report/approve/route.ts"), "utf8");
+    assert.doesNotMatch(approve, /v2_vacation_requests|"pending_manager"/, "the approval route leaves the overlap rule to createVacationRequestAsAdmin");
   }
 }

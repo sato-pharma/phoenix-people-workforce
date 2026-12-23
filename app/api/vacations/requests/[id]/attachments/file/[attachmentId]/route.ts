@@ -5,7 +5,6 @@ import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import {
   createVacationAttachmentFileReviewUrl,
   isVacationSchemaMissing,
-  vacationErrorMessage,
 } from "@/lib/vacation/service";
 
 export const runtime = "nodejs";
@@ -29,7 +28,7 @@ export async function GET(
 
     return NextResponse.redirect(result.signedUrl, 303);
   } catch (error) {
-    const message = vacationErrorMessage(error) || "Unable to open vacation attachment.";
+    const message = clientSafeErrorMessage(error, "Unable to open vacation attachment.");
     if (isForbiddenError(error) || message.toLowerCase().startsWith("forbidden:")) {
       return NextResponse.json({ error: "forbidden", message, success: false }, { status: 403 });
     }
@@ -37,7 +36,7 @@ export async function GET(
       return NextResponse.json({ error: "vacation_schema_missing", message, success: false }, { status: 409 });
     }
     return NextResponse.json(
-      { error: "vacation_attachment_failed", message: clientSafeErrorMessage(error, "Unable to open vacation attachment."), success: false },
+      { error: "vacation_attachment_failed", message, success: false },
       { status: 400 },
     );
   }

@@ -338,6 +338,7 @@ export function CompanyActivityReportTable({
   options,
   report,
   startDate,
+  today,
 }: {
   /** Whether the reader has pressed Apply. Separates "you have not asked yet" from "your filter
    * matched nothing" — two states that look identical if you only count rows. */
@@ -349,6 +350,8 @@ export function CompanyActivityReportTable({
   options: CompanyActivityFilterOptions;
   report: CompanyActivityReport;
   startDate: string;
+  /** Today in Cairo: the last day the report can cover, so the last one the pickers offer. */
+  today: string;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -508,7 +511,7 @@ export function CompanyActivityReportTable({
                 <input
                   aria-label="Report start date"
                   className={selectClass}
-                  max={draftEnd}
+                  max={draftEnd && draftEnd < today ? draftEnd : today}
                   min={COMPANY_ACTIVITY_REPORT_EARLIEST_DATE}
                   onChange={(event) => setDraftStart(event.target.value)}
                   type="date"
@@ -520,6 +523,7 @@ export function CompanyActivityReportTable({
                 <input
                   aria-label="Report end date"
                   className={selectClass}
+                  max={today}
                   min={draftStart}
                   onChange={(event) => setDraftEnd(event.target.value)}
                   type="date"

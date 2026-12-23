@@ -66,7 +66,7 @@ export default async function AdminCompanyActivityReportPage({
     getCompanyActivityReportFilterOptions(),
     getEmployeeDirectoryRows({ includeInactive: true }),
   ]);
-  const employees = filterCompanyActivityEmployees(roster, filters, startDate);
+  const employees = filterCompanyActivityEmployees(roster, filters, startDate, endDate);
 
   // The expensive read — CRM visits, attendance punches and leave requests across every filtered
   // employee, for every day in range — runs ONLY once the reader has actually asked for something.
@@ -101,6 +101,7 @@ export default async function AdminCompanyActivityReportPage({
         options={options}
         report={report}
         startDate={startDate}
+        today={todayIso()}
       />
     </div>
   );

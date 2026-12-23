@@ -268,7 +268,8 @@ export function evaluateFlexibleHoursDay(input: FlexibleHoursInput): FlexibleHou
         deductionDays: shortDeduction,
         hoursCompleted,
         halved: false,
-        reason: "Late and short — short-hours penalty applies.",
+        // Both below the first bracket: nothing is deducted, so no penalty is named.
+        reason: shortDeduction > 0 ? "Late and short — short-hours penalty applies." : null,
       };
     }
     return {

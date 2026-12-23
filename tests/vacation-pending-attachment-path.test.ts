@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import {
+  assertRequestAttachmentsWithinTotal,
   buildPendingVacationAttachmentPath,
   isOwnPendingVacationAttachmentPath,
   parsePendingVacationAttachmentPath,
@@ -163,6 +164,23 @@ export function runVacationPendingAttachmentPathTests() {
     /isOwnPendingVacationAttachmentPath\(\{\s*hrId: access\.hrId,\s*kind: "compensatory",\s*storagePath: compensatoryAttachmentStoragePath,?\s*\}\)/,
     "the compensatory field is checked as a compensatory upload owned by the caller",
   );
+
+  // Every path is collected BEFORE the count can refuse: nothing else ever clears a pending upload.
+  const addRouteSource = readFileSync(new URL("../app/api/vacations/requests/[id]/attachments/route.ts", import.meta.url), "utf8");
+  for (const [route, source, collect] of [
+    ["submit", submitRouteSource, "pendingAttachmentPaths.push("],
+    ["add documents", addRouteSource, "pendingPaths.push("],
+  ] as const) {
+    const collectAt = source.indexOf(collect);
+    const refuseAt = source.indexOf('error: "too_many_files"');
+    assert.ok(collectAt > 0 && collectAt < refuseAt, `${route}: a refused set of files is still cleared from storage`);
+    assert.ok(source.lastIndexOf("isOwnPendingVacationAttachmentPath(") < collectAt, `${route}: only the caller's own uploads are collected`);
+  }
+
+  // The files of one request are bounded TOGETHER, not only one by one.
+  const megabytes = (size: number) => ({ size: size * 1024 * 1024 });
+  assert.doesNotThrow(() => assertRequestAttachmentsWithinTotal([null, ...Array.from({ length: 5 }, () => megabytes(20))]), "100MB in all is accepted");
+  assert.throws(() => assertRequestAttachmentsWithinTotal(Array.from({ length: 6 }, () => megabytes(20))), /100MB at most/, "six 20MB scans on one request are refused");
 
   // 7. upload-url mints through the same definition the submit route checks against.
   assert.match(
