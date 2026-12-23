@@ -56,7 +56,20 @@ import {
   type RankRosterRep,
 } from "@/lib/rep-ranks/rank-facts";
 import { rankWindow, REP_RANKS_SCORING_VERSION, type RankStanding } from "@/lib/rep-ranks/scoring";
-import { daysBetween, dayWindowOf, monthWindowOf, weekStartOf, weekWindowOf, windowsForAnchor, type RankWindow } from "@/lib/rep-ranks/windows";
+import {
+  daysBetween,
+  dayWindowOf,
+  isWindowClosed,
+  monthWindowOf,
+  quarterWindowOf,
+  semesterWindowOf,
+  weekStartOf,
+  weekWindowOf,
+  windowEndOf,
+  windowsForAnchor,
+  type RankWindow,
+  type RankWindowKind,
+} from "@/lib/rep-ranks/windows";
 
 const UPSERT_CHUNK = 500;
 
@@ -429,11 +442,12 @@ async function readCustomers(seatIds: readonly string[]): Promise<RankRawCustome
       grade: string | null;
       status: string | null;
       status_changed_at: string | null;
+      validated_at: string | null;
     }>(
       () =>
         db()
           .from("phoenix_crm_customers")
-          .select("id, seat_id, list_type, grade, status, status_changed_at")
+          .select("id, seat_id, list_type, grade, status, status_changed_at, validated_at")
           .in("seat_id", part)
           .eq("is_test", false)
           .not("validated_at", "is", null)
@@ -449,6 +463,7 @@ async function readCustomers(seatIds: readonly string[]): Promise<RankRawCustome
         grade: row.grade ? String(row.grade).trim().toUpperCase() : null,
         active: row.status === "active",
         statusChangedDay: cairoDayOf(row.status_changed_at),
+        validatedDay: cairoDayOf(row.validated_at),
       });
     }
   }
@@ -756,21 +771,86 @@ export async function rebuildWindows(windows: readonly RankWindow[], todayIso: s
   return { reps: data.roster.length, windows: written };
 }
 
+type StoredWindowRow = { window_kind: RankWindowKind; window_key: string; window_from: string; window_to: string };
+
+function windowOfKind(kind: RankWindowKind, from: string, yesterday: string): RankWindow {
+  if (kind === "week") return weekWindowOf(from, yesterday);
+  if (kind === "month") return monthWindowOf(from, yesterday);
+  if (kind === "quarter") return quarterWindowOf(from, yesterday);
+  if (kind === "semester") return semesterWindowOf(from, yesterday);
+  return dayWindowOf(from);
+}
+
+/**
+ * Stored weeks, months, quarters and half years that ended on or before the anchor but were never scored
+ * to their own last day: the run of the night after they ended failed or was cut, and no later run holds
+ * them, so they would stay 'running' for ever and their first place would never become a title. Read
+ * through each window's #1 row, one per window that ranked anybody (read.ts windowOptions).
+ */
+async function unfinishedWindows(anchor: string): Promise<RankWindow[]> {
+  const { data, error } = await db()
+    .from("rep_rank_standings")
+    .select("window_kind, window_key, window_from, window_to")
+    .in("window_kind", ["week", "month", "quarter", "semester"])
+    .eq("company_position", 1)
+    .lt("window_to", anchor)
+    .order("window_from", { ascending: false })
+    .limit(400);
+  if (error) throw error;
+  const late = new Map<string, RankWindow>();
+  for (const row of (data ?? []) as StoredWindowRow[]) {
+    const end = windowEndOf(row.window_kind, row.window_from);
+    if (row.window_to >= end || end > anchor) continue;
+    late.set(`${row.window_kind}|${row.window_key}`, windowOfKind(row.window_kind, row.window_from, anchor));
+  }
+  return [...late.values()];
+}
+
 /** Every window that holds YESTERDAY (the call rate's ruling C1) — day, week, month, quarter, semester. */
 export async function runRepRanksNightly(input: { todayIso: string }): Promise<RepRanksRunResult> {
   const anchor = addDaysIso(input.todayIso, -1);
   const holidays = await loadCallRateHolidays(addDaysIso(anchor, -21), anchor);
-  return { anchor, ...(await rebuildWindows(windowsForAnchor(anchor, holidays.dates), input.todayIso)) };
+  const run = await rebuildWindows(windowsForAnchor(anchor, holidays.dates), input.todayIso);
+  // After tonight's windows, so a period that ended yesterday is already finished and is not read back.
+  const late = await unfinishedWindows(anchor);
+  if (late.length === 0) return { anchor, ...run };
+  const finished = await rebuildWindows(late, input.todayIso);
+  return { anchor, reps: run.reps, windows: [...run.windows, ...finished.windows] };
+}
+
+/** A backfill that would rewrite a period whose result is final. The cron route answers it as a refusal, not a failure. */
+export class RepRanksBackfillRefused extends Error {}
+
+/**
+ * A closed window is final: its first place is a title and certificates were printed from it. A rebuild
+ * reads TODAY's roster and `writeWindow` removes everyone who is no longer on it, so reps who left or
+ * moved since would vanish from the old period and its positions change. Refused unless forced.
+ */
+async function refuseClosedWindow(window: RankWindow, force: boolean | undefined): Promise<void> {
+  if (force) return;
+  const { data, error } = await db()
+    .from("rep_rank_standings")
+    .select("window_kind, window_key, window_from, window_to")
+    .eq("window_kind", window.kind)
+    .eq("window_key", window.key)
+    .limit(1);
+  if (error) throw error;
+  const stored = ((data ?? []) as StoredWindowRow[])[0];
+  if (!stored || !isWindowClosed(window.kind, stored.window_from, stored.window_to)) return;
+  throw new RepRanksBackfillRefused(
+    `${window.label} is already closed and its result is final. A rebuild uses today's roster, so reps who left or moved since would be removed from it and its first places recomputed. Add force=1 to rebuild it anyway.`,
+  );
 }
 
 /**
  * Builds a past month in full — every working day, every week that touches it, and the month — so a
  * rep's timeline does not begin on the deploy date. The next nightly run rebuilds the quarter and
- * the semester.
+ * the semester. A month that already closed is refused unless `force` is set.
  */
-export async function backfillRepRanksMonth(input: { month: string; todayIso: string }): Promise<RepRanksRunResult> {
+export async function backfillRepRanksMonth(input: { month: string; todayIso: string; force?: boolean }): Promise<RepRanksRunResult> {
   const yesterday = addDaysIso(input.todayIso, -1);
   const monthWindow = monthWindowOf(`${input.month}-01`, yesterday);
+  await refuseClosedWindow(monthWindow, input.force);
   const holidays = await loadCallRateHolidays(weekStartOf(monthWindow.from), monthWindow.to);
   const windows: RankWindow[] = [monthWindow];
   const weekKeys = new Set<string>();
@@ -783,4 +863,20 @@ export async function backfillRepRanksMonth(input: { month: string; todayIso: st
     }
   }
   return { anchor: monthWindow.to, ...(await rebuildWindows(windows, input.todayIso)) };
+}
+
+/**
+ * Builds one quarter (`2026-Q4`) or half year (`2026-S2`) through yesterday — the two windows a month
+ * backfill never reaches. Null when the key is neither. A closed one is refused unless `force` is set.
+ */
+export async function backfillRepRanksPeriod(input: { key: string; todayIso: string; force?: boolean }): Promise<RepRanksRunResult | null> {
+  const match = /^(\d{4})-(Q[1-4]|S[12])$/.exec(input.key);
+  if (!match) return null;
+  const yesterday = addDaysIso(input.todayIso, -1);
+  const part = Number(match[2].slice(1));
+  const firstMonth = match[2].startsWith("Q") ? (part - 1) * 3 + 1 : part === 1 ? 1 : 7;
+  const firstDay = `${match[1]}-${String(firstMonth).padStart(2, "0")}-01`;
+  const window = match[2].startsWith("Q") ? quarterWindowOf(firstDay, yesterday) : semesterWindowOf(firstDay, yesterday);
+  await refuseClosedWindow(window, input.force);
+  return { anchor: window.to, ...(await rebuildWindows([window], input.todayIso)) };
 }
