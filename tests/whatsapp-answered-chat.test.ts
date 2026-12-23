@@ -670,7 +670,7 @@ function tellsOnePersonsCvs(): void {
       ["أكرم", "Ekram"], ["محسن", "Mahasen"], ["أنس", "Ines"], ["حسن", "Hassaan"], ["Amal", "Amaal"], ["Hamad", "Hammad"], ["Ismat", "Esmat"], ["يسرى", "يسري"], ["يسرى", "Yousry"], ["بشرى", "بشري"],
       ["Nour", "Nour El Din"], ["نور", "Nour El-Deen"], ["Alaa", "علاء الدين"], ["Abdel Rahman", "Abdel Rahim"], ["M.", "K."], ["M.", "M."], ["ك.", "م."], ["نبراس", "Nebras"],
       ["A'laa", "علاء"], ["Said", "سعيد"], ["Ekram", "إكرام"], ["Malak", "ملك"], ["Hassan", "حسن"], ["Hana", "هنا"], ["Hala", "هالة"], ["Amal", "أمل"], ["Sahar", "سحر"], ["حسنى", "حسني"],
-      ["Dr. M.", "Dr. K."], ["د. م.", "د. س."], ["Eng. Dr. S.", ""], ["Dr. M.", ""], ["CV of M.", ""], ["Mrs. M.", ""], ["د. يسرى", "يسري"], ["دكتورة يسرى", "يسري"], ["ص/ يسرى", "Yousry"], ["يُسرى", "يسري"], ["يسـرى", "يسري"], ["د. بشرى", "بشري"],
+      ["Dr. M.", "Dr. K."], ["د. م.", "د. س."], ["د. م.", ""], ["Eng. Dr. S.", ""], ["Dr. M.", ""], ["CV of M.", ""], ["Mrs. M.", ""], ["د. يسرى", "يسري"], ["دكتورة يسرى", "يسري"], ["ص/ يسرى", "Yousry"], ["يُسرى", "يسري"], ["يسـرى", "يسري"], ["د. بشرى", "بشري"],
     ].flatMap(([one, another]) =>
       inCommon.map((shared) => [
         false, { ...shared, fullName: `${one} Adel Mahmoud` }, { ...shared, fullName: `${another} Adel Mahmoud` }, `${one} and ${another}, with ${Object.keys(shared)[0] ?? "nothing"} in common`,
