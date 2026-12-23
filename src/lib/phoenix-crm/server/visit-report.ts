@@ -64,7 +64,7 @@ import { buildVisitReportValues, visitLocationFlagLabel, type Row, type VisitRep
 import { personOnTheVisit } from "@/lib/phoenix-crm/location-integrity";
 import type { ManagerDayVisit } from "@/lib/phoenix-crm/manager-visit-detail";
 import { leaveDayKey } from "@/lib/phoenix-crm/plan-leave";
-import { heldManagerSeats, managerChain, managersInScope, personKey, territoriesBelow, TERRITORY_TIER, type OrgSeat } from "@/lib/phoenix-crm/scope";
+import { heldManagerSeats, managerChain, managersInScope, personKey, seatOccupants, territoriesBelow, TERRITORY_TIER, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import { VISIT_ASK_KIND_LABELS } from "@/lib/phoenix-crm/visit-ask-rules";
 import { phoenixVisitKindLabel } from "@/lib/phoenix-crm/visit-kind-labels";
 import { addDays, computeVisitSequence, firstDayOfPreviousMonth, monthKey, type SequenceInput } from "@/lib/phoenix-crm/visit-report-compute";
@@ -784,7 +784,7 @@ export async function loadVisitReport(viewer: PhoenixCrmViewer, input: LoadVisit
       .map((item) => ({ ...item, seat_id: planSeat.get(String(item.plan_id)) ?? null }));
     [dayStarts, dayActivities, doublePlans] = await Promise.all([
       readSeatRange("phoenix_crm_day_starts", "id, seat_id, started_on, started_at", "id", seatIds, { column: "started_on", from: period.from, to: period.to }, includeTest),
-      readSeatRange("phoenix_crm_day_activities", "id, seat_id, activity_date, activity_type, half_day, note", "id", seatIds, { column: "activity_date", from: period.from, to: period.to }, includeTest),
+      readSeatRange("phoenix_crm_day_activities", "id, seat_id, rep_hr_id, activity_date, activity_type, half_day, note", "id", seatIds, { column: "activity_date", from: period.from, to: period.to }, includeTest),
       // The old double-visit planner's rows, and the half-days "with a rep" of the district manager's
       // weekly plan that replaced it (2026-10-16) — the same row shape, read side by side.
       Promise.all([
@@ -955,7 +955,10 @@ export async function loadVisitReport(viewer: PhoenixCrmViewer, input: LoadVisit
     const dayKey = `${String(visit.seat_id)}|${visitDate}`;
     const personHrId = whoseVisit(visit);
     const chain = chainBySeat.get(String(visit.seat_id)) ?? [];
-    const activities = activitiesByKey.get(dayKey) ?? [];
+    const dayRecords = activitiesByKey.get(dayKey) ?? [];
+    // On a seat two people hold each has their own record of the day, so a visit shows its own person's.
+    const shared = dayRecords.length > 1 || (seat !== null && seatOccupants(seat).length > 1);
+    const activities = shared ? dayRecords.filter((row) => personKey(typeof row.rep_hr_id === "string" ? row.rep_hr_id : null) === personKey(personHrId)) : dayRecords;
     const doubles = (doublesByKey.get(dayKey) ?? []).map((plan) => {
       const manager = nameOf(people, typeof plan.manager_hr_id === "string" ? plan.manager_hr_id : null, "") || null;
       return [String(plan.half ?? "").toUpperCase(), manager ? `with ${manager}` : null].filter(Boolean).join(" ");

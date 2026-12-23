@@ -6,7 +6,7 @@ import { crmUrl, useCrmGet } from "@/components/phoenix-crm/api";
 import { useCrmSurface, type CrmSurface } from "@/components/phoenix-crm/surface";
 import { CrmBlock, CrmEmpty, CrmField, CrmLoadError, CrmLoading, CrmNote, CrmPanel, CrmSelect, CrmStat, CrmStatGrid, CrmTable } from "@/components/phoenix-crm/ui";
 import { waitingCountedAsVisitsNote } from "@/lib/crm/call-rate";
-import { dayActivityLabel } from "@/lib/phoenix-crm/day-activities";
+import { dayActivityLabel, type PhoenixCrmDayActivity } from "@/lib/phoenix-crm/day-activities";
 import { opensForMissedRecords } from "@/lib/phoenix-crm/missed-records";
 import { phoenixCrmDayPath } from "@/lib/phoenix-crm/modules";
 import { LEAVE_UNREAD_NOTE } from "@/lib/phoenix-crm/plan-leave";
@@ -138,11 +138,16 @@ function splitText(counts: VisitCountSplit): string {
   return `AM ${counts.am} · PM ${counts.pm} · Pharmacies ${counts.pharmacies}`;
 }
 
+/** The day's recorded activity, and the second person's where two people hold the territory. */
+function activitiesText(activity: PhoenixCrmDayActivity, others: readonly PhoenixCrmDayActivity[] = []): string {
+  return [activity, ...others].map(dayActivityLabel).join(" and ");
+}
+
 /** The whole sentence a cell means, for its tooltip and for a screen reader. Nothing is left cryptic. */
 function dayTitle(person: string, day: TeamCalendarDay, opens: boolean): string {
   const parts = [`${person} · ${day.day}`, SHAPE_WORD[day.shape]];
   if (isWorkedShape(day.shape)) parts.push(splitText(day.counts));
-  if (day.activity) parts.push(dayActivityLabel(day.activity));
+  if (day.activity) parts.push(activitiesText(day.activity, day.otherActivities));
   const waiting = waitingText(day.awaitingValidation ?? 0);
   if (waiting) parts.push(waiting);
   const fromPrivateCalendar = privateCalendarText(day.calendarEntries);
@@ -600,7 +605,7 @@ export function CalendarTab({ cairoToday, test }: { cairoToday: string; test: bo
               </p>
               {chosen.day.activity ? (
                 <p className="mt-2 break-words text-xs font-semibold leading-5 text-slate-600">
-                  Recorded as a day activity: {dayActivityLabel(chosen.day.activity)}.
+                  Recorded as a day activity: {activitiesText(chosen.day.activity, chosen.day.otherActivities)}.
                 </p>
               ) : null}
               {waitingCountedAsVisitsNote(chosen.day.awaitingValidation ?? 0) ? (

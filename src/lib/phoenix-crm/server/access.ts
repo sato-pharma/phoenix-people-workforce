@@ -41,6 +41,7 @@ import {
   managerChain,
   ownTerritories,
   personKey,
+  seatHeldBy,
   TERRITORY_TIER,
   territoriesBelow,
   territoriesInScope,
@@ -627,8 +628,8 @@ export function canWriteAsRep(viewer: PhoenixCrmViewer, seat: OrgSeat, isTest: b
  * rep's (owner, 2026-10-20: *"let her record the day"* — a District Sales Manager's Add visit screen
  * showed the seven day tiles greyed under "recorded by the territory's own rep").
  *
- * 🔴 IT IS HIS OWN SEAT, NEVER THE REP'S. A day activity is one row per seat per day, so writing a
- * manager's meeting onto the rep's seat would replace the rep's own day. A district manager has no
+ * 🔴 IT IS HIS OWN SEAT, NEVER THE REP'S. A manager's meeting written onto the rep's seat would read as
+ * something done on the rep's territory. A district manager has no
  * territory, so his day sits on his team seat — the precedent the unified visits view already counts
  * (`20261010161139_phoenix_crm_day_activities_count_on_the_managers_own_seat.sql`). The rep's own day
  * stays `canWriteAsRep`'s, and the Super Admin records nothing in the field.
@@ -657,7 +658,8 @@ export function recordsOwnDayOn(seat: Pick<OrgSeat, "tier"> | null | undefined):
 
 /**
  * Writing a day activity: the territory's own rep on his territory, or a district manager on his own
- * seat. `seat` is the seat the row lands on, `own` says whose day it is.
+ * seat. `seat` is the seat the row lands on AS THE WRITER HOLDS IT (`occupantHrId` is the writer, also on a
+ * seat two people hold), `own` says whose day it is.
  */
 export function territoryForDayWrite(
   viewer: PhoenixCrmViewer,
@@ -667,9 +669,10 @@ export function territoryForDayWrite(
   const seat = territory(viewer, seatId);
   if (viewer.canCreate && !viewer.isSuperAdmin) {
     const mine = ownDaySeat(viewer, seat);
-    if (mine) return { seat: mine, isTest: viewer.isTestPersona, own: "manager" };
+    if (mine) return { seat: seatHeldBy(mine, viewer.hrId), isTest: viewer.isTestPersona, own: "manager" };
   }
-  return { ...territoryForRepWrite(viewer, seatId, test), own: "rep" };
+  const written = territoryForRepWrite(viewer, seatId, test);
+  return { ...written, seat: seatHeldBy(written.seat, viewer.hrId), own: "rep" };
 }
 
 /** The twin of assertReviewer: the viewer decides this territory's requests and approves its plans. */

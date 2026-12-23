@@ -24,6 +24,8 @@
  * for attendance and for pay. Nothing here may grow into a second one.
  */
 
+import { personKey } from "@/lib/phoenix-crm/scope";
+
 /**
  * In the order the rep sees them (owner, 2026-09-29): his four first — "meeting, conference, health
  * day, sales day" — then the three that were already here, which he chose to keep. RTD and Group meeting come last (owner,
@@ -55,6 +57,19 @@ export function isDayActivity(value: unknown): value is PhoenixCrmDayActivity {
 
 export function dayActivityLabel(value: PhoenixCrmDayActivity): string {
   return PHOENIX_CRM_DAY_ACTIVITIES.find((entry) => entry.key === value)?.label ?? value;
+}
+
+/**
+ * One person's record of a day, out of everything a seat holds for it.
+ *
+ * 🔴 ONE RECORD PER PERSON PER DAY (owner, 23 Dec 2026): two people can hold a seat, and each keeps their own.
+ * `alone` is a seat with one person or none: the day's record stands whoever it was for, because a past day
+ * may belong to the person who held the seat before.
+ */
+export function dayActivityOf<T extends { repHrId: string | null }>(rows: readonly T[], hrId: string | null | undefined, alone: boolean): T | null {
+  const person = personKey(hrId);
+  const own = person ? rows.find((row) => personKey(row.repHrId) === person) : undefined;
+  return own ?? (alone ? (rows[rows.length - 1] ?? null) : null);
 }
 
 /** Where a kind sits in the list above — so a day holding several reads them in the order he ticks them from. */

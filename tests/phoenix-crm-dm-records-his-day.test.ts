@@ -11,7 +11,7 @@ import { buildOrgIndex, type OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
  * Add visit screen showed the seven day tiles greyed under "recorded by the territory's own rep", and
  * he answered "let her record the day").
  *
- * 🔴 THE OBVIOUS IMPLEMENTATION IS THE WRONG ONE: a day activity is one row per seat per day, so
+ * 🔴 THE OBVIOUS IMPLEMENTATION IS THE WRONG ONE: a day activity sits on the seat it is about, so
  * unlocking the tiles on the REP's seat would let a manager's meeting replace the rep's own day. The
  * row lands on the manager's OWN seat (the unified visits view already counts a day on it), and the
  * rep's day stays the rep's. The regional manager was added the same night ("let regional managers

@@ -18095,8 +18095,16 @@ begin
   perform pg_advisory_xact_lock(hashtext('phoenix_crm:day_activity:' || v_seat || ':' || v_date::text));
 
   if v_type is null then
+    -- A clear that names nobody may only take the day's ONE row, never two people's.
+    if v_rep is null and (
+      select count(*) from public.phoenix_crm_day_activities
+      where seat_id = v_seat and activity_date = v_date and is_test = v_is_test
+    ) > 1 then
+      raise exception 'phoenix_crm:bad_input';
+    end if;
     delete from public.phoenix_crm_day_activities
-    where seat_id = v_seat and activity_date = v_date and is_test = v_is_test;
+    where seat_id = v_seat and activity_date = v_date and is_test = v_is_test
+      and (v_rep is null or upper(btrim(coalesce(rep_hr_id, ''))) = upper(v_rep));
     return jsonb_build_object('cleared', true);
   end if;
 
@@ -18111,7 +18119,7 @@ begin
     seat_id, line_code, rep_hr_id, entered_by_hr_id, activity_date, activity_type, half_day, note, is_test
   )
   values (v_seat, v_line, v_rep, v_actor, v_date, v_type, v_half, v_note, v_is_test)
-  on conflict (seat_id, activity_date, is_test) do update
+  on conflict (seat_id, activity_date, is_test, (upper(btrim(coalesce(rep_hr_id, ''))))) do update
     set activity_type = excluded.activity_type,
         half_day = excluded.half_day,
         note = excluded.note,
@@ -84793,13 +84801,6 @@ ALTER TABLE ONLY public.phoenix_crm_daily_forecasts
     ADD CONSTRAINT phoenix_crm_daily_forecasts_pkey PRIMARY KEY (id);
 
 --
--- Name: phoenix_crm_day_activities phoenix_crm_day_activities_one_a_day; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.phoenix_crm_day_activities
-    ADD CONSTRAINT phoenix_crm_day_activities_one_a_day UNIQUE (seat_id, activity_date, is_test);
-
---
 -- Name: phoenix_crm_day_activities phoenix_crm_day_activities_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -93126,6 +93127,12 @@ CREATE INDEX phoenix_crm_daily_forecasts_day_idx ON public.phoenix_crm_daily_for
 --
 
 CREATE INDEX phoenix_crm_daily_forecasts_seat_idx ON public.phoenix_crm_daily_forecasts USING btree (seat_id, forecast_date DESC);
+
+--
+-- Name: phoenix_crm_day_activities_one_a_person_a_day; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX phoenix_crm_day_activities_one_a_person_a_day ON public.phoenix_crm_day_activities USING btree (seat_id, activity_date, is_test, upper(btrim(COALESCE(rep_hr_id, ''::text))));
 
 --
 -- Name: phoenix_crm_day_activities_seat_idx; Type: INDEX; Schema: public; Owner: postgres

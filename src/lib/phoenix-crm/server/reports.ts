@@ -710,16 +710,23 @@ export async function loadPlanReport(viewer: PhoenixCrmViewer, raw: ReportFilter
     leave.days,
   );
   const activitiesBySeat = new Map<string, Record<string, string>>();
-  for (const [key, activity] of dayActivities) {
-    const seatId = key.slice(0, key.lastIndexOf("|"));
+  // Two people on one territory each keep their own record of a day, so those days say whose each one is.
+  const sharedDays = [...dayActivities.values()].filter((records) => records.length > 1).flat();
+  const recordNames = sharedDays.length > 0 ? await loadPeopleNames(sharedDays.map((activity) => activity.repHrId)) : null;
+  for (const [key, records] of dayActivities) {
+    const split = key.lastIndexOf("|");
+    const seatId = key.slice(0, split);
     const held = activitiesBySeat.get(seatId) ?? {};
     // A day the rep missed recording, entered for him by the Super Admin, says so here as everywhere.
-    held[activity.activityDate.slice(0, 10)] = `${dailyPlanActivityText({
+    const textOf = (activity: (typeof records)[number]) => `${dailyPlanActivityText({
       activityType: activity.activityType,
       label: activity.activityLabel,
       halfDay: activity.halfDay,
       note: activity.note,
     })}${activity.enteredByAdmin ? ` · ${MISSED_RECORD_MARK}` : ""}`;
+    held[key.slice(split + 1)] = records
+      .map((activity) => (recordNames && records.length > 1 && activity.repHrId ? `${nameOf(recordNames, activity.repHrId)}: ${textOf(activity)}` : textOf(activity)))
+      .join("; ");
     activitiesBySeat.set(seatId, held);
   }
   const rows = groups

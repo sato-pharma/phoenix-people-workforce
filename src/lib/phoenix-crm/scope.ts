@@ -100,6 +100,15 @@ export function seatPeople(seat: OrgSeat): OrgSeat[] {
   return occupants.map((occupantHrId) => ({ ...seat, occupantHrId }));
 }
 
+/**
+ * The seat as THIS person holds it: on a seat two people hold, `occupantHrId` is only the last of them the
+ * organogram read, so a record he writes about himself would be filed under the other one.
+ */
+export function seatHeldBy(seat: OrgSeat, hrId: string | null | undefined): OrgSeat {
+  const person = personKey(hrId);
+  return person && person !== seat.occupantHrId && seatOccupants(seat).includes(person) ? { ...seat, occupantHrId: person } : seat;
+}
+
 export function buildOrgIndex(seats: ReadonlyArray<OrgSeat>): OrgIndex {
   // au_v_org_tree has ONE ROW PER OCCUPANT: a handover seat arrives as two rows with the same seat id.
   // Collapsing them on the seat id kept only the last, and the other person vanished from every

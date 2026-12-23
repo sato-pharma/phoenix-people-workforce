@@ -4,7 +4,7 @@ import { parseGrade } from "@/lib/phoenix-crm/entry-rules";
 import { parseListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { describeDayWindows } from "@/lib/phoenix-crm/plan-rules";
 import { canWriteAsRep, locationSight, readTestFlag, territoryForView, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
-import { loadDayActivityOn, type DayActivityRow } from "@/lib/phoenix-crm/server/day-activities";
+import { dayActivityShownTo, loadDayActivitiesOn, type DayActivityRow } from "@/lib/phoenix-crm/server/day-activities";
 import { textOrNull } from "@/lib/phoenix-crm/server/db";
 import { loadPlannedActivitiesOn, type PlannedActivityRow } from "@/lib/phoenix-crm/server/plan-activities";
 import { loadPlannerReferences, loadTerritoryCustomers } from "@/lib/phoenix-crm/server/list";
@@ -111,13 +111,13 @@ export async function loadPhoenixCrmToday(
     );
     return { byId, approvedIds, references };
   });
-  const [{ placesByCustomer }, planned, visitRows, plannedActivities, dayActivity, { byId, approvedIds, references }, names, week] =
+  const [{ placesByCustomer }, planned, visitRows, plannedActivities, dayActivities, { byId, approvedIds, references }, names, week] =
     await Promise.all([
       customersRead,
       plannedRead,
       loadVisitRowsForDay(seat.seatId, isTest, date, { sight: locationSight(viewer, seat), org: viewer.org }),
       loadPlannedActivitiesOn(seat.seatId, isTest, date, { planRow: planRowRead }),
-      loadDayActivityOn(seat.seatId, isTest, date),
+      loadDayActivitiesOn(seat.seatId, isTest, date),
       plannedStopsRead,
       loadPeopleNames(territoryPeople(viewer.org, [seat])),
       // His own week, planned against done (owner, 2026-10-02) — in the same wave, never after it.
@@ -180,7 +180,7 @@ export async function loadPhoenixCrmToday(
     canAdd: canEnterVisits(viewer, seat.seatId, isTest),
     plannedActivities,
     plannedActivity: plannedActivities[0] ?? null,
-    dayActivity,
+    dayActivity: dayActivityShownTo(viewer, seat, dayActivities),
     canSetDayActivity: canWriteAsRep(viewer, seat, isTest),
     week,
     emptyReason: todayEmptyReason({

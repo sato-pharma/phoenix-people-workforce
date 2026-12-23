@@ -122,7 +122,7 @@ export async function loadPhoenixCrmDayDetail(
 
   const [{ onLeave, leaveUnread }, { visitsInFull, visitsInFullUnread }, privateCalendar] = await Promise.all([leaveRead, visitsInFullRead, privateCalendarRead]);
   const privateCalendarEntries = privateCalendar.entries.filter(
-    (entry) => !(onLeave && entry.source === "vacation") && !(day.dayActivity?.activityType === "interviews" && entry.source === "interview"),
+    (entry) => !(onLeave && entry.source === "vacation") && !(day.dayActivities.some((row) => row.activityType === "interviews") && entry.source === "interview"),
   );
 
   const seat = viewer.org.seats.get(day.territory.seatId);

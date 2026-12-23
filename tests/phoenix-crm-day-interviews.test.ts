@@ -63,7 +63,7 @@ export function runPhoenixCrmDayInterviewsTests(): void {
     const gate = functionBody(cvs, "interviewsForDaySave");
     assert.match(gate, /if \(booked\.length \+ added\.length === 0\)/, "the day needs one interview, booked or added");
     assert.match(gate, /"interviews_required"/, "the refusal carries its own code");
-    assert.match(gate, /storedOn\(seat\.seatId, isTest, date, "added"\)/, "the ones he added count");
+    assert.match(gate, /storedOn\(seat\.seatId, isTest, date, "added", seat\.occupantHrId\)/, "the ones he added count");
     assert.match(gate, /bookedOn\(seat\.occupantHrId, date\)/, "the hiring calendar's bookings for that person count");
 
     // An added interview needs all three: the name, the time and the CV.
@@ -117,7 +117,7 @@ export function runPhoenixCrmDayInterviewsTests(): void {
     assert.match(start, /disabled=\{waitingForInterviews\}/, "the Save button is the one that waits");
     assert.match(start, /<DayInterviewsEntry /, "the entry shows the booked interviews and the add form");
     for (const file of ["src/components/phoenix-crm/day-detail-view.tsx", "src/components/phoenix-crm/visits-tab.tsx"]) {
-      assert.match(source(file), /activityType === "interviews" \? \(\s*<div[^>]*>\s*<DayInterviewsList /, `${file} reads a recorded Interviews day back`);
+      assert.match(source(file), /activityType === "interviews"\)? \? \(\s*<div[^>]*>\s*<DayInterviewsList /, `${file} reads a recorded Interviews day back`);
     }
   }
 }
