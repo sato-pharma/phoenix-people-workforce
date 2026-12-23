@@ -29,7 +29,7 @@
 import { conflictError, forbiddenError, notFoundError, validationError } from "@/lib/http/api-errors";
 import { fieldWeekStart } from "@/lib/phoenix-crm/calendar";
 import { cairoOffsetMinutes } from "@/lib/format/cairo-zone";
-import { holdsPlannedDoctors, singleVisitHalfOfHour, vacantVisitPlaceError } from "@/lib/phoenix-crm/manager-plan-rules";
+import { holdsPlannedDoctors, isClientRefCollision, singleVisitHalfOfHour, vacantVisitPlaceError } from "@/lib/phoenix-crm/manager-plan-rules";
 import { isMissedRecordDay, missedVisitInstant, parseMissedActivity, parseMissedManagerVisit } from "@/lib/phoenix-crm/missed-records";
 import { isPharmacyListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { personKey, territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
@@ -38,7 +38,7 @@ import { canEnterMissedRecords, recordsOwnDayOn, type PhoenixCrmViewer } from "@
 import { loadDayActivityOn, mapDayActivityRow, type DayActivityRow } from "@/lib/phoenix-crm/server/day-activities";
 import { callPhoenixCrm, textOrNull } from "@/lib/phoenix-crm/server/db";
 import { resolveManagerDaySubject, type ManagerDaySubject } from "@/lib/phoenix-crm/server/manager-day-detail";
-import { isVacantTerritory, loadManagerCustomerRow, loadManagerCustomers } from "@/lib/phoenix-crm/server/manager-customers";
+import { isVacantOwnListArea, isVacantTerritory, loadManagerCustomerRow, loadManagerCustomers } from "@/lib/phoenix-crm/server/manager-customers";
 import { managerPlanWriterFor } from "@/lib/phoenix-crm/server/manager-plan-reach";
 import { loadManagerSlotCustomers, loadManagerSlotRows } from "@/lib/phoenix-crm/server/manager-plan-rows";
 import { managerWriterReach } from "@/lib/phoenix-crm/server/manager-plan-writers";
@@ -194,7 +194,7 @@ export async function loadManagerMissedRecordForm(
           speciality: customer.speciality,
           planned: slots.has(`m:${customer.id}`),
           visited: visited.has(`m:${customer.id}`),
-          vacant: isVacantTerritory(viewer.org.seats.get(customer.areaSeatId ?? "")),
+          vacant: isVacantOwnListArea(reach, viewer.org.seats.get(customer.areaSeatId ?? "")),
           knownAddress: customer.address,
         }));
     } else {
@@ -294,7 +294,7 @@ export async function enterManagerMissedVisit(viewer: PhoenixCrmViewer, raw: unk
     customerName = own.name;
   }
   const customerSeat = customerSeatId ? viewer.org.seats.get(customerSeatId) : undefined;
-  const vacant = customerSeatId !== null && isVacantTerritory(customerSeat);
+  const vacant = entry.customerId ? isVacantTerritory(customerSeat) : isVacantOwnListArea(reach, customerSeat);
   const placeError = vacantVisitPlaceError({ vacant, address: entry.address, captured: false });
   if (placeError) throw validationError(placeError);
 
@@ -336,9 +336,11 @@ export async function enterManagerMissedVisit(viewer: PhoenixCrmViewer, raw: unk
   if (error) {
     if ((error as { code?: unknown }).code !== "23505") throw error;
     const again = await fetchAllRowsKeyset<Row>(
-      () => getSupabaseAdmin().from("phoenix_crm_manager_visits").select("id").eq("client_ref", entry.clientRef),
+      // THIS manager's row only: the same client ref on another person's visit is not this record already saved.
+      () => getSupabaseAdmin().from("phoenix_crm_manager_visits").select("id").eq("client_ref", entry.clientRef).eq("manager_hr_id", subject.hrId).eq("is_test", false),
       { cursorColumn: "id", cursorOf: (row) => String(row.id) },
     );
+    if (again.length === 0 && isClientRefCollision(error)) throw conflictError("This record could not be saved. Reload the page and enter it again.");
     if (again.length === 0) throw conflictError("This manager already has a visit to this customer on that day.", "already_visited");
     await writeCompanionsLeftOut(String(again[0]!.id ?? ""), companions);
     return { customerName, planned: slot !== null, duplicate: true };
@@ -478,7 +480,7 @@ export async function loadManagerNamedVisitList(viewer: PhoenixCrmViewer, manage
         tier: 0 as const,
         visited: visited.has(`m:${customer.id}`),
         planned: slots.has(`m:${customer.id}`),
-        vacant: isVacantTerritory(viewer.org.seats.get(customer.areaSeatId ?? "")),
+        vacant: isVacantOwnListArea(reach, viewer.org.seats.get(customer.areaSeatId ?? "")),
         knownAddress: customer.address,
       })),
     ...reached.map((row) => {

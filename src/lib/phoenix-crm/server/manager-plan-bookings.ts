@@ -5,6 +5,7 @@ import { leaveDayKey } from "@/lib/phoenix-crm/plan-leave";
 import {
   isManagerPlanSent,
   isManagerWeekEndedUndecided,
+  repDayState,
   managerAdminActivityLabel,
   managerPlanStatusLabel,
   managerPlannerTitle,
@@ -170,6 +171,8 @@ export type DistrictTeamRep = {
   vacant: boolean;
   /** The rep's own week: sent, not sent, the old CRM's, or no plan. */
   weekState: RepWeekState;
+  /** The days of a sent week that are back with the rep (`districtRepWeekLine` says them). */
+  notSentDays?: ReadonlyArray<string>;
   /** The days of this week the rep is on approved leave — empty when leave could not be read. */
   leaveDays: string[];
   /** Every manager with a sent half-day on this rep this week, the district manager included — each person once. */
@@ -369,7 +372,7 @@ export async function loadDistrictManagersPlans(viewer: PhoenixCrmViewer, anyDay
           const chainVisits: string[] = [];
           if (slot.kind === "with_rep" && slot.repSeatId) {
             repOnLeave = !leave.unread && leave.days.has(leaveDayKey(slot.repSeatId, date));
-            repWeekState = repWeeks.get(slot.repSeatId)?.state ?? "no_plan";
+            repWeekState = repDayState(repWeeks.get(slot.repSeatId), date);
             repDay = repOnLeave ? "On leave" : REP_DAY_LABEL[repWeekState];
             for (const other of otherManagersOnRepDay(bookings, slot.repSeatId, date, managerHrId)) {
               chainVisits.push(chainVisitLine({ name: nameOf(names, other.managerHrId), title: managerPlannerTitle(other.plannerKind) }, repName ?? "the rep"));
@@ -414,6 +417,7 @@ export async function loadDistrictManagersPlans(viewer: PhoenixCrmViewer, anyDay
           territory: territoryName(seat),
           vacant,
           weekState: repWeeks.get(seat.seatId)?.state ?? "no_plan",
+          notSentDays: repWeeks.get(seat.seatId)?.notSentDays,
         };
       })
       .sort((left, right) => left.territory.localeCompare(right.territory) || left.name.localeCompare(right.name));

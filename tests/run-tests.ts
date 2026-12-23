@@ -2051,6 +2051,7 @@ import { runVsTargetPageAreaMergePeriodTests } from "./vs-target-page-area-merge
 import { runVsTargetPageLoadSpeedTests } from "./vs-target-page-load-speed.test.ts";
 import { runTargetsPageAreaMergePeriodTests } from "./targets-page-area-merge-period.test.ts";
 import { runMakeItHappenTests } from "./make-it-happen.test.ts";
+import { runMonthlyClosingReviewFixesTests } from "./monthly-closing-review-fixes.test.ts";
 import { runBrickDrilldownFollowsTheAreaMergeTests } from "./brick-drilldown-follows-the-area-merge.test.ts";
 import { runBrickMoveDrainLivenessTests } from "./brick-move-drain-liveness.test.ts";
 import { runAchievementCountsUnmappedTests } from "./achievement-counts-unmapped.test.ts";
@@ -2399,6 +2400,7 @@ import { runPhoenixCrmManagerWeekGlanceTests } from "./phoenix-crm-manager-week-
 import { runPhoenixCrmTrainingManagerPlanTests } from "./phoenix-crm-training-manager-plan.test.ts";
 import { runPhoenixCrmManagerPlanSharingTests } from "./phoenix-crm-manager-plan-sharing.test.ts";
 import { runPhoenixCrmManagerVisitDetailTests } from "./phoenix-crm-manager-visit-details.test.ts";
+import { runPhoenixCrmManagerPlanReviewFixTests } from "./phoenix-crm-manager-plan-review-fixes.test.ts";
 import { runManagerDaySlowReadTests } from "./manager-day-slow-read.test.ts";
 import { runTeamTabReadsRetryTests } from "./team-tab-reads-retry.test.ts";
 import { runReadTimeoutRetryTests } from "./read-timeout-retry.test.ts";
@@ -9590,6 +9592,11 @@ await runTest(
 );
 
 await runTest(
+  "Phoenix CRM managers' plans hold the faults the code review of 23 Dec 2026 found shut: an ended week refuses approve in the server and the database; a rep's week is asked day by day, so a week returned for one day is still sent on the others; a half-day saved again keeps a logged visit planned only while a half of that day lists that customer on the same kind of half with the same people, an untick put back brings the visit back, and every other one becomes an unplanned single visit the report lists by name; two With-my-manager halves with different people count as two, and a half planned with several people is Done only when one visit names them all; an area is vacant only when every territory of it is, for Manager's own list too, and names every rep on it; a Conflict Request is keyed by its half-day's plan, date and half, never twice open, never falsely withdrawn, and gives way once the half is about somebody else; a repeat save is his own only by his own client ref; an ask whose day passed holds no date; and the phone-arrival read is paged",
+  runPhoenixCrmManagerPlanReviewFixTests,
+);
+
+await runTest(
   "Phoenix CRM a manager's day survives a slow database reply (owner, 18 Dec 2026): his own visits and his ride-alongs are read apart, so one that times out leaves the other on the page; the kind that did not answer is named and the day's figures are withheld while it is missing, never a short day drawn as the whole one",
   runManagerDaySlowReadTests,
 );
@@ -14142,6 +14149,7 @@ await runTest("dead links: a stored support notice carrying the retired /admin/n
 await runTest("field CRM exports and stored ids (23 Dec 2026): the eleventh export in a minute is refused in words the page shows, an unreadable limit answers a sentence, a mapping stores the HR id as it is written, a file is named by the Cairo day, and a flagged visit counted elsewhere is not called uncounted", runFieldCrmExportsAndIdsTests);
 await runTest("the recruitment review's fixes (23 Dec 2026): one booking to a session's slot and its own Zoom meeting kept until the slot is saved, a session moves over its own neighbours, a seat that could not be read is said as that on the joining form and on Mark as hired, a Facebook lead nobody asked Meta about keeps its attempt, a job title's author is stored in the stored spelling, and Facebook's size limit is counted in bytes before the body is read", runRecruitmentReviewFixesTests);
 await runTest("weekly sales on an earlier sheet that the distributor's last sheet of the month no longer holds are named on the Weekly Sales Dashboard, in the viewer's own scope and selection, and no figure changes", runWeeklyVanishedDepotSalesTests);
+await runTest("Monthly Closing review fixes (23 Dec 2026): a published or locked month's targets are neither saved nor dropped, not even when the guard cannot be read; a month published again after a withdrawal takes a new time; a National Sales Manager opens his whole line and a rep does not; a manager with no line sees no sales; and a brick drill-down follows its own month", runMonthlyClosingReviewFixesTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

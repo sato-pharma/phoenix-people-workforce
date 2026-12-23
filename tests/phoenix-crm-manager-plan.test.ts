@@ -758,13 +758,9 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.match(onHalf, /row\.kind === "with_rep" && row\.repSeatId === input\.repSeatId/, "a customer kept from the same rep's half-day passes");
   assert.match(onHalf, /if \(!onHalf\.has\(id\) && !kept\.has\(id\)\) \{\s*throw conflictError\(/, "anything else is refused");
 
-  // Re-saving a single-visit half-day hands the visits he already logged on it to the new slot.
-  assert.match(saveSlot, /const savedSlotId = textOrNull\(saved\.slot_id\);\s*if \(holdsPlannedDoctors\(draft\.kind\) && savedSlotId\) \{\s*await relinkPlannedVisits\(/, "the re-saved half-day keeps its visits");
-  const relink = functionBody(plans, "async function relinkPlannedVisits(");
-  assert.match(relink, /\.eq\("is_unplanned", false\)/, "only planned visits move");
-  assert.match(relink, /\.is\("plan_slot_id", null\)/, "only the ones the delete left without a slot");
-  assert.match(relink, /\.eq\("half", input\.half\)/, "only that half-day's");
-  assert.equal(/\bthrow\b/.test(relink), false, "a failed relink is logged, never thrown — the half-day is already saved");
+  // Re-saving a half-day settles the visits he already logged that day, after the save and whatever kind the half became.
+  // What it writes is run against the stand-in in phoenix-crm-manager-plan-review-fixes.test.ts.
+  assert.match(saveSlot, /callPhoenixCrm<Row>\("phoenix_crm_save_manager_plan_slot"[\s\S]*?await settlePlannedVisitsOfDay\(\{/, "every save settles them");
 
   // Every send and decision names the version its screen showed; the removal names the ask it read.
   const transition = functionBody(plans, "export async function transitionManagerPlan(");
@@ -804,7 +800,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.match(functionBody(reportFile, "export async function computeManagerWeekSummaries("), /buildManagerReports\(/, "so is the landing card's summary");
   const report = functionBody(reportFile, "async function buildManagerReports(");
   assert.match(report, /loadManagerSlotRows\(planRows\.filter\(\(plan\) => isManagerPlanSent\(plan\.status\)\)/, "an unsent week's half-days are neither planned nor missed");
-  assert.match(report, /visit\.managerHrId === managerHrId && \(visit\.isUnplanned \|\| !weekSent\)/, "and its visits are still shown, apart");
+  assert.match(report, /visit\.managerHrId === managerHrId && listedApart\(visit\)/, "and its visits are still shown, apart — as is a visit whose half-day is gone");
 
   // The board: a rep whose half emptied stays selectable while his ticks remain, and Mark all needs a customer.
   const board = source("src/components/phoenix-crm/manager-plan-board.tsx");
@@ -1747,7 +1743,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   const loadRepWeeksBody = functionBody(boardServer, "export async function loadRepWeeks(");
   assert.match(loadRepWeeksBody, /oldCrmReps\.filter\(\(rep\) => weeks\.get\(rep\.seatId\)\?\.state === "no_plan"\)/, "only a rep with NO Phoenix plan is read from the old CRM");
   assert.match(loadRepWeeksBody, /week\.state = "old_crm"/, "his week is marked as the old CRM's");
-  assert.match(boardServer, /repWeekSent: repWeek\?\.state === "sent" \|\| repWeek\?\.state === "old_crm"/, "a plan filed in the old CRM is a filed plan, not a draft");
+  assert.match(boardServer, /repWeekSent: repDayState\(repWeek, date\) === "sent" \|\| repWeek\?\.state === "old_crm"/, "a plan filed in the old CRM is a filed plan, not a draft");
   assert.match(functionBody(boardServer, "async function assertOnTheRepsHalf("), /oldCrmRepsOf\(\[\{ seatId: input\.repSeatId, hrId: input\.repHrId \}\]\)/, "the server's tick check reads the old plan too");
   const oldWeeks = source("src/lib/phoenix-crm/server/manager-old-crm-weeks.ts");
   assert.match(oldWeeks, /if \(input\.isTest \|\| input\.reps\.length === 0\) return weeks;/, "the test world holds no vendor plan");
@@ -1896,8 +1892,8 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.match(logBody, /in_vacant_territory: vacant,/, "the visit records that its territory was vacant");
   const todayBody = functionBody(visitsServer, "export async function loadManagerToday(");
   assert.match(todayBody, /areas: managerAreaChoices\(reach, names\),/, "My single visits offers the areas he plans in, a vacant one among them");
-  assert.match(functionBody(customerServer, "export async function loadAreaCustomers("), /vacant: isVacantTerritory\(chosen\)/, "an area's list says when it is the previous rep's");
-  assert.match(source("src/lib/phoenix-crm/server/manager-plans.ts"), /vacant: !personKey\(entry\.occupantHrId\),/, "the plan board marks a vacant area too");
+  assert.match(functionBody(customerServer, "export async function loadAreaCustomers("), /vacant: seats\.every\(\(seat\) => isVacantTerritory\(seat\)\)/, "an area's list says when it is the previous rep's");
+  assert.match(source("src/lib/phoenix-crm/server/manager-plans.ts"), /vacant: held === null,/, "the plan board marks a vacant area too");
 
   const vacantPlaceSql = stripSqlComments(
     readFileSync(new URL("../supabase/migrations/20261019103745_phoenix_crm_manager_visit_place.sql", import.meta.url), "utf8"),
@@ -1990,8 +1986,8 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   );
   assert.match(
     logBody,
-    /vacant = customerSeatId !== null && isVacantTerritory\(viewer\.org\.seats\.get\(customerSeatId\)\);/,
-    "a customer of Manager's own list answers the vacancy question off his own area, the way a rep customer's seat does",
+    /vacant = isVacantOwnListArea\(reach, viewer\.org\.seats\.get\(customerSeatId \?\? ""\)\);/,
+    "a customer of Manager's own list answers the vacancy question off his whole area (saved for real in phoenix-crm-manager-plan-review-fixes.test.ts)",
   );
   assert.match(
     logBody,
@@ -2504,7 +2500,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.equal(managerSeniorPeopleTitle([{ name: "Hany Saad", title: "Regional sales manager" }], "Nasr City"), managerSeniorVisitTitle("Hany Saad", "Regional sales manager", "Nasr City"), "one person reads as it always did");
   assert.equal(joinPeopleNames(["Hany Saad", "Ali Mohamed", "Mai Adel"]), "Hany Saad, Ali Mohamed and Mai Adel");
   const everyoneReportSource = stripComments(readFileSync(new URL("../src/lib/phoenix-crm/server/manager-plan-report.ts", import.meta.url), "utf8"));
-  assert.ok(everyoneReportSource.includes("seniorPeople.every((person) => keys?.has(`sr|"), "a rep's chain visit answers the half only when it names every person he planned");
+  assert.ok(everyoneReportSource.includes("oneVisitNamesEveryone(keys, seatId, slot.date, seniorHrIds)"), "a rep's chain visit answers the half only when ONE visit names every person he planned");
   const everyoneSaveSource = stripComments(readFileSync(new URL("../src/lib/phoenix-crm/server/manager-plans.ts", import.meta.url), "utf8"));
   assert.ok(everyoneSaveSource.includes("const offer = chosen.length === askedKeys.size ? chosen[0] : undefined;"), "the save refuses the whole half when anyone ticked is not on the list");
   assert.ok(everyoneSaveSource.includes("people: chosen.map((entry) => ({ hr_id: entry.hrId, role: entry.role, title: entry.title }))"), "and stores everyone he ticked");

@@ -151,7 +151,32 @@ export type TargetValidationRefs = {
   productByKey: Map<string, string>;
   /** normKey(code or name) of confidential products — rejected as target input, never resolvable */
   confidentialByKey: Set<string>;
+  /** `${line_code}|${period}` of every published or locked closing — its targets never change */
+  closedMonths: Set<string>;
 };
+
+/**
+ * Every line and month whose closing is published or locked, as `${line_code}|${period}`.
+ *
+ * 🔴 IT THROWS ON A FAILED READ. `isClosingPublished` and `isClosingLocked` answer "no" when they
+ * cannot read, which is right for a screen that must not leak a draft and wrong for a write:
+ * `au.monthly_targets` keeps no history, so a target written or dropped under an unread guard is gone.
+ */
+export async function loadClosedTargetMonths(): Promise<Set<string>> {
+  const supabase = getSupabaseAdmin();
+  const [published, locked] = await Promise.all([
+    supabase.from("monthly_closing_publications").select("normalized_line,period").is("unpublished_at", null),
+    supabase.from("monthly_closing_locks").select("normalized_line,period").is("unlocked_at", null),
+  ]);
+  if (published.error) throw published.error;
+  if (locked.error) throw locked.error;
+  const closed = new Set<string>();
+  for (const row of [...(published.data ?? []), ...(locked.data ?? [])] as Record<string, unknown>[]) {
+    const lineCode = resolveTargetLineCode(str(row.normalized_line));
+    if (lineCode) closed.add(`${lineCode}|${str(row.period).trim()}`);
+  }
+  return closed;
+}
 
 /** Load the canonical model + product reference used to validate target input. */
 export async function loadTargetValidationRefs(): Promise<TargetValidationRefs> {
@@ -163,9 +188,10 @@ export async function loadTargetValidationRefs(): Promise<TargetValidationRefs> 
   const productByKey = new Map<string, string>();
   const confidentialByKey = new Set<string>();
 
-  const [mapResult, productRows] = await Promise.all([
+  const [mapResult, productRows, closedMonths] = await Promise.all([
     supabase.from("au_v_line_area_map").select("line_code,area_code,area_name,carries_target"),
     loadProductMasterRows(),
+    loadClosedTargetMonths(),
   ]);
 
   if (mapResult.error) throw mapResult.error;
@@ -198,7 +224,7 @@ export async function loadTargetValidationRefs(): Promise<TargetValidationRefs> 
     if (name && !productByKey.has(normKey(name))) productByKey.set(normKey(name), code);
   }
 
-  return { lineByKey, areaByKey, lineAreaCarriesTarget, productByKey, confidentialByKey };
+  return { lineByKey, areaByKey, lineAreaCarriesTarget, productByKey, confidentialByKey, closedMonths };
 }
 
 // ── Input validation (map-or-reject) ──────────────────────────────────────────
@@ -266,6 +292,11 @@ export function validateTargetRows(
     const areaCode = refs.areaByKey.get(normKey(row.area));
     if (!areaCode) {
       errors.push({ rowNumber, field: "area", code: "unknown_area", message: `Area "${row.area}" is not one of the 42 canonical areas.` });
+      continue;
+    }
+
+    if (refs.closedMonths.has(`${lineCode}|${row.period}`)) {
+      errors.push({ rowNumber, field: "period", code: "closing_closed", message: `${lineName(lineCode)} ${row.period} has a published or locked monthly closing, so its targets cannot be changed.` });
       continue;
     }
 

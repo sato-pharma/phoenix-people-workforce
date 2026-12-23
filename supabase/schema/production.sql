@@ -13616,6 +13616,46 @@ $$;
 ALTER FUNCTION public.phoenix_crm_manager_plan_transition(p jsonb) OWNER TO postgres;
 
 --
+-- Name: phoenix_crm_manager_visit_planned_as(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_manager_visit_planned_as() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $$
+declare
+  v_kind text;
+  v_senior jsonb;
+begin
+  -- A cleared half-day leaves the stamp as it is: that is what the stamp is for.
+  if new.plan_slot_id is null then
+    return new;
+  end if;
+  select s.kind, s.senior_visit into v_kind, v_senior
+  from public.phoenix_crm_manager_plan_slots s
+  where s.id = new.plan_slot_id;
+  if v_kind is null then
+    return new;
+  end if;
+  new.planned_kind := v_kind;
+  new.planned_with_hr_ids := null;
+  if v_kind = 'with_senior' then
+    select array_agg(distinct people.hr_id order by people.hr_id) into new.planned_with_hr_ids
+    from (
+      select v_senior ->> 'senior_hr_id' as hr_id
+      union all
+      select person ->> 'hr_id'
+      from jsonb_array_elements(case when jsonb_typeof(v_senior -> 'people') = 'array' then v_senior -> 'people' else '[]'::jsonb end) person
+    ) people
+    where people.hr_id is not null;
+  end if;
+  return new;
+end;
+$$;
+
+ALTER FUNCTION public.phoenix_crm_manager_visit_planned_as() OWNER TO postgres;
+
+--
 -- Name: phoenix_crm_merge_duplicate_customer(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -72336,6 +72376,8 @@ CREATE TABLE public.phoenix_crm_manager_visits (
     detail_comment text,
     detail_edited_at timestamp with time zone,
     companions_answered boolean DEFAULT false NOT NULL,
+    planned_kind text,
+    planned_with_hr_ids text[],
     CONSTRAINT phoenix_crm_manager_visits_address CHECK (((address IS NULL) OR ((char_length(address) >= 1) AND (char_length(address) <= 300)))),
     CONSTRAINT phoenix_crm_manager_visits_client_ref CHECK (((char_length(client_ref) >= 8) AND (char_length(client_ref) <= 100))),
     CONSTRAINT phoenix_crm_manager_visits_comment CHECK (((comment IS NULL) OR (char_length(comment) <= 1000))),
@@ -72398,6 +72440,18 @@ COMMENT ON COLUMN public.phoenix_crm_manager_visits.detail_edited_at IS 'When th
 --
 
 COMMENT ON COLUMN public.phoenix_crm_manager_visits.companions_answered IS 'True when the save carried an answer to "Who went with you", even nobody. False on a visit logged before this was recorded, or saved without an answer.';
+
+--
+-- Name: COLUMN phoenix_crm_manager_visits.planned_kind; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_manager_visits.planned_kind IS 'The kind of half-day this visit was planned on when it took one; null for a visit logged unplanned. Kept when the half-day is rewritten.';
+
+--
+-- Name: COLUMN phoenix_crm_manager_visits.planned_with_hr_ids; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_manager_visits.planned_with_hr_ids IS 'The managers that half-day named (with_senior); null for every other kind.';
 
 --
 -- Name: phoenix_crm_master_decisions; Type: TABLE; Schema: public; Owner: postgres
@@ -96656,6 +96710,12 @@ CREATE TRIGGER phoenix_crm_list_requests_with_rep_guard BEFORE UPDATE ON public.
 CREATE TRIGGER phoenix_crm_manager_customers_kind_apart BEFORE INSERT OR UPDATE OF speciality, customer_type ON public.phoenix_crm_manager_customers FOR EACH ROW EXECUTE FUNCTION public.phoenix_crm_customer_kind_apart();
 
 --
+-- Name: phoenix_crm_manager_visits phoenix_crm_manager_visit_planned_as; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER phoenix_crm_manager_visit_planned_as BEFORE INSERT OR UPDATE OF plan_slot_id ON public.phoenix_crm_manager_visits FOR EACH ROW EXECUTE FUNCTION public.phoenix_crm_manager_visit_planned_as();
+
+--
 -- Name: phoenix_crm_customer_pharmacy_links phoenix_crm_pharmacy_links_cap; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
@@ -110597,6 +110657,13 @@ GRANT ALL ON FUNCTION public.phoenix_crm_load_list_customers(p jsonb) TO service
 
 REVOKE ALL ON FUNCTION public.phoenix_crm_manager_plan_transition(p jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_manager_plan_transition(p jsonb) TO service_role;
+
+--
+-- Name: FUNCTION phoenix_crm_manager_visit_planned_as(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_manager_visit_planned_as() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_manager_visit_planned_as() TO service_role;
 
 --
 -- Name: FUNCTION phoenix_crm_merge_duplicate_customer(p jsonb); Type: ACL; Schema: public; Owner: postgres
