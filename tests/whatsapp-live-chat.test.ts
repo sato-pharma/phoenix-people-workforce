@@ -148,7 +148,7 @@ async function alreadyHired(): Promise<void> {
   assert.deepEqual(await outcome(sender({ status: "hired" }, [employee("resigned", "1055555555")])), quiet, "another person who left says nothing about them");
   for (const status of ["rejected", "shortlisted", "new"]) assert.deepEqual(await outcome(sender({ status })), asked, `${status} is asked as before`);
   assert.deepEqual(
-    await outcome(sender({ status: "hired" }, [employee("active")], [arrival("e1", CANDIDATE_ID), arrival("e2", "44444444-4444-4444-8444-444444444444")])),
+    await outcome(sender({ status: "hired" }, [employee("active", "1055555555")], [arrival("e1", CANDIDATE_ID), arrival("e2", "44444444-4444-4444-8444-444444444444")])),
     asked,
     "a number that sends other people's CVs is nobody in particular",
   );
