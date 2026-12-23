@@ -33,10 +33,10 @@
 
 ## Inbox — new notes land here
 
-- [Satoslim ad advice: judge on lifetime, read the ad text first](satoslim-ad-advice-judged-on-lifetime.md) - 23 Dec; three pieces of advice taken back (Flex, Menna- Broad budget, men 35 to 54); Audience Network held.
+- [Satoslim ad advice: judge on lifetime, read the ad text first](satoslim-ad-advice-judged-on-lifetime.md) - 23 Dec; all four pieces of advice taken back (Flex, Menna- Broad budget, men 35 to 54, closing Audience Network); compare month by month, never a lifetime average alone.
 - [Google Analytics counts the Satoslim shop's visitors since 23 Dec](satoslim-shop-visitors-google-analytics.md) - 23 Dec, his picks; 🔴 Google's "user-provided data" on the shop's tag stays OFF; the order step is proven by the first real order (01:32); the dashboard section is PR 1434.
 - [Customer phones: 1,175 filled from clear clinic boards; the old list is refused](customer-phones-from-clinic-boards-2026-12-23.md) - 23 Dec, his choice; a one-time fill, a phone the rep types always wins; 🔴 never offer the old iReports360 phones again (one number sits on 262 doctors).
-- [Facebook hiring forms use the Sato Pharma Page](facebook-hiring-forms-use-the-sato-pharma-page.md) - 23 Dec, his choice; off until he stores the Meta token and app secret; the Page number is read then, never asked of him.
+- [Facebook hiring forms use the SATO PHARMA Page](facebook-hiring-forms-use-the-sato-pharma-page.md) - 23 Dec, his choice; the Meta app “Sato Pharma Hiring 2”, the system user and the Page are ready; waits only for his two keys; the token needs SIX permissions, the recipe says five.
 - [Satoslim report hours wait for Dr Anwar](satoslim-report-timing-waits-for-dr-anwar.md) - 23 Dec, his word: change, add or offer nothing on midnight against morning until Dr Anwar confirms.
 - [**"Check my email" = `node ~/.claude/tools/mailbox.mjs`**](read-the-owners-mailbox-with-mailbox-mjs.md) - 22 Dec; reads omar.anwar@satopharma.com (list, search, open one, stays unread); it works, never ask him for the server or password; it cannot send or delete.
 - [Ghada Mohamed’s returned sheet: 190 links, 102 of 103 at 2+](ghada-mohamed-returned-sheet-links-2026-12-22.md) - 22 Dec; 🔴 two shops of different names pinned at ONE Google place are offered as NEITHER: check the place id is free before pinning at a street or landmark.
