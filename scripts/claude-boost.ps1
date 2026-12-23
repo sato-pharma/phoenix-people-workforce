@@ -1,4 +1,4 @@
-# claude-boost.ps1 — Claude Code Desktop, ChatGPT and Edge first, everything else second. Closes nothing.
+# claude-boost.ps1 — Claude Code Desktop, ChatGPT, Edge and Chrome first, everything else second. Closes nothing.
 #
 # Every run (scheduled task "Claude Boost": every 3 minutes, and at logon):
 #   Claude desktop window, its GPU process and its main renderer  -> CPU priority High
@@ -13,7 +13,8 @@
 #                           Windows also starts both apps AboveNormal (registry, "PerfOptions").
 #   Edge (owner, 2026-12-21 00:30) -> browser and GPU process High, every tab AboveNormal,
 #                           memory and disk priority normal, efficiency mode OFF (block 1c).
-#   background apps (other browsers, mail, notes, Office, Zoom)     -> CPU BelowNormal,
+#   Chrome (owner, 2026-12-23) -> the same treatment as Edge (block 1d).
+#   background apps (mail, notes, Office, Zoom)     -> CPU BelowNormal,
 #                           memory priority low, disk priority low
 #   memory trim OFF by default since 2026-09-17 (owner decision): pushing background apps out to
 #                           disk every 3 minutes freed about 40 MB a run while they paged straight
@@ -155,8 +156,26 @@ foreach ($cim in @(Get-CimInstance Win32_Process -Filter "Name = 'msedge.exe'"))
   [void](Tune $p.Id 5 $false 2 $false)
 }
 
-# 2. Background apps give way. ChatGPT (1b) and Edge (1c) left this list on 2026-12-21 - never put them back.
-$background = 'chrome','Mailbird','Notion','Zoom','Simplenote',
+# 1d. Google Chrome beside the other three (owner, 2026-12-23: "prioritize Google Chrome in RAM and memory").
+#     Exactly Edge's treatment. Only his installed Chrome: a test browser run from another folder is not it.
+$chromeHigh = 0; $chromeAbove = 0
+foreach ($cim in @(Get-CimInstance Win32_Process -Filter "Name = 'chrome.exe'")) {
+  if ([string]$cim.ExecutablePath -notlike '*\Google\Chrome\Application\*') { continue }
+  $p = Get-Process -Id $cim.ProcessId
+  if (-not $p) { continue }
+  $cmd = [string]$cim.CommandLine
+  if (($cmd -notmatch '--type=') -or ($cmd -match '--type=gpu-process')) {
+    if ($p.PriorityClass -ne 'High') { $p.PriorityClass = 'High' }
+    $chromeHigh++
+  } else {
+    if ($p.PriorityClass -ne 'High' -and $p.PriorityClass -ne 'AboveNormal') { $p.PriorityClass = 'AboveNormal' }
+    $chromeAbove++
+  }
+  [void](Tune $p.Id 5 $false 2 $false)
+}
+
+# 2. Background apps give way. ChatGPT (1b), Edge (1c) and Chrome (1d, 2026-12-23) left this list - never put them back.
+$background = 'Mailbird','Notion','Zoom','Simplenote',
               'CefSharp.BrowserSubprocess','Photos','EXCEL','POWERPNT','WINWORD','SnippingTool','ShareX',
               'OneDrive','OneDrive.Sync.Service','Spotify','Teams','ms-teams','WhatsApp','Telegram','Discord'
 $trim = $before -lt $TrimBelowMB
@@ -184,6 +203,6 @@ foreach ($name in $background) {
 if ($trim) { Start-Sleep -Milliseconds 800 }
 $after = FreeMB
 $frontNote = if ($spared -gt 0) { '{0} ({1} processes)' -f $front, $spared } elseif ($front) { '{0} (not a listed app)' -f $front } else { 'none' }
-$line = '{0:yyyy-MM-dd HH:mm:ss}  Claude: {1} at High, {2} at AboveNormal, efficiency mode off  |  ChatGPT: {8} at High, {9} at AboveNormal  |  Edge: {10} at High, {11} at AboveNormal  |  background lowered: {3}  |  memory trimmed: {4}  |  in front, spared: {7}  |  free RAM {5} -> {6} MB' -f (Get-Date), $high, $above, $lowered, $(if ($trim) { 'yes' } else { 'no' }), $before, $after, $frontNote, $gptHigh, $gptAbove, $edgeHigh, $edgeAbove
+$line = '{0:yyyy-MM-dd HH:mm:ss}  Claude: {1} at High, {2} at AboveNormal, efficiency mode off  |  ChatGPT: {8} at High, {9} at AboveNormal  |  Edge: {10} at High, {11} at AboveNormal  |  Chrome: {12} at High, {13} at AboveNormal  |  background lowered: {3}  |  memory trimmed: {4}  |  in front, spared: {7}  |  free RAM {5} -> {6} MB' -f (Get-Date), $high, $above, $lowered, $(if ($trim) { 'yes' } else { 'no' }), $before, $after, $frontNote, $gptHigh, $gptAbove, $edgeHigh, $edgeAbove, $chromeHigh, $chromeAbove
 Set-Content -Path (Join-Path $here 'claude-boost.last.txt') -Value $line -Encoding UTF8
 if (-not $Quiet) { $line }

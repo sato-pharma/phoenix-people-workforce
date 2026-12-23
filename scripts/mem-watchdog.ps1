@@ -1315,7 +1315,7 @@ if ($env:PHX_CLAUDE_FIRST -eq '0') { $ClaudeFirstEnabled = $false }
 $ClaudeFirstEverySec = 15
 $ClaudeFamilyScanSec = 60     # the parent-chain scan is a CIM query - once a minute, not every poll
 $ClaudeFirstDemote = @(
-  'msedgewebview2','chrome','firefox','brave','Notion*','slack','*Teams*',
+  'msedgewebview2','firefox','brave','Notion*','slack','*Teams*',
   'WhatsApp*','Telegram','Discord','Zoom','Spotify','OneDrive*','GoogleDriveFS','IDMan','FileJuggler*',
   'Everything','ShareX','SnippingTool','WidgetBoard','SystemSettings','Dell.*'
 )
@@ -1324,7 +1324,8 @@ $ClaudeFirstDemote = @(
 # OFF, foreground or not. ChatGPT was on $ClaudeFirstDemote (set LOW) until that date - never put it back there.
 # Edge joined 2026-12-21 00:30 ("priotrize also edge so claude code desktop app and chat gpt and edge fast and
 # priotrized"). Only 'msedge' - msedgewebview2 is OTHER apps' web engine (Outlook, widgets) and stays demoted.
-$OwnerPriorityApps = @('ChatGPT*','msedge')
+# Chrome joined 2026-12-23 ("prioritize Google Chrome in RAM and memory") - never put it back on $ClaudeFirstDemote.
+$OwnerPriorityApps = @('ChatGPT*','msedge','chrome')
 function Test-OwnerPriorityApp {
   param([string]$Name)
   foreach ($pat in $OwnerPriorityApps) { if ($Name -like $pat) { return $true } }
