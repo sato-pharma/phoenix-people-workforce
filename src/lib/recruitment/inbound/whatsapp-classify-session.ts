@@ -105,6 +105,7 @@ import {
 import { askInChatInstead, sendScreeningForm } from "@/lib/recruitment/inbound/whatsapp-form-session";
 // A file sent right after they finished. The same kind of cycle, safe the same way.
 import { answersAreForTheNewFile, chatJustAnswered, repeatTheClosingLine } from "@/lib/recruitment/inbound/whatsapp-answered-chat";
+import { isBuyerMessage } from "@/lib/recruitment/inbound/whatsapp-buyer";
 import {
   INTERRUPTED_AFTER_MS,
   isPlainAcknowledgement,
@@ -1229,9 +1230,13 @@ export function tooSoonToAnswer(session: Pick<OpenSessionRow, "updated_at">, sen
   return writtenAfterMs(session, sentAt) < QUESTION_UNSEEN_MS;
 }
 
-/** They wrote under a list and named nothing on it. It comes once more, unless they were only being polite. */
+/**
+ * They wrote under a list and named nothing on it. It comes once more, unless they were only being polite, or it is
+ * about a product: a person has just been told about that one (whatsapp-buyer-alert.ts).
+ */
 export async function sendTheListAgain(session: OpenSessionRow, message: TypedMessage): Promise<"asked_again" | "not_awaiting_text"> {
-  if (isPlainAcknowledgement(message.text) || writtenAfterMs(session, message.sentAt) < LIST_JUST_SENT_MS) return "not_awaiting_text";
+  if (isPlainAcknowledgement(message.text) || isBuyerMessage(message.text)) return "not_awaiting_text";
+  if (writtenAfterMs(session, message.sentAt) < LIST_JUST_SENT_MS) return "not_awaiting_text";
   return (await askAgain(session, message.phoneNumberId)) === "reasked" ? "asked_again" : "not_awaiting_text";
 }
 

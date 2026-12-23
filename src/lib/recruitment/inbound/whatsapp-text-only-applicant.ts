@@ -548,6 +548,8 @@ export async function handleTextOnlyMessage(input: {
   deliveredToPhoneNumberId: string | null;
   deliveredToDisplayNumber: string | null;
   repliesSent: number;
+  /** The reader has just been told this message is a customer's, so the notice below is not sent beside it. */
+  toldOfBuyer?: boolean;
   now?: Date;
 }): Promise<HandleTextOnlyResult> {
   const isImportSender = isWhatsAppImportSender(input.waId, input.importSenders);
@@ -628,7 +630,7 @@ export async function handleTextOnlyMessage(input: {
           })
         : false;
 
-    if (action.notify) {
+    if (action.notify && !input.toldOfBuyer) {
       // Best-effort: a notification failure must not cost us the record or the reply that already
       // succeeded, and must never fail the delivery.
       await notifyInboundWhatsAppTextOnly({

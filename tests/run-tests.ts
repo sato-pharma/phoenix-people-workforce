@@ -470,6 +470,7 @@ import { runWhatsAppInboxFilterAndCvTests } from "./whatsapp-inbox-filter-and-cv
 import { runWhatsAppReplyAnswersTheQuestionTests } from "./whatsapp-reply-answers-the-question.test.ts";
 import { runWhatsAppOutboundLogTests } from "./whatsapp-outbound-log.test.ts";
 import { runWhatsAppRepliesPanelTests } from "./whatsapp-replies-panel.test.ts";
+import { runWhatsAppBuyerAlertTests, runWhatsAppBuyerWordsTests } from "./whatsapp-buyer-alert.test.ts";
 import { runWhatsAppTextOnlyApplicantTests } from "./whatsapp-text-only-applicant.test.ts";
 import { runWhatsAppUnreadableCvTests } from "./whatsapp-unreadable-cv.test.ts";
 import { runWhatsAppManualReplyTests } from "./whatsapp-manual-reply.test.ts";
@@ -2942,6 +2943,7 @@ import { runSatoslimCommentRepliesTests } from "./satoslim-comment-replies.test.
 import { runSatoslimEasyOrdersWritesTests } from "./satoslim-easy-orders-writes.test.ts";
 import { runSatoslimAdCompareTests } from "./satoslim-ad-compare.test.ts";
 import { runSatoslimAdSpendTests } from "./satoslim-ad-spend.test.ts";
+import { runSatoslimTikTokSpendTests } from "./satoslim-tiktok-spend.test.ts";
 import { runSatoslimMetaHealthTests } from "./satoslim-meta-health.test.ts";
 import { runSatoslimVisitorStepsTests } from "./satoslim-visitor-steps.test.ts";
 import { runSatoslimOrdersTests } from "./satoslim-orders.test.ts";
@@ -3601,6 +3603,7 @@ import { runWhatsAppLiveChatTests } from "./whatsapp-live-chat.test.ts";
 import { runWhatsAppLiveChatGapsTests } from "./whatsapp-live-chat-gaps.test.ts";
 import { runWhatsAppTypedListAnswerTests } from "./whatsapp-typed-list-answer.test.ts";
 import { runFuelPriceCardTests, runFuelPricePagesTests, runFuelPriceWatchTests, runFuelPriceWiringTests, runFuelRateSumsTests } from "./outstation-fuel-price-watch.test.ts";
+import { runHiringScanInboxTests } from "./hiring-document-scan-inbox.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -4740,6 +4743,8 @@ await runTest("whatsapp reply answers what they asked", runWhatsAppReplyAnswersT
 await runTest("whatsapp outbound message log", runWhatsAppOutboundLogTests);
 await runTest("whatsapp replies panel", runWhatsAppRepliesPanelTests);
 await runTest("whatsapp unreadable CV recovery", runWhatsAppUnreadableCvTests);
+await runTest("hiring WhatsApp: a customer's words are told apart from an applicant's", runWhatsAppBuyerWordsTests);
+await runTest("hiring WhatsApp: a customer reaches the Super Admin once a day, through the real webhook, never by email", runWhatsAppBuyerAlertTests);
 await runTest(
   "whatsapp manual reply (24-hour window and the permission it really runs under)",
   runWhatsAppManualReplyTests,
@@ -11654,6 +11659,11 @@ await runTest(
 );
 
 await runTest(
+  "What each Satoslim order costs in TikTok ads reads TikTok with GETs only and saves nothing from a failed or half answer, refuses a report file with anything not understood, ties an order to its campaign by the name and lists a name with no spend apart, and sets Meta and TikTok side by side for the same days without ever adding them",
+  runSatoslimTikTokSpendTests,
+);
+
+await runTest(
   "Which Satoslim ads are really dearer compares the same money in the same weeks inside one ad account, never a lifetime average, calls a gap real only when it is three times luck and at least 15%, says too few orders when luck could make it, says nothing jumped when nothing was spent before, and says unread, never a zero",
   runSatoslimAdCompareTests,
 );
@@ -14081,6 +14091,7 @@ await runTest("petrol prices: the per-km rate that matches petrol 92, from the d
 await runTest("petrol prices: a new price is told once, to the Super Admin, never by email; the rate is never written; a missed notice goes out the next morning", runFuelPriceWatchTests);
 await runTest("petrol prices: the card on Outstation Policy counts three finished months of fuel really paid, and says when its price is old", runFuelPriceCardTests);
 await runTest("petrol prices: the daily job is guarded, scheduled and declared", runFuelPriceWiringTests);
+await runTest("the office scanner (23 Dec 2026): a scanned paper files itself only when the person and the paper are both certain, and every doubt is a question", runHiringScanInboxTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

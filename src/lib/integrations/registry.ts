@@ -507,6 +507,15 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
     ],
   },
   {
+    id: "tiktok-marketing",
+    name: "TikTok ad account (Satoslim)",
+    provider: "TikTok",
+    category: "Online orders",
+    usedFor: "Reads, read-only, what each Satoslim TikTok campaign spent every hour, for the Satoslim dashboard. Until it is connected, a report file loaded there gives the same figures.",
+    credential: { kind: "env", anyOf: [["TIKTOK_MARKETING_ACCESS_TOKEN", "TIKTOK_ADVERTISER_IDS"]] },
+    health: { kind: "none", why: "It is read by the same hourly run as Meta's spend, and its last read and last error are on the Satoslim dashboard." },
+  },
+  {
     id: "meta-comments",
     name: "Facebook and Instagram comments (Satoslim)",
     provider: "Meta",

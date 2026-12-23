@@ -133,6 +133,7 @@ async function aListAnsweredInWords(): Promise<void> {
   for (const [why, session, text, outcome, sent] of [
     ["words that name nothing", {}, "I sent my CV yesterday", "asked_again", 1],
     ["a thank-you", {}, "ok thanks", "not_awaiting_text", 0],
+    ["a customer asking where it is sold", {}, "اين يباع المنتج؟", "not_awaiting_text", 0],
     ["ten seconds after the list", { updated_at: secondsAgo(10) }, "I sent my CV yesterday", "not_awaiting_text", 0],
     ["a region named before the list could be read", { updated_at: secondsAgo(1) }, "Cairo", "not_awaiting_text", 0],
   ] as Array<[string, Row, string, string, number]>) {

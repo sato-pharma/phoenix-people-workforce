@@ -9,6 +9,7 @@ import {
   type WhatsAppSourceContext,
 } from "@/lib/recruitment/candidate-source-context";
 import { enqueueInbound, type WhatsAppQueuePayload } from "@/lib/recruitment/inbound/intake-queue";
+import { alertIfBuyerWrote } from "@/lib/recruitment/inbound/whatsapp-buyer-alert";
 import {
   handleClassifyReply,
   handleClassifyText,
@@ -319,6 +320,15 @@ export async function POST(request: Request) {
         continue;
       }
 
+      // A CUSTOMER, NOT AN APPLICANT ("where is it sold", "my order came one box short"). The Super Admin is told, and
+      // the message then goes on exactly as before (owner, 23 Dec 2026). Here, above every branch that ends the loop, so
+      // somebody with a WhatsApp username, or in the middle of the questions, is heard too. A photo is decided in the
+      // intake worker, which knows whether it was a CV. Never throws.
+      const toldOfBuyer =
+        message.text && !message.document
+          ? await alertIfBuyerWrote({ importSenders, sender: message, text: message.text })
+          : false;
+
       // A VIDEO. Captured into its own holding table and then dropped from this pipeline entirely —
       // no queue row, no candidate, no notification. Its one reply, the owner's thank-you, is sent by
       // the inbound-intake cron once the sender has finished (whatsapp-videos/thanks) — never from here.
@@ -528,6 +538,7 @@ export async function POST(request: Request) {
           historical: message.historical,
           importSenders,
           repliesSent: textOnlyRepliesSent,
+          toldOfBuyer,
           waId: message.from,
           wamid: message.wamid,
         });
