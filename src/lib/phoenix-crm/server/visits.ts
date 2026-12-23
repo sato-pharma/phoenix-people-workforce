@@ -686,7 +686,7 @@ export async function loadVisitDay(viewer: PhoenixCrmViewer, raw: { seatId: unkn
   // still the one that surfaces first — the early reads are handled the moment they start.
   const rowsRead = loadVisitRows(seat.seatId, isTest, date);
   const dayReads = Promise.all([
-    loadDayActivitiesOn(seat.seatId, isTest, date),
+    loadDayActivitiesOn(seat.seatId, isTest, date).then((found) => nameDayActivities(found, seatOccupants(seat).length > 1)),
     ownSeat ? loadDayActivityOn(ownSeat, isTest, date, viewer.hrId) : Promise.resolve(null),
     productManagerRolesFor(viewer.org, seat.seatId),
     loadDayStartOn(seat.seatId, isTest, date),
@@ -752,7 +752,7 @@ export async function loadVisitDay(viewer: PhoenixCrmViewer, raw: { seatId: unkn
     dayActivity: activity,
     dayActivities: holdsSeat
       ? activity ? [{ ...activity, repName: null }] : []
-      : await nameDayActivities(activities, activities.length > 1 || seatOccupants(seat).length > 1),
+      : activities,
     canSetDayActivity: date === today && canWriteAsRep(viewer, seat, isTest),
     // A manager who enters visits on this territory holds them too (owner, 24 Nov 2026: "make this for managers also").
     heldVisitsOwnerHrId: date === today && !isTest && (canWriteAsRep(viewer, seat, isTest) || canEnterVisits(viewer, seat.seatId, isTest)) ? viewer.hrId : null,
@@ -763,9 +763,9 @@ export async function loadVisitDay(viewer: PhoenixCrmViewer, raw: { seatId: unkn
   };
 }
 
-/** Whose record each one is, read only for a seat two people hold: every other day's page names its one rep already. */
+/** Whose record each one is, read only for a day or a seat of two people: every other day's page names its one rep already. */
 async function nameDayActivities(rows: readonly DayActivityRow[], shared: boolean): Promise<NamedDayActivityRow[]> {
-  if (!shared || rows.length === 0) return rows.map((row) => ({ ...row, repName: null }));
+  if (rows.length === 0 || (rows.length === 1 && !shared)) return rows.map((row) => ({ ...row, repName: null }));
   const names = await loadPeopleNames(rows.map((row) => row.repHrId));
   return rows.map((row) => ({ ...row, repName: row.repHrId ? nameOf(names, row.repHrId) : null }));
 }

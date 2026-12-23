@@ -117,7 +117,7 @@ export function runPhoenixCrmDayInterviewsTests(): void {
     assert.match(start, /disabled=\{waitingForInterviews\}/, "the Save button is the one that waits");
     assert.match(start, /<DayInterviewsEntry /, "the entry shows the booked interviews and the add form");
     for (const file of ["src/components/phoenix-crm/day-detail-view.tsx", "src/components/phoenix-crm/visits-tab.tsx"]) {
-      assert.match(source(file), /activityType === "interviews" \? \(\s*<div[^>]*>\s*<DayInterviewsList /, `${file} reads a recorded Interviews day back`);
+      assert.match(source(file), /activityType === "interviews"\)? \? \(\s*<div[^>]*>\s*<DayInterviewsList /, `${file} reads a recorded Interviews day back`);
     }
   }
 }

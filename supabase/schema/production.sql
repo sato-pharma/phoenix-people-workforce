@@ -11949,6 +11949,33 @@ $$;
 ALTER FUNCTION public.phoenix_crm_expire_plan_edit_requests(p jsonb) OWNER TO postgres;
 
 --
+-- Name: phoenix_crm_file_and_decide_request(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_file_and_decide_request(p jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_filed jsonb;
+  v_decided jsonb;
+begin
+  v_filed := public.phoenix_crm_create_request(p);
+  v_decided := public.phoenix_crm_decide_request(jsonb_build_object(
+    'request_id', v_filed ->> 'request_id',
+    'actor_hr_id', p ->> 'actor_hr_id',
+    'is_test', coalesce((p ->> 'is_test')::boolean, false),
+    'decision', p ->> 'decision',
+    'note', p ->> 'note',
+    'stage', p ->> 'stage'
+  ));
+  return v_filed || jsonb_build_object('status', v_decided -> 'status', 'final', v_decided -> 'final');
+end;
+$$;
+
+ALTER FUNCTION public.phoenix_crm_file_and_decide_request(p jsonb) OWNER TO postgres;
+
+--
 -- Name: phoenix_crm_file_pharmacy_details(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -13084,6 +13111,7 @@ declare
   v_hours_set jsonb := '[]'::jsonb;
   v_hours_skipped jsonb := '[]'::jsonb;
   v_target uuid;
+  v_customer_id uuid;
   v_load_id uuid := gen_random_uuid();
 begin
   if v_seat is null or v_line is null or v_actor is null or jsonb_typeof(p -> 'customers') is distinct from 'array' then
@@ -13221,6 +13249,10 @@ begin
       -- 🔴 PENDING AND PLACELESS, which is the window in which the draft has been read by nobody. Once
       -- the rep has validated him the hours are HIS, on his place, and a re-upload must not reach back
       -- and disagree with what he confirmed at the door.
+      -- 🔴 THE SHEET'S OWN ID, WHERE THE LINE CARRIES ONE (23 Dec 2026). Two customers waiting on one list can fold to
+      -- one name, and the name alone gave the hours of both to whichever was created first. The name still has to
+      -- agree, so a line whose name was typed over is not given to the customer it was printed for.
+      v_customer_id := nullif(v_row ->> 'customer_id', '')::uuid;
       v_target := null;
       v_held := null;
       select c.id, c.intake_timings into v_target, v_held
@@ -13228,6 +13260,7 @@ begin
       where c.seat_id = v_seat
         and c.is_test = v_is_test
         and c.status = 'pending'
+        and (v_customer_id is null or c.id = v_customer_id)
         and c.list_type = v_list_type
         and public.phoenix_crm_fold_name(c.name) = public.phoenix_crm_fold_name(v_name)
         and not exists (select 1 from public.phoenix_crm_places pl where pl.customer_id = c.id and pl.status = 'active')
@@ -13581,6 +13614,46 @@ end;
 $$;
 
 ALTER FUNCTION public.phoenix_crm_manager_plan_transition(p jsonb) OWNER TO postgres;
+
+--
+-- Name: phoenix_crm_manager_visit_planned_as(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_manager_visit_planned_as() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $$
+declare
+  v_kind text;
+  v_senior jsonb;
+begin
+  -- A cleared half-day leaves the stamp as it is: that is what the stamp is for.
+  if new.plan_slot_id is null then
+    return new;
+  end if;
+  select s.kind, s.senior_visit into v_kind, v_senior
+  from public.phoenix_crm_manager_plan_slots s
+  where s.id = new.plan_slot_id;
+  if v_kind is null then
+    return new;
+  end if;
+  new.planned_kind := v_kind;
+  new.planned_with_hr_ids := null;
+  if v_kind = 'with_senior' then
+    select array_agg(distinct people.hr_id order by people.hr_id) into new.planned_with_hr_ids
+    from (
+      select v_senior ->> 'senior_hr_id' as hr_id
+      union all
+      select person ->> 'hr_id'
+      from jsonb_array_elements(case when jsonb_typeof(v_senior -> 'people') = 'array' then v_senior -> 'people' else '[]'::jsonb end) person
+    ) people
+    where people.hr_id is not null;
+  end if;
+  return new;
+end;
+$$;
+
+ALTER FUNCTION public.phoenix_crm_manager_visit_planned_as() OWNER TO postgres;
 
 --
 -- Name: phoenix_crm_merge_duplicate_customer(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
@@ -18022,8 +18095,16 @@ begin
   perform pg_advisory_xact_lock(hashtext('phoenix_crm:day_activity:' || v_seat || ':' || v_date::text));
 
   if v_type is null then
+    -- A clear that names nobody may only take the day's ONE row, never two people's.
+    if v_rep is null and (
+      select count(*) from public.phoenix_crm_day_activities
+      where seat_id = v_seat and activity_date = v_date and is_test = v_is_test
+    ) > 1 then
+      raise exception 'phoenix_crm:bad_input';
+    end if;
     delete from public.phoenix_crm_day_activities
-    where seat_id = v_seat and activity_date = v_date and is_test = v_is_test;
+    where seat_id = v_seat and activity_date = v_date and is_test = v_is_test
+      and (v_rep is null or upper(btrim(coalesce(rep_hr_id, ''))) = upper(v_rep));
     return jsonb_build_object('cleared', true);
   end if;
 
@@ -18038,7 +18119,7 @@ begin
     seat_id, line_code, rep_hr_id, entered_by_hr_id, activity_date, activity_type, half_day, note, is_test
   )
   values (v_seat, v_line, v_rep, v_actor, v_date, v_type, v_half, v_note, v_is_test)
-  on conflict (seat_id, activity_date, is_test) do update
+  on conflict (seat_id, activity_date, is_test, (upper(btrim(coalesce(rep_hr_id, ''))))) do update
     set activity_type = excluded.activity_type,
         half_day = excluded.half_day,
         note = excluded.note,
@@ -42620,6 +42701,39 @@ $$;
 ALTER FUNCTION public.phx_refuse_publication_delete() OWNER TO postgres;
 
 --
+-- Name: phx_register_failed_login(text, integer, integer, integer); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_register_failed_login(p_login_id text, p_window_minutes integer, p_max_failures integer, p_lock_minutes integer) RETURNS integer
+    LANGUAGE sql
+    SET search_path TO ''
+    AS $$
+  update public.app_auth_users as u
+  set
+    failed_login_attempts = case
+      when u.last_failed_login_at >= now() - make_interval(mins => p_window_minutes)
+        then u.failed_login_attempts + 1
+      else 1
+    end,
+    last_failed_login_at = now(),
+    locked_until = case
+      when (
+        case
+          when u.last_failed_login_at >= now() - make_interval(mins => p_window_minutes)
+            then u.failed_login_attempts + 1
+          else 1
+        end
+      ) >= p_max_failures
+        then now() + make_interval(mins => p_lock_minutes)
+      else u.locked_until
+    end
+  where lower(u.login_id) = lower(p_login_id)
+  returning u.failed_login_attempts;
+$$;
+
+ALTER FUNCTION public.phx_register_failed_login(p_login_id text, p_window_minutes integer, p_max_failures integer, p_lock_minutes integer) OWNER TO postgres;
+
+--
 -- Name: phx_reject_write_to_locked_closing(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -58744,7 +58858,9 @@ CREATE TABLE public.automated_payroll_settings (
     carry_late_expenses boolean DEFAULT false NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_by_hr_id text,
-    CONSTRAINT automated_payroll_settings_id_check CHECK ((id = 1))
+    incentive_salary_months jsonb DEFAULT '{}'::jsonb NOT NULL,
+    CONSTRAINT automated_payroll_settings_id_check CHECK ((id = 1)),
+    CONSTRAINT automated_payroll_settings_incentive_salary_months_object CHECK ((jsonb_typeof(incentive_salary_months) = 'object'::text))
 );
 
 ALTER TABLE public.automated_payroll_settings OWNER TO postgres;
@@ -58760,6 +58876,12 @@ COMMENT ON TABLE public.automated_payroll_settings IS 'Automated Payroll switche
 --
 
 COMMENT ON COLUMN public.automated_payroll_settings.carry_late_expenses IS 'OFF lists late-approved trips only; ON adds them to the next open run''s Expenses step. Changed only while no run is in Part 2 or ready.';
+
+--
+-- Name: COLUMN automated_payroll_settings.incentive_salary_months; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.automated_payroll_settings.incentive_salary_months IS 'The salary month each finished semester''s incentive is worked out on, for everyone: {"2026-S2": "2026-12"}. A semester not named here is worked out on today''s salary. Set by the Super Admin on /workspace/incentive.';
 
 --
 -- Name: automated_payroll_standing_additions; Type: TABLE; Schema: public; Owner: postgres
@@ -72262,6 +72384,8 @@ CREATE TABLE public.phoenix_crm_manager_visits (
     detail_comment text,
     detail_edited_at timestamp with time zone,
     companions_answered boolean DEFAULT false NOT NULL,
+    planned_kind text,
+    planned_with_hr_ids text[],
     CONSTRAINT phoenix_crm_manager_visits_address CHECK (((address IS NULL) OR ((char_length(address) >= 1) AND (char_length(address) <= 300)))),
     CONSTRAINT phoenix_crm_manager_visits_client_ref CHECK (((char_length(client_ref) >= 8) AND (char_length(client_ref) <= 100))),
     CONSTRAINT phoenix_crm_manager_visits_comment CHECK (((comment IS NULL) OR (char_length(comment) <= 1000))),
@@ -72323,7 +72447,19 @@ COMMENT ON COLUMN public.phoenix_crm_manager_visits.detail_edited_at IS 'When th
 -- Name: COLUMN phoenix_crm_manager_visits.companions_answered; Type: COMMENT; Schema: public; Owner: postgres
 --
 
-COMMENT ON COLUMN public.phoenix_crm_manager_visits.companions_answered IS 'True when the save carried an answer to "Who went with you", even nobody. False on visits logged before 23 Dec 2026, which fall back to the people the half-day planned.';
+COMMENT ON COLUMN public.phoenix_crm_manager_visits.companions_answered IS 'True when the save carried an answer to "Who went with you", even nobody. False on a visit logged before this was recorded, or saved without an answer.';
+
+--
+-- Name: COLUMN phoenix_crm_manager_visits.planned_kind; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_manager_visits.planned_kind IS 'The kind of half-day this visit was planned on when it took one; null for a visit logged unplanned. Kept when the half-day is rewritten.';
+
+--
+-- Name: COLUMN phoenix_crm_manager_visits.planned_with_hr_ids; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_manager_visits.planned_with_hr_ids IS 'The managers that half-day named (with_senior); null for every other kind.';
 
 --
 -- Name: phoenix_crm_master_decisions; Type: TABLE; Schema: public; Owner: postgres
@@ -84665,13 +84801,6 @@ ALTER TABLE ONLY public.phoenix_crm_daily_forecasts
     ADD CONSTRAINT phoenix_crm_daily_forecasts_pkey PRIMARY KEY (id);
 
 --
--- Name: phoenix_crm_day_activities phoenix_crm_day_activities_one_a_day; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.phoenix_crm_day_activities
-    ADD CONSTRAINT phoenix_crm_day_activities_one_a_day UNIQUE (seat_id, activity_date, is_test);
-
---
 -- Name: phoenix_crm_day_activities phoenix_crm_day_activities_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -93000,6 +93129,12 @@ CREATE INDEX phoenix_crm_daily_forecasts_day_idx ON public.phoenix_crm_daily_for
 CREATE INDEX phoenix_crm_daily_forecasts_seat_idx ON public.phoenix_crm_daily_forecasts USING btree (seat_id, forecast_date DESC);
 
 --
+-- Name: phoenix_crm_day_activities_one_a_person_a_day; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX phoenix_crm_day_activities_one_a_person_a_day ON public.phoenix_crm_day_activities USING btree (seat_id, activity_date, is_test, upper(btrim(COALESCE(rep_hr_id, ''::text))));
+
+--
 -- Name: phoenix_crm_day_activities_seat_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -96580,6 +96715,12 @@ CREATE TRIGGER phoenix_crm_list_requests_with_rep_guard BEFORE UPDATE ON public.
 --
 
 CREATE TRIGGER phoenix_crm_manager_customers_kind_apart BEFORE INSERT OR UPDATE OF speciality, customer_type ON public.phoenix_crm_manager_customers FOR EACH ROW EXECUTE FUNCTION public.phoenix_crm_customer_kind_apart();
+
+--
+-- Name: phoenix_crm_manager_visits phoenix_crm_manager_visit_planned_as; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER phoenix_crm_manager_visit_planned_as BEFORE INSERT OR UPDATE OF plan_slot_id ON public.phoenix_crm_manager_visits FOR EACH ROW EXECUTE FUNCTION public.phoenix_crm_manager_visit_planned_as();
 
 --
 -- Name: phoenix_crm_customer_pharmacy_links phoenix_crm_pharmacy_links_cap; Type: TRIGGER; Schema: public; Owner: postgres
@@ -110434,6 +110575,13 @@ REVOKE ALL ON FUNCTION public.phoenix_crm_expire_plan_edit_requests(p jsonb) FRO
 GRANT ALL ON FUNCTION public.phoenix_crm_expire_plan_edit_requests(p jsonb) TO service_role;
 
 --
+-- Name: FUNCTION phoenix_crm_file_and_decide_request(p jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_file_and_decide_request(p jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_file_and_decide_request(p jsonb) TO service_role;
+
+--
 -- Name: FUNCTION phoenix_crm_file_pharmacy_details(p jsonb); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -110516,6 +110664,13 @@ GRANT ALL ON FUNCTION public.phoenix_crm_load_list_customers(p jsonb) TO service
 
 REVOKE ALL ON FUNCTION public.phoenix_crm_manager_plan_transition(p jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_manager_plan_transition(p jsonb) TO service_role;
+
+--
+-- Name: FUNCTION phoenix_crm_manager_visit_planned_as(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_manager_visit_planned_as() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_manager_visit_planned_as() TO service_role;
 
 --
 -- Name: FUNCTION phoenix_crm_merge_duplicate_customer(p jsonb); Type: ACL; Schema: public; Owner: postgres
@@ -113023,6 +113178,13 @@ GRANT ALL ON FUNCTION public.phx_refuse_audit_trail_change() TO authenticated;
 
 REVOKE ALL ON FUNCTION public.phx_refuse_publication_delete() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_refuse_publication_delete() TO service_role;
+
+--
+-- Name: FUNCTION phx_register_failed_login(p_login_id text, p_window_minutes integer, p_max_failures integer, p_lock_minutes integer); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_register_failed_login(p_login_id text, p_window_minutes integer, p_max_failures integer, p_lock_minutes integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_register_failed_login(p_login_id text, p_window_minutes integer, p_max_failures integer, p_lock_minutes integer) TO service_role;
 
 --
 -- Name: FUNCTION phx_reject_write_to_locked_closing(); Type: ACL; Schema: public; Owner: postgres

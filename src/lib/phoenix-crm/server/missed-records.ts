@@ -343,6 +343,8 @@ export async function enterMissedActivity(
   }
   // Correcting an entry keeps the person it was entered for.
   const repHrId = existing?.repHrId ?? named;
+  // Clearing stays open after the rep has left; only filling a day dated after that is refused.
+  if (!entry.clear) await refuseADayAfterTheRepLeft(repHrId, entry.activityDate, isTest);
 
   if (entry.clear) {
     await callPhoenixCrm("phoenix_crm_save_day_activity", {
@@ -350,8 +352,6 @@ export async function enterMissedActivity(
     });
     return { cleared: true, activity: null };
   }
-  // Clearing stays open after the rep has left; only filling a day dated after that is refused.
-  await refuseADayAfterTheRepLeft(repHrId, entry.activityDate, isTest);
 
   const saved = await callPhoenixCrm<Row>("phoenix_crm_save_day_activity", {
     p: {
