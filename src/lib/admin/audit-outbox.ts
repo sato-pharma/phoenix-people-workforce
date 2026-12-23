@@ -1,4 +1,5 @@
 import type { AuditLogInput } from "@/lib/admin/audit";
+import { isUuid } from "@/lib/http/uuid";
 import {
   makeOpportunisticDrain,
   type OutboxQueue,
@@ -29,10 +30,18 @@ export type QueuedAuditLog = {
   input: AuditLogInput;
   /** When the FIRST attempt began — the floor for the landing probe. */
   attemptedAt: string;
+  /**
+   * The id this row is written under, chosen before the first attempt, so "did it land?" asks for
+   * THIS row and no other. Absent only on a payload queued by a release before it existed.
+   */
+  id?: string;
 };
 
-/** The `audit_logs` columns one input becomes. Shared, so the drain writes what the caller meant. */
-export function auditLogRow(input: AuditLogInput) {
+/**
+ * The `audit_logs` columns one input becomes. Shared, so the drain writes what the caller meant.
+ * `id` is the queue's own (see QueuedAuditLog); without one the database chooses, as it always did.
+ */
+export function auditLogRow(input: AuditLogInput, id?: string) {
   return {
     actor_login_id: input.actorLoginId ?? "system",
     entity_id: input.entityId ?? null,
@@ -40,6 +49,7 @@ export function auditLogRow(input: AuditLogInput) {
     new_values: input.newValues ?? null,
     old_values: input.oldValues ?? null,
     summary: input.summary,
+    ...(id ? { id } : {}),
   };
 }
 
@@ -52,28 +62,40 @@ export function auditLogRow(input: AuditLogInput) {
  */
 export function readQueuedAuditLog(payload: unknown): QueuedAuditLog | null {
   if (!payload || typeof payload !== "object") return null;
-  const candidate = payload as { attemptedAt?: unknown; input?: unknown };
+  const candidate = payload as { attemptedAt?: unknown; id?: unknown; input?: unknown };
   const input = candidate.input;
   if (!input || typeof input !== "object") return null;
   const fields = input as { entityType?: unknown; summary?: unknown };
   if (typeof fields.entityType !== "string" || fields.entityType === "") return null;
   if (typeof fields.summary !== "string") return null;
   const attemptedAt = typeof candidate.attemptedAt === "string" ? candidate.attemptedAt : new Date(0).toISOString();
-  return { attemptedAt, input: input as AuditLogInput };
+  const queued: QueuedAuditLog = { attemptedAt, input: input as AuditLogInput };
+  if (typeof candidate.id === "string" && isUuid(candidate.id)) queued.id = candidate.id;
+  return queued;
 }
 
 /**
  * Did the write that timed out actually land?
  *
- * Reads through `idx_audit_logs_actor_entity` (actor_login_id, entity_type, entity_id) narrowed on
- * `created_at`, so it stays a cheap indexed lookup however large the table grows. A probe that
- * FAILS answers "no" on purpose: a duplicate audit row is readable and explicable, a missing one
- * is not.
+ * 🔴 ASKED BY THE ROW'S OWN ID. The probe used to match actor, entity and summary from the attempt
+ * onwards with no upper bound, so any LATER identical row (the next "Login failed", the next rejected
+ * session) read as this one having landed, and the drain deleted a queued row that was never
+ * written. Each write now carries an id chosen before its first attempt, and only that id answers.
+ *
+ * A payload queued before the id existed still reads through `idx_audit_logs_actor_entity`
+ * (actor_login_id, entity_type, entity_id) narrowed on `created_at`. A probe that FAILS answers "no"
+ * on purpose: a duplicate audit row is readable and explicable, a missing one is not.
  */
-async function auditLogAlreadyLanded(input: AuditLogInput, attemptedAt: string): Promise<boolean> {
+async function auditLogAlreadyLanded(queued: QueuedAuditLog): Promise<boolean> {
+  const { attemptedAt, input } = queued;
   try {
     const since = new Date(new Date(attemptedAt).getTime() - LANDING_PROBE_SLACK_MS).toISOString();
     const supabase = getSupabaseAdmin({ requestTimeoutMs: AUDIT_INSERT_RETRY_TIMEOUT_MS });
+    if (queued.id) {
+      const { data, error } = await supabase.from("audit_logs").select("id").eq("id", queued.id).limit(1);
+      if (error) return false;
+      return Array.isArray(data) && data.length > 0;
+    }
     let query = supabase
       .from("audit_logs")
       .select("id")
@@ -92,10 +114,12 @@ async function auditLogAlreadyLanded(input: AuditLogInput, attemptedAt: string):
 }
 
 const auditLogQueue: OutboxQueue<QueuedAuditLog> = {
-  alreadyLanded: (queued) => auditLogAlreadyLanded(queued.input, queued.attemptedAt),
+  alreadyLanded: (queued) => auditLogAlreadyLanded(queued),
   land: async (queued, timeoutMs) => {
     const supabase = getSupabaseAdmin({ requestTimeoutMs: timeoutMs });
-    const { error } = await supabase.from("audit_logs").insert(auditLogRow(queued.input));
+    const { error } = await supabase.from("audit_logs").insert(auditLogRow(queued.input, queued.id));
+    // The same id refused as a duplicate means an earlier attempt of THIS write landed: it is there, once.
+    if (queued.id && (error as { code?: unknown } | null)?.code === "23505") return;
     if (error) throw error;
   },
   read: readQueuedAuditLog,
@@ -108,7 +132,8 @@ const maybeDrainAuditLogOutbox = makeOpportunisticDrain(auditLogQueue);
 export function persistAuditLogThroughOutbox(input: AuditLogInput): Promise<unknown | null> {
   return persistThroughOutbox(
     auditLogQueue,
-    { attemptedAt: new Date().toISOString(), input },
+    // The runtime's own crypto (Node and the browser both carry it): no module import to resolve.
+    { attemptedAt: new Date().toISOString(), id: crypto.randomUUID(), input },
     maybeDrainAuditLogOutbox,
   );
 }

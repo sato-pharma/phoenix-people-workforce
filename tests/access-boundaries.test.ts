@@ -14,7 +14,7 @@ import { SIGN_OUT_FLUSH_CAP_MS, endPageView, flushActivityQueue, startPageView }
 import { SIGN_OUT_FAILED_MESSAGE, signOutAndLeave } from "../src/lib/auth/sign-out-client.ts";
 import type { PhoenixRole } from "../src/lib/auth/permissions.ts";
 import { clientAddress, isCloudflareAddress, isInternalAddress } from "../src/lib/security/client-address.ts";
-import { ilikeContainsValue, ilikeExactValue } from "../src/lib/supabase/search-filter.ts";
+import { ilikeContainsValue, ilikeExactPattern, ilikeExactValue } from "../src/lib/supabase/search-filter.ts";
 
 /**
  * The access boundaries from the 2026-10-23 technical audit (PR B): the per-page seat fence (P7-06),
@@ -117,6 +117,15 @@ export async function runAccessBoundariesTests() {
   assert.ok(!contains!.slice(1, -1).includes("*"), "a wildcard is not passed through");
   assert.equal(ilikeExactValue("%*"), null, "nothing searchable left is no match, never no filter");
   assert.equal(ilikeExactValue("B-10"), '"B-10"');
+
+  // The sign-in name is matched as itself, never as a pattern (ilikeExactPattern).
+  assert.equal(ilikeExactPattern("B-10"), "B-10", "an ordinary login is its own pattern");
+  assert.equal(ilikeExactPattern("first_last@satopharma.com"), "first\\_last@satopharma.com", "HEADLINE: an underscore matches only an underscore");
+  for (const wild of ["xy-1%", "xy-1*", "xy-1\\", "%"]) {
+    assert.equal(ilikeExactPattern(wild), null, `HEADLINE: "${wild}" names no account at the sign-in door`);
+  }
+  assert.equal(ilikeExactPattern("   "), null, "nothing typed is no pattern");
+  assert.match(source("src/lib/auth/credentials.ts"), /\.ilike\("login_id", loginPattern\)/, "sign-in looks the typed name up through it");
 
   const messages = source("src/lib/internal-messages/service.ts");
   for (const raw of ["login_id.ilike.${query}", "email.ilike.${email}", "hr_id.ilike.${normalizedHrId || query}", "const pattern = `%${search}%`"]) {

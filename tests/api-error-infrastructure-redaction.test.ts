@@ -118,4 +118,22 @@ export function runApiErrorInfrastructureRedactionTests() {
     "Forbidden.",
     "a non-Error value falls back exactly as the ternary it replaced did",
   );
+
+  // ── a JavaScript runtime fault is a bug, never the person's bad input ──────
+  const badDate = toApiError(new RangeError("Invalid time value"), FALLBACK);
+  assert.equal(badDate.status, 500, 'HEADLINE: "Invalid time value" is a server fault, never a 400 on the word "invalid"');
+  assert.equal(badDate.message, FALLBACK, "and the engine's sentence is not sent");
+  const typeFault = toApiError(new TypeError("Cannot read properties of undefined (reading 'manager_hr_id')"), FALLBACK);
+  assert.equal(typeFault.status, 500);
+  assert.equal(typeFault.message, FALLBACK, "HEADLINE: a TypeError's own text never reaches the caller as the 500 message");
+  assert.equal(
+    clientSafeErrorMessage(new TypeError("x is not a function"), FALLBACK, { report: false }),
+    FALLBACK,
+    "the route-level helper hides it the same way",
+  );
+  assert.equal(
+    toApiError(new Error("A rejection reason is required."), FALLBACK).status,
+    400,
+    "a domain rule's own sentence is still the 400 it always was",
+  );
 }

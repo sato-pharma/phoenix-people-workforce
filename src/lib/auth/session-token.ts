@@ -121,5 +121,13 @@ export function getCookieValue(cookieHeader: string | null | undefined, name: st
     .map((part) => part.trim())
     .find((part) => part.startsWith(`${name}=`));
 
-  return match ? decodeURIComponent(match.slice(name.length + 1)) : null;
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match.slice(name.length + 1));
+  } catch {
+    // A value that is not valid percent-encoding ("%E0%A4%A") is no cookie of ours. Read as absent,
+    // so the request is treated as signed out: thrown, it was a 500 on every page and API call of
+    // that browser, the sign-in page included, until the cookie was cleared by hand.
+    return null;
+  }
 }
