@@ -32,6 +32,7 @@ import {
   isSharedPlannerKind,
   isWithAPersonKind,
   MANAGER_SHARED_PLANS_PATH,
+  browsedManagerWeek,
   browsedManagerWeekShown,
   overlapLines,
   planBrowseCascade,
@@ -54,7 +55,7 @@ import {
   withAreaText,
 } from "@/lib/phoenix-crm/manager-plan-sharing-rules";
 import { personKey, seatOccupants, TERRITORY_TIER, territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
-import { testModeFor, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
+import { regionalReportWorlds, testModeFor, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { loadDailyPlanReport } from "@/lib/phoenix-crm/server/daily-plan-report";
 import { textOrNull } from "@/lib/phoenix-crm/server/db";
 import { managerPlanWriter, managerPlanWriterFor } from "@/lib/phoenix-crm/server/manager-plan-reach";
@@ -264,9 +265,17 @@ async function loadBrowseFocus(viewer: PhoenixCrmViewer, choice: PlanBrowseChoic
   const seat = viewer.org.seats.get(seatId);
   const hrId = seat ? personKey(seatOccupants(seat)[0]) : null;
   if (!seat || !hrId) return null;
-  const plan = (await loadManagerPlansInRange({ from: weekStart, to: addDaysIso(weekStart, 6), managerHrIds: [hrId], isTest: viewer.isTestPersona, plannerKinds: [role] })).find(
-    (row) => row.weekStart === weekStart && personKey(row.managerHrId) === hrId,
-  );
+  // A test account browses the manager's REAL week, as every read about other people (`regionalReportWorlds`, real
+  // first); the week of the person it mirrors stays its own test one.
+  const worlds = personKey(viewer.hrId) === hrId ? [viewer.isTestPersona] : regionalReportWorlds(viewer);
+  const weeksRead = (
+    await Promise.all(
+      worlds.map((world) => loadManagerPlansInRange({ from: weekStart, to: addDaysIso(weekStart, 6), managerHrIds: [hrId], isTest: world, plannerKinds: [role] })),
+    )
+  )
+    .flat()
+    .filter((row) => row.weekStart === weekStart && personKey(row.managerHrId) === hrId);
+  const plan = browsedManagerWeek(role, weeksRead);
   const title = role === "dm" ? "District manager" : "Regional sales manager";
   const place = seat.areaName ?? seat.regionName ?? seat.seatLabel;
   const shown = plan && browsedManagerWeekShown(role, plan.status) ? plan : null;
@@ -349,9 +358,27 @@ export async function loadSharedManagerPlans(viewer: PhoenixCrmViewer, raw: Shar
   const lineFilter = cascade.choice.line;
   const onLine = (hrId: string) => !lineFilter || (managerPlanWriterFor(viewer, hrId)?.lineCodes ?? []).includes(lineFilter);
 
-  const plans = (
-    await loadManagerPlansInRange({ from: weekStart, to: addDaysIso(weekStart, 6), isTest, plannerKinds: [...SHARED_PLANNER_KINDS] })
-  ).filter((plan) => plan.weekStart === weekStart && (plan.status === "approved" || personKey(plan.managerHrId) === me) && onLine(plan.managerHrId));
+  // 🔴 A TEST ACCOUNT READS THE REAL MANAGERS' APPROVED WEEKS AND KEEPS ITS OWN WEEK TEST (owner, 2026-11-09: "Real
+  // data everywhere", then "Own screens stay test"; `regionalReportWorlds`, real first). The viewer's own week is
+  // the one of his own world, in any state; another manager's is his real approved week, and a test one only where
+  // he has no real one that week. A real viewer reads the real world alone, as before.
+  const weeksRead = (
+    await Promise.all(
+      regionalReportWorlds(viewer).map((world) =>
+        loadManagerPlansInRange({ from: weekStart, to: addDaysIso(weekStart, 6), isTest: world, plannerKinds: [...SHARED_PLANNER_KINDS] }),
+      ),
+    )
+  ).flat();
+  const listed = new Set<string>();
+  const plans = weeksRead.filter((plan) => {
+    const owner = personKey(plan.managerHrId);
+    if (plan.weekStart !== weekStart || !onLine(plan.managerHrId)) return false;
+    if (owner === me ? plan.isTest !== isTest : plan.status !== "approved") return false;
+    const key = owner ?? plan.planId;
+    if (listed.has(key)) return false;
+    listed.add(key);
+    return true;
+  });
   const slots = await loadManagerSlotRows(plans.map((plan) => plan.planId));
   const planOf = new Map(plans.map((plan) => [plan.planId, plan]));
 
@@ -400,7 +427,8 @@ export async function loadSharedManagerPlans(viewer: PhoenixCrmViewer, raw: Shar
             text: textOf.get(other.slotId) ?? "",
           })),
         ),
-        canRequest: access === "planner" && !isViewer && plan.status === "approved" && isWithAPersonKind(slot.kind) && slot.date >= viewer.cairoToday,
+        // A request is a save, so it is offered on a week of the viewer's own world only: a test account reads a real week and sends nothing about it.
+        canRequest: access === "planner" && !isViewer && plan.isTest === isTest && plan.status === "approved" && isWithAPersonKind(slot.kind) && slot.date >= viewer.cairoToday,
         requested: openAsked.has(`${conflictHalfKey(slot.planId, slot.date, slot.half)}|${conflictSubject(textOf.get(slot.slotId) ?? "")}`),
       }));
     return {

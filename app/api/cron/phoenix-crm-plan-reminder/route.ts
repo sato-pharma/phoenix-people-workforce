@@ -50,6 +50,14 @@ export async function GET(request: Request) {
   let managerPlanEdits: { expired: number; told: number } | { error: string };
   try {
     managerPlanEdits = await runManagerPlanEditExpiry();
+    // The asks are closed already, so tomorrow's run finds none: a manager left untold today is told by nobody, and
+    // the step says so instead of answering success.
+    if (managerPlanEdits.told < managerPlanEdits.expired) {
+      logError("Phoenix CRM closed asks to edit a manager's week without telling every manager", {
+        labels: { event: "cron_step_failed", job: PLAN_REMINDER_JOB_SLUG, step: "manager_plan_edit_expiry" },
+        context: { expired: managerPlanEdits.expired, told: managerPlanEdits.told },
+      });
+    }
   } catch (error) {
     logError("Phoenix CRM district-manager plan-edit expiry failed", {
       error,

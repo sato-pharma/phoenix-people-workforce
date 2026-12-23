@@ -40,6 +40,7 @@
 //   - a module rule over LONG_RULE_BYTES that names no docs/ file
 //   - rule duplicates and contradictions across files (scripts/module-memory/rules-text.mjs)
 // Account: docs/module-memory.md, "Self-managing memory".
+import { groupedModules, groupNotes } from "./groups.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { execSync } from "node:child_process";
@@ -276,9 +277,15 @@ export function renderDirectory() {
 export function renderDirectoryTable() {
   return [
     DOC_DIR_BEGIN,
-    "| Module | Loads when a session touches |",
-    "| --- | --- |",
-    ...MODULES.map((m) => `| \`${m.id}\` — ${m.title} | \`${m.globs[0]}\` and ${m.globs.length - 1} more |`),
+    // Under the owner's groups (groups.mjs), in his order; a module in none yet is listed last.
+    ...groupedModules(MODULES).flatMap((group, at) => [
+      ...(at ? [""] : []),
+      `### ${at + 1}. ${group.title} (${group.modules.length})`,
+      "",
+      "| Module | Loads when a session touches |",
+      "| --- | --- |",
+      ...group.modules.map((m) => `| \`${m.id}\` — ${m.title} | \`${m.globs[0]}\` and ${m.globs.length - 1} more |`),
+    ]),
     DOC_DIR_END,
   ].join("\n");
 }
@@ -409,6 +416,7 @@ export function memoryHealth(snap = memorySnapshot(), { modules = MODULES } = {}
   const { notes, assignments } = snap;
   const ids = modules.map((m) => m.id);
 
+  for (const text of groupNotes(modules)) add("group", "report", text);
   for (const slug of notes.keys()) {
     if (!(slug in assignments)) add("inbox", "fold", `${slug} is waiting to be filed under a module`);
   }

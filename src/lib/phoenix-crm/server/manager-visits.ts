@@ -479,6 +479,25 @@ export async function plannedSingleVisitSlotFor(viewer: PhoenixCrmViewer, custom
 }
 
 /**
+ * 🔴 A SAVE CUT OFF BETWEEN THE VISIT AND WHO WENT ON IT IS COMPLETED BY ITS RETRY. The retry finds the visit by its
+ * client reference and is answered "duplicate"; until 8 Dec 2026 it wrote nothing more, so the visit stayed credited
+ * to the manager alone. Who went with him is written only where the visit holds NOBODY yet — a retry of a whole save
+ * adds nothing, and never a second copy. Answers whether it wrote them.
+ */
+export async function writeCompanionsLeftOut(visitId: string, companions: ReadonlyArray<Pick<ManagerCompanionOffer, "hrId" | "side">>): Promise<boolean> {
+  if (!visitId || companions.length === 0) return false;
+  const { data: held, error: readError } = await getSupabaseAdmin().from("phoenix_crm_visit_companions").select("hr_id").eq("manager_visit_id", visitId).limit(1);
+  if (readError) throw readError;
+  if ((held ?? []).length > 0) return false;
+  const { error } = await getSupabaseAdmin()
+    .from("phoenix_crm_visit_companions")
+    .insert(companions.map((companion, position) => ({ manager_visit_id: visitId, hr_id: companion.hrId, side: companion.side, position })));
+  // Another retry wrote them in the same moment (one person once per visit): they are there, which is all this asks.
+  if (error && (error as { code?: unknown }).code !== "23505") throw error;
+  return !error;
+}
+
+/**
  * POST: one single visit he logs himself, on the visit day. Planned when it names a single-visit half-day
  * of today that holds the customer; unplanned otherwise — a customer of his district's rep lists or of his
  * own list. One visit per customer and day: a second save answers that it is already logged.
@@ -631,6 +650,9 @@ export async function logManagerVisit(viewer: PhoenixCrmViewer, raw: unknown): P
       ...place,
       client_ref: clientRef,
       entered_by_hr_id: viewer.hrId,
+      // "Who went with you" was answered, even as nobody: a visit he made alone on a With my manager half-day is
+      // never read back as a visit with the managers he had planned (`loadManagerOwnVisitDetails`).
+      companions_answered: Array.isArray(body.companionHrIds),
       is_test: isTest,
     })
     .select("id")
@@ -645,6 +667,7 @@ export async function logManagerVisit(viewer: PhoenixCrmViewer, raw: unknown): P
       );
       if (again.length === 0 && isClientRefCollision(error)) throw conflictError("This visit could not be saved. Reload the page and log it again.");
       if (again.length === 0) throw conflictError("You already logged a visit to this customer today.");
+      await writeCompanionsLeftOut(String(again[0]!.id ?? ""), companions);
     } else {
       throw error;
     }

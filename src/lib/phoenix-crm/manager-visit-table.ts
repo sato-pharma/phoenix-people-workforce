@@ -103,7 +103,7 @@ export function planActualRowWords(row: PlanVsActualRow): PlanActualRowWords {
     sentence,
     territoryLine: managerVisitTerritoryLine(visit),
     verdict,
-    withNobody: visit.withPeople.length === 0 && visit.kind !== "single" ? "No one else named." : null,
+    withNobody: visit.withPeople.length === 0 && visit.kind !== "single" && visit.madeAlone !== true ? "No one else named." : null,
     withPeople,
   };
 }
