@@ -7,7 +7,8 @@
  *
  *   - `shareAcrossLinesQuietly(customerIds)` — after any validation, the doctor's rows on the other two lines
  *     of his area: validated twins whose points agree move onto one point, then waiting twins take the
- *     validation as copies. After a customer ARRIVES on a list still waiting, he takes the validation his
+ *     validation as copies, and a clinic a validated twin still lacks is copied to him (owner, 2026-12-24).
+ *     After a customer ARRIVES on a list still waiting, he takes the validation his
  *     twin already had. Best effort and silent: what it follows has already happened.
  *   - `runLineTwinPass` — the same over the whole country, for scripts/phoenix-crm-line-twins.ts (dry by
  *     default).
@@ -27,11 +28,13 @@ import { withdrawInAppNotificationsByEventKeyPrefix } from "@/lib/notifications/
 import { logError } from "@/lib/observability/log";
 import {
   LINE_TWIN_MOVE_REASON,
+  planLineTwinClinics,
   planLineTwinMerges,
   planLineTwinShares,
   planSharesAfter,
   sameNameFamilies,
   twinNameWords,
+  type LineTwinClinicCopy,
   type LineTwinInput,
   type LineTwinMove,
   type LineTwinShare,
@@ -224,6 +227,7 @@ export async function loadTwinWorld(org: OrgIndex, scope: WorldScope): Promise<T
       },
     ]),
   );
+  const placesInReview = new Set(reviewRows.map((row) => String(row.place_id)));
   const places: TwinPlace[] = placeRows.flatMap((row) => {
     const lat = numberOrNull(row.lat);
     const lon = numberOrNull(row.lon);
@@ -238,6 +242,7 @@ export async function loadTwinWorld(org: OrgIndex, scope: WorldScope): Promise<T
         lon,
         accuracyMeters: numberOrNull(row.accuracy_meters),
         capturedAt: String(row.captured_at ?? ""),
+        inReview: placesInReview.has(String(row.id)),
       },
     ];
   });
@@ -330,6 +335,34 @@ export async function applyLineTwinShares(plan: Pick<LineTwinSharePlan, "shares"
     } catch (error) {
       outcome.failed += 1;
       logError("Phoenix CRM line twin validation not shared", { labels: { event: "phoenix_crm_line_twin_share_failed" }, error });
+    }
+  }
+  return outcome;
+}
+
+type ClinicOutcome = { copied: number; skipped: Record<string, number>; failed: number };
+
+/**
+ * A validated row takes the clinics its twin has and it lacks (`planLineTwinClinics`). The database asks every guard
+ * again under the seat's lock, and refuses a clinic a person took off this list.
+ *
+ * 🔴 NO VISIT IS MEASURED AGAIN: "Add another clinic" measures none either, and a customer sent back keeps the
+ * distances his visits were measured with (owner, 19 Nov 2026).
+ */
+export async function applyLineTwinClinics(copies: ReadonlyArray<LineTwinClinicCopy>): Promise<ClinicOutcome> {
+  const outcome: ClinicOutcome = { copied: 0, skipped: {}, failed: 0 };
+  for (const copy of copies) {
+    try {
+      const result = await callPhoenixCrm<Row>("phoenix_crm_copy_line_clinics", {
+        p: { seat_id: copy.seatId, customer_id: copy.customerId, is_test: copy.isTest, actor_hr_id: SIGNBOARD_SYSTEM_ACTOR, source_place_ids: copy.sourcePlaceIds },
+      });
+      outcome.copied += Array.isArray(result?.place_ids) ? result.place_ids.length : 0;
+      const whole = text(result?.skipped);
+      const reasons = whole ? [whole] : Object.values((result?.skipped_places ?? {}) as Record<string, unknown>).map(String);
+      for (const reason of reasons) outcome.skipped[reason] = (outcome.skipped[reason] ?? 0) + 1;
+    } catch (error) {
+      outcome.failed += 1;
+      logError("Phoenix CRM second clinic not copied across the lines", { labels: { event: "phoenix_crm_line_twin_clinic_failed" }, error });
     }
   }
   return outcome;
@@ -431,6 +464,8 @@ export async function shareAcrossLinesQuietly(customerIds: string | null | undef
         if (merged.moved > 0) world = await loadTwinWorld(org, scope);
       }
       await applyLineTwinShares({ shares: planSharesAfter(world, subjects) }, settings);
+      // And the clinics a validated twin still lacks, his or theirs (owner, 2026-12-24).
+      if (validated.length > 0) await applyLineTwinClinics(planLineTwinClinics(sameNameFamilies(world, validated), validated));
     }
   } catch (error) {
     logError("Phoenix CRM validation not shared across the lines", { labels: { event: "phoenix_crm_line_twin_hook_failed" }, error });
@@ -442,8 +477,10 @@ export async function shareAcrossLinesQuietly(customerIds: string | null | undef
 export type LineTwinPass = {
   moves: LineTwinMove[];
   plan: LineTwinSharePlan;
+  clinics: LineTwinClinicCopy[];
   merged: MergeOutcome | null;
   shared: ShareOutcome | null;
+  copied: ClinicOutcome | null;
 };
 
 /**
@@ -455,10 +492,13 @@ export async function runLineTwinPass(options: { isTest: boolean; apply: boolean
   const scope: WorldScope = { isTest: options.isTest, seatIds: null };
   const world = await loadTwinWorld(org, scope);
   const moves = planLineTwinMerges(world);
-  if (!options.apply) return { moves, plan: planLineTwinShares(world), merged: null, shared: null };
+  if (!options.apply) return { moves, plan: planLineTwinShares(world), clinics: planLineTwinClinics(world), merged: null, shared: null, copied: null };
   const settings = (await loadPhoenixCrmConfig()).settings;
   const merged = await applyLineTwinMerges(moves, settings);
-  const plan = planLineTwinShares(merged.moved > 0 ? await loadTwinWorld(org, scope) : world);
+  const settled = merged.moved > 0 ? await loadTwinWorld(org, scope) : world;
+  const plan = planLineTwinShares(settled);
   const shared = await applyLineTwinShares(plan, settings);
-  return { moves, plan, merged, shared };
+  const clinics = planLineTwinClinics(settled);
+  const copied = await applyLineTwinClinics(clinics);
+  return { moves, plan, clinics, merged, shared, copied };
 }

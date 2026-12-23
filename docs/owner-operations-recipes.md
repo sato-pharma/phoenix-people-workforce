@@ -922,6 +922,19 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   General Practitioner, from Nada Abdullah's Pedia row `682b71cc-c98c-41fa-af30-bb9d9c8444ed`, whose place is 16 m
   from the owner's pin. Then one planned visit for 7 Dec on his answer.
 
+### Give a doctor's second clinic to the other lines ("his second clinic is missing from <rep>'s list")
+
+- Since 24 Dec 2026 Phoenix does it by itself when a clinic is added or approved (`docs/phoenix-crm-line-twins.md`,
+  "A clinic added later follows"). Look here only for an older one, or one the rule left out.
+- **Find them:** `node scripts/run-ts.mjs --env scripts/phoenix-crm-line-twins.ts` is a dry run; read its "Second
+  clinics copied" list. 🔴 Its `--apply` also moves and validates every other pair it lists, so never run it for one
+  doctor: announce the whole list and take the owner's word first.
+- **Copy one:** `select public.phoenix_crm_copy_line_clinics(...)` with `seat_id`, `customer_id`, `is_test` false,
+  `actor_hr_id` and `source_place_ids` (the other line's own place, never a copy). It answers the new place, or why it
+  left the clinic out: `source_gone`, `source_in_review`, `no_shared_door`, `has_clinic`, `taken_off`,
+  `too_many_places`.
+- 🔴 Visits already logged are not measured again.
+
 ### Validate a doctor whose clinic has no readable sign ("validate him for <rep>", with her photo of his prescription)
 
 - **First read why she is stuck.** `phoenix_crm_refused_readings` by the rep and day: `signboard_unreadable` or
