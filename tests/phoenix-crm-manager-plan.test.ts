@@ -810,8 +810,8 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   const visitForm = source("src/components/phoenix-crm/visit-log-form.tsx");
   assert.match(
     visitForm,
-    /useState<PhoenixCrmVisitKind \| null>\(\s*form\.enteredAs === "rep" \? null : form\.ownVisitClosed && enteringManagerHasRep\(form\) \? "double" : "single",?\s*\)/,
-    "Double is pre-picked for a manager only where it can be saved, and nothing is pre-picked for a rep",
+    /useState<PhoenixCrmVisitKind \| null>\(\s*form\.enteredAs === "rep" \? null : form\.ownVisitClosed && enteringManagerHasRep\(form\) && !form\.ownVisitVacant \? "double" : "single",?\s*\)/,
+    "Double is pre-picked for a manager only where a rep is there to go with — never one who left — and nothing is pre-picked for a rep",
   );
 
   // His own visit log asks for no photo.
@@ -2085,6 +2085,11 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
     "the form offers My own visit on a vacant territory",
   );
   assert.match(visitForm, /\? MANAGER_OWN_VISIT_ON_VACANT_LINE/, "and says where the visit goes, instead of sending him to another screen");
+  assert.ok(
+    visitForm.includes('form.enteredAs === "manager" && form.ownVisitClosed && (form.ownVisitVacant || !enteringManagerHasRep(form)) ? ('),
+    "🔴 the line is drawn on a leaver's seat too: what this record does not keep is said before he fills it in",
+  );
+  assert.ok(MANAGER_OWN_VISIT_ON_VACANT_LINE.startsWith("No rep is working on this territory now."), "in words that fit a vacant seat and a rep who left");
   assert.equal(MANAGER_OWN_VISIT_ON_VACANT_NOTE, "Filed under My single visits", "the option says where it lands before he picks it");
   assert.match(
     MANAGER_OWN_VISIT_ON_VACANT_LINE,

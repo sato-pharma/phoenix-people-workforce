@@ -754,6 +754,11 @@ function runNamedStatusTests(): void {
   assert.equal(planStatusLine({ ...people, self: true, status: "submitted" }), "Waiting for Dr Taha to approve", "the reviewer is still named");
   assert.ok(source("src/lib/phoenix-crm/server/plans.ts").includes("self: selfReader"), "the board tells the composer when the reader is the rep");
   assert.ok(
+    source("src/lib/phoenix-crm/server/plans.ts").includes("return otherRep ? { repName: nameOf(names, author), self: false } : { repName: territory.repName, self: selfReader };"),
+    "🔴 and a week the OTHER person on a shared seat wrote names them, never \"you\"",
+  );
+  assert.equal(source("src/lib/phoenix-crm/server/plans.ts").split("...statusReader(").length - 1, 2, "on the pill and in the week picker alike");
+  assert.ok(
     source("src/lib/phoenix-crm/server/plans.ts").includes("const selfReader = seatOccupants(seat).some((hrId) => personKey(hrId) === personKey(viewer.hrId));"),
     "and \"the rep\" is either person on the seat, decided through personKey, never === on two HR ids: a login id cased differently from the organogram's key is still him",
   );
@@ -789,7 +794,7 @@ function runNamedStatusTests(): void {
   assert.match(monthly, /mapMonthlyPlan\(headerRow, names, rowTerritory\)/, "the monthly review rows too");
 
   // The week and month PICKERS read the same words as the pill they open: one status, one voice.
-  assert.match(plans, /statusLabel: planStatusLine\(\{\s*status: weekStatus,\s*repName: territory\.repName,\s*reviewerName: territory\.reviewerName,/);
+  assert.match(plans, /statusLabel: planStatusLine\(\{\s*status: weekStatus,\s*\.\.\.statusReader\(row\),\s*reviewerName: territory\.reviewerName,/);
   assert.match(monthly, /statusLabel: planStatusLine\(\{ status: monthStatus, repName: territory\.repName, reviewerName: territory\.reviewerName \}\)/);
 
   // A territory with NO plan row has no server-composed label at all, so the Team tab names its rep

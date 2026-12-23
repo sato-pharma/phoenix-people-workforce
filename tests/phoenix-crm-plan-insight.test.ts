@@ -381,6 +381,21 @@ export function runPhoenixCrmPlanInsightTests(): void {
     assert.equal(followed.get("same-day")?.followUpOn, TUE, "two on one day: the one captured last");
     assert.equal(followed.get("no-date")?.followUpOn, null, "a next step with no date has no day to be due on");
 
+    // 🔴 A FOLLOW-UP IS THE PROMISE OF WHOEVER MADE THE VISIT: on a seat two people hold, or one that changed
+    // hands, the plan reads the reader's own visits for it, and "last seen" still reads everybody's.
+    const shared = buildPlannerInsights({
+      customers: [
+        { customerId: "theirs", savedDays: true, referenceContactCrmId: null },
+        { customerId: "mine", savedDays: true, referenceContactCrmId: null },
+      ],
+      visits: [visit("theirs", "2026-09-29", "follow_up", TUE), visit("mine", "2026-09-22", "follow_up", TUE), visit("mine", "2026-09-29", "none")],
+      ownVisits: [visit("mine", "2026-09-22", "follow_up", TUE)],
+      history: new Map(),
+    });
+    assert.equal(shared.get("theirs")?.followUpOn, null, "another person's follow-up never puts a customer first on his plan");
+    assert.equal(shared.get("mine")?.followUpOn, TUE, "and another person's later visit never closes his");
+    assert.equal(shared.get("mine")?.lastSeenOn, "2026-09-29", "last seen is still the newest visit, whoever made it");
+
     assert.equal(followUpText(TUE), "Follow-up due Tue 6 Oct");
     const row = (followUpOn: string) => plannerRowInsight(customer("f", "PM", { insight: insightOf({ followUpOn }) }), { target: 1, today: TODAY, weekStart: WEEK_START }).followUp;
     assert.equal(row(TUE), "Follow-up due Tue 6 Oct", "his row says it in the week it is due");
@@ -463,12 +478,12 @@ export function runPhoenixCrmPlanInsightTests(): void {
     ] as const) {
       const planner = functionBody(read(path), declaration);
       const waveAt = planner.indexOf("const wave = Promise.all([");
-      const insightAt = planner.indexOf("loadPlannerInsights(seat.seatId, isTest, today, customersRead)");
+      const insightAt = planner.indexOf("loadPlannerInsights(seat.seatId, isTest, today, customersRead, { readerHrId: viewer.hrId })");
       assert.ok(insightAt > waveAt && waveAt >= 0, `${declaration} reads the insights INSIDE its one wave`);
       assert.ok(insightAt < planner.indexOf("await ensured;"), `${declaration} starts them before the mint is awaited`);
       assert.match(
         planner,
-        /canWriteAsRep\(viewer, seat, isTest\) \? loadPlannerInsights\(seat\.seatId, isTest, today, customersRead\) : Promise\.resolve\(new Map<string, PlannerInsight>\(\)\),/,
+        /canWriteAsRep\(viewer, seat, isTest\) \? loadPlannerInsights\(seat\.seatId, isTest, today, customersRead, \{ readerHrId: viewer\.hrId \}\) : Promise\.resolve\(new Map<string, PlannerInsight>\(\)\),/,
         `${declaration} reads them for the rep alone — a reviewer's board never ticks, so it pays for none`,
       );
       // Taken from the same wave — the day-off rule's leave days now sit beside them.
@@ -482,7 +497,8 @@ export function runPhoenixCrmPlanInsightTests(): void {
       loader.indexOf('.from("phoenix_crm_visits")') >= 0 && loader.indexOf('.from("phoenix_crm_visits")') < loader.indexOf("await customersRead"),
       "the Phoenix visits are asked for BEFORE the customer list is awaited — they name no customer minted a moment ago",
     );
-    assert.match(loader, /\.select\("id, customer_id, visit_date, captured_at, next_step, next_step_on, imported_from_ireports360_at"\)/, "one read serves last seen, its time and the follow-up");
+    assert.match(loader, /\.select\("id, customer_id, visit_date, captured_at, next_step, next_step_on, imported_from_ireports360_at, rep_hr_id"\)/, "one read serves last seen, its time and the follow-up");
+    assert.ok(loader.includes("ownVisits: options.readerHrId === undefined ? undefined : ownVisitsOf(visits, options.readerHrId),"), "🔴 and the follow-up is read from the planning rep's own visits");
     assert.match(loader, /\.gte\("visit_date", addDaysIso\(today, -LAST_SEEN_WINDOW_DAYS\)\)/, "within its window");
     assert.match(loader, /\.eq\("is_test", isTest\)/, "and never across the test world's line");
     assert.match(loader, /visitsRead\.catch\(\(\) => undefined\);/, "a read started early is handled the moment it starts");

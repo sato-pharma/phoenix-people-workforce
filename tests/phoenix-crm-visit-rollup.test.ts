@@ -278,9 +278,11 @@ export function runPhoenixCrmVisitRollupTests(): void {
     assert.equal(belongsInRollupWindow({ capturedAt: "2026-10-05T07:15:00.000Z", captureSource: "offline" }, hour), true, "captured with no signal hours earlier");
     assert.equal(belongsInRollupWindow({ capturedAt: null, captureSource: null }, hour), true, "a row with no source named is a person's own");
     // A visit the Super Admin entered for a day the rep missed is dated on that day: named only when that
-    // time is inside the hour too — the ones the summary named before, never last week's under this hour.
+    // day is the hour's own visit day — one for earlier today, entered now, is named; last week's is not.
     assert.equal(belongsInRollupWindow({ capturedAt: "2026-09-28T12:00:00.000Z", captureSource: "admin" }, hour), false, "a missed visit of last week is not announced under this hour");
     assert.equal(belongsInRollupWindow({ capturedAt: "2026-10-05T11:20:00.000Z", captureSource: "admin" }, hour), true, "one he entered for this very hour still is");
+    assert.equal(belongsInRollupWindow({ capturedAt: "2026-10-05T08:50:00.000Z", captureSource: "admin" }, hour), true, "🔴 one for earlier the same day is named in the hour he entered it, or it would be in none");
+    assert.equal(belongsInRollupWindow({ capturedAt: "2026-10-05T19:00:00.000Z", captureSource: "admin" }, new Date("2026-10-05T22:00:00.000Z")), true, "past midnight, before 02:00 Cairo, is still the same visit day");
     assert.equal(belongsInRollupWindow({ capturedAt: null, captureSource: "admin" }, hour), false, "and one with no readable time is left out");
   }
 

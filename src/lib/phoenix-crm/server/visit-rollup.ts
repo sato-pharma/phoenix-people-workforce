@@ -177,7 +177,7 @@ async function rollUpOneHour(send: (rollup: PhoenixCrmVisitRollup) => Promise<vo
     { cursorColumn: "id", cursorOf: (row) => row.id },
   );
   // A visit the Super Admin entered for a day the rep missed is dated on that day but saved now: it is
-  // named only when that day's time is inside this hour too, never last week's visit under this hour.
+  // named only when that is the visit day this hour is in, never last week's visit under this hour.
   const rows = saved.filter((row) => belongsInRollupWindow({ capturedAt: row.captured_at, captureSource: row.capture_source }, windowStart));
 
   const base: HourRun = { visits: rows.length, recipients: 0, delivered: 0, failed: 0 };

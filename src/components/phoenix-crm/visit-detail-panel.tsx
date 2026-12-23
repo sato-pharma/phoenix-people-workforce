@@ -323,8 +323,9 @@ function DetailForm({
         ) : null}
         {isFollowUp(nextStep) ? <p className="text-xs font-semibold text-slate-500">It comes back to you at this customer&apos;s door next time.</p> : null}
         {/* On Add visit this step asks his manager by itself; here it is his own note and asks nobody
-            (the write-up notifies no one), so the panel says so and names where the ask is made. */}
-        {raisesVisitAsk(nextStep) ? <p className="break-words text-xs font-semibold leading-5 text-slate-600">{VISIT_DETAIL_DOUBLE_VISIT_NOTE}</p> : null}
+            (the write-up notifies no one), so the panel says so and names where the ask is made. Only when
+            he picks it HERE: a step the visit already holds may be the one that asked at the door. */}
+        {raisesVisitAsk(nextStep) && nextStep !== form.nextStep ? <p className="break-words text-xs font-semibold leading-5 text-slate-600">{VISIT_DETAIL_DOUBLE_VISIT_NOTE}</p> : null}
       </div>
 
       <div className="grid min-w-0 gap-2">

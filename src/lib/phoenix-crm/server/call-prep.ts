@@ -196,12 +196,11 @@ export async function loadCallPrep(viewer: PhoenixCrmViewer, raw: { seatId: unkn
   // this screen read "Nobody is planned for that day" instead of preparing the next working day. Both
   // readers are the planner's own and neither throws: an unread calendar closes no day, as on the board.
   const ahead = { from: addDaysIso(today, 1), to: addDaysIso(today, 7) };
-  const [holidays, daysOff] = await Promise.all([
+  const dateRead = Promise.all([
     loadPlanHolidays(ahead.from, ahead.to),
     // HIS OWN leave, whoever else holds the seat with him.
     loadSeatDaysOff({ ...seat, occupantHrId: personKey(viewer.hrId) }, ahead),
-  ]);
-  const date = nextFieldDayAfter(today, new Set([...holidays.keys(), ...daysOff.keys()]));
+  ]).then(([holidays, daysOff]) => nextFieldDayAfter(today, new Set([...holidays.keys(), ...daysOff.keys()])));
 
   // Started together, each the moment it can be: only the insight waits on the customer list, and the
   // product names are handed over as a PROMISE because only the pick below needs them (the visit
@@ -214,11 +213,18 @@ export async function loadCallPrep(viewer: PhoenixCrmViewer, raw: { seatId: unkn
   // has left the list is still not a stop, and a day that is not sent reads nobody — it shows no stops
   // either way. Since 2 Nov 2026 the plan, the day's standing and the stops are ONE request
   // (`loadPlannedDay`, visits.ts), where they were five waves of ~450 ms each.
-  const dayRead = loadPlannedDay(seat.seatId, isTest, date);
+  //
+  // The plain next field day is almost always the answer, so its read starts beside the two that settle
+  // it, and a second one is asked only when that day turns out to be closed.
+  const plainDay = nextFieldDayAfter(today);
+  const plainDayRead = loadPlannedDay(seat.seatId, isTest, plainDay);
+  plainDayRead.catch(() => undefined);
+  const dayRead = dateRead.then((day) => (day === plainDay ? plainDayRead : loadPlannedDay(seat.seatId, isTest, day)));
   const plannedRead = dayRead.then(({ planned }) => planned);
   const customersRead = dayRead.then(({ stops }) => stops);
 
-  const [planned, { customers }, lastSaid, insights, names] = await Promise.all([
+  const [date, planned, { customers }, lastSaid, insights, names] = await Promise.all([
+    dateRead,
     plannedRead,
     customersRead,
     loadLastSaid(today, visitsRead, lineProductsRead, viewer.hrId),

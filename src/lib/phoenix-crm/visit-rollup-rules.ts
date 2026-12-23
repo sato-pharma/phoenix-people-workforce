@@ -28,6 +28,7 @@
  * the mirror.
  */
 
+import { cairoBusinessDay } from "@/lib/phoenix-crm/calendar";
 import { managerChain, personKey, territoryName, type OrgIndex } from "@/lib/phoenix-crm/scope";
 
 /** On :49 — an odd minute no other hourly job holds (inbound-intake takes every even minute). */
@@ -93,14 +94,13 @@ export type PhoenixCrmVisitRollup = {
  * read by its date it fell in an hour whose summary had already gone out.
  *
  * Every visit a person logged belongs. A visit the Super Admin entered for a day the rep missed
- * (`capture_source = 'admin'`) is dated on that day, so it belongs only when that time is inside the hour
- * too — exactly the visits of his the summary named before this, and never last week's visit announced
- * under this hour.
+ * (`capture_source = 'admin'`) is dated on that day, so it belongs only when that is the visit day this hour
+ * is in: one for earlier today, entered now, is named, and last week's is never announced under this hour.
  */
 export function belongsInRollupWindow(visit: { capturedAt: string | null; captureSource: string | null }, windowStart: Date): boolean {
   if (visit.captureSource !== "admin") return true;
   const capturedAt = visit.capturedAt ? Date.parse(visit.capturedAt) : Number.NaN;
-  return Number.isFinite(capturedAt) && capturedAt >= windowStart.getTime();
+  return Number.isFinite(capturedAt) && cairoBusinessDay(new Date(capturedAt)) === cairoBusinessDay(windowStart);
 }
 
 /** A visit as the runner hands it in — just what is needed to place it in a scope and name it. */

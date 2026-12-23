@@ -27,7 +27,7 @@ import { parseGrade } from "@/lib/phoenix-crm/entry-rules";
 import { isMissedRecordDay, parseMissedActivity, parseMissedVisit, parseRemoveMissedVisit } from "@/lib/phoenix-crm/missed-records";
 import { isPharmacyListType, parseListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { isPlanSentForReview } from "@/lib/phoenix-crm/plan-rules";
-import { managerChain, personKey, resolveVisitParticipants, territoryReviewer } from "@/lib/phoenix-crm/scope";
+import { managerChain, personKey, resolveVisitParticipants, seatOccupants, territoryReviewer, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import {
   readTestFlag,
   territoryForMissedRecord,
@@ -38,7 +38,7 @@ import { loadDayActivityOn, mapDayActivityRow, type DayActivityRow } from "@/lib
 import { callPhoenixCrm, textOrNull, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { ensureReferenceCustomers, loadTerritoryCustomers } from "@/lib/phoenix-crm/server/list";
 import { notifyPhoenixCrm, withdrawPhoenixCrmVisitNotices } from "@/lib/phoenix-crm/server/notifications";
-import { loadPeopleNames } from "@/lib/phoenix-crm/server/people";
+import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { lineProductsByFamily } from "@/lib/phoenix-crm/server/products";
 import { describeTerritory, territoryPeople, type TerritorySummary } from "@/lib/phoenix-crm/server/territory";
 import { loadVisitCompanyOffers, type VisitEditPerson } from "@/lib/phoenix-crm/server/visit-edit";
@@ -83,6 +83,8 @@ export type MissedRecordForm = {
    * Empty when nobody is offered, and then only a single visit can be entered.
    */
   chain: MissedRecordChainManager[];
+  /** Both people on a seat two hold (a handover), so he says whose record it is; empty on every other seat. */
+  reps: Array<{ hrId: string; name: string }>;
   isTest: boolean;
   date: string;
   /** The last day a record may be entered for: the visit day running now. */
@@ -122,7 +124,7 @@ export async function loadMissedRecordForm(
     getSupabaseAdmin().from("phoenix_crm_visits").select("customer_id").eq("seat_id", seat.seatId).eq("is_test", isTest).eq("visit_date", date),
     lineProductsByFamily(seat.lineName),
     loadDayActivityOn(seat.seatId, isTest, date),
-    loadPeopleNames([...territoryPeople(viewer.org, [seat]), ...managerChain(viewer.org, seat.seatId).map((member) => member.hrId)]),
+    loadPeopleNames([...territoryPeople(viewer.org, [seat]), ...seatOccupants(seat), ...managerChain(viewer.org, seat.seatId).map((member) => member.hrId)]),
   ]);
   // Handled at once: if the mint fails, `await ensured` below throws its error and the wave is dropped.
   wave.catch(() => undefined);
@@ -161,9 +163,11 @@ export async function loadMissedRecordForm(
   const repHrId = seat.occupantHrId ? seat.occupantHrId.toUpperCase() : null;
   const chain = (await loadVisitCompanyOffers(viewer, seat)).people.filter((person) => person.hrId.toUpperCase() !== repHrId);
 
+  const occupants = seatOccupants(seat);
   return {
     territory: describeTerritory(viewer.org, seat, names),
     chain,
+    reps: occupants.length > 1 ? occupants.map((hrId) => ({ hrId, name: nameOf(names, hrId) })) : [],
     isTest,
     date,
     through: viewer.visitDay,
@@ -174,6 +178,18 @@ export async function loadMissedRecordForm(
     activityIsRepsOwn: activity !== null && !activity.enteredByAdmin,
     blockedReason,
   };
+}
+
+/**
+ * Whose record it is. 🔴 ON A SEAT TWO PEOPLE HOLD HE SAYS WHICH: `occupantHrId` is only the last of them the
+ * organogram read, so the record was always filed under that one. Checked against the seat's own people.
+ */
+function repOfMissedRecord(seat: OrgSeat, onlyRep: string, raw: unknown): string {
+  const occupants = seatOccupants(seat);
+  if (occupants.length < 2) return onlyRep;
+  const named = personKey(typeof raw === "string" ? raw : null);
+  if (named === null || !occupants.includes(named)) throw validationError("Choose the rep this record is for.");
+  return named;
 }
 
 /**
@@ -202,11 +218,12 @@ export type EnteredMissedVisit = {
 
 export async function enterMissedVisit(viewer: PhoenixCrmViewer, raw: unknown): Promise<EnteredMissedVisit> {
   const body = record(raw);
-  const { seat, isTest, repHrId } = territoryForMissedRecord(viewer, body.seatId, readTestFlag(body.test));
+  const { seat, isTest, repHrId: onlyRep } = territoryForMissedRecord(viewer, body.seatId, readTestFlag(body.test));
   if (!seat.lineCode) throw validationError("This territory has no line in the organogram, so visits cannot be saved.");
   const parsed = parseMissedVisit(body, viewer.visitDay);
   if (!parsed.ok) throw validationError(parsed.error);
   const entry = parsed.value;
+  const repHrId = repOfMissedRecord(seat, onlyRep, body.repHrId);
   await refuseADayAfterTheRepLeft(repHrId, entry.visitDate, isTest);
 
   // The products discussed, when he chose any, come from the line's own list, exactly as on a rep's visit.
@@ -310,11 +327,13 @@ export async function enterMissedActivity(
   raw: unknown,
 ): Promise<{ cleared: boolean; activity: DayActivityRow | null }> {
   const body = record(raw);
-  const { seat, isTest, repHrId } = territoryForMissedRecord(viewer, body.seatId, readTestFlag(body.test));
+  const { seat, isTest, repHrId: onlyRep } = territoryForMissedRecord(viewer, body.seatId, readTestFlag(body.test));
   const parsed = parseMissedActivity(body, viewer.visitDay);
   if (!parsed.ok) throw validationError(parsed.error);
   const entry = parsed.value;
-  // Clearing a day he entered himself stays open: only filling one dated after the rep left is refused.
+  // Clearing a day he entered himself stays open, and names nobody: only filling one dated after the rep
+  // left is refused.
+  const repHrId = entry.clear ? onlyRep : repOfMissedRecord(seat, onlyRep, body.repHrId);
   if (!entry.clear) await refuseADayAfterTheRepLeft(repHrId, entry.activityDate, isTest);
 
   // 🔴 The rep's own record stays his. The Super Admin fills a day the rep left empty, and changes or

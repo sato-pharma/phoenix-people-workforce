@@ -636,7 +636,7 @@ export async function loadPlanner(viewer: PhoenixCrmViewer, raw: { seatId: unkno
       planRow !== null && ((viewerIsRep && planStatus === "draft") || (planStatus === "returned" && Boolean(textOrNull(planRow.returned_day))));
     const [itemRows, names, activities, starts, editState] = await Promise.all([
       planRow ? loadPlanItemRows([String(planRow.id)], ITEM_COLUMNS) : Promise.resolve([] as Row[]),
-      loadPeopleNames([...territoryPeople(viewer.org, [seat]), ...planPeople(planRows)]),
+      loadPeopleNames([...territoryPeople(viewer.org, [seat]), ...seatOccupants(seat), ...planPeople(planRows)]),
       loadPlanActivities(planRow ? [String(planRow.id)] : []),
       loadPlanDayStarts(planRow ? [String(planRow.id)] : []),
       readsEdit && planRow ? loadPlanEditState([String(planRow.id)], isTest, { names: false }) : Promise.resolve(null),
@@ -656,7 +656,7 @@ export async function loadPlanner(viewer: PhoenixCrmViewer, raw: { seatId: unkno
     // Last seen, the usual days and a follow-up due (owner, 2026-10-02): its Phoenix visits start now,
     // and only its iReports360 half follows the customer list — never a wave of its own. Only the rep
     // plans from them, so a reviewer's board reads none.
-    canWriteAsRep(viewer, seat, isTest) ? loadPlannerInsights(seat.seatId, isTest, today, customersRead) : Promise.resolve(new Map<string, PlannerInsight>()),
+    canWriteAsRep(viewer, seat, isTest) ? loadPlannerInsights(seat.seatId, isTest, today, customersRead, { readerHrId: viewer.hrId }) : Promise.resolve(new Map<string, PlannerInsight>()),
     // The rep's own full days of approved leave are days off too (owner, 2026-10-02).
     loadSeatDaysOff(seat, { from: weekStart, to: addDaysIso(weekStart, 5) }),
     // Leave he has asked for and nobody has decided: named on the plan, never a day off (owner, 2026-10-08).
@@ -691,7 +691,16 @@ export async function loadPlanner(viewer: PhoenixCrmViewer, raw: { seatId: unkno
   // Either of two people on a shared seat is the reader; and through `personKey`, never `===` on two HR
   // ids: his login id and the organogram's key can differ in case.
   const selfReader = seatOccupants(seat).some((hrId) => personKey(hrId) === personKey(viewer.hrId));
-  const plan = planRow ? mapPlan(planRow, names, { ...territory, self: selfReader }) : null;
+  // 🔴 "YOU" ONLY FOR A WEEK HE WROTE. On a seat two people hold, a week the other one drafted or sent names
+  // them, never "you": whoever started a draft, whoever sent a week that came back.
+  const statusReader = (row: Row | null | undefined): { repName: string | null; self: boolean } => {
+    const status = row ? statusOf(row.status) : null;
+    const sentBy = status === "returned" ? textOrNull(row?.submitted_by_hr_id) : null;
+    const author = personKey(sentBy ?? textOrNull(row?.created_by_hr_id));
+    const otherRep = selfReader && author !== null && author !== personKey(viewer.hrId) && seatOccupants(seat).includes(author);
+    return otherRep ? { repName: nameOf(names, author), self: false } : { repName: territory.repName, self: selfReader };
+  };
+  const plan = planRow ? mapPlan(planRow, names, { ...territory, ...statusReader(planRow) }) : null;
   const weekDays = buildDays({ weekStart, cairoToday: today, itemRows, farApartKm: settings.farApartKm, isRamadan, activities, starts, holidays, leave, pendingLeave });
 
   const plannerCustomers: PlannerCustomer[] = customers.flatMap((row) => {
@@ -777,10 +786,9 @@ export async function loadPlanner(viewer: PhoenixCrmViewer, raw: { seatId: unkno
         // "Approved" there and "Approved by Dr Taha" once opened is one status in two voices.
         statusLabel: planStatusLine({
           status: weekStatus,
-          repName: territory.repName,
+          ...statusReader(row),
           reviewerName: territory.reviewerName,
           deciderName: decidedBy ? nameOf(names, decidedBy) : null,
-          self: selfReader,
           passed: editablePlanDays(week, today).length === 0,
         }),
       };

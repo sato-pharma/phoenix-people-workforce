@@ -394,7 +394,7 @@ export function runPhoenixCrmVisitDetailEditTests(): void {
     // the same chip here is his own note — and a rep who picked it would wait for an answer nobody was
     // asked for. The panel says so, with the place the ask is made from.
     const panel = source("src/components/phoenix-crm/visit-detail-panel.tsx");
-    assert.match(panel, /\{raisesVisitAsk\(nextStep\) \? <p [^>]*>\{VISIT_DETAIL_DOUBLE_VISIT_NOTE\}<\/p> : null\}/, "under the next step, only for that step");
+    assert.match(panel, /\{raisesVisitAsk\(nextStep\) && nextStep !== form\.nextStep \? <p [^>]*>\{VISIT_DETAIL_DOUBLE_VISIT_NOTE\}<\/p> : null\}/, "under the next step, only for that step, and only when he picks it here: a stored one may have asked at the door");
     assert.match(VISIT_DETAIL_DOUBLE_VISIT_NOTE, /nobody is asked/, "it says plainly that nobody is asked");
     assert.match(VISIT_DETAIL_DOUBLE_VISIT_NOTE, /Ask for a visit with/, "and names the button that does ask");
     assert.ok(!VISIT_DETAIL_DOUBLE_VISIT_NOTE.includes("…") && !VISIT_DETAIL_DOUBLE_VISIT_NOTE.includes("..."), "never truncated with an ellipsis");

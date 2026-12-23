@@ -437,10 +437,11 @@ export function VisitLogForm({
   const [reasonOpen, setReasonOpen] = useState(initialVisitType === "out_of_plan" && !initialReason?.trim());
   // A district manager entering starts on Double visit: his "My own visit" is closed (owner, 2026-10-16).
   // Not on a territory with no rep, where Double visit is closed too — the step then says where his
-  // visit goes instead of pre-picking one the save would refuse.
+  // visit goes instead of pre-picking one the save would refuse. Nor where the rep has LEFT
+  // (`ownVisitVacant`): a Double picked for him would credit somebody who is gone.
   // 🔒 A REP STARTS ON NOTHING (owner, 17 Dec 2026): a Single picked for him was a Single nobody chose.
   const [kind, setKind] = useState<PhoenixCrmVisitKind | null>(
-    form.enteredAs === "rep" ? null : form.ownVisitClosed && enteringManagerHasRep(form) ? "double" : "single",
+    form.enteredAs === "rep" ? null : form.ownVisitClosed && enteringManagerHasRep(form) && !form.ownVisitVacant ? "double" : "single",
   );
   // 🔒 HE IS ASKED WHEN HE PRESSES NEXT, BEFORE HE LEAVES THE STEP (owner, 17 Dec 2026). His yes is kept until he
   // changes the type or the people, so coming back through "Change something" does not ask him twice.
@@ -1174,7 +1175,7 @@ export function VisitLogForm({
             options={who.options.map((option) => ({ ...option, disabled: option.disabled || saving }))}
             value={kind}
           />
-          {form.enteredAs === "manager" && form.ownVisitClosed && !enteringManagerHasRep(form) ? (
+          {form.enteredAs === "manager" && form.ownVisitClosed && (form.ownVisitVacant || !enteringManagerHasRep(form)) ? (
             <p className="text-xs font-semibold leading-5 text-amber-800">
               {/* A vacant seat is not a dead end any more (owner, 2026-10-19): the line says where this
                   visit goes and what it keeps, instead of sending him to another screen. */}

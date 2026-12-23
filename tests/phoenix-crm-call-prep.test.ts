@@ -235,6 +235,8 @@ export function runPhoenixCrmCallPrepTests(): void {
     // 🔴 "Tomorrow" steps over a public holiday and his own approved leave, read through the planner's own
     // two readers for the week ahead.
     assert.match(server, /nextFieldDayAfter\(today, new Set\(\[\.\.\.holidays\.keys\(\), \.\.\.daysOff\.keys\(\)\]\)\)/, "the day skips the holidays and his days off");
+    assert.match(server, /const plainDayRead = loadPlannedDay\(seat\.seatId, isTest, plainDay\);/, "the plain next field day is read beside those two, never after them");
+    assert.match(server, /dateRead\.then\(\(day\) => \(day === plainDay \? plainDayRead : loadPlannedDay\(seat\.seatId, isTest, day\)\)\)/, "and a second read is asked only when that day is closed");
     assert.ok(server.includes("loadPlanHolidays(ahead.from, ahead.to)") && server.includes("loadSeatDaysOff("), "both read through the planner's own readers");
     assert.match(
       server,
