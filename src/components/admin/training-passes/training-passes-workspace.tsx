@@ -24,6 +24,7 @@ import { badgeDayLabel } from "@/lib/badges/badge-day";
 import { TRAINING_PASS_MAX_PEOPLE, TRAINING_TITLE_MAX } from "@/lib/badges/training-pass-rules";
 import type { RecordTrainingPassesResult, TrainingPassesView, TrainingPassRow } from "@/lib/badges/training-passes";
 import { askText } from "@/components/ui/ask";
+import { plural } from "@/lib/format/plural";
 
 /**
  * HR records who passed a training; each person earns the Open Badge "Training passed" (owner,
@@ -39,7 +40,7 @@ function cairoToday(): string {
 function resultLine(result: RecordTrainingPassesResult): string {
   const parts = [`${result.recorded} pass(es) recorded`];
   if (result.alreadyRecorded > 0) parts.push(`${result.alreadyRecorded} were already recorded`);
-  if (result.badgesIssued > 0) parts.push(`${result.badgesIssued} badge(s) issued`);
+  if (result.badgesIssued > 0) parts.push(`${result.badgesIssued} ${plural(result.badgesIssued, "badge")} issued`);
   return `${parts.join(", ")}.`;
 }
 
@@ -171,7 +172,7 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
       const result = payload.result as RecordTrainingPassesResult;
       let line = resultLine(result);
       if (result.noSigningKey) line += " The badges wait for the signing key; saving again later issues them.";
-      if (result.badgeFailures > 0) line += ` ${result.badgeFailures} badge(s) could not be issued; saving the same training again retries them.`;
+      if (result.badgeFailures > 0) line += ` ${result.badgeFailures} ${plural(result.badgeFailures, "badge")} could not be issued; saving the same training again retries them.`;
       setNotice(line);
       setChosen(new Set());
       setSearch("");

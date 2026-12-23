@@ -49,6 +49,7 @@ import { cairoDate } from "@/lib/format/cairo-datetime";
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { LoadingLine } from "@/components/ui/loading-line";
+import { plural } from "@/lib/format/plural";
 
 const money = (value: number) => `EGP ${Math.round(value).toLocaleString("en-US")}`;
 const compact = (value: number) =>
@@ -702,7 +703,7 @@ function CaseFile({ row }: { row: RoiTrackerRow }) {
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="text-xs font-semibold text-slate-800">{ROI_NEAR_MISS_LABEL[group.kind]}</span>
                   <span className="text-xs font-semibold tabular-nums text-slate-700">
-                    {money(group.valueIfMatched)} · {units(group.units)} units · {group.rows} line(s)
+                    {money(group.valueIfMatched)} · {units(group.units)} units · {group.rows} {plural(group.rows, "line")}
                   </span>
                 </div>
                 <span className="text-phx-xs text-slate-500">{ROI_NEAR_MISS_ACTION[group.kind]}</span>
@@ -1116,7 +1117,7 @@ export function MarketingRoiTracker({
                   onClick={() => setFacets({})}
                   type="button"
                 >
-                  Clear {activeFilterCount} filter(s)
+                  Clear {activeFilterCount} {plural(activeFilterCount, "filter")}
                 </button>
               ) : null}
             </div>
@@ -1156,7 +1157,7 @@ export function MarketingRoiTracker({
                         <Badge className={VERDICT_STYLE[row.resultStatus]}>{ROI_RESULT_STATUS_LABEL[row.resultStatus]}</Badge>
                         {row.suspectPharmacyCount > 0 ? (
                           <Badge className={REFERENCE_STYLE.not_found}>
-                            {row.suspectPharmacyCount} unverified pharmacy code(s)
+                            {row.suspectPharmacyCount} unverified pharmacy {plural(row.suspectPharmacyCount, "code")}
                           </Badge>
                         ) : null}
                         <button

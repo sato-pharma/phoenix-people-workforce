@@ -34,6 +34,7 @@ import { pharmacyLicenseVerdictLabel } from "@/lib/venues/pharmacy-license";
 import { venueCanAttributeSales, venueTypeLabel } from "@/lib/venues/venue-type";
 import { adminControlDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { askConfirm } from "@/components/ui/ask";
+import { plural } from "@/lib/format/plural";
 
 const PAGE_SIZE = 25;
 
@@ -424,11 +425,11 @@ function MergeVenuesPanel({ onMerged }: { onMerged: () => void }) {
 
         {outcome ? (
           <div className="rounded border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold leading-6 text-emerald-900">
-            {`Merged. Moved ${outcome.customerLinksMoved} customer link(s), ${outcome.requestTargetsMoved} request target(s), `}
-            {`${outcome.codesMoved} distributor code(s) and ${outcome.transfersMoved} transfer(s); `}
+            {`Merged. Moved ${outcome.customerLinksMoved} customer ${plural(outcome.customerLinksMoved, "link")}, ${outcome.requestTargetsMoved} request ${plural(outcome.requestTargetsMoved, "target")}, `}
+            {`${outcome.codesMoved} distributor ${plural(outcome.codesMoved, "code")} and ${outcome.transfersMoved} ${plural(outcome.transfersMoved, "transfer")}; `}
             {`${outcome.alreadyOnSurvivor} were already on the survivor.`}
             {outcome.duplicateCodesRetired > 0
-              ? ` Switched off ${outcome.duplicateCodesRetired} duplicate distributor code(s) the survivor already had, and moved ${outcome.repointed} link(s) and target(s) onto the survivor's copy.`
+              ? ` Switched off ${outcome.duplicateCodesRetired} duplicate distributor ${plural(outcome.duplicateCodesRetired, "code")} the survivor already had, and moved ${outcome.repointed} ${plural(outcome.repointed, "link")} and target(s) onto the survivor's copy.`
               : null}
           </div>
         ) : null}

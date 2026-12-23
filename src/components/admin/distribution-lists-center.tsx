@@ -8,6 +8,7 @@ import { MultiSelectFilter } from "@/components/ui/multi-select-filter";
 import { Switch } from "@/components/ui/switch";
 import { phoenixRoles, type PhoenixRole } from "@/lib/auth/permissions";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
+import { plural } from "@/lib/format/plural";
 
 export type DistributionListView = {
   listKey: string;
@@ -421,7 +422,7 @@ function AliasCard({
         <p className="mt-1 text-xs text-phx-ink-faint">
           {alias.recordedAgeDays === null
             ? "Never recorded. Open the Turbify control panel, read the members, and paste them here."
-            : `Last recorded ${alias.recordedAgeDays} day(s) ago${alias.recordedBy ? ` by ${alias.recordedBy}` : ""}. Nothing can verify this from here — it is what somebody said they saw.`}
+            : `Last recorded ${alias.recordedAgeDays} ${plural(alias.recordedAgeDays, "day")} ago${alias.recordedBy ? ` by ${alias.recordedBy}` : ""}. Nothing can verify this from here — it is what somebody said they saw.`}
         </p>
         <textarea
           className={`${phxTextareaClassName} mt-2`}

@@ -16,7 +16,7 @@ function TrendTooltip({ active, payload }: { active?: boolean; payload?: Array<{
       <p className="text-xs font-black uppercase tracking-[0.14em] text-slate-500">{datum.label}</p>
       <p className="mt-1 text-sm font-black text-phx-accent-press">{egp(datum.amount)}</p>
       <p className="text-xs text-slate-500">
-        {datum.rows.toLocaleString()} trip{datum.rows === 1 ? "" : "s"}
+        {datum.rows.toLocaleString("en-US")} trip{datum.rows === 1 ? "" : "s"}
       </p>
     </div>
   );

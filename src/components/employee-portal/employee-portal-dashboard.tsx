@@ -2844,7 +2844,7 @@ export function WorkloadExpenseDashboard({ data }: { data: MedicalRepPortalData 
 
   const kpiCards = [
     { label: "Total Trips", value: totalTrips.toString(), delta: "0%", icon: Car, subLabel: "This period" },
-    { label: "Total Distance", value: `${totalDistance.toLocaleString()} km`, delta: "0%", icon: MapPin, subLabel: "Kilometers" },
+    { label: "Total Distance", value: `${totalDistance.toLocaleString("en-US")} km`, delta: "0%", icon: MapPin, subLabel: "Kilometers" },
     { label: "Total Expenses", value: egp(totalExpenses), delta: "0%", icon: ReceiptText, subLabel: "EGP" },
     { label: "Active Employees", value: activeEmployees.toString(), delta: "0", icon: Users, subLabel: "AMs & PMs" },
     { label: "Avg Cost per Trip", value: egp(avgCostPerTrip), delta: "0%", icon: Calculator, subLabel: "Per trip" },

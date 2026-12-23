@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { PortalDesktopTable, PortalResponsiveDataList } from "@/components/employee-portal/portal-primitives";
 import { adminPanelClassName, adminPanelHeaderClassName, adminRecessedDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { plural } from "@/lib/format/plural";
 
 type Props = { rows: HeldDirectOrderRow[] };
 
@@ -372,7 +373,7 @@ export function HeldDesk({ rows }: Props) {
                           renameToCustomerName: renameOn[head.pharmacyId] !== false,
                         },
                         (result) =>
-                          `Code linked. ${Number(result.released ?? 0)} order(s) moved into the approval chain.`,
+                          `Code linked. ${Number(result.released ?? 0)} ${plural(Number(result.released ?? 0), "order")} moved into the approval chain.`,
                       )
                     }
                     className={cn(
@@ -399,7 +400,7 @@ export function HeldDesk({ rows }: Props) {
                   disabled={busy || !reason.trim()}
                   onClick={() =>
                     decide(head.pharmacyId, { decision: "release", reason }, (result) =>
-                      `Released ${Number(result.released ?? 0)} order(s) into the approval chain.`,
+                      `Released ${Number(result.released ?? 0)} ${plural(Number(result.released ?? 0), "order")} into the approval chain.`,
                     )
                   }
                   className="bg-slate-900 px-3 py-1.5 text-phx-sm font-black uppercase tracking-wider text-white hover:bg-black disabled:bg-slate-300"

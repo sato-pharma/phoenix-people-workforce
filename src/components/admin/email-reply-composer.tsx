@@ -29,6 +29,7 @@ import {
   phxFieldClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { plural } from "@/lib/format/plural";
 
 
 type RecipientChannel = "bccSelections" | "ccSelections" | "toSelections";
@@ -434,7 +435,7 @@ export function EmailReplyComposer() {
       const bulk = payload.result?.bulk as BulkSendResult | undefined;
       if (bulk) {
         const notSent = bulk.outcomes.filter((outcome) => outcome.status !== "sent");
-        const summary = `Sent ${bulk.sentEmails} of ${bulk.emailCount} email(s) to ${bulk.recipientCount} people.`;
+        const summary = `Sent ${bulk.sentEmails} of ${bulk.emailCount} ${plural(bulk.emailCount, "email")} to ${bulk.recipientCount} people.`;
         if (notSent.length > 0) {
           setError(`${summary} Not sent: ${notSent.map((outcome) => `email ${outcome.batchIndex + 1} (${outcome.recipients} people) - ${outcome.reason ?? "refused"}`).join("; ")}`);
         } else {
@@ -488,7 +489,7 @@ export function EmailReplyComposer() {
     void sendEmail();
   }
 
-  const bulkCount = preview?.bulk ? `${preview.bulk.recipientCount} people in ${preview.bulk.emailCount} email(s)` : null;
+  const bulkCount = preview?.bulk ? `${preview.bulk.recipientCount} people in ${preview.bulk.emailCount} ${plural(preview.bulk.emailCount, "email")}` : null;
   const sendLabel = !bulkMode
     ? null
     : confirmBulk && bulkCount
@@ -1124,7 +1125,7 @@ function DeliveryAnalyticsPanel({ analytics }: { analytics: ComposerOptions["ana
           {analytics.recentManualSends.length > 0 ? analytics.recentManualSends.slice(0, 4).map((send, index) => (
             <div className="rounded-xl border border-phx-line bg-phx-paper p-3" key={`${send.createdAt ?? index}-${send.subject}`}>
               <p className="min-w-0 break-words text-sm font-black text-phx-ink">{send.subject}</p>
-              <p className="mt-1 text-xs font-bold text-phx-ink-soft">{send.status} - {send.totalRecipients} recipient(s)</p>
+              <p className="mt-1 text-xs font-bold text-phx-ink-soft">{send.status} - {send.totalRecipients} {plural(send.totalRecipients, "recipient")}</p>
             </div>
           )) : <p className="text-sm font-semibold text-phx-ink-soft">No manual sends recorded in the last 30 days.</p>}
         </div>

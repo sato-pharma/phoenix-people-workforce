@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Eye, Loader2, ShieldCheck } from "lucide-react";
+import { plural } from "@/lib/format/plural";
 
 /**
  * Read the App Passwords page — the System Administrator's card, and the only trigger.
@@ -129,7 +130,7 @@ export function AppPasswordControlsCard({ inviteInbox }: { inviteInbox: string }
             {result.dryRun
               ? "Nothing was touched."
               : result.reached
-                ? `Read ${result.controls.length} control(s) on the App Passwords page of ${result.address}.`
+                ? `Read ${result.controls.length} ${plural(result.controls.length, "control")} on the App Passwords page of ${result.address}.`
                 : `The App Passwords page of ${result.address} was not reached.`}
           </p>
           {result.why ? (
@@ -149,7 +150,7 @@ export function AppPasswordControlsCard({ inviteInbox }: { inviteInbox: string }
           ) : null}
           {result.reached ? (
             <p className="mt-2 break-words text-xs leading-5 text-slate-600">
-              {result.observed} control(s) were read and {result.redacted} were dropped as
+              {result.observed} {plural(result.observed, "control was", "controls were")} read and {result.redacted} were dropped as
               credential-shaped, so a silent drop shows up here rather than being guessed at.
             </p>
           ) : null}

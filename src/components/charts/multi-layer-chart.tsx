@@ -84,7 +84,7 @@ export function MultiLayerChart({
                             <span className="text-phx-xs font-bold text-slate-600">{item.name}:</span>
                           </div>
                           <span className="text-phx-xs font-black text-slate-900">
-                            {Number(item.value ?? 0).toLocaleString()}{tooltipSuffix}
+                            {Number(item.value ?? 0).toLocaleString("en-US")}{tooltipSuffix}
                           </span>
                         </div>
                         );

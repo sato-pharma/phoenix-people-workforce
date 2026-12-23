@@ -69,6 +69,7 @@ import { rowDetailToggleProps, TableRowDetail } from "@/components/ui/table-row-
 
 import { DisputesTab } from "./deductions-disputes-tab";
 import { LoadingLine } from "@/components/ui/loading-line";
+import { plural } from "@/lib/format/plural";
 
 type CandidateApiRow = {
   id: string;
@@ -429,7 +430,7 @@ function DeductionDaysEditor({
     if (overDetected) {
       setError(
         row.unit === "days"
-          ? `Only ${row.rawValue} day(s) were detected — you cannot deduct more than that.`
+          ? `Only ${row.rawValue} ${plural(row.rawValue, "day was", "days were")} detected — you cannot deduct more than that.`
           : `The entry is for ${money(enteredAmount)} EGP — you cannot deduct more than that here. Change the entry itself.`,
       );
       return;
@@ -666,7 +667,7 @@ function DeductionDaysEditor({
       {!flaggedDay && manualQuantity && row.unit === "days" && parsedQuantity !== tickedDays(row, selected.length) ? (
         <p className="flex flex-wrap items-center gap-2 text-phx-xs font-bold text-amber-800">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-          You typed {quantity} but the ticked dates come to {tickedDays(row, selected.length)} day(s) — the typed number is what gets deducted.
+          You typed {quantity} but the ticked dates come to {tickedDays(row, selected.length)} {plural(tickedDays(row, selected.length), "day")} — the typed number is what gets deducted.
           <button
             className="inline-flex items-center gap-1 whitespace-nowrap uppercase tracking-[0.08em] underline transition hover:text-orange-600"
             onClick={resetQuantityToTicks}
@@ -687,7 +688,7 @@ function DeductionDaysEditor({
       {overDetected ? (
         <p className="text-phx-xs font-bold text-red-700">
           {row.unit === "days"
-            ? `Only ${row.rawValue} day(s) were detected for this employee — you cannot deduct more than that.`
+            ? `Only ${row.rawValue} ${plural(row.rawValue, "day was", "days were")} detected for this employee — you cannot deduct more than that.`
             : `The entry is for ${money(enteredAmount)} EGP — you cannot deduct more than that here.`}
         </p>
       ) : null}
@@ -2758,7 +2759,7 @@ function CategoryTab({
                             <p>
                               <span className={narrowed ? "font-black text-orange-600" : ""}>{appliedDays}</span>
                               {narrowed ? <span className="text-xs text-slate-400"> of {row.rawValue}</span> : null}
-                              <span className="text-xs text-slate-500"> day(s)</span>
+                              <span className="text-xs text-slate-500"> {plural(narrowed ? row.rawValue : appliedDays, "day")}</span>
                             </p>
                           ) : null}
                           <p className={row.unit === "days" ? "mt-0.5 text-xs text-slate-700" : "text-xs text-slate-700"}>
@@ -2881,7 +2882,7 @@ function CategoryTab({
                       <span className="font-black text-orange-600">Enter days — nothing is deducted yet</span>
                     ) : (
                       <>
-                        {row.unit === "days" ? `${appliedDays}${narrowed ? ` of ${row.rawValue}` : ""} day(s)` : ""} ·{" "}
+                        {row.unit === "days" ? `${appliedDays}${narrowed ? ` of ${row.rawValue}` : ""} ${plural(narrowed ? ` of ${row.rawValue}` : "", "day")}` : ""} ·{" "}
                         {amount != null ? `${money(amount)} EGP` : "requires review"}
                       </>
                     )}
@@ -3013,7 +3014,7 @@ function PublicationPanel({
       });
       setMessage({
         tone: "success",
-        text: `Published ${payload.candidateCount} candidate(s) across ${payload.employeeCount} employee(s) for ${monthLabel(monthKey)}.`,
+        text: `Published ${payload.candidateCount} ${plural(payload.candidateCount, "candidate")} across ${payload.employeeCount} ${plural(payload.employeeCount, "employee")} for ${monthLabel(monthKey)}.`,
       });
       reload();
     } catch (error) {
@@ -3050,8 +3051,8 @@ function PublicationPanel({
             <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm font-semibold text-emerald-700">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               Published {cairoInstant(active.publishedAt)} (Cairo)
-              {active.publishedByName ? ` by ${active.publishedByName}` : ""} · {active.candidateCount} candidate(s) ·{" "}
-              {active.employeeCount} employee(s)
+              {active.publishedByName ? ` by ${active.publishedByName}` : ""} · {active.candidateCount} {plural(active.candidateCount, "candidate")} ·{" "}
+              {active.employeeCount} {plural(active.employeeCount, "employee")}
             </p>
           ) : (
             <p className="mt-1 text-sm font-semibold text-slate-500">Not yet published for this month.</p>
@@ -3093,7 +3094,7 @@ function PublicationPanel({
         </p>
       ) : null}
       {publications && publications.length > 1 ? (
-        <p className="mt-2 text-phx-xs text-slate-400">{publications.length - 1} prior publication(s) superseded — full history preserved for audit.</p>
+        <p className="mt-2 text-phx-xs text-slate-400">{publications.length - 1} prior {plural(publications.length - 1, "publication")} superseded — full history preserved for audit.</p>
       ) : null}
     </div>
   );
@@ -3177,7 +3178,7 @@ function OverviewTab({
             </p>
             <p className="mt-1 text-2xl font-black text-slate-900">{money(willPublish?.totalAmount ?? 0)}</p>
             <p className="mt-0.5 text-xs font-semibold text-slate-500">
-              {willPublish?.candidateCount ?? 0} candidate(s) · {willPublish?.employeeCount ?? 0} employee(s)
+              {willPublish?.candidateCount ?? 0} {plural(willPublish?.candidateCount ?? 0, "candidate")} · {willPublish?.employeeCount ?? 0} {plural(willPublish?.employeeCount ?? 0, "employee")}
             </p>
             {(pending?.candidateCount ?? 0) > 0 ? (
               <p className="mt-1 text-xs font-bold text-amber-700">
@@ -3277,7 +3278,7 @@ function ByEmployeeTab({ monthKey }: { monthKey: string }) {
                     <div className="flex items-center justify-between">
                       <span className="whitespace-nowrap text-sm font-semibold text-slate-800">{config.label}</span>
                       <span className="whitespace-nowrap text-sm font-black text-slate-900">
-                        {(willPublish?.days ?? 0) > 0 ? `${willPublish!.days} day(s) · ` : ""}
+                        {(willPublish?.days ?? 0) > 0 ? `${willPublish!.days} ${plural(willPublish!.days, "day")} · ` : ""}
                         {money(willPublish?.amount ?? 0)} EGP
                       </span>
                     </div>
@@ -3414,8 +3415,8 @@ function LeaverSettlementPanel({ monthKey }: { monthKey: string }) {
       setMessage({
         tone: failed.length > 0 ? "error" : "success",
         text:
-          `Settlement for ${picked.name}: ${created} candidate(s) found.` +
-          (failed.length > 0 ? ` ${failed.length} connector(s) failed.` : " They go to Pending for your decision."),
+          `Settlement for ${picked.name}: ${created} ${plural(created, "candidate")} found.` +
+          (failed.length > 0 ? ` ${failed.length} ${plural(failed.length, "connector")} failed.` : " They go to Pending for your decision."),
       });
     } catch (error) {
       setMessage({ tone: "error", text: error instanceof Error ? error.message : "Settlement run failed." });
@@ -3802,9 +3803,9 @@ export function DeductionsWorkspace({
       setCollectMessage({
         tone: failed.length > 0 || warnings.length > 0 ? "error" : "success",
         text:
-          `Collection complete: ${created} new candidate(s).` +
-          (failed.length > 0 ? ` ${failed.length} connector(s) failed — see the breakdown below.` : "") +
-          (warnings.length > 0 ? ` ${warnings.length} warning(s) — listed per connector below.` : ""),
+          `Collection complete: ${created} new ${plural(created, "candidate")}.` +
+          (failed.length > 0 ? ` ${failed.length} ${plural(failed.length, "connector")} failed — see the breakdown below.` : "") +
+          (warnings.length > 0 ? ` ${warnings.length} ${plural(warnings.length, "warning")} — listed per connector below.` : ""),
       });
     } catch (error) {
       setCollectMessage({ tone: "error", text: error instanceof Error ? error.message : "Collection run failed." });
@@ -3939,7 +3940,7 @@ export function DeductionsWorkspace({
                 {run.state === "done" ? (
                   <span className={run.warnings && run.warnings.length > 0 ? "text-amber-700" : "text-emerald-700"}>
                     {run.created ?? 0} new · {run.skippedExisting ?? 0} already live
-                    {run.warnings && run.warnings.length > 0 ? ` · ${run.warnings.length} warning(s)` : ""}
+                    {run.warnings && run.warnings.length > 0 ? ` · ${run.warnings.length} ${plural(run.warnings.length, "warning")}` : ""}
                   </span>
                 ) : null}
                 {run.state === "failed" ? <span className="text-red-700">{run.error}</span> : null}

@@ -51,6 +51,7 @@ import type {
   SosMoverRow,
   SosOption,
 } from "@/lib/sales/sos-dashboard";
+import { plural } from "@/lib/format/plural";
 
 const CHANNEL_COLORS = ["#F97316", "#0EA5E9", "#8B5CF6", "#10B981", "#F43F5E", "#FACC15", "#14B8A6", "#64748B", "#EC4899", "#22D3EE"];
 
@@ -830,7 +831,7 @@ export function SosDashboard({
           {pareto.length > 0 ? (
             <ChartCard
               title="Product Pareto — ABC"
-              subtitle={`Class A: ${abcCounts.A} product(s) = 80% of value · B: ${abcCounts.B} · C: ${abcCounts.C}${pareto.length > 30 ? ` — chart shows top 30 of ${pareto.length}` : ""}`}
+              subtitle={`Class A: ${abcCounts.A} ${plural(abcCounts.A, "product")} = 80% of value · B: ${abcCounts.B} · C: ${abcCounts.C}${pareto.length > 30 ? ` — chart shows top 30 of ${pareto.length}` : ""}`}
               icon={<Activity className="h-4 w-4" />}
             >
               <SafeResponsiveContainer minHeight={300}>

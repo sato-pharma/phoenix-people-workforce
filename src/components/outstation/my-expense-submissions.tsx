@@ -28,6 +28,7 @@ import { claimMoneyRows } from "@/lib/outstation/claim-money-rows";
 import { stableCurrencyFormatter } from "@/lib/format/stable-currency";
 import { tidyOutstationAddress } from "@/lib/outstation/description-format";
 import { claimsLabel, isPassedValidation, summarizeMyClaims } from "@/lib/outstation/my-claims-summary";
+import { plural } from "@/lib/format/plural";
 
 /** A stored address with its leading plus code ("2C2Q+R4 …") and trailing "Egypt" removed; the raw text when nothing readable is left. */
 function readableAddress(value: string | null | undefined): string {
@@ -606,7 +607,7 @@ export function MyExpenseSubmissions({
                           humanizeCode(submission.tripType) ||
                           (submission.sameDayTrip
                             ? "Same day"
-                            : `Overnight · ${submission.overnightDays} night(s)`)
+                            : `Overnight · ${submission.overnightDays} ${plural(submission.overnightDays, "night")}`)
                         }
                       />
                       <Fact
@@ -839,7 +840,7 @@ export function MyExpenseSubmissions({
                           ? `${submission.departureDistanceFromArrivalKm} km from the arrival photo`
                           : "Distance from the arrival photo unknown"}
                         {submission.departureMinutesAfterArrival !== null
-                          ? ` · ${submission.departureMinutesAfterArrival} minute(s) later`
+                          ? ` · ${submission.departureMinutesAfterArrival} ${plural(submission.departureMinutesAfterArrival, "minute")} later`
                           : ""}
                       </p>
                     ) : null}

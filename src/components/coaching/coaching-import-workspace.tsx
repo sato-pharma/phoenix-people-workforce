@@ -16,6 +16,7 @@ import type {
   CoachingImportCommitResult,
   CoachingImportPreview,
 } from "@/lib/coaching/import";
+import { plural } from "@/lib/format/plural";
 
 type ApiResponse<T> = {
   data?: T;
@@ -319,19 +320,19 @@ function CommitSummary({ result }: { result: CoachingImportCommitResult }) {
         {result.duplicates.length > 0 ? (
           <AdminCallout tone="neutral">
             <FileSpreadsheet className="mt-0.5 h-4 w-4 shrink-0" />
-            <span><strong>{result.duplicates.length}</strong> row(s) skipped as duplicates (already present).</span>
+            <span><strong>{result.duplicates.length}</strong> {plural(result.duplicates.length, "row")} skipped as duplicates (already present).</span>
           </AdminCallout>
         ) : null}
         {result.skipped.length > 0 ? (
           <AdminCallout tone="neutral">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span><strong>{result.skipped.length}</strong> row(s) need fixing in the sheet and were not imported.</span>
+            <span><strong>{result.skipped.length}</strong> {plural(result.skipped.length, "row needs", "rows need")} fixing in the sheet and were not imported.</span>
           </AdminCallout>
         ) : null}
         {result.errors.length > 0 ? (
           <AdminCallout tone="danger">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span><strong>{result.errors.length}</strong> row(s) failed: {result.errors.map((e) => `#${e.rowNumber} ${e.error}`).join(" · ")}</span>
+            <span><strong>{result.errors.length}</strong> {plural(result.errors.length, "row")} failed: {result.errors.map((e) => `#${e.rowNumber} ${e.error}`).join(" · ")}</span>
           </AdminCallout>
         ) : null}
       </div>

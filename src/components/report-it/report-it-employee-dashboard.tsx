@@ -3,7 +3,7 @@
 import { useState, useCallback } from "react";
 import { AlertTriangle, ChevronDown, ChevronUp, ClipboardList, Plus, RefreshCw, X } from "lucide-react";
 import { ExportXlsxButton } from "@/components/ui/export-xlsx-button";
-import { cairoDate } from "@/lib/format/cairo-datetime";
+import { cairoDate, cairoDateTime } from "@/lib/format/cairo-datetime";
 import { ReportItForm } from "@/components/report-it/report-it-form";
 import { reportItStatusLabel, type ReportItReportRow } from "@/lib/report-it/types";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -112,7 +112,7 @@ function rowToFullExport(r: ReportItReportRow) {
 
   return {
     report_number: r.report_number,
-    submitted_at: new Date(r.created_at).toLocaleString(),
+    submitted_at: cairoDateTime(r.created_at),
     submitted_by_hr_id: r.submitted_by_hr_id ?? "",
     submitted_by_name: r.submitted_by_name ?? "",
     submitted_by_role: r.submitted_by_role ?? "",
@@ -204,7 +204,7 @@ function ReportDetailDrawer({ report, onClose }: { report: ReportItReportRow; on
             <DetailRow label="Department" value={report.department} />
             <DetailRow label="Line" value={report.line} />
             <DetailRow label="Area" value={report.area} />
-            <DetailRow label="Submitted" value={new Date(report.created_at).toLocaleString()} />
+            <DetailRow label="Submitted" value={cairoDateTime(report.created_at)} />
           </div>
 
           {/* Patient */}
@@ -511,7 +511,7 @@ export function ReportItEmployeeDashboard({ initialRows, initialTotal }: Props) 
           {/* Toolbar */}
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm font-semibold text-slate-600">
-              {loading ? "Loading…" : `${total.toLocaleString()} report${total !== 1 ? "s" : ""}`}
+              {loading ? "Loading…" : `${total.toLocaleString("en-US")} report${total !== 1 ? "s" : ""}`}
             </p>
             <ExportXlsxButton
               title="Pharmacovigilance Reports"
@@ -553,7 +553,7 @@ export function ReportItEmployeeDashboard({ initialRows, initialTotal }: Props) 
                   title={row.report_number}
                   meta={
                     <>
-                      {new Date(row.created_at).toLocaleDateString()}
+                      {cairoDate(row.created_at)}
                       {" · "}
                       {row.submitted_by_name ?? "—"}
                     </>
@@ -617,7 +617,7 @@ export function ReportItEmployeeDashboard({ initialRows, initialTotal }: Props) 
                           {row.report_number}
                         </td>
                         <td className="break-words px-3 py-2 text-xs text-slate-500">
-                          {new Date(row.created_at).toLocaleDateString()}
+                          {cairoDate(row.created_at)}
                         </td>
                         <td className="px-3 py-2">
                           <span className="text-sm font-bold text-slate-900">{row.submitted_by_name ?? "—"}</span>

@@ -10,6 +10,7 @@ import {
 } from "@/lib/sales/territory/sync";
 
 import { isTerritoryDrilldownRole, jsonError } from "../_lib/route-utils";
+import { plural } from "@/lib/format/plural";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -83,7 +84,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       message: report.restampedRows > 0
-        ? `Synced: re-stamped ${report.restampedRows} row(s) to today's geography and rebuilt ${report.refreshedBatches} batch(es). ${report.allReconciled ? "All lines reconcile." : "Some lines did not reconcile — see the report."}${skippedNote}`
+        ? `Synced: re-stamped ${report.restampedRows} ${plural(report.restampedRows, "row")} to today's geography and rebuilt ${report.refreshedBatches} batch(es). ${report.allReconciled ? "All lines reconcile." : "Some lines did not reconcile — see the report."}${skippedNote}`
         : `Already correct: nothing needed re-stamping. ${report.allReconciled ? "All lines reconcile." : "Some lines did not reconcile — see the report."}${skippedNote}`,
       report,
       window,

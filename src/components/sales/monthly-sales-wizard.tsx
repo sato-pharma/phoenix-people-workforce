@@ -26,6 +26,7 @@ import { officeCommitMessage, type StepConfirmation } from "@/lib/sales/step-con
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { askText } from "@/components/ui/ask";
+import { plural } from "@/lib/format/plural";
 
 type RunResponse = { success: boolean; data?: MonthlySalesRun; error?: string; code?: string };
 type ValidateResponse = {
@@ -580,7 +581,7 @@ export function MonthlySalesWizard({
                     {preview.status === "validated" ? (
                       <AdminCallout tone="success"><CheckCircle2 className="mt-0.5 h-4 w-4" /><p>Validation passed — review the totals, then confirm to import.</p></AdminCallout>
                     ) : (
-                      <AdminCallout tone="danger"><AlertTriangle className="mt-0.5 h-4 w-4" /><p>{preview.failedRows} row(s) must be fixed before this sheet can import.</p></AdminCallout>
+                      <AdminCallout tone="danger"><AlertTriangle className="mt-0.5 h-4 w-4" /><p>{preview.failedRows} {plural(preview.failedRows, "row")} must be fixed before this sheet can import.</p></AdminCallout>
                     )}
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                       <div className="rounded-xl border border-phx-line bg-slate-50 p-3"><p className="text-xs font-black uppercase text-slate-500">Importable</p><p className="text-sm font-bold text-slate-800">{formatNumber(preview.importableRows)}</p></div>

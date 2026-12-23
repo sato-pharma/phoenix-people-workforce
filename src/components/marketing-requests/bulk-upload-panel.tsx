@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { askConfirm } from "@/components/ui/ask";
+import { plural } from "@/lib/format/plural";
 
 // ---- Types (mirrors bulk-import.ts public API) ----
 
@@ -407,7 +408,7 @@ export function MarketingBulkUploadPanel() {
                 </p>
                 {preview.summary.hasErrors > 0 && (
                   <p className="text-xs text-amber-700 mt-0.5">
-                    {preview.summary.hasErrors} row(s) have errors and will be skipped.
+                    {preview.summary.hasErrors} {plural(preview.summary.hasErrors, "row")} have errors and will be skipped.
                   </p>
                 )}
               </div>

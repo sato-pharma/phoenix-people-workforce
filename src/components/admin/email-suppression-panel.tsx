@@ -18,6 +18,7 @@ import { LIFT_WARNING_TEXT } from "@/lib/email/suppression-words";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import type { EmailBlockRow, EmailBlockView } from "@/lib/email/suppression-admin";
 import { askConfirm } from "@/components/ui/ask";
+import { plural } from "@/lib/format/plural";
 
 /**
  * Who Phoenix refuses to email (owner, 2026-11-03). Mounted only for the Super Admin. Lifting a block
@@ -102,7 +103,7 @@ export function EmailSuppressionPanel() {
 
   return (
     <PortalSection
-      actions={view ? <Badge variant={activeCount > 0 ? "warning" : "neutral"}>{`${activeCount} active employee(s) blocked`}</Badge> : null}
+      actions={view ? <Badge variant={activeCount > 0 ? "warning" : "neutral"}>{`${activeCount} active ${plural(activeCount, "employee")} blocked`}</Badge> : null}
       description={LIFT_WARNING_TEXT}
       eyebrow="Email"
       title="Blocked work emails"

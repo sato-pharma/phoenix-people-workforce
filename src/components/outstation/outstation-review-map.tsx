@@ -350,7 +350,7 @@ export function OutstationReviewMap({
                   Routes found
                 </p>
                 <p className="mt-1 text-phx-md font-semibold text-slate-800">
-                  {routeCount.toLocaleString()}
+                  {routeCount.toLocaleString("en-US")}
                 </p>
               </div>
             </div>

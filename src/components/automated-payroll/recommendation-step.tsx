@@ -1146,7 +1146,7 @@ export function RecommendationStep({
           <ul className="mt-2 flex flex-col gap-0.5 text-xs">
             {conflictRows.map((row) => (
               <li key={row.hrId}>
-                <span className="font-semibold">{row.fullName}</span>: already settled{" "}
+                <span className="font-semibold">{row.fullName}</span> ({row.hrId}): already settled{" "}
                 {money(Number(row.context[conflictKey] ?? 0))}, entered here{" "}
                 {money(enteredOnThisStepAmount(definition, row))}
               </li>

@@ -69,6 +69,7 @@ import { cn } from "@/lib/utils";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { askConfirm } from "@/components/ui/ask";
+import { cairoDateTime } from "@/lib/format/cairo-datetime";
 
 
 type Props = {
@@ -828,7 +829,7 @@ function UploadedSheetsTable({
                               {formatNumber(batch.rowCount)} rows · {numberWithDecimals(batch.totalQty)} qty
                               {" · "}{numberWithDecimals(batch.totalBonusQty)} bonus
                             </p>
-                            <p className="mt-0.5 text-xs text-phx-ink-soft lg:hidden">{new Date(batch.createdAt).toLocaleString()}</p>
+                            <p className="mt-0.5 text-xs text-phx-ink-soft lg:hidden">{cairoDateTime(batch.createdAt)}</p>
                           </td>
                           <td className="hidden break-words px-4 py-3 align-top lg:table-cell">{batch.distributorName}</td>
                           <td className="hidden px-4 py-3 align-top lg:table-cell">{batch.period ?? "—"}</td>
@@ -843,7 +844,7 @@ function UploadedSheetsTable({
                             <span className="block text-xs text-phx-ink-soft">bonus {numberWithDecimals(batch.totalBonusQty)}</span>
                           </td>
                           <td className="break-words px-4 py-3 align-top tabular-nums">{formatCurrency(batch.totalValue)}</td>
-                          <td className="hidden break-words px-4 py-3 align-top lg:table-cell">{new Date(batch.createdAt).toLocaleString()}</td>
+                          <td className="hidden break-words px-4 py-3 align-top lg:table-cell">{cairoDateTime(batch.createdAt)}</td>
                           <td className="px-4 py-3 align-top">
                             <Button
                               className="gap-1"

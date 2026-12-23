@@ -229,7 +229,7 @@ export function PortalWeeklyFieldForceView({
           <p className="text-xs font-semibold text-amber-900">
             {`${gapWeeks.size === 1 ? "Week" : "Weeks"} ${[...gapWeeks].join(", ")} ${
               gapWeeks.size === 1 ? "carries" : "carry"
-            } sales from a branch that sent no sheet for the week before, so the figure also holds the week(s) it skipped and reads high. Marked with a dot in the table below.`}
+            } sales from a branch that sent no sheet for the week before, so the figure also holds the weeks it skipped and reads high. Marked with a dot in the table below.`}
           </p>
         </div>
       ) : null}

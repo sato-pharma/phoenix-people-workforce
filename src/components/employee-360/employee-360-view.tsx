@@ -58,6 +58,7 @@ import {
   type SkillsSurveyHistoryData,
 } from "@/components/coaching/skills-survey/skills-survey-history";
 import { skillsSurveyTitle } from "@/lib/coaching/skills-survey/vocabulary";
+import { plural } from "@/lib/format/plural";
 
 const CHART_COLORS = { regular: "#0ea5e9", campaign: "#f97316", sales: "#10b981", target: "#94a3b8", coverage: "#6366f1" };
 
@@ -2089,7 +2090,7 @@ function CoachingSection({ coaching, field }: { coaching: Employee360Profile["co
       {!coaching.hasData ? (
         <EmptyState>
           No coaching reports on record for this employee.
-          {coaching.futureDatedExcluded > 0 ? ` (${coaching.futureDatedExcluded} future-dated row(s) excluded.)` : ""}
+          {coaching.futureDatedExcluded > 0 ? ` (${coaching.futureDatedExcluded} future-dated ${plural(coaching.futureDatedExcluded, "row")} excluded.)` : ""}
           {field && field.fieldReps > 0 && field.repsEverCoached != null
             ? ` Field-wide, ${intFmt.format(field.repsEverCoached)} of ${intFmt.format(field.fieldReps)} reps have ever been coached (as of ${field.asOfLabel}).`
             : ""}

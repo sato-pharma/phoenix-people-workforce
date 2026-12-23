@@ -246,13 +246,13 @@ export function DataBackupResetSection() {
         <div className="border border-green-300 bg-green-50 p-4">
           <p className="mb-2 text-sm font-semibold text-green-800">
             {state.completed
-              ? `Reset complete — ${state.totalDeleted.toLocaleString()} rows deleted across ${state.tables.length} tables`
-              : `Reset stopped early — ${state.totalDeleted.toLocaleString()} rows deleted across ${state.tables.length} tables, ${state.remaining.toLocaleString()} batches still to go. Run it again to finish.`}
+              ? `Reset complete — ${state.totalDeleted.toLocaleString("en-US")} rows deleted across ${state.tables.length} tables`
+              : `Reset stopped early — ${state.totalDeleted.toLocaleString("en-US")} rows deleted across ${state.tables.length} tables, ${state.remaining.toLocaleString("en-US")} batches still to go. Run it again to finish.`}
           </p>
           <div className="space-y-0.5">
             {state.tables.map((t) => (
               <p key={t.table} className="font-mono text-xs text-green-700">
-                {t.table}: {t.deleted.toLocaleString()} rows deleted
+                {t.table}: {t.deleted.toLocaleString("en-US")} rows deleted
               </p>
             ))}
           </div>
@@ -262,8 +262,8 @@ export function DataBackupResetSection() {
               {state.kept.map((note) => (
                 <p key={note.table} className="text-xs text-slate-600">
                   <span className="font-mono">{note.table}</span>
-                  {typeof note.batches === "number" ? ` — ${note.batches.toLocaleString()} batches` : ""}
-                  {typeof note.rows === "number" ? ` (${note.rows.toLocaleString()} rows)` : ""}
+                  {typeof note.batches === "number" ? ` — ${note.batches.toLocaleString("en-US")} batches` : ""}
+                  {typeof note.rows === "number" ? ` (${note.rows.toLocaleString("en-US")} rows)` : ""}
                   {" — "}
                   {note.reason}
                 </p>

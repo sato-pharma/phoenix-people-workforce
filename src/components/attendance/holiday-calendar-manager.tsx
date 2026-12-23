@@ -9,6 +9,7 @@ import type { HolidayCalendarYearRow } from "@/lib/attendance/holiday-overrides"
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { LoadingLine } from "@/components/ui/loading-line";
 import { cairoDate } from "@/lib/format/cairo-datetime";
+import { plural } from "@/lib/format/plural";
 
 type YearView = { rows: HolidayCalendarYearRow[]; sourceConnected: boolean };
 
@@ -108,7 +109,7 @@ export function HolidayCalendarManager({ initialYear, initialView, initialError,
         officialDate: row.officialDate,
       }));
       const payload = await saveEntries(entries);
-      setNotice(`Saved ${payload.saved} holiday(s) for ${year}.`);
+      setNotice(`Saved ${payload.saved} ${plural(payload.saved, "holiday")} for ${year}.`);
       await loadYear(year);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Bulk holiday calendar save failed.");
@@ -161,14 +162,14 @@ export function HolidayCalendarManager({ initialYear, initialView, initialError,
       <AdminPageHero
         badges={
           <>
-            <AdminInsightChip tone="orange">{rows.length} holiday(s) in {year}</AdminInsightChip>
+            <AdminInsightChip tone="orange">{rows.length} {plural(rows.length, "holiday")} in {year}</AdminInsightChip>
             {shiftedCount > 0 ? <AdminInsightChip tone="orange">{shiftedCount} postponed</AdminInsightChip> : null}
             {multiDayCount > 0 ? <AdminInsightChip tone="orange">{multiDayCount} multi-day</AdminInsightChip> : null}
             {unconfirmedCount > 0 ? <AdminInsightChip tone="orange">{unconfirmedCount} awaiting confirmation</AdminInsightChip> : null}
             {!sourceConnected ? <AdminInsightChip tone="orange">Google Calendar unreachable — company list only</AdminInsightChip> : null}
           </>
         }
-        description="Review a full year's official holidays in one pass and confirm the real observed day(s) off when a holiday is postponed or spans more than one day. Nothing is published to calendars, weekly/monthly plans, vacation, or attendance until it is confirmed here — the raw source date is a provisional default only."
+        description="Review a full year's official holidays in one pass and confirm the real days off when a holiday is postponed or spans more than one day. Nothing is published to calendars, weekly/monthly plans, vacation, or attendance until it is confirmed here — the raw source date is a provisional default only."
         eyebrow="Attendance"
         icon={<CalendarClock className="h-3.5 w-3.5" />}
         title="Bulk Holiday Calendar"
@@ -195,7 +196,7 @@ export function HolidayCalendarManager({ initialYear, initialView, initialError,
             ) : null}
           </div>
         }
-        description="Official date is the raw source date. Observed from/to is the actual day(s) off — edit it when a holiday is postponed or spans more than one day, then confirm."
+        description="Official date is the raw source date. Observed from/to is the actual time off — edit it when a holiday is postponed or spans more than one day, then confirm."
         title={`Holidays — ${year}`}
       >
         {loading ? (

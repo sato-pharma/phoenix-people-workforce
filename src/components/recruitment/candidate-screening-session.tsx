@@ -99,6 +99,7 @@ import {
   adminRecessedDepthClassName,
   adminThumbBarDepthClassName,
 } from "@/components/admin/admin-design-tokens";
+import { plural } from "@/lib/format/plural";
 
 type LoadedCandidate = {
   profile: CandidateProfile;
@@ -1173,7 +1174,7 @@ export function CandidateScreeningSession({
               <p className="max-w-sm text-xs text-slate-500">
                 {entry.profile.files.length === 0
                   ? "Nothing was attached to this candidate."
-                  : `${entry.profile.files.length} file(s) attached, none of them a CV this viewer can draw.`}
+                  : `${entry.profile.files.length} ${plural(entry.profile.files.length, "file")} attached, none of them a CV this viewer can draw.`}
               </p>
             </div>
           )}

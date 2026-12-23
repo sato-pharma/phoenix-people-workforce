@@ -46,7 +46,7 @@ function compactEgp(value: number) {
 }
 
 function formatKm(value: number) {
-  return `${Math.round(Number.isFinite(value) ? value : 0).toLocaleString()} km`;
+  return `${Math.round(Number.isFinite(value) ? value : 0).toLocaleString("en-US")} km`;
 }
 
 function formatDate(value: string | null | undefined) {
@@ -121,7 +121,7 @@ function TrendTooltip({
         <p key={p.name} className="text-slate-600">
           {p.name === "trips" ? "Trips" : "Expenses"}:{" "}
           <span className="font-medium" style={{ color: p.color }}>
-            {p.name === "trips" ? Number(p.value).toLocaleString() : egp(Number(p.value))}
+            {p.name === "trips" ? Number(p.value).toLocaleString("en-US") : egp(Number(p.value))}
           </span>
         </p>
       ))}
@@ -172,12 +172,12 @@ export function NsmTeamExpensesDashboard({
     {
       label: "Approved Amount",
       value: egp(data.summary.approvedAmount),
-      helper: `${data.summary.approvedTrips.toLocaleString()} approved trips`,
+      helper: `${data.summary.approvedTrips.toLocaleString("en-US")} approved trips`,
     },
     {
       label: "Pending Amount",
       value: egp(data.summary.pendingAmount),
-      helper: `${data.summary.pendingTrips.toLocaleString()} pending trips`,
+      helper: `${data.summary.pendingTrips.toLocaleString("en-US")} pending trips`,
     },
     {
       label: "Avg Cost / Trip",
@@ -413,7 +413,7 @@ export function NsmTeamExpensesDashboard({
                     {dsm.lineName ? <p className="break-words text-phx-sm text-slate-400">{dsm.lineName}</p> : null}
                   </td>
                   <td className="py-2.5 px-3 text-right border-r border-slate-100 text-slate-700">
-                    {dsm.totalTrips.toLocaleString()}
+                    {dsm.totalTrips.toLocaleString("en-US")}
                   </td>
                   <td className="py-2.5 px-3 text-right border-r border-slate-100">
                     <p className="font-medium text-slate-900">{egp(dsm.approvedAmount)}</p>

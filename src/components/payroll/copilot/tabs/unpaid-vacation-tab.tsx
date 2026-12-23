@@ -5,6 +5,7 @@ import { vacationTypeLabel } from "@/lib/vacation/calculations";
 import { useCallback, useEffect, useState } from "react";
 import { LoadingLine } from "@/components/ui/loading-line";
 import { cairoDate } from "@/lib/format/cairo-datetime";
+import { plural } from "@/lib/format/plural";
 
 type UnpaidVacationCandidate = {
   requestId: string;
@@ -140,8 +141,8 @@ export function UnpaidVacationTab({ runId }: { runId: string }) {
           </p>
         ) : row.remainingSalaryDays > 0 ? (
           <p className="px-2 text-phx-xs text-amber-700">
-            Partial: {row.balanceDaysToConsume} day(s) from balance +{" "}
-            {egp(row.remainingSalaryDeductionAmount)} ({row.remainingSalaryDays} day(s)) from salary.
+            Partial: {row.balanceDaysToConsume} {plural(row.balanceDaysToConsume, "day")} from balance +{" "}
+            {egp(row.remainingSalaryDeductionAmount)} ({row.remainingSalaryDays} {plural(row.remainingSalaryDays, "day")}) from salary.
           </p>
         ) : null}
 
@@ -160,8 +161,8 @@ export function UnpaidVacationTab({ runId }: { runId: string }) {
               Defer to future balance
             </button>
             <p className="px-2 text-phx-xs text-amber-700">
-              {row.balanceDaysToConsume > 0 ? `${row.balanceDaysToConsume} day(s) now, ` : ""}
-              {row.unpaidDays - row.balanceDaysToConsume} day(s) will be deferred to future balance.
+              {row.balanceDaysToConsume > 0 ? `${row.balanceDaysToConsume} ${plural(row.balanceDaysToConsume, "day")} now, ` : ""}
+              {row.unpaidDays - row.balanceDaysToConsume} {plural(row.unpaidDays - row.balanceDaysToConsume, "day")} will be deferred to future balance.
             </p>
           </div>
         )}
@@ -214,7 +215,7 @@ export function UnpaidVacationTab({ runId }: { runId: string }) {
                 {vacationTypeLabel(row.vacationType)} · {cairoDate(row.startDate)} → {cairoDate(row.endDate)}
               </p>
               <p className="text-xs text-slate-700">
-                {row.unpaidDays} unpaid day(s) · salary deduction{" "}
+                {row.unpaidDays} unpaid {plural(row.unpaidDays, "day")} · salary deduction{" "}
                 <span className="font-medium text-slate-900">{egp(row.salaryDeductionAmount)}</span>
               </p>
               {decisionPanel(row)}

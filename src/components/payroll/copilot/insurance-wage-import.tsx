@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { plural } from "@/lib/format/plural";
 
 type Issue = { row: number; message: string };
 type Unmatched = { hrId: string; wage: number };
@@ -151,7 +152,7 @@ export function InsuranceWageImport() {
                 disabled={busy || preview.matchedCount === 0}
                 className="bg-orange-500 px-5 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
               >
-                Apply to {preview.matchedCount} employee(s)
+                Apply to {preview.matchedCount} {plural(preview.matchedCount, "employee")}
               </button>
             </div>
           </section>
@@ -159,7 +160,7 @@ export function InsuranceWageImport() {
 
         {applied ? (
           <div className="border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-            Updated {applied.updated} employee(s).{" "}
+            Updated {applied.updated} {plural(applied.updated, "employee")}.{" "}
             {applied.unmatchedCount > 0 ? `${applied.unmatchedCount} HR_ID(s) were unmatched and skipped. ` : ""}
             {applied.failed.length > 0 ? `${applied.failed.length} failed.` : "No failures."}
           </div>

@@ -30,6 +30,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { codeOrWords, humanizeCode } from "@/lib/format/code-label";
+import { plural } from "@/lib/format/plural";
 
 // Mirrors the server-side `emailTemplateCategories` order in
 // src/lib/email-templates/service.ts (a plain string list, kept separate rather than
@@ -821,7 +822,7 @@ export function EmailTemplateManager({
                       <div className={cn("mt-4 flex items-center gap-2 rounded-lg px-3 py-2", template.sentCount > 0 ? "bg-[#F0FDF4]" : "bg-phx-paper")}>
                         <Send className={cn("h-3.5 w-3.5", template.sentCount > 0 ? "text-[#166534]" : "text-phx-ink-faint")} />
                         <span className={cn("text-xs font-black", template.sentCount > 0 ? "text-[#166534]" : "text-phx-ink-soft")}>
-                          {template.sentCount.toLocaleString()} fired
+                          {template.sentCount.toLocaleString("en-US")} fired
                         </span>
                         {template.lastSentAt ? (
                           <span className="text-xs font-bold text-phx-ink-faint">· last {new Date(template.lastSentAt).toLocaleDateString("en-GB", { timeZone: PHOENIX_BUSINESS_TIME_ZONE })}</span>
@@ -856,7 +857,7 @@ export function EmailTemplateManager({
                   <div className="flex items-center gap-2 rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2">
                     <Send className="h-3.5 w-3.5 text-[#166534]" />
                     <span className="text-xs font-black text-[#166534]">
-                      {draft.sentCount.toLocaleString()} fired{draft.lastSentAt ? ` · last ${new Date(draft.lastSentAt).toLocaleDateString("en-GB", { timeZone: PHOENIX_BUSINESS_TIME_ZONE })}` : ""}
+                      {draft.sentCount.toLocaleString("en-US")} fired{draft.lastSentAt ? ` · last ${new Date(draft.lastSentAt).toLocaleDateString("en-GB", { timeZone: PHOENIX_BUSINESS_TIME_ZONE })}` : ""}
                     </span>
                   </div>
                   <div className="flex items-center gap-3 rounded-full border border-phx-line bg-phx-paper px-3 py-2">
@@ -1234,7 +1235,7 @@ function RecipientPreview({ validation }: { validation: ValidationState }) {
         <RecipientList label="BCC" recipients={validation.simulation.bcc} />
       </div>
       <p className="text-xs font-bold text-phx-ink-soft">
-        {validation.simulation.diagnostics.finalRecipientCount} final recipient(s). {validation.duplicateRecipientsRemoved} duplicate(s) removed by backend.
+        {validation.simulation.diagnostics.finalRecipientCount} final {plural(validation.simulation.diagnostics.finalRecipientCount, "recipient")}. {validation.duplicateRecipientsRemoved} {plural(validation.duplicateRecipientsRemoved, "duplicate")} removed by backend.
       </p>
     </div>
   );

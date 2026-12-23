@@ -8,6 +8,7 @@ import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import { writeAuditLog } from "@/lib/admin/audit";
 import { forceLogoutUser } from "@/lib/activity/service";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
+import { plural } from "@/lib/format/plural";
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
@@ -33,14 +34,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const result = await forceLogoutUser(hrId, reason);
     const phoneSummary = result.phonePush
-      ? `phone app notifications stopped on ${result.phonePush.stopped} phone(s)${result.phonePush.failed ? `, not stopped on ${result.phonePush.failed}` : ""}`
+      ? `phone app notifications stopped on ${result.phonePush.stopped} ${plural(result.phonePush.stopped, "phone")}${result.phonePush.failed ? `, not stopped on ${result.phonePush.failed}` : ""}`
       : "phone app notifications could not be stopped";
 
     await writeAuditLog({
       actorLoginId: access.loginId ?? null,
       entityType: "user_activity_access",
       entityId: hrId,
-      summary: `Force-logout: revoked ${result.revokedCount} session(s) for ${hrId}; ${phoneSummary}. Reason: ${reason}`,
+      summary: `Force-logout: revoked ${result.revokedCount} ${plural(result.revokedCount, "session")} for ${hrId}; ${phoneSummary}. Reason: ${reason}`,
     });
 
     return NextResponse.json({ ok: true, phonePush: result.phonePush, revokedCount: result.revokedCount });

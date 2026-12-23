@@ -694,7 +694,7 @@ export function WeeklyUploadWorkspace({
               {verifying ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-phx-accent" />}
               {verifying ? "Analyzing…" : verifyResult ? "Re-run verification" : "Run AI verification"}
             </button>
-            {!filesReady && <span className="text-xs font-medium text-phx-ink-faint">Pick the file(s) above first.</span>}
+            {!filesReady && <span className="text-xs font-medium text-phx-ink-faint">Pick the files above first.</span>}
           </div>
 
           {verifyError && (

@@ -22,7 +22,7 @@ const ACTION_LABEL: Record<string, string> = { add: "created", edit: "saved", de
 function when(iso: string): string {
   if (!iso) return "";
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("en-US");
 }
 
 export function MappingAuditHistory({ entityType, distributorCode }: { entityType: string; distributorCode?: string | null }) {

@@ -377,7 +377,7 @@ export function DatabaseValidationTab({
                 })}
               </div>
               <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
-                <span>{customers.length.toLocaleString()} customer{customers.length === 1 ? "" : "s"}</span>
+                <span>{customers.length.toLocaleString("en-US")} customer{customers.length === 1 ? "" : "s"}</span>
                 {pages > 1 ? (
                   <div className="flex items-center gap-2">
                     <button className="border border-phx-line px-2 py-1 font-semibold disabled:opacity-40" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))} type="button">Prev</button>

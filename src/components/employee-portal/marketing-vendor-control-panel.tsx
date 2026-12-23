@@ -16,6 +16,7 @@ import { FormError } from "@/components/ui/form-kit";
 import { LoadingSpinner } from "@/components/ui/loading-state";
 import type { MarketingVendorControlRow } from "@/lib/marketing-requests/vendor-control";
 import { askConfirm } from "@/components/ui/ask";
+import { plural } from "@/lib/format/plural";
 
 /**
  * Allow or hide a marketing vendor (owner, 2026-11-03). The counts sit in the row and in the confirmation,
@@ -27,11 +28,11 @@ function confirmationFor(vendor: MarketingVendorControlRow, active: boolean): st
   if (active) {
     return (
       `Allow ${vendor.name}?\n\nIt appears in the Vendor picker straight away. `
-      + `${vendor.codesWaiting.toLocaleString("en-US")} waiting code(s) load at the next nightly sync, 02:47 Cairo.`
+      + `${vendor.codesWaiting.toLocaleString("en-US")} waiting ${plural(vendor.codesWaiting, "code")} load at the next nightly sync, 02:47 Cairo.`
     );
   }
   return (
-    `Hide ${vendor.name}?\n\nIt leaves the Vendor picker. Its ${vendor.codesLoaded.toLocaleString("en-US")} code(s) are kept.`
+    `Hide ${vendor.name}?\n\nIt leaves the Vendor picker. Its ${vendor.codesLoaded.toLocaleString("en-US")} ${plural(vendor.codesLoaded, "code")} are kept.`
   );
 }
 

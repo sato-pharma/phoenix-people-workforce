@@ -105,7 +105,7 @@ export function WrongTownFinder({ distributors }: { distributors: SalesDistribut
     <div className="space-y-1 text-xs text-phx-ink-soft">
       <p>
         {r.sales === null ? "Sales could not be read."
-          : r.sales.rows > 0 ? `${r.sales.rows.toLocaleString()} sale rows in ${r.sales.months} ${r.sales.months === 1 ? "month" : "months"}. On Move, published months stay as they are and unpublished months follow overnight.`
+          : r.sales.rows > 0 ? `${r.sales.rows.toLocaleString("en-US")} sale rows in ${r.sales.months} ${r.sales.months === 1 ? "month" : "months"}. On Move, published months stay as they are and unpublished months follow overnight.`
           : "No sales on file."}
       </p>
       {r.twins === null ? <p>The other Ibn Sina copies could not be read.</p> : null}
@@ -130,8 +130,8 @@ export function WrongTownFinder({ distributors }: { distributors: SalesDistribut
       <div className="flex flex-wrap items-center gap-2 text-sm text-phx-ink-soft">
         {scanning ? <Loader2 className="h-4 w-4 animate-spin text-phx-accent" /> : null}
         <span>
-          {done ? `All ${scanned.toLocaleString()} mappings read.` : `${scanned.toLocaleString()} mappings read so far.`}{" "}
-          {rows.length.toLocaleString()} {rows.length === 1 ? "needs" : "need"} a ruling.
+          {done ? `All ${scanned.toLocaleString("en-US")} mappings read.` : `${scanned.toLocaleString("en-US")} mappings read so far.`}{" "}
+          {rows.length.toLocaleString("en-US")} {rows.length === 1 ? "needs" : "need"} a ruling.
         </span>
         {error && !scanning && !done ? <Button className="h-8" onClick={() => { setScanning(true); setError(null); void walk(); }} type="button" variant="secondary">Carry on reading</Button> : null}
       </div>

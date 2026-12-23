@@ -160,7 +160,7 @@ export function BrickCoverageRepTable({
           >
             <PortalRecordFields
               fields={[
-                { label: "Units in territory", value: row.unitsInTerritory.toLocaleString() },
+                { label: "Units in territory", value: row.unitsInTerritory.toLocaleString("en-US") },
                 { label: "Bricks selling", value: `${row.bricksCovered} / ${row.bricksWithSales}` },
                 {
                   label: "Bricks covered",
@@ -174,7 +174,7 @@ export function BrickCoverageRepTable({
                     </span>
                   ),
                 },
-                { label: "Check-ins", value: row.checkins.toLocaleString() },
+                { label: "Check-ins", value: row.checkins.toLocaleString("en-US") },
               ]}
             />
           </PortalRecordCard>
@@ -218,7 +218,7 @@ export function BrickCoverageRepTable({
                   <td className="px-3 py-2">
                     <CoverageBar value={row.salesCoveragePct} />
                   </td>
-                  <td className="px-3 py-2 text-right font-semibold text-slate-900">{row.unitsInTerritory.toLocaleString()}</td>
+                  <td className="px-3 py-2 text-right font-semibold text-slate-900">{row.unitsInTerritory.toLocaleString("en-US")}</td>
                   <td className="px-3 py-2 text-right text-slate-600">
                     {row.bricksCovered} / {row.bricksWithSales}
                   </td>
@@ -226,7 +226,7 @@ export function BrickCoverageRepTable({
                   <td className={`px-3 py-2 text-right font-bold ${row.offTerritoryBricks > 0 ? "text-amber-700" : "text-slate-400"}`}>
                     {row.offTerritoryBricks}
                   </td>
-                  <td className="px-3 py-2 text-right text-slate-600">{row.checkins.toLocaleString()}</td>
+                  <td className="px-3 py-2 text-right text-slate-600">{row.checkins.toLocaleString("en-US")}</td>
                 </tr>
               ))}
             </tbody>
@@ -283,12 +283,12 @@ export function BrickCoverageBlindSpotTable({ monthLabel, rows }: { monthLabel: 
           <PortalRecordCard
             accent={row.pctOfRepSales >= 25 ? "rose" : "slate"}
             meta={`${row.repName} · ${row.line} · ${row.areaName}`}
-            status={<span className="text-sm font-black text-slate-900">{row.units.toLocaleString()}</span>}
+            status={<span className="text-sm font-black text-slate-900">{row.units.toLocaleString("en-US")}</span>}
             title={row.brickName}
           >
             <PortalRecordFields
               fields={[
-                { label: "Units sold there", value: row.units.toLocaleString() },
+                { label: "Units sold there", value: row.units.toLocaleString("en-US") },
                 {
                   label: "Of their sales",
                   value: (
@@ -332,7 +332,7 @@ export function BrickCoverageBlindSpotTable({ monthLabel, rows }: { monthLabel: 
                   </td>
                   <td className="break-words px-3 py-2 font-semibold text-slate-900">{row.brickName}</td>
                   <td className="break-words px-3 py-2 text-slate-600">{row.areaName}</td>
-                  <td className="px-3 py-2 text-right font-bold text-slate-900">{row.units.toLocaleString()}</td>
+                  <td className="px-3 py-2 text-right font-bold text-slate-900">{row.units.toLocaleString("en-US")}</td>
                   <td className={`px-3 py-2 text-right font-black ${row.pctOfRepSales >= 25 ? "text-rose-700" : "text-slate-600"}`}>
                     {row.pctOfRepSales}%
                   </td>

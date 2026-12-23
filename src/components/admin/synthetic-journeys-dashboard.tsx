@@ -15,6 +15,7 @@ import type {
   SyntheticJourneyRunSummary,
 } from "@/lib/synthetic-journeys/service";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
+import { plural } from "@/lib/format/plural";
 
 const STATUS_TONE: Record<string, string> = {
   passed: "bg-emerald-50 text-emerald-700",
@@ -57,8 +58,8 @@ function formatDuration(ms: number): string {
 function buildDeveloperHandoffText(result: SyntheticJourneyResultRow): string {
   const evidenceParts: string[] = [];
   if (result.screenshotPath) evidenceParts.push(`Screenshot: ${result.screenshotPath}`);
-  if (result.consoleErrors.length) evidenceParts.push(`${result.consoleErrors.length} console error(s)`);
-  if (result.networkErrors.length) evidenceParts.push(`${result.networkErrors.length} network error(s)`);
+  if (result.consoleErrors.length) evidenceParts.push(`${result.consoleErrors.length} console ${plural(result.consoleErrors.length, "error")}`);
+  if (result.networkErrors.length) evidenceParts.push(`${result.networkErrors.length} network ${plural(result.networkErrors.length, "error")}`);
 
   return [
     `Problem:`,

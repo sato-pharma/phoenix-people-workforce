@@ -69,7 +69,7 @@ export async function GET(request: Request) {
 
     const buffer = await buildPhoenixTableWorkbook({
       title: "Outstation Expense Command Center",
-      subtitle: `${data.windowLabel} · ${rows.length.toLocaleString()} rows · exported ${cairoDateTimeSortable(new Date().toISOString())} Cairo`,
+      subtitle: `${data.windowLabel} · ${rows.length.toLocaleString("en-US")} rows · exported ${cairoDateTimeSortable(new Date().toISOString())} Cairo`,
       sheetName: "Outstation Expenses",
       columns: COLUMNS,
       rows,

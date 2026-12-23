@@ -23,6 +23,7 @@ import type {
   SourceOfSalesProduct,
   SourceOfSalesProductInput,
 } from "@/lib/sales/monthly-distributor-import";
+import { cairoDateTime } from "@/lib/format/cairo-datetime";
 
 type ProductFormState = {
   active: boolean;
@@ -550,7 +551,7 @@ export function SourceOfSalesProductsTab({
                             .join(" · ") || "—"}
                         </span>
                         <span className="block text-xs lg:hidden">
-                          {`Created ${product.createdAt ? new Date(product.createdAt).toLocaleString() : "—"} · Updated ${product.updatedAt ? new Date(product.updatedAt).toLocaleString() : "—"}`}
+                          {`Created ${product.createdAt ? cairoDateTime(product.createdAt) : "—"} · Updated ${product.updatedAt ? cairoDateTime(product.updatedAt) : "—"}`}
                         </span>
                       </td>
                       <td className={tableCellClassName}>{formatCurrency(product.factoryPrice)}</td>
@@ -577,9 +578,9 @@ export function SourceOfSalesProductsTab({
                         </Badge>
                       </td>
                       <td className={`${tableCellClassName} hidden lg:table-cell`}>
-                        <span className="block">{product.createdAt ? new Date(product.createdAt).toLocaleString() : "—"}</span>
+                        <span className="block">{product.createdAt ? cairoDateTime(product.createdAt) : "—"}</span>
                         <span className="block text-xs text-phx-ink-faint">
-                          {product.updatedAt ? new Date(product.updatedAt).toLocaleString() : "—"}
+                          {product.updatedAt ? cairoDateTime(product.updatedAt) : "—"}
                         </span>
                       </td>
                       <td className={tableCellClassName}>

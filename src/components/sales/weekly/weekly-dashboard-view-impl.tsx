@@ -732,7 +732,7 @@ function WeekMarks({ row }: { row: WeeklyDashboard["weekComparison"][number] }) 
       {row.spansGap ? (
         <span
           className="inline-flex items-center bg-[#FEF3C7] px-1.5 py-0.5 text-phx-sm font-bold uppercase tracking-wide text-[#92400E]"
-          title="An earlier week of this month was never uploaded, so this week's figure spans the missing week(s) — it is not a true single-week value."
+          title="An earlier week of this month was never uploaded, so this week's figure spans the missing weeks — it is not a true single-week value."
         >
           Spans gap
         </span>

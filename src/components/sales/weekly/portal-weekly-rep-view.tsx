@@ -222,7 +222,7 @@ export function PortalWeeklyRepView({ data }: { data: PortalWeeklyRepSales }) {
             <Notice>
               {`${gapWeeks.length === 1 ? "Week" : "Weeks"} ${gapWeeks.join(", ")} ${
                 gapWeeks.length === 1 ? "carries" : "carry"
-              } sales from a branch that sent no sheet for the week before, so the figure also holds the week(s) it skipped and reads high. It is marked with a dotted amber line and is never counted as your best week.`}
+              } sales from a branch that sent no sheet for the week before, so the figure also holds the weeks it skipped and reads high. It is marked with a dotted amber line and is never counted as your best week.`}
             </Notice>
           ) : null}
 

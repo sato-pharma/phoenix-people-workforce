@@ -14,6 +14,7 @@ import {
 import { Card } from "@/components/ui/card";
 import { resolveVisitTypeLabel } from "@/lib/crm/visit-types";
 import { cairoDate } from "@/lib/format/cairo-datetime";
+import { plural } from "@/lib/format/plural";
 
 /**
  * The visit's type, as a human reads it.
@@ -239,7 +240,7 @@ export function FieldWorkforceVisitsView({
       {!loading && !error ? <FieldWorkforceRouteMap checkins={checkins} route={route} /> : null}
 
       <p className="text-xs font-semibold text-slate-400">
-        {visits.length} visit(s) &middot; {checkins.length} GPS check-in(s) &middot; read live from Phoenix CRM (the iReports360 archive before the team&apos;s start) &middot; read-only.
+        {visits.length} {plural(visits.length, "visit")} &middot; {checkins.length} {plural(checkins.length, "GPS check-in")} &middot; read live from Phoenix CRM (the iReports360 archive before the team&apos;s start) &middot; read-only.
       </p>
     </div>
   );

@@ -1112,7 +1112,7 @@ export function ActivityControlDashboard({
               {overview.excludedAccounts
                 .map(
                   (account) =>
-                    `${account.name} — ${account.sessions.toLocaleString()} ${account.sessions === 1 ? "session" : "sessions"}, ${account.pageViews.toLocaleString()} page ${account.pageViews === 1 ? "view" : "views"}`,
+                    `${account.name} — ${account.sessions.toLocaleString("en-US")} ${account.sessions === 1 ? "session" : "sessions"}, ${account.pageViews.toLocaleString("en-US")} page ${account.pageViews === 1 ? "view" : "views"}`,
                 )
                 .join(" · ")}
               . These are left out of every figure on this page.

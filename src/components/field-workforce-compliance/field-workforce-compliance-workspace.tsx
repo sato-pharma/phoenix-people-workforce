@@ -57,6 +57,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { HeadOfficeAttendancePanel } from "@/components/field-workforce-compliance/head-office-attendance-panel";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { complianceLabel } from "@/lib/field-workforce-compliance/compliance-label";
+import { plural } from "@/lib/format/plural";
 
 
 type LiveMonthsListResponse = {
@@ -651,7 +652,7 @@ function ValidationIssues({
               {issue.rowNumber ? `Row ${issue.rowNumber}: ` : ""}{issue.message}
             </p>
           ))}
-          {issues.length > 4 ? <p>{issues.length - 4} more issue(s) in Diagnostics.</p> : null}
+          {issues.length > 4 ? <p>{issues.length - 4} more {plural(issues.length - 4, "issue")} in Diagnostics.</p> : null}
         </div>
       </div>
     </AdminCallout>
@@ -982,7 +983,7 @@ function EmployeeTrendStrip({ hrId }: { hrId: string }) {
                 point.highSeverityCount > 0 ? "bg-rose-400" : point.compliancePercent >= 75 ? "bg-emerald-400" : point.compliancePercent >= 50 ? "bg-amber-400" : "bg-rose-300",
               )}
               style={{ height: `${Math.max(6, Math.round(point.compliancePercent))}px` }}
-              title={`${point.monthKey}: ${point.compliancePercent}% compliance, ${point.noActivityCandidates} no-activity day(s)${point.highSeverityCount > 0 ? ", High severity" : ""}`}
+              title={`${point.monthKey}: ${point.compliancePercent}% compliance, ${point.noActivityCandidates} no-activity ${plural(point.noActivityCandidates, "day")}${point.highSeverityCount > 0 ? ", High severity" : ""}`}
             />
             <span className="text-phx-2xs font-bold text-slate-500">{point.monthKey.slice(5)}</span>
           </div>

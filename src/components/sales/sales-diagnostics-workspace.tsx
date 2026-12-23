@@ -11,6 +11,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import type { SalesDistributorEntry } from "@/lib/sales/distributor-registry";
 import { importDiagnosticsVerdict } from "@/lib/sales/import-diagnostics-verdict";
 import { cn } from "@/lib/utils";
+import { plural } from "@/lib/format/plural";
 
 type Props = { distributors: SalesDistributorEntry[] };
 
@@ -133,17 +134,17 @@ export function SalesDiagnosticsWorkspace({ distributors }: Props) {
               <div className="flex flex-wrap gap-2 text-xs font-bold">
                 <span className="rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-1 text-[#166534]">{analyze.reconciliation.rowsRead ? Math.round((analyze.reconciliation.rowsCoded / analyze.reconciliation.rowsRead) * 100) : 0}% recognized</span>
                 <span className="rounded-full border border-phx-line bg-[#FCFDFE] px-3 py-1 text-phx-ink">{analyze.reconciliation.rowsRead} rows</span>
-                <span className="rounded-full border border-phx-line bg-[#FCFDFE] px-3 py-1 text-phx-ink">qty {analyze.reconciliation.totalQty.toLocaleString()}</span>
-                <span className="rounded-full border border-phx-line bg-[#FCFDFE] px-3 py-1 text-phx-ink">value {Math.round(analyze.reconciliation.totalValue).toLocaleString()}</span>
+                <span className="rounded-full border border-phx-line bg-[#FCFDFE] px-3 py-1 text-phx-ink">qty {analyze.reconciliation.totalQty.toLocaleString("en-US")}</span>
+                <span className="rounded-full border border-phx-line bg-[#FCFDFE] px-3 py-1 text-phx-ink">value {Math.round(analyze.reconciliation.totalValue).toLocaleString("en-US")}</span>
                 {unknowns > 0 ? <span className="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-rose-700">{unknowns} unmapped</span> : null}
               </div>
               {/* The green verdict needs BOTH clean. Strict-check errors used to be rendered only in
                   the box below and had no say here, so a file with zero unmapped items and a dozen
                   errors was told it "would import cleanly". */}
               {verdict === "danger" ? (
-                <AdminCallout tone="danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>{analyze.validation?.errorCount} strict-check error(s) — this file would NOT import cleanly. See Strict checks below.</span></AdminCallout>
+                <AdminCallout tone="danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>{analyze.validation?.errorCount} strict-check {plural(analyze.validation?.errorCount, "error")} — this file would NOT import cleanly. See Strict checks below.</span></AdminCallout>
               ) : verdict === "warning" ? (
-                <AdminCallout tone="warning"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>{unknowns} unmapped item(s) would block import. Fix them in <Link className="font-semibold text-phx-accent-press underline" href="/sales/mapping-database">Mapping Database</Link>.</span></AdminCallout>
+                <AdminCallout tone="warning"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>{unknowns} unmapped {plural(unknowns, "item")} would block import. Fix them in <Link className="font-semibold text-phx-accent-press underline" href="/sales/mapping-database">Mapping Database</Link>.</span></AdminCallout>
               ) : (
                 <AdminCallout tone="success"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /><span>Fully recognized — this file would import cleanly{analyze.needsPeriod ? " (pick a period — no date column)" : ""}.</span></AdminCallout>
               )}

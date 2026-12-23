@@ -14,6 +14,7 @@ import type { TelegramModulePolicy } from "@/lib/notifications/telegram-governan
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { humanizeCode } from "@/lib/format/code-label";
 import { PHOENIX_BUSINESS_TIME_ZONE } from "@/lib/i18n/format";
+import { plural } from "@/lib/format/plural";
 
 
 type TelegramAdminData = {
@@ -635,7 +636,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
                   <td className="min-w-0 break-words px-3 py-3 text-xs text-slate-600">{delivery.recipient ?? "—"}</td>
                   <td className="min-w-0 break-words px-3 py-3">
                     <span className={`rounded border px-2 py-1 text-xs font-bold ${badgeClass(delivery.status)}`}>{humanizeCode(delivery.status)}</span>
-                    <p className="mt-2 text-xs font-semibold text-slate-700">{delivery.attempts} attempt(s)</p>
+                    <p className="mt-2 text-xs font-semibold text-slate-700">{delivery.attempts} {plural(delivery.attempts, "attempt")}</p>
                   </td>
                   <td className="min-w-0 break-words px-3 py-3 text-xs text-slate-600">
                     <p>Next retry {formatDate(delivery.nextAttemptAt)}</p>
@@ -670,7 +671,7 @@ export function TelegramAdminControlCenter({ canGovern, canUpdate, initialData }
                 </div>
                 <span className={`rounded border px-2 py-1 text-xs font-bold ${badgeClass(delivery.status)}`}>{humanizeCode(delivery.status)}</span>
               </div>
-              <p className="text-xs text-slate-600">To {delivery.recipient ?? "—"} · {delivery.attempts} attempt(s)</p>
+              <p className="text-xs text-slate-600">To {delivery.recipient ?? "—"} · {delivery.attempts} {plural(delivery.attempts, "attempt")}</p>
               <p className="text-xs text-slate-600">Next retry {formatDate(delivery.nextAttemptAt)}</p>
               <p className="text-xs text-slate-600">{delivery.providerError ?? "No provider error"}</p>
               <button

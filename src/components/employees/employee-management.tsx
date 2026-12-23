@@ -91,6 +91,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { CrmWorkAfterWarning, dayBefore } from "@/components/resignations/crm-work-after-warning";
+import { plural } from "@/lib/format/plural";
 
 
 type EmployeeManagementProps = {
@@ -2623,7 +2624,7 @@ export function EmployeeManagement({
         } updated, ${payload.accessUsersCreated ?? 0} access accounts added${
           payload.accessUsersFailed ? `, ${payload.accessUsersFailed} access accounts need review` : ""
         }${
-          payload.blockedRows ? `, ${payload.blockedRows} row(s) skipped (fix and re-upload to apply them)` : ""
+          payload.blockedRows ? `, ${payload.blockedRows} ${plural(payload.blockedRows, "row")} skipped (fix and re-upload to apply them)` : ""
         }.`,
       );
     } catch {

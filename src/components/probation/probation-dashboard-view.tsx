@@ -14,6 +14,7 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { plural } from "@/lib/format/plural";
 
 // CEO exception dashboard: exception-first table of active probation cases with filters, search,
 // and sorting. Risk is shown as colour + TEXT LABEL (accessibility). Each row links to the live
@@ -296,7 +297,7 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
                       {row.finalScore ?? row.provisionalScore ?? "—"}
                       {row.contradictionsCount > 0 && <span className="ml-1 text-xs text-amber-600">⚠{row.contradictionsCount}</span>}
                       {row.openActions > 0 && (
-                        <span className="ml-1 text-xs text-blue-600" title={`${row.openActions} open development action(s)`}>&bull;{row.openActions} act</span>
+                        <span className="ml-1 text-xs text-blue-600" title={`${row.openActions} open development ${plural(row.openActions, "action")}`}>&bull;{row.openActions} act</span>
                       )}
                     </td>
                     <td className="px-3 py-2">

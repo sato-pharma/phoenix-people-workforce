@@ -198,7 +198,7 @@ function CustomersTab({ distributorCode, bricks }: { distributorCode: string; br
           value={search}
         />
         <Button className="h-9" onClick={() => void load(0, search, sourceFilter)} type="button" variant="secondary">Search</Button>
-        <span className="text-xs text-phx-ink-soft">{total.toLocaleString()} mapped</span>
+        <span className="text-xs text-phx-ink-soft">{total.toLocaleString("en-US")} mapped</span>
         <span className="ml-2 inline-flex items-center gap-1">
           {SOURCE_FILTERS.map((f) => (
             <button
@@ -274,7 +274,7 @@ function CustomersTab({ distributorCode, bricks }: { distributorCode: string; br
       </div>
 
       <div className="flex items-center justify-between text-xs text-phx-ink-soft">
-        <span>Showing {rows.length ? offset + 1 : 0}–{offset + rows.length} of {total.toLocaleString()}</span>
+        <span>Showing {rows.length ? offset + 1 : 0}–{offset + rows.length} of {total.toLocaleString("en-US")}</span>
         <div className="flex gap-2">
           <Button className="h-8" disabled={offset === 0 || loading} onClick={() => void load(Math.max(0, offset - PAGE), search, sourceFilter)} type="button" variant="secondary">Prev</Button>
           <Button className="h-8" disabled={offset + PAGE >= total || loading} onClick={() => void load(offset + PAGE, search, sourceFilter)} type="button" variant="secondary">Next</Button>

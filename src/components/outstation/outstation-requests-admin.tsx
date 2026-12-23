@@ -59,6 +59,7 @@ import {
   PortalRecordFields,
 } from "@/components/employee-portal/portal-primitives";
 import { askConfirm, askText } from "@/components/ui/ask";
+import { plural } from "@/lib/format/plural";
 
 
 type AdminAction = "approve" | "delete" | "fill-distance" | "reject";
@@ -373,7 +374,7 @@ function RequestDetailsModal({
               it too — that screen puts facts here, and these are facts. */}
           <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
             <Fact label="Expense type" value={formatStatus(request.expenseType)} />
-            <Fact label="Trip" value={request.sameDayTrip ? "Same-day" : `${request.overnightDays} night(s)`} />
+            <Fact label="Trip" value={request.sameDayTrip ? "Same-day" : `${request.overnightDays} ${plural(request.overnightDays, "night")}`} />
             <Fact label="Start" value={formatDate(request.tripStartDate)} />
             <Fact label="End" value={formatDate(request.tripEndDate)} />
             <Fact label="Transport" value={formatStatus(request.transportationType)} />

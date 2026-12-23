@@ -155,6 +155,7 @@ import {
 import type { DoctorFrequencyStatus } from "@/lib/crm/phoenix-kpi-rules";
 import type { KpiTrend } from "@/lib/crm/kpis-trend";
 import { KPI_TREND_METRICS, KPI_TREND_SCALES, type KpiTrendMetric, type KpiTrendScale } from "@/lib/crm/kpis-trend-options";
+import { plural } from "@/lib/format/plural";
 
 /**
  * The KPIs board — Summary, Call Rate, Coverage and Frequency over one rep list.
@@ -1351,7 +1352,7 @@ function CallRateTable({ context, rows }: { context: ViewContext; rows: KpiRepRo
               {Math.round(row.campaignShare * 100)}%
               <span className="mt-0.5 block text-phx-xs font-semibold leading-4 text-slate-500">
                 {row.campaignCalls} calls
-                {!phoenix && row.campaignOnlyDays > 0 ? ` · ${row.campaignOnlyDays} day(s) campaign only` : ""}
+                {!phoenix && row.campaignOnlyDays > 0 ? ` · ${row.campaignOnlyDays} ${plural(row.campaignOnlyDays, "day")} campaign only` : ""}
               </span>
               {/* Its own line with its own label, never concatenated onto the Campaign caption above —
                   rule 10 (owner, 2026-09-20) requires this identified on its own, never read as part
@@ -3782,7 +3783,7 @@ export function KpisBoardView({
               <KpiTile
                 caption={
                   board.holidayDays > 0
-                    ? `Sat–Wed · ${board.holidayDays} national holiday(s) removed`
+                    ? `Sat–Wed · ${board.holidayDays} national ${plural(board.holidayDays, "holiday")} removed`
                     : "Sat–Wed"
                 }
                 label="Working days"
@@ -3794,7 +3795,7 @@ export function KpisBoardView({
                   // "2 working days" alone reads as a footnote; "2 of 22" is the fact that makes the
                   // two percentages below it legible. Same numbers, and the holiday note is kept.
                   board.holidayDays > 0
-                    ? `${board.workingDays} of ${board.workingDaysInWindow} working days · ${board.holidayDays} national holiday(s) removed`
+                    ? `${board.workingDays} of ${board.workingDaysInWindow} working days · ${board.holidayDays} national ${plural(board.holidayDays, "holiday")} removed`
                     : `${board.workingDays} of ${board.workingDaysInWindow} working days · Sat–Wed`
                 }
                 label={filtered ? "Medical reps shown" : "Medical reps in reach"}
@@ -3908,7 +3909,7 @@ export function KpisBoardView({
                       Clear the filters
                     </Link>
                   }
-                  message={`No rep in your reach matches every filter you have applied. Your scope holds ${board.scopedReps} rep(s) in this period.`}
+                  message={`No rep in your reach matches every filter you have applied. Your scope holds ${board.scopedReps} ${plural(board.scopedReps, "rep")} in this period.`}
                   title="No reps match these filters."
                 />
               ) : (

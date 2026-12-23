@@ -28,6 +28,7 @@ import type {
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { humanizeCode } from "@/lib/format/code-label";
+import { plural } from "@/lib/format/plural";
 
 
 type FilterState = {
@@ -340,7 +341,7 @@ export function SystemCleanupCenter({
 
           <div className="flex flex-col gap-3 border-b border-slate-200 px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="text-sm font-semibold text-slate-600">
-              {safeSelectedTargets.length} selected safe record(s)
+              {safeSelectedTargets.length} selected safe {plural(safeSelectedTargets.length, "record")}
             </div>
             <div className="flex flex-wrap gap-2">
               <Button

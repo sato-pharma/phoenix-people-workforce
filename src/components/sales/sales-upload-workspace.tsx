@@ -25,6 +25,7 @@ import { periodToAutoFill } from "@/lib/sales/upload-period-autofill";
 import { resolveVerificationStep } from "@/lib/sales/upload-verification-step";
 import { cn } from "@/lib/utils";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { plural } from "@/lib/format/plural";
 
 export type MapOption = { code: string; name: string };
 type Props = {
@@ -351,9 +352,9 @@ function ValidationPanel({ report }: { report: ValidationReport }) {
   const order: Severity[] = ["error", "warning", "info"];
   const sorted = [...report.findings].sort((a, b) => order.indexOf(a.severity) - order.indexOf(b.severity));
   const headline = report.errorCount > 0
-    ? { tone: "border-rose-200 bg-rose-50 text-rose-700", text: `${report.errorCount} issue(s) block this upload — resolve below.` }
+    ? { tone: "border-rose-200 bg-rose-50 text-rose-700", text: `${report.errorCount} ${plural(report.errorCount, "issue")} block this upload — resolve below.` }
     : report.warningCount > 0
-      ? { tone: "border-amber-200 bg-amber-50 text-amber-800", text: `${report.warningCount} warning(s) — review, but you can still import.` }
+      ? { tone: "border-amber-200 bg-amber-50 text-amber-800", text: `${report.warningCount} ${plural(report.warningCount, "warning")} — review, but you can still import.` }
       : { tone: "border-emerald-200 bg-emerald-50 text-emerald-700", text: "Strict validation passed — no warnings." };
   return (
     <div className="space-y-2 rounded-xl border border-phx-line p-3">
@@ -372,10 +373,10 @@ function ValidationPanel({ report }: { report: ValidationReport }) {
               <div className="flex items-start gap-2">
                 <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", st.iconClass)} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold text-phx-ink">{f.title}{f.count > 1 ? <span className="ml-1 font-mono text-xs text-phx-ink-soft">×{f.count.toLocaleString()}</span> : null}</p>
+                  <p className="text-sm font-bold text-phx-ink">{f.title}{f.count > 1 ? <span className="ml-1 font-mono text-xs text-phx-ink-soft">×{f.count.toLocaleString("en-US")}</span> : null}</p>
                   <p className="text-xs text-phx-ink-2">{f.detail}</p>
                   {f.fixHint ? <p className="mt-0.5 text-xs italic text-phx-ink-soft">{f.fixHint}</p> : null}
-                  {f.sampleRows.length > 0 ? <p className="mt-0.5 break-words font-mono text-phx-xs text-phx-ink-faint">rows: {f.sampleRows.map((row, i) => { const where = f.sampleRowLabels?.[i] ?? String(row); return f.sampleProducts?.[i] ? `${where} (${f.sampleProducts[i]})` : where; }).join(", ")}{f.count > f.sampleRows.length ? ` and ${(f.count - f.sampleRows.length).toLocaleString()} more` : ""}</p> : null}
+                  {f.sampleRows.length > 0 ? <p className="mt-0.5 break-words font-mono text-phx-xs text-phx-ink-faint">rows: {f.sampleRows.map((row, i) => { const where = f.sampleRowLabels?.[i] ?? String(row); return f.sampleProducts?.[i] ? `${where} (${f.sampleProducts[i]})` : where; }).join(", ")}{f.count > f.sampleRows.length ? ` and ${(f.count - f.sampleRows.length).toLocaleString("en-US")} more` : ""}</p> : null}
                 </div>
               </div>
             </li>
@@ -554,7 +555,7 @@ function IgnoredItemsReview({ items, productOptions, distributorCode, onSaved, o
                       <span><span className="font-mono text-xs font-semibold text-phx-ink">{item.raw}</span><span className="ml-1 text-phx-xs text-phx-ink-faint">no name in sheet</span></span>
                     )}
                   </td>
-                  <td className={cn(stackCell, "tabular-nums text-phx-ink-2 md:text-right")}><StackLabel>Rows</StackLabel>{item.count.toLocaleString()}</td>
+                  <td className={cn(stackCell, "tabular-nums text-phx-ink-2 md:text-right")}><StackLabel>Rows</StackLabel>{item.count.toLocaleString("en-US")}</td>
                   <td className={stackCell}>
                     <StackLabel>Your decision</StackLabel>
                     <div className="flex items-center gap-2 flex-wrap">
@@ -767,7 +768,7 @@ function UnmappedList({ products, customers, territories, productOptions, brickO
               label="Customer fix template (XLSX)"
               rows={customerFixRows}
               sheetName="Customer Mapping"
-              subtitle={`${distributorCode} · ${customerFixRows.length} customer(s) · fill the Brick ID column (name / address / area are there to help), then upload via Mapping tab → Customer/Brick Mapping`}
+              subtitle={`${distributorCode} · ${customerFixRows.length} ${plural(customerFixRows.length, "customer")} · fill the Brick ID column (name / address / area are there to help), then upload via Mapping tab → Customer/Brick Mapping`}
               title={`Customer Fix Template — ${distributorCode}`}
             />
           ) : null}
@@ -822,7 +823,7 @@ function UnmappedList({ products, customers, territories, productOptions, brickO
                     <tr className={cn(stackRow, "border-[#FFE8D6]")} key={k}>
                       <td className={cn(stackCell, "font-mono text-xs font-semibold text-phx-ink")}><StackLabel>Value in sheet</StackLabel>{u.raw || <span className="italic text-phx-ink-faint">(blank)</span>}</td>
                       <td className={cn(stackCell, "text-phx-ink-2")}><StackLabel>Name in sheet</StackLabel>{u.rawName || <span className="italic text-phx-ink-faint">—</span>}</td>
-                      <td className={cn(stackCell, "tabular-nums text-phx-ink-2 md:text-right")}><StackLabel>Rows</StackLabel>{u.count.toLocaleString()}</td>
+                      <td className={cn(stackCell, "tabular-nums text-phx-ink-2 md:text-right")}><StackLabel>Rows</StackLabel>{u.count.toLocaleString("en-US")}</td>
                       <td className={stackCell}>
                         <StackLabel>Map to {g.type === "product" ? "product" : "brick"}</StackLabel>
                         {excluded[k] ? (
@@ -1090,7 +1091,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
           </div>
         </div>
         <Button className="h-9 gap-2 bg-[#0B0B0B] font-black text-white hover:bg-phx-accent" disabled={!hasProfile || busy !== null} onClick={() => fileRef.current?.click()} type="button">
-          <FileText className="h-4 w-4" />{files.length > 1 ? `${files.length} sheets chosen` : file ? file.name.slice(0, 28) : "Choose raw sheet(s)"}
+          <FileText className="h-4 w-4" />{files.length > 1 ? `${files.length} sheets chosen` : file ? file.name.slice(0, 28) : "Choose raw sheets"}
         </Button>
         <input
           accept=".xlsx"
@@ -1190,7 +1191,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
               ))}
             </ul>
           ) : null}
-          <p className="mt-1 text-xs">Do not rename or remove the template&apos;s required columns. Fix the header(s) above, then re-validate.</p>
+          <p className="mt-1 text-xs">Do not rename or remove the template&apos;s required columns. Fix the headers above, then re-validate.</p>
           {analysis.fingerprintWarning ? <p className="mt-1 text-xs">Tip: this looks more like {analysis.fingerprintWarning.likelyName} ({analysis.fingerprintWarning.likelyCode}). Did you pick the right distributor?</p> : null}
           {analysis.aiExplanation?.aiUsed && (analysis.aiExplanation.summary || analysis.aiExplanation.suggestions.length > 0) ? (
             <div className="mt-2 rounded-[6px] border border-[#F59E0B]/40 bg-amber-50/60 px-3 py-2">
@@ -1233,7 +1234,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
                 screen showed a Qty smaller than the sheet's with nothing to explain the difference. */}
             {(rec.freeGoodsQty ?? 0) > 0 ? (
               <AdminCallout tone="neutral"><div>
-                <p className="font-semibold">{num(rec.freeGoodsQty ?? 0)} unit(s) on {num(rec.rowsFreeGoods ?? 0)} row(s) are free goods — excluded from sales, not lost.</p>
+                <p className="font-semibold">{num(rec.freeGoodsQty ?? 0)} {plural(rec.freeGoodsQty ?? 0, "unit")} on {num(rec.rowsFreeGoods ?? 0)} {plural(rec.rowsFreeGoods ?? 0, "row")} are free goods — excluded from sales, not lost.</p>
                 <p className="text-xs">The sheet flags these rows as free goods, and no distributor&apos;s bonus is ever counted as sales. They are listed in the <b>Bonus</b> column of <b>By product</b> below, so Qty + Bonus there equals the quantity in your file.</p>
               </div></AdminCallout>
             ) : null}
@@ -1250,7 +1251,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
             {blockerUnknowns > 0 ? (
               <div className="space-y-2">
                 <AdminCallout tone="warning"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><div>
-                  <p className="font-semibold">{blockerUnknowns} unmapped customer(s) / territory(ies) — upload is blocked.</p>
+                  <p className="font-semibold">{blockerUnknowns} unmapped {plural(blockerUnknowns, "customer")} / territory(ies) — upload is blocked.</p>
                   <p className="text-xs">For customers: click <b>Customer fix template</b> below, fill in the Brick ID column in Excel, then upload the file via <b>Mapping tab → Customer/Brick Mapping</b>. Come back here and re-validate.</p>
                   <p className="text-xs">For territories: use the inline mapping or the Territory Mapping template on the Mapping tab.</p>
                 </div></AdminCallout>
@@ -1260,7 +1261,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
             {productUnknowns > 0 ? (
               <div className="space-y-2">
                 <AdminCallout tone="warning"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><div>
-                  <p className="font-semibold">{productUnknowns} unrecognized product(s) — {num(rec.rowsBlocked)} row(s) will be skipped unless you map them.</p>
+                  <p className="font-semibold">{productUnknowns} unrecognized {plural(productUnknowns, "product")} — {num(rec.rowsBlocked)} {plural(rec.rowsBlocked, "row")} will be skipped unless you map them.</p>
                   <p className="text-xs">This does <b>not</b> block the upload. If any of these are our products, map them inline below and re-validate to include them. If they are not ours, leave them — those rows are skipped and you can still confirm the upload as-is.</p>
                 </div></AdminCallout>
                 <UnmappedList aiEnabled={aiEnabled} brickOptions={brickOptions} customers={[]} distributorCode={distributorCode} onSaved={() => void analyze()} productOptions={productOptions} products={analysis.data?.unknownProducts ?? []} territories={[]} />
@@ -1300,7 +1301,7 @@ export const MonthlyUpload = forwardRef<MonthlyUploadHandle, MonthlyUploadProps>
                   {busy === "commit" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
                   {busy === "commit" ? "Uploading…" : "Confirm and upload"}
                 </button>
-                <span className="text-xs font-medium text-phx-ink-soft">{productUnknowns > 0 ? `${num(rec.rowsBlocked)} unmapped product row(s) will be excluded — the rest will be stored.` : "Review the totals above, then confirm to store the data."}</span>
+                <span className="text-xs font-medium text-phx-ink-soft">{productUnknowns > 0 ? `${num(rec.rowsBlocked)} unmapped product ${plural(rec.rowsBlocked, "row")} will be excluded — the rest will be stored.` : "Review the totals above, then confirm to store the data."}</span>
               </div>
             ) : (
               <p className="text-xs font-semibold text-amber-700">Fix unmapped customers / territories above, then re-validate before uploading.</p>
@@ -1363,8 +1364,8 @@ function HealthDashboard({ distributorCode }: { distributorCode: string }) {
     <div className="flex flex-wrap items-center gap-2">
       {readiness ? <span className={cn("rounded-full border px-3 py-1 text-xs font-black", bandTone)}>{readiness.band} · {readiness.score}</span> : null}
       {certification ? <span className="rounded-full border border-phx-line bg-[#FCFDFE] px-3 py-1 text-xs font-bold text-phx-ink-2">Cert: {certification}</span> : null}
-      {chip("Customers", health.customerMappings.toLocaleString())}
-      {chip("Products", health.productAliases.toLocaleString())}
+      {chip("Customers", health.customerMappings.toLocaleString("en-US"))}
+      {chip("Products", health.productAliases.toLocaleString("en-US"))}
       {chip("Last monthly", health.lastMonthlyPeriod ?? "—")}
       {health.lastWeeklyWeek ? chip("Last weekly", health.lastWeeklyWeek) : null}
     </div>

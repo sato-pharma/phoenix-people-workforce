@@ -40,6 +40,7 @@ import {
 } from "@/components/sales/target-visuals";
 import { cn } from "@/lib/utils";
 import { LoadingLine } from "@/components/ui/loading-line";
+import { plural } from "@/lib/format/plural";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Phase 6 Targets workspace. Set targets per (area, product) for a line + month —
@@ -441,7 +442,7 @@ export function TargetsWorkspace(props: TargetsWorkspaceProps) {
       if (commit) {
         setPreview(null);
         setFile(null);
-        setMessage(`Saved ${json.upserted} target row(s).${json.errors?.length ? ` ${json.errors.length} row(s) rejected.` : ""}`);
+        setMessage(`Saved ${json.upserted} target ${plural(json.upserted, "row")}.${json.errors?.length ? ` ${json.errors.length} ${plural(json.errors.length, "row")} rejected.` : ""}`);
         router.refresh();
       } else {
         setPreview({ totalRows: json.totalRows, validRows: json.validRows, errors: json.errors ?? [] });
@@ -493,7 +494,7 @@ export function TargetsWorkspace(props: TargetsWorkspaceProps) {
       }
       setEdits({});
       setUnitEdits({});
-      setMessage(`Saved ${json.upserted} target row(s).${json.errors?.length ? ` ${json.errors.length} rejected.` : ""}`);
+      setMessage(`Saved ${json.upserted} target ${plural(json.upserted, "row")}.${json.errors?.length ? ` ${json.errors.length} rejected.` : ""}`);
       router.refresh();
     } catch {
       setMessage("Save failed (network).");
@@ -1060,7 +1061,7 @@ export function TargetsWorkspace(props: TargetsWorkspaceProps) {
       {canEdit ? (
         <SectionCard
           title="Source files this month"
-          subtitle={`${props.sourceFiles.length.toLocaleString("en-US")} validated distributor upload(s) behind these actuals`}
+          subtitle={`${props.sourceFiles.length.toLocaleString("en-US")} validated distributor ${plural(props.sourceFiles.length, "upload")} behind these actuals`}
           icon={Layers}
           actions={
             <button

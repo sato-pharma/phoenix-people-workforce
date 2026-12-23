@@ -41,6 +41,7 @@ import {
   phxLabelTextClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { plural } from "@/lib/format/plural";
 
 /* ═══════════════════════════════════════════════════════════════════ */
 /* ─── Constants ────────────────────────────────────────────────────── */
@@ -673,7 +674,7 @@ export function CompanyActivityReportTable({
 
           {report.unmappedCrmVisitCount != null && report.unmappedCrmVisitCount > 0 ? (
             <p className="rounded-sm border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-phx-xs font-medium leading-5 text-amber-900">
-              <strong className="font-bold">{report.unmappedCrmVisitCount} CRM visit(s)</strong> in this date range (company-wide,
+              <strong className="font-bold">{report.unmappedCrmVisitCount} CRM {plural(report.unmappedCrmVisitCount, "visit")}</strong> in this date range (company-wide,
               not limited to what is shown below) have no resolved employee identity at all — a blind spot in CRM attribution,
               not necessarily related to anyone in this filter.
             </p>

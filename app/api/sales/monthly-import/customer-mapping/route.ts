@@ -5,6 +5,7 @@ import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { SalesWorkflowError } from "@/lib/sales/contracts";
 import { importCustomerMap } from "@/lib/sales/normalizer/customer-map";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
+import { plural } from "@/lib/format/plural";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
     // was saved; a partial save succeeds and surfaces the blocked rows for the user to fix and re-upload.
     const hardFail = blocked && result.inserted + result.updated === 0;
     const backfillNote = result.backfilled > 0
-      ? ` ${result.backfilled} historical row(s) healed.`
+      ? ` ${result.backfilled} historical ${plural(result.backfilled, "row")} healed.`
       : result.backfillSkipped
       ? " Backfill skipped for this large import — heal history separately."
       : "";
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
         result,
         error: hardFail ? "No rows could be imported. Fix the listed rows and re-upload." : undefined,
         message: blocked
-          ? `${result.inserted} added, ${result.updated} updated — ${result.blockedRows.length} row(s) need fixing (see below).${backfillNote}`
+          ? `${result.inserted} added, ${result.updated} updated — ${result.blockedRows.length} ${plural(result.blockedRows.length, "row needs", "rows need")} fixing (see below).${backfillNote}`
           : `${result.inserted} added, ${result.updated} updated, ${result.skipped} skipped.${backfillNote}`,
       },
       { status: hardFail ? 400 : 200 },

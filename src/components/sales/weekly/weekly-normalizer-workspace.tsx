@@ -14,6 +14,7 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { plural } from "@/lib/format/plural";
 
 type IconType = typeof Sparkles;
 
@@ -186,7 +187,7 @@ export function WeeklyNormalizerWorkspace({
       if (!res.ok || !json?.success || !json.data) { setError(json?.error ?? `Learn failed. (${res.status})`); return; }
       const d = json.data;
       const failedNote = d.failed.length ? ` ${d.failed.length} could not be saved — ${d.failed.slice(0, 3).map((f) => `${f.label}: ${f.reason}`).join("; ")}` : "";
-      setNotice(`Read ${d.scannedRows.toLocaleString()} row(s) — saved ${d.savedProducts} product and ${d.savedBranches} branch mapping(s).${failedNote} Re-analyzing…`);
+      setNotice(`Read ${d.scannedRows.toLocaleString("en-US")} ${plural(d.scannedRows, "row")} — saved ${d.savedProducts} product and ${d.savedBranches} branch ${plural(d.savedBranches, "mapping")}.${failedNote} Re-analyzing…`);
       await analyze(true, { quietFailure: true });
     } catch (e) {
       setError(requestErrorMessage(e, "Learn failed."));
@@ -255,7 +256,7 @@ export function WeeklyNormalizerWorkspace({
         // but no area still cannot be cut by territory, and cannot resolve a line whose organogram
         // splits that region across two managers.
         const areaNote = filledAreas > 0 ? `, ${filledAreas} of them down to the area` : "";
-        setNotice(`AI pre-filled ${filled} suggestion(s)${areaNote} — review the dropdowns, fix any wrong ones, then Save.`);
+        setNotice(`AI pre-filled ${filled} ${plural(filled, "suggestion")}${areaNote} — review the dropdowns, fix any wrong ones, then Save.`);
       }
       else if (!failed) setNotice("AI found no confident matches — map them by hand.");
     } catch (e) {
@@ -294,17 +295,17 @@ export function WeeklyNormalizerWorkspace({
       const saved = json.data.savedProducts + json.data.savedBranches;
       const failures = json.data.failed;
       if (failures.length > 0) {
-        setError(`${failures.length} mapping(s) could not be saved — ${failures.slice(0, 3).map((f) => `${f.label}: ${f.reason}`).join("; ")}`);
+        setError(`${failures.length} ${plural(failures.length, "mapping")} could not be saved — ${failures.slice(0, 3).map((f) => `${f.label}: ${f.reason}`).join("; ")}`);
       }
-      setNotice(`Saved ${saved} mapping(s). Refreshing coverage…`);
+      setNotice(`Saved ${saved} ${plural(saved, "mapping")}. Refreshing coverage…`);
       const next = await analyze(true, { quietFailure: true, keepError: failures.length > 0 });
       if (next) {
         const remaining = next.unknownProducts.length + next.unknownBranches.length;
         setNotice(remaining === 0
-          ? `Saved ${saved} mapping(s). Everything is mapped now — this file will pass the weekly upload.`
-          : `Saved ${saved} mapping(s). ${remaining} item(s) still need mapping.`);
+          ? `Saved ${saved} ${plural(saved, "mapping")}. Everything is mapped now — this file will pass the weekly upload.`
+          : `Saved ${saved} ${plural(saved, "mapping")}. ${remaining} ${plural(remaining, "item still needs", "items still need")} mapping.`);
       } else {
-        setNotice(`Saved ${saved} mapping(s). Automatic coverage refresh could not complete — click Analyze to refresh it.`);
+        setNotice(`Saved ${saved} ${plural(saved, "mapping")}. Automatic coverage refresh could not complete — click Analyze to refresh it.`);
       }
     } catch (e) {
       setError(requestErrorMessage(e, "Save failed."));
@@ -398,7 +399,7 @@ export function WeeklyNormalizerWorkspace({
             <>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {([
-                  { label: "Rows", value: s!.totalRows.toLocaleString(), icon: Layers },
+                  { label: "Rows", value: s!.totalRows.toLocaleString("en-US"), icon: Layers },
                   { label: "Product coded", value: pct(s!.productResolved, s!.totalRows), ratio: s!.totalRows ? s!.productResolved / s!.totalRows : 0, icon: Package },
                   { label: "Branch coded", value: pct(s!.regionResolved, s!.totalRows), ratio: s!.totalRows ? s!.regionResolved / s!.totalRows : 0, icon: MapPin },
                   { label: "Fully auto-coded", value: pct(s!.fullyCoded, s!.totalRows), ratio: s!.totalRows ? s!.fullyCoded / s!.totalRows : 0, icon: CheckCircle2, strong: true },
@@ -474,7 +475,7 @@ export function WeeklyNormalizerWorkspace({
               <div className="flex gap-1 border-b border-slate-200">
                 {([
                   ["coded", `Coded preview (${preview.sampleCoded.length})`],
-                  ["map", `Needs mapping — ${distinctCount} codes (${Math.max(0, s!.totalRows - s!.fullyCoded).toLocaleString()} rows)`],
+                  ["map", `Needs mapping — ${distinctCount} codes (${Math.max(0, s!.totalRows - s!.fullyCoded).toLocaleString("en-US")} rows)`],
                 ] as const).map(([key, label]) => (
                   <button className={cn("-mb-px border-b-2 px-3.5 py-2 text-sm font-semibold transition-colors", tab === key ? "border-orange-500 text-slate-900" : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-900")} key={key} onClick={() => setTab(key)} type="button">{label}</button>
                 ))}
@@ -571,7 +572,7 @@ export function WeeklyNormalizerWorkspace({
                             <CrmFacts
                               facts={[
                                 { label: "Raw code", value: u.itemCode || "—" },
-                                { label: "Rows", value: u.rows.toLocaleString() },
+                                { label: "Rows", value: u.rows.toLocaleString("en-US") },
                                 { label: "Net units", value: num(u.netQty) },
                               ]}
                             />
@@ -596,7 +597,7 @@ export function WeeklyNormalizerWorkspace({
                             <tr className="border-t border-slate-100 transition-colors hover:bg-orange-50/40" key={u.key}>
                               <td className="px-3 py-1.5 font-semibold text-slate-900"><span className="flex items-start gap-1"><span className="min-w-0 break-words">{u.itemCode || "—"}</span><CopyBtn text={u.itemCode} /></span></td>
                               <td className="px-3 py-1.5 text-slate-600"><span className="flex items-start gap-1"><span className="min-w-0 break-words">{u.itemName || "—"}</span><CopyBtn text={u.itemName} /></span></td>
-                              <td className="px-3 py-1.5 text-right font-semibold tabular-nums text-slate-700">{u.rows.toLocaleString()}</td>
+                              <td className="px-3 py-1.5 text-right font-semibold tabular-nums text-slate-700">{u.rows.toLocaleString("en-US")}</td>
                               <td className="px-3 py-1.5 text-right tabular-nums text-slate-700">{num(u.netQty)}</td>
                               <td className="min-w-0 px-3 py-1.5">
                                 <ComboBox onChange={(v) => setProductPicks((p) => ({ ...p, [u.key]: v }))} options={productOptions} placeholder="Type product or code" value={productPicks[u.key] ?? ""} />
@@ -630,7 +631,7 @@ export function WeeklyNormalizerWorkspace({
                               <CrmFacts
                                 facts={[
                                   { label: "Source", value: `${b.sourceFileType} · col ${b.branchColumnIndex ?? "—"}` },
-                                  { label: "Volume", value: `${b.rows.toLocaleString()} rows · ${num(b.netQty)} units` },
+                                  { label: "Volume", value: `${b.rows.toLocaleString("en-US")} rows · ${num(b.netQty)} units` },
                                 ]}
                               />
                               <div className="mt-2 min-w-0 space-y-2">
@@ -671,7 +672,7 @@ export function WeeklyNormalizerWorkspace({
                                   <span className="block tabular-nums">col {b.branchColumnIndex ?? "—"}</span>
                                 </td>
                                 <td className="px-3 py-1.5 text-right text-slate-700">
-                                  <span className="block font-semibold tabular-nums">{b.rows.toLocaleString()}</span>
+                                  <span className="block font-semibold tabular-nums">{b.rows.toLocaleString("en-US")}</span>
                                   <span className="block text-xs tabular-nums text-slate-500">{num(b.netQty)} units</span>
                                 </td>
                                 <td className="min-w-0 px-3 py-1.5">
@@ -707,7 +708,7 @@ export function WeeklyNormalizerWorkspace({
                               facts={[
                                 { label: "What is wrong", value: issue.message },
                                 { label: "Value", value: issue.value ?? "—" },
-                                { label: "Rows", value: issue.rows.toLocaleString() },
+                                { label: "Rows", value: issue.rows.toLocaleString("en-US") },
                               ]}
                             />
                           </CrmCard>
@@ -727,7 +728,7 @@ export function WeeklyNormalizerWorkspace({
                               <td className="break-words px-3 py-1.5 font-semibold text-slate-900">{issue.field}</td>
                               <td className="break-words px-3 py-1.5 text-slate-600">{issue.message}</td>
                               <td className="break-words px-3 py-1.5 text-slate-600">{issue.value ?? "—"}</td>
-                              <td className="px-3 py-1.5 text-right font-semibold tabular-nums text-slate-700">{issue.rows.toLocaleString()}</td>
+                              <td className="px-3 py-1.5 text-right font-semibold tabular-nums text-slate-700">{issue.rows.toLocaleString("en-US")}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -744,7 +745,7 @@ export function WeeklyNormalizerWorkspace({
                             <CrmFacts
                               facts={[
                                 { label: "Item code", value: item.itemCode || "—" },
-                                { label: "Rows", value: item.rows.toLocaleString() },
+                                { label: "Rows", value: item.rows.toLocaleString("en-US") },
                                 { label: "Net units", value: num(item.netQty) },
                                 { label: "Stock", value: num(item.stockQty) },
                               ]}
@@ -766,7 +767,7 @@ export function WeeklyNormalizerWorkspace({
                             <tr className="border-t border-slate-100" key={`${item.itemCode}|${item.itemName}`}>
                               <td className="break-words px-3 py-1.5 font-mono text-phx-md text-slate-700">{item.itemCode || "—"}</td>
                               <td className="break-words px-3 py-1.5 text-slate-600">{item.itemName || "—"}</td>
-                              <td className="px-3 py-1.5 text-right tabular-nums text-slate-700">{item.rows.toLocaleString()}</td>
+                              <td className="px-3 py-1.5 text-right tabular-nums text-slate-700">{item.rows.toLocaleString("en-US")}</td>
                               <td className="px-3 py-1.5 text-right tabular-nums text-slate-700">{num(item.netQty)}</td>
                               <td className="px-3 py-1.5 text-right tabular-nums text-slate-700">{num(item.stockQty)}</td>
                             </tr>
@@ -785,7 +786,7 @@ export function WeeklyNormalizerWorkspace({
                             <CrmFacts
                               facts={[
                                 { label: "Branch", value: branch.rawBranch || (branch.branchColumnIndex != null ? `Column ${branch.branchColumnIndex}` : "—") },
-                                { label: "Rows", value: branch.rows.toLocaleString() },
+                                { label: "Rows", value: branch.rows.toLocaleString("en-US") },
                                 { label: "Net units", value: num(branch.netQty) },
                                 { label: "Stock", value: num(branch.stockQty) },
                               ]}
@@ -807,7 +808,7 @@ export function WeeklyNormalizerWorkspace({
                             <tr className="border-t border-slate-100" key={`${branch.rawBranch}|${branch.branchColumnIndex ?? ""}`}>
                               <td className="break-words px-3 py-1.5 font-mono text-phx-md text-slate-700">{branch.rawBranch || (branch.branchColumnIndex != null ? `Column ${branch.branchColumnIndex}` : "—")}</td>
                               <td className="break-words px-3 py-1.5 text-slate-600">{branch.branchName || "—"}</td>
-                              <td className="px-3 py-1.5 text-right tabular-nums text-slate-700">{branch.rows.toLocaleString()}</td>
+                              <td className="px-3 py-1.5 text-right tabular-nums text-slate-700">{branch.rows.toLocaleString("en-US")}</td>
                               <td className="px-3 py-1.5 text-right tabular-nums text-slate-700">{num(branch.netQty)}</td>
                               <td className="px-3 py-1.5 text-right tabular-nums text-slate-700">{num(branch.stockQty)}</td>
                             </tr>

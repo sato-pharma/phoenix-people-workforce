@@ -35,6 +35,7 @@ import { formatStartMinutes, type SfeCrmFieldAnalytics } from "@/lib/crm/sfe-fie
 import { formatPharmacyFigure } from "@/lib/crm/visit-count-buckets";
 import type { UncomputedRate } from "@/lib/platform/metrics";
 import type { SfeImsContribution, SfeImsRow, SfeTargetPerformance } from "@/lib/sales/sfe-performance";
+import { plural } from "@/lib/format/plural";
 
 function egp(v: number) {
   if (!Number.isFinite(v) || v === 0) return "EGP 0";
@@ -585,7 +586,7 @@ function ImsWidget({ data }: { data: SfeImsContribution }) {
       {data.matchedSharePct < 100 ? (
         <div className="border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
           {data.matchedSharePct.toFixed(1)}% of in-scope sales sit in an area carrying an IMS ratio
-          {data.areasWithoutRatio > 0 ? ` — ${data.areasWithoutRatio} area(s) with sales have no ratio and are excluded` : ""}.
+          {data.areasWithoutRatio > 0 ? ` — ${data.areasWithoutRatio} ${plural(data.areasWithoutRatio, "area")} with sales have no ratio and are excluded` : ""}.
           The comparison below covers only the matched share.
         </div>
       ) : null}

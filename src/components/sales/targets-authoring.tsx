@@ -10,6 +10,7 @@ import { LABEL_CLASS, SURFACE_CLASS, SectionCard, formatEgpFull, formatPeriod } 
 import { cn } from "@/lib/utils";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { askConfirm } from "@/components/ui/ask";
+import { plural } from "@/lib/format/plural";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Targets — AUTHORING.
@@ -541,7 +542,7 @@ export function TargetsAuthoring(props: {
       }
       const lines = (preview?.periods ?? []).map(
         (entry) =>
-          `  • ${formatPeriod(entry.period)} — ${entry.rows.toLocaleString("en-US")} row(s)`
+          `  • ${formatPeriod(entry.period)} — ${entry.rows.toLocaleString("en-US")} ${plural(entry.rows, "row")}`
           + (entry.overwrites > 0 ? `, ${entry.overwrites.toLocaleString("en-US")} replacing a target already set` : ""),
       );
       const months = [...new Set(confirmPeriods)];
@@ -575,7 +576,7 @@ export function TargetsAuthoring(props: {
       if (commit) {
         setPreview(null);
         setFile(null);
-        setMessage(`Saved ${json.upserted} target row(s).${json.errors?.length ? ` ${json.errors.length} row(s) rejected.` : ""}`);
+        setMessage(`Saved ${json.upserted} target ${plural(json.upserted, "row")}.${json.errors?.length ? ` ${json.errors.length} ${plural(json.errors.length, "row")} rejected.` : ""}`);
         router.refresh();
       } else {
         setPreview({
@@ -634,7 +635,7 @@ export function TargetsAuthoring(props: {
       }
       setEdits({});
       setUnitEdits({});
-      setMessage(`Saved ${json.upserted} target row(s).${json.errors?.length ? ` ${json.errors.length} rejected.` : ""}`);
+      setMessage(`Saved ${json.upserted} target ${plural(json.upserted, "row")}.${json.errors?.length ? ` ${json.errors.length} rejected.` : ""}`);
       router.refresh();
     } catch {
       setMessage("Save failed (network).");
@@ -650,7 +651,7 @@ export function TargetsAuthoring(props: {
     if (
       !(await askConfirm(
         `Drop ALL ${lineLabel} targets for ${formatPeriod(props.selectedPeriod)}?\n\n`
-          + `${storedCells.toLocaleString("en-US")} stored target cell(s) will be removed from this line and month only. `
+          + `${storedCells.toLocaleString("en-US")} stored target ${plural(storedCells, "cell")} will be removed from this line and month only. `
           + "They are archived first, but nothing on this screen brings them back.",
         { title: "Drop targets", confirmLabel: "Drop targets", tone: "danger" },
       ))
@@ -673,7 +674,7 @@ export function TargetsAuthoring(props: {
       // Typing for the dropped grid is stale now; leaving it would offer to re-save the dropped numbers.
       setEdits({});
       setUnitEdits({});
-      setMessage(`Dropped ${json.dropped} ${lineLabel} target row(s) for ${formatPeriod(props.selectedPeriod)}.`);
+      setMessage(`Dropped ${json.dropped} ${lineLabel} target ${plural(lineLabel, "row")} for ${formatPeriod(props.selectedPeriod)}.`);
       router.refresh();
     } catch {
       setMessage("Drop failed (network).");
@@ -814,7 +815,7 @@ export function TargetsAuthoring(props: {
           {preview ? (
             <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-3 text-xs">
               <p className="font-bold text-slate-900">
-                {preview.validRows.toLocaleString("en-US")} of {preview.totalRows.toLocaleString("en-US")} row(s) are valid.
+                {preview.validRows.toLocaleString("en-US")} of {preview.totalRows.toLocaleString("en-US")} {plural(preview.totalRows, "row")} are valid.
               </p>
 
               {/* The months the FILE holds — not the month on screen. Shown before the save, and

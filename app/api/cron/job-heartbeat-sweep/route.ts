@@ -14,6 +14,7 @@ import { JOB_HEARTBEAT_SWEEP_SLUG } from "@/lib/observability/job-schedule";
 import { logError, logInfo, logWarning } from "@/lib/observability/log";
 import { assertCronAuthorized } from "@/lib/security/cron-auth";
 import { runDeadTokenPollingCheck } from "@/lib/share-links/dead-token-polling-alert";
+import { plural } from "@/lib/format/plural";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -148,9 +149,9 @@ export async function GET(request: Request) {
     await pingDeadMansSwitch(
       JOB_HEARTBEAT_SWEEP_SLUG,
       "success",
-      `${verdict.checked} job(s) checked, ${verdict.stranded.length} stranded, ${verdict.failing.length} failing`
+      `${verdict.checked} ${plural(verdict.checked, "job")} checked, ${verdict.stranded.length} stranded, ${verdict.failing.length} failing`
         + (verdict.undeclared.length > 0
-          ? `; ${verdict.undeclared.length} retired slug(s) still holding a row: ${verdict.undeclared.join(", ")}`
+          ? `; ${verdict.undeclared.length} retired ${plural(verdict.undeclared.length, "slug")} still holding a row: ${verdict.undeclared.join(", ")}`
           : ""),
     );
 
