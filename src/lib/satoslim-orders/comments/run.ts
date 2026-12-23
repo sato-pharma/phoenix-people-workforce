@@ -22,6 +22,7 @@ import {
   COMMENT_SENDS_PER_RUN,
   COMMENT_SKIP_WORDS,
   COMMENT_TRIES,
+  COMMENT_INSTAGRAM_CLOSED,
   commentKey,
   commentReplyText,
   commentReplyViolations,
@@ -57,6 +58,8 @@ import { ringTeamBell } from "./team-bell";
  * taken the switch as off, this server sends nothing and keeps the lease, so no other server does either.
  * 🔴 WITH NOT ONE NAME AND NOT ONE "A REPLY MAY GO" FROM META, OR A DEAD TOKEN, NOBODY IS ANSWERED and he is told on
  * that same run.
+ * 🔴 INSTAGRAM NEVER HOLDS FACEBOOK BACK: refused there for a permission, its price questions go to the team's list in that
+ * same run, Facebook goes on, and the next run asks Instagram again with its next question. He is told once a day.
  * 🔴 ANY OTHER REFUSAL IS A PAUSE OF HALF AN HOUR, then ONE try, and the rest only after that one goes. A comment is
  * offered to Meta three times at most. Every refusal is written down as it happens, so a run that dies loses nothing.
  * 🔴 A COMMENT THE RULES DO NOT UNDERSTAND IS READ TWICE MORE (./readings.ts), only while a message could really go now.
@@ -235,6 +238,9 @@ function silenceMessage(settings: CommentSettings, read: { posts: number; commen
   return `Phoenix found no comment at all in the last day under Satoslim's ${read.posts} posts and ads, although ads are running. If people are commenting there, Meta is hiding them from Phoenix: a permission is missing.`;
 }
 
+/** Meta refuses Instagram alone. */
+const instagramWords = (reason: string): string => `Meta does not let Phoenix send private messages on Instagram, so the price questions there go to the team's list. Facebook is not affected. Meta's words: ${reason}`;
+
 function readingWords(reading: Extract<CommentReading, { ok: true }>): string | null {
   if (!reading.failure) return null;
   const missed = reading.postsAsked - reading.postsRead;
@@ -406,11 +412,12 @@ async function answerComments(deps: CommentRunDeps, settings: CommentSettings, a
     found = "refused";
     detail = sending.refused ?? sending.trouble ?? settings.connectionDetail;
   } else {
-    detail = sending.trouble ?? readingWords(reading) ?? closed ?? sending.lost ?? (dayFull ? `The limit of ${COMMENT_SENDS_PER_DAY} private messages in 24 hours is reached, and ${counts.waiting} more people wait.` : null);
+    detail = sending.trouble ?? readingWords(reading) ?? closed ?? sending.lost ?? (sending.instagram === null ? null : instagramWords(sending.instagram)) ?? (dayFull ? `The limit of ${COMMENT_SENDS_PER_DAY} private messages in 24 hours is reached, and ${counts.waiting} more people wait.` : null);
     found = detail === null ? "ok" : "trouble";
   }
+  const besides = [silenceMessage(settings, read, reading.adPosts), sending.instagram !== null && !recent.instagramClosed ? instagramWords(sending.instagram) : null].filter((words): words is string => words !== null);
   const paused = sending.pause || reading.busy || dayFull;
-  const connection = await finish(found, detail, { nextSendAt: paused ? pauseUntil() : unproven ? settings.nextSendAt : null, reached: true, read, sent, silence: silenceMessage(settings, read, reading.adPosts) });
+  const connection = await finish(found, detail, { nextSendAt: paused ? pauseUntil() : unproven ? settings.nextSendAt : null, reached: true, read, sent, silence: besides.join("\n") || null });
   if (sending.broken !== null) throw sending.broken;
   return { connection, ran: true, read: reading.comments.length, ...counts, ...(again ? { understood: again.understood.size, unread: again.unread } : {}) };
 }
@@ -427,6 +434,8 @@ type Sending = {
   refused: string | null;
   /** Why the rest wait, or null. */
   trouble: string | null;
+  /** Meta refuses Instagram alone, in its own words. */
+  instagram: string | null;
   /** Phoenix's own database lost a record. */
   lost: string | null;
   /** Phoenix's own database failed again and again: the run is an error. */
@@ -441,7 +450,7 @@ async function sendReplies(
   block: (detail: string | null) => Promise<void>,
 ): Promise<Sending> {
   const counts: Counts = { failed: 0, sent: 0, skipped: 0, team: 0, waiting: 0 };
-  const out: Sending = { blocked: false, broken: null, counts, lost: null, pause: false, refused: null, tried: 0, trouble: null };
+  const out: Sending = { blocked: false, broken: null, counts, instagram: null, lost: null, pause: false, refused: null, tried: 0, trouble: null };
 
   let claimsLost = 0;
   const claim = async (plan: CommentPlan, status: "claimed" | "skipped" | "team"): Promise<CommentClaim | null> => {
@@ -541,6 +550,12 @@ async function sendReplies(
       if (decidedTwice(plan)) await notTried(plan);
       continue;
     }
+    // Refused on Instagram a moment ago: the rest there would be refused too, so a person answers them.
+    if (out.instagram !== null && plan.comment.platform === "instagram") {
+      if (await claim({ ...plan, reason: COMMENT_INSTAGRAM_CLOSED }, "team")) counts.team += 1;
+      if (out.broken !== null) stopped = true;
+      continue;
+    }
     const claimed = await claim(plan, "claimed");
     if (out.broken !== null) stopped = true;
     if (!claimed) continue;
@@ -595,6 +610,12 @@ async function sendReplies(
       failedInARow += 1;
       await notSent(plan, claimed, "failed", result.reason);
       if (failedInARow >= limit(FAILED_IN_A_ROW, 2)) stop(`Meta refused ${failedInARow} replies in a row. ${result.reason}`);
+      continue;
+    }
+    if (plan.comment.platform === "instagram" && !DEAD_TOKEN.has(result.code)) {
+      out.instagram = result.reason;
+      counts.team += 1;
+      await record(claimed.id, "team", COMMENT_INSTAGRAM_CLOSED);
       continue;
     }
     refusedInARow += 1;
