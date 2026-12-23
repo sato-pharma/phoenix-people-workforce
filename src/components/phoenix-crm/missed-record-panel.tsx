@@ -408,7 +408,8 @@ function MissedActivityForm({
   seatId: string;
 }) {
   const action = useCrmAction();
-  const current = form.dayActivity;
+  // On a territory two people hold, the chosen rep's own record; the panel asks who before it opens this form.
+  const current = form.reps.length > 0 ? (form.dayActivities.find((row) => row.repHrId === repHrId) ?? null) : form.dayActivity;
   const [activity, setActivity] = useState<PhoenixCrmDayActivity | null>(current?.activityType ?? null);
   const [halfDay, setHalfDay] = useState(current?.halfDay ?? false);
   const [note, setNote] = useState(current?.note ?? "");
@@ -416,7 +417,7 @@ function MissedActivityForm({
 
   // 🔴 The rep's own record stays his: only a day he left empty, or one the Super Admin entered, is
   // offered here. The server refuses the rest anyway.
-  if (current && form.activityIsRepsOwn) {
+  if (current && !current.enteredByAdmin) {
     return (
       <div className="grid min-w-0 gap-3">
         <CrmNote title="Recorded by the rep" tone="info">
@@ -440,7 +441,7 @@ function MissedActivityForm({
   }
 
   async function clear() {
-    const body = { record: "activity", seatId, test: isTest, activityDate: form.date, clear: true };
+    const body = { record: "activity", seatId, test: isTest, repHrId, activityDate: form.date, clear: true };
     await action.run(
       "clear",
       () => crmPost<ActivitySaved>("/api/phoenix-crm/missed-records", body, "saved"),
@@ -477,7 +478,7 @@ function MissedActivityForm({
       <p className="text-xs font-semibold text-slate-500">A record of the day only. It changes no figure, exactly as when the rep records it.</p>
       {action.error ? <CrmSaveError message={action.error} onRetry={action.retry} title="Not saved" /> : null}
       <div className="grid gap-2 sm:flex sm:flex-wrap">
-        <CrmButton busy={action.busy === "activity"} disabled={activity === null || busy || (form.reps.length > 0 && repHrId === null)} onClick={() => void save()} variant="primary">
+        <CrmButton busy={action.busy === "activity"} disabled={activity === null || busy} onClick={() => void save()} variant="primary">
           Save the day&apos;s activity
         </CrmButton>
         {current ? (
@@ -566,12 +567,17 @@ export function MissedRecordPanel({
             {form.data && mode === "visit" ? (
               <MissedVisitForm form={form.data} isTest={isTest} onCancel={() => setMode(null)} onSaved={done} repHrId={repHrId} seatId={seatId} />
             ) : null}
-            {form.data && mode === "activity" ? (
+            {form.data && mode === "activity" && form.data.reps.length > 0 && repHrId === null ? (
+              <div>
+                <CrmButton onClick={() => setMode(null)}>Back</CrmButton>
+              </div>
+            ) : null}
+            {form.data && mode === "activity" && (form.data.reps.length === 0 || repHrId !== null) ? (
               <MissedActivityForm
-                // A fresh form for each read, so it starts from what the day holds now.
+                // A fresh form for each read and each rep, so it starts from what that person's day holds now.
                 form={form.data}
                 isTest={isTest}
-                key={`${form.data.dayActivity?.activityType ?? "none"}|${form.data.dayActivity?.enteredByAdmin ?? false}`}
+                key={`${repHrId ?? ""}|${[form.data.dayActivity, ...form.data.dayActivities].map((row) => `${row?.activityType ?? "none"}|${row?.enteredByAdmin ?? false}`).join("|")}`}
                 onCancel={() => setMode(null)}
                 onSaved={done}
                 repHrId={repHrId}

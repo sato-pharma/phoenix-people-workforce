@@ -68,8 +68,8 @@ export type AppPasswordRevokeControl = { readonly label: string; readonly select
  * `existingList` and `emptyState` are the same container — "a path, not a wording" calibrates
  * them: the list is that container with Remove controls under it, the empty state is that container
  * with none (the page then reads "You haven’t added any apps yet."). The container's position among
- * its siblings moved between stages, so no `nth-of-type` is kept for it. On that page one mailbox
- * listed one app password at a time: the page read one Remove both before and after the mint.
+ * its siblings moved between stages, so no `nth-of-type` is kept for it. The page read one Remove both
+ * before and after Generate, because that press added nothing: the row removed was Phoenix's own.
  */
 export const APP_PASSWORD_REVOKE_CONTROLS = {
   /** The list of app passwords already issued for this mailbox (a region named "Generated passwords"). */

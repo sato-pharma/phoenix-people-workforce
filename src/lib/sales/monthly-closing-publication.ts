@@ -396,6 +396,25 @@ export async function publishClosing(input: {
   // moved. Leaving them out is what makes a re-publish a no-op for the snapshot.
   // Pinned by tests/closing-publication-snapshot.test.ts.
   const supabase = getSupabaseAdmin();
+  // A WITHDRAWN MONTH PUBLISHED AGAIN IS A NEW PUBLICATION, so it takes a new time. The notice's key
+  // carries that time: on the first publication's stamp the send was dropped as a duplicate, and nobody
+  // was told the corrected month was out. The filter makes it one step — a second press finds nothing
+  // withdrawn, falls through to the upsert below and keeps this stamp, so it does not send twice.
+  const revived = await supabase
+    .from("monthly_closing_publications")
+    .update({
+      line,
+      published_at: new Date().toISOString(),
+      published_by: input.actorHrId,
+      unpublished_at: null,
+      unpublished_by: null,
+    })
+    .eq("normalized_line", normalizedLine)
+    .eq("period", period)
+    .not("unpublished_at", "is", null)
+    .select("published_at");
+  if (revived.error) throw new Error(revived.error.message);
+
   const { data, error } = await supabase
     .from("monthly_closing_publications")
     .upsert(
@@ -404,11 +423,10 @@ export async function publishClosing(input: {
         normalized_line: normalizedLine,
         period,
         published_by: input.actorHrId,
-        // Re-publishing REVIVES a withdrawn row rather than leaving it dead. The row is never
-        // deleted any more (see 20260907140000), so without clearing these two a month that had
-        // been unpublished would upsert back into the table still marked withdrawn — invisible to
-        // every reader, and it would not re-freeze, because the freeze trigger ignores a row that
-        // arrives already-withdrawn. Nulling them here is what makes publish mean publish.
+        // A withdrawn row is REVIVED rather than left dead: the row is never deleted any more (see
+        // 20260907140000), so a month still marked withdrawn would be invisible to every reader and
+        // would not re-freeze. The update above does it; these two cover a withdrawal that lands
+        // between the two statements. Nulling them is what makes publish mean publish.
         unpublished_at: null,
         unpublished_by: null,
       },

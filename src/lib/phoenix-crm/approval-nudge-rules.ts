@@ -19,6 +19,12 @@
  * returns a week and approves none — so it is the territory reviewer's alone, and it is named FIRST in
  * the message because it is the one that holds a rep's whole week.
  *
+ * AND, SINCE 2026-12-23 (owner: "Add them"), A MANAGER'S OWN SENT WEEK — `phoenix_crm_manager_plans`,
+ * `submitted` (the first approver's) or `first_approved` (the second's). Nine of them had ended with
+ * nobody deciding. It sits on no territory, so it is judged apart (`managerWeekWaiting`): told to the
+ * approver STORED ON THE WEEK, who decides it in the Approvals Hub and not in Team, and dropped once its
+ * Thursday passes, when nobody can decide it any more.
+ *
  * Each is told to its approver ONCE, when it is raised. Nothing reminded anybody after that, so an
  * item could sit at one step for days while the rep it belongs to waited. Once a day, at 09:57 Cairo,
  * whoever has something waiting on him for MORE THAN 24 HOURS at his step gets ONE message naming the
@@ -41,6 +47,7 @@
  * real entries only (`is_test = false`). One message per approver per Cairo day — the key carries both.
  */
 
+import { isManagerWeekEndedUndecided, managerPlanStage, type ManagerPlanStatus } from "@/lib/phoenix-crm/manager-plan-rules";
 import { personKey, TERRITORY_TIER, territoryReviewer, type OrgIndex } from "@/lib/phoenix-crm/scope";
 
 export const APPROVAL_NUDGE_JOB_SLUG = "phoenix-crm-approval-nudge";
@@ -51,27 +58,61 @@ export const APPROVAL_NUDGE_CRON = "57 9 * * *";
 /** Waiting at one step for MORE than this is waiting too long. */
 export const APPROVAL_NUDGE_AFTER_MS = 24 * 60 * 60 * 1000;
 
-export type ApprovalKind = "list_request" | "unplanned_visit" | "plan_edit" | "weekly_plan";
+export type ApprovalKind = "manager_week" | "list_request" | "unplanned_visit" | "plan_edit" | "weekly_plan";
 
 export type ApprovalStage = "manager" | "sfe";
 
 /** The order the message names them in. */
-export const APPROVAL_KINDS: readonly ApprovalKind[] = ["weekly_plan", "list_request", "unplanned_visit", "plan_edit"];
+export const APPROVAL_KINDS: readonly ApprovalKind[] = ["manager_week", "weekly_plan", "list_request", "unplanned_visit", "plan_edit"];
 
 const KIND_WORDS: Record<ApprovalKind, readonly [one: string, many: string]> = {
+  manager_week: ["manager's weekly plan", "managers' weekly plans"],
   list_request: ["list request", "list requests"],
   unplanned_visit: ["off-plan visit", "off-plan visits"],
   plan_edit: ["request to edit a week", "requests to edit a week"],
   weekly_plan: ["weekly plan", "weekly plans"],
 };
 
+/** Something waiting on a TERRITORY's reviewer or on SFE. A manager's own week is `WaitingManagerWeek`. */
 export type WaitingApproval = {
-  kind: ApprovalKind;
+  kind: Exclude<ApprovalKind, "manager_week">;
   seatId: string;
   stage: ApprovalStage;
   /** When it reached the step it is waiting at (`waitingSinceOf`). */
   waitingSince: string;
 };
+
+/** A manager's sent week at one approver's step. `approverHrId` is null when nobody can be told. */
+export type WaitingManagerWeek = {
+  approverHrId: string | null;
+  waitingSince: string;
+};
+
+/**
+ * Whose turn a manager's week is and since when, read off the week's own row; null when it waits on
+ * nobody — a draft, a returned or approved week, or one whose Thursday passed undecided. The second
+ * approver waits from the first one's yes, never from the send.
+ */
+export function managerWeekWaiting(
+  plan: {
+    status: ManagerPlanStatus;
+    weekStart: string;
+    managerHrId: string;
+    submittedAt: string | null;
+    firstApproverHrId: string | null;
+    firstDecidedAt: string | null;
+    secondApproverHrId: string | null;
+  },
+  cairoToday: string,
+): WaitingManagerWeek | null {
+  const stage = managerPlanStage(plan.status);
+  if (!stage || isManagerWeekEndedUndecided(plan.status, plan.weekStart, cairoToday)) return null;
+  const waitingSince = stage === "second" ? (plan.firstDecidedAt ?? plan.submittedAt) : plan.submittedAt;
+  if (!waitingSince) return null;
+  const approver = personKey(stage === "second" ? plan.secondApproverHrId : plan.firstApproverHrId);
+  // Nobody decides his own week, so nobody is chased for it (the Hub's queue says the same).
+  return { approverHrId: approver === personKey(plan.managerHrId) ? null : approver, waitingSince };
+}
 
 /** A list request's step from its row: none (a grade change) and "manager" are the reviewer's; "sfe" is SFE's. */
 export function listRequestStage(stage: unknown): ApprovalStage {
@@ -99,7 +140,7 @@ export function isOverdue(waitingSince: string, now: Date): boolean {
 export type ApprovalCounts = Record<ApprovalKind, number>;
 
 function emptyCounts(): ApprovalCounts {
-  return { list_request: 0, unplanned_visit: 0, plan_edit: 0, weekly_plan: 0 };
+  return { manager_week: 0, list_request: 0, unplanned_visit: 0, plan_edit: 0, weekly_plan: 0 };
 }
 
 /** "a", "a and b", "a, b and c". */
@@ -123,10 +164,19 @@ export type ApprovalNudgeNotice = {
   counts: ApprovalCounts;
   title: string;
   message: string;
+  /** Where its button goes: Team, or the Approvals Hub as soon as a manager's week is among them. */
+  opens: "team" | "hub";
   idempotencyKey: string;
 };
 
 export const APPROVAL_NUDGE_TITLE = "Waiting on you for more than a day";
+
+/** Where to go: a manager's week is decided in the Approvals Hub, everything else in Team. */
+function whereToDecide(managerWeeks: number, total: number): string {
+  if (managerWeeks === 0) return `Open Team in Phoenix CRM to decide ${total === 1 ? "it" : "them"}.`;
+  if (managerWeeks === total) return `Open the Approvals Hub to decide ${total === 1 ? "it" : "them"}.`;
+  return `Decide the ${KIND_WORDS.manager_week[managerWeeks === 1 ? 0 : 1]} in the Approvals Hub, and the rest in Team in Phoenix CRM.`;
+}
 
 /** The one message to one approver for one Cairo day, or null when nothing of his is overdue. */
 export function approvalNudgeNotice(input: { hrId: string; counts: ApprovalCounts; cairoToday: string }): ApprovalNudgeNotice | null {
@@ -136,7 +186,8 @@ export function approvalNudgeNotice(input: { hrId: string; counts: ApprovalCount
     hrId: input.hrId,
     counts: input.counts,
     title: APPROVAL_NUDGE_TITLE,
-    message: `${approvalCountsText(input.counts)} ${total === 1 ? "has" : "have"} waited more than a day. Open Team in Phoenix CRM to decide ${total === 1 ? "it" : "them"}.`,
+    message: `${approvalCountsText(input.counts)} ${total === 1 ? "has" : "have"} waited more than a day. ${whereToDecide(input.counts.manager_week, total)}`,
+    opens: input.counts.manager_week > 0 ? "hub" : "team",
     idempotencyKey: `phoenix_crm:approval_nudge:${input.hrId}:${input.cairoToday}`,
   };
 }
@@ -159,14 +210,27 @@ export function approversFor(item: Pick<WaitingApproval, "seatId" | "stage">, or
 export function composeApprovalNudges(input: {
   org: OrgIndex;
   items: readonly WaitingApproval[];
+  managerWeeks: readonly WaitingManagerWeek[];
   sfeHrIds: readonly string[];
   openLines: ReadonlySet<string>;
   now: Date;
   cairoToday: string;
 }): ApprovalNudgePlan {
   const byPerson = new Map<string, { hrId: string; counts: ApprovalCounts }>();
+  const count = (key: string, kind: ApprovalKind) => {
+    const entry = byPerson.get(key) ?? { hrId: key, counts: emptyCounts() };
+    entry.counts[kind] += 1;
+    byPerson.set(key, entry);
+  };
   let overdue = 0;
   let unaddressed = 0;
+  for (const week of input.managerWeeks) {
+    if (!isOverdue(week.waitingSince, input.now)) continue;
+    overdue += 1;
+    const approver = personKey(week.approverHrId);
+    if (approver) count(approver, "manager_week");
+    else unaddressed += 1;
+  }
   for (const item of input.items) {
     if (!isOverdue(item.waitingSince, input.now)) continue;
     overdue += 1;
@@ -180,11 +244,7 @@ export function composeApprovalNudges(input: {
       unaddressed += 1;
       continue;
     }
-    for (const key of people) {
-      const entry = byPerson.get(key) ?? { hrId: key, counts: emptyCounts() };
-      entry.counts[item.kind] += 1;
-      byPerson.set(key, entry);
-    }
+    for (const key of people) count(key, item.kind);
   }
   const notices = [...byPerson.entries()]
     .sort(([left], [right]) => left.localeCompare(right))

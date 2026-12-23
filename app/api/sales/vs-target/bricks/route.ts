@@ -68,18 +68,17 @@ export async function GET(request: Request) {
     // 16,790.63 EGP invisible. The audit filed this as latent because no Pedia row existed in UE9
     // yet; they exist now.
     //
-    // FOLD PER ROW, BY THE ROW'S OWN LINE — not by expanding the requested code. PEDIA IS THE ONLY
-    // MERGED LINE: the owner removed CNS on 2026-08-30 and it now shows the two areas separately.
-    // A CNS or Anti Infective row in UE9 must NOT answer a request for GZ6, because those lines
-    // show UE9 as its own area — pulling them in would corrupt the opposite drill-down and
-    // re-merge a line he deliberately split. `foldAreaCodeForLine` reads the rule per line, so this
-    // stays correct if the rule changes again; it also trims and upper-cases, matching `area` above.
+    // FOLD PER ROW, BY THE ROW'S OWN LINE AND THE MONTH ON SCREEN — not by expanding the requested
+    // code. The merges are dated and differ per line: Pedia's Fayoum and Beni Suef are one area only up
+    // to August 2026, CNS's only from August, Anti Infective's Ismailia and Suez only from September.
+    // Without the month the rule of TODAY answered for every month, so Pedia August opened without its
+    // Beni Suef bricks. `foldAreaCodeForLine` also trims and upper-cases, matching `area` above.
     //
     // Safe with the bound, and the ORDER is what makes it safe: `filterBricksForBound` has already
     // dropped every row this viewer may not see, using the REAL area codes. Folding afterwards only
     // re-keys what survived, so a viewer scoped to Beni Suef alone still cannot pull in Fayoum's
     // bricks. Folding BEFORE the bound would hand them over — see the note above the handler.
-    const forArea = scoped.filter((row) => foldAreaCodeForLine(row.lineCode, row.areaCode ?? "") === area);
+    const forArea = scoped.filter((row) => foldAreaCodeForLine(row.lineCode, row.areaCode ?? "", period) === area);
 
     return NextResponse.json({ success: true, bricks: rollupBricks(forArea, null) });
   } catch (error) {

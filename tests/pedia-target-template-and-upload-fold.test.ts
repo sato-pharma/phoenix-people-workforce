@@ -63,6 +63,7 @@ function refs(): TargetValidationRefs {
     ]),
     productByKey: new Map([["p1", "P1"], ["p2", "P2"]]),
     confidentialByKey: new Set<string>(),
+    closedMonths: new Set<string>(),
   };
 }
 

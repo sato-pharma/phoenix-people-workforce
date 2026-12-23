@@ -310,11 +310,12 @@ async function readHireDates(hrIds: ReadonlyArray<string>): Promise<Map<string, 
 }
 
 /** The day's leave and recorded activity, in the words the square prints instead of visits (owner, 2026-11-09). */
-export function teamVisitAway(leave: string | null | undefined, activity: Pick<DayActivityRow, "activityLabel" | "halfDay"> | null | undefined): string[] {
+export function teamVisitAway(leave: string | null | undefined, ...activities: Array<Pick<DayActivityRow, "activityLabel" | "halfDay"> | null | undefined>): string[] {
   const out: string[] = [];
   if (leave) out.push(`On leave · ${leave}`);
-  if (activity) out.push(activity.halfDay ? `${activity.activityLabel} · half day` : activity.activityLabel);
-  return out;
+  // Two people on one territory each have their own record; the same one twice is said once.
+  for (const activity of activities) if (activity) out.push(activity.halfDay ? `${activity.activityLabel} · half day` : activity.activityLabel);
+  return [...new Set(out)];
 }
 
 /** The total of the reps' visits for one day — AM · PM · Pharmacies still three figures apart, no times. */
@@ -511,11 +512,11 @@ export async function loadTeamVisitsReport(viewer: PhoenixCrmViewer): Promise<Te
   const range = { from: yesterday, to: today };
   const leave = await loadSeatsLeaveLabels([...seats, ...dmSeats], range);
   let activitiesUnread = false;
-  const activities = new Map<string, DayActivityRow>();
+  const activities = new Map<string, DayActivityRow[]>();
   try {
     for (const isTest of worlds) {
       const found = await loadSeatDayActivities([...seats, ...dmSeats].map((seat) => seat.seatId), isTest, range);
-      for (const [key, row] of found) if (!activities.has(key)) activities.set(key, row);
+      for (const [key, rows] of found) if (!activities.has(key)) activities.set(key, rows);
     }
   } catch (error) {
     activitiesUnread = true;
@@ -525,7 +526,7 @@ export async function loadTeamVisitsReport(viewer: PhoenixCrmViewer): Promise<Te
       context: { seats: seats.length + dmSeats.length },
     });
   }
-  const awayOn = (seatId: string, on: string) => teamVisitAway(leave.days.get(seatId)?.get(on), activities.get(`${seatId}|${on}`));
+  const awayOn = (seatId: string, on: string) => teamVisitAway(leave.days.get(seatId)?.get(on), ...(activities.get(`${seatId}|${on}`) ?? []));
   const managerDayOn = (dmSeatId: string, on: string): TeamVisitManagerDay => {
     if (dmWeeksUnread) return teamVisitManagerDay(null, true);
     const week = (dmWeeks.get(fieldWeekStart(on)) ?? []).find((row) => row.dmSeatId === dmSeatId);

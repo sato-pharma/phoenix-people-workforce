@@ -104,6 +104,19 @@ function repeatGuardTests(home: string): void {
   assert.match(poll.reason, /^R2 — this session read pr 4242's checks/);
   assert.equal(bash("gh pr checks 4343").decision, "allow", "another PR is not a repeat");
   assert.equal(bash("gh pr checks 4444 --watch").decision, "deny", "a foreground watch holds the session");
+  // A command that only MENTIONS a watch runs none, and one number in two repositories is two PRs.
+  for (const mention of [
+    'git commit -m "docs: never run gh pr checks 12 --watch in the foreground"',
+    'grep -rn "gh run watch" docs',
+    "cat > notes.txt <<'EOF'\ngh run watch blocks\nEOF",
+  ]) {
+    assert.equal(bash(mention).decision, "allow", `text is not a watch: ${mention}`);
+  }
+  assert.equal(bash("gh pr checks 4545 --repo someone/aegis").decision, "allow");
+  assert.equal(bash("gh pr checks 4545 -R someone/other").decision, "allow", "the same number in another repository is another PR");
+  assert.equal(bash("gh pr checks 4545").decision, "allow");
+  assert.equal(bash("gh pr checks 4545 --repo sato-pharma/phoenix-people-workforce").decision, "deny", "naming Phoenix itself is the same PR");
+  assert.equal(bash('gh pr view 4545 --repo "someone/aegis" --json "statusCheckRollup"').decision, "deny", "a quoted repository and field are still read");
   assert.equal(bash("gh pr merge 4242 --squash").decision, "allow", "a merge is C21's business, not a poll");
   assert.equal(bash("gh run view 99 --log-failed").decision, "allow");
   assert.equal(bash("gh run view 99 --log-failed").decision, "allow", "reading failure logs twice is reading, not polling");
@@ -150,6 +163,11 @@ function schemaAnswerTests(home: string): void {
     "select table_name, string_agg(column_name, ', ' order by ordinal_position) from information_schema.columns where table_schema='public' and table_name in ('employees','source_of_sales_bricks') group by table_name",
   );
   assert.match(two.reason, /public\.employees[\s\S]*public\.source_of_sales_bricks/, "several tables in one lookup");
+  assert.equal(
+    sql("select column_name from information_schema.columns where table_schema='public' and table_name='employees'", "mcp__supabase-staging__execute_sql").decision,
+    "allow",
+    "a staging lookup goes to staging: a migration lands there first, and production's list would call its column missing",
+  );
   for (const [why, q] of [
     ["a pattern", "select column_name from information_schema.columns where table_name='employees' and column_name ilike '%id%'"],
     ["a live read asked for", "select column_name from information_schema.columns where table_name='employees' -- live"],
