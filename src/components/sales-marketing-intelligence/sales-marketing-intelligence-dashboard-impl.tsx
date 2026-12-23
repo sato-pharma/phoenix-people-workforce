@@ -46,6 +46,7 @@ import { SafeResponsiveContainer } from "@/components/charts/safe-responsive-con
 import { Button } from "@/components/ui/button";
 import { cairoDate, utcDate } from "@/lib/format/cairo-datetime";
 import { ROI_RESULT_STATUS_LABEL } from "@/lib/marketing-requests/roi-labels";
+import { roiDashboardScopeLabel } from "@/lib/sales-marketing-intelligence/scope-label";
 import type {
   SalesMarketingAttributionQuality,
   SalesMarketingCustomerImpactRow,
@@ -777,8 +778,7 @@ export function SalesMarketingIntelligenceDashboard({
           actions={canRefreshRoi ? <RoiRefreshPanel generatedAt={snapshot.generatedAt} /> : undefined}
           badges={(
             <>
-              <AdminInsightChip>All paid approved history</AdminInsightChip>
-              <AdminInsightChip tone="emerald">Raw rows returned: {snapshot.limits.rawRowsReturned}</AdminInsightChip>
+              <AdminInsightChip>{roiDashboardScopeLabel(filters)}</AdminInsightChip>
               <AdminInsightChip tone="slate">Tables capped at {snapshot.limits.tableLimit}</AdminInsightChip>
             </>
           )}
