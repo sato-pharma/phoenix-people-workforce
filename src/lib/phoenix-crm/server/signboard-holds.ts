@@ -140,6 +140,16 @@ export async function approveHeldSignboardBySystem(reviewId: string, note: strin
   return true;
 }
 
+/** Whether a held review still waits, asked after the system's approve did not land: no means somebody decided it first, or it could not be read. Never throws. */
+async function heldReviewStillWaits(reviewId: string): Promise<boolean> {
+  try {
+    const { data, error } = await getSupabaseAdmin().from("phoenix_crm_validation_reviews").select("status").eq("id", reviewId).maybeSingle();
+    return !error && (data as Row | null)?.status === "pending";
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Read one held place once more and act on what the read says. Never throws: it runs after a rep's
  * reply and inside a cron, and the place is already saved and held whatever happens here.
@@ -187,7 +197,19 @@ export async function settleHeldSignboard(
     }
     await recordPlaceSignboard(place.placeId, heldSignboardCheckToKeep(read, reads, outcome));
 
-    if (outcome === "approve") return (await approveHeldSignboardBySystem(place.reviewId)) ? "approved" : "lost";
+    if (outcome === "approve") {
+      if (await approveHeldSignboardBySystem(place.reviewId)) return "approved";
+      // 🔴 A CONFIRMED SIGN WHOSE APPROVAL DID NOT LAND IS HANDED TO HIM, NEVER LEFT IN SILENCE (23 Dec 2026,
+      // the code review). The read above is spent, so the hourly queue never meets this place again, and
+      // `lost` told nobody. `lost` is only a review he decided first; one still waiting is one the approve
+      // call failed on, and he is told now, as for any hold the system gives up on.
+      if (!(await heldReviewStillWaits(place.reviewId))) return "lost";
+      await recordPlaceSignboard(place.placeId, heldSignboardCheckToKeep(read, SIGNBOARD_HELD_MAX_READS, "done"));
+      if (!place.isTest && context.seat) {
+        await notifyValidationReviewWaiting({ customerName: place.customerName, repHrId: place.repHrId, reviewId: place.reviewId, seat: context.seat });
+      }
+      return "done";
+    }
     if (outcome === "done" && !place.isTest && context.seat) {
       await notifyValidationReviewWaiting({
         customerName: place.customerName,

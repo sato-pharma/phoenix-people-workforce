@@ -33,6 +33,7 @@
 
 ## Inbox — new notes land here
 
+- 🔴 [Phoenix CRM: an approved building does not validate the hospital on the list](approved-building-does-not-validate-the-hospital-row.md) - 23 Dec; validate it with the ORIGINAL approval date, his word: never today's date.
 - 🔴 [Satoslim materials folder: only finished work we made](satoslim-materials-folder-only-finished-work.md) - 23 Dec, his word; no screenshots, references, Noor or Fatma videos, old product papers, rejects or order sheets; when he points at two files he means the whole kind, in every subfolder.
 - [Satoslim: the twelve motion clips and the two-box post](satoslim-motion-clips-verdict-2026-12-23.md) - 23 Dec; which clips may be used and why; 🔴 the two-box offer video is WITHDRAWN (ordinary, about 6 of 10); never offer a flat box-and-price card as a post.
 - 🥇 [Files he drops with no words: judge the best use and use them](assets-he-sends-are-used-at-claudes-judgment.md) - 23 Dec, his word; never ask what they are for; nothing goes live without his yes; the real Satoslim box closing shot for videos is in `F:/Satoslim Management/01 Meta Ads`.
